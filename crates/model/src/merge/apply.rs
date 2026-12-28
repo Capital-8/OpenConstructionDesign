@@ -686,7 +686,7 @@ pub(crate) fn apply(
     take_rows(db, s, snaps, &mut rep)?;
     field_takes(db, a, snaps, picks, &mut rep)?;
     insert_new(db, s, &mut rep)?;
-    crate::area_scheme::adopt(db)?;
+    rep.areas_left = crate::area_scheme::adopt(db, snaps)?;
 
     // rows broken before were saved above, the others were written by this merge
     clear_looks(db, s, true)?;

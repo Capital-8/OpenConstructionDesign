@@ -35,13 +35,14 @@ pub(super) fn nothing_placed(clip: &Clip, r: &PasteReport) -> Error {
 }
 
 impl Clip {
-    /// Distinct (table, reason) of the selected elements a paste left out, in report order.
+    /// Distinct (table, reason) of the selected elements and of the areas of their storey a paste
+    /// left out, in report order.
     pub fn skip_reasons(&self, r: &PasteReport) -> Vec<(String, String)> {
         let roots: HashSet<(&str, i64)> = self.roots.iter().map(|x| (x.0.as_str(), x.1)).collect();
         let mut out: Vec<(String, String)> = vec![];
         for (t, id, why) in &r.skipped {
             let item = (t.clone(), why.clone());
-            if roots.contains(&(t.as_str(), *id)) && !out.contains(&item) {
+            if (roots.contains(&(t.as_str(), *id)) || t == crate::area_scheme::SKIPPED_AREA) && !out.contains(&item) {
                 out.push(item);
             }
         }

@@ -8,18 +8,24 @@
 
 use ddc_geom::{poly, v2, V2};
 use rusqlite::types::Value;
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 use crate::din277::AREA_PLAN_KEY;
 use crate::ops::Inv;
-use crate::{Error, Model, Target};
+use crate::{Error, Model, Snapshots, Target};
 
 /// Property kind of the project's schemes (ref 0, key: the name, value: the scheme's number).
 pub const SCHEME: &str = "area_scheme";
 /// Key of a scheme's areas on a level, before the scheme's name.
 const AREAS: &str = "DDC_AreaScheme.";
+
+/// Sheet key of a scheme's schedule, before the scheme's number.
+const PLACED: &str = "area_scheme:";
+/// Table and reason of an area a copy left out, in the paste report.
+pub const SKIPPED_AREA: &str = "area_scheme";
+pub const SKIP_OVERLAP: &str = "overlap";
 
 /// Overlap of two areas that is rounding, not an overlap, m2.
 const OVERLAP: f64 = 1e-3;
@@ -141,7 +147,7 @@ pub(crate) fn drop_level(db: &rusqlite::Connection, mut inv: crate::ops::Inv, le
 /// The areas of every storey that moves whole with `ts` go along; `p`: the image of a point.
 pub(crate) fn follow(
     db: &Connection,
-    s: &mut crate::Snapshots,
+    s: &mut Snapshots,
     ts: &[Target],
     p: impl Fn((f64, f64)) -> (f64, f64),
     mirrored: bool,
@@ -186,26 +192,114 @@ fn put(db: &Connection, level: i64, key: &str, areas: &[SchemeArea]) -> Result<(
     Ok(())
 }
 
+/// Areas of a level by their property key.
+fn stored(db: &Connection, level: i64) -> Result<BTreeMap<String, Vec<SchemeArea>>, Error> {
+    let rows: Vec<(String, String)> = db
+        .prepare("SELECT key, value FROM prop WHERE kind='level' AND ref=?1 AND substr(key,1,?2)=?3 AND typeof(value)='text'")?
+        .query_map(params![level, AREAS.len() as i64, AREAS], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(rows.into_iter().filter_map(|(k, t)| Some((k, serde_json::from_str(&t).ok()?))).collect())
+}
+
+/// Adds `from` to the areas of the same scheme under new ids. Returns those left out: over an area
+/// that was there they would count twice.
+fn join(areas: &mut Vec<SchemeArea>, from: Vec<SchemeArea>) -> Vec<SchemeArea> {
+    let n = areas.len();
+    let mut left = vec![];
+    for a in from {
+        if areas[..n].iter().any(|b| common(&b.rings, &a.rings) > OVERLAP) {
+            left.push(a);
+        } else {
+            let id = areas.iter().map(|a| a.id).max().unwrap_or(0) + 1;
+            areas.push(SchemeArea { id, ..a });
+        }
+    }
+    left
+}
+
+/// The scheme of the project with this name, compared without case and outer spaces.
+fn like(db: &Connection, name: &str) -> Result<Option<String>, Error> {
+    let all: Vec<String> = db
+        .prepare("SELECT key FROM prop WHERE kind=?1 AND ref=0 AND typeof(value)='integer' ORDER BY key")?
+        .query_map([SCHEME], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let n = name.trim().to_lowercase();
+    Ok(all.into_iter().find(|s| s.trim().to_lowercase() == n))
+}
+
+fn register(db: &Connection, name: &str) -> Result<(), Error> {
+    db.execute(
+        "INSERT INTO prop(kind,ref,key,value,unit) SELECT ?1,0,?2,1+max(\
+         (SELECT COALESCE(MAX(value),0) FROM prop WHERE kind=?1 AND ref=0 AND typeof(value)='integer'),\
+         (SELECT COALESCE(MAX(seq),0) FROM op)),''",
+        params![SCHEME, name],
+    )?;
+    Ok(())
+}
+
+/// Areas a copied storey takes along: (level, scheme, areas).
+pub(crate) type Copied = Vec<(i64, String, Vec<SchemeArea>)>;
+
+/// The areas of every storey of `levels` that the copied `items` hold whole.
+pub(crate) fn of_storeys(
+    db: &Connection,
+    items: &[(&str, i64)],
+    levels: impl Iterator<Item = i64>,
+) -> Result<Copied, Error> {
+    let mut out = vec![];
+    // a copied form leaves the walls on its faces behind, so it holds none of them here
+    let ts: Vec<Target> =
+        items.iter().filter(|i| i.0 != "mass").filter_map(|i| crate::modify::target_in(i.0, i.1)).collect();
+    for level in levels {
+        let areas = stored(db, level)?;
+        if !areas.is_empty() && crate::whole_level::moves(db, &ts, level)? {
+            out.extend(areas.into_iter().map(|(key, a)| (level, key[AREAS.len()..].to_string(), a)));
+        }
+    }
+    Ok(out)
+}
+
+/// Puts copied areas on the levels `to` gives, in the scheme of that name. Returns the ids of the
+/// areas left out over one that was there.
+pub(crate) fn paste(
+    db: &Connection,
+    s: &mut Snapshots,
+    copied: &Copied,
+    to: impl Fn(i64) -> Option<i64>,
+) -> Result<Vec<i64>, Error> {
+    let mut left = vec![];
+    for (level, scheme, from) in copied {
+        let Some(to) = to(*level) else {
+            left.extend(from.iter().map(|a| a.id));
+            continue;
+        };
+        let name = match like(db, scheme)? {
+            Some(n) => n,
+            None => {
+                register(db, scheme)?;
+                scheme.clone()
+            }
+        };
+        let key = format!("{AREAS}{name}");
+        let mut areas = stored(db, to)?.remove(&key).unwrap_or_default();
+        let n = areas.len();
+        left.extend(join(&mut areas, from.clone()).iter().map(|a| a.id));
+        if areas.len() > n {
+            s.save(db, "prop", "ref", to)?;
+            put(db, to, &key, &areas)?;
+        }
+    }
+    Ok(left)
+}
+
 /// Brings the areas of `level` to `to`, for the contents of a deleted level; `drop_level` then
 /// removes the originals. An area over one of the same scheme there would count twice: it goes.
 pub(crate) fn move_level(db: &Connection, mut inv: Inv, level: i64, to: i64) -> Result<Inv, Error> {
-    let read = |l: i64| -> Result<BTreeMap<String, Vec<SchemeArea>>, Error> {
-        let rows: Vec<(String, String)> = db
-            .prepare("SELECT key, value FROM prop WHERE kind='level' AND ref=?1 AND substr(key,1,?2)=?3 AND typeof(value)='text'")?
-            .query_map(params![l, AREAS.len() as i64, AREAS], |r| Ok((r.get(0)?, r.get(1)?)))?
-            .collect::<Result<_, _>>()?;
-        Ok(rows.into_iter().filter_map(|(k, t)| Some((k, serde_json::from_str(&t).ok()?))).collect())
-    };
-    let mut there = read(to)?;
-    for (key, from) in read(level)? {
+    let mut there = stored(db, to)?;
+    for (key, from) in stored(db, level)? {
         let mut areas = there.remove(&key).unwrap_or_default();
         let n = areas.len();
-        for a in from {
-            if !areas[..n].iter().any(|b| common(&b.rings, &a.rings) > OVERLAP) {
-                let id = areas.iter().map(|a| a.id).max().unwrap_or(0) + 1;
-                areas.push(SchemeArea { id, ..a });
-            }
-        }
+        join(&mut areas, from);
         if areas.len() > n {
             inv = inv.then(crate::imported::prop_restore(db, "level", to, &key)?);
             put(db, to, &key, &areas)?;
@@ -214,8 +308,10 @@ pub(crate) fn move_level(db: &Connection, mut inv: Inv, level: i64, to: i64) -> 
     Ok(inv)
 }
 
-/// Lists the schemes whose areas a merge brought to the levels without the scheme itself.
-pub(crate) fn adopt(db: &Connection) -> Result<(), Error> {
+/// Lists the schemes whose areas a merge brought to the levels without the scheme itself; one the
+/// project has under another spelling is that scheme. Returns the areas left out over one here.
+pub(crate) fn adopt(db: &Connection, s: &mut Snapshots) -> Result<usize, Error> {
+    let mut left = 0;
     let names: Vec<String> = db
         .prepare(
             "SELECT DISTINCT substr(key,?1+1) FROM prop WHERE kind='level' AND substr(key,1,?1)=?2 \
@@ -224,11 +320,78 @@ pub(crate) fn adopt(db: &Connection) -> Result<(), Error> {
         .query_map(params![AREAS.len() as i64, AREAS, SCHEME], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for name in names {
+        match like(db, &name)? {
+            Some(mine) => left += fold(db, s, &name, &mine)?,
+            None => register(db, &name)?,
+        }
+    }
+    renumber(db)?;
+    Ok(left)
+}
+
+/// The areas and plans of the scheme `from` become those of `to`; returns the areas left out.
+fn fold(db: &Connection, s: &mut Snapshots, from: &str, to: &str) -> Result<usize, Error> {
+    let (old, new) = (format!("{AREAS}{from}"), format!("{AREAS}{to}"));
+    let levels: Vec<i64> = db
+        .prepare("SELECT DISTINCT ref FROM prop WHERE kind='level' AND (key=?1 OR (key=?2 AND value=?3)) ORDER BY ref")?
+        .query_map(params![old, AREA_PLAN_KEY, from], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    let mut left = 0;
+    for level in levels {
+        s.save(db, "prop", "ref", level)?;
+        let mut all = stored(db, level)?;
+        if let Some(theirs) = all.remove(&old) {
+            let mut areas = all.remove(&new).unwrap_or_default();
+            let mut out = join(&mut areas, theirs);
+            // the same area drawn in both files is no loss
+            out.retain(|a| !areas.iter().any(|b| b.name == a.name && b.share == a.share && b.rings == a.rings));
+            left += out.len();
+            put(db, level, &new, &areas)?;
+            db.execute("DELETE FROM prop WHERE kind='level' AND ref=?1 AND key=?2", params![level, old])?;
+        }
         db.execute(
-            "INSERT INTO prop(kind,ref,key,value,unit) SELECT ?1,0,?2,1+max(\
-             (SELECT COALESCE(MAX(value),0) FROM prop WHERE kind=?1 AND ref=0 AND typeof(value)='integer'),\
-             (SELECT COALESCE(MAX(seq),0) FROM op)),''",
-            params![SCHEME, name],
+            "UPDATE prop SET value=?4 WHERE kind='level' AND ref=?1 AND key=?2 AND value=?3",
+            params![level, AREA_PLAN_KEY, from, to],
+        )?;
+    }
+    Ok(left)
+}
+
+/// Schedules a merge brought on sheets name their scheme by its number in the other file.
+fn renumber(db: &Connection) -> Result<(), Error> {
+    let new: i64 =
+        db.query_row("SELECT count(*) FROM temp.mg_add WHERE tbl='sheet_schedule'", [], |r| r.get(0))?;
+    if new == 0 {
+        return Ok(());
+    }
+    let rows: Vec<(i64, String)> = db
+        .prepare(
+            "SELECT t.id, t.schedule FROM temp.mg_add a JOIN temp.mg_map m ON m.tbl=a.tbl AND m.their=a.their \
+             JOIN main.sheet_schedule t ON t.id=m.mine WHERE a.tbl='sheet_schedule' ORDER BY t.id",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, key) in rows {
+        let Some(rest) = key.strip_prefix(PLACED) else { continue };
+        let end = rest.bytes().take_while(u8::is_ascii_digit).count();
+        let Ok(number) = rest[..end].parse::<i64>() else { continue };
+        let theirs: Option<String> = db
+            .query_row("SELECT key FROM their.prop WHERE kind=?1 AND ref=0 AND value=?2", params![SCHEME, number], |r| r.get(0))
+            .optional()?;
+        let Some(name) = theirs else { continue };
+        // a scheme without areas arrives with the sheet that shows it
+        let here = match like(db, &name)? {
+            Some(n) => n,
+            None => {
+                register(db, &name)?;
+                name
+            }
+        };
+        let number: i64 =
+            db.query_row("SELECT value FROM main.prop WHERE kind=?1 AND ref=0 AND key=?2", params![SCHEME, here], |r| r.get(0))?;
+        db.execute(
+            "UPDATE main.sheet_schedule SET schedule=?2 WHERE id=?1",
+            params![id, format!("{PLACED}{number}{}", &rest[end..])],
         )?;
     }
     Ok(())
@@ -638,6 +801,77 @@ mod tests {
         let (group, _) = m.group_create("House", &walls).unwrap();
         m.group_place_turned(group, l2, 10.0, 0.0, std::f64::consts::FRAC_PI_2, false).unwrap();
         same(&outline(&m, l2), &was);
+    }
+
+    fn walls_of(ts: &[Target]) -> Vec<(&'static str, i64)> {
+        ts.iter().map(|t| if let Target::Wall(i) = t { ("wall", *i) } else { panic!("{t:?}") }).collect()
+    }
+
+    #[test]
+    fn a_copied_storey_brings_its_areas_and_a_part_of_it_does_not() {
+        let (mut m, l1, l2) = two_storeys();
+        let l3 = m.add_level("L3", 6.0).unwrap();
+        m.add_area_scheme("Own").unwrap();
+        m.add_scheme_area("Own", l1, "One", 100.0, vec![rect(0.0, 0.0, 3.0, 4.0)]).unwrap();
+        m.add_scheme_area("Own", l1, "Two", 50.0, vec![rect(3.0, 0.0, 6.0, 4.0)]).unwrap();
+        m.add_scheme_area("Own", l3, "There", 100.0, vec![rect(5.0, 0.0, 8.0, 4.0)]).unwrap();
+        let walls = walls_of(&house(&mut m, l1));
+        let before = m.scheme_report("Own").unwrap();
+        // the clipboard text of the system holds them too
+        let clip = m.clip_copy(&walls).unwrap();
+        let clip = crate::Clip::from_text(&clip.to_text()).unwrap();
+        let rep = m.clip_paste_levels(&clip, &[l2, l3]).unwrap();
+        assert_eq!(m.scheme_areas("Own", l2).unwrap(), m.scheme_areas("Own", l1).unwrap());
+        let names: Vec<String> = m.scheme_areas("Own", l3).unwrap().into_iter().map(|a| a.name).collect();
+        assert_eq!(names, ["There", "One"], "two areas of a scheme never overlap");
+        assert_eq!(rep.skipped, [(SKIPPED_AREA.to_string(), 2, SKIP_OVERLAP.to_string())]);
+        assert_eq!(clip.skip_reasons(&rep), [(SKIPPED_AREA.to_string(), SKIP_OVERLAP.to_string())]);
+        m.undo().unwrap();
+        assert_eq!(m.scheme_report("Own").unwrap(), before);
+
+        let part = m.clip_copy(&walls[..3]).unwrap();
+        m.clip_paste_levels(&part, &[l2]).unwrap();
+        assert!(m.scheme_areas("Own", l2).unwrap().is_empty());
+        m.undo().unwrap();
+
+        // another project: the scheme comes with the areas, or is the one of that name there
+        let (mut other, _, up) = two_storeys();
+        other.clip_paste_levels(&clip, &[up]).unwrap();
+        assert_eq!(other.scheme_report("Own").unwrap()[0].areas.len(), 2);
+        let (mut other, _, up) = two_storeys();
+        other.add_area_scheme("OWN").unwrap();
+        other.clip_paste_levels(&clip, &[up]).unwrap();
+        assert_eq!(other.area_schemes().unwrap(), ["OWN"]);
+        assert_eq!(other.scheme_areas("OWN", up).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn the_areas_follow_a_storey_whose_walls_hang_on_a_form() {
+        let (mut m, l1, _) = two_storeys();
+        m.add_area_scheme("Own").unwrap();
+        let was = rect(0.0, 0.0, 3.0, 4.0);
+        m.add_scheme_area("Own", l1, "One", 100.0, vec![was.clone()]).unwrap();
+        let layer = crate::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wt = m.add_wall_type("W", &[layer]).unwrap();
+        let form = crate::Form::Extrude { ring: rect(0.0, 0.0, 6.0, 4.0), z0: 0.0, h: 3.0, ids: vec![] };
+        let spec = crate::MassSpec { level: l1, name: "Block".into(), void: false, inplace: false, form };
+        let id = m.add_mass(&spec).unwrap();
+        for k in 2..6 {
+            m.wall_by_face(id, ddc_geom::csg::ftag(1, k), wt).unwrap();
+        }
+        let there = rect(10.0, 5.0, 13.0, 9.0);
+        m.move_mass(id, (10.0, 5.0, 0.0)).unwrap();
+        same(&outline(&m, l1), &there);
+        m.undo().unwrap();
+        same(&outline(&m, l1), &was);
+        // a wall of the storey that is on no face has to be picked as well
+        let s = crate::WallSpec { a: (2.0, 1.0), b: (2.0, 3.0), level: l1, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let free = m.add_wall(&s).unwrap();
+        m.move_elements(&[Target::Mass(id)], (10.0, 5.0)).unwrap();
+        same(&outline(&m, l1), &was);
+        m.undo().unwrap();
+        m.move_elements(&[Target::Mass(id), Target::Wall(free)], (10.0, 5.0)).unwrap();
+        same(&outline(&m, l1), &there);
     }
 
     #[test]

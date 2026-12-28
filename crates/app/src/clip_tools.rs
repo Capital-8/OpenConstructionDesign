@@ -349,6 +349,7 @@ fn why_key(table: &str, reason: &str) -> &'static str {
         (_, SKIP_HEIGHT) => "clip.why.height",
         (_, "view") => "clip.why.view",
         (_, "refs") => "clip.why.refs",
+        (ddc_model::SKIPPED_AREA, _) => "clip.why.area",
         ("rebar_set", _) => "clip.why.rebar",
         ("analytical_adj", _) => "clip.why.axis",
         ("opening" | "comp", _) => "clip.why.opening",
