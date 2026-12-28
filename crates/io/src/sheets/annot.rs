@@ -449,7 +449,7 @@ impl Ctx<'_> {
     fn tick(&self, pen: &mut Pen, p: [f64; 2], u: [f64; 2], n: [f64; 2], style: Option<&DimStyle>) {
         let (ends, sz, dot) = match style {
             Some(s) if s.ends_mm <= 0.0 => return,
-            Some(s) => (s.ends.code(), s.ends_mm, s.dot_mm()),
+            Some(s) => (s.ends.code().to_string(), s.ends_mm, s.dot_mm()),
             None => (super::text(self.dim, "terminator"), num(self.dim, "size"), super::DOT_R),
         };
         if ends == DimEnds::Dot.code() {

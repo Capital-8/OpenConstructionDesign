@@ -1618,7 +1618,7 @@ mod tests {
         let n = m.wall_type_layers_full(ty).unwrap().len() as f64;
         m.set_prop("wall", w, "Pset_WallCommon.FireRating", Some((Value::Text("own".into()), ""))).unwrap();
         let t = export_ifc(&m).unwrap();
-        let u = format!("('ThermalTransmittance',$,IFCTHERMALTRANSMITTANCEMEASURE({}),$)", real(1.0 / (2.0 + n)));
+        let u = format!("('ThermalTransmittance',$,IFCTHERMALTRANSMITTANCEMEASURE({}),$)", super::real(1.0 / (2.0 + n)));
         assert!(t.contains(&u), "{u}");
         assert!(t.contains("IFCLABEL('own')") && !t.contains("IFCLABEL('F 1')"));
     }
