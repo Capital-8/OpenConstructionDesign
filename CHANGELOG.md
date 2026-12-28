@@ -66,7 +66,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 - "Save copy" no longer overwrites a project that is open in another window, and no longer freezes the window when another program holds the file.
 - A recovery copy older than its project file opens as a new project instead of replacing the later file.
-- A version of the project file written by another program, such as a sync client or another computer, is kept beside it before Save, with Show in folder.
+- A version of the project file written by another program, such as a sync client or another computer, is copied beside it before Save overwrites it, or into the program's data folder if that folder does not take the copy; the message gives the full path, with Show in folder. If no copy can be made, the file is not overwritten and "Save as" is offered.
 - Linux and macOS: Save no longer overwrites a read-only project file.
 - A save that fails while the window closes keeps the window open: try again, save elsewhere or close without saving. Closing during a long job asks: wait, cancel the job or stay. A missing folder is named.
 
