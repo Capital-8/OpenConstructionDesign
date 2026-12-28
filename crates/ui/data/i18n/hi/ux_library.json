@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {total} में से {done}",
  "ux_library.load_cancel_tip": "फ़ाइल पढ़ना रोकें; कुछ भी नहीं जोड़ा जाता",
- "ux_library.load_cancelled": "{file} पढ़ना रद्द किया गया। कुछ भी नहीं जोड़ा गया।"
+ "ux_library.load_cancelled": "{file} पढ़ना रद्द किया गया। कुछ भी नहीं जोड़ा गया।",
+ "ux_library.err_inside_out": "{form}: इन मानों से पिंड अंदर से बाहर पलट जाता है ({from} मिमी → {to} मिमी)। कुछ भी नहीं बदला गया।"
 }

@@ -25,5 +25,6 @@
  "ux_library.loading": "{file}: {stage}",
  "ux_library.loading_n": "{file}: {stage} {done} sa {total}",
  "ux_library.load_cancel_tip": "Ihinto ang pagbasa ng file; walang idinadagdag",
- "ux_library.load_cancelled": "Kinansela ang pagbasa ng {file}. Walang naidagdag."
+ "ux_library.load_cancelled": "Kinansela ang pagbasa ng {file}. Walang naidagdag.",
+ "ux_library.err_inside_out": "{form}: sa mga halagang ito ay mababaligtad ang hugis ({from} mm → {to} mm). Walang binago."
 }

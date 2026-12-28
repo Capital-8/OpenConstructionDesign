@@ -23,6 +23,12 @@ pub enum FieldErr {
     FilterName,
     FilterCategory(String),
     FilterRuleParam,
+    /// Family values that turn a form inside out; its extent in mm before and after.
+    InsideOut {
+        form: String,
+        from: f64,
+        to: f64,
+    },
 }
 
 impl FieldErr {
@@ -39,6 +45,7 @@ impl FieldErr {
             FieldErr::FilterName => "view_gfx.err.filter_name",
             FieldErr::FilterCategory(_) => "view_gfx.err.filter_category",
             FieldErr::FilterRuleParam => "view_gfx.err.filter_rule",
+            FieldErr::InsideOut { .. } => "ux_library.err_inside_out",
         }
     }
 
@@ -50,6 +57,9 @@ impl FieldErr {
             FieldErr::MaterialRange { key, value } => {
                 let (lo, hi) = key.range();
                 vec![("value", value.to_string()), ("lo", lo.to_string()), ("hi", hi.to_string())]
+            }
+            FieldErr::InsideOut { form, from, to } => {
+                vec![("form", form.clone()), ("from", from.to_string()), ("to", to.to_string())]
             }
             _ => vec![],
         }
@@ -74,6 +84,10 @@ impl std::fmt::Display for FieldErr {
             FieldErr::FilterName => f.write_str("filter name must be 1..120 characters"),
             FieldErr::FilterCategory(c) => write!(f, "unknown category '{c}'"),
             FieldErr::FilterRuleParam => f.write_str("filter rule without a parameter"),
+            FieldErr::InsideOut { form, from, to } => write!(
+                f,
+                "component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Choose values that leave it on the same side of zero"
+            ),
         }
     }
 }

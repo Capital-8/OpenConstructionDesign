@@ -25,5 +25,6 @@
  "ux_library.loading": "{file} : {stage}",
  "ux_library.loading_n": "{file} : {stage} {done} sur {total}",
  "ux_library.load_cancel_tip": "Arrêter la lecture du fichier ; rien n'est ajouté",
- "ux_library.load_cancelled": "Lecture de {file} annulée. Rien n'a été ajouté."
+ "ux_library.load_cancelled": "Lecture de {file} annulée. Rien n'a été ajouté.",
+ "ux_library.err_inside_out": "{form} : avec ces valeurs, le volume se retourne ({from} mm → {to} mm). Rien n’a été modifié."
 }
