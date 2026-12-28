@@ -120,6 +120,7 @@ pub mod fitting_insert;
 pub mod classify_ui;
 pub mod wall_ext_ui;
 pub mod erp_panel;
+pub mod erp_tab;
 #[cfg(feature = "link")]
 pub mod erp_revisions;
 #[cfg(feature = "link")]

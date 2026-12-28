@@ -62,6 +62,8 @@ pub struct Report {
     pub files: Vec<Value>,
     pub counts: Value,
     pub notes: Vec<Value>,
+    /// Bodies the package does not carry: no usable shape, or no element row.
+    pub left_out: usize,
     pub steps: Vec<Value>,
     pub keys_saved: bool,
 }
@@ -310,6 +312,7 @@ fn build(
     std::fs::rename(&part, &a.out).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", a.out.display()), details: None })?;
     step("zip", t, steps, progress)?;
 
+    let left_out = notes.iter().filter(|n| n["left_out"] == true).count();
     if notes.len() > 200 {
         let n = notes.len();
         notes.truncate(200);
@@ -322,6 +325,7 @@ fn build(
         files: p.manifest["files"].as_array().cloned().unwrap_or_default(),
         counts: p.counts,
         notes: std::mem::take(notes),
+        left_out,
         steps: std::mem::take(steps),
         keys_saved: p.keys_saved,
     })

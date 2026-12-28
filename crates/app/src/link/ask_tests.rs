@@ -517,9 +517,9 @@ fn review_checks_first_and_then_opens_the_list_by_itself() {
     a.ed.handle(crate::wall_tool::Event::Release(ddc_geom::v2(4.0, 3.0)));
     a.ed.set_mode(crate::wall_tool::Mode::Select);
     assert!(a.erp_page.report.is_none());
-    crate::erp_panel::press_review(&mut a);
+    crate::erp_panel::review(&mut a);
     assert!(a.erp_page.checking() && !a.erp_page.review, "the press starts the check");
-    crate::erp_panel::press_review(&mut a);
+    crate::erp_panel::review(&mut a);
     let ctx = egui::Context::default();
     let end = Instant::now() + Duration::from_secs(60);
     while a.erp_page.checking() {
@@ -529,4 +529,103 @@ fn review_checks_first_and_then_opens_the_list_by_itself() {
     }
     assert!(a.erp_page.review, "the list opened when the check ended: {:?}", crate::erp_panel::send_reason(&a));
     assert!(!panel::busy(&a), "opening the list sends nothing");
+}
+
+/// The ERP tab through a whole connection: on, project lost, off, and on again.
+#[test]
+fn the_erp_tab_follows_the_connection() {
+    use crate::erp_tab::{self, tests::{on_tab, shown}, At};
+    let (_erp, mut a) = foldered("tab");
+    let name = a.erp.session.as_ref().unwrap().ctx.project.name.clone();
+    on_tab(&mut a);
+    assert_eq!(erp_tab::at(&a), At::Connected);
+    let left: Vec<&str> = erp_tab::COMMANDS.into_iter().filter(|id| !shown(&a).contains(id)).collect();
+    assert_eq!(left, [erp_tab::CMD_CONNECT, erp_tab::CMD_GET]);
+    assert!(a.sh.ribbon.note.as_ref().unwrap().1.contains(&name), "the project is named");
+    for id in [erp_tab::CMD_REVIEW, erp_tab::CMD_LAST, erp_tab::CMD_REVISIONS, erp_tab::CMD_OPEN, erp_tab::CMD_DISCONNECT] {
+        assert_eq!(a.sh.ribbon.blocked.get(id), None, "{id}");
+    }
+    a.erp.session.as_mut().unwrap().lock_lost();
+    on_tab(&mut a);
+    let why = a.sh.ribbon.blocked.get(erp_tab::CMD_REVIEW).cloned().expect("a lost project cannot be sent to");
+    assert!(why.contains(' ') && !why.contains("erp."), "{why}");
+    assert!(a.run_cmd(erp_tab::CMD_DISCONNECT));
+    wait(&mut a);
+    on_tab(&mut a);
+    assert_eq!(erp_tab::at(&a), At::Known);
+    assert!(shown(&a).contains(erp_tab::CMD_CONNECT) && !shown(&a).contains(erp_tab::CMD_DISCONNECT));
+    // no link file is needed, and the address is asked as always
+    assert!(a.run_cmd(erp_tab::CMD_CONNECT));
+    wait(&mut a);
+    assert!(ask::asked(&a).is_some());
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert_eq!(erp_tab::at(&a), At::Connected);
+}
+
+/// A key store that keeps what it should delete.
+struct Stuck(MemoryTokens);
+
+impl ddc_link::TokenStore for Stuck {
+    fn get(&self, id: &str) -> Result<Option<Secret>, ddc_link::LinkError> {
+        self.0.get(id)
+    }
+    fn set(&self, id: &str, token: &Secret) -> Result<(), ddc_link::LinkError> {
+        self.0.set(id, token)
+    }
+    fn remove(&self, _: &str) -> Result<(), ddc_link::LinkError> {
+        Err(ddc_link::LinkError::Store("refused".into()))
+    }
+}
+
+/// The saved key goes on a press, and a store that refuses is named without the key.
+#[test]
+fn the_saved_access_key_can_be_removed() {
+    let (_erp, mut a) = foldered("dropkey");
+    let id = a.erp.session.as_ref().unwrap().linked.store_id();
+    let store = a.erp.tokens.0.clone();
+    let key = store.get(&id).unwrap().expect("kept for the next connection");
+    panel::hang_up(&mut a);
+    wait(&mut a);
+    assert!(store.get(&id).unwrap().is_some(), "Disconnect keeps it");
+    panel::drop_key(&mut a);
+    assert!(store.get(&id).unwrap().is_none());
+    let stuck = Stuck(MemoryTokens::new());
+    ddc_link::TokenStore::set(&stuck, &id, &key).unwrap();
+    a.erp.tokens = panel::Tokens(Arc::new(stuck));
+    panel::drop_key(&mut a);
+    assert_eq!(panel::said(&a), Some(a.sh.cat.t("erp_tab.key.kept").as_str()));
+}
+
+/// After a send the check compares with what was sent: nothing first, then the new walls.
+#[test]
+fn the_check_after_a_send_shows_what_is_new() {
+    let (erp, mut a) = foldered("since");
+    let room = |a: &mut EditorApp, x: f64| {
+        a.ed.set_mode(crate::wall_tool::Mode::Rect);
+        a.ed.handle(crate::wall_tool::Event::Press(ddc_geom::v2(x, 0.0)));
+        a.ed.handle(crate::wall_tool::Event::Release(ddc_geom::v2(x + 4.0, 3.0)));
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
+    };
+    let check = |a: &mut EditorApp| {
+        crate::erp_panel::start_check(a);
+        let (ctx, end) = (egui::Context::default(), Instant::now() + Duration::from_secs(60));
+        while a.erp_page.checking() {
+            assert!(Instant::now() < end, "the check does not finish");
+            std::thread::sleep(Duration::from_millis(5));
+            crate::erp_panel::frame(a, &ctx);
+        }
+        a.erp_page.changed.clone().expect("the sent package is kept")
+    };
+    room(&mut a, 0.0);
+    panel::send(&mut a);
+    wait(&mut a);
+    assert_eq!(erp.state().revisions.len(), 1, "{:?}", panel::said(&a));
+    assert!(panel::said(&a).unwrap_or_default().contains("element"), "{:?}", panel::said(&a));
+    assert_eq!(check(&mut a).counts, [0; 3], "the same model");
+    room(&mut a, 10.0);
+    let c = check(&mut a);
+    assert!(c.counts[0] >= 4 && c.counts[2] == 0, "{:?}", c.counts);
+    assert!(c.rows.iter().any(|r| r.el.is_some() && !r.facts.is_empty()), "{:?}", c.rows);
+    assert!(!c.totals.is_empty());
 }

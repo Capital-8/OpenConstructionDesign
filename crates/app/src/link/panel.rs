@@ -23,7 +23,7 @@ enum Done {
     Opened(Result<Opened, Fail>),
     Resumed(Result<Session, Fail>),
     /// The second field: Cancel was pressed, but the ERP had accepted the package by then.
-    Published(Result<RevisionView, Fail>, bool),
+    Published(Result<RevisionView, Fail>, bool, usize),
     /// The context read again and the newest revision it names.
     Status(Result<(ddc_link::Context, Option<RevisionView>), Fail>),
     /// The project was asked for again after it was lost.
@@ -60,7 +60,7 @@ pub fn cancel(a: &mut EditorApp) {
 fn is_cancel(d: &Done) -> bool {
     matches!(
         d,
-        Done::Opened(Err(Fail::Cancelled)) | Done::Resumed(Err(Fail::Cancelled)) | Done::Published(Err(Fail::Cancelled), _) | Done::Status(Err(Fail::Cancelled)) | Done::Locked(Err(Fail::Cancelled))
+        Done::Opened(Err(Fail::Cancelled)) | Done::Resumed(Err(Fail::Cancelled)) | Done::Published(Err(Fail::Cancelled), ..) | Done::Status(Err(Fail::Cancelled)) | Done::Locked(Err(Fail::Cancelled))
     )
 }
 
@@ -203,6 +203,9 @@ fn fail(a: &mut EditorApp, f: &Fail) {
         Fail::Link(LinkError::Throttled { retry_after: Some(s) }) => Some(web_time::Instant::now() + std::time::Duration::from_secs(*s)),
         _ => None,
     };
+    if matches!(f, Fail::Link(LinkError::Unauthorized)) {
+        drop_refused(a);
+    }
 }
 
 fn fail_action(cat: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> Option<(String, String)> {
@@ -397,10 +400,11 @@ fn start_publish(a: &mut EditorApp) {
             return;
         }
     };
+    let left = job.left_out();
     spawn(a, move |c| {
         let r = job.run_with(c, &mut |_| {});
         let late = r.is_ok() && c.is_cancelled();
-        Done::Published(r, late)
+        Done::Published(r, late, left.load(std::sync::atomic::Ordering::Relaxed))
     });
 }
 
@@ -547,14 +551,14 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
             a.erp.offer = None;
         }
         Done::Opened(Err(e)) | Done::Resumed(Err(e)) => fail(a, &e),
-        Done::Published(r, late) => {
+        Done::Published(r, late, left) => {
             if let Some(s) = a.erp.session.as_mut() {
                 s.published(&r);
             }
             match r {
                 Ok(v) => {
                     a.erp.message.clear();
-                    let t = sent_text(&a.sh.cat, &v, late);
+                    let t = sent_text(&a.sh.cat, &v, late, left);
                     a.sh.toasts.push(Level::Success, t.clone(), None);
                     say(a, Level::Success, t);
                 }
@@ -585,10 +589,16 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
-/// What the person reads after a send: the revision number, and that the ERP does not take the
-/// quantities yet when they were left out.
-fn sent_text(c: &ddc_ui::i18n::Catalog, v: &RevisionView, late: bool) -> String {
-    let t = c.tf(if late { "erp.published_late" } else { "erp.published" }, &[("n", &v.number.to_string())]);
+/// What the person reads after a send: the revision number, how many elements it holds, what was
+/// left out, and that the ERP does not take the quantities yet when they were not sent.
+fn sent_text(c: &ddc_ui::i18n::Catalog, v: &RevisionView, late: bool, left: usize) -> String {
+    let mut t = c.tf(if late { "erp.published_late" } else { "erp.published" }, &[("n", &v.number.to_string())]);
+    if let Some(n) = v.manifest["counts"]["elements"].as_u64() {
+        t = format!("{t}. {}", c.plural("erp_tab.sent.elements", n));
+    }
+    if left > 0 {
+        t = format!("{t}. {}", c.plural("erp_tab.sent.left_out", left as u64));
+    }
     if v.has_role("qto") {
         return t;
     }
@@ -633,12 +643,97 @@ fn stay(a: &mut EditorApp, w: Waiting) {
     say(a, Level::Info, t);
 }
 
+/// The model of a work folder: its project can be connected again without a link file.
+pub(crate) fn known(a: &EditorApp) -> bool {
+    a.erp.offer.is_some() || (a.prefs.erp_link && a.erp_revs.base().is_some())
+}
+
+/// The page of the ERP that belongs to the open project.
+pub(crate) fn project_page(a: &EditorApp) -> Option<String> {
+    let base = match &a.erp.session {
+        Some(s) => s.linked.erp.base.as_str(),
+        None => a.erp_revs.base().filter(|_| known(a))?,
+    };
+    Some(editor_page(base))
+}
+
+/// Project, newest revision, who edits: the three lines beside the buttons of the ERP tab.
+pub(crate) fn headline(a: &EditorApp) -> Vec<String> {
+    let Some(s) = &a.erp.session else { return vec![] };
+    let c = &a.sh.cat;
+    let last = last_of(s).and_then(|l| super::last::lines(c, &l).into_iter().next());
+    vec![s.ctx.project.name.clone(), last.unwrap_or_else(|| c.t("erp.revision.none")), lock_line(a, s).1]
+}
+
+/// Work folder of the open model when it came from an ERP project.
+fn known_work(a: &EditorApp) -> Option<PathBuf> {
+    let work = || a.ed.project.path().filter(|_| a.prefs.erp_link).and_then(erp::work_of);
+    a.erp.offer.clone().or_else(work)
+}
+
+/// "Remove the access key": the ERP project then needs a new link file.
+pub(crate) fn drop_key(a: &mut EditorApp) {
+    let Some(work) = known_work(a) else { return };
+    let gone = erp::work_link(&work).is_ok_and(|(erp, id)| a.erp.tokens.0.remove(&ddc_link::store_id(&erp, &id)).is_ok());
+    let (level, key) = if gone { (Level::Success, "erp_tab.key.gone") } else { (Level::Error, "erp_tab.key.kept") };
+    let t = a.sh.cat.t(key);
+    say(a, level, t);
+}
+
+/// A key the ERP refused is of no use: it leaves the key store, and a store that keeps it is named.
+fn drop_refused(a: &mut EditorApp) {
+    let id = match (&a.erp.session, known_work(a)) {
+        (Some(s), _) => Some(s.linked.store_id()),
+        (None, Some(w)) => erp::work_link(&w).ok().map(|(erp, id)| ddc_link::store_id(&erp, &id)),
+        _ => None,
+    };
+    if id.is_some_and(|id| a.erp.tokens.0.remove(&id).is_err()) {
+        let t = a.sh.cat.t("erp_tab.key.kept");
+        if let Some((_, said)) = a.erp.status.as_mut() {
+            *said = format!("{said}. {t}");
+        }
+    }
+}
+
+/// "Connect": the project this model came from, else a link file the person picks.
+pub(crate) fn connect_known(a: &mut EditorApp) {
+    match known_work(a) {
+        Some(w) => {
+            crate::erp_panel::show(a);
+            ask_resume(a, w);
+        }
+        None => {
+            pick_link(a);
+        }
+    }
+}
+
+/// Picks a `.ddclink` file; the link asks before anything reaches the ERP. True: one was taken.
+pub(crate) fn pick_link(a: &mut EditorApp) -> bool {
+    let d = crate::file_pick::Dlg::new().add_filter("ERP link", &[EXT]);
+    d.pick_file().is_some_and(|p| take_links(a, vec![p]).is_empty())
+}
+
+/// "Disconnect" as a press: the link ends and the page keeps no old message.
+pub(crate) fn hang_up(a: &mut EditorApp) {
+    disconnect(a);
+    clear_status(a);
+    let t = a.sh.cat.t("erp_tab.disconnected");
+    a.sh.toasts.push(Level::Info, t, None);
+}
+
 /// Ends the link; the lock goes back on a thread of its own.
 pub(crate) fn disconnect(a: &mut EditorApp) {
     a.erp.bond = None;
     if let Some(s) = a.erp.session.take() {
         a.erp.closing.add(s);
     }
+}
+
+/// The text under the connection.
+#[cfg(test)]
+pub(crate) fn said(a: &EditorApp) -> Option<&str> {
+    a.erp.status.as_ref().map(|(_, t)| t.as_str())
 }
 
 /// A lock is still on its way back to the ERP.
@@ -716,6 +811,7 @@ struct Clicks {
     close: bool,
     connect: bool,
     cancel: bool,
+    drop_key: bool,
 }
 
 pub(crate) fn linked(a: &EditorApp) -> bool {
@@ -811,11 +907,15 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
             k.status = r.why_hover(busy).clicked();
             k.close = step.is_none() && crate::ui_kit::secondary_button(ui, c.t("erp.disconnect")).clicked();
         });
-    } else if let Some(w) = &a.erp.offer {
+    } else if let Some(w) = known_work(a) {
         let name = w.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.tf("erp.offer", &[("name", &name)]), None);
         let why = step.is_some().then(|| c.t("erp.busy"));
         k.connect = crate::ui_kit::primary_click(ui, c.t("erp.connect"), why.as_deref());
+        if step.is_none() {
+            let (label, tip) = (c.t("erp_tab.key.drop"), c.t("erp_tab.key.drop_tip"));
+            k.drop_key = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&tip, "").show(ui, &th).clicked();
+        }
     } else if step.is_none() {
         crate::erp_panel::page::say(ui, &th, ddc_ui::theme::Role::Body, &c.t("erp_panel.link.none"), Some(th.c("text.secondary")));
     }
@@ -835,7 +935,7 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         check_status(a);
     }
     if k.connect {
-        if let Some(w) = a.erp.offer.clone() {
+        if let Some(w) = known_work(a) {
             ask_resume(a, w);
         }
     }
@@ -843,8 +943,10 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         cancel(a);
     }
     if k.close {
-        disconnect(a);
-        clear_status(a);
+        hang_up(a);
+    }
+    if k.drop_key {
+        drop_key(a);
     }
 }
 
@@ -924,10 +1026,14 @@ mod tests {
         let old = view(serde_json::json!([{"role": "elements", "path": "elements.parquet"}]));
         let new = view(serde_json::json!([{"role": "elements", "path": "elements.parquet"}, {"role": "qto", "path": "qto.json"}]));
         for late in [false, true] {
-            let (o, n) = (sent_text(&c, &old, late), sent_text(&c, &new, late));
+            let (o, n) = (sent_text(&c, &old, late, 0), sent_text(&c, &new, late, 0));
             assert!(o.starts_with(&n) && n.contains('4') && !n.contains("uantities"), "{n}");
             assert!(o.contains("Quantities were not sent"), "{o}");
         }
+        let mut v = new;
+        v.manifest["counts"] = serde_json::json!({"elements": 1240});
+        let t = sent_text(&c, &v, false, 3);
+        assert!(t.contains("240 elements") && t.contains("3 elements left out"), "{t}");
     }
 
     #[test]
