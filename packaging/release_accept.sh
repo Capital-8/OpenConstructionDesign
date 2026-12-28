@@ -48,7 +48,7 @@ real_start() { # <name>: the real window for 30 s, a picture of the screen
     sleep 30
     DISPLAY=:99 import -window root "$out/$1.png" || say "$1: no screen picture"
     if kill -0 $p 2>/dev/null; then say "$1: running after 30 s"; else fail "$1: the program is gone after start"; fi
-    say "$1: colours=$(identify -format %k "$out/$1.png" 2>/dev/null) (1 = blank window, known on a machine without a graphics card)"
+    say "$1: colours=$(identify -format %k "$out/$1.png" 2>/dev/null) (1 = blank window)"
     kill $p $x 2>/dev/null; wait $p $x 2>/dev/null
   fi
   cp "$HOME/.config/ddc-editor/logs/startup.log" "$out/$1-startup.log" 2>/dev/null || say "$1: no startup log"
@@ -74,7 +74,8 @@ printf 'lang=de\ntheme=dark\n' > "$cfg/prefs.txt"
 install_pkg "$work/old"
 real_start old-start
 shot old-save "$sample
-save old.ddc"
+save old.ddc
+shot old.png"
 cp "$cfg/prefs.txt" "$out/prefs-after-old.txt"
 
 install_pkg "$work/new"
