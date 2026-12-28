@@ -9,7 +9,7 @@
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
-use ddc_model::{Tag, TagCat, TagHost};
+use ddc_model::{Tag, TagCat, TagFmt, TagHost, ViewKey};
 use egui::{self, Color32, Pos2, Stroke};
 use std::sync::Arc;
 
@@ -202,8 +202,27 @@ impl TagEdit {
     }
 }
 
-/// Tag labels: lines (first is number/mark, "?" when empty).
+/// How a typed tag writes numbers on screen: the project's units, the interface's decimal mark.
+fn screen_fmt() -> TagFmt {
+    let word = |k: &str| crate::tr(k, &[]);
+    TagFmt {
+        imperial: crate::units::active_units() == crate::units::Units::Imperial,
+        decimal: match crate::units::ui_decimal_mark() {
+            crate::units::DecimalMark::Comma => ",",
+            crate::units::DecimalMark::Point => ".",
+        }
+        .into(),
+        mm: word("dlg.dw.unit.mm"),
+        cm: word("dlg.dw.unit.cm"),
+        m: word("dlg.dw.unit.m"),
+    }
+}
+
+/// Tag labels: the lines of its type, else the built-in ones (first is number/mark, "?" when empty).
 pub fn tag_lines(t: &Tag) -> Vec<String> {
+    if let Some(l) = t.text.rows.as_ref().and_then(|_| t.text.typed_lines(&screen_fmt())) {
+        return l;
+    }
     let mark = if t.text.mark.trim().is_empty() {
         "?".to_string()
     } else {
@@ -245,6 +264,13 @@ fn tag_px(to_s: &dyn Fn(V2) -> Pos2) -> f32 {
     let s = (to_s(v2(1.0, 0.0)) - to_s(v2(0.0, 0.0))).length();
     // never below the caption size: at fit zoom a smaller tag is unreadable
     (0.22 * s).clamp(ddc_ui::theme::type_size::CAPTION, 16.0)
+}
+
+/// `px` of the usual tag brought to the text height of the tag's own style.
+fn own_px(px: f32, t: &Tag) -> f32 {
+    /// Height the usual tag size stands for, mm on paper.
+    const USUAL_MM: f64 = 2.5;
+    t.text.height_mm.map_or(px, |h| (px * (h / USUAL_MM) as f32).max(ddc_ui::theme::type_size::CAPTION))
 }
 
 /// Tag under a plan point: head extent in metres (as in the model layout) plus the pick margin.
@@ -314,9 +340,10 @@ pub fn draw_tag_list(
     t: &Tokens,
     hot: Option<i64>,
 ) {
-    let px = tag_px(to_s);
-    let font = egui::FontId::proportional(px);
+    let usual = tag_px(to_s);
     for tag in tags {
+        let px = own_px(usual, tag);
+        let font = egui::FontId::proportional(px);
         let r = tag_rect(p, tag, to_s, px);
         let col = if hot == Some(tag.id) {
             t.ov().hover
@@ -363,7 +390,7 @@ pub fn draw_tag_list(
                 if hot == Some(tag.id) {
                     p.rect_stroke(r, ddc_ui::theme::radius::SM, st, egui::StrokeKind::Inside);
                 }
-                if tag_lines(tag).len() > 1 {
+                if tag.text.rows.is_none() && tag_lines(tag).len() > 1 {
                     p.hline(
                         r.x_range().shrink(px * 0.3),
                         r.center().y,
@@ -586,9 +613,11 @@ impl AnnTool {
 pub struct TagAllDlg {
     pub cats: Vec<(TagCat, bool)>,
     pub leader: bool,
-    /// Count of untagged elements per category and the (revision, level) it was computed for.
+    /// The view to tag; None: the plan of the current level.
+    pub view: Option<ViewKey>,
+    /// Count of untagged elements per category and the (revision, view) it was computed for.
     pub counts: Vec<usize>,
-    pub counted: Option<(u64, i64)>,
+    pub counted: Option<(u64, ViewKey)>,
 }
 
 impl Default for TagAllDlg {
@@ -599,8 +628,10 @@ impl Default for TagAllDlg {
                 (TagCat::Window, true),
                 (TagCat::Room, true),
                 (TagCat::Wall, false),
+                (TagCat::Comp, false),
             ],
             leader: false,
+            view: None,
             counts: vec![],
             counted: None,
         }
@@ -618,15 +649,19 @@ pub fn cat_key(c: TagCat) -> &'static str {
 }
 
 impl TagAllDlg {
-    /// Recount untagged elements only after a model edit or level change (not every frame).
+    pub fn target(&self, ed: &Editor) -> ViewKey {
+        self.view.unwrap_or(ViewKey::Plan(ed.level))
+    }
+
+    /// Recount untagged elements only after a model edit or a change of view (not every frame:
+    /// a section is drawn for its count).
     pub fn refresh(&mut self, ed: &Editor) {
-        let key = (ed.revision, ed.level);
+        let view = self.target(ed);
+        let key = (ed.revision, view);
         if self.counted != Some(key) {
-            self.counts = self
-                .cats
-                .iter()
-                .map(|(c, _)| ed.model.untagged(ed.level, &[*c]).map_or(0, |v| v.len()))
-                .collect();
+            let cats: Vec<TagCat> = self.cats.iter().map(|c| c.0).collect();
+            let found = ed.model.untagged_counts(view, &cats).unwrap_or_default();
+            self.counts = cats.iter().map(|c| found.get(c).copied().unwrap_or(0)).collect();
             self.counted = Some(key);
         }
     }
@@ -651,12 +686,15 @@ impl TagAllDlg {
     }
 
     pub fn commit(&self, ed: &mut Editor) -> AnnOut {
-        let (lv, cats, leader) = (ed.level, self.chosen(), self.leader);
-        let n = ed.model.untagged(lv, &cats).map_or(0, |v| v.len());
+        let (view, cats, leader) = (self.target(ed), self.chosen(), self.leader);
+        let n = match ed.model.untagged_in(view, &cats) {
+            Ok(v) => v.len(),
+            Err(e) => return AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+        };
         if n == 0 {
             return AnnOut::Done(crate::tr("sketch_edit.tag_all_done", &[]));
         }
-        let f = OpFn(Arc::new(move |m| m.tag_all(lv, &cats, leader).map(|_| ())));
+        let f = OpFn(Arc::new(move |m| m.tag_all_in(view, &cats, leader).map(|_| ())));
         match ed.run_op(f) {
             Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_all_ok", &[("n", &n.to_string())])),
             Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),

@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Typ etykiety…",
+ "tagt.title": "Typy etykiet",
+ "tagt.type": "Typ etykiety",
+ "tagt.builtin": "Tekst wbudowany",
+ "tagt.new_name": "Typ etykiety {n}",
+ "tagt.usual": "Zwykły tekst etykiety",
+ "tagt.default": "Nowe etykiety kategorii otrzymują ten typ",
+ "tagt.used": "Etykiety tego typu: {n}. Zmiana jest widoczna we wszystkich.",
+ "tagt.line": "Wiersz {n}",
+ "tagt.add_part": "Dodaj parametr",
+ "tagt.prefix": "Przedrostek",
+ "tagt.suffix": "Przyrostek",
+ "tagt.symbol": "Pokaż jednostkę",
+ "tagt.decimals": "Miejsca dziesiętne",
+ "tagt.give_sel": "Nadaj zaznaczonym etykietom: {n}",
+ "tagt.give_all": "Nadaj wszystkim etykietom kategorii",
+ "tagt.no_tags": "Nie zaznaczono etykiety",
+ "tagt.save_first": "Najpierw zapisz typ",
+ "tagt.empty": "Dodaj co najmniej jeden parametr",
+ "tagt.given": "Zmienione etykiety: {n}",
+ "tagt.failed": "Typy etykiet: {e}"
+}

@@ -328,6 +328,7 @@ impl PlanView {
     /// The model was replaced: the selected tags and dimension were the old one's.
     pub(crate) fn drop_annotations(&mut self) {
         self.tag_sel = Default::default();
+        crate::modify_tools::tag_types_ui::close();
         self.dims = Default::default();
         self.ann_menu = None;
     }

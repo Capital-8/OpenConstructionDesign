@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "نوع الوسم…",
+ "tagt.title": "أنواع الوسوم",
+ "tagt.type": "نوع الوسم",
+ "tagt.builtin": "النص المدمج",
+ "tagt.new_name": "نوع الوسم {n}",
+ "tagt.usual": "نص الوسم المعتاد",
+ "tagt.default": "تأخذ الوسوم الجديدة في الفئة هذا النوع",
+ "tagt.used": "وسوم هذا النوع: {n}. يظهر التغيير فيها كلها.",
+ "tagt.line": "السطر {n}",
+ "tagt.add_part": "إضافة معلمة",
+ "tagt.prefix": "بادئة",
+ "tagt.suffix": "لاحقة",
+ "tagt.symbol": "إظهار الوحدة",
+ "tagt.decimals": "المنازل العشرية",
+ "tagt.give_sel": "تطبيق على الوسوم المحددة: {n}",
+ "tagt.give_all": "تطبيق على كل وسوم الفئة",
+ "tagt.no_tags": "لم يُحدَّد أي وسم",
+ "tagt.save_first": "احفظ النوع أولاً",
+ "tagt.empty": "أضف معلمة واحدة على الأقل",
+ "tagt.given": "الوسوم المتغيرة: {n}",
+ "tagt.failed": "أنواع الوسوم: {e}"
+}

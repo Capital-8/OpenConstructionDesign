@@ -591,6 +591,7 @@ const TAIL: &[Spec] = &[
         t: "dim",
         id: ID,
         levels: L,
+        dicts: &[("annot_type", "tag_type")],
         tx: &[("refs", Tx::DimRefs)],
         ..B
     },
@@ -1377,7 +1378,9 @@ fn closure(
         }
     }
     if o.relations {
-        let mut st = db.prepare("SELECT id,refs,auto FROM dim")?;
+        // the tag of a section stays in its section; a file opened read-only may lack the column
+        let plans = if crate::schema::has_col(db, "dim", "annot_view")? { " WHERE annot_view IS NULL" } else { "" };
+        let mut st = db.prepare(&format!("SELECT id,refs,auto FROM dim{plans}"))?;
         let rows = st
             .query_map([], |r| {
                 Ok((

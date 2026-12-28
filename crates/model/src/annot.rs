@@ -1186,8 +1186,11 @@ fn auto_specs(db: &Connection, level: i64) -> Result<Vec<DimSpec>, Error> {
 mod chain;
 #[path = "annot_tags.rs"]
 mod tags;
-pub(crate) use tags::{cascade, dealt_with, hand_claim, hand_migrate, issues as tag_issues, note_source};
-pub use tags::{next_mark, tag_size, AnnotLoss, Tag, TagAlign, TagCat, TagOrient, TagHost, TagSpec, TagText};
+pub(crate) use tags::{cascade, dealt_with, hand_claim, hand_migrate, issues as tag_issues, drop_section_tags, note_source};
+pub use tags::{
+    next_mark, tag_size, AnnotLoss, Tag, TagAlign, TagCat, TagCell, TagFmt, TagHost, TagOrient, TagPart, TagSpec, TagSrc, TagText, TagType,
+    TagUnit, TagVal,
+};
 
 #[cfg(test)]
 #[path = "annot_tests.rs"]
