@@ -17,7 +17,7 @@ const TYPES: &str = "[{\"name\": text, \"cat\": door|window|room|wall|comp, \"te
 
 const TAGS: &str = "{\"tag_all\": [door, window, room, wall, comp] tags what has no tag in this view, \"leader\": true or \
      false}; on a plan also {\"arrange\": true}: tags not placed by hand move clear of each other. untagged (count by \
-     category, plans only), tag_count and tags (the first 40) are only read; delete_elements dim:ID removes a tag";
+     category; of a section or elevation only when tags is read by its name), tag_count and tags (the first 40) are only read; delete_elements dim:ID removes a tag";
 
 /// Tags listed by row; their count is always whole.
 const LISTED: usize = 40;
@@ -180,10 +180,10 @@ fn type_row(m: &mut Model, r: &Row) -> Result<(), Error> {
     }
 }
 
-fn tags_json(m: &Model, v: ViewKey) -> Result<J, Error> {
+/// `draw`: a section is drawn whole for its counts, too much for every read of the view.
+fn tags_json(m: &Model, v: ViewKey, draw: bool) -> Result<J, Error> {
     let (n, tags) = tag_rows(m, v)?;
-    // a section would be drawn whole for its counts, on every read of the view
-    if !matches!(v, ViewKey::Plan(_)) {
+    if !draw && !matches!(v, ViewKey::Plan(_)) {
         return Ok(json!({"tag_count": n, "tags": tags}));
     }
     let mut left = serde_json::Map::new();
@@ -219,14 +219,19 @@ fn tag_rows(m: &Model, v: ViewKey) -> Result<(usize, Vec<J>), Error> {
 }
 
 fn tags_get(m: &Model, v: ViewKey) -> Result<String, Error> {
-    Ok(tags_json(m, v)?.to_string())
+    Ok(tags_json(m, v, false)?.to_string())
+}
+
+/// The value of a parameter read alone, by its name, where that says more than its row in the list.
+pub(super) fn read_alone(m: &Model, table: &str, id: i64, name: &str) -> Option<Result<String, Error>> {
+    ((table, name) == ("section_view", "tags")).then(|| Ok(tags_json(m, ViewKey::Section(id), true)?.to_string()))
 }
 
 fn tags_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
     let j: J = serde_json::from_str(t.trim()).map_err(|_| Error::Invalid(format!("tags is {TAGS}")))?;
     let r = Row::of(&j, &["untagged", "tag_count", "tags", "tag_all", "leader", "arrange"], TAGS)?;
     if ["untagged", "tag_count", "tags"].iter().any(|k| r.get(k).is_some()) {
-        let now = tags_json(m, v)?;
+        let now = tags_json(m, v, r.get("untagged").is_some())?;
         r.only_read("tag_count", now.get("tag_count"))?;
         r.only_read("untagged", now.get("untagged"))?;
         r.only_read("tags", now.get("tags"))?;

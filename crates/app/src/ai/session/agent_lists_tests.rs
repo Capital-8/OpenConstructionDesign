@@ -91,6 +91,47 @@ fn a_plan_says_what_has_no_tag_and_tags_it_in_one_step() {
 }
 
 #[test]
+fn a_section_and_an_elevation_count_what_has_no_tag_when_tags_is_read() {
+    use ddc_model::{SectionSpec, TagCat, ViewKey, ViewKind};
+    for (kind, a, b) in [(ViewKind::Section, (2.2, -2.0), (2.2, 2.0)), (ViewKind::Elevation, (-1.0, -1.0), (7.0, -1.0))] {
+        let mut fx = fixture();
+        door_plan(&mut fx);
+        let view = SectionSpec { kind, name: "Agent view".into(), a, b, depth: 10.0, far_clip: false, steps: vec![] };
+        let id = fx.ed.model.add_view_def(&view).unwrap();
+        let target = format!("section_view:{id}");
+        let counted = |m: &ddc_model::Model| {
+            let all = m.untagged_counts(ViewKey::Section(id), &TagCat::ALL).unwrap();
+            all.into_iter().map(|(c, n)| (c.key().to_string(), json!(n))).collect::<serde_json::Map<_, _>>()
+        };
+        let mut r = PureRun::of_editor(&fx.ed, "section_tags");
+        let tags = |r: &mut PureRun| -> String {
+            let o = r.call("elem_describe", &json!({"ref": target, "name": "tags"}));
+            let v: J = serde_json::from_str(&o.text).unwrap();
+            v["value"].as_str().unwrap_or_else(|| panic!("{}", o.text)).to_string()
+        };
+        let before = tags(&mut r);
+        let v: J = serde_json::from_str(&before).unwrap();
+        assert!(v["untagged"]["wall"].as_u64() > Some(0), "{v}");
+        assert_eq!(v["untagged"], J::Object(counted(&fx.ed.model)), "{v}");
+        // what was read goes back as no change
+        let head = fx.ed.model.change_head();
+        crate::elem::api::set(&mut fx.ed.model, "section_view", id, "tags", &before, &ddc_model::TypeScope::All).unwrap();
+        assert_eq!(fx.ed.model.change_head(), head);
+
+        let o = r.call("elem_set", &json!({"title": "t", "ref": target, "name": "tags", "value": r#"{"tag_all": ["wall"]}"#}));
+        assert!(!o.is_error, "{}", o.text);
+        let after: J = serde_json::from_str(&tags(&mut r)).unwrap();
+        assert!(after["untagged"].is_object() && after["untagged"]["wall"].is_null(), "{after}");
+        assert_eq!(after["tag_count"], v["untagged"]["wall"], "{after}");
+        // the list of all parameters draws no section and claims no count
+        let o = r.call("elem_describe", &json!({"ref": target}));
+        let v: J = serde_json::from_str(&o.text).unwrap();
+        let row = v["params"].as_array().unwrap().iter().find(|p| p["name"] == "tags").unwrap();
+        assert!(!row["value"].to_string().contains("untagged"), "{row}");
+    }
+}
+
+#[test]
 fn a_tag_type_is_made_given_to_tags_and_deleted_on_the_project() {
     let mut fx = fixture();
     let (level, _) = door_plan(&mut fx);

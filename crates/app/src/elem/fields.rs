@@ -1616,6 +1616,11 @@ mod docs;
 #[path = "step_fields.rs"]
 mod steps;
 
+/// The value of parameter `name` read alone, where that says more than the list of all.
+pub fn read_alone(m: &Model, table: &str, id: i64, name: &str) -> Option<Result<String, Error>> {
+    tag::read_alone(m, table, id, name)
+}
+
 /// The property by its name, when element `id` has it.
 pub fn find(m: &Model, table: &str, id: i64, name: &str) -> Option<&'static Field> {
     of(table).find(|f| f.name == name && (f.get)(m, id).is_ok())
