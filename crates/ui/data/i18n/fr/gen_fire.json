@@ -64,7 +64,7 @@
  "gen.rule.fire.stair_head.roof_clear.title": "Dégagement du capot au-dessus d’une toiture inclinée",
  "gen.rule.fire.stair_head.roof_clear.desc": "Hauteur libre du capot d’une tête d’escalier au-dessus du point le plus haut de la toiture qu’il traverse.",
  "gen.why.e.fire_exits": "niveau {k} : {people} occupant(s) exigent {n} issue(s) de {w} m de large au total ; il en a {have}",
- "gen.why.e.end_stairs": "{n} escaliers : un à chaque extrémité de couloir là où le parcours, les issues, les culs-de-sac ou la largeur d’escalier étaient insuffisants avec un seul. Un autre est ajouté là où la perte d’un emplacement d’escalier laisserait trop peu d’issues ou de largeur (hypothèse de notre part)",
+ "gen.why.e.end_stairs": "{n} escaliers : un à chaque extrémité de couloir là où le parcours, les issues, les culs-de-sac ou la largeur d’escalier étaient insuffisants avec un seul",
  "gen.why.e.fire_walls": "{n} pièce(s) de mur coupe-feu de {min} min : compartiments de {area} m² au plus",
  "gen.why.e.stair_enclosure": "{n} mur(s) de cage d’escalier de {min} min",
  "gen.why.e.fix_stair_capacity": "escaliers assez larges pour les occupants du niveau qu’ils desservent",
