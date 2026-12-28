@@ -1466,7 +1466,7 @@ class Tools:
         """
         return self._run("drop_item", {"item": item})
 
-    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -1475,7 +1475,8 @@ class Tools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges
+            whose wall was deleted become free edges; link_walls: floor edges that
+            already lie on a wall axis or face of its level follow that wall
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
@@ -2608,8 +2609,15 @@ class Tools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return self._run("ops_dry_run", {"envelope": envelope})
 
@@ -2619,8 +2627,15 @@ class Tools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return self._run("ops_propose", {"envelope": envelope})
 
@@ -5021,7 +5036,7 @@ class AsyncTools:
         """
         return await self._run("drop_item", {"item": item})
 
-    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
+    async def edit_boundary_links(self, *, action: Literal["link", "unlink", "accept_lost", "link_walls"], host: str, title: str, edges: list[int] | None = None, walls: list[str] | None = None, why: str | None = None) -> Any:
         """Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.
 
         Kind: edit; read only: False; registry version 1.
@@ -5030,7 +5045,8 @@ class AsyncTools:
             action: link: the straight edges (or edges) parallel to one of walls follow
             the nearest at their present distance, as Pick walls, Whole loop and Re-pick
             do; unlink: edges (all when left out) stop following; accept_lost: edges
-            whose wall was deleted become free edges
+            whose wall was deleted become free edges; link_walls: floor edges that
+            already lie on a wall axis or face of its level follow that wall
             host: The outline's element: floor:ID, roof:ID, ceiling:ID or shaft:ID
             title: Item title, shown to the person
             edges: Edge indices from list_boundary_links
@@ -6163,8 +6179,15 @@ class AsyncTools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return await self._run("ops_dry_run", {"envelope": envelope})
 
@@ -6174,8 +6197,15 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return await self._run("ops_propose", {"envelope": envelope})
 
