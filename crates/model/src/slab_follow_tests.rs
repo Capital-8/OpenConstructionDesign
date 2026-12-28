@@ -303,3 +303,24 @@ fn columns_on_a_floor_follow_its_height_and_keep_their_top() {
     r.m.undo().unwrap();
     assert_eq!((base(&r, own), base(&r, to_level)), (0.0, 0.0));
 }
+
+/// A linked floor hangs on its level: it goes up with it and keeps offset, outline and links.
+#[test]
+fn a_linked_floor_is_unchanged_when_its_level_moves() {
+    let mut r = room();
+    let up = r.m.add_level("L2", 3.0).unwrap();
+    let slab = r.slab(&RECT);
+    let row = |r: &Room| -> (i64, f64) {
+        r.m.sql().query_row("SELECT level, offset FROM slab WHERE id=?1", [slab], |q| Ok((q.get(0)?, q.get(1)?))).unwrap()
+    };
+    let rings = r.m.slab_rings(slab).unwrap();
+    r.m.update_levels(&[(r.lv, "L1".into(), 0.4), (up, "L2".into(), 3.9)]).unwrap();
+    assert_eq!((row(&r), r.links(slab)), ((r.lv, 0.0), 4));
+    assert_eq!(r.m.slab_rings(slab).unwrap(), rings);
+    for &w in &r.walls {
+        assert_eq!(r.z(w).0, 0.0, "the walls stand on the floor as before");
+    }
+    // the links still work
+    r.offset(slab, -0.5);
+    assert_eq!(r.z(r.walls[0]).0, -0.5);
+}

@@ -386,6 +386,9 @@ fn elevation(db: &Connection, l: i64) -> Result<Option<f64>, Error> {
     })
 }
 
+/// Elevations moved with a storey are rounded to this step, m.
+pub const LEVEL_STEP: f64 = 1e-6;
+
 /// After editing the elevations of the levels `edited`: level pitches carry linked levels along (walk over
 /// `level_gap` rules, a contradiction is a conflict), then wall tops by `top_level` are brought
 /// to the elevations. Returns the inverse commands.
@@ -423,7 +426,8 @@ pub(crate) fn propagate_levels(db: &Connection, edited: &[i64]) -> Result<Inv, E
                 continue;
             }
             match z.get(&other) {
-                Some(&have) if (have - want).abs() > 1e-9 => {
+                // two rounded elevations stand up to a step off their exact distance
+                Some(&have) if (have - want).abs() > 10.0 * LEVEL_STEP => {
                     return Err(Error::Conflict(format!(
                         "edit breaks constraints: level_gap level #{a} level #{b} \
                          (off by {:.4} m, rule {id})",
