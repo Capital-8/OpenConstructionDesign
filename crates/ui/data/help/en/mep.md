@@ -23,3 +23,4 @@ Routes are ducts, pipes, cable trays and conduits. They are built in 3D from poi
 - Check intersections with structure: [[topic:clash]].
 - Routes show in the plan and in 3D.
 - Equipment and terminals: [[topic:mep_equipment]].
+- The Properties of a selected run hold its start and end height, slope, system and connected parts; "Size from flow" proposes a size from the flow and an allowed speed or pressure loss.

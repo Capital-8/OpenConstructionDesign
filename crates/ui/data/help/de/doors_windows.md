@@ -22,3 +22,5 @@ Türen und Fenster werden in Wände eingesetzt; die Wandöffnung und ihre Schich
 ## tips
 - Den Typ der Auswahl mit `CY` ändern ([[cmd:mod.change_type]]).
 - Eine gewählte Tür zeigt temporäre Bemaßungen; auf eine Zahl klicken und einen neuen Wert eingeben.
+- „Lage in der Wand“ in den Eigenschaften einer Tür oder eines Fensters legt die Einbautiefe und den Wandanschlag vor dem Rahmen fest; die Tiefe lässt sich auch im Grundriss ziehen. Ist keine gestufte Öffnung möglich, wird der Grund angezeigt.
+- „Bauteil wechseln…“ in den Eigenschaften einer gewählten Tür, eines Fensters oder einer Familie setzt das Element in ein anderes Trägerbauteil: das neue anklicken und `Enter` drücken; `Esc` bricht ab.
