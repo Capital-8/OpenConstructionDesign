@@ -385,6 +385,37 @@ fn an_edit_measures_only_the_walls_around_it() {
 }
 
 #[test]
+fn filled_openings_without_a_rule_keep_their_figures_in_a_partial_pass() {
+    use crate::regen::{set_verify, stats};
+    let (mut m, _, _, w, o) = one();
+    // given a component by a rule that is taken away again
+    m.set_opening_reveal(o, Some(&at_masonry(Laps::default()))).unwrap();
+    m.set_opening_reveal(o, None).unwrap();
+    assert!(m.opening_reveal(o).unwrap().is_none() && m.opening_frame_place(o).unwrap().is_some());
+    set_verify(true);
+    let was = stats();
+    let moved = OpeningSpec { along: 5.0, width: 1.0, sill: 0.9, height: 1.5, kind: "window".into() };
+    m.update_opening(o, &moved).unwrap();
+    m.undo().unwrap();
+    // the window goes with its component and comes back
+    m.delete_opening(o).unwrap();
+    m.undo().unwrap();
+    assert!(m.opening_frame_place(o).unwrap().is_some());
+    let now = stats();
+    assert!(now.0 - was.0 >= 2, "partial passes: {}", now.0 - was.0);
+    set_verify(false);
+    // 24 - 1.5 = 22.5 m2
+    near(&rows(&m, w), &LAYERS.map(|t| 22.5 * t), "volumes");
+}
+
+#[test]
+fn an_earlier_version_can_still_write_its_cuts() {
+    let (mut m, _, _, _, o) = one();
+    m.set_opening_reveal(o, Some(&at_masonry(even(0.03)))).unwrap();
+    m.sql().execute("INSERT INTO host_cut VALUES (?1,?2,?3)", rusqlite::params![999, "wall", 999]).unwrap();
+}
+
+#[test]
 fn a_frame_deeper_than_the_wall_stands_in_its_middle() {
     for i in 0..1000 {
         let (offset0, t) = (-0.0137 * i as f64, 0.01 + 0.00007 * i as f64);
