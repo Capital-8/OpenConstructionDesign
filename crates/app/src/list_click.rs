@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: AGPL-3.0-only
 //! A press that only closes an open list must not also act on the drawing under it.
 
 use egui::{Event, Order, PointerButton, Rect};
