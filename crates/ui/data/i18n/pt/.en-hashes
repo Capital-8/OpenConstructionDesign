@@ -4468,5 +4468,12 @@
 "dwg_layers.part.levels": "6798494f",
 "dwg_layers.part.schedules": "7eca8de4",
 "dwg_layers.part.detail": "875fe21c",
-"dwg_layers.part.notes": "526cf4ae"
+"dwg_layers.part.notes": "526cf4ae",
+"dwg_layers.note_colors": "589163a4",
+"dwg_layers.unreadable": "8b03cd12",
+"dwg_layers.err.size": "cd5b0493",
+"dwg_layers.err.format": "f5fdffff",
+"dwg_layers.err.version": "bdbe2092",
+"dwg_layers.err.part": "64c74c62",
+"dwg_layers.err.value": "266f5ef6"
 }

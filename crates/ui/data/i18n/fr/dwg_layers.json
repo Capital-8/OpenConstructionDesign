@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Repères de niveau",
  "dwg_layers.part.schedules": "Nomenclatures",
  "dwg_layers.part.detail": "Détails et remplissages de couleur",
- "dwg_layers.part.notes": "Notes"
+ "dwg_layers.part.notes": "Notes",
+ "dwg_layers.note_colors": "Les remplissages gris prennent aussi la couleur du calque. Les lignes et remplissages colorés dans une vue gardent la leur.",
+ "dwg_layers.unreadable": "La table des calques de ce projet est illisible, les calques par défaut ont donc été utilisés. Pour la remplacer, ouvrez Jeux de feuilles, Calques DWG et appuyez sur Enregistrer.",
+ "dwg_layers.err.size": "Le fichier de calques dépasse {max} Ko",
+ "dwg_layers.err.format": "Ce n'est pas un fichier de calques",
+ "dwg_layers.err.version": "Ce programme ne lit pas la version {version} du fichier de calques",
+ "dwg_layers.err.part": "Ligne {row} : la partie de dessin {part} n'existe pas",
+ "dwg_layers.err.value": "{part} : le nom, la couleur ou l'épaisseur est illisible"
 }

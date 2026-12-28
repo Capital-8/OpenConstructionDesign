@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "标高符号",
  "dwg_layers.part.schedules": "明细表",
  "dwg_layers.part.detail": "详图和颜色填充",
- "dwg_layers.part.notes": "注释"
+ "dwg_layers.part.notes": "注释",
+ "dwg_layers.note_colors": "灰色填充也采用图层颜色。在视图中着色的线和填充保留自身颜色。",
+ "dwg_layers.unreadable": "无法读取此项目的图层表，因此使用了默认图层。要替换它，请打开图纸集、DWG 图层，然后按保存。",
+ "dwg_layers.err.size": "图层文件大于 {max} KB",
+ "dwg_layers.err.format": "这不是图层文件",
+ "dwg_layers.err.version": "本程序无法读取版本 {version} 的图层文件",
+ "dwg_layers.err.part": "第 {row} 行：没有图纸内容 {part}",
+ "dwg_layers.err.value": "{part}：无法读取名称、颜色或线宽"
 }

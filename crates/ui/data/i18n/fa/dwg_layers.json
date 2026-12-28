@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "نشانه‌های تراز",
  "dwg_layers.part.schedules": "جدول‌ها",
  "dwg_layers.part.detail": "جزئیات و پرکردن‌های رنگی",
- "dwg_layers.part.notes": "یادداشت‌ها"
+ "dwg_layers.part.notes": "یادداشت‌ها",
+ "dwg_layers.note_colors": "پرکردن‌های خاکستری نیز رنگ لایه را می‌گیرند. خط‌ها و پرکردن‌هایی که در یک نما رنگ شده‌اند رنگ خود را نگه می‌دارند.",
+ "dwg_layers.unreadable": "جدول لایه‌های این پروژه خوانده نمی‌شود، بنابراین لایه‌های پیش‌فرض به کار رفت. برای جایگزین کردن آن، مجموعه‌های برگه، لایه‌های DWG را باز کنید و ذخیره را بزنید.",
+ "dwg_layers.err.size": "پرونده لایه‌ها بزرگ‌تر از {max} KB است",
+ "dwg_layers.err.format": "این پرونده لایه نیست",
+ "dwg_layers.err.version": "این برنامه نسخه {version} پرونده لایه‌ها را نمی‌خواند",
+ "dwg_layers.err.part": "ردیف {row}: بخشی از نقشه به نام {part} وجود ندارد",
+ "dwg_layers.err.value": "{part}: نام، رنگ یا ضخامت خوانده نمی‌شود"
 }

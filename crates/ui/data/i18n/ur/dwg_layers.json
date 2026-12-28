@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "لیول کے نشان",
  "dwg_layers.part.schedules": "شیڈول",
  "dwg_layers.part.detail": "تفصیلات اور رنگین بھرائی",
- "dwg_layers.part.notes": "نوٹس"
+ "dwg_layers.part.notes": "نوٹس",
+ "dwg_layers.note_colors": "سرمئی بھرائی بھی لیئر کا رنگ لیتی ہے۔ کسی منظر میں رنگی گئی لکیریں اور بھرائیاں اپنا رنگ رکھتی ہیں۔",
+ "dwg_layers.unreadable": "اس پروجیکٹ کی لیئر ٹیبل پڑھی نہیں جا سکتی، اس لیے طے شدہ لیئرز استعمال ہوئیں۔ اسے بدلنے کے لیے شیٹ سیٹس، DWG لیئرز کھولیں اور محفوظ کریں دبائیں۔",
+ "dwg_layers.err.size": "لیئر فائل {max} KB سے بڑی ہے",
+ "dwg_layers.err.format": "یہ لیئر فائل نہیں ہے",
+ "dwg_layers.err.version": "یہ پروگرام لیئر فائل کا ورژن {version} نہیں پڑھتا",
+ "dwg_layers.err.part": "قطار {row}: ڈرائنگ کا کوئی حصہ {part} نہیں ہے",
+ "dwg_layers.err.value": "{part}: نام، رنگ یا موٹائی پڑھی نہیں جا سکتی"
 }

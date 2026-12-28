@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Korkomerkinnät",
  "dwg_layers.part.schedules": "Luettelot",
  "dwg_layers.part.detail": "Detaljit ja väritäytöt",
- "dwg_layers.part.notes": "Huomautukset"
+ "dwg_layers.part.notes": "Huomautukset",
+ "dwg_layers.note_colors": "Myös harmaat täytöt saavat tason värin. Näkymässä väritetyt viivat ja täytöt säilyttävät omansa.",
+ "dwg_layers.unreadable": "Tämän projektin tasotaulukkoa ei voi lukea, joten käytettiin oletustasoja. Korvaa se avaamalla Lehtisarjat, DWG-tasot ja painamalla Tallenna.",
+ "dwg_layers.err.size": "Tasotiedosto on suurempi kuin {max} KB",
+ "dwg_layers.err.format": "Tämä ei ole tasotiedosto",
+ "dwg_layers.err.version": "Tämä ohjelma ei lue tasotiedoston versiota {version}",
+ "dwg_layers.err.part": "Rivi {row}: piirustuksen osaa {part} ei ole",
+ "dwg_layers.err.value": "{part}: nimeä, väriä tai viivanleveyttä ei voi lukea"
 }

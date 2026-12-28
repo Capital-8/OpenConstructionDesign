@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Ký hiệu cao độ",
  "dwg_layers.part.schedules": "Bảng thống kê",
  "dwg_layers.part.detail": "Chi tiết và mảng tô màu",
- "dwg_layers.part.notes": "Ghi chú"
+ "dwg_layers.part.notes": "Ghi chú",
+ "dwg_layers.note_colors": "Mảng tô xám cũng nhận màu của lớp. Đường và mảng tô được tô màu trong một hình chiếu giữ màu riêng.",
+ "dwg_layers.unreadable": "Không đọc được bảng lớp của dự án này nên đã dùng các lớp mặc định. Để thay bảng, hãy mở Bộ bản vẽ, Lớp DWG rồi bấm Lưu.",
+ "dwg_layers.err.size": "Tệp lớp lớn hơn {max} KB",
+ "dwg_layers.err.format": "Đây không phải tệp lớp",
+ "dwg_layers.err.version": "Chương trình này không đọc được phiên bản {version} của tệp lớp",
+ "dwg_layers.err.part": "Dòng {row}: không có phần bản vẽ {part}",
+ "dwg_layers.err.value": "{part}: không đọc được tên, màu hoặc bề dày"
 }
