@@ -44,7 +44,7 @@ fn asks(erp: &MockErp) -> usize {
 pub(crate) fn wait(a: &mut EditorApp) {
     let ctx = egui::Context::default();
     let end = Instant::now() + Duration::from_millis(600);
-    while Instant::now() < end || panel::busy(a) || panel::closing(a) {
+    while Instant::now() < end || (panel::busy(a) && !panel::choosing(a)) || panel::closing(a) {
         assert!(end.elapsed() < Duration::from_secs(60), "the worker never came back");
         panel::frame_work(a, &ctx);
         std::thread::sleep(Duration::from_millis(10));
@@ -377,6 +377,69 @@ fn an_unclear_answer_and_a_second_send_make_one_revision() {
     }
 }
 
+/// The person's version of a revision or a fresh copy: each button opens its own file, and
+/// Cancel leaves the open project as it is.
+#[test]
+fn the_person_picks_the_own_version_or_a_fresh_one() {
+    for pick in [Some(panel::Pick::Mine), Some(panel::Pick::Again), None] {
+        let (erp, mut a) = foldered(&format!("own{pick:?}"));
+        panel::send(&mut a);
+        wait(&mut a);
+        let (work, id) = {
+            let s = a.erp.session.as_ref().unwrap();
+            (s.work.clone(), s.revision.as_ref().unwrap().revision_id.clone())
+        };
+        let mine = work.join("R1.ddc");
+        a.ed.save_project_as(&mine).unwrap();
+        a.ed.try_add_level("Roof", 19.5).unwrap();
+        a.ed.save_project().unwrap();
+        let saved = std::fs::read(&mine).unwrap();
+        // the window goes to a new project, the link file asks for revision 1
+        a.ed.new_project().unwrap();
+        wait(&mut a);
+        let before = a.ed.project_id();
+        let f = work.join("open.ddclink");
+        std::fs::write(&f, erp.link_file("open", Some(&id))).unwrap();
+        opened(&mut a, &f);
+        ask::answer(&mut a, true);
+        wait(&mut a);
+        assert!(panel::choosing(&a) && !panel::linked(&a), "{pick:?}: the person is asked");
+        assert_eq!(a.ed.project_id(), before, "nothing opened yet");
+        panel::choose(&mut a, pick);
+        let ctx = egui::Context::default();
+        let end = Instant::now() + Duration::from_secs(60);
+        while pick.is_some() && !panel::linked(&a) {
+            assert!(Instant::now() < end, "{pick:?}: the project never opened: {:?}", panel::said(&a));
+            let _ = ctx.run(egui::RawInput::default(), |ctx| crate::project_ui::frame(&mut a, ctx));
+            panel::frame_work(&mut a, &ctx);
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        wait(&mut a);
+        let open = a.ed.project.path().map(Path::to_path_buf);
+        match pick {
+            Some(panel::Pick::Mine) => assert_eq!(open.as_deref(), Some(mine.as_path())),
+            Some(panel::Pick::Again) => assert_eq!(open, Some(work.join("R1 (2).ddc"))),
+            None => assert_eq!(a.ed.project_id(), before),
+        }
+        assert_eq!(panel::linked(&a), pick.is_some());
+        assert!(std::fs::read(&mine).unwrap() == saved, "{pick:?}: the saved changes are whole");
+    }
+}
+
+/// The ERP does not take the lock back: the person hears of it once.
+#[test]
+fn a_project_the_erp_did_not_get_back_is_named() {
+    let (erp, _d, mut a) = linked_app("keeps");
+    erp.state().keep_lock = true;
+    panel::disconnect(&mut a);
+    wait(&mut a);
+    let t = a.sh.cat.t("erp_tab.release_failed");
+    let said = |a: &EditorApp| a.sh.toasts.history.iter().filter(|x| x.1 == t).count();
+    assert_eq!(said(&a), 1);
+    wait(&mut a);
+    assert_eq!(said(&a), 1, "once");
+}
+
 /// Another ERP refuses its own link: the key of the open project stays.
 #[test]
 fn a_refused_link_file_leaves_the_key_of_the_open_project() {
@@ -505,7 +568,7 @@ fn a_lost_project_is_taken_again_without_the_window_waiting() {
 }
 
 /// The linked project with its file in the work folder: revisions and work status can be read.
-fn foldered(name: &str) -> (MockErp, EditorApp) {
+pub(crate) fn foldered(name: &str) -> (MockErp, EditorApp) {
     let (erp, _d, mut a) = linked_app(name);
     let work = a.erp.session.as_ref().unwrap().work.clone();
     a.ed.save_project_as(&work.join("model.ddc")).unwrap();

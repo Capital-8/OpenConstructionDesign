@@ -83,6 +83,12 @@ struct Waiting {
     before: u64,
 }
 
+/// The revision asked for lies here with the person's own changes: which one opens?
+struct Choice {
+    session: Session,
+    mine: PathBuf,
+}
+
 /// The project a link was made for.
 #[derive(Clone, PartialEq, Eq)]
 struct Bond {
@@ -110,26 +116,39 @@ fn ours(a: &EditorApp) -> bool {
 /// ERP. The next connection waits, so that a late release cannot free its new lock; so does the
 /// end of the program.
 #[derive(Default)]
-struct Closing(Option<std::thread::JoinHandle<Option<()>>>);
+struct Closing(Option<std::thread::JoinHandle<Option<bool>>>);
 
 impl Closing {
-    fn add(&mut self, s: Session) {
-        let before = std::mem::take(self);
+    fn add(&mut self, mut s: Session) {
+        let mut before = std::mem::take(self);
         // without a thread the closure is dropped here, and the session with it
-        self.0 = jobs::spawn_guarded("erp-release", move || drop((before, s)), |_| ()).ok();
+        self.0 = jobs::spawn_guarded("erp-release", move || before.join() & given_back(&s.close()), |_| ()).ok();
     }
 
-    #[cfg(test)]
+    /// Waits for the thread. False: an ERP was not told that its project is free.
+    fn join(&mut self) -> bool {
+        self.0.take().is_none_or(|t| !matches!(t.join(), Ok(Some(false))))
+    }
+
+    /// Once, after the thread ended: the ERP was not told.
+    fn untold(&mut self) -> bool {
+        self.0.as_ref().is_some_and(|t| t.is_finished()) && !self.join()
+    }
+
     fn running(&self) -> bool {
         self.0.as_ref().is_some_and(|t| !t.is_finished())
     }
 }
 
+/// A lock that was gone before, or that this editor may not hold any more, needs no telling.
+fn given_back(r: &Result<(), Fail>) -> bool {
+    use LinkError::{Network, Protocol, Server};
+    !matches!(r, Err(Fail::Link(Network(_) | Protocol(_) | Server { .. })))
+}
+
 impl Drop for Closing {
     fn drop(&mut self) {
-        if let Some(t) = self.0.take() {
-            let _ = t.join();
-        }
+        self.join();
     }
 }
 
@@ -141,6 +160,7 @@ pub struct State {
     resuming: Option<Bond>,
     /// Connected, while the unsaved work of another project keeps its model from opening.
     waiting: Option<Box<Waiting>>,
+    choice: Option<Box<Choice>>,
     job: Option<Job>,
     closing: Closing,
     /// The open question before a connection.
@@ -385,7 +405,8 @@ fn start_publish(a: &mut EditorApp) {
     let Some(s) = &a.erp.session else { return };
     let file = match a.ed.project.path() {
         Some(p) if !a.ed.project.read_only() => p.to_path_buf(),
-        _ => s.work.join("model.ddc"),
+        // a project of an earlier link may lie there
+        _ => erp::free_file(&s.work, "model"),
     };
     let saved = if a.ed.project.path() != Some(file.as_path()) {
         a.ed.save_project_as(&file)
@@ -476,6 +497,9 @@ fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String 
         Fail::Queued(_) => c.t("erp.err.queued"),
         Fail::Already(v) => c.tf("erp.already", &[("n", &v.number.to_string())]),
         Fail::QueueConflict(_) => c.t("erp.err.queue_conflict"),
+        Fail::QueueRefused(e) => c.tf("erp_tab.queue_refused", &[("e", &e.to_string())]),
+        Fail::Storing => c.t("erp_tab.storing"),
+        Fail::Link(LinkError::NotFound(_)) => c.t("erp_tab.no_access"),
         Fail::Link(LinkError::Network(d)) => c.tf("erp.err.network", &[("detail", d)]),
         other => c.tf("erp.err.other", &[("detail", &other.to_string())]),
     }
@@ -538,17 +562,9 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
             crate::erp_panel::show(a);
             a.erp.erp_base = Some(o.session.linked.erp.base.clone());
             a.erp.offer = None;
-            let before = a.ed.project_id();
-            let w = Waiting { session: o.session, file: o.model, before };
-            match w.file.clone() {
-                Some(p) => {
-                    crate::shell::project_seam::open_project(a, p);
-                    a.erp.waiting = Some(Box::new(w));
-                }
-                None if crate::shell::project_seam::new_project(a, None) => adopt(a, w.session),
-                // refused without a question: another project stays open
-                None if !a.project_ui.modal() => stay(a, w),
-                None => a.erp.waiting = Some(Box::new(w)),
+            match o.mine {
+                Some(mine) => a.erp.choice = Some(Box::new(Choice { session: o.session, mine })),
+                None => bring_in(a, o.session, o.model),
             }
         }
         Done::Resumed(Ok(_)) if !a.erp.resuming.as_ref().is_some_and(|b| Bond::now(a).as_ref() == Some(b)) => {
@@ -601,6 +617,79 @@ fn poll(a: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
+/// Opens the model of a new session (`None`: a new project) and adopts the session with it.
+fn bring_in(a: &mut EditorApp, session: Session, file: Option<PathBuf>) {
+    let w = Waiting { session, file, before: a.ed.project_id() };
+    match w.file.clone() {
+        Some(p) => {
+            crate::shell::project_seam::open_project(a, p);
+            a.erp.waiting = Some(Box::new(w));
+        }
+        None if crate::shell::project_seam::new_project(a, None) => adopt(a, w.session),
+        // refused without a question: another project stays open
+        None if !a.project_ui.modal() => stay(a, w.session),
+        None => a.erp.waiting = Some(Box::new(w)),
+    }
+}
+
+/// Which version opens; `None`: neither, and the link ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Pick {
+    Mine,
+    Again,
+}
+
+pub(crate) fn choose(a: &mut EditorApp, pick: Option<Pick>) {
+    let Some(ch) = a.erp.choice.take() else { return };
+    match pick {
+        Some(Pick::Mine) => bring_in(a, ch.session, Some(ch.mine)),
+        Some(Pick::Again) => {
+            let id = ch.session.linked.store_id();
+            let session = ch.session;
+            spawn(a, move |c| Done::Opened(erp::fetch_again(session, c)));
+            a.erp.asked = Some(id);
+        }
+        None => stay(a, ch.session),
+    }
+}
+
+/// The question between the person's version of a revision and the one in the ERP.
+fn choice_window(a: &mut EditorApp, ctx: &egui::Context) {
+    use crate::erp_panel::page::say;
+    use ddc_ui::theme::Role;
+    use ddc_ui::widgets::Button;
+    let Some(ch) = &a.erp.choice else { return };
+    let (c, th) = (&a.sh.cat, ddc_ui::theme::of(ctx));
+    let name = ch.mine.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let n = ch.session.revision.as_ref().map_or(0, |r| r.number).to_string();
+    let (mut pick, mut no) = (None, false);
+    let r = crate::ui_kit::modal_dialog("erp.choice", ctx, |ui| {
+        ui.set_width(440.0);
+        say(ui, &th, Role::DialogTitle, &c.tf("erp_tab.own.title", &[("n", &n)]), None);
+        ui.add_space(ddc_ui::sem::space::SM);
+        say(ui, &th, Role::Body, &c.tf("erp_tab.own.body", &[("name", &name)]), None);
+        ui.add_space(ddc_ui::sem::space::MD);
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            if Button::primary(&c.t("erp_tab.own.mine")).show(ui, &th).clicked() {
+                pick = Some(Pick::Mine);
+            }
+            if Button::secondary(&c.t("erp_tab.own.again")).show(ui, &th).clicked() {
+                pick = Some(Pick::Again);
+            }
+            no = crate::ui_kit::cancel_button(ui, c.t("dlg.cancel")).clicked();
+        });
+    });
+    if pick.is_some() || no || r.should_close() {
+        choose(a, pick);
+    }
+}
+
+/// The version question is open.
+#[cfg(test)]
+pub(crate) fn choosing(a: &EditorApp) -> bool {
+    a.erp.choice.is_some()
+}
+
 /// What the person reads after a send: the revision number, how many elements it holds, what was
 /// left out, and that the ERP does not take the quantities yet when they were not sent.
 fn sent_text(c: &ddc_ui::i18n::Catalog, v: &RevisionView, late: bool, left: usize) -> String {
@@ -645,12 +734,12 @@ fn settle(a: &mut EditorApp) {
     if here {
         adopt(a, w.session);
     } else {
-        stay(a, *w);
+        stay(a, w.session);
     }
 }
 
-fn stay(a: &mut EditorApp, w: Waiting) {
-    a.erp.closing.add(w.session);
+fn stay(a: &mut EditorApp, session: Session) {
+    a.erp.closing.add(session);
     let t = a.sh.cat.t("erp_ask.kept");
     say(a, Level::Info, t);
 }
@@ -861,7 +950,7 @@ pub(crate) fn linked(a: &EditorApp) -> bool {
 }
 
 pub(crate) fn busy(a: &EditorApp) -> bool {
-    a.erp.job.is_some() || a.erp.waiting.is_some()
+    a.erp.job.is_some() || a.erp.waiting.is_some() || a.erp.choice.is_some()
 }
 
 /// What the user writes about the revision.
@@ -1017,6 +1106,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     }
     frame_work(a, ctx);
     super::ask::window(a, ctx);
+    choice_window(a, ctx);
 }
 
 /// What a frame does besides drawing.
@@ -1031,6 +1121,12 @@ pub(super) fn frame_work(a: &mut EditorApp, ctx: &egui::Context) {
     watch_beat(a);
     watch_model(a);
     tick_retry(a, ctx);
+    if a.erp.closing.untold() {
+        let t = a.sh.cat.t("erp_tab.release_failed");
+        a.sh.toasts.push(Level::Warning, t, None);
+    } else if a.erp.closing.running() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(250));
+    }
 }
 
 #[cfg(test)]
