@@ -1106,3 +1106,50 @@ fn a_fixture_deleted_by_hand_takes_no_slot_of_its_neighbours() {
     let (recs, _) = step(&mut ed, &Recs::new(), |cx, sy| sync_group(cx, &mut vec![], sy, row));
     a_deleted_one_takes_no_slot_of_its_neighbours(&mut ed, recs, first, "CRAH Unit", None, "s1/r/fx-crah#");
 }
+
+/// The plan re-lays the wall of a door whose leaf was changed: its row goes to no other door.
+#[test]
+fn a_door_with_a_changed_leaf_goes_to_no_other_door_of_a_re_laid_wall() {
+    let mut ed = editor();
+    let wall_type = ed.model.add_wall_type("revise", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: ed.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let wall = ed.model.add_wall(&wall).unwrap();
+    let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = ed.model.add_opening(wall, &door).unwrap();
+    let (w, d, new_w, new_d) = (slots::WALLS, slots::OPENINGS, slots::WALLS + 1, slots::OPENINGS + 1);
+    let mut recs = Recs::from([
+        (w, Rec { table: "wall".into(), id: wall, intent: 0, row: 0, what: None }),
+        (d, Rec { table: "opening".into(), id: door, intent: 0, row: 0, what: None }),
+    ]);
+    for (rel, key) in [(w, "s1/a"), (d, "s1/r/door-1")] {
+        let r = &recs[&rel];
+        ed.model.set_prop(&r.table, r.id, ddc_model::KEY_PROP, Some((Value::Text(key.into()), ""))).unwrap();
+    }
+    ed.model.settle_derived().unwrap();
+    for r in recs.values_mut() {
+        r.row = row_hash(&ed.model, &r.table, r.id).unwrap().unwrap();
+    }
+    ed.model.migrate_openings_to_components().unwrap();
+    let comp = ed.model.opening_component(door).unwrap().unwrap();
+    let mut spec = ed.model.component(comp).unwrap();
+    spec.values.push(("LeafT".into(), ddc_geom::component::Value::Num(0.06)));
+    ed.model.update_component(comp, &spec).unwrap();
+    assert_eq!(row_hash(&ed.model, "opening", door).unwrap(), Some(recs[&d].row), "only the leaf changed");
+    let plan = |wall_rel: u32, wall_key: &str, door_rel: u32, door_key: &str, y: f64| {
+        let points = vec![(0.0, y), (6.0, y)];
+        let p = BTreeMap::from([
+            (wall_rel, (0, Place { kind: "wall".into(), points, host: None })),
+            (door_rel, (0, Place { kind: "door".into(), points: vec![(1.45, y)], host: Some(wall_rel) })),
+        ]);
+        (p, BTreeMap::from([(wall_rel, wall_key.to_string()), (door_rel, door_key.to_string())]))
+    };
+    let (old, had) = plan(w, "s1/a", d, "s1/r/door-1", 0.0);
+    let (new, keys) = plan(new_w, "s1/b", new_d, "s1/r/door-2", 3.0);
+    let stored = Stored { recs, ..Stored::default() };
+    let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+    assert_eq!(got.recs.get(&new_d).map(|r| r.id), None, "the new door is another one");
+    let asked: BTreeSet<u32> = keys.keys().copied().collect();
+    let (_, skips) = step(&mut ed, &got.recs, |cx, sy| delete_gone(cx, &mut vec![], sy, &asked).map(drop));
+    let named = format!("opening {door}: changed by hand after Apply: kept although the revision removes it");
+    assert!(skips.contains(&named), "{skips:?}");
+}
