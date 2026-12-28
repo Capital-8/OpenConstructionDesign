@@ -128,6 +128,12 @@ pub fn canonical(text: &str) -> Result<Option<&'static str>, String> {
     })
 }
 
+/// Whether the stored choice of a level's plan is DIN 277; a text names an own area scheme.
+fn is_din(v: &rusqlite::types::Value) -> bool {
+    use rusqlite::types::Value;
+    !matches!(v, Value::Null | Value::Integer(0) | Value::Text(_))
+}
+
 /// Whether `level` is drawn as an area plan, read inside an operation.
 pub(crate) fn area_plan_in(db: &rusqlite::Connection, level: i64) -> Result<bool, Error> {
     use rusqlite::{types::Value, OptionalExtension};
@@ -138,7 +144,7 @@ pub(crate) fn area_plan_in(db: &rusqlite::Connection, level: i64) -> Result<bool
             |r| r.get(0),
         )
         .optional()?;
-    Ok(!matches!(v, None | Some(Value::Null) | Some(Value::Integer(0))))
+    Ok(v.is_some_and(|v| is_din(&v)))
 }
 
 /// After an area boundary: each part that held no room but lay in a room's region before (`before`)
@@ -298,7 +304,7 @@ impl Model {
         Ok(self
             .props("level", level)?
             .iter()
-            .any(|(k, v, _)| k == AREA_PLAN_KEY && !matches!(v, rusqlite::types::Value::Null | rusqlite::types::Value::Integer(0))))
+            .any(|(k, v, _)| k == AREA_PLAN_KEY && is_din(v)))
     }
 
     /// Turns the area plan of `level` on or off; one undo step.

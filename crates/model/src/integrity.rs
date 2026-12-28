@@ -562,6 +562,7 @@ impl Model {
             &[("viewport", "level")],
             pre,
             |db, inv| {
+                let inv = crate::area_scheme::drop_level(db, inv, id)?;
                 let inv =
                     crate::constraints::drop_for_ref(db, inv, crate::constraints::Ref::Level(id))?;
                 let inv = crate::datum_view::drop_for_datum(db, inv, crate::DatumKind::Level, id)?;

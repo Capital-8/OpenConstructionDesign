@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Shema površina",
+ "area_scheme.menu": "Vlastita shema površina uklj./isklj.",
+ "area_scheme.new": "Nova shema površina",
+ "area_scheme.share": "Uračunati udio",
+ "area_scheme.counted": "Uračunata površina",
+ "area_scheme.drawn": "Nacrtana površina",
+ "area_scheme.draw": "Crtaj površinu",
+ "area_scheme.overlap": "Obris se preklapa s površinom „{name}”",
+ "area_scheme.auto": "Površina {n}",
+ "hint.scheme_area.first": "Prva točka obrisa površine",
+ "hint.scheme_area.pick": "Kliknite unutar zatvorenog obrisa zidova za izradu površine",
+ "tool.scheme_area": "Površina sheme"
+}
