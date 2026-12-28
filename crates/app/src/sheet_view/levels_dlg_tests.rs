@@ -79,3 +79,38 @@ fn another_language_starts_no_second_set() {
     assert_eq!(sets.len(), 1);
     assert_eq!((sets[0].1.as_str(), sets[0].2.len()), (german.as_str(), 4));
 }
+
+/// A house of 6 x 4 m on 300 x 300 m of paving: the sheet made with a new level shows the house,
+/// as the sheet of the ground floor from the dialog does.
+#[test]
+fn a_sheet_made_with_its_level_is_cropped_to_the_building() {
+    use ddc_geom::v2;
+    use ddc_model::{SolidForm, SolidFrame, SolidSection, SolidSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    crate::schedule::test_room(&mut ed);
+    let ground = ed.level;
+    let ring = vec![v2(-150.0, -150.0), v2(150.0, -150.0), v2(150.0, 150.0), v2(-150.0, 150.0)];
+    let paving = SolidSpec {
+        level: ground,
+        name: "site".into(),
+        void: false,
+        material: "Paving".into(),
+        ifc: None,
+        frame: SolidFrame::default(),
+        form: SolidForm::Extrusion { profile: SolidSection::polygon(ring), start: -0.3, end: 0.0 },
+    };
+    ed.model.add_solid(&paving).unwrap();
+    ed.reload().unwrap();
+    let crop = |ed: &Editor, level: i64| {
+        let ids = ed.model.sheets().unwrap().into_iter().map(|s| s.0);
+        let mut all = ids.flat_map(|s| ed.model.viewports(s).unwrap()).filter(|v| plan_of(&v.1) == Some(level));
+        all.next().expect("the plan is on a sheet").1.crop.expect("cropped")
+    };
+    let up = ed.try_add_level_with_sheet("Level 2", 3.0, false).unwrap();
+    let c = crop(&ed, up);
+    assert!(c[0] < 0.0 && c[1] < 0.0 && c[2] > 6.0 && c[3] > 4.0, "the whole house: {c:?}");
+    assert!(c[2] - c[0] < 30.0 && c[3] - c[1] < 30.0, "not the paving: {c:?}");
+    assert_eq!(LevelsDlg::new(&ed, false, None).make(&mut ed, false).unwrap().len(), 1);
+    let g = crop(&ed, ground);
+    assert!(c.iter().zip(&g).all(|(a, b)| (a - b).abs() < 1e-6), "{c:?} and {g:?}");
+}

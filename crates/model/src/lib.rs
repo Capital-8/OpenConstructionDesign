@@ -607,7 +607,7 @@ pub use constraints::dist::{
     fit_count as dist_fit_count, layout as dist_layout, DistMode, DistRule, Distribution,
     Member as DistMember, Slot as DistSlot, SlotConflict,
 };
-pub use constraints::{ConstraintKind, ConstraintSpec, Ref as ConstraintRef};
+pub use constraints::{ConstraintKind, ConstraintSpec, Ref as ConstraintRef, LEVEL_STEP};
 pub use curtain::{
     check_curtain, grid as curtain_grid, parse_section, section_text, CurtainLayout, CurtainQty,
     CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec,

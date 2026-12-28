@@ -3003,7 +3003,7 @@ impl LevelSheets {
 
     /// The same settings for the one level `id`.
     pub(crate) fn for_level(&self, id: i64) -> Self {
-        Self { levels: vec![id], crops: vec![], ..self.clone() }
+        Self { levels: vec![id], ..self.clone() }
     }
 
     /// The same inside a transaction the caller holds (an assistant plan's Apply).
@@ -3069,22 +3069,28 @@ fn on_no_sheet(ed: &Editor, level: i64) -> bool {
 fn level_sheets_at(ed: &Editor, ru: bool, model: Option<i64>, levels: Vec<i64>, scale: f64) -> LevelSheets {
     let (tpl, paper) = levels_tpl(ed, ru, model);
     let center = free_center(paper.0, paper.1);
-    let crop = |l: &i64| {
-        let view = level_plan(*l);
-        framing(ed, &tpl, &ViewportDef { sheet: 0, view, scale, center, crop: None, title: String::new() })
-    };
-    let crops = levels.iter().map(crop).collect();
+    let crops = levels.iter().map(|l| level_crop(ed, &tpl, *l, scale, center)).collect();
     LevelSheets { levels, tpl, scale, center, set: levels_set(ed, ru), crops }
 }
 
-/// The sheet a level that does not exist yet will get, see [`LevelSheets::for_level`]: at the scale
-/// of the level plans already on sheets, else the one that fits the current level.
-pub(crate) fn new_level_sheet(ed: &Editor, ru: bool) -> LevelSheets {
+fn level_crop(ed: &Editor, tpl: &SheetDef, level: i64, scale: f64, center: (f64, f64)) -> Option<[f64; 4]> {
+    let view = level_plan(level);
+    framing(ed, tpl, &ViewportDef { sheet: 0, view, scale, center, crop: None, title: String::new() })
+}
+
+/// The sheet a level at elevation `z` that does not exist yet will get, see [`LevelSheets::for_level`]: at the scale
+/// of the level plans already on sheets, else the one that fits the current level. Its plan is
+/// still empty, so it is cropped to the building as the nearest level shows it.
+pub(crate) fn new_level_sheet(ed: &Editor, ru: bool, z: f64) -> LevelSheets {
     let model = active();
     let last = "SELECT scale FROM viewport WHERE level IS NOT NULL ORDER BY id DESC LIMIT 1";
     let scale = ed.model.sql().query_row(last, [], |r| r.get::<_, f64>(0)).ok();
     let scale = scale.unwrap_or_else(|| auto_scale(ed, level_plan(ed.level), levels_tpl(ed, ru, model).1));
-    level_sheets_at(ed, ru, model, vec![], scale)
+    let mut plan = level_sheets_at(ed, ru, model, vec![], scale);
+    let mut near = ed.levels();
+    near.sort_by(|a, b| (a.2 - z).abs().total_cmp(&(b.2 - z).abs()));
+    plan.crops = vec![near.iter().find_map(|l| level_crop(ed, &plan.tpl, l.0, scale, plan.center))];
+    plan
 }
 
 /// "Sheets per level" modelled on sheet `model`, as one undo step; the new sheets (empty when
