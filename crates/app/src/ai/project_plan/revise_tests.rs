@@ -652,6 +652,55 @@ fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
     }
 }
 
+/// Another circuit numbered onto the way of one a person changed does not take that circuit over:
+/// it stays as stored with its devices, and the note names the devices left without a circuit.
+#[test]
+fn a_circuit_changed_by_hand_is_not_taken_over_by_one_of_another_kind() {
+    use ddc_model::{CableTrace, CircuitDevice, CircuitKind, CircuitSpec, CompSpec};
+    let mut ed = editor();
+    let level = ed.level;
+    let ctype = types(&mut ed, "CRAH Unit")[0];
+    let mut place = |x: f64| ed.model.add_component(&CompSpec::at(level, ctype, x, 0.0)).unwrap();
+    let (panel, lamp, lamp2, socket) = (place(0.0), place(5.0), place(10.0), place(15.0));
+    let circuit = |number: u32, name: &str, kind: CircuitKind, comps: &[i64]| {
+        let devices = comps.iter().map(|&comp| CircuitDevice { comp, connector: "power".into(), load: Some(50.0) }).collect();
+        let trace = vec![CableTrace { level, points: vec![(0.0, 0.0, 2.5), (f64::from(number), 0.0, 2.5)] }];
+        (None, CircuitSpec { number, name: name.into(), trace, ..CircuitSpec::new(panel, kind, devices) })
+    };
+    let revise = |ed: &mut Editor, prev: &Recs, circuits: Vec<(Option<SysRef>, CircuitSpec)>| {
+        let build = MepBuild { circuits, ..MepBuild::default() };
+        step(ed, prev, |cx, sy| sync_mep(cx, &mut vec![], sy, [slots::ELEC, slots::CIRCUITS], build))
+    };
+    let (mut recs, _) = revise(&mut ed, &Recs::new(), vec![circuit(3, "Light", CircuitKind::Lighting, &[lamp, lamp2])]);
+    let first = ed.model.circuits(None).unwrap().remove(0);
+    let mine = CircuitSpec { breaker: 6.0, ..first.spec.clone() };
+    ed.model.update_circuit(first.id, &mine).unwrap();
+    let stored = ed.model.circuits(None).unwrap();
+    // sockets are now way 3, and the lights ways 4 and 5
+    let plan = vec![
+        circuit(3, "Sockets", CircuitKind::Power, &[socket]),
+        circuit(4, "Light", CircuitKind::Lighting, &[lamp]),
+        circuit(5, "Light 2", CircuitKind::Lighting, &[lamp2]),
+    ];
+    for round in 1..=2 {
+        let (now, notes) = revise(&mut ed, &recs, plan.clone());
+        assert_eq!(ed.model.circuits(None).unwrap(), stored, "revision {round}");
+        assert_eq!(ids(&now), [first.id], "revision {round}: the record stays");
+        let own: Vec<&String> = notes.iter().filter(|n| n.starts_with(&format!("elec_circuit {}:", first.id))).collect();
+        assert_eq!(own.len(), 1, "revision {round}: {notes:?}");
+        assert!(own[0].contains("not connected") && own[0].contains(&format!("comp {socket} (")), "{own:?}");
+        assert!(!own[0].contains(&format!("comp {lamp} (")), "{own:?}");
+        recs = now;
+    }
+    // the same plan with a way of its own for the sockets builds them, and leaves the lights
+    let plan = vec![circuit(3, "Light", CircuitKind::Lighting, &[lamp, lamp2]), circuit(4, "Sockets", CircuitKind::Power, &[socket])];
+    revise(&mut ed, &recs, plan);
+    let now = ed.model.circuits(None).unwrap();
+    assert_eq!(now.len(), 2);
+    assert_eq!(now[0], stored[0]);
+    assert_eq!(now[1].spec.devices[0].comp, socket);
+}
+
 fn load_circuits(ed: &Editor) -> BTreeSet<i64> {
     let recs = load(&ed.model, "P1").unwrap().recs;
     recs.values().filter(|r| r.table == "elec_circuit").map(|r| r.id).collect()

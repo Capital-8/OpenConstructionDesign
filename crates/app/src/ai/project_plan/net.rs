@@ -6,7 +6,7 @@
 
 use super::same::{self, One, P3};
 use super::*;
-use ddc_model::{Circuit, CircuitSpec, MepBuild, RunSpec, SysRef};
+use ddc_model::{Circuit, CircuitDevice, CircuitSpec, MepBuild, RunSpec, SysRef};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
@@ -244,6 +244,14 @@ fn same_circuit(was: &CircuitSpec, now: &CircuitSpec) -> bool {
     was.kind == now.kind && (was.name == now.name || now.devices.iter().any(feeds))
 }
 
+/// A device as a note names it: its component, type and connector.
+fn device_name(m: &Model, d: &CircuitDevice) -> Result<String, PlanError> {
+    let ctype = m.component(d.comp)?.ctype;
+    let sql = "SELECT name FROM comp_type WHERE id=?1";
+    let name: String = m.sql().prepare_cached(sql)?.query_row([ctype], |r| r.get(0))?;
+    Ok(format!("comp {} ({name}, {})", d.comp, d.connector))
+}
+
 pub(super) fn sync(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -313,6 +321,10 @@ pub(super) fn sync(
     // one on its way stays that circuit, with its id: the plan gives the cable and the devices,
     // and the values too unless a person changed them
     let mut wired: Vec<(usize, u32, Rec, bool)> = vec![];
+    // planned circuits whose way a circuit of another kind holds, one a person changed
+    let mut blocked: Vec<(usize, i64)> = vec![];
+    // stored circuits that lose the devices they have now
+    let mut leaving: HashSet<i64> = HashSet::new();
     if free_circs.contains(&true) && !circuits.is_empty() {
         let all: HashMap<i64, Circuit> = cx.ed.model.circuits(None)?.into_iter().map(|c| (c.id, c)).collect();
         for (rel, r, by_hand) in ways {
@@ -322,15 +334,19 @@ pub(super) fn sync(
             let was = all.get(&r.id).map(|c| &c.spec);
             let i = was.and_then(|w| (0..free_circs.len()).find(|&i| free_circs[i] && on_way(&build.circuits[i].1, w)));
             let (Some(i), Some(was)) = (i, was) else {
+                if !by_hand {
+                    leaving.insert(r.id);
+                }
                 gone.push((rel, r));
                 continue;
             };
             free_circs[i] = false;
-            if cx.ed.model.is_pinned(&r.table, r.id)? {
-                skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
+            if by_hand && was.kind != build.circuits[i].1.kind {
+                blocked.push((i, r.id));
                 sy.recs.insert(rel, r);
                 continue;
             }
+            leaving.insert(r.id);
             if by_hand {
                 let plan = &mut build.circuits[i].1;
                 let (devices, trace) = (std::mem::take(&mut plan.devices), std::mem::take(&mut plan.trace));
@@ -339,6 +355,43 @@ pub(super) fn sync(
             }
             // the row a person changed keeps the old hash: it is theirs for the next revision too
             wired.push((i, rel, Rec { intent: circ_intents[i], ..r }, by_hand));
+        }
+        if !blocked.is_empty() {
+            let key = |d: &CircuitDevice| (d.comp, d.connector.clone());
+            let of = |ids: &dyn Fn(i64) -> bool| -> HashSet<(i64, String)> {
+                all.values().filter(|c| ids(c.id)).flat_map(|c| &c.spec.devices).map(key).collect()
+            };
+            let held = of(&|id| blocked.iter().any(|b| b.1 == id));
+            let fed = of(&|id| !leaving.contains(&id));
+            for &(i, id) in &blocked {
+                let plan = &build.circuits[i].1;
+                let mut open: Vec<String> = vec![];
+                for d in plan.devices.iter().filter(|d| !fed.contains(&key(d))) {
+                    open.push(device_name(&cx.ed.model, d)?);
+                }
+                let why = format!(
+                    "changed by hand after Apply: kept as it is, with its devices. The revision has a {} circuit \"{}\" \
+                     on its way {}, which is not built; {}",
+                    plan.kind.name(),
+                    plan.name,
+                    plan.number,
+                    if open.is_empty() {
+                        "all its devices are on other circuits".to_string()
+                    } else {
+                        format!("devices not connected to any circuit: {}", open.join(", "))
+                    }
+                );
+                skip(cx, "elec_circuit", id, &why);
+            }
+            // the kept circuits keep their devices; a planned one left without any is not built
+            for (i, c) in build.circuits.iter_mut().enumerate() {
+                let had = !c.1.devices.is_empty();
+                c.1.devices.retain(|d| !held.contains(&key(d)));
+                if had && c.1.devices.is_empty() {
+                    c.1.trace.clear();
+                    free_circs[i] = false;
+                }
+            }
         }
         // a load a person gave a device stays with the device, whatever circuit it is on now
         let mut loads: HashMap<(i64, &str), f64> = HashMap::new();
