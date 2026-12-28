@@ -73,12 +73,10 @@ fn row_of(m: &Model, t: Layered, id: i64, name: &str) -> Result<J, Error> {
             o.insert(k.into(), json!(v));
         }
     }
-    if f.rsi.is_some() || f.rse.is_some() {
-        match u_value(m, t, id, &f)? {
-            Ok(u) => o.insert("u".into(), json!(u)),
-            Err(need) => o.insert("u_needs".into(), json!(need)),
-        };
-    }
+    match u_value(m, t, id, &f)? {
+        Ok(u) => o.insert("u".into(), json!(u)),
+        Err(need) => o.insert("u_needs".into(), json!(need)),
+    };
     Ok(J::Object(o))
 }
 
@@ -100,7 +98,8 @@ fn set_row(m: &mut Model, t: Layered, r: &Row) -> Result<(), Error> {
     for k in ["name", "u", "u_needs"] {
         r.only_read(k, now.get(k))?;
     }
-    let mut f = m.type_facts(t, id)?;
+    let was = m.type_facts(t, id)?;
+    let mut f = was.clone();
     f.fire = r.text("fire")?.map_or(f.fire, str::to_string);
     f.sound = r.text("sound")?.map_or(f.sound, str::to_string);
     for (k, v) in [("rsi", &mut f.rsi), ("rse", &mut f.rse)] {
@@ -109,6 +108,9 @@ fn set_row(m: &mut Model, t: Layered, r: &Row) -> Result<(), Error> {
             Some(J::Null) => *v = None,
             Some(_) => *v = r.num(k)?,
         }
+    }
+    if f == was {
+        return Ok(());
     }
     m.set_type_facts(t, id, &f)
 }

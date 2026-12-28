@@ -66,6 +66,9 @@ fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
         })
         .unwrap();
     m.add_text_style(&ddc_model::TextStyle { name: "Sweep".into(), ..Default::default() }).unwrap();
+    let layer = [ddc_model::LayerSpec { material: "Sweep concrete".into(), thickness: 0.2 }];
+    m.add_wall_type("Sweep", &layer).unwrap();
+    m.add_slab_type("Sweep", &layer).unwrap();
     let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0), ("project", 0)];
     (m, ids.to_vec())
 }
