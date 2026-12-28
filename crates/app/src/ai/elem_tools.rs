@@ -9,10 +9,11 @@ use super::modify_plan::ToolAct;
 use super::plan::PlanOp;
 use super::session::{Core, Done};
 use super::sets::{norm_cat, table_of};
+use crate::elem::fields::run_size;
 use crate::elem::{by_table, Cap, Family};
 use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
-use ddc_model::{Driven, Error, ParamOrigin, ParamRow, PartDim, PartScope, TypeScope};
+use ddc_model::{Driven, Error, Model, ParamOrigin, ParamRow, PartDim, PartScope, SizeTry, TypeScope};
 use serde_json::{json, Value as J};
 
 const ELEM_VALUE_MAX: usize = ddc_ai::limits::ELEM_VALUE.us();
@@ -255,6 +256,20 @@ fn scope_of(a: &J) -> Result<TypeScope, String> {
     }
 }
 
+/// A run before and after it was sized by its flow.
+fn size_facts(m: &Model, id: i64, ask: &run_size::Ask, was: &SizeTry, now: &SizeTry) -> J {
+    let one = |t: &SizeTry| json!({"size": fmt::text(&t.label), "speed_m_s": fmt::num(t.speed), "loss_pa_m": fmt::num(t.loss)});
+    let air = m.mep_run(id).is_ok_and(|r| r.section.domain == ddc_geom::mep::Domain::Duct);
+    json!({
+        "from": one(was),
+        "to": one(now),
+        "flow": fmt::num(ask.flow),
+        "flow_unit": if air { "m3/h" } else { "l/s" },
+        "flow_from": if ask.of_devices { "connected devices" } else { "the call" },
+        "note": "loss is of a straight, without fittings; the runs joined to this one keep their sizes",
+    })
+}
+
 pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     if let Some(w) = super::mep_net_tools::system_of(a) {
         return super::mep_net_tools::set(c, a, w?, cx);
@@ -327,11 +342,18 @@ pub fn elem_set(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     }
     let (was, unit) = (row.value.clone(), row.unit.clone());
     let runs = (f.table == "mep_run").then(|| super::mep_net_tools::run_rows(&c.ed.model));
+    let sized = (f.table == "mep_run" && name == run_size::NAME).then(|| run_size::Ask::read(&c.ed.model, id, &value).ok().flatten()).flatten();
+    let sized = sized.and_then(|ask| Some((ask, ask.plan(&c.ed.model, id).ok()?.now)));
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::ElemSet { table: f.table, id, name: name.clone(), value, scope }))?;
     // the step is in the plan: a failed read back leaves its facts out, it is no error of the write
     if let Ok(rows) = list(c, f, id) {
         let now = rows.into_iter().find(|r| r.name == name).and_then(|r| r.value);
         done.reply.text = with_json(&done.reply.text, "set", &set_facts(&name, was, now, &unit));
+    }
+    if let Some((ask, was)) = sized {
+        if let Ok(now) = ask.plan(&c.ed.model, id) {
+            done.reply.text = with_json(&done.reply.text, "sized", &size_facts(&c.ed.model, id, &ask, &was, &now.now));
+        }
     }
     if let Some(t) = runs.and_then(|b| super::mep_net_tools::runs_changed_too(&c.ed.model, &b, id)) {
         done.reply.text = with_field(&done.reply.text, "connected", &t);
