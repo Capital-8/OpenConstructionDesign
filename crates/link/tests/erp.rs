@@ -308,7 +308,7 @@ fn impact_tells_the_estimate_change_of_a_revision() {
     assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::Protocol(_))));
     assert!(matches!(c.impact(&mock::uuid(8)), Err(LinkError::NotFound(_))));
     erp.state().no_impact = true;
-    assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::NotFound(_))));
+    assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::NoRoute(_))));
     assert!(c.impact("x/../y").is_err());
     no_contract_errors(&erp);
 }
@@ -382,4 +382,50 @@ fn download_reports_bytes_and_stops_on_cancel() {
     assert_eq!(last.get().0, big.len() as u64);
     let r = c.download_with(&v.revision_id, "sheets/big.pdf", &|d, _| d < 100_000);
     assert!(matches!(r, Err(LinkError::Network(_))), "{r:?}");
+}
+
+/// The dry runs about schedule and purchasing: the route may be missing, the project hidden, the
+/// project without data, and any field left out.
+#[test]
+fn schedule_and_procurement_impact_bear_missing_fields() {
+    use serde_json::json;
+    let erp = MockErp::start();
+    let dir = tmp("effects");
+    let l = linked(&erp, &dir);
+    let (c, id) = (&l.client, mock::uuid(1));
+    assert!(matches!(c.schedule_impact(&id), Err(LinkError::NoRoute(_))));
+    assert!(matches!(c.procurement_impact(&id), Err(LinkError::NoRoute(_))));
+    let put = |end: &str, code: u16, v: serde_json::Value| {
+        erp.state().answers.insert(end.into(), (code, v));
+    };
+    put("/schedule-impact", 404, json!({"detail": "Revision not found"}));
+    assert!(matches!(c.schedule_impact(&id), Err(LinkError::NotFound(_))));
+    put("/schedule-impact", 200, json!({"schema": "ddc-schedule-impact/1", "revision_id": id, "schedule": false}));
+    let s = c.schedule_impact(&id).unwrap();
+    assert!(s.schedule == Some(false) && s.totals.is_none() && s.rows.is_empty());
+    put("/schedule-impact", 200, json!({"schema": "ddc-schedule-impact/1", "schedule": true, "rows": [{"label": 7}, "odd"], "totals": {"delta_days": "2"}}));
+    let s = c.schedule_impact(&id).unwrap();
+    assert_eq!((s.rows.len(), s.rows[0].delta_days, s.totals.unwrap().delta_days), (1, None, Some(2.0)));
+    put("/schedule-impact", 200, json!({"schema": "ddc-schedule-impact/1", "revision_id": mock::uuid(2), "schedule": true}));
+    assert!(matches!(c.schedule_impact(&id), Err(LinkError::Protocol(_))), "another revision");
+    put("/procurement-impact", 200, json!({"schema": "ddc-procurement-impact/1", "revision_id": id, "procurement": true,
+        "rows": [{"label": "door", "current_quantity": null, "new_quantity": "14.0000"}], "totals": {}}));
+    let p = c.procurement_impact(&id).unwrap();
+    assert_eq!((p.rows[0].current_quantity, p.rows[0].new_quantity), (None, Some(14.0)));
+}
+
+/// Another server or a refused link code says nothing about a key: none is given up for it.
+#[test]
+fn a_refused_code_is_no_refused_key() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        let (mut s, _) = l.accept().unwrap();
+        let _ = s.read(&mut [0u8; 4096]);
+        let _ = s.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    });
+    let c = ddc_link::Client::new(&ddc_link::ErpUrl::parse(&url).unwrap()).unwrap();
+    let r = c.exchange(&ddc_link::Secret::new("A".repeat(43)), &info());
+    assert!(matches!(r, Err(LinkError::Forbidden(_))), "{r:?}");
 }

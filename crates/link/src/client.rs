@@ -268,6 +268,11 @@ fn parse<T: DeserializeOwned>(what: &str, bytes: &[u8]) -> Result<T, LinkError> 
     })
 }
 
+/// Percent-encodes a value of a query.
+fn encode_query(v: &str) -> String {
+    encode_path(v).replace('/', "%2F")
+}
+
 /// Percent-encodes a manifest path for the URL; `/` stays (the route takes a path).
 fn encode_path(p: &str) -> String {
     let mut out = String::with_capacity(p.len());
@@ -352,6 +357,7 @@ impl Client {
     }
 
     fn status_error(&self, call: Call, code: u16, r: ureq::Response) -> LinkError {
+        let ours = r.header("X-DDC-Link").is_some();
         let retry_after = r.header("Retry-After").and_then(|s| s.trim().parse().ok());
         let body: Value = read_limited(r, ERROR_BODY_MAX).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null);
         let d = &body["detail"];
@@ -361,9 +367,12 @@ impl Client {
                 let s = d["supported"].as_array().map(|a| a.iter().filter_map(|x| x.as_u64()).map(|x| x as u32).collect()).unwrap_or_default();
                 self.stop(s)
             }
+            // no key was sent with a link code, so none is refused
+            401 if call == Call::Exchange => LinkError::Forbidden(text),
             401 => LinkError::Unauthorized,
             403 => LinkError::Forbidden(text),
-            404 => LinkError::NotFound(text),
+            404 if ours => LinkError::NotFound(text),
+            404 => LinkError::NoRoute(text),
             410 if call == Call::Exchange => LinkError::CodeGone,
             413 => LinkError::TooLarge(text),
             422 => LinkError::Rejected(text),
@@ -483,15 +492,62 @@ impl Client {
     }
 
     /// `GET /revisions/{id}/impact`: what the revision does to the ERP's estimate (a dry run).
-    /// [`LinkError::NotFound`] from an ERP without the route.
+    /// [`LinkError::NoRoute`] from an ERP without the route.
     pub fn impact(&self, revision_id: &str) -> Result<crate::Impact, LinkError> {
         crate::linkfile::check_uuid(revision_id)?;
         let i: crate::Impact = self.get_json(&format!("/revisions/{revision_id}/impact"), "the estimate impact")?;
         i.check(revision_id)
     }
 
+    /// `GET /revisions/{id}/schedule-impact`: what the revision does to the schedule (a dry run).
+    pub fn schedule_impact(&self, revision_id: &str) -> Result<crate::ScheduleImpact, LinkError> {
+        crate::linkfile::check_uuid(revision_id)?;
+        let i: crate::ScheduleImpact = self.get_json(&format!("/revisions/{revision_id}/schedule-impact"), "the schedule impact")?;
+        i.check(revision_id)
+    }
+
+    /// `GET /revisions/{id}/procurement-impact`: what the revision does to the take-off (a dry run).
+    pub fn procurement_impact(&self, revision_id: &str) -> Result<crate::ProcurementImpact, LinkError> {
+        crate::linkfile::check_uuid(revision_id)?;
+        let i: crate::ProcurementImpact = self.get_json(&format!("/revisions/{revision_id}/procurement-impact"), "the purchasing impact")?;
+        i.check(revision_id)
+    }
+
+    /// `GET /revisions/{id}/lines`, every part: the priced works by element key. `on` gets
+    /// `(parts read, in all)`; its `false` stops the reading (`Network("cancelled")`).
+    pub fn lines_with(&self, revision_id: &str, on: &dyn Fn(u64, u64) -> bool) -> Result<crate::LinesBook, LinkError> {
+        crate::linkfile::check_uuid(revision_id)?;
+        let mut book = crate::LinesBook::default();
+        let mut n = 1;
+        loop {
+            let page: crate::element::LinesPage = self.get_json(&format!("/revisions/{revision_id}/lines?part={n}"), "the priced works")?;
+            let page = page.check(n)?;
+            let parts = page.parts();
+            book.currency = book.currency.or(page.currency);
+            let empty = page.rows.is_empty();
+            for r in page.rows {
+                if let Some(k) = r.element_key.clone() {
+                    book.by_key.insert(k, r);
+                }
+            }
+            if !on(n, parts) {
+                return Err(LinkError::Network("cancelled".into()));
+            }
+            if empty || n >= parts {
+                return Ok(book);
+            }
+            n += 1;
+        }
+    }
+
+    /// `GET /projects/{id}/element-context` of one element: quantities, documents, open remarks.
+    pub fn element_context(&self, project_id: &str, key: &str) -> Result<crate::ElementContext, LinkError> {
+        let path = format!("/projects/{project_id}/element-context?keys={}", encode_query(key));
+        self.get_json(&path, "the element data")
+    }
+
     /// `GET /projects/{id}/element-status`, every page: work status, dates and cost per element
-    /// key, for display only. [`LinkError::NotFound`] from an ERP without the route.
+    /// key, for display only. [`LinkError::NoRoute`] from an ERP without the route.
     pub fn element_status(&self, project_id: &str) -> Result<crate::StatusBook, LinkError> {
         self.element_status_with(project_id, &|_, _| true)
     }
