@@ -109,6 +109,7 @@ jobs:
       - name: tests
         run: |
           cargo test -q --locked -p ddc-io --lib sheets::
+          cargo test -q --locked -p ddc-io --lib declutter
           cargo test -q --locked -p ddc-app --test app_ai_b drawing_set
           cargo test -q --locked -p ddc-app --lib dset_tool
           cargo test -q --locked -p ddc-model --lib sheets
@@ -135,6 +136,8 @@ jobs:
           red language -p ddc-app --test app_ai_b an_asked_language
           git checkout -q a5fd4a5d7 -- crates/io/src/sheets/dset_area.rs
           red zero -p ddc-io --lib a_storey_without_rooms
+          sed -i 's|if !\[TAGS, DIMS, LEVELS, NOTES\]|if ![TAGS, DIMS, LEVELS]|' crates/io/src/sheets/declutter.rs
+          red note -p ddc-io --lib a_line_stops_at_a_note
           exit $bad
       - name: pictures
         if: always()
