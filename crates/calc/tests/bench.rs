@@ -1444,3 +1444,116 @@ fn joint_forces_balance_the_load_of_the_frame() {
     t.m.delete_load_case(q, "manual").unwrap();
     assert!(matches!(joint_forces(&t.m, plate, None), Err(JointError::NoLoads)));
 }
+
+type Edit = (&'static str, Box<dyn Fn(&mut Model)>);
+
+/// The storey with a loaded slab, a load case, a combination and a wall far from the frame.
+fn checked_storey() -> (B, Vec<i64>, i64, [i64; 3], i64) {
+    let (mut t, cols, slab) = storey(&RC, true);
+    let g = t.case("G", true);
+    let l = t.load(g, "area", &format!("p:slab:{slab}"), "-z", json!({"p": 1500.0}));
+    let c = t.combo("ULS", vec![(g, 1.35)]);
+    let wt = t.m.add_wall_type("W", &[ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let (a, b) = ((40.0, 0.0), (46.0, 0.0));
+    let w = ddc_model::WallSpec { a, b, level: t.l0, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+    let w = t.m.add_wall(&w).unwrap();
+    (t, cols, slab, [g, l, c], w)
+}
+
+/// The options of a modal run as the program takes them from the project.
+fn project_options(m: &Model) -> RunOptions<'static> {
+    let mass_cases = m.load_cases().unwrap().into_iter().map(|c| (c.name, 1.0)).collect();
+    let seismic = ddc_calc::seismic_from_profile(m).ok();
+    RunOptions { modal: Some(ddc_calc::ModalSpec { modes: 3, mass_cases, seismic, ..Default::default() }), ..Default::default() }
+}
+
+fn input_of(m: &Model) -> String {
+    run(m, &RunOptions { store: false, ..project_options(m) }).unwrap().input_hash
+}
+
+fn structural(m: &Model) -> ddc_model::ReviewItem {
+    m.review_items().unwrap().into_iter().find(|i| i.kind == "structural").unwrap()
+}
+
+/// Every edit here gives the solver another input; `calc_run` keeps the result of the old one.
+fn input_edits(cols: &[i64], slab: i64, [g, l, c]: [i64; 3], l1: i64, l0: i64) -> Vec<Edit> {
+    let col = cols[0];
+    let ring = vec![(0.0, 0.0), (BAY, 0.0), (BAY, BAY), (0.0, BAY)];
+    let hole = vec![(2.0, 2.0), (4.0, 2.0), (4.0, 4.0), (2.0, 4.0)];
+    let density = ddc_model::MatSet { key: ddc_model::MatKey::Density, si: Some(2000.0), source: "test".into() };
+    vec![
+        ("section", Box::new(move |m| {
+            let t: i64 = m.sql().query_row("SELECT id FROM member_type WHERE name='C'", [], |r| r.get(0)).unwrap();
+            m.set_member_type(t, "C", &rect(COL, 0.4), "Steel").unwrap();
+        })),
+        ("column turned", Box::new(move |m| {
+            let t: i64 = m.sql().query_row("SELECT id FROM member_type WHERE name='C'", [], |r| r.get(0)).unwrap();
+            let s = ColumnSpec {
+                level: l0,
+                top_level: Some(l1),
+                member_type: t,
+                structural: true,
+                at: (0.0, 0.0),
+                base_offset: 0.0,
+                top_offset: 0.0,
+                rotation: 30.0,
+                top_at: None,
+            };
+            m.update_column(col, &s).unwrap();
+        })),
+        ("level", Box::new(move |m| m.update_level(l1, "L1", HC + 0.5).unwrap())),
+        ("slab opening", Box::new(move |m| m.set_slab_boundary(slab, &ring, std::slice::from_ref(&hole)).unwrap())),
+        ("slab thickness", Box::new(move |m| {
+            let t: i64 = m.sql().query_row("SELECT stype FROM slab WHERE id=?1", [slab], |r| r.get(0)).unwrap();
+            m.set_slab_type(t, "F0", &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.25 }]).unwrap();
+        })),
+        ("slab density", Box::new(move |m| m.set_material_values("Concrete", std::slice::from_ref(&density)).unwrap())),
+        ("support", Box::new(|m| {
+            let target = m.analytical().unwrap().supports[0].key.clone();
+            let o = AnOverride {
+                id: 0,
+                target,
+                field: "dofs".into(),
+                value: json!("FFFPPP"),
+                anchor: None,
+                locked: false,
+                src: "manual".into(),
+                why: None,
+            };
+            m.set_an_override(&o).unwrap();
+        })),
+        ("load", Box::new(move |m| {
+            let old = m.loads(None).unwrap().into_iter().find(|x| x.id == l).unwrap();
+            m.set_load(l, &Load { value: json!({"p": 1600.0}), ..old }).unwrap();
+        })),
+        ("load deleted", Box::new(move |m| m.delete_load(l, "manual").unwrap())),
+        ("load case", Box::new(move |m| {
+            let old = m.load_cases().unwrap().into_iter().find(|x| x.id == g).unwrap();
+            m.set_load_case(g, &LoadCase { self_weight: false, ..old }).unwrap();
+        })),
+        ("combination", Box::new(move |m| {
+            let old = m.load_combos().unwrap().into_iter().find(|x| x.id == c).unwrap();
+            m.set_load_combo(c, &LoadCombo { terms: vec![(g, 1.2)], ..old }).unwrap();
+        })),
+    ]
+}
+
+#[test]
+fn a_check_does_not_hold_for_a_model_with_another_input_and_holds_again_after_undo() {
+    let (mut t, cols, slab, ids, _) = checked_storey();
+    let l1 = upper(&t);
+    let o = run(&t.m, &project_options(&t.m)).unwrap();
+    let scope = ddc_model::scope_run(o.run_id.unwrap());
+    t.m.review_mark(&scope, "A. Engineer", "2026-12-28", &o.input_hash).unwrap();
+    assert!(structural(&t.m).state.is_checked());
+    for (name, edit) in input_edits(&cols, slab, ids, l1, t.l0) {
+        edit(&mut t.m);
+        assert_ne!(input_of(&t.m), o.input_hash, "{name}: the solver gets the edit");
+        let s = structural(&t.m).state;
+        assert_eq!(s.code(), "changed_since_check", "{name}: the check belongs to an earlier model");
+        assert_eq!(s.by_date(), Some(("A. Engineer", "2026-12-28")), "{name}: the mark is kept");
+        t.m.undo().unwrap();
+        assert_eq!(input_of(&t.m), o.input_hash, "{name}: undone");
+        assert!(structural(&t.m).state.is_checked(), "{name}: the checked model is back");
+    }
+}
