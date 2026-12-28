@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "تم تخطي {n} من العناصر الأولية الخالية من المثلثات",
  "io.w.compImpNotClosed": "الشبكات غير مغلقة معًا: الحجم 0",
  "io.w.compImpFewCorners": "{n} أوجه تحتوي على أقل من 3 أركان",
- "io.w.compImpNotTessellated": "{n} × {type} لم تُقسَّم إلى مثلثات"
+ "io.w.compImpNotTessellated": "{n} × {type} لم تُقسَّم إلى مثلثات",
+ "io.w.u_typical": "يحتوي على قيم نموذجية، يرجى التحقق منها: {materials}"
 }

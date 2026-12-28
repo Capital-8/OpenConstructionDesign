@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "דולגו {n} פרימיטיבים ללא משולשים",
  "io.w.compImpNotClosed": "הרשתות אינן סגורות יחד: הנפח הוא 0",
  "io.w.compImpFewCorners": "{n} פאות עם פחות מ-3 פינות",
- "io.w.compImpNotTessellated": "{n} × {type} ללא טסלציה"
+ "io.w.compImpNotTessellated": "{n} × {type} ללא טסלציה",
+ "io.w.u_typical": "כולל ערכים אופייניים, יש לבדוק: {materials}"
 }

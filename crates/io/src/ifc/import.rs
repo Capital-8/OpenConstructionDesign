@@ -3137,7 +3137,7 @@ fn layer_set(
             .filter(|s| !s.is_empty())
             .unwrap_or("Material");
         layers.push((name.to_string(), t));
-        roles.push(layer_role(le));
+        roles.push(layer_role(le, None));
     }
     if layers.is_empty() {
         return Err("zero thickness");
@@ -3147,12 +3147,30 @@ fn layer_set(
 
 type LayerSet = (u32, bool, Option<f64>, Vec<(String, f64)>, Vec<Option<ddc_model::LayerFn>>);
 
-/// Function of a layer the file states: IFC4 Category (then Name), else IsVentilated as air.
-fn layer_role(le: &Entity) -> Option<ddc_model::LayerFn> {
+/// Functions by position, for floors, roofs and ceilings: a layer name that only repeats the
+/// material (as our export writes it) states none, so a guess stays a guess.
+fn stated_roles(rd: &Rd, set: u32) -> Vec<Option<ddc_model::LayerFn>> {
+    let Ok(se) = rd.ent(set, &["IFCMATERIALLAYERSET"]) else { return vec![] };
+    let mut out = vec![];
+    for l in Rd::refs(se, 0) {
+        let Ok(le) = rd.ent(l, &["IFCMATERIALLAYER"]) else { return vec![] };
+        // the layers `layer_set` leaves out
+        if Rd::arg(le, 1).as_f64().map(|t| snap(t * rd.scale)) == Some(0.0) {
+            continue;
+        }
+        let material = Rd::arg(le, 0).as_ref().and_then(|m| rd.f.get(m)).and_then(|m| Rd::arg(m, 0).as_str());
+        out.push(layer_role(le, material.as_deref()));
+    }
+    out
+}
+
+/// Function of a layer the file states: IFC4 Category, then Name (unless it is `material`),
+/// else IsVentilated as air.
+fn layer_role(le: &Entity, material: Option<&str>) -> Option<ddc_model::LayerFn> {
     use ddc_model::LayerFn;
     for i in [5usize, 3] {
         let Some(t) = Rd::arg(le, i).as_str().map(|t| t.trim().to_lowercase()) else { continue };
-        if t.is_empty() {
+        if t.is_empty() || (i == 3 && material.is_some_and(|m| m.trim().to_lowercase() == t)) {
             continue;
         }
         if let Some(r) = LayerFn::parse(&t) {
@@ -3803,13 +3821,15 @@ fn slab_type_of(
     thick: f64,
     what: &str,
 ) -> usize {
-    let (set, layers) = match layer_set(rd, ctx.material, ctx.typed, id) {
+    let (set, layers, roles) = match layer_set(rd, ctx.material, ctx.typed, id) {
         Ok((set, neg, _, mut layers, _)) => {
+            let mut roles = stated_roles(rd, set);
             // positive sense: the first layer is at the reference (bottom) side
             if !neg {
                 layers.reverse();
+                roles.reverse();
             }
-            (Some(set), layers)
+            (Some(set), layers, roles)
         }
         Err(_) => (
             None,
@@ -3817,6 +3837,7 @@ fn slab_type_of(
                 ctx.material_name(id).unwrap_or_else(|| "Material".into()),
                 thick,
             )],
+            vec![],
         ),
     };
     let key = set.unwrap_or(0);
@@ -3838,7 +3859,7 @@ fn slab_type_of(
     {
         Some(t) => t,
         None => {
-            pl.slab_types.push(PType { name, layers, roles: vec![] });
+            pl.slab_types.push(PType { name, layers, roles });
             pl.slab_types.len() - 1
         }
     };

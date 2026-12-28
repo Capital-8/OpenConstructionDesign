@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} Primitive ohne Dreiecke übersprungen",
  "io.w.compImpNotClosed": "die Netze sind zusammen nicht geschlossen: das Volumen ist 0",
  "io.w.compImpFewCorners": "{n} Flächen mit weniger als 3 Ecken",
- "io.w.compImpNotTessellated": "{n} × {type} nicht tesselliert"
+ "io.w.compImpNotTessellated": "{n} × {type} nicht tesselliert",
+ "io.w.u_typical": "Enthält typische Werte, bitte prüfen: {materials}"
 }

@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "üçgeni olmayan {n} ilkel atlandı",
  "io.w.compImpNotClosed": "ağlar birlikte kapalı değil: hacim 0",
  "io.w.compImpFewCorners": "3'ten az köşeli {n} yüz",
- "io.w.compImpNotTessellated": "{n} × {type} mozaiklenmedi"
+ "io.w.compImpNotTessellated": "{n} × {type} mozaiklenmedi",
+ "io.w.u_typical": "Tipik değerler içeriyor, lütfen kontrol edin: {materials}"
 }

@@ -277,6 +277,16 @@ fn rating_cols(ed: &Editor, tb: &mut Table, kind: &str, lang: ddc_ui::Lang) {
         };
         let vals: Vec<Val> = tb.rows.iter().enumerate().map(cell).collect();
         cols.push((col("u_value", title, K::Num, E::No), vals));
+        // the number of the type only: an own value is not calculated here
+        let from = |(i, r): (usize, &Row)| match mine[i].filter(|_| !own.contains_key(&r.id)) {
+            Some(t) => t.typical.join(", "),
+            None => String::new(),
+        };
+        let notes: Vec<String> = tb.rows.iter().enumerate().map(from).collect();
+        if notes.iter().any(|n| !n.is_empty()) {
+            let title = super::tl(lang, "wall_type.wt.u_typical_col");
+            cols.push((col("u_typical", title, K::Text, E::No), notes.into_iter().map(Val::T).collect()));
+        }
     }
     drop(mine);
     for (c, vals) in cols {
@@ -883,6 +893,22 @@ mod tests {
             assert!(matches!(r.vals[heat.unwrap()], Val::N(x) if (x - 1.0 / sum).abs() < 1e-12));
         }
         assert!(t.rows.iter().all(|r| r.vals.len() == t.cols.len()));
+        assert!(has(&t, "u_typical").is_none(), "every conductivity was typed");
+        let first = e.model.wall_type_layers_full(ty).unwrap().remove(0).material;
+        let k = ddc_model::MaterialSpec { conductivity: Some(0.04), ..ddc_model::material_defaults("insulation") };
+        e.model.set_material("insulation", &k).unwrap();
+        let mut l = e.model.wall_type_layers_full(ty).unwrap();
+        l[0].material = "insulation".into();
+        assert_ne!(first, "insulation");
+        e.model.edit_wall_type(ty, "Typical", &l, ddc_model::wall_types::Align::Core).unwrap();
+        let v = Some((rusqlite::types::Value::Real(0.5), ""));
+        e.model.set_prop("wall", own, "Pset_WallCommon.ThermalTransmittance", v).unwrap();
+        let t = build(&e, Cat::Walls);
+        let at = has(&t, "u_typical").unwrap();
+        for r in t.rows.iter().filter(|r| e.walls.iter().any(|w| w.id == r.id && w.wall_type == ty)) {
+            let want = if r.id == own { "" } else { "insulation" };
+            assert!(matches!(&r.vals[at], Val::T(s) if s == want));
+        }
     }
 
     #[test]

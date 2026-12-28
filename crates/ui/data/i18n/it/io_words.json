@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "{n} primitive senza triangoli saltate",
  "io.w.compImpNotClosed": "le mesh non sono chiuse nel loro insieme: il volume è 0",
  "io.w.compImpFewCorners": "{n} facce con meno di 3 vertici",
- "io.w.compImpNotTessellated": "{n} × {type} non tassellati"
+ "io.w.compImpNotTessellated": "{n} × {type} non tassellati",
+ "io.w.u_typical": "Contiene valori tipici, da verificare: {materials}"
 }

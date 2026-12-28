@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "Saisissez vos résistances superficielles ; le programme n’a pas de valeurs intégrées.",
  "wall_type.wt.u_missing": "Pas de résultat : conductivité manquante pour la couche {layers}",
  "wall_type.wt.u_layers": "{u} (couches seules, sans résistances superficielles)",
+ "wall_type.wt.u_typical_col": "Coefficient U : valeurs types, à vérifier",
  "wall_type.wt.bad_conductivity": "La conductivité doit être un nombre supérieur à zéro",
  "wall_type.wt.bad_surface": "La résistance superficielle doit être supérieure ou égale à zéro",
  "wall_type.wt.unit_u": "W/(m²·K)",

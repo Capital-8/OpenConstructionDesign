@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "пропущено {n} примітивів без трикутників",
  "io.w.compImpNotClosed": "сітки разом не замкнені: об'єм дорівнює 0",
  "io.w.compImpFewCorners": "{n} граней із менш ніж 3 кутами",
- "io.w.compImpNotTessellated": "{n} × {type} без тесселяції"
+ "io.w.compImpNotTessellated": "{n} × {type} без тесселяції",
+ "io.w.u_typical": "Містить типові значення, перевірте: {materials}"
 }

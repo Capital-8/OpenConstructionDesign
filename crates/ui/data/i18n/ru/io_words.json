@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "пропущено {n} примитивов без треугольников",
  "io.w.compImpNotClosed": "сетки вместе не замкнуты: объём равен 0",
  "io.w.compImpFewCorners": "{n} граней менее чем с 3 углами",
- "io.w.compImpNotTessellated": "{n} × {type} без тесселяции"
+ "io.w.compImpNotTessellated": "{n} × {type} без тесселяции",
+ "io.w.u_typical": "Есть типовые значения, проверьте: {materials}"
 }

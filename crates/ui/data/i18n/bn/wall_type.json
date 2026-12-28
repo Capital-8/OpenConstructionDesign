@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "আপনি যে পৃষ্ঠ রোধ ব্যবহার করেন তা লিখুন; প্রোগ্রামে কোনো অন্তর্নির্মিত মান নেই।",
  "wall_type.wt.u_missing": "ফলাফল নেই: এই স্তরের তাপ পরিবাহিতা নেই: {layers}",
  "wall_type.wt.u_layers": "{u} (শুধু স্তর, পৃষ্ঠ রোধ ছাড়া)",
+ "wall_type.wt.u_typical_col": "U-মান: সাধারণ মান, যাচাই করুন",
  "wall_type.wt.bad_conductivity": "তাপ পরিবাহিতা শূন্যের চেয়ে বড় সংখ্যা হতে হবে",
  "wall_type.wt.bad_surface": "পৃষ্ঠ রোধ শূন্য বা তার বেশি হতে হবে",
  "wall_type.wt.unit_u": "W/(m²·K)",

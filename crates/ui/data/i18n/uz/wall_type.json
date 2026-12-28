@@ -65,6 +65,7 @@
  "wall_type.wt.surface_note": "O‘zingiz ishlatadigan sirt qarshiliklarini kiriting; dasturda tayyor qiymatlar yo‘q.",
  "wall_type.wt.u_missing": "Natija yo‘q: bu qatlamning issiqlik o‘tkazuvchanligi yo‘q: {layers}",
  "wall_type.wt.u_layers": "{u} (faqat qatlamlar, sirt qarshiliklarisiz)",
+ "wall_type.wt.u_typical_col": "U qiymati: odatiy qiymatlar, tekshiring",
  "wall_type.wt.bad_conductivity": "Issiqlik o‘tkazuvchanlik noldan katta son bo‘lishi kerak",
  "wall_type.wt.bad_surface": "Sirt qarshiligi nol yoki undan katta bo‘lishi kerak",
  "wall_type.wt.unit_u": "W/(m²·K)",

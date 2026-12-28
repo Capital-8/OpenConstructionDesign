@@ -83,5 +83,6 @@
  "io.w.compImpNoTriangles": "preskočeno {n} primitiva bez trokuta",
  "io.w.compImpNotClosed": "mreže zajedno nisu zatvorene: obujam je 0",
  "io.w.compImpFewCorners": "{n} ploha s manje od 3 vrha",
- "io.w.compImpNotTessellated": "{n} × {type} nije teselirano"
+ "io.w.compImpNotTessellated": "{n} × {type} nije teselirano",
+ "io.w.u_typical": "Sadrži tipične vrijednosti, provjerite: {materials}"
 }
