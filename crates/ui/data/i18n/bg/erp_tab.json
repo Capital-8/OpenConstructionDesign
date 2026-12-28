@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Количествата остават същите.",
  "erp_el.no_price": "Елементи без цена: {n}",
  "erp_el.other_rev": "Елементи с цени от друга ревизия: {n}",
- "erp_el.all_priced": "Всеки елемент в сметката има цена."
+ "erp_el.all_priced": "Всеки елемент в сметката има цена.",
+ "erp_el.pick": "Изберете един или повече елементи от модела.",
+ "erp_el.first": "Поискани са само първите {n} от {m} избрани елемента.",
+ "erp_el.found": "В публикуваната ревизия: {n} от {m} елемента",
+ "erp_el.lacking": "{name}: елементи без стойност: {n}",
+ "erp_revs.time.left_out": "Работи извън графика",
+ "erp_revs.time.assumed": "Допускания за продължителностите",
+ "erp_revs.time.basis": "{name}: {qty} при {rate}; бригада: {crew}; часове на ден: {hours}; работни дни: {days}",
+ "erp_revs.time.by_hand": "{name}: зададено ръчно в ERP; работни дни: {days}",
+ "erp_revs.buy.names": "Тръжни пакети",
+ "erp_revs.buy.issued_one": "{name}: вече издаден",
+ "erp_revs.buy.new": "Нови тръжни пакети: {n}"
 }

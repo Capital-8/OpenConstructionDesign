@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Le quantità restano uguali.",
  "erp_el.no_price": "Elementi senza prezzo: {n}",
  "erp_el.other_rev": "Elementi con prezzi di un'altra revisione: {n}",
- "erp_el.all_priced": "Ogni elemento del computo ha un prezzo."
+ "erp_el.all_priced": "Ogni elemento del computo ha un prezzo.",
+ "erp_el.pick": "Seleziona uno o più elementi del modello.",
+ "erp_el.first": "Sono stati richiesti solo i primi {n} di {m} elementi selezionati.",
+ "erp_el.found": "Nella revisione pubblicata: {n} di {m} elementi",
+ "erp_el.lacking": "{name}: elementi senza valore: {n}",
+ "erp_revs.time.left_out": "Lavori fuori dal programma",
+ "erp_revs.time.assumed": "Ipotesi alla base delle durate",
+ "erp_revs.time.basis": "{name}: {qty} a {rate}; squadra: {crew}; ore al giorno: {hours}; giorni lavorativi: {days}",
+ "erp_revs.time.by_hand": "{name}: impostato a mano nell'ERP; giorni lavorativi: {days}",
+ "erp_revs.buy.names": "Pacchetti di gara",
+ "erp_revs.buy.issued_one": "{name}: già emesso",
+ "erp_revs.buy.new": "Nuovi pacchetti di gara: {n}"
 }

@@ -97,5 +97,16 @@
  "erp_revs.buy.same": "Khối lượng không đổi.",
  "erp_el.no_price": "Cấu kiện chưa có giá: {n}",
  "erp_el.other_rev": "Cấu kiện có giá từ bản sửa đổi khác: {n}",
- "erp_el.all_priced": "Mọi cấu kiện trong dự toán đều có giá."
+ "erp_el.all_priced": "Mọi cấu kiện trong dự toán đều có giá.",
+ "erp_el.pick": "Chọn một hoặc nhiều cấu kiện của mô hình.",
+ "erp_el.first": "Chỉ hỏi {n} cấu kiện đầu tiên trong {m} cấu kiện đã chọn.",
+ "erp_el.found": "Trong bản sửa đổi đã công bố: {n} trên {m} cấu kiện",
+ "erp_el.lacking": "{name}: cấu kiện không có giá trị: {n}",
+ "erp_revs.time.left_out": "Công việc ngoài tiến độ",
+ "erp_revs.time.assumed": "Giả định về thời lượng",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; tổ đội: {crew}; giờ mỗi ngày: {hours}; ngày làm việc: {days}",
+ "erp_revs.time.by_hand": "{name}: đặt thủ công trong ERP; ngày làm việc: {days}",
+ "erp_revs.buy.names": "Gói thầu",
+ "erp_revs.buy.issued_one": "{name}: đã phát hành",
+ "erp_revs.buy.new": "Gói thầu mới: {n}"
 }
