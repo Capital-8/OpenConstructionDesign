@@ -871,6 +871,62 @@ mod tests {
         assert!(rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6, "{} vs {}", d.defl, p * l.powi(3) / (3.0 * E * s.iy));
     }
 
+    /// J of rectangles and tubes against a finite-difference solution of the torsion problem
+    /// (stress function, 1 and 2 mm grids extrapolated). The tube may be under it, never over.
+    #[test]
+    fn torsion_constant_of_a_given_profile_matches_the_torsion_problem() {
+        use ddc_ops::{Len, Profile as P};
+        let j = |p: P| sec_of_profile(&p).unwrap().j;
+        let rect = |w, h| j(P::Rect { w: Len::m(w), h: Len::m(h) });
+        let tube = |w, h, t| j(P::Tube { w: Len::m(w), h: Len::m(h), t: Len::m(t) });
+        assert!(rel(rect(0.2, 0.2), 2.24923e-4) < 1e-3, "{}", rect(0.2, 0.2));
+        assert!(rel(rect(0.2, 0.4), 7.31781e-4) < 1e-3, "{}", rect(0.2, 0.4));
+        assert_eq!(rect(0.2, 0.4), rect(0.4, 0.2));
+        // a very flat plate: b t^3 / 3 (1 - 0.630 t / b)
+        let flat = 0.4 * 0.004f64.powi(3) / 3.0 * (1.0 - 0.630 * 0.01);
+        assert!(rel(rect(0.4, 0.004), flat) < 1e-3, "{} vs {flat}", rect(0.4, 0.004));
+        for (w, h, t, want) in [
+            (0.2, 0.2, 0.008, 5.77096e-5),
+            (0.2, 0.4, 0.01, 1.92389e-4),
+            (0.2, 0.2, 0.04, 1.88969e-4),
+            (0.1, 0.2, 0.02, 3.48535e-5),
+            (0.2, 0.4, 0.06, 6.69739e-4),
+            (0.2, 0.2, 0.09, 2.24889e-4),
+        ] {
+            let got = tube(w, h, t);
+            assert!(got < want * 1.001 && got > want * 0.93, "{w} x {h} x {t}: {got} vs {want}");
+        }
+    }
+
+    /// An arm of `a` fixed at one end with a cross arm of `b` at the other, `p` down at the free tip.
+    fn bent_arm(a: f64, b: f64, p: f64) -> Design {
+        use ddc_ops::{Len, Profile as P};
+        let (o, c, tip) = (V3::new(0.0, 0.0, 0.0), V3::new(a, 0.0, 0.0), V3::new(a, b, 0.0));
+        let mut lat = Lat::default();
+        lat.member(o, c, 0, false);
+        lat.member(c, tip, 0, false);
+        lat.support(o, [true, true, true], true);
+        lat.load(1, tip, [0.0, 0.0, -p]);
+        let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
+        gs[0].fixed = true;
+        gs[0].custom = sec_of_profile(&P::Tube { w: Len::m(0.2), h: Len::m(0.2), t: Len::m(0.008) });
+        let crit = Crit { nodes: vec![tip], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+        let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
+        assert!(d.failed.is_none(), "{:?}", d.failed);
+        d
+    }
+
+    /// The tip goes down by P a^3 / 3EI + P b^3 / 3EI + P b^2 a / GJ; the last term is the twist.
+    #[test]
+    fn a_twisted_tube_deflects_as_far_as_the_closed_form() {
+        let (a, b, p) = (3.0, 2.0, 10e3);
+        let d = bent_arm(a, b, p);
+        // I = (0.2^4 - 0.184^4) / 12, J from the torsion problem
+        let (i, j) = (3.781427e-5, 5.77096e-5);
+        let want = p * (a.powi(3) + b.powi(3)) / (3.0 * E * i) + p * b * b * a / (G * j);
+        assert!(rel(d.defl, want) < 0.02, "{} vs {want}", d.defl);
+    }
+
     /// A hanger in tension carries factored load over its area; the ratio is the same
     /// closed-form number, so the sign of the axial force is right.
     #[test]
