@@ -331,7 +331,9 @@ fn recent_strip_keeps_off_the_input_of_the_chat_tab() {
             // the strip shows for a few seconds after a use it has not seen yet
             ddc_ui::frecency::note("view.zoom_fit");
             sh.settle();
-            assert!(sh.app.sbar.recent.rect().is_some(), "{size:?} {state:?}: over the plan a command brings it");
+            // on a low drawing area only the status bar's button brings it
+            let low = sh.app.sbar.recent.low;
+            assert_eq!(sh.app.sbar.recent.rect().is_none(), low, "{size:?} {state:?}: over the plan a command brings it");
             sh.app.run(AiMode::Chat.command());
             sh.settle();
             ddc_ui::frecency::note("view.zoom_all");
