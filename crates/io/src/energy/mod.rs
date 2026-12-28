@@ -464,6 +464,22 @@ fn clip_tri(poly: &[V], t: &Tri) -> Vec<V> {
     out
 }
 
+/// Plan area of the roof pieces and the volume between them and a floor at `z0`.
+fn prism(pieces: &[Vec<P3>], z0: f64) -> (f64, f64) {
+    let (mut plan, mut volume) = (0.0, 0.0);
+    for p in pieces {
+        let (mut a, mut v) = (0.0, 0.0);
+        for w in p.windows(2).skip(1) {
+            let tri = ((w[0][0] - p[0][0]) * (w[1][1] - p[0][1]) - (w[1][0] - p[0][0]) * (w[0][1] - p[0][1])) / 2.0;
+            a += tri;
+            v += tri * ((p[0][2] + w[0][2] + w[1][2]) / 3.0 - z0);
+        }
+        plan += a.abs();
+        volume += v.abs();
+    }
+    (plan, volume)
+}
+
 /// The roof of a room under a sloped roof: the outline lifted onto the roof plane (less the
 /// roof's thickness), or one piece for each roof facet when the outline spans several. `None`
 /// when the roof does not cover the room or is level there.
@@ -1075,6 +1091,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     let mut warnings = vec![];
     let mut roof_cache: HashMap<i64, Vec<Tri>> = HashMap::new();
     let mut sloped_rooms = 0;
+    let mut under_volumes = vec![];
 
     // spaces
     let mut rooms = vec![];
@@ -1492,6 +1509,11 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
                 match pitched_over {
                     Some(pieces) => {
                         sloped_rooms += 1;
+                        // the stated volume is the one the surfaces enclose, where the pieces cover the room
+                        let (plan, volume) = prism(&pieces, z0);
+                        if (plan - signed_area(outer).abs()).abs() < 0.01 {
+                            under_volumes.push((i, volume));
+                        }
                         // a wall shared with another room is written once for both: it keeps the room height
                         let own = |s: &&mut Surface| s.space == i && !matches!(s.boundary, Boundary::Space(_));
                         for s in surfaces.iter_mut().filter(own).filter(|s| s.tilt == 90.0 && s.source.starts_with("wall:")) {
@@ -1506,6 +1528,9 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
             }
         }
     }
+    for (i, volume) in under_volumes {
+        spaces[i].volume = volume;
+    }
     if gaps > 0 {
         warnings.push(format!(
             "{gaps} room outline edges have no wall and no room behind them: they are written as exterior walls of the default wall"
@@ -1513,7 +1538,7 @@ pub fn build(m: &Model) -> Result<EnergyModel, String> {
     }
     if sloped_rooms > 0 {
         warnings.push(format!(
-            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the outer walls of the room end at the roof, its volume stays that of the room height"
+            "{sloped_rooms} rooms sit under a sloped roof: the roof is written as sloped surfaces with the roof thickness taken off; the outer walls and the volume of the room end at the roof"
         ));
     }
     if other_openings > 0 {
