@@ -484,10 +484,14 @@ pub fn apply_lens(cam: &mut OrbitCamera, saved: &mut Option<f32>, s: Scheme) {
 }
 
 /// Keyboard move of the game scheme: `(forward, right, up)` each -1..1.
-pub fn move_axes(i: &egui::InputState, with_letters: bool) -> (f32, f32, f32) {
+pub fn move_axes(
+    i: &egui::InputState,
+    placed: &std::collections::HashSet<egui::Key>,
+    with_letters: bool,
+) -> (f32, f32, f32) {
     use egui::Key::*;
     let arrow = |a: egui::Key| f32::from(u8::from(i.key_down(a)));
-    let letter = |a: egui::Key| f32::from(u8::from(with_letters && i.key_down(a)));
+    let letter = |a: egui::Key| f32::from(u8::from(with_letters && placed.contains(&a)));
     let fwd = arrow(ArrowUp) - arrow(ArrowDown) + letter(W) - letter(S);
     let right = arrow(ArrowRight) - arrow(ArrowLeft) + letter(D) - letter(A);
     let up = letter(E) - letter(Q);
