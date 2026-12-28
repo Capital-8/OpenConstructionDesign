@@ -683,6 +683,127 @@ fn a_scheme_spelled_otherwise_is_the_scheme_here() {
 }
 
 #[test]
+fn a_tag_of_the_other_side_keeps_its_own_type() {
+    use crate::{TagCat, TagHost, TagSpec, TagType};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let a = mine.add_tag_type(&TagType::starter(TagCat::Wall, "Mine"), &[]).unwrap();
+    let tag = TagSpec { level: c.level, host: TagHost::Wall(c.walls[0]), offset: (0.0, 1.0), leader: false };
+    let tags = theirs.add_tags(&[tag]).unwrap();
+    let b = theirs.add_tag_type(&TagType::starter(TagCat::Wall, "Theirs"), &tags).unwrap();
+    assert_eq!(a, b, "both new types have one number");
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let sql = "SELECT t.name FROM dim d JOIN tag_type t ON t.id=d.annot_type";
+    assert_eq!(mine.db.query_row(sql, [], |r| r.get::<_, String>(0)).unwrap(), "Theirs");
+}
+
+#[test]
+fn a_tag_type_of_the_other_side_shows_its_own_parameter_in_its_own_text_style() {
+    use crate::{TagCat, TagPart, TagSrc, TagType};
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let param = |m: &mut Model, name: &str| {
+        m.add_param(&crate::ParamSpec {
+            name: name.into(),
+            ptype: crate::ParamType::Text,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["wall".into()],
+        })
+        .unwrap()
+    };
+    let style = |m: &mut Model, name: &str| {
+        let mut s = m.text_styles().unwrap().remove(0);
+        s.name = name.into();
+        m.add_text_style(&s).unwrap()
+    };
+    let (a, b) = (param(&mut mine, "Mine"), param(&mut theirs, "Theirs"));
+    assert_eq!(a, b, "both new parameters have one number");
+    assert_eq!(style(&mut mine, "Mine"), style(&mut theirs, "Theirs"));
+    let text = theirs.text_styles().unwrap().into_iter().find(|s| s.name == "Theirs").unwrap().id;
+    let mut ty = TagType::starter(TagCat::Wall, "T");
+    ty.rows = vec![vec![TagPart::new(TagSrc::Param(b, "Theirs".into()))]];
+    ty.text_style = Some(text);
+    theirs.add_tag_type(&ty, &[]).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let sql = "SELECT id FROM pparam WHERE name='Theirs'";
+    let here: i64 = mine.db.query_row(sql, [], |r| r.get(0)).unwrap();
+    assert_ne!(here, b);
+    let got = mine.tag_types().unwrap().remove(0);
+    assert_eq!(got.rows[0][0].src, TagSrc::Param(here, "Theirs".into()));
+    let style = mine.text_styles().unwrap().into_iter().find(|s| Some(s.id) == got.text_style).unwrap();
+    assert_eq!(style.name, "Theirs");
+}
+
+#[test]
+fn references_of_tags_do_not_move_tables_in_the_text_hash() {
+    let m = Model::open(":memory:").unwrap();
+    let s = tables::load(&m.db, &[]).unwrap();
+    let at = |n: &str| s.index(n).unwrap();
+    assert!(at("dim") < at("tag_type") && at("dim") < at("view_def"));
+}
+
+#[test]
+fn a_section_that_goes_takes_its_tags() {
+    let d = Dir::new();
+    let (mut m, _, c) = start(&d);
+    let sec = crate::SectionSpec {
+        kind: crate::ViewKind::Section,
+        name: "S".into(),
+        a: (1.0, -2.0),
+        b: (1.0, 2.0),
+        depth: 5.0,
+        far_clip: false,
+        steps: vec![],
+    };
+    let sec = m.add_view_def(&sec).unwrap();
+    let tag = crate::TagSpec { level: c.level, host: crate::TagHost::Wall(c.walls[0]), offset: (0.0, 1.0), leader: false };
+    let tags = m.add_tags(&[tag.clone(), tag]).unwrap();
+    m.db.execute("UPDATE dim SET annot_view=?1 WHERE id=?2", [sec, tags[0]]).unwrap();
+    let s = tables::load(&m.db, &[]).unwrap();
+    drop_row(&m.db, &s, &mut crate::Snapshots::new(), "view_def", sec).unwrap();
+    assert_eq!(count(&m, "dim"), 1, "the tag of the plan stays");
+}
+
+#[test]
+fn tags_arrive_without_a_type_deleted_on_this_side() {
+    use crate::{TagCat, TagHost, TagSpec, TagType};
+    let d = Dir::new();
+    let tag = |c: &Common, i: usize| TagSpec {
+        level: c.level,
+        host: TagHost::Wall(c.walls[i]),
+        offset: (0.0, 1.0),
+        leader: false,
+    };
+    let prep = |m: &mut Model, c: &Common| {
+        m.add_tags(&[tag(c, 0)]).unwrap();
+        m.add_tag_type(&TagType::starter(TagCat::Wall, "T"), &[]).unwrap();
+    };
+    let (mut mine, mut theirs, c) = start_with(&d, prep);
+    let ty = mine.tag_types().unwrap()[0].id;
+    let old: i64 = mine.db.query_row("SELECT id FROM dim", [], |r| r.get(0)).unwrap();
+    mine.delete_tag_type(ty).unwrap();
+    let new = theirs.add_tags(&[tag(&c, 1)]).unwrap()[0];
+    theirs.set_tag_type(&[old, new], Some(ty)).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(count(&mine, "dim"), 2, "the new tag came");
+    assert_eq!(count(&mine, "dim WHERE annot_type IS NOT NULL"), 0);
+    mine.undo().unwrap();
+    assert_eq!(count(&mine, "dim"), 1);
+}
+
+#[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};
     let d = Dir::new();

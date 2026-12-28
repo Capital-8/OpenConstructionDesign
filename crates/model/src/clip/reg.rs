@@ -117,6 +117,13 @@ pub(super) const LANE_DICTS: &[Dict] = &[
         create: true,
     },
     Dict {
+        t: "tag_type",
+        key: &["name"],
+        fks: &[("text_style", "anno_text_style")],
+        children: &[],
+        create: true,
+    },
+    Dict {
         t: "anno_line_style",
         key: &["name"],
         fks: &[],

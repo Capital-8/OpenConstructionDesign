@@ -204,6 +204,7 @@ impl Model {
             }
             let inv = crate::datum_view::drop_for_view(db, inv, &format!("section:{id}"))?;
             let inv = crate::annot_text::drop_view(db, inv, crate::AnnoView::Section(id))?;
+            let inv = crate::annot::drop_section_tags(db, inv, id)?;
             let inv = inv.then(crate::section_steps::write(db, id, &[])?);
             // the view's viewports on sheets are removed with it
             let inv = inv.then(crate::sheets::drop_viewports(db, "view_def", id)?);
@@ -720,6 +721,14 @@ impl Model {
 
     /// The view of a saved section/elevation.
     pub fn draw_view_def(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
+        let mut v = self.section_view_of(id, grids)?;
+        self.add_section_tags(id, &mut v.prims)?;
+        self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
+        Ok(v)
+    }
+
+    /// The drawing of a saved section with its annotations, before its tags and hides.
+    pub(crate) fn section_view_of(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
         let lod = self.view_lod(crate::phases::ViewKey::Section(id))?;
         let mut v = self.section_view_at(&self.view_def(id)?, grids, lod)?;
         let annos = crate::annot_text::view_prims(self, crate::AnnoView::Section(id))?;
@@ -729,7 +738,6 @@ impl Model {
             v.prims.retain(|p| !matches!(p, ViewPrim::Dim { side: Side::West, .. }));
         }
         v.prims.extend(annos);
-        self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
         Ok(v)
     }
 

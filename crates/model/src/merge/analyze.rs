@@ -426,6 +426,25 @@ pub(crate) fn canon_text(
             serde_json::to_string(&out)?
         }
         ("sheet_schedule", "schedule") => settings::placed_key(text, map)?,
+        ("tag_type", "data") => {
+            let Ok(mut v) = serde_json::from_str::<J>(text) else {
+                return Ok(text.to_string());
+            };
+            let mut moved = false;
+            let rows = v.get_mut("rows").and_then(J::as_array_mut).into_iter().flatten();
+            for part in rows.filter_map(J::as_array_mut).flatten() {
+                if part["src"].as_str() != Some("param") {
+                    continue;
+                }
+                let Some(id) = part["id"].as_i64() else { continue };
+                let here = map("pparam", id)?;
+                if here != id {
+                    part["id"] = J::from(here);
+                    moved = true;
+                }
+            }
+            if moved { v.to_string() } else { text.to_string() }
+        }
         _ => text.to_string(),
     })
 }
@@ -437,6 +456,7 @@ pub(crate) fn text_ref(table: &str) -> Option<(&'static str, Option<&'static str
         "constraint_rule" => Some(("walls", Some("kind"))),
         "sweep" => Some(("hosts", Some("host_kind"))),
         "sheet_schedule" => Some(("schedule", None)),
+        "tag_type" => Some(("data", None)),
         _ => None,
     }
 }

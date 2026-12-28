@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "etichetta eliminata",
  "sketch_edit.tag_all_done": "tutti gli elementi sono già etichettati",
  "sketch_edit.tag_all_ok": "etichette: {n}",
+ "sketch_edit.arranged": "etichette spostate: {n}",
  "sketch_edit.tag_all_fail": "etichette non posizionate: {e}",
  "sketch_edit.dims_ok": "quote nella vista: {after} (erano {before})",
  "sketch_edit.dims_fail": "quote non create: {e}",

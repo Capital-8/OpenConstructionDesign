@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "tag dihapus",
  "sketch_edit.tag_all_done": "semua elemen sudah diberi tag",
  "sketch_edit.tag_all_ok": "tag: {n}",
+ "sketch_edit.arranged": "label dipindahkan: {n}",
  "sketch_edit.tag_all_fail": "tag tidak ditempatkan: {e}",
  "sketch_edit.dims_ok": "dimensi di tampilan: {after} (sebelumnya {before})",
  "sketch_edit.dims_fail": "dimensi tidak dibuat: {e}",

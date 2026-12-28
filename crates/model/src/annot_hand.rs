@@ -11,7 +11,8 @@ use ddc_geom::v2;
 use rusqlite::{params, Connection, OptionalExtension};
 
 use super::super::{read_spec, refs_text, Ctx, DimKind, DimRef, DimSpec, COLS, P};
-use super::{host_info, plan_tags_without, tag_rows, tag_size, TagHost, TagSpec};
+use super::tag_types::Types;
+use super::{host_info, plan_tags_without, tag_rows, tag_size, tag_views, TagHost, TagSpec};
 use crate::ops::Inv;
 use crate::{Error, Model};
 
@@ -25,6 +26,7 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
             db.execute_batch(&format!("ALTER TABLE dim ADD COLUMN {col} {ty}"))?;
         }
     }
+    super::tag_types_migrate(db)?;
     // a trigger, so that every way a hand row arrives (edit, redo, paste) makes the claim
     let claim = format!("BEGIN {}; END", claim_sql());
     let when = "WHEN NEW.kind<>'tag' AND COALESCE(NEW.annot_hand,0)&1=1";
@@ -248,6 +250,7 @@ impl Model {
         let all: BTreeMap<i64, TagSpec> = tag_rows(&self.db, None)?.into_iter().collect();
         let by_hand = hand_ids(&self.db)?;
         let mut rows: Vec<(i64, P, bool)> = vec![];
+        let types = Types::load(&self.db)?;
         {
             let mut cx = Ctx {
                 db: &self.db,
@@ -257,8 +260,9 @@ impl Model {
                 let spec = all
                     .get(&id)
                     .ok_or_else(|| Error::Invalid(format!("no such tag {id}")))?;
-                let info = host_info(&mut cx, spec.host)?
+                let mut info = host_info(&mut cx, spec.host)?
                     .ok_or_else(|| Error::Invalid(format!("tag {id}: its element is gone")))?;
+                types.fill(&mut cx, spec.host, types.of_tag(id), &mut info)?;
                 let (w, h) = tag_size(info.cat, &info.text);
                 let leader = off.0.abs() > w / 2.0 || off.1.abs() > h / 2.0;
                 if spec.offset == off && spec.leader == leader && by_hand.contains(&id) {
@@ -338,18 +342,22 @@ impl Model {
     /// free spot beside the host. One operation; the count of tags placed again.
     pub fn reset_tags(&mut self, ids: &[i64]) -> Result<usize, Error> {
         let all: BTreeMap<i64, TagSpec> = tag_rows(&self.db, None)?.into_iter().collect();
-        let mut by_level: BTreeMap<i64, Vec<(i64, TagHost)>> = BTreeMap::new();
+        // by level and, of level-less tags, by section
+        let mut by_level: BTreeMap<(i64, Option<i64>), Vec<(i64, TagHost)>> = BTreeMap::new();
         let mut seen = BTreeSet::new();
         for id in ids {
             if let Some(s) = all.get(id).filter(|_| seen.insert(*id)) {
-                by_level.entry(s.level).or_default().push((*id, s.host));
+                by_level.entry((s.level, tag_views::view_of(&self.db, *id)?)).or_default().push((*id, s.host));
             }
         }
         let mut rows: Vec<(i64, TagSpec)> = vec![];
-        for (lv, list) in &by_level {
+        for ((lv, view), list) in &by_level {
             let skip: BTreeSet<i64> = list.iter().map(|x| x.0).collect();
             let hosts: Vec<TagHost> = list.iter().map(|x| x.1).collect();
-            let specs = plan_tags_without(&self.db, *lv, &hosts, false, &skip)?;
+            let specs = match view {
+                Some(v) => tag_views::plan(&self.db, *v, &self.section_untagged(*v)?, &hosts, false, &skip)?,
+                None => plan_tags_without(&self.db, *lv, &hosts, false, &skip)?,
+            };
             rows.extend(list.iter().map(|x| x.0).zip(specs));
         }
         // a tag already where the program puts it is not an edit
@@ -379,6 +387,9 @@ impl Model {
         let all: BTreeMap<i64, TagSpec> = tag_rows(&self.db, None)?.into_iter().collect();
         // (id, host point, head, box size)
         let mut items: Vec<(i64, ddc_geom::V2, ddc_geom::V2, (f64, f64))> = vec![];
+        let types = Types::load(&self.db)?;
+        // host points of section tags, by section
+        let mut drawn: BTreeMap<i64, BTreeMap<i64, P>> = BTreeMap::new();
         {
             let mut cx = Ctx {
                 db: &self.db,
@@ -389,7 +400,17 @@ impl Model {
                 let Some(spec) = all.get(id).filter(|_| seen.insert(*id)) else {
                     continue;
                 };
-                if let Some(i) = host_info(&mut cx, spec.host)? {
+                let view = tag_views::view_of(&self.db, *id)?;
+                if let Some(mut i) = host_info(&mut cx, spec.host)? {
+                    types.fill(&mut cx, spec.host, types.of_tag(*id), &mut i)?;
+                    if let Some(v) = view {
+                        if let std::collections::btree_map::Entry::Vacant(e) = drawn.entry(v) {
+                            let tags = self.section_tags(v, &self.section_untagged(v)?)?;
+                            e.insert(tags.into_iter().map(|t| (t.id, t.anchor)).collect());
+                        }
+                        let Some(a) = drawn.get(&v).and_then(|d| d.get(id)) else { continue };
+                        i.anchor = v2(a.0, a.1);
+                    }
                     let head = i.anchor + v2(spec.offset.0, spec.offset.1);
                     items.push((*id, i.anchor, head, tag_size(i.cat, &i.text)));
                 }

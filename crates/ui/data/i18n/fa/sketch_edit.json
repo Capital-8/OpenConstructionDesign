@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "برچسب حذف شد",
  "sketch_edit.tag_all_done": "همه‌ی عناصر از قبل برچسب دارند",
  "sketch_edit.tag_all_ok": "برچسب‌ها: {n}",
+ "sketch_edit.arranged": "برچسب‌های جابه‌جاشده: {n}",
  "sketch_edit.tag_all_fail": "برچسب‌ها گذاشته نشدند: {e}",
  "sketch_edit.dims_ok": "بُعدها در نما: {after} (قبلاً {before})",
  "sketch_edit.dims_fail": "بُعدها ساخته نشدند: {e}",

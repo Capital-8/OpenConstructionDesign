@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "oznaka obrisana",
  "sketch_edit.tag_all_done": "svi elementi već su označeni",
  "sketch_edit.tag_all_ok": "oznake: {n}",
+ "sketch_edit.arranged": "premještene oznake: {n}",
  "sketch_edit.tag_all_fail": "oznake nisu postavljene: {e}",
  "sketch_edit.dims_ok": "kote u pogledu: {after} (bilo {before})",
  "sketch_edit.dims_fail": "kote nisu izrađene: {e}",

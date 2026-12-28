@@ -102,6 +102,20 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("boundary_link", "wall", "wall"),
 ];
 
+/// References of annotations. They do not move a table in the order of a file read alone: the
+/// text hash of older releases walks the tables in that order.
+const NOTE_REFS: &[(&str, &str, &str)] = &[
+    ("dim", "annot_type", "tag_type"),
+    ("dim", "annot_view", "view_def"),
+    ("tag_type", "text_style", "anno_text_style"),
+];
+
+/// References to a look only: a row whose look is gone from this side has the built-in one.
+pub(crate) const LOOKS: &[(&str, &str)] = &[
+    ("dim", "annot_type"),
+    ("tag_type", "text_style"),
+];
+
 /// "Kind + id" references in main tables and parts (kind is a table name).
 const POLY_REFS: &[(&str, &str, &str)] = &[
     ("host_opening", "host_kind", "host"),
@@ -348,6 +362,7 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
         .collect::<Result<_, _>>()?;
     let mut declared = crate::integrity::all_refs();
     declared.extend_from_slice(EXTRA_REFS);
+    declared.extend_from_slice(NOTE_REFS);
     let present: HashSet<&str> = names.iter().map(String::as_str).collect();
     let mut tables = vec![];
     let mut children = vec![];
@@ -424,19 +439,23 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
         }
     }
     Ok(Schema {
-        tables: parents_first(tables),
+        tables: parents_first(tables, !also.is_empty()),
         children,
     })
 }
 
-/// "Parents before children" order; a reference cycle is appended as is.
-fn parents_first(mut rest: Vec<Table>) -> Vec<Table> {
+/// "Parents before children" order; a reference cycle is appended as is. `notes`: [`NOTE_REFS`]
+/// count too.
+fn parents_first(mut rest: Vec<Table>, notes: bool) -> Vec<Table> {
+    let note = |t: &str, c: &str| NOTE_REFS.iter().any(|r| r.0 == t && r.1 == c);
     let mut out: Vec<Table> = Vec::with_capacity(rest.len());
     while !rest.is_empty() {
         let names: HashSet<String> = rest.iter().map(|t| t.name.clone()).collect();
         let ready = rest.iter().position(|t| {
             !t.refs.iter().any(|r| match r {
-                RefCol::To { parent, .. } => *parent != t.name && names.contains(parent),
+                RefCol::To { col, parent } => {
+                    *parent != t.name && names.contains(parent) && (notes || !note(&t.name, col))
+                }
                 RefCol::Poly { .. } => false,
             })
         });

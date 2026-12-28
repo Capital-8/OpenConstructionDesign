@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "התג נמחק",
  "sketch_edit.tag_all_done": "לכל האלמנטים כבר יש תג",
  "sketch_edit.tag_all_ok": "תגים: {n}",
+ "sketch_edit.arranged": "תוויות שהוזזו: {n}",
  "sketch_edit.tag_all_fail": "התגים לא הוצבו: {e}",
  "sketch_edit.dims_ok": "מידות במבט: {after} (היו {before})",
  "sketch_edit.dims_fail": "המידות לא נוצרו: {e}",

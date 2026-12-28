@@ -2447,6 +2447,65 @@ mod tests {
         }
     }
 
+    /// Lines, prefix, unit and text style of a tag type and the bent leader reach the plan and
+    /// the section on the sheet, the PDF and the DXF.
+    #[test]
+    fn typed_tags_reach_plan_and_section_on_sheet_pdf_and_dxf() {
+        use ddc_model::{TagCat, TagPart, TagSrc, TagType, TagUnit, ViewKey};
+        let (mut m, lv, sec) = house();
+        let big = m.text_styles().unwrap().into_iter().find(|s| s.height_mm == 5.0).unwrap().id;
+        let part = |src, prefix: &str, unit| TagPart { prefix: prefix.into(), unit, symbol: false, ..TagPart::new(src) };
+        let door = TagType {
+            text_style: Some(big),
+            default: true,
+            rows: vec![
+                vec![TagPart::new(TagSrc::Mark)],
+                vec![part(TagSrc::Width, "B=", TagUnit::Mm), part(TagSrc::Height, "x", TagUnit::Mm)],
+            ],
+            ..TagType::starter(TagCat::Door, "Size")
+        };
+        m.add_tag_type(&door, &[]).unwrap();
+        let wall = TagType {
+            default: true,
+            rows: vec![vec![part(TagSrc::Height, "H=", TagUnit::Cm)]],
+            ..TagType::starter(TagCat::Wall, "Wall height")
+        };
+        m.add_tag_type(&wall, &[]).unwrap();
+        let host = m.untagged(lv, &[TagCat::Door]).unwrap()[0];
+        m.set_mark(host, "D7").unwrap();
+        m.tag_element(lv, host, true).unwrap();
+        let tag = m.tags(lv).unwrap()[0].id;
+        m.drag_tags(&[(tag, (1.5, 2.5))]).unwrap();
+        m.set_tag_elbow(tag, Some((0.0, 2.5))).unwrap();
+        assert_eq!(m.tag_all_in(ViewKey::Section(sec), &[TagCat::Wall], true).unwrap().len(), 2, "the two cut walls");
+        let a = m.add_sheet(&SheetDef::new("A-103", "Tags")).unwrap();
+        let cut = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        m.add_viewport(&vp(a, cut, 100.0, (120.0, 150.0))).unwrap();
+        m.add_viewport(&vp(a, ViewRef::View(sec), 100.0, (300.0, 150.0))).unwrap();
+        let f = doors;
+        let c = ctx(&f);
+        let d = compose_sheet(&m, a, &c).unwrap().drawing;
+        let texts: Vec<(&str, f64)> = d
+            .marks
+            .iter()
+            .filter_map(|(_, mk)| match mk {
+                Mark::Text { s, h, layer, .. } if *layer == super::super::TAGS => Some((s.as_str(), *h)),
+                _ => None,
+            })
+            .collect();
+        assert!(texts.contains(&("D7", 5.0)) && texts.contains(&("B=900 x2100", 5.0)), "{texts:?}");
+        let walls = texts.iter().filter(|t| t.0.starts_with("H=300")).count();
+        assert!(walls >= 1, "the section's wall tags: {texts:?}");
+        let bent = d.marks.iter().any(|(_, mk)| matches!(mk, Mark::Line { pts, closed: false, layer, .. } if *layer == super::super::TAGS && pts.len() == 3));
+        assert!(bent, "the leader keeps its elbow");
+        assert!(dxf_on(&d, "Tags") > 4);
+        let pdf = PdfFile::parse(&export_sheets_pdf(&m, &[a], &c).unwrap()).unwrap();
+        let page = pdf.page(0).unwrap();
+        for want in ["D7", "B=900 x2100", "H=300"] {
+            assert!(page.texts.iter().any(|t| t.string.contains(want)), "{want}");
+        }
+    }
+
     #[test]
     fn annotation_text_height_is_paper_size_at_any_viewport_scale() {
         let (mut m, lv, _) = house();

@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "марку видалено",
  "sketch_edit.tag_all_done": "усі елементи вже позначено",
  "sketch_edit.tag_all_ok": "марок: {n}",
+ "sketch_edit.arranged": "переставлено марок: {n}",
  "sketch_edit.tag_all_fail": "марки не розставлено: {e}",
  "sketch_edit.dims_ok": "розміри у виді: {after} (було {before})",
  "sketch_edit.dims_fail": "розміри не створено: {e}",

@@ -37,6 +37,8 @@ mod line_tools_tests;
 pub mod tags;
 #[path = "tools/tag_hand.rs"]
 pub mod tag_hand;
+#[path = "tools/tag_types_ui.rs"]
+pub mod tag_types_ui;
 #[path = "tools/ann_edit.rs"]
 pub mod ann_edit;
 use tags::{AnnMode, AnnOut, AnnTool, TagAllDlg, TagEdit};
@@ -1471,6 +1473,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "dt.edit",
     "tg.leader",
     "tg.title",
+    "tg.arrange",
     "tg.new",
     "tg.cat.door",
     "tg.cat.window",
@@ -2216,7 +2219,6 @@ impl Lane {
         }
         self.options(ui, ed, rect, t);
         self.filter_window(ui, ed, crate::ui_is_ru());
-        self.tag_all_window(ui, ed);
     }
 
     /// One frame of the open selection filter in the given language, for the layout contract.
@@ -2509,7 +2511,7 @@ impl Lane {
     }
 
     /// "Tag all": categories with the count of untagged elements, a leader, OK.
-    fn tag_all_window(&mut self, ui: &mut egui::Ui, ed: &mut Editor) {
+    pub fn tag_all_window(&mut self, ui: &mut egui::Ui, ed: &mut Editor) {
         let Some(dlg) = &mut self.tag_all else {
             return;
         };
@@ -2517,7 +2519,8 @@ impl Lane {
         let lb = self.labels.clone();
         let (th_arc, ru) = (ddc_ui::theme::of(ui.ctx()), crate::ui_is_ru());
         let th: &ddc_ui::Theme = &th_arc;
-        let (mut open, mut ok) = (true, false);
+        let (mut open, mut ok, mut arrange) = (true, false, false);
+        let plan = matches!(dlg.target(ed), ddc_model::ViewKey::Plan(_));
         kit::Dialog::new("tag_all", lb.t("tg.title"), kit::DialogSize::Confirm)
             .open(&mut open)
             .show(ui.ctx(), |ui| {
@@ -2549,20 +2552,26 @@ impl Lane {
                 }
                 ui.add_space(ddc_ui::theme::space::SM);
                 ddc_ui::widgets::checkbox(ui, th, &mut dlg.leader, &lb.t("tg.leader"));
+                let types = crate::tr_lang(ru, "tagt.menu", &[]);
+                if ddc_ui::widgets::Button::quiet(&types).show(ui, th).clicked() {
+                    tag_types_ui::open(ed, &[]);
+                }
                 let why = sel_panels::tag_ok_block(dlg.chosen().len())
                     .map(|k| crate::tr_lang(ru, k, &[]));
                 if let Some(w) = &why {
                     sel_panels::note(ui, th, w);
                 }
-                kit::dialog_footer(ui, |ui| {
-                    ok = kit::primary_action(ui, lb.t("flt.ok"), why.as_deref());
-                });
+                kit::dialog_footer_split(
+                    ui,
+                    |ui| arrange = plan && kit::secondary_button(ui, lb.t("tg.arrange")).clicked(),
+                    |ui| ok = kit::primary_action(ui, lb.t("flt.ok"), why.as_deref()),
+                );
             });
-        if ok {
-            let o = dlg.commit(ed);
+        if ok || arrange {
+            let o = if arrange { dlg.arrange(ed) } else { dlg.commit(ed) };
             self.ann_out(ed, o);
         }
-        if ok || !open {
+        if ok || arrange || !open {
             self.tag_all = None;
         }
     }
@@ -3042,7 +3051,13 @@ fn h_tag_all(a: &mut EditorApp) {
         return;
     }
     labels(a);
-    a.plan.b.tag_all = Some(TagAllDlg::default());
+    let view = match crate::view_gfx_ui::active_view(a) {
+        // a 3D view has no tags: the plan of the level is meant
+        ddc_model::ViewKey::ThreeD => None,
+        ddc_model::ViewKey::Plan(l) if l == a.ed.level => None,
+        v => Some(v),
+    };
+    a.plan.b.tag_all = Some(TagAllDlg { view, ..TagAllDlg::default() });
 }
 fn h_dim_auto(a: &mut EditorApp) {
     if crate::annot_text::in_drafting(&a.ed) {

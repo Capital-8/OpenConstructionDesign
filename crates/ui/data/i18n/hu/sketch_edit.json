@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "címke törölve",
  "sketch_edit.tag_all_done": "minden elem már meg van címkézve",
  "sketch_edit.tag_all_ok": "címkék: {n}",
+ "sketch_edit.arranged": "áthelyezett címkék: {n}",
  "sketch_edit.tag_all_fail": "a címkék nem lettek elhelyezve: {e}",
  "sketch_edit.dims_ok": "méretek a nézetben: {after} (előtte {before})",
  "sketch_edit.dims_fail": "a méretek nem jöttek létre: {e}",

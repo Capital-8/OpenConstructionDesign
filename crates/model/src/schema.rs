@@ -118,6 +118,8 @@ use crate::Error;
 /// that holds one raises its `min_reader` to `mass::TURNED_READER`.
 /// 66 - solids with chamfered or rounded edges (`def.kind` "edged"; no new table or column). Such
 /// a solid raises the file's `min_reader` to 66, by trigger: an older build cannot read its form.
+/// Without a number of their own: tag types `tag_type`, `dim.annot_type` and the tags of sections
+/// `dim.annot_view` (additive, nullable, by presence, `annot::tags::tag_types`).
 /// 67 (`mesh_body`) belongs to another branch: one number, one meaning. So does 68 (window depth).
 /// 69 - formula, default value and tooltip of project parameters (`pparam.formula`, `dflt`, `tip`) and
 /// the types angle, material, reference (additive, `params::migrate`). A file that uses a formula, a

@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "ট্যাগ মুছে ফেলা হয়েছে",
  "sketch_edit.tag_all_done": "সব উপাদানে ইতিমধ্যে ট্যাগ আছে",
  "sketch_edit.tag_all_ok": "ট্যাগ: {n}",
+ "sketch_edit.arranged": "সরানো লেবেল: {n}",
  "sketch_edit.tag_all_fail": "ট্যাগ বসানো হয়নি: {e}",
  "sketch_edit.dims_ok": "ভিউতে ডাইমেনশন: {after} (আগে ছিল {before})",
  "sketch_edit.dims_fail": "ডাইমেনশন তৈরি হয়নি: {e}",

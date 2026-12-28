@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "etiqueta eliminada",
  "sketch_edit.tag_all_done": "todos los elementos ya están etiquetados",
  "sketch_edit.tag_all_ok": "etiquetas: {n}",
+ "sketch_edit.arranged": "etiquetas movidas: {n}",
  "sketch_edit.tag_all_fail": "etiquetas no colocadas: {e}",
  "sketch_edit.dims_ok": "cotas en vista: {after} (antes {before})",
  "sketch_edit.dims_fail": "cotas no creadas: {e}",

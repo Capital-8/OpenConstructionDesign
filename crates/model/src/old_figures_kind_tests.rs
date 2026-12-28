@@ -49,7 +49,7 @@ slab_type_add slab_type_set soffit_add soffit_delete soffit_edit solid_add solid
 solid_delete solid_edit solid_hosts solid_member src_detach src_drop_link stair_add stair_edit
 steel_conn_add steel_conn_delete steel_conn_edit sweep_add sweep_delete sweep_edit sweep_profile
 tag_add tag_delete tag_drag tag_elbow tag_leader tag_mark tag_move tag_orient tag_place
-tag_reset taper_add taper_delete taper_drain taper_edit topo_add topo_boundary topo_delete
+tag_reset tag_type_add tag_type_delete tag_type_edit tag_type_set taper_add taper_delete taper_drain taper_edit topo_add topo_boundary topo_delete
 topo_edit topo_pad_add topo_pad_delete topo_pad_edit topo_point_move topo_points_add
 topo_points_delete topo_points_move topo_props topo_region_add topo_region_delete topo_site
 trace_follow value_source value_src value_verify view3d_add view3d_delete view3d_update

@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "タグのタイプ…",
+ "tagt.title": "タグのタイプ",
+ "tagt.type": "タグのタイプ",
+ "tagt.builtin": "組み込みの文字",
+ "tagt.new_name": "タグのタイプ {n}",
+ "tagt.usual": "通常のタグ文字",
+ "tagt.default": "このカテゴリの新しいタグにこのタイプを使う",
+ "tagt.used": "このタイプのタグ: {n}。変更はすべてに反映されます。",
+ "tagt.line": "{n} 行目",
+ "tagt.add_part": "パラメータを追加",
+ "tagt.prefix": "接頭辞",
+ "tagt.suffix": "接尾辞",
+ "tagt.symbol": "単位を表示",
+ "tagt.decimals": "小数点以下の桁数",
+ "tagt.give_sel": "選択したタグに適用: {n}",
+ "tagt.give_all": "カテゴリのすべてのタグに適用",
+ "tagt.no_tags": "タグが選択されていません",
+ "tagt.save_first": "先にタイプを保存してください",
+ "tagt.empty": "パラメータを 1 つ以上追加してください",
+ "tagt.given": "変更されたタグ: {n}",
+ "tagt.failed": "タグのタイプ: {e}"
+}

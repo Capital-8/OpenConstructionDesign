@@ -37,6 +37,8 @@ pub struct TagSel {
     /// Plan scale of a sheet viewport (1:n, n); 0 for the plan itself. Tags keep their paper
     /// size, so on a sheet their extent in the model grows with n.
     pub scale: f64,
+    /// The tags of a saved section on its drawing: they belong to no level.
+    pub own: Option<Vec<Tag>>,
 }
 
 /// The grip that bends the leader of `t`: its elbow, or the middle of the leader before it is
@@ -69,6 +71,10 @@ impl TagSel {
             if !ed.selection.is_empty() {
                 self.ids.clear();
             }
+            if let Some(own) = &self.own {
+                self.ids.retain(|id| own.iter().any(|t| t.id == *id));
+                return;
+            }
             match self.other_level(ed) {
                 Some(l) => match ed.tags_on(l) {
                     Ok(ts) => self.ids.retain(|id| ts.iter().any(|t| t.id == *id)),
@@ -84,6 +90,9 @@ impl TagSel {
     }
 
     pub(super) fn tag(&self, ed: &Editor, id: i64) -> Option<Tag> {
+        if let Some(own) = &self.own {
+            return own.iter().find(|t| t.id == id).cloned();
+        }
         match self.other_level(ed) {
             Some(l) => ed.tags_on(l).ok()?.iter().find(|t| t.id == id).cloned(),
             None => ed.tags.iter().find(|t| t.id == id).cloned(),
@@ -99,6 +108,9 @@ impl TagSel {
             let (w, h) = if t.angle.abs() > std::f64::consts::FRAC_PI_4 { (h, w) } else { (w, h) };
             (p.x - t.head.0).abs() <= w * k / 2.0 + r * 0.5 && (p.y - t.head.1).abs() <= h * k / 2.0 + r * 0.5
         };
+        if let Some(own) = &self.own {
+            return own.iter().find(|t| near(t)).cloned();
+        }
         match self.other_level(ed) {
             Some(l) => ed.tags_on(l).ok()?.iter().find(|t| near(t)).cloned(),
             None => ed.tags.iter().find(|t| near(t)).cloned(),
@@ -288,6 +300,7 @@ pub fn draw_selected(p: &egui::Painter, ed: &Editor, s: &TagSel, to_s: &dyn Fn(V
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Act {
+    TagTypes,
     TagReset,
     TagUnbend,
     TagAlign(TagAlign),
@@ -366,6 +379,7 @@ pub fn menu(
                     }
                 };
                 if !sel.is_empty() {
+                    row(ui, "tagt.menu", "", true, MenuTone::Normal, Act::TagTypes);
                     let hand = sel.iter().any(|t| t.hand);
                     row(ui, "annot.menu.tag_reset", "annot.menu.nothing_to_reset", hand, MenuTone::Normal, Act::TagReset);
                     let bent = sel.iter().any(|t| t.elbow.is_some());
@@ -407,6 +421,10 @@ pub fn menu(
         *open = None;
     }
     let out = match act {
+        Some(Act::TagTypes) => {
+            super::tag_types_ui::open(ed, &sel);
+            Ok(true)
+        }
         Some(Act::TagReset) => tags.reset(ed),
         Some(Act::TagUnbend) => tags.unbend(ed),
         Some(Act::TagAlign(how)) => tags.align(ed, how),

@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "znacznik usunięty",
  "sketch_edit.tag_all_done": "wszystkie elementy mają już znaczniki",
  "sketch_edit.tag_all_ok": "znaczniki: {n}",
+ "sketch_edit.arranged": "przesunięte etykiety: {n}",
  "sketch_edit.tag_all_fail": "znaczniki nie zostały umieszczone: {e}",
  "sketch_edit.dims_ok": "wymiary w widoku: {after} (było {before})",
  "sketch_edit.dims_fail": "wymiary nie zostały utworzone: {e}",

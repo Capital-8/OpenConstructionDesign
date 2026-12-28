@@ -26,7 +26,7 @@ pub enum TagHost {
 }
 
 impl TagHost {
-    fn table(self) -> &'static str {
+    pub fn table(self) -> &'static str {
         match self {
             TagHost::Wall(_) => "wall",
             TagHost::Opening(_) => "opening",
@@ -91,6 +91,12 @@ pub struct TagText {
     pub area: Option<f64>,
     /// Floor finish id of a room, filled by `Model::plan_view` like its untagged `RoomTag`.
     pub finish: Option<String>,
+    /// Lines of the tag's type ([`TagText::typed_lines`]); None: the built-in text.
+    pub rows: Option<Vec<Vec<TagCell>>>,
+    /// The type the lines come from.
+    pub kind: Option<i64>,
+    /// Text height of the type's text style on paper, mm; None: the usual tag size.
+    pub height_mm: Option<f64>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -248,7 +254,7 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
                     name,
                     // a room nothing closes has no area, not an area of zero
                     area: area.filter(|a| *a > 1e-9),
-                    finish: None,
+                    ..Default::default()
                 },
             })
         }
@@ -279,9 +285,17 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
     })
 }
 
+/// Text height of a tag without a text style, mm on paper.
+const USUAL_MM: f64 = 2.5;
+
 /// Tag extent in plan (m): by character count, at 1:100 scale.
 pub fn tag_size(cat: TagCat, t: &TagText) -> (f64, f64) {
     let chars = |s: &str| s.chars().count().max(1) as f64;
+    if let Some(l) = t.typed_lines(&TagFmt::default()) {
+        let k = t.height_mm.unwrap_or(USUAL_MM) / USUAL_MM;
+        let w = l.iter().map(|s| chars(s)).fold(1.0, f64::max);
+        return ((0.16 * w + 0.35) * k, (0.42 + 0.4 * (l.len() - 1) as f64) * k);
+    }
     match cat {
         TagCat::Room => {
             let top = chars(&format!("{} {}", t.mark, t.name));
@@ -344,12 +358,10 @@ fn wall_segs(cx: &mut Ctx, level: i64) -> Result<Vec<(V2, V2, f64)>, Error> {
     Ok(out)
 }
 
-/// Placement without overlaps: the first candidate clear of placed tags and walls; with none
-/// near, a far place with a leader (the third value: a leader is needed).
-fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
-    let (w, h) = tag_size(info.cat, &info.text);
+/// Places next to the host, best first.
+fn near_cands(info: &HostInfo, w: f64, h: f64) -> Vec<V2> {
     let (n, d) = (info.normal, info.along);
-    let cands: Vec<V2> = match info.cat {
+    match info.cat {
         TagCat::Door | TagCat::Window => {
             let k = 0.2 + h / 2.0 + w.max(h) * 0.25;
             let mut v = vec![];
@@ -380,7 +392,14 @@ fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
             v2(0.0, 1.4),
         ],
         TagCat::Comp => vec![v2(0.0, 0.6), v2(0.0, -0.6), v2(0.9, 0.0), v2(-0.9, 0.0)],
-    };
+    }
+}
+
+/// Placement without overlaps: the first candidate clear of placed tags and walls; with none
+/// near, a far place with a leader (the third value: a leader is needed).
+fn auto_offset(info: &HostInfo, obs: &bins::Obstacles) -> (P, (V2, V2), bool) {
+    let (w, h) = tag_size(info.cat, &info.text);
+    let cands = near_cands(info, w, h);
     let rect = |o: V2| {
         let c = info.anchor + o;
         (c - v2(w / 2.0, h / 2.0), c + v2(w / 2.0, h / 2.0))
@@ -434,7 +453,11 @@ fn insert(db: &Connection, s: &TagSpec) -> Result<i64, Error> {
         "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) VALUES (?1,'tag',?2,?3,?4,?5,0,-1,0)",
         params![s.level, s.host.text(), s.offset.0, s.offset.1, if s.leader { 1.0 } else { 0.0 }],
     )?;
-    Ok(db.last_insert_rowid())
+    let id = db.last_insert_rowid();
+    if let Some(t) = tag_types::default_for(db, s.host)? {
+        db.execute("UPDATE dim SET annot_type=?2 WHERE id=?1", [id, t])?;
+    }
+    Ok(id)
 }
 
 fn tag_rows(db: &Connection, level: Option<i64>) -> Result<Vec<(i64, TagSpec)>, Error> {
@@ -620,12 +643,16 @@ fn plan_tags_without(
         db,
         walls: BTreeMap::new(),
     };
+    let types = tag_types::Types::load(db)?;
+    let mut again: BTreeMap<TagHost, i64> = BTreeMap::new();
     let mut obs = bins::Obstacles::new(wall_segs(&mut cx, level)?);
     for (id, s) in tag_rows(db, Some(level))? {
         if skip.contains(&id) {
+            again.insert(s.host, id);
             continue;
         }
-        if let Some(i) = host_info(&mut cx, s.host)? {
+        if let Some(mut i) = host_info(&mut cx, s.host)? {
+            types.fill(&mut cx, s.host, types.of_tag(id), &mut i)?;
             let (w, h) = tag_size(i.cat, &i.text);
             let c = i.anchor + v2(s.offset.0, s.offset.1);
             obs.add_box((c - v2(w / 2.0, h / 2.0), c + v2(w / 2.0, h / 2.0)));
@@ -633,8 +660,13 @@ fn plan_tags_without(
     }
     let mut out = vec![];
     for &h in new {
-        let info = host_info(&mut cx, h)?
+        let mut info = host_info(&mut cx, h)?
             .ok_or_else(|| Error::Invalid(format!("tag: no such {} {}", h.table(), h.id())))?;
+        let ty = match again.get(&h) {
+            Some(id) => types.of_tag(*id),
+            None => types.default_of(info.cat),
+        };
+        types.fill(&mut cx, h, ty, &mut info)?;
         let (off, b, far) = auto_offset(&info, &obs);
         obs.add_box(b);
         out.push(TagSpec {
@@ -730,6 +762,7 @@ impl Model {
     pub fn untagged(&self, level: i64, cats: &[TagCat]) -> Result<Vec<TagHost>, Error> {
         let have: BTreeSet<TagHost> = tag_rows(&self.db, None)?
             .into_iter()
+            .filter(|(_, s)| s.level != tag_views::NO_LEVEL)
             .map(|(_, s)| s.host)
             .collect();
         Ok(hosts(&self.db, level, cats)?
@@ -847,9 +880,11 @@ impl Model {
         };
         let mut out = vec![];
         let extra = hand::extras(&self.db, level)?;
+        let types = tag_types::Types::load(&self.db)?;
         for (id, spec) in tag_rows(&self.db, Some(level))? {
             // a host moved to another level does not drag along a tag belonging to another view
-            if let Some(i) = host_info(&mut cx, spec.host)?.filter(|i| i.level == level) {
+            if let Some(mut i) = host_info(&mut cx, spec.host)?.filter(|i| i.level == level) {
+                types.fill(&mut cx, spec.host, types.of_tag(id), &mut i)?;
                 let head = i.anchor + v2(spec.offset.0, spec.offset.1);
                 out.push(Tag {
                     id,
@@ -1330,11 +1365,20 @@ impl Model {
     }
 }
 
+#[path = "annot_arrange.rs"]
+mod arrange;
 #[path = "annot_tags_bins.rs"]
 mod bins;
 #[path = "annot_hand.rs"]
 mod hand;
 pub use hand::{TagAlign, TagOrient};
+#[path = "annot_tag_types.rs"]
+mod tag_types;
+pub(crate) use tag_types::migrate as tag_types_migrate;
+pub use tag_types::{TagCell, TagFmt, TagPart, TagSrc, TagType, TagUnit, TagVal};
+#[path = "annot_tag_views.rs"]
+mod tag_views;
+pub(crate) use tag_views::drop_view as drop_section_tags;
 pub(crate) use hand::{claim as hand_claim, dealt_with, migrate as hand_migrate, note_source};
 
 #[cfg(test)]
@@ -1343,3 +1387,6 @@ mod tests;
 #[cfg(test)]
 #[path = "annot_hand_tests.rs"]
 mod hand_tests;
+#[cfg(test)]
+#[path = "annot_tag_types_tests.rs"]
+mod tag_types_tests;

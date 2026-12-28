@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "태그 유형…",
+ "tagt.title": "태그 유형",
+ "tagt.type": "태그 유형",
+ "tagt.builtin": "기본 제공 텍스트",
+ "tagt.new_name": "태그 유형 {n}",
+ "tagt.usual": "일반 태그 텍스트",
+ "tagt.default": "이 범주의 새 태그에 이 유형 사용",
+ "tagt.used": "이 유형의 태그: {n}. 변경 사항이 모두에 표시됩니다.",
+ "tagt.line": "{n}행",
+ "tagt.add_part": "매개변수 추가",
+ "tagt.prefix": "접두사",
+ "tagt.suffix": "접미사",
+ "tagt.symbol": "단위 표시",
+ "tagt.decimals": "소수 자릿수",
+ "tagt.give_sel": "선택한 태그에 적용: {n}",
+ "tagt.give_all": "범주의 모든 태그에 적용",
+ "tagt.no_tags": "선택한 태그가 없습니다",
+ "tagt.save_first": "먼저 유형을 저장하세요",
+ "tagt.empty": "매개변수를 하나 이상 추가하세요",
+ "tagt.given": "변경된 태그: {n}",
+ "tagt.failed": "태그 유형: {e}"
+}

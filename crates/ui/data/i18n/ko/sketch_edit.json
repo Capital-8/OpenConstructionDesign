@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "태그 삭제됨",
  "sketch_edit.tag_all_done": "모든 요소에 이미 태그가 있습니다",
  "sketch_edit.tag_all_ok": "태그: {n}",
+ "sketch_edit.arranged": "이동한 라벨: {n}",
  "sketch_edit.tag_all_fail": "태그가 배치되지 않음: {e}",
  "sketch_edit.dims_ok": "뷰의 치수: {after}(이전 {before})",
  "sketch_edit.dims_fail": "치수가 만들어지지 않음: {e}",

@@ -779,7 +779,11 @@ fn text_w(s: &str, h: f64) -> f64 {
 /// Lines of a tag as a sheet shows it: a room's number and name over its area; a door or
 /// window mark ("?" when it has none).
 /// Lines of a tag; a room's floor finish only when `finish` (the scale allows it).
+/// A tag with a type shows the lines of its type at every scale.
 pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: bool) -> Vec<String> {
+    if let Some(l) = tag.text.typed_lines(&ddc_model::TagFmt::of_area_unit(unit, sep)) {
+        return l;
+    }
     let mark = if tag.text.mark.trim().is_empty() {
         "?"
     } else {
@@ -798,6 +802,11 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
         lines.push(mark.to_string());
     }
     lines
+}
+
+/// Text height of a tag on paper: its type's text style, else that of the sheet's standard.
+pub(super) fn tag_th(tag: &ddc_model::Tag, th: f64) -> f64 {
+    tag.text.height_mm.filter(|h| *h > 0.0).unwrap_or(th)
 }
 
 /// Half width and half height of a tag's frame about its head, mm; a window frame reaches
@@ -1291,7 +1300,7 @@ pub fn compose_stamped(
                 }
                 ViewPrim::Tag { tag } => {
                     let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
-                    let th = wt.tag;
+                    let th = tag_th(tag, wt.tag);
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
                     let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
                     let (hw, hh) = tag_half(tag.cat, &lines, th);

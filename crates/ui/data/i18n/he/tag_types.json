@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "סוג תגית…",
+ "tagt.title": "סוגי תגיות",
+ "tagt.type": "סוג תגית",
+ "tagt.builtin": "טקסט מובנה",
+ "tagt.new_name": "סוג תגית {n}",
+ "tagt.usual": "טקסט תגית רגיל",
+ "tagt.default": "תגיות חדשות בקטגוריה יקבלו סוג זה",
+ "tagt.used": "תגיות מסוג זה: {n}. שינוי מופיע בכולן.",
+ "tagt.line": "שורה {n}",
+ "tagt.add_part": "הוספת פרמטר",
+ "tagt.prefix": "קידומת",
+ "tagt.suffix": "סיומת",
+ "tagt.symbol": "הצגת היחידה",
+ "tagt.decimals": "ספרות עשרוניות",
+ "tagt.give_sel": "החלה על התגיות הנבחרות: {n}",
+ "tagt.give_all": "החלה על כל תגיות הקטגוריה",
+ "tagt.no_tags": "לא נבחרה תגית",
+ "tagt.save_first": "יש לשמור תחילה את הסוג",
+ "tagt.empty": "יש להוסיף לפחות פרמטר אחד",
+ "tagt.given": "תגיות ששונו: {n}",
+ "tagt.failed": "סוגי תגיות: {e}"
+}

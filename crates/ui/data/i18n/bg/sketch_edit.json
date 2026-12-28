@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "етикетът е изтрит",
  "sketch_edit.tag_all_done": "всички елементи вече имат етикет",
  "sketch_edit.tag_all_ok": "етикети: {n}",
+ "sketch_edit.arranged": "преместени етикети: {n}",
  "sketch_edit.tag_all_fail": "етикетите не са поставени: {e}",
  "sketch_edit.dims_ok": "коти в изгледа: {after} (беше {before})",
  "sketch_edit.dims_fail": "котите не са създадени: {e}",

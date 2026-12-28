@@ -53,7 +53,7 @@ pub(super) fn cut_edges(prims: &[ViewPrim], tf: &dyn Fn((f64, f64)) -> [f64; 2])
 /// all in one line; one that fits in no form keeps all its lines. Returns how far down that list it went as well.
 pub(super) fn tag_words(tag: &Tag, unit: &str, sep: &str, finish: bool, th: f64, c: [f64; 2], walls: &[Seg]) -> (Vec<String>, usize) {
     let full = tag_lines(tag, unit, sep, finish);
-    if tag.cat != TagCat::Room {
+    if tag.cat != TagCat::Room || tag.text.rows.is_some() {
         return (full, 0);
     }
     let on_wall = |l: &[String]| {

@@ -13,6 +13,17 @@ use ddc_model::cut_join::{CutEdge, Joined};
 use ddc_model::{LineClass, PlanView as Drawing, SectionSpec, ViewKind, ViewPrim};
 use egui::{self, Color32, Pos2, Sense, Stroke, Vec2};
 
+/// `dim.level` of the tags of a section: no level has it.
+const NO_LEVEL: i64 = 0;
+
+struct OwnTags {
+    /// View and editor revision.
+    key: (i64, u64),
+    any: bool,
+    prims: Vec<ViewPrim>,
+    tags: Vec<ddc_model::Tag>,
+}
+
 #[derive(Default)]
 pub struct SectionView {
     pub center: V2,
@@ -50,6 +61,8 @@ pub struct SectionView {
     crop: crate::plan_crop::CropUi,
     /// Tags and dimensions of a plan view, edited by hand.
     ann: crate::modify_tools::ann_edit::AnnEdit,
+    /// The tags of the section and the drawing they were placed on.
+    own_tags: Option<OwnTags>,
     /// Level marks, grid bubbles and room tags of a section or elevation, placed by hand.
     marks: crate::modify_tools::ann_edit::MarkSel,
     /// The cuts of the section as they meet, with the primitives they were joined from.
@@ -313,6 +326,7 @@ impl SectionView {
     pub(crate) fn drop_annotations(&mut self) {
         self.ann = Default::default();
         self.marks = Default::default();
+        self.own_tags = None;
     }
 
     pub fn refit(&mut self) {
@@ -404,6 +418,19 @@ impl SectionView {
             self.tags = Some((level, ed.revision, ed.model.tags(level).unwrap_or_default()));
         }
         self.tags.as_ref().map_or(&[], |c| c.2.as_slice())
+    }
+
+    /// Tags of the saved section `id` on `prims`, read again after a model edit or when the
+    /// drawing shows something else.
+    fn section_tags(&mut self, ed: &Editor, id: i64, prims: &[ViewPrim]) -> Vec<ddc_model::Tag> {
+        let fresh = self.own_tags.as_ref().is_some_and(|o| o.key == (id, ed.revision) && (!o.any || o.prims == prims));
+        if !fresh {
+            // a view with no tags keeps no drawing to compare
+            let any = ed.model.has_section_tags(id).unwrap_or(false);
+            let (prims, tags) = if any { (prims.to_vec(), ed.model.section_tags(id, prims).unwrap_or_default()) } else { (vec![], vec![]) };
+            self.own_tags = Some(OwnTags { key: (id, ed.revision), any, prims, tags });
+        }
+        self.own_tags.as_ref().map_or_else(Vec::new, |o| o.tags.clone())
     }
 
     /// Shows the plan of `level` at `center` and `scale` (the live plan handing its place over).
@@ -611,6 +638,11 @@ impl SectionView {
             return;
         };
 
+        // on the drawing as the model gives it, like the sheet: a join takes a piece of a cut and
+        // would move the middle the tag stands from
+        let own = if plan_level.is_none() && spec.is_some() { self.section_tags(ed, id, &d.prims) } else { vec![] };
+        let mut own = Drawing { prims: own.into_iter().map(|tag| ViewPrim::Tag { tag }).collect(), bbox: d.bbox };
+        vis.filter_drawing(ed, &mut own);
         vis.filter_drawing(ed, &mut d);
         // parts hidden on screen give their place back, so the cuts join after the filter
         let mut lines = vec![];
@@ -627,6 +659,11 @@ impl SectionView {
         let key = plan_level.map_or(ddc_model::ViewKey::Section(id), ddc_model::ViewKey::Plan);
         let gfx = crate::view_gfx_ui::layer(ed, key);
         gfx.paint.retain_prims(&mut d.prims);
+        gfx.paint.retain_prims(&mut own.prims);
+        let own: Vec<ddc_model::Tag> = own.prims.into_iter().filter_map(|p| if let ViewPrim::Tag { tag } = p { Some(tag) } else { None }).collect();
+        d.prims.retain(|p| {
+            !matches!(p, ViewPrim::RoomTag { room, .. } if own.iter().any(|t| t.spec.host == ddc_model::TagHost::Room(*room)))
+        });
         if plan_level.is_none() {
             // the marks stand where the user put them (the sheet's copy gets the same shifts)
             let _ = ed.model.place_view_hands(key, &mut d.prims);
@@ -787,12 +824,25 @@ impl SectionView {
             && match plan_level {
                 Some(l) => {
                     let (r, to_m) = (crate::overlay::GRIP_HIT_PX as f64 / s, |p: Pos2| to_w(p));
+                    self.ann.tags.own = None;
                     self.ann.input(ui, &resp, ed, l, l, 0.0, &to_m, r)
                 }
                 None if spec.is_some() => {
                     let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
-                    let r = crate::overlay::GRIP_HIT_PX as f64 / s;
-                    self.marks.input(ui, &resp, ed, key, &handles, &|p| to_w(p), r)
+                    let (r, to_m) = (crate::overlay::GRIP_HIT_PX as f64 / s, |p: Pos2| to_w(p));
+                    self.ann.bind(id, NO_LEVEL, 0.0);
+                    self.ann.tags.own = Some(own.clone());
+                    // a mark being dragged keeps the pointer
+                    if !self.marks.active() && self.ann.input(ui, &resp, ed, id, NO_LEVEL, 0.0, &to_m, r) {
+                        self.marks.key = None;
+                        true
+                    } else {
+                        let took = self.marks.input(ui, &resp, ed, key, &handles, &to_m, r);
+                        if took {
+                            self.ann.tags.ids.clear();
+                        }
+                        took
+                    }
                 }
                 None => false,
             };
@@ -1058,6 +1108,8 @@ impl SectionView {
             crate::modify_tools::tags::draw_tag_list(&painter, tags, &anno_to_s, t, None);
             self.ann.draw(ed, &painter, &|q| to_s((q.x, q.y)), t);
         } else if spec.is_some() {
+            crate::modify_tools::tags::draw_tag_list(&painter, &own, &anno_to_s, t, None);
+            self.ann.draw(ed, &painter, &anno_to_s, t);
             let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
             self.marks.draw(&painter, &handles, &|q| to_s((q.x, q.y)), t);
         }
@@ -1385,6 +1437,75 @@ fn draw_grips(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A slab takes the foot of the walls it cuts; the tag stands at the same place on the screen
+    /// and on the sheet all the same.
+    #[test]
+    fn tags_of_joined_walls_stand_alike_on_screen_and_sheet() {
+        use crate::modify_tools::ann_edit::tests::Rig;
+        use crate::modify_tools::tags::TagAllDlg;
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.3 };
+        let slab_type = ed.model.add_slab_type("S test", &[layer]).unwrap();
+        let outer = vec![(-1.0, -1.0), (7.0, -1.0), (7.0, 5.0), (-1.0, 5.0)];
+        ed.model.add_slab(&ddc_model::SlabSpec { level: ed.level, slab_type, offset: 0.1, outer, holes: vec![] }).unwrap();
+        let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -2.0), b: (3.0, 6.0), depth: 10.0, far_clip: false, steps: vec![] };
+        let id = ed.model.add_view_def(&spec).unwrap();
+        ed.reload().unwrap();
+        let mut dlg = TagAllDlg { view: Some(ddc_model::ViewKey::Section(id)), cats: vec![(ddc_model::TagCat::Wall, true)], ..Default::default() };
+        dlg.refresh(&ed);
+        dlg.commit(&mut ed);
+
+        let mut sheet: Vec<ddc_model::Tag> = ed.model.draw_view_def(id, &[]).unwrap().prims.into_iter().filter_map(|p| if let ViewPrim::Tag { tag } = p { Some(tag) } else { None }).collect();
+        assert!(sheet.len() >= 2, "{}", sheet.len());
+        let raw = ed.model.section_view(&spec, &[]).unwrap().prims;
+        let joined = ed.model.section_tags(id, &ddc_model::cut_join::join(&raw).prims).unwrap();
+        let moved = |t: &ddc_model::Tag| joined.iter().any(|j| j.id == t.id && (j.anchor.1 - t.anchor.1).abs() > 0.01);
+        assert!(sheet.iter().any(moved), "the slab takes a piece of a wall, else this proves nothing");
+
+        let (mut v, vis, t) = (SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());
+        let mut ms: Option<crate::tools::measure::MeasureTool> = None;
+        let mut rig = Rig::new();
+        for _ in 0..4 {
+            rig.frame(vec![], |ui| v.show(ui, &mut ed, id, &t, &vis, &mut ms));
+        }
+        let mut screen = v.ann.tags.own.clone().expect("the view hands its tags to the hand tool");
+        screen.sort_by_key(|t| t.id);
+        sheet.sort_by_key(|t| t.id);
+        assert_eq!(screen.len(), sheet.len());
+        for (a, b) in screen.iter().zip(&sheet) {
+            assert_eq!(a.id, b.id);
+            for (p, q) in [(a.anchor, b.anchor), (a.head, b.head)] {
+                assert!((p.0 - q.0).abs() < 1e-6 && (p.1 - q.1).abs() < 1e-6, "screen {p:?}, sheet {q:?}");
+            }
+        }
+    }
+
+    /// Another model can have the same view id and revision: the tags of the old one must go.
+    #[test]
+    fn a_replaced_model_leaves_no_section_tags() {
+        use crate::elem::big_model::{storey, types};
+        use crate::modify_tools::tags::TagAllDlg;
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ty = types(&mut ed.model);
+        let lv = ed.level;
+        storey(&mut ed.model, lv, ty, 3, 2);
+        let spec = SectionSpec { kind: ViewKind::Section, name: "S".into(), a: (-2.0, 2.5), b: (30.0, 2.5), depth: 12.0, far_clip: true, steps: vec![] };
+        let id = ed.model.add_view_def(&spec).unwrap();
+        ed.reload().unwrap();
+        let mut dlg = TagAllDlg { view: Some(ddc_model::ViewKey::Section(id)), cats: vec![(ddc_model::TagCat::Wall, true)], ..Default::default() };
+        dlg.refresh(&ed);
+        dlg.commit(&mut ed);
+        let prims = ed.model.section_view(&spec, &[]).unwrap().prims;
+        let mut v = SectionView::default();
+        assert!(!v.section_tags(&ed, id, &prims).is_empty());
+
+        let mut other = Editor::new_in_memory().unwrap();
+        other.revision = ed.revision;
+        v.drop_annotations();
+        assert!(v.section_tags(&other, id, &prims).is_empty());
+    }
 
     /// The first picture of a large model comes from a worker, also after an edit and an undo
     /// in between, and is the one drawn in place; stopped, it does not start again by itself.
