@@ -32,9 +32,8 @@ pub(crate) fn ensure(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
-/// A host's sketches, shape, profile and attachments are deleted with it; undo reinserts them.
-/// `kind` is the host key (`SketchHost::key`): slab|roof|ceiling|shaft|opening|host_opening|wall.
-pub(crate) fn drop_owned(db: &Connection, mut inv: Inv, kind: &str, id: i64) -> Result<Inv, Error> {
+/// Deletes the sketch of a host; undo reinserts it.
+pub(crate) fn drop_sketch(db: &Connection, mut inv: Inv, kind: &str, id: i64) -> Result<Inv, Error> {
     {
         let mut st = db.prepare("SELECT data FROM sketch WHERE host_kind=?1 AND host=?2")?;
         let rows: Vec<String> = st
@@ -51,6 +50,13 @@ pub(crate) fn drop_owned(db: &Connection, mut inv: Inv, kind: &str, id: i64) -> 
         "DELETE FROM sketch WHERE host_kind=?1 AND host=?2",
         params![kind, id],
     )?;
+    Ok(inv)
+}
+
+/// A host's sketches, shape, profile and attachments are deleted with it; undo reinserts them.
+/// `kind` is the host key (`SketchHost::key`): slab|roof|ceiling|shaft|opening|host_opening|wall.
+pub(crate) fn drop_owned(db: &Connection, inv: Inv, kind: &str, id: i64) -> Result<Inv, Error> {
+    let mut inv = drop_sketch(db, inv, kind, id)?;
     let owned: &[(&str, &str)] = match kind {
         "slab" => &[("slab_shape", "slab"), ("wall_attach", "slab")],
         "wall" => &[

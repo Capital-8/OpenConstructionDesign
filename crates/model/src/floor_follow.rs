@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! A floor and its walls. A new slab edge drawn on a wall's axis or face is linked to it
+//! A floor and its walls. An edge a person draws on a wall's axis or face is linked to it
 //! (`boundary_link`), and walls and columns standing on a floor follow its height.
 
 use std::collections::HashSet;
@@ -140,7 +140,7 @@ pub(crate) fn matching_links(
     Ok(out)
 }
 
-/// A new slab: links its edges to the walls under them.
+/// A newly drawn slab: links its edges to the walls under them.
 pub(crate) fn link_new(db: &Connection, inv: Inv, slab: i64, level: i64) -> Result<Inv, Error> {
     let sk = sketch_from_rings(db, slab)?;
     let links = matching_links(db, level, &sk, &HashSet::new())?;

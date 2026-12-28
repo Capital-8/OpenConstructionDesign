@@ -311,7 +311,7 @@ pub fn write(m: &mut Model, n: &New) -> Result<usize, Error> {
             let (st, k) = slab_type(m)?;
             let mut s = s.clone();
             s.slab_type = st;
-            m.add_slab(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
+            m.add_drawn_slab(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Column(s) => {
             let (mt, k) = member_type(m)?;

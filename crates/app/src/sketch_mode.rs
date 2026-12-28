@@ -478,7 +478,7 @@ impl SketchMode {
                         outer: p.outer.clone(),
                         holes: p.holes.clone(),
                     };
-                    let id = match m.add_slab(&spec) {
+                    let id = match m.add_drawn_slab(&spec) {
                         Ok(id) => id,
                         Err(e) => {
                             for _ in 0..k {
@@ -538,7 +538,7 @@ impl SketchMode {
                         };
                         let mut new = 0;
                         k = all_or_nothing(m, k, |m| {
-                            new = m.add_slab(&spec)?;
+                            new = m.add_drawn_slab(&spec)?;
                             Ok(())
                         })?;
                         k = all_or_nothing(m, k, |m| {

@@ -83,7 +83,7 @@ fn slab_rec(a: &Active, mut outer: Vec<V2>, holes: Vec<Vec<V2>>) -> Rec {
             outer: ring.clone(),
             holes: holes.clone(),
         };
-        let id = match m.add_slab(&spec) {
+        let id = match m.add_drawn_slab(&spec) {
             Ok(id) => id,
             Err(e) => {
                 for _ in 0..n {
