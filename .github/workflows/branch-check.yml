@@ -709,9 +709,11 @@ jobs:
     name: Linux window trial
     if: ${{ inputs.linux_window && !inputs.compile_only }}
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: libraries, Xvfb and the virtual card
         run: |
           sudo apt-get update
@@ -721,17 +723,26 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.linux_window }}
         run: |
-          mkdir -p old
+          mkdir -p bin/published
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p "*-linux-x64.tar.gz" -D pkg
-          tar -C old --strip-components=1 -xzf pkg/*.tar.gz
-          sh packaging/linux/window_trial.sh published old out
-      - name: build the branch
+          tar -C bin/published --strip-components=1 -xzf pkg/*.tar.gz
+      - name: three builds, one difference each
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-          cargo build --release --locked -p ddc-app
-      - name: the branch
-        run: sh packaging/linux/window_trial.sh branch target/release out
+          cp packaging/linux/window_trial.sh "$RUNNER_TEMP/trial.sh"
+          build() { cargo build --release --locked -p ddc-app && mkdir -p "bin/$1" && cp target/release/ddc-app "bin/$1/"; }
+          git fetch -q origin fix/linux-black-window-214
+          build both
+          git checkout -q "$REPAIR_ONLY" && build repair
+          git checkout -q a5fd4a5d7f4b0fd42ac9597e0cfb68a888182116
+          sed -i 's/^        let r = eframe::run_native($/        gfx::set_window_samples(1);\n&/' crates/app/src/main.rs
+          grep -c 'set_window_samples(1)' crates/app/src/main.rs
+          build onesample
+        env:
+          REPAIR_ONLY: 88738d6cc33e97b3b7c50d1998f956ea88cb69bc
+      - name: the starts
+        run: sh "$RUNNER_TEMP/trial.sh" out published=bin/published onesample=bin/onesample repair=bin/repair both=bin/both
       - uses: actions/upload-artifact@v4
         if: always()
         with:
