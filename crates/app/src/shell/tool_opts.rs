@@ -219,7 +219,8 @@ pub(super) fn opt_groups(
     if matches!(kind, ToolKind::Wall | ToolKind::Curtain) {
         push(
             GroupId::Wall,
-            vec![Item::WallType, Item::WallLine, Item::WallMore, Item::Num(Field::WallH)],
+            // the height first: a narrow window shows the start of the bar
+            vec![Item::Num(Field::WallH), Item::WallType, Item::WallLine, Item::WallMore],
         );
     }
     push(GroupId::Units, vec![Item::Units]);
@@ -601,7 +602,7 @@ mod tests {
             );
             assert_eq!(
                 g[2].items,
-                [Item::WallType, Item::WallLine, Item::WallMore, Item::Num(Field::WallH)].to_vec()
+                [Item::Num(Field::WallH), Item::WallType, Item::WallLine, Item::WallMore].to_vec()
             );
         }
     }

@@ -6479,6 +6479,18 @@ fn an_overflowing_option_bar_keeps_more_in_sight() {
     }
 }
 
+/// The height of a new wall is in the part of the bar a narrow window shows, in every language.
+#[test]
+fn the_wall_height_field_is_in_sight_on_a_narrow_window() {
+    for &lang in Lang::ALL {
+        let size = (800.0, 520.0);
+        let (p, _) = option_bar(lang, size, wall_tool_on);
+        let height = p.controls.iter().find(|c| c.role == accesskit::Role::TextInput);
+        let height = height.unwrap_or_else(|| panic!("{lang:?}: no height field in {:?}", p.controls));
+        assert!(!height.clipped_out && height.rect.right() <= size.0 + EPS, "{lang:?}: height {:?}", height.rect);
+    }
+}
+
 /// A narrow window has a low row and a bar that scrolls sideways: the scroll bar takes no
 /// height from it, so no text is cut and nothing grows below the row.
 #[test]
