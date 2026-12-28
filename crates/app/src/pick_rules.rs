@@ -212,7 +212,7 @@ pub fn length(ed: &Editor, s: Sel) -> Option<f64> {
             .walls
             .iter()
             .find(|w| w.id == id)
-            .map(|w| (w.b - w.a).len()),
+            .map(|w| w.run()),
         Sel::Opening(id) => ed.opening(id).map(|o| o.width),
         Sel::Curtain(id) | Sel::Panel(id, _) => {
             let l: f64 = ed

@@ -1642,3 +1642,16 @@ fn a_followed_beam_is_never_thrown_along_its_wall() {
     f.m.move_elements(&[Target::Wall(v)], (0.0, 3.0)).unwrap();
     assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 8.0)));
 }
+
+#[test]
+fn a_disjoined_move_takes_no_joined_wall_along() {
+    let mut f = fx();
+    let s = f.wall((0.0, 0.0), (8.0, 0.0));
+    let e = f.wall((8.0, 0.0), (8.0, 6.0));
+    let h0 = db_hash(&f.m);
+    f.m.move_disjoined(&[Target::Wall(s)], (0.0, -1.0)).unwrap();
+    closep(f.axis(s).0, (0.0, -1.0));
+    closep(f.axis(e).0, (8.0, 0.0));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h0);
+}
