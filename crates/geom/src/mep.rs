@@ -1211,6 +1211,42 @@ pub fn loft(a: Shape, b: Shape, p0: V3, p1: V3, f: Frame, n: usize) -> Mesh {
     m
 }
 
+/// Section of a [`loft`] by a plane, if the plane crosses all its generators; otherwise None.
+pub fn loft_cut(ends: [(Shape, V3); 2], f: Frame, plane: Plane, n: usize) -> Option<Vec<V3>> {
+    let at = |(s, p): (Shape, V3), k: usize| {
+        let q = radial(s, TAU * k as f64 / n as f64);
+        p + f.side * q.x + f.up * q.y
+    };
+    (0..n)
+        .map(|k| {
+            let (pa, pb) = (at(ends[0], k), at(ends[1], k));
+            let (da, db) = (plane.n.dot(pa) - plane.c, plane.n.dot(pb) - plane.c);
+            ((da > 0.0) != (db > 0.0) && (da - db).abs() >= 1e-15).then(|| pa + (pb - pa) * (da / (da - db)))
+        })
+        .collect()
+}
+
+/// Plan of a [`loft`]: its axis and two lines from one width to the other. A vertical one shows
+/// nothing of its own: the runs it joins draw their outlines there.
+pub fn loft_plan(ends: [(Shape, V3); 2], f: Frame, detail: Detail) -> Vec<PlanPrim> {
+    let flat = |p: V3| v2(p.x, p.y);
+    if (flat(ends[1].1) - flat(ends[0].1)).len() < 1e-6 {
+        return vec![];
+    }
+    let mut out = vec![PlanPrim::Centerline(ends.iter().map(|e| flat(e.1)).collect())];
+    if detail == Detail::Double {
+        for sign in [-1.0, 1.0] {
+            let line = ends.iter().map(|&(s, p)| {
+                let (w, h) = s.wh();
+                let side = if f.side.z.abs() <= f.up.z.abs() { f.side * (w / 2.0) } else { f.up * (h / 2.0) };
+                flat(p + side * sign)
+            });
+            out.push(PlanPrim::Edge(line.collect()));
+        }
+    }
+    out
+}
+
 /// Merges meshes (no boolean operations); `face_of` is the index of the source mesh.
 pub fn merge(ms: &[Mesh]) -> Mesh {
     let mut out = Mesh::default();
