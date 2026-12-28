@@ -1136,7 +1136,13 @@ impl EditorApp {
                         ),
                         _ => r.path.display().to_string(),
                     };
-                    let resp = resp.on_hover_text(tip);
+                    // above the card: below it lie the news
+                    let mut hover = egui::Tooltip::for_enabled(&resp);
+                    let side = if ui.layout().prefer_right_to_left() { egui::RectAlign::TOP_END } else { egui::RectAlign::TOP_START };
+                    hover.popup = hover.popup.align(side);
+                    hover.show(|ui| {
+                        ui.label(tip);
+                    });
                     if matches!(kind, Kind::Missing | Kind::Unavailable) {
                         // a greyed card says what to do with it: find the file or drop the row;
                         // a place that does not answer only offers Retry (Forget stays in the menu)
