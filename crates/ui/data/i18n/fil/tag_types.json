@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Uri ng tag…",
+ "tagt.title": "Mga uri ng tag",
+ "tagt.type": "Uri ng tag",
+ "tagt.builtin": "Built-in na teksto",
+ "tagt.new_name": "Uri ng tag {n}",
+ "tagt.usual": "Karaniwang teksto ng tag",
+ "tagt.default": "Ito ang magiging uri ng mga bagong tag ng kategorya",
+ "tagt.used": "Mga tag ng uring ito: {n}. Lalabas ang pagbabago sa lahat.",
+ "tagt.line": "Linya {n}",
+ "tagt.add_part": "Magdagdag ng parametro",
+ "tagt.prefix": "Unlapi",
+ "tagt.suffix": "Hulapi",
+ "tagt.symbol": "Ipakita ang yunit",
+ "tagt.decimals": "Mga desimal",
+ "tagt.give_sel": "Ibigay sa mga napiling tag: {n}",
+ "tagt.give_all": "Ibigay sa lahat ng tag ng kategorya",
+ "tagt.no_tags": "Walang napiling tag",
+ "tagt.save_first": "I-save muna ang uri",
+ "tagt.empty": "Magdagdag ng kahit isang parametro",
+ "tagt.given": "Mga tag na nabago: {n}",
+ "tagt.failed": "Mga uri ng tag: {e}"
+}

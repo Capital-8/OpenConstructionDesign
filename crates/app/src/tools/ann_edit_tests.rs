@@ -368,3 +368,45 @@ fn the_menu_of_a_selected_tag_opens_and_closes_by_the_keyboard() {
     assert!(edit.menu.is_none());
     assert_eq!(edit.tags.ids, vec![t]);
 }
+
+#[test]
+fn a_tag_dragged_in_a_section_stays_with_its_wall_through_undo_and_reopen() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    walls(&mut ed, &[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0)), ((0.0, 4.0), (0.0, 0.0))]);
+    let spec = SectionSpec { kind: ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: false, steps: vec![] };
+    let id = ed.model.add_view_def(&spec).unwrap();
+    ed.reload().unwrap();
+    let view = ViewKey::Section(id);
+    let mut dlg = super::super::tags::TagAllDlg { view: Some(view), cats: vec![(ddc_model::TagCat::Wall, true)], ..Default::default() };
+    dlg.refresh(&ed);
+    let n = dlg.counts[0];
+    assert!(n >= 2, "the section cuts two walls: {n}");
+    assert!(matches!(dlg.commit(&mut ed), super::super::tags::AnnOut::Done(_)));
+    dlg.refresh(&ed);
+    assert_eq!(dlg.counts, vec![0], "all are tagged now");
+    let prims = ed.model.section_view(&spec, &[]).unwrap().prims;
+    let tags = |ed: &Editor| ed.model.section_tags(id, &prims).unwrap();
+    assert_eq!(tags(&ed).len(), n);
+    let first = tags(&ed)[0].clone();
+    assert!(ed.model.tags(ed.level).unwrap().is_empty(), "the plan gets none of them");
+
+    let (mut sv, vis, t) = (crate::section_view::SectionView::default(), crate::isolate::Vis::default(), crate::ui_kit::light());
+    let mut ms: Option<crate::tools::measure::MeasureTool> = None;
+    let mut rig = Rig::new();
+    for _ in 0..4 {
+        rig.frame(vec![], |ui| sv.show(ui, &mut ed, id, &t, &vis, &mut ms));
+    }
+    let c = rig.rect.center();
+    let h = head(&first);
+    let from = Pos2::new(c.x + ((h.x - sv.center.x) * sv.scale) as f32, c.y - ((h.y - sv.center.y) * sv.scale) as f32);
+    let steps = ed.undo_len();
+    rig.drag(from, from + egui::vec2(60.0, -80.0), 4, |ui| sv.show(ui, &mut ed, id, &t, &vis, &mut ms));
+    assert_eq!(ed.undo_len(), steps + 1, "one undo step");
+    let now = tags(&ed).into_iter().find(|x| x.id == first.id).unwrap();
+    let want = h + v2(60.0 / sv.scale, 80.0 / sv.scale);
+    assert!(now.hand && (head(&now) - want).len() < 0.02, "{:?} != {want:?}", now.head);
+    let back = ddc_model::Model::from_bytes(&ed.model.to_bytes().unwrap()).unwrap();
+    assert_eq!(back.section_tags(id, &prims).unwrap().into_iter().find(|x| x.id == first.id).unwrap().head, now.head);
+    ed.undo();
+    assert_eq!(tags(&ed).into_iter().find(|x| x.id == first.id).unwrap().head, first.head);
+}

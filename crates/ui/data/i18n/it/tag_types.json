@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Tipo di etichetta…",
+ "tagt.title": "Tipi di etichetta",
+ "tagt.type": "Tipo di etichetta",
+ "tagt.builtin": "Testo integrato",
+ "tagt.new_name": "Tipo di etichetta {n}",
+ "tagt.usual": "Testo abituale dell’etichetta",
+ "tagt.default": "Le nuove etichette della categoria prendono questo tipo",
+ "tagt.used": "Etichette di questo tipo: {n}. Una modifica si vede in tutte.",
+ "tagt.line": "Riga {n}",
+ "tagt.add_part": "Aggiungi un parametro",
+ "tagt.prefix": "Prefisso",
+ "tagt.suffix": "Suffisso",
+ "tagt.symbol": "Mostra l’unità",
+ "tagt.decimals": "Decimali",
+ "tagt.give_sel": "Assegna alle etichette selezionate: {n}",
+ "tagt.give_all": "Assegna a tutte le etichette della categoria",
+ "tagt.no_tags": "Nessuna etichetta selezionata",
+ "tagt.save_first": "Salvare prima il tipo",
+ "tagt.empty": "Aggiungere almeno un parametro",
+ "tagt.given": "Etichette modificate: {n}",
+ "tagt.failed": "Tipi di etichetta: {e}"
+}

@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Tag types window: what the tags of a category say, line by line, and which tags have the type.
+//! A type is edited as a draft and written by Save as one undo step; every tag of it follows.
+
+use crate::editor::{Editor, OpFn};
+use crate::off_why::Why as _;
+use crate::status::Severity;
+use crate::ui_kit as kit;
+use ddc_model::{ParamType, Tag, TagCat, TagPart, TagSrc, TagType, TagUnit};
+use ddc_ui::theme::{control, space, Role};
+use ddc_ui::widgets::{self, Button, TextField};
+use ddc_ui::Theme;
+use std::cell::RefCell;
+use std::sync::atomic::{AtomicI64, Ordering};
+use std::sync::Arc;
+
+const PICK_W: f32 = control::DROPDOWN_W;
+const AFFIX_W: f32 = control::FIELD_MIN_W * 1.2;
+const UNIT_W: f32 = control::DROPDOWN_W * 0.7;
+/// Decimals offered.
+const MOST_DECIMALS: u8 = 4;
+
+thread_local! {
+    static ST: RefCell<Option<Dlg>> = const { RefCell::new(None) };
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct Dlg {
+    /// The model it was opened for: ids of another one mean nothing.
+    model: u64,
+    pub cat: TagCat,
+    /// The tags it was opened on.
+    pub ids: Vec<i64>,
+    /// The edited type; None: the built-in text.
+    pub draft: Option<TagType>,
+    /// The draft as the model has it.
+    saved: Option<TagType>,
+}
+
+/// Opens the window for the selected tags (their first gives category and type), or for doors.
+pub fn open(ed: &Editor, tags: &[Tag]) {
+    ST.with(|s| *s.borrow_mut() = Some(Dlg::new(ed, tags)));
+}
+
+pub fn close() {
+    ST.with(|s| *s.borrow_mut() = None);
+}
+
+fn t(key: &str) -> String {
+    crate::tr(key, &[])
+}
+
+fn write<R: 'static>(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<R, ddc_model::Error> + Send + Sync + 'static, seen: impl Fn(R) + Send + Sync + 'static) -> Result<(), String> {
+    let op = OpFn(Arc::new(move |m| {
+        seen(f(m)?);
+        Ok(())
+    }));
+    ed.run_op(op).map_err(|e| crate::tr("tagt.failed", &[("e", &e.to_string())]))
+}
+
+impl Dlg {
+    pub fn new(ed: &Editor, tags: &[Tag]) -> Self {
+        let cat = tags.first().map_or(TagCat::Door, |t| t.cat);
+        let mut d = Dlg { model: ed.model.serial(), cat, ids: tags.iter().map(|t| t.id).collect(), draft: None, saved: None };
+        let types = ed.model.tag_types().unwrap_or_default();
+        let kind = tags.first().and_then(|t| t.text.kind);
+        d.choose(types.into_iter().find(|t| Some(t.id) == kind));
+        d
+    }
+
+    fn choose(&mut self, ty: Option<TagType>) {
+        self.saved = ty.clone();
+        self.draft = ty;
+    }
+
+    /// A type changed elsewhere (undo, another window) shows as it is now.
+    fn sync(&mut self, types: &[TagType]) {
+        let Some(id) = self.saved.as_ref().map(|t| t.id) else { return };
+        let now = types.iter().find(|t| t.id == id);
+        if now != self.saved.as_ref() {
+            self.choose(now.cloned());
+        }
+    }
+
+    /// A draft of a new type: the text of the built-in tag, or a copy of the shown type.
+    pub fn start(&mut self, types: &[TagType], copy: bool) {
+        let name = (1..).map(|n: usize| crate::tr("tagt.new_name", &[("n", &n.to_string())])).find(|n| !types.iter().any(|t| t.name == *n));
+        let name = name.unwrap_or_default();
+        let new = match self.draft.take().filter(|_| copy) {
+            Some(t) => TagType { id: 0, name, default: false, ..t },
+            None => TagType::starter(self.cat, &name),
+        };
+        self.saved = None;
+        self.draft = Some(new);
+    }
+
+    /// Why the draft cannot be saved: a text key.
+    pub fn blocked(&self, types: &[TagType]) -> Option<&'static str> {
+        let d = self.draft.as_ref()?;
+        if d.name.trim().is_empty() {
+            Some("fe.name.empty")
+        } else if types.iter().any(|t| t.id != d.id && t.name == d.name.trim()) {
+            Some("view_gfx.name_taken")
+        } else if d.rows.iter().all(Vec::is_empty) {
+            Some("tagt.empty")
+        } else {
+            None
+        }
+    }
+
+    /// One undo step. A new type goes to the selected tags at once.
+    pub fn save(&mut self, ed: &mut Editor) -> Result<(), String> {
+        let Some(mut d) = self.draft.clone() else { return Ok(()) };
+        d.name = d.name.trim().to_string();
+        d.rows.retain(|r| !r.is_empty());
+        if d.id == 0 {
+            let (id, ids, new) = (Arc::new(AtomicI64::new(0)), self.ids.clone(), d.clone());
+            let seen = id.clone();
+            write(ed, move |m| m.add_tag_type(&new, &ids), move |i| seen.store(i, Ordering::Relaxed))?;
+            d.id = id.load(Ordering::Relaxed);
+        } else {
+            let new = d.clone();
+            write(ed, move |m| m.edit_tag_type(&new), |_| ())?;
+        }
+        self.choose(Some(d));
+        Ok(())
+    }
+
+    pub fn delete(&mut self, ed: &mut Editor) -> Result<(), String> {
+        let Some(id) = self.saved.as_ref().map(|t| t.id) else { return Ok(()) };
+        write(ed, move |m| m.delete_tag_type(id), |_| ())?;
+        self.choose(None);
+        Ok(())
+    }
+
+    /// Gives `ids` the shown type; the count of tags that changed.
+    pub fn give(&self, ed: &mut Editor, ids: Vec<i64>) -> Result<i64, String> {
+        let (n, to) = (Arc::new(AtomicI64::new(0)), self.saved.as_ref().map(|t| t.id));
+        let seen = n.clone();
+        write(ed, move |m| m.set_tag_type(&ids, to), move |k| seen.store(k as i64, Ordering::Relaxed))?;
+        Ok(n.load(Ordering::Relaxed))
+    }
+}
+
+/// A parameter the category can show, with the kind of its values.
+struct Source {
+    src: TagSrc,
+    label: String,
+    measure: Measure,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Measure {
+    Text,
+    Number,
+    Length,
+    /// Area or volume: metres and feet only.
+    Size,
+}
+
+fn built_in(s: &TagSrc) -> (&'static str, Measure) {
+    match s {
+        TagSrc::Mark => ("find_replace.field.mark", Measure::Text),
+        TagSrc::Name => ("props.name", Measure::Text),
+        TagSrc::Type => ("props.type", Measure::Text),
+        TagSrc::Level => ("ai.proposal.el.level", Measure::Text),
+        TagSrc::Area => ("props.area", Measure::Size),
+        TagSrc::Finish => ("room_fin.floor", Measure::Text),
+        TagSrc::Width => ("props.width", Measure::Length),
+        TagSrc::Height => ("props.height", Measure::Length),
+        TagSrc::Sill => ("sched.col.sill", Measure::Length),
+        TagSrc::Length => ("props.length", Measure::Length),
+        TagSrc::Thickness => ("props.thickness", Measure::Length),
+        TagSrc::Param(..) | TagSrc::Prop(_) => ("pe.parameter_2", Measure::Text),
+    }
+}
+
+fn sources(ed: &Editor, cat: TagCat) -> Vec<Source> {
+    let mut out: Vec<Source> = TagSrc::of(cat)
+        .iter()
+        .map(|s| {
+            let (key, measure) = built_in(s);
+            Source { src: s.clone(), label: t(key), measure }
+        })
+        .collect();
+    for p in ed.model.params().unwrap_or_default() {
+        if p.spec.categories.iter().any(|c| c == cat.key()) {
+            let measure = match p.spec.ptype {
+                ParamType::Length => Measure::Length,
+                ParamType::Area | ParamType::Volume => Measure::Size,
+                ParamType::Number => Measure::Number,
+                _ => Measure::Text,
+            };
+            out.push(Source { label: p.spec.name.clone(), src: TagSrc::Param(p.id, p.spec.name), measure });
+        }
+    }
+    out
+}
+
+/// The place of `s` in `list`; a parameter renamed since is still its id.
+fn source_at(list: &[Source], s: &TagSrc) -> Option<usize> {
+    list.iter().position(|x| x.src == *s).or_else(|| {
+        let TagSrc::Param(id, name) = s else { return None };
+        let by = |f: &dyn Fn(i64, &str) -> bool| list.iter().position(|x| matches!(&x.src, TagSrc::Param(i, n) if f(*i, n)));
+        by(&|_, n| n == name).or_else(|| by(&|i, _| i == *id))
+    })
+}
+
+fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Id {
+    ui.label(egui::RichText::new(text).font(th.font(Role::TableHeader)).color(th.sem().text_secondary)).id
+}
+
+fn pick(ui: &mut egui::Ui, th: &Theme, salt: impl std::hash::Hash, at: &mut usize, items: &[String], w: f32) -> bool {
+    let caps: Vec<&str> = items.iter().map(String::as_str).collect();
+    widgets::dropdown(ui, th, salt, at, &caps, Some(w)).changed()
+}
+
+fn unit_label(u: TagUnit) -> String {
+    t(match u {
+        TagUnit::Project => "units_win.title",
+        TagUnit::Mm => "dlg.dw.unit.mm",
+        TagUnit::Cm => "dlg.dw.unit.cm",
+        TagUnit::M => "dlg.dw.unit.m",
+        TagUnit::Ft => "drawing_kit.unit.ft",
+    })
+}
+
+enum Act {
+    Save,
+    Delete,
+    Give(Vec<i64>),
+}
+
+/// The window, over any view; nothing when it is closed.
+pub fn show(ctx: &egui::Context, ed: &mut Editor) {
+    let Some(mut dlg) = ST.with(|s| s.borrow_mut().take()) else { return };
+    if dlg.model != ed.model.serial() {
+        return;
+    }
+    let types = ed.model.tag_types().unwrap_or_default();
+    dlg.sync(&types);
+    let (mut opened, mut act) = (true, None);
+    kit::Dialog::new("tag_types", t("tagt.title"), kit::DialogSize::Wide)
+        .open(&mut opened)
+        .scroll_body()
+        .show(ctx, |ui| act = body(ui, ed, &mut dlg, &types));
+    let done = match act {
+        Some(Act::Save) => dlg.save(ed),
+        Some(Act::Delete) => dlg.delete(ed),
+        Some(Act::Give(ids)) => dlg.give(ed, ids).map(|n| ed.say(Severity::Info, crate::tr("tagt.given", &[("n", &n.to_string())]))),
+        None => Ok(()),
+    };
+    if let Err(m) = done {
+        ed.say(Severity::Refusal, m);
+    }
+    if opened {
+        ST.with(|s| *s.borrow_mut() = Some(dlg));
+    }
+}
+
+fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Option<Act> {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let th = &*th;
+    let mut act = None;
+    ui.horizontal_wrapped(|ui| {
+        caption(ui, th, &t("draw_quality.styles.category"));
+        let cats: Vec<String> = TagCat::ALL.iter().map(|c| t(super::tags::cat_key(*c))).collect();
+        let mut at = TagCat::ALL.iter().position(|c| *c == dlg.cat).unwrap_or(0);
+        if pick(ui, th, "tagt.cat", &mut at, &cats, PICK_W) && TagCat::ALL[at] != dlg.cat {
+            dlg.cat = TagCat::ALL[at];
+            dlg.ids.clear();
+            dlg.choose(None);
+        }
+        caption(ui, th, &t("tagt.type"));
+        let mine: Vec<&TagType> = types.iter().filter(|t| t.cat == dlg.cat).collect();
+        let mut names = vec![t("tagt.builtin")];
+        names.extend(mine.iter().map(|t| t.name.clone()));
+        let mut at = match &dlg.draft {
+            None => 0,
+            Some(d) if d.id != 0 => mine.iter().position(|t| t.id == d.id).map_or(0, |i| i + 1),
+            Some(d) => {
+                names.push(d.name.clone());
+                names.len() - 1
+            }
+        };
+        if pick(ui, th, "tagt.type", &mut at, &names, PICK_W) && at <= mine.len() {
+            dlg.choose(at.checked_sub(1).map(|i| mine[i].clone()));
+        }
+        if Button::secondary(&t("wall_type.swap.to")).show(ui, th).clicked() {
+            dlg.start(types, false);
+        }
+        if dlg.draft.is_some() && Button::quiet(&t("drafting_view.duplicate")).show(ui, th).clicked() {
+            dlg.start(types, true);
+        }
+    });
+    if let Some(d) = &mut dlg.draft {
+        ui.add_space(space::SM);
+        edit(ui, th, ed, d);
+    }
+    ui.add_space(space::SM);
+    // only a type the tags would really show can be given
+    let ready = dlg.draft == dlg.saved;
+    let sel_why = if ready { dlg.ids.is_empty().then(|| t("tagt.no_tags")) } else { Some(t("tagt.save_first")) };
+    ui.horizontal_wrapped(|ui| {
+        let label = crate::tr("tagt.give_sel", &[("n", &dlg.ids.len().to_string())]);
+        let r = ui.add_enabled_ui(sel_why.is_none(), |ui| Button::secondary(&label).show(ui, th)).inner;
+        let r = match &sel_why {
+            Some(w) => r.why_hover(w.clone()),
+            None => r,
+        };
+        if r.clicked() {
+            act = Some(Act::Give(dlg.ids.clone()));
+        }
+        let r = ui.add_enabled_ui(ready, |ui| Button::secondary(&t("tagt.give_all")).show(ui, th)).inner;
+        let r = if ready { r } else { r.why_hover(t("tagt.save_first")) };
+        if r.clicked() {
+            act = Some(Act::Give(ed.model.tags_of(dlg.cat).unwrap_or_default()));
+        }
+    });
+    if dlg.draft.is_some() {
+        let why = dlg.blocked(types).map(t);
+        let stored = dlg.saved.is_some();
+        let (del, save) = kit::dialog_footer_split(
+            ui,
+            |ui| stored && Button::danger_text(&t("annot_text.legend.delete")).show(ui, th).clicked(),
+            |ui| kit::primary_action(ui, t("dlg.save"), why.as_deref()),
+        );
+        if del {
+            act = Some(Act::Delete);
+        } else if save {
+            act = Some(Act::Save);
+        }
+    }
+    act
+}
+
+fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
+    ui.horizontal_wrapped(|ui| {
+        let label = t("props.name");
+        let id = caption(ui, th, &label);
+        TextField::new(&mut d.name).id_salt("tagt.name").width(PICK_W).labelled_by(id, &label).show(ui, th);
+        caption(ui, th, &t("text_style.lbl.text_style"));
+        let styles = ed.model.text_styles().unwrap_or_default();
+        let mut names = vec![t("tagt.usual")];
+        names.extend(styles.iter().map(|s| crate::annot_text::text_style_name(&s.name)));
+        let mut at = d.text_style.and_then(|id| styles.iter().position(|s| s.id == id)).map_or(0, |i| i + 1);
+        if pick(ui, th, "tagt.style", &mut at, &names, PICK_W) {
+            d.text_style = at.checked_sub(1).and_then(|i| styles.get(i)).map(|s| s.id);
+        }
+    });
+    widgets::checkbox(ui, th, &mut d.default, &t("tagt.default"));
+    if d.id != 0 {
+        let n = ed.model.tag_type_usage(d.id).unwrap_or(0);
+        kit::hint(ui, crate::tr("tagt.used", &[("n", &n.to_string())]));
+    }
+    let list = sources(ed, d.cat);
+    let mut gone = None;
+    for (i, row) in d.rows.iter_mut().enumerate() {
+        ui.add_space(space::XS);
+        caption(ui, th, &crate::tr("tagt.line", &[("n", &(i + 1).to_string())]));
+        for (j, p) in row.iter_mut().enumerate() {
+            if part(ui, th, &list, (i, j), p) {
+                gone = Some((i, j));
+            }
+        }
+        if Button::quiet(&t("tagt.add_part")).small().show(ui, th).clicked() {
+            row.push(TagPart::new(TagSrc::of(d.cat)[0].clone()));
+        }
+    }
+    if let Some((i, j)) = gone {
+        d.rows[i].remove(j);
+        if d.rows[i].is_empty() {
+            d.rows.remove(i);
+        }
+    }
+    if Button::quiet(&t("annot_text.legend.add_row")).show(ui, th).clicked() {
+        d.rows.push(vec![TagPart::new(TagSrc::of(d.cat)[0].clone())]);
+    }
+}
+
+/// One parameter of a line. True: remove it.
+fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &mut TagPart) -> bool {
+    ui.horizontal_wrapped(|ui| {
+        let now = source_at(list, &p.src);
+        let mut names: Vec<String> = list.iter().map(|s| s.label.clone()).collect();
+        // a source this category does not list stays until another is chosen
+        if now.is_none() {
+            names.push(match &p.src {
+                TagSrc::Param(_, n) | TagSrc::Prop(n) => n.clone(),
+                s => t(built_in(s).0),
+            });
+        }
+        let mut k = now.unwrap_or(names.len() - 1);
+        if pick(ui, th, ("tagt.src", at), &mut k, &names, PICK_W) {
+            if let Some(s) = list.get(k) {
+                p.src = s.src.clone();
+            }
+        }
+        for (key, buf) in [("tagt.prefix", &mut p.prefix), ("tagt.suffix", &mut p.suffix)] {
+            let label = t(key);
+            TextField::new(buf)
+                .id_salt((key, at))
+                .hint(&label)
+                .width(AFFIX_W)
+                .labelled_by(egui::Id::new((key, at, "label")), &label)
+                .show(ui, th);
+        }
+        let measure = list.get(k).map_or(Measure::Text, |s| s.measure);
+        if matches!(measure, Measure::Length | Measure::Size) {
+            let units: Vec<TagUnit> =
+                TagUnit::ALL.into_iter().filter(|u| measure == Measure::Length || !matches!(u, TagUnit::Mm | TagUnit::Cm)).collect();
+            let labels: Vec<String> = units.iter().map(|u| unit_label(*u)).collect();
+            let mut u = units.iter().position(|u| *u == p.unit).unwrap_or(0);
+            if pick(ui, th, ("tagt.unit", at), &mut u, &labels, UNIT_W) {
+                p.unit = units[u];
+            }
+            widgets::checkbox(ui, th, &mut p.symbol, &t("tagt.symbol"));
+        }
+        if measure != Measure::Text {
+            caption(ui, th, &t("tagt.decimals"));
+            let mut names = vec![t("dset.dlg.auto")];
+            names.extend((0..=MOST_DECIMALS).map(|n| n.to_string()));
+            let mut n = p.decimals.map_or(0, |n| usize::from(n.min(MOST_DECIMALS)) + 1);
+            if pick(ui, th, ("tagt.dec", at), &mut n, &names, UNIT_W) {
+                p.decimals = n.checked_sub(1).map(|n| n as u8);
+            }
+        }
+        widgets::close_button(ui, &t("annot_text.legend.remove")).clicked()
+    })
+    .inner
+}
+
+#[cfg(test)]
+#[path = "tag_types_ui_tests.rs"]
+mod tests;

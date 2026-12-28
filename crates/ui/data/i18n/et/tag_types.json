@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Sildi tüüp…",
+ "tagt.title": "Sildi tüübid",
+ "tagt.type": "Sildi tüüp",
+ "tagt.builtin": "Sisseehitatud tekst",
+ "tagt.new_name": "Sildi tüüp {n}",
+ "tagt.usual": "Tavaline sildi tekst",
+ "tagt.default": "Kategooria uued sildid saavad selle tüübi",
+ "tagt.used": "Seda tüüpi silte: {n}. Muudatus on näha kõigis.",
+ "tagt.line": "Rida {n}",
+ "tagt.add_part": "Lisa parameeter",
+ "tagt.prefix": "Eesliide",
+ "tagt.suffix": "Järelliide",
+ "tagt.symbol": "Näita ühikut",
+ "tagt.decimals": "Kümnendkohad",
+ "tagt.give_sel": "Määra valitud siltidele: {n}",
+ "tagt.give_all": "Määra kõigile kategooria siltidele",
+ "tagt.no_tags": "Ühtegi silti pole valitud",
+ "tagt.save_first": "Salvesta kõigepealt tüüp",
+ "tagt.empty": "Lisa vähemalt üks parameeter",
+ "tagt.given": "Muudetud silte: {n}",
+ "tagt.failed": "Sildi tüübid: {e}"
+}

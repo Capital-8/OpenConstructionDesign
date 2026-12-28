@@ -2212,6 +2212,8 @@ impl EditorApp {
                     plan_rect = r;
                     plan.show(ui, ed, t);
                 }
+                plan.b.tag_all_window(ui, ed);
+                crate::modify_tools::tag_types_ui::show(ui.ctx(), ed);
             });
         });
         if act.is_none() {
