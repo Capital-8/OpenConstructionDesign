@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Marka turi…",
+ "tagt.title": "Marka turlari",
+ "tagt.type": "Marka turi",
+ "tagt.builtin": "Ichki matn",
+ "tagt.new_name": "Marka turi {n}",
+ "tagt.usual": "Odatdagi marka matni",
+ "tagt.default": "Turkumning yangi markalari shu turni oladi",
+ "tagt.used": "Bu turdagi markalar: {n}. Oʻzgarish hammasida koʻrinadi.",
+ "tagt.line": "{n}-qator",
+ "tagt.add_part": "Parametr qoʻshish",
+ "tagt.prefix": "Old qoʻshimcha",
+ "tagt.suffix": "Orqa qoʻshimcha",
+ "tagt.symbol": "Birlikni koʻrsatish",
+ "tagt.decimals": "Kasr xonalari",
+ "tagt.give_sel": "Tanlangan markalarga berish: {n}",
+ "tagt.give_all": "Turkumning barcha markalariga berish",
+ "tagt.no_tags": "Marka tanlanmagan",
+ "tagt.save_first": "Avval turni saqlang",
+ "tagt.empty": "Kamida bitta parametr qoʻshing",
+ "tagt.given": "Oʻzgargan markalar: {n}",
+ "tagt.failed": "Marka turlari: {e}"
+}

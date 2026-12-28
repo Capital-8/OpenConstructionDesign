@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Loại nhãn…",
+ "tagt.title": "Các loại nhãn",
+ "tagt.type": "Loại nhãn",
+ "tagt.builtin": "Văn bản có sẵn",
+ "tagt.new_name": "Loại nhãn {n}",
+ "tagt.usual": "Văn bản nhãn thông thường",
+ "tagt.default": "Nhãn mới của danh mục dùng loại này",
+ "tagt.used": "Số nhãn thuộc loại này: {n}. Thay đổi hiện ở tất cả.",
+ "tagt.line": "Dòng {n}",
+ "tagt.add_part": "Thêm tham số",
+ "tagt.prefix": "Tiền tố",
+ "tagt.suffix": "Hậu tố",
+ "tagt.symbol": "Hiện đơn vị",
+ "tagt.decimals": "Số chữ số thập phân",
+ "tagt.give_sel": "Gán cho các nhãn đã chọn: {n}",
+ "tagt.give_all": "Gán cho mọi nhãn của danh mục",
+ "tagt.no_tags": "Chưa chọn nhãn nào",
+ "tagt.save_first": "Hãy lưu loại trước",
+ "tagt.empty": "Thêm ít nhất một tham số",
+ "tagt.given": "Số nhãn đã đổi: {n}",
+ "tagt.failed": "Các loại nhãn: {e}"
+}

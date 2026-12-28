@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Tag type…",
+ "tagt.title": "Tag types",
+ "tagt.type": "Tag type",
+ "tagt.builtin": "Built-in text",
+ "tagt.new_name": "Tag type {n}",
+ "tagt.usual": "Usual tag text",
+ "tagt.default": "New tags of the category take this type",
+ "tagt.used": "Tags of this type: {n}. A change shows in all of them.",
+ "tagt.line": "Line {n}",
+ "tagt.add_part": "Add a parameter",
+ "tagt.prefix": "Prefix",
+ "tagt.suffix": "Suffix",
+ "tagt.symbol": "Show the unit",
+ "tagt.decimals": "Decimals",
+ "tagt.give_sel": "Give to the selected tags: {n}",
+ "tagt.give_all": "Give to all tags of the category",
+ "tagt.no_tags": "No tag is selected",
+ "tagt.save_first": "Save the type first",
+ "tagt.empty": "Add at least one parameter",
+ "tagt.given": "Tags changed: {n}",
+ "tagt.failed": "Tag types: {e}"
+}

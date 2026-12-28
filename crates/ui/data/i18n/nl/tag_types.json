@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Labeltype…",
+ "tagt.title": "Labeltypen",
+ "tagt.type": "Labeltype",
+ "tagt.builtin": "Ingebouwde tekst",
+ "tagt.new_name": "Labeltype {n}",
+ "tagt.usual": "Gewone labeltekst",
+ "tagt.default": "Nieuwe labels van de categorie krijgen dit type",
+ "tagt.used": "Labels van dit type: {n}. Een wijziging is in alle te zien.",
+ "tagt.line": "Regel {n}",
+ "tagt.add_part": "Parameter toevoegen",
+ "tagt.prefix": "Voorvoegsel",
+ "tagt.suffix": "Achtervoegsel",
+ "tagt.symbol": "Eenheid tonen",
+ "tagt.decimals": "Decimalen",
+ "tagt.give_sel": "Aan de geselecteerde labels geven: {n}",
+ "tagt.give_all": "Aan alle labels van de categorie geven",
+ "tagt.no_tags": "Geen label geselecteerd",
+ "tagt.save_first": "Sla eerst het type op",
+ "tagt.empty": "Voeg minstens één parameter toe",
+ "tagt.given": "Gewijzigde labels: {n}",
+ "tagt.failed": "Labeltypen: {e}"
+}

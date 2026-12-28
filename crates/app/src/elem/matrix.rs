@@ -156,6 +156,7 @@ const NOT_ELEMENTS: &[(&str, &str)] = &[
     ("rebar_type", "dictionary"),
     ("anno_text_style", "dictionary"),
     ("anno_line_style", "dictionary"),
+    ("tag_type", "dictionary"),
 ];
 
 const OFFSET: (f64, f64) = (0.5, 0.25);

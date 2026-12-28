@@ -921,7 +921,7 @@ fn dash_text(d: &[f64]) -> String {
         .join(" ")
 }
 
-fn text_styles_in(db: &Connection) -> Result<Vec<TextStyle>, Error> {
+pub(crate) fn text_styles_in(db: &Connection) -> Result<Vec<TextStyle>, Error> {
     let mut st = db.prepare_cached(
         "SELECT id,name,height_mm,bold,underline,frame FROM anno_text_style ORDER BY id",
     )?;

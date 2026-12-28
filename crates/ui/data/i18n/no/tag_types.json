@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Merkelapptype…",
+ "tagt.title": "Merkelapptyper",
+ "tagt.type": "Merkelapptype",
+ "tagt.builtin": "Innebygd tekst",
+ "tagt.new_name": "Merkelapptype {n}",
+ "tagt.usual": "Vanlig merkelapptekst",
+ "tagt.default": "Nye merkelapper i kategorien får denne typen",
+ "tagt.used": "Merkelapper av denne typen: {n}. En endring vises i alle.",
+ "tagt.line": "Linje {n}",
+ "tagt.add_part": "Legg til en parameter",
+ "tagt.prefix": "Prefiks",
+ "tagt.suffix": "Suffiks",
+ "tagt.symbol": "Vis enheten",
+ "tagt.decimals": "Desimaler",
+ "tagt.give_sel": "Gi til de valgte merkelappene: {n}",
+ "tagt.give_all": "Gi til alle merkelapper i kategorien",
+ "tagt.no_tags": "Ingen merkelapp er valgt",
+ "tagt.save_first": "Lagre typen først",
+ "tagt.empty": "Legg til minst én parameter",
+ "tagt.given": "Endrede merkelapper: {n}",
+ "tagt.failed": "Merkelapptyper: {e}"
+}

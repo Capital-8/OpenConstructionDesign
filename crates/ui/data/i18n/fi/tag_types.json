@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Tunnistetyyppi…",
+ "tagt.title": "Tunnistetyypit",
+ "tagt.type": "Tunnistetyyppi",
+ "tagt.builtin": "Sisäinen teksti",
+ "tagt.new_name": "Tunnistetyyppi {n}",
+ "tagt.usual": "Tavallinen tunnisteteksti",
+ "tagt.default": "Luokan uudet tunnisteet saavat tämän tyypin",
+ "tagt.used": "Tämän tyypin tunnisteita: {n}. Muutos näkyy kaikissa.",
+ "tagt.line": "Rivi {n}",
+ "tagt.add_part": "Lisää parametri",
+ "tagt.prefix": "Etuliite",
+ "tagt.suffix": "Jälkiliite",
+ "tagt.symbol": "Näytä yksikkö",
+ "tagt.decimals": "Desimaalit",
+ "tagt.give_sel": "Anna valituille tunnisteille: {n}",
+ "tagt.give_all": "Anna kaikille luokan tunnisteille",
+ "tagt.no_tags": "Yhtään tunnistetta ei ole valittu",
+ "tagt.save_first": "Tallenna ensin tyyppi",
+ "tagt.empty": "Lisää vähintään yksi parametri",
+ "tagt.given": "Muutettuja tunnisteita: {n}",
+ "tagt.failed": "Tunnistetyypit: {e}"
+}

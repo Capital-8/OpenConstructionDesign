@@ -365,6 +365,7 @@ pub(super) fn settle_tags(
         let show = st["tag_finish_max_scale"]
             .as_f64()
             .is_some_and(|m| scale <= m);
+        let th = super::tag_th(t, th);
         let words = |c: [f64; 2], w: &[Seg]| tag_words(t, &unit, &sep, show, th, c, w);
         let ring = match t.spec.host {
             TagHost::Room(id) => rooms.get(&id),
@@ -496,7 +497,7 @@ mod tests {
 
     fn room_tag() -> ddc_model::Tag {
         let spec = TagSpec { level: 1, host: TagHost::Room(1), offset: (0.0, 0.0), leader: false };
-        let text = ddc_model::TagText { mark: "102".into(), name: "Stair hall".into(), area: Some(9.33), finish: Some("Ceramic tile floor".into()) };
+        let text = ddc_model::TagText { mark: "102".into(), name: "Stair hall".into(), area: Some(9.33), finish: Some("Ceramic tile floor".into()), ..Default::default() };
         ddc_model::Tag { id: 1, spec, cat: TagCat::Room, anchor: (0.0, 0.0), head: (0.0, 0.0), text, hand: false, elbow: None, orient: Default::default(), angle: 0.0 }
     }
 
