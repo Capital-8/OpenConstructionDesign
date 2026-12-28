@@ -652,7 +652,7 @@ impl WallEdit {
             let label = match (c.prefs.allowed, c.prefs.kind) {
                 (false, _) => "×",
                 (_, JoinKind::Butt) => "T",
-                (_, JoinKind::Miter) => "∠",
+                (_, JoinKind::Miter | JoinKind::Turn) => "∠",
                 (_, JoinKind::SquareOff) => "⊓",
             };
             let badge = Rect::from_center_size(n + egui::vec2(-22.0, 22.0), egui::vec2(20.0, 20.0));

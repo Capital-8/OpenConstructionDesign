@@ -61,7 +61,7 @@ fn relax<T>(
     solve: impl Fn(&[usize], &[Strip], &[JoinPrefs]) -> Result<T, Faults>,
 ) -> Result<(T, Vec<usize>, LeftOut), JoinError> {
     let mut prefs: Vec<JoinPrefs> = (0..strips.len())
-        .map(|i| prefs.get(i).copied().unwrap_or([None, None]))
+        .map(|i| prefs.get(i).copied().unwrap_or(crate::layered::TURN))
         .collect();
     let mut kept: Vec<usize> = (0..strips.len()).collect();
     let mut left = LeftOut::default();

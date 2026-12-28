@@ -1928,7 +1928,8 @@ fn openings_past_a_joint(
             let inside = |ring: &ddc_geom::arc::BulgeRing, r: &[ddc_geom::V2; 4]| area(&clip_convex(&ring.tessellate(CHORD_SAG), r)).abs();
             let own: f64 = rects.iter().map(|r| rings[i].iter().flatten().map(|g| inside(g, r)).sum::<f64>()).sum();
             let missing = o.width * (b[s.layers.len()] - b[0]) - own;
-            if missing <= NONE {
+            let over = |j: usize| crossed.runs_over(walls[i].0, walls[j].0);
+            if missing <= NONE && !crossed.runs_over_any(walls[i].0) {
                 continue;
             }
             let (z0, z1) = (s.base + o.sill, s.base + o.sill + o.height);
@@ -1941,8 +1942,12 @@ fn openings_past_a_joint(
             let mut found = vec![];
             for (j, w) in strips.iter().enumerate().filter(|(j, _)| *j != i && plain[*j] && near(*j)) {
                 for (l, layer) in rings[j].iter().enumerate() {
+                    // of a wall that runs over a lower one, what stands at the height of the hole
+                    let cuts = crossed.cuts.get(j).map_or(&[][..], |c| c.as_slice());
+                    let there: Vec<Vec<ddc_geom::V2>> =
+                        layer.iter().flat_map(|g| ddc_geom::crossing::outline_at(&g.tessellate(CHORD_SAG), l, cuts, (z0 + z1) / 2.0)).collect();
                     for (k, r) in rects.iter().enumerate() {
-                        let a: f64 = layer.iter().map(|g| inside(g, r)).sum();
+                        let a: f64 = there.iter().map(|g| area(&clip_convex(g, r)).abs()).sum();
                         if a > NONE {
                             let high = (z1.min(w.base + w.height) - z0.max(w.base)).max(0.0);
                             found.push((k, j, l, a, high));
@@ -1951,13 +1956,13 @@ fn openings_past_a_joint(
                 }
             }
             // more than lies outside: walls that overlap without a joint, which this cannot share
-            if found.iter().map(|f| f.3).sum::<f64>() > missing + 1e-6 {
+            if found.iter().filter(|f| !over(f.1)).map(|f| f.3).sum::<f64>() > missing + 1e-6 {
                 continue;
             }
             // a door that stands in a joint piece too is spared to its own wall there already
             let spared = crossed.spares(i, &o);
             for (k, j, l, a, high) in found {
-                if let Some(q) = qtys[i].get_mut(k).filter(|q| !spared && q.plan_area > 0.0) {
+                if let Some(q) = qtys[i].get_mut(k).filter(|q| !spared && !over(j) && q.plan_area > 0.0) {
                     q.volume += a * o.height;
                 }
                 if let Some(q) = qtys[j].get_mut(l).filter(|q| q.plan_area > 0.0) {
@@ -2213,7 +2218,7 @@ fn build_walls(
         // straight, upright, whole walls only: a top drawn by hand or a crossing keeps its own figures
         let plain: Vec<bool> = (0..walls.len())
             .map(|i| {
-                bulges[i] == 0.0 && leans[i].is_plain() && walls[i].5.is_none() && crossed.cuts.get(i).is_none_or(|c| c.is_empty())
+                bulges[i] == 0.0 && leans[i].is_plain() && walls[i].5.is_none() && crossed.whole(i, walls[i].0)
             })
             .collect();
         past = openings_past_a_joint(db, walls, &strips, &joined.rings, &plain, &mut qtys, &crossed)?;

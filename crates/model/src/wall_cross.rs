@@ -23,6 +23,8 @@ pub(crate) struct Crossed<'a> {
     /// Openings that reach into a joint piece, with their wall.
     doors: Vec<(usize, Opening)>,
     walls: Vec<Wall<'a>>,
+    /// (wall, lower wall) of the corners where the first gives something up to the second.
+    turned: BTreeSet<(i64, i64)>,
     /// Place in `walls` of each wall of the level.
     at: Vec<Option<usize>>,
 }
@@ -43,6 +45,20 @@ impl Crossed<'_> {
             }
         }
         Some(out)
+    }
+
+    /// Wall `high` runs over `low` at a corner and stands beside its layers below.
+    pub fn runs_over(&self, high: i64, low: i64) -> bool {
+        self.turned.contains(&(high, low))
+    }
+
+    pub fn runs_over_any(&self, high: i64) -> bool {
+        self.turned.range((high, i64::MIN)..=(high, i64::MAX)).next().is_some()
+    }
+
+    /// Wall `i` with this id gives nothing up but at corners it runs over.
+    pub fn whole(&self, i: usize, id: i64) -> bool {
+        self.cuts.get(i).is_none_or(|c| c.iter().all(|c| self.runs_over(id, c.wall)))
     }
 
     /// Volume the openings of other walls at a joint take from wall `i`.
@@ -106,22 +122,28 @@ pub(crate) fn crossed<'a>(
     left_out: &[(usize, usize)],
 ) -> Result<Crossed<'a>, Error> {
     let n = ids.len();
-    let mut out = Crossed { cuts: vec![vec![]; n], through: vec![0; n], doors: vec![], walls: vec![], at: vec![None; n] };
+    let mut out = Crossed { cuts: vec![vec![]; n], through: vec![0; n], doors: vec![], walls: vec![], turned: BTreeSet::new(), at: vec![None; n] };
     let mut pairs = crossing::pairs(strips, bulges, Tol::default());
-    pairs.retain(|&(i, j)| {
+    let joins = |i: usize, j: usize| {
         let left = |p: &(usize, usize)| [(i, j), (j, i), (i, i), (j, j)].contains(p);
         !left_out.iter().any(left) && !joined.rings[i].is_empty() && !joined.rings[j].is_empty()
-    });
+    };
+    pairs.retain(|&(i, j)| joins(i, j));
+    let mut corners = crossing::corners(strips, bulges, Tol::default());
+    corners.retain(|c| joins(c[0].0, c[1].0));
     let doors = doors(db, ids, strips, bulges, joined)?;
-    if pairs.is_empty() && doors.is_empty() {
+    if pairs.is_empty() && doors.is_empty() && corners.is_empty() {
         return Ok(out);
     }
     let mut met: Vec<usize> = pairs.iter().flat_map(|p| [p.0, p.1]).collect();
+    met.extend(corners.iter().flatten().map(|e| e.0));
     met.extend(doors.iter().flat_map(|d| d.others.iter().copied().chain([d.wall])));
     met.sort_unstable();
     met.dedup();
     let met_ids: Vec<i64> = met.iter().map(|&i| ids[i]).collect();
     let prefs = crate::wall_edit::join_prefs(db, &met_ids)?;
+    // an end with a setting of its own is joined by that
+    corners.retain(|c| c.iter().all(|&(i, b)| met.binary_search(&i).is_ok_and(|k| prefs[k][usize::from(b)].is_none())));
     let mut shapes = crate::cuts::Shapes::default();
     let (mut at, mut walls) = (vec![None; ids.len()], vec![]);
     for (&i, pref) in met.iter().zip(&prefs) {
@@ -166,7 +188,12 @@ pub(crate) fn crossed<'a>(
         });
     }
     let placed: Vec<(usize, usize)> = pairs.iter().filter_map(|&(i, j)| Some((at[i]?, at[j]?))).collect();
-    let found = crossing::cuts(&walls, &placed);
+    let mut found = crossing::cuts(&walls, &placed);
+    let turned: Vec<(usize, usize)> = corners.iter().filter_map(|c| Some((at[c[0].0]?, at[c[1].0]?))).collect();
+    for (cuts, more) in found.iter_mut().zip(crossing::corner_cuts(&walls, &turned)) {
+        cuts.extend(more);
+    }
+    out.turned = turned.iter().map(|&(h, l)| (walls[h].id, walls[l].id)).collect();
     for (i, k) in at.iter().enumerate() {
         if let Some(k) = k {
             out.cuts[i] = found[*k].clone();

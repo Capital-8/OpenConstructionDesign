@@ -62,7 +62,7 @@ fn level_name(ed: &Editor, id: i64) -> String {
 fn join_name(cat: &Catalog, k: JoinKind) -> String {
     cat.t(match k {
         JoinKind::Butt => "why.join.butt",
-        JoinKind::Miter => "why.join.miter",
+        JoinKind::Miter | JoinKind::Turn => "why.join.miter",
         JoinKind::SquareOff => "why.join.square",
     })
 }
