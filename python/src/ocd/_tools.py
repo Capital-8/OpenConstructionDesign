@@ -1726,12 +1726,13 @@ class Tools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan)
+            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
+            project:0 for the lists of the whole project (text styles and others)
         """
         return self._run("elem_describe", {"ref": ref})
 
     def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
-        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).
+        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -5279,12 +5280,13 @@ class AsyncTools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan)
+            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
+            project:0 for the lists of the whole project (text styles and others)
         """
         return await self._run("elem_describe", {"ref": ref})
 
     async def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
-        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).
+        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
 
         Kind: edit; read only: False; registry version 3.
 
