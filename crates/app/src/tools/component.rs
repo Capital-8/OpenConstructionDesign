@@ -186,6 +186,62 @@ pub fn spec_at(ed: &Editor, a: &Active, q: V2, fam: &str) -> Result<CompSpec, St
     Ok(s)
 }
 
+/// The library text of `fam`, a family the project does not have, and what loading it builds.
+pub(crate) fn unloaded(ed: &Editor, fam: &str) -> Option<(Arc<str>, Vec<ddc_model::FamilyChecks>)> {
+    let items = crate::fam_pick::list(&ed.model, ed.cache_key(), crate::fam_pick::Scope::All);
+    let def = items.iter().find(|i| i.family == fam)?.def.clone()?;
+    let checks = crate::family_load::new_family(&ed.model, fam, &def);
+    Some((def, checks))
+}
+
+/// Where a click put an instance of a family that is still checked. The host is found at the
+/// click: the tool, the level and the view may be others when the instance is written.
+#[derive(Clone)]
+pub(crate) struct Spot {
+    s: CompSpec,
+    face: Option<HostHit>,
+}
+
+impl Spot {
+    pub fn of(ed: &Editor, a: &Active, q: V2, fam: &str) -> Option<Spot> {
+        let mut s = spec_for(ed, a.level, a.rotation(), q, fam, face_hint(a.face)).ok()?;
+        lift(ed, &mut s, a.face, a.elevation, None);
+        Some(Spot { s, face: a.face })
+    }
+
+    /// The placement, now that the size of the body is known.
+    pub fn spec(&self, ed: &Editor, fam: &str, ty: &str) -> CompSpec {
+        let mut s = self.s.clone();
+        if let Some(o) = self.face.and_then(|f| by_wall(s.host, f, body_box(ed, fam, ty))) {
+            (s.at.0, s.at.1) = (o.x, o.y);
+        }
+        s
+    }
+}
+
+/// A click with a library family that is still checked: `true`, the instance follows by itself.
+pub(crate) fn click_waits(ed: &Editor, a: &Active, q: V2) -> bool {
+    let Some((fam, ty)) = a.type_name().split_once(" : ") else { return false };
+    let Some((def, checks)) = unloaded(ed, fam) else { return false };
+    let Some(at) = Spot::of(ed, a, q, fam) else { return false };
+    let (f, t) = (fam.to_string(), ty.to_string());
+    crate::family_load::later(fam, checks, move |ed| {
+        let s = at.spec(ed, &f, &t);
+        let made = ed.apply_ext(add_op(f, t, Some(def), s));
+        let made = made.map_err(|e| format!("{}: {e}", crate::tr("tool.err.model", &[])));
+        said(ed, made, "tool.component");
+    })
+}
+
+/// Status of an instance written after its click.
+pub(crate) fn said(ed: &mut Editor, made: Result<(), String>, what: &str) {
+    ed.status = Some(match made {
+        Ok(()) => crate::tr("tool.done", &[("what", &crate::tr(what, &[]))]),
+        Err(e) => e,
+    });
+    ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
+}
+
 /// What the tool would place at `q`: [`spec_at`], at the tool's elevation for MEP devices.
 pub fn tool_spec(ed: &Editor, a: &Active, q: V2, fam: &str) -> Result<CompSpec, String> {
     let mut s = spec_at(ed, a, q, fam)?;
@@ -228,22 +284,38 @@ fn lift(ed: &Editor, s: &mut CompSpec, f: Option<HostHit>, level_z: f64, bx: Opt
             s.at.2 = if h < ON_BASE { 0.0 } else { mm(h.min(w.height)) };
         }
         (CompHost::None, _) if f.n.z > 0.7 => s.at.2 = mm(f.p.z - level_z),
-        (CompHost::None | CompHost::Floor(_), Target::Elem(GKind::Wall, _)) if f.n.z.abs() < 0.5 => {
-            let n = v2(f.n.x, f.n.y) * (1.0 / v2(f.n.x, f.n.y).len().max(1e-12));
-            let back = bx.map_or(0.0, |b| b[1].y);
-            let o = v2(f.p.x, f.p.y) + n * back;
-            s.at.0 = mm(o.x);
-            s.at.1 = mm(o.y);
-            s.rotation += n.x.atan2(-n.y);
+        (host, _) => {
+            if let Some(o) = by_wall(host, f, bx) {
+                (s.at.0, s.at.1) = (o.x, o.y);
+                s.rotation += face_dir(f).x.atan2(-face_dir(f).y);
+            }
         }
-        _ => {}
     }
+}
+
+/// The way a wall face looks, in plan.
+fn face_dir(f: HostHit) -> V2 {
+    v2(f.n.x, f.n.y) * (1.0 / v2(f.n.x, f.n.y).len().max(1e-12))
+}
+
+/// Plan point of an instance the clicked wall does not host, its back (`bx`) against the face.
+fn by_wall(host: CompHost, f: HostHit, bx: Option<[V3; 2]>) -> Option<V2> {
+    let side = matches!(host, CompHost::None | CompHost::Floor(_))
+        && matches!(f.target, Target::Elem(GKind::Wall, _))
+        && f.n.z.abs() < 0.5;
+    let mm = |v: f64| (v * 1000.0).round() / 1000.0;
+    let o = v2(f.p.x, f.p.y) + face_dir(f) * bx.map_or(0.0, |b| b[1].y);
+    side.then(|| v2(mm(o.x), mm(o.y)))
 }
 
 /// Body box of a family type in its own frame (cached per type; rebuilt when the model changes).
 fn body_box(ed: &Editor, fam: &str, ty: &str) -> Option<[V3; 2]> {
     type Cache = (u64, std::collections::HashMap<(String, String), Option<[V3; 2]>>);
     thread_local!(static BOXES: std::cell::RefCell<Cache> = Default::default());
+    // nothing is built in the window while the family is still checked
+    if crate::family_load::pending(fam) {
+        return None;
+    }
     BOXES.with(|c| {
         let mut c = c.borrow_mut();
         if c.0 != ed.revision {
@@ -251,6 +323,11 @@ fn body_box(ed: &Editor, fam: &str, ty: &str) -> Option<[V3; 2]> {
         }
         *c.1.entry((fam.to_string(), ty.to_string())).or_insert_with(|| {
                 let f = crate::complib::family_of(&ed.model, fam)?;
+                let known = crate::complib::def_of(&ed.model, fam)
+                    .and_then(|d| ddc_model::family_box(&d, &f, f.type_values(ty)?));
+                if known.is_some() {
+                    return known;
+                }
                 let r = f.resolve(f.type_values(ty)?, &[]).ok()?;
                 Some(f.build(&r, ddc_geom::component::Lod::Medium).ok()?.bbox)
             })
@@ -345,10 +422,28 @@ pub fn place(ed: &mut Editor, pick: &Pick, q: V2, hint: HostHint) -> Result<(), 
     place_at(ed, pick, q, hint, None)
 }
 
-/// [`place`] onto the face under a 3D pointer (height on a wall, standing on a face).
+/// [`place`] onto the face under a 3D pointer (height on a wall, standing on a face). `Ok` too
+/// while a library family is still checked: the instance follows, a refusal goes to the status.
 pub fn place_at(ed: &mut Editor, pick: &Pick, q: V2, hint: HostHint, face: Option<HostHit>) -> Result<(), String> {
     let mut s = spec_for_def(ed, ed.level, 0.0, q, &pick.family, hint, pick.def.as_deref()).map_err(|k| crate::tr(k, &[]))?;
-    lift(ed, &mut s, face, ed.elevation, body_box(ed, &pick.family, &pick.ty));
+    lift(ed, &mut s, face, ed.elevation, None);
+    let at = Spot { s, face };
+    let def = pick.def.clone().or_else(|| unloaded(ed, &pick.family).map(|u| u.0));
+    let checks = def.map_or_else(Vec::new, |d| crate::family_load::new_family(&ed.model, &pick.family, &d));
+    let (p, held) = (pick.clone(), at.clone());
+    let go = move |ed: &mut Editor| {
+        if let Err(e) = put(ed, &p, &held) {
+            ed.status = Some(e);
+        }
+    };
+    if crate::family_load::later(&pick.family, checks, go) {
+        return Ok(());
+    }
+    put(ed, pick, &at)
+}
+
+fn put(ed: &mut Editor, pick: &Pick, at: &Spot) -> Result<(), String> {
+    let s = at.spec(ed, &pick.family, &pick.ty);
     let p = pick.clone();
     let op = crate::editor::OpFn(Arc::new(move |m: &mut ddc_model::Model| {
         add_to(m, &p.family, &p.ty, p.def.as_deref(), &s).map(|_| ())
@@ -365,5 +460,8 @@ pub fn arm_with(ed: &mut Editor, pick: &Pick, lang: ddc_ui::Lang) {
             a.types.insert(0, want.clone());
         }
         a.opts.ty = a.types.iter().position(|t| *t == want).unwrap_or(0);
+    }
+    if let Some(d) = &pick.def {
+        crate::family_load::warm(ed, &pick.family, d);
     }
 }

@@ -371,6 +371,9 @@ fn place(ed: &mut Editor, a: &mut Active, q: V2) {
         ed.status = Some(a.t("tool.err.no_library"));
         return;
     };
+    if place_waits(ed, a, q, family, ty) {
+        return;
+    }
     let at = match component::tool_spec(ed, a, q, family) {
         Ok(s) => s,
         Err(m) => {
@@ -403,6 +406,32 @@ fn place(ed: &mut Editor, a: &mut Active, q: V2) {
     }) {
         crate::fam_pick::note_used(family, ty);
     }
+}
+
+/// A click with a library device that is still checked: `true`, the device follows by itself.
+fn place_waits(ed: &Editor, a: &Active, q: V2, family: &str, ty: &str) -> bool {
+    let Some((def, checks)) = component::unloaded(ed, family) else { return false };
+    let Some(spot) = component::Spot::of(ed, a, q, family) else { return false };
+    let (z, system, what) = (a.opts.z, a.mep.system, format!("tool.{}", a.kind.key()));
+    let (fam, ty) = (family.to_string(), ty.to_string());
+    crate::family_load::later(family, checks, move |ed| {
+        let mut place = spot.spec(ed, &fam, &ty);
+        place.at.2 = z;
+        let plan = z.abs() < 1e-9;
+        let d = DeviceSpec { family: fam.clone(), ty: ty.clone(), place, system, flow: None };
+        let op = OpFn(Arc::new(move |m: &mut Model| {
+            crate::fam_pick::ensure_family(m, &d.family, &def)?;
+            m.mep_place_on(&d, plan).map(|_| ())
+        }));
+        let made = ed.run_op(op).map_err(|e| {
+            let cat = Catalog::new(ddc_ui::i18n::current());
+            format!("{}: {}", crate::tr("tool.err.model", &[]), crate::mep_browser::err_text(&cat, &e))
+        });
+        if made.is_ok() {
+            crate::fam_pick::note_used(&fam, &ty);
+        }
+        component::said(ed, made, &what);
+    })
 }
 
 fn connect(ed: &mut Editor, a: &mut Active) {

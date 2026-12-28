@@ -819,6 +819,7 @@ impl Editor {
         crate::solid_tools::on_model_reset(self);
         crate::annot_text::on_model_reset();
         crate::shell::panels::browser::on_model_reset();
+        crate::family_load::on_model_reset(self);
         crate::data_ui::on_model_reset();
         crate::view_gfx_ui::vv_win::on_model_reset();
         crate::sheet_view::on_model_reset();
@@ -1125,6 +1126,26 @@ impl Editor {
         t.width = width.unwrap_or(t.width);
         t.height = height.unwrap_or(t.height);
         t.sill = sill.unwrap_or(t.sill);
+        if let Some(lib) = crate::fam_pick::held(Some(id)) {
+            crate::family_load::warm(self, &lib.family, &lib.def);
+        }
+    }
+
+    /// Places the opening, one undo step; a library family is checked first.
+    fn place_opening(&mut self, spec: OpSpec) {
+        if let Some(lib) = crate::fam_pick::held(spec.ty.like) {
+            let checks = crate::family_load::new_family(&self.model, &lib.family, &lib.def);
+            if crate::family_load::later(&lib.family, checks, move |ed| ed.place_opening(spec)) {
+                return;
+            }
+        }
+        match self.apply_add_opening(&spec) {
+            Ok(id) => {
+                self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
+                self.push(Cmd::AddOpening(spec, id));
+            }
+            Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
+        }
     }
 
     pub(crate) fn handle_opening(&mut self, e: Event) {
@@ -1142,13 +1163,7 @@ impl Editor {
                     ty: self.otool.ty,
                     flip,
                 };
-                match self.apply_add_opening(&spec) {
-                    Ok(id) => {
-                        self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
-                        self.push(Cmd::AddOpening(spec, id));
-                    }
-                    Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
-                }
+                self.place_opening(spec);
             }
         }
     }

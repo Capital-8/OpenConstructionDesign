@@ -1461,7 +1461,10 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
                 if crate::family_editor::asks_overwrite() {
                     // not refused: the family window asks first, `resume_drafts` reads the answer
                     a.project_ui.after_drafts = Some(p);
-                    status(a, "drafts_overwrite.drafts.ow_wait");
+                    // families still checked say so in their own window
+                    if !crate::family_editor::waits_for_checks() {
+                        status(a, "drafts_overwrite.drafts.ow_wait");
+                    }
                 } else if crate::family_inplace::asks_scope() {
                     // not refused either: the bar asks, and the action goes on after the answer
                     a.project_ui.after_drafts = Some(p);

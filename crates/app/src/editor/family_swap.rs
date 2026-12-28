@@ -20,10 +20,23 @@ pub fn comp_of(m: &Model, table: &str, id: i64) -> Option<i64> {
 
 impl Editor {
     /// Puts `table:id` on family `family` (loaded, or from the library): host and place stay,
-    /// the type follows by name or size. One undo step.
+    /// the type follows by name or size. One undo step. `Ok` too while a library family is
+    /// still checked: the swap follows, a refusal then goes to the status.
     pub fn swap_family(&mut self, table: &str, id: i64, family: &str) -> Result<(), String> {
         let comp = comp_of(&self.model, table, id).ok_or_else(|| crate::tr("fam_swap.none", &[]))?;
         let name = family.to_string();
+        let missing = matches!(self.model.family_id(family), Ok(None));
+        let src = missing.then(|| ddc_model::library_source(family)).flatten();
+        let checks = src.map_or_else(Vec::new, |d| crate::family_load::new_family(&self.model, family, d));
+        let (t, n) = (table.to_string(), name.clone());
+        let go = move |ed: &mut Editor| {
+            if let Err(e) = ed.swap_family(&t, id, &n) {
+                ed.status = Some(crate::tr("edst.not_changed", &[("e", &e)]));
+            }
+        };
+        if crate::family_load::later(family, checks, go) {
+            return Ok(());
+        }
         self.run_op(OpFn(Arc::new(move |m: &mut Model| {
             let fam = match m.family_id(&name)? {
                 Some(f) => f,

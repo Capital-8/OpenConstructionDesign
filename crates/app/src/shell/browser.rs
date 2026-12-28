@@ -259,7 +259,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         });
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
         if let Some((name, def)) = lib.load.take() {
-            load_family_def(&mut app.ed, &name, def, &app.sh.cat);
+            load_checked(&mut app.ed, &name, def, &app.sh.cat);
         }
         if let Some((name, def)) = lib.download.take() {
             download_family(app, &name, def);
@@ -446,6 +446,18 @@ fn add_family_file(app: &mut EditorApp, lib: &mut Library, imp: library_win::Imp
             app.ed.status = Some(why.clone());
             lib.import = Some(library_win::Import { file: imp.file, got: Err(why) });
         }
+    }
+}
+
+/// "Load into project" of the library window: checked off the UI thread, then [`load_family_def`].
+fn load_checked(ed: &mut crate::editor::Editor, name: &str, def: std::sync::Arc<str>, c: &Catalog) {
+    use crate::family_load;
+    let (n, d, lang) = (name.to_string(), def.clone(), c.lang);
+    let go = move |ed: &mut crate::editor::Editor| {
+        load_family_def(ed, &n, d, &Catalog::new(lang));
+    };
+    if !family_load::later(name, family_load::new_family(&ed.model, name, &def), go) {
+        load_family_def(ed, name, def, c);
     }
 }
 

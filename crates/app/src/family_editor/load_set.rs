@@ -6,8 +6,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use ddc_geom::component::{Family, Lod};
-use ddc_model::FamilyLoad;
+use ddc_model::{FamilyChecks, FamilyLoad, FamilyWrite};
 use ddc_ui::Catalog;
 
 use super::Session;
@@ -15,16 +14,16 @@ use crate::editor::{Editor, OpFn};
 
 /// The checks `load_family_def` makes before it writes: it parses, every type resolves and builds.
 pub(crate) fn check_def(def: &str) -> Result<(), String> {
-    let f = Family::parse(def).map_err(|e| e.to_string())?;
-    for t in &f.types {
-        let r = f.resolve(&t.values, &[]).map_err(|e| e.to_string())?;
-        f.build(&r, Lod::Medium).map_err(|e| e.to_string())?;
-    }
-    if f.types.is_empty() {
-        let r = f.resolve(&[], &[]).map_err(|e| e.to_string())?;
-        f.build(&r, Lod::Medium).map_err(|e| e.to_string())?;
-    }
-    Ok(())
+    ddc_model::check_family_def(def).map_err(|e| e.to_string())
+}
+
+/// What loading `docs[i]` for every `i` in `which` builds before it writes.
+pub(super) fn checks(m: &ddc_model::Model, docs: &[Session], which: &[usize]) -> Vec<FamilyChecks> {
+    let one = |d: &Session| {
+        let write = FamilyWrite::Edit { overwrite_types: d.overwrite_types };
+        m.family_checks(&d.name(), d.doc.text(), write).ok()
+    };
+    which.iter().filter_map(|&i| one(docs.get(i)?)).collect()
 }
 
 /// One model op loading every (definition, overwrite types) in order. A refusal rolls all of

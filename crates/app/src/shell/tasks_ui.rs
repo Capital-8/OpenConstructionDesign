@@ -257,6 +257,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         crate::web_files::pump(app);
     }
     app.ed.index_step();
+    crate::family_load::poll(ctx, &mut app.ed);
     if crate::gap_ui::tick(&mut app.ed) {
         ctx.request_repaint_after(crate::gap_ui::ASK);
     }

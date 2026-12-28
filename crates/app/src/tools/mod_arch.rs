@@ -1079,6 +1079,9 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             if a.kind.is_mep_point() {
                 return mep::click_point(ed, a, q);
             }
+            if a.kind == Kind::Component && component::click_waits(ed, a, q) {
+                return;
+            }
             let r = match a.kind {
                 Kind::Component => component::rec(ed, a, q),
                 Kind::Footing => structx::footing(ed, a, q),
