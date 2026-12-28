@@ -81,7 +81,7 @@ pub const SECTIONS: [Section; 4] = [
     Section { key: "model", icon: "wall", tabs: &["arch", "struct", "mass"] },
     Section { key: "systems", icon: "duct", tabs: &["systems"] },
     Section { key: "document", icon: "dimension", tabs: &["annotate", "view"] },
-    Section { key: "analyse", icon: "table", tabs: &["data", "manage"] },
+    Section { key: "analyse", icon: "table", tabs: &["data", "erp", "manage"] },
 ];
 
 /// Removes the selection; last on the context bar, after a rule, in the danger colour.

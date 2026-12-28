@@ -225,6 +225,7 @@ impl Session {
             work: self.work.clone(),
             message,
             only: None,
+            left_out: Arc::default(),
         })
     }
 
@@ -425,6 +426,8 @@ pub struct PublishJob {
     work: PathBuf,
     message: Option<String>,
     only: Option<i64>,
+    /// Bodies the built package does not carry, for the result text.
+    left_out: Arc<std::sync::atomic::AtomicUsize>,
 }
 
 /// The project's own number (`meta.project_uid`), kept through saving.
@@ -433,6 +436,10 @@ pub fn project_uid(db: &rusqlite::Connection) -> Option<i64> {
 }
 
 impl PublishJob {
+    pub fn left_out(&self) -> Arc<std::sync::atomic::AtomicUsize> {
+        self.left_out.clone()
+    }
+
     /// Sends only a file that holds this project.
     pub fn only(mut self, uid: i64) -> PublishJob {
         self.only = Some(uid);
@@ -531,6 +538,9 @@ impl PublishJob {
             };
             super::parts::with_stop(c.cancel_flag(), || publish::publish(&args, &mut on))
         };
+        if let Ok(r) = &built {
+            self.left_out.store(r.left_out, std::sync::atomic::Ordering::Relaxed);
+        }
         if let Err(e) = built {
             let _ = std::fs::remove_file(&out);
             return Err(if e.kind == super::parts::CANCELLED_KIND || c.is_cancelled() {

@@ -1336,12 +1336,8 @@ impl EditorApp {
     /// Picks a `.ddclink` file; the link asks before anything reaches the ERP.
     #[cfg(feature = "link")]
     fn open_erp_link(&mut self) {
-        let d = crate::file_pick::Dlg::new().add_filter("ERP link", &[crate::link::panel::EXT]);
-        if let Some(p) = d.pick_file() {
-            let rest = crate::link::panel::take_links(self, vec![p]);
-            if rest.is_empty() {
-                self.close_start();
-            }
+        if crate::link::panel::pick_link(self) {
+            self.close_start();
         }
     }
 

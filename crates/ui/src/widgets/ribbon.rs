@@ -30,6 +30,10 @@ pub struct Ribbon {
     pub available: Option<HashSet<String>>,
     /// Commands the current selection cannot take: id to the reason shown as the tooltip.
     pub blocked: HashMap<String, String>,
+    /// Commands that mean nothing at this point: the band leaves them out.
+    pub hidden: HashSet<String>,
+    /// (tab, text): said beside the buttons of that tab while there is room; `\n` ends a line.
+    pub note: Option<(String, String)>,
     /// Selection category for the contextual tab (`wall`, `duct`, …) and its caption.
     pub context: Option<(String, String)>,
     /// Tab to return to when the contextual tab goes away.
@@ -280,6 +284,8 @@ impl Default for Ribbon {
             band_extra: 0.0,
             available: None,
             blocked: Default::default(),
+            hidden: HashSet::new(),
+            note: None,
             context: None,
             prev_tab: None,
             split: SplitState::with_typed(TYPED),
@@ -563,6 +569,10 @@ const SWATCH_W: f32 = 44.0;
 const SWATCH_H: f32 = 26.0;
 const THUMB_PX: f32 = 32.0;
 
+/// Width of the text beside the buttons: least worth drawing, longest line that reads well.
+const NOTE_MIN_W: f32 = 150.0;
+const NOTE_MAX_W: f32 = 480.0;
+
 /// A row of a caret, group or overflow menu.
 struct Row {
     id: String,
@@ -649,6 +659,7 @@ impl Ribbon {
             reg.contextual(k)
         } else {
             let mut v = reg.on_tab(&self.tab);
+            v.retain(|c| !self.hidden.contains(&c.id));
             if self.tab == "modify" {
                 // the contextual tab keeps these groups in this order (stable sort)
                 v.sort_by_key(|c| crate::commands::modify_rank(c));
@@ -1289,6 +1300,13 @@ impl Ribbon {
                 }
             }
         }
+        if lay.overflow_from >= groups.len() {
+            let room = Rect::from_min_max(
+                pos2(origin.x + lay.width + m.group_gap, origin.y),
+                pos2(body.right() - k::EDGE, band_bottom),
+            );
+            self.draw_note(ui, th, mirror(rtl, body, room));
+        }
         if lay.overflow_from < groups.len() {
             let rest: Vec<&Entry> = groups[lay.overflow_from..]
                 .iter()
@@ -1320,6 +1338,27 @@ impl Ribbon {
             out = self.menu(&resp, th, icons, rows, &heads, &TypeMenu::default()).or(out);
         }
         out
+    }
+
+    /// The text of [`Ribbon::note`] in the free part of the band; none when it is too narrow.
+    fn draw_note(&self, ui: &mut Ui, th: &Theme, room: Rect) {
+        let Some((_, text)) = self.note.as_ref().filter(|n| n.0 == self.tab) else { return };
+        if room.width() < NOTE_MIN_W || text.is_empty() {
+            return;
+        }
+        let (font, color) = (th.font(Role::Body), th.c("text.secondary"));
+        let w = room.width().min(NOTE_MAX_W);
+        let shaped = crate::rtl::display_wrapped(text, self.rtl, w, |t| text_w(&*ui, t, &font));
+        let row = ui.fonts(|f| f.row_height(&font));
+        let mut job = egui::text::LayoutJob::simple(shaped, font, color, f32::INFINITY);
+        job.wrap.max_rows = ((room.height() / row) as usize).max(1);
+        job.halign = if self.rtl { egui::Align::RIGHT } else { egui::Align::LEFT };
+        let galley = ui.fonts(|f| f.layout_job(job));
+        let x = if self.rtl { room.right() } else { room.left() };
+        let y = px::snap(room.center().y - galley.size().y / 2.0, ui.ctx().pixels_per_point());
+        let resp = ui.interact(room, ui.id().with("ribbon.note"), Sense::hover());
+        resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, text.as_str()));
+        ui.painter().galley(pos2(x, y), galley, color);
     }
 
     /// Menu rows of several commands; a tool with three kinds or more gets its name as a
