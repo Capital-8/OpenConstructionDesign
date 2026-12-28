@@ -39,6 +39,19 @@ pub fn view_foot(
     more: f64,
     ctx: &Ctx,
 ) -> Result<Foot, SheetError> {
+    placed_foot(m, s, None, v, draw, more, ctx)
+}
+
+/// [`view_foot`] of viewport `id`, already on a sheet, as `v` has it.
+pub fn placed_foot(
+    m: &Model,
+    s: &SheetDef,
+    id: Option<i64>,
+    v: &ViewportDef,
+    draw: Option<&PlanView>,
+    more: f64,
+    ctx: &Ctx,
+) -> Result<Foot, SheetError> {
     let own;
     let d = match draw {
         Some(d) => d,
@@ -51,7 +64,7 @@ pub fn view_foot(
             &own
         }
     };
-    let crop = super::effective_crop(m, v)?;
+    let crop = super::placed_crop(m, id, v)?;
     let pens = super::sheet_pens(m, s)?.0;
     let (shows, marks) = marks_on(m, s, v, ctx)?;
     let mut f = footprint(d, v.scale, &s.standard, pens.as_ref(), ctx, &v.title, &shows, &marks, crop)?;
