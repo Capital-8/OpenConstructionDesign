@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Yalıtım",
  "cmd.arch.roof_extrusion.short": "Öteleme ile",
  "cmd.view.section_flip.short": "Çevir",
- "cmd.view.section_face.short": "Yüzeyde"
+ "cmd.view.section_face.short": "Yüzeyde",
+ "cmd.ctx.floor.link_walls.short": "Duvarlara bağla"
 }

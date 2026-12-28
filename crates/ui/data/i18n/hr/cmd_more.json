@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Izolacija",
  "cmd.arch.roof_extrusion.short": "Ekstruzijom",
  "cmd.view.section_flip.short": "Okreni",
- "cmd.view.section_face.short": "Na plohi"
+ "cmd.view.section_face.short": "Na plohi",
+ "cmd.ctx.floor.link_walls.short": "Poveži sa zidovima"
 }

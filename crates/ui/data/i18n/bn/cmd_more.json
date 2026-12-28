@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "অন্তরণ",
  "cmd.arch.roof_extrusion.short": "এক্সট্রুশনে",
  "cmd.view.section_flip.short": "উল্টান",
- "cmd.view.section_face.short": "তলে"
+ "cmd.view.section_face.short": "তলে",
+ "cmd.ctx.floor.link_walls.short": "দেয়ালে সংযুক্ত করুন"
 }

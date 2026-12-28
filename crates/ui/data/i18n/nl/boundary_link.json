@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Randen geaccepteerd: ze blijven staan als gewone randen",
  "boundary_link.failed": "Kon niet worden toegepast",
  "boundary_link.lost": "bronwand verwijderd",
- "boundary_link.blocked": "kan de wand niet volgen"
+ "boundary_link.blocked": "kan de wand niet volgen",
+ "cmd.ctx.floor.link_walls": "Randen aan wanden koppelen",
+ "boundary_link.none_on_walls": "Geen rand van deze vloer ligt op een wand",
+ "boundary_link.confirm_walls": "Randen op wanden: {n}. Voer de opdracht nogmaals uit om ze te koppelen",
+ "boundary_link.linked_walls": "Aan wanden gekoppelde randen: {n}",
+ "boundary_link.follow.moved": "Met de vloer verplaatste wanden: {n}",
+ "boundary_link.follow.partial": "Maar gedeeltelijk op de vloer, niet verplaatst: {walls}",
+ "boundary_link.follow.kept": "Niet verplaatst, een opening of getekende bovenkant zou niet passen: {walls}",
+ "boundary_link.follow.columns": "Met de vloer verplaatste kolommen: {n}",
+ "boundary_link.follow.columns_kept": "Niet verplaatst, de kolom zou geen hoogte overhouden: {columns}",
+ "boundary_link.follow.blocked": "Vloer {slab} kan wand {wall} niet volgen: de omtrek zou ongeldig worden"
 }

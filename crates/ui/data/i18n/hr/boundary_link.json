@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Rubovi prihvaćeni: ostaju na mjestu kao obični rubovi",
  "boundary_link.failed": "Nije moguće primijeniti",
  "boundary_link.lost": "izvorni zid obrisan",
- "boundary_link.blocked": "ne može pratiti zid"
+ "boundary_link.blocked": "ne može pratiti zid",
+ "cmd.ctx.floor.link_walls": "Poveži rubove sa zidovima",
+ "boundary_link.none_on_walls": "Nijedan rub ovog poda ne leži na zidu",
+ "boundary_link.confirm_walls": "Rubovi na zidovima: {n}. Ponovno pokrenite naredbu da ih povežete",
+ "boundary_link.linked_walls": "Rubovi povezani sa zidovima: {n}",
+ "boundary_link.follow.moved": "Zidovi pomaknuti s podom: {n}",
+ "boundary_link.follow.partial": "Samo djelomično na podu, nisu pomaknuti: {walls}",
+ "boundary_link.follow.kept": "Nisu pomaknuti, otvor ili nacrtani vrh ne bi stao: {walls}",
+ "boundary_link.follow.columns": "Stupovi pomaknuti s podom: {n}",
+ "boundary_link.follow.columns_kept": "Nisu pomaknuti, stupu ne bi ostala visina: {columns}",
+ "boundary_link.follow.blocked": "Pod {slab} ne može pratiti zid {wall}: njegov bi obris bio neispravan"
 }

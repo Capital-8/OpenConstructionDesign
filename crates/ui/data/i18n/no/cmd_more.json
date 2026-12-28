@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Isolasjon",
  "cmd.arch.roof_extrusion.short": "Ved ekstrudering",
  "cmd.view.section_flip.short": "Snu",
- "cmd.view.section_face.short": "På flate"
+ "cmd.view.section_face.short": "På flate",
+ "cmd.ctx.floor.link_walls.short": "Koble til vegger"
 }

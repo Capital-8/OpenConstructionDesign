@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Isolasi",
  "cmd.arch.roof_extrusion.short": "Dengan ekstrusi",
  "cmd.view.section_flip.short": "Balik",
- "cmd.view.section_face.short": "Pada muka"
+ "cmd.view.section_face.short": "Pada muka",
+ "cmd.ctx.floor.link_walls.short": "Tautkan ke dinding"
 }

@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "단열",
  "cmd.arch.roof_extrusion.short": "압출로",
  "cmd.view.section_flip.short": "뒤집기",
- "cmd.view.section_face.short": "면에서"
+ "cmd.view.section_face.short": "면에서",
+ "cmd.ctx.floor.link_walls.short": "벽에 연결"
 }

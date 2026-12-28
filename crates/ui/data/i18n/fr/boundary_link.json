@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Bords acceptés : ils restent en place comme bords ordinaires",
  "boundary_link.failed": "Impossible d'appliquer",
  "boundary_link.lost": "mur source supprimé",
- "boundary_link.blocked": "impossible de suivre le mur"
+ "boundary_link.blocked": "impossible de suivre le mur",
+ "cmd.ctx.floor.link_walls": "Associer les bords aux murs",
+ "boundary_link.none_on_walls": "Aucun bord de cette dalle ne repose sur un mur",
+ "boundary_link.confirm_walls": "Bords sur des murs : {n}. Relancez la commande pour les associer",
+ "boundary_link.linked_walls": "Bords associés aux murs : {n}",
+ "boundary_link.follow.moved": "Murs déplacés avec la dalle : {n}",
+ "boundary_link.follow.partial": "Seulement en partie sur la dalle, non déplacés : {walls}",
+ "boundary_link.follow.kept": "Non déplacés, une ouverture ou un haut dessiné ne tiendrait pas : {walls}",
+ "boundary_link.follow.columns": "Poteaux déplacés avec la dalle : {n}",
+ "boundary_link.follow.columns_kept": "Non déplacés, il ne resterait aucune hauteur au poteau : {columns}",
+ "boundary_link.follow.blocked": "La dalle {slab} ne peut pas suivre le mur {wall} : son contour deviendrait invalide"
 }

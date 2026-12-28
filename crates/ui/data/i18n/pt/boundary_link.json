@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Bordas aceitas: permanecem no lugar como bordas comuns",
  "boundary_link.failed": "Não foi possível aplicar",
  "boundary_link.lost": "parede de origem excluída",
- "boundary_link.blocked": "não consegue seguir a parede"
+ "boundary_link.blocked": "não consegue seguir a parede",
+ "cmd.ctx.floor.link_walls": "Vincular bordas às paredes",
+ "boundary_link.none_on_walls": "Nenhuma borda desta laje está sobre uma parede",
+ "boundary_link.confirm_walls": "Bordas sobre paredes: {n}. Execute o comando novamente para vinculá-las",
+ "boundary_link.linked_walls": "Bordas vinculadas às paredes: {n}",
+ "boundary_link.follow.moved": "Paredes movidas com a laje: {n}",
+ "boundary_link.follow.partial": "Apenas em parte sobre a laje, não movidas: {walls}",
+ "boundary_link.follow.kept": "Não movidas, uma abertura ou um topo desenhado não caberia: {walls}",
+ "boundary_link.follow.columns": "Pilares movidos com a laje: {n}",
+ "boundary_link.follow.columns_kept": "Não movidos, o pilar ficaria sem altura: {columns}",
+ "boundary_link.follow.blocked": "A laje {slab} não consegue seguir a parede {wall}: o seu contorno ficaria inválido"
 }

@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Muchii acceptate: rămân pe loc ca muchii obișnuite",
  "boundary_link.failed": "Nu s-a putut aplica",
  "boundary_link.lost": "peretele sursă a fost șters",
- "boundary_link.blocked": "nu poate urma peretele"
+ "boundary_link.blocked": "nu poate urma peretele",
+ "cmd.ctx.floor.link_walls": "Leagă muchiile de pereți",
+ "boundary_link.none_on_walls": "Nicio muchie a acestei plăci nu se află pe un perete",
+ "boundary_link.confirm_walls": "Muchii pe pereți: {n}. Rulați din nou comanda pentru a le lega",
+ "boundary_link.linked_walls": "Muchii legate de pereți: {n}",
+ "boundary_link.follow.moved": "Pereți mutați odată cu placa: {n}",
+ "boundary_link.follow.partial": "Doar parțial pe placă, nemutați: {walls}",
+ "boundary_link.follow.kept": "Nemutați, un gol sau un vârf desenat nu ar încăpea: {walls}",
+ "boundary_link.follow.columns": "Stâlpi mutați odată cu placa: {n}",
+ "boundary_link.follow.columns_kept": "Nemutați, stâlpul ar rămâne fără înălțime: {columns}",
+ "boundary_link.follow.blocked": "Placa {slab} nu poate urma peretele {wall}: conturul ei ar deveni nevalid"
 }

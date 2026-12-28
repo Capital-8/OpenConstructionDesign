@@ -17,5 +17,15 @@
  "boundary_link.accepted": "모서리 수락됨: 일반 모서리로 제자리에 유지됩니다",
  "boundary_link.failed": "적용할 수 없음",
  "boundary_link.lost": "원본 벽이 삭제됨",
- "boundary_link.blocked": "벽을 따를 수 없음"
+ "boundary_link.blocked": "벽을 따를 수 없음",
+ "cmd.ctx.floor.link_walls": "모서리를 벽에 연결",
+ "boundary_link.none_on_walls": "이 바닥의 모서리 중 벽 위에 있는 것이 없습니다",
+ "boundary_link.confirm_walls": "벽 위의 모서리: {n}. 연결하려면 명령을 다시 실행하세요",
+ "boundary_link.linked_walls": "벽에 연결된 모서리: {n}",
+ "boundary_link.follow.moved": "바닥과 함께 이동한 벽: {n}",
+ "boundary_link.follow.partial": "일부만 바닥 위에 있어 이동하지 않음: {walls}",
+ "boundary_link.follow.kept": "개구부나 직접 그린 상단이 들어가지 않아 이동하지 않음: {walls}",
+ "boundary_link.follow.columns": "바닥과 함께 이동한 기둥: {n}",
+ "boundary_link.follow.columns_kept": "기둥 높이가 남지 않아 이동하지 않음: {columns}",
+ "boundary_link.follow.blocked": "바닥 {slab}이(가) 벽 {wall}을(를) 따를 수 없음: 외곽선이 잘못됩니다"
 }
