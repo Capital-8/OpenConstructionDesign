@@ -379,10 +379,17 @@ impl Settings {
         }
     }
 
+    /// The id of a new connection; nothing is stored under it.
+    fn new_id(&self, store: &dyn SecretStore) -> String {
+        let ids: Vec<String> = self.draft.iter().map(|p| p.id.clone()).collect();
+        let id = logic::profile_id(&ids);
+        let _ = store.remove(&id);
+        id
+    }
+
     /// A new connection from a preset becomes the selected one.
     fn add_preset(&mut self, preset: connect::Preset, cat: &ddc_ui::Catalog) {
         self.commit_form();
-        let ids: Vec<String> = self.draft.iter().map(|p| p.id.clone()).collect();
         // named after what it is, numbered only when that name is taken
         let base = preset.title(cat);
         let taken = |n: &str| self.draft.iter().any(|p| p.name == n);
@@ -392,7 +399,7 @@ impl Settings {
             n += 1;
             name = format!("{base} {n}");
         }
-        let p = connect::preset_profile(preset, logic::profile_id(&ids), name);
+        let p = connect::preset_profile(preset, self.new_id(&**connect::store()), name);
         if preset == connect::Preset::Custom {
             self.advanced_open.push(p.id.clone());
         }
@@ -716,9 +723,8 @@ impl Settings {
             self.sel = i;
             self.load_form();
         } else {
-            let ids: Vec<String> = self.draft.iter().map(|p| p.id.clone()).collect();
             let name = vendor.map_or_else(|| cat.t("ai.simple.local"), |v| v.name.to_string());
-            let mut p = connect::blank_profile(logic::profile_id(&ids), name);
+            let mut p = connect::blank_profile(self.new_id(&**connect::store()), name);
             match vendor {
                 Some(v) => v.apply(&mut p),
                 None => simple::LocalServer::ALL[0].apply(&mut p, ""),
@@ -2759,6 +2765,36 @@ mod tests {
         s.remove_shown(&keeping.0);
         assert!(s.draft.is_empty() && s.key_left_note().is_none());
         assert!(keeping.get("p1").unwrap().is_none());
+    }
+
+    /// Gives nothing out and deletes nothing, as a store that is locked.
+    struct LockedStore;
+
+    impl SecretStore for LockedStore {
+        fn get(&self, _: &str) -> Result<Option<Secret>, ddc_ai::SecretError> {
+            Err(ddc_ai::SecretError::Store("locked".into()))
+        }
+        fn set(&self, _: &str, _: Secret) -> Result<(), ddc_ai::SecretError> {
+            Err(ddc_ai::SecretError::Store("locked".into()))
+        }
+        fn remove(&self, _: &str) -> Result<(), ddc_ai::SecretError> {
+            Err(ddc_ai::SecretError::Store("locked".into()))
+        }
+    }
+
+    #[test]
+    fn a_new_connection_after_a_refused_deletion_starts_without_a_key() {
+        let vault = KeepingStore(ddc_ai::MemoryStore::new());
+        vault.set("p1", Secret::new(FAKE_KEY)).unwrap();
+        let mut s = one_profile();
+        s.draft[0].auth = AuthKind::None;
+        s.saved = vec!["p1".into()];
+        s.remove_shown(&LockedStore);
+        assert!(s.draft.is_empty(), "a connection without a key can go");
+        // the store opens again: the entry of the former connection is still in it
+        let id = s.new_id(&vault);
+        assert!(vault.get("p1").unwrap().is_some());
+        assert!(vault.get(&id).unwrap().is_none());
     }
 
     #[test]
