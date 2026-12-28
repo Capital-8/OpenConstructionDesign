@@ -2728,5 +2728,10 @@
 "save.close_job.body": "b29fd448",
 "save.close_job.wait": "4869d7f3",
 "save.close_job.cancel": "f69cc525",
-"save_fail.cause.other_version": "08af5ae6"
+"save_fail.cause.other_version": "08af5ae6",
+"cmd_noeffect.pinned": "79f39205",
+"cmd_noeffect.cat_hidden": "4d3aa43b",
+"cmd_noeffect.isolated": "1083083e",
+"cmd_noeffect.filtered": "4b980c60",
+"cmd_noeffect.skip_pinned": "b54bc24e"
 }

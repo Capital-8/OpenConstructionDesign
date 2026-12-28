@@ -140,14 +140,21 @@ pub fn click(ed: &mut Editor, vis: &Vis, p: V2) {
 /// Why a select click at `p` passes over the visible element under it: the status bar filter.
 fn skipped_at(ed: &Editor, p: V2) -> Option<&'static str> {
     let f = &ed.pick_filter;
-    if ed.tool_armed() || ed.opening_mode || (f.off.is_empty() && !f.skip_pinned) {
+    // tool, sketch and grip clicks pass here too and are not picks
+    let busy = ed.tool_armed() || ed.opening_mode || ed.sketch.is_some() || crate::interact::sessions::owns_selection(ed);
+    if busy || (f.off.is_empty() && !f.skip_pinned) {
         return None;
     }
     if ed.pick_at(p, &|s| f.allows(ed, s)).is_some() {
         return None;
     }
     let s = ed.pick_at(p, &|s| f.vis.as_ref().is_none_or(|v| v.visible(ed, s)))?;
-    Some(if f.off.contains(selection::category(ed, s)) {
+    let cat = selection::category(ed, s);
+    // picked by area: a click on empty floor inside them means nothing
+    if matches!(cat, "floor" | "room" | "roof") {
+        return None;
+    }
+    Some(if f.off.contains(cat) {
         "cmd_noeffect.filtered"
     } else {
         "cmd_noeffect.skip_pinned"
