@@ -846,3 +846,34 @@ fn no_data_no_route_and_a_failure_are_told_apart() {
     let bad = effects("effects_bad", Err("timed out".into()), Ok(None));
     assert!(bad.contains(&c.tf("erp_revs.failed", &[("e", "timed out")])), "{bad}");
 }
+
+/// Packages by name, works left out with the reason of the ERP, and what a duration rests on.
+#[test]
+fn the_details_of_the_effects_are_named() {
+    let c = Catalog::new(Lang::En);
+    let time = json!({"schedule": true, "complete": false, "totals": {"delta_days": 2},
+        "rows": [{"label": "Exterior walls", "storey": "Level 1", "delta_days": 2, "new_days": 10, "override": false,
+                  "provenance": {"quantity": "120.0000", "quantity_unit": "m2", "labour_h_per_unit": "2.0", "rate_unit": "h/m2", "crew": 3, "hours_per_day": 8}},
+                 {"label": "Roofing", "new_days": 5, "override": true, "provenance": {}},
+                 {"label": "Bare", "new_days": 4, "provenance": {}}],
+        "rate_missing": [{"label": "Plumbing", "missing": "No rate entry for this rule."}],
+        "not_scheduled": [{"label": "Fees", "reason": "Not site work"}]});
+    let row = |id: &str, name: &str, status: &str, d: &str| json!({"label": name, "quantity_delta": d, "new_quantity": "1", "package": {"id": id, "name": name, "status": status}});
+    let buy = json!({"procurement": true, "totals": {"packages_affected": 2, "packages_new": 1},
+        "rows": [row("1", "Doors", "draft", "2.0000"), row("1", "Doors", "draft", "1.0000"), row("2", "Windows", "collecting", "1.0000"),
+                 row("3", "Untouched", "issued", "0.0000"), {"label": "new", "quantity_delta": "1", "package": null}]});
+    let seen = effects("effects_named", Ok(Some(time)), Ok(Some(buy))).replace('\n', " ");
+    let basis = [("name", "Exterior walls, Level 1"), ("qty", "120 m2"), ("rate", "2 h/m2"), ("crew", "3"), ("hours", "8"), ("days", "10")];
+    for t in [
+        c.tf("erp_revs.time.basis", &basis),
+        c.tf("erp_revs.time.by_hand", &[("name", "Roofing"), ("days", "5")]),
+        "Plumbing: No rate entry for this rule.".into(),
+        "Fees: Not site work".into(),
+        c.tf("erp_revs.buy.issued_one", &[("name", "Windows")]),
+        c.tf("erp_revs.buy.new", &[("n", "1")]),
+    ] {
+        assert!(seen.contains(&t), "{t}: {seen}");
+    }
+    assert!(!seen.contains("Bare"), "a duration without its parts is not explained: {seen}");
+    assert!(!seen.contains("Untouched"), "{seen}");
+}
