@@ -561,6 +561,7 @@ fn exchange_of(
         .kids_named("DocumentReference")
         .chain(top.kids_named("DocumentReferences").flat_map(|d| d.kids_named("DocumentReference")))
         .collect();
+    let mut carried = 0u64;
     for (i, r) in refs.into_iter().enumerate() {
         let guid = r
             .attr("Guid")
@@ -610,9 +611,18 @@ fn exchange_of(
         } else {
             continue;
         }
+        // each reference holds its own copy of the document
+        carried += d.file.as_ref().map_or(0, |f| f.data.len() as u64);
         b.docs.push(d);
+        if carried > MAX_TOTAL_BYTES {
+            return Err(BcfError::TooLarge("documents referenced many times".into()));
+        }
     }
     Ok(b)
+}
+
+fn carried_bytes(b: &TopicBcf) -> u64 {
+    b.docs.iter().filter_map(|d| d.file.as_ref()).map(|f| f.data.len() as u64).sum()
 }
 
 /// `rel` against folder `dir` of the archive, `..` steps allowed while they stay inside.
@@ -770,9 +780,14 @@ pub fn parse(bytes: &[u8], project: &str) -> Result<(String, Vec<Topic>, Vec<Str
     if paths.len() > MAX_TOPICS {
         return Err(BcfError::TooLarge("topic count".into()));
     }
+    let (mut carried, mut guids) = (0u64, std::collections::HashSet::new());
     for p in paths {
         if let Some(t) = parse_topic(&files, &docs3, p, project, &mut warn)? {
-            if topics.iter().any(|x: &Topic| x.guid == t.guid) {
+            carried += carried_bytes(&t.bcf);
+            if carried > MAX_TOTAL_BYTES {
+                return Err(BcfError::TooLarge("documents referenced many times".into()));
+            }
+            if !guids.insert(t.guid.clone()) {
                 warn.push(format!("{}: duplicate guid skipped", t.title));
             } else {
                 topics.push(t);
