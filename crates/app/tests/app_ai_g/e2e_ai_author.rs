@@ -211,9 +211,10 @@ fn a_refused_definition_says_what_was_expected() {
 #[test]
 fn a_new_type_that_turns_a_body_over_or_leaves_nothing_is_refused() {
     let mut s = LiveProject::open(None).unwrap();
-    let fam = family("Frame block", "none", &[("W", "length", "400mm"), ("Hole", "length", "40mm")], json!([
+    let fam = family("Frame block", "none", &[("W", "length", "400mm"), ("Rise", "length", "50mm"), ("Off", "length", "300mm")], json!([
         {"name": "Plate", "extrude": {"rect": [100, 0, "W-100mm", 100]}, "z": [0, 10]},
-        {"name": "Wedge", "extrude": {"poly": [[0, 200], ["W-100mm", 200], ["W-100mm", 250]]}, "z": [0, 10]}]));
+        {"name": "Wedge", "extrude": {"poly": [[0, 200], [100, 200], [100, "200mm+Rise"]]}, "z": [0, 10]},
+        {"name": "Tab", "extrude": {"rect": [0, "Off", 50, "Off+50mm"]}, "z": [0, 10]}]));
     call(&mut s, "define_family", json!({"title": "a", "family": fam}));
     let typed = |name: &str, fam: &str, values: J| json!({"title": "t", "cat": "comp", "name": name, "fields": {"family": fam, "values": values}});
     let o = refused(&mut s, "create_type", typed("Narrow", "Frame block", json!({"W": "150mm"})));
@@ -222,6 +223,8 @@ fn a_new_type_that_turns_a_body_over_or_leaves_nothing_is_refused() {
     assert!(o.contains("inside out"), "{o}");
     // small but the right way round
     call(&mut s, "create_type", typed("Slim", "Frame block", json!({"W": "201mm"})));
+    // a negative offset or slope is a value like any other
+    call(&mut s, "create_type", typed("Below", "Frame block", json!({"Off": "-300mm", "Rise": "-50mm"})));
     let bored = family("Bored block", "none", &[("Hole", "length", "40mm")], json!([
         {"name": "Block", "extrude": {"rect": [-50, -50, 50, 50]}, "z": [0, 10]},
         {"name": "Bore", "void": true, "extrude": {"rect": ["-Hole/2", "-Hole/2", "Hole/2", "Hole/2"]}, "z": [0, 10]}]));
