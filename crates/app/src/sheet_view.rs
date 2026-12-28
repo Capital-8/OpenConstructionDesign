@@ -937,7 +937,7 @@ fn framing(ed: &Editor, sheet: &SheetDef, v: &ViewportDef) -> Option<[f64; 4]> {
 }
 
 /// The scale chosen for the plan, section or elevation itself: it comes onto the sheet with the view.
-pub(crate) fn own_scale(m: &Model, view: ViewRef) -> Option<f64> {
+pub(crate) fn own_scale(m: &ddc_model::Model, view: ViewRef) -> Option<f64> {
     let v = match view {
         ViewRef::Plan { level, .. } => ddc_model::AnnoView::Plan(level),
         ViewRef::View(id) => ddc_model::AnnoView::Section(id),
