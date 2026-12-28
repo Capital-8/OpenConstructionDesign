@@ -72,7 +72,7 @@ fn number(field: &str, v: Option<f64>) -> String {
 /// "Area: 12.50 m² → 14.00 m²"
 pub fn quantity_line(c: &Catalog, field: &str, old: Option<f64>, new: Option<f64>) -> String {
     let (name, old, new) = (c.t(&format!("erp_tab.q.{field}")), number(field, old), number(field, new));
-    c.tf("erp_tab.from_to", &[("name", &name), ("old", &old), ("new", &new)])
+    c.tf_iso("erp_tab.from_to", &[("name", &name), ("old", &old), ("new", &new)])
 }
 
 pub fn fact_line(c: &Catalog, f: &Fact) -> String {
@@ -80,7 +80,7 @@ pub fn fact_line(c: &Catalog, f: &Fact) -> String {
         Fact::Quantity(field, old, new) => quantity_line(c, field, *old, *new),
         Fact::Text(key, old, new) => {
             let dash = |s: &String| if s.is_empty() { "–".to_string() } else { s.clone() };
-            c.tf("erp_tab.from_to", &[("name", &c.t(key)), ("old", &dash(old)), ("new", &dash(new))])
+            c.tf_iso("erp_tab.from_to", &[("name", &c.t(key)), ("old", &dash(old)), ("new", &dash(new))])
         }
         Fact::Shape => c.t("erp_tab.q.shape"),
         Fact::Other => c.t("erp_tab.q.other"),
