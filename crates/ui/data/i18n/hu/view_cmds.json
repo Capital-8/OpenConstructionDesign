@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Futtatás",
  "view_cmds.scripts.preview": "Előnézet",
  "view_cmds.scripts.add": "Szkript hozzáadása",
- "view_cmds.scripts.added": "Szkript hozzáadva"
+ "view_cmds.scripts.added": "Szkript hozzáadva",
+ "view_cmds.not_here": "{name}: előbb nyissa meg az egyik nézetet ezek közül: {views}"
 }

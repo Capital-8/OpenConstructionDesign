@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "実行",
  "view_cmds.scripts.preview": "プレビュー",
  "view_cmds.scripts.add": "スクリプトを追加",
- "view_cmds.scripts.added": "スクリプトを追加しました"
+ "view_cmds.scripts.added": "スクリプトを追加しました",
+ "view_cmds.not_here": "{name}: 先に次のいずれかのビューを開いてください: {views}"
 }

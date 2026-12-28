@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "运行",
  "view_cmds.scripts.preview": "预览",
  "view_cmds.scripts.add": "添加脚本",
- "view_cmds.scripts.added": "已添加脚本"
+ "view_cmds.scripts.added": "已添加脚本",
+ "view_cmds.not_here": "{name}：请先打开以下视图之一：{views}"
 }

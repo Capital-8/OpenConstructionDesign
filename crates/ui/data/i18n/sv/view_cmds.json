@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Kör",
  "view_cmds.scripts.preview": "Förhandsgranska",
  "view_cmds.scripts.add": "Lägg till skript",
- "view_cmds.scripts.added": "Skript tillagt"
+ "view_cmds.scripts.added": "Skript tillagt",
+ "view_cmds.not_here": "{name}: öppna först en av dessa vyer: {views}"
 }

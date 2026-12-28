@@ -976,6 +976,11 @@ impl EditorApp {
             self.ed.status = Some(self.sh.cat.t(why));
             return true;
         }
+        if let Some(views) = crate::view_cmds::not_here(self, id) {
+            let msg = crate::tr("view_cmds.not_here", &[("name", &self.label(id)), ("views", &views)]);
+            self.ed.say(crate::status::Severity::Refusal, msg);
+            return true;
+        }
         // any other command clears "Level"; zoom and the palette do not change the view
         if !(id == "arch.level" || id == "app.palette" || id.starts_with("view.zoom")) {
             self.sview.level_tool = false;

@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Rulează",
  "view_cmds.scripts.preview": "Previzualizare",
  "view_cmds.scripts.add": "Adaugă script",
- "view_cmds.scripts.added": "Script adăugat"
+ "view_cmds.scripts.added": "Script adăugat",
+ "view_cmds.not_here": "{name}: deschideți mai întâi una dintre aceste vederi: {views}"
 }

@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "실행",
  "view_cmds.scripts.preview": "미리 보기",
  "view_cmds.scripts.add": "스크립트 추가",
- "view_cmds.scripts.added": "스크립트 추가됨"
+ "view_cmds.scripts.added": "스크립트 추가됨",
+ "view_cmds.not_here": "{name}: 먼저 다음 뷰 중 하나를 여세요: {views}"
 }

@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Kjør",
  "view_cmds.scripts.preview": "Forhåndsvis",
  "view_cmds.scripts.add": "Legg til skript",
- "view_cmds.scripts.added": "Skript lagt til"
+ "view_cmds.scripts.added": "Skript lagt til",
+ "view_cmds.not_here": "{name}: åpne først en av disse visningene: {views}"
 }

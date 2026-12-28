@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Иштетүү",
  "view_cmds.scripts.preview": "Алдын ала көрүү",
  "view_cmds.scripts.add": "Скрипт кошуу",
- "view_cmds.scripts.added": "Скрипт кошулду"
+ "view_cmds.scripts.added": "Скрипт кошулду",
+ "view_cmds.not_here": "{name}: адегенде бул көрүнүштөрдүн бирин ачыңыз: {views}"
 }

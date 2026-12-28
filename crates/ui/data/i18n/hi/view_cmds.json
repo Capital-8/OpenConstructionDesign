@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "चलाएँ",
  "view_cmds.scripts.preview": "पूर्वावलोकन",
  "view_cmds.scripts.add": "स्क्रिप्ट जोड़ें",
- "view_cmds.scripts.added": "स्क्रिप्ट जोड़ी गई"
+ "view_cmds.scripts.added": "स्क्रिप्ट जोड़ी गई",
+ "view_cmds.not_here": "{name}: पहले इनमें से कोई एक दृश्य खोलें: {views}"
 }

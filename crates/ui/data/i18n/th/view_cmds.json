@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "รัน",
  "view_cmds.scripts.preview": "ดูตัวอย่าง",
  "view_cmds.scripts.add": "เพิ่มสคริปต์",
- "view_cmds.scripts.added": "เพิ่มสคริปต์แล้ว"
+ "view_cmds.scripts.added": "เพิ่มสคริปต์แล้ว",
+ "view_cmds.not_here": "{name}: เปิดมุมมองใดมุมมองหนึ่งต่อไปนี้ก่อน: {views}"
 }

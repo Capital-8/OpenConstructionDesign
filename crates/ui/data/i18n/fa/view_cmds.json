@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "اجرا",
  "view_cmds.scripts.preview": "پیش‌نمایش",
  "view_cmds.scripts.add": "افزودن اسکریپت",
- "view_cmds.scripts.added": "اسکریپت افزوده شد"
+ "view_cmds.scripts.added": "اسکریپت افزوده شد",
+ "view_cmds.not_here": "{name}: ابتدا یکی از این نماها را باز کنید: {views}"
 }

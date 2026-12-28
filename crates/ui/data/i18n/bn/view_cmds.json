@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "চালান",
  "view_cmds.scripts.preview": "প্রিভিউ",
  "view_cmds.scripts.add": "স্ক্রিপ্ট যোগ করুন",
- "view_cmds.scripts.added": "স্ক্রিপ্ট যোগ হয়েছে"
+ "view_cmds.scripts.added": "স্ক্রিপ্ট যোগ হয়েছে",
+ "view_cmds.not_here": "{name}: আগে এই ভিউগুলোর একটি খুলুন: {views}"
 }

@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Uitvoeren",
  "view_cmds.scripts.preview": "Voorbeeld",
  "view_cmds.scripts.add": "Script toevoegen",
- "view_cmds.scripts.added": "Script toegevoegd"
+ "view_cmds.scripts.added": "Script toegevoegd",
+ "view_cmds.not_here": "{name}: open eerst een van deze weergaven: {views}"
 }

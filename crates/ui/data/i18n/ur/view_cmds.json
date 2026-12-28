@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "چلائیں",
  "view_cmds.scripts.preview": "پیش منظر",
  "view_cmds.scripts.add": "اسکرپٹ شامل کریں",
- "view_cmds.scripts.added": "اسکرپٹ شامل ہو گیا"
+ "view_cmds.scripts.added": "اسکرپٹ شامل ہو گیا",
+ "view_cmds.not_here": "{name}: پہلے ان میں سے کوئی ایک منظر کھولیں: {views}"
 }

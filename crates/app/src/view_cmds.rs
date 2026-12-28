@@ -222,6 +222,27 @@ fn show_tab(a: &mut EditorApp, t: ViewTab) {
     }
 }
 
+/// The views command `id` works in, by name, when none of them is shown: it would act on a view
+/// hidden behind the open one.
+pub(crate) fn not_here(a: &EditorApp, id: &str) -> Option<String> {
+    let kinds: &[&str] = match id {
+        "view.underlay" => &["view_cmds.goto.kind.plan"],
+        "view.zoom_sel" => &["view_cmds.goto.kind.plan", "view_cmds.goto.kind.3d"],
+        "view.filters" | "view.template" | "view.detail_level" | "view.thin_lines" | "view.hide_cat" | "view.level_up" | "view.level_down" => {
+            &["view_cmds.goto.kind.plan", "view_cmds.goto.kind.3d", "view_cmds.goto.kind.section", "view_cmds.goto.kind.elevation"]
+        }
+        _ => return None,
+    };
+    let ok = match view_tabs(a).1 {
+        ViewTab::Sheet(_) | ViewTab::Drafting(_) => false,
+        ViewTab::Plan => true,
+        // a plan drawn beside 3D or the section is on screen too
+        ViewTab::D3 => kinds.len() > 1 || with(|s| s.plan.is_some()),
+        ViewTab::Section(_) => kinds.len() > 2 || with(|s| s.plan.is_some()),
+    };
+    (!ok).then(|| kinds.iter().map(|k| crate::tr(k, &[])).collect::<Vec<_>>().join(", "))
+}
+
 /// `view.next`: the tab after the shown one, the last wraps to the plan.
 fn h_next(a: &mut EditorApp) {
     let (tabs, cur) = view_tabs(a);
@@ -859,6 +880,45 @@ mod tests {
         }
         let id = a.ed.rooms[0].id;
         (a, id)
+    }
+
+    /// Over a sheet, and in a section without the plan beside it, a view tool leaves the hidden
+    /// view alone and says once where it works.
+    #[test]
+    fn view_tools_leave_a_view_that_is_not_shown_alone_and_say_where_they_work() {
+        let (mut a, id) = room_app();
+        a.ed.selection = vec![Sel::Room(id)];
+        let up = a.ed.model.add_level("Up", 3.0).unwrap();
+        a.ed.reload().unwrap();
+        let plan = ddc_model::ViewKey::Plan(a.ed.level);
+        let state = |a: &EditorApp| {
+            let g = a.ed.model.view_gfx(plan).unwrap().effective;
+            (g.detail, a.ed.view_thin.len(), a.ed.underlay_on, a.ed.level, a.plan.center, a.ed.undo_len())
+        };
+        let sheet = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-1", "Plan")).unwrap();
+        crate::sheet_view::open(sheet);
+        let before = state(&a);
+        for cmd in ["view.detail_level", "view.thin_lines", "view.hide_cat", "view.underlay", "view.zoom_sel", "view.level_up", "view.filters"] {
+            a.ed.status = None;
+            assert!(a.run(cmd), "{cmd}");
+            assert!(state(&a) == before, "{cmd} changed the plan behind the sheet");
+            let said = a.ed.status.clone().unwrap_or_default();
+            assert!(said.ends_with(&not_here(&a, cmd).unwrap()), "{cmd}: {said}");
+        }
+        crate::sheet_view::deactivate();
+
+        a.section = Some(1);
+        assert!(not_here(&a, "view.detail_level").is_none(), "a section has a detail level");
+        assert_eq!(not_here(&a, "view.underlay"), Some(crate::tr("view_cmds.goto.kind.plan", &[])));
+        let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
+        note_rects(r, egui::Rect::NOTHING);
+        assert!(not_here(&a, "view.underlay").is_none(), "the plan stands beside the section");
+        note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
+
+        a.section = None;
+        assert!(a.run("view.underlay") && a.run("view.detail_level") && a.run("view.level_up"));
+        let now = state(&a);
+        assert!(now.0 != before.0 && now.2 != before.2 && now.3 == up, "in the plan they work");
     }
 
     #[test]

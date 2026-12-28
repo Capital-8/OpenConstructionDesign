@@ -46,5 +46,6 @@
  "view_cmds.scripts.run": "Uruchom",
  "view_cmds.scripts.preview": "Podgląd",
  "view_cmds.scripts.add": "Dodaj skrypt",
- "view_cmds.scripts.added": "Dodano skrypt"
+ "view_cmds.scripts.added": "Dodano skrypt",
+ "view_cmds.not_here": "{name}: najpierw otwórz jeden z tych widoków: {views}"
 }
