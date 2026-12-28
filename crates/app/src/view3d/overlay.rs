@@ -385,7 +385,9 @@ pub fn show(
     }
 
     // buttons for a touchpad or a mouse without a middle button; the card about the schemes
-    rects.extend(super::nav_ui::controls(&ctx, id, v, rect));
+    let buttons = super::nav_ui::controls(&ctx, id, v, rect);
+    crate::star::view_3d(&ctx, rect, buttons);
+    rects.extend(buttons);
     let acted = ui.rect_contains_pointer(rect) && ui.input(|i| i.pointer.any_pressed() || i.smooth_scroll_delta.y != 0.0);
     rects.extend(super::nav_ui::card(&ctx, id, v, rect, acted));
 

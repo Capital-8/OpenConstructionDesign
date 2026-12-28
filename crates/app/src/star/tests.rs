@@ -136,6 +136,17 @@ fn the_card_stands_in_the_far_lower_corner() {
 }
 
 #[test]
+fn the_card_moves_above_what_lies_in_its_corner() {
+    let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 500.0));
+    let size = egui::vec2(340.0, 150.0);
+    assert_eq!(clear_of(area, false, size, &[]), Some(area));
+    let strip = egui::Rect::from_min_max(egui::pos2(500.0, 460.0), egui::pos2(800.0, 500.0));
+    assert_eq!(clear_of(area, false, size, &[strip]).map(|r| r.max.y), Some(460.0));
+    assert_eq!(clear_of(area, true, size, &[strip]), Some(area), "the other corner is free");
+    assert_eq!(clear_of(area, false, size, &[area]), None);
+}
+
+#[test]
 fn the_credit_stays_without_the_caption() {
     let (w, h) = (640u32, 400u32);
     let white = vec![255u8; (w * h * 4) as usize];
