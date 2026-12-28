@@ -351,19 +351,17 @@ fn every_pier_is_sized_for_its_own_reaction() {
     assert!(end[1] > 0.0 && mid[1] > 0.0, "the wind reaches the piers: {piers:?}");
 }
 
-/// The last ramp run of a deck 6 m up at 1:20 is 40 m, the one before 10 m: the pier between is
-/// lifted. Four or more metres of moment arm also widen the footings over 1.6 m.
+/// A deck 6 m up at 1:20 has a ramp of 120 m: piers every 10 m down to 1 m height and a last run
+/// of 20 m. With 40 m there the pier before it would be lifted by about 680 kN.
 #[test]
-fn a_pier_that_is_lifted_fails_the_bridge() {
+fn no_ramp_pier_is_lifted_and_the_ramp_passes() {
     let r = ok(&format!(
         "local g, info = bridge{{kind = 'girder', span = 20, bays = 4, width = 4.5, deck_z = 6, ramp_slope = 0.05}}\n{PROBE}{PARTS}"
     ));
-    assert_eq!(num(&r, "ok"), 0.0, "{:?}", r.log);
-    assert!(
-        r.log.iter().any(|l| l.starts_with("P support of the ramp pier 70.0 m from the abutment|fails|lifted by ")),
-        "{:?}",
-        r.log
-    );
+    assert_eq!(role(&r, "pier"), 2 * 2 * 10, "ten joints a ramp, two girders, two ramps");
+    let ramp: Vec<&String> = r.log.iter().filter(|l| l.starts_with("P ") && l.contains("ramp")).collect();
+    assert!(ramp.iter().any(|l| l.contains("ramp pier 100.0 m from the abutment")), "{ramp:?}");
+    assert!(!ramp.iter().any(|l| l.contains("|fails|") || l.contains("lifted")), "{ramp:?}");
 }
 
 /// A pier 60 x 60 x 2.9 mm cannot carry a bridge: the whole does not pass and the pier is named.
