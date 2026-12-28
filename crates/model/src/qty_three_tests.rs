@@ -120,7 +120,10 @@ fn a_stair_in_a_well() {
     s.line("floor area", a, None, Some(area));
     let cut: f64 = m.shaft_cuts(shaft).unwrap().iter().map(|c| c.volume).sum();
     s.line("what the well takes", cut, None, Some(5.0 * 2.6 * 0.2));
-    let q = sum(&m, "SELECT volume + landing_volume + stringer_volume FROM stair_qty WHERE stair=?1", stair);
+    // `volume` is the whole stair; the landing spans both flights and the gap
+    let landing = sum(&m, "SELECT landing_volume FROM stair_qty WHERE stair=?1", stair);
+    s.line("landing volume", landing, None, Some(2.5 * 1.2 * 0.15));
+    let q = sum(&m, "SELECT volume FROM stair_qty WHERE stair=?1", stair);
     let body: f64 = m.stair_meshes(stair).unwrap().iter().map(mesh_volume).sum();
     s.line("stair volume", q, Some(body), None);
     s.done();
