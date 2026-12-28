@@ -25,6 +25,7 @@
  "project.damaged.prev": "Vorige kopie: {name}, opgeslagen {date}. Ze wordt alleen-lezen geopend; Opslaan vraagt om een nieuwe naam.",
  "project.damaged.snap": "Nieuwste automatische momentopname: {date} ({count} bruikbaar).",
  "project.damaged.none": "Er is geen vorige kopie of automatische momentopname van dit project gevonden.",
+ "project.damaged.bad": "Beschadigde kopieën: {count}",
  "project.damaged.open_prev": "Vorige kopie openen",
  "project.damaged.snaps": "Momentopnamen",
  "project.damaged.close": "Sluiten",

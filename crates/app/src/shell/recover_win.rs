@@ -15,6 +15,8 @@ use ddc_ui::theme::{control, icon_size, layout, space, stroke, ControlSize, Role
 use ddc_ui::widgets::{self, Button, Tone};
 use egui::{self, RichText};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 use web_time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 /// Toast action of an autosave failure: opens the autosave window (never closes it, unlike
@@ -191,6 +193,64 @@ pub fn due(changes: u64, elapsed: Duration, minutes: u32, edits: u32) -> bool {
             || (edits > 0 && changes >= u64::from(edits)))
 }
 
+/// What SQLite says about a file that fails its check.
+pub(crate) const MALFORMED: &str = "database disk image is malformed";
+
+/// Snapshots nobody has read yet. The picked one is read on a worker; until it passed it cannot
+/// be restored.
+#[derive(Default)]
+pub struct Unread {
+    pub paths: Vec<PathBuf>,
+    job: Option<(PathBuf, Arc<AtomicBool>, Job<bool>)>,
+}
+
+impl Unread {
+    fn has(&self, p: &Path) -> bool {
+        self.paths.iter().any(|x| x == p)
+    }
+
+    /// Starts, follows or drops the check of the picked snapshot; whether one runs.
+    fn drive(&mut self, snaps: &mut [SnapInfo], pick: usize) -> bool {
+        let want = snaps.get(pick).map(|s| s.path.clone()).filter(|p| self.has(p));
+        if self.job.as_ref().is_some_and(|(p, ..)| Some(p) != want.as_ref()) {
+            self.end();
+        }
+        let Some(want) = want else { return false };
+        let Some((_, _, job)) = self.job.as_mut() else {
+            let stop = Arc::new(AtomicBool::new(false));
+            let (p, quit) = (want.clone(), stop.clone());
+            let read = move |_: &Arc<crate::jobs::Progress>| {
+                Ok(ddc_model::check_snapshot_until(&p, &quit).is_ok())
+            };
+            self.job = Some((want, stop, Job::spawn("job.title.open", read)));
+            return true;
+        };
+        let ok = match job.poll_finished() {
+            Poll::Running => return true,
+            Poll::Done(ok) => ok,
+            Poll::Cancelled | Poll::Failed(_) => false,
+        };
+        self.job = None;
+        self.paths.retain(|p| *p != want);
+        if let (false, Some(s)) = (ok, snaps.get_mut(pick)) {
+            s.damage = Some(MALFORMED.into());
+        }
+        false
+    }
+
+    fn end(&mut self) {
+        if let Some((_, stop, _)) = self.job.take() {
+            stop.store(true, Ordering::Relaxed);
+        }
+    }
+}
+
+impl Drop for Unread {
+    fn drop(&mut self) {
+        self.end();
+    }
+}
+
 /// "Recovery" dialog: snapshots newer than the file (or after a crash exit).
 #[derive(Default)]
 pub struct Recover {
@@ -205,6 +265,7 @@ pub struct Recover {
     pub diff: Option<Result<Vec<TableDiff>, String>>,
     /// Offered for a damaged `project`: a restore binds to no file, so Save never replaces it.
     pub damaged: bool,
+    pub unread: Unread,
 }
 
 /// Snapshots worth offering: newer than the file; for a model without a file, only if
@@ -294,6 +355,7 @@ fn collect_snaps(
         pick,
         diff: None,
         damaged: false,
+        unread: Unread::default(),
     })
 }
 
@@ -1326,7 +1388,11 @@ impl EditorApp {
             );
         }
         let note = self.chrome.recover_note.clone().flatten();
-        let best = r.snaps.iter().position(rows::restorable);
+        let reading = r.unread.drive(&mut r.snaps, r.pick);
+        if reading {
+            ctx.request_repaint_after(Duration::from_millis(100));
+        }
+        let best = r.snaps.iter().position(|s| rows::restorable(s) && !r.unread.has(&s.path));
         let now_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|d| d.as_millis())
@@ -1461,6 +1527,9 @@ impl EditorApp {
                             cu.add_space(space::SM);
                             let tag = if !ok {
                                 Some((c.t("recover.damaged"), Tone::Warning))
+                            } else if r.unread.has(&s.path) {
+                                let key = if reading && on { "gen.checking" } else { "ms.never" };
+                                Some((c.t(key), Tone::Neutral))
                             } else if best == Some(i) {
                                 Some((c.t("recover.recommended"), Tone::Success))
                             } else {
@@ -1556,7 +1625,10 @@ impl EditorApp {
                 }
             }
             ui.add_space(space::MD);
-            let good = rows::restore_target(&r.snaps, r.pick).is_some();
+            let target = rows::restore_target(&r.snaps, r.pick);
+            let unread = target.is_some_and(|p| r.unread.has(p));
+            let good = target.is_some() && !unread;
+            let why = c.t(if unread { "gen.checking" } else { "recover.damaged" });
             if let Some(d) = pending {
                 let ask = match d {
                     Danger::ArchiveOne => c.t("recover.archive_ask"),
@@ -1601,7 +1673,7 @@ impl EditorApp {
             kit::dialog_footer_split(ui, left, |ui| {
                 // replaces the open model: a click only, Enter just lands focus here
                 let restore = kit::primary_button(ui, c.t("recover.restore"), good)
-                    .why_hover(c.t("recover.damaged"));
+                    .why_hover(why.as_str());
                 if focus_restore {
                     restore.request_focus();
                 }
@@ -1620,7 +1692,7 @@ impl EditorApp {
                         Button::secondary(&c.t("recover.compare")).show(ui, th)
                     })
                     .inner
-                    .why_hover(c.t("recover.damaged"));
+                    .why_hover(why.as_str());
                 if compare.clicked() {
                     act = Some(1);
                 }
@@ -2604,6 +2676,35 @@ mod tests {
         let archived = crash_notes(&d.join("_archive"));
         assert_eq!(archived.len() as u128, extra, "older notes moved, never deleted");
         assert_eq!(last_crash_note(&d), kept.last().cloned());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// The picked unread snapshot is read off the UI thread: a whole one can be restored then, a
+    /// damaged one is marked, and one that is not picked stays unread.
+    #[test]
+    fn the_picked_unread_snapshot_is_read_before_it_is_offered() {
+        let d = scratch("unread-pick");
+        let m = Model::open(":memory:").unwrap();
+        let mut snaps = vec![];
+        for (i, n) in ["whole.ddc", "junk.ddc", "left.ddc"].into_iter().enumerate() {
+            let path = m.autosave_as(&d.join(n), 1).unwrap();
+            snaps.push(SnapInfo { path, ms: i as u128, bytes: 1, damage: None });
+        }
+        std::fs::write(&snaps[1].path, b"junk").unwrap();
+        let paths = snaps.iter().map(|s| s.path.clone()).collect();
+        let mut u = Unread { paths, job: None };
+        for pick in [0, 1] {
+            assert!(u.has(&snaps[pick].path));
+            let end = Instant::now() + Duration::from_secs(60);
+            while u.drive(&mut snaps, pick) {
+                assert!(u.has(&snaps[pick].path), "not offered while it is read");
+                assert!(Instant::now() < end, "the check did not end");
+                std::thread::sleep(Duration::from_millis(5));
+            }
+        }
+        let bad: Vec<bool> = snaps.iter().map(|s| s.damage.is_some()).collect();
+        assert_eq!(bad, [false, true, false]);
+        assert_eq!(u.paths, [snaps[2].path.clone()]);
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -25,6 +25,7 @@
  "project.damaged.prev": "Copia precedente: {name}, salvata il {date}. Si apre in sola lettura; Salva chiederà un nuovo nome.",
  "project.damaged.snap": "Snapshot di salvataggio automatico più recente: {date} ({count} utilizzabili).",
  "project.damaged.none": "Non è stata trovata alcuna copia precedente né snapshot di salvataggio automatico di questo progetto.",
+ "project.damaged.bad": "Copie danneggiate: {count}",
  "project.damaged.open_prev": "Apri copia precedente",
  "project.damaged.snaps": "Snapshot",
  "project.damaged.close": "Chiudi",

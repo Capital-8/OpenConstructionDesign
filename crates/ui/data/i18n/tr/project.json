@@ -25,6 +25,7 @@
  "project.damaged.prev": "Önceki kopya: {name}, kaydedilme {date}. Salt okunur açılır; Kaydet yeni bir ad sorar.",
  "project.damaged.snap": "En yeni otomatik kayıt anlık görüntüsü: {date} ({count} kullanılabilir).",
  "project.damaged.none": "Bu projenin önceki kopyası ya da otomatik kayıt anlık görüntüsü bulunamadı.",
+ "project.damaged.bad": "Bozuk kopyalar: {count}",
  "project.damaged.open_prev": "Önceki kopyayı aç",
  "project.damaged.snaps": "Anlık görüntüler",
  "project.damaged.close": "Kapat",
