@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "Mengdene er uendret.",
  "erp_el.no_price": "Elementer uten pris: {n}",
  "erp_el.other_rev": "Elementer med priser fra en annen revisjon: {n}",
- "erp_el.all_priced": "Alle elementer i kalkylen har en pris."
+ "erp_el.all_priced": "Alle elementer i kalkylen har en pris.",
+ "erp_el.pick": "Velg ett eller flere elementer i modellen.",
+ "erp_el.first": "Bare de første {n} av {m} valgte elementer ble hentet.",
+ "erp_el.found": "I den publiserte revisjonen: {n} av {m} elementer",
+ "erp_el.lacking": "{name}: elementer uten verdi: {n}",
+ "erp_revs.time.left_out": "Arbeider utenfor fremdriftsplanen",
+ "erp_revs.time.assumed": "Antakelser bak varighetene",
+ "erp_revs.time.basis": "{name}: {qty} ved {rate}; lag: {crew}; timer per dag: {hours}; arbeidsdager: {days}",
+ "erp_revs.time.by_hand": "{name}: satt for hånd i ERP; arbeidsdager: {days}",
+ "erp_revs.buy.names": "Anbudspakker",
+ "erp_revs.buy.issued_one": "{name}: allerede sendt ut",
+ "erp_revs.buy.new": "Nye anbudspakker: {n}"
 }

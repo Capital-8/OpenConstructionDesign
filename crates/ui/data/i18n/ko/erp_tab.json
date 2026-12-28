@@ -97,5 +97,16 @@
  "erp_revs.buy.same": "물량은 그대로입니다.",
  "erp_el.no_price": "가격이 없는 요소: {n}",
  "erp_el.other_rev": "다른 리비전의 가격을 쓰는 요소: {n}",
- "erp_el.all_priced": "견적의 모든 요소에 가격이 있습니다."
+ "erp_el.all_priced": "견적의 모든 요소에 가격이 있습니다.",
+ "erp_el.pick": "모델의 요소를 하나 이상 선택하세요.",
+ "erp_el.first": "선택한 요소 {m}개 중 처음 {n}개만 요청했습니다.",
+ "erp_el.found": "게시된 리비전: 요소 {m}개 중 {n}개",
+ "erp_el.lacking": "{name}: 값이 없는 요소: {n}",
+ "erp_revs.time.left_out": "일정에 없는 작업",
+ "erp_revs.time.assumed": "기간의 가정",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; 작업조: {crew}; 하루 시간: {hours}; 작업일: {days}",
+ "erp_revs.time.by_hand": "{name}: ERP에서 직접 설정; 작업일: {days}",
+ "erp_revs.buy.names": "입찰 패키지",
+ "erp_revs.buy.issued_one": "{name}: 이미 발행됨",
+ "erp_revs.buy.new": "새 입찰 패키지: {n}"
 }

@@ -101,5 +101,16 @@
  "erp_revs.buy.same": "Объёмы не меняются.",
  "erp_el.no_price": "Элементы без цены: {n}",
  "erp_el.other_rev": "Элементы с ценами из другой ревизии: {n}",
- "erp_el.all_priced": "У каждого элемента сметы есть цена."
+ "erp_el.all_priced": "У каждого элемента сметы есть цена.",
+ "erp_el.pick": "Выберите один или несколько элементов модели.",
+ "erp_el.first": "Запрошены только первые {n} из {m} выбранных элементов.",
+ "erp_el.found": "В опубликованной ревизии: {n} из {m} элементов",
+ "erp_el.lacking": "{name}: элементы без значения: {n}",
+ "erp_revs.time.left_out": "Работы вне графика",
+ "erp_revs.time.assumed": "Допущения для длительностей",
+ "erp_revs.time.basis": "{name}: {qty} при {rate}; бригада: {crew}; часов в день: {hours}; рабочие дни: {days}",
+ "erp_revs.time.by_hand": "{name}: задано вручную в ERP; рабочие дни: {days}",
+ "erp_revs.buy.names": "Тендерные пакеты",
+ "erp_revs.buy.issued_one": "{name}: уже выдан",
+ "erp_revs.buy.new": "Новые тендерные пакеты: {n}"
 }

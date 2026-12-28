@@ -97,5 +97,16 @@
  "erp_revs.buy.same": "工程量不变。",
  "erp_el.no_price": "没有价格的图元：{n}",
  "erp_el.other_rev": "使用其他修订价格的图元：{n}",
- "erp_el.all_priced": "估算中的每个图元都有价格。"
+ "erp_el.all_priced": "估算中的每个图元都有价格。",
+ "erp_el.pick": "请选择模型中的一个或多个图元。",
+ "erp_el.first": "仅查询了所选 {m} 个图元中的前 {n} 个。",
+ "erp_el.found": "在已发布的修订中：{m} 个图元中的 {n} 个",
+ "erp_el.lacking": "{name}：没有数值的图元：{n}",
+ "erp_revs.time.left_out": "未列入进度计划的工作",
+ "erp_revs.time.assumed": "工期的假设",
+ "erp_revs.time.basis": "{name}：{qty}，{rate}；班组：{crew}；每天小时数：{hours}；工作日：{days}",
+ "erp_revs.time.by_hand": "{name}：在 ERP 中手动设置；工作日：{days}",
+ "erp_revs.buy.names": "招标包",
+ "erp_revs.buy.issued_one": "{name}：已发出",
+ "erp_revs.buy.new": "新招标包：{n}"
 }

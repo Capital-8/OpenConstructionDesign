@@ -99,5 +99,16 @@
  "erp_revs.buy.same": "A mennyiségek nem változnak.",
  "erp_el.no_price": "Ár nélküli elemek: {n}",
  "erp_el.other_rev": "Más revízióból származó árú elemek: {n}",
- "erp_el.all_priced": "A költségvetés minden elemének van ára."
+ "erp_el.all_priced": "A költségvetés minden elemének van ára.",
+ "erp_el.pick": "Jelöljön ki egy vagy több elemet a modellben.",
+ "erp_el.first": "Csak az első {n} elem lett lekérdezve a kijelölt {m} közül.",
+ "erp_el.found": "A közzétett revízióban: {n} / {m} elem",
+ "erp_el.lacking": "{name}: érték nélküli elemek: {n}",
+ "erp_revs.time.left_out": "Ütemterven kívüli munkák",
+ "erp_revs.time.assumed": "Az időtartamok feltevései",
+ "erp_revs.time.basis": "{name}: {qty}, {rate}; brigád: {crew}; óra naponta: {hours}; munkanapok: {days}",
+ "erp_revs.time.by_hand": "{name}: kézzel beállítva az ERP-ben; munkanapok: {days}",
+ "erp_revs.buy.names": "Ajánlati csomagok",
+ "erp_revs.buy.issued_one": "{name}: már kiadva",
+ "erp_revs.buy.new": "Új ajánlati csomagok: {n}"
 }
