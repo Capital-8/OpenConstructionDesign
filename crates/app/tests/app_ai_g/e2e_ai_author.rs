@@ -49,13 +49,13 @@ fn is_litres(s: &mut LiveProject, want: f64) {
 }
 
 fn change(s: &mut LiveProject, set: J, want: f64) {
-    call(s, "update_elements", json!({"title": "u", "target": "category=comp", "set": set}));
+    call(s, "update_elements", json!({"title": "u", "target": {"filter": "category=comp"}, "set": set}));
     is_litres(s, want);
 }
 
 /// A change that would turn a body inside out is refused and nothing moves.
 fn stays(s: &mut LiveProject, set: J, body: &str, litres: f64) {
-    let o = refused(s, "update_elements", json!({"title": "u", "target": "category=comp", "set": set}));
+    let o = refused(s, "update_elements", json!({"title": "u", "target": {"filter": "category=comp"}, "set": set}));
     assert!(o.contains(body) && o.contains("inside out"), "{o}");
     is_litres(s, litres);
 }
@@ -229,8 +229,8 @@ fn a_new_type_that_turns_a_body_over_or_leaves_nothing_is_refused() {
         {"name": "Block", "extrude": {"rect": [-50, -50, 50, 50]}, "z": [0, 10]},
         {"name": "Bore", "void": true, "extrude": {"rect": ["-Hole/2", "-Hole/2", "Hole/2", "Hole/2"]}, "z": [0, 10]}]));
     call(&mut s, "define_family", json!({"title": "b", "family": bored}));
-    let o = refused(&mut s, "create_type", typed("Gone", "Bored block", json!({"Hole": "200mm"})));
-    assert!(o.contains("leave nothing") || o.contains("voids exceed"), "{o}");
+    let o = refused(&mut s, "create_type", typed("Gone", "Bored block", json!({"Hole": "100mm"})));
+    assert!(o.contains("leave nothing"), "{o}");
     // a refused redefinition leaves the family usable
     let bad = family("Bored block", "none", &[], json!([{"name": "A", "extrude": {"poly": [0, 0, 10, 0, 10]}, "z": [0, 10]}]));
     refused(&mut s, "define_family", json!({"title": "c", "family": bad}));
