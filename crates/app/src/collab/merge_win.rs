@@ -541,6 +541,11 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
             } else {
                 msg
             };
+            let msg = if rep.areas_left > 0 {
+                format!("{msg} {}: {}.", a.sh.cat.t("clip.why.area"), rep.areas_left)
+            } else {
+                msg
+            };
             a.sh.toasts.push(Level::Info, msg, None);
             w.stage = Stage::Closed;
             true
