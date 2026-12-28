@@ -54,7 +54,7 @@ pub fn may_cycle(done: u8) -> bool {
 
 /// Reviews of one turn that may bring only new findings without using up a cycle, per cycle of
 /// the setting: a building made in many steps meets new findings at each, a loop still ends.
-const FREE_ROUNDS: u8 = 4;
+const FREE_ROUNDS: u8 = 2;
 
 /// The cycles that count against the cap: a review that found something not told before is about
 /// new work, so it takes the place of the last cycle instead of a further one.
