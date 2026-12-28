@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Tempel kuncinya: akan disimpan di penyimpanan aman sistem",
  "ai.settings.key_remove": "Hapus kunci",
  "ai.settings.key_store_failed": "Kunci tidak dapat disimpan di penyimpanan aman sistem",
+ "ai.settings.key_delete_failed": "Kunci tidak dapat dihapus dari penyimpanan aman sistem dan masih ada di komputer ini. Koneksi tetap ada di daftar: coba lagi",
  "ai.settings.key_held": "Kunci ini ada di alamat layanan dan penyimpanan aman tidak menerimanya. Kunci hanya disimpan sampai aplikasi ditutup dan sudah dihapus dari file di disk: setelah dimulai ulang, masukkan lagi. Simpan akan mencoba penyimpanan lagi",
  "ai.settings.profiles_archived": "File koneksi tersimpan tidak dapat dibaca. File dipindahkan ke {path} dengan teks berbentuk kunci disamarkan; file mungkin masih berisi kunci, jadi hapus setelah tidak diperlukan. Koneksi mulai kosong: tambahkan lagi",
  "ai.settings.profiles_archived_raw": "File koneksi tersimpan tidak dapat dibaca. File dipindahkan ke {path}, tetapi penyamaran kuncinya gagal: file mungkin berisi kunci dalam teks biasa, jadi hapus setelah tidak diperlukan. Koneksi mulai kosong: tambahkan lagi",
