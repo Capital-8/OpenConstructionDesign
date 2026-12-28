@@ -78,6 +78,18 @@ fn elbow_90_dn100_length() {
 }
 
 #[test]
+fn one_size_in_two_materials_is_two_rows() {
+    let (mut m, l) = model();
+    let s = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    for (mat, y, x) in [(PipeMaterial::Steel, 0.0, 3.0), (PipeMaterial::Copper, 2.0, 5.0)] {
+        m.add_mep_run(&RunSpec::pipe(s, l, mat, 50, vec![(0.0, y, 1.0), (x, y, 1.0)]).unwrap()).unwrap();
+    }
+    let q = m.mep_quantities(Some(s)).unwrap();
+    let rows: Vec<_> = q.sizes.iter().map(|r| (r.material, r.size.as_str(), r.length)).collect();
+    assert_eq!(rows, [(Some(PipeMaterial::Copper), "DN50", 5.0), (Some(PipeMaterial::Steel), "DN50", 3.0)]);
+}
+
+#[test]
 fn duct_400x200_area_per_metre_and_insulation() {
     let (mut m, l) = model();
     let s = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();

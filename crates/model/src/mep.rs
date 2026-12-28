@@ -326,6 +326,7 @@ impl MepNetwork {
 pub struct SizeRow {
     pub system: i64,
     pub domain: Domain,
+    pub material: Option<PipeMaterial>,
     pub size: String,
     /// Length of straight runs (excluding fittings), m.
     pub length: f64,
@@ -1529,19 +1530,19 @@ impl Model {
         let net = self.mep_network(system)?;
         let mut sizes: Vec<SizeRow> = vec![];
         let mut total = Qty::default();
-        let mut sys_of: HashMap<i64, (i64, String)> = HashMap::new();
+        let mut sys_of: HashMap<i64, (i64, String, Option<PipeMaterial>)> = HashMap::new();
         for id in self.mep_runs(system)? {
             let s = read_run(&self.db, id)?;
-            sys_of.insert(id, (s.system, s.size_label()));
+            sys_of.insert(id, (s.system, s.size_label(), s.material));
         }
         for (run, p, sec) in &net.pieces {
             if let Piece::Straight { .. } = p {
                 let q = mep::qty_along(sec, p.length());
                 total += q;
-                let (sys, size) = sys_of[run].clone();
+                let (sys, size, material) = sys_of[run].clone();
                 match sizes
                     .iter_mut()
-                    .find(|r| r.system == sys && r.size == size && r.domain == sec.domain)
+                    .find(|r| r.system == sys && r.size == size && r.domain == sec.domain && r.material == material)
                 {
                     Some(r) => {
                         r.length += q.length;
@@ -1552,6 +1553,7 @@ impl Model {
                     None => sizes.push(SizeRow {
                         system: sys,
                         domain: sec.domain,
+                        material,
                         size,
                         length: q.length,
                         surface: q.surface,
@@ -1572,7 +1574,8 @@ impl Model {
                 None => fittings.push((f.kind.name(), f.size.clone(), 1)),
             }
         }
-        sizes.sort_by(|a, b| (a.system, &a.size).cmp(&(b.system, &b.size)));
+        let key = |r: &SizeRow| (r.system, r.size.clone(), r.material.map(PipeMaterial::name));
+        sizes.sort_by_key(key);
         fittings.sort();
         Ok(MepQty {
             sizes,
