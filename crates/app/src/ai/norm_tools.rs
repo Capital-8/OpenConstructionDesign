@@ -594,10 +594,10 @@ mod tests {
             assert_eq!(n[rule]["value"], json!(v), "{rule}");
             assert!(n[rule]["cite"].as_str().unwrap().contains("own assumption"), "{rule} {}", n[rule]["cite"]);
         }
-        // an office of 20 m2 with two people: never less than the 25.2 per person + 2.52 per m2 of before
+        // an office of 20 m2 with two people gets both parts, each counted once
         let air = |k: &str| n[k]["value"].as_f64().unwrap();
         let total = air("mep.hvac.oa_person") * 2.0 + air("mep.hvac.oa_area") * 20.0;
-        assert!((total - 102.0).abs() < 1e-9 && total >= 25.2 * 2.0 + 2.52 * 20.0, "{total}");
+        assert!((total - 102.0).abs() < 1e-9, "{total}");
     }
 
     #[test]
