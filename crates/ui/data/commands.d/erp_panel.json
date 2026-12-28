@@ -1,31 +1,166 @@
 [
  {
+  "id": "erp.connect",
+  "icon": "erp-connect",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_link",
+  "priority": 1,
+  "size": "large",
+  "dialog": true
+ },
+ {
   "id": "erp.panel",
   "icon": "globe",
   "mnemonic": null,
   "shortcuts": [
    "Ctrl+Alt+E"
   ],
-  "tab": "data",
+  "tab": "erp",
   "surfaces": [
    "R"
   ],
   "stage": "M5",
-  "group": "erp",
-  "size": "large",
-  "priority": 1
+  "group": "erp_link",
+  "priority": 2
+ },
+ {
+  "id": "erp.get",
+  "icon": "program-get",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_link",
+  "priority": 3
+ },
+ {
+  "id": "erp.disconnect",
+  "icon": "erp-disconnect",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_link",
+  "priority": 4,
+  "once": true
+ },
+ {
+  "id": "erp.review",
+  "icon": "erp-send",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_send",
+  "priority": 1,
+  "size": "large"
  },
  {
   "id": "erp.check",
   "icon": "system-check",
   "mnemonic": null,
   "shortcuts": [],
-  "tab": "data",
+  "tab": "erp",
   "surfaces": [
    "R"
   ],
   "stage": "M5",
-  "group": "erp",
+  "group": "erp_send",
   "priority": 2
+ },
+ {
+  "id": "erp.last",
+  "icon": "erp-last",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_send",
+  "priority": 3
+ },
+ {
+  "id": "erp.revisions",
+  "icon": "erp-revisions",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_revs",
+  "priority": 2,
+  "size": "large"
+ },
+ {
+  "id": "erp.changes",
+  "icon": "diff-changed",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_revs",
+  "priority": 3
+ },
+ {
+  "id": "erp.status",
+  "icon": "erp-progress",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_work",
+  "priority": 2,
+  "size": "large"
+ },
+ {
+  "id": "erp.open_element",
+  "icon": "erp-element",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_work",
+  "priority": 3
+ },
+ {
+  "id": "erp.open",
+  "icon": "erp-open",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": "erp",
+  "surfaces": [
+   "R"
+  ],
+  "stage": "M5",
+  "group": "erp_work",
+  "priority": 4
  }
 ]

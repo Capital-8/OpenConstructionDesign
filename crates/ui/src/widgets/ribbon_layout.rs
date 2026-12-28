@@ -1574,6 +1574,7 @@ mod tests {
                 (None, "view"),
                 (None, "manage"),
                 (None, "data"),
+                (None, "erp"),
                 (None, "mass"),
             ],
         );

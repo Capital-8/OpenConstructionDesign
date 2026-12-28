@@ -200,6 +200,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::gen_rules_ui::register,
     crate::collab::register,
     crate::erp_panel::register,
+    crate::erp_tab::register,
     #[cfg(feature = "link")]
     crate::erp_revisions::register,
     #[cfg(feature = "link")]
@@ -467,6 +468,8 @@ pub struct EditorApp {
     pub collab: crate::collab::State,
     /// The ERP page of the right dock: readiness, what is missing, what would be sent.
     pub erp_page: crate::erp_panel::State,
+    /// The ERP tab of the ribbon.
+    pub erp_tab: crate::erp_tab::State,
     /// Revisions of the linked project, a part of that page.
     #[cfg(feature = "link")]
     pub erp_revs: crate::erp_revisions::State,
@@ -657,6 +660,7 @@ impl EditorApp {
             data: Default::default(),
             collab: Default::default(),
             erp_page: Default::default(),
+            erp_tab: Default::default(),
             #[cfg(feature = "link")]
             erp_revs: Default::default(),
             #[cfg(feature = "link")]
@@ -1537,6 +1541,7 @@ impl EditorApp {
         let cat = self.selection_category();
         self.sh.ribbon.set_context(cat);
         self.sync_caps_block();
+        crate::erp_tab::sync(self);
         // a form over the canvas is modal: the plan takes no click or drag until it is closed
         crate::plan_view::lock_canvas(ctx, self.level_edit.is_some());
         let other_view = self.view3d || crate::sheet_view::active().is_some();
@@ -1601,6 +1606,7 @@ impl EditorApp {
         #[cfg(feature = "link")]
         crate::erp_progress::frame(self, ctx);
         crate::erp_panel::frame(self, ctx);
+        crate::erp_tab::frame(self, ctx);
         self.status_to_toast();
         let t = tokens(&self.sh.theme);
         let d = self.sh.theme.d();

@@ -8,6 +8,7 @@ use ddc_model::ElKey;
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::{self, Button};
 
+use super::changes::{self, Kind};
 use super::ready::{Lack, Report};
 use super::State;
 use crate::shell::{dock_ui, fold, EditorApp};
@@ -15,6 +16,8 @@ use crate::ui_kit;
 
 /// Rows of one list shown at a time; "Show more" adds as many.
 pub const ROWS: usize = 50;
+/// Changed elements shown before "Show more".
+const CHANGED: usize = 10;
 
 /// True in a build that can send by itself: the desktop program with the link.
 const CAN_SEND: bool = cfg!(all(feature = "link", not(target_arch = "wasm32")));
@@ -50,7 +53,7 @@ pub fn draw(a: &mut EditorApp, ui: &mut egui::Ui) {
             ready_part(a, ui, &mut acts);
         }
         if CAN_SEND && part(a, ui, "changed", "erp_panel.sec.changed") {
-            changed_part(a, ui);
+            changed_part(a, ui, &mut acts);
         }
         if part(a, ui, "send", "erp_panel.sec.send") {
             send_part(a, ui, &mut acts);
@@ -76,7 +79,7 @@ pub(super) fn run(a: &mut EditorApp, act: Act) {
         }
         #[cfg(feature = "link")]
         Act::OpenLink => {
-            a.run("file.open");
+            a.run(crate::erp_tab::CMD_CONNECT);
         }
         Act::Check => super::start_check(a),
         Act::Show(els) => super::show_elements(a, &els),
@@ -320,19 +323,50 @@ fn show_button(a: &EditorApp, ui: &mut egui::Ui) -> bool {
     Button::secondary(&label).small().tooltip(&tip, "").show(ui, &a.sh.theme).clicked()
 }
 
-fn changed_part(a: &EditorApp, ui: &mut egui::Ui) {
+/// What the next revision changes, element by element, with the old and the new quantity.
+fn changed_part(a: &EditorApp, ui: &mut egui::Ui, acts: &mut Vec<Act>) {
     let p: &State = &a.erp_page;
-    let Some([added, changed, removed]) = p.changed else {
+    let Some(d) = &p.changed else {
         note(a, ui, if p.report.is_some() { "erp_panel.changed.none" } else { "erp_panel.changed.unchecked" });
         return;
     };
+    let (th, c) = (&a.sh.theme, &a.sh.cat);
+    if d.counts == [0; 3] {
+        return note(a, ui, "erp_tab.same");
+    }
     ui_kit::props(ui, "erp.changed", |ui| {
-        for (k, n) in
-            [("erp_panel.changed.added", added), ("erp_panel.changed.changed", changed), ("erp_panel.changed.removed", removed)]
-        {
-            ui_kit::kv_num(ui, &a.sh.cat.t(k), n.to_string());
+        for (k, n) in [Kind::Added, Kind::Changed, Kind::Removed].into_iter().zip(d.counts) {
+            ui_kit::kv_num(ui, &c.t(k.key()), n.to_string());
         }
     });
+    for (field, old, new) in &d.totals {
+        say(ui, th, Role::BodyStrong, &changes::quantity_line(c, field, Some(*old), Some(*new)), None);
+    }
+    let room = CHANGED + ROWS * p.more;
+    for (i, r) in d.rows.iter().take(room).enumerate() {
+        ui.push_id(("changed", i), |ui| {
+            ui.add_space(space::XS);
+            let name = ui.add(egui::Label::new(th.rich(Role::Body, &r.name)).truncate());
+            ui_kit::user_text_tip(name, &r.name, r.name.as_str());
+            let facts = r.facts.iter().map(|f| changes::fact_line(c, f));
+            for t in std::iter::once(c.t(r.kind.key())).chain(facts) {
+                say(ui, th, Role::Caption, &t, Some(th.c("text.secondary")));
+            }
+            if let Some(el) = r.el.as_ref().filter(|_| !p.stale()) {
+                if show_button(a, ui) {
+                    acts.push(Act::Show(vec![el.clone()]));
+                }
+            }
+        });
+    }
+    let hidden = d.counts.iter().sum::<usize>().saturating_sub(room.min(d.rows.len()));
+    if hidden > 0 {
+        say(ui, th, Role::Caption, &c.plural("erp_panel.hidden", hidden as u64), None);
+        let (label, tip) = (c.t("erp_panel.more"), c.t("erp_panel.more_tip"));
+        if room < d.rows.len() && Button::quiet(&label).small().tooltip(&tip, "").show(ui, th).clicked() {
+            acts.push(Act::More);
+        }
+    }
 }
 
 /// Why nothing can be sent now; `None`: the list of what goes may open.
@@ -355,7 +389,7 @@ pub(super) fn send_block(a: &EditorApp) -> Option<String> {
 }
 
 /// Why Review is off. A missing, old or running check is not a reason: Review starts it.
-pub(super) fn review_block(a: &EditorApp) -> Option<String> {
+pub(crate) fn review_block(a: &EditorApp) -> Option<String> {
     let p = &a.erp_page;
     if p.checking() && p.review_next {
         return Some(a.sh.cat.t("erp_panel.checking"));
