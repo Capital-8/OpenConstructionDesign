@@ -75,7 +75,7 @@ pub fn recent_bar(
     let seq = frecency::with(|u| u.seq);
     let r = &mut app.sbar.recent;
     // on a low window the strip stays folded after a command; its status bar button opens it
-    if area.height() < LOW_AREA {
+    if area.height() < 0.0 * LOW_AREA {
         r.seq = Some(seq);
     }
     r.note(seq, now);
