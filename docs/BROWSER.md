@@ -47,7 +47,17 @@ stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
 The online demo (`/app/`) opens without a network after one visit: `sw.js`, written by
 `bundle_manifest.py site`, keeps the page, the editor and the sample, and languages and fonts once
 used. Online the page always comes from the server; each file is checked against its SHA-256; an
-open tab is told when a newer version is ready and reloads only on a click.
+open tab is told when a newer version is ready and reloads only on a click. When a site is uploaded
+file by file, `index.html` and `sw.js` go last. Deleting `sw.js` from the server does not switch it
+off; deploying this one in its place does:
+
+```js
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith("ddc-app:")) await caches.delete(k);
+  await self.registration.unregister();
+})()));
+```
 
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package
