@@ -433,6 +433,7 @@ fn step_name(rec: &str) -> Option<String> {
 
 fn sheet(bytes: &[u8]) -> Result<Extracted, String> {
     use calamine::{Data, Reader, Xlsx};
+    crate::fsutil::check_book(Cursor::new(bytes))?;
     let mut wb: Xlsx<_> = Xlsx::new(Cursor::new(bytes)).map_err(|e| e.to_string())?;
     let names = wb.sheet_names();
     let mut e = Extracted {
