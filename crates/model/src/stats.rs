@@ -575,7 +575,7 @@ impl Model {
             let (area, volume): (f64, f64) = db.query_row(
                 &format!(
                     "SELECT coalesce(sum(a),0), coalesce(sum(v),0) FROM (SELECT max(q.area) a, sum(q.volume) v \
-                     FROM {table}_qty q JOIN {table} e ON e.id=q.{table} WHERE e.level=?1 AND NOT {} GROUP BY e.id)",
+                     FROM {table}_qty q JOIN {table} e ON e.id=q.{table} WHERE e.level=?1 AND (NOT {} OR e.id>0) GROUP BY e.id)",
                     hidden_sql(&format!("'{table}'"), "e.id")
                 ),
                 params![level, option],
