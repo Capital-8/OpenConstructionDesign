@@ -175,12 +175,13 @@ begin
   Result := Locked(ExpandConstant('{app}\ddc-app.exe')) or Locked(ExpandConstant('{app}\ddc.exe'));
 end;
 
-// asks until the program is closed; False when the user gives up (the default of a silent run)
-function WaitUntilClosed(Text: String): Boolean;
+// asks until the program is closed; False when the user gives up. A silent run never waits for an answer
+function WaitUntilClosed(Text: String; Silent: Boolean): Boolean;
 begin
   Result := True;
   while Result and AppRunning() do
-    Result := SuppressibleMsgBox(Text, mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
+    if Silent then Result := False
+    else Result := SuppressibleMsgBox(Text, mbError, MB_OKCANCEL, IDCANCEL) = IDOK;
 end;
 
 // nothing has been copied yet when this returns a text: the installation stops whole
@@ -190,10 +191,10 @@ var
 begin
   Result := '';
   Text := FmtMessage(SetupMessage(msgSetupAppRunningError), ['OpenConstructionDesign']);
-  if not WaitUntilClosed(Text) then Result := Text;
+  if not WaitUntilClosed(Text, WizardSilent()) then Result := Text;
 end;
 
 function InitializeUninstall(): Boolean;
 begin
-  Result := WaitUntilClosed(FmtMessage(SetupMessage(msgUninstallAppRunningError), ['OpenConstructionDesign']));
+  Result := WaitUntilClosed(FmtMessage(SetupMessage(msgUninstallAppRunningError), ['OpenConstructionDesign']), UninstallSilent());
 end;
