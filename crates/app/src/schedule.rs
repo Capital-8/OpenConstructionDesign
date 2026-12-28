@@ -7,6 +7,7 @@ pub mod cats;
 pub mod extra;
 pub mod formula;
 pub mod group;
+pub mod linked;
 pub mod multi;
 pub mod multi_ui;
 pub mod paint;
