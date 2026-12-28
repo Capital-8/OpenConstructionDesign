@@ -150,5 +150,20 @@
  "hist.slab_edit": "הרצפה שונתה",
  "hist.roof_edit": "הגג שונה",
  "hist.reach": "מצב העוזר שונה",
- "quick.hud.all": "כל הפקודות לבחירה"
+ "quick.hud.all": "כל הפקודות לבחירה",
+ "hist.op_changed": "שינוי: {what}",
+ "hist.op_deleted": "מחיקה: {what}",
+ "hist.n_attach": "קובץ מצורף",
+ "hist.n_calc": "הגדרות חישוב",
+ "hist.n_rule": "כלל בדיקה",
+ "hist.n_clash": "מצב התנגשות",
+ "hist.n_constraint": "אילוץ",
+ "hist.n_doc": "טקסטים במסמכים",
+ "hist.n_gap_rule": "כלל מרווחים",
+ "hist.n_mesh": "רשת",
+ "hist.n_cloud": "ענן נקודות",
+ "hist.n_unused": "פריטים שאינם בשימוש",
+ "hist.n_recipe": "מתכון משפחה",
+ "hist.n_steel": "חיבור פלדה",
+ "hist.n_tag": "תגית"
 }

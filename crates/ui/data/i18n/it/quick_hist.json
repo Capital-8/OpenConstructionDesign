@@ -150,5 +150,20 @@
  "hist.slab_edit": "Solaio modificato",
  "hist.roof_edit": "Tetto modificato",
  "hist.reach": "Modalità assistente modificata",
- "quick.hud.all": "Tutti i comandi per la selezione"
+ "quick.hud.all": "Tutti i comandi per la selezione",
+ "hist.op_changed": "Modifica: {what}",
+ "hist.op_deleted": "Eliminazione: {what}",
+ "hist.n_attach": "Allegato",
+ "hist.n_calc": "Impostazioni di calcolo",
+ "hist.n_rule": "Regola di controllo",
+ "hist.n_clash": "Stato dell'interferenza",
+ "hist.n_constraint": "Vincolo",
+ "hist.n_doc": "Testi dei documenti",
+ "hist.n_gap_rule": "Regola dei giunti",
+ "hist.n_mesh": "Mesh",
+ "hist.n_cloud": "Nuvola di punti",
+ "hist.n_unused": "Elementi inutilizzati",
+ "hist.n_recipe": "Ricetta di famiglia",
+ "hist.n_steel": "Collegamento in acciaio",
+ "hist.n_tag": "Etichetta"
 }

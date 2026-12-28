@@ -150,5 +150,20 @@
  "hist.slab_edit": "Napalitan ang sahig",
  "hist.roof_edit": "Napalitan ang bubong",
  "hist.reach": "Napalitan ang mode ng katulong",
- "quick.hud.all": "Lahat ng command para sa pagpili"
+ "quick.hud.all": "Lahat ng command para sa pagpili",
+ "hist.op_changed": "Binago: {what}",
+ "hist.op_deleted": "Binura: {what}",
+ "hist.n_attach": "Kalakip",
+ "hist.n_calc": "Mga setting ng kalkulasyon",
+ "hist.n_rule": "Panuntunan sa pagsusuri",
+ "hist.n_clash": "Katayuan ng banggaan",
+ "hist.n_constraint": "Limitasyon",
+ "hist.n_doc": "Mga teksto ng dokumento",
+ "hist.n_gap_rule": "Panuntunan sa puwang",
+ "hist.n_mesh": "Mesh",
+ "hist.n_cloud": "Point cloud",
+ "hist.n_unused": "Mga hindi nagamit",
+ "hist.n_recipe": "Resipe ng pamilya",
+ "hist.n_steel": "Koneksiyong bakal",
+ "hist.n_tag": "Tag"
 }

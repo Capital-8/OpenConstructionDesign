@@ -150,5 +150,20 @@
  "hist.slab_edit": "Gulv endret",
  "hist.roof_edit": "Tak endret",
  "hist.reach": "Assistentmodus endret",
- "quick.hud.all": "Alle kommandoer for utvalget"
+ "quick.hud.all": "Alle kommandoer for utvalget",
+ "hist.op_changed": "Endret: {what}",
+ "hist.op_deleted": "Slettet: {what}",
+ "hist.n_attach": "Vedlegg",
+ "hist.n_calc": "Beregningsinnstillinger",
+ "hist.n_rule": "Kontrollregel",
+ "hist.n_clash": "Kollisjonsstatus",
+ "hist.n_constraint": "Begrensning",
+ "hist.n_doc": "Dokumenttekster",
+ "hist.n_gap_rule": "Fugeregel",
+ "hist.n_mesh": "Mesh",
+ "hist.n_cloud": "Punktsky",
+ "hist.n_unused": "Ubrukte elementer",
+ "hist.n_recipe": "Familieoppskrift",
+ "hist.n_steel": "Stålforbindelse",
+ "hist.n_tag": "Merke"
 }

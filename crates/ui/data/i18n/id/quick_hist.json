@@ -150,5 +150,20 @@
  "hist.slab_edit": "Lantai diubah",
  "hist.roof_edit": "Atap diubah",
  "hist.reach": "Mode asisten diubah",
- "quick.hud.all": "Semua perintah untuk pilihan"
+ "quick.hud.all": "Semua perintah untuk pilihan",
+ "hist.op_changed": "Diubah: {what}",
+ "hist.op_deleted": "Dihapus: {what}",
+ "hist.n_attach": "Lampiran",
+ "hist.n_calc": "Pengaturan perhitungan",
+ "hist.n_rule": "Aturan pemeriksaan",
+ "hist.n_clash": "Status tabrakan",
+ "hist.n_constraint": "Kendala",
+ "hist.n_doc": "Teks dokumen",
+ "hist.n_gap_rule": "Aturan celah",
+ "hist.n_mesh": "Mesh",
+ "hist.n_cloud": "Awan titik",
+ "hist.n_unused": "Item tidak terpakai",
+ "hist.n_recipe": "Resep famili",
+ "hist.n_steel": "Sambungan baja",
+ "hist.n_tag": "Tag"
 }
