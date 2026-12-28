@@ -213,7 +213,12 @@ pub(crate) fn tidy(model: &mut Model, seeded: i64) -> Option<i64> {
     if let Some(l) = shown {
         if l != seeded && default_level(model, seeded) {
             // refused while anything stands on it: then it simply stays
-            let _ = model.delete_level(seeded);
+            if model.delete_level(seeded).is_ok() {
+                // not an edit of the file's levels: a save may still patch the original
+                if let Err(e) = model.renew_shared_base() {
+                    eprintln!("import: the record of levels and types is stale: {e}");
+                }
+            }
         }
     }
     // an imported model gets the sections and elevations a drawn one would have
@@ -967,6 +972,25 @@ mod tests {
         if ddc_io::bridge::limit::memory().is_some_and(|m| m.available / 8 > 2 * least) {
             assert!(got > least, "planned with a budget that was never measured");
         }
+    }
+
+    /// Opening a file drops the empty default level; a save must not take that for an edit of the
+    /// file's levels, which the patch of the original refuses.
+    #[test]
+    fn a_file_just_opened_has_no_changed_levels_or_types() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("Its own level", 1.25).unwrap();
+        let p = std::env::temp_dir().join(format!("ddc-own-level-{}.ifc", std::process::id()));
+        std::fs::write(&p, ddc_io::ifc::export_ifc(&m).unwrap()).unwrap();
+        let b = build_ifc(p.clone(), Arc::new(Mutex::new(None)), &Progress::new()).unwrap();
+        let _ = std::fs::remove_file(&p);
+        let names: Vec<String> = b.model.level_list().unwrap().into_iter().map(|l| l.1).collect();
+        assert_eq!(names, ["Its own level"], "the default level went");
+        let key = b.model.sources().unwrap().remove(0).source;
+        assert_eq!(b.model.shared_rows_changed(&key).unwrap(), Some(false));
+        let l = b.model.level_list().unwrap()[0].0;
+        b.model.sql().execute("UPDATE level SET elevation=2 WHERE id=?1", [l]).unwrap();
+        assert_eq!(b.model.shared_rows_changed(&key).unwrap(), Some(true), "a real edit still counts");
     }
 
     #[test]
