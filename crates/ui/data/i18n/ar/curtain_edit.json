@@ -1,5 +1,5 @@
 {
- "curtain_edit.cwe.title": "الواجهة الزجاجية — المنظور الرأسي",
+ "curtain_edit.cwe.title": "الجدار الستائري – المنظور الرأسي",
  "curtain_edit.cwe.props": "الخصائص",
  "curtain_edit.cwe.counts": "الألواح: {p}  الشواكيل: {m}",
  "curtain_edit.cwe.mullion_len": "طول الشاكول: {v}",
@@ -15,7 +15,7 @@
  "curtain_edit.cwe.mull.none": "لا شيء",
  "curtain_edit.cwe.err.nothing_selected": "لا يوجد تحديد",
  "curtain_edit.cwe.err.not_contiguous": "الألواح المحددة غير متجاورة",
- "curtain_edit.cw.title": "الواجهة الزجاجية",
+ "curtain_edit.cw.title": "الجدار الستائري",
  "curtain_edit.cw.length": "الطول على المحور",
  "curtain_edit.cw.height": "الارتفاع",
  "curtain_edit.cw.grid_step_u": "خطوة الشبكة U",
