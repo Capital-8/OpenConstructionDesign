@@ -708,6 +708,7 @@ pub use mep::{
 };
 pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
+pub use mep::{with_end_z as with_run_end_z, with_size as with_run_size, JointAt, RunJoint, RunLimit, SizePlan, SizeTry};
 pub use mep::{MepBlocks, MepExit, MepStand};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
