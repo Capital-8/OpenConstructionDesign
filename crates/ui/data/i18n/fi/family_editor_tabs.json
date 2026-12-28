@@ -161,6 +161,7 @@
  "fe.host.floor": "Lattiaan kiinnittyvä",
  "fe.host.ceiling": "Kattoon kiinnittyvä",
  "fe.host.face": "Pintaan kiinnittyvä",
+ "fe.host.plumb": "Seisoo vinolla katolla pystysuorassa",
  "fe.drag.determined": "Taso {name} on rajoitteiden määräämä eikä voi siirtyä: {list}",
  "fe.drag.planes": "referenssitasot",
  "fe.drag.hint": "Muuta {name} vetämällä tai kirjoita luku; nuolinäppäimet askeltavat, Esc palauttaa",

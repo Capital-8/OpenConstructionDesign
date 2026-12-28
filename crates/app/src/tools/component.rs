@@ -4,7 +4,8 @@
 //! programmatic, imported), the built-in library or the user's folder; click =
 //! insert, Space = rotate 90°. The host follows the family's base: wall — nearest wall,
 //! floor / ceiling — the one whose outline contains the point, face — wall nearby, else floor,
-//! else ceiling. Dragging a card from the library places via the same path (`place`).
+//! else ceiling. A roof carries every family but the wall and ceiling ones: the face clicked in 3D,
+//! or in plan a roof of this level where no floor lies. Dragging a card from the library places via the same path (`place`).
 
 use std::sync::Arc;
 
@@ -39,6 +40,7 @@ pub enum HostHint {
     Wall(i64),
     Slab(i64),
     Ceiling(i64),
+    Roof(i64),
 }
 
 /// "Family : Type" of every family the tool can place.
@@ -99,6 +101,15 @@ fn ceiling_at(ed: &Editor, level: i64, q: V2) -> Option<i64> {
 /// How close (m) a face-hosted family must be to a wall to sit on it.
 const FACE_WALL: f64 = 0.3;
 
+/// A roof higher than this (m) above its level is over the heads of what stands there.
+const LOW_ROOF: f64 = 1.0;
+
+/// Roof of `level` a floor family stands on at `q`: one built on the level, not over it.
+fn low_roof_at(ed: &Editor, level: i64, q: V2) -> Option<i64> {
+    let (id, _) = ed.model.roof_over(level, q.x, q.y).ok()??;
+    (ed.model.roof(id).ok()?.offset <= LOW_ROOF).then_some(id)
+}
+
 /// Instance at plan point `q` of the active level: the host by the family's hosting (or the
 /// element `hint` names), rotation `rotation`. Error: catalog key of the reason.
 pub fn spec_for(
@@ -142,7 +153,13 @@ pub fn spec_for_def(
             .and_then(|d| ddc_geom::component::Family::parse(d).ok())
             .map_or(Hosting::None, |f| f.hosting),
     };
+    let on_roof = |s: &mut CompSpec, id: i64| {
+        s.host = CompHost::roof(id);
+        // the turn counts from the eaves: x along them, y up the slope
+        s.rotation = rotation + ed.model.roof_seat(id, q.x, q.y).map_or(0.0, |r| r.along());
+    };
     match (h, hint) {
+        (Hosting::None | Hosting::Floor | Hosting::Face, HostHint::Roof(id)) => on_roof(&mut s, id),
         (Hosting::Wall | Hosting::Face, HostHint::Wall(id)) => on_wall(&mut s, id)?,
         (Hosting::Wall, _) => {
             let (id, _, _) = nearest_wall(ed, q).ok_or("tool.err.no_host")?;
@@ -155,6 +172,8 @@ pub fn spec_for_def(
         (Hosting::Floor, _) => {
             if let Some(id) = slab_at(ed, q) {
                 s.host = CompHost::Floor(id);
+            } else if let Some(id) = low_roof_at(ed, level, q) {
+                on_roof(&mut s, id);
             }
         }
         (Hosting::Ceiling, _) => {
@@ -167,6 +186,8 @@ pub fn spec_for_def(
             _ => {
                 if let Some(id) = slab_at(ed, q) {
                     s.host = CompHost::Floor(id);
+                } else if let Some(id) = low_roof_at(ed, level, q) {
+                    on_roof(&mut s, id);
                 } else if let Some(id) = ceiling_at(ed, level, q) {
                     s.host = CompHost::Ceiling(id);
                 }
@@ -196,12 +217,13 @@ pub fn tool_spec(ed: &Editor, a: &Active, q: V2, fam: &str) -> Result<CompSpec, 
 }
 
 /// Host named by a face under a 3D pointer: a wall by its side, a floor by its top, a ceiling
-/// by its underside; anything else leaves the host to the family's hosting.
+/// by its underside, a roof by its upper side; anything else leaves the host to the family's hosting.
 pub fn face_hint(f: Option<HostHit>) -> HostHint {
     match f.map(|h| (h.target, h.n.z)) {
         Some((Target::Elem(GKind::Wall, id), nz)) if nz.abs() < 0.5 => HostHint::Wall(id),
         Some((Target::Elem(GKind::Slab, id), nz)) if nz > 0.5 => HostHint::Slab(id),
         Some((Target::Elem(GKind::Ceiling, id), nz)) if nz < -0.5 => HostHint::Ceiling(id),
+        Some((Target::Elem(GKind::Roof, id), nz)) if nz > 0.01 => HostHint::Roof(id),
         _ => HostHint::Auto,
     }
 }
@@ -267,6 +289,25 @@ pub fn ghost(ed: &Editor, a: &Active) -> Option<Prim> {
     let (fam, ty) = a.type_name().split_once(" : ")?;
     let s = tool_spec(ed, a, a.cur, fam).ok()?;
     let [lo, hi] = body_box(ed, fam, ty)?;
+    if let CompHost::Roof { id, plumb } = s.host {
+        let plumb = plumb.unwrap_or_else(|| crate::complib::family_of(&ed.model, fam).is_some_and(|f| f.plumb));
+        let m = ed.model.roof_seat(id, s.at.0, s.at.1)?.place(s.at, s.rotation, plumb).matrix();
+        let at = |x: f64, y: f64, z: f64| V3 {
+            x: m[0] * x + m[1] * y + m[2] * z + m[3],
+            y: m[4] * x + m[5] * y + m[6] * z + m[7],
+            z: m[8] * x + m[9] * y + m[10] * z + m[11],
+        };
+        // one line through every edge of the box
+        let c = |i: usize, top: bool| {
+            let (x, y) = [(lo.x, lo.y), (hi.x, lo.y), (hi.x, hi.y), (lo.x, hi.y)][i % 4];
+            at(x, y, if top { hi.z } else { lo.z })
+        };
+        let mut pts: Vec<V3> = (0..=4).map(|i| c(i, false)).collect();
+        for i in 0..4 {
+            pts.extend([c(i, true), c(i + 1, true), c(i + 1, false)]);
+        }
+        return Some(Prim::Polyline { pts, closed: false, style: crate::interact::Style::Line });
+    }
     let (o, z, rot) = match s.host {
         CompHost::Wall(id) => {
             let w = ed.walls.iter().find(|w| w.id == id)?;

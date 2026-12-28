@@ -161,6 +161,7 @@
  "fe.host.floor": "Aan vloer gebonden",
  "fe.host.ceiling": "Aan plafond gebonden",
  "fe.host.face": "Aan vlak gebonden",
+ "fe.host.plumb": "Staat loodrecht op een hellend dak",
  "fe.drag.determined": "Vlak {name} is door beperkingen vastgelegd en kan niet verschuiven: {list}",
  "fe.drag.planes": "referentievlakken",
  "fe.drag.hint": "Sleep om {name} te wijzigen of typ een getal; pijltjes in stappen, Esc herstelt",

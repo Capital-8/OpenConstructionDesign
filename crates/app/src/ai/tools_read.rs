@@ -1211,21 +1211,23 @@ fn host_of(conn: &rusqlite::Connection, key: &Key) -> Option<card::Host> {
             }),
         "comp" => conn
             .query_row(
-                "SELECT host_wall, host_slab, host_ceiling FROM comp WHERE id=?1",
+                "SELECT host_wall, host_slab, host_ceiling, host_roof FROM comp WHERE id=?1",
                 rusqlite::params![key.id],
                 |r| {
                     Ok((
                         r.get::<_, Option<i64>>(0)?,
                         r.get::<_, Option<i64>>(1)?,
                         r.get::<_, Option<i64>>(2)?,
+                        r.get::<_, Option<i64>>(3)?,
                     ))
                 },
             )
             .ok()
-            .and_then(|(w, s, k)| {
+            .and_then(|(w, s, k, o)| {
                 w.map(|i| ("wall", i))
                     .or(s.map(|i| ("floor", i)))
                     .or(k.map(|i| ("ceiling", i)))
+                    .or(o.map(|i| ("roof", i)))
             })
             .map(|(cat, i)| card::Host {
                 key: format!("{cat}:{i}"),

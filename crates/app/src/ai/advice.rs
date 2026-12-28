@@ -237,10 +237,12 @@ fn component(c: &Core, d: &mut Draft, i: usize, o: &J) {
         Hosting::None => None,
         Hosting::Face => return,
     };
-    if host.is_some() && host_cat != wanted {
+    let on_roof = host_cat == Some("roof") && f.hosting != Hosting::Ceiling;
+    if host.is_some() && host_cat != wanted && !on_roof {
         let text = match wanted {
+            Some("floor") => "a floor or roof reference, or leave host out".to_string(),
             Some(w) => format!("a {w} reference, or leave host out"),
-            None => "this family takes no host: leave it out".to_string(),
+            None => "this family takes no host but a roof: leave it out".to_string(),
         };
         d.hint(i, "host", &text, Some(J::Null));
     }

@@ -161,6 +161,7 @@
  "fe.host.floor": "Döşemeye bağlı",
  "fe.host.ceiling": "Tavana bağlı",
  "fe.host.face": "Yüzeye bağlı",
+ "fe.host.plumb": "Eğimli çatıda dik durur",
  "fe.drag.determined": "{name} düzlemi kısıtlarla belirlenmiş ve taşınamaz: {list}",
  "fe.drag.planes": "referans düzlemleri",
  "fe.drag.hint": "{name} değerini değiştirmek için sürükleyin veya sayı yazın; ok tuşları adımlar, Esc geri alır",

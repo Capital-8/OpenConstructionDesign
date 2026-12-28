@@ -161,6 +161,7 @@
  "fe.host.floor": "An Boden gebunden",
  "fe.host.ceiling": "An Decke gebunden",
  "fe.host.face": "An Fläche gebunden",
+ "fe.host.plumb": "Steht auf geneigtem Dach lotrecht",
  "fe.drag.determined": "Ebene {name} ist durch Zwangsbedingungen bestimmt und kann nicht bewegt werden: {list}",
  "fe.drag.planes": "Referenzebenen",
  "fe.drag.hint": "Ziehen ändert {name}, oder eine Zahl tippen; Pfeiltasten in Schritten, Esc kehrt zurück",

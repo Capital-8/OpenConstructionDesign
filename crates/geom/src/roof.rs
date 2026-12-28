@@ -1926,6 +1926,19 @@ mod tests {
     }
 
     #[test]
+    fn a_seat_gives_the_surface_its_normal_and_whether_the_point_is_over_the_roof() {
+        let slopes = vec![Some(30.0), None, None, None];
+        let r = Footprint { ring: rect(10.0, 8.0), slopes, base_z: 3.0, overhang: 0.0, mansard: None }.build().unwrap();
+        let (z0, n, over) = r.seat_at(v2(5.0, 2.0)).unwrap();
+        let (z1, ..) = r.seat_at(v2(5.0, 4.0)).unwrap();
+        assert!(over && (z1 - z0 - 2.0 * 30f64.to_radians().tan()).abs() < 1e-9);
+        assert!(n.x.abs() < 1e-12 && (n.y + 0.5).abs() < 1e-9 && (n.z - 0.75f64.sqrt()).abs() < 1e-9);
+        // past the edge the plane goes on
+        let (z2, m, over) = r.seat_at(v2(12.0, 4.0)).unwrap();
+        assert!(!over && (z2 - z1).abs() < 1e-9 && (m - n).len() < 1e-9);
+    }
+
+    #[test]
     fn hip_10x6_30deg() {
         let r = Footprint {
             ring: rect(10.0, 6.0),
