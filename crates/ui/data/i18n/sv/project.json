@@ -59,6 +59,5 @@
  "project.repair.also": "Borttaget tillsammans med dem: {list}.",
  "project.repair.checking": "Söker efter skadade tal…",
  "project.repair.unchecked": "Tal i JSON- eller textfält och tomma valfria fält kontrolleras inte.",
- "project.outside_kept": "Ett annat program har ändrat projektfilen. Den versionen har behållits som {name}.",
- "project.outside_not_kept": "Ett annat program har ändrat projektfilen och den versionen kunde inte kopieras undan: sparningen ersätter den. {why}"
+ "project.outside_kept": "Ett annat program har ändrat projektfilen. Den versionen har behållits som {name}."
 }

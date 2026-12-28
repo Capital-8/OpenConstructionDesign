@@ -59,6 +59,5 @@
  "project.repair.also": "Fjernet sammen med dem: {list}.",
  "project.repair.checking": "Søger efter beskadigede tal…",
  "project.repair.unchecked": "Tal i JSON- eller tekstfelter og tomme valgfrie felter kontrolleres ikke.",
- "project.outside_kept": "Et andet program har ændret projektfilen. Den version er gemt som {name}.",
- "project.outside_not_kept": "Et andet program har ændret projektfilen, og den version kunne ikke kopieres til side: gemningen erstatter den. {why}"
+ "project.outside_kept": "Et andet program har ændret projektfilen. Den version er gemt som {name}."
 }

@@ -59,6 +59,5 @@
  "project.repair.also": "Eliminado junto con ellos: {list}.",
  "project.repair.checking": "Buscando números dañados…",
  "project.repair.unchecked": "No se comprueban los números dentro de campos JSON o de texto ni los campos opcionales vacíos.",
- "project.outside_kept": "Otro programa modificó el archivo de proyecto. Esa versión se conserva como {name}.",
- "project.outside_not_kept": "Otro programa cambió el archivo del proyecto y esa versión no se pudo copiar aparte: al guardar se reemplaza. {why}"
+ "project.outside_kept": "Otro programa modificó el archivo de proyecto. Esa versión se conserva como {name}."
 }

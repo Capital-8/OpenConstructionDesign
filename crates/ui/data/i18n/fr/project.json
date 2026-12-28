@@ -59,6 +59,5 @@
  "project.repair.also": "Supprimé avec eux : {list}.",
  "project.repair.checking": "Recherche des nombres endommagés…",
  "project.repair.unchecked": "Les nombres contenus dans des champs JSON ou texte et les champs facultatifs vides ne sont pas vérifiés.",
- "project.outside_kept": "Un autre programme a modifié le fichier de projet. Cette version est conservée sous le nom {name}.",
- "project.outside_not_kept": "Un autre programme a modifié le fichier du projet et cette version n'a pas pu être copiée à part : l'enregistrement la remplace. {why}"
+ "project.outside_kept": "Un autre programme a modifié le fichier de projet. Cette version est conservée sous le nom {name}."
 }
