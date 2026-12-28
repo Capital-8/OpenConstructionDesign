@@ -269,6 +269,7 @@ fn sel_of(table: &str, id: i64) -> Option<Sel> {
         "ceiling" => Sel::Body(BodyKind::Ceiling, id),
         "mep_run" => Sel::Mep(id),
         "comp" => Sel::Comp(id),
+        "mass" => Sel::Mass(id),
         "mesh" => Sel::Body(BodyKind::Mesh, id),
         _ => return None,
     })
@@ -632,7 +633,8 @@ fn panel(ctx: &egui::Context, s: &ImportSummary, ru: bool) -> Option<Act> {
                         ),
                     );
                     for (k, n) in &s.native {
-                        let clickable = !matches!(k.as_str(), "grid" | "roof" | "stair" | "railing" | "ramp");
+                        // a kind with nothing to select is no button
+                        let clickable = sel_of(k, 0).is_some();
                         if row(ui, &th, &category_label(k), *n, ru, clickable) {
                             act = Some(Act::Pick(Pick::Native(k.clone())));
                         }
@@ -803,6 +805,8 @@ mod tests {
         assert_eq!(sel_of("wall", 4), Some(Sel::Wall(4)));
         assert_eq!(sel_of("mesh", 9), Some(Sel::Body(BodyKind::Mesh, 9)));
         assert_eq!(sel_of("grid", 1), None);
+        assert_eq!(sel_of("mass", 2), Some(Sel::Mass(2)));
+        assert_eq!(sel_of("brace", 1), None, "a row that selects nothing is not clickable");
     }
 
     #[test]
