@@ -863,3 +863,69 @@ fn pale_fills_and_hatch_arcs_keep_their_tone_in_dwg_and_a_logo_is_named() {
     }
     assert_eq!(seen, (Some("255".into()), Some(HATCH_ACI)), "7 would print the pale fill black");
 }
+
+#[test]
+fn a_dimension_style_sets_height_colour_and_figure_on_paper_in_pdf_and_in_dxf() {
+    use ddc_model::{DimKind, DimRef, DimSpec};
+    let (_, mut m) = plan_model();
+    let lv = m.level_list().unwrap()[0].0;
+    let dim = |m: &mut Model, y: f64| {
+        m.add_dim(&DimSpec {
+            level: lv,
+            kind: DimKind::Linear,
+            refs: vec![DimRef::Point((0.0, y)), DimRef::Point((4.2368, y))],
+            dir: (1.0, 0.0),
+            side: 1.0,
+            offset: 0.5,
+            tier: -1,
+            auto: false,
+        })
+        .unwrap()
+    };
+    let styled = dim(&mut m, 0.0);
+    dim(&mut m, 2.0);
+    let red = [200, 16, 32];
+    let s = ddc_model::DimStyle {
+        name: "Site".into(),
+        height_mm: 4.0,
+        ends: ddc_model::DimEnds::Dot,
+        units: ddc_model::DimUnits::M,
+        round_mm: 10.0,
+        color: Some(red),
+        ..Default::default()
+    };
+    m.add_dim_style(&s, &[styled], &[]).unwrap();
+    let v = m.plan_view(&PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+    let d = compose(&SheetSpec {
+        paper: "A3".into(),
+        landscape: true,
+        standard: "iso".into(),
+        pens: None,
+        fields: BTreeMap::new(),
+        viewports: vec![Viewport { view: &v, scale: 50.0, rect: Some([20.0, 80.0, 300.0, 200.0]), title: String::new() }],
+        units: LengthUnits::Metric,
+        area_unit: None,
+        logo: None,
+        words: None,
+    })
+    .unwrap();
+    let texts: Vec<(&str, f64, Option<[u8; 3]>)> = d
+        .marks
+        .iter()
+        .filter_map(|(vp, k)| match k {
+            Mark::Text { s, h, rgb, layer, .. } if vp.is_some() && *layer == DIMS => Some((s.as_str(), *h, *rgb)),
+            _ => None,
+        })
+        .collect();
+    let own = texts.iter().find(|t| t.2.is_some()).expect("the styled figure");
+    assert_eq!((own.0.replace(',', "."), own.1, own.2), ("4.24".to_string(), 4.0, Some(red)));
+    assert!(texts.iter().any(|t| t.0 == "4237" && t.2.is_none()), "{texts:?}");
+    let dots = d.marks.iter().filter(|(_, k)| matches!(k, Mark::Fill { rgb: Some(c), layer, .. } if *c == red && *layer == DIMS)).count();
+    assert_eq!(dots, 2);
+    // the colour reaches both files
+    let of = |t: &str| d.to_pdf_sheet().items.into_iter().filter(|i| matches!(i, pdf::Item::Text { string, rgb, .. } if *rgb == red && string.replace(',', ".") == t)).count();
+    assert_eq!(of("4.24"), 1);
+    let dxf = crate::dxf::write_string(&d.to_dxf());
+    let packed = (200 << 16) | (16 << 8) | 32;
+    assert!(dxf.lines().any(|l| l.trim() == packed.to_string()), "true colour in the DXF");
+}

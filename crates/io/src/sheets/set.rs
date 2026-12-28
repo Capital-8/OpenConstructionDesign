@@ -280,6 +280,7 @@ pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: O
                     h: th,
                     rot: 0.0,
                     s: (*s).to_string(),
+                    rgb: None,
                     layer: LEVELS,
                 })[2])
                 .fold(0.0, f64::max);
@@ -2024,6 +2025,7 @@ mod tests {
                         h: 2.5,
                         rot: 0.0,
                         s: "out".into(),
+                        rgb: None,
                         layer: 5,
                     },
                 ),
@@ -2034,6 +2036,7 @@ mod tests {
                         h: 2.5,
                         rot: 0.0,
                         s: "frame".into(),
+                        rgb: None,
                         layer: 1,
                     },
                 ),

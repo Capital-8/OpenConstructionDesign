@@ -115,7 +115,7 @@ fn room_tags_of_every_sample_stand_off_the_axes_and_section_lines() {
                 .filter(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1]) > 1e-6)
                 .collect();
             for (_, x) in &c.drawing.marks {
-                let Mark::Text { pos, h, rot, s: t, layer } = x else { continue };
+                let Mark::Text { pos, h, rot, s: t, layer, .. } = x else { continue };
                 // room tags: their lines have words and areas, door and window marks are one word
                 if *layer != TAGS || !t.chars().any(char::is_whitespace) {
                     continue;
