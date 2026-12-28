@@ -1,5 +1,19 @@
 # Novedades
 
+## 2.1.4
+- Imagen 3D: La vista 3D se puede guardar como PNG con el ancho, el alto y la resolución fijados en las propiedades de la vista.
+- Modelos vinculados: Un clic en 3D elige un elemento de un modelo vinculado, solo para lectura; Ocultar y Aislar actúan sobre él.
+- Reglas de separación: Dos elementos seleccionados pueden mantenerse a una separación mínima, exacta o máxima. Las comprobaciones muestran cada regla incumplida.
+- Uniones de acero: Comprobación preliminar con las fuerzas del cálculo del pórtico y las resistencias de cálculo que usted introduzca. No es una justificación del diseño.
+- Forjados: Los muros y pilares apoyados en un forjado ahora se mueven con él cuando cambia su altura.
+- Muros y cubiertas: Los muros bajo cubiertas y losas inclinadas terminan bien en más casos. Las mediciones de proyectos existentes pueden cambiar, sobre todo al editar de nuevo el muro, la cubierta o la losa.
+- Guardado: Si otro programa cambió el archivo del proyecto, se copia aparte antes de sobrescribirlo. Guardar una copia ya no sobrescribe un proyecto abierto en otra ventana.
+- Cierre: Si falla el guardado al cerrar, la ventana sigue abierta; si hay una tarea larga en curso, se pregunta qué hacer.
+- IFC y memoria: Las exportaciones grandes necesitan menos memoria y son mucho más rápidas cuando los muros no se tocan. Al cerrar un proyecto grande se libera su memoria.
+- Archivos de energía: Un recinto bajo una cubierta a dos o cuatro aguas, con las esquinas de su contorno a la misma altura bajo la cubierta, se escribe con la cubierta inclinada y los hastiales.
+- Avisos: Una sola ventana muestra errores y avisos; los contadores de la barra de estado la abren.
+- De derecha a izquierda: La página de inicio, las filas de formularios y la búsqueda de comandos se disponen de derecha a izquierda en árabe, hebreo, persa y urdu.
+
 ## 2.1.3
 - Cargas: Las cargas introducidas por filtro ya cuentan al dimensionar elementos, cimentaciones y armaduras. Antes se omitían sin avisar. Repita el dimensionado; un ingeniero debe comprobar los tamaños de versiones anteriores.
 - Muros largos: Cada forjado unido a un muro largo cuenta ahora su carga en toda la longitud. Repita el dimensionado.

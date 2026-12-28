@@ -1,5 +1,19 @@
 # What's new
 
+## 2.1.4
+- 3D picture: The 3D view can be saved as a PNG with the width, height and resolution set in the view properties.
+- Linked models: A click in 3D picks an element of a linked model, read only; Hide and Isolate work on it.
+- Gap rules: Two selected elements can be held at a minimum, exact or maximum gap. The checks list every broken rule.
+- Steel joints: A preliminary check with the forces of the frame calculation and the design strengths you enter. It is not a proof of the design.
+- Floors: Walls and columns standing on a floor now move with it when its height changes.
+- Walls and roofs: Walls under roofs and sloped slabs end correctly in more cases. Quantities of existing projects can change, mostly when the wall, roof or slab concerned is next edited.
+- Saving: A project file changed by another program is copied aside before Save overwrites it, and Save copy no longer overwrites a project open in another window.
+- Closing: A save that fails while the window closes keeps the window open, and closing during a long job asks what to do.
+- IFC and memory: Large exports need less memory and are much faster where walls do not touch. Closing a large project releases its memory.
+- Energy files: A room under a gable or hip roof, with its outline corners level under the roof, is written with the sloped roof and gable walls.
+- Warnings: One window shows errors and warnings; the counters in the status bar open it.
+- Right to left: The start page, form rows and command search are laid out from right to left in Arabic, Hebrew, Persian and Urdu.
+
 ## 2.1.3
 - Loads: Loads entered on a filter now count when members, footings and reinforcement are sized. Before, they were left out without a word. Run the sizing again; an engineer must check sizes from earlier versions.
 - Long walls: Every floor a long wall passes under or over now counts its load along its length. Run the sizing again.
