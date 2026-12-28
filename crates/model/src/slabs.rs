@@ -304,8 +304,18 @@ impl Model {
         Ok(self.add_slabs(std::slice::from_ref(s))?[0])
     }
 
+    /// A slab a person draws: its edges on wall lines are linked to those walls in the same
+    /// step. `add_slab` keeps the outline as given, for plans and imports that own it.
+    pub fn add_drawn_slab(&mut self, s: &SlabSpec) -> Result<i64, Error> {
+        Ok(self.insert_slabs(std::slice::from_ref(s), true)?[0])
+    }
+
     /// Several slabs in one operation (one undo).
     pub fn add_slabs(&mut self, ss: &[SlabSpec]) -> Result<Vec<i64>, Error> {
+        self.insert_slabs(ss, false)
+    }
+
+    fn insert_slabs(&mut self, ss: &[SlabSpec], link: bool) -> Result<Vec<i64>, Error> {
         if ss.is_empty() {
             return invalid("no slabs".into());
         }
@@ -323,7 +333,9 @@ impl Model {
                 )?;
                 let id = db.last_insert_rowid();
                 write_rings(db, id, p)?;
-                inv = crate::floor_follow::link_new(db, inv, id, s.level)?;
+                if link {
+                    inv = crate::floor_follow::link_new(db, inv, id, s.level)?;
+                }
                 inv = inv
                     .delete("slab_vertex", "slab", id)
                     .delete("slab", "id", id);

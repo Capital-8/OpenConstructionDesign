@@ -238,7 +238,7 @@ fn furnished() -> (Model, [i64; 4], i64) {
         .unwrap();
     let st = m.add_slab_type("Floor", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
     let outer = vec![(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
-    m.add_slab(&ddc_model::SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+    m.add_drawn_slab(&ddc_model::SlabSpec { level: l, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
     m.add_dim(&ddc_model::DimSpec {
         level: l,
         kind: ddc_model::DimKind::Linear,
