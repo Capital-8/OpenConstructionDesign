@@ -175,7 +175,7 @@ fn bar(ctx: &egui::Context, host: Option<CompHost>, why: Option<&str>) -> Out {
 }
 
 /// Dimensions that lost what they measure.
-fn detached(m: &Model) -> Vec<i64> {
+pub(crate) fn detached(m: &Model) -> Vec<i64> {
     let rows = || -> rusqlite::Result<Vec<i64>> {
         m.sql().prepare("SELECT dim FROM dim_geo WHERE orphan=1")?.query_map([], |r| r.get(0))?.collect()
     };

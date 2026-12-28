@@ -53,7 +53,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "create_issue": ("edit", False, False, 2),
     "create_level": ("edit", False, False, 1),
     "create_room": ("edit", False, False, 4),
-    "create_schedule": ("query", True, False, 2),
+    "create_schedule": ("query", True, False, 3),
     "create_section": ("edit", False, False, 2),
     "create_terrain": ("edit", False, False, 3),
     "create_type": ("edit", False, False, 2),
@@ -85,7 +85,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "edit_type": ("edit", False, True, 1),
     "edit_wall_type": ("edit", False, False, 1),
     "edit_zones": ("edit", False, True, 1),
-    "elem_describe": ("query", True, False, 1),
+    "elem_describe": ("query", True, False, 2),
     "elem_set": ("edit", False, True, 3),
     "elem_set_type": ("edit", False, True, 1),
     "explain": ("query", True, False, 1),
@@ -94,7 +94,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "export_ids_report": ("query", True, False, 1),
     "export_ifc": ("export", False, False, 1),
     "export_pdf": ("export", False, False, 1),
-    "export_schedule": ("export", True, False, 3),
+    "export_schedule": ("export", True, False, 4),
     "export_xlsx": ("export", False, False, 1),
     "extend_line": ("edit", False, True, 1),
     "family_draft": ("session", False, False, 2),
@@ -298,7 +298,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "create_issue": (frozenset(["title"]), frozenset(["assignee", "description", "due", "priority", "refs", "selection", "status", "title"])),
     "create_level": (frozenset(["elevation", "name", "title"]), frozenset(["elevation", "name", "title", "why"])),
     "create_room": (frozenset(["level", "title"]), frozenset(["doors", "height", "level", "name", "polygon", "rect", "title", "use", "why", "windows"])),
-    "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "group_by", "levels", "sort", "subtotals", "title"])),
+    "create_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filters", "group_by", "highlight", "levels", "sort", "subtotals", "title"])),
     "create_section": (frozenset(["a", "b", "title"]), frozenset(["a", "b", "depth", "flip", "steps", "title", "why"])),
     "create_terrain": (frozenset(["title"]), frozenset(["boundary", "downhill", "name", "points", "slope", "thickness", "title", "why", "z"])),
     "create_type": (frozenset(["cat", "name", "title"]), frozenset(["cat", "fields", "layers", "name", "title", "why"])),
@@ -330,7 +330,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "edit_type": (frozenset(["title"]), frozenset(["allow_pinned", "duplicate_as", "layers", "name", "params", "ref", "sizes", "title", "type", "why", "wrap_ends", "wrap_inserts"])),
     "edit_wall_type": (frozenset(["action", "title", "type"]), frozenset(["action", "align", "function", "layer", "material", "thickness", "title", "type", "why"])),
     "edit_zones": (frozenset(["action", "title"]), frozenset(["action", "kind", "name", "rooms", "title", "why", "zone"])),
-    "elem_describe": (frozenset(["ref"]), frozenset(["ref"])),
+    "elem_describe": (frozenset(["ref"]), frozenset(["name", "offset", "ref"])),
     "elem_set": (frozenset(["name", "ref", "title", "value"]), frozenset(["driven", "name", "new_type_name", "ref", "scope", "title", "value", "why"])),
     "elem_set_type": (frozenset(["ref", "title"]), frozenset(["new_type_name", "ref", "title", "type", "why"])),
     "explain": (frozenset([]), frozenset(["element", "project", "ref"])),
@@ -339,7 +339,7 @@ ARGS: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "export_ids_report": (frozenset([]), frozenset(["format", "ifc", "path"])),
     "export_ifc": (frozenset(["file"]), frozenset(["file"])),
     "export_pdf": (frozenset(["file"]), frozenset(["file", "sheets"])),
-    "export_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filter", "filters", "group", "group_by", "levels", "path", "sort", "subtotals", "title"])),
+    "export_schedule": (frozenset(["cat"]), frozenset(["cat", "classification", "columns", "filter", "filters", "group", "group_by", "highlight", "levels", "links", "path", "sort", "subtotals", "title"])),
     "export_xlsx": (frozenset(["file"]), frozenset(["file", "kind"])),
     "extend_line": (frozenset(["line", "line_at", "title", "to"]), frozenset(["line", "line_at", "title", "to", "to_at", "why"])),
     "family_draft": (frozenset([]), frozenset(["base_family", "name", "patch", "text"])),
@@ -1196,10 +1196,10 @@ class Tools:
         """
         return self._run("create_room", {"level": level, "title": title, "doors": doors, "height": height, "name": name, "polygon": polygon, "rect": rect, "use": use, "why": why, "windows": windows})
 
-    def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, group_by: list[str] | None = None, highlight: str | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             cat: Category such as wall, door or room
@@ -1208,12 +1208,14 @@ class Tools:
             columns: Column keys or titles to show; none: all
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
             group_by: Up to three group levels, outermost first
+            highlight: Cell colours, numbers in the unit of the column header: area: <10
+            -> red; mark: empty -> yellow row
             levels: Level names to list; none: the whole building
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Schedule title
         """
-        return self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
+        return self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "highlight": highlight, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
 
     def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, steps: list[list[float]] | None = None, why: str | None = None) -> Any:
         """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.
@@ -1723,15 +1725,19 @@ class Tools:
     def elem_describe(self, *, ref: str) -> Any:
         """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
-            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan)
+            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
+            project:0 for the lists of the whole project (text styles and others)
+            name: One parameter, its form and value uncut; a list comes as rows
+            offset: With name: first row of a long list, 0-based; total says how many
+            there are
         """
-        return self._run("elem_describe", {"ref": ref})
+        return self._run("elem_describe", {"ref": ref, "name": name, "offset": offset})
 
     def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
-        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).
+        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -1837,28 +1843,33 @@ class Tools:
         """
         return self._run("export_pdf", {"file": file, "sheets": sheets})
 
-    def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, highlight: str | None = None, levels: list[str] | None = None, links: bool | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.
 
-        Kind: export; read only: True; registry version 3.
+        Kind: export; read only: True; registry version 4.
 
         Args:
             cat: Category such as wall, door or room
             classification: Classification system to group by, outermost, with
             subtotals: DIN276, Uniclass...; empty: the first one
             columns: Column keys or titles; none: all
-            filter: Element filter; not with group_by, sort, filters or subtotals
+            filter: Element filter; not with group_by, classification, sort, filters,
+            highlight, links or subtotals
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
             group: One group column; for more levels use group_by
             group_by: Up to three group levels, outermost first
+            highlight: Cell colours, numbers in the unit of the column header: area: <10
+            -> red; mark: empty -> yellow row
             levels: Level names to list; none: the whole building
+            links: Rows of linked models too, with a column that names the model; not
+            with levels
             path: Relative .xlsx file name in the project folder, e.g. out/walls.xlsx;
             the person confirms on the card
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Sheet title
         """
-        return self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "levels": levels, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
+        return self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "highlight": highlight, "levels": levels, "links": links, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
 
     def export_xlsx(self, *, file: str, kind: str | None = None) -> Any:
         """Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.
@@ -4749,10 +4760,10 @@ class AsyncTools:
         """
         return await self._run("create_room", {"level": level, "title": title, "doors": doors, "height": height, "name": name, "polygon": polygon, "rect": rect, "use": use, "why": why, "windows": windows})
 
-    async def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    async def create_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filters: dict[str, Any] | None = None, group_by: list[str] | None = None, highlight: str | None = None, levels: list[str] | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.
 
-        Kind: query; read only: True; registry version 2.
+        Kind: query; read only: True; registry version 3.
 
         Args:
             cat: Category such as wall, door or room
@@ -4761,12 +4772,14 @@ class AsyncTools:
             columns: Column keys or titles to show; none: all
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
             group_by: Up to three group levels, outermost first
+            highlight: Cell colours, numbers in the unit of the column header: area: <10
+            -> red; mark: empty -> yellow row
             levels: Level names to list; none: the whole building
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Schedule title
         """
-        return await self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
+        return await self._run("create_schedule", {"cat": cat, "classification": classification, "columns": columns, "filters": filters, "group_by": group_by, "highlight": highlight, "levels": levels, "sort": sort, "subtotals": subtotals, "title": title})
 
     async def create_section(self, *, a: list[float], b: list[float], title: str, depth: float | None = None, flip: bool | None = None, steps: list[list[float]] | None = None, why: str | None = None) -> Any:
         """Plan: a section view along a line on the current level, looking to its left (flip: right), with a view depth in metres; the answer names it as view_def:ID, which set_view_props takes as its view. steps make it jog through rooms on no common line.
@@ -5276,15 +5289,19 @@ class AsyncTools:
     async def elem_describe(self, *, ref: str) -> Any:
         """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
 
-        Kind: query; read only: True; registry version 1.
+        Kind: query; read only: True; registry version 2.
 
         Args:
-            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan)
+            ref: Element reference such as wall:12, door:5 or comp:n3 (new in the plan);
+            project:0 for the lists of the whole project (text styles and others)
+            name: One parameter, its form and value uncut; a list comes as rows
+            offset: With name: first row of a long list, 0-based; total says how many
+            there are
         """
-        return await self._run("elem_describe", {"ref": ref})
+        return await self._run("elem_describe", {"ref": ref, "name": name, "offset": offset})
 
     async def elem_set(self, *, name: str, ref: str, title: str, value: str, driven: Literal["change_param", "fix_number"] | None = None, new_type_name: str | None = None, scope: Literal["auto", "all", "this_type", "new_type"] | None = None, why: str | None = None) -> Any:
-        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).
+        """Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.
 
         Kind: edit; read only: False; registry version 3.
 
@@ -5390,28 +5407,33 @@ class AsyncTools:
         """
         return await self._run("export_pdf", {"file": file, "sheets": sheets})
 
-    async def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, levels: list[str] | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
+    async def export_schedule(self, *, cat: str, classification: str | None = None, columns: list[str] | None = None, filter: str | None = None, filters: dict[str, Any] | None = None, group: str | None = None, group_by: list[str] | None = None, highlight: str | None = None, levels: list[str] | None = None, links: bool | None = None, path: str | None = None, sort: dict[str, Any] | None = None, subtotals: bool | None = None, title: str | None = None) -> Any:
         """Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.
 
-        Kind: export; read only: True; registry version 3.
+        Kind: export; read only: True; registry version 4.
 
         Args:
             cat: Category such as wall, door or room
             classification: Classification system to group by, outermost, with
             subtotals: DIN276, Uniclass...; empty: the first one
             columns: Column keys or titles; none: all
-            filter: Element filter; not with group_by, sort, filters or subtotals
+            filter: Element filter; not with group_by, classification, sort, filters,
+            highlight, links or subtotals
             filters: Column to the text typed in that column's filter row: wood, >=2, !x
             group: One group column; for more levels use group_by
             group_by: Up to three group levels, outermost first
+            highlight: Cell colours, numbers in the unit of the column header: area: <10
+            -> red; mark: empty -> yellow row
             levels: Level names to list; none: the whole building
+            links: Rows of linked models too, with a column that names the model; not
+            with levels
             path: Relative .xlsx file name in the project folder, e.g. out/walls.xlsx;
             the person confirms on the card
             sort: Sort by column col, desc for descending
             subtotals: Subtotal rows per group
             title: Sheet title
         """
-        return await self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "levels": levels, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
+        return await self._run("export_schedule", {"cat": cat, "classification": classification, "columns": columns, "filter": filter, "filters": filters, "group": group, "group_by": group_by, "highlight": highlight, "levels": levels, "links": links, "path": path, "sort": sort, "subtotals": subtotals, "title": title})
 
     async def export_xlsx(self, *, file: str, kind: str | None = None) -> Any:
         """Write a spreadsheet (.xlsx) into the project's exports folder: the model workbook, the take-off estimate, or one schedule over every level (kind schedule:<cat>). Only a plain file name is accepted; the model does not change.

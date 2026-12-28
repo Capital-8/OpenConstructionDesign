@@ -43,7 +43,7 @@ pub fn text(s: &str) -> String {
 
 /// At most `max` characters; a cut is never silent: `…[+N chars cut]` says how much is gone.
 pub fn clip(s: &str, max: usize) -> String {
-    let mut out = String::with_capacity(s.len().min(max * 2));
+    let mut out = String::with_capacity(s.len().min(max.saturating_mul(2)));
     let (mut n, mut rest) = (0, 0usize);
     for c in s.chars().filter(|c| !hidden(*c)) {
         if n == max {
@@ -199,21 +199,26 @@ pub fn line(k: &str, s: &str) -> Reply {
 
 /// Sanitizes every string and key of a value and counts the command-like ones.
 pub fn sanitize(v: &J, flagged: &mut u32) -> J {
+    sanitize_to(v, TEXT_MAX, flagged)
+}
+
+/// The same with texts of up to `max` characters.
+fn sanitize_to(v: &J, max: usize, flagged: &mut u32) -> J {
     match v {
         J::String(s) => {
             if looks_like_command(s) {
                 *flagged += 1;
             }
-            J::String(text(s))
+            J::String(clip(s, max))
         }
-        J::Array(a) => J::Array(a.iter().map(|x| sanitize(x, flagged)).collect()),
+        J::Array(a) => J::Array(a.iter().map(|x| sanitize_to(x, max, flagged)).collect()),
         J::Object(o) => J::Object(
             o.iter()
                 .map(|(k, x)| {
                     if looks_like_command(k) {
                         *flagged += 1;
                     }
-                    (text(k), sanitize(x, flagged))
+                    (clip(k, max), sanitize_to(x, max, flagged))
                 })
                 .collect(),
         ),
@@ -240,6 +245,8 @@ pub struct Out {
     max: usize,
     flagged: u32,
     omitted: Vec<String>,
+    /// Longest text of a value or list item.
+    clip: usize,
 }
 
 impl Out {
@@ -254,7 +261,14 @@ impl Out {
             max,
             flagged: 0,
             omitted: vec![],
+            clip: TEXT_MAX,
         }
+    }
+
+    /// Texts of the fields and items put after this are not cut: they are read to be sent back.
+    pub fn whole(&mut self) -> &mut Self {
+        self.clip = usize::MAX;
+        self
     }
 
     fn room(&self) -> usize {
@@ -289,7 +303,7 @@ impl Out {
     /// A field from the model: sanitized. Too large for the budget: named in `omitted`.
     pub fn put(&mut self, k: &str, v: &J) -> &mut Self {
         let mut f = 0;
-        let clean = sanitize(v, &mut f);
+        let clean = sanitize_to(v, self.clip, &mut f);
         if self.raw(k, &clean.to_string()) {
             self.flagged += f;
         }
@@ -392,7 +406,7 @@ impl Out {
         let mut n = 0;
         for it in items {
             let mut f = 0;
-            let piece = sanitize(&it, &mut f).to_string();
+            let piece = sanitize_to(&it, self.clip, &mut f).to_string();
             let c = chars(&piece) + usize::from(n > 0);
             // one closing bracket stays free
             if c + 1 > self.room() || (self.used - start) + c > cap {

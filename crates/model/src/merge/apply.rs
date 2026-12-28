@@ -675,6 +675,7 @@ pub(crate) fn apply(
     }
     snaps.watermark(db, "merge_map")?;
     snaps.watermark(db, "merge_peer")?;
+    let own_defaults = default_tag_types(db)?;
     picks_to_acts(db, a, picks, &mut rep)?;
 
     for t in s.tables.iter().rev() {
@@ -686,6 +687,7 @@ pub(crate) fn apply(
     take_rows(db, s, snaps, &mut rep)?;
     field_takes(db, a, snaps, picks, &mut rep)?;
     insert_new(db, s, &mut rep)?;
+    one_default_tag_type(db, snaps, &own_defaults)?;
     rep.areas_left = crate::area_scheme::adopt(db, snaps)?;
 
     // rows broken before were saved above, the others were written by this merge
@@ -698,9 +700,29 @@ pub(crate) fn apply(
         )));
     }
     super::settings::write(db, snaps, &a.settings)?;
-    (rep.settings, rep.settings_left) = (a.settings.taken, a.settings.left);
+    (rep.settings, rep.settings_left, rep.views) = (a.settings.taken, a.settings.left, a.settings.views);
     remember(db, snaps, p)?;
     Ok(rep)
+}
+
+/// (category, id) of the tag types new tags take.
+fn default_tag_types(db: &Connection) -> Result<Vec<(String, i64)>, Error> {
+    let mut st = db.prepare("SELECT cat, id FROM main.tag_type WHERE dflt<>0 ORDER BY cat, id")?;
+    let v = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// A category keeps one default type: the one it had here (`own`) before the merge.
+fn one_default_tag_type(db: &Connection, snaps: &mut Snapshots, own: &[(String, i64)]) -> Result<(), Error> {
+    let now = default_tag_types(db)?;
+    for of_cat in now.chunk_by(|a, b| a.0 == b.0) {
+        let Some(keep) = of_cat.iter().find(|t| own.contains(t)).or(of_cat.first()) else { continue };
+        for t in of_cat.iter().filter(|t| *t != keep) {
+            snaps.save(db, "tag_type", "id", t.1)?;
+            db.execute("UPDATE main.tag_type SET dflt=0 WHERE id=?1", [t.1])?;
+        }
+    }
+    Ok(())
 }
 
 /// Merge point: the next merge with a continuation of this file starts here.
@@ -724,6 +746,18 @@ fn remember(db: &Connection, snaps: &mut Snapshots, p: &Prepared) -> Result<(), 
             db.last_insert_rowid()
         }
     };
+    // a schedule number the colleague gave again stands for another schedule now
+    let given_again: Vec<(i64, i64)> = db
+        .prepare(
+            "SELECT o.rowid, m.mine FROM merge_map o JOIN temp.mg_map m ON m.tbl=o.tbl AND m.their=o.their \
+             WHERE o.peer=?1 AND o.tbl=?2 AND o.mine<>m.mine",
+        )?
+        .query_map(params![peer, super::settings::NUMBERS], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (row, mine) in given_again {
+        snaps.save(db, "merge_map", "rowid", row)?;
+        db.execute("UPDATE merge_map SET mine=?2 WHERE rowid=?1", [row, mine])?;
+    }
     db.execute(
         "INSERT OR IGNORE INTO merge_map(peer,tbl,their,mine) SELECT ?1, tbl, their, mine FROM temp.mg_map",
         [peer],

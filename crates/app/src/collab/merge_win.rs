@@ -447,6 +447,7 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                             ("merge.marks_taken", r.plan.marks),
                             ("merge.marks_left", r.plan.marks_left),
                             ("merge.settings_taken", r.plan.settings),
+                            ("merge.views_taken", r.plan.views),
                             ("merge.settings_left", r.plan.settings_left),
                         ] {
                             if n > 0 {
