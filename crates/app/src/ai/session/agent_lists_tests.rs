@@ -262,6 +262,12 @@ fn a_text_style_changes_by_its_id_and_the_notes_follow() {
     let v = json!([{"id": id, "height_mm": 4}]).to_string();
     let read = |m: &ddc_model::Model| m.text_styles().unwrap().into_iter().find(|s| s.id == id).map(|s| (s.name, s.height_mm));
     assert_eq!(set_undo(&mut fx.ed, "project:0", "text_styles", &v, read).1, Some(("Agent note".into(), 4.0)));
+    // a name another style has is refused in words
+    let s = ddc_model::TextStyle { name: "Agent taken".into(), ..Default::default() };
+    fx.ed.model.add_text_style(&s).unwrap();
+    let v = json!([{"id": id, "name": "Agent taken"}]).to_string();
+    let e = crate::elem::api::set(&mut fx.ed.model, "project", 0, "text_styles", &v, &ddc_model::TypeScope::All).unwrap_err().to_string();
+    assert!(e.contains("exists already"), "{e}");
 }
 
 #[test]
