@@ -169,14 +169,26 @@ pub fn recent_bar(
                 .show(ui, |ui| {
                     ui.horizontal(|ui| {
                         ui.spacing_mut().item_spacing.x = space::XXS;
-                        ui.add_space(space::XS);
-                        ui.label(
-                            egui::RichText::new(ddc_ui::rtl::display(&head))
-                                .font(th.font(Role::Caption))
-                                .color(th.c("text.secondary")),
-                        );
-                        ui.add_space(space::XS);
-                        for (id, name, tip, keys, rep) in &rows {
+                        // right to left the caption and the newest command stand at the right end
+                        let rtl = app.sh.cat.lang.is_rtl();
+                        let caption = |ui: &mut egui::Ui| {
+                            ui.add_space(space::XS);
+                            ui.label(
+                                egui::RichText::new(ddc_ui::rtl::display(&head))
+                                    .font(th.font(Role::Caption))
+                                    .color(th.c("text.secondary")),
+                            );
+                            ui.add_space(space::XS);
+                        };
+                        if !rtl {
+                            caption(ui);
+                        }
+                        let mut order: Vec<_> = rows.iter().collect();
+                        if rtl {
+                            order.reverse();
+                        }
+                        let mut chips = Vec::new();
+                        for (id, name, tip, keys, rep) in order {
                             let g = ui.painter().layout_no_wrap(
                                 ddc_ui::rtl::display(name).into_owned(),
                                 th.font(Role::Body),
@@ -196,17 +208,24 @@ pub fn recent_bar(
                             let fg = if *rep { th.c("text.primary") } else { fg };
                             let cy = r.center().y;
                             let gy = cy - g.size().y / 2.0;
-                            ui.painter()
-                                .galley(egui::pos2(r.left() + space::SM, gy), g, fg);
+                            // the key follows the name in reading order
+                            let gx = if rtl { r.right() - space::SM - g.size().x } else { r.left() + space::SM };
+                            ui.painter().galley(egui::pos2(gx, gy), g, fg);
                             if *rep {
-                                let right = egui::pos2(r.right() - space::SM, cy);
+                                let end = if rtl { r.left() + kw - space::XS + space::SM } else { r.right() - space::SM };
+                                let right = egui::pos2(end, cy);
                                 widgets::paint_keycaps(ui.painter(), th, right, &enter);
                             }
                             let resp = widgets::rich_tooltip(resp, th, tip, "", keys);
+                            chips.push((id.clone(), r));
                             if resp.clicked() {
                                 fire.push(id.clone());
                             }
                         }
+                        if rtl {
+                            caption(ui);
+                        }
+                        ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("layout.recent_chips"), chips));
                     });
                 });
         });
@@ -406,6 +425,27 @@ mod tests {
         frame(&mut app);
         frame(&mut app);
         assert!(app.sbar.recent.rect.is_some(), "the button opens it");
+    }
+
+    /// The newest command stands where the language starts to read: left, or right in Arabic.
+    #[test]
+    fn recent_strip_reads_in_the_language_direction() {
+        for lang in [ddc_ui::Lang::En, ddc_ui::Lang::Ar] {
+            let mut app = crate::layout_contract::app_in(lang);
+            let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(980.0, 700.0));
+            let ctx = crate::layout_contract::font_ctx();
+            ddc_ui::frecency::note("view.3d");
+            ddc_ui::frecency::note("mgr.scope");
+            for _ in 0..3 {
+                app.sbar.recent.hold = true;
+                let _ = ctx.run(Default::default(), |ctx| super::recent_bar(&mut app, ctx, area, &mut vec![]));
+            }
+            let chips: Vec<(String, egui::Rect)> =
+                ctx.data(|d| d.get_temp(egui::Id::new("layout.recent_chips"))).expect("the strip is drawn");
+            let at = |id: &str| chips.iter().find(|c| c.0 == id).unwrap_or_else(|| panic!("no {id} in {chips:?}")).1;
+            let (new, old) = (at("mgr.scope"), at("view.3d"));
+            assert_eq!(new.left() > old.left(), lang.is_rtl(), "{lang:?}: {new:?} {old:?}");
+        }
     }
 
     /// A name up to the limit shows whole, a longer one is cut to it.

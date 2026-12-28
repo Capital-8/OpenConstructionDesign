@@ -245,23 +245,49 @@ pub fn rich_tooltip_reason(
         return resp;
     }
     // a disabled control shows the same tooltip: it is where the reason is read
-    let body = |ui: &mut Ui| {
-        ui.set_max_width(layout::TOOLTIP_W);
-        ui.horizontal(|ui| {
-            ui.label(
-                th.rich(Role::TooltipTitle, title),
-            );
-            if !keys.is_empty() {
+    let body = |ui: &mut Ui| tip_body(ui, th, title, desc, keys, reason, crate::i18n::rtl());
+    show_tip(&resp, th, body);
+    resp
+}
+
+/// The lines of a tooltip. Right to left, they hang from its right edge and the name leads there,
+/// so the width is measured first: a right-aligned line would otherwise take the whole maximum.
+fn tip_body(ui: &mut Ui, th: &Theme, title: &str, desc: &str, keys: &str, reason: &str, rtl: bool) {
+    ui.set_max_width(layout::TOOLTIP_W);
+    let keys = || keys.split(" / ").take(2).filter(|k| !k.is_empty());
+    let align = if rtl {
+        let width = |role: Role, s: &str| {
+            let text = crate::typo::cased(role, s);
+            ui.painter().layout_no_wrap(text, th.font(role), th.c("text.primary")).size().x
+        };
+        let mut row = width(Role::TooltipTitle, title);
+        for k in keys() {
+            row += space::SM + keycaps_width(ui.painter(), th, k) + ui.spacing().item_spacing.x;
+        }
+        let w = row.max(width(Role::TooltipBody, desc)).max(width(Role::Body, reason));
+        ui.set_width((w.ceil() + 1.0).min(layout::TOOLTIP_W));
+        egui::Align::Max
+    } else {
+        egui::Align::Min
+    };
+    ui.with_layout(egui::Layout::top_down(align), |ui| {
+        let head = |ui: &mut Ui| {
+            ui.label(th.rich(Role::TooltipTitle, title));
+            if keys().next().is_some() {
                 ui.add_space(space::SM);
-                for k in keys.split(" / ").take(2) {
+                for k in keys() {
                     keycap(ui, th, k);
                 }
             }
-        });
+        };
+        if rtl {
+            let size = Vec2::new(ui.available_width(), ui.spacing().interact_size.y);
+            ui.allocate_ui_with_layout(size, egui::Layout::right_to_left(egui::Align::Center), head);
+        } else {
+            ui.horizontal(head);
+        }
         if !desc.is_empty() {
-            ui.label(
-                th.rich(Role::TooltipBody, desc),
-            );
+            ui.label(th.rich(Role::TooltipBody, desc));
         }
         if !reason.is_empty() {
             ui.label(
@@ -270,9 +296,7 @@ pub fn rich_tooltip_reason(
                     .color(th.c("warning")),
             );
         }
-    };
-    show_tip(&resp, th, body);
-    resp
+    });
 }
 
 /// Tooltip with the spec 2.14 timing and placement: shown after `TIP_DELAY_S` of hover (at
@@ -859,6 +883,42 @@ mod tip_tests {
             }
         }
         assert!(drawn.contains("Nothing to undo"), "{drawn}");
+    }
+
+    /// Right to left every line of a tooltip ends at the same right edge and the name stands
+    /// right of its keys; left to right the lines start at one left edge.
+    #[test]
+    fn tooltip_lines_start_on_the_side_the_language_reads_from() {
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        for rtl in [false, true] {
+            let ctx = crate::theme::headless_ctx();
+            let mut out = egui::FullOutput::default();
+            for _ in 0..3 {
+                out = ctx.run(egui::RawInput::default(), |c| {
+                    egui::Area::new(egui::Id::new("tip")).fixed_pos(egui::pos2(100.0, 100.0)).show(c, |ui| {
+                        tip_body(ui, &th, "A rather long tool name", "Short", "Ctrl+K", "", rtl);
+                    });
+                });
+            }
+            let rect = |want: &str| {
+                out.shapes
+                    .iter()
+                    .find_map(|s| match &s.shape {
+                        egui::Shape::Text(t) if t.galley.text() == want => Some(s.shape.visual_bounding_rect()),
+                        _ => None,
+                    })
+                    .unwrap_or_else(|| panic!("{rtl}: no {want:?}"))
+            };
+            let (title, desc) = (rect("A rather long tool name"), rect("Short"));
+            let key = rect("K");
+            if rtl {
+                assert!((title.right() - desc.right()).abs() < 2.0, "{title:?} {desc:?}");
+                assert!(key.right() < title.left(), "keys {key:?} right of the name {title:?}");
+            } else {
+                assert!((title.left() - desc.left()).abs() < 2.0, "{title:?} {desc:?}");
+                assert!(key.left() > title.right(), "keys {key:?} left of the name {title:?}");
+            }
+        }
     }
 
     #[test]
