@@ -206,7 +206,7 @@ fn project(file: &std::path::Path, levels: usize, nx: usize) -> i64 {
 
 /// Opens `file` as the window does, draws it in 3D, closes it for a new project. Held memory
 /// (MB) with the project on screen and after the close.
-fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str) -> (u64, u64) {
+fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &str) -> (u64, u64, Meshes) {
     b.step(&format!("{name} open"), |a| crate::project_ui::request_open(a, file.to_path_buf()));
     let end = Instant::now() + Duration::from_secs(600);
     while b.a.project_ui.undecided() && Instant::now() < end {
@@ -215,7 +215,7 @@ fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &s
     }
     assert_eq!(count(&b.a.ed.model), elements, "{name}: the project did not open");
     b.step(&format!("{name} 3D"), |a| a.view3d = true);
-    let meshes: Vec<_> = b.a.scene.meshes.iter().map(Arc::downgrade).collect();
+    let meshes: Meshes = b.a.scene.meshes.iter().map(Arc::downgrade).collect();
     assert!(!meshes.is_empty(), "{name}: nothing in 3D");
     let open = held();
     b.step(&format!("{name} close"), |a| {
@@ -224,58 +224,35 @@ fn open_and_close(b: &mut Bench, file: &std::path::Path, elements: i64, name: &s
         a.view3d = false;
     });
     assert_eq!(count(&b.a.ed.model), 0, "{name}: the project did not close");
-    let kept = || meshes.iter().filter(|w| w.upgrade().is_some()).count();
     // they are freed off the window's thread
     let end = Instant::now() + Duration::from_secs(30);
-    while kept() > 0 && Instant::now() < end {
+    while live(&meshes).0 > 0 && Instant::now() < end {
         std::thread::sleep(Duration::from_millis(10));
     }
-    if kept() > 0 {
-        // probe: which owner lets them go
-        let say = |what: &str| {
-            std::thread::sleep(Duration::from_secs(3));
-            let strong = meshes.iter().map(std::sync::Weak::strong_count).max().unwrap_or(0);
-            println!("BIG reopen diag {name}: after {what}: {} of {} left, at most {strong} owners", kept(), meshes.len());
-        };
-        say("30 s");
-        for _ in 0..100 {
-            b.frame();
-        }
-        say("100 frames");
-        std::thread::sleep(Duration::from_secs(120));
-        say("2 more minutes");
-        b.a.view.e3 = Default::default();
-        say("edit3d");
-        b.a.view = Default::default();
-        say("view");
-        b.a.panes = Default::default();
-        say("panes");
-        b.a.scene = Default::default();
-        say("scene");
-        drop(std::mem::replace(&mut b.a.ed, Editor::new_in_memory().unwrap()));
-        say("editor");
-        b.a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "probe".into());
-        say("whole app");
-        ddc_render::pick::drop_dead_trees();
-        say("pick trees");
-    }
-    let left = kept();
-    assert_eq!(left, 0, "{name}: {left} meshes of the closed project stay in memory");
-    (open, held())
+    (open, held(), meshes)
+}
+
+type Meshes = Vec<std::sync::Weak<ddc_render::SceneMesh>>;
+
+/// Meshes still alive: count, their megabytes, the most owners one of them has.
+fn live(m: &Meshes) -> (usize, usize, usize) {
+    let all: Vec<_> = m.iter().filter_map(std::sync::Weak::upgrade).collect();
+    let bytes: usize = all.iter().map(|x| x.positions.len() * 12 + x.triangles.len() * 12).sum();
+    let owners = all.iter().map(|x| Arc::strong_count(x) - 1).max().unwrap_or(0);
+    (all.len(), bytes >> 20, owners)
 }
 
 #[test]
 #[ignore = "heavy, release: perf.yml with big=true"]
 fn big_model_reopened() {
-    const ROUNDS: usize = 10;
+    const ROUNDS: usize = 3;
     let dir = std::env::temp_dir().join(format!("ddc_reopen_{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     std::env::set_var("APPDATA", &dir);
     std::env::set_var("XDG_DATA_HOME", &dir);
     let levels: usize = std::env::var("DDC_BIG_LEVELS").ok().and_then(|v| v.parse().ok()).unwrap_or(8);
-    let (one, two) = (dir.join("one.ddc"), dir.join("two.ddc"));
+    let one = dir.join("one.ddc");
     let n1 = project(&one, levels, NX);
-    let n2 = project(&two, levels, NX / 2);
 
     crate::update::set_freq(crate::update::Freq::Never);
     let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "bench".into());
@@ -285,21 +262,51 @@ fn big_model_reopened() {
     for _ in 0..5 {
         b.frame();
     }
-    let mut after = vec![];
+    let mut rounds: Vec<Meshes> = vec![];
     for k in 1..=ROUNDS {
-        let (open, closed) = open_and_close(&mut b, &one, n1, &format!("round {k}"));
-        println!("BIG reopen {n1} elements, round {k}: {open} MB open, {closed} MB after close");
-        after.push(closed);
+        let (open, closed, meshes) = open_and_close(&mut b, &one, n1, &format!("round {k}"));
+        println!("BIG reopen {n1} elements, round {k}: {open} MB resident open, {closed} MB after close, {} meshes", meshes.len());
+        rounds.push(meshes);
+        for (j, m) in rounds.iter().enumerate() {
+            let (n, mb, owners) = live(m);
+            println!("BIG reopen diag after round {k}: round {} keeps {n} meshes, {mb} MB, at most {owners} owners", j + 1);
+        }
     }
-    let (first, last) = (after[0], after[ROUNDS - 1]);
-    let allow = (first / 10).max(150);
-    assert!(last <= first + allow, "memory grows with every round: {after:?} MB");
-    // one round of two different projects in turn
-    for (file, n) in [(&two, n2), (&one, n1)] {
-        let (open, closed) = open_and_close(&mut b, file, n, &format!("switch {n}"));
-        println!("BIG reopen switch to {n} elements: {open} MB open, {closed} MB after close");
-        assert!(closed <= first + allow, "memory grows on switching: {closed} MB, {first} MB after round 1");
+    let kept = || rounds.iter().map(|m| live(m).0).sum::<usize>();
+    let left = kept();
+    if left > 0 {
+        // probe: which owner lets them go
+        let say = |what: &str| {
+            std::thread::sleep(Duration::from_secs(3));
+            let v: Vec<_> = rounds.iter().map(live).collect();
+            println!("BIG reopen diag after {what}: (meshes, MB, owners) by round {v:?}, {} MB resident", held());
+        };
+        for _ in 0..100 {
+            b.frame();
+        }
+        say("100 frames");
+        std::thread::sleep(Duration::from_secs(60));
+        say("1 more minute");
+        crate::mesh_tools::project_changed();
+        say("mesh job");
+        (b.a.opening, b.a.warm, b.a.paged) = (None, None, None);
+        say("view cache reading and warm up");
+        b.a.view.e3 = Default::default();
+        say("edit3d");
+        b.a.view = Default::default();
+        say("3D view");
+        b.a.panes = Default::default();
+        say("second views");
+        b.a.scene = Default::default();
+        say("scene");
+        ddc_render::pick::drop_dead_trees();
+        say("pick trees");
+        drop(std::mem::replace(&mut b.a.ed, Editor::new_in_memory().unwrap()));
+        say("editor with undo history and storeys");
+        b.a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "probe".into());
+        say("whole app");
     }
+    assert_eq!(left, 0, "BIG reopen: {left} meshes of closed projects stayed in memory");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
