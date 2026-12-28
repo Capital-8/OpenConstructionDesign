@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategória",
  "schm.unknown_col": "Ismeretlen oszlop: {k}",
+ "schm.filter_lost": "A szűrő nem érvényesült, nincs {k} oszlop",
  "schm.bad_formula": "Képlet \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: egy oszlop szükséges, például {f}([Area])",
  "schm.f.agg_here": "{f}: csoportfüggvény itt nem használható",

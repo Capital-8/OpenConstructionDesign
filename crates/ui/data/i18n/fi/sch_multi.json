@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Luokka",
  "schm.unknown_col": "Tuntematon sarake: {k}",
+ "schm.filter_lost": "Suodatinta ei käytetty, saraketta {k} ei ole",
  "schm.bad_formula": "Kaava \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: odotetaan yhtä saraketta, esimerkiksi {f}([Area])",
  "schm.f.agg_here": "{f}: ryhmäfunktiota ei voi käyttää tässä",

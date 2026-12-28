@@ -216,6 +216,28 @@ pub fn sheet_table(ed: &Editor, key: &str, lang: Lang) -> Option<ddc_io::sheets:
     Some(laid_table(ed, def, scope.as_ref(), lang))
 }
 
+/// The total line of a drawn schedule; `None` when it has no totals.
+fn total_line(m: &multi::Multi, laid: &super::ui::preset::Laid, cols: &[usize], u: crate::units::Units, lang: Lang) -> Option<Vec<String>> {
+    let tot = multi::totals(m, laid);
+    if tot.is_empty() || cols.is_empty() {
+        return None;
+    }
+    let mut line: Vec<String> = cols
+        .iter()
+        .map(|&j| match tot.get(j).copied().flatten() {
+            Some(x) if m.table.cols[j].kind != Kind::Text => {
+                let part = multi::partial(m, &laid.ord, j);
+                super::sum_text(x, fmt(&Val::N(x), m.table.cols[j].kind, u), part.as_ref(), lang)
+            }
+            _ => String::new(),
+        })
+        .collect();
+    if line[0].is_empty() {
+        line[0] = tl(lang, "sch.total").replace("{n}", &laid.ord.len().to_string());
+    }
+    Some(line)
+}
+
 pub fn laid_table(ed: &Editor, def: &MultiDef, scope: Option<&crate::schedule::Scope>, lang: Lang) -> ddc_io::sheets::Table {
     let u = ed.tool.units;
     let m = multi::build_def(ed, def, lang, scope);
@@ -229,23 +251,11 @@ pub fn laid_table(ed: &Editor, def: &MultiDef, scope: Option<&crate::schedule::S
         .iter()
         .map(|&i| cols.iter().map(|&j| cell(&m.table.rows[i as usize].vals[j], j)).collect())
         .collect();
-    let tot = multi::totals(&m, &laid);
-    if !tot.is_empty() && !cols.is_empty() {
-        let n = laid.ord.len().to_string();
-        let mut line: Vec<String> = cols
-            .iter()
-            .map(|&j| match tot.get(j).copied().flatten() {
-                Some(x) if m.table.cols[j].kind != Kind::Text => cell(&Val::N(x), j),
-                _ => String::new(),
-            })
-            .collect();
-        if line[0].is_empty() {
-            line[0] = tl(lang, "sch.total").replace("{n}", &n);
-        }
-        rows.push(line);
-    }
+    rows.extend(total_line(&m, &laid, &cols, u, lang));
+    // a filter that cannot act leaves every row in: the paper says so
+    let lost: String = m.lost.iter().map(|l| format!(" \u{b7} {l}")).collect();
     ddc_io::sheets::Table {
-        title: format!("{} ({})", def.name, multi::scope_words(ed, &def.cats, scope, lang)),
+        title: format!("{} ({}){lost}", def.name, multi::scope_words(ed, &def.cats, scope, lang)),
         header: cols.iter().map(|&j| header_in(&m.table.cols[j], u, lang)).collect(),
         rows,
         swatches: vec![],

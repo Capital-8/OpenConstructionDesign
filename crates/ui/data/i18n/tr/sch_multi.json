@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategori",
  "schm.unknown_col": "Bilinmeyen sütun: {k}",
+ "schm.filter_lost": "Filtre uygulanmadı, {k} sütunu yok",
  "schm.bad_formula": "\"{n}\" formülü: {e}",
  "schm.f.agg_arg": "{f}: bir sütun bekleniyor, örneğin {f}([Alan])",
  "schm.f.agg_here": "{f}: grup işlevi burada kullanılamaz",

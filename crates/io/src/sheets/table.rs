@@ -75,6 +75,15 @@ fn is_number(s: &str) -> bool {
     !t.is_empty() && t.parse::<f64>().is_ok()
 }
 
+/// A total that covers some of the rows, `12.5 (3 of 4)`: its number without the note.
+fn without_note(s: &str) -> &str {
+    let s = s.trim();
+    match s.find(['(', '\u{ff08}']) {
+        Some(i) if i > 0 && s.ends_with([')', '\u{ff09}']) => &s[..i],
+        _ => s,
+    }
+}
+
 /// Word wrap; a word wider than `w` is split by characters. An empty string yields one empty line.
 pub(super) fn wrap(s: &str, h: f64, w: f64) -> Vec<String> {
     // the width was built as text + 2*pad and is taken back by 2*pad: rounding must not split a word that fits
@@ -292,8 +301,16 @@ impl Layout {
         }
         let numeric = (0..t.header.len().max(t.rows.iter().map(Vec::len).max().unwrap_or(0)))
             .map(|j| {
-                let filled: Vec<&String> = t.rows.iter().filter_map(|r| r.get(j)).filter(|c| !c.trim().is_empty()).collect();
-                !filled.is_empty() && filled.iter().all(|c| is_number(c))
+                // only the last row can be a total line
+                let last = t.rows.len().saturating_sub(1);
+                let mut filled = t
+                    .rows
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(i, r)| r.get(j).map(|c| if i == last { without_note(c) } else { c.as_str() }))
+                    .filter(|c| !c.trim().is_empty())
+                    .peekable();
+                filled.peek().is_some() && filled.all(is_number)
             })
             .collect();
         Layout {
@@ -686,6 +703,23 @@ mod tests {
         };
         assert!((at("1").1 - at("100").1).abs() < 1e-9, "all-number column: right edges equal");
         assert!((at("12").0 - at("word").0).abs() < 1e-9, "a lone number in a text column stays left");
+    }
+
+    #[test]
+    fn a_total_that_covers_some_rows_keeps_its_column_numeric() {
+        let numeric = |cells: [&str; 3]| {
+            let t = Table {
+                title: String::new(),
+                header: vec!["V".into()],
+                rows: cells.iter().map(|c| vec![c.to_string()]).collect(),
+                swatches: vec![],
+            };
+            Layout::new(&t, "", 2.5, 380.0, 200.0).numeric[0]
+        };
+        assert!(numeric(["1.5", "", "1.5 (1 of 2)"]));
+        assert!(numeric(["1,5", "", "1,5\u{ff08}2 / 1\u{ff09}"]));
+        assert!(!numeric(["1.5 (old)", "2", "3.5"]), "only the total line carries the note");
+        assert!(!numeric(["1.5", "2", "(1 of 2)"]));
     }
 
     #[test]

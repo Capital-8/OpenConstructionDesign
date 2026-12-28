@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "ক্যাটাগরি",
  "schm.unknown_col": "অজানা কলাম: {k}",
+ "schm.filter_lost": "ফিল্টার প্রয়োগ করা হয়নি, {k} কলাম নেই",
  "schm.bad_formula": "সূত্র \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: একটি কলাম প্রত্যাশিত, যেমন {f}([Area])",
  "schm.f.agg_here": "{f}: এখানে গ্রুপ ফাংশন ব্যবহার করা যায় না",
