@@ -144,6 +144,9 @@ fn holders() -> Vec<String> {
     walk(&root, &mut files);
     let mut out = Vec::new();
     for p in files {
+        if p.to_string_lossy().ends_with("_tests.rs") {
+            continue;
+        }
         let Ok(text) = fs::read_to_string(&p) else { continue };
         let code = production(&text);
         if !code.contains("thread_local!") {

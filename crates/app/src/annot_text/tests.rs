@@ -924,7 +924,7 @@ fn select_all_on_a_section_leaves_the_hidden_plan_alone() {
 fn select_all_on_a_section_takes_what_it_draws() {
     let mut e = editor();
     // the first wall crosses the cut, the second lies behind it
-    crate::modify_tools::tests::walls(&mut e, &[((0.0, 2.0), (6.0, 2.0)), ((0.0, 40.0), (6.0, 40.0))]);
+    crate::modify_tools::tests::walls(&mut e, &[((0.0, 2.0), (6.0, 2.0)), ((40.0, 0.0), (40.0, 4.0))]);
     let (cut, behind) = (e.walls[0].id, e.walls[1].id);
     let spec = ddc_model::SectionSpec { kind: ddc_model::ViewKind::Section, name: "1-1".into(), a: (3.0, -1.0), b: (3.0, 5.0), depth: 10.0, far_clip: true, steps: vec![] };
     let sec = e.model.add_view_def(&spec).unwrap();
