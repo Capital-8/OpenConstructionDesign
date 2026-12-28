@@ -9,7 +9,7 @@
 
 use crate::jobs::LocalFuture;
 use std::any::Any;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use crate::editor::Editor;
@@ -383,6 +383,43 @@ pub fn demo(a: &mut EditorApp, file: &str) {
         },
         |_a: &mut EditorApp, _r: Result<(), String>| {},
     );
+}
+
+/// How long a finished file waits for another program to let go of the one it replaces.
+const PLACE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Writes through a folder beside `dest`: `write` gets `dest`'s name inside it, and what it wrote
+/// moves over only when it ends well and `ctl` was not cancelled meanwhile. A cancelled or failed
+/// export leaves no new file and keeps the old one as it was.
+pub(crate) fn write_beside<R>(
+    dest: &Path,
+    ctl: Option<&Progress>,
+    write: impl FnOnce(&Path) -> Result<R, String>,
+) -> Result<R, String> {
+    struct Folder(PathBuf);
+    impl Drop for Folder {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let name = dest.file_name().ok_or_else(|| format!("{}: no file name", dest.display()))?;
+    let into = dest.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    let folder = Folder(into.join(format!(".ddc-export-{}-{n}", ddc_model::process_id())));
+    std::fs::create_dir(&folder.0).map_err(|e| format!("{}: {e}", into.display()))?;
+    let out = write(&folder.0.join(name))?;
+    if ctl.is_some_and(|c| c.is_cancelled()) {
+        return Err(CANCELLED.to_string());
+    }
+    let written = std::fs::read_dir(&folder.0).map_err(|e| e.to_string())?;
+    for f in written {
+        let f = f.map_err(|e| e.to_string())?;
+        let to = into.join(f.file_name());
+        ddc_model::replace_file(&f.path(), &to, PLACE_WAIT, &mut |_, _| Ok(()))
+            .map_err(|e| format!("{}: {e}", to.display()))?;
+    }
+    Ok(out)
 }
 
 /// Per frame: finishes an export that left its worker.

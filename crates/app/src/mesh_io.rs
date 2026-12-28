@@ -169,54 +169,58 @@ pub fn write_ctl(
             None => "nothing to export: the model has no 3D body".into(),
         });
     }
-    match fmt {
-        Fmt::Stl => {
-            ddc_io::stl::write_file(&set, units, path)?;
-            ddc_io::stl::write_credit(path, &credit)?
+    // a Cancel during the write keeps what stood at `path`
+    crate::export_job::write_beside(path, ctl, |path| {
+        match fmt {
+            Fmt::Stl => {
+                ddc_io::stl::write_file(&set, units, path)?;
+                ddc_io::stl::write_credit(path, &credit)?
+            }
+            Fmt::Obj => {
+                let o = ddc_io::obj::ObjOptions { units, y_up: true };
+                ddc_io::obj::write_file(&set, path, o, &credit)?
+            }
+            #[cfg(feature = "dxf-export")]
+            Fmt::Dxf => {
+                let levels: Vec<(String, f64)> = ed
+                    .model
+                    .level_list()
+                    .map_err(|e| e.to_string())?
+                    .into_iter()
+                    .map(|l| (l.1, l.2))
+                    .collect();
+                let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units).with_credit(credit);
+                ddc_io::mesh_dxf::write_file(&set, &o, path)?;
+            }
+            Fmt::Step => {
+                let w = ddc_io::step::write::WriteOptions {
+                    schema: x.schema,
+                    units,
+                    stamp: String::new(),
+                };
+                let o = ddc_io::exact::build::Opts::default();
+                // `solid:<id>` and `freeform:<id>` parts are rebuilt exactly, the rest are polyhedra
+                let r = ddc_io::exact::model::write_step(&ed.model, &set, false, title, &w, &o, path)?;
+                exact = r.exact;
+                faceted = r.notes;
+            }
+            Fmt::ThreeMf => {
+                let unit = match units {
+                    Units::Millimetre => ddc_io::threemf::Unit::Millimeter,
+                    Units::Metre => ddc_io::threemf::Unit::Meter,
+                };
+                let o = ddc_io::threemf::Options {
+                    unit,
+                    policy: x.policy,
+                    title: title.to_string(),
+                    credit,
+                };
+                let r = ddc_io::threemf::write_file(&set, &o, path)?;
+                issues.extend(r.leaky().map(|p| format!("{}: not watertight ({} open, {} bad edges)", p.name, p.open_edges, p.bad_edges)));
+            }
         }
-        Fmt::Obj => {
-            let o = ddc_io::obj::ObjOptions { units, y_up: true };
-            ddc_io::obj::write_file(&set, path, o, &credit)?
-        }
-        #[cfg(feature = "dxf-export")]
-        Fmt::Dxf => {
-            let levels: Vec<(String, f64)> = ed
-                .model
-                .level_list()
-                .map_err(|e| e.to_string())?
-                .into_iter()
-                .map(|l| (l.1, l.2))
-                .collect();
-            let o = ddc_io::mesh_dxf::DxfOptions::standard(&set, &levels, units).with_credit(credit);
-            ddc_io::mesh_dxf::write_file(&set, &o, path)?;
-        }
-        Fmt::Step => {
-            let w = ddc_io::step::write::WriteOptions {
-                schema: x.schema,
-                units,
-                stamp: String::new(),
-            };
-            let o = ddc_io::exact::build::Opts::default();
-            // `solid:<id>` and `freeform:<id>` parts are rebuilt exactly, the rest are polyhedra
-            let r = ddc_io::exact::model::write_step(&ed.model, &set, false, title, &w, &o, path)?;
-            exact = r.exact;
-            faceted = r.notes;
-        }
-        Fmt::ThreeMf => {
-            let unit = match units {
-                Units::Millimetre => ddc_io::threemf::Unit::Millimeter,
-                Units::Metre => ddc_io::threemf::Unit::Meter,
-            };
-            let o = ddc_io::threemf::Options {
-                unit,
-                policy: x.policy,
-                title: title.to_string(),
-                credit,
-            };
-            let r = ddc_io::threemf::write_file(&set, &o, path)?;
-            issues.extend(r.leaky().map(|p| format!("{}: not watertight ({} open, {} bad edges)", p.name, p.open_edges, p.bad_edges)));
-        }
-    }
+        Ok(())
+    })?;
     Ok(Report {
         parts: set.parts.len(),
         triangles: set.triangle_count(),
