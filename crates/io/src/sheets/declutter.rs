@@ -10,7 +10,7 @@ use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
 
 use super::annot::text_width;
 use super::set::clip_seg;
-use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, OPEN, PROJ, TAGS};
+use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, NOTES, OPEN, PROJ, TAGS};
 
 pub(super) type Seg = ([f64; 2], [f64; 2]);
 pub(super) type Box4 = [f64; 4];
@@ -204,10 +204,10 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
 }
 
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
-/// axis names, notes with a frame of their own) and for one that is not upright or turned 90°.
+/// axis names) and for one that is not upright or turned 90°.
 fn halo(m: &Mark) -> Option<Box4> {
     let Mark::Text { pos, h, rot, s, layer } = m else { return None };
-    if ![TAGS, DIMS, LEVELS].contains(layer) || s.trim().is_empty() {
+    if ![TAGS, DIMS, LEVELS, NOTES].contains(layer) || s.trim().is_empty() {
         return None;
     }
     // figures have no descenders, and their own dimension line runs just under them
@@ -633,6 +633,14 @@ mod tests {
         let got = lines(&m, PROJ);
         assert_eq!(got.len(), 2, "{got:?}");
         assert!((got[0][0][0] - (10.0 - far)).abs() < 1e-6 && (got[1][1][0] - (10.0 + far)).abs() < 1e-6, "{got:?}");
+    }
+
+    /// Ridge and eaves levels on a roof plan are notes: the hidden walls stop at them.
+    #[test]
+    fn a_line_stops_at_a_note() {
+        let mut m = vec![line([0.0, 1.0], [40.0, 1.0], PROJ), text(10.0, 0.0, 0.0, "Eaves +2.827", NOTES)];
+        break_lines(&mut m, 0, 0);
+        assert_eq!(lines(&m, PROJ).len(), 2);
     }
 
     #[test]
