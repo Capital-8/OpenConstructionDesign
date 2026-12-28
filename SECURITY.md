@@ -22,7 +22,7 @@ problem is investigated and fixed, and we will credit you in the advisory if you
 
 ## Supported versions
 
-Only the latest release (currently 1.7.x) is supported. Fixes are made on `main` and shipped in
+Only the latest release is supported. Fixes are made on `main` and shipped in
 the next release; there are no maintained older release lines.
 
 ## Areas of particular interest
