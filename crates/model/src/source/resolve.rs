@@ -126,6 +126,7 @@ pub(crate) fn drop_element(
             hosted(db, snaps, "host_slab")?;
         }
         "roof" => {
+            hosted(db, snaps, "host_roof")?;
             snaps.save(db, "roof_vertex", "roof", id)?;
             db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
             let walls: Vec<i64> = db

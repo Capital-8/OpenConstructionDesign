@@ -37,6 +37,7 @@ const DERIVED: [&str; 23] = [
     "measure_geo",
     "ceiling_qty",
     "comp_qty",
+    "comp_lean",
     "mass_qty",
     "member_qty",
     "railing_qty",

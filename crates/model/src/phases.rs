@@ -968,6 +968,7 @@ fn hosted(db: &Connection, kind: &str, id: i64) -> Result<Vec<(&'static str, i64
         ],
         "slab" => &[("comp", "SELECT id FROM comp WHERE host_slab=?1")],
         "ceiling" => &[("comp", "SELECT id FROM comp WHERE host_ceiling=?1")],
+        "roof" => &[("comp", "SELECT id FROM comp WHERE host_roof=?1")],
         "stair" => &[("railing", "SELECT id FROM railing WHERE stair=?1")],
         _ => &[],
     };

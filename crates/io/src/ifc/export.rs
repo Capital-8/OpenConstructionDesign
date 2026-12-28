@@ -1667,7 +1667,11 @@ fn components(
         vals: String,
         local: [f64; 4],
         mirror: i64,
-        host: [Option<i64>; 2],
+        host: [Option<i64>; 3],
+        plumb: Option<i64>,
+        tilt: Option<String>,
+        /// Its own tilt with the slope of its roof, when that adds one.
+        lean: Option<String>,
         world: [f64; 4],
         wmirror: i64,
         volume: f64,
@@ -1681,7 +1685,8 @@ fn components(
         let mut st = sql
             .prepare(
                 "SELECT c.id,c.ctype,c.vals,c.x,c.y,c.z,c.rotation,c.mirror,c.host_wall,c.host_slab,\
-                 q.wx,q.wy,q.wz,q.wrot,q.wmirror,q.volume,f.def,t.name,t.vals,f.name \
+                 q.wx,q.wy,q.wz,q.wrot,q.wmirror,q.volume,f.def,t.name,t.vals,f.name,\
+                 c.host_roof,c.host_plumb,c.tilt,(SELECT k.tilt FROM comp_lean k WHERE k.comp=c.id) \
                  FROM comp c JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
                  JOIN comp_family f ON f.id=t.family \
                  WHERE COALESCE((SELECT w.level FROM opening_comp oc JOIN opening o ON o.id=oc.opening \
@@ -1697,7 +1702,10 @@ fn components(
                     vals: x.get(2)?,
                     local: [x.get(3)?, x.get(4)?, x.get(5)?, x.get(6)?],
                     mirror: x.get(7)?,
-                    host: [x.get(8)?, x.get(9)?],
+                    host: [x.get(8)?, x.get(9)?, x.get(20)?],
+                    plumb: x.get(21)?,
+                    tilt: x.get(22)?,
+                    lean: x.get(23)?,
                     world: [x.get(10)?, x.get(11)?, x.get(12)?, x.get(13)?],
                     wmirror: x.get(14)?,
                     volume: x.get(15)?,
@@ -1801,8 +1809,17 @@ fn components(
             f.write(c, pds, g.units, Some(&look))
         } else {
             let p = c.point3(wx, wy, wz);
-            let xd = c.s.add("IFCDIRECTION", &[reals(&[wr.cos(), wr.sin(), 0.0])]);
-            let ax = c.axis3(p, Some(xd));
+            let ax = if w.tilt.is_some() || w.lean.is_some() {
+                // the mirror is in the operator above: the axes are those of the turn alone
+                let at = model.component_quantities(w.id).map_err(|e| e.to_string())?.placement;
+                let m = ddc_model::Placement { mirror: false, ..at }.matrix();
+                let zd = c.s.add("IFCDIRECTION", &[reals(&[m[2], m[6], m[10]])]);
+                let xd = c.s.add("IFCDIRECTION", &[reals(&[m[0], m[4], m[8]])]);
+                c.s.add("IFCAXIS2PLACEMENT3D", &[r(p), r(zd), r(xd)])
+            } else {
+                let xd = c.s.add("IFCDIRECTION", &[reals(&[wr.cos(), wr.sin(), 0.0])]);
+                c.axis3(p, Some(xd))
+            };
             let pl = c.placement(Some(g.storey_pl), ax);
             let class = class.to_ascii_uppercase();
             let mut args = vec![text(&w.tname), r(pl), r(pds), s(NONE)];
@@ -1810,8 +1827,9 @@ fn components(
             c.rooted(&class, "comp", w.id, &name, &args)
         };
         let (hk, hg) = match w.host {
-            [Some(h), _] => ("wall", c.g.get("wall", h)),
-            [_, Some(h)] => ("slab", c.g.get("slab", h)),
+            [Some(h), ..] => ("wall", c.g.get("wall", h)),
+            [_, Some(h), _] => ("slab", c.g.get("slab", h)),
+            [.., Some(h)] => ("roof", c.g.get("roof", h)),
             _ => ("", String::new()),
         };
         let lp = w.local.map(num).join(" ");
@@ -1837,9 +1855,15 @@ fn components(
                 ("Swing", label(&format!("{} {}", side as i64, hinge as i64))),
             ]
         });
+        let stand = [
+            ("Tilt", w.tilt.as_deref().map(label)),
+            ("WorldTilt", w.lean.as_deref().map(label)),
+            ("Plumb", w.host[2].and(w.plumb).map(|p| label(&p.to_string()))),
+        ];
         let props: Vec<u32> = fields
             .into_iter()
             .chain(own.into_iter().flatten())
+            .chain(stand.into_iter().filter_map(|(n, v)| Some((n, v?))))
             .map(|(n, v)| {
                 c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), v, s(NONE)])
             })

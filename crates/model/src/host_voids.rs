@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What placed components take out of their hosts: a family says `void cuts(host)`, and its
-//! instance cuts the wall or floor it stands on, or the floor and roof it stands in when it has
+//! instance cuts the wall, floor or roof it stands on, or the floor and roof it stands in when it has
 //! no host. The cut runs through the join machinery (`mass`): display, plan, quantities, IFC.
 //! For a door or window the void replaces the rectangle of the opening row, which stays for the
 //! schedules. Two derived tables, written before and after the components are regenerated:
@@ -18,7 +18,7 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::v3;
 use rusqlite::{params, Connection};
 
-use crate::{Error, Model};
+use crate::{CompHost, Error, Model};
 
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(
@@ -86,10 +86,10 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
     let mut shaped: Vec<(i64, f64)> = vec![];
     let mut any = false;
     for f in fams {
-        type Row = (i64, i64, Option<i64>, Option<i64>, Option<i64>, Option<i64>, Option<[f64; 4]>);
+        type Row = (i64, i64, CompHost, Option<i64>, Option<[f64; 4]>);
         let rows: Vec<Row> = db
             .prepare_cached(
-                "SELECT c.id, c.level, c.host_wall, c.host_slab, c.host_ceiling, o.opening, q.x0, q.y0, q.x1, q.y1 \
+                "SELECT c.id, c.level, c.host_wall, c.host_slab, c.host_ceiling, o.opening, q.x0, q.y0, q.x1, q.y1, c.host_roof \
                  FROM comp c JOIN comp_type t ON t.id=c.ctype LEFT JOIN opening_comp o ON o.comp=c.id \
                  LEFT JOIN comp_qty q ON q.comp=c.id WHERE t.family=?1 ORDER BY c.id",
             )?
@@ -98,23 +98,25 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
                     Some(x0) => Some([x0, r.get(7)?, r.get(8)?, r.get(9)?]),
                     None => None,
                 };
-                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, b))
+                let host = crate::components::host_of_cols((r.get(2)?, r.get(3)?, r.get(4)?), r.get(10)?, None);
+                Ok((r.get(0)?, r.get(1)?, host, r.get(5)?, b))
             })?
             .collect::<Result<_, _>>()?;
-        for (id, level, wall, slab, ceiling, opening, b) in rows {
+        for (id, level, host, opening, b) in rows {
             any = true;
-            match (wall, slab, ceiling, opening) {
-                (Some(w), _, _, Some(o)) => {
+            match (host, opening) {
+                (CompHost::Wall(w), Some(o)) => {
                     // a hole that cannot be made keeps the rectangle
                     if let Some(a) = crate::components::host_voids(db, id).ok().and_then(|v| v.area) {
                         cuts.push((id, "wall", w));
                         shaped.push((o, a));
                     }
                 }
-                (Some(w), ..) => cuts.push((id, "wall", w)),
-                (_, Some(s), ..) => cuts.push((id, "slab", s)),
-                (_, _, Some(_), _) => {}
-                _ => {
+                (CompHost::Wall(w), None) => cuts.push((id, "wall", w)),
+                (CompHost::Floor(s), _) => cuts.push((id, "slab", s)),
+                (CompHost::Roof { id: r, .. }, _) => cuts.push((id, "roof", r)),
+                (CompHost::Ceiling(_), _) => {}
+                (CompHost::None, _) => {
                     if let Some(b) = b {
                         cuts.extend(under(db, level, b)?.into_iter().map(|(k, r)| (id, k, r)));
                     }
@@ -176,6 +178,22 @@ pub(crate) fn through(m: &mut Mesh, lo: f64, hi: f64) {
             p.y = hi;
         } else if lo < y0 && p.y < y0 + 1e-6 {
             p.y = lo;
+        }
+    }
+}
+
+/// A void of an element on a roof that passes `mid`, the middle of the thickness, goes through:
+/// its lowest and highest ends move out to `lo` and `hi`. A shallower one stays a recess.
+pub(crate) fn through_roof(m: &mut Mesh, (lo, hi): (f64, f64), mid: f64) {
+    let (z0, z1) = m.positions.iter().fold((f64::MAX, f64::MIN), |r, p| (r.0.min(p.z), r.1.max(p.z)));
+    if !(z0 < mid && z1 > mid) {
+        return;
+    }
+    for p in &mut m.positions {
+        if p.z > z1 - 1e-6 {
+            p.z = z1.max(hi + 0.01);
+        } else if p.z < z0 + 1e-6 {
+            p.z = z0.min(lo - 0.01);
         }
     }
 }

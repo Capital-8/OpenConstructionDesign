@@ -363,6 +363,7 @@ const SPECS: &[Spec] = &[
             ("host_wall", "wall"),
             ("host_slab", "slab"),
             ("host_ceiling", "ceiling"),
+            ("host_roof", "roof"),
         ],
         ..B
     },
@@ -3120,6 +3121,17 @@ impl<'a> Paster<'a> {
                 },
             };
             let Some(n) = n else { return Ok(false) };
+            v[i] = Value::Integer(n);
+        }
+        if let Some((i, old)) = at("host_roof").and_then(|i| Some((i, int(&v[i])?))) {
+            let n = match (self.resolve_owner("roof", old)?, dst) {
+                (Some(n), _) => n,
+                (None, Some(level)) => match crate::roof_host::over(self.db, level, x + self.dx, y + self.dy)? {
+                    Some((n, _)) => n,
+                    None => return Ok(false),
+                },
+                _ => return Ok(false),
+            };
             v[i] = Value::Integer(n);
         }
         Ok(true)

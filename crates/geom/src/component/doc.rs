@@ -538,7 +538,18 @@ impl FamDoc {
     }
 
     pub fn set_host(&mut self, h: Hosting) -> Result<(), FamilyError> {
-        self.set_head("host", h.name())
+        let plumb = self.family().is_ok_and(|f| f.plumb);
+        self.set_host_line(h, plumb)
+    }
+
+    /// Whether an instance stands plumb on a sloped roof (`Family::plumb`).
+    pub fn set_plumb(&mut self, on: bool) -> Result<(), FamilyError> {
+        let h = self.family().map_or(Hosting::None, |f| f.hosting);
+        self.set_host_line(h, on)
+    }
+
+    fn set_host_line(&mut self, h: Hosting, plumb: bool) -> Result<(), FamilyError> {
+        self.set_head("host", &format!("{}{}", h.name(), if plumb { super::PLUMB } else { "" }))
     }
 
     pub fn set_category(&mut self, c: Category) -> Result<(), FamilyError> {

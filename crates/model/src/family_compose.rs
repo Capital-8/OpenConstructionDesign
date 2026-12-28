@@ -213,7 +213,7 @@ fn host_spelled(h: &str) -> Option<&'static str> {
     let low = h.trim().to_lowercase().replace([' ', '-'], "_");
     Some(match low.as_str() {
         "" | "free" | "standalone" | "freestanding" | "free_standing" | "floor_standing" => "none",
-        "slab" => "floor",
+        "slab" | "roof" | "roofs" | "roof_hosted" | "roof_mounted" | "roof_based" => "floor",
         _ => {
             let w = ["_hosted", "_mounted", "_based"].into_iter().find_map(|s| low.strip_suffix(s)).unwrap_or(&low);
             Hosting::parse(w).or_else(|| w.strip_suffix('s').and_then(Hosting::parse))?.name()

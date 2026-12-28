@@ -51,6 +51,7 @@ fn table() -> FamilyDef {
         name: "AiTable".into(),
         category: Category::Furniture,
         hosting: Hosting::None,
+        plumb: false,
         tables: vec![],
         labels: vec![],
         joints: vec![],

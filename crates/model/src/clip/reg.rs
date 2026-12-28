@@ -154,6 +154,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("brace_qty", "derived"),
     ("ceiling_qty", "derived"),
     ("comp_qty", "derived"),
+    ("comp_lean", "derived"),
     ("mass_qty", "derived"),
     ("member_qty", "derived"),
     ("railing_qty", "derived"),

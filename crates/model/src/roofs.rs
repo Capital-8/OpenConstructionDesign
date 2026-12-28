@@ -813,7 +813,9 @@ impl Model {
                 return invalid(format!("no such roof {id}"));
             }
             let old = load(db, id)?;
+            let inv = if old.level == s.level { inv } else { inv.restore(db, "comp", "host_roof", id)? };
             write(db, s, Some(id))?;
+            crate::roof_host::follow_level(db, id)?;
             let inv = crate::roof_edge::follow_roof(db, inv, id, &old, s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
@@ -872,6 +874,7 @@ impl Model {
             }
             db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
             db.execute("UPDATE wall SET top_roof=NULL WHERE top_roof=?1", [id])?;
+            let inv = crate::components::drop_hosted(db, inv, "host_roof", id)?;
             let inv = crate::roof_edge::drop_roof(db, inv, id)?;
             let inv = crate::sketch::drop_owned(db, inv, "roof", id)?;
             let inv = crate::roof_auto::sync(db, inv, None)?;
