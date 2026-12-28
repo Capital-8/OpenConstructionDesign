@@ -845,6 +845,14 @@ pub fn collect_with(m: &mut Model, geo: &GeoMap, meas: &MeasureMap) -> Result<Co
     super::extra::add(m, &levels, &prov, geo, &mut seen, &mut out)?;
     add_derived_props(m, &seen, &mut out.rows)?;
     super::facts::add(m, &seen, &mut out.rows)?;
+    let off = m.not_counted().map_err(err)?;
+    if !off.is_empty() {
+        let gone = |key: &str| {
+            seen.get(key).is_some_and(|(t, id)| ddc_model::left_out(&off, t, *id))
+        };
+        out.rows.retain(|r| !gone(&r.key));
+        out.notes.retain(|n| !gone(&n.key));
+    }
     for r in out.rows.iter_mut() {
         let shell = seen.get(&r.key).and_then(|t| meas.get(t)).copied();
         let mut by_mesh = false;
