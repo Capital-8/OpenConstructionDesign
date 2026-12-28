@@ -6,10 +6,13 @@ The shards of an archive must run exactly what tools/ci_shard.py runs with cargo
 with the same libtest arguments."""
 import contextlib
 import io
+import json
 import os
 import re
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ci_archive as a  # noqa: E402
@@ -326,6 +329,33 @@ class Binary(unittest.TestCase):
         self.assertEqual((red.failed, red.problems), ({"a::c"}, []))
         crash = self.outcome("import sys;print('running 1 test');sys.exit(3)")
         self.assertTrue(crash.problems)
+
+    def test_a_missing_lib_binary_is_red(self):
+        entry = {"pkg": APP, "exes": [e for e in EXES if e["kind"] != "lib"]}
+        for unit in (("ddc_app", "lib", None), ("ddc_app", "lib-rest", ["ai::"])):
+            with self.assertRaises(SystemExit) as e:
+                a.calls(entry, [unit], "ddc-app", "all", None)
+            self.assertEqual(e.exception.code, "ci_archive: no lib binary of ddc-app")
+
+    def test_a_shard_that_selects_no_test_is_red(self):
+        """One unit, one binary: with a test name the shard is green, with none it is red."""
+        exe = {"kind": "lib", "name": "ddc_x", "path": "x.exe"}
+        entry = {"pkg": {"name": "ddc-x"}, "exes": [exe], "bins": {}}
+
+        def lines(o, entry, exe, args, timeout=None):
+            o.add(["test a ... ok\n", "test result: ok. 1 passed; 0 failed;\n"], 0)
+            return ["test a ... ok\n"]
+
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "g.json"), "w", encoding="utf-8") as f:
+                json.dump({"ddc-x": entry}, f)
+            for names, want in ((["a"], 0), ([], 1)):
+                with mock.patch.multiple(a, shard_of=lambda *x: [("ddc-x", [("ddc_x", "lib", None)])],
+                                         tar_extract=lambda *x: None, listed=lambda *x: names, run_binary=lines,
+                                         ROOT=d), \
+                        mock.patch.object(a.known_tests, "report", lambda *x: 0), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    self.assertEqual(a.run("g", 1, 1, d, "all", "run"), want, names)
 
     def test_cargo_environment(self):
         code = ("import os,sys;e=os.environ;ok=(e['CARGO_PKG_VERSION_PRE']=='beta.1' and e['CARGO_PKG_NAME']=='ddc-x'"
