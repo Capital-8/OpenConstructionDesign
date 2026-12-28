@@ -4,6 +4,7 @@
 //! for new ones, a list window grouped by type with "Show" and CSV export; a blocking
 //! model error is a modal window. The "Model" block in properties shows per-level totals.
 use crate::off_why::Why as _;
+use crate::ui_kit::KitScroll as _;
 use super::{warn_bg, EditorApp};
 use crate::editor::Sel;
 use crate::ui_kit as kit;
@@ -562,7 +563,7 @@ impl EditorApp {
             ui.separator();
             egui::ScrollArea::vertical()
                 .auto_shrink([false, false])
-                .show(ui, |ui| {
+                .kit_show(ui, |ui| {
                     let sections = [("norms.filter.error", "error", &errors), ("norms.filter.warning", "warning", &rest)];
                     for (tone_key, color, list) in sections {
                         if list.is_empty() {
@@ -764,6 +765,7 @@ mod tests {
         a.faults.list = vec![];
         a.warnings_open = true;
         let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
         let mut seen = Vec::new();
         for _ in 0..4 {
@@ -812,6 +814,7 @@ mod tests {
         a.ed.set_level(up);
         a.warnings_open = true;
         let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
         let mut frame = |a: &mut EditorApp, events: Vec<egui::Event>| {
             let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1366.0, 768.0));
             let input = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
