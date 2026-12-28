@@ -4,22 +4,78 @@
 use super::*;
 use crate::schedule::multi::{self, draft_cells, ColSpec, Multi, MultiDef};
 use crate::schedule::{test_room, views};
+use std::sync::atomic::Ordering::SeqCst;
 use std::time::{Duration, Instant};
 
 /// A saved project of four walls with a loaded link "Annex" of the same four, 0.5 m higher.
-struct Site {
-    dir: PathBuf,
-    ed: Editor,
-    link: i64,
+/// The read tables are shared by the whole program, so only one site lives at a time.
+pub(crate) struct Site {
+    pub dir: PathBuf,
+    pub ed: Editor,
+    pub link: i64,
+    _one: MutexGuard<'static, ()>,
 }
+
+static ONE: Mutex<()> = Mutex::new(());
 
 impl Drop for Site {
     fn drop(&mut self) {
+        HOLD.store(false, SeqCst);
+        stop();
+        shared().entries.clear();
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
-fn site(name: &str) -> Site {
+impl Site {
+    pub fn file(&self) -> PathBuf {
+        self.dir.join("house.links").join("annex.ddc")
+    }
+
+    /// Bytes that are no project, in place of the read copy.
+    fn spoil(&self, text: &[u8]) {
+        std::fs::write(self.file(), text).unwrap();
+    }
+
+    /// Times the read copy was opened.
+    fn reads(&self) -> usize {
+        shared().reads.iter().filter(|f| **f == self.file()).count()
+    }
+
+    /// A sheet with the schedule of the walls of both models: 8 rows.
+    pub fn sheet(&mut self) -> i64 {
+        let d = views::create(&mut self.ed, def(true)).unwrap();
+        let sheet = self.ed.model.add_sheet(&ddc_model::SheetDef::new("A-101", "Walls")).unwrap();
+        let p = ddc_model::SchedulePlace { sheet, schedule: views::key(&d), pos: (30.0, 30.0) };
+        self.ed.model.add_schedule_place(&p).unwrap();
+        sheet
+    }
+}
+
+/// The reading thread stands still until [`go`].
+pub(crate) fn hold() {
+    HOLD.store(true, SeqCst);
+}
+
+pub(crate) fn go() {
+    HOLD.store(false, SeqCst);
+}
+
+/// Waits until nothing is read.
+pub(crate) fn settled() {
+    let t = Instant::now();
+    while view().is_some() {
+        assert!(t.elapsed() < Duration::from_secs(60), "the link never arrived");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+fn window(s: &Site) -> Multi {
+    live(|| multi::build(&s.ed, &def(true), Lang::En)).0
+}
+
+pub(crate) fn site(name: &str) -> Site {
+    let one = ONE.lock().unwrap_or_else(|e| e.into_inner());
     let dir = std::env::temp_dir().join(format!("ocd-linked-{name}-{}", ddc_model::process_id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -37,7 +93,7 @@ fn site(name: &str) -> Site {
     let file = cache.join("annex.ddc").to_string_lossy().into_owned();
     other.model.sql().execute("VACUUM INTO ?1", [file]).unwrap();
     ed.model.mark_link_loaded(link, 1, "annex.ddc").unwrap();
-    Site { dir, ed, link }
+    Site { dir, ed, link, _one: one }
 }
 
 fn def(links: bool) -> MultiDef {
@@ -125,19 +181,98 @@ fn a_link_that_is_not_loaded_is_named_and_chosen_levels_leave_links_out() {
 #[test]
 fn the_window_does_not_wait_for_a_link() {
     let s = site("live");
-    let first = multi::build_live(&s.ed, &def(true), Lang::En);
-    assert!(first.reading == ["Annex"] || names(&first).len() == 8);
-    let t = Instant::now();
-    loop {
-        let m = multi::build_live(&s.ed, &def(true), Lang::En);
-        if m.reading.is_empty() {
-            assert!(m.lost.is_empty(), "{:?}", m.lost);
-            assert_eq!(names(&m).len(), 8);
-            break;
-        }
-        assert!(t.elapsed() < Duration::from_secs(60), "the link never arrived");
-        std::thread::sleep(Duration::from_millis(20));
+    hold();
+    let first = window(&s);
+    assert_eq!((first.reading.as_slice(), names(&first).len()), (["Annex".to_string()].as_slice(), 4));
+    let v = view().expect("a task in the status bar");
+    assert_eq!((v.title, v.counts.1, v.cancellable), ("links.title", 1, true));
+    assert!(view_line(false).unwrap().contains("Annex"));
+    let before = turn();
+    go();
+    settled();
+    assert_ne!(turn(), before, "the window is told");
+    let m = window(&s);
+    assert!(m.lost.is_empty() && m.reading.is_empty(), "{:?} {:?}", m.lost, m.reading);
+    assert_eq!((names(&m).len(), s.reads()), (8, 1));
+}
+
+#[test]
+fn the_last_rows_stay_marked_while_a_changed_file_is_read_and_only_then() {
+    let s = site("stale");
+    assert_eq!(names(&multi::build(&s.ed, &def(true), Lang::En)).len(), 8);
+    let mut seen = Seen::default();
+    let mark = seen.mark(&s.ed);
+    window(&s);
+    assert_eq!((s.reads(), seen.mark(&s.ed) == mark), (1, true), "the same file is not read again");
+    // the date alone is enough
+    let f = std::fs::File::options().write(true).open(s.file()).unwrap();
+    f.set_modified(SystemTime::now() + Duration::from_secs(100)).unwrap();
+    drop(f);
+    assert!(Seen::default().mark(&s.ed) != mark, "the change is seen");
+    hold();
+    let m = window(&s);
+    assert_eq!((names(&m).len(), m.stale.as_slice()), (8, ["Annex".to_string()].as_slice()));
+    let paper = live(|| views::laid_table(&s.ed, &def(true), None, Lang::En)).0;
+    let note = crate::tr_in(Lang::En, "schm.links.stale", &[("n", "Annex")]);
+    assert!(paper.title.contains(&note), "{}", paper.title);
+    go();
+    settled();
+    let m = window(&s);
+    assert!(m.stale.is_empty() && m.reading.is_empty());
+    assert_eq!((names(&m).len(), s.reads()), (8, 2));
+}
+
+#[test]
+fn a_stopped_reading_waits_until_it_is_asked_for_again() {
+    let s = site("stop");
+    hold();
+    window(&s);
+    stop();
+    assert!(view().is_none());
+    for _ in 0..3 {
+        let m = window(&s);
+        assert_eq!((m.stopped.as_slice(), names(&m).len()), (["Annex".to_string()].as_slice(), 4));
+        assert_eq!(m.lost.len(), 1, "{:?}", m.lost);
     }
+    assert!(view().is_none(), "the window does not start it by itself");
+    go();
+    again();
+    window(&s);
+    settled();
+    assert_eq!(names(&window(&s)).len(), 8);
+}
+
+#[test]
+fn an_unreadable_file_is_tried_once_and_again_only_when_it_changes() {
+    let s = site("bad");
+    let good = std::fs::read(s.file()).unwrap();
+    s.spoil(b"not a project");
+    for _ in 0..3 {
+        window(&s);
+        settled();
+        let m = multi::build(&s.ed, &def(true), Lang::En);
+        let note = crate::tr_in(Lang::En, "schm.links.unread", &[("n", "Annex")]);
+        assert_eq!((names(&m).len(), &m.lost), (4, &vec![note]));
+    }
+    // another category of the same file does not try it either
+    let doors = MultiDef { cats: vec![Cat::Doors], ..def(true) };
+    assert_eq!(multi::build(&s.ed, &doors, Lang::En).lost.len(), 1);
+    assert_eq!(s.reads(), 1);
+    std::fs::write(s.file(), good).unwrap();
+    assert_eq!(names(&multi::build(&s.ed, &def(true), Lang::En)).len(), 8);
+    assert_eq!(s.reads(), 2);
+}
+
+/// A print whose project was closed goes on over a copy without a path.
+#[test]
+fn a_copy_without_a_path_finds_the_links_of_its_project() {
+    let s = site("copy");
+    let copy = s.ed.model.worker_copy().unwrap().open().unwrap();
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.replace_model(copy).unwrap();
+    assert_eq!(names(&multi::build(&ed, &def(true), Lang::En)).len(), 4);
+    let _home = home_of(s.ed.project.path());
+    assert_eq!(names(&multi::build(&ed, &def(true), Lang::En)).len(), 8);
 }
 
 #[test]

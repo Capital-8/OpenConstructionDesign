@@ -182,6 +182,7 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     if export::is_sheet_format(fmt) {
         export::add_auto_sheets(&mut loaded.model)?;
     }
+    let _links = ddc_app::schedule::linked::home_of(files.input);
     let warnings = export::write_from(&loaded.model, fmt, &out, Some(&snap.path), false);
     export::reset_view();
     // the command line's advice means nothing to a client
