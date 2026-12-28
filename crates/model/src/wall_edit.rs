@@ -303,6 +303,9 @@ pub(crate) struct WallQ<'a> {
     pub mats: &'a [String],
     pub thick: &'a [f64],
     pub holes: Vec<FacadeHole>,
+    /// Beside each hole what its reveal adds to the layers, returns included; `None`: a hole without
+    /// a reveal row. Empty when the wall has none.
+    pub reveals: Vec<Option<Vec<f64>>>,
     /// Radius by offset from the axis (arc), for the Pappus correction.
     pub radius: Option<Box<dyn Fn(f64) -> f64 + 'a>>,
     pub offset0: f64,
@@ -370,7 +373,11 @@ pub(crate) fn adjust_rows(db: &Connection, read: &mut Dressing, w: &WallQ, rows:
     };
     // returns at openings and free end faces (within the type's layers, with no double counting at joints)
     let mut delta = vec![0.0; n];
-    for h in &w.holes {
+    for (k, h) in w.holes.iter().enumerate() {
+        if let Some(Some(r)) = w.reveals.get(k) {
+            delta.iter_mut().zip(r).for_each(|(d, x)| *d += x);
+            continue;
+        }
         let o = WallOpening {
             s0: h.0,
             s1: h.1,
