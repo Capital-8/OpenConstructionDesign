@@ -139,6 +139,8 @@ pub mod gfx;
 pub mod gfx_bench;
 pub mod gfx_guard;
 pub mod gfx_ui;
+#[cfg(feature = "gui")]
+mod later_renderer;
 #[cfg(test)]
 mod doors_once_tests;
 pub mod gltf_export;

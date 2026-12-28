@@ -474,6 +474,16 @@ pub struct EditorApp {
 /// Install the 3D renderer into the egui-wgpu callback resources.
 #[cfg(feature = "gui")]
 pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
+    // the browser links a program in seconds: the first view does not wait for the 3D ones
+    if cfg!(target_arch = "wasm32") {
+        return crate::later_renderer::hold(rs, scene);
+    }
+    let r = build_renderer(rs, scene);
+    rs.renderer.write().callback_resources.insert(r);
+}
+
+#[cfg(feature = "gui")]
+pub(crate) fn build_renderer(rs: &RenderState, scene: &ddc_render::Scene) -> Renderer {
     let samples = rs_samples(rs);
     let mut r = Renderer::new_on(
         &rs.device,
@@ -507,7 +517,7 @@ pub fn install_renderer(rs: &RenderState, scene: &ddc_render::Scene) {
     let culls = !crate::gfx::present_path_kept() && rs.adapter.get_info().device_type != wgpu::DeviceType::Cpu;
     let down = culls.then(|| rs.adapter.get_downlevel_capabilities().flags);
     r.set_placement_cull(&rs.device, down);
-    rs.renderer.write().callback_resources.insert(r);
+    r
 }
 
 /// Sample count of the pass `rs` paints into: offscreen states always multisample, the window
