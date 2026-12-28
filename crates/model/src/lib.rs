@@ -260,6 +260,8 @@ mod mesh_edit;
 mod meshcache;
 mod meshes;
 mod modify;
+#[cfg(test)]
+mod move_equal_tests;
 mod names;
 mod op_fate;
 mod op_revert;
