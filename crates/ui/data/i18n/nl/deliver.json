@@ -49,7 +49,7 @@
  "deliver.job.ifc": "IFC-bestand schrijven",
  "deliver.card.after": "Na Toepassen deze bestanden schrijven",
  "deliver.card.folder": "naar {dir}",
- "deliver.busy": "Bestanden niet geschreven: een andere oplevering loopt nog. Open daarna Bestand > Tekeningen en bestanden.",
+ "deliver.busy": "Bestanden niet geschreven: een andere oplevering loopt nog. Open na afloop “Tekeningen en bestanden” op het tabblad Gegevens.",
  "deliver.busy_apply": "Niet toegepast: een andere oplevering loopt nog. Pas opnieuw toe wanneer die klaar is.",
  "deliver.card.exists": "{name} bestaat: het blijft behouden, het nieuwe bestand krijgt een vrije naam",
  "deliver.card.replace": "{name} vervangen",
