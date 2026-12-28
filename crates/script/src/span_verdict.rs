@@ -126,7 +126,7 @@ pub(crate) fn lifted(at: &str, low: f64, hold: f64) -> Vec<Part> {
     }
     let why = format!("pulled up by {pull:.0} kN, the weight of the abutment holds {:.0} kN", hold / 1e3);
     vec![
-        Part::ratio(format!("hold-down {at}"), &["abutment"], -low / hold, 1.0, why),
+        Part::ratio(format!("hold-down {at}"), &[], -low / hold, 1.0, why),
         Part::open(format!("anchors of the bearing {at} against {pull:.0} kN upwards"), &[]),
     ]
 }
@@ -248,6 +248,7 @@ mod tests {
         assert_eq!(lifted("a", -50e3, 0.0)[0].state, State::Fails);
         let held = lifted("a", -50e3, 100e3);
         assert_eq!((held[0].state, held[1].state), (State::Passes, State::NotChecked));
+        assert!(held[0].roles.is_empty(), "the abutment itself stays in the list of what is not checked");
         assert_eq!(lifted("a", -150e3, 100e3)[0].state, State::Fails);
     }
 
