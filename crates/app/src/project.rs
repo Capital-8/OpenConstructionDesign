@@ -511,6 +511,8 @@ pub struct Swept {
     pub kept: Vec<PathBuf>,
     /// Files a failed rollback left in `_orphans` while their main file stayed in `work`.
     pub stranded: Vec<PathBuf>,
+    /// Windows that left unsaved work behind and are gone, each counted at one start only.
+    pub ended: usize,
 }
 
 /// Working files whose owner died (their lock is free, whichever window it was): each becomes a
@@ -555,6 +557,7 @@ pub(crate) fn sweep_dir(work: &Path, autosave: &Path) -> Swept {
                 }
             }
         }
+        out.ended += usize::from(!nothing_to_save && !p.exists());
         drop(lock);
     }
     out
@@ -1083,6 +1086,13 @@ impl Editor {
         Ok(e)
     }
 
+    /// The window's model gives way to another project. The shared caches go first: what reading
+    /// the new model fills stays.
+    fn swap_project(&mut self, m: Model, level: Option<i64>) -> Result<(), Error> {
+        crate::project_ui::forget_shared();
+        self.swap_model(m, level)
+    }
+
     /// Replaces the model with a new untitled project. No prompt: see the module note.
     pub fn new_project(&mut self) -> Result<(), Error> {
         let (m, work) = match new_working() {
@@ -1092,7 +1102,7 @@ impl Editor {
         let mut fresh = Self::seeded(m)?;
         crate::logo_ui::apply_default(&mut fresh.model, app_dir().as_deref());
         self.set_mode(Mode::Select);
-        self.swap_model(fresh.model, Some(fresh.level))?;
+        self.swap_project(fresh.model, Some(fresh.level))?;
         self.current_type = fresh.current_type;
         self.project.work = work.map(Owner::new);
         self.project.mark_clean(&self.model);
@@ -1148,7 +1158,7 @@ impl Editor {
         // a project may have levels and nothing on them yet: the level still has to exist
         let level = crate::bigfile::open_level(m);
         self.set_mode(Mode::Select);
-        if let Err(e) = self.swap_model(o.copy.model, level) {
+        if let Err(e) = self.swap_project(o.copy.model, level) {
             // the lock taken off above still belongs to the file that stays open
             self.project.lock = kept;
             return Err(e);
@@ -1175,7 +1185,7 @@ impl Editor {
         level: Option<i64>,
     ) -> Result<(), Error> {
         self.set_mode(Mode::Select);
-        self.swap_model(m, level)?;
+        self.swap_project(m, level)?;
         self.project.work = work.map(Owner::new);
         self.project.mark_clean(&self.model);
         Ok(())
@@ -1191,10 +1201,10 @@ impl Editor {
         });
         match on_disk {
             Some((d, w)) => {
-                self.swap_model(d, level)?;
+                self.swap_project(d, level)?;
                 self.project.work = Some(Owner::new(w));
             }
-            None => self.swap_model(m, level)?,
+            None => self.swap_project(m, level)?,
         }
         self.project.mark_clean(&self.model);
         Ok(())
@@ -2247,6 +2257,22 @@ mod tests {
         assert!(rows > 0, "or this proves nothing");
         db.execute("DELETE FROM wall_qty", []).unwrap();
         assert!(!e.is_dirty());
+    }
+
+    #[test]
+    fn a_closed_project_leaves_no_rows_or_bodies_in_the_shared_caches() {
+        use std::rc::Rc;
+        use std::sync::Arc;
+        let mut e = Editor::start_project().unwrap();
+        add_level(&mut e, "L2", 3.0);
+        let rows = [crate::query::rows(&e), crate::query::plain_rows(&e), crate::ai::rows::rows(&e), crate::ai::rows::listed(&e)];
+        let rows = rows.map(|r| Rc::downgrade(&r));
+        let space = Rc::downgrade(&crate::ai::qspatial::space_shared(&e).unwrap());
+        let parts = Arc::downgrade(&crate::editor::structx::level_parts(&e, e.level));
+        assert!(rows.iter().all(|r| r.strong_count() > 0) && space.strong_count() > 0 && parts.strong_count() > 0);
+        e.new_project().unwrap();
+        assert!(rows.iter().all(|r| r.strong_count() == 0), "element rows");
+        assert_eq!((space.strong_count(), parts.strong_count()), (0, 0), "bounds and level bodies");
     }
 
     #[test]

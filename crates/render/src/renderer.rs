@@ -1930,6 +1930,9 @@ impl Renderer {
         let gone: Vec<u32> = self.parked.keys().copied().collect();
         gone.into_iter().for_each(|slot| self.forget_view(slot));
         self.csm_groups.retain(|k, _| *k == self.view);
+        // the renderer may have been the last to hold a mesh
+        crate::pick::drop_dead_trees();
+        crate::chunk_build::forget_creases();
     }
 
     /// The view `prepare` drew last.

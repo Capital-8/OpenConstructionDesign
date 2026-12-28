@@ -1719,9 +1719,19 @@ impl EditorApp {
             parked,
         );
         #[cfg(not(target_arch = "wasm32"))]
-        let _ = crate::jobs::spawn_or_later("drop-old-project", move || drop(old), |_| {});
+        let _ = crate::jobs::spawn_or_later(
+            "drop-old-project",
+            move || {
+                drop(old);
+                ddc_render::pick::drop_dead_trees();
+            },
+            |_| {},
+        );
         #[cfg(target_arch = "wasm32")]
-        drop(old);
+        {
+            drop(old);
+            ddc_render::pick::drop_dead_trees();
+        }
     }
 
     /// Another project: hidden and isolated ids, section cuts, buffers of the property panel and

@@ -352,6 +352,11 @@ thread_local! {
     static PICK_SETS: std::cell::RefCell<PickCache> = const { std::cell::RefCell::new(None) };
 }
 
+/// The project is gone: the outlines of its bars go too.
+pub(crate) fn forget_pick_sets() {
+    PICK_SETS.with_borrow_mut(|c| *c = None);
+}
+
 /// Plan outlines of the rebar sets drawn on a level, for picking: bars below the cut plane as
 /// lines, bars above it as hidden lines, bars crossing it as closed small polygons. Empty while
 /// the rebar is hidden. Reused while the geometry signatures of the level's sets stay equal, so

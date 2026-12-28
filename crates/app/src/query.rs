@@ -1385,6 +1385,13 @@ thread_local! {
     static ROWS_SIDE: RefCell<Option<(RowsKey, Rc<Vec<Row>>)>> = const { RefCell::new(None) };
 }
 
+/// The project is gone: its rows go too, not at the first question about the next one.
+pub(crate) fn forget_rows() {
+    for c in [&ROWS, &ROWS_PLAIN, &ROWS_SIDE] {
+        c.with(|c| *c.borrow_mut() = None);
+    }
+}
+
 /// True when a filter can read the wall side (`side=external`, `external`, `interior`).
 fn wants_side(e: &Expr) -> bool {
     let hit = |s: &str| {
