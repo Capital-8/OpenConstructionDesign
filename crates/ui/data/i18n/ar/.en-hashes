@@ -4362,5 +4362,8 @@
 "report.ended.notice": "01ca7aeb",
 "norms.unconfirmed": "79b4f2e5",
 "whereis.ann.region": "98cc366e",
-"dlg.dw.browser": "f03b872e"
+"dlg.dw.browser": "f03b872e",
+"view_range.anno": "3bd290fe",
+"view_range.anno.err": "2e9fb291",
+"view_range.anno.hint": "bd4320e7"
 }
