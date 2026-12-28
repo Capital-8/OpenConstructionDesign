@@ -603,7 +603,7 @@ fn finished(a: &mut EditorApp, r: Running, o: Outcome) {
     record(a, &r, &o);
     crate::help::tutorial::note_wrote(crate::help::tutorial::Wrote::Ifc);
     // an export the person asked for, not a plain Save
-    if !r.plan.record {
+    if !r.plan.record && o.report.not_written_total == 0 {
         crate::star::succeeded(a);
     }
     let mut text = o.report.line(&a.sh.cat);

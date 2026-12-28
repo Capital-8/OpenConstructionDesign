@@ -31,7 +31,7 @@ struct Shot {
     sky: Option<ddc_render::SkyPreset>,
     safe: bool,
     /// Another background than the view's, `#rrggbb`.
-    bg: Option<&'static str>,
+    bg: Option<String>,
 }
 
 /// The command line of the program that paints `file` into `out`, less what `shown` hides.
@@ -49,8 +49,8 @@ fn args(file: &Path, shown: Option<&Path>, out: &Path, s: &Shot) -> Vec<std::ffi
     if let Some(k) = s.sky {
         put("--sky", k.key().to_string());
     }
-    if let Some(b) = s.bg {
-        put("--bg", b.to_string());
+    if let Some(b) = &s.bg {
+        put("--bg", b.clone());
     }
     if s.safe {
         v.push("--safe-graphics".into());
@@ -194,7 +194,16 @@ pub(crate) fn painting(
     let mut spec = super::saved::current_spec(a, VIEW);
     spec.camera.distance *= step_back(window_aspect, size);
     let hides = Shown::of(a);
-    let shot = Shot { size, bg, ..shot(&a.ed, a.view.sun, a.view.sky) };
+    // a chosen colour has no sky over it; "as in the view" keeps the sky, else the theme's canvas
+    let (bg, sky) = match bg {
+        Some(c) => (c.to_string(), None),
+        None => {
+            let [t, b] = ["canvas.bg.top", "canvas.bg.bottom"].map(|k| a.sh.theme.c(k));
+            let mid = |x: u8, y: u8| (u16::from(x) + u16::from(y)) / 2;
+            (format!("#{:02x}{:02x}{:02x}", mid(t.r(), b.r()), mid(t.g(), b.g()), mid(t.b(), b.b())), a.view.sky)
+        }
+    };
+    let shot = Shot { size, bg: Some(bg), ..shot(&a.ed, a.view.sun, sky) };
     move |ed, c| painted(ed, (&spec, &hides), &shot, c).map(|(png, _)| png)
 }
 
@@ -265,7 +274,7 @@ mod tests {
             sun: ddc_render::sun::SunAt::parse("48.1,172,15.5"),
             sky: Some(ddc_render::SkyPreset::Evening),
             safe: true,
-            bg: Some("#ffffff"),
+            bg: Some("#ffffff".into()),
         };
         let mut argv = vec!["ddc-app".to_string()];
         argv.extend(args(Path::new("a b.ddc"), None, Path::new("o.png"), &s).into_iter().map(|x| x.into_string().unwrap()));
