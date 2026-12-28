@@ -2828,6 +2828,8 @@ impl MepBuild {
             .extend(o.links.into_iter().map(|(c, k, r)| (c, k, map(r))));
         self.sleeves.extend(o.sleeves);
         self.holes.extend(o.holes);
+        let first = self.circuits.len();
+        self.standing_circuits.extend(o.standing_circuits.into_iter().map(|(i, id)| (i + first, id)));
         self.circuits
             .extend(o.circuits.into_iter().map(|(r, c)| (r.map(map), c)));
     }
