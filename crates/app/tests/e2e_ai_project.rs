@@ -1190,6 +1190,63 @@ fn a_taller_house_keeps_the_fixtures_of_its_rooms_and_every_note_on_them() {
     assert_eq!(live_hash(&ed.model), before, "one undo gives the model back");
 }
 
+/// Of every door and window: its wall, its kind and the middle of it on the plan.
+fn openings_at(ed: &Editor) -> BTreeMap<i64, (i64, String, (f64, f64))> {
+    let sql = "SELECT o.id, o.wall, o.kind, o.along+o.width/2, w.ax, w.ay, w.bx, w.by FROM opening o JOIN wall w ON w.id=o.wall";
+    let mut st = ed.model.sql().prepare(sql).unwrap();
+    st.query_map([], |r| {
+        let (t, ax, ay): (f64, f64, f64) = (r.get(3)?, r.get(4)?, r.get(5)?);
+        let (dx, dy) = (r.get::<_, f64>(6)? - ax, r.get::<_, f64>(7)? - ay);
+        let len = dx.hypot(dy);
+        Ok((r.get(0)?, (r.get(1)?, r.get(2)?, (ax + dx * t / len, ay + dy * t / len))))
+    })
+    .unwrap()
+    .collect::<Result<_, _>>()
+    .unwrap()
+}
+
+/// Higher floors and a steeper roof take a door out of a wall with several. One that stands where
+/// it stood, or as far on as its house moved, is the same element and keeps its note.
+#[test]
+fn the_doors_beside_one_that_goes_stay_the_same_doors() {
+    let mut ed = editor();
+    let spec = json!({"typology": "house", "floors": 2, "roof": {"kind": "pitched", "slope": 30}});
+    let changes = json!({"changes": {"floor_height": 3.3, "roof": {"slope": 35}}});
+    let provider = two_turns(tool("generate_project", json!({"spec": spec})), tool("revise_project", changes));
+    let mut s = start(&mut ed, cfg(provider));
+    turn(&mut s, &mut ed, "make it", Mode::Propose);
+    apply_and_check(&mut s, &mut ed);
+    let was = openings_at(&ed);
+    turn(&mut s, &mut ed, "taller floors", Mode::Propose);
+    if !s.can_apply() {
+        s.allow_large(true);
+        assert!(s.wait_idle(&mut ed, WAIT));
+    }
+    s.apply(&mut ed).unwrap();
+    assert!(s.wait_idle(&mut ed, WAIT));
+    let now = openings_at(&ed);
+    let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).hypot(a.1 - b.1) < 0.05;
+    // the move most of the openings share
+    let moves: Vec<(f64, f64)> = was
+        .iter()
+        .filter_map(|(id, o)| now.get(id).map(|n| (n.2 .0 - o.2 .0, n.2 .1 - o.2 .1)))
+        .collect();
+    let house = *moves.iter().max_by_key(|a| moves.iter().filter(|b| near(**a, **b)).count()).unwrap();
+    let mut wrong = vec![];
+    let mut checked = 0;
+    for (id, (wall, kind, p)) in &was {
+        let to = (p.0 + house.0, p.1 + house.1);
+        let Some((is, _)) = now.iter().find(|(_, n)| n.0 == *wall && n.1 == *kind && near(n.2, to)) else { continue };
+        checked += 1;
+        if is != id {
+            wrong.push(format!("{kind} {id} of wall {wall} is now {is}"));
+        }
+    }
+    println!("DOORS house moved {house:?}, checked {checked} of {}, wrong {wrong:?}", was.len());
+    assert!(checked > 0);
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
 fn level_names(ed: &Editor) -> Vec<String> {
     let mut st = ed
         .model

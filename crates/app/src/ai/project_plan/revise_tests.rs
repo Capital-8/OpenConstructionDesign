@@ -950,3 +950,58 @@ fn a_pinned_fixture_the_plan_moves_stays_and_the_rest_is_revised() {
     assert_eq!(skips.len(), 1, "{skips:?}");
     assert!(skips[0].starts_with(&format!("comp {}: pinned", of[0])), "{skips:?}");
 }
+
+/// Of four doors in a wall the second goes: the others stay the same rows with their notes. A
+/// door that goes far along is named with its note, one that stays is not.
+#[test]
+fn a_door_that_goes_leaves_the_notes_of_the_others_on_their_doors() {
+    let mut ed = editor();
+    let wall_type = ed.model.add_wall_type("revise", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+    let (a, b) = ((0.0, 0.0), (20.0, 0.0));
+    let wall = ed.model.add_wall(&WallSpec { a, b, level: ed.level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+    let was = [1.0, 4.0, 7.0, 10.0];
+    let mut recs = Recs::from([(slots::WALLS, Rec { table: "wall".into(), id: wall, intent: 0, row: 0, what: None })]);
+    for (i, x) in was.iter().enumerate() {
+        let o = OpeningSpec { along: x - 0.45, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let id = ed.model.add_opening(wall, &o).unwrap();
+        let mut put = |key: &str, v: String| ed.model.set_prop("opening", id, key, Some((Value::Text(v), ""))).unwrap();
+        put("Note", format!("door {}", i + 1));
+        put(ddc_model::KEY_PROP, format!("s1/w/door-{}", i + 1));
+        recs.insert(slots::OPENINGS + i as u32, Rec { table: "opening".into(), id, intent: 0, row: 0, what: None });
+    }
+    ed.model.set_prop("wall", wall, ddc_model::KEY_PROP, Some((Value::Text("s1/w".into()), ""))).unwrap();
+    ed.model.settle_derived().unwrap();
+    for r in recs.values_mut() {
+        r.row = row_hash(&ed.model, &r.table, r.id).unwrap().unwrap();
+    }
+    let plan = |doors: &[f64]| {
+        let mut p = BTreeMap::from([(slots::WALLS, (0, Place { kind: "wall".into(), points: vec![a, b], host: None }))]);
+        let mut keys = BTreeMap::from([(slots::WALLS, "s1/w".to_string())]);
+        for (i, x) in doors.iter().enumerate() {
+            let rel = slots::OPENINGS + i as u32;
+            p.insert(rel, (0, Place { kind: "door".into(), points: vec![(*x, 0.0)], host: Some(slots::WALLS) }));
+            keys.insert(rel, format!("s1/w/door-{}", i + 1));
+        }
+        (p, keys)
+    };
+    let ids: Vec<i64> = recs.values().filter(|r| r.table == "opening").map(|r| r.id).collect();
+    let stored = Stored { recs, ..Stored::default() };
+    let revise = |ed: &mut Editor, doors: &[f64]| {
+        let (new, keys) = plan(doors);
+        let got = by_key(&ed.model, &stored, &keys, &plan(&was).0, &new).unwrap();
+        let row = |i: usize| got.recs.get(&(slots::OPENINGS + i as u32)).map(|r| r.id);
+        let rows: Vec<Option<i64>> = (0..doors.len()).map(row).collect();
+        let said = compiling(ed, |cx| {
+            name_moved(cx, &got.moved).unwrap();
+            cx.skips.iter().map(|s| format!("{} {}: {}", s.cat, s.id, s.why)).collect::<Vec<_>>()
+        });
+        (rows, said)
+    };
+    let (rows, said) = revise(&mut ed, &[1.0, 7.0, 10.0]);
+    assert_eq!(rows, [Some(ids[0]), Some(ids[2]), Some(ids[3])]);
+    assert!(said.is_empty(), "{said:?}");
+    let (rows, said) = revise(&mut ed, &[1.0, 7.0, 10.0, 16.0]);
+    assert_eq!(rows, [Some(ids[0]), Some(ids[2]), Some(ids[3]), Some(ids[1])]);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert!(said[0].starts_with(&format!("opening {}: {MOVED} by 12.0 m", ids[1])) && said[0].ends_with("Note = door 2"), "{said:?}");
+}

@@ -90,6 +90,8 @@ struct Part<'a> {
 
 /// How the note on a replaced run begins: it is listed before, and beyond the limit of, the rest.
 pub(in crate::ai) const REPLACED: &str = "replaced by the revision with another number";
+/// Starts the reason of an element that stays but goes to another place with a person's note.
+pub(in crate::ai) const MOVED: &str = "moved by the revision";
 
 /// Properties and room finishes the project writes itself, so they are no edits made by hand.
 fn own_value(table: &str, key: &str) -> bool {
@@ -111,7 +113,7 @@ fn has_table(m: &Model, table: &str) -> Result<bool, PlanError> {
 }
 
 /// Edits made by hand on an element that its row does not show. The builder writes none of them.
-fn hand_edits(m: &Model, kind: &str, id: i64) -> Result<Vec<String>, PlanError> {
+pub(super) fn hand_edits(m: &Model, kind: &str, id: i64) -> Result<Vec<String>, PlanError> {
     let mut out: Vec<String> = vec![];
     for (table, sql) in [
         (
