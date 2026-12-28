@@ -119,7 +119,9 @@ fn dump_without(m: &Model, skipped: &[&str]) -> Vec<(String, Vec<String>)> {
                 continue;
             }
             let row = cells.join("|");
-            if !is_claim_row(&t, &row) {
+            // the memo of level elevations is derived: the first join writes it and undo keeps it
+            let memo = t == "join_cache" && row.starts_with("Text(\"levels\")");
+            if !is_claim_row(&t, &row) && !memo {
                 v.push(row);
             }
         }
