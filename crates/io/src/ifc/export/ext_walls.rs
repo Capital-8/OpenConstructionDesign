@@ -428,7 +428,9 @@ mod tests {
             // rooms and properties: statements and steps per wall, the few of a level shared out
             let per = |x: i64| x as f64 / count as f64;
             let now = (per(sql.statements), per(sql.steps));
-            assert!(now.0 >= 1.0 && now.1 >= 1.0, "nothing was counted: {sql:?}");
+            assert!(sql.statements > 0 && now.1 >= 1.0, "nothing was counted: {sql:?}");
+            // rooms are read in bulk: statements go by level, never by wall
+            assert!(sql.statements <= 40 * levels as i64, "{levels} levels, {count} walls: {sql:?}");
             assert!(now.0 <= 30.0 && now.1 <= 2000.0, "{levels} levels, {count} walls: {now:?} per wall");
             let first = *small.get_or_insert(now);
             assert!(
