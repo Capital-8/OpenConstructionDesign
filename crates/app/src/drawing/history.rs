@@ -364,6 +364,20 @@ mod tests {
     }
 
     #[test]
+    fn a_removed_drawing_comes_back_with_its_settings() {
+        let (mut ed, mut ds) = setup(2);
+        let set = |d: &Drawing| (d.level, d.visible, d.halftone, d.on_sheets, d.print_grey, d.offset, d.rot);
+        let d = &mut ds.list[0];
+        (d.visible, d.halftone, d.on_sheets, d.print_grey) = (!d.visible, !d.halftone, !d.on_sheets, !d.print_grey);
+        let before = set(&ds.list[0]);
+        ds.remove(0);
+        ds.sync_undo(&mut ed);
+        assert_eq!(ds.list.len(), 1);
+        undo(&mut ed, &mut ds);
+        assert_eq!((ds.list.len(), set(&ds.list[0])), (2, before));
+    }
+
+    #[test]
     fn remove_undo_keeps_pick_and_recognition_on_their_drawings() {
         let (mut ed, mut ds) = setup(3);
         ds.sel = 2;
