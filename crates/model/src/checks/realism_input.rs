@@ -525,17 +525,12 @@ fn fixing(b: &Built, tags: &Tags, ifc: Option<&SolidIfc>) -> Option<Fixing> {
 const FIXING_POINTS: usize = 400;
 
 /// Bolts and anchors whose axis runs through the material left of a wall after its openings,
-/// joins and voids.
+/// joins and voids. One that ends inside a concrete layer may be cast in: it needs no hole.
 fn undrilled(m: &Model, fixings: &[Fixing], inp: &mut Input) -> Result<(), Error> {
     if fixings.is_empty() {
         return Ok(());
     }
-    let mut voids = vec![];
-    for (id, s) in m.void_solids()? {
-        if let Ok(mesh) = crate::solids::mesh_of(&m.db, &s) {
-            voids.push((crate::solids::hosts_of(&m.db, id)?, Body::from_mesh(&mesh, 0)));
-        }
-    }
+    let mut voids: Option<Vec<(Vec<(String, i64)>, Body)>> = None;
     let apart = |a: &[f64; 6], b: &[f64; 6]| (0..3).any(|k| a[k] >= b[k + 3] || a[k + 3] <= b[k]);
     let walls: Vec<_> = inp.built.iter().filter(|b| b.0 .0 == "wall").cloned().collect();
     for (wall, bounds) in walls {
@@ -543,22 +538,45 @@ fn undrilled(m: &Model, fixings: &[Fixing], inp: &mut Input) -> Result<(), Error
         if near.is_empty() {
             continue;
         }
-        let body = match m.joined_body("wall", wall.1) {
-            Ok(b) => b,
+        let parts = match m.joined_parts("wall", wall.1) {
+            Ok(p) => p,
             Err(Error::Cancelled) => return Err(Error::Cancelled),
             // a wall that does not build is named by its own check
             Err(_) => continue,
         };
+        if voids.is_none() {
+            let mut all = vec![];
+            for (id, s) in m.void_solids()? {
+                if let Ok(mesh) = crate::solids::mesh_of(&m.db, &s) {
+                    all.push((crate::solids::hosts_of(&m.db, id)?, Body::from_mesh(&mesh, 0)));
+                }
+            }
+            voids = Some(all);
+        }
+        let holes = voids.as_deref().unwrap_or_default();
+        let mut concrete = std::collections::HashSet::new();
+        for (pos, _) in &parts {
+            let q = "SELECT l.material FROM wall w JOIN wall_type_layer l ON l.wtype=w.wtype WHERE w.id=?1 AND l.pos=?2";
+            let of: String = m.db.query_row(q, [wall.1, *pos], |r| r.get(0)).unwrap_or_default();
+            if mech_defaults(&of).is_some_and(|d| d.class == "concrete") {
+                concrete.insert(*pos);
+            }
+        }
         let cuts = |hosts: &[(String, i64)]| hosts.is_empty() || hosts.contains(&wall);
-        let solid = |p: V3| body.contains(p) && !voids.iter().any(|(hosts, v)| cuts(hosts) && v.contains(p));
+        let layer = |p: V3| {
+            let at = parts.iter().find(|(_, b)| b.contains(p)).map(|(pos, _)| *pos);
+            at.filter(|_| !holes.iter().any(|(hosts, v)| cuts(hosts) && v.contains(p)))
+        };
         let (mut found, mut deepest) = (vec![], (0.0, [0.0; 3]));
         for f in near {
             let (a, b) = (v3(f.axis.0[0], f.axis.0[1], f.axis.0[2]), v3(f.axis.1[0], f.axis.1[1], f.axis.1[2]));
             let long = (b - a).len();
             let n = ((long / (UNDRILLED_MIN / 4.0)).ceil() as usize).clamp(1, FIXING_POINTS);
-            let inside: Vec<V3> = (0..n).map(|i| a + (b - a) * ((i as f64 + 0.5) / n as f64)).filter(|p| solid(*p)).collect();
+            let inside: Vec<V3> = (0..n).map(|i| a + (b - a) * ((i as f64 + 0.5) / n as f64)).filter(|p| layer(*p).is_some()).collect();
             let depth = inside.len() as f64 * long / n as f64;
-            if depth < UNDRILLED_MIN {
+            let tip = (b - a) * (0.5 / n as f64);
+            let cast = [a + tip, b - tip].into_iter().filter_map(layer).any(|pos| concrete.contains(&pos));
+            if depth < UNDRILLED_MIN || cast {
                 continue;
             }
             found.push(f.key.clone());
