@@ -114,13 +114,14 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     let Some((key, name)) = st.picture_ask.as_ref() else {
         return;
     };
-    let id = egui::Id::new("ddc.ai.pictures.window");
+    let id = window_id();
     let screen = ctx.screen_rect();
     let first = egui::vec2(ddc_ui::theme::layout::DIALOG_CONFIRM, FIRST_H);
     let place = ctx.memory(|m| m.area_rect(id)).unwrap_or_else(|| egui::Rect::from_center_size(screen.center(), first));
     if crate::ui_kit::window_over(ctx, place) || behind_error(ctx) {
         return;
     }
+    keep_off_apply(ctx, id, key);
     let mut win = crate::ui_kit::Dialog::new("ddc.ai.pictures", cat.t("ai.pictures.title"), kit::DialogSize::Hud)
         .id(id)
         .size([first.x, 0.0])
@@ -199,6 +200,56 @@ pub(super) fn picture_window(ctx: &egui::Context, st: &PanelUi, cx: &Cx<'_>, run
     if let Some(r) = ctx.memory(|m| m.area_rect(id)) {
         let pass = ctx.cumulative_pass_nr();
         ctx.data_mut(|d| d.insert_temp(shown_id(), (pass, r)));
+    }
+}
+
+fn apply_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.plan_apply")
+}
+
+/// Where the plan card's Apply stands this frame; the question keeps off it.
+pub(super) fn plan_apply_at(ctx: &egui::Context, rect: egui::Rect) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(apply_id(), (pass, rect)));
+}
+
+/// Moves the question off the plan card's Apply, once per address: after that it is the person's to place.
+/// It waits while a button is held or the pointer is in it.
+fn keep_off_apply(ctx: &egui::Context, id: egui::Id, key: &str) {
+    let pass = ctx.cumulative_pass_nr();
+    let Some((_, apply)) = ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(apply_id())).filter(|(p, _)| *p == pass) else {
+        return;
+    };
+    let moved = id.with(("off_apply", key));
+    let Some(w) = ctx.memory(|m| m.area_rect(id)).filter(|w| w.intersects(apply)) else {
+        return;
+    };
+    if ctx.data(|d| d.get_temp::<bool>(moved)).unwrap_or(false) {
+        return;
+    }
+    // never under the hand: a click on its way must not find another answer; a later frame retries
+    let (held, pointer) = ctx.input(|i| (i.pointer.any_down() || i.pointer.any_released(), i.pointer.latest_pos()));
+    if held || pointer.is_some_and(|at| w.contains(at)) {
+        return;
+    }
+    let (screen, gap) = (ctx.screen_rect(), space::SM);
+    // above it, below it, then beside it: the first place where the whole window fits
+    let spots = [
+        egui::pos2(w.left(), apply.top() - gap - w.height()),
+        egui::pos2(w.left(), apply.bottom() + gap),
+        egui::pos2(apply.left() - gap - w.width(), w.top()),
+        egui::pos2(apply.right() + gap, w.top()),
+    ];
+    let free = |p: &egui::Pos2| {
+        let to = egui::Rect::from_min_size(*p, w.size());
+        screen.contains_rect(to) && !pointer.is_some_and(|at| to.contains(at))
+    };
+    if let Some(p) = spots.into_iter().find(free) {
+        // a centred window is placed by its centre
+        let pivot = egui::AreaState::load(ctx, id).map_or(egui::Align2::LEFT_TOP, |a| a.pivot);
+        crate::ui_kit::put_at("ddc.ai.pictures", pivot.pos_in_rect(&egui::Rect::from_min_size(p, w.size())));
+        ctx.data_mut(|d| d.insert_temp(moved, true));
+        ctx.request_repaint();
     }
 }
 
@@ -293,6 +344,10 @@ pub(super) fn errors_first(ctx: &egui::Context, q: &ddc_ui::notify::Toasts, no_r
     }
 }
 
+pub(super) fn window_id() -> egui::Id {
+    egui::Id::new("ddc.ai.pictures.window")
+}
+
 /// Where the question stands, when this frame draws it.
 pub(super) fn picture_window_rect(ctx: &egui::Context) -> Option<egui::Rect> {
     let pass = ctx.cumulative_pass_nr();
@@ -313,7 +368,7 @@ pub(crate) fn layout_probe(lang: ddc_ui::Lang) -> crate::layout_contract::Probe 
     let address = "https://api.example.com".to_string();
     st.picture_ask = Some((address.clone(), address));
     let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
-    crate::layout_contract::probe_id(egui::Id::new("ddc.ai.pictures.window"), |ctx| {
+    crate::layout_contract::probe_id(window_id(), |ctx| {
         let _ = th.apply(ctx);
         let cx = Cx { th: &th, cat: &cat, ed: &ed, view3d: false, palette_open: false };
         picture_window(ctx, &st, &cx, true, &mut Vec::new());

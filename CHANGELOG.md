@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.4 (unreleased)
+
+- **The program now looks for a newer version by itself, also in existing installations.** A minute after the start, at most once in 24 hours and also after a failed attempt, it asks GitHub for the latest release. The request carries no version, system or project data, and nothing is downloaded or installed. Whoever never chose is told before the first request, and whoever said No stays off. To switch it off: Settings, About, Update check, Never. A small message at the bottom tells about a newer version at every start; it can be closed and says how to switch the check off.
+- The button of an empty panel shows its whole label in long languages.
+- That message reads from the right in Arabic, Hebrew, Persian and Urdu and stands at the left of the start page there, breaks a long title into a second line, and waits while an open question would push it over a start card.
+
 ## 2.1.3 (2026-12-27)
 
 - The letters of a two-letter command no longer reach the tool it starts: WA draws a straight wall, and CM, CW, RM and WR leave no letter in the typed length.
