@@ -13,6 +13,27 @@ use crate::ifc::reader::Value;
 /// Triangle budget of one product (hostile input cannot exhaust memory).
 const MAX_TRIS: usize = 4_000_000;
 const MAX_DEPTH: usize = 24;
+
+/// Kinds of walk through records that other records may share.
+pub(super) const CURVES: usize = 0;
+pub(super) const PROFILES: usize = 1;
+pub(super) const ITEMS: usize = 2;
+pub(super) const PROPS: usize = 3;
+const MAX_VISITS: [u32; 4] = [1_000_000, 100_000, 100_000, 100_000];
+
+/// Counts the records walked since the walk of this kind began at depth 0. Depth alone does not
+/// bound it: parts shared on every level multiply.
+pub(super) fn visit(kind: usize, depth: usize) -> Result<(), Why> {
+    thread_local!(static SEEN: [std::cell::Cell<u32>; 4] = Default::default());
+    SEEN.with(|s| {
+        let n = if depth == 0 { 1 } else { s[kind].get().saturating_add(1) };
+        s[kind].set(n);
+        if n > MAX_VISITS[kind] {
+            return Err("too many shared parts");
+        }
+        Ok(())
+    })
+}
 /// Polygons with at least this many vertices (all rings) are triangulated by the monotone sweep,
 /// smaller ones by ear clipping.
 const SWEEP_MIN: usize = 48;
@@ -1132,6 +1153,7 @@ impl Rd<'_> {
         if depth > MAX_DEPTH {
             return Err("curve nesting too deep");
         }
+        visit(CURVES, depth)?;
         let e = self.ent(id, &[])?;
         let ty = self.f.type_of(id).unwrap_or("");
         match ty {
@@ -2102,6 +2124,7 @@ impl Rd<'_> {
         if depth > MAX_DEPTH {
             return Err("profile nesting too deep");
         }
+        visit(PROFILES, depth)?;
         let e = self.ent(id, &[])?;
         let ty = self.f.type_of(id).unwrap_or("");
         let num = |i: usize| -> Option<f64> { Self::arg(e, i).as_f64().map(|v| v * self.scale) };
@@ -2661,6 +2684,7 @@ impl Rd<'_> {
         if depth > MAX_DEPTH {
             return Err("geometry nesting too deep");
         }
+        visit(ITEMS, depth)?;
         let ty = self.f.type_of(id).unwrap_or("").to_string();
         if matches!(
             ty.as_str(),
@@ -3016,7 +3040,10 @@ impl Rd<'_> {
                         let mut m = Tri::default();
                         for it in Self::refs(rep, 3) {
                             match self.item_mesh(it, depth + 1, approx) {
-                                Ok(x) => m.append(&x),
+                                Ok(x) => {
+                                    m.append(&x);
+                                    m.check()?;
+                                }
                                 Err(w) if is_curve_only(w) => {}
                                 Err(w) => return Err(w),
                             }
@@ -3725,6 +3752,25 @@ mod tests {
             maps: std::collections::HashMap::new(),
             fine: Default::default(),
         }
+    }
+
+    #[test]
+    fn parts_shared_on_every_level_are_refused_early() {
+        // each level names the next one twice: two million leaves in a few dozen lines
+        let mut data = String::from("#1=IFCCARTESIANPOINT((0.,0.));\n#2=IFCCARTESIANPOINT((1.,0.));\n#100=IFCPOLYLINE((#1,#2));\n");
+        let mut curve = 100;
+        for k in 0..21 {
+            let (seg, next) = (200 + 2 * k, 201 + 2 * k);
+            data += &format!("#{seg}=IFCCOMPOSITECURVESEGMENT(.CONTINUOUS.,.T.,#{curve});\n#{next}=IFCCOMPOSITECURVE((#{seg},#{seg}),.F.);\n");
+            curve = next;
+        }
+        assert_eq!(segs_of(&data, curve).err(), Some("too many shared parts"));
+        let mut data = String::from("#100=IFCRECTANGLEPROFILEDEF(.AREA.,$,$,1.,1.);\n");
+        for k in 101..119 {
+            data += &format!("#{k}=IFCCOMPOSITEPROFILEDEF(.AREA.,$,(#{0},#{0}),$);\n", k - 1);
+        }
+        let f = step(&data);
+        assert_eq!(rd(&f).profile_area(118, 0).err(), Some("too many shared parts"));
     }
 
     fn segs_of(data: &str, id: u32) -> Result<Vec<Seg>, Why> {

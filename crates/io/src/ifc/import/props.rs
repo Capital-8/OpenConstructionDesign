@@ -283,7 +283,7 @@ impl Ctx<'_> {
     fn materials(&self, mat: u32, out: &mut Vec<String>, layers: &mut Vec<String>, depth: usize) {
         let f = self.f;
         let Some(e) = f.get(mat) else { return };
-        if depth > 6 {
+        if depth > 6 || super::tess::visit(super::tess::PROPS, depth).is_err() {
             return;
         }
         let ty = f.type_of(mat).unwrap_or("");
@@ -400,6 +400,9 @@ impl Ctx<'_> {
     }
 
     fn prop(&self, o: &mut Out, set: &str, p: u32, depth: usize) {
+        if super::tess::visit(super::tess::PROPS, depth).is_err() {
+            return;
+        }
         let f = self.f;
         let Some(pa) = f.leaf(p) else { return };
         let pe: &[Value] = &pa;
