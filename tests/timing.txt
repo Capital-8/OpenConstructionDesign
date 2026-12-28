@@ -16,3 +16,7 @@ ddc-cli a_thousand_tool_made_walls_export_to_stl_within_the_budget
 # 2026-12-19: wall clock of the building services layout (3, 12, 20 s); runner speed varies up to
 # 1.8 times with unchanged code, and the correctness of each layout is asserted by its own test.
 ddc-app e2e_ai_services::layouts_of_a_house_a_school_and_an_office_keep_their_time
+
+# 2026-12-28: wall clock of a heavy family, its checks against its write; the shares of both on a
+# loaded runner vary. That the write builds nothing is asserted by the other tests of the module.
+ddc-model family_proof::tests::a_heavy_family_is_written_in_a_fraction_of_the_time_it_is_checked
