@@ -108,8 +108,53 @@ fn pressure(n: f64, m: f64, b: f64) -> f64 {
 /// moment `m`. A pier that is lifted is told apart: only `n` counts then.
 pub(crate) fn soil_pressure(n: f64, low: f64, m: f64, b: f64) -> f64 {
     let (n, m) = (n.abs() / 1.4, m / 1.4);
-    let most = pressure(n, m, b);
-    if low > 1e3 { most.max(pressure(low.min(n), m, b)) } else { most }
+    // the block of 0.8 m presses too and holds against tipping; the soil limit is without it
+    let own = 24e3 * 0.8;
+    let q = |n: f64| pressure(n + own * b * b, m, b) - own;
+    if low > 1e3 { q(n).max(q(low.min(n))) } else { q(n) }
+}
+
+/// A support pulled up by more than 1 kN (`low` < 0, N): held by the weight `hold` (N), if any.
+pub(crate) fn lifted(at: &str, low: f64, hold: f64) -> Vec<Part> {
+    if low >= -1e3 {
+        return vec![];
+    }
+    let pull = -low / 1e3;
+    if hold <= 0.0 {
+        let why = format!("lifted by {pull:.0} kN and not anchored: move or add supports");
+        return vec![Part::new(format!("support {at}"), &["bearing"], State::Fails, why)];
+    }
+    let why = format!("pulled up by {pull:.0} kN, the weight of the abutment holds {:.0} kN", hold / 1e3);
+    vec![
+        Part::ratio(format!("hold-down {at}"), &["abutment"], -low / hold, 1.0, why),
+        Part::open(format!("anchors of the bearing {at} against {pull:.0} kN upwards"), &[]),
+    ]
+}
+
+/// Joints of a ramp (`zs`: deck heights, falling) that stand on something: both ends and a pier
+/// at every joint, none where the deck is under `low`. Next to a long last run the spans shrink
+/// step by step, so that no pier is lifted.
+pub(crate) fn held_joints(zs: &[f64], low: f64) -> Vec<usize> {
+    let nb = zs.len() - 1;
+    let next = |run: usize| if run <= 2 { 1 } else { (2 * run + 2) / 3 };
+    let mut out = vec![nb];
+    if let Some(mut at) = (1..nb).rev().find(|t| zs[*t] >= low - 1e-9) {
+        let mut run = nb - at;
+        if at >= next(run) {
+            out.push(at);
+            loop {
+                let n = next(run);
+                if at < n + next(n) {
+                    break;
+                }
+                (at, run) = (at - n, n);
+                out.push(at);
+            }
+        }
+    }
+    out.push(0);
+    out.reverse();
+    out
 }
 
 /// Side of a square footing on soil of `soil` Pa: 1.6 to 9 m.
@@ -124,7 +169,7 @@ pub(crate) fn footing(n: f64, low: f64, m: f64, soil: f64) -> f64 {
 /// The sag of the crane beams against the limit the script gave as span / `n`.
 pub(crate) fn crane(sag: Option<(f64, f64)>, n: f64) -> Part {
     let Some((s, l)) = sag else { return Part::open("deflection of the crane beams", &[]) };
-    let is = format!("{:.1} mm, span / {:.0}", s * 1e3, l / s.max(1e-9));
+    let is = format!("{:.1} mm under the imposed load without its own weight, span / {:.0}", s * 1e3, l / s.max(1e-9));
     if n <= 0.0 {
         return Part::open(format!("deflection of the crane beams ({is}; no limit given, set crane_defl)"), &[]);
     }
@@ -169,17 +214,41 @@ mod tests {
     }
 
     /// 280 kN and 28 kN m factored are 200 kN and 20 kN m: e = 0.1 m, on 2 m x 2 m
-    /// 50 kPa x (1 + 0.3) = 65 kPa. With 160 kN m, e = 0.8 m > b / 6: 2 x 200 / (3 x 2 x 0.2) = 333 kPa.
+    /// 50 kPa x (1 + 0.3) = 65 kPa. The block weighs 76.8 kN: with 160 kN m
+    /// e = 160 / 276.8 = 0.578 m > b / 6: 2 x 276.8 / (3 x 2 x 0.422) - 19.2 = 199.5 kPa.
     #[test]
     fn the_moment_at_the_foot_raises_the_soil_pressure() {
         assert!((soil_pressure(280e3, 280e3, 28e3, 2.0) - 65e3).abs() < 1.0);
-        assert!((soil_pressure(280e3, 280e3, 224e3, 2.0) - 333_333.3).abs() < 1.0);
-        // the least reaction, 50 kN with 20 kN m: e = 0.4 m, 2 x 50 / (3 x 2 x 0.6) = 27.8 kPa stays below
+        assert!((soil_pressure(280e3, 280e3, 224e3, 2.0) - 199_459.4).abs() < 1.0);
+        // the least reaction, 50 kN with 20 kN m: 12.5 + 15 = 27.5 kPa stays below
         assert!((soil_pressure(280e3, 50e3, 28e3, 2.0) - 65e3).abs() < 1.0);
-        assert!(soil_pressure(280e3, 15e3, 28e3, 2.0).is_infinite(), "15 kN with e = 1.33 m tips over");
+        assert!(soil_pressure(280e3, 15e3, 168e3, 2.0).is_infinite(), "91.8 kN with 120 kN m: e = 1.3 m tips over");
         // no moment: sqrt(1120 / 1.4 / 200) = 2 m
         assert!((footing(1120e3, 800e3, 0.0, 200e3) - 2.0).abs() < 1e-9);
         assert!(footing(1120e3, 800e3, 224e3, 200e3) > 2.2);
+    }
+
+    /// Two spans 1 : 2 leave the short end 0.5 - (1 + 8) / (8 x 3) = 0.125 of a span load; 1 : 4
+    /// would lift it (0.5 - 65 / 40 < 0).
+    #[test]
+    fn ramp_piers_go_down_far_enough_and_the_spans_shrink_step_by_step() {
+        let zs = |n: usize, h: f64| (0..=n).map(|t| h * (1.0 - t as f64 / n as f64)).collect::<Vec<_>>();
+        assert_eq!(held_joints(&zs(12, 6.0), 1.0), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12]);
+        assert_eq!(held_joints(&zs(2, 1.9), 1.0), [0, 2], "too low for a pier");
+        assert_eq!(held_joints(&zs(20, 2.0), 1.0), [0, 10, 20]);
+        // the lowest pier stands 7 joints from the end: 7, 5, 4, 3, 2, then 1
+        let long = held_joints(&zs(40, 40.0 / 7.0), 1.0);
+        assert_eq!(long[18..], [18, 19, 21, 24, 28, 33, 40]);
+        assert_eq!(held_joints(&zs(4, 6.0), 9.0), [0, 4]);
+    }
+
+    #[test]
+    fn a_pull_is_held_by_the_abutment_or_fails() {
+        assert!(lifted("a", 50e3, 0.0).is_empty());
+        assert_eq!(lifted("a", -50e3, 0.0)[0].state, State::Fails);
+        let held = lifted("a", -50e3, 100e3);
+        assert_eq!((held[0].state, held[1].state), (State::Passes, State::NotChecked));
+        assert_eq!(lifted("a", -150e3, 100e3)[0].state, State::Fails);
     }
 
     /// 10 mm on 6 m is span / 600.
@@ -187,7 +256,7 @@ mod tests {
     fn the_crane_beam_is_held_to_the_limit_given_and_to_no_other() {
         let sag = Some((0.010, 6.0));
         let none = crane(sag, 0.0);
-        assert!(none.state == State::NotChecked && none.name.contains("10.0 mm, span / 600"), "{none:?}");
+        assert!(none.state == State::NotChecked && none.name.contains("10.0 mm") && none.name.contains("span / 600"), "{none:?}");
         assert_eq!((crane(sag, 500.0).state, crane(sag, 700.0).state), (State::Passes, State::Fails));
     }
 
