@@ -10,7 +10,7 @@ Ein Planblatt ist eine Zeichnungsseite im Standardformat (A0-A4, ANSI A-E), auf 
 1. Ein Planblatt erstellen: `SS` ([[cmd:view.sheet]]) - das Fenster "Neues Planblatt": Nummer, Name, Papier und Ausrichtung, Plankopf (ISO 7200 oder GOST R 21.101).
 2. Eine Ansicht platzieren: `PV` ([[cmd:view.place]]) oder die Schaltfläche "Ansicht platzieren" - einen Geschossgrundriss, einen Schnitt, eine Ansicht oder eine Liste wählen und die Position auf dem Planblatt anklicken.
 3. Den Planausschnitt wählen: Maßstab festlegen ("Einpassen" wählt einen), ziehen, den Ansichtstitel festlegen, den Zuschnitt zurücksetzen.
-4. Planblätter für alle Geschosse auf einmal - [[cmd:view.sheets_for_levels]]; Planblätter für eine Herausgabe gruppieren - [[cmd:view.sheet_set]].
+4. Planblätter für Geschosse - [[cmd:view.sheets_for_levels]]: Geschosse und einen Maßstab wählen; ein Geschoss, dessen Grundriss schon auf einem Planblatt liegt, kommt nicht noch einmal hinzu; Planblätter für eine Herausgabe gruppieren - [[cmd:view.sheet_set]].
 5. Die Felder des Plankopfs und die Revisionen in den "Planblatteigenschaften" ausfüllen.
 6. Drucken oder exportieren: [[topic:printing]].
 
