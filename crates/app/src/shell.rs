@@ -788,20 +788,8 @@ impl EditorApp {
 
     /// Selection category for the contextual tab: (key, label).
     pub fn selection_category(&self) -> Option<(String, String)> {
-        let k = match self.ed.selection.first()? {
-            Sel::Wall(_) => "wall",
-            Sel::Opening(_) => "opening",
-            Sel::Curtain(_) | Sel::Panel(..) => "curtain",
-            Sel::Slab(_) => "floor",
-            Sel::Room(_) => "room",
-            Sel::Mass(_) => "mass",
-            Sel::Anno(_) => "anno",
-            Sel::Mep(_) => "mep",
-            Sel::Comp(_) => "comp",
-            Sel::Ext(c, _) => crate::editor::structx::category_of(*c),
-            Sel::Body(k, _) => crate::editor::bodies::category_key(*k),
-        };
-        Some((k.to_string(), self.sh.cat.t(&format!("selcat.{k}"))))
+        let k = crate::selection::category(&self.ed, *self.ed.selection.first()?);
+        Some((k.to_string(), self.sh.cat.t(&crate::selection::name_key(k))))
     }
 
     /// Step hint of the current tool (if the module did not set its own).

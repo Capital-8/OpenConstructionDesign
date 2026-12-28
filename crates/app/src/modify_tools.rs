@@ -921,7 +921,7 @@ impl ModTool {
             let n = if matches!(s, Sel::Panel(..)) {
                 crate::tr("elem.panel", &[])
             } else {
-                crate::tr(&format!("selcat.{}", selection::category(ed, s)), &[])
+                crate::tr(&selection::name_key(selection::category(ed, s)), &[])
             };
             if !names.contains(&n) {
                 names.push(n);
