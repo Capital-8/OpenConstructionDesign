@@ -1,6 +1,4 @@
 {
- "view.zoom_in": "zoom-in",
- "view.zoom_out": "zoom-out",
  "mod.asm_select": "asm-select",
  "mod.asm_exclude": "asm-exclude",
  "mod.asm_restore": "asm-restore",
