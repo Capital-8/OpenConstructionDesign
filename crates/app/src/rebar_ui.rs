@@ -594,6 +594,7 @@ pub fn register(app: &mut EditorApp) {
     crate::rebar_host_ui::register(app);
     app.register_command("str.rebar", |a| {
         crate::rebar_host_ui::cancel();
+        crate::comp_host_ui::cancel();
         let hs = hosts(a);
         UI.with(|s| {
             let s = &mut *s.borrow_mut();

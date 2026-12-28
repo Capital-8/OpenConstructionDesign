@@ -1252,11 +1252,9 @@ fn over_roof(db: &Connection, roofs: &mut Roofs, s: &CompSpec, old: Option<&Comp
     }
 }
 
-/// Instance check: the host suits the family and exists, the body can be built.
-/// Returns the level (the host's, if any) and the value text.
-fn check(db: &Connection, cache: &mut Cache, s: &CompSpec) -> Result<(i64, String), Error> {
-    let (f, tv) = cache.ctype(db, s.ctype)?;
-    let ok = match (f.hosting, s.host) {
+/// Whether a family made for `h` can stand on `host`.
+pub(crate) fn takes(h: Hosting, host: CompHost) -> bool {
+    match (h, host) {
         (Hosting::Wall, CompHost::Wall(_)) => true,
         (Hosting::Wall, _) => false,
         (Hosting::Floor, CompHost::Floor(_) | CompHost::None) => true,
@@ -1265,8 +1263,14 @@ fn check(db: &Connection, cache: &mut Cache, s: &CompSpec) -> Result<(i64, Strin
         (Hosting::None | Hosting::Floor, CompHost::Roof { .. }) => true,
         (Hosting::None, CompHost::None) => true,
         _ => false,
-    };
-    if !ok {
+    }
+}
+
+/// Instance check: the host suits the family and exists, the body can be built.
+/// Returns the level (the host's, if any) and the value text.
+fn check(db: &Connection, cache: &mut Cache, s: &CompSpec) -> Result<(i64, String), Error> {
+    let (f, tv) = cache.ctype(db, s.ctype)?;
+    if !takes(f.hosting, s.host) {
         return invalid(format!(
             "component: family {} is {}-hosted, got {:?}",
             f.name,
@@ -1330,7 +1334,7 @@ pub(crate) fn insert(db: &Connection, s: &CompSpec, level: i64, vals: &str) -> R
     write(db, s, level, vals, None)
 }
 
-fn host_level(db: &Connection, table: &str, id: i64) -> Result<i64, Error> {
+pub(crate) fn host_level(db: &Connection, table: &str, id: i64) -> Result<i64, Error> {
     db.query_row(
         &format!("SELECT level FROM {table} WHERE id=?1"),
         [id],
