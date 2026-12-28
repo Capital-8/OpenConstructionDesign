@@ -43,6 +43,15 @@ fn size(bx: &[[f64; 3]; 2]) -> J {
     json!([mm(bx[1][0] - bx[0][0]), mm(bx[1][1] - bx[0][1]), mm(bx[1][2] - bx[0][2])])
 }
 
+/// One copy's size; copies that differ say the least and the most.
+fn one_copy(p: &PartFact) -> J {
+    if (0..3).all(|k| p.most[k] - p.one[k] < 1e-4) {
+        json!(p.one.map(mm))
+    } else {
+        json!({"least": p.one.map(mm), "most": p.most.map(mm)})
+    }
+}
+
 fn litres(v: f64) -> J {
     fmt::qty(v * 1e3)
 }
@@ -71,13 +80,13 @@ pub fn to_json(f: &Facts, keep: u8) -> J {
     }
     let Some(first) = f.types.iter().find(|t| t.broken.is_none()) else { return o };
     if keep == 0 {
-        let one = first.parts.iter().take(PARTS_LISTED).map(|p| (fmt::text(&p.name), json!(p.one.map(mm))));
+        let one = first.parts.iter().take(PARTS_LISTED).map(|p| (fmt::text(&p.name), one_copy(p)));
         o["part_sizes"] = J::Object(one.collect());
         return o;
     }
     let row = |p: &PartFact| {
         let [a, b] = p.bx;
-        json!([fmt::text(&p.name), p.copies, p.one.map(mm), mm(a[0]), mm(b[0]), mm(a[1]), mm(b[1]), mm(a[2]), mm(b[2]), litres(p.volume)])
+        json!([fmt::text(&p.name), p.copies, one_copy(p), mm(a[0]), mm(b[0]), mm(a[1]), mm(b[1]), mm(a[2]), mm(b[2]), litres(p.volume)])
     };
     o["parts"] = json!({
         "type": fmt::text(&first.name),
@@ -216,7 +225,12 @@ fn joints(f: &Family) -> Option<J> {
 fn add_in(c: &Core, name: &str, done: &mut Done, measure: Duration, picture: Duration, expect: Option<&J>) {
     let m = &c.ed.model;
     let Some(f) = m.family_id(name).ok().flatten().and_then(|id| m.family(id).ok()) else { return };
-    let fx = apart(measure, || facts(&f)).0;
+    let mut fx = apart(measure, || facts(&f)).0;
+    // the parts listed are those of the type that gets placed
+    let asked = m.family_id(name).ok().flatten().and_then(|id| m.asked_type(id).ok().flatten());
+    if let Some(i) = asked.and_then(|a| fx.types.iter().position(|t| t.name == a.1)) {
+        fx.types[..=i].rotate_right(1);
+    }
     let shown = apart(measure, || ridges(m, &f)).0.map_or(String::new(), |j| format!(",\"shown\":{j}"));
     let room = c.max_chars.saturating_sub(done.reply.text.chars().count() + shown.chars().count() + SPARE);
     let Some(facts) = (0..=2u8).rev().map(|k| to_json(&fx, k)).find(|j| j.to_string().chars().count() <= room) else { return };

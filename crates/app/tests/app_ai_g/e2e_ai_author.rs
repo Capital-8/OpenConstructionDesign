@@ -289,3 +289,25 @@ fn usual_spellings_of_category_and_host_are_read_and_a_refusal_lists_the_choices
     let o = refused(&mut s, "define_family", json!({"title": "s", "family": by_size}));
     assert!(o.contains("two opposite corners") && o.contains("cx, cy, width, depth"), "{o}");
 }
+
+#[test]
+fn a_size_by_name_below_zero_is_refused_not_flipped() {
+    let mut s = LiveProject::open(None).unwrap();
+    for rect in [
+        json!({"cx": 0, "cy": 0, "width": -400, "depth": 300}),
+        json!({"x": 0, "y": 0, "width": "-400mm", "depth": 300}),
+        json!({"x": 0, "y": 0, "width": "W - 1000mm", "depth": 300}),
+    ] {
+        let fam = family("Below zero", "none", &[("W", "length", "600mm")], json!([{"name": "B", "extrude": {"rect": rect}, "z": [0, 40]}]));
+        let o = refused(&mut s, "define_family", json!({"title": "s", "family": fam}));
+        assert!(o.contains("must be positive") && o.contains("width"), "{rect}: {o}");
+    }
+}
+
+#[test]
+fn copies_of_unequal_size_are_not_told_as_one() {
+    let fam = family("Stepped posts", "none", &[("W", "length", "100mm")], json!([
+        {"name": "Post", "extrude": {"rect": [0, 0, "W", "W"]}, "z": [0, "(i + 1) * W"], "pattern": "each(i, 3) move(i * 2 * W, 0, 0)"}]));
+    let f = facts_of(&mut LiveProject::open(None).unwrap(), fam);
+    assert_eq!(f["parts"]["rows"][0][2], json!({"least": [100, 100, 100], "most": [100, 100, 300]}), "{f}");
+}
