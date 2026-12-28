@@ -464,9 +464,18 @@ fn slow_frames_keep_the_waiting_builds_bounded() {
         assert!(start.elapsed().as_secs() < 300, "not every piece arrived");
         c.cull(vp, (1000, 1000), eye, None);
         c.pump(&rig.device, &rig.queue);
-        // the frame takes long: the threads go on meanwhile
-        std::thread::sleep(std::time::Duration::from_millis(100));
+        // a frame longer than the threads need: they stop at a full shelf, or with nothing left
         let w = c.workers.as_ref().unwrap();
+        let (mut seen, wait) = (u64::MAX, web_time::Instant::now());
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            let runs = w.runs();
+            if runs == seen && (runs == PIECES || w.built().1 >= crate::chunk_build::BUILT_MAX) {
+                break;
+            }
+            seen = runs;
+            assert!(wait.elapsed().as_secs() < 120, "the threads stopped with room on the shelf");
+        }
         one = c.ready.iter().map(Ready::bytes).fold(one, u64::max);
         most = most.max(c.ready.iter().map(Ready::bytes).sum::<u64>() + w.built().1);
     }
