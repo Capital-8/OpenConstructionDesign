@@ -2174,9 +2174,15 @@ fn aci_rgb(i: u8) -> [u8; 3] {
     }
 }
 
+/// Index 7 is black on paper and white on a dark screen: it stands for black, never for white
+/// or a pale tint, which would print as a black area.
 fn nearest_aci(rgb: i32) -> i16 {
     let t = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
+    if t.iter().all(|c| *c < 26) {
+        return 7;
+    }
     (1..=255u8)
+        .filter(|i| *i != 7)
         .min_by_key(|&i| {
             let c = aci_rgb(i);
             (0..3).map(|k| (i32::from(c[k]) - t[k]).pow(2)).sum::<i32>()
@@ -2268,6 +2274,10 @@ mod tests {
         assert_eq!(nearest_aci(0xFF0000), 1);
         assert_eq!(nearest_aci(0x0000FF), 5);
         assert_eq!(nearest_aci(0x808080), 8);
+        assert_eq!(nearest_aci(0x000000), 7);
+        for pale in [0xFFFFFF, 0xF0F0F0, 0xFAF0E6] {
+            assert_eq!(nearest_aci(pale), 255, "{pale:06X} must not print black");
+        }
     }
 
     #[test]

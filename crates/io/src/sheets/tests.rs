@@ -837,3 +837,29 @@ fn a_standard_with_fixed_words_keeps_them_in_every_language() {
     assert_eq!(std_word(Some(&other), "us", "title", "Title"), "Title");
     assert_eq!(std_word(Some(&other), "iso", "title", "Title"), "other");
 }
+
+#[test]
+fn pale_fills_and_hatch_arcs_keep_their_tone_in_dwg_and_a_logo_is_named() {
+    use crate::dxf::Entity;
+    let mut s = with_logo("iso", Some(logo_px(300, 100)));
+    let sq = vec![[10.0, 10.0], [20.0, 10.0], [20.0, 20.0], [10.0, 20.0]];
+    s.marks = vec![
+        (None, Mark::Fill { rings: vec![sq], gray: 240, rgb: Some([250, 240, 230]), layer: DETAIL }),
+        (None, Mark::Arc { c: [15.0, 15.0], r: 3.0, a0: 0.0, a1: 90.0, weight: 0.13, rgb: None, layer: HATCH }),
+    ];
+    let (bytes, _, log) = super::to_dwg(&[("1", "Plan", &s)]).unwrap();
+    assert!(log.iter().any(|l| l.starts_with("logo picture") && l.contains("not written")), "{log:?}");
+    let doc = crate::dwg::read_bytes(&bytes).unwrap();
+    let paper = doc.blocks.iter().find(|b| b.name.eq_ignore_ascii_case("*Paper_Space")).unwrap();
+    let mut seen = (None, None);
+    for e in &paper.entities {
+        match e {
+            Entity::Unknown(r) if r[0].value == "HATCH" => {
+                seen.0 = r.iter().find(|p| p.code == 62).map(|p| p.value.clone());
+            }
+            Entity::Arc(a) => seen.1 = a.common.color,
+            _ => {}
+        }
+    }
+    assert_eq!(seen, (Some("255".into()), Some(HATCH_ACI)), "7 would print the pale fill black");
+}
