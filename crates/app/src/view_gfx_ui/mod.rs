@@ -1059,6 +1059,26 @@ mod tests {
         e.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(4.0, 0.0))]);
     }
 
+    /// Two projects on one thread at the same revision and journal head.
+    #[test]
+    fn another_editor_on_the_thread_neither_gets_nor_takes_the_view_graphics() {
+        let v = ViewKey::ThreeD;
+        let without = |cat: &'static str| {
+            let mut e = ed();
+            assert!(run(&mut e, move |m| m.set_view_category_visible(v, cat, false).map(drop)));
+            e
+        };
+        let (a, mut b) = (without("door"), without("window"));
+        assert_eq!((a.revision, a.model.change_head()), (b.revision, b.model.change_head()));
+        let hides = |e: &Editor, cat: &str| layer(e, v).paint.hidden_cats.iter().any(|c| c == cat);
+        assert!(hides(&a, "door") && !hides(&a, "window"));
+        assert!(hides(&b, "window") && !hides(&b, "door"), "the other project's graphics");
+        let stamp = layer(&a, v).stamp;
+        add_wall(&mut b);
+        layer(&b, v);
+        assert_eq!(layer(&a, v).stamp, stamp, "another editor's frame changed this one's stamp");
+    }
+
     #[test]
     fn toggle_updates_prefs() {
         let mut e = ed();
