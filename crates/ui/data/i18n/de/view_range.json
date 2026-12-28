@@ -4,8 +4,8 @@
  "view_range.cut": "Schnittebene",
  "view_range.bottom": "Unten",
  "view_range.depth": "Ansichtstiefe",
- "view_range.cut.hint": "Höhe der Schnittebene über der Ebene. Elemente, die sie kreuzen, werden geschnitten dargestellt.",
- "view_range.bottom.hint": "Unterkante des Bereichs relativ zur Ebene. Null oder negative Werte sind zulässig.",
+ "view_range.cut.hint": "Höhe der Schnittebene über dem Geschoss. Elemente, die sie kreuzen, werden geschnitten dargestellt.",
+ "view_range.bottom.hint": "Unterkante des Bereichs relativ zum Geschoss. Null oder negative Werte sind zulässig.",
  "view_range.depth.hint": "Wie weit die Ansicht unter die Unterkante blickt. Null oder mehr.",
  "view_range.err.number": "Geben Sie in jedem Feld eine Länge ein",
  "view_range.err.not_finite": "Geben Sie in jedem Feld eine Länge ein",
@@ -13,9 +13,9 @@
  "view_range.err.negative_depth": "Die Ansichtstiefe darf nicht negativ sein",
  "view_range.err.top_below_cut": "Die Oberkante des Bereichs darf nicht unter der Schnittebene liegen",
  "view_range.crop": "Zuschneidebereich",
- "view_range.crop.hint": "Nur was innen liegt, wird gezeigt, auch auf Plänen und im Druck. Zum Ändern den Rahmen im Grundriss ziehen.",
+ "view_range.crop.hint": "Nur was innen liegt, wird gezeigt, auch auf Blättern und im Druck. Zum Ändern den Rahmen im Grundriss ziehen.",
  "view_range.crop.small": "Ein Zuschneidebereich ist mindestens 0,1 m je Seite",
  "view_range.far": "Hintere Begrenzung",
- "view_range.far.hint": "Jenseits der Ansichtstiefe wird nichts gezeichnet, auch auf Plänen und im Druck.",
+ "view_range.far.hint": "Jenseits der Ansichtstiefe wird nichts gezeichnet, auch auf Blättern und im Druck.",
  "view_range.far.err": "Die Ansichtstiefe ist eine Länge über null"
 }

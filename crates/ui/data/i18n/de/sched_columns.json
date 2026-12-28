@@ -89,7 +89,7 @@
  "sched.cat.solids": "Volumenkörper",
  "sched.cat.masses": "Massen",
  "sched.cat.topography": "Topografie",
- "err.rides_along": "Dieses Element bewegt sich mit seinem Träger. Den Träger (Stütze, Wand oder Bauteil) wählen und diesen verschieben.",
+ "err.rides_along": "Dieses Element bewegt sich mit seinem Basisbauteil. Das Basisbauteil (Stütze, Wand oder Bauteil) wählen und dieses verschieben.",
  "e3d.err.plan_only": "Dieses Element liegt nur im Grundriss: Seine Höhe folgt dem Geschoss. Es waagerecht verschieben.",
  "e3d.err.array_count": "Ein Array braucht mindestens zwei Platzierungen.",
  "sched.total": "Summe: {n}",

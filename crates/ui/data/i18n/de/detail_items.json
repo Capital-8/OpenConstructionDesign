@@ -2,7 +2,7 @@
  "cmd.drawing.to_detail": "Zeichnung zu Detail",
  "cmd.drawing.to_detail.desc": "Wandelt die gewählten Zeichnungsobjekte oder die gesamte Zeichnung dieses Geschosses in Detaillinien, Textnotizen und Flächen im Grundriss um. Die Zeichnung bleibt unverändert.",
  "detail_items.st.no_drawing": "Keine Zeichnung auf diesem Geschoss",
- "detail_items.st.nothing": "Nichts umzuwandeln: keine Linien, Bögen, Texte oder Füllungen auf sichtbaren Ebenen",
+ "detail_items.st.nothing": "Nichts umzuwandeln: keine Linien, Bögen, Texte oder Füllungen auf sichtbaren Layern",
  "detail_items.st.done": "Detailobjekte hinzugefügt: Linien {lines}, Texte {texts}, Flächen {regions}",
  "detail_items.st.failed": "Detailobjekte konnten nicht hinzugefügt werden: {e}",
  "detail_items.st.warn": "Detailobjekte hinzugefügt, aber die Ansicht konnte nicht aktualisiert werden (Linien {lines}, Texte {texts}, Flächen {regions}): {e}. Rückgängig entfernt sie.",
