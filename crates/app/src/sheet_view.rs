@@ -888,6 +888,16 @@ fn framing(ed: &Editor, sheet: &SheetDef, v: &ViewportDef) -> Option<[f64; 4]> {
     with_doc_ctx(ed, |ctx| io::building_crop(&ed.model, sheet, v, ctx)).ok().flatten()
 }
 
+/// The scale chosen for the plan, section or elevation itself: it comes onto the sheet with the view.
+pub(crate) fn own_scale(m: &Model, view: ViewRef) -> Option<f64> {
+    let v = match view {
+        ViewRef::Plan { level, .. } => ddc_model::AnnoView::Plan(level),
+        ViewRef::View(id) => ddc_model::AnnoView::Section(id),
+        ViewRef::View3d(_) => return None,
+    };
+    m.own_scale(v).ok().flatten()
+}
+
 /// Largest standard scale at which the view fits the sheet field.
 pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
     let v = ViewportDef {
@@ -924,7 +934,7 @@ pub fn place(
             let scale = if scale > 0.0 {
                 scale
             } else {
-                auto_scale(ed, *view, paper_of(ed, sheet))
+                own_scale(&ed.model, *view).unwrap_or_else(|| auto_scale(ed, *view, paper_of(ed, sheet)))
             };
             let mut v = ViewportDef {
                 sheet,
@@ -3643,6 +3653,19 @@ mod tests {
         p.range = 3;
         p.set = Some(s);
         assert_eq!(p.ids(&ed), vec![b]);
+    }
+
+    #[test]
+    fn a_view_comes_onto_a_sheet_at_its_own_scale() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let sheet = ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap();
+        let view = ViewRef::Plan { level: ed.level, cut: DEFAULT_CUT };
+        assert_eq!(own_scale(&ed.model, view), None, "nobody chose one yet");
+        ed.model.set_anno_scale(ddc_model::AnnoView::Plan(ed.level), 75.0).unwrap();
+        place(&mut ed, sheet, &Payload::View(view, "Plan".into()), (200.0, 150.0), 0.0).unwrap();
+        place(&mut ed, sheet, &Payload::View(view, "Plan".into()), (300.0, 150.0), 20.0).unwrap();
+        let scales: Vec<f64> = ed.model.viewports(sheet).unwrap().iter().map(|v| v.1.scale).collect();
+        assert_eq!(scales, vec![75.0, 20.0], "a scale named at placement still wins");
     }
 
     #[test]

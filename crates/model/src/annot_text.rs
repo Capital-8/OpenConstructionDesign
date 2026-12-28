@@ -1556,16 +1556,8 @@ impl Model {
     /// Annotation scale of a view on screen: the set one, else the sheet's first screen, else 1:100.
     pub fn anno_scale(&self, view: AnnoView) -> Result<f64, Error> {
         self.read_cached("anno_scale", crate::read_cache::word(view.code().0), view.code().1, || {
-            let (k, id) = view.code();
-            let own: Option<f64> = self
-                .db
-                .query_row(
-                    "SELECT scale FROM anno_view_scale WHERE view_kind=?1 AND view_id=?2",
-                    params![k, id],
-                    |r| r.get(0),
-                )
-                .optional()?;
-            if let Some(s) = own {
+            let id = view.code().1;
+            if let Some(s) = self.own_scale(view)? {
                 return Ok(s);
             }
             let sql = match view {
@@ -1579,6 +1571,19 @@ impl Model {
             let placed: Option<f64> = self.db.query_row(sql, [id], |r| r.get(0)).optional()?;
             Ok(placed.unwrap_or(100.0))
         })
+    }
+
+    /// The scale set on the view itself; `None` while nobody chose one.
+    pub fn own_scale(&self, view: AnnoView) -> Result<Option<f64>, Error> {
+        let (k, id) = view.code();
+        Ok(self
+            .db
+            .query_row(
+                "SELECT scale FROM anno_view_scale WHERE view_kind=?1 AND view_id=?2",
+                params![k, id],
+                |r| r.get(0),
+            )
+            .optional()?)
     }
 
     pub fn set_anno_scale(&mut self, view: AnnoView, scale: f64) -> Result<(), Error> {
