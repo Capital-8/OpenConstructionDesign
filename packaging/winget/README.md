@@ -1,7 +1,11 @@
-Winget manifest template (schema 1.6). Not submitted anywhere yet.
+winget (schema 1.28) and Scoop manifests. Not submitted anywhere yet.
 
-Fill the placeholders per release, then validate and submit to microsoft/winget-pkgs:
+Per release, from the release's checksum file (no archive download needed):
 
-    python packaging/winget/render.py 1.7.1 <sha256 of the setup exe> out/
+    gh release download v2.1.3 -p SHA256SUMS.txt
+    python packaging/winget/render.py 2.1.3 SHA256SUMS.txt
 
-The installer is unsigned, so winget shows no publisher trust; users may see a SmartScreen prompt.
+This writes `packaging/winget/<version>/` (for a pull request to microsoft/winget-pkgs) and
+`packaging/scoop/openconstructiondesign.json` (for a Scoop bucket). Check with
+`winget validate` and a Scoop install before submitting. The installer is unsigned, so users may
+see a SmartScreen prompt.
