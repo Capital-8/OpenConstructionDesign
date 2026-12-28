@@ -30,6 +30,27 @@ pub fn close() {
     ACTIVE.with(|a| a.set(None));
 }
 
+/// The same dependent view is open again when this goes: for a level set for a moment only, or
+/// on a copy of the editor.
+pub(crate) struct Keep(Option<(i64, i64)>);
+
+impl Keep {
+    pub(crate) fn new() -> Keep {
+        Keep(ACTIVE.with(Cell::get))
+    }
+}
+
+impl Drop for Keep {
+    fn drop(&mut self) {
+        ACTIVE.with(|a| a.set(self.0));
+    }
+}
+
+/// The open dependent view while the plan is the view on screen.
+pub(crate) fn shown(app: &crate::shell::EditorApp) -> Option<i64> {
+    matches!(crate::view_cmds::view_tabs(app).1, crate::view_cmds::ViewTab::Plan).then(|| active_id(&app.ed)).flatten()
+}
+
 /// The dependent view the plan canvas shows; a move to another level closes it.
 pub fn active(ed: &Editor) -> Option<DependentView> {
     let (level, id) = ACTIVE.with(Cell::get)?;
@@ -138,5 +159,18 @@ mod tests {
         assert_eq!(active_id(&ed), None);
         ed.set_level(first);
         assert_eq!(active_id(&ed), None, "back on the level it is the plan");
+    }
+
+    #[test]
+    fn a_level_set_for_a_moment_leaves_the_dependent_view_open() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (first, up) = (ed.level, ed.model.add_level("Up", 3.0).unwrap());
+        let id = create(&mut ed, first).unwrap();
+        {
+            let _open = Keep::new();
+            ed.set_level(up);
+            ed.set_level(first);
+        }
+        assert_eq!(active_id(&ed), Some(id));
     }
 }
