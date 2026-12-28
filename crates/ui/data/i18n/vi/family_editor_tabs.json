@@ -169,6 +169,7 @@
  "fe.host.no_kind": "Không đặt được “{family}” ở đó: {takes}",
  "fe.host.no_same": "Đã nằm trên vật chủ này",
  "fe.host.no_place": "Vật chủ này không có chỗ cho nó",
+ "fe.host.no_group": "Thành viên nhóm không thể chuyển sang vật chủ ngoài nhóm: hãy rã nhóm trước",
  "fe.drag.determined": "Mặt phẳng {name} được xác định bởi ràng buộc và không thể di chuyển: {list}",
  "fe.drag.planes": "mặt phẳng tham chiếu",
  "fe.drag.hint": "Kéo để đổi {name} hoặc gõ số; phím mũi tên theo bước, Esc quay lại",

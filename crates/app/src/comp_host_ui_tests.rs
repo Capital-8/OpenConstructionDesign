@@ -108,3 +108,45 @@ fn a_host_that_does_not_take_it_says_why_and_the_bar_stays() {
     frame(&mut f.app, Some(egui::Key::Escape));
     assert!(!armed());
 }
+
+#[test]
+fn an_arc_length_dimension_left_behind_is_named_and_undo_attaches_it_again() {
+    use ddc_model::{DimKind, DimRef, DimSpec, OpeningSpec, WallSpec};
+    let mut f = fx();
+    let level = f.app.ed.level;
+    let m = &mut f.app.ed.model;
+    let wall_type = m.add_wall_type("W200", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = |y| WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let walls = m.add_walls_bound(&[wall(20.0), wall(30.0)], &[0.2, 0.0]).unwrap();
+    let hole = OpeningSpec { along: 3.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = m.add_opening(walls[0], &hole).unwrap();
+    let dim = DimSpec {
+        level,
+        kind: DimKind::ArcLength,
+        refs: vec![
+            DimRef::WallEnd { wall: walls[0], face: 0, end: 0 },
+            DimRef::OpeningEdge { opening: door, edge: 0, face: 0 },
+        ],
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 0.5,
+        tier: -1,
+        auto: false,
+    };
+    let d = m.add_dims(&[dim]).unwrap();
+    f.app.ed.reload().unwrap();
+    assert!(detached(&f.app.ed.model).is_empty());
+
+    arm(Sel::Opening(door));
+    pick(&mut f.app, Cat::Wall, walls[1]);
+    frame(&mut f.app, Some(egui::Key::Enter));
+    assert!(!armed());
+    assert_eq!(detached(&f.app.ed.model), d);
+    let said = f.app.ed.status.clone().unwrap();
+    assert!(said.contains(&crate::tr_n("del.k.dim", 1)) && said.contains("Ctrl+Z"), "{said}");
+    f.app.ed.undo();
+    assert!(detached(&f.app.ed.model).is_empty(), "attached again");
+
+    // a change that detaches nothing does not speak of dimensions
+    assert_eq!(done(0), (Severity::Info, tr("fe.host.changed", &[])));
+}

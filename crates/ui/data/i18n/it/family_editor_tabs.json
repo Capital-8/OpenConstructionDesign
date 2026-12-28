@@ -169,6 +169,7 @@
  "fe.host.no_kind": "«{family}» non può stare lì: {takes}",
  "fe.host.no_same": "È già su questo host",
  "fe.host.no_place": "Su questo host non c’è posto per l’elemento",
+ "fe.host.no_group": "I membri di un gruppo non possono passare a un host esterno al gruppo: separare prima il gruppo",
  "fe.drag.determined": "Il piano {name} è determinato dai vincoli e non può spostarsi: {list}",
  "fe.drag.planes": "piani di riferimento",
  "fe.drag.hint": "Trascinare per modificare {name} o digitare un numero; frecce a passi, Esc annulla",

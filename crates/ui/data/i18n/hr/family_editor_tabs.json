@@ -169,6 +169,7 @@
  "fe.host.no_kind": "„{family}“ ne ide tamo: {takes}",
  "fe.host.no_same": "Već je na ovom domaćinu",
  "fe.host.no_place": "Na ovom domaćinu nema mjesta za njega",
+ "fe.host.no_group": "Članovi grupe ne mogu na domaćina izvan grupe: najprije razgrupirajte",
  "fe.drag.determined": "Ravnina {name} određena je ograničenjima i ne može se pomaknuti: {list}",
  "fe.drag.planes": "referentne ravnine",
  "fe.drag.hint": "Povucite za promjenu {name} ili upišite broj; strelice u koracima, Esc vraća",
