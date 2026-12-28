@@ -124,7 +124,7 @@
  "cmd.mgr.types.desc": "Abre os tipos da categoria selecionada: criar, editar e eliminar.",
  "cmd.mgr.params.desc": "Abre os parâmetros de família: adicionar, editar e eliminar.",
  "cmd.mgr.purge.desc": "Encontra tipos e famílias não utilizados e os remove do projeto após confirmação.",
- "cmd.mgr.autosave.desc": "Configura o gravação automática do projeto: ligado/desligado e o intervalo.",
+ "cmd.mgr.autosave.desc": "Configura a gravação automática do projeto: ligada/desligada e o intervalo.",
  "cmd.mgr.warnings.desc": "Abre a lista de avisos do modelo. Clique num aviso para localizar o elemento.",
  "cmd.mgr.links.desc": "Gerencia modelos vinculados: adicionar, recarregar e remover vínculos.",
  "cmd.mgr.import_cad.desc": "Importa um desenho DWG ou DXF para a vista atual. Escolha um ficheiro.",
