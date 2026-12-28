@@ -28,5 +28,5 @@
  "mep.err.no_targets": "Aucun raccord vers lequel tracer.",
  "mep.err.system_kind": "Un système de ce nom a une autre nature.",
  "mep.err.riser_blocked": "La colonne traverse la structure : déplacez-la.",
- "mep.err.no_panel_port": "Le tableau n'a pas de raccord de gaine."
+ "mep.err.no_panel_port": "Le tableau n'a pas de raccord de conduit."
 }

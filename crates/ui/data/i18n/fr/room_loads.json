@@ -4,7 +4,7 @@
  "cmd.mep.room_loads.desc": "Ouvre la fenêtre où les charges de chauffage et de climatisation de chaque pièce sont calculées à partir de ses murs, fenêtres, toiture, sol, air et occupants. Rien n’est calculé ni écrit tant que vous n’appuyez pas sur « Calculer les charges des pièces ».",
  "room_loads.run": "Calculer les charges des pièces",
  "room_loads.run_tip": "Chauffage et climatisation de chaque pièce d'après la géométrie du modèle et ces valeurs de calcul ; une étape d'annulation",
- "room_loads.intro": "Les charges sont calculées à partir des murs, fenêtres et orientation réels de chaque pièce, puis écrites dans les pièces pour que les nomenclatures et repères puissent les afficher.",
+ "room_loads.intro": "Les charges sont calculées à partir des murs, fenêtres et orientation réels de chaque pièce, puis écrites dans les pièces pour que les nomenclatures et étiquettes puissent les afficher.",
  "room_loads.summary": "Pièces : {n}. Chauffage {heat} kW, climatisation {cool} kW.",
  "room_loads.locked": "Pièces verrouillées laissées inchangées : {n}.",
  "room_loads.stale": "Le modèle a changé depuis ce calcul. Recalculez pour les valeurs actuelles.",

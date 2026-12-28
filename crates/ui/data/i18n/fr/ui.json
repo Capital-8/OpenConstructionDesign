@@ -183,7 +183,7 @@
  "warn.kind.overlap": "Murs qui se chevauchent",
  "warn.kind.system": "Système non raccordé",
  "warn.kind.dim_ref": "Cote vers une référence supprimée",
- "warn.kind.duplicate": "Instances en double",
+ "warn.kind.duplicate": "Occurrences en double",
  "warn.kind.stair_level": "L'escalier n'atteint pas le niveau",
  "warn.kind.sketch": "Esquisse invalide",
  "warn.kind.other": "Autre",
