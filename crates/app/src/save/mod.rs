@@ -699,12 +699,19 @@ pub(crate) fn replace_cancel(a: &mut EditorApp) {
     a.save.refusal = None;
 }
 
+/// Esc on a save question: never the one that stops a tool, closes a menu or leaves a field.
+fn card_esc(a: &EditorApp, ctx: &egui::Context, id: &str) -> bool {
+    let tool = a.ed.tool_armed() || a.ed.opening_mode || a.ed.section_tool().is_some();
+    let busy = tool || a.sh.palette.open || a.quick.menu.is_some();
+    crate::ui_kit::card_esc(ctx, egui::Id::new(id), busy)
+}
+
 fn refusal_card(a: &mut EditorApp, ctx: &egui::Context) {
     let Some(r) = a.save.refusal.clone() else {
         return;
     };
     let (mut replace, mut yes, mut save_as) = (false, false, false);
-    let mut no = ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    let mut no = card_esc(a, ctx, "ri2.refusal.esc");
     let th = &a.sh.theme;
     let c = &a.sh.cat;
     let name = r
@@ -962,7 +969,7 @@ fn confirm_card(a: &mut EditorApp, ctx: &egui::Context) {
     let Some(s) = a.save.confirm.clone() else {
         return;
     };
-    let (mut yes, mut no) = (false, ctx.input(|i| i.key_pressed(egui::Key::Escape)));
+    let (mut yes, mut no) = (false, card_esc(a, ctx, "save.confirm.esc"));
     let th = &a.sh.theme;
     let c = &a.sh.cat;
     let name = s

@@ -963,6 +963,24 @@ pub fn free_enter(ctx: &egui::Context) -> bool {
     !held && ctx.input(|i| fresh_key(i, Key::Enter))
 }
 
+/// Esc for a question shown over the canvas that is no window. It answers only if, in the frame
+/// before, no field or button had the focus, no menu was open, no window owned the keys and the
+/// caller was not `busy` (an armed tool): egui drops the focus on Esc before anyone can look.
+pub fn card_esc(ctx: &egui::Context, id: Id, busy: bool) -> bool {
+    let taken = busy
+        || ctx.memory(|m| m.focused().is_some())
+        || egui::Popup::is_any_open(ctx)
+        || key_owner(ctx) != KeyOwner::Canvas;
+    let pass = ctx.cumulative_pass_nr();
+    let before = ctx.data_mut(|d| {
+        let before = d.get_temp::<(u64, bool)>(id);
+        d.insert_temp(id, (pass, taken));
+        before
+    });
+    let free = !taken && before.is_some_and(|(p, t)| !t && p + 1 >= pass);
+    free && ctx.input_mut(|i| take_key(i, Key::Escape))
+}
+
 /// Enter runs the primary only when it is enabled, safe, and nothing else wants the key.
 pub fn enter_runs_primary(
     enter: bool,
@@ -1476,6 +1494,27 @@ mod tests {
             });
         }
         assert_eq!(got, [true, false]);
+    }
+
+    #[test]
+    fn a_card_leaves_esc_to_the_field_or_tool_that_had_it() {
+        for (typing, busy, answers) in [(false, false, true), (true, false, false), (false, true, false)] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            let (mut text, mut got) = (String::new(), false);
+            for frame in 0..3 {
+                let events = if frame == 2 { vec![key_event(Key::Escape, false, Modifiers::NONE)] } else { vec![] };
+                let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                    got |= card_esc(c, Id::new("t.card"), busy);
+                    egui::CentralPanel::default().show(c, |ui| {
+                        let field = ui.text_edit_singleline(&mut text);
+                        if typing && frame < 2 {
+                            field.request_focus();
+                        }
+                    });
+                });
+            }
+            assert_eq!(got, answers, "typing {typing} busy {busy}");
+        }
     }
 
     #[test]
