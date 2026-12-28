@@ -113,7 +113,7 @@ fn nudges(ctx: &egui::Context) -> bool {
 }
 
 /// No field, handle or button outside `canvas` has the keyboard, and no window is in front.
-fn keyboard_free(ctx: &egui::Context, canvas: Option<Id>) -> bool {
+pub(crate) fn keyboard_free(ctx: &egui::Context, canvas: Option<Id>) -> bool {
     crate::ui_kit::canvas_owns_keys(ctx) && ctx.memory(|m| m.focused().is_none_or(|f| Some(f) == canvas))
 }
 
