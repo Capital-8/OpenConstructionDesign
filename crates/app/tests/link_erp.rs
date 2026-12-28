@@ -181,6 +181,30 @@ fn generate_edit_publish_and_the_ai_key_stays_in_memory() {
     no_contract_errors(&erp);
 }
 
+/// Saved while the package was on its way, and the answer got lost: the next send brings the new state.
+#[test]
+fn a_change_saved_during_a_lost_send_is_sent_next() {
+    let base = tmp("during");
+    let erp = MockErp::start();
+    let mut s = erp::open_link(&link(&erp, &base, "new"), &MemoryTokens::new(), &base).unwrap().session;
+    let m = s.work.join("model.ddc");
+    Editor::new_in_memory().unwrap().save_project_as(&m).unwrap();
+    erp.state().lose_reply = true;
+    let r = s.publish_job(&m, None).unwrap().run(&mut |step| {
+        if step == "upload" {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.open_project(&m).unwrap();
+            ed.try_add_level("Roof", 19.5).unwrap();
+            ed.save_project().unwrap();
+        }
+    });
+    assert!(matches!(r, Err(Fail::Queued(_))), "{r:?}");
+    s.published(&r);
+    let r = s.publish_job(&m, None).unwrap().run(&mut |_| {}).expect("the new state goes");
+    assert_eq!((r.number, erp.state().revisions.len()), (2, 2));
+    no_contract_errors(&erp);
+}
+
 #[test]
 fn a_lost_lock_stops_publishing_until_taken_again() {
     let base = tmp("lost");

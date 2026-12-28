@@ -22,6 +22,9 @@ pub struct Queued {
     /// Hash of the project file the package was built from: the same file needs no second package.
     #[serde(default)]
     pub source: Option<String>,
+    /// The ERP got all of it and gave no clear answer: when it does not have it, it is not sent again.
+    #[serde(default)]
+    pub unsure: bool,
 }
 
 /// A queued package the ERP has now.
@@ -106,6 +109,12 @@ pub fn drain(client: &Client, project_id: &str, work: &Path, on: &dyn Fn(u64, u6
                 sent.push(Sent { view, source: q.source, before: true });
                 continue;
             }
+            // the open file is packed anew, so nothing is lost
+            Err(LinkError::NotFound(_)) if q.unsure => {
+                let _ = std::fs::remove_file(dir(work).join(format!("{}.ddcrev", q.revision_id)));
+                forget(work, &q);
+                continue;
+            }
             Ok(_) | Err(LinkError::NotFound(_)) => {}
             Err(LinkError::Network(m)) => return Drained::Offline(sent, m),
             Err(e) => return Drained::Failed(sent, e),
@@ -160,7 +169,7 @@ mod tests {
         for (i, at) in [(1, 30), (2, 10), (3, 20)] {
             let p = w.join(format!("p{i}.ddcrev"));
             std::fs::write(&p, b"pkg").unwrap();
-            enqueue(&w, &p, &Queued { revision_id: format!("r{i}"), parent: None, queued_at: at, source: None }).unwrap();
+            enqueue(&w, &p, &Queued { revision_id: format!("r{i}"), parent: None, queued_at: at, source: None, unsure: false }).unwrap();
             assert!(!p.exists(), "the package moves into the queue");
         }
         std::fs::remove_file(w.join("queue/r3.ddcrev")).unwrap();
@@ -178,7 +187,24 @@ mod tests {
     fn put(w: &Path, pid: &str, rid: &str, parent: Option<&str>, at: i64) {
         let p = w.join(format!("{rid}.tmp"));
         std::fs::write(&p, ddc_link::mock::package(pid, rid, parent, &[])).unwrap();
-        enqueue(w, &p, &Queued { revision_id: rid.into(), parent: parent.map(String::from), queued_at: at, source: None }).unwrap();
+        enqueue(w, &p, &Queued { revision_id: rid.into(), parent: parent.map(String::from), queued_at: at, source: None, unsure: false }).unwrap();
+    }
+
+    #[test]
+    fn a_package_without_a_clear_answer_is_not_sent_again() {
+        let (erp, w) = (ddc_link::mock::MockErp::start(), tmp("unsure"));
+        let l = linked(&erp, &w);
+        let (pid, rid) = (erp.project_id.clone(), new_id(1));
+        put(&w, &pid, &rid, None, 1);
+        let q = Queued { unsure: true, ..list(&w).remove(0) };
+        std::fs::write(w.join(format!("queue/{rid}.json")), serde_json::to_vec(&q).unwrap()).unwrap();
+        assert!(matches!(drain(&l.client, &pid, &w, &|_, _| true), Drained::Clear(s) if s.is_empty()));
+        assert!(list(&w).is_empty() && !w.join(format!("queue/{rid}.ddcrev")).exists());
+        assert!(erp.state().uploads.is_empty(), "the ERP does not have it, and it is not sent");
+    }
+
+    fn new_id(n: u32) -> String {
+        format!("00000000-0000-4000-8000-{n:012}")
     }
 
     #[test]
