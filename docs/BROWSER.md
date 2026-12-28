@@ -44,6 +44,11 @@ If the editor stops on an internal error, the page says so over the picture and 
 `tools/web/stop_test.py PKG` checks all of this, and that edits past the autosave interval do not
 stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
 
+The online demo (`/app/`) opens without a network after one visit: `sw.js`, written by
+`bundle_manifest.py site`, keeps the page, the editor and the sample, and languages and fonts once
+used. Online the page always comes from the server; each file is checked against its SHA-256; an
+open tab is told when a newer version is ready and reloads only on a click.
+
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package
 (SHA-256 of up to 64 MiB) runs in a Web Worker, which reports its progress and takes a stop.
