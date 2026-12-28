@@ -174,13 +174,34 @@ fn bar(ctx: &egui::Context, host: Option<CompHost>, why: Option<&str>) -> Out {
     out
 }
 
+/// Dimensions that lost what they measure.
+fn detached(m: &Model) -> Vec<i64> {
+    let rows = || -> rusqlite::Result<Vec<i64>> {
+        m.sql().prepare("SELECT dim FROM dim_geo WHERE orphan=1")?.query_map([], |r| r.get(0))?.collect()
+    };
+    rows().unwrap_or_default()
+}
+
+/// The status after the change; `lost` dimensions are named as a deletion names them.
+fn done(lost: usize) -> (Severity, String) {
+    let text = tr("fe.host.changed", &[]);
+    if lost == 0 {
+        return (Severity::Info, text);
+    }
+    let list = crate::tr_n("del.k.dim", lost as u64);
+    (Severity::Warning, format!("{text}. {} · Ctrl+Z", tr("del.also", &[("list", &list)])))
+}
+
 /// One undo step; false: refused, nothing changed, the reason is in the status.
 fn act(app: &mut EditorApp, el: Sel, host: CompHost) -> bool {
+    let before = detached(&app.ed.model);
     match app.ed.run_op(OpFn(Arc::new(move |m: &mut Model| rehost(m, el, host)))) {
         Ok(()) => {
             app.ed.selection = vec![el];
             app.view.e3.sel = Target::from_sel(el).into_iter().collect();
-            app.ed.say(Severity::Info, tr("fe.host.changed", &[]));
+            let lost = detached(&app.ed.model).iter().filter(|d| !before.contains(d)).count();
+            let (sev, text) = done(lost);
+            app.ed.say(sev, text);
             true
         }
         Err(e) => {

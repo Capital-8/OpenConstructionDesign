@@ -137,7 +137,7 @@ fn stays_in_group(m: &Model, el: (&str, i64), from: CompHost, to: CompHost) -> R
     let of = |h: CompHost| host_key(h).map_or(Ok(None), |(k, id)| m.group_of(k, id));
     match m.group_of(el.0, el.1)? {
         Some(g) if of(from)? == Some(g) && of(to)? != Some(g) => {
-            Err(Error::Invalid("group members cannot go to a host outside the group: ungroup first".into()))
+            Err(FieldErr::HostGroup.into())
         }
         _ => Ok(()),
     }

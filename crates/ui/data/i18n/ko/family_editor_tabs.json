@@ -169,6 +169,7 @@
  "fe.host.no_kind": "“{family}”은(는) 그곳에 배치할 수 없습니다: {takes}",
  "fe.host.no_same": "이미 이 호스트에 있습니다",
  "fe.host.no_place": "이 호스트에는 놓을 자리가 없습니다",
+ "fe.host.no_group": "그룹 구성원은 그룹 밖의 호스트로 옮길 수 없습니다. 먼저 그룹을 해제하세요",
  "fe.drag.determined": "평면 {name}은(는) 제약으로 고정되어 이동할 수 없습니다: {list}",
  "fe.drag.planes": "참조 평면",
  "fe.drag.hint": "끌어서 {name} 변경 또는 숫자 입력, 화살표 키로 단계 조정, Esc로 되돌리기",

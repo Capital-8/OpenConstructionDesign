@@ -308,7 +308,8 @@ fn a_window_of_a_group_stays_with_the_walls_of_the_group() {
     let (o, c) = s.m.add_opening_component(s.a, t, 3.0, Swing::default()).unwrap();
     s.m.group_create("G", &[("wall", s.a), ("opening", o), ("comp", c)]).unwrap();
     let before = s.m.content_hash().unwrap();
-    assert!(s.m.rehost_opening_refusal(o, s.b).is_some());
+    let why = s.m.rehost_opening_refusal(o, s.b);
+    assert!(matches!(why, Some(Error::Field(FieldErr::HostGroup))), "{why:?}");
     assert!(s.m.rehost_opening(o, s.b, None).is_err());
     assert_eq!(s.m.content_hash().unwrap(), before);
 }

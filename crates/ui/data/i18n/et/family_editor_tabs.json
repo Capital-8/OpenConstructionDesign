@@ -169,6 +169,7 @@
  "fe.host.no_kind": "„{family}“ ei sobi sinna: {takes}",
  "fe.host.no_same": "See on juba sellel alusel",
  "fe.host.no_place": "Sellel alusel pole selle jaoks kohta",
+ "fe.host.no_group": "Rühma liikmeid ei saa viia rühmast väljas olevale alusele: lõhkuge rühm enne",
  "fe.drag.determined": "Tasand {name} on piirangutega määratud ega saa liikuda: {list}",
  "fe.drag.planes": "võrdlustasandid",
  "fe.drag.hint": "Lohistage, et muuta {name}, või tippige arv; nooleklahvid sammuvad, Esc taastab",

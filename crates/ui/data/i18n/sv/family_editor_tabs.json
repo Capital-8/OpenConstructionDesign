@@ -169,6 +169,7 @@
  "fe.host.no_kind": "”{family}” kan inte placeras där: {takes}",
  "fe.host.no_same": "Den sitter redan på den här värden",
  "fe.host.no_place": "Det finns ingen plats för den på den här värden",
+ "fe.host.no_group": "Gruppmedlemmar kan inte flyttas till en värd utanför gruppen: dela upp gruppen först",
  "fe.drag.determined": "Plan {name} är fastställd av villkor och kan inte flyttas: {list}",
  "fe.drag.planes": "referensplan",
  "fe.drag.hint": "Dra för att ändra {name} eller skriv ett tal; piltangenter i steg, Esc återgår",

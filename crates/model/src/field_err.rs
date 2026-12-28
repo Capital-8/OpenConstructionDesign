@@ -47,6 +47,8 @@ pub enum FieldErr {
     HostSame,
     /// The host has no place an element could stand on.
     HostPlace,
+    /// A group member would leave the host it has in its group.
+    HostGroup,
 }
 
 impl FieldErr {
@@ -69,6 +71,7 @@ impl FieldErr {
             FieldErr::HostKind { .. } => "fe.host.no_kind",
             FieldErr::HostSame => "fe.host.no_same",
             FieldErr::HostPlace => "fe.host.no_place",
+            FieldErr::HostGroup => "fe.host.no_group",
         }
     }
 
@@ -129,6 +132,7 @@ impl std::fmt::Display for FieldErr {
             }
             FieldErr::HostSame => f.write_str("it stands on this host already; move_elements moves it there"),
             FieldErr::HostPlace => f.write_str("this host has no place for it; nothing was changed"),
+            FieldErr::HostGroup => f.write_str("group members cannot go to a host outside the group: ungroup first"),
             FieldErr::InsideOut { form, from, to } => write!(
                 f,
                 "invalid: component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Keep the values named so that this extent stays on the side of zero it was"

@@ -169,6 +169,7 @@
  "fe.host.no_kind": "„{family}“ passt dort nicht hin: {takes}",
  "fe.host.no_same": "Es sitzt schon an diesem Bauteil",
  "fe.host.no_place": "An diesem Bauteil ist kein Platz dafür",
+ "fe.host.no_group": "Gruppenmitglieder können nicht an ein Bauteil außerhalb der Gruppe: zuerst die Gruppe auflösen",
  "fe.drag.determined": "Ebene {name} ist durch Zwangsbedingungen bestimmt und kann nicht bewegt werden: {list}",
  "fe.drag.planes": "Referenzebenen",
  "fe.drag.hint": "Ziehen ändert {name}, oder eine Zahl tippen; Pfeiltasten in Schritten, Esc kehrt zurück",
