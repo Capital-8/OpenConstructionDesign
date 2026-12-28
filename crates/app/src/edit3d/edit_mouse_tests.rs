@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Drawing and changing in the 3D view by pointer and keys alone: what is written stands where
+//! the cursor was, whatever lies behind it.
+
+use super::*;
+
+impl Rig {
+    fn flat_look(&mut self) {
+        self.a.view.camera.pitch = 0.45;
+        self.settle();
+    }
+
+    fn drag(&mut self, from: Pos2, to: Pos2) {
+        self.frame(vec![Event::PointerMoved(from)]);
+        self.mouse(from, true);
+        for k in 1..=8 {
+            self.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 8.0))]);
+        }
+        self.mouse(to, false);
+        self.settle();
+    }
+
+    /// A click past the double-click time of the last one.
+    fn lone_click(&mut self, p: [f64; 3]) {
+        for _ in 0..30 {
+            self.frame(vec![]);
+        }
+        self.click(p);
+    }
+
+    fn slab(&mut self, offset: f64) {
+        let level = self.a.ed.level;
+        let m = &mut self.a.ed.model;
+        let slab_type = m.default_slab_type().unwrap().0;
+        let outer = vec![(-6.0, -6.0), (10.0, -6.0), (10.0, 10.0), (-6.0, 10.0)];
+        m.add_slab(&SlabSpec { level, slab_type, offset, outer, holes: vec![] }).unwrap();
+        self.a.ed.reload().unwrap();
+        self.settle();
+    }
+
+    fn raised(&mut self, z: f32, tool: Tool) {
+        let (level, elev) = (self.a.ed.level, self.a.ed.scene_elevation());
+        let e = &mut self.a.view.e3;
+        (e.plane, e.plane_user, e.plane_elev) = (WorkPlane::level(level, z), true, elev);
+        e.set_tool(tool);
+        self.settle();
+    }
+
+    fn ctrl_z(&mut self) {
+        let modifiers = egui::Modifiers::COMMAND;
+        self.frame(vec![Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers }]);
+        self.settle();
+    }
+
+    fn half(&self) -> f64 {
+        self.a.ed.current_type().unwrap().thickness() / 2.0
+    }
+}
+
+fn near(a: f64, b: f64, tol: f64) -> bool {
+    (a - b).abs() <= tol
+}
+
+#[test]
+fn the_height_arrow_follows_the_cursor_over_a_floor_behind_it() {
+    for floor in [false, true] {
+        let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+        if floor {
+            r.slab(0.0);
+        }
+        r.flat_look();
+        r.a.view.e3.gizmo = false;
+        let w = r.walls()[0];
+        r.pick(Target::new(Cat::Wall, w));
+        let h = r.a.ed.walls[0].height;
+        let (from, to) = (r.screen([2.0, 0.0, h]), r.screen([2.0, 0.0, h + 1.0]));
+        r.drag(from, to);
+        let s = &r.a.ed.walls[0];
+        assert!(near(s.height, h + 1.0, 0.11), "floor {floor}: {} for {}, {}", s.height, h + 1.0, r.status());
+        assert!(near(s.a.x, 0.0, 1e-6) && near(s.b.x, 4.0, 1e-6), "the wall stays in plan");
+    }
+}
+
+#[test]
+fn the_up_arrow_of_the_gizmo_lifts_by_the_path_of_the_cursor() {
+    let mut r = Rig::new(&[]);
+    r.slab(0.0);
+    let c = r.column((2.0, 2.0));
+    r.flat_look();
+    r.a.view.e3.gizmo = true;
+    r.pick(Target::new(Cat::Column, c));
+    let o = {
+        let e = &r.a.view.e3;
+        e.gizmo_origin(e.bodies.as_ref().expect("bodies")).expect("a gizmo")
+    };
+    let rect = r.a.view.e3.rect.unwrap();
+    let tip = gizmo::Shape::new(&Cam::new(&r.a.view.camera, rect), o).axis_end(2);
+    let z = f64::from(o.z + (tip.z - o.z) * 0.8);
+    let at = |z: f64| [f64::from(o.x), f64::from(o.y), z];
+    let (from, to) = (r.screen(at(z)), r.screen(at(z + 1.0)));
+    r.drag(from, to);
+    let s = r.a.ed.model.column(c).unwrap();
+    assert!(near(s.base_offset, 1.0, 0.11) && near(s.top_offset, 4.0, 0.11), "{} {} {}", s.base_offset, s.top_offset, r.status());
+    assert_eq!(s.at, (2.0, 2.0), "straight up");
+}
+
+/// A wall started on the top corner of another wall starts on that wall, not metres behind it.
+#[test]
+fn a_wall_started_on_a_wall_corner_seen_in_3d_starts_there() {
+    for tool in ["arch.wall", "e3d.wall"] {
+        let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+        r.flat_look();
+        let (h, t) = (r.a.ed.walls[0].height, r.half());
+        assert!(r.a.run(tool));
+        r.settle();
+        r.lone_click([4.0, -t, h]);
+        r.lone_click([4.0, -4.0, 0.0]);
+        r.key(Key::Escape);
+        let w = r.a.ed.walls.last().unwrap();
+        assert_eq!(r.a.ed.walls.len(), 2, "{tool}: {}", r.status());
+        let start = if w.a.y > w.b.y { w.a } else { w.b };
+        assert!(near(start.x, 4.0, t + 1e-3) && near(start.y, 0.0, t + 1e-3), "{tool}: starts at {start:?}");
+    }
+}
+
+#[test]
+fn moving_by_a_far_corner_lands_on_that_corner() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((0.0, 4.0), (4.0, 4.0))]);
+    r.flat_look();
+    let (h, t) = (r.a.ed.walls[0].height, r.half());
+    let c = r.column((1.0, -3.0));
+    r.a.ed.selection = vec![column_sel(c)];
+    r.settle();
+    assert!(crate::interact::sessions::modify::start(&mut r.a.ed, crate::modify_tools::Op::Move));
+    r.settle();
+    // from the top corner of one wall to that of the other: 4 m along y
+    r.lone_click([4.0, -t, h]);
+    r.lone_click([4.0, 4.0 - t, h]);
+    let at = r.a.ed.model.column(c).unwrap().at;
+    assert!(near(at.0, 1.0, 0.02) && near(at.1, 1.0, 0.02), "{at:?} {}", r.status());
+}
+
+#[test]
+fn a_point_on_a_raised_plane_is_under_the_cursor_with_a_floor_behind() {
+    let mut r = Rig::new(&[]);
+    r.slab(0.0);
+    r.flat_look();
+    r.raised(3.0, Tool::Create(create::Kind::Column));
+    r.lone_click([2.0, 1.0, 3.0]);
+    let id: i64 = r.a.ed.model.sql().query_row("SELECT max(id) FROM col", [], |q| q.get(0)).expect("a column");
+    let s = r.a.ed.model.column(id).unwrap();
+    assert!(near(s.at.0, 2.0, 0.06) && near(s.at.1, 1.0, 0.06), "{:?}", s.at);
+}
+
+#[test]
+fn a_column_is_the_same_element_on_the_level_and_on_a_raised_plane() {
+    let mut r = Rig::new(&[]);
+    assert!(r.a.run("e3d.column"));
+    r.settle();
+    r.lone_click([0.0, 0.0, 0.0]);
+    r.key(Key::Escape);
+    r.key(Key::Escape);
+    r.raised(1.0, Tool::Create(create::Kind::Column));
+    r.lone_click([3.0, 3.0, 1.0]);
+    let ids: Vec<i64> = {
+        let m = &r.a.ed.model;
+        let mut st = m.sql().prepare("SELECT id FROM col ORDER BY id").unwrap();
+        let v = st.query_map([], |q| q.get(0)).unwrap().flatten().collect();
+        v
+    };
+    let c: Vec<_> = ids.iter().map(|i| r.a.ed.model.column(*i).unwrap()).collect();
+    assert_eq!(c.len(), 2, "{}", r.status());
+    assert_eq!((c[0].member_type, c[0].structural), (c[1].member_type, c[1].structural));
+}
+
+#[test]
+fn points_of_a_raised_floor_are_taken_back_one_by_one() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    r.raised(1.0, Tool::Create(create::Kind::Floor));
+    let n = |r: &Rig| r.a.view.e3.create.as_ref().map_or(0, |c| c.pts.len());
+    for p in [[0.0, 1.0, 1.0], [4.0, 1.0, 1.0], [4.0, 3.0, 1.0], [2.0, 3.0, 1.0]] {
+        r.lone_click(p);
+    }
+    assert_eq!(n(&r), 4);
+    r.key(Key::Backspace);
+    assert_eq!(n(&r), 3, "Backspace takes one point");
+    let undo = r.a.ed.undo_len();
+    r.ctrl_z();
+    assert_eq!((n(&r), r.a.ed.undo_len()), (2, undo), "Ctrl+Z takes one point and no step of the model");
+    r.lone_click([4.0, 3.0, 1.0]);
+    let at = r.screen([1.0, 3.0, 1.0]);
+    assert!(!r.right_click_opens_menu(at), "the right button closed the outline and nothing else");
+    assert_eq!(r.count("slab"), 1, "{}", r.status());
+}
+
+#[test]
+fn trim_reads_both_walls_at_the_height_they_are_clicked() {
+    let mut r = Rig::new(&[((0.0, 0.0), (3.0, 0.0)), ((4.0, -1.0), (4.0, -5.0))]);
+    r.flat_look();
+    let (h, t) = (r.a.ed.walls[0].height, r.half());
+    r.a.ed.selection.clear();
+    assert!(crate::interact::sessions::modify::start(&mut r.a.ed, crate::modify_tools::Op::Trim));
+    r.settle();
+    r.lone_click([1.5, -t, 0.3]);
+    r.lone_click([4.0, -3.0, h]);
+    let (a, b) = (&r.a.ed.walls[0], &r.a.ed.walls[1]);
+    let ends = [a.a, a.b, b.a, b.b];
+    assert_eq!(ends.iter().filter(|p| near(p.x, 4.0, 1e-3) && near(p.y, 0.0, 1e-3)).count(), 2, "{ends:?} {}", r.status());
+}
+
+/// Every drawing command of the ribbon, pressed in 3D and clicked through: it writes something or
+/// says why not, and never leaves the click without an answer.
+#[test]
+fn every_drawing_command_answers_in_3d() {
+    let tools = [
+        "arch.wall", "arch.wall_room", "arch.curtain_wall", "arch.door", "arch.window", "arch.opening", "arch.room", "arch.room_sep",
+        "arch.column", "arch.floor", "arch.ceiling", "arch.roof", "arch.stair", "arch.ramp", "arch.railing", "arch.shaft", "arch.component",
+        "arch.grid", "arch.refplane", "arch.solid_extrusion", "str.column", "str.beam", "str.slab", "str.footing", "str.strip_footing",
+        "str.raft", "str.brace", "str.truss", "str.beam_system", "e3d.wall", "e3d.floor", "e3d.column", "e3d.beam", "e3d.roof",
+        "e3d.duct", "e3d.pipe", "e3d.tray",
+    ];
+    let mut silent = vec![];
+    for tool in tools {
+        let mut r = Rig::new(&BOX);
+        r.a.ed.status = None;
+        if !r.a.run(tool) {
+            silent.push(format!("{tool}: not run"));
+            continue;
+        }
+        r.settle();
+        let (pushes, said) = (r.a.ed.pushes, r.a.ed.status_seq);
+        for p in [[1.0, 1.0, 0.0], [3.0, 1.0, 0.0], [3.0, 3.0, 0.0], [1.0, 3.0, 0.0]] {
+            r.lone_click(p);
+        }
+        r.key(Key::Enter);
+        let wrote = r.a.ed.pushes != pushes;
+        if !wrote && r.a.ed.status_seq == said {
+            silent.push(format!("{tool}: nothing written, 3D {}, {:?}", r.a.view3d, r.a.ed.status));
+        }
+    }
+    assert!(silent.is_empty(), "{silent:#?}");
+}
+
+#[test]
+fn a_door_goes_into_the_curved_wall_clicked_in_3d() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = r.walls()[0];
+    r.a.ed.model.set_wall_bulge(w, 0.3).unwrap();
+    r.a.ed.reload().unwrap();
+    r.flat_look();
+    let e = r.a.view.e3.bodies.as_ref().and_then(|b| b.of(Target::new(Cat::Wall, w)).map(|i| b.list[i].aabb)).expect("the wall body");
+    // the crown of the arc, on the side it bows to
+    let y = if e.max.y > -e.min.y { e.max.y } else { e.min.y };
+    assert!(r.a.run("arch.door"));
+    r.settle();
+    r.lone_click([2.0, f64::from(y), 2.9]);
+    assert_eq!(r.count("opening"), 1, "{}", r.status());
+}
+
+/// The same clicks give the same rows in the plan and in 3D.
+#[test]
+fn a_chain_drawn_in_3d_is_the_chain_drawn_in_the_plan() {
+    let pts = [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (1.0, 3.0)];
+    let rows = |r: &Rig| -> Vec<[f64; 4]> { r.a.ed.walls.iter().map(|w| [w.a.x, w.a.y, w.b.x, w.b.y]).collect() };
+    let mut d3 = Rig::new(&[]);
+    assert!(d3.a.run("arch.wall"));
+    d3.settle();
+    for (x, y) in pts {
+        d3.lone_click([x, y, 0.0]);
+    }
+    d3.key(Key::Escape);
+    let mut plan = Rig::new(&[]);
+    assert!(plan.a.run("arch.wall"));
+    for (x, y) in pts {
+        plan.a.ed.handle(crate::wall_tool::Event::Click(v2(x, y)));
+    }
+    plan.a.ed.handle(crate::wall_tool::Event::Key(crate::wall_tool::Key::Escape));
+    let (a, b) = (rows(&d3), rows(&plan));
+    assert_eq!(a.len(), 3, "{}", d3.status());
+    assert!(a.len() == b.len() && a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| near(*x, *y, 0.02)), "{a:?} {b:?}");
+}
