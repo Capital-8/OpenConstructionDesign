@@ -51,6 +51,27 @@ fn another_component_put_into_an_opening_stays_there() {
 }
 
 #[test]
+fn a_deleted_fill_with_no_base_comes_back_in_its_opening() {
+    let mut p = Model::open(":memory:").unwrap();
+    let level = p.add_level("L1", 0.0).unwrap();
+    let wall_type = p.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = p
+        .add_wall(&WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+        .unwrap();
+    let family = p.load_family(&window(WindowKind::Fixed)).unwrap();
+    let ctype = p.comp_types(family).unwrap()[0].0;
+    p.add_opening_component(wall, ctype, 2.0, Swing::default()).unwrap();
+    let file = export_ifc(&p).unwrap();
+
+    let mut m = Model::open(":memory:").unwrap();
+    read(&mut m, &file);
+    m.sql().execute_batch("DELETE FROM opening_comp; DELETE FROM comp; DELETE FROM src_base WHERE kind='comp';").unwrap();
+    read(&mut m, &file);
+    let linked: i64 = one(&m, "SELECT COUNT(*) FROM opening_comp l JOIN comp c ON c.id=l.comp");
+    assert_eq!(linked, 1);
+}
+
+#[test]
 fn a_port_moved_or_disconnected_here_stays_so() {
     let mut p = Model::open(":memory:").unwrap();
     let level = p.add_level("L1", 0.0).unwrap();
