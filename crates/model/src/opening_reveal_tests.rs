@@ -298,6 +298,49 @@ fn a_door_on_the_floor_has_no_overlap_below() {
 }
 
 #[test]
+fn a_plain_door_or_window_is_dragged_with_its_whole_frame() {
+    let (mut m, _, _, w, o) = one();
+    let d = OpeningSpec { along: 5.0, width: 1.0, sill: 0.0, height: 2.0, kind: "door".into() };
+    let d = m.add_opening(w, &d).unwrap();
+    // half the wall 0.1675 less half the frame: 80 mm window, 100 mm door
+    for (id, want) in [(o, 0.1275), (d, 0.1175)] {
+        let (r, at) = m.opening_reveal_at(id, 9.0).unwrap();
+        assert!((at - want).abs() < 1e-9 && (r.offset - want).abs() < 1e-9, "{r:?}");
+        m.set_opening_reveal(id, Some(&r)).unwrap();
+        assert!((y(&m, id) - want).abs() < 1e-9, "{}", y(&m, id));
+    }
+}
+
+#[test]
+fn a_frame_deeper_than_the_wall_stands_in_its_middle() {
+    for i in 0..1000 {
+        let (offset0, t) = (-0.0137 * i as f64, 0.01 + 0.00007 * i as f64);
+        let at = super::kept_in(9.0, offset0, &[t], 0.1);
+        let half = 0.1f64.min(t) / 2.0;
+        assert!((at - (offset0 + t - half)).abs() < 1e-9, "{i}: {at}");
+    }
+}
+
+#[test]
+fn the_walls_of_a_level_read_together_are_the_same() {
+    let (mut m, lv, wt, w, o) = one();
+    let w2 = wall(&mut m, lv, wt, (0.0, 5.0), (8.0, 5.0));
+    let o2 = window(&mut m, w2, 4.0);
+    for o in [o, o2] {
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.04)))).unwrap();
+    }
+    let all = m.reveal_wall_parts(lv).unwrap();
+    assert_eq!(all.len(), 2);
+    for w in [w, w2] {
+        let mut v = vec![0.0; LAYERS.len()];
+        for (k, b) in all[&w].as_ref().unwrap() {
+            v[*k as usize] += b.to_mesh().volume();
+        }
+        near(&v, &body(&m, w), "together");
+    }
+}
+
+#[test]
 fn an_earlier_file_gets_an_empty_column() {
     let db = rusqlite::Connection::open_in_memory().unwrap();
     db.execute_batch("CREATE TABLE opening(id INTEGER PRIMARY KEY); INSERT INTO opening VALUES (1)").unwrap();

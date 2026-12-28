@@ -1007,7 +1007,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         let rebated: BTreeMap<i64, ddc_model::RevealBoxes> = if placed.is_empty() {
             BTreeMap::new()
         } else {
-            model.level_reveal_boxes(lid).map_err(|e| e.to_string())?.into_iter().map(|b| (b.1, b.2)).collect()
+            model.level_reveal_boxes(*lid).map_err(|e| e.to_string())?.into_iter().map(|b| (b.1, b.2)).collect()
         };
         // the pieces between three or more walls, each with the layer it belongs to
         let mut joints: Vec<Vec<(usize, &Vec<V2>)>> = vec![vec![]; walls.len()];
