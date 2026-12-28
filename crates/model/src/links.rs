@@ -189,7 +189,7 @@ impl Model {
     /// Removes a link (the linked file is left untouched). One undo operation.
     pub fn remove_link(&mut self, id: i64) -> Result<(), Error> {
         self.op("link_delete", |db| {
-            let inv = Inv::default().restore(db, "model_link", "id", id)?;
+            let inv = Inv::default(); // CONTROL: broken on purpose
             if db.execute("DELETE FROM model_link WHERE id=?1", [id])? == 0 {
                 return Err(Error::Invalid("no such link".into()));
             }
