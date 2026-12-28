@@ -99,7 +99,7 @@
  "ai.tool.ids_to_issues": "IDSの課題を作成中",
  "ai.tool.requirements_report": "要件レポートを準備中",
  "ai.tool.create_drawing_set": "図面セットを準備中",
- "ai.tool.stamp_template": "図面枠を準備中",
+ "ai.tool.stamp_template": "表題欄を準備中",
  "ai.tool.deliver_project": "納品を準備中",
  "ai.tool.place_fixtures": "器具を配置中",
  "ai.tool.route_mep": "設備配管を経路設定中",
@@ -160,6 +160,6 @@
  "ai.tool.convert_coordinates": "座標を変換",
  "ai.tool.set_loads": "荷重を設定中",
  "ai.tool.list_loads": "荷重を読み取り中",
-  "ai.tool.list_clashes": "干渉グループを読み込み中",
-  "ai.tool.review_clashes": "干渉レビューを準備中"
+ "ai.tool.list_clashes": "干渉グループを読み込み中",
+ "ai.tool.review_clashes": "干渉レビューを準備中"
 }
