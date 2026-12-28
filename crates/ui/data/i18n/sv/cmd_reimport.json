@@ -3,6 +3,8 @@
  "cmd.file.import_again.desc": "Bygg ett nytt projekt från källfilen i det skick den har nu.",
  "cmd.file.open_kept": "Öppna sparad import",
  "cmd.file.open_kept.desc": "Öppna den färdiga importen som sparades när dialogen om osparade ändringar avbröts.",
+ "cmd.file.review_kept": "Granska behållna versioner",
+ "cmd.file.review_kept.desc": "Visa versionerna som lades undan före sparning och ta bort dem du inte längre behöver.",
  "cmd.file.show_kept": "Visa den behållna versionen",
  "cmd.file.show_kept.desc": "Visa i dess mapp versionen som ett annat program hade skrivit, behållen före en sparning."
 }

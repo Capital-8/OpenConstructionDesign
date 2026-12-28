@@ -60,5 +60,18 @@
  "project.repair.also": "Supprimé avec eux : {list}.",
  "project.repair.checking": "Recherche des nombres endommagés…",
  "project.repair.unchecked": "Les nombres contenus dans des champs JSON ou texte et les champs facultatifs vides ne sont pas vérifiés.",
- "project.outside_kept": "Un autre programme a modifié le fichier de projet. Cette version est conservée sous le nom {name}."
+ "project.outside_kept": "Un autre programme a modifié le fichier de projet. Cette version est conservée sous le nom {name}.",
+ "project.locked_other.body": "« {name} » est ouvert sur l'ordinateur « {host} ». Vous pouvez l'ouvrir en lecture seule et enregistrer vos modifications sous un autre nom.",
+ "project.locked_other.save": "« {name} » est ouvert sur l'ordinateur « {host} », il ne peut donc pas être écrit. Fermez-le là-bas ou choisissez un autre nom.",
+ "project.locked_other.hint": "Si cet ordinateur a été éteint ou si le programme s'y est arrêté de façon inattendue, vous pouvez reprendre le fichier.",
+ "project.btn.take_over": "Reprendre",
+ "project.take_over.title": "Reprendre le fichier ?",
+ "project.take_over.body": "Quelqu'un travaille-t-il encore sur « {name} » sur l'ordinateur « {host} » ? Demandez d'abord : après la reprise, ses modifications et les vôtres peuvent se retrouver dans des versions séparées.",
+ "project.take_over.failed": "Impossible de reprendre « {name} » : le fichier est encore utilisé ou son dossier n'est pas accessible en écriture. Rien n'a été modifié.",
+ "project.kept_many": "Versions conservées de ce projet : {n}, {size}. Elles restent jusqu'à ce que vous les supprimiez.",
+ "project.kept_review.body": "Ces versions ont été écrites par quelqu'un d'autre et mises de côté avant un enregistrement. Aucune n'est supprimée sans que vous la choisissiez ici.",
+ "project.kept_review.remove": "Supprimer la sélection",
+ "project.kept_review.sure": "Supprimer définitivement les versions sélectionnées ? Sélection : {n}. Cliquez de nouveau sur le bouton.",
+ "project.kept_review.empty": "Il n'y a aucune version conservée.",
+ "project.kept_review.done": "Versions conservées supprimées : {n}. Toujours présentes, car utilisées ou modifiées : {left}."
 }

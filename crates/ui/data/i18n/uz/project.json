@@ -60,5 +60,18 @@
  "project.repair.also": "Ular bilan birga olib tashlandi: {list}.",
  "project.repair.checking": "Shikastlangan sonlar qidirilmoqda…",
  "project.repair.unchecked": "JSON yoki matn maydonlaridagi sonlar va bo‘sh ixtiyoriy maydonlar tekshirilmaydi.",
- "project.outside_kept": "Boshqa dastur loyiha faylini o'zgartirdi. O'sha versiya {name} nomi bilan saqlab qolindi."
+ "project.outside_kept": "Boshqa dastur loyiha faylini o'zgartirdi. O'sha versiya {name} nomi bilan saqlab qolindi.",
+ "project.locked_other.body": "“{name}” fayli “{host}” kompyuterida ochiq. Uni faqat o'qish uchun ochib, o'zgarishlaringizni boshqa nom bilan saqlashingiz mumkin.",
+ "project.locked_other.save": "“{name}” fayli “{host}” kompyuterida ochiq, shuning uchun unga yozib bo'lmaydi. Uni o'sha yerda yoping yoki boshqa nom tanlang.",
+ "project.locked_other.hint": "Agar o'sha kompyuter o'chirilgan yoki undagi dastur kutilmaganda to'xtagan bo'lsa, faylni o'zingizga olishingiz mumkin.",
+ "project.btn.take_over": "O'zimga olish",
+ "project.take_over.title": "Fayl o'zingizga olinsinmi?",
+ "project.take_over.body": "“{host}” kompyuterida “{name}” ustida hali kimdir ishlayaptimi? Avval o'sha yerdan so'rang: shundan keyin u yerdagi o'zgarishlar va siznikilar alohida versiyalarda qolishi mumkin.",
+ "project.take_over.failed": "“{name}” faylini olib bo'lmadi: u hali ishlatilmoqda yoki papkasiga yozib bo'lmaydi. Hech narsa o'zgartirilmadi.",
+ "project.kept_many": "Ushbu loyihaning saqlab qolingan versiyalari: {n}, {size}. Siz o'chirmaguningizcha ular qoladi.",
+ "project.kept_review.body": "Bu versiyalarni boshqa kishi yozgan, ular saqlashdan oldin alohida qo'yilgan. Bu yerda tanlamasangiz, hech biri o'chirilmaydi.",
+ "project.kept_review.remove": "Tanlanganlarni o'chirish",
+ "project.kept_review.sure": "Tanlangan versiyalar butunlay o'chirilsinmi? Tanlangan: {n}. Tugmani yana bosing.",
+ "project.kept_review.empty": "Saqlab qolingan versiyalar yo'q.",
+ "project.kept_review.done": "O'chirilgan versiyalar: {n}. Ishlatilayotgani yoki o'zgargani uchun qolgani: {left}."
 }

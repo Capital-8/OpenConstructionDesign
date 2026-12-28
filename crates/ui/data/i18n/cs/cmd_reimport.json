@@ -3,6 +3,8 @@
  "cmd.file.import_again.desc": "Sestaví nový projekt ze zdrojového souboru v jeho aktuálním stavu.",
  "cmd.file.open_kept": "Otevřít ponechaný import",
  "cmd.file.open_kept.desc": "Otevře dokončený import, který byl ponechán, když byla výzva k neuloženým změnám zrušena.",
+ "cmd.file.review_kept": "Zkontrolovat uchované verze",
+ "cmd.file.review_kept.desc": "Zobrazit verze odložené před uložením a odebrat ty, které už nepotřebujete.",
  "cmd.file.show_kept": "Zobrazit uchovanou verzi",
  "cmd.file.show_kept.desc": "Zobrazit ve složce verzi zapsanou jiným programem a uchovanou před uložením."
 }

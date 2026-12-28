@@ -3,6 +3,8 @@
  "cmd.file.import_again.desc": "Criar um novo projeto a partir do arquivo de origem como ele está agora.",
  "cmd.file.open_kept": "Abrir importação mantida",
  "cmd.file.open_kept.desc": "Abrir a importação concluída que foi mantida quando o aviso de alterações não salvas foi cancelado.",
+ "cmd.file.review_kept": "Revisar as versões mantidas",
+ "cmd.file.review_kept.desc": "Listar as versões separadas antes de salvar e remover as que não são mais necessárias.",
  "cmd.file.show_kept": "Mostrar a versão mantida",
  "cmd.file.show_kept.desc": "Mostrar na respectiva pasta a versão escrita por outro programa, mantida antes de salvar."
 }
