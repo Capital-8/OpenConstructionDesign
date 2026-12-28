@@ -60,5 +60,18 @@
  "project.repair.also": "Ikut dihapus: {list}.",
  "project.repair.checking": "Mencari angka yang rusak…",
  "project.repair.unchecked": "Angka di dalam isian JSON atau teks serta isian opsional yang kosong tidak diperiksa.",
- "project.outside_kept": "Program lain mengubah file proyek. Versi tersebut disimpan sebagai {name}."
+ "project.outside_kept": "Program lain mengubah file proyek. Versi tersebut disimpan sebagai {name}.",
+ "project.locked_other.body": "“{name}” sedang terbuka di komputer “{host}”. Anda dapat membukanya sebagai hanya-baca dan menyimpan perubahan dengan nama lain.",
+ "project.locked_other.save": "“{name}” sedang terbuka di komputer “{host}”, jadi tidak dapat ditulis. Tutup di sana atau pilih nama lain.",
+ "project.locked_other.hint": "Jika komputer itu dimatikan atau program di sana berhenti tak terduga, Anda dapat mengambil alih file.",
+ "project.btn.take_over": "Ambil alih",
+ "project.take_over.title": "Ambil alih file?",
+ "project.take_over.body": "Apakah “{name}” masih dikerjakan di komputer “{host}”? Tanyakan dulu ke sana: setelah diambil alih, perubahan di sana dan perubahan Anda bisa berada di versi yang terpisah.",
+ "project.take_over.failed": "“{name}” tidak dapat diambil alih: masih digunakan atau foldernya tidak dapat ditulis. Tidak ada yang diubah.",
+ "project.kept_many": "Versi yang disimpan dari proyek ini: {n}, {size}. Semuanya tetap ada sampai Anda menghapusnya.",
+ "project.kept_review.body": "Versi ini ditulis orang lain dan disisihkan sebelum penyimpanan. Tidak ada yang dihapus kecuali Anda memilihnya di sini.",
+ "project.kept_review.remove": "Hapus yang dipilih",
+ "project.kept_review.sure": "Hapus versi yang dipilih secara permanen? Dipilih: {n}. Tekan tombol sekali lagi.",
+ "project.kept_review.empty": "Tidak ada versi yang disimpan.",
+ "project.kept_review.done": "Versi yang dihapus: {n}. Masih ada karena digunakan atau berubah: {left}."
 }

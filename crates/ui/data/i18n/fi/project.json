@@ -60,5 +60,18 @@
  "project.repair.also": "Niiden mukana poistettiin: {list}.",
  "project.repair.checking": "Etsitään vioittuneita lukuja…",
  "project.repair.unchecked": "JSON- tai tekstikenttien sisällä olevia lukuja ja tyhjiä valinnaisia kenttiä ei tarkisteta.",
- "project.outside_kept": "Toinen ohjelma muutti projektitiedostoa. Se versio on säilytetty nimellä {name}."
+ "project.outside_kept": "Toinen ohjelma muutti projektitiedostoa. Se versio on säilytetty nimellä {name}.",
+ "project.locked_other.body": "”{name}” on auki tietokoneella ”{host}”. Voit avata sen vain luku -tilassa ja tallentaa muutoksesi toisella nimellä.",
+ "project.locked_other.save": "”{name}” on auki tietokoneella ”{host}”, joten siihen ei voi kirjoittaa. Sulje se siellä tai valitse toinen nimi.",
+ "project.locked_other.hint": "Jos kyseinen tietokone on sammutettu tai ohjelma päättyi siellä odottamatta, voit ottaa tiedoston haltuusi.",
+ "project.btn.take_over": "Ota haltuun",
+ "project.take_over.title": "Otetaanko tiedosto haltuun?",
+ "project.take_over.body": "Työskenteleekö joku vielä tiedoston ”{name}” parissa tietokoneella ”{host}”? Kysy ensin sieltä: haltuunoton jälkeen siellä tehdyt muutokset ja omasi voivat päätyä eri versioihin.",
+ "project.take_over.failed": "Tiedostoa ”{name}” ei voitu ottaa haltuun: se on yhä käytössä tai sen kansioon ei voi kirjoittaa. Mitään ei muutettu.",
+ "project.kept_many": "Tämän projektin säilytetyt versiot: {n}, {size}. Ne säilyvät, kunnes poistat ne.",
+ "project.kept_review.body": "Nämä versiot on kirjoittanut joku muu, ja ne siirrettiin sivuun ennen tallennusta. Mitään ei poisteta, ellet valitse sitä tässä.",
+ "project.kept_review.remove": "Poista valitut",
+ "project.kept_review.sure": "Poistetaanko valitut versiot pysyvästi? Valittu: {n}. Paina painiketta uudelleen.",
+ "project.kept_review.empty": "Säilytettyjä versioita ei ole.",
+ "project.kept_review.done": "Säilytettyjä versioita poistettu: {n}. Yhä jäljellä, koska käytössä tai muuttunut: {left}."
 }

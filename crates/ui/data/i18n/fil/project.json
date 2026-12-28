@@ -60,5 +60,18 @@
  "project.repair.also": "Inalis kasama ng mga ito: {list}.",
  "project.repair.checking": "Hinahanap ang mga sirang numero…",
  "project.repair.unchecked": "Hindi sinusuri ang mga numero sa loob ng JSON o text na field at ang mga bakanteng opsyonal na field.",
- "project.outside_kept": "Binago ng ibang programa ang project file. Itinabi ang bersyong iyon bilang {name}."
+ "project.outside_kept": "Binago ng ibang programa ang project file. Itinabi ang bersyong iyon bilang {name}.",
+ "project.locked_other.body": "Bukas ang “{name}” sa computer na “{host}”. Maaari mo itong buksan nang read-only at i-save ang mga pagbabago mo sa ibang pangalan.",
+ "project.locked_other.save": "Bukas ang “{name}” sa computer na “{host}”, kaya hindi ito masusulatan. Isara ito roon o pumili ng ibang pangalan.",
+ "project.locked_other.hint": "Kung pinatay ang computer na iyon o biglang huminto ang programa roon, maaari mong kunin ang file.",
+ "project.btn.take_over": "Kunin",
+ "project.take_over.title": "Kunin ang file?",
+ "project.take_over.body": "May gumagawa pa ba sa “{name}” sa computer na “{host}”? Magtanong muna roon: pagkatapos nito, maaaring mapunta sa magkahiwalay na bersyon ang mga pagbabago roon at ang sa iyo.",
+ "project.take_over.failed": "Hindi nakuha ang “{name}”: ginagamit pa ito o hindi masulatan ang folder nito. Walang nabago.",
+ "project.kept_many": "Mga itinabing bersyon ng proyektong ito: {n}, {size}. Mananatili ang mga ito hanggang alisin mo.",
+ "project.kept_review.body": "Isinulat ng iba ang mga bersyong ito at itinabi bago mag-save. Walang aalisin maliban kung pipiliin mo rito.",
+ "project.kept_review.remove": "Alisin ang napili",
+ "project.kept_review.sure": "Permanenteng alisin ang mga napiling bersyon? Napili: {n}. Pindutin muli ang button.",
+ "project.kept_review.empty": "Walang itinabing bersyon.",
+ "project.kept_review.done": "Mga naalis na bersyon: {n}. Naroon pa dahil ginagamit o nabago: {left}."
 }

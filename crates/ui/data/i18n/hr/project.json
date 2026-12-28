@@ -60,5 +60,18 @@
  "project.repair.also": "Uklonjeno zajedno s njima: {list}.",
  "project.repair.checking": "Traženje oštećenih brojeva…",
  "project.repair.unchecked": "Brojevi unutar JSON ili tekstnih polja i prazna neobavezna polja ne provjeravaju se.",
- "project.outside_kept": "Drugi je program izmijenio datoteku projekta. Ta je verzija sačuvana kao {name}."
+ "project.outside_kept": "Drugi je program izmijenio datoteku projekta. Ta je verzija sačuvana kao {name}.",
+ "project.locked_other.body": "Datoteka „{name}” otvorena je na računalu „{host}”. Možete je otvoriti samo za čitanje i spremiti promjene pod drugim nazivom.",
+ "project.locked_other.save": "Datoteka „{name}” otvorena je na računalu „{host}” pa se u nju ne može pisati. Zatvorite je ondje ili odaberite drugi naziv.",
+ "project.locked_other.hint": "Ako je to računalo isključeno ili se program ondje neočekivano zaustavio, možete preuzeti datoteku.",
+ "project.btn.take_over": "Preuzmi",
+ "project.take_over.title": "Preuzeti datoteku?",
+ "project.take_over.body": "Radi li netko još na datoteci „{name}” na računalu „{host}”? Najprije pitajte ondje: nakon preuzimanja tamošnje i vaše promjene mogu završiti u odvojenim verzijama.",
+ "project.take_over.failed": "Datoteku „{name}” nije bilo moguće preuzeti: još se koristi ili se u njezinu mapu ne može pisati. Ništa nije promijenjeno.",
+ "project.kept_many": "Sačuvane verzije ovog projekta: {n}, {size}. Ostaju dok ih ne uklonite.",
+ "project.kept_review.body": "Ove je verzije zapisao netko drugi i odložene su prije spremanja. Nijedna se ne uklanja ako je ovdje ne odaberete.",
+ "project.kept_review.remove": "Ukloni odabrane",
+ "project.kept_review.sure": "Trajno ukloniti odabrane verzije? Odabrano: {n}. Ponovno pritisnite gumb.",
+ "project.kept_review.empty": "Nema sačuvanih verzija.",
+ "project.kept_review.done": "Uklonjene sačuvane verzije: {n}. Još postoje jer se koriste ili su promijenjene: {left}."
 }
