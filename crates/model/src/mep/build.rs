@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use ddc_geom::mep::SystemKind;
 
-use super::circuit::{insert_circuit, CircuitSpec};
+use super::circuit::{insert_circuit, rewrite_circuit, CircuitSpec};
 use super::manual::link_port;
 use super::{check_spec, invalid, p3, read_run, update_run, write_run, RunSpec};
 use crate::ops::Inv;
@@ -41,6 +41,8 @@ pub struct MepBuild {
     pub holes: Vec<(i64, Vec<(f64, f64)>)>,
     /// Circuits; their `system` field is replaced by the reference.
     pub circuits: Vec<(Option<SysRef>, CircuitSpec)>,
+    /// Circuits that stand already, by place in `circuits`: written over like a standing run.
+    pub standing_circuits: BTreeMap<usize, i64>,
     /// Systems by name whose kind the build may change: only ones the caller made itself.
     pub retype: BTreeSet<String>,
 }
@@ -90,6 +92,12 @@ impl Model {
         for (i, id) in &b.standing {
             if *i >= b.runs.len() || !ids.insert(*id) {
                 return invalid(format!("mep build: run {id} is out of range or written twice"));
+            }
+        }
+        let mut ids = BTreeSet::new();
+        for (i, id) in &b.standing_circuits {
+            if *i >= b.circuits.len() || !ids.insert(*id) {
+                return invalid(format!("mep build: circuit {id} is out of range or written twice"));
             }
         }
         self.mep_group("mep_build", |m| {
@@ -211,8 +219,12 @@ impl Model {
                 for (comp, conn, sys) in &links {
                     inv = link_port(db, *comp, conn, *sys, None)?.then(inv);
                 }
+                // the standing ones first: a way they keep is not free for a new one
+                for (i, id) in &b.standing_circuits {
+                    inv = rewrite_circuit(db, *id, &circuits[*i])?.then(inv);
+                }
                 let mut cids = vec![];
-                for c in &circuits {
+                for (_, c) in circuits.iter().enumerate().filter(|(i, _)| !b.standing_circuits.contains_key(i)) {
                     let (id, i) = insert_circuit(db, c)?;
                     inv = i.then(inv);
                     cids.push(id);
