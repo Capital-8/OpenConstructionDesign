@@ -39,6 +39,51 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
 }
 
 #[test]
+fn one_run_is_sized_by_its_flow_and_the_answer_names_both_sizes() {
+    use ddc_geom::mep::{Domain, Section, Shape};
+    let mut fx = fixture();
+    let (level, m) = (fx.ed.level, &mut fx.ed.model);
+    let sys = m.add_mep_system("SA 9", ddc_model::SystemKind::SupplyAir).unwrap();
+    let mut duct = |d: f64, y: f64| {
+        let s = Section::new(Domain::Duct, Shape::Round { d });
+        m.add_mep_run(&ddc_model::RunSpec::new(sys, level, s, vec![(40.0, y, 3.0), (48.0, y, 3.0)])).unwrap()
+    };
+    let run = duct(0.2, 40.0);
+    for (i, d) in [0.25, 0.315, 0.4].into_iter().enumerate() {
+        duct(d, 50.0 + 10.0 * i as f64);
+    }
+    let target = format!("mep_run:{run}");
+    let shape = |m: &ddc_model::Model| m.mep_run(run).unwrap().section.shape;
+    let call = |ed: &Editor, value: &str| PureRun::of_editor(ed, "run_size").call("elem_set", &json!({"title": "t", "ref": target, "name": "size_by_flow", "value": value}));
+    // 1000 m3/h: D200 at 8.84 m/s; D250 at 5.66 m/s; D315 at 0.51 Pa/m
+    let o = call(&fx.ed, r#"{"flow": 1000, "speed": 6}"#);
+    assert!(!o.is_error, "{}", o.text);
+    let v: J = serde_json::from_str(&o.text).unwrap();
+    assert_eq!((v["sized"]["from"]["size"].as_str(), v["sized"]["to"]["size"].as_str()), (Some("Ã˜200"), Some("Ã˜250")), "{v}");
+    let speed = |k: &str| v["sized"][k]["speed_m_s"].as_f64().unwrap();
+    assert!((speed("from") - 8.842).abs() < 0.01 && (speed("to") - 5.659).abs() < 0.01, "{v}");
+    assert_eq!((v["sized"]["flow_unit"].as_str(), v["sized"]["flow_from"].as_str()), (Some("m3/h"), Some("the call")), "{v}");
+    let after = set_undo(&mut fx.ed, &target, "size_by_flow", r#"{"flow": 1000, "loss": 1}"#, shape).1;
+    assert_eq!(after, Shape::Round { d: 0.315 });
+
+    // nothing is written, and the reason is given, when there is no other size to take
+    for (value, why) in [
+        (r#"{"flow": 1000, "speed": 1}"#, "no size drawn in the project"),
+        (r#"{"flow": 1000, "speed": 9}"#, "already"),
+        (r#"{"flow": 1000}"#, "one limit"),
+        (r#"{"flow": 1000, "speed": 6, "loss": 1}"#, "one limit"),
+        (r#"{"speed": 6}"#, "give flow"),
+        (r#"{"size": "Ã˜315"}"#, "only read"),
+    ] {
+        let o = call(&fx.ed, value);
+        assert!(o.is_error && o.text.contains(why) && !o.text.contains("mep.err."), "{value}: {}", o.text);
+    }
+    let head = fx.ed.model.change_head();
+    crate::elem::api::set(&mut fx.ed.model, "mep_run", run, "size_by_flow", r#"{"size": "Ã˜200"}"#, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head, "the own text is no change");
+}
+
+#[test]
 fn a_long_list_is_read_whole_by_name_and_goes_back_unchanged() {
     let mut fx = fixture();
     for i in 0..90 {
