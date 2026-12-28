@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Położenie w ścianie",
+ "opening_reveal.from": "Mierzone od",
+ "opening_reveal.axis": "Oś ściany",
+ "opening_reveal.outer": "Lico zewnętrzne",
+ "opening_reveal.inner": "Lico wewnętrzne",
+ "opening_reveal.layer": "Zewnętrzna strona warstwy {n}: {name}",
+ "opening_reveal.offset": "Odsunięcie do wewnątrz",
+ "opening_reveal.over": "Ściana na ramie",
+ "opening_reveal.left": "Lewa, patrząc z zewnątrz",
+ "opening_reveal.right": "Prawa, patrząc z zewnątrz",
+ "opening_reveal.why.wall": "Otwór prostokątny: ściana jest zakrzywiona, pochylona lub warstwowa w pionie",
+ "opening_reveal.why.family": "Otwór prostokątny: rodzina nie podaje głębokości ramy lub wycina własny kształt",
+ "opening_reveal.why.joint": "Otwór prostokątny: koniec, narożnik lub połączenie ściany jest za blisko",
+ "opening_reveal.why.edge": "Otwór prostokątny: krawędź ściany lub inny otwór jest za blisko",
+ "opening_reveal.why.size": "Otwór prostokątny: zakłady nie zostawiają nic otwartego"
+}

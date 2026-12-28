@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Vị trí trong tường",
+ "opening_reveal.from": "Đo từ",
+ "opening_reveal.axis": "Trục tường",
+ "opening_reveal.outer": "Mặt ngoài",
+ "opening_reveal.inner": "Mặt trong",
+ "opening_reveal.layer": "Phía ngoài của lớp {n}: {name}",
+ "opening_reveal.offset": "Dịch vào trong",
+ "opening_reveal.over": "Tường phủ lên khung",
+ "opening_reveal.left": "Bên trái, nhìn từ ngoài",
+ "opening_reveal.right": "Bên phải, nhìn từ ngoài",
+ "opening_reveal.why.wall": "Lỗ chữ nhật: tường cong, nghiêng hoặc xếp chồng",
+ "opening_reveal.why.family": "Lỗ chữ nhật: family không cho chiều sâu khung hoặc cắt hình riêng",
+ "opening_reveal.why.joint": "Lỗ chữ nhật: đầu tường, góc hoặc chỗ giao quá gần",
+ "opening_reveal.why.edge": "Lỗ chữ nhật: mép tường hoặc lỗ mở khác quá gần",
+ "opening_reveal.why.size": "Lỗ chữ nhật: phần phủ không để lại khoảng hở"
+}

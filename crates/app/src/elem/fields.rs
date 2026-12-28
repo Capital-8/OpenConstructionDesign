@@ -1772,6 +1772,17 @@ pub static FIELDS: &[Field] = &[
             s.hinge = read(t)?;
             m.set_opening_swing(id, s)
         }),
+    field!("opening", "reveal", "text",
+        "place in the wall and overlap of the wall on the frame: axis, outer, layerN or - (as it stands), then offset inwards, \
+         overlap at the start, the end, above and below, m; none for the middle of the wall", ["reveal"],
+        |m, id| Ok(m.opening_reveal(id)?.map_or("none".into(), |r| r.text())),
+        |m, id, t| match t.trim() {
+            "none" | "" => m.set_opening_reveal(id, None),
+            t => match ddc_model::OpeningReveal::parse(t) {
+                Some(r) => m.set_opening_reveal(id, Some(&r)),
+                None => bad(format!("not a reveal: {t}")),
+            },
+        }),
     level!("col", Model::column, Model::update_column),
     opt_level!("col", "top_level", top_level, Model::column, Model::update_column),
     plain!("col", "structural", "yesno", "", ["structural"], Model::column, Model::update_column, structural),

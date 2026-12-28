@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "在墙中的位置",
+ "opening_reveal.from": "测量起点",
+ "opening_reveal.axis": "墙轴线",
+ "opening_reveal.outer": "外表面",
+ "opening_reveal.inner": "内表面",
+ "opening_reveal.layer": "第 {n} 层外侧:{name}",
+ "opening_reveal.offset": "向内偏移",
+ "opening_reveal.over": "墙体压框",
+ "opening_reveal.left": "左侧(从外看)",
+ "opening_reveal.right": "右侧(从外看)",
+ "opening_reveal.why.wall": "矩形洞口:墙为曲面、倾斜或叠层墙",
+ "opening_reveal.why.family": "矩形洞口:族未给出框深度或剪切自身形状",
+ "opening_reveal.why.joint": "矩形洞口:距墙端、墙角或墙体连接处过近",
+ "opening_reveal.why.edge": "矩形洞口:距墙边缘或其他洞口过近",
+ "opening_reveal.why.size": "矩形洞口:压框后没有剩余开口"
+}

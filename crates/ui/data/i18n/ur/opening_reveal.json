@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "دیوار میں جگہ",
+ "opening_reveal.from": "پیمائش کا آغاز",
+ "opening_reveal.axis": "دیوار کا محور",
+ "opening_reveal.outer": "بیرونی رخ",
+ "opening_reveal.inner": "اندرونی رخ",
+ "opening_reveal.layer": "تہہ {n} کی بیرونی جانب: {name}",
+ "opening_reveal.offset": "اندر کی طرف فاصلہ",
+ "opening_reveal.over": "فریم پر دیوار",
+ "opening_reveal.left": "بائیں، باہر سے دیکھنے پر",
+ "opening_reveal.right": "دائیں، باہر سے دیکھنے پر",
+ "opening_reveal.why.wall": "مستطیل سوراخ: دیوار خم دار، جھکی ہوئی یا تہہ دار ہے",
+ "opening_reveal.why.family": "مستطیل سوراخ: فیملی فریم کی گہرائی نہیں دیتی یا اپنی شکل کاٹتی ہے",
+ "opening_reveal.why.joint": "مستطیل سوراخ: دیوار کا سرا، کونا یا جوڑ بہت قریب ہے",
+ "opening_reveal.why.edge": "مستطیل سوراخ: دیوار کا کنارہ یا دوسرا سوراخ بہت قریب ہے",
+ "opening_reveal.why.size": "مستطیل سوراخ: اوورلیپ کچھ کھلا نہیں چھوڑتے"
+}

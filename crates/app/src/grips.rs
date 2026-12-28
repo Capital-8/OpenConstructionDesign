@@ -106,6 +106,8 @@ pub enum Role {
     /// Size: a side of a column section or a footing (0 = local x, then every 90 degrees), or
     /// jamb 0/1 of a door or window.
     Side(u8),
+    /// Depth of a door or window in its wall.
+    Depth,
     /// Head of a sloped slab's arrow (from its tail, the pivot): turns the rise toward the cursor; the
     /// rise per m stays.
     SlopeHead,
@@ -166,6 +168,8 @@ pub enum Change {
     Mep(i64, RunSpec),
     /// Door or window: new size and position, swing, and its plan extent for the preview.
     Opening(i64, ddc_model::OpeningSpec, ddc_model::Swing, V2, V2),
+    /// Depth of an opening; the frame's middle line from jamb to jamb.
+    Reveal(i64, ddc_model::OpeningReveal, V2, V2),
     /// Column section or footing base of a new size.
     Size(crate::grips_size::SizeChange),
     /// Imported body: shift in plan and the new centre (for the preview).
@@ -1311,6 +1315,7 @@ pub fn write(m: &mut Model, c: &Change) -> Result<(), Error> {
         Change::Comp(id, s) => m.mep_update_device(*id, s),
         Change::Mep(id, s) => m.mep_edit_run(*id, s),
         Change::Opening(id, s, sw, _, _) => crate::grips_opening::write(m, *id, s, *sw),
+        Change::Reveal(id, r, _, _) => m.set_opening_reveal(*id, Some(r)),
         Change::Size(c) => c.write(m),
         Change::Mesh(id, d, _) => m.move_mesh(*id, (d.x, d.y, 0.0)),
         Change::Curtain(id, s) => {
@@ -1388,7 +1393,7 @@ pub fn outline(c: &Change) -> Vec<Vec<V2>> {
         Change::Level(_, _, e) => vec![vec![v2(-50.0, *e), v2(50.0, *e)]],
         Change::Comp(_, s) => cross(v2(s.at.0, s.at.1), s.rotation),
         Change::Mep(_, s) => vec![s.points.iter().map(|q| v2(q.0, q.1)).collect()],
-        Change::Opening(_, _, _, a, b) => vec![vec![*a, *b]],
+        Change::Opening(_, _, _, a, b) | Change::Reveal(_, _, a, b) => vec![vec![*a, *b]],
         Change::Mesh(_, _, at) => cross(*at, 0.0),
         Change::Curtain(_, s) | Change::CurtainShift(_, _, s) => {
             curtain_line(pv(s.a), pv(s.b), s.bulge)
@@ -1545,6 +1550,9 @@ fn dims_by(
         let mut gaps = crate::grips_opening::gaps(m, g, to);
         gaps.append(&mut out);
         out = gaps;
+    }
+    if g.role == Role::Depth {
+        out = crate::grips_opening::depth_gap(m, g, to);
     }
     Ok(out)
 }
@@ -1772,7 +1780,7 @@ pub(crate) fn hit(ed: &crate::editor::Editor, p: V2) -> Option<Grip> {
     // zoomed out, the sides of a small section lie on its middle: the drag then moves it
     let moves = near.iter().any(|x| x.1.role == Role::Move);
     near.into_iter()
-        .filter(|x| !(moves && matches!(x.1.role, Role::Side(_))))
+        .filter(|x| !(moves && matches!(x.1.role, Role::Side(_) | Role::Depth)))
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|x| x.1)
 }
@@ -2430,6 +2438,7 @@ pub fn paint(
             | Role::Width
             | Role::Landing
             | Role::LandingDepth
+            | Role::Depth
             | Role::Side(_) => Grip::Diamond,
             Role::Rotate | Role::Bubble(_) => Grip::Ring,
             Role::Insert(_) => Grip::Plus,
