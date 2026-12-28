@@ -4215,4 +4215,30 @@ mod tests {
         assert!((low - at(from)).abs() < 1e-3, "the low corner is {low} high, the model has {}", at(from));
         assert!((high - at(to)).abs() < 1e-3, "the high corner is {high} high, the model has {}", at(to));
     }
+
+    #[test]
+    fn a_wall_off_its_axis_under_a_slope_exports_the_scheduled_volume() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        let slab_type = m.add_slab_type("roof", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+        let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+        let slopes = vec![Some(35.0), None, Some(35.0), None];
+        let kind = ddc_model::RoofKind::Footprint { ring, slopes, mansard: None };
+        m.add_roof(&ddc_model::RoofSpec { level: l, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let t = m.add_wall_type("thick", &[LayerSpec { material: "brick".into(), thickness: 0.4 }]).unwrap();
+        let w = m
+            .add_wall(&WallSpec { a: (2.0, 2.0), b: (6.0, 2.0), level: l, base_offset: 0.0, height: 9.0, wall_type: t, offset0: Some(0.0) })
+            .unwrap();
+        let q: f64 = m.sql().query_row("SELECT SUM(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap();
+        let body: f64 = m.joined_parts("wall", w).unwrap().iter().map(|p| p.1.volume()).sum();
+        // the roof writes a volume too: the wall's is the one that matches
+        let text = export_ifc(&m).unwrap();
+        let written: Vec<f64> = text
+            .lines()
+            .filter(|l| l.contains("IFCQUANTITYVOLUME('NetVolume'"))
+            .map(|l| l.rsplit(',').nth(1).unwrap().parse().unwrap())
+            .collect();
+        assert!(written.iter().any(|v| (v - q).abs() < 1e-4), "schedule {q}, IFC {written:?}");
+        assert!((body - q).abs() < 1e-3 * q, "schedule {q}, body {body}");
+    }
 }
