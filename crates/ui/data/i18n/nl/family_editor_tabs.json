@@ -169,6 +169,7 @@
  "fe.host.no_kind": "‘{family}’ kan daar niet staan: {takes}",
  "fe.host.no_same": "Het staat al op deze host",
  "fe.host.no_place": "Op deze host is er geen plaats voor",
+ "fe.host.no_group": "Groepsleden kunnen niet naar een host buiten de groep: hef eerst de groep op",
  "fe.drag.determined": "Vlak {name} is door beperkingen vastgelegd en kan niet verschuiven: {list}",
  "fe.drag.planes": "referentievlakken",
  "fe.drag.hint": "Sleep om {name} te wijzigen of typ een getal; pijltjes in stappen, Esc herstelt",

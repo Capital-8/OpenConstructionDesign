@@ -169,6 +169,7 @@
  "fe.host.no_kind": "”{family}” ei sovi sinne: {takes}",
  "fe.host.no_same": "Se on jo tässä isännässä",
  "fe.host.no_place": "Tässä isännässä ei ole sille paikkaa",
+ "fe.host.no_group": "Ryhmän jäseniä ei voi siirtää ryhmän ulkopuoliseen isäntään: pura ryhmä ensin",
  "fe.drag.determined": "Taso {name} on rajoitteiden määräämä eikä voi siirtyä: {list}",
  "fe.drag.planes": "referenssitasot",
  "fe.drag.hint": "Muuta {name} vetämällä tai kirjoita luku; nuolinäppäimet askeltavat, Esc palauttaa",

@@ -169,6 +169,7 @@
  "fe.host.no_kind": "“{family}” u yerga qo‘yilmaydi: {takes}",
  "fe.host.no_same": "U allaqachon shu asosda",
  "fe.host.no_place": "Bu asosda unga joy yo‘q",
+ "fe.host.no_group": "Guruh a’zolarini guruhdan tashqaridagi asosga ko‘chirib bo‘lmaydi: avval guruhni ajrating",
  "fe.drag.determined": "{name} tekisligi cheklovlar bilan aniqlangan va siljiy olmaydi: {list}",
  "fe.drag.planes": "tayanch tekisliklar",
  "fe.drag.hint": "{name}ni o'zgartirish uchun torting yoki son yozing; strelkalar qadam bilan, Esc qaytaradi",

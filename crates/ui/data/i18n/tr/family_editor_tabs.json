@@ -169,6 +169,7 @@
  "fe.host.no_kind": "“{family}” oraya yerleştirilemez: {takes}",
  "fe.host.no_same": "Zaten bu taşıyıcıda",
  "fe.host.no_place": "Bu taşıyıcıda ona yer yok",
+ "fe.host.no_group": "Grup üyeleri grup dışındaki bir taşıyıcıya geçemez: önce grubu çözün",
  "fe.drag.determined": "{name} düzlemi kısıtlarla belirlenmiş ve taşınamaz: {list}",
  "fe.drag.planes": "referans düzlemleri",
  "fe.drag.hint": "{name} değerini değiştirmek için sürükleyin veya sayı yazın; ok tuşları adımlar, Esc geri alır",

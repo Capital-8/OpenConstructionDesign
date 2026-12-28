@@ -169,6 +169,7 @@
  "fe.host.no_kind": "“{family}” não pode ficar aí: {takes}",
  "fe.host.no_same": "Já está neste hospedeiro",
  "fe.host.no_place": "Não há lugar para este elemento neste hospedeiro",
+ "fe.host.no_group": "Os membros de um grupo não podem passar para um hospedeiro fora do grupo: desagrupe primeiro",
  "fe.drag.determined": "O plano {name} é determinado pelas restrições e não pode mover-se: {list}",
  "fe.drag.planes": "planos de referência",
  "fe.drag.hint": "Arraste para alterar {name} ou escreva um número; setas por passos, Esc repõe",
