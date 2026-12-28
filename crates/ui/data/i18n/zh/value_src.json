@@ -40,6 +40,7 @@
  "origin.unknown": "不在历史记录中",
  "origin.held": "已手动编辑：重新运行配方时将保持原样",
  "origin.rebuilt": "重新运行配方会将其重建；如需保持原样，请手动编辑",
+ "origin.older_check": "使用旧方法计算。请重新运行配方：截面和结果可能会改变。",
  "origin.ai_values": "由 AI 填写的值：{n}，未验证：{open}",
  "value_source.badge": "来源",
  "value_source.tip.title": "数值来源",

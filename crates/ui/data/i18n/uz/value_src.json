@@ -40,6 +40,7 @@
  "origin.unknown": "tarixda yo'q",
  "origin.held": "Qo'lda tahrirlangan: retseptni qayta ishga tushirish uni o'z holicha qoldiradi",
  "origin.rebuilt": "Retseptni qayta ishga tushirish uni qayta quradi; o'z holicha qoldirish uchun qo'lda tahrirlang",
+ "origin.older_check": "Eski usul bilan hisoblangan. Retseptni qayta ishga tushiring: kesimlar va natija o'zgarishi mumkin.",
  "origin.ai_values": "AI to'ldirgan qiymatlar: {n}, tekshirilmagan: {open}",
  "value_source.badge": "manba",
  "value_source.tip.title": "Qiymat manbai",

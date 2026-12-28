@@ -40,6 +40,7 @@
  "origin.unknown": "geçmişte yok",
  "origin.held": "Elle düzenlendi: tarifin yeniden çalıştırılması bunu olduğu gibi bırakır",
  "origin.rebuilt": "Tarifin yeniden çalıştırılması bunu yeniden oluşturur; olduğu gibi kalması için elle düzenleyin",
+ "origin.older_check": "Eski bir yöntemle hesaplandı. Tarifi yeniden çalıştırın: kesitler ve sonuç değişebilir.",
  "origin.ai_values": "Yapay zekanın doldurduğu değerler: {n}, doğrulanmamış: {open}",
  "value_source.badge": "kaynak",
  "value_source.tip.title": "Değerin kaynağı",

@@ -40,6 +40,7 @@
  "origin.unknown": "nu se află în istoric",
  "origin.held": "Editat manual: o nouă rulare a rețetei îl lasă neschimbat",
  "origin.rebuilt": "O nouă rulare a rețetei îl reconstruiește; editați-l manual pentru a-l păstra",
+ "origin.older_check": "Calculat cu o metodă mai veche. Rulați din nou rețeta: secțiunile și rezultatul se pot schimba.",
  "origin.ai_values": "Valori completate de AI: {n}, neverificate: {open}",
  "value_source.badge": "sursă",
  "value_source.tip.title": "Sursa valorii",
