@@ -87,5 +87,7 @@
  "diff.report_working": "Isinusulat ang {file}…",
  "merge.settings_taken": "Mga iskedyul at klase ng IFC na kukunin: {n}.",
  "merge.views_taken": "Mga setting ng view at walang-lamang area scheme na kukunin: {n}.",
- "merge.settings_left": "Mga setting na binago sa magkabilang panig, pinanatili ang narito: {n}."
+ "merge.settings_left": "Mga setting na binago sa magkabilang panig, pinanatili ang narito: {n}.",
+ "merge.more_taken": "Kukunin din: {list}.",
+ "merge.left_out": "Hindi nakuha, nasa kabilang file pa rin lamang: {list}."
 }

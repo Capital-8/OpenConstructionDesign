@@ -87,5 +87,7 @@
  "diff.report_working": "Kirjutan {file}…",
  "merge.settings_taken": "Ülevõetavad tabelid ja IFC-klassid: {n}.",
  "merge.views_taken": "Ülevõetavad vaadete sätted ja tühjad pinnaskeemid: {n}.",
- "merge.settings_left": "Mõlemal poolel muudetud sätted, jäetud nii nagu siin: {n}."
+ "merge.settings_left": "Mõlemal poolel muudetud sätted, jäetud nii nagu siin: {n}.",
+ "merge.more_taken": "Lisaks võetakse üle: {list}.",
+ "merge.left_out": "Üle võtmata, endiselt ainult teises failis: {list}."
 }
