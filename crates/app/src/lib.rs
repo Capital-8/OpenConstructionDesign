@@ -179,6 +179,7 @@ pub mod mat_tex;
 mod material_colour_tests;
 pub use ddc_view::measure as measure_api;
 pub mod mep3d;
+mod mep_panel;
 pub mod circuit_edit;
 pub mod mep_browser;
 pub mod hvac_units;

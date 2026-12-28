@@ -1612,7 +1612,12 @@ pub fn commit(ed: &mut Editor, r: &Row, id: i64, v: f64) {
 
 /// Panel rows of this element kind.
 pub fn show(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64) {
-    let rows = multi_rows(kind);
+    show_rows(ui, ed, kind, id, |_| true);
+}
+
+/// The panel rows of this element kind that `keep` lets through.
+pub fn show_rows(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, keep: impl Fn(&Row) -> bool) {
+    let rows: Vec<Row> = multi_rows(kind).into_iter().filter(|r| keep(r)).collect();
     if rows.is_empty() {
         return;
     }
