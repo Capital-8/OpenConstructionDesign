@@ -8,7 +8,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::drawq::MIN_CROP;
 use crate::ops::Inv;
 use crate::sheets::ViewportDef;
-use crate::{Error, Model, ViewRef};
+use crate::{Error, Model, Snapshots, Target, ViewRef};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct DependentView {
@@ -55,6 +55,47 @@ fn checked_name(db: &Connection, level: i64, name: &str, id: Option<i64>) -> Res
         return Err(Error::Invalid(format!("the plan already has a dependent view '{name}'")));
     }
     Ok(name.to_string())
+}
+
+/// The regions of a storey that moves whole with `ts`, and their viewports, go along; `p`: the
+/// image of a point. A region stays upright: turned, it is the box around its old corners.
+pub(crate) fn follow(
+    db: &Connection,
+    s: &mut Snapshots,
+    ts: &[Target],
+    p: impl Fn((f64, f64)) -> (f64, f64),
+) -> Result<(), Error> {
+    let levels: Vec<i64> = db
+        .prepare_cached("SELECT DISTINCT level FROM dependent_view ORDER BY level")?
+        .query_map([], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for level in levels {
+        if !crate::whole_level::moves(db, ts, level)? {
+            continue;
+        }
+        let ids: Vec<i64> = db
+            .prepare_cached("SELECT id FROM dependent_view WHERE level=?1 ORDER BY id")?
+            .query_map([level], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for id in ids {
+            let [x0, y0, x1, y1] = read(db, id)?.crop;
+            let mut c = [f64::MAX, f64::MAX, f64::MIN, f64::MIN];
+            for q in [(x0, y0), (x1, y0), (x1, y1), (x0, y1)].map(&p) {
+                c = [c[0].min(q.0), c[1].min(q.1), c[2].max(q.0), c[3].max(q.1)];
+            }
+            s.save(db, "dependent_view", "id", id)?;
+            s.save(db, "viewport", "dependent", id)?;
+            db.execute(
+                "UPDATE dependent_view SET x0=?2,y0=?3,x1=?4,y1=?5 WHERE id=?1",
+                params![id, c[0], c[1], c[2], c[3]],
+            )?;
+            db.execute(
+                "UPDATE viewport SET cx0=?2,cy0=?3,cx1=?4,cy1=?5 WHERE dependent=?1",
+                params![id, c[0], c[1], c[2], c[3]],
+            )?;
+        }
+    }
+    Ok(())
 }
 
 impl Model {
@@ -157,8 +198,9 @@ impl Model {
 
 #[cfg(test)]
 mod tests {
+    use crate::phases::ViewKey;
     use crate::sheets::{SheetDef, ViewportDef};
-    use crate::{Model, ViewRef, DEFAULT_CUT};
+    use crate::{LayerSpec, Model, Target, ViewRef, WallSpec, DEFAULT_CUT};
 
     fn setup() -> (Model, i64, i64, ViewportDef) {
         let mut m = Model::open(":memory:").unwrap();
@@ -203,6 +245,57 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.dependent_views(Some(l)).unwrap().len(), 1);
         assert_eq!(m.dependent_placements(west).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn the_region_follows_a_storey_that_moves_whole() {
+        let (mut m, l, _, v) = setup();
+        let west = m.add_dependent_view(l, "West", [0.0, 0.0, 5.0, 6.0]).unwrap();
+        let vp = m.add_dependent_viewport(west, &v).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+        let c = [(0.0, 0.0), (9.0, 0.0), (9.0, 6.0), (0.0, 6.0)];
+        let walls: Vec<Target> = (0..4)
+            .map(|i| {
+                let (a, b) = (c[i], c[(i + 1) % 4]);
+                let s = WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+                Target::Wall(m.add_wall(&s).unwrap())
+            })
+            .collect();
+        let near = |m: &Model, want: [f64; 4]| {
+            for got in [m.dependent_view(west).unwrap().crop, m.viewport(vp).unwrap().crop.unwrap()] {
+                assert!(got.iter().zip(want).all(|(a, b)| (a - b).abs() < 1e-9), "{got:?} is not {want:?}");
+            }
+        };
+        m.move_elements(&walls, (10.0, 20.0)).unwrap();
+        near(&m, [10.0, 20.0, 15.0, 26.0]);
+        m.undo().unwrap();
+        near(&m, [0.0, 0.0, 5.0, 6.0]);
+        // a quarter turn takes (x, y) to (-y, x)
+        m.rotate_elements(&walls, (0.0, 0.0), std::f64::consts::FRAC_PI_2, false).unwrap();
+        near(&m, [-6.0, 0.0, 0.0, 5.0]);
+        m.undo().unwrap();
+        m.mirror_elements(&walls, (0.0, 0.0), (0.0, 1.0), false).unwrap();
+        near(&m, [-5.0, 0.0, 0.0, 6.0]);
+        m.undo().unwrap();
+        // a part of the storey, or a copy of it, leaves the region
+        m.move_elements(&walls[..1], (0.0, -1.0)).unwrap();
+        near(&m, [0.0, 0.0, 5.0, 6.0]);
+        m.copy_elements(&walls, &[(30.0, 0.0)]).unwrap();
+        near(&m, [0.0, 0.0, 5.0, 6.0]);
+    }
+
+    #[test]
+    fn a_new_level_takes_no_annotation_crop_of_a_deleted_one() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        m.set_annotation_crop(ViewKey::Plan(l2), Some(12.0)).unwrap();
+        m.delete_level(l2).unwrap();
+        let again = m.add_level("L2 again", 3.0).unwrap();
+        assert_eq!(m.annotation_crop(ViewKey::Plan(again)).unwrap(), None);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.annotation_crop(ViewKey::Plan(l2)).unwrap(), Some(12.0));
     }
 
     #[test]

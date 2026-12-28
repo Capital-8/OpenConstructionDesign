@@ -480,7 +480,7 @@ pub(crate) fn turn_members(
         return Ok(());
     }
     validate(db, &ts)?;
-    apply(db, s, &ts, *xf, false)?;
+    apply_elements(db, s, &ts, *xf, false)?;
     Ok(())
 }
 
@@ -748,8 +748,24 @@ pub(crate) fn openings_clear(db: &Connection, ts: &[Target], before: &[(i64, i64
     }
 }
 
-/// Applies `xf` to the elements (or to their copies when `copy`); new elements follow the order of `ts`.
+/// Applies `xf` to the elements (or to their copies when `copy`); new elements follow the order of
+/// `ts`. What is drawn over a storey follows when the whole storey moves.
 pub(crate) fn apply(
+    db: &Connection,
+    s: &mut Snapshots,
+    ts: &[Target],
+    xf: Xf,
+    copy: bool,
+) -> Result<Vec<Target>, Error> {
+    let out = apply_elements(db, s, ts, xf, copy)?;
+    if !copy {
+        crate::dependent::follow(db, s, ts, |p| xf.p(p))?;
+    }
+    Ok(out)
+}
+
+/// [`apply`] to the elements alone: a group instance being placed or edited is no moved storey.
+fn apply_elements(
     db: &Connection,
     s: &mut Snapshots,
     ts: &[Target],

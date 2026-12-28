@@ -375,6 +375,7 @@ pub mod views_axes;
 mod views_inner;
 mod views_kept;
 mod area_std;
+mod whole_level;
 pub mod din277;
 mod finishes;
 #[cfg(test)]

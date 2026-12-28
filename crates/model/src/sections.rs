@@ -204,6 +204,7 @@ impl Model {
             }
             let inv = crate::datum_view::drop_for_view(db, inv, &format!("section:{id}"))?;
             let inv = crate::annot_text::drop_view(db, inv, crate::AnnoView::Section(id))?;
+            let inv = crate::drawq::drop_crops(db, inv, crate::phases::ViewKey::Section(id))?;
             let inv = inv.then(crate::section_steps::write(db, id, &[])?);
             // the view's viewports on sheets are removed with it
             let inv = inv.then(crate::sheets::drop_viewports(db, "view_def", id)?);
