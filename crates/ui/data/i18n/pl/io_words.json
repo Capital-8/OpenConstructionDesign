@@ -32,7 +32,7 @@
  "io.w.ifcImpStripFootingSkipped": "pominięto ławę fundamentową: {why}",
  "io.w.ifcImpStairSkipped": "pominięto schody: {why}",
  "io.w.ifcImpRailingSkipped": "pominięto balustradę: {why}",
- "io.w.ifcImpRampSkipped": "pominięto rampę: {why}",
+ "io.w.ifcImpRampSkipped": "pominięto pochylnię: {why}",
  "io.w.ifcImpSolidSkipped": "pominięto bryłę: {why}",
  "io.w.ifcImpRailingNoStair": "pominięto balustradę: jej schody nie zostały zaimportowane",
  "io.w.ifcImpRoomName": "pomieszczenie {number} „{name}”",

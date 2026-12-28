@@ -9,7 +9,7 @@
  "cmd.ctx.floor.shape": "Edytuj kształt",
  "host_shape.shape.elev_prompt": "rzędna, mm…",
  "host_shape.shape.elev_mm": "{v} mm",
- "host_shape.sketch.no_host": "brak elementu nośnego pod obrysem na tym poziomie",
+ "host_shape.sketch.no_host": "brak elementu nadrzędnego pod obrysem na tym poziomie",
  "host_shape.issue.roof": "dach {id}: {e}",
  "host_shape.issue.ceiling": "sufit {id}: {e}",
  "host_shape.status.select_slab": "zaznacz płytę stropową",
@@ -19,5 +19,5 @@
  "host_shape.status.straight_wall": "wymagana prosta ściana",
  "host_shape.status.roof_extruded": "utworzono dach przez wyciągnięcie",
  "warn.kind.cut": "Wycięcie lub połączenie nie zbudowane",
- "host_shape.status.dormer_needs_roof": "lukarna wymaga dachu na tej kondygnacji: najpierw narysuj dach"
+ "host_shape.status.dormer_needs_roof": "lukarna wymaga dachu na tym poziomie: najpierw narysuj dach"
 }
