@@ -711,6 +711,22 @@ pub(crate) fn box_row(b: &Aabb) -> [f32; 16] {
 }
 
 #[cfg(feature = "gpu")]
+/// Row of a unit box onto the box `b` of a copy placed by `row`; the element number stays in w.
+fn copy_row(row: &[f32; 16], b: &Aabb) -> [f32; 16] {
+    let e = b.max - b.min;
+    // a flat body keeps a hair of thickness: a zero side has no normal
+    let e = e.max(Vec3::splat(e.max_element() * 1e-5));
+    let mut out = *row;
+    for j in 0..3 {
+        for k in 0..3 {
+            out[k * 4 + j] = row[k * 4 + j] * e[k];
+        }
+        out[12 + j] = row[12 + j] + row[j] * b.min.x + row[4 + j] * b.min.y + row[8 + j] * b.min.z;
+    }
+    out
+}
+
+#[cfg(feature = "gpu")]
 /// Estimate of build bytes with edges: an upper bound, so a task is not queued in vain. The real size
 /// is known after the first build (`Chunk::known`).
 fn mesh_est(tris: usize, glass: bool) -> u64 {
@@ -904,6 +920,8 @@ struct Proto {
     /// Screen sizes of the levels ([`Instanced::screen`]); empty on error.
     screen: Vec<f32>,
     box_level: usize,
+    /// What the box level encloses, in mesh space.
+    own: Aabb,
     diag: f32,
     cat: u8,
     /// Compression shared by all levels: the chunk's rows are the same for any level.
@@ -969,6 +987,7 @@ impl Proto {
             errors,
             screen: g.screen.clone(),
             box_level,
+            own: g.local,
             diag,
             cat,
             keys,
@@ -1364,10 +1383,11 @@ pub struct Chunks {
     proto_res: HashMap<u64, (u64, usize)>,
     groups: HashMap<u64, GroupCache>,
     visible: Vec<Draw>,
-    /// Proxy rows, consecutive by tag; (tag, start, end).
+    /// Rows of chunk proxies and of small moving copies, consecutive by tag; (tag, start, end).
     impostors: Vec<[f32; 16]>,
     imp_runs: Vec<(u32, u32, u32)>,
-    imp_buf: Option<(wgpu::Buffer, u64)>,
+    /// Per 3D view: several may be recorded before one submission.
+    imp_buf: HashMap<u32, (wgpu::Buffer, u64)>,
     imp_dropped: u64,
     imp_boxes: HashMap<u32, StreamGpu>,
     /// Vertex tables waiting for the queue (`pump` writes them).
@@ -1438,7 +1458,7 @@ impl Default for Chunks {
             visible: vec![],
             impostors: vec![],
             imp_runs: vec![],
-            imp_buf: None,
+            imp_buf: HashMap::new(),
             imp_dropped: 0,
             imp_boxes: HashMap::new(),
             tables: Tables::default(),
@@ -2285,6 +2305,10 @@ impl Chunks {
         let mut wanted = std::mem::take(&mut self.wanted);
         wanted.clear();
         let mut imps: Vec<(u32, [f32; 16])> = vec![];
+        // groups drawn as boxes with others of their tag: (tag, chunk)
+        let mut copies: Vec<(u32, u32)> = vec![];
+        let mut copy_tags: HashSet<u32> = HashSet::new();
+        let mut copy_rows = 0usize;
         let mut asked: HashSet<(u64, usize)> = HashSet::new();
         let mut coarse: HashSet<u64> = HashSet::new();
         let (mut dropped, mut pre) = (0usize, 0u64);
@@ -2397,6 +2421,22 @@ impl Chunks {
                         Some(l) => {
                             // nearest first: what the budget cannot hold at this level is drawn at a coarser one
                             let n = rows.len() as u64;
+                            let join = moving
+                                && l == p.box_level
+                                && !c.glass
+                                && !is_hot
+                                && !p.own.is_empty()
+                                && copy_rows + rows.len() <= cfg.max_box_copies;
+                            if join && spend.take(u64::from(!copy_tags.contains(&c.imp_tag)), 12 * n) {
+                                self.residency.touch(c.key);
+                                self.residency.touch(p.keys[l]);
+                                self.residency.set_rank(c.key, size);
+                                self.residency.set_rank(p.keys[l], size);
+                                copy_tags.insert(c.imp_tag);
+                                copy_rows += rows.len();
+                                copies.push((c.imp_tag, i));
+                                continue;
+                            }
                             // the box itself is below every level `fit_level` looks at
                             let fit = if l == p.box_level {
                                 spend.take(1, 12 * n).then_some(l)
@@ -2457,33 +2497,44 @@ impl Chunks {
         imps.sort_unstable_by_key(|x| x.0);
         self.impostors.clear();
         self.imp_runs.clear();
-        for (tag, row) in imps {
+        copies.sort_unstable();
+        let (proxies, groups) = (imps.len(), copies.len());
+        self.impostors.reserve(proxies + copy_rows);
+        let (mut imps, mut copies) = (imps.into_iter().peekable(), copies.into_iter().peekable());
+        while let Some(tag) = [imps.peek().map(|x| x.0), copies.peek().map(|x| x.0)].into_iter().flatten().min() {
             let at = self.impostors.len() as u32;
-            match self.imp_runs.last_mut() {
-                Some(r) if r.0 == tag => r.2 = at + 1,
-                _ => self.imp_runs.push((tag, at, at + 1)),
+            while let Some((_, row)) = imps.next_if(|x| x.0 == tag) {
+                self.impostors.push(row);
             }
-            self.impostors.push(row);
+            while let Some((_, i)) = copies.next_if(|x| x.0 == tag) {
+                if let Src::Inst { proto, rows, .. } = &self.list[i as usize].src {
+                    if let Some(p) = self.protos.get(proto) {
+                        self.impostors.extend(rows.iter().map(|r| copy_row(r, &p.own)));
+                    }
+                }
+            }
+            self.imp_runs.push((tag, at, self.impostors.len() as u32));
         }
         // culling buffers of the groups drawn now are in use this frame (counted after `pump`)
         for d in &visible {
             self.residency.touch(cull_key(self.list[d.chunk as usize].key));
         }
         self.residency.touch(PYRAMID_KEY);
-        self.stats.drawn = visible.len();
+        self.stats.drawn = visible.len() + groups;
         self.stats.culled = culled;
         self.stats.lod_skipped = lod;
         self.stats.triangles_drawn = spend.tris as usize;
         self.frame = FrameStats {
             chunks: self.list.len(),
-            drawn: visible.len(),
+            drawn: visible.len() + groups,
             culled,
             lod_skipped: lod,
             occluded,
-            boxes: self.impostors.len(),
+            boxes: proxies,
             dropped,
-            draws: spend.draws + self.imp_runs.len() as u64,
-            triangles: spend.tris + self.impostors.len() as u64 * 12,
+            // a tag's first group of copies paid for the draw that `imp_runs` counts
+            draws: spend.draws - copy_tags.len() as u64 + self.imp_runs.len() as u64,
+            triangles: spend.tris + proxies as u64 * 12,
             total_triangles: self.total_tris,
             gpu_budget: self.residency.budget(),
             moving,
@@ -2495,6 +2546,11 @@ impl Chunks {
         };
         self.visible = visible;
         self.wanted = wanted;
+    }
+
+    /// The 3D view that `cull` and `pump` work for next.
+    pub(crate) fn begin_view(&mut self, view: u32) {
+        self.cull_view = view;
     }
 
     /// Writes the vertex tables made since the last frame; before `view` encodes its passes.
@@ -2919,9 +2975,10 @@ impl Chunks {
             return;
         }
         let need = plan.rows * ROW_BYTES;
-        if self.imp_buf.as_ref().is_none_or(|b| b.1 < need) {
+        let view = self.cull_view;
+        if self.imp_buf.get(&view).is_none_or(|b| b.1 < need) {
             let size = plan.bytes;
-            self.imp_buf = Some((
+            let made = (
                 device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("ddc-impostors"),
                     size,
@@ -2929,9 +2986,10 @@ impl Chunks {
                     mapped_at_creation: false,
                 }),
                 size,
-            ));
+            );
+            self.imp_buf.insert(view, made);
         }
-        if let Some((b, _)) = &self.imp_buf {
+        if let Some((b, _)) = self.imp_buf.get(&view) {
             queue.write_buffer(b, 0, bytemuck::cast_slice(&self.impostors));
         }
         for &(tag, _, _) in &self.imp_runs {
@@ -3024,6 +3082,7 @@ impl Chunks {
     /// Drops what the culling keeps for a 3D view that is gone.
     pub fn forget_cull_view(&mut self, view: u32) {
         self.cpu_rows.retain(|k, _| k.0 != view);
+        self.imp_buf.remove(&view);
         if let Some(gc) = self.cull_gpu.as_mut() {
             for k in gc.forget_view(view) {
                 self.residency.remove(cull_key(k));
@@ -3215,9 +3274,9 @@ impl Chunks {
         self.visible.iter().filter(|d| d.prepass).map(|d| self.draw_faces(pass, d, &[List::Early])).sum()
     }
 
-    /// Chunk proxy boxes (opaque-face pipeline).
+    /// Chunk proxy boxes and the boxes of small moving copies (opaque-face pipeline).
     pub fn draw_impostors(&self, pass: &mut wgpu::RenderPass<'_>) -> u32 {
-        let Some((rows, _)) = &self.imp_buf else {
+        let Some((rows, _)) = self.imp_buf.get(&self.cull_view) else {
             return 0;
         };
         let mut n = 0;
