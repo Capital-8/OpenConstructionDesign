@@ -23,6 +23,7 @@ const CARD_W: f32 = 340.0;
 const INSET: f32 = 12.0;
 /// Below this the view has no room for the card, which waits.
 const MIN_VIEW: egui::Vec2 = egui::vec2(360.0, 240.0);
+const WAIT: Duration = Duration::from_secs(600);
 const COMMAND: &str = "view3d.share";
 
 fn taken_id() -> egui::Id {
@@ -99,6 +100,8 @@ impl Marks {
 pub struct State {
     /// A file was made and the card waits for a calm moment.
     pub(crate) pending: bool,
+    /// Since when it waits; after [`WAIT`] the moment is given up.
+    pub(crate) since: Option<web_time::Instant>,
     /// The card is up, or steps aside for a moment.
     pub(crate) up: bool,
     /// Shown in this run: not a second time.
@@ -145,6 +148,11 @@ fn calm(app: &EditorApp, ctx: &egui::Context) -> bool {
         && app.export_job.is_none()
         && app.save.running.is_none()
         && !app.big.busy()
+        && !crate::shell::tasks_ui::running(app)
+        && app.data.dwg.is_none()
+        && !crate::deliver::ui::running()
+        // no dialog or tool window at all, a running print among them
+        && ddc_ui::z::top_window(ctx).is_none()
         && !crate::ai::apply_job::busy()
         && !crate::ai::ui::agent_busy()
         && app.quick.star.share.is_none()
@@ -205,6 +213,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     }
     taken.extend(crate::foot::rects(ctx));
     share::frame(app, ctx);
+    let st = &mut app.quick.star;
+    if st.pending && st.since.get_or_insert_with(web_time::Instant::now).elapsed() > WAIT {
+        (st.pending, st.since) = (false, None);
+    }
     let st = &app.quick.star;
     if !st.pending && !st.up {
         return;
@@ -220,6 +232,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     };
     if app.quick.star.pending {
         app.quick.star.pending = false;
+        app.quick.star.since = None;
         app.quick.star.up = true;
         app.quick.star.done = true;
         app.prefs.star.shown = app.prefs.star.shown.saturating_add(1);

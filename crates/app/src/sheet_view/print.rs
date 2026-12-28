@@ -973,7 +973,7 @@ fn finished(app: &mut EditorApp, ru: bool, p: &mut Print, o: &Outcome, keep: &mu
         Level::Warning
     };
     app.sh.toasts.push(level, o.headline(ru), None);
-    if o.files > 0 && !o.cancelled {
+    if o.files > 0 && !o.cancelled && o.clean() {
         crate::star::succeeded(app);
     }
     if wrote_pdf(p, o) {
