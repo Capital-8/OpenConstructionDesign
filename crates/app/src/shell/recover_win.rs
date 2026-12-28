@@ -477,7 +477,7 @@ fn record_silent_end(folder: &Path, logs: Option<&Path>, now: SystemTime) -> Opt
     let noted = last_crash_note(folder).and_then(|p| record_ms(&p)).zip(since).is_some_and(|(n, s)| n >= at(s));
     // a job's panic the program lived through is noted too: a fault in the log came after it
     let fault = log.as_deref().is_some_and(|l| l.contains(crate::last_words::FAULT));
-    if noted && !fault {
+    if (noted && !fault) || log.as_deref().is_some_and(crate::last_words::by_system) {
         return None;
     }
     write_silent_end(folder, at(now), since, log.as_deref())
@@ -1172,7 +1172,8 @@ impl EditorApp {
         };
         let swept = crate::project::sweep_work(&dir);
         // a second window has no marker, only the work it left
-        if swept.ended > 0 && !told && super::report_win::unannounced(&dir).is_none() {
+        let shut = logs.as_deref().is_some_and(crate::gfx::closed_by_system);
+        if swept.ended > 0 && !told && !shut && super::report_win::unannounced(&dir).is_none() {
             let ms = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_millis());
             let _ = write_silent_end(&dir, ms, None, None);
         }
@@ -2687,6 +2688,24 @@ mod tests {
         write_crash_note(&e, 1_700_000_000_000, "panic".into());
         assert!(record_silent_end(&e, None, SystemTime::now()).is_some());
         let _ = (std::fs::remove_dir_all(&d), std::fs::remove_dir_all(&e));
+    }
+
+    #[test]
+    fn a_shutdown_with_the_program_open_is_no_unexpected_end() {
+        let d = scratch("system_end");
+        ended_session(&d, "41");
+        let logs = d.join("logs");
+        let closed = format!("run 41, version 1\n{} end of the session\n", crate::last_words::CLOSED);
+        std::fs::write(logs.join("startup.1.log"), &closed).unwrap();
+        assert!(record_silent_end(&d, Some(&logs), SystemTime::now()).is_none());
+        assert!(!d.join(SESSION_ENDED).exists() && last_record(&d).is_none());
+        assert!(crate::gfx::closed_by_system(&logs));
+        // a fault while the system was closing is still told
+        ended_session(&d, "41");
+        std::fs::write(logs.join("startup.1.log"), format!("{closed}{} x\n", crate::last_words::FAULT)).unwrap();
+        assert!(record_silent_end(&d, Some(&logs), SystemTime::now()).is_some());
+        assert!(!crate::gfx::closed_by_system(&logs));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

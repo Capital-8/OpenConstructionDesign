@@ -419,6 +419,14 @@ pub fn logs_dir() -> Option<PathBuf> {
 /// Logs of earlier runs kept beside the one of this run.
 const LOGS_KEPT: usize = 7;
 
+/// Log of the last run without a window.
+const ASIDE: &str = "headless.log";
+
+/// The window before this one was closed by the system: a shutdown, a restart, a sign-out.
+pub(crate) fn closed_by_system(dir: &std::path::Path) -> bool {
+    std::fs::read(dir.join(log_name(1))).is_ok_and(|b| crate::last_words::by_system(&String::from_utf8_lossy(&b)))
+}
+
 fn log_name(i: usize) -> String {
     match i {
         0 => "startup.log".into(),
@@ -449,29 +457,41 @@ pub struct StartupLog {
 }
 
 impl StartupLog {
+    /// The log of a window; the logs of earlier windows move on.
     pub fn open() -> Self {
-        let path = logs_dir().map(|d| d.join(log_name(0)));
+        Self::open_in(logs_dir(), true)
+    }
+
+    /// The log of a run without a window of its own: those come in dozens and touch no window's log.
+    pub fn open_aside() -> Self {
+        Self::open_in(logs_dir(), false)
+    }
+
+    fn open_in(dir: Option<PathBuf>, window: bool) -> Self {
+        let mut log = Self::start(dir, window);
+        log.line(&format!("run {}, version {}", ddc_model::process_id(), env!("CARGO_PKG_VERSION")));
+        if let Some(p) = &log.path {
+            crate::last_words::arm(p, window);
+        }
+        log
+    }
+
+    fn start(dir: Option<PathBuf>, window: bool) -> Self {
+        let path = dir.map(|d| if window { d.join(log_name(0)) } else { d.join(ASIDE) });
         // a relaunch after a device loss keeps the lost session's lines
         let keep = std::env::var_os("DDC_GFX_RESETS").is_some();
         let file = path.as_ref().and_then(|p| {
             std::fs::create_dir_all(p.parent()?).ok()?;
             if !keep {
-                shift_logs(p.parent()?);
+                if window {
+                    shift_logs(p.parent()?);
+                }
+                std::fs::File::create(p).ok()?;
             }
-            std::fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .append(keep)
-                .truncate(!keep)
-                .open(p)
-                .ok()
+            // always at the end: `last_words` writes to the same file through a handle of its own
+            std::fs::OpenOptions::new().create(true).append(true).open(p).ok()
         });
-        let mut log = Self { file, path };
-        log.line(&format!("run {}, version {}", ddc_model::process_id(), env!("CARGO_PKG_VERSION")));
-        if let Some(p) = &log.path {
-            crate::last_words::arm(p);
-        }
-        log
+        Self { file, path }
     }
 
     /// One line appended to the log of this run, from outside the start; user names and keys are masked.
@@ -490,6 +510,7 @@ impl StartupLog {
     }
     pub fn line(&mut self, s: &str) {
         eprintln!("[startup] {s}");
+        let s = crate::shell::report_win::scrub_line_paths(s);
         if let Some(f) = &mut self.file {
             let _ = writeln!(f, "{s}");
         }
@@ -514,6 +535,28 @@ mod tests {
         let last = LOGS_KEPT + 3;
         assert!(log_of(&d, &(last - 1).to_string()).unwrap().contains(&format!("line of {}", last - 1)));
         assert!(log_of(&d, "1").is_none(), "the oldest are gone, and 1 is not 10");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn runs_without_a_window_leave_the_windows_logs_and_late_lines_follow_the_earlier() {
+        let d = std::env::temp_dir().join(format!("ddc-logs-aside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let mut first = StartupLog::start(Some(d.clone()), true);
+        first.line("one");
+        for _ in 0..LOGS_KEPT + 3 {
+            StartupLog::start(Some(d.clone()), false).line("command");
+        }
+        let mut names: Vec<_> = std::fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        assert_eq!(names, ["headless.log", "startup.log"]);
+        assert_eq!(std::fs::read_to_string(d.join(ASIDE)).unwrap(), "command\n");
+        // another handle writes in between, as `last_words` does
+        let p = d.join(log_name(0));
+        writeln!(std::fs::OpenOptions::new().append(true).open(&p).unwrap(), "between").unwrap();
+        first.line("two");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "one\nbetween\ntwo\n");
+        drop(first);
         let _ = std::fs::remove_dir_all(&d);
     }
 

@@ -432,7 +432,7 @@ fn main() -> Result<(), String> {
     }
     match ddc_app::headless_file::parse(&argv) {
         Ok(Some(fa)) => {
-            let mut log = StartupLog::open();
+            let mut log = StartupLog::open_aside();
             let safe = argv.iter().any(|s| s == "--safe-graphics");
             let code = ddc_app::headless_file::run(&fa, &mut |l, fa| {
                 render_loaded(l, fa, safe, &mut log)
@@ -456,10 +456,10 @@ fn main() -> Result<(), String> {
     if let Some(n) = a.synthetic {
         return synthetic(n, &a);
     }
-    let mut log = StartupLog::open();
     let argv1: Vec<String> = std::env::args().collect();
     // scripted runs: no recovery dialog, no session mark, no crash snapshot of their own
     let no_recovery = ddc_app::headless_file::no_recovery(&argv1);
+    let mut log = if no_recovery { StartupLog::open_aside() } else { StartupLog::open() };
     if !no_recovery {
         shell::recover_win::install_crash_handler(ddc_app::prefs::Prefs::load().autosave_folder());
     }
@@ -1631,7 +1631,7 @@ fn bench_window(
     open_ms: f64,
     a: &Args,
 ) -> Result<(), String> {
-    let mut log = StartupLog::open();
+    let mut log = StartupLog::open_aside();
     let (pick, desc, ..) = pick_backend(a.safe, &mut log)?;
     let tris = scene.triangle_count();
     let mut wb =
