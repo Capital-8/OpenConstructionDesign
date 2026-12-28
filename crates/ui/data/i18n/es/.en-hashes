@@ -333,7 +333,7 @@
 "cmd.mgr.scope": "4b551944",
 "cmd.mgr.scope.desc": "64d7ab18",
 "cmd.str.at_grids": "b399fc5d",
-"cmd.str.at_grids.desc": "04164322",
+"cmd.str.at_grids.desc": "e1d68e38",
 "cmd.str.grid": "76ba2310",
 "cmd.str.grid.desc": "4a5b55c1",
 "cmd.ui.icons.color": "3a1ee2af",
@@ -4296,5 +4296,11 @@
 "dlg.dw.browser": "f03b872e",
 "view_range.anno": "3bd290fe",
 "view_range.anno.err": "2e9fb291",
-"view_range.anno.hint": "bd4320e7"
+"view_range.anno.hint": "bd4320e7",
+"cmd.arch.wall_room.desc": "26760486",
+"cmd.mep.check_system.desc": "73de95d0",
+"cmd.mep.system.desc": "73de95d0",
+"cmd.mgr.level_delete.desc": "6a342349",
+"cmd.mgr.level_rename.desc": "b02982bd",
+"cmd.mod.reveal.desc": "f33348b7"
 }
