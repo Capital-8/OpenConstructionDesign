@@ -180,12 +180,16 @@ fn a_wall_within_an_opening_shares_no_volume() {
 }
 
 /// What both rules that look at walls in doors say of a wall a→b beside a wall with a door from
-/// 2.0 to 2.9 along x.
+/// 2.0 to 2.9 along x, 2.1 high.
 fn at_door(a: (f64, f64), b: (f64, f64)) -> Vec<&'static str> {
+    at_door_high(a, b, 3.0)
+}
+
+fn at_door_high(a: (f64, f64), b: (f64, f64), height: f64) -> Vec<&'static str> {
     let mut s = site();
     let host = s.wall((0.0, 0.0), (5.0, 0.0));
     let door = s.opening(host, "door", 2.0, 0.9, 2.1);
-    let other = s.wall(a, b);
+    let other = s.tall(a, b, s.low, height);
     let told = s.told_by(&["duplicates", "opening_overlap"]);
     for (key, ids) in &told {
         let pair = if *key == "ai.check.wall_overlap" { [host, other] } else { [door, other] };
@@ -202,6 +206,7 @@ fn a_wall_standing_in_a_door_is_told_once() {
     assert_eq!(at_door((1.95, 0.0), (1.95, 2.0)), across, "5 cm into the width");
     assert_eq!(at_door((2.2, 0.0), (3.2, 0.05)), across, "3 degrees off the host");
     assert_eq!(at_door((2.2, 0.0), (2.7, 0.0)), ["ai.check.wall_overlap"], "along, in the host body above the head");
+    assert_eq!(at_door_high((2.2, 0.0), (2.7, 0.0), 2.1), across, "along, wholly inside the door");
     let none: [&str; 0] = [];
     assert_eq!(at_door((1.9, 0.0), (1.9, 2.0)), none, "flush with the reveal");
     assert_eq!(at_door((2.45, 0.2), (2.45, 2.0)), none, "clear of the face");

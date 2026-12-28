@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Walls that stand in the same place, on one storey or across storeys, and walls that stand in
-//! a door where `rule_opening` does not look: a wall of another storey, or one nearly along the
-//! host. Parallel straight walls and arc walls of one circle are compared; a leaning or tapered
+//! a door where `rule_opening` does not look: a wall of another storey, or one along the host
+//! that fits into the door. Parallel straight walls and arc walls of one circle are compared; a leaning or tapered
 //! wall only with one of the same shape. Curtain walls, and doors in any of these, are not judged.
 
 use std::collections::{HashMap, HashSet};
@@ -533,6 +533,7 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
         found.push((first, second, common, fix));
     });
     found.sort_by_key(|x| (x.0.min(x.1), x.0.max(x.1)));
+    let told: HashSet<(i64, i64)> = found.iter().map(|x| (x.0.min(x.1), x.0.max(x.1))).collect();
     for (a, b, common, fix) in found {
         s.add(
             Severity::Warning,
@@ -579,14 +580,20 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
             {
                 continue;
             }
-            // each fault is told once: a wall along the host is an overlap, one across it on the
-            // same storey belongs to `rule_opening`
-            let straight = host.arc.is_none() && g.arc.is_none();
-            if !straight || host.beside(g).is_some() || (host.level == g.level && judged_across(host.normal().0, g.normal().0)) {
-                continue;
-            }
-            // a face ending on the host still stands in the doorway
-            if crosses(host, g, t, (host.side.0 - SIDE, host.side.1 + SIDE))
+            // each fault is told once: not here when it is an overlap already, or a wall across
+            // the host on the same storey, which belongs to `rule_opening`
+            let pair = (host.id.min(g.id), host.id.max(g.id));
+            let inside = match host.beside(g) {
+                Some(b) => b.depth > SIDE && b.t.0 < t.1 && t.0 < b.t.1 && !told.contains(&pair) && !cut.contains(&pair),
+                // a face ending on the host still stands in the doorway
+                None => {
+                    host.arc.is_none()
+                        && g.arc.is_none()
+                        && !(host.level == g.level && judged_across(host.normal().0, g.normal().0))
+                        && crosses(host, g, t, (host.side.0 - SIDE, host.side.1 + SIDE))
+                }
+            };
+            if inside
                 && lives.together((false, host.id), (false, g.id))
                 && lives.together((true, d.id), (false, g.id))
             {
