@@ -366,7 +366,7 @@ fn style_and_performance_pick_through_their_commands_and_survive_a_layout() {
 #[test]
 fn drawing_aid_toggles_reach_the_plan_tool() {
     let mut a = app();
-    assert!(a.sbar.grid && a.sbar.snap && !a.sbar.ortho);
+    assert!(a.prefs.plan_grid && a.sbar.snap && !a.sbar.ortho);
     for (id, key) in [
         ("view.grid_toggle", "F7"),
         ("view.snap_toggle", "F3"),
@@ -378,7 +378,7 @@ fn drawing_aid_toggles_reach_the_plan_tool() {
         assert_ne!(c.t(&format!("cmd.{id}")), format!("cmd.{id}"));
         assert!(a.run(id));
     }
-    assert!(!a.sbar.grid && !a.sbar.snap && a.sbar.ortho);
+    assert!(!a.prefs.plan_grid && !a.sbar.snap && a.sbar.ortho);
     assert!(!a.ed.tool.grid_on && !a.ed.tool.snap_on && a.ed.tool.ortho);
     // in 3D the snap toggle is the 3D editor's own switch
     a.view3d = true;
