@@ -581,7 +581,7 @@ impl St<'_> {
 }
 
 /// Report name of a hatch drawn with fewer lines than its pattern has.
-const THINNED: &str = "HATCH (dense pattern, drawn with fewer lines)";
+const THINNED: &str = "some lines of a dense HATCH";
 
 /// Fill in world coordinates: loops mapped, pattern clipped in the entity plane, then mapped.
 fn fill(st: &mut St, f: &Fill, m: &Aff, ctx: Option<&Ctx>) {
