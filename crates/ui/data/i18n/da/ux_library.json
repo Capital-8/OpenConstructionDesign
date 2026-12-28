@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done} af {total}",
  "ux_library.load_cancel_tip": "Stop læsningen af filen; intet tilføjes",
  "ux_library.load_cancelled": "Læsning af {file} blev annulleret. Intet blev tilføjet.",
- "ux_library.err_inside_out": "{form}: med disse værdier vendes legemet på vrangen ({from} mm → {to} mm). Intet er ændret."
+ "ux_library.err_inside_out": "{form}: med disse værdier vendes legemet på vrangen ({from} mm → {to} mm). Intet er ændret.",
+ "ux_library.err_nothing_left": "{form}: med disse værdier efterlader udskæringerne intet af legemet. Intet er ændret."
 }

@@ -735,3 +735,25 @@ fn a_batch_cannot_smuggle_a_wall_family_in_without_its_wall() {
     assert_eq!(m.add_components(&[hosted.clone(), hosted]).unwrap().len(), 2);
     assert_eq!(m.components(None).unwrap().len(), 2);
 }
+
+/// A project saved before the check may hold a type whose voids take everything: it stays usable.
+#[test]
+fn a_stored_empty_type_stops_nothing() {
+    let Fx { mut m, level, .. } = fx();
+    let json = r#"{"name":"Bored","category":"generic","unit":"mm","params":[{"name":"Hole","type":"length","default":"40mm"}],
+        "forms":[{"name":"Block","extrude":{"rect":[-50,-50,50,50]},"z":[0,10]},
+        {"name":"Bore","void":true,"extrude":{"rect":["-Hole/2","-Hole/2","Hole/2","Hole/2"]},"z":[0,10]}]}"#;
+    let (family, _) = m.define_family_json(json).unwrap().unwrap();
+    let t = m.add_comp_type(family, "T", &[("Hole".into(), ParamValue::Num(0.04))]).unwrap();
+    let full = [("Hole".to_string(), ParamValue::Num(0.1))];
+    let e = m.set_comp_type_values(t, &full).unwrap_err().to_string();
+    assert!(e.contains("leave nothing"), "{e}");
+    // what an older version stored
+    let kept: String = m.sql().query_row("SELECT vals FROM comp_type WHERE id=?1", [t], |r| r.get(0)).unwrap();
+    let (was, is) = if kept.contains("0.04") { ("0.04", "0.1") } else { ("40", "100") };
+    assert!(kept.contains(was), "{kept}");
+    m.sql().execute("UPDATE comp_type SET vals=?2 WHERE id=?1", (t, kept.replace(was, is))).unwrap();
+    let id = m.add_component(&CompSpec::at(level, t, 1.0, 1.0)).unwrap();
+    near(m.component_quantities(id).unwrap().volume, 0.0, 1e-12);
+    m.set_comp_type_values(t, &full).unwrap();
+}

@@ -26,5 +26,6 @@
  "ux_library.loading_n": "{file}: {stage} {done}/{total}",
  "ux_library.load_cancel_tip": "A fájl olvasásának leállítása; semmi sem kerül hozzáadásra",
  "ux_library.load_cancelled": "{file} olvasása megszakítva. Semmi sem lett hozzáadva.",
- "ux_library.err_inside_out": "{form}: ezekkel az értékekkel a test kifordul ({from} mm → {to} mm). Semmi sem változott."
+ "ux_library.err_inside_out": "{form}: ezekkel az értékekkel a test kifordul ({from} mm → {to} mm). Semmi sem változott.",
+ "ux_library.err_nothing_left": "{form}: ezekkel az értékekkel a kivágások semmit sem hagynak a testből. Semmi sem változott."
 }
