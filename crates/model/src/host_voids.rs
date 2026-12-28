@@ -5,7 +5,7 @@
 //! no host. The cut runs through the join machinery (`mass`): display, plan, quantities, IFC.
 //! For a door or window the void replaces the rectangle of the opening row, which stays for the
 //! schedules. Two derived tables, written before and after the components are regenerated:
-//! `host_cut` (who cuts whom) and `opening_shape` (openings cut by a shape, with its area).
+//! `host_cut` (who cuts whom, also a door or window with a rebate: `opening_reveal`) and `opening_shape` (openings cut by a shape, with its area).
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
@@ -124,7 +124,13 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
             }
         }
     }
+    // a wall whose hole is not the rectangle takes the same way; a shape its family draws comes first
+    for (comp, wall) in crate::opening_reveal::cutters(db)? {
+        any = true;
+        cuts.push((comp, "wall", wall));
+    }
     cuts.sort();
+    cuts.dedup();
     shaped.sort_by_key(|s| s.0);
     let old: Vec<(i64, String, i64)> = db
         .prepare_cached("SELECT comp, kind, ref FROM host_cut ORDER BY comp, kind, ref")?

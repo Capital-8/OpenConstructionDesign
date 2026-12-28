@@ -525,6 +525,7 @@ pub(crate) fn logged(
         Some(since) => {
             let plan_s = crate::perf::span("regen.plan");
             crate::cuts::sync_walls(db)?;
+            crate::opening_reveal::place_fills(db)?;
             let plan = match crate::changes::dirty_after(tracker, since, covered) {
                 Some(rows) => Plan::new(db, idx, &rows)?,
                 None => None,
@@ -567,6 +568,7 @@ pub(crate) fn full(db: &Connection) -> Result<Inv, Error> {
 fn full_in(db: &Connection, idx: Option<&mut Index>, sync: bool) -> Result<Inv, Error> {
     if sync {
         crate::cuts::sync_walls(db)?;
+        crate::opening_reveal::place_fills(db)?;
     }
     // openings cut by a shape are known before the walls are measured
     let cutting = crate::host_voids::sync(db)?;

@@ -122,6 +122,8 @@ use crate::Error;
 /// 68 - components on a roof `comp.host_roof`, `comp.host_plumb`, derived `comp_lean` (additive, nullable,
 /// `roof_host::migrate`). A file that holds such a component, or a family that stands plumb, raises
 /// its `min_reader` to 68.
+/// 69 - depth of a door or window in its wall and the overlap of the wall on its frame
+/// `opening.reveal` (additive, nullable: empty keeps the place and hole of older files, `opening_reveal::migrate`).
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -136,7 +138,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -537,6 +539,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::joints::migrate(&tx)?;
     crate::elem_types::migrate(&tx)?;
     crate::opening_etype::migrate(&tx)?;
+    crate::opening_reveal::migrate(&tx)?;
     crate::roofs::migrate(&tx)?;
     crate::measure::migrate(&tx)?;
     crate::scope::migrate(&tx)?;

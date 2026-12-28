@@ -253,6 +253,41 @@ fn fill_spec(level: i64, ctype: i64, wall: i64, o: &OpeningSpec) -> CompSpec {
     spec
 }
 
+/// The component of a door or window; a plain one gets the generated family of its kind.
+/// Returns it with the inverse that takes a new one away.
+pub(crate) fn fill_of_opening(db: &Connection, opening: i64) -> Result<(i64, Inv), Error> {
+    let comp = "SELECT c.id FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1";
+    if let Some(c) = db.query_row(comp, [opening], |r| r.get(0)).optional()? {
+        return Ok((c, Inv::default()));
+    }
+    let (wall, o, side, hinge): (i64, OpeningSpec, bool, bool) = db.query_row(
+        "SELECT wall, along, width, sill, height, kind, swing_side, swing_hinge FROM opening WHERE id=?1",
+        [opening],
+        |r| {
+            let o = OpeningSpec {
+                along: r.get(1)?,
+                width: r.get(2)?,
+                sill: r.get(3)?,
+                height: r.get(4)?,
+                kind: r.get(5)?,
+            };
+            Ok((r.get(0)?, o, r.get(6)?, r.get(7)?))
+        },
+    )?;
+    let level = db.query_row("SELECT level FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+    let m0 = marks(db)?;
+    let fam = fill_family(db, &o.kind, None)?;
+    let ct = sized_type(db, fam, None, o.width, o.height, o.sill)?;
+    let spec = fill_spec(level, ct, wall, &o);
+    let (level, vals) = checked(db, &spec)?;
+    let cid = insert(db, &spec, level, &vals)?;
+    turn_fill(db, cid, hinge, side)?;
+    db.execute("INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, cid])?;
+    let ty = crate::opening_etype::link_comp_type(db, opening, ct)?;
+    let inv = Inv::default().delete("opening_comp", "opening", opening).delete("comp", "id", cid).then(ty);
+    Ok((cid, drop_new(inv, m0)))
+}
+
 /// Keeps the component of a filled opening on it after the opening row changed to `o` (inside
 /// the same operation): it moves with the centre and sill and takes the type of its family with
 /// the new sizes; a void loses its fill. Returns the inverse to run before the opening's own.
