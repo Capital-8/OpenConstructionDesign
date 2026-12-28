@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} tas bort",
  "param_drop.undo": "Ett Ctrl+Z återställer alla.",
  "param_drop.confirm": "Ta bort värden och spara",
- "param_drop.cancel": "Avbryt"
+ "param_drop.cancel": "Avbryt",
+ "param_drop.title_codes": "Ta bort kategorikoder?",
+ "param_drop.intro_type": "Typen för {name} ändras, därför försvinner:",
+ "param_drop.code_line": "{category}: koden {code} tas bort",
+ "param_drop.codes": "Kategorikoder: {n}",
+ "param_drop.confirm_codes": "Ta bort och spara"
 }

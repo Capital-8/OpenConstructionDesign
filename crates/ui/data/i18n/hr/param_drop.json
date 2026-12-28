@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} bit će uklonjeno",
  "param_drop.undo": "Jedan Ctrl+Z vraća ih sve.",
  "param_drop.confirm": "Ukloni vrijednosti i spremi",
- "param_drop.cancel": "Odustani"
+ "param_drop.cancel": "Odustani",
+ "param_drop.title_codes": "Ukloniti kodove kategorija?",
+ "param_drop.intro_type": "Vrsta parametra {name} se mijenja, pa se uklanja:",
+ "param_drop.code_line": "{category}: kod {code} bit će uklonjen",
+ "param_drop.codes": "Kodovi kategorija: {n}",
+ "param_drop.confirm_codes": "Ukloni i spremi"
 }

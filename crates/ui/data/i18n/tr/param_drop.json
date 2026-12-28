@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} kaldırılacak",
  "param_drop.undo": "Tek bir Ctrl+Z hepsini geri getirir.",
  "param_drop.confirm": "Değerleri kaldır ve kaydet",
- "param_drop.cancel": "Vazgeç"
+ "param_drop.cancel": "Vazgeç",
+ "param_drop.title_codes": "Kategori kodları kaldırılsın mı?",
+ "param_drop.intro_type": "{name} türü değişiyor, bu nedenle şunlar kaldırılıyor:",
+ "param_drop.code_line": "{category}: {code} kodu kaldırılacak",
+ "param_drop.codes": "Kategori kodları: {n}",
+ "param_drop.confirm_codes": "Kaldır ve kaydet"
 }

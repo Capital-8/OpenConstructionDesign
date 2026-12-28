@@ -4,5 +4,10 @@
  "param_drop.line": "{category}：{values} 将被删除",
  "param_drop.undo": "一次 Ctrl+Z 即可全部恢复。",
  "param_drop.confirm": "删除值并保存",
- "param_drop.cancel": "取消"
+ "param_drop.cancel": "取消",
+ "param_drop.title_codes": "删除类别代码？",
+ "param_drop.intro_type": "{name} 的类型将更改，因此以下内容会被删除：",
+ "param_drop.code_line": "{category}：代码 {code} 将被删除",
+ "param_drop.codes": "类别代码：{n}",
+ "param_drop.confirm_codes": "删除并保存"
 }

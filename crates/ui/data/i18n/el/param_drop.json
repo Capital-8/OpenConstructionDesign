@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: θα αφαιρεθούν {values}",
  "param_drop.undo": "Ένα Ctrl+Z τις επαναφέρει όλες.",
  "param_drop.confirm": "Αφαίρεση τιμών και αποθήκευση",
- "param_drop.cancel": "Άκυρο"
+ "param_drop.cancel": "Άκυρο",
+ "param_drop.title_codes": "Αφαίρεση κωδικών κατηγοριών;",
+ "param_drop.intro_type": "Ο τύπος της παραμέτρου {name} αλλάζει, γι' αυτό αφαιρούνται:",
+ "param_drop.code_line": "{category}: ο κωδικός {code} θα αφαιρεθεί",
+ "param_drop.codes": "Κωδικοί κατηγοριών: {n}",
+ "param_drop.confirm_codes": "Αφαίρεση και αποθήκευση"
 }

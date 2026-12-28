@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} हटाए जाएँगे",
  "param_drop.undo": "एक Ctrl+Z सब वापस ले आएगा।",
  "param_drop.confirm": "मान हटाएँ और सहेजें",
- "param_drop.cancel": "रद्द करें"
+ "param_drop.cancel": "रद्द करें",
+ "param_drop.title_codes": "श्रेणी कोड हटाएँ?",
+ "param_drop.intro_type": "{name} का प्रकार बदल रहा है, इसलिए ये हट जाएँगे:",
+ "param_drop.code_line": "{category}: कोड {code} हटा दिया जाएगा",
+ "param_drop.codes": "श्रेणी कोड: {n}",
+ "param_drop.confirm_codes": "हटाएँ और सहेजें"
 }

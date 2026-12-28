@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} poistetaan",
  "param_drop.undo": "Yksi Ctrl+Z palauttaa ne kaikki.",
  "param_drop.confirm": "Poista arvot ja tallenna",
- "param_drop.cancel": "Peruuta"
+ "param_drop.cancel": "Peruuta",
+ "param_drop.title_codes": "Poistetaanko luokkien koodit?",
+ "param_drop.intro_type": "Parametrin {name} tyyppi muuttuu, joten nämä poistuvat:",
+ "param_drop.code_line": "{category}: koodi {code} poistetaan",
+ "param_drop.codes": "Luokkien koodit: {n}",
+ "param_drop.confirm_codes": "Poista ja tallenna"
 }

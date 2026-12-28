@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: ستُزال {values}",
  "param_drop.undo": "ضغطة واحدة على Ctrl+Z تعيدها كلها.",
  "param_drop.confirm": "أزِل القيم واحفظ",
- "param_drop.cancel": "إلغاء"
+ "param_drop.cancel": "إلغاء",
+ "param_drop.title_codes": "إزالة رموز الفئات؟",
+ "param_drop.intro_type": "يتغيّر نوع {name}، لذلك يُزال ما يلي:",
+ "param_drop.code_line": "{category}: سيُزال الرمز {code}",
+ "param_drop.codes": "رموز الفئات: {n}",
+ "param_drop.confirm_codes": "أزِل واحفظ"
 }
