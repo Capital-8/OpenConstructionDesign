@@ -1173,7 +1173,8 @@ impl Edit3d {
             let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
             paint::edges_kept(&painter, &cam, &sel_outline::box_edges(&b), s, &view.clip());
         }
-        for i in drawn {
+        let _ = drawn;
+        for &i in &sel_bodies {
             let f = &bodies.feature(i, scene).edges;
             let s = Stroke::new(crate::overlay::OUTLINE_PX, accent);
             match moving {
