@@ -1,0 +1,22 @@
+# The contextual ribbon tab of a selected door and of a selected window.
+size 1600x900
+click-demo door
+fit
+frames 8
+quiet
+assert selected 1
+shot door.png
+reset
+click-demo wall
+fit
+run arch.window
+at 5,0
+frames 4
+key escape
+key escape
+mode select
+at 5,0
+frames 8
+quiet
+assert selected 1
+shot window.png
