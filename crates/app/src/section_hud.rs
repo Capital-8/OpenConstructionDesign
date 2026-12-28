@@ -113,7 +113,7 @@ mod tests {
     use ddc_model::LineClass;
 
     fn drawing(prims: Vec<ViewPrim>) -> Drawing {
-        Drawing { prims, bbox: [0.0; 4] }
+        Drawing { prims, bbox: [0.0; 4], dims: None }
     }
 
     fn level() -> ViewPrim {
