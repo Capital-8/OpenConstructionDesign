@@ -2041,7 +2041,13 @@ fn route_fam_params<'a>(
             };
             let key = a.key.trim().to_lowercase();
             if let Some(path) = key.strip_prefix(ddc_geom::component::joint::KEY) {
-                let top = f.ext.joints.iter().find(|j| j.name.to_lowercase() == path).map(|j| j.name.clone());
+                // the names as the family writes them, nested parts included
+                let values = f.types.first().map_or(&[][..], |t| &t.values);
+                let top = f
+                    .resolve(values, &[])
+                    .ok()
+                    .and_then(|r| f.motion(&r).ok())
+                    .and_then(|m| m.joints.iter().find(|j| j.name.to_lowercase() == path).map(|j| j.name.clone()));
                 let text = &match &a.val {
                     query::Val::Lit(t) => t.clone(),
                     query::Val::Metres(x) => format!("{x}m"),
