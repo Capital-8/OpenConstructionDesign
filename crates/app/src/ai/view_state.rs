@@ -394,6 +394,8 @@ pub fn reset(app: &mut EditorApp) {
     app.plan.b.vis.parts = v.parts;
     if app.ed.level != v.level {
         app.ed.set_level(v.level);
+        // the kept camera and cuts are measured from that level
+        app.view.rebase(app.ed.elevation);
     }
     app.ed.selection = v.selection;
     app.plan.center = v.center;

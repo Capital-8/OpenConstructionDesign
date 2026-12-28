@@ -657,7 +657,9 @@ pub fn show(
         }
     }
     if let Some(s) = step {
-        v.nav.walk = None;
+        if v.nav.walk.take().is_some() {
+            v.aim(scene);
+        }
         let to = step_target(v.camera.pose(), s);
         v.nav.go(&v.camera, to);
     }
@@ -667,13 +669,13 @@ pub fn show(
     v.nav.cube_turns = pro && resp.dragged();
     if resp.dragged() {
         let d = resp.drag_delta();
+        if pro && grab.is_some() && v.nav.pivot.is_none() {
+            v.nav.pivot = v.orbit_pivot(scene).or(Some(v.camera.target));
+        }
         match grab {
             Some(Grab::Cube) => {
                 v.nav.anim = None;
                 if pro {
-                    if v.nav.pivot.is_none() {
-                        v.nav.pivot = v.orbit_pivot(scene).or(Some(v.camera.target));
-                    }
                     let k = crate::nav_scheme::pro::ORBIT_RAD_PER_PX / ddc_render::ORBIT_RAD_PER_PX;
                     let p = v.nav.pivot.unwrap_or(v.camera.target);
                     v.camera.orbit_about(p, d.x * k, d.y * k);
@@ -684,7 +686,9 @@ pub fn show(
             Some(Grab::Ring) => {
                 if let Some(to) = resp.interact_pointer_pos() {
                     v.nav.anim = None;
-                    v.camera.yaw += ring_yaw_delta(c, to - d, to, v.camera.pitch < 0.0);
+                    let p = v.nav.pivot.unwrap_or(v.camera.target);
+                    let turn = ring_yaw_delta(c, to - d, to, v.camera.pitch < 0.0);
+                    super::turn_z(&mut v.camera, p, turn);
                 }
             }
             None => {}
@@ -723,8 +727,8 @@ pub fn show(
         }
     });
     match menu {
-        Some(MenuAct::Persp) => super::overlay::set_ortho(v, false),
-        Some(MenuAct::Ortho) => super::overlay::set_ortho(v, true),
+        Some(MenuAct::Persp) => super::overlay::set_ortho(v, scene, false),
+        Some(MenuAct::Ortho) => super::overlay::set_ortho(v, scene, true),
         Some(MenuAct::Home) => v.nav.go_home(&mut v.camera, extents, aspect),
         Some(MenuAct::Fit) => {
             v.nav.walk = None;

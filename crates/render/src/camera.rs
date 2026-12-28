@@ -8,6 +8,9 @@ use glam::{Mat4, Vec3};
 /// Turn of the camera per pixel of an orbit drag, radians.
 pub const ORBIT_RAD_PER_PX: f32 = 0.008;
 
+/// Closest the eye comes to its target, m.
+pub const MIN_DISTANCE: f32 = 0.05;
+
 #[derive(Clone, Copy, Debug)]
 pub struct Ray {
     pub origin: Vec3,
@@ -149,9 +152,33 @@ impl OrbitCamera {
     pub fn depth_of(&self, p: Vec3) -> f32 {
         (self.eye() - p).dot(self.back())
     }
+    /// Puts the target at the depth of `p`, on the middle ray: the picture stays, turns and zooms
+    /// go about what is looked at. Nothing for a point behind the eye of a perspective.
+    pub fn aim_at(&mut self, p: Vec3) {
+        if self.ortho {
+            self.target += self.back() * (p - self.target).dot(self.back());
+            return;
+        }
+        let d = self.depth_of(p);
+        if d.is_finite() && d >= MIN_DISTANCE {
+            self.to_first_person(d);
+        }
+    }
+    /// A parallel view reaches over the whole of `b`, also when the model grew after the last fit
+    /// or the target went far from it.
+    pub fn reach(&mut self, b: &Aabb) {
+        let far = ((b.min + b.max) * 0.5 - self.target).length() + (b.max - b.min).length() * 0.5;
+        if far.is_finite() {
+            self.scene_radius = self.scene_radius.max((far - 10.0) / 4.0);
+        }
+    }
     /// Camera homothety centred at `p`: the point `p` stays under the cursor.
     pub fn zoom_about(&mut self, p: Vec3, factor: f32) {
-        let nd = (self.distance * factor.clamp(0.05, 20.0)).clamp(0.05, 1.0e6);
+        // a target right before the eye would stop the way to a point far behind it
+        if !self.ortho && self.distance * factor < MIN_DISTANCE && self.depth_of(p) > self.distance {
+            self.aim_at(p);
+        }
+        let nd = (self.distance * factor.clamp(0.05, 20.0)).clamp(MIN_DISTANCE, 1.0e6);
         let f = nd / self.distance;
         self.target = p + (self.target - p) * f;
         self.distance = nd;
@@ -303,6 +330,51 @@ mod tests {
         let after = c.project(p, 1.6);
         assert!((before.x - after.x).abs() < 1e-4 && (before.y - after.y).abs() < 1e-4);
         assert!((c.distance - 5.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_near_target_does_not_stop_the_zoom_to_a_far_wall() {
+        let mut c = OrbitCamera { distance: 1.0, pitch: 0.1, ..Default::default() };
+        let wall = c.eye() - c.back() * 30.0 + c.right_axis() * 2.0;
+        let at = c.project(wall, 1.6);
+        for _ in 0..60 {
+            c.zoom_about(wall, 1.0 / 1.1);
+        }
+        let left = (c.eye() - wall).length();
+        assert!(left < 0.2, "still {left} m from the wall");
+        let now = c.project(wall, 1.6);
+        assert!((at.x - now.x).abs() < 1e-2 && (at.y - now.y).abs() < 1e-2, "{at:?} {now:?}");
+    }
+
+    #[test]
+    fn aiming_keeps_the_picture() {
+        for ortho in [false, true] {
+            let mut c = OrbitCamera { ortho, ..Default::default() };
+            let seen = [Vec3::new(1.0, 2.0, 0.5), Vec3::new(-2.0, 0.0, 1.0)];
+            let before = seen.map(|p| c.project(p, 1.5).truncate());
+            let p = c.target - c.back() * 7.0;
+            c.aim_at(p);
+            assert!((c.target - p).length() < 1e-3, "ortho {ortho}: {:?}", c.target);
+            for (p, b) in seen.iter().zip(before) {
+                assert!((c.project(*p, 1.5).truncate() - b).length() < 1e-3, "ortho {ortho}");
+            }
+            let pose = c.pose();
+            if !ortho {
+                c.aim_at(c.eye() + c.back());
+                assert_eq!(c.pose(), pose, "a point behind the eye");
+            }
+        }
+    }
+
+    #[test]
+    fn a_parallel_view_reaches_over_a_model_that_grew() {
+        let mut c = OrbitCamera { ortho: true, pitch: 0.0, ..Default::default() };
+        let b = Aabb { min: Vec3::splat(-300.0), max: Vec3::splat(300.0) };
+        c.reach(&b);
+        for s in [-1.0, 1.0] {
+            let z = c.project(c.target + c.back() * 300.0 * s, 1.0).z;
+            assert!(z > 0.0 && z < 1.0, "cut away at {s}: {z}");
+        }
     }
 
     #[test]

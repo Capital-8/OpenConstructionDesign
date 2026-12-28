@@ -1,0 +1,46 @@
+# A whole house: sides, from below, styles, parallel and back, a walk and the parallel view out of it.
+size 1280x800
+sample-demo house
+run view.3d
+wait 3
+run view.zoom_fit
+frames 10
+shot fit.png
+drag 640,430 260,0 8 m
+frames 10
+shot pan.png
+run view.zoom_fit
+frames 6
+scroll 640,430 0,600
+frames 10
+shot wheel.png
+run view.zoom_fit
+frames 6
+run view.projection
+frames 10
+shot parallel.png
+run view.projection
+frames 10
+shot persp_again.png
+run view.style_hidden
+frames 10
+shot hidden.png
+run view.style_xray
+frames 10
+shot xray.png
+run view.style_wireframe
+frames 10
+shot wire.png
+run view.style_shaded
+run view.section_box
+frames 10
+shot box.png
+run view.section_box
+run view.zoom_fit
+frames 6
+run view.walk
+frames 10
+shot walk.png
+run view.projection
+frames 10
+shot walk_parallel.png
