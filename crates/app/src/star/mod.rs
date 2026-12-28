@@ -25,6 +25,25 @@ const INSET: f32 = 12.0;
 const MIN_VIEW: egui::Vec2 = egui::vec2(360.0, 240.0);
 const COMMAND: &str = "view3d.share";
 
+fn taken_id() -> egui::Id {
+    egui::Id::new("ddc.star.taken")
+}
+
+/// A 3D view tells where it is and where its buttons stand.
+pub(crate) fn view_3d(ctx: &egui::Context, rect: egui::Rect, buttons: Option<egui::Rect>) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| {
+        let v = d.get_temp_mut_or_default::<(u64, f32, Vec<egui::Rect>)>(taken_id());
+        if v.0 != pass {
+            *v = (pass, 0.0, vec![]);
+        }
+        if rect.height() > 1.0 {
+            v.1 = rect.width() / rect.height();
+        }
+        v.2.extend(buttons);
+    });
+}
+
 /// What `prefs.txt` keeps.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Marks {
@@ -141,6 +160,21 @@ fn corner(area: egui::Rect, rtl: bool) -> (egui::Align2, egui::Pos2) {
     }
 }
 
+/// `area` with its bottom raised until a card of `size` in the corner lies on nothing in `taken`.
+fn clear_of(mut area: egui::Rect, rtl: bool, size: egui::Vec2, taken: &[egui::Rect]) -> Option<egui::Rect> {
+    loop {
+        let (pivot, at) = corner(area, rtl);
+        let card = pivot.anchor_size(at, size);
+        if card.top() < area.top() {
+            return None;
+        }
+        match taken.iter().filter(|r| r.intersects(card)).map(|r| r.top()).reduce(f32::min) {
+            Some(top) => area.max.y = top.min(area.max.y - 1.0),
+            None => return Some(area),
+        }
+    }
+}
+
 /// A window stands where the card was.
 fn covered(ctx: &egui::Context, card: egui::Id) -> bool {
     // the window list has its own lock: ids first, then asked
@@ -162,20 +196,28 @@ enum Act {
 
 /// Once per frame from `quick::frame`.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
-    if area.height() > 1.0 {
-        app.quick.star.view_aspect = area.width() / area.height();
+    let pass = ctx.cumulative_pass_nr();
+    let seen = ctx.data(|d| d.get_temp::<(u64, f32, Vec<egui::Rect>)>(taken_id())).filter(|v| v.0 + 1 >= pass);
+    let (aspect, mut taken) = seen.map_or((0.0, vec![]), |v| (v.1, v.2));
+    // the last 3D pane seen: the picture is cut to what it showed
+    if aspect > 0.0 {
+        app.quick.star.view_aspect = aspect;
     }
+    taken.extend(crate::foot::rects(ctx));
     share::frame(app, ctx);
     let st = &app.quick.star;
     if !st.pending && !st.up {
         return;
     }
     let id = egui::Id::new("ddc.star.card");
-    if area.width() < MIN_VIEW.x || area.height() < MIN_VIEW.y || !calm(app, ctx) || covered(ctx, id) {
+    let size = ctx.memory(|m| m.area_rect(id)).map_or(egui::vec2(CARD_W, 160.0), |r| r.size());
+    let free = clear_of(area, app.sh.cat.lang.is_rtl(), size, &taken);
+    let fits = area.width() >= MIN_VIEW.x && area.height() >= MIN_VIEW.y;
+    let Some(area) = free.filter(|_| fits && calm(app, ctx) && !covered(ctx, id)) else {
         // the moment is looked for again; egui draws nothing meanwhile
         ctx.request_repaint_after(Duration::from_secs(1));
         return;
-    }
+    };
     if app.quick.star.pending {
         app.quick.star.pending = false;
         app.quick.star.up = true;
@@ -219,7 +261,9 @@ fn star_mark(ui: &mut egui::Ui, size: f32, color: egui::Color32) {
 fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect) -> Act {
     let th = ddc_ui::theme::of(ctx);
     let c = &app.sh.cat;
-    let (title, body) = (c.t("star.title"), c.t("star.body"));
+    let again = app.prefs.star.shown > 1;
+    let title = c.t(if again { "star.title_again" } else { "star.title" });
+    let body = c.t("star.body");
     let (open, later, never) = (c.t("star.open"), c.t("star.later"), c.t("star.never"));
     let rtl = c.lang.is_rtl();
     let (pivot, at) = corner(area, rtl);
