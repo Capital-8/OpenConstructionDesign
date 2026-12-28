@@ -104,6 +104,12 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("anno", "dim_style", "anno_dim_style"),
 ];
 
+/// References to a look only: a row whose look is gone from this side has the built-in one.
+pub(crate) const LOOKS: &[(&str, &str)] = &[
+    ("dim", "annot_style"),
+    ("anno", "dim_style"),
+];
+
 /// "Kind + id" references in main tables and parts (kind is a table name).
 const POLY_REFS: &[(&str, &str, &str)] = &[
     ("host_opening", "host_kind", "host"),

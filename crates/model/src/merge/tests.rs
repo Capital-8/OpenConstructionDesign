@@ -660,6 +660,41 @@ fn dimensions_of_the_other_side_keep_their_own_style() {
 }
 
 #[test]
+fn dimensions_arrive_without_a_style_deleted_on_this_side() {
+    use crate::{DimKind, DimRef, DimSpec, DimStyle};
+    let d = Dir::new();
+    let dim = |level: i64, y: f64| DimSpec {
+        level,
+        kind: DimKind::Linear,
+        refs: vec![DimRef::Point((0.0, y)), DimRef::Point((3.0, y))],
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 1.0,
+        tier: 0,
+        auto: false,
+    };
+    let prep = |m: &mut Model, c: &Common| {
+        m.add_dim(&dim(c.level, 0.0)).unwrap();
+        m.add_dim_style(&DimStyle { name: "S".into(), ..Default::default() }, &[], &[]).unwrap();
+        m.set_dim_style(None, &[], &[]).unwrap();
+    };
+    let (mut mine, mut theirs, c) = start_with(&d, prep);
+    let style = mine.dim_styles().unwrap()[0].id;
+    let old: i64 = mine.db.query_row("SELECT id FROM dim", [], |r| r.get(0)).unwrap();
+    mine.delete_dim_style(style).unwrap();
+    let new = theirs.add_dim(&dim(c.level, 5.0)).unwrap();
+    theirs.set_dim_style(Some(style), &[old, new], &[]).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(count(&mine, "dim"), 2, "the new dimension came");
+    assert_eq!(count(&mine, "dim WHERE annot_style IS NOT NULL"), 0);
+    mine.undo().unwrap();
+    assert_eq!(count(&mine, "dim"), 1);
+}
+
+#[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};
     let d = Dir::new();
