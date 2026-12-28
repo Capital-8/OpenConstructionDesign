@@ -14,6 +14,8 @@ use std::sync::Arc;
 use std::time::Duration;
 use web_time::Instant;
 
+mod mem_probe;
+
 /// Room cells of a storey along x and y, and the cell size, m.
 pub(crate) const NX: usize = 50;
 pub(crate) const NY: usize = 45;
