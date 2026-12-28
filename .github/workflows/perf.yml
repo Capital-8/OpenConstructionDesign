@@ -496,7 +496,7 @@ jobs:
           git log -1 --format='MEMWIN %H %s'
           cargo test -q --release --locked -p ddc-app --lib -- --ignored --nocapture --exact elem::big_model::mem_probe::memory_after_close 2>&1 | grep -E "MEMWIN|test result|panicked|^error|^ +-->"; a=${PIPESTATUS[0]}; test $a = 0
   cache:
-    if: ${{ inputs.big }}
+    if: ${{ false }}
     name: two-editor cache test (${{ matrix.label }})
     strategy:
       fail-fast: false
@@ -524,3 +524,35 @@ jobs:
         run: |
           set +e
           cargo test -q --locked -p ddc-app --lib -- --exact view_gfx_ui::tests::another_editor_on_the_thread_neither_gets_nor_takes_the_view_graphics 2>&1 | grep -E -A6 "test result|panicked|^error|^ +-->"; a=${PIPESTATUS[0]}; test $a = 0
+  pump:
+    if: ${{ inputs.big }}
+    name: slow-frame render test
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: db807408ac31f378799aa82bd4eb14c2795d488b
+          fetch-depth: 0
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
+      - name: fixed test, old test, control
+        run: |
+          set +e
+          t() { echo "PUMP $1"; shift; "$@" cargo test --locked -p ddc-render --lib -- slow_frames_keep 2>&1 | grep -E -A3 "test result: .* [1-9][0-9]* (passed|failed)|panicked|^error"; return ${PIPESTATUS[0]}; }
+          echo "PUMP all render tests, fixed"; cargo test --locked -p ddc-render --lib 2>&1 | grep -E -A3 "test result|panicked|^error"; all=${PIPESTATUS[0]}
+          t "fixed, 2 cores" taskset -c 0,1; fixed2=$?
+          t "fixed, 1 core" taskset -c 0; fixed1=$?
+          git checkout -q d37333c46e205f6c08fe048fc366bb0bcca945c6 -- crates/render/src/tests_pump.rs
+          t "old test, 2 cores" taskset -c 0,1; old2=$?
+          t "old test, 1 core" taskset -c 0; old1=$?
+          git checkout -qf ac5dd6bdd1e0e42522fd865ab816b5f1b0e08078
+          t "control without the limit, red expected" env; ctl=$?
+          echo "PUMP all=$all fixed2=$fixed2 fixed1=$fixed1 old2=$old2 old1=$old1 control=$ctl"
+          test $all = 0 -a $fixed2 = 0 -a $fixed1 = 0 -a $ctl != 0
