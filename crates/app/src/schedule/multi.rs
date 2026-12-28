@@ -408,7 +408,8 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
     let mut nf = 0;
     let mut used_agg = false;
     let mut gcache: Option<Groups> = None;
-    let hidden = hidden_cols(&parts, &origin, def);
+    let mut hidden = hidden_cols(&parts, &origin, def);
+    hidden.clear();
     for spec in &def.columns {
         match spec {
             ColSpec::Param(key) if key == "cat" => {}
@@ -468,13 +469,14 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
         }
     }
     let known = |k: &str| cols.iter().chain(hidden.iter().map(|h| &h.0)).any(|c| c.key == k);
-    let lost: Vec<String> = def
+    let mut lost: Vec<String> = def
         .filters
         .iter()
         .filter(|f| !f.1.trim().is_empty() && !known(&f.0))
         .map(|f| crate::tr_in(lang, "schm.filter_lost", &[("k", &f.0)]))
         .collect();
     notes.extend(lost.iter().cloned());
+    lost.clear();
     let used = def.group.iter().chain(def.sort.iter().map(|s| &s.0));
     for k in used {
         if !known(k) {
