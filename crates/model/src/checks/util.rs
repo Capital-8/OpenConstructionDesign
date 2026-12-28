@@ -88,11 +88,42 @@ const LEVELED: [&str; 12] = [
     "comp",
 ];
 
+fn slot(s: Severity) -> usize {
+    match s {
+        Severity::Error => 0,
+        Severity::Warning => 1,
+        Severity::Info => 2,
+    }
+}
+
+/// Errors, warnings and notes that `found` stands for but does not list: what its
+/// `ai.check.more` lines carry.
+pub fn left_out(found: &[Finding]) -> [usize; 3] {
+    let mut n = [0; 3];
+    for f in found.iter().filter(|f| f.msg_key == "ai.check.more") {
+        let arg = |k: &str| f.args.iter().find(|a| a.0 == k).and_then(|a| a.1.parse().ok()).unwrap_or(0usize);
+        let (e, w) = (arg("errors"), arg("warnings"));
+        n = [n[0] + e, n[1] + w, n[2] + arg("count").saturating_sub(e + w)];
+    }
+    n
+}
+
+/// The true errors, warnings and notes of a run: the listed findings and those a rule's cap
+/// left out; the line that counts those is not a finding itself.
+pub fn totals(found: &[Finding]) -> [usize; 3] {
+    let mut n = left_out(found);
+    for f in found.iter().filter(|f| f.msg_key != "ai.check.more") {
+        n[slot(f.severity)] += 1;
+    }
+    n
+}
+
 pub(super) struct Sink<'a> {
     out: &'a mut Vec<Finding>,
     rule: &'static str,
     kept: usize,
-    over: usize,
+    /// Errors, warnings and notes past the cap.
+    over: [usize; 3],
 }
 
 impl<'a> Sink<'a> {
@@ -101,7 +132,7 @@ impl<'a> Sink<'a> {
             out,
             rule,
             kept: 0,
-            over: 0,
+            over: [0; 3],
         }
     }
 
@@ -117,7 +148,7 @@ impl<'a> Sink<'a> {
         measure: Measure,
     ) {
         if self.kept >= RULE_CAP {
-            self.over += 1;
+            self.over[slot(severity)] += 1;
             return;
         }
         self.kept += 1;
@@ -139,14 +170,19 @@ impl<'a> Sink<'a> {
 
     /// Summary: how many findings did not fit, so silence is not read as their absence.
     pub fn done(self) {
-        if self.over > 0 {
+        let over: usize = self.over.iter().sum();
+        if over > 0 {
             self.out.push(Finding {
                 rule: self.rule,
                 severity: Severity::Info,
                 elements: vec![],
                 at: None,
                 msg_key: "ai.check.more",
-                args: vec![("count", self.over.to_string())],
+                args: vec![
+                    ("count", over.to_string()),
+                    ("errors", self.over[0].to_string()),
+                    ("warnings", self.over[1].to_string()),
+                ],
                 fix: Fix::None,
                 measure: None,
             });
