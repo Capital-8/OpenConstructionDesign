@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Nivåmarkeringar",
  "dwg_layers.part.schedules": "Tabeller",
  "dwg_layers.part.detail": "Detaljer och färgfyllningar",
- "dwg_layers.part.notes": "Anteckningar"
+ "dwg_layers.part.notes": "Anteckningar",
+ "dwg_layers.note_colors": "Även grå fyllningar får lagrets färg. Linjer och fyllningar som färgats i en vy behåller sin egen.",
+ "dwg_layers.unreadable": "Projektets lagertabell kan inte läsas, så standardlagren användes. Ersätt den genom att öppna Bladuppsättningar, DWG-lager och trycka på Spara.",
+ "dwg_layers.err.size": "Lagerfilen är större än {max} KB",
+ "dwg_layers.err.format": "Det här är inte en lagerfil",
+ "dwg_layers.err.version": "Det här programmet läser inte version {version} av lagerfilen",
+ "dwg_layers.err.part": "Rad {row}: det finns ingen ritningsdel {part}",
+ "dwg_layers.err.value": "{part}: namnet, färgen eller linjetjockleken kan inte läsas"
 }

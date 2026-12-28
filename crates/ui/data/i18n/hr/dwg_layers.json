@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Visinske kote",
  "dwg_layers.part.schedules": "Iskazi",
  "dwg_layers.part.detail": "Detalji i ispune bojom",
- "dwg_layers.part.notes": "Bilješke"
+ "dwg_layers.part.notes": "Bilješke",
+ "dwg_layers.note_colors": "Siva ispuna također dobiva boju sloja. Linije i ispune obojene u pogledu zadržavaju svoju.",
+ "dwg_layers.unreadable": "Tablicu slojeva ovog projekta nije moguće pročitati pa su korišteni zadani slojevi. Da biste je zamijenili, otvorite Skupovi listova, DWG slojevi i pritisnite Spremi.",
+ "dwg_layers.err.size": "Datoteka slojeva veća je od {max} KB",
+ "dwg_layers.err.format": "Ovo nije datoteka slojeva",
+ "dwg_layers.err.version": "Ovaj program ne čita verziju {version} datoteke slojeva",
+ "dwg_layers.err.part": "Redak {row}: ne postoji dio crteža {part}",
+ "dwg_layers.err.value": "{part}: naziv, boju ili debljinu nije moguće pročitati"
 }

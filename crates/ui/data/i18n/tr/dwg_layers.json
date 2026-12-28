@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Kot işaretleri",
  "dwg_layers.part.schedules": "Metraj listeleri",
  "dwg_layers.part.detail": "Detaylar ve renk dolguları",
- "dwg_layers.part.notes": "Notlar"
+ "dwg_layers.part.notes": "Notlar",
+ "dwg_layers.note_colors": "Gri dolgular da katmanın rengini alır. Bir görünüşte renklendirilen çizgiler ve dolgular kendi rengini korur.",
+ "dwg_layers.unreadable": "Bu projenin katman tablosu okunamıyor, bu yüzden varsayılan katmanlar kullanıldı. Değiştirmek için Sayfa kümeleri, DWG katmanları penceresini açıp Kaydet düğmesine basın.",
+ "dwg_layers.err.size": "Katman dosyası {max} KB'den büyük",
+ "dwg_layers.err.format": "Bu bir katman dosyası değil",
+ "dwg_layers.err.version": "Bu program katman dosyasının {version} sürümünü okumuyor",
+ "dwg_layers.err.part": "Satır {row}: {part} adlı bir çizim bölümü yok",
+ "dwg_layers.err.value": "{part}: ad, renk veya kalınlık okunamıyor"
 }
