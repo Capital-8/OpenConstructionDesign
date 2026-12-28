@@ -267,7 +267,7 @@ fn a_cut_that_takes_nothing_and_a_loose_part_are_told_at_once() {
     let fam = family("Loose ends", "none", &[("W", "length", "600mm")], json!([
         {"name": "Board", "extrude": {"rect": [0, 0, "W", 300]}, "z": [0, 40]},
         {"name": "Knob", "extrude": {"circle": {"x": 100, "y": 100, "radius": 20}}, "z": [200, 240]},
-        {"name": "Drain", "void": true, "extrude": {"circle": {"radius": 20}}, "z": [500, 600]}]));
+        {"name": "Drain", "void": true, "extrude": {"circle": {"x": 300, "y": 150, "radius": 20}}, "z": [100, 140]}]));
     let check = facts_of(&mut LiveProject::open(None).unwrap(), fam)["check"].to_string();
     assert!(check.contains("Knob floats") && check.contains("Drain takes nothing"), "{check}");
 }
