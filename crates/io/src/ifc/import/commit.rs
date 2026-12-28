@@ -1816,6 +1816,8 @@ pub(in crate::ifc) fn commit_with_ctl(
     lk.sync.classes_left = ddc_model::adopt_classes(db, &mut *lk.snaps, &pl.comp_classes)?;
     // model id of each planned roof; before the components that stand on them
     let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
+    // hosts for components; a kept roof is here only, so the passes over `ru` leave it as it is
+    let mut stands: Vec<Option<i64>> = vec![None; pl.roofs.len()];
     let extras: HashMap<usize, &super::RoofExtras> = pl.roof_extras.iter().map(|e| (e.0, &e.1)).collect();
     let by_source: HashMap<&str, usize> = pl.roof_extras.iter().map(|e| (e.1.source.as_str(), e.0)).collect();
     for (k, r) in pl.roofs.iter().enumerate() {
@@ -1830,6 +1832,9 @@ pub(in crate::ifc) fn commit_with_ctl(
         // converted or merged here from its mesh: stays as edited
         if let Some((t, id)) = lk.kept("roof", k)? {
             lk.done_kept("roof", k, (&t, id))?;
+            if t == "roof" {
+                stands[k] = Some(id);
+            }
             continue;
         }
         if lk.change_kind("roof", k)? {
@@ -1850,7 +1855,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                         super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
                     }
                 }
-                ru[k] = Some(id);
+                (ru[k], stands[k]) = (Some(id), Some(id));
                 lk.done("roof", k, id)?
             }
             Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRoofSkipped", &[("why", &e.to_string())])),
@@ -1865,7 +1870,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let (wall, slab, roof) = match c.host {
             PCompHost::Wall(w) => (Some(wl[w]), None, None),
             PCompHost::Slab(s) => (None, Some(sl[s]), None),
-            PCompHost::Roof(r) => (None, None, ru[r]),
+            PCompHost::Roof(r) => (None, None, stands[r]),
             PCompHost::None => (None, None, None),
         };
         // a host that did not come along leaves the element where it stood, as it lay
