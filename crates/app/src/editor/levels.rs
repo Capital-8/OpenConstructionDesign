@@ -696,7 +696,7 @@ impl Editor {
             .0;
         let on_wall = self.walls.iter().any(|w| {
             let half = self.type_by_id(w.wall_type).map_or(0.05, |t| t.thickness() / 2.0);
-            (crate::snap::closest_on_segment(p, w.a, w.b).0 - p).len() <= half
+            (w.nearest(p) - p).len() <= half
         });
         (!on_wall).then_some(id)
     }
