@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} fjernes",
  "param_drop.undo": "Ett Ctrl+Z henter dem alle tilbake.",
  "param_drop.confirm": "Fjern verdier og lagre",
- "param_drop.cancel": "Avbryt"
+ "param_drop.cancel": "Avbryt",
+ "param_drop.title_codes": "Fjerne kategorikoder?",
+ "param_drop.intro_type": "Typen til {name} endres, så disse forsvinner:",
+ "param_drop.code_line": "{category}: koden {code} fjernes",
+ "param_drop.codes": "Kategorikoder: {n}",
+ "param_drop.confirm_codes": "Fjern og lagre"
 }

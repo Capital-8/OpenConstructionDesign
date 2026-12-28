@@ -1411,7 +1411,7 @@ pub(crate) fn layout_damaged(
             let of = |i| damaged::Kept {
                 path: kept.with_extension(format!("{i}")),
                 at: at - std::time::Duration::from_secs(3600 * i),
-                bytes: 4096 << i,
+                bytes: 4096u64 << i,
             };
             if on { (0..n).map(of).collect() } else { vec![] }
         };

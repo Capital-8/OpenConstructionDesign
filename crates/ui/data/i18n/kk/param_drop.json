@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} жойылады",
  "param_drop.undo": "Бір Ctrl+Z барлығын қайтарады.",
  "param_drop.confirm": "Мәндерді жою және сақтау",
- "param_drop.cancel": "Бас тарту"
+ "param_drop.cancel": "Бас тарту",
+ "param_drop.title_codes": "Санаттардың кодтарын жою керек пе?",
+ "param_drop.intro_type": "{name} түрі өзгереді, сондықтан мыналар жойылады:",
+ "param_drop.code_line": "{category}: {code} коды жойылады",
+ "param_drop.codes": "Санаттардың кодтары: {n}",
+ "param_drop.confirm_codes": "Жойып, сақтау"
 }

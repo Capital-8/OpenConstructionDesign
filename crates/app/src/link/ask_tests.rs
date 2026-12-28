@@ -670,13 +670,13 @@ fn the_erp_tab_follows_the_connection() {
     on_tab(&mut a);
     let why = a.sh.ribbon.blocked.get(erp_tab::CMD_REVIEW).cloned().expect("a lost project cannot be sent to");
     assert!(why.contains(' ') && !why.contains("erp."), "{why}");
-    assert!(a.run_cmd(erp_tab::CMD_DISCONNECT));
+    assert!(a.run(erp_tab::CMD_DISCONNECT));
     wait(&mut a);
     on_tab(&mut a);
     assert_eq!(erp_tab::at(&a), At::Known);
     assert!(shown(&a).contains(erp_tab::CMD_CONNECT) && !shown(&a).contains(erp_tab::CMD_DISCONNECT));
     // no link file is needed, and the address is asked as always
-    assert!(a.run_cmd(erp_tab::CMD_CONNECT));
+    assert!(a.run(erp_tab::CMD_CONNECT));
     wait(&mut a);
     assert!(ask::asked(&a).is_some());
     ask::answer(&mut a, true);

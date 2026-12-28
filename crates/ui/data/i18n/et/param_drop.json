@@ -4,5 +4,10 @@
  "param_drop.line": "{category}: {values} eemaldatakse",
  "param_drop.undo": "Üks Ctrl+Z toob need kõik tagasi.",
  "param_drop.confirm": "Eemalda väärtused ja salvesta",
- "param_drop.cancel": "Tühista"
+ "param_drop.cancel": "Tühista",
+ "param_drop.title_codes": "Kas eemaldada kategooriate koodid?",
+ "param_drop.intro_type": "Parameetri {name} tüüp muutub, seetõttu kaovad:",
+ "param_drop.code_line": "{category}: kood {code} eemaldatakse",
+ "param_drop.codes": "Kategooriate koodid: {n}",
+ "param_drop.confirm_codes": "Eemalda ja salvesta"
 }
