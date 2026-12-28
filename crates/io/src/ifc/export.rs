@@ -478,6 +478,14 @@ pub struct IfcDraft {
     organization: String,
 }
 
+impl IfcDraft {
+    /// The header names the file it is saved as, not the project.
+    pub fn named(mut self, file_name: &str) -> Self {
+        self.name = file_name.into();
+        self
+    }
+}
+
 /// Writes the model's entities; the model is not needed after this.
 pub fn export_ifc_draft(model: &Model, opts: &IfcOptions) -> Result<IfcDraft, String> {
     let ((text, mut warnings), note) = adv::with_options(opts, || export_ifc_with_warnings(model))?;

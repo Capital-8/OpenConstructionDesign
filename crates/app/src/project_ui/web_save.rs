@@ -45,7 +45,7 @@ fn write(a: &mut EditorApp, id: u64, place: Place) {
     // the mark belongs to these bytes: an edit made while the browser writes stays unsaved
     let mut mark = a.ed.save_mark();
     mark.side = a.autosave.side_mark();
-    match a.ed.model.to_bytes() {
+    match a.ed.model.to_file_bytes() {
         Ok(bytes) => {
             let to = place.clone();
             crate::web_io::put(a, place, bytes, move |a, r| finish(a, mark, &to, r));
@@ -205,6 +205,32 @@ mod tests {
         });
         assert_eq!(got.len(), 1);
         assert_eq!(walls(&ddc_model::Model::from_bytes(&got[0].1).unwrap()), 1);
+    }
+
+    /// A project saved on the desktop, changed and saved in the page: the file passes the check of
+    /// its checksum and holds what a desktop save of the same model holds.
+    #[test]
+    fn a_page_save_is_the_file_a_desktop_save_writes() {
+        use ddc_model::{verify_file, Model, Verified};
+        let at = |s: &str| ddc_model::temp_path("ddc-parity", s, ddc_model::clock_nanos());
+        let (first, desk, web) = (at("-first.ddc"), at("-desk.ddc"), at("-web.ddc"));
+        let got = page(|a| {
+            a.ed.model.save_project_to(&first, &mut |_, _| Ok(())).unwrap();
+            let m = Model::from_bytes(&std::fs::read(&first).unwrap()).unwrap();
+            a.ed.replace_model(m).unwrap();
+            a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 9.0), ddc_geom::v2(4.0, 9.0))]);
+            a.ed.model.save_project_to(&desk, &mut |_, _| Ok(())).unwrap();
+            assert!(save(a, true));
+            settle(a);
+        });
+        std::fs::write(&web, &got[0].1).unwrap();
+        assert_eq!(verify_file(&desk).unwrap(), Verified::Ok);
+        assert_eq!(verify_file(&web).unwrap(), Verified::Ok, "the page's file");
+        let sum = |p: &std::path::Path| Model::from_bytes(&std::fs::read(p).unwrap()).unwrap().content_hash().unwrap();
+        assert_eq!(sum(&web), sum(&desk));
+        for p in [first, desk, web] {
+            let _ = std::fs::remove_file(p);
+        }
     }
 
     #[test]

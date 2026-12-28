@@ -125,12 +125,13 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let name = file_name(a, "ifc");
     let opts = Rc::new(crate::save::job::exchange(schema));
     let draft = Rc::new(RefCell::new(None));
-    let (d1, d2, o1, o2, n2, n3) = (draft.clone(), draft, opts.clone(), opts, name.clone(), name.clone());
+    let (d1, d2, o1, o2) = (draft.clone(), draft, opts.clone(), opts);
+    let (n1, n2, n3) = (name.clone(), name.clone(), name.clone());
     let lost = Rc::new(std::cell::Cell::new(0));
     let lost2 = lost.clone();
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, _: &crate::jobs::Progress| {
-            *d1.borrow_mut() = Some(ddc_io::ifc::export_ifc_draft(&a.ed.model, &o1)?);
+            *d1.borrow_mut() = Some(ddc_io::ifc::export_ifc_draft(&a.ed.model, &o1)?.named(&n1));
             Ok(true)
         }),
         Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
@@ -530,6 +531,31 @@ mod tests {
             let text = String::from_utf8_lossy(&got[0].1);
             assert!(text.contains(schema), "{id}");
             assert!(text.contains("IFCWALL"), "{id}: the wall is in the file");
+        }
+    }
+
+    /// The page and the desktop save the same IFC of the same model, header included.
+    #[test]
+    fn the_page_writes_the_ifc_the_desktop_writes() {
+        use ddc_io::ifc::IfcSchema;
+        for (id, schema) in [
+            ("data.export_ifc4x3", IfcSchema::Ifc4x3),
+            ("data.export_ifc4", IfcSchema::Ifc4),
+            ("data.export_ifc2x3", IfcSchema::Ifc2x3),
+        ] {
+            let desk = ddc_model::temp_path("ddc-parity", ".ifc", ddc_model::clock_nanos());
+            let got = page(|a| {
+                let name = file_name(a, "ifc");
+                let o = crate::save::job::exchange(schema);
+                ddc_io::ifc::export_ifc_file_with(&a.ed.model, &desk, &name, None, &o).unwrap();
+                assert!(a.run(id));
+            });
+            let want = std::fs::read_to_string(&desk).unwrap();
+            let _ = std::fs::remove_file(&desk);
+            let have = String::from_utf8(got[0].1.clone()).unwrap();
+            let first = want.lines().zip(have.lines()).find(|(w, h)| w != h);
+            assert_eq!(first, None, "{id}: desktop line, page line");
+            assert_eq!(want.len(), have.len(), "{id}");
         }
     }
 

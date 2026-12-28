@@ -383,7 +383,7 @@ impl Model {
         on_step: &mut dyn FnMut(u64, u64) -> Result<(), Error>,
     ) -> Result<(), Error> {
         if cfg!(target_arch = "wasm32") {
-            return Ok(crate::fs::write(dst, self.to_bytes()?)?);
+            return Ok(crate::fs::write(dst, self.to_file_bytes()?)?);
         }
         safe_write(&self.db, dst, on_step)
     }

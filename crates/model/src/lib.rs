@@ -1159,6 +1159,15 @@ impl Model {
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
     }
 
+    /// The bytes of a project file someone keeps: `to_bytes` with the checksum and the seal a save
+    /// to disk writes. Without them the file still carries the sum of an earlier save and
+    /// [`verify_file`] calls it changed.
+    pub fn to_file_bytes(&self) -> Result<Vec<u8>, Error> {
+        let mut db = self.worker_copy()?.0;
+        file::stamp_checksum_db(&db)?;
+        Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
+    }
+
     /// `f` over the bytes `to_bytes` gives, without the two copies in between (autosave of the page).
     /// Refused inside an open transaction: those bytes would be half an edit.
     pub fn with_file_bytes<R>(&mut self, f: impl FnOnce(&[u8]) -> R) -> Result<R, Error> {

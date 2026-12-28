@@ -35,13 +35,17 @@ pub enum Verified {
 
 /// Writes the content checksum of the database file at `path` into its meta.
 pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
-    let db = Connection::open(path)?;
-    let h = crate::compare::content_hash_db(&db)?;
+    stamp_checksum_db(&Connection::open(path)?)
+}
+
+/// [`stamp_checksum`] of an open copy.
+pub(crate) fn stamp_checksum_db(db: &Connection) -> Result<(), Error> {
+    let h = crate::compare::content_hash_db(db)?;
     db.execute(
         "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
         rusqlite::params![CHECKSUM_KEY_V2, format!("{h:016x}")],
     )?;
-    let (hand, n) = crate::compare::hand_hash_db(&db)?;
+    let (hand, n) = crate::compare::hand_hash_db(db)?;
     if n > 0 {
         db.execute(
             "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
@@ -53,7 +57,7 @@ pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
     // the old checksum would no longer match the data's other hash and is not rewritten
     db.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
     // after the checksum: the seal binds to it
-    crate::finite::write_seal(&db)?;
+    crate::finite::write_seal(db)?;
     Ok(())
 }
 
