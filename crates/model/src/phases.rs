@@ -1049,7 +1049,7 @@ impl Model {
                 P::Cut { wall, .. } => show("wall", *wall),
                 P::DoorLeaf { opening, .. } | P::DoorSwing { opening, .. } | P::WindowLine { opening, .. } => show("opening", *opening),
                 P::CurtainLine { curtain, .. } => show("curtain_wall", *curtain),
-                P::Edge { table: "comp", element, .. } => show_fill(*element),
+                P::Edge { table: "comp", element, .. } | P::SectionCut { table: "comp", element, .. } => show_fill(*element),
                 P::Edge { table, element, .. } => show(table, *element),
                 _ => PhaseShow::Normal,
             };
@@ -1058,6 +1058,11 @@ impl Model {
                 (PhaseShow::Dashed, P::Cut { wall, ring, .. }) => {
                     let n = ring.len();
                     out.extend((0..n).map(|i| dashed("wall", wall, ring[i], ring[(i + 1) % n])));
+                }
+                (PhaseShow::Dashed, P::SectionCut { table, element, rings, holes, .. }) => {
+                    for r in std::iter::once(&rings).chain(&holes) {
+                        out.extend((0..r.len()).map(|i| dashed(table, element, r[i], r[(i + 1) % r.len()])));
+                    }
                 }
                 (PhaseShow::Dashed, P::DoorLeaf { opening, a, b } | P::WindowLine { opening, a, b }) => {
                     out.push(dashed("opening", opening, a, b));
@@ -1730,28 +1735,31 @@ mod tests {
     fn a_door_demolished_alone_is_printed_dashed_with_its_family() {
         use crate::{LineClass, ViewPrim as P};
         let (mut m, lv, t) = model();
-        let (ex, demo, _) = ids(&m);
+        let (ex, demo, new) = ids(&m);
         m.set_current_phase(ex).unwrap();
         let w = wall(&mut m, lv, t, 0.0);
         let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
         let (o, c) = m.add_opening_typed(w, &door, crate::walls::Swing::default(), None).unwrap();
         m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: demo, filter: PhaseFilter::Demolition }).unwrap();
-        let classes = |m: &Model| -> Vec<LineClass> {
+        // every line and every filled body of the family
+        let drawn = |m: &Model| -> Vec<P> {
             let mut d = m.plan_view(&crate::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
             m.apply_plan_phases(lv, &mut d).unwrap();
-            let of = |p: &P| match p {
-                P::Edge { table: "comp", element, class, .. } if *element == c => Some(*class),
-                _ => None,
-            };
-            d.prims.iter().filter_map(of).collect()
+            d.prims.retain(|p| crate::view_gfx::prim_ref(p) == Some(("comp", c)));
+            d.prims
         };
-        let before = classes(&m);
-        assert!(!before.is_empty() && before.iter().any(|k| *k != LineClass::Overhead), "{before:?}");
+        let before = drawn(&m);
+        let filled = |v: &[P]| v.iter().filter(|p| matches!(p, P::SectionCut { .. })).count();
+        assert!(filled(&before) > 0 && before.len() > filled(&before), "{before:?}");
         // files of earlier versions hold the mark on the opening only
         assert_eq!(m.demolish(&[("opening", o)], demo).unwrap(), vec![("opening", o)]);
-        let after = classes(&m);
-        assert_eq!(after.len(), before.len());
-        assert!(after.iter().all(|k| *k == LineClass::Overhead), "a demolished door printed solid: {after:?}");
+        let after = drawn(&m);
+        assert!(after.len() > before.len(), "the outlines of the cut bodies: {after:?}");
+        let dashed = |p: &P| matches!(p, P::Edge { class: LineClass::Overhead, .. });
+        assert!(after.iter().all(dashed), "a demolished door printed solid: {after:?}");
+        // a phase later it is gone
+        m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: new, filter: PhaseFilter::Project }).unwrap();
+        assert_eq!(drawn(&m), vec![]);
     }
 
     #[test]
