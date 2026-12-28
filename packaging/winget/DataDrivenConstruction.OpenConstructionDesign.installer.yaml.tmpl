@@ -1,3 +1,4 @@
+# yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.28.0.schema.json
 PackageIdentifier: DataDrivenConstruction.OpenConstructionDesign
 PackageVersion: {{VERSION}}
 InstallerType: inno
@@ -8,9 +9,13 @@ InstallModes:
   - silentWithProgress
 FileExtensions:
   - ddc
+ProductCode: '{6F1D2B7A-3C4E-4B8A-9D52-0DC0F5E1A7C3}_is1'
+AppsAndFeaturesEntries:
+  - Publisher: DataDrivenConstruction
+    ProductCode: '{6F1D2B7A-3C4E-4B8A-9D52-0DC0F5E1A7C3}_is1'
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/download/v{{VERSION}}/OpenConstructionDesign-{{VERSION}}-windows-x64-setup.exe
     InstallerSha256: {{SHA256}}
 ManifestType: installer
-ManifestVersion: 1.6.0
+ManifestVersion: 1.28.0
