@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "도면 번호…",
+ "sheet_num.title": "도면 번호",
+ "sheet_num.pattern": "패턴",
+ "sheet_num.first": "첫 번호",
+ "sheet_num.step": "증분",
+ "sheet_num.now": "현재",
+ "sheet_num.new": "새 번호",
+ "sheet_num.apply": "번호 다시 매기기",
+ "sheet_num.none": "세트에서 선택한 시트가 없습니다",
+ "sheet_num.fine": "중복되거나 빠진 번호가 없습니다",
+ "sheet_num.twice": "번호 {number}이(가) 두 번 사용되었습니다: {a}, {b}",
+ "sheet_num.gap": "{from}와(과) {to} 사이에 빠짐: {n}",
+ "sheet_num.off": "{number}은(는) 패턴 {pattern}을(를) 따르지 않습니다",
+ "sheet_num.err.pattern": "패턴은 카운터 자리에 # 기호를 한 줄로 넣은 사용자 텍스트입니다. 예: {example}",
+ "sheet_num.err.range": "첫 번호와 증분은 {max} 이하의 정수이며, 증분은 1 이상입니다"
+}

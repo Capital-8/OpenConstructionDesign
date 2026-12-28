@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Lapszámok…",
+ "sheet_num.title": "Lapszámok",
+ "sheet_num.pattern": "Minta",
+ "sheet_num.first": "Első szám",
+ "sheet_num.step": "Lépés",
+ "sheet_num.now": "Jelenlegi",
+ "sheet_num.new": "Új",
+ "sheet_num.apply": "Átszámozás",
+ "sheet_num.none": "A készletben nincs bejelölt lap",
+ "sheet_num.fine": "Nincs ismétlődő vagy hiányzó szám",
+ "sheet_num.twice": "A(z) {number} szám kétszer szerepel: {a}, {b}",
+ "sheet_num.gap": "Hiányzik {from} és {to} között: {n}",
+ "sheet_num.off": "A(z) {number} nem követi a(z) {pattern} mintát",
+ "sheet_num.err.pattern": "A minta a saját szövege egyetlen # jelsorral a számlálónak, például {example}",
+ "sheet_num.err.range": "Az első szám és a lépés egész szám legfeljebb {max}, a lépés legalább 1"
+}

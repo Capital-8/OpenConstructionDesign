@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Номери аркушів…",
+ "sheet_num.title": "Номери аркушів",
+ "sheet_num.pattern": "Шаблон",
+ "sheet_num.first": "Перший номер",
+ "sheet_num.step": "Крок",
+ "sheet_num.now": "Зараз",
+ "sheet_num.new": "Новий",
+ "sheet_num.apply": "Перенумерувати",
+ "sheet_num.none": "У наборі не позначено жодного аркуша",
+ "sheet_num.fine": "Повторів і пропусків у номерах немає",
+ "sheet_num.twice": "Номер {number} використано двічі: {a}, {b}",
+ "sheet_num.gap": "Пропущено між {from} і {to}: {n}",
+ "sheet_num.off": "{number} не відповідає шаблону {pattern}",
+ "sheet_num.err.pattern": "Шаблон: ваш власний текст з одним рядом знаків # для лічильника, наприклад {example}",
+ "sheet_num.err.range": "Перший номер і крок є цілими числами до {max}, крок не менше 1"
+}
