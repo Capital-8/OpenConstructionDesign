@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: a felső nincs az alsó fölött",
  "ai.check.level_host_differs": "Az elem más szinten van, mint a gazdája ({0})",
  "ai.check.clash": "Ütközés: {a} és {b}",
+ "ai.check.clash_touch": "Érintkezés: {a} és {b} (érintkezési hossz, átfedés nélkül)",
  "ai.check.opening_no_host": "A nyílásnak nincs fala",
  "ai.check.comp_no_host": "A falhoz kötött elemnek nincs fala",
  "ai.check.opening_outside": "A(z) {0} nem fér el a falán belül",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "A helyiséget nem zárják le falak",
  "ai.check.zero_size": "{0}: nulla méret",
  "ai.check.duplicate": "{0}: elemek ugyanazon a helyen",
- "ai.check.wall_in_opening": "Egy fal áll egy ajtó- vagy ablaknyílásban",
+ "ai.check.wall_across_opening": "Egy fal áll egy ajtó- vagy ablaknyílásban",
  "ai.check.wall_overlap": "A falak átfednek egy vonal mentén",
  "ai.check.param_missing": "A(z) {0} paraméter üres ezeknél: {1}, {2} elem",
  "ai.check.room_no_name": "Névtelen helyiségek: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "A lépcső padló nélküli helyre érkezik: a legközelebbi padló {0} m-re van",
  "ai.check.wall_in_opening": "Egy fal a(z) {0} belsejében végződik",
  "ai.check.grid_clear": "A(z) {0} raszter egyetlen falat vagy oszlopot sem érint",
- "ai.check.grid_not_checked": "A raszterek nincsenek ellenőrizve: a projekt importált hálókat tartalmaz",
- "ai.check.clash_touch": "Érintkezés: {a} és {b} (érintkezési hossz, átfedés nélkül)"
+ "ai.check.grid_not_checked": "A raszterek nincsenek ellenőrizve: a projekt importált hálókat tartalmaz"
 }

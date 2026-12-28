@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: la sommità non è sopra la base",
  "ai.check.level_host_differs": "Il componente è su un altro livello rispetto al suo ospite ({0})",
  "ai.check.clash": "Collisione: {a} e {b}",
+ "ai.check.clash_touch": "Contatto: {a} e {b} (lunghezza di contatto, senza sovrapposizione)",
  "ai.check.opening_no_host": "L'apertura non ha un muro",
  "ai.check.comp_no_host": "Il componente ospitato dal muro non ha un muro",
  "ai.check.opening_outside": "{0} non entra nel suo muro",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "Il locale non è racchiuso da muri",
  "ai.check.zero_size": "{0}: dimensione zero",
  "ai.check.duplicate": "{0}: elementi nello stesso punto",
- "ai.check.wall_in_opening": "Un muro si trova in un vano di porta o finestra",
+ "ai.check.wall_across_opening": "Un muro si trova in un vano di porta o finestra",
  "ai.check.wall_overlap": "I muri si sovrappongono lungo una linea",
  "ai.check.param_missing": "Il parametro {0} è vuoto su {1}: {2} elementi",
  "ai.check.room_no_name": "Locali senza nome: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "La scala arriva senza solaio: il più vicino è a {0} m",
  "ai.check.wall_in_opening": "Un muro termina dentro {0}",
  "ai.check.grid_clear": "L’asse {0} non passa per alcun muro o pilastro",
- "ai.check.grid_not_checked": "Assi non controllati: il progetto contiene mesh importate",
- "ai.check.clash_touch": "Contatto: {a} e {b} (lunghezza di contatto, senza sovrapposizione)"
+ "ai.check.grid_not_checked": "Assi non controllati: il progetto contiene mesh importate"
 }

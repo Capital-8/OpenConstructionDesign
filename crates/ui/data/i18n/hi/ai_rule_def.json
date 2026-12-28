@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: ऊपरी सतह आधार से ऊपर नहीं है",
  "ai.check.level_host_differs": "घटक अपने होस्ट ({0}) से अलग स्तर पर है",
  "ai.check.clash": "टकराव: {a} और {b}",
+ "ai.check.clash_touch": "संपर्क: {a} और {b} (संपर्क लंबाई, कोई ओवरलैप नहीं)",
  "ai.check.opening_no_host": "खुलाव की कोई दीवार नहीं है",
  "ai.check.comp_no_host": "दीवार पर लगे घटक की कोई दीवार नहीं है",
  "ai.check.opening_outside": "{0} अपनी दीवार में फ़िट नहीं होता",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "कमरा दीवारों से घिरा नहीं है",
  "ai.check.zero_size": "{0}: शून्य आकार",
  "ai.check.duplicate": "{0}: एक ही स्थान पर तत्व",
- "ai.check.wall_in_opening": "दरवाज़े या खिड़की के खुले भाग में एक दीवार खड़ी है",
+ "ai.check.wall_across_opening": "दरवाज़े या खिड़की के खुले भाग में एक दीवार खड़ी है",
  "ai.check.wall_overlap": "दीवारें एक रेखा पर ओवरलैप करती हैं",
  "ai.check.param_missing": "{1} पर पैरामीटर {0} खाली है: {2} तत्व",
  "ai.check.room_no_name": "बिना नाम के कमरे: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "सीढ़ी ऐसी जगह पहुँचती है जहाँ फ़र्श नहीं है: निकटतम फ़र्श {0} मी दूर है",
  "ai.check.wall_in_opening": "एक दीवार {0} के भीतर समाप्त होती है",
  "ai.check.grid_clear": "ग्रिड {0} किसी दीवार या स्तंभ से होकर नहीं जाती",
- "ai.check.grid_not_checked": "ग्रिड की जाँच नहीं हुई: प्रोजेक्ट में आयातित मेश हैं",
- "ai.check.clash_touch": "संपर्क: {a} और {b} (संपर्क लंबाई, कोई ओवरलैप नहीं)"
+ "ai.check.grid_not_checked": "ग्रिड की जाँच नहीं हुई: प्रोजेक्ट में आयातित मेश हैं"
 }
