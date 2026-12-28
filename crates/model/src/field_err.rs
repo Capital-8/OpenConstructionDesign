@@ -96,7 +96,7 @@ impl std::fmt::Display for FieldErr {
             ),
             FieldErr::InsideOut { form, from, to } => write!(
                 f,
-                "invalid: component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Choose values that leave it on the same side of zero"
+                "invalid: component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Keep the values named so that this extent stays on the side of zero it was"
             ),
         }
     }
