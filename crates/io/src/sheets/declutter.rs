@@ -206,7 +206,7 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
 /// axis names, notes with a frame of their own) and for one that is not upright or turned 90°.
 fn halo(m: &Mark) -> Option<Box4> {
-    let Mark::Text { pos, h, rot, s, layer } = m else { return None };
+    let Mark::Text { pos, h, rot, s, layer, .. } = m else { return None };
     if ![TAGS, DIMS, LEVELS].contains(layer) || s.trim().is_empty() {
         return None;
     }
@@ -580,7 +580,7 @@ mod tests {
     }
 
     fn text(x: f64, y: f64, rot: f64, s: &str, layer: usize) -> (Option<usize>, Mark) {
-        (Some(0), Mark::Text { pos: [x, y], h: 2.5, rot, s: s.into(), layer })
+        (Some(0), Mark::Text { pos: [x, y], h: 2.5, rot, s: s.into(), rgb: None, layer })
     }
 
     fn line(a: [f64; 2], b: [f64; 2], layer: usize) -> (Option<usize>, Mark) {
