@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Барак номерлери…",
+ "sheet_num.title": "Барак номерлери",
+ "sheet_num.pattern": "Үлгү",
+ "sheet_num.first": "Биринчи номер",
+ "sheet_num.step": "Кадам",
+ "sheet_num.now": "Азыр",
+ "sheet_num.new": "Жаңы",
+ "sheet_num.apply": "Кайра номерлөө",
+ "sheet_num.none": "Топтомдо бир да барак белгиленген эмес",
+ "sheet_num.fine": "Кайталанган же жетишпеген номер жок",
+ "sheet_num.twice": "{number} номери эки жолу колдонулган: {a}, {b}",
+ "sheet_num.gap": "{from} менен {to} ортосунда жетишпейт: {n}",
+ "sheet_num.off": "{number} {pattern} үлгүсүнө туура келбейт",
+ "sheet_num.err.pattern": "Үлгү деген эсептегич үчүн # белгилеринин бир катары бар өз текстиңиз, мисалы {example}",
+ "sheet_num.err.range": "Биринчи номер жана кадам {max} чейинки бүтүн сандар, кадам кеминде 1"
+}
