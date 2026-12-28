@@ -196,19 +196,26 @@ impl Model {
         let sz = |p: V3| ((v2(p.x, p.y) - a).dot(u), p.z);
         let d = |p: V3| (v2(p.x, p.y) - a).dot(n);
         let far = depth.unwrap_or(f64::INFINITY);
-        let pieces: Vec<_> = net.pieces.iter().chain(&net.fitting_pieces).collect();
+        let mut pieces: Vec<Seen> = net
+            .pieces
+            .iter()
+            .chain(&net.fitting_pieces)
+            .map(|(run, p, s)| Seen { run: *run, sec: [s, s], body: Ok(p) })
+            .collect();
+        pieces.extend(net.tapers.iter().map(|t| Seen { run: t.run, sec: [&t.ends[0].0, &t.ends[1].0], body: Err(t) }));
         // each piece on its own, on every core: the outlines of one and whether the plane cuts it
-        let seen = ddc_geom::layered::par_map(&pieces, |(run, p, s)| {
+        let seen = ddc_geom::layered::par_map(&pieces, |seen| {
+            let (run, s) = (&seen.run, seen.sec[0]);
             let mut out = vec![];
             if ddc_geom::cancel::requested() {
                 return (out, false);
             }
             let rgb = info.get(run).map_or([96, 104, 116], |i| i.color);
-            let ns = segments(s.envelope());
+            let ns = seen.sec.iter().map(|s| segments(s.envelope())).max().unwrap_or(4);
             if cut {
-                if let Some(r) = mep::section_cut(s.outer(), p, plane, ns) {
-                    let hole = mep::section_cut(s.inner(), p, plane, ns)
-                        .filter(|_| s.inner().valid())
+                if let Some(r) = seen.cut(Section::outer, plane, ns) {
+                    let hole = seen.cut(Section::inner, plane, ns)
+                        .filter(|_| seen.sec.iter().all(|s| s.inner().valid()))
                         .map(|h| h.into_iter().rev().map(sz).collect::<Vec<_>>());
                     out.push(ViewPrim::SectionCut {
                         table: "mep_run",
@@ -217,8 +224,8 @@ impl Model {
                         rings: r.iter().map(|&q| sz(q)).collect(),
                         holes: hole.into_iter().collect(),
                     });
-                    if s.insulation > 1e-6 {
-                        if let Some(e) = mep::section_cut(s.envelope(), p, plane, ns) {
+                    if seen.sec.iter().any(|s| s.insulation > 1e-6) {
+                        if let Some(e) = seen.cut(Section::envelope, plane, ns) {
                             out.push(ViewPrim::SectionCut {
                                 table: "mep_run",
                                 element: *run,
@@ -231,7 +238,7 @@ impl Model {
                     return (out, true);
                 }
             }
-            let path = p.samples(8);
+            let path = seen.path();
             if path.iter().any(|(q, _)| d(*q) < -1e-9 || d(*q) > far) {
                 return (out, false);
             }
@@ -241,14 +248,13 @@ impl Model {
                 LineClass::Projection
             };
             // a run on the face of a wall is seen: its near side counts, not its axis
-            let (wd, ht) = s.envelope().wh();
-            let near = wd.max(ht) / 2.0;
+            let near = seen.sec.iter().map(|s| s.envelope().wh()).fold(0.0, |a: f64, w| a.max(w.0).max(w.1)) / 2.0;
             let deep = |p: (f64, f64)| {
                 let at = path.iter().map(|(q, _)| (sz(*q), d(*q)));
                 let by = |w: (f64, f64)| (w.0 - p.0).hypot(w.1 - p.1);
                 at.min_by(|x, y| by(x.0).total_cmp(&by(y.0))).map_or(0.0, |x| (x.1 - near).max(0.0))
             };
-            for (p, q) in silhouette(s.envelope(), &path, ns, &sz) {
+            for (p, q) in silhouette(seen.sec.map(|s| s.envelope()), &path, ns, &sz) {
                 for (a, b) in occ.visible(v2(p.0, p.1), v2(q.0, q.1), deep(p), deep(q)) {
                     out.push(ViewPrim::Edge {
                         table: "mep_run",
@@ -262,7 +268,7 @@ impl Model {
             (out, false)
         });
         let (mut out, mut cut_runs) = (vec![], vec![]);
-        for ((run, ..), (prims, through)) in pieces.iter().zip(seen) {
+        for (Seen { run, .. }, (prims, through)) in pieces.iter().zip(seen) {
             out.extend(prims);
             if through {
                 cut_runs.push(*run);
@@ -280,17 +286,41 @@ impl Model {
     }
 }
 
+/// What a section shows of a network: a piece of one size, or a transition between two.
+struct Seen<'a> {
+    run: i64,
+    sec: [&'a Section; 2],
+    body: Result<&'a Piece, &'a crate::mep::Taper>,
+}
+
+impl Seen<'_> {
+    fn path(&self) -> Vec<(V3, mep::Frame)> {
+        match self.body {
+            Ok(p) => p.samples(8),
+            Err(t) => t.ends.iter().map(|e| (e.1, t.frame)).collect(),
+        }
+    }
+    fn cut(&self, f: impl Fn(&Section) -> Shape, plane: Plane, n: usize) -> Option<Vec<V3>> {
+        match self.body {
+            Ok(p) => mep::section_cut(f(self.sec[0]), p, plane, n),
+            Err(t) => mep::loft_cut(t.by(f), t.frame, plane, n.max(32)),
+        }
+    }
+}
+
 /// Projection outline of a piece onto the view plane: two extent lines along the axis; a piece
-/// along the view direction yields its section outline.
+/// along the view direction yields its section outline. `s`: its section at the start and end.
 fn silhouette(
-    s: Shape,
+    s: [Shape; 2],
     path: &[(V3, mep::Frame)],
     n: usize,
     sz: &dyn Fn(V3) -> (f64, f64),
 ) -> Vec<((f64, f64), (f64, f64))> {
-    let ring = s.outline(n);
-    let proj = |(p, f): &(V3, mep::Frame)| -> Vec<V2> {
-        ring.iter()
+    let rings = s.map(|s| s.outline(n));
+    let proj = |i: usize| -> Vec<V2> {
+        let (p, f) = &path[i];
+        rings[usize::from(i + 1 == path.len())]
+            .iter()
             .map(|q| {
                 let w = sz(*p + f.side * q.x + f.up * q.y);
                 v2(w.0, w.1)
@@ -305,9 +335,9 @@ fn silhouette(
         })
         .collect();
     let span = (c[c.len() - 1] - c[0]).len();
-    let (wd, ht) = s.wh();
-    if span < 0.25 * wd.max(ht) && path.len() == 2 {
-        let r = proj(&path[0]);
+    let size = s.map(|s| s.wh().0.max(s.wh().1));
+    if span < 0.25 * size[0].max(size[1]) && path.len() == 2 {
+        let r = proj(usize::from(size[1] > size[0]));
         let t = |p: V2| (p.x, p.y);
         return (0..r.len())
             .map(|i| (t(r[i]), t(r[(i + 1) % r.len()])))
@@ -315,7 +345,7 @@ fn silhouette(
     }
     let mut lo = vec![];
     let mut hi = vec![];
-    for (i, smp) in path.iter().enumerate() {
+    for i in 0..path.len() {
         let dir = if i + 1 < c.len() {
             c[i + 1] - c[i]
         } else {
@@ -327,7 +357,7 @@ fn silhouette(
         } else {
             v2(0.0, 1.0)
         };
-        let ts: Vec<f64> = proj(smp).iter().map(|q| (*q - c[i]).dot(perp)).collect();
+        let ts: Vec<f64> = proj(i).iter().map(|q| (*q - c[i]).dot(perp)).collect();
         let (mn, mx) = ts.iter().fold((f64::INFINITY, f64::NEG_INFINITY), |a, &t| {
             (a.0.min(t), a.1.max(t))
         });
@@ -408,6 +438,42 @@ mod tests {
             .count();
         assert_eq!(cuts, 2, "wall ring + insulation ring");
         assert!(pr.iter().any(|p| matches!(p, ViewPrim::Edge { .. })));
+    }
+
+    #[test]
+    fn a_change_of_size_is_drawn_in_plan_and_section() {
+        use ddc_geom::mep::{Detail, PlanPrim};
+        let (mut m, l, s) = model();
+        let duct = |w: f64| Section::new(Domain::Duct, Shape::Rect { w, h: 0.2 });
+        m.add_mep_run(&RunSpec::new(s, l, duct(0.6), vec![(0., 0., 3.), (4., 0., 3.)])).unwrap();
+        m.add_mep_run(&RunSpec::new(s, l, duct(0.3), vec![(4., 0., 3.), (8., 0., 3.)])).unwrap();
+        // no gap along x: each outline of one side starts where the one before it ended
+        let mut spans: Vec<(f64, f64)> = m
+            .mep_plan(l, Detail::Double)
+            .unwrap()
+            .into_iter()
+            .filter_map(|p| match p.prim {
+                PlanPrim::Edge(v) if v[0].y > 0.0 => Some((v[0].x.min(v[1].x), v[0].x.max(v[1].x))),
+                _ => None,
+            })
+            .collect();
+        spans.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(spans.len(), 3);
+        assert!(spans.windows(2).all(|w| (w[1].0 - w[0].1).abs() < 1e-9), "{spans:?}");
+        // the plane through the transition cuts it between the two widths
+        let cut = m.mep_section_prims(v2(4.0, 5.0), v2(0.0, -1.0), Some(20.0), true).unwrap();
+        let widths: Vec<f64> = cut
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::SectionCut { rings, .. } => {
+                    let x = rings.iter().map(|q| q.0);
+                    Some(x.clone().fold(f64::MIN, f64::max) - x.fold(f64::MAX, f64::min))
+                }
+                _ => None,
+            })
+            .collect();
+        assert_eq!(widths.len(), 1);
+        assert!(widths[0] > 0.3 && widths[0] < 0.6, "{widths:?}");
     }
 
     #[test]
