@@ -372,6 +372,11 @@ pub fn default_profile() -> Option<Profile> {
     (ON_WEB && PAGE_ANSWERS.load(Ordering::Relaxed)).then(page_profile)
 }
 
+/// The page that holds the editor answers for this connection.
+pub fn on_page(p: &Profile) -> bool {
+    uses_page(p, ON_WEB)
+}
+
 /// Only the browser build has a host page: elsewhere this address is an ordinary (bad) one.
 fn uses_page(p: &Profile, on_web: bool) -> bool {
     on_web && p.base_url == PAGE_URL

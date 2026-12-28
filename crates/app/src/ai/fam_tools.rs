@@ -38,6 +38,11 @@ pub fn any_def(m: &Model, name: &str) -> Option<String> {
 /// Visible bodies that would draw without a look, with the material they name. The rule is the
 /// model's own (`Model::material_look`); every type and level of detail is built.
 pub fn grey_parts(m: &Model, def: &str) -> Result<Vec<(String, String)>, String> {
+    grey_parts_by(def, &|name| Ok(m.material_look(name).map_err(|e| e.to_string())?.is_some()))
+}
+
+/// [`grey_parts`] where only a question is at hand: has this material a look?
+pub fn grey_parts_by(def: &str, look: &dyn Fn(&str) -> Result<bool, String>) -> Result<Vec<(String, String)>, String> {
     use ddc_geom::component::{Family, Lod};
     let f = Family::parse(def).map_err(|e| e.to_string())?;
     let mut sets: Vec<_> = f.types.iter().map(|t| t.values.clone()).collect();
@@ -51,7 +56,7 @@ pub fn grey_parts(m: &Model, def: &str) -> Result<Vec<(String, String)>, String>
             let b = f.build(&r, lod).map_err(|e| e.to_string())?;
             for p in b.parts.iter().filter(|p| p.visible && !p.void) {
                 let part = (p.name.clone(), p.material.clone());
-                let looked = m.material_look(&p.material).map_err(|e| e.to_string())?.is_some();
+                let looked = look(&p.material)?;
                 if !looked && !out.contains(&part) {
                     out.push(part);
                 }

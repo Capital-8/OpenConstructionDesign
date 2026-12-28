@@ -39,6 +39,7 @@ pub mod fam_tools;
 mod fam_wait;
 mod gen_wait;
 pub mod quick_family;
+pub mod make_family;
 pub mod fix;
 pub mod fmt;
 pub mod ids_out;

@@ -167,7 +167,7 @@ fn no_answer_is_not_counted() {
 #[test]
 fn the_request_stays_in_its_token_budget() {
     let long = |n: usize| (0..n).map(|i| format!("Material number {i} {}", "x".repeat(200))).collect::<Vec<_>>();
-    let full = Ask { brief: "b".repeat(2000), materials: long(500), target: long(500), base: None };
+    let full = Ask { brief: "b".repeat(2000), materials: long(500), target: long(500), base: None, like: None };
     let small = tokens(&messages(&ask()));
     assert!(small <= 1800, "the bare request is {small} tokens");
     let most = tokens(&messages(&full));

@@ -103,7 +103,7 @@ pub struct Entry {
 }
 
 impl Entry {
-    fn new(fam: Family, source: Source, def: Arc<str>, path: Option<PathBuf>) -> Entry {
+    pub(crate) fn new(fam: Family, source: Source, def: Arc<str>, path: Option<PathBuf>) -> Entry {
         let mut h = DefaultHasher::new();
         def.hash(&mut h);
         for t in &fam.types {
@@ -134,10 +134,20 @@ impl Entry {
 
 /// The user library folder: `DDC_COMPONENTS_DIR`, else `components` in the app data folder.
 pub fn user_dir() -> Option<PathBuf> {
+    #[cfg(test)]
+    if let Some(d) = TEST_DIR.with(|d| d.borrow().clone()) {
+        return Some(d);
+    }
     std::env::var_os(USER_DIR_ENV)
         .filter(|v| !v.is_empty())
         .map(PathBuf::from)
         .or_else(|| crate::gfx::data_dir().map(|d| d.join("components")))
+}
+
+#[cfg(test)]
+thread_local! {
+    /// The user library folder of the test on this thread.
+    pub(crate) static TEST_DIR: std::cell::RefCell<Option<PathBuf>> = const { std::cell::RefCell::new(None) };
 }
 
 /// Families of the `*.ddcf` files of `dir` (sorted by file name), and the files or families
@@ -181,6 +191,51 @@ pub fn keep_in_user_dir(dir: &Path, def: &str) -> Result<PathBuf, String> {
         }
     }
     Err("no free file name".into())
+}
+
+/// The library folder holds a family of this name, in any letter case.
+pub fn in_user_dir(dir: &Path, name: &str) -> bool {
+    let low = name.to_lowercase();
+    user_families(dir).0.iter().any(|e| e.0.name.to_lowercase() == low)
+}
+
+/// Puts `def` in the place of the family `name` of the library file `path`; with `None` that
+/// family is taken out. Other families of the file stay, a file left empty is removed. The new
+/// text is written beside the file first, so a failed write leaves the old one whole.
+pub fn change_in_user_dir(dir: &Path, path: &Path, name: &str, def: Option<&str>) -> Result<(), String> {
+    if path.parent() != Some(dir) {
+        return Err("not a file of the library folder".into());
+    }
+    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?.replace("\r\n", "\n");
+    let named = |s: &str| Family::parse(s).is_ok_and(|f| f.name == name);
+    let mut parts: Vec<String> = family_texts(&text).into_iter().map(str::to_string).collect();
+    let at = parts.iter().position(|s| named(s)).ok_or("the family is no longer in the file")?;
+    match def {
+        Some(d) => {
+            let d = d.replace("\r\n", "\n");
+            let new = Family::parse(&d).map_err(|e| e.to_string())?.name.to_lowercase();
+            if format!("\n{d}").contains("\n---") {
+                return Err("the text holds a family separator".into());
+            }
+            if new != name.to_lowercase() && in_user_dir(dir, &new) {
+                return Err(format!("{new} is already in the library"));
+            }
+            parts[at] = d;
+        }
+        None => {
+            parts.remove(at);
+        }
+    }
+    if parts.is_empty() {
+        return std::fs::remove_file(path).map_err(|e| e.to_string());
+    }
+    let whole: Vec<&str> = parts.iter().map(|s| s.trim_end_matches('\n')).collect();
+    let tmp = path.with_extension("ddcf-new");
+    std::fs::write(&tmp, whole.join("\n---\n") + "\n").map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, path).map_err(|e| {
+        let _ = std::fs::remove_file(&tmp);
+        e.to_string()
+    })
 }
 
 /// Largest family file taken: a bigger one is not a family text.
