@@ -52,6 +52,8 @@ pub struct PlanView {
     pub dims: crate::modify_tools::dims::DimSel,
     /// Selected tags and the drag of their heads or elbow; the menu of the selected annotation.
     pub tag_sel: crate::modify_tools::tag_hand::TagSel,
+    /// Room labels and dots of the last frame, model units: what a click on them takes.
+    room_boxes: Vec<(i64, V2, V2)>,
     ann_menu: Option<(Pos2, V2)>,
     /// Underlay drawings (.dxf) per level, tracing and recognition.
     pub drawings: crate::drawing::Drawings,
@@ -220,6 +222,7 @@ impl Default for PlanView {
             body: Default::default(),
             dims: Default::default(),
             tag_sel: Default::default(),
+            room_boxes: vec![],
             ann_menu: None,
             drawings: crate::drawing::Drawings::new(),
             edges: (None, Default::default()),
@@ -535,6 +538,7 @@ impl PlanView {
 
     pub fn show(&mut self, ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens) {
         self.units = ed.tool.units;
+        ed.room_labels = (ed.level, std::mem::take(&mut self.room_boxes));
         // typed canvas text is read in the language this view is shown in
         ed.tool.mark = crate::units::flag_mark(crate::ui_is_ru());
         let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { Sense::click_and_drag() };
@@ -1738,7 +1742,13 @@ impl PlanView {
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
         crate::tools::paint_layer(&painter, ed, t, &to_s);
-        room_labels(&painter, ed, t, &to_s, s, &arrows);
+        self.room_boxes = room_labels(&painter, ed, t, &to_s, s, &arrows)
+            .into_iter()
+            .map(|(id, r)| {
+                let (a, b) = (to_w(r.left_top()), to_w(r.right_bottom()));
+                (id, v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)))
+            })
+            .collect();
         // while dimensioning, the selection's handles and temporary values only cover the references
         if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
@@ -2215,7 +2225,7 @@ fn room_labels(
     to_s: &impl Fn(V2) -> Pos2,
     s: f64,
     arrows: &[(Pos2, Pos2)],
-) {
+) -> Vec<(i64, egui::Rect)> {
     let tag_font = egui::FontId::new(
         ddc_ui::theme::type_size::LABEL,
         ddc_ui::theme::family(ddc_ui::theme::W_SEMIBOLD),
@@ -2258,6 +2268,7 @@ fn room_labels(
         static LAYOUT: std::cell::RefCell<fit::LayoutCache> = std::cell::RefCell::new(fit::LayoutCache::default());
     }
     let mut hits: Vec<(i64, egui::Rect)> = vec![];
+    let mut dots: Vec<(i64, egui::Rect)> = vec![];
     LAYOUT.with(|cache| {
         let mut cache = cache.borrow_mut();
         let entries = cache.get(key.clone(), || {
@@ -2309,9 +2320,11 @@ fn room_labels(
             let (Some(title), area) = (&e.fit.title, &e.fit.area) else {
                 // too small for text: a quiet dot marks the room
                 painter.circle_filled(p, 2.0, t.text_dim.gamma_multiply(0.6));
+                dots.push((e.id, egui::Rect::from_center_size(p, Vec2::splat(8.0))));
                 continue;
             };
-            let name = painter.layout_no_wrap(title.clone(), tag_font.clone(), t.text);
+            let font = if e.fit.small { &area_font } else { &tag_font };
+            let name = painter.layout_no_wrap(title.clone(), font.clone(), t.text);
             let ar = area
                 .as_ref()
                 .map(|a| painter.layout_no_wrap(a.clone(), area_font.clone(), t.text_dim));
@@ -2346,7 +2359,9 @@ fn room_labels(
             }
         }
     });
+    dots.extend(hits.iter().copied());
     painter.ctx().data_mut(|d| d.insert_temp(egui::Id::new(ROOM_LABEL_HITS), hits));
+    dots
 }
 
 /// Rooms of the level with no area of their own: id, "number name", placed point.

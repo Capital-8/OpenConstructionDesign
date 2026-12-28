@@ -35,6 +35,8 @@ pub struct Fit {
     pub title: Option<String>,
     pub area: Option<String>,
     pub dot: bool,
+    /// The title is the number alone, drawn in the smaller `Face::Area`.
+    pub small: bool,
 }
 
 impl Fit {
@@ -86,10 +88,19 @@ pub fn fit_room_label(
 ) -> Fit {
     let (iw, ih) = (box_w - 2.0 * m.pad, box_h - 2.0 * m.pad);
     let dot = box_w.min(box_h) >= m.dot_min;
-    if iw <= 0.0 || ih < m.title_h {
-        return Fit { dot, ..Fit::default() };
-    }
     let (number, name) = (number.trim(), name.trim());
+    // far zoom: the number alone in the small face with a hair of padding, before a mere dot
+    let little = |measure: &mut dyn FnMut(&str, Face) -> f32| {
+        let fits = !number.is_empty() && box_h >= m.area_h + 1.0 && measure(number, Face::Area) + 2.0 <= box_w;
+        if fits {
+            Fit { title: Some(number.to_string()), small: true, ..Fit::default() }
+        } else {
+            Fit { dot, ..Fit::default() }
+        }
+    };
+    if iw <= 0.0 || ih < m.title_h {
+        return little(measure);
+    }
     let full = format!("{number} {name}").trim().to_string();
     let title = if !name.is_empty() && measure(&full, Face::Title) <= iw {
         Some(full)
@@ -107,14 +118,14 @@ pub fn fit_room_label(
         None
     };
     let Some(title) = title else {
-        return Fit { dot, ..Fit::default() };
+        return little(measure);
     };
     let lines = title.lines().count() as f32;
     let area = (ih >= lines * m.title_h + m.gap + m.area_h
         && !area.is_empty()
         && measure(area, Face::Area) <= iw)
         .then(|| area.to_string());
-    Fit { title: Some(title), area, dot: false }
+    Fit { title: Some(title), area, ..Fit::default() }
 }
 
 /// Axis-aligned box (w, h in model units) around `c` that lies inside the room
@@ -282,7 +293,8 @@ pub fn build_layout(
         if fit.is_empty() {
             continue;
         }
-        let tw = fit.title.as_deref().map_or(0.0, |t| measure(t, Face::Title));
+        let face = if fit.small { Face::Area } else { Face::Title };
+        let tw = fit.title.as_deref().map_or(0.0, |t| measure(t, face));
         let aw = fit.area.as_deref().map_or(0.0, |t| measure(t, Face::Area));
         out.push(LabelEntry { id, c0, fit, title_w: tw, area_w: aw });
     }
@@ -365,6 +377,19 @@ mod tests {
         assert!(f.title.is_none() && f.area.is_none() && f.dot);
         let g = fit("101", "Office", "24.0 m2", 6.0, 6.0);
         assert!(g.is_empty());
+    }
+
+    #[test]
+    fn a_far_zoom_keeps_the_number_in_the_small_face() {
+        // 21 x 15 px: 15 px of text height less the padding is under a title line, but the
+        // small number is 18 + 2 px wide and 12 + 1 px high
+        let f = fit("101", "Office", "24.0 m2", 21.0, 15.0);
+        assert_eq!((f.title.as_deref(), f.small, f.dot), (Some("101"), true, false));
+        assert_eq!(f.area, None);
+        // a pixel narrower than the number needs: the dot
+        let f = fit("101", "Office", "24.0 m2", 19.0, 15.0);
+        assert!(f.title.is_none() && f.dot);
+        assert!(!fit("101", "Office", "24.0 m2", 200.0, 100.0).small);
     }
 
     #[test]
