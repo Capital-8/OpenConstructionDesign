@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Arvutatud vanema meetodiga: {names}. Käivita retsept uuesti: ristlõiked ja tulemus võivad muutuda.",
  "ai_checks.check.measure": "mõõdetud {value}, piirang {limit}",
  "ai_checks.check.cap": "Näidatakse {shown} / {total} leidu. Vead on esimesed: paranda need ja käivita uuesti.",
  "ai_checks.check.run_again": "Käivita uuesti",

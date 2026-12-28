@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Được tính bằng phương pháp cũ: {names}. Hãy chạy lại công thức: tiết diện và kết quả có thể thay đổi.",
  "ai_checks.check.measure": "đo được {value}, giới hạn {limit}",
  "ai_checks.check.cap": "Đang hiện {shown} trên {total} phát hiện. Lỗi hiện trước: hãy sửa rồi chạy lại.",
  "ai_checks.check.run_again": "Chạy lại",

@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "חושב בשיטה ישנה יותר: {names}. הריצו את המתכון שוב: החתכים והתוצאה עשויים להשתנות.",
  "ai_checks.check.measure": "נמדד {value}, גבול {limit}",
  "ai_checks.check.cap": "מוצגים {shown} מתוך {total} ממצאים. שגיאות מופיעות ראשונות: תקן אותן והפעל שוב.",
  "ai_checks.check.run_again": "הפעל שוב",

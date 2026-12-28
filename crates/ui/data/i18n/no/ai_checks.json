@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Beregnet med en eldre metode: {names}. Kjør oppskriften på nytt: tverrsnitt og resultat kan endre seg.",
  "ai_checks.check.measure": "målt {value}, grense {limit}",
  "ai_checks.check.cap": "Viser {shown} av {total} funn. Feil kommer først: rett dem og kjør på nytt.",
  "ai_checks.check.run_again": "Kjør på nytt",

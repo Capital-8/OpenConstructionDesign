@@ -341,6 +341,35 @@ pub(super) fn element_list(keys: &[ElKey]) -> String {
         .join(", ")
 }
 
+/// Names of the structures that stand in the project with the load check of an earlier version.
+fn older_checks(m: &Model) -> Vec<String> {
+    let old = m.recipes().unwrap_or_default().into_iter().filter(|r| ddc_script::older_check(&r.script, r.version));
+    old.filter(|r| m.recipe_parts(r.id).is_ok_and(|p| !p.is_empty()))
+        .map(|r| if r.name.is_empty() { format!("#{}", r.id) } else { r.name })
+        .collect()
+}
+
+/// One line for them, before any run of the checks.
+fn older_note(ui: &mut Ui, cx: &Cx<'_>) {
+    const NAMED: usize = 3;
+    let (key, id) = (cx.ed.cache_key(), egui::Id::new("ai.checks.older_method"));
+    let hit = ui.data(|d| d.get_temp::<((u64, u64), Vec<String>)>(id)).filter(|h| h.0 == key);
+    let names = hit.map(|h| h.1).unwrap_or_else(|| {
+        let names = older_checks(&cx.ed.model);
+        ui.data_mut(|d| d.insert_temp(id, (key, names.clone())));
+        names
+    });
+    if names.is_empty() {
+        return;
+    }
+    let mut list = names[..names.len().min(NAMED)].join(", ");
+    if names.len() > NAMED {
+        list += &format!(" (+{})", names.len() - NAMED);
+    }
+    kit::warn_note(ui, cx.th, &cx.cat.tf("ai_checks.older_method", &[("names", &list)]));
+    ui.add_space(space::XS);
+}
+
 pub fn tab(
     ui: &mut Ui,
     st: &mut PanelUi,
@@ -349,6 +378,7 @@ pub fn tab(
     hot: &mut Option<Vec<ElKey>>,
 ) {
     st.checks.family_progress(ui, &cx.ed.model, cx.th, cx.cat);
+    older_note(ui, cx);
     if !shares_with_findings(&st.checks) || st.checks.ids.has_report() {
         // nothing but a note below the sections: one scroll, so no section header is cut off
         let run = egui::ScrollArea::vertical()
@@ -408,6 +438,7 @@ pub fn tab(
 /// area of their own.
 pub fn flat(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>, hot: &mut Option<Vec<ElKey>>) {
     st.checks.family_progress(ui, &cx.ed.model, cx.th, cx.cat);
+    older_note(ui, cx);
     super::requirements::section(ui, &mut st.checks.reqs, cx, acts, hot);
     ui.separator();
     super::norms::section(ui, &mut st.checks.norms, cx, acts, hot);
@@ -657,6 +688,27 @@ mod tests {
         let got = run.rx.recv_timeout(std::time::Duration::from_secs(60)).unwrap();
         assert_eq!((run.total, run.done.load(Ordering::Relaxed)), (1, 1));
         assert!(got[0].0 == 7 && got[0].2.len() == 1, "{got:?}");
+    }
+
+    #[test]
+    fn a_structure_with_an_older_load_check_is_named_while_it_stands() {
+        let (mut ed, w1, _) = crate::value_src_ui::test_editor();
+        assert!(older_checks(&ed.model).is_empty());
+        let rec = ddc_model::Recipe {
+            id: 0,
+            name: "Footbridge".into(),
+            script: "bridge{span = 20}".into(),
+            params_json: "{}".into(),
+            hash: "h".into(),
+            version: 2,
+        };
+        // no part of this one stands in the model
+        ed.model.recipe_add(&ddc_model::Recipe { name: "Gone".into(), ..rec.clone() }, &[]).unwrap();
+        let part = ddc_model::RecipePart { key: "p".into(), tbl: "wall".into(), el: w1 };
+        let id = ed.model.recipe_add(&rec, &[part]).unwrap();
+        assert_eq!(older_checks(&ed.model), ["Footbridge"]);
+        ed.model.recipe_update(id, "{}", "h", ddc_script::STD_VERSION as i64, &[], &[], &[]).unwrap();
+        assert!(older_checks(&ed.model).is_empty());
     }
 
     #[test]

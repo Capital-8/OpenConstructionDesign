@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Beregnet med en ældre metode: {names}. Kør opskriften igen: tværsnit og resultat kan ændre sig.",
  "ai_checks.check.measure": "målt {value}, grænse {limit}",
  "ai_checks.check.cap": "Viser {shown} af {total} fund. Fejl står først: ret dem og kør igen.",
  "ai_checks.check.run_again": "Kør igen",
