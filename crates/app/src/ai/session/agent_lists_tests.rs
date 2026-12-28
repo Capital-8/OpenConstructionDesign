@@ -50,6 +50,19 @@ fn an_annotation_crop_is_read_and_set_on_a_plan_and_a_section() {
     // more than the 200 mm of the window is refused with the range and the unit
     let o = r.call("elem_set", &json!({"title": "t", "ref": plan, "name": "annotation_crop", "value": "300"}));
     assert!(o.is_error && o.text.contains("200 mm"), "{}", o.text);
+
+    let cut = ddc_model::SectionSpec {
+        kind: ddc_model::ViewKind::Section,
+        name: "Agent S".into(),
+        a: (0.0, -1.0),
+        b: (10.0, -1.0),
+        depth: 5.0,
+        far_clip: false,
+        steps: vec![],
+    };
+    let s = fx.ed.model.add_view_def(&cut).unwrap();
+    let read = |m: &ddc_model::Model| m.annotation_crop(ddc_model::ViewKey::Section(s)).unwrap();
+    assert_eq!(set_undo(&mut fx.ed, &format!("section_view:{s}"), "annotation_crop", "8", read), (None, Some(8.0)));
 }
 
 #[test]
@@ -77,9 +90,7 @@ fn a_dependent_view_is_made_placed_changed_and_deleted_through_elem_set() {
     assert_eq!(crop, Some([0.0, 0.0, 7.0, 6.0]));
     // its own text back is no change
     let mut r = PureRun::of_editor(&fx.ed, "dep");
-    let o = r.call("elem_describe", &json!({"ref": plan}));
-    let v: J = serde_json::from_str(&o.text).unwrap();
-    let own = v["params"].as_array().unwrap().iter().find(|p| p["name"] == "dependent_views").unwrap()["value"].as_str().unwrap().to_string();
+    let own = rows_text(&mut r, &plan, "dependent_views");
     assert!(own.contains("West") && own.contains(&format!("\"sheet\":{sheet}")), "{own}");
     let head = fx.ed.model.change_head();
     set(&mut fx.ed, &own).unwrap();
@@ -87,6 +98,62 @@ fn a_dependent_view_is_made_placed_changed_and_deleted_through_elem_set() {
     // a view of another plan is not this plan's, and a new one needs a region
     assert!(set(&mut fx.ed, &json!([{"id": id + 1000, "name": "X"}]).to_string()).is_err());
     assert!(set(&mut fx.ed, r#"[{"name": "East"}]"#).is_err());
+    // a deletion without the id does not add a view
+    let e = set(&mut fx.ed, r#"[{"name": "East", "crop": [0, 0, 5, 6], "delete": true}]"#).unwrap_err().to_string();
+    assert!(e.contains("delete needs the id"), "{e}");
     let gone = json!([{"id": id, "delete": true}]).to_string();
     assert_eq!(set_undo(&mut fx.ed, &plan, "dependent_views", &gone, read).1, vec![]);
+}
+
+#[test]
+fn a_long_list_is_read_whole_by_name_and_goes_back_unchanged() {
+    let mut fx = fixture();
+    for i in 0..90 {
+        let s = ddc_model::TextStyle { name: format!("Agent style {i:02}"), height_mm: 2.5, ..Default::default() };
+        fx.ed.model.add_text_style(&s).unwrap();
+    }
+    let all: Vec<i64> = fx.ed.model.text_styles().unwrap().into_iter().map(|s| s.id).collect();
+    let mut r = PureRun::of_editor(&fx.ed, "whole");
+    let o = r.call("elem_describe", &json!({"ref": "project:0"}));
+    assert!(!o.is_error && o.text.contains("elem_describe with name"), "{}", o.text);
+
+    let (mut rows, mut calls) = (vec![], 0);
+    while rows.len() < all.len() {
+        let o = r.call("elem_describe", &json!({"ref": "project:0", "name": "text_styles", "offset": rows.len()}));
+        let v: J = serde_json::from_str(&o.text).unwrap_or_else(|e| panic!("{e}: {}", o.text));
+        assert_eq!((o.is_error, v["total"].as_u64()), (false, Some(all.len() as u64)), "{v}");
+        assert!(v["unit"].as_str().unwrap().ends_with("stay") && !o.text.contains("chars cut"), "{v}");
+        let page = v["rows"].as_array().unwrap();
+        assert!(!page.is_empty());
+        rows.extend(page.iter().cloned());
+        calls += 1;
+    }
+    assert!(calls > 1, "the list needs more than one answer");
+    assert_eq!(rows.iter().map(|x| x["id"].as_i64().unwrap()).collect::<Vec<_>>(), all);
+    let head = fx.ed.model.change_head();
+    let back = J::Array(rows).to_string();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "text_styles", &back, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head, "the own rows are no change");
+
+    let o = r.call("elem_describe", &json!({"ref": "project:0", "name": "nothing"}));
+    assert!(o.is_error && o.text.contains("text_styles"), "{}", o.text);
+}
+
+/// The rows of one list as an agent reads them, as the text it sends back.
+fn rows_text(r: &mut PureRun, target: &str, name: &str) -> String {
+    let o = r.call("elem_describe", &json!({"ref": target, "name": name}));
+    let v: J = serde_json::from_str(&o.text).unwrap_or_else(|e| panic!("{e}: {}", o.text));
+    v["rows"].to_string()
+}
+
+#[test]
+fn the_own_text_styles_read_by_name_are_no_change() {
+    let mut fx = fixture();
+    let s = ddc_model::TextStyle { name: "Agent own".into(), ..Default::default() };
+    fx.ed.model.add_text_style(&s).unwrap();
+    let own = rows_text(&mut PureRun::of_editor(&fx.ed, "own"), "project:0", "text_styles");
+    assert!(own.contains("Agent own"), "{own}");
+    let head = fx.ed.model.change_head();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "text_styles", &own, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head);
 }

@@ -62,6 +62,14 @@ impl<'a> Row<'a> {
         self.typed("id", "a whole number", J::as_i64)
     }
 
+    /// A deletion names its row: without an id the row would be added.
+    fn deletes_known(&self) -> Result<(), Error> {
+        match self.flag("delete")? && self.id()?.is_none() {
+            true => bad(format!("delete needs the id of the row: {}", self.form)),
+            false => Ok(()),
+        }
+    }
+
     /// The name of a new row.
     pub fn new_name(&self) -> Result<&'a str, Error> {
         match self.text("name")?.map(str::trim).filter(|n| !n.is_empty()) {
@@ -91,7 +99,7 @@ pub(super) fn each(
     let Some(rows) = v.as_array() else { return bad(format!("expected {form}")) };
     m.step(|m| {
         for (i, v) in rows.iter().enumerate() {
-            Row::of(v, keys, form).and_then(|r| f(m, &r)).map_err(|e| match e {
+            Row::of(v, keys, form).and_then(|r| r.deletes_known().and_then(|()| f(m, &r))).map_err(|e| match e {
                 Error::Invalid(why) => Error::Invalid(format!("row {}: {why}", i + 1)),
                 e => e,
             })?;
