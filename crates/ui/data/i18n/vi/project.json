@@ -25,6 +25,7 @@
  "project.damaged.prev": "Bản sao trước: {name}, lưu lúc {date}. Mở ở chế độ chỉ đọc; Lưu sẽ hỏi tên mới.",
  "project.damaged.snap": "Ảnh chụp tự động lưu mới nhất: {date} ({count} dùng được).",
  "project.damaged.none": "Không tìm thấy bản sao trước đó hoặc ảnh chụp tự động lưu của dự án này.",
+ "project.damaged.bad": "Bản sao bị hỏng: {count}",
  "project.damaged.open_prev": "Mở bản sao trước",
  "project.damaged.snaps": "Ảnh chụp",
  "project.damaged.close": "Đóng",

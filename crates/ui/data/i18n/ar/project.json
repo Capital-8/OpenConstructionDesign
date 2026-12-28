@@ -25,6 +25,7 @@
  "project.damaged.prev": "النسخة السابقة: {name}، حُفظت في {date}. تُفتح للقراءة فقط، وسيطلب الحفظ اسمًا جديدًا.",
  "project.damaged.snap": "أحدث لقطة حفظ تلقائي: {date} ({count} صالحة).",
  "project.damaged.none": "لم يُعثر على نسخة سابقة أو لقطة حفظ تلقائي لهذا المشروع.",
+ "project.damaged.bad": "النسخ التالفة: {count}",
  "project.damaged.open_prev": "فتح النسخة السابقة",
  "project.damaged.snaps": "اللقطات",
  "project.damaged.close": "إغلاق",

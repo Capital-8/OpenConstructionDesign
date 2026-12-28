@@ -25,6 +25,7 @@
  "project.damaged.prev": "Попередня копія: {name}, збережено {date}. Відкриється лише для читання; під час збереження буде запит нової назви.",
  "project.damaged.snap": "Найновіший знімок автозбереження: {date} (придатних: {count}).",
  "project.damaged.none": "Попередньої копії або знімка автозбереження цього проєкту не знайдено.",
+ "project.damaged.bad": "Пошкоджених копій: {count}",
  "project.damaged.open_prev": "Відкрити попередню копію",
  "project.damaged.snaps": "Знімки",
  "project.damaged.close": "Закрити",

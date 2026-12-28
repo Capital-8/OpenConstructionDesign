@@ -24,7 +24,7 @@ pub mod drafts;
 mod drafts_contract;
 #[cfg(test)]
 mod drafts_overwrite_tests;
-mod damaged;
+pub(crate) mod damaged;
 mod repair;
 pub(crate) use repair::offer as offer_repair;
 mod save_fail;

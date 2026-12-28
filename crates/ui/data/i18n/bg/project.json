@@ -25,6 +25,7 @@
  "project.damaged.prev": "Предишно копие: {name}, записано на {date}. Отваря се само за четене; при запис ще се поиска ново име.",
  "project.damaged.snap": "Най-нова снимка за автоматичен запис: {date} ({count} годни).",
  "project.damaged.none": "Не е намерено предишно копие или снимка за автоматичен запис на този проект.",
+ "project.damaged.bad": "Повредени копия: {count}",
  "project.damaged.open_prev": "Отваряне на предишното копие",
  "project.damaged.snaps": "Снимки",
  "project.damaged.close": "Затваряне",

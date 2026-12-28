@@ -25,6 +25,7 @@
  "project.damaged.prev": "Předchozí kopie: {name}, uloženo {date}. Otevře se jen pro čtení; Uložit vyzve k zadání nového názvu.",
  "project.damaged.snap": "Nejnovější snímek automatického uložení: {date} (použitelných: {count}).",
  "project.damaged.none": "Nebyla nalezena předchozí kopie ani snímek automatického uložení tohoto projektu.",
+ "project.damaged.bad": "Poškozené kopie: {count}",
  "project.damaged.open_prev": "Otevřít předchozí kopii",
  "project.damaged.snaps": "Snímky",
  "project.damaged.close": "Zavřít",

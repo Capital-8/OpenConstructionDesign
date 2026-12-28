@@ -25,6 +25,7 @@
  "project.damaged.prev": "Prethodna kopija: {name}, spremljena {date}. Otvara se samo za čitanje; Spremi će tražiti novi naziv.",
  "project.damaged.snap": "Najnovija snimka automatskog spremanja: {date} (upotrebljivih: {count}).",
  "project.damaged.none": "Nije pronađena prethodna kopija ni snimka automatskog spremanja ovog projekta.",
+ "project.damaged.bad": "Oštećene kopije: {count}",
  "project.damaged.open_prev": "Otvori prethodnu kopiju",
  "project.damaged.snaps": "Snimke",
  "project.damaged.close": "Zatvori",

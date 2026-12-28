@@ -25,6 +25,7 @@
  "project.damaged.prev": "Предыдущая копия: {name}, сохранена {date}. Она откроется только для чтения; «Сохранить» спросит новое имя.",
  "project.damaged.snap": "Последний снимок автосохранения: {date} (пригодных: {count}).",
  "project.damaged.none": "Ни предыдущей копии, ни снимков автосохранения этого проекта не найдено.",
+ "project.damaged.bad": "Повреждённых копий: {count}",
  "project.damaged.open_prev": "Открыть копию",
  "project.damaged.snaps": "Снимки",
  "project.damaged.close": "Закрыть",

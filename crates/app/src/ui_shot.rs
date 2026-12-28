@@ -72,6 +72,7 @@
 //!   area-sheet [print]  the demo sheet with the DIN 277 schedule on it; `print`: the print window open
 //!   sched-demo save|show|changed|sheet|browser   the walls tab as a schedule view, rows selected,
 //!                     a changed sort, the view on a new sheet, or two views in the browser
+//!   damaged-demo checking|good|bad  the dialog of a damaged project with that state of its copies
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)
 //!   key ctrl+K        a key with modifiers (ctrl, shift, alt), e.g. ctrl+k for the palette
@@ -210,6 +211,7 @@ const ACTIONS: &[&str] = &[
     "area-demo",
     "site-demo",
     "scene",
+    "damaged-demo",
     "look-demo",
     "table-demo",
     "dim-demo",
@@ -652,6 +654,7 @@ pub fn run(
                     app.sh.toasts.dismiss(t);
                 }
             }
+            "damaged-demo" => crate::project_ui::damaged::demo(&mut app, &s.arg),
             "error" => {
                 let (text, details) = s.arg.split_once("\\n").unwrap_or((&s.arg, ""));
                 let details = details.replace("\\n", "\n");
