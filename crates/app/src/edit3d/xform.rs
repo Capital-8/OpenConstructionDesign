@@ -205,7 +205,7 @@ fn rides_member(m: &Model, ts: &[Target], t: ddc_model::Target) -> Result<bool, 
 
 /// Applies member edits. Copied columns bring their footings: each footing is re-hosted on the
 /// new column (the plan copy cannot, because columns are not plan targets here).
-fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool, rode: &mut Vec<Pair>) -> Result<(), Error> {
+fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool, rode: &mut Vec<Pair>) -> Result<usize, Error> {
     let cols: Vec<i64> = ts.iter().filter(|t| t.cat == Cat::Column).map(|t| t.id).collect();
     // lifting a copied floor must not take the walls still standing on the original with it
     let write = |m: &mut Model| match copy {
@@ -213,7 +213,8 @@ fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool, 
         false => m.apply_edits(edits),
     };
     if !copy || cols.is_empty() {
-        return Ok(write(m)?);
+        write(m)?;
+        return Ok(1);
     }
     let top = |m: &Model| -> Result<i64, Error> {
         Ok(m.sql().query_row("SELECT COALESCE(MAX(id),0) FROM col", [], |r| r.get(0))?)
@@ -237,11 +238,12 @@ fn apply_member_edits(m: &mut Model, ts: &[Target], edits: &[Edit], copy: bool, 
             from.push(f);
         }
     }
+    let steps = 1 + usize::from(!specs.is_empty());
     if !specs.is_empty() {
         let key = |id: i64| ("iso_footing".to_string(), id);
         rode.extend(from.into_iter().zip(m.add_footings(&specs)?).map(|(o, n)| (key(o), key(n))));
     }
-    Ok(())
+    Ok(steps)
 }
 
 /// Kinds of `ts` the transform leaves in place, without repeats.
@@ -426,8 +428,7 @@ fn run(
                 }
             }
             if !edits.is_empty() {
-                apply_member_edits(m, ts, &edits, copy, rode)?;
-                *n += 1;
+                *n += apply_member_edits(m, ts, &edits, copy, rode)?;
             }
             if !lifted.is_empty() {
                 m.lift_elements(&lifted, dz)?;
@@ -567,8 +568,7 @@ fn run(
                 }
             }
             if !edits.is_empty() {
-                apply_member_edits(m, ts, &edits, copy, rode)?;
-                *n += 1;
+                *n += apply_member_edits(m, ts, &edits, copy, rode)?;
             }
             for t in ts {
                 let id = t.id;
