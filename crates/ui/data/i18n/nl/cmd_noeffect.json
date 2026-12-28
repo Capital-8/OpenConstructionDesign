@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: er is niets geselecteerd. Selecteer elementen en voer de opdracht opnieuw uit.",
  "cmd_noeffect.type": "{name} werkt niet op de geselecteerde {what}. Selecteer geschikte elementen.",
  "cmd_noeffect.hidden": "{name}: er is niets tijdelijk verborgen of geïsoleerd.",
- "cmd_noeffect.none": "{name} heeft niets gewijzigd. Controleer de selectie en de actieve verdieping."
+ "cmd_noeffect.none": "{name} heeft niets gewijzigd. Controleer de selectie en de actieve verdieping.",
+ "cmd_noeffect.pinned": "{name} heeft niets gewijzigd: de selectie bevat vastgezette elementen. Maak ze eerst los.",
+ "cmd_noeffect.cat_hidden": "{name}: deze categorie is verborgen in de weergave, dus nieuwe elementen zijn niet te zien. Zet ze aan in de zichtbaarheid van de weergave.",
+ "cmd_noeffect.isolated": "{name}: de weergave toont alleen geïsoleerde elementen, dus nieuwe zijn niet te zien. Hef eerst het tijdelijk verbergen op.",
+ "cmd_noeffect.filtered": "Niet geselecteerd: het selectiefilter slaat deze categorie over. Wijzig het filter op de statusbalk.",
+ "cmd_noeffect.skip_pinned": "Niet geselecteerd: het element is vastgezet. Sta op de statusbalk het selecteren van vastgezette items toe."
 }

@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: walang napili. Pumili muna ng mga elemento, saka patakbuhin ulit.",
  "cmd_noeffect.type": "Hindi gumagana ang {name} sa napiling {what}. Pumili ng angkop na mga elemento.",
  "cmd_noeffect.hidden": "{name}: walang pansamantalang nakatago o naka-isolate.",
- "cmd_noeffect.none": "Walang binago ang {name}. Suriin ang pagpili at ang aktibong antas."
+ "cmd_noeffect.none": "Walang binago ang {name}. Suriin ang pagpili at ang aktibong antas.",
+ "cmd_noeffect.pinned": "Walang binago ang {name}: may naka-pin na element sa pinili. I-unpin muna ang mga ito.",
+ "cmd_noeffect.cat_hidden": "{name}: nakatago sa view ang kategoryang ito, kaya hindi lilitaw ang mga bagong element. I-on ito sa mga setting ng visibility ng view.",
+ "cmd_noeffect.isolated": "{name}: mga naka-isolate na element lang ang ipinapakita ng view, kaya hindi lilitaw ang mga bago. I-reset muna ang pansamantalang pagtago.",
+ "cmd_noeffect.filtered": "Hindi napili: nilalaktawan ng selection filter ang kategoryang ito. Palitan ang filter sa status bar.",
+ "cmd_noeffect.skip_pinned": "Hindi napili: naka-pin ang element. Payagan sa status bar ang pagpili ng mga naka-pin."
 }

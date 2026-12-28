@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: tidak ada yang dipilih. Pilih elemen, lalu jalankan perintah lagi.",
  "cmd_noeffect.type": "{name} tidak berlaku pada {what} yang dipilih. Pilih elemen yang sesuai.",
  "cmd_noeffect.hidden": "{name}: tidak ada elemen yang disembunyikan atau diisolasi sementara.",
- "cmd_noeffect.none": "{name} tidak mengubah apa pun. Periksa pilihan dan level aktif."
+ "cmd_noeffect.none": "{name} tidak mengubah apa pun. Periksa pilihan dan level aktif.",
+ "cmd_noeffect.pinned": "{name} tidak mengubah apa pun: pilihan berisi elemen yang disematkan. Lepas sematannya dulu.",
+ "cmd_noeffect.cat_hidden": "{name}: kategori ini disembunyikan di tampilan, jadi elemen baru tidak akan terlihat. Aktifkan di pengaturan visibilitas tampilan.",
+ "cmd_noeffect.isolated": "{name}: tampilan hanya menunjukkan elemen yang diisolasi, jadi elemen baru tidak akan terlihat. Batalkan dulu penyembunyian sementara.",
+ "cmd_noeffect.filtered": "Tidak dipilih: filter pilihan melewati kategori ini. Ubah filter di bilah status.",
+ "cmd_noeffect.skip_pinned": "Tidak dipilih: elemen disematkan. Izinkan pemilihan elemen tersemat di bilah status."
 }
