@@ -102,6 +102,8 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("boundary_link", "wall", "wall"),
     ("dim", "annot_type", "tag_type"),
     ("dim", "annot_view", "view_def"),
+    ("dim", "annot_style", "anno_dim_style"),
+    ("anno", "dim_style", "anno_dim_style"),
 ];
 
 /// References to a look only: a row whose look is gone from this side has the built-in one.
