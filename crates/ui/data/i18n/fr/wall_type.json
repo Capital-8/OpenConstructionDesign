@@ -135,8 +135,8 @@
  "type_cat.cancel": "Annuler",
  "type_cat.pick": "Choisissez un type",
  "type_cat.copy_suffix": " copie",
- "type_cat.replace_hint": "Les {n} instances de {name} prennent le type ci-dessous, en une seule étape d'annulation.",
+ "type_cat.replace_hint": "Les {n} occurrences de {name} prennent le type ci-dessous, en une seule étape d'annulation.",
  "type_cat.renamed": "Type renommé",
  "type_cat.duplicated": "Type dupliqué",
- "type_cat.replaced": "Type remplacé pour {n} instances"
+ "type_cat.replaced": "Type remplacé pour {n} occurrences"
 }
