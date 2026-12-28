@@ -72,6 +72,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### Speed and memory
 
+- Closing a large project now releases the memory of its 3D view.
 - Large IFC exports and saves into the source IFC need less memory.
 - Selecting many elements is much lighter on imported models; rooms of a level are found faster.
 - Nothing hidden or selected carries over into the next project. New, Open and Close ask about an unfinished family edit.
@@ -83,7 +84,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The second stair of a long building or wing stands at the far end, and a third one is added where the stairs would be too narrow with one of them lost.
 - The opening over a stair ends at its top step. A stair in the middle of a deep floor can reach the street by a narrow protected passage.
 - Kitchen appliances and small rooms are no longer left without power.
-- A cooker hood has power and its own exhaust duct to outdoors.
 - Supply air branches keep away from the WCs of the storey above where possible.
 - The layer to falls of a flat roof is named a screed and is no longer counted as concrete.
 
