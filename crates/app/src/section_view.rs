@@ -650,7 +650,7 @@ impl SectionView {
         // on the drawing as the model gives it, like the sheet: a join takes a piece of a cut and
         // would move the middle the tag stands from
         let own = if plan_level.is_none() && spec.is_some() { self.section_tags(ed, id, &d.prims) } else { vec![] };
-        let mut own = Drawing { prims: own.into_iter().map(|tag| ViewPrim::Tag { tag }).collect(), bbox: d.bbox };
+        let mut own = Drawing { prims: own.into_iter().map(|tag| ViewPrim::Tag { tag }).collect(), bbox: d.bbox, dims: d.dims.clone() };
         vis.filter_drawing(ed, &mut own);
         vis.filter_drawing(ed, &mut d);
         // parts hidden on screen give their place back, so the cuts join after the filter
