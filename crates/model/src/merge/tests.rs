@@ -694,6 +694,86 @@ fn dimensions_arrive_without_a_style_deleted_on_this_side() {
     assert_eq!(count(&mine, "dim"), 1);
 }
 
+/// A chain and a note on level `level`, the note with text and line styles of their own.
+fn draw_on(m: &mut Model, level: i64, name: &str) -> (i64, i64) {
+    use crate::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, LineStyle, TextStyle};
+    let dim = DimSpec {
+        level,
+        kind: DimKind::Linear,
+        refs: vec![DimRef::Point((0.0, 0.0)), DimRef::Point((3.0, 0.0))],
+        dir: (0.0, 0.0),
+        side: 1.0,
+        offset: 1.0,
+        tier: 0,
+        auto: false,
+    };
+    let dim = m.add_dim(&dim).unwrap();
+    let mut text: TextStyle = m.text_styles().unwrap().remove(0);
+    let mut line: LineStyle = m.line_styles().unwrap().remove(0);
+    (text.name, line.name) = (format!("text {name}"), format!("line {name}"));
+    let (text, line) = (m.add_text_style(&text).unwrap(), m.add_line_style(&line).unwrap());
+    let shape = AnnoShape::Dims { pts: vec![(0.0, 0.0), (6.0, 0.0)], at: (0.0, -1.0) };
+    (dim, m.add_anno(AnnoView::Plan(level), &shape, Some(text), Some(line)).unwrap())
+}
+
+#[test]
+fn drawings_of_the_other_side_stay_on_their_own_level_with_their_own_styles() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let a = mine.add_level("Mine", 3.0).unwrap();
+    let b = theirs.add_level("Theirs", 6.0).unwrap();
+    assert_eq!(a, b, "both new levels have one number");
+    draw_on(&mut mine, a, "mine");
+    draw_on(&mut theirs, b, "theirs");
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    let rep = mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(rep.skipped, 0);
+    let names = |sql: &str| -> Vec<String> {
+        let mut st = mine.db.prepare(sql).unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        v
+    };
+    assert_eq!(names("SELECT l.name FROM dim d JOIN level l ON l.id=d.level ORDER BY d.id"), ["Mine", "Theirs"]);
+    let notes = "SELECT l.name||'/'||t.name||'/'||s.name FROM anno a JOIN level l ON l.id=a.view_id \
+        JOIN anno_text_style t ON t.id=a.text_style JOIN anno_line_style s ON s.id=a.line_style ORDER BY a.id";
+    assert_eq!(names(notes), ["Mine/text mine/line mine", "Theirs/text theirs/line theirs"]);
+    mine.assert_integrity();
+}
+
+#[test]
+fn a_drawing_on_a_level_deleted_here_is_left_out_and_a_tag_without_a_level_arrives() {
+    let d = Dir::new();
+    let mut top = 0;
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| top = m.add_level("Top", 3.0).unwrap());
+    mine.delete_level(top).unwrap();
+    let (dim, _) = draw_on(&mut theirs, top, "theirs");
+    theirs
+        .db
+        .execute(
+            "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) \
+             SELECT 0,kind,refs,dx,dy,side,offset,tier,auto FROM dim WHERE id=?1",
+            [dim],
+        )
+        .unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    let rep = mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(rep.skipped, 2, "the chain and the note of the deleted level");
+    assert_eq!((count(&mine, "dim WHERE level=0"), count(&mine, "dim"), count(&mine, "anno")), (1, 1, 0));
+}
+
+#[test]
+fn references_of_annotations_do_not_move_tables_in_the_text_hash() {
+    let m = Model::open(":memory:").unwrap();
+    let s = tables::load(&m.db, &[]).unwrap();
+    let at = |n: &str| s.index(n).unwrap();
+    assert!(at("anno") < at("anno_detail_def") && at("anno") < at("anno_text_style"));
+    assert!(at("dim") < at("level"));
+}
+
 #[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};

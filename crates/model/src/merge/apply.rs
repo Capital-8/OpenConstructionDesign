@@ -590,6 +590,17 @@ fn insert_new(db: &Connection, s: &Schema, rep: &mut MergeReport) -> Result<(), 
                     );
                 }
             }
+            if let RefCol::View { kind, col, parents } = r {
+                let there = |p: &str| format!("{} IN (SELECT id FROM main.{})", canon(&t.refs, "t", col), q(p));
+                let known = parents.iter().filter(|p| s.table(p.1).is_some());
+                guard += &match kind {
+                    None => known.map(|p| format!(" AND (t.{}=0 OR {})", q(col), there(p.1))).collect::<String>(),
+                    Some(k) => {
+                        let whens: String = known.map(|(v, p)| format!(" WHEN '{v}' THEN {}", there(p))).collect();
+                        format!(" AND CASE t.{}{whens} WHEN '' THEN 1 ELSE 1 END", q(k))
+                    }
+                };
+            }
         }
         let done = db.execute(
             &format!(

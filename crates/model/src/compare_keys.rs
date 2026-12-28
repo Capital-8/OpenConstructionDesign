@@ -202,6 +202,7 @@ fn ref_cols(cols: &[String], refs: &[RefCol]) -> Vec<(usize, Option<String>, Opt
         .filter_map(|r| match r {
             RefCol::To { col, parent } => Some((at(col)?, Some(parent.clone()), None)),
             RefCol::Poly { kind, col } => Some((at(col)?, None, Some(at(kind)?))),
+            RefCol::View { .. } => None,
         })
         .collect()
 }

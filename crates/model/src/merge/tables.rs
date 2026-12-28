@@ -100,14 +100,36 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("option_member", "option_id", "design_option"),
     // a linked outline edge may outlive its wall (state «source deleted»): merge-only ref
     ("boundary_link", "wall", "wall"),
+];
+
+/// References of annotations. They do not move a table in the order of a file read alone: the
+/// text hash of older releases walks the tables in that order.
+const NOTE_REFS: &[(&str, &str, &str)] = &[
     ("dim", "annot_style", "anno_dim_style"),
     ("anno", "dim_style", "anno_dim_style"),
+    ("anno", "text_style", "anno_text_style"),
+    ("anno", "line_style", "anno_line_style"),
+];
+
+/// The view a row is drawn on: (table, kind column, id column, parent by kind).
+type ViewRef = (&'static str, Option<&'static str>, &'static str, &'static [(&'static str, &'static str)]);
+const VIEW_REFS: &[ViewRef] = &[
+    // 0 is a tag of a section, which has no level
+    ("dim", None, "level", &[("", "level")]),
+    (
+        "anno",
+        Some("view_kind"),
+        "view_id",
+        &[("plan", "level"), ("section", "view_def"), ("legend", "anno_legend"), ("drafting", "anno_drafting")],
+    ),
 ];
 
 /// References to a look only: a row whose look is gone from this side has the built-in one.
 pub(crate) const LOOKS: &[(&str, &str)] = &[
     ("dim", "annot_style"),
     ("anno", "dim_style"),
+    ("anno", "text_style"),
+    ("anno", "line_style"),
 ];
 
 /// "Kind + id" references in main tables and parts (kind is a table name).
@@ -183,6 +205,9 @@ pub(crate) fn skipped(n: &str) -> bool {
 pub(crate) enum RefCol {
     To { col: String, parent: String },
     Poly { kind: String, col: String },
+    /// The view of a row ([`VIEW_REFS`]): the id is translated and a row without its view is not
+    /// inserted; no conflict and no deletion follows from it.
+    View { kind: Option<&'static str>, col: &'static str, parents: &'static [(&'static str, &'static str)] },
 }
 
 pub(crate) struct Table {
@@ -272,6 +297,11 @@ pub(crate) fn canon(refs: &[RefCol], alias: &str, col: &str) -> String {
                     q(kind)
                 );
             }
+            RefCol::View { kind: None, col: c, parents } if *c == col => return mapped(&raw, parents[0].1),
+            RefCol::View { kind: Some(k), col: c, parents } if *c == col => {
+                let by_kind: String = parents.iter().map(|(v, p)| format!(" WHEN '{v}' THEN {}", mapped(&raw, p))).collect();
+                return format!("(CASE {alias}.{}{by_kind} ELSE {raw} END)", q(k));
+            }
             _ => {}
         }
     }
@@ -356,6 +386,7 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
         .collect::<Result<_, _>>()?;
     let mut declared = crate::integrity::all_refs();
     declared.extend_from_slice(EXTRA_REFS);
+    declared.extend_from_slice(NOTE_REFS);
     let present: HashSet<&str> = names.iter().map(String::as_str).collect();
     let mut tables = vec![];
     let mut children = vec![];
@@ -394,10 +425,17 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
                     col: (*c).to_string(),
                 }),
         );
+        refs.extend(
+            VIEW_REFS
+                .iter()
+                .filter(|(child, k, c, _)| *child == n.as_str() && has(c) && k.is_none_or(&has))
+                .map(|(_, kind, col, parents)| RefCol::View { kind: *kind, col: *col, parents: *parents }),
+        );
         if let Some(spec) = CHILDREN.iter().find(|c| c.table == n.as_str()) {
             let known = |c: &str| {
                 refs.iter().any(|r| match r {
                     RefCol::To { col, .. } | RefCol::Poly { col, .. } => col == c,
+                    RefCol::View { col, .. } => *col == c,
                 })
             };
             let extra = match spec.owner {
@@ -432,20 +470,25 @@ pub(crate) fn load(db: &Connection, also: &[&str]) -> Result<Schema, Error> {
         }
     }
     Ok(Schema {
-        tables: parents_first(tables),
+        tables: parents_first(tables, !also.is_empty()),
         children,
     })
 }
 
-/// "Parents before children" order; a reference cycle is appended as is.
-fn parents_first(mut rest: Vec<Table>) -> Vec<Table> {
+/// "Parents before children" order; a reference cycle is appended as is. `notes`: [`NOTE_REFS`]
+/// and [`VIEW_REFS`] count too.
+fn parents_first(mut rest: Vec<Table>, notes: bool) -> Vec<Table> {
+    let note = |t: &str, c: &str| NOTE_REFS.iter().any(|r| r.0 == t && r.1 == c);
     let mut out: Vec<Table> = Vec::with_capacity(rest.len());
     while !rest.is_empty() {
         let names: HashSet<String> = rest.iter().map(|t| t.name.clone()).collect();
         let ready = rest.iter().position(|t| {
             !t.refs.iter().any(|r| match r {
-                RefCol::To { parent, .. } => *parent != t.name && names.contains(parent),
+                RefCol::To { col, parent } => {
+                    *parent != t.name && names.contains(parent) && (notes || !note(&t.name, col))
+                }
                 RefCol::Poly { .. } => false,
+                RefCol::View { parents, .. } => notes && parents.iter().any(|p| names.contains(p.1)),
             })
         });
         out.push(rest.remove(ready.unwrap_or(0)));
