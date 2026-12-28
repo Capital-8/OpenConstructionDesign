@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Dosyayı okumayı durdur; hiçbir şey eklenmez",
  "ux_library.load_cancelled": "{file} okuması iptal edildi. Hiçbir şey eklenmedi.",
  "ux_library.err_inside_out": "{form}: bu değerlerle gövdenin içi dışına döner ({from} mm → {to} mm). Hiçbir şey değiştirilmedi.",
- "ux_library.err_nothing_left": "{form}: bu değerlerle kesmeler gövdeden hiçbir şey bırakmıyor. Hiçbir şey değiştirilmedi."
+ "ux_library.err_nothing_left": "{form}: bu değerlerle kesmeler gövdeden hiçbir şey bırakmıyor. Hiçbir şey değiştirilmedi.",
+ "ux_library.err_rule": "{form}: bu değerler \"{rule}\" kuralını çiğniyor. Hiçbir şey değiştirilmedi."
 }

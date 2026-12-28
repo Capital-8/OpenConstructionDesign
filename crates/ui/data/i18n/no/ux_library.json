@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Stopp lesingen av filen; ingenting legges til",
  "ux_library.load_cancelled": "Lesingen av {file} ble avbrutt. Ingenting ble lagt til.",
  "ux_library.err_inside_out": "{form}: med disse verdiene vrenges legemet ({from} mm → {to} mm). Ingenting er endret.",
- "ux_library.err_nothing_left": "{form}: med disse verdiene etterlater utsparingene ingenting av legemet. Ingenting er endret."
+ "ux_library.err_nothing_left": "{form}: med disse verdiene etterlater utsparingene ingenting av legemet. Ingenting er endret.",
+ "ux_library.err_rule": "{form}: disse verdiene bryter regelen «{rule}». Ingenting ble endret."
 }

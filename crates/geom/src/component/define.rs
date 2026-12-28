@@ -583,7 +583,10 @@ impl FamilyDef {
         for (i, f) in self.forms.iter().enumerate() {
             if let Some(m) = &f.material {
                 if !ident(m) {
-                    return Err(rej(format!("/forms/{i}/material"), "invalid", format!("material '{m}' is not a parameter name")));
+                    return Err(rej(format!("/forms/{i}/material"), "invalid", format!(
+                        "material '{m}' is not a parameter name; for a material by name give \"material\": \"{}\" in place of \"mat\"",
+                        m.trim_matches('"')
+                    )));
                 }
             }
             if let Some(c) = f.color.as_deref().map(str::trim) {

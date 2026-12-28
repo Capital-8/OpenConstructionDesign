@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Parar a leitura do ficheiro; nada é adicionado",
  "ux_library.load_cancelled": "A leitura de {file} foi cancelada. Nada foi adicionado.",
  "ux_library.err_inside_out": "{form}: com esses valores o sólido vira do avesso ({from} mm → {to} mm). Nada foi alterado.",
- "ux_library.err_nothing_left": "{form}: com esses valores os cortes não deixam nada do sólido. Nada foi alterado."
+ "ux_library.err_nothing_left": "{form}: com esses valores os cortes não deixam nada do sólido. Nada foi alterado.",
+ "ux_library.err_rule": "{form}: esses valores violam a regra \"{rule}\". Nada foi alterado."
 }

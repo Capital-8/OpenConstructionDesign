@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Arrêter la lecture du fichier ; rien n'est ajouté",
  "ux_library.load_cancelled": "Lecture de {file} annulée. Rien n'a été ajouté.",
  "ux_library.err_inside_out": "{form} : avec ces valeurs, le volume se retourne ({from} mm → {to} mm). Rien n’a été modifié.",
- "ux_library.err_nothing_left": "{form}: avec ces valeurs, les découpes ne laissent rien du volume. Rien n’a été modifié."
+ "ux_library.err_nothing_left": "{form}: avec ces valeurs, les découpes ne laissent rien du volume. Rien n’a été modifié.",
+ "ux_library.err_rule": "{form} : ces valeurs enfreignent la règle « {rule} ». Rien n’a été modifié."
 }

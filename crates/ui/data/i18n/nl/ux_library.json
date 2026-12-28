@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Stop met lezen van het bestand; er wordt niets toegevoegd",
  "ux_library.load_cancelled": "Lezen van {file} is geannuleerd. Er is niets toegevoegd.",
  "ux_library.err_inside_out": "{form}: met deze waarden keert het lichaam binnenstebuiten ({from} mm → {to} mm). Er is niets gewijzigd.",
- "ux_library.err_nothing_left": "{form}: met deze waarden laten de uitsparingen niets van het lichaam over. Er is niets gewijzigd."
+ "ux_library.err_nothing_left": "{form}: met deze waarden laten de uitsparingen niets van het lichaam over. Er is niets gewijzigd.",
+ "ux_library.err_rule": "{form}: deze waarden schenden de regel „{rule}”. Er is niets gewijzigd."
 }

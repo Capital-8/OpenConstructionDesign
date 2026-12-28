@@ -213,6 +213,23 @@ pub fn embedded(text: &str, project: &dyn Fn(&str) -> Option<String>) -> Result<
     Ok(text)
 }
 
+/// Whether the only errors are missing header lines; they are turned into warnings then.
+fn header_only(report: &mut J) -> bool {
+    let Some(list) = report["findings"].as_array_mut() else { return false };
+    if list.iter().any(|f| f["severity"] == "error" && f["code"] != "missing_meta") {
+        return false;
+    }
+    let mut any = false;
+    for f in list.iter_mut().filter(|f| f["severity"] == "error") {
+        f["severity"] = json!("warn");
+        any = true;
+    }
+    if any {
+        report["ok"] = json!(true);
+    }
+    any
+}
+
 /// `family_draft`. `project` gives the definition text of a project family by name.
 pub fn draft(args: &J, project: &dyn Fn(&str) -> Option<String>) -> Result<Drafted, Refusal> {
     let text = args["text"].as_str().unwrap_or_default();
@@ -226,7 +243,9 @@ pub fn draft(args: &J, project: &dyn Fn(&str) -> Option<String>) -> Result<Draft
     let text = embedded(text, project)?;
     let rep = crate::family_check::report(&text);
     let mut report = report_at(&text, &rep);
-    if bend_refused(&mut report) || !rep.ok {
+    // header lines are told, not demanded: saving without them is allowed, placing asks no more
+    let header_only = header_only(&mut report);
+    if bend_refused(&mut report) || !(rep.ok || header_only) {
         return Err(Refusal::DraftInvalid(report));
     }
     if args["precise"].as_bool() == Some(true) && precise_refuses(&text, &mut report) {

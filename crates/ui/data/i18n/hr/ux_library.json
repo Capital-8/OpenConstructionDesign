@@ -27,5 +27,6 @@
  "ux_library.load_cancel_tip": "Zaustavi čitanje datoteke; ništa se ne dodaje",
  "ux_library.load_cancelled": "Čitanje {file} je otkazano. Ništa nije dodano.",
  "ux_library.err_inside_out": "{form}: s tim vrijednostima tijelo se izvrće naopako ({from} mm → {to} mm). Ništa nije promijenjeno.",
- "ux_library.err_nothing_left": "{form}: s tim vrijednostima izrezi ne ostavljaju ništa od tijela. Ništa nije promijenjeno."
+ "ux_library.err_nothing_left": "{form}: s tim vrijednostima izrezi ne ostavljaju ništa od tijela. Ništa nije promijenjeno.",
+ "ux_library.err_rule": "{form}: ove vrijednosti krše pravilo „{rule}”. Ništa nije promijenjeno."
 }
