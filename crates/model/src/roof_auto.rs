@@ -46,6 +46,8 @@ struct Cand {
     faces: [f64; 2],
     /// The roof over the row this wall stands in: it belongs to that house, however little of it is covered.
     of: Option<i64>,
+    /// The top as earlier versions took it, over the axis whatever the faces.
+    on_axis: bool,
 }
 
 /// A straight axis stretch: chord `a`->`b`, starting at length `u0`, `k` is axis length per chord length.
@@ -90,7 +92,7 @@ impl Cand {
 
     /// The stretch as a straight wall: its own bounds.
     fn straight(&self, p: &Piece) -> Cand {
-        Cand { id: self.id, level: self.level, a: p.a, b: p.b, bulge: 0.0, base: self.base, height: self.height, auto: self.auto, top_roof: self.top_roof, faces: self.faces, of: self.of }
+        Cand { id: self.id, level: self.level, a: p.a, b: p.b, bulge: 0.0, base: self.base, height: self.height, auto: self.auto, top_roof: self.top_roof, faces: self.faces, of: self.of, on_axis: self.on_axis }
     }
 }
 
@@ -372,6 +374,7 @@ fn candidates(db: &Connection, only: Option<&[i64]>) -> Result<Vec<Cand>, Error>
                 [right, right + total]
             },
             of: None,
+            on_axis: false,
         })
     };
     let mut out = vec![];
@@ -510,6 +513,19 @@ fn segments(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
     segments_at(r, c, 0.0, if core { r.ts } else { r.t }, None)
 }
 
+/// The underside over the middle of the wall's thickness, which gives its volume under a slope;
+/// over the axis where the two do not see the same length of roof.
+fn middle(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
+    let axis = segments(r, c, core);
+    let side = (c.faces[0] + c.faces[1]) / 2.0;
+    if c.on_axis || side.abs() < EPS {
+        return axis;
+    }
+    let mid = segments_at(r, c, side, if core { r.ts } else { r.t }, None);
+    let long = |s: &[[f64; 4]]| s.iter().map(|s| s[2] - s[0]).sum::<f64>();
+    if (long(&mid) - long(&axis)).abs() < 1e-6 { mid } else { axis }
+}
+
 /// The same on the line `side` m to the left of the axis, `t` below the planes of the roof
 /// (`shell`: the depth in a shell, None is its underside).
 fn segments_at(r: &Ctx, c: &Cand, side: f64, t: f64, shell: Option<f64>) -> Vec<[f64; 4]> {
@@ -560,7 +576,7 @@ const STEEPEST: f64 = 4.0;
 /// The underside along the axis, kept below the top of the roof on both faces of the wall:
 /// across a slope the low face of a wall thicker than the roof would come out of it.
 fn covered(r: &Ctx, c: &Cand, core: bool) -> Vec<[f64; 4]> {
-    let mut segs = segments(r, c, core);
+    let mut segs = middle(r, c, core);
     for side in c.faces {
         // on a slope the face comes out only where |side| * sin(slope) is over the thickness
         if segs.is_empty() || side.abs() <= (1.0 - COVER) * r.t {
@@ -1507,9 +1523,9 @@ fn sync_after(
             let own_edit = own.contains(&c.id) || by_other;
             let may: Vec<&Ctx> = near.iter().copied().filter(|r| c.auto == 1 || own_edit || edited.contains(&r.id)).collect();
             let but = Some(&new).filter(|_| by_other && !may.iter().any(|r| edited.contains(&r.id)));
-            let trimmed = |over: &[&Ctx]| {
-                let line = now.and_then(|_| in_line(ws, &c, &may, &rl, but)).and_then(|l| shape(&l, over, now));
-                let alone = || if n < asked || c.auto == 1 { shape(&c, over, now) } else { None };
+            let trimmed = |c: &Cand, over: &[&Ctx]| {
+                let line = now.and_then(|_| in_line(ws, c, &may, &rl, but)).and_then(|l| shape(&Cand { on_axis: c.on_axis, ..l }, over, now));
+                let alone = || if n < asked || c.auto == 1 { shape(c, over, now) } else { None };
                 // the row does not bring a wall down onto an opening that fits without it
                 match line {
                     Some(l) if !fits(&l.0) => alone().map(|p| if fits(&p.0) { p } else { l }),
@@ -1518,7 +1534,7 @@ fn sync_after(
                 }
             };
             let over: Vec<&Ctx> = near.iter().copied().filter(|r| now.is_none() || !parapet(&c, r, &near, &rl)).collect();
-            got = trimmed(&over);
+            got = trimmed(&c, &over);
             // a top cut by an older version comes back only with an edit of its wall or roof
             let touched = c.auto == 0 || own.contains(&c.id) || edited.iter().any(|r| near_ids.contains(r));
             if !touched && over.len() < near.len() {
@@ -1529,7 +1545,15 @@ fn sync_after(
                     None => false,
                 };
                 if !kept {
-                    got = trimmed(&near);
+                    got = trimmed(&c, &near);
+                }
+            }
+            // a top that 2.1.3 took over the axis keeps until its own wall or roof changes
+            if c.auto == 1 && !touched && !closed && why.is_empty() && (c.faces[0] + c.faces[1]).abs() > EPS {
+                if let Some((text, core, _)) = trimmed(&Cand { on_axis: true, ..c }, &over) {
+                    if same_top(db, c.id, &text, core.as_deref())? {
+                        continue;
+                    }
                 }
             }
             if got.is_none() && now.is_some() {
