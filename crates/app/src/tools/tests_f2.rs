@@ -830,6 +830,28 @@ fn level_names_follow_the_level_below() {
     assert_eq!(e.next_level_defaults().1, 12.0);
 }
 
+/// 10' 0 1/16" = 3.0495875 m and 20' 2 1/8" = 6.149975 m, linked 3.1003875 m apart. The ground
+/// storey goes to 10' 3 5/16" = 3.1321375 m, so both rise by 0.08255 m: rounding to a step takes
+/// up to 0.0000005 m off the lower one and nothing off the upper one (6.232525 m).
+#[test]
+fn linked_levels_in_inches_follow_a_storey_height() {
+    use ddc_model::{ConstraintKind, ConstraintSpec};
+    let inch = |v: f64| v * 0.0254;
+    let mut e = Editor::new_in_memory().unwrap();
+    let ground = e.levels()[0].clone();
+    let l2 = e.try_add_level("Second", inch(120.0625)).unwrap();
+    let l3 = e.try_add_level("Third", inch(242.125)).unwrap();
+    e.model.add_constraint(&ConstraintSpec { kind: ConstraintKind::LevelGap, walls: vec![l2, l3], value: None }).unwrap();
+    e.reload().unwrap();
+    let z = |e: &Editor, id: i64| e.levels().iter().find(|l| l.0 == id).unwrap().2;
+    e.try_edit_storey(ground.0, &ground.1, 0.0, inch(123.3125)).unwrap();
+    assert!((z(&e, l2) - 3.1321375).abs() < 1e-6, "{}", z(&e, l2));
+    assert!((z(&e, l3) - 6.232525).abs() < 1e-6, "{}", z(&e, l3));
+    // a real break of the link is still refused: 123" between the two instead of 122 1/16"
+    assert!(e.try_edit_storey(l2, "Second", z(&e, l2), inch(123.0)).is_err());
+    assert!((z(&e, l2) - 3.1321375).abs() < 1e-6 && (z(&e, l3) - 6.232525).abs() < 1e-6);
+}
+
 #[test]
 fn a_level_name_counts_on_only_where_it_counts() {
     use crate::editor::levels::next_name;
