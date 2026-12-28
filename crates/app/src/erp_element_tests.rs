@@ -20,8 +20,12 @@ fn sent(name: &str) -> (MockErp, EditorApp, String) {
     wait(&mut a);
     assert_eq!(erp.state().revisions.len(), 1, "{:?}", panel::said(&a));
     a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
-    let key = picked(&a).expect("a key");
+    let key = picked(&mut a).first().cloned().expect("a key");
     (erp, a, key)
+}
+
+fn about_of(keys: &[&str]) -> What {
+    What::About(Arc::new(keys.iter().map(|k| k.to_string()).collect()))
 }
 
 fn read_all(a: &mut EditorApp, what: What) {
@@ -119,7 +123,7 @@ fn a_project_without_an_estimate_says_so() {
 fn a_missing_route_and_a_missing_right_are_told_apart() {
     let (erp, mut a, key) = sent("el_404");
     read_all(&mut a, What::Works);
-    read_all(&mut a, What::About(key.clone()));
+    read_all(&mut a, about_of(&[&key]));
     assert!(a.erp_element.no_works && a.erp_element.no_about && a.erp_element.failed.is_none());
     let seen = painted(&mut a);
     assert!(seen.contains(&a.sh.cat.t("erp_el.no_route")), "{seen}");
@@ -127,7 +131,7 @@ fn a_missing_route_and_a_missing_right_are_told_apart() {
     let hidden = (404, json!({"detail": "Project not found"}));
     put(&erp, "/lines?part=1", hidden.clone());
     put(&erp, "/element-context", hidden);
-    for what in [What::Works, What::About(key.clone())] {
+    for what in [What::Works, about_of(&[&key])] {
         (a.erp_element.no_works, a.erp_element.no_about) = (false, false);
         read_all(&mut a, what);
         assert!(!a.erp_element.no_works && !a.erp_element.no_about);
@@ -147,7 +151,7 @@ fn a_refused_key_leaves_the_key_store() {
         ddc_link::store_id(&ErpUrl::parse(&base).unwrap(), &project)
     });
     erp.state().refuse_tokens = true;
-    read_all(&mut a, What::About(key));
+    read_all(&mut a, about_of(&[&key]));
     assert!(a.erp_element.failed.is_some());
     assert!(store.get(&id).unwrap().is_none());
 }
@@ -160,7 +164,7 @@ fn documents_and_remarks_are_asked_for_one_encoded_key() {
         "documents": [{"name": "A-101.pdf", "version": 1, "url": "/documents?id=1"}, {"name": "Elsewhere", "url": "https://evil.example/x"}],
         "remarks": [{"kind": "task", "title": "Check opening", "due": "2027-01-15", "url": "/tasks?id=2"}]});
     put(&erp, "/element-context", (200, answer));
-    read_all(&mut a, What::About(key.clone()));
+    read_all(&mut a, about_of(&[&key]));
     let seen = painted(&mut a);
     for t in ["24.50 m²", "A-101.pdf", "Check opening", "2027-01-15"] {
         assert!(seen.contains(t), "{t}: {seen}");
@@ -169,7 +173,7 @@ fn documents_and_remarks_are_asked_for_one_encoded_key() {
     // the answer belongs to this element alone
     a.ed.selection = vec![Sel::Wall(a.ed.walls[1].id)];
     assert!(!painted(&mut a).contains("A-101.pdf"));
-    read_all(&mut a, What::About("a,b/c#1 &d".into()));
+    read_all(&mut a, about_of(&["a,b/c#1 &d"]));
     let st = erp.state();
     let q = st.requests.iter().rev().find(|r| r.path.contains("/element-context")).unwrap();
     assert!(q.path.ends_with("?keys=a%2Cb%2Fc%231%20%26d"), "{}", q.path);
@@ -195,7 +199,7 @@ fn elements_without_a_price_are_counted_and_selected() {
     let (erp, mut a, key) = sent("el_lacks");
     let other = a.ed.walls[1].id;
     a.ed.selection = vec![Sel::Wall(other)];
-    let second = picked(&a).unwrap();
+    let second = picked(&mut a)[0].clone();
     a.ed.selection.clear();
     let (yes, no) = (json!({"text": "Masonry", "share": "10.00"}), json!({"text": "Plaster", "share": null}));
     let rows = json!([{"element_key": key, "state": "changed", "works": [yes]}, {"element_key": second, "state": "unpriced", "works": [yes, no]},
@@ -219,4 +223,45 @@ fn elements_without_a_price_are_counted_and_selected() {
     read_all(&mut a, What::Works);
     let seen = painted(&mut a);
     assert!(seen.contains(&a.sh.cat.t("erp_el.all_priced")) && !seen.contains(&a.sh.cat.t("erp_revs.show")), "{seen}");
+}
+
+/// Several elements: one sum, each document once, and what the sum lacks is said.
+#[test]
+fn several_elements_are_read_together() {
+    let (erp, mut a, _) = sent("el_many");
+    a.ed.selection = a.ed.walls.iter().take(2).map(|w| Sel::Wall(w.id)).collect();
+    let keys = picked(&mut a);
+    assert_eq!(keys.len(), 2);
+    let answer = json!({"found": 1, "quantities": [{"kind": "area_m2", "value": "24.5000"}],
+        "empty": [{"kind": "area_m2", "reason": "no geometry", "elements": 1}],
+        "documents": [{"document_id": "d1", "name": "A-101.pdf", "url": "/documents?id=d1"}], "remarks": []});
+    put(&erp, "/element-context", (200, answer));
+    read_all(&mut a, What::About(keys.clone()));
+    let seen = painted(&mut a);
+    let c = &a.sh.cat;
+    for t in [
+        c.tf("erp_el.found", &[("n", "1"), ("m", "2")]),
+        c.tf("erp_el.lacking", &[("name", &c.t("erp_tab.q.area_m2")), ("n", "1")]),
+        "A-101.pdf".into(),
+    ] {
+        assert!(seen.contains(&t), "{t}: {seen}");
+    }
+    let q = erp.state().requests.iter().rev().find(|r| r.path.contains("/element-context")).unwrap().path.clone();
+    assert_eq!(q.matches("keys=").count(), 2, "{q}");
+    // nothing selected: the button says what to do
+    a.ed.selection.clear();
+    assert!(painted(&mut a).contains(&a.sh.cat.t("erp_el.pick")));
+}
+
+/// More elements than the ERP takes: the person reads that only the first ones are in the answer.
+#[test]
+fn a_selection_over_the_limit_is_named() {
+    let (_erp, mut a, _) = sent("el_over");
+    let keys: Keys = Arc::new((0..501).map(|i| format!("k{i}")).collect());
+    let x = ElementContext { found: Some(500.0), ..Default::default() };
+    a.erp_element.picked = Some((a.ed.revision, a.ed.selection.clone(), keys.clone()));
+    a.erp_element.about = Some((keys, x));
+    let t = a.sh.cat.tf("erp_el.first", &[("n", "500"), ("m", "501")]);
+    let seen = painted(&mut a);
+    assert!(seen.contains(&t), "{t}: {seen}");
 }
