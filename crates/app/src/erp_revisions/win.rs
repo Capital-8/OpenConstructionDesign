@@ -191,6 +191,49 @@ fn named(ui: &mut Ui, a: &EditorApp, all: Vec<String>) {
     }
 }
 
+/// Lines of a list under its own heading; a long one starts folded.
+const LISTED: usize = 100;
+
+fn folded(ui: &mut Ui, a: &EditorApp, title: &str, all: Vec<String>) {
+    if all.is_empty() {
+        return;
+    }
+    ui.data_mut(|d| *d.get_persisted_mut_or(kit::section_id(title), all.len() <= NAMED));
+    if !kit::heading_keyed(ui, title, &a.sh.cat.t(title), Some(all.len())) {
+        return;
+    }
+    for t in all.iter().take(LISTED) {
+        note(ui, a, t);
+    }
+    if all.len() > LISTED {
+        note(ui, a, &format!("+{}", all.len() - LISTED));
+    }
+}
+
+/// Label and storey of an activity.
+fn activity(r: &ddc_link::ActivityChange) -> Option<String> {
+    Some(match (&r.label, &r.storey) {
+        (Some(l), Some(s)) => format!("{l}, {s}"),
+        (Some(l), None) => l.clone(),
+        _ => return None,
+    })
+}
+
+/// What the duration of an activity rests on; nothing when the ERP left out a part of it.
+fn basis(a: &EditorApp, r: &ddc_link::ActivityChange) -> Option<String> {
+    let c = &a.sh.cat;
+    let num = |v: f64| crate::units::fmt_num_lang(v, if v.fract() == 0.0 { 0 } else { 2 }, c.lang);
+    let (name, days) = (activity(r)?, num(r.new_days?));
+    if r.by_hand == Some(true) {
+        return Some(c.tf("erp_revs.time.by_hand", &[("name", &name), ("days", &days)]));
+    }
+    let b = r.provenance.as_ref()?;
+    let of = |v: f64, unit: &Option<String>| format!("{} {}", num(v), unit.as_deref().unwrap_or_default()).trim_end().to_string();
+    let (qty, rate) = (of(b.quantity?, &b.quantity_unit), of(b.labour_h_per_unit?, &b.rate_unit));
+    let (crew, hours) = (num(b.crew?), num(b.hours_per_day?));
+    Some(c.tf("erp_revs.time.basis", &[("name", &name), ("qty", &qty), ("rate", &rate), ("crew", &crew), ("hours", &hours), ("days", &days)]))
+}
+
 /// What the revision does to the schedule in the ERP. An end date is only named when it was told.
 fn time(ui: &mut Ui, a: &EditorApp, e: &Effect<ddc_link::ScheduleImpact>) {
     let (c, th) = (&a.sh.cat, &a.sh.theme);
@@ -213,23 +256,36 @@ fn time(ui: &mut Ui, a: &EditorApp, e: &Effect<ddc_link::ScheduleImpact>) {
         say(ui, th, Role::Body, &c.tf("erp_revs.time.delta", &[("d", &days(d))]), None);
     }
     if i.complete == Some(false) || !i.rate_missing.is_empty() {
-        let names: Vec<&str> = i.rate_missing.iter().filter_map(|r| r.label.as_deref()).collect();
-        let text = match names.is_empty() {
-            true => c.t("erp_revs.time.incomplete"),
-            false => format!("{} {}", c.t("erp_revs.time.incomplete"), names.join(", ")),
-        };
-        say(ui, th, Role::Body, &text, Some(th.c("warning")));
+        say(ui, th, Role::Body, &c.t("erp_revs.time.incomplete"), Some(th.c("warning")));
     }
     let row = |r: &ddc_link::ActivityChange| {
         let d = r.delta_days.filter(|d| *d != 0.0)?;
-        let name = match (&r.label, &r.storey) {
-            (Some(l), Some(s)) => format!("{l}, {s}"),
-            (Some(l), None) => l.clone(),
-            _ => return None,
-        };
-        Some(format!("{name}: {}", days(d)))
+        Some(format!("{}: {}", activity(r)?, days(d)))
     };
     named(ui, a, i.rows.iter().filter_map(row).collect());
+    let why = |r: &ddc_link::Unrated| {
+        let l = r.label.as_ref()?;
+        Some(r.reason.as_ref().map_or_else(|| l.clone(), |w| format!("{l}: {w}")))
+    };
+    folded(ui, a, "erp_revs.time.left_out", i.rate_missing.iter().chain(&i.not_scheduled).filter_map(why).collect());
+    folded(ui, a, "erp_revs.time.assumed", i.rows.iter().filter_map(|r| basis(a, r)).collect());
+}
+
+/// Names of the tender packages with a changed quantity, those bidders already have first.
+fn packages(a: &EditorApp, i: &ddc_link::ProcurementImpact) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    let changed = i.rows.iter().filter(|r| r.quantity_delta.is_some_and(|d| d != 0.0));
+    let mut all: Vec<(&str, bool)> = changed
+        .filter_map(|r| r.package.as_ref())
+        .filter(|p| seen.insert(p.id.as_ref().or(p.name.as_ref())))
+        .filter_map(|p| Some((p.name.as_deref()?, p.issued())))
+        .collect();
+    all.sort_by(|x, y| y.1.cmp(&x.1).then(x.0.cmp(y.0)));
+    let line = |(name, issued): (&str, bool)| match issued {
+        true => a.sh.cat.tf("erp_revs.buy.issued_one", &[("name", name)]),
+        false => name.to_string(),
+    };
+    all.into_iter().map(line).collect()
 }
 
 /// What the revision does to the quantities for purchasing: the ERP names no prices and no
@@ -248,6 +304,10 @@ fn buy(ui: &mut Ui, a: &EditorApp, e: &Effect<ddc_link::ProcurementImpact>) {
     if let Some(n) = count(t.issued_packages_affected) {
         say(ui, th, Role::Body, &c.tf("erp_revs.buy.issued", &[("n", &n)]), Some(th.c("warning")));
     }
+    if let Some(n) = count(t.packages_new) {
+        say(ui, th, Role::Body, &c.tf("erp_revs.buy.new", &[("n", &n)]), None);
+    }
+    folded(ui, a, "erp_revs.buy.names", packages(a, i));
     let num = |v: f64| crate::units::fmt_num_lang(v, 2, c.lang);
     let row = |r: &ddc_link::TakeoffChange| {
         r.quantity_delta.filter(|d| *d != 0.0)?;
