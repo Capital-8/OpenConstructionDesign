@@ -309,6 +309,19 @@ fn an_annotation_crop_is_read_and_set_on_a_plan_and_a_section() {
     // more than the 200 mm of the window is refused with the range and the unit
     let o = r.call("elem_set", &json!({"title": "t", "ref": plan, "name": "annotation_crop", "value": "300"}));
     assert!(o.is_error && o.text.contains("200 mm"), "{}", o.text);
+
+    let cut = ddc_model::SectionSpec {
+        kind: ddc_model::ViewKind::Section,
+        name: "Agent S".into(),
+        a: (0.0, -1.0),
+        b: (10.0, -1.0),
+        depth: 5.0,
+        far_clip: false,
+        steps: vec![],
+    };
+    let s = fx.ed.model.add_view_def(&cut).unwrap();
+    let read = |m: &ddc_model::Model| m.annotation_crop(ddc_model::ViewKey::Section(s)).unwrap();
+    assert_eq!(set_undo(&mut fx.ed, &format!("section_view:{s}"), "annotation_crop", "8", read), (None, Some(8.0)));
 }
 
 #[test]
@@ -336,9 +349,7 @@ fn a_dependent_view_is_made_placed_changed_and_deleted_through_elem_set() {
     assert_eq!(crop, Some([0.0, 0.0, 7.0, 6.0]));
     // its own text back is no change
     let mut r = PureRun::of_editor(&fx.ed, "dep");
-    let o = r.call("elem_describe", &json!({"ref": plan}));
-    let v: J = serde_json::from_str(&o.text).unwrap();
-    let own = v["params"].as_array().unwrap().iter().find(|p| p["name"] == "dependent_views").unwrap()["value"].as_str().unwrap().to_string();
+    let own = rows_text(&mut r, &plan, "dependent_views");
     assert!(own.contains("West") && own.contains(&format!("\"sheet\":{sheet}")), "{own}");
     let head = fx.ed.model.change_head();
     set(&mut fx.ed, &own).unwrap();
@@ -346,6 +357,9 @@ fn a_dependent_view_is_made_placed_changed_and_deleted_through_elem_set() {
     // a view of another plan is not this plan's, and a new one needs a region
     assert!(set(&mut fx.ed, &json!([{"id": id + 1000, "name": "X"}]).to_string()).is_err());
     assert!(set(&mut fx.ed, r#"[{"name": "East"}]"#).is_err());
+    // a deletion without the id does not add a view
+    let e = set(&mut fx.ed, r#"[{"name": "East", "crop": [0, 0, 5, 6], "delete": true}]"#).unwrap_err().to_string();
+    assert!(e.contains("delete needs the id"), "{e}");
     let gone = json!([{"id": id, "delete": true}]).to_string();
     assert_eq!(set_undo(&mut fx.ed, &plan, "dependent_views", &gone, read).1, vec![]);
 }
