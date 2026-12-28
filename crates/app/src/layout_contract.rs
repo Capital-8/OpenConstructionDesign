@@ -1021,6 +1021,22 @@ fn site_crs(lang: Lang) {
     );
 }
 
+/// The survey point window with two stored points: the longest form it has.
+fn survey_point(lang: Lang) {
+    let mut app = app_in(lang);
+    app.ed.topo.survey.open = true;
+    let pt = |at, real| ddc_model::SurveyPoint { name: "SP 1".into(), at, real };
+    let two = [
+        pt((0.0, 0.0, 0.0), (691_000.0, 5_335_000.0, 520.0)),
+        pt((40.0, 0.0, 0.0), (691_040.012, 5_335_000.0, 520.0)),
+    ];
+    let edit = ddc_model::GeoEdit { crs_code: Some("EPSG:25832".into()), ..Default::default() };
+    app.ed.model.set_survey(&two, &edit).unwrap();
+    app.ed.topo.survey.read = Some((12.0, 7.0, 0.0));
+    let p = probe("survey_point", |ctx| crate::topo::window::window(&mut app, ctx));
+    assert_contract(&format!("survey_point {lang:?}"), &p, false);
+}
+
 macro_rules! en_ru {
     ($run:expr, $en:ident, $ru:ident) => {
         #[test]
@@ -1068,6 +1084,7 @@ en_ru!(pointcloud_window, pointcloud_window_en, pointcloud_window_ru);
 en_ru!(country_values, country_values_en, country_values_ru);
 
 en_ru!(site_crs, site_crs_en, site_crs_ru);
+en_ru!(survey_point, survey_point_en, survey_point_ru);
 
 /// In a Properties-wide grid the standard "new" phase reads in full in the created
 /// list (it grows into the free part of its label cell).

@@ -1034,3 +1034,37 @@ fn an_unrelated_file_with_no_key_in_common_is_still_refused() {
     let r = prepare_merge(&mine.merge_lineage().unwrap(), &d.file("theirs.ddc"), &d.file("work"));
     assert!(matches!(r, Err(MergeError::NoCommonBase)), "{r:?}");
 }
+
+fn survey(e: f64) -> ([crate::SurveyPoint; 1], crate::GeoEdit) {
+    let p = crate::SurveyPoint { name: "SP".into(), at: (1.0, 2.0, 0.0), real: (e, 2000.0, 10.0) };
+    ([p], crate::GeoEdit { crs_name: Some("Site grid".into()), ..Default::default() })
+}
+
+#[test]
+fn a_survey_point_of_the_colleague_arrives_with_its_site() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let (pts, e) = survey(1000.0);
+    theirs.set_survey(&pts, &e).unwrap();
+    let site = theirs.site().unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert!(plan.conflicts.is_empty(), "{:?}", plan.conflicts);
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!((mine.survey_points().unwrap(), mine.site().unwrap()), (pts.to_vec(), site));
+}
+
+#[test]
+fn two_different_survey_points_are_a_conflict() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    for (m, v) in [(&mut mine, 1000.0), (&mut theirs, 1003.0)] {
+        let (pts, e) = survey(v);
+        m.set_survey(&pts, &e).unwrap();
+    }
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    assert!(!plan.conflicts.is_empty(), "{plan:?}");
+}

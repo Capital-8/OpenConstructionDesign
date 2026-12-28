@@ -354,6 +354,7 @@ site.flatten | P R M | - | ? | ? | todo |
 site.edit_points | P R M | - | ? | ? | todo |
 site.contours | P R M | - | ? | ? | todo |
 site.properties | P R M | - | ? | ? | todo |
+site.survey_point | P R M | - | 0 | once | run |
 str.truss | P R | - | ? | ? | todo |
 str.footing_all | P R | - | ? | ? | todo |
 arch.roof_gable | P R C | - | ? | ? | todo |

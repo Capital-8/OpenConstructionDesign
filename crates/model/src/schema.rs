@@ -123,6 +123,8 @@ use crate::Error;
 ///
 /// No number: dimension styles `anno_dim_style`, `dim.annot_style`, `anno.dim_style` (additive, nullable;
 /// `annot_text::migrate`, `annot::hand_migrate`): an older build draws such a dimension as the standard says.
+/// Survey points `survey_point` (additive table, `topo::migrate`) have no number either: an older build keeps the
+/// site they gave and leaves the table alone.
 /// 67 (`mesh_body`) belongs to another branch: one number, one meaning.
 /// 68 - components on a roof `comp.host_roof`, `comp.host_plumb`, derived `comp_lean` (additive, nullable,
 /// `roof_host::migrate`). A file that holds such a component, or a family that stands plumb, raises

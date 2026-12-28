@@ -468,6 +468,13 @@ fn spot_coordinates_invert_the_site_shift() {
     assert_eq!(coord(&mut m, lv, at), ["N 250.000", "E 130.000"]);
 }
 
+#[test]
+fn spot_coordinates_use_the_map_scale() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    m.set_site(&SiteProps { base: (691_000.0, 5_335_000.0, 0.0), scale: 0.9996, ..Default::default() }).unwrap();
+    assert_eq!(coord(&mut m, lv, (1000.0, 500.0)), ["N 5335499.800", "E 691999.600"]);
+}
+
 fn concrete(m: &mut Model) -> i64 {
     m.add_slab_type(
         "S",

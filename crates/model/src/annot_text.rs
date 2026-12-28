@@ -1144,20 +1144,11 @@ fn spot_value(m: &Model, view: AnnoView, at: P) -> Result<SpotValue, Error> {
         // a drafting view is not tied to the model: the value is the drawn height
         AnnoView::Drafting(_) => (Some(at.1), at.1, at),
     };
-    let site: Option<(f64, f64, f64)> = db
-        .query_row(
-            "SELECT north_deg, base_x, base_y FROM site_info WHERE id=1",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-        )
-        .optional()?;
-    let (north, bx, by) = site.unwrap_or((0.0, 0.0, 0.0));
-    // project = R(north)·(survey − base); here the inverse: survey = base + R(−north)·project
-    let (s, c) = north.to_radians().sin_cos();
+    let (east, north, _) = m.site()?.to_map((plan.0, plan.1, 0.0));
     Ok(SpotValue {
         z: surface.unwrap_or(fallback),
-        east: bx + plan.0 * c + plan.1 * s,
-        north: by - plan.0 * s + plan.1 * c,
+        east,
+        north,
         free: surface.is_none(),
     })
 }

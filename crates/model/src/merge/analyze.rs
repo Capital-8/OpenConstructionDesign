@@ -121,7 +121,7 @@ fn map_table(db: &Connection, t: &Table) -> Result<(), Error> {
             [],
         )?;
     }
-    if n == "site_info" {
+    if n == "site_info" || n == "survey_point" {
         db.execute(
             &format!(
                 "INSERT OR IGNORE INTO temp.mg_map(tbl,their,mine) SELECT '{n}', t.id, t.id \

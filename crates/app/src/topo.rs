@@ -7,6 +7,9 @@
 //! Every action is one model operation through `Editor::run_op` (one undo step).
 
 mod paint;
+pub(crate) mod survey;
+#[cfg(test)]
+mod survey_tests;
 #[cfg(test)]
 mod tests;
 mod units_ui;
@@ -42,6 +45,8 @@ pub enum Tool {
     Flatten,
     /// Editing points of the active terrain.
     Edit,
+    /// Click gives a model point to the survey point window.
+    Survey,
 }
 
 impl Tool {
@@ -55,6 +60,7 @@ impl Tool {
             Tool::Smooth => "smooth",
             Tool::Flatten => "flatten",
             Tool::Edit => "edit",
+            Tool::Survey => "survey",
         }
     }
 
@@ -68,6 +74,7 @@ impl Tool {
             Tool::Smooth => "site.smooth",
             Tool::Flatten => "site.flatten",
             Tool::Edit => "site.edit_points",
+            Tool::Survey => "site.survey_point",
         }
     }
 
@@ -81,12 +88,13 @@ impl Tool {
             Tool::Smooth => "topo.smooth",
             Tool::Flatten => "topo.flatten",
             Tool::Edit => "topo.edit",
+            Tool::Survey => "topo.survey",
         }
     }
 
     /// The tool collects a closed outline.
     pub fn is_loop(self) -> bool {
-        !matches!(self, Tool::Points | Tool::Edit)
+        !matches!(self, Tool::Points | Tool::Edit | Tool::Survey)
     }
 }
 
@@ -174,6 +182,7 @@ pub struct State {
     pub props_buf: Option<PropsBuf>,
     /// Survey import window (column preview, layer selection).
     pub import: Option<ImportDlg>,
+    pub survey: survey::Win,
     cat: Option<Catalog>,
 }
 
@@ -192,7 +201,7 @@ impl State {
     /// Step for the hint.
     pub fn step(&self) -> &'static str {
         match (self.tool, self.pts.is_empty()) {
-            (Some(Tool::Edit), _) => "pick",
+            (Some(Tool::Edit | Tool::Survey), _) => "pick",
             (_, true) => "first",
             _ => "next",
         }
@@ -291,7 +300,7 @@ pub fn arm(ed: &mut Editor, tool: Tool, lang: Lang) {
     s.lang = Some(lang);
     s.tool = Some(tool);
     ed.status = None;
-    if tool != Tool::Points && active(ed).is_none() {
+    if !matches!(tool, Tool::Points | Tool::Survey) && active(ed).is_none() {
         say(ed, "topo.err.none");
         disarm(ed);
     }
@@ -321,6 +330,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
     };
     match e {
         Event::Move(p) => {
+            let p = if tool == Tool::Survey { survey::snapped(ed, p) } else { p };
             ed.topo.cur = Some(p);
             if let Some(d) = &mut ed.topo.drag {
                 d.to = p;
@@ -354,6 +364,9 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
                     ed.topo.pts.pop();
                 }
             }
+        }
+        Event::Key(Key::Tab) if tool == Tool::Survey && !ed.tool.snaps.is_empty() => {
+            ed.tool.snap_idx = (ed.tool.snap_idx + 1) % ed.tool.snaps.len();
         }
         Event::Key(Key::Close) if tool.is_loop() => commit_loop(ed, tool),
         Event::Key(_) => {}
@@ -417,6 +430,7 @@ fn click(ed: &mut Editor, tool: Tool, p: V2) {
             }
             None => ed.topo.picked.clear(),
         },
+        Tool::Survey => survey::picked(ed, p),
         _ => {
             let r = ed.tool.radius.max(1e-6);
             let s = &ed.topo;
@@ -476,7 +490,7 @@ fn enter(ed: &mut Editor, tool: Tool) {
     }
     match tool {
         Tool::Points => commit_points(ed),
-        Tool::Edit => {}
+        Tool::Edit | Tool::Survey => {}
         _ => commit_loop(ed, tool),
     }
 }
@@ -489,7 +503,7 @@ fn apply_value(ed: &mut Editor, tool: Tool, v: f64) {
         Tool::Flatten => o.flat_z = v,
         Tool::Smooth => o.passes = v.round().clamp(1.0, 50.0) as u32,
         Tool::Edit => set_picked_z(ed, v),
-        Tool::Boundary | Tool::Region => {}
+        Tool::Boundary | Tool::Region | Tool::Survey => {}
     }
 }
 
@@ -631,7 +645,7 @@ fn commit_loop(ed: &mut Editor, tool: Tool) {
             }
             r
         }
-        Tool::Points | Tool::Edit => return,
+        Tool::Points | Tool::Edit | Tool::Survey => return,
     };
     match r {
         Ok(()) => {
@@ -725,6 +739,8 @@ pub struct Shift {
     pub origin: (f64, f64, f64),
     /// True-north angle, rad (counter-clockwise from the project's +Y).
     pub angle: f64,
+    /// Map units per project unit in plan (the map scale of the site).
+    pub scale: f64,
     /// The origin was taken from the survey and is recorded as the site base point.
     pub new_base: bool,
 }
@@ -752,6 +768,7 @@ pub fn survey_shift(src: &TopoSource, site: &ddc_model::SiteProps) -> Option<Shi
         return Some(Shift {
             origin: site.base,
             angle,
+            scale: site.scale,
             new_base: false,
         });
     }
@@ -759,6 +776,7 @@ pub fn survey_shift(src: &TopoSource, site: &ddc_model::SiteProps) -> Option<Shi
     Some(Shift {
         origin: (r(lo.0), r(lo.1), site.base.2),
         angle,
+        scale: site.scale,
         new_base: true,
     })
 }
@@ -768,7 +786,7 @@ pub fn apply_shift(src: &mut TopoSource, s: &Shift) {
     let (sn, cs) = s.angle.sin_cos();
     let (ox, oy, oz) = s.origin;
     let xy = |x: f64, y: f64| {
-        let (dx, dy) = (x - ox, y - oy);
+        let (dx, dy) = ((x - ox) / s.scale, (y - oy) / s.scale);
         (dx * cs - dy * sn, dx * sn + dy * cs)
     };
     let p3 = |p: &mut (f64, f64, f64)| {
@@ -902,6 +920,10 @@ fn h_flatten(app: &mut EditorApp) {
 fn h_edit(app: &mut EditorApp) {
     arm_from(app, Tool::Edit);
 }
+fn h_survey(app: &mut EditorApp) {
+    app.ed.topo.lang = Some(lang(app));
+    app.ed.topo.survey.open = true;
+}
 fn h_contours(app: &mut EditorApp) {
     toggle_contours(&mut app.ed);
 }
@@ -976,6 +998,7 @@ pub fn register(app: &mut EditorApp) {
         ("site.edit_points", h_edit),
         ("site.contours", h_contours),
         ("site.properties", h_properties),
+        ("site.survey_point", h_survey),
     ];
     for (id, h) in list {
         app.register_command(id, *h);
