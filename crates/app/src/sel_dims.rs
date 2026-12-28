@@ -12,12 +12,15 @@ use std::sync::Arc;
 
 /// Parallel within this angle (radians) counts as a neighbour.
 const PARALLEL: f64 = 1e-3;
+/// `SelDim::other` of a dimension to a grid axis: no wall, so nothing to lock it to.
+pub const GRID: i64 = 0;
 /// Lock glyph sits this share along the dimension line from the selected wall.
 const LOCK_AT: f64 = 0.8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SelDim {
     pub wall: i64,
+    /// The neighbour wall, or [`GRID`] when the reference is a grid axis.
     pub other: i64,
     /// On the selected wall's axis → foot on the neighbour's axis.
     pub a: V2,
@@ -119,7 +122,7 @@ pub fn for_opening(ed: &Editor, id: i64) -> Vec<GapDim> {
         .collect()
 }
 
-/// Nearest parallel straight wall on each side whose axis overlaps along this one.
+/// Nearest parallel straight wall or grid axis on each side whose axis overlaps along this one.
 pub fn for_wall(ed: &Editor, id: i64) -> Vec<SelDim> {
     let Some(w) = ed.walls.iter().find(|w| w.id == id && w.bulge == 0.0) else {
         return vec![];
@@ -133,18 +136,23 @@ pub fn for_wall(ed: &Editor, id: i64) -> Vec<SelDim> {
     let n = ddc_geom::v2(-u.y, u.x);
     let m = w.a + d * 0.5;
     let mut best: [Option<(f64, i64, V2, f64)>; 2] = [None, None];
-    for o in ed.walls.iter().filter(|o| o.id != id && o.bulge == 0.0) {
-        let od = o.b - o.a;
+    let walls = ed.walls.iter().filter(|o| o.id != id && o.bulge == 0.0).map(|o| (o.id, o.a, o.b));
+    let grids = ed.model.grids().unwrap_or_default();
+    let grids = grids.iter().filter(|g| g.spec.bulge.abs() < 1e-9).map(|g| {
+        (GRID, ddc_geom::v2(g.spec.a.0, g.spec.a.1), ddc_geom::v2(g.spec.b.0, g.spec.b.1))
+    });
+    for (other, oa, ob) in walls.chain(grids) {
+        let od = ob - oa;
         let ol = od.len();
         if ol < 1e-9 || (u.x * od.y - u.y * od.x).abs() / ol > PARALLEL {
             continue;
         }
-        let (s0, s1) = ((o.a - w.a).dot(u), (o.b - w.a).dot(u));
+        let (s0, s1) = ((oa - w.a).dot(u), (ob - w.a).dot(u));
         let (lo, hi) = (s0.min(s1), s0.max(s1));
         if hi <= 0.0 || lo >= l {
             continue;
         }
-        let off = (o.a - m).dot(n);
+        let off = (oa - m).dot(n);
         if off.abs() < 1e-6 || off.abs() > crate::temp_dims::REACH {
             continue;
         }
@@ -153,7 +161,7 @@ pub fn for_wall(ed: &Editor, id: i64) -> Vec<SelDim> {
         let a = w.a + u * s;
         let side = usize::from(off < 0.0);
         if best[side].is_none_or(|b| off.abs() < b.0) {
-            best[side] = Some((off.abs(), o.id, a, off));
+            best[side] = Some((off.abs(), other, a, off));
         }
     }
     best.into_iter()
@@ -239,7 +247,7 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
                 set_typing(Some((k, String::new())));
                 return true;
             }
-            if let Some(k) = ds.iter().position(|d| near(d.lock_pos())) {
+            if let Some(k) = ds.iter().position(|d| d.other != GRID && near(d.lock_pos())) {
                 set_typing(None);
                 return lock(ed, k);
             }
@@ -313,6 +321,10 @@ pub fn paint(
             None => (len_text(ed, d.value), Plate::Temp),
         };
         let value = overlay::dim_label(painter, to_s(d.mid()), txt, kind, ov);
+        if d.other == GRID {
+            crate::keep_clear::note(painter.ctx(), crate::keep_clear::Mark::Dim, value);
+            continue;
+        }
         let r = Rect::from_center_size(to_s(d.lock_pos()), egui::vec2(icon_size::SM, icon_size::SM));
         let tex = ddc_ui::widgets::with_icons(painter.ctx(), |icons| {
             icons.get(painter.ctx(), "lock", icon_size::SM as u32)
@@ -370,6 +382,19 @@ mod tests {
         assert!((by(down).b.y + 2.0).abs() < 1e-9 && (by(down).a.y).abs() < 1e-9);
         ed.selection = vec![Sel::Wall(w), Sel::Wall(up)];
         assert!(for_selection(&ed).is_empty(), "one wall only");
+    }
+
+    #[test]
+    fn a_nearer_parallel_grid_takes_a_typed_distance() {
+        let (mut ed, [w, ..]) = ed3();
+        ed.model.add_grid(&ddc_model::GridSpec::line("A", (-1.0, 1.5), (7.0, 1.5))).unwrap();
+        ed.selection = vec![Sel::Wall(w)];
+        let ds = for_selection(&ed);
+        let k = ds.iter().position(|d| d.other == GRID).expect("the grid is the nearest above");
+        assert!((ds[k].value - 1.5).abs() < 1e-9);
+        assert!(set_value(&mut ed, k, 1.0));
+        let wall = ed.walls.iter().find(|x| x.id == w).unwrap();
+        assert!((wall.a.y - 0.5).abs() < 1e-6, "{:?}", wall.a);
     }
 
     #[test]
