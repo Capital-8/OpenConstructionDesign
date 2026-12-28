@@ -110,6 +110,12 @@ fn fill_family(db: &Connection, kind: &str, like: Option<i64>) -> Result<i64, Er
     family_into(db, &def)
 }
 
+/// Frame depth of the generated family a plain `kind` is filled with.
+pub(crate) fn plain_frame(kind: &str) -> Option<f64> {
+    let def = if kind == "door" { door(DoorKind::Single) } else { window(WindowKind::Fixed) };
+    Family::parse(&def).ok()?.resolve(&[], &[]).ok()?.num("FrameD")
+}
+
 /// The type of `family` with these sizes: `base` first, then any other type whose sizes match;
 /// else a new one from `base`'s values (or the family's first type) with the sizes set.
 fn sized_type(db: &Connection, family: i64, base: Option<i64>, w: f64, h: f64, sill: f64) -> Result<i64, Error> {
