@@ -125,7 +125,7 @@ fn an_axis_and_a_level_are_named_on_every_part_they_cross() {
 fn a_dimension_object_continues_on_the_next_part() {
     let mut d = long_plan();
     let l = ddc_geom::dim::Linear::new(v2(1.0, 0.0), v2(59.0, 0.0), None, -1.0, None, 2.0).unwrap();
-    d.prims.push(ViewPrim::Annot { dim: 7, tier: 0, orphan: false, geom: DimGeom::Linear(l) });
+    d.prims.push(ViewPrim::Annot { dim: 7, tier: 0, orphan: false, geom: DimGeom::Linear(l), style: None });
     let mut sum = 0.0;
     for q in parts(&d, 3) {
         for x in show(&d, &q).prims {

@@ -4,7 +4,7 @@
 //! sheet mm. Screen and sheet (PDF, DXF) draw the same result, so label size on paper is the
 //! same at any view scale, while detail geometry stays in model dimensions.
 
-use super::{Anno, AnnoShape, DetailFit, LeaderHead, RegionFill, SpotKind, TextAlign, TextNote};
+use super::{Anno, AnnoShape, DetailFit, DimEnds, LeaderHead, RegionFill, SpotKind, TextAlign, TextNote};
 
 type P = (f64, f64);
 
@@ -480,7 +480,9 @@ fn spot(o: &mut Out, a: &Anno, kind: SpotKind, at: P, head: P) {
 /// A chain of linear dimensions: extension lines from the points to the line through `at`, ticks,
 /// and each span in millimetres, read from below or from the right as drawings are.
 fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
-    let (k, h, wt) = (o.k, a.text.height_mm, a.line.weight_mm);
+    let ds = a.dim.as_deref();
+    let (k, h, wt) = (o.k, ds.map_or(a.text.height_mm, |s| s.height_mm), a.line.weight_mm);
+    let (gap_mm, over_mm, lift_mm) = ds.map_or((DIM_GAP_MM, DIM_OVER_MM, DIM_LIFT_MM), |s| (s.gap_mm, s.over_mm, s.text_gap_mm));
     let (Some(&p0), Some(&p1)) = (pts.first(), pts.last()) else {
         return;
     };
@@ -497,15 +499,40 @@ fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
     let mut ts: Vec<(f64, P)> = pts.iter().map(|&p| (dot(sub(p, p0), u), p)).collect();
     ts.sort_by(|x, y| x.0.total_cmp(&y.0));
     let foot = |t: f64| add(p0, add(mul(u, t), mul(n, off)));
-    for &(t, p) in &ts {
+    for (i, &(t, p)) in ts.iter().enumerate() {
         let q = foot(t);
-        let gap = (DIM_GAP_MM * k).min(off.abs());
-        o.line(vec![add(p, mul(n, side * gap)), add(q, mul(n, side * DIM_OVER_MM * k))], false, wt, &[]);
-        let tick = mul(add(u, n), DIM_TICK_MM * k / std::f64::consts::SQRT_2);
-        o.line(vec![sub(q, tick), add(q, tick)], false, wt * 2.0, &[]);
+        if ds.is_none_or(|s| s.witness) {
+            let gap = (gap_mm * k).min(off.abs());
+            o.line(vec![add(p, mul(n, side * gap)), add(q, mul(n, side * over_mm * k))], false, wt, &[]);
+        }
+        let Some(s) = ds else {
+            let tick = mul(add(u, n), DIM_TICK_MM * k / std::f64::consts::SQRT_2);
+            o.line(vec![sub(q, tick), add(q, tick)], false, wt * 2.0, &[]);
+            continue;
+        };
+        match s.ends {
+            _ if s.ends_mm <= 0.0 => {}
+            DimEnds::Tick => {
+                let tick = mul(add(u, n), s.ends_mm / 2.0 * k / std::f64::consts::SQRT_2);
+                o.line(vec![sub(q, tick), add(q, tick)], false, wt * 2.0, &[]);
+            }
+            DimEnds::Dot => o.fill(vec![circle(q, s.dot_mm() * k)], 0, false),
+            // an arrow points at its end from the inside of every span that ends there
+            DimEnds::Arrow => {
+                for (there, dir) in [(i + 1 < ts.len(), 1.0), (i > 0, -1.0)] {
+                    if there {
+                        let base = add(q, mul(u, dir * s.ends_mm * k));
+                        let w = mul(n, s.ends_mm / 6.0 * k);
+                        o.fill(vec![vec![q, add(base, w), sub(base, w)]], 0, false);
+                    }
+                }
+            }
+        }
     }
     let (t0, t1) = (ts[0].0, ts[ts.len() - 1].0);
-    o.line(vec![foot(t0 - DIM_RUN_MM * k), foot(t1 + DIM_RUN_MM * k)], false, wt, &[]);
+    // the line runs past ticks, and stops at the tip of an arrow and at a dot
+    let run = if ds.is_none_or(|s| s.ends == DimEnds::Tick) { DIM_RUN_MM * k } else { 0.0 };
+    o.line(vec![foot(t0 - run), foot(t1 + run)], false, wt, &[]);
     // the reading direction: left to right, or bottom to top
     let mut deg = u.1.atan2(u.0).to_degrees();
     let mut r = u;
@@ -519,13 +546,14 @@ fn dims(o: &mut Out, a: &Anno, pts: &[P], at: P) {
         if v < 5e-4 {
             continue;
         }
-        let label = match o.c.feet {
-            true => feet_inches(v),
-            false => format!("{:.0}", v * 1000.0),
+        let label = match (ds, o.c.feet) {
+            (Some(s), feet) => s.length(v, feet, o.c.sep),
+            (None, true) => feet_inches(v),
+            (None, false) => format!("{:.0}", v * 1000.0),
         };
         let tw = (o.c.measure)(&label, h) * k;
         let mid = foot((w[0].0 + w[1].0) / 2.0);
-        let pos = add(sub(mid, mul(r, tw / 2.0)), mul(up, DIM_LIFT_MM * k));
+        let pos = add(sub(mid, mul(r, tw / 2.0)), mul(up, lift_mm * k));
         o.text(pos, h, deg, &label, a.text.bold);
     }
 }
