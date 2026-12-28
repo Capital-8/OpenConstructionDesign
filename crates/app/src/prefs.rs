@@ -148,6 +148,8 @@ pub struct Prefs {
     pub nav_existing: bool,
     /// Strict orthogonal lock of the drawing aids (status bar); off: the angle pull only.
     pub ortho_lock: bool,
+    /// The point grid of the plan (status bar).
+    pub plan_grid: bool,
     /// Angle step of the pull while drawing and dragging, degrees; 0 turns the steps off.
     pub angle_step: f32,
     /// Thin-lines display toggle; applies to views without their own session choice.
@@ -295,6 +297,7 @@ impl Default for Prefs {
             start_units: String::new(),
             snap_px: crate::snap_refine::SNAP_PX_DEFAULT,
             ortho_lock: false,
+            plan_grid: true,
             angle_step: crate::angle_aid::STEP_DEFAULT,
             thin_lines: false,
             full_axes: false,
@@ -387,6 +390,7 @@ impl Prefs {
                 "thin_lines" => p.thin_lines = v == "1",
                 "full_axes" => p.full_axes = v == "1",
                 "ortho_lock" => p.ortho_lock = v == "1",
+                "plan_grid" => p.plan_grid = v != "0",
                 "angle_step" => p.angle_step = v.parse().unwrap_or(p.angle_step),
                 "rooms_3d" => p.rooms_3d = v == "1",
                 "erp_link" => p.erp_link = v == "1",
@@ -620,7 +624,7 @@ impl Prefs {
             "gfx_level={}\ngfx_probe={}\n",
             self.gfx_level, self.gfx_probe
         ) + &format!("snap.px={}\nthin_lines={}\n", self.snap_px, u8::from(self.thin_lines))
-          + &format!("full_axes={}\n", u8::from(self.full_axes))
+          + &format!("full_axes={}\nplan_grid={}\n", u8::from(self.full_axes), u8::from(self.plan_grid))
           + &format!("ortho_lock={}\nangle_step={}\n", u8::from(self.ortho_lock), self.angle_step)
           + &format!("rooms_3d={}\n", u8::from(self.rooms_3d))
           + &format!("nav.scheme={}\nnav.seen={}\nnav.touchpad={}\n", self.nav_scheme.key(), u8::from(self.nav_seen), u8::from(self.nav_touchpad))
@@ -855,6 +859,7 @@ fn prefs_round_trip_and_clamp() {
         nav_seen: true,
         nav_existing: false,
         ortho_lock: false,
+        plan_grid: false,
         angle_step: crate::angle_aid::STEP_DEFAULT,
         thin_lines: true,
         full_axes: true,
@@ -1106,6 +1111,14 @@ fn angle_aids_roundtrip_and_default_to_the_15_degree_pull() {
     assert!(!d.ortho_lock && d.angle_step == 15.0);
     assert_eq!(Prefs::parse("angle_step=nonsense\n").angle_step, 15.0);
     assert_eq!(Prefs::parse("angle_step=500\n").angle_step, 90.0, "clamped on load");
+}
+
+#[test]
+fn the_plan_grid_switch_is_kept_and_defaults_on() {
+    let off = Prefs { plan_grid: false, ..Prefs::default() };
+    assert!(!Prefs::parse(&off.text()).plan_grid);
+    assert!(Prefs::parse(&Prefs::default().text()).plan_grid);
+    assert!(Prefs::parse("lang=en\n").plan_grid);
 }
 
 #[test]
