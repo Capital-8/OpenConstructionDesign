@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Seçim eşitleme: bir görünümde seçilen öğeler diğer açık görünümlerde gösterilir (plan, onların katını izler). Kapatmak için tekrar çalıştırın.",
  "cmd.view.maximize.desc": "Görünümü tüm çalışma alanına genişletir. Önceki düzeni geri yüklemek için tekrar çalıştırın.",
  "cmd.mgr.level_rename.desc": "Geçerli katın adını veya kotunu değiştirir.",
- "cmd.mgr.level_delete.desc": "Geçerli katı hemen siler; Geri Al onu geri getirir. Son kat silinemez.",
+ "cmd.mgr.level_delete.desc": "Geçerli katı siler; Geri Al onu geri getirir. Üzerinde öğe bulunan kat silinmez: bir pencere öğeleri seçmeyi veya başka bir kata taşımayı önerir. Son kat silinemez.",
  "cmd.mgr.settings.desc": "Genel uygulama ayarlarını açar.",
  "cmd.ai.fix.desc": "AI denetleme sonuçları için düzeltmeler önerir. Seçenekleri inceleyin ve istediklerinizi uygulayın.",
  "cmd.app.palette.desc": "Komut aramasını açar. Bir ad yazmaya başlayın ve Enter'a basın.",

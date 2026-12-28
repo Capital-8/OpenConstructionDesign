@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revizyon eklendi, pafta sayısı: {n}",
  "sheets.project.open": "Proje bilgileri…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF ya da DXF seçin",
+ "sheets.print.no_format": "PDF ya da SVG seçin",
  "sheets.print.preview": "Önizleme",
  "sheets.print.page": "Pafta {n} / {of}",
  "sheets.project.missing": "Proje bilgileri penceresi kullanılamıyor",

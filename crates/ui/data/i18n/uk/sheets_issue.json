@@ -43,7 +43,7 @@
  "sheets.issue.done": "Ревізію додано, аркушів: {n}",
  "sheets.project.open": "Відомості проєкту…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Виберіть PDF або DXF",
+ "sheets.print.no_format": "Виберіть PDF або SVG",
  "sheets.print.preview": "Попередній перегляд",
  "sheets.print.page": "Аркуш {n} з {of}",
  "sheets.project.missing": "Вікно відомостей проєкту недоступне",

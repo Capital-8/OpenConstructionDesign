@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Joonised ja failid",
- "cmd.file.deliver.desc": "Lähteülesandest või mudelist sellisena, nagu see on: jooniste komplekt, PDF, DXF, IFC ja uus .rvt ühe sammuga",
+ "cmd.file.deliver.desc": "Lähteülesandest või mudelist sellisena, nagu see on: joonisekomplekt, PDF ja IFC ühe sammuga",
  "deliver.title": "Joonised ja failid",
  "deliver.brief": "Kirjelda hoonet",
  "deliver.brief_hint": "5-korruseline kontorihoone, 40 × 18 m, kaks trepikoda",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Asenda failid ja loo joonised",
  "deliver.go_files": "Kirjuta failid",
  "deliver.why.nothing": "Lülita sisse jooniste komplekt või vähemalt üks fail",
- "deliver.why.no_sheets": "PDF- ja DXF-lehed: lülita jooniste komplekt sisse",
+ "deliver.why.no_sheets": "PDF prindib lehti: lülitage joonisekomplekt sisse",
  "deliver.running": "Failide kirjutamine kausta {dir}",
  "deliver.row.print": "Joonised",
  "deliver.row.ifc": "IFC-mudel",

@@ -43,7 +43,7 @@
  "sheets.issue.done": "เพิ่มการแก้ไขแล้ว ชีต: {n}",
  "sheets.project.open": "ข้อมูลโปรเจกต์…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "เลือก PDF หรือ DXF",
+ "sheets.print.no_format": "เลือก PDF หรือ SVG",
  "sheets.print.preview": "ตัวอย่าง",
  "sheets.print.page": "ชีต {n} จาก {of}",
  "sheets.project.missing": "หน้าต่างข้อมูลโปรเจกต์ไม่พร้อมใช้งาน",

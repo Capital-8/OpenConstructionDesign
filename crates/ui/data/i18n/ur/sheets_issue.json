@@ -43,7 +43,7 @@
  "sheets.issue.done": "ریویژن شامل، شیٹس: {n}",
  "sheets.project.open": "پروجیکٹ کی معلومات…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF یا DXF منتخب کریں",
+ "sheets.print.no_format": "PDF یا SVG منتخب کریں",
  "sheets.print.preview": "پیش نظارہ",
  "sheets.print.page": "شیٹ {n} از {of}",
  "sheets.project.missing": "پروجیکٹ کی معلومات کی ونڈو دستیاب نہیں",

@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Výkresy a soubory",
- "cmd.file.deliver.desc": "Ze zadání nebo z modelu v aktuálním stavu: sada výkresů, PDF, DXF, IFC a nový .rvt v jednom kroku",
+ "cmd.file.deliver.desc": "Ze zadání nebo z modelu tak, jak je: sada výkresů, PDF a IFC v jednom kroku",
  "deliver.title": "Výkresy a soubory",
  "deliver.brief": "Popište budovu",
  "deliver.brief_hint": "Kancelářská budova o 5 podlažích, 40 × 18 m, dvě schodišťová jádra",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Nahradit soubory a vytvořit výkresy",
  "deliver.go_files": "Zapsat soubory",
  "deliver.why.nothing": "Zapněte sadu výkresů nebo alespoň jeden soubor",
- "deliver.why.no_sheets": "PDF a DXF tisknou listy: zapněte sadu výkresů",
+ "deliver.why.no_sheets": "PDF tiskne listy: zapněte sadu výkresů",
  "deliver.running": "Zapisuji soubory do {dir}",
  "deliver.row.print": "Výkresy",
  "deliver.row.ifc": "Model IFC",

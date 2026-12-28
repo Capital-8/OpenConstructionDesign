@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "المخططات والملفات",
- "cmd.file.deliver.desc": "من موجز أو من النموذج كما هو: مجموعة المخططات وPDF وDXF وIFC وملف .rvt جديد في خطوة واحدة",
+ "cmd.file.deliver.desc": "من وصف أو من النموذج كما هو: مجموعة المخططات وPDF وIFC في خطوة واحدة",
  "deliver.title": "المخططات والملفات",
  "deliver.brief": "صف المبنى",
  "deliver.brief_hint": "مبنى مكاتب من 5 طوابق، 40 × 18 م، نواتا درج",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "استبدال الملفات وإنشاء المخططات",
  "deliver.go_files": "كتابة الملفات",
  "deliver.why.nothing": "فعّل مجموعة المخططات أو ملفاً واحداً على الأقل",
- "deliver.why.no_sheets": "تطبع PDF وDXF الأوراق: فعّل مجموعة المخططات",
+ "deliver.why.no_sheets": "ملف PDF يطبع اللوحات: فعّل مجموعة المخططات",
  "deliver.running": "جارٍ كتابة الملفات إلى {dir}",
  "deliver.row.print": "المخططات",
  "deliver.row.ifc": "نموذج IFC",

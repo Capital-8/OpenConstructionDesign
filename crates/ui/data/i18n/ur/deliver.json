@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "ڈرائنگز اور فائلیں",
- "cmd.file.deliver.desc": "بریف یا موجودہ ماڈل سے: ڈرائنگ سیٹ، PDF، DXF، IFC اور نئی .rvt ایک مرحلے میں",
+ "cmd.file.deliver.desc": "تفصیل سے یا موجودہ ماڈل سے: ڈرائنگ سیٹ، PDF اور IFC ایک قدم میں",
  "deliver.title": "ڈرائنگز اور فائلیں",
  "deliver.brief": "عمارت بیان کریں",
  "deliver.brief_hint": "5 منزلہ دفتر، 40 × 18 m، دو سیڑھیوں کے کور",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "فائلیں بدلیں اور ڈرائنگز بنائیں",
  "deliver.go_files": "فائلیں لکھیں",
  "deliver.why.nothing": "ڈرائنگ سیٹ یا کم از کم ایک فائل آن کریں",
- "deliver.why.no_sheets": "PDF اور DXF شیٹس چھاپتے ہیں: ڈرائنگ سیٹ آن کریں",
+ "deliver.why.no_sheets": "PDF شیٹیں پرنٹ کرتا ہے: ڈرائنگ سیٹ آن کریں",
  "deliver.running": "{dir} میں فائلیں لکھی جا رہی ہیں",
  "deliver.row.print": "ڈرائنگز",
  "deliver.row.ifc": "IFC ماڈل",

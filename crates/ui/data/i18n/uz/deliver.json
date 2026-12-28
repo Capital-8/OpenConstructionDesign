@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Chizmalar va fayllar",
- "cmd.file.deliver.desc": "Topshiriq yoki model asosida: chizmalar to'plami, PDF, DXF, IFC va yangi .rvt bir qadamda",
+ "cmd.file.deliver.desc": "Tavsifdan yoki modelning o'zidan: chizmalar to'plami, PDF va IFC bir qadamda",
  "deliver.title": "Chizmalar va fayllar",
  "deliver.brief": "Binoni tavsiflang",
  "deliver.brief_hint": "5 qavatli ofis, 40 × 18 m, ikkita zina yadrosi",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Fayllarni almashtirish va chizmalarni yaratish",
  "deliver.go_files": "Fayllarni yozish",
  "deliver.why.nothing": "Chizmalar to'plamini yoki kamida bitta faylni yoqing",
- "deliver.why.no_sheets": "PDF va DXF chop varaqlari: chizmalar to'plamini yoqing",
+ "deliver.why.no_sheets": "PDF varaqlarni chop etadi: chizmalar to'plamini yoqing",
  "deliver.running": "{dir} papkasiga fayllar yozilmoqda",
  "deliver.row.print": "Chizmalar",
  "deliver.row.ifc": "IFC model",

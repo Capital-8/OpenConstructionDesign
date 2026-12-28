@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Synkronisering af valg: elementer valgt i én visning vises i de andre viste visninger (planen følger deres etage). Kør igen for at slå det fra.",
  "cmd.view.maximize.desc": "Udvider visningen til hele arbejdsområdet. Kør igen for at gendanne den forrige layout.",
  "cmd.mgr.level_rename.desc": "Ændrer navnet eller koten på det aktuelle niveau.",
- "cmd.mgr.level_delete.desc": "Sletter det aktuelle niveau med det samme; Fortryd henter det tilbage. Det sidste niveau kan ikke slettes.",
+ "cmd.mgr.level_delete.desc": "Sletter det aktuelle niveau; Fortryd henter det tilbage. Et niveau med elementer slettes ikke: et vindue tilbyder at markere dem eller flytte dem til et andet niveau. Det sidste niveau kan ikke slettes.",
  "cmd.mgr.settings.desc": "Åbner de generelle programindstillinger.",
  "cmd.ai.fix.desc": "AI foreslår rettelser til kontrolresultater. Gennemgå mulighederne og anvend dem, du ønsker.",
  "cmd.app.palette.desc": "Åbner kommandosøgning. Begynd at skrive et navn, og tryk på Enter.",

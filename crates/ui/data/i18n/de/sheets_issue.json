@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revision hinzugefügt, Blätter: {n}",
  "sheets.project.open": "Projektinformationen…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF oder DXF wählen",
+ "sheets.print.no_format": "PDF oder SVG wählen",
  "sheets.print.preview": "Vorschau",
  "sheets.print.page": "Blatt {n} von {of}",
  "sheets.project.missing": "Das Fenster der Projektinformationen ist nicht verfügbar",

@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Sinkronizacija odabira: elementi odabrani u jednom pogledu prikazuju se i u ostalim otvorenim pogledima (tlocrt prati njihovu razinu). Pokrenite ponovno za isključivanje.",
  "cmd.view.maximize.desc": "Proširuje pogled na cijeli radni prostor. Pokrenite ponovno za povratak na prethodni raspored.",
  "cmd.mgr.level_rename.desc": "Mijenja naziv ili visinsku kotu trenutačne razine.",
- "cmd.mgr.level_delete.desc": "Odmah briše trenutačnu razinu; Poništi je vraća. Posljednja razina ne može se obrisati.",
+ "cmd.mgr.level_delete.desc": "Briše trenutačnu razinu; Poništi je vraća. Razina s elementima se ne briše: prozor nudi da ih odaberete ili premjestite na drugu razinu. Posljednja razina ne može se obrisati.",
  "cmd.mgr.settings.desc": "Otvara opće postavke aplikacije.",
  "cmd.ai.fix.desc": "AI predlaže ispravke za rezultate provjere. Pregledajte mogućnosti i primijenite one koje želite.",
  "cmd.app.palette.desc": "Otvara pretragu naredbi. Počnite upisivati naziv i pritisnite Enter.",

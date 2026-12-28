@@ -43,7 +43,7 @@
  "sheets.issue.done": "بازبینی افزوده شد، برگه‌ها: {n}",
  "sheets.project.open": "اطلاعات پروژه…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF یا DXF را انتخاب کنید",
+ "sheets.print.no_format": "PDF یا SVG را انتخاب کنید",
  "sheets.print.preview": "پیش‌نمایش",
  "sheets.print.page": "برگه {n} از {of}",
  "sheets.project.missing": "پنجره اطلاعات پروژه در دسترس نیست",

@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Planos y archivos",
- "cmd.file.deliver.desc": "A partir de un encargo o del modelo tal como está: el juego de planos, PDF, DXF, IFC y un nuevo .rvt en un solo paso",
+ "cmd.file.deliver.desc": "Desde un encargo o el modelo tal cual: juego de planos, PDF e IFC en un paso",
  "deliver.title": "Planos y archivos",
  "deliver.brief": "Describa el edificio",
  "deliver.brief_hint": "Oficinas de 5 plantas, 40 × 18 m, dos núcleos de escalera",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Reemplazar archivos y crear planos",
  "deliver.go_files": "Escribir archivos",
  "deliver.why.nothing": "Active el juego de planos o al menos un archivo",
- "deliver.why.no_sheets": "PDF y DXF imprimen planos: active el juego de planos",
+ "deliver.why.no_sheets": "El PDF imprime hojas: activa el juego de planos",
  "deliver.running": "Escribiendo archivos en {dir}",
  "deliver.row.print": "Planos",
  "deliver.row.ifc": "Modelo IFC",

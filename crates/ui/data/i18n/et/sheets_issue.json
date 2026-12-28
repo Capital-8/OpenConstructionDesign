@@ -43,7 +43,7 @@
  "sheets.issue.done": "Redaktsioon lisatud, lehti: {n}",
  "sheets.project.open": "Projekti teave…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Vali PDF või DXF",
+ "sheets.print.no_format": "Vali PDF või SVG",
  "sheets.print.preview": "Eelvaade",
  "sheets.print.page": "Leht {n} / {of}",
  "sheets.project.missing": "Projekti teabe aken pole saadaval",

@@ -43,7 +43,7 @@
  "sheets.issue.done": "Módosítás hozzáadva, lapok: {n}",
  "sheets.project.open": "Projektinformáció…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Válasszon PDF vagy DXF formátumot",
+ "sheets.print.no_format": "Válasszon PDF vagy SVG formátumot",
  "sheets.print.preview": "Előnézet",
  "sheets.print.page": "{n}. lap / összesen {of}",
  "sheets.project.missing": "A projektinformációs ablak nem érhető el",

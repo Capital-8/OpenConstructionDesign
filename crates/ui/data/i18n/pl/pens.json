@@ -1,6 +1,6 @@
 {
  "pens.title": "Zestawy piór",
- "pens.note": "Grubości linii w milimetrach na papierze i wysokości tekstu dla każdego zakresu skal. Arkusze używające tego zestawu rysują nim na ekranie, w PDF i w DXF.",
+ "pens.note": "Grubości linii w milimetrach na papierze i wysokości tekstu dla każdego zakresu skal. Arkusze używające tego zestawu rysują nim na ekranie, w PDF i w SVG.",
  "pens.name": "Nazwa",
  "pens.base": "Na podstawie",
  "pens.new_name": "Moje pióra",

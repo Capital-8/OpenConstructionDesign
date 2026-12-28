@@ -43,7 +43,7 @@
  "sheets.issue.done": "Ревизия қосылды, парақтар: {n}",
  "sheets.project.open": "Жоба туралы ақпарат…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF немесе DXF таңдаңыз",
+ "sheets.print.no_format": "PDF немесе SVG таңдаңыз",
  "sheets.print.preview": "Алдын ала қарау",
  "sheets.print.page": "Парақ {n} / {of}",
  "sheets.project.missing": "Жоба туралы ақпарат терезесі қолжетімсіз",

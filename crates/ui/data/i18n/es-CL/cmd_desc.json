@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Sincronización de selección: los elementos seleccionados en una vista se muestran en las demás vistas abiertas (la planta sigue su nivel). Ejecute de nuevo para desactivarla.",
  "cmd.view.maximize.desc": "Amplía la vista a todo el espacio de trabajo. Ejecute de nuevo para restaurar la distribución anterior.",
  "cmd.mgr.level_rename.desc": "Cambia el nombre o la cota del nivel actual.",
- "cmd.mgr.level_delete.desc": "Elimina el nivel actual de inmediato; Deshacer lo recupera. El último nivel no se puede eliminar.",
+ "cmd.mgr.level_delete.desc": "Elimina el nivel actual; Deshacer lo recupera. Un nivel con elementos no se elimina: una ventana ofrece seleccionarlos o moverlos a otro nivel. El último nivel no se puede eliminar.",
  "cmd.mgr.settings.desc": "Abre los ajustes generales de la aplicación.",
  "cmd.ai.fix.desc": "La IA propone correcciones para los resultados de comprobación. Revise las opciones y aplique las que quiera.",
  "cmd.app.palette.desc": "Abre la búsqueda de comandos. Empiece a escribir un nombre y pulse Intro.",

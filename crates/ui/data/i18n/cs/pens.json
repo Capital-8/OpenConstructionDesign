@@ -1,6 +1,6 @@
 {
  "pens.title": "Sady per",
- "pens.note": "Tloušťky čar v milimetrech na papíře a výšky textu pro každý rozsah měřítek. Listy s touto sadou podle ní kreslí na obrazovce, v PDF i v DXF.",
+ "pens.note": "Tloušťky čar v milimetrech na papíře a výšky textu pro každý rozsah měřítek. Listy s touto sadou podle ní kreslí na obrazovce, v PDF i v SVG.",
  "pens.name": "Název",
  "pens.base": "Vychází z",
  "pens.new_name": "Moje pera",

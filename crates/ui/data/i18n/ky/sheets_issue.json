@@ -43,7 +43,7 @@
  "sheets.issue.done": "Ревизия кошулду, варактар: {n}",
  "sheets.project.open": "Долбоор маалыматы…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF же DXF тандаңыз",
+ "sheets.print.no_format": "PDF же SVG тандаңыз",
  "sheets.print.preview": "Алдын ала көрүү",
  "sheets.print.page": "Варак {n}, жалпысы {of}",
  "sheets.project.missing": "Долбоор маалыматы терезеси жеткиликтүү эмес",

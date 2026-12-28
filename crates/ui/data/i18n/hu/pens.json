@@ -1,6 +1,6 @@
 {
  "pens.title": "Tollkészletek",
- "pens.note": "Vonalvastagságok papír-milliméterben és szövegmagasságok az egyes méretarány-tartományokhoz. Az ezt a készletet használó lapok vele rajzolnak a képernyőn, PDF-ben és DXF-ben.",
+ "pens.note": "Vonalvastagságok papír-milliméterben és szövegmagasságok az egyes méretarány-tartományokhoz. Az ezt a készletet használó lapok vele rajzolnak a képernyőn, PDF-ben és SVG-ben.",
  "pens.name": "Név",
  "pens.base": "Alapja",
  "pens.new_name": "Saját tollak",

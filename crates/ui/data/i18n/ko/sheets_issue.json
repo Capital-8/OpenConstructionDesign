@@ -43,7 +43,7 @@
  "sheets.issue.done": "개정을 추가했습니다. 시트: {n}",
  "sheets.project.open": "프로젝트 정보…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF 또는 DXF를 선택하세요",
+ "sheets.print.no_format": "PDF 또는 SVG를 선택하세요",
  "sheets.print.preview": "미리보기",
  "sheets.print.page": "시트 {n} / {of}",
  "sheets.project.missing": "프로젝트 정보 창을 사용할 수 없습니다",

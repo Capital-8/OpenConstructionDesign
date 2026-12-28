@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "ड्रॉइंग और फ़ाइलें",
- "cmd.file.deliver.desc": "ब्रीफ़ से या मॉडल जैसा है उससे: ड्रॉइंग सेट, PDF, DXF, IFC और नई .rvt एक चरण में",
+ "cmd.file.deliver.desc": "विवरण से या जैसा मॉडल है उससे: ड्रॉइंग सेट, PDF और IFC एक चरण में",
  "deliver.title": "ड्रॉइंग और फ़ाइलें",
  "deliver.brief": "इमारत का वर्णन करें",
  "deliver.brief_hint": "5-मंज़िला ऑफ़िस, 40 × 18 m, दो सीढ़ी कोर",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "फ़ाइलें बदलें और ड्रॉइंग बनाएँ",
  "deliver.go_files": "फ़ाइलें लिखें",
  "deliver.why.nothing": "ड्रॉइंग सेट या कम से कम एक फ़ाइल चालू करें",
- "deliver.why.no_sheets": "PDF और DXF प्रिंट शीट: ड्रॉइंग सेट चालू करें",
+ "deliver.why.no_sheets": "PDF शीटें प्रिंट करता है: ड्रॉइंग सेट चालू करें",
  "deliver.running": "{dir} में फ़ाइलें लिखी जा रही हैं",
  "deliver.row.print": "ड्रॉइंग",
  "deliver.row.ifc": "IFC मॉडल",

@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Selection sync: elements selected in one view are brought into view in the other shown views (the plan follows their level). Run again to turn it off.",
  "cmd.view.maximize.desc": "Expands the view to the whole workspace. Run again to restore the previous layout.",
  "cmd.mgr.level_rename.desc": "Changes the name or the elevation of the current level.",
- "cmd.mgr.level_delete.desc": "Deletes the current level at once; Undo brings it back. The last level cannot be deleted.",
+ "cmd.mgr.level_delete.desc": "Deletes the current level; Undo brings it back. A level with elements is not deleted: a window offers to select them or move them to another level. The last level cannot be deleted.",
  "cmd.mgr.settings.desc": "Opens the general application settings.",
  "cmd.ai.fix.desc": "AI suggests fixes for check results. Review the options and apply the ones you want.",
  "cmd.app.palette.desc": "Opens command search. Start typing a name and press Enter.",

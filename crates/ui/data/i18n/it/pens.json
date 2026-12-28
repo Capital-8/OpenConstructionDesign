@@ -1,6 +1,6 @@
 {
  "pens.title": "Set di penne",
- "pens.note": "Spessori di linea in millimetri su carta e altezze del testo per ogni intervallo di scala. I fogli che usano questo set disegnano con esso a schermo, in PDF e in DXF.",
+ "pens.note": "Spessori di linea in millimetri su carta e altezze del testo per ogni intervallo di scala. I fogli che usano questo set disegnano con esso a schermo, in PDF e in SVG.",
  "pens.name": "Nome",
  "pens.base": "Basato su",
  "pens.new_name": "Le mie penne",

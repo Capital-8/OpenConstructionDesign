@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Synkronisering av utvalg: elementer valgt i én visning vises i de andre viste visningene (planet følger etasjen deres). Kjør igjen for å slå av.",
  "cmd.view.maximize.desc": "Utvider visningen til hele arbeidsområdet. Kjør igjen for å gjenopprette forrige oppsett.",
  "cmd.mgr.level_rename.desc": "Endrer navnet eller høyden på gjeldende nivå.",
- "cmd.mgr.level_delete.desc": "Sletter gjeldende nivå med en gang; Angre henter det tilbake. Det siste nivået kan ikke slettes.",
+ "cmd.mgr.level_delete.desc": "Sletter gjeldende nivå; Angre henter det tilbake. Et nivå med elementer slettes ikke: et vindu tilbyr å velge dem eller flytte dem til et annet nivå. Det siste nivået kan ikke slettes.",
  "cmd.mgr.settings.desc": "Åpner de generelle programinnstillingene.",
  "cmd.ai.fix.desc": "AI foreslår rettelser for kontrollresultater. Gå gjennom alternativene og bruk de du ønsker.",
  "cmd.app.palette.desc": "Åpner kommandosøk. Begynn å skrive et navn og trykk Enter.",

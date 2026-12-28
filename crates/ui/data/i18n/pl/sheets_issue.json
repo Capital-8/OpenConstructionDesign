@@ -43,7 +43,7 @@
  "sheets.issue.done": "Dodano rewizję, arkuszy: {n}",
  "sheets.project.open": "Informacje o projekcie…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Wybierz PDF lub DXF",
+ "sheets.print.no_format": "Wybierz PDF lub SVG",
  "sheets.print.preview": "Podgląd",
  "sheets.print.page": "Arkusz {n} z {of}",
  "sheets.project.missing": "Okno informacji o projekcie jest niedostępne",

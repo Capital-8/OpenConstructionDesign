@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Desenhos e arquivos",
- "cmd.file.deliver.desc": "A partir de um briefing ou do modelo tal como está: o conjunto de desenhos, PDF, DXF, IFC e um novo .rvt num só passo",
+ "cmd.file.deliver.desc": "A partir de um pedido ou do modelo como está: conjunto de desenhos, PDF e IFC em um passo",
  "deliver.title": "Desenhos e arquivos",
  "deliver.brief": "Descreva o edifício",
  "deliver.brief_hint": "Escritórios de 5 pisos, 40 × 18 m, dois núcleos de escadas",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Substituir arquivos e criar desenhos",
  "deliver.go_files": "Gravar arquivos",
  "deliver.why.nothing": "Ative o conjunto de desenhos ou pelo menos um arquivo",
- "deliver.why.no_sheets": "PDF e DXF imprimem folhas: ative o conjunto de desenhos",
+ "deliver.why.no_sheets": "O PDF imprime folhas: ative o conjunto de desenhos",
  "deliver.running": "A gravar arquivos em {dir}",
  "deliver.row.print": "Desenhos",
  "deliver.row.ifc": "Modelo IFC",

@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Synchronisation de la sélection : les éléments sélectionnés dans une vue sont montrés dans les autres vues ouvertes (le plan suit leur niveau). Relancez pour désactiver.",
  "cmd.view.maximize.desc": "Étend la vue à tout l’espace de travail. Relancez pour rétablir la disposition précédente.",
  "cmd.mgr.level_rename.desc": "Modifie le nom ou l'altitude du niveau courant.",
- "cmd.mgr.level_delete.desc": "Supprime immédiatement le niveau courant ; Annuler le rétablit. Le dernier niveau ne peut pas être supprimé.",
+ "cmd.mgr.level_delete.desc": "Supprime le niveau courant ; Annuler le rétablit. Un niveau qui contient des éléments n'est pas supprimé : une fenêtre propose de les sélectionner ou de les déplacer vers un autre niveau. Le dernier niveau ne peut pas être supprimé.",
  "cmd.mgr.settings.desc": "Ouvre les paramètres généraux de l'application.",
  "cmd.ai.fix.desc": "L'IA propose des corrections pour les résultats de contrôle. Examinez les options et appliquez celles que vous voulez.",
  "cmd.app.palette.desc": "Ouvre la recherche de commandes. Commencez à saisir un nom puis appuyez sur Entrée.",

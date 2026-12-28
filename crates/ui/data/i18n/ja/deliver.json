@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "図面とファイル",
- "cmd.file.deliver.desc": "概要またはモデルそのものから、図面一式、PDF、DXF、IFC、新しい .rvt を一度に作成",
+ "cmd.file.deliver.desc": "概要またはモデルそのものから、図面一式、PDF、IFC を一度に作成",
  "deliver.title": "図面とファイル",
  "deliver.brief": "建物を説明",
  "deliver.brief_hint": "5 階建ての事務所、40 × 18 m、階段コア 2 つ",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "ファイルを置き換えて図面を作成",
  "deliver.go_files": "ファイルを書き込む",
  "deliver.why.nothing": "図面一式またはファイルを 1 つ以上オンにしてください",
- "deliver.why.no_sheets": "PDF と DXF の印刷シート: 図面一式をオンにしてください",
+ "deliver.why.no_sheets": "PDF はシートを印刷します: 図面一式をオンにしてください",
  "deliver.running": "{dir} にファイルを書き込み中",
  "deliver.row.print": "図面",
  "deliver.row.ifc": "IFC モデル",

@@ -2858,8 +2858,11 @@
 "cmd.arch.wall_room.desc": "26760486",
 "cmd.mod.reveal.desc": "f33348b7",
 "cmd.str.at_grids.desc": "e1d68e38",
-"cmd.mgr.level_delete.desc": "6a342349",
+"cmd.mgr.level_delete.desc": "6a50dcaa",
 "cmd.mgr.level_rename.desc": "b02982bd",
 "cmd.mep.system.desc": "73de95d0",
-"cmd.mep.check_system.desc": "73de95d0"
+"cmd.mep.check_system.desc": "73de95d0",
+"deliver.why.no_sheets": "d669f44a",
+"cmd.file.deliver.desc": "04ee3eba",
+"sheets.print.no_format": "f9d886ba"
 }

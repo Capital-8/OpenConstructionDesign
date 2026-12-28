@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Rajzok és fájlok",
- "cmd.file.deliver.desc": "Tervi leírásból vagy a modellből, olyanként: a rajzkészlet, PDF, DXF, IFC és új .rvt egy lépésben",
+ "cmd.file.deliver.desc": "Leírásból vagy a modellből, ahogy van: rajzkészlet, PDF és IFC egy lépésben",
  "deliver.title": "Rajzok és fájlok",
  "deliver.brief": "Írja le az épületet",
  "deliver.brief_hint": "5 szintes iroda, 40 × 18 m, két lépcsőmag",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Fájlok cseréje és rajzok készítése",
  "deliver.go_files": "Fájlok írása",
  "deliver.why.nothing": "Kapcsolja be a rajzkészletet vagy legalább egy fájlt",
- "deliver.why.no_sheets": "A PDF- és DXF-lapok kinyomtatásához kapcsolja be a rajzkészletet",
+ "deliver.why.no_sheets": "A PDF lapokat nyomtat: kapcsolja be a rajzkészletet",
  "deliver.running": "Fájlok írása ide: {dir}",
  "deliver.row.print": "Rajzok",
  "deliver.row.ifc": "IFC-modell",

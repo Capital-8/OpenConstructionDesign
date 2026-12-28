@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Ritningar och filer",
- "cmd.file.deliver.desc": "Från ett underlag eller modellen som den är: ritningsserien, PDF, DXF, IFC och en ny .rvt i ett steg",
+ "cmd.file.deliver.desc": "Från en beskrivning eller modellen som den är: ritningsuppsättning, PDF och IFC i ett steg",
  "deliver.title": "Ritningar och filer",
  "deliver.brief": "Beskriv byggnaden",
  "deliver.brief_hint": "Femvåningskontor, 40 × 18 m, två trappkärnor",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Ersätt filer och skapa ritningar",
  "deliver.go_files": "Skriv filer",
  "deliver.why.nothing": "Slå på ritningsserien eller minst en fil",
- "deliver.why.no_sheets": "PDF- och DXF-blad skrivs ut: slå på ritningsserien",
+ "deliver.why.no_sheets": "PDF skriver ut blad: slå på ritningsuppsättningen",
  "deliver.running": "Skriver filer till {dir}",
  "deliver.row.print": "Ritningar",
  "deliver.row.ifc": "IFC-modell",

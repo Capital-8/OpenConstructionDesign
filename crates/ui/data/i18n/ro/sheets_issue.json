@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revizie adăugată, foi: {n}",
  "sheets.project.open": "Informații despre proiect…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Alegeți PDF sau DXF",
+ "sheets.print.no_format": "Alegeți PDF sau SVG",
  "sheets.print.preview": "Previzualizare",
  "sheets.print.page": "Foaia {n} din {of}",
  "sheets.project.missing": "Fereastra cu informațiile despre proiect nu este disponibilă",

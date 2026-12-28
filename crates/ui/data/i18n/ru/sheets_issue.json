@@ -43,7 +43,7 @@
  "sheets.issue.done": "Ревизия добавлена, листов: {n}",
  "sheets.project.open": "Сведения о проекте…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Выберите PDF или DXF",
+ "sheets.print.no_format": "Выберите PDF или SVG",
  "sheets.print.preview": "Предпросмотр",
  "sheets.print.page": "Лист {n} из {of}",
  "sheets.project.missing": "Окно сведений о проекте недоступно",

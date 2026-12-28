@@ -1,6 +1,6 @@
 {
  "pens.title": "Pliiatsikomplektid",
- "pens.note": "Joonepaksused paberil millimeetrites ja teksti kõrgused iga mõõtkavavahemiku jaoks. Selle komplekti kasutavad lehed joonistavad sellega ekraanil, PDF-is ja DXF-is.",
+ "pens.note": "Joonepaksused paberil millimeetrites ja teksti kõrgused iga mõõtkavavahemiku jaoks. Selle komplekti kasutavad lehed joonistavad sellega ekraanil, PDF-is ja SVG-is.",
  "pens.name": "Nimi",
  "pens.base": "Alus",
  "pens.new_name": "Minu pliiatsid",

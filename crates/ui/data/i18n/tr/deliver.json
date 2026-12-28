@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Çizimler ve dosyalar",
- "cmd.file.deliver.desc": "Bir kısa tariften veya modelin olduğu haliyle: pafta takımı, PDF, DXF, IFC ve yeni bir .rvt tek adımda",
+ "cmd.file.deliver.desc": "Bir tariften veya modelin mevcut hâlinden: çizim seti, PDF ve IFC tek adımda",
  "deliver.title": "Çizimler ve dosyalar",
  "deliver.brief": "Binayı tarif edin",
  "deliver.brief_hint": "5 katlı ofis, 40 × 18 m, iki merdiven çekirdeği",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Dosyaları değiştir ve çizimleri oluştur",
  "deliver.go_files": "Dosyaları yaz",
  "deliver.why.nothing": "Pafta takımını veya en az bir dosyayı açın",
- "deliver.why.no_sheets": "PDF ve DXF pafta çıktıları: pafta takımını açın",
+ "deliver.why.no_sheets": "PDF paftaları basar: çizim setini açın",
  "deliver.running": "{dir} klasörüne dosyalar yazılıyor",
  "deliver.row.print": "Çizimler",
  "deliver.row.ifc": "IFC modeli",

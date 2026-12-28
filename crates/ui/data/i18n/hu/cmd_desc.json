@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Kijelölés-szinkronizálás: az egyik nézetben kijelölt elemek a többi látható nézetben is megjelennek (az alaprajz követi a szintjüket). Újrafuttatással kikapcsolható.",
  "cmd.view.maximize.desc": "A nézetet a teljes munkaterületre kitágítja. Újrafuttatással visszaáll az előző elrendezés.",
  "cmd.mgr.level_rename.desc": "Módosítja az aktuális szint nevét vagy magasságát.",
- "cmd.mgr.level_delete.desc": "Azonnal törli az aktuális szintet; a Visszavonás visszahozza. Az utolsó szint nem törölhető.",
+ "cmd.mgr.level_delete.desc": "Törli az aktuális szintet; a Visszavonás visszahozza. Az elemeket tartalmazó szint nem törlődik: egy ablak felajánlja a kijelölésüket vagy áthelyezésüket másik szintre. Az utolsó szint nem törölhető.",
  "cmd.mgr.settings.desc": "Megnyitja az általános alkalmazásbeállításokat.",
  "cmd.ai.fix.desc": "Az MI javításokat javasol az ellenőrzés eredményeire. Nézd át a lehetőségeket, és alkalmazd a kívántakat.",
  "cmd.app.palette.desc": "Megnyitja a parancskeresést. Kezdj gépelni egy nevet, majd nyomj Entert.",

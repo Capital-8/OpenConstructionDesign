@@ -43,7 +43,7 @@
  "sheets.issue.done": "Đã thêm bản sửa đổi, bản vẽ: {n}",
  "sheets.project.open": "Thông tin dự án…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Chọn PDF hoặc DXF",
+ "sheets.print.no_format": "Chọn PDF hoặc SVG",
  "sheets.print.preview": "Xem trước",
  "sheets.print.page": "Bản vẽ {n} trên {of}",
  "sheets.project.missing": "Cửa sổ thông tin dự án không khả dụng",

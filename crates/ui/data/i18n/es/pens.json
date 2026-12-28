@@ -1,6 +1,6 @@
 {
  "pens.title": "Juegos de plumas",
- "pens.note": "Grosores de línea en milímetros de papel y alturas de texto para cada rango de escalas. Las hojas que usan este juego dibujan con él en pantalla, en PDF y en DXF.",
+ "pens.note": "Grosores de línea en milímetros de papel y alturas de texto para cada rango de escalas. Las hojas que usan este juego dibujan con él en pantalla, en PDF y en SVG.",
  "pens.name": "Nombre",
  "pens.base": "Basado en",
  "pens.new_name": "Mis plumas",

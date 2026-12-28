@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Desene și fișiere",
- "cmd.file.deliver.desc": "Dintr-un brief sau din model așa cum este: setul de desene, PDF, DXF, IFC și un .rvt nou dintr-un pas",
+ "cmd.file.deliver.desc": "Dintr-o descriere sau din modelul așa cum este: set de desene, PDF și IFC într-un pas",
  "deliver.title": "Desene și fișiere",
  "deliver.brief": "Descrie clădirea",
  "deliver.brief_hint": "Birou pe 5 niveluri, 40 × 18 m, două nuclee de scări",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Înlocuiește fișierele și creează desenele",
  "deliver.go_files": "Scrie fișierele",
  "deliver.why.nothing": "Activează setul de desene sau cel puțin un fișier",
- "deliver.why.no_sheets": "PDF și DXF tipăresc planșe: activează setul de desene",
+ "deliver.why.no_sheets": "PDF tipărește planșe: activați setul de desene",
  "deliver.running": "Se scriu fișierele în {dir}",
  "deliver.row.print": "Desene",
  "deliver.row.ifc": "Model IFC",

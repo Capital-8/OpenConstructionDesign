@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Valinnan synkronointi: yhdessä näkymässä valitut elementit näytetään myös muissa näytettävissä näkymissä (pohjapiirros seuraa niiden tasoa). Suorita uudelleen kytkeäksesi pois.",
  "cmd.view.maximize.desc": "Laajentaa näkymän koko työtilaan. Suorita uudelleen palauttaaksesi edellisen asettelun.",
  "cmd.mgr.level_rename.desc": "Muuttaa nykyisen tason nimeä tai korkeusasemaa.",
- "cmd.mgr.level_delete.desc": "Poistaa nykyisen tason heti; Kumoa palauttaa sen. Viimeistä tasoa ei voi poistaa.",
+ "cmd.mgr.level_delete.desc": "Poistaa nykyisen tason; Kumoa palauttaa sen. Tasoa, jolla on elementtejä, ei poisteta: ikkuna tarjoaa niiden valintaa tai siirtoa toiselle tasolle. Viimeistä tasoa ei voi poistaa.",
  "cmd.mgr.settings.desc": "Avaa sovelluksen yleiset asetukset.",
  "cmd.ai.fix.desc": "Tekoäly ehdottaa korjauksia tarkistusten tuloksiin. Tarkista vaihtoehdot ja käytä haluamasi.",
  "cmd.app.palette.desc": "Avaa komentohaun. Kirjoita nimi ja paina Enter.",

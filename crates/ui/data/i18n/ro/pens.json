@@ -1,6 +1,6 @@
 {
  "pens.title": "Seturi de penițe",
- "pens.note": "Grosimi de linie în milimetri pe hârtie și înălțimi de text pentru fiecare interval de scară. Planșele care folosesc acest set desenează cu el pe ecran, în PDF și în DXF.",
+ "pens.note": "Grosimi de linie în milimetri pe hârtie și înălțimi de text pentru fiecare interval de scară. Planșele care folosesc acest set desenează cu el pe ecran, în PDF și în SVG.",
  "pens.name": "Nume",
  "pens.base": "Pe baza",
  "pens.new_name": "Penițele mele",

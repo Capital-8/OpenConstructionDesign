@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Креслення та файли",
- "cmd.file.deliver.desc": "За завданням або моделлю як є: комплект креслень, PDF, DXF, IFC і новий .rvt за один крок",
+ "cmd.file.deliver.desc": "За описом або за моделлю як є: комплект креслень, PDF та IFC за один крок",
  "deliver.title": "Креслення та файли",
  "deliver.brief": "Опишіть будівлю",
  "deliver.brief_hint": "офіс на 5 поверхів, 40 × 18 м, два ядра сходів",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Замінити файли й створити креслення",
  "deliver.go_files": "Записати файли",
  "deliver.why.nothing": "Увімкніть комплект креслень або хоча б один файл",
- "deliver.why.no_sheets": "Аркуші PDF і DXF для друку: увімкніть комплект креслень",
+ "deliver.why.no_sheets": "PDF друкує аркуші: увімкніть комплект креслень",
  "deliver.running": "Запис файлів до {dir}",
  "deliver.row.print": "Креслення",
  "deliver.row.ifc": "Модель IFC",

@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "שרטוטים וקבצים",
- "cmd.file.deliver.desc": "מתיאור או מהמודל כמו שהוא: סט השרטוטים, PDF, DXF, IFC וקובץ .rvt חדש בשלב אחד",
+ "cmd.file.deliver.desc": "מתוך תיאור או מהמודל כפי שהוא: ערכת שרטוטים, PDF ו-IFC בצעד אחד",
  "deliver.title": "שרטוטים וקבצים",
  "deliver.brief": "תאר את הבניין",
  "deliver.brief_hint": "משרד בן 5 קומות, 40 × 18 מ׳, שני גרעיני מדרגות",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "החלפת הקבצים ויצירת השרטוטים",
  "deliver.go_files": "כתוב קבצים",
  "deliver.why.nothing": "הפעל את סט השרטוטים או לפחות קובץ אחד",
- "deliver.why.no_sheets": "גיליונות PDF ו-DXF להדפסה: הפעל את סט השרטוטים",
+ "deliver.why.no_sheets": "PDF מדפיס גיליונות: הפעילו את ערכת השרטוטים",
  "deliver.running": "כותב קבצים אל {dir}",
  "deliver.row.print": "שרטוטים",
  "deliver.row.ifc": "מודל IFC",

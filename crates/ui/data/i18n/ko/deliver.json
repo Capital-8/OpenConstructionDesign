@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "도면과 파일",
- "cmd.file.deliver.desc": "브리프 또는 현재 모델에서: 도면 세트, PDF, DXF, IFC와 새 .rvt를 한 번에",
+ "cmd.file.deliver.desc": "설명 또는 현재 모델에서 도면 세트, PDF, IFC를 한 번에 만듭니다",
  "deliver.title": "도면과 파일",
  "deliver.brief": "건물 설명",
  "deliver.brief_hint": "5층 사무실, 40 × 18 m, 계단실 2개",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "파일을 바꾸고 도면 만들기",
  "deliver.go_files": "파일 쓰기",
  "deliver.why.nothing": "도면 세트 또는 파일 하나 이상을 켜세요",
- "deliver.why.no_sheets": "PDF와 DXF는 시트를 인쇄합니다: 도면 세트를 켜세요",
+ "deliver.why.no_sheets": "PDF는 시트를 인쇄합니다. 도면 세트를 켜세요",
  "deliver.running": "{dir}에 파일 쓰는 중",
  "deliver.row.print": "도면",
  "deliver.row.ifc": "IFC 모델",

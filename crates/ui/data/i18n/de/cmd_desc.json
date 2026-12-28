@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Auswahlsynchronisierung: in einer Ansicht gewählte Elemente werden in den anderen angezeigten Ansichten sichtbar (der Grundriss folgt ihrem Geschoss). Erneut ausführen, um sie auszuschalten.",
  "cmd.view.maximize.desc": "Erweitert die Ansicht auf den ganzen Arbeitsbereich. Erneut ausführen, um das vorherige Layout wiederherzustellen.",
  "cmd.mgr.level_rename.desc": "Ändert den Namen oder die Höhe des aktuellen Geschosses.",
- "cmd.mgr.level_delete.desc": "Löscht das aktuelle Geschoss sofort; Rückgängig holt es zurück. Das letzte Geschoss lässt sich nicht löschen.",
+ "cmd.mgr.level_delete.desc": "Löscht das aktuelle Geschoss; Rückgängig holt es zurück. Ein Geschoss mit Elementen wird nicht gelöscht: ein Fenster bietet an, sie auszuwählen oder in ein anderes Geschoss zu verschieben. Das letzte Geschoss lässt sich nicht löschen.",
  "cmd.mgr.settings.desc": "Öffnet die allgemeinen Programmeinstellungen.",
  "cmd.ai.fix.desc": "Die KI schlägt Korrekturen für Prüfergebnisse vor. Die Optionen prüfen und die gewünschten anwenden.",
  "cmd.app.palette.desc": "Öffnet die Befehlssuche. Einen Namen eintippen und Enter drücken.",

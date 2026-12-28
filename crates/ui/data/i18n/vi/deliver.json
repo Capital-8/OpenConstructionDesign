@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Bản vẽ và tệp",
- "cmd.file.deliver.desc": "Từ bản mô tả hoặc từ mô hình hiện có: bộ bản vẽ, PDF, DXF, IFC và một tệp .rvt mới trong một bước",
+ "cmd.file.deliver.desc": "Từ mô tả hoặc mô hình hiện có: bộ bản vẽ, PDF và IFC trong một bước",
  "deliver.title": "Bản vẽ và tệp",
  "deliver.brief": "Mô tả công trình",
  "deliver.brief_hint": "Văn phòng 5 tầng, 40 × 18 m, hai lõi cầu thang",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Thay thế tệp và tạo bản vẽ",
  "deliver.go_files": "Ghi tệp",
  "deliver.why.nothing": "Bật bộ bản vẽ hoặc ít nhất một tệp",
- "deliver.why.no_sheets": "PDF và DXF in từ các tờ bản vẽ: hãy bật bộ bản vẽ",
+ "deliver.why.no_sheets": "PDF in các tờ bản vẽ: hãy bật bộ bản vẽ",
  "deliver.running": "Đang ghi tệp vào {dir}",
  "deliver.row.print": "Bản vẽ",
  "deliver.row.ifc": "Mô hình IFC",

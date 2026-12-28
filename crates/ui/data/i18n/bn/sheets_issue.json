@@ -43,7 +43,7 @@
  "sheets.issue.done": "সংশোধন যোগ হয়েছে, শিট: {n}",
  "sheets.project.open": "প্রকল্পের তথ্য…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF বা DXF বেছে নিন",
+ "sheets.print.no_format": "PDF বা SVG বেছে নিন",
  "sheets.print.preview": "প্রিভিউ",
  "sheets.print.page": "শিট {n} / {of}",
  "sheets.project.missing": "প্রকল্পের তথ্য উইন্ডো পাওয়া যাচ্ছে না",

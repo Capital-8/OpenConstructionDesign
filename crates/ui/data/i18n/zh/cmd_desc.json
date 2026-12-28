@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "选择同步：在一个视图中选择的图元会在其他已显示的视图中同步显示（平面图跟随其标高）。再次运行可关闭。",
  "cmd.view.maximize.desc": "将视图扩展到整个工作区。再次运行可恢复之前的布局。",
  "cmd.mgr.level_rename.desc": "修改当前标高的名称或高度。",
- "cmd.mgr.level_delete.desc": "立即删除当前标高；撤销可恢复。最后一个标高不能删除。",
+ "cmd.mgr.level_delete.desc": "删除当前标高；撤销可恢复。含有图元的标高不会被删除：会弹出窗口，可选择这些图元或将其移到其他标高。最后一个标高不能删除。",
  "cmd.mgr.settings.desc": "打开应用程序的常规设置。",
  "cmd.ai.fix.desc": "AI 为检查结果提出修复建议。查看选项并应用您需要的内容。",
  "cmd.app.palette.desc": "打开命令搜索。开始输入名称并按 Enter。",

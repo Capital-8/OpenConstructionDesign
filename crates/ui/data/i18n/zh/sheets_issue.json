@@ -43,7 +43,7 @@
  "sheets.issue.done": "已添加修订,图纸:{n}",
  "sheets.project.open": "项目信息…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "请选择 PDF 或 DXF",
+ "sheets.print.no_format": "请选择 PDF 或 SVG",
  "sheets.print.preview": "预览",
  "sheets.print.page": "图纸 {n} / {of}",
  "sheets.project.missing": "项目信息窗口不可用",

@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Synchronizacja zaznaczenia — elementy zaznaczone w jednym widoku są pokazywane w pozostałych otwartych widokach (rzut podąża za ich kondygnacją). Uruchom ponownie, aby wyłączyć.",
  "cmd.view.maximize.desc": "Rozszerza widok na cały obszar roboczy. Uruchom ponownie, aby przywrócić poprzedni układ.",
  "cmd.mgr.level_rename.desc": "Zmienia nazwę lub rzędną bieżącego poziomu.",
- "cmd.mgr.level_delete.desc": "Od razu usuwa bieżący poziom; Cofnij go przywraca. Ostatniego poziomu nie można usunąć.",
+ "cmd.mgr.level_delete.desc": "Usuwa bieżący poziom; Cofnij go przywraca. Poziom z elementami nie jest usuwany: okno proponuje je zaznaczyć lub przenieść na inny poziom. Ostatniego poziomu nie można usunąć.",
  "cmd.mgr.settings.desc": "Otwiera ogólne ustawienia aplikacji.",
  "cmd.ai.fix.desc": "AI proponuje poprawki wyników sprawdzania. Przejrzyj opcje i zastosuj wybrane.",
  "cmd.app.palette.desc": "Otwiera wyszukiwanie poleceń. Zacznij pisać nazwę i naciśnij Enter.",
