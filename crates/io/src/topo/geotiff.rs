@@ -496,6 +496,9 @@ fn metadata(xml: &str) -> Result<Vec<(String, Option<usize>, String)>, String> {
     if xml.is_empty() {
         return Ok(vec![]);
     }
+    if !crate::xml_depth::within(xml, 64) {
+        return Err("damaged TIFF metadata: elements nest too deeply".into());
+    }
     let doc = roxmltree::Document::parse(xml).map_err(|e| format!("damaged TIFF metadata: {e}"))?;
     let item = |n: roxmltree::Node| {
         let band = n.attribute("sample").and_then(|s| s.parse().ok());

@@ -235,6 +235,9 @@ pub fn parse(xml: &str) -> Result<Ids, String> {
     if xml.len() > MAX_BYTES {
         return Err(format!("the file is larger than {} MB", MAX_BYTES >> 20));
     }
+    if !crate::xml_depth::within(xml, 64) {
+        return Err("the file nests its elements deeper than 64 levels".into());
+    }
     let opt = roxmltree::ParsingOptions { allow_dtd: false, ..Default::default() };
     let doc = Document::parse_with_options(xml, opt).map_err(|e| e.to_string())?;
     let root = doc.root_element();
