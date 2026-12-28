@@ -231,8 +231,18 @@ Every interactive command is one row below, with one of these kinds.
 | `edit.select_all` | select |  | select all visible |
 | `edit.undo` | session |  | undo history |
 | `elem.panel_select_wall` | select |  | selects host wall of curtain panel |
+| `erp.changes` | view |  | colours the changed elements of the picked ERP revision |
 | `erp.check` | view |  | checks a copy of the model, shows what is ready for the ERP |
+| `erp.connect` | dialog |  | link file or the known ERP project; asks before anything is contacted |
+| `erp.disconnect` | session |  | ends the ERP connection and gives the project back |
+| `erp.get` | nav |  | page of the ERP program in the browser |
+| `erp.last` | view |  | state of the last revision in the ERP |
+| `erp.open` | nav |  | page of the project in the ERP in the browser |
+| `erp.open_element` | nav |  | page of the selected element in the ERP in the browser |
 | `erp.panel` | view |  | ERP page of the right dock |
+| `erp.review` | dialog |  | list of what goes to the ERP; a person confirms the send |
+| `erp.revisions` | view |  | reads the revisions of the ERP project |
+| `erp.status` | view |  | reads the work status from the ERP |
 | `file.deliver` | api | `deliver_project` | delivery package window; writes the files |
 | `file.ifc_replace_original` | file |  | toggle save-over-original target |
 | `file.import` | file |  | pick file, import as new project |
