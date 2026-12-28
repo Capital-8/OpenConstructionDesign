@@ -1200,6 +1200,8 @@ pub(super) fn placement_warnings(m: &ddc_model::Model, made: Vec<(String, i64)>)
     let walled: Vec<String> = made
         .iter()
         .filter(|(table, _)| table == "comp")
+        // each check builds the body: a bulk placement is sampled
+        .take(50)
         .filter_map(|(_, id)| Some((id, m.component_in_wall(*id).ok().flatten()?)))
         .take(5)
         .map(|(id, w)| {

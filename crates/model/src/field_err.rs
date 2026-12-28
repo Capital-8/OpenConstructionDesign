@@ -29,12 +29,12 @@ pub enum FieldErr {
         from: f64,
         to: f64,
     },
-    /// Family values with which the voids take all of the bodies.
     /// A value set now breaks a `rule` of the family.
     RuleBroken {
         family: String,
         rule: String,
     },
+    /// Family values with which the voids take all of the bodies.
     NothingLeft {
         family: String,
     },
