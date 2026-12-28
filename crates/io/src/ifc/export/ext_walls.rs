@@ -436,6 +436,7 @@ mod tests {
                 "{levels} levels, {count} walls: {now:?} statements and steps per wall, {first:?} on a small level"
             );
         }
+        panic!("probe: print the counts");
     }
 
     /// 6 x 4 box of 0.2 m walls, ids in order bottom, right, top, left; one room inside.
