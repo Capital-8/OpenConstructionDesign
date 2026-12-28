@@ -913,7 +913,8 @@ impl EditorApp {
             "new-project",
             &new_label,
             &new_sub,
-            "Ctrl+N",
+            // a page never gets Ctrl+N: the browser opens its own window
+            if crate::web_files::in_browser() { "" } else { "Ctrl+N" },
             new_is_primary,
         )
         .clicked()
@@ -1868,6 +1869,19 @@ mod tests {
                     assert_eq!(from_right < from_left, rtl, "{at}: {name:?} in {:?}", cards[0]);
                 });
             }
+        }
+    }
+
+    #[test]
+    fn the_browser_start_page_names_no_key_it_never_gets() {
+        for (page, named) in [(false, true), (true, false)] {
+            crate::web_files::play(page);
+            let mut sh = crate::ai::ui::tests_modes::Shell::new(Lang::En, (1366.0, 900.0));
+            sh.app.open_start();
+            let p = sh.settle();
+            crate::web_files::play(false);
+            assert_eq!(p.lines.iter().any(|l| l.text == "Ctrl+N"), named, "browser {page}");
+            assert!(p.lines.iter().any(|l| l.text == "Ctrl+O"), "browser {page}: open keeps its key");
         }
     }
 
