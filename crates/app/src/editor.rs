@@ -2944,7 +2944,7 @@ impl Editor {
         };
         // the wall overlaps a frame or returns to it: the body the quantities are taken from is drawn
         let revealed = self.model.reveal_wall_parts(self.level, &mut |wid, key, build| {
-            let i = self.walls.iter().position(|w| w.id == wid).unwrap_or(usize::MAX);
+            let i = wall_index(&self.walls, wid).unwrap_or(usize::MAX);
             self.wall_cuts.revealed(i, &key, build)
         });
         let revealed = revealed.unwrap_or_else(|e| {
