@@ -53,6 +53,7 @@ fn draw(m: &Model, view: ViewRef, units: LengthUnits, text: Text) -> Result<Opti
     DRAWN.with(|n| n.set(n.get() + 1));
     let mut v = ViewportDef { sheet: 0, view, scale: 100.0, center: (0.0, 0.0), crop: None, title: String::new() };
     v.crop = set::effective_crop(m, &v)?;
+    let more = set::annotation_crop(m, &view)?;
     let mut d = set::view_drawing(m, &v)?;
     if d.prims.is_empty() {
         return Ok(None);
@@ -68,7 +69,7 @@ fn draw(m: &Model, view: ViewRef, units: LengthUnits, text: Text) -> Result<Opti
         if size[0] > ROOM[0] || size[1] > ROOM[1] {
             continue;
         }
-        let sheet = at_scale(&d, &v, size, units, text)?;
+        let sheet = at_scale(&d, &v, size, more, units, text)?;
         // grid heads and dimension chains reach past the extent: what is drawn decides
         if sheet.width_mm <= ROOM[0] && sheet.height_mm <= ROOM[1] {
             return Ok(Some((sheet, s)));
@@ -82,6 +83,7 @@ fn at_scale(
     d: &ddc_model::PlanView,
     v: &ViewportDef,
     size: [f64; 2],
+    more: f64,
     units: LengthUnits,
     text: Text,
 ) -> Result<pdf::Sheet, SheetError> {
@@ -101,13 +103,13 @@ fn at_scale(
     // the frame and the title block of the paper belong to no view
     drawn.marks.retain(|(of, _)| of.is_some());
     match v.crop {
-        Some(_) => drawn.clip(0, rect),
+        Some(_) => drawn.clip_view(0, rect, more, d.prims.iter().any(|p| matches!(p, ddc_model::ViewPrim::AreaFill { .. }))),
         // labels next to the building stay; a chain or axis that runs far out does not shrink it
         None => drawn.clip(0, [-REACH, -REACH, size[0] + 2.0 * REACH, size[1] + 2.0 * REACH]),
     }
     let mut sheet = drawn.to_pdf_sheet();
     let b = match v.crop {
-        Some(_) => [0.0, 0.0, size[0], size[1]],
+        Some(_) => [-more, -more, size[0] + more, size[1] + more],
         None => bounds(&sheet).unwrap_or([0.0, 0.0, size[0], size[1]]),
     };
     sheet.items = sheet.items.iter().map(|i| super::report::moved(i, [PAD - b[0], PAD - b[1]])).collect();

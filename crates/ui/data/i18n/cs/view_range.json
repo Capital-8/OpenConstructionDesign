@@ -17,5 +17,8 @@
  "view_range.crop.small": "Oblast oříznutí má každou stranu alespoň 0,1 m",
  "view_range.far": "Vzdálené oříznutí",
  "view_range.far.hint": "Za hloubkou pohledu se nic nekreslí, ani na výkresech a při tisku.",
- "view_range.far.err": "Hloubka pohledu je délka větší než nula"
+ "view_range.far.err": "Hloubka pohledu je délka větší než nula",
+ "view_range.anno": "Popisy za ořezem",
+ "view_range.anno.hint": "Jak daleko mohou kóty, značky, osy a poznámky přesahovat oblast oříznutí, v mm na papíře. Prázdné: končí s ní.",
+ "view_range.anno.err": "Zadejte 0 až 200 mm"
 }

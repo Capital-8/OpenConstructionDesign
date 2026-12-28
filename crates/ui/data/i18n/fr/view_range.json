@@ -17,5 +17,8 @@
  "view_range.crop.small": "Une zone cadrée mesure au moins 0,1 m de côté",
  "view_range.far": "Découpe arrière",
  "view_range.far.hint": "Au-delà de la profondeur de vue rien n'est dessiné, aussi sur les feuilles et à l'impression.",
- "view_range.far.err": "La profondeur de vue est une longueur supérieure à zéro"
+ "view_range.far.err": "La profondeur de vue est une longueur supérieure à zéro",
+ "view_range.anno": "Annotations hors cadrage",
+ "view_range.anno.hint": "De combien les cotes, étiquettes, axes et notes peuvent dépasser la zone cadrée, en mm sur papier. Vide : elles s’arrêtent avec elle.",
+ "view_range.anno.err": "Saisissez de 0 à 200 mm"
 }

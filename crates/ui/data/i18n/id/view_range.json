@@ -17,5 +17,8 @@
  "view_range.crop.small": "Wilayah potong minimal 0,1 m tiap sisi",
  "view_range.far": "Potong jauh",
  "view_range.far.hint": "Di luar kedalaman tampilan tidak ada yang digambar, juga di lembar dan cetakan.",
- "view_range.far.err": "Kedalaman tampilan adalah panjang di atas nol"
+ "view_range.far.err": "Kedalaman tampilan adalah panjang di atas nol",
+ "view_range.anno": "Anotasi di luar potongan",
+ "view_range.anno.hint": "Seberapa jauh dimensi, tag, garis grid, dan catatan boleh keluar dari wilayah potong, dalam mm di kertas. Kosong: berakhir bersamanya.",
+ "view_range.anno.err": "Masukkan 0 hingga 200 mm"
 }

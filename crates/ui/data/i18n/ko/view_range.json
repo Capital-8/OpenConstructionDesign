@@ -17,5 +17,8 @@
  "view_range.crop.small": "자르기 영역은 한 변이 0.1 m 이상입니다",
  "view_range.far": "원거리 자르기",
  "view_range.far.hint": "뷰 깊이 너머는 그리지 않으며 시트와 인쇄에도 적용됩니다.",
- "view_range.far.err": "뷰 깊이는 0보다 큰 길이입니다"
+ "view_range.far.err": "뷰 깊이는 0보다 큰 길이입니다",
+ "view_range.anno": "자르기 밖의 주석",
+ "view_range.anno.hint": "치수, 태그, 그리드 선, 메모가 자르기 영역 밖으로 나갈 수 있는 거리(용지 기준 mm). 비워 두면 영역에서 끝납니다.",
+ "view_range.anno.err": "0~200 mm를 입력하세요"
 }

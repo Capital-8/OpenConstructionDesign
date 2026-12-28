@@ -17,5 +17,8 @@
  "view_range.crop.small": "Vùng cắt mỗi cạnh ít nhất 0,1 m",
  "view_range.far": "Cắt xa",
  "view_range.far.hint": "Không vẽ gì ngoài độ sâu khung nhìn, cả trên bản vẽ và khi in.",
- "view_range.far.err": "Độ sâu khung nhìn là độ dài lớn hơn không"
+ "view_range.far.err": "Độ sâu khung nhìn là độ dài lớn hơn không",
+ "view_range.anno": "Chú thích ngoài vùng cắt",
+ "view_range.anno.hint": "Kích thước, thẻ, đường trục và ghi chú được nằm ngoài vùng cắt bao xa, tính bằng mm trên giấy. Để trống: chúng kết thúc cùng vùng cắt.",
+ "view_range.anno.err": "Nhập từ 0 đến 200 mm"
 }

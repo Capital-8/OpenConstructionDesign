@@ -18,7 +18,7 @@ use super::stamp_tpl::{is_profile, sheet_template, CellSource, OwnStamp, StampTe
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
     arc_pts, compose_stamped, data, err, num, pdf, text_w, LengthUnits, Mark, Pen, SheetDrawing,
-    SheetError, SheetSpec, ViewStyle, Viewport, LEVELS, SCHED, STAMP, TITLES,
+    SheetError, SheetSpec, ViewStyle, Viewport, DETAIL, DIMS, GRID, LEVELS, NOTES, SCHED, STAMP, TAGS, TITLES,
 };
 
 /// Scale denominator from which sections are filled solid (hatching is indistinguishable on paper).
@@ -116,6 +116,16 @@ pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, Sh
         }
         (a, b) => a.or(b),
     })
+}
+
+/// How far, mm, the annotations of a view reach past its crop on paper.
+pub(super) fn annotation_crop(m: &Model, view: &ViewRef) -> Result<f64, SheetError> {
+    let key = match *view {
+        ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
+        ViewRef::View(id) => ddc_model::ViewKey::Section(id),
+        ViewRef::View3d(_) => return Ok(0.0),
+    };
+    Ok(m.annotation_crop(key).map_err(me)?.unwrap_or(0.0))
 }
 
 /// Drawing of a viewport's view in model coordinates.
@@ -500,8 +510,20 @@ impl SheetDrawing {
     /// Crop of view `k` by a sheet rectangle [x, y, w, h]: lines and fills are clipped, texts
     /// that do not fit the box entirely are dropped; view captions (Titles layer) are left alone.
     pub fn clip(&mut self, k: usize, r: [f64; 4]) {
+        self.clip_view(k, r, 0.0, false);
+    }
+
+    /// [`Self::clip`] where the annotations of the view reach `more` mm past `r`; `areas`: the view
+    /// has the room colours of an area plan, which end with the model.
+    pub(super) fn clip_view(&mut self, k: usize, r: [f64; 4], more: f64, areas: bool) {
+        let wide = [r[0] - more, r[1] - more, r[2] + 2.0 * more, r[3] + 2.0 * more];
         let marks = std::mem::take(&mut self.marks);
-        clip_marks(marks, &mut self.marks, k, r);
+        clip_each(marks, &mut self.marks, k, |m| match m {
+            Mark::Fill { rgb: Some(_), layer: DETAIL, .. } if areas => r,
+            m if [TAGS, DIMS, GRID, LEVELS, DETAIL, NOTES].contains(&super::mask::layer_of(m)) => wide,
+            _ => r,
+        });
+        let r = wide;
         // a mark cut away takes its link with it
         self.links.retain(|l| l.view != Some(k) || (inside([l.rect[0], l.rect[1]], r) && inside([l.rect[0] + l.rect[2], l.rect[1] + l.rect[3]], r)));
     }
@@ -509,11 +531,17 @@ impl SheetDrawing {
 
 /// [`SheetDrawing::clip`] of `marks` into `out`.
 pub(super) fn clip_marks(marks: Vec<(Option<usize>, Mark)>, out: &mut Vec<(Option<usize>, Mark)>, k: usize, r: [f64; 4]) {
+    clip_each(marks, out, k, |_| r);
+}
+
+/// The marks of view `k`, each cut at the rectangle `of` gives for it.
+fn clip_each(marks: Vec<(Option<usize>, Mark)>, out: &mut Vec<(Option<usize>, Mark)>, k: usize, of: impl Fn(&Mark) -> [f64; 4]) {
     for (vp, m) in marks {
         if vp != Some(k) {
             out.push((vp, m));
             continue;
         }
+        let r = of(&m);
         // an arc the crop crosses is cut as the line through its points
         let m = match m {
             Mark::Arc { .. } if !m.stroke_points(0.05).iter().all(|&p| inside(p, r)) => m.flat(0.05),
@@ -1147,7 +1175,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
                 p.clip(&mut dr, k, rects[k]);
                 p.match_lines(&mut dr, k, rects[k], ctx);
             }
-            None if v.crop.is_some() => dr.clip(k, rects[k]),
+            None if v.crop.is_some() => {
+                let areas = d.prims.iter().any(|p| matches!(p, ddc_model::ViewPrim::AreaFill { .. }));
+                dr.clip_view(k, rects[k], annotation_crop(m, &v.view)?, areas);
+            }
             None => {}
         }
         let below = title_rect(&dr.marks, k, rects[k]);
@@ -2467,6 +2498,30 @@ mod tests {
         let on = |m: &Mark| super::super::mask::layer_of(m);
         assert!(d.marks[at..].iter().all(|(_, m)| on(m) != super::super::CUT), "walls lie under the mask");
         assert!(d.marks[..at].iter().all(|(_, m)| on(m) != super::super::DIMS), "dimensions lie over it");
+    }
+
+    #[test]
+    fn annotations_reach_past_the_crop_by_the_annotation_crop_and_the_model_does_not() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let cut = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        m.add_viewport(&vp(a, cut, 100.0, (200.0, 150.0))).unwrap();
+        m.set_view_crop(ViewKey::Plan(lv), Some([-0.5, -0.5, 3.0, 3.0])).unwrap();
+        // 5 mm right of the region at 1:100
+        let note = AnnoShape::Text(TextNote::new((3.5, 2.0), "x"));
+        m.add_anno(AnnoView::Plan(lv), &note, None, None).unwrap();
+        let f = doors;
+        let notes = |m: &Model| {
+            let d = compose_sheet(m, a, &ctx(&f)).unwrap().drawing;
+            let n = d.marks.iter().filter(|(_, k)| matches!(k, Mark::Text { s, layer: super::super::NOTES, .. } if s == "x")).count();
+            (n, dxf_on(&d, "Cut"))
+        };
+        let (none, model) = notes(&m);
+        assert_eq!(none, 0, "as before: everything ends at the region");
+        m.set_annotation_crop(ViewKey::Plan(lv), Some(30.0)).unwrap();
+        assert_eq!(notes(&m), (1, model), "the note stands, the walls end where they did");
+        m.set_annotation_crop(ViewKey::Plan(lv), Some(1.0)).unwrap();
+        assert_eq!(notes(&m).0, 0, "too far out");
     }
 
     #[test]

@@ -534,9 +534,13 @@ impl SectionView {
         if let Some(r) = crop {
             self.crop.paint(&full, r, t);
         }
-        let painter = match crop {
-            Some(r) => full.with_clip_rect(r.intersect(rect)),
-            None => full,
+        // dimensions, tags, axes, levels and notes may reach past it by the annotation crop
+        let (painter, notes) = match crop {
+            Some(r) => {
+                let past = self.crop.annotation_rect(ed, ddc_model::ViewKey::Section(id), r, s);
+                (full.with_clip_rect(r.intersect(rect)), full.with_clip_rect(past.intersect(rect)))
+            }
+            None => (full.clone(), full),
         };
         let spec = ed.view_spec(id).cloned();
         self.pointer = match (&spec, hover, plan_level) {
@@ -866,11 +870,11 @@ impl SectionView {
                 let (pa, pb) = (to_s(*a), to_s(*b));
                 let (lo, hi) = if pa.y > pb.y { (pa, pb) } else { (pb, pa) };
                 let st = Stroke::new(lw[3], anno.gamma_multiply(0.8));
-                dash_dot(&painter, lo, hi, st);
+                dash_dot(&notes, lo, hi, st);
                 let r = 11.0;
                 let c = hi - Vec2::new(0.0, r);
-                painter.circle(c, r, t.paper, Stroke::new(lw[3], anno));
-                painter.text(
+                notes.circle(c, r, t.paper, Stroke::new(lw[3], anno));
+                notes.text(
                     c,
                     egui::Align2::CENTER_CENTER,
                     label,
@@ -894,24 +898,24 @@ impl SectionView {
             {
                 let (pa, pb) = (to_s(*a), egui::pos2(rx, to_s(*a).y));
                 let st = Stroke::new(lw[3], anno);
-                painter.extend(egui::Shape::dashed_line(&[pa, pb], st, 14.0, 4.0));
+                notes.extend(egui::Shape::dashed_line(&[pa, pb], st, 14.0, 4.0));
                 // elevation symbol: triangle with its apex on the line, a flag with elevation and name
                 let tip = pb + Vec2::new(10.0, 0.0);
-                painter.line_segment([pb, tip + Vec2::new(70.0, 0.0)], st);
-                painter.add(egui::Shape::convex_polygon(
+                notes.line_segment([pb, tip + Vec2::new(70.0, 0.0)], st);
+                notes.add(egui::Shape::convex_polygon(
                     vec![tip, tip + Vec2::new(-6.0, -9.0), tip + Vec2::new(6.0, -9.0)],
                     t.paper,
                     Stroke::new(lw[3], t.text),
                 ));
-                painter.line_segment(
+                notes.line_segment(
                     [tip + Vec2::new(0.0, -9.0), tip + Vec2::new(0.0, -26.0)],
                     st,
                 );
-                painter.line_segment(
+                notes.line_segment(
                     [tip + Vec2::new(0.0, -26.0), tip + Vec2::new(70.0, -26.0)],
                     st,
                 );
-                painter.text(
+                notes.text(
                     tip + Vec2::new(6.0, -27.0),
                     egui::Align2::LEFT_BOTTOM,
                     crate::editor::levels::elevation_mark(
@@ -922,7 +926,7 @@ impl SectionView {
                     strong.clone(),
                     t.text,
                 );
-                painter.text(
+                notes.text(
                     tip + Vec2::new(6.0, -12.0),
                     egui::Align2::LEFT_BOTTOM,
                     name,
@@ -1003,7 +1007,7 @@ impl SectionView {
             }
         }
         let anno_to_s = |q: V2| to_s((q.x, q.y));
-        crate::annot_text::draw_regions(&painter, rect, ed, t, &anno_to_s, anno_view);
+        crate::annot_text::draw_regions(&notes, rect, ed, t, &anno_to_s, anno_view);
         // storey height chain on the left: extension lines, 45-degree ticks, text along the line
         for p in &d.prims {
             if let ViewPrim::Dim {
@@ -1016,11 +1020,11 @@ impl SectionView {
                 let (da, db) = (egui::pos2(x, pa.y), egui::pos2(x, pb.y));
                 let st = Stroke::new(lw[3], anno);
                 for (g, q) in [(pa, da), (pb, db)] {
-                    painter.line_segment([g - Vec2::new(4.0, 0.0), q - Vec2::new(4.0, 0.0)], st);
-                    painter.line_segment([q + Vec2::new(-4.0, 4.0), q + Vec2::new(4.0, -4.0)], st);
+                    notes.line_segment([g - Vec2::new(4.0, 0.0), q - Vec2::new(4.0, 0.0)], st);
+                    notes.line_segment([q + Vec2::new(-4.0, 4.0), q + Vec2::new(4.0, -4.0)], st);
                 }
-                painter.line_segment([da, db], st);
-                let g = painter.layout_no_wrap(
+                notes.line_segment([da, db], st);
+                let g = notes.layout_no_wrap(
                     format_length(*value, units),
                     egui::FontId::new(
                         ddc_ui::theme::type_size::CAPTION,
@@ -1029,7 +1033,7 @@ impl SectionView {
                     t.text,
                 );
                 let mid = egui::pos2(x - 3.0, (da.y + db.y) / 2.0 + g.size().x / 2.0);
-                painter.add(
+                notes.add(
                     egui::epaint::TextShape::new(mid - Vec2::new(g.size().y, 0.0), g, t.text)
                         .with_angle(-std::f32::consts::FRAC_PI_2),
                 );
@@ -1046,23 +1050,23 @@ impl SectionView {
                     format!("{number} · {name}")
                 };
                 let c = to_s(*pos);
-                let g = painter.layout_no_wrap(label, small.clone(), t.text_dim);
+                let g = notes.layout_no_wrap(label, small.clone(), t.text_dim);
                 let r = egui::Rect::from_center_size(c, g.size()).expand2(Vec2::new(4.0, 2.0));
-                painter.rect_filled(r, ddc_ui::theme::radius::SM, t.paper.gamma_multiply(0.9));
-                painter.galley(r.min + Vec2::new(4.0, 2.0), g, t.text_dim);
+                notes.rect_filled(r, ddc_ui::theme::radius::SM, t.paper.gamma_multiply(0.9));
+                notes.galley(r.min + Vec2::new(4.0, 2.0), g, t.text_dim);
             }
         }
         if let Some(l) = plan_level {
             // dimensions and tags of that level as its live plan draws them
-            crate::modify_tools::dims::draw_level(&painter, ed, l, &anno_to_s, t);
+            crate::modify_tools::dims::draw_level(&notes, ed, l, &anno_to_s, t);
             let tags = self.plan_tags(ed, l);
-            crate::modify_tools::tags::draw_tag_list(&painter, tags, &anno_to_s, t, None);
-            self.ann.draw(ed, &painter, &|q| to_s((q.x, q.y)), t);
+            crate::modify_tools::tags::draw_tag_list(&notes, tags, &anno_to_s, t, None);
+            self.ann.draw(ed, &notes, &|q| to_s((q.x, q.y)), t);
         } else if spec.is_some() {
             let handles = crate::modify_tools::ann_edit::mark_handles(&d.prims);
-            self.marks.draw(&painter, &handles, &|q| to_s((q.x, q.y)), t);
+            self.marks.draw(&notes, &handles, &|q| to_s((q.x, q.y)), t);
         }
-        crate::annot_text::draw(ui, &painter, rect, ed, t, &anno_to_s, anno_view);
+        crate::annot_text::draw(ui, &notes, rect, ed, t, &anno_to_s, anno_view);
         // tool preview (session, else the wall draft of the plan) as its cut by this view
         let ad = spec.as_ref().filter(|_| plan_level.is_none()).and_then(|sp| self.adapter(id, sp, c0));
         if let Some(ad) = ad {

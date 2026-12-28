@@ -17,5 +17,8 @@
  "view_range.crop.small": "Et beskæringsområde er mindst 0,1 m på hver side",
  "view_range.far": "Fjern beskæring",
  "view_range.far.hint": "Ud over visningsdybden tegnes intet, heller ikke på ark og udskrifter.",
- "view_range.far.err": "Visningsdybden er en længde over nul"
+ "view_range.far.err": "Visningsdybden er en længde over nul",
+ "view_range.anno": "Annotationer uden for beskæringen",
+ "view_range.anno.hint": "Hvor langt mål, mærker, modullinjer og noter må stå uden for beskæringsområdet, i mm på papir. Tomt: de slutter med det.",
+ "view_range.anno.err": "Angiv 0 til 200 mm"
 }

@@ -17,5 +17,8 @@
  "view_range.crop.small": "Een bijsnijdgebied is minstens 0,1 m per zijde",
  "view_range.far": "Verre afsnijding",
  "view_range.far.hint": "Voorbij de weergavediepte wordt niets getekend, ook op bladen en afdrukken.",
- "view_range.far.err": "De weergavediepte is een lengte groter dan nul"
+ "view_range.far.err": "De weergavediepte is een lengte groter dan nul",
+ "view_range.anno": "Annotaties buiten de bijsnijding",
+ "view_range.anno.hint": "Hoe ver maten, labels, stramienlijnen en notities buiten het bijsnijdgebied mogen staan, in mm op papier. Leeg: ze eindigen ermee.",
+ "view_range.anno.err": "Voer 0 tot 200 mm in"
 }

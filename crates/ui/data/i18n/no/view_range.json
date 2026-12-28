@@ -17,5 +17,8 @@
  "view_range.crop.small": "Et beskjæringsområde er minst 0,1 m per side",
  "view_range.far": "Fjern beskjæring",
  "view_range.far.hint": "Bortenfor visningsdybden tegnes ingenting, heller ikke på ark og utskrifter.",
- "view_range.far.err": "Visningsdybden er en lengde over null"
+ "view_range.far.err": "Visningsdybden er en lengde over null",
+ "view_range.anno": "Merknader utenfor beskjæringen",
+ "view_range.anno.hint": "Hvor langt mål, merker, akser og notater kan stå utenfor beskjæringsområdet, i mm på papir. Tomt: de slutter med det.",
+ "view_range.anno.err": "Skriv inn 0 til 200 mm"
 }

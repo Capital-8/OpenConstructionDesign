@@ -17,5 +17,8 @@
  "view_range.crop.small": "Ein Zuschneidebereich ist mindestens 0,1 m je Seite",
  "view_range.far": "Hintere Begrenzung",
  "view_range.far.hint": "Jenseits der Ansichtstiefe wird nichts gezeichnet, auch auf Plänen und im Druck.",
- "view_range.far.err": "Die Ansichtstiefe ist eine Länge über null"
+ "view_range.far.err": "Die Ansichtstiefe ist eine Länge über null",
+ "view_range.anno": "Beschriftung über den Zuschnitt",
+ "view_range.anno.hint": "Wie weit Maße, Beschriftungen, Achsen und Notizen über den Zuschneidebereich hinausreichen dürfen, in mm auf Papier. Leer: Sie enden mit ihm.",
+ "view_range.anno.err": "0 bis 200 mm eingeben"
 }

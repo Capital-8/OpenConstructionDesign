@@ -94,6 +94,8 @@ struct Win {
     crop: Option<[f64; 4]>,
     crop_text: [String; 4],
     crop_err: Option<String>,
+    /// The annotation crop field as typed, mm on paper; empty when it is off.
+    anno_text: String,
     /// A section's far clip depth field as typed.
     far_text: String,
 }
@@ -155,6 +157,7 @@ fn sync(st: &mut Win, ed: &Editor, active: ViewKey) {
     st.crop = ed.model.view_crop(v).unwrap_or(None);
     st.crop_text = crop_texts(st.crop, active_units());
     st.crop_err = None;
+    st.anno_text = anno_text(ed.model.annotation_crop(v).unwrap_or(None));
     if let ViewKey::Section(id) = v {
         st.far_text = ed.view_spec(id).map_or_else(String::new, |s| offset_text(s.depth, active_units()));
     }
@@ -406,6 +409,28 @@ fn set_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, c: Option<[f64; 4]>, u: U
     true
 }
 
+fn anno_text(mm: Option<f64>) -> String {
+    mm.map_or_else(String::new, |x| x.to_string())
+}
+
+/// The typed annotation crop set on the view, one undo step; an empty field switches it off.
+fn apply_anno(ed: &mut Editor, st: &mut Win, v: ViewKey) -> bool {
+    let s = st.anno_text.trim().replace(',', ".");
+    let mm = match s.parse::<f64>() {
+        _ if s.is_empty() => None,
+        Ok(x) if (0.0..=ddc_model::drawq::MAX_ANNO_CROP).contains(&x) => Some(x),
+        _ => {
+            st.crop_err = Some(t("view_range.anno.err"));
+            return false;
+        }
+    };
+    st.crop_err = None;
+    if ed.model.annotation_crop(v).unwrap_or(None) == mm {
+        return false;
+    }
+    super::run(ed, move |m| m.set_annotation_crop(v, mm))
+}
+
 /// A section's far clip: on, beyond the typed depth nothing is drawn; off, the depth only
 /// limits the projected edges. The section's own edit (`Editor::edit_view`), one undo step.
 fn apply_far(ed: &mut Editor, st: &mut Win, id: i64, on: bool, u: Units) -> bool {
@@ -468,6 +493,24 @@ fn crop_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
         set_crop(ed, st, v, c, u);
     } else if typed {
         apply_typed_crop(ed, st, v, u);
+    }
+    if st.crop.is_some() {
+        let mut left = false;
+        ui.horizontal(|ui| {
+            let (name, tip) = (t("view_range.anno"), t("view_range.anno.hint"));
+            let lab = ui.label(name.as_str()).on_hover_text(tip.as_str());
+            let out = widgets::TextField::new(&mut st.anno_text)
+                .id_salt("vv.anno")
+                .labelled_by(lab.id, &name)
+                .unit(&unit_label(Units::Metric))
+                .width(RANGE_FIELD_W)
+                .right_aligned()
+                .show(ui, &th);
+            left = out.response.lost_focus();
+        });
+        if left {
+            apply_anno(ed, st, v);
+        }
     }
     if let ViewKey::Section(id) = v {
         let mut far = ed.view_spec(id).is_some_and(|s| s.far_clip);
@@ -1476,6 +1519,24 @@ pub(super) fn open_for_layout(filters: bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_typed_annotation_crop_is_one_undo_step_and_an_empty_field_switches_it_off() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let v = ViewKey::Plan(ed.level);
+        let mut st = Win { view: Some(v), ..Win::default() };
+        assert!(!apply_anno(&mut ed, &mut st, v), "empty and off already");
+        st.anno_text = "12,5".into();
+        assert!(apply_anno(&mut ed, &mut st, v));
+        assert_eq!(ed.model.annotation_crop(v).unwrap(), Some(12.5));
+        st.anno_text = "900".into();
+        assert!(!apply_anno(&mut ed, &mut st, v) && st.crop_err.is_some());
+        st.anno_text.clear();
+        assert!(apply_anno(&mut ed, &mut st, v));
+        assert_eq!(ed.model.annotation_crop(v).unwrap(), None);
+        ed.undo();
+        assert_eq!(ed.model.annotation_crop(v).unwrap(), Some(12.5));
+    }
 
     #[test]
     fn typed_crop_corners_and_far_depth_are_set_in_one_undo_step_each() {

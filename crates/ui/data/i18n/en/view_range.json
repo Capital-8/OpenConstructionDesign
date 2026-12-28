@@ -17,5 +17,8 @@
  "view_range.crop.small": "A crop region is at least 0.1 m a side",
  "view_range.far": "Far clip",
  "view_range.far.hint": "Beyond the view depth nothing is drawn, on sheets and prints too.",
- "view_range.far.err": "The view depth is a length above zero"
+ "view_range.far.err": "The view depth is a length above zero",
+ "view_range.anno": "Annotations past the crop",
+ "view_range.anno.hint": "How far dimensions, tags, grid lines and notes may stand outside the crop region, in mm on paper. Empty: they end with it.",
+ "view_range.anno.err": "Enter 0 to 200 mm"
 }

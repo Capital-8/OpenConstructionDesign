@@ -17,5 +17,8 @@
  "view_range.crop.small": "トリミング領域は各辺 0.1 m 以上です",
  "view_range.far": "遠方クリップ",
  "view_range.far.hint": "ビューの奥行きより先は描画されません。シートと印刷でも同じです。",
- "view_range.far.err": "ビューの奥行きは 0 より大きい長さです"
+ "view_range.far.err": "ビューの奥行きは 0 より大きい長さです",
+ "view_range.anno": "トリミング外の注釈",
+ "view_range.anno.hint": "寸法、タグ、通り芯、注記がトリミング領域の外にどこまで出られるか(用紙上の mm)。空欄の場合は領域で終わります。",
+ "view_range.anno.err": "0~200 mm を入力してください"
 }
