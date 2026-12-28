@@ -130,6 +130,8 @@ pub struct MergePlan {
     /// stay as they are here.
     pub settings: usize,
     pub settings_left: usize,
+    /// Crops and annotation scales of views and area schemes without areas an apply would take over.
+    pub views: usize,
     /// Everything already matches: nothing to apply.
     pub nothing: bool,
 }
@@ -156,6 +158,8 @@ pub struct MergeReport {
     /// they stayed as they were here.
     pub settings: usize,
     pub settings_left: usize,
+    /// Crops and annotation scales of views and area schemes without areas that were taken over.
+    pub views: usize,
     /// Areas of the colleague's scheme left out over areas of the same scheme here.
     pub areas_left: usize,
 }

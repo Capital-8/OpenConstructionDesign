@@ -86,5 +86,6 @@
  "diff.report_saved": "Összehasonlítás mentve: {file}",
  "diff.report_working": "{file} írása…",
  "merge.settings_taken": "Átveendő kimutatások és IFC-osztályok: {n}.",
+ "merge.views_taken": "Átveendő nézetbeállítások és üres területsémák: {n}.",
  "merge.settings_left": "Mindkét oldalon módosított, itteni állapotukban megtartott beállítások: {n}."
 }

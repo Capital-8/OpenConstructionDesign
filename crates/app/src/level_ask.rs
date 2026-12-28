@@ -172,6 +172,14 @@ pub fn select_contents(ru: bool, ed: &mut Editor, ask: &Ask) {
     );
 }
 
+/// Areas the move leaves out, by scheme, name and number; None when all of them go along.
+fn areas_left(ru: bool, ed: &Editor, id: i64, to: i64) -> Option<String> {
+    let left = ed.model.areas_left_out(id, to).unwrap_or_default();
+    let names: Vec<String> = left.iter().map(|(s, a)| format!("{s}: {} #{}", a.name, a.id)).collect();
+    (!names.is_empty())
+        .then(|| format!("{}: {}", crate::tr_lang(ru, "clip.why.area", &[]), names.join(", ")))
+}
+
 /// Moves the contents to `to` and deletes the level as one undo step.
 /// Refused, with nothing written, while any of the contents is pinned.
 pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
@@ -180,6 +188,7 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
         return false;
     }
     let was_active = ed.level == id;
+    let left = areas_left(ru, ed, id, to);
     let op = OpFn(Arc::new(move |m: &mut Model| m.delete_level_into(id, to)));
     // the reload after the op must not look for the deleted level
     if was_active {
@@ -189,7 +198,11 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
     let head = ed.model.change_head();
     match ed.run_op(op) {
         Ok(()) => {
-            ed.say(Severity::Info, crate::tr_lang(ru, "level_ask.level.moved", &[]));
+            let moved = crate::tr_lang(ru, "level_ask.level.moved", &[]);
+            match left {
+                Some(left) => ed.say(Severity::Warning, format!("{moved}. {left}")),
+                None => ed.say(Severity::Info, moved),
+            }
             true
         }
         // the move is done and on the undo stack; only the view reload failed
@@ -401,6 +414,19 @@ mod tests {
         let same = e.add_level("Same", z).unwrap();
         assert!(room_warning(false, &e, &ask, same).is_none(), "equal elevation: no change");
         clear();
+    }
+
+    #[test]
+    fn an_area_left_out_is_named_with_the_move() {
+        let (mut e, a, b) = with_walls();
+        let ring = |x: f64| vec![vec![(x, 0.0), (x + 2.0, 0.0), (x + 2.0, 2.0), (x, 2.0)]];
+        e.model.add_area_scheme("Rent").unwrap();
+        e.model.add_scheme_area("Rent", b, "Hall", 100.0, ring(0.0)).unwrap();
+        e.model.add_scheme_area("Rent", a, "Free", 100.0, ring(6.0)).unwrap();
+        e.model.add_scheme_area("Rent", a, "Shop", 100.0, ring(1.0)).unwrap();
+        assert!(move_and_delete(false, &mut e, a, b));
+        let said = e.status.clone().unwrap_or_default();
+        assert!(said.contains("Rent: Shop #2") && !said.contains("Free"), "{said}");
     }
 
     #[test]

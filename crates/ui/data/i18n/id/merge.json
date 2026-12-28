@@ -86,5 +86,6 @@
  "diff.report_saved": "Perbandingan disimpan: {file}",
  "diff.report_working": "Menulis {file}…",
  "merge.settings_taken": "Jadwal dan kelas IFC yang akan diambil: {n}.",
+ "merge.views_taken": "Pengaturan tampilan dan skema area kosong yang akan diambil: {n}.",
  "merge.settings_left": "Pengaturan yang diubah di kedua sisi, dipertahankan seperti di sini: {n}."
 }

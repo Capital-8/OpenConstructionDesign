@@ -238,6 +238,73 @@ fn a_class_of_a_category_arrives_and_this_side_keeps_its_own() {
 }
 
 #[test]
+fn an_empty_area_scheme_alone_is_something_to_merge() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| {
+        m.add_area_scheme("Old").unwrap();
+    });
+    mine.delete_area_scheme("Old").unwrap();
+    theirs.add_area_scheme("Rent").unwrap();
+    drop(theirs);
+    let (plan, rep) = merge(&mut mine, &d);
+    assert_eq!((plan.nothing, plan.views, rep.views), (false, 1, 1));
+    assert_eq!(mine.area_schemes().unwrap(), ["Rent"], "one deleted here stays deleted");
+    let q = prepare(&mine, &d);
+    assert!(mine.merge_preview(&q).unwrap().nothing);
+    mine.undo().unwrap();
+    assert!(mine.area_schemes().unwrap().is_empty());
+}
+
+#[test]
+fn crops_and_scales_of_views_arrive_and_this_side_keeps_its_own() {
+    use crate::{phases::ViewKey, AnnoView};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let (a, b) = ([0.0, 0.0, 4.0, 3.0], [1.0, 1.0, 5.0, 5.0]);
+    let (la, lb) = (mine.add_level("Mine", 3.0).unwrap(), theirs.add_level("Theirs", 6.0).unwrap());
+    assert_eq!(la, lb);
+    mine.set_view_crop(ViewKey::Plan(la), Some(a)).unwrap();
+    mine.set_anno_scale(AnnoView::Plan(c.level), 20.0).unwrap();
+    theirs.set_view_crop(ViewKey::Plan(lb), Some(b)).unwrap();
+    theirs.set_view_crop(ViewKey::Plan(c.level), Some(b)).unwrap();
+    theirs.set_anno_scale(AnnoView::Plan(lb), 50.0).unwrap();
+    theirs.set_anno_scale(AnnoView::Plan(c.level), 200.0).unwrap();
+    drop(theirs);
+    let (plan, rep) = merge(&mut mine, &d);
+    assert_eq!((plan.views, plan.settings_left), (3, 1));
+    assert_eq!((rep.views, rep.settings_left), (3, 1));
+    let new: i64 = mine.db.query_row("SELECT id FROM level WHERE name='Theirs'", [], |r| r.get(0)).unwrap();
+    assert_ne!(new, la);
+    let crop = |m: &Model, l: i64| m.view_crop(ViewKey::Plan(l)).unwrap();
+    assert_eq!((crop(&mine, la), crop(&mine, new), crop(&mine, c.level)), (Some(a), Some(b), Some(b)));
+    let scale = |m: &Model, l: i64| m.anno_scale(AnnoView::Plan(l)).unwrap();
+    assert_eq!((scale(&mine, new), scale(&mine, c.level)), (50.0, 20.0));
+    let q = prepare(&mine, &d);
+    assert!(mine.merge_preview(&q).unwrap().nothing);
+    mine.undo().unwrap();
+    assert_eq!((crop(&mine, la), crop(&mine, c.level), scale(&mine, c.level)), (Some(a), None, 20.0));
+    assert_eq!(count(&mine, "anno_view_scale"), 1);
+}
+
+#[test]
+fn a_category_keeps_the_default_tag_type_of_this_side() {
+    use crate::{TagCat, TagType};
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let ty = |cat, name: &str| TagType { default: true, ..TagType::starter(cat, name) };
+    mine.add_tag_type(&ty(TagCat::Wall, "Mine"), &[]).unwrap();
+    theirs.add_tag_type(&ty(TagCat::Room, "Rooms"), &[]).unwrap();
+    theirs.add_tag_type(&ty(TagCat::Wall, "Theirs"), &[]).unwrap();
+    drop(theirs);
+    merge(&mut mine, &d);
+    let mut got: Vec<(String, bool)> = mine.tag_types().unwrap().into_iter().map(|t| (t.name, t.default)).collect();
+    got.sort();
+    assert_eq!(got, [("Mine".into(), true), ("Rooms".into(), true), ("Theirs".into(), false)]);
+    mine.undo().unwrap();
+    assert_eq!(mine.tag_types().unwrap().len(), 1);
+}
+
+#[test]
 fn a_placed_key_keeps_its_total_line_and_its_part() {
     let mut map = |t: &str, id: i64| Ok(if t == "level" { id + 10 } else { id + 100 });
     for (key, want) in [
