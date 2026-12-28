@@ -37,3 +37,37 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
         assert_eq!(names(&r.core.ed.model), names(&fx.ed.model), "{bad}");
     }
 }
+
+#[test]
+fn a_long_list_is_read_whole_by_name_and_goes_back_unchanged() {
+    let mut fx = fixture();
+    for i in 0..90 {
+        let s = ddc_model::TextStyle { name: format!("Agent style {i:02}"), height_mm: 2.5, ..Default::default() };
+        fx.ed.model.add_text_style(&s).unwrap();
+    }
+    let all: Vec<i64> = fx.ed.model.text_styles().unwrap().into_iter().map(|s| s.id).collect();
+    let mut r = PureRun::of_editor(&fx.ed, "whole");
+    let o = r.call("elem_describe", &json!({"ref": "project:0"}));
+    assert!(!o.is_error && o.text.contains("elem_describe with name"), "{}", o.text);
+
+    let (mut rows, mut calls) = (vec![], 0);
+    while rows.len() < all.len() {
+        let o = r.call("elem_describe", &json!({"ref": "project:0", "name": "text_styles", "offset": rows.len()}));
+        let v: J = serde_json::from_str(&o.text).unwrap_or_else(|e| panic!("{e}: {}", o.text));
+        assert_eq!((o.is_error, v["total"].as_u64()), (false, Some(all.len() as u64)), "{v}");
+        assert!(v["unit"].as_str().unwrap().ends_with("stay") && !o.text.contains("chars cut"), "{v}");
+        let page = v["rows"].as_array().unwrap();
+        assert!(!page.is_empty());
+        rows.extend(page.iter().cloned());
+        calls += 1;
+    }
+    assert!(calls > 1, "the list needs more than one answer");
+    assert_eq!(rows.iter().map(|x| x["id"].as_i64().unwrap()).collect::<Vec<_>>(), all);
+    let head = fx.ed.model.change_head();
+    let back = J::Array(rows).to_string();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "text_styles", &back, &ddc_model::TypeScope::All).unwrap();
+    assert_eq!(fx.ed.model.change_head(), head, "the own rows are no change");
+
+    let o = r.call("elem_describe", &json!({"ref": "project:0", "name": "nothing"}));
+    assert!(o.is_error && o.text.contains("text_styles"), "{}", o.text);
+}
