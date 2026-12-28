@@ -1606,6 +1606,7 @@ impl EditorApp {
         let ru = self.sh.cat.lang == ddc_ui::Lang::Ru;
         crate::phase_ui::window(ctx, &mut self.ed, ru);
         crate::schedule::multi_ui::window(ctx, &mut self.ed, ru);
+        crate::schedule::multi_ui::pump_export(self);
         if self.view3d && crate::grid_set_ui::is_open() {
             crate::view_gfx_ui::noting_new_axes(&mut self.ed, |ed| crate::grid_set_ui::window(ctx, ed, ru));
         } else {

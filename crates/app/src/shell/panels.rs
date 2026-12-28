@@ -1665,6 +1665,32 @@ impl EditorApp {
                         );
                 }
                 Action::Export(path) => {
+                    if self.ed.bg {
+                        match self.table.table.clone() {
+                            Some(tb) => {
+                                let ord = self.table.ord.to_vec();
+                                let cols = self.table.visible_cols().to_vec();
+                                let lines = self.table.group_lines().to_vec();
+                                let shown = path.display().to_string();
+                                let to = path.clone();
+                                crate::export_job::start_file(
+                                    self,
+                                    to,
+                                    ord.len(),
+                                    move |ed, _, p| crate::schedule::export_file(Some(&ed.model), &tb, &ord, &cols, u, p, &lines),
+                                    move |a, r| {
+                                        let (level, text) = match r {
+                                            Ok(()) => (Level::Info, crate::tr("type_dialog.panels.saved", &[("path", shown.as_str())])),
+                                            Err(e) => (Level::Warning, crate::tr("type_dialog.panels.not_saved", &[("e", e.as_str())])),
+                                        };
+                                        a.sh.toasts.push(level, text, None);
+                                    },
+                                );
+                            }
+                            None => self.sh.toasts.push(Level::Warning, crate::tr("type_dialog.panels.not_saved_empty", &[]), None),
+                        }
+                        continue;
+                    }
                     let msg = match self.table.table.as_ref().map(|tb| {
                         crate::schedule::export_file(
                             Some(&self.ed.model),
