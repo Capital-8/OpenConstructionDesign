@@ -564,7 +564,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f5ed7d2b3523c10b18c85f77872e672fab7114cb
+          ref: f2a3c0aefa1f7292eeee040546e21aacd3c1beff
       - name: toolchain
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
@@ -578,8 +578,8 @@ jobs:
           set +e
           t() { cargo test --locked -p ddc-app --lib -- project_ui:: pointcloud family_inplace family_part 2>&1 | grep -E -A3 "test result|panicked|^error"; return ${PIPESTATUS[0]}; }
           echo "F2 fixed"; t; a=$?
-          sed -i 's/^    crate::family_inplace::swapped(a);/    /' crates/app/src/project_ui.rs
+          sed -i '/family_inplace::draft_name().map(Draft::Family)/d' crates/app/src/project_ui/drafts.rs
           git diff --stat
-          echo "F2 control without swapped(), red expected"; t; c=$?
+          echo "F2 control without the open edit counted, red expected"; t; c=$?
           echo "F2 fixed=$a control=$c"
           test $a = 0 -a $c != 0
