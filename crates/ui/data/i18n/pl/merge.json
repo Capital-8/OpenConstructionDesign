@@ -87,5 +87,7 @@
  "diff.report_working": "Zapisywanie {file}…",
  "merge.settings_taken": "Zestawienia i klasy IFC do przejęcia: {n}.",
  "merge.views_taken": "Ustawienia widoków i puste schematy powierzchni do przejęcia: {n}.",
- "merge.settings_left": "Ustawienia zmienione po obu stronach, pozostawione jak tutaj: {n}."
+ "merge.settings_left": "Ustawienia zmienione po obu stronach, pozostawione jak tutaj: {n}.",
+ "merge.more_taken": "Do przejęcia także: {list}.",
+ "merge.left_out": "Nieprzejęte, nadal tylko w drugim pliku: {list}."
 }

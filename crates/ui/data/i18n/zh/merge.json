@@ -87,5 +87,7 @@
  "diff.report_working": "正在写入 {file}…",
  "merge.settings_taken": "将接收的明细表和 IFC 类: {n}。",
  "merge.views_taken": "将接收的视图设置和空面积方案: {n}。",
- "merge.settings_left": "双方都改过、保留此处内容的设置: {n}。"
+ "merge.settings_left": "双方都改过、保留此处内容的设置: {n}。",
+ "merge.more_taken": "还将接收: {list}。",
+ "merge.left_out": "未接收，仍仅存在于另一文件中: {list}。"
 }

@@ -87,5 +87,7 @@
  "diff.report_working": "{file} wird geschrieben…",
  "merge.settings_taken": "Zu übernehmende Bauteillisten und IFC-Klassen: {n}.",
  "merge.views_taken": "Zu übernehmende Ansichtseinstellungen und leere Flächenschemata: {n}.",
- "merge.settings_left": "Auf beiden Seiten geänderte Einstellungen, hier unverändert belassen: {n}."
+ "merge.settings_left": "Auf beiden Seiten geänderte Einstellungen, hier unverändert belassen: {n}.",
+ "merge.more_taken": "Außerdem zu übernehmen: {list}.",
+ "merge.left_out": "Nicht übernommen, weiterhin nur in der anderen Datei: {list}."
 }
