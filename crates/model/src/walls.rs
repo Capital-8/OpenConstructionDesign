@@ -1944,7 +1944,7 @@ fn build_walls(
             lean_volumes(s, bulges[i], &leans[i], fp, top, &ops, &mut q);
         }
         // bottom attached to a slab/profile: minus the integral of the bottom rise over the layer plan
-        if bulges[i] == 0.0 && based.contains(&walls[i].0) {
+        if bulges[i] == 0.0 {
             if let Some(bp) = crate::cuts::base_profile(db, &mut shapes, walls[i].0)? {
                 for (lq, rings) in q.iter_mut().zip(fp) {
                     let under: f64 = rings
