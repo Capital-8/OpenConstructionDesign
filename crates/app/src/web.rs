@@ -298,6 +298,18 @@ impl WebEditor {
         canvas.add_event_listener_with_callback("mousedown", middle.into_js_value().unchecked_ref())?;
         if let Some(w) = web_sys::window() {
             crate::key_times::listen(&w)?;
+            // before the canvas hears the key: the browser's own find, history or help stays shut
+            let (runner, host) = (self.runner.clone(), self.host.clone());
+            let keep = Closure::<dyn FnMut(web_sys::KeyboardEvent)>::new(move |e: web_sys::KeyboardEvent| {
+                let Some(key) = egui::Key::from_name(&e.key()) else { return };
+                let command = e.ctrl_key() || e.meta_key();
+                let m = egui::Modifiers { alt: e.alt_key(), ctrl: e.ctrl_key(), shift: e.shift_key(), mac_cmd: e.meta_key(), command };
+                let ours = host.try_borrow().ok().and_then(|h| h.ctx.clone()).is_some_and(|c| c.input(|i| i.focused));
+                if ours && runner.app_mut::<WebApp>().is_some_and(|w| ddc_ui::keymap::page_keeps(&w.app.quick.bind, key, m)) {
+                    e.prevent_default();
+                }
+            });
+            w.add_event_listener_with_callback_and_bool("keydown", keep.into_js_value().unchecked_ref(), true)?;
         }
         crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };

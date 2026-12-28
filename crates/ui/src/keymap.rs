@@ -123,7 +123,7 @@ impl Bindings {
                 b.conflicts.push(KeyConflict::BadChord { cmd, key });
                 continue;
             }
-            if sc.os_reserved() {
+            if sc.never_arrives() {
                 b.conflicts.push(KeyConflict::Reserved { cmd, key });
                 continue;
             }
@@ -303,6 +303,19 @@ pub fn reserved_reason(s: &Shortcut) -> Option<&'static str> {
 
 /// Chords the OS or window manager takes before the app sees them (shown struck through).
 pub const OS_CHORDS: [&str; 4] = ["Alt+F4", "Alt+Tab", "Ctrl+Alt+Delete", "Ctrl+Shift+Escape"];
+
+/// Chords a browser tab keeps for itself (shown struck through there), see [`Shortcut::page_reserved`].
+pub const PAGE_CHORDS: [&str; 6] = ["Ctrl+N", "Ctrl+T", "Ctrl+W", "Ctrl+Tab", "Ctrl+PageUp", "Ctrl+PageDown"];
+
+/// Whether a page must keep this press from the browser: it is a chord of the editor, and the browser
+/// would also search, print or open its history. Copy, cut and paste stay with the browser, which
+/// tells the page about them; Ctrl+Alt is AltGr, it types letters.
+pub fn page_keeps(b: &Bindings, key: egui::Key, m: egui::Modifiers) -> bool {
+    use egui::Key::*;
+    let function = key.name().len() > 1 && key.name().starts_with('F') && key.name()[1..].parse::<u8>().is_ok();
+    let chord = m.command && !m.alt && !matches!(key, C | X | V);
+    (function || chord) && b.command(key, m).is_some()
+}
 
 /// What to do when a new chord is already bound to another command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -585,6 +598,35 @@ mod tests {
         let mut u = UserKeys::default();
         u.resolve(&b, "mod.move", "app.palette", "Ctrl+K", Resolution::Keep);
         assert_eq!(u, UserKeys::default());
+    }
+
+    #[test]
+    fn a_page_keeps_the_editors_chords_from_the_browser() {
+        let reg = Registry::builtin();
+        let b = Bindings::build(&reg, &UserKeys::default());
+        let keeps = |k: &str| {
+            let s = Shortcut::parse(k).unwrap();
+            let m = egui::Modifiers { ctrl: s.ctrl, command: s.ctrl, shift: s.shift, alt: s.alt, mac_cmd: false };
+            page_keeps(&b, s.key, m)
+        };
+        // find, history, downloads, help, find again, full screen: the browser has its own for each
+        for k in ["Ctrl+F", "Ctrl+H", "Ctrl+J", "F1", "F3", "F11", "Ctrl+0"] {
+            assert!(keeps(k), "{k} also opens the browser's own");
+        }
+        // reload and the developer tools have no command here; clipboard keys reach the page as events
+        for k in ["F5", "F12", "Ctrl+C", "Ctrl+X", "Ctrl+V", "Ctrl+Shift+V", "Ctrl+Alt+E", "Shift+F"] {
+            assert!(!keeps(k), "{k} belongs to the browser or to typing");
+        }
+    }
+
+    #[test]
+    fn what_a_browser_tab_never_gets_is_known() {
+        for k in PAGE_CHORDS.into_iter().chain(["Ctrl+Shift+N"]) {
+            let s = Shortcut::parse(k).unwrap();
+            assert!(s.page_reserved(), "{k}");
+            assert!(!s.never_arrives(), "{k} works on the desktop");
+        }
+        assert!(!Shortcut::parse("Ctrl+Alt+N").unwrap().page_reserved());
     }
 
     #[test]
