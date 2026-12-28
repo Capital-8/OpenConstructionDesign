@@ -623,3 +623,13 @@ xlsx.undo_apply | P | - | ? | ? | todo |
 keys.undo_import | P | - | ? | ? | todo |
 erp.panel | P R | - | 0 | once | run |
 erp.check | P R | - | 0 | once | run |
+erp.connect | P R | - | 0 | once | run |
+erp.get | P R | - | 0 | once | run |
+erp.disconnect | P R | - | 0 | once | run |
+erp.review | P R | - | 0 | once | run |
+erp.last | P R | - | 0 | once | run |
+erp.revisions | P R | - | 0 | once | run |
+erp.changes | P R | - | 0 | once | run |
+erp.status | P R | - | 0 | once | run |
+erp.open_element | P R | - | 0 | once | run |
+erp.open | P R | - | 0 | once | run |

@@ -259,7 +259,7 @@ pub(crate) fn ask_off(a: &EditorApp) -> Option<&'static str> {
         return Some("erp_tab.off.not_from_erp");
     }
     if s.job.is_some() {
-        return Some(TITLE);
+        return Some("erp_revs.busy");
     }
     s.no_route.then_some("erp_status.no_route")
 }

@@ -4758,8 +4758,8 @@ fn ribbon_first_rank_tools_take_one_click() {
 }
 
 /// A ribbon alone in a top panel, driven pass by pass; what it ran is kept.
-struct RibbonRig {
-    rb: ddc_ui::widgets::ribbon::Ribbon,
+pub(crate) struct RibbonRig {
+    pub(crate) rb: ddc_ui::widgets::ribbon::Ribbon,
     reg: ddc_ui::Registry,
     cat: Catalog,
     th: Theme,
@@ -4771,7 +4771,7 @@ struct RibbonRig {
 }
 
 impl RibbonRig {
-    fn new(lang: Lang, w: f32, tab: &str) -> Self {
+    pub(crate) fn new(lang: Lang, w: f32, tab: &str) -> Self {
         let (ctx, dth) = driven_ctx();
         let mut rb = ddc_ui::widgets::ribbon::Ribbon::default();
         rb.tab = tab.into();
@@ -4802,7 +4802,7 @@ impl RibbonRig {
         pass_on(ctx, dth, egui::Id::new("rig.ribbon"), *screen, events, &mut frame)
     }
 
-    fn settle(&mut self, n: usize) -> Probe {
+    pub(crate) fn settle(&mut self, n: usize) -> Probe {
         let mut p = self.pass(vec![]);
         for _ in 1..n {
             p = self.pass(vec![]);

@@ -19,8 +19,8 @@ use crate::fragments::COMMAND_FRAGMENTS;
 pub const MNEMONIC_TIMEOUT: f64 = 1.5;
 
 /// Fixed order of the built-in ribbon tabs.
-pub const TAB_ORDER: [&str; 9] = [
-    "arch", "struct", "systems", "modify", "annotate", "view", "manage", "data", "mass",
+pub const TAB_ORDER: [&str; 10] = [
+    "arch", "struct", "systems", "modify", "annotate", "view", "manage", "data", "erp", "mass",
 ];
 /// Group order of the Modify tab. The contextual tab repeats it, so a group never moves when a
 /// selection swaps the tabs; groups not listed follow in registry order.
@@ -744,7 +744,7 @@ mod tests {
         };
         assert_eq!(r.by_shortcut(egui::Key::Z, cs).unwrap().id, "edit.redo");
         assert_eq!(Shortcut::parse("Ctrl+,").unwrap().key, egui::Key::Comma);
-        assert_eq!(r.tabs().len(), 9);
+        assert_eq!(r.tabs().len(), 10);
     }
 
     #[test]
@@ -854,6 +854,7 @@ mod tests {
             ("view", &["graphics", "create", "windows"]),
             ("manage", &["settings", "project", "components", "file"]),
             ("data", &["exchange", "check"]),
+            ("erp", &["erp_link", "erp_send", "erp_revs", "erp_work"]),
             ("mass", &["mass", "mass_edit", "mass_join", "mass_face", "mass_free"]),
         ] {
             let got = groups(tab);
