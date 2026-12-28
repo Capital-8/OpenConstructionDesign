@@ -1275,6 +1275,7 @@ dependencies = [
  "ddc-ops",
  "ddc-solver",
  "miniz_oxide 0.9.1",
+ "proptest",
  "regex",
  "rusqlite",
  "serde",
