@@ -168,5 +168,20 @@
  "sch.partial_total": "{total} ({n} de {m})",
  "sch.partial_tip": "Total parcial: solo {n} de {m} filas tienen valor. Sin valor: {rows}",
  "sch.group_fold": "Contraer el grupo",
- "sch.group_unfold": "Expandir el grupo"
+ "sch.group_unfold": "Expandir el grupo",
+ "sch.fmt.title": "Colores de celda",
+ "sch.fmt.tip": "Colorear celdas según una condición",
+ "sch.fmt.help": "Se aplica la primera regla que se cumple. Condiciones como en la fila de filtros: <10, 1..5, empty",
+ "sch.fmt.when": "Condición",
+ "sch.fmt.row": "Fila completa",
+ "sch.fmt.delete": "Eliminar regla",
+ "sch.fmt.add": "Añadir regla",
+ "sch.fmt.form_hint": "Columna: condición -> color, separados por punto y coma; \"row\" colorea la fila completa. Ejemplo: area: <10 -> red; mark: empty -> yellow row. Colores: red, orange, yellow, green, blue, gray.",
+ "sch.fmt.unread": "No es una regla: {t}",
+ "sch.fmt.red": "Rojo",
+ "sch.fmt.orange": "Naranja",
+ "sch.fmt.yellow": "Amarillo",
+ "sch.fmt.green": "Verde",
+ "sch.fmt.blue": "Azul",
+ "sch.fmt.gray": "Gris"
 }

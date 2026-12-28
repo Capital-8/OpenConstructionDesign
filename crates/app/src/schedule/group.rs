@@ -185,6 +185,7 @@ mod tests {
             rows,
             row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         }
     }
 
