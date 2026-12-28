@@ -917,7 +917,7 @@ pub fn signed(v: f64, decimals: usize) -> String {
     }
 }
 
-/// A short readable name for a new session or profile: never a timestamp of the wall clock.
+/// The id of a new connection.
 pub fn profile_id(existing: &[String]) -> String {
     ddc_ai::profile::free_id(existing)
 }
@@ -1505,8 +1505,14 @@ mod tests {
 
     #[test]
     fn profile_ids_do_not_collide() {
-        assert_eq!(profile_id(&[]), "p1");
-        assert_eq!(profile_id(&["p1".into(), "p2".into()]), "p3");
+        let mut ids: Vec<String> = vec!["p1".into(), "p2".into()];
+        for _ in 0..200 {
+            let id = profile_id(&ids);
+            assert!(!ids.contains(&id) && id.len() == 13, "{id}");
+            ids.push(id);
+        }
+        // an id is not given again after its connection is gone
+        assert!(!ids.contains(&profile_id(&[])));
     }
 
     #[test]

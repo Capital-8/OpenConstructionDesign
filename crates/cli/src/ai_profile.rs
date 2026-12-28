@@ -232,6 +232,7 @@ pub fn run_in(
             {
                 return Err(format!("set {var} to the key of this connection"));
             }
+            let _ = keys.remove(&p.id);
             let mut note = String::new();
             if let (Some(k), true) = (key, p.auth != AuthKind::None) {
                 if let Err(e) = keys.set(&p.id, Secret::new(k.trim())) {
@@ -347,6 +348,21 @@ mod tests {
         assert_eq!(load_profiles(&dir).unwrap().len(), 1, "it can be tried again");
         run_in(&rm, &dir, &keys.0, &env).unwrap();
         assert!(load_profiles(&dir).unwrap().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_connection_added_after_a_removed_one_has_its_own_id() {
+        let (dir, keys) = (tmp("again"), KeepingStore(MemoryStore::new()));
+        let env = |_: &str| None;
+        let add = args(&["add", "--name", "own", "--preset", "local", "--model", "m"]);
+        run_in(&add, &dir, &keys, &env).unwrap();
+        let first = load_profiles(&dir).unwrap()[0].id.clone();
+        run_in(&args(&["remove", "own"]), &dir, &keys, &env).unwrap();
+        keys.set(&first, Secret::new("sk-test-secret-123")).unwrap();
+        run_in(&add, &dir, &keys, &env).unwrap();
+        let second = load_profiles(&dir).unwrap()[0].id.clone();
+        assert!(keys.get(&second).unwrap().is_none());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
