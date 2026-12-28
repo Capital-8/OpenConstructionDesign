@@ -54,6 +54,11 @@ impl Linked {
     }
 }
 
+/// A token the ERP refused (401) leaves `store`. True: refused, and the store still holds it.
+pub fn drop_refused(e: &LinkError, erp: &ErpUrl, project_id: &str, store: &dyn TokenStore) -> bool {
+    matches!(e, LinkError::Unauthorized) && store.remove(&store_id(erp, project_id)).is_err()
+}
+
 /// Opens a `.ddclink`: exchanges its code for a token, keeps the token in `store`, deletes the
 /// file (the code is single use, contract §7). A used or expired code deletes the file too;
 /// a network failure keeps it, so the user can try again within the code's five minutes.
