@@ -238,9 +238,15 @@ impl Vis {
 
     /// Whether an element is visible; an opening only with a visible host.
     pub fn visible(&self, ed: &Editor, s: Sel) -> bool {
+        self.visible_hosted(ed, s, &|id| ed.opening(id).map(|o| o.wall))
+    }
+
+    /// [`Self::visible`] with the caller's table of opening hosts: over a whole level the
+    /// search per opening is quadratic.
+    pub fn visible_hosted(&self, ed: &Editor, s: Sel, host_of: &dyn Fn(i64) -> Option<i64>) -> bool {
         match s {
             Sel::Opening(id) => {
-                let host = ed.opening(id).map(|o| Sel::Wall(o.wall));
+                let host = host_of(id).map(Sel::Wall);
                 let host_ok = host.is_none_or(|h| self.base(h));
                 let own = match &self.temp {
                     Temp::Isolate(k) => k.contains(&s) || host.is_some_and(|h| k.contains(&h)),
@@ -271,7 +277,7 @@ impl Vis {
             }
             // the family in a door or window shows with its opening
             Sel::Comp(id) if ed.fills.contains_key(&id) => {
-                let with = self.visible(ed, Sel::Opening(ed.fills[&id]));
+                let with = self.visible_hosted(ed, Sel::Opening(ed.fills[&id]), host_of);
                 match &self.temp {
                     Temp::Isolate(k) => k.contains(&s) || with,
                     _ => with && self.base(s),
