@@ -13130,11 +13130,6 @@
             "description": "Column to the text typed in that column's filter row: wood, >=2, !x",
             "type": "object"
           },
-          "format": {
-            "description": "Cell colours: area: <10 -> red; mark: empty -> yellow row",
-            "maxLength": 1000,
-            "type": "string"
-          },
           "group_by": {
             "description": "Up to three group levels, outermost first",
             "items": {
@@ -13142,6 +13137,11 @@
             },
             "maxItems": 3,
             "type": "array"
+          },
+          "highlight": {
+            "description": "Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row",
+            "maxLength": 1000,
+            "type": "string"
           },
           "levels": {
             "description": "Level names to list; none: the whole building",
