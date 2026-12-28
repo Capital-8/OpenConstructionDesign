@@ -164,7 +164,7 @@ fn instance_row_has_only_type_and_values() {
     };
     let comp = [
         "id", "level", "ctype", "x", "y", "z", "rotation", "mirror", "host_wall", "host_slab",
-        "host_ceiling", "vals", "tilt",
+        "host_ceiling", "vals", "tilt", "host_roof", "host_plumb",
     ];
     let have = cols("comp");
     assert!(have.iter().all(|c| comp.contains(&c.as_str())), "{have:?}");

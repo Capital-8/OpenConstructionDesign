@@ -60,7 +60,7 @@ fn rise(db: &Connection, s: &mut crate::ops::Snapshots, made: &[Target], dz: f64
             Target::Component(c) => {
                 let host: Option<i64> =
                     db.query_row("SELECT host_wall FROM comp WHERE id=?1", [c], |r| r.get(0))?;
-                if host.is_none() {
+                if host.is_none() && !crate::roof_host::raise(db, c, dz)? {
                     raise_row(db, "comp", c, dz)?;
                 }
             }
@@ -154,6 +154,11 @@ pub(super) fn raise_held(db: &Connection, t: Target, all: &[Target], dz: f64) ->
             let wall: Option<i64> =
                 db.query_row("SELECT host_wall FROM comp WHERE id=?1", [id], |r| r.get(0))?;
             if wall.is_some_and(|w| all.contains(&Target::Wall(w))) {
+                return Ok(());
+            }
+            let roof: Option<i64> =
+                db.query_row("SELECT host_roof FROM comp WHERE id=?1", [id], |r| r.get(0))?;
+            if roof.is_some_and(|r| all.contains(&Target::Roof(r))) || crate::roof_host::raise(db, id, dz)? {
                 return Ok(());
             }
         }
@@ -284,6 +289,9 @@ fn raise_row(db: &Connection, table: &str, id: i64, dz: f64) -> Result<(), Error
         for c in cols {
             db.execute(&format!("UPDATE {table} SET {c}={c}+?2 WHERE id=?1"), params![id, dz])?;
         }
+    }
+    if table == "roof" {
+        crate::roof_host::follow_level(db, id)?;
     }
     if table == "wall" {
         match onto {

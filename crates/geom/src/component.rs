@@ -566,6 +566,9 @@ pub enum Side {
 
 /// Visibility: detail-level bits (1 coarse, 2 medium, 4 fine) and view bits (8 plan, 16 3d, 32 elev).
 pub type Vis = u8;
+/// Word after the kind in a `host` line (see [`Family::plumb`]).
+pub const PLUMB: &str = " plumb";
+
 /// Value text key of what the host reports (`host:thickness=0.2m`), added when an instance is read.
 pub const HOST_KEY: &str = "host:";
 /// In the note of a sweep whose bend radius was cut to fit; a new definition is refused on it.
@@ -677,6 +680,8 @@ pub struct Family {
     pub name: String,
     pub category: Category,
     pub hosting: Hosting,
+    /// `host <kind> plumb`: on a sloped roof an instance stands plumb unless it says otherwise.
+    pub plumb: bool,
     /// IFC class and PredefinedType (by default derived from the category).
     pub ifc: (String, String),
     /// Size tables read by `lookup` in the formulas.
@@ -1267,6 +1272,7 @@ impl Family {
             name: String::new(),
             category: Category::Generic,
             hosting: Hosting::None,
+            plumb: false,
             ifc: (String::new(), String::new()),
             tables: vec![],
             params: vec![],
@@ -1339,8 +1345,11 @@ impl Family {
                         .ok_or_else(|| pe(format!("unknown category '{rest}'; one of {}", Category::ALL.map(|c| c.name()).join(", "))))?
                 }
                 "host" => {
-                    f.hosting =
-                        Hosting::parse(rest).ok_or_else(|| pe(format!("unknown host '{rest}'; one of none, wall, floor, ceiling, face")))?
+                    let kind = rest.strip_suffix(PLUMB);
+                    f.plumb = kind.is_some();
+                    f.hosting = Hosting::parse(kind.unwrap_or(rest)).ok_or_else(|| {
+                        pe(format!("unknown host '{rest}'; one of none, wall, floor, ceiling, face, and plumb after it"))
+                    })?
                 }
                 "ifc" => {
                     let w: Vec<&str> = rest.split_whitespace().collect();

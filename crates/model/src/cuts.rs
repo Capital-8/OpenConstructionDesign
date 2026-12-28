@@ -1033,6 +1033,7 @@ impl Model {
         out.extend(rising);
         out.extend(through);
         out.extend(crate::components::warnings(db)?);
+        out.extend(crate::roof_host::warnings(db)?);
         out.sort_by_key(|w| (w.table, w.id));
         out.dedup();
         Ok(out)

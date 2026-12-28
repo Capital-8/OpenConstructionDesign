@@ -40,6 +40,7 @@ pub fn ref_table(kind: &str, field: &str) -> Option<&'static str> {
         ("opening", "wall") | ("comp", "host_wall") => "wall",
         ("comp", "host_slab") => "slab",
         ("comp", "host_ceiling") => "ceiling",
+        ("comp", "host_roof") => "roof",
         _ => return None,
     })
 }

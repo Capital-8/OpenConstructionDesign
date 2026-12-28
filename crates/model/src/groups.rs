@@ -288,6 +288,7 @@ pub(crate) fn pin_blocks_delete(db: &Connection, kind: &str, id: i64) -> Result<
         "wall" => &[("opening", "wall"), ("comp", "host_wall")],
         "slab" => &[("comp", "host_slab")],
         "ceiling" => &[("comp", "host_ceiling")],
+        "roof" => &[("comp", "host_roof")],
         _ => &[],
     };
     for (t, col) in hosted {

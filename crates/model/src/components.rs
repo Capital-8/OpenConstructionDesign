@@ -23,6 +23,7 @@ use ddc_geom::{v2, v3, Tol};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
+use crate::roof_host::{RoofSeat, Roofs};
 use crate::views::{LineClass, ViewPrim};
 use crate::{Error, Model};
 
@@ -56,6 +57,15 @@ pub enum CompHost {
     Wall(i64),
     Floor(i64),
     Ceiling(i64),
+    /// `plumb`: stands vertical instead of lying in the slope; `None`: as its family says.
+    Roof { id: i64, plumb: Option<bool> },
+}
+
+impl CompHost {
+    /// On a roof, as the family says about standing plumb.
+    pub fn roof(id: i64) -> Self {
+        CompHost::Roof { id, plumb: None }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -64,6 +74,7 @@ pub struct CompSpec {
     pub level: i64,
     pub ctype: i64,
     /// Without a host: x, y in plan; with a wall host: along the axis from the start, to the left of the axis.
+    /// On a roof x, y in plan and z off its surface (`roof_host`).
     pub at: (f64, f64, f64),
     /// Radians, counter-clockwise; for a wall, from its direction.
     pub rotation: f64,
@@ -638,6 +649,8 @@ struct Row {
     /// z of the slab top or ceiling bottom.
     face_z: Option<f64>,
     tilt: Option<[f64; 4]>,
+    /// On a roof: where, and whether it stands plumb.
+    seat: Option<(RoofSeat, bool)>,
     /// Width of the opening it fills; None for any other component.
     fills: Option<f64>,
 }
@@ -647,7 +660,7 @@ const ROW_SQL: &str =
      c.host_wall, c.host_slab, c.host_ceiling, l.elevation, \
      w.ax, w.ay, w.bx, w.by, w.bulge, wl.elevation + w.base_offset, \
      sl.elevation + s.offset, cl.elevation + ce.height, c.tilt, \
-     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id) \
+     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id), c.host_roof, c.host_plumb \
      FROM comp c JOIN level l ON l.id=c.level \
      LEFT JOIN wall w ON w.id=c.host_wall LEFT JOIN level wl ON wl.id=w.level \
      LEFT JOIN slab s ON s.id=c.host_slab LEFT JOIN level sl ON sl.id=s.level \
@@ -657,14 +670,7 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
     let sql = format!("{ROW_SQL} {filter} ORDER BY c.id");
     let mut st = db.prepare_cached(&sql)?;
     let map = |r: &rusqlite::Row| -> rusqlite::Result<Option<Row>> {
-        let (hw, hs, hc): (Option<i64>, Option<i64>, Option<i64>) =
-            (r.get(9)?, r.get(10)?, r.get(11)?);
-        let host = match (hw, hs, hc) {
-            (Some(w), _, _) => CompHost::Wall(w),
-            (_, Some(s), _) => CompHost::Floor(s),
-            (_, _, Some(c)) => CompHost::Ceiling(c),
-            _ => CompHost::None,
-        };
+        let host = host_of_cols((r.get(9)?, r.get(10)?, r.get(11)?), r.get(23)?, r.get(24)?);
         let wall = match r.get::<_, Option<f64>>(13)? {
             Some(ax) => Some((
                 (ax, r.get(14)?),
@@ -683,7 +689,8 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
         let dangling = match host {
             CompHost::Wall(_) => wall.is_none(),
             CompHost::Floor(_) | CompHost::Ceiling(_) => face_z.is_none(),
-            CompHost::None => false,
+            // its roof is looked up below
+            CompHost::None | CompHost::Roof { .. } => false,
         };
         if dangling {
             return Ok(None);
@@ -703,6 +710,7 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
             wall,
             face_z,
             tilt: tilt_parse(r.get(21)?),
+            seat: None,
             fills: r.get(22)?,
         }))
     };
@@ -710,7 +718,45 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
         Some(a) => st.query_map([a], map)?.collect::<Result<Vec<_>, _>>()?,
         None => st.query_map([], map)?.collect::<Result<Vec<_>, _>>()?,
     };
-    Ok(it.into_iter().flatten().collect())
+    let mut out: Vec<Row> = it.into_iter().flatten().collect();
+    if out.iter().any(|r| matches!(r.host, CompHost::Roof { .. })) {
+        let (mut roofs, mut cache) = (Roofs::default(), Cache::default());
+        for r in &mut out {
+            if let CompHost::Roof { id, plumb } = r.host {
+                let plumb = match plumb {
+                    Some(p) => p,
+                    None => cache.ctype(db, r.ctype)?.0.plumb,
+                };
+                r.seat = roofs.seat(db, id, r.x, r.y).map(|s| (s, plumb));
+            }
+        }
+        // no roof under it: not built, like any other dangling host
+        out.retain(|r| r.seat.is_some() || !matches!(r.host, CompHost::Roof { .. }));
+    }
+    Ok(out)
+}
+
+/// Host by its columns: (wall, slab, ceiling), roof and its `host_plumb`.
+pub(crate) fn host_of_cols(
+    h: (Option<i64>, Option<i64>, Option<i64>),
+    roof: Option<i64>,
+    plumb: Option<i64>,
+) -> CompHost {
+    match (h, roof) {
+        ((Some(w), _, _), _) => CompHost::Wall(w),
+        ((_, Some(s), _), _) => CompHost::Floor(s),
+        ((_, _, Some(c)), _) => CompHost::Ceiling(c),
+        (_, Some(id)) => CompHost::Roof { id, plumb: plumb.map(|p| p != 0) },
+        _ => CompHost::None,
+    }
+}
+
+/// Whether an instance of `ctype` stands plumb on a roof: its own word, else its family's.
+pub(crate) fn stands_plumb(db: &Connection, ctype: i64, own: Option<bool>) -> Result<bool, Error> {
+    match own {
+        Some(p) => Ok(p),
+        None => Ok(Cache::default().ctype(db, ctype)?.0.plumb),
+    }
 }
 
 fn placement(r: &Row) -> Option<Placement> {
@@ -737,6 +783,15 @@ fn placement(r: &Row) -> Option<Placement> {
                 rotation: t.1.atan2(t.0) + r.rot,
                 mirror: r.mirror,
                 tilt: r.tilt,
+            }
+        }
+        (CompHost::Roof { .. }, _) => {
+            let (seat, plumb) = r.seat?;
+            Placement {
+                origin: seat.origin(r.x, r.y, r.z, plumb),
+                rotation: r.rot,
+                mirror: r.mirror,
+                tilt: if plumb { r.tilt } else { seat.lean(r.rot, r.tilt) },
             }
         }
         _ => Placement {
@@ -832,6 +887,12 @@ pub(crate) fn host_voids(db: &Connection, id: i64) -> Result<crate::host_voids::
         ms.iter_mut().for_each(|m| crate::host_voids::through(m, lo - sag - 0.01, hi + sag + 0.01));
         area = Some(crate::host_voids::area_at(&ms, (lo + hi) / 2.0 + 1e-6)).filter(|x| *x > 1e-9);
     }
+    if let (Some((seat, plumb)), None) = (r.seat, r.tilt) {
+        for m in &mut ms {
+            let reach = m.positions.iter().map(|q| q.x.hypot(q.y)).fold(0.0, f64::max);
+            crate::host_voids::through_roof(m, crate::roof_host::span(&seat, reach, r.z, plumb), -r.z - seat.thickness / 2.0);
+        }
+    }
     for m in &mut ms {
         for q in &mut m.positions {
             let w = p.apply((q.x, q.y, q.z));
@@ -865,7 +926,7 @@ fn world_bbox(p: &Placement, b: &Built) -> [(f64, f64, f64); 2] {
 
 /// Recomputes `comp_qty`: the body is built once per (type, instance values).
 pub(crate) fn regenerate(db: &Connection) -> Result<(), Error> {
-    db.execute("DELETE FROM comp_qty", [])?;
+    db.execute_batch("DELETE FROM comp_qty; DELETE FROM comp_lean;")?;
     if db.query_row("SELECT count(*) FROM comp", [], |r| r.get::<_, i64>(0))? == 0 {
         return Ok(());
     }
@@ -880,6 +941,7 @@ pub(crate) fn regenerate_ids(
     let mut rs = vec![];
     for &id in ids {
         db.execute("DELETE FROM comp_qty WHERE comp=?1", [id])?;
+        db.execute("DELETE FROM comp_lean WHERE comp=?1", [id])?;
         rs.extend(rows(db, "WHERE c.id=?1", Some(id))?);
     }
     write_qty(db, rs)
@@ -922,6 +984,9 @@ fn write_qty(db: &Connection, rs: Vec<Row>) -> Result<(), Error> {
         let Some(p) = placement(&r) else { continue };
         let Some(Some(b)) = built.get(&(r.ctype, r.vals.clone())) else { continue };
         let bb = world_bbox(&p, b);
+        if let Some(lean) = tilt_text(p.tilt).filter(|_| p.tilt != r.tilt) {
+            db.execute("INSERT INTO comp_lean VALUES (?1,?2)", params![r.id, lean])?;
+        }
         ins.execute(params![
             r.id,
             p.origin.0,
@@ -1013,7 +1078,7 @@ fn each_job_on<J: Sync, R: Send>(jobs: &[J], extra: usize, one: impl Fn(&J) -> R
     })
 }
 
-/// Snapshots and deletes the instances held by a host (`col` = host_wall | host_slab | host_ceiling).
+/// Snapshots and deletes the instances held by a host (`col` = host_wall | host_slab | host_ceiling | host_roof).
 pub(crate) fn drop_hosted(db: &Connection, inv: Inv, col: &str, id: i64) -> Result<Inv, Error> {
     let inv = inv.restore(db, "comp", col, id)?;
     db.execute(&format!("DELETE FROM comp WHERE {col}=?1"), [id])?;
@@ -1151,6 +1216,21 @@ fn host_cols(h: CompHost) -> (Option<i64>, Option<i64>, Option<i64>) {
         CompHost::Wall(w) => (Some(w), None, None),
         CompHost::Floor(s) => (None, Some(s), None),
         CompHost::Ceiling(c) => (None, None, Some(c)),
+        CompHost::Roof { .. } => (None, None, None),
+    }
+}
+
+/// A new place on a roof must be over it; one that a change of the roof left outside stays editable.
+fn over_roof(db: &Connection, roofs: &mut Roofs, s: &CompSpec, old: Option<&CompSpec>) -> Result<(), Error> {
+    let CompHost::Roof { id, .. } = s.host else { return Ok(()) };
+    let same = |o: &CompSpec| matches!(o.host, CompHost::Roof { id: h, .. } if h == id) && (o.at.0, o.at.1) == (s.at.0, s.at.1);
+    if old.is_some_and(same) {
+        return Ok(());
+    }
+    match roofs.seat(db, id, s.at.0, s.at.1) {
+        Some(seat) if seat.over => Ok(()),
+        Some(_) => invalid(format!("component: point ({}, {}) is not over roof {id}", s.at.0, s.at.1)),
+        None => invalid(format!("component: roof {id} cannot be built, nothing can stand on it")),
     }
 }
 
@@ -1164,6 +1244,7 @@ fn check(db: &Connection, cache: &mut Cache, s: &CompSpec) -> Result<(i64, Strin
         (Hosting::Floor, CompHost::Floor(_) | CompHost::None) => true,
         (Hosting::Ceiling, CompHost::Ceiling(_) | CompHost::None) => true,
         (Hosting::Face, _) => true,
+        (Hosting::None | Hosting::Floor, CompHost::Roof { .. }) => true,
         (Hosting::None, CompHost::None) => true,
         _ => false,
     };
@@ -1180,6 +1261,7 @@ fn check(db: &Connection, cache: &mut Cache, s: &CompSpec) -> Result<(i64, Strin
         CompHost::Wall(w) => host_level(db, "wall", w)?,
         CompHost::Floor(x) => host_level(db, "slab", x)?,
         CompHost::Ceiling(x) => host_level(db, "ceiling", x)?,
+        CompHost::Roof { id, .. } => host_level(db, "roof", id)?,
     };
     if !exists(db, "level", level)? {
         return invalid(format!("component: no level {level}"));
@@ -1248,9 +1330,13 @@ pub(crate) fn write(
     id: Option<i64>,
 ) -> Result<i64, Error> {
     let (hw, hs, hc) = host_cols(s.host);
+    let (hr, plumb) = match s.host {
+        CompHost::Roof { id, plumb } => (Some(id), plumb.map(|p| p as i64)),
+        _ => (None, None),
+    };
     db.prepare_cached(
-        "INSERT OR REPLACE INTO comp(id,level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,host_ceiling,vals,tilt) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13)",
+        "INSERT OR REPLACE INTO comp(id,level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,host_ceiling,vals,tilt,host_roof,host_plumb) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
     )?
     .execute(params![
         id,
@@ -1265,9 +1351,38 @@ pub(crate) fn write(
         hs,
         hc,
         vals,
-        tilt_text(s.tilt)
+        tilt_text(s.tilt),
+        hr,
+        plumb
     ])?;
     Ok(db.last_insert_rowid())
+}
+
+/// Instance `id` as stored.
+pub(crate) fn spec_of(db: &Connection, id: i64) -> Result<CompSpec, Error> {
+    let (s, vals) = db
+        .query_row(
+            "SELECT level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,host_ceiling,host_roof,host_plumb,tilt,vals \
+             FROM comp WHERE id=?1",
+            [id],
+            |r| {
+                let s = CompSpec {
+                    level: r.get(0)?,
+                    ctype: r.get(1)?,
+                    at: (r.get(2)?, r.get(3)?, r.get(4)?),
+                    rotation: r.get(5)?,
+                    mirror: r.get::<_, i64>(6)? != 0,
+                    tilt: tilt_parse(r.get(12)?),
+                    host: host_of_cols((r.get(7)?, r.get(8)?, r.get(9)?), r.get(10)?, r.get(11)?),
+                    values: vec![],
+                };
+                Ok((s, r.get::<_, String>(13)?))
+            },
+        )
+        .optional()?
+        .ok_or_else(|| Error::Invalid(format!("no such component {id}")))?;
+    let (f, _) = Cache::default().ctype(db, s.ctype)?;
+    Ok(CompSpec { values: f.assignments(&vals).map_err(fam_err)?, ..s })
 }
 
 impl Model {
@@ -1540,7 +1655,7 @@ impl Model {
         if specs.is_empty() {
             return invalid("no components");
         }
-        let mut cache = Cache::default();
+        let (mut cache, mut roofs) = (Cache::default(), Roofs::default());
         let mut checked: HashMap<(i64, String), ()> = HashMap::new();
         let mut rows = Vec::with_capacity(specs.len());
         for s in specs {
@@ -1566,6 +1681,7 @@ impl Model {
                 continue;
             }
             let lv = check(&self.db, &mut cache, s)?;
+            over_roof(&self.db, &mut roofs, s, None)?;
             // own values no instance of this type holds yet are new ones; copies are not
             if !s.values.is_empty() && !checked.contains_key(&key) && !held(&self.db, key.0, &key.1)? {
                 let (f, tv) = cache.ctype(&self.db, s.ctype)?;
@@ -1599,6 +1715,7 @@ impl Model {
             .query_row("SELECT ctype, vals FROM comp WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no such component {id}")))?;
+        over_roof(&self.db, &mut Roofs::default(), s, Some(&self.component(id)?))?;
         // another type is another body; only a change of values is compared
         if ctype == s.ctype && was != vals {
             let (f, tv) = Cache::default().ctype(&self.db, ctype)?;
@@ -1684,52 +1801,7 @@ impl Model {
     }
 
     pub fn component(&self, id: i64) -> Result<CompSpec, Error> {
-        let ((level, ctype, x, y, z, rot, mirror, hw, hs, hc, vals), tilt): (
-            (i64, i64, f64, f64, f64, f64, i64, Option<i64>, Option<i64>, Option<i64>, String),
-            Option<String>,
-        ) = self
-            .db
-            .query_row(
-                "SELECT level,ctype,x,y,z,rotation,mirror,host_wall,host_slab,host_ceiling,vals,tilt FROM comp WHERE id=?1",
-                [id],
-                |r| {
-                    Ok((
-                        (
-                            r.get(0)?,
-                            r.get(1)?,
-                            r.get(2)?,
-                            r.get(3)?,
-                            r.get(4)?,
-                            r.get(5)?,
-                            r.get(6)?,
-                            r.get(7)?,
-                            r.get(8)?,
-                            r.get(9)?,
-                            r.get(10)?,
-                        ),
-                        r.get(11)?,
-                    ))
-                },
-            )
-            .optional()?
-            .ok_or_else(|| Error::Invalid(format!("no such component {id}")))?;
-        let host = match (hw, hs, hc) {
-            (Some(w), _, _) => CompHost::Wall(w),
-            (_, Some(s), _) => CompHost::Floor(s),
-            (_, _, Some(c)) => CompHost::Ceiling(c),
-            _ => CompHost::None,
-        };
-        let (f, _) = Cache::default().ctype(&self.db, ctype)?;
-        Ok(CompSpec {
-            level,
-            ctype,
-            at: (x, y, z),
-            rotation: rot,
-            mirror: mirror != 0,
-            tilt: tilt_parse(tilt),
-            host,
-            values: f.assignments(&vals).map_err(fam_err)?,
-        })
+        spec_of(&self.db, id)
     }
 
     /// Instances (all levels when None), by id.
@@ -1745,7 +1817,7 @@ impl Model {
         self.db
             .query_row(
                 "SELECT q.wx,q.wy,q.wz,q.wrot,q.wmirror,q.volume,q.surface,q.x0,q.y0,q.z0,q.x1,q.y1,q.z1, \
-                 c.tilt FROM comp_qty q JOIN comp c ON c.id=q.comp WHERE q.comp=?1",
+                 COALESCE((SELECT k.tilt FROM comp_lean k WHERE k.comp=c.id), c.tilt) FROM comp_qty q JOIN comp c ON c.id=q.comp WHERE q.comp=?1",
                 [id],
                 |r| {
                     Ok(CompQty {
@@ -1884,7 +1956,7 @@ impl Model {
         let one = only.filter(|o| o.len() == 1).and_then(|o| o.iter().next().copied());
         let mut rows: Vec<(i64, i64, String, i64, Placement)> = {
             let mut st = self.db.prepare_cached(
-                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), t.family, q.wx, q.wy, q.wz, q.wrot, q.wmirror, COALESCE((SELECT k.tilt FROM comp_lean k WHERE k.comp=c.id), c.tilt) FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id JOIN comp_type t ON t.id=c.ctype \
                  WHERE (?1 IS NULL OR c.level=?1) AND (?2 IS NULL OR c.id=?2) ORDER BY c.id",
             )?;
@@ -2002,7 +2074,7 @@ impl Model {
             HashMap::new();
         let rows: Vec<(i64, i64, String, Placement)> = {
             let mut st = self.db.prepare_cached(
-                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, COALESCE((SELECT k.tilt FROM comp_lean k WHERE k.comp=c.id), c.tilt) FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL ORDER BY c.id",
             )?;
             let v = st
@@ -2072,7 +2144,7 @@ impl Model {
         let mut built: HashMap<(i64, String), Option<Arc<Built>>> = HashMap::new();
         let rows: Vec<(i64, i64, String, Placement)> = {
             let mut st = self.db.prepare_cached(
-                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, c.tilt FROM comp c \
+                "SELECT c.id, c.ctype, (c.vals || COALESCE((SELECT ', host:thickness=' || SUM(hl.thickness) || 'm' FROM wall hw JOIN wall_type_layer hl ON hl.wtype=hw.wtype WHERE hw.id=c.host_wall), '')), q.wx, q.wy, q.wz, q.wrot, q.wmirror, COALESCE((SELECT k.tilt FROM comp_lean k WHERE k.comp=c.id), c.tilt) FROM comp c \
                  JOIN comp_qty q ON q.comp=c.id WHERE c.level=?1 AND c.host_ceiling IS NULL AND q.z0 <= ?2 AND q.z1 >= ?2 ORDER BY c.id",
             )?;
             let v = st

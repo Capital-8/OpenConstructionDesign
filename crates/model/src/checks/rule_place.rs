@@ -86,11 +86,13 @@ impl CheckRule for OffLevel {
     fn run(&self, m: &Model, scope: &CheckScope, out: &mut Vec<Finding>) -> Result<(), Error> {
         let w = Within::new(scope);
         let mut s = Sink::new(out, self.id());
-        // the insertion point in the world: a host's face, or the level, plus the own z
+        // the insertion point in the world: a host's face, or the level, plus the own z; an
+        // element on a roof is wherever its roof is
         let sql = format!(
             "SELECT c.id, c.level, c.z + CASE \
                WHEN c.host_wall IS NOT NULL THEN (SELECT l.elevation + w.base_offset FROM wall w JOIN level l ON l.id=w.level WHERE w.id=c.host_wall) \
                WHEN c.host_slab IS NOT NULL THEN (SELECT l.elevation + h.offset FROM slab h JOIN level l ON l.id=h.level WHERE h.id=c.host_slab) \
+               WHEN c.host_roof IS NOT NULL THEN NULL \
                WHEN c.host_ceiling IS NOT NULL THEN (SELECT l.elevation + h.height FROM ceiling h JOIN level l ON l.id=h.level WHERE h.id=c.host_ceiling) \
                ELSE (SELECT elevation FROM level WHERE id=c.level) END \
              FROM comp c WHERE 1=1{} ORDER BY c.id",
