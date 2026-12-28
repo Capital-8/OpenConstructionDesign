@@ -4,7 +4,7 @@
 @commands mass.extrude mass.revolve mass.sweep mass.blend mass.swept_blend mass.void mass.push_pull mass.fillet mass.chamfer mass.shell mass.offset mass.split_face mass.push_region mass.draft mass.paint
 @see mass_booleans mass_by_face views_3d
 
-La pestaña "Formas" sirve para el diseño conceptual de volúmenes. Una forma es un sólido con caras estables; después se construyen muros, losas, cubiertas y muros cortina sobre sus caras.
+La pestaña "Volúmenes" sirve para el diseño conceptual de volúmenes. Una forma es un sólido con caras estables; después se construyen muros, losas, cubiertas y muros cortina sobre sus caras.
 
 ## steps
 1. Ejecuta [[cmd:mass.extrude]] y haz clic en los puntos del contorno en planta; `Enter` cierra el contorno y luego escribe la altura. Otras vías: [[cmd:mass.revolve]] (centro, radio, altura), [[cmd:mass.sweep]] (trayectoria, tamaño de sección), [[cmd:mass.blend]], [[cmd:mass.swept_blend]].
