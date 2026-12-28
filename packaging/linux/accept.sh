@@ -3,6 +3,8 @@
 # Needs a Vulkan driver (mesa-vulkan-drivers is enough). usage: accept.sh <package.tar.gz>
 set -eu
 pkg=$(realpath "$1")
+# resolved here: the run happens in a temporary folder
+keep=${ACCEPT_OUT:+$(realpath -m "$ACCEPT_OUT")}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/home" "$work/run"
@@ -37,5 +39,5 @@ timeout 900 "$app/ddc-app" --ui-shot accept.txt
 timeout 300 "$app/ddc" open house.ddc --export ifc house.ifc --export glb house.glb
 grep -q IFCWALL house.ifc || { echo "FAIL: no walls in the IFC"; exit 1; }
 [ "$(head -c 4 house.glb)" = glTF ] || { echo "FAIL: house.glb is not a binary glTF"; exit 1; }
-if [ -n "${ACCEPT_OUT:-}" ]; then mkdir -p "$ACCEPT_OUT" && cp house.png house.ifc "$ACCEPT_OUT/"; fi
+if [ -n "$keep" ]; then mkdir -p "$keep" && cp house.png house.ifc "$keep/"; fi
 echo "accept: ok"
