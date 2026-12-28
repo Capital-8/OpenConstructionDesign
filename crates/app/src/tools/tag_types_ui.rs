@@ -36,11 +36,42 @@ pub(crate) struct Dlg {
     pub draft: Option<TagType>,
     /// The draft as the model has it.
     saved: Option<TagType>,
+    /// The draft before the first edit; differs from `saved` for a new type.
+    start: Option<TagType>,
+    /// What waits for the answer about an edited draft.
+    ask: Option<Next>,
+}
+
+/// A step that leaves the draft.
+#[derive(Clone, Debug)]
+pub(crate) enum Next {
+    Close,
+    Cat(TagCat),
+    /// Another type; None: the built-in text.
+    Type(Option<i64>),
+    /// A new type; true: a copy of the shown one.
+    New(bool),
+    /// The window opened again on other tags.
+    Open(Box<Dlg>),
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Choice {
+    Keep,
+    Save,
+    Discard,
 }
 
 /// Opens the window for the selected tags (their first gives category and type), or for doors.
 pub fn open(ed: &Editor, tags: &[Tag]) {
-    ST.with(|s| *s.borrow_mut() = Some(Dlg::new(ed, tags)));
+    let new = Dlg::new(ed, tags);
+    ST.with(|s| {
+        let mut s = s.borrow_mut();
+        match s.as_mut() {
+            Some(d) if d.model == new.model && d.dirty() => d.ask = Some(Next::Open(Box::new(new))),
+            _ => *s = Some(new),
+        }
+    });
 }
 
 pub fn close() {
@@ -62,7 +93,7 @@ fn write<R: 'static>(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Resul
 impl Dlg {
     pub fn new(ed: &Editor, tags: &[Tag]) -> Self {
         let cat = tags.first().map_or(TagCat::Door, |t| t.cat);
-        let mut d = Dlg { model: ed.model.serial(), cat, ids: tags.iter().map(|t| t.id).collect(), draft: None, saved: None };
+        let mut d = Dlg { model: ed.model.serial(), cat, ids: tags.iter().map(|t| t.id).collect(), draft: None, saved: None, start: None, ask: None };
         let types = ed.model.tag_types().unwrap_or_default();
         let kind = tags.first().and_then(|t| t.text.kind);
         d.choose(types.into_iter().find(|t| Some(t.id) == kind));
@@ -71,16 +102,62 @@ impl Dlg {
 
     fn choose(&mut self, ty: Option<TagType>) {
         self.saved = ty.clone();
+        self.start = ty.clone();
         self.draft = ty;
+    }
+
+    /// The draft has edits nobody saved.
+    pub fn dirty(&self) -> bool {
+        self.draft != self.start
+    }
+
+    /// Takes the step, or asks first when it would lose edits. False: the window closes.
+    pub fn leave(&mut self, next: Next, types: &[TagType]) -> bool {
+        if self.dirty() {
+            self.ask = Some(next);
+            return true;
+        }
+        match next {
+            Next::Close => return false,
+            Next::Cat(c) => {
+                self.cat = c;
+                self.ids.clear();
+                self.choose(None);
+            }
+            Next::Type(id) => self.choose(types.iter().find(|t| Some(t.id) == id).cloned()),
+            Next::New(copy) => self.start(types, copy),
+            Next::Open(d) => *self = *d,
+        }
+        true
+    }
+
+    /// The answer to the question; a refused save keeps the draft. Ok(false): the window closes.
+    fn answer(&mut self, ed: &mut Editor, c: Choice) -> Result<bool, String> {
+        let Some(next) = self.ask.take() else { return Ok(true) };
+        match c {
+            Choice::Keep => return Ok(true),
+            Choice::Save => self.save(ed)?,
+            Choice::Discard => self.choose(self.saved.clone()),
+        }
+        Ok(self.leave(next, &ed.model.tag_types().unwrap_or_default()))
     }
 
     /// A type changed elsewhere (undo, another window) shows as it is now.
     fn sync(&mut self, types: &[TagType]) {
         let Some(id) = self.saved.as_ref().map(|t| t.id) else { return };
         let now = types.iter().find(|t| t.id == id);
-        if now != self.saved.as_ref() {
-            self.choose(now.cloned());
+        if now == self.saved.as_ref() {
+            return;
         }
+        if !self.dirty() {
+            return self.choose(now.cloned());
+        }
+        // the edits stay; those of a type that is gone become a new one
+        if let (None, Some(d)) = (now, &mut self.draft) {
+            d.id = 0;
+        }
+        self.saved = now.cloned();
+        self.start = self.saved.clone();
     }
 
     /// A draft of a new type: the text of the built-in tag, or a copy of the shown type.
@@ -92,6 +169,7 @@ impl Dlg {
             None => TagType::starter(self.cat, &name),
         };
         self.saved = None;
+        self.start = Some(new.clone());
         self.draft = Some(new);
     }
 
@@ -230,6 +308,7 @@ enum Act {
     Save,
     Delete,
     Give(Vec<i64>),
+    Leave(Next),
 }
 
 /// The window, over any view; nothing when it is closed.
@@ -240,12 +319,29 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor) {
     }
     let types = ed.model.tag_types().unwrap_or_default();
     dlg.sync(&types);
-    let (mut opened, mut act) = (true, None);
+    let (mut opened, mut act, asked) = (true, None, dlg.ask.is_some());
     kit::Dialog::new("tag_types", t("tagt.title"), kit::DialogSize::Wide)
         .open(&mut opened)
         .scroll_body()
         .show(ctx, |ui| act = body(ui, ed, &mut dlg, &types));
+    if asked {
+        // the window under the question takes no input, Esc included
+        (opened, act) = (true, None);
+        if let Some(c) = question(ctx, &dlg, &types) {
+            match dlg.answer(ed, c) {
+                Ok(stay) => opened = stay,
+                Err(m) => ed.say(Severity::Refusal, m),
+            }
+        }
+    } else if !opened {
+        opened = dlg.leave(Next::Close, &types);
+        act = None;
+    }
     let done = match act {
+        Some(Act::Leave(next)) => {
+            opened = dlg.leave(next, &types);
+            Ok(())
+        }
         Some(Act::Save) => dlg.save(ed),
         Some(Act::Delete) => dlg.delete(ed),
         Some(Act::Give(ids)) => dlg.give(ed, ids).map(|n| ed.say(Severity::Info, crate::tr("tagt.given", &[("n", &n.to_string())]))),
@@ -259,6 +355,32 @@ pub fn show(ctx: &egui::Context, ed: &mut Editor) {
     }
 }
 
+/// Keep editing, Save or Discard, as for an edited family.
+fn question(ctx: &egui::Context, dlg: &Dlg, types: &[TagType]) -> Option<Choice> {
+    let mut pick = None;
+    let m = kit::modal_dialog("tag_types.ask", ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
+        let name = dlg.draft.as_ref().map(|d| d.name.trim()).filter(|n| !n.is_empty());
+        kit::modal_title(ui, name.map_or_else(|| t("tagt.title"), str::to_string));
+        let th = ddc_ui::theme::of(ui.ctx());
+        ui.label(egui::RichText::new(t("ai.status.tip.unsaved")).color(th.c("text.secondary")));
+        let why = dlg.blocked(types).map(t);
+        kit::dialog_footer(ui, |ui| {
+            if kit::primary_action(ui, t("profile_sketch.ask.keep"), None) {
+                pick = Some(Choice::Keep);
+            }
+            if kit::primary_click(ui, t("dlg.save"), why.as_deref()) {
+                pick = Some(Choice::Save);
+            }
+            if kit::confirm_danger_button(ui, t("profile_sketch.ask.discard_changes"), true).clicked() {
+                pick = Some(Choice::Discard);
+            }
+        });
+    });
+    // Esc or a click beside it keeps editing
+    pick.or_else(|| m.should_close().then_some(Choice::Keep))
+}
+
 fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Option<Act> {
     let th = ddc_ui::theme::of(ui.ctx());
     let th = &*th;
@@ -268,9 +390,7 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
         let cats: Vec<String> = TagCat::ALL.iter().map(|c| t(super::tags::cat_key(*c))).collect();
         let mut at = TagCat::ALL.iter().position(|c| *c == dlg.cat).unwrap_or(0);
         if pick(ui, th, "tagt.cat", &mut at, &cats, PICK_W) && TagCat::ALL[at] != dlg.cat {
-            dlg.cat = TagCat::ALL[at];
-            dlg.ids.clear();
-            dlg.choose(None);
+            act = Some(Act::Leave(Next::Cat(TagCat::ALL[at])));
         }
         caption(ui, th, &t("tagt.type"));
         let mine: Vec<&TagType> = types.iter().filter(|t| t.cat == dlg.cat).collect();
@@ -285,13 +405,13 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
             }
         };
         if pick(ui, th, "tagt.type", &mut at, &names, PICK_W) && at <= mine.len() {
-            dlg.choose(at.checked_sub(1).map(|i| mine[i].clone()));
+            act = Some(Act::Leave(Next::Type(at.checked_sub(1).map(|i| mine[i].id))));
         }
         if Button::secondary(&t("wall_type.swap.to")).show(ui, th).clicked() {
-            dlg.start(types, false);
+            act = Some(Act::Leave(Next::New(false)));
         }
         if dlg.draft.is_some() && Button::quiet(&t("drafting_view.duplicate")).show(ui, th).clicked() {
-            dlg.start(types, true);
+            act = Some(Act::Leave(Next::New(true)));
         }
     });
     if let Some(d) = &mut dlg.draft {
