@@ -95,16 +95,39 @@ CMP_EDIT=many; export CMP_EDIT
 run base edit "$W/edited.ddc"
 echo "edit $secs $rss" | tee -a mem_compare.txt
 for step in perf-export patch save; do one $step ifc "base fix"; compare $step; done
-# how save-into-source of one moved wall grows now, and where its time goes
+# the two sides over one model: $1 = label, $2 = step, $3 = extension; the model is $DIR/edited.run.ddc
+both() {
+  local side t0=
+  for side in base fix; do
+    run $side $2 "$DIR/$side.$2.$3"
+    echo "$1 $2 $side $secs $rss" | tee -a mem_compare.txt
+    grep -o 'CMP [^s].*' "$W/out" | tee -a mem_compare.txt || true
+    if [ $side = base ]; then t0=$secs; fi
+  done
+  if cmp -s <(grep -v '^FILE_NAME' "$DIR/base.$2.$3") <(grep -v '^FILE_NAME' "$DIR/fix.$2.$3"); then
+    echo "$1 $2: OK, $(wc -l < "$DIR/fix.$2.$3") lines equal, secs $t0 -> $secs" | tee -a mem_compare.txt
+  else
+    echo "$1 $2: FAILED, outputs differ" | tee -a mem_compare.txt; failed=1
+  fi
+}
+# buildings with courtyards and rings inside rooms: the same rooms, areas, holes and export bytes
+for project in office apartment_section school_campus islands; do
+  export CMP_PROJECT=$project
+  DIR=$W/p_$project; mkdir -p "$DIR"
+  (run fix build "$DIR/edited.run.ddc") || { echo "$project: FAILED to build" | tee -a mem_compare.txt; failed=1; continue; }
+  both $project rooms txt
+  both $project perf-export ifc
+done
+# separate walls at three sizes: rooms, plain export and save-into-source of one moved wall
 for count in 25000 50000 100000; do
   export CMP_N=$count
   DIR=$W/n$count; mkdir -p "$DIR"
   run fix gen "$W/unused"
   run fix import "$DIR/imported.ddc"
   cp "$DIR/imported.ddc" "$DIR/edited.run.ddc"
+  both n$count rooms txt
+  both n$count perf-export ifc
   CMP_EDIT=move run fix edit "$DIR/edited.run.ddc"
-  run fix perf-patch "$DIR/move.ifc"
-  echo "grow $count patch-move $secs $rss" | tee -a mem_compare.txt
-  grep -o 'CMP .*' "$W/out" | tee -a mem_compare.txt || true
+  both n$count perf-patch ifc
 done
 exit $failed

@@ -7,6 +7,7 @@ use std::fmt::Write as _;
 use std::path::PathBuf;
 use std::time::Instant;
 
+use ddc_gen::project::{build_project, parse_spec};
 use ddc_io::bridge::{self, RunOptions};
 use ddc_io::ifc::patch::{base_rebase, check_patched, current_hash, patch_file};
 use ddc_io::ifc::{import_ifc_file, import_ifc_path_as, plan_file, StepFile};
@@ -273,6 +274,27 @@ fn cmp_step() {
             let frames = bridge::collect(SAMPLE.as_ref(), &input, &o, &mut |_| {}).unwrap();
             bridge::import_frames(&mut m, &input, frames).unwrap();
         }
+        "build" => build(&mut fresh(&out), &var("CMP_PROJECT")),
+        // the rooms of every level, every bit of every number
+        "rooms" => {
+            let m = Model::open(dir.join("edited.run.ddc").to_str().unwrap()).unwrap();
+            let levels: Vec<i64> = m.level_list().unwrap().iter().map(|l| l.0).collect();
+            t = Instant::now();
+            let all = m.wall_regions_many(&levels).unwrap();
+            println!("CMP arranged secs={:.3}", t.elapsed().as_secs_f64());
+            let (mut text, mut rooms, mut holes, mut area) = (String::new(), 0, 0, 0.0);
+            for (level, regions) in levels.iter().zip(&all) {
+                for r in regions {
+                    rooms += 1;
+                    holes += r.holes.len();
+                    area += r.area;
+                    let (o, h) = (&r.outer, &r.holes);
+                    writeln!(text, "{level} {:?} {:?} {o:?} {h:?}", r.area, r.perimeter).unwrap();
+                }
+            }
+            println!("CMP rooms={rooms} holes={holes} area={area:.2}");
+            std::fs::write(&out, text).unwrap();
+        }
         "edit" => {
             let mode = var("CMP_EDIT");
             edit(&mut Model::open(out.to_str().unwrap()).unwrap(), &mode)
@@ -299,13 +321,14 @@ fn cmp_step() {
         }
         "perf-export" | "perf-patch" => {
             let m = Model::open(dir.join("edited.run.ddc").to_str().unwrap()).unwrap();
-            let key = m.sources().unwrap().remove(0).source;
+            // a project drawn here has no source file, and only the patch needs one
+            let key = m.sources().unwrap().into_iter().next().map(|s| s.source);
             t = Instant::now();
             let ((), phases) = ddc_model::perf::scoped(|| {
                 if step == "perf-export" {
                     ddc_io::ifc::export_ifc_file(&m, &out, "cmp.ifc", None).unwrap();
                 } else {
-                    patch_file(&m, &key, &src, &out, None).unwrap();
+                    patch_file(&m, &key.unwrap(), &src, &out, None).unwrap();
                 }
             });
             for p in phases.iter().filter(|p| p.ms > 100.0) {
@@ -315,4 +338,70 @@ fn cmp_step() {
         other => panic!("{other}"),
     }
     println!("CMP step={step} secs={:.3}", t.elapsed().as_secs_f64());
+}
+
+/// A generated building with a courtyard, or `islands`: a grid of connected walls with a closed
+/// ring standing in every second cell and another ring inside every fourth.
+fn build(m: &mut Model, project: &str) {
+    type Axis = ((f64, f64), (f64, f64), f64);
+    let storeys: Vec<Vec<Axis>> = if project == "islands" {
+        let (k, c) = (40, |i: usize| 8.0 * i as f64);
+        let mut w: Vec<Axis> = vec![];
+        for i in 0..k {
+            for j in 0..=k {
+                w.push(((c(i), c(j)), (c(i + 1), c(j)), 0.0));
+                w.push(((c(j), c(i)), (c(j), c(i + 1)), 0.0));
+            }
+        }
+        let mut ring = |x: f64, y: f64, r: f64| {
+            let p = [
+                (x - r, y - r),
+                (x + r, y - r),
+                (x + r, y + r),
+                (x - r, y + r),
+            ];
+            w.extend((0..4).map(|i| (p[i], p[(i + 1) % 4], 0.0)));
+        };
+        for i in 0..k {
+            for j in 0..k {
+                if (i + j) % 2 == 0 {
+                    ring(c(i) + 4.0, c(j) + 4.0, 2.5);
+                }
+                if i % 2 == 0 && j % 2 == 0 {
+                    ring(c(i) + 4.0, c(j) + 4.0, 1.0);
+                }
+            }
+        }
+        vec![w]
+    } else {
+        let brief = serde_json::json!({"typology": project, "floors": 6,
+            "design": {"massing": "courtyard"}});
+        let p = build_project(&parse_spec(&brief).unwrap()).unwrap();
+        p.storeys
+            .iter()
+            .map(|s| s.layout.walls.iter().map(|w| (w.a, w.b, w.bulge)).collect())
+            .collect()
+    };
+    let layer = LayerSpec {
+        material: "Brick".into(),
+        thickness: 0.2,
+    };
+    let wall_type = m.add_wall_type("W", &[layer]).unwrap();
+    for (i, walls) in storeys.iter().enumerate() {
+        let level = m.add_level(&format!("Storey {i}"), 3.2 * i as f64).unwrap();
+        let specs: Vec<WallSpec> = walls
+            .iter()
+            .map(|&(a, b, _)| WallSpec {
+                a,
+                b,
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type,
+                offset0: None,
+            })
+            .collect();
+        let bulges: Vec<f64> = walls.iter().map(|w| w.2).collect();
+        m.add_arc_walls(&specs, &bulges).unwrap();
+    }
 }
