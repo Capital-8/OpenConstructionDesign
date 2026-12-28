@@ -200,6 +200,8 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::erp_revisions::register,
     #[cfg(feature = "link")]
     crate::erp_progress::register,
+    #[cfg(feature = "link")]
+    crate::erp_element::register,
     crate::update::register,
     crate::boundary_link_ui::register,
     crate::wall_pick::register,
@@ -470,6 +472,8 @@ pub struct EditorApp {
     /// Work status and cost from the ERP, a part of that page.
     #[cfg(feature = "link")]
     pub erp_progress: crate::erp_progress::State,
+    #[cfg(feature = "link")]
+    pub erp_element: crate::erp_element::State,
     /// ERP link: session, lock, "Publish to ERP" (feature `link`, off until the user turns it on).
     #[cfg(feature = "link")]
     pub erp: crate::link::panel::State,
@@ -648,6 +652,8 @@ impl EditorApp {
             erp_revs: Default::default(),
             #[cfg(feature = "link")]
             erp_progress: Default::default(),
+            #[cfg(feature = "link")]
+            erp_element: Default::default(),
             #[cfg(feature = "link")]
             erp: Default::default(),
             // the first scene was built before providers were registered: the frame will rebuild it
@@ -1550,6 +1556,8 @@ impl EditorApp {
         crate::erp_revisions::frame(self, ctx);
         #[cfg(feature = "link")]
         crate::erp_progress::frame(self, ctx);
+        #[cfg(feature = "link")]
+        crate::erp_element::frame(self, ctx);
         crate::erp_panel::frame(self, ctx);
         crate::erp_tab::frame(self, ctx);
         self.status_to_toast();

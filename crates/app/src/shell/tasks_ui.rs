@@ -177,6 +177,11 @@ pub const SOURCES: &[Source] = &[
         view: crate::erp_progress::view,
         cancel: crate::erp_progress::cancel,
     },
+    #[cfg(feature = "link")]
+    Source {
+        view: crate::erp_element::view,
+        cancel: crate::erp_element::cancel,
+    },
     Source {
         view: crate::erp_panel::view,
         cancel: crate::erp_panel::cancel,
