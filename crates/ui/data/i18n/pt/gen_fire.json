@@ -8,7 +8,7 @@
  "gen.rule.egress.occ_retail.title": "Área por ocupante: área de vendas",
  "gen.rule.egress.occ_retail.desc": "Área de piso por pessoa numa área de vendas.",
  "gen.rule.egress.occ_residential.title": "Área por ocupante: habitação",
- "gen.rule.egress.occ_residential.desc": "Área de piso por pessoa em todas os compartimentos de uma habitação.",
+ "gen.rule.egress.occ_residential.desc": "Área de piso por pessoa em todos os compartimentos de uma habitação.",
  "gen.rule.egress.occ_ward.title": "Área por ocupante: enfermaria",
  "gen.rule.egress.occ_ward.desc": "Área de piso por pessoa em enfermarias hospitalares.",
  "gen.rule.egress.occ_industrial.title": "Área por ocupante: oficina",

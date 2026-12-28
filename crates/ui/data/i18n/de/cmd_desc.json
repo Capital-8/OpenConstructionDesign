@@ -228,7 +228,7 @@
  "cmd.mass.curtain_by_face.desc": "Erstellt eine Vorhangfassade auf der gewählten Massenfläche. Eine Fläche anklicken.",
  "cmd.mass.slab_by_face.desc": "Erstellt eine Decke auf der gewählten Massenfläche. Eine Fläche anklicken.",
  "cmd.mass.roof_by_face.desc": "Erstellt ein Dach auf der gewählten Massenfläche. Eine Fläche anklicken.",
- "cmd.mass.floors.desc": "Erstellt Geschosse auf Geschosse innerhalb einer Masse. Eine Masse und die Geschosse wählen.",
+ "cmd.mass.floors.desc": "Erstellt Geschossdecken in den Geschossen innerhalb einer Masse. Eine Masse und die Geschosse wählen.",
  "cmd.view.sheet_set.desc": "Fasst Blätter zu einem Satz für Druck und Export zusammen. Die Blätter wählen.",
  "cmd.view.sheets_for_levels.desc": "Erstellt Blätter mit Grundrissen für mehrere Geschosse auf einmal. Geschosse wählen und bestätigen.",
  "cmd.view.print_sheets.desc": "Speichert Blätter als PDF- oder SVG-Dateien. Die Blätter und das Papierformat wählen.",

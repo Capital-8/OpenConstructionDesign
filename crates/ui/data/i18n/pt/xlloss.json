@@ -13,7 +13,7 @@
  "xl.msg.pivot_tables_on_sheet_x": "tabelas dinâmicas na folha '{}'",
  "xl.msg.named_ranges_of_the_workbook": "intervalos nomeados da pasta de trabalho",
  "xl.msg.macros_of_the_workbook": "macros da pasta de trabalho",
- "xl.msg.the_whole_workbook_it_was_not_made_by_this_app": "a pasta de trabalho inteira: não foi criada por este aplicação, as folhas dela seriam substituídas",
+ "xl.msg.the_whole_workbook_it_was_not_made_by_this_app": "a pasta de trabalho inteira: não foi criada por esta aplicação, as folhas dela seriam substituídas",
  "xl.msg.x_cells_of_column_x_on_sheet_x": "{} células da coluna '{}' na folha '{}'",
  "xl.msg.x_cells_without_a_column_header_on_sheet_x": "{} células sem cabeçalho de coluna na folha '{}'",
  "xl.msg.x_rows_without_an_id_on_sheet_x": "{} linhas sem id na folha '{}'",
