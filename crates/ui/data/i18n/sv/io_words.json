@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} element: längder omräknade från tum till meter",
  "io.w.ifcImpFeet": "{n} element: längder omräknade från fot till meter",
  "io.w.ifcImpByHeight": "{n} {class}: finns inte i något våningsplan i filen, placerade på ett våningsplan efter höjd",
+ "io.w.ifcImpClassesLeft": "IFC-klasser som valts i filen togs inte över, projektet har komponenter eller ett eget val: {list}",
  "io.w.ifcImpPhaseLine": "{n} element: {how}",
  "io.w.ifcImpOpenJoints": "{n} platser: rör- eller kanalsträckor möts utan rördel i filen, behållna som separata sträckor med en öppen fog och utan tillagd böj (för att koppla ihop två, rensa deras egenskap {property})",
  "io.w.ifcImpStatusIn": "status {status} i filen",

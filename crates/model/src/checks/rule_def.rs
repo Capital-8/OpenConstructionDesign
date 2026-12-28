@@ -428,7 +428,7 @@ pub(super) fn range_fix(
             opening_width_fix(m, id, to)
         }
         Source::Project(d, held) if !held.formula => match d.spec.ptype {
-            ParamType::Number | ParamType::Length | ParamType::Area | ParamType::Volume => {
+            ParamType::Number | ParamType::Length | ParamType::Area | ParamType::Volume | ParamType::Angle => {
                 value_edit(d, cat, m, id, PVal::Num(to))
             }
             _ => Ok(Fix::None),

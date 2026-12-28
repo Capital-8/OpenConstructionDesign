@@ -12,6 +12,7 @@
  "params_ext.read_only": "با فرمول محاسبه می‌شود و قابل تایپ نیست: {name}",
  "params_ext.err_unknown": "چنین پارامتری وجود ندارد: {name}",
  "params_ext.err_text": "متن دارد، نه عدد: {name}",
+ "params_ext.err_twice": "«{a}» و «{b}» در فرمول یکسان خوانده می‌شوند. نام یکی را تغییر دهید.",
  "params_ext.err_instance": "برای هر عنصر متفاوت است و پارامتر نوع نمی‌تواند آن را بخواند: {name}",
  "params_ext.err_cycle": "فرمول در حلقه می‌افتد: {names}",
  "params_ext.err_result": "نتیجه {got} است، پارامتر به {want} نیاز دارد",

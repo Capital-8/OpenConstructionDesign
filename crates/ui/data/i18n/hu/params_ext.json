@@ -12,6 +12,7 @@
  "params_ext.read_only": "Képlet számítja, nem írható be: {name}",
  "params_ext.err_unknown": "Nincs ilyen paraméter: {name}",
  "params_ext.err_text": "Szöveget tartalmaz, nem számot: {name}",
+ "params_ext.err_twice": "A képletben „{a}” és „{b}” ugyanúgy olvasódik. Nevezze át az egyiket.",
  "params_ext.err_instance": "Elemenként eltér, típusparaméter nem olvashatja: {name}",
  "params_ext.err_cycle": "A képlet körbe ér: {names}",
  "params_ext.err_result": "Az eredmény {got}, a paraméterhez {want} kell",

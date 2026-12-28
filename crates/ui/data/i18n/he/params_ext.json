@@ -12,6 +12,7 @@
  "params_ext.read_only": "מחושב בנוסחה, לא ניתן להקליד: {name}",
  "params_ext.err_unknown": "אין פרמטר כזה: {name}",
  "params_ext.err_text": "מכיל טקסט ולא מספר: {name}",
+ "params_ext.err_twice": "\"{a}\" ו-\"{b}\" נקראים אותו דבר בנוסחה. שנו את השם של אחד מהם.",
  "params_ext.err_instance": "שונה בכל רכיב, פרמטר של סוג אינו יכול לקרוא אותו: {name}",
  "params_ext.err_cycle": "הנוסחה מעגלית: {names}",
  "params_ext.err_result": "התוצאה היא {got}, הפרמטר דורש {want}",

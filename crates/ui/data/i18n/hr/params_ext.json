@@ -12,6 +12,7 @@
  "params_ext.read_only": "Računa se formulom, ne može se upisati: {name}",
  "params_ext.err_unknown": "Nema takvog parametra: {name}",
  "params_ext.err_text": "Sadrži tekst, a ne broj: {name}",
+ "params_ext.err_twice": "„{a}“ i „{b}“ čitaju se jednako u formuli. Preimenujte jedan od njih.",
  "params_ext.err_instance": "Razlikuje se po elementu, parametar tipa ga ne može čitati: {name}",
  "params_ext.err_cycle": "Formula se vrti u krug: {names}",
  "params_ext.err_result": "Rezultat je {got}, a parametar traži {want}",

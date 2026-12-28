@@ -7,7 +7,7 @@ use super::{form_row, goes_to, plural, shown, type_name, yn_commit, yn_index};
 use crate::editor::Editor;
 use crate::units::Units;
 use ddc_geom::component::expr::{self, Code, Dim};
-use ddc_model::{FormulaFault, ParamDef, ParamExt, ParamSpec, ParamType};
+use ddc_model::{FormulaFault, PVal, ParamDef, ParamExt, ParamSpec, ParamType};
 use ddc_ui::theme::Role;
 use ddc_ui::widgets::{self, TextField};
 use ddc_ui::Theme;
@@ -19,6 +19,8 @@ pub(super) struct Draft {
     pub formula: String,
     pub default: String,
     pub tooltip: String,
+    /// The stored default and its text: a text left alone keeps the exact value.
+    kept: Option<(ParamType, String, PVal)>,
     /// Property set as typed; None: not touched, the one of the group.
     pub pset: Option<String>,
 }
@@ -30,7 +32,8 @@ impl Draft {
             ParamType::YesNo => yn_commit(yn_index(&x.default)).to_string(),
             t => shown(&x.default, t, ed.tool.units, ru),
         };
-        Draft { formula: x.formula.unwrap_or_default(), default, tooltip: x.tooltip, pset: None }
+        let kept = x.default.clone().map(|v| (d.spec.ptype, default.clone(), v));
+        Draft { kept, formula: x.formula.unwrap_or_default(), default, tooltip: x.tooltip, pset: None }
     }
 
     fn formula(&self, t: ParamType) -> Option<&str> {
@@ -49,8 +52,11 @@ impl Draft {
             };
         }
         let text = self.default.trim();
+        let same = self.kept.as_ref().filter(|k| k.0 == s.ptype && k.1 == self.default);
         let default = if text.is_empty() {
             None
+        } else if let Some(k) = same {
+            Some(k.2.clone())
         } else {
             let mark = crate::units::ui_decimal_mark();
             let v = crate::schedule::extra::typed_value(s.ptype, text, ed.tool.units, mark);
@@ -178,6 +184,7 @@ pub(crate) fn fault_text(fault: &FormulaFault, ru: bool) -> String {
         F::NoFormulaType(_) => fault.to_string(),
         F::NoTables(f) => crate::tr("sch.f.no_function", &[("f", f)]),
         F::Unknown(n) => tr("params_ext.err_unknown", &[("name", n)]),
+        F::Ambiguous(a, b) => tr("params_ext.err_twice", &[("a", a), ("b", b)]),
         F::NotNumber(n) => tr("params_ext.err_text", &[("name", n)]),
         F::TypeReadsInstance(n) => tr("params_ext.err_instance", &[("name", n)]),
         F::Cycle(n) => tr("params_ext.err_cycle", &[("names", &n.join(" > "))]),

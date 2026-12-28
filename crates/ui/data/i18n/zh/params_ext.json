@@ -12,6 +12,7 @@
  "params_ext.read_only": "由公式计算,无法输入:{name}",
  "params_ext.err_unknown": "没有此参数:{name}",
  "params_ext.err_text": "内容是文本,不是数字:{name}",
+ "params_ext.err_twice": "\"{a}\" 和 \"{b}\" 在公式中读法相同。请重命名其中一个。",
  "params_ext.err_instance": "因构件而异,类型参数无法读取:{name}",
  "params_ext.err_cycle": "公式循环引用:{names}",
  "params_ext.err_result": "结果为{got},参数需要{want}",

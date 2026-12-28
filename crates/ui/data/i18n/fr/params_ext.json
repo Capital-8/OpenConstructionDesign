@@ -12,6 +12,7 @@
  "params_ext.read_only": "Calculé par une formule, saisie impossible : {name}",
  "params_ext.err_unknown": "Paramètre inexistant : {name}",
  "params_ext.err_text": "Contient du texte, pas un nombre : {name}",
+ "params_ext.err_twice": "« {a} » et « {b} » se lisent de la même façon dans une formule. Renommez l'un des deux.",
  "params_ext.err_instance": "Varie selon l’élément, un paramètre de type ne peut pas le lire : {name}",
  "params_ext.err_cycle": "La formule tourne en rond : {names}",
  "params_ext.err_result": "Le résultat est {got}, le paramètre attend {want}",

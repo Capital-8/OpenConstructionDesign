@@ -12,6 +12,7 @@
  "params_ext.read_only": "Formula bilan hisoblanadi, kiritib bo‘lmaydi: {name}",
  "params_ext.err_unknown": "Bunday parametr yo‘q: {name}",
  "params_ext.err_text": "Son emas, matn bor: {name}",
+ "params_ext.err_twice": "\"{a}\" va \"{b}\" formulada bir xil o'qiladi. Birining nomini o'zgartiring.",
  "params_ext.err_instance": "Har bir elementda har xil, tip parametri uni o‘qiy olmaydi: {name}",
  "params_ext.err_cycle": "Formula aylanaga tushib qoldi: {names}",
  "params_ext.err_result": "Natija {got}, parametrga {want} kerak",

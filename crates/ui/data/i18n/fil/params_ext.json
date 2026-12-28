@@ -12,6 +12,7 @@
  "params_ext.read_only": "Kinakalkula ng pormula, hindi mata-type: {name}",
  "params_ext.err_unknown": "Walang ganitong parameter: {name}",
  "params_ext.err_text": "May teksto, hindi numero: {name}",
+ "params_ext.err_twice": "Pareho ang basa sa \"{a}\" at \"{b}\" sa pormula. Palitan ang pangalan ng isa.",
  "params_ext.err_instance": "Iba-iba bawat elemento, hindi ito mababasa ng parameter ng uri: {name}",
  "params_ext.err_cycle": "Paikot ang pormula: {names}",
  "params_ext.err_result": "Ang resulta ay {got}, kailangan ng parameter ang {want}",

@@ -12,6 +12,7 @@
  "params_ext.read_only": "Изчислява се по формула и не може да се въвежда: {name}",
  "params_ext.err_unknown": "Няма такъв параметър: {name}",
  "params_ext.err_text": "Съдържа текст, а не число: {name}",
+ "params_ext.err_twice": "„{a}“ и „{b}“ се четат еднакво във формула. Преименувайте едното.",
  "params_ext.err_instance": "Различен е за всеки елемент, параметър на типа не може да го чете: {name}",
  "params_ext.err_cycle": "Формулата се затваря в кръг: {names}",
  "params_ext.err_result": "Резултатът е {got}, а параметърът изисква {want}",

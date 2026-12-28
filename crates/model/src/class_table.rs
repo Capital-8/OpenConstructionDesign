@@ -76,17 +76,32 @@ fn held(db: &Connection, key: &str) -> Result<Option<Value>, Error> {
     Ok(db.query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0)).optional()?)
 }
 
-/// Classes a file was written with, for the categories this model has no choice for.
-pub fn adopt_classes(db: &Connection, snaps: &mut Snapshots, table: &ClassTable) -> Result<(), Error> {
+/// Takes the classes a file was written with into a model without components, before the file's own
+/// are written; returns those not taken. The choice holds for the whole project, so an import
+/// never changes the class of components that are already here.
+pub fn adopt_classes(db: &Connection, snaps: &mut Snapshots, table: &ClassTable) -> Result<ClassTable, Error> {
+    let mut left = ClassTable::new();
+    if table.is_empty() {
+        return Ok(left);
+    }
+    let filled: bool = db.query_row("SELECT EXISTS(SELECT 1 FROM comp)", [], |r| r.get(0))?;
     for (cat, class) in table {
         let key = format!("{KEY}{cat}");
-        if check(cat, class).is_err() || held(db, &key)?.is_some() {
+        if check(cat, class).is_err() {
             continue;
+        }
+        match held(db, &key)? {
+            Some(Value::Text(c)) if c == *class => continue,
+            None if !filled => {}
+            _ => {
+                left.insert(cat.clone(), class.clone());
+                continue;
+            }
         }
         snaps.meta(&key, None);
         db.execute("INSERT INTO meta(key, value) VALUES (?1,?2)", params![key, class])?;
     }
-    Ok(())
+    Ok(left)
 }
 
 impl Model {

@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} 個の要素: 長さをインチからメートルに変換しました",
  "io.w.ifcImpFeet": "{n} 個の要素: 長さをフィートからメートルに変換しました",
  "io.w.ifcImpByHeight": "{n} 個の {class}: ファイルのどの階にも属していないため、高さに基づいて階に配置しました",
+ "io.w.ifcImpClassesLeft": "ファイルで選ばれた IFC クラスは取り込まれませんでした。このプロジェクトには部品または独自の選択があります: {list}",
  "io.w.ifcImpPhaseLine": "{n} 個の要素: {how}",
  "io.w.ifcImpOpenJoints": "{n} 箇所: ファイル内で継手なしに配管またはダクトの経路が接しているため、エルボを追加せず開いた接合部を持つ別々の経路のままにしました（2 本を接続するには、それらの {property} プロパティを消去してください）",
  "io.w.ifcImpStatusIn": "ファイル内のステータスは {status}",

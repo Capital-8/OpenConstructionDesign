@@ -12,6 +12,7 @@
  "params_ext.read_only": "Lasketaan kaavalla, ei voi kirjoittaa: {name}",
  "params_ext.err_unknown": "Parametria ei ole: {name}",
  "params_ext.err_text": "Sisältää tekstiä, ei lukua: {name}",
+ "params_ext.err_twice": "\"{a}\" ja \"{b}\" luetaan kaavassa samoin. Nimeä toinen uudelleen.",
  "params_ext.err_instance": "Vaihtelee elementeittäin, tyyppiparametri ei voi lukea sitä: {name}",
  "params_ext.err_cycle": "Kaava kiertää kehää: {names}",
  "params_ext.err_result": "Tulos on {got}, parametri vaatii {want}",

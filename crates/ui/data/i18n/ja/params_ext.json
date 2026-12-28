@@ -12,6 +12,7 @@
  "params_ext.read_only": "数式で計算されるため入力できません: {name}",
  "params_ext.err_unknown": "パラメータがありません: {name}",
  "params_ext.err_text": "数値ではなく文字列です: {name}",
+ "params_ext.err_twice": "「{a}」と「{b}」は数式内で同じ名前として読まれます。どちらかの名前を変更してください。",
  "params_ext.err_instance": "要素ごとに異なるため、タイプパラメータからは読めません: {name}",
  "params_ext.err_cycle": "数式が循環しています: {names}",
  "params_ext.err_result": "結果は{got}ですが、パラメータには{want}が必要です",

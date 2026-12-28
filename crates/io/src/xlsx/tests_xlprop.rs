@@ -250,11 +250,11 @@ fn ptype_of(p: &ParamGen) -> ParamType {
 
 fn pval(t: ParamType, v: u32) -> PVal {
     match t {
-        ParamType::Text => PVal::Text(text_of(v)),
+        ParamType::Text | ParamType::Material | ParamType::Reference => PVal::Text(text_of(v)),
         ParamType::Int => PVal::Int(i64::from(v % 1000)),
         ParamType::Number => PVal::Num(f64::from(v % 10_000) / 10.0),
         ParamType::Length => PVal::Num(f64::from(v % 5000) / 1000.0),
-        ParamType::Area | ParamType::Volume => PVal::Num(f64::from(v % 500) / 10.0),
+        ParamType::Area | ParamType::Volume | ParamType::Angle => PVal::Num(f64::from(v % 500) / 10.0),
         ParamType::YesNo => PVal::Bool(v % 2 == 0),
     }
 }
@@ -605,11 +605,11 @@ fn class(c: &Case, sh: &str, h: &str, book: &Book, plain: &Book) -> Class {
         .find(|(k, _)| h.starts_with(&format!("P{k}_")));
     if let Some((_, p)) = param {
         return match ptype_of(p) {
-            ParamType::Text => Class::Text,
+            ParamType::Text | ParamType::Material | ParamType::Reference => Class::Text,
             ParamType::Int => Class::Int,
             ParamType::YesNo => Class::Flag,
             ParamType::Length => Class::Len,
-            ParamType::Number | ParamType::Area | ParamType::Volume => Class::Num,
+            ParamType::Number | ParamType::Area | ParamType::Volume | ParamType::Angle => Class::Num,
         };
     }
     fn pick(v: &[&str]) -> Class {

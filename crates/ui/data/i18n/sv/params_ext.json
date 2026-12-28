@@ -12,6 +12,7 @@
  "params_ext.read_only": "Beräknas med en formel och kan inte skrivas in: {name}",
  "params_ext.err_unknown": "Parametern finns inte: {name}",
  "params_ext.err_text": "Innehåller text, inte ett tal: {name}",
+ "params_ext.err_twice": "\"{a}\" och \"{b}\" läses likadant i en formel. Byt namn på en av dem.",
  "params_ext.err_instance": "Skiljer sig per element, en typparameter kan inte läsa den: {name}",
  "params_ext.err_cycle": "Formeln går i cirkel: {names}",
  "params_ext.err_result": "Resultatet är {got}, parametern kräver {want}",

@@ -142,6 +142,8 @@ pub struct ImportReport {
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
+    /// IFC classes of component categories the file chose and this project did not take.
+    pub classes_left: ddc_model::ClassTable,
     /// "how the phase was chosen" → count of elements.
     pub phases: BTreeMap<String, usize>,
     /// Class → products the file places in no storey, put on one by their height.
@@ -187,6 +189,10 @@ impl ImportReport {
         }
         for (how, n) in &self.phases {
             v.push(crate::words::said("io.w.ifcImpPhaseLine", &[("n", &n.to_string()), ("how", how)]));
+        }
+        if !self.classes_left.is_empty() {
+            let list: Vec<String> = self.classes_left.iter().map(|(c, i)| format!("{c}: {i}")).collect();
+            v.push(crate::words::said("io.w.ifcImpClassesLeft", &[("list", &list.join(", "))]));
         }
         if self.open_joints > 0 {
             v.push(crate::words::said(

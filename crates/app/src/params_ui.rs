@@ -1092,6 +1092,24 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_default_left_alone_keeps_its_exact_value_in_every_unit() {
+        let mut e = Editor::new_in_memory().unwrap();
+        e.tool.units = crate::units::Units::Imperial;
+        let mut s = blank();
+        s.name = "Gap".into();
+        s.ptype = ParamType::Length;
+        let v = Some(ddc_model::PVal::Num(0.123_456_789));
+        let x = ddc_model::ParamExt { default: v.clone(), ..Default::default() };
+        let id = e.model.save_param(None, &s, &x).unwrap();
+        let d = e.model.param_by_name("Gap").unwrap().unwrap();
+        let mut draft = ext::Draft::of(&e, &d, false);
+        draft.tooltip = "note".into();
+        assert_eq!(draft.read(&e, Some(id), &d.spec, false).unwrap().default, v);
+        draft.default = String::new();
+        assert_eq!(draft.read(&e, Some(id), &d.spec, false).unwrap().default, None);
+    }
+
+    #[test]
     fn save_is_blocked_without_name_and_says_why() {
         let mut s = blank();
         for ru in [false, true] {

@@ -12,6 +12,7 @@
  "params_ext.read_only": "Calculado por uma fórmula, não pode ser escrito: {name}",
  "params_ext.err_unknown": "Parâmetro inexistente: {name}",
  "params_ext.err_text": "Contém texto, não um número: {name}",
+ "params_ext.err_twice": "\"{a}\" e \"{b}\" são lidos da mesma forma numa fórmula. Mude o nome de um deles.",
  "params_ext.err_instance": "Varia por elemento, um parâmetro de tipo não o pode ler: {name}",
  "params_ext.err_cycle": "A fórmula é circular: {names}",
  "params_ext.err_result": "O resultado é {got}, o parâmetro precisa de {want}",

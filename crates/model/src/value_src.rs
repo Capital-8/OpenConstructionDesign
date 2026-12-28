@@ -428,8 +428,9 @@ impl Model {
             [],
             |r| r.get(0),
         )?;
+        let vals = crate::params::val_table(&self.db, d.id)?;
         let sql = format!(
-            "SELECT t.id FROM {table} t LEFT JOIN pparam_val v ON v.param=?1 AND v.kind=?2 \
+            "SELECT t.id FROM {table} t LEFT JOIN {vals} v ON v.param=?1 AND v.kind=?2 \
              AND v.ref={reference} WHERE (v.value IS NULL OR v.value=''){filter} ORDER BY t.id"
         );
         let mut st = self.db.prepare(&sql)?;

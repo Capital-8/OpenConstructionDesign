@@ -12,6 +12,7 @@
  "params_ext.read_only": "Dihitung dengan rumus, tidak dapat diketik: {name}",
  "params_ext.err_unknown": "Tidak ada parameter ini: {name}",
  "params_ext.err_text": "Berisi teks, bukan angka: {name}",
+ "params_ext.err_twice": "\"{a}\" dan \"{b}\" terbaca sama dalam rumus. Ganti nama salah satunya.",
  "params_ext.err_instance": "Berbeda tiap elemen, parameter tipe tidak dapat membacanya: {name}",
  "params_ext.err_cycle": "Rumus berputar: {names}",
  "params_ext.err_result": "Hasilnya {got}, parameter memerlukan {want}",

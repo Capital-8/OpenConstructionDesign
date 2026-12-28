@@ -12,6 +12,7 @@
  "params_ext.read_only": "Wird durch eine Formel berechnet, keine Eingabe möglich: {name}",
  "params_ext.err_unknown": "Parameter nicht vorhanden: {name}",
  "params_ext.err_text": "Enthält Text, keine Zahl: {name}",
+ "params_ext.err_twice": "„{a}“ und „{b}“ lesen sich in einer Formel gleich. Eines davon umbenennen.",
  "params_ext.err_instance": "Je Element verschieden, ein Typparameter kann ihn nicht lesen: {name}",
  "params_ext.err_cycle": "Die Formel läuft im Kreis: {names}",
  "params_ext.err_result": "Das Ergebnis ist {got}, der Parameter braucht {want}",

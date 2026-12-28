@@ -321,3 +321,35 @@ fn a_chosen_property_set_holds_for_the_whole_group_in_one_step() {
     assert!(f.m.save_param(Some(a), &grouped("A"), &to("DDC_Depth")).is_err(), "a set of the program");
     assert!(f.m.save_param(Some(a), &grouped("A"), &to(&"x".repeat(256))).is_err());
 }
+
+#[test]
+fn a_join_over_computed_values_is_indexed_by_element() {
+    let mut f = fx();
+    let x = ParamExt { default: Some(PVal::Num(1.0)), ..Default::default() };
+    let a = f.m.save_param(None, &spec("A", ParamType::Length), &x).unwrap();
+    let sql = format!(
+        "EXPLAIN QUERY PLAN SELECT t.id FROM wall t LEFT JOIN {} v ON v.param={a} AND v.kind='wall' AND v.ref=t.id WHERE v.value IS NULL",
+        val_table(&f.m.db, a).unwrap()
+    );
+    let mut st = f.m.db.prepare(&sql).unwrap();
+    let plan: Vec<String> = st.query_map([], |r| r.get(3)).unwrap().map(Result::unwrap).collect();
+    assert!(plan.iter().any(|l| l.starts_with("SEARCH v") && l.contains("ref=?")), "{plan:?}");
+}
+
+#[test]
+fn names_a_formula_cannot_tell_apart_are_refused_by_name() {
+    let mut f = fx();
+    let b = f.add("Door width", ParamType::Length);
+    let a = f.m.save_param(None, &spec("A", ParamType::Length), &formula("[Door width] * 2")).unwrap();
+    f.put(b, "wall", f.w[0], PVal::Num(1.0)).unwrap();
+    assert!((num(f.get(a)) - 2.0).abs() < 1e-9);
+    let twin = f.add("Door_width", ParamType::Length);
+    let two = FormulaFault::Ambiguous("Door width".into(), "Door_width".into());
+    let got = f.m.formula_check(Some(a), &spec("A", ParamType::Length), "Door_width * 3").unwrap();
+    assert!(matches!(&got, Err(FormulaFault::Ambiguous(..))), "{got:?} not {two}");
+    assert_eq!(f.get(a), None, "no value instead of a wrong one");
+    // the other one gets a new name: the formula still means the first
+    f.m.edit_param(twin, &spec("Leaf", ParamType::Length)).unwrap();
+    assert_eq!(f.m.param_ext(a).unwrap().formula.as_deref(), Some("[Door width] * 2"));
+    assert!((num(f.get(a)) - 2.0).abs() < 1e-9);
+}

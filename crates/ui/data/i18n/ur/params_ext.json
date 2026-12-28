@@ -12,6 +12,7 @@
  "params_ext.read_only": "فارمولے سے حساب ہوتا ہے، درج نہیں کیا جا سکتا: {name}",
  "params_ext.err_unknown": "ایسا کوئی پیرامیٹر نہیں: {name}",
  "params_ext.err_text": "اس میں متن ہے، عدد نہیں: {name}",
+ "params_ext.err_twice": "فارمولے میں \"{a}\" اور \"{b}\" ایک جیسے پڑھے جاتے ہیں۔ ایک کا نام بدلیں۔",
  "params_ext.err_instance": "ہر عنصر میں مختلف ہے، قسم کا پیرامیٹر اسے نہیں پڑھ سکتا: {name}",
  "params_ext.err_cycle": "فارمولا دائرے میں گھومتا ہے: {names}",
  "params_ext.err_result": "نتیجہ {got} ہے، پیرامیٹر کو {want} چاہیے",

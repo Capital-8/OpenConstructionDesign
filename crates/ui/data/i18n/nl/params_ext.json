@@ -12,6 +12,7 @@
  "params_ext.read_only": "Wordt met een formule berekend en kan niet worden getypt: {name}",
  "params_ext.err_unknown": "Parameter bestaat niet: {name}",
  "params_ext.err_text": "Bevat tekst, geen getal: {name}",
+ "params_ext.err_twice": "\"{a}\" en \"{b}\" lezen hetzelfde in een formule. Hernoem een van beide.",
  "params_ext.err_instance": "Verschilt per element, een typeparameter kan dit niet lezen: {name}",
  "params_ext.err_cycle": "De formule loopt in een kring: {names}",
  "params_ext.err_result": "Het resultaat is {got}, de parameter vraagt {want}",

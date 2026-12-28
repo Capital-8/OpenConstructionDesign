@@ -12,6 +12,7 @@
  "params_ext.read_only": "Se calculează cu o formulă, nu se poate introduce: {name}",
  "params_ext.err_unknown": "Nu există parametrul: {name}",
  "params_ext.err_text": "Conține text, nu un număr: {name}",
+ "params_ext.err_twice": "„{a}” și „{b}” se citesc la fel într-o formulă. Redenumiți unul dintre ele.",
  "params_ext.err_instance": "Diferă la fiecare element, un parametru de tip nu îl poate citi: {name}",
  "params_ext.err_cycle": "Formula se închide în cerc: {names}",
  "params_ext.err_result": "Rezultatul este {got}, parametrul cere {want}",

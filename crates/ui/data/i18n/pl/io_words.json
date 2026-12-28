@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementów: długości przeliczone z cali na metry",
  "io.w.ifcImpFeet": "{n} elementów: długości przeliczone ze stóp na metry",
  "io.w.ifcImpByHeight": "{n} {class}: nie należą do żadnej kondygnacji w pliku, przypisano do kondygnacji według wysokości",
+ "io.w.ifcImpClassesLeft": "Klasy IFC wybrane w pliku nie zostały przejęte, ten projekt ma komponenty lub własny wybór: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementów: {how}",
  "io.w.ifcImpOpenJoints": "{n} miejsc: odcinki rur lub kanałów stykają się w pliku bez kształtki, pozostawiono je jako osobne odcinki z otwartym połączeniem i bez dodanego kolanka (aby połączyć dwa, wyczyść ich właściwość {property})",
  "io.w.ifcImpStatusIn": "status {status} w pliku",

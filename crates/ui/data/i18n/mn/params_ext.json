@@ -12,6 +12,7 @@
  "params_ext.read_only": "Томьёогоор тооцдог тул оруулах боломжгүй: {name}",
  "params_ext.err_unknown": "Ийм параметр алга: {name}",
  "params_ext.err_text": "Тоо биш, текст агуулна: {name}",
+ "params_ext.err_twice": "«{a}» ба «{b}» томьёонд адилхан уншигдана. Нэгийнх нь нэрийг өөрчилнө үү.",
  "params_ext.err_instance": "Элемент бүрт өөр тул төрлийн параметр унших боломжгүй: {name}",
  "params_ext.err_cycle": "Томьёо тойрог үүсгэж байна: {names}",
  "params_ext.err_result": "Үр дүн нь {got}, параметрт {want} хэрэгтэй",

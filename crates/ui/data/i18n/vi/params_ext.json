@@ -12,6 +12,7 @@
  "params_ext.read_only": "Được tính bằng công thức, không thể nhập: {name}",
  "params_ext.err_unknown": "Không có tham số này: {name}",
  "params_ext.err_text": "Chứa văn bản, không phải số: {name}",
+ "params_ext.err_twice": "\"{a}\" và \"{b}\" được đọc giống nhau trong công thức. Hãy đổi tên một trong hai.",
  "params_ext.err_instance": "Khác nhau ở từng cấu kiện, tham số loại không đọc được: {name}",
  "params_ext.err_cycle": "Công thức bị vòng lặp: {names}",
  "params_ext.err_result": "Kết quả là {got}, tham số cần {want}",

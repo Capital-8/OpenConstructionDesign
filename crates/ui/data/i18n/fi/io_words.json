@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementtiä: pituudet muunnettu tuumista metreiksi",
  "io.w.ifcImpFeet": "{n} elementtiä: pituudet muunnettu jaloista metreiksi",
  "io.w.ifcImpByHeight": "{n} {class}: ei missään tiedoston kerroksessa, sijoitettu kerrokseen korkeuden perusteella",
+ "io.w.ifcImpClassesLeft": "Tiedostossa valittuja IFC-luokkia ei otettu käyttöön, projektissa on komponentteja tai oma valinta: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementtiä: {how}",
  "io.w.ifcImpOpenJoints": "{n} kohtaa: putki- tai kanavaosuudet kohtaavat tiedostossa ilman liitososaa, säilytetty erillisinä osuuksina avoimella liitoksella eikä kulmakappaletta lisätty (yhdistä kaksi tyhjentämällä niiden ominaisuus {property})",
  "io.w.ifcImpStatusIn": "tila {status} tiedostossa",

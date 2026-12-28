@@ -12,6 +12,7 @@
  "params_ext.read_only": "Obliczane formułą, nie można wpisać: {name}",
  "params_ext.err_unknown": "Nie ma takiego parametru: {name}",
  "params_ext.err_text": "Zawiera tekst, a nie liczbę: {name}",
+ "params_ext.err_twice": "„{a}” i „{b}” czytają się w formule tak samo. Zmień nazwę jednego z nich.",
  "params_ext.err_instance": "Różni się w każdym elemencie, parametr typu nie może go odczytać: {name}",
  "params_ext.err_cycle": "Formuła tworzy pętlę: {names}",
  "params_ext.err_result": "Wynik to {got}, a parametr wymaga {want}",

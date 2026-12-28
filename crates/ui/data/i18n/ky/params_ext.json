@@ -12,6 +12,7 @@
  "params_ext.read_only": "Формула менен эсептелет, киргизүүгө болбойт: {name}",
  "params_ext.err_unknown": "Мындай параметр жок: {name}",
  "params_ext.err_text": "Сан эмес, текст бар: {name}",
+ "params_ext.err_twice": "«{a}» жана «{b}» формулада бирдей окулат. Биринин атын өзгөртүңүз.",
  "params_ext.err_instance": "Ар бир элементте башка, тип параметри аны окуй албайт: {name}",
  "params_ext.err_cycle": "Формула тегеренип калды: {names}",
  "params_ext.err_result": "Натыйжа {got}, параметрге {want} керек",

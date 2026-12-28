@@ -12,6 +12,7 @@
  "params_ext.read_only": "Υπολογίζεται με τύπο, δεν πληκτρολογείται: {name}",
  "params_ext.err_unknown": "Δεν υπάρχει τέτοια παράμετρος: {name}",
  "params_ext.err_text": "Περιέχει κείμενο, όχι αριθμό: {name}",
+ "params_ext.err_twice": "Τα «{a}» και «{b}» διαβάζονται ίδια σε έναν τύπο. Μετονομάστε το ένα.",
  "params_ext.err_instance": "Διαφέρει ανά στοιχείο, μια παράμετρος τύπου δεν μπορεί να τη διαβάσει: {name}",
  "params_ext.err_cycle": "Ο τύπος κάνει κύκλο: {names}",
  "params_ext.err_result": "Το αποτέλεσμα είναι {got}, η παράμετρος χρειάζεται {want}",

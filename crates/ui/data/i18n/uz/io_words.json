@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} ta element: uzunliklar dyuymdan metrga o'girildi",
  "io.w.ifcImpFeet": "{n} ta element: uzunliklar futdan metrga o'girildi",
  "io.w.ifcImpByHeight": "{n} ta {class}: fayldagi hech bir qavatda yo'q, balandligi bo'yicha qavatga joylashtirildi",
+ "io.w.ifcImpClassesLeft": "Faylda tanlangan IFC sinflari olinmadi, bu loyihada komponentlar yoki o'z tanlovi bor: {list}",
  "io.w.ifcImpPhaseLine": "{n} ta element: {how}",
  "io.w.ifcImpOpenJoints": "{n} ta joy: quvur yoki havo kanali uchastkalari faylda fitingsiz tutashadi, tirsak qo'shilmasdan ochiq birikmali alohida uchastkalar sifatida qoldirildi (ikkitasini ulash uchun ularning {property} xususiyatini tozalang)",
  "io.w.ifcImpStatusIn": "fayldagi holati {status}",

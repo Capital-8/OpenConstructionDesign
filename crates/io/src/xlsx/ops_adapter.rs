@@ -630,6 +630,10 @@ fn map_edit(e: &Edit, slot: &mut u32) -> Result<(&'static str, Vec<Op>), String>
                 ParamType::Area => (ParamKind::Area, Some(Unit::M2)),
                 ParamType::Volume => (ParamKind::Volume, Some(Unit::M3)),
                 ParamType::YesNo => (ParamKind::Bool, None),
+                ParamType::Angle => (ParamKind::Angle, None),
+                t @ (ParamType::Material | ParamType::Reference) => {
+                    return Err(format!("parameter type {} has no wire form", t.key()))
+                }
             };
             if !sp.unit.is_empty() && matches!(sp.ptype, ParamType::Number) {
                 return Err(format!("unit label `{}` has no wire unit", sp.unit));

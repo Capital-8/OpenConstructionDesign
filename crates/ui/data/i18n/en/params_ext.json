@@ -12,6 +12,7 @@
  "params_ext.read_only": "Computed by a formula, cannot be typed: {name}",
  "params_ext.err_unknown": "No such parameter: {name}",
  "params_ext.err_text": "Holds text, not a number: {name}",
+ "params_ext.err_twice": "\"{a}\" and \"{b}\" read the same in a formula. Rename one of them.",
  "params_ext.err_instance": "Differs per element, a type parameter cannot read it: {name}",
  "params_ext.err_cycle": "The formula goes in a circle: {names}",
  "params_ext.err_result": "The result is {got}, the parameter needs {want}",

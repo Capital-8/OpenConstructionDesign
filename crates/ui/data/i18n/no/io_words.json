@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementer: lengder omregnet fra tommer til meter",
  "io.w.ifcImpFeet": "{n} elementer: lengder omregnet fra fot til meter",
  "io.w.ifcImpByHeight": "{n} {class}: ikke i noen etasje i filen, plassert på en etasje etter høyde",
+ "io.w.ifcImpClassesLeft": "IFC-klasser valgt i filen ble ikke tatt over, prosjektet har komponenter eller sitt eget valg: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementer: {how}",
  "io.w.ifcImpOpenJoints": "{n} steder: rør- eller kanalstrekk møtes uten rørdel i filen, beholdt som separate strekk med en åpen skjøt og uten tillagt bend (for å koble sammen to, tøm egenskapen {property} på dem)",
  "io.w.ifcImpStatusIn": "status {status} i filen",

@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementos: longitudes convertidas de pulgadas a metros",
  "io.w.ifcImpFeet": "{n} elementos: longitudes convertidas de pies a metros",
  "io.w.ifcImpByHeight": "{n} {class}: no están en ninguna planta del archivo, se colocaron en una planta según su altura",
+ "io.w.ifcImpClassesLeft": "Las clases IFC elegidas en el archivo no se han tomado, este proyecto tiene componentes o su propia elección: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementos: {how}",
  "io.w.ifcImpOpenJoints": "{n} puntos: tramos de tubería o conducto se encuentran sin accesorio en el archivo, se mantienen como tramos separados con una unión abierta y sin añadir codo (para unir dos, borre su propiedad {property})",
  "io.w.ifcImpStatusIn": "estado {status} en el archivo",

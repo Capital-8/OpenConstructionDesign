@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "요소 {n}개: 길이를 인치에서 미터로 변환함",
  "io.w.ifcImpFeet": "요소 {n}개: 길이를 피트에서 미터로 변환함",
  "io.w.ifcImpByHeight": "{class} {n}개: 파일의 어느 층에도 없어 높이에 따라 층에 배치함",
+ "io.w.ifcImpClassesLeft": "파일에서 선택한 IFC 클래스를 가져오지 않았습니다. 이 프로젝트에 구성 요소나 자체 선택이 있습니다: {list}",
  "io.w.ifcImpPhaseLine": "요소 {n}개: {how}",
  "io.w.ifcImpOpenJoints": "{n}곳: 파일에 피팅 없이 배관 또는 덕트 구간이 만나므로 엘보를 추가하지 않고 열린 접합부가 있는 별도 구간으로 유지함 (두 구간을 연결하려면 해당 {property} 속성을 지우세요)",
  "io.w.ifcImpStatusIn": "파일의 상태는 {status}",

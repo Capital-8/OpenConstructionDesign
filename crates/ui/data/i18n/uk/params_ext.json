@@ -12,6 +12,7 @@
  "params_ext.read_only": "Обчислюється за формулою, ввести не можна: {name}",
  "params_ext.err_unknown": "Немає такого параметра: {name}",
  "params_ext.err_text": "Містить текст, а не число: {name}",
+ "params_ext.err_twice": "«{a}» і «{b}» у формулі читаються однаково. Перейменуйте один із них.",
  "params_ext.err_instance": "Різний для кожного елемента, параметр типу не може його читати: {name}",
  "params_ext.err_cycle": "Формула замкнулася в коло: {names}",
  "params_ext.err_result": "Результат: {got}, а параметру потрібно: {want}",

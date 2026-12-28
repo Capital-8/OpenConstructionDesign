@@ -12,6 +12,7 @@
  "params_ext.read_only": "Počítá se vzorcem, nelze zadat: {name}",
  "params_ext.err_unknown": "Takový parametr neexistuje: {name}",
  "params_ext.err_text": "Obsahuje text, ne číslo: {name}",
+ "params_ext.err_twice": "„{a}“ a „{b}“ se ve vzorci čtou stejně. Jeden z nich přejmenujte.",
  "params_ext.err_instance": "Liší se podle prvku, parametr typu jej nemůže číst: {name}",
  "params_ext.err_cycle": "Vzorec tvoří kruh: {names}",
  "params_ext.err_result": "Výsledek je {got}, parametr vyžaduje {want}",

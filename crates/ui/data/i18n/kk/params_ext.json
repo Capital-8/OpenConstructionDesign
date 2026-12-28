@@ -12,6 +12,7 @@
  "params_ext.read_only": "Формуламен есептеледі, енгізуге болмайды: {name}",
  "params_ext.err_unknown": "Мұндай параметр жоқ: {name}",
  "params_ext.err_text": "Сан емес, мәтін бар: {name}",
+ "params_ext.err_twice": "«{a}» және «{b}» формулада бірдей оқылады. Біреуінің атын өзгертіңіз.",
  "params_ext.err_instance": "Әр элементте әртүрлі, тип параметрі оны оқи алмайды: {name}",
  "params_ext.err_cycle": "Формула шеңберге тұйықталған: {names}",
  "params_ext.err_result": "Нәтиже {got}, ал параметрге {want} керек",

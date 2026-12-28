@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} éléments : longueurs converties des pouces en mètres",
  "io.w.ifcImpFeet": "{n} éléments : longueurs converties des pieds en mètres",
  "io.w.ifcImpByHeight": "{n} {class} : dans aucun étage du fichier, placés sur un étage selon leur hauteur",
+ "io.w.ifcImpClassesLeft": "Les classes IFC choisies dans le fichier n'ont pas été reprises, ce projet a des composants ou son propre choix : {list}",
  "io.w.ifcImpPhaseLine": "{n} éléments : {how}",
  "io.w.ifcImpOpenJoints": "{n} endroits : des tronçons de tuyauterie ou de gaine se rejoignent sans raccord dans le fichier, conservés comme tronçons séparés avec un joint ouvert et sans coude ajouté (pour en joindre deux, effacez leur propriété {property})",
  "io.w.ifcImpStatusIn": "statut {status} dans le fichier",

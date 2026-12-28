@@ -58,6 +58,8 @@ pub enum FormulaFault {
     /// Size tables belong to families.
     NoTables(String),
     Unknown(String),
+    /// Two parameters a formula cannot tell apart (`Door width`, `Door_width`).
+    Ambiguous(String, String),
     /// The named parameter holds text.
     NotNumber(String),
     /// A type parameter reads an instance parameter.
@@ -81,6 +83,7 @@ impl fmt::Display for FormulaFault {
             F::NoFormulaType(t) => write!(f, "a {} parameter has no formula", t.key()),
             F::NoTables(t) => write!(f, "'{t}' reads a size table: only families have them"),
             F::Unknown(n) => write!(f, "there is no parameter '{n}'"),
+            F::Ambiguous(a, b) => write!(f, "'{a}' and '{b}' read the same in a formula: rename one of them"),
             F::NotNumber(n) => write!(f, "parameter '{n}' holds text, not a number"),
             F::TypeReadsInstance(n) => {
                 write!(f, "'{n}' is a parameter of each element: a type parameter cannot read it")
@@ -174,8 +177,9 @@ fn parse(src: &str) -> Result<Expr, ExprError> {
     expr::parse(&plain)
 }
 
-/// `src` with the parameter `old` called `new`; None: it does not name `old`.
-fn renamed(src: &str, old: &str, new: &str) -> Option<String> {
+/// `src` with the parameter `old` called `new`; None: it does not name `old`. `exact`: another
+/// parameter reads like `old`, only the name as written counts.
+fn renamed(src: &str, old: &str, new: &str, exact: bool) -> Option<String> {
     let (was, new) = (key(old), new.trim());
     let write = if name::is_ident(new) && !name::is_reserved(new) {
         new.to_string()
@@ -189,7 +193,7 @@ fn renamed(src: &str, old: &str, new: &str) -> Option<String> {
     for p in pieces(src) {
         match p {
             Piece::Text(t) => out += &t,
-            Piece::Name(n) if key(&n) == was => {
+            Piece::Name(n) if key(&n) == was && (!exact || n.trim() == old.trim()) => {
                 hit = true;
                 out += &write;
             }
@@ -244,7 +248,7 @@ impl Entry {
 /// Every parameter with its formula, by name.
 struct Book {
     all: Vec<Entry>,
-    by: HashMap<String, usize>,
+    by: HashMap<String, Vec<usize>>,
 }
 
 /// The row a value is asked for.
@@ -291,7 +295,7 @@ impl Book {
 
     fn push(&mut self, def: ParamDef, formula: Option<String>, dflt: Value) -> usize {
         let i = self.all.len();
-        self.by.entry(key(&def.spec.name)).or_insert(i);
+        self.by.entry(key(&def.spec.name)).or_default().push(i);
         let default = from_sql(def.spec.ptype, dflt);
         let formula = formula.map(|f| {
             let e = parse(&f);
@@ -303,6 +307,18 @@ impl Book {
 
     fn at(&self, id: i64) -> Option<usize> {
         self.all.iter().position(|e| e.def.id == id)
+    }
+
+    /// The parameter a name of a formula stands for.
+    fn find(&self, n: &str) -> Result<usize, FormulaFault> {
+        match self.by.get(n).map_or(&[][..], Vec::as_slice) {
+            [] => Err(FormulaFault::Unknown(n.to_string())),
+            [j] => Ok(*j),
+            [a, b, ..] => {
+                let name = |i: &usize| self.all[*i].def.spec.name.clone();
+                Err(FormulaFault::Ambiguous(name(a), name(b)))
+            }
+        }
     }
 
     /// The names a formula reads, once each.
@@ -329,9 +345,7 @@ impl Book {
         let names = Self::names(e);
         let mut dims = HashMap::new();
         for n in &names {
-            let Some(&j) = self.by.get(n) else {
-                return Err(FormulaFault::Unknown(n.clone()));
-            };
+            let j = self.find(n)?;
             let s = &self.all[j].def.spec;
             let d = dim(s.ptype).ok_or_else(|| FormulaFault::NotNumber(s.name.clone()))?;
             if me.def.spec.per_type && !s.per_type {
@@ -360,7 +374,7 @@ impl Book {
             path.push(at);
             if let Some((_, Ok(e))) = &b.all[at].formula {
                 for n in Book::names(e) {
-                    let Some(&j) = b.by.get(&n) else { continue };
+                    let Ok(j) = b.find(&n) else { continue };
                     if j == goal {
                         return true;
                     }
@@ -422,9 +436,9 @@ impl Book {
         };
         let mut vals: HashMap<String, Result<Q, FormulaFault>> = HashMap::new();
         for n in Self::names(e) {
-            let v = match self.by.get(&n) {
-                None => Err(FormulaFault::Unknown(n.clone())),
-                Some(&j) => {
+            let v = match self.find(&n) {
+                Err(f) => Err(f),
+                Ok(j) => {
                     let o = &self.all[j].def.spec;
                     match self.value(db, j, at, done)? {
                         Err(f) => Err(f),
@@ -579,7 +593,8 @@ pub(super) fn values(db: &Connection, param: i64) -> Result<HashMap<(String, i64
 }
 
 /// What stands for `pparam_val` in a query over the values of `param`: the table itself, or the
-/// computed and default values as rows with the same columns.
+/// computed and default values as rows with the same columns. The integer `ref` and the LIMIT let
+/// a join index the rows; without either it reads all of them again for every element.
 pub(crate) fn val_table(db: &Connection, param: i64) -> Result<String, Error> {
     if !has(db, param)? {
         return Ok("pparam_val".into());
@@ -597,8 +612,8 @@ pub(crate) fn val_table(db: &Connection, param: i64) -> Result<String, Error> {
         .collect();
     let json = serde_json::Value::Array(rows).to_string().replace('\'', "''");
     Ok(format!(
-        "(SELECT {param} param, json_extract(j.value,'$[0]') kind, json_extract(j.value,'$[1]') ref, \
-         json_extract(j.value,'$[2]') value FROM json_each('{json}') j)"
+        "(SELECT {param} param, json_extract(j.value,'$[0]') kind, CAST(json_extract(j.value,'$[1]') AS INTEGER) ref, \
+         json_extract(j.value,'$[2]') value FROM json_each('{json}') j LIMIT -1)"
     ))
 }
 
@@ -680,12 +695,13 @@ pub(super) fn after_edit(db: &Connection, id: i64, old: &ParamSpec, new: &ParamS
         db.execute("UPDATE pparam SET dflt=NULL WHERE id=?1", [id])?;
     }
     if key(&old.name) != key(&new.name) {
+        let twin = load_defs(db)?.iter().any(|d| d.id != id && key(&d.spec.name) == key(&old.name));
         let rows: Vec<(i64, String)> = db
             .prepare_cached("SELECT id, formula FROM pparam WHERE formula IS NOT NULL AND id<>?1")?
             .query_map([id], |r| Ok((r.get(0)?, r.get(1)?)))?
             .collect::<Result<_, _>>()?;
         for (pid, f) in rows {
-            if let Some(f) = renamed(&f, &old.name, &new.name) {
+            if let Some(f) = renamed(&f, &old.name, &new.name, twin) {
                 inv = Inv::default().restore(db, "pparam", "id", pid)?.then(inv);
                 db.execute("UPDATE pparam SET formula=?2 WHERE id=?1", params![pid, f])?;
             }
@@ -838,13 +854,11 @@ impl Model {
         let mut book = Book::load(&self.db)?;
         if let Some(i) = id.and_then(|id| book.at(id)) {
             let was = key(&book.all[i].def.spec.name);
-            if book.by.get(&was) == Some(&i) {
-                book.by.remove(&was);
+            if let Some(v) = book.by.get_mut(&was) {
+                v.retain(|j| *j != i);
             }
             book.all[i].formula = None;
         }
-        // the edited definition answers to its name before any other
-        book.by.remove(&key(&spec.name));
         let def = ParamDef { id: id.unwrap_or(0), spec: spec.clone() };
         let i = book.push(def, Some(src.trim().to_string()), Value::Null);
         Ok(book.check(i))

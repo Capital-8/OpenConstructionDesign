@@ -237,8 +237,15 @@ mod tests {
         // a choice of this project stands against the one of a file
         let mut e = Model::open(":memory:").unwrap();
         e.set_category_ifc_class("generic", Some("IfcTank")).unwrap();
-        crate::ifc::import_ifc(&mut e, t.as_bytes()).unwrap();
+        let rep = crate::ifc::import_ifc(&mut e, t.as_bytes()).unwrap();
         assert_eq!(e.ifc_class_table().unwrap()["generic"], "IfcTank");
+        assert_eq!(rep.classes_left["generic"], "IfcMedicalDevice");
+        // components that are here already keep their class, and the report says so
+        let mut g = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut g, before.as_bytes()).unwrap();
+        let rep = crate::ifc::import_ifc(&mut g, t.as_bytes()).unwrap();
+        assert!(g.ifc_class_table().unwrap().is_empty());
+        assert!(rep.changes().iter().any(|c| c.contains("IfcMedicalDevice")), "{:?}", rep.changes());
     }
 
     #[test]

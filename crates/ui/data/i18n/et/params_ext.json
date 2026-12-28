@@ -12,6 +12,7 @@
  "params_ext.read_only": "Arvutatakse valemiga, sisestada ei saa: {name}",
  "params_ext.err_unknown": "Sellist parameetrit pole: {name}",
  "params_ext.err_text": "Sisaldab teksti, mitte arvu: {name}",
+ "params_ext.err_twice": "„{a}“ ja „{b}“ loetakse valemis ühtemoodi. Nimetage üks ümber.",
  "params_ext.err_instance": "Erineb elementide kaupa, tüübi parameeter ei saa seda lugeda: {name}",
  "params_ext.err_cycle": "Valem moodustab ringi: {names}",
  "params_ext.err_result": "Tulemus on {got}, parameeter vajab {want}",

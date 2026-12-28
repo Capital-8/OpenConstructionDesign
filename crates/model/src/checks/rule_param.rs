@@ -187,18 +187,20 @@ impl CheckRule for TypeMarks {
             .filter(|d| MARK_NAMES.contains(&d.spec.name.as_str()))
             .map(|d| d.id)
             .collect();
-        let mark_list = marks
-            .iter()
-            .map(i64::to_string)
-            .collect::<Vec<_>>()
-            .join(",");
+        let marks: Vec<(i64, String)> =
+            marks.into_iter().map(|p| Ok((p, crate::params::val_table(&m.db, p)?))).collect::<Result<_, Error>>()?;
         let mark = defs.iter().find(|d| d.spec.name == NEW_MARK);
         let mut s = Sink::new(out, self.id());
         for (table, used, cats) in USED_TYPES {
+            let marked: String = marks
+                .iter()
+                .map(|(p, vals)| {
+                    format!(" AND t.id NOT IN (SELECT v.ref FROM {vals} v WHERE v.param={p} AND v.kind={} AND v.value<>'')", quoted(table))
+                })
+                .collect();
             let sql = format!(
                 "SELECT t.id FROM {table} t WHERE t.id IN ({used}) \
-                 AND NOT EXISTS (SELECT 1 FROM pparam_val v WHERE v.kind={kind} AND v.ref=t.id AND v.param IN ({mark_list}) AND v.value<>'') \
-                 AND NOT EXISTS (SELECT 1 FROM prop p WHERE p.kind={kind} AND p.ref=t.id AND p.key IN ({names}) AND p.value<>'') ORDER BY t.id",
+                 {marked} AND NOT EXISTS (SELECT 1 FROM prop p WHERE p.kind={kind} AND p.ref=t.id AND p.key IN ({names}) AND p.value<>'') ORDER BY t.id",
                 kind = quoted(table)
             );
             for id in ids(m, &sql)? {

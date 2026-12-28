@@ -12,6 +12,7 @@
  "params_ext.read_only": "সূত্র দিয়ে গণনা করা, টাইপ করা যায় না: {name}",
  "params_ext.err_unknown": "এমন কোনো প্যারামিটার নেই: {name}",
  "params_ext.err_text": "এতে পাঠ্য আছে, সংখ্যা নয়: {name}",
+ "params_ext.err_twice": "সূত্রে \"{a}\" এবং \"{b}\" একইভাবে পড়া হয়। একটির নাম বদলান।",
  "params_ext.err_instance": "প্রতি উপাদানে আলাদা, টাইপ প্যারামিটার এটি পড়তে পারে না: {name}",
  "params_ext.err_cycle": "সূত্রটি চক্রে ঘোরে: {names}",
  "params_ext.err_result": "ফলাফল {got}, প্যারামিটারের দরকার {want}",

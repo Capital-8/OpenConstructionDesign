@@ -12,6 +12,7 @@
  "params_ext.read_only": "Formülle hesaplanır, yazılamaz: {name}",
  "params_ext.err_unknown": "Böyle bir parametre yok: {name}",
  "params_ext.err_text": "Sayı değil metin içeriyor: {name}",
+ "params_ext.err_twice": "\"{a}\" ve \"{b}\" formülde aynı okunur. Birinin adını değiştirin.",
  "params_ext.err_instance": "Her öğede farklı, tip parametresi bunu okuyamaz: {name}",
  "params_ext.err_cycle": "Formül döngüye giriyor: {names}",
  "params_ext.err_result": "Sonuç {got}, parametre {want} gerektiriyor",

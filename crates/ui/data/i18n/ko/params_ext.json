@@ -12,6 +12,7 @@
  "params_ext.read_only": "수식으로 계산되어 입력할 수 없습니다: {name}",
  "params_ext.err_unknown": "해당 매개변수가 없습니다: {name}",
  "params_ext.err_text": "숫자가 아니라 텍스트입니다: {name}",
+ "params_ext.err_twice": "\"{a}\"와(과) \"{b}\"은(는) 수식에서 같은 이름으로 읽힙니다. 하나의 이름을 바꾸세요.",
  "params_ext.err_instance": "요소마다 달라 유형 매개변수가 읽을 수 없습니다: {name}",
  "params_ext.err_cycle": "수식이 순환합니다: {names}",
  "params_ext.err_result": "결과는 {got}이고 매개변수에는 {want}이(가) 필요합니다",

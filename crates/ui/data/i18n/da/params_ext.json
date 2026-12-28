@@ -12,6 +12,7 @@
  "params_ext.read_only": "Beregnes med en formel og kan ikke indtastes: {name}",
  "params_ext.err_unknown": "Ingen sådan parameter: {name}",
  "params_ext.err_text": "Indeholder tekst, ikke et tal: {name}",
+ "params_ext.err_twice": "\"{a}\" og \"{b}\" læses ens i en formel. Omdøb den ene.",
  "params_ext.err_instance": "Varierer pr. element, så en typeparameter kan ikke læse den: {name}",
  "params_ext.err_cycle": "Formlen går i ring: {names}",
  "params_ext.err_result": "Resultatet er {got}, parameteren kræver {want}",

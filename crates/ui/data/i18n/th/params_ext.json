@@ -12,6 +12,7 @@
  "params_ext.read_only": "คำนวณด้วยสูตร พิมพ์ไม่ได้: {name}",
  "params_ext.err_unknown": "ไม่มีพารามิเตอร์นี้: {name}",
  "params_ext.err_text": "เป็นข้อความ ไม่ใช่ตัวเลข: {name}",
+ "params_ext.err_twice": "\"{a}\" และ \"{b}\" อ่านเหมือนกันในสูตร โปรดเปลี่ยนชื่อหนึ่งในนั้น",
  "params_ext.err_instance": "ต่างกันในแต่ละองค์ประกอบ พารามิเตอร์ของชนิดอ่านไม่ได้: {name}",
  "params_ext.err_cycle": "สูตรวนเป็นวง: {names}",
  "params_ext.err_result": "ผลลัพธ์เป็น {got} แต่พารามิเตอร์ต้องการ {want}",

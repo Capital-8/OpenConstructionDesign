@@ -201,6 +201,9 @@ pub fn ptype_key(t: ParamType) -> &'static str {
         ParamType::Area => "xl.ptype.area",
         ParamType::Volume => "xl.ptype.volume",
         ParamType::YesNo => "xl.ptype.yesno",
+        ParamType::Angle => "xl.ptype.angle",
+        ParamType::Material => "xl.ptype.material",
+        ParamType::Reference => "xl.ptype.reference",
     }
 }
 
