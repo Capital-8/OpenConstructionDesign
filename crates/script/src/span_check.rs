@@ -252,6 +252,11 @@ pub(crate) struct Joint {
 }
 
 impl Joint {
+    /// Width of the plate less one bolt hole, m.
+    pub fn net(&self) -> f64 {
+        self.w - self.pitch / 3.0
+    }
+
     pub fn text(&self) -> String {
         format!(
             "{} x {} {} on PL {:.0}x{:.0}x{:.0}",
@@ -309,17 +314,23 @@ fn utilisation(s: &Sec, len: f64, ef: &[[f64; 6]; 2], tension_only: bool, r: &Ru
     -n / (chi * s.a * fy) + mom
 }
 
-/// Smallest section of `l` (starting at `from`) that carries compression `n` (N) together
-/// with a transverse force `h` (N) at the top of a cantilever of height `len`.
-pub(crate) fn size_column(l: Ladder, n: f64, h: f64, len: f64, r: &Rules) -> usize {
-    let lad = ladder(l);
+/// Ratio of a section under compression `n` (N) together with a transverse force `h` (N) at the
+/// top of a cantilever of height `len`.
+pub(crate) fn column_ratio(s: &Sec, n: f64, h: f64, len: f64, r: &Rules) -> f64 {
     let ef = [[n, 0.0, 0.0, 0.0, h * len, 0.0], [-n, 0.0, 0.0, 0.0, 0.0, 0.0]];
     // pinned base cantilever: eff_len doubles
     let mut rr = Rules(r.0.clone());
     let _ = rr.set("eff_len", (2.0 * r.get("eff_len")).min(2.0));
-    (0..lad.len())
-        .find(|&i| utilisation(&lad[i], len, &ef, false, &rr) <= r.get("util_max"))
-        .unwrap_or(lad.len() - 1)
+    utilisation(s, len, &ef, false, &rr)
+}
+
+/// The smallest section of `l` that carries it and its ratio; the largest one, over the rule,
+/// when none does.
+pub(crate) fn size_column(l: Ladder, n: f64, h: f64, len: f64, r: &Rules) -> (usize, f64) {
+    let lad = ladder(l);
+    let ratio = |i: usize| column_ratio(&lad[i], n, h, len, r);
+    let i = (0..lad.len()).find(|&i| ratio(i) <= r.get("util_max")).unwrap_or(lad.len() - 1);
+    (i, ratio(i))
 }
 
 // ---- the lattice ----
@@ -444,6 +455,8 @@ pub(crate) struct Crit {
     pub stiff: Vec<usize>,
     /// Lowest first vertical frequency, Hz; 0 = not required.
     pub f_min: f64,
+    /// Limit of each of `nodes` when they lie in spans of different length; empty: `limit` for all.
+    pub own: Vec<f64>,
 }
 
 #[derive(Debug, Default)]
@@ -537,7 +550,10 @@ struct Result_ {
     util: Vec<f64>,
     /// Largest axial force of each group under the strength combinations, N.
     nmax: Vec<f64>,
+    /// Largest deflection, m, on the scale of `Crit::limit`.
     defl: f64,
+    /// The limit where it occurs, m.
+    limit: f64,
     f1: f64,
     react: Vec<(usize, [f64; 3])>,
 }
@@ -568,11 +584,15 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
         }
     }
     let pick = if crit.total { &sol.combos[4] } else { &sol.combos[0] };
-    let mut defl = 0.0f64;
+    let (mut defl, mut limit) = (0.0f64, crit.limit);
     let mut dead = 0.0f64;
-    for p in &crit.nodes {
+    for (i, p) in crit.nodes.iter().enumerate() {
         if let Some(n) = lat.find(*p) {
-            defl = defl.max(pick.disp[n][2].abs());
+            let own = crit.own.get(i).copied().unwrap_or(crit.limit);
+            let x = pick.disp[n][2].abs() * crit.limit / own;
+            if x > defl {
+                (defl, limit) = (x, own);
+            }
             dead = dead.max(-sol.cases[0].disp[n][2]);
         }
     }
@@ -591,7 +611,7 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             }
         }
     }
-    Ok(Result_ { util, nmax, defl, f1, react })
+    Ok(Result_ { util, nmax, defl, limit, f1, react })
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -802,7 +822,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         last = Some(cur);
     }
-    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], nmax: vec![0.0; groups.len()], defl: 0.0, f1: 0.0, react: vec![] });
+    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, f1: 0.0, react: vec![] });
     d.util_max = x.util.iter().cloned().fold(0.0, f64::max);
     d.ok = d.util_max <= umax + 1e-9 && x.defl <= crit.limit && d.unchecked.is_empty();
     d.vib_ok = crit.f_min <= 0.0 || x.f1 >= crit.f_min;
@@ -818,7 +838,8 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
             x.f1, crit.f_min
         ));
     }
-    d.defl = x.defl;
+    d.defl = x.defl * x.limit / crit.limit;
+    d.limit = x.limit;
     d.f1 = x.f1;
     d.react = x.react;
     d.util = x.util;
@@ -865,7 +886,7 @@ mod tests {
         let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
         gs[0].fixed = true;
         let s = ladder(Ladder::Beam)[gs[0].idx].clone();
-        let crit = Crit { nodes: vec![V3::new(l, 0.0, 0.0)], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+        let crit = Crit { nodes: vec![V3::new(l, 0.0, 0.0)], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![] };
         let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
         assert!(rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6, "{} vs {}", d.defl, p * l.powi(3) / (3.0 * E * s.iy));
@@ -887,7 +908,7 @@ mod tests {
         gs[0].fixed = true;
         let s = ladder(Ladder::Round)[gs[0].idx].clone();
         let r = Rules::new();
-        let crit = Crit { nodes: vec![bot], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+        let crit = Crit { nodes: vec![bot], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![] };
         let d = design(&lat, &mut gs, &crit, &r, BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
         let w = s.a * l * DENSITY * GRAV;
@@ -908,7 +929,7 @@ mod tests {
             let mut r = Rules::new();
             r.set("util_max", util).unwrap();
             let mut gs = vec![Group::new("strut", Ladder::Chs, false)];
-            let crit = Crit { nodes: vec![b], limit: 1.0, total: false, stiff: vec![], f_min: 0.0 };
+            let crit = Crit { nodes: vec![b], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![] };
             let d = design(&lat, &mut gs, &crit, &r, BUDGET);
             (d, gs[0].idx)
         };
@@ -943,7 +964,7 @@ mod tests {
         }
         let mid = at(n / 2, n / 2);
         lat.load(1, mid, [0.0, 0.0, -400e3]);
-        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0 };
+        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0, own: vec![] };
         let size = |budget: f64| {
             let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
             let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
@@ -998,7 +1019,7 @@ mod tests {
         }
         let mid = at(n / 2, n / 2);
         lat.load(1, mid, [0.0, 0.0, -400e3]);
-        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0 };
+        let crit = Crit { nodes: vec![mid], limit: 0.02, total: false, stiff: vec![0, 1], f_min: 0.0, own: vec![] };
         let size = |budget: f64| {
             let mut gs = vec![Group::new("x", Ladder::Beam, false), Group::new("y", Ladder::Beam, false)];
             let d = design(&lat, &mut gs, &crit, &Rules::new(), budget);
