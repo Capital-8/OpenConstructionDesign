@@ -98,5 +98,8 @@
  "erp_revs.buy.none": "Projekt još nema iskaz količina u ERP-u.",
  "erp_revs.buy.packages": "Zahvaćeni natječajni paketi: {n}",
  "erp_revs.buy.issued": "Već izdano: {n}",
- "erp_revs.buy.same": "Količine ostaju iste."
+ "erp_revs.buy.same": "Količine ostaju iste.",
+ "erp_el.no_price": "Elementi bez cijene: {n}",
+ "erp_el.other_rev": "Elementi s cijenama iz druge revizije: {n}",
+ "erp_el.all_priced": "Svaki element u troškovniku ima cijenu."
 }

@@ -25,6 +25,23 @@ const STAGES: &[&str] = &["erp.step.connect", "erp_revs.step.list", "erp_el.ask"
 pub(crate) struct Works {
     pub(crate) number: u32,
     pub(crate) book: Arc<LinesBook>,
+    /// Elements of the estimate to look at, by key: without a price, and with the prices of
+    /// another revision.
+    pub(crate) no_price: Arc<Vec<String>>,
+    pub(crate) other_rev: Arc<Vec<String>>,
+}
+
+impl Works {
+    pub(crate) fn new(number: u32, book: LinesBook) -> Works {
+        let keys = |of: &dyn Fn(&LineRow) -> bool| {
+            let mut v: Vec<String> = book.by_key.iter().filter(|(_, r)| of(r)).map(|(k, _)| k.clone()).collect();
+            v.sort();
+            Arc::new(v)
+        };
+        let no_price = keys(&|r| r.cost().is_none());
+        let other_rev = keys(&|r| r.state.as_deref() == Some("changed"));
+        Works { number, book: Arc::new(book), no_price, other_rev }
+    }
 }
 
 pub(crate) enum Told {
@@ -128,7 +145,7 @@ fn read(client: &ddc_link::Client, project: &str, what: What, c: &jobs::Progress
             let Some(rev) = priced(client.revisions_with(project, &on)?) else { return Ok(Told::NoRevision) };
             c.phase(STAGES[2], 0.3, 1.0);
             match client.lines_with(&rev.revision_id, &on) {
-                Ok(b) => Ok(Told::Works(Works { number: rev.number, book: Arc::new(b) })),
+                Ok(b) => Ok(Told::Works(Works::new(rev.number, b))),
                 Err(LinkError::NoRoute(_)) => Ok(Told::NoWorks),
                 Err(e) => Err(e),
             }
@@ -194,6 +211,8 @@ enum Act {
     Ask(What),
     Stop,
     Open(String),
+    /// Elements to select, by the keys of the ERP.
+    Show(Arc<Vec<String>>),
 }
 
 fn note(ui: &mut Ui, a: &EditorApp, text: &str) {
@@ -227,7 +246,38 @@ fn section(ui: &mut Ui, a: &mut EditorApp) {
         match act {
             Act::Ask(w) => ask(a, w),
             Act::Stop => cancel(a),
+            Act::Show(keys) => show(a, &keys),
             Act::Open(url) => ui.ctx().open_url(egui::OpenUrl::new_tab(url)),
+        }
+    }
+}
+
+/// Selects these elements and says how many of them this model has.
+pub(crate) fn show(a: &mut EditorApp, keys: &[String]) {
+    let found = crate::erp_revisions::show_keys(a, keys);
+    if let Some(t) = crate::link::pick::picked_text(&a.sh.cat, found, keys.len()) {
+        a.sh.toasts.push(ddc_ui::notify::Level::Info, t, None);
+    }
+}
+
+/// What the whole estimate still lacks, each with the way to its elements.
+fn lacks(ui: &mut Ui, a: &EditorApp, w: &Works, acts: &mut Vec<Act>) {
+    let (c, th) = (&a.sh.cat, &a.sh.theme);
+    if w.book.by_key.is_empty() {
+        return;
+    }
+    if w.no_price.is_empty() {
+        note(ui, a, &c.t("erp_el.all_priced"));
+    }
+    for (text, keys) in [("erp_el.no_price", &w.no_price), ("erp_el.other_rev", &w.other_rev)] {
+        if keys.is_empty() {
+            continue;
+        }
+        let n = crate::units::fmt_num_lang(keys.len() as f64, 0, c.lang);
+        say(ui, th, Role::Body, &c.tf(text, &[("n", &n)]), Some(th.c("warning")));
+        let press = ui.push_id(text, |ui| Button::secondary(&c.t("erp_revs.show")).small().tooltip(&c.t("erp_revs.show_tip"), "").show(ui, th).clicked());
+        if press.inner {
+            acts.push(Act::Show(keys.clone()));
         }
     }
 }
@@ -254,6 +304,9 @@ fn draw(ui: &mut Ui, a: &EditorApp, acts: &mut Vec<Act>) {
         if shown {
             note(ui, a, &c.t(text));
         }
+    }
+    if let Some(w) = &s.works {
+        lacks(ui, a, w, acts);
     }
     let Some(key) = key else { return note(ui, a, &c.t("erp_status.card.none")) };
     if let Some(w) = &s.works {

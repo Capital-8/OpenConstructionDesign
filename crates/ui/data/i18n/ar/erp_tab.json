@@ -104,5 +104,8 @@
  "erp_revs.buy.none": "ليس للمشروع حصر كميات في ERP بعد.",
  "erp_revs.buy.packages": "حزم المناقصات المتأثرة: {n}",
  "erp_revs.buy.issued": "صدر منها: {n}",
- "erp_revs.buy.same": "تبقى الكميات كما هي."
+ "erp_revs.buy.same": "تبقى الكميات كما هي.",
+ "erp_el.no_price": "عناصر بدون سعر: {n}",
+ "erp_el.other_rev": "عناصر بأسعار من مراجعة أخرى: {n}",
+ "erp_el.all_priced": "لكل عنصر في التقدير سعر."
 }
