@@ -1,0 +1,16 @@
+# The library makes a family from words: cards, empty search, the made family, no AI connected.
+size 1920x1080
+lang en
+run mgr.library
+library-demo ai-door
+frames 40
+shot library_ai_door_en_1920x1080.png
+library-demo ai-empty
+frames 40
+shot library_ai_empty_en_1920x1080.png
+library-demo ai-made
+frames 40
+shot library_ai_made_en_1920x1080.png
+library-demo ai-none
+frames 40
+shot library_ai_none_en_1920x1080.png
