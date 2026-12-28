@@ -384,8 +384,7 @@ impl EditorApp {
         if done {
             if st.commit(&mut self.ed, u, loc) {
                 if st.id.is_none() {
-                    self.view3d = false;
-                    self.section = None;
+                    self.show_plan();
                 }
                 return;
             }

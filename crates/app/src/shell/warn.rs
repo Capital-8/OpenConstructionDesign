@@ -442,8 +442,7 @@ impl EditorApp {
         if table == "ramp" || table == "zone" {
             let act = super::panels::browser::core_act(&self.ed, table, id);
             super::panels::browser::select_row(&mut self.ed, act);
-            self.view3d = false;
-            self.section = None;
+            self.show_plan();
             return;
         }
         if table != "wall" {
@@ -455,8 +454,7 @@ impl EditorApp {
                 self.ed.set_level(l);
             }
             self.ed.selection = vec![sel];
-            self.view3d = false;
-            self.section = None;
+            self.show_plan();
             crate::open::summary::frame_plan(self);
             return;
         }
@@ -475,8 +473,7 @@ impl EditorApp {
         };
         self.ed.set_level(lv);
         self.ed.selection = vec![Sel::Wall(id)];
-        self.view3d = false;
-        self.section = None;
+        self.show_plan();
         self.plan.center = ddc_geom::v2((ax + bx) / 2.0, (ay + by) / 2.0);
         let span = ((bx - ax).hypot(by - ay) * 2.0).max(4.0);
         self.plan.scale = (600.0 / span).clamp(2.0, 2000.0);
