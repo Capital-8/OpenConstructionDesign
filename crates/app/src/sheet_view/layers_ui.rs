@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! The project's layer table for the DWG export, opened from the sheet sets window: a layer
+//! name, colour and line weight for each part of a drawing, saved in the project or as a file.
+
+use super::*;
+use crate::ui_kit::GridExt as _;
+use ddc_io::sheets::{LayerIssue, LayerTable, LAYERS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
+use ddc_ui::widgets;
+
+const NAME_W: f32 = 160.0;
+const CELL_W: f32 = 72.0;
+const TABLE_MAX_H: f32 = 420.0;
+
+pub struct LayersWin {
+    pub table: LayerTable,
+    err: String,
+}
+
+impl LayersWin {
+    pub fn new(ed: &Editor) -> Self {
+        let (table, err) = match io::dwg_layers(&ed.model) {
+            Ok(t) => (t.unwrap_or_default(), String::new()),
+            Err(e) => (LayerTable::default(), e.0),
+        };
+        Self { table, err }
+    }
+}
+
+fn part(ru: bool, row: usize) -> String {
+    msg(ru, &format!("dwg_layers.part.{}", LAYERS[row].to_lowercase()), &[])
+}
+
+pub fn issue_text(ru: bool, i: &LayerIssue) -> String {
+    let at = part(ru, i.row());
+    match i {
+        LayerIssue::Name(_) => msg(ru, "dwg_layers.err.name", &[("part", &at), ("max", &LAYER_NAME_MAX.to_string())]),
+        LayerIssue::Weight(_) => msg(ru, "dwg_layers.err.weight", &[("part", &at), ("max", &LAYER_WEIGHT_MAX.to_string())]),
+        LayerIssue::Same(_, o) => msg(ru, "dwg_layers.err.same", &[("part", &at), ("other", &part(ru, *o))]),
+    }
+}
+
+/// Keeps the table in the project: one undo step.
+pub fn save(ed: &mut Editor, ru: bool, t: &LayerTable) -> Result<(), String> {
+    let t = t.clone();
+    op_in(ed, ru, move |m| io::save_dwg_layers(m, &t).map_err(|e| ddc_model::Error::Invalid(e.0)))
+}
+
+fn export(app: &mut EditorApp, ru: bool, text: String) {
+    let pick = crate::file_pick::Dlg::new().add_filter("JSON", &["json"]).set_file_name("layers.dwg-layers.json".to_string());
+    pick.save_file_then(app, move |app, path| {
+        let Some(p) = path else { return };
+        let shown = p.display().to_string();
+        let (level, m) = match ddc_io::fsutil::replace_durably_bytes(&p, text.as_ref()) {
+            Ok(()) => (Level::Info, msg(ru, "dwg_layers.exported", &[("path", &shown)])),
+            Err(e) => (Level::Error, format!("{shown}: {e}")),
+        };
+        app.sh.toasts.push(level, m, None);
+    });
+}
+
+/// Reads a layer file into the open window; the project changes with Save only.
+fn import(app: &mut EditorApp) {
+    crate::file_pick::Dlg::new().add_filter("JSON", &["json"]).pick_file_then(app, move |app, path| {
+        let Some(p) = path else { return };
+        let shown = p.display().to_string();
+        let small = ddc_model::fs::metadata(&p).map(|m| m.len() <= LAYER_FILE_MAX as u64);
+        let text = match small {
+            Ok(false) => Err(format!("> {LAYER_FILE_MAX} B")),
+            _ => ddc_model::fs::read_to_string(&p).map_err(|e| e.to_string()),
+        };
+        match text.and_then(|t| LayerTable::from_text(&t).map_err(|e| e.0)) {
+            Ok(table) => with(|s| s.layers = Some(LayersWin { table, err: String::new() })),
+            Err(e) => app.sh.toasts.push(Level::Error, format!("{shown}: {e}"), None),
+        }
+    });
+}
+
+fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[usize]) {
+    let fmt = widgets::NumberFormat::for_lang(crate::flag_lang(ru));
+    let cols = ["name", "color", "weight"].map(|c| msg(ru, &format!("dwg_layers.col.{c}"), &[]));
+    egui::Grid::new("dwg_layers.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, "dwg_layers.grid", |ui| {
+        ui.strong(msg(ru, "dwg_layers.col.part", &[]));
+        for c in &cols {
+            ui.strong(c);
+        }
+        ui.label("");
+        ui.end_row();
+        for (i, r) in t.rows.iter_mut().enumerate() {
+            let at = part(ru, i);
+            let lid = ui.label(&at).id;
+            widgets::TextField::new(&mut r.name)
+                .id_salt(("dwg_layers.name", i))
+                .labelled_by(lid, &format!("{}, {at}", cols[0]))
+                .width(NAME_W)
+                .error(bad.contains(&i))
+                .show(ui, th);
+            let mut color = f64::from(r.color);
+            widgets::NumberField::new(("dwg_layers.color", i), &mut color, fmt)
+                .labelled_by(lid, &format!("{}, {at}", cols[1]))
+                .range(0.0, 255.0)
+                .width(CELL_W)
+                .show(ui, th);
+            r.color = color.round().clamp(0.0, 255.0) as u8;
+            widgets::NumberField::new(("dwg_layers.weight", i), &mut r.weight, fmt)
+                .labelled_by(lid, &format!("{}, {at}", cols[2]))
+                .decimals(2)
+                .step(0.05)
+                .range(0.0, LAYER_WEIGHT_MAX)
+                .width(CELL_W)
+                .show(ui, th);
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(control::CHECK), Sense::hover());
+            if let Some([r, g, b]) = ddc_io::drawing_model::aci_rgb(i32::from(r.color)).filter(|_| r.color > 0) {
+                ui.painter().rect_filled(rect, 2.0, Color32::from_rgb(r, g, b));
+            }
+            ui.end_row();
+        }
+    });
+}
+
+/// False when it closes.
+pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, w: &mut LayersWin) -> bool {
+    let (mut keep, mut open) = (true, true);
+    let (mut save_now, mut out, mut read) = (false, false, false);
+    let title = msg(ru, "dwg_layers.title", &[]);
+    kit::Dialog::new("dwg_layers", title, kit::DialogSize::Wide).open(&mut open).show(ctx, |ui| {
+        let th = ddc_ui::theme::of(ui.ctx());
+        ui.label(RichText::new(msg(ru, "dwg_layers.note", &[])).color(th.sem().text_secondary));
+        ui.add_space(space::SM);
+        let bad: Vec<usize> = w.table.issues().iter().map(LayerIssue::row).collect();
+        egui::ScrollArea::both().id_salt("dwg_layers.table").max_height(TABLE_MAX_H).show(ui, |ui| table_ui(ui, &th, ru, &mut w.table, &bad));
+        let issues: Vec<String> = w.table.issues().iter().map(|i| issue_text(ru, i)).collect();
+        for t in issues.iter().chain(Some(&w.err).filter(|e| !e.is_empty())) {
+            kit::error_note(ui, t);
+        }
+        let why = issues.first().map(String::as_str);
+        kit::dialog_footer_split(
+            ui,
+            |ui| {
+                if kit::secondary_button(ui, msg(ru, "dwg_layers.reset", &[])).clicked() {
+                    w.table = LayerTable::default();
+                }
+            },
+            |ui| {
+                save_now = kit::primary_action_table(ui, tr(ru, "shv.save"), why);
+                if kit::cancel_button(ui, tr(ru, "shv.close")).clicked() {
+                    keep = false;
+                }
+                // a table with a fault gives no file: the note above the buttons names it
+                out = kit::secondary_button(ui, msg(ru, "dwg_layers.export", &[])).clicked() && why.is_none();
+                read = kit::secondary_button(ui, msg(ru, "dwg_layers.import", &[])).clicked();
+            },
+        );
+    });
+    if save_now {
+        match save(&mut app.ed, ru, &w.table) {
+            Ok(()) => keep = false,
+            Err(e) => w.err = e,
+        }
+    }
+    if out {
+        export(app, ru, w.table.to_text());
+    }
+    if read {
+        import(app);
+        // a picker that answers at once has put the new table in place already
+        if let Some(new) = with(|s| s.layers.take()) {
+            *w = new;
+        }
+    }
+    keep && open
+}
