@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "图纸和文件",
- "cmd.file.deliver.desc": "根据任务描述或当前模型：一步生成图纸集、PDF、DXF、IFC 和新的 .rvt",
+ "cmd.file.deliver.desc": "根据需求说明或现有模型，一步生成图纸集、PDF 和 IFC",
  "deliver.title": "图纸和文件",
  "deliver.brief": "描述建筑",
  "deliver.brief_hint": "5 层办公楼，40 × 18 m，两个楼梯核心筒",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "替换文件并生成图纸",
  "deliver.go_files": "写入文件",
  "deliver.why.nothing": "请开启图纸集或至少一个文件",
- "deliver.why.no_sheets": "PDF 和 DXF 输出图纸：请开启图纸集",
+ "deliver.why.no_sheets": "PDF 打印图纸：请启用图纸集",
  "deliver.running": "正在将文件写入 {dir}",
  "deliver.row.print": "图纸",
  "deliver.row.ifc": "IFC 模型",

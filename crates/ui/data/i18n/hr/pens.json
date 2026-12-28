@@ -1,6 +1,6 @@
 {
  "pens.title": "Setovi pera",
- "pens.note": "Debljine linija u milimetrima na papiru i visine teksta za svaki raspon mjerila. Listovi koji koriste ovaj set crtaju njime na zaslonu, u PDF-u i u DXF-u.",
+ "pens.note": "Debljine linija u milimetrima na papiru i visine teksta za svaki raspon mjerila. Listovi koji koriste ovaj set crtaju njime na zaslonu, u PDF-u i u SVG-u.",
  "pens.name": "Naziv",
  "pens.base": "Temelji se na",
  "pens.new_name": "Moja pera",

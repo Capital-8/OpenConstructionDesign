@@ -43,7 +43,7 @@
  "sheets.issue.done": "Reviziya qo'shildi, varaqlar: {n}",
  "sheets.project.open": "Loyiha ma'lumoti…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF yoki DXF ni tanlang",
+ "sheets.print.no_format": "PDF yoki SVG ni tanlang",
  "sheets.print.preview": "Oldindan ko'rish",
  "sheets.print.page": "Varaq {n} / {of}",
  "sheets.project.missing": "Loyiha ma'lumoti oynasi mavjud emas",

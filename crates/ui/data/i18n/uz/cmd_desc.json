@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Tanlovni sinxronlash: bir ko'rinishda tanlangan elementlar boshqa ko'rsatilgan ko'rinishlarda ham ko'rinadi (reja ularning qavatiga ergashadi). O'chirish uchun yana bosing.",
  "cmd.view.maximize.desc": "Ko'rinishni butun ish maydoniga yoyadi. Oldingi tartibni tiklash uchun yana bosing.",
  "cmd.mgr.level_rename.desc": "Joriy sath nomini yoki balandligini o'zgartiradi.",
- "cmd.mgr.level_delete.desc": "Joriy sathni darhol o'chiradi; bekor qilish uni qaytaradi. Oxirgi sathni o'chirib bo'lmaydi.",
+ "cmd.mgr.level_delete.desc": "Joriy sathni o'chiradi; bekor qilish uni qaytaradi. Elementlari bor sath o'chirilmaydi: oyna ularni tanlash yoki boshqa sathga ko'chirishni taklif qiladi. Oxirgi sathni o'chirib bo'lmaydi.",
  "cmd.mgr.settings.desc": "Umumiy ilova sozlamalarini ochadi.",
  "cmd.ai.fix.desc": "Sun'iy intellekt tekshiruv natijalari uchun tuzatishlarni taklif qiladi. Variantlarni ko'rib chiqing va kerakli larni qo'llang.",
  "cmd.app.palette.desc": "Buyruqlar qidiruvini ochadi. Nomini yozishni boshlang va Enter bosing.",

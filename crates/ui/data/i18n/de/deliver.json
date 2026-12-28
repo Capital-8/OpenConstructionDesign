@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Pläne und Dateien",
- "cmd.file.deliver.desc": "Aus einem Auftrag oder dem Modell wie es ist: Plansatz, PDF, DXF, IFC und eine neue .rvt in einem Schritt",
+ "cmd.file.deliver.desc": "Aus einem Auftrag oder dem Modell wie es ist: Plansatz, PDF und IFC in einem Schritt",
  "deliver.title": "Pläne und Dateien",
  "deliver.brief": "Das Gebäude beschreiben",
  "deliver.brief_hint": "5-geschossiges Bürogebäude, 40 × 18 m, zwei Treppenkerne",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Dateien ersetzen und Pläne erstellen",
  "deliver.go_files": "Dateien schreiben",
  "deliver.why.nothing": "Plansatz oder mindestens eine Datei einschalten",
- "deliver.why.no_sheets": "PDF und DXF drucken Blätter: Plansatz einschalten",
+ "deliver.why.no_sheets": "PDF druckt Planblätter: Plansatz einschalten",
  "deliver.running": "Dateien werden nach {dir} geschrieben",
  "deliver.row.print": "Pläne",
  "deliver.row.ifc": "IFC-Modell",

@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Tekeningen en bestanden",
- "cmd.file.deliver.desc": "Vanuit een opdracht of het model zoals het is: de tekeningset, PDF, DXF, IFC en een nieuw .rvt in één stap",
+ "cmd.file.deliver.desc": "Vanuit een opdracht of het model zoals het is: tekeningenset, PDF en IFC in één stap",
  "deliver.title": "Tekeningen en bestanden",
  "deliver.brief": "Beschrijf het gebouw",
  "deliver.brief_hint": "Kantoor van 5 verdiepingen, 40 × 18 m, twee trapkernen",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Bestanden vervangen en tekeningen maken",
  "deliver.go_files": "Bestanden schrijven",
  "deliver.why.nothing": "Zet de tekeningset of minstens één bestand aan",
- "deliver.why.no_sheets": "PDF- en DXF-bladen afdrukken: zet de tekeningset aan",
+ "deliver.why.no_sheets": "PDF drukt bladen af: zet de tekeningenset aan",
  "deliver.running": "Bestanden schrijven naar {dir}",
  "deliver.row.print": "Tekeningen",
  "deliver.row.ifc": "IFC-model",

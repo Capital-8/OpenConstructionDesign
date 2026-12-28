@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Drawings and files",
- "cmd.file.deliver.desc": "From a brief or the model as it is: the drawing set, PDF, DXF, IFC and a new .rvt in one step",
+ "cmd.file.deliver.desc": "From a brief or the model as it is: the drawing set, PDF and IFC in one step",
  "deliver.title": "Drawings and files",
  "deliver.brief": "Describe the building",
  "deliver.brief_hint": "5-storey office, 40 × 18 m, two stair cores",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Replace files and make drawings",
  "deliver.go_files": "Write files",
  "deliver.why.nothing": "Turn on the drawing set or at least one file",
- "deliver.why.no_sheets": "PDF and DXF print sheets: turn on the drawing set",
+ "deliver.why.no_sheets": "PDF prints sheets: turn on the drawing set",
  "deliver.running": "Writing files to {dir}",
  "deliver.row.print": "Drawings",
  "deliver.row.ifc": "IFC model",

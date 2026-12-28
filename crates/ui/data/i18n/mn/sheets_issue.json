@@ -43,7 +43,7 @@
  "sheets.issue.done": "Засварын хувилбар нэмэгдлээ, хуудсууд: {n}",
  "sheets.project.open": "Проектын мэдээлэл…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF эсвэл DXF сонгоно уу",
+ "sheets.print.no_format": "PDF эсвэл SVG сонгоно уу",
  "sheets.print.preview": "Урьдчилан харах",
  "sheets.print.page": "Хуудас {n} / {of}",
  "sheets.project.missing": "Проектын мэдээллийн цонх байхгүй байна",

@@ -165,7 +165,7 @@
  "cmd.view.sync_sel.desc": "Đồng bộ vùng chọn: cấu kiện được chọn ở một góc nhìn sẽ được đưa vào khung nhìn ở các góc nhìn khác đang hiển thị (mặt bằng theo cao độ của chúng). Chạy lại để tắt.",
  "cmd.view.maximize.desc": "Mở rộng góc nhìn ra toàn bộ không gian làm việc. Chạy lại để khôi phục bố cục trước.",
  "cmd.mgr.level_rename.desc": "Đổi tên hoặc cao độ của tầng hiện tại.",
- "cmd.mgr.level_delete.desc": "Xóa ngay tầng hiện tại; Hoàn tác sẽ lấy lại. Không thể xóa tầng cuối cùng.",
+ "cmd.mgr.level_delete.desc": "Xóa tầng hiện tại; Hoàn tác sẽ lấy lại. Tầng có cấu kiện không bị xóa: một cửa sổ đề nghị chọn chúng hoặc chuyển sang tầng khác. Không thể xóa tầng cuối cùng.",
  "cmd.mgr.settings.desc": "Mở cài đặt chung của ứng dụng.",
  "cmd.ai.fix.desc": "AI đề xuất cách sửa cho kết quả kiểm tra. Xem các phương án và áp dụng những phương án bạn muốn.",
  "cmd.app.palette.desc": "Mở tìm kiếm lệnh. Bắt đầu gõ tên và nhấn Enter.",

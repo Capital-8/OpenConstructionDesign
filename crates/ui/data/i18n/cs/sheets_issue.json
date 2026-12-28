@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revize přidána, listy: {n}",
  "sheets.project.open": "Informace o projektu…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Zvolte PDF nebo DXF",
+ "sheets.print.no_format": "Zvolte PDF nebo SVG",
  "sheets.print.preview": "Náhled",
  "sheets.print.page": "List {n} z {of}",
  "sheets.project.missing": "Okno informací o projektu není k dispozici",

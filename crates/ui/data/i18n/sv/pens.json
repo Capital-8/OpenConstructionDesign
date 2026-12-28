@@ -1,6 +1,6 @@
 {
  "pens.title": "Pennsatser",
- "pens.note": "Linjetjocklekar i millimeter på papper och texthöjder för varje skalområde. Blad som använder satsen ritar med den på skärmen, i PDF och i DXF.",
+ "pens.note": "Linjetjocklekar i millimeter på papper och texthöjder för varje skalområde. Blad som använder satsen ritar med den på skärmen, i PDF och i SVG.",
  "pens.name": "Namn",
  "pens.base": "Baserad på",
  "pens.new_name": "Mina pennor",

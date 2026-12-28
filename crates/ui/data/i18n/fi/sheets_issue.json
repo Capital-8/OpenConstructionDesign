@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revisio lisätty, arkkeja: {n}",
  "sheets.project.open": "Projektin tiedot…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Valitse PDF tai DXF",
+ "sheets.print.no_format": "Valitse PDF tai SVG",
  "sheets.print.preview": "Esikatselu",
  "sheets.print.page": "Arkki {n} / {of}",
  "sheets.project.missing": "Projektin tiedot -ikkuna ei ole käytettävissä",

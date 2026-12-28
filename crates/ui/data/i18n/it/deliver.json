@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Disegni e file",
- "cmd.file.deliver.desc": "Da un brief o dal modello così com'è: il set di disegni, PDF, DXF, IFC e un nuovo .rvt in un solo passaggio",
+ "cmd.file.deliver.desc": "Da una richiesta o dal modello così com'è: set di tavole, PDF e IFC in un passaggio",
  "deliver.title": "Disegni e file",
  "deliver.brief": "Descrivi l'edificio",
  "deliver.brief_hint": "Ufficio su 5 piani, 40 × 18 m, due vani scala",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Sostituisci i file e crea i disegni",
  "deliver.go_files": "Scrivi file",
  "deliver.why.nothing": "Attiva il set di disegni o almeno un file",
- "deliver.why.no_sheets": "PDF e DXF stampano le tavole: attiva il set di disegni",
+ "deliver.why.no_sheets": "Il PDF stampa fogli: attiva il set di tavole",
  "deliver.running": "Scrittura file in {dir}",
  "deliver.row.print": "Disegni",
  "deliver.row.ifc": "Modello IFC",

@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revisjon lagt til, ark: {n}",
  "sheets.project.open": "Prosjektinformasjon…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Velg PDF eller DXF",
+ "sheets.print.no_format": "Velg PDF eller SVG",
  "sheets.print.preview": "Forhåndsvisning",
  "sheets.print.page": "Ark {n} av {of}",
  "sheets.project.missing": "Vinduet for prosjektinformasjon er ikke tilgjengelig",

@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Gambar dan file",
- "cmd.file.deliver.desc": "Dari brief atau model apa adanya: set gambar, PDF, DXF, IFC, dan .rvt baru dalam satu langkah",
+ "cmd.file.deliver.desc": "Dari deskripsi atau model apa adanya: set gambar, PDF, dan IFC dalam satu langkah",
  "deliver.title": "Gambar dan file",
  "deliver.brief": "Jelaskan bangunannya",
  "deliver.brief_hint": "Kantor 5 lantai, 40 × 18 m, dua inti tangga",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Ganti berkas dan buat gambar",
  "deliver.go_files": "Tulis file",
  "deliver.why.nothing": "Aktifkan set gambar atau minimal satu file",
- "deliver.why.no_sheets": "Lembar PDF dan DXF: aktifkan set gambar",
+ "deliver.why.no_sheets": "PDF mencetak lembar: aktifkan set gambar",
  "deliver.running": "Menulis file ke {dir}",
  "deliver.row.print": "Gambar",
  "deliver.row.ifc": "Model IFC",

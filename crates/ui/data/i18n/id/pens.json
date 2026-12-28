@@ -1,6 +1,6 @@
 {
  "pens.title": "Set pena",
- "pens.note": "Ketebalan garis dalam milimeter di kertas dan tinggi teks untuk setiap rentang skala. Lembar yang memakai set ini menggambar dengannya di layar, PDF, dan DXF.",
+ "pens.note": "Ketebalan garis dalam milimeter di kertas dan tinggi teks untuk setiap rentang skala. Lembar yang memakai set ini menggambar dengannya di layar, PDF, dan SVG.",
  "pens.name": "Nama",
  "pens.base": "Berdasarkan",
  "pens.new_name": "Pena saya",
