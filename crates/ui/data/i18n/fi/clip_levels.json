@@ -9,5 +9,6 @@
  "clip.why.refs": "Mitta tarvitsee mittaamansa elementit: kopioi ne sen mukana",
  "clip.why.rooms": "Vyöhyke on huonelista: kopioi sen huoneet sen mukana",
  "clip.why.same_level": "Elementit ovat jo tällä tasolla: valitse toinen",
- "clip.why.view": "Leikkauksen tai arkin merkintä pysyy omassa näkymässään"
+ "clip.why.view": "Leikkauksen tai arkin merkintä pysyy omassa näkymässään",
+ "clip.why.area": "Alueet, jotka menisivät saman kaavion toisen alueen päälle, jätettiin pois"
 }

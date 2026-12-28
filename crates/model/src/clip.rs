@@ -807,6 +807,8 @@ pub struct Clip {
     pub materials: Vec<(String, ClipRows)>,
     /// Gap rules of the elements taken, those to elements outside as well.
     pub gaps: Vec<crate::GapRule>,
+    /// Areas of the area schemes on the storeys taken whole; a paste to levels brings them.
+    pub areas: Vec<(i64, String, Vec<crate::SchemeArea>)>,
 }
 
 /// (id, ax, ay, bx, by, level) of the host wall.
@@ -897,6 +899,9 @@ impl Clip {
         });
         if !self.gaps.is_empty() {
             body["gaps"] = crate::gap_rule::to_json(&self.gaps);
+        }
+        if !self.areas.is_empty() {
+            body["areas"] = json!(self.areas);
         }
         format!("{}\n{MARK}{body}", self.describe())
     }
@@ -1069,6 +1074,10 @@ impl Clip {
                 None => vec![],
             },
             gaps: body.get("gaps").map(crate::gap_rule::from_json).unwrap_or_default(),
+            areas: match body.get("areas") {
+                Some(v) => serde_json::from_value(v.clone()).ok()?,
+                None => vec![],
+            },
             instances: body
                 .get("instances")?
                 .as_array()?
@@ -3358,6 +3367,11 @@ fn paste_in(
     crate::groups::paste_instances(db, snaps, clip, &p, o)?;
     crate::gap_rule::pasted(db, snaps, &clip.gaps, &p.new_pairs())?;
     p.report.skipped.extend(left);
+    if by_level {
+        let left = crate::area_scheme::paste(db, snaps, &clip.areas, |l| p.level_of(l))?;
+        let why = |id| (crate::area_scheme::SKIPPED_AREA.to_string(), id, crate::area_scheme::SKIP_OVERLAP.to_string());
+        p.report.skipped.extend(left.into_iter().map(why));
+    }
     Ok(p.report)
 }
 
@@ -3366,6 +3380,7 @@ impl Model {
     pub fn clip_copy(&self, items: &[(&str, i64)]) -> Result<Clip, Error> {
         let mut clip = snapshot(&self.db, items, SnapOpts { relations: true })?;
         clip.gaps = crate::gap_rule::of_clip(&self.db, &clip.tables)?;
+        clip.areas = crate::area_scheme::of_storeys(&self.db, items, clip.levels.iter().map(|l| l.0))?;
         Ok(clip)
     }
 

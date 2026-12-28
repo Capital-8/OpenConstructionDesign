@@ -147,6 +147,8 @@ pub struct MergeReport {
     pub marks_left: usize,
     /// Gap rules the colleague set or changed; they stay in that file.
     pub gaps_left: usize,
+    /// Areas of the colleague's scheme left out over areas of the same scheme here.
+    pub areas_left: usize,
 }
 
 fn attach(db: &Connection, p: &Prepared) -> Result<(), Error> {
