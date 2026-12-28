@@ -37,7 +37,12 @@ pub(crate) fn bearing_in(db: &Connection, wtype: i64) -> Result<Option<BearingLa
         if marked {
             return l.function == LayerFn::Structure && !l.guessed;
         }
-        matches!(l.function, LayerFn::Structure | LayerFn::Substrate) && kind(i) != MatKind::Insulation && !coating(&l.material)
+        // a guess names a single structural layer; here every layer that could carry is compared
+        let soft = kind(i) == MatKind::Unknown && matches!(LayerFn::guess(&l.material), LayerFn::Air | LayerFn::Membrane | LayerFn::Finish1);
+        (l.guessed || matches!(l.function, LayerFn::Structure | LayerFn::Substrate))
+            && kind(i) != MatKind::Insulation
+            && !coating(&l.material)
+            && !soft
     };
     let mut runs: Vec<BearingLayer> = vec![];
     let (mut at, mut open) = (0.0, false);
@@ -101,6 +106,19 @@ mod tests {
         let b = of(&[("Concrete", 0.06), ("Mineral wool", 0.14), ("Concrete", 0.18)]);
         assert!((b.skin - 0.2).abs() < 1e-9 && (b.thickness - 0.18).abs() < 1e-9 && !b.doubtful, "{b:?}");
         assert!(of(&[("Concrete", 0.1), ("Mineral wool", 0.14), ("Concrete", 0.1)]).doubtful);
+    }
+
+    #[test]
+    fn insulation_named_in_another_language_leaves_the_concrete_to_carry() {
+        let b = of(&[("Laine de verre", 0.2), ("B\u{e9}ton arm\u{e9}", 0.18)]);
+        assert_eq!(b.kind, MatKind::Concrete, "{b:?}");
+        assert!((b.skin - 0.2).abs() < 1e-9 && (b.thickness - 0.18).abs() < 1e-9 && !b.doubtful, "{b:?}");
+    }
+
+    #[test]
+    fn neighbouring_concrete_layers_count_as_one() {
+        let b = of(&[("Concrete C25/30", 0.1), ("Concrete C30/37", 0.12), ("Brick", 0.2)]);
+        assert!(b.kind == MatKind::Concrete && b.skin == 0.0 && (b.thickness - 0.22).abs() < 1e-9, "{b:?}");
     }
 
     #[test]

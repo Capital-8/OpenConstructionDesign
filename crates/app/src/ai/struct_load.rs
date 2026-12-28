@@ -385,7 +385,7 @@ impl Mats {
         let kinds = m.material_kinds(names.iter().map(String::as_str)).unwrap_or_default();
         let one = |n: &String| {
             let v = m.material_values(n).ok().map(|v| v[MatKey::Density as usize].clone());
-            let own = v.and_then(|v| v.si.map(|d| (d, v.given || v.agent || v.catalogue)));
+            let own = v.and_then(|v| v.si.map(|d| (d, v.given || v.agent)));
             let entered = own.filter(|(d, chosen)| *d > 0.0 && (*chosen || ddc_model::typical_density_class(n, *d).is_none()));
             let kind = kinds.get(n).copied().unwrap_or_else(|| kind_of_name(n));
             Mat { kind, entered: entered.map(|e| e.0), typical: ddc_model::material_defaults(n).density }
