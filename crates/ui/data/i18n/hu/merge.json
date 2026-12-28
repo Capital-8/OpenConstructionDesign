@@ -87,5 +87,7 @@
  "diff.report_working": "{file} írása…",
  "merge.settings_taken": "Átveendő kimutatások és IFC-osztályok: {n}.",
  "merge.views_taken": "Átveendő nézetbeállítások és üres területsémák: {n}.",
- "merge.settings_left": "Mindkét oldalon módosított, itteni állapotukban megtartott beállítások: {n}."
+ "merge.settings_left": "Mindkét oldalon módosított, itteni állapotukban megtartott beállítások: {n}.",
+ "merge.more_taken": "Szintén átveendő: {list}.",
+ "merge.left_out": "Nem lett átvéve, továbbra is csak a másik fájlban van: {list}."
 }

@@ -87,5 +87,7 @@
  "diff.report_working": "جارٍ كتابة {file}…",
  "merge.settings_taken": "الجداول وفئات IFC التي ستُنقل: {n}.",
  "merge.views_taken": "إعدادات العروض ومخططات المساحات الفارغة التي ستُنقل: {n}.",
- "merge.settings_left": "إعدادات تغيّرت في الجانبين وبقيت كما هي هنا: {n}."
+ "merge.settings_left": "إعدادات تغيّرت في الجانبين وبقيت كما هي هنا: {n}.",
+ "merge.more_taken": "سيُنقل أيضًا: {list}.",
+ "merge.left_out": "لم يُنقل وبقي في الملف الآخر فقط: {list}."
 }

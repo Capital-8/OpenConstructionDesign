@@ -317,3 +317,160 @@ fn a_placed_key_keeps_its_total_line_and_its_part() {
         assert_eq!(super::super::settings::placed_key(key, &mut map).unwrap(), want);
     }
 }
+
+/// The colleague merges a copy of `mine` into their file.
+fn sent_there(mine: &Model, theirs: &mut Model, d: &Dir) {
+    mine.snapshot_to(&d.file("sent.ddc")).unwrap();
+    let p = prepare_merge(&theirs.merge_lineage().unwrap(), &d.file("sent.ddc"), &d.file("their_work")).unwrap();
+    let plan = theirs.merge_preview(&p).unwrap();
+    theirs.merge_apply(&p, &plan, &[]).unwrap();
+}
+
+fn stored(m: &Model, key: &str) -> Option<J> {
+    crate::drawq::stored(&m.db, key)
+}
+
+fn store(m: &mut Model, key: &str, v: J) {
+    let key = key.to_string();
+    m.op("drawq_style", move |db| Ok(((), 0, crate::drawq::store(db, &key, Some(&v))?))).unwrap();
+}
+
+#[test]
+fn drawing_settings_arrive_entry_by_entry() {
+    use crate::drawq::{LinePattern, Pen, Seg};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let pen = |name: &str, mm: f32| Pen { name: name.into(), columns: vec![(50, mm)] };
+    let mut t = mine.drawq_pens().unwrap();
+    assert!(t.set(pen("fine", 0.2)) && t.set(pen("mine", 0.3)));
+    mine.set_drawq_pens(&t).unwrap();
+    let mut t = theirs.drawq_pens().unwrap();
+    assert!(t.set(pen("fine", 0.25)) && t.set(pen("bold", 0.6)) && t.set(pen("theirs", 0.4)) && t.remove("extra"));
+    theirs.set_drawq_pens(&t).unwrap();
+    let mut l = theirs.drawq_patterns().unwrap();
+    assert!(l.set(LinePattern { name: "long".into(), segs: vec![Seg::Dash(6.0), Seg::Gap(2.0)] }));
+    theirs.set_drawq_patterns(&l).unwrap();
+    let ov = format!("ov:level:{}", c.level);
+    let line = |pen: &str| json!({"cut": {"pen": pen, "pattern": "long", "color": null}});
+    store(&mut mine, &ov, json!({"walls": line("extra")}));
+    store(&mut theirs, &ov, json!({"slabs": line("theirs")}));
+    store(&mut theirs, "ov:3d:0", json!({"roofs": line("bold")}));
+    store(&mut theirs, &format!("acrop:level:{}", c.level), json!(12.5));
+    drop(theirs);
+    let (plan, rep) = merge(&mut mine, &d);
+    assert_eq!((plan.nothing, plan.views, plan.settings_left), (false, 3, 0), "{plan:?}");
+    assert_eq!(plan.more, [("pens", 2), ("patterns", 1)]);
+    assert_eq!(plan.left_out, [("pens", 2)], "one changed on both sides, one still drawn with");
+    assert_eq!((rep.views, &rep.more, &rep.left_out), (3, &plan.more, &plan.left_out));
+    let pens = mine.drawq_pens().unwrap();
+    let mm = |n: &str| pens.get(n).map(|p| p.at(50));
+    assert_eq!((mm("fine"), mm("mine"), mm("bold"), mm("theirs")), (Some(0.2), Some(0.3), Some(0.6), Some(0.4)));
+    assert!(mm("extra").is_some());
+    assert!(mine.drawq_patterns().unwrap().get("long").is_some());
+    assert_eq!(stored(&mine, &ov), Some(json!({"walls": line("extra"), "slabs": line("theirs")})));
+    assert_eq!(stored(&mine, "ov:3d:0"), Some(json!({"roofs": line("bold")})));
+    assert_eq!(stored(&mine, &format!("acrop:level:{}", c.level)), Some(json!(12.5)));
+    let q = prepare(&mine, &d);
+    assert!(mine.merge_preview(&q).unwrap().nothing);
+    mine.undo().unwrap();
+    assert_eq!(stored(&mine, &ov), Some(json!({"walls": line("extra")})));
+    assert!(stored(&mine, "ov:3d:0").is_none() && stored(&mine, "patterns").is_none());
+    assert!(mine.drawq_pens().unwrap().get("theirs").is_none());
+}
+
+#[test]
+fn what_the_colleague_took_from_here_does_not_come_back() {
+    use crate::{phases::ViewKey, AnnoView};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let (view, other) = (ViewKey::Plan(c.level), mine.add_level("Mine", 3.0).unwrap());
+    mine.set_view_crop(view, Some([0.0, 0.0, 4.0, 3.0])).unwrap();
+    mine.set_anno_scale(AnnoView::Plan(c.level), 20.0).unwrap();
+    mine.set_view_crop(ViewKey::Plan(other), Some([0.0, 0.0, 1.0, 1.0])).unwrap();
+    mine.add_area_scheme("Rent").unwrap();
+    sent_there(&mine, &mut theirs, &d);
+    assert!(theirs.view_crop(view).unwrap().is_some() && theirs.area_schemes().unwrap().len() == 1);
+    theirs.add_level("Theirs", 9.0).unwrap();
+    drop(theirs);
+    mine.set_view_crop(view, None).unwrap();
+    mine.set_anno_scale(AnnoView::Plan(c.level), 100.0).unwrap();
+    mine.set_view_crop(ViewKey::Plan(other), Some([0.0, 0.0, 2.0, 2.0])).unwrap();
+    mine.delete_area_scheme("Rent").unwrap();
+    let (plan, _) = merge(&mut mine, &d);
+    assert_eq!((plan.views, plan.settings_left), (0, 0), "{plan:?}");
+    assert_eq!(mine.view_crop(view).unwrap(), None);
+    assert_eq!(mine.view_crop(ViewKey::Plan(other)).unwrap(), Some([0.0, 0.0, 2.0, 2.0]));
+    assert_eq!(mine.anno_scale(AnnoView::Plan(c.level)).unwrap(), 100.0);
+    assert!(mine.area_schemes().unwrap().is_empty());
+}
+
+#[test]
+fn issues_arrive_with_comments_and_the_elements_they_are_about() {
+    use crate::{Topic, TopicEdit, TopicElem};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start_with(&d, |m, _| {
+        m.topic_add(&Topic::new("Both")).unwrap();
+        m.topic_add(&Topic::new("Gone here")).unwrap();
+    });
+    let id = |m: &Model, title: &str| -> i64 { m.db.query_row("SELECT id FROM issue WHERE title=?1", [title], |r| r.get(0)).unwrap() };
+    let status = |s: &str| TopicEdit { status: Some(s.into()), ..Default::default() };
+    let (a, b) = (mine.add_wall(&wall_spec(60.0, c.level, c.types.0)).unwrap(), theirs.add_wall(&wall_spec(70.0, c.level, c.types.0)).unwrap());
+    assert_eq!(a, b);
+    mine.topic_add(&Topic::new("Mine")).unwrap();
+    mine.topic_delete(id(&mine, "Gone here")).unwrap();
+    mine.topic_edit(id(&mine, "Both"), &TopicEdit { assignee: Some("Ann".into()), ..Default::default() }).unwrap();
+    let mut t = Topic::new("Theirs");
+    t.elements = vec![TopicElem::local("wall", b)];
+    t.source = "clash".into();
+    t.source_key = format!("wall:{b}|wall:{}", c.walls[0]);
+    let new = theirs.topic_add(&t).unwrap();
+    theirs.topic_comment_add(new, "Ben", "Look here").unwrap();
+    let both = id(&theirs, "Both");
+    theirs.topic_edit(both, &status("closed")).unwrap();
+    theirs.topic_comment_add(both, "Ben", "Done").unwrap();
+    drop(theirs);
+    let (plan, rep) = merge(&mut mine, &d);
+    assert_eq!((&plan.more, &rep.more), (&vec![("issues", 2)], &vec![("issues", 2)]));
+    assert!(plan.left_out.is_empty(), "{plan:?}");
+    let got = mine.topic_get(id(&mine, "Theirs")).unwrap();
+    assert_eq!((got.comments.len(), got.comments[0].text.as_str(), got.source_key.as_str()), (1, "Look here", ""));
+    let wall = got.elements[0].id;
+    assert_ne!(wall, a, "the wall with this number is mine");
+    assert_eq!(mine.topic_all().unwrap().len(), 3, "the issue deleted here stays deleted");
+    let got = mine.topic_get(id(&mine, "Both")).unwrap();
+    assert_eq!((got.status.as_str(), got.assignee.as_str(), got.comments.len()), ("closed", "Ann", 1));
+    let q = prepare(&mine, &d);
+    let again = mine.merge_preview(&q).unwrap();
+    assert!(again.nothing && again.left_out.is_empty(), "{again:?}");
+    mine.undo().unwrap();
+    let got = mine.topic_get(id(&mine, "Both")).unwrap();
+    assert_eq!((got.status.as_str(), got.comments.len(), mine.topic_all().unwrap().len()), ("open", 0, 2));
+}
+
+#[test]
+fn what_a_merge_leaves_out_is_named() {
+    use crate::{phases::ViewKey, MeasureAnchor, MeasureKind, MeasurePin, MeasureSpec, Topic, TopicEdit};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start_with(&d, |m, _| {
+        m.topic_add(&Topic::new("Both")).unwrap();
+        m.add_attachment("shared.pdf", "application/pdf", b"x").unwrap();
+    });
+    let pin = |x: f64| MeasurePin { anchor: MeasureAnchor::Point([x, 0.0, 0.0]), fallback: [x, 0.0, 0.0] };
+    let spec = MeasureSpec { kind: MeasureKind::Distance, view: ViewKey::Plan(c.level), pins: vec![pin(0.0), pin(2.0)], label: "Gap".into() };
+    theirs.add_measures(&[spec]).unwrap();
+    theirs.add_attachment("letter.pdf", "application/pdf", b"yy").unwrap();
+    for (m, s) in [(&mut mine, "closed"), (&mut theirs, "resolved")] {
+        m.topic_edit(1, &TopicEdit { status: Some(s.into()), ..Default::default() }).unwrap();
+    }
+    drop(theirs);
+    let q = prepare(&mine, &d);
+    let plan = mine.merge_preview(&q).unwrap();
+    assert!(plan.nothing, "{plan:?}");
+    assert_eq!(plan.left_out, [("issues", 1), ("measurements", 1), ("attachments", 1)]);
+    let (_, rep) = merge(&mut mine, &d);
+    assert_eq!(rep.left_out, plan.left_out);
+    assert_eq!(mine.topic_get(1).unwrap().status, "closed");
+    let q = prepare(&mine, &d);
+    let again = mine.merge_preview(&q).unwrap();
+    assert_eq!(again.left_out, [("measurements", 1), ("attachments", 1)], "a second look says it again");
+}
