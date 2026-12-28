@@ -999,6 +999,7 @@ impl Editor {
             .iter()
             .map(|w| self.snap_wall(w))
             .collect();
+        self.tool.arcs = (0..self.walls.len()).filter_map(|i| Some((i, self.snap_arc(&self.walls[i])?))).collect();
         let mut strips = self.strips(&self.walls);
         let cut_rel = crate::plan_range::range(self).cut;
         // a leaning wall is drawn by its horizontal section at the cut height
@@ -1197,6 +1198,7 @@ impl Editor {
     }
 
     pub(crate) fn handle_opening(&mut self, e: Event) {
+        self.otool.mark = self.tool.mark;
         match self.otool.handle(e) {
             OpOutcome::Nothing => {}
             OpOutcome::Exit => self.set_mode(Mode::Select),
