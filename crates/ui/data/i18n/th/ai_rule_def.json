@@ -5,6 +5,7 @@
  "ai.check.level_top_below_base": "{0}: ด้านบนไม่สูงกว่าฐาน",
  "ai.check.level_host_differs": "ส่วนประกอบอยู่คนละระดับกับโฮสต์ ({0})",
  "ai.check.clash": "การชนกัน: {a} และ {b}",
+ "ai.check.clash_touch": "สัมผัสกัน: {a} และ {b} (ความยาวสัมผัส ไม่ซ้อนทับ)",
  "ai.check.opening_no_host": "ช่องเปิดไม่มีผนัง",
  "ai.check.comp_no_host": "ส่วนประกอบที่ติดกับผนังไม่มีผนัง",
  "ai.check.opening_outside": "{0} ไม่พอดีกับผนัง",
@@ -13,7 +14,7 @@
  "ai.check.room_open": "ห้องไม่ถูกปิดล้อมด้วยผนัง",
  "ai.check.zero_size": "{0}: ขนาดเป็นศูนย์",
  "ai.check.duplicate": "{0}: องค์ประกอบอยู่ตำแหน่งเดียวกัน",
- "ai.check.wall_in_opening": "มีผนังขวางอยู่ในช่องประตูหรือหน้าต่าง",
+ "ai.check.wall_across_opening": "มีผนังขวางอยู่ในช่องประตูหรือหน้าต่าง",
  "ai.check.wall_overlap": "ผนังทับกันตามแนวเส้นเดียวกัน",
  "ai.check.param_missing": "พารามิเตอร์ {0} ว่างบน {1}: องค์ประกอบ {2} รายการ",
  "ai.check.room_no_name": "ห้องที่ไม่มีชื่อ: {0}",
@@ -41,6 +42,5 @@
  "ai.check.stair_no_arrival": "บันไดขึ้นไปถึงจุดที่ไม่มีพื้น: พื้นที่ใกล้ที่สุดอยู่ห่าง {0} ม.",
  "ai.check.wall_in_opening": "ผนังสิ้นสุดภายใน {0}",
  "ai.check.grid_clear": "เส้นกริด {0} ไม่ผ่านผนังหรือเสาใดเลย",
- "ai.check.grid_not_checked": "ไม่ได้ตรวจสอบเส้นกริด: โครงการมีเมชที่นำเข้า",
- "ai.check.clash_touch": "สัมผัสกัน: {a} และ {b} (ความยาวสัมผัส ไม่ซ้อนทับ)"
+ "ai.check.grid_not_checked": "ไม่ได้ตรวจสอบเส้นกริด: โครงการมีเมชที่นำเข้า"
 }

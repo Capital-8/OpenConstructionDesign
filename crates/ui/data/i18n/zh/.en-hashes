@@ -55,6 +55,7 @@
 "ai.check.sheet_no_dims": "381aead1",
 "ai.check.stair_no_arrival": "63a09ccf",
 "ai.check.stair_outside_shaft": "2677776e",
+"ai.check.wall_across_opening": "def3b915",
 "ai.check.wall_free_end": "290046e8",
 "ai.check.wall_in_opening": "89fad9e7",
 "ai.cost_limit.change": "4553a551",
