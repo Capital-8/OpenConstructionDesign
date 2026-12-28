@@ -536,6 +536,10 @@ fn main() -> Result<(), String> {
                 return Err(fatal_gfx(&e, can_safe, &mut log));
             }
         };
+        if gfx::single_sample_window(cfg!(target_os = "linux"), pick, &desc) {
+            log.line("software or virgl drawing: the window uses one sample");
+            gfx::set_window_samples(1);
+        }
         let chosen = gfx::ladder_position(&gfx::recovery_ladder(), pick);
         if let Some(g) = &guard {
             g.chosen(chosen);
