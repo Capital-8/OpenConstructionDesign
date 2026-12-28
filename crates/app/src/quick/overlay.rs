@@ -252,7 +252,9 @@ fn short(s: &str, n: usize) -> String {
 /// Tips deck: shown after the first-run welcome, until the "Don't show again" option is chosen.
 pub fn tips(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     // not on top of a tool, the palette, or recovery/warning windows
-    if !app.quick.tips.open || !app.prefs.first_run_done || !super::idle(app) {
+    // the screen tour speaks first
+    let tour = crate::help::ui_tour::is_open();
+    if tour || !app.quick.tips.open || !app.prefs.first_run_done || !super::idle(app) {
         return;
     }
     let c = &app.sh.cat;
@@ -325,6 +327,19 @@ pub fn tips(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_tip_cards_wait_for_the_screen_tour() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        (a.prefs.first_run_done, a.quick.tips.open) = (true, true);
+        crate::help::ui_tour::start();
+        let ctx = egui::Context::default();
+        let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 700.0));
+        let _ = ctx.run(egui::RawInput { screen_rect: Some(area), ..Default::default() }, |ctx| {
+            super::tips(&mut a, ctx, area);
+        });
+        assert!(ctx.memory(|m| m.area_rect(egui::Id::new("ddc.quick.tips"))).is_none());
+    }
+
     #[test]
     fn style_chips_differ_in_every_language() {
         let reg = ddc_ui::Registry::builtin();
