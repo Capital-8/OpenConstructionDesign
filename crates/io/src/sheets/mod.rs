@@ -1893,7 +1893,6 @@ impl SheetDrawing {
                     let mut common = dxf::Common::on_layer(LAYERS[*layer]);
                     common.lineweight = Some(lw(*weight));
                     common.true_color = rgb.map(true_color);
-                    common.color = (*layer == HATCH && rgb.is_none()).then_some(HATCH_ACI);
                     // the view transform is a similarity: its scale is the length of a unit step
                     let (o, x) = (f(*c), f([c[0] + 1.0, c[1]]));
                     let s = (x[0] - o[0]).hypot(x[1] - o[1]);
@@ -2079,9 +2078,5 @@ pub fn to_dwg(
     let pairs: Vec<(&str, &str)> = blocks.iter().map(|b| b.as_str()).zip(names.iter().map(|n| n.as_str())).collect();
     let (bytes, rep) = crate::dwg::write_bytes_named(&doc, &pairs).map_err(|e| e.to_string())?;
     log.extend(rep.log());
-    let logos = sheets.iter().filter(|s| s.2.logo.is_some()).count();
-    if logos > 0 {
-        log.push(format!("logo picture in the title block: {logos} not written (not supported by the DWG export)"));
-    }
     Ok((bytes, rep, log))
 }

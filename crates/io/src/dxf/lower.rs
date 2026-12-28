@@ -1178,25 +1178,6 @@ pub fn pattern_segments(
     Some(out)
 }
 
-/// [`pattern_segments`] for a pattern of any density: past `cap` only every 2nd, 4th, 8th...
-/// line is drawn, each at its true place; `true` when lines were left out.
-pub fn pattern_thinned(
-    loops: &[Vec<(f64, f64)>],
-    lines: &[PatLine],
-    cap: usize,
-) -> (Vec<((f64, f64), (f64, f64))>, bool) {
-    let mut lines = lines.to_vec();
-    for k in 0..40 {
-        if let Some(s) = pattern_segments(loops, &lines, cap) {
-            return (s, k > 0);
-        }
-        for l in &mut lines {
-            l.offset = (l.offset.0 * 2.0, l.offset.1 * 2.0);
-        }
-    }
-    (vec![], true)
-}
-
 /// A whole circle as a closed loop (used for round columns and dots).
 pub fn circle_ring(c: (f64, f64), r: f64) -> Vec<(f64, f64)> {
     let k = steps(TAU, r, f64::INFINITY);

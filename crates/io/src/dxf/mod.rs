@@ -9,7 +9,6 @@ mod bridge;
 pub(crate) mod codepage;
 #[cfg(any(test, feature = "dxf-write"))]
 mod comp_blocks;
-mod dims;
 mod entities;
 mod expand;
 mod ltypes;

@@ -2178,11 +2178,7 @@ fn aci_rgb(i: u8) -> [u8; 3] {
 /// or a pale tint, which would print as a black area.
 fn nearest_aci(rgb: i32) -> i16 {
     let t = [(rgb >> 16) & 255, (rgb >> 8) & 255, rgb & 255];
-    if t.iter().all(|c| *c < 26) {
-        return 7;
-    }
     (1..=255u8)
-        .filter(|i| *i != 7)
         .min_by_key(|&i| {
             let c = aci_rgb(i);
             (0..3).map(|k| (i32::from(c[k]) - t[k]).pow(2)).sum::<i32>()
