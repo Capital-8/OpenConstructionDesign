@@ -772,7 +772,7 @@ fn in_wall(db: &Connection, id: i64) -> Result<Option<InWall>, Error> {
     let Some(res) = cache.resolve(db, r.ctype, &r.vals)? else { return Ok(None) };
     let (f, _) = cache.ctype(db, r.ctype)?;
     // a door, window or recessed part is meant to be in its wall
-    if bulge != 0.0 || length < 1e-9 || !f.host_voids(&res, Lod::Medium).map_err(fam_err)?.is_empty() {
+    if bulge != 0.0 || length < 1e-9 || f.host_voids(&res, Lod::Medium).map_err(fam_err)?.iter().any(|m| !m.triangles.is_empty()) {
         return Ok(None);
     }
     let (off, t): (Option<f64>, f64) = db.query_row(
