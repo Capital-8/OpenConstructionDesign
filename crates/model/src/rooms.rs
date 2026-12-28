@@ -34,6 +34,16 @@ pub struct RoomQty {
     pub rings: Vec<Vec<(f64, f64)>>,
 }
 
+/// A room as the plan draws it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RoomRings {
+    pub id: i64,
+    pub name: String,
+    pub number: String,
+    /// As in [`RoomQty`].
+    pub rings: Vec<Vec<(f64, f64)>>,
+}
+
 /// Room separator: a segment on a level.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SepSpec {
@@ -851,6 +861,24 @@ impl Model {
             volume: r.get(2)?,
             rings: serde_json::from_str(&rings)?,
         }))
+    }
+
+    /// Id, name, number and outlines of the enclosed rooms of a level, by id: one statement for all.
+    pub fn level_room_rings(&self, level: i64) -> Result<Vec<RoomRings>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT r.id, r.name, r.number, q.rings FROM room r JOIN room_qty q ON q.room=r.id \
+             WHERE r.level=?1 ORDER BY r.id",
+        )?;
+        let rows = st
+            .query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get::<_, String>(3)?)))?
+            .collect::<Result<Vec<(i64, String, String, String)>, _>>()?;
+        // a room whose outline cannot be read is left out, the others stay
+        Ok(rows
+            .into_iter()
+            .filter_map(|(id, name, number, rings)| {
+                Some(RoomRings { id, name, number, rings: serde_json::from_str(&rings).ok()? })
+            })
+            .collect())
     }
 
     /// Room diagnostics: (id, text). Empty: every room is enclosed and alone in its region.
