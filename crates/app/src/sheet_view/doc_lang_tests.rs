@@ -138,6 +138,40 @@ fn sheet_schedules_follow_the_document_language() {
     }
 }
 
+/// A sheet composed in another language than the project's (a set asked for in it), and the
+/// tables of a DWG: the schedule under the words has one total line, not one per language.
+#[test]
+fn a_schedule_has_one_total_line_whatever_language_its_sheet_is_in() {
+    let mut ed = editor();
+    let s = sheet(&mut ed, "iso");
+    place(&mut ed, s, &Payload::Schedule(format!("walls{}", io::TOTAL_KEY)), (40.0, 250.0), 0.0).unwrap();
+    let label = |l: Lang| format!("{}: ", crate::tr_in(l, "dset.total", &[]));
+    let all = [Lang::En, Lang::De, Lang::Ja].map(label);
+    let rows = in_lang(&mut ed, None, false, |ed| schedule_table(ed, "walls").unwrap().rows.len());
+    for (code, asked) in [(None, Lang::En), (None, Lang::De), (Some("de"), Lang::En), (Some("ja"), Lang::De)] {
+        let (texts, printed) = in_lang(&mut ed, code, false, |ed| {
+            with_ctx_in(ed, asked, None, None, None, |ctx| {
+                let c = io::compose_sheet(&ed.model, s, ctx).unwrap();
+                let texts: Vec<String> = c.drawing.marks.iter().filter_map(|(_, m)| match m {
+                    Mark::Text { s, .. } => Some(s.clone()),
+                    _ => None,
+                }).collect();
+                (texts, (ctx.schedules)("walls").unwrap())
+            })
+        });
+        let totals: Vec<&String> = texts.iter().filter(|t| all.iter().any(|l| t.starts_with(l.as_str()))).collect();
+        assert_eq!(totals.len(), 1, "{code:?} asked {asked:?}: {totals:?}");
+        assert!(totals[0].starts_with(&label(asked)), "{code:?} asked {asked:?}: {totals:?}");
+        assert_eq!(printed.rows.len(), rows + 1, "{code:?} asked {asked:?}");
+    }
+    // a DWG without a document language speaks English under any interface
+    let (word, last) = in_lang(&mut ed, None, true, |ed| {
+        let (words, tables) = dwg_words(ed, &[s]);
+        (words("dset.total"), tables["walls"].rows.last().unwrap()[0].clone())
+    });
+    assert!(last.starts_with(&format!("{word}: ")), "{word}: {last}");
+}
+
 #[test]
 fn drawing_set_tags_follow_the_document_language() {
     for (code, ui_ru, want) in [(None, false, "D1"), (None, true, "Д1"), (Some("de"), false, "T1")] {
