@@ -173,7 +173,7 @@ ai.ask | P J | - | ? | ? | todo |
 ai.explain | P C J R | - | ? | ? | todo |
 ctx.wall.profile | P R | wall | 0 | once | run |
 ctx.wall.attach | P R | wall | ? | ? | todo |
-ctx.mep.fitting | P R | duct,pipe | ? | ? | todo |
+ctx.mep.fitting | P R | mep | ? | ? | todo |
 arch.section | P M | - | 0 | tool | run |
 mod.change_type | P C M | - | 0 | once | run |
 mod.select_similar | P C M | - | 0 | once | run |
@@ -237,8 +237,8 @@ file.save_copy | P P | - | ? | ? | todo |
 mod.apply_hide | P C M | * | 0 | once | run |
 mod.select_similar_project | P C M | - | 0 | once | run |
 view.perf_stats | P R | - | ? | ? | todo |
-edit.flip_hand | P C A | opening | 1 | once | run |
-edit.flip_facing | P C A | opening | 1 | once | run |
+edit.flip_hand | P C A | door,window | 1 | once | run |
+edit.flip_facing | P C A | door,window | 1 | once | run |
 data.merge_file | P R | - | 0 | once | run |
 data.compare_version | P R | - | 0 | once | run |
 file.versions | P R | - | 0 | once | run |
