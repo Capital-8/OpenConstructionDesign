@@ -32,8 +32,8 @@ const DOC_EDITS: &[(&str, &[&str])] = &[
     ("material", &["name", "color", "hatch", "density", "conductivity", "specific_heat", "calc_values", "note", "roughness", "metallic", "opacity", "ior", "texture", "texture_size", "normal_map", "rough_map", "tone_map", "tone_size"]),
     ("sheet", &["number", "name", "paper", "landscape", "standard", "title_block"]),
     ("viewport", &["scale", "center", "crop", "title", "detail"]),
-    ("plan_view", &["detail", "graphics", "phase", "range", "tags"]),
-    ("section_view", &["detail", "graphics", "phase", "tags"]),
+    ("plan_view", &["detail", "graphics", "phase", "range", "tags", "annotation_crop", "dependent_views"]),
+    ("section_view", &["detail", "graphics", "phase", "tags", "annotation_crop"]),
     ("view_3d", &["detail", "graphics", "phase", "render"]),
     ("project", &["text_styles", "params", "category_codes", "ifc_classes", "tag_types", "dim_styles", "new_dim_style", "wall_type_ratings", "slab_type_ratings"]),
 ];
