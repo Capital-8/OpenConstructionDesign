@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "หน้าต่าง",
  "dlg.dw.class.rooms": "ห้อง",
  "dlg.dw.class.grids": "กริด",
- "dlg.dw.class.columns": "เสา"
+ "dlg.dw.class.columns": "เสา",
+ "dlg.dw.browser": "แบบพื้นหลัง"
 }

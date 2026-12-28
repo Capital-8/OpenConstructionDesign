@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Okna",
  "dlg.dw.class.rooms": "Místnosti",
  "dlg.dw.class.grids": "Osy sítě",
- "dlg.dw.class.columns": "Sloupy"
+ "dlg.dw.class.columns": "Sloupy",
+ "dlg.dw.browser": "Podklady"
 }
