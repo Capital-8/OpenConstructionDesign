@@ -308,20 +308,28 @@ pub fn id_of(it: &Item) -> i64 {
     }
 }
 
-/// The project's family for `def` (by uid, then name), loading it when there is none. A family
-/// the project has is taken as it is, never overwritten.
-pub fn ensure_family(m: &mut Model, name: &str, def: &str) -> Result<i64, Error> {
+/// The project's family for `def`, by name, then uid.
+pub fn present(m: &Model, name: &str, def: &str) -> Result<Option<i64>, Error> {
     if let Some(id) = m.family_id(name)? {
-        return Ok(id);
+        return Ok(Some(id));
     }
     if let Some(u) = uid_of(def) {
         for (id, _) in m.families()? {
             if uid_of(&m.family_def(id)?) == Some(u) {
-                return Ok(id);
+                return Ok(Some(id));
             }
         }
     }
-    m.load_family(def)
+    Ok(None)
+}
+
+/// The project's family for `def`, loading it when there is none. A family the project has is
+/// taken as it is, never overwritten.
+pub fn ensure_family(m: &mut Model, name: &str, def: &str) -> Result<i64, Error> {
+    match present(m, name, def)? {
+        Some(id) => Ok(id),
+        None => m.load_family(def),
+    }
 }
 
 impl LibType {
