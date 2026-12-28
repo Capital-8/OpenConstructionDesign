@@ -1642,3 +1642,24 @@ fn a_followed_beam_is_never_thrown_along_its_wall() {
     f.m.move_elements(&[Target::Wall(v)], (0.0, 3.0)).unwrap();
     assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 8.0)));
 }
+
+#[test]
+fn the_end_index_finds_what_reading_every_wall_finds() {
+    let at = |i: i64, k: i64| (((i * k) % 23) as f64 * 0.5, ((i * (k + 4)) % 19) as f64 * 0.5);
+    let walls: Vec<Row> = (0..400).map(|i| (i, at(i, 7), at(i, 11), 0.0)).collect();
+    let ends = Ends::new(walls.iter().copied());
+    let mut found = 0;
+    for &(_, a, b, _) in &walls {
+        if len(sub(b, a)) < 1e-9 {
+            continue;
+        }
+        let want: Vec<(i64, bool, P)> = walls
+            .iter()
+            .flat_map(|&(n, na, nb, _)| [(n, false, na), (n, true, nb)])
+            .filter(|e| seg_dist(e.2, a, b) <= JOIN_TOL)
+            .collect();
+        found += want.len();
+        assert_eq!(ends.on(a, b), want);
+    }
+    assert!(found > 800, "the walls must touch for this to check anything: {found}");
+}
