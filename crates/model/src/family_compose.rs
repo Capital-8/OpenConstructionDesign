@@ -1466,6 +1466,8 @@ fn repair(o: &mut Map<String, J>, inherited: Option<&str>, p: &mut Prepared) -> 
         let Some(m) = f.as_object_mut() else { continue };
         let mut q = Prepared::default();
         repair(m, unit, &mut q);
+        q.def = J::Object(m.clone());
+        named_sizes_hold(&mut q);
         let name = m.get("name").and_then(|n| n.as_str()).unwrap_or("?").to_string();
         for x in q.problems {
             problem(p, format!("/families/{i}{}", x.path), &x.code, x.msg, x.fix);
