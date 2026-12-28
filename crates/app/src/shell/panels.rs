@@ -261,6 +261,7 @@ impl EditorApp {
         let th = &s.theme;
         let mut go3d = None;
         let mut open: Option<i64> = None;
+        let mut open_under: Option<usize> = None;
         let mut act: Option<(i64, u8)> = None;
         // level: 0 open plan, 1 rename, 2 delete, 3 new
         let mut lact: Option<(i64, u8)> = None;
@@ -472,6 +473,16 @@ impl EditorApp {
                             th,
                             &mut row,
                         );
+                        let (n, under) = super::drawing_win::browser_rows(
+                            ui,
+                            &mut self.plan.drawings,
+                            &levels,
+                            &|n: &str| tree_ux::matches(&q, n),
+                            th,
+                            &mut row,
+                        );
+                        hits += n;
+                        open_under = under.or(open_under);
                         let found: Vec<&(i64, String, f64)> = levels
                             .iter()
                             .rev()
@@ -633,6 +644,14 @@ impl EditorApp {
                 }
                 _ => {}
             }
+        }
+        if let Some(d) = open_under.and_then(|k| self.plan.drawings.list.get(k)) {
+            crate::sheet_view::deactivate();
+            self.ed.set_level(d.level);
+            self.view3d = false;
+            self.section = None;
+            self.plan.drawings.sel = open_under.unwrap_or(0);
+            self.plan.drawings.layers_open = true;
         }
         if let Some(v) = go3d {
             crate::sheet_view::deactivate();

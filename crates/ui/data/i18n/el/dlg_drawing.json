@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Παράθυρα",
  "dlg.dw.class.rooms": "Χώροι",
  "dlg.dw.class.grids": "Κάνναβοι",
- "dlg.dw.class.columns": "Κολώνες"
+ "dlg.dw.class.columns": "Κολώνες",
+ "dlg.dw.browser": "Υπόβαθρα"
 }

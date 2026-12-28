@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Windows",
  "dlg.dw.class.rooms": "Rooms",
  "dlg.dw.class.grids": "Grids",
- "dlg.dw.class.columns": "Columns"
+ "dlg.dw.class.columns": "Columns",
+ "dlg.dw.browser": "Underlays"
 }

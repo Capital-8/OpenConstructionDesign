@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Fönster",
  "dlg.dw.class.rooms": "Rum",
  "dlg.dw.class.grids": "Axelnät",
- "dlg.dw.class.columns": "Pelare"
+ "dlg.dw.class.columns": "Pelare",
+ "dlg.dw.browser": "Underlag"
 }

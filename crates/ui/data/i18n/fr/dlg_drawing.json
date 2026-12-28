@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Fenêtres",
  "dlg.dw.class.rooms": "Pièces",
  "dlg.dw.class.grids": "Trames",
- "dlg.dw.class.columns": "Poteaux"
+ "dlg.dw.class.columns": "Poteaux",
+ "dlg.dw.browser": "Calques de fond"
 }

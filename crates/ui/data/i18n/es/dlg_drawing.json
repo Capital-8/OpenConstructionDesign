@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Ventanas",
  "dlg.dw.class.rooms": "Salas",
  "dlg.dw.class.grids": "Ejes",
- "dlg.dw.class.columns": "Pilares"
+ "dlg.dw.class.columns": "Pilares",
+ "dlg.dw.browser": "Planos de fondo"
 }

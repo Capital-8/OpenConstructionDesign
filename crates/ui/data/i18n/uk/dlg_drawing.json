@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Вікна",
  "dlg.dw.class.rooms": "Приміщення",
  "dlg.dw.class.grids": "Сітки",
- "dlg.dw.class.columns": "Колони"
+ "dlg.dw.class.columns": "Колони",
+ "dlg.dw.browser": "Підкладки"
 }

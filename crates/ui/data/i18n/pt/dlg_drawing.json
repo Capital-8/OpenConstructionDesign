@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Janelas",
  "dlg.dw.class.rooms": "Espaços",
  "dlg.dw.class.grids": "Malhas",
- "dlg.dw.class.columns": "Pilares"
+ "dlg.dw.class.columns": "Pilares",
+ "dlg.dw.browser": "Bases"
 }
