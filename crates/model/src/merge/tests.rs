@@ -915,6 +915,42 @@ fn references_of_annotations_do_not_move_tables_in_the_text_hash() {
 }
 
 #[test]
+fn a_scheme_spelled_otherwise_is_the_scheme_here() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let ring = |x: f64| vec![vec![(x, 0.0), (x + 4.0, 0.0), (x + 4.0, 3.0), (x, 3.0)]];
+    mine.add_area_scheme("Rent").unwrap();
+    mine.add_scheme_area("Rent", c.level, "Shop", 50.0, ring(0.0)).unwrap();
+    for s in ["Other", "rent"] {
+        theirs.add_area_scheme(s).unwrap();
+    }
+    theirs.add_scheme_area("rent", c.level, "Over", 50.0, ring(2.0)).unwrap();
+    theirs.add_scheme_area("rent", c.level, "Free", 50.0, ring(6.0)).unwrap();
+    theirs.show_area_scheme(c.level, "rent").unwrap();
+    let number = |m: &Model, s: &str| m.numbered_schemes().unwrap().into_iter().find(|x| x.1 == s).unwrap().0;
+    let (own, there) = (number(&mine, "Rent"), number(&theirs, "rent"));
+    assert_ne!(own, there);
+    let sheet = theirs.add_sheet(&crate::SheetDef::new("A-1", "S")).unwrap();
+    let place = crate::SchedulePlace { sheet, schedule: format!("area_scheme:{there}"), pos: (10.0, 10.0) };
+    theirs.add_schedule_place(&place).unwrap();
+    drop(theirs);
+    let before = mine.scheme_report("Rent").unwrap();
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    let rep = mine.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(mine.area_schemes().unwrap(), ["Rent"]);
+    let areas = mine.scheme_areas("Rent", c.level).unwrap();
+    assert_eq!(areas.iter().map(|a| (a.id, a.name.as_str())).collect::<Vec<_>>(), [(1, "Shop"), (2, "Free")]);
+    assert_eq!(rep.areas_left, 1, "the one left out is told");
+    assert_eq!(mine.shown_area_scheme(c.level).unwrap().as_deref(), Some("Rent"));
+    let key: String = mine.db.query_row("SELECT schedule FROM sheet_schedule", [], |r| r.get(0)).unwrap();
+    assert_eq!(key, format!("area_scheme:{own}"));
+    mine.undo().unwrap();
+    assert_eq!(mine.scheme_report("Rent").unwrap(), before);
+    assert_eq!(mine.shown_area_scheme(c.level).unwrap(), None);
+}
+
+#[test]
 fn work_wanted_by_the_colleague_arrives_with_its_place_and_fact() {
     use crate::scope::{FactSpec, IntentSpec, Subject};
     let d = Dir::new();
