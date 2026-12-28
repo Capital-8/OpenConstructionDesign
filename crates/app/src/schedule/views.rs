@@ -7,7 +7,7 @@
 
 use super::multi::{self, ColSpec, MultiDef};
 use super::ui::preset::Preset;
-use super::{fmt, header_in, tl, Cat, Kind, Table, Val};
+use super::{fmt, header_in, linked, tl, Cat, Kind, Table, Val};
 use crate::editor::{Editor, OpFn};
 use ddc_ui::i18n::Lang;
 

@@ -448,10 +448,20 @@ fn start(task: Task) {
             let _look = look.enter();
             ddc_geom::cancel::scope(&mine.token(), || work(&mine));
         },
-        move |_| shared().end(&lost, || State::Bad),
+        move |_| {
+            let mut s = shared();
+            // the file that broke the thread is not tried again; those behind it can be
+            let left = s.load.as_mut().filter(|l| Arc::ptr_eq(&l.watch.ctl, &lost)).map(|l| std::mem::take(&mut l.queue));
+            for t in left.unwrap_or_default() {
+                for slot in &t.slots {
+                    s.set(slot, &t.source, State::Stopped);
+                }
+            }
+            s.end(&lost, || State::Bad);
+        },
     );
     if made.is_err() {
-        shared().end(&ctl, || State::Bad);
+        shared().end(&ctl, || State::Stopped);
     }
 }
 
