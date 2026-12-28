@@ -95,7 +95,7 @@ jobs:
       - run: git config --global core.autocrlf false
       - uses: actions/checkout@v4
         with:
-          ref: fix/author-scripts-214
+          ref: fix/author-blind-214
           fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
@@ -136,7 +136,7 @@ jobs:
           t cargo test -p ddc-app --lib ai::geo
           t cargo test -p ddc-model --lib family_
           t cargo test -p ddc-model --lib comp
-          t cargo test -p ddc-model --test components a_stored_empty
+          t cargo test -p ddc-model --test components
           t cargo test -p ddc-model --test family_capture
           t cargo test -p ddc-geom --lib component
           t cargo test -p ddc-ai
@@ -150,11 +150,15 @@ jobs:
         if: ${{ !cancelled() }}
         shell: bash
         run: |
-          git checkout -q origin/fix/author-scripts-control-214
+          git checkout -q origin/fix/author-blind-control-214
           if cargo test -p ddc-app --test app_ai_g e2e_ai_author -- --test-threads=1 2>&1 | tee control.log; then
             echo "::error::control is green"; exit 1
           fi
           grep -E "^test .*FAILED|test result" control.log
+          if cargo test -p ddc-model --test components a_new_value_against 2>&1 | tee model.log; then
+            echo "::error::model control is green"; exit 1
+          fi
+          grep -E "^test .*FAILED|test result|error\[" model.log
 
   perf:
     if: false
