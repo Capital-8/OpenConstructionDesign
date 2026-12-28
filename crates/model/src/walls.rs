@@ -483,6 +483,7 @@ impl Model {
                 "UPDATE comp SET x=?2-x, y=-y, rotation=rotation+?3 WHERE host_wall=?1",
                 params![id, len, std::f64::consts::PI],
             )?;
+            crate::opening_reveal::mirror_laps(db, "wall=?1", id)?;
             for (rid, r) in crate::constraints::load(db)? {
                 if matches!(
                     r.kind,
@@ -1346,6 +1347,8 @@ pub(crate) struct LevelWalls {
     pub pieces: Pieces,
     /// Openings reaching past a joint, for the neighbour they cut.
     pub past: Vec<PastHole>,
+    /// Openings with a depth or rebate of their own: the shape of their hole.
+    pub reveals: Vec<crate::opening_reveal::WallReveal>,
 }
 
 /// A hole in layer `layer` of wall `wall` made by the opening of its neighbour: plan ring,
@@ -2220,6 +2223,8 @@ fn build_walls(
     }
     let axes = AxisIndex::new(&strips);
     let mut rows = vec![];
+    let mut reveals = vec![];
+    let revealed = crate::opening_reveal::any(db)?;
     // wall edits: profiles, structure regions, return, stacked type
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
@@ -2238,6 +2243,20 @@ fn build_walls(
             s.length()
         };
         let thick: Vec<f64> = s.layers.iter().map(|l| l.thickness).collect();
+        let ops = if revealed { wall_openings(db, walls[i].0)? } else { vec![] };
+        let host = crate::opening_reveal::Host {
+            id: walls[i].0,
+            wtype: walls[i].1,
+            height: s.height,
+            offset0: s.offset0,
+            a: s.a,
+            dir: s.dir(),
+            plain: bulges[i] == 0.0 && leans[i].is_plain(),
+            layers: layers.get(first_layer[i]..first_layer[i] + s.layers.len()).unwrap_or(&[]),
+            past: &past,
+        };
+        let own_reveals = if ops.is_empty() { vec![] } else { crate::opening_reveal::of_wall(db, &host, &ops)? };
+        let reveal_of = |id: i64| own_reveals.iter().find(|r| r.opening == id).map(|r| r.delta(s.layers.len()));
         let q = crate::wall_edit::WallQ {
             id: walls[i].0,
             wtype: walls[i].1,
@@ -2246,6 +2265,7 @@ fn build_walls(
             mats: &mats[i],
             thick: &thick,
             holes: holes_all[i].clone(),
+            reveals: if own_reveals.is_empty() { vec![] } else { ops.iter().map(|o| reveal_of(o.0)).collect() },
             radius: arc.map(|a| Box::new(move |o: f64| a.radius_at(o)) as Box<dyn Fn(f64) -> f64>),
             offset0: s.offset0,
             free_ends,
@@ -2265,6 +2285,7 @@ fn build_walls(
             .collect();
         crate::wall_edit::adjust_rows(db, &q, &mut own)?;
         rows.append(&mut own);
+        reveals.extend(own_reveals);
     }
     for r in &rows {
         if let Some(p) = pieces.get_mut(&r.0) {
@@ -2287,6 +2308,7 @@ fn build_walls(
         opened,
         pieces,
         past,
+        reveals,
     })
 }
 

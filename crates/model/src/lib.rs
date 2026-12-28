@@ -461,6 +461,8 @@ pub mod joints;
 pub mod elem_types;
 pub use elem_types::{put_elem_type, put_elem_type_of, ElemType};
 mod opening_etype;
+mod opening_reveal;
+pub use opening_reveal::{DepthFrom, FramePlace, Laps, OpeningReveal, RevealRefusal};
 pub use opening_etype::{
     default_mark_prefix, put_door_window_type, put_door_window_type_of, DoorWindowType, DoorWindowTypeSpec,
 };
