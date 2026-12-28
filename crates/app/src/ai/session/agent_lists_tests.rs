@@ -148,6 +148,24 @@ fn a_category_gets_its_code_and_its_ifc_class_on_the_project() {
     let v = json!([{"id": d.id, "name": "Plain"}]).to_string();
     let e = crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &v, &ddc_model::TypeScope::All).unwrap_err().to_string();
     assert!(e.contains("holds category codes"), "{e}");
+    // nor under a name category_codes would not find, and not in two steps
+    let prefix = ddc_model::CLASSIFICATION_PREFIX;
+    for name in [format!("{prefix} Agent S"), format!("{prefix} "), format!(" {prefix}  ")] {
+        let v = json!([{"id": d.id, "name": name}]).to_string();
+        let e = crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &v, &ddc_model::TypeScope::All).unwrap_err().to_string();
+        assert!(e.contains("holds category codes"), "{name}: {e}");
+        assert_eq!(read(&fx.ed.model).as_deref(), Some("21.10"));
+    }
+    // a person gave it a plain or a spaced name: the codes are still not lost in silence
+    for name in ["Agent plain".to_string(), format!("{prefix} Agent S")] {
+        fx.ed.model.edit_param(d.id, &ddc_model::ParamSpec { name, ..d.spec.clone() }).unwrap();
+        for v in [json!([{"id": d.id, "categories": ["door"]}]), json!([{"id": d.id, "type": "number"}])] {
+            let e = crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &v.to_string(), &ddc_model::TypeScope::All).unwrap_err().to_string();
+            assert!(e.contains("codes of wall") && e.contains("project parameters window"), "{e}");
+        }
+        fx.ed.model.edit_param(d.id, &d.spec).unwrap();
+        assert_eq!(read(&fx.ed.model).as_deref(), Some("21.10"), "the code is still there");
+    }
     // a property set goes back to the usual one
     let set_name = |m: &ddc_model::Model| {
         let d = m.param_by_name("Classification.Agent S").unwrap().unwrap();
