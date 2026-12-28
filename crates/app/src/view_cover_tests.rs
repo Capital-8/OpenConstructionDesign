@@ -82,3 +82,35 @@ fn the_frame_counters_are_shown_when_the_press_comes_from_another_view() {
     assert!(a.run("view.perf_stats"));
     assert!(!a.view.nav.perf.shown);
 }
+
+/// With view panes on, the active pane decides what is shown: a command that names a view makes
+/// its pane the active one.
+#[test]
+fn a_command_that_names_a_view_activates_its_pane() {
+    use crate::view_panes::Src;
+    let mut a = covered(true, false);
+    let s = crate::editor::sec::spec_from(
+        "S",
+        ddc_geom::v2(0.0, 0.0),
+        ddc_geom::v2(6.0, 0.0),
+        Some(ddc_geom::v2(3.0, 2.0)),
+    );
+    let id = a.ed.add_view(&s.unwrap()).unwrap();
+    assert!(a.run("view.panes"));
+    for _ in 0..2 {
+        assert!(a.run("view.3d"));
+        assert!(matches!(a.panes.active_src(), Src::D3(_)));
+        assert!(a.run("view.plan"));
+        assert_eq!(a.panes.active_src(), Src::Plan(a.ed.level));
+    }
+    assert!(a.run("view.style_xray"));
+    assert!(matches!(a.panes.active_src(), Src::D3(_)));
+    let pane = a.panes.main_pane().unwrap();
+    assert_eq!(a.panes.panes[pane].style, ddc_render::VisualStyle::XRay);
+    a.open_view(id);
+    assert_eq!(a.panes.active_src(), Src::View(id));
+    a.ed.status = None;
+    assert!(a.run("view.plan"));
+    assert_eq!(a.panes.active_src(), Src::Plan(a.ed.level));
+    assert_eq!(a.ed.status, None, "the plan was not the open view");
+}

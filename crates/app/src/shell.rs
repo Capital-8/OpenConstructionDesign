@@ -13,6 +13,7 @@ use crate::units::{
     display_length, edit_length, parse_edit_length, parse_length, unit_label,
     Units,
 };
+use crate::view_panes::Src;
 use crate::viewport::Viewport;
 use crate::wall_tool::Mode;
 #[cfg(feature = "gui")]
@@ -1045,6 +1046,7 @@ impl EditorApp {
                 if !crate::ai::ui::modes::left_tab()
                     && !self.view3d
                     && self.section.is_none()
+                    && (!self.panes.on || matches!(self.panes.active_src(), Src::Plan(_)))
                     && crate::sheet_view::active().is_none()
                     && crate::drafting_view::active().is_none()
                 {
@@ -1193,6 +1195,10 @@ impl EditorApp {
         crate::drafting_view::deactivate();
         self.view3d = false;
         self.section = None;
+        if self.panes.on {
+            self.panes.check(&self.ed);
+            self.panes.focus(Src::Plan(self.ed.level));
+        }
     }
 
     /// The 3D view on screen: a sheet or a drafting view would keep covering it.
@@ -1200,6 +1206,13 @@ impl EditorApp {
         crate::sheet_view::deactivate();
         crate::drafting_view::deactivate();
         self.view3d = true;
+        if self.panes.on {
+            self.panes.focus(Src::D3(self.panes.main));
+            // the pane's style is what the next frame draws with: a style just picked goes to it
+            if let Some(i) = self.panes.main_pane() {
+                self.panes.panes[i].style = self.view.nav.style;
+            }
+        }
     }
 
     /// Open a section/elevation view in a tab of the main view.
@@ -1214,6 +1227,9 @@ impl EditorApp {
         crate::drafting_view::deactivate();
         self.section = Some(id);
         self.view3d = false;
+        if self.panes.on {
+            self.panes.focus(Src::View(id));
+        }
     }
 
     /// Close a view tab; the neighbouring tab or the plan becomes active.

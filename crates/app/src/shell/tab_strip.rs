@@ -28,6 +28,9 @@ impl EditorApp {
         if self.view3d {
             return OpenTab::D3;
         }
+        if let Some(id) = self.panes.on.then(|| self.panes.active_view()) {
+            return id.map_or(OpenTab::Plan, OpenTab::View);
+        }
         self.section.map_or(OpenTab::Plan, OpenTab::View)
     }
 

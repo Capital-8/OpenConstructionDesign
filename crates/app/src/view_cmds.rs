@@ -198,6 +198,7 @@ pub(crate) fn view_tabs(a: &EditorApp) -> (Vec<ViewTab>, ViewTab) {
         (Some(s), _) => ViewTab::Sheet(s),
         (None, Some(d)) => ViewTab::Drafting(d),
         _ if a.view3d => ViewTab::D3,
+        _ if a.panes.on => a.panes.active_view().map_or(ViewTab::Plan, ViewTab::Section),
         _ => a.section.map_or(ViewTab::Plan, ViewTab::Section),
     };
     (v, cur)
