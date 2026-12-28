@@ -6,5 +6,5 @@
  "shaft_tool.shaft.cuts": "Elementos cortados",
  "shaft_tool.shaft.cut_area": "Superficie cortada",
  "shaft_tool.shaft.cut_volume": "Volumen cortado",
- "elem.no.rooms": "Sigue a los locales que contiene"
+ "elem.no.rooms": "Sigue a los espacios que contiene"
 }

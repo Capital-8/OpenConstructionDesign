@@ -52,7 +52,7 @@
  "api.cmd.reset_view": "Restaurar la vista",
  "api.cmd.create_schedule": "Disponer una tabla",
  "api.cmd.find_missing": "Elementos con un parámetro vacío",
- "api.cmd.create_grids": "Crear un conjunto de ejes de rejilla",
+ "api.cmd.create_grids": "Crear un conjunto de ejes",
  "api.cmd.check_requirements": "Comprobar requisitos de información",
  "api.cmd.check_ids": "Comprobar el modelo con un IDS",
  "api.cmd.export_ids_report": "Guardar el informe de la comprobación IDS",
@@ -72,7 +72,7 @@
  "api.cmd.ops_propose": "Proponer un paquete de operaciones para Aplicar",
  "api.cmd.project_info": "Archivo del proyecto, unidades y plantas",
  "api.cmd.export_ifc": "Exportar el proyecto a IFC",
- "api.cmd.export_pdf": "Imprimir las láminas en un PDF en la carpeta de exportación",
+ "api.cmd.export_pdf": "Imprimir las hojas en un PDF en la carpeta de exportación",
  "api.cmd.export_xlsx": "Escribir un archivo XLSX: libro, presupuesto o tabla",
  "api.cmd.save_project": "Guardar el proyecto abierto",
  "api.cmd.measure": "Medir distancias, ángulos y áreas entre referencias",
@@ -99,7 +99,7 @@
  "api.cmd.merge_copy": "Combinar la copia de un colega",
  "api.cmd.source_reimport": "Volver a importar un origen desde su archivo",
  "api.cmd.set_3d_view": "Ajustar la vista 3D al zoom o activar o desactivar su caja de sección",
- "api.cmd.underlay_on_sheets": "Listar los dibujos de fondo y mostrarlos o no en láminas e impresión",
+ "api.cmd.underlay_on_sheets": "Listar los dibujos de fondo y mostrarlos o no en hojas e impresión",
  "api.cmd.place_underlay": "Colocar una imagen adjunta o una página de PDF escaneada bajo el plano a escala conocida",
  "api.cmd.open_sample": "Abrir el proyecto de ejemplo",
  "api.cmd.list_groups": "Listar grupos de elementos con sus instancias y miembros",
@@ -111,6 +111,6 @@
  "api.cmd.list_loads": "Listar las cargas de los elementos",
  "api.cmd.site_context": "Contexto del emplazamiento: vecinos y datos cartográficos, distancias a ellos, horas de sol y sombra",
  "api.cmd.convert_coordinates": "Convertir una posición entre sistemas de coordenadas, con retículas nacionales y alturas",
-  "api.cmd.list_clashes": "Listar pruebas y grupos de colisiones",
-  "api.cmd.review_clashes": "Estado, responsable y comentario de colisiones"
+ "api.cmd.list_clashes": "Listar pruebas y grupos de colisiones",
+ "api.cmd.review_clashes": "Estado, responsable y comentario de colisiones"
 }
