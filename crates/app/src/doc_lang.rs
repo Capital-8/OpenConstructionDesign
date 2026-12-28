@@ -26,6 +26,11 @@ impl AsLang for bool {
     }
 }
 
+/// `lang`, unless the sheet being composed is worded in its own language.
+pub fn of_sheet(lang: Lang) -> Lang {
+    ddc_io::words::sheet_language().map_or(lang, |c| Lang::from_code(&c))
+}
+
 /// The project's document language: the stored locale, else the interface language.
 pub fn doc_lang(m: &ddc_model::Model) -> Lang {
     doc_lang_in(m, crate::ui_lang())
@@ -33,6 +38,9 @@ pub fn doc_lang(m: &ddc_model::Model) -> Lang {
 
 /// Same, with the interface language `ui` the caller shows (a dialog, the app's catalog).
 pub fn doc_lang_in(m: &ddc_model::Model, ui: impl AsLang) -> Lang {
+    if let Some(code) = ddc_io::words::sheet_language() {
+        return Lang::from_code(&code);
+    }
     match m.document_lang() {
         Ok(Some(code)) => Lang::from_code(&code),
         _ => ui.lang(),
