@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "סימוני מפלס",
  "dwg_layers.part.schedules": "כתבי כמויות",
  "dwg_layers.part.detail": "פרטים ומילויי צבע",
- "dwg_layers.part.notes": "הערות"
+ "dwg_layers.part.notes": "הערות",
+ "dwg_layers.note_colors": "גם מילויים אפורים מקבלים את צבע השכבה. קווים ומילויים שנצבעו במבט שומרים על צבעם.",
+ "dwg_layers.unreadable": "לא ניתן לקרוא את טבלת השכבות של הפרויקט, ולכן נעשה שימוש בשכבות ברירת המחדל. כדי להחליף אותה, פתחו את סטים של גיליונות, שכבות DWG ולחצו על שמור.",
+ "dwg_layers.err.size": "קובץ השכבות גדול מ-{max} KB",
+ "dwg_layers.err.format": "זה אינו קובץ שכבות",
+ "dwg_layers.err.version": "התוכנה אינה קוראת את גרסה {version} של קובץ השכבות",
+ "dwg_layers.err.part": "שורה {row}: אין חלק שרטוט {part}",
+ "dwg_layers.err.value": "{part}: לא ניתן לקרוא את השם, הצבע או העובי"
 }

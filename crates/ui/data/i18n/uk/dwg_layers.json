@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Позначки рівнів",
  "dwg_layers.part.schedules": "Специфікації",
  "dwg_layers.part.detail": "Вузли та колірні заливки",
- "dwg_layers.part.notes": "Примітки"
+ "dwg_layers.part.notes": "Примітки",
+ "dwg_layers.note_colors": "Сірі заливки також отримують колір шару. Лінії та заливки, пофарбовані на виді, зберігають свій.",
+ "dwg_layers.unreadable": "Таблицю шарів цього проєкту неможливо прочитати, тому використано типові шари. Щоб замінити її, відкрийте Набори аркушів, Шари DWG і натисніть Зберегти.",
+ "dwg_layers.err.size": "Файл шарів більший за {max} КБ",
+ "dwg_layers.err.format": "Це не файл шарів",
+ "dwg_layers.err.version": "Ця програма не читає версію {version} файла шарів",
+ "dwg_layers.err.part": "Рядок {row}: частини креслення {part} немає",
+ "dwg_layers.err.value": "{part}: назву, колір або товщину неможливо прочитати"
 }

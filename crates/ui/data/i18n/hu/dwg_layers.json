@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Szintjelek",
  "dwg_layers.part.schedules": "Kimutatások",
  "dwg_layers.part.detail": "Csomópontok és színkitöltések",
- "dwg_layers.part.notes": "Megjegyzések"
+ "dwg_layers.part.notes": "Megjegyzések",
+ "dwg_layers.note_colors": "A szürke kitöltések is a réteg színét kapják. A nézetben színezett vonalak és kitöltések megtartják a sajátjukat.",
+ "dwg_layers.unreadable": "A projekt rétegtáblázata nem olvasható, ezért az alapértelmezett rétegek kerültek felhasználásra. A cseréjéhez nyissa meg a Lapkészletek, DWG-rétegek ablakot, és nyomja meg a Mentés gombot.",
+ "dwg_layers.err.size": "A rétegfájl nagyobb, mint {max} KB",
+ "dwg_layers.err.format": "Ez nem rétegfájl",
+ "dwg_layers.err.version": "Ez a program nem olvassa a rétegfájl {version} verzióját",
+ "dwg_layers.err.part": "{row}. sor: nincs {part} nevű rajzrész",
+ "dwg_layers.err.value": "{part}: a név, a szín vagy a vastagság nem olvasható"
 }

@@ -1,6 +1,6 @@
 {
- "sheet_num.open": "도면 번호…",
- "sheet_num.title": "도면 번호",
+ "sheet_num.open": "시트 번호…",
+ "sheet_num.title": "시트 번호",
  "sheet_num.pattern": "패턴",
  "sheet_num.first": "첫 번호",
  "sheet_num.step": "증분",

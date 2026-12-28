@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "เครื่องหมายระดับ",
  "dwg_layers.part.schedules": "ตารางรายการ",
  "dwg_layers.part.detail": "รายละเอียดและการระบายสี",
- "dwg_layers.part.notes": "หมายเหตุ"
+ "dwg_layers.part.notes": "หมายเหตุ",
+ "dwg_layers.note_colors": "การระบายสีเทาจะใช้สีของเลเยอร์ด้วย เส้นและการระบายที่ลงสีในมุมมองจะคงสีของตัวเอง",
+ "dwg_layers.unreadable": "อ่านตารางเลเยอร์ของโครงการนี้ไม่ได้ จึงใช้เลเยอร์เริ่มต้น หากต้องการแทนที่ ให้เปิด ชุดแผ่น, เลเยอร์ DWG แล้วกด บันทึก",
+ "dwg_layers.err.size": "ไฟล์เลเยอร์มีขนาดใหญ่กว่า {max} KB",
+ "dwg_layers.err.format": "ไฟล์นี้ไม่ใช่ไฟล์เลเยอร์",
+ "dwg_layers.err.version": "โปรแกรมนี้อ่านไฟล์เลเยอร์เวอร์ชัน {version} ไม่ได้",
+ "dwg_layers.err.part": "แถว {row}: ไม่มีส่วนของแบบ {part}",
+ "dwg_layers.err.value": "{part}: อ่านชื่อ สี หรือความหนาเส้นไม่ได้"
 }

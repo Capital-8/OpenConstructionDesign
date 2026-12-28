@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Peilaanduidingen",
  "dwg_layers.part.schedules": "Staten",
  "dwg_layers.part.detail": "Details en kleurvlakken",
- "dwg_layers.part.notes": "Notities"
+ "dwg_layers.part.notes": "Notities",
+ "dwg_layers.note_colors": "Grijze vullingen krijgen ook de kleur van de laag. Lijnen en vullingen die in een aanzicht gekleurd zijn, houden hun eigen kleur.",
+ "dwg_layers.unreadable": "De lagentabel van dit project kan niet worden gelezen, daarom zijn de standaardlagen gebruikt. Open Bladensets, DWG-lagen en druk op Opslaan om de tabel te vervangen.",
+ "dwg_layers.err.size": "Het lagenbestand is groter dan {max} KB",
+ "dwg_layers.err.format": "Dit is geen lagenbestand",
+ "dwg_layers.err.version": "Dit programma leest versie {version} van het lagenbestand niet",
+ "dwg_layers.err.part": "Rij {row}: er is geen tekeningdeel {part}",
+ "dwg_layers.err.value": "{part}: de naam, kleur of lijndikte kan niet worden gelezen"
 }
