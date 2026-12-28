@@ -2897,8 +2897,11 @@ impl Editor {
             vec![]
         };
         // the wall overlaps a frame or returns to it: the body the quantities are taken from is drawn
-        let read = || self.model.reveal_wall_parts(self.level);
-        let revealed = self.model.read_cached("reveal_wall_parts", self.level, 0, read).unwrap_or_else(|e| {
+        let revealed = self.model.reveal_wall_parts(self.level, &mut |wid, key, build| {
+            let i = self.walls.iter().position(|w| w.id == wid).unwrap_or(usize::MAX);
+            self.wall_cuts.revealed(i, &key, build)
+        });
+        let revealed = revealed.unwrap_or_else(|e| {
             issues.push(e.to_string());
             HashMap::new()
         });
@@ -2937,7 +2940,7 @@ impl Editor {
                 wall_layer_tag(&texl, wt, l, f)
             };
             if let Some(parts) = revealed.get(&wid) {
-                match parts {
+                match &**parts {
                     Ok(parts) => {
                         for (l, body) in parts.iter() {
                             let mut m = body.to_mesh();

@@ -1353,6 +1353,7 @@ pub(crate) struct LevelWalls {
 
 /// A hole in layer `layer` of wall `wall` made by the opening of its neighbour: plan ring,
 /// absolute bottom and height.
+#[derive(Debug)]
 pub(crate) struct PastHole {
     pub wall: i64,
     pub layer: i64,
