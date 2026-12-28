@@ -106,8 +106,12 @@ pub fn note_shared_base(db: &Connection, snaps: &mut Snapshots, source: &str) ->
     let max_key = |table: &str| format!("src_shared_max:{source}:{table}");
     let hash_key = format!("src_shared_hash:{source}");
     let mut keys: Vec<String> = SHARED_ROWS.iter().map(|(table, _)| max_key(table)).collect();
-    keys.push(hash_key.clone());
+    keys.push(hash_key);
     snaps.save_meta(db, &keys)?;
+    write_shared_base(db, source)
+}
+
+fn write_shared_base(db: &Connection, source: &str) -> Result<(), Error> {
     let mut h = Sha256::new();
     for (table, key) in SHARED_ROWS {
         let mut limit = 0i64;
@@ -121,17 +125,31 @@ pub fn note_shared_base(db: &Connection, snaps: &mut Snapshots, source: &str) ->
         }
         db.execute(
             "INSERT OR REPLACE INTO meta(key,value) VALUES (?1,?2)",
-            params![max_key(table), limit],
+            params![format!("src_shared_max:{source}:{table}"), limit],
         )?;
     }
     db.execute(
         "INSERT OR REPLACE INTO meta(key,value) VALUES (?1,?2)",
-        params![hash_key, digest_i64(h)],
+        params![format!("src_shared_hash:{source}"), digest_i64(h)],
     )?;
     Ok(())
 }
 
 impl Model {
+    /// Takes the shared rows as they are now for what the imports left: for what the opening of a
+    /// file changes itself, before the first edit.
+    pub fn renew_shared_base(&self) -> Result<(), Error> {
+        let keys: Vec<String> = self
+            .db
+            .prepare("SELECT key FROM meta WHERE key LIKE 'src_shared_hash:%'")?
+            .query_map([], |r| r.get(0))?
+            .collect::<Result<_, _>>()?;
+        for source in keys.iter().filter_map(|k| k.strip_prefix("src_shared_hash:")) {
+            write_shared_base(&self.db, source)?;
+        }
+        Ok(())
+    }
+
     /// Whether rows of [`SHARED_ROWS`] differ from the last import of `source`. `None`: that import
     /// left no record, so nobody can tell.
     pub fn shared_rows_changed(&self, source: &str) -> Result<Option<bool>, Error> {
