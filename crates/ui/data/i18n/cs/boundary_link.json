@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Hrany přijaty: zůstanou na místě jako běžné hrany",
  "boundary_link.failed": "Nepodařilo se použít",
  "boundary_link.lost": "zdrojová stěna smazána",
- "boundary_link.blocked": "stěnu nelze sledovat"
+ "boundary_link.blocked": "stěnu nelze sledovat",
+ "cmd.ctx.floor.link_walls": "Propojit hrany se stěnami",
+ "boundary_link.none_on_walls": "Žádná hrana této podlahy neleží na stěně",
+ "boundary_link.confirm_walls": "Hrany na stěnách: {n}. Spusťte příkaz znovu, aby se propojily",
+ "boundary_link.linked_walls": "Hrany propojené se stěnami: {n}",
+ "boundary_link.follow.moved": "Stěny posunuté s podlahou: {n}",
+ "boundary_link.follow.partial": "Na podlaze jen částečně, neposunuty: {walls}",
+ "boundary_link.follow.kept": "Neposunuty, otvor nebo nakreslený vrch by se nevešel: {walls}",
+ "boundary_link.follow.columns": "Sloupy posunuté s podlahou: {n}",
+ "boundary_link.follow.columns_kept": "Neposunuty, sloupu by nezbyla žádná výška: {columns}",
+ "boundary_link.follow.blocked": "Podlaha {slab} nemůže sledovat stěnu {wall}: její obrys by byl neplatný"
 }

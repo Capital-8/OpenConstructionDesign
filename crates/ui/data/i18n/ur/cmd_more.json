@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "انسولیشن",
  "cmd.arch.roof_extrusion.short": "ایکسٹروژن سے",
  "cmd.view.section_flip.short": "پلٹیں",
- "cmd.view.section_face.short": "رُخ پر"
+ "cmd.view.section_face.short": "رُخ پر",
+ "cmd.ctx.floor.link_walls.short": "دیواروں سے جوڑیں"
 }

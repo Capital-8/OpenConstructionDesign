@@ -40,5 +40,6 @@
  "cmd.arch.roof_taper.short": "Утеплення",
  "cmd.arch.roof_extrusion.short": "Витягуванням",
  "cmd.view.section_flip.short": "Перевернути",
- "cmd.view.section_face.short": "По грані"
+ "cmd.view.section_face.short": "По грані",
+ "cmd.ctx.floor.link_walls.short": "Прив'язати до стін"
 }

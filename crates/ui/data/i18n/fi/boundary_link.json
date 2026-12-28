@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Reunat hyväksytty: ne pysyvät paikallaan tavallisina reunoina",
  "boundary_link.failed": "Ei voitu käyttää",
  "boundary_link.lost": "lähdeseinä poistettu",
- "boundary_link.blocked": "ei voi seurata seinää"
+ "boundary_link.blocked": "ei voi seurata seinää",
+ "cmd.ctx.floor.link_walls": "Linkitä reunat seiniin",
+ "boundary_link.none_on_walls": "Yksikään tämän lattian reuna ei ole seinän päällä",
+ "boundary_link.confirm_walls": "Seinien päällä olevia reunoja: {n}. Linkitä ne suorittamalla komento uudelleen",
+ "boundary_link.linked_walls": "Seiniin linkitettyjä reunoja: {n}",
+ "boundary_link.follow.moved": "Lattian mukana siirrettyjä seiniä: {n}",
+ "boundary_link.follow.partial": "Vain osittain lattialla, ei siirretty: {walls}",
+ "boundary_link.follow.kept": "Ei siirretty, aukko tai piirretty yläreuna ei mahtuisi: {walls}",
+ "boundary_link.follow.columns": "Lattian mukana siirrettyjä pilareita: {n}",
+ "boundary_link.follow.columns_kept": "Ei siirretty, pilarille ei jäisi korkeutta: {columns}",
+ "boundary_link.follow.blocked": "Lattia {slab} ei voi seurata seinää {wall}: sen ääriviivasta tulisi virheellinen"
 }

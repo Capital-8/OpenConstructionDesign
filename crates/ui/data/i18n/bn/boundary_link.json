@@ -17,5 +17,15 @@
  "boundary_link.accepted": "প্রান্ত গ্রহণ করা হয়েছে: এগুলো সাধারণ প্রান্ত হিসেবে আগের জায়গায় থাকবে",
  "boundary_link.failed": "প্রয়োগ করা যায়নি",
  "boundary_link.lost": "উৎস দেয়াল মুছে ফেলা হয়েছে",
- "boundary_link.blocked": "দেয়াল অনুসরণ করতে পারছে না"
+ "boundary_link.blocked": "দেয়াল অনুসরণ করতে পারছে না",
+ "cmd.ctx.floor.link_walls": "দেয়ালের সাথে প্রান্ত সংযুক্ত করুন",
+ "boundary_link.none_on_walls": "এই মেঝের কোনো প্রান্ত দেয়ালের ওপর নেই",
+ "boundary_link.confirm_walls": "দেয়ালের ওপর প্রান্ত: {n}। সংযুক্ত করতে কমান্ডটি আবার চালান",
+ "boundary_link.linked_walls": "দেয়ালে সংযুক্ত প্রান্ত: {n}",
+ "boundary_link.follow.moved": "মেঝের সাথে সরানো দেয়াল: {n}",
+ "boundary_link.follow.partial": "শুধু আংশিকভাবে মেঝের ওপর, সরানো হয়নি: {walls}",
+ "boundary_link.follow.kept": "সরানো হয়নি, কোনো ফাঁকা অংশ বা আঁকা শীর্ষ আঁটবে না: {walls}",
+ "boundary_link.follow.columns": "মেঝের সাথে সরানো কলাম: {n}",
+ "boundary_link.follow.columns_kept": "সরানো হয়নি, কলামের কোনো উচ্চতা থাকবে না: {columns}",
+ "boundary_link.follow.blocked": "মেঝে {slab} দেয়াল {wall} অনুসরণ করতে পারছে না: এর রূপরেখা অবৈধ হয়ে যাবে"
 }

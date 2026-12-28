@@ -17,5 +17,15 @@
  "boundary_link.accepted": "Четтер кабыл алынды: алар орнунда калат, жөнөкөй четтер катары",
  "boundary_link.failed": "Колдонуу мүмкүн болгон жок",
  "boundary_link.lost": "булак дубал өчүрүлгөн",
- "boundary_link.blocked": "дубалды ээрчий албайт"
+ "boundary_link.blocked": "дубалды ээрчий албайт",
+ "cmd.ctx.floor.link_walls": "Четтерди дубалдарга байлоо",
+ "boundary_link.none_on_walls": "Бул кабаттын бир да чети дубалдын үстүндө жаткан жок",
+ "boundary_link.confirm_walls": "Дубалдагы четтер: {n}. Байлоо үчүн буйрукту кайра аткарыңыз",
+ "boundary_link.linked_walls": "Дубалдарга байланган четтер: {n}",
+ "boundary_link.follow.moved": "Кабат менен кошо жылдырылган дубалдар: {n}",
+ "boundary_link.follow.partial": "Кабаттын үстүндө жарым-жартылай гана, жылдырылган жок: {walls}",
+ "boundary_link.follow.kept": "Жылдырылган жок, оюк же чийилген үстү батпайт: {walls}",
+ "boundary_link.follow.columns": "Кабат менен кошо жылдырылган мамылар: {n}",
+ "boundary_link.follow.columns_kept": "Жылдырылган жок, мамыга бийиктик калбайт: {columns}",
+ "boundary_link.follow.blocked": "{slab} кабаты {wall} дубалын ээрчий албайт: анын контуру жараксыз болуп калат"
 }

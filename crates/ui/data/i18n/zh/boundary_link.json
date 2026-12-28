@@ -17,5 +17,15 @@
  "boundary_link.accepted": "边已接受：保持原位，作为普通边",
  "boundary_link.failed": "无法应用",
  "boundary_link.lost": "源墙已删除",
- "boundary_link.blocked": "无法跟随墙"
+ "boundary_link.blocked": "无法跟随墙",
+ "cmd.ctx.floor.link_walls": "将边链接到墙",
+ "boundary_link.none_on_walls": "此楼板没有任何边位于墙上",
+ "boundary_link.confirm_walls": "位于墙上的边：{n}。再次运行命令即可链接",
+ "boundary_link.linked_walls": "已链接到墙的边：{n}",
+ "boundary_link.follow.moved": "随楼板移动的墙：{n}",
+ "boundary_link.follow.partial": "仅部分位于楼板上，未移动：{walls}",
+ "boundary_link.follow.kept": "未移动，洞口或手绘的墙顶将放不下：{walls}",
+ "boundary_link.follow.columns": "随楼板移动的柱：{n}",
+ "boundary_link.follow.columns_kept": "未移动，柱将没有剩余高度：{columns}",
+ "boundary_link.follow.blocked": "楼板 {slab} 无法跟随墙 {wall}：其轮廓将无效"
 }
