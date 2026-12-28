@@ -493,6 +493,8 @@ pub enum Mark {
         h: f64,
         rot: f64,
         s: String,
+        /// Colour from a dimension style; None — black.
+        rgb: Option<[u8; 3]>,
         layer: usize,
     },
     /// A circular arc, counter-clockwise from `a0` to `a1` degrees (`a1 > a0`).
@@ -676,6 +678,15 @@ fn solid_hatch(
     dxf::Entity::Unknown(out)
 }
 
+/// Gives the marks one colour.
+fn ink(marks: &mut [(Option<usize>, Mark)], c: [u8; 3]) {
+    for (_, m) in marks {
+        match m {
+            Mark::Line { rgb, .. } | Mark::Arc { rgb, .. } | Mark::Fill { rgb, .. } | Mark::Text { rgb, .. } => *rgb = Some(c),
+        }
+    }
+}
+
 fn true_color(c: [u8; 3]) -> i32 {
     (i32::from(c[0]) << 16) | (i32::from(c[1]) << 8) | i32::from(c[2])
 }
@@ -735,6 +746,7 @@ impl Pen<'_> {
                 h,
                 rot,
                 s: s.to_string(),
+                rgb: None,
                 layer,
             },
         ));
@@ -1276,8 +1288,8 @@ pub fn compose_stamped(
                     }
                     pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
                 }
-                ViewPrim::Annot { tier, geom, .. } => {
-                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
+                ViewPrim::Annot { tier, geom, style, .. } => {
+                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom, style.as_deref()));
                 }
                 ViewPrim::Measure { a, b, value, unit, reason, follows, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
@@ -1632,7 +1644,7 @@ pub fn compose_stamped(
                         }
                         moves = [out, -out].map(|f| [d[0] * f, d[1] * f]).into_iter().chain(moves).collect();
                     }
-                    let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves };
+                    let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves, rgb: None };
                     if !tight {
                         // off the outline of a cut piece it would stand on, within its size
                         let r = figure.rect();
@@ -1747,13 +1759,14 @@ impl SheetDrawing {
                     h,
                     rot,
                     s,
+                    rgb,
                     layer,
                 } => pdf::Item::Text {
                     pos: *pos,
                     height_mm: *h,
                     rotation: *rot,
                     string: s.clone(),
-                    rgb: [0, 0, 0],
+                    rgb: rgb.unwrap_or([0, 0, 0]),
                     layer: *layer,
                 },
                 Mark::Arc { c, r, a0, a1, weight, rgb, layer } => pdf::Item::Arc {
@@ -1877,11 +1890,14 @@ impl SheetDrawing {
                     h,
                     rot,
                     s,
+                    rgb,
                     layer,
                 } => {
                     let q = f(*pos);
+                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    common.true_color = rgb.map(true_color);
                     dxf::Entity::Text(dxf::Text {
-                        common: dxf::Common::on_layer(LAYERS[*layer]),
+                        common,
                         pos: [r6(q[0]), r6(q[1]), 0.0],
                         height: r6(h * k),
                         text: s.clone(),

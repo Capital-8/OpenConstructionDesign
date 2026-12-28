@@ -188,6 +188,7 @@ pub fn check_set(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<DsetReport, SheetE
                 rot,
                 s: t,
                 layer,
+                ..
             } = mk
             {
                 rep.texts.push(t.clone());

@@ -960,7 +960,7 @@ fn text_rects(c: &super::set::Composed, layers: &[usize]) -> Vec<([f64; 4], Stri
         .marks
         .iter()
         .filter_map(|(_, m)| match m {
-            super::Mark::Text { pos, h, rot, s, layer } if layers.contains(layer) => {
+            super::Mark::Text { pos, h, rot, s, layer, .. } if layers.contains(layer) => {
                 Some((super::annot::text_rect(*pos, *h, *rot, s), s.clone()))
             }
             _ => None,
@@ -1618,7 +1618,7 @@ fn no_line_runs_through_a_tag_or_a_figure() {
     for &id in &r.ids {
         let c = compose_sheet(&r.m, id, &ctx).unwrap();
         for (vp, t) in &c.drawing.marks {
-            let super::Mark::Text { pos, h, rot, s, layer } = t else { continue };
+            let super::Mark::Text { pos, h, rot, s, layer, .. } = t else { continue };
             if vp.is_none() || ![super::TAGS, super::DIMS].contains(layer) || *rot != 0.0 || s.trim().is_empty() {
                 continue;
             }
