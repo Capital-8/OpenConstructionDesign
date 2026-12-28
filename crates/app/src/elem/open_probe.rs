@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Probe, never joins: from the click on a project to the first frames, time and SQL.
 //! `DDC_PROBE_DIR` holds the projects, `DDC_PROBE_SIZE` picks one, `DDC_PROBE_GEN` writes them.
 
