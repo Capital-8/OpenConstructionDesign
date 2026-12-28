@@ -351,6 +351,92 @@ fn every_pier_is_sized_for_its_own_reaction() {
     assert!(end[1] > 0.0 && mid[1] > 0.0, "the wind reaches the piers: {piers:?}");
 }
 
+/// Tubes a pier is chosen from, mm.
+const TUBES: [(f64, f64); 22] = [
+    (60.3, 3.0), (76.1, 3.0), (88.9, 4.0), (114.3, 4.0), (139.7, 5.0), (168.3, 6.0), (193.7, 6.0), (219.1, 8.0),
+    (244.5, 8.0), (273.0, 10.0), (323.9, 10.0), (355.6, 12.0), (406.4, 12.0), (457.0, 14.0), (508.0, 16.0), (559.0, 18.0),
+    (610.0, 20.0), (711.0, 22.0), (813.0, 25.0), (914.0, 28.0), (1016.0, 32.0), (1219.0, 36.0),
+];
+
+/// Second calculation of a cantilever pier, S355: buckling over twice its length (imperfection
+/// 0.21) plus bending at the foot. kN, m.
+fn pier_by_hand((d, t): (f64, f64), n: f64, h: f64, l: f64) -> f64 {
+    use std::f64::consts::PI;
+    let (d, i) = (d / 1e3, (d - 2.0 * t) / 1e3);
+    let (a, j) = (PI / 4.0 * (d * d - i * i), PI / 64.0 * (d.powi(4) - i.powi(4)));
+    let slender = 2.0 * l / (j / a).sqrt() / (PI * (210e6f64 / 355e3).sqrt());
+    let p = 0.5 * (1.0 + 0.21 * (slender - 0.2) + slender * slender);
+    let chi = (1.0 / (p + (p * p - slender * slender).max(0.0).sqrt())).min(1.0);
+    n / (chi * a * 355e3) + h * l / (j / (d / 2.0) * 355e3)
+}
+
+/// Net pressure under a square block 0.8 m thick, kPa, soil without tension.
+fn soil_by_hand(n: f64, m: f64, b: f64) -> f64 {
+    let v = n + 19.2 * b * b;
+    let edge = b / 2.0 - m / v;
+    let most = if m / v <= b / 6.0 { v / (b * b) + 6.0 * m / b.powi(3) } else { 2.0 * v / (3.0 * b * edge.max(1e-9)) };
+    most - 19.2
+}
+
+fn numbers(s: &str) -> Vec<f64> {
+    s.split(|c: char| !c.is_ascii_digit() && c != '.').filter_map(|w| w.parse().ok()).collect()
+}
+
+/// Four bridges against a calculation of their own: reactions of a continuous beam (1.25 q l on
+/// one inner support, 1.143 q l on the outer ones of three), pier and footing by the formulas above.
+#[test]
+fn piers_and_footings_agree_with_a_second_calculation() {
+    // kind, span, bays, piers, width, deck height, depth of the wind face; vertical and sideways
+    // force of the most loaded pier by hand, kN
+    for (kind, span, bays, piers, width, z, face, n0, h0) in [
+        ("girder", 60.0, 12, 3, 5.0, 7.0, 1.3, 690.0, 16.5),
+        ("girder", 60.0, 12, 1, 4.0, 6.0, 1.3, 1336.0, 36.4),
+        ("truss", 120.0, 24, 1, 4.0, 8.0, 4.3, 3419.0, 241.5),
+        ("truss", 120.0, 24, 2, 4.0, 8.0, 4.3, 1866.0, 141.7),
+    ] {
+        let depth = if kind == "truss" { ", depth = 3" } else { "" };
+        let r = ok(&format!(
+            "local g, info = bridge{{kind = '{kind}', span = {span}, bays = {bays}, piers = {piers}, width = {width}, deck_z = {z}{depth}}}\n{PROBE}{PARTS}"
+        ));
+        let run = span / (piers + 1) as f64;
+        // steel, deck 0.2 m and surfacing (6 kN/m2), people 5 kN/m2, on one girder
+        let q = 1.35 * (9.81 * num(&r, "mass") / span / 2.0 + 3.0 * width) + 1.5 * 2.5 * width;
+        let wind = 1.5 * face / 2.0;
+        let list: Vec<&String> = r.log.iter().filter(|l| l.starts_with("P pier at x = ")).collect();
+        assert_eq!(list.len(), 2 * piers, "{:?}", r.log);
+        let (mut n_most, mut h_most) = (0.0f64, 0.0f64);
+        for line in list {
+            let at = line.split('|').next().unwrap().trim_start_matches("P ");
+            // tube, wall, vertical, sideways, ratio
+            let v = numbers(line.split('|').nth(2).unwrap());
+            let (tube, n, h, ratio) = ((v[0], v[1]), v[2], v[3], v[4]);
+            let k = TUBES.iter().position(|t| *t == tube).unwrap_or_else(|| panic!("{line}"));
+            // the girder over the pier is 0.3 to 1.5 m deep
+            let (short, long) = (z - 0.9, z - 0.25);
+            assert!(pier_by_hand(tube, n, h - 0.5, short) <= ratio + 0.02 && pier_by_hand(tube, n, h + 0.5, long) >= ratio - 0.02, "{line}");
+            assert!(ratio <= 0.95 && pier_by_hand(TUBES[k - 1], n, h + 0.5, long) > 0.95, "one size smaller would do: {line}");
+            // sized for the vertical force alone it would not pass
+            let mid = (short + long) / 2.0;
+            let old = TUBES.iter().find(|t| pier_by_hand(**t, n, 0.0, mid) <= 0.95).unwrap();
+            assert!(pier_by_hand(*old, n, h, mid) > 0.95, "{old:?} {line}");
+            let foot = r.log.iter().find(|l| l.starts_with(&format!("P footing of the {at}|"))).unwrap_or_else(|| panic!("{at}: {:?}", r.log));
+            let b = *numbers(foot.split('|').nth(2).unwrap()).last().unwrap();
+            assert!(foot.contains("|passes|"), "{foot}");
+            assert!(soil_by_hand(n / 1.4, (h - 0.5) * short / 1.4, b + 0.05) <= 201.0, "{foot}; {line}");
+            let b_old = (n / 1.4 / 200.0).sqrt().max(1.6);
+            assert!(soil_by_hand(n / 1.4, (h + 0.5) * long / 1.4, b_old) > 200.0 && b + 0.05 > b_old, "{b_old} {foot}");
+            println!("{kind} {span} m, {piers} piers, {at}: {n} kN, {h} kN; {old:?} -> {tube:?} ratio {ratio}; footing {b_old:.2} -> {b} m");
+            (n_most, h_most) = (n_most.max(n), h_most.max(h));
+        }
+        // a truss gives way in shear too: its inner supports take less than those of a beam
+        let coef = if piers == 1 { 1.25 } else if piers == 2 { 1.1 } else { 1.143 };
+        let least = if kind == "truss" { 0.97 } else { coef * 0.95 };
+        assert!(n_most >= least * q * run && n_most <= coef * 1.05 * q * run, "{kind} {piers}: {n_most} kN, q l = {:.0}", q * run);
+        assert!(h_most >= 0.9 * wind * run && h_most <= 1.35 * wind * run, "{kind} {piers}: {h_most} kN, w l = {:.0}", wind * run);
+        assert!((n_most / n0 - 1.0).abs() < 0.15 && (h_most / h0 - 1.0).abs() < 0.3, "{kind} {piers}: {n_most}, {h_most} against {n0}, {h0}");
+    }
+}
+
 /// A deck 6 m up at 1:20 has a ramp of 120 m: piers every 10 m down to 1 m height and a last run
 /// of 20 m. With 40 m there the pier before it would be lifted by about 680 kN.
 #[test]
