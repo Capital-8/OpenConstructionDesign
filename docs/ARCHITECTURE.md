@@ -30,8 +30,8 @@ Each crate's `lib.rs` opens with a module map; read it before the code.
 | `crates/link` | `ddc-link` | Optional client for a project server (feature `link`): link files, tokens in the OS key store, locks and revisions. |
 | `crates/web-editor` | `ddc-web-editor` | The editor as a WebAssembly bundle; see [BROWSER.md](BROWSER.md). |
 
-Dependency direction (`→` = depends on): `fem`, `solver`, `ops`, `bridge-proto` have no
-internal dependencies; `geom` → `fem`, `solver`; `ui`, `gen`, `render` → `geom`; `model` →
+Dependency direction (`→` = depends on): `fem`, `solver`, `ops`, `bridge-proto`, `render`
+have no internal dependencies; `geom` → `fem`, `solver`; `ui`, `gen` → `geom`; `model` →
 `geom`, `ops`, `solver`; `io` → `model`, `geom`, `ops`, `bridge-proto`; `view` → `render`
 (without its GPU part); `script` → `model`, `geom`, `ops`, `fem`; `calc` → `model`, `geom`,
 `fem`; `link` → `io`; `ai` → `model`, `geom`, `ops`, `gen`, `script`; `app` sits above these;
