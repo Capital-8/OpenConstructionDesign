@@ -6,6 +6,7 @@
 //! component follows it when the wall is flipped or takes another type ([`place_fills`]). The
 //! shape of the hole is worked out once, with the walls ([`of_wall`]); body and quantities read it.
 
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 
 use ddc_geom::csg::Body;
@@ -239,23 +240,28 @@ fn between(y: f64, lo: f64, hi: f64) -> f64 {
 
 /// Before a recompute: moves the components with a depth rule to where it puts them now.
 pub(crate) fn place_fills(db: &Connection) -> Result<(), Error> {
-    type Row = (i64, String, i64, f64, i64);
+    type Row = (Option<f64>, i64, String, i64, f64, i64);
     let rows: Vec<Row> = db
         .prepare_cached(
-            "SELECT o.wall, o.reveal, c.id, c.y, c.ctype FROM opening o JOIN opening_comp l ON l.opening=o.id \
+            "SELECT w.offset0, w.wtype, o.reveal, c.id, c.y, c.ctype FROM opening o JOIN opening_comp l ON l.opening=o.id \
              JOIN comp c ON c.id=l.comp JOIN wall w ON w.id=o.wall WHERE o.reveal IS NOT NULL ORDER BY o.id",
         )?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
         .collect::<Result<_, _>>()?;
     let mut frames: HashMap<i64, f64> = HashMap::new();
-    for (wall, text, comp, y, ctype) in rows {
+    let mut types: HashMap<i64, Vec<f64>> = HashMap::new();
+    for (off, wtype, text, comp, y, ctype) in rows {
         let Some(r) = OpeningReveal::parse(&text).filter(|r| r.from.is_some()) else { continue };
-        let (offset0, thick) = wall_frame(db, wall)?;
+        let thick: &[f64] = match types.entry(wtype) {
+            Entry::Occupied(e) => e.into_mut(),
+            Entry::Vacant(e) => e.insert(Model::type_thickness(db, wtype)?),
+        };
+        let offset0 = off.unwrap_or(-thick.iter().sum::<f64>() / 2.0);
         let frame = match frames.get(&ctype) {
             Some(f) => *f,
             None => *frames.entry(ctype).or_insert(frame_depth(db, ctype)?.unwrap_or(0.0)),
         };
-        let to = r.middle(offset0, &thick, frame).map(|to| kept_in(to, offset0, &thick, frame));
+        let to = r.middle(offset0, thick, frame).map(|to| kept_in(to, offset0, thick, frame));
         if let Some(to) = to.filter(|to| (to - y).abs() > EPS) {
             db.execute("UPDATE comp SET y=?2 WHERE id=?1", params![comp, to])?;
         }
