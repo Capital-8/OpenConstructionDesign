@@ -22,3 +22,4 @@ Eine Liste ist eine lebendige Datenansicht des Modells: Zeilen sind Elemente der
 - Mengen stammen aus der realen Geometrie: Schichten, Öffnungen und Schnitte werden berücksichtigt.
 - Wandspalten umfassen Länge, Höhe, Dicke, Grundrissfläche und Seitenfläche.
 - Bedingungen nötig ("Türen breiter als 900")? Eine Abfrage verwenden: [[topic:query_bulk]].
+- Filter, Gruppierung oder Sortierung nach einer nicht angezeigten Spalte gelten weiterhin, auch auf Plänen und in Excel.

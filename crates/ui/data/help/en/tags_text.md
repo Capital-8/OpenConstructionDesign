@@ -20,3 +20,5 @@ Annotations label elements in a view: a tag reads element parameters (type, numb
 ## tips
 - A tag with an empty number shows "?".
 - Tags belong to a view: on another plan they have to be placed separately.
+- Right-click a selected tag and choose "Tag type…": a type holds the parameters, prefix, suffix, unit and decimals of the tag text, and a change shows in all its tags.
+- "Arrange labels" in the "Tag all" window moves tags not placed by hand clear of each other, walls and plan lines.

@@ -24,3 +24,5 @@ Bemaßungen sind dauerhaft (eine Beschriftung der Ansicht) oder temporär (sicht
 - Einheiten und Genauigkeit: [[topic:units]]; eingegeben werden können `3500`, `3.5m`, `12'6"`.
 - Bemaßungen erfassen Raster und Wandflächen: Mit `Tab` zwischen ihnen umschalten.
 - Temporäre Bemaßungen zeigen beim Platzieren eines Elements die Abstände zu benachbarten Wänden und Rasterlinien.
+- Ein Maßstil (Texthöhe, Linienenden, Maßhilfslinien, Einheit, Rundung, Farbe) wird in den Eigenschaften eines gewählten Maßes eingestellt; `Shift+Klick` wählt weitere Maße, und eine Änderung am Stil ändert alle Maße mit diesem Stil.
+- „Neue Maße“ in den Optionen eines Maßwerkzeugs legt den Stil der nächsten fest; „Außenmaße“ in den Eigenschaften eines Grundrisses oder Schnitts gibt den Ketten, die die Ansicht selbst zeichnet, einen Stil.
