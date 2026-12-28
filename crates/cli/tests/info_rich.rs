@@ -28,6 +28,7 @@ fn project(test: &str) -> PathBuf {
 
 fn run(p: &PathBuf, json: bool) -> String {
     let mut c = Command::new(env!("CARGO_BIN_EXE_ddc"));
+    c.env("DDC_NO_USER_NOTE", "1");
     c.args(["info", p.to_str().unwrap(), "--quiet"]);
     if json {
         c.arg("--json");
@@ -59,7 +60,7 @@ fn info_has_units_extent_and_per_level_categories() {
 fn info_verify_checks_the_saved_checksum_and_leaves_the_file_as_it_is() {
     let p = project("verify");
     let verify = |p: &PathBuf| {
-        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["info", p.to_str().unwrap(), "--verify", "--json", "--quiet"]).output().unwrap();
+        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(["info", p.to_str().unwrap(), "--verify", "--json", "--quiet"]).output().unwrap();
         let v: Value = serde_json::from_slice(&o.stdout).unwrap();
         (v["verify"]["status"].as_str().unwrap_or_default().to_string(), o.status.code())
     };
@@ -106,7 +107,7 @@ fn info_verify_fails_on_a_network_that_cannot_be_built() {
     let p = p.with_file_name("broken.ddc");
     m.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
     drop(m);
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["info", p.to_str().unwrap(), "--verify", "--json", "--quiet"]).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(["info", p.to_str().unwrap(), "--verify", "--json", "--quiet"]).output().unwrap();
     let v: Value = serde_json::from_slice(&o.stdout).unwrap();
     assert!(v["network_faults"][0].as_str().unwrap_or_default().contains("CW"), "{v}");
     assert_eq!(v["verify"]["status"], "unbuildable", "{v}");

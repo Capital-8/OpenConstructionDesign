@@ -63,7 +63,7 @@ impl Agent {
             .iter()
             .find(|c| c.join(" ").starts_with(start) && c.join(" ").contains(has))
             .unwrap_or_else(|| panic!("the guide has no `ddc {start} … {has}`"));
-        let o = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
             .args(self.fill(line))
             // no editor is opened on the machine that runs the test
             .env("DDC_APP", "no-such-editor")
@@ -85,7 +85,7 @@ struct Server {
 
 impl Server {
     fn start(args: &[String]) -> Server {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap();
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap();
         let (tx, lines) = mpsc::channel();
         let out = child.stdout.take().unwrap();
         std::thread::spawn(move || {
@@ -133,7 +133,7 @@ fn a_fresh_agent_goes_the_whole_way_by_the_guide() {
     std::fs::create_dir_all(&work).unwrap();
     let mut a = Agent { cost: Cost::default(), folder: work.to_string_lossy().into_owned(), result: result.to_string_lossy().into_owned() };
 
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).arg("guide").output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").arg("guide").output().unwrap();
     let text = String::from_utf8_lossy(&o.stdout).into_owned();
     a.cost.calls += 1;
     a.cost.bytes += text.len();
@@ -184,7 +184,7 @@ fn a_fresh_agent_goes_the_whole_way_by_the_guide() {
     assert_eq!(files.into_iter().collect::<Vec<_>>(), ["house.ddc", "house.ifc", "house.pdf"]);
     let delivered = result.join("house.ddc").to_string_lossy().into_owned();
     assert!(o.trim_end().ends_with(&delivered), "{o}");
-    let again = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["info", delivered.as_str(), "--verify"]).output().unwrap();
+    let again = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(["info", delivered.as_str(), "--verify"]).output().unwrap();
     assert!(again.status.success(), "{}", String::from_utf8_lossy(&again.stdout));
     writeln!(std::io::stderr(), "agent_route: {} calls, {} bytes to the agent, {:.1} s", a.cost.calls, a.cost.bytes, started.elapsed().as_secs_f64()).unwrap();
 

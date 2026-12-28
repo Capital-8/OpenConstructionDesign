@@ -22,7 +22,7 @@ struct Server {
 
 impl Server {
     fn start(args: &[&str]) -> Server {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
             .args(["tool", "serve"])
             .args(args)
             .env("DDC_MCP_TOKEN", TOKEN)
@@ -89,7 +89,7 @@ fn tmp(name: &str) -> PathBuf {
 fn an_agent_sees_exports_and_saves_without_a_shell() {
     let d = tmp("all");
     let (base, out) = (d.join("base.ddc"), d.join("house.ddc"));
-    let ok = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["new"]).arg(&base).args(["--levels", "2"]).output().unwrap();
+    let ok = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(["new"]).arg(&base).args(["--levels", "2"]).output().unwrap();
     assert!(ok.status.success());
     let before = std::fs::read(&base).unwrap();
     let s = Server::start(&["--project", &base.to_string_lossy(), "--out", &out.to_string_lossy()]);
@@ -133,7 +133,7 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
 
 /// The results of `calls` over `ddc mcp stdio`.
 fn over_stdio(args: &[&str], calls: &[(&str, Value)]) -> Vec<Value> {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(["mcp", "stdio"])
         .args(args)
         .stdin(Stdio::piped())
@@ -163,7 +163,7 @@ fn both_servers_give_the_same_picture_and_export() {
     let script = d.join("walls.lua");
     // a picture needs something to draw
     std::fs::write(&script, "wall{a = vec3(0, 0, 0), b = vec3(5, 0, 0), height = 3}\n").unwrap();
-    let ok = Command::new(env!("CARGO_BIN_EXE_ddc")).args(["run", "--new"]).arg(&script).arg("--out").arg(&base).output().unwrap();
+    let ok = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(["run", "--new"]).arg(&script).arg("--out").arg(&base).output().unwrap();
     assert!(ok.status.success(), "{ok:?}");
     let base = base.to_string_lossy().into_owned();
     let out = |way: &str| {

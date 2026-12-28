@@ -105,6 +105,29 @@ fn the_card_waits_for_messages_and_comes_once_a_session() {
 }
 
 #[test]
+fn the_card_waits_while_a_job_runs() {
+    let m = ddc_model::Model::open(":memory:").unwrap();
+    let mut ed = Editor::seeded(m).unwrap();
+    let levels: Vec<i64> = ed.model.level_list().unwrap().iter().map(|l| l.0).collect();
+    let tpl = ddc_model::SheetDef::new("A-101", "Plan");
+    ed.model.add_plan_sheet_set("Plans", &tpl, &levels, 100.0, (176.4, 172.3)).unwrap();
+    let mut a = EditorApp::new(ed, None, "test".into());
+    a.prefs.first_run_done = true;
+    a.sh.toasts.live.clear();
+    let ctx = ddc_ui::theme::headless_ctx();
+    succeeded_at(&mut a, NOW);
+    let sheets = a.ed.model.sheets().unwrap();
+    // never stepped: nothing is written
+    let path = std::env::temp_dir().join("ddc-star-never.dwg");
+    a.data.dwg = Some(crate::dwg_export::Run::start(&a.ed.model, sheets, path).unwrap());
+    pass(&mut a, &ctx, vec![]);
+    assert!(!a.quick.star.up, "a DWG export is running");
+    a.data.dwg = None;
+    pass(&mut a, &ctx, vec![]);
+    assert!(a.quick.star.up);
+}
+
+#[test]
 fn only_the_open_button_opens_the_page_and_ends_it() {
     let (mut a, ctx) = (app(), ddc_ui::theme::headless_ctx());
     succeeded_at(&mut a, NOW);

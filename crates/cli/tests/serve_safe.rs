@@ -25,6 +25,7 @@ fn tmp(name: &str) -> PathBuf {
 
 fn command(out: &Path, more: &[&str]) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_ddc"));
+    c.env("DDC_NO_USER_NOTE", "1");
     c.args(["tool", "serve", "--out"])
         .arg(out)
         .args(more)
