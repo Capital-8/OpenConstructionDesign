@@ -1117,5 +1117,11 @@
 "sch.fmt.title": "41f50ceb",
 "sch.fmt.unread": "5ac49df3",
 "sch.fmt.when": "2738c637",
-"sch.fmt.yellow": "6ca50646"
+"sch.fmt.yellow": "6ca50646",
+"schm.links.col": "875d361d",
+"schm.links.hint": "1c5bbd9b",
+"schm.links.levels": "8501bd7d",
+"schm.links.missing": "b0cb76c0",
+"schm.links.on": "94ba1384",
+"schm.links.reading": "6f681f22"
 }
