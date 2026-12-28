@@ -137,3 +137,35 @@ fn functions_of_floor_layers_hold_while_the_materials_do() {
     m.set_slab_type(id, "Floor", &[spec("wood", 0.02), spec("concrete", 0.2)]).unwrap();
     assert!(m.slab_type_layers_full(id).unwrap().iter().all(|l| l.guessed));
 }
+
+#[test]
+fn the_ratings_of_a_type_go_with_it_into_another_project() {
+    let mut from = Model::open(":memory:").unwrap();
+    let level = from.add_level("EG", 0.0).unwrap();
+    let wall_type = from.add_wall_type("Fire wall", &[spec("brick", 0.24)]).unwrap();
+    let f = TypeFacts { fire: "F".into(), sound: "S".into(), rsi: Some(0.13), rse: Some(0.04) };
+    from.set_type_facts(Layered::Wall, wall_type, &f).unwrap();
+    let (a, b) = ((0.0, 0.0), (4.0, 0.0));
+    let s = crate::WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let w = from.add_wall(&s).unwrap();
+    let clip = from.clip_copy(&[("wall", w)]).unwrap();
+    let clip = crate::Clip::from_text(&clip.to_text()).unwrap();
+
+    let paste = |to: &mut Model| {
+        let l = to.add_level("EG", 0.0).unwrap();
+        let o = crate::PasteOpts { dx: 0.0, dy: 0.0, level: crate::PlaceLevel::Base(l) };
+        to.clip_paste(&clip, &o).unwrap();
+        let sql = "SELECT id FROM wall_type WHERE name='Fire wall'";
+        let id: i64 = to.sql().query_row(sql, [], |r| r.get(0)).unwrap();
+        to.type_facts(Layered::Wall, id).unwrap()
+    };
+    let mut to = Model::open(":memory:").unwrap();
+    assert_eq!(paste(&mut to), f);
+    to.undo().unwrap();
+    let left = "SELECT count(*) FROM prop WHERE kind='wall_type'";
+    assert_eq!(to.sql().query_row(left, [], |r| r.get::<_, i64>(0)).unwrap(), 0);
+    // a type of that name already there keeps what it says
+    let mut own = Model::open(":memory:").unwrap();
+    own.add_wall_type("Fire wall", &[spec("brick", 0.24)]).unwrap();
+    assert_eq!(paste(&mut own), TypeFacts::default());
+}
