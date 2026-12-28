@@ -20,6 +20,8 @@ pub const KEY: &str = "ddc_load";
 pub const REFRESH: f64 = 0.1;
 /// A finished load stays this long with its summary, s.
 pub const DONE_HOLD: f64 = 3.0;
+/// From this duration on the summary of a load waits for Close.
+pub const LONG_OPEN: f64 = 10.0;
 /// A cancelled load stays this long, s.
 pub const CANCEL_HOLD: f64 = 2.5;
 const STAGE_H: f32 = 22.0;
@@ -157,7 +159,10 @@ impl LoadWin {
         let ago = now.duration_since(*at).as_secs_f64();
         match e {
             End::Failed { .. } => false,
-            End::Done { .. } => ago >= DONE_HOLD && !self.hovered,
+            End::Done { warnings, .. } => {
+                let long = self.started.is_some_and(|s| at.duration_since(s).as_secs_f64() >= LONG_OPEN);
+                *warnings == 0 && !long && ago >= DONE_HOLD && !self.hovered
+            }
             End::Cancelled => ago >= CANCEL_HOLD && !self.hovered,
         }
     }
@@ -209,9 +214,11 @@ fn outcome(app: &EditorApp, v: &JobView, since: Option<Instant>) -> End {
         },
         None => {
             let s = crate::open::summary::from_model(&app.ed.model, "");
+            // the count covers not every kind of element: an open project is given none
+            let n = if v.title == "job.title.open" { 0 } else { total(&s) };
             End::Done {
                 added: None,
-                total: total(&s),
+                total: n,
                 warnings: 0,
                 log: false,
             }
@@ -232,9 +239,14 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
         if let Some(v) = app.chrome.load.view.clone() {
             let e = outcome(app, &v, app.chrome.load.started);
             app.chrome.load.end = Some((e, now));
+            // a pointer that only rests where the window came up does not hold it
+            app.chrome.load.hovered = false;
         }
     }
     if app.chrome.load.closes(now) {
+        if matches!(app.chrome.load.end(), Some(End::Done { .. })) && app.ed.status.is_none() {
+            app.ed.status = Some(app.sh.cat.t("job.done"));
+        }
         close(app, pass);
         return;
     }
@@ -256,7 +268,8 @@ pub fn draw(app: &mut EditorApp, ctx: &egui::Context) {
         .no_title_bar()
         .show(ctx, |ui| body(ui, th, c, &v, end.as_ref(), &mut act));
     app.chrome.load.drawn = Some(pass);
-    app.chrome.load.hovered = shown.is_some_and(|s| s.response.contains_pointer());
+    let moved = ctx.input(|i| i.pointer.delta() != egui::Vec2::ZERO);
+    app.chrome.load.hovered = (app.chrome.load.hovered || moved) && shown.is_some_and(|s| s.response.contains_pointer());
     ctx.request_repaint_after(Duration::from_millis((REFRESH * 1000.0) as u64));
     match act {
         Some(Act::Cancel) => cancel(app),
@@ -345,21 +358,18 @@ pub fn end_lines(c: &Catalog, e: &End) -> Vec<String> {
             ..
         } => {
             let first = match added {
-                Some(n) => c.tf(
+                Some(n) => Some(c.tf(
                     "load.done.added",
                     &[("n", &crate::open::summary::grp(*n, ru))],
-                ),
-                None => c.tf(
-                    "load.done.total",
-                    &[("n", &crate::open::summary::grp(*total, ru))],
-                ),
+                )),
+                None => (*total > 0).then(|| c.tf("load.done.total", &[("n", &crate::open::summary::grp(*total, ru))])),
             };
             let second = if *warnings > 0 {
                 c.tf("load.done.warnings", &[("n", &warnings.to_string())])
             } else {
                 c.t("load.done.clean")
             };
-            vec![first, second]
+            first.into_iter().chain([second]).collect()
         }
         End::Failed { stage, message } => {
             vec![
@@ -800,6 +810,30 @@ mod tests {
         drive(&mut a, &ctx, &mut th);
         assert_eq!(a.chrome.load.end(), Some(&End::Cancelled));
         assert_eq!(a.ed.model.change_head(), head, "the model is unchanged");
+    }
+
+    #[test]
+    fn a_summary_with_warnings_or_of_a_long_load_waits_for_close() {
+        let t0 = Instant::now();
+        let later = t0 + Duration::from_secs_f64(DONE_HOLD + 0.1);
+        let done = |warnings| End::Done { added: None, total: 3, warnings, log: false };
+        let mut w = LoadWin { end: Some((done(2), t0)), ..LoadWin::default() };
+        assert!(!w.closes(later), "warnings are read before the window goes");
+        w.end = Some((done(0), t0));
+        w.started = t0.checked_sub(Duration::from_secs_f64(LONG_OPEN + 1.0));
+        assert!(!w.closes(later), "a long load may end with nobody looking");
+    }
+
+    #[test]
+    fn an_opened_sample_is_never_told_it_holds_no_elements() {
+        let mut a = crate::layout_contract::app_in(Lang::En);
+        a.ed.replace_model(crate::help::sample::build(true).unwrap()).unwrap();
+        let v = JobView { title: "job.title.open", ..job("job.stage.check", 0, 0) };
+        let e = outcome(&a, &v, None);
+        assert_eq!(end_lines(&a.sh.cat, &e), vec![a.sh.cat.t("load.done.clean")]);
+        // the count of another load, taken before anything arrived, is left out too
+        let empty = End::Done { added: None, total: 0, warnings: 0, log: false };
+        assert_eq!(end_lines(&a.sh.cat, &empty), vec![a.sh.cat.t("load.done.clean")]);
     }
 
     #[test]
