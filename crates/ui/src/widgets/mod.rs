@@ -254,7 +254,7 @@ pub fn rich_tooltip_reason(
 /// so the width is measured first: a right-aligned line would otherwise take the whole maximum.
 fn tip_body(ui: &mut Ui, th: &Theme, title: &str, desc: &str, keys: &str, reason: &str, rtl: bool) {
     ui.set_max_width(layout::TOOLTIP_W);
-    let keys = || keys.split(" / ").take(2).filter(|k| !k.is_empty());
+    let keys = move || keys.split(" / ").take(2).filter(|k| !k.is_empty());
     let align = if rtl {
         let width = |role: Role, s: &str| {
             let text = crate::typo::cased(role, s);

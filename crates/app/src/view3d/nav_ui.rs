@@ -70,6 +70,8 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
         });
     });
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_nav"), (rect, r)));
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_nav_pass"), pass));
     v.nav.hand = hand;
     v.nav.zoom_btn += asked;
     v.nav.zoom_btn_held = held && down;

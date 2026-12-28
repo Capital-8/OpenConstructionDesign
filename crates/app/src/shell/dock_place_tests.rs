@@ -441,6 +441,36 @@ fn the_3d_buttons_never_lie_on_the_compass_ring() {
     crate::set_ui_lang(Lang::En);
 }
 
+/// In Arabic the 3D buttons stand at the left, where the recent strip is: it goes beside them.
+#[test]
+fn the_recent_strip_keeps_off_the_3d_buttons_in_arabic() {
+    use ddc_ui::i18n::Lang;
+    for (w, h) in [(1024.0, 600.0), (1280.0, 800.0), (1920.0, 1080.0)] {
+        crate::set_ui_lang(Lang::Ar);
+        let mut a = crate::layout_contract::app_in(Lang::Ar);
+        a.prefs.path = None;
+        a.chrome.start.open = false;
+        a.welcome_closed = true;
+        a.chrome.onboard.quiet = true;
+        crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+        a.ed.selection.clear();
+        a.run("view.3d");
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        run(&mut a, &ctx, w, h, 4);
+        ddc_ui::frecency::note("view.style_realistic");
+        for _ in 0..8 {
+            a.sbar.recent.hold = true;
+            run(&mut a, &ctx, w, h, 1);
+        }
+        let (_, buttons): (Rect, Rect) =
+            ctx.data(|d| d.get_temp(egui::Id::new("layout.v3d_nav"))).expect("the buttons are drawn");
+        let bar = a.sbar.recent.rect().expect("the recent commands are drawn");
+        assert!(!bar.intersects(buttons), "{w}x{h}: recent commands {bar:?} on the buttons {buttons:?}");
+    }
+    crate::set_ui_lang(Lang::En);
+}
+
 /// In a low view the mouse hint is a small button, in a tall one the whole text.
 #[test]
 fn a_low_3d_view_shows_the_mouse_hint_as_a_button() {

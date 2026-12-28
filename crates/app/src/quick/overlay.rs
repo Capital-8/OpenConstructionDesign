@@ -154,10 +154,21 @@ pub fn recent_bar(
     let taken: Vec<_> = crate::foot::rects(ctx).into_iter().chain(input).collect();
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.recent_input"), input));
     let bottom = crate::foot::bottom_for(want, &taken);
+    // right to left the 3D buttons stand in this corner: the strip goes beside them
+    let pass = ctx.cumulative_pass_nr();
+    let hand = ctx
+        .data(|d| {
+            let seen = d.get_temp::<u64>(egui::Id::new("layout.v3d_nav_pass"))?;
+            let (_, r) = d.get_temp::<(egui::Rect, egui::Rect)>(egui::Id::new("layout.v3d_nav"))?;
+            (seen + 1 >= pass).then_some(r)
+        })
+        .filter(|h| h.center().x < area.center().x)
+        .filter(|h| h.intersects(egui::Rect::from_min_size(egui::pos2(at.x, bottom - last.y), last)));
+    let x = hand.map_or(at.x, |h| h.right() + space::SM);
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
         .order(egui::Order::Middle)
         .pivot(egui::Align2::LEFT_BOTTOM)
-        .fixed_pos(egui::pos2(at.x, bottom))
+        .fixed_pos(egui::pos2(x, bottom))
         .show(ctx, |ui| {
             ui.set_opacity(fade);
             egui::Frame::new()
