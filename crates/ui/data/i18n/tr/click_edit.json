@@ -21,7 +21,7 @@
  "click.f.overhang": "Saçak",
  "click.f.post_spacing": "Direk aralığı",
  "click.f.rotation": "Döndürme",
- "click.f.sill": "Eşik",
+ "click.f.sill": "Denizlik",
  "click.f.slope": "Eğim",
  "click.f.thickness": "Kalınlık",
  "click.f.top_offset": "Üst ofset",
@@ -41,6 +41,6 @@
  "click.tip.one": "Bir değer yazın: yazarken model gösterir. Enter veya Tab tek geri alma adımı olarak kaydeder, Esc geri alır.",
  "click.tip.type": "Seçili {n} öğenin tümü için başka bir tür, tek geri alma adımı olarak.",
  "click.type": "Tür",
- "click.f.host": "Taşıyıcı eleman",
+ "click.f.host": "Ana öğe",
  "click.f.location": "Yerleştirme çizgisi"
 }

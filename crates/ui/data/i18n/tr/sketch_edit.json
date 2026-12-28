@@ -72,7 +72,7 @@
  "sketch_edit.pe_nowall": "bir duvar üzerinde nokta seçin",
  "sketch_edit.pe_nonpos": "boşluk boyutu sıfırdan büyük olmalı",
  "sketch_edit.pe_outside": "boşluk duvarı aşıyor: {wall}, gereken {need}",
- "sketch_edit.pe_tall": "boşluk duvardan yüksek: eşik+yükseklik = {top} > {h}",
+ "sketch_edit.pe_tall": "boşluk duvardan yüksek: denizlik+yükseklik = {top} > {h}",
  "sketch_edit.pe_overlap": "boşluk #{other} ile çakışıyor",
  "sketch_edit.p_name": "Ad",
  "sketch_edit.p_data_type": "Veri tipi",

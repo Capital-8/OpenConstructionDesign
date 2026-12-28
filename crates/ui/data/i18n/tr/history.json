@@ -12,7 +12,7 @@
  "history.what.kind": "aynı {kind}",
  "history.kind.wall": "duvar",
  "history.kind.opening": "açıklık",
- "history.kind.curtain_wall": "perde duvar",
+ "history.kind.curtain_wall": "giydirme cephe",
  "history.kind.slab": "döşeme",
  "history.kind.room": "oda",
  "history.kind.col": "kolon",
@@ -27,10 +27,10 @@
  "history.kind.ramp": "rampa",
  "history.kind.member": "eleman",
  "history.kind.level": "kat",
- "history.kind.grid": "grid çizgisi",
+ "history.kind.grid": "aks",
  "history.kind.mass": "kütle",
  "history.kind.wall_type": "duvar tipi",
  "history.kind.material": "malzeme",
- "history.kind.sheet": "sayfa",
+ "history.kind.sheet": "pafta",
  "history.kind.other": "öğe"
 }
