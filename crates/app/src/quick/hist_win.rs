@@ -192,8 +192,15 @@ fn kept_step_times(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Vec<O
     let id = egui::Id::new("ddc.history.times");
     let db = std::ptr::from_ref(app.ed.model.sql()) as usize;
     let key = (db, app.ed.model.sql().total_changes(), app.ed.undo_len());
-    let (old_key, old) = ctx.data_mut(|d| d.get_temp::<(Key, std::sync::Arc<Vec<Option<i64>>>)>(id)).unwrap_or_default();
+    type Kept = (u64, Key, std::sync::Arc<Vec<Option<i64>>>);
+    let (seen, mut old_key, mut old) = ctx.data_mut(|d| d.get_temp::<Kept>(id)).unwrap_or_default();
+    // the history may have been rewritten while the window was closed: undone times are stale
+    let pass = ctx.cumulative_pass_nr();
+    if pass > seen + 1 {
+        (old_key, old) = Default::default();
+    }
     if old_key == key {
+        ctx.data_mut(|d| d.insert_temp(id, (pass, key, old.clone())));
         return old;
     }
     let mut times = step_times(app);
@@ -203,7 +210,7 @@ fn kept_step_times(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Vec<O
         times.extend(old.iter().skip(done).take(undone).copied());
     }
     let times = std::sync::Arc::new(times);
-    ctx.data_mut(|d| d.insert_temp(id, (key, times.clone())));
+    ctx.data_mut(|d| d.insert_temp(id, (pass, key, times.clone())));
     times
 }
 
@@ -799,6 +806,19 @@ mod tests {
         let line = by_line(c, "ann", before[0]);
         assert!(line.starts_with("ann \u{b7} 20"), "{line}");
         assert_eq!(by_line(c, " ", None), c.t("history.who.unknown"));
+    }
+
+    #[test]
+    fn a_closed_window_keeps_no_time_for_an_undone_step() {
+        let mut a = app();
+        a.ed.run_op(level_op("L7", 21.0)).unwrap();
+        let ctx = egui::Context::default();
+        assert!(kept_step_times(&a, &ctx)[0].is_some());
+        for _ in 0..3 {
+            let _ = ctx.run(Default::default(), |_| {});
+        }
+        a.ed.undo();
+        assert!(kept_step_times(&a, &ctx).is_empty());
     }
 
     fn level_names(a: &EditorApp) -> Vec<String> {
