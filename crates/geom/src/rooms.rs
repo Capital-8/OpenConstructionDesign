@@ -509,6 +509,28 @@ mod tests {
         assert!(big <= 1.5 * small, "{big} looks per wall, {small} on the small level");
     }
 
+    /// Walls that touch nothing are each a part of their own: the search for what surrounds a
+    /// part still grows in step with them.
+    #[test]
+    fn regions_of_separate_walls_grow_in_step() {
+        let per_wall = |n: usize| {
+            let axes: Vec<_> = (0..n * n)
+                .map(|k| {
+                    let (x, y) = (6.0 * (k % n) as f64, 6.0 * (k / n) as f64);
+                    ((x, y), (x, y + 4.0))
+                })
+                .collect();
+            let polys = footprints(&axes, 0.2);
+            LOOKED.with(|c| c.set(0));
+            let a = arrange(&polys, Tol::default());
+            assert!(a.rooms.is_empty());
+            assert_eq!(a.outlines.len(), n * n);
+            LOOKED.with(|c| c.get()) as f64 / axes.len() as f64
+        };
+        let (small, big) = (per_wall(12), per_wall(36));
+        assert!(big <= 1.5 * small, "{big} looks per wall, {small} on the small level");
+    }
+
     fn rect(w: f64, h: f64) -> Vec<((f64, f64), (f64, f64))> {
         vec![
             ((0., 0.), (w, 0.)),
