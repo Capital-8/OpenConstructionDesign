@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Wklej klucz: trafi do bezpiecznego magazynu systemu",
  "ai.settings.key_remove": "Usuń klucz",
  "ai.settings.key_store_failed": "Klucza nie udało się zapisać w bezpiecznym magazynie systemu",
+ "ai.settings.key_delete_failed": "Klucza nie udało się usunąć z bezpiecznego magazynu systemu i nadal jest na tym komputerze. Połączenie pozostaje na liście: spróbuj ponownie",
  "ai.settings.key_held": "Ten klucz był w adresie usługi, a bezpieczny magazyn systemu go nie przyjął. Jest zachowany tylko do zamknięcia aplikacji i został usunięty z pliku na dysku: po restarcie wpisz go ponownie. Zapis spróbuje magazynu ponownie",
  "ai.settings.profiles_archived": "Plik zapisanych połączeń nie mógł zostać odczytany. Przeniesiono go do {path}, maskując tekst przypominający klucze; może wciąż zawierać klucz, więc usuń go, gdy nie będzie potrzebny. Połączenia zaczynają się puste: dodaj je ponownie",
  "ai.settings.profiles_archived_raw": "Plik zapisanych połączeń nie mógł zostać odczytany. Przeniesiono go do {path}, ale zamaskowanie kluczy się nie udało: może zawierać klucze jawnym tekstem, więc usuń go, gdy nie będzie potrzebny. Połączenia zaczynają się puste: dodaj je ponownie",

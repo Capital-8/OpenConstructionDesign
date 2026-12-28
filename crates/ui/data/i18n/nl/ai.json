@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Plak de sleutel: die gaat naar de beveiligde opslag van het systeem",
  "ai.settings.key_remove": "De sleutel verwijderen",
  "ai.settings.key_store_failed": "De sleutel kon niet worden opgeslagen in de beveiligde opslag van het systeem",
+ "ai.settings.key_delete_failed": "De sleutel kon niet worden verwijderd uit de beveiligde opslag van het systeem en staat nog op deze computer. De verbinding blijft in de lijst: probeer het opnieuw",
  "ai.settings.key_held": "Deze sleutel stond in het servicecadres en de beveiligde opslag heeft hem niet opgeslagen. Hij wordt alleen bewaard tot de app sluit en is uit het bestand op schijf verwijderd: voer hem na een herstart opnieuw in. Opslaan probeert de opslag opnieuw",
  "ai.settings.profiles_archived": "Het bestand met opgeslagen verbindingen kon niet worden gelezen. Het is verplaatst naar {path} met sleutelachtige tekst gemaskeerd; het kan nog steeds een sleutel bevatten, dus verwijder het zodra u het niet meer nodig heeft. Verbindingen beginnen leeg: voeg ze opnieuw toe",
  "ai.settings.profiles_archived_raw": "Het bestand met opgeslagen verbindingen kon niet worden gelezen. Het is verplaatst naar {path}, maar het maskeren van de sleutels is mislukt: het kan sleutels in platte tekst bevatten, dus verwijder het zodra u het niet meer nodig heeft. Verbindingen beginnen leeg: voeg ze opnieuw toe",

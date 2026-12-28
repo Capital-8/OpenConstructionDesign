@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Anahtarı yapıştırın: sistemin güvenli deposuna gider",
  "ai.settings.key_remove": "Anahtarı kaldır",
  "ai.settings.key_store_failed": "Anahtar sistemin güvenli deposuna kaydedilemedi",
+ "ai.settings.key_delete_failed": "Anahtar sistemin güvenli deposundan silinemedi ve hâlâ bu bilgisayarda. Bağlantı listede kalıyor: yeniden deneyin",
  "ai.settings.key_held": "Bu anahtar servis adresinde idi ve güvenli depo onu alamadı. Yalnızca uygulama kapanana kadar tutulur ve diskteki dosyadan silindi: yeniden başlatmadan sonra yeniden girin. Kaydet, depoyu yeniden dener",
  "ai.settings.profiles_archived": "Kayıtlı bağlantılar dosyası okunamadı. {path} konumuna taşındı; anahtara benzer metinler maskelendi. Yine de bir anahtar içerebilir; artık gerekmediğinde silin. Bağlantılar boş başlar: yeniden ekleyin",
  "ai.settings.profiles_archived_raw": "Kayıtlı bağlantılar dosyası okunamadı. {path} konumuna taşındı, ancak anahtarların maskelenmesi başarısız oldu: düz metin olarak anahtar içerebilir; artık gerekmediğinde silin. Bağlantılar boş başlar: yeniden ekleyin",

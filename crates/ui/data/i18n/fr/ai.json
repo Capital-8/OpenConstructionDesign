@@ -185,6 +185,7 @@
  "ai.settings.key_hint": "Collez la clé : elle est stockée dans le coffre sécurisé du système",
  "ai.settings.key_remove": "Supprimer la clé",
  "ai.settings.key_store_failed": "La clé n'a pas pu être enregistrée dans le coffre sécurisé du système",
+ "ai.settings.key_delete_failed": "La clé n'a pas pu être supprimée du coffre sécurisé du système et se trouve toujours sur cet ordinateur. La connexion reste dans la liste : réessayez",
  "ai.settings.key_held": "Cette clé se trouvait dans l'adresse du service et le coffre sécurisé ne l'a pas enregistrée. Elle n'est conservée que jusqu'à la fermeture de l'application et a été retirée du fichier sur le disque : après un redémarrage, saisissez-la à nouveau. Enregistrer retente l'opération dans le coffre",
  "ai.settings.profiles_archived": "Le fichier des connexions enregistrées n'a pas pu être lu. Il a été déplacé vers {path} avec les textes de type clé masqués ; il peut encore contenir une clé, supprimez-le dès que vous n'en avez plus besoin. Les connexions repartent vides : ajoutez-les à nouveau",
  "ai.settings.profiles_archived_raw": "Le fichier des connexions enregistrées n'a pas pu être lu. Il a été déplacé vers {path}, mais le masquage de ses clés a échoué : elles peuvent être en clair, supprimez-le dès que vous n'en avez plus besoin. Les connexions repartent vides : ajoutez-les à nouveau",
