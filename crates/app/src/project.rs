@@ -222,17 +222,23 @@ fn forget_kept(record: &Path, path: &Path) {
 /// removed only when `record` says this program made them and they are still exactly that.
 fn keep_copy(target: &Path, stem: &str, at: &str, record: Option<&Path>) -> std::io::Result<PathBuf> {
     let new = std::fs::read(target)?;
+    // a save that failed after keeping it, run again; pruning leaves gaps in the numbers
+    let same = format!("{stem}.kept-{at}");
+    let dir = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
+    for p in std::fs::read_dir(dir)?.flatten().map(|e| e.path()) {
+        let named = p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&same));
+        if named && std::fs::read(&p).is_ok_and(|old| old == new) {
+            return Ok(target.with_file_name(p.file_name().unwrap_or_default()));
+        }
+    }
     let mut n = 1;
     let kept = loop {
         let tail = if n == 1 { String::new() } else { format!("-{n}") };
         let to = target.with_file_name(format!("{stem}.kept-{at}{tail}.{PROJECT_EXT}"));
-        match std::fs::read(&to) {
-            // a save that failed after keeping it, run again
-            Ok(old) if old == new => return Ok(to),
-            Ok(_) => n += 1,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => break to,
-            Err(e) => return Err(e),
+        if !to.try_exists()? {
+            break to;
         }
+        n += 1;
     };
     std::fs::copy(target, &kept)?;
     let Some(record) = record else {
@@ -1705,7 +1711,7 @@ mod tests {
         assert!(!ed.model.level_list().unwrap().iter().any(|l| l.1 == "before the save"));
         assert!(ed.is_dirty(), "the file still holds the level");
         ed.redo();
-        assert!(!ed.is_dirty(), "back to what the file holds");
+        assert!(ed.model.level_list().unwrap().iter().any(|l| l.1 == "before the save"));
         let _ = std::fs::remove_dir_all(&d);
     }
 

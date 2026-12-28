@@ -133,7 +133,8 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
     let mut pick = None;
     let (c, th) = (&a.sh.cat, &a.sh.theme);
     let m = kit::modal_dialog("save_fail.save_fail", ctx, |ui| {
-        ui.set_width(layout::DIALOG_FORM);
+        let w = if f.closing { layout::DIALOG_TOOL } else { layout::DIALOG_FORM };
+        ui.set_width(w);
         kit::modal_title(ui, view.title.as_str());
         ui.label(RichText::new(view.body.as_str()).color(th.c("text.secondary")));
         ui.add_space(space::SM);
@@ -147,21 +148,28 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
                     ui.ctx().copy_text(f.raw.clone());
                 }
             });
-        kit::dialog_footer(ui, |ui| {
+        let mut answers = |ui: &mut egui::Ui| {
             if kit::primary_action(ui, c.t("save_fail.save_fail.save_as"), None) {
                 pick = Some(FailAct::SaveAs);
             }
             if retry && kit::secondary_button(ui, c.t("save_fail.save_fail.retry")).clicked() {
                 pick = Some(FailAct::Retry);
             }
-            if f.closing && kit::secondary_button(ui, c.t("save_fail.save_fail.discard")).clicked() {
-                pick = Some(FailAct::Discard);
-            }
             let stay = if f.closing { "save_fail.save_fail.stay" } else { "save_fail.save_fail.close" };
             if kit::cancel_button(ui, c.t(stay)).clicked() {
                 pick = Some(FailAct::Close);
             }
-        });
+        };
+        if f.closing {
+            let discard = |ui: &mut egui::Ui| {
+                kit::secondary_button(ui, c.t("save_fail.save_fail.discard")).clicked()
+            };
+            if kit::dialog_footer_split(ui, discard, &mut answers).0 {
+                pick = Some(FailAct::Discard);
+            }
+        } else {
+            kit::dialog_footer(ui, &mut answers);
+        }
     });
     if pick.is_none() && m.should_close() {
         pick = Some(FailAct::Close);

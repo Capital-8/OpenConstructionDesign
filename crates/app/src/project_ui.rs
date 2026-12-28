@@ -478,20 +478,25 @@ fn job_close_window(a: &mut EditorApp, ctx: &egui::Context) {
     let mut pick = None;
     let (c, th) = (&a.sh.cat, &a.sh.theme);
     let m = crate::ui_kit::modal_dialog("save.close_job", ctx, |ui| {
-        ui.set_width(ddc_ui::theme::layout::DIALOG_FORM);
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
         crate::ui_kit::modal_title(ui, c.t("save.close_job.title").as_str());
         ui.label(egui::RichText::new(c.t("save.close_job.body")).color(th.c("text.secondary")));
-        crate::ui_kit::dialog_footer(ui, |ui| {
-            if crate::ui_kit::primary_action(ui, c.t("save.close_job.wait"), None) {
-                pick = Some(JobClose::Wait);
-            }
-            if crate::ui_kit::secondary_button(ui, c.t("save.close_job.cancel")).clicked() {
-                pick = Some(JobClose::Cancel);
-            }
-            if crate::ui_kit::cancel_button(ui, c.t("save_fail.save_fail.stay")).clicked() {
-                pick = Some(JobClose::Stay);
-            }
-        });
+        // split: a long caption takes a row of its own instead of being cut
+        let (cancel, ()) = crate::ui_kit::dialog_footer_split(
+            ui,
+            |ui| crate::ui_kit::secondary_button(ui, c.t("save.close_job.cancel")).clicked(),
+            |ui| {
+                if crate::ui_kit::primary_action(ui, c.t("save.close_job.wait"), None) {
+                    pick = Some(JobClose::Wait);
+                }
+                if crate::ui_kit::cancel_button(ui, c.t("save_fail.save_fail.stay")).clicked() {
+                    pick = Some(JobClose::Stay);
+                }
+            },
+        );
+        if cancel {
+            pick = Some(JobClose::Cancel);
+        }
     });
     if pick.is_none() && m.should_close() {
         pick = Some(JobClose::Stay);
@@ -1323,10 +1328,11 @@ pub(crate) fn layout_save_fail(
     ctx: &egui::Context,
     kind: Option<crate::io_kind::IoKind>,
     raw: &str,
+    closing: bool,
 ) -> bool {
     if let Some(kind) = kind {
         let again = save_fail::Again::Save(None);
-        let f = SaveFail { kind, raw: raw.to_string(), again, closing: false };
+        let f = SaveFail { kind, raw: raw.to_string(), again, closing };
         a.project_ui.notice = Some(Notice::SaveFailed(f));
     }
     if let Some(Notice::SaveFailed(f)) = a.project_ui.notice.take() {
