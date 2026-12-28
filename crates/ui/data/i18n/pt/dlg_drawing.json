@@ -64,7 +64,7 @@
  "dlg.roof.not_saved": "O perfil ainda não está guardado",
  "dlg.src.pick_first": "Escolha uma resolução para pelo menos um conflito",
  "dlg.dw.import_title": "Importar desenho",
- "dlg.dw.import_lead": "Um desenho {exts} torna-se uma base sobre um nível: paredes, portas, pavimentos e espaços são construídos por cima dele.",
+ "dlg.dw.import_lead": "Um desenho {exts} torna-se uma base sobre um nível: paredes, portas, lajes e compartimentos são construídos por cima dele.",
  "dlg.dw.pick_files": "Escolher ficheiros…",
  "dlg.dw.clear": "Limpar",
  "dlg.dw.new_level_lc": "novo nível",
@@ -118,7 +118,7 @@
  "dlg.dw.row.wall": "parede {t} mm, {l} m",
  "dlg.dw.row.door": "porta {w} mm{fam}",
  "dlg.dw.row.window": "janela {w} mm{fam}",
- "dlg.dw.row.room": "espaço {num} {name} ({a} m²)",
+ "dlg.dw.row.room": "compartimento {num} {name} ({a} m²)",
  "dlg.dw.row.grid": "malha {name}",
  "dlg.dw.row.col_round": "pilar Ø{d}",
  "dlg.dw.row.col_rect": "pilar {b}×{h}",
@@ -156,7 +156,7 @@
  "dlg.dw.class.walls": "Paredes",
  "dlg.dw.class.doors": "Portas",
  "dlg.dw.class.windows": "Janelas",
- "dlg.dw.class.rooms": "Espaços",
+ "dlg.dw.class.rooms": "Compartimentos",
  "dlg.dw.class.grids": "Malhas",
  "dlg.dw.class.columns": "Pilares"
 }

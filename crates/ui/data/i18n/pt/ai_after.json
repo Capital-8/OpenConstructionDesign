@@ -1,6 +1,6 @@
 {
  "ai.check.comp_off_host": "O componente está afastado da sua parede",
- "ai.check.room_no_door": "A divisão {room} não tem porta",
+ "ai.check.room_no_door": "O compartimento {room} não tem porta",
  "ai.check.sheet_no_dims": "A folha {sheet} mostra uma planta sem cotas",
  "ai.check.wall_free_end": "Extremidade de parede não ligada a outra parede: {n}",
  "ai.items.group.tip": {
@@ -16,11 +16,11 @@
  "ai_after.group": "{what}: {n}",
  "ai_after.group.clash": "Colisões",
  "ai_after.group.hosted": "Fora do seu suporte",
- "ai_after.group.room_door": "Divisões sem porta",
+ "ai_after.group.room_door": "Compartimentos sem porta",
  "ai_after.group.sheet_dims": "Folhas sem cotas",
  "ai_after.group.wall_end": "Paredes sem ligação",
  "ai_after.more": "Mais {n} no separador Verificações",
- "ai_after.tip": "Verificado sobre o que esta Aplicação escreveu: colisões, extremidades de paredes, portas de divisões, elementos apoiados e dimensões das folhas. Clique numa descoberta para a ver.",
+ "ai_after.tip": "Verificado sobre o que esta Aplicação escreveu: colisões, extremidades de paredes, portas de compartimentos, elementos apoiados e dimensões das folhas. Clique numa descoberta para a ver.",
  "ai_meter.cache": "cache {n}",
  "ai_meter.cost": "{cost}",
  "ai_meter.left": "restante do limite do projeto: {left} de {cap}",

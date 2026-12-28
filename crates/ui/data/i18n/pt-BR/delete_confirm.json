@@ -1,48 +1,48 @@
 {
  "del.k.door": {
-  "one": "# door",
-  "other": "# doors"
+  "one": "# porta",
+  "other": "# portas"
  },
  "del.k.window": {
-  "one": "# window",
-  "other": "# windows"
+  "one": "# janela",
+  "other": "# janelas"
  },
  "del.k.opening": {
-  "one": "# opening",
-  "other": "# openings"
+  "one": "# abertura",
+  "other": "# aberturas"
  },
  "del.k.comp": {
-  "one": "# hosted component",
-  "other": "# hosted components"
+  "one": "# componente hospedado",
+  "other": "# componentes hospedados"
  },
  "del.k.rebar": {
-  "one": "# rebar set",
-  "other": "# rebar sets"
+  "one": "# conjunto de armadura",
+  "other": "# conjuntos de armadura"
  },
  "del.k.port": {
-  "one": "# hosted MEP port",
-  "other": "# hosted MEP ports"
+  "one": "# conector de instalações hospedado",
+  "other": "# conectores de instalações hospedados"
  },
  "del.k.joist": {
-  "one": "# framing beam",
-  "other": "# framing beams"
+  "one": "# viga de estrutura",
+  "other": "# vigas de estrutura"
  },
  "del.k.railing": {
-  "one": "# railing",
-  "other": "# railings"
+  "one": "# guarda-corpo",
+  "other": "# guarda-corpos"
  },
  "del.k.tag": {
-  "one": "# tag",
-  "other": "# tags"
+  "one": "# etiqueta",
+  "other": "# etiquetas"
  },
  "del.k.dim": {
-  "one": "# dimension (detached)",
-  "other": "# dimensions (detached)"
+  "one": "# cota (desvinculada)",
+  "other": "# cotas (desvinculadas)"
  },
  "del.also": "Também afetados: {list}",
  "del.rooms": {
-  "one": "# room loses a boundary wall",
-  "other": "# rooms lose a boundary wall"
+  "one": "# ambiente perde uma parede de contorno",
+  "other": "# ambientes perdem uma parede de contorno"
  },
  "del.cancelled": "Exclusão cancelada, nada foi alterado",
  "del.confirm.title": "Excluir com dependentes",
@@ -51,8 +51,8 @@
   "other": "# elementos selecionados levam consigo estes:"
  },
  "del.confirm.levels": {
-  "one": "# of them is on another level",
-  "other": "# of them are on other levels"
+  "one": "# deles está em outro nível",
+  "other": "# deles estão em outros níveis"
  },
  "del.confirm.all": "Excluir tudo",
  "del.confirm.cancel": "Cancelar"

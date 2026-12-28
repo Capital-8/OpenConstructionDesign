@@ -41,7 +41,7 @@
  "data_export.purge.done": "Removidos: {n}",
  "data_export.purge.failed": "Falha na limpeza: {error}",
  "data_export.purge.kind.wall_type": "Tipos de parede",
- "data_export.purge.kind.slab_type": "Tipos de pavimento",
+ "data_export.purge.kind.slab_type": "Tipos de laje",
  "data_export.purge.kind.member_type": "Tipos de secção",
  "data_export.purge.kind.comp_type": "Tipos de componente",
  "data_export.purge.kind.comp_family": "Famílias",

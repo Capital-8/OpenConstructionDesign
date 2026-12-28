@@ -1,7 +1,7 @@
 {
- "ai.realism.bent_straight": "{0} é um perfil laminado reto {1} desenhado como dobrado. Perfis laminados não são dobrados: divida em trechos retos ou marque como dobrado (bent=cold ou bent=hot no texto do material) com um raio que a seção admita.",
- "ai.realism.bend_radius": "{0} está dobrado com raio de {1} mm; a seção admite no mínimo {2} mm. Aumente o raio, divida em trechos retos ou use dobra a quente.",
- "ai.realism.axis_miss": "O eixo de {0} termina a {2} mm do eixo de {1}. Os eixos devem se encontrar em um nó a até 1 mm, ou a excentricidade deve ser declarada com a tag ecc.",
+ "ai.realism.bent_straight": "{0} é um perfil laminado reto {1} desenhado como dobrado. Perfis laminados não são dobrados: divida em trechos retos ou marque como dobrado (bent=cold ou bent=hot no texto do material) com um raio que a secção admita.",
+ "ai.realism.bend_radius": "{0} está dobrado com raio de {1} mm; a secção admite no mínimo {2} mm. Aumente o raio, divida em trechos retos ou use dobra a quente.",
+ "ai.realism.axis_miss": "O eixo de {0} termina a {2} mm do eixo de {1}. Os eixos devem se encontrar num nó a até 1 mm, ou a excentricidade deve ser declarada com a tag ecc.",
  "ai.realism.tiny_part": "{0} tem {1} mm de espessura; nenhuma peça pode ter menos de 5 mm. Remova-a ou aumente a espessura.",
  "ai.realism.sliver_gap": "{0} e {1} estão a {2} mm de distância. Folga menor que 1 mm é um resíduo: faça-os encostar ou deixe uma folga real.",
  "ai.realism.plate_thick": "A chapa {0} tem {1} mm de espessura, mais de 4 vezes o elemento mais fino que ela une ({2} mm). Use uma chapa mais fina.",

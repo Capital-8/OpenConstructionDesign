@@ -213,7 +213,7 @@
  "gen.rule.plant.rack.tier_out.title": "Espaçamento de níveis exterior",
  "gen.rule.plant.rack.width_out.desc": "Largura de um pórtico exterior entre os seus prumos: a estrada por baixo.",
  "gen.rule.plant.rack.width_out.title": "Largura do pórtico exterior",
- "gen.rule.plant.rack.z_out.desc": "Primeiro nível de um pórtico de tubagens exterior sobre a sua estrada, salvo se o programa indicar a altura.",
+ "gen.rule.plant.rack.z_out.desc": "Primeiro nível de um pórtico de tubagens exterior sobre a sua estrada, guardado se o programa indicar a altura.",
  "gen.rule.plant.rack.z_out.title": "Altura do pórtico exterior",
  "gen.rule.plant.route.bend_cost.desc": "Metros de tubagem que um cotovelo vale para o algoritmo de traçado.",
  "gen.rule.plant.route.bend_cost.title": "Custo do cotovelo",

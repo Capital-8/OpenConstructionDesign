@@ -10,9 +10,9 @@
  "job.left.minutes": "cerca de {n} min restantes",
  "sheet_tools.start.units": "Unidades",
  "sheet_tools.print.save": {
-  "one": "Salvar # folha",
-  "other": "Salvar # folhas"
+  "one": "Guardar # folha",
+  "other": "Guardar # folhas"
  },
- "sheet_tools.sets.delete_ask": "Excluir o conjunto “{name}”? Suas folhas permanecem no projeto.",
+ "sheet_tools.sets.delete_ask": "Eliminar o conjunto “{name}”? Suas folhas permanecem no projeto.",
  "sheet_tools.keep": "Manter"
 }
