@@ -4,7 +4,7 @@
  "ai.plan.rebased": "Atualizado com o modelo atual: {what}",
  "ai.value.bad": "\"{text}\" não é um valor válido para {name}",
  "ai.value.bad_len": "Campo «{name}»: {why}",
- "ai.value.both": "O assistente de IA alterou este valor para {agent} enquanto você digitava {mine}. Escolha o que manter.",
+ "ai.value.both": "O assistente de IA alterou este valor para {agent} enquanto escrevia {mine}. Escolha o que manter.",
  "ai.value.choose_first": "Escolha primeiro o seu valor ou o do assistente de IA no cartão",
  "ai.value.elem": "Elemento {n}: {what}",
  "ai.value.held": "Seu valor {mine} será aplicado quando a solicitação terminar",
@@ -13,7 +13,7 @@
  "ai.value.more": "Mais {n} valores: expanda a linha",
  "ai.value.refused": "O plano não pôde aceitar este valor e mantém o anterior: {why}",
  "ai.value.refused_next": "Digite outro valor ou desmarque o item para deixá-lo fora da aplicação.",
- "ai.value.tip": "Corrija o valor no rascunho; o modelo muda somente ao Aplicar. Enter confirma, Esc restaura.",
+ "ai.value.tip": "Corrija o valor no rascunho; o modelo muda apenas ao Aplicar. Enter confirma, Esc restaura.",
  "ai.value.use_mine": "Usar {mine}",
  "ai.value.was": "era {old}"
 }

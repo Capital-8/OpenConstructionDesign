@@ -6,5 +6,6 @@
  "ai.issue.torn_cable": "Um cabo em {0} fica sem conexão: o conector de {1} não existe mais",
  "ai.issue.torn_gone": "O trecho {0} ({1}) fica no lugar sem conexão: o conector de {2} não existe mais",
  "ai.issue.torn_many": "{0} de {1} trechos ficariam sem conexão. A pessoa precisa confirmar",
- "ai.issue.torn_more": "Mais {0} trechos ficam sem conexão"
+ "ai.issue.torn_more": "Mais {0} trechos ficam sem conexão",
+ "ai.issue.runs_rebuilt": "{0} trechos gerados de tubos e dutos são reconstruídos em novos lugares e {1} novos são criados. Alterados à mão: {2}. Fixados e mantidos: {3}"
 }

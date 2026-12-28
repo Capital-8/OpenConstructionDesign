@@ -1,7 +1,7 @@
 {
  "render_pro.title": "Câmera e renderização",
  "render_pro.preset": "Qualidade",
- "render_pro.preset_tip": "Rascunho é rápido enquanto você trabalha; Final usa todas as amostras e efeitos para imagens a exportar.",
+ "render_pro.preset_tip": "Rascunho é rápido enquanto trabalha; Final usa todas as amostras e efeitos para imagens a exportar.",
  "render_pro.preset.draft": "Rascunho",
  "render_pro.preset.presentation": "Apresentação",
  "render_pro.preset.final": "Final",

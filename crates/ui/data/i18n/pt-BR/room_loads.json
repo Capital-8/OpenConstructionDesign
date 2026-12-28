@@ -15,5 +15,6 @@
  "room_loads.more": "Mais {n} ambientes estão na tabela de ambientes.",
  "room_loads.err.climate": "As temperaturas externas de projeto não são conhecidas. Escolha o país ou uma estação meteorológica em Valores de projeto, ou informe-as lá.",
  "room_loads.err.no_rooms": "Não há nenhum ambiente fechado para calcular. Coloque os ambientes primeiro.",
- "room_loads.param.cooling": "Carga de resfriamento"
+ "room_loads.param.cooling": "Carga de resfriamento",
+ "room_loads.basis_u": "Valores U, W/(m²K): parede {wall}, janela {window}, cobertura {roof}, piso térreo {ground}."
 }

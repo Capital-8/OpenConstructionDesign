@@ -1,5 +1,5 @@
 {
- "settings.spreadsheet_desc": "O que acontece depois que uma planilha é exportada",
+ "settings.spreadsheet_desc": "O que acontece depois que uma folha de cálculo é exportada",
  "settings.length_decimals_desc": "Algarismos após o separador decimal nos milímetros nos campos de entrada",
  "settings.area_decimals_desc": "Dígitos após o separador decimal nas áreas",
  "settings.volume_decimals_desc": "Dígitos após o separador decimal nos volumes",
@@ -10,9 +10,9 @@
  "autosave.interval_desc": "Tempo entre cópias de recuperação",
  "autosave.keep_desc": "Cópias de recuperação mais antigas são removidas",
  "autosave.folder_desc": "Vazio significa a pasta padrão",
- "autosave.remind_desc": "Lembrete para salvar um projeto que ainda não tem arquivo",
+ "autosave.remind_desc": "Lembrete para guardar um projeto que ainda não tem ficheiro",
  "settings.backend_desc": "Adaptador gráfico em uso",
  "settings.news_desc": "O que mudou nesta versão",
- "settings.assoc_default_desc": "Tornar este aplicativo o padrão para arquivos de modelo",
- "settings.data_dir_desc": "Caches, cópias de recuperação e registros ficam aqui."
+ "settings.assoc_default_desc": "Tornar este aplicação o padrão para ficheiros de modelo",
+ "settings.data_dir_desc": "Caches, cópias de recuperação e registos ficam aqui."
 }

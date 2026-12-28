@@ -9,7 +9,7 @@
  "update_check.dialog.title": "Verificação de atualização",
  "update_check.unknown.title": "Não foi possível verificar atualizações",
  "update_check.unknown.body": "{e}. Isso não significa que esta versão está atualizada. Tente novamente mais tarde.",
- "update_check.current": "Você tem a versão mais recente ({v}).",
+ "update_check.current": "Tem a versão mais recente ({v}).",
  "update_check.newer": "A versão {v} está disponível",
  "update_check.date": "Lançada em {d}",
  "update_check.unfit": "Esta versão ({v}) é mais antiga que a versão mínima recomendada, {f}. Atualizar é recomendado.",
