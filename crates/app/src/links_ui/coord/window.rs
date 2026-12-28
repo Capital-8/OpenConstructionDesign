@@ -350,6 +350,24 @@ fn rules_editor(
     Some(cancel)
 }
 
+/// Rules the model refuses stay in the editor beside the reason.
+fn run_cmd(ed: &mut crate::editor::Editor, w: &mut Win, c: Cmd) {
+    let saved = match &c {
+        Cmd::SaveTest(t) => Some(t.name.clone()),
+        _ => None,
+    };
+    match apply(ed, c) {
+        Ok(_) => {
+            if let Some(name) = saved {
+                w.test = name;
+                w.draft = None;
+            }
+        }
+        Err(e) => w.msg = e,
+    }
+    w.rev = None;
+}
+
 fn edit(w: &mut Win, test: CoordTest) {
     w.tolerance_mm = test.rules.tolerance * 1000.0;
     w.clearance_mm = test.rules.clearance * 1000.0;
@@ -856,14 +874,7 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
         });
     w.open = open;
     for c in cmds {
-        if let Cmd::SaveTest(t) = &c {
-            w.test = t.name.clone();
-            w.draft = None;
-        }
-        if let Err(e) = apply(&mut a.ed, c) {
-            w.msg = e;
-        }
-        w.rev = None;
+        run_cmd(&mut a.ed, w, c);
     }
     for l in ask.links {
         let (id, xf, visible) = (l.id, l.xf, l.visible);
@@ -1016,6 +1027,18 @@ mod tests {
         assert_eq!(step(&g, Some(1), true), Some(2));
         assert_eq!(step(&g, Some(2), false), Some(1));
         assert_eq!(step(&[], Some(1), true), None);
+    }
+
+    #[test]
+    fn refused_rules_stay_in_the_editor() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut w = Win::default();
+        let named = |n: &str| CoordTest { name: n.into(), ..CoordTest::default() };
+        edit(&mut w, named("walls"));
+        run_cmd(&mut ed, &mut w, Cmd::SaveTest(named("")));
+        assert!(w.draft.is_some() && !w.msg.is_empty(), "the refusal is told, the rules are kept");
+        run_cmd(&mut ed, &mut w, Cmd::SaveTest(named("walls")));
+        assert!(w.draft.is_none() && w.test == "walls");
     }
 
     #[test]
