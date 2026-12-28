@@ -1584,7 +1584,8 @@ impl EditorApp {
         };
         let min_h = PanelId::DataTable.min_size().y;
         let avail = ctx.available_rect().height();
-        let rows_h = table_rows_h(avail, min_h);
+        // a roomy window keeps the views' share; only a lower one gives the rows more
+        let rows_h = if ctx.screen_rect().height() < ROOMY_H { table_rows_h(avail, min_h) } else { min_h };
         let max_h = table_max_h(avail, ctx.screen_rect().height(), min_h).max(rows_h);
         let panel = egui::TopBottomPanel::bottom(PanelId::DataTable.egui_id())
             .resizable(true)
@@ -3174,6 +3175,8 @@ pub(crate) fn table_max_h(avail: f32, window: f32, min: f32) -> f32 {
 
 /// The height with tabs, actions, header, filters and some rows of the table.
 const TABLE_ROWS_H: f32 = 250.0;
+/// From this window height on the views keep `VIEW_MIN_SHARE`.
+const ROOMY_H: f32 = 720.0;
 /// What a low window keeps for the view above the table.
 const VIEW_FLOOR_H: f32 = 120.0;
 
@@ -3203,7 +3206,11 @@ mod table_room_tests {
                         .expect("the table is shown")
                         .rect;
                     // below the bars a window of 500 points has under 370 left, the view keeps 120
-                    let want = if size.y >= 600.0 { super::TABLE_ROWS_H } else { 130.0 };
+                    let want = match size.y {
+                        y if y >= super::ROOMY_H => 200.0,
+                        y if y >= 600.0 => super::TABLE_ROWS_H,
+                        _ => 130.0,
+                    };
                     assert!(table.height() >= want - 1.0, "{lang:?} {size:?}: table {}", table.height());
                     assert!(table.top() > 100.0, "{lang:?} {size:?}: no room left above the table");
                 }
