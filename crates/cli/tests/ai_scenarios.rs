@@ -28,7 +28,7 @@ fn bad(tool: &'static str, args: Value) -> Step {
 }
 
 fn ddc(args: &[&str]) -> (Value, i32) {
-    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).args(["--json", "--quiet"]).output().unwrap();
+    let o = Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).args(["--json", "--quiet"]).output().unwrap();
     let out = String::from_utf8_lossy(&o.stdout).into_owned();
     let v = out
         .lines()

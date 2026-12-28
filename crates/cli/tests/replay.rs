@@ -11,7 +11,7 @@ use ddc_ops::{Actor, Envelope, Group, Len, Op};
 use serde_json::Value;
 
 fn ddc(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).arg("--quiet").output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).arg("--quiet").output().unwrap()
 }
 
 fn level_env(name: &str, elev: f64) -> Envelope {

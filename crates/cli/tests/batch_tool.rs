@@ -29,7 +29,7 @@ fn fixture(dir: &Path) -> PathBuf {
 }
 
 fn ddc(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).arg("--quiet").arg("--json").output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1").args(args).arg("--quiet").arg("--json").output().unwrap()
 }
 
 fn walls(p: &Path) -> i64 {

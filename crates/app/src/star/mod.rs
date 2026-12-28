@@ -126,6 +126,7 @@ pub(crate) fn succeeded_at(app: &mut EditorApp, now: u64) {
     let sample = app.quick.star.sample == Some(app.ed.project_id());
     if !sample && !app.quick.star.done && app.prefs.star.due(now) {
         app.quick.star.pending = true;
+        app.quick.star.since = None;
     }
 }
 

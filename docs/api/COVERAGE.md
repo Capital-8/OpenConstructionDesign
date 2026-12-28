@@ -631,6 +631,7 @@ Every interactive command is one row below, with one of these kinds.
 | `view.zoom_out` | nav |  | zoom out |
 | `view.zoom_sel` | nav |  | alias view.zoom_sel_3d |
 | `view.zoom_sel_3d` | nav |  | zoom to selection |
+| `view3d.share` | dialog |  | opens the Share picture window; ddc --screenshot paints the same view |
 | `wall_types.library` | dialog |  | wall type library window |
 | `wall_types.swap` | dialog |  | wall type swap dialog |
 | `xlsx.undo_apply` | session |  | undo last XLSX apply |

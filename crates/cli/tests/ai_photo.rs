@@ -8,6 +8,7 @@ use std::process::Command;
 
 fn ddc(args: &[&str], key: Option<&str>) -> (String, String, i32) {
     let mut c = Command::new(env!("CARGO_BIN_EXE_ddc"));
+    c.env("DDC_NO_USER_NOTE", "1");
     c.args(args).env_remove("DDC_AI_PHOTO_KEY");
     if let Some(k) = key {
         c.env("DDC_AI_PHOTO_KEY", k);

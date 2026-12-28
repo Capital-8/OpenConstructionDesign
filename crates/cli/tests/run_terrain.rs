@@ -16,7 +16,7 @@ fn tmp(name: &str) -> PathBuf {
 }
 
 fn run(script: &Path, out: &Path) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_ddc"))
+    Command::new(env!("CARGO_BIN_EXE_ddc")).env("DDC_NO_USER_NOTE", "1")
         .args(["run", "--new", script.to_str().unwrap(), "--out", out.to_str().unwrap(), "--update", "--quiet"])
         .output()
         .unwrap()
