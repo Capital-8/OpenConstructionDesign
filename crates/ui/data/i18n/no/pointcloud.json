@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Høyde {z} m",
  "pointcloud.floors": "Gulv og himlinger funnet i skanningen",
  "pointcloud.floors_none": "Fant ingen gulv uten etasje.",
+ "pointcloud.slice_cancelled": "Beregningen av nivåsnittet ble avbrutt.",
+ "pointcloud.floors_cancelled": "Søket etter gulv ble avbrutt.",
  "pointcloud.level_made": "Etasjen {name} opprettet ved det skannede gulvet",
  "pointcloud.loaded": "{name}: {n} punkter",
  "pointcloud.loading": "Leser {file}: {done} av {total}",

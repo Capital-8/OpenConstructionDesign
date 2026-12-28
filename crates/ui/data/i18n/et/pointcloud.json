@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Kõrgus {z} m",
  "pointcloud.floors": "Skaneeringust leitud põrandad ja laed",
  "pointcloud.floors_none": "Ilma korruseta põrandaid ei leitud.",
+ "pointcloud.slice_cancelled": "Taseme lõike arvutamine katkestati.",
+ "pointcloud.floors_cancelled": "Põrandate otsing katkestati.",
  "pointcloud.level_made": "Korrus {name} loodud skaneeritud põranda kõrgusele",
  "pointcloud.loaded": "{name}: {n} punkti",
  "pointcloud.loading": "Loen {file}: {done}/{total}",

@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Височина {z} m",
  "pointcloud.floors": "Подове и тавани, намерени в сканирането",
  "pointcloud.floors_none": "Не е намерен под без ниво.",
+ "pointcloud.slice_cancelled": "Изчисляването на сечението на нивото беше отменено.",
+ "pointcloud.floors_cancelled": "Търсенето на подове беше отменено.",
  "pointcloud.level_made": "Ниво {name} е създадено на сканирания под",
  "pointcloud.loaded": "{name}: {n} точки",
  "pointcloud.loading": "Четене на {file}: {done} от {total}",

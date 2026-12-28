@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Cao độ {z} m",
  "pointcloud.floors": "Sàn và trần tìm thấy trong bản quét",
  "pointcloud.floors_none": "Không tìm thấy sàn nào chưa có tầng.",
+ "pointcloud.slice_cancelled": "Đã hủy tạo lát cắt của tầng.",
+ "pointcloud.floors_cancelled": "Đã hủy tìm sàn.",
  "pointcloud.level_made": "Đã tạo tầng {name} tại sàn quét được",
  "pointcloud.loaded": "{name}: {n} điểm",
  "pointcloud.loading": "Đang đọc {file}: {done}/{total}",
