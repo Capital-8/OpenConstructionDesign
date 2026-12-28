@@ -708,6 +708,45 @@ mod tests {
         let outer = vec![(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)];
         m.add_ceiling(&CeilingSpec { level, slab_type, height: 2.6, outer, holes: vec![] }).unwrap();
 
+        let stair = m.add_stair(&crate::StairSpec::straight(level, top, (0.0, 20.0), 0.0)).unwrap();
+        // one footing, one solid and one roof stay, one of each sits in the other option
+        let footing = |m: &mut Model, x: f64| {
+            let spec = crate::FootingSpec {
+                level,
+                column: None,
+                at: (x, 30.0),
+                rotation: 0.0,
+                round: false,
+                steps: vec![crate::FootingStep { w: 1.5, l: 1.5, h: 0.5 }],
+                top_offset: 0.0,
+                material: "Concrete".into(),
+            };
+            m.add_footing(&spec).unwrap()
+        };
+        let solid = |m: &mut Model, x: f64| {
+            use ddc_geom::v2;
+            let square = vec![v2(x, 40.0), v2(x + 1.0, 40.0), v2(x + 1.0, 41.0), v2(x, 41.0)];
+            let form = crate::SolidForm::Extrusion { profile: crate::SolidSection::polygon(square), start: 0.0, end: 1.0 };
+            let spec = crate::SolidSpec {
+                level,
+                name: "s".into(),
+                void: false,
+                material: "Concrete".into(),
+                frame: crate::SolidFrame::default(),
+                form,
+                ifc: None,
+            };
+            m.add_solid(&spec).unwrap()
+        };
+        footing(&mut m, 0.0);
+        solid(&mut m, 0.0);
+        let (far_footing, far_solid) = (footing(&mut m, 5.0), solid(&mut m, 5.0));
+        let ring = vec![(20.0, 0.0), (30.0, 0.0), (30.0, 8.0), (20.0, 8.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![None; 4], mansard: None };
+        let far_roof = m.add_roof(&RoofSpec { level, slab_type, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        let others = [("iso_footing".into(), far_footing), ("solid".into(), far_solid), ("roof".into(), far_roof)];
+        m.add_to_option(other, &others).unwrap();
+
         let all = m.level_totals().unwrap();
         let of = |key: &str| all[0].categories.iter().find(|c| c.key == key).unwrap().clone();
         let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} for {b}");
@@ -717,6 +756,12 @@ mod tests {
         near(of("roof").volume, 80.0 * 0.2);
         near(of("ceiling").area, 20.0);
         near(of("ceiling").volume, 20.0 * 0.2);
+        let written: f64 = m.sql().query_row("SELECT volume FROM stair_qty WHERE stair=?1", [stair], |r| r.get(0)).unwrap();
+        assert!(written > 0.0);
+        near(of("stair").volume, written);
+        assert_eq!((of("footing").count, of("solid").count, of("roof").count), (1, 1, 1));
+        near(of("footing").volume, 1.5 * 1.5 * 0.5);
+        near(of("solid").volume, 1.0);
     }
 
     #[test]
