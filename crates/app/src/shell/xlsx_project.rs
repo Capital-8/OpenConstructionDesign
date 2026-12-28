@@ -94,9 +94,10 @@ pub fn body(path: &Path, ru: bool) -> String {
 
 /// Blocking card of a refused book: export this project anew, or close. No "use anyway".
 pub(super) fn card(ctx: &egui::Context, path: &Path, ru: bool) -> Option<Click> {
-    let mut out = None;
+    let (mut out, mut open) = (None, true);
     kit::Dialog::new("xlsx_foreign_book", crate::tr_str(ru, "xlsx_project.title"), kit::DialogSize::Form)
         .id(egui::Id::new("xlsx_foreign_book"))
+        .open(&mut open)
         .show(ctx, |ui| {
             ui.add(egui::Label::new(body(path, ru)).wrap());
             ui.add_space(ddc_ui::theme::space::MD);
@@ -109,7 +110,7 @@ pub(super) fn card(ctx: &egui::Context, path: &Path, ru: bool) -> Option<Click> 
                 }
             });
         });
-    if out.is_none() && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+    if out.is_none() && !open {
         out = Some(Click::Close);
     }
     out
