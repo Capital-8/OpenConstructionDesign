@@ -1982,11 +1982,11 @@ fn unsized_name(item: &str) -> impl Iterator<Item = char> + '_ {
 /// stay the same, the fixtures and openings of one kind in a room or wall go to theirs by place,
 /// all together, as their numbers run on when one goes; then a fixture may also have changed its
 /// size and an opening its wall within the same rooms. Any other goes past all slots, where
-/// `delete_gone` finds it.
+/// `delete_gone` finds it. A row deleted by hand lost its key and takes the one of the stored plan.
 fn by_key(
     m: &Model,
     s: &Stored,
-    keys: &BTreeMap<u32, String>,
+    (had, keys): (&BTreeMap<u32, String>, &BTreeMap<u32, String>),
     old: &BTreeMap<u32, (u32, Place)>,
     new: &BTreeMap<u32, (u32, Place)>,
 ) -> Result<Rekeyed, PlanError> {
@@ -2010,21 +2010,23 @@ fn by_key(
             recs.insert(rel, r.clone());
             continue;
         }
-        match key_of(m, &r.table, r.id) {
+        let now = row_hash(m, &r.table, r.id)?;
+        let deleted = now.is_none();
+        let key = key_of(m, &r.table, r.id).or_else(|| had.get(&rel).filter(|_| deleted).cloned());
+        match key {
             None => unkeyed.push((rel, r.clone())),
             Some(key) if same_floors && matches!(r.table.as_str(), "comp" | "opening") && old.contains_key(&rel) => {
-                let by_hand = row_hash(m, &r.table, r.id)? != Some(r.row);
-                grouped.push(Left { rel, rec: r.clone(), key, by_hand });
+                grouped.push(Left { rel, rec: r.clone(), key, by_hand: now != Some(r.row), deleted });
             }
             Some(k) => match at.get(k.as_str()) {
-                Some(&to) => keyed.push((to, rel, r.clone())),
+                Some(&to) => keyed.push((to, rel, r.clone(), deleted)),
                 None => gone.push((rel, r.clone(), k)),
             },
         }
     }
-    // a record keeps its own slot before another moves in
-    keyed.sort_by_key(|k| (k.0 != k.1, k.1));
-    for (to, rel, r) in keyed {
+    // a record keeps its own slot before another moves in, one that still stands before one deleted
+    keyed.sort_by_key(|k| (k.3, k.0 != k.1, k.1));
+    for (to, rel, r, _) in keyed {
         let k = keys[&to].clone();
         match recs.entry(to) {
             Entry::Vacant(e) => {
@@ -2049,23 +2051,37 @@ fn by_key(
     gone.sort_by_key(|g| (g.1.table != "wall", g.0));
     let mut left = vec![];
     for (rel, rec, key) in gone {
-        let by_hand = row_hash(m, &rec.table, rec.id)? != Some(rec.row);
-        let g = Left { rel, rec, key, by_hand };
+        let now = row_hash(m, &rec.table, rec.id)?;
+        let g = Left { rel, key, by_hand: now != Some(rec.row), deleted: now.is_none(), rec };
         left.extend(in_place(g, &s.recs, &mut recs, &mut own_key, keys, old, new));
     }
     let mut moved = vec![];
-    let mut place = |recs: &mut BTreeMap<u32, Rec>, group: Vec<Left>, how: Alike| {
-        let pairs = partners(&group, &s.recs, recs, keys, (old, new), how);
-        let mut rest = vec![];
-        for (n, g) in group.into_iter().enumerate() {
-            let Some(&(to, far)) = pairs.get(&n) else {
-                rest.push(g);
-                continue;
-            };
-            if far > nearest::FAR && !g.by_hand {
-                moved.push((g.rec.table.clone(), g.rec.id, far));
+    let mut place = |recs: &mut BTreeMap<u32, Rec>, mut group: Vec<Left>, how: Alike| {
+        // a deleted one holds its own place; anywhere else those that still stand choose first
+        let mut late = vec![];
+        loop {
+            let pairs = partners(&group, &s.recs, recs, keys, (old, new), how);
+            let away = |n: usize, g: &Left| g.deleted && pairs.get(&n).is_some_and(|x| x.1 > nearest::FAR);
+            let (out, stay): (Vec<_>, Vec<_>) = group.into_iter().enumerate().partition(|(n, g)| away(*n, g));
+            group = stay.into_iter().map(|x| x.1).collect();
+            if out.is_empty() {
+                break;
             }
-            recs.insert(to, g.rec);
+            late.extend(out.into_iter().map(|x| x.1));
+        }
+        let mut rest = vec![];
+        for group in [group, late] {
+            let pairs = partners(&group, &s.recs, recs, keys, (old, new), how);
+            for (n, g) in group.into_iter().enumerate() {
+                let Some(&(to, far)) = pairs.get(&n) else {
+                    rest.push(g);
+                    continue;
+                };
+                if far > nearest::FAR && !g.by_hand {
+                    moved.push((g.rec.table.clone(), g.rec.id, far));
+                }
+                recs.insert(to, g.rec);
+            }
         }
         rest
     };
@@ -2080,7 +2096,7 @@ fn by_key(
         }
     }
     if same_floors {
-        let (hand, free): (Vec<Left>, Vec<Left>) = rest.into_iter().partition(|g| g.by_hand);
+        let (hand, free): (Vec<Left>, Vec<Left>) = rest.into_iter().partition(|g| g.by_hand && !g.deleted);
         rest = hand;
         rest.extend(place(&mut recs, free, Alike::Resized));
     }
@@ -2098,6 +2114,7 @@ struct Left {
     key: String,
     /// Changed or deleted by hand since the last Apply.
     by_hand: bool,
+    deleted: bool,
 }
 
 /// Gives the row of an element the slot of the same thing in the same place and on the same
@@ -3146,11 +3163,14 @@ pub fn compile(
     let mut own_key = BTreeSet::new();
     if !prev.recs.is_empty() {
         // an old brief that no longer builds (its terrain is gone) costs only the reuse by place
-        let was = match build_on(&cx.ed.model, &prev.head["input"]) {
-            Ok(was) => places(&super::gen_arcs::merge(&was.project).0),
-            Err(_) => BTreeMap::new(),
+        let (was, had) = match build_on(&cx.ed.model, &prev.head["input"]) {
+            Ok(was) => {
+                let was = super::gen_arcs::merge(&was.project).0;
+                (places(&was), key_map(&was, pid_number(&op.pid).max(1) as u32))
+            }
+            Err(_) => Default::default(),
         };
-        let moved = by_key(&cx.ed.model, &prev, &keys, &was, &places(p))?;
+        let moved = by_key(&cx.ed.model, &prev, (&had, &keys), &was, &places(p))?;
         name_moved(cx, &moved.moved)?;
         (prev.recs, own_key) = (moved.recs, moved.own_key);
     }
