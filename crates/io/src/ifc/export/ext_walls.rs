@@ -406,8 +406,8 @@ mod tests {
     #[test]
     fn wall_flags_grow_in_step_with_the_walls() {
         use ddc_model::sql_count;
-        let mut small = None;
-        for (levels, n) in [(1, 10), (1, 40), (1, 70), (10, 22)] {
+        let (mut first, mut steps) = (None, std::collections::BTreeMap::new());
+        for (levels, n) in [(1, 10), (1, 40), (1, 70), (5, 22), (10, 22), (10, 31)] {
             let (mut m, count) = grid_model(levels, n);
             let t = web_time::Instant::now();
             super::wall_flags(&m).unwrap();
@@ -431,13 +431,19 @@ mod tests {
             assert!(sql.statements > 0 && now.1 >= 1.0, "nothing was counted: {sql:?}");
             // rooms are read in bulk: statements go by level, never by wall
             assert!(sql.statements <= 40 * levels as i64, "{levels} levels, {count} walls: {sql:?}");
-            assert!(now.0 <= 30.0 && now.1 <= 2000.0, "{levels} levels, {count} walls: {now:?} per wall");
-            let first = *small.get_or_insert(now);
-            assert!(
-                now.0 <= 1.25 * first.0 && now.1 <= 1.25 * first.1,
-                "{levels} levels, {count} walls: {now:?} statements and steps per wall, {first:?} on a small level"
-            );
+            // never dearer than 2.1.3 was on the same model
+            let ceiling = if levels == 1 { 276.0 } else { 329.0 };
+            assert!(now.0 <= 30.0 && now.1 <= ceiling, "{levels} levels, {count} walls: {now:?} per wall");
+            let first = *first.get_or_insert(now.0);
+            assert!(now.0 <= 1.25 * first, "{levels} levels, {count} walls: {} statements per wall, {first} at first", now.0);
+            steps.insert((levels, n), now.1);
         }
+        // more walls on the same levels cost the same per wall
+        for (small, big) in [((1, 10), (1, 40)), ((1, 10), (1, 70)), ((10, 22), (10, 31))] {
+            assert!(steps[&big] <= 1.25 * steps[&small], "{big:?} against {small:?}: {steps:?}");
+        }
+        // a level's walls are read without an index by level: twice the levels at most doubles a wall's steps
+        assert!(steps[&(10, 22)] <= 2.0 * steps[&(5, 22)], "{steps:?}");
     }
 
     /// 6 x 4 box of 0.2 m walls, ids in order bottom, right, top, left; one room inside.
