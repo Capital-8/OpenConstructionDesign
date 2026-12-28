@@ -1044,7 +1044,20 @@ impl Model {
         })
     }
 
-    /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on walls in
+    /// Devices that hang on wall, slab or ceiling `t`.
+    pub(crate) fn hung_on(&self, t: Target) -> Result<Vec<i64>, Error> {
+        let (col, id) = match t {
+            Target::Wall(i) => ("host_wall", i),
+            Target::Slab(i) => ("host_slab", i),
+            Target::Ceiling(i) => ("host_ceiling", i),
+            _ => return Ok(vec![]),
+        };
+        let mut st = self.db.prepare(&format!("SELECT id FROM comp WHERE {col}=?1"))?;
+        let r = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(r)
+    }
+
+    /// Runs `f` (a move, turn or mirror of `ts`); devices among `ts`, or hosted on elements of
     /// `ts`, take their connected runs along. With `copy` nothing follows: copies start free.
     pub(crate) fn mep_follow<T>(
         &mut self,
@@ -1058,14 +1071,7 @@ impl Model {
             for t in ts {
                 match *t {
                     Target::Component(c) => comps.push(c),
-                    Target::Wall(w) => {
-                        let mut st = self.db.prepare("SELECT id FROM comp WHERE host_wall=?1")?;
-                        let r = st.query_map([w], |r| r.get::<_, i64>(0))?;
-                        for c in r {
-                            comps.push(c?);
-                        }
-                    }
-                    _ => {}
+                    host => comps.extend(self.hung_on(host)?),
                 }
             }
         }

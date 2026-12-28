@@ -9,26 +9,35 @@ use ddc_model::{MemberShape, MepDomain, MepSection, MepShape, SystemKind};
 
 use super::{dot, member_extrusion, snap, Entity, PMep, Rd, Why};
 
-/// Network kind of a segment class.
-pub(super) fn domain_of(ty: &str, e: &Entity) -> Option<MepDomain> {
+/// PredefinedType of a segment: its own, else the one of its type object.
+pub(super) fn said<'a>(own: Option<&'a str>, of_type: Option<&'a str>) -> Option<&'a str> {
+    own.filter(|p| !p.eq_ignore_ascii_case("NOTDEFINED")).or(of_type)
+}
+
+fn carrier(predefined: Option<&str>) -> MepDomain {
+    match predefined {
+        Some(p) if p.eq_ignore_ascii_case("CONDUITSEGMENT") => MepDomain::Conduit,
+        _ => MepDomain::CableTray,
+    }
+}
+
+/// Network kind of a segment class with its PredefinedType.
+pub(super) fn domain_of(ty: &str, predefined: Option<&str>) -> Option<MepDomain> {
     match ty {
         "IFCPIPESEGMENT" => Some(MepDomain::Pipe),
         "IFCDUCTSEGMENT" => Some(MepDomain::Duct),
-        "IFCCABLECARRIERSEGMENT" => {
-            let conduit = Rd::arg(e, 8).as_enum().is_some_and(|p| p.eq_ignore_ascii_case("CONDUIT"));
-            Some(if conduit { MepDomain::Conduit } else { MepDomain::CableTray })
-        }
+        "IFCCABLECARRIERSEGMENT" => Some(carrier(predefined)),
         _ => None,
     }
 }
 
-/// Network kind of an IFC2X3 IfcFlowSegment: from its type class, else from `words` (names of
-/// its system and itself). None when neither tells.
-pub(super) fn domain_2x3(type_class: &str, words: &str) -> Option<MepDomain> {
+/// Network kind of an IFC2X3 IfcFlowSegment: from its type class and PredefinedType, else from
+/// `words` (names of its system and itself). None when neither tells.
+pub(super) fn domain_2x3(type_class: &str, predefined: Option<&str>, words: &str) -> Option<MepDomain> {
     match type_class {
         "IFCPIPESEGMENTTYPE" => return Some(MepDomain::Pipe),
         "IFCDUCTSEGMENTTYPE" => return Some(MepDomain::Duct),
-        "IFCCABLECARRIERSEGMENTTYPE" => return Some(MepDomain::CableTray),
+        "IFCCABLECARRIERSEGMENTTYPE" => return Some(carrier(predefined)),
         _ => {}
     }
     let w = words.to_lowercase();
@@ -110,6 +119,12 @@ pub(super) fn read(
         }
         _ => return Err("unsupported network section"),
     };
+    // the profile is the outside of the wall; a duct is stored by its size within it
+    let mep_shape = if domain == MepDomain::Duct { mep_shape.grow(-wall) } else { mep_shape };
+    let (w, h) = mep_shape.wh();
+    if !(ok(w) && ok(h)) {
+        return Err("unsupported network section");
+    }
     let mut section = MepSection::new(domain, mep_shape);
     section.wall = wall;
     let a = sfr.o;

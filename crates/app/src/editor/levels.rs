@@ -732,6 +732,23 @@ mod tests {
     }
 
     #[test]
+    fn a_raised_storey_carries_a_run_through_the_one_above() {
+        use ddc_geom::mep::{Domain, Section, Shape};
+        use ddc_model::{RunSpec, SystemKind};
+        let mut e = Editor::new_in_memory().unwrap();
+        let base = e.model.add_level("Base", 100.0).unwrap();
+        let top = e.model.add_level("Top", 103.5).unwrap();
+        let sa = e.model.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+        let duct = |level, pts: &[(f64, f64, f64)]| RunSpec::new(sa, level, Section::new(Domain::Duct, Shape::Round { d: 0.2 }), pts.to_vec());
+        e.model.add_mep_run(&duct(top, &[(20., 0., 106.), (24., 0., 106.)])).unwrap();
+        let pts = [(0., 0., 102.8), (5., 0., 102.8), (5., 0., 106.3), (9., 0., 106.3)];
+        let run = e.model.add_mep_run(&duct(base, &pts)).unwrap();
+        e.try_edit_storey(base, "Base", 103.0, 3.5).unwrap();
+        let z: Vec<f64> = e.model.mep_run(run).unwrap().points.iter().map(|p| (p.2 * 1e6).round() / 1e6).collect();
+        assert_eq!(z, [105.8, 105.8, 109.3, 109.3]);
+    }
+
+    #[test]
     fn elevation_mark_table() {
         let m = Units::Metric;
         let i = Units::Imperial;
