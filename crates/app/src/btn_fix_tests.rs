@@ -276,3 +276,26 @@ fn a_drawing_tool_does_not_start_behind_an_open_sheet() {
     crate::sheet_view::deactivate();
     assert!(hidden.is_empty(), "the sheet covers the tool: {hidden:?}");
 }
+
+#[test]
+fn a_refused_group_edit_keeps_its_list() {
+    let mut a = walled();
+    let w: Vec<i64> = a.ed.walls.iter().map(|w| w.id).collect();
+    a.ed.model.group_create("A", &[("wall", w[0])]).unwrap();
+    a.ed.model.group_create("B", &[("wall", w[2])]).unwrap();
+    a.ed.reload().unwrap();
+    a.ed.selection = vec![Sel::Wall(w[0])];
+    assert!(a.run("mod.group_edit"));
+    a.ed.selection.clear();
+    assert!(a.run("mod.group_add"));
+    assert_eq!(a.ed.status, Some(crate::tr("clip.nothing_selected", &[])));
+    // a member of another group is refused; the edit goes on
+    a.ed.selection = vec![Sel::Wall(w[2])];
+    assert!(a.run("mod.group_add"));
+    assert!(a.run("mod.group_finish"));
+    assert_ne!(a.ed.status, Some(crate::tr("clip.group_updated", &[])));
+    assert!(a.run("mod.group_remove"));
+    assert_eq!(a.ed.status, Some(crate::tr("clip.member_removed", &[])), "the edit was lost");
+    assert!(a.run("mod.group_finish"));
+    assert_eq!(a.ed.status, Some(crate::tr("clip.group_updated", &[])));
+}
