@@ -6493,5 +6493,7 @@
 "xl.ptype.angle": "040de644",
 "xl.ptype.material": "8d04754d",
 "xl.ptype.reference": "700c6232",
-"view_cmds.not_here": "e886199d"
+"view_cmds.not_here": "e886199d",
+"merge.settings_left": "1097be40",
+"merge.settings_taken": "8616e517"
 }

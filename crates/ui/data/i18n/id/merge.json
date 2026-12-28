@@ -84,5 +84,7 @@
  "diff.report_file": "perbandingan versi",
  "diff.report_model": "model yang terbuka",
  "diff.report_saved": "Perbandingan disimpan: {file}",
- "diff.report_working": "Menulis {file}…"
+ "diff.report_working": "Menulis {file}…",
+ "merge.settings_taken": "Jadwal dan kelas IFC yang akan diambil: {n}.",
+ "merge.settings_left": "Pengaturan yang diubah di kedua sisi, dipertahankan seperti di sini: {n}."
 }

@@ -84,5 +84,7 @@
  "diff.report_file": "เปรียบเทียบเวอร์ชัน",
  "diff.report_model": "โมเดลที่เปิดอยู่",
  "diff.report_saved": "บันทึกผลเปรียบเทียบแล้ว: {file}",
- "diff.report_working": "กำลังเขียน {file}…"
+ "diff.report_working": "กำลังเขียน {file}…",
+ "merge.settings_taken": "ตารางรายการและคลาส IFC ที่จะนำเข้ามา: {n}",
+ "merge.settings_left": "การตั้งค่าที่เปลี่ยนทั้งสองฝั่ง คงไว้ตามที่มีที่นี่: {n}"
 }

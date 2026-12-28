@@ -84,5 +84,7 @@
  "diff.report_file": "sürüm karşılaştırması",
  "diff.report_model": "açık model",
  "diff.report_saved": "Karşılaştırma kaydedildi: {file}",
- "diff.report_working": "{file} yazılıyor…"
+ "diff.report_working": "{file} yazılıyor…",
+ "merge.settings_taken": "Devralınacak metraj tabloları ve IFC sınıfları: {n}.",
+ "merge.settings_left": "İki tarafta da değişen, buradaki gibi bırakılan ayarlar: {n}."
 }

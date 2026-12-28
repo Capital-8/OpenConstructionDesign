@@ -84,5 +84,7 @@
  "diff.report_file": "so sánh phiên bản",
  "diff.report_model": "mô hình đang mở",
  "diff.report_saved": "Đã lưu kết quả so sánh: {file}",
- "diff.report_working": "Đang ghi {file}…"
+ "diff.report_working": "Đang ghi {file}…",
+ "merge.settings_taken": "Bảng thống kê và lớp IFC sẽ được lấy: {n}.",
+ "merge.settings_left": "Thiết lập bị đổi ở cả hai phía, giữ nguyên như ở đây: {n}."
 }

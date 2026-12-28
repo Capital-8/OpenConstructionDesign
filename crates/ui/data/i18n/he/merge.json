@@ -84,5 +84,7 @@
  "diff.report_file": "השוואת גרסאות",
  "diff.report_model": "המודל הפתוח",
  "diff.report_saved": "ההשוואה נשמרה: {file}",
- "diff.report_working": "כותב את {file}…"
+ "diff.report_working": "כותב את {file}…",
+ "merge.settings_taken": "טבלאות ומחלקות IFC שיועברו: {n}.",
+ "merge.settings_left": "הגדרות שהשתנו בשני הצדדים ונשארו כפי שהן כאן: {n}."
 }

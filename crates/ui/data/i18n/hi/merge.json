@@ -84,5 +84,7 @@
  "diff.report_file": "संस्करण तुलना",
  "diff.report_model": "खुला मॉडल",
  "diff.report_saved": "तुलना सहेजी गई: {file}",
- "diff.report_working": "{file} लिखी जा रही है…"
+ "diff.report_working": "{file} लिखी जा रही है…",
+ "merge.settings_taken": "ली जाने वाली सूचियाँ और IFC वर्ग: {n}.",
+ "merge.settings_left": "दोनों ओर बदली गई सेटिंग, यहाँ जैसी थीं वैसी रखी गईं: {n}."
 }

@@ -1210,5 +1210,7 @@
 "params_ext.err_twice": "6266aa2a",
 "xl.ptype.angle": "040de644",
 "xl.ptype.material": "8d04754d",
-"xl.ptype.reference": "700c6232"
+"xl.ptype.reference": "700c6232",
+"merge.settings_left": "1097be40",
+"merge.settings_taken": "8616e517"
 }

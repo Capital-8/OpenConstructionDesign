@@ -84,5 +84,7 @@
  "diff.report_file": "версияларды салыштыруу",
  "diff.report_model": "ачык модель",
  "diff.report_saved": "Салыштыруу сакталды: {file}",
- "diff.report_working": "{file} жазылууда…"
+ "diff.report_working": "{file} жазылууда…",
+ "merge.settings_taken": "Алына турган таблицалар жана IFC класстары: {n}.",
+ "merge.settings_left": "Эки жакта тең өзгөртүлүп, ушул жердегидей калтырылган жөндөөлөр: {n}."
 }

@@ -84,5 +84,7 @@
  "diff.report_file": "confronto versioni",
  "diff.report_model": "il modello aperto",
  "diff.report_saved": "Confronto salvato: {file}",
- "diff.report_working": "Scrittura di {file}…"
+ "diff.report_working": "Scrittura di {file}…",
+ "merge.settings_taken": "Abachi e classi IFC da acquisire: {n}.",
+ "merge.settings_left": "Impostazioni modificate su entrambi i lati, mantenute come qui: {n}."
 }

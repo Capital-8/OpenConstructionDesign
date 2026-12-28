@@ -84,5 +84,7 @@
  "diff.report_file": "সংস্করণ তুলনা",
  "diff.report_model": "খোলা মডেল",
  "diff.report_saved": "তুলনা সংরক্ষিত: {file}",
- "diff.report_working": "{file} লেখা হচ্ছে…"
+ "diff.report_working": "{file} লেখা হচ্ছে…",
+ "merge.settings_taken": "যেসব তালিকা ও IFC শ্রেণি নেওয়া হবে: {n}।",
+ "merge.settings_left": "দুই দিকেই বদলানো সেটিং, এখানে যেমন আছে তেমনই রাখা হয়েছে: {n}।"
 }
