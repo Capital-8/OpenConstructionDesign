@@ -49,7 +49,7 @@
  "deliver.job.ifc": "IFC-fájl írása",
  "deliver.card.after": "Alkalmazás után írja ezeket a fájlokat",
  "deliver.card.folder": "ide: {dir}",
- "deliver.busy": "A fájlok nem készültek el: egy másik átadás még fut. Ha befejeződött, nyissa meg: Fájl > Rajzok és fájlok.",
+ "deliver.busy": "A fájlok nem íródtak ki: egy másik kiadás még fut. Ha befejeződött, nyisd meg a „Rajzok és fájlok” ablakot az Adat lapon.",
  "deliver.busy_apply": "Nincs alkalmazva: egy másik átadás még fut. Ha befejeződött, alkalmazza újra.",
  "deliver.card.exists": "{name} már létezik: megmarad, az új fájl szabad nevet kap",
  "deliver.card.replace": "{name} cseréje",
