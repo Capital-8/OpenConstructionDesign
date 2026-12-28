@@ -68,6 +68,18 @@ fit
 assert walls >=4
 assert doors >=1'
 
+# the same machine without and with the Vulkan driver, a fresh settings folder for each start
+if [ "$os" = Linux ]; then
+  install_pkg "$work/new"
+  home=$HOME
+  sudo apt-get purge -y mesa-vulkan-drivers > "$out/apt-purge.log" 2>&1
+  dpkg -s mesa-vulkan-drivers >/dev/null 2>&1 && fail "mesa-vulkan-drivers is still installed"
+  export HOME="$work/home-novulkan"; mkdir -p "$HOME"; real_start without-vulkan-driver
+  sudo apt-get install -y --no-install-recommends mesa-vulkan-drivers > "$out/apt-install.log" 2>&1 || fail "driver not installed"
+  export HOME="$work/home-vulkan"; mkdir -p "$HOME"; real_start with-vulkan-driver
+  export HOME="$home"
+fi
+
 cfg=$HOME/.config/ddc-editor
 mkdir -p "$cfg"
 printf 'lang=de\ntheme=dark\n' > "$cfg/prefs.txt"
