@@ -71,7 +71,8 @@ class WebOffline(unittest.TestCase):
 
     def test_update_never_mixes_builds(self):
         new = "ddc_web_editor_bg.wasm new"
-        self.assertEqual(self.out["before_takeover"], {"page": True, "wasm": new, "snippet": "snippets/a-1/x.js new"})
+        self.assertEqual(self.out["before_takeover"], {"page": True, "wasm": new, "snippet": "snippets/a-1/x.js new",
+                                                      "no_referrer": "snippets/a-1/x.js new"})
         t = self.out["takeover"]
         self.assertEqual((t["old_tab"], t["new_tab"], t["says"]), ("ddc_web_editor_bg.wasm old", new, self.out["v2"]))
         self.assertEqual(t["caches"], [f"ddc-app:/app/:{self.out['v1']}", f"ddc-app:/app/:{self.out['v2']}"])
@@ -84,6 +85,9 @@ class WebOffline(unittest.TestCase):
         self.assertEqual(self.out["no_room"], {"installed": False, "caches": 1})
         self.assertEqual(self.out["two_tabs"], 2)
         self.assertEqual(self.out["one_tab"], [f"ddc-app:/app/:{self.out['v2']}"])
+
+    def test_a_build_deployed_again_counts_as_the_newest(self):
+        self.assertEqual(self.out["rolled_back"], [f"ddc-app:/app/:{self.out['v2']}", f"ddc-app:/app/:{self.out['v1']}"])
 
     def test_the_page_says_reload_and_waits_for_the_person(self):
         same, newer = self.out["same"], self.out["newer"]

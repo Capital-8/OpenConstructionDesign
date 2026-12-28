@@ -7,14 +7,20 @@ import { join } from "node:path";
 const [OLD, NEW] = process.argv.slice(2);
 const ROOT = "https://site.test/app/";
 const server = { dir: OLD, down: false, tampered: null, answer: null };
+const httpCache = new Map(); // .js by URL, kept for a week as the live host says
 const net = async (input, init) => {
   const url = new URL(typeof input === "string" ? input : input.url);
+  const fromCache = !init?.cache && url.pathname.endsWith(".js") && httpCache.get(url.href);
+  if (fromCache && !server.down) return new Response(fromCache);
   if (server.down) throw new TypeError("offline");
   if (server.answer && url.pathname === "/app/") return server.answer(init);
   const rel = url.pathname.slice("/app/".length) || "index.html";
   const file = join(server.dir, rel);
   if (rel === server.tampered) return new Response("other bytes");
-  return existsSync(file) ? new Response(readFileSync(file)) : new Response("no", { status: 404 });
+  if (!existsSync(file)) return new Response("no", { status: 404 });
+  const bytes = readFileSync(file);
+  if (rel.endsWith(".js")) httpCache.set(url.href, bytes);
+  return new Response(bytes);
 };
 
 const store = new Map(); // name -> Map(url -> bytes), in creation order
@@ -92,6 +98,8 @@ const wasm = (w, v) => w.get(`editor/ddc_web_editor_bg.wasm?v=${v}`);
 const one = worker(OLD);
 await one.install();
 await one.activate();
+// the page loaded its imports itself: the browser's own cache holds them
+await net(`${ROOT}editor/snippets/a-1/x.js`);
 await one.message({ type: "keep", paths: ["editor/i18n/de.json", "../outside", "editor/nothing"] });
 server.down = true;
 out.offline = {
@@ -129,6 +137,10 @@ server.down = false;
 // online, the old worker hands the new page to the new files
 const glue = `${ROOT}editor/ddc_web_editor.js?v=${v2}`;
 out.before_takeover = { page: (await page(one)).includes(v2), wasm: await wasm(one, v2), snippet: await one.get("editor/snippets/a-1/x.js", { referrer: glue }) };
+// (each answer above and below renews the browser's copy: put the old one back first)
+const stale = () => httpCache.set(`${ROOT}editor/snippets/a-1/x.js`, Buffer.from("snippets/a-1/x.js old"));
+stale();
+out.before_takeover.no_referrer = await one.get("editor/snippets/a-1/x.js");
 
 out.answers = {};
 const stalled = (init) => ({ ok: true, status: 200, arrayBuffer: () => new Promise((_, no) => init.signal.addEventListener("abort", () => no(new Error("aborted")))) });
@@ -164,6 +176,15 @@ out.one_tab = [...store.keys()];
 room = 1000;
 out.no_room = { installed: await worker(NEW).install().then(() => true, () => false), caches: store.size };
 room = 2 ** 40;
+
+// build one, two, then one deployed again: it is the newest
+store.clear();
+for (const dir of [OLD, NEW, OLD]) {
+  server.dir = dir;
+  await worker(dir).install();
+}
+out.rolled_back = [...store.keys()];
+server.dir = NEW;
 
 // offline.js: a note only when a worker of another build has taken over; no reload by itself
 async function visit(v, answers) {
