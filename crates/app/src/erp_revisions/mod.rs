@@ -404,6 +404,17 @@ fn show(a: &mut EditorApp, s: &mut State, keys: &[String]) {
     );
 }
 
+/// Selects the elements the ERP names by `keys` and brings them into view; how many of the keys
+/// are in the model.
+pub(crate) fn show_keys(a: &mut EditorApp, keys: &[String]) -> usize {
+    let mut s = std::mem::take(&mut a.erp_revs);
+    let present = s.present(&a.ed);
+    let found = keys.iter().filter(|k| present.contains_key(*k)).count();
+    show(a, &mut s, keys);
+    a.erp_revs = s;
+    found
+}
+
 /// Whether the folder of the model was linked for this project, not for another one saved there.
 fn its_own(a: &EditorApp, path: &Path) -> bool {
     use crate::link::erp;

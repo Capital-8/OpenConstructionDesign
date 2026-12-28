@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "The project has no take-off in the ERP yet.",
  "erp_revs.buy.packages": "Tender packages affected: {n}",
  "erp_revs.buy.issued": "Already issued: {n}",
- "erp_revs.buy.same": "The quantities stay the same."
+ "erp_revs.buy.same": "The quantities stay the same.",
+ "erp_el.no_price": "Elements without a price: {n}",
+ "erp_el.other_rev": "Elements with prices from another revision: {n}",
+ "erp_el.all_priced": "Every element in the estimate has a price."
 }

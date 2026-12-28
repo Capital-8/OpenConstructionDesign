@@ -94,5 +94,8 @@
  "erp_revs.buy.none": "该项目在 ERP 中还没有工程量统计。",
  "erp_revs.buy.packages": "受影响的招标包：{n}",
  "erp_revs.buy.issued": "已发出：{n}",
- "erp_revs.buy.same": "工程量不变。"
+ "erp_revs.buy.same": "工程量不变。",
+ "erp_el.no_price": "没有价格的图元：{n}",
+ "erp_el.other_rev": "使用其他修订价格的图元：{n}",
+ "erp_el.all_priced": "估算中的每个图元都有价格。"
 }

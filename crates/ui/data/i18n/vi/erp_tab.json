@@ -94,5 +94,8 @@
  "erp_revs.buy.none": "Dự án chưa có bảng khối lượng trong ERP.",
  "erp_revs.buy.packages": "Gói thầu bị ảnh hưởng: {n}",
  "erp_revs.buy.issued": "Đã phát hành: {n}",
- "erp_revs.buy.same": "Khối lượng không đổi."
+ "erp_revs.buy.same": "Khối lượng không đổi.",
+ "erp_el.no_price": "Cấu kiện chưa có giá: {n}",
+ "erp_el.other_rev": "Cấu kiện có giá từ bản sửa đổi khác: {n}",
+ "erp_el.all_priced": "Mọi cấu kiện trong dự toán đều có giá."
 }

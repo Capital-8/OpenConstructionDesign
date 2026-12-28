@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Projektil pole ERP-s veel mahuarvutust.",
  "erp_revs.buy.packages": "Mõjutatud hankepaketid: {n}",
  "erp_revs.buy.issued": "Juba väljastatud: {n}",
- "erp_revs.buy.same": "Kogused jäävad samaks."
+ "erp_revs.buy.same": "Kogused jäävad samaks.",
+ "erp_el.no_price": "Hinnata elemente: {n}",
+ "erp_el.other_rev": "Teise revisjoni hindadega elemente: {n}",
+ "erp_el.all_priced": "Kõigil eelarve elementidel on hind."
 }

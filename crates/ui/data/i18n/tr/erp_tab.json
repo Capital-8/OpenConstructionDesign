@@ -96,5 +96,8 @@
  "erp_revs.buy.none": "Projenin ERP'de henüz metrajı yok.",
  "erp_revs.buy.packages": "Etkilenen ihale paketleri: {n}",
  "erp_revs.buy.issued": "Zaten yayımlanan: {n}",
- "erp_revs.buy.same": "Miktarlar aynı kalıyor."
+ "erp_revs.buy.same": "Miktarlar aynı kalıyor.",
+ "erp_el.no_price": "Fiyatsız öğeler: {n}",
+ "erp_el.other_rev": "Fiyatları başka revizyondan gelen öğeler: {n}",
+ "erp_el.all_priced": "Keşifteki her öğenin fiyatı var."
 }
