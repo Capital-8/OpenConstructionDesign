@@ -837,3 +837,60 @@ fn a_standard_with_fixed_words_keeps_them_in_every_language() {
     assert_eq!(std_word(Some(&other), "us", "title", "Title"), "Title");
     assert_eq!(std_word(Some(&other), "iso", "title", "Title"), "other");
 }
+
+#[test]
+fn a_dwg_goes_on_the_layers_of_the_office() {
+    let s = a3_gost(&plan());
+    let list = [("1", "Plan", &s)];
+    let plain = super::to_dwg(&list).unwrap().0;
+    let mut t = LayerTable::default();
+    assert_eq!(super::to_dwg_on(&list, Some(&t)).unwrap().0, plain, "the program's own table changes nothing");
+    t.rows[CUT] = LayerRow { name: "Office-Walls".into(), color: 1, weight: 0.7 };
+    t.rows[HATCH] = LayerRow { name: "Office-Fill".into(), color: 3, weight: 0.0 };
+    t.rows[DIMS].name = "Office-Text".into();
+    t.rows[TAGS].name = "Office-Text".into();
+    assert_eq!(LayerTable::from_text(&t.to_text()).unwrap(), t);
+    let doc = crate::dwg::read_bytes(&super::to_dwg_on(&list, Some(&t)).unwrap().0).unwrap();
+    let layer = |n: &str| doc.layers.iter().filter(|l| l.name == n).collect::<Vec<_>>();
+    assert!(layer("Cut").is_empty() && layer("Dims").is_empty());
+    let walls = layer("Office-Walls");
+    assert_eq!((walls.len(), walls[0].color), (1, 1));
+    assert!(walls[0].extra.iter().any(|p| p.code == 370 && p.value.trim() == "70"), "{:?}", walls[0].extra);
+    assert_eq!((layer("Office-Fill")[0].color, layer("Office-Text").len()), (3, 1));
+    let of = |n: &str| -> Vec<crate::dxf::Common> {
+        let all = doc.blocks.iter().flat_map(|b| &b.entities);
+        all.filter_map(|e| match e {
+            crate::dxf::Entity::Line(x) => Some(x.common.clone()),
+            crate::dxf::Entity::LwPolyline(x) => Some(x.common.clone()),
+            _ => None,
+        })
+        .filter(|c| c.layer == n)
+        .collect()
+    };
+    let (cut, fill) = (of("Office-Walls"), of("Office-Fill"));
+    assert!(!cut.is_empty() && !fill.is_empty());
+    assert!(cut.iter().all(|c| c.lineweight.is_none_or(|w| w == -1)), "the layer's weight rules: {:?}", cut[0]);
+    assert!(fill.iter().all(|c| c.color.is_none_or(|i| i == 256)), "the layer's colour rules: {:?}", fill[0]);
+}
+
+#[test]
+fn a_layer_table_lives_in_the_project_and_refuses_faults() {
+    let mut m = Model::open(":memory:").unwrap();
+    let mut t = LayerTable::default();
+    save_dwg_layers(&mut m, &t).unwrap();
+    assert_eq!(dwg_layers(&m).unwrap(), None);
+    t.rows[CUT].name = "W".into();
+    save_dwg_layers(&mut m, &t).unwrap();
+    assert_eq!(dwg_layers(&m).unwrap().as_ref(), Some(&t));
+    let mut bad = t.clone();
+    bad.rows[TAGS] = LayerRow { name: "w".into(), color: 5, weight: 0.0 };
+    assert_eq!(bad.issues(), [LayerIssue::Same(TAGS, CUT)]);
+    bad.rows[TAGS].name = "a|b".into();
+    assert!(save_dwg_layers(&mut m, &bad).is_err());
+    assert_eq!(dwg_layers(&m).unwrap().as_ref(), Some(&t));
+    m.undo().unwrap();
+    assert_eq!(dwg_layers(&m).unwrap(), None);
+    for text in ["{}", "[", r#"{"format":"ocd.dwg_layers","version":2,"rows":[]}"#, r#"{"format":"ocd.dwg_layers","version":1,"rows":[{"part":"x","name":"y"}]}"#] {
+        assert!(LayerTable::from_text(text).is_err(), "{text}");
+    }
+}
