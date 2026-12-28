@@ -11,7 +11,7 @@ use std::hash::{Hash, Hasher};
 
 use ddc_model::{
     BeamJoin, BeamSpec, ColumnSpec, DimKind, DimRef, DimSpec, GridSpec, LayerSpec, Model,
-    OpeningSpec, RoofKind, RoofSpec, ShaftSpec, SlabSpec, Spacing, StairSpec, Target, WallSpec,
+    OpeningSpec, RoofKind, RoofSpec, RoomSpec, ShaftSpec, SlabSpec, Spacing, StairSpec, Target, WallSpec,
 };
 use ddc_model::links::Transform;
 use reader_claim::{is_claim_row, ReaderClaim};
@@ -226,6 +226,10 @@ enum Op {
     AddLink(u32),
     MoveLink(i64, f64, bool),
     RemoveLink(i64),
+    Room(RoomSpec),
+    EditRoom(i64, RoomSpec),
+    DelRoom(i64),
+    DelOpening(i64),
 }
 
 fn rect(x: f64, y: f64, w: f64, h: f64) -> Vec<(f64, f64)> {
@@ -468,6 +472,10 @@ fn apply(m: &mut Model, op: &Op) -> bool {
         Op::AddLink(n) => m.add_link(&format!("/nowhere/l{n}.ifc"), "", Transform::default()).map(drop),
         Op::MoveLink(i, d, visible) => m.update_link(*i, Transform { dx: *d, ..Default::default() }, *visible),
         Op::RemoveLink(i) => m.remove_link(*i),
+        Op::Room(s) => m.add_room(s).map(drop),
+        Op::EditRoom(i, s) => m.update_room(*i, s),
+        Op::DelRoom(i) => m.delete_room(*i),
+        Op::DelOpening(i) => m.delete_opening(*i),
         Op::DropLevel(i) => {
             let keep = ids(m, "level")[0];
             m.delete_level_into(*i, keep)
@@ -634,8 +642,8 @@ fn targets(v: &[(&'static str, i64)]) -> Vec<Target> {
 /// [`gen`] with the commands that act on what is already there.
 fn gen_more(r: &mut Rng, m: &Model, b: &Base) -> Op {
     loop {
-        let kind = r.below(45);
-        if kind >= 23 {
+        let kind = r.below(49);
+        if kind >= 27 {
             return gen(r, m, b);
         }
         let sel = selection(r, m);
@@ -645,6 +653,13 @@ fn gen_more(r: &mut Rng, m: &Model, b: &Base) -> Op {
         let copy = r.below(2) == 0;
         let n = 2 + r.below(3);
         let walls = ids(m, "wall");
+        let room = |r: &mut Rng| RoomSpec {
+            level: ids(m, "level")[r.below(2)],
+            name: format!("R{}", r.below(1000)),
+            number: r.below(1000).to_string(),
+            point: c,
+            height: r.f(2.4, 3.5),
+        };
         let op = match kind {
             0 => (!t.is_empty()).then(|| Op::Rotate(t, c, r.f(-3.1, 3.1), copy)),
             1 => (!t.is_empty()).then(|| Op::Mirror(t, c, (c.0 + 1.0, c.1 + r.f(-1.0, 1.0)), copy)),
@@ -667,12 +682,85 @@ fn gen_more(r: &mut Rng, m: &Model, b: &Base) -> Op {
             18 => Some(Op::AddLink(r.below(1000) as u32)),
             19 => pick(r, &ids(m, "model_link")).map(|l| Op::MoveLink(l, v.0, copy)),
             20 => pick(r, &ids(m, "model_link")).map(Op::RemoveLink),
+            21 => Some(Op::Room(room(r))),
+            22 => pick(r, &ids(m, "room")).map(|i| Op::EditRoom(i, room(r))),
+            23 => pick(r, &ids(m, "room")).map(Op::DelRoom),
+            24 => pick(r, &ids(m, "opening")).map(Op::DelOpening),
             _ => (!t.is_empty()).then(|| Op::Move(t, v)),
         };
         if let Some(op) = op {
             return op;
         }
     }
+}
+
+/// Every command the random runs know; the short run makes each of them happen.
+const KINDS: [&str; 53] = [
+    "Wall", "DelWall", "Opening", "EditOpening", "DelOpening", "Move", "Column", "EditColumn",
+    "DelColumn", "Beam", "EditBeam", "DelBeam", "Slab", "DelSlab", "Roof", "EditRoof", "DelRoof",
+    "Grid", "EditGrid", "DelGrid", "Stair", "EditStair", "DelStair", "Shaft", "EditShaft",
+    "DelShaft", "Room", "EditRoom", "DelRoom", "Dim", "EditDim", "DelDim", "Rotate", "Mirror",
+    "Copy", "ArrayLinear", "ArrayRadial", "SplitWall", "WallType", "JoinGeometry",
+    "UnjoinGeometry", "DeleteMany", "Group", "PlaceGroup", "Ungroup", "MoveLevel", "AddLevel",
+    "DropLevel", "Cut", "PasteToLevel", "AddLink", "MoveLink", "RemoveLink",
+];
+
+fn kind_of(op: &Op) -> usize {
+    let text = format!("{op:?}");
+    let name = text.split('(').next().unwrap();
+    KINDS.iter().position(|k| *k == name).unwrap_or_else(|| panic!("{name} is not in KINDS"))
+}
+
+/// The command that makes what `kind` acts on.
+fn needs(kind: &str) -> Option<&'static str> {
+    Some(match kind {
+        "DelWall" | "Opening" | "Dim" | "SplitWall" | "WallType" => "Wall",
+        "EditOpening" | "DelOpening" => "Opening",
+        "EditColumn" | "DelColumn" => "Column",
+        "EditBeam" | "DelBeam" => "Beam",
+        "DelSlab" => "Slab",
+        "EditRoof" | "DelRoof" => "Roof",
+        "EditGrid" | "DelGrid" => "Grid",
+        "EditStair" | "DelStair" => "Stair",
+        "EditShaft" | "DelShaft" => "Shaft",
+        "EditRoom" | "DelRoom" => "Room",
+        "EditDim" | "DelDim" => "Dim",
+        "UnjoinGeometry" => "JoinGeometry",
+        "PlaceGroup" | "Ungroup" => "Group",
+        "DropLevel" => "AddLevel",
+        "MoveLink" | "RemoveLink" => "AddLink",
+        _ => return None,
+    })
+}
+
+/// A command of the wanted kind, if the model has something for it to act on.
+fn gen_kind(r: &mut Rng, m: &Model, b: &Base, want: &str) -> Option<Op> {
+    if want == "JoinGeometry" || want == "UnjoinGeometry" {
+        // a few random elements seldom touch, all of them together do
+        let all: Vec<(&'static str, i64)> = ["wall", "col", "beam", "slab", "roof"]
+            .into_iter()
+            .flat_map(|t| ids(m, t).into_iter().map(move |i| (t, i)))
+            .collect();
+        let join = want == "JoinGeometry";
+        return (all.len() > 1).then(|| if join { Op::JoinGeometry(all) } else { Op::UnjoinGeometry(all) });
+    }
+    (0..600).map(|_| gen_more(r, m, b)).find(|op| KINDS[kind_of(op)] == want)
+}
+
+/// A command of one of the kinds that ran least, or of what it needs first.
+fn gen_wanted(r: &mut Rng, m: &Model, b: &Base, ran: &[usize], refused: &[usize], least: usize) -> Op {
+    let mut short: Vec<usize> = (0..KINDS.len()).filter(|&k| ran[k] < least && refused[k] < 3).collect();
+    short.sort_by_cached_key(|&k| (ran[k], r.below(1000)));
+    for k in short {
+        let mut want = Some(KINDS[k]);
+        while let Some(w) = want {
+            if let Some(op) = gen_kind(r, m, b, w) {
+                return op;
+            }
+            want = needs(w);
+        }
+    }
+    gen_more(r, m, b)
 }
 
 /// Stored numbers are finite, and no quantity is below zero.
@@ -825,12 +913,16 @@ fn shrink(mut ops: Vec<Op>, rule: &str, path: &str) -> Vec<Op> {
     ops
 }
 
-fn random_model(seeds: std::ops::Range<u64>, steps: usize) {
+/// With `least` above zero every kind of command must succeed that many times, and so be undone and
+/// redone by the check: every second step asks for a kind that is still short.
+fn random_model(seeds: std::ops::Range<u64>, steps: usize, least: usize) {
     let only: Option<u64> = std::env::var("DDC_RANDOM_SEED").ok().and_then(|s| s.parse().ok());
     let t = std::time::Instant::now();
     let mut ran = 0;
     let mut failed = 0;
     let mut found: Vec<(String, String)> = vec![];
+    let mut done = [0usize; KINDS.len()];
+    let full = seeds.end - seeds.start >= 12 && steps >= 30;
     for seed in seeds.filter(|s| only.is_none_or(|o| o == *s)) {
         let path = std::env::temp_dir().join(format!("random_ops_{}_{seed}.ddc", std::process::id()));
         let path = path.to_str().unwrap().to_string();
@@ -838,12 +930,20 @@ fn random_model(seeds: std::ops::Range<u64>, steps: usize) {
         let (mut m, b) = base();
         m.duplicate_wall_type(b.wt, "W2").unwrap();
         let mut ops = vec![];
-        for _ in 0..steps {
-            let op = gen_more(&mut r, &m, &b);
+        let mut refused = [0usize; KINDS.len()];
+        for step in 0..steps {
+            let op = if least > 0 && step % 2 == 0 {
+                gen_wanted(&mut r, &m, &b, &done, &refused, least)
+            } else {
+                gen_more(&mut r, &m, &b)
+            };
             ops.push(op.clone());
+            let len = journal_len(&m);
             // a panic here is met again, and shrunk, by the check below
-            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| apply(&mut m, &op))).is_err() {
-                break;
+            match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| apply(&mut m, &op))) {
+                Err(_) => break,
+                Ok(true) if journal_len(&m) == len + 1 => done[kind_of(&op)] += 1,
+                Ok(_) => refused[kind_of(&op)] += 1,
             }
         }
         if let Some(why) = failure(&ops, &path) {
@@ -869,17 +969,21 @@ fn random_model(seeds: std::ops::Range<u64>, steps: usize) {
     eprintln!("RANDOM seeds={ran} steps={steps} secs={:.1}", t.elapsed().as_secs_f64());
     let reports: Vec<&str> = found.iter().map(|(_, r)| r.as_str()).collect();
     assert!(found.is_empty(), "{failed} failing seeds\n{}", reports.join("\n\n"));
+    let short: Vec<(&str, usize)> = KINDS.iter().zip(done).filter(|(_, n)| *n < least).map(|(k, n)| (*k, n)).collect();
+    if only.is_none() && full {
+        assert!(short.is_empty(), "commands that ran fewer than {least} times: {short:?}");
+    }
 }
 
 #[test]
 fn random_model_ops_keep_the_model_sound() {
     let n: u64 = std::env::var("DDC_RANDOM_SEQS").ok().and_then(|s| s.parse().ok()).unwrap_or(12);
     let steps: usize = std::env::var("DDC_RANDOM_STEPS").ok().and_then(|s| s.parse().ok()).unwrap_or(30);
-    random_model(1..n + 1, steps);
+    random_model(1..n + 1, steps, 3);
 }
 
 /// The nightly run (tests/heavy.txt).
 #[test]
 fn random_model_ops_long() {
-    random_model(10_000..10_100, 60);
+    random_model(10_000..10_100, 60, 0);
 }
