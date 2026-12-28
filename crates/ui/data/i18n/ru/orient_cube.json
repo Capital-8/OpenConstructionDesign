@@ -46,7 +46,7 @@
  "orient_cube.wp.use": "Работать на этой плоскости",
  "orient_cube.wp.delete": "Удалить плоскость",
  "orient_cube.wp.name": "Имя",
- "orient_cube.wp.name_hint": "например, Скат кровли",
+ "orient_cube.wp.name_hint": "например, Скат крыши",
  "orient_cube.wp.save": "Сохранить текущую плоскость",
  "orient_cube.wp.saved": "Рабочая плоскость сохранена как «{name}». План и разрезы показывают её след.",
  "orient_cube.wp.deleted": "Именованная рабочая плоскость удалена. Текущая плоскость остаётся, пока не задана другая.",
