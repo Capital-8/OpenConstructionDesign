@@ -187,3 +187,33 @@ fn refusal_texts_exist_in_both_languages() {
     assert_eq!(book_error(FOREIGN, Lang::Ru), crate::tr_str(true, "xlsx_project.title"));
     assert_eq!(book_error(FOREIGN, Lang::En), crate::tr_str(false, "xlsx_project.title"));
 }
+
+#[test]
+fn esc_that_leaves_a_field_keeps_the_foreign_book_card() {
+    for typing in [false, true] {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut text = String::new();
+        let mut out = None;
+        for frame in 0..4 {
+            let esc = egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            };
+            let events = if frame == 3 { vec![esc] } else { vec![] };
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let field = ui.text_edit_singleline(&mut text);
+                    if typing && frame < 3 {
+                        field.request_focus();
+                    }
+                });
+                out = super::card(c, std::path::Path::new("b.xlsx"), false);
+            });
+        }
+        let want = if typing { None } else { Some(super::Click::Close) };
+        assert_eq!(out, want, "typing {typing}");
+    }
+}
