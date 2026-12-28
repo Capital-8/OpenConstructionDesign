@@ -1112,6 +1112,9 @@ fn auto_scale(m: &Model, w: &Work, i: &Item, ctx: &io::Ctx) -> Result<f64, Strin
         let v = ViewportDef { scale: s, crop, ..i.def.clone() };
         io::view_foot(m, &w.def, &v, i.draw.as_ref(), i.more, ctx).is_ok_and(|f| io::fits(&area, &f))
     };
+    if let Some(s) = crate::sheet_view::own_scale(m, i.def.view).filter(|s| ok(*s)) {
+        return Ok(s);
+    }
     let kin = w.items.iter().map(|x| x.def.scale).find(|s| *s >= 20.0);
     if let Some(s) = kin.filter(|s| i.def.crop.is_none() && ok(*s)) {
         return Ok(s);
