@@ -854,6 +854,7 @@ impl Model {
         let q = nearest_on(&main, b).0;
         self.mep_group("mep_connect", |m| {
             let was_ok = m.net_builds(spec.system);
+            m.close_joint(run, end)?;
             for tail in [vec![b, q], vec![q]] {
                 let mut np = pts.clone();
                 if end == 0 {
