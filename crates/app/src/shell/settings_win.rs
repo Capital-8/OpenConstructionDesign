@@ -1387,14 +1387,14 @@ impl EditorApp {
                 crate::ui_kit::column(ui, |ui| {
                     ui.set_width(body_w);
                     let th = self.sh.theme.clone();
-                    // a short page ends the window under its last row; past the cap it scrolls
+                    // every page has the class height, so the window stays put; a long one scrolls
                     let shown = egui::ScrollArea::vertical()
                         .id_salt("settings.body")
                         .max_height(h)
                         // a long page scrolls at the class height, not at what the window area
                         // had free on its first frame (that cut the second row of cards)
                         .min_scrolled_height(h)
-                        .auto_shrink([false, true])
+                        .auto_shrink([false, false])
                         .show(ui, |ui| {
                             // what the bar's gutter leaves, never under the bar
                             ui.set_max_width(ui.available_width().min(body_w));

@@ -6997,29 +6997,21 @@ fn qa_settings_logo(lang: Lang) {
 
 en_ru!(qa_settings_logo, qa_settings_logo_en, qa_settings_logo_ru);
 
-/// A short page ends the window under its last row, no empty lower half; the search
+/// The window keeps one height on every page, so changing pages does not move it; the search
 /// text sits inside the field with room after the glyph, off the border.
 fn settings_short_page_fits(lang: Lang) {
     use crate::shell::settings_win::{layout_frame, AI_PAGE};
     let screen = (1280.0, 800.0);
     let mut app = app_neutral(lang);
     let hint = app.sh.cat.t("settings.search");
+    let tag = format!("settings pages {lang:?}");
+    let long = probe_on(modal_id("settings"), screen, |ctx| layout_frame(&mut app, ctx, 0, ""));
+    let long = long.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
     let p = probe_on(modal_id("settings"), screen, |ctx| {
         layout_frame(&mut app, ctx, AI_PAGE, "")
     });
-    let tag = format!("settings short page {lang:?}");
     let win = p.inner.unwrap_or_else(|| panic!("{tag}: window not drawn"));
-    let low = p
-        .spans
-        .iter()
-        .map(|(_, r)| *r)
-        .chain(p.controls.iter().map(|c| c.rect))
-        .filter(|r| win.contains_rect(r.shrink(EPS)))
-        .map(|r| r.bottom())
-        .fold(win.top(), f32::max);
-    let row = app.sh.theme.d().row;
-    let empty = win.bottom() - low;
-    assert!(empty <= 2.0 * row, "{tag}: {empty} px empty under the page");
+    assert!((win.height() - long.height()).abs() <= EPS, "{tag}: {win:?} against {long:?}");
     let text = p.spans.iter().find(|(s, _)| *s == hint).map(|(_, r)| *r);
     let text = text.unwrap_or_else(|| panic!("{tag}: no search hint in {:?}", p.text));
     let field = p.controls.iter().map(|c| c.rect).find(|r| r.contains(text.center()));
