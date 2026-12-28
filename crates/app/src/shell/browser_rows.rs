@@ -22,6 +22,7 @@ pub(super) enum LevelAct {
     Props,
     AreaPlan,
     AreaScheme,
+    Dependent,
 }
 
 /// Rows of a level's context menu: action, icon, label key, command of the shortcut shown.
@@ -62,6 +63,11 @@ impl EditorApp {
                     self.ed.status = Some(e.to_string());
                 }
             }
+            LevelAct::Dependent => {
+                if crate::dependent_ui::create(&mut self.ed, id).is_some() {
+                    self.show_plan();
+                }
+            }
             LevelAct::AreaScheme => {
                 self.open_level_plan(id);
                 if let Err(e) = self.ed.toggle_area_scheme() {
@@ -72,6 +78,7 @@ impl EditorApp {
     }
 
     fn open_level_plan(&mut self, id: i64) {
+        crate::dependent_ui::close();
         self.ed.set_level(id);
         self.show_plan();
     }
@@ -262,7 +269,7 @@ mod tests {
     #[test]
     fn every_row_of_the_level_menu_has_an_action_of_its_own() {
         let mut acts: Vec<LevelAct> = LEVEL_ROWS.iter().map(|r| r.0).collect();
-        acts.extend([LevelAct::Duplicate, LevelAct::Props, LevelAct::Delete]);
+        acts.extend([LevelAct::Duplicate, LevelAct::Dependent, LevelAct::Props, LevelAct::Delete]);
         for (i, a) in acts.iter().enumerate() {
             assert!(!acts[i + 1..].contains(a), "two rows share an action: {a:?}");
         }
