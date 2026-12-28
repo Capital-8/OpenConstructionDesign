@@ -1,0 +1,7 @@
+# The ERP tab, state: sent, window 1280x720 (made-up project, nobody is asked)
+size 1280x720
+sample-demo house
+erp-status-demo sent
+tab erp
+frames 8
+shot sent-1280.png
