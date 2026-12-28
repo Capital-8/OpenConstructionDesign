@@ -596,7 +596,9 @@ impl EditorApp {
         match views::preset_of_def(&def) {
             Some(p) => {
                 self.table.lang = self.sh.cat.lang;
-                self.table.apply_preset(&self.ed, &p);
+                for k in self.table.apply_preset(&self.ed, &p) {
+                    crate::quick::toast(self, Level::Warning, "schm.filter_lost", &[("k", &k)]);
+                }
                 self.table.open_view = Some((views::key(&def), p.cat));
                 self.open_table();
             }

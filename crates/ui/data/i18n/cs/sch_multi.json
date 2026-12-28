@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategorie",
  "schm.unknown_col": "Neznámý sloupec: {k}",
+ "schm.filter_lost": "Filtr nebyl použit, sloupec {k} neexistuje",
  "schm.bad_formula": "Vzorec „{n}“: {e}",
  "schm.f.agg_arg": "{f}: očekává se jeden sloupec, například {f}([Plocha])",
  "schm.f.agg_here": "{f}: skupinovou funkci zde nelze použít",

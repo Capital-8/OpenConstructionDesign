@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategori",
  "schm.unknown_col": "Kolom tidak dikenal: {k}",
+ "schm.filter_lost": "Filter tidak diterapkan, tidak ada kolom {k}",
  "schm.bad_formula": "Rumus \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: diharapkan satu kolom, misalnya {f}([Luas])",
  "schm.f.agg_here": "{f}: fungsi grup tidak dapat dipakai di sini",

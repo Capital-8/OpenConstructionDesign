@@ -340,6 +340,7 @@ fn strings_exist_in_both_languages() {
     for key in [
         "schm.col.cat",
         "schm.unknown_col",
+        "schm.filter_lost",
         "schm.bad_formula",
         "schm.not_editable",
         "schm.gone",

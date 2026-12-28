@@ -1,6 +1,7 @@
 {
  "schm.col.cat": "Kategooria",
  "schm.unknown_col": "Tundmatu veerg: {k}",
+ "schm.filter_lost": "Filtrit ei rakendatud, veergu {k} pole",
  "schm.bad_formula": "Valem \"{n}\": {e}",
  "schm.f.agg_arg": "{f}: oodatakse ühte veergu, näiteks {f}([Area])",
  "schm.f.agg_here": "{f}: rühmafunktsiooni ei saa siin kasutada",
