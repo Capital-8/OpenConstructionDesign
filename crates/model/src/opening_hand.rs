@@ -6,6 +6,10 @@
 use crate::true_north::{plan_dir, side_dir};
 use crate::{Error, Model};
 use ddc_geom::{v2, V2};
+use std::collections::HashMap;
+
+/// The room an opening leads from and the one it leads to; None: no room on that side.
+pub type RoomPair = (Option<i64>, Option<i64>);
 
 pub const HAND_SIDES: [&str; 4] = ["north", "south", "east", "west"];
 
@@ -87,8 +91,12 @@ impl HandSite {
 
 impl Model {
     pub fn hand_site(&self) -> Result<HandSite, Error> {
-        let mut st = self.db.prepare("SELECT id, level FROM room ORDER BY id")?;
-        let ids: Vec<(i64, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        self.hand_site_of("SELECT id, level FROM room WHERE ?1 IS NULL ORDER BY id", None)
+    }
+
+    fn hand_site_of(&self, sql: &str, level: Option<i64>) -> Result<HandSite, Error> {
+        let mut st = self.db.prepare(sql)?;
+        let ids: Vec<(i64, i64)> = st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
         let mut rooms = vec![];
         for (id, level) in ids {
             let rings = self.room_quantities(id)?.map(|q| q.rings).unwrap_or_default();
@@ -135,6 +143,28 @@ impl Model {
             opens: site.side_of(f.left() * sign),
             hinge: site.side_of(if s.hinge { f.along } else { f.along * -1.0 }),
         }))
+    }
+
+    /// The rooms of every door and window on `level` as (from, to), the leaf opening into the
+    /// second. A room of an option that is not chosen is no room here.
+    pub fn opening_rooms(&self, level: i64) -> Result<HashMap<i64, RoomPair>, Error> {
+        let mut site = self.hand_site_of("SELECT id, level FROM room WHERE level=?1 ORDER BY id", Some(level))?;
+        let off = self.not_counted()?;
+        site.rooms.retain(|r| !crate::left_out(&off, "room", r.id));
+        if site.rooms.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let mut st = self.db.prepare(
+            "SELECT o.id FROM opening o JOIN wall w ON w.id=o.wall WHERE w.level=?1 AND o.kind<>'void' ORDER BY o.id",
+        )?;
+        let ids: Vec<i64> = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        let mut out = HashMap::with_capacity(ids.len());
+        for id in ids {
+            if let Some(h) = self.opening_hand(&site, id)? {
+                out.insert(id, (h.from_room, h.to_room));
+            }
+        }
+        Ok(out)
     }
 
     /// Every door and window of the model, by id.

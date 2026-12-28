@@ -3777,6 +3777,8 @@
 "sb.more.title": "001ced98",
 "sch.cat.slabs": "dc6b7b67",
 "sch.val.duct": "d4cf5696",
+"sched.col.from_room": "aa49f27c",
+"sched.col.to_room": "59a66ba7",
 "sched_ops.no_host": "fa4a57e2",
 "schm.ambiguous_header": "47526dae",
 "schm.bad_formula": "0f971f9f",

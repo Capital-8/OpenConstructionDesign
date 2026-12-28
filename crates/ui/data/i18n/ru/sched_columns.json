@@ -47,6 +47,8 @@
  "sched.col.net_area": "Площадь помещения нетто",
  "sched.col.perimeter": "Периметр",
  "sched.col.along": "От начала стены",
+ "sched.col.from_room": "Из помещения",
+ "sched.col.to_room": "В помещение",
  "sched.col.windows": "Окон",
  "sched.col.number": "Номер",
  "sched.col.structural": "Несущая",
