@@ -24,6 +24,9 @@ serde.workspace = true
 # exact f64 in the undo journal (default parser may be off by 1 ulp)
 serde_json = { workspace = true, features = ["float_roundtrip"] }
 
+[dev-dependencies]
+proptest = { version = "1", default-features = false, features = ["std"] }
+
 [features]
 # tests of the offline generator: off by default, run with `--features generator`
 generator = []
