@@ -1636,7 +1636,7 @@ impl Model {
     }
 
     pub fn text_styles(&self) -> Result<Vec<TextStyle>, Error> {
-        text_styles_in(&self.db)
+        self.read_cached("text_styles", 0, 0, || text_styles_in(&self.db))
     }
 
     pub fn line_styles(&self) -> Result<Vec<LineStyle>, Error> {
