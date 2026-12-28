@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Altura {z} m",
  "pointcloud.floors": "Pisos e tetos encontrados no varrimento",
  "pointcloud.floors_none": "Não foi encontrado nenhum piso sem nível.",
+ "pointcloud.slice_cancelled": "O corte do nível foi cancelado.",
+ "pointcloud.floors_cancelled": "A procura de pisos foi cancelada.",
  "pointcloud.level_made": "Nível {name} criado no piso levantado",
  "pointcloud.loaded": "{name}: {n} pontos",
  "pointcloud.loading": "A ler {file}: {done} de {total}",

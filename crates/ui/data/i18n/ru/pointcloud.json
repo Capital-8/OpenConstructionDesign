@@ -40,6 +40,8 @@
  "pointcloud.slice_tip": "Точки от {lo} до {hi} м над текущим уровнем рисуются на плане, и инструмент стен привязывается к ним: к грани стены, вписанной по точкам, иначе к ближайшей точке.",
  "pointcloud.floors": "Полы и потолки, найденные в скане",
  "pointcloud.floors_none": "Полов без уровня не найдено.",
+ "pointcloud.slice_cancelled": "Расчёт среза уровня отменён.",
+ "pointcloud.floors_cancelled": "Поиск полов отменён.",
  "pointcloud.floor_at": "Высота {z} м",
  "pointcloud.floor_add": "Создать уровень",
  "pointcloud.floor_add_tip": "Добавляет уровень на этой высоте",

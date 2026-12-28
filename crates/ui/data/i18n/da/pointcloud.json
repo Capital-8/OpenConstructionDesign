@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "Højde {z} m",
  "pointcloud.floors": "Gulve og lofter fundet i scanningen",
  "pointcloud.floors_none": "Der blev ikke fundet gulve uden en etage.",
+ "pointcloud.slice_cancelled": "Beregningen af niveauets snit blev annulleret.",
+ "pointcloud.floors_cancelled": "Søgningen efter gulve blev annulleret.",
  "pointcloud.level_made": "Etagen {name} oprettet ved det scannede gulv",
  "pointcloud.loaded": "{name}: {n} punkter",
  "pointcloud.loading": "Læser {file}: {done} af {total}",

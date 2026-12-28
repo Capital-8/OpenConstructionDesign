@@ -40,6 +40,8 @@
  "pointcloud.slice_tip": "Points from {lo} to {hi} m above the current level are drawn in the plan, and the wall tool snaps to them: to a wall face fitted through them, else to the nearest point.",
  "pointcloud.floors": "Floors and ceilings found in the scan",
  "pointcloud.floors_none": "No floor without a level found.",
+ "pointcloud.slice_cancelled": "The level's slice was cancelled.",
+ "pointcloud.floors_cancelled": "The floor search was cancelled.",
  "pointcloud.floor_at": "Height {z} m",
  "pointcloud.floor_add": "Create level",
  "pointcloud.floor_add_tip": "Adds a level at this height",

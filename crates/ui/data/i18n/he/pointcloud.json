@@ -49,6 +49,8 @@
  "pointcloud.floor_at": "גובה {z} m",
  "pointcloud.floors": "רצפות ותקרות שנמצאו בסריקה",
  "pointcloud.floors_none": "לא נמצאה רצפה ללא מפלס.",
+ "pointcloud.slice_cancelled": "חישוב החתך של המפלס בוטל.",
+ "pointcloud.floors_cancelled": "חיפוש הרצפות בוטל.",
  "pointcloud.level_made": "המפלס {name} נוצר ברצפה הסרוקה",
  "pointcloud.loaded": "{name}: {n} נקודות",
  "pointcloud.loading": "קורא את {file}: {done} מתוך {total}",

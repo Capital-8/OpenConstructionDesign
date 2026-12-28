@@ -40,6 +40,8 @@
  "pointcloud.slice_tip": "تُرسم النقاط من {lo} إلى {hi} م فوق المنسوب الحالي في المسقط، وتلتقطها أداة الجدار: على وجه جدار مُطابق لها، وإلا فعلى أقرب نقطة.",
  "pointcloud.floors": "الأرضيات والأسقف الموجودة في المسح",
  "pointcloud.floors_none": "لم يُعثر على أرضية بلا منسوب.",
+ "pointcloud.slice_cancelled": "أُلغي حساب مقطع المنسوب.",
+ "pointcloud.floors_cancelled": "أُلغي البحث عن الأرضيات.",
  "pointcloud.floor_at": "الارتفاع {z} م",
  "pointcloud.floor_add": "إنشاء منسوب",
  "pointcloud.floor_add_tip": "يضيف منسوبًا عند هذا الارتفاع",

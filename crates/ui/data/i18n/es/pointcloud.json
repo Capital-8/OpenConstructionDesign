@@ -40,6 +40,8 @@
  "pointcloud.slice_tip": "Los puntos de {lo} a {hi} m sobre el nivel actual se dibujan en la planta y la herramienta de muro se ajusta a ellos: a una cara de muro ajustada a ellos o, si no, al punto más cercano.",
  "pointcloud.floors": "Suelos y techos encontrados en el escaneo",
  "pointcloud.floors_none": "No se encontró ningún suelo sin nivel.",
+ "pointcloud.slice_cancelled": "Se canceló el corte del nivel.",
+ "pointcloud.floors_cancelled": "Se canceló la búsqueda de suelos.",
  "pointcloud.floor_at": "Altura {z} m",
  "pointcloud.floor_add": "Crear nivel",
  "pointcloud.floor_add_tip": "Añade un nivel a esta altura",
