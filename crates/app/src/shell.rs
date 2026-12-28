@@ -3333,4 +3333,24 @@ mod low_start_card_tests {
             }
         }
     }
+
+    /// In a low window the tool's card would lie on the text of the start card.
+    #[test]
+    fn a_low_canvas_with_a_tool_keeps_only_the_describe_button() {
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            for size in [egui::vec2(800.0, 520.0), egui::vec2(1024.0, 600.0)] {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.chrome.onboard.quiet = true;
+                let ctx = crate::layout_contract::font_ctx();
+                frames(&mut a, &ctx, size);
+                assert!(a.run("arch.wall"));
+                let out = frames(&mut a, &ctx, size);
+                let title = a.sh.cat.t("plan.hint.title");
+                let title = ddc_ui::rtl::display_for(&title, lang.is_rtl()).into_owned();
+                let drawn = out.shapes.iter().any(|c| matches!(&c.shape, egui::Shape::Text(t) if t.galley.text() == title));
+                assert!(!drawn, "{lang:?} {size:?}: the start card's text is drawn");
+                assert!(crate::plan_view::describe_button(&ctx).is_some(), "{lang:?} {size:?}: no describe button");
+            }
+        }
+    }
 }
