@@ -521,7 +521,7 @@ jobs:
           git worktree add -q --detach ../before FETCH_HEAD
           cp crates/app/src/elem/open_probe.rs ../before/crates/app/src/elem/
           printf '#[cfg(test)]\nmod open_probe;\n' >> ../before/crates/app/src/elem/mod.rs
-          cp "$(build ../before)" "$T/before.exe"
+          cp "$(CARGO_TARGET_DIR="$PWD/target-before" build ../before)" "$T/before.exe"
           cp "$(build .)" "$T/after.exe"
           if cmp -s "$T/before.exe" "$T/after.exe"; then echo "error: one binary for both"; exit 1; fi
       - name: measure in turn
