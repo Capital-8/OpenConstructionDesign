@@ -444,7 +444,7 @@ fn assemble(
             }
             (hash, std::fs::read(&copy).map_err(|e| internal(format!("model copy: {e}")))?)
         }
-        None => (None, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),
+        None => (None, ed.model.to_file_bytes().map_err(|e| internal(format!("model: {e}")))?),
     };
     step("model", t, steps, progress)?;
     let no_work = || PubError { kind: "input", msg: "sheets and IFC need a work folder (not in the browser)".into(), details: None };
