@@ -962,6 +962,31 @@ fn snap_consent_once_keeps_the_talk_until_a_no_for_its_address() {
     assert_ended(&mut sh.app);
 }
 
+/// A project that cannot answer for a moment gives no picture away and ends nothing.
+#[test]
+fn snap_consent_unreadable_project_holds_pictures_and_keeps_the_talk() {
+    let (mut sh, other, dir) = app_on_a_file("unread", true);
+    let on = || with(|st| st.snapshots.load(std::sync::atomic::Ordering::Relaxed));
+    // the profile of the tests runs on this computer, where no answer means yes
+    with(|st| st.profiles[0].base_url = "https://api.example.com/v1".to_string());
+    let (key, _) = with(|st| super::connect::picture_key(&st.profiles[0])).unwrap();
+    act(&mut sh.app, Action::Pictures { key, allow: true });
+    picture_frame(&mut sh.app);
+    assert!(on() && talk_is_open());
+    other.sql().execute_batch("ALTER TABLE ai_policy RENAME TO ai_policy_away").unwrap();
+    picture_frame(&mut sh.app);
+    assert!(!on(), "nothing can be read, no picture goes");
+    assert!(talk_is_open(), "nobody took the permission back");
+    other.sql().execute_batch("ALTER TABLE ai_policy_away RENAME TO ai_policy").unwrap();
+    picture_frame(&mut sh.app);
+    assert!(on() && talk_is_open());
+    other.set_ai_policy("egress.snapshots", "0").unwrap();
+    picture_frame(&mut sh.app);
+    assert_ended(&mut sh.app);
+    drop((sh, other));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn snap_consent_given_or_another_setting_keeps_the_talk() {
     let (mut sh, other, dir) = app_on_a_file("kept", false);
