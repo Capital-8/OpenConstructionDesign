@@ -56,7 +56,7 @@ fn change(s: &mut LiveProject, set: J, want: f64) {
 /// A change that would turn a body inside out is refused and nothing moves.
 fn stays(s: &mut LiveProject, set: J, body: &str, litres: f64) {
     let o = refused(s, "update_elements", json!({"title": "u", "target": {"filter": "category=comp"}, "set": set}));
-    assert!(o.contains(body) && o.contains("inside out"), "{o}");
+    assert!(o.contains("invalid_args") && o.contains(body) && o.contains("inside out"), "{o}");
     is_litres(s, litres);
 }
 
@@ -86,6 +86,8 @@ fn a_spiral_stair_with_a_rail() {
     is_litres(&mut s, 242.758);
     change(&mut s, json!({"N": 24}), 248.152);
     change(&mut s, json!({"H": "4000mm"}), 268.878);
+    // the post is wider than the flight: the tread would be mirrored
+    stays(&mut s, json!({"R": "50mm"}), "Tread (R)", 268.878);
 }
 
 #[test]
