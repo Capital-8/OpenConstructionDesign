@@ -4031,7 +4031,7 @@ fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool)
     let mut app = app_neutral(lang);
     let mut first = Some(kind);
     let p = probe_id(modal_id("save_fail.save_fail"), |ctx| {
-        let _ = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw);
+        let _ = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw, false);
     });
     let tag = format!("save_fail.save_fail {lang:?} {kind:?}");
     assert_contract(&tag, &p, false);
@@ -4050,7 +4050,7 @@ fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool)
     let mut first = Some(kind);
     let mut open = true;
     pressed(egui::Key::Escape, |ctx| {
-        open = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw)
+        open = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), raw, false)
     });
     assert!(!open, "{tag}: Esc did not close");
 }
@@ -4062,6 +4062,21 @@ fn save_failed_all(lang: Lang) {
     let long = format!("{} (os error 5)", "C:/very_long_folder_name/".repeat(4));
     save_failed(lang, IoKind::Other, &long, true);
 }
+
+/// At the window's close the dialog has one answer more: none of the four is cut.
+fn save_failed_closing(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let mut first = Some(crate::io_kind::IoKind::Denied);
+    let p = probe_id(modal_id("save_fail.save_fail"), |ctx| {
+        let _ = crate::project_ui::layout_save_fail(&mut app, ctx, first.take(), "os error 5", true);
+    });
+    let tag = format!("save_fail.save_fail closing {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    assert_narrow(&tag, &p);
+}
+
+en_ru!(save_failed_closing, save_failed_closing_en, save_failed_closing_ru);
 
 fn damaged_file(lang: Lang, prev: bool, snaps: bool) {
     let cat = Catalog::new(lang);
