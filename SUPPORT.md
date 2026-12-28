@@ -9,3 +9,6 @@
   [docs/USER_GUIDE.md](docs/USER_GUIDE.md).
 
 This is a community project; maintainers answer as time allows.
+
+Publisher: DataDrivenConstruction UG (haftungsbeschränkt), Kraichgaustraße 3, 76676 Graben-Neudorf,
+Germany, Amtsgericht Mannheim, HRB 761078. Contact: info@datadrivenconstruction.io.
