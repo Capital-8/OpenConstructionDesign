@@ -52,6 +52,20 @@ pub fn may_cycle(done: u8) -> bool {
     done < max_cycles()
 }
 
+/// Reviews of one turn that may bring only new findings without using up a cycle, per cycle of
+/// the setting: a building made in many steps meets new findings at each, a loop still ends.
+const FREE_ROUNDS: u8 = 4;
+
+/// The cycles that count against the cap: a review that found something not told before is about
+/// new work, so it takes the place of the last cycle instead of a further one.
+pub fn cycles_spent(done: u8, rounds: u8, fresh: bool) -> u8 {
+    if fresh && rounds < max_cycles().saturating_mul(FREE_ROUNDS) {
+        done.min(max_cycles()).saturating_sub(1)
+    } else {
+        done
+    }
+}
+
 pub fn is_draft_tool(name: &str) -> bool {
     DRAFT_TOOLS.contains(&name)
 }
@@ -280,10 +294,16 @@ pub fn critic_note(c: &mut Core) -> Option<String> {
         .chain(sanity.iter().map(sanity_key))
         .collect();
     let stalled = c.critic_cycles > 0 && c.critic_last.as_ref() == Some(&now);
-    c.critic_last = Some(now);
+    let fresh = now.iter().any(|k| !c.critic_told.contains(k));
     let cat = Catalog::new(Lang::En);
-    let cap = cap_by_spend(max_cycles(), c.critic_cycles, c.spent_share());
-    let v = review_all(&realism, &checks, &sanity, stalled, c.critic_cycles, cap, &cat);
+    let done = cycles_spent(c.critic_cycles, c.critic_rounds, fresh);
+    let cap = cap_by_spend(max_cycles(), done, c.spent_share());
+    let v = review_all(&realism, &checks, &sanity, stalled, done, cap, &cat);
+    if matches!(v, Verdict::Fix { .. }) {
+        c.critic_rounds = c.critic_rounds.saturating_add(1);
+        c.critic_told.extend(now.iter().cloned());
+    }
+    c.critic_last = Some(now);
     note(c, v, older, cap < max_cycles())
 }
 
@@ -373,7 +393,7 @@ fn note(c: &mut Core, v: Verdict, older: Option<String>, by_spend: bool) -> Opti
 /// The card line: rounds run this turn and what is still open; `None` before the first round.
 pub fn self_check(c: &Core) -> Option<SelfCheck> {
     (c.critic_cycles > 0).then_some(SelfCheck {
-        rounds: c.critic_cycles,
+        rounds: c.critic_rounds.max(c.critic_cycles),
         left: c.critic_left,
     })
 }
@@ -494,6 +514,30 @@ mod tests {
         let again = critic_note(c).unwrap_or_default();
         assert!(again.contains("no progress"), "{again}");
         assert!(c.critic_left >= 1 && c.critic_cycles == 1, "{} {}", c.critic_left, c.critic_cycles);
+    }
+
+    #[test]
+    fn new_findings_take_no_further_cycle_and_a_loop_still_ends() {
+        let max = max_cycles();
+        assert_eq!(cycles_spent(0, 0, true), 0);
+        assert_eq!(cycles_spent(max, max, false), max, "a finding told before uses the cycles up");
+        assert_eq!(cycles_spent(max, max, true), max.saturating_sub(1), "a new one is still told");
+        assert_eq!(cycles_spent(max, max.saturating_mul(FREE_ROUNDS), true), max, "but not without end");
+    }
+
+    /// Six steps, each with a fault of its own: all six are told.
+    #[test]
+    fn a_building_made_in_many_steps_hears_the_fault_of_every_step() {
+        use serde_json::json;
+        let fx = crate::geom_props::tests::fixture();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&fx.ed, "critic_steps");
+        for i in 0..6 {
+            let y = 100 + 10 * i;
+            let args = json!({"title": "Walls", "cat": "wall", "items": [{"a": [100, y], "b": [105, y]}, {"a": [103, y], "b": [108, y]}]});
+            let o = run.call("create_elements", &args);
+            assert!(!o.is_error, "{}", o.text);
+            assert!(o.text.contains("[wall_overlap] wall#"), "step {i}: {}", o.text);
+        }
     }
 
     #[test]
