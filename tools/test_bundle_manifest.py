@@ -64,6 +64,13 @@ class BundleManifest(unittest.TestCase):
         self.assertEqual(bm.assets(self.dist, ui), ["i18n/de.json", "i18n/ru.json", "help/de.json", "fonts/NotoEmoji.ttf",
                                                      "fonts/NotoSansSC.ttf",
                                                      "fonts/IBMPlexSans-Regular.ttf"])
+        (ui.parents[1] / "NOTICE").write_text("n", encoding="utf-8")
+        (ui / "assets/fonts/OFL.txt").write_text("o", encoding="utf-8")
+        self.assertEqual(bm.assets(self.dist, ui)[-2:], ["licenses/NOTICE.txt", "licenses/OFL.txt"])
+        (ui.parents[1] / "NOTICE").unlink()
+        (ui / "assets/fonts/OFL.txt").unlink()
+        (self.dist / "licenses/NOTICE.txt").unlink()
+        (self.dist / "licenses/OFL.txt").unlink()
         self.assertEqual(json.loads((self.dist / "help/de.json").read_text(encoding="utf-8")), {"walls.md": "# de wäll\n"})
         self.assertEqual(json.loads((self.dist / "i18n/de.json").read_text(encoding="utf-8")), {"k": "b", "x": "1"})
         doc = self.write()
