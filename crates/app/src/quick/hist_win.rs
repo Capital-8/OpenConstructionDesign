@@ -177,6 +177,49 @@ fn kept_step_elements(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Ve
     shown.words.clone()
 }
 
+/// Journal time of each done step (index = depth - 1), Unix ms; `None` for a step with no entry.
+fn step_times(app: &EditorApp) -> Vec<Option<i64>> {
+    let total: usize = app.ed.step_ops().iter().sum();
+    let at: std::collections::HashMap<i64, i64> =
+        app.ed.model.journal(total).unwrap_or_default().into_iter().filter_map(|e| e.ts.map(|t| (e.seq, t))).collect();
+    step_seqs(app).iter().map(|q| q.iter().filter_map(|s| at.get(s).copied()).max()).collect()
+}
+
+/// [`step_times`], read again only after the model or the history changed. An undone step has left
+/// the journal, so it keeps the time it showed.
+fn kept_step_times(app: &EditorApp, ctx: &egui::Context) -> std::sync::Arc<Vec<Option<i64>>> {
+    type Key = (usize, u64, usize);
+    let id = egui::Id::new("ddc.history.times");
+    let db = std::ptr::from_ref(app.ed.model.sql()) as usize;
+    let key = (db, app.ed.model.sql().total_changes(), app.ed.undo_len());
+    let (old_key, old) = ctx.data_mut(|d| d.get_temp::<(Key, std::sync::Arc<Vec<Option<i64>>>)>(id)).unwrap_or_default();
+    if old_key == key {
+        return old;
+    }
+    let mut times = step_times(app);
+    if old_key.0 == db {
+        let undone = app.ed.history().1.len();
+        let done = times.len();
+        times.extend(old.iter().skip(done).take(undone).copied());
+    }
+    let times = std::sync::Arc::new(times);
+    ctx.data_mut(|d| d.insert_temp(id, (key, times.clone())));
+    times
+}
+
+/// Who made a step and when. Every listed step was made in this window, so the author is the
+/// computer's user name: read for display only, never written to the project or sent.
+fn by_line(c: &ddc_ui::Catalog, author: &str, at_ms: Option<i64>) -> String {
+    let who = match author.trim() {
+        "" => c.t("history.who.unknown"),
+        a => a.to_owned(),
+    };
+    match at_ms {
+        Some(t) => format!("{who} \u{b7} {}", crate::ai::ui::logic::fmt_local(t / 1000)),
+        None => who,
+    }
+}
+
 /// Tables a conflict may name, with the element word users know them by.
 const KINDS: [(&str, &str); 22] = [
     ("wall", "history.kind.wall"),
@@ -437,6 +480,8 @@ struct RowSpec<'a> {
     ai_tip: Option<&'a str>,
     reverted_txt: Option<&'a str>,
     undone_tip: Option<&'a str>,
+    /// Author and time, at the far end of the row; in the hover text when the row is narrow.
+    by: Option<&'a str>,
 }
 
 /// One history row: fixed numeric step column, optional badges, elided label. Returns the
@@ -494,7 +539,23 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
         true => (rect.left() + space::SM, step_rect.left() - space::SM),
         false => (step_rect.right() + space::SM, rect.right() - space::SM),
     };
-    let body = egui::Rect::from_x_y_ranges(from..=to.max(from), rect.y_range());
+    let mut body = egui::Rect::from_x_y_ranges(from..=to.max(from), rect.y_range());
+    let mut by_tip = s.by;
+    if let Some(by) = s.by {
+        let font = th.font(Role::Caption);
+        let w = ui.painter().layout_no_wrap(by.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size().x.ceil();
+        if body.width() >= 2.0 * w + space::SM {
+            let at = if turned { body.left() } else { body.right() - w };
+            let side = egui::Rect::from_x_y_ranges(at..=at + w, rect.y_range());
+            widgets::text::paint_in(ui, side, by, font, th.c("text.secondary"), egui::Align::Min);
+            if turned {
+                body.min.x += w + space::SM;
+            } else {
+                body.max.x -= w + space::SM;
+            }
+            by_tip = None;
+        }
+    }
     let mut cut = false;
     let mut badge_hot = false;
     // a child of its own: a scope would set the next row back to the middle of this one
@@ -531,6 +592,9 @@ fn paint_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, s: &RowSpec) -> (egui::Respo
     if let Some(u) = s.undone_tip {
         tip.push(u);
     }
+    if let Some(b) = by_tip {
+        tip.push(b);
+    }
     let resp = if !tip.is_empty() && !badge_hot {
         resp.on_hover_text(tip.join("\n"))
     } else {
@@ -543,6 +607,8 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
     let rows = rows(app);
     let marks = ai_marks(app);
     let elements = kept_step_elements(app, ctx);
+    let times = kept_step_times(app, ctx);
+    let author = crate::issues_ui::author();
     let cur = app.ed.undo_len();
     let c = &app.sh.cat;
     let mut open = app.quick.hist_open;
@@ -623,6 +689,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                             Some(e) => format!("{text} · {e}"),
                             None => text.clone(),
                         };
+                        let by = depth.checked_sub(1).map(|k| by_line(c, &author, times.get(k).copied().flatten()));
                         let spec = RowSpec {
                             id: row_id(*depth),
                             depth: *depth,
@@ -632,6 +699,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
                             ai_tip: tip.as_deref(),
                             reverted_txt: reverted.then_some(strs.reverted.as_str()),
                             undone_tip: (*undone).then_some(strs.undone_tip.as_str()),
+                            by: by.as_deref(),
                         };
                         let (r, _) = paint_row(ui, th, &spec);
                         if want_focus == Some(*depth) {
@@ -714,6 +782,23 @@ mod tests {
             None,
             "test".into(),
         )
+    }
+
+    #[test]
+    fn a_step_names_its_author_and_time_and_keeps_the_time_when_undone() {
+        let mut a = app();
+        a.ed.run_op(level_op("L7", 21.0)).unwrap();
+        a.ed.run_op(level_op("L8", 24.0)).unwrap();
+        let ctx = egui::Context::default();
+        let before = kept_step_times(&a, &ctx);
+        assert_eq!(before.len(), 2);
+        assert!(before[0].is_some() && before[0] < before[1]);
+        a.ed.undo();
+        assert_eq!(kept_step_times(&a, &ctx), before);
+        let c = &a.sh.cat;
+        let line = by_line(c, "ann", before[0]);
+        assert!(line.starts_with("ann \u{b7} 20"), "{line}");
+        assert_eq!(by_line(c, " ", None), c.t("history.who.unknown"));
     }
 
     fn level_names(a: &EditorApp) -> Vec<String> {
@@ -1080,6 +1165,7 @@ mod tests {
                         ai_tip: None,
                         reverted_txt: None,
                         undone_tip: None,
+                        by: None,
                     };
                     let (r, cut) = paint_row(ui, &th, &spec);
                     out.push((cut, r.rect.height(), r.rect.width()));
@@ -1114,6 +1200,7 @@ mod tests {
                         ai_tip: None,
                         reverted_txt: None,
                         undone_tip: None,
+                        by: None,
                     };
                     rect.set(paint_row(ui, &th, &spec).0.rect);
                 });
