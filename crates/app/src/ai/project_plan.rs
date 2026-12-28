@@ -1327,6 +1327,16 @@ fn holds_kept(m: &Model, sy: &Sync, wall: i64, asked: &BTreeSet<u32>) -> Result<
     Ok(false)
 }
 
+/// The leaf or sash filling `opening` holds parameters of its own. A build writes none.
+fn fill_by_hand(m: &Model, opening: i64) -> Result<bool, PlanError> {
+    let made = "SELECT count(*) FROM sqlite_master WHERE type='table' AND name='opening_comp'";
+    if m.sql().query_row(made, [], |x| x.get::<_, i64>(0))? == 0 {
+        return Ok(false);
+    }
+    let sql = "SELECT count(*) FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1 AND c.vals<>''";
+    Ok(m.sql().query_row(sql, [opening], |x| x.get::<_, i64>(0))? > 0)
+}
+
 /// Walls of `gone` holding an opening or component made, changed or pinned by hand: deleting it
 /// would take it along.
 fn hand_hosts(m: &Model, sy: &Sync, gone: &[(u32, Rec)]) -> Result<BTreeSet<i64>, PlanError> {
@@ -1350,7 +1360,7 @@ fn hand_hosts(m: &Model, sy: &Sync, gone: &[(u32, Rec)]) -> Result<BTreeSet<i64>
                 Some(&row) => row != 0 && row_hash(m, &table, id)?.is_some_and(|now| now != row),
                 None => true,
             };
-            if by_hand || net::pinned(m, &table, id)? {
+            if by_hand || net::pinned(m, &table, id)? || (table == "opening" && fill_by_hand(m, id)?) {
                 out.insert(w.id);
             }
         }
@@ -1382,7 +1392,7 @@ fn delete_gone(
     let mut stand = vec![];
     for (rel, r) in gone {
         if let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? {
-            let by_hand = now != r.row;
+            let by_hand = now != r.row || (r.table == "opening" && fill_by_hand(&cx.ed.model, r.id)?);
             stand.push((rel, r, by_hand));
         }
     }
