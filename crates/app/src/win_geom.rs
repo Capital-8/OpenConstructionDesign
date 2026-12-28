@@ -27,14 +27,22 @@ pub fn initial_size(monitor: (f32, f32)) -> (f32, f32) {
     )
 }
 
-/// Saved geometry made visible: the size fits the work area, the window lies inside the
-/// desktop (`[left, top, right, bottom]`), so its title bar can always be reached.
+/// This much of a window on the desktop is enough to take hold of its title bar.
+const REACH: f32 = 200.0;
+
+/// Saved geometry made visible: the size fits the work area, and a window whose title bar
+/// could not be reached is pulled inside the desktop (`[left, top, right, bottom]`). One that
+/// can be reached stays: on a monitor of another scale its size is not in the desktop's units.
 pub fn restore(saved: Geom, work: [f32; 4], desktop: [f32; 4]) -> Geom {
     let (ww, wh) = (work[2] - work[0], work[3] - work[1]);
     let w = saved.size.0.min(ww).max(MIN.0.min(ww));
     let h = saved.size.1.min(wh).max(MIN.1.min(wh));
-    let x = saved.pos.0.min(desktop[2] - w).max(desktop[0]);
-    let y = saved.pos.1.min(desktop[3] - h).max(desktop[1]);
+    let axis = |at: f32, len: f32, lo: f32, hi: f32| match at > hi - REACH {
+        true => (hi - len).max(lo),
+        false => at.max(lo),
+    };
+    let x = axis(saved.pos.0, w, desktop[0], desktop[2]);
+    let y = axis(saved.pos.1, h, desktop[1], desktop[3]);
     Geom {
         pos: (x, y),
         size: (w, h),
@@ -209,6 +217,18 @@ mod tests {
         assert!((to.0 * ppp - px_pos.0).abs() < 0.5 && (to.1 * ppp - px_pos.1).abs() < 0.5, "{to:?}");
         assert_eq!(place(pos, Some(system), to, ppp), None);
         assert_eq!(place(pos, None, opened, ppp), None);
+    }
+
+    /// Primary 2560 px at 150 %, a 1920 px monitor at 100 % to its right.
+    #[test]
+    fn a_window_on_the_right_monitor_is_not_pulled_onto_the_primary() {
+        let work = [0.0, 0.0, 2560.0 / 1.5, 920.0];
+        let desk = [0.0, 0.0, 4480.0 / 1.5, 960.0];
+        for x in [2800.0, 3500.0] {
+            let pos = saved_pos((x, 100.0), 1.0, Some(1.5));
+            let saved = Geom { pos, size: (1500.0, 900.0) };
+            assert_eq!(start(Some(saved), Some((work, desk))), ((1500.0, 900.0), Some(pos)), "{x}");
+        }
     }
 
     #[test]
