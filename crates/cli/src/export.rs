@@ -306,6 +306,9 @@ pub fn write_from(
         .ok_or("output has no file name")?
         .to_string_lossy();
     let tmp = out.with_file_name(format!(".{name}.ddc-tmp"));
+    // the sheets are composed over a copy: it finds the linked models by the project file
+    #[cfg(feature = "ai")]
+    let _links = ddc_app::schedule::linked::home_of(source);
     let res = (|| -> Result<Vec<String>, String> {
         match fmt {
             Format::Ifc(schema, length_unit) => {

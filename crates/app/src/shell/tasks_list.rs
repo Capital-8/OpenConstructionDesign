@@ -89,6 +89,13 @@ pub const QUIET: &[Quiet] = &[
     },
     Quiet {
         source: Source {
+            view: |_| crate::schedule::linked::view(),
+            cancel: |_| crate::schedule::linked::stop(),
+        },
+        open: |_| {},
+    },
+    Quiet {
+        source: Source {
             view: |_| crate::sheet_view::canvas_job(),
             cancel: |_| crate::sheet_view::canvas_stop(),
         },

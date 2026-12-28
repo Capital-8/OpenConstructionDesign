@@ -209,6 +209,12 @@ pub fn title(ed: &Editor, key: &str) -> Option<String> {
 /// The table a sheet draws for view `key`: the view's columns, filters, sort, groups and
 /// totals over the building's rows, words in `lang`.
 pub fn sheet_table(ed: &Editor, key: &str, lang: Lang) -> Option<ddc_io::sheets::Table> {
+    let (def, scope) = placed_def(ed, key)?;
+    Some(laid_table(ed, &def, scope.as_ref(), lang))
+}
+
+/// The view a sheet key names and the levels it lists there.
+fn placed_def(ed: &Editor, key: &str) -> Option<(MultiDef, Option<crate::schedule::Scope>)> {
     let defs = list(ed);
     // a placed view may list other levels than the view itself
     // a name may hold the mark: only a readable scope is cut off
@@ -219,7 +225,31 @@ pub fn sheet_table(ed: &Editor, key: &str, lang: Lang) -> Option<ddc_io::sheets:
     let def = find_key(&defs, key)?;
     // placed before there was a scope: each category shows the levels it showed then
     let scope = scope.or_else(|| (!def.levels.is_empty()).then(|| def.scope()));
-    Some(laid_table(ed, def, scope.as_ref(), lang))
+    Some((def.clone(), scope))
+}
+
+/// Whether the linked models in the schedules of `sheets` are read; starts what is not.
+/// Paper asks this until it is `Yes`, so the window lives on while they are read.
+pub fn links_ready(ed: &Editor, sheets: &[i64]) -> linked::Ready {
+    let lang = crate::doc_lang::doc_lang(&ed.model);
+    let mut asked = std::collections::HashSet::new();
+    for &id in sheets {
+        for (_, p) in ed.model.schedule_places(id).unwrap_or_default() {
+            let k = p.schedule.split(['@', '#']).next().unwrap_or_default();
+            if !is_key(k) || !asked.insert(k.to_string()) {
+                continue;
+            }
+            let Some((def, scope)) = placed_def(ed, k).filter(|d| d.0.links) else { continue };
+            if matches!(scope, Some(crate::schedule::Scope::Levels(_))) {
+                continue;
+            }
+            let got = linked::live(|| linked::tables(ed, &def.cats, lang)).0.ready();
+            if got != linked::Ready::Yes {
+                return got;
+            }
+        }
+    }
+    linked::Ready::Yes
 }
 
 /// The total line of a drawn schedule; `None` when it has no totals.
@@ -267,7 +297,12 @@ pub fn laid_table(ed: &Editor, def: &MultiDef, scope: Option<&crate::schedule::S
         swatches.resize(rows.len(), ddc_io::sheets::Swatch::Cells(vec![]));
     }
     // a filter that cannot act leaves every row in: the paper says so
-    let lost: String = m.lost.iter().map(|l| format!(" \u{b7} {l}")).collect();
+    let mut lost: String = m.lost.iter().map(|l| format!(" \u{b7} {l}")).collect();
+    // on screen only: paper waits for the linked models
+    for n in &m.reading {
+        let k = if m.stale.contains(n) { "schm.links.stale" } else { "schm.links.reading" };
+        lost.push_str(&format!(" \u{b7} {}", crate::tr_in(lang, k, &[("n", n)])));
+    }
     ddc_io::sheets::Table {
         title: format!("{} ({}){lost}", def.name, multi::scope_words(ed, &def.cats, scope, lang)),
         header: cols.iter().map(|&j| header_in(&m.table.cols[j], u, lang)).collect(),

@@ -38,8 +38,18 @@ struct Request {
     path: Option<PathBuf>,
 }
 
+/// An export held back until the linked models of its schedules are read.
+struct Waiting {
+    /// The project it was asked for.
+    model: u64,
+    sheets: Vec<(i64, SheetDef)>,
+    path: PathBuf,
+    looked: Option<u64>,
+}
+
 thread_local! {
     static REQUEST: RefCell<Option<Request>> = const { RefCell::new(None) };
+    static WAITING: RefCell<Option<Waiting>> = const { RefCell::new(None) };
 }
 
 /// The next `data.export_dwg` writes these sheets (`None`: all, in project order), to `path`
@@ -329,7 +339,7 @@ fn with_ext(p: PathBuf) -> PathBuf {
 /// The command: starts the run for the requested sheets (all by default).
 fn command(a: &mut EditorApp) {
     let req = REQUEST.with(|r| r.borrow_mut().take()).unwrap_or_default();
-    if a.data.dwg.is_some() {
+    if a.data.dwg.is_some() || waiting() {
         // one export at a time: its window is up
         return;
     }
@@ -360,7 +370,45 @@ fn command(a: &mut EditorApp) {
             with_ext(p)
         }
     };
-    let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+    crate::schedule::linked::again();
+    WAITING.with(|w| *w.borrow_mut() = Some(Waiting { model: a.ed.project.model_no(), sheets, path, looked: None }));
+    begin(a);
+    if let Some(line) = crate::schedule::linked::view_line(crate::ui_is_ru()).filter(|_| waiting()) {
+        a.sh.toasts.push(Level::Info, line, None);
+    }
+}
+
+/// An export waits for linked models; the list of tasks shows their reading and its Cancel.
+pub(crate) fn waiting() -> bool {
+    WAITING.with(|w| w.borrow().is_some())
+}
+
+/// Starts the waiting export once its linked models are read; asked again when one arrives.
+fn begin(a: &mut EditorApp) {
+    use crate::schedule::linked::{self, Ready};
+    let Some(mut w) = WAITING.with(|w| w.borrow_mut().take()) else { return };
+    let now = linked::turn();
+    let ids: Vec<i64> = w.sheets.iter().map(|s| s.0).collect();
+    let ready = if w.model != a.ed.project.model_no() {
+        Ready::Stopped
+    } else if w.looked == Some(now) {
+        Ready::Reading
+    } else {
+        crate::schedule::views::links_ready(&a.ed, &ids)
+    };
+    let Waiting { sheets, path, .. } = match ready {
+        Ready::Yes => w,
+        Ready::Reading => {
+            w.looked = Some(now);
+            WAITING.with(|x| *x.borrow_mut() = Some(w));
+            return;
+        }
+        Ready::Stopped => {
+            let m = a.sh.cat.t("job.cancelled");
+            a.sh.toasts.push(Level::Info, m, None);
+            return;
+        }
+    };
     let (words, tables) = crate::sheet_view::dwg_words(&a.ed, &ids);
     match Run::start(&a.ed.model, sheets, path) {
         Ok(run) => a.data.dwg = Some(run.in_units(crate::sheet_view::lu(a.ed.tool.units)).in_words(words, tables)),
@@ -400,6 +448,7 @@ fn tell(a: &mut EditorApp, end: &End) {
 
 /// Every frame: the run moves on, and its window shows the phase, count, time and Cancel.
 pub fn window(a: &mut EditorApp, ctx: &egui::Context) {
+    begin(a);
     let Some(mut run) = a.data.dwg.take() else {
         return;
     };

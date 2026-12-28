@@ -105,6 +105,9 @@ pub struct Sets {
     ask_delete: bool,
 }
 
+/// Sheet, revision, units, document language, state of the linked models it lists.
+type CanvasKey = (i64, (u64, u64), Units, Lang, Option<schedule::linked::Mark>);
+
 /// Sheet state (UI thread).
 #[derive(Default)]
 pub struct Sheets {
@@ -118,7 +121,10 @@ pub struct Sheets {
     /// Key: (sheet, revision, units, document language).
     cache: Option<(i64, (u64, u64), Units, Lang, Rc<Composed>)>,
     /// Canvas picture built off the UI thread: (sheet, revision, units, language).
-    bg: crate::bg_latest::Latest<(i64, (u64, u64), Units, Lang), Composed>,
+    bg: crate::bg_latest::Latest<CanvasKey, Composed>,
+    /// The sheet whose schedules list linked models, and what is known of their files.
+    linked: Option<i64>,
+    seen: schedule::linked::Seen,
     /// View bounds without cropping: (viewport, revision); recomputing a view is expensive for a large model.
     crop_cache: Option<(i64, (u64, u64), [f64; 4])>,
     pub sel: Vec<PlacedKind>,
@@ -352,6 +358,7 @@ fn open_sheet(st: &mut Sheets, id: i64) {
         st.sel.clear();
         st.active_vp = None;
         st.ann = Default::default();
+        schedule::linked::again();
     }
     st.active = Some(id);
     st.opened = true;
@@ -728,11 +735,14 @@ fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, Strin
         }
     }
     st.layouts += 1;
-    let c = with_ctx_in(ed, lang, None, None, None, |ctx| {
-        io::compose_sheet(&ed.model, id, ctx)
-    })
-    .map_err(|e| e.0)?;
-    let c = Rc::new(c);
+    let (c, linked) = schedule::linked::live(|| {
+        with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
+    });
+    let c = Rc::new(c.map_err(|e| e.0)?);
+    if linked {
+        // the rows of linked models change without an edit of this one
+        return Ok(c);
+    }
     st.cache = Some((id, key, ed.tool.units, lang, c.clone()));
     Ok(c)
 }
@@ -765,20 +775,27 @@ fn composed_live(
     repaint: &egui::Context,
 ) -> Result<Option<Arc<Composed>>, String> {
     let lang = doc_lang(&ed.model);
-    let key = (id, st.track.key(ed, id), ed.tool.units, lang);
+    // taken before the tables are made: what arrives meanwhile is another key
+    let mark = st.seen.mark(ed);
+    let mut key = (id, st.track.key(ed, id), ed.tool.units, lang, (st.linked == Some(id)).then(|| mark.clone()));
     st.bg.poll();
     let same_sheet = st.bg.shown().is_some_and(|s| s.key.0 == id && s.key.2 == key.2 && s.key.3 == lang);
     if !same_sheet && !(ed.bg && ed.large_model()) {
         st.layouts += 1;
-        let c = with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
-            .map_err(|e| e.0)?;
-        return Ok(Some(st.bg.put(key, c)));
+        let (c, linked) = schedule::linked::live(|| {
+            with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
+        });
+        st.linked = linked.then_some(id);
+        key.4 = linked.then_some(mark);
+        return Ok(Some(st.bg.put(key, c.map_err(|e| e.0)?)));
     }
     if st.bg.wanted() != Some(&key) {
         st.layouts += 1;
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
         // schedules need the editor: their tables are made here, the drawing on the worker
-        let tables = sheet_tables(ed, &[id]);
+        let (tables, linked) = schedule::linked::live(|| sheet_tables(ed, &[id]));
+        st.linked = linked.then_some(id);
+        key.4 = linked.then_some(mark);
         let units = lu(ed.tool.units);
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
@@ -3944,13 +3961,32 @@ mod tests {
         assert!(bg.drawing == here.drawing && bg.placed == here.placed && bg.warnings == here.warnings);
         // stopped before it is there: the canvas says so instead of showing an empty sheet
         let mut st = Sheets::default();
-        let key = (id, ed.cache_key(), ed.tool.units, doc_lang(&ed.model));
+        let key = (id, ed.cache_key(), ed.tool.units, doc_lang(&ed.model), None);
         st.bg.request(key, |_| {
             std::thread::sleep(std::time::Duration::from_millis(300));
             Err("late".into())
         });
         st.bg.stop("stopped".into());
         assert_eq!(composed_live(&mut st, &ed, id, &ctx).err().as_deref(), Some("stopped"));
+    }
+
+    #[test]
+    fn the_canvas_shows_the_sheet_at_once_and_again_when_a_linked_model_is_read() {
+        use crate::schedule::linked::tests as links;
+        let mut s = links::site("canvas");
+        let id = s.sheet();
+        let ctx = egui::Context::default();
+        let mut st = Sheets::default();
+        links::hold();
+        let first = composed_live(&mut st, &s.ed, id, &ctx).unwrap().unwrap();
+        let again = composed_live(&mut st, &s.ed, id, &ctx).unwrap().unwrap();
+        assert!(Arc::ptr_eq(&first, &again) && st.layouts == 1, "one layout while it is read");
+        links::go();
+        links::settled();
+        let full = composed_live(&mut st, &s.ed, id, &ctx).unwrap().unwrap();
+        assert!(full.placed[0].rect != first.placed[0].rect, "the rows of the link are there");
+        composed_live(&mut st, &s.ed, id, &ctx).unwrap();
+        assert_eq!(st.layouts, 2);
     }
 
     /// A sheet with two views and one placed schedule.

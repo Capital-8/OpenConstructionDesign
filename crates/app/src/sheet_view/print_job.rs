@@ -20,6 +20,7 @@ use super::*;
 use crate::drawing::sheets::OnSheets;
 use crate::jobs::{Job, Poll};
 use crate::project::Origin;
+use crate::schedule::linked;
 
 /// Sheets queued for the worker thread.
 const QUEUE: usize = 2;
@@ -550,6 +551,11 @@ pub(super) struct PrintJob {
     count: usize,
     origin: Origin,
     under: OnSheets,
+    /// The linked models of the schedules are read; until then [`linked::turn`] of the last look.
+    linked: bool,
+    looked: Option<u64>,
+    /// The project file: a copy on a worker finds the linked models by it.
+    file: Option<PathBuf>,
     /// Another project is open: the rest of the job runs on a worker, on a copy of its own one.
     away: Option<Away>,
 }
@@ -619,6 +625,9 @@ impl PrintJob {
             count: items.len(),
             origin,
             under,
+            linked: false,
+            looked: None,
+            file: None,
             away: None,
             items,
             next: 0,
@@ -718,6 +727,32 @@ impl PrintJob {
         }
     }
 
+    /// No sheet is composed before every linked model its schedules list is read.
+    fn links_read(&mut self, ed: &Editor) -> bool {
+        if self.linked {
+            return true;
+        }
+        let now = linked::turn();
+        if let Some(line) = linked::view_line(crate::ui_is_ru()) {
+            self.current = line;
+        }
+        if self.looked == Some(now) {
+            return false;
+        }
+        if self.looked.is_none() {
+            linked::again();
+        }
+        let ids: Vec<i64> = self.items[self.next..].iter().map(|i| i.id).collect();
+        match crate::schedule::views::links_ready(ed, &ids) {
+            linked::Ready::Yes => self.linked = true,
+            linked::Ready::Reading => {}
+            // the person stopped the reading this print waits for
+            linked::Ready::Stopped => self.cancel(),
+        }
+        self.looked = Some(now);
+        self.linked
+    }
+
     fn compose_next(&mut self, ed: &Editor) {
         let item = &self.items[self.next];
         self.next += 1;
@@ -790,6 +825,9 @@ impl PrintJob {
         }
         let composing = !self.finished && !self.is_cancelling() && self.next < self.items.len();
         let open = self.origin.open_in(ed);
+        if open && self.file.is_none() {
+            self.file = ed.project.path().map(Path::to_path_buf);
+        }
         if composing && !(open && ed.tool.units == self.origin.look.units) {
             #[cfg(not(target_arch = "wasm32"))]
             {
@@ -851,6 +889,9 @@ impl PrintJob {
                 ..self.origin
             },
             under: OnSheets::default(),
+            linked: false,
+            looked: None,
+            file: None,
             away: None,
             here: None,
         };
@@ -861,6 +902,7 @@ impl PrintJob {
             let look = job.origin.look;
             let r = crate::export_job::on_copy(src, look.units, c, |ed| {
                 let _look = look.enter();
+                let _home = linked::home_of(job.file.as_deref());
                 while !job.turn(ed) {
                     if let Ok(mut s) = shown.lock() {
                         *s = (job.done, job.current.clone());
@@ -913,6 +955,9 @@ impl PrintJob {
                 continue;
             }
             if composed && t0.elapsed() >= budget {
+                break;
+            }
+            if !self.links_read(ed) {
                 break;
             }
             self.compose_next(ed);
@@ -990,6 +1035,55 @@ mod tests {
         let plan = plan_outputs(&ed, &p, &[a, b], &dir);
         assert_eq!(plan.existing(), vec![dir.join("A-102 - b.pdf")]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// One frame after another until the job ends.
+    fn frames(job: &mut PrintJob, ed: &Editor) {
+        let end = Instant::now() + Duration::from_secs(60);
+        while !job.step(ed, Duration::from_millis(20)) {
+            assert!(Instant::now() < end, "the print does not end");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    fn print_of(ed: &Editor, sheet: i64, to: &Path) -> PrintJob {
+        let p = Print::new(None);
+        PrintJob::start(plan_outputs(ed, &p, &[sheet], to), None, false)
+    }
+
+    #[test]
+    fn a_print_waits_for_the_linked_models_of_its_schedules() {
+        use crate::schedule::linked::tests as links;
+        let mut s = links::site("print");
+        let sheet = s.sheet();
+        let to = s.dir.join("set.pdf");
+        links::hold();
+        let mut job = print_of(&s.ed, sheet, &to);
+        for _ in 0..5 {
+            assert!(!job.step(&s.ed, Duration::from_millis(20)));
+        }
+        assert_eq!((job.next, to.exists()), (0, false), "nothing is composed before the rows are there");
+        assert!(job.progress().2.contains("Annex"), "{}", job.progress().2);
+        links::go();
+        frames(&mut job, &s.ed);
+        let o = job.into_outcome();
+        assert!(to.exists() && !o.cancelled && o.sheets == 1);
+        let tables = sheet_tables(&s.ed, &[sheet]);
+        assert_eq!(tables.values().next().unwrap().rows.len(), 9, "8 walls and the total");
+    }
+
+    #[test]
+    fn stopping_the_reading_a_print_waits_for_prints_nothing() {
+        use crate::schedule::linked::tests as links;
+        let mut s = links::site("print-stop");
+        let sheet = s.sheet();
+        let to = s.dir.join("set.pdf");
+        links::hold();
+        let mut job = print_of(&s.ed, sheet, &to);
+        assert!(!job.step(&s.ed, Duration::from_millis(20)));
+        linked::stop();
+        frames(&mut job, &s.ed);
+        assert!(job.into_outcome().cancelled && !to.exists());
     }
 
     #[test]

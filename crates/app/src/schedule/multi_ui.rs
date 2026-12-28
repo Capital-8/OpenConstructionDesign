@@ -36,6 +36,7 @@ struct WinState {
     gen: u64,
     cache: Option<Rc<Cache>>,
     pv: Option<((u64, u64), Rc<multi::Preview>)>,
+    seen: linked::Seen,
     msg: Option<String>,
     /// Schedule view (sheet key) to show once the definitions are read: opened from the browser.
     want: Option<String>,
@@ -45,8 +46,8 @@ struct WinState {
 /// units or the model change.
 struct Cache {
     key: (Option<i64>, MultiDef, ddc_ui::i18n::Lang, Units),
-    /// Read copies of the linked models and [`linked::arrived`], when the schedule lists them.
-    links: Option<(u64, Vec<(String, String)>)>,
+    /// State of the linked models, when the schedule lists them.
+    links: Option<linked::Mark>,
     gen: u64,
     m: Multi,
     laid: Laid,
@@ -270,18 +271,37 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     for n in &cache.m.notes {
         ui.label(egui::RichText::new(n).color(th.sem().error));
     }
-    if !cache.m.reading.is_empty() {
-        ui.horizontal(|ui| {
-            ui.spinner();
-            kit::hint(ui, crate::tr_lang(ru, "schm.links.reading", &[("n", &cache.m.reading.join(", "))]));
-        });
-        ui.ctx().request_repaint_after(std::time::Duration::from_millis(200));
-    }
+    links_row(ui, &th, &cache.m, ru);
     grid(ui, &th, st, &cache, u, ru);
     stage_row(ui, &th, st, &cache.m, ru);
     draft_panel(ui, &th, st, ed, &cache, ru);
     if let Some(msg) = &st.msg {
         kit::hint(ui, msg.clone());
+    }
+}
+
+/// The reading of linked models: stage, tables done, time, Cancel; after a stop, a way back.
+fn links_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, m: &Multi, ru: bool) {
+    if !m.stale.is_empty() {
+        let text = crate::tr_lang(ru, "schm.links.stale", &[("n", &m.stale.join(", "))]);
+        ui.label(egui::RichText::new(text).color(th.sem().warning));
+    }
+    if let Some(v) = linked::view().filter(|_| !m.reading.is_empty()) {
+        let label = format!("{}/{} \u{b7} {}", v.counts.0, v.counts.1, crate::jobs::clock(v.elapsed));
+        kit::hint(ui, crate::tr_lang(ru, "schm.links.reading", &[("n", &m.reading.join(", "))]));
+        ui.horizontal(|ui| {
+            kit::hint(ui, crate::tr_str(ru, v.stage));
+            if Button::quiet(crate::tr_str(ru, "job.cancel")).show(ui, th).clicked() {
+                linked::stop();
+            }
+        });
+        widgets::progress(ui, th, Some(v.fraction), &label);
+    }
+    if !m.reading.is_empty() {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    if !m.stopped.is_empty() && Button::secondary(crate::tr_str(ru, "schm.links.again")).show(ui, th).clicked() {
+        linked::again();
     }
 }
 
@@ -292,16 +312,13 @@ fn layout_of(st: &mut WinState, ed: &Editor, def: &MultiDef, ru: bool) -> Rc<Cac
     // `false` is the interface language here, not English: headers and notes as the window
     let lang = crate::flag_lang(ru);
     let key = (ed.model.op_top().ok(), def.clone(), lang, u);
-    let links = def.links.then(|| {
-        let list = ed.model.links().unwrap_or_default();
-        (linked::arrived(), list.into_iter().map(|l| (l.name, l.cache)).collect())
-    });
+    let links = def.links.then(|| st.seen.mark(ed));
     if let Some(c) = &st.cache {
         if c.key == key && c.links == links {
             return c.clone();
         }
     }
-    let m = multi::build_live(ed, def, lang);
+    let m = linked::live(|| multi::build(ed, def, lang)).0;
     let laid = multi::lay(&m, u);
     let fills = laid.ord.iter().map(|&i| super::paint::fills(&m.table, &m.table.rows[i as usize], &laid.cols, u)).collect();
     st.gen += 1;
@@ -579,9 +596,11 @@ fn draft_panel(
         st.draft = Draft::default();
         st.touch();
     }
-    if export && !m.reading.is_empty() {
+    if export && !(m.reading.is_empty() && m.stopped.is_empty()) {
         // a book without their rows would pass for the whole schedule
-        st.msg = Some(crate::tr_lang(ru, "schm.links.reading", &[("n", &m.reading.join(", "))]));
+        let names: Vec<&str> = m.reading.iter().chain(&m.stopped).map(String::as_str).collect();
+        st.msg = Some(crate::tr_lang(ru, "schm.links.reading", &[("n", &names.join(", "))]));
+        linked::again();
     } else if export {
         let name = format!("{}.xlsx", multi::sheet_name(&m.def));
         if let Some(path) = super::ui::save_dialog(&name) {

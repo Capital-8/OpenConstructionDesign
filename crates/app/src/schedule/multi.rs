@@ -270,8 +270,12 @@ pub struct Multi {
     /// Per part: the linked model it comes from. Its rows are read-only, and their numbers may
     /// equal those of own elements.
     pub links: Vec<Option<i64>>,
-    /// Linked models a background thread still reads: their rows are not here yet.
+    /// Linked models a background thread reads now; those also in `stale` show their last rows,
+    /// the others none yet. Always empty outside [`linked::live`].
     pub reading: Vec<String>,
+    pub stale: Vec<String>,
+    /// Linked models whose reading the person stopped.
+    pub stopped: Vec<String>,
     /// Per row of `table`: (category index, row of that category's table).
     pub origin: Vec<(usize, usize)>,
     /// Per category, per column of `table`: the column of the category's table.
@@ -381,16 +385,6 @@ pub fn scope_words(ed: &Editor, cats: &[Cat], scope: Option<&super::Scope>, lang
     }
 }
 
-/// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::placed`]).
-pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>) -> Multi {
-    build_with(ed, def, lang, scope, true)
-}
-
-/// For the window: linked models not read yet are read in the background ([`Multi::reading`]).
-pub fn build_live(ed: &Editor, def: &MultiDef, lang: Lang) -> Multi {
-    build_with(ed, def, lang, Some(&def.scope()), false)
-}
-
 /// The rows of linked models under the own ones, both with the column that names the model.
 /// What is missing goes to `lost`: the window and the paper say so.
 fn join_links(
@@ -399,9 +393,8 @@ fn join_links(
     parts: &mut Vec<Table>,
     lang: Lang,
     scope: Option<&super::Scope>,
-    wait: bool,
     lost: &mut Vec<String>,
-) -> (Vec<Option<i64>>, Vec<String>) {
+) -> (Vec<Option<i64>>, linked::Linked) {
     let own = parts.len();
     let mut from = vec![None; own];
     for t in parts.iter_mut() {
@@ -410,10 +403,10 @@ fn join_links(
     // levels are numbered per model: a chosen level says nothing about a linked one
     if matches!(scope, Some(super::Scope::Levels(_))) {
         lost.push(tl(lang, "schm.links.levels"));
-        return (from, vec![]);
+        return (from, Default::default());
     }
-    let got = linked::tables(ed, cats, lang, wait);
-    for mut p in got.parts {
+    let mut got = linked::tables(ed, cats, lang);
+    for mut p in std::mem::take(&mut got.parts) {
         if let Some(h) = parts[..own].iter().find(|t| t.cat == p.table.cat) {
             linked::match_params(&mut p.table, h);
         }
@@ -421,11 +414,18 @@ fn join_links(
         parts.push(p.table);
         from.push(Some(p.link));
     }
-    lost.extend(got.missing.iter().map(|n| crate::tr_in(lang, "schm.links.missing", &[("n", n)])));
-    (from, got.reading)
+    for (key, names) in [
+        ("schm.links.missing", &got.missing),
+        ("schm.links.unread", &got.unread),
+        ("schm.links.stopped", &got.stopped),
+    ] {
+        lost.extend(names.iter().map(|n| crate::tr_in(lang, key, &[("n", n)])));
+    }
+    (from, got)
 }
 
-fn build_with(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>, wait: bool) -> Multi {
+/// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::placed`]).
+pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>) -> Multi {
     let u = ed.tool.units;
     let mut cats: Vec<Cat> = vec![];
     for &c in &def.cats {
@@ -439,9 +439,9 @@ fn build_with(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Sco
         .collect();
     let own = cats.len();
     let mut lost: Vec<String> = vec![];
-    let (links, reading) = match def.links {
-        true => join_links(ed, &mut cats, &mut parts, lang, scope, wait, &mut lost),
-        false => (vec![None; own], vec![]),
+    let (links, got) = match def.links {
+        true => join_links(ed, &mut cats, &mut parts, lang, scope, &mut lost),
+        false => (vec![None; own], Default::default()),
     };
     let mut cols = vec![super::col(
         "cat",
@@ -587,7 +587,9 @@ fn build_with(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Sco
         table,
         parts,
         links,
-        reading,
+        reading: got.reading.iter().chain(&got.stale).cloned().collect(),
+        stale: got.stale,
+        stopped: got.stopped,
         origin,
         colmap,
         index,

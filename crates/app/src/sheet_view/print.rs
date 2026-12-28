@@ -67,6 +67,8 @@ struct PreviewKey {
     paper: Option<String>,
     landscape: bool,
     ru: bool,
+    /// Changes when a linked model of a schedule is read.
+    links: u64,
 }
 
 /// Page laid out once per `PreviewKey` in paper millimetres (y down from the top-left corner);
@@ -616,6 +618,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
         paper: p.paper.clone(),
         landscape: p.landscape,
         ru,
+        links: crate::schedule::linked::turn(),
     };
     p.preview.drive(&key, |_| start_build(ed, &key));
     if p.preview.is_running() {
@@ -794,7 +797,8 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         .path()
         .filter(|f| !f.is_empty())
         .map(std::path::PathBuf::from);
-    let schedules = super::sheet_tables(ed, &[key.sheet]);
+    // a preview shows what is there and says what is still being read; the print itself waits
+    let (schedules, _) = crate::schedule::linked::live(|| super::sheet_tables(ed, &[key.sheet]));
     BuildReq {
         file,
         sheet: key.sheet,
@@ -1187,6 +1191,7 @@ mod tests {
             paper: None,
             landscape: true,
             ru: false,
+            links: 0,
         };
         let req = build_request(&ed, &key);
         assert!(req.file.is_none(), "nothing to open on a worker");

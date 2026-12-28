@@ -453,7 +453,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if a.data.mesh.is_some() {
         crate::mesh_io::window(a, ctx);
     }
-    if a.data.dwg.is_some() {
+    if a.data.dwg.is_some() || crate::dwg_export::waiting() {
         crate::dwg_export::window(a, ctx);
     }
     if a.data.docs.is_some() {
