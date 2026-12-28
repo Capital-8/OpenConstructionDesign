@@ -126,7 +126,7 @@ fn sign(t: &str) -> bool {
 /// the logical keys of those places are ZQSD. Call it in every pass that reads them.
 #[derive(Clone, Default)]
 struct Placed {
-    pass: u64,
+    pass: Option<u64>,
     down: std::collections::HashSet<Key>,
 }
 
@@ -134,8 +134,8 @@ pub fn placed_down(ctx: &egui::Context) -> std::collections::HashSet<Key> {
     let pass = ctx.cumulative_pass_nr();
     let id = Id::new("ddc.nav.placed");
     let mut st = ctx.data(|d| d.get_temp::<Placed>(id)).unwrap_or_default();
-    if st.pass != pass {
-        st.pass = pass;
+    if st.pass != Some(pass) {
+        st.pass = Some(pass);
         ctx.input(|i| {
             for e in &i.events {
                 if let Event::Key { key, physical_key, pressed, .. } = e {
