@@ -1,0 +1,307 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Depth of doors and windows and the hole the wall leaves around them, against numbers worked
+//! out by hand. The generated window has a frame 80 mm deep.
+
+use ddc_geom::member::Shape;
+use ddc_geom::wall_edit::Wrap;
+
+use crate::{
+    ColumnSpec, DepthFrom, Laps, LayerSpec, Model, OpeningReveal, OpeningSpec, RevealRefusal, Swing, Target, WallSpec,
+};
+
+/// Render, insulation, masonry, plaster; the outer face lies at -0.1675 from the axis.
+const LAYERS: [f64; 4] = [0.02, 0.1, 0.2, 0.015];
+
+fn wall_type(m: &mut Model, name: &str, ts: &[f64]) -> i64 {
+    let l: Vec<LayerSpec> = ts.iter().enumerate().map(|(i, t)| LayerSpec { material: format!("M{i}"), thickness: *t }).collect();
+    m.add_wall_type(name, &l).unwrap()
+}
+
+fn wall(m: &mut Model, lv: i64, wt: i64, a: (f64, f64), b: (f64, f64)) -> i64 {
+    let w = WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+    m.add_walls_bound(&[w], &[0.0]).unwrap()[0]
+}
+
+fn window(m: &mut Model, w: i64, along: f64) -> i64 {
+    let o = OpeningSpec { along, width: 1.0, sill: 0.9, height: 1.5, kind: "window".into() };
+    m.add_opening(w, &o).unwrap()
+}
+
+/// An 8 m wall 3 m high with a window 1.0 x 1.5 m at 2 m: 24 - 1.5 = 22.5 m2.
+fn one() -> (Model, i64, i64, i64, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let wt = wall_type(&mut m, "Clad", &LAYERS);
+    let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+    let o = window(&mut m, w, 2.0);
+    (m, lv, wt, w, o)
+}
+
+/// Frame against the outer face of the masonry.
+fn at_masonry(laps: Laps) -> OpeningReveal {
+    OpeningReveal { from: Some(DepthFrom::Layer(2)), offset: 0.0, laps }
+}
+
+fn even(v: f64) -> Laps {
+    Laps { start: v, end: v, top: v, bottom: v }
+}
+
+fn returning(m: &mut Model, wt: i64) {
+    let mut s = m.wall_structure(wt, 3.0).unwrap();
+    s.wraps = vec![true, false, false, true];
+    s.core = (2, 3);
+    s.at_inserts = Wrap::Both;
+    m.set_wall_structure(wt, &s).unwrap();
+}
+
+fn rows(m: &Model, w: i64) -> Vec<f64> {
+    m.sql()
+        .prepare("SELECT volume FROM wall_qty WHERE wall=?1 ORDER BY pos")
+        .unwrap()
+        .query_map([w], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn body(m: &Model, w: i64) -> Vec<f64> {
+    let mut v = vec![0.0; LAYERS.len()];
+    for (k, b) in m.joined_parts("wall", w).unwrap() {
+        v[k as usize] += b.to_mesh().volume();
+    }
+    v
+}
+
+fn near(a: &[f64], b: &[f64], what: &str) {
+    assert!(a.len() == b.len() && a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-6), "{what}: {a:?} against {b:?}");
+}
+
+fn y(m: &Model, o: i64) -> f64 {
+    m.opening_frame_place(o).unwrap().unwrap().y
+}
+
+#[test]
+fn the_text_of_a_reveal_reads_back() {
+    for from in [None, Some(DepthFrom::Axis), Some(DepthFrom::Layer(0)), Some(DepthFrom::Layer(3))] {
+        let r = OpeningReveal { from, offset: -0.0125, laps: Laps { start: 0.01, end: 0.02, top: 0.03, bottom: 0.0 } };
+        assert_eq!(OpeningReveal::parse(&r.text()), Some(r));
+    }
+    for bad in ["", "axis", "axis 0 0 0 0", "axis 0 -0.1 0 0 0", "axis NaN 0 0 0 0", "face 0 0 0 0 0", "layerx 0 0 0 0 0"] {
+        assert_eq!(OpeningReveal::parse(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn the_overlap_stays_in_the_layers_in_front_of_the_frame() {
+    let (mut m, _, _, w, o) = one();
+    let before = rows(&m, w);
+    near(&before, &[0.45, 2.25, 4.5, 0.3375], "square hole");
+    m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+    // -0.1675 + 0.12 + 0.08 / 2
+    assert!((y(&m, o) + 0.0075).abs() < 1e-9);
+    // 1.5 - 0.9 x 1.4 = 0.24 m2 more render and insulation
+    let want = [0.45 + 0.24 * 0.02, 2.25 + 0.24 * 0.1, 4.5, 0.3375];
+    near(&rows(&m, w), &want, "quantities");
+    near(&body(&m, w), &want, "body");
+    assert_eq!(m.opening_reveal_refusal(o).unwrap(), None);
+    let b = m.opening_reveal_boxes(w).unwrap();
+    assert_eq!((b.len(), b[0].0, b[0].1.len()), (1, o, 2));
+    near(&b[0].1[0], &[2.05, -0.1675, 0.95, 2.95, -0.0475, 2.35], "outer part");
+    near(&b[0].1[1], &[2.0, -0.0475, 0.9, 3.0, 0.1675, 2.4], "inner part");
+    // the row of the schedules keeps its size
+    let size: (f64, f64) = m.sql().query_row("SELECT width, height FROM opening WHERE id=?1", [o], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(size, (1.0, 1.5));
+    m.undo().unwrap();
+    assert_eq!(rows(&m, w), before);
+    assert!(m.opening_reveal(o).unwrap().is_none() && m.opening_frame_place(o).unwrap().is_none());
+    m.redo().unwrap();
+    near(&rows(&m, w), &want, "redone");
+    m.set_opening_reveal(o, None).unwrap();
+    near(&rows(&m, w), &before, "taken back");
+    assert!(y(&m, o).abs() < 1e-12 && m.host_cuts().unwrap().is_empty());
+}
+
+#[test]
+fn a_wrapping_layer_lines_the_hole_up_to_the_frame() {
+    let (mut m, _, wt, w, o) = one();
+    returning(&mut m, wt);
+    m.set_opening_reveal(o, Some(&at_masonry(Laps::default()))).unwrap();
+    // render 1.04 x 1.54 - 1.5 = 0.1016 m2 through 0.1 m of insulation; plaster
+    // 1.03 x 1.53 - 1.5 = 0.0759 m2 through the 0.12 m of masonry behind the frame
+    let (r, p) = (0.1016 * 0.1, 0.0759 * 0.12);
+    let want = [0.45 + r, 2.25 - r, 4.5 - p, 0.3375 + p];
+    near(&rows(&m, w), &want, "quantities");
+    near(&body(&m, w), &want, "body");
+}
+
+#[test]
+fn a_wall_without_a_reveal_keeps_its_figures() {
+    let (mut m, _, wt, w, o) = one();
+    returning(&mut m, wt);
+    let before = rows(&m, w);
+    let other = window(&mut m, w, 5.0);
+    let with_two = rows(&m, w);
+    m.set_opening_reveal(other, Some(&at_masonry(even(0.05)))).unwrap();
+    m.undo().unwrap();
+    assert_eq!(rows(&m, w), with_two);
+    m.undo().unwrap();
+    assert_eq!(rows(&m, w), before);
+    assert!(m.host_cuts().unwrap().is_empty() && m.opening_reveal_boxes(w).unwrap().is_empty());
+    assert!(m.opening_reveal(o).unwrap().is_none());
+}
+
+#[test]
+fn a_depth_alone_moves_the_frame_and_nothing_else() {
+    let (mut m, _, _, w, o) = one();
+    let before = rows(&m, w);
+    for (from, offset, want) in [
+        (DepthFrom::Axis, 0.05, 0.05),
+        (DepthFrom::Layer(0), 0.03, -0.1675 + 0.03 + 0.04),
+        (DepthFrom::Layer(2), -0.02, -0.0475 - 0.02 + 0.04),
+    ] {
+        m.set_opening_reveal(o, Some(&OpeningReveal { from: Some(from), offset, laps: Laps::default() })).unwrap();
+        assert!((y(&m, o) - want).abs() < 1e-9, "{from:?}: {}", y(&m, o));
+        near(&rows(&m, w), &before, "volumes");
+        assert!(m.host_cuts().unwrap().is_empty());
+    }
+    // dragged: what it is measured from stays, the frame stays between the faces
+    let r = m.opening_reveal_at(o, 0.0125).unwrap();
+    assert!(r.from == Some(DepthFrom::Layer(2)) && (r.offset - 0.02).abs() < 1e-9, "{r:?}");
+    let r = m.opening_reveal_at(o, 9.0).unwrap();
+    assert!((r.offset - (0.215 - 0.08)).abs() < 1e-9, "{r:?}");
+}
+
+#[test]
+fn the_rule_follows_the_wall() {
+    let (mut m, _, _, w, o) = one();
+    let r = at_masonry(Laps { start: 0.02, end: 0.06, top: 0.05, bottom: 0.0 });
+    m.set_opening_reveal(o, Some(&r)).unwrap();
+    // 1.5 - 0.92 x 1.45 = 0.166 m2
+    let want = [0.45 + 0.166 * 0.02, 2.25 + 0.166 * 0.1, 4.5, 0.3375];
+    near(&body(&m, w), &want, "set");
+    m.flip_wall(w).unwrap();
+    let l = m.opening_reveal(o).unwrap().unwrap().laps;
+    assert_eq!((l.start, l.end, l.top), (0.06, 0.02, 0.05));
+    assert!((y(&m, o) + 0.0075).abs() < 1e-9, "still against the masonry");
+    near(&rows(&m, w), &want, "quantities of the flipped wall");
+    near(&body(&m, w), &want, "body of the flipped wall");
+    m.undo().unwrap();
+    // the other side and the other hand of the window leave the wall as it is
+    m.set_opening_swing(o, Swing { side: true, hinge: true }).unwrap();
+    assert_eq!(m.opening_reveal(o).unwrap(), Some(r));
+    assert!((y(&m, o) + 0.0075).abs() < 1e-9);
+    near(&body(&m, w), &want, "flipped window");
+    // a mirrored copy has the overlaps the other way round
+    let copy = m.mirror_elements(&[Target::Wall(w)], (20.0, 0.0), (20.0, 1.0), true).unwrap();
+    let c = copy.iter().find_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).unwrap();
+    near(&body(&m, c), &want, "copy");
+    let co: i64 = m.sql().query_row("SELECT id FROM opening WHERE wall=?1", [c], |r| r.get(0)).unwrap();
+    let l = m.opening_reveal(co).unwrap().unwrap().laps;
+    assert_eq!((l.start, l.end), (0.06, 0.02));
+}
+
+#[test]
+fn another_wall_type_moves_the_frame_with_its_layer() {
+    let (mut m, _, _, w, o) = one();
+    let thin = wall_type(&mut m, "Thin", &[0.05, 0.2]);
+    let one = OpeningReveal { from: Some(DepthFrom::Layer(1)), offset: 0.0, laps: Laps::default() };
+    m.set_opening_reveal(o, Some(&one)).unwrap();
+    assert!((y(&m, o) + 0.1075).abs() < 1e-9, "-0.1675 + 0.02 + 0.04");
+    m.set_wall_type(w, thin).unwrap();
+    assert!((y(&m, o) + 0.035).abs() < 1e-9, "-0.125 + 0.05 + 0.04");
+    m.undo().unwrap();
+    assert!((y(&m, o) + 0.1075).abs() < 1e-9);
+    // the second type ends where its third layer would begin: the frame ends at the inner face
+    m.set_opening_reveal(o, Some(&at_masonry(Laps::default()))).unwrap();
+    m.set_wall_type(w, thin).unwrap();
+    assert!((y(&m, o) - 0.085).abs() < 1e-9, "0.125 - 0.04");
+}
+
+#[test]
+fn near_another_wall_the_hole_stays_square_and_body_and_figures_agree() {
+    // (second wall, place of the window along the first)
+    let cases = [
+        ("corner", (0.0, 0.0), (0.0, 5.0), 0.05),
+        ("T-joint", (4.0, 0.0), (4.0, 5.0), 3.5),
+        ("crossing", (4.0, -5.0), (4.0, 5.0), 3.5),
+    ];
+    for (name, a, b, along) in cases {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = wall_type(&mut m, "Clad", &LAYERS);
+        let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+        wall(&mut m, lv, wt, a, b);
+        let far = window(&mut m, w, 6.0);
+        m.set_opening_reveal(far, Some(&at_masonry(even(0.05)))).unwrap();
+        assert_eq!(m.opening_reveal_refusal(far).unwrap(), None, "{name}");
+        near(&body(&m, w), &rows(&m, w), name);
+        let o = window(&mut m, w, along);
+        let square = rows(&m, w);
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+        assert_eq!(m.opening_reveal_refusal(o).unwrap(), Some(RevealRefusal::Joint), "{name}");
+        assert!((y(&m, o) + 0.0075).abs() < 1e-9, "{name}: the depth works there too");
+        near(&rows(&m, w), &square, name);
+        near(&body(&m, w), &square, name);
+    }
+}
+
+#[test]
+fn a_joined_column_does_not_take_the_added_volume() {
+    let (mut m, lv, _, w, o) = one();
+    let t = m.add_member_type("C300", &Shape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
+    let c = ColumnSpec {
+        level: lv,
+        top_level: None,
+        member_type: t,
+        structural: true,
+        at: (6.0, 0.0),
+        base_offset: 0.0,
+        top_offset: 3.0,
+        rotation: 0.0,
+        top_at: None,
+    };
+    let c = m.add_column(&c).unwrap();
+    m.join_geometry(("col", c), ("wall", w)).unwrap();
+    let before = rows(&m, w);
+    m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+    let want: Vec<f64> = before.iter().zip([0.24 * 0.02, 0.24 * 0.1, 0.0, 0.0]).map(|(a, b)| a + b).collect();
+    near(&rows(&m, w), &want, "quantities");
+    near(&body(&m, w), &want, "body");
+}
+
+#[test]
+fn what_cannot_be_built_is_refused() {
+    let (mut m, _, _, w, o) = one();
+    let set = |m: &mut Model, o: i64, r: OpeningReveal| m.set_opening_reveal(o, Some(&r)).is_err();
+    assert!(set(&mut m, o, at_masonry(Laps { start: 0.5, end: 0.5, ..Laps::default() })), "nothing left open");
+    assert!(set(&mut m, o, at_masonry(Laps { top: -0.01, ..Laps::default() })), "negative");
+    assert!(set(&mut m, o, OpeningReveal { from: Some(DepthFrom::Axis), offset: 0.3, laps: Laps::default() }), "beside the wall");
+    assert!(m.opening_reveal(o).unwrap().is_none() && m.opening_frame_place(o).unwrap().is_none());
+    let v = OpeningSpec { along: 5.0, width: 1.0, sill: 0.5, height: 1.0, kind: "void".into() };
+    let v = m.add_opening(w, &v).unwrap();
+    assert!(set(&mut m, v, at_masonry(Laps::default())), "a void has no frame");
+}
+
+#[test]
+fn a_door_on_the_floor_has_no_overlap_below() {
+    let (mut m, _, _, w, _) = one();
+    let d = OpeningSpec { along: 5.0, width: 1.0, sill: 0.0, height: 2.0, kind: "door".into() };
+    let d = m.add_opening(w, &d).unwrap();
+    let before = rows(&m, w);
+    m.set_opening_reveal(d, Some(&at_masonry(even(0.05)))).unwrap();
+    // 2 - 0.9 x 1.95 = 0.245 m2
+    let want: Vec<f64> = before.iter().zip([0.245 * 0.02, 0.245 * 0.1, 0.0, 0.0]).map(|(a, b)| a + b).collect();
+    near(&rows(&m, w), &want, "quantities");
+    near(&body(&m, w), &want, "body");
+}
+
+#[test]
+fn an_earlier_file_gets_an_empty_column() {
+    let db = rusqlite::Connection::open_in_memory().unwrap();
+    db.execute_batch("CREATE TABLE opening(id INTEGER PRIMARY KEY); INSERT INTO opening VALUES (1)").unwrap();
+    super::migrate(&db).unwrap();
+    super::migrate(&db).unwrap();
+    let t: Option<String> = db.query_row("SELECT reveal FROM opening", [], |r| r.get(0)).unwrap();
+    assert_eq!(t, None);
+}

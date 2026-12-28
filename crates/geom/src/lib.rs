@@ -62,6 +62,7 @@ pub mod profile_cat;
 pub mod ramp;
 pub mod rebar;
 pub mod recognize;
+pub mod reveal;
 pub mod roof;
 pub mod roof_shape;
 pub mod rooms;
