@@ -4,6 +4,7 @@
 //! missing, what changed and what would be sent. It opens no window of its own, so it covers nothing.
 //! Checking works in every build; sending needs the `link` feature and two presses.
 
+pub mod changes;
 pub mod mark;
 pub mod page;
 pub mod ready;
@@ -17,6 +18,7 @@ use ddc_model::ElKey;
 
 use crate::project::{stand, Stand};
 use crate::shell::EditorApp;
+use changes::Changes;
 use ready::Report;
 
 pub const CMD_PANEL: &str = "erp.panel";
@@ -24,12 +26,12 @@ pub const CMD_CHECK: &str = "erp.check";
 /// A model up to this size is checked when the page opens; a bigger one on a press.
 const AUTO_MAX: i64 = 4 << 20;
 
-/// Added, changed and removed elements against the last package kept on this computer.
-pub type Changed = [usize; 3];
+type Known = std::collections::HashMap<ElKey, String>;
 
 struct Outcome {
     report: Report,
-    changed: Option<Changed>,
+    /// Against the last package kept on this computer; `None`: there is none.
+    changed: Option<Changes>,
     /// The thread that serialised the model.
     #[cfg(test)]
     serialised_on: Option<std::thread::ThreadId>,
@@ -40,7 +42,7 @@ pub struct State {
     /// The right dock shows this page instead of Properties; for this session only.
     pub shown: bool,
     pub report: Option<Report>,
-    pub changed: Option<Changed>,
+    pub changed: Option<Changes>,
     pub failed: Option<String>,
     /// The model state the report was made from, and the state now.
     at: Option<Stand>,
@@ -134,15 +136,19 @@ pub fn register(a: &mut EditorApp) {
     a.register_command(CMD_CHECK, h_check);
 }
 
-/// The Review press of the page, for tests from the link side.
-#[cfg(test)]
-pub(crate) fn press_review(a: &mut EditorApp) {
+/// The Review press of the page: the list of what goes, after a check when one is due.
+pub(crate) fn review(a: &mut EditorApp) {
     page::run(a, page::Act::Review);
 }
 
 #[cfg(test)]
 pub(crate) fn send_reason(a: &EditorApp) -> Option<String> {
     page::send_block(a)
+}
+
+/// Why Review is off now.
+pub(crate) fn review_off(a: &EditorApp) -> Option<String> {
+    page::review_block(a)
 }
 
 /// Title and stage of the check in the task card.
@@ -193,7 +199,7 @@ pub fn start_check(a: &mut EditorApp) {
 
 fn run(bytes: &[u8], kept: Option<&std::path::Path>) -> Result<Outcome, String> {
     let (report, rows) = ready::check_rows(bytes)?;
-    let changed = kept.and_then(|p| changed_since(p, &rows));
+    let changed = kept.and_then(|p| changed_since(p, &rows, &report.known));
     Ok(Outcome {
         report,
         changed,
@@ -203,16 +209,14 @@ fn run(bytes: &[u8], kept: Option<&std::path::Path>) -> Result<Outcome, String> 
 }
 
 #[cfg(feature = "link")]
-fn changed_since(kept: &std::path::Path, now: &[ddc_io::elements_parquet::ElementRow]) -> Option<Changed> {
+fn changed_since(kept: &std::path::Path, now: &[ddc_io::elements_parquet::ElementRow], known: &Known) -> Option<Changes> {
     let mut files = crate::link::package::read_all(kept).ok()?;
     let old = ddc_io::elements_parquet::read_parquet(files.remove("elements.parquet")?).ok()?;
-    let d = crate::link::diff::diff("", None, &old, now);
-    let n = |k: &str| d[k].as_array().map_or(0, Vec::len);
-    Some([n("added"), n("changed"), n("removed")])
+    Some(changes::between(&old, now, known))
 }
 
 #[cfg(not(feature = "link"))]
-fn changed_since(_: &std::path::Path, _: &[ddc_io::elements_parquet::ElementRow]) -> Option<Changed> {
+fn changed_since(_: &std::path::Path, _: &[ddc_io::elements_parquet::ElementRow], _: &Known) -> Option<Changes> {
     None
 }
 

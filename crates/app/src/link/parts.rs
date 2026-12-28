@@ -100,7 +100,7 @@ pub(crate) fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Val
     let mut meas = MeasureMap::new();
     for ((table, id), body) in bodies {
         if !body.usable() {
-            notes.push(json!({"step": "geometry", "what": format!("{table} {id}: no usable triangles")}));
+            notes.push(json!({"step": "geometry", "what": format!("{table} {id}: no usable triangles"), "left_out": true}));
             continue;
         }
         let (key, _) = ed.model.ensure_element_key(&table, id).map_err(|e| internal(format!("{table} {id}: {e}")))?;
@@ -123,7 +123,7 @@ pub(crate) fn parts(ed: &mut Editor, steps: &mut Vec<Value>, notes: &mut Vec<Val
         match by_key.get(key.as_str()) {
             Some(r) if r.ifc_class != "IfcSpace" => items.push(Item { key, type_key: r.type_key.clone(), ifc_class: r.ifc_class.clone(), body }),
             Some(_) => {}
-            None => notes.push(json!({"step": "geometry", "key": key, "what": "has a body but no element row, left out of the package"})),
+            None => notes.push(json!({"step": "geometry", "key": key, "what": "has a body but no element row, left out of the package", "left_out": true})),
         }
     }
     items.sort_by(|x, y| x.key.cmp(&y.key));

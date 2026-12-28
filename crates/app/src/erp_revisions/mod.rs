@@ -189,6 +189,11 @@ fn legend(
 }
 
 impl State {
+    /// The ERP the open model came from.
+    pub(crate) fn base(&self) -> Option<&str> {
+        self.base.as_deref()
+    }
+
     fn revision(&self) -> Option<&Revision> {
         let id = self.revision.as_deref()?;
         self.revisions.iter().find(|r| r.revision_id == id)
@@ -483,7 +488,7 @@ pub(crate) fn ask_off(a: &EditorApp) -> Option<&'static str> {
     if !linked(a, s) {
         return Some("erp_tab.off.not_from_erp");
     }
-    s.job.is_some().then_some(TITLE)
+    s.job.is_some().then_some("erp_revs.busy")
 }
 
 /// "Colour changes" of the ERP tab: the switch of the page.
@@ -492,10 +497,6 @@ pub(crate) fn toggle_tint(a: &mut EditorApp) {
     s.tint = !s.tint;
     retint(a, &mut s);
     a.erp_revs = s;
-}
-
-pub(crate) fn tinted(a: &EditorApp) -> bool {
-    a.erp_revs.tint
 }
 
 /// Text key of why there is nothing to colour.
