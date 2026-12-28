@@ -610,6 +610,16 @@ view.assembly_sheet	api	create_views	assembly sheet of the selection; action ass
 view3d.share	dialog	-	opens the Share picture window; ddc --screenshot paints the same view
 data.export_gbxml	api	export_energy	exports the energy model as gbXML
 data.export_idf	api	export_energy	exports the energy model as EnergyPlus IDF
+erp.changes	view	-	colours the changed elements of the picked ERP revision
+erp.connect	dialog	-	link file or the known ERP project; asks before anything is contacted
+erp.disconnect	session	-	ends the ERP connection and gives the project back
+erp.get	nav	-	page of the ERP program in the browser
+erp.last	view	-	state of the last revision in the ERP
+erp.open	nav	-	page of the project in the ERP in the browser
+erp.open_element	nav	-	page of the selected element in the ERP in the browser
+erp.review	dialog	-	list of what goes to the ERP; a person confirms the send
+erp.revisions	view	-	reads the revisions of the ERP project
+erp.status	view	-	reads the work status from the ERP
 ui.style.ai	session	-	sets the panels and mouse for working with AI
 ui.style.bim	session	-	sets the panels and mouse for BIM by hand
 ui.style.draft2d	session	-	sets the panels and mouse for 2D drafting
