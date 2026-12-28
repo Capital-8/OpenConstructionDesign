@@ -512,6 +512,7 @@ impl Vis {
             match q {
                 ddc_model::ViewPrim::SectionCut { table, element, .. }
                 | ddc_model::ViewPrim::Edge { table, element, .. } => self.drawn_visible(ed, table, *element),
+                ddc_model::ViewPrim::Tag { tag } => self.drawn_visible(ed, tag.spec.host.table(), tag.spec.host.id()),
                 _ => true,
             }
         });
