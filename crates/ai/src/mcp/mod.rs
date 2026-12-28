@@ -19,7 +19,7 @@ mod tests;
 
 pub use auth::{generate_token, issue_token, load_token, reveal, TOKEN_ID};
 pub use rpc::{LEGACY_VERSIONS, MODERN_VERSIONS};
-pub use server::{serve, serve_with, ClientSeen, McpHandle, McpLimits};
+pub use server::{serve, serve_headless, serve_with, ClientSeen, McpHandle, McpLimits};
 
 use crate::catalog::{self, Client, Target, Tier, TierPolicy};
 use crate::convo::{Mode, ToolOutcome};

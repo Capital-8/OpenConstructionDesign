@@ -13,7 +13,7 @@ use serde_json::{json, Value};
 use crate::export::{self, Format};
 use crate::load;
 
-const PICTURES: [&str; 3] = ["view_snapshot", "render_plan", "render_3d"];
+pub(crate) const PICTURES: [&str; 3] = ["view_snapshot", "render_plan", "render_3d"];
 const EXPORTS: [&str; 4] = ["export_ifc", "export_pdf", "export_xlsx", "export_energy"];
 const SAVES: [&str; 2] = ["request_apply", "save_project"];
 
@@ -98,6 +98,16 @@ fn snapshot(live: &LiveProject, input: Option<&Path>) -> Result<Snapshot, String
 /// A JSON object as a reply of the tools: its fields beside the fence, not one escaped string.
 pub(crate) fn data(v: Value) -> ToolOutcome {
     ToolOutcome::ok(format!("{},{}", ddc_ai::mcp::tools::FENCE, &v.to_string()[1..]))
+}
+
+/// `Some`: the tool cannot work with no editor window, and what to do instead.
+pub(crate) fn needs_window(name: &str) -> Option<String> {
+    if !ddc_ai::mcp::tools::NEEDS_WINDOW.contains(&name) {
+        return None;
+    }
+    Some(format!(
+        "{name} needs the editor window. Without it every write is queued and saved by itself; take one back with drop_item and its item number"
+    ))
 }
 
 /// `None`: not one of these tools.

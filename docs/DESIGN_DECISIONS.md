@@ -116,14 +116,16 @@ use. One envelope is one journal entry and one undo step.
 **Rationale.** One executor and one validation path for every source of change; edits can be
 recorded, replayed, diffed and audited.
 
-## 13. The AI assistant proposes; a person applies
+## 13. The AI assistant proposes; the program applies under the person's setting
 
-**Decision.** The assistant works on a scratch copy of the model and never writes to the live
-model. The plan card is built from a row-level database diff, not from the assistant's own
-description. Only a person's Apply writes the change, as one undo step attributed to the
-assistant, and the result is verified against what was shown.
+**Decision.** The assistant works on a scratch copy of the model; its tool calls do not write to
+the live model. The plan card is built from a row-level database diff, not from the assistant's own
+description. The plan is written as one undo step attributed to the assistant, and the result is
+verified against what was shown. Whether it waits for the person's Apply follows the person's
+question level: by default deletions and large plans wait, other plans apply at once. Writes of
+external agents connected to the editor always wait for Apply.
 
-**Rationale.** The person sees exactly what will change before it happens, mistakes cost one
+**Rationale.** What will be lost or changes much is seen before it happens, any change costs one
 undo, and the history shows which changes came from the assistant.
 
 ## 14. One interaction model for all tools

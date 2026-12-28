@@ -198,11 +198,10 @@ impl Session {
                 };
                 served::data(json!({"queued": self.live.queued(), "file": out, "not_saved": self.held, "last": {"state": state}}))
             }
-            "changeset_begin" | "changeset_commit" | "changeset_abort" | "discard_draft" | "ops_dry_run" | "ops_propose"
-            | "journal_read" | "plan_status" => ToolOutcome::error(format!(
-                "{name} needs the editor window. Without it every write is kept and saved; take one back with drop_item and its item number"
-            )),
-            _ => self.tool(name, args),
+            _ => match served::needs_window(name) {
+                Some(why) => ToolOutcome::error(why),
+                None => self.tool(name, args),
+            },
         }
     }
 
@@ -246,7 +245,7 @@ impl Local {
         let token = mcp::generate_token().map_err(|e| format!("token: {e}"))?;
         let (tx, rx) = mpsc::channel();
         let server = McpConfig { port: 0, token: Secret::new(mcp::reveal(&token)) };
-        let handle = mcp::serve_with(server, crate::serve::limits(), tx).map_err(|e| format!("cannot listen on 127.0.0.1: {e}"))?;
+        let handle = mcp::serve_headless(server, crate::serve::limits(), tx).map_err(|e| format!("cannot listen on 127.0.0.1: {e}"))?;
         let port = handle.port();
         let stop = Arc::new(AtomicBool::new(false));
         let stopped = stop.clone();
@@ -425,6 +424,21 @@ mod tests {
         std::fs::write(d.join("house-agent.ddc"), b"x").unwrap();
         assert_eq!(target(Some(&house), None), d.join("house-agent-2.ddc"));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_headless_list_holds_only_what_the_command_line_runs() {
+        use ddc_ai::mcp::tools::Profile;
+        for p in [Profile::Full, Profile::Compact, Profile::Core] {
+            for t in p.headless_list().as_array().unwrap() {
+                let name = t["name"].as_str().unwrap();
+                assert!(served::needs_window(name).is_none(), "{name}");
+                let own = served::PICTURES.contains(&name) || ddc_ai::mcp::tools::is_meta(name);
+                if let Some(s) = ddc_ai::catalog::find(name).filter(|_| !own) {
+                    assert_eq!(crate::tool::where_runs(s), "cli", "{name}");
+                }
+            }
+        }
     }
 
     #[test]

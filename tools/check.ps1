@@ -4,7 +4,11 @@
 # usage: pwsh tools/check.ps1 [crate|assets] [test-filter]
 param([string]$Crate = "", [string]$Filter = "", [switch]$Live)
 if ($Crate -eq "assets") { python -I (Join-Path $PSScriptRoot "assets_check.py"); exit $LASTEXITCODE }
-$cargo = Join-Path $env:USERPROFILE ".cargo\bin\cargo.exe"
+$exe = if ($env:OS -eq "Windows_NT") { "cargo.exe" } else { "cargo" }
+$cargo = @($env:CARGO_HOME, (Join-Path $HOME ".cargo")) | Where-Object { $_ } |
+    ForEach-Object { Join-Path (Join-Path $_ "bin") $exe } | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $cargo) { $cargo = (Get-Command cargo -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source }
+if (-not $cargo) { "cargo not found: set CARGO_HOME or add cargo to PATH"; exit 1 }
 if ($Crate -eq "aifam-eval") {
     # recorded answers of the family corpus; appends one ledger row. No network.
     if ($Live) {

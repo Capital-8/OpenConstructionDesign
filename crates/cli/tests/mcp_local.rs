@@ -204,6 +204,39 @@ fn no_listed_tool_is_unknown() {
 }
 
 #[test]
+fn every_tool_listed_with_no_window_runs_there() {
+    let d = tmp("headless");
+    let mut a = Client::start(&["--core", "--out", &d.join("core.ddc").to_string_lossy()], &d);
+    a.open();
+    let core = a.ask("tools/list", json!({}));
+    let core: Vec<&str> = core["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str()).collect();
+    assert_eq!(core.len(), 10, "{core:?}");
+    assert!(core.contains(&"request_apply") && !core.contains(&"ops_propose"), "{core:?}");
+    let (_, found) = a.call("find_tools", json!({"query": "issue clash changeset envelope"}));
+    for gone in ["create_issue", "review_clashes", "changeset_begin", "ops_propose"] {
+        assert!(!found.contains(&format!("\"{gone}\"")), "{gone}: {found}");
+    }
+    a.close();
+
+    let mut a = Client::start(&["--out", &d.join("all.ddc").to_string_lossy()], &d);
+    let init = a.open();
+    assert!(!init["instructions"].as_str().unwrap().contains("changeset_begin"), "{init}");
+    let tools = a.ask("tools/list", json!({}));
+    let names: Vec<String> = tools["tools"].as_array().unwrap().iter().filter_map(|t| t["name"].as_str().map(String::from)).collect();
+    let mut refused = vec![];
+    for name in &names {
+        std::thread::sleep(Duration::from_millis(30));
+        let (_, text) = a.call(name, json!({}));
+        if ["needs the editor window", "without the editor window", "of an MCP connection only", "awaiting_confirmation"].iter().any(|w| text.contains(w)) {
+            refused.push(format!("{name}: {text}"));
+        }
+    }
+    assert!(refused.is_empty(), "listed but cannot run: {refused:#?}");
+    a.close();
+    let _ = std::fs::remove_dir_all(&d);
+}
+
+#[test]
 fn a_bare_start_opens_a_file_the_agent_names() {
     let d = tmp("bare");
     // nothing listens here: the editor is closed

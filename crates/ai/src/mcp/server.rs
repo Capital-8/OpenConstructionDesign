@@ -110,6 +110,7 @@ pub(crate) struct Shared {
     tx: Mutex<mpsc::Sender<McpCall>>,
     port: u16,
     pub(crate) limits: McpLimits,
+    pub(crate) headless: bool,
     stop: AtomicBool,
     conns: AtomicUsize,
     in_flight: AtomicUsize,
@@ -433,6 +434,25 @@ pub fn serve_with(
     limits: McpLimits,
     tx: mpsc::Sender<McpCall>,
 ) -> io::Result<McpHandle> {
+    start(cfg, limits, tx, false)
+}
+
+/// The same for a server with no editor window: it lists only the tools that run without one and
+/// says so in its instructions.
+pub fn serve_headless(
+    cfg: McpConfig,
+    limits: McpLimits,
+    tx: mpsc::Sender<McpCall>,
+) -> io::Result<McpHandle> {
+    start(cfg, limits, tx, true)
+}
+
+fn start(
+    cfg: McpConfig,
+    limits: McpLimits,
+    tx: mpsc::Sender<McpCall>,
+    headless: bool,
+) -> io::Result<McpHandle> {
     let (listeners, port) = bind_loopback(cfg.port)?;
     for l in &listeners {
         l.set_nonblocking(true)?;
@@ -449,6 +469,7 @@ pub fn serve_with(
             at: Instant::now(),
         }),
         limits,
+        headless,
         stop: AtomicBool::new(false),
         conns: AtomicUsize::new(0),
         in_flight: AtomicUsize::new(0),

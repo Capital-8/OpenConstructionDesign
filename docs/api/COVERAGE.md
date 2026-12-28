@@ -19,7 +19,7 @@ Every interactive command is one row below, with one of these kinds.
 
 | Command | Kind | API tool or model call | Note |
 |---|---|---|---|
-| `ai.apply` | api | `ops_propose` | applies AI draft as one undo step |
+| `ai.apply` | session |  | applies AI draft as one undo step |
 | `ai.ask` | session |  | sends prompt to AI chat |
 | `ai.audit` | dialog |  | opens AI audit window |
 | `ai.cancel` | session |  | cancels running AI request |

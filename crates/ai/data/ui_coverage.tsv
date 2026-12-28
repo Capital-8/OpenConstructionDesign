@@ -1,6 +1,6 @@
 # UI command -> API tool or why it is UI-only. Columns: command, kind, tool or model call, note.
 # kind: api | view | nav | dialog | select | file | session | clipboard | attest | gap (edits the model, no API form yet).
-ai.apply	api	ops_propose	applies AI draft as one undo step
+ai.apply	session	-	applies AI draft as one undo step
 ai.ask	session	-	sends prompt to AI chat
 ai.audit	dialog	-	opens AI audit window
 ai.cancel	session	-	cancels running AI request

@@ -27,13 +27,13 @@ edges have no tolerance of their own. There is no global epsilon.
 |---|---|---|---|
 | `Tol::default().length` | 1e-6 m | `math.rs:14` | Welding, side of a plane, closedness checks. |
 | `Tol::default().angle` | 1e-9 | `math.rs:14` | Parallel and coplanar tests on directions. |
-| Coplanar normals | `dot > 1 - 1e-9` | `csg.rs:303`, `csg.rs:588` | Faces with the same tag count as one flat face. |
-| Weld floor | `max(tol, 1e-12)` | `csg.rs:352`, `:458`, `:495`, `:606` | The welder never uses a smaller cell. |
-| Empty volume | 1e-9 m3 | `csg_check.rs:84` | A result below this is "empty" (slivers of touching faces). |
+| Coplanar normals | `dot > 1 - 1e-9` | `csg.rs:315`, `csg.rs:610` | Faces with the same tag count as one flat face. |
+| Weld floor | `max(tol, 1e-12)` | `csg.rs:374`, `:480`, `:517`, `:628` | The welder never uses a smaller cell. |
+| Empty volume | 1e-9 m3 | `csg_check.rs:111` | A result below this is "empty" (slivers of touching faces). |
 | Predicate range | `1e-150 ..= 1e150` | `predicates.rs:23` | Coordinates outside this range are not valid for exact predicates. |
 | Repair passes | 50 | `mesh_repair.rs:21` | Upper bound of mesh repair iterations. |
-| Mesh path switch | 4096 face pairs | `csg2.rs:39` | Product of the face counts of both operands (section 3). |
-| Whole millimetre key | 1e-3 m | `math.rs:34`, `:39` | `snap_mm` and `to_mm`: exact integer keys for shared coordinates. |
+| Mesh path switch | 4096 face pairs | `csg2.rs:40` | Product of the face counts of both operands (section 3). |
+| Whole millimetre key | 1e-3 m | `math.rs:49`, `:54` | `snap_mm` and `to_mm`: exact integer keys for shared coordinates. |
 
 Rules:
 
@@ -52,10 +52,10 @@ Entry points: `csg_check::routed_boolean` (no checks), `checked_boolean` and
 
 - Faces are split by a BSP tree over face planes. The splitter is the plane with the fewest cuts.
 - The result is welded: close vertices merge, T-junctions are inserted, degenerate faces are
-  dropped (`csg.rs:339`).
+  dropped (`csg.rs:373`).
 - Work grows with the product of the face counts, and splits happen in f64.
 - If the weld counts an odd edge and the result does not validate while both operands do, the
-  mesh path is tried and its result is used when it validates (`csg.rs:308`).
+  mesh path is tried and its result is used when it validates (`csg.rs:336`).
 
 ### 3.2 Mesh path (`csg2.rs`)
 
@@ -73,8 +73,9 @@ Entry points: `csg_check::routed_boolean` (no checks), `checked_boolean` and
 ### 3.3 Routing
 
 `routed_boolean` takes the mesh path when `faces_a * faces_b >= 4096` (`csg2::prefers_mesh`).
-Smaller pairs use the BSP path. When the mesh path refuses a pair, the BSP path runs and the
-refusal is returned as a `Loss` note with the reason, never silently. A stop request (see
+Smaller pairs use the BSP path. When the mesh path refuses a pair, or its result is not closed
+or has a volume outside the bounds of the operation, the BSP path runs and the reason is
+returned as a `Loss` note, never silently. A stop request (see
 section 9) ends the call without a fallback and returns an empty body.
 
 ### 3.4 Checked booleans (`csg_check.rs`)
@@ -156,15 +157,15 @@ For booleans on closed solids A and B (checked by `crates/geom/tests/bool_props.
   manifold, and `checked_boolean` refuses it as `InvalidResult`.
 - The mesh path refuses an operand that intersects itself.
 - The mesh path is exact on the numbers it gets, so two bodies that were turned by one rotation
-  and now touch only up to rounding show real slivers. It then answers `OpenResult` (case 42 of
-  `bool_props.rs`) or, in the worst case, returns a body with open edges and a wrong volume
-  (cases 1780 and 2019, seed `0xB001EA11`). `routed_boolean` passes the second form
-  on; `checked_boolean` catches it and answers `InvalidResult`. Both are kept as ignored tests in `crates/geom/tests/bool_props.rs`.
-- Fillets and chamfers in the feature tree are segmented, not exact (`feature/ops.rs:126`).
+  and now touch only up to rounding show real slivers. It then answers `OpenResult` (cases 42 and
+  1780, seed `0xB001EA11`, kept as ignored tests in `crates/geom/tests/bool_props.rs`), and
+  `routed_boolean` falls back to the BSP path with a `Loss` note.
+- Fillets and chamfers in the feature tree are segmented, not exact (`feature/ops.rs:121`, `:149`).
 - The B-rep holds extrusions only. NURBS faces have no booleans.
 - Hidden lines for meshes are approximate, and are skipped above 20000 triangles
-  (`crates/model/src/mesh_edit.rs:31`).
-- Import booleans are partial: only union (as a merge) and half-space differences are done
-  (`crates/io/src/ifc/import/tess.rs:2392`).
+  (`crates/model/src/mesh_edit.rs:32`).
+- Import booleans are partial: a union is a plain merge, a difference by a half-space or a solid
+  is cut (a failed cut keeps the body whole and is reported), an intersection is not cut
+  (`crates/io/src/ifc/import/tess.rs:2900`).
 - Coordinates far from the origin lose precision in f64 sections and in the f32 render path.
   Tests with geo-referenced models are still to be added.
