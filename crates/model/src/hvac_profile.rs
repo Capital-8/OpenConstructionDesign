@@ -318,6 +318,8 @@ fn file_values(p: &Profile, f: &'static Field) -> Vec<HvacValue> {
 enum Pack {
     None,
     Closed(HvacSource),
+    /// The pack marks the key `na`: no parent's number may stand in for it.
+    Withheld,
     Value(Box<HvacValue>),
 }
 
@@ -325,6 +327,9 @@ enum Pack {
 fn pack_value(id: &str, f: &'static Field) -> Pack {
     let Some(key) = pack_key(f.key) else { return Pack::None };
     let Some(p) = pack(id) else { return Pack::None };
+    if p.na.contains_key(key) {
+        return Pack::Withheld;
+    }
     let Some(d) = p.dim(key).filter(|d| d.pack == id) else { return Pack::None };
     let Some(v) = d.value.as_f64() else { return Pack::None };
     let src = p.source(&d.source);
@@ -379,6 +384,10 @@ pub fn shipped(country: &str, f: &'static Field) -> HvacField {
             }
             Pack::Closed(s) => {
                 out.links.insert(0, s);
+                out.rule_not_shipped = true;
+                return out;
+            }
+            Pack::Withheld => {
                 out.rule_not_shipped = true;
                 return out;
             }

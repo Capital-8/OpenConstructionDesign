@@ -91,55 +91,35 @@
   },
   {
    "key": "climate.heating_design_temp",
-   "value": -14.0,
+   "na": true,
+   "value": null,
    "unit": "C",
-   "source": "din-ts12831-1",
-   "clause": "national supplement, table of standard outdoor temperatures, Berlin",
-   "url": "https://www.dinmedia.de/",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: paid standard, not read; value from secondary summaries for Berlin; the project location overrides it"
+   "note": "No number is shipped: none read in a free official source. The user enters their own."
   },
   {
    "key": "climate.cooling_design_temp",
-   "value": 32.0,
+   "na": true,
+   "value": null,
    "unit": "C",
-   "source": "din4710",
-   "clause": "summer design dry bulb, typical German site",
-   "url": "https://www.dinmedia.de/",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: paid standard, not read; representative summer design value from secondary summaries"
+   "note": "No number is shipped: none read in a free official source. The user enters their own."
   },
   {
    "key": "ventilation.oa_per_person",
-   "value": 25.2,
+   "na": true,
+   "value": null,
    "unit": "m3/h",
-   "source": "din-en16798-1",
-   "clause": "annex B, category II, rate for occupants",
-   "orig": {
-    "value": 7,
-    "unit": "l/s"
-   },
-   "url": "https://www.dinmedia.de/",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: paid standard, not read; secondary summaries agree on 7 l/s per person for category II"
+   "note": "No number is shipped: none read in a free official source. The user enters their own."
   },
   {
    "key": "ventilation.oa_per_area",
-   "value": 2.52,
+   "na": true,
+   "value": null,
    "unit": "m3/h m2",
-   "source": "din-en16798-1",
-   "clause": "annex B, category II, low-polluting building",
-   "orig": {
-    "value": 0.7,
-    "unit": "l/s m2"
-   },
-   "url": "https://www.dinmedia.de/",
-   "accessed": "2026-11-15",
    "verified": false,
-   "note": "unverifiable_free: searched 2026-11-15: paid standard, not read; secondary summaries agree on 0.7 l/s per m2 for a low-polluting building"
+   "note": "No number is shipped: none read in a free official source. The user enters their own."
   },
   {
    "key": "egress.occupant_area.assembly",
@@ -372,12 +352,11 @@
   },
   {
    "key": "door.height_min",
-   "value": 2.05,
+   "na": true,
+   "value": null,
    "unit": "m",
-   "source": "din18040-2",
-   "clause": "doors: clear height 2.05 m",
    "verified": false,
-   "note": "clause from the public summaries; DIN text is paywalled, not re-read"
+   "note": "No number is shipped: none read in a free official source. The user enters their own."
   },
   {
    "key": "door.threshold_max",

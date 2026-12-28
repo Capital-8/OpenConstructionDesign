@@ -10,14 +10,6 @@
    "url": "https://bauministerkonferenz.de/Dokumente/42323530.pdf"
   },
   {
-   "id": "din18040-2",
-   "title": "DIN 18040-2 Accessible building, dwellings",
-   "licence": "copyright-numbers-only",
-   "verified": null,
-   "publisher": "DIN",
-   "edition": "2011"
-  },
-  {
    "id": "asr-a1.2",
    "title": "Workplace rule ASR A1.2 Room dimensions and movement areas",
    "licence": "public-law",
@@ -43,30 +35,6 @@
    "publisher": "BAuA",
    "url": "https://www.baua.de/DE/Angebote/Regelwerk/ASR/pdf/ASR-A2-3.pdf?__blob=publicationFile",
    "edition": "2024"
-  },
-  {
-   "id": "din-ts12831-1",
-   "title": "DIN/TS 12831-1 Heating load, national supplement with standard outdoor temperatures",
-   "publisher": "DIN",
-   "edition": "2020",
-   "licence": "copyright-numbers-only",
-   "verified": null
-  },
-  {
-   "id": "din4710",
-   "title": "DIN 4710 Statistics of meteorological data for HVAC design",
-   "publisher": "DIN",
-   "edition": "2003",
-   "licence": "copyright-numbers-only",
-   "verified": null
-  },
-  {
-   "id": "din-en16798-1",
-   "title": "DIN EN 16798-1 Energy performance of buildings, indoor environmental input parameters",
-   "publisher": "DIN",
-   "edition": "2022",
-   "licence": "copyright-numbers-only",
-   "verified": null
   },
   {
    "id": "mvstaettvo",
