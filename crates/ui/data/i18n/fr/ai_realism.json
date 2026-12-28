@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Boulon {0} : le trou fait {1} mm pour un boulon de {2} mm. Le trou vaut le diamètre plus 0,5 à 3 mm.",
  "ai.realism.bolt_edge": "Le boulon {0} est à {1} mm du bord de la platine ; le minimum est {2} mm (1,2 diamètre de trou).",
  "ai.realism.bolt_pitch": "Le boulon {0} est à {1} mm du suivant ; l'entraxe minimal est {2} mm (2,2 diamètres de trou).",
+ "ai.realism.wall_undrilled": "Boulons ou ancrages dans {1} sans trou : {0}, jusqu'à {2} mm de profondeur. Percez un trou dans le mur pour chacun.",
  "ai.realism.cover": "L'armature {0} a un enrobage de {1} mm ; le minimum est {2} mm.",
  "ai.realism.stirrup": "Armature {0} : l'espacement des étriers de {1} mm est hors de la plage {2} à {3} mm.",
  "ai.realism.stair_riser": "Escalier {0} : la contremarche de {1} mm est hors de la plage {2} à {3} mm.",

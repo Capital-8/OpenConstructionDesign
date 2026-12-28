@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "螺栓 {0}：{2} mm 螺栓的孔径为 {1} mm。孔径应比螺栓直径大 0.5 至 3 mm。",
  "ai.realism.bolt_edge": "螺栓 {0} 距板边 {1} mm；最小值为 {2} mm（1.2 倍孔径）。",
  "ai.realism.bolt_pitch": "螺栓 {0} 与下一颗螺栓相距 {1} mm；最小间距为 {2} mm（2.2 倍孔径）。",
+ "ai.realism.wall_undrilled": "{1} 中没有开孔的螺栓或锚栓：{0} 个，最深 {2} mm。请在墙上为每个开孔。",
  "ai.realism.cover": "钢筋 {0} 的保护层为 {1} mm；最小值为 {2} mm。",
  "ai.realism.stirrup": "钢筋 {0}：箍筋间距 {1} mm 超出 {2} 至 {3} mm 的范围。",
  "ai.realism.stair_riser": "楼梯 {0}：踏步高 {1} mm 超出 {2} 至 {3} mm 的范围。",

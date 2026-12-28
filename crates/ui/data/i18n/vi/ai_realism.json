@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Bu lông {0}: lỗ dài {1} mm cho bu lông {2} mm. Lỗ bằng đường kính cộng thêm 0,5 đến 3 mm.",
  "ai.realism.bolt_edge": "Bu lông {0} cách mép bản {1} mm; tối thiểu là {2} mm (1,2 lần đường kính lỗ).",
  "ai.realism.bolt_pitch": "Bu lông {0} cách bu lông kế tiếp {1} mm; bước tối thiểu là {2} mm (2,2 lần đường kính lỗ).",
+ "ai.realism.wall_undrilled": "Bu lông hoặc neo trong {1} không có lỗ: {0}, sâu đến {2} mm. Hãy tạo lỗ trên tường cho từng cái.",
  "ai.realism.cover": "Thép {0} có lớp bê tông bảo vệ {1} mm; tối thiểu là {2} mm.",
  "ai.realism.stirrup": "Thép {0}: khoảng cách đai {1} mm nằm ngoài khoảng {2} đến {3} mm.",
  "ai.realism.stair_riser": "Cầu thang {0}: chiều cao bậc {1} mm nằm ngoài khoảng {2} đến {3} mm.",

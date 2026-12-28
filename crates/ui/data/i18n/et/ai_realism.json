@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Poldi {0} auk on {1} mm {2} mm polti jaoks. Auk on läbimõõt pluss 0,5 kuni 3 mm.",
  "ai.realism.bolt_edge": "Poldi {0} kaugus plaadi servast on {1} mm; miinimum on {2} mm (1,2 augu läbimõõtu).",
  "ai.realism.bolt_pitch": "Poldi {0} kaugus järgmisest poldist on {1} mm; miinimumsamm on {2} mm (2,2 augu läbimõõtu).",
+ "ai.realism.wall_undrilled": "Poldid või ankrud elemendis {1} ilma avata: {0}, sügavus kuni {2} mm. Tee seina igaühe jaoks auk.",
  "ai.realism.cover": "Armatuuri {0} kattekiht on {1} mm; miinimum on {2} mm.",
  "ai.realism.stirrup": "Armatuur {0}: vaheraudade samm {1} mm on väljaspool vahemikku {2} kuni {3} mm.",
  "ai.realism.stair_riser": "Trepp {0}: astme tõus {1} mm on väljaspool vahemikku {2} kuni {3} mm.",

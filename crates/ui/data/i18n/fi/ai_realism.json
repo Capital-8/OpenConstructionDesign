@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Pultti {0}: reikä on {1} mm {2} mm pultille. Reikä on halkaisija plus 0,5–3 mm.",
  "ai.realism.bolt_edge": "Pultti {0} on {1} mm päässä levyn reunasta; vähimmäisetäisyys on {2} mm (1,2 reiän halkaisijaa).",
  "ai.realism.bolt_pitch": "Pultti {0} on {1} mm päässä seuraavasta pultista; vähimmäisjako on {2} mm (2,2 reiän halkaisijaa).",
+ "ai.realism.wall_undrilled": "Pultteja tai ankkureita kohteessa {1} ilman reikää: {0}, syvyys enintään {2} mm. Tee seinään reikä jokaiselle.",
  "ai.realism.cover": "Raudoitteen {0} betonipeite on {1} mm; vähimmäisarvo on {2} mm.",
  "ai.realism.stirrup": "Raudoite {0}: pystysidejaon {1} mm on alueen {2}–{3} mm ulkopuolella.",
  "ai.realism.stair_riser": "Porras {0}: nousu {1} mm on alueen {2}–{3} mm ulkopuolella.",

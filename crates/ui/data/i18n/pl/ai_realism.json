@@ -9,6 +9,7 @@
  "ai.realism.bolt_hole": "Śruba {0}: otwór ma {1} mm dla śruby {2} mm. Otwór to średnica plus 0,5 do 3 mm.",
  "ai.realism.bolt_edge": "Śruba {0} jest {1} mm od krawędzi blachy; minimum to {2} mm (1,2 średnicy otworu).",
  "ai.realism.bolt_pitch": "Śruba {0} jest {1} mm od następnej śruby; minimalny rozstaw to {2} mm (2,2 średnicy otworu).",
+ "ai.realism.wall_undrilled": "Śruby lub kotwy w {1} bez otworu: {0}, na głębokość do {2} mm. Wykonaj w ścianie otwór dla każdej z nich.",
  "ai.realism.cover": "Pręt {0} ma otulinę {1} mm; minimum to {2} mm.",
  "ai.realism.stirrup": "Pręt {0}: rozstaw strzemion {1} mm jest poza zakresem {2}–{3} mm.",
  "ai.realism.stair_riser": "Schody {0}: podstopnica {1} mm jest poza zakresem {2}–{3} mm.",
