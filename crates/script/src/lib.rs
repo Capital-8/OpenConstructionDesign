@@ -68,7 +68,23 @@ pub use units::{parse_angle, parse_len};
 
 /// Standard library version; stored with each recipe so a later build knows what ran.
 /// 2: blocks, `surf`, `audit`; solids carry a name with role and section.
-pub const STD_VERSION: u32 = 2;
+/// 3: the load check of the long-span blocks (torsion, wind on piers, footings, ramps).
+pub const STD_VERSION: u32 = 3;
+
+/// The recipe last ran with an earlier load check of a long-span block it calls: the sizes and
+/// the verdict it left may differ from those of today.
+pub fn older_check(script: &str, version: i64) -> bool {
+    version < 3
+        && script.lines().any(|l| {
+            let code = l.split("--").next().unwrap_or("");
+            ["bridge", "stadium_roof", "space_frame"].iter().any(|b| {
+                code.match_indices(b).any(|(i, _)| {
+                    let own = !code[..i].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '"' | '\''));
+                    own && code[i + b.len()..].trim_start().starts_with(['{', '('])
+                })
+            })
+        })
+}
 
 /// Hard ceiling of elements even with `allow_many`.
 pub const ELEMENTS_HARD: usize = 200_000;

@@ -29,5 +29,6 @@
  "origin.xlsx": "planilla XLSX",
  "origin.import_file": "importación desde {file}",
  "origin.rebuilt": "Una nueva ejecución de la receta lo reconstruye; edítalo a mano para conservarlo como está",
+ "origin.older_check": "Calculado con un método anterior. Ejecuta la receta de nuevo: las secciones y el resultado pueden cambiar.",
  "origin.ai_values": "Valores completados por IA: {n}, sin verificar: {open}"
 }

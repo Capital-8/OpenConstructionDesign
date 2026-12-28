@@ -40,6 +40,7 @@
  "origin.unknown": "nincs az előzményekben",
  "origin.held": "Kézzel szerkesztve: a recept újrafuttatása érintetlenül hagyja",
  "origin.rebuilt": "A recept újrafuttatása újraépíti; szerkessze kézzel, hogy változatlan maradjon",
+ "origin.older_check": "Régebbi módszerrel számítva. Futtassa újra a receptet: a keresztmetszetek és az eredmény változhatnak.",
  "origin.ai_values": "AI által kitöltött értékek: {n}, nem ellenőrzött: {open}",
  "value_source.badge": "src",
  "value_source.tip.title": "Az érték forrása",

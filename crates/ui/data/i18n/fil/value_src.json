@@ -40,6 +40,7 @@
  "origin.unknown": "wala sa history",
  "origin.held": "Na-edit nang mano-mano: iniiwan ito ng muling pagpapatakbo ng recipe",
  "origin.rebuilt": "Binubuo itong muli ng muling pagpapatakbo ng recipe; i-edit ito nang mano-mano para panatilihin",
+ "origin.older_check": "Kinalkula gamit ang mas lumang paraan. Patakbuhin muli ang recipe: maaaring magbago ang mga seksiyon at ang resulta.",
  "origin.ai_values": "Mga value na pinunan ng AI: {n}, hindi pa na-verify: {open}",
  "value_source.badge": "src",
  "value_source.tip.title": "Pinagmulan ng value",
