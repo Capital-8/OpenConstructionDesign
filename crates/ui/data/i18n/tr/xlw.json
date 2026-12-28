@@ -45,7 +45,7 @@
  "xlw.delete": "Sil",
  "xlw.summary": "eklendi {added}, değiştirildi {changed}, silindi {deleted}",
  "xlw.summary_params": ", yeni parametreler {n}",
- "xlw.file_imperial": "Model (imperial).xlsx",
+ "xlw.file_imperial": "Model (imperial birimler).xlsx",
  "xlw.file_metric": "Model.xlsx",
  "xlw.pl_errors": {
   "one": "hata",

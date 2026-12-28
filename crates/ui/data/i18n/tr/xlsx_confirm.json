@@ -5,7 +5,7 @@
  "xlsx_confirm.tag_accepted": "eşleşme kabul edildi",
  "xlsx_confirm.tag_rejected": "yeni oluşturur",
  "xlsx_confirm.kind_room": "oda",
- "xlsx_confirm.kind_curtain_wall": "cephe perdesi",
+ "xlsx_confirm.kind_curtain_wall": "giydirme cephe",
  "xlsx_confirm.row_line": "{kind} #{id}, anahtar \"{key}\"",
  "xlsx_confirm.accept": "Kabul et",
  "xlsx_confirm.accept_tip": "Bu satırı eşleşen elemana uygula (diğerleriyle birlikte tek geri alma adımı)",
