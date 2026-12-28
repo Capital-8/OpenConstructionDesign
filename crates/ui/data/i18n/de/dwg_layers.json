@@ -27,5 +27,12 @@
  "dwg_layers.part.levels": "Höhenkoten",
  "dwg_layers.part.schedules": "Listen",
  "dwg_layers.part.detail": "Details und Farbflächen",
- "dwg_layers.part.notes": "Notizen"
+ "dwg_layers.part.notes": "Notizen",
+ "dwg_layers.note_colors": "Graue Flächen übernehmen die Layerfarbe ebenfalls. In einer Ansicht eingefärbte Linien und Flächen behalten ihre Farbe.",
+ "dwg_layers.unreadable": "Die Layertabelle dieses Projekts ist nicht lesbar, daher wurden die Standardlayer verwendet. Zum Ersetzen Blattsätze, DWG-Layer öffnen und Speichern drücken.",
+ "dwg_layers.err.size": "Die Layerdatei ist größer als {max} KB",
+ "dwg_layers.err.format": "Das ist keine Layerdatei",
+ "dwg_layers.err.version": "Dieses Programm liest Version {version} der Layerdatei nicht",
+ "dwg_layers.err.part": "Zeile {row}: Es gibt keinen Zeichnungsteil {part}",
+ "dwg_layers.err.value": "{part}: Name, Farbe oder Stärke ist nicht lesbar"
 }

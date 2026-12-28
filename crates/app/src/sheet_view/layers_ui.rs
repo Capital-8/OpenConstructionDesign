@@ -5,7 +5,7 @@
 
 use super::*;
 use crate::ui_kit::GridExt as _;
-use ddc_io::sheets::{LayerIssue, LayerTable, LAYERS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
+use ddc_io::sheets::{LayerFileError, LayerIssue, LayerTable, LAYERS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 use ddc_ui::widgets;
 
 const NAME_W: f32 = 160.0;
@@ -18,10 +18,10 @@ pub struct LayersWin {
 }
 
 impl LayersWin {
-    pub fn new(ed: &Editor) -> Self {
+    pub fn new(ed: &Editor, ru: bool) -> Self {
         let (table, err) = match io::dwg_layers(&ed.model) {
             Ok(t) => (t.unwrap_or_default(), String::new()),
-            Err(e) => (LayerTable::default(), e.0),
+            Err(e) => (LayerTable::default(), file_error_text(ru, &e)),
         };
         Self { table, err }
     }
@@ -37,6 +37,18 @@ pub fn issue_text(ru: bool, i: &LayerIssue) -> String {
         LayerIssue::Name(_) => msg(ru, "dwg_layers.err.name", &[("part", &at), ("max", &LAYER_NAME_MAX.to_string())]),
         LayerIssue::Weight(_) => msg(ru, "dwg_layers.err.weight", &[("part", &at), ("max", &LAYER_WEIGHT_MAX.to_string())]),
         LayerIssue::Same(_, o) => msg(ru, "dwg_layers.err.same", &[("part", &at), ("other", &part(ru, *o))]),
+    }
+}
+
+pub fn file_error_text(ru: bool, e: &LayerFileError) -> String {
+    match e {
+        LayerFileError::Size => msg(ru, "dwg_layers.err.size", &[("max", &(LAYER_FILE_MAX / 1024).to_string())]),
+        LayerFileError::Format => msg(ru, "dwg_layers.err.format", &[]),
+        LayerFileError::Version(v) => msg(ru, "dwg_layers.err.version", &[("version", v)]),
+        LayerFileError::Part(row, name) => msg(ru, "dwg_layers.err.part", &[("row", &row.to_string()), ("part", name)]),
+        LayerFileError::Value(k) => msg(ru, "dwg_layers.err.value", &[("part", &part(ru, *k))]),
+        LayerFileError::Row(i) => issue_text(ru, i),
+        LayerFileError::Project(e) => e.clone(),
     }
 }
 
@@ -60,16 +72,16 @@ fn export(app: &mut EditorApp, ru: bool, text: String) {
 }
 
 /// Reads a layer file into the open window; the project changes with Save only.
-fn import(app: &mut EditorApp) {
+fn import(app: &mut EditorApp, ru: bool) {
     crate::file_pick::Dlg::new().add_filter("JSON", &["json"]).pick_file_then(app, move |app, path| {
         let Some(p) = path else { return };
         let shown = p.display().to_string();
         let small = ddc_model::fs::metadata(&p).map(|m| m.len() <= LAYER_FILE_MAX as u64);
         let text = match small {
-            Ok(false) => Err(format!("> {LAYER_FILE_MAX} B")),
+            Ok(false) => Err(file_error_text(ru, &LayerFileError::Size)),
             _ => ddc_model::fs::read_to_string(&p).map_err(|e| e.to_string()),
         };
-        match text.and_then(|t| LayerTable::from_text(&t).map_err(|e| e.0)) {
+        match text.and_then(|t| LayerTable::from_text(&t).map_err(|e| file_error_text(ru, &e))) {
             Ok(table) => with(|s| s.layers = Some(LayersWin { table, err: String::new() })),
             Err(e) => app.sh.toasts.push(Level::Error, format!("{shown}: {e}"), None),
         }
@@ -125,7 +137,9 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, w: &mut
     let title = msg(ru, "dwg_layers.title", &[]);
     kit::Dialog::new("dwg_layers", title, kit::DialogSize::Wide).open(&mut open).show(ctx, |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
-        ui.label(RichText::new(msg(ru, "dwg_layers.note", &[])).color(th.sem().text_secondary));
+        for k in ["dwg_layers.note", "dwg_layers.note_colors"] {
+            ui.label(RichText::new(msg(ru, k, &[])).color(th.sem().text_secondary));
+        }
         ui.add_space(space::SM);
         let bad: Vec<usize> = w.table.issues().iter().map(LayerIssue::row).collect();
         egui::ScrollArea::both().id_salt("dwg_layers.table").max_height(TABLE_MAX_H).show(ui, |ui| table_ui(ui, &th, ru, &mut w.table, &bad));
@@ -162,7 +176,7 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, w: &mut
         export(app, ru, w.table.to_text());
     }
     if read {
-        import(app);
+        import(app, ru);
         // a picker that answers at once has put the new table in place already
         if let Some(new) = with(|s| s.layers.take()) {
             *w = new;

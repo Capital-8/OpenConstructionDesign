@@ -1071,3 +1071,33 @@ fn a_layer_table_lives_in_the_project_and_refuses_faults() {
         assert!(LayerTable::from_text(text).is_err(), "{text}");
     }
 }
+
+#[test]
+fn a_layer_colour_reaches_grey_fills_and_spares_coloured_ones() {
+    let ring = vec![vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]];
+    let fill = |rgb| super::solid_hatch(&ring, rgb, LAYERS[HATCH], &|p| p);
+    let mut doc = a3_gost(&plan()).to_dxf();
+    doc.entities = vec![fill([128; 3]), fill([200, 30, 30])];
+    let mut t = LayerTable::default();
+    t.rows[HATCH].color = 3;
+    t.apply(&mut doc);
+    let own = |e: &crate::dxf::Entity| matches!(e, crate::dxf::Entity::Unknown(r) if r.iter().any(|p| p.code == 420));
+    assert_eq!(doc.entities.iter().map(own).collect::<Vec<_>>(), [false, true]);
+}
+
+#[test]
+fn an_unreadable_layer_table_does_not_stop_the_dwg() {
+    let mut m = plan_model().1;
+    let id = m.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let sheets = vec![(id, m.sheet(id).unwrap())];
+    let plain = model_to_dwg(&m, sheets.clone()).unwrap();
+    let newer = LayerTable::default().to_text().replace("\"version\": 1", "\"version\": 9");
+    m.set_prop("dwg_layers", 0, "table", Some((rusqlite::types::Value::Text(newer), ""))).unwrap();
+    assert_eq!(dwg_layers(&m), Err(LayerFileError::Version("9".into())));
+    let f = model_to_dwg(&m, sheets).unwrap();
+    assert_eq!(f.bytes, plain.bytes, "the program's own layers");
+    assert!(f.notes[0].contains("DWG layers") && f.notes[0].contains("Save"), "{:?}", f.notes);
+    // the way out the note names
+    save_dwg_layers(&mut m, &LayerTable::default()).unwrap();
+    assert_eq!(dwg_layers(&m), Ok(None));
+}
