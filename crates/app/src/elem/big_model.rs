@@ -360,12 +360,18 @@ fn paths_count() {
         }
         let mut note = |name: &str| {
             let w = ddc_model::sql_count::take();
+            for (c, sql) in ddc_model::sql_count::take_top(12) {
+                if n > 1000 && c > 20 {
+                    table += &format!("TOP {name}: {c} x {}\n", sql.split_whitespace().collect::<Vec<_>>().join(" "));
+                }
+            }
             table += &format!("COUNT n={n} {name}: queries {} rows {} steps {}\n", w.statements, w.rows, w.steps);
         };
         let frames = |b: &mut Bench| (0..10).for_each(|_| {
             b.frame();
         });
         ddc_model::sql_count::take();
+        ddc_model::sql_count::take_top(0);
         b.a.ed.replace_model(m).unwrap();
         frames(&mut b);
         note("open");

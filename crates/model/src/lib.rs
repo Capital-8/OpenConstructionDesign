@@ -102,7 +102,24 @@ pub mod sql_count {
 
     /// The step counter of a cached statement runs on over its runs, so a run is its end less its
     /// start. A trigger reports itself as a comment inside the run of its statement.
+    thread_local! {
+        static TEXTS: std::cell::RefCell<std::collections::HashMap<String, i64>> = Default::default();
+    }
+
+    /// Probe: the statements run most since the last call.
+    pub fn take_top(n: usize) -> Vec<(i64, String)> {
+        let mut v: Vec<(i64, String)> = TEXTS.with(|t| t.take()).into_iter().map(|(s, c)| (c, s)).collect();
+        v.sort_by(|a, b| b.cmp(a));
+        v.truncate(n);
+        v
+    }
+
     pub(crate) fn on_trace(e: TraceEvent<'_>) {
+        if let TraceEvent::Stmt(_, sql) = &e {
+            if !sql.starts_with("--") {
+                TEXTS.with(|t| *t.borrow_mut().entry(sql.chars().take(140).collect()).or_default() += 1);
+            }
+        }
         match e {
             TraceEvent::Stmt(s, sql) if !sql.starts_with("--") => add(|w| {
                 w.statements += 1;
