@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Posición en el muro",
+ "opening_reveal.from": "Medido desde",
+ "opening_reveal.axis": "Eje del muro",
+ "opening_reveal.outer": "Cara exterior",
+ "opening_reveal.inner": "Cara interior",
+ "opening_reveal.layer": "Lado exterior de la capa {n}: {name}",
+ "opening_reveal.offset": "Desplazamiento hacia dentro",
+ "opening_reveal.over": "Muro sobre el marco",
+ "opening_reveal.left": "Izquierda, visto desde fuera",
+ "opening_reveal.right": "Derecha, visto desde fuera",
+ "opening_reveal.why.wall": "Hueco rectangular: el muro es curvo, inclinado o apilado",
+ "opening_reveal.why.family": "Hueco rectangular: la familia no indica el fondo del marco o corta una forma propia",
+ "opening_reveal.why.joint": "Hueco rectangular: un extremo, esquina o encuentro del muro está demasiado cerca",
+ "opening_reveal.why.edge": "Hueco rectangular: el borde del muro u otro hueco está demasiado cerca",
+ "opening_reveal.why.size": "Hueco rectangular: los solapes no dejan nada abierto"
+}

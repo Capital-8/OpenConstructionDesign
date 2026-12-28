@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Placering i väggen",
+ "opening_reveal.from": "Mätt från",
+ "opening_reveal.axis": "Väggaxel",
+ "opening_reveal.outer": "Utsida",
+ "opening_reveal.inner": "Insida",
+ "opening_reveal.layer": "Utsidan av skikt {n}: {name}",
+ "opening_reveal.offset": "Förskjutning inåt",
+ "opening_reveal.over": "Vägg över karmen",
+ "opening_reveal.left": "Vänster, sett utifrån",
+ "opening_reveal.right": "Höger, sett utifrån",
+ "opening_reveal.why.wall": "Rektangulärt hål: väggen är böjd, lutande eller staplad",
+ "opening_reveal.why.family": "Rektangulärt hål: familjen anger inget karmdjup eller skär en egen form",
+ "opening_reveal.why.joint": "Rektangulärt hål: en väggände, ett hörn eller en anslutning är för nära",
+ "opening_reveal.why.edge": "Rektangulärt hål: väggkanten eller en annan öppning är för nära",
+ "opening_reveal.why.size": "Rektangulärt hål: överlappen lämnar inget öppet"
+}

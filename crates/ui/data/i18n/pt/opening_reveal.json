@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Posição na parede",
+ "opening_reveal.from": "Medido a partir de",
+ "opening_reveal.axis": "Eixo da parede",
+ "opening_reveal.outer": "Face exterior",
+ "opening_reveal.inner": "Face interior",
+ "opening_reveal.layer": "Lado exterior da camada {n}: {name}",
+ "opening_reveal.offset": "Deslocamento para dentro",
+ "opening_reveal.over": "Parede sobre o aro",
+ "opening_reveal.left": "Esquerda, vista de fora",
+ "opening_reveal.right": "Direita, vista de fora",
+ "opening_reveal.why.wall": "Vão retangular: a parede é curva, inclinada ou empilhada",
+ "opening_reveal.why.family": "Vão retangular: a família não indica a profundidade do aro ou corta uma forma própria",
+ "opening_reveal.why.joint": "Vão retangular: uma extremidade, canto ou junção da parede está demasiado perto",
+ "opening_reveal.why.edge": "Vão retangular: o limite da parede ou outro vão está demasiado perto",
+ "opening_reveal.why.size": "Vão retangular: as sobreposições não deixam nada aberto"
+}
