@@ -9,10 +9,13 @@
 
 mod client;
 mod context;
+mod effect;
+mod element;
 mod error;
 mod impact;
 mod keeper;
 mod linkfile;
+mod loose;
 #[cfg(feature = "mock-erp")]
 pub mod mock;
 mod secret;
@@ -21,12 +24,14 @@ mod token;
 
 pub use client::{Client, ClientInfo, Exchanged, RevisionView, API, LINK_VERSIONS};
 pub use context::{AiProfile, Context, LatestRevision, Lock, Permissions, Project};
+pub use effect::{ActivityChange, ProcurementImpact, ScheduleImpact, ScheduleTotals, TakeoffChange, TakeoffTotals, Unrated};
+pub use element::{ElementContext, Entry, LineRow, LinesBook, Quantity, Work, CONTEXT_MAX};
 pub use error::LinkError;
 pub use impact::{Impact, ImpactElements, ImpactRow, ImpactTotals};
 pub use keeper::{Keeper, LockState, HEARTBEAT};
 pub use linkfile::{Action, ErpUrl, LinkFile};
 pub use secret::Secret;
-pub use status::{Activity, BuildState, ElementStatus, StatusBook, StatusPage, WorkStatus, STATUS_SCHEMA};
+pub use status::{page_url, Activity, BuildState, ElementStatus, StatusBook, StatusPage, WorkStatus, STATUS_SCHEMA};
 pub use token::{store_id, MemoryTokens, OsKeyring, TokenStore};
 
 use std::path::Path;
