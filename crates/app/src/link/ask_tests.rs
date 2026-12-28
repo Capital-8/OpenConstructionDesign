@@ -359,6 +359,64 @@ fn a_lost_answer_and_a_second_send_make_one_revision() {
     assert!(super::queue::list(&s.work).is_empty() && panel::message(&mut a).is_empty());
 }
 
+/// The ERP kept the revision, but a proxy answered with a page of its own.
+#[test]
+fn an_unclear_answer_and_a_second_send_make_one_revision() {
+    for status in [502, 201] {
+        let (erp, _d, mut a) = linked_app(&format!("proxy{status}"));
+        erp.state().proxy_reply = Some(status);
+        panel::send(&mut a);
+        wait(&mut a);
+        assert_eq!(erp.state().revisions.len(), 1, "the ERP has it");
+        panel::send(&mut a);
+        wait(&mut a);
+        assert_eq!(erp.state().revisions.len(), 1, "{status}: no second revision");
+        let s = a.erp.session.as_ref().unwrap();
+        assert_eq!(s.revision.as_ref().map(|r| r.number), Some(1), "{status}");
+        assert!(super::queue::list(&s.work).is_empty());
+    }
+}
+
+/// Another ERP refuses its own link: the key of the open project stays.
+#[test]
+fn a_refused_link_file_leaves_the_key_of_the_open_project() {
+    let (_first, mut a) = foldered("twokeys");
+    let store = a.erp.tokens.0.clone();
+    let mine = a.erp.session.as_ref().unwrap().linked.store_id();
+    let (other, d) = (MockErp::start(), folder("twokeys_b"));
+    other.state().refuse_tokens = true;
+    let f = link(&other, &d);
+    opened(&mut a, &f);
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert!(!panel::linked(&a));
+    let theirs = store_id(&ErpUrl::parse(&other.url).unwrap(), &other.project_id);
+    assert!(store.get(&theirs).unwrap().is_none(), "the refused key goes");
+    assert!(store.get(&mine).unwrap().is_some(), "the other one stays");
+}
+
+/// A 401 while reading revisions or work status, or to the heartbeat, ends the saved key too.
+#[test]
+fn a_key_refused_anywhere_leaves_the_key_store() {
+    for way in ["revisions", "status", "heartbeat"] {
+        let (erp, mut a) = foldered(&format!("refused_{way}"));
+        a.erp_revs.keys = Some(a.erp.tokens.0.clone());
+        let store = a.erp.tokens.0.clone();
+        let id = a.erp.session.as_ref().unwrap().linked.store_id();
+        erp.state().refuse_tokens = true;
+        match way {
+            "revisions" => crate::erp_revisions::ask(&mut a),
+            "status" => crate::erp_progress::ask(&mut a),
+            _ => a.erp.session.as_mut().unwrap().beat_every(Duration::from_millis(20)),
+        }
+        let end = Instant::now() + Duration::from_secs(30);
+        while store.get(&id).unwrap().is_some() {
+            assert!(Instant::now() < end, "{way}: the key stays");
+            reads(&mut a);
+        }
+    }
+}
+
 #[test]
 fn a_project_from_the_recent_list_ends_the_link() {
     left_by("recent", |a, d| {
@@ -595,6 +653,27 @@ fn the_saved_access_key_can_be_removed() {
     a.erp.tokens = panel::Tokens(Arc::new(stuck));
     panel::drop_key(&mut a);
     assert_eq!(panel::said(&a), Some(a.sh.cat.t("erp_tab.key.kept").as_str()));
+    let work = a.ed.project.path().unwrap().parent().unwrap().to_path_buf();
+    std::fs::write(work.join("link.json"), "{").unwrap();
+    panel::drop_key(&mut a);
+    assert!(panel::said(&a).unwrap().contains("link.json"), "{:?}", panel::said(&a));
+}
+
+/// Without its key the known project needs a new link file: Connect asks for one.
+#[test]
+fn connect_without_a_key_takes_a_new_link_file() {
+    let (erp, mut a) = foldered("nokey");
+    let d = folder("nokey_link");
+    panel::hang_up(&mut a);
+    wait(&mut a);
+    panel::drop_key(&mut a);
+    crate::file_pick::script_picks(vec![link(&erp, &d)]);
+    panel::connect_known(&mut a);
+    crate::file_pick::clear_script();
+    assert_eq!(ask::asked(&a), Some(erp.url.as_str()));
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    assert!(panel::linked(&a), "{:?}", panel::said(&a));
 }
 
 /// After a send the check compares with what was sent: nothing first, then the new walls.

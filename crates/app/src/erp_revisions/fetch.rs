@@ -134,6 +134,9 @@ pub struct Erp {
     client: Client,
     project: String,
     told: Arc<Progress>,
+    url: ErpUrl,
+    /// The last answer was 401.
+    refused: std::sync::atomic::AtomicBool,
 }
 
 impl Erp {
@@ -146,7 +149,21 @@ impl Erp {
             client: l.client,
             project: project.to_string(),
             told: Progress::new(),
+            url,
+            refused: Default::default(),
         }))
+    }
+
+    fn text(&self, e: LinkError) -> String {
+        let no = e == LinkError::Unauthorized;
+        self.refused.store(no, std::sync::atomic::Ordering::Relaxed);
+        e.to_string()
+    }
+
+    /// A key the ERP refused leaves `keys`. True: it was refused and is still there.
+    pub fn key_stays(&self, keys: &dyn TokenStore) -> bool {
+        self.refused.load(std::sync::atomic::Ordering::Relaxed)
+            && ddc_link::drop_refused(&LinkError::Unauthorized, &self.url, &self.project, keys)
     }
 
     /// Steps and counts go to `c`, and its Cancel stops the reading.
@@ -201,7 +218,7 @@ impl Source for Erp {
         let all = self
             .client
             .revisions_with(&self.project, &self.step(STAGES[1], 0.1, 1.0, false))
-            .map_err(|e| e.to_string())?;
+            .map_err(|e| self.text(e))?;
         all.into_iter().map(revision).collect()
     }
 
@@ -209,7 +226,7 @@ impl Source for Erp {
         match self.client.download_with(revision_id, "diff.json", &self.step(STAGES[2], 0.1, 0.7, true)) {
             Ok(b) => Ok(Some(b)),
             Err(LinkError::NotFound(_)) => Ok(None),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(self.text(e)),
         }
     }
 
@@ -218,7 +235,7 @@ impl Source for Erp {
         match self.client.impact(revision_id) {
             Ok(i) => Ok(Some(i)),
             Err(LinkError::NotFound(_)) => Ok(None),
-            Err(e) => Err(e.to_string()),
+            Err(e) => Err(self.text(e)),
         }
     }
 }

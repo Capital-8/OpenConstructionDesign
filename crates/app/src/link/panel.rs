@@ -156,6 +156,12 @@ pub struct State {
     erp_base: Option<String>,
     /// Work folder of the open model when it came from an ERP project and is not connected.
     offer: Option<PathBuf>,
+    /// The open file and its work folder, looked up once per file.
+    home: Option<(PathBuf, Option<PathBuf>)>,
+    /// Key-store id of the project the running or last request was for.
+    asked: Option<String>,
+    /// The heartbeat was refused, and the key of this session is dealt with.
+    beat_refused: bool,
     seen: Option<PathBuf>,
     /// `.ddclink` registration was requested for the current on-state of the link.
     assoc_done: bool,
@@ -234,6 +240,7 @@ pub fn take_links(a: &mut EditorApp, inputs: Vec<PathBuf>) -> Vec<PathBuf> {
 }
 
 fn spawn(a: &mut EditorApp, work: impl FnOnce(&Arc<Progress>) -> Done + Send + 'static) {
+    a.erp.asked = a.erp.session.as_ref().map(|s| s.linked.store_id());
     a.erp.job = Some(Job::spawn("erp.busy", move |c| {
         let d = work(c);
         if is_cancel(&d) {
@@ -348,7 +355,9 @@ fn start_open(a: &mut EditorApp, file: PathBuf, link: LinkFile) {
     disconnect(a);
     a.erp.erp_base = Some(link.erp.base.clone());
     let tokens = a.erp.tokens.clone();
+    let id = ddc_link::store_id(&link.erp, &link.project_id);
     connect(a, move |c| Done::Opened(erp::open_read_with(&file, &link, &*tokens.0, &base, c)));
+    a.erp.asked = Some(id);
 }
 
 fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String, open: Option<Bond>) {
@@ -361,7 +370,9 @@ fn start_resume(a: &mut EditorApp, at: ErpUrl, project: String, open: Option<Bon
     a.erp.resuming = open;
     a.erp.erp_base = Some(at.base.clone());
     let tokens = a.erp.tokens.clone();
+    let id = ddc_link::store_id(&at, &project);
     connect(a, move |c| Done::Resumed(erp::resume_at_with(&at, &project, &*tokens.0, &base, c)));
+    a.erp.asked = Some(id);
 }
 
 /// "Publish to ERP": saves the model (into the work folder when it has no file yet), then
@@ -667,14 +678,24 @@ pub(crate) fn headline(a: &EditorApp) -> Vec<String> {
 
 /// Work folder of the open model when it came from an ERP project.
 fn known_work(a: &EditorApp) -> Option<PathBuf> {
-    let work = || a.ed.project.path().filter(|_| a.prefs.erp_link).and_then(erp::work_of);
+    let work = || {
+        let p = a.ed.project.path().filter(|_| a.prefs.erp_link)?;
+        match &a.erp.home {
+            Some((of, w)) if of == p => w.clone(),
+            _ => erp::work_of(p),
+        }
+    };
     a.erp.offer.clone().or_else(work)
 }
 
 /// "Remove the access key": the ERP project then needs a new link file.
 pub(crate) fn drop_key(a: &mut EditorApp) {
     let Some(work) = known_work(a) else { return };
-    let gone = erp::work_link(&work).is_ok_and(|(erp, id)| a.erp.tokens.0.remove(&ddc_link::store_id(&erp, &id)).is_ok());
+    let id = match erp::work_link(&work) {
+        Ok((erp, id)) => ddc_link::store_id(&erp, &id),
+        Err(e) => return fail(a, &e),
+    };
+    let gone = a.erp.tokens.0.remove(&id).is_ok();
     let (level, key) = if gone { (Level::Success, "erp_tab.key.gone") } else { (Level::Error, "erp_tab.key.kept") };
     let t = a.sh.cat.t(key);
     say(a, level, t);
@@ -682,11 +703,7 @@ pub(crate) fn drop_key(a: &mut EditorApp) {
 
 /// A key the ERP refused is of no use: it leaves the key store, and a store that keeps it is named.
 fn drop_refused(a: &mut EditorApp) {
-    let id = match (&a.erp.session, known_work(a)) {
-        (Some(s), _) => Some(s.linked.store_id()),
-        (None, Some(w)) => erp::work_link(&w).ok().map(|(erp, id)| ddc_link::store_id(&erp, &id)),
-        _ => None,
-    };
+    let id = a.erp.asked.take();
     if id.is_some_and(|id| a.erp.tokens.0.remove(&id).is_err()) {
         let t = a.sh.cat.t("erp_tab.key.kept");
         if let Some((_, said)) = a.erp.status.as_mut() {
@@ -695,9 +712,30 @@ fn drop_refused(a: &mut EditorApp) {
     }
 }
 
-/// "Connect": the project this model came from, else a link file the person picks.
+/// The heartbeat got a 401: the key leaves the store as after any other refused request.
+fn watch_beat(a: &mut EditorApp) {
+    let Some(s) = &a.erp.session else {
+        a.erp.beat_refused = false;
+        return;
+    };
+    if s.lock() != LockView::Unauthorized {
+        a.erp.beat_refused = false;
+    } else if !std::mem::replace(&mut a.erp.beat_refused, true) {
+        a.erp.asked = Some(s.linked.store_id());
+        fail(a, &Fail::Link(LinkError::Unauthorized));
+    }
+}
+
+/// Whether the key of a work folder is still saved; a store that cannot tell is asked again later.
+fn has_key(a: &EditorApp, work: &Path) -> bool {
+    let Ok((erp, id)) = erp::work_link(work) else { return true };
+    !matches!(a.erp.tokens.0.get(&ddc_link::store_id(&erp, &id)), Ok(None))
+}
+
+/// "Connect": the project this model came from, else (or without its key) a link file the
+/// person picks.
 pub(crate) fn connect_known(a: &mut EditorApp) {
-    match known_work(a) {
+    match known_work(a).filter(|w| has_key(a, w)) {
         Some(w) => {
             crate::erp_panel::show(a);
             ask_resume(a, w);
@@ -769,6 +807,9 @@ fn leave(a: &mut EditorApp) {
 /// The open model changed: offer to reconnect when it belongs to an ERP project.
 fn watch_model(a: &mut EditorApp) {
     let now = a.ed.project.path().map(Path::to_path_buf);
+    if a.erp.home.as_ref().map(|h| &h.0) != now.as_ref() {
+        a.erp.home = now.clone().map(|p| (p.clone(), erp::work_of(&p)));
+    }
     if now == a.erp.seen {
         return;
     }
@@ -935,9 +976,7 @@ pub(crate) fn section(a: &mut EditorApp, ui: &mut egui::Ui) {
         check_status(a);
     }
     if k.connect {
-        if let Some(w) = known_work(a) {
-            ask_resume(a, w);
-        }
+        connect_known(a);
     }
     if k.cancel {
         cancel(a);
@@ -988,6 +1027,7 @@ pub(super) fn frame_work(a: &mut EditorApp, ctx: &egui::Context) {
     poll(a, ctx);
     settle(a);
     leave(a);
+    watch_beat(a);
     watch_model(a);
     tick_retry(a, ctx);
 }
