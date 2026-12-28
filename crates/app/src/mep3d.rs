@@ -268,6 +268,16 @@ impl Big {
     }
 
     /// Model change, level and elevation bits of the last scene.
+    /// Another project: every body, number and index of the old one, handed out to be freed by
+    /// the caller. Ids and the change head start again, so none of it may be read again.
+    pub(crate) fn release(&mut self) -> impl Send + 'static {
+        let mut old = std::mem::take(self);
+        (self.lang, self.plants_fine) = (old.lang, old.plants_fine);
+        std::mem::swap(&mut self.plan_builds, &mut old.plan_builds);
+        std::mem::swap(&mut self.storeys, &mut old.storeys);
+        (self.storeys.release(), old)
+    }
+
     pub(crate) fn built_at(&self) -> Option<(u64, i64, u64)> {
         Some((self.head?, self.key?.0, self.key?.1[2]))
     }
