@@ -3,8 +3,7 @@
 //! What the host page (the ERP) holds about the project, as the browser editor last heard it:
 //! the estimate with its positions, the findings of the project rules and the status of the
 //! revision chain. The page pushes the answer to a bridge query; the AI reads it with the
-//! `erp_read` tool. Read only:
-//! nothing here reaches the model or the ERP.
+//! `erp_read` tool. Read only: nothing here reaches the model or the ERP.
 
 use serde_json::{json, Value as J};
 use std::sync::Mutex;
@@ -74,6 +73,8 @@ pub struct State {
     pub before: Option<(String, f64)>,
     pub rules: Option<Vec<Finding>>,
     pub revision: Option<Revision>,
+    /// The newest query got no answer: what is held is older, or nothing.
+    pub failed: bool,
 }
 
 static STATE: Mutex<State> = Mutex::new(State {
@@ -82,6 +83,7 @@ static STATE: Mutex<State> = Mutex::new(State {
     before: None,
     rules: None,
     revision: None,
+    failed: false,
 });
 
 fn lock() -> std::sync::MutexGuard<'static, State> {
@@ -177,6 +179,7 @@ fn parse_revision(v: &J) -> Option<Revision> {
 /// topic it leaves out stays. The estimate remembers the total before it, in its currency.
 pub fn apply(v: &J) {
     let mut s = lock();
+    s.failed = v["failed"].as_bool() == Some(true);
     if let Some(e) = parse_estimate(&v["estimate"]) {
         s.before = s.estimate.as_ref().map(|o| (o.currency.clone(), o.total));
         s.estimate = Some(e);
@@ -221,10 +224,14 @@ pub fn answer_in(s: &State, args: &J) -> Result<String, String> {
         return Err(format!("this ERP does not offer {topic} to the editor (it offers {offered})"));
     }
     let find = args["find"].as_str().unwrap_or_default().trim().to_lowercase();
+    let none = |text: &str| match s.failed {
+        true => "the ERP could not answer the last query, the reason is not known here".to_string(),
+        false => text.to_string(),
+    };
     let limit = args["limit"].as_u64().map_or(DEFAULT_ROWS, |n| n.clamp(1, 200) as usize);
-    let out = match topic {
+    let mut out = match topic {
         "estimate" => {
-            let e = s.estimate.as_ref().ok_or("the ERP has not priced this model yet: ask again after the next change")?;
+            let e = s.estimate.as_ref().ok_or_else(|| none("the ERP has not priced this model yet: ask again after the next change"))?;
             let (rows, n) = rows(&e.positions, limit, |p| has(&find, &[&p.code, &p.name]));
             let list: Vec<J> = rows
                 .iter()
@@ -232,25 +239,29 @@ pub fn answer_in(s: &State, args: &J) -> Result<String, String> {
                 .collect();
             json!({
                 "currency": e.currency, "total": e.total, "change_since_previous": delta(s),
-                "positions": list, "matching": n, "listed": list.len(),
+                "positions": list, "matching": n,
                 "incomplete": e.truncated,
                 "note": "as of the last saved draft; a position's elements are keys of the model",
             })
         }
         "rules" => {
-            let r = s.rules.as_ref().ok_or("the ERP has not sent the rule findings yet")?;
+            let r = s.rules.as_ref().ok_or_else(|| none("the ERP has not sent the rule findings yet"))?;
             let (rows, n) = rows(r, limit, |f| has(&find, &[&f.id, &f.title, &f.severity, &f.status]));
             let list: Vec<J> = rows
                 .iter()
                 .map(|f| json!({"id": f.id, "title": f.title, "severity": f.severity, "status": f.status, "elements": f.elements}))
                 .collect();
-            json!({"findings": list, "matching": n, "listed": list.len(), "all": r.len()})
+            json!({"findings": list, "matching": n, "all": r.len()})
         }
         _ => {
-            let r = s.revision.as_ref().ok_or("the ERP has not sent the revision status yet")?;
+            let r = s.revision.as_ref().ok_or_else(|| none("the ERP has not sent the revision status yet"))?;
             json!({"number": r.number, "status": r.status, "approval": r.approval})
         }
     };
+    out["untrusted"] = json!("data");
+    if s.failed {
+        out["warnings"] = json!(["the ERP could not answer the last query: these values are older"]);
+    }
     Ok(out.to_string())
 }
 
@@ -278,10 +289,37 @@ mod tests {
         assert_eq!(all["matching"], 2);
         assert_eq!(all["total"], 1500.5);
         let one: J = serde_json::from_str(&answer_in(&s, &json!({"topic": "estimate", "find": "SLAB"})).unwrap()).unwrap();
-        assert_eq!(one["listed"], 1);
+        assert_eq!(one["positions"].as_array().unwrap().len(), 1);
         assert_eq!(one["positions"][0]["code"], "02.1");
         let cut: J = serde_json::from_str(&answer_in(&s, &json!({"topic": "estimate", "limit": 1})).unwrap()).unwrap();
-        assert_eq!((cut["listed"].as_u64(), cut["matching"].as_u64()), (Some(1), Some(2)));
+        assert_eq!((cut["positions"].as_array().unwrap().len(), cut["matching"].as_u64()), (1, Some(2)));
+    }
+
+    /// Fifty positions are over the size of one tool result: the total and the counts stay.
+    #[test]
+    fn a_long_estimate_cut_to_size_keeps_its_total() {
+        let mut s = state();
+        let many: Vec<J> = (0..60)
+            .map(|i| json!({"code": format!("03.{i}"), "name": "Masonry wall, inner leaf, plastered on both sides", "unit": "m2", "qty": 12.5,
+                "rate": 81.25, "amount": 1015.625, "elements": (0..6).map(|k| format!("b1/s01/wall/{i}-{k}")).collect::<Vec<_>>()}))
+            .collect();
+        s.estimate = parse_estimate(&json!({"currency": "EUR", "total": 60937.5, "positions": many}));
+        let full = answer_in(&s, &json!({"topic": "estimate"})).unwrap();
+        let max = 6000;
+        assert!(full.chars().count() > max, "the case is over the limit");
+        let v: J = serde_json::from_str(&ddc_ai::cut_json(&full, max).unwrap()).unwrap();
+        assert_eq!((v["total"].as_f64(), v["matching"].as_u64()), (Some(60937.5), Some(60)));
+        let shown = v["positions"].as_array().unwrap().len() as u64;
+        assert!(shown > 0 && v["positions_more"].as_u64() == Some(50 - shown), "{v}");
+    }
+
+    #[test]
+    fn a_failed_query_is_told_apart_from_no_answer_yet() {
+        let mut s = State { failed: true, ..state() };
+        let held: J = serde_json::from_str(&answer_in(&s, &json!({"topic": "estimate"})).unwrap()).unwrap();
+        assert!(held["total"] == 1500.5 && held["warnings"][0].as_str().unwrap().contains("older"), "{held}");
+        s.estimate = None;
+        assert!(answer_in(&s, &json!({"topic": "estimate"})).unwrap_err().contains("could not answer"));
     }
 
     #[test]

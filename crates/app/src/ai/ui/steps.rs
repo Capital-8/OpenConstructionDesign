@@ -1204,7 +1204,7 @@ mod tests {
         let names: Vec<&str> = ddc_ai::catalog::catalog()
             .iter()
             .map(|s| s.name)
-            .chain([ddc_ai::toolset::LOAD_TOOLS, ddc_ai::toolset::HELP, ddc_ai::toolset::UNDO_LAST])
+            .chain([ddc_ai::toolset::LOAD_TOOLS, ddc_ai::toolset::HELP, ddc_ai::toolset::UNDO_LAST, ddc_ai::toolset::ERP_READ])
             .collect();
         for l in [Lang::En, Lang::Ru, Lang::De, Lang::Es, Lang::Ar, Lang::Ja] {
             let c = cat(l);

@@ -154,9 +154,13 @@ console.log(JSON.stringify(said));
         self.assertEqual(r["first"]["topics"], ["estimate", "rules"], "only topics both sides know")
         self.assertEqual(r["first"]["draft_revision_id"], "5b0c7e21-9d3f-4a8e-b6c1-2f4d8a9e0c13")
         self.assertEqual((r["beforeChat"], r["afterChat"]), (1, 2), "a save asks again only once the chat is in use")
+        self.assertEqual((r["whileOpen"], r["all"]), (2, 4), "one query at a time, the next one waits")
         told = [json.loads(c[0]) for c in self.calls("erp_data", "set_erp_state")]
-        self.assertEqual([t["estimate"]["total"] for t in told], [1000, 1300], "nothing of the project that was closed")
+        self.assertEqual([t["estimate"]["total"] if "estimate" in t else t for t in told], [1000, 1300, {"failed": True}], "nothing of the project that was closed")
         self.assertEqual(self.calls("erp_data", "set_erp")[-1], ["{}"], "the next project starts without it")
+
+    def test_a_second_open_over_unsaved_edits_changes_the_reply_language(self):
+        self.assertEqual(self.runs["keep_edits_lang"]["said"]["error"]["message"], "No hay IA configurada para este proyecto en el ERP.")
 
     def test_an_older_erp_is_asked_for_nothing(self):
         for name in ("edit", "erp_chat"):

@@ -1419,16 +1419,32 @@ out.push(await run(mount, "erp_data", 1400, async ({ h, ed, posted, last }) => {
   await pending;
   await saved(3);
   const afterChat = queries().length;
+  await saved(4); // the query before it is still open: this one waits for its answer
+  const whileOpen = queries().length;
   answer(queries().at(-1), 1300);
-  await saved(4);
+  await sleep(50);
+  h.post({ bridge: 1, type: "erp_result", request_id: queries().at(-1)?.request_id, ok: false, error: { code: "server", message: "x" } });
+  await saved(5);
   // the answer comes when another project is open: it tells nothing
   const late = queries().at(-1);
   h.post({ ...open("view", false), project: { id: "00000000-0000-4000-8000-000000000001", name: "Other" } });
   answer(late, 9999);
   await sleep(20);
   h.unmount();
-  return { first, beforeChat, afterChat };
+  return { first, beforeChat, afterChat, whileOpen, all: queries().length };
 }, { __DDC_ERP_GAP_MS: 0 }));
+
+// opened again in another language over unsaved edits: the page's own replies follow
+out.push(await run(mount, "keep_edits_lang", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", false));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  h.post({ ...open("edit", false, false, "es"), ai: { available: false } });
+  await sleep(20);
+  const said = JSON.parse(await ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [], tools: [] })));
+  h.unmount();
+  return { said };
+}));
 
 // the ERP's 409 draft_changed: shown once, never retried over the newer draft
 out.push(await run(mount, "draft_changed", 1400, async ({ h, ed, posted, el, last }) => {
