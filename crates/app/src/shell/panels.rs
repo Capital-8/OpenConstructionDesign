@@ -770,6 +770,8 @@ impl EditorApp {
         let mut isolate = false;
         crate::foot::note_rect(ui.ctx(), ui.max_rect());
         // what does not fit scrolls sideways instead of being cut or growing the bar
+        // the scroll bar floats over the row: a gutter of its own would cut a low row in half
+        ui.spacing_mut().scroll.floating_allocated_width = 0.0;
         let bar_out = egui::ScrollArea::horizontal()
             .id_salt("ddc.optbar")
             .auto_shrink([true, true])
