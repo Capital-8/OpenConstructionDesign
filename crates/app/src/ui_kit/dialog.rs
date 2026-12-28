@@ -698,7 +698,12 @@ pub fn modal_dialog<R>(
                 let area = egui::ScrollArea::vertical()
                     .max_height(room)
                     .min_scrolled_height(room);
-                let shown = super::KitScroll::kit_show(area, ui, body);
+                // read right to left the bar goes left, beside the width the body had
+                if let (true, Some(w)) = (mirrored, ui.data(|d| d.get_temp::<f32>(id.with("width")))) {
+                    ui.set_max_width(w + ui.spacing().scroll.allocated_width());
+                }
+                let shown = scroll_from_side(ui, area, mirrored, body);
+                super::mark_scroll(ui, &shown);
                 over = shown.content_size.y + 0.5 >= room;
                 shown.inner
             } else {
@@ -1481,6 +1486,29 @@ mod tests {
             }
             assert!(h > 0.0 && h <= screen.height(), "{key}: {h}");
         }
+    }
+
+    #[test]
+    fn a_tall_modal_read_right_to_left_keeps_its_bar_on_the_left() {
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(910.0, 470.0));
+        let gaps = [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::Ar].map(|lang| {
+            crate::with_test_locale(lang, || {
+                let ctx = ddc_ui::theme::headless_ctx();
+                let mut gap = 0.0;
+                for _ in 0..6 {
+                    let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                    let _ = ctx.run(raw, |c| {
+                        let mut left = 0.0;
+                        let r = modal_dialog("t.rtl", c, |ui| {
+                            left = ui.allocate_space(egui::vec2(200.0, 3000.0)).1.left();
+                        });
+                        gap = left - r.response.rect.left();
+                    });
+                }
+                gap
+            })
+        });
+        assert!(gaps[1] > gaps[0] + 3.0, "no room for the bar on the left: {gaps:?}");
     }
 
     #[test]
