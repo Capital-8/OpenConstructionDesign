@@ -70,6 +70,6 @@
  "gfx.chip.why_unknown": "nenhuma placa gráfica respondeu na inicialização",
  "gfx.why.asked": "foi solicitada uma inicialização mais segura",
  "gfx.why.lost": "a placa gráfica parou de responder durante o trabalho",
- "gfx.why.early": "a aplicação foi fechado na inicialização duas vezes seguidas",
+ "gfx.why.early": "a aplicação foi fechada na inicialização duas vezes seguidas",
  "gfx.why.flag": "a opção de gráficos seguros foi passada na inicialização"
 }

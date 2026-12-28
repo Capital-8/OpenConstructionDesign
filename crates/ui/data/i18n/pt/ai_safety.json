@@ -7,6 +7,6 @@
  "ai_safety.chat_not_saved": "Não foi possível guardar o chat no projeto. Tentando novamente.",
  "ai_safety.clip_clears": "A área de transferência será limpa em 30 s",
  "ai_safety.copied_clears": "Copiado. A área de transferência será limpa em 30 s",
- "ai_safety.key_session_only": "Chave mantida até a aplicação ser fechado",
+ "ai_safety.key_session_only": "Chave mantida até a aplicação ser fechada",
  "ai.settings.no_data_dir": "este sistema não fornece uma pasta para as definições da aplicação"
 }
