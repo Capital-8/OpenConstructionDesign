@@ -663,10 +663,11 @@ impl LevelPick {
             let up = |m: &(i64, String, f64, f64)| m.3 > m.2;
             up(b).cmp(&up(a)).then(if up(a) { b.2.total_cmp(&a.2) } else { a.2.total_cmp(&b.2) })
         });
-        for (id, name, _, elevation) in moves {
-            push(cx, out, ModelStep::Edits(vec![Edit::Level { id, name, elevation }]))?;
-            cx.declared.insert(("level".to_string(), id));
-        }
+        let ids: Vec<i64> = moves.iter().map(|m| m.0).collect();
+        // one step: a run through several storeys is moved once, with all of them
+        let edits = moves.into_iter().map(|(id, name, _, elevation)| Edit::Level { id, name, elevation }).collect();
+        push(cx, out, ModelStep::Edits(edits))?;
+        cx.declared.extend(ids.into_iter().map(|id| ("level".to_string(), id)));
         Ok(())
     }
 }
