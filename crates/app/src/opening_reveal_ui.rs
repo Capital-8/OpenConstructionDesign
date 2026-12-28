@@ -30,7 +30,7 @@ fn read(m: &Model, id: i64) -> Result<Shown, Error> {
     Ok(Shown { set: m.opening_reveal(id)?, refusal: m.opening_reveal_refusal(id)?, layers })
 }
 
-fn why(r: RevealRefusal) -> String {
+pub(crate) fn why(r: RevealRefusal) -> String {
     let key = match r {
         RevealRefusal::Wall => "opening_reveal.why.wall",
         RevealRefusal::Family => "opening_reveal.why.family",

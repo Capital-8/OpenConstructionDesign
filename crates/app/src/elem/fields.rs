@@ -1780,7 +1780,7 @@ pub static FIELDS: &[Field] = &[
             "none" | "" => m.set_opening_reveal(id, None),
             t => match ddc_model::OpeningReveal::parse(t) {
                 Some(r) => m.set_opening_reveal(id, Some(&r)),
-                None => bad(format!("not a reveal: {t}")),
+                None => bad(format!("not a reveal: {t}; give the place and five numbers in m, as `outer 0.1 0.03 0.03 0.03 0`, or none")),
             },
         }),
     level!("col", Model::column, Model::update_column),
