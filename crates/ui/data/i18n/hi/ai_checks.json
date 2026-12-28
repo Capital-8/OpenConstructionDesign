@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "पुरानी विधि से गणना की गई: {names}। रेसिपी दोबारा चलाएँ: अनुप्रस्थ काट और परिणाम बदल सकते हैं।",
  "ai_checks.check.measure": "मापा गया {value}, सीमा {limit}",
  "ai_checks.check.cap": "{total} में से {shown} निष्कर्ष दिख रहे हैं। त्रुटियाँ पहले आती हैं: उन्हें ठीक करें और फिर चलाएँ।",
  "ai_checks.check.run_again": "फिर चलाएँ",

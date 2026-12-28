@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Розраховано за старим методом: {names}. Запустіть рецепт ще раз: перерізи та результат можуть змінитися.",
  "ai_checks.check.measure": "виміряно {value}, ліміт {limit}",
  "ai_checks.check.cap": "Показано {shown} з {total} знахідок. Спочатку помилки: виправте їх і запустіть знову.",
  "ai_checks.check.run_again": "Запустити знову",

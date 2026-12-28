@@ -1,4 +1,5 @@
 {
+ "ai_checks.older_method": "Izračunato starijom metodom: {names}. Ponovno pokrenite recept: presjeci i rezultat mogu se promijeniti.",
  "ai_checks.check.measure": "izmjereno {value}, granica {limit}",
  "ai_checks.check.cap": "Prikazano {shown} od {total} nalaza. Greške su prve: ispravite ih i pokrenite ponovno.",
  "ai_checks.check.run_again": "Pokreni ponovno",
