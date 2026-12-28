@@ -174,7 +174,7 @@ impl Create {
                     level,
                     top_level: None,
                     member_type: 0,
-                    structural: true,
+                    structural: false,
                     at: xy(p),
                     base_offset: z,
                     top_offset: z + c.height,
@@ -298,8 +298,22 @@ pub fn slab_type(m: &mut Model) -> Result<(i64, usize), Error> {
     m.default_slab_type().map(|(id, made)| (id, usize::from(made)))
 }
 
-/// Write to the model; Ok(n) is the number of operations.
-pub fn write(m: &mut Model, n: &New) -> Result<usize, Error> {
+/// Type name the plan tool of this element starts with, so a raised plane builds the same
+/// element as the level plane; `None` for a wall, whose type is already in the spec.
+fn tool_type(ed: &Editor, n: &New) -> Option<String> {
+    use crate::tools::{Active, Kind as Plan};
+    let kind = match n {
+        New::Wall(_) => return None,
+        New::Slab(_) => Plan::Floor,
+        New::Column(_) => Plan::Column,
+        New::Beam(_) => Plan::Beam,
+    };
+    Some(Active::new(kind, ed, crate::ui_lang()).type_name().to_string()).filter(|n| !n.is_empty())
+}
+
+/// Write to the model; Ok(n) is the number of operations. `ty` names the type of a floor, column
+/// or beam (made if missing); without it the first of the project is taken.
+pub fn write(m: &mut Model, n: &New, ty: Option<&str>) -> Result<usize, Error> {
     // a failed add takes back the type made for it: rollback to the journal mark, not by count
     let mark = m.op_top()?;
     let undo = |m: &mut Model, _k: usize| {
@@ -308,19 +322,19 @@ pub fn write(m: &mut Model, n: &New) -> Result<usize, Error> {
     match n {
         New::Wall(s) => m.add_wall(s).map(|_| 1),
         New::Slab(s) => {
-            let (st, k) = slab_type(m)?;
+            let (st, k) = ty.map_or_else(|| slab_type(m), |t| crate::tools::ensure_slab_type(m, t))?;
             let mut s = s.clone();
             s.slab_type = st;
             m.add_drawn_slab(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Column(s) => {
-            let (mt, k) = member_type(m)?;
+            let (mt, k) = ty.map_or_else(|| member_type(m), |t| crate::tools::column::ensure_member(m, t))?;
             let mut s = s.clone();
             s.member_type = mt;
             m.add_column(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Beam(s) => {
-            let (mt, k) = member_type(m)?;
+            let (mt, k) = ty.map_or_else(|| member_type(m), |t| crate::tools::column::ensure_member(m, t))?;
             let mut s = s.clone();
             s.member_type = mt;
             m.add_beam(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
@@ -330,8 +344,9 @@ pub fn write(m: &mut Model, n: &New) -> Result<usize, Error> {
 
 /// Element into the model as one editor undo step.
 pub fn commit(ed: &mut Editor, n: New) -> Result<(), Error> {
+    let ty = tool_type(ed, &n);
     ed.apply_ext(crate::tools::Rec::new("edit3d_create", move |m| {
-        write(m, &n)
+        write(m, &n, ty.as_deref())
     }))
 }
 
