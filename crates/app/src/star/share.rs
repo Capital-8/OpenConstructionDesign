@@ -286,6 +286,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                     options(ui, c, &mut w.text, &mut format, &mut ground, &mut on, &mut act);
                 }
             });
+            if let Some(said) = &w.said {
+                ui.add(egui::Label::new(said).wrap());
+            }
             let ready = w.made.is_some();
             kit::dialog_footer(ui, |ui| {
                 if kit::primary_button(ui, c.t("share.save"), ready).clicked() {
@@ -328,6 +331,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         Some(Act::Save) => save(app, &w),
         Some(Act::Close) => open = false,
         None => {}
+    }
+    if matches!(act, Some(Act::CopyText | Act::CopyPicture)) {
+        ctx.request_repaint();
     }
     if open {
         app.quick.star.share = Some(w);
