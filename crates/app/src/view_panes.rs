@@ -294,6 +294,14 @@ impl Panes {
         self.panes[self.active].src
     }
 
+    /// The section or elevation of the active pane.
+    pub fn active_view(&self) -> Option<i64> {
+        match self.active_src() {
+            Src::View(id) => Some(id),
+            _ => None,
+        }
+    }
+
     /// The shown pane with `src`, the active one first.
     fn pane_of(&self, src: Src) -> Option<usize> {
         let shown = self.shown();
