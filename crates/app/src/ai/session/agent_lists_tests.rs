@@ -37,3 +37,19 @@ fn a_text_style_is_added_on_the_project_in_one_undo_step() {
         assert_eq!(names(&r.core.ed.model), names(&fx.ed.model), "{bad}");
     }
 }
+
+#[test]
+fn edit_level_names_the_levels_that_moved_with_it() {
+    let mut fx = fixture();
+    let (a, b) = (fx.ed.model.add_level("Agent A", 40.0).unwrap(), fx.ed.model.add_level("Agent B", 43.0).unwrap());
+    let gap = ddc_model::ConstraintSpec { kind: ddc_model::ConstraintKind::LevelGap, walls: vec![a, b], value: None };
+    fx.ed.model.add_constraint(&gap).unwrap();
+    let mut r = PureRun::of_editor(&fx.ed, "levels");
+    let o = r.call("edit_level", &json!({"title": "t", "level": a, "elevation": 40.5}));
+    assert!(!o.is_error, "{}", o.text);
+    let v: J = serde_json::from_str(&o.text).unwrap();
+    assert_eq!(v["moved_levels"], json!(["Agent A: 40.00 -> 40.50 m", "Agent B: 43.00 -> 43.50 m"]), "{v}");
+    // a new name alone moves nothing
+    let o = r.call("edit_level", &json!({"title": "t", "level": a, "name": "Agent A2"}));
+    assert!(!o.is_error && !o.text.contains("moved_levels"), "{}", o.text);
+}
