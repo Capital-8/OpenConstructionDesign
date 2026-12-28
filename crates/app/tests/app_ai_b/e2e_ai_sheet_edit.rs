@@ -122,6 +122,29 @@ fn a_section_through_the_stair_is_dimensioned_and_put_on_a_sheet() {
 }
 
 #[test]
+fn plans_dimensioned_with_the_sheets_name_the_doors_of_partitions() {
+    let mut ed = with_set();
+    let bare = |ed: &Editor| -> Vec<i64> {
+        let sql = ed.model.sql();
+        let mut st = sql.prepare("SELECT id FROM opening WHERE kind='door' ORDER BY id").unwrap();
+        let doors: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        let mut held = vec![];
+        for (lv, ..) in ed.model.level_list().unwrap() {
+            for d in ed.model.dims(lv).unwrap() {
+                held.extend(d.spec.refs.iter().filter_map(|r| match r {
+                    ddc_model::DimRef::OpeningEdge { opening, .. } => Some(*opening),
+                    _ => None,
+                }));
+            }
+        }
+        doors.into_iter().filter(|d| !held.contains(d)).collect()
+    };
+    assert!(!bare(&ed).is_empty(), "the set alone leaves doors without a dimension");
+    edit(&mut ed, json!({"views": ["plans"], "dimension": true}));
+    assert_eq!(bare(&ed), Vec::<i64>::new(), "doors without a dimension");
+}
+
+#[test]
 fn door_numbers_show_on_all_plans_where_no_door_had_a_mark() {
     let mut ed = with_set();
     let ids: Vec<i64> = {
