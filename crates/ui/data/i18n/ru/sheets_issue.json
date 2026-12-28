@@ -11,7 +11,7 @@
  "sheets.item.legend_lines": "Легенда линий",
  "sheets.detail.hint": "Номер вида на листе. Пусто — по порядку. Он же в кружке подписи и на марках разрезов.",
  "sheets.split.height": "Столбец",
- "sheets.split.height_hint": "Высота столбца ведомости. 0 — до низа рамки или верха штампа.",
+ "sheets.split.height_hint": "Высота столбца спецификации. 0 – до низа рамки или верха штампа.",
  "sheets.split.gap": "Просвет",
  "sheets.split.mm": " мм",
  "sheets.stamp.title": "Поле штампа",
