@@ -189,3 +189,13 @@ fn edits_made_during_the_build_do_not_reach_the_file() {
     assert!(!copy.exists(), "the temporary copy is removed");
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn esc_closes_the_note_of_a_failed_export() {
+    let mut a = app(None);
+    request(None, Some(std::env::temp_dir().join("ddc-dwg-esc.dwg")));
+    a.run(CMD);
+    a.data.dwg.as_mut().unwrap().end = Some(End::Failed("disk".into()));
+    crate::ui_kit::run_esc_frames(|ctx| window(&mut a, ctx));
+    assert!(a.data.dwg.is_none());
+}
