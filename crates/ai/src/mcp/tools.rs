@@ -206,6 +206,15 @@ pub const NEEDS_WINDOW: [&str; 24] = [
     "export_dwg", "export_schedule", "family_export",
 ];
 
+/// Of [`NEEDS_WINDOW`], what a command line still does on its own files: `--attach` brings the
+/// attachments, and a step of a saved file can be taken back.
+const COMMAND_LINE_TOO: [&str; 4] = ["attachments_list", "attachments_read", "place_underlay", "undo_step"];
+
+/// [`runs_without_window`] for a command line (`ddc tool`).
+pub fn runs_on_command_line(name: &str) -> bool {
+    COMMAND_LINE_TOO.contains(&name) || runs_without_window(name)
+}
+
 /// Whether a server with no editor window can run `name`: pictures it draws itself, views of the
 /// open window and tools above the proposing tier it cannot.
 pub fn runs_without_window(name: &str) -> bool {
@@ -675,7 +684,8 @@ mod tests {
             }
         }
         assert_eq!(Profile::Core.headless_list().as_array().unwrap().len(), Profile::Core.list().as_array().unwrap().len());
-        assert!(!runs_without_window("family_quick"));
+        assert!(!runs_without_window("family_quick") && !runs_on_command_line("family_quick"));
+        assert!(COMMAND_LINE_TOO.iter().all(|n| NEEDS_WINDOW.contains(n) && runs_on_command_line(n)));
         assert!(describe_tool_headless("create_issue").is_none() && describe_tool_headless("request_apply").is_some());
     }
 

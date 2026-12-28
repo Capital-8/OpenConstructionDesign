@@ -129,6 +129,25 @@ fn an_mcp_only_name_is_answered_with_the_command_that_does_it() {
     }
 }
 
+#[test]
+fn a_card_tool_is_marked_chat_only_and_refused() {
+    let (json, _) = list(true);
+    let rows: Value = serde_json::from_str(&json).unwrap();
+    let rows = rows["tools"].as_array().unwrap();
+    let of = |n: &str| rows.iter().find(|r| r["name"] == n).unwrap_or_else(|| panic!("{n} is not listed"))["where"].clone();
+    for n in ["create_issue", "review_clashes", "define_rule", "load_requirements", "export_ids_report", "ids_to_issues", "merge_copy", "source_reimport", "redo_step", "family_quick"] {
+        assert_eq!(of(n), "chat", "{n}");
+        let e = check(n, &json!({})).unwrap_err();
+        assert!(e.starts_with(&format!("{n}: ")) && e.contains("chat"), "{e}");
+    }
+    for n in ["attachments_list", "attachments_read", "undo_step", "history_recent"] {
+        assert_eq!(of(n), "cli", "{n}");
+    }
+    for r in rows.iter().filter(|r| r["where"] == "cli") {
+        assert!(ddc_ai::mcp::tools::runs_on_command_line(r["name"].as_str().unwrap()), "{r}");
+    }
+}
+
 /// Without a card these answer "offered" and write nothing, so the command line refuses them.
 #[test]
 fn a_tool_that_needs_a_card_to_write_is_not_run_on_the_command_line() {
