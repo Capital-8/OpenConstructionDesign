@@ -4,6 +4,7 @@
  "erp.connected": "Forbundet til ERP-projektet «{name}»",
  "erp.published": "Revision {n} sendt til ERP",
  "erp.published_late": "Annulleringen kom for sent: revision {n} var allerede accepteret af ERP",
+ "erp.already": "ERP har allerede denne tilstand som revision {n}. Intet blev sendt to gange",
  "erp.revision": "Seneste revision: {n} · {status}",
  "erp.revision.none": "Der er endnu ingen revisioner i ERP",
  "erp.status.shared": "afventer accept",

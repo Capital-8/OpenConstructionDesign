@@ -4,6 +4,7 @@
  "erp.connected": "Ansluten till ERP-projektet «{name}»",
  "erp.published": "Revision {n} skickad till ERP",
  "erp.published_late": "Avbrytandet kom för sent: revision {n} hade redan godkänts av ERP",
+ "erp.already": "ERP har redan det här läget som revision {n}. Inget skickades två gånger",
  "erp.revision": "Senaste revision: {n} · {status}",
  "erp.revision.none": "Inga revisioner i ERP än",
  "erp.status.shared": "väntar på godkännande",
