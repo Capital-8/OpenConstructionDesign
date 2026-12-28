@@ -474,7 +474,8 @@ fn leaning_house(lined: bool, deg: f64, scale: f64) -> (Model, Vec<i64>) {
 
 #[test]
 fn a_leaning_gable_wall_follows_the_same_roof_after_a_trip() {
-    for (lined, deg, scale) in [(false, 10.0, 1.0), (true, -10.0, 1.0), (false, 6.0, 0.8)] {
+    // outward no further than the overhang: a wall leaning past it never meets the roof
+    for (lined, deg, scale) in [(false, 10.0, 1.0), (true, -2.0, 1.0), (false, 6.0, 0.8)] {
         let (m, _) = leaning_house(lined, deg, scale);
         for schema in SCHEMAS {
             let case = format!("{schema:?} lined {lined}, {deg} deg, {scale}");
