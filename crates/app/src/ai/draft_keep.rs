@@ -16,6 +16,7 @@ use web_time::{SystemTime, UNIX_EPOCH};
 const FILE: &str = "ai-draft.ddc";
 const META: &str = "ai-draft.json";
 const TMP: &str = "ai-draft.part.ddc";
+const META_TMP: &str = "ai-draft.part.json";
 
 /// What a kept draft holds, for the card that offers it back.
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -62,6 +63,26 @@ fn meta_of(project: &Path) -> PathBuf {
     options_dir(project).join(META)
 }
 
+/// Writes the description beside its place; [`commit_meta`] puts it there. Done before the kept
+/// draft is touched, so a full disk leaves that draft and its description as they were.
+fn stage_meta(project: &Path, meta: &Meta) -> Result<PathBuf, String> {
+    let part = options_dir(project).join(META_TMP);
+    let put = || {
+        let mut f = fs::File::create(&part)?;
+        std::io::Write::write_all(&mut f, meta.to_json().to_string().as_bytes())?;
+        f.sync_all()
+    };
+    put().map_err(|e| {
+        let _ = fs::remove_file(&part);
+        format!("cannot keep the draft: {e}")
+    })?;
+    Ok(part)
+}
+
+fn commit_meta(part: &Path, project: &Path) -> Result<(), String> {
+    fs::rename(part, meta_of(project)).map_err(|e| format!("cannot keep the draft: {e}"))
+}
+
 /// The draft kept for `project`, if there is a whole one (file and description).
 pub fn find(project: &Path) -> Option<(PathBuf, Meta)> {
     let file = file_of(project);
@@ -95,10 +116,16 @@ pub fn write(project: &Path, base: &Path, plan: &CompiledPlan, meta: &Meta) -> R
         let _ = fs::remove_file(&tmp);
         return Err(e);
     }
+    let part = stage_meta(project, meta).inspect_err(|_| {
+        let _ = fs::remove_file(&tmp);
+    })?;
     let file = dir.join(FILE);
-    let _ = fs::remove_file(&file);
-    fs::rename(&tmp, &file).map_err(|e| format!("cannot keep the draft: {e}"))?;
-    fs::write(meta_of(project), meta.to_json().to_string()).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    if let Err(e) = fs::rename(&tmp, &file) {
+        let _ = fs::remove_file(&tmp);
+        let _ = fs::remove_file(&part);
+        return Err(format!("cannot keep the draft: {e}"));
+    }
+    commit_meta(&part, project)?;
     Ok(file)
 }
 
@@ -126,14 +153,15 @@ pub fn rescue(project: &Path) -> Result<bool, String> {
         ddc_model::forget_rescued(&last.file);
         return Ok(false);
     }
+    // the plan's items lived in the lost session: the changed elements stand for them
+    let meta = Meta { items: last.elements, elements: last.elements, stopped: None, request: String::new(), saved_ms: now_ms() };
+    let part = stage_meta(project, &meta)?;
     archive_copy(&file_of(project))?;
     archive_copy(&meta_of(project))?;
     let file = file_of(project);
     fs::rename(&last.file, &file).map_err(|e| format!("cannot keep the draft: {e}"))?;
+    commit_meta(&part, project)?;
     ddc_model::forget_rescued(&last.file);
-    // the plan's items lived in the lost session: the changed elements stand for them
-    let meta = Meta { items: last.elements, elements: last.elements, stopped: None, request: String::new(), saved_ms: now_ms() };
-    fs::write(meta_of(project), meta.to_json().to_string()).map_err(|e| format!("cannot keep the draft: {e}"))?;
     Ok(true)
 }
 
@@ -255,6 +283,42 @@ mod tests {
         assert!(archived >= 2, "the older kept draft and its description are archived, not lost");
         assert!(!copies.exists(), "the crashed session's folder is gone once given back");
         assert_eq!(rescue(&file), Ok(false), "given back once");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// A description that cannot be written (a full disk) costs nothing that was kept before.
+    #[test]
+    fn a_draft_that_cannot_be_kept_leaves_the_older_one() {
+        let (dir, file, mut plan) = project("full");
+        let work = dir.join("work.ddc");
+        fs::copy(&file, &work).unwrap();
+        let mut scratch = ddc_model::Model::open(&work.to_string_lossy()).unwrap();
+        let mut steps = (*plan.steps).clone();
+        for s in &mut steps {
+            exec::fill(&mut scratch, s).unwrap();
+        }
+        drop(scratch);
+        plan.steps = Arc::new(steps);
+        let old = Meta { items: 1, elements: 1, stopped: None, request: "older".into(), saved_ms: 1 };
+        fs::create_dir_all(options_dir(&file)).unwrap();
+        fs::copy(&file, file_of(&file)).unwrap();
+        fs::write(meta_of(&file), old.to_json().to_string()).unwrap();
+        // a folder of that name refuses the write on every system
+        fs::create_dir(options_dir(&file).join(META_TMP)).unwrap();
+        let base = dir.join("base.ddc");
+        fs::copy(&file, &base).unwrap();
+        let newer = Meta { items: 2, elements: 2, stopped: None, request: "newer".into(), saved_ms: 2 };
+        let e = write(&file, &base, &plan, &newer).unwrap_err();
+        assert!(e.starts_with("cannot keep the draft"), "{e}");
+        let (kept, meta) = find(&file).expect("the older draft is still offered");
+        assert_eq!(meta, old);
+        let copy = ddc_model::Model::open(&kept.to_string_lossy()).unwrap();
+        assert_eq!(walls(&copy), 1, "its file is the older one too");
+        drop(copy);
+        assert!(!options_dir(&file).join(TMP).exists());
+        fs::remove_dir(options_dir(&file).join(META_TMP)).unwrap();
+        write(&file, &base, &plan, &newer).unwrap();
+        assert_eq!(find(&file).unwrap().1, newer);
         let _ = fs::remove_dir_all(&dir);
     }
 
