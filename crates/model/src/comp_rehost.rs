@@ -121,6 +121,28 @@ fn only_wall(db: &Connection, comp: i64) -> Error {
     }
 }
 
+fn host_key(h: CompHost) -> Option<(&'static str, i64)> {
+    match h {
+        CompHost::None => None,
+        CompHost::Wall(w) => Some(("wall", w)),
+        CompHost::Floor(s) => Some(("slab", s)),
+        CompHost::Ceiling(c) => Some(("ceiling", c)),
+        CompHost::Roof { id, .. } => Some(("roof", id)),
+    }
+}
+
+/// An element that leaves a host of its own group instance for one outside it would no longer
+/// match the definition of the group.
+fn stays_in_group(m: &Model, el: (&str, i64), from: CompHost, to: CompHost) -> Result<(), Error> {
+    let of = |h: CompHost| host_key(h).map_or(Ok(None), |(k, id)| m.group_of(k, id));
+    match m.group_of(el.0, el.1)? {
+        Some(g) if of(from)? == Some(g) && of(to)? != Some(g) => {
+            Err(Error::Invalid("group members cannot go to a host outside the group: ungroup first".into()))
+        }
+        _ => Ok(()),
+    }
+}
+
 /// Component `id` as it would stand on `host`, over `to` or where it is.
 fn moved(m: &Model, id: i64, host: CompHost, to: Option<(f64, f64)>) -> Result<CompSpec, Error> {
     let db = &m.db;
@@ -132,6 +154,7 @@ fn moved(m: &Model, id: i64, host: CompHost, to: Option<(f64, f64)>) -> Result<C
     if to.is_none() && same(old.host, host) {
         return Err(FieldErr::HostSame.into());
     }
+    stays_in_group(m, ("comp", id), old.host, host)?;
     let p = m.placement_now(id)?;
     let q = to.unwrap_or(match old.host {
         CompHost::Roof { .. } => (old.at.0, old.at.1),
@@ -223,6 +246,7 @@ fn moved_opening(m: &Model, id: i64, wall: i64, to: Option<(f64, f64)>) -> Resul
     if to.is_none() && from == wall {
         return Err(FieldErr::HostSame.into());
     }
+    stays_in_group(m, ("opening", id), CompHost::Wall(from), CompHost::Wall(wall))?;
     let (was, l) = (Line::read(&m.db, from)?, Line::read(&m.db, wall)?);
     let (c, t) = was.at(o.along + o.width / 2.0);
     let x = l.along(to.map_or(c, |q| v2(q.0, q.1)));
