@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Walls that stand in the same place, on one storey or across storeys, and walls that stand in
-//! a door opening. Parallel straight walls and arc walls of one circle are compared; a leaning or
-//! tapered wall only with one of the same shape. Curtain walls, and doors in any of these, are not
-//! judged.
+//! a door where `rule_opening` does not look: a wall of another storey, or one nearly along the
+//! host. Parallel straight walls and arc walls of one circle are compared; a leaning or tapered
+//! wall only with one of the same shape. Curtain walls, and doors in any of these, are not judged.
 
 use std::collections::{HashMap, HashSet};
 use std::f64::consts::PI;
@@ -11,6 +11,7 @@ use std::f64::consts::PI;
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol, V2};
 
+use super::rule_opening::judged_across;
 use super::util::{key, Sink, Within};
 use super::{Fix, Measure, Severity};
 use crate::phases::PhaseIndex;
@@ -578,24 +579,22 @@ pub(super) fn walls(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error
             {
                 continue;
             }
-            let inside = match host.beside(g) {
-                Some(b) => b.depth > SIDE && b.t.0 < t.1 && t.0 < b.t.1,
-                // a face ending on the host still stands in the doorway
-                None => {
-                    host.arc.is_none()
-                        && g.arc.is_none()
-                        && crosses(host, g, t, (host.side.0 - SIDE, host.side.1 + SIDE))
-                }
-            };
-            if inside
+            // each fault is told once: a wall along the host is an overlap, one across it on the
+            // same storey belongs to `rule_opening`
+            let straight = host.arc.is_none() && g.arc.is_none();
+            if !straight || host.beside(g).is_some() || (host.level == g.level && judged_across(host.normal().0, g.normal().0)) {
+                continue;
+            }
+            // a face ending on the host still stands in the doorway
+            if crosses(host, g, t, (host.side.0 - SIDE, host.side.1 + SIDE))
                 && lives.together((false, host.id), (false, g.id))
                 && lives.together((true, d.id), (false, g.id))
             {
                 s.add(
                     Severity::Warning,
-                    vec![key("wall", g.id), key("opening", d.id)],
+                    vec![key("opening", d.id), key("wall", g.id)],
                     None,
-                    "ai.check.wall_in_door",
+                    "ai.check.wall_across_opening",
                     vec![],
                     Fix::None,
                     Measure::new(height, HIGH, "m"),

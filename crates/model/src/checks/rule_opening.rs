@@ -269,7 +269,13 @@ fn near(a: &[V2; 4], b: &[V2; 4]) -> bool {
     })
 }
 
-/// Walls that cross a door or window of another wall. Walls along the host are left to `wall_overlap`.
+/// Does a wall of direction `u` cross a host of direction `host` rather than run along it: more
+/// than 6 degrees apart. What does not, and walls of other storeys, `rule_same_place` judges.
+pub(super) fn judged_across(host: V2, u: V2) -> bool {
+    host.cross(u).abs() >= 0.1
+}
+
+/// Walls that cross a door or window of another wall on its storey.
 fn walls_in_openings(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Error> {
     let sql = format!(
         "SELECT w.id, w.level, w.ax, w.ay, w.bx, w.by, w.offset0, \
@@ -303,8 +309,7 @@ fn walls_in_openings(m: &Model, w: &Within, s: &mut Sink<'_>) -> Result<(), Erro
         let hole = host.corners((along, along + width), (host.right - BEFORE_FACE, host.left + BEFORE_FACE));
         let (z0, z1) = (host.z0 + sill, host.z0 + sill + height);
         for o in levels.get(&host.level).into_iter().flatten() {
-            // 0.1: within 6 degrees of the host
-            if o.id == host.id || host.u.cross(o.u).abs() < 0.1 || o.z0 >= z1 - 1e-6 || o.z1 <= z0 + 1e-6 {
+            if o.id == host.id || !judged_across(host.u, o.u) || o.z0 >= z1 - 1e-6 || o.z1 <= z0 + 1e-6 {
                 continue;
             }
             let body = o.corners((0.0, o.len), (o.right, o.left));
