@@ -559,13 +559,12 @@ pub fn is_mesh(path: &Path) -> bool {
         .is_some_and(|e| ddc_io::meshx::READ_EXTS.contains(&e.to_ascii_lowercase().as_str()))
 }
 
-/// Worker side: read and tessellate.
+/// Worker side: read and tessellate. The caller finishes the job: it may still import.
 pub fn read(path: &Path, c: &Arc<Progress>) -> Result<Arc<Read>, String> {
     let r = ddc_io::meshx::read_file(path, Some(c))?;
     if c.is_cancelled() {
         return Err(crate::jobs::CANCELLED.to_string());
     }
-    c.finish();
     Ok(Arc::new(r))
 }
 
