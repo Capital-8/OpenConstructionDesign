@@ -21,11 +21,15 @@ pub(super) const ITEMS: usize = 2;
 pub(super) const PROPS: usize = 3;
 const MAX_VISITS: [u32; 4] = [1_000_000, 100_000, 100_000, 100_000];
 
-/// Counts the records walked since the walk of this kind began at depth 0. Depth alone does not
+/// Counts the records walked since the walk of this kind, or of one above it, began at depth 0
+/// (a profile reaches its curves below depth 0). Depth alone does not
 /// bound it: parts shared on every level multiply.
 pub(super) fn visit(kind: usize, depth: usize) -> Result<(), Why> {
     thread_local!(static SEEN: [std::cell::Cell<u32>; 4] = Default::default());
     SEEN.with(|s| {
+        if depth == 0 && kind != PROPS {
+            s[..kind].iter().for_each(|c| c.set(0));
+        }
         let n = if depth == 0 { 1 } else { s[kind].get().saturating_add(1) };
         s[kind].set(n);
         if n > MAX_VISITS[kind] {
@@ -3751,6 +3755,28 @@ mod tests {
             frames: std::collections::HashMap::new(),
             maps: std::collections::HashMap::new(),
             fine: Default::default(),
+        }
+    }
+
+    #[test]
+    fn many_separate_profiles_are_all_read() {
+        // ten thousand profiles of a hundred curve segments: a million records in one file
+        let mut data = String::new();
+        let mut segs = vec![];
+        for k in 0..100 {
+            let a = k as f64 * std::f64::consts::TAU / 100.0;
+            data += &format!("#{}=IFCCARTESIANPOINT(({:.9},{:.9}));\n", 1000 + k, a.cos(), a.sin());
+        }
+        for k in 0..100 {
+            let (line, seg) = (2000 + k, 3000 + k);
+            data += &format!("#{line}=IFCPOLYLINE((#{},#{}));\n#{seg}=IFCCOMPOSITECURVESEGMENT(.CONTINUOUS.,.T.,#{line});\n", 1000 + k, 1000 + (k + 1) % 100);
+            segs.push(format!("#{seg}"));
+        }
+        data += &format!("#4000=IFCCOMPOSITECURVE(({}),.F.);\n#4001=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#4000);\n", segs.join(","));
+        let f = step(&data);
+        let r = rd(&f);
+        for k in 0..10_100 {
+            assert!(r.profile_area(4001, 0).is_ok(), "profile {k}");
         }
     }
 
