@@ -537,7 +537,7 @@ fn opening_type(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
 }
 
 /// The picker's words: with no family chosen it names what the next click places.
-fn opening_texts(ru: bool, kind: crate::opening_tool::Kind) -> ddc_ui::widgets::PickTexts {
+fn opening_texts(ru: bool, kind: crate::opening_tool::Kind) -> ddc_ui::widgets::type_pick::PickTexts {
     let mut texts = super::type_items::texts_tool(ru);
     let plain = if kind == crate::opening_tool::Kind::Door { "fam_pick.simple_door" } else { "fam_pick.simple_window" };
     texts.mixed = tr(ru, plain);
