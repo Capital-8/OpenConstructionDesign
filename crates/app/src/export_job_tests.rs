@@ -212,3 +212,21 @@ fn a_cancel_during_the_write_keeps_the_old_file_and_leaves_nothing_else() {
     assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
     let _ = std::fs::remove_dir_all(&d);
 }
+
+#[test]
+fn a_file_job_writes_off_the_window_thread_and_cancel_keeps_the_old_file() {
+    let mut a = app();
+    let to = std::env::temp_dir().join(format!("ddc-file-job-{}.csv", std::process::id()));
+    std::fs::write(&to, "old").unwrap();
+    let write = |_: &mut Editor, _: &Arc<Progress>, p: &std::path::Path| std::fs::write(p, "new").map_err(|e| e.to_string());
+    let go = held();
+    assert!(start_file(&mut a, to.clone(), 3, write, |_, r| r.unwrap()));
+    cancel(&mut a);
+    go.store(true, Ordering::Relaxed);
+    until_done(&mut a);
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "old");
+    assert!(start_file(&mut a, to.clone(), 3, write, |_, r| r.unwrap()));
+    until_done(&mut a);
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "new");
+    let _ = std::fs::remove_file(&to);
+}

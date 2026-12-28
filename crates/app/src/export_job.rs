@@ -385,6 +385,34 @@ pub fn demo(a: &mut EditorApp, file: &str) {
     );
 }
 
+/// Stages of a file written from a copy of the project.
+pub const FILE_STAGES: &[&str] = &["save.stage.snapshot", "save.stage.write"];
+
+/// Writes `path` on a worker from a copy of the project: the card shows the file, `total` rows or
+/// items and the time; Cancel keeps what stood at `path`.
+pub(crate) fn start_file(
+    a: &mut EditorApp,
+    path: PathBuf,
+    total: usize,
+    work: impl FnOnce(&mut Editor, &Arc<Progress>, &Path) -> Result<(), String> + Send + 'static,
+    done: impl FnOnce(&mut EditorApp, Result<(), String>) + 'static,
+) -> bool {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned());
+    start_copy(
+        a,
+        "job.title.export",
+        FILE_STAGES,
+        name,
+        move |ed, c| {
+            c.set_total(total as u64);
+            write_beside(&path, Some(c), |to| work(ed, c, to))?;
+            c.set(total as u64);
+            Ok(())
+        },
+        done,
+    )
+}
+
 /// How long a finished file waits for another program to let go of the one it replaces.
 const PLACE_WAIT: std::time::Duration = std::time::Duration::from_secs(5);
 
