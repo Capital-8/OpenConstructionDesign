@@ -38,6 +38,15 @@ pub enum FieldErr {
     NothingLeft {
         family: String,
     },
+    /// "Change host" to one the family is not made for; `takes`: the hosting word of the family.
+    HostKind {
+        family: String,
+        takes: &'static str,
+    },
+    /// The element stands on that host already.
+    HostSame,
+    /// The host has no place an element could stand on.
+    HostPlace,
 }
 
 impl FieldErr {
@@ -57,6 +66,9 @@ impl FieldErr {
             FieldErr::InsideOut { .. } => "ux_library.err_inside_out",
             FieldErr::NothingLeft { .. } => "ux_library.err_nothing_left",
             FieldErr::RuleBroken { .. } => "ux_library.err_rule",
+            FieldErr::HostKind { .. } => "fe.host.no_kind",
+            FieldErr::HostSame => "fe.host.no_same",
+            FieldErr::HostPlace => "fe.host.no_place",
         }
     }
 
@@ -74,6 +86,7 @@ impl FieldErr {
             }
             FieldErr::NothingLeft { family } => vec![("form", family.clone())],
             FieldErr::RuleBroken { family, rule } => vec![("form", family.clone()), ("rule", rule.clone())],
+            FieldErr::HostKind { family, takes } => vec![("family", family.clone()), ("takes", (*takes).into())],
             _ => vec![],
         }
     }
@@ -105,6 +118,17 @@ impl std::fmt::Display for FieldErr {
                 f,
                 "invalid: component: {family}: with these values the voids leave nothing of the bodies; nothing was changed. Make the voids smaller or move them"
             ),
+            FieldErr::HostKind { family, takes } => {
+                let on = match *takes {
+                    "wall" => "only a wall",
+                    "floor" => "a floor, a roof or none",
+                    "ceiling" => "a ceiling or none",
+                    _ => "a roof or none",
+                };
+                write!(f, "{family} does not go on this host; it takes {on}. Nothing was changed")
+            }
+            FieldErr::HostSame => f.write_str("it stands on this host already; move_elements moves it there"),
+            FieldErr::HostPlace => f.write_str("this host has no place for it; nothing was changed"),
             FieldErr::InsideOut { form, from, to } => write!(
                 f,
                 "invalid: component: {form}: these values turn it inside out (it goes from {from} mm to {to} mm); nothing was changed. Keep the values named so that this extent stays on the side of zero it was"
