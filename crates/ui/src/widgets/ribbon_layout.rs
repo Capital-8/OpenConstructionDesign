@@ -594,7 +594,13 @@ impl Ladder {
             }
             // a wider window hides no button, except for more or larger main commands
             if take && known.hides(now, &plan) && known.mains(&plan) <= known.mains(now) && known.larges(&plan) <= known.larges(now) {
-                plan = opened(&known, now, at, min);
+                plan = if plan.overflow_from > now.overflow_from {
+                    // the room is kept for the groups that wait in the trailing menu
+                    let back = returned(&known, now, plan.overflow_from, at);
+                    back.map_or_else(|| now.clone(), |p| opened(&known, &p, at, min))
+                } else {
+                    opened(&known, now, at, min)
+                };
             } else if take {
                 held = None;
             } else {
@@ -635,6 +641,21 @@ fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: 
         let gain = width(now, i) - width(next, i);
         !back(i) && (due || gain <= 0.0 || used + gain > at + CALM)
     })
+}
+
+/// `now` with the groups before `end` out of the trailing menu, folded; `None` without room.
+fn returned(known: &Widths, now: &Plan, end: usize, avail: f32) -> Option<Plan> {
+    let (groups, m) = (known.groups, known.m);
+    let mut plan = Plan { overflow_from: end, ..now.clone() };
+    for i in now.overflow_from..end {
+        let lead = groups[i].items.len();
+        if lead > 1 {
+            plan.form[i] = Form { stage: Stage::Collapsed, lead };
+        }
+    }
+    let menu = if end < groups.len() { m.overflow_w + m.group_gap } else { 0.0 };
+    let widths: Vec<f32> = (0..end).map(|i| known.get(i, plan.form[i])).collect();
+    known.fits(total(&widths, m) + menu, avail).then_some(plan)
 }
 
 /// `now` with every group opened that fits in `avail` points, nothing folded.

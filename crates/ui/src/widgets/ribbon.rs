@@ -4000,6 +4000,14 @@ mod tests {
                         })
                         .collect();
                     tabs += usize::from(w == widths[0]);
+                    let m = rl::Metrics::default();
+                    let rest = ins[lay.overflow_from.min(ins.len())..].iter();
+                    let folded: f32 = rest.map(|g| rl::group_at(g, rl::Stage::Collapsed, &m).0 + m.group_gap).sum();
+                    let room = band_w(w) - lay.width;
+                    // a window dragged by points keeps an arrangement up to 8 points longer
+                    if lay.overflow_from < ins.len() && (folded + 16.0 <= room || w >= 2560.0) {
+                        bad.push(format!("{lang:?} {density:?} {min:?} {tab} @{w}: without a reason: the trailing menu, {room} free"));
+                    }
                     if let Some((_, had)) = before.as_ref().filter(|b| b.0 == tab) {
                         let count = |v: &[(String, Size, bool)], large: bool| {
                             v.iter().filter(|c| c.2 && (!large || c.1 == Size::Large)).count()
