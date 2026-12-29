@@ -77,6 +77,7 @@
  "io.w.ifcImpPhasesKept": "Phasen: {n} Elemente seit dem letzten Import sowohl in der Datei als auch hier geändert; Ihre Änderungen bleiben erhalten",
  "io.w.ifcImpAdded": "{n} neue Elemente aus der Datei hinzugefügt",
  "io.w.ifcImpRemoved": "{n} Elemente entfernt, die die Datei nicht mehr enthält",
+ "io.w.ifcImpOwnAgain": "{n} Elemente dieser Datei wurden aus diesem Projekt exportiert und sind jetzt doppelt vorhanden: die Datei hat keine Verknüpfung zu ihnen. Import rückgängig machen oder einen der beiden Sätze löschen",
  "io.w.ifcImpKeptHere": "{n} Werte bleiben, wie sie hier sind; die Datei nennt andere: {list}",
  "io.w.siteImpNoCrs": "kein Koordinatensystem: die Koordinaten werden unverändert verwendet",
  "io.w.siteImpConverted": "von {from} nach {to} umgerechnet",

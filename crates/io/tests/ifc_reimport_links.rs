@@ -143,3 +143,22 @@ fn an_updated_file_says_what_it_added_and_removed() {
         assert!(said.iter().any(|l| l == line), "{line}: {said:?}");
     }
 }
+
+#[test]
+fn the_projects_own_export_read_back_into_it_is_said() {
+    let mut p = Model::open(":memory:").unwrap();
+    let level = p.add_level("L1", 0.0).unwrap();
+    let wall_type = p.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    for y in [0.0, 4.0] {
+        p.add_wall(&WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap();
+    }
+    let file = export_ifc(&p).unwrap();
+    let mut other = Model::open(":memory:").unwrap();
+    let r = import_ifc(&mut other, file.as_bytes()).unwrap();
+    assert!(!r.warnings.iter().any(|w| w.contains("now in it twice")), "{:?}", r.warnings);
+
+    let r = import_ifc(&mut p, file.as_bytes()).unwrap();
+    assert_eq!(one::<i64>(&p, "SELECT COUNT(*) FROM wall"), 4);
+    assert!(r.warnings.iter().any(|w| w.starts_with("2 elements of this file were exported from this project")), "{:?}", r.warnings);
+}
