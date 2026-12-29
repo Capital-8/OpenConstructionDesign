@@ -1514,7 +1514,7 @@ pub(crate) mod tests {
             });
             e.collect()
         };
-        let (door, window) = m.sql().query_row("SELECT min(id), max(id) FROM opening", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let (door, window): (i64, i64) = m.sql().query_row("SELECT min(id), max(id) FROM opening", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
         assert_eq!(seen(1.2), vec![], "both are cut");
         assert_eq!(seen(0.5), vec![(window, LineClass::Overhead); 3], "the window is above");
         let high = seen(2.6);

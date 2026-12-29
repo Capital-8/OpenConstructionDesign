@@ -327,7 +327,7 @@ impl PhaseIndex {
         if rows.contains_key("wall") {
             let mut st = db.prepare_cached("SELECT id, wall FROM opening")?;
             for x in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
-                let (o, w) = x?;
+                let (o, w): (i64, i64) = x?;
                 hosts.insert(o, w);
             }
         }
