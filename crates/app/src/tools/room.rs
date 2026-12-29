@@ -142,7 +142,7 @@ pub(super) fn h_room_auto(app: &mut EditorApp) {
 
 /// Locale key of why a click at `p` cannot make a room; the held-region test is the one the
 /// XLSX import uses.
-fn refusal(ed: &Editor, p: V2) -> Option<&'static str> {
+pub(super) fn refusal(ed: &Editor, p: V2) -> Option<&'static str> {
     let Some(region) = ceiling::region_at(ed, p) else {
         return Some("tool.err.room_open");
     };
@@ -188,7 +188,8 @@ pub fn pick(ed: &Editor, a: &Active, p: V2) -> Result<Rec, String> {
     }))
 }
 
-/// Wall loop under the cursor: green fill when a room can be made, nothing when open.
+/// Wall loop under the cursor: the accent when a room can be made, the refusal colour when it has
+/// one, nothing when open.
 pub fn preview(
     p: &egui::Painter,
     a: &Active,
@@ -233,6 +234,28 @@ mod tests {
                 })
                 .unwrap();
         }
+    }
+
+    /// A loop that has its room is shown as refused before the click; a free one is not.
+    #[test]
+    fn a_loop_with_a_room_is_refused_in_the_preview() {
+        use crate::wall_tool::Event;
+        let mut e = Editor::new_in_memory().unwrap();
+        boxed(&mut e, 0.0);
+        boxed(&mut e, 10.0);
+        e.reload().unwrap();
+        super::super::arm(&mut e, Kind::Room, crate::ui_lang());
+        let look = |e: &mut Editor, x: f64| {
+            e.handle(Event::Move(v2(x, 2.0)));
+            let a = e.model_tool().unwrap();
+            (a.region.is_empty(), a.invalid.as_ref().map(|r| r.msg_key))
+        };
+        assert_eq!(look(&mut e, 2.5), (false, None));
+        e.handle(Event::Click(v2(2.5, 2.0)));
+        let (open, why) = look(&mut e, 1.5);
+        assert!(!open && why == Some("tool.err.room_exists"), "{why:?}");
+        assert_eq!(look(&mut e, 12.5), (false, None), "the free loop");
+        assert_eq!(look(&mut e, 30.0), (true, None), "outside every loop");
     }
 
     #[test]
