@@ -2479,7 +2479,8 @@ fn put_footing(db: &Connection, s: &ddc_model::FootingSpec, id: Option<i64>) -> 
     exec(
         db,
         "INSERT OR REPLACE INTO iso_footing(id,level,col,x,y,ex,ey,rotation,round,steps,top_offset,\
-         material,frot,ftop) VALUES (?1,?2,NULL,?3,?4,0,0,?5,?6,?7,?8,?9,?5,?8)",
+         material,frot,ftop,etype) VALUES (?1,?2,NULL,?3,?4,0,0,?5,?6,?7,?8,?9,?5,?8,\
+         (SELECT etype FROM iso_footing WHERE id=?1))",
         params![
             id,
             s.level,
@@ -2511,7 +2512,8 @@ fn put_strip(
     exec(
         db,
         "INSERT OR REPLACE INTO strip_footing(id,level,wall,ax,ay,bx,by,bulge,width,depth,ecc,\
-         top_offset,material,ftop) VALUES (?1,?2,NULL,?3,?4,?5,?6,0,?7,?8,0,?9,?10,?9)",
+         top_offset,material,ftop,etype) VALUES (?1,?2,NULL,?3,?4,?5,?6,0,?7,?8,0,?9,?10,?9,\
+         (SELECT etype FROM strip_footing WHERE id=?1))",
         params![
             id,
             s.level,

@@ -166,7 +166,8 @@ pub fn put_ramp(db: &Connection, s: &RampSpec, id: Option<i64>) -> Result<i64, E
 fn write(db: &Connection, s: &RampSpec, id: Option<i64>) -> Result<i64, Error> {
     db.execute(
         "INSERT OR REPLACE INTO ramp(id,level,top_level,base_offset,top_offset,width,slope,\
-         thickness,landing,max_run,path,material) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+         thickness,landing,max_run,path,material,etype) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,\
+         (SELECT etype FROM ramp WHERE id=?1))",
         params![
             id,
             s.level,

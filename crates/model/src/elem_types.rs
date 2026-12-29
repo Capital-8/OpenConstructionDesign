@@ -216,4 +216,76 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.elem_types("stair").unwrap()[0].name, "Egress");
     }
+
+    #[test]
+    fn an_edited_element_keeps_its_type() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        let mid = m.add_level("Mid", 0.5).unwrap();
+        let mut stair = crate::StairSpec::straight(lv, l2, (0.0, 0.0), 0.0);
+        let mut ramp = crate::RampSpec::new(lv, Some(mid), vec![(0.0, 9.0), (6.0, 9.0)]);
+        let mut pad = crate::FootingSpec {
+            level: lv,
+            column: None,
+            at: (20.0, 0.0),
+            rotation: 0.0,
+            round: false,
+            steps: vec![crate::FootingStep { w: 1.8, l: 1.8, h: 0.3 }],
+            top_offset: 0.0,
+            material: "concrete".into(),
+        };
+        let mut strip = crate::StripFootingSpec {
+            level: lv,
+            wall: None,
+            a: (30.0, 0.0),
+            b: (36.0, 0.0),
+            bulge: 0.0,
+            width: 0.6,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: 0.0,
+            material: "concrete".into(),
+        };
+        let mut raft = crate::RaftSpec {
+            level: lv,
+            ring: vec![(40.0, 0.0), (46.0, 0.0), (46.0, 5.0), (40.0, 5.0)],
+            thickness: 0.3,
+            edge_width: 0.0,
+            edge_depth: 0.0,
+            top_offset: 0.0,
+            material: "concrete".into(),
+        };
+        let path = crate::RailingHost::Path(vec![(0.0, 17.0, 0.0), (4.0, 17.0, 0.0)]);
+        let mut rail = crate::RailingSpec::new(lv, path);
+        let ids = [
+            ("stair", m.add_stair(&stair).unwrap()),
+            ("ramp", m.add_ramp(&ramp).unwrap()),
+            ("iso_footing", m.add_footing(&pad).unwrap()),
+            ("strip_footing", m.add_strip_footings(std::slice::from_ref(&strip)).unwrap()[0]),
+            ("raft", m.add_raft(&raft).unwrap()),
+            ("railing", m.add_railing(&rail).unwrap()),
+        ];
+        for (k, id) in ids {
+            let ty = m.elem_type_add(k, "A").unwrap();
+            m.set_elem_type(k, id, Some(ty)).unwrap();
+        }
+        stair.width += 0.1;
+        m.update_stair(ids[0].1, &stair).unwrap();
+        ramp.width += 0.1;
+        m.update_ramp(ids[1].1, &ramp).unwrap();
+        pad.top_offset -= 0.1;
+        m.update_footing(ids[2].1, &pad).unwrap();
+        strip.width += 0.1;
+        m.update_strip_footing(ids[3].1, &strip).unwrap();
+        raft.thickness += 0.1;
+        m.update_raft(ids[4].1, &raft).unwrap();
+        // the way an import writes a railing again
+        rail.height += 0.1;
+        crate::put_railing(&m.db, &rail, Some(ids[5].1)).unwrap();
+        for (k, id) in ids {
+            let t = m.elem_type_of(k, id).unwrap();
+            assert_eq!(t.map(|t| t.name).as_deref(), Some("A"), "{k}");
+        }
+    }
 }
