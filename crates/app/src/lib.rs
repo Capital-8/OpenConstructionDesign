@@ -134,6 +134,8 @@ pub mod erp_revisions;
 pub mod erp_progress;
 #[cfg(feature = "link")]
 pub mod erp_element;
+#[cfg(feature = "link")]
+pub mod erp_demo;
 pub mod explain_ui;
 pub mod gen_rules_ui;
 pub mod pdf_underlay;

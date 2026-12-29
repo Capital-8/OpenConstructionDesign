@@ -1,0 +1,15 @@
+# ERP page: a revision and its effect on estimate, schedule and purchasing, window 1920x1080 (made-up answers, nobody is asked)
+size 1920x1080
+sample-demo house
+erp-status-demo effects
+tab erp
+frames 8
+shot effects-1920.png
+scroll 1800,540 0,-540
+scroll 120,540 0,-540
+frames 4
+shot effects-1920-2.png
+scroll 1800,540 0,-540
+scroll 120,540 0,-540
+frames 4
+shot effects-1920-3.png

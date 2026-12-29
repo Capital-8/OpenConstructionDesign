@@ -503,6 +503,18 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     a.erp_progress = s;
 }
 
+/// Pictures only: the made-up project, connected, nothing read yet.
+pub(crate) fn demo_place(a: &mut EditorApp) {
+    a.erp_progress = State {
+        model: a.ed.project_id(),
+        path: a.ed.project.path().map(Path::to_path_buf),
+        base: Some(crate::erp_demo::BASE.into()),
+        project: Some(crate::erp_demo::PROJECT.into()),
+        session: crate::link::panel::linked(a),
+        ..State::default()
+    };
+}
+
 /// Pictures only (`ui-shot` step `erp-status-demo status|cost|day`): ERP values made up from the
 /// open model as a mock ERP would answer, the ERP page open and one element selected.
 pub fn demo(a: &mut EditorApp, mode: &str) -> Result<(), String> {
@@ -510,7 +522,7 @@ pub fn demo(a: &mut EditorApp, mode: &str) -> Result<(), String> {
         "status" => Mode::Status,
         "cost" => Mode::Cost,
         "day" => Mode::Day,
-        _ => return Err("erp-status-demo status|cost|day".into()),
+        _ => return Err(format!("erp-status-demo status|cost|day|{}", crate::erp_demo::STATES.join("|"))),
     };
     let stored = a.ed.model.element_keys().map_err(|e| e.to_string())?;
     let ids = |table: &str| -> Vec<i64> {

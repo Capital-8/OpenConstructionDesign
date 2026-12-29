@@ -1,0 +1,15 @@
+# ERP page: one selected wall: works, prices, quantities, documents and remarks, window 800x520 (made-up answers, nobody is asked)
+size 800x520
+sample-demo house
+erp-status-demo element
+tab erp
+frames 8
+shot element-800.png
+scroll 680,260 0,-260
+scroll 120,260 0,-260
+frames 4
+shot element-800-2.png
+scroll 680,260 0,-260
+scroll 120,260 0,-260
+frames 4
+shot element-800-3.png
