@@ -5,7 +5,8 @@
 
 Shared runners differ by half, so seconds alone say nothing. ci_archive.py builds the test of the
 release tag beside the head (with the head's own test file, so both open the same files) and the
-budget step runs the two by turns, three times each, and compares the medians.
+budget step runs the two by turns and compares the medians: the big file three times each, the short
+one often enough that the release agrees with itself better than the limit it is judged by.
 """
 import os
 import re
@@ -28,6 +29,10 @@ STAGE_FROM_S = 2.0
 MODEL_MAX_S, MODEL_REF_S = 45.0, 40.0
 TOTAL_MAX_S = 150.0
 TURNS = 3
+# the short file: one first pair thrown away, then this many pairs, once more if the release's spread is wide
+SHORT_TURNS = 9
+SHORT_ROUNDS = 2
+SPREAD_MAX = 0.025
 
 _LINE = re.compile(r"OPEN-TIME (\S+): .*\| model ([\d.]+) \|.*\| total ([\d.]+) s")
 _STAGES = re.compile(r"OPEN-TIME (\S+) stages: (.*)")
@@ -75,30 +80,48 @@ def parse(text):
     return {f: (*totals[f], stages[f]) for f in totals if f in stages}
 
 
-def judge(ref, head):
-    """(failures, warnings, rows) of the runs of the release and of the head, each from `parse`."""
+def spread(values):
+    """How far the release is from itself: the medians of its odd and its even runs, apart, over the median."""
+    return abs(statistics.median(values[0::2]) - statistics.median(values[1::2])) / statistics.median(values)
+
+
+def judge(ref, head, ref_short, head_short):
+    """(failures, warnings, rows) of the big file runs and of the short file runs, each a list from `parse`."""
     bad, warn, rows = [], [], []
-    for side, runs in (("release", ref), ("head", head)):
-        for f in FILES:
+    big, short = FILES
+    groups = {big: (ref, head, TURNS), short: (ref_short, head_short, SHORT_TURNS)}
+    for f, (a, b, turns) in groups.items():
+        for side, runs in (("release", a), ("head", b)):
             n = sum(f in r for r in runs)
-            if n < TURNS:
-                bad.append(f"{side}: {f} measured {n} of {TURNS} times")
+            if n < turns or n < len(runs):
+                bad.append(f"{side}: {f} measured {n} of {max(turns, len(runs))} times")
     if bad:
         return bad, warn, rows
     med = statistics.median
-    for f in FILES:
-        a, b = med([r[f][0] for r in ref]), med([r[f][0] for r in head])
+    for f, (ra, ha, _) in groups.items():
+        totals = [r[f][0] for r in ra]
+        a, b = med(totals), med([r[f][0] for r in ha])
+        if f == short:
+            wide = spread(totals)
+            rows.append(f"{f} release against itself: {wide * 100:.1f} % over {len(totals)} runs, "
+                        f"{min(totals):.2f}-{max(totals):.2f} s")
+            if wide > SPREAD_MAX:
+                bad.append(f"{f}: not measurable here, the release differs from itself by {wide * 100:.1f} % "
+                           f"(more than {SPREAD_MAX * 100:.1f} %) after {len(totals)} runs")
+        else:
+            rows.append(f"{f} release against itself: {min(totals):.2f}-{max(totals):.2f} s "
+                        f"({(max(totals) - min(totals)) / a * 100:.1f} %)")
         rows.append(f"{f} total: release {a:.2f} s, head {b:.2f} s ({(b / a - 1) * 100:+.1f} %)")
         if b > a * TOTAL_GAIN:
             bad.append(f"{f}: {b:.2f} s is more than {(TOTAL_GAIN - 1) * 100:.0f} % over the release's {a:.2f} s")
         if b > TOTAL_MAX_S:
             bad.append(f"{f}: {b:.1f} s, budget {TOTAL_MAX_S:.0f} s")
-        for stage in ref[0][f][2]:
-            a = med([r[f][2].get(stage, 0.0) for r in ref])
-            b = med([r[f][2].get(stage, 0.0) for r in head])
+        for stage in ra[0][f][2]:
+            a = med([r[f][2].get(stage, 0.0) for r in ra])
+            b = med([r[f][2].get(stage, 0.0) for r in ha])
             if a > STAGE_FROM_S and b > a * STAGE_GAIN:
                 warn.append(f"{f} stage {stage}: {a:.2f} s -> {b:.2f} s ({(b / a - 1) * 100:+.1f} %)")
-    a, b = med([r[FILES[0]][1] for r in ref]), med([r[FILES[0]][1] for r in head])
+    a, b = med([r[big][1] for r in ref]), med([r[big][1] for r in head])
     if a > MODEL_REF_S:
         rows.append(f"model build: head {b:.1f} s, information only (the release needs {a:.1f} s here)")
     elif b > MODEL_MAX_S:
@@ -111,24 +134,43 @@ def judge(ref, head):
 def run(head_exe, ref_exe, name, env, cwd, timeout=900):
     """Run both by turns; returns (libtest-like lines of the verdict, exit code)."""
     env = dict(env, DDC_OPEN_TIME_GATED="1")
-    sides = {"release": (ref_exe, []), "head": (head_exe, [])}
+    exes = {"release": ref_exe, "head": head_exe}
     bad = []
-    for turn in range(TURNS):
-        for side in ("release", "head") if turn % 2 == 0 else ("head", "release"):
-            exe, runs = sides[side]
-            print(f"open_time_gate: {side} run {turn + 1}", flush=True)
-            try:
-                p = subprocess.run([exe, name, "--exact", "--nocapture"], cwd=cwd, env=env, timeout=timeout,
-                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-                text, rc = p.stdout.decode("utf-8", "replace"), p.returncode
-            except (OSError, subprocess.TimeoutExpired) as e:
-                text, rc = str(e), 1
-            sys.stdout.buffer.write("".join(f"  {side} | {x}\n" for x in text.splitlines()).encode("utf-8"))
-            sys.stdout.flush()
-            if rc or "1 passed" not in text:
-                bad.append(f"{side} run {turn + 1} did not pass (exit code {rc})")
-            runs.append(parse(text))
-    failed, warn, rows = judge(sides["release"][1], sides["head"][1])
+
+    def turns(count, short, start=0):
+        got = {"release": [], "head": []}
+        e = dict(env, DDC_OPEN_TIME_SHORT="1") if short else env
+        for turn in range(start, start + count):
+            for side in ("release", "head") if turn % 2 == 0 else ("head", "release"):
+                label = f"{side} {'short' if short else 'big'} run {turn + 1}"
+                print(f"open_time_gate: {label}", flush=True)
+                try:
+                    p = subprocess.run([exes[side], name, "--exact", "--nocapture"], cwd=cwd, env=e, timeout=timeout,
+                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                    text, rc = p.stdout.decode("utf-8", "replace"), p.returncode
+                except (OSError, subprocess.TimeoutExpired) as err:
+                    text, rc = str(err), 1
+                sys.stdout.buffer.write("".join(f"  {side} | {x}\n" for x in text.splitlines()
+                                                if not short or "OPEN-TIME roundtrip2k:" in x or rc).encode("utf-8"))
+                sys.stdout.flush()
+                if rc or "1 passed" not in text:
+                    bad.append(f"{label} did not pass (exit code {rc})")
+                got[side].append(parse(text))
+        return got["release"], got["head"]
+
+    ref, head = turns(TURNS, False)
+    short_ref, short_head = [], []
+    for k in range(SHORT_ROUNDS):
+        if k == 0:
+            turns(1, True)  # the first pair warms the disk cache and is thrown away
+        a, b = turns(SHORT_TURNS, True, start=1 + k * SHORT_TURNS)
+        short_ref, short_head = short_ref + a, short_head + b
+        totals = [r[FILES[1]][0] for r in short_ref if FILES[1] in r]
+        if len(totals) < 2 or spread(totals) <= SPREAD_MAX:
+            break
+        print(f"open_time_gate: the release differs from itself by {spread(totals) * 100:.1f} % after "
+              f"{len(totals)} runs", flush=True)
+    failed, warn, rows = judge(ref, head, short_ref, short_head)
     bad += failed
     for r in rows:
         print(f"open_time_gate: {r}", flush=True)
