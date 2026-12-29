@@ -110,9 +110,11 @@ pub(crate) fn own_unlinked<'a>(model: &Model, elems: impl Iterator<Item = (&'a s
     }
     let mut by_kind: std::collections::BTreeMap<&str, HashSet<&str>> = Default::default();
     {
-        let mut st = sql.prepare("SELECT count(*) FROM ext_ref WHERE guid=?1").map_err(e)?;
+        // once: ext_ref has no index by GlobalId alone
+        let mut st = sql.prepare("SELECT guid FROM ext_ref").map_err(e)?;
+        let linked: HashSet<String> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
         for (kind, guid) in elems {
-            if st.query_row([guid], |r| r.get::<_, i64>(0)).map_err(e)? == 0 {
+            if !linked.contains(guid) {
                 by_kind.entry(kind).or_default().insert(guid);
             }
         }
@@ -129,18 +131,22 @@ pub(crate) fn own_unlinked<'a>(model: &Model, elems: impl Iterator<Item = (&'a s
         .find(|k| ext_kind(k) == Some(table)) else {
             continue;
         };
-        if ids.is_none() {
-            ids = Some(Guids::load(model)?);
-        }
-        let Some(ids) = ids.as_mut() else { continue };
         let mut st = sql
             .prepare(&format!(
                 "SELECT id FROM \"{table}\" WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{table}')"
             ))
             .map_err(e)?;
-        let rows = st.query_map([], |r| r.get::<_, i64>(0)).map_err(e)?;
+        let rows: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
+        // a new project has nothing of its own: the export's ids are not worked out for it
+        if rows.is_empty() {
+            continue;
+        }
+        if ids.is_none() {
+            ids = Some(Guids::load(model)?);
+        }
+        let Some(ids) = ids.as_mut() else { continue };
         for id in rows {
-            if guids.contains(ids.get(asked, id.map_err(e)?).trim_matches('\'')) {
+            if guids.contains(ids.get(asked, id).trim_matches('\'')) {
                 n += 1;
             }
         }
