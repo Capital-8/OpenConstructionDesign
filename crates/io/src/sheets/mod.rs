@@ -1704,6 +1704,7 @@ pub fn compose_stamped(
             }
         }
         line_roles::tones_first(pen.out, front);
+        line_roles::stitch(pen.out, front);
         let facade = declutter::facade_edges(prims, &quiet, &tf);
         for ring in declutter::contours(&facade) {
             pen.line(ring, true, wt.cut, PROJ);

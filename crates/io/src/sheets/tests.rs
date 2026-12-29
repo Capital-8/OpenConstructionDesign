@@ -197,8 +197,12 @@ fn sheet_scale_and_frame_geometry() {
         .iter()
         .filter_map(|(_, m)| match m {
             Mark::Line {
-                pts, layer, weight, ..
-            } if *layer == CUT => Some((pts.len(), pts.windows(2).map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum(), *weight)),
+                pts, layer, weight, closed, ..
+            } if *layer == CUT => {
+                let back = closed.then(|| [pts[pts.len() - 1], pts[0]]);
+                let all = pts.windows(2).chain(back.iter().map(|b| &b[..]));
+                Some((pts.len(), all.map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum(), *weight))
+            }
             _ => None,
         })
         .collect();
