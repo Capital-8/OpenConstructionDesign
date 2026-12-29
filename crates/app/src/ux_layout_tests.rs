@@ -327,7 +327,7 @@ fn a_floating_panel_does_not_keep_esc_from_the_table() {
 #[test]
 fn esc_for_a_window_over_a_cell_keeps_what_is_typed() {
     let size = SIZES[0];
-    let cases = [("help.licenses", 1), ("help.licenses", 4), ("data.query", 1), ("data.query", 4), ("edit.find_replace", 1), ("edit.find_replace", 4), ("menu", 1), ("menu", 4)];
+    let cases = [("mgr.object_styles", 1), ("mgr.object_styles", 4), ("data.query", 1), ("data.query", 4), ("edit.find_replace", 1), ("edit.find_replace", 4), ("menu", 1), ("menu", 4)];
     for (over, wait) in cases {
         let at = format!("{over} after {wait} frames");
         let mut a = app();
@@ -357,7 +357,7 @@ fn esc_for_a_window_over_a_cell_keeps_what_is_typed() {
             n += 1;
         }
         assert!(!up(&a), "{at}: Esc closes it");
-        assert!(!matches!(over, "help.licenses" | "menu") || n == 1, "{at}: no field of its own, the first Esc closes it");
+        assert!(!matches!(over, "mgr.object_styles" | "menu") || n == 1, "{at}: no field of its own, the first Esc closes it");
         if a.table.editing() {
             steps(&mut a, &ctx, size, vec![press(egui::Key::Enter), vec![]]);
         }
