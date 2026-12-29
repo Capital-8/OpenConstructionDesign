@@ -77,6 +77,7 @@
  "io.w.ifcImpPhasesKept": "giai đoạn: {n} cấu kiện đã thay đổi cả trong tệp và ở đây kể từ lần nhập trước; thay đổi của bạn được giữ lại",
  "io.w.ifcImpAdded": "Đã thêm {n} cấu kiện mới trong tệp",
  "io.w.ifcImpRemoved": "Đã xóa {n} cấu kiện không còn trong tệp",
+ "io.w.ifcImpOwnAgain": "{n} cấu kiện trong tệp này được xuất từ chính dự án này và giờ có hai bản: tệp không có liên kết với chúng. Hãy hoàn tác việc nhập hoặc xóa một trong hai bộ",
  "io.w.ifcImpKeptHere": "{n} giá trị giữ nguyên như ở đây; tệp ghi giá trị khác: {list}",
  "io.w.siteImpNoCrs": "không có hệ tọa độ: các tọa độ được dùng nguyên trạng",
  "io.w.siteImpConverted": "đã chuyển đổi từ {from} sang {to}",

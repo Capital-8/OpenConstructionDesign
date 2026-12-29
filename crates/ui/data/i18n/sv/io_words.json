@@ -77,6 +77,7 @@
  "io.w.ifcImpPhasesKept": "skeden: {n} element har ändrats både i filen och här sedan senaste importen; dina ändringar behålls",
  "io.w.ifcImpAdded": "{n} nya element i filen lades till",
  "io.w.ifcImpRemoved": "{n} element som filen inte längre har togs bort",
+ "io.w.ifcImpOwnAgain": "{n} element i den här filen exporterades från det här projektet och finns nu dubbelt: filen har ingen koppling till dem. Ångra importen eller ta bort den ena uppsättningen",
  "io.w.ifcImpKeptHere": "{n} värden behålls som de är här; filen anger andra: {list}",
  "io.w.siteImpNoCrs": "inget koordinatsystem: koordinaterna används som de är",
  "io.w.siteImpConverted": "omräknat från {from} till {to}",
