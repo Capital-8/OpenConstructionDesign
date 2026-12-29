@@ -248,6 +248,30 @@ fn near_another_wall_the_hole_stays_square_and_body_and_figures_agree() {
 }
 
 #[test]
+fn a_wall_across_the_hole_counts_only_where_it_stands() {
+    // (second wall, its height, the hole stays square)
+    let cases = [
+        ("ends at the inner face", (4.0, 0.1675), (4.0, 5.0), 3.0, true),
+        ("ends short of the wall", (4.0, 0.5), (4.0, 5.0), 3.0, false),
+        ("lower than the window", (4.0, 0.0), (4.0, 5.0), 0.8, false),
+        ("beside the window", (2.0, 0.0), (2.0, 5.0), 3.0, false),
+        ("a lining along the wall", (1.0, 0.335), (7.0, 0.335), 3.0, false),
+    ];
+    for (name, a, b, height, square) in cases {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = wall_type(&mut m, "Clad", &LAYERS);
+        let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+        let s = WallSpec { a, b, level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None };
+        m.add_walls_bound(&[s], &[0.0]).unwrap();
+        let o = window(&mut m, w, 3.5);
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+        assert_eq!(m.opening_reveal_refusal(o).unwrap(), square.then_some(RevealRefusal::Joint), "{name}");
+        near(&body(&m, w), &rows(&m, w), name);
+    }
+}
+
+#[test]
 fn a_joined_column_does_not_take_the_added_volume() {
     let (mut m, lv, _, w, o) = one();
     let t = m.add_member_type("C300", &Shape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();

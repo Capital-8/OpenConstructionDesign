@@ -2307,6 +2307,7 @@ fn build_walls(
     let mut rows = vec![];
     let mut reveals = vec![];
     let revealed = crate::opening_reveal::any(db)?;
+    let around = crate::opening_reveal::Around::new(&strips, if revealed { &joined.rings[..] } else { &[] });
     // wall edits: profiles, structure regions, return, stacked type
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
@@ -2336,6 +2337,8 @@ fn build_walls(
             plain: bulges[i] == 0.0 && leans[i].is_plain(),
             layers: layers.get(first_layer[i]..first_layer[i] + s.layers.len()).unwrap_or(&[]),
             past: &past,
+            at: i,
+            around: &around,
         };
         let own_reveals = if ops.is_empty() { vec![] } else { crate::opening_reveal::of_wall(db, &host, &ops)? };
         let reveal_of = |id: i64| own_reveals.iter().find(|r| r.opening == id).map(|r| r.delta(s.layers.len()));
