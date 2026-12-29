@@ -47,7 +47,7 @@ class Run:
         self.ctx = pw.chromium.launch_persistent_context(str(WORK / name), channel="chromium", headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"], **context)
         p = self.p = Page.__new__(Page); g = p.g = self.ctx.pages[0] if self.ctx.pages else self.ctx.new_page()
         g.on("pageerror", lambda e: self.bad.append(f"pageerror: {e}"[:250])); g.on("crash", lambda _: self.bad.append("crash"))
-        g.on("console", lambda m: self.bad.append(f"console: {m.text} {m.location.get('url', '')}"[:250]) if m.type == "error" else None)
+        g.on("console", lambda m: self.bad.append(f"console: {m.text} {m.location.get('url', '')}"[:250]) if m.type == "error" or "3d view:" in m.text else None)
         g.on("request", lambda r: None if r.url.startswith(URL.split("/app/")[0]) or r.url.startswith(("data:", "blob:")) else self.away.append(r.url[:120]))
         t = time.time()
         g.goto(URL + "?lang=" + lang + query, timeout=600000)
@@ -119,7 +119,10 @@ with sync_playwright() as pw:
         elif r.press("Chat"):
             r.seen("chat_tab")
         r.close()
-    for name, query in (("first_default", ""), ("first_3d", "&view=3d")):
-        r = Run(pw, name, "en", DESK, query)
+    for name, lang, query in (("first_default", "en", ""), ("first_3d", "en", "&view=3d"), ("first_3d_fa", "fa", "&view=3d"), ("first_3d_he", "he", "&view=3d")):
+        r = Run(pw, name, lang, DESK, query)
         r.seen("view", 3000)
+        flag = r.p.screen().get("view3d")
+        print("VIEW3D", name, flag, flush=True)
+        assert flag is bool(query), (name, flag)
         r.close()
