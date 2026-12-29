@@ -20,7 +20,7 @@ fn copies(flat: bool, apart: bool) -> Scene {
             .map(|e| {
                 let at = if flat {
                     let n = k * 100 + e;
-                    Vec3::new((n % 40) as f32, (n / 40) as f32, 0.0)
+                    Vec3::new((n % 40) as f32 * 1.5, (n / 40) as f32 * 1.5, 0.0)
                 } else {
                     Vec3::new((e % 10) as f32 * 1.5, (e / 10) as f32 * 1.5, k as f32 * 1.5)
                 };
@@ -37,11 +37,16 @@ fn copies(flat: bool, apart: bool) -> Scene {
     Scene::new(vec![]).with_instanced(groups)
 }
 
-/// Turning pictures, one per pass: pass 0 selects nothing, pass n the elements with bit n - 1 set.
-fn turning(flat: bool, apart: bool, passes: u32) -> Result<Vec<Vec<u8>>, String> {
-    let (target, pitch) = if flat { (Vec3::new(19.5, 14.5, 0.0), 1.4) } else { (Vec3::new(7.0, 7.0, 9.0), 0.3) };
-    let distance = if flat { 100.0 } else { 80.0 };
-    let cam = |yaw: f32| OrbitCamera { target, yaw, pitch, distance, scene_radius: 40.0, ..Default::default() };
+/// Turning pictures, one per pass: pass 0 selects nothing, passes 1 to 11 the elements with one
+/// bit of their number set, pass 12 all of them. `lines` off: no edge lines on any copy.
+fn turning(flat: bool, apart: bool, passes: u32, lines: bool) -> Result<Vec<Vec<u8>>, String> {
+    // side by side from above, every box in view and apart from its neighbours
+    let (target, pitch, yaws) = if flat {
+        (Vec3::new(29.25, 21.75, 0.0), 1.5, [1.37, 1.57])
+    } else {
+        (Vec3::new(7.0, 7.0, 9.0), 0.3, [0.3, 0.5])
+    };
+    let cam = |yaw: f32| OrbitCamera { target, yaw, pitch, distance: 80.0, scene_radius: 40.0, ..Default::default() };
     let scene = copies(flat, apart);
     let mut v = Views::new(&scene, 1, (640, 400))?;
     v.r.redraw_at_rest = true;
@@ -53,11 +58,14 @@ fn turning(flat: bool, apart: bool, passes: u32) -> Result<Vec<Vec<u8>>, String>
     v.r.chunks.cfg.prepass_draws_moving = u64::MAX;
     // a turning frame keeps the shadow map of an earlier one, whatever was loaded by then
     v.r.chunks.cfg.shadow_tris = 0;
+    if !lines {
+        v.r.chunks.cfg.crease_limit = 0;
+    }
     v.r.chunks.sync(&v.device, &scene);
     Ok((0..passes)
         .map(|pass| {
             let mut selected: Vec<(u32, u32)> = (1..=1200u32)
-                .filter(|e| pass > 0 && (e >> (pass - 1)) & 1 == 1)
+                .filter(|e| pass == 12 || (pass > 0 && (e >> (pass - 1)) & 1 == 1))
                 .map(|e| (e, e + 1))
                 .collect();
             if pass > 0 {
@@ -67,8 +75,8 @@ fn turning(flat: bool, apart: bool, passes: u32) -> Result<Vec<Vec<u8>>, String>
             v.r.set_selection(selected.into());
             let mut picture = vec![];
             for k in 0..200 {
-                v.frame(&[cam(0.3)]);
-                picture = v.frame(&[cam(0.5)]).remove(0);
+                v.frame(&[cam(yaws[0])]);
+                picture = v.frame(&[cam(yaws[1])]).remove(0);
                 if k > 4 && v.r.chunks.frame_stats().pending == 0 {
                     break;
                 }
@@ -82,14 +90,14 @@ fn turning(flat: bool, apart: bool, passes: u32) -> Result<Vec<Vec<u8>>, String>
         .collect())
 }
 
-/// Turning, the grouped copies show the picture of a draw per copy, pixel for pixel. Side by side,
-/// every pixel also belongs to the same element (selected bit by bit of the element numbers).
-/// Stacked, the see-through shade of a selection follows the draw order, as it did in 2.1.4, so
-/// the two ways are compared there without one.
+/// Turning, the grouped copies show the picture of a draw per copy, pixel for pixel, and every
+/// pixel belongs to the same element (selected bit by bit of the element numbers). Selections are
+/// compared without edge lines: a group with a selected copy draws the lines of all its copies, a
+/// draw per copy only those of the selected one (as in 2.1.4).
 #[test]
 fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
-    for (flat, passes) in [(false, 1u32), (true, 12)] {
-        let (own, grouped) = match (turning(flat, true, passes), turning(flat, false, passes)) {
+    for (flat, passes, lines) in [(false, 1u32, true), (false, 13, false), (true, 13, false)] {
+        let (own, grouped) = match (turning(flat, true, passes, lines), turning(flat, false, passes, lines)) {
             (Ok(a), Ok(b)) => (a, b),
             (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
         };
@@ -99,7 +107,7 @@ fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
             assert!(pass == 0 || *a != own[0], "flat {flat}, pass {pass}: the selection shows");
             let far = a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| p != q).count();
             let first = a.chunks(4).zip(b.chunks(4)).enumerate().find(|(_, (p, q))| p != q);
-            assert_eq!(far, 0, "flat {flat}, pass {pass}: {far} px differ, first (pixel, colours) {first:?}");
+            assert_eq!(far, 0, "flat {flat}, lines {lines}, pass {pass}: {far} px differ, first (pixel, colours) {first:?}");
         }
     }
 }
