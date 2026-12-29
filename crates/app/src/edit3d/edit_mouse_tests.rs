@@ -127,6 +127,13 @@ fn a_wall_started_on_a_wall_corner_seen_in_3d_starts_there() {
 #[test]
 fn moving_by_a_far_corner_lands_on_that_corner() {
     let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((0.0, 4.0), (4.0, 4.0))]);
+    // the corners differ in height, so one plane cannot serve both points
+    let (far, high) = (r.walls()[1], 4.2);
+    r.a.ed
+        .run_op(OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+            crate::elem::api::set(m, "wall", far, "height", "4.2", &ddc_model::TypeScope::Auto)
+        })))
+        .unwrap();
     r.flat_look();
     let (h, t) = (r.a.ed.walls[0].height, r.half());
     let c = r.column((1.0, -3.0));
@@ -136,7 +143,7 @@ fn moving_by_a_far_corner_lands_on_that_corner() {
     r.settle();
     // from the top corner of one wall to that of the other: 4 m along y
     r.lone_click([4.0, -t, h]);
-    r.lone_click([4.0, 4.0 - t, h]);
+    r.lone_click([4.0, 4.0 - t, high]);
     let at = r.a.ed.model.column(c).unwrap().at;
     assert!(near(at.0, 1.0, 0.02) && near(at.1, 1.0, 0.02), "{at:?} {}", r.status());
 }
@@ -229,14 +236,15 @@ fn every_drawing_command_answers_in_3d() {
             continue;
         }
         r.settle();
-        let (pushes, said) = (r.a.ed.pushes, r.a.ed.status_seq);
+        // the hint of the start is no answer to the clicks
+        r.a.ed.status = None;
+        let pushes = r.a.ed.pushes;
         for p in [[1.0, 1.0, 0.0], [3.0, 1.0, 0.0], [3.0, 3.0, 0.0], [1.0, 3.0, 0.0]] {
             r.lone_click(p);
         }
         r.key(Key::Enter);
-        let wrote = r.a.ed.pushes != pushes;
-        if !wrote && r.a.ed.status_seq == said {
-            silent.push(format!("{tool}: nothing written, 3D {}, {:?}", r.a.view3d, r.a.ed.status));
+        if r.a.ed.pushes == pushes && r.a.ed.status.is_none() {
+            silent.push(format!("{tool}: nothing written or said, 3D {}", r.a.view3d));
         }
     }
     assert!(silent.is_empty(), "{silent:#?}");
