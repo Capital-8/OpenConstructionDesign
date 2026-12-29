@@ -2009,7 +2009,7 @@ mod tests {
             let esc = || vec![key_event(Key::Escape, false, Modifiers::NONE)];
             assert_eq!(draw(esc(), false), own, "own {own}: the first Esc");
             if own {
-                draw(vec![], false);
+                draw(vec![release(Key::Escape)], false);
                 assert!(!draw(esc(), false), "the second Esc closes the window");
             }
         }
