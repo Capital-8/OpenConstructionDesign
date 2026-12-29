@@ -399,9 +399,11 @@ jobs:
           if [ -n "$app_filter" ]; then compile cargo test --no-run --locked -p ddc-app -p ddc-cli
           else compile cargo check --locked -p ddc-app -p ddc-cli --tests; fi
       - name: tests
+        timeout-minutes: 60
         if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         shell: bash
         env:
+          PYTHONUNBUFFERED: '1'
           # the log is read by line patterns
           CARGO_TERM_COLOR: never
           # the ddc-io writer tests leave their .dwg files here for the independent reader below
@@ -419,7 +421,7 @@ jobs:
               ddc-app|ddc-cli|ddc-web-editor) [ -n "${{ inputs.crates }}" ] || continue ;;
             esac
             echo "== cargo test -p $p" >> check.log
-            rc=0; python tools/known_tests.py run "$p" --out . -- --locked >> check.log 2>&1 || rc=$?; echo "[$p] exit $rc" >> check.log
+            rc=0; python tools/known_tests.py run "$p" --out . -- --locked 2>&1 | tee -a check.log || rc=$?; echo "[$p] exit $rc" >> check.log
             # the ERP contract tests need the mock ERP, which is behind a feature
             if [ "$p" = ddc-link ]; then
               echo "== cargo test -p ddc-link --features mock-erp" >> check.log
@@ -438,7 +440,7 @@ jobs:
             app_built=1
             echo "== cargo test -p ddc-app $app_filter" >> check.log
             # the filters are words: left unquoted on purpose
-            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- $app_filter > app_tests.log 2>&1 || rc=$?
+            rc=0; python tools/known_tests.py run ddc-app --out . -- --locked -- $app_filter 2>&1 | tee app_tests.log || rc=$?
             cat app_tests.log >> check.log; echo "[ddc-app filter] exit $rc" >> check.log
             # a word that runs no test (a typo, a renamed test, only ignored tests) must not look like a green
             # check. After a compile error no test is named at all: that error is the reason, not the filters
