@@ -1364,5 +1364,10 @@
 "cmd.file.design_values.desc": "8e9bf672",
 "room_loads.assumed": "f26367af",
 "project.values_withdrawn": "bbd709a5",
-"wall_type.wt.u": "a5e49d0a"
+"wall_type.wt.u": "a5e49d0a",
+"whereis.file.new": "4829cc73",
+"whereis.arch.stair": "3aa001f4",
+"whereis.app.help": "9e2b6de8",
+"whereis.ui.theme.dark": "4ec9cd34",
+"whereis.help.sample": "817aafaa"
 }

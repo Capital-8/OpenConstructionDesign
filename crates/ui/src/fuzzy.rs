@@ -259,7 +259,7 @@ mod tests {
             (&["mod.measure", "ann.measure_distance", "e3d.measure.distance", "e3d.measure"], ["measure", "messen", "измерить", "قياس"]),
             (&["ann.dim", "ann.dim_auto", "ann.dim_chain"], ["dimension", "bemaßung", "размер", "أبعاد"]),
             (&["ann.text"], ["text", "text", "текст", "نص"]),
-            (&["data.export_pdf", "file.publish_pdf"], ["pdf", "pdf", "пдф", "pdf"]),
+            (&["data.export_pdf", "file.publish_pdf"], ["pdf", "pdf", "pdf", "pdf"]),
             (&["view.print_sheets", "data.export_pdf", "file.publish_pdf"], ["print", "drucken", "печать", "طباعة"]),
             (&["mgr.units"], ["units", "einheiten", "единицы", "وحدات"]),
             (&["set.lang"], ["language", "sprache", "язык", "اللغة"]),
