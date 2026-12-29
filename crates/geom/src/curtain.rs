@@ -381,6 +381,30 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
         let along = d.dot(t);
         (1.0 / along, -v3(-d.y, d.x, 0.0).dot(t) / along)
     };
+    // as `inset` turned into run along the chord `d`, with the skew of that end. The face of the
+    // edge mullion covering a line stands square to the curve at its own line, not at this one.
+    let reach = |i: usize, seg: usize, far: bool, d: V3| -> (f64, f64) {
+        let k = i + usize::from(far);
+        let f = face_at(k, seg, d);
+        let flat = (inset(true, i, seg, far) * f.0, f.1);
+        let last = u.len() - 1;
+        let e = if far { last } else { 0 };
+        let m = sec(true, e, seg);
+        if axis.arc.is_none() || k == 0 || k == last || matches!(m, Section::Circle { .. }) {
+            return flat;
+        }
+        let l = axis.left_at(u[e]);
+        let t = v3(l.y, -l.x, 0.0);
+        let (c, end) = (axis.point_at(u[k]), axis.point_at(u[e]));
+        let gap = v3(c.x - end.x, c.y - end.y, 0.0).dot(t);
+        let edge = m.width() - if far { -gap } else { gap };
+        let own = sec(true, k, seg).width() / 2.0;
+        if edge <= own {
+            return (own * f.0, f.1);
+        }
+        let along = d.dot(t);
+        (edge / along, -v3(-d.y, d.x, 0.0).dot(t) / along)
+    };
     let mut cells = vec![];
     for i in 0..nu {
         for j in 0..nv {
@@ -393,8 +417,7 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
             let width = (c[1] - c[0]).len();
             let height = v[j + 1] - v[j];
             let chord = (c[1] - c[0]) * (1.0 / width.max(1e-12));
-            let (f0, f1) = (face_at(i, j, chord), face_at(i + 1, j, chord));
-            let (s0, s1) = (inset(true, i, j, false) * f0.0, inset(true, i, j, true) * f1.0);
+            let ((s0, k0), (s1, k1)) = (reach(i, j, false, chord), reach(i, j, true, chord));
             let (h0, h1) = (inset(false, j, i, false), inset(false, j, i, true));
             let (nw, nh) = ((width - s0 - s1).max(0.0), (height - h0 - h1).max(0.0));
             let side = (c[1] - c[0]) * (1.0 / width.max(1e-12));
@@ -439,7 +462,7 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
                 net,
                 net_area,
                 outline,
-                skew: [f0.1, f1.1],
+                skew: [k0, k1],
             });
         }
     }
@@ -496,16 +519,16 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
         for i in 0..nu {
             let section = sec(false, k, i);
             // faces of the verticals at this height: rows on both sides of the line
-            let face = |far: bool| {
-                let row = |j: usize| inset(true, i, j, far);
-                row(k.min(nv.saturating_sub(1))).max(row(k.saturating_sub(1)))
-            };
             let (a, b) = (p(u[i], z), p(u[i + 1], z));
             let len = (b - a).len();
             let chord = (b - a) * (1.0 / len.max(1e-12));
             let row = k.min(nv.saturating_sub(1));
-            let (f0, f1) = (face_at(i, row, chord), face_at(i + 1, row, chord));
-            let (s0, s1) = (face(false) * f0.0, face(true) * f1.0);
+            let face = |far: bool| {
+                let other = reach(i, k.saturating_sub(1), far, chord);
+                let own = reach(i, row, far, chord);
+                if other.0 > own.0 { other } else { own }
+            };
+            let ((s0, k0), (s1, k1)) = (face(false), face(true));
             if len - s0 - s1 <= 1e-9 {
                 continue;
             }
@@ -541,7 +564,7 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
                     line: k,
                     seg: i,
                     section,
-                    skew: [f0.1, f1.1],
+                    skew: [k0, k1],
                 });
             }
         }
@@ -846,6 +869,27 @@ mod tests {
         }
         let body = mesh(&Layout { bars: vec![], ..l.clone() }, &[Some(t); 4]);
         assert!((body.volume() - panels).abs() < 1e-9, "{} of {panels}", body.volume());
+    }
+
+    /// The field next to the end is narrower than the end mullion: that mullion alone stands there,
+    /// and what reaches it ends on its face, square to the curve at the end.
+    #[test]
+    fn a_curve_ends_on_the_edge_mullion_that_covers_a_line() {
+        let ax = Axis::new(v2(0.0, 0.0), v2(4.91, 0.0), -0.6).unwrap();
+        let u = spacing_lines(ax.length(), 1.97);
+        assert!(ax.length() - u[u.len() - 2] < 0.11, "{u:?}");
+        let m = Section::Rect { w: 0.11, d: 0.03 };
+        let l = layout(&ax, 0.0, &u, &[0.0, 0.3, 1.0], m, m);
+        let i = u.len() - 3;
+        let k = l.cells.iter().position(|c| (c.i, c.j) == (i, 0)).unwrap();
+        let mut one = vec![None; l.cells.len()];
+        one[k] = Some(0.025);
+        let body = mesh(&Layout { bars: vec![], ..l.clone() }, &one);
+        let (p, n) = (ax.point_at(ax.length()), ax.left_at(ax.length()));
+        let t = v2(n.y, -n.x);
+        let on = body.positions.iter().filter(|q| ((v2(q.x, q.y) - p).dot(t) + 0.11).abs() < 1e-9).count();
+        assert_eq!(on, 4);
+        assert!(body.positions.iter().all(|q| (v2(q.x, q.y) - p).dot(t) <= -0.11 + 1e-9));
     }
 
     /// No two mullion bodies overlap: interiors of their bounding boxes in wall coordinates.
