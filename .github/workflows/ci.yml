@@ -38,6 +38,7 @@ env:
   PREVIEW_BASE: "1.5.0"
 
 jobs:
+  # max-parallel and the extra needs keep one run at 10 runners (20 are shared); longest units go first
   plan:
     name: plan
     runs-on: ubuntu-latest
@@ -144,6 +145,7 @@ jobs:
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.builds) }}
     steps:
@@ -205,6 +207,7 @@ jobs:
     timeout-minutes: 55
     strategy:
       fail-fast: false
+      max-parallel: 5
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.tests) }}
     env:
@@ -265,7 +268,7 @@ jobs:
   generator:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
     # after the blocking builds, so that it takes no machine from them; a red build does not stop it
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, python-api]
     # nightly, a full manual run, or a pull request with the label `gen`
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && inputs.leave_out_generator_and_timing != true && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
     continue-on-error: true
@@ -273,6 +276,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         unit:
           - {crate: ddc-gen, shard: 1/7}
@@ -298,23 +302,24 @@ jobs:
   # Timing measurements and heavy matrices: they run and report, and block nothing.
   heavy:
     name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, python-api]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' && inputs.leave_out_generator_and_timing != true }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         os: ${{ fromJSON(needs.plan.outputs.os) }}
         unit:
           - {crate: ddc-app, shard: 1/4}
-          - {crate: ddc-app, shard: 2/4}
-          - {crate: ddc-app, shard: 3/4}
           - {crate: ddc-app, shard: 4/4}
+          - {crate: ddc-app, shard: 3/4}
+          - {crate: ddc-app, shard: 2/4}
           - {crate: ddc-model}
-          - {crate: ddc-render}
           - {crate: ddc-io, features: link}
+          - {crate: ddc-render}
     env:
       # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
       # finds no adapter, or no reference picture, fails instead of passing unseen
@@ -379,7 +384,7 @@ jobs:
   # The Python package: its generated methods match the command registry, and it drives a ddc of this commit.
   python-api:
     name: python package
-    needs: plan
+    needs: [plan, build]
     if: needs.plan.outputs.done != 'true'
     uses: ./.github/workflows/python-api.yml
 
@@ -424,7 +429,7 @@ jobs:
 
   uq:
     name: uq quality bench (advisory)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, test]
     # in full runs only: the score never blocks
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: windows-latest
@@ -483,7 +488,7 @@ jobs:
 
   macos-check:
     name: macOS build check (beta, advisory)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, test]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 90
