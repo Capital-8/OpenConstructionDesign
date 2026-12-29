@@ -2767,6 +2767,7 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
         s.save(db, "load", "id", id)?;
     }
     let (new, _) = split_in(db, wall, t)?;
+    carry::split_wall(db, s, wall, new, t)?;
     for (d, refs) in dims {
         let mut rs = parse_refs(&refs)?;
         let mut hit = false;
