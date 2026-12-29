@@ -546,7 +546,8 @@ fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
         .collect::<Result<_, _>>()?;
     let mut noted = std::collections::BTreeSet::new();
     for (row, issue, table, id) in elems {
-        if !db.prepare_cached(listed)?.exists([&table])? || there(&table, id)? {
+        // a negative id is a roof drawn from a shell, not a row of its table
+        if id <= 0 || !crate::topics::is_element_table(&table) || there(&table, id)? {
             continue;
         }
         if noted.insert(issue) {
