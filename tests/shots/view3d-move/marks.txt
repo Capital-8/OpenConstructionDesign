@@ -9,7 +9,7 @@ run view.3d
 wait 3
 run view.zoom_fit
 frames 10
-tap 640,430
+tap 560,470
 frames 10
 shot select_shaded.png
 run view.style_hidden
