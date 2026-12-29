@@ -1014,6 +1014,8 @@ pub struct Model {
     pub(crate) memo: roof_edge::Memo,
     /// Reads of a window frame until the next write (`read_cached`).
     reads: read_cache::Reads,
+    /// Formulas of the project parameters until the next write.
+    formulas: params::Formulas,
     /// Index for partial recompute of derived tables (`regen`).
     pub(crate) regen: regen::Index,
     /// Rebar bars until the next file change.
@@ -1267,6 +1269,7 @@ impl Model {
             struct_cache: Default::default(),
             memo: Default::default(),
             reads: Default::default(),
+            formulas: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
             net_cache: Default::default(),

@@ -11,6 +11,7 @@
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::fmt;
+use std::sync::Arc;
 
 use ddc_geom::component::expr::{self, q, Code, Cx, Dim, Expr, ExprError, Fail, Q};
 use ddc_geom::component::{name, table};
@@ -246,7 +247,7 @@ impl Entry {
 }
 
 /// Every parameter with its formula, by name.
-struct Book {
+pub(crate) struct Book {
     all: Vec<Entry>,
     by: HashMap<String, Vec<usize>>,
 }
@@ -262,7 +263,79 @@ struct At<'a> {
 
 type Got = Result<Option<PVal>, FormulaFault>;
 
+/// Stored values by parameter, table and row.
+type Stored = HashMap<i64, HashMap<String, HashMap<i64, Value>>>;
+
+/// Where a formula takes the stored values from.
+struct Own<'a> {
+    db: &'a Connection,
+    /// Values read beforehand; a parameter not in it is asked row by row.
+    read: Stored,
+}
+
+impl<'a> Own<'a> {
+    fn live(db: &'a Connection) -> Self {
+        Own { db, read: HashMap::new() }
+    }
+
+    fn get(&self, t: ParamType, param: i64, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
+        match self.read.get(&param) {
+            Some(m) => Ok(m.get(kind).and_then(|r| r.get(&id)).and_then(|v| from_sql(t, v.clone()))),
+            None => raw_value(self.db, t, param, kind, id),
+        }
+    }
+}
+
+/// The formulas of a model until its next write, or the commit of another connection.
+#[derive(Default)]
+pub(crate) struct Formulas(RefCell<Option<(u64, i64, Arc<Book>)>>);
+
+impl Model {
+    pub(super) fn book(&self) -> Result<Arc<Book>, Error> {
+        // a rollback does not turn `total_changes` back, so nothing is kept inside a transaction
+        if !self.db.is_autocommit() {
+            return Book::shared(&self.db);
+        }
+        let others: i64 = self.db.prepare_cached(crate::read_cache::OTHERS)?.query_row([], |r| r.get(0))?;
+        let now = self.db.total_changes();
+        if let Some((w, o, b)) = &*self.formulas.0.borrow() {
+            if (*w, *o) == (now, others) {
+                return Ok(b.clone());
+            }
+        }
+        let b = Book::shared(&self.db)?;
+        *self.formulas.0.borrow_mut() = Some((now, others, b.clone()));
+        Ok(b)
+    }
+}
+
 impl Book {
+    pub(crate) fn shared(db: &Connection) -> Result<Arc<Book>, Error> {
+        Ok(Arc::new(Self::load(db)?))
+    }
+
+    /// Stored values of parameter `i` and of all its formula reads, one query for each.
+    fn stored(&self, db: &Connection, i: usize) -> Result<Stored, Error> {
+        let (mut out, mut todo) = (Stored::new(), vec![i]);
+        while let Some(j) = todo.pop() {
+            let e = &self.all[j];
+            if out.contains_key(&e.def.id) {
+                continue;
+            }
+            let mut st = db.prepare_cached("SELECT kind, ref, value FROM pparam_val WHERE param=?1")?;
+            let mut rows = st.query([e.def.id])?;
+            let mut of: HashMap<String, HashMap<i64, Value>> = HashMap::new();
+            while let Some(r) = rows.next()? {
+                of.entry(r.get(0)?).or_default().insert(r.get(1)?, r.get(2)?);
+            }
+            out.insert(e.def.id, of);
+            if let Some((_, Ok(x))) = &e.formula {
+                todo.extend(Self::names(x).iter().filter_map(|n| self.find(n).ok()));
+            }
+        }
+        Ok(out)
+    }
+
     fn load(db: &Connection) -> Result<Book, Error> {
         let mut ext: HashMap<i64, (Option<String>, Value)> = HashMap::new();
         {
@@ -396,18 +469,18 @@ impl Book {
     }
 
     /// Value of parameter `i` on a row: its formula, its own value, or the default.
-    fn value(&self, db: &Connection, i: usize, at: &At, done: &mut HashMap<usize, Got>) -> Result<Got, Error> {
+    fn value(&self, own: &Own, i: usize, at: &At, done: &mut HashMap<usize, Got>) -> Result<Got, Error> {
         if let Some(g) = done.get(&i) {
             return Ok(g.clone());
         }
         // a circle a merge brought in ends here instead of never
         done.insert(i, Err(FormulaFault::Cycle(vec![self.all[i].def.spec.name.clone()])));
-        let got = self.fresh(db, i, at, done)?;
+        let got = self.fresh(own, i, at, done)?;
         done.insert(i, got.clone());
         Ok(got)
     }
 
-    fn fresh(&self, db: &Connection, i: usize, at: &At, done: &mut HashMap<usize, Got>) -> Result<Got, Error> {
+    fn fresh(&self, own: &Own, i: usize, at: &At, done: &mut HashMap<usize, Got>) -> Result<Got, Error> {
         let me = &self.all[i];
         let s = &me.def.spec;
         let slot = match (s.per_type, at.ty) {
@@ -424,8 +497,8 @@ impl Book {
             None => TYPE_OF.iter().any(|t| t.1 == at.kind && s.categories.iter().any(|x| x == t.0)),
         };
         let Some((_, parsed)) = &me.formula else {
-            let own = raw_value(db, s.ptype, me.def.id, kind, id)?;
-            return Ok(Ok(own.or_else(|| me.fallback(at).filter(|_| bound))));
+            let v = own.get(s.ptype, me.def.id, kind, id)?;
+            return Ok(Ok(v.or_else(|| me.fallback(at).filter(|_| bound))));
         };
         if !bound {
             return Ok(Ok(None));
@@ -440,7 +513,7 @@ impl Book {
                 Err(f) => Err(f),
                 Ok(j) => {
                     let o = &self.all[j].def.spec;
-                    match self.value(db, j, at, done)? {
+                    match self.value(own, j, at, done)? {
                         Err(f) => Err(f),
                         Ok(None) => Err(FormulaFault::NoValue(o.name.clone())),
                         Ok(Some(v)) => match (v.as_f64(), dim(o.ptype)) {
@@ -555,12 +628,43 @@ fn row_at<'a>(db: &Connection, kind: &'a str, id: i64) -> Result<At<'a>, Error> 
 }
 
 /// Value of parameter `param` on an instance or type row, computed or by default.
+/// [`row_at`] of every row of a table, in one query.
+fn rows_at<'a>(db: &Connection, kind: &'a str) -> Result<Vec<At<'a>>, Error> {
+    let on_type = TYPE_OF.iter().any(|t| t.1 == kind);
+    let ty = TYPE_OF.iter().find(|t| t.0 == kind).filter(|_| !on_type);
+    let opening = kind == "opening";
+    let cat = CATEGORIES.iter().find(|c| c.1 == kind).map(|c| c.0).filter(|_| !on_type);
+    let col = if opening { "kind" } else { ty.map_or("NULL", |t| t.2) };
+    let mut st = db.prepare_cached(&format!("SELECT id, {col} FROM {kind}"))?;
+    let mut rows = st.query([])?;
+    let mut out = vec![];
+    while let Some(r) = rows.next()? {
+        let of = match ty {
+            Some(t) => Some((t.1, r.get(1)?)),
+            None => None,
+        };
+        let cat = match opening {
+            true => match r.get::<_, String>(1)?.as_str() {
+                "door" => Some("door"),
+                "window" => Some("window"),
+                _ => None,
+            },
+            false => cat,
+        };
+        out.push(At { kind, id: r.get(0)?, ty: (!on_type).then_some(of), cat });
+    }
+    Ok(out)
+}
+
 pub(super) fn value(db: &Connection, param: i64, kind: &str, id: i64) -> Result<Got, Error> {
-    let book = Book::load(db)?;
+    value_in(&Book::load(db)?, db, param, kind, id)
+}
+
+pub(super) fn value_in(book: &Book, db: &Connection, param: i64, kind: &str, id: i64) -> Result<Got, Error> {
     let Some(i) = book.at(param) else {
         return Ok(Ok(None));
     };
-    book.value(db, i, &row_at(db, kind, id)?, &mut HashMap::new())
+    book.value(&Own::live(db), i, &row_at(db, kind, id)?, &mut HashMap::new())
 }
 
 /// (table, id) -> value of every bound row, type rows for a type parameter.
@@ -570,6 +674,7 @@ pub(super) fn values(db: &Connection, param: i64) -> Result<HashMap<(String, i64
     let Some(i) = book.at(param) else {
         return Ok(out);
     };
+    let own = Own { db, read: book.stored(db, i)? };
     let s = &book.all[i].def.spec;
     let mut tables: Vec<&str> = if s.per_type {
         TYPE_OF.iter().filter(|t| s.categories.iter().any(|c| c == t.0)).map(|t| t.1).collect()
@@ -579,13 +684,9 @@ pub(super) fn values(db: &Connection, param: i64) -> Result<HashMap<(String, i64
     tables.sort_unstable();
     tables.dedup();
     for t in tables {
-        let ids: Vec<i64> = db
-            .prepare_cached(&format!("SELECT id FROM {t}"))?
-            .query_map([], |r| r.get(0))?
-            .collect::<Result<_, _>>()?;
-        for id in ids {
-            if let Ok(Some(v)) = book.value(db, i, &row_at(db, t, id)?, &mut HashMap::new())? {
-                out.insert((t.to_string(), id), v);
+        for at in rows_at(db, t)? {
+            if let Ok(Some(v)) = book.value(&own, i, &at, &mut HashMap::new())? {
+                out.insert((t.to_string(), at.id), v);
             }
         }
     }
@@ -885,12 +986,13 @@ impl Model {
         if !has(&self.db, d.id)? {
             return rows.iter().map(|&(k, id)| self.param_value_of(d, k, id)).collect();
         }
-        let book = Book::load(&self.db)?;
+        let book = self.book()?;
+        let own = Own::live(&self.db);
         let Some(i) = book.at(d.id) else {
             return Ok(vec![None; rows.len()]);
         };
         rows.iter()
-            .map(|&(k, id)| Ok(book.value(&self.db, i, &row_at(&self.db, k, id)?, &mut HashMap::new())?.unwrap_or(None)))
+            .map(|&(k, id)| Ok(book.value(&own, i, &row_at(&self.db, k, id)?, &mut HashMap::new())?.unwrap_or(None)))
             .collect()
     }
 
@@ -899,7 +1001,7 @@ impl Model {
         if !has_formula(&self.db, param)? {
             return Ok(None);
         }
-        Ok(value(&self.db, param, kind, id)?.err())
+        Ok(value_in(&self.book()?, &self.db, param, kind, id)?.err())
     }
 
     /// True: a value is written on this row itself, not computed and not a default.
