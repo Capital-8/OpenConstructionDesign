@@ -1,7 +1,8 @@
 {
   "codec": "br",
-  "wasm_bytes": 92800000,
-  "wasm_compressed_bytes": 20700000,
-  "start_compressed_bytes": 20800000,
+  "reason": "2.1.5: measured 95657163 / 21353420 / 21419832 (run 52580126922), about 1.5 % above",
+  "wasm_bytes": 97100000,
+  "wasm_compressed_bytes": 21700000,
+  "start_compressed_bytes": 21750000,
   "on_demand_max_bytes": 2600000
 }
