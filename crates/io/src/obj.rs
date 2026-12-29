@@ -43,6 +43,11 @@ fn token(s: &str) -> String {
     }
 }
 
+/// The name of the MTL beside `<stem>.obj`: without spaces, `mtllib` lists names apart by them.
+pub fn mtl_name(stem: &str) -> String {
+    format!("{}.mtl", token(stem))
+}
+
 /// `(obj, mtl)` texts; the OBJ refers to `mtl_name` with `mtllib`.
 pub fn write(set: &MeshSet, mtl_name: &str, o: ObjOptions) -> Result<(String, String), String> {
     if set.triangle_count() == 0 {
@@ -107,13 +112,10 @@ pub fn credited(obj: String, credit: &str) -> String {
     format!("# {}\n{obj}", credit.replace(['\n', '\r'], " "))
 }
 
-/// Writes `path`, with the `credit` of its open data, and the MTL next to it (same stem, `.mtl`).
+/// Writes `path`, with the `credit` of its open data, and the MTL next to it ([`mtl_name`]).
 pub fn write_file(set: &MeshSet, path: &Path, o: ObjOptions, credit: &str) -> Result<(), String> {
-    let mtl_path = path.with_extension("mtl");
-    let mtl_name = mtl_path
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
-        .unwrap_or_else(|| "materials.mtl".into());
+    let mtl_name = mtl_name(&path.file_stem().map_or_else(|| "materials".into(), |n| n.to_string_lossy().into_owned()));
+    let mtl_path = path.with_file_name(&mtl_name);
     let (obj, mtl) = write(set, &mtl_name, o)?;
     crate::fsutil::replace_durably_bytes(path, credited(obj, credit).as_ref()).map_err(|e| format!("{}: {e}", path.display()))?;
     crate::fsutil::replace_durably_bytes(&mtl_path, mtl.as_ref()).map_err(|e| format!("{}: {e}", mtl_path.display()))
@@ -325,10 +327,17 @@ pub fn read_str(
                 }
             }
             Some("mtllib") => {
-                for f in it {
-                    match mtl(f) {
-                        Some(t) => lib.extend(parse_mtl(&t)),
-                        None => warns.push(format!("material library `{f}` not found")),
+                // other programs write one file name with spaces in it
+                let whole = line["mtllib".len()..].trim();
+                match mtl(whole) {
+                    Some(t) => lib.extend(parse_mtl(&t)),
+                    None => {
+                        for f in it {
+                            match mtl(f) {
+                                Some(t) => lib.extend(parse_mtl(&t)),
+                                None => warns.push(format!("material library `{f}` not found")),
+                            }
+                        }
                     }
                 }
             }
@@ -346,12 +355,36 @@ pub fn read_str(
     Ok((r.set, warns))
 }
 
+/// The units and up axis an OBJ written here states in its first comments.
+fn declared(text: &str) -> Option<ObjOptions> {
+    text.lines().take(4).find_map(|l| {
+        let (unit, rest) = l.strip_prefix("# units ")?.split_once(", ")?;
+        let units = Units::parse(unit)?;
+        let y_up = match rest.split_once(" up, ")?.0 {
+            "Y" => true,
+            "Z" => false,
+            _ => return None,
+        };
+        Some(ObjOptions { units, y_up })
+    })
+}
+
 pub fn read_file(path: &Path, o: ObjOptions, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>), String> {
+    read_with(path, o, false, progress).map(|r| (r.0, r.1))
+}
+
+/// [`read_file`] that lets the file's own note of its units win over `o`; true when it had one.
+pub(crate) fn read_noted(path: &Path, o: ObjOptions, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>, bool), String> {
+    read_with(path, o, true, progress)
+}
+
+fn read_with(path: &Path, o: ObjOptions, noted: bool, progress: Option<&Progress>) -> Result<(MeshSet, Vec<String>, bool), String> {
     if let Some(p) = progress {
         p.phase("job.stage.read", 0.0, 0.1);
     }
     let b = ddc_model::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
     let text = String::from_utf8_lossy(&b);
+    let said = if noted { declared(&text) } else { None };
     let dir = path.parent().map(Path::to_path_buf).unwrap_or_default();
     let mut mtl = |f: &str| -> Option<String> {
         let p = Path::new(f);
@@ -360,7 +393,8 @@ pub fn read_file(path: &Path, o: ObjOptions, progress: Option<&Progress>) -> Res
         }
         ddc_model::fs::read(dir.join(p)).ok().map(|b| String::from_utf8_lossy(&b).into_owned())
     };
-    read_str(&text, &path.display().to_string(), o, &mut mtl, progress)
+    let (set, warns) = read_str(&text, &path.display().to_string(), said.unwrap_or(o), &mut mtl, progress)?;
+    Ok((set, warns, said.is_some()))
 }
 
 #[cfg(test)]
@@ -418,5 +452,53 @@ mod tests {
         assert!(e.contains("no faces"), "{e}");
         let (_, w) = read_str("mtllib gone.mtl\nusemtl x\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "w.obj", ObjOptions::default(), &mut |_| None, None).unwrap();
         assert_eq!(w.len(), 2, "{w:?}");
+    }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("ddc-obj-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_name_with_spaces_keeps_the_materials() {
+        let dir = scratch("spaces");
+        let p = dir.join("my house.obj");
+        write_file(&two_cubes(), &p, ObjOptions::default(), "").unwrap();
+        let (back, w) = read_file(&p, ObjOptions::default(), None).unwrap();
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(back.materials[back.parts[0].material.unwrap()].rgba, [1.0, 0.0, 0.0, 1.0]);
+        // one name with spaces, as other programs write it
+        std::fs::write(dir.join("two words.mtl"), "newmtl g\nKd 0 1 0\n").unwrap();
+        std::fs::write(dir.join("a.obj"), "mtllib two words.mtl\nusemtl g\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n").unwrap();
+        let (back, w) = read_file(&dir.join("a.obj"), ObjOptions::default(), None).unwrap();
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(back.materials[0].rgba, [0.0, 1.0, 0.0, 1.0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Our own STL and OBJ say their units: a small part in mm and a large site in m keep their
+    /// size whatever the guess by extent would say.
+    #[test]
+    fn a_file_written_here_is_read_back_at_its_own_units() {
+        let dir = scratch("units");
+        for (k, units) in [(0.05, Units::Millimetre), (400.0, Units::Metre)] {
+            let mut s = two_cubes();
+            for p in &mut s.parts {
+                for v in &mut p.positions {
+                    *v = v.map(|c| c * k);
+                }
+            }
+            let want = s.bbox().unwrap().1;
+            let (stl, obj) = (dir.join("a.stl"), dir.join("a.obj"));
+            crate::stl::write_file(&s, units, &stl).unwrap();
+            write_file(&s, &obj, ObjOptions { units, y_up: true }, "Open data").unwrap();
+            for p in [stl, obj] {
+                let (back, _) = crate::meshx::read_file(&p, None).unwrap();
+                let got = back.bbox().unwrap().1;
+                assert!((0..3).all(|i| (got[i] - want[i]).abs() < 1e-4 * k.max(1.0)), "{p:?} {got:?} {want:?}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
