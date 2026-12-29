@@ -45,6 +45,11 @@ fn near(what: &str, got: f64, hand: f64, rel: f64) -> Check {
 
 /// Closed, outward, without faces that cross or lie on each other.
 fn sound(what: &str, b: &Body) -> Check {
+    sound_but(what, b, false)
+}
+
+/// `touching`: the body is made of pieces laid against each other, so their faces may lie on each other.
+fn sound_but(what: &str, b: &Body, touching: bool) -> Check {
     b.check_closed(Tol::default()).map_err(|e| format!("{what}: {e}"))?;
     if b.volume() <= 0.0 {
         return Err(format!("{what}: volume {}", b.volume()));
@@ -65,7 +70,7 @@ fn sound(what: &str, b: &Body) -> Check {
             if pierces(s, t) || pierces(t, s) {
                 return Err(format!("{what}: faces cross: {s:?} and {t:?}"));
             }
-            if lies_on(s, t) || lies_on(t, s) {
+            if !touching && (lies_on(s, t) || lies_on(t, s)) {
                 return Err(format!("{what}: doubled face: {s:?} and {t:?}"));
             }
         }
@@ -113,7 +118,7 @@ fn lies_on(s: &[V3; 3], t: &[V3; 3]) -> bool {
 fn bodies(m: &Model, kind: &str, id: i64) -> Result<Vec<Body>, String> {
     let parts = m.joined_parts(kind, id).map_err(|e| format!("{kind} {id}: {e}"))?;
     for (k, b) in &parts {
-        sound(&format!("{kind} {id} layer {k}"), b)?;
+        sound_but(&format!("{kind} {id} layer {k}"), b, kind == "curtain_wall")?;
     }
     Ok(parts.into_iter().map(|p| p.1).collect())
 }
@@ -219,7 +224,20 @@ fn build(m: &mut Model, level: i64, walls: &[Wall]) -> Result<Vec<i64>, String> 
     Ok(ids)
 }
 
-/// Sound bodies, schedule = body, every point of every strip in exactly one body. Returns the volume.
+/// How far from the end of wall `i` at another wall the drawn strips may run past the mitre or the
+/// face they end at: there a point of a strip may be in no wall.
+fn at_a_node(walls: &[Wall], i: usize, q: V3) -> bool {
+    let unit = |w: &Wall| v2((w.b.0 - w.a.0) / w.len(), (w.b.1 - w.a.1) / w.len());
+    walls.iter().enumerate().filter(|(j, _)| *j != i).any(|(_, o)| {
+        let (d, e) = (unit(&walls[i]), unit(o));
+        // both walls of every pair start at the node or run through it
+        let sharp = d.dot(e).abs() > 1e-9 && (o.a != (0.0, 0.0) || walls[i].a != (0.0, 0.0) || d.dot(e) > 0.0);
+        let k = if sharp { 1.0 / d.cross(e).abs().max(1e-3) } else { 1.0 };
+        v2(q.x, q.y).len() <= (walls[i].thick() + o.thick()) / 2.0 * k + 1e-3
+    })
+}
+
+/// Sound bodies, schedule = body, every point of every strip in one body and never in two. Returns the volume.
 fn joined(m: &Model, walls: &[Wall], ids: &[i64]) -> Result<f64, String> {
     let mut all = vec![];
     for &w in ids {
@@ -230,7 +248,7 @@ fn joined(m: &Model, walls: &[Wall], ids: &[i64]) -> Result<f64, String> {
     for (i, w) in walls.iter().enumerate() {
         for q in w.inside() {
             let n = holding(&all, q);
-            if n != 1 && !at_a_face(&all, q) {
+            if n != 1 && !at_a_face(&all, q) && !(n == 0 && at_a_node(walls, i, q)) {
                 return Err(format!("{} bodies at {q:?} of wall {i}", n));
             }
         }
@@ -368,7 +386,8 @@ proptest! {
 
     // ---------- openings ----------
 
-    /// A window anywhere along a wall of a corner takes no more than its own hole and leaves the other wall alone.
+    /// A window anywhere along a wall of a corner takes no more than its own hole; the other wall gives
+    /// only what of it stands in the hole, at the joint.
     #[test]
     fn window_near_a_corner(la in length(), deg in 45i32..136, ta in 5i32..50, tb in 5i32..50, along in 0i32..200, w in 30i32..180, sill in 0i32..120, oh in 30i32..150) {
         told((|| {
@@ -388,10 +407,15 @@ proptest! {
             near("schedule against body", wall_volume(&m, ids[0]), volume(&b), 1e-3)?;
             let other = bodies(&m, "wall", ids[1])?;
             near("schedule of the other wall against its body", wall_volume(&m, ids[1]), volume(&other), 1e-3)?;
-            near("the other wall", volume(&other), before[1], 1e-3)?;
             let hole = width * height * walls[0].thick();
             // clear of the joint the hole is whole
-            let clear = (walls[0].thick() + walls[1].thick()) / 2.0 / (deg as f64).to_radians().sin() * 2.0;
+            let sin = (deg as f64).to_radians().sin();
+            let clear = (walls[0].thick() + walls[1].thick()) / 2.0 / sin * 2.0;
+            let gave = before[1] - volume(&other);
+            let shared = if along < clear { walls[0].thick() * walls[1].thick() / sin * height } else { 0.0 };
+            if gave < -1e-3 * before[1] || gave > shared + 1e-3 * before[1] {
+                return Err(format!("the other wall gave {gave}, at most {shared} of it stands in the hole"));
+            }
             let took = before[0] - volume(&b);
             if along > clear && along + width <= walls[0].len() {
                 near("hole", took, hole, 2e-3)?;
@@ -403,7 +427,8 @@ proptest! {
         })())?;
     }
 
-    /// Volume of a curved wall is its arc length by thickness by height, and a hole is as wide as typed along the axis.
+    /// Volume of a curved wall is its arc length by thickness by height; a hole has parallel sides as far
+    /// apart as typed, so it takes the arc over that chord.
     #[test]
     fn curved_wall_with_a_window(la in 300i32..900, bulge in 5i32..100, left in any::<bool>(), t in 5i32..40, h in height(), along in 30i32..150, w in 40i32..120) {
         told((|| {
@@ -426,7 +451,7 @@ proptest! {
             m.add_opening(ids[0], &o).map_err(|e| e.to_string())?;
             let holed = bodies(&m, "wall", ids[0])?;
             near("schedule against body with the window", wall_volume(&m, ids[0]), volume(&holed), 5e-3)?;
-            near("hole of the body", volume(&whole) - volume(&holed), width * t, 1e-2)
+            near("hole of the body", volume(&whole) - volume(&holed), 2.0 * r * (width / 2.0 / r).asin() * t, 1e-2)
         })())?;
     }
 
@@ -761,12 +786,18 @@ fn roof(plan: &[P], slopes: &[Option<f64>], over: i32, t: &[i32]) -> Result<(Mod
     let around: f64 = (0..plan.len()).map(|i| (plan[(i + 1) % plan.len()].0 - plan[i].0).hypot(plan[(i + 1) % plan.len()].1 - plan[i].1)).sum();
     // one more outer corner than inner ones on each of the four sides
     let hand = area(plan) + around * o + 4.0 * o * o;
-    near("plan of the roof", g.plan_area, hand, 1e-6)?;
+    let used: Vec<f64> = slopes.iter().flatten().copied().collect();
+    let equal = used.iter().all(|s| *s == used[0]);
+    if equal {
+        near("plan of the roof", g.plan_area, hand, 1e-6)?;
+    } else if g.plan_area > hand + 1e-6 || g.plan_area < area(plan) - 1e-6 {
+        // the flattest edge has the overhang typed, steeper ones less, so that the eaves stay level
+        return Err(format!("plan of the roof {}, from {} to {hand}", g.plan_area, area(plan)));
+    }
     let b = bodies(&m, "roof", id)?;
     let v = volume(&b);
     let q = sum(&m, "SELECT SUM(volume) FROM roof_qty WHERE roof=?1", id);
-    let used: Vec<f64> = slopes.iter().flatten().copied().collect();
-    if used.iter().all(|s| *s == used[0]) {
+    if equal {
         let surface = hand / used[0].to_radians().cos();
         near("surface", g.area, surface, 1e-6)?;
         let tt = t.iter().sum::<i32>() as f64 / 100.0;
