@@ -111,7 +111,7 @@ fn the_question_before_a_style_goes_counts_apart_and_closes_with_the_panel() {
             });
         });
         let text = |s: &egui::epaint::ClippedShape| match &s.shape {
-            egui::Shape::Text(t) => Some(t.galley.text().to_string()),
+            egui::Shape::Text(t) if !t.galley.elided => Some(t.galley.text().to_string()),
             _ => None,
         };
         o.shapes.iter().filter_map(text).collect()
