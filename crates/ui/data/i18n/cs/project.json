@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projekt nebyl uložen",
  "project.save_failed.body": "Soubor nelze zapsat: {detail}. Předchozí soubor je beze změny a vaše úpravy zůstávají zachovány. Uvolněte místo na disku nebo zvolte jinou složku.",
  "project.upgraded": "Projekt převeden na aktuální formát. Předchozí verze souboru: {backup}",
+ "project.upgraded_older": "Samotný soubor se změní až při uložení. Poté ho verze {version} a starší už neotevřou. Pro ně vytvořte kopii předchozí verze souboru a pojmenujte ji s příponou .ddc.",
  "project.upgraded_ro": "Projekt převeden na aktuální formát v pracovní kopii. Soubor nebyl změněn.",
  "project.read_only_toast": "Otevřeno jen pro čtení: Uložit vyzve k zadání nového názvu",
  "project.filter": "Projekt DDC",

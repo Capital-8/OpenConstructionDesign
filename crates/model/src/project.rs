@@ -358,6 +358,8 @@ pub fn autosave_file(work: &Path, file_name: &Path, keep: usize) -> Result<PathB
 }
 
 /// Format version of a project file; refuses newer files and files that are not projects.
+/// `min_reader` is not asked: edits that write a row anew (`INSERT OR REPLACE`) would empty the
+/// columns this build does not know.
 pub fn probe_project(path: &Path) -> Result<i64, ProjectError> {
     fs::metadata(path)?;
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -1225,6 +1227,11 @@ mod tests {
         assert!(!d.join(format!("r.ddc.bak-v{old}")).exists());
         drop((o, r));
         let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_named_release_moves_with_the_format() {
+        assert_eq!(schema::LAST_REFUSING.0, schema::VERSION, "name the last release before the new format");
     }
 
     #[test]
