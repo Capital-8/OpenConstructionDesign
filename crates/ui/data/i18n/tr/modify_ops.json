@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Çatıya, döşemeye veya seviyeye bağlanmadan kopyalanan, yüksekliği korunan duvarlar: {n}",
  "modify_ops.op.done": "{op}: tamamlandı",
  "modify_ops.op.failed": "İşlem uygulanmadı: {why}",
  "modify_ops.op.select_first": "Önce elemanları seçin",

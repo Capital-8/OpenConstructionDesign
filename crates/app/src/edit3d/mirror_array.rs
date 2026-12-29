@@ -781,6 +781,7 @@ impl Edit3d {
                         .replace("{op}", &op)
                         .replace("{why}", &why(self.ru, &plan.skipped))
                 });
+                ed.say_let_go();
                 self.set_tool(Tool::Select);
             }
             Err(e) => ed.status = Some(self.err(&e)),

@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Stěny zkopírované bez připojení ke střeše, podlaze nebo podlaží, výška zachována: {n}",
  "modify_ops.op.done": "{op}: hotovo",
  "modify_ops.op.failed": "Operace nebyla použita: {why}",
  "modify_ops.op.select_first": "Nejprve vyberte prvky",

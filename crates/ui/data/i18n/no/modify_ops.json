@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Vegger kopiert uten tilknytning til tak, dekke eller nivå, høyden beholdt: {n}",
  "modify_ops.op.done": "{op}: utført",
  "modify_ops.op.failed": "Operasjonen ble ikke brukt: {why}",
  "modify_ops.op.select_first": "Velg elementer først",

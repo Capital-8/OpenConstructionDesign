@@ -993,6 +993,7 @@ impl ModTool {
         };
         let m = self.done_status(ed);
         ed.say(sev, m);
+        ed.say_let_go();
     }
 
     pub fn click(&mut self, ed: &mut Editor, p: V2) -> Out {
@@ -1282,6 +1283,7 @@ impl ModTool {
         match ed.apply_ext(steps_rec("undo.anno.modify", steps)) {
             Ok(()) => {
                 ed.say(Severity::Info, crate::tr("modify_ops.op.done", &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))]));
+                ed.say_let_go();
                 if stay {
                     Out::Done
                 } else {

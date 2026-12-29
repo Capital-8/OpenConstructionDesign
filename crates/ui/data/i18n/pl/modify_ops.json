@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Ściany skopiowane bez dołączenia do dachu, stropu lub poziomu, wysokość zachowana: {n}",
  "modify_ops.op.done": "{op}: wykonano",
  "modify_ops.op.failed": "Operacja nie zastosowana: {why}",
  "modify_ops.op.select_first": "Najpierw zaznacz elementy",

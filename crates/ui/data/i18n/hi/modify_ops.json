@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "छत, फ़र्श या लेवल से जोड़े बिना कॉपी की गई दीवारें, ऊँचाई बनी रही: {n}",
  "modify_ops.op.done": "{op}: पूर्ण",
  "modify_ops.op.failed": "ऑपरेशन लागू नहीं हुआ: {why}",
  "modify_ops.op.select_first": "पहले तत्व चुनें",

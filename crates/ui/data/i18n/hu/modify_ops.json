@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Tetőhöz, födémhez vagy szinthez kapcsolás nélkül másolt falak, a magasság megmaradt: {n}",
  "modify_ops.op.done": "{op}: kész",
  "modify_ops.op.failed": "A művelet nem lett alkalmazva: {why}",
  "modify_ops.op.select_first": "Előbb jelölj ki elemeket",

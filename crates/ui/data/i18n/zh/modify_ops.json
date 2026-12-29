@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "已复制但未附着到屋顶、楼板或标高的墙（高度保持不变）：{n}",
  "modify_ops.op.done": "{op}：已完成",
  "modify_ops.op.failed": "未应用操作：{why}",
  "modify_ops.op.select_first": "请先选择图元",
