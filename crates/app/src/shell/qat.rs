@@ -67,7 +67,14 @@ pub fn toggle(pins: &mut Vec<String>, id: &str, pin: bool) -> bool {
 
 impl EditorApp {
     /// Draws the toolbar at the cursor of the title bar `bar` and takes pin requests of the ribbon.
-    pub(super) fn quick_access(&mut self, ui: &mut egui::Ui, bar: egui::Rect, fire: &mut Vec<String>) {
+    /// `only`: a phone bar draws nothing but that many of Undo and Redo.
+    pub(super) fn quick_access(
+        &mut self,
+        ui: &mut egui::Ui,
+        bar: egui::Rect,
+        only: Option<usize>,
+        fire: &mut Vec<String>,
+    ) {
         if let Some((id, pin)) = self.sh.ribbon.pin_ask.take() {
             if toggle(&mut self.prefs.quick_pins, &id, pin) {
                 self.prefs.save();
@@ -87,7 +94,9 @@ impl EditorApp {
         let unpin = self.sh.cat.t("ribbon.unpin");
         let mut unpinned = None;
         for ((id, _), draw) in list.iter().zip(on) {
-            if !draw {
+            let kept = only.is_none_or(|n| (id == "edit.undo" && n > 0) || (id == "edit.redo" && n > 1));
+            // Undo and Redo are drawn whatever `shown` says of the room
+            if !kept || (!draw && only.is_none()) {
                 continue;
             }
             let enabled = match id.as_str() {
