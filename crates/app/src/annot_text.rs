@@ -812,6 +812,12 @@ pub fn busy() -> bool {
     with(|s| s.draft.is_some() || s.drag.is_some() || s.edit.is_some())
 }
 
+/// Points or outlines of a drawing not finished yet.
+#[cfg(test)]
+pub fn drawn() -> bool {
+    with(|s| s.draft.as_ref().is_some_and(|d| !d.pts.is_empty() || !d.rings.is_empty()))
+}
+
 /// A placement tool is armed: clicks belong to it, not to underlay tracing.
 pub fn armed() -> bool {
     with(|s| s.draft.is_some())
