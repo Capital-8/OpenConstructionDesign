@@ -1,0 +1,18 @@
+# The construction set of the sample house, then the model changed, a revision issued and the set made again.
+size 1366x1000
+scale 1
+sample-demo house
+quiet
+frames 4
+drawing-set construction
+wait 3
+set-pdf house_a-{lang}.pdf
+set-dxf house_a-{lang}
+ai-tool update_elements {"title":"Narrower windows","target":{"filter":"category=window"},"set":{"width":0.8}}
+ai-tool update_elements {"title":"A room renamed","target":{"filter":"category=room"},"set":{"name":"Library and reading room"}}
+issue Windows narrowed, rooms renamed
+drawing-set construction
+wait 3
+set-pdf house_b-{lang}.pdf
+set-dxf house_b-{lang}
+save house-{lang}.ddc
