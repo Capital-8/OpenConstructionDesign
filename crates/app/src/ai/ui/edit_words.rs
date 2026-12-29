@@ -56,6 +56,7 @@ pub fn draw(app: &mut EditorApp, ctx: &egui::Context) {
             return;
         }
         let ready = st.active_ready();
+        let off = super::connect::off_in_page();
         let th = app.sh.theme.clone();
         let cat = &app.sh.cat;
         let shown = |s: String| ddc_ui::rtl::display(&s).into_owned();
@@ -84,7 +85,7 @@ pub fn draw(app: &mut EditorApp, ctx: &egui::Context) {
                         }
                         field = Some(r);
                     } else {
-                        ui.label(shown(cat.t("ai.sel_edit.no_key")));
+                        ui.label(shown(cat.t(if off { "web_files.ai_off" } else { "ai.sel_edit.no_key" })));
                     }
                     if busy {
                         ui.label(shown(cat.t("ai.sel_edit.busy")));
@@ -94,6 +95,8 @@ pub fn draw(app: &mut EditorApp, ctx: &egui::Context) {
                             if Button::primary(&shown(cat.t("ai.sel_edit.send"))).show(ui, &th).clicked() {
                                 act = Some(Act::Send);
                             }
+                        } else if off {
+                            crate::web_files::ai_links(ui, &th, cat);
                         } else if Button::primary(&shown(cat.t("ai.sel_edit.connect"))).show(ui, &th).clicked() {
                             act = Some(Act::Connect);
                         }

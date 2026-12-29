@@ -367,6 +367,16 @@ pub fn page_profile() -> Profile {
 /// takes them, so the panel says so instead of waiting.
 pub static PAGE_ANSWERS: AtomicBool = AtomicBool::new(false);
 
+/// A page that answers no AI requests (the public demo): the assistant is off there, so nothing is
+/// set up, stored or sent, whatever an earlier visit saved.
+pub fn off_in_page() -> bool {
+    off_with(crate::web_files::in_browser(), PAGE_ANSWERS.load(Ordering::Relaxed))
+}
+
+fn off_with(in_browser: bool, page_answers: bool) -> bool {
+    in_browser && !page_answers
+}
+
 /// What the panel uses with no profile chosen: the host page in the browser, nothing elsewhere.
 pub fn default_profile() -> Option<Profile> {
     (ON_WEB && PAGE_ANSWERS.load(Ordering::Relaxed)).then(page_profile)
@@ -597,6 +607,9 @@ pub enum Gate {
 
 /// `once` is the address answered "once" in this session.
 pub fn gate(m: &Model, p: Option<&Profile>, once: Option<&str>) -> Gate {
+    if off_in_page() {
+        return Gate::NoProfile;
+    }
     gate_on(m, p, once, ON_WEB)
 }
 
@@ -712,6 +725,9 @@ fn direct_provider(
     p: &Profile,
     host: Option<String>,
 ) -> Result<Arc<dyn ddc_ai::Provider>, AiError> {
+    if off_in_page() {
+        return Err(AiError::Provider("AI is off in this page".into()));
+    }
     let key = if p.auth == AuthKind::None {
         None
     } else {

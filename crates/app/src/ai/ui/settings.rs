@@ -1959,6 +1959,11 @@ impl Settings {
 }
 
 pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
+    // no key field where AI is off: whoever asks for the settings gets the panel that says so
+    if st.settings_open && super::connect::off_in_page() {
+        st.settings_open = false;
+        st.open = true;
+    }
     if !st.settings_open {
         if st.settings.loaded {
             st.settings.close(ctx);

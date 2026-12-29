@@ -397,6 +397,11 @@ impl WebEditor {
         Ok(())
     }
 
+    /// A window or dialog of the editor is on screen: a card of the page around it waits.
+    pub fn window_open(&self) -> bool {
+        crate::ui_kit::dialog::modal_up()
+    }
+
     /// View-only (tablet, phone): navigation, levels and selection work, every model write is
     /// refused by the database. The host turns it on for touch and small screens.
     pub fn set_view_only(&self, on: bool) -> Result<(), JsValue> {
