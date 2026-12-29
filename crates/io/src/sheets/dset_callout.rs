@@ -85,19 +85,36 @@ pub(super) fn draw(
         .filter(|(vp, m)| *vp == Some(k) && matches!(m, Mark::Text { .. }))
         .map(|(_, m)| mark_box(m))
         .collect();
-    for c in here {
-        let (a, b) = (tf(c.crop[0], c.crop[1]), tf(c.crop[2], c.crop[3]));
+    let frame = |c: &Callout| (tf(c.crop[0], c.crop[1]), tf(c.crop[2], c.crop[3]));
+    // the frames stop at the figures and names of the view, as its section lines do
+    let from = dr.marks.len();
+    let mut pen = Pen { out: &mut dr.marks, vp: Some(k) };
+    for c in &here {
+        let (a, b) = frame(c);
         let ring = [a, [b[0], a[1]], b, [a[0], b[1]]];
-        let mut pen = Pen {
-            out: &mut dr.marks,
-            vp: Some(k),
-        };
         for i in 0..4 {
             for seg in dashed(ring[i], ring[(i + 1) % 4], &DASH) {
                 pen.line(seg.to_vec(), false, WEIGHT, TAGS);
             }
         }
-        // outside a corner first, then inside one: the place that covers the fewest texts
+    }
+    super::declutter::break_dashes(&mut dr.marks, k, from);
+    let drawn: Vec<([f64; 2], [f64; 2])> = dr.marks[..from]
+        .iter()
+        .filter(|(vp, _)| *vp == Some(k))
+        .filter_map(|(_, m)| if let Mark::Line { pts, closed, .. } = m { Some((pts, *closed)) } else { None })
+        .flat_map(|(p, closed)| {
+            let last = if closed && p.len() > 2 { Some((p[p.len() - 1], p[0])) } else { None };
+            p.windows(2).map(|w| (w[0], w[1])).chain(last)
+        })
+        .collect();
+    for c in here {
+        let (a, b) = frame(c);
+        let mut pen = Pen {
+            out: &mut dr.marks,
+            vp: Some(k),
+        };
+        // outside a corner first, then inside one: the place that covers the fewest texts, then lines
         let d = R + 1.0;
         let mut spots = vec![];
         for side in [1.0, -1.0] {
@@ -108,7 +125,8 @@ pub(super) fn draw(
         let cost = |o: [f64; 2]| {
             let bx = [o[0] - R, o[1] - R, o[0] + R, o[1] + R];
             let off = bx[0] < rect[0] || bx[1] < rect[1] || bx[2] > rect[0] + rect[2] || bx[3] > rect[1] + rect[3];
-            taken.iter().filter(|t| hit(**t, bx)).count() + if off { 100 } else { 0 }
+            let texts = taken.iter().filter(|t| hit(**t, bx)).count() + if off { 100 } else { 0 };
+            (texts, drawn.iter().filter(|s| super::declutter::crosses(s, bx)).count())
         };
         let Some(&(corner, o)) = spots.iter().min_by_key(|s| cost(s.1)) else {
             continue;

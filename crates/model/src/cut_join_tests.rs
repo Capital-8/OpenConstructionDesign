@@ -198,3 +198,37 @@ fn a_tall_frame_joins_in_time_that_follows_its_size() {
     let walls: f64 = regions(&j).iter().filter(|r| r.table == "wall").map(|r| size(&r.rings)).sum();
     assert!((walls - 100.0 * 20.0 * 0.2 * 2.8).abs() < 1e-6, "{walls}");
 }
+
+fn layer(wall: i64, layer: usize, material: &str, b: [f64; 4]) -> ViewPrim {
+    ViewPrim::Cut { wall, layer, material: material.into(), ring: vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])] }
+}
+
+/// A plan: a wall of brick and insulation, another of brick that runs into it, and a column.
+#[test]
+fn walls_of_a_plan_meet_as_one_body() {
+    let p = [
+        layer(1, 0, "brick", [0.0, 0.0, 6.0, 0.2]),
+        layer(1, 1, "insulation", [0.0, 0.2, 6.0, 0.3]),
+        layer(2, 0, "brick", [2.0, -3.0, 2.2, 0.1]),
+        cut("col", 3, "concrete", [4.0, 0.05, 4.1, 0.15]),
+    ];
+    let j = join(&p);
+    assert_eq!(shared(&j, [0.0, -3.0, 6.0, 0.3]), 0);
+    assert!(doubled(&j) < 1e-9);
+    // round both walls: 12 + 0.6 + two sides of 3 m; the end of wall 2 is no line of its own
+    assert!((length(&j, CutEdge::Outer) - (12.0 + 0.6 + 6.0)).abs() < 1e-6, "{}", length(&j, CutEdge::Outer));
+    assert!((length(&j, CutEdge::Layer) - 6.0).abs() < 1e-6, "{}", length(&j, CutEdge::Layer));
+    assert!((length(&j, CutEdge::Joint) - 0.4).abs() < 1e-6, "{}", length(&j, CutEdge::Joint));
+    // the brick goes round the column, and stays a wall layer
+    assert!((face(&j, "wall", 1, "brick") - (1.2 - 0.01)).abs() < 1e-9);
+    assert!(j.prims.iter().all(|p| matches!(p, ViewPrim::Cut { .. } | ViewPrim::SectionCut { table: "col", .. })));
+}
+
+#[test]
+fn a_pier_is_as_thick_as_its_wall_and_what_a_plan_draws_over_walls_stays() {
+    let over = ViewPrim::Edge { table: "roof", element: 9, class: LineClass::Overhead, a: (0.0, 0.1), b: (6.0, 0.1) };
+    let j = join(&[layer(1, 0, "brick", [0.0, 0.0, 4.0, 0.3]), layer(1, 0, "brick", [5.0, 0.0, 5.1, 0.3]), over.clone()]);
+    let thin: Vec<f64> = j.lines.iter().flatten().map(|l| l.thin).collect();
+    assert!(thin.len() == 2 && (thin[0] - thin[1]).abs() < 1e-12, "{thin:?}");
+    assert!(j.prims.contains(&over));
+}
