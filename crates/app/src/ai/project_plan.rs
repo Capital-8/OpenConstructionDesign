@@ -28,7 +28,7 @@ use rusqlite::types::Value;
 use rusqlite::OptionalExtension;
 use serde_json::{json, Value as J};
 use std::collections::btree_map::Entry;
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 
 mod dc_plan;
 mod nearest;
@@ -792,6 +792,8 @@ struct Sync {
     recs: BTreeMap<u32, Rec>,
     /// Walls changed by hand since Apply: the revision leaves them, and the openings they hold.
     held: BTreeSet<i64>,
+    /// Circuits whose devices a person moved since Apply, read before anything is deleted.
+    rearranged: HashSet<i64>,
     /// Slots created or changed now: their rows are hashed at the end.
     fresh: BTreeSet<u32>,
     roles: BTreeMap<u32, WallRole>,
@@ -1371,7 +1373,7 @@ fn hand_hosts(m: &Model, sy: &Sync, gone: &[(u32, Rec)]) -> Result<BTreeSet<i64>
 }
 
 /// Stored slots the builder no longer asks for: deleted, unless changed by hand since. The slot
-/// of a run says nothing about it: its network decides. Returns the walls still to delete.
+/// of a run or circuit says nothing about it: its network decides. Returns the walls still to delete.
 fn delete_gone(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -1383,7 +1385,7 @@ fn delete_gone(
         .prev
         .recs
         .iter()
-        .filter(|(rel, r)| !asked.contains(rel) && r.table != "mep_run")
+        .filter(|(rel, r)| !asked.contains(rel) && r.table != "mep_run" && r.table != "elec_circuit")
         .map(|(rel, r)| (*rel, r.clone()))
         .collect();
     rails_off_gone_stairs(cx, sy, asked, &mut gone)?;
@@ -3277,6 +3279,7 @@ pub fn compile(
         prev,
         recs: BTreeMap::new(),
         held: BTreeSet::new(),
+        rearranged: HashSet::new(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),
@@ -3314,6 +3317,7 @@ pub fn compile(
         lows.push(low);
     }
     sy.held = held_walls(&cx.ed.model, &sy.prev.recs)?;
+    sy.rearranged = net::rearranged(&cx.ed.model, &sy.prev.recs)?;
     let runs = spline_keys(p, &curved);
     let (kept_splines, absorbed) = drop_splines(cx, out, &mut sy, &runs)?;
     let dc = ddc_gen::project::dc::design(spec, p);
