@@ -40,6 +40,10 @@ const MOVES: &[(&str, &str, &str)] = &[
     ("view.orbit_auto", "*", "the model turns until it is stopped"),
 ];
 
+/// The schedule table opens in place of the plan: Esc leads back to the plan and says how the
+/// table comes again.
+const TABLE_ESC: [&str; 4] = ["data.table", "view.schedule", "ui.layout.set.5", "ui.layout.prev"];
+
 /// The 3D callbacks are new objects in every frame: their place stands in for them.
 fn plain(s: egui::Shape) -> egui::Shape {
     match s {
@@ -418,11 +422,13 @@ fn listed(list: &[(&str, &str, &str)], what: &str, st: St) -> bool {
 /// What the press left behind, then Esc, then one undo.
 fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue], row: &mut Row) {
     let moves = MOVES.iter().any(|(id, ..)| is_command(r, id, what));
+    let t = std::time::Instant::now();
     if !r.rest() && !moves {
         row.faults.push(format!("the picture never comes to rest: {}", r.moving));
     } else if !moves && !r.idle() {
         row.faults.push(format!("asks for the next frame in {:?} with nobody at it", r.next));
     }
+    let took = t.elapsed().as_secs_f64();
     let now = r.look();
     if !moves && now.windows.iter().any(|w| !was.windows.contains(w)) {
         row.faults.extend(r.grown());
@@ -458,6 +464,10 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
             row.faults.push(format!("raw key {s}"));
         }
     }
+    // slow work on a thread is no fault here, but it is written down
+    if took > 1.0 {
+        row.seen.push(format!("at rest after {took:.1} s"));
+    }
     // an opening above its wall is allowed when the command itself says so at once
     let kind = r.a.sh.cat.t("warn.kind.opening_above");
     let told = now.said.2.iter().chain(r.a.sh.toasts.history.iter().skip(was.said.1).map(|(_, s)| s)).any(|s| s.contains(&kind))
@@ -469,8 +479,13 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
     }
     integrity(&r.a.ed.model, &known, "after", &mut row.faults);
 
+    let back = r.a.sh.cat.t("ux_layout.table_hidden");
+    let shown = |r: &Rig| r.a.sh.toasts.live.iter().any(|t| t.text == back);
+    let before = shown(r);
+    let mut table_said = false;
     for _ in 0..ESC {
         r.esc();
+        table_said |= !before && shown(r);
     }
     r.rest();
     let after = r.look();
@@ -486,7 +501,8 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
     if let Some(p) = panels.iter().find(|p| !after.windows.contains(**p)) {
         row.faults.push(format!("Esc closes the panel {p:?}"));
     }
-    if after.panels != now.panels {
+    let table_left = TABLE_ESC.contains(&what) && after.panels == was.panels && table_said;
+    if after.panels != now.panels && !table_left {
         row.faults.push(format!("Esc turns the panels {:?} into {:?}", now.panels, after.panels));
     }
     let left: Vec<&String> = windows.into_iter().filter(|w| after.windows.contains(*w)).collect();
@@ -832,6 +848,45 @@ presses! { controls:
     every_button_on_a_read_only_file St::ReadOnly, AS_IT_CAME;
     every_button_on_the_right_click_menu St::Menu, AS_IT_CAME;
     every_button_on_the_palette St::Palette, AS_IT_CAME;
+}
+
+/// A tool that waits asks for no frames, yet what moves by itself goes on without the mouse:
+/// the camera flies to its end and the turning model keeps turning.
+#[test]
+fn a_waiting_tool_does_not_hold_what_moves_by_itself() {
+    isolate();
+    let h = on_thread("press.moves".into(), || {
+        for tool in ["e3d.wall", "e3d.measure", "edit.paste"] {
+            let mut r = Rig::at(St::D3);
+            if tool == "edit.paste" {
+                let wall = ec::ids(&r.a.ed.model, "wall")[0];
+                r.a.ed.selection = vec![sel_of("wall", wall)];
+                assert!(r.a.run("edit.copy"));
+            }
+            assert!(r.a.run(tool));
+            assert!(r.idle(), "{tool} waits without asking for frames");
+            let mut to = r.a.view.camera.pose();
+            to.yaw += 1.0;
+            let cam = r.a.view.camera.clone();
+            r.a.view.nav.go(&cam, to);
+            let mut frames = 0;
+            r.frame(0.05, vec![]);
+            while r.a.view.nav.anim.is_some() && frames < 200 {
+                assert!(r.next.as_secs_f64() < 0.1, "{tool}: the flight stops half way, next frame in {:?}", r.next);
+                r.frame(0.05, vec![]);
+                frames += 1;
+            }
+            assert!(r.a.view.nav.anim.is_none(), "{tool}: the camera arrives");
+            assert!((r.a.view.camera.yaw - cam.yaw).abs() > 0.5, "{tool}: and has turned");
+            assert!(r.a.run("view.orbit_auto"));
+            for _ in 0..5 {
+                let was = r.a.view.camera.yaw;
+                r.frame(0.05, vec![]);
+                assert!(r.a.view.camera.yaw != was && r.next.as_secs_f64() < 0.1, "{tool}: the model keeps turning");
+            }
+        }
+    });
+    h.join().unwrap();
 }
 
 /// The matrix sees a press that does nothing and a tool that Esc does not end.

@@ -559,10 +559,11 @@ impl EditorApp {
             || self.active_command().is_some()
             || !self.ed.selection.is_empty()
             || !self.ed.chain().is_empty()
+            || self.table.editing()
         {
             return;
         }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) && !self.table.clear_marked() {
             hide_shown_table(self);
         }
     }

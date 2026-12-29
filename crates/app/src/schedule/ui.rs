@@ -211,6 +211,38 @@ impl Default for View {
 }
 
 impl View {
+    /// A cell is being edited: Esc ends the edit, not the table.
+    pub(crate) fn editing(&self) -> bool {
+        self.editing.is_some()
+    }
+
+    /// Clears the marked rows that have no element in the view; false when there were none.
+    pub(crate) fn clear_marked(&mut self) -> bool {
+        !std::mem::take(&mut self.local).is_empty()
+    }
+
+    /// Opens the first cell of the first row that is edited this way, `text` typed in it.
+    #[cfg(test)]
+    pub(crate) fn edit_first(&mut self, key: Option<&str>, text: &str) {
+        let cols = &self.table.as_ref().expect("a table").cols;
+        self.editing = Some(match key {
+            Some(k) => {
+                let j = cols.iter().position(|c| c.key == k && c.edit != Edit::No).expect("a cell to type in");
+                Editing::Text(self.ord[0] as usize, j, text.into(), true)
+            }
+            None => {
+                let j = cols.iter().position(|c| c.edit == Edit::Choice).expect("a cell with a list");
+                Editing::Choice(self.ord[0] as usize, j)
+            }
+        });
+    }
+
+    #[cfg(test)]
+    pub(crate) fn mark_first(&mut self) {
+        let r = &self.table.as_ref().expect("a table").rows[self.ord[0] as usize];
+        self.local.insert((r.id, r.sub));
+    }
+
     /// Rebuild the table if the model, category, units or precision changed.
     pub fn sync(&mut self, ed: &Editor) {
         let rk = ed.cache_key();
@@ -969,6 +1001,8 @@ impl View {
                 _ => Editing::Text(ri, j, edit_text(&tb.rows[ri].vals[j], c.kind, u), true),
             });
         }
+        // a cell scrolled out of sight is not drawn, Esc ends its edit too
+        cancel |= editing.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape));
         if let Some((ri, j, text)) = commit {
             self.editing = None;
             acts.push(Action::Edit(ri, j, text));

@@ -180,6 +180,51 @@ fn esc_with_a_selection_clears_it_and_keeps_the_table() {
     assert!(a.table_shown(), "the first Esc belongs to the selection");
 }
 
+/// Esc in the table goes one step at a time: the edit, the marked rows, then the table. What was
+/// entered stays, what is still being typed is given up without a trace.
+#[test]
+fn esc_ends_the_edit_and_the_marks_before_it_leaves_the_table() {
+    let mut a = app();
+    let ctx = egui::Context::default();
+    let size = SIZES[0];
+    a.table.cat = crate::schedule::Cat::Walls;
+    assert!(a.run("view.schedule"));
+    frames(&mut a, &ctx, size, 2);
+    a.ed.selection.clear();
+    let steps = a.ed.undo_len();
+
+    a.table.edit_first(Some("h"), "3.3");
+    frames(&mut a, &ctx, size, 2);
+    key_frame(&mut a, &ctx, size, egui::Key::Enter);
+    frames(&mut a, &ctx, size, 2);
+    assert_eq!(a.ed.undo_len(), steps + 1, "Enter writes the typed height");
+    let entered = a.ed.model.content_hash().unwrap();
+    a.ed.selection.clear();
+
+    for key in [Some("h"), None] {
+        // Esc before the cell was drawn at all, and after it
+        for drawn in [0, 2] {
+            a.table.edit_first(key, "9.9");
+            frames(&mut a, &ctx, size, drawn);
+            key_frame(&mut a, &ctx, size, egui::Key::Escape);
+            frames(&mut a, &ctx, size, 1);
+            assert!(!a.table.editing(), "{key:?} {drawn}: Esc ends the edit");
+            assert!(a.table_shown(), "{key:?} {drawn}: and the table stays");
+            assert_eq!(a.ed.model.content_hash().unwrap(), entered, "{key:?} {drawn}: nothing half typed is written");
+        }
+    }
+
+    a.table.mark_first();
+    key_frame(&mut a, &ctx, size, egui::Key::Escape);
+    assert!(a.table_shown(), "the marked rows come first");
+    assert!(!a.table.clear_marked(), "and are cleared");
+
+    key_frame(&mut a, &ctx, size, egui::Key::Escape);
+    frames(&mut a, &ctx, size, 1);
+    assert!(!a.table_shown() && hidden_toast(&a), "then Esc leaves the table and says how it comes back");
+    assert_eq!(a.ed.model.content_hash().unwrap(), entered, "the entered height is kept");
+}
+
 #[test]
 fn close_table_is_a_window_command_and_says_when_there_is_none() {
     let mut a = app();
