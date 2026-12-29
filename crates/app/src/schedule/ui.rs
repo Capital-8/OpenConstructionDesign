@@ -597,6 +597,8 @@ impl View {
         let sel_bg = th.c("accent.subtle");
         let border = th.c("border.subtle");
         let editing = self.editing.clone();
+        // Esc for a window over the table is not for the cell: what is typed there stays
+        let esc = crate::ui_kit::canvas_owns_keys(ui.ctx()) && ui.input(|i| i.key_pressed(egui::Key::Escape));
         let active = self.active;
         let (tot, parts) = (&self.tot, &self.part);
         let mut vis = 0..0;
@@ -895,12 +897,7 @@ impl View {
                                         if *first {
                                             out.request_focus();
                                         }
-                                        let (enter, esc) = ui.input(|i| {
-                                            (
-                                                i.key_pressed(egui::Key::Enter),
-                                                i.key_pressed(egui::Key::Escape),
-                                            )
-                                        });
+                                        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
                                         if esc {
                                             cancel = true;
                                         } else if out.lost_focus() || enter {
@@ -932,7 +929,7 @@ impl View {
                                                     .interact_pos()
                                                     .is_some_and(|q| !a.response.rect.contains(q))
                                         });
-                                        if ui.input(|i| i.key_pressed(egui::Key::Escape))
+                                        if esc
                                             || (outside && commit.is_none())
                                         {
                                             cancel = true;
@@ -1002,7 +999,7 @@ impl View {
             });
         }
         // a cell scrolled out of sight is not drawn, Esc ends its edit too
-        cancel |= editing.is_some() && ui.input(|i| i.key_pressed(egui::Key::Escape));
+        cancel |= editing.is_some() && esc;
         if let Some((ri, j, text)) = commit {
             self.editing = None;
             acts.push(Action::Edit(ri, j, text));

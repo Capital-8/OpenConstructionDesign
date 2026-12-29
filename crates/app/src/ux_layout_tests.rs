@@ -225,6 +225,33 @@ fn esc_ends_the_edit_and_the_marks_before_it_leaves_the_table() {
     assert_eq!(a.ed.model.content_hash().unwrap(), entered, "the entered height is kept");
 }
 
+/// Esc for a window that came over a cell closes the window: what is typed in the cell stays.
+#[test]
+fn esc_for_a_window_over_a_cell_keeps_what_is_typed() {
+    let size = SIZES[0];
+    for window in ["data.query", "edit.find_replace"] {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        a.table.cat = crate::schedule::Cat::Walls;
+        assert!(a.run("view.schedule"));
+        frames(&mut a, &ctx, size, 2);
+        a.ed.selection.clear();
+        let before = a.ed.model.content_hash().unwrap();
+        a.table.edit_first(Some("h"), "9.9");
+        assert!(a.run(window));
+        frames(&mut a, &ctx, size, 1);
+        key_frame(&mut a, &ctx, size, egui::Key::Escape);
+        frames(&mut a, &ctx, size, 3);
+        assert!(!crate::ui_kit::modal_up(), "{window}: Esc closes the window");
+        assert!(a.table_shown(), "{window}: the table stays");
+        if a.table.editing() {
+            key_frame(&mut a, &ctx, size, egui::Key::Enter);
+            frames(&mut a, &ctx, size, 1);
+        }
+        assert_ne!(a.ed.model.content_hash().unwrap(), before, "{window}: the typed height is not lost");
+    }
+}
+
 #[test]
 fn close_table_is_a_window_command_and_says_when_there_is_none() {
     let mut a = app();
