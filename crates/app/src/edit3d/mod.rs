@@ -2027,7 +2027,7 @@ impl Edit3d {
                 if let Some(c) = &mut self.create {
                     if let Some(cur) = target {
                         if c.kind == create::Kind::Column && c.post.is_none() {
-                            c.post = Some(create::column_post(ed, cur.z));
+                            c.post = Some(create::column_post(ed, f64::from(cur.z)));
                         }
                         let pv = c.preview(cur);
                         paint::polyline(&painter, &cam, &pv, Stroke::new(2.0, ov.preview));
