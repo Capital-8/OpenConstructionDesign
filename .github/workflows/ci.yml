@@ -107,6 +107,7 @@ jobs:
       - run: python tools/test_no_format_warning.py
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_archive.py
+      - run: python tools/test_open_time_gate.py
       - run: python tools/test_stack_watch.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_perf_gate.py
@@ -200,7 +201,8 @@ jobs:
     # a red ddc-cli in the build job must not hide the other tests; a missing archive fails here
     if: ${{ !cancelled() && needs.plan.outputs.done != 'true' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # the shard with the open time test also measures the released version, six runs in all
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
