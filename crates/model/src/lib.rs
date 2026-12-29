@@ -1007,6 +1007,8 @@ pub struct Model {
     /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
     /// its reader closes first, so `db` is the last connection and takes the log with it.
     finite_bg: finite::Bg,
+    /// [`Model::curtains_refigured`] of the model as opened: laying out every wall is asked once.
+    curtains_old: std::sync::OnceLock<bool>,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
@@ -1286,6 +1288,7 @@ impl Model {
             let_go: 0,
             serial: trial::next_serial(),
             finite_bg: Default::default(),
+            curtains_old: Default::default(),
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         };

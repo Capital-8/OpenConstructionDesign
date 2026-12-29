@@ -47,17 +47,20 @@ fn recalculate(a: &mut EditorApp) {
 pub(crate) fn layout_figures(a: &mut EditorApp, ctx: &egui::Context, first: bool, listed: bool) -> bool {
     if first {
         let change = |kind: &str, id, measure, old, new| QtyChange { kind: kind.into(), id, measure, old, new };
-        let changes = vec![
+        let mut changes = vec![
             change("wall", 1204, QtyMeasure::Area, 12.4, 12.9),
             change("wall", 1204, QtyMeasure::Volume, 3.72, 3.87),
             change("room", 87, QtyMeasure::Perimeter, 18.25, 18.4),
         ];
         let total = |kind: &str, measure, old, new| QtyTotal { kind: kind.into(), measure, old, new };
-        let totals = vec![
+        let mut totals = vec![
             total("wall", QtyMeasure::Area, 812.4, 812.9),
             total("wall", QtyMeasure::Volume, 243.72, 243.87),
             total("curtain_wall", QtyMeasure::Doors, 12.0, 11.0),
         ];
+        // both lists longer than their place
+        changes.extend((1..40).map(|id| change("beam", id, QtyMeasure::Volume, 0.2331, 0.2354)));
+        totals.extend(["room", "slab", "roof", "ceiling", "col", "beam"].map(|k| total(k, QtyMeasure::Volume, 90.1, 91.2)));
         let done = Refigured { changes, totals, moved: vec![("stair".into(), 9)] };
         a.project_ui.figures = Some(Said { done, listed });
     }
@@ -195,7 +198,9 @@ fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Said) {
         }
         if r.listed {
             let h = ui.spacing().interact_size.y;
-            egui::ScrollArea::vertical().id_salt("list").max_height(320.0).show_rows(ui, h, moved + n, |ui, rows| {
+            // with the sums above it the window still fits a low screen
+            let tall = if r.done.totals.is_empty() { 320.0 } else { 150.0 };
+            egui::ScrollArea::vertical().id_salt("list").max_height(tall).show_rows(ui, h, moved + n, |ui, rows| {
                 for i in rows {
                     let (text, el) = match r.done.moved.get(i) {
                         Some((t, id)) => (format!("{} {id}", kind_name(c, t)), (t.clone(), *id)),
