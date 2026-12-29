@@ -1376,6 +1376,7 @@ fn added_again(db: &Connection, source: &str, keys: &[String], kept: bool) -> Re
 
 /// Properties of the elements (by place in `elems`) with a value saved from a key without a set
 /// name: the file has it in [`super::PLAIN_SET`], the project goes on under its own key.
+/// `IFC.ValueTypes` keeps the name of the file: an export looks a type up by set and name.
 fn plain_keys(db: &Connection, merge: &mut Merge, elems: &[PElem], keys: &[String]) -> Result<HashMap<usize, Vec<PProp>>, Error> {
     let mut out: HashMap<usize, Vec<PProp>> = HashMap::new();
     for (i, (e, guid)) in elems.iter().zip(keys).enumerate() {
