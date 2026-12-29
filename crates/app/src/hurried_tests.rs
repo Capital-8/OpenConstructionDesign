@@ -9,6 +9,9 @@ use ddc_geom::{v2, V2};
 use ddc_ui::i18n::Lang;
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 
+#[path = "hurried_edit_tests.rs"]
+mod edit;
+
 struct Rig {
     a: EditorApp,
     ctx: egui::Context,
