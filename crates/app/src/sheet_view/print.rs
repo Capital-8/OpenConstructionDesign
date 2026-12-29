@@ -361,7 +361,10 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     });
     ui.add_space(space::LG);
     field_label(ui, &th, tr(ru, "shv.file_name"));
-    ui.add(egui::TextEdit::singleline(&mut p.pattern).desired_width(OPTIONS_W));
+    let r = ui.add(egui::TextEdit::singleline(&mut p.pattern).desired_width(OPTIONS_W));
+    let name = tr(ru, "shv.file_name");
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, name));
+    crate::ui_kit::track_field(ui, &r, &mut p.pattern);
     ui.label(
         RichText::new(msg(ru, "sheets.print.hint", &[]))
             .font(th.font(Role::Caption))

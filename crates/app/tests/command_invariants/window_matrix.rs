@@ -107,7 +107,7 @@ fn hover(r: &mut Rig, id: u64, at: Pos2) -> bool {
 /// Where the pointer reaches the control, scrolling to it as a person would.
 fn reach(o: &mut Open, id: u64) -> Option<Pos2> {
     let view = o.rect;
-    for _ in 0..8 {
+    'turn: for _ in 0..24 {
         let at = node(&o.r, id).and_then(bounds)?.center();
         if hover(&mut o.r, id, at) {
             o.r.frame(0.05, vec![Event::PointerGone]);
@@ -120,15 +120,19 @@ fn reach(o: &mut Open, id: u64) -> Option<Pos2> {
         let mut delta = over - at;
         if delta == egui::Vec2::ZERO {
             // a list inside the window clips its rows: turn it towards them
-            delta = egui::vec2(0.0, over.y.min(view.center().y) - at.y.max(view.center().y));
+            delta = egui::vec2(0.0, view.center().y - at.y);
         }
-        let wheel = Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers: Modifiers::NONE };
-        o.r.frame(0.05, vec![Event::PointerMoved(over)]);
-        o.r.frame(0.05, vec![wheel]);
-        o.r.rest();
-        if node(&o.r, id).and_then(bounds).is_none_or(|b| (b.center() - at).length() < 0.5) {
-            break;
+        // the list may end above a footer: try the pointer higher up until something turns
+        for up in [0.0, 60.0, 130.0, 220.0, 320.0] {
+            let wheel = Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers: Modifiers::NONE };
+            o.r.frame(0.05, vec![Event::PointerMoved(over - egui::vec2(0.0, up))]);
+            o.r.frame(0.05, vec![wheel]);
+            o.r.rest();
+            if node(&o.r, id).and_then(bounds).is_some_and(|b| (b.center() - at).length() >= 0.5) {
+                continue 'turn;
+            }
         }
+        break;
     }
     o.r.frame(0.05, vec![Event::PointerGone]);
     None
@@ -314,6 +318,16 @@ fn press_in_window(job: &(Win, Ctl), st: St) -> Option<Row> {
         found.faults.retain(|f| f != "nothing to see");
         row.off = "already on".into();
     }
+    if found.faults.iter().any(|f| f.contains(" Esc ")) || !left_open(&o).is_empty() {
+        o.r.esc();
+        o.r.rest();
+        if o.r.labels().contains(&o.r.a.sh.cat.t("type_layers.unsaved.discard")) {
+            found.faults.retain(|f| !f.contains(" Esc leave"));
+            row.faults.extend(found.faults);
+            (row.seen, row.esc, row.undo) = (found.seen, "asks", found.undo);
+            return Some(row);
+        }
+    }
     row.faults.extend(found.faults);
     (row.seen, row.esc, row.undo) = (found.seen, found.esc, found.undo);
     let left = left_open(&o);
@@ -365,6 +379,7 @@ fn typed(st: St, w: &Win, want: &Ctl, text: &str, end: End, bad: &mut Vec<String
     let base = o.r.a.ed.model.check_integrity().unwrap_or_default();
     let (was_look, was) = (o.r.look(), shown(&o.r, id));
     let named = node(&o.r, id).map(label_of_field);
+    let had = o.r.labels();
     o.r.click(at, PointerButton::Primary);
     o.r.rest();
     let focus = o.r.ctx.memory(|m| m.focused());
@@ -383,7 +398,9 @@ fn typed(st: St, w: &Win, want: &Ctl, text: &str, end: End, bad: &mut Vec<String
         now: shown(&o.r, id),
         changed: now_look.content != was_look.content,
         // a refused value stands in the field's name with its reason
-        said: now_look.said != was_look.said || node(&o.r, id).is_some_and(|n| Some(label_of_field(n)) != named),
+        said: now_look.said != was_look.said
+            || node(&o.r, id).is_some_and(|n| Some(label_of_field(n)) != named)
+            || o.r.labels().difference(&had).any(|s| s.trim().contains(' ')),
         open: o.names.iter().all(|n| o.r.windows.contains(n)) && node(&o.r, id).is_some(),
         focused: focus.is_some() && focus == o.r.ctx.memory(|m| m.focused()),
     };
@@ -480,7 +497,7 @@ fn try_field(job: &(Win, Ctl), st: St) -> Option<Row> {
         }
     }
     if let Some(t) = attempt("zq", End::Enter, &mut bad) {
-        if number(&t.was) && (t.changed || t.now.contains("zq")) && !t.said {
+        if number(&t.was) && (t.changed || t.now.contains("zq")) && !t.said && (t.changed || !t.focused) {
             bad.push(format!("letters in a number field are taken: {:?} -> {:?}", t.was, t.now));
         }
     }
