@@ -1263,6 +1263,8 @@ fn share_corners(faces: &mut [RoofFace], eps: f64) {
     let all: Vec<V3> = faces.iter().flat_map(|f| f.pts.iter().copied()).collect();
     for f in faces.iter_mut() {
         let n = f.pts.len();
+        // a corner of its own on another edge of it would make the face touch itself
+        let new: Vec<V3> = all.iter().copied().filter(|p| f.pts.iter().all(|q| (*p - *q).len() > eps)).collect();
         let mut out = Vec::with_capacity(n);
         for i in 0..n {
             let (a, b) = (f.pts[i], f.pts[(i + 1) % n]);
@@ -1272,7 +1274,7 @@ fn share_corners(faces: &mut [RoofFace], eps: f64) {
                 continue;
             }
             let d = (b - a) * (1.0 / l);
-            let mut on: Vec<(f64, V3)> = all
+            let mut on: Vec<(f64, V3)> = new
                 .iter()
                 .map(|&p| ((p - a).dot(d), p))
                 .filter(|&(s, p)| s > eps && s < l - eps && (p - a - d * s).len() <= eps)
