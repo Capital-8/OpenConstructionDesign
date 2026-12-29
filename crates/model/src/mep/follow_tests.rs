@@ -489,3 +489,64 @@ fn a_wall_edit_takes_the_runs_and_the_level_of_its_devices_along() {
     assert_eq!(m.component(comp).unwrap().level, l);
     assert!(joined(&m, comp, run), "undo of the level");
 }
+
+/// A diffuser on a host, with a duct on its connector.
+fn hosted(m: &mut Model, l: i64, host: crate::CompHost) -> (i64, i64) {
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let mut d = diffuser(l, sa, 3.0);
+    (d.place.host, d.place.at, d.system) = (host, (3.0, 2.0, 0.0), None);
+    let comp = m.mep_place(&d).unwrap().comp;
+    let port = m.component_ports(Some(comp)).unwrap()[0].clone();
+    let at = v3(port.at.0, port.at.1, port.at.2);
+    let end = at + v3(port.dir.0, port.dir.1, port.dir.2) * 1.0;
+    let run = m.add_mep_run(&duct(sa, l, vec![port.at, (end.x, end.y, end.z)])).unwrap();
+    assert!(joined(m, comp, run));
+    (comp, run)
+}
+
+#[test]
+fn a_slab_edit_takes_the_runs_and_the_level_of_its_devices_along() {
+    let (mut m, l) = model();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let layer = crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+    let stype = m.add_slab_type("S", &[layer]).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: stype, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let (comp, run) = hosted(&mut m, l, crate::CompHost::Floor(slab));
+    let edit = |m: &mut Model, level: i64, offset: f64| {
+        m.apply_edits(&[crate::Edit::Slab { id: slab, level, slab_type: stype, offset }]).unwrap();
+    };
+    edit(&mut m, l, 0.2);
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, run), "undo");
+    edit(&mut m, l2, 0.0);
+    assert_eq!(m.component(comp).unwrap().level, l2);
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert_eq!(m.component(comp).unwrap().level, l);
+}
+
+#[test]
+fn a_roof_edit_takes_the_runs_of_its_devices_along() {
+    let (mut m, l) = model();
+    let layer = crate::LayerSpec { material: "Wood".into(), thickness: 0.2 };
+    let stype = m.add_slab_type("R", &[layer]).unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let was = crate::RoofSpec {
+        level: l,
+        slab_type: stype,
+        offset: 0.0,
+        overhang: 0.0,
+        fascia: 0.0,
+        kind: crate::RoofKind::Footprint { ring, slopes: vec![Some(30.0), None, None, None], mansard: None },
+    };
+    let roof = m.add_roof(&was).unwrap();
+    let (comp, run) = hosted(&mut m, l, crate::CompHost::Roof { id: roof, plumb: Some(true) });
+    m.update_roof(roof, &crate::RoofSpec { offset: 0.2, ..was.clone() }).unwrap();
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, run), "undo");
+    m.apply_edits(&[crate::Edit::Roof { id: roof, offset: 0.3, overhang: 0.0, fascia: 0.0 }]).unwrap();
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+}
