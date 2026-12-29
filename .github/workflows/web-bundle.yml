@@ -6,6 +6,10 @@ on:
       measure:
         description: bundle run id; only time it against the published web zip
         required: false
+      view:
+        description: with measure; only the first 3D view, 12 loads, GL calls timed
+        type: boolean
+        required: false
   push:
     branches: [main]
     paths: ['crates/web-editor/**', 'crates/app/src/web.rs', 'tools/web/**', 'Cargo.lock', '.github/workflows/web-bundle.yml']
@@ -120,6 +124,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PYTHONIOENCODING: utf-8
           BUNDLE_RUN: ${{ inputs.measure }}
+          FIRST_VIEW: ${{ inputs.view && '1' || '' }}
         run: |
           python -m pip install -q playwright brotli
           python -m playwright install --with-deps chromium > /dev/null

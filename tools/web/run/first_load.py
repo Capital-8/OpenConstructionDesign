@@ -15,8 +15,13 @@ from playwright.sync_api import sync_playwright
 TAG, RUN = sys.argv[1], sys.argv[2]
 WORK = Path(tempfile.mkdtemp(prefix="ddc_first_"))
 OUT = Path("shots"); OUT.mkdir(exist_ok=True)
-N = 5
-MBIT = (20, 0)  # 0: not throttled
+VIEW = os.environ.get("FIRST_VIEW") == "1"  # only the first 3D view, no screenshots in the way, every GL call timed
+N = 12 if VIEW else 5
+MBIT = (0,) if VIEW else (20, 0)  # 0: not throttled
+GLTIME = """(() => { const C = window.__gl = [], L = window.__long = [], P = window.WebGL2RenderingContext?.prototype;
+  new PerformanceObserver((l) => l.getEntries().forEach((e) => L.push([e.startTime, e.duration]))).observe({ type: "longtask", buffered: true });
+  if (P) for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (k === "constructor" || typeof d.value !== "function") continue;
+    const f = d.value; P[k] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const n = performance.now() - t; if (n > 5) C.push([t, n, k]); } }; } })();"""
 ARGS = ["--ignore-gpu-blocklist"] + (["--use-angle=d3d11"] if os.name == "nt" else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
 INIT = """(() => { const M = window.__m = {gaps: [], first: 0}; let last = performance.now();
   const tick = () => { const n = performance.now(); if (n - last > 150) M.gaps.push([Math.round(last), Math.round(n - last)]); last = n;
@@ -65,6 +70,7 @@ def one(pw, url, which, mbit, i):
     r = {}
     try:
         ctx.add_init_script(INIT)
+        if VIEW: ctx.add_init_script(GLTIME)
         p = Page.__new__(Page); p.g = ctx.new_page()
         errors = []
         p.g.on("pageerror", lambda e: errors.append(str(e)[:200])); p.g.on("crash", lambda _: errors.append("crash"))
@@ -90,6 +96,25 @@ def one(pw, url, which, mbit, i):
         p.g.keyboard.press("Escape"); until(lambda: len(set(texts()) - before) <= 3, 10); before = set(texts())
         mark = p.ev("performance.now()"); t1 = time.time(); p.key("Control+3")
         seen, quiet, last, shot, view = set(), time.time(), None, False, False
+        if VIEW:
+            p.g.wait_for_timeout(40000)
+            s = p.screen(); r["view3d"] = bool(s.get("view3d"))
+            gaps = [(at, g) for at, g in p.ev("window.__m.gaps") if at >= mark - 100]
+            at, g = max(gaps, key=lambda x: x[1], default=(0, 0))
+            def inside(rows):
+                return [x for x in rows if x[0] < at + g and x[0] + x[1] > at]
+            calls = {}
+            for t, n, k in inside(p.ev("window.__gl")): calls[k] = calls.get(k, 0) + n
+            r["stall_3d_ms"] = g; r["stall_at_ms"] = at - mark; r["gaps_over_1s"] = [[round(a - mark), b] for a, b in gaps if b > 1000]
+            r["stall_gl_ms"] = sum(calls.values()); r["stall_gl"] = {k: round(v) for k, v in sorted(calls.items(), key=lambda x: -x[1])[:5]}
+            r["stall_longtask_ms"] = round(sum(d for _, d in inside(p.ev("window.__long"))))
+            if i < 2:
+                took = []
+                for _ in range(5):
+                    t = time.time(); p.g.screenshot(clip={"x": 300, "y": 200, "width": 700, "height": 500}); took.append(round((time.time() - t) * 1000))
+                r["screenshot_ms"] = took; p.g.screenshot(path=str(OUT / f"{which}{i}_view.png"))
+            if errors: r["errors"] = errors[:3]
+            return r
         while time.time() - t1 < 90:
             s = p.screen(); now = {x["t"] for x in s.get("texts", [])}
             if s.get("view3d"):
@@ -110,7 +135,7 @@ def one(pw, url, which, mbit, i):
         r["error"] = str(ex)[:300]
     finally:
         ctx.close(); shutil.rmtree(profile, ignore_errors=True)
-    print("ROW", which, mbit, i, json.dumps({k: (round(v, 2) if isinstance(v, float) else v) for k, v in r.items()}), flush=True)
+        print("ROW", which, mbit, i, json.dumps({k: (round(v, 2) if isinstance(v, float) else v) for k, v in r.items()}), flush=True)
     return r
 
 # the release carries no web asset: "published" is the build deployed to /app, from this run, checked by hash
@@ -129,7 +154,7 @@ with sync_playwright() as pw:
             for which in ("old", "new") if i % 2 == 0 else ("new", "old"):
                 rows[which, mbit].append(one(pw, urls[which], which, mbit, i))
 print("TABLE version mbit value n median min max")
-for k in ("picture_s", "draw_s", "3d_drawn_s", "stall_start_ms", "stall_3d_ms"):
+for k in ("picture_s", "draw_s", "3d_drawn_s", "stall_start_ms", "stall_3d_ms", "stall_gl_ms", "stall_longtask_ms"):
     for (w, m), rs in rows.items():
         v = [r[k] for r in rs if k in r]
         print("TABLE", w, m, k, len(v), *([round(statistics.median(v), 2), round(min(v), 2), round(max(v), 2)] if v else ["-"] * 3))
