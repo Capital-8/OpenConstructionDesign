@@ -158,11 +158,21 @@ pub(crate) fn move_plan(db: &Connection, mut inv: Inv, level: i64, to: i64) -> R
 impl Model {
     /// The dependent views of a plan, or of every plan, in the order they were made.
     pub fn dependent_views(&self, level: Option<i64>) -> Result<Vec<DependentView>, Error> {
-        let mut st = self
-            .db
-            .prepare_cached("SELECT id FROM dependent_view WHERE ?1 IS NULL OR level=?1 ORDER BY level, id")?;
-        let ids = st.query_map([level], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
-        ids.into_iter().map(|id| read(&self.db, id)).collect()
+        // the project browser asks on every frame
+        self.read_cached("dependent_views", i64::from(level.is_some()), level.unwrap_or(0), || {
+            let mut st = self.db.prepare_cached(
+                "SELECT id,level,name,x0,y0,x1,y1 FROM dependent_view WHERE ?1 IS NULL OR level=?1 ORDER BY level, id",
+            )?;
+            let v = st.query_map([level], |r| {
+                Ok(DependentView {
+                    id: r.get(0)?,
+                    level: r.get(1)?,
+                    name: r.get(2)?,
+                    crop: [r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?],
+                })
+            })?;
+            Ok(v.collect::<Result<_, _>>()?)
+        })
     }
 
     pub fn dependent_view(&self, id: i64) -> Result<DependentView, Error> {
