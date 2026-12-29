@@ -661,9 +661,10 @@ impl EditorApp {
         }
     }
 
-    /// `sched-demo save|show|changed|sheet|browser` for pictures: the walls tab stored as a view
-    /// and opened; then two walls selected, the sort changed, the view placed on a new sheet, or
-    /// a rooms view saved too and the table closed so the browser lists both.
+    /// `sched-demo save|show|changed|sheet|browser|colours|colours-form` for pictures: the walls
+    /// tab stored as a view and opened; then two walls selected, the sort changed, the view placed
+    /// on a new sheet, a rooms view saved too and the table closed so the browser lists both, or
+    /// colour rules in the table (`-form`: in the project schedules window).
     pub(crate) fn sched_demo(&mut self, what: &str) -> Result<(), String> {
         use crate::schedule::{views, Cat};
         if views::list(&self.ed).is_empty() {
@@ -697,7 +698,21 @@ impl EditorApp {
                 self.save_table_view();
                 self.close_table();
             }
-            _ => return Err("sched-demo save|show|changed|sheet|browser".into()),
+            "colours" | "colours-form" => {
+                let mut d = views::find(&self.ed, &k).ok_or("no schedule view")?;
+                d.format = crate::schedule::paint::from_json(&serde_json::json!([
+                    { "col": "len", "when": "<4000", "color": "orange" },
+                    { "col": "len", "when": "4000..8000", "color": "green", "row": true },
+                    { "col": "type", "when": "empty", "color": "red" },
+                    { "col": "len", "when": ">8000", "color": "pink" },
+                ]))?;
+                let (k, _) = views::update(&mut self.ed, &k, &d)?;
+                self.open_schedule_view(&k);
+                if what == "colours-form" {
+                    crate::schedule::multi_ui::open_at(&k);
+                }
+            }
+            _ => return Err("sched-demo save|show|changed|sheet|browser|colours|colours-form".into()),
         }
         Ok(())
     }

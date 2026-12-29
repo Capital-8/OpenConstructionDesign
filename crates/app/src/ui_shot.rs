@@ -70,8 +70,9 @@
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
 //!   area-sheet [print]  the demo sheet with the DIN 277 schedule on it; `print`: the print window open
-//!   sched-demo save|show|changed|sheet|browser   the walls tab as a schedule view, rows selected,
-//!                     a changed sort, the view on a new sheet, or two views in the browser
+//!   sched-demo save|show|changed|sheet|browser|colours|colours-form   the walls tab as a schedule
+//!                     view, rows selected, a changed sort, the view on a new sheet, two views in the
+//!                     browser, or colour rules in the table and in the project schedules window
 //!   damaged-demo checking|good|bad  the dialog of a damaged project with that state of its copies
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)

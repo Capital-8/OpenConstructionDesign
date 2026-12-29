@@ -14,6 +14,7 @@ pub mod paint;
 pub mod recipes;
 pub mod room_cols;
 pub mod rules;
+pub mod rules_ui;
 pub mod ui;
 pub mod views;
 pub mod xlsx_in;

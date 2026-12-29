@@ -742,6 +742,12 @@ fn schedules_multi(ru: bool) {
         name: "Walls".into(),
         cats: vec![crate::schedule::Cat::Walls, crate::schedule::Cat::Doors],
         columns: crate::schedule::multi::parse_columns("id; len; h; Twice = h * 2"),
+        format: crate::schedule::paint::from_json(&serde_json::json!([
+            { "col": "len", "when": "1000..5000", "color": "red", "row": true },
+            { "col": "h", "when": ">abc", "color": "pink" },
+            { "col": "len" },
+        ]))
+        .unwrap(),
         totals: true,
         ..Default::default()
     };

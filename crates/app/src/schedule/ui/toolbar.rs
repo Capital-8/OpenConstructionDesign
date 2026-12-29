@@ -666,61 +666,34 @@ impl View {
         rebuild
     }
 
-    /// Cell colours by condition: column, condition, colour, whole row. Acts as it is typed.
+    /// Cell colours by condition. Acts as it is typed.
     fn format_menu(&mut self, resp: &egui::Response, th: &Theme, cols: &[Col], u: Units) {
-        use crate::schedule::paint::{Rule, Tint};
+        use crate::schedule::rules_ui;
+        use std::hash::{DefaultHasher, Hash, Hasher};
         let ti = self.cat.index();
-        let t = &mut self.tabs[ti];
-        let before = t.format.clone();
+        let before = self.tabs[ti].format.clone();
+        let mut rules = before.clone();
+        let table = self.table.as_ref();
+        let hidden = &self.tabs[ti].hidden;
+        let shown: Vec<usize> = (0..cols.len()).filter(|j| !hidden.get(*j).copied().unwrap_or(false)).collect();
+        let ord = &self.ord;
         keep_open_menu(resp).show(|ui| {
-            ui.label(th.rich(ddc_ui::theme::Role::Body, &crate::tr("sch.fmt.help", &[])));
-            let titles: Vec<String> = cols.iter().map(|c| header(c, u)).collect();
-            let tints = Tint::ALL.map(|c| crate::tr(c.label_key(), &[]));
-            let tints: Vec<&str> = tints.iter().map(String::as_str).collect();
-            let mut drop = None;
-            for (n, r) in t.format.iter_mut().enumerate() {
-                ui.horizontal(|ui| {
-                    let at = cols.iter().position(|c| c.key == r.key);
-                    // a rule on a column the table no longer has keeps its key until another is picked
-                    let mut names: Vec<&str> = titles.iter().map(String::as_str).collect();
-                    if at.is_none() {
-                        names.push(&r.key);
-                    }
-                    let mut i = at.unwrap_or(cols.len());
-                    let picked = widgets::dropdown(ui, th, ("ddc.fmt.col", n), &mut i, &names, None).changed();
-                    if let (true, Some(c)) = (picked, cols.get(i)) {
-                        r.key = c.key.clone();
-                    }
-                    let hint = crate::tr("sch.fmt.when", &[]);
-                    widgets::TextField::new(&mut r.when)
-                        .id_salt(("ddc.fmt.when", n))
-                        .hint(&hint)
-                        .labelled_by(egui::Id::new(("ddc.fmt.when.lbl", n)), &hint)
-                        .width(control::DROPDOWN_W)
-                        .show(ui, th);
-                    let mut k = Tint::ALL.iter().position(|c| *c == r.tint).unwrap_or(0);
-                    if widgets::dropdown(ui, th, ("ddc.fmt.tint", n), &mut k, &tints, None).changed() {
-                        r.tint = Tint::ALL.get(k).copied().unwrap_or_default();
-                    }
-                    widgets::checkbox(ui, th, &mut r.row, &crate::tr("sch.fmt.row", &[]));
-                    if widgets::glyph_button(ui, "delete", true, &crate::tr("sch.fmt.delete", &[])).clicked() {
-                        drop = Some(n);
-                    }
-                });
-            }
-            if let Some(n) = drop {
-                t.format.remove(n);
-            }
-            if Button::secondary(&crate::tr("sch.fmt.add", &[])).small().show(ui, th).clicked() {
-                let key = cols.first().map(|c| c.key.clone()).unwrap_or_default();
-                t.format.push(Rule { key, ..Default::default() });
-            }
+            let mut h = DefaultHasher::new();
+            (self.key.map(|k| k.0), ti, ord, &shown).hash(&mut h);
+            let src = rules_ui::Source {
+                cols,
+                shown: &shown,
+                rows: ord,
+                val: &|i, j| table?.rows.get(i as usize)?.vals.get(j),
+                stamp: h.finish(),
+            };
+            rules_ui::editor(ui, th, "table", &mut rules, &src, u, self.lang);
         });
-        if t.format != before {
-            let now = t.format.clone();
+        if rules != before {
             if let Some(tb) = self.table.as_mut() {
-                tb.format = now;
+                tb.format = rules.clone();
             }
+            self.tabs[ti].format = rules;
         }
     }
 
