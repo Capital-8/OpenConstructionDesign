@@ -402,6 +402,16 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         }
         (1.0 / along, -v3(-d.y, d.x, 0.0).dot(t) / along)
     };
+    // whether pieces at the covered line `k` run on to the face of the edge mullion `e`: ending at
+    // the line, square to the curve there, they would turn into that face
+    let taken = |k: usize, e: usize, seg: usize| -> bool {
+        let Section::Rect { w, d } = sec(true, e, seg) else { return false };
+        let (l, le) = (axis.left_at(u[k]), axis.left_at(u[e]));
+        let (c, end) = (axis.point_at(u[k]), axis.point_at(u[e]));
+        let gap = (c.x - end.x) * le.y - (c.y - end.y) * le.x;
+        let clear = gap.abs() - w;
+        clear > -1e-9 && clear < d / 2.0 * (l.x * le.y - l.y * le.x).abs()
+    };
     // as `inset` turned into run along the chord `d`, with the skew of that end. The face of the
     // edge mullion covering a line stands square to the curve at its own line, not at this one.
     let reach = |i: usize, seg: usize, far: bool, d: V3| -> (f64, f64) {
@@ -411,6 +421,12 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         let last = u.len() - 1;
         let e = if far { last } else { 0 };
         let m = sec(true, e, seg);
+        // the short field between a covered line and the edge mullion that the piece before it fills
+        let other = if far { 0 } else { last };
+        if edge_wins && axis.arc.is_some() && k != 0 && k != last && gone_u[k] && taken(k, other, seg) {
+            let c = axis.point_at(u[k]) - axis.point_at(u[other]);
+            return (c.x.hypot(c.y), 0.0);
+        }
         if !edge_wins || axis.arc.is_none() || k == 0 || k == last || matches!(m, Section::Circle { .. }) {
             return flat;
         }
@@ -421,7 +437,7 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         let edge = m.width() - if far { -gap } else { gap };
         let own = sec(true, k, seg).width() / 2.0;
         let along = d.dot(t);
-        if edge <= own || along < 0.02 {
+        if along < 0.02 || (edge <= own && !(gone_u[k] && taken(k, e, seg))) {
             return (own * f.0, f.1);
         }
         (edge / along, -v3(-d.y, d.x, 0.0).dot(t) / along)
