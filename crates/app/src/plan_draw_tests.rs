@@ -399,6 +399,10 @@ fn a_typed_angle_holds_in_every_straight_tool() {
         with_upper_level(&mut ed);
         arm(&mut ed, kind, Lang::En);
         click(&mut ed, 0.0, 0.0);
+        // where the free cursor goes here (the horizontal guide of the first point may take it)
+        hover(&mut ed, 5.0, 0.7);
+        let free = ed.model_tool().unwrap().cur;
+        assert!((free.x * d.y - free.y * d.x).abs() > 0.1, "{kind:?}: {free:?}");
         hover(&mut ed, 4.0, 1.0);
         text(&mut ed, "<30");
         enter(&mut ed);
@@ -414,7 +418,8 @@ fn a_typed_angle_holds_in_every_straight_tool() {
         ed.handle(Event::Key(Key::Escape));
         assert!(ed.wall_draft().lock_angle.is_none() && ed.chain().len() == 1, "{kind:?}");
         hover(&mut ed, 5.0, 0.7);
-        assert!(close(ed.model_tool().unwrap().cur, v2(5.0, 0.7)), "{kind:?}");
+        let cur = ed.model_tool().unwrap().cur;
+        assert!(close(cur, free), "{kind:?}: {cur:?} for {free:?}");
     }
 }
 
