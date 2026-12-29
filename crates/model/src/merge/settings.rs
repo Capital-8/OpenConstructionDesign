@@ -808,7 +808,7 @@ fn then(db: &Connection, p: &Prepared) -> Result<Option<Connection>, Error> {
         old.execute_batch(&sql)?;
         let only = if t == "prop" { format!(" WHERE kind='{SCHEME}'") } else { String::new() };
         let mut st = db.prepare(&format!("SELECT rowid AS rowid_, * FROM main.{t}{only}"))?;
-        let mut cols: Vec<String> = st.column_names().iter().map(|c| c.to_string()).collect();
+        let mut cols: Vec<String> = st.column_names().map(|c| c.to_string()).collect();
         cols[0] = "rowid".into();
         let marks = vec!["?"; cols.len()].join(",");
         let mut put = old.prepare(&format!("INSERT INTO {t}({}) VALUES ({marks})", cols.join(",")))?;
