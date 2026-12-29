@@ -616,6 +616,7 @@ mod tests {
     mod glass_tests;
     mod rest_tests;
     mod shadow_tests;
+    mod turn_missing_tests;
     mod xray_tests;
 
     /// Several 3D views on one renderer as the app drives them: every view prepared on its own
