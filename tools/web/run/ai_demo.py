@@ -119,10 +119,14 @@ with sync_playwright() as pw:
         elif r.press("Chat"):
             r.seen("chat_tab")
         r.close()
-    for name, lang, query in (("first_default", "en", ""), ("first_3d", "en", "&view=3d"), ("first_3d_fa", "fa", "&view=3d"), ("first_3d_he", "he", "&view=3d")):
+    views = [("first_default", "en", "")] + [(f"first_3d_{x}", x, "&view=3d") for x in ("en", "de", "ar", "fa", "he", "ur", "sv", "tr", "zh")] + [("first_plan", "he", "&view=plan")]
+    wrong = []
+    for name, lang, query in views:
         r = Run(pw, name, lang, DESK, query)
         r.seen("view", 3000)
-        flag = r.p.screen().get("view3d")
+        screen = r.p.screen()
+        flag = screen.get("view3d")
         print("VIEW3D", name, flag, flush=True)
-        assert flag is bool(query), (name, flag)
+        if flag is not (query == "&view=3d"): wrong.append((name, flag))
         r.close()
+    assert not wrong, wrong
