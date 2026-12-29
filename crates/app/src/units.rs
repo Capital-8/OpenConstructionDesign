@@ -995,6 +995,23 @@ pub fn parse_typed_signed(s: &str, u: Units, mark: DecimalMark) -> Result<f64, I
     signed_lang(s, u, &Scope::none(), mark)
 }
 
+/// Length typed where the tool counts in metres (forms, terrain heights): a bare number or sum is
+/// metres, a text with a unit or feet reads as in every other tool.
+pub fn parse_typed_metres(s: &str, u: Units, mark: DecimalMark) -> Result<f64, InputError> {
+    if s.chars().any(|c| c.is_alphabetic() || "'\"\u{2032}\u{2033}\u{2019}\u{201d}".contains(c)) {
+        return parse_typed_signed(s, u, mark);
+    }
+    match parse_locale_number(s.trim(), mark) {
+        Ok(v) => Ok(v),
+        Err(_) => parse_typed_signed(s, Units::Metric, mark).map(|v| v * 1000.0),
+    }
+}
+
+/// Text that still waits for its next character: it is not marked as refused yet.
+pub fn typed_unfinished(s: &str) -> bool {
+    s.trim_end().ends_with(|c: char| "<;@=-+*/(.,\u{2212}".contains(c))
+}
+
 /// Why typed canvas text was refused, in the language `ru`; a comma that cannot be a number
 /// also names the pair separator, since `6000,4000` used to be a pair.
 pub fn typed_error_text(e: &InputError, text: &str, ru: bool) -> String {

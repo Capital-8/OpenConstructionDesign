@@ -122,6 +122,13 @@ impl Chain {
         self
     }
 
+    /// Hold the direction `deg` typed as `<angle`; none leaves the chain free.
+    pub fn held(mut self, deg: Option<f64>) -> Chain {
+        self.ray = deg.map(dir_deg);
+        self.locked = self.ray.is_some();
+        self
+    }
+
     pub fn from_xy(&self) -> Option<V2> {
         self.from.map(|f| v2(f.x, f.y))
     }
@@ -234,7 +241,7 @@ fn sized(c: V2, w: f64, h: f64) -> V2 {
     v2(if c.x < 0.0 { -w } else { w }, if c.y < 0.0 { -h } else { h })
 }
 
-fn dir_deg(a: f64) -> V2 {
+pub(crate) fn dir_deg(a: f64) -> V2 {
     let r = a.to_radians();
     v2(r.cos(), r.sin())
 }
@@ -989,25 +996,25 @@ impl WallTool {
                 if dr.input.trim().is_empty() {
                     dr.input.clear();
                     return match self.mode {
+                        // two points are no curve yet: they wait for the third
+                        Mode::Polyline if self.spline && dr.points.len() == 2 => {
+                            Outcome::Error(crate::tr("spline.wt.three_points", &[]))
+                        }
                         Mode::Polyline if self.spline => self.finish_spline_in(dr),
                         Mode::Polyline if !self.arc => self.finish_in(dr, false),
                         _ => Outcome::Nothing,
                     };
                 }
                 let r = parse_typed(&dr.input, self.units, self.mark);
-                let out = match r {
+                // a refused entry stays to be corrected; Esc clears it
+                match r {
                     Err(e) => Outcome::Error(crate::units::typed_error_text(
                         &e,
                         &dr.input,
                         self.mark == DecimalMark::Comma,
                     )),
                     Ok(t) => self.apply_typed_in(dr, t),
-                };
-                // a rejected entry leaves nothing behind: the next digits start a new number
-                if matches!(out, Outcome::Error(_)) {
-                    dr.input.clear();
                 }
-                out
             }
         }
     }
@@ -1021,10 +1028,10 @@ impl WallTool {
                 return Outcome::Error(crate::tr("edit_panels.wt.rect_size", &[]));
             };
             let p = s + sized(self.snapped_in(dr) - s, w, h);
-            dr.input.clear();
             if !self.rect_ok(s, p) {
                 return Outcome::Error("rect zero size".into());
             }
+            dr.input.clear();
             return self.commit_rect_in(dr, s, p);
         }
         if self.mode == Mode::Select {
@@ -1350,16 +1357,18 @@ mod tests {
     }
 
     #[test]
-    fn a_rejected_length_clears_the_buffer() {
+    fn a_rejected_length_stays_until_it_is_corrected() {
         let mut t = Rig::new();
         t.handle(Event::Click(v2(0.0, 0.0)));
         for bad in ["0", "-500", "1000000000000", "abc"] {
             assert!(matches!(typed(&mut t, bad), Outcome::Error(_)), "{bad}");
+            assert_eq!(t.draft.input, bad, "the refused text stays");
+            t.handle(Event::Key(Key::Escape));
             assert!(t.draft.input.is_empty(), "{bad}: left {:?}", t.draft.input);
             assert_eq!(t.draft.points.len(), 1, "{bad}: the start point stays");
         }
         t.handle(Event::Char('5'));
-        assert_eq!(t.draft.input, "5", "digits after a rejection start fresh");
+        assert_eq!(t.draft.input, "5", "digits after Esc start fresh");
     }
 
     #[test]
@@ -1375,8 +1384,10 @@ mod tests {
         assert_eq!(t.draft.points.len(), 2);
         assert!(matches!(typed(&mut t, "abc"), Outcome::Error(m) if m.contains(&crate::app2_fx::fx("wall_position_1"))));
         assert_eq!(t.draft.points.len(), 2, "bad input keeps the draft");
-        // a rejected entry clears itself; Esc clears an entry still being typed
-        assert!(t.draft.input.is_empty());
+        // a refused entry stays; Esc clears it and an entry still being typed
+        assert_eq!(t.draft.input, "abc");
+        t.handle(Event::Key(Key::Escape));
+        assert!(t.draft.input.is_empty() && t.draft.points.len() == 2);
         t.handle(Event::Char('1'));
         t.handle(Event::Char('2'));
         t.handle(Event::Key(Key::Escape));

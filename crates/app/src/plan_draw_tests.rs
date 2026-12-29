@@ -320,3 +320,143 @@ fn wall_corners_are_clean_at_every_angle_and_thickness() {
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
+
+/// Forms and terrain heights read a unit; a bare number stays in metres there.
+#[test]
+fn forms_and_terrain_read_units() {
+    use crate::mass_tools::{arm as form, Cmd};
+    for (s, want) in [("300mm", 0.3), ("3", 3.0), ("2*(1+0.5)", 3.0), ("9'10 1/8\"", 118.125 * 0.0254)] {
+        let mut ed = editor(&[]);
+        form(&mut ed, Cmd::Extrude, Lang::En);
+        for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)] {
+            click(&mut ed, x, y);
+        }
+        text(&mut ed, s);
+        assert_eq!(ed.typed_text(), Some((s, false)));
+        enter(&mut ed);
+        let ids = ed.model.masses().unwrap();
+        assert_eq!(ids.len(), 1, "{s}: {:?}", ed.status);
+        let v = ed.model.mass_body(ids[0]).unwrap().volume();
+        assert!((v - 2.0 * want).abs() < 1e-9, "{s}: {v}");
+
+        let mut ed = editor(&[]);
+        crate::topo::arm(&mut ed, crate::topo::Tool::Points, Lang::En);
+        text(&mut ed, s);
+        enter(&mut ed);
+        assert!((ed.topo.opts.elevation - want).abs() < 1e-9, "{s}: {}", ed.topo.opts.elevation);
+    }
+}
+
+/// A text that cannot be read stays on screen, marked, with the reason, and nothing is made.
+#[test]
+fn a_refused_text_stays_in_every_tool() {
+    let check = |ed: &mut Editor, what: &str| {
+        text(ed, "12qq");
+        ed.status = None;
+        enter(ed);
+        assert_eq!(ed.typed_text(), Some(("12qq", true)), "{what}");
+        assert!(ed.status.is_some(), "{what}: no reason");
+        ed.handle(Event::Key(Key::Escape));
+        assert_eq!(ed.typed_text(), None, "{what}: Esc clears the text first");
+    };
+    let mut ed = editor(&[((0.0, 0.0), (8.0, 0.0))]);
+    ed.set_mode(Mode::Polyline);
+    click(&mut ed, 0.0, 3.0);
+    check(&mut ed, "wall");
+    assert_eq!(ed.chain().len(), 1);
+    for kind in [Kind::Beam, Kind::Floor, Kind::Grid, Kind::Railing, Kind::Stair] {
+        arm(&mut ed, kind, Lang::En);
+        click(&mut ed, 1.0, 3.0);
+        check(&mut ed, &format!("{kind:?}"));
+        assert_eq!(ed.chain().len(), 1, "{kind:?}: Esc keeps the point");
+    }
+    ed.start_opening(OpeningType::door());
+    hover(&mut ed, 3.0, 0.05);
+    check(&mut ed, "door");
+    crate::mass_tools::arm(&mut ed, crate::mass_tools::Cmd::Extrude, Lang::En);
+    for (x, y) in [(0.0, 5.0), (2.0, 5.0), (2.0, 6.0)] {
+        click(&mut ed, x, y);
+    }
+    text(&mut ed, "12qq");
+    enter(&mut ed);
+    assert_eq!(ed.typed_text(), Some(("12qq", true)));
+    assert!(ed.model.masses().unwrap().is_empty() && ed.status.is_some());
+}
+
+/// `<30` holds the direction of the next segment in every straight tool, as in the wall tool.
+#[test]
+fn a_typed_angle_holds_in_every_straight_tool() {
+    let d = v2(30f64.to_radians().cos(), 0.5);
+    for kind in [Kind::Beam, Kind::Grid, Kind::RefPlane, Kind::Railing, Kind::Floor, Kind::Stair] {
+        let mut ed = editor(&[]);
+        arm(&mut ed, kind, Lang::En);
+        click(&mut ed, 0.0, 0.0);
+        hover(&mut ed, 4.0, 1.0);
+        text(&mut ed, "<30");
+        enter(&mut ed);
+        hover(&mut ed, 5.0, 0.7);
+        let cur = ed.model_tool().unwrap().cur;
+        assert!((cur.x * d.y - cur.y * d.x).abs() < 1e-9 && cur.x > 1.0, "{kind:?}: {cur:?}");
+        text(&mut ed, "3000");
+        let a = ed.model_tool().unwrap();
+        assert!(close(crate::tools::shown(&ed, a), d * 3.0), "{kind:?}");
+        // Esc step by step: the text, the angle; the point stays
+        ed.handle(Event::Key(Key::Escape));
+        assert!(ed.typed_text().is_none() && ed.wall_draft().lock_angle.is_some(), "{kind:?}");
+        ed.handle(Event::Key(Key::Escape));
+        assert!(ed.wall_draft().lock_angle.is_none() && ed.chain().len() == 1, "{kind:?}");
+        hover(&mut ed, 5.0, 0.7);
+        assert!(close(ed.model_tool().unwrap().cur, v2(5.0, 0.7)), "{kind:?}");
+    }
+}
+
+/// The options of a tool are there when it is started again, below zero too.
+#[test]
+fn tool_options_survive_a_new_start() {
+    use crate::quick::defaults::{restore, track};
+    let mut app = crate::shell::EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    arm(&mut app.ed, Kind::Beam, Lang::En);
+    track(&mut app);
+    let o = &mut app.ed.model_tool_mut().unwrap().opts;
+    (o.z, o.chain) = (-0.25, !o.chain);
+    let chain = o.chain;
+    track(&mut app);
+    app.ed.set_mode(Mode::Select);
+    track(&mut app);
+    arm(&mut app.ed, Kind::Beam, Lang::En);
+    restore(&mut app.ed, &app.quick.ux);
+    let o = &app.ed.model_tool().unwrap().opts;
+    assert_eq!((o.z, o.chain), (-0.25, chain));
+}
+
+/// Esc takes back one point of an outline or a path, never the whole of it.
+#[test]
+fn esc_takes_back_one_point() {
+    for kind in [Kind::Roof, Kind::Ceiling, Kind::Railing, Kind::Shaft, Kind::Floor, Kind::Duct] {
+        let mut ed = editor(&[]);
+        arm(&mut ed, kind, Lang::En);
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0)] {
+            click(&mut ed, x, y);
+        }
+        assert_eq!(ed.chain().len(), 3, "{kind:?}: {:?}", ed.status);
+        for left in [2, 1, 0] {
+            ed.handle(Event::Key(Key::Escape));
+            assert_eq!(ed.chain().len(), left, "{kind:?}");
+        }
+        ed.handle(Event::Key(Key::Escape));
+        assert!(ed.model_tool().is_none(), "{kind:?}: the last Esc ends the tool");
+    }
+}
+
+/// Enter after two points of a curved wall says what is missing and keeps them.
+#[test]
+fn a_curved_wall_keeps_its_two_points() {
+    let mut ed = editor(&[]);
+    ed.set_mode(Mode::Polyline);
+    ed.tool.spline = true;
+    click(&mut ed, 0.0, 0.0);
+    click(&mut ed, 3.0, 1.0);
+    enter(&mut ed);
+    assert_eq!(ed.chain().len(), 2);
+    assert!(ed.status.is_some());
+}

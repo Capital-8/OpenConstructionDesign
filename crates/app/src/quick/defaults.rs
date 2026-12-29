@@ -86,8 +86,21 @@ pub fn restore(ed: &mut Editor, ux: &UxState) {
             }
             let o = &mut t.opts;
             for (f, v) in ext_fields(o) {
-                if let Some(x) = len(f) {
+                // an offset or an elevation may lie below its level
+                let signed = matches!(f, "top_off" | "z" | "rot_deg" | "slope");
+                let kept = ux.get_f64(&k, f).filter(|x| signed && x.is_finite());
+                if let Some(x) = kept.or_else(|| len(f)) {
                     *v = x;
+                }
+            }
+            for (f, v) in flags(o) {
+                if let Some(x) = ux.get(&k, f) {
+                    *v = x == "true";
+                }
+            }
+            for (f, v, most) in choices(o) {
+                if let Some(x) = ux.get_f64(&k, f).filter(|x| *x >= 0.0 && *x <= most as f64) {
+                    *v = x as u8;
                 }
             }
             if let Some(dn) = ux.get_f64(&k, "dn").filter(|d| *d >= 1.0) {
@@ -97,7 +110,22 @@ pub fn restore(ed: &mut Editor, ux: &UxState) {
     }
 }
 
-fn ext_fields(o: &mut crate::tools::Opts) -> [(&'static str, &mut f64); 8] {
+fn flags(o: &mut crate::tools::Opts) -> [(&'static str, &mut bool); 5] {
+    [
+        ("chain", &mut o.chain),
+        ("duct_round", &mut o.duct_round),
+        ("pitched", &mut o.pitched),
+        ("auto_rail", &mut o.auto_rail),
+        ("to_top", &mut o.to_top),
+    ]
+}
+
+/// Choices by number with the highest one.
+fn choices(o: &mut crate::tools::Opts) -> [(&'static str, &mut u8, u8); 3] {
+    [("just", &mut o.just, 2), ("stair_shape", &mut o.stair_shape, 2), ("web", &mut o.web, 9)]
+}
+
+fn ext_fields(o: &mut crate::tools::Opts) -> [(&'static str, &mut f64); 14] {
     [
         ("top_off", &mut o.top_off),
         ("z", &mut o.z),
@@ -107,6 +135,12 @@ fn ext_fields(o: &mut crate::tools::Opts) -> [(&'static str, &mut f64); 8] {
         ("slope_deg", &mut o.slope_deg),
         ("overhang", &mut o.overhang),
         ("rot_deg", &mut o.rot_deg),
+        ("slope", &mut o.slope),
+        ("insulation", &mut o.insulation),
+        ("gap", &mut o.gap),
+        ("landing", &mut o.landing),
+        ("max_run", &mut o.max_run),
+        ("thick", &mut o.thick),
     ]
 }
 
@@ -138,6 +172,12 @@ pub fn remember(app: &mut EditorApp) {
             }
             ch |= ux.set(&k, "dn", t.opts.dn);
             for (f, v) in ext_fields(&mut t.opts) {
+                ch |= ux.set(&k, f, *v);
+            }
+            for (f, v) in flags(&mut t.opts) {
+                ch |= ux.set(&k, f, *v);
+            }
+            for (f, v, _) in choices(&mut t.opts) {
                 ch |= ux.set(&k, f, *v);
             }
         }
