@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Seinad kopeeritud ilma katuse, põranda või korruse külge sidumata, kõrgus säilitatud: {n}",
  "modify_ops.op.done": "{op}: tehtud",
  "modify_ops.op.failed": "Toimingut ei rakendatud: {why}",
  "modify_ops.op.select_first": "Vali kõigepealt elemendid",

@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Walls copied without attachment to a roof, floor or level, height kept: {n}",
  "modify_ops.op.done": "{op}: done",
  "modify_ops.op.failed": "Operation not applied: {why}",
  "modify_ops.op.select_first": "Select elements first",

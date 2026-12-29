@@ -155,46 +155,150 @@ fn same_phase(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i6
     Ok(())
 }
 
-/// A copy holds on to the copies made with it, never to the originals left elsewhere.
+/// How far off a slab's outline a wall may stand and still rest on it (a facade wall on the edge).
+const BY_EDGE: f64 = 0.3;
+
+/// Whether slab `slab` still reaches under or over wall `wall`.
+fn slab_reaches(db: &Connection, slab: i64, wall: i64) -> Result<bool, Error> {
+    let (ax, ay, bx, by): (f64, f64, f64, f64) =
+        db.query_row("SELECT ax,ay,bx,by FROM wall WHERE id=?1", [wall], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?;
+    let rings = super::slab_rings(db, slab)?;
+    let Some((_, ring)) = rings.iter().find(|r| r.0 == 0) else { return Ok(false) };
+    let near = |p: P| {
+        let next = ring.iter().cycle().skip(1);
+        ring.iter().zip(next).any(|(a, b)| {
+            let (d, w) = ((b.0 - a.0, b.1 - a.1), (p.0 - a.0, p.1 - a.1));
+            let t = ((w.0 * d.0 + w.1 * d.1) / (d.0 * d.0 + d.1 * d.1).max(1e-12)).clamp(0.0, 1.0);
+            (w.0 - d.0 * t).hypot(w.1 - d.1 * t) <= BY_EDGE
+        })
+    };
+    Ok([0.1, 0.5, 0.9].iter().any(|k| {
+        let p = (ax + (bx - ax) * k, ay + (by - ay) * k);
+        inside(ring, p) || near(p)
+    }))
+}
+
+/// Notes a copy that came without an attachment of its original, for [`Model::take_let_go`].
+fn let_go(db: &Connection, wall: i64) -> Result<(), Error> {
+    db.execute_batch("CREATE TEMP TABLE IF NOT EXISTS ddc_let_go(wall INTEGER PRIMARY KEY)")?;
+    db.execute("INSERT OR IGNORE INTO temp.ddc_let_go(wall) VALUES (?1)", [wall])?;
+    Ok(())
+}
+
+/// A copied wall hangs on the copy of its roof or slab; copied alone it stays on the original
+/// where that still reaches it, and elsewhere keeps the height it was seen with. A copied roof
+/// joins the copy of the roof it joined.
 pub(super) fn relink(db: &Connection, copies: &[(&str, i64, i64)]) -> Result<(), Error> {
     let twin = |table: &str, old: i64| copies.iter().find(|c| c.0 == table && c.1 == old).map(|c| c.2);
-    for &(table, _, new) in copies {
-        if table == "wall" && has(db, "wall_attach")? {
-            let held: Vec<(String, i64)> = db
-                .prepare_cached("SELECT side,slab FROM wall_attach WHERE wall=?1")?
-                .query_map([new], |r| Ok((r.get(0)?, r.get(1)?)))?
-                .collect::<Result<_, _>>()?;
-            for (side, slab) in held {
-                match twin("slab", slab) {
-                    Some(n) => db.execute("UPDATE wall_attach SET slab=?3 WHERE wall=?1 AND side=?2", params![new, side, n])?,
-                    None => db.execute("DELETE FROM wall_attach WHERE wall=?1 AND side=?2", params![new, side])?,
-                };
-            }
+    for &(table, old, new) in copies {
+        if table == "wall" {
+            relink_slabs(db, old, new, &twin)?;
+            relink_roof(db, new, &twin)?;
         }
         if table == "roof" && has(db, "roof_ext")? {
             let target: Option<i64> = db
                 .query_row("SELECT join_roof FROM roof_ext WHERE roof=?1", [new], |r| r.get(0))
                 .optional()?
                 .flatten();
-            if let Some(t) = target {
-                db.execute("UPDATE roof_ext SET join_roof=?2 WHERE roof=?1", params![new, twin("roof", t)])?;
+            if let Some(n) = target.and_then(|t| twin("roof", t)) {
+                db.execute("UPDATE roof_ext SET join_roof=?2 WHERE roof=?1", [new, n])?;
             }
         }
     }
     Ok(())
 }
 
-/// Copies raised to another height leave behind the level they were attached to.
-pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Error> {
-    if !has(db, "wall_attach_level")? {
+fn relink_slabs(db: &Connection, old: i64, new: i64, twin: &dyn Fn(&str, i64) -> Option<i64>) -> Result<(), Error> {
+    if !has(db, "wall_attach")? {
         return Ok(());
     }
-    for t in made {
-        if let Target::Wall(w) = t {
-            db.execute("DELETE FROM wall_attach_level WHERE wall=?1", [w])?;
+    let held: Vec<(String, i64)> = db
+        .prepare_cached("SELECT side,slab FROM wall_attach WHERE wall=?1")?
+        .query_map([new], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (side, slab) in held {
+        if let Some(n) = twin("slab", slab) {
+            db.execute("UPDATE wall_attach SET slab=?3 WHERE wall=?1 AND side=?2", params![new, side, n])?;
+        } else if !slab_reaches(db, slab, new)? {
+            if side == "base" {
+                // the bottom is not stored in the wall row: a level offset moves into it
+                let dz = crate::cuts::flat_base(db, old)?;
+                db.execute("UPDATE wall SET base_offset=base_offset+?2, height=height-?2 WHERE id=?1", params![new, dz])?;
+            }
+            db.execute("DELETE FROM wall_attach WHERE wall=?1 AND side=?2", params![new, side])?;
+            let_go(db, new)?;
         }
     }
     Ok(())
+}
+
+fn relink_roof(db: &Connection, new: i64, twin: &dyn Fn(&str, i64) -> Option<i64>) -> Result<(), Error> {
+    let (roof, auto): (Option<i64>, i64) = db.query_row(
+        "SELECT top_roof, COALESCE(top_auto,0) FROM wall WHERE id=?1",
+        [new],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    // a top the roof rule sets is set again by the rule
+    let Some(roof) = roof.filter(|_| auto != 1) else { return Ok(()) };
+    let target = twin("roof", roof).unwrap_or(roof);
+    match crate::roofs::top_under(db, new, target) {
+        Ok(top) => {
+            db.execute(
+                "UPDATE wall SET top_roof=?2, top_profile=?3, top_core=NULL WHERE id=?1",
+                params![new, target, crate::walls::top_profile_text(&top)],
+            )?;
+        }
+        Err(Error::Invalid(_)) => {
+            db.execute("UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1", [new])?;
+            let_go(db, new)?;
+        }
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
+/// Copies raised to another height hold on only to what was raised with them.
+pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Error> {
+    let slabs: Vec<i64> = made.iter().filter_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).collect();
+    let roofs: Vec<i64> = made.iter().filter_map(|t| if let Target::Roof(i) = t { Some(*i) } else { None }).collect();
+    for t in made {
+        let Target::Wall(w) = t else { continue };
+        let mut lost = 0;
+        if has(db, "wall_attach_level")? {
+            lost += db.execute("DELETE FROM wall_attach_level WHERE wall=?1", [w])?;
+        }
+        if has(db, "wall_attach")? {
+            let held: Vec<i64> = db
+                .prepare_cached("SELECT slab FROM wall_attach WHERE wall=?1")?
+                .query_map([w], |r| r.get(0))?
+                .collect::<Result<_, _>>()?;
+            for slab in held.into_iter().filter(|x| !slabs.contains(x)) {
+                lost += db.execute("DELETE FROM wall_attach WHERE wall=?1 AND slab=?2", [*w, slab])?;
+            }
+        }
+        let roof: Option<i64> = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [w], |r| r.get(0))?;
+        if roof.is_some_and(|r| !roofs.contains(&r)) {
+            lost += db.execute("UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1", [w])?;
+        }
+        if lost > 0 {
+            let_go(db, *w)?;
+        }
+    }
+    Ok(())
+}
+
+impl crate::Model {
+    /// How many copied walls came without an attachment of their original since the last call.
+    pub fn take_let_go(&mut self) -> usize {
+        let count = "SELECT count(*) FROM temp.ddc_let_go";
+        let n: usize = self.db.query_row(count, [], |r| r.get::<_, i64>(0)).unwrap_or(0) as usize;
+        if n > 0 {
+            let _ = self.db.execute("DELETE FROM temp.ddc_let_go", []);
+        }
+        n
+    }
 }
 
 /// A mirrored wall runs the other way: what is measured from its start is measured from the other end.

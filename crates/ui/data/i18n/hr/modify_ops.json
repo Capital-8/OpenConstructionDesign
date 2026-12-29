@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Zidovi kopirani bez vezivanja na krov, ploču ili razinu, visina je zadržana: {n}",
  "modify_ops.op.done": "{op}: gotovo",
  "modify_ops.op.failed": "Operacija nije primijenjena: {why}",
  "modify_ops.op.select_first": "Najprije odaberite elemente",

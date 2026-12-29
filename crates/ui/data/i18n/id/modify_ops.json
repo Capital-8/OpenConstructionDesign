@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Dinding disalin tanpa kaitan ke atap, lantai, atau level, tinggi dipertahankan: {n}",
  "modify_ops.op.done": "{op}: selesai",
  "modify_ops.op.failed": "Operasi tidak diterapkan: {why}",
  "modify_ops.op.select_first": "Pilih elemen terlebih dahulu",
