@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Trepi põskedele pole ruumi",
+ "warn.stringer_narrow": "Marsside vahe on {gap}, seega on sisemised põsed {got} laiad, mitte {set}. Täislaiuse jaoks peab vahe olema vähemalt {need}.",
+ "warn.stringer_out": "Marsside vahe on {gap}: sisemistele põskedele pole ruumi ja need jäetakse ära. Vahe peab olema vähemalt {need}."
+}

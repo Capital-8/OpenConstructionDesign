@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Zina kosourlariga joy yoʻq",
+ "warn.stringer_narrow": "Marshlar orasi {gap}, shuning uchun ichki kosourlar eni {set} oʻrniga {got}. Toʻliq en uchun oraliq kamida {need} boʻlishi kerak.",
+ "warn.stringer_out": "Marshlar orasi {gap}: ichki kosourlarga joy yoʻq, ular qurilmadi. Oraliq kamida {need} boʻlishi kerak."
+}
