@@ -207,7 +207,7 @@ fn apply_id() -> egui::Id {
     egui::Id::new("ddc.ai.pictures.plan_apply")
 }
 
-/// Where the plan card's Apply stands this frame; the question keeps off it.
+/// Where the plan card's Apply stands; the question keeps off it.
 pub(super) fn plan_apply_at(ctx: &egui::Context, rect: egui::Rect) {
     let pass = ctx.cumulative_pass_nr();
     ctx.data_mut(|d| d.insert_temp(apply_id(), (pass, rect)));
@@ -217,7 +217,8 @@ pub(super) fn plan_apply_at(ctx: &egui::Context, rect: egui::Rect) {
 /// It waits while a button is held or the pointer is in it.
 fn keep_off_apply(ctx: &egui::Context, id: egui::Id, key: &str) {
     let pass = ctx.cumulative_pass_nr();
-    let Some((_, apply)) = ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(apply_id())).filter(|(p, _)| *p == pass) else {
+    // a card in a dock is drawn after the question, so its button of the last frame counts too
+    let Some((_, apply)) = ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(apply_id())).filter(|(p, _)| p + 1 >= pass) else {
         return;
     };
     let moved = id.with(("off_apply", key));

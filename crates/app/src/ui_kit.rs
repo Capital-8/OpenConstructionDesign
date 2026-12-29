@@ -1287,6 +1287,37 @@ pub fn kv_dropdown_shown(
     })
 }
 
+/// As `kv_dropdown_shown` for a value that must be read whole: where the label leaves it too
+/// little room, the value takes the next row and grows across the empty label cell.
+pub fn kv_dropdown_whole(
+    ui: &mut egui::Ui,
+    k: &str,
+    salt: impl std::hash::Hash,
+    sel: &mut usize,
+    items: &[&str],
+    closed: Option<&str>,
+) -> egui::Response {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let shown = closed.or_else(|| items.get(*sel).copied()).unwrap_or("");
+    let want = ddc_ui::widgets::field::dropdown_want(ui, &th, &[shown], WIDGET_W);
+    let label_w = key_galley(ui, k, key_w(ui), weak(ui)).size().x;
+    if want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
+        return kv_dropdown_shown(ui, k, salt, sel, items, closed);
+    }
+    match mirrored_row(ui) {
+        Some(mut row) => {
+            key(&mut row, k);
+        }
+        None => {
+            key(ui, k);
+            ui.end_row();
+        }
+    }
+    kv_widget_w(ui, "", want, |ui, w| {
+        ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
+    })
+}
+
 /// Test hook: where the value widget of row `k` ended up.
 #[cfg(test)]
 fn probe(ui: &egui::Ui, k: &str, r: egui::Rect) {
