@@ -347,3 +347,6 @@ fn a_duct_of_an_older_file_keeps_the_place_it_had() {
     m.mep_edit_run(1, &edited).unwrap();
     assert!((high(&m) - 0.252).abs() < 1e-9, "{}", high(&m));
 }
+
+#[path = "compat_values_tests.rs"]
+mod values;
