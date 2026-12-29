@@ -1028,8 +1028,6 @@ mod tests {
         assert!(wrapped > 0, "no name was too long for its column: the test shows nothing");
     }
 
-    /// A window a new roof leaves above the wall top is told at once, with the cause and the way
-    /// out, in every language; it goes when the window is lowered by the number named.
     #[test]
     fn a_missing_inner_stringer_is_told_with_the_gap_it_needs() {
         let told = |gap: f64, got: f64| {
@@ -1045,6 +1043,8 @@ mod tests {
         assert_ne!(out, narrow);
     }
 
+    /// A window a new roof leaves above the wall top is told at once, with the cause and the way
+    /// out, in every language; it goes when the window is lowered by the number named.
     #[test]
     fn an_opening_above_the_wall_top_is_told_with_its_cause() {
         let ed = crate::editor::Editor::new_in_memory().unwrap();
