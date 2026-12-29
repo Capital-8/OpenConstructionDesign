@@ -384,7 +384,7 @@ impl Model {
     /// While [`Self::old_figures`]: curtain walls, whose figures are not stored, show new ones already.
     pub fn curtains_refigured(&self) -> bool {
         self.old_figures()
-            && self.read_cached("curtains_refigured", 0, 0, || curtains_changed(&self.db)).unwrap_or(false)
+            && *self.curtains_old.get_or_init(|| curtains_changed(&self.db).unwrap_or(false))
     }
 
     /// A later version of the program saved this file.
