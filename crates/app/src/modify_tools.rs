@@ -1256,7 +1256,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -1291,7 +1291,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -1317,7 +1317,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }

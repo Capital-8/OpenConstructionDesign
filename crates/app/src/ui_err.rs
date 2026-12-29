@@ -36,6 +36,9 @@ fn classify(e: &str) -> Option<(&'static str, Vec<(&'static str, String)>)> {
     if s.starts_with("degenerate") {
         return Some(("degenerate", vec![]));
     }
+    if s.starts_with("geometry: ") && s.contains(": outside wall bounds") {
+        return Some(("opening_outside", vec![]));
+    }
     if s.starts_with("geometry: ") {
         return Some(("geom", vec![]));
     }
@@ -244,6 +247,8 @@ mod tests {
             true,
         );
         assert!(!s.contains("12") && !s.contains("would fall"), "{s}");
+        let raw = "geometry: wall 3 opening 12: outside wall bounds or non-positive size: it takes -1.500 to -0.600 m along";
+        assert_eq!(humanize(raw, true), crate::tr("err.opening_outside", &[]));
         let s = humanize("x: opening 12 would overlap opening 15", true);
         assert_eq!(s, format!("x: {}", crate::tr("sketch_edit.pe_overlap", &[("other", "15")])));
         let s = humanize("file schema version 40 is newer than supported 29", true);
