@@ -65,6 +65,13 @@ fn min_reader(m: &Model) -> Result<i64, String> {
         .map_err(|e| format!("min_reader: {e}"))
 }
 
+/// The project has a parameter of a type builds before format 70 cannot read.
+fn has_new_type(m: &Model) -> Result<bool, String> {
+    m.sql()
+        .query_row("SELECT EXISTS(SELECT 1 FROM pparam WHERE ptype IN ('angle','material','reference'))", [], |r| r.get(0))
+        .map_err(|e| format!("pparam: {e}"))
+}
+
 fn job<F>(f: F) -> Job
 where
     F: Fn(&mut Model) -> Result<(), Error> + Send + Sync + 'static,
@@ -1296,7 +1303,8 @@ impl Sess {
         }?;
         // opening a file works the claim out anew from what the file holds
         let (was, now) = (self.claim, min_reader(&self.ed.model)?);
-        if (now < was && a.kind != Kind::SaveReopen) || now > ddc_model::SCHEMA_VERSION {
+        let raised = now > was && !(now == 70 && has_new_type(&self.ed.model)?);
+        if raised || (now < was && a.kind != Kind::SaveReopen) {
             return Err(format!("min_reader {was} -> {now}"));
         }
         self.claim = now;

@@ -1554,10 +1554,15 @@ mod tests {
             let p = d.param_by_name(&format!("Classification.{sys}")).unwrap().unwrap();
             assert_eq!(d.param_value_of(&p, "wall", dw).unwrap(), Some(PVal::Text(code.into())), "{sys}");
         }
-        // the built-in Uniclass code of a wall has no parameter here and stays a property
+        // only the built-in code of the system without a parameter here is a property, and once
         let left: Vec<String> = d.props("wall", dw).unwrap().into_iter().map(|p| p.0).filter(|k| k.starts_with("Classification.")).collect();
         assert_eq!(left, ["Classification.Uniclass 2015"], "no second copy");
         assert_eq!(refs(&export_ifc(&d).unwrap()), r);
+        // a code chosen for that system later goes out instead of the imported one
+        d.set_category_code("Uniclass 2015", "wall", Some("Ss_99")).unwrap();
+        let later = refs(&export_ifc(&d).unwrap());
+        assert_eq!(later.iter().filter(|x| *x == "$,'Ss_99',$").count(), 1, "{later:?}");
+        assert!(!later.iter().any(|x| x.contains("'Ss_25'")), "{later:?}");
         // back into the same project: the code stays the one of the category
         import_ifc(&mut m, t.as_bytes()).unwrap();
         m.set_category_code("Site", "wall", Some("22")).unwrap();
