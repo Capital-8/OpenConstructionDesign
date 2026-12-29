@@ -46,28 +46,28 @@ fn turning_boxes_look_the_same_with_half_their_triangles() {
         ortho: k % 5 == 4,
         ..Default::default()
     };
-    let mut report = format!("samples {}\n", crate::graphics::FrameFx::from_quality(Quality::High).samples);
-    for k in 0..20 {
-        let mut shot = |whole: bool, order: u8| {
-            v.r.chunks.whole_boxes = whole;
-            crate::vpack::PROBE.with(|p| p.set(order));
-            for _ in 0..200 {
-                v.frame(&[cam(k, 0.05)]);
-                let p = v.frame(&[cam(k, 0.0)]).remove(0);
-                if v.r.chunks.frame_stats().pending == 0 {
-                    return p;
+    let mut report = String::new();
+    for samples in [1u32, 4] {
+        v.fx = Some(crate::graphics::FrameFx { samples, ..crate::graphics::FrameFx::from_quality(Quality::High) });
+        report += &format!("samples {samples}:");
+        for k in 0..20 {
+            let mut shot = |whole: bool, order: u8| {
+                v.r.chunks.whole_boxes = whole;
+                crate::vpack::PROBE.with(|p| p.set(order));
+                for _ in 0..200 {
+                    v.frame(&[cam(k, 0.05)]);
+                    let p = v.frame(&[cam(k, 0.0)]).remove(0);
+                    if v.r.chunks.frame_stats().pending == 0 {
+                        return p;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(5));
                 }
-                std::thread::sleep(std::time::Duration::from_millis(5));
-            }
-            panic!("camera {k}: still loading")
-        };
-        let (whole, faces) = (shot(true, 0), shot(false, 0));
-        let (front, back) = (shot(false, 1), shot(false, 2));
-        let off = shadow_tests::pixels_off;
-        report += &format!(
-            "cam {k}: whole/faces {} faces/front-first {} faces/back-first {} whole/front-first {} whole/back-first {}\n",
-            off(&whole, &faces), off(&faces, &front), off(&faces, &back), off(&whole, &front), off(&whole, &back)
-        );
+                panic!("camera {k}: still loading")
+            };
+            let (whole, faces, cut) = (shot(true, 0), shot(false, 0), shot(false, 3));
+            report += &format!(" {k}={}/{}", shadow_tests::pixels_off(&whole, &faces), shadow_tests::pixels_off(&whole, &cut));
+        }
+        report += "; ";
     }
     panic!("{report}");
 }

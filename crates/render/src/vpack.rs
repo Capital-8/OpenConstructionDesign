@@ -1052,6 +1052,8 @@ impl StreamGpu {
                 pass.draw_indexed(part(rest), 0, inst.clone());
                 pass.draw_indexed(part(near), 0, inst);
             }
+            // control: one of the visible faces is not drawn
+            3 => pass.draw_indexed(near * n..near * n + 12, 0, inst),
             _ => pass.draw_indexed(part(near), 0, inst),
         }
         1
