@@ -528,6 +528,10 @@ impl OpeningTool {
         crate::units::parse_edit_length_lang(&self.input, self.units, &none, self.mark)
     }
 
+    pub fn typed_bad(&self) -> bool {
+        !self.input.is_empty() && self.typed_offset().is_err()
+    }
+
     /// Offset `off` of the opening edge from the wall end nearest the cursor.
     fn along_from_end(&self, w: &HostWall, off: f64) -> f64 {
         if w.along_of(self.cursor) <= w.len() / 2.0 {

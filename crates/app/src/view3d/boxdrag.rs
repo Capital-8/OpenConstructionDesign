@@ -552,7 +552,7 @@ fn typed_distance(v: &mut Viewport, ui: &mut egui::Ui) -> bool {
     let mut enter = false;
     ui.input_mut(|i| {
         i.events.retain(|e| match e {
-            egui::Event::Text(t) if t.chars().all(|c| c.is_ascii_digit() || ".,'\"".contains(c)) => {
+            egui::Event::Text(t) if t.chars().all(|c| crate::units::typed_char(&v.boxed.typed, c)) => {
                 v.boxed.typed.push_str(t);
                 false
             }
@@ -572,7 +572,7 @@ fn typed_distance(v: &mut Viewport, ui: &mut egui::Ui) -> bool {
 
 /// The chip while a length is typed; a refused one says why, under the field's name.
 fn typed_chip(typed: &str, units: crate::units::Units, ru: bool) -> String {
-    match crate::units::parse_length(typed, units) {
+    match crate::units::parse_edit_length_lang(typed, units, &crate::expr_field::Scope::none(), crate::units::flag_mark(ru)) {
         Ok(_) => format!("{typed}_"),
         Err(e) => format!("{typed}_  {}", e.in_unit_field(crate::units::UnitField::Distance, ru)),
     }
@@ -725,7 +725,8 @@ pub fn gizmo(v: &mut Viewport, ui: &mut egui::Ui, rect: Rect, aspect: f32, scene
                 } else {
                     vec![]
                 };
-                let typed = crate::units::parse_length(&v.boxed.typed, v.nav.units);
+                let mark = crate::units::flag_mark(crate::ui_is_ru());
+                let typed = crate::units::parse_edit_length_lang(&v.boxed.typed, v.nav.units, &crate::expr_field::Scope::none(), mark);
                 let (t, targets) = match (typed, v.boxed.start_t()) {
                     // toward where the pointer went; before it moved, into the box
                     (Ok(m), Some(t0)) => {
