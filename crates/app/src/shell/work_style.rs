@@ -495,7 +495,7 @@ fn ai_card(ui: &mut egui::Ui, th: &Theme, c: &ddc_ui::Catalog, pick: &mut Pick, 
                 resp.request_focus();
                 pick.opened = true;
             }
-            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            if crate::ui_kit::enter_left(ui, &resp) {
                 *go = Some(Go::Send);
             }
             ui.add_space(space::SM);

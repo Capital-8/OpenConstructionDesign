@@ -79,7 +79,7 @@ pub fn draw(app: &mut EditorApp, ctx: &egui::Context) {
                                 .desired_width(width)
                                 .hint_text(shown(cat.t("ai.sel_edit.hint"))),
                         );
-                        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                        if crate::ui_kit::enter_left(ui, &r) {
                             act = Some(Act::Send);
                         }
                         field = Some(r);

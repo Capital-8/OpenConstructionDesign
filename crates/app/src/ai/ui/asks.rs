@@ -226,7 +226,7 @@ pub(super) fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, mode: ddc_ai::Mod
             .hint_text(RichText::new(ddc_ui::rtl::display(&hint).into_owned()).color(th.c("text.secondary")))
             .font(th.font(Role::Body)),
     );
-    if r.lost_focus() && ui.input(|k| k.key_pressed(egui::Key::Enter)) {
+    if crate::ui_kit::enter_left(ui, &r) {
         if asks.len() == 1 {
             send = Some(with_go(message(&asks, &st.asks), &go));
         } else {

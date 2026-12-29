@@ -315,7 +315,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         let blocked = name.is_none();
         let r = ui
             .add_enabled_ui(!blocked, |ui| {
-                Button::primary(&cat.t("mep.browser.add")).show(ui, th)
+                Button::primary(&cat.t("mep.browser.add")).at_once().show(ui, th)
             })
             .inner;
         let r = if blocked {
@@ -323,7 +323,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         } else {
             r
         };
-        let enter = out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let enter = crate::ui_kit::enter_out(ui, &out);
         if let Some(name) = name.filter(|_| r.clicked() || enter) {
             let kind = SystemKind::ALL[w.new_kind.min(SystemKind::ALL.len() - 1)];
             acts.push(op(move |m| m.add_mep_system(&name, kind).map(|_| ())));
