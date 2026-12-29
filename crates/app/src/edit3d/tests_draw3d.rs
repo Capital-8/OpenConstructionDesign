@@ -404,6 +404,27 @@ fn a_move_in_3d_reads_the_unit() {
     r.on_level(&w[0], &[0.0, 3.0, 4.0, 3.0]);
 }
 
+/// The grips, the size and the gizmo of the selected wall do not take the points of a running Move.
+#[test]
+fn a_move_in_3d_takes_its_points_on_the_handles_of_the_selection() {
+    for (gizmo, x, half) in [(false, 0.0, 0.0), (false, 4.0, 0.0), (true, 2.0, 0.5)] {
+        let mut r = Rig::new("e3d.wall");
+        r.click(0.0, 0.0);
+        r.click(4.0, 0.0);
+        r.key(Key::Escape);
+        r.leave();
+        r.a.view.e3.gizmo = gizmo;
+        r.a.ed.selection = vec![crate::editor::Sel::Wall(r.a.ed.walls[0].id)];
+        r.settle();
+        assert!(r.a.run("mod.move"));
+        r.settle();
+        let up = r.a.ed.walls[0].height * half;
+        r.click_up(x, 0.0, up);
+        assert_eq!(super::plan_route::points(&r.a.ed), 1, "gizmo {gizmo}, x {x}: {:?}", r.a.ed.status);
+        assert!(r.a.view.e3.drag.is_none());
+    }
+}
+
 #[test]
 fn elements_on_a_raised_plane_are_those_of_the_plan_tools() {
     let mut r = Rig::new("");
