@@ -389,7 +389,7 @@ fn one_refused_rewrite_leaves_all_other_runs_and_the_pinned_one() {
     assert!(skips.iter().any(|s| s.starts_with(&format!("mep_run {forced}:")) && s.contains("could not be updated")), "{skips:?}");
     applied(&mut real, steps);
     assert_eq!(all_runs(&real), all_runs(&draft));
-    real.model.undo().unwrap();
+    real.undo();
     assert_eq!(all_runs(&real), before);
 }
 
@@ -744,9 +744,9 @@ fn undo_and_redo_of_a_revision_keep_the_circuits() {
     let steps = item(&mut draft, 2, 3.3);
     applied(&mut real, steps);
     let after = real.model.circuits(None).unwrap();
-    real.model.undo().unwrap();
+    real.undo();
     assert_eq!(real.model.circuits(None).unwrap(), before);
-    real.model.redo().unwrap();
+    real.redo();
     assert_eq!(real.model.circuits(None).unwrap(), after);
 }
 
