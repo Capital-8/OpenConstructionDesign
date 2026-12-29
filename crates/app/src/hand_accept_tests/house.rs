@@ -142,7 +142,7 @@ fn wall_ends(h: &mut Hand, want: &[((f64, f64), (f64, f64))], what: &str) {
 }
 
 fn set_type(h: &mut Hand, thickness: f64) {
-    let t = h.a.ed.types.iter().find(|t| (t.layers.iter().sum::<f64>() - thickness).abs() < 1e-9).map(|t| t.id);
+    let t = h.a.ed.types.iter().position(|t| (t.layers.iter().sum::<f64>() - thickness).abs() < 1e-9);
     match t {
         Some(id) => h.a.ed.current_type = id,
         None => h.fault(format!("no wall type of {thickness} m")),
@@ -247,6 +247,16 @@ fn house(size: (f32, f32)) {
     want_count(&mut h, "dim", 1, "dimension between grids");
     let ten = crate::units::format_length(10.0, h.a.ed.tool.units);
     shows(&mut h, &ten, "overall dimension");
+
+    // ---- a tag by one click on a wall
+    let before = h.a.ed.model.tags(ground).map_or(0, |t| t.len());
+    command(&mut h, "ann.tag");
+    click_w(&mut h, 6.0, 2.0);
+    esc(&mut h);
+    let after = h.a.ed.model.tags(ground).map_or(0, |t| t.len());
+    if after != before + 1 {
+        h.fault(format!("a tag by a click: {before} tags before, {after} after"));
+    }
 
     // ---- the second storey: a level by its window, the ground floor pasted onto it
     command(&mut h, "arch.level");

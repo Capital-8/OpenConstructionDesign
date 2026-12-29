@@ -360,8 +360,8 @@ mod stated_tests {
         let ft = 0.3048;
         let at = |t: &str, u, mark| stated_len(t, u, mark).map(|v| (v * 1e6).round() / 1e6);
         let (point, comma) = (DecimalMark::Point, DecimalMark::Comma);
-        assert_eq!(at("12'6\"", Units::Imperial, point), Some((12.5 * ft * 1e6).round() / 1e6));
-        assert_eq!(at("should be 12 ft 6 in.", Units::Imperial, point), Some((12.5 * ft * 1e6).round() / 1e6));
+        assert_eq!(at("12'6\"", Units::Imperial, point), Some((12.5_f64 * ft * 1e6).round() / 1e6));
+        assert_eq!(at("should be 12 ft 6 in.", Units::Imperial, point), Some((12.5_f64 * ft * 1e6).round() / 1e6));
         assert_eq!(at("W1 = 3000", Units::Metric, point), Some(3.0));
         assert_eq!(at("wall 3000 mm", Units::Metric, point), Some(3.0));
         assert_eq!(at("2,5 m", Units::Metric, comma), Some(2.5));
