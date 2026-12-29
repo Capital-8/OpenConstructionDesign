@@ -752,3 +752,28 @@ fn rod_joints_have_gusset_plates_and_bolts_sized_by_the_force() {
     let heavy = ok("bridge{kind = 'arch', span = 90, rise = 15, width = 4.5, bays = 30, deck_z = 6, rules = {live_deck = 10}}");
     assert!(role(&heavy, "bolt") >= role(&r, "bolt"), "more load never needs fewer bolts");
 }
+
+#[test]
+fn zz_table_of_bridges() {
+    let mut out = String::new();
+    for call in [
+        "kind='truss',span=36,width=4,depth=3,bays=9,deck_z=4,piers=2,ramp_slope=0.1",
+        "kind='girder',span=60,bays=12,width=5,piers=3,deck_z=7",
+        "kind='girder',span=60,bays=12,width=5,piers=2,deck_z=7",
+        "kind='girder',span=60,bays=12,width=4,piers=1,deck_z=6",
+        "kind='girder',span=50,bays=5,width=4,piers=1,deck_z=7",
+        "kind='truss',span=120,bays=24,width=4,depth=3,piers=1,deck_z=8",
+        "kind='truss',span=120,bays=24,width=4,depth=3,piers=2,deck_z=8",
+        "kind='girder',span=200,bays=40,width=12,piers=3,deck_z=8,deck=0.2,rules={soil=50,live_deck=10}",
+        "kind='truss',span=60,bays=12,width=4,piers=1,deck_z=7",
+        "kind='truss',span=60,bays=12,width=4,piers=2,deck_z=7",
+        "kind='truss',span=60,bays=12,width=4,deck_z=7",
+    ] {
+        let r = ok(&format!("local g, info = bridge{{{call}}}\n{PROBE}{PARTS}{SAID}"));
+        out += &format!("BRIDGE {call}\n");
+        for l in r.log.iter().filter(|l| l.starts_with("K ") || l.starts_with("P pier") || l.starts_with("P main") || (l.starts_with("W ") && l.contains("(ratio"))) {
+            out += &format!("  {l}\n");
+        }
+    }
+    panic!("table\n{out}");
+}
