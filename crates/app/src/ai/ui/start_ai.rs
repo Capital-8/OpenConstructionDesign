@@ -68,6 +68,25 @@ mod tests {
     }
 
     #[test]
+    fn a_page_that_answers_no_ai_keeps_it_off_with_a_saved_profile() {
+        use super::super::connect::{gate, Gate};
+        let mut a = app();
+        ready(&mut a);
+        let p = ddc_ai::fake::profile();
+        with(|st| st.profiles = vec![p.clone()]);
+        with(|st| assert!(st.active_ready(), "the profile connects on the desktop"));
+        crate::web_files::play(true);
+        with(|st| assert!(!st.active_ready()));
+        assert_eq!(gate(&a.ed.model, Some(&p), None), Gate::NoProfile);
+        crate::ai::ui::ask(&mut a, "How many doors are on each level?");
+        with(|st| {
+            assert!(st.open, "the panel says why");
+            assert!(st.pending.is_none(), "no question waits to be sent");
+        });
+        crate::web_files::play(false);
+    }
+
+    #[test]
     fn a_profile_makes_it_ready() {
         let mut a = app();
         // the first look reads the saved profiles from disk: the one of this test comes after it
