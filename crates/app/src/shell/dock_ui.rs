@@ -547,11 +547,11 @@ impl EditorApp {
         self.set_layout(&back);
     }
 
-    /// No tool, selection, menu, window or cell edit that Esc has to end first.
+    /// No tool, selection, menu or cell edit that Esc has to end first. A window is not asked
+    /// about here: it holds the keys (`canvas_owns_keys`) or, a floating panel too, is left alone.
     pub(super) fn nothing_runs(&self, ctx: &egui::Context) -> bool {
         self.table_shown()
             && !egui::Popup::is_any_open(ctx)
-            && !ui_kit::modal_up()
             && self.seq_ready()
             && self.active_command().is_none()
             && self.ed.selection.is_empty()

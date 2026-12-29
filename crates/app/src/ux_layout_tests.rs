@@ -254,6 +254,49 @@ fn esc_ends_what_runs_before_it_closes_the_table() {
     }
 }
 
+/// A panel afloat, or a window the person has clicked away from, does not hold the table open.
+#[test]
+fn a_floating_panel_does_not_keep_esc_from_the_table() {
+    let size = SIZES[0];
+    for float in [true, false] {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        if float {
+            a.prefs.props_place = "float".into();
+        }
+        assert!(a.run("view.schedule"));
+        frames(&mut a, &ctx, size, 2);
+        if !float {
+            assert!(a.run("data.query"));
+        }
+        frames(&mut a, &ctx, size, 2);
+        assert!(crate::ui_kit::modal_up(), "float {float}: the window is on screen");
+        let at = (0..size.1 as i32)
+            .map(|y| egui::pos2(size.0 / 2.0, y as f32))
+            .find(|p| {
+                let canvas = a.chrome.tasks.canvas.is_some_and(|r| r.contains(*p));
+                canvas && ctx.layer_id_at(*p).is_none_or(|l| l.order == egui::Order::Background)
+            })
+            .expect("a free place of the plan");
+        for pressed in [true, false] {
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(size.0, size.1))),
+                events: vec![
+                    egui::Event::PointerMoved(at),
+                    egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() },
+                ],
+                ..Default::default()
+            };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        }
+        a.ed.selection.clear();
+        frames(&mut a, &ctx, size, 1);
+        key_frame(&mut a, &ctx, size, egui::Key::Escape);
+        frames(&mut a, &ctx, size, 1);
+        assert!(!a.table_shown() && hidden_toast(&a), "float {float}: Esc leaves the table");
+    }
+}
+
 /// Esc for a window that came over a cell closes the window: what is typed in the cell stays.
 #[test]
 fn esc_for_a_window_over_a_cell_keeps_what_is_typed() {
