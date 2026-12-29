@@ -60,6 +60,32 @@
       "core": 0.15,
       "turn": 330,
       "top_level": "Upper"
+     },
+     {
+      "origin": [
+       0,
+       14
+      ],
+      "angle": 0,
+      "width": 1.2,
+      "top_level": "Upper",
+      "shape": "u",
+      "left": true,
+      "gap": 0.06,
+      "landing": 1.2
+     },
+     {
+      "origin": [
+       9,
+       14
+      ],
+      "angle": 0,
+      "width": 1.2,
+      "top_level": "Upper",
+      "shape": "u",
+      "left": true,
+      "gap": 0.0,
+      "landing": 1.2
      }
     ]
    }
@@ -72,7 +98,9 @@
      "refs": [
       "stair:n1",
       "stair:n2",
-      "stair:n3"
+      "stair:n3",
+      "stair:n5",
+      "stair:n6"
      ]
     },
     "set": {
@@ -122,7 +150,7 @@
   ]
  ],
  "expect": {
-  "stair": 4,
+  "stair": 6,
   "railing": 7
  }
 }
