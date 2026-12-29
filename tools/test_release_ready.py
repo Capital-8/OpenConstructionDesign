@@ -476,8 +476,9 @@ class Wiring(unittest.TestCase):
         self.assertIn("needs.build-linux-arm64.result != 'failure' && !(inputs.sha && startsWith(inputs.tag, 'v0.0.1-trial.')) }}", scan)
         self.assertEqual(jobs.count("v0.0.1-trial."), 1)
         last = jobs.split("\n  manifest:\n")[1]
-        # sums are made anew by every run that uploaded files: tag push, rebuild and nightly preview too
-        self.assertIn("needs.build.result == 'success' && (!inputs.sha || needs.av-scan.result == 'success') }}", last)
+        # every run that uploaded all files (the scan asks for them) makes the sums; a red leg leaves them off,
+        # so that it can be run again
+        self.assertIn("if: ${{ !cancelled() && needs.av-scan.result == 'success' }}", last)
         self.assertIn('gh release upload "$TAG" "$RUNNER_TEMP/draft/SHA256SUMS.txt" --clobber\n', last)
         self.assertIn('[ -z "$PREBUILT" ] || gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json"', last)
 
