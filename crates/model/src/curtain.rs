@@ -914,6 +914,60 @@ fn edited_layout_db(
     })
 }
 
+/// A panel set by hand in a field that the edge mullion takes whole: stored, not built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct PanelWithoutRoom {
+    /// Counted from 1, from the start of the wall and from the bottom.
+    pub column: usize,
+    pub row: usize,
+}
+
+impl std::fmt::Display for PanelWithoutRoom {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "curtain panel without room: column {}, row {}", self.column, self.row)
+    }
+}
+
+impl PanelWithoutRoom {
+    pub fn parse(message: &str) -> Option<Self> {
+        let (column, row) = message.strip_prefix("curtain panel without room: column ")?.split_once(", row ")?;
+        Some(Self { column: column.parse().ok()?, row: row.parse().ok()? })
+    }
+}
+
+pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
+    let mut out = vec![];
+    let mut st = db.prepare("SELECT id FROM curtain_wall ORDER BY id")?;
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let mut set = db.prepare("SELECT EXISTS(SELECT 1 FROM curtain_panel WHERE cw=?1)")?;
+    for id in ids {
+        let edit = crate::wall_edit::curtain_edit_db(db, id)?;
+        if edit.is_none() && !set.query_row([id], |r| r.get::<_, bool>(0))? {
+            continue;
+        }
+        let Ok(l) = layout_db(db, id) else { continue };
+        // a merged panel stands as long as one of its cells has room
+        let groups: Vec<Vec<(usize, usize)>> = match &edit {
+            Some(e) => {
+                let ax = axis(&l.spec)?;
+                e.fit(ax.length(), l.spec.height).panels(&ax).into_iter().map(|p| p.cells).collect()
+            }
+            None => l.layout.cells.iter().map(|c| vec![(c.i, c.j)]).collect(),
+        };
+        let rows = l.layout.v.len().saturating_sub(1);
+        for g in groups {
+            let Some(&(i, j)) = g.first() else { continue };
+            let by_hand = l.panels.get(i * rows + j).is_some_and(|p| *p != PanelSpec::default() && p.kind != PanelKind::Empty);
+            let room = g.iter().any(|c| l.layout.cells.get(c.0 * rows + c.1).is_some_and(|c| c.net_area > 1e-12));
+            if by_hand && !room {
+                let message = PanelWithoutRoom { column: i + 1, row: j + 1 }.to_string();
+                out.push(crate::ElementWarning { table: "curtain_wall", id, message });
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Layout with the panels of all cells (with grid edits, if any).
 pub(crate) fn layout_db(db: &Connection, id: i64) -> Result<CurtainLayout, Error> {
     let spec = read(db, id)?;
@@ -1310,6 +1364,13 @@ mod tests {
         };
         // four fields of three panels; the last field has no width left, so its door is not counted
         assert_eq!(kept(&m), (Section::None, 1, 12));
+        let told = |m: &Model| -> Vec<PanelWithoutRoom> {
+            let all = m.cut_warnings().unwrap();
+            all.iter().filter(|w| w.table == "curtain_wall").filter_map(|w| PanelWithoutRoom::parse(&w.message)).collect()
+        };
+        // the door and the plate are told, the empty field is not
+        let lost = [PanelWithoutRoom { column: 5, row: 1 }, PanelWithoutRoom { column: 5, row: 2 }];
+        assert_eq!(told(&m), lost);
         // an edit of the wall that leaves the grid alone carries them over
         let mut e = m.curtain_wall(id).unwrap();
         e.name = "Renamed".into();
@@ -1319,6 +1380,51 @@ mod tests {
         m.set_curtain_wall(id, &e).unwrap();
         // the empty one of the last three is none
         assert_eq!(kept(&m), (hand, 2, 14));
+        assert!(told(&m).is_empty());
+        m.undo().unwrap();
+        assert_eq!(told(&m), lost);
+        m.assert_integrity();
+    }
+
+    /// The same for a wall edited in the grid editor, whose state is stored apart.
+    #[test]
+    fn a_covered_line_keeps_what_the_grid_editor_set() {
+        use ddc_geom::curtain_edit::{CurtainEdit, PanelType};
+        let mut s = spec(0);
+        s.b = (6.01, 0.0);
+        let (mut m, id) = model_with_wall(&mut s);
+        let hand = Section::Rect { w: 0.06, d: 0.2 };
+        let mut e = CurtainEdit::new(vec![0.0, 1.5, 3.0, 4.5, 6.0, 6.01], vec![0.0, 1.0, 2.0, 3.0], s.interior, s.border);
+        e.set_panel((3, 0), PanelType::Door).unwrap();
+        e.set_panel((4, 0), PanelType::Door).unwrap();
+        // merged over the covered line: the panel has room in the field before it
+        e.remove_segment((true, 4, 1)).unwrap();
+        e.set_panel((3, 1), PanelType::Solid).unwrap();
+        e.set_panel((4, 2), PanelType::Window).unwrap();
+        e.set_mullion((true, 4, 0), hand).unwrap();
+        m.save_curtain_edit(id, &e).unwrap();
+        let line = |m: &Model| -> Vec<Section> {
+            let l = m.curtain_layout(id).unwrap();
+            l.layout.bars.iter().filter(|b| b.vertical && b.line == 4).map(|b| b.section).collect()
+        };
+        let told = |m: &Model| -> Vec<PanelWithoutRoom> {
+            let all = m.cut_warnings().unwrap();
+            all.iter().filter(|w| w.table == "curtain_wall").filter_map(|w| PanelWithoutRoom::parse(&w.message)).collect()
+        };
+        assert_eq!(m.curtain_edit(id).unwrap(), Some(e.clone()));
+        assert_eq!(line(&m), [Section::None; 3]);
+        let q = m.curtain_quantities(id).unwrap();
+        assert_eq!((q.doors, q.windows), (1, 0));
+        assert_eq!(told(&m), [PanelWithoutRoom { column: 5, row: 1 }, PanelWithoutRoom { column: 5, row: 3 }]);
+        // a longer wall: the editor spreads its fields evenly and all of it is back
+        let mut long = m.curtain_wall(id).unwrap();
+        long.b = (6.5, 0.0);
+        m.set_curtain_wall(id, &long).unwrap();
+        assert_eq!(m.curtain_edit(id).unwrap(), Some(e));
+        assert_eq!(line(&m), [hand, Section::None, s.interior]);
+        let q = m.curtain_quantities(id).unwrap();
+        assert_eq!((q.doors, q.windows), (2, 1));
+        assert!(told(&m).is_empty());
         m.assert_integrity();
     }
 
