@@ -756,10 +756,12 @@ fn a_circuit_with_a_hand_value_keeps_following_the_plan() {
         all.iter().flat_map(|c| c.spec.devices.iter().map(move |d| (c.id, d.comp))).collect()
     };
     let start = devices(&ed);
+    // only a circuit that stood before counts: a new one is never taken for rearranged
+    let stood: BTreeSet<i64> = start.iter().map(|d| d.0).collect();
     let mut changed = false;
     for height in [3.3, 3.0, 3.3] {
         set(&mut ed, height);
-        changed |= devices(&ed) != start;
+        changed |= devices(&ed).into_iter().filter(|d| stood.contains(&d.0)).collect::<BTreeSet<_>>() != start;
         let recs = load(&ed.model, "P1").unwrap().recs;
         let theirs = super::net::rearranged(&ed.model, &recs).unwrap();
         assert!(theirs.is_empty(), "{height}: {theirs:?}");
