@@ -715,9 +715,6 @@ mod tests {
         }
     }
 
-mod tests {
-    use super::*;
-
     /// Words and caps of an Arabic line share its rows in reading order.
     #[test]
     fn a_right_to_left_line_flows_around_its_keys() {
@@ -759,7 +756,8 @@ mod tests {
         assert_eq!(got, want.map(|(b, w)| (b, w.to_string())).to_vec());
     }
 
-() {
+    #[test]
+    fn panel_has_no_raw_egui_controls() {
         let src = include_str!("panel.rs");
         let prod = src.split("#[cfg(test)]").next().unwrap();
         for raw in [
