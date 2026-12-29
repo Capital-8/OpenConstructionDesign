@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Der er intet niveau over",
  "cmd_buttons.level.below_none": "Der er intet niveau under",
  "cmd_buttons.layout.same": "Dette layout er allerede åbent",
- "cmd_buttons.look.same": "Denne indstilling er allerede valgt"
+ "cmd_buttons.look.same": "Denne indstilling er allerede valgt",
+ "cmd_buttons.ai.idle": "Assistenten arbejder ikke på noget, og intet udkast venter",
+ "cmd_buttons.file.none": "Der er endnu ingen sådan fil",
+ "cmd_buttons.similar.none": "Der er ikke andre elementer som dette her"
 }

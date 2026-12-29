@@ -30,6 +30,8 @@ pub struct Ribbon {
     pub available: Option<HashSet<String>>,
     /// Commands the current selection cannot take: id to the reason shown as the tooltip.
     pub blocked: HashMap<String, String>,
+    /// Commands with nothing to act on now: id to the reason shown as the tooltip.
+    pub idle: HashMap<String, String>,
     /// Commands that mean nothing at this point: the band leaves them out.
     pub hidden: HashSet<String>,
     /// (tab, text): said beside the buttons of that tab while there is room; `\n` ends a line.
@@ -284,6 +286,7 @@ impl Default for Ribbon {
             band_extra: 0.0,
             available: None,
             blocked: Default::default(),
+            idle: Default::default(),
             hidden: HashSet::new(),
             note: None,
             context: None,
@@ -593,8 +596,7 @@ struct Row {
 impl Ribbon {
     /// Command is implemented by the host (aliases follow their target).
     pub fn enabled(&self, reg: &Registry, id: &str) -> bool {
-        !self.blocked.contains_key(id)
-            && !self.blocked.contains_key(reg.resolve(id))
+        self.blocked_reason(reg, id).is_none()
             && self
                 .available
                 .as_ref()
@@ -603,10 +605,8 @@ impl Ribbon {
 
     /// Why a command is disabled by the selection, when it is.
     pub fn blocked_reason(&self, reg: &Registry, id: &str) -> Option<&str> {
-        self.blocked
-            .get(id)
-            .or_else(|| self.blocked.get(reg.resolve(id)))
-            .map(String::as_str)
+        let of = |id: &str| self.blocked.get(id).or_else(|| self.idle.get(id));
+        of(id).or_else(|| of(reg.resolve(id))).map(String::as_str)
     }
 
     /// Sets the selection category; the contextual tab opens on the first selection and

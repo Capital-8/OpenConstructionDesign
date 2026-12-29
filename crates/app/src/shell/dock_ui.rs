@@ -520,7 +520,7 @@ fn h_close_table(app: &mut EditorApp) {
     }
 }
 
-fn shows_table(w: &ddc_ui::workspace::Workspace) -> bool {
+pub(super) fn shows_table(w: &ddc_ui::workspace::Workspace) -> bool {
     use ddc_ui::workspace::{PanelId, Side as WSide, ViewArrangement};
     w.docks.iter().any(|d| d.panel == PanelId::DataTable && d.side != WSide::Hidden)
         || matches!(w.views, ViewArrangement::ModelTable { .. })

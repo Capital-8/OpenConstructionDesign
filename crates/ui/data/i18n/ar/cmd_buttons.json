@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "لا يوجد مستوى أعلى",
  "cmd_buttons.level.below_none": "لا يوجد مستوى أسفل",
  "cmd_buttons.layout.same": "هذا التخطيط مفتوح بالفعل",
- "cmd_buttons.look.same": "هذا الإعداد مستخدم بالفعل"
+ "cmd_buttons.look.same": "هذا الإعداد مستخدم بالفعل",
+ "cmd_buttons.ai.idle": "لا يعمل المساعد على شيء ولا توجد مسودة في الانتظار",
+ "cmd_buttons.file.none": "لا يوجد ملف كهذا بعد",
+ "cmd_buttons.similar.none": "لا يوجد هنا عنصر آخر مثل هذا"
 }

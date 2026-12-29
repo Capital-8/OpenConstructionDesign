@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "אין מפלס מעל",
  "cmd_buttons.level.below_none": "אין מפלס מתחת",
  "cmd_buttons.layout.same": "הפריסה הזו כבר פתוחה",
- "cmd_buttons.look.same": "ההגדרה הזו כבר פעילה"
+ "cmd_buttons.look.same": "ההגדרה הזו כבר פעילה",
+ "cmd_buttons.ai.idle": "העוזר אינו עובד על דבר ואין טיוטה ממתינה",
+ "cmd_buttons.file.none": "אין עדיין קובץ כזה",
+ "cmd_buttons.similar.none": "אין כאן רכיב נוסף כמו זה"
 }

@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Tidak ada level di atas",
  "cmd_buttons.level.below_none": "Tidak ada level di bawah",
  "cmd_buttons.layout.same": "Tata letak ini sudah terbuka",
- "cmd_buttons.look.same": "Pengaturan ini sudah aktif"
+ "cmd_buttons.look.same": "Pengaturan ini sudah aktif",
+ "cmd_buttons.ai.idle": "Asisten tidak sedang mengerjakan apa pun dan tidak ada draf yang menunggu",
+ "cmd_buttons.file.none": "Belum ada berkas seperti itu",
+ "cmd_buttons.similar.none": "Tidak ada elemen lain seperti ini di sini"
 }

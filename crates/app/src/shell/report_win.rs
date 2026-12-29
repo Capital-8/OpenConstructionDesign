@@ -493,6 +493,10 @@ fn log_to_show(records: Option<&Path>, logs: Option<&Path>) -> Option<PathBuf> {
     records.and_then(super::recover_win::last_record).or_else(log)
 }
 
+pub(super) fn has_log(app: &EditorApp) -> bool {
+    log_to_show(app.prefs.autosave_folder().as_deref(), crate::gfx::logs_dir().as_deref()).is_some()
+}
+
 fn show_log(app: &mut EditorApp) {
     let (records, logs) = (app.prefs.autosave_folder(), crate::gfx::logs_dir());
     if let Some(p) = log_to_show(records.as_deref(), logs.as_deref()) {

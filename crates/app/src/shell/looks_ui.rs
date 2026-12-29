@@ -9,6 +9,8 @@ use ddc_ui::theme::{parse_hex, space, Mode, Role, UiFont, SCALE_STEPS};
 use ddc_ui::Theme;
 use egui::{self, Color32, Rect, Sense, Stroke, StrokeKind, Vec2};
 
+type Palette = std::collections::BTreeMap<String, String>;
+
 /// Names of `looks::accents()`, same order (`theme.accent.<name>`).
 pub const ACCENT_NAMES: [&str; 8] = [
     "blue", "teal", "violet", "orange", "rose", "green", "azure", "graphite",
@@ -104,15 +106,34 @@ impl EditorApp {
         self.use_look(&id);
     }
 
+    /// Colours, typeface and spacing as they are drawn with the settings of now.
+    fn drawn_look(&self) -> (std::sync::Arc<(Palette, Palette)>, UiFont, ddc_ui::Density) {
+        let look = self.look();
+        let font = match UiFont::parse(&self.prefs.font).unwrap_or_else(|| look.face()) {
+            UiFont::System if !ddc_ui::theme::has_system_font() => UiFont::Sans,
+            f => f,
+        };
+        let density = self.density_now();
+        (looks::patches_cached(look, parse_hex(&self.prefs.accent)), font, density)
+    }
+
     fn set_pref(&mut self, f: impl FnOnce(&mut crate::prefs::Prefs)) {
         let was = self.prefs.clone();
+        let shown = self.drawn_look();
         f(&mut self.prefs);
+        // "blue" where the preset is blue already is another setting but the same picture
+        let rest = |p: &crate::prefs::Prefs| {
+            let mut p = p.clone();
+            (p.accent, p.font, p.density) = Default::default();
+            p
+        };
+        let same = self.drawn_look() == shown && rest(&self.prefs) == rest(&was);
         // "light" while the system's theme already is light changes no picture either
         let on_screen = match self.sh.theme.mode {
             Mode::Light => "light",
             Mode::Dark => "dark",
         };
-        if self.prefs == was || (self.prefs.theme != was.theme && self.prefs.theme == on_screen) {
+        if same || (self.prefs.theme != was.theme && self.prefs.theme == on_screen) {
             let msg = self.sh.cat.t("cmd_buttons.look.same");
             self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
         }
@@ -305,6 +326,14 @@ fn text_step(app: &mut EditorApp, up: bool) {
     app.set_pref(|p| p.text_size = TEXT_SIZES[j]);
 }
 
+fn ribbon_look(app: &mut EditorApp, r: RibbonLook) {
+    if ribbon_now(&app.prefs) == r {
+        crate::quick::toast(app, ddc_ui::notify::Level::Info, "cmd_buttons.look.same", &[]);
+    }
+    app.set_ribbon_look(r);
+    app.prefs.save();
+}
+
 cmds! {
     h_open => "ui.appearance", |a| a.open_settings(super::settings_win::PAGE_APPEARANCE);
     h_look_studio => "ui.look.studio", |a| a.use_look("studio");
@@ -356,9 +385,9 @@ cmds! {
     h_icons_hierarchical => "ui.icons.hierarchical", |a| icons(a, "hierarchical");
     h_icons_isometric => "ui.icons.isometric", |a| icons(a, "isometric");
     h_icons_monoline => "ui.icons.monoline", |a| icons(a, "monoline");
-    h_ribbon_full => "ui.ribbon.full", |a| { a.set_ribbon_look(RibbonLook::Full); a.prefs.save() };
-    h_ribbon_tabs => "ui.ribbon.tabs", |a| { a.set_ribbon_look(RibbonLook::Tabs); a.prefs.save() };
-    h_ribbon_toolbar => "ui.ribbon.toolbar", |a| { a.set_ribbon_look(RibbonLook::Toolbar); a.prefs.save() };
+    h_ribbon_full => "ui.ribbon.full", |a| { ribbon_look(a, RibbonLook::Full) };
+    h_ribbon_tabs => "ui.ribbon.tabs", |a| { ribbon_look(a, RibbonLook::Tabs) };
+    h_ribbon_toolbar => "ui.ribbon.toolbar", |a| { ribbon_look(a, RibbonLook::Toolbar) };
 }
 
 #[cfg(test)]

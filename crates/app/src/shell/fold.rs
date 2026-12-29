@@ -646,7 +646,16 @@ fn ai_fold(app: &mut EditorApp, side: AiFold) {
     let woke = app.wake();
     let f = &mut app.prefs.fold.ai;
     *f = if woke && *f == side { *f } else { f.toggle(side) };
+    let folded = *f == side;
     app.prefs.save();
+    // the columns are on screen only while the assistant has the whole window
+    if crate::ai::ui::modes::current().is_none() {
+        let id = if side == AiFold::Work { CMD_AI_WORK } else { CMD_AI_PREVIEW };
+        let cat = &app.sh.cat;
+        let state = cat.t(if folded { "sb.off" } else { "sb.on" });
+        let msg = format!("{}: {state}", cat.t(&format!("cmd.{id}")));
+        app.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+    }
 }
 
 fn h_ai_work(app: &mut EditorApp) {

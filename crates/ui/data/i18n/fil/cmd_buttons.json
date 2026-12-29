@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Walang antas sa itaas",
  "cmd_buttons.level.below_none": "Walang antas sa ibaba",
  "cmd_buttons.layout.same": "Bukas na ang layout na ito",
- "cmd_buttons.look.same": "Ginagamit na ang setting na ito"
+ "cmd_buttons.look.same": "Ginagamit na ang setting na ito",
+ "cmd_buttons.ai.idle": "Walang ginagawa ang assistant at walang naghihintay na draft",
+ "cmd_buttons.file.none": "Wala pang ganoong file",
+ "cmd_buttons.similar.none": "Walang ibang elementong katulad nito rito"
 }

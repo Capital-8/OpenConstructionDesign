@@ -204,6 +204,9 @@ impl Rig {
             St::Palette => assert!(r.a.run("app.palette")),
         }
         r.rest();
+        // a notice of the opening that runs out later would pass for the answer to the press
+        assert!(r.idle(), "{}: comes to rest before the press", st.name());
+        r.rest();
         if matches!(st, St::One(_) | St::Many) {
             assert!(!r.a.ed.selection.is_empty(), "{}: the selection holds", st.name());
         }
@@ -347,6 +350,10 @@ impl Rig {
             camera: format!("{:?}", a.view.camera),
             focus: self.ctx.memory(|m| m.focused()),
             shapes: self.shapes.clone(),
+            panels: {
+                let p = &a.prefs;
+                format!("{} browser {} properties {} collapsed {:?}", a.layout, p.browser_open, p.props_open, p.panels_collapsed)
+            },
         }
     }
 }
@@ -365,6 +372,8 @@ struct Look {
     camera: String,
     focus: Option<egui::Id>,
     shapes: Vec<egui::epaint::ClippedShape>,
+    /// The layout and its panels, as the settings hold them.
+    panels: String,
 }
 
 /// One line of the matrix.
@@ -444,14 +453,34 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
             row.faults.push(format!("raw key {s}"));
         }
     }
-    integrity(&r.a.ed.model, if swapped { &[] } else { base }, "after", &mut row.faults);
+    // an opening above its wall is allowed when the command itself says so at once
+    let told = now.said != was.said && now.said.2.as_ref().is_some_and(|s| s.contains(&r.a.sh.cat.t("warn.kind.opening_above")));
+    let mut known = if swapped { vec![] } else { base.to_vec() };
+    if told {
+        let all = r.a.ed.model.check_integrity().unwrap_or_default();
+        known.extend(all.into_iter().filter(|i| ddc_model::AboveTop::parse(&i.problem).is_some()));
+    }
+    integrity(&r.a.ed.model, &known, "after", &mut row.faults);
 
     for _ in 0..ESC {
         r.esc();
     }
     r.rest();
     let after = r.look();
-    let left: Vec<&String> = opened.iter().filter(|w| after.windows.contains(*w)).collect();
+    // a panel, docked or floating, belongs to the workspace: Esc closes windows only
+    let titles: Vec<String> = ddc_app::shell::panel_fold::PANELS
+        .iter()
+        .filter(|d| !d.name_key.is_empty())
+        .map(|d| r.a.sh.cat.t(d.name_key))
+        .collect();
+    let (panels, windows): (Vec<&String>, Vec<&String>) = opened.iter().partition(|w| titles.contains(*w));
+    if let Some(p) = panels.iter().find(|p| !after.windows.contains(**p)) {
+        row.faults.push(format!("Esc closes the panel {p:?}"));
+    }
+    if after.panels != now.panels {
+        row.faults.push(format!("Esc turns the panels {:?} into {:?}", now.panels, after.panels));
+    }
+    let left: Vec<&String> = windows.into_iter().filter(|w| after.windows.contains(*w)).collect();
     let mut stuck = vec![];
     if !left.is_empty() {
         stuck.push(format!("{ESC} Esc leave {left:?} open"));

@@ -564,6 +564,9 @@ pub fn style_button(
 }
 
 fn set_level(a: &mut EditorApp, l: PerfLevel) {
+    if a.prefs.gfx_level == l.key() {
+        crate::quick::toast(a, ddc_ui::notify::Level::Info, "cmd_buttons.look.same", &[]);
+    }
     a.prefs.gfx_level = l.key().into();
     a.prefs.save();
     a.view.gfx.apply_level(l);

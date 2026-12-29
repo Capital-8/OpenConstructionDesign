@@ -47,6 +47,11 @@ pub fn kinds(ed: &Editor, items: &[Sel]) -> String {
     names.join(", ")
 }
 
+/// A refusal named a wall that "Select wall" can go to.
+pub fn wall_known() -> bool {
+    WALL.with(|c| c.get()).is_some()
+}
+
 /// Selects the curtain wall of the panel the last refusal was about.
 fn select_wall(a: &mut EditorApp) {
     if let Some(w) = WALL.with(|c| c.get()) {

@@ -148,13 +148,13 @@ pub struct State {
     /// Save all is running: family sketches go only once that save succeeds.
     sketches_after_save: bool,
     /// The version from outside the last Save kept.
-    kept_version: Option<PathBuf>,
+    pub(crate) kept_version: Option<PathBuf>,
     /// Finished Open waiting for the answer about edits made meanwhile.
     opened: Option<Opened>,
     /// Finished import build waiting for the unsaved-work answer.
-    built: Option<crate::open::build::Built>,
+    pub(crate) built: Option<crate::open::build::Built>,
     /// A finished build whose unsaved-work question was answered Cancel: waits for "Open it".
-    kept_build: Option<crate::open::build::Built>,
+    pub(crate) kept_build: Option<crate::open::build::Built>,
     /// Model revision at the moment the question before a build was answered.
     cleared: Option<u64>,
     /// Recovery dialog waiting for the answer: comes back if the restore does not happen.

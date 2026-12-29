@@ -208,6 +208,11 @@ fn plex_here() -> bool {
     true
 }
 
+/// The system font can be drawn; without it the bundled one stands in.
+pub fn has_system_font() -> bool {
+    system_faces().is_some()
+}
+
 /// Regular, medium and semibold of the system face, read once; None off Windows or when a
 /// file is missing.
 fn system_faces() -> Option<&'static [&'static [u8]; 3]> {

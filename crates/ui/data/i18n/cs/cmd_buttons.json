@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Nad tímto není žádné podlaží",
  "cmd_buttons.level.below_none": "Pod tímto není žádné podlaží",
  "cmd_buttons.layout.same": "Toto rozvržení je již otevřené",
- "cmd_buttons.look.same": "Toto nastavení je již použito"
+ "cmd_buttons.look.same": "Toto nastavení je již použito",
+ "cmd_buttons.ai.idle": "Asistent na ničem nepracuje a žádný návrh nečeká",
+ "cmd_buttons.file.none": "Takový soubor zatím neexistuje",
+ "cmd_buttons.similar.none": "Žádný další takový prvek zde není"
 }

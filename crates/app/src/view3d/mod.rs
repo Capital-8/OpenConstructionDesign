@@ -1230,6 +1230,7 @@ fn h_isolate_cat(a: &mut EditorApp) {
     }
     focus::leave(&mut a.view);
     a.view.nav.temp = Some(TempCats::Isolate(c));
+    a.show_3d();
 }
 /// The building services alone in colour; run again to go back.
 fn h_services(a: &mut EditorApp) {
@@ -1239,6 +1240,12 @@ fn h_services(a: &mut EditorApp) {
     focus::enter(&mut a.view, focus::services());
     a.show_3d();
 }
+/// Something is hidden or isolated for a while, in 3D or on the plan.
+pub(crate) fn any_hidden(a: &EditorApp) -> bool {
+    let nav = &a.view.nav;
+    focus::is_on(nav) || nav.temp.is_some() || !nav.view_hidden.is_empty() || a.plan.b.vis.temp_on()
+}
+
 fn h_reveal(a: &mut EditorApp) {
     focus::leave(&mut a.view);
     a.view.nav.temp = None;

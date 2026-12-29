@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Nu există un nivel deasupra",
  "cmd_buttons.level.below_none": "Nu există un nivel dedesubt",
  "cmd_buttons.layout.same": "Această aranjare este deja deschisă",
- "cmd_buttons.look.same": "Această setare este deja activă"
+ "cmd_buttons.look.same": "Această setare este deja activă",
+ "cmd_buttons.ai.idle": "Asistentul nu lucrează la nimic și nicio schiță nu așteaptă",
+ "cmd_buttons.file.none": "Nu există încă un astfel de fișier",
+ "cmd_buttons.similar.none": "Nu există aici alt element ca acesta"
 }

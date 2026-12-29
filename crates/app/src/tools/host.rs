@@ -99,8 +99,18 @@ fn walls_sel(a: &mut EditorApp) -> Vec<i64> {
 
 /// `ok` — catalog key for the success message.
 fn apply(a: &mut EditorApp, r: Rec, ok: &str) {
+    let above = |a: &EditorApp| a.ed.model.opening_warnings().unwrap_or_default();
+    let was: Vec<i64> = above(a).iter().map(|w| w.id).collect();
     match a.ed.apply_ext(r) {
-        Ok(()) => a.ed.status = Some(a.sh.cat.t(ok)),
+        Ok(()) => {
+            a.ed.status = Some(a.sh.cat.t(ok));
+            // the step lowered a wall under the head of its openings: said at once, not only in the list
+            let new: Vec<_> = above(a).into_iter().filter(|w| !was.contains(&w.id)).collect();
+            if let Some(first) = new.first() {
+                let (kind, what) = (a.sh.cat.t("warn.kind.opening_above"), crate::shell::warn::warning_text(first));
+                a.ed.say(crate::status::Severity::Warning, format!("{kind}: {}. {what}", new.len()));
+            }
+        }
         Err(e) => a.ed.status = Some(e.to_string()),
     }
 }

@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "ไม่มีระดับด้านบน",
  "cmd_buttons.level.below_none": "ไม่มีระดับด้านล่าง",
  "cmd_buttons.layout.same": "เลย์เอาต์นี้เปิดอยู่แล้ว",
- "cmd_buttons.look.same": "การตั้งค่านี้ใช้อยู่แล้ว"
+ "cmd_buttons.look.same": "การตั้งค่านี้ใช้อยู่แล้ว",
+ "cmd_buttons.ai.idle": "ผู้ช่วยไม่ได้ทำงานใดอยู่และไม่มีฉบับร่างที่รออยู่",
+ "cmd_buttons.file.none": "ยังไม่มีไฟล์ดังกล่าว",
+ "cmd_buttons.similar.none": "ที่นี่ไม่มีองค์ประกอบอื่นแบบนี้"
 }

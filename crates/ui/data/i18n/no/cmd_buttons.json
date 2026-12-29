@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Det er ikke noe nivå over",
  "cmd_buttons.level.below_none": "Det er ikke noe nivå under",
  "cmd_buttons.layout.same": "Dette oppsettet er allerede åpent",
- "cmd_buttons.look.same": "Denne innstillingen er allerede i bruk"
+ "cmd_buttons.look.same": "Denne innstillingen er allerede i bruk",
+ "cmd_buttons.ai.idle": "Assistenten arbeider ikke med noe, og ingen utkast venter",
+ "cmd_buttons.file.none": "Det finnes ingen slik fil ennå",
+ "cmd_buttons.similar.none": "Det finnes ingen andre elementer som dette her"
 }

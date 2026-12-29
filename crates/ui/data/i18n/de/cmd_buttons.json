@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Es gibt kein Geschoss darüber",
  "cmd_buttons.level.below_none": "Es gibt kein Geschoss darunter",
  "cmd_buttons.layout.same": "Dieses Layout ist bereits offen",
- "cmd_buttons.look.same": "Diese Einstellung ist bereits aktiv"
+ "cmd_buttons.look.same": "Diese Einstellung ist bereits aktiv",
+ "cmd_buttons.ai.idle": "Der Assistent arbeitet an nichts und kein Entwurf wartet",
+ "cmd_buttons.file.none": "Eine solche Datei gibt es noch nicht",
+ "cmd_buttons.similar.none": "Hier gibt es kein weiteres Element dieser Art"
 }

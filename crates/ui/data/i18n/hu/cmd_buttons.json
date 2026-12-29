@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Nincs fölötte szint",
  "cmd_buttons.level.below_none": "Nincs alatta szint",
  "cmd_buttons.layout.same": "Ez az elrendezés már nyitva van",
- "cmd_buttons.look.same": "Ez a beállítás már aktív"
+ "cmd_buttons.look.same": "Ez a beállítás már aktív",
+ "cmd_buttons.ai.idle": "Az asszisztens nem dolgozik semmin, és nem vár vázlat",
+ "cmd_buttons.file.none": "Ilyen fájl még nincs",
+ "cmd_buttons.similar.none": "Nincs itt másik ilyen elem"
 }

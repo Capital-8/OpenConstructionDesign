@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Nie ma wyższego poziomu",
  "cmd_buttons.level.below_none": "Nie ma niższego poziomu",
  "cmd_buttons.layout.same": "Ten układ jest już otwarty",
- "cmd_buttons.look.same": "To ustawienie jest już aktywne"
+ "cmd_buttons.look.same": "To ustawienie jest już aktywne",
+ "cmd_buttons.ai.idle": "Asystent nad niczym nie pracuje i żaden szkic nie czeka",
+ "cmd_buttons.file.none": "Takiego pliku jeszcze nie ma",
+ "cmd_buttons.similar.none": "Nie ma tu innego takiego elementu"
 }
