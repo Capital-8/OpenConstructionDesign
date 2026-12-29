@@ -1106,6 +1106,35 @@ mod tests {
     }
 
     #[test]
+    fn a_room_is_not_moved_to_no_place() {
+        use crate::Target;
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, walls) = plan(&mut m, &R64, &[], 0.3);
+        let id = room(&mut m, lv, (3., 2.));
+        let ts = [Target::Room(id), Target::Wall(walls[0])];
+        let at = |m: &Model| -> (f64, f64) {
+            m.sql().query_row("SELECT px,py FROM room WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+        };
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let said = [
+                m.move_elements(&ts, (bad, 0.)).err(),
+                m.copy_elements(&ts, &[(0., bad)]).err(),
+                m.rotate_elements(&ts, (0., 0.), bad, false).err(),
+                m.rotate_elements(&ts, (bad, 0.), 1., false).err(),
+                m.mirror_elements(&ts, (0., 0.), (bad, 1.), false).err(),
+            ];
+            for (k, e) in said.into_iter().enumerate() {
+                let e = e.unwrap_or_else(|| panic!("{bad} way {k} was taken")).to_string();
+                assert!(e.contains("not a finite number"), "{bad} way {k}: {e}");
+            }
+            assert_eq!(at(&m), (3., 2.));
+        }
+        assert_eq!(m.room_issues().unwrap(), vec![]);
+        m.move_elements(&ts[..1], (0.5, 0.)).unwrap();
+        assert_eq!(at(&m), (3.5, 2.));
+    }
+
+    #[test]
     fn non_finite_numbers_are_rejected() {
         let mut m = Model::open(":memory:").unwrap();
         let (lv, _) = plan(&mut m, &R64, &[], 0.3);

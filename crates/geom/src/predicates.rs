@@ -109,9 +109,19 @@ pub fn shared_end_overlap(s: V2, q: V2, o: V2) -> bool {
     orient2d(s, q, o) == 0.0 && (q.x - s.x) * (o.x - s.x) + (q.y - s.y) * (o.y - s.y) > 0.0
 }
 
+/// `p` as the exact predicates can take it, `None` when no ring can hold it.
+fn askable(p: V2) -> Option<V2> {
+    let near = |v: f64| if v.abs() < COORD_MIN { 0.0 } else { v };
+    let q = V2 { x: near(p.x), y: near(p.y) };
+    (coord_in_range(q.x) && coord_in_range(q.y)).then_some(q)
+}
+
 /// Point position relative to a ring: 1 inside, 0 on the boundary, -1 outside.
 /// Parity of ray crossings to the right; duplicated edges (bridges) cancel each other.
+/// A point that is no number or lies beyond [`COORD_MAX`] is outside of every ring; one closer
+/// to an axis than [`COORD_MIN`] lies on it.
 pub fn point_in_ring(p: V2, ring: &[V2]) -> i8 {
+    let Some(p) = askable(p) else { return -1 };
     let n = ring.len();
     let mut inside = false;
     for i in 0..n {
@@ -278,5 +288,19 @@ mod tests {
         assert_eq!(point_in_ring(v2(0., 0.), &sq), 0);
         assert_eq!(point_in_ring(v2(3., 0.), &sq), -1);
         assert_eq!(point_in_ring(v2(-1., 2.), &sq), -1);
+    }
+
+    #[test]
+    fn a_point_that_is_no_place_lies_in_no_ring() {
+        let sq = [v2(-1., -1.), v2(2., -1.), v2(2., 2.), v2(-1., 2.)];
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY, 1e300, -1e300] {
+            for p in [v2(bad, 1.0), v2(1.0, bad), v2(bad, bad)] {
+                assert_eq!(point_in_ring(p, &sq), -1, "{p:?}");
+            }
+        }
+        // next to an axis the point is still in the ring that holds the axis
+        for tiny in [1e-200, -1e-200, f64::MIN_POSITIVE] {
+            assert_eq!(point_in_ring(v2(tiny, tiny), &sq), 1, "{tiny:e}");
+        }
     }
 }
