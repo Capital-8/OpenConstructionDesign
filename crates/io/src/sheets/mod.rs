@@ -1385,7 +1385,7 @@ pub fn compose_stamped(
                         let taken = declutter::box_edges(&blocks);
                         let hard = [&taken[..], &walls].concat();
                         // a ceiling plan says the finish where a plan says the number
-                        let short = !number.is_empty() && (name.is_empty() || number.chars().count() <= 8);
+                        let short = !number.is_empty() && (name.is_empty() || !number.contains(" = "));
                         let one = if short { number.as_str() } else { name.as_str() };
                         let mut fits = false;
                         for words in [lines, vec![one]] {
@@ -1486,7 +1486,7 @@ pub fn compose_stamped(
                             }
                         }
                         if !fits {
-                            let taken: Vec<[f64; 4]> = words_of(&pen, first).chain(blocks.iter().copied()).collect();
+                            let taken: Vec<[f64; 4]> = words_of(&pen, first).chain(blocks.iter().copied()).chain(bubbles_at.iter().copied()).chain(chain_texts.iter().map(|t| t.rect())).collect();
                             if let Some((b, lead)) = declutter::free_spot([2.0 * bx, 2.0 * by], at, &taken, &walls) {
                                 c = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
                                 pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
