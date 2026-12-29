@@ -1265,7 +1265,8 @@ pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) 
     let painter = ui.painter_at(rect);
     if let (Some(p), Some(text)) = (view.pointer, t.typed_label()) {
         let ov = crate::overlay::pal(view.dark);
-        crate::edit3d::paint::label(&painter, p + egui::vec2(24.0, 24.0), &text, ov.ink, ov.plate, Some(ov.snap));
+        // under the name of the element at the cursor
+        crate::edit3d::paint::note(&painter, p + egui::vec2(14.0, 38.0), &text, ov.ink, ov.plate);
     }
     if t.pts3.is_empty() {
         return;
@@ -1623,7 +1624,9 @@ pub fn drive_3d(ed: &mut Editor, view: &mut crate::viewport::Viewport) {
             _ => None,
         };
         if let (Some(s), Some(pp)) = (s, t.pp.as_mut()) {
-            let (s0, d0) = *t.drag0.get_or_insert((s, pp.d));
+            // from the press: the way that made it a drag counts too
+            let from = t.axis.zip(view.press).and_then(|((a, n), p)| drag_param(view, a, n, p));
+            let (s0, d0) = *t.drag0.get_or_insert((from.map_or(s, |_| s), pp.d));
             let step = match t.units {
                 Units::Metric => 0.05,
                 Units::Imperial => 0.0508,

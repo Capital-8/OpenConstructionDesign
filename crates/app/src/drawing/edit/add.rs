@@ -63,7 +63,7 @@ impl AddUi {
     /// for text that is no length.
     pub(super) fn typed_length(&self) -> Option<Result<f64, String>> {
         let t = self.length.trim();
-        (!t.is_empty()).then(|| read_length(t))
+        (!t.is_empty()).then(|| read_length(t, "dwg_add.length"))
     }
 
     /// The typed radius: `None` while the field is empty, NaN for text that is no number.
@@ -72,15 +72,18 @@ impl AddUi {
         if t.is_empty() {
             return None;
         }
-        Some(read_length(t).unwrap_or(f64::NAN))
+        Some(read_length(t, "dwg_add.radius").unwrap_or(f64::NAN))
     }
 }
 
-fn read_length(t: &str) -> Result<f64, String> {
+fn read_length(t: &str, field: &str) -> Result<f64, String> {
     let (u, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
     let _ = u;
     crate::units::parse_locale_number(t.trim(), mark).map_err(|_| crate::units::InputError::Empty)
-        .map_err(|e| crate::units::typed_error_text(&e, t, crate::ui_is_ru()))
+        .map_err(|e| {
+            let ru = crate::ui_is_ru();
+            crate::units::named_reason(ru, &tr(field), &crate::units::typed_error_text(&e, t, ru))
+        })
 }
 
 /// Angle of `p` seen from `c`.

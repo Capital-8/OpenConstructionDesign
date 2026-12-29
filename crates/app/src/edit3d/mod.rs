@@ -945,10 +945,11 @@ impl Edit3d {
         let clicked = crate::pointcloud::after_show_3d(ed, view, clicked);
         // push-pull and a click on a shape face come before 3D selection
         let clicked = crate::mass_tools::after_show_3d(ed, view, clicked);
-        crate::mass_tools::overlay_3d(ui, ed, view);
         let mut bodies = self.bodies.take().unwrap_or_default();
         self.frame_inner(ui, view, scene, ed, rect, clicked, &mut bodies);
         self.bodies = Some(bodies);
+        // after the keys of this frame: the label shows the character just typed
+        crate::mass_tools::overlay_3d(ui, ed, view);
     }
 
     fn cancel_drag(&mut self) {
@@ -1309,7 +1310,9 @@ impl Edit3d {
         // ---- grips ----
         // a press on a dimension arrow is not a press on the model
         let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p) || ed.joint_view.over_body(p) && hits.is_empty());
-        let gs = if self.tool == Tool::Select {
+        // a plan tool that waits for a point takes every click: no handle of the selection is offered
+        let handles = self.tool == Tool::Select && true;
+        let gs = if handles {
             self.grips(ed)
         } else {
             vec![]
@@ -1449,7 +1452,7 @@ impl Edit3d {
         } else {
             gizmo::RINGS_Z
         };
-        if let (true, Some(o), Tool::Select) = (self.gizmo, origin, self.tool) {
+        if let (true, Some(o)) = (self.gizmo && handles, origin) {
             // a drag by the body is not a drag of the widget
             let held = match &self.drag {
                 Some(Drag3::Gizmo { d, .. }) if self.body.is_none() => Some(*d),
