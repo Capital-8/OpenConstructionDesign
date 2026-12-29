@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Fasade sør",
  "level_ask.sec.compass.east": "Fasade øst",
  "level_ask.sec.compass.west": "Fasade vest",
- "level_ask.grip.no_dim": "Ingen dimensjon for «{s}»"
+ "level_ask.grip.no_dim": "Ingen dimensjon for «{s}»",
+ "level_ask.level.groups": "Grupper som løses opp fordi måletasjen ligger på en annen høyde: {names}. Elementene deres beholdes."
 }

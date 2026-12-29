@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Sydfacade",
  "level_ask.sec.compass.east": "Østfacade",
  "level_ask.sec.compass.west": "Vestfacade",
- "level_ask.grip.no_dim": "Intet mål for “{s}”"
+ "level_ask.grip.no_dim": "Intet mål for “{s}”",
+ "level_ask.level.groups": "Grupper, der opløses, fordi måletagen ligger i en anden højde: {names}. Deres elementer bliver."
 }

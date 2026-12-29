@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "남측 입면",
  "level_ask.sec.compass.east": "동측 입면",
  "level_ask.sec.compass.west": "서측 입면",
- "level_ask.grip.no_dim": "“{s}”에 대한 치수가 없습니다"
+ "level_ask.grip.no_dim": "“{s}”에 대한 치수가 없습니다",
+ "level_ask.level.groups": "대상 레벨의 높이가 달라 해제되는 그룹: {names}. 요소는 남아 있습니다."
 }

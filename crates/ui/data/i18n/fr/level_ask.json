@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Élévation sud",
  "level_ask.sec.compass.east": "Élévation est",
  "level_ask.sec.compass.west": "Élévation ouest",
- "level_ask.grip.no_dim": "Aucune cote pour « {s} »"
+ "level_ask.grip.no_dim": "Aucune cote pour « {s} »",
+ "level_ask.level.groups": "Groupes dissous par ce déplacement, car le niveau cible est à une autre hauteur : {names}. Leurs éléments restent."
 }

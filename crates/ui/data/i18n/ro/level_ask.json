@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Elevație sud",
  "level_ask.sec.compass.east": "Elevație est",
  "level_ask.sec.compass.west": "Elevație vest",
- "level_ask.grip.no_dim": "Nicio cotă pentru „{s}”"
+ "level_ask.grip.no_dim": "Nicio cotă pentru „{s}”",
+ "level_ask.level.groups": "Grupuri care se desfac, deoarece nivelul țintă este la altă înălțime: {names}. Elementele lor rămân."
 }

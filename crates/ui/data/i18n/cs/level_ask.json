@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Pohled z jihu",
  "level_ask.sec.compass.east": "Pohled z východu",
  "level_ask.sec.compass.west": "Pohled ze západu",
- "level_ask.grip.no_dim": "Žádná kóta pro „{s}“"
+ "level_ask.grip.no_dim": "Žádná kóta pro „{s}“",
+ "level_ask.level.groups": "Skupiny, které se rozpustí, protože cílové podlaží je v jiné výšce: {names}. Jejich prvky zůstávají."
 }

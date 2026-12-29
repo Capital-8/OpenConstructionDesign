@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "جنوبی ایلیویشن",
  "level_ask.sec.compass.east": "مشرقی ایلیویشن",
  "level_ask.sec.compass.west": "مغربی ایلیویشن",
- "level_ask.grip.no_dim": "“{s}” کے لیے کوئی ڈائمینشن نہیں"
+ "level_ask.grip.no_dim": "“{s}” کے لیے کوئی ڈائمینشن نہیں",
+ "level_ask.level.groups": "وہ گروپ جو ختم ہو جائیں گے کیونکہ ہدف لیول مختلف اونچائی پر ہے: {names}۔ ان کے عناصر موجود رہیں گے۔"
 }

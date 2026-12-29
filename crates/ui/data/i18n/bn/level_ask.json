@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "দক্ষিণ এলিভেশন",
  "level_ask.sec.compass.east": "পূর্ব এলিভেশন",
  "level_ask.sec.compass.west": "পশ্চিম এলিভেশন",
- "level_ask.grip.no_dim": "“{s}”-এর জন্য কোনো মাত্রা নেই"
+ "level_ask.grip.no_dim": "“{s}”-এর জন্য কোনো মাত্রা নেই",
+ "level_ask.level.groups": "লক্ষ্য লেভেল অন্য উচ্চতায় থাকায় যে গ্রুপগুলো ভেঙে যাবে: {names}। তাদের উপাদানগুলো থাকবে।"
 }

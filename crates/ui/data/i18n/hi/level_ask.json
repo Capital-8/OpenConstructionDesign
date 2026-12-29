@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "दक्षिणी एलिवेशन",
  "level_ask.sec.compass.east": "पूर्वी एलिवेशन",
  "level_ask.sec.compass.west": "पश्चिमी एलिवेशन",
- "level_ask.grip.no_dim": "“{s}” के लिए कोई माप नहीं"
+ "level_ask.grip.no_dim": "“{s}” के लिए कोई माप नहीं",
+ "level_ask.level.groups": "ये समूह भंग होंगे, क्योंकि लक्ष्य लेवल अलग ऊँचाई पर है: {names}। उनके तत्व बने रहेंगे।"
 }

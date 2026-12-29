@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "南側立面",
  "level_ask.sec.compass.east": "東側立面",
  "level_ask.sec.compass.west": "西側立面",
- "level_ask.grip.no_dim": "「{s}」の寸法がありません"
+ "level_ask.grip.no_dim": "「{s}」の寸法がありません",
+ "level_ask.level.groups": "移動先のレベルの高さが異なるため解除されるグループ: {names}。要素は残ります。"
 }
