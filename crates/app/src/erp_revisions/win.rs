@@ -10,6 +10,7 @@ use egui::{self, Ui};
 
 use super::fetch::{dec, Cost, Effect, RevStatus, Revision};
 use super::{class_text, State, CLASSES};
+use crate::erp_panel::changes::from_to;
 use crate::erp_panel::page::say;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
@@ -250,7 +251,7 @@ fn time(ui: &mut Ui, a: &EditorApp, e: &Effect<ddc_link::ScheduleImpact>) {
         }
     };
     if let (Some(now), Some(after)) = (&t.current_finish, &t.after_finish) {
-        say(ui, th, Role::Body, &c.tf("erp_tab.from_to", &[("name", &c.t("erp_revs.time.finish")), ("old", now), ("new", after)]), None);
+        say(ui, th, Role::Body, &from_to(c, &c.t("erp_revs.time.finish"), now, after), None);
     }
     if let Some(d) = t.delta_days {
         say(ui, th, Role::Body, &c.tf("erp_revs.time.delta", &[("d", &days(d))]), None);
@@ -315,7 +316,7 @@ fn buy(ui: &mut Ui, a: &EditorApp, e: &Effect<ddc_link::ProcurementImpact>) {
         let (now, after) = (r.current_quantity.map(num), num(r.new_quantity?));
         let after = format!("{after} {unit}").trim_end().to_string();
         Some(match now {
-            Some(now) => c.tf("erp_tab.from_to", &[("name", name), ("old", &now), ("new", &after)]),
+            Some(now) => from_to(c, name, &now, &after),
             None => format!("{name}: {after}"),
         })
     };
