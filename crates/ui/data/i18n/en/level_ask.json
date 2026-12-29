@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "South elevation",
  "level_ask.sec.compass.east": "East elevation",
  "level_ask.sec.compass.west": "West elevation",
- "level_ask.grip.no_dim": "No dimension for “{s}”"
+ "level_ask.grip.no_dim": "No dimension for “{s}”",
+ "level_ask.level.groups": "Groups dissolved by this move, as the target level is at another height: {names}. Their elements stay."
 }

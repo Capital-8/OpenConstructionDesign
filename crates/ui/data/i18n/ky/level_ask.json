@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Түштүк фасады",
  "level_ask.sec.compass.east": "Чыгыш фасады",
  "level_ask.sec.compass.west": "Батыш фасады",
- "level_ask.grip.no_dim": "“{s}” үчүн өлчөм жок"
+ "level_ask.grip.no_dim": "“{s}” үчүн өлчөм жок",
+ "level_ask.level.groups": "Максаттуу кабат башка бийиктикте болгондуктан таркатылуучу топтор: {names}. Алардын элементтери калат."
 }

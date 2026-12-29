@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "南立面",
  "level_ask.sec.compass.east": "东立面",
  "level_ask.sec.compass.west": "西立面",
- "level_ask.grip.no_dim": "“{s}”没有尺寸"
+ "level_ask.grip.no_dim": "“{s}”没有尺寸",
+ "level_ask.level.groups": "目标标高的高度不同，以下组将被解散：{names}。其中的图元保留。"
 }
