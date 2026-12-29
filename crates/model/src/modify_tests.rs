@@ -1809,3 +1809,34 @@ fn a_split_wall_keeps_phase_values_and_sweeps_on_both_parts() {
     f.m.undo().unwrap();
     assert_eq!(db_hash(&f.m), before);
 }
+
+/// Mirroring turns a wall end for end; a copy holds only what was copied with it.
+#[test]
+fn a_mirrored_wall_keeps_its_sweep_at_the_same_end_and_a_copy_leaves_the_original_slab() {
+    let mut f = fx();
+    let slab = holed_slab(&mut f);
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let profile = ddc_geom::wall_edit::rect_profile(0.05, 0.1, 0.0, false);
+    f.m.add_wall_sweep(w, &ddc_geom::wall_edit::Sweep { profile, s0: 0.0, s1: 2.0, reveal: false, left: true }).unwrap();
+    f.m.sql().execute("INSERT INTO wall_join(wall,end_,kind,allowed) VALUES (?1,0,'butt',0)", [w]).unwrap();
+    f.m.sql().execute("INSERT INTO wall_attach(wall,side,slab) VALUES (?1,'top',?2)", [w, slab]).unwrap();
+    let run = |m: &Model, w: i64| -> (f64, f64, i64) {
+        let s = "SELECT s0,s1,end_ FROM wall_sweep s JOIN wall_join j USING(wall) WHERE wall=?1";
+        m.sql().query_row(s, [w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+    };
+    let held = |m: &Model, w: i64| count(m, "SELECT COALESCE(max(slab),0) FROM wall_attach WHERE wall=?1", w);
+    let before = db_hash(&f.m);
+
+    f.m.mirror_elements(&[Target::Wall(w)], (0.0, 0.0), (0.0, 1.0), false).unwrap();
+    assert_eq!(run(&f.m, w), (4.0, 6.0, 1));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    let made = f.m.copy_elements(&[Target::Wall(w)], &[(0.0, 9.0)]).unwrap();
+    let Target::Wall(n) = made[0] else { panic!("a wall") };
+    assert_eq!((held(&f.m, n), held(&f.m, w)), (0, slab));
+    f.m.undo().unwrap();
+    let made = f.m.copy_elements(&[Target::Wall(w), Target::Slab(slab)], &[(0.0, 9.0)]).unwrap();
+    let (Target::Wall(n), Target::Slab(m)) = (made[0], made[1]) else { panic!("a wall and a slab") };
+    assert_eq!(held(&f.m, n), m);
+}
