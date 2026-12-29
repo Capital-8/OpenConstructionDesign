@@ -561,9 +561,26 @@ fn a_truss_of_the_default_depth_is_sized_and_holds() {
         assert!(num(&r, "ok") == 1.0 && num(&r, "strength") == 1.0, "{piers} piers: {:?}", r.log);
         assert!(num(&r, "util") <= 0.95 + 1e-9 && num(&r, "defl") <= num(&r, "limit"), "{piers} piers: {:?}", r.log);
         // less than 2.6 m deep it has no bracing between the top chords
-        let open = r.log.iter().any(|l| l.starts_with("P sideways buckling of the top chord|not_checked|"));
-        assert_eq!(open, piers > 0, "{piers} piers: {:?}", r.log);
+        let held = r.log.iter().any(|l| l.starts_with("P sideways buckling of the top chord|passes|") && l.contains(", free over "));
+        assert_eq!(held, piers > 0, "{piers} piers: {:?}", r.log);
     }
+}
+
+/// A top chord held by slender verticals alone buckles sideways over more than one bay. Per
+/// frame, h = 2.5 m, b = 4 m: CHS 114.3x5 has I = 2.569e-6 m4, so h^3 / 3 E I = 9.65e-6 m/N, and
+/// the cross beam I 300x200 (I = 1.13e-4) adds h^2 b / 2 E I = 0.53e-6: k = 98.2 kN/m every 5 m.
+/// Chord CHS 219.1x8, I = 2.960e-5: N = 2 sqrt(E I k / a) = 699 kN, that of a pinned bar of
+/// pi sqrt(E I / N) = 9.37 m. Yield is 1880 kN, slenderness 1.64, so about 0.3 of it is left.
+#[test]
+fn a_low_top_chord_is_checked_sideways() {
+    let r = ok(&format!(
+        "local g, info = bridge{{kind = 'truss', span = 30, bays = 6, depth = 2.5, width = 4, deck_z = 6, girder = 'I 600x300', cross = 'I 300x200', chord = 'CHS 219.1x8', web = 'CHS 114.3x5'}}\n{PROBE}{PARTS}"
+    ));
+    let line = r.log.iter().find(|l| l.starts_with("P sideways buckling of the top chord|")).unwrap_or_else(|| panic!("{:?}", r.log));
+    assert!(line.contains("|fails|"), "{line}");
+    let free: f64 = line.split("free over ").nth(1).and_then(|s| s.split(' ').next()).unwrap().parse().unwrap();
+    assert!((free - 9.37).abs() < 0.15, "{line}");
+    assert_eq!(num(&r, "ok"), 0.0, "{:?}", r.log);
 }
 
 /// Spans of 20 and 30 m: the long one governs, against 30 m / 400 and not against the mean.

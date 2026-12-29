@@ -122,5 +122,6 @@ fn a_recipe_with_a_load_check_of_an_earlier_version_is_told() {
     for other in ["-- bridge{span = 20}", "my_bridge{}", "g.bridge{}", "bridge_len(3)", "print('bridge(old)')", "solid.box(1, 1, 1)"] {
         assert!(!old(other), "{other}");
     }
+    assert!(ddc_script::older_check("bridge{span = 20}", 3) && !ddc_script::older_check("space_frame{nx = 4}", 3));
     assert!(!ddc_script::older_check("bridge{span = 20}", ddc_script::STD_VERSION as i64));
 }

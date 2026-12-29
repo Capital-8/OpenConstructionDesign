@@ -624,6 +624,11 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         own,
         sag: vec![],
     };
+    // no bracing between low top chords: the cross beams with the verticals hold them
+    let low_truss = kind == "truss" && depth < 2.6;
+    if low_truss {
+        lat.side = Some(sc::SideFrames { chord: B_CHORD, post: B_WEB, cross: B_CROSS, height: depth, width, bay: span / bays as f64 });
+    }
     let des = run_design(lua, &lat, &mut groups, &crit, &r, size)?;
     let sized = des.as_ref().is_some_and(|d| d.failed.is_none());
     let mut profs: Vec<Profile> = vec![];
@@ -958,8 +963,15 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         list[0].why.push_str(&format!("; {}", told.join("; ")));
         extra.extend(told);
     }
-    if kind == "truss" && depth < 2.6 {
-        list.push(Part::open("sideways buckling of the top chord", &["top_chord"]));
+    if low_truss {
+        const NAME: &str = "sideways buckling of the top chord";
+        list.push(match des.as_ref().and_then(|d| Some((d.free.filter(|_| d.failed.is_none())?, d.util[B_CHORD]))) {
+            Some((free, u)) => {
+                let told = format!("no bracing between the top chords: held by the cross beams and verticals, free over {free:.1} m, ratio {u:.2}");
+                Part::ratio(NAME, &["top_chord"], u, r.get("util_max"), told)
+            }
+            None => Part::open(NAME, &["top_chord"]),
+        });
     }
     if ramp.is_some() {
         list.push(match &rdes {

@@ -410,6 +410,39 @@ pub(crate) struct Lat {
     spans: Vec<Vec<(usize, [f64; 3])>>,
     /// Where a continuous beam along x rests, its ends included; empty: a single span.
     pub rests: Vec<f64>,
+    pub side: Option<SideFrames>,
+}
+
+/// The frames that alone hold a top chord sideways where no bracing joins the two chords: at
+/// each bay line a cross beam with a post up at either end.
+pub(crate) struct SideFrames {
+    /// Section groups.
+    pub chord: usize,
+    pub post: usize,
+    pub cross: usize,
+    /// Height of the posts, length of the cross beam, distance of the frames, m.
+    pub height: f64,
+    pub width: f64,
+    pub bay: f64,
+}
+
+impl SideFrames {
+    /// Sideways force at the top of both posts, inwards, that moves each by one metre: the post
+    /// bends as a cantilever, h^3 / 3 E I, and turns with the end of the cross beam, h b / 2 E I.
+    fn stiffness(&self, post: &Sec, cross: &Sec) -> f64 {
+        let (h, b) = (self.height, self.width);
+        1.0 / (h.powi(3) / (3.0 * E * post.iy.min(post.iz)) + h * h * b / (2.0 * E * cross.iy))
+    }
+
+    /// Length of a pinned bar that buckles under the same force as the chord. On frames of the
+    /// stiffness k at every bay a the chord takes N = E I (pi / l)^2 + k / a (l / pi)^2 for
+    /// half waves of the length l, at the least 2 sqrt(E I k / a).
+    pub fn free_length(&self, groups: &[Group], lads: &[Vec<Sec>]) -> f64 {
+        let sec = |g: usize| &lads[g][groups[g].idx];
+        let ei = E * sec(self.chord).iy.min(sec(self.chord).iz);
+        let least = 2.0 * (ei * self.stiffness(sec(self.post), sec(self.cross)) / self.bay).sqrt();
+        (PI * (ei / least).sqrt()).max(self.bay)
+    }
 }
 
 impl Lat {
@@ -553,6 +586,8 @@ pub(crate) struct Design {
     pub by: [usize; 2],
     /// Combination of the least vertical reaction, in the order of `react`.
     pub low_by: Vec<usize>,
+    /// Free length of the chord that `Lat::side` holds, m.
+    pub free: Option<f64>,
     pub f1: f64,
     pub mass: f64,
     pub solves: usize,
@@ -709,6 +744,8 @@ struct Result_ {
     /// Combination of the least vertical reaction, in the order of `react`.
     low_by: Vec<usize>,
     sag: Option<(f64, f64)>,
+    /// Free length of a chord held by side frames alone, m.
+    free: Option<f64>,
 }
 
 #[cfg(test)]
@@ -730,11 +767,14 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
     let sets = loaded_sets(lat.spans.len()).len();
     let of_set = |i: usize| COMBOS + i * PER_SET;
     let strength: Vec<usize> = (1..=3).chain((0..sets).flat_map(|i| of_set(i) + 1..of_set(i) + PER_SET)).collect();
+    // `utilisation` takes the length times `eff_len`
+    let free = lat.side.as_ref().map(|s| (s.chord, s.free_length(groups, lads) / r.get("eff_len")));
     let (mut most, mut by) = (0.0f64, [1, 0]);
     for &c in &strength {
         let res = &sol.combos[c];
         for (k, m) in lat.mems.iter().enumerate() {
-            let len = lat.nodes[m.a].sub(lat.nodes[m.b]).len();
+            let own = lat.nodes[m.a].sub(lat.nodes[m.b]).len();
+            let len = free.filter(|f| f.0 == m.g).map_or(own, |f| own.max(f.1));
             let s = &lads[m.g][groups[m.g].idx];
             let u = utilisation(s, len, &res.end_forces[k], groups[m.g].tension, r);
             util[m.g] = util[m.g].max(u);
@@ -810,7 +850,8 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             sag = Some((s, l));
         }
     }
-    Ok(Result_ { util, torsion, nmax, defl, limit, at, by, f1, react, low_by, sag })
+    let free = free.map(|f| f.1 * r.get("eff_len"));
+    Ok(Result_ { util, torsion, nmax, defl, limit, at, by, f1, react, low_by, sag, free })
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -1021,7 +1062,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         last = Some(cur);
     }
-    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], torsion: 0.0, nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, at: None, by: [1, 0], f1: 0.0, react: vec![], low_by: vec![], sag: None });
+    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], torsion: 0.0, nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, at: None, by: [1, 0], f1: 0.0, react: vec![], low_by: vec![], sag: None, free: None });
     d.util_max = x.util.iter().cloned().fold(0.0, f64::max);
     d.ok = d.util_max <= umax + 1e-9 && x.defl <= crit.limit && d.unchecked.is_empty();
     d.vib_ok = crit.f_min <= 0.0 || x.f1 >= crit.f_min;
@@ -1049,6 +1090,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     d.at = x.at;
     d.by = x.by;
     d.low_by = x.low_by;
+    d.free = x.free;
     d.f1 = x.f1;
     d.react = x.react;
     d.sag = x.sag;
@@ -1264,6 +1306,38 @@ mod tests {
                 assert!((hi - most).abs() < 1e-3 * most && (lo - least).abs() < 1e-3 * most, "{ls:?}, support {k}: {hi} {lo} against {most} {least}");
             }
         }
+    }
+
+    /// Side frames: the stiffness against a frame of two posts and a cross beam pushed inwards,
+    /// the force against the least one over half waves of any length.
+    #[test]
+    fn a_chord_between_side_frames_buckles_over_its_free_length() {
+        let side = SideFrames { chord: 0, post: 1, cross: 2, height: 2.5, width: 4.0, bay: 5.0 };
+        let mut gs = vec![Group::new("chord", Ladder::Chs, false), Group::new("web", Ladder::Chs, false), Group::new("cross", Ladder::Beam, false)];
+        gs[0].idx = 6;
+        gs[1].idx = 2;
+        let lads = vec![ladder(Ladder::Chs), ladder(Ladder::Chs), ladder(Ladder::Beam)];
+        let (chord, post, cross) = (&lads[0][6], &lads[1][2], &lads[2][0]);
+
+        let mut lat = Lat::default();
+        let (foot, top) = (|y: f64| V3::new(0.0, y, 0.0), |y: f64| V3::new(0.0, y, 2.5));
+        lat.member(foot(0.0), foot(4.0), 2, false);
+        for (y, push) in [(0.0, 1000.0), (4.0, -1000.0)] {
+            lat.member(foot(y), top(y), 1, false);
+            lat.support(foot(y), [true, y == 0.0, true], false);
+            lat.support(top(y), [true, false, false], false);
+            lat.load(1, top(y), [0.0, push, 0.0]);
+        }
+        let sol = solve(&frame(&lat, &gs, &lads, &Rules::new()), &Options::default()).unwrap();
+        let moved = |y: f64| sol.combos[0].disp[lat.find(top(y)).unwrap()][1];
+        let k = 2000.0 / (moved(0.0) - moved(4.0));
+        assert!(rel(side.stiffness(post, cross), k) < 1e-3, "{} against {k}", side.stiffness(post, cross));
+
+        let ei = E * chord.iy;
+        let force = |l: f64| ei * (PI / l).powi(2) + k / 5.0 * (l / PI).powi(2);
+        let least = (1..=4000).map(|i| force(i as f64 * 0.01)).fold(f64::INFINITY, f64::min);
+        let free = side.free_length(&gs, &lads);
+        assert!(free > 5.0 && rel(PI * PI * ei / (free * free), least) < 2e-3, "{free}: {least}");
     }
 
     /// One span has nothing to alternate: the same cases and combinations as ever.
