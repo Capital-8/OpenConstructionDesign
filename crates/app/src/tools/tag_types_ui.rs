@@ -109,7 +109,9 @@ pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
     }
     let Some(mut d) = ST.with(|s| s.borrow_mut().take()) else { return true };
     let types = ed.model.tag_types().unwrap_or_default();
-    let done = d.model == ed.model.serial() && d.blocked(&types).is_none() && d.save(ed).is_ok();
+    let done = d.model == ed.model.serial()
+        && d.blocked(&types).is_none()
+        && d.save(ed).map_err(|e| ed.say(Severity::Refusal, e)).is_ok();
     if done {
         d.ask = None;
     }

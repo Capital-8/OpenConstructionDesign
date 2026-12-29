@@ -302,6 +302,12 @@ fn a_refusal_says_what_to_do() {
     assert!(e.contains("top_profile"), "{e}");
     // its own wall is no move and no error: an element written back as it was read changes nothing
     set(m, "opening", open, "wall", &wall.to_string()).unwrap();
+    let (level, wall_type): (i64, i64) =
+        m.sql().query_row("SELECT level, wtype FROM wall WHERE id=?1", [wall], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    let stub = ddc_model::WallSpec { a: (100.0, 100.0), b: (100.2, 100.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+    let stub = m.add_wall(&stub).unwrap();
+    let e = set(m, "opening", open, "wall", &stub.to_string()).unwrap_err().to_string();
+    assert!(e.contains("outside its wall") && e.contains("along"), "{e}");
     let e = set(m, "wall", wall, "level", "attic").unwrap_err().to_string();
     assert!(e.contains("E1 top"), "{e}");
     let e = set(m, "roof", roof, "ring", "big").unwrap_err().to_string();
