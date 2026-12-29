@@ -1238,7 +1238,7 @@ pub fn compose_stamped(
                         hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch, hatch_k);
                     }
                     for l in joined.iter().flat_map(|j| &j.lines[at]) {
-                        if let Some(w) = line_roles::plan_pen(l, &wt, vp.scale, spec.pens) {
+                        if let Some(w) = line_roles::wall_pen(l, &wt, vp.scale) {
                             pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
                         }
                     }
@@ -1471,7 +1471,8 @@ pub fn compose_stamped(
                         }
                     }
                     for l in joined.iter().flat_map(|j| &j.lines[at]) {
-                        if let Some(w) = line_roles::cut_pen(l, &wt, vp.scale) {
+                        let pen_of = if *table == "wall" { line_roles::wall_pen } else { line_roles::cut_pen };
+                        if let Some(w) = pen_of(l, &wt, vp.scale) {
                             let pts = l.pts.iter().map(|&q| tf(q)).collect();
                             if l.closed {
                                 pen.outline(pts, w, CUT);

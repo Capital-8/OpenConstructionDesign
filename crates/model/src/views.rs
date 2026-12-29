@@ -603,7 +603,10 @@ impl Model {
                 }
             }
             for (l, profs) in joined.rings[i].iter().enumerate().filter(|_| holed.is_none()) {
-                for ring in profs.iter().flat_map(|pr| outline_at(&pr.tessellate(CHORD_SAG), l, crossed, z)) {
+                // the piece between three walls and more belongs to one of them
+                let between = joined.fillers.iter().zip(&joined.filler_owners).filter(|(_, o)| **o == (i, l)).map(|(f, _)| f.clone());
+                let whole = profs.iter().map(|pr| pr.tessellate(CHORD_SAG)).chain(between);
+                for ring in whole.flat_map(|r| outline_at(&r, l, crossed, z)) {
                     let ring: Vec<P> = ring.iter().map(|p| (p.x, p.y)).collect();
                     // Solid axis intervals between openings: (-inf, s1], [e1, s2], ..., [en, +inf).
                     let mut lo: Option<f64> = None;

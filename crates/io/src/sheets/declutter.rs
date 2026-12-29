@@ -10,7 +10,7 @@ use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
 
 use super::annot::text_width;
 use super::set::clip_seg;
-use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, OPEN, PROJ, TAGS};
+use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, NOTES, OPEN, PROJ, TAGS};
 
 pub(super) type Seg = ([f64; 2], [f64; 2]);
 pub(super) type Box4 = [f64; 4];
@@ -225,10 +225,10 @@ impl Halo {
 }
 
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
-/// axis names, notes with a frame of their own).
-fn halo(m: &Mark) -> Option<Halo> {
+/// axis names, and unless `notes`, notes).
+fn halo(m: &Mark, notes: bool) -> Option<Halo> {
     let Mark::Text { pos, h, rot, s, layer, .. } = m else { return None };
-    if ![TAGS, DIMS, LEVELS].contains(layer) || s.trim().is_empty() {
+    if !([TAGS, DIMS, LEVELS].contains(layer) || notes && *layer == NOTES) || s.trim().is_empty() {
         return None;
     }
     // figures have no descenders, and their own dimension line runs just under them
@@ -321,7 +321,7 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
     let cell = |v: f64| (v / CELL).floor() as i64;
     let texts = if own { marks.len() } else { from };
     for (_, m) in marks[..texts].iter().filter(|(v, _)| *v == Some(vp)) {
-        if let Some(b) = halo(m) {
+        if let Some(b) = halo(m, !own) {
             for i in cell(b.near[0])..=cell(b.near[2]) {
                 for j in cell(b.near[1])..=cell(b.near[3]) {
                     cells.entry((i, j)).or_default().push(boxes.len());
@@ -635,6 +635,16 @@ mod tests {
         assert!((got[0][1][0] - (10.0 - HALO)).abs() < 1e-9 && (got[1][0][0] - (10.0 + w + HALO)).abs() < 1e-9, "{got:?}");
         // the outline of a cut wall is never broken
         assert_eq!(lines(&m, super::super::CUT), [vec![[0.0, 1.0], [40.0, 1.0]]]);
+    }
+
+    #[test]
+    fn a_section_line_stops_at_a_note() {
+        let mut m = vec![text(10.0, 0.0, 0.0, "17 risers 176, going 277", NOTES)];
+        m.push(line([20.0, -20.0], [20.0, 20.0], TAGS));
+        break_dashes(&mut m, 0, 1);
+        let got = lines(&m, TAGS);
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert!(got[0][1][1] < -0.5 && got[1][0][1] > 2.0, "{got:?}");
     }
 
     #[test]

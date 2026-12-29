@@ -30,14 +30,10 @@ const HATCH_SHOWN: f64 = 50.0;
 const EARTH_STEP: f64 = 9.0;
 const EARTH_LEN: f64 = 2.6;
 
-/// True for a pen set of the project, false for a built-in standard.
-fn own_pens(pens: Option<&PenSet>) -> bool {
-    pens.is_some_and(|p| super::draw_std::DrawStd::of_pens(Some(p)).is_none())
-}
-
 /// The weights of details at 1:`denom`, unless the project draws with a pen set of its own.
 pub(super) fn for_scale(mut w: Weights, pens: Option<&PenSet>, denom: f64) -> Weights {
-    if denom <= DETAIL_MAX && !own_pens(pens) {
+    let own = pens.is_some_and(|p| super::draw_std::DrawStd::of_pens(Some(p)).is_none());
+    if denom <= DETAIL_MAX && !own {
         let d = &data()["detail_lines"];
         for (to, k) in [(&mut w.cut, "cut"), (&mut w.outline, "outline"), (&mut w.thin, "thin"), (&mut w.hatch, "hatch"), (&mut w.dim, "dim")] {
             *to = num(d, k);
@@ -69,10 +65,10 @@ pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
     Some(ladder.into_iter().find(|w| *w <= role + 1e-9 && *w <= most).unwrap_or(wt.hatch.min(role)))
 }
 
-/// How heavy a line of a wall cut by a plan is: as `cut_pen`, but the contour takes the weight a
-/// pen set of the project gives it, whatever the thickness of the wall.
-pub(super) fn plan_pen(l: &CutLine, wt: &Weights, scale: f64, pens: Option<&PenSet>) -> Option<f64> {
-    if own_pens(pens) && l.kind == CutEdge::Outer && (scale > DETAIL_MAX || l.core) {
+/// How heavy a line of a cut wall is: as `cut_pen`, but outside details its contour keeps the full
+/// weight however thin the wall is, so a partition never looks like something only seen.
+pub(super) fn wall_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
+    if l.kind == CutEdge::Outer && scale > DETAIL_MAX {
         return Some(wt.cut);
     }
     cut_pen(l, wt, scale)
@@ -201,6 +197,19 @@ mod tests {
         let wt = super::super::weights("iso", 100.0).unwrap();
         assert_eq!(cut_pen(&line(CutEdge::Outer, 0.015, 0.175, false), &wt, 100.0), Some(wt.cut));
         assert_eq!(cut_pen(&line(CutEdge::Layer, 0.015, 0.175, true), &wt, 100.0), None);
+    }
+
+    #[test]
+    fn a_cut_wall_is_heavier_than_what_is_seen_however_thin() {
+        for standard in ["iso", "gost"] {
+            for scale in [50.0, 100.0, 200.0] {
+                let wt = super::super::weights(standard, scale).unwrap();
+                assert!(wt.cut >= 1.4 * wt.outline - 1e-9, "{standard} 1:{scale}: {} {}", wt.cut, wt.outline);
+                for t in [0.05, 0.1, 0.2, 0.4] {
+                    assert_eq!(wall_pen(&line(CutEdge::Outer, t, t, true), &wt, scale), Some(wt.cut), "{standard} 1:{scale}, {t} m");
+                }
+            }
+        }
     }
 
     #[test]
