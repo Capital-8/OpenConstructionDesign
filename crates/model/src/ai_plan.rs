@@ -325,7 +325,7 @@ impl CopyStore for MemCopies {
         if !source.is_file() {
             return Err(Error::Invalid(format!("no model file: {}", source.display())));
         }
-        let from = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut from = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         hold_snapshot(&from)?;
         // memdb has no write-ahead log and cannot open a page copy of a WAL file: that one goes
         // through its bytes, whose header `conn_of_bytes` rewrites
