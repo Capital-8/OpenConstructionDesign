@@ -3966,6 +3966,57 @@ mod tests {
         }
     }
 
+    /// What stands on the band, by use: no rarer command is a button, and no rarer group keeps its
+    /// large buttons, where folding that group would give a more used one its next richer form.
+    #[test]
+    fn a_rarer_group_never_takes_the_room_of_a_more_used_one() {
+        let (mut bad, mut table, mut pairs) = (vec![], vec![], 0);
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &[1024.0, 1280.0, 1366.0, 1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
+                let free = free_w(w, lay, ins.len(), &m);
+                let part = |i: usize| {
+                    let g = &lay.groups[i];
+                    format!("{} p{} {:?} {}/{}", draws[i].title, ins[i].priority(), g.stage, g.items.len(), ins[i].items.len())
+                };
+                let row = (0..lay.groups.len()).map(part).collect::<Vec<_>>().join(" | ");
+                if lang == Lang::En {
+                    table.push(format!("{tab} @{w}: {row}"));
+                }
+                let order: Vec<usize> = rl::shrink_order(ins).into_iter().filter(|i| *i < lay.groups.len()).collect();
+                for (at, &b) in order.iter().enumerate() {
+                    let (rare, go) = (&ins[b], &lay.groups[b]);
+                    // the daily commands of all groups come first, and a lone button never folds
+                    if go.items.is_empty() || rare.items.len() < 2 || rare.items.iter().any(|it| it.daily.is_some()) {
+                        continue;
+                    }
+                    let folded = rl::group_at(rare, rl::Stage::Collapsed, &m).0;
+                    for &a in &order[at + 1..] {
+                        let (used, more) = (&ins[a], &lay.groups[a]);
+                        if used.low_use || used.priority() == rare.priority() {
+                            continue;
+                        }
+                        let least = go.items.iter().map(|p| rare.items[p.item].priority).max();
+                        let waits = more.hidden(used.items.len()).into_iter().map(|i| used.items[i].priority).min();
+                        // by use over all groups: a rare command of the more used group may wait
+                        if waits.is_none_or(|p| Some(p) >= least) {
+                            continue;
+                        }
+                        pairs += 1;
+                        let need = rl::next_form(used, more, rl::Stage::Full, &m) - more.w;
+                        // a window dragged by points keeps an arrangement up to 8 points longer
+                        if need + 16.0 <= free + go.w - folded {
+                            bad.push(format!("{lang:?} {tab} @{w}: {} before {} in {row}", draws[b].title, draws[a].title));
+                        }
+                    }
+                }
+            });
+        }
+        println!("{}", table.join("\n"));
+        assert!(pairs > 0, "no narrow band was looked at");
+        assert!(bad.is_empty(), "{} groups in the wrong order: {bad:#?}", bad.len());
+    }
+
     #[test]
     fn narrow_windows_shrink_the_least_important_groups_first() {
         each_layout(Lang::En, &mut |tab, w, _draws, ins, lay| {
@@ -3980,7 +4031,8 @@ mod tests {
                             g.step
                         );
                     }
-                    assert!(g.step >= g.stage, "{tab} @{w}");
+                    let all = lay.groups.iter().zip(ins).map(|(g, i)| (i.priority(), i.low_use, g.step, g.stage, g.items.len()));
+                    assert!(g.step >= g.stage, "{tab} @{w}: group {i} in {:?}", all.collect::<Vec<_>>());
                 }
             }
         });
