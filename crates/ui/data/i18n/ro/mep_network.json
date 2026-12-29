@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Aer de refulare",
  "mep.kind.return_air": "Aer de retur",
  "mep.kind.exhaust_air": "Aer evacuat",
+ "mep.kind.medical_gas": "Gaze medicale",
  "mep.kind.cold_water": "Apă rece",
  "mep.kind.hot_water": "Apă caldă",
  "mep.kind.sanitary": "Sanitar",

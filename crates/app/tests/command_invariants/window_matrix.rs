@@ -267,7 +267,11 @@ fn press_in_window(job: &(Win, Ctl), st: St) -> Option<Row> {
             o.r.frame(0.5, vec![]);
         }
         let tip: Vec<String> = o.r.labels().difference(&quiet).filter(|s| **s != want.label).cloned().collect();
-        let why = n.description().map(String::from).unwrap_or_else(|| tip.join(" "));
+        let over = o.r.nodes.iter().find(|(_, m)| {
+            m.role() == Role::Label && bounds(m).is_some_and(|b| b.contains(at)) && label_of(m).trim().contains(' ')
+        });
+        let why = n.description().map(String::from).or_else(|| over.map(|(_, m)| label_of(m)));
+        let why = why.unwrap_or_else(|| tip.join(" "));
         if !why.trim().contains(' ') {
             row.faults.push(format!("off without a reason: {why:?}"));
         }
@@ -281,6 +285,14 @@ fn press_in_window(job: &(Win, Ctl), st: St) -> Option<Row> {
     o.r.sent = false;
     o.r.click(at, PointerButton::Primary);
     o.r.rest();
+    // a picture made on a worker the task list does not show takes real time
+    for _ in 0..500 {
+        if o.r.next.as_secs_f64() >= 1.0 {
+            break;
+        }
+        thread::sleep(std::time::Duration::from_millis(10));
+        o.r.frame(0.05, vec![]);
+    }
     if w.via.is_empty() && o.r.a.ed.model.content_hash().unwrap() == was.content {
         let deeper = Win { cmd: w.cmd.clone(), via: vec![want.clone()] };
         let new = inside(&o, |r| clickable(r) || field_role(r)).into_iter().filter(|(id, c)| {

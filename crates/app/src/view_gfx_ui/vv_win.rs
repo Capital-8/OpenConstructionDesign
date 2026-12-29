@@ -790,7 +790,7 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
                     ui.horizontal(|ui| {
                         let tip = t("view_gfx.vv.priority");
                         let up = ddc_ui::widgets::glyph_button(ui, "move-up", i > 0, &tip);
-                        if up.clicked() {
+                        if up.why_off("end").clicked() {
                             act = Some(Act::Up(i));
                         }
                         if ddc_ui::widgets::close_button(ui, &t("view_gfx.vv.detach")).clicked() {

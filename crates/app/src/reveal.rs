@@ -1363,6 +1363,14 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
             a.reveal_job = None;
         }
     }
+    // Esc closes the player as its Close does, once nothing nearer to the hand takes it
+    let free = a.active_command().is_none()
+        && ctx.memory(|m| m.focused().is_none() && m.top_modal_layer().is_none())
+        && !egui::Popup::is_any_open(ctx);
+    if a.reveal.is_some() && free && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        a.reveal = None;
+        set_pack(a, None);
+    }
     let Some(p) = a.reveal.as_mut() else { return };
     if p.tick(web_time::Instant::now()) || p.playing() {
         ctx.request_repaint();
@@ -1395,6 +1403,7 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
                 }
                 let mut f = p.frame();
                 let slider = ui.add(egui::Slider::new(&mut f, 0..=p.len()).show_value(false));
+                slider.widget_info(|| egui::WidgetInfo::slider(true, f64::from(f), cat.t("collab_diff.reveal.title")));
                 if slider.changed() {
                     p.seek(f);
                 }

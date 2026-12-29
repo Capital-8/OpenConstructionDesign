@@ -5,6 +5,7 @@
 //! counted and shown. A condition stays stored as the text of the filter row; [`split`] and
 //! [`join`] turn it into the picked parts and back, and it is written only when one changes.
 
+use crate::off_why::Why as _;
 use super::paint::{winners, Rule, Tint, INK};
 use super::{fmt, header, is_empty_word, operand, split_unit, Col, Kind, Val};
 use crate::units::{fmt_num, ui_decimal_mark, Units};
@@ -250,10 +251,10 @@ pub fn editor(ui: &mut egui::Ui, th: &Theme, salt: &str, rules: &mut Vec<Rule>, 
                     colour(ui, th, r, lang);
                     widgets::checkbox(ui, th, &mut r.row, &tr("sch.fmt.row"));
                 }
-                if widgets::glyph_button(ui, "move-up", n > 0, &tr("features.up")).clicked() {
+                if widgets::glyph_button(ui, "move-up", n > 0, &tr("features.up")).why_off("end").clicked() {
                     act = Some(Act::Swap(n, n - 1));
                 }
-                if widgets::glyph_button(ui, "move-down", n < last, &tr("features.down")).clicked() {
+                if widgets::glyph_button(ui, "move-down", n < last, &tr("features.down")).why_off("end").clicked() {
                     act = Some(Act::Swap(n, n + 1));
                 }
                 if widgets::glyph_button(ui, "delete", true, &tr("sch.fmt.delete")).clicked() {

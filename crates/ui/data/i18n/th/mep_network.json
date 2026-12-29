@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "อากาศจ่าย",
  "mep.kind.return_air": "อากาศกลับ",
  "mep.kind.exhaust_air": "อากาศทิ้ง",
+ "mep.kind.medical_gas": "ก๊าซทางการแพทย์",
  "mep.kind.cold_water": "น้ำเย็น",
  "mep.kind.hot_water": "น้ำร้อน",
  "mep.kind.sanitary": "สุขาภิบาล",
