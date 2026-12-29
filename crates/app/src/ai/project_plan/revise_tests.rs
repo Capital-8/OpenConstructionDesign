@@ -662,6 +662,31 @@ fn a_note_on_an_air_box_stays_on_its_storey_when_another_storey_gets_a_room_more
     assert!(stay.len() > 1, "boxes stay on their storeys: {stay:?}");
 }
 
+/// A pinned box the plan has moved is no sign of another numbering: a box deleted by hand is still
+/// known by its number. An unchanged box elsewhere is such a sign.
+#[test]
+fn a_pinned_box_the_plan_moved_leaves_the_numbers_of_the_others_valid() {
+    let mut ed = editor();
+    let input = json!({"typology": "hospital_wing", "floors": 2});
+    let op = PlanOp::Project(ProjectOp { input: input.clone(), level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    let b = build(&input).unwrap();
+    let p = super::super::gen_arcs::merge(&b.project).0;
+    let (dc, timber) = (ddc_gen::project::dc::design(&b.spec, &p), ddc_gen::project::timber::design(&b.spec, &p));
+    let mut planned = numbered::units(&p, &key_map(&p, 1), numbered::mech_plan(&b.spec, &p).as_ref(), &dc, &timber);
+    let was = load(&ed.model, "P1").unwrap();
+    let mut rels = planned.keys().copied().filter(|rel| was.recs.contains_key(rel));
+    let (pinned, deleted) = (rels.next().unwrap(), rels.next().unwrap());
+    drop(rels);
+    ed.model.delete_component(was.recs[&deleted].id).unwrap();
+    planned.get_mut(&pinned).unwrap().at.0 += 3.0;
+    let known = |ed: &Editor| numbered::stored(&ed.model, &was, &planned).unwrap();
+    assert!(!known(&ed).contains_key(&deleted), "an unchanged box elsewhere: another numbering");
+    ed.model.pin(&[("comp", was.recs[&pinned].id)]).unwrap();
+    let got = known(&ed);
+    assert!(got.contains_key(&pinned) && got.contains_key(&deleted));
+}
+
 /// Higher storeys give every cable another way: a circuit stays the same circuit, one whose values
 /// a person changed keeps them, a load given to a device by hand stays with the device.
 #[test]

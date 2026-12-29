@@ -43,7 +43,7 @@ pub(super) struct Unit {
     pub(super) floor: Option<u32>,
     /// Key of the room it serves.
     pub(super) room: Option<String>,
-    at: P2,
+    pub(super) at: P2,
 }
 
 pub(super) type Units = BTreeMap<u32, Unit>;
@@ -106,7 +106,8 @@ pub(super) fn units(
 /// The numbered elements of a stored project by slot, for the pairing with the next plan. The row
 /// of one nobody changed says where it is; the old plan, built again as `planned`, adds the room.
 /// An earlier program may have numbered that plan otherwise: once a row is not where the plan has
-/// it, the plan no longer speaks for the elements changed or deleted by hand, and they are left out.
+/// it, the plan no longer speaks for the elements changed, pinned or deleted by hand, and they are
+/// left out.
 pub(super) fn stored(m: &Model, s: &Stored, planned: &Units) -> Result<Units, PlanError> {
     let mut floors: HashMap<i64, Option<u32>> = s.head["roof"].as_i64().map(|l| (l, None)).into_iter().collect();
     for table in ["room", "wall"] {
@@ -137,6 +138,11 @@ pub(super) fn stored(m: &Model, s: &Stored, planned: &Units) -> Result<Units, Pl
         let Some(&floor) = floors.get(&level) else { continue };
         let here = |u: &Unit| u.floor == floor && u.kind == kind && (u.at.0 - at.0).hypot(u.at.1 - at.1) <= SAME_PLACE;
         let own = planned.get(rel).filter(|u| here(*u));
+        if own.is_none() && net::pinned(m, &r.table, r.id)? {
+            // a pinned one stays where it was when the plan moves it: its number still tells
+            by_hand.push(*rel);
+            continue;
+        }
         other |= own.is_none();
         let room = own.or_else(|| planned.values().find(|u| here(*u))).and_then(|u| u.room.clone());
         out.insert(*rel, Unit { kind, floor, room, at });
