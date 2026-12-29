@@ -88,6 +88,12 @@ impl<'a> Button<'a> {
         Self::of(widgets::Button::danger(label), label, false)
     }
 
+    /// Takes the numbers beside it: a press waits while a field there refused its text.
+    pub fn waits(mut self) -> Self {
+        self.inner = self.inner.waits();
+        self
+    }
+
     pub fn small(mut self) -> Self {
         self.inner = self.inner.small();
         self

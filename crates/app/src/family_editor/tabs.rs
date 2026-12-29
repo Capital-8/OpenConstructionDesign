@@ -563,7 +563,7 @@ fn csv_preview(
             widgets::scroll_hint::scroll_fade(ui, th, &out);
         }
         ui.horizontal(|ui| {
-            if Button::primary(&cat.t("fe.csv.apply")).show(ui, th).clicked() {
+            if Button::primary(&cat.t("fe.csv.apply")).at_once().show(ui, th).clicked() {
                 act = Some(true);
             }
             if btn(ui, th, &cat.t("fe.csv.cancel")).clicked() {
