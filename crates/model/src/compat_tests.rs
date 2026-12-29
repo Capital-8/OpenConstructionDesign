@@ -196,17 +196,21 @@ fn a_2_1_4_project_keeps_what_was_set_in_a_field_without_room() {
     near("sloping beam", now[1], 0.06 * (len - (0.2 - 0.15 * up * sin60) / (along * sin60)));
     near("beam set off", now[2], 0.06 * (4.0 - (0.2 - 0.1 * 0.5) / sin60));
     // what the warning promises: a wider field brings all of it back
-    for (id, hand_segments) in [(m.curtain_walls().unwrap()[0], 3), (m.curtain_walls().unwrap()[1], 1)] {
+    // the mullion set by hand is a whole line of 3 m in the first wall, in the second only its lowest row
+    let walls = m.curtain_walls().unwrap();
+    for (id, typed) in [(walls[0], true), (walls[1], false)] {
         let mut s = m.curtain_wall(id).unwrap();
         s.b.0 = 6.5;
         m.set_curtain_wall(id, &s).unwrap();
         let q = m.curtain_quantities(id).unwrap();
         assert_eq!((q.doors, q.panels), (2, 15));
         let l = m.curtain_layout(id).unwrap();
-        let bars = l.layout.bars.iter().filter(|b| b.vertical && b.line == 4 && b.section == hand);
-        assert_eq!(bars.count(), hand_segments);
+        let set: Vec<f64> =
+            l.layout.bars.iter().filter(|b| b.vertical && b.line == 4 && b.section == hand).map(|b| b.length()).collect();
+        assert_eq!(set.len(), 1);
+        assert_eq!((set[0] - 3.0).abs() < 1e-9, typed, "{set:?}");
         let plates = l.panels.iter().filter(|p| p.kind == PanelKind::Solid && p.name == "Plate").count();
-        assert_eq!(plates, usize::from(hand_segments == 3));
+        assert_eq!(plates, usize::from(typed));
     }
     assert!(m.cut_warnings().unwrap().iter().all(|w| PanelWithoutRoom::parse(&w.message).is_none()));
     m.assert_integrity();
