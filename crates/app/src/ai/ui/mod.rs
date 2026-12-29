@@ -3357,6 +3357,51 @@ fn act(a: &mut EditorApp, action: Action) {
     });
 }
 
+/// Catalog key of why the assistant command `id` has nothing to do now.
+pub(crate) fn idle_why(a: &EditorApp, id: &str) -> Option<&'static str> {
+    let f = Facts::read();
+    let empty = |yes: bool, key: &'static str| yes.then_some(key);
+    match id {
+        "ai.apply" => empty(f.plan.is_none_or(|p| p.items.is_empty()), "ai.err.empty"),
+        "ai.next_change" | "ai.show_draft" | "ai.reject" => empty(f.plan.is_none(), "off_why.empty"),
+        "ai.cancel" => with(|st| {
+            let live = stream_status::stream_status(&st.stream, web_time::Instant::now()).live();
+            empty(!f.busy && !live && st.pending.is_none(), "off_why.empty")
+        }),
+        "ai.receipt_undo" => with(|st| {
+            st.init(a);
+            empty(receipt::latest(&st.log).is_none(), "off_why.no_undo")
+        }),
+        "ai.mcp_confirm" => {
+            let now = crate::ai::session::live_policy(&a.ed);
+            empty(now == ddc_ai::mcp::McpPolicy::Confirm, "off_why.done")
+        }
+        "ai.consent.grant" => with(|st| {
+            st.init(a);
+            let Some(p) = st.active() else { return Some("ai.state.no_profile") };
+            if connect::is_local(p) {
+                return Some("off_why.done");
+            }
+            let Ok(host) = ddc_ai::consent_key(&p.base_url) else { return Some("ai.state.no_profile") };
+            let given = connect::policy_flag(&a.ed.model, &logic::consent_policy(&host), false);
+            empty(given && st.consent.as_deref() != Some(host.as_str()), "off_why.done")
+        }),
+        _ => None,
+    }
+}
+
+/// The quick panel (docked or as a card) is on screen, not an AI tab.
+pub(crate) fn quick_panel_shown() -> bool {
+    with(|st| st.docked())
+}
+
+/// Brings the quick panel on screen, out of an AI tab too.
+pub(crate) fn show_quick_panel(a: &mut EditorApp) {
+    if !leave_for_panel(a) {
+        open_panel(a);
+    }
+}
+
 /// The waiting draft's card is drawn, at the revision an Apply would write.
 pub fn card_on_screen() -> bool {
     let rev = Facts::read().plan_rev;

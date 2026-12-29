@@ -380,6 +380,11 @@ fn offer_again(app: &mut EditorApp, file: &Path) {
         .push_cmd(Level::Warning, text, action, "file.import_again");
 }
 
+/// No model file changed since its project was made: `file.import_again` has nothing to build.
+pub(crate) fn nothing_changed(app: &EditorApp) -> bool {
+    app.open.changed.is_none()
+}
+
 /// Command `file.import_again`: build from the changed file, skipping the project lookup.
 pub fn h_import_again(app: &mut EditorApp) {
     if let Some(p) = app.open.changed.take() {
@@ -496,6 +501,8 @@ pub fn pick(app: &mut EditorApp, door: Door) {
             app.run("mgr.import_cad");
             app.chrome.start.open = false;
             app.welcome_closed = true;
+        } else {
+            crate::file_pick::note_os_ask();
         }
         return;
     }

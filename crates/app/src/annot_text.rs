@@ -1471,7 +1471,7 @@ pub fn view_input(
             used = dispatch(ed, Event::Click(to_w(p)), vw);
         }
     }
-    if !ui.ctx().wants_keyboard_input() {
+    if !crate::shell::pane_focus::keys_taken(ui.ctx()) {
         let pressed = |k: egui::Key| ui.input(|i| i.key_pressed(k));
         for (key, ev) in [
             (egui::Key::Escape, Key::Escape),
