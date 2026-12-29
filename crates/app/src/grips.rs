@@ -554,13 +554,15 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             let o = pv(s.origin);
             out.push(g(Role::Move, o));
             out.push(g(Role::Rotate, o - polar(s.angle, ARM)));
-            let run = l.tread * (l.risers.saturating_sub(1)) as f64;
-            out.push(g(Role::Run, o + polar(s.angle, run)));
             let u = polar(s.angle, 1.0);
-            out.push(g(
-                Role::Width,
-                o + right(u) * (s.width / 2.0) + u * (l.tread / 2.0),
-            ));
+            // a spiral has no flight: its size is radius, core and turn
+            if let Some(f) = l.flights.first() {
+                out.push(g(Role::Run, o + u * (l.tread * f.treads() as f64)));
+                out.push(g(
+                    Role::Width,
+                    o + right(u) * (s.width / 2.0) + u * (l.tread / 2.0),
+                ));
+            }
             if let Some((depth, k1, t)) = landing_of(m, id, &s)? {
                 let l1 = t * (k1 - 1) as f64;
                 out.push(g(Role::Landing, o + u * (l1 + depth / 2.0)));
@@ -570,6 +572,8 @@ pub fn grips_in(m: &Model, kind: Kind, id: i64, view: &str) -> Result<Vec<Grip>,
             }
         }
         Kind::Railing => match railing_host(m, id)? {
+            // no width to drag on a spiral
+            Some((st, _)) if matches!(m.stair(st)?.shape, StairShape::Spiral { .. }) => {}
             Some((st, side)) => {
                 let (at, _) = railing_edge(m, st, side)?;
                 out.push(g(Role::Width, at));
@@ -1007,7 +1011,7 @@ fn compute_raw(m: &Model, g: &Grip, to: V2) -> Result<Change, Error> {
                 }
                 Role::Run => {
                     let l = m.stair_layout(id)?;
-                    let n = l.risers.saturating_sub(1).max(1) as f64;
+                    let n = l.flights.first().map_or(1, |f| f.treads()).max(1) as f64;
                     let run = (to - o).dot(polar(s.angle, 1.0));
                     if run <= 1e-3 {
                         return Err(Error::Invalid("stair run must be > 0".into()));
