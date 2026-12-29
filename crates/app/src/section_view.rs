@@ -43,6 +43,8 @@ pub struct SectionView {
     pub level_tool: bool,
     /// Section the tool is enabled in; it turns off in any other view.
     pub level_tool_at: Option<i64>,
+    /// Elevation being typed for the new level.
+    pub level_text: String,
     /// What an empty card asks of the shell this frame; the shell takes it.
     pub act: Option<crate::section_hud::SvAct>,
     /// Rebuild of the drawing on a worker; the stale drawing shows meanwhile.
@@ -518,6 +520,8 @@ impl SectionView {
             if self.edit.dragging() {
                 self.edit.cancel();
             } else if self.frame.take().is_some() {
+            } else if self.level_tool && !self.level_text.is_empty() {
+                self.level_text.clear();
             } else if self.level_tool {
                 self.level_tool = false;
             } else if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
@@ -546,6 +550,26 @@ impl SectionView {
             }
         }
         let level_tool = self.level_tool && self.plan_level.is_none();
+        if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            for e in ui.input(|i| i.events.clone()) {
+                match e {
+                    egui::Event::Text(s) => {
+                        for c in s.chars() {
+                            if crate::units::typed_char(&self.level_text, c) {
+                                self.level_text.push(c);
+                            }
+                        }
+                    }
+                    egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
+                        self.level_text.pop();
+                    }
+                    egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } if !self.level_text.is_empty() => {
+                        crate::tools::level_place_typed(ed, &mut self.level_text);
+                    }
+                    _ => {}
+                }
+            }
+        }
         let plan_level = self.plan_level;
         let (cx, cy, s) = (self.center.x, self.center.y, self.scale);
         let to_s = move |p: (f64, f64)| {
@@ -1217,13 +1241,23 @@ impl SectionView {
             crate::section_hud::paint(&painter, h, fit_hot, t);
         }
         if level_tool {
-            crate::tools::level_overlay(&painter, rect, t, ed, hover.map(|h| (h, to_w(h).y)));
+            let typed = crate::tools::level_typed(ed, &self.level_text);
+            // a typed elevation is drawn where the level will be, not under the pointer
+            let at = match typed {
+                Some(Ok(z)) => Some((to_s((cx, z)), z)),
+                _ => hover.map(|h| (h, to_w(h).y)),
+            };
+            crate::tools::level_overlay(&painter, rect, t, ed, at, &self.level_text);
             if let Some(q) = resp
                 .clicked()
                 .then(|| resp.interact_pointer_pos())
                 .flatten()
             {
-                crate::tools::level_place(ed, to_w(q).y);
+                if self.level_text.is_empty() {
+                    crate::tools::level_place(ed, to_w(q).y);
+                } else {
+                    crate::tools::level_place_typed(ed, &mut self.level_text);
+                }
             }
         }
         if let (true, Some(mode)) = (measuring, ms.as_ref().map(|m| m.mode)) {
@@ -1942,6 +1976,37 @@ mod tests {
         // the next click takes what is in front again
         left(&mut v, &mut ed, id, &ctx, none, p, p);
         assert_eq!(ed.selection, vec![a]);
+    }
+
+    /// A level at a typed elevation: exactly there, Esc takes the text back before the tool,
+    /// a refused text stays.
+    #[test]
+    fn a_level_goes_to_the_typed_elevation() {
+        let (mut ed, mut v, ctx, id, _) = two_cut_walls();
+        v.level_tool = true;
+        let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let put = |v: &mut SectionView, ed: &mut Editor, s: &str| {
+            for c in s.chars() {
+                frame(v, ed, id, &ctx, vec![egui::Event::Text(c.into())]);
+            }
+        };
+        let n = ed.levels().len();
+        let top = |ed: &Editor| ed.levels().iter().map(|l| l.2).fold(f64::NEG_INFINITY, f64::max);
+        for (k, (s, want)) in [("4517", 4.517), ("5123mm", 5.123), ("20' 6\"", 20.5 * 0.3048)].into_iter().enumerate() {
+            put(&mut v, &mut ed, s);
+            assert_eq!(v.level_text, s);
+            frame(&mut v, &mut ed, id, &ctx, vec![key(egui::Key::Enter)]);
+            assert_eq!(ed.levels().len(), n + k + 1, "{s}: {:?}", ed.status);
+            assert!((top(&ed) - want).abs() < 1e-9, "{s}: {}", top(&ed));
+            assert!(v.level_tool && v.level_text.is_empty(), "ready for the next level");
+        }
+        put(&mut v, &mut ed, "12qq");
+        frame(&mut v, &mut ed, id, &ctx, vec![key(egui::Key::Enter)]);
+        assert_eq!((ed.levels().len(), v.level_text.as_str()), (n + 3, "12qq"));
+        frame(&mut v, &mut ed, id, &ctx, vec![key(egui::Key::Escape)]);
+        assert!(v.level_tool && v.level_text.is_empty());
+        frame(&mut v, &mut ed, id, &ctx, vec![key(egui::Key::Escape)]);
+        assert!(!v.level_tool);
     }
 
     /// The old scheme pans on the left drag and knows no frame.

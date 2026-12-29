@@ -673,3 +673,29 @@ fn the_letters_of_a_value_start_no_command() {
         assert!(app.ed.mass.is_some() && !id.contains("arch.wall"), "typed {typed:?}: {id}");
     }
 }
+
+/// The same for a distance typed in Move, and for the elevation of a level in a section.
+#[test]
+fn the_letters_of_a_move_or_a_level_start_no_command() {
+    let mut app = crate::shell::EditorApp::new(editor(&[((0.0, 0.0), (5.0, 0.0))]), None, "test".into());
+    app.ed.selection = vec![crate::editor::Sel::Wall(app.ed.walls[0].id)];
+    assert!(app.run("mod.move"));
+    click(&mut app.ed, 0.0, 0.0);
+    hover(&mut app.ed, 0.0, 2.0);
+    text(&mut app.ed, "300");
+    press(&mut app, false);
+    assert!(crate::interact::sessions::modify::running(&app.ed), "the move goes on");
+    text(&mut app.ed, "cm");
+    enter(&mut app.ed);
+    assert!((app.ed.walls[0].a.y - 3.0).abs() < 1e-9, "{:?} {:?}", app.ed.walls[0].a, app.ed.status);
+
+    app.ed.set_mode(Mode::Select);
+    app.section = Some(7);
+    assert!(app.run("arch.level"));
+    app.sview.level_text = "300".into();
+    press(&mut app, false);
+    assert!(app.sview.level_tool && app.ed.wall_mode() == Mode::Select, "the level tool goes on");
+    app.sview.level_text.clear();
+    press(&mut app, true);
+    assert!(app.sview.level_tool && app.ed.wall_mode() == Mode::Select, "also in one frame");
+}

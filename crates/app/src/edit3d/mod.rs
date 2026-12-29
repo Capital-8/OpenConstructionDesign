@@ -599,7 +599,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let dragging = e.drag.is_some() || e.body.is_some();
     // the value as it will read after this frame's keys: `300cm` may come in one frame
     // (a plan tool used in 3D keeps its text in the editor)
-    let hosted = (live || e.plan_tool.is_some()).then(|| a.ed.typed_text().map(|t| t.0.to_owned())).flatten();
+    let hosted = (live || e.plan_tool.is_some()).then(|| a.ed.value_text().map(str::to_owned)).flatten();
     let mut buf = e.typing.clone().or(hosted).unwrap_or_default();
     let mut number = !buf.trim().is_empty();
     ctx.input_mut(|i| {
