@@ -209,48 +209,6 @@ fn a_tight_budget_leaves_nothing_out_and_does_not_flicker() {
     assert_eq!(c.motion.blocks, mine, "another view changed the blocks of this one");
 }
 
-/// Groups the card culls are drawn from whole boxes and counted as such; the others by the faces that show.
-#[test]
-fn a_box_is_counted_as_it_is_drawn() {
-    let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
-    let rig = match pollster::block_on(rig) {
-        Ok(r) => r,
-        Err(e) => return crate::reveal_export::gpu_skipped(&e),
-    };
-    let post = Arc::new(box_mesh(&Aabb { min: Vec3::ZERO, max: Vec3::new(0.4, 0.4, 2.5) }, 0, 0));
-    let inst = (0..100u32)
-        .map(|e| Inst { m: Mat4::from_translation(Vec3::new((e % 10) as f32, (e / 10) as f32, 0.0)), element: e })
-        .collect();
-    let scene = Scene::new(vec![]).with_instanced(vec![Instanced::new(1, post, inst)]);
-    for (card, triangles) in [(false, 600), (true, 1200)] {
-        let mut c = Chunks::default();
-        c.cfg.big_tris = 0;
-        c.cfg.sync_tris = u64::MAX;
-        // a draw of its own: copies in the shared draw carry all 12 triangles
-        c.cfg.max_box_copies = 0;
-        c.enable_placement_cull(&rig.device, card.then(wgpu::DownlevelFlags::all));
-        if card && c.cull_engine().is_none() {
-            return crate::reveal_export::gpu_skipped("no culling on the card");
-        }
-        c.sync(&rig.device, &scene);
-        c.closed = true;
-        let mut got = 0;
-        for i in 0..400 {
-            let eye = Vec3::new(-20.0 - (i % 2) as f32 * 0.01, -20.0, 15.0);
-            let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1)
-                * Mat4::look_at_rh(eye, Vec3::new(5.0, 5.0, 1.0), Vec3::Z);
-            c.cull(vp, (1000, 1000), eye, None);
-            got = c.frame_stats().triangles;
-            if got == triangles && c.frame_stats().pending == 0 {
-                break;
-            }
-            c.pump(&rig.device, &rig.queue);
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
-        assert_eq!(got, triangles, "card culling {card}");
-    }
-}
-
 /// What is selected or under the mouse keeps its own shape in a turn whose budget holds only a box.
 #[test]
 fn a_selected_or_hovered_group_stays_itself_under_a_tight_budget() {

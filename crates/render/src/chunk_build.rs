@@ -174,9 +174,7 @@ pub(crate) fn build_proto(
     }
     set_cat(&mut v, cat);
     set_cat(&mut l, cat);
-    let mut tri = pack_tris(&v, deq, false, last);
-    tri.corners = crate::box_faces::BoxFaces::of(&v);
-    (tri, pack_edges(&l, deq, &v).with_short(&l))
+    (pack_tris(&v, deq, false, last), pack_edges(&l, deq, &v).with_short(&l))
 }
 
 pub(crate) struct ProtoJob {
