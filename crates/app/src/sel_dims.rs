@@ -57,7 +57,7 @@ pub(crate) fn set_typing(v: Option<(usize, String)>) {
 
 /// Dimensions for the current selection: exactly one straight wall, no grip in use.
 pub fn for_selection(ed: &Editor) -> Vec<SelDim> {
-    if ed.grip.active.is_some() || ed.grip.last.is_some() {
+    if ed.grip.active.is_some() || crate::grips::last_here(ed) {
         return vec![];
     }
     match ed.selection.as_slice() {
@@ -89,7 +89,7 @@ const GAP_OFF: f64 = 0.35;
 
 /// Dimensions of exactly one selected door, window or void in a straight wall.
 pub fn for_opening_selection(ed: &Editor) -> Vec<GapDim> {
-    if ed.grip.active.is_some() || ed.grip.last.is_some() || ed.drag.is_some() {
+    if ed.grip.active.is_some() || crate::grips::last_here(ed) || ed.drag.is_some() {
         return vec![];
     }
     match ed.selection.as_slice() {
@@ -261,7 +261,7 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
         Event::Char(c) if typing().is_some() => {
             TYPING.with(|t| {
                 if let Some((_, s)) = t.borrow_mut().as_mut() {
-                    if s.len() < 32 && (c.is_ascii_alphanumeric() || ".,-+'\"/ ".contains(*c)) {
+                    if crate::units::typed_char(s, *c) {
                         s.push(*c);
                     }
                 }
@@ -282,7 +282,7 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
         }
         Event::Key(Key::Enter) if typing().is_some() => {
             let (k, s) = typing().expect("typing");
-            match crate::units::parse_signed_len(&s, ed.tool.units) {
+            match crate::units::parse_typed_signed(&s, ed.tool.units, ed.tool.mark) {
                 Ok(v) => {
                     set_typing(None);
                     if matches!(ed.selection.as_slice(), [Sel::Opening(_)]) {

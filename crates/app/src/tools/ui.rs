@@ -192,7 +192,11 @@ pub fn paint(
     let c = pal(t);
     crate::interact::sessions::model_tool::with(ed, |ed, a| {
         if a.seen || !a.pts.is_empty() {
+            // the preview goes where the typed value would place the point
+            let to = super::shown(ed, a);
+            let cur = std::mem::replace(&mut a.cur, to);
             preview(p, ed, a, &c, to_s);
+            a.cur = cur;
             temp_dims(ui, p, ed, a, &c, to_s);
         }
     });
