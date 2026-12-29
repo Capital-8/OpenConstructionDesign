@@ -93,6 +93,14 @@ pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
     // the points where ends lie; each end with its pen and the direction its line leaves in
     let mut points: Vec<(Pt, Vec<Leaving>)> = vec![];
     let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    // a doubled point would leave its end without a direction
+    for (_, m) in &mut marks[first..] {
+        if let Mark::Line { pts, closed: false, layer: super::CUT, .. } = m {
+            if pts.iter().any(|p| !near(*p, pts[0])) {
+                pts.dedup_by(|b, a| near(*a, *b));
+            }
+        }
+    }
     for (i, (_, m)) in marks.iter().enumerate().skip(first) {
         let Mark::Line { pts, closed: false, weight, rgb, layer } = m else { continue };
         let n = pts.len();
@@ -377,6 +385,18 @@ mod tests {
         assert_eq!(bends(&[0.0, 30.0, 60.0, 100.0]), (3, vec![100]), "the outer two make the corner");
         assert_eq!(bends(&[300.0, 0.0, 40.0]), (2, vec![100]), "three on one side");
         assert_eq!(bends(&[0.0, 120.0, 240.0]), (3, vec![]), "three all round cover the point");
+    }
+
+    #[test]
+    fn a_doubled_point_does_not_turn_the_corner() {
+        // the corner is between the rays of 100 and 300 degrees; the doubled start is on that of 100
+        let ray = |a: f64| [9.0 * a.to_radians().cos(), 9.0 * a.to_radians().sin()];
+        let mut m = vec![cut(&[[0.0, 0.0], ray(40.0)], 0.5), cut(&[[0.0, 0.0], [0.0, 0.0], ray(100.0)], 0.5), cut(&[[0.0, 0.0], ray(300.0)], 0.5)];
+        stitch(&mut m, 0);
+        assert_eq!(shapes(&m), [(2, false), (3, false)], "{m:?}");
+        let Mark::Line { pts, .. } = &m[1].1 else { panic!() };
+        let ends = [pts[0], pts[2]];
+        assert!(ends.contains(&ray(100.0)) && ends.contains(&ray(300.0)), "{pts:?}");
     }
 
     #[test]
