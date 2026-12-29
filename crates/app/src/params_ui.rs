@@ -904,6 +904,10 @@ pub(crate) fn shown(
             (false, _) => crate::tr_str(ru, "sketch_edit.no").into(),
         },
         Some(PVal::Num(x)) if t == ParamType::Length => crate::units::edit_length(*x, u),
+        Some(PVal::Num(x)) if crate::schedule::extra::per_si(t, u) != 1.0 => {
+            let v = x * crate::schedule::extra::per_si(t, u);
+            crate::units::field_text(PVal::Num(v).text())
+        }
         // the field reads a point as a thousands group in some languages
         Some(p @ PVal::Num(_)) => crate::units::field_text(p.text()),
         Some(p) => p.text(),
