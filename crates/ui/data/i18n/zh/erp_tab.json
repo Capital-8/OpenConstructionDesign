@@ -108,5 +108,6 @@
  "erp_revs.time.by_hand": "{name}：在 ERP 中手动设置；工作日：{days}",
  "erp_revs.buy.names": "招标包",
  "erp_revs.buy.issued_one": "{name}：已发出",
- "erp_revs.buy.new": "新招标包：{n}"
+ "erp_revs.buy.new": "新招标包：{n}",
+ "erp_el.pick_one": "只选择一个构件以查看其工作项和价格"
 }

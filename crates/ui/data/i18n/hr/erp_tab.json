@@ -112,5 +112,6 @@
  "erp_revs.time.by_hand": "{name}: ručno postavljeno u ERP-u; radni dani: {days}",
  "erp_revs.buy.names": "Natječajni paketi",
  "erp_revs.buy.issued_one": "{name}: već izdano",
- "erp_revs.buy.new": "Novi natječajni paketi: {n}"
+ "erp_revs.buy.new": "Novi natječajni paketi: {n}",
+ "erp_el.pick_one": "Odaberite jedan element da vidite njegove radove i cijene"
 }
