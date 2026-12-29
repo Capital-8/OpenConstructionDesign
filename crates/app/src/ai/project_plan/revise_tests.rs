@@ -605,6 +605,49 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
     assert_eq!(shafts(&[9, 10]), shafts(&[10]));
 }
 
+/// A theatre more on one storey of a hospital wing adds air boxes there: a box of another storey
+/// or room does not become one of them, and a person's note on one is not on another.
+#[test]
+fn a_note_on_an_air_box_stays_on_its_storey_when_another_storey_gets_a_room_more() {
+    let mut ed = editor();
+    let level = ed.level;
+    let theatre = json!({"name": "Operating theatre", "kind": "technical", "area": 48, "tags": ["operating"]});
+    let set = |ed: &mut Editor, input: serde_json::Value| -> Vec<(i64, String)> {
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
+            cx.skips.iter().map(|s| (s.id, s.why.clone())).collect()
+        })
+    };
+    let boxes = |ed: &Editor| -> BTreeMap<i64, i64> {
+        let sql = "SELECT c.id, c.level FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.name LIKE 'VAV %'";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    set(&mut ed, json!({"typology": "hospital_wing", "floors": 4}));
+    let was = boxes(&ed);
+    let storeys: BTreeSet<i64> = was.values().copied().collect();
+    assert!(storeys.len() > 1, "boxes on one storey alone prove nothing");
+    for id in was.keys() {
+        let text = Value::Text(format!("box {id}"));
+        ed.model.set_prop("comp", *id, "Note", Some((text, ""))).unwrap();
+    }
+    let named = set(&mut ed, json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"2": [theatre]}}));
+    let now = boxes(&ed);
+    let mut stay = BTreeSet::new();
+    for (id, at) in &was {
+        match now.get(id) {
+            Some(level) => {
+                assert_eq!(level, at, "box {id} is a box of another storey now");
+                assert_eq!(ed.model.props("comp", *id).unwrap().iter().filter(|p| format!("{p:?}").contains(&format!("box {id}"))).count(), 1);
+                stay.insert(*at);
+            }
+            None => assert!(named.iter().any(|n| n.0 == *id && n.1.contains(&format!("box {id}"))), "box {id} went unnamed"),
+        }
+    }
+    assert!(stay.len() > 1, "boxes stay on their storeys: {stay:?}");
+}
+
 /// Higher storeys give every cable another way: a circuit stays the same circuit, one whose values
 /// a person changed keeps them, a load given to a device by hand stays with the device.
 #[test]
@@ -1121,7 +1164,7 @@ fn a_door_that_goes_leaves_the_notes_of_the_others_on_their_doors() {
     let stored = Stored { recs, ..Stored::default() };
     let revise = |ed: &mut Editor, doors: &[f64]| {
         let (new, keys) = plan(doors);
-        let got = by_key(&ed.model, &stored, (&plan(&was).1, &keys), &plan(&was).0, &new).unwrap();
+        let got = by_key(&ed.model, &stored, (&plan(&was).1, &keys), &plan(&was).0, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
         let row = |i: usize| got.recs.get(&(slots::OPENINGS + i as u32)).map(|r| r.id);
         let rows: Vec<Option<i64>> = (0..doors.len()).map(row).collect();
         let said = compiling(ed, |cx| {
@@ -1176,7 +1219,7 @@ fn a_deleted_one_takes_no_slot_of_its_neighbours(ed: &mut Editor, mut recs: Recs
         (vec![7.0, 10.0], vec![Some(ids[2]), Some(ids[3])]),
     ] {
         let (new, keys) = plan(&at);
-        let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+        let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
         let rows: Vec<Option<i64>> = (0..at.len() as u32).map(|i| got.recs.get(&(first + i)).map(|r| r.id)).collect();
         assert_eq!(rows, want, "{kind} at {at:?}");
         assert!(got.moved.is_empty(), "{:?}", got.moved);
@@ -1247,7 +1290,7 @@ fn a_door_with_a_changed_leaf_goes_to_no_other_door_of_a_re_laid_wall() {
     let (old, had) = plan(w, "s1/a", d, "s1/r/door-1", 0.0);
     let (new, keys) = plan(new_w, "s1/b", new_d, "s1/r/door-2", 3.0);
     let stored = Stored { recs, ..Stored::default() };
-    let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+    let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
     assert_eq!(got.recs.get(&new_d).map(|r| r.id), None, "the new door is another one");
     let asked: BTreeSet<u32> = keys.keys().copied().collect();
     let (_, skips) = step(&mut ed, &got.recs, |cx, sy| delete_gone(cx, &mut vec![], sy, &asked).map(drop));
