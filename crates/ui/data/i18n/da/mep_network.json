@@ -12,7 +12,7 @@
  "tool.disconnect": "Frakobl",
  "tool.route": "Automatisk rute",
  "hint.conduit.first": "Kabelrør: første punkt på ruten · Esc for at annullere",
- "hint.conduit.next": "Kabelrør: næste punkt · Enter eller klik på et netværk for at afslutte · Esc for at annullere",
+ "hint.conduit.next": "Kabelrør: næste punkt · Enter eller klik på et netværk for at afslutte · Esc — fjern sidste punkt; uden punkter — annullér",
  "hint.terminal.place": "Luftdyse: vælg placeringen · Mellemrum for at dreje · Esc for at afslutte",
  "hint.fixture.place": "Sanitetsinstallation: vælg placeringen · Mellemrum for at dreje · Esc for at afslutte",
  "hint.light.place": "Lys: vælg placeringen · Esc for at afslutte",

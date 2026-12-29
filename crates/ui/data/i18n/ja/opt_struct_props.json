@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "布基礎: 壁をクリック (ホスト解除時は最初の点) · Esc — キャンセル",
  "hint.strip_footing.end": "布基礎: 終点を指定 · Esc — キャンセル",
  "hint.raft.first": "べた基礎スラブ: 輪郭の最初の点を指定 · Esc — キャンセル",
- "hint.raft.next": "べた基礎スラブ: 次の点 · Enter — 完了 · Esc — キャンセル",
+ "hint.raft.next": "べた基礎スラブ: 次の点 · Enter — 完了 · Esc — 最後の点を削除、点がなければキャンセル",
  "hint.brace.first": "ブレース: 始点を指定 (柱や梁にスナップ) · Esc — キャンセル",
  "hint.brace.end": "ブレース: 終点を指定 · Esc — キャンセル",
  "hint.truss.first": "トラス: 下弦材の始点を指定 · Esc — キャンセル",

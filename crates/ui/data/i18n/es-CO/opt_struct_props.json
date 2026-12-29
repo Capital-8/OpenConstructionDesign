@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Zapata corrida: clic en un muro (o en el primer punto con Elegir soporte desactivado) · Esc: cancelar",
  "hint.strip_footing.end": "Zapata corrida: elija el punto final · Esc: cancelar",
  "hint.raft.first": "Losa de cimentación: elija el primer punto del perímetro · Esc: cancelar",
- "hint.raft.next": "Losa de cimentación: siguiente punto · Intro: terminar · Esc: cancelar",
+ "hint.raft.next": "Losa de cimentación: siguiente punto · Intro: terminar · Esc — quitar el último punto; sin puntos, cancelar",
  "hint.brace.first": "Riostra: elija el punto inicial (se ajusta a un pilar o viga) · Esc: cancelar",
  "hint.brace.end": "Riostra: elija el punto final · Esc: cancelar",
  "hint.truss.first": "Cercha: elija el inicio de la cuerda inferior · Esc: cancelar",

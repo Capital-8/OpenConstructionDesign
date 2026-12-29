@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "条形基础：单击墙体（关闭“拾取宿主”时单击第一个点）· Esc — 取消",
  "hint.strip_footing.end": "条形基础：拾取终点 · Esc — 取消",
  "hint.raft.first": "筏板基础：拾取第一个轮廓点 · Esc — 取消",
- "hint.raft.next": "筏板基础：下一个点 · Enter — 完成 · Esc — 取消",
+ "hint.raft.next": "筏板基础：下一个点 · Enter — 完成 · Esc — 无点时取消，有点时删除最后一点",
  "hint.brace.first": "支撑：拾取起点（捕捉到柱/梁）· Esc — 取消",
  "hint.brace.end": "支撑：拾取终点 · Esc — 取消",
  "hint.truss.first": "桁架：拾取下弦杆起点 · Esc — 取消",

@@ -12,7 +12,7 @@
  "tool.disconnect": "Rozłącz",
  "tool.route": "Auto trasa",
  "hint.conduit.first": "Rura: pierwszy punkt trasy · Esc anuluje",
- "hint.conduit.next": "Rura: następny punkt · Enter lub kliknij sieć, aby zakończyć · Esc anuluje",
+ "hint.conduit.next": "Rura: następny punkt · Enter lub kliknij sieć, aby zakończyć · Esc — usuń ostatni punkt, bez punktów — anuluj",
  "hint.terminal.place": "Nawiewnik/wywiewnik: wskaż miejsce · Spacja obraca · Esc wychodzi",
  "hint.fixture.place": "Armatura sanitarna: wskaż miejsce · Spacja obraca · Esc wychodzi",
  "hint.light.place": "Oświetlenie: wskaż miejsce · Esc wychodzi",

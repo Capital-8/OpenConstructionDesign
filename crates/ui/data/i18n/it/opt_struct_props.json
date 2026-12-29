@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Trave di fondazione: clic su un muro (o sul primo punto con Scegli ospite disattivato) · Esc — annulla",
  "hint.strip_footing.end": "Trave di fondazione: punto finale · Esc — annulla",
  "hint.raft.first": "Platea: primo punto del perimetro · Esc — annulla",
- "hint.raft.next": "Platea: punto successivo · Invio — termina · Esc — annulla",
+ "hint.raft.next": "Platea: punto successivo · Invio — termina · Esc — rimuovi l'ultimo punto; senza punti — annulla",
  "hint.brace.first": "Controvento: punto iniziale (si aggancia a pilastro o trave) · Esc — annulla",
  "hint.brace.end": "Controvento: punto finale · Esc — annulla",
  "hint.truss.first": "Capriata: punto iniziale del corrente inferiore · Esc — annulla",
