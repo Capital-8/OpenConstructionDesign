@@ -1458,6 +1458,11 @@ pub fn kv_text(
     r
 }
 
+/// An end of a length field's range, with its unit.
+fn end_text(v: f64, u: Units) -> String {
+    format!("{} {}", edit_length(v, u), crate::units::unit_label(u))
+}
+
 /// Length field: type + Enter, ▴/▾ steppers (10 mm, Shift ×10) or drag the label to scrub
 /// (1 mm per point). Returns the new value in metres when a change is committed.
 pub fn kv_length(ui: &mut egui::Ui, k: &str, buf: &mut String, u: Units, tip: &str) -> Option<f64> {
@@ -1499,6 +1504,7 @@ pub fn kv_length_hint(
                 .labelled_by(label_id, k)
                 .right_aligned()
                 .stepper(true)
+                .ends(ddc_ui::widgets::field::Ends::of(cur.unwrap_or(f64::NAN), 0.0, f64::INFINITY, |v| end_text(v, u)))
                 .error(bad)
                 .hint(hint)
                 .width(VAL_W)
@@ -1643,6 +1649,7 @@ fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64,
         .error_text(&reason)
         .right_aligned()
         .stepper(true)
+        .ends(ddc_ui::widgets::field::Ends::of(*v, lo, hi, |v| end_text(v, u)))
         .width(w)
         .show(ui, th);
     let mut done = false;

@@ -31,6 +31,8 @@ pub struct SectionView {
     pub scale: f64,
     /// View the scale was fitted for.
     fitted: Option<i64>,
+    /// A person asked for the fit: a view that already fits says so.
+    fit_asked: bool,
     /// (level of a plan or none, view, editor revision, drawing).
     cache: Option<(Option<i64>, i64, u64, Drawing)>,
     /// Shows the plan of this level read-only (a view pane on a level that is not active).
@@ -333,6 +335,12 @@ impl SectionView {
         self.fitted = None;
     }
 
+    /// [`Self::refit`] on a person's press, for the view on screen.
+    pub(crate) fn ask_fit(&mut self) {
+        self.refit();
+        self.fit_asked = true;
+    }
+
     /// Every element section `id` draws, as a selection frame around all of it takes them.
     pub(crate) fn all(&mut self, ed: &Editor, id: i64) -> Vec<Sel> {
         let (lo, hi) = (v2(f64::MIN, f64::MIN), v2(f64::MAX, f64::MAX));
@@ -489,7 +497,11 @@ impl SectionView {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
         crate::shell::pane_focus::canvas_role(ui.ctx(), &resp);
         if self.fitted != Some(id) || self.scale <= 0.0 {
+            let was = (self.center, self.scale);
             self.fit(ed, id, rect.size());
+            if std::mem::take(&mut self.fit_asked) && was == (self.center, self.scale) {
+                ed.say(crate::status::Severity::Info, crate::tr("off_why.done", &[]));
+            }
         }
         // navigation: middle/left drag on empty space pans, wheel zooms to the cursor
         let s = self.scale;
@@ -605,7 +617,7 @@ impl SectionView {
             });
             fit_hot = r.hovered();
             if r.clicked() {
-                self.refit();
+                self.ask_fit();
                 ui.ctx().request_repaint();
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));

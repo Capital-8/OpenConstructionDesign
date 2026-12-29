@@ -488,6 +488,11 @@ impl Fps {
 // ---------------------------------------------------------------- commands
 
 fn h_messages(a: &mut EditorApp) {
+    // without a message the bar has no item the list could open on
+    if a.sh.toasts.history.is_empty() {
+        let none = a.sh.cat.t("messages.desc");
+        return a.ed.say(crate::status::Severity::Info, none);
+    }
     a.sbar.open_msgs = true;
 }
 

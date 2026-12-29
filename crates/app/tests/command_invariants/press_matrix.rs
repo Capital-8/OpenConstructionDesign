@@ -123,6 +123,8 @@ fn short(s: &egui::epaint::ClippedShape) -> String {
         egui::Shape::Text(t) => format!("text {:?}", t.galley.text().chars().take(30).collect::<String>()),
         egui::Shape::Rect(_) => "rect".into(),
         egui::Shape::Vec(v) => format!("group of {}", v.len()),
+        // a shape without a size is told by its content alone
+        other if !b.is_finite() => format!("{other:?}").chars().take(300).collect(),
         _ => "shape".into(),
     };
     format!("{text} {b:.1?} clip {:.1?}", s.clip_rect)
@@ -308,16 +310,25 @@ impl Rig {
     /// Windows whose size is another one after 60 frames with nobody at the program.
     fn grown(&mut self) -> Vec<String> {
         let was = self.sizes();
-        for _ in 0..60 {
+        let mut steps: BTreeMap<String, Vec<(usize, egui::Vec2)>> = BTreeMap::new();
+        let mut now = was.clone();
+        for k in 1..=60 {
             self.frame(0.05, vec![]);
+            let next = self.sizes();
+            for (n, s) in &next {
+                if now.get(n).is_some_and(|o| (*o - *s).abs().max_elem() > 0.5) {
+                    steps.entry(n.clone()).or_default().push((k, *s));
+                }
+            }
+            now = next;
         }
-        let now = self.sizes();
         // a window without a size would pass unseen; `<menu>` and `<modal>` are no windows
         let blind = self.windows.iter().filter(|w| !w.starts_with('<') && !was.contains_key(*w));
         let mut bad: Vec<String> = blind.map(|w| format!("the size of the window {w:?} is not known")).collect();
         let other = |(n, a): (&String, &egui::Vec2)| {
             let b = now.get(n).filter(|b| (**b - *a).abs().max_elem() > 0.5)?;
-            Some(format!("the window {n:?} goes from {a:?} to {b:?} by itself"))
+            let at = steps.get(n).map(|s| s.iter().take(6).map(|(k, s)| format!("{k}: {s:?}")).collect::<Vec<_>>().join(", "));
+            Some(format!("the window {n:?} goes from {a:?} to {b:?} by itself, by frame {}", at.unwrap_or_default()))
         };
         bad.extend(was.iter().filter_map(other));
         bad
@@ -884,6 +895,81 @@ fn a_waiting_tool_does_not_hold_what_moves_by_itself() {
                 r.frame(0.05, vec![]);
                 assert!(r.a.view.camera.yaw != was && r.next.as_secs_f64() < 0.1, "{tool}: the model keeps turning");
             }
+        }
+    });
+    h.join().unwrap();
+}
+
+/// A tool of the plan started behind another view brings the plan forward; a view opened over a
+/// running tool stays, and one Esc ends the tool there.
+#[test]
+fn a_tool_behind_a_view_comes_forward_and_esc_reaches_it() {
+    isolate();
+    let h = on_thread("press.behind".into(), || {
+        for (st, tool) in [
+            (St::Section, "mod.align"),
+            (St::Section, "ann.dim"),
+            (St::Sheet, "mod.move"),
+            (St::Sheet, "ann.measure_gap"),
+            (St::D3, "ann.tag"),
+            (St::D3, "mod.match_type"),
+        ] {
+            let mut r = Rig::at(st);
+            assert!(r.a.run(tool));
+            r.rest();
+            let what = format!("{tool} in {}", st.name());
+            assert_eq!(r.a.active_command(), Some(tool), "{what}");
+            let covered = r.a.view3d || r.a.section.is_some() || ddc_app::sheet_view::active().is_some();
+            assert!(!covered, "{what}: the plan is on screen");
+            r.esc();
+            assert_eq!(r.a.active_command(), None, "{what}: Esc ends it");
+        }
+        // the section measures by itself, 3D moves by itself: neither leaves
+        let mut r = Rig::at(St::Section);
+        assert!(r.a.run("ann.measure_gap"));
+        r.rest();
+        assert!(r.a.section.is_some(), "the section measures");
+        let mut r = Rig::at(St::D3);
+        assert!(r.a.run("mod.move"));
+        r.rest();
+        assert!(r.a.view3d, "3D moves");
+        let mut r = Rig::at(St::HalfWay);
+        assert!(r.a.run("view.section_here"));
+        r.rest();
+        assert_eq!((r.a.section.is_some(), r.a.active_command()), (true, Some("arch.wall")), "a look at the section keeps the wall");
+        r.esc();
+        assert_eq!((r.a.section.is_some(), r.a.active_command()), (true, None), "Esc ends the wall, the section stays");
+    });
+    h.join().unwrap();
+}
+
+/// Presses with nothing left to do say so: no message to list, a view that fits already.
+#[test]
+fn a_press_with_nothing_to_do_says_so() {
+    isolate();
+    let h = on_thread("press.nothing".into(), || {
+        let mut r = Rig::at(St::Project);
+        r.a.sh.toasts.history.clear();
+        assert!(r.a.run("app.messages"));
+        assert_eq!(r.a.ed.status, Some(r.a.sh.cat.t("messages.desc")));
+        let mut r = Rig::at(St::Section);
+        r.a.ed.status = None;
+        assert!(r.a.run("view.zoom_fit"));
+        r.rest();
+        assert_eq!(r.a.ed.status, Some(r.a.sh.cat.t("off_why.done")), "the section fits already");
+    });
+    h.join().unwrap();
+}
+
+/// The bar of a tool in a layout without a ribbon row takes its width at once.
+#[test]
+fn the_floating_tool_bar_does_not_creep() {
+    isolate();
+    let h = on_thread("press.bar".into(), || {
+        for set in ["ui.layout.set.2", "ui.layout.set.4"] {
+            let mut r = Rig::at(St::HalfWay);
+            assert!(r.a.run(set));
+            assert!(r.rest(), "{set}: {}", r.moving);
         }
     });
     h.join().unwrap();

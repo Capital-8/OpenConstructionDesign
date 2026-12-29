@@ -2460,6 +2460,8 @@ impl EditorApp {
             .fixed_pos(area.center_bottom() - egui::vec2(0.0, 16.0))
             .constrain_to(area)
             .show(ctx, |ui| {
+                // the area offers the width of the last frame: the bar would creep to its size
+                ui.set_max_width(area.width() - 2.0 * 16.0);
                 frame.show(ui, |ui| {
                     ui.set_min_height(28.0);
                     ui.horizontal_centered(|ui| self.tool_bar(ui, t, fire));

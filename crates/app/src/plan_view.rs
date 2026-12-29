@@ -591,6 +591,7 @@ impl PlanView {
                 egui::WidgetInfo::labeled(egui::WidgetType::Button, true, fit_txt.clone())
             });
             fit_hot = r.hovered();
+            let was = (self.center, self.scale);
             if r.clicked() && !self.fit_visible(ed, rect) {
                 // with the assistant card over the pane, the model goes to the part it leaves free
                 let free = crate::ai::ui::card::free_part(rect);
@@ -600,6 +601,9 @@ impl PlanView {
                     self.fit_in(ed, free.size());
                     self.shift_into(rect, free);
                 }
+            }
+            if r.clicked() && was == (self.center, self.scale) {
+                ed.say(crate::status::Severity::Info, crate::tr("off_why.done", &[]));
             }
             r.on_hover_text(crate::tr("cmd.view.zoom_fit.desc", &[]));
         }

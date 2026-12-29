@@ -615,7 +615,9 @@ impl EditorApp {
         let plain = plain.as_ref().map(|p| (p, plain_on));
         match list_ui(ui, th, cat, u, cx.scope, &items, current, &self.prefs.recent_families, plain, tool) {
             // the size that is already there is not a change (no empty undo step)
-            Some(Out::Choose(i)) if current == Some(items[i].key()) => {}
+            Some(Out::Choose(i)) if current == Some(items[i].key()) => {
+                self.ed.say(crate::status::Severity::Info, cat.t("off_why.done"));
+            }
             Some(Out::Choose(i)) => choose(&mut self.ed, &cx.target, &items[i]),
             Some(Out::Simple) => {
                 self.ed.otool.ty.like = None;

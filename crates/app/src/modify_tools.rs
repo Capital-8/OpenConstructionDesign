@@ -1577,7 +1577,7 @@ impl Lane {
         self.active() || modify::running(ed)
     }
 
-    fn clear_tools(&mut self, ed: &mut Editor) {
+    pub(crate) fn clear_tools(&mut self, ed: &mut Editor) {
         // the mode change also ends the modify session
         ed.set_mode(crate::wall_tool::Mode::Select);
         self.dim = None;

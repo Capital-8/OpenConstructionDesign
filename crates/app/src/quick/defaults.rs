@@ -43,6 +43,42 @@ pub fn track(app: &mut EditorApp) {
     remember(app);
 }
 
+/// The tool `cmd` takes its clicks and keys in the plan, and another view covers it.
+fn behind_a_view(app: &EditorApp, cmd: &str) -> bool {
+    if crate::ai::ui::modes::current().is_some() || crate::view_cmds::plan_drawn() {
+        return false;
+    }
+    if crate::sheet_view::active().is_some() {
+        return true;
+    }
+    if crate::drafting_view::active().is_some() {
+        return !["ann.", "mod.", "edit."].iter().any(|p| cmd.starts_with(p));
+    }
+    if app.view3d {
+        return app.plan.b.active();
+    }
+    app.section.is_some() && cmd != "arch.level" && !cmd.starts_with("ann.measure_")
+}
+
+/// Once per frame: a tool that starts behind a view brings the plan forward; a view opened over a
+/// running tool stays, and Esc ends the tool there.
+pub fn follow(app: &mut EditorApp, ctx: &egui::Context) {
+    let cmd = app.active_command();
+    let covered = cmd.is_some_and(|c| behind_a_view(app, c));
+    if covered && cmd != app.quick.cmd_was {
+        app.show_plan();
+    } else if covered
+        && ctx.input(|i| i.key_pressed(egui::Key::Escape))
+        && crate::ui_kit::canvas_owns_keys(ctx)
+        && !ctx.wants_keyboard_input()
+    {
+        app.plan.b.clear_tools(&mut app.ed);
+        crate::roof_edge_tools::reset();
+        crate::interact::Interaction::refresh(&mut app.ed);
+    }
+    app.quick.cmd_was = app.active_command();
+}
+
 /// Apply the defaults now (palette arguments are applied on top).
 pub fn restore_now(app: &mut EditorApp) {
     let k = tool_key(&app.ed);

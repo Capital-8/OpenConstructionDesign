@@ -79,6 +79,8 @@ pub struct State {
     pub tips: Tips,
     /// Active tool of the previous frame (smart defaults).
     pub tool_was: Option<String>,
+    /// Command of the tool of the previous frame (`defaults::follow`).
+    pub cmd_was: Option<&'static str>,
     pub dirty: bool,
     pub saved_at: f64,
     /// Key of the open project (defaults and sets are per project); `None` means not examined yet.
@@ -125,6 +127,7 @@ impl Default for State {
             ran: None,
             tips: Tips::start(true),
             tool_was: None,
+            cmd_was: None,
             dirty: false,
             saved_at: 0.0,
             project: None,
@@ -264,6 +267,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
         args::drop_fresh(app);
     }
     defaults::track(app);
+    defaults::follow(app, ctx);
     palette_hint(app);
     track_selection(app, ctx, area);
     sheet::keys(app, ctx, fire);

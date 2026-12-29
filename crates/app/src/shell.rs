@@ -1144,7 +1144,11 @@ impl EditorApp {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("off_why.done"));
                 }
                 self.view.refit();
-                self.sview.refit();
+                if self.section.is_some() && !self.view3d && !other {
+                    self.sview.ask_fit();
+                } else {
+                    self.sview.refit();
+                }
                 crate::sheet_view::refit();
                 crate::drafting_view::refit();
             }
