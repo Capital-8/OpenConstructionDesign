@@ -954,6 +954,29 @@ mod tests {
         }
     }
 
+    /// Phone and tablet widths: nothing left of the view buttons reaches under them.
+    #[test]
+    fn narrow_title_bar_keeps_the_names_clear_of_the_view_buttons() {
+        for lang in [Lang::En, Lang::De, Lang::Ar] {
+            for w in [320.0_f32, 360.0, 390.0, 768.0] {
+                let mut a = app();
+                a.sh.cat.lang = lang;
+                let ctx = egui::Context::default();
+                for _ in 0..3 {
+                    frame_at(&mut a, &ctx, w, vec![]);
+                }
+                let g = a.chrome.title.expect("title bar drawn");
+                let tag = format!("{w} {lang:?}");
+                assert!(g.left_end <= g.fit.group.left(), "{tag}: names end {} buttons {:?}", g.left_end, g.fit.group);
+                assert!(g.fit.group.right() <= w, "{tag}");
+                assert!(g.fit.group.expand(1.0).contains_rect(g.button), "{tag}: {:?}", g.button);
+                if let Some(s) = g.fit.search {
+                    assert!(s.left() >= g.left_end && s.right() <= g.fit.group.left(), "{tag}: {s:?}");
+                }
+            }
+        }
+    }
+
     /// The quick access toolbar sits left of the search field and never under it, at the three
     /// common widths and in a right-to-left language; wider windows show more pins.
     #[test]
