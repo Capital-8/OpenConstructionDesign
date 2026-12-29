@@ -1053,6 +1053,7 @@ impl Model {
                 P::CurtainLine { curtain, .. } => show("curtain_wall", *curtain),
                 P::Edge { table: "comp", element, .. } | P::SectionCut { table: "comp", element, .. } => show_fill(*element),
                 P::Edge { table, element, .. } => show(table, *element),
+                P::Tag { tag } => show(tag.spec.host.table(), tag.spec.host.id()),
                 _ => PhaseShow::Normal,
             };
             match (at, p) {
@@ -1762,6 +1763,29 @@ mod tests {
         // a phase later it is gone
         m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: new, filter: PhaseFilter::Project }).unwrap();
         assert_eq!(drawn(&m), vec![]);
+    }
+
+    #[test]
+    fn a_door_gone_with_its_wall_leaves_no_tag_and_no_size() {
+        use crate::ViewPrim as P;
+        let (mut m, lv, t) = model();
+        let (ex, demo, new) = ids(&m);
+        m.set_current_phase(ex).unwrap();
+        let w = wall(&mut m, lv, t, 0.0);
+        wall(&mut m, lv, t, 4.0);
+        let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let o = m.add_opening(w, &door).unwrap();
+        m.tag_element(lv, crate::TagHost::Opening(o), false).unwrap();
+        let count = |m: &Model| {
+            let mut d = m.plan_view(&crate::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+            m.apply_plan_phases(lv, &mut d).unwrap();
+            (d.count(|p| matches!(p, P::Tag { .. })), d.count(|p| matches!(p, P::Dim { value, .. } if (value - 0.9).abs() < 1e-9)))
+        };
+        m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: new, filter: PhaseFilter::Project }).unwrap();
+        let before = count(&m);
+        assert!(before.0 == 1 && before.1 > 0, "{before:?}");
+        m.demolish(&[("wall", w)], demo).unwrap();
+        assert_eq!(count(&m), (0, 0));
     }
 
     #[test]

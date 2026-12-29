@@ -61,6 +61,8 @@ pub struct Layer {
     pub cuts: Vec<(String, Vec<Vec<V2>>, PhaseShow)>,
     /// Level room separators (snapping).
     pub seps: Vec<(V2, V2)>,
+    /// Openings the plan's cut passes above or below: dashed in their walls.
+    pub off_cut: std::collections::HashSet<i64>,
     /// Plan labels: ramp slope, zone name.
     pub labels: Vec<(V2, String)>,
 }
@@ -128,7 +130,9 @@ impl Layer {
                 .collect(),
             ..Default::default()
         };
-        for s in m.struct_plan(level, 1.2).unwrap_or_default() {
+        let cut = m.plan_view_range(level).cut;
+        l.off_cut = m.openings_off_cut(level, cut).unwrap_or_default();
+        for s in m.struct_plan(level, cut).unwrap_or_default() {
             // phase key — the t-band table; structure g6 and roof edges g7 carry no
             // phase (shown as is): bracing/trusses as beams, roof edges as roof
             let (c, kind) = match s.kind {
@@ -168,7 +172,7 @@ impl Layer {
             let Some(sh) = show("stair", id) else {
                 continue;
             };
-            let Ok(sp) = m.stair_plan(id, level, 1.2) else {
+            let Ok(sp) = m.stair_plan(id, level, cut) else {
                 continue;
             };
             if let Some(o) = sp.outline.first() {
@@ -219,10 +223,10 @@ impl Layer {
             }
         }
         // a shaft is visible on every level it passes through
-        let sq = "SELECT s.id FROM shaft s JOIN level b ON b.id=s.level JOIN level t ON t.id=s.top_level \
-                  JOIN level l ON l.id=?1 WHERE b.elevation + s.base_offset < l.elevation + 1.2 \
-                  AND t.elevation + s.top_offset > l.elevation";
-        for id in ids(m, sq, level) {
+        let sq = format!("SELECT s.id FROM shaft s JOIN level b ON b.id=s.level JOIN level t ON t.id=s.top_level \
+                  JOIN level l ON l.id=?1 WHERE b.elevation + s.base_offset < l.elevation + {cut} \
+                  AND t.elevation + s.top_offset > l.elevation");
+        for id in ids(m, &sq, level) {
             let Some(sh) = show("shaft", id) else {
                 continue;
             };
@@ -249,7 +253,7 @@ impl Layer {
                 l.polys.push((Cls::Rail, pts, false, sh));
             }
         }
-        for (k, pts, closed) in crate::mesh_tools::plan_polys(m, level) {
+        for (k, pts, closed) in crate::mesh_tools::plan_polys(m, level, cut) {
             use crate::mesh_tools::PlanCls as P;
             let c = match k {
                 P::Fill => Cls::MeshFill,
@@ -263,8 +267,14 @@ impl Layer {
         // the family's plan symbol; the insertion marker only for one that draws nothing
         let lines = m.components_plan(level, m.view_lod(ddc_model::ViewKey::Plan(level)).unwrap_or(ddc_model::Lod::Medium)).unwrap_or_default();
         let mut drawn = std::collections::HashSet::new();
+        let fills = m.opening_fills().unwrap_or_default();
         for p in lines {
             if let ddc_model::ViewPrim::Edge { element, a, b, .. } = p {
+                // the family in an opening the cut misses is dashed with the opening
+                if fills.get(&element).is_some_and(|o| l.off_cut.contains(o)) {
+                    drawn.insert(element);
+                    continue;
+                }
                 let Some(sh) = show("comp", element) else { continue };
                 drawn.insert(element);
                 l.polys.push((Cls::Comp, vec![v2(a.0, a.1), v2(b.0, b.1)], false, sh));
@@ -272,7 +282,7 @@ impl Layer {
         }
         // the same cuts the sheets draw, part by part with each part's material
         let lod = m.view_lod(ViewKey::Plan(level)).unwrap_or(ddc_model::Lod::Medium);
-        for p in m.components_cut(level, lod, crate::mesh_tools::PLAN_CUT).unwrap_or_default() {
+        for p in m.components_cut(level, lod, cut).unwrap_or_default() {
             if let ddc_model::ViewPrim::SectionCut { element, material, rings, holes, .. } = p {
                 let Some(sh) = show("comp", element) else { continue };
                 let ring = |r: &[(f64, f64)]| r.iter().map(|q| v2(q.0, q.1)).collect::<Vec<V2>>();
@@ -329,6 +339,29 @@ mod tests {
             .filter(|p| p.0 == Cls::Column)
             .map(|p| p.3)
             .collect()
+    }
+
+    #[test]
+    fn stairs_and_openings_follow_the_cut_of_the_view_range() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, top) = (m.add_level("L1", 0.0).unwrap(), m.add_level("L2", 3.0).unwrap());
+        m.add_stair(&ddc_model::StairSpec::straight(lv, top, (2.0, 1.5), 0.0)).unwrap();
+        let ls = [ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 }];
+        let wall_type = m.add_wall_type("W", &ls).unwrap();
+        let w = ddc_model::WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let w = m.add_wall(&w).unwrap();
+        let door = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let o = m.add_opening(w, &door).unwrap();
+        let read = |m: &Model| {
+            let l = Layer::load(m, lv, Default::default());
+            (l.polys.iter().filter(|p| p.0 == Cls::StairHigh).count(), l.off_cut.contains(&o))
+        };
+        let usual = read(&m);
+        assert!(usual.0 > 0 && !usual.1);
+        m.set_view_range(ViewKey::Plan(lv), ddc_model::ViewRange { cut: 2.6, ..Default::default() }).unwrap();
+        let high = read(&m);
+        assert!(high.0 < usual.0, "{} steps above a cut at 2.6, {} above 1.2", high.0, usual.0);
+        assert!(high.1, "the door is under the cut");
     }
 
     #[test]

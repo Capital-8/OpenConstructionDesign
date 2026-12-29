@@ -8,7 +8,7 @@ fit
 frames 6
 drawing-set basic
 wait 3
-ai-tool set_view_crop {"title":"x","view":"Level 1","crop":[2,1,12,8]}
+ai-tool set_view_crop {"title":"x","view":"level:1","crop":[2,1,12,8]}
 frames 8
 shot crop_set.png
 drag-at 12,4 14.8,4 12

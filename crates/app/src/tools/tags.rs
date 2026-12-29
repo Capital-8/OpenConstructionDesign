@@ -369,8 +369,9 @@ pub fn draw_tag_list(
         }
         match tag.cat {
             TagCat::Door => {
-                p.rect_filled(r, r.height() / 2.0, t.paper);
-                p.rect_stroke(r, r.height() / 2.0, st, egui::StrokeKind::Inside);
+                // square as on the sheets
+                p.rect_filled(r, 0.0, t.paper);
+                p.rect_stroke(r, 0.0, st, egui::StrokeKind::Inside);
             }
             TagCat::Window => {
                 let c = r.center();

@@ -9,8 +9,7 @@ frames 6
 shot bare.png
 drawing-set basic
 wait 3
-ai-tool set_view_props {"title":"x","view":"Level 1","scale":100,"detail":"medium"}
-ai-tool edit_sheets {"title":"x","views":["plans"],"scale":100,"paper":"fit"}
+ai-tool set_view_props {"title":"x","view":"level:1","scale":100,"detail":"medium"}
 wait 2
 fit
 frames 8

@@ -66,10 +66,11 @@ pub struct Masks {
     rk: Vec<bool>,
     ck: Vec<bool>,
     lk: Vec<bool>,
+    tk: Vec<bool>,
 }
 
 /// Mask cache: (key, list lengths, masks) and a rebuild counter.
-pub struct MaskCache<K>(pub Option<(K, [usize; 6], Masks)>, pub usize);
+pub struct MaskCache<K>(pub Option<(K, [usize; 7], Masks)>, pub usize);
 
 impl<K> Default for MaskCache<K> {
     fn default() -> Self {
@@ -87,6 +88,7 @@ pub struct Stash {
     rooms: Vec<(usize, crate::editor::RoomItem)>,
     curtains: Vec<(usize, crate::editor::CurtainItem)>,
     lines: Vec<(usize, (i64, ddc_geom::V2, ddc_geom::V2))>,
+    tags: Vec<(usize, ddc_model::Tag)>,
 }
 
 impl Vis {
@@ -397,6 +399,7 @@ impl Vis {
             ed.rooms.len(),
             ed.curtains.len(),
             ed.curtain_lines.len(),
+            ed.tags.len(),
         ];
         let fresh = cache
             .0
@@ -431,6 +434,7 @@ impl Vis {
                 .iter()
                 .map(|l| keep(Sel::Curtain(l.0)))
                 .collect(),
+            tk: ed.tags.iter().map(|t| self.drawn_visible(ed, t.spec.host.table(), t.spec.host.id())).collect(),
         }
     }
 
@@ -459,6 +463,7 @@ impl Vis {
             rooms: take(&mut ed.rooms, rk),
             curtains: take(&mut ed.curtains, ck),
             lines: take(&mut ed.curtain_lines, lk),
+            tags: take(&mut ed.tags, &m.tk),
         }
     }
 
@@ -535,6 +540,7 @@ impl Vis {
         put(&mut ed.rooms, s.rooms);
         put(&mut ed.curtains, s.curtains);
         put(&mut ed.curtain_lines, s.lines);
+        put(&mut ed.tags, s.tags);
     }
 }
 
@@ -565,6 +571,22 @@ mod tests {
         v.hide(&[b]);
         v.apply(&ed);
         assert!(!v.temp_on() && !v.visible(&ed, b) && v.visible(&ed, a));
+    }
+
+    #[test]
+    fn a_tag_goes_and_comes_back_with_its_element() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let w = ed.walls[0].id;
+        ed.model.tag_element(ed.level, ddc_model::TagHost::Wall(w), false).unwrap();
+        ed.reload().unwrap();
+        assert_eq!(ed.tags.len(), 1);
+        let mut v = Vis::default();
+        v.hide(&[Sel::Wall(w)]);
+        let st = v.stash(&mut ed);
+        assert!(ed.tags.is_empty(), "the tag of a hidden wall stays");
+        Vis::restore(&mut ed, st);
+        assert_eq!(ed.tags.len(), 1);
     }
 
     #[test]

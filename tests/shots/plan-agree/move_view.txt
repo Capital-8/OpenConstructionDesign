@@ -12,11 +12,11 @@ open-sheet 2
 wait 2
 frames 8
 shot before.png
-tap 900,650
+tap 700,700
 frames 4
 shot picked.png
 mark still
-drag 900,650 160,90 16
+drag 700,700 160,90 16
 wait 1
 frames 8
 shot moved.png

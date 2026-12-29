@@ -13,8 +13,7 @@ frames 4
 run view.underlay
 frames 8
 shot below.png
-set-dxf under
-import under_model.dxf underlay
+import ../tests/shots/dwg_solids/building.dxf underlay
 frames 8
 shot drawing.png
 set-pdf underlay-{lang}.pdf

@@ -268,8 +268,8 @@ pub enum PlanCls {
 
 /// Level mesh outlines for the plan layer: section fill, its outlines and holes (lines),
 /// edges below. Sections come from the cache by each mesh revision.
-pub fn plan_polys(m: &Model, level: i64) -> Vec<(PlanCls, Vec<V2>, bool)> {
-    let plans = PLAN.with(|c| m.mesh_plan_cached(level, PLAN_CUT, &mut c.borrow_mut()));
+pub fn plan_polys(m: &Model, level: i64, cut: f64) -> Vec<(PlanCls, Vec<V2>, bool)> {
+    let plans = PLAN.with(|c| m.mesh_plan_cached(level, cut, &mut c.borrow_mut()));
     let mut out = vec![];
     let ring = |mut r: Vec<V2>| {
         if let Some(&f) = r.first() {

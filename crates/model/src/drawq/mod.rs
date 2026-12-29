@@ -225,7 +225,8 @@ impl Model {
                     *class = LineClass::Overhead;
                     true
                 }
-                Some(Band::Beyond) => {
+                // hidden in its closed wall: dashed below the cut as above it
+                Some(Band::Beyond) if *table != "opening" => {
                     *class = LineClass::Beyond;
                     true
                 }

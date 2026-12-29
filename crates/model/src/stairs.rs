@@ -886,6 +886,9 @@ mod tests {
             .iter()
             .any(|p| matches!(p, ViewPrim::SectionCut { table: "stair", .. })));
         let pl = m.stair_plan(id, a, 1.2).unwrap();
+        let over = m.stairs_plan(a, 1.2).unwrap();
+        let over = over.iter().filter(|p| matches!(p, crate::ViewPrim::Edge { class: crate::LineClass::Overhead, .. })).count();
+        assert_eq!(over, pl.above.len(), "the steps above the cut are dashed");
         assert_eq!((pl.below.len(), pl.above.len()), (6, 11));
         m.assert_integrity();
     }

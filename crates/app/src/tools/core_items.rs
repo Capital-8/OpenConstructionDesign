@@ -13,8 +13,6 @@ use ddc_geom::{v2, V2};
 use ddc_model::{Model, PhaseShow, RampSpec, ShaftSpec, ZoneSpec};
 use ddc_ui::i18n::Catalog;
 
-/// Plan cut-plane elevation above the level, m.
-const CUT: f64 = 1.2;
 /// Zone tag half-width and its offset from the room point, m.
 pub(crate) const MARK: f64 = 0.25;
 const MARK_DROP: f64 = 0.6;
@@ -115,9 +113,10 @@ pub fn load_layer(
     l: &mut Layer,
     show: &dyn Fn(&str, i64) -> Option<PhaseShow>,
 ) {
+    let cut = m.plan_view_range(level).cut;
     for id in m.ramps(level).unwrap_or_default() {
         let Some(sh) = show("ramp", id) else { continue };
-        let Ok(plan) = m.ramp_plan(id, CUT) else {
+        let Ok(plan) = m.ramp_plan(id, cut) else {
             let rings = m.ramp_axis_rings(id).unwrap_or_default();
             if let Some(c) = rings.first().and_then(|r| r.first()) {
                 l.labels.push((*c, crate::tr("core_tools.ramp.broken_mark", &[])));

@@ -1084,7 +1084,7 @@ impl Editor {
     pub fn opening_symbols(&self) -> Vec<(i64, Symbol)> {
         self.openings
             .iter()
-            .filter(|o| !self.opening_filled.contains_key(&o.id))
+            .filter(|o| !self.opening_filled.contains_key(&o.id) && !self.tool.layer.off_cut.contains(&o.id))
             .filter_map(|o| {
                 let h = self.host_of(o.wall)?;
                 let along = match &self.drag {
@@ -1092,6 +1092,21 @@ impl Editor {
                     _ => o.along,
                 };
                 Some((o.id, symbol(&h, along, o.width, o.kind, o.flip, &self.detail)))
+            })
+            .collect()
+    }
+
+    /// The openings the plan's cut misses: both jambs and the wall's middle line of each.
+    pub fn off_cut_lines(&self) -> Vec<(i64, [[V2; 2]; 3])> {
+        let off = &self.tool.layer.off_cut;
+        self.openings
+            .iter()
+            .filter(|o| off.contains(&o.id))
+            .filter_map(|o| {
+                let along = self.drag.as_ref().filter(|d| d.id == o.id).map_or(o.along, |d| d.along);
+                let w = self.host_of(o.wall)?.flat(along, o.width);
+                let (s, e, h) = (along, along + o.width, w.half);
+                Some((o.id, [[w.at(s, -h), w.at(s, h)], [w.at(e, -h), w.at(e, h)], [w.at(s, 0.0), w.at(e, 0.0)]]))
             })
             .collect()
     }

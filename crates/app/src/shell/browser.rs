@@ -1354,7 +1354,7 @@ fn draw_rows(
     let total = g.shown.len() as f32 * ROW_H;
     let (area, _) = ui.allocate_exact_size(egui::vec2(w, total), egui::Sense::hover());
     let clip = ui.clip_rect();
-    let base = ui.id().with(("c.tree", g.icon));
+    let base = ui.id().with(("c.tree", g.icon, &g.title));
     let row_rect = |k: usize| {
         egui::Rect::from_min_size(
             egui::pos2(area.left(), area.top() + k as f32 * ROW_H),

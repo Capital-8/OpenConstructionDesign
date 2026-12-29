@@ -267,8 +267,16 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
                     }
                 }
                 _ => {
-                    let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.label(tr("view_props.crop_none")));
-                    r.on_hover_text(tr("view_props.crop_plan_tip"));
+                    match crate::dependent_ui::crop(ed, v) {
+                        Some(c) => {
+                            let len = |a: f64, b: f64| crate::units::format_length(b - a, u);
+                            ui_kit::kv(ui, &tr("view_props.crop"), format!("{} × {}", len(c[0], c[2]), len(c[1], c[3])));
+                        }
+                        None => {
+                            let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.label(tr("view_props.crop_none")));
+                            r.on_hover_text(tr("view_props.crop_plan_tip"));
+                        }
+                    }
                 }
             }
             if v != ViewKey::ThreeD {
