@@ -754,7 +754,7 @@ pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSe
 pub use num_text::{parse_invariant, parse_stored};
 pub use class_table::{adopt_classes, class_categories, ifc_of, ClassTable, IFC_CLASSES};
 pub use params::{
-    new_guid, parse_shared, parse_value, set_name as param_set_name, shared_text, FormulaFault, PVal, ParamDef, ParamExt, ParamLoss, ParamSet,
+    free_id as free_param_id, new_guid, parse_shared, parse_value, set_name as param_set_name, shared_text, FormulaFault, PVal, ParamDef, ParamExt, ParamLoss, ParamSet,
     ParamSpec, ParamType, CATEGORIES as PARAM_CATEGORIES, DEFAULT_SET as PARAM_SET, SHARED_HEADER, TYPE_OF as PARAM_TYPE_OF,
 };
 pub use journal_walk::{JournalWalk, WalkStep};
