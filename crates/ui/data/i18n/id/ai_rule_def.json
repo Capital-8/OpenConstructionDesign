@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Bersentuhan: {a} dan {b} (panjang kontak, tanpa tumpang tindih)",
  "ai.check.opening_no_host": "Bukaan tidak memiliki dinding",
  "ai.check.comp_no_host": "Komponen berbasis dinding tidak memiliki dinding",
- "ai.check.opening_outside": "{0} tidak muat di dalam dindingnya",
+ "ai.check.opening_outside": "Bukaan ({0}) tidak muat di dalam dinding",
  "ai.check.opening_overlap": "Bukaan saling tumpang tindih di satu dinding",
  "ai.check.room_unplaced": "Ruang berada di luar dinding level-nya",
  "ai.check.room_open": "Ruang tidak dibatasi dinding",

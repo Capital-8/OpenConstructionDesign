@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Temas: {a} ve {b} (temas uzunluğu, çakışma yok)",
  "ai.check.opening_no_host": "Açıklığın duvarı yok",
  "ai.check.comp_no_host": "Duvara bağlı bileşenin duvarı yok",
- "ai.check.opening_outside": "{0} duvarına sığmıyor",
+ "ai.check.opening_outside": "Açıklık ({0}) duvara sığmıyor",
  "ai.check.opening_overlap": "Açıklıklar aynı duvarda çakışıyor",
  "ai.check.room_unplaced": "Oda, katının duvarlarının dışında",
  "ai.check.room_open": "Oda duvarlarla çevrili değil",

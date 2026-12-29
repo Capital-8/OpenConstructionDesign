@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "접촉: {a}와(과) {b}(접촉 길이, 겹침 없음)",
  "ai.check.opening_no_host": "개구부에 벽이 없습니다",
  "ai.check.comp_no_host": "벽에 붙은 구성요소에 벽이 없습니다",
- "ai.check.opening_outside": "{0}이(가) 벽 안에 맞지 않습니다",
+ "ai.check.opening_outside": "개구부({0})가 벽 안에 맞지 않습니다",
  "ai.check.opening_overlap": "한 벽에서 개구부가 겹칩니다",
  "ai.check.room_unplaced": "룸이 레벨의 벽 바깥에 있습니다",
  "ai.check.room_open": "룸이 벽으로 둘러싸여 있지 않습니다",

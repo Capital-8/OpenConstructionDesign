@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Berøring: {a} og {b} (kontaktlængde, intet overlap)",
  "ai.check.opening_no_host": "Åbningen har ingen væg",
  "ai.check.comp_no_host": "Komponenten, der sidder i en væg, har ingen væg",
- "ai.check.opening_outside": "{0} passer ikke inde i sin væg",
+ "ai.check.opening_outside": "Åbningen ({0}) passer ikke i væggen",
  "ai.check.opening_overlap": "Åbninger overlapper i én væg",
  "ai.check.room_unplaced": "Rummet ligger uden for væggene på sin etage",
  "ai.check.room_open": "Rummet er ikke omsluttet af vægge",

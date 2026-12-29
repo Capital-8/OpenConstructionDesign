@@ -17,7 +17,7 @@
  "sheets.err.number_taken": "Ο αριθμός χρησιμοποιείται από το {number} — {name}",
  "sheets.err.paper": "Άγνωστο μέγεθος χαρτιού {paper}",
  "sheets.err.standard": "Άγνωστο πρότυπο πλαισίου τίτλου {standard}",
- "sheets.err.no_such": "Το {what} δεν υπάρχει πια",
+ "sheets.err.no_such": "Δεν υπάρχει πια: {what}",
  "sheets.err.what.sheet": "φύλλο",
  "sheets.err.what.sheet_set": "σύνολο φύλλων",
  "sheets.err.what.viewport": "παράθυρο προβολής",

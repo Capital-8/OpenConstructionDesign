@@ -121,7 +121,7 @@
  "why.join_off": "Junção",
  "why.join_off.text": "As junções estão desativadas na sua extremidade {end}: ele para antes das paredes que encontra ali.",
  "why.join_kind": "Junção",
- "why.join_kind.text": "Na sua extremidade {end} encontra a próxima parede com junção de {kind}.",
+ "why.join_kind.text": "Na sua extremidade ({end}) encontra a próxima parede; tipo de junção: {kind}.",
  "why.join.butt": "topo",
  "why.join.miter": "meia-esquadria",
  "why.join.square": "esquadro",

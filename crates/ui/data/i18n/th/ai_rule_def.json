@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "สัมผัสกัน: {a} และ {b} (ความยาวสัมผัส ไม่ซ้อนทับ)",
  "ai.check.opening_no_host": "ช่องเปิดไม่มีผนัง",
  "ai.check.comp_no_host": "ส่วนประกอบที่ติดกับผนังไม่มีผนัง",
- "ai.check.opening_outside": "{0} ไม่พอดีกับผนัง",
+ "ai.check.opening_outside": "ช่องเปิด ({0}) ไม่พอดีกับผนัง",
  "ai.check.opening_overlap": "ช่องเปิดทับกันในผนังเดียว",
  "ai.check.room_unplaced": "ห้องอยู่นอกผนังของระดับ",
  "ai.check.room_open": "ห้องไม่ถูกปิดล้อมด้วยผนัง",

@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "رابطہ: {a} اور {b} (رابطے کی لمبائی، کوئی تداخل نہیں)",
  "ai.check.opening_no_host": "بازش کی کوئی دیوار نہیں",
  "ai.check.comp_no_host": "دیوار پر لگے جزو کی کوئی دیوار نہیں",
- "ai.check.opening_outside": "{0} اپنی دیوار میں فٹ نہیں ہوتا",
+ "ai.check.opening_outside": "اوپننگ ({0}) دیوار میں فٹ نہیں ہوتی",
  "ai.check.opening_overlap": "ایک دیوار میں بازشیں ایک دوسرے سے ملتی ہیں",
  "ai.check.room_unplaced": "کمرہ اپنی منزل کی دیواروں سے باہر ہے",
  "ai.check.room_open": "کمرہ دیواروں سے گھرا ہوا نہیں ہے",

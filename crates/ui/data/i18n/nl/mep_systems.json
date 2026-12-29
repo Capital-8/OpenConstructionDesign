@@ -7,7 +7,7 @@
  "mep.row.no_system": "Dat systeem bestaat niet meer. Kies een ander.",
  "mep.row.no_points": "Het tracé heeft geen punten, dus geen hoogteligging.",
  "mep.row.system_domain": "Systeem {system} past niet bij dit tracétype ({kind}). Kies een systeem van hetzelfde netwerktype.",
- "mep.row.material_pipes": "Een materiaal geldt alleen voor leidingen; dit tracé is een {kind}.",
+ "mep.row.material_pipes": "Een materiaal geldt alleen voor leidingen; dit tracé is van het type {kind}.",
  "mep.row.no_catalog": "Het materiaal heeft geen catalogusmaten voor dit tracé.",
  "mep.mat.none": "Niet ingesteld",
  "mep.mat.steel": "Staal",

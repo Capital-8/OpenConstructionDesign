@@ -8,7 +8,7 @@
  "match_type.kind.slab": "Geschossdecke",
  "match_type.kind.column": "Stütze",
  "match_type.kind.beam": "Träger",
- "match_type.refuse.category": "Andere Kategorie: nur eine/n {cat} kann diesen Typ aufnehmen",
+ "match_type.refuse.category": "Andere Kategorie: Dieser Typ passt nur zur Kategorie „{cat}“",
  "match_type.refuse.curtain": "Vorhangfassade: ihr Typ wird hier nicht übertragen",
  "match_type.refuse.pinned": "Fixiert: zum Ändern des Typs zuerst lösen",
  "match_type.pick_bad": "Als Quelle eine Wand, Decke, Stütze oder einen Träger wählen",

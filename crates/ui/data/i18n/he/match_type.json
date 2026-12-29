@@ -8,7 +8,7 @@
  "match_type.kind.slab": "רצפה",
  "match_type.kind.column": "עמוד",
  "match_type.kind.beam": "קורה",
- "match_type.refuse.category": "קטגוריה אחרת: רק {cat} יכול לקבל טיפוס זה",
+ "match_type.refuse.category": "קטגוריה אחרת: טיפוס זה מתאים רק לקטגוריה “{cat}”",
  "match_type.refuse.curtain": "קיר מסך: הטיפוס שלו אינו מותאם כאן",
  "match_type.refuse.pinned": "נעוץ: בטלו את הנעיצה כדי לשנות את הטיפוס",
  "match_type.pick_bad": "בחרו קיר, רצפה, עמוד או קורה כמקור",

@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Styk: {a} i {b} (długość styku, bez nakładania)",
  "ai.check.opening_no_host": "Otwór nie ma ściany",
  "ai.check.comp_no_host": "Komponent osadzony w ścianie nie ma ściany",
- "ai.check.opening_outside": "{0} nie mieści się w swojej ścianie",
+ "ai.check.opening_outside": "Otwór ({0}) nie mieści się w ścianie",
  "ai.check.opening_overlap": "Otwory nachodzą na siebie w jednej ścianie",
  "ai.check.room_unplaced": "Pomieszczenie leży poza ścianami swojego poziomu",
  "ai.check.room_open": "Pomieszczenie nie jest otoczone ścianami",

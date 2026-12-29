@@ -7,7 +7,7 @@
  "mep.row.no_system": "Ce réseau n'existe plus. Choisissez-en un autre.",
  "mep.row.no_points": "Le tronçon n'a pas de points, donc pas de cote.",
  "mep.row.system_domain": "Le réseau {system} n'accepte pas ce type de tronçon ({kind}). Choisissez un réseau du même type.",
- "mep.row.material_pipes": "Un matériau ne s'applique qu'aux canalisations ; ce tronçon est un {kind}.",
+ "mep.row.material_pipes": "Un matériau ne s'applique qu'aux canalisations ; ce tronçon est de type {kind}.",
  "mep.row.no_catalog": "Le matériau n'a pas de dimensions au catalogue pour ce tronçon.",
  "mep.mat.none": "Non défini",
  "mep.mat.steel": "Acier",

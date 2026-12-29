@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Berührung: {a} und {b} (Kontaktlänge, keine Überschneidung)",
  "ai.check.opening_no_host": "Die Öffnung hat keine Wand",
  "ai.check.comp_no_host": "Das wandgebundene Bauteil hat keine Wand",
- "ai.check.opening_outside": "Die {0} passt nicht in ihre Wand",
+ "ai.check.opening_outside": "Öffnung ({0}) passt nicht in die Wand",
  "ai.check.opening_overlap": "Öffnungen überschneiden sich in einer Wand",
  "ai.check.room_unplaced": "Der Raum liegt außerhalb der Wände seines Geschosses",
  "ai.check.room_open": "Der Raum ist nicht von Wänden umschlossen",
