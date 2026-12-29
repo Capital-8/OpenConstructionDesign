@@ -21,5 +21,6 @@
  "schv.show_tip": "Zaznacz elementy wybranych wierszy i przybliż je; dwukrotne kliknięcie wiersza robi to samo",
  "schv.show_none": "Najpierw zaznacz wiersze z elementami",
  "schv.shown": "Zestawienie: {name}",
- "schv.shown_tip": "Ta karta pokazuje zapisane zestawienie"
+ "schv.shown_tip": "Ta karta pokazuje zapisane zestawienie",
+ "schv.unreadable": "{name} (nie można odczytać, pozostaje bez zmian)"
 }

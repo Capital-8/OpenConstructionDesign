@@ -43,6 +43,12 @@ pub fn next_id(defs: &[MultiDef]) -> u32 {
     defs.iter().map(|d| d.id).max().unwrap_or(0).saturating_add(1)
 }
 
+/// [`next_id`], past the numbers of the schedules that cannot be read.
+pub fn new_id(ed: &Editor, defs: &[MultiDef]) -> u32 {
+    let held = multi::unread(ed).iter().map(|u| u.id).max().unwrap_or(0);
+    next_id(defs).max(held.saturating_add(1))
+}
+
 /// `base`, else `base 2`, `base 3`, ...: a name no other view has.
 pub fn free_name(defs: &[MultiDef], base: &str) -> String {
     let base = base.trim();
@@ -126,7 +132,7 @@ pub fn default_name(cat: Cat, lang: Lang) -> String {
 /// Stores `def` as a new view (next number, a free name) in one undo step.
 pub fn create(ed: &mut Editor, mut def: MultiDef) -> Result<MultiDef, String> {
     let mut defs = list(ed);
-    def.id = next_id(&defs);
+    def.id = new_id(ed, &defs);
     let base = match def.name.trim() {
         "" => {
             let lang = crate::ui_lang();
@@ -144,7 +150,7 @@ pub fn create(ed: &mut Editor, mut def: MultiDef) -> Result<MultiDef, String> {
 /// gets one); one undo step. The view's key after it, and whether anything was written.
 pub fn update(ed: &mut Editor, key: &str, def: &MultiDef) -> Result<(String, bool), String> {
     let mut defs = list(ed);
-    let next = next_id(&defs);
+    let next = new_id(ed, &defs);
     let Some(i) = find_key(&defs, key).and_then(|d| defs.iter().position(|x| std::ptr::eq(x, d))) else {
         return Err(crate::tr("schv.gone", &[]));
     };
@@ -166,7 +172,7 @@ pub fn remove(ed: &mut Editor, key: &str) -> Result<String, String> {
         return Err(crate::tr("schv.gone", &[]));
     };
     let keep: Vec<MultiDef> = defs.into_iter().filter(|d| *d != gone).collect();
-    let text = multi::defs_to_text(&keep);
+    let text = multi::text_with(ed, &keep)?;
     let k = self::key(&gone);
     let op = OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
         m.set_schedule_defs(&text)?;
@@ -194,16 +200,20 @@ pub fn place_key(ed: &Editor, key: &str) -> Option<(String, Option<String>)> {
     if d.id != 0 {
         return Some((format!("{}{mark}{levels}", self::key(&d)), None));
     }
-    let id = next_id(&defs);
+    let id = new_id(ed, &defs);
     if let Some(x) = defs.iter_mut().find(|x| **x == d) {
         x.id = id;
     }
-    Some((format!("{PREFIX}{id}{mark}{levels}"), Some(multi::defs_to_text(&defs))))
+    Some((format!("{PREFIX}{id}{mark}{levels}"), Some(multi::text_with(ed, &defs).ok()?)))
 }
 
 /// Name of the view a sheet key names; `None` when it was deleted.
 pub fn title(ed: &Editor, key: &str) -> Option<String> {
-    find_key(&list(ed), key).map(|d| d.name.clone())
+    if let Some(d) = find_key(&list(ed), key) {
+        return Some(d.name.clone());
+    }
+    let id = crate::schedule::bare_key(key).strip_prefix(PREFIX)?.parse::<u32>().ok().filter(|n| *n != 0)?;
+    multi::unread(ed).iter().find(|u| u.id == id).map(multi::Unread::label)
 }
 
 /// The table a sheet draws for view `key`: the view's columns, filters, sort, groups and
@@ -360,25 +370,28 @@ pub fn browser(
     // the definitions are read once per model state, not every frame
     let ck = egui::Id::new("ddc.browser.schedule_views");
     let rk = ed.cache_key();
-    let defs = match ui.data(|d| d.get_temp::<((u64, u64), Vec<MultiDef>)>(ck)).filter(|c| c.0 == rk) {
-        Some(c) => c.1,
+    type Read = ((u64, u64), Vec<MultiDef>, Vec<multi::Unread>);
+    let (_, defs, lost) = match ui.data(|d| d.get_temp::<Read>(ck)).filter(|c| c.0 == rk) {
+        Some(c) => c,
         None => {
-            let d = list(ed);
-            ui.data_mut(|m| m.insert_temp(ck, (rk, d.clone())));
-            d
+            let c: Read = (rk, list(ed), multi::unread(ed));
+            ui.data_mut(|m| m.insert_temp(ck, c.clone()));
+            c
         }
     };
+    let lost: Vec<&multi::Unread> = lost.iter().filter(|u| found(&u.name)).collect();
+    let n = lost.len();
     let shown: Vec<&MultiDef> = defs.iter().filter(|d| found(&d.name)).collect();
-    if searching && shown.is_empty() {
+    if searching && shown.is_empty() && lost.is_empty() {
         return (0, None);
     }
     let head = crate::tr("schv.browser", &[]);
     let add = crate::tr("schv.new", &[]);
     let add_tip = crate::tr("schv.new_tip", &[]);
-    let sec = browser_sec::section(ui, th, "browser.schedule_views", &head, Some(shown.len()), Some(&add_tip));
+    let sec = browser_sec::section(ui, th, "browser.schedule_views", &head, Some(shown.len() + n), Some(&add_tip));
     let mut act = None;
     if !sec.open {
-        return (shown.len(), new_menu(ui, th, sec.add).map(BrowserAct::New));
+        return (shown.len() + n, new_menu(ui, th, sec.add).map(BrowserAct::New));
     }
     let tip = crate::tr("schv.row_tip", &[]);
     for d in &shown {
@@ -416,11 +429,14 @@ pub fn browser(
             }
         });
     }
+    for u in &lost {
+        browser_sec::row(ui, th, icons, Some("warning"), &u.label(), "", false, 0, egui::Sense::hover());
+    }
     let ask = !searching && browser_sec::add_row(ui, th, &add, &add_tip);
     if let Some(c) = new_menu(ui, th, ask || sec.add) {
         act = Some(BrowserAct::New(c));
     }
-    (shown.len(), act)
+    (shown.len() + n, act)
 }
 
 #[cfg(test)]

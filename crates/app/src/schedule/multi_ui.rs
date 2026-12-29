@@ -21,6 +21,8 @@ struct WinState {
     open: bool,
     loaded: bool,
     defs: Vec<MultiDef>,
+    /// Stored schedules this build cannot read.
+    lost: Vec<multi::Unread>,
     sel: usize,
     /// Form buffers of the selected definition.
     form: Option<Form>,
@@ -144,9 +146,9 @@ fn form_of(d: &MultiDef) -> Form {
 }
 
 /// The form as a definition; `id` stays the view's own (a view without one gets the next).
-fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
+fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
     let id = match defs.get(sel).map_or(0, |d| d.id) {
-        0 => super::views::next_id(defs),
+        0 => super::views::new_id(ed, defs),
         n => n,
     };
     // untouched rules stay as stored: a condition set in the table may hold what the text splits at
@@ -198,6 +200,7 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
 fn refresh(st: &mut WinState, ed: &Editor) {
     let dirty = st.form.is_some() && st.form != st.defs.get(st.sel).map(form_of);
     st.defs = multi::load(ed);
+    st.lost = multi::unread(ed);
     st.sel = st.sel.min(st.defs.len().saturating_sub(1));
     if !dirty || st.defs.is_empty() {
         st.form = st.defs.get(st.sel).map(form_of);
@@ -258,7 +261,7 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     if new {
         let n = (st.defs.len() + 1).to_string();
         st.defs.push(MultiDef {
-            id: super::views::next_id(&st.defs),
+            id: super::views::new_id(ed, &st.defs),
             name: crate::tr_lang(ru, "schm.ui.default_name", &[("n", &n)]),
             cats: vec![Cat::Walls],
             columns: vec![ColSpec::Param("id".into()), ColSpec::Param("len".into())],
@@ -283,6 +286,9 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         st.touch();
         st.row = None;
     }
+    for u in &st.lost {
+        kit::hint(ui, u.label());
+    }
     let Some(mut form) = st.form.clone() else {
         kit::empty_note(ui, tr("schm.ui.none"), Some(tr("schm.ui.none_hint")));
         return;
@@ -298,7 +304,7 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
             tr("schm.ui.save"),
             (!dirty).then_some(tr("schm.ui.saved")),
         ) {
-            let d = def_of(&form, &st.defs, st.sel);
+            let d = def_of(ed, &form, &st.defs, st.sel);
             st.defs[st.sel] = d;
             st.msg = save_defs(ed, st);
             st.draft = Draft::default();
@@ -724,7 +730,7 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
     }
     let edited = st.form.as_ref().filter(|f| st.defs.get(st.sel).map(form_of).as_ref() != Some(*f));
     if let Some(f) = edited.cloned() {
-        let d = def_of(&f, &st.defs, st.sel);
+        let d = def_of(ed, &f, &st.defs, st.sel);
         st.defs[st.sel] = d;
         st.msg = save_defs(ed, st);
         return st.msg.is_none();

@@ -632,3 +632,49 @@ fn a_sum_over_blank_cells_says_how_many_rows_it_covers() {
     m.colmap[0][2] = None;
     assert!(multi::partial(&m, &laid.ord, 2).is_none());
 }
+
+/// Three stored schedules; the middle one is of a category this build does not know.
+fn with_unreadable() -> (Editor, serde_json::Value) {
+    let mut e = room();
+    let mut d = long_walls(&e);
+    d.id = 1;
+    let mut last = d.clone();
+    (last.id, last.name) = (2, "Short walls".into());
+    let odd = serde_json::json!({ "id": 7, "name": "Rockets", "cats": ["rockets"], "columns": [{ "col": "x" }], "new": [1] });
+    let text = serde_json::json!({ "v": 1, "schedules": [d.to_json(), odd, last.to_json()] }).to_string();
+    e.model.set_schedule_defs(&text).unwrap();
+    (e, odd)
+}
+
+fn stored(e: &Editor) -> Vec<serde_json::Value> {
+    let t = e.model.schedule_defs().unwrap().unwrap();
+    serde_json::from_str::<serde_json::Value>(&t).unwrap()["schedules"].as_array().unwrap().clone()
+}
+
+#[test]
+fn an_unreadable_schedule_stays_as_it_is_and_the_others_work() {
+    let (mut e, odd) = with_unreadable();
+    let names = |e: &Editor| list(e).into_iter().map(|d| d.name).collect::<Vec<_>>();
+    assert_eq!(names(&e), ["Long walls", "Short walls"]);
+    assert_eq!(multi::unread(&e), [multi::Unread { id: 7, name: "Rockets".into() }]);
+    let shown = title(&e, "sched:7~all").expect("not a deleted one");
+    assert!(shown.starts_with("Rockets") && shown != "Rockets", "{shown}");
+
+    let new = long_walls(&e);
+    assert_eq!(create(&mut e, new).unwrap().id, 8, "its number is taken");
+    assert_eq!(stored(&e)[1], odd);
+    remove(&mut e, "sched:1").unwrap();
+    remove(&mut e, "sched:2").unwrap();
+    remove(&mut e, "sched:8").unwrap();
+    assert_eq!(stored(&e), [odd]);
+}
+
+#[test]
+fn a_list_that_cannot_be_read_is_never_overwritten() {
+    let mut e = room();
+    e.model.set_schedule_defs("{\"v\":2,\"tables\":[]}").unwrap();
+    let new = long_walls(&e);
+    assert!(create(&mut e, new).is_err());
+    assert_eq!(e.model.schedule_defs().unwrap().as_deref(), Some("{\"v\":2,\"tables\":[]}"));
+    assert_eq!(multi::unread(&e).len(), 1, "the project says so");
+}

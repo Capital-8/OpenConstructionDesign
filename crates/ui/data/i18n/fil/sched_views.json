@@ -21,5 +21,6 @@
  "schv.show_tip": "Piliin ang mga elemento ng mga minarkahang hilera at mag-zoom sa kanila; ganoon din ang double click sa hilera",
  "schv.show_none": "Markahan muna ang mga hilerang may elemento",
  "schv.shown": "Iskedyul: {name}",
- "schv.shown_tip": "Ipinapakita ng tab na ito ang naka-save na iskedyul"
+ "schv.shown_tip": "Ipinapakita ng tab na ito ang naka-save na iskedyul",
+ "schv.unreadable": "{name} (hindi mabasa, pinanatiling walang pagbabago)"
 }

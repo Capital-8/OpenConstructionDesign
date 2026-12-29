@@ -21,5 +21,6 @@
  "schv.show_tip": "Odaberi elemente označenih redaka i približi ih; dvoklik na redak čini isto",
  "schv.show_none": "Najprije označite retke s elementima",
  "schv.shown": "Iskaz: {name}",
- "schv.shown_tip": "Ova kartica prikazuje spremljeni iskaz"
+ "schv.shown_tip": "Ova kartica prikazuje spremljeni iskaz",
+ "schv.unreadable": "{name} (ne može se pročitati, ostaje nepromijenjeno)"
 }
