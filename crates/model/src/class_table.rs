@@ -11,7 +11,7 @@ use ddc_geom::component::{Category, Family};
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
 
 use crate::ops::Inv;
-use crate::params::{insert_def, param_id, ParamSpec, ParamType, CATEGORIES};
+use crate::params::{drop_shadowed, insert_def, param_id, ParamSpec, ParamType, CATEGORIES};
 use crate::{Error, Model, Snapshots, CLASSIFICATION_PREFIX};
 
 /// Classes a component category can be sent as. Doors and windows fill openings and keep theirs.
@@ -163,7 +163,7 @@ impl Model {
         let name = format!("{CLASSIFICATION_PREFIX}{system}");
         let code = code.map(str::trim).filter(|c| !c.is_empty()).map(str::to_string);
         self.op("category_code", |db| {
-            let (id, inv) = match param_id(db, &name)? {
+            let (id, mut inv) = match param_id(db, &name)? {
                 Some((id, ParamType::Text)) => {
                     let inv = Inv::default().delete("pparam_cat", "param", id).restore(db, "pparam_cat", "param", id)?;
                     (id, inv)
@@ -186,6 +186,21 @@ impl Model {
                 db.execute("INSERT OR IGNORE INTO pparam_cat(param, category) VALUES (?1,?2)", params![id, cat])?;
             }
             db.execute("UPDATE pparam_cat SET dflt=?3 WHERE param=?1 AND category=?2", params![id, cat, code])?;
+            if code.is_some() {
+                let table = CATEGORIES.iter().find(|c| c.0 == cat).map_or(cat, |c| c.1);
+                // doors and windows share a table
+                let only = if table == "opening" { " AND t.kind=?3" } else { " AND ?3=?3" };
+                let sql = format!(
+                    "SELECT t.id FROM {table} t JOIN prop p ON p.ref=t.id WHERE p.kind=?1 AND p.key=?2{only}"
+                );
+                let ids: Vec<i64> = db
+                    .prepare(&sql)?
+                    .query_map(params![table, name, cat], |r| r.get(0))?
+                    .collect::<Result<_, _>>()?;
+                for row in ids {
+                    inv = drop_shadowed(db, &name, table, row, inv)?;
+                }
+            }
             Ok(((), id, inv))
         })
     }
