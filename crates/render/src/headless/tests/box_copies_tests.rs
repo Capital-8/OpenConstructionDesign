@@ -149,3 +149,63 @@ fn probe_draw_per_copy_difference() {
     let r = run();
     panic!("probe {r:?}{said}");
 }
+
+#[test]
+fn probe_selected_difference() {
+    let cam = |yaw: f32| OrbitCamera { target: Vec3::new(7.0, 7.0, 9.0), yaw, pitch: 0.3, distance: 80.0, scene_radius: 40.0, ..Default::default() };
+    let shot = |apart: bool, still: bool, sel: fn(u32) -> bool| -> Result<(Vec<u8>, String), String> {
+        let scene = layers(apart);
+        let mut v = Views::new(&scene, 1, (640, 400))?;
+        v.r.redraw_at_rest = true;
+        v.clear = wgpu::Color::WHITE;
+        v.r.chunks.cfg.big_tris = 0;
+        v.r.chunks.cfg.sync_tris = u64::MAX;
+        (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.impostor_max_px) = (0.0, 0.0);
+        v.r.chunks.cfg.prepass_draws_moving = u64::MAX;
+        v.r.chunks.cfg.shadow_tris = 0;
+        v.r.chunks.sync(&v.device, &scene);
+        v.r.set_selection((1..=1200u32).filter(|e| sel(*e)).map(|e| (e, e + 1)).collect::<Vec<_>>().into());
+        let mut picture = vec![];
+        for _ in 0..30 {
+            v.frame(&[cam(if still { 0.5 } else { 0.3 })]);
+            picture = v.frame(&[cam(0.5)]).remove(0);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let s = v.r.chunks.frame_stats();
+        Ok((picture, format!("draws {} moving {} hot-independent tris {}", s.draws, s.moving, s.triangles)))
+    };
+    let diff = |a: &[u8], b: &[u8]| {
+        let mut pairs = std::collections::HashMap::new();
+        let mut n = 0;
+        for (p, q) in a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| p != q) {
+            n += 1;
+            *pairs.entry(([p[0], p[1], p[2]], [q[0], q[1], q[2]])).or_insert(0) += 1;
+        }
+        let mut top: Vec<_> = pairs.into_iter().collect();
+        top.sort_by_key(|x: &(_, i32)| -x.1);
+        top.truncate(5);
+        format!("{n} px {top:?}")
+    };
+    let none: fn(u32) -> bool = |_| false;
+    let odd: fn(u32) -> bool = |e| e % 2 == 1;
+    let all: fn(u32) -> bool = |_| true;
+    let first: fn(u32) -> bool = |e| e <= 100;
+    let mut said = String::new();
+    let mut run = || -> Result<(), String> {
+        for still in [false, true] {
+            let (g0, a0) = (shot(false, still, none)?.0, shot(true, still, none)?.0);
+            said += &format!("\nstill {still}: none grouped/apart: {}\n", diff(&g0, &a0));
+            for (name, sel) in [("odd", odd), ("all", all), ("group 0", first)] {
+                let ((g, gs), (a, as_)) = (shot(false, still, sel)?, shot(true, still, sel)?);
+                said += &format!("still {still} {name}: [{gs}] [{as_}]\n  grouped/apart: {}\n", diff(&g, &a));
+                said += &format!("  grouped none->sel: {}\n", diff(&g0, &g));
+                said += &format!("  apart none->sel: {}\n", diff(&a0, &a));
+                let at = 89259 * 4;
+                said += &format!("  pixel: {:?} {:?} {:?} {:?}\n", &g0[at..at + 3], &a0[at..at + 3], &g[at..at + 3], &a[at..at + 3]);
+            }
+        }
+        Ok(())
+    };
+    let r = run();
+    panic!("probe {r:?}{said}");
+}
