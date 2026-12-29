@@ -384,6 +384,12 @@ fn numbers(s: &str) -> Vec<f64> {
 
 /// Four bridges against a calculation of their own: reactions of a continuous beam (1.25 q l on
 /// one inner support, 1.143 q l on the outer ones of three), pier and footing by the formulas above.
+///
+/// Truss with one pier: a footbridge has to reach 3 Hz, so the steel follows from stiffness, not
+/// from strength. Areas in m2, 7.85 t/m3: deck girders I 1200x600 (flanges 48, web 30) 0.0907 x
+/// 240 m = 171 t, top chords CHS 914x28 0.0779 x 240 m = 147 t, web CHS 508x16 0.0247 x (430 m +
+/// 100 m of top bracing) = 103 t, cross beams 5 t, wind bracing 3 t, 429 t in all.
+/// q = 1.35 (9.81 x 429 / 240 + 3 x 4) + 1.5 x 2.5 x 4 = 54.9 kN/m; 1.25 q 60 m = 4114 kN.
 #[test]
 fn piers_and_footings_agree_with_a_second_calculation() {
     // kind, span, bays, piers, width, deck height, depth of the wind face; vertical and sideways
@@ -391,7 +397,7 @@ fn piers_and_footings_agree_with_a_second_calculation() {
     for (kind, span, bays, piers, width, z, face, n0, h0) in [
         ("girder", 60.0, 12, 3, 5.0, 7.0, 1.3, 690.0, 16.5),
         ("girder", 60.0, 12, 1, 4.0, 6.0, 1.3, 1336.0, 36.4),
-        ("truss", 120.0, 24, 1, 4.0, 8.0, 4.3, 3419.0, 241.5),
+        ("truss", 120.0, 24, 1, 4.0, 8.0, 4.3, 4114.0, 241.5),
         ("truss", 120.0, 24, 2, 4.0, 8.0, 4.3, 1866.0, 141.7),
     ] {
         let depth = if kind == "truss" { ", depth = 3" } else { "" };
