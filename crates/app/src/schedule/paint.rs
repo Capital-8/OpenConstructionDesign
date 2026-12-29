@@ -26,7 +26,7 @@ pub const INK: [u8; 3] = [20, 20, 20];
 impl Tint {
     pub const ALL: [Tint; 6] = [Tint::Red, Tint::Orange, Tint::Yellow, Tint::Green, Tint::Blue, Tint::Gray];
 
-    /// The word in the stored view.
+    /// The word in the stored view and in the form an agent writes.
     pub fn key(self) -> &'static str {
         match self {
             Tint::Red => "red",
@@ -193,6 +193,39 @@ pub fn from_json(j: &J) -> Result<Vec<Rule>, String> {
         J::Array(v) => Ok(v.iter().map(one_from_json).collect()),
         _ => Err("format".to_string()),
     }
+}
+
+fn items(text: &str) -> impl Iterator<Item = &str> {
+    text.split([';', '\n']).map(str::trim).filter(|t| !t.is_empty())
+}
+
+/// One typed rule: `area: <10 -> red`, `mark: empty -> yellow row`.
+fn parse_one(t: &str) -> Option<Rule> {
+    let (cond, paint) = t.rsplit_once("->")?;
+    let (key, when) = super::multi::parse_filters(cond).pop()?;
+    let mut words = paint.split_whitespace();
+    let tint = Tint::parse(words.next()?)?;
+    let row = match (words.next(), words.next()) {
+        (None, _) => false,
+        (Some(w), None) if w.eq_ignore_ascii_case("row") => true,
+        _ => return None,
+    };
+    Some(Rule { key, when, tint, row, raw: None })
+}
+
+/// Rules as an agent writes them, split by `;` or a line break.
+pub fn parse(text: &str) -> Vec<Rule> {
+    items(text).filter_map(parse_one).collect()
+}
+
+/// The typed items that are no rule: the reply names them instead of dropping them in silence.
+pub fn unread(text: &str) -> Vec<String> {
+    items(text).filter(|t| parse_one(t).is_none()).map(String::from).collect()
+}
+
+pub fn text(rules: &[Rule]) -> String {
+    let one = |r: &Rule| format!("{}: {} -> {}{}", r.key, r.when, r.tint.key(), if r.row { " row" } else { "" });
+    rules.iter().map(one).collect::<Vec<_>>().join("; ")
 }
 
 #[cfg(test)]
