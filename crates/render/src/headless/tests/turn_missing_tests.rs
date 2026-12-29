@@ -86,7 +86,7 @@ fn a_turn_over_the_limit_keeps_every_large_group() {
     v.r.chunks.cfg.sync_tris = u64::MAX;
     // no group counts as small enough for a box
     v.r.chunks.cfg.impostor_max_px = 0.0;
-    (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.draws_moving, v.r.chunks.cfg.max_box_copies) = (0.0, 1, 0);
+    (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.draws_moving) = (0.0, 1);
     v.r.set_scene(&v.device, &scene);
     v.r.chunks.build_all(&v.device);
     let mut picture = vec![];
