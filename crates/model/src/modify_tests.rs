@@ -1721,10 +1721,10 @@ fn a_split_slab_gives_each_hole_to_its_part() {
     let first = crate::phases::first(&f.m.db).unwrap().unwrap();
     let late = f.m.add_phase("Later", None).unwrap();
     f.m.set_current_phase(late).unwrap();
+    let was = born(&f.m, "slab", s, first);
     let before = db_hash(&f.m);
     let n = f.m.split_slab(s, (3.0, -1.0), (3.0, 5.0)).unwrap();
-    let born = "SELECT COALESCE((SELECT created FROM elem_phase WHERE kind='slab' AND ref=?1), ?2)";
-    assert_eq!(f.m.sql().query_row(born, [n, first], |r| r.get::<_, i64>(0)).unwrap(), first);
+    assert_eq!((born(&f.m, "slab", n, first), born(&f.m, "slab", s, first)), (was, was));
     let holes = |m: &Model, s: i64| m.host_openings(crate::OpeningHost::Slab(s)).unwrap().len();
     assert_eq!((holes(&f.m, n), holes(&f.m, s)), (1, 0));
     f.m.undo().unwrap();
@@ -1770,6 +1770,12 @@ fn a_copy_keeps_values_and_sweeps_but_not_the_element_key() {
     assert_eq!(n, 1);
 }
 
+/// The phase an element was built in; no row means the first one.
+fn born(m: &Model, kind: &str, id: i64, first: i64) -> i64 {
+    let q = "SELECT COALESCE((SELECT created FROM elem_phase WHERE kind=?1 AND ref=?2), ?3)";
+    m.sql().query_row(q, rusqlite::params![kind, id, first], |r| r.get(0)).unwrap()
+}
+
 /// A split wall is still one wall in two parts: the new part is not "new construction".
 #[test]
 fn a_split_wall_keeps_phase_values_and_sweeps_on_both_parts() {
@@ -1781,13 +1787,13 @@ fn a_split_wall_keeps_phase_values_and_sweeps_on_both_parts() {
     let first = crate::phases::first(&f.m.db).unwrap().unwrap();
     let late = f.m.add_phase("Later", None).unwrap();
     f.m.set_current_phase(late).unwrap();
+    let was = born(&f.m, "wall", w, first);
+    assert_ne!(was, late);
     let before = db_hash(&f.m);
 
     let n = f.m.split_wall_at(w, (2.0, 0.0)).unwrap();
     for id in [w, n] {
-        let born = "SELECT COALESCE((SELECT created FROM elem_phase WHERE kind='wall' AND ref=?1), ?2)";
-        let at: i64 = f.m.sql().query_row(born, [id, first], |r| r.get(0)).unwrap();
-        assert_eq!(at, first, "wall {id}");
+        assert_eq!(born(&f.m, "wall", id, first), was, "wall {id}");
         assert_eq!(count(&f.m, "SELECT count(*) FROM prop WHERE kind='wall' AND key='Comments' AND ref=?1", id), 1);
         let run: (f64, f64) =
             f.m.sql().query_row("SELECT s0,s1 FROM wall_sweep WHERE wall=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
