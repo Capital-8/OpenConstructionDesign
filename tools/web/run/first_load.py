@@ -15,14 +15,31 @@ from playwright.sync_api import sync_playwright
 TAG, RUN = sys.argv[1], sys.argv[2]
 WORK = Path(tempfile.mkdtemp(prefix="ddc_first_"))
 OUT = Path("shots"); OUT.mkdir(exist_ok=True)
+PASSES = os.environ.get("FIRST_VIEW") == "2"  # GPU time of each render pass at the first 3D view
 VIEW = os.environ.get("FIRST_VIEW") == "1"  # only the first 3D view, no screenshots in the way, every GL call timed
-N = 12 if VIEW else 5
-MBIT = (0,) if VIEW else (20, 0)  # 0: not throttled
+N = 2 if PASSES else 12 if VIEW else 5
+MBIT = (0,) if VIEW or PASSES else (20, 0)  # 0: not throttled
 GLTIME = """(() => { const C = window.__gl = [], L = window.__long = [], P = window.WebGL2RenderingContext?.prototype;
   new PerformanceObserver((l) => l.getEntries().forEach((e) => L.push([e.startTime, e.duration]))).observe({ type: "longtask", buffered: true });
   if (P) for (const k of Object.getOwnPropertyNames(P)) { const d = Object.getOwnPropertyDescriptor(P, k); if (k === "constructor" || typeof d.value !== "function") continue;
     const f = d.value; P[k] = function (...a) { const t = performance.now(); try { return f.apply(this, a); } finally { const n = performance.now() - t; if (n > 5) C.push([t, n, k]); } }; } })();"""
 ARGS = ["--ignore-gpu-blocklist"] + (["--use-angle=d3d11"] if os.name == "nt" else ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
+GPU = r"""(() => { const P = window.WebGL2RenderingContext?.prototype; if (!P) return;
+  const G = window.__p = { on: false, ext: undefined, cur: null, pend: [], rows: [], frames: [], last: 0, vp: [0, 0], col: false, dep: false, progs: 0 };
+  const close = (gl) => { if (G.cur) { gl.endQuery(G.ext.TIME_ELAPSED_EXT); G.pend.push(G.cur); G.cur = null; } };
+  const open = (gl) => { if (!G.on) return null; if (G.ext === undefined) G.ext = gl.getExtension("EXT_disjoint_timer_query_webgl2"); if (!G.ext) return null;
+    if (!G.cur) { const q = gl.createQuery(); gl.beginQuery(G.ext.TIME_ELAPSED_EXT, q); G.cur = { gl, q, w: G.vp[0], h: G.vp[1], c: G.col, d: G.dep, draws: 0, verts: 0, progs: new Set() }; } return G.cur; };
+  const wrap = (k, make) => { const f = P[k]; if (f) P[k] = make(f); };
+  for (const k of ["bindFramebuffer", "framebufferTexture2D", "framebufferTextureLayer", "framebufferRenderbuffer"]) wrap(k, (f) => function (...a) { close(this);
+    if (k !== "bindFramebuffer") { const on = !!a[k === "framebufferTextureLayer" ? 2 : 3]; if (a[1] === 0x8CE0) G.col = on; if (a[1] === 0x8D00 || a[1] === 0x821A) G.dep = on; } return f.apply(this, a); });
+  wrap("viewport", (f) => function (x, y, w, h) { G.vp = [w, h]; return f.call(this, x, y, w, h); });
+  wrap("useProgram", (f) => function (p) { if (p && !p.__n) p.__n = ++G.progs; this.__prog = p?.__n; return f.call(this, p); });
+  for (const [k, n, i] of [["drawArrays", 2, 0], ["drawElements", 1, 0], ["drawArraysInstanced", 2, 3], ["drawElementsInstanced", 1, 4], ["drawRangeElements", 3, 0]]) wrap(k, (f) => function (...a) {
+    const c = open(this); if (c) { c.draws++; c.verts += a[n] * (i ? a[i] : 1); c.progs.add(this.__prog); } return f.apply(this, a); });
+  wrap("blitFramebuffer", (f) => function (...a) { close(this); const c = open(this); if (c) c.blit = a[6] + "x" + a[7]; const r = f.apply(this, a); close(this); return r; });
+  const poll = () => { const now = performance.now(); if (G.on && G.last) G.frames.push(Math.round(now - G.last)); G.last = now;
+    while (G.pend.length && G.pend[0].gl.getQueryParameter(G.pend[0].q, 0x8867)) { const x = G.pend.shift(); G.rows.push([x.w, x.h, x.c ? 1 : 0, x.d ? 1 : 0, x.draws, x.verts, [...x.progs].join("+"), x.blit || "", x.gl.getQueryParameter(x.q, 0x8866) / 1e6]); x.gl.deleteQuery(x.q); }
+    requestAnimationFrame(poll); }; requestAnimationFrame(poll); })();"""
 INIT = """(() => { const M = window.__m = {gaps: [], first: 0}; let last = performance.now();
   const tick = () => { const n = performance.now(); if (n - last > 150) M.gaps.push([Math.round(last), Math.round(n - last)]); last = n;
     if (window.ddc?.started && !M.first) M.first = n; requestAnimationFrame(tick); }; requestAnimationFrame(tick); })();"""
@@ -71,6 +88,7 @@ def one(pw, url, which, mbit, i):
     try:
         ctx.add_init_script(INIT)
         if VIEW: ctx.add_init_script(GLTIME)
+        if PASSES: ctx.add_init_script(GPU)
         p = Page.__new__(Page); p.g = ctx.new_page()
         errors = []
         p.g.on("pageerror", lambda e: errors.append(str(e)[:200])); p.g.on("crash", lambda _: errors.append("crash"))
@@ -96,6 +114,19 @@ def one(pw, url, which, mbit, i):
         p.g.keyboard.press("Escape"); until(lambda: len(set(texts()) - before) <= 3, 10); before = set(texts())
         mark = p.ev("performance.now()"); t1 = time.time(); p.key("Control+3")
         seen, quiet, last, shot, view = set(), time.time(), None, False, False
+        if PASSES:
+            p.ev("window.__p.on = true"); p.g.wait_for_timeout(60000)
+            G = p.ev("(({ rows, frames, ext }) => ({ rows, frames, ext: !!ext }))(window.__p)")
+            r["timer_queries"] = G["ext"]; r["frames_over_200ms"] = [x for x in G["frames"] if x > 200][:60]
+            sums = {}
+            for w, h, c, d, draws, verts, progs, blit, ms in G["rows"]:
+                k = f"{w}x{h} colour={c} depth={d} draws={draws} verts={verts} programs={progs} blit={blit}"
+                n, total, top = sums.get(k, (0, 0.0, 0.0)); sums[k] = (n + 1, total + ms, max(top, ms))
+            print("PASSES", which, i, "total_gpu_ms", round(sum(t for _, t, _ in sums.values())), "passes", len(G["rows"]), flush=True)
+            for k, (n, total, top) in sorted(sums.items(), key=lambda x: -x[1][1])[:24]:
+                print("PASS", which, i, f"total={total:.0f} n={n} max={top:.0f}", k, flush=True)
+            p.g.screenshot(path=str(OUT / f"{which}{i}_passes.png"))
+            return r
         if VIEW:
             p.g.wait_for_timeout(40000)
             s = p.screen(); r["view3d"] = bool(s.get("view3d"))
