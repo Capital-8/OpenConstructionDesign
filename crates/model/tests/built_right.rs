@@ -684,7 +684,7 @@ proptest! {
             for (i, b) in all.iter().enumerate() {
                 sound(&format!("railing body {i}"), b)?;
             }
-            near("schedule against body", q.post_volume + q.baluster_volume + q.rail_volume, volume(&all), 1e-2)?;
+            near("schedule against body", q.post_volume + q.baluster_volume + q.rail_volume + q.bottom_volume, volume(&all), 1e-2)?;
             let posts = m.railing_layout(id).map_err(|e| e.to_string())?.posts;
             for i in 0..posts.len() {
                 if posts[..i].iter().any(|p| (*p - posts[i]).len() < 1e-6) {
@@ -726,17 +726,11 @@ proptest! {
                 near(&format!("schedule of {kind} {id} against its body"), q.volume, x.volume(), 1e-3)?;
                 all.push(x);
             }
-            // round the node, where the bodies meet; beams at a column end at it one by one, so only a
-            // column that covers the corner between them keeps them apart
-            let (sin, cos) = (deg as f64).to_radians().sin_cos();
-            let corner = corner_reach(b as f64 / 200.0, bx as f64 / 200.0, sin, cos.abs());
-            let judged = !column || corner < c as f64 / 200.0;
-            let inside = c as f64 / 200.0 - 1e-3;
+            // round the node, where the bodies meet
             for i in 0..4096usize {
                 let at = |k: usize| ((k % 16) as f64 + 0.417) / 16.0;
                 let q = v3(at(i) - 0.5, at(i / 16) - 0.5, 3.0 - at(i / 256) * 0.6);
-                let seen = judged || (q.x.abs() < inside && q.y.abs() < inside);
-                if seen && holding(&all, q) > 1 && !at_a_face(&all, q) {
+                if holding(&all, q) > 1 && !at_a_face(&all, q) {
                     return Err(format!("two members at {q:?}"));
                 }
             }
@@ -776,12 +770,9 @@ proptest! {
             if bulge == 0 {
                 return bodies(&m, "curtain_wall", id).map(|_| ());
             }
-            // on a curve a flat piece ends square at a mullion turned by half the angle of one panel:
-            // its corner may stand in by half the depth on that slope
-            let turn = 2.0 * (bulge as f64 / 10.0).abs().atan() * (su as f64 / 100.0 / l).min(1.0);
-            let skin = 0.002 + (md as f64 / 200.0).max(0.0125) * turn.min(1.2).tan();
+            // on a curve the flat pieces end on the mullion faces, like the straight ones
             for (_, b) in m.joined_parts("curtain_wall", id).map_err(|e| e.to_string())? {
-                sound_but("curved curtain wall", &b, true, skin)?;
+                sound_but("curved curtain wall", &b, true, SKIN)?;
             }
             Ok(())
         })())?;
@@ -881,8 +872,7 @@ fn roof(plan: &[P], slopes: &[Option<f64>], over: i32, t: &[i32]) -> Result<(Mod
         // the flattest edge has the overhang typed, steeper ones less, so that the eaves stay level
         return Err(format!("plan of the roof {}, from {} to {hand}", g.plan_area, area(plan)));
     }
-    // a gable inside a roof of unequal slopes is a step: the two sides lie on each other there
-    let b = bodies_but(&m, "roof", id, !equal && slopes.contains(&None))?;
+    let b = bodies(&m, "roof", id)?;
     let v = volume(&b);
     let q = sum(&m, "SELECT SUM(volume) FROM roof_qty WHERE roof=?1", id);
     if equal {
