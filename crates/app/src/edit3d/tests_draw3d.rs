@@ -409,3 +409,84 @@ fn the_column_preview_follows_a_change_while_the_tool_is_armed() {
     r.hover(1.2, 1.0, 0.5);
     assert!((height(&r) - before - 1.0).abs() < 1e-4, "{before} -> {}", height(&r));
 }
+
+#[test]
+fn a_room_on_a_raised_plane_has_the_figures_of_the_same_room_drawn_in_plan() {
+    let mut r = Rig::new("");
+    // on the level (the plan tools), then 6 m away on a plane 0.5 above it
+    for (up, x0) in [(0.0, -2.0), (0.5, 4.0)] {
+        if up > 0.0 {
+            r.raise(up as f32);
+        }
+        let corners = [(x0, 0.0), (x0 + 4.0, 0.0), (x0 + 4.0, 3.0), (x0, 3.0)];
+        assert!(r.a.run("e3d.wall"));
+        r.settle();
+        for (x, y) in corners.into_iter().chain([corners[0]]) {
+            r.click_up(x, y, up);
+        }
+        r.leave();
+        assert!(r.a.run("e3d.floor"));
+        r.settle();
+        for (x, y) in corners {
+            r.click_up(x, y, up);
+        }
+        r.key(Key::Enter);
+        r.leave();
+        assert!(r.a.run("e3d.column"));
+        r.settle();
+        r.click_up(x0 + 2.0, 1.5, up);
+        r.leave();
+        assert!(r.a.run("e3d.beam"));
+        r.settle();
+        r.click_up(x0, -2.0, up);
+        r.click_up(x0 + 4.0, -2.0, up);
+        r.leave();
+    }
+    // every figure of the second room is that of the first
+    for (table, sql, n) in [
+        ("walls", "SELECT SUM(plan_area), SUM(volume) FROM wall_qty GROUP BY wall ORDER BY wall", 8),
+        ("floors", "SELECT SUM(area), SUM(volume) FROM slab_qty GROUP BY slab ORDER BY slab", 2),
+        ("columns", "SELECT length, volume, surface FROM member_qty WHERE kind = 'col' ORDER BY ref", 2),
+        ("beams", "SELECT length, volume, surface FROM member_qty WHERE kind = 'beam' ORDER BY ref", 2),
+    ] {
+        let rows = r.rows(sql);
+        assert_eq!(rows.len(), n, "{table}: {rows:?} {:?}", r.a.ed.status);
+        let (plan, raised) = rows.split_at(n / 2);
+        let same = plan.iter().flatten().zip(raised.iter().flatten()).all(|(a, b)| (a - b).abs() < 1e-3);
+        assert!(same, "{table}: plan {plan:?} raised {raised:?}");
+    }
+    let outline = r.rows("SELECT x, y FROM slab_vertex WHERE ring = 0");
+    assert_eq!(outline.len(), 8, "{outline:?}");
+    let (plan, raised) = outline.split_at(4);
+    assert!(plan.iter().zip(raised).all(|(a, b)| (b[0] - a[0] - 6.0).abs() < 1e-2 && (b[1] - a[1]).abs() < 1e-2), "{outline:?}");
+}
+
+#[test]
+fn tab_reaches_the_floor_behind_a_wall_and_esc_lets_it_go_without_a_change() {
+    let mut r = Rig::new("e3d.floor");
+    for (x, y) in [(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)] {
+        r.click(x, y);
+    }
+    r.key(Key::Enter);
+    r.leave();
+    assert!(r.a.run("e3d.wall"));
+    r.settle();
+    r.click(0.5, 1.5);
+    r.click(3.5, 1.5);
+    r.leave();
+    r.settle();
+    let undo = r.a.ed.undo_len();
+    let top = r.a.ed.height;
+    let picked = |r: &Rig| r.a.view.e3.sel.iter().map(|t| t.cat).collect::<Vec<_>>();
+    r.click_up(2.0, 1.5, top);
+    assert_eq!(picked(&r), [Cat::Wall], "{:?}", r.a.ed.status);
+    r.key(Key::Escape);
+    assert!(picked(&r).is_empty());
+    r.hover(2.0, 1.5, top);
+    r.key(Key::Tab);
+    r.click_up(2.0, 1.5, top);
+    assert_eq!(picked(&r), [Cat::Slab], "the floor behind the wall: {:?}", r.a.ed.status);
+    r.key(Key::Escape);
+    assert!(picked(&r).is_empty());
+    assert_eq!(r.a.ed.undo_len(), undo, "choosing changes nothing");
+}
