@@ -58,9 +58,10 @@ def mm(name, value, **more):
 
 DOOR = {
     "name": "Own Leaf Door", "category": "door", "host": "wall", "ifc": "IfcDoor DOOR",
-    "params": [mm("Width", 900), mm("Height", 2100), mm("LeafT", 40, scope="instance", min=20, max=100)],
+    "params": [mm("Width", 900), mm("Height", 2100), mm("LeafT", 40, scope="instance", min=20, max=100),
+               {"name": "LeafMat", "type": "material", "default": "Wood", "scope": "instance"}],
     "forms": [
-        {"name": "Leaf", "extrude": {"rect": ["-Width / 2", "-LeafT / 2", "Width / 2", "LeafT / 2"]}, "z": [0, "Height"], "material": "Wood"},
+        {"name": "Leaf", "extrude": {"rect": ["-Width / 2", "-LeafT / 2", "Width / 2", "LeafT / 2"]}, "z": [0, "Height"], "mat": "LeafMat"},
         {"name": "Hole", "extrude": {"rect": ["-Width / 2", "-1m", "Width / 2", "1m"]}, "z": [0, "Height"], "void": True},
     ],
     "types": [{"name": "Std", "values": {"Width": 900}}],
@@ -80,16 +81,17 @@ VENT = {
 
 project = out / "s0.ddc"
 need(run("new", str(project), "--levels", "2").returncode == 0, "new")
-need(write("create_elements", {"cat": "wall", "items": [{"a": [0, 0], "b": [8, 0], "type": "Masonry 200", "height": 3}]}), "wall")
+need(write("create_elements", {"cat": "wall", "items": [{"a": [0, 0], "b": [8, 0], "type": "Masonry 200", "height": 3, "base_offset": 0.15}]}), "wall")
 wall = rows("SELECT min(id) id FROM wall")[0].get("id")
-need(write("create_elements", {"cat": "roof", "items": [{"ring": [[0, 0], [8, 0], [8, 6], [0, 6]], "slope": 30, "offset": 3.0}]}), "roof")
+need(write("create_elements", {"cat": "roof", "items": [{"ring": [[0, 0], [8, 0], [8, 6], [0, 6]], "slope": 30, "offset": 3.0, "overhang": 0.3}]}), "roof")
 for f in (DOOR, SHELF, VENT):
     need(write("define_family", {"family": f}), f["name"])
 
 need(write("create_elements", {"cat": "comp", "items": [
-    {"family": "Own Leaf Door", "type": "Std", "host": f"wall:{wall}", "at": [2, 0, 0], "values": {"LeafT": 0.06}},
+    {"family": "Own Leaf Door", "type": "Std", "host": f"wall:{wall}", "at": [2, 0, 0.1], "values": {"LeafT": 0.06, "LeafMat": "Steel"}},
     {"family": "Own Leaf Door", "type": "Std", "host": f"wall:{wall}", "at": [6, 0, 0]}]}), "door component")
-need(write("create_elements", {"cat": "comp", "items": [{"family": "Marked Shelf", "type": "Std", "at": [1, 2, 0]}]}), "shelf")
+need(write("create_elements", {"cat": "comp", "level": "Level 2", "items": [
+    {"family": "Marked Shelf", "type": "Std", "at": [1, 2, 0.25], "rotation": 15}]}), "shelf")
 need(write("create_elements", {"cat": "comp", "items": [
     {"family": "Roof Vent", "type": "Std", "at": [4, 2, 4.4], "rotation": 30, "values": {"Rise": 0.7}}]}), "vent")
 
@@ -105,16 +107,20 @@ need(write("elem_set", {"ref": f"comp:{shelf}", "name": "mark", "value": "P7"}),
 need(write("create_elements", {"cat": "door", "items": [{"wall": f"wall:{wall}", "along": 4, "width": 0.9, "height": 2.1}]}), "drawn door")
 drawn = rows("SELECT max(id) id FROM opening")[0].get("id")
 run("tool", "elem_describe", json.dumps({"ref": f"opening:{drawn}"}), "--project", str(project))
+door = rows("SELECT min(id) id FROM comp")[0].get("id")
+for ref in (f"comp:{door}", f"comp:{shelf}"):
+    need(write("elem_set", {"ref": ref, "name": "mirror", "value": "yes"}), f"mirror of {ref}")
 need(write("elem_set_type", {"ref": f"opening:{drawn}", "type": "Std"}), "type of the drawn door")
 run("tool", "elem_describe", json.dumps({"ref": f"opening:{drawn}"}), "--project", str(project))
 need(write("elem_set", {"ref": f"opening:{drawn}", "name": "LeafT", "value": "0.055"}), "leaf of the drawn door")
-need(write("elem_set", {"ref": f"opening:{drawn}", "name": "mark", "value": "D9"}), "mark of the drawn door")
+for name, value in (("LeafMat", "Steel"), ("swing_side", "yes"), ("swing_hinge", "yes"), ("sill", "0.05"), ("mark", "D9")):
+    need(write("elem_set", {"ref": f"opening:{drawn}", "name": name, "value": value}), f"{name} of the drawn door")
 
 for ref in [f"comp:{r['id']}" for r in rows("SELECT id FROM comp ORDER BY id") if "id" in r] + [f"opening:{drawn}", f"wall:{wall}"]:
     said[ref] = {t: run("tool", t, json.dumps({"ref": ref}), "--project", str(project)).stdout for t in ("elem_describe", "get_element")}
 said["quantities"] = run("tool", "quantities", json.dumps({"group_by": "type"}), "--project", str(project)).stdout
 for q in ("SELECT * FROM meta", "SELECT * FROM comp", "SELECT * FROM comp_type", "SELECT * FROM comp_qty", "SELECT * FROM prop",
-          "SELECT * FROM opening", "SELECT * FROM opening_comp", "SELECT * FROM pparam", "SELECT * FROM pparam_value", "SELECT * FROM wall_qty", "SELECT * FROM roof_qty", "SELECT id, name, def FROM comp_family",
+          "SELECT * FROM opening", "SELECT * FROM opening_comp", "SELECT * FROM pparam", "SELECT * FROM pparam_val", "SELECT * FROM wall", "SELECT * FROM wall_qty", "SELECT * FROM roof_qty", "SELECT id, name, def FROM comp_family",
           "SELECT * FROM roof", "SELECT name FROM sqlite_master WHERE type='table'"):
     said[q] = rows(q)
     print("OLD-VALUES", q, json.dumps(said[q], default=str)[:3000])
@@ -126,3 +132,4 @@ data = project.read_bytes()
 (out / "house_2.1.4_values.ddc.z").write_bytes(zlib.compress(data, 9))
 (out / "said.json").write_text(json.dumps(said, indent=1, default=str), encoding="utf-8")
 print("OLD-VALUES bytes", len(data), "packed", (out / "house_2.1.4_values.ddc.z").stat().st_size, "not made:", failed)
+sys.exit(1 if failed else 0)
