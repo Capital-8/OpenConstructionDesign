@@ -425,8 +425,17 @@ impl Model {
     /// True when any element has level `id` as its base level, of every kind; datums, top
     /// attachments and sheet views do not count.
     pub fn level_has_elements(&self, id: i64) -> Result<bool, Error> {
+        self.level_based(id, &[])
+    }
+
+    /// True when the level is a storey of its own: something other than a roof stands on it.
+    pub fn level_is_storey(&self, id: i64) -> Result<bool, Error> {
+        self.level_based(id, &["roof", "roof_taper"])
+    }
+
+    fn level_based(&self, id: i64, except: &[&str]) -> Result<bool, Error> {
         for (child, col, p) in REFS {
-            if p != "level" || col != "level" || OWNED.contains(&child) || child == "wall_attach_level" {
+            if p != "level" || col != "level" || OWNED.contains(&child) || child == "wall_attach_level" || except.contains(&child) {
                 continue;
             }
             let q = format!("SELECT EXISTS(SELECT 1 FROM {child} WHERE level=?1)");
