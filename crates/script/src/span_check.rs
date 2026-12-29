@@ -408,8 +408,6 @@ pub(crate) struct Lat {
     loads: [Vec<(usize, [f64; 3])>; 3],
     /// The imposed loads once more, by span of a continuous beam; empty: a single span.
     spans: Vec<Vec<(usize, [f64; 3])>>,
-    /// Where a continuous beam along x rests, its ends included; empty: a single span.
-    pub rests: Vec<f64>,
     pub side: Option<SideFrames>,
 }
 
@@ -519,20 +517,6 @@ impl Lat {
             out[*n] -= f[2] / GRAV;
         }
         out
-    }
-
-    /// The weight of a continuous beam turned up in every second span, as neighbouring spans
-    /// swing. Longer spans swing further: each counts with the square of its length.
-    fn swing(&self, mass: &[f64]) -> Vec<(usize, f64)> {
-        let lens: Vec<f64> = self.rests.windows(2).map(|w| w[1] - w[0]).collect();
-        let most = lens.iter().fold(0.0f64, |a, x| a.max(*x));
-        let of = |(n, m): (usize, &f64)| {
-            let x = self.nodes[n].x;
-            let k = self.rests[1..].iter().position(|r| x < *r).unwrap_or(lens.len() - 1);
-            let sign = if k % 2 == 0 { -1.0 } else { 1.0 };
-            (n, sign * m * GRAV * (lens[k] / most).powi(2))
-        };
-        mass.iter().enumerate().map(of).collect()
     }
 
     /// Members of group `g`.
@@ -685,11 +669,6 @@ fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
             combos.push(combo(&format!("{name} set {}", i + 1), &f));
         }
     }
-    if lat.rests.len() > 2 {
-        let up = lat.swing(&lat.masses(groups, lads));
-        let loads = up.iter().map(|(n, f)| Load::Node { node: *n, f: [0.0, 0.0, *f, 0.0, 0.0, 0.0] }).collect();
-        cases.push(LoadCase { name: "swing".into(), loads });
-    }
     Frame {
         nodes: lat.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(),
         materials: vec![Material { e: E, g: G, density: DENSITY }],
@@ -805,13 +784,9 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             dead = dead.max(-sol.cases[0].disp[n][2]);
         }
     }
-    let f1 = if lat.rests.len() > 2 {
-        // the shape under that load is close to the lowest mode: Rayleigh's quotient of it
-        let mass = lat.masses(groups, lads);
-        let u = &sol.cases[fr.cases.len() - 1].disp;
-        let up: f64 = lat.swing(&mass).iter().map(|(n, f)| f * u[*n][2]).sum();
-        let moved: f64 = mass.iter().zip(u).map(|(m, d)| m * (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])).sum();
-        if moved > 0.0 { (up / moved).max(0.0).sqrt() / (2.0 * PI) } else { f64::INFINITY }
+    let f1 = if lat.spans.len() > 1 {
+        let shapes: Vec<&[[f64; 6]]> = (0..lat.spans.len()).map(|k| &sol.cases[3 + k].disp[..]).collect();
+        lowest(&lat.spans, &shapes, &lat.masses(groups, lads))
     } else if dead > 1e-9 {
         0.18 * (GRAV / dead).sqrt()
     } else {
@@ -852,6 +827,56 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
     }
     let free = free.map(|f| f.1 * r.get("eff_len"));
     Ok(Result_ { util, torsion, nmax, defl, limit, at, by, f1, react, low_by, sag, free })
+}
+
+/// Lowest frequency (Hz) of a continuous beam among the shapes made up of its sags under a load
+/// on each span alone (Ritz): the least w^2 of A x = w^2 B x, by inverse iteration.
+fn lowest(loads: &[Vec<(usize, [f64; 3])>], shapes: &[&[[f64; 6]]], mass: &[f64]) -> f64 {
+    let n = shapes.len();
+    let work = |i: usize, j: usize| loads[i].iter().map(|(k, f)| (0..3).map(|d| f[d] * shapes[j][*k][d]).sum::<f64>()).sum::<f64>();
+    let moved = |i: usize, j: usize| {
+        let at = |(k, m): (usize, &f64)| m * (0..3).map(|d| shapes[i][k][d] * shapes[j][k][d]).sum::<f64>();
+        mass.iter().enumerate().map(at).sum::<f64>()
+    };
+    let table = |f: &dyn Fn(usize, usize) -> f64| (0..n).map(|i| (0..n).map(|j| f(i, j)).collect::<Vec<f64>>()).collect::<Vec<_>>();
+    let (a, b) = (table(&work), table(&moved));
+    let times = |m: &[Vec<f64>], x: &[f64]| m.iter().map(|r| r.iter().zip(x).map(|(p, q)| p * q).sum()).collect::<Vec<f64>>();
+    let dot = |x: &[f64], y: &[f64]| x.iter().zip(y).map(|(p, q)| p * q).sum::<f64>();
+    // neighbouring spans swing against each other
+    let mut x: Vec<f64> = (0..n).map(|k| if k % 2 == 0 { 1.0 } else { -1.0 }).collect();
+    for _ in 0..200 {
+        let Some(y) = solved(&a, times(&b, &x)) else { return f64::INFINITY };
+        let most = y.iter().fold(0.0f64, |p, q| p.max(q.abs()));
+        if most <= 0.0 {
+            return f64::INFINITY;
+        }
+        x = y.iter().map(|q| q / most).collect();
+    }
+    (dot(&x, &times(&a, &x)) / dot(&x, &times(&b, &x))).sqrt() / (2.0 * PI)
+}
+
+/// x of A x = b for a small symmetric positive A.
+fn solved(a: &[Vec<f64>], mut b: Vec<f64>) -> Option<Vec<f64>> {
+    let n = b.len();
+    let mut a = a.to_vec();
+    for i in 0..n {
+        let row = a[i].clone();
+        if row[i].is_nan() || row[i] <= 0.0 {
+            return None;
+        }
+        for j in i + 1..n {
+            let f = a[j][i] / row[i];
+            for (p, q) in a[j].iter_mut().zip(&row).skip(i) {
+                *p -= f * q;
+            }
+            b[j] -= f * b[i];
+        }
+    }
+    for i in (0..n).rev() {
+        let known: f64 = (i + 1..n).map(|j| a[i][j] * b[j]).sum();
+        b[i] = (b[i] - known) / a[i][i];
+    }
+    Some(b)
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -1168,9 +1193,6 @@ mod tests {
         for k in 0..=n {
             lat.support(at(k * PARTS), [k == 0, true, true], false);
         }
-        if split && n > 1 {
-            lat.rests = (0..=n).map(start).collect();
-        }
         for i in 0..n * PARTS {
             let h = ls[i / PARTS] / PARTS as f64;
             for p in [at(i), at(i + 1)] {
@@ -1262,26 +1284,38 @@ mod tests {
     }
 
     /// Equal spans swing against each other: the moment over the support between them is nil, so
-    /// each moves as one simple span, f = pi / 2 sqrt(E I / m l^4). Unequal spans are held
-    /// against the modes of the solver.
+    /// each moves as one simple span, f = pi / 2 sqrt(E I / m l^4). All layouts are held against
+    /// the modes of the solver; shapes made up of sags come out about 0.1 % too high.
     #[test]
     fn the_frequency_of_a_continuous_beam_is_that_of_its_lowest_mode() {
         let sec = ladder(Ladder::Beam)[0].clone();
-        for ls in [vec![10.0, 10.0], vec![10.0; 3], vec![10.0, 15.0], vec![10.0, 20.0, 10.0]] {
-            let lat = beam_over(&ls, 1000.0, true);
+        for ls in [
+            vec![10.0, 10.0],
+            vec![10.0; 3],
+            vec![10.0, 15.0],
+            vec![10.0, 10.0, 15.0],
+            vec![10.0, 20.0, 10.0, 20.0],
+            vec![10.0, 20.0, 10.0, 20.0, 10.0, 20.0, 10.0, 20.0, 20.0],
+        ] {
+            let mut lat = beam_over(&ls, 1000.0, true);
+            // only the modes in the plane of the loads are wanted
+            let held: Vec<usize> = lat.sup.iter().map(|s| s.0).collect();
+            for n in (0..lat.nodes.len()).filter(|n| !held.contains(n)) {
+                lat.support(lat.nodes[n], [false, true, false], false);
+            }
             let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
             gs[0].fixed = true;
             let fr = frame(&lat, &gs, &[ladder(Ladder::Beam)], &Rules::new());
-            let mo = ddc_fem::ModalOptions { modes: 8, mass: ddc_fem::MassModel::Lumped, ..Default::default() };
+            let mo = ddc_fem::ModalOptions { modes: 3, mass: ddc_fem::MassModel::Lumped, ..Default::default() };
             let res = ddc_fem::modal(&fr, &Options::default(), &mo).unwrap();
             let upright = |m: &&ddc_fem::Mode| m.shape.iter().zip(&m.mass_shape).map(|(s, p)| s[2] * p[2]).sum::<f64>() > 0.5;
             let mode = res.modes.iter().find(upright).expect("a mode that moves up and down").freq;
             let crit = Crit { nodes: vec![V3::new(5.0, 0.0, 0.0)], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![], sag: vec![] };
             let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
-            assert!(rel(d.f1, mode) < 5e-3, "{ls:?}: {} against {mode}", d.f1);
+            assert!(rel(d.f1, mode) < 2e-3, "{ls:?}: {} against {mode}", d.f1);
             if ls.iter().all(|l| *l == ls[0]) {
                 let hand = PI / 2.0 * (E * sec.iy / (sec.a * DENSITY * ls[0].powi(4))).sqrt();
-                assert!(rel(d.f1, hand) < 5e-3, "{ls:?}: {} by hand {hand}", d.f1);
+                assert!(rel(d.f1, hand) < 2e-3, "{ls:?}: {} by hand {hand}", d.f1);
             }
         }
     }

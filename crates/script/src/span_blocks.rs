@@ -601,7 +601,6 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let run_of = |i: usize| runs.iter().copied().find(|x| i < x.1).unwrap_or((0, bays));
     // the imposed load span by span: a bay line over a pier carries half a bay of either side
     if runs.len() > 1 {
-        lat.rests = std::iter::once(0).chain(runs.iter().map(|x| x.1)).map(|i| xs[i]).collect();
         for b in 0..bays {
             let k = runs.iter().position(|x| b < x.1).unwrap_or(0);
             let half = (xs[b + 1] - xs[b]) / 2.0;
