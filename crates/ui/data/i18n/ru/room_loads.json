@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Холодильная нагрузка",
  "room_loads.param.heating_per_area": "Тепловая нагрузка на площадь",
  "room_loads.param.outdoor_air": "Наружный воздух",
- "room_loads.param.group": "Нагрузки"
+ "room_loads.param.group": "Нагрузки",
+ "room_loads.assumed": "Нет известного значения для: {fields}. Использовано собственное допущение программы, проверьте его; свои значения введите в окне «Расчётные величины»."
 }

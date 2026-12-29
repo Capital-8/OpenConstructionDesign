@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "עומס קירור",
  "room_loads.param.heating_per_area": "עומס חימום לשטח",
  "room_loads.param.outdoor_air": "אוויר חוץ",
- "room_loads.param.group": "עומסים"
+ "room_loads.param.group": "עומסים",
+ "room_loads.assumed": "לא ידוע ערך עבור: {fields}. נעשה שימוש בהנחה של התוכנה עצמה, נא לבדוק; יש להזין ערכים משלך בחלון „ערכי תכנון”."
 }

@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Carga de arrefecimento",
  "room_loads.param.heating_per_area": "Carga de aquecimento por área",
  "room_loads.param.outdoor_air": "Ar exterior",
- "room_loads.param.group": "Cargas"
+ "room_loads.param.group": "Cargas",
+ "room_loads.assumed": "Não há valor conhecido para: {fields}. Foi usada uma suposição do próprio programa, verifique-a; introduza os seus em Valores de projeto."
 }

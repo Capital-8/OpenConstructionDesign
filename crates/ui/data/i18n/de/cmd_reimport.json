@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Aufbewahrte Versionen prüfen",
  "cmd.file.review_kept.desc": "Die vor dem Speichern beiseitegelegten Versionen auflisten und nicht mehr benötigte entfernen.",
  "cmd.file.show_kept": "Aufbewahrte Version anzeigen",
- "cmd.file.show_kept.desc": "Die von einem anderen Programm geschriebene, vor dem Speichern aufbewahrte Version in ihrem Ordner anzeigen."
+ "cmd.file.show_kept.desc": "Die von einem anderen Programm geschriebene, vor dem Speichern aufbewahrte Version in ihrem Ordner anzeigen.",
+ "cmd.file.design_values": "Auslegungswerte öffnen",
+ "cmd.file.design_values.desc": "Öffnet das Fenster, in dem die Auslegungswerte des Projekts eingegeben werden."
 }

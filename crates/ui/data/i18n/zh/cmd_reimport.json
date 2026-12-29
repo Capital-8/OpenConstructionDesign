@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "检查保留的版本",
  "cmd.file.review_kept.desc": "列出保存前另行保留的版本，并删除不再需要的版本。",
  "cmd.file.show_kept": "显示保留的版本",
- "cmd.file.show_kept.desc": "在其文件夹中显示另一个程序写入、并在保存前保留的版本。"
+ "cmd.file.show_kept.desc": "在其文件夹中显示另一个程序写入、并在保存前保留的版本。",
+ "cmd.file.design_values": "打开设计值",
+ "cmd.file.design_values.desc": "打开用于输入项目设计值的窗口。"
 }

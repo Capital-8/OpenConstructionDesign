@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Selectie verwijderen",
  "project.kept_review.sure": "De geselecteerde versies definitief verwijderen? Geselecteerd: {n}. Klik nogmaals op de knop.",
  "project.kept_review.empty": "Er zijn geen bewaarde versies.",
- "project.kept_review.done": "Bewaarde versies verwijderd: {n}. Nog aanwezig omdat ze in gebruik of gewijzigd zijn: {left}."
+ "project.kept_review.done": "Bewaarde versies verwijderd: {n}. Nog aanwezig omdat ze in gebruik of gewijzigd zijn: {left}.",
+ "project.values_withdrawn": "Er wordt geen waarde meer meegeleverd voor: {fields}. Voer uw eigen waarden in bij Ontwerpwaarden."
 }

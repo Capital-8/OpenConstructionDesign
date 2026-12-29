@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Saklanan sürümleri gözden geçir",
  "cmd.file.review_kept.desc": "Kaydetmeden önce kenara ayrılan sürümleri listeler ve artık gerekmeyenleri kaldırır.",
  "cmd.file.show_kept": "Saklanan sürümü göster",
- "cmd.file.show_kept.desc": "Başka bir programın yazdığı ve kaydetmeden önce saklanan sürümü klasöründe gösterir."
+ "cmd.file.show_kept.desc": "Başka bir programın yazdığı ve kaydetmeden önce saklanan sürümü klasöründe gösterir.",
+ "cmd.file.design_values": "Tasarım değerlerini aç",
+ "cmd.file.design_values.desc": "Projenin tasarım değerlerinin girildiği pencereyi açar."
 }

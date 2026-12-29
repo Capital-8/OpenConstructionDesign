@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Supprimer la sélection",
  "project.kept_review.sure": "Supprimer définitivement les versions sélectionnées ? Sélection : {n}. Cliquez de nouveau sur le bouton.",
  "project.kept_review.empty": "Il n'y a aucune version conservée.",
- "project.kept_review.done": "Versions conservées supprimées : {n}. Toujours présentes, car utilisées ou modifiées : {left}."
+ "project.kept_review.done": "Versions conservées supprimées : {n}. Toujours présentes, car utilisées ou modifiées : {left}.",
+ "project.values_withdrawn": "Aucune valeur n'est plus fournie pour : {fields}. Veuillez saisir les vôtres dans Valeurs de calcul."
 }

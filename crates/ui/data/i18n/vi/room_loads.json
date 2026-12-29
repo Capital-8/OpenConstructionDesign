@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Tải lạnh",
  "room_loads.param.heating_per_area": "Tải sưởi trên diện tích",
  "room_loads.param.outdoor_air": "Không khí ngoài trời",
- "room_loads.param.group": "Tải"
+ "room_loads.param.group": "Tải",
+ "room_loads.assumed": "Không có giá trị đã biết cho: {fields}. Đã dùng giả định riêng của chương trình, vui lòng kiểm tra; nhập giá trị của bạn trong Giá trị thiết kế."
 }

@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Carico di raffrescamento",
  "room_loads.param.heating_per_area": "Carico di riscaldamento per superficie",
  "room_loads.param.outdoor_air": "Aria esterna",
- "room_loads.param.group": "Carichi"
+ "room_loads.param.group": "Carichi",
+ "room_loads.assumed": "Nessun valore noto per: {fields}. È stata usata un'ipotesi propria del programma, verificarla; inserire i propri in Valori di progetto."
 }

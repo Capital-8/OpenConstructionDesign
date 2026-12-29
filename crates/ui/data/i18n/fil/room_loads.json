@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Cooling load",
  "room_loads.param.heating_per_area": "Heating load bawat lawak",
  "room_loads.param.outdoor_air": "Hangin sa labas",
- "room_loads.param.group": "Mga load"
+ "room_loads.param.group": "Mga load",
+ "room_loads.assumed": "Walang alam na value para sa: {fields}. Ginamit ang sariling palagay ng program, pakisuri; ilagay ang sa iyo sa Mga design value."
 }

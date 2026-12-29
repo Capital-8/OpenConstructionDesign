@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Hűtési terhelés",
  "room_loads.param.heating_per_area": "Fűtési terhelés területenként",
  "room_loads.param.outdoor_air": "Külső levegő",
- "room_loads.param.group": "Terhelések"
+ "room_loads.param.group": "Terhelések",
+ "room_loads.assumed": "Nincs ismert érték ehhez: {fields}. A program saját feltételezését használta, kérjük, ellenőrizze; a saját értékeit a Tervezési értékek ablakban adja meg."
 }

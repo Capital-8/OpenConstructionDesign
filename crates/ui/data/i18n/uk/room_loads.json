@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Навантаження на охолодження",
  "room_loads.param.heating_per_area": "Навантаження на опалення на площу",
  "room_loads.param.outdoor_air": "Зовнішнє повітря",
- "room_loads.param.group": "Навантаження"
+ "room_loads.param.group": "Навантаження",
+ "room_loads.assumed": "Немає відомого значення для: {fields}. Використано власне припущення програми, перевірте його; свої значення введіть у вікні «Розрахункові значення»."
 }

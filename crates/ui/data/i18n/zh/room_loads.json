@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "制冷负荷",
  "room_loads.param.heating_per_area": "单位面积供暖负荷",
  "room_loads.param.outdoor_air": "新风",
- "room_loads.param.group": "负荷"
+ "room_loads.param.group": "负荷",
+ "room_loads.assumed": "以下项目没有已知值：{fields}。已使用程序自身的假定值，请核对；请在“设计值”中输入您的数值。"
 }
