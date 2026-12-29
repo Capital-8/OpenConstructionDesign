@@ -575,6 +575,7 @@ fn line_member(shape: &Shape, a: V3, b: V3, rotation: f64, zjust: Just) -> Membe
         column: false,
         start: None,
         end: None,
+        folds: Default::default(),
     }
 }
 
