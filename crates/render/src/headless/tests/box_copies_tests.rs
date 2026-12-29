@@ -38,8 +38,8 @@ fn copies(flat: bool, apart: bool) -> Scene {
 }
 
 /// Turning pictures, one per pass: pass 0 selects nothing, passes 1 to 11 the elements with one
-/// bit of their number set, pass 12 all of them. `lines` off: no edge lines on any copy.
-fn turning(flat: bool, apart: bool, passes: u32, lines: bool) -> Result<Vec<Vec<u8>>, String> {
+/// bit of their number set, pass 12 all of them. `depth` off: no depth pass, so no contour.
+fn turning(flat: bool, apart: bool, passes: u32, depth: bool) -> Result<Vec<Vec<u8>>, String> {
     // side by side from above, every box in view and apart from its neighbours
     let (target, pitch, yaws) = if flat {
         (Vec3::new(29.25, 21.75, 0.0), 1.5, [1.37, 1.57])
@@ -54,13 +54,10 @@ fn turning(flat: bool, apart: bool, passes: u32, lines: bool) -> Result<Vec<Vec<
     v.r.chunks.cfg.big_tris = 0;
     v.r.chunks.cfg.sync_tris = u64::MAX;
     (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.impostor_max_px) = (0.0, 0.0);
-    // a draw per copy is past the default: every draw gets the depth pass, as a group does
-    v.r.chunks.cfg.prepass_draws_moving = u64::MAX;
+    // a draw per copy is past the default limit of the depth pass: none, or every draw
+    v.r.chunks.cfg.prepass_draws_moving = if depth { u64::MAX } else { 0 };
     // a turning frame keeps the shadow map of an earlier one, whatever was loaded by then
     v.r.chunks.cfg.shadow_tris = 0;
-    if !lines {
-        v.r.chunks.cfg.crease_limit = 0;
-    }
     v.r.chunks.sync(&v.device, &scene);
     Ok((0..passes)
         .map(|pass| {
@@ -92,12 +89,13 @@ fn turning(flat: bool, apart: bool, passes: u32, lines: bool) -> Result<Vec<Vec<
 
 /// Turning, the grouped copies show the picture of a draw per copy, pixel for pixel, and every
 /// pixel belongs to the same element (selected bit by bit of the element numbers). Selections are
-/// compared without edge lines: a group with a selected copy draws the lines of all its copies, a
-/// draw per copy only those of the selected one (as in 2.1.4).
+/// compared without the depth pass: a group with a selected copy takes the exact level and the
+/// depth pass, so the contour shows on all its copies, a draw per copy only on the selected one
+/// (as in 2.1.4).
 #[test]
 fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
-    for (flat, passes, lines) in [(false, 1u32, true), (false, 13, false), (true, 13, false)] {
-        let (own, grouped) = match (turning(flat, true, passes, lines), turning(flat, false, passes, lines)) {
+    for (flat, passes, depth) in [(false, 1u32, true), (false, 13, false), (true, 13, false)] {
+        let (own, grouped) = match (turning(flat, true, passes, depth), turning(flat, false, passes, depth)) {
             (Ok(a), Ok(b)) => (a, b),
             (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
         };
@@ -107,7 +105,7 @@ fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
             assert!(pass == 0 || *a != own[0], "flat {flat}, pass {pass}: the selection shows");
             let far = a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| p != q).count();
             let first = a.chunks(4).zip(b.chunks(4)).enumerate().find(|(_, (p, q))| p != q);
-            assert_eq!(far, 0, "flat {flat}, lines {lines}, pass {pass}: {far} px differ, first (pixel, colours) {first:?}");
+            assert_eq!(far, 0, "flat {flat}, depth {depth}, pass {pass}: {far} px differ, first (pixel, colours) {first:?}");
         }
     }
 }
