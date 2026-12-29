@@ -108,7 +108,7 @@ struct Form {
     filters: String,
     totals: bool,
     levels: Vec<i64>,
-    format: String,
+    format: Vec<super::paint::Rule>,
     links: bool,
 }
 
@@ -140,7 +140,7 @@ fn form_of(d: &MultiDef) -> Form {
         filters: multi::filters_text(&d.filters),
         totals: d.totals,
         levels: d.levels.clone(),
-        format: super::paint::text(&d.format),
+        format: d.format.clone(),
         links: d.links,
     }
 }
@@ -150,11 +150,6 @@ fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
     let id = match defs.get(sel).map_or(0, |d| d.id) {
         0 => super::views::new_id(ed, defs),
         n => n,
-    };
-    // untouched rules stay as stored: a condition set in the table may hold what the text splits at
-    let format = match defs.get(sel).filter(|d| super::paint::text(&d.format) == f.format) {
-        Some(d) => d.format.clone(),
-        None => super::paint::parse(&f.format),
     };
     MultiDef {
         id,
@@ -171,7 +166,7 @@ fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
         group: multi::parse_keys(&f.group),
         totals: f.totals,
         levels: f.levels.clone(),
-        format,
+        format: f.format.clone(),
         links: f.links,
     }
 }
@@ -294,8 +289,10 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         return;
     };
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
-    let stored = st.defs.get(st.sel).map_or_else(String::new, |d| super::paint::text(&d.format));
-    definition_form(ui, &th, &mut form, &stored, &levels, ru);
+    let u = ed.tool.units;
+    let def = st.defs[st.sel].clone();
+    let mut cache = layout_of(st, ed, &def, ru);
+    definition_form(ui, &th, &mut form, &cache, &levels, ru);
     let dirty = st.defs.get(st.sel).map(form_of).as_ref() != Some(&form);
     st.form = Some(form.clone());
     ui.horizontal(|ui| {
@@ -309,12 +306,11 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
             st.msg = save_defs(ed, st);
             st.draft = Draft::default();
             st.touch();
+            let def = st.defs[st.sel].clone();
+            cache = layout_of(st, ed, &def, ru);
         }
     });
     ui.separator();
-    let def = st.defs[st.sel].clone();
-    let u = ed.tool.units;
-    let cache = layout_of(st, ed, &def, ru);
     for n in &cache.m.notes {
         ui.label(egui::RichText::new(n).color(th.sem().error));
     }
@@ -399,7 +395,7 @@ fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
     multi::save(ed, &st.defs).err()
 }
 
-fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, stored_format: &str, levels: &[(i64, String)], ru: bool) {
+fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, c: &Cache, levels: &[(i64, String)], ru: bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     kit::labeled_row_id(ui, tr("schm.ui.name"), |ui, lid| {
         TextField::new(&mut f.name)
@@ -462,18 +458,36 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, stored_f
     if f.links {
         kit::hint(ui, tr("schm.links.hint"));
     }
-    kit::labeled_row_id(ui, tr("sch.fmt.title"), |ui, lid| {
-        TextField::new(&mut f.format)
-            .id_salt("ddc.schm.format")
-            .labelled_by(lid, tr("sch.fmt.title"))
-            .show(ui, th);
-    });
-    kit::hint(ui, tr("sch.fmt.form_hint"));
-    if f.format != stored_format {
-        for t in super::paint::unread(&f.format) {
-            ui.label(egui::RichText::new(crate::tr_in(lang, "sch.fmt.unread", &[("t", &t)])).color(th.sem().error));
+    ui.label(egui::RichText::new(tr("sch.fmt.title")).strong());
+    colour_rules(ui, th, f, c, lang);
+}
+
+/// Cell colours by condition, tried on the rows of the stored schedule. A rule may read any
+/// column of the categories, also one the schedule does not show.
+fn colour_rules(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, c: &Cache, lang: ddc_ui::i18n::Lang) {
+    let (tb, own) = (&c.m.table, c.m.table.cols.len());
+    let mut cols = tb.cols.clone();
+    for p in c.m.parts.iter().flat_map(|p| &p.cols) {
+        if !cols.iter().any(|x| x.key == p.key) {
+            cols.push(p.clone());
         }
     }
+    let src = super::rules_ui::Source {
+        cols: &cols,
+        shown: &c.laid.cols,
+        rows: &c.laid.ord,
+        val: &|i, j| match j < own {
+            true => tb.rows.get(i as usize)?.vals.get(j),
+            false => {
+                let &(p, row) = c.m.origin.get(i as usize)?;
+                let part = &c.m.parts[p];
+                let at = part.cols.iter().position(|x| x.key == cols[j].key)?;
+                part.rows.get(row)?.vals.get(at)
+            }
+        },
+        stamp: c.gen,
+    };
+    super::rules_ui::editor(ui, th, "form", &mut f.format, &src, c.key.3, lang);
 }
 
 const GRID_ROWS: f32 = 10.0;
@@ -789,6 +803,66 @@ mod tests {
         sync(&mut st, &e);
         assert_eq!(st.defs.len(), 2);
         assert_eq!(st.form.as_ref().map(|f| f.name.as_str()), Some("typing"));
+    }
+
+    /// The window opened on a schedule with an old rule and one of a later version: a rule added
+    /// with the mouse and saved leaves both as they were, in English and German.
+    #[test]
+    fn a_rule_added_in_the_window_leaves_the_stored_ones_alone() {
+        use crate::layout_contract::{driven_ctx, pass_on};
+        use ddc_ui::i18n::Lang;
+        let old = serde_json::json!([
+            { "col": "len", "when": ">5000", "color": "red" },
+            { "col": "h", "when": ">1", "color": "pink" },
+        ]);
+        for (lang, add, save) in [(Lang::En, "Add rule", "Save schedule"), (Lang::De, "Regel hinzufügen", "Liste speichern")] {
+            crate::with_test_locale(lang, || {
+                assert_eq!(crate::tr_str(false, "schm.ui.save"), save);
+                let mut e = editor();
+                let d = MultiDef { format: super::super::paint::from_json(&old).unwrap(), ..def("A") };
+                multi::save(&mut e, &[d]).unwrap();
+                WIN.with(|w| *w.borrow_mut() = WinState::default());
+                open_window();
+                let (ctx, mut th) = driven_ctx();
+                let id = egui::Id::new(("ddc.dialog", "schedules_multi"));
+                let mut pass = |ev: Vec<egui::Event>| pass_on(&ctx, &mut th, id, (1600.0, 1400.0), ev, &mut |c| window(c, &mut e, false));
+                for label in [add, save] {
+                    let mut at = None;
+                    for _ in 0..40 {
+                        pass(vec![]);
+                        let p = pass(vec![]);
+                        let c = p.controls.iter().find(|c| c.label == label).unwrap_or_else(|| panic!("no «{label}»")).rect.center();
+                        if p.scrolls.is_empty() || p.scrolls.iter().any(|s| s.shrink(12.0).contains(c)) {
+                            at = Some(c);
+                            break;
+                        }
+                        let mid = p.inner.unwrap().center();
+                        pass(vec![
+                            egui::Event::PointerMoved(mid),
+                            egui::Event::MouseWheel {
+                                unit: egui::MouseWheelUnit::Point,
+                                delta: egui::vec2(0.0, if c.y > mid.y { -60.0 } else { 60.0 }),
+                                modifiers: egui::Modifiers::NONE,
+                            },
+                        ]);
+                    }
+                    let pos = at.unwrap_or_else(|| panic!("«{label}» cannot be scrolled to"));
+                    pass(vec![egui::Event::PointerMoved(pos)]);
+                    for pressed in [true, false] {
+                        pass(vec![egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        }]);
+                    }
+                }
+                let got = super::super::paint::to_json(&multi::load(&e)[0].format);
+                assert_eq!((&got[0], &got[1], got.as_array().map(Vec::len)), (&old[0], &old[1], Some(3)), "{lang:?}");
+                assert_eq!((&got[2]["when"], &got[2]["color"]), (&serde_json::json!(""), &serde_json::json!("red")));
+                WIN.with(|w| *w.borrow_mut() = WinState::default());
+            });
+        }
     }
 
     /// The schedule is built once per model state, not once per frame.
