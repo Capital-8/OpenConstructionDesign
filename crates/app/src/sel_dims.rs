@@ -57,7 +57,7 @@ pub(crate) fn set_typing(v: Option<(usize, String)>) {
 
 /// Dimensions for the current selection: exactly one straight wall, no grip in use.
 pub fn for_selection(ed: &Editor) -> Vec<SelDim> {
-    if ed.grip.active.is_some() || ed.grip.last.is_some() {
+    if ed.grip.active.is_some() || crate::grips::last_here(ed) {
         return vec![];
     }
     match ed.selection.as_slice() {
@@ -89,7 +89,7 @@ const GAP_OFF: f64 = 0.35;
 
 /// Dimensions of exactly one selected door, window or void in a straight wall.
 pub fn for_opening_selection(ed: &Editor) -> Vec<GapDim> {
-    if ed.grip.active.is_some() || ed.grip.last.is_some() || ed.drag.is_some() {
+    if ed.grip.active.is_some() || crate::grips::last_here(ed) || ed.drag.is_some() {
         return vec![];
     }
     match ed.selection.as_slice() {
