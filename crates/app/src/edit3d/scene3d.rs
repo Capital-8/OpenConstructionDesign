@@ -334,6 +334,9 @@ pub fn parts(ed: &Editor, level: i64, drawn: bool, pick_only: bool) -> Vec<(Part
     out
 }
 
+/// A part and its pieces by layer, each with its box.
+type Split = (Arc<SceneMesh>, Vec<(Aabb, Arc<SceneMesh>)>);
+
 /// Part builds kept between frames (lives in `Edit3d`).
 #[derive(Default)]
 pub struct Cache {
@@ -356,6 +359,8 @@ pub struct Cache {
     slot_epoch: u64,
     /// (part mesh, drawn tag) to the part with that tag: the base Arc is held so its address stays its own.
     retagged: HashMap<(usize, u32), (Arc<SceneMesh>, Arc<SceneMesh>)>,
+    /// (part mesh, `Layers::split_key`) to the pieces of the part by layer, kept like `retagged`.
+    split: HashMap<(usize, u64), Split>,
     /// provider -> its fingerprints at this cache's last build.
     seen: HashMap<&'static str, Seen>,
     /// (provider, body key, tag) to the source prototype and the instanced group built from it: an unchanged
@@ -610,6 +615,8 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
     let texl = crate::mat_tex::layers(ed);
     let mut retagged = std::mem::take(&mut c.retagged);
     let mut kept = HashMap::with_capacity(retagged.len());
+    let mut split = std::mem::take(&mut c.split);
+    let mut split_kept = HashMap::with_capacity(split.len());
     for k in &order {
         for lv in &levels {
             for (m, b, t) in c.parts.get(&(*k, *lv)).into_iter().flatten() {
@@ -621,12 +628,19 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
                 let Some(tag) = tag else { continue };
                 // imported meshes take the material of the element or of its category
                 let table = material_table(*t).filter(|_| !texl.is_empty() && !overridden(m.tag, tag));
-                if let Some(parts) = table.and_then(|tb| texl.split(tb, t.id, m, tag)) {
-                    for p in parts {
-                        boxes.push(mesh_box(&p));
-                        meshes.push(Arc::new(p));
+                if let Some((tb, key)) = table.and_then(|tb| Some((tb, texl.split_key(tb, t.id, tag)?))) {
+                    let key = (Arc::as_ptr(m) as usize, key);
+                    let e = split.remove(&key).unwrap_or_else(|| {
+                        let parts = texl.split(tb, t.id, m, tag).unwrap_or_default();
+                        (m.clone(), parts.into_iter().map(|p| (mesh_box(&p), Arc::new(p))).collect())
+                    });
+                    boxes.extend(e.1.iter().map(|p| p.0));
+                    meshes.extend(e.1.iter().map(|p| p.1.clone()));
+                    let done = !e.1.is_empty();
+                    split_kept.insert(key, e);
+                    if done {
+                        continue;
                     }
-                    continue;
                 }
                 let tag = match table {
                     Some(table) => texl.elem(table, t.id, tag),
@@ -649,6 +663,7 @@ pub fn compose_with(ed: &mut Editor, c: &mut Cache) -> (Scene, Vec<Target>) {
         }
     }
     c.retagged = kept;
+    c.split = split_kept;
     // instanced bodies: same tag rules as the parts; a textured body is drawn plain
     type Group = (Arc<SceneMesh>, Arc<SceneMesh>, Vec<ddc_render::Inst>);
     let mut groups: std::collections::BTreeMap<(&'static str, u64, u32), Group> = Default::default();
