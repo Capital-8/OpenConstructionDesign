@@ -210,6 +210,10 @@ pub fn shown(e: &Editable, u: Units, mark: DecimalMark) -> String {
                 None => t.clone(),
             }
         }
+        (Value::Text(t), Read::Param(p)) if crate::schedule::extra::per_si(p, u) != 1.0 => match t.trim().parse::<f64>() {
+            Ok(x) => local(&machine_num((x * crate::schedule::extra::per_si(p, u) * 1e6).round() / 1e6), mark),
+            Err(_) => t.clone(),
+        },
         (Value::Text(t), Read::Param(ParamType::Number | ParamType::Area | ParamType::Volume | ParamType::Angle))
         | (Value::Text(t), Read::Number) => local(t, mark),
         (Value::Text(t), _) => t.clone(),

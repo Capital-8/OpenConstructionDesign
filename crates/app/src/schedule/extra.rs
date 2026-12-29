@@ -44,6 +44,15 @@ pub fn param_kind(t: ParamType) -> (K, E) {
     }
 }
 
+/// Shown units per m² or m³ of an area or volume parameter (1 for every other value).
+pub(crate) fn per_si(t: ParamType, u: Units) -> f64 {
+    match t {
+        ParamType::Area => crate::units::area_in_units(1.0, u),
+        ParamType::Volume => crate::units::volume_in_units(1.0, u),
+        _ => 1.0,
+    }
+}
+
 /// Classification systems that are columns of a table, from project parameters
 /// `Classification.<system>`: (system, column key), in column order.
 pub fn classification_cols(cols: &[super::Col]) -> Vec<(String, String)> {
@@ -389,13 +398,22 @@ pub(crate) fn typed_value(t: ParamType, text: &str, u: Units, mark: DecimalMark)
     let num = |s: &str| parse_field_number(s, mark).ok();
     match t {
         ParamType::Length => parse_edit_length_lang(text, u, &Scope::none(), mark).ok().map(PVal::Num),
+        // a written unit is taken as it says, a bare number is in the interface units
         ParamType::Area | ParamType::Volume => {
             let low = text.trim().to_lowercase();
-            let body = ["m2", "m\u{b2}", "m3", "m\u{b3}"]
-                .iter()
-                .find_map(|s| low.strip_suffix(s))
-                .unwrap_or(&low);
-            num(body).map(PVal::Num)
+            let (metric, foot) = match t {
+                ParamType::Area => (["m2", "m\u{b2}"], ["ft2", "ft\u{b2}"]),
+                _ => (["m3", "m\u{b3}"], ["ft3", "ft\u{b3}"]),
+            };
+            let cut = |w: [&str; 2]| w.iter().find_map(|s| low.strip_suffix(s));
+            if let Some(body) = cut(metric) {
+                return num(body).map(PVal::Num);
+            }
+            let (body, shown) = match cut(foot) {
+                Some(body) => (body, per_si(t, Units::Imperial)),
+                None => (low.as_str(), per_si(t, u)),
+            };
+            num(body).map(|x| PVal::Num(x / shown))
         }
         ParamType::Number => num(text).map(PVal::Num),
         ParamType::Angle => num(text.trim().trim_end_matches('\u{b0}')).map(PVal::Num),
@@ -431,7 +449,7 @@ fn param_set_in(
     if ed.model.param_ext(pid).is_ok_and(|x| x.formula.is_some()) {
         return Err(tr("params_ext.read_only", &[("name", d.spec.name.as_str())]));
     }
-    let value = if text.is_empty() {
+    let mut value = if text.is_empty() {
         None
     } else {
         match typed_value(d.spec.ptype, text, ed.tool.units, ui_decimal_mark()) {
@@ -453,6 +471,14 @@ fn param_set_in(
     } else {
         (kind.to_string(), id)
     };
+    // the text the field showed, read back, is the value held, not its converted rounding
+    let per = per_si(d.spec.ptype, ed.tool.units);
+    if let (true, Some(PVal::Num(new))) = (per != 1.0, &value) {
+        let held = ed.model.param_value(pid, &target.0, target.1).ok().flatten();
+        if matches!(held, Some(PVal::Num(a)) if (a - new).abs() * per < 5e-7) {
+            value = held;
+        }
+    }
     Ok(ParamSet {
         param: pid,
         kind: target.0,
@@ -948,6 +974,41 @@ mod tests {
         assert_eq!(n(ParamType::Int, "1,000", EN), Some(PVal::Int(1000)));
         assert_eq!(n(ParamType::Int, "1,5", RU), None);
         assert_eq!(n(ParamType::Number, "abc", RU), None);
+    }
+
+    #[test]
+    fn imperial_area_and_volume_params_are_read_and_shown_in_feet() {
+        crate::units::set_ui_decimal_mark(DecimalMark::Point);
+        let ft = 0.3048f64;
+        for (ptype, per, si) in [(ParamType::Area, ft * ft, "2 m2"), (ParamType::Volume, ft * ft * ft, "2 m3")] {
+            let mut e = ed_with_walls();
+            let pid = e
+                .model
+                .add_param(&ddc_model::ParamSpec {
+                    name: "Zone".into(),
+                    ptype,
+                    per_type: false,
+                    unit: String::new(),
+                    group: String::new(),
+                    guid: None,
+                    categories: vec!["wall".into()],
+                })
+                .unwrap();
+            e.reload().unwrap();
+            e.tool.units = Units::Imperial;
+            let tb = build(&e, Cat::Walls);
+            let j = tb.cols.iter().position(|c| c.key == format!("p:{pid}")).unwrap();
+            let id = tb.rows[0].id;
+            let cell = [(0, j, "200".to_string())];
+            assert_eq!(write_cells(&mut e, &tb, &cell).done, 1, "{:?}", e.status);
+            let held = e.model.param_value(pid, "wall", id).unwrap();
+            assert!(matches!(held, Some(PVal::Num(a)) if (a - 200.0 * per).abs() < 1e-9), "{held:?}");
+            assert_eq!(crate::params_ui::shown(&held, ptype, Units::Imperial, false), "200");
+            let tb = build(&e, Cat::Walls);
+            let o = write_cells(&mut e, &tb, &cell);
+            assert_eq!((o.done, o.unchanged), (0, 1), "the shown number read back changes nothing");
+            assert_eq!(typed_value(ptype, si, Units::Imperial, DecimalMark::Point), Some(PVal::Num(2.0)));
+        }
     }
 
     #[test]

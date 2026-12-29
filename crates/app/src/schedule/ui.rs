@@ -1028,7 +1028,11 @@ impl View {
         }
         if let Some((ri, j, text)) = commit {
             self.editing = None;
-            acts.push(Action::Edit(ri, j, text));
+            // an untouched field writes nothing: its text may be rounded
+            let shown = self.table.as_ref().and_then(|t| Some(edit_text(t.rows.get(ri)?.vals.get(j)?, t.cols.get(j)?.kind, u)));
+            if shown.as_ref() != Some(&text) {
+                acts.push(Action::Edit(ri, j, text));
+            }
             self.after_edit(ui.ctx(), Some((ri, j)), rh);
         } else if cancel {
             self.editing = None;
@@ -1730,6 +1734,52 @@ mod tests {
         let tb = v.table.as_ref().unwrap();
         let o = super::super::extra::write_cells(&mut e, tb, &[(1, jp, "abc".into())]);
         assert_eq!((o.done, o.readonly, o.bad), (0, 0, 1));
+    }
+
+    /// Opening a cell and leaving it writes nothing, though the field's text is rounded.
+    #[test]
+    fn an_untouched_cell_field_writes_nothing() {
+        crate::units::set_ui_decimal_mark(crate::units::DecimalMark::Point);
+        let (mut e, mut v, jp, _) = sheet();
+        let tb = v.table.take().unwrap();
+        let r0 = v.ord[0] as usize;
+        crate::schedule::apply_edit(&mut e, &tb, r0, jp, "0.3333333333");
+        v.table = Some(tb);
+        v.sync(&e);
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let tb = v.table.as_ref().unwrap();
+        let text = edit_text(&tb.rows[r0].vals[jp], tb.cols[jp].kind, Units::Metric);
+        v.active = Some((r0, jp));
+        v.editing = Some(Editing::Text(r0, jp, text, true));
+        let mut acts = vec![];
+        for f in 0..4 {
+            let mut raw = input(f as f64 / 60.0);
+            if f == 2 {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Enter,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| acts.extend(v.show(ui, &th, &[], Units::Metric)));
+            });
+        }
+        assert!(v.editing.is_none(), "Enter ended the edit");
+        assert!(!acts.iter().any(|a| matches!(a, Action::Edit(..))), "nothing was typed");
+    }
+
+    #[test]
+    fn the_cell_field_keeps_the_decimals_of_a_number() {
+        crate::units::set_ui_decimal_mark(crate::units::DecimalMark::Point);
+        let text = |x, k| edit_text(&Val::N(x), k, Units::Metric);
+        assert_eq!(text(0.125, Kind::Num), "0.125");
+        assert_eq!(text(8.75, Kind::Pct), "8.75");
+        assert_eq!(text(2.0, Kind::Num), "2.00");
+        assert_eq!(text(1.0 / 3.0, Kind::Num), "0.333333");
     }
 
     #[test]
