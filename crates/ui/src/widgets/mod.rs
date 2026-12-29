@@ -335,11 +335,11 @@ pub(crate) fn turned(ui: &Ui) -> bool {
     crate::i18n::rtl() && ui.layout().prefer_right_to_left()
 }
 
-/// Tag of a window or menu whose lines start at the right.
+/// Tag of a row a window read from the right fills from its far end.
 pub const MIRRORED: &str = "ddc.mirrored";
 
-/// The mark of a checkbox, radio or switch stands right of its label here: also in a row such a
-/// window fills from its far end, which runs left to right.
+/// The mark of a checkbox, radio or switch stands right of its label here: also in the footer of
+/// such a window, which runs left to right. A table that keeps its columns keeps its marks too.
 pub(crate) fn mark_right(ui: &Ui) -> bool {
     crate::i18n::rtl() && mark_side(ui)
 }
@@ -964,12 +964,11 @@ mod mark_tests {
             egui::CentralPanel::default().show(ctx, |ui| {
                 let row = Layout::left_to_right(Align::Center);
                 ui.with_layout(row, |ui| assert!(!mark_side(ui), "a window read from the left"));
-                let tag = UiStackInfo::default().with_tag(MIRRORED);
-                let body = UiBuilder::new().layout(Layout::top_down(Align::Max)).ui_stack_info(tag);
-                ui.scope_builder(body, |ui| {
+                ui.with_layout(Layout::top_down(Align::Max), |ui| {
                     assert!(mark_side(ui), "the body");
-                    ui.with_layout(row, |ui| assert!(mark_side(ui), "the row from the far end"));
-                    ui.with_layout(Layout::top_down(Align::Min), |ui| assert!(!mark_side(ui), "a part kept from the left"));
+                    ui.with_layout(row, |ui| assert!(!mark_side(ui), "a table that keeps its columns"));
+                    let far = UiBuilder::new().layout(row).ui_stack_info(UiStackInfo::default().with_tag(MIRRORED));
+                    ui.scope_builder(far, |ui| assert!(mark_side(ui), "the footer"));
                 });
             });
         });

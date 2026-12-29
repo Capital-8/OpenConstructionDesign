@@ -393,7 +393,7 @@ impl<'o> Dialog<'o> {
                 }
             };
             let body = |ui: &mut egui::Ui| match mirrored {
-                true => ui.scope_builder(from_right(), content).inner,
+                true => ui.with_layout(Layout::top_down(egui::Align::Max), content).inner,
                 false => content(ui),
             };
             let out = match (fixed_w, stable) {
@@ -517,10 +517,14 @@ fn scroll_from_side<R>(
     out
 }
 
-/// The body of a window or menu whose lines start at the right, told to the controls in it.
-fn from_right() -> egui::UiBuilder {
-    let tag = egui::UiStackInfo::default().with_tag(ddc_ui::widgets::MIRRORED);
-    egui::UiBuilder::new().layout(Layout::top_down(egui::Align::Max)).ui_stack_info(tag)
+/// The buttons of a footer, from its far end. In a mirrored window that row runs left to right,
+/// so it tells the controls in it which side the window reads from.
+fn far_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let mut row = egui::UiBuilder::new().layout(super::from_far_end(ui));
+    if ui.layout().prefer_right_to_left() {
+        row = row.ui_stack_info(egui::UiStackInfo::default().with_tag(ddc_ui::widgets::MIRRORED));
+    }
+    ui.scope_builder(row, add)
 }
 
 /// A modal read right to left. It has no width of its own, so it takes the one its body had
@@ -534,7 +538,7 @@ fn mirrored_modal<R>(ui: &mut egui::Ui, key: Id, add: impl FnOnce(&mut egui::Ui)
         return out;
     };
     ui.set_max_width(width);
-    let out = ui.scope_builder(from_right(), add).inner;
+    let out = ui.with_layout(Layout::top_down(egui::Align::Max), add).inner;
     let now = ui.min_rect().width();
     if now > width + 0.5 {
         ui.data_mut(|d| d.insert_temp(key, now));
@@ -612,7 +616,7 @@ pub fn dialog_header(
             widgets::elided_label(ui, title, font, th.c("text.primary"));
         });
         if closable {
-            ui.with_layout(super::from_far_end(ui), |ui| {
+            far_row(ui, |ui| {
                 let tip = crate::tr("dlg.close", &[]);
                 let ctx = ui.ctx().clone();
                 let b = widgets::with_icons(&ctx, |icons| {
@@ -628,7 +632,7 @@ pub fn dialog_header(
                 }
             });
         } else if let Some(folded) = fold {
-            ui.with_layout(super::from_far_end(ui), |ui| {
+            far_row(ui, |ui| {
                 toggled |= crate::shell::panel_fold::chevron_window(ui, &th, title, folded);
             });
         }
@@ -1170,8 +1174,7 @@ fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> 
 pub fn dialog_footer<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     footer_rule(ui);
     ui.horizontal(|ui| {
-        ui.with_layout(super::from_far_end(ui), add)
-            .inner
+        far_row(ui, add).inner
     })
     .inner
 }
@@ -1202,7 +1205,7 @@ pub fn dialog_footer_split<L, R>(
                     l_out = Some(g.inner);
                 }
             }
-            let g = ui.with_layout(super::from_far_end(ui), right);
+            let g = far_row(ui, right);
             (g.inner, g.response.rect.width())
         })
         .inner;
@@ -1232,7 +1235,7 @@ pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)
     let side = if mirrored { egui::Align::Max } else { egui::Align::Min };
     ui.with_layout(Layout::bottom_up(side), |ui| {
         ui.horizontal(|ui| {
-            ui.with_layout(super::from_far_end(ui), |ui| add(ui, true));
+            far_row(ui, |ui| add(ui, true));
         });
         ui.separator();
         ui.with_layout(Layout::top_down(side), |ui| {
