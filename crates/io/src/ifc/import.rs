@@ -4850,6 +4850,20 @@ fn part_section(rd: &mut Rd, e: &Entity) -> Option<ddc_geom::curtain::Section> {
         "IFCCIRCLEPROFILEDEF" => Some(Section::Circle {
             d: snap(2.0 * Rd::arg(prof, 3).as_f64()? * k),
         }),
+        // a transom of our own curved wall: its plan outline with leaning ends, extruded up
+        "IFCARBITRARYCLOSEDPROFILEDEF" => {
+            let id = Rd::reference(sol, 0).ok()?;
+            let depth = snap(Rd::arg(sol, 3).as_f64()? * k);
+            let ring = rd.profile_rings(id).ok()?.into_iter().next()?;
+            let [a, b, c, d] = ring[..] else { return None };
+            let level = (a[1] - b[1]).abs() < 1e-9 && (c[1] - d[1]).abs() < 1e-9 && (a[1] + c[1]).abs() < 1e-9;
+            let up = rd.product_frame(e).ok()?.z[2] > 1.0 - 1e-9;
+            (level && up).then_some(())?;
+            Some(Section::Rect {
+                w: depth,
+                d: snap((c[1] - a[1]).abs()),
+            })
+        }
         _ => None,
     }
 }
