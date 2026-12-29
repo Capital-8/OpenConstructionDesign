@@ -1731,8 +1731,13 @@ fn a_moved_or_copied_slab_takes_its_hole_and_sketch_along() {
 fn a_split_slab_gives_each_hole_to_its_part() {
     let mut f = fx();
     let s = holed_slab(&mut f);
+    let first = crate::phases::first(&f.m.db).unwrap().unwrap();
+    let late = f.m.add_phase("Later", None).unwrap();
+    f.m.set_current_phase(late).unwrap();
     let before = db_hash(&f.m);
     let n = f.m.split_slab(s, (3.0, -1.0), (3.0, 5.0)).unwrap();
+    let born = "SELECT COALESCE((SELECT created FROM elem_phase WHERE kind='slab' AND ref=?1), ?2)";
+    assert_eq!(f.m.sql().query_row(born, [n, first], |r| r.get::<_, i64>(0)).unwrap(), first);
     let holes = |m: &Model, s: i64| m.host_openings(crate::OpeningHost::Slab(s)).unwrap().len();
     assert_eq!((holes(&f.m, n), holes(&f.m, s)), (1, 0));
     f.m.undo().unwrap();
