@@ -903,7 +903,7 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         let refs: Vec<&str> = who.iter().map(String::as_str).collect();
         let lw = c.t("issues.field.assignee");
         kit::caption(ui, th, &lw);
-        if kit::dropdown(ui, th, "ag4-f-assignee", &mut st.assignee, &refs, FILTER_W) {
+        if ddc_ui::widgets::field::in_row_named(&lw, || kit::dropdown(ui, th, "ag4-f-assignee", &mut st.assignee, &refs, FILTER_W)) {
             st.dirty = true;
         }
         if widgets::checkbox(ui, th, &mut st.overdue, &c.t("issues.filter.overdue")).changed() {
@@ -912,14 +912,14 @@ fn body(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut V
         let names: Vec<String> = TopicSort::ALL.iter().map(|k| sort_label(c, *k)).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         kit::caption(ui, th, &c.t("issues.sort.label"));
-        if kit::dropdown(ui, th, "ag4-f-sort", &mut st.sort, &refs, FILTER_W) {
+        if ddc_ui::widgets::field::in_row_named(&c.t("issues.sort.label"), || kit::dropdown(ui, th, "ag4-f-sort", &mut st.sort, &refs, FILTER_W)) {
             st.dirty = true;
         }
         let mut marks = vec![c.t("issues.filter.all"), c.t("issues.mark.only")];
         marks.extend(MarkupKind::ALL.iter().map(|k| c.t(&format!("issues.mark.kind.{}", k.word()))));
         let refs: Vec<&str> = marks.iter().map(String::as_str).collect();
         kit::caption(ui, th, &c.t("issues.filter.markups"));
-        if kit::dropdown(ui, th, "ag4-f-mark", &mut st.mark, &refs, FILTER_W) {
+        if ddc_ui::widgets::field::in_row_named(&c.t("issues.filter.markups"), || kit::dropdown(ui, th, "ag4-f-mark", &mut st.mark, &refs, FILTER_W)) {
             st.dirty = true;
         }
     });

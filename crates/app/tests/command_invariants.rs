@@ -16,6 +16,8 @@
 //! `DDC_CMDINV_ONLY=mod.,edit.copy` limits the sweep to id prefixes (local debugging).
 
 mod e2e_common;
+#[path = "command_invariants/press_matrix.rs"]
+mod press_matrix;
 #[path = "command_invariants/view_sweep.rs"]
 mod view_sweep;
 

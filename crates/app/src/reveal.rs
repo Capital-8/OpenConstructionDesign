@@ -1420,7 +1420,7 @@ pub fn controls(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
                     let was = p.chapter().unwrap_or(0);
                     let mut at = was;
                     ui.label(cat.t("ai.step.jump"));
-                    ddc_ui::widgets::dropdown(ui, th, "ddc_reveal_steps", &mut at, &names, None)
+                    ddc_ui::widgets::field::in_row_named(&cat.t("ai.step.jump"), || ddc_ui::widgets::dropdown(ui, th, "ddc_reveal_steps", &mut at, &names, None))
                         .on_hover_text(cat.t("ai.step.jump.tip"));
                     if at != was {
                         p.jump(at);

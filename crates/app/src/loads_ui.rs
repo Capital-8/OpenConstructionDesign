@@ -490,7 +490,7 @@ fn form_ui(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, f: &mut Form, case
                 if name {
                     ui.label(cat.t("struct_loads.category"));
                 } else {
-                    category_box(ui, cat, "ddc.loads.cat", &mut f.category, None);
+                    ddc_ui::widgets::field::in_row_named(&cat.t("struct_loads.category"), || category_box(ui, cat, "ddc.loads.cat", &mut f.category, None));
                 }
             });
         }
@@ -708,7 +708,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                             1 => {
                                 match CATEGORIES.iter().position(|k| *k == c.category) {
                                     Some(mut k) => {
-                                        if category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k, Some(cat_w)) {
+                                        if ddc_ui::widgets::field::in_row_named(&cat.t("struct_loads.category"), || category_box(ui, cat, &format!("ddc.loads.case.{}", c.id), &mut k, Some(cat_w))) {
                                             changed = Some(LoadCase { category: CATEGORIES[k].to_string(), ..c.clone() });
                                         }
                                     }

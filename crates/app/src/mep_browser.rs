@@ -310,7 +310,7 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut MepBrowser, acts: &mut Vec<Act>) {
         // wide enough for the longest kind name: "Supply air" must not read "Supply a..."
         let longest = items.iter().map(|s| s.chars().count()).max().unwrap_or(0) as f32;
         let kind_w = (row * KIND_W).max(longest * 8.5 + 40.0);
-        widgets::dropdown(ui, th, "mep_new_kind", &mut w.new_kind, &items, Some(kind_w));
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || widgets::dropdown(ui, th, "mep_new_kind", &mut w.new_kind, &items, Some(kind_w)));
         let name = new_system_name(&w.new_name);
         let blocked = name.is_none();
         let r = ui

@@ -450,7 +450,7 @@ pub(super) fn level(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         caption(ui, th, &tr(ru, "opt.level"));
-        let r = widgets::field::dropdown(ui, th, "ux46a.level", &mut sel, &names, None);
+        let r = ddc_ui::widgets::field::in_row_named(&tr(ru, "opt.level"), || widgets::field::dropdown(ui, th, "ux46a.level", &mut sel, &names, None));
         r.clone().on_hover_text(tr(ru, "type_dialog.panels.level_tip"));
         if r.changed() {
             if let Some(row) = rows.get(sel) {
@@ -493,7 +493,7 @@ fn wall_line(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
     let names: Vec<String> = crate::editor::WallLine::ALL.iter().map(|l| tr(ru, l.short_key())).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut sel = crate::editor::WallLine::ALL.iter().position(|l| *l == ed.wall_line).unwrap_or(1);
-    let r = widgets::field::dropdown(ui, th, "c5.wall_line", &mut sel, &names, None);
+    let r = ddc_ui::widgets::field::in_row_named(&tr(ru, "opt.wall_line"), || widgets::field::dropdown(ui, th, "c5.wall_line", &mut sel, &names, None));
     let full = format!(
         "{}: {}
 {}",

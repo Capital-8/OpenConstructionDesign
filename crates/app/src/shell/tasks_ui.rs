@@ -220,6 +220,13 @@ pub fn running(app: &EditorApp) -> bool {
     current(app).is_some()
 }
 
+/// Whether the next Esc is the task's. One already asked to stop needs no second Esc, and a tool
+/// at work in the view comes before a task in the background; a heavy edit holds the view itself.
+fn takes_esc(app: &EditorApp) -> bool {
+    let stoppable = current(app).is_some_and(|v| v.cancellable && !v.cancelling);
+    stoppable && (app.ed.heavy.is_some() || app.active_command().is_none())
+}
+
 /// The running module import, which the Import window also draws.
 pub fn import_view(app: &EditorApp) -> Option<JobView> {
     let j = app.import_job.as_ref()?;
@@ -295,7 +302,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         }
     }
     let overlay = overlay || super::tasks_list::is_open(ctx);
-    if !running(app) || overlay || ctx.memory(|m| m.focused().is_some()) {
+    if overlay || ctx.memory(|m| m.focused().is_some()) || !takes_esc(app) {
         return false;
     }
     let esc = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
@@ -967,6 +974,31 @@ mod tests {
 
     /// A task that holds the model fills the window with its card: what it does, how far, how
     /// long it has run, and Cancel; Esc asks to stop like the button.
+    /// Esc ends the wall tool while a task runs behind it; the next one stops the task, and once
+    /// it is stopping Esc is free again for what is on screen.
+    #[test]
+    fn esc_is_the_tools_before_it_is_the_tasks() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        let hold = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let go = hold.clone();
+        let work = move |_: &mut crate::editor::Editor, _: &std::sync::Arc<crate::jobs::Progress>| {
+            while !go.load(Ordering::Relaxed) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Ok(())
+        };
+        assert!(crate::export_job::start_copy(&mut a, "job.title.export", &["save.stage.snapshot"], None, work, |_, _| {}));
+        assert!(running(&a) && takes_esc(&a), "nothing else wants Esc");
+        assert!(a.run("arch.wall"));
+        assert!(!takes_esc(&a), "Esc ends the wall first");
+        a.ed.set_mode(crate::wall_tool::Mode::Select);
+        crate::interact::Interaction::refresh(&mut a.ed);
+        assert!(takes_esc(&a));
+        cancel(&mut a);
+        assert!(!running(&a) || !takes_esc(&a), "a task told to stop holds no more Esc");
+        hold.store(true, Ordering::Relaxed);
+    }
+
     #[test]
     fn a_blocking_task_shows_its_card_with_elapsed_time_and_esc_stops_it() {
         for lang in [ddc_ui::Lang::En, ddc_ui::Lang::De, ddc_ui::Lang::Ar] {

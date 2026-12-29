@@ -605,13 +605,13 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
             len(ui, "opt.z", &mut o.z, (-10.0, 50.0));
             len(ui, "opt.height", &mut o.height, (0.2, 10.0));
             opt_field::count(ui, &a.t("opt.panels"), &mut o.panels, (2, 200));
-            opt_field::pick_u8(ui, "tool_web", &mut o.web, &names(&WEB_KEYS), true);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_pattern"), || opt_field::pick_u8(ui, "tool_web", &mut o.web, &names(&WEB_KEYS), true));
             opt_field::toggle(ui, &a.t("opt.pitched"), &mut o.pitched);
         }
         Kind::BeamSystem => {
             len(ui, "opt.z", &mut o.z, (-10.0, 50.0));
             ui.label(a.t("opt.layout"));
-            opt_field::pick_u8(ui, "tool_layout", &mut o.layout, &names(&LAYOUT_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.layout"), || opt_field::pick_u8(ui, "tool_layout", &mut o.layout, &names(&LAYOUT_KEYS), false));
             if matches!(layout(o), BeamLayout::FixedCount(_)) {
                 opt_field::count(ui, &a.t("opt.count"), &mut o.count, (1, 1000));
             } else {
@@ -623,11 +623,11 @@ pub fn options(ui: &mut egui::Ui, k: Kind, a: &ddc_ui::i18n::Catalog, o: &mut Op
         }
         Kind::Gridshell => {
             ui.label(a.t("opt.grid_form"));
-            opt_field::pick_u8(ui, "tool_grid_form", &mut o.layout, &names(&GRID_FORM_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_form"), || opt_field::pick_u8(ui, "tool_grid_form", &mut o.layout, &names(&GRID_FORM_KEYS), false));
             ui.label(a.t("opt.grid_kind"));
-            opt_field::pick_u8(ui, "tool_grid_kind", &mut o.just, &names(&GRID_KIND_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_kind"), || opt_field::pick_u8(ui, "tool_grid_kind", &mut o.just, &names(&GRID_KIND_KEYS), false));
             ui.label(a.t("opt.grid_pattern"));
-            opt_field::pick_u8(ui, "tool_grid_pattern", &mut o.web, &names(&GRID_PATTERN_KEYS), false);
+            ddc_ui::widgets::field::in_row_named(&a.t("opt.grid_pattern"), || opt_field::pick_u8(ui, "tool_grid_pattern", &mut o.web, &names(&GRID_PATTERN_KEYS), false));
             len(ui, "opt.z", &mut o.z, (-10.0, 200.0));
             len(ui, "opt.rise", &mut o.height, (0.0, 100.0));
             opt_field::count(ui, &a.t("opt.divisions_u"), &mut o.panels, (2, 400));

@@ -50,6 +50,7 @@ thread_local! {
     /// each file pick takes the next preset path (`None` once the queue is empty).
     static SCRIPT: std::cell::RefCell<Option<std::collections::VecDeque<PathBuf>>> =
         const { std::cell::RefCell::new(None) };
+    static SCRIPT_ASKED: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 thread_local! {
@@ -111,7 +112,16 @@ pub fn clear_script() {
 
 /// `Some(answer)` while scripted; `None` means "ask the OS".
 fn scripted() -> Option<Option<PathBuf>> {
-    SCRIPT.with(|s| s.borrow_mut().as_mut().map(|q| q.pop_front()))
+    let answer = SCRIPT.with(|s| s.borrow_mut().as_mut().map(|q| q.pop_front()));
+    if answer.is_some() {
+        SCRIPT_ASKED.with(|n| n.set(n.get() + 1));
+    }
+    answer
+}
+
+/// Test seam: how often a file dialog was asked for on this thread while scripted.
+pub fn script_asked() -> u32 {
+    SCRIPT_ASKED.with(std::cell::Cell::get)
 }
 
 /// Tests: stands in for the OS dialog (blocks like one); every native picker asks it first.

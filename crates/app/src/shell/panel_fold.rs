@@ -424,9 +424,25 @@ fn bar_strip(
     widgets::rich_tooltip(resp, th, &t.tip, "", keys).clicked()
 }
 
+/// Folding a panel that is not open shows nothing: say that it is off.
+fn say_closed(app: &mut EditorApp, id: &str) {
+    let open = match id {
+        "help" => app.prefs.help_open,
+        "ai_chat" => app.prefs.ai_panel_open || crate::ai::ui::panel_shown(),
+        _ => true,
+    };
+    if let Some(d) = def(id).filter(|_| !open) {
+        let msg = format!("{}: {}", app.sh.cat.t(d.name_key), app.sh.cat.t("sb.off"));
+        app.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+    }
+}
+
 macro_rules! handlers {
     ($($f:ident => $id:literal),* $(,)?) => {
-        $(fn $f(app: &mut EditorApp) { flip(app, $id); })*
+        $(fn $f(app: &mut EditorApp) {
+            flip(app, $id);
+            say_closed(app, $id);
+        })*
         pub fn register(app: &mut EditorApp) {
             $(app.register_command(concat!("ui.panel.fold.", $id), $f);)*
         }

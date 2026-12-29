@@ -431,7 +431,7 @@ fn files_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, r: &mut Review) {
         let mut at = SCHEMAS.iter().position(|s| s.0 == o.schema).unwrap_or(0);
         let items: Vec<&str> = SCHEMAS.iter().map(|s| s.1).collect();
         crate::off_why::gate(ui, o.ifc, "option", |ui| {
-            if widgets::dropdown(ui, th, "deliver.schema", &mut at, &items, None).changed() {
+            if ddc_ui::widgets::field::in_row_named(&t("deliver.ifc"), || widgets::dropdown(ui, th, "deliver.schema", &mut at, &items, None)).changed() {
                 o.schema = SCHEMAS[at].0;
             }
         });

@@ -1174,7 +1174,7 @@ impl EditorApp {
                                 .iter()
                                 .position(|l| Some(l.0) == s.level)
                                 .map_or(0, |p| p + 1);
-                            if widgets::dropdown(ui, th, ("clash-level", i), &mut idx, &refs, None)
+                            if ddc_ui::widgets::field::in_row_named(&t("clash.level"), || widgets::dropdown(ui, th, ("clash-level", i), &mut idx, &refs, None))
                                 .changed()
                             {
                                 s.level = idx.checked_sub(1).and_then(|p| levels.get(p)).map(|l| l.0);
@@ -1259,7 +1259,7 @@ impl EditorApp {
                     let need = t("clash.need_items");
                     let pick = ui
                         .add_enabled_ui(has_items, |ui| {
-                            widgets::dropdown(ui, th, "clash-filter", &mut idx, &refs, None)
+                            ddc_ui::widgets::field::in_row_named(&t("clash.status"), || widgets::dropdown(ui, th, "clash-filter", &mut idx, &refs, None))
                         })
                         .inner;
                     if pick.changed() {
@@ -1500,7 +1500,7 @@ impl EditorApp {
                 .iter()
                 .position(|s| *s == w.status)
                 .unwrap_or(0);
-            if widgets::dropdown(ui, th, "clash-status", &mut idx, &refs, None).changed() {
+            if ddc_ui::widgets::field::in_row_named(&self.t("clash.status"), || widgets::dropdown(ui, th, "clash-status", &mut idx, &refs, None)).changed() {
                 w.status = ClashStatus::ALL[idx];
             }
         });

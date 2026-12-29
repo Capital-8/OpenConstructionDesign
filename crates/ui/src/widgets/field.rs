@@ -977,6 +977,32 @@ pub fn dropdown_marked(
     dropdown_shown(ui, th, id_salt, selected, items, width, row_h, mark, None)
 }
 
+thread_local! {
+    static ROW_NAME: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Draws the control of a row called `name`: a dropdown inside tells a screen reader that name.
+/// Outside such a row a dropdown goes by what it shows, which `every_dropdown_has_a_name` refuses.
+pub fn in_row_named<R>(name: &str, add: impl FnOnce() -> R) -> R {
+    let was = ROW_NAME.replace(Some(name.to_owned()));
+    let out = add();
+    ROW_NAME.set(was);
+    out
+}
+
+/// `dropdown` with the `label` that stands beside or above it: what it sets, for a screen reader.
+pub fn dropdown_named(
+    ui: &mut Ui,
+    th: &Theme,
+    label: &str,
+    id_salt: impl std::hash::Hash,
+    selected: &mut usize,
+    items: &[&str],
+    width: Option<f32>,
+) -> Response {
+    in_row_named(label, || dropdown(ui, th, id_salt, selected, items, width))
+}
+
 /// As `dropdown_marked`; `closed` is the shorter text the closed control shows for the
 /// selected item, its tooltip stays the full item text.
 #[allow(clippy::too_many_arguments)]
@@ -1035,6 +1061,12 @@ pub fn dropdown_shown(
         })
         .inner;
     let mut resp = inner.response;
+    resp.widget_info(|| {
+        let name = ROW_NAME.with_borrow(|n| n.clone()).unwrap_or_else(|| cur.to_owned());
+        let mut info = egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, ui.is_enabled(), name);
+        info.current_text_value = Some(cur.to_owned());
+        info
+    });
     if let Some(i) = picked {
         if i != *selected {
             *selected = i;

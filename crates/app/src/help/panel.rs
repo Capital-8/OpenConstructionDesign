@@ -278,7 +278,7 @@ pub fn show(
             let h = ui.available_height();
             let list_w = layout::PROP_KEY_MAX + layout::PROP_KEY_MIN;
             // list, two gaps and the divider are fixed; the topic gets the rest
-            let gaps = ui.spacing().item_spacing.x * 2.0 + 1.0;
+            let gaps = ui.spacing().item_spacing.x * 2.0 + DIVIDER_W;
             let body_w = (ui.available_width() - list_w - gaps).max(layout::PROP_KEY_MIN);
             ui.horizontal_top(|ui| {
                 crate::ui_kit::column(ui, |ui| {
@@ -307,7 +307,8 @@ pub fn show(
                             }
                         });
                 });
-                ui.separator();
+                // egui's own takes 6 points: the row outgrew the window and widened it each frame
+                ui.add(egui::Separator::default().vertical().spacing(DIVIDER_W));
                 crate::ui_kit::column(ui, |ui| {
                     ui.set_width(body_w);
                     egui::ScrollArea::vertical()
@@ -337,6 +338,9 @@ pub fn show(
         p.open = false;
     }
 }
+
+/// Width of the line between the list and the topic.
+const DIVIDER_W: f32 = 1.0;
 
 /// A whole topic; returns the topic whose link was clicked.
 pub fn body(

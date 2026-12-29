@@ -8,7 +8,7 @@ use crate::shell::EditorApp;
 use crate::wall_tool::Mode;
 use ddc_ui::uxstate::UxState;
 
-/// Category of the active tool: `wall`, `door`, `window`, `tool.<kind>`.
+/// Category of the active tool: `wall`, `pick`, `door`, `window`, `tool.<kind>`.
 pub fn tool_key(ed: &Editor) -> Option<String> {
     if let Some(t) = ed.model_tool() {
         return Some(format!("tool.{}", t.title()));
@@ -20,7 +20,12 @@ pub fn tool_key(ed: &Editor) -> Option<String> {
             crate::opening_tool::Kind::Void => "void".into(),
         });
     }
-    matches!(ed.wall_mode(), Mode::Polyline | Mode::Rect).then(|| "wall".into())
+    match ed.wall_mode() {
+        Mode::Polyline | Mode::Rect => Some("wall".into()),
+        // picks lines of the plan's drawing: it has no defaults, but a sheet or section hides it
+        Mode::PickLine => Some("pick".into()),
+        _ => None,
+    }
 }
 
 /// Once per frame: on tool start apply defaults (a section gives way to plan); while active,
@@ -150,6 +155,19 @@ pub fn remember(app: &mut EditorApp) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Walls, grids and beams by a drawing line leave a section for the plan as every tool does.
+    #[test]
+    fn picking_lines_goes_to_the_plan() {
+        for id in ["arch.wall_pick", "arch.grid_pick", "struct.beam_pick"] {
+            let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+            a.section = Some(1);
+            assert!(a.run(id));
+            track(&mut a);
+            assert_eq!(a.section, None, "{id}");
+            assert_eq!(a.active_command(), Some(id));
+        }
+    }
 
     #[test]
     fn last_used_values_come_back_and_tool_goes_to_plan() {

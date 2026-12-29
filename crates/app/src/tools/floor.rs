@@ -225,7 +225,7 @@ pub fn mode(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts) {
     };
     let mut next = mode;
     let names: Vec<String> = MODES.iter().map(|k| cat.t(k)).collect();
-    opt_field::pick(ui, "floor_mode", &mut next, &names, false);
+    ddc_ui::widgets::field::in_row_named(&cat.t("clash.mode"), || opt_field::pick(ui, "floor_mode", &mut next, &names, false));
     if next != mode {
         o.pick = next == 1;
         o.walls = next == 2;

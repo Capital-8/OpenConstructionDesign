@@ -419,7 +419,7 @@ fn draw(ui: &mut Ui, a: &EditorApp, s: &State, acts: &mut Vec<Act>) {
     let items: Vec<&str> = names.iter().map(String::as_str).collect();
     let mut sel = MODES.iter().position(|m| m.0 == s.mode).unwrap_or(0);
     let w = ui.available_width();
-    let r = widgets::dropdown(ui, th, "ddc.erp_status.mode", &mut sel, &items, Some(w));
+    let r = ddc_ui::widgets::field::in_row_named(&c.t("erp_status.mode.tip"), || widgets::dropdown(ui, th, "ddc.erp_status.mode", &mut sel, &items, Some(w)));
     if r.changed() {
         acts.push(Act::Mode(MODES[sel].0));
     }

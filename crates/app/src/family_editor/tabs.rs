@@ -337,7 +337,7 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
                 .desired_width(110.0),
         );
         let kinds: Vec<String> = KINDS.iter().map(|k| kind_text(cat, *k)).collect();
-        pick_idx(ui, th, "g11.fe.pkind", &mut s.f.p_kind, &kinds);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || pick_idx(ui, th, "g11.fe.pkind", &mut s.f.p_kind, &kinds));
         widgets::checkbox(ui, th, &mut s.f.p_inst, &cat.t("fe.scope.instance"));
     });
     ui.add(
@@ -712,7 +712,7 @@ fn constraints(
                 .desired_width(90.0),
         );
         let axes: Vec<String> = AXES.iter().map(|a| axis_text(cat, *a)).collect();
-        pick_idx(ui, th, "g11.fe.raxis", &mut s.f.r_axis, &axes);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.axis"), || pick_idx(ui, th, "g11.fe.raxis", &mut s.f.r_axis, &axes));
         widgets::checkbox(ui, th, &mut s.f.r_free, &cat.t("fe.free"));
         ui.add(
             egui::TextEdit::singleline(&mut s.f.r_val)
@@ -814,7 +814,7 @@ fn constraints(
     ];
     ui.horizontal(|ui| {
         let klabels: Vec<String> = kinds.iter().map(|k| cat.t(k)).collect();
-        pick_idx(ui, th, "g11.fe.ckind", &mut s.f.c_kind, &klabels);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.kind"), || pick_idx(ui, th, "g11.fe.ckind", &mut s.f.c_kind, &klabels));
         match s.f.c_kind {
             1 => {
                 ui.add(
@@ -841,8 +841,8 @@ fn constraints(
                         s.f.c_val = params[i].clone();
                     }
                 }
-                combo(ui, th, "g11.fe.ca", &mut s.f.c_a, &names);
-                combo(ui, th, "g11.fe.cb", &mut s.f.c_b, &names);
+                ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.ca", &mut s.f.c_a, &names));
+                ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.cb", &mut s.f.c_b, &names));
             }
         }
         if add_btn(ui, th, &cat.t("fe.add")) {
@@ -886,14 +886,14 @@ fn constraints(
     }
     let solids: Vec<String> = f.solids.iter().map(|x| x.name.clone()).collect();
     ui.horizontal(|ui| {
-        combo(ui, th, "g11.fe.ksolid", &mut s.f.k_solid, &solids);
+        ddc_ui::widgets::field::in_row_named(&cat.t("elem.solid.one"), || combo(ui, th, "g11.fe.ksolid", &mut s.f.k_solid, &solids));
         ui.add(egui::TextEdit::singleline(&mut s.f.k_clause).desired_width(60.0));
         ui.add(
             egui::DragValue::new(&mut s.f.k_arg)
                 .range(0..=15)
                 .prefix("#"),
         );
-        combo(ui, th, "g11.fe.kref", &mut s.f.k_ref, &names);
+        ddc_ui::widgets::field::in_row_named(&cat.t("wpw.ref"), || combo(ui, th, "g11.fe.kref", &mut s.f.k_ref, &names));
         if let Ok(cur) = s
             .doc
             .solid_arg(&s.f.k_solid, s.f.k_clause.trim(), s.f.k_arg)
@@ -1220,7 +1220,7 @@ fn solids(
     let muted = th.c("text.secondary");
     let name_hint = cat.t("fe.col.name");
     ui.horizontal_wrapped(|ui| {
-        pick_idx(ui, th, "g11.fe.skind", &mut s.f.s_kind, &klabels);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.solid.form"), || pick_idx(ui, th, "g11.fe.skind", &mut s.f.s_kind, &klabels));
         widgets::TextField::new(&mut s.f.s_name)
             .id_salt("g11.fe.sname")
             .labelled_by(egui::Id::new("g11.fe.sname.lbl"), &name_hint)
@@ -1540,9 +1540,9 @@ fn nested(
         );
         widgets::checkbox(ui, th, &mut s.f.n_by_param, &cat.t("fe.nest.by_param"));
         if s.f.n_by_param {
-            combo(ui, th, "g11.fe.nparam", &mut s.f.n_param, &ftypes);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.param.form"), || combo(ui, th, "g11.fe.nparam", &mut s.f.n_param, &ftypes));
         } else {
-            combo(ui, th, "g11.fe.nchild", &mut s.f.n_child, &children);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.nest.children"), || combo(ui, th, "g11.fe.nchild", &mut s.f.n_child, &children));
             let tys: Vec<String> = f
                 .ext
                 .children
@@ -1550,7 +1550,7 @@ fn nested(
                 .find(|c| c.name == s.f.n_child)
                 .map(|c| c.types.iter().map(|t| t.name.clone()).collect())
                 .unwrap_or_default();
-            combo(ui, th, "g11.fe.ntype", &mut s.f.n_type, &tys);
+            ddc_ui::widgets::field::in_row_named(&cat.t("fe.col.type"), || combo(ui, th, "g11.fe.ntype", &mut s.f.n_type, &tys));
         }
     });
     ui.horizontal(|ui| {
@@ -1794,7 +1794,7 @@ fn flex_tab(
     let muted = th.c("text.secondary");
     let (l_from, l_to, l_steps) = (cat.t("fe.flex.from"), cat.t("fe.flex.to"), cat.t("fe.flex.steps"));
     ui.horizontal_wrapped(|ui| {
-        combo(ui, th, "g11.fe.sweep", &mut s.flex.param, &nums);
+        ddc_ui::widgets::field::in_row_named(&cat.t("fe.flex.sweep"), || combo(ui, th, "g11.fe.sweep", &mut s.flex.param, &nums));
         let l = ui.label(RichText::new(l_from.clone()).color(muted)).id;
         let (fp, fk) = (&s.flex.param, kind);
         let from = (l, l_from.as_str());

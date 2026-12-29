@@ -386,12 +386,11 @@ fn refusal(c: &Catalog, h: &FindHit) -> Option<(String, String)> {
     }
 }
 
-fn list(ui: &mut egui::Ui, c: &Catalog, st: &mut FindUi, goto: &mut Option<Goto>) {
+fn list(ui: &mut egui::Ui, c: &Catalog, st: &mut FindUi, goto: &mut Option<Goto>, below: f32) {
     let s = sem_of(ui.ctx());
     let row_h = ui.text_style_height(&TextStyle::Body) + 2.0 * space::XS;
     let label_w = layout::PROP_KEY_MIN + space::XL;
-    // room below for the summary line and the footer
-    let height = (ui.available_height() - space::XXXL - space::LG).max(row_h * 3.0);
+    let height = (ui.available_height() - below).max(row_h * 3.0);
     let mut clicked = None;
     egui::ScrollArea::vertical()
         .auto_shrink([false, false])
@@ -520,10 +519,10 @@ fn form(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut FindUi, goto: &mut
         ddc_ui::widgets::checkbox(ui, &th, &mut st.whole_word, &c.t("find_replace.whole_word"));
     });
     labeled_row_id(ui, &c.t("find_replace.category"), |ui, _| {
-        choice(ui, &th, c, "find_replace.cat", &mut st.category, &cats);
+        ddc_ui::widgets::field::in_row_named(&c.t("find_replace.category"), || choice(ui, &th, c, "find_replace.cat", &mut st.category, &cats));
     });
     labeled_row_id(ui, &c.t("find_replace.level"), |ui, _| {
-        choice(ui, &th, c, "find_replace.level", &mut st.level, &levels);
+        ddc_ui::widgets::field::in_row_named(&c.t("find_replace.level"), || choice(ui, &th, c, "find_replace.level", &mut st.level, &levels));
     });
 }
 
@@ -541,6 +540,7 @@ fn body(
     ui.add_space(space::XS);
     ui.separator();
     let s = sem_of(ui.ctx());
+    let all = replace_report(&st.hits, &st.with, None);
     if let Some(e) = &st.err {
         crate::ui_kit::error_note(ui, e);
     } else if st.query.is_empty() {
@@ -548,6 +548,8 @@ fn body(
     } else if st.hits.is_empty() {
         empty_note(ui, c.t("find_replace.none_title"), Some(c.t("find_replace.none_hint").as_str()));
     } else {
+        let status = status_line(c, st, &all);
+        let below = crate::ui_kit::footer_room(ui) + status.map_or(0.0, |m| crate::ui_kit::note_room(ui, &m));
         let rows: HashSet<_> = st.hits.iter().map(|h| (h.table.as_str(), h.id)).collect();
         let n = st.hits.len().to_string();
         let m = rows.len().to_string();
@@ -555,9 +557,8 @@ fn body(
             egui::RichText::new(c.tf("find_replace.found", &[("n", &n), ("m", &m)]))
                 .color(s.text_secondary),
         );
-        list(ui, c, st, goto);
+        list(ui, c, st, goto, below);
     }
-    let all = replace_report(&st.hits, &st.with, None);
     let one = st.sel.clone().map(|k| {
         let r = replace_report(&st.hits, &st.with, Some(std::slice::from_ref(&k)));
         (k, r)

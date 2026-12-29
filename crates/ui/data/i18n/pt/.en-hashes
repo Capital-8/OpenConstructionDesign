@@ -1196,6 +1196,7 @@
 "cmd.xlsx.undo_apply": "05c0d39a",
 "cmd_buttons.close.base": "3134926a",
 "cmd_buttons.layout.same": "d15e73c0",
+"cmd_buttons.look.same": "4f5f381b",
 "cmd_buttons.level.above_none": "1a4e0ed9",
 "cmd_buttons.level.below_none": "ed2b640e",
 "cmd_buttons.plan.already": "3a84e23d",

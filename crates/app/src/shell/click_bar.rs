@@ -387,7 +387,7 @@ impl EditorApp {
         let at = t.current.and_then(|c| t.options.iter().position(|o| o.0 == c));
         let mut sel = at.unwrap_or(usize::MAX);
         let dash = "\u{2014}";
-        let r = widgets::dropdown_shown(ui, &th, "ddc.clickbar.type", &mut sel, &names, Some(140.0), None, None, at.is_none().then_some(dash));
+        let r = ddc_ui::widgets::field::in_row_named(&tr("click.type", &[]), || widgets::dropdown_shown(ui, &th, "ddc.clickbar.type", &mut sel, &names, Some(140.0), None, None, at.is_none().then_some(dash)));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, &tr("click.type", &[]), &tr("click.tip.type", &[("n", n.as_str())]), "");
         if r.changed() {
@@ -410,7 +410,7 @@ impl EditorApp {
         let names: Vec<&str> = bar.levels.iter().map(String::as_str).collect();
         let at = f.value.as_ref().and_then(|v| bar.levels.iter().position(|l| l == v));
         let mut sel = at.unwrap_or(usize::MAX);
-        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.level", f.name), &mut sel, &names, Some(120.0), None, None, at.is_none().then_some("\u{2014}"));
+        let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown_shown(ui, &th, ("ddc.clickbar.level", f.name), &mut sel, &names, Some(120.0), None, None, at.is_none().then_some("\u{2014}")));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, &label, &tr("click.tip.level", &[("n", n.as_str())]), "");
         if r.changed() {
@@ -439,7 +439,7 @@ impl EditorApp {
             Some(v) => crate::units::display_length(v, self.ed.tool.units),
             None => "\u{2014}".to_string(),
         });
-        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.words", f.name), &mut sel, &names, Some(110.0), None, None, other.as_deref());
+        let r = ddc_ui::widgets::field::in_row_named(label, || widgets::dropdown_shown(ui, &th, ("ddc.clickbar.words", f.name), &mut sel, &names, Some(110.0), None, None, other.as_deref()));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, label, &tr(if bar.items.len() > 1 { "click.tip.group" } else { "click.tip.one" }, &[("n", n.as_str())]), "");
         if r.changed() {
@@ -458,7 +458,7 @@ impl EditorApp {
         ui.label(th.rich(Role::Caption, &label).color(th.c("text.secondary")));
         let names: Vec<&str> = p.options.iter().map(|o| o.1.as_str()).collect();
         let mut sel = p.current.unwrap_or(usize::MAX);
-        let r = widgets::dropdown_shown(ui, &th, ("ddc.clickbar.pick", p.name), &mut sel, &names, Some(110.0), None, None, p.current.is_none().then_some("\u{2014}"));
+        let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown_shown(ui, &th, ("ddc.clickbar.pick", p.name), &mut sel, &names, Some(110.0), None, None, p.current.is_none().then_some("\u{2014}")));
         let n = bar.items.len().to_string();
         let r = widgets::rich_tooltip(r, &th, &label, &tr(&format!("click.tip.{}", p.name), &[("n", n.as_str())]), "");
         if r.changed() {

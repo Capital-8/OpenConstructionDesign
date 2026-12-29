@@ -375,7 +375,7 @@ fn standard_row(ui: &mut egui::Ui, cx: &Cx, std: Standard, acts: &mut Vec<Act>) 
         let items: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut i = STD_ROWS.iter().position(|r| r.0 == std).unwrap_or(0);
         let before = i;
-        widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W));
+        ddc_ui::widgets::field::in_row_named(&lbl, || widgets::dropdown(ui, th, "ce_standard", &mut i, &items, Some(th.d().row * PICK_W)));
         if i != before {
             let s = STD_ROWS[i].0;
             acts.push(op(move |m| m.set_elec_standard(s)));
@@ -497,7 +497,7 @@ fn pick(ui: &mut egui::Ui, cx: &Cx, salt: &str, label: &str, cur: usize, items: 
         if name {
             ui.label(label);
         } else {
-            widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some((th.d().row * PICK_W).min(ui.available_width())));
+            ddc_ui::widgets::field::in_row_named(label, || widgets::dropdown(ui, th, ("ce", salt), &mut i, &refs, Some((th.d().row * PICK_W).min(ui.available_width()))));
         }
     });
     i

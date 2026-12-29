@@ -966,7 +966,7 @@ fn row_tip(ui: &mut Ui, cx: &Cx<'_>, label: &str, tip: Option<&str>, add: impl F
                 r.on_hover_text(t);
             }
         } else if let Some(add) = add.take() {
-            add(ui);
+            ddc_ui::widgets::field::in_row_named(label, || add(ui));
         }
     });
 }
@@ -1380,7 +1380,7 @@ fn connections(
             let names: Vec<String> = s.draft.iter().map(|p| p.name.clone()).collect();
             let refs: Vec<&str> = names.iter().map(String::as_str).collect();
             let mut i = s.sel;
-            if pick(ui, cx, "ddc.ai.settings_profile", &mut i, &refs, 0.5) {
+            if ddc_ui::widgets::field::in_row_named(&cat.t("ai.simple.provider"), || pick(ui, cx, "ddc.ai.settings_profile", &mut i, &refs, 0.5)) {
                 s.commit_form();
                 s.sel = i;
                 s.load_form();

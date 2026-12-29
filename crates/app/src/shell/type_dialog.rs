@@ -967,7 +967,7 @@ pub fn window(
                 .show_sided(ui, "c.td.grid", |ui| {
                     lead(ui, Role::Label, l_fam);
                     let mut fi = FAMS.iter().position(|f| *f == d.fam).unwrap_or(0);
-                    let r = widgets::dropdown(ui, th, "c.td.fam", &mut fi, &fam_items, Some(vw));
+                    let r = ddc_ui::widgets::field::in_row_named(l_fam, || widgets::dropdown(ui, th, "c.td.fam", &mut fi, &fam_items, Some(vw)));
                     note_cell(ui, l_fam, r.rect, 'd');
                     if r.changed() {
                         switch = Some(Target::Type(FAMS[fi], -1));
@@ -993,7 +993,7 @@ pub fn window(
                         key_cell(ui, th, Role::Label, l_type, kw, false);
                     }
                     let mut ti = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
-                    let r = widgets::dropdown(ui, th, "c.td.type", &mut ti, &type_items, Some(vw));
+                    let r = ddc_ui::widgets::field::in_row_named(l_type, || widgets::dropdown(ui, th, "c.td.type", &mut ti, &type_items, Some(vw)));
                     note_cell(ui, l_type, r.rect, 'd');
                     if r.changed() {
                         switch = Some(Target::Type(d.fam, types[ti].0));
@@ -1400,14 +1400,14 @@ fn structure(
                                     mat_color(th, &l.material),
                                 );
                                 let r = crate::off_why::gate(ui, edit, "locked", |ui| {
-                                        widgets::dropdown(
+                                        ddc_ui::widgets::field::in_row_named(&crate::tr("wall_type.wt.h_material", &[]), || widgets::dropdown(
                                             ui,
                                             th,
                                             ("c.td.mat", i),
                                             &mut sel,
                                             &items,
                                             Some(mat_w),
-                                        )
+                                        ))
                                     })
                                     .inner;
                                 if r.changed() {

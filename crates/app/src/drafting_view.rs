@@ -556,7 +556,7 @@ impl Ctl<'_> {
             items.push(&cur);
         }
         let key = ("drafting_view.scale", id);
-        let r = widgets::dropdown(ui, self.th, key, &mut idx, &items, Some(SCALE_W));
+        let r = ddc_ui::widgets::field::in_row_named(&crate::tr("drafting_view.scale", &[]), || widgets::dropdown(ui, self.th, key, &mut idx, &items, Some(SCALE_W)));
         if r.changed() && idx < SCALES.len() {
             self.acts.push(Act::Scale(id, SCALES[idx]));
         }

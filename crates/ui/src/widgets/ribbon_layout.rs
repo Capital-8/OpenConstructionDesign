@@ -187,7 +187,7 @@ pub fn wrap2(words: &[f32], space: f32, split_btn: bool, m: &Metrics) -> Wrap {
 
 /// The commands a designer reaches for all day, per tab, the most used first, whatever group
 /// they are in. The tab of a selection shares the list of Modify.
-pub const DAILY: [(&str, &[&str]); 4] = [
+pub const DAILY: [(&str, &[&str]); 5] = [
     (
         "arch",
         &[
@@ -215,6 +215,7 @@ pub const DAILY: [(&str, &[&str]); 4] = [
             "mod.move", "mod.copy", "mod.rotate", "mod.mirror", "mod.trim", "mod.align", "mod.offset", "mod.delete",
         ],
     ),
+    ("data", &["data.export_xlsx", "data.import_xlsx", "data.sync_xlsx", "data.export_ifc", "data.table"]),
 ];
 
 /// Place of a command in its list of [`DAILY`].
@@ -497,6 +498,13 @@ pub(crate) fn mains_only(g: &GroupIn, large: bool, m: &Metrics) -> f32 {
         .filter(|&s| s < Stage::Bare && g.allows(s) && (!large || g.main_large(s)))
         .map(|stage| group_form(g, Form { stage, lead }, m).0)
         .fold(f32::INFINITY, f32::min)
+}
+
+/// Width of the group at `stage` with its `n` most used buttons beside the "More" list.
+#[cfg(test)]
+pub(crate) fn lead_w(g: &GroupIn, stage: Stage, n: usize, m: &Metrics) -> f32 {
+    let lead = if n + MORE_MIN > g.items.len() { g.items.len() } else { n };
+    group_form(g, Form { stage, lead }, m).0
 }
 
 /// Width of the trailing menu's button for its label: the label, then its arrow, never over each other.
@@ -817,11 +825,11 @@ impl Fill<'_> {
         }
         // then the main tool of every group, then the rest of all groups by their rank: one fixed
         // order, cut off where the room ends
-        let tops = order.iter().map(|&i| (i, self.known.groups[i].priority()));
+        let tops = order.iter().map(|&i| (i, 0));
         let rest = (1..=9).flat_map(|r| order.iter().map(move |&i| (i, r)));
         for (i, rank) in tops.chain(rest).collect::<Vec<_>>() {
             let shown = |it: &&ItemIn| it.daily.is_some() || it.priority <= rank;
-            let n = self.known.groups[i].items.iter().filter(shown).count();
+            let n = self.known.groups[i].items.iter().filter(shown).count().max(1);
             if !self.lead(i, n) {
                 break;
             }
@@ -829,9 +837,9 @@ impl Fill<'_> {
         self.open();
     }
 
-    /// Hands out what is left until nothing fits any more: folded groups whole, larger stages,
-    /// single buttons out of the "More" lists, the rare groups, then large buttons for the other
-    /// daily commands.
+    /// Hands out what is left until nothing fits any more: single buttons out of the "More" lists
+    /// by use, folded groups whole, larger stages, the rare groups, then large buttons for the
+    /// other daily commands.
     fn open(&mut self) {
         let mut order = shrink_order(self.known.groups);
         order.reverse();
@@ -840,6 +848,7 @@ impl Fill<'_> {
         // a larger stage can be narrower (restacked buttons), so what it frees is offered again
         loop {
             let before = self.form.clone();
+            while self.next_by_use(&order) {}
             order.iter().for_each(|&i| self.whole(i));
             order.iter().for_each(|&i| self.enlarge(i));
             if self.form != before {
@@ -850,7 +859,7 @@ impl Fill<'_> {
                     self.enlarge_lead(i);
                 }
             }
-            while order.iter().filter(|&&i| self.one_more(i)).count() > 0 {}
+            while self.next_by_use(&order) {}
             for &i in &rare {
                 self.whole(i);
                 self.enlarge(i);
@@ -860,6 +869,25 @@ impl Fill<'_> {
                 break;
             }
         }
+    }
+
+    /// The most used command that waits in a "More" list and fits comes out; false when none does.
+    fn next_by_use(&mut self, order: &[usize]) -> bool {
+        let mut waiting: Vec<((u8, u8), usize)> = (order.iter())
+            .filter(|&&i| self.form[i].stage != Stage::Collapsed)
+            .filter_map(|&i| {
+                let items = &self.known.groups[i].items;
+                let mut keys: Vec<(u8, u8)> = items.iter().map(|it| (it.daily.unwrap_or(u8::MAX), it.priority)).collect();
+                keys.sort_unstable();
+                keys.get(self.form[i].lead).map(|k| (*k, i))
+            })
+            .collect();
+        waiting.sort_by_key(|w| w.0);
+        waiting.into_iter().any(|(_, i)| {
+            // the last commands of a list come out together
+            let last = self.form[i].lead + MORE_MIN >= self.known.groups[i].items.len();
+            if last { self.stage(i, Stage::Collapsed) } else { self.one_more(i) }
+        })
     }
 
     /// One button more beside the "More" list.

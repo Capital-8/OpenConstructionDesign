@@ -624,7 +624,7 @@ fn head_ui(ui: &mut egui::Ui, st: &mut Win) {
                 .iter()
                 .position(|d| *d == st.draft.detail)
                 .unwrap_or(0);
-            let r = widgets::dropdown(ui, &th, "view_gfx.vv.detail", &mut sel, &items, None);
+            let r = ddc_ui::widgets::field::in_row_named(&t("view_gfx.vv.detail"), || widgets::dropdown(ui, &th, "view_gfx.vv.detail", &mut sel, &items, None));
             // the list is named by the label beside it, so a screen reader says what it picks
             let name = t("view_gfx.vv.detail");
             ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
@@ -861,7 +861,7 @@ fn filters_ui(ui: &mut egui::Ui, st: &mut Win) {
             let w = (text_w + SM * 2.0 + 16.0 + XS * 2.0)
                 .max(ddc_ui::theme::control::DROPDOWN_W)
                 .min(ui.available_width());
-            let r = widgets::dropdown(ui, &th, "view_gfx.vv.attach", &mut sel, &items, Some(w));
+            let r = ddc_ui::widgets::field::in_row_named(&t("view_gfx.vv.attach"), || widgets::dropdown(ui, &th, "view_gfx.vv.attach", &mut sel, &items, Some(w)));
             // named by what it does; the caption says whether anything is left to attach
             let name = t("view_gfx.vv.attach");
             ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
@@ -985,7 +985,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                     names.extend(BUILTIN_PARAMS.iter().map(|b| t(&format!("view_gfx.flt.param.{b}"))));
                     let items: Vec<&str> = names.iter().map(String::as_str).collect();
                     let mut sel = 0;
-                    let pick = widgets::dropdown(ui, &th, ("f5.flt.pick", i), &mut sel, &items, None);
+                    let pick = ddc_ui::widgets::field::in_row_named(&pname, || widgets::dropdown(ui, &th, ("f5.flt.pick", i), &mut sel, &items, None));
                     let name = pname.clone();
                     ui.ctx().accesskit_node_builder(pick.id, |n| n.set_label(name));
                     if pick.changed() && sel > 0 {
@@ -998,7 +998,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
                     .collect();
                 let op_items: Vec<&str> = op_names.iter().map(String::as_str).collect();
                 let mut op_sel = RuleOp::ALL.iter().position(|o| *o == r.op).unwrap_or(0);
-                if widgets::dropdown(ui, &th, ("f5.flt.op", i), &mut op_sel, &op_items, None)
+                if ddc_ui::widgets::field::in_row_named(&t("fam_params.condition"), || widgets::dropdown(ui, &th, ("f5.flt.op", i), &mut op_sel, &op_items, None))
                     .changed()
                 {
                     r.op = RuleOp::ALL[op_sel];

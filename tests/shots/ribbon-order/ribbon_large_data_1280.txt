@@ -1,0 +1,7 @@
+# The data tab in a window 1280 points wide: which groups shrink first.
+size 1280x900
+sample-demo house
+run ui.ribbon.full
+tab data
+frames 20
+shot ribbon_large_data_1280.png

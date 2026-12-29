@@ -577,7 +577,7 @@ fn goto_body(
         empty_note(ui, c.t("view_cmds.goto.none"), Some(c.t("view_cmds.goto.none_hint").as_str()));
     } else {
         let row_h = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * space::XS;
-        let height = (ui.available_height() - space::XXXL).max(row_h * 3.0);
+        let height = (ui.available_height() - crate::ui_kit::footer_room(ui)).max(row_h * 3.0);
         egui::ScrollArea::vertical()
             .id_salt("cmd1.goto.list")
             .auto_shrink([false, false])

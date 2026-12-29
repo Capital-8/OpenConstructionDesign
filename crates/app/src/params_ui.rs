@@ -504,7 +504,7 @@ fn form_row<R>(
                 },
             )
             .inner;
-        add(ui, lid)
+        ddc_ui::widgets::field::in_row_named(caption, || add(ui, lid))
     })
     .inner
 }

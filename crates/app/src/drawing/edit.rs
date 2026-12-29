@@ -549,7 +549,7 @@ impl Drawings {
                 );
                 let pick = tr("dwg_edit.layer_pick");
                 let cur = self.edit.layer.clone();
-                if let Some(n) = layer_dropdown(ui, "dwg8_layer", &names, &cur, Some(&pick)) {
+                if let Some(n) = ddc_ui::widgets::field::in_row_named(&tr("dwg_edit.to_layer"), || layer_dropdown(ui, "dwg8_layer", &names, &cur, Some(&pick))) {
                     self.edit.layer = n;
                 }
                 let th = ddc_ui::theme::of(ui.ctx());
@@ -570,7 +570,7 @@ impl Drawings {
             ui.horizontal(|ui| {
                 ui.label(tr("dwg_edit.cur_layer"));
                 let head = (!names.contains(&cur)).then_some(cur.as_str());
-                if let Some(n) = layer_dropdown(ui, "dwg8_cur", &names, &cur, head) {
+                if let Some(n) = ddc_ui::widgets::field::in_row_named(&tr("dwg_edit.cur_layer"), || layer_dropdown(ui, "dwg8_cur", &names, &cur, head)) {
                     d.cur_layer = n;
                 }
             });

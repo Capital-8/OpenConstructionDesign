@@ -546,6 +546,11 @@ fn h_hud(app: &mut EditorApp) {
 fn h_bar(app: &mut EditorApp) {
     app.quick.ux.bar_off = !app.quick.ux.bar_off;
     app.quick.dirty = true;
+    // the strip shows only after the next command: say what the press did
+    let cat = &app.sh.cat;
+    let state = cat.t(if app.quick.ux.bar_off { "sb.off" } else { "sb.on" });
+    let msg = format!("{}: {state}", cat.t("cmd.app.recent_bar"));
+    app.sh.toasts.push(Level::Info, msg, None);
 }
 
 fn h_menu(app: &mut EditorApp) {

@@ -592,8 +592,10 @@ pub fn window(
                 d.tab = i;
             }
             ui.add_space(6.0);
+            let cycle = ev.cycle.as_ref().map(|c| format!("⚠ {}: {}", t("pe.circular_reference"), c.join(" → ")));
+            let note = cycle.as_ref().map_or(0.0, |m| kit::note_room(ui, m));
             egui::ScrollArea::vertical()
-                .max_height(ui.available_height() - 64.0)
+                .max_height(ui.available_height() - 6.0 - note - kit::footer_room(ui))
                 .kit_show(ui, |ui| {
                     if d.tab == 0 {
                         params_table(ui, th, d, &ev);
@@ -602,15 +604,8 @@ pub fn window(
                     }
                 });
             ui.add_space(6.0);
-            if let Some(c) = &ev.cycle {
-                ui.label(
-                    RichText::new(format!(
-                        "⚠ {}: {}",
-                        t("pe.circular_reference"),
-                        c.join(" → ")
-                    ))
-                    .color(th.c("error")),
-                );
+            if let Some(m) = cycle {
+                ui.label(RichText::new(m).color(th.c("error")));
             }
             let bad_sizes = d.types.iter().any(|(_, vals)| {
                 vals.iter()
@@ -694,7 +689,7 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                     .map(|n| ui.painter().layout_no_wrap((*n).to_owned(), th.font(Role::Body), th.sem().text_primary).size().x)
                     .fold(0.0, f32::max);
                 let w = Some((widest + 2.0 * ddc_ui::theme::space::XL).max(90.0));
-                if ddc_ui::widgets::field::dropdown(ui, th, ("c.kind", i), &mut sel, &names, w)
+                if ddc_ui::widgets::field::in_row_named(&t("pe.kind"), || ddc_ui::widgets::field::dropdown(ui, th, ("c.kind", i), &mut sel, &names, w))
                     .changed()
                 {
                     r.kind = KINDS[sel];

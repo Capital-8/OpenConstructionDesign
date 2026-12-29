@@ -543,7 +543,7 @@ fn body(
             .iter()
             .position(|n| *n == w.test)
             .unwrap_or(usize::MAX);
-        if widgets::dropdown(ui, &th, "coord.test", &mut at, &names, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(&t("links.coord.name"), || widgets::dropdown(ui, &th, "coord.test", &mut at, &names, None)).changed() {
             w.test = names[at].to_string();
             w.draft = None;
             w.sel = None;
@@ -636,7 +636,7 @@ fn body(
             .filter
             .and_then(|f| kinds.iter().position(|k| *k == f))
             .map_or(0, |i| i + 1);
-        if widgets::dropdown(ui, &th, "coord.filter", &mut at, &items, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(&t("clash.status"), || widgets::dropdown(ui, &th, "coord.filter", &mut at, &items, None)).changed() {
             w.filter = at.checked_sub(1).map(|i| kinds[i]);
         }
         // the counts stay readable while the list is closed
