@@ -1334,10 +1334,7 @@ impl EditorApp {
                 // opening; otherwise Shift only types the code in capitals, as menus print it
                 // `300mm` may come in one frame: the digits before this letter are not read yet
                 let digit = |e: &egui::Event| matches!(e, egui::Event::Text(t) if t.chars().any(|c| c.is_ascii_digit()));
-                let level = &self.sview;
-                let in_value = self.ed.typing_value()
-                    || (level.level_tool && !level.level_text.is_empty())
-                    || ((self.ed.takes_value() || level.level_tool) && events[..n].iter().any(digit));
+                let in_value = self.ed.typing_value() || (self.ed.takes_value() && events[..n].iter().any(digit));
                 let shift_chord = modifiers.shift
                     && !typing
                     && !in_value
