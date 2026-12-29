@@ -2497,7 +2497,7 @@ impl Chunks {
                                 }
                             }
                             // the box itself, or coarser than every level: a box for each copy
-                            let boxes = fit.is_none() && (l == least || lean && !c.glass && p.gpu[least].is_some());
+                            let boxes = fit.is_none() && (l == least || lean && !c.glass && !is_hot && p.gpu[least].is_some());
                             let mut joined = boxes
                                 && shares
                                 && (!back || spend.roomy(new_tag, 12 * n))
