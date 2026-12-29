@@ -532,7 +532,7 @@ impl EditorApp {
         // the row is as tall as the switch from the start: egui centres the label in the height
         // the row had when the label was placed
         let row = egui::vec2(ui.available_width(), th.d().control);
-        ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Center), |ui| {
+        ui.allocate_ui_with_layout(row, ddc_ui::widgets::form::row_layout(ui), |ui| {
             let title = th.rich(Role::BodyStrong, &c.t("settings.theme")).color(th.c("text.primary"));
             crate::ui_kit::caption_on_line(ui, title, &th.font(Role::Label));
             ui.add_space(space::MD);
