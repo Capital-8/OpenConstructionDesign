@@ -810,6 +810,18 @@ fn memory_copies_reset_promote_adopt_and_diff_like_the_files() {
 }
 
 #[test]
+fn memory_copies_are_made_from_an_open_project_file() {
+    let files = copies("mem-from-file");
+    let mut live = open_live(&files);
+    live.add_level("L0", 0.0).unwrap();
+    let c = MemCopies::new("test-mem-file").unwrap();
+    let store: &dyn CopyStore = &c;
+    store.prepare(&live_path(&files), &mut |_, _| true).unwrap();
+    let w = Model::open_copy(store.work().to_str().unwrap()).unwrap();
+    assert_eq!(hash(&w), hash(&live));
+}
+
+#[test]
 fn stale_when_the_live_model_changed_and_only_then() {
     let c = copies("stale");
     let mut live = open_live(&c);

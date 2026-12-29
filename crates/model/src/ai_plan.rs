@@ -327,7 +327,15 @@ impl CopyStore for MemCopies {
         }
         let from = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         hold_snapshot(&from)?;
-        self.fill_base(&from, progress)?;
+        // memdb has no write-ahead log and cannot open a page copy of a WAL file: that one goes
+        // through its bytes, whose header `conn_of_bytes` rewrites
+        let mode: String = from.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
+        if mode.eq_ignore_ascii_case("wal") {
+            let bytes = from.serialize(rusqlite::MAIN_DB)?;
+            self.fill_base(&conn_of_bytes(&bytes)?, progress)?;
+        } else {
+            self.fill_base(&from, progress)?;
+        }
         drop(from);
         self.reset_work()
     }
