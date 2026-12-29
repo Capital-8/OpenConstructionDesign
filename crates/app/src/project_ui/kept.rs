@@ -111,7 +111,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Review) {
             kit::scroll_list(ui, "kept_review", 6, row_h, |ui| {
                 for (k, on) in &mut r.rows {
                     let label = format!("{} \u{b7} {}", file_name(&k.path), kit::fmt_size(c, k.bytes));
-                    if kit::checkbox(ui, th, on, &label).on_hover_text(k.path.display().to_string()).changed() {
+                    if ddc_ui::widgets::checkbox(ui, th, on, &label).on_hover_text(k.path.display().to_string()).changed() {
                         r.sure = false;
                     }
                 }
