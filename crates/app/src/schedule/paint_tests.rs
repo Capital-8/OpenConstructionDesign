@@ -17,7 +17,7 @@ fn room() -> Editor {
 }
 
 fn rule(key: &str, when: &str, tint: Tint, row: bool) -> Rule {
-    Rule { key: key.into(), when: when.into(), tint, row }
+    Rule { key: key.into(), when: when.into(), tint, row, raw: None }
 }
 
 fn walls(columns: &[&str], format: Vec<Rule>) -> MultiDef {
@@ -54,17 +54,34 @@ fn the_first_rule_that_fits_fills_the_cell_or_the_row() {
 }
 
 #[test]
-fn typed_and_stored_rules_come_back_the_same() {
-    let typed = "len: >5000 -> red; p:12: empty -> yellow row";
-    let r = parse(typed);
-    assert_eq!(r, vec![rule("len", ">5000", Tint::Red, false), rule("p:12", "empty", Tint::Yellow, true)]);
-    assert_eq!(text(&r), typed);
-    assert_eq!(from_json(&to_json(&r)).unwrap(), r);
-    assert_eq!(unread("len: >5 -> red; len: >5; h: >1 -> pink; h: >1 -> red cell"), ["len: >5", "h: >1 -> pink", "h: >1 -> red cell"]);
+fn stored_rules_come_back_the_same() {
+    let r = vec![rule("len", ">5000", Tint::Red, false), rule("p:12", "empty", Tint::Yellow, true)];
+    let stored = json!([
+        { "col": "len", "when": ">5000", "color": "red" },
+        { "col": "p:12", "when": "empty", "color": "yellow", "row": true },
+    ]);
+    assert_eq!(to_json(&r), stored);
+    assert_eq!(from_json(&stored).unwrap(), r);
     let d = walls(&["len"], r);
     assert_eq!(MultiDef::from_json(&d.to_json()).unwrap(), d);
     // a view without rules is stored as before
     assert!(walls(&["len"], vec![]).to_json().get("format").is_none());
+}
+
+/// A rule of a later version, or a damaged one, goes back as it was read; what is no list of
+/// rules leaves the whole schedule unread.
+#[test]
+fn a_rule_not_understood_is_stored_again_as_it_was() {
+    let stored = json!([{ "col": "len", "when": ">1", "color": "pink" }, { "when": ">1" }, 7]);
+    let r = from_json(&stored).unwrap();
+    assert_eq!(to_json(&r), stored);
+    assert_eq!((r[0].odd_tint(), r[0].tint, r[0].unread()), (Some("pink"), Tint::Gray, None));
+    assert!(r[1].unread().is_some() && r[2].unread().is_some());
+    let d = walls(&["len"], r);
+    assert_eq!(MultiDef::from_json(&d.to_json()).unwrap(), d);
+    let m = multi::build(&room(), &d, Lang::En);
+    assert!(m.notes.is_empty(), "{:?}", m.notes);
+    assert!(from_json(&json!({ "col": "len" })).is_err());
 }
 
 #[test]
