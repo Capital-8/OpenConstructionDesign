@@ -384,6 +384,12 @@ fn numbers(s: &str) -> Vec<f64> {
 
 /// Four bridges against a calculation of their own: reactions of a continuous beam (1.25 q l on
 /// one inner support, 1.143 q l on the outer ones of three), pier and footing by the formulas above.
+///
+/// Truss with one pier: a footbridge has to reach 3 Hz, so the steel follows from stiffness, not
+/// from strength. Areas in m2, 7.85 t/m3: deck girders I 1200x600 (flanges 48, web 30) 0.0907 x
+/// 240 m = 171 t, top chords CHS 914x28 0.0779 x 240 m = 147 t, web CHS 508x16 0.0247 x (430 m +
+/// 100 m of top bracing) = 103 t, cross beams 5 t, wind bracing 3 t, 429 t in all.
+/// q = 1.35 (9.81 x 429 / 240 + 3 x 4) + 1.5 x 2.5 x 4 = 54.9 kN/m; 1.25 q 60 m = 4114 kN.
 #[test]
 fn piers_and_footings_agree_with_a_second_calculation() {
     // kind, span, bays, piers, width, deck height, depth of the wind face; vertical and sideways
@@ -391,7 +397,7 @@ fn piers_and_footings_agree_with_a_second_calculation() {
     for (kind, span, bays, piers, width, z, face, n0, h0) in [
         ("girder", 60.0, 12, 3, 5.0, 7.0, 1.3, 690.0, 16.5),
         ("girder", 60.0, 12, 1, 4.0, 6.0, 1.3, 1336.0, 36.4),
-        ("truss", 120.0, 24, 1, 4.0, 8.0, 4.3, 3419.0, 241.5),
+        ("truss", 120.0, 24, 1, 4.0, 8.0, 4.3, 4114.0, 241.5),
         ("truss", 120.0, 24, 2, 4.0, 8.0, 4.3, 1866.0, 141.7),
     ] {
         let depth = if kind == "truss" { ", depth = 3" } else { "" };
@@ -624,4 +630,29 @@ fn rod_joints_have_gusset_plates_and_bolts_sized_by_the_force() {
     assert!(r.log.iter().any(|l| l.starts_with("bridge check:")), "{:?}", r.log);
     let heavy = ok("bridge{kind = 'arch', span = 90, rise = 15, width = 4.5, bays = 30, deck_z = 6, rules = {live_deck = 10}}");
     assert!(role(&heavy, "bolt") >= role(&r, "bolt"), "more load never needs fewer bolts");
+}
+
+#[test]
+fn zz_table_of_bridges() {
+    let mut out = String::new();
+    for call in [
+        "kind='truss',span=36,width=4,depth=3,bays=9,deck_z=4,piers=2,ramp_slope=0.1",
+        "kind='girder',span=60,bays=12,width=5,piers=3,deck_z=7",
+        "kind='girder',span=60,bays=12,width=5,piers=2,deck_z=7",
+        "kind='girder',span=60,bays=12,width=4,piers=1,deck_z=6",
+        "kind='girder',span=50,bays=5,width=4,piers=1,deck_z=7",
+        "kind='truss',span=120,bays=24,width=4,depth=3,piers=1,deck_z=8",
+        "kind='truss',span=120,bays=24,width=4,depth=3,piers=2,deck_z=8",
+        "kind='girder',span=200,bays=40,width=12,piers=3,deck_z=8,deck=0.2,rules={soil=50,live_deck=10}",
+        "kind='truss',span=60,bays=12,width=4,piers=1,deck_z=7",
+        "kind='truss',span=60,bays=12,width=4,piers=2,deck_z=7",
+        "kind='truss',span=60,bays=12,width=4,deck_z=7",
+    ] {
+        let r = ok(&format!("local g, info = bridge{{{call}}}\n{PROBE}{PARTS}{SAID}"));
+        out += &format!("BRIDGE {call}\n");
+        for l in r.log.iter().filter(|l| l.starts_with("K ") || l.starts_with("P pier") || l.starts_with("P main") || (l.starts_with("W ") && l.contains("(ratio"))) {
+            out += &format!("  {l}\n");
+        }
+    }
+    panic!("table\n{out}");
 }
