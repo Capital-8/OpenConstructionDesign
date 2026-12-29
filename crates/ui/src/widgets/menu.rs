@@ -135,8 +135,10 @@ pub fn menu_section(ui: &mut Ui, th: &Theme, title: &str) {
     let w = ui.available_width().clamp(control::MENU_W, control::MENU_MAX_W);
     let (rect, _) = ui.allocate_exact_size(Vec2::new(w, row_h(th)), Sense::hover());
     let g = ui.painter().layout_no_wrap(crate::rtl::display(&title.to_uppercase()).into_owned(), th.font(Role::Section), th.c("text.secondary"));
+    let at = pos2(rect.left() + space::SM + HOVER_INSET, rect.center().y - g.size().y / 2.0);
+    let at = super::turn(super::turned(ui), rect, egui::Rect::from_min_size(at, g.size())).min;
     ui.painter().galley(
-        pos2(rect.left() + space::SM + HOVER_INSET, rect.center().y - g.size().y / 2.0),
+        at,
         g,
         th.c("text.secondary"),
     );
@@ -175,6 +177,7 @@ fn row(
     let sense = if enabled { Sense::click() } else { Sense::hover() };
     let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(w, row_h(th)), sense);
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, label));
+    let turned = super::turned(ui);
     let lx = label_x(rect.left(), slot);
     let room = (rect.right() - tail_w(ui, th, keys, tail) - lx).max(1.0);
     if ui.is_rect_visible(rect) {
@@ -185,23 +188,26 @@ fn row(
         if let Some(name) = icon {
             let side = icon_size::SM;
             let at = pos2(rect.left() + space::SM, rect.center().y - side / 2.0);
-            paint_icon(ui, name, egui::Rect::from_min_size(at, Vec2::splat(side)), ink);
+            paint_icon(ui, name, super::turn(turned, rect, egui::Rect::from_min_size(at, Vec2::splat(side))), ink);
         }
         let g = super::elide(ui, label, th.font(Role::Body), ink, room);
         if g.elided {
             resp = resp.on_hover_text(label);
         }
         let p = ui.painter();
-        p.galley(pos2(lx, rect.center().y - g.size().y / 2.0), g, ink);
+        let at = egui::Rect::from_min_size(pos2(lx, rect.center().y - g.size().y / 2.0), g.size());
+        p.galley(super::turn(turned, rect, at).min, g, ink);
         match tail {
             Tail::Keys if !keys.is_empty() => {
-                paint_keycaps(p, th, pos2(keys_right(rect), rect.center().y), keys);
+                let right = if turned { rect.left() + END + super::keycaps_width(p, th, keys) } else { keys_right(rect) };
+                paint_keycaps(p, th, pos2(right, rect.center().y), keys);
             }
             Tail::Keys => {}
             Tail::Chevron => {
                 let side = icon_size::SM;
                 let at = pos2(rect.right() - END - side, rect.center().y - side / 2.0);
-                paint_icon(ui, crate::icons::ctl::CHEVRON_RIGHT, egui::Rect::from_min_size(at, Vec2::splat(side)), ink);
+                let icon = if turned { crate::icons::ctl::CHEVRON_LEFT } else { crate::icons::ctl::CHEVRON_RIGHT };
+                paint_icon(ui, icon, super::turn(turned, rect, egui::Rect::from_min_size(at, Vec2::splat(side))), ink);
             }
         }
     }
