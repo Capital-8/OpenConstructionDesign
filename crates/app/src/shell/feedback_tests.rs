@@ -63,6 +63,15 @@ fn click_at(a: &mut EditorApp, ctx: &egui::Context, at: egui::Pos2) -> Vec<Strin
     opened
 }
 
+/// Wheels the window under `over` to its end: the report window is taller than its room.
+fn to_end(a: &mut EditorApp, ctx: &egui::Context, over: egui::Pos2) {
+    let wheel = egui::Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -4000.0), modifiers: egui::Modifiers::NONE };
+    pass(a, ctx, vec![egui::Event::PointerMoved(over), wheel]);
+    for _ in 0..60 {
+        pass(a, ctx, vec![]);
+    }
+}
+
 /// Opens the window and clicks the `nth` painted `label`.
 fn click(label: &str, nth: usize) -> (EditorApp, Vec<String>) {
     let (mut a, ctx) = app();
@@ -175,13 +184,16 @@ fn a_copied_report_is_offered_both_forms() {
             let word = a.sh.cat.t(key);
             (0..200).find_map(|_| texts(&pass(a, &ctx, vec![]).1, &word).first().copied())
         };
-        find(&mut a, "report.title").expect("the report window");
+        let title = find(&mut a, "report.title").expect("the report window");
+        let body = title + egui::vec2(0.0, 120.0);
         super::super::report_win::fill("the wall is gone");
         settle(&mut a, &ctx);
+        to_end(&mut a, &ctx, body);
         let copy = find(&mut a, "report.copy").expect("the copy button");
         let offer = a.sh.cat.t("feedback.open_form");
         assert!(texts(&settle(&mut a, &ctx), &offer).is_empty(), "no form before the text is copied");
         assert!(click_at(&mut a, &ctx, copy).is_empty());
+        to_end(&mut a, &ctx, body);
         let shapes = settle(&mut a, &ctx);
         let word = if label.is_empty() { "GitHub".to_string() } else { a.sh.cat.t(label) };
         let at = *texts(&shapes, &word).first().unwrap_or_else(|| panic!("no {word}"));
