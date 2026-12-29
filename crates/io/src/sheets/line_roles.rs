@@ -30,10 +30,14 @@ const HATCH_SHOWN: f64 = 50.0;
 const EARTH_STEP: f64 = 9.0;
 const EARTH_LEN: f64 = 2.6;
 
+/// True for a pen set of the project, false for a built-in standard.
+fn own_pens(pens: Option<&PenSet>) -> bool {
+    pens.is_some_and(|p| super::draw_std::DrawStd::of_pens(Some(p)).is_none())
+}
+
 /// The weights of details at 1:`denom`, unless the project draws with a pen set of its own.
 pub(super) fn for_scale(mut w: Weights, pens: Option<&PenSet>, denom: f64) -> Weights {
-    let own = pens.is_some_and(|p| super::draw_std::DrawStd::of_pens(Some(p)).is_none());
-    if denom <= DETAIL_MAX && !own {
+    if denom <= DETAIL_MAX && !own_pens(pens) {
         let d = &data()["detail_lines"];
         for (to, k) in [(&mut w.cut, "cut"), (&mut w.outline, "outline"), (&mut w.thin, "thin"), (&mut w.hatch, "hatch"), (&mut w.dim, "dim")] {
             *to = num(d, k);
@@ -63,6 +67,15 @@ pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
     let most = SHARE * paper_mm(room, scale) + 1e-9;
     let ladder = [wt.cut, wt.outline, wt.thin, wt.hatch];
     Some(ladder.into_iter().find(|w| *w <= role + 1e-9 && *w <= most).unwrap_or(wt.hatch.min(role)))
+}
+
+/// How heavy a line of a wall cut by a plan is: as `cut_pen`, but the contour takes the weight a
+/// pen set of the project gives it, whatever the thickness of the wall.
+pub(super) fn plan_pen(l: &CutLine, wt: &Weights, scale: f64, pens: Option<&PenSet>) -> Option<f64> {
+    if own_pens(pens) && l.kind == CutEdge::Outer && (scale > DETAIL_MAX || l.core) {
+        return Some(wt.cut);
+    }
+    cut_pen(l, wt, scale)
 }
 
 /// The tone of a thin layer in a detail: it is filled, a hatch has no room in it.
