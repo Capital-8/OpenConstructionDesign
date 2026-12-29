@@ -69,7 +69,8 @@ class Run:
         for label in labels:
             hit = [t for t in self.p.screen().get("texts", []) if t["t"].startswith(label)]
             if hit:
-                self.p.click_at(hit[-1]["x"] + hit[-1]["w"] / 2, hit[-1]["y"] + hit[-1]["h"] / 2)
+                box = self.p.g.locator("#ddc").bounding_box()
+                self.p.click_at(box["x"] + hit[-1]["x"] + hit[-1]["w"] / 2, box["y"] + hit[-1]["y"] + hit[-1]["h"] / 2)
                 return True
         print("MISSING", self.name, repr(labels), flush=True)
         return False
@@ -94,6 +95,10 @@ with sync_playwright() as pw:
     r.seen("before")
     if r.press("Recalculate"):
         r.seen("after", 20000)
+        for _ in range(20):
+            if not any(x.startswith(STALE) or any(y in x for y in STALE) for x in r.texts()): break
+            r.p.g.wait_for_timeout(5000)
+        r.seen("done")
         r.p.g.keyboard.press("Escape"); r.p.g.wait_for_timeout(2000)
         b64 = r.p.ev("(() => { const a = window.ddc.ed.save_model(); let s = ''; for (let i = 0; i < a.length; i += 32768) s += String.fromCharCode(...a.subarray(i, i + 32768)); return btoa(s); })()")
         files[NEW] = base64.b64decode(b64)
