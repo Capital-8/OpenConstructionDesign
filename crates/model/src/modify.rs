@@ -162,6 +162,13 @@ pub(crate) struct Xf {
 }
 
 impl Xf {
+    /// Refuses a transform that would carry elements to no place.
+    fn checked(&self) -> Result<(), Error> {
+        if self.m.iter().flatten().chain([&self.t.0, &self.t.1]).all(|v| v.is_finite()) {
+            return Ok(());
+        }
+        Err(Error::Invalid("the distance or angle is not a finite number".into()))
+    }
     pub(crate) fn translate(v: P) -> Self {
         Xf {
             m: [[1.0, 0.0], [0.0, 1.0]],
@@ -761,6 +768,7 @@ pub(crate) fn apply(
     xf: Xf,
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
+    xf.checked()?;
     let out = apply_elements(db, s, ts, xf, copy)?;
     if !copy {
         follow_whole(db, s, ts, &xf)?;
@@ -2327,6 +2335,7 @@ impl Model {
     /// What `move_elements(ts, v)` would do to walls, without writing: the new axis of each
     /// moved straight wall and of each joined wall that follows it. Refused like the move.
     pub fn move_preview(&self, ts: &[Target], v: P) -> Result<Vec<(i64, P, P)>, Error> {
+        Xf::translate(v).checked()?;
         let db = &self.db;
         validate(db, ts)?;
         let joined = joined_ends(db, ts)?;
