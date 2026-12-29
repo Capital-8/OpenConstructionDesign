@@ -1774,6 +1774,17 @@ mod tests {
         put(d, id, "wall", dw, v);
     }
 
+    #[test]
+    fn a_param_of_a_file_does_not_take_the_number_of_a_deleted_one() {
+        let (m, ..) = linked();
+        let mut d = Model::open(":memory:").unwrap();
+        let gone = d.add_param(&spec("Gone", ParamType::Text, false)).unwrap();
+        d.delete_param(gone).unwrap();
+        import_ifc(&mut d, export_ifc(&m).unwrap().as_bytes()).unwrap();
+        assert_eq!(val(&d, "Mark"), Some(PVal::Text("W-01".into())));
+        assert!(d.params().unwrap().iter().all(|p| p.id > gone));
+    }
+
     const MARK_FIELD: &str = "p:DDC_Parameters.Mark";
 
     #[test]

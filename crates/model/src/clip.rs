@@ -2530,18 +2530,15 @@ impl<'a> Paster<'a> {
         let names: Vec<&str> = keep.iter().map(|i| cols[*i].as_str()).collect();
         let marks = vec!["?"; names.len()].join(",");
         let args: Vec<&Value> = keep.iter().map(|i| &vals[*i]).collect();
+        let free = if d.t == "pparam" { Some(crate::params::free_id(self.db)?) } else { None };
         self.db.execute(
             &format!("INSERT INTO {}({}) VALUES ({marks})", d.t, names.join(",")),
             params_from_iter(args.iter()),
         )?;
         let id = self.db.last_insert_rowid();
-        if d.t == "pparam" {
-            // counted with the row itself in place, the free number is always another one
-            let free = crate::params::free_id(self.db)?;
-            if free > id + 1 {
-                self.db.execute("UPDATE pparam SET id=?2 WHERE id=?1", [id, free])?;
-                return Ok(Some(free));
-            }
+        if let Some(free) = free.filter(|f| *f != id) {
+            self.db.execute("UPDATE pparam SET id=?2 WHERE id=?1", [id, free])?;
+            return Ok(Some(free));
         }
         Ok(Some(id))
     }
