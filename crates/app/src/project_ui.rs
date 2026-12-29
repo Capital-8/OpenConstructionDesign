@@ -2618,6 +2618,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    #[test]
+    fn new_after_a_saved_project_opens_on_the_plan() {
+        let (mut a, d) = app("newplan");
+        add_level(&mut a, "kept work", 9.0);
+        saved_project(&mut a, &d, "house.ddc");
+        let ctx = crate::layout_contract::font_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let frames = |a: &mut EditorApp| {
+            for _ in 0..8 {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(input, |c| a.ui(c, None));
+            }
+        };
+        frames(&mut a);
+        assert!(!a.view3d, "before New");
+        a.run("file.new");
+        assert!(!has_level(&a, "kept work"));
+        assert!(!a.view3d, "right after New");
+        frames(&mut a);
+        assert!(!a.view3d, "New ends on the 3D view");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     /// A project emptied by a cut write or removed by a sync client: its kept version is offered
     /// and brings the work back, bound to no file.
     #[test]
