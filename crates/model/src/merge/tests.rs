@@ -1080,14 +1080,21 @@ fn a_circuit_of_the_other_side_stays_with_its_own_panel_and_level() {
     assert_eq!(a, b, "both sides gave the same numbers");
     // the links are what is merged here, any component does for a panel
     let (level, panel, device) = b;
+    // one step of the journal: a row outside it counts as shared history
     theirs
-        .db
-        .execute_batch(&format!(
-            "INSERT INTO elec_circuit(id,panel,number,name,kind,voltage,poles,breaker,cable,max_drop) \
-             VALUES (1,{panel},1,'C','lighting',230,1,10,1.5,3);
-             INSERT INTO elec_circuit_dev(circuit,comp,connector) VALUES (1,{device},'Power');
-             INSERT INTO elec_cable(circuit,level,points) VALUES (1,{level},'0 0 9');"
-        ))
+        .op("elec_circuit_add", |db| {
+            db.execute_batch(&format!(
+                "INSERT INTO elec_circuit(id,panel,number,name,kind,voltage,poles,breaker,cable,max_drop) \
+                 VALUES (1,{panel},1,'C','lighting',230,1,10,1.5,3);
+                 INSERT INTO elec_circuit_dev(circuit,comp,connector) VALUES (1,{device},'Power');
+                 INSERT INTO elec_cable(circuit,level,points) VALUES (1,{level},'0 0 9');"
+            ))?;
+            let inv = crate::ops::Inv::default()
+                .delete("elec_cable", "circuit", 1)
+                .delete("elec_circuit_dev", "circuit", 1)
+                .delete("elec_circuit", "id", 1);
+            Ok(((), 1, inv))
+        })
         .unwrap();
     drop(theirs);
     let p = prepare(&mine, &d);
