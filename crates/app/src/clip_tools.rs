@@ -118,7 +118,14 @@ enum Armed {
 #[derive(Default)]
 struct State {
     armed: Option<Armed>,
+    /// Where the ghost stands: the cursor after snaps.
     cursor: Option<V2>,
+    /// The cursor itself.
+    raw: Option<V2>,
+    /// The point the ghost is held by.
+    snap: Option<crate::snap::Snap>,
+    /// Typed distance or `dx;dy` from the place of the original.
+    input: String,
     dialog: Option<Dialog>,
     /// The system clipboard text is still being prepared: paste uses the process snapshot, not the stale text.
     pending: bool,
@@ -612,7 +619,11 @@ fn paste(a: &mut EditorApp) {
     }
     a.ed.set_mode(Mode::Select);
     a.ed.status = Some(t("clip.paste_hint"));
-    with(|s| s.armed = Some(Armed::Paste(c)));
+    with(|s| {
+        s.armed = Some(Armed::Paste(c));
+        s.input.clear();
+        s.snap = None;
+    });
 }
 
 fn paste_aligned(a: &mut EditorApp) {
@@ -979,7 +990,7 @@ fn hit(ed: &Editor, p: V2) -> Option<(String, i64)> {
 /// Plan events. Motion is only recorded, so it does not interfere with hover and snaps.
 pub fn handle(ed: &mut Editor, e: Event) -> bool {
     if let Event::Move(p) = e {
-        with(|s| s.cursor = Some(p));
+        aim(ed, p);
         return false;
     }
     if with(|s| s.armed.is_none()) {
@@ -996,6 +1007,10 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             true
         }
         Event::Key(Key::Enter) => {
+            if with(|s| !s.input.is_empty()) {
+                place_typed(ed);
+                return true;
+            }
             let at = with(|s| s.cursor);
             match at {
                 Some(p) if with(|s| matches!(s.armed, Some(Armed::Paste(_)))) => click(ed, p),
@@ -1007,10 +1022,117 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             true
         }
         Event::Click(p) => {
-            click(ed, p);
+            aim(ed, p);
+            if with(|s| !s.input.is_empty()) {
+                place_typed(ed);
+            } else {
+                click(ed, with(|s| s.cursor).unwrap_or(p));
+            }
+            true
+        }
+        Event::Char(c) if with(|s| matches!(s.armed, Some(Armed::Paste(_)))) => {
+            let begun = with(|s| !s.input.is_empty());
+            let known = c.is_ascii_digit() || "-+.,<@".contains(c) || (begun && "=m;".contains(c));
+            if known {
+                with(|s| {
+                    if s.input.len() < 32 {
+                        s.input.push(c);
+                    }
+                });
+                if let Some(p) = with(|s| s.raw) {
+                    aim(ed, p);
+                }
+            }
+            known
+        }
+        Event::Key(Key::Backspace) if with(|s| s.input.pop().is_some()) => {
+            if let Some(p) = with(|s| s.raw) {
+                aim(ed, p);
+            }
             true
         }
         _ => false,
+    }
+}
+
+/// Ends of the ghost that look for a snap of their own.
+const SNAP_ENDS: usize = 64;
+
+/// Puts the ghost where a click at `p` would: by the typed value, else by a snap at the cursor
+/// (its centre) or at one of its ends, else at the cursor.
+fn aim(ed: &Editor, p: V2) {
+    let (clip, input) = with(|s| {
+        let c = match &s.armed {
+            Some(Armed::Paste(c)) | Some(Armed::Place(_, c)) => Some(c.clone()),
+            _ => None,
+        };
+        (c, s.input.clone())
+    });
+    let (mut at, mut mark) = (p, None);
+    if let Some(c) = clip {
+        let center = v2(c.center().0, c.center().1);
+        if let Some(q) = typed_place(ed, &input, center, p).and_then(Result::ok) {
+            at = q;
+        } else {
+            let r = ed.tool.radius;
+            let list = |q: V2| crate::snap_refine::gate(ed.snap_list(q, None, r, None), q, ed.tool.no_snap);
+            let own = list(p).first().copied();
+            let ends = c.ghost.iter().take(SNAP_ENDS / 2).flat_map(|g| [v2(g[0], g[1]), v2(g[2], g[3])]);
+            let binds = |s: &crate::snap::Snap| {
+                use crate::snap::SnapKind::{Center, Endpoint, Intersection, Midpoint, Quadrant};
+                matches!(s.kind, Endpoint | Midpoint | Intersection | Center | Quadrant)
+            };
+            let held = own.filter(binds).map(|s| (s.p, s)).or_else(|| {
+                ends.filter_map(|e| {
+                    let q = p + (e - center);
+                    let s = list(q).first().copied().filter(binds)?;
+                    Some((p + (s.p - q), s))
+                })
+                .min_by(|a, b| (a.0 - p).len().total_cmp(&(b.0 - p).len()))
+            });
+            match (held, own) {
+                (Some((q, s)), _) => (at, mark) = (q, Some(s)),
+                (None, Some(s)) => (at, mark) = (s.p, Some(s).filter(|_| crate::angle_aid::binding(s.kind))),
+                _ => {}
+            }
+        }
+    }
+    with(|s| {
+        s.raw = Some(p);
+        s.cursor = Some(at);
+        s.snap = mark;
+    });
+}
+
+/// The place the typed text names, counted from the original; `None` without text.
+fn typed_place(ed: &Editor, text: &str, from: V2, toward: V2) -> Option<Result<V2, String>> {
+    if text.is_empty() {
+        return None;
+    }
+    let mark = crate::units::ui_decimal_mark();
+    Some(match crate::units::parse_typed(text, ed.tool.units, mark) {
+        Ok(v) => crate::wall_tool::typed_target(v, from, toward)
+            .ok_or_else(|| crate::modify_tools::bad_length_text(&crate::units::InputError::Empty, text, mark)),
+        Err(e) => Err(crate::modify_tools::bad_length_text(&e, text, mark)),
+    })
+}
+
+/// Pastes at the typed place; text that names none is refused and the ghost stays.
+fn place_typed(ed: &mut Editor) {
+    let (clip, raw) = with(|s| {
+        let c = match &s.armed {
+            Some(Armed::Paste(c)) => Some(c.clone()),
+            _ => None,
+        };
+        (c, s.raw)
+    });
+    let text = with(|s| std::mem::take(&mut s.input));
+    let Some(c) = clip else { return };
+    let center = v2(c.center().0, c.center().1);
+    match typed_place(ed, &text, center, raw.unwrap_or(center)) {
+        Some(Ok(q)) => click(ed, q),
+        Some(Err(why)) => ed.say(crate::status::Severity::Refusal, why),
+        None => {}
     }
 }
 
@@ -1073,6 +1195,14 @@ pub fn paint(p: &egui::Painter, t: &crate::ui_kit::Tokens, to_s: &dyn Fn(V2) -> 
             ],
             stroke,
         );
+    }
+    let (snap, input) = with(|s| (s.snap, s.input.clone()));
+    if let Some(sn) = snap {
+        crate::plan_view::snap_marker(p, to_s, sn, &[sn], 0, None, t.ov());
+    }
+    if !input.is_empty() {
+        let font = egui::FontId::proportional(ddc_ui::theme::type_size::LABEL);
+        crate::modify_tools::chip(p, to_s(cur) + egui::vec2(16.0, 16.0), &input, t, font);
     }
 }
 
