@@ -903,6 +903,22 @@ fn keys_begin(ctx: &egui::Context, id: Id, hud: bool) -> Keys {
     k
 }
 
+/// Whether the question `id` about `what` is open in a panel; `start` opens it. Call it in every
+/// pass that shows the panel: a question not shown in the pass before is over.
+pub fn asking<T: Clone + PartialEq + Send + Sync + 'static>(ctx: &egui::Context, id: Id, what: &T, start: bool) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    let open = start || ctx.data(|d| d.get_temp::<(T, u64)>(id)).is_some_and(|(w, seen)| w == *what && seen + 1 >= pass);
+    if open {
+        ctx.data_mut(|d| d.insert_temp(id, (what.clone(), pass)));
+    }
+    open
+}
+
+/// The question `id` was answered.
+pub fn asked<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, id: Id) {
+    ctx.data_mut(|d| d.remove::<(T, u64)>(id));
+}
+
 fn opened_id() -> Id {
     Id::new("ddc.dialog.opened")
 }
