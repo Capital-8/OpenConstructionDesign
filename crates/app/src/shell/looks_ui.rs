@@ -106,15 +106,20 @@ impl EditorApp {
         self.use_look(&id);
     }
 
-    /// Colours, typeface and spacing as they are drawn with the settings of now.
-    fn drawn_look(&self) -> (std::sync::Arc<(Palette, Palette)>, UiFont, ddc_ui::Density) {
+    /// Colours of the theme on screen, typeface and spacing as drawn with the settings of now.
+    fn drawn_look(&self) -> (Palette, UiFont, ddc_ui::Density) {
         let look = self.look();
         let font = match UiFont::parse(&self.prefs.font).unwrap_or_else(|| look.face()) {
             UiFont::System if !ddc_ui::theme::has_system_font() => UiFont::Sans,
             f => f,
         };
         let density = self.density_now();
-        (looks::patches_cached(look, parse_hex(&self.prefs.accent)), font, density)
+        let both = looks::patches_cached(look, parse_hex(&self.prefs.accent));
+        let colours = match self.sh.theme.mode {
+            Mode::Light => &both.0,
+            Mode::Dark => &both.1,
+        };
+        (colours.clone(), font, density)
     }
 
     fn set_pref(&mut self, f: impl FnOnce(&mut crate::prefs::Prefs)) {

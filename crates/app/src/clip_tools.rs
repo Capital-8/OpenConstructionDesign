@@ -1125,7 +1125,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     if with(|s| s.pending) {
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
     }
-    if with(|s| matches!(s.armed, Some(Armed::Paste(_)) | Some(Armed::Place(..)))) {
+    let armed = with(|s| matches!(s.armed, Some(Armed::Paste(_)) | Some(Armed::Place(..))));
+    if armed && ctx.input(|i| !i.events.is_empty()) {
         ctx.request_repaint();
     }
     dialogs(a, ctx);

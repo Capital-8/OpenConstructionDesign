@@ -276,14 +276,19 @@ impl Rig {
     }
 
     /// Nobody at the program for 1 s: it asks for no frame within the next second. A notice may
-    /// run out first.
+    /// run out first, and work on a thread (a copy, a picture) gets up to 10 s of real time.
     fn idle(&mut self) -> bool {
-        let mut calm = 0;
-        for _ in 0..40 {
+        let t = std::time::Instant::now();
+        let (mut calm, mut frames) = (0, 0);
+        while frames < 40 || t.elapsed().as_secs() < 10 {
+            frames += 1;
             self.frame(0.5, vec![]);
             calm = if self.next.as_secs_f64() < 1.0 { 0 } else { calm + 1 };
             if calm == 2 {
                 return true;
+            }
+            if calm == 0 && frames > 4 {
+                thread::sleep(std::time::Duration::from_millis(20));
             }
         }
         false
@@ -454,7 +459,9 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
         }
     }
     // an opening above its wall is allowed when the command itself says so at once
-    let told = now.said != was.said && now.said.2.as_ref().is_some_and(|s| s.contains(&r.a.sh.cat.t("warn.kind.opening_above")));
+    let kind = r.a.sh.cat.t("warn.kind.opening_above");
+    let told = now.said.2.iter().chain(r.a.sh.toasts.history.iter().skip(was.said.1).map(|(_, s)| s)).any(|s| s.contains(&kind))
+        && now.said != was.said;
     let mut known = if swapped { vec![] } else { base.to_vec() };
     if told {
         let all = r.a.ed.model.check_integrity().unwrap_or_default();

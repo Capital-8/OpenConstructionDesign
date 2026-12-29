@@ -2172,7 +2172,8 @@ impl Edit3d {
                 view.camera.target = ed.scene_origin().to_scene(q);
             }
         }
-        if self.drag.is_some() || self.tool != Tool::Select {
+        // what the hand did now shows in the next frame; a tool that waits asks for none
+        if self.drag.is_some() || (self.tool != Tool::Select && ui.input(|i| !i.events.is_empty())) {
             ui.ctx().request_repaint();
         }
     }
