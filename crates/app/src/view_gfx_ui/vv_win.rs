@@ -419,7 +419,7 @@ fn set_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, c: Option<[f64; 4]>, u: U
 }
 
 fn anno_text(mm: Option<f64>) -> String {
-    mm.map_or_else(String::new, |x| x.to_string())
+    mm.map_or_else(String::new, |x| crate::units::fmt_full(x, crate::units::ui_decimal_mark()))
 }
 
 /// The typed annotation crop set on the view, one undo step; an empty field switches it off.
@@ -1527,6 +1527,16 @@ pub(super) fn open_for_layout(filters: bool) {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_annotation_crop_is_shown_in_the_decimal_mark_of_the_language() {
+        use crate::units::{set_ui_decimal_mark, ui_decimal_mark, DecimalMark};
+        let was = ui_decimal_mark();
+        set_ui_decimal_mark(DecimalMark::Comma);
+        let shown = super::anno_text(Some(12.5));
+        set_ui_decimal_mark(was);
+        assert_eq!(shown, "12,5");
+    }
+
     use super::*;
 
     #[test]

@@ -1424,6 +1424,11 @@ fn cancelled_row(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, k
     .inner
 }
 
+/// A height for a sentence that says "m" itself.
+fn metres(cat: &ddc_ui::Catalog, v: f64, decimals: usize) -> String {
+    crate::units::fmt_num_lang(v, decimals, cat.lang)
+}
+
 /// Plan slice, floors to make levels at, and the deviation of the model from the scan.
 fn work(
     ui: &mut egui::Ui,
@@ -1439,7 +1444,7 @@ fn work(
     ui.separator();
     let mut on = slice_on();
     let (lo, hi) = crate::pointcloud_fit::BAND;
-    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &format!("{lo:.1}")), ("hi", &format!("{hi:.1}"))]);
+    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &metres(cat, lo, 1)), ("hi", &metres(cat, hi, 1))]);
     ddc_ui::widgets::checkbox(ui, th, &mut on, &cat.t("pointcloud.slice_on")).on_hover_text(tip);
     if on != slice_on() {
         set_slice_on(on);
@@ -1478,7 +1483,7 @@ fn work(
     }
     for &z in floors.iter().take(12) {
         ui.horizontal(|ui| {
-            ui.label(cat.tf("pointcloud.floor_at", &[("z", &format!("{z:.2}"))]));
+            ui.label(cat.tf("pointcloud.floor_at", &[("z", &metres(cat, z, 2))]));
             let (l, t) = (cat.t("pointcloud.floor_add"), cat.t("pointcloud.floor_add_tip"));
             if Button::secondary(&l).tooltip(&t, "").show(ui, th).clicked() {
                 act.level_at = Some(z);
@@ -1570,6 +1575,12 @@ fn num(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn panel_heights_use_the_decimal_mark_of_the_language() {
+        let de = ddc_ui::Catalog::new(ddc_ui::Lang::De);
+        assert!(metres(&de, 2.8, 2).starts_with("2,8"), "{}", metres(&de, 2.8, 2));
+    }
 
     fn entry(n: usize, rgb: bool) -> Entry {
         let mut c = Cloud {
