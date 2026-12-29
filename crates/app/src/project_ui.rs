@@ -588,7 +588,10 @@ fn workbook_pending(a: &EditorApp) -> usize {
 /// What was held for a prompted action goes back: that action will not run.
 fn forget_pending(a: &mut EditorApp) {
     a.project_ui.after_save = None;
-    a.project_ui.then = None;
+    // an open still running goes on, and what comes after it too
+    if !matches!(a.project_ui.job, Some(Running::Open(_))) {
+        a.project_ui.then = None;
+    }
     a.project_ui.after_drafts = None;
     a.project_ui.inplace_asks = false;
     a.project_ui.sketches_after_save = false;

@@ -294,7 +294,10 @@ fn run(a: &mut EditorApp, n: Changed, answer: Answer) {
 pub(crate) fn merged(a: &mut EditorApp, source: &Path, step: MergeStep) {
     // only a file the copy really belongs to is taken without asking the next time
     if let Some((copy, shared)) = a.project_ui.brought.take_if(|(c, _)| c == source) {
-        remember(&copy, &shared);
+        // a preview closed earlier says nothing about a merge into another file
+        if a.ed.is_own_file(&shared) {
+            remember(&copy, &shared);
+        }
     }
     let Some(m) = a.project_ui.merging.take_if(|m| m.kept == source) else {
         return;
@@ -543,6 +546,12 @@ mod tests {
         wait_for_job(&mut a);
         assert!(!bringing(&a));
         assert_eq!(shared_of(&copy), None);
+        a.project_ui.brought = Some((copy.clone(), shared));
+        merged(&mut a, &copy, MergeStep::default());
+        assert_eq!(shared_of(&copy), None, "merged into another project than that one");
+        let shared = d.join("house.ddc");
+        assert!(start_save(&mut a, Some(shared.clone())));
+        wait_for_job(&mut a);
         a.project_ui.brought = Some((copy.clone(), shared.clone()));
         merged(&mut a, Path::new("other.ddc"), MergeStep::default());
         assert_eq!(shared_of(&copy), None);
