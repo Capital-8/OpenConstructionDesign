@@ -388,6 +388,33 @@ class Binary(unittest.TestCase):
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(a.run("g", 1, 1, d, "all", "run"), want, names)
 
+    def test_budget_tests_run_in_their_own_step_alone(self):
+        """`--budget skip` leaves them out, `--budget only` runs each alone and unpacks nothing."""
+        exe = {"kind": "lib", "name": "ddc_x", "path": "x.exe"}
+        entry = {"pkg": {"name": "ddc-x"}, "exes": [exe], "bins": {}}
+        calls = []
+
+        def lines(o, entry, exe, args, timeout=None):
+            calls.append(args)
+            got = ["test b_budget ... ok\n"] if "--exact" in args else ["test a ... ok\n"]
+            o.add([*got, "test result: ok. 1 passed; 0 failed;\n"], 0)
+            return got
+
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "g.json"), "w", encoding="utf-8") as f:
+                json.dump({"ddc-x": entry}, f)
+            unpacked = []
+            with mock.patch.multiple(a, shard_of=lambda *x: [("ddc-x", [("ddc_x", "lib", None)])],
+                                     tar_extract=unpacked.append, listed=lambda *x: ["a", "b_budget"], run_binary=lines,
+                                     ROOT=d), \
+                    mock.patch.object(a.known_tests, "report", lambda *x: 0), \
+                    contextlib.redirect_stdout(io.StringIO()):
+                self.assertEqual(a.run("g", 1, 1, d, "all", "run", budgets="skip"), 0)
+                self.assertEqual((calls, len(unpacked)), ([["--skip", "budget"]], 1))
+                calls.clear()
+                self.assertEqual(a.run("g", 1, 1, d, "all", "run", budgets="only"), 0)
+                self.assertEqual((calls, len(unpacked)), ([["b_budget", "--exact"]], 1))
+
     def test_a_shard_over_twice_its_estimate_is_red(self):
         self.assertFalse(a.overrun(16, 32))
         self.assertTrue(a.overrun(16, 33))
