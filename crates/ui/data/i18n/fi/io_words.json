@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "verkot eivät yhdessä ole suljettuja: tilavuus on 0",
  "io.w.compImpFewCorners": "{n} tahkoa, joilla on alle 3 kulmaa",
  "io.w.compImpNotTessellated": "{n} × {type} jäi tesseloimatta",
- "io.w.u_typical": "Sisältää tyypillisiä arvoja, tarkista: {materials}"
+ "io.w.u_typical": "Sisältää tyypillisiä arvoja, tarkista: {materials}",
+ "io.w.ifcImpSurveyOff": "Tiedoston mittauspistettä {name} ei otettu: projektin georeferenssi sijoittaa sen {dist} m päähän tiedoston paikasta",
+ "io.w.ifcImpSurveyOwn": "Tiedoston mittauspistettä {name} ei otettu: projektilla on omat mittauspisteet",
+ "io.w.ifcImpSurveyNoSystem": "Tiedoston mittauspistettä {name} ei otettu: koordinaattijärjestelmää ei ole nimetty"
 }

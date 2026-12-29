@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "siatki razem nie są zamknięte: objętość wynosi 0",
  "io.w.compImpFewCorners": "{n} ścian z mniej niż 3 narożnikami",
  "io.w.compImpNotTessellated": "{n} × {type} bez teselacji",
- "io.w.u_typical": "Zawiera wartości typowe, sprawdź: {materials}"
+ "io.w.u_typical": "Zawiera wartości typowe, sprawdź: {materials}",
+ "io.w.ifcImpSurveyOff": "Punkt geodezyjny {name} z pliku nie został przejęty: według georeferencji projektu leży {dist} m od miejsca podanego w pliku",
+ "io.w.ifcImpSurveyOwn": "Punkt geodezyjny {name} z pliku nie został przejęty: projekt ma własne punkty geodezyjne",
+ "io.w.ifcImpSurveyNoSystem": "Punkt geodezyjny {name} z pliku nie został przejęty: nie podano układu współrzędnych"
 }

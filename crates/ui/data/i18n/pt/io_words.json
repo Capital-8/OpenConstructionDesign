@@ -85,5 +85,8 @@
  "io.w.compImpFewCorners": "{n} faces com menos de 3 cantos",
  "io.w.compImpNotTessellated": "{n} × {type} sem tesselação",
  "io.w.u_typical": "Contém valores típicos, verifique: {materials}",
- "io.w.ifcImpClassesLeft": "As classes IFC escolhidas no ficheiro não foram assumidas, este projeto tem componentes ou uma escolha própria: {list}"
+ "io.w.ifcImpClassesLeft": "As classes IFC escolhidas no ficheiro não foram assumidas, este projeto tem componentes ou uma escolha própria: {list}",
+ "io.w.ifcImpSurveyOff": "O ponto topográfico {name} do ficheiro não foi importado: a georreferência do projeto coloca-o a {dist} m do lugar indicado no ficheiro",
+ "io.w.ifcImpSurveyOwn": "O ponto topográfico {name} do ficheiro não foi importado: o projeto tem os seus próprios pontos topográficos",
+ "io.w.ifcImpSurveyNoSystem": "O ponto topográfico {name} do ficheiro não foi importado: nenhum sistema de coordenadas está indicado"
 }

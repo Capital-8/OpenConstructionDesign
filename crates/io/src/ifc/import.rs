@@ -5234,15 +5234,15 @@ pub fn import_plan(
 ) -> Result<ImportReport, ImportError> {
     phasing::around(model, &pl, |model| {
         let lang = report_lang(model);
-        let sync = crate::words::saying_in(&lang, || {
+        let (sync, notes) = crate::words::saying_in(&lang, || {
             model.batch_walls_edit("wall_import_ifc", |db, snaps| {
                 let sync = commit::commit_with(db, snaps, &pl, policy)?;
-                apply_project_info(db, snaps, &pl)?;
-                Ok(sync)
+                Ok((sync, apply_project_info(db, snaps, &pl)?))
             })
         })
         .map_err(|e| ImportError::Model(e.to_string()))?;
         let mut rep = pl.report.clone();
+        rep.warnings.extend(notes);
         sync.fill(&mut rep);
         Ok(rep)
     })
@@ -5250,21 +5250,36 @@ pub fn import_plan(
 
 /// Fills the model's empty project fields from the file inside the import batch (one undo step
 /// with the import). Non-empty local values stay; a fresh model takes the file's values.
+/// Returns what the report has to say about survey points left out.
 pub(in crate::ifc) fn apply_project_info(
     db: &Connection,
     snaps: &mut ddc_model::Snapshots,
     pl: &Plan,
-) -> Result<(), ddc_model::Error> {
+) -> Result<Vec<String>, ddc_model::Error> {
     if let Some(found) = &pl.site_crs {
         ddc_model::fill_site_in_batch(db, snaps, found)?;
-        ddc_model::fill_survey_in_batch(db, snaps, &pl.survey)?;
     }
+    let left = ddc_model::fill_survey_in_batch(db, snaps, &pl.survey)?;
+    let notes = left.iter().enumerate().map(|(i, (p, why))| survey_note(i, p, *why)).collect();
     let Some(file) = &pl.project_info else {
-        return Ok(());
+        return Ok(notes);
     };
     let cur = ddc_model::read_project_info(db)?;
     ddc_model::write_project_info_in_batch(db, snaps, &project::merge(&cur, file))?;
-    Ok(())
+    Ok(notes)
+}
+
+fn survey_note(i: usize, p: &ddc_model::SurveyPoint, why: ddc_model::SurveyLeft) -> String {
+    use ddc_model::SurveyLeft::*;
+    let name = match p.name.trim() {
+        "" => (i + 1).to_string(),
+        n => n.to_string(),
+    };
+    match why {
+        NoSystem => crate::words::said("io.w.ifcImpSurveyNoSystem", &[("name", &name)]),
+        Own => crate::words::said("io.w.ifcImpSurveyOwn", &[("name", &name)]),
+        Off(m) => crate::words::said("io.w.ifcImpSurveyOff", &[("name", &name), ("dist", &format!("{m:.3}"))]),
+    }
 }
 
 /// Plan of `.ifc` or IFCZIP bytes; damaged references become report warnings.

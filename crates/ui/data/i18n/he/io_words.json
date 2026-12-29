@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "הרשתות אינן סגורות יחד: הנפח הוא 0",
  "io.w.compImpFewCorners": "{n} פאות עם פחות מ-3 פינות",
  "io.w.compImpNotTessellated": "{n} × {type} ללא טסלציה",
- "io.w.u_typical": "כולל ערכים אופייניים, יש לבדוק: {materials}"
+ "io.w.u_typical": "כולל ערכים אופייניים, יש לבדוק: {materials}",
+ "io.w.ifcImpSurveyOff": "נקודת המדידה {name} מהקובץ לא נקלטה: לפי הייחוס הגאוגרפי של הפרויקט היא במרחק {dist} מ' ממקומה בקובץ",
+ "io.w.ifcImpSurveyOwn": "נקודת המדידה {name} מהקובץ לא נקלטה: לפרויקט יש נקודות מדידה משלו",
+ "io.w.ifcImpSurveyNoSystem": "נקודת המדידה {name} מהקובץ לא נקלטה: לא צוינה מערכת קואורדינטות"
 }

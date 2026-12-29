@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "сітки разом не замкнені: об'єм дорівнює 0",
  "io.w.compImpFewCorners": "{n} граней із менш ніж 3 кутами",
  "io.w.compImpNotTessellated": "{n} × {type} без тесселяції",
- "io.w.u_typical": "Містить типові значення, перевірте: {materials}"
+ "io.w.u_typical": "Містить типові значення, перевірте: {materials}",
+ "io.w.ifcImpSurveyOff": "Геодезичну точку {name} з файлу не взято: за геоприв'язкою проєкту вона лежить за {dist} м від місця у файлі",
+ "io.w.ifcImpSurveyOwn": "Геодезичну точку {name} з файлу не взято: у проєкті є власні геодезичні точки",
+ "io.w.ifcImpSurveyNoSystem": "Геодезичну точку {name} з файлу не взято: систему координат не названо"
 }

@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "mreže zajedno nisu zatvorene: obujam je 0",
  "io.w.compImpFewCorners": "{n} ploha s manje od 3 vrha",
  "io.w.compImpNotTessellated": "{n} × {type} nije teselirano",
- "io.w.u_typical": "Sadrži tipične vrijednosti, provjerite: {materials}"
+ "io.w.u_typical": "Sadrži tipične vrijednosti, provjerite: {materials}",
+ "io.w.ifcImpSurveyOff": "Geodetska točka {name} iz datoteke nije preuzeta: prema georeferenci projekta udaljena je {dist} m od mjesta u datoteci",
+ "io.w.ifcImpSurveyOwn": "Geodetska točka {name} iz datoteke nije preuzeta: projekt ima vlastite geodetske točke",
+ "io.w.ifcImpSurveyNoSystem": "Geodetska točka {name} iz datoteke nije preuzeta: nije naveden koordinatni sustav"
 }

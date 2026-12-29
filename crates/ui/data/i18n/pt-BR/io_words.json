@@ -18,5 +18,8 @@
  "io.w.ifcImpNoStatusTaken": "sem status no arquivo, considerado {phase}",
  "io.w.ifcImpPhaseUnknown": "a fase {phase} do arquivo não está neste projeto: seus elementos seguem o próprio status",
  "io.w.ifcImpPhasesKept": "fases: {n} elementos alterados tanto no arquivo quanto aqui desde a última importação; os seus foram mantidos",
- "io.w.ifcImpKeptHere": "{n} valores permanecem como estão aqui; o arquivo indica outros: {list}"
+ "io.w.ifcImpKeptHere": "{n} valores permanecem como estão aqui; o arquivo indica outros: {list}",
+ "io.w.ifcImpSurveyOff": "O ponto topográfico {name} do arquivo não foi importado: a georreferência do projeto o coloca a {dist} m do lugar indicado no arquivo",
+ "io.w.ifcImpSurveyOwn": "O ponto topográfico {name} do arquivo não foi importado: o projeto tem seus próprios pontos topográficos",
+ "io.w.ifcImpSurveyNoSystem": "O ponto topográfico {name} do arquivo não foi importado: nenhum sistema de coordenadas está indicado"
 }

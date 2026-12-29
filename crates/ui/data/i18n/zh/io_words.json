@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "这些网格合起来并未闭合：体积为 0",
  "io.w.compImpFewCorners": "有 {n} 个面的顶点少于 3 个",
  "io.w.compImpNotTessellated": "{n} × {type} 未进行三角剖分",
- "io.w.u_typical": "包含典型值，请核对：{materials}"
+ "io.w.u_typical": "包含典型值，请核对：{materials}",
+ "io.w.ifcImpSurveyOff": "未导入文件中的测量点 {name}：按项目的地理参照，它距文件中的位置 {dist} m",
+ "io.w.ifcImpSurveyOwn": "未导入文件中的测量点 {name}：项目已有自己的测量点",
+ "io.w.ifcImpSurveyNoSystem": "未导入文件中的测量点 {name}：未指明坐标系"
 }

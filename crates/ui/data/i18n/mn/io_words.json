@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "торууд хамтдаа битүү биш: эзэлхүүн 0",
  "io.w.compImpFewCorners": "3-аас цөөн булантай {n} тал",
  "io.w.compImpNotTessellated": "{n} × {type} гурвалжлагдаагүй",
- "io.w.u_typical": "Ердийн утга агуулсан тул шалгана уу: {materials}"
+ "io.w.u_typical": "Ердийн утга агуулсан тул шалгана уу: {materials}",
+ "io.w.ifcImpSurveyOff": "Файлын {name} геодезийн цэгийг аваагүй: төслийн газарзүйн холболтоор файл дахь байрнаасаа {dist} м зайд байна",
+ "io.w.ifcImpSurveyOwn": "Файлын {name} геодезийн цэгийг аваагүй: төсөл өөрийн геодезийн цэгүүдтэй",
+ "io.w.ifcImpSurveyNoSystem": "Файлын {name} геодезийн цэгийг аваагүй: координатын систем заагаагүй"
 }

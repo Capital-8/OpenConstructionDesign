@@ -85,5 +85,8 @@
  "io.w.compImpNotClosed": "میشز مل کر بند نہیں ہیں: حجم 0 ہے",
  "io.w.compImpFewCorners": "3 سے کم کونوں والے {n} فیس",
  "io.w.compImpNotTessellated": "{n} × {type} ٹیسیلیٹ نہیں ہوئے",
- "io.w.u_typical": "عام قدریں شامل ہیں، براہ کرم جانچیں: {materials}"
+ "io.w.u_typical": "عام قدریں شامل ہیں، براہ کرم جانچیں: {materials}",
+ "io.w.ifcImpSurveyOff": "فائل کا سروے پوائنٹ {name} نہیں لیا گیا: پروجیکٹ کا جیو ریفرنس اسے فائل والی جگہ سے {dist} میٹر دور رکھتا ہے",
+ "io.w.ifcImpSurveyOwn": "فائل کا سروے پوائنٹ {name} نہیں لیا گیا: پروجیکٹ کے اپنے سروے پوائنٹس ہیں",
+ "io.w.ifcImpSurveyNoSystem": "فائل کا سروے پوائنٹ {name} نہیں لیا گیا: کوئی کوآرڈینیٹ سسٹم نہیں بتایا گیا"
 }
