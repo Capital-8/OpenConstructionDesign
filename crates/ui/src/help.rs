@@ -451,6 +451,17 @@ mod tests {
     /// Older folders whose links may be a subset of English and whose what's-new differs.
     const LEGACY: [&str; 1] = ["ru"];
 
+    /// Every folder has a file for every English topic: none is listed under its English title.
+    #[test]
+    fn no_help_language_lacks_a_topic() {
+        let en = HELP_ALL.iter().find(|e| e.0 == "en").expect("en help").1;
+        for (lang, files) in HELP_ALL.iter().filter(|e| !e.0.starts_with("en")) {
+            let have: BTreeSet<&str> = files.iter().map(|f| f.0).collect();
+            let lacks: Vec<&str> = en.iter().map(|f| f.0).filter(|n| !have.contains(n)).collect();
+            assert!(lacks.is_empty(), "{lang}: {lacks:?}");
+        }
+    }
+
     #[test]
     fn a_missing_topic_file_falls_back_to_english() {
         let own: &[(&str, &str)] = &[("a.md", "own a")];
