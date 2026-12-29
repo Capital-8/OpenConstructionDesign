@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Overgangsmotstanden må være null eller mer",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-verdi",
  "wall_type.lib.title": "Veggtypebibliotek",
  "wall_type.lib.import": "Kopier fra prosjekt…",
  "wall_type.lib.purge": "Rydd ubrukte…",

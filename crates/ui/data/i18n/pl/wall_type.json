@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Opór przejmowania musi być równy zero lub większy",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Współczynnik U",
  "wall_type.lib.title": "Biblioteka typów ścian",
  "wall_type.lib.import": "Kopiuj z projektu…",
  "wall_type.lib.purge": "Wyczyść nieużywane…",

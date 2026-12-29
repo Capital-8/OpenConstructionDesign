@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Section: pumili ng dulo ng linya, nakatingin ang view sa kaliwa nito · Space baligtarin ang view · Esc itapon ang punto",
  "palette.did_you_mean": "Ang ibig mo bang sabihin ay…",
- "warn.roof_later": "Ang mga pader na tumatagos sa bubong ay sinusuri kasama ng pagsusuri ng modelo"
+ "warn.roof_later": "Ang mga pader na tumatagos sa bubong ay sinusuri kasama ng pagsusuri ng modelo",
+ "warn.toast": "⚠ {n}: {text}"
 }

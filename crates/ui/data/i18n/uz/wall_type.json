@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Sirt qarshiligi nol yoki undan katta bo‘lishi kerak",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U qiymati",
  "wall_type.lib.title": "Devor turlari kutubxonasi",
  "wall_type.lib.import": "Loyihadan nusxalash…",
  "wall_type.lib.purge": "Ishlatilmaganlarni tozalash…",
