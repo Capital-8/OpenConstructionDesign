@@ -300,8 +300,8 @@ fn a_refusal_says_what_to_do() {
     let m = &mut fx.ed.model;
     let e = set(m, "wall", wall, "top_auto", "1").unwrap_err().to_string();
     assert!(e.contains("top_profile"), "{e}");
-    let e = set(m, "opening", open, "wall", "2").unwrap_err().to_string();
-    assert!(e.contains("along"), "{e}");
+    // its own wall is no move and no error: an element written back as it was read changes nothing
+    set(m, "opening", open, "wall", &wall.to_string()).unwrap();
     let e = set(m, "wall", wall, "level", "attic").unwrap_err().to_string();
     assert!(e.contains("E1 top"), "{e}");
     let e = set(m, "roof", roof, "ring", "big").unwrap_err().to_string();
