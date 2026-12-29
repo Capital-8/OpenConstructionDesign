@@ -2308,16 +2308,18 @@ impl Chunks {
             );
             let edges = edges_ok && size >= EDGE_PX;
             let mut impostor = false;
+            // under view rules a box of a mixed chunk would lie, so the chunk is drawn itself
+            let own_only = self.cat_rules && c.mixed;
             match &c.src {
                 Src::Meshes(_) => match perf::mesh_detail(size, c.glass, lean, moving, &cfg) {
                     Detail::Skip => lod += 1,
-                    Detail::Box => {
+                    Detail::Box if !own_only => {
                         impostor = true;
                         if is_hot {
                             unlit.push(c.elems);
                         }
                     }
-                    Detail::Level(_) => {
+                    Detail::Box | Detail::Level(_) => {
                         if c.gpu.is_none() {
                             if is_hot {
                                 unlit.push(c.elems);
@@ -2330,7 +2332,7 @@ impl Chunks {
                                 wanted.push(Want::Chunk(i));
                                 self.want_rank.insert(c.key, size);
                             }
-                            if spend.take(1, c.triangles as u64) || is_hot {
+                            if spend.take(1, c.triangles as u64) || is_hot || own_only {
                                 self.residency.touch(c.key);
                                 self.residency.set_rank(c.key, size);
                                 let prepass = !c.glass && pre < pre_limit;
@@ -2458,8 +2460,7 @@ impl Chunks {
                     }
                 }
             }
-            // a mixed chunk under view rules would show hidden content
-            if impostor && !(self.cat_rules && c.mixed) {
+            if impostor && !own_only {
                 if imps.len() < cfg.max_impostors {
                     imps.push((c.imp_tag, box_row(&c.bounds)));
                 } else {
