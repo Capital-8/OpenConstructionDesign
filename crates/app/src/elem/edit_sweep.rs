@@ -72,6 +72,7 @@ fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
     m.add_wall_type("Sweep", &layer).unwrap();
     m.add_slab_type("Sweep", &layer).unwrap();
     m.set_category_code("Sweep", "wall", Some("21")).unwrap();
+    m.set_category_ifc_class("furniture", Some("IfcLamp")).unwrap();
     let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0), ("project", 0)];
     (m, ids.to_vec())
 }
