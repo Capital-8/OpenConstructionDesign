@@ -1,37 +1,35 @@
+# Probe, never joins: the gate's render bench while turning, in turn on one Windows machine.
 name: mcp-bench
-run-name: mcp-bench ${{ github.ref_name }}
-# Offline: listing tokens and task reach of the MCP tool profiles. No model, no secrets.
 on:
-  push:
-    branches: ['fix/mcp-core-*']
-    paths: ['crates/ai/src/mcp/**', 'crates/ai/src/bin/ddc-mcp-bench.rs', 'crates/ai/data/evals/mcp/**', '.github/workflows/mcp-bench.yml']
   workflow_dispatch:
 permissions:
   contents: read
 env:
   CARGO_TERM_COLOR: never
-  RUST_TOOLCHAIN: "1.95.0"
+  CARGO_INCREMENTAL: "0"
 jobs:
-  bench:
-    name: MCP profiles bench
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+  render:
+    runs-on: windows-latest
+    timeout-minutes: 340
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - name: toolchain
-        shell: bash
+      - name: build
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: false
-      - name: bench
-        shell: bash
-        run: |
-          mkdir -p out
-          cargo run -q -p ddc-ai --bin ddc-mcp-bench -- --ledger out/mcp_ledger.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mcp-ledger
-          path: out/mcp_ledger.jsonl
+          rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
+          export CARGO_TARGET_DIR="$PWD/target"
+          T=$(cygpath -m "$RUNNER_TEMP"); echo "T=$T" >> "$GITHUB_ENV"
+          k=0
+          build() { # revision, number
+            git fetch -q --depth 1 origin "$1"
+            git worktree add -q --detach "../t$2" "$1"
+            python tools/render_pair.py patch "../t$2"
+            (cd "../t$2" && cargo build -q --release --locked -p ddc-app)
+            cp target/release/ddc-app.exe "$T/b$2.exe"
+          }
+          build 4ca6d00217ae33748e021750b49f5bb1fab4ae4d 0
+          build 47de0fbc955d792407388ca6d7af4cf260f4bcbf 1
+      - name: measure in turn
+        run: ROUNDS=3 ONLY=100000 PYTHONUTF8=1 python tools/render_pair.py d "$T/b0.exe" fix "$T/b1.exe"
