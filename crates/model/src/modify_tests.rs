@@ -1893,3 +1893,23 @@ fn a_copied_wall_hangs_on_what_reaches_it_and_says_when_it_does_not() {
     f.m.copy_elements_z(&both, &[(0.0, 0.0, 3.0)]).unwrap();
     assert_eq!(f.m.take_let_go(), 2);
 }
+
+/// Raised to another height without its floor, a wall keeps the bottom it was seen with.
+#[test]
+fn a_wall_raised_off_its_floor_keeps_its_seen_height() {
+    let mut f = fx();
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.5, outer, holes: vec![] }).unwrap();
+    let w = f.wall((1.0, 1.0), (5.0, 1.0));
+    f.m.attach_wall_to_slab(w, crate::WallSide::Base, slab).unwrap();
+    let at = |m: &Model, w: i64| -> (f64, f64) {
+        let q = "SELECT base_offset,height FROM wall WHERE id=?1";
+        m.sql().query_row(q, [w], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+    };
+    let (base, height) = at(&f.m, w);
+    let made = f.m.copy_elements_z(&[Target::Wall(w)], &[(0.0, 0.0, 3.0)]).unwrap();
+    let Target::Wall(n) = made[0] else { panic!("a wall") };
+    let got = at(&f.m, n);
+    assert!((got.0 - (base + 3.5)).abs() < 1e-9 && (got.1 - (height - 0.5)).abs() < 1e-9, "{got:?}");
+}
