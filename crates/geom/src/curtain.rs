@@ -354,10 +354,29 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         let last = at.len().saturating_sub(1);
         let (first_w, last_w) = (widest(vertical, 0), if vertical || !sloped { widest(vertical, last) } else { 0.0 });
         let short = |edge: f64, room: f64| edge > 0.0 && room < edge - 1e-9;
+        // what is left between line `k` and end `e`, less the line's own mullion. On a curve the two
+        // mullions stand turned to each other: the face of the edge one is flat, so the distance is
+        // taken square to it, up to the corner of the line's mullion that comes nearest
+        let room = |k: usize, e: usize, half: f64| {
+            let depth = |k: usize| {
+                (0..if vertical { nv } else { nu }).map(|seg| match g.sec(vertical, k, seg) {
+                    Section::Rect { d, .. } => d,
+                    _ => 0.0,
+                }).fold(0.0, f64::max)
+            };
+            if !vertical || axis.arc.is_none() || depth(e) == 0.0 {
+                return (at[k] - at[e]).abs() - half;
+            }
+            let (l, le) = (axis.left_at(at[k]), axis.left_at(at[e]));
+            let (c, end) = (axis.point_at(at[k]), axis.point_at(at[e]));
+            let gap = (c.x - end.x) * le.y - (c.y - end.y) * le.x;
+            let turn = l.x * le.y - l.y * le.x;
+            gap.abs() - half * (l.x * le.x + l.y * le.y).abs() - depth(k).min(depth(e)) / 2.0 * turn.abs()
+        };
         (0..at.len())
             .map(|k| {
                 let half = widest(vertical, k) / 2.0;
-                edge_wins && k > 0 && k < last && (short(first_w, at[k] - half) || short(last_w, at[last] - at[k] - half))
+                edge_wins && k > 0 && k < last && (short(first_w, room(k, 0, half)) || short(last_w, room(k, last, half)))
             })
             .collect()
     };
@@ -910,6 +929,17 @@ mod tests {
             let w = (c.net[1] - c.net[0]).len();
             assert!(w > 0.4 && w < c.width, "cell {}: {w} of {}", c.i, c.width);
         }
+    }
+
+    /// The last line leaves 2 mm beside the edge mullion, less than the two turn into each other.
+    #[test]
+    fn mullions_of_a_curve_do_not_turn_into_each_other() {
+        let ax = Axis::new(v2(0.0, 0.0), v2(2.73, 0.0), -0.4).unwrap();
+        let u = spacing_lines(ax.length(), 1.4);
+        let m = Section::Rect { w: 0.14, d: 0.06 };
+        let l = layout(&ax, 0.0, &u, &[0.0, 1.0], m, m);
+        assert!(l.bars.iter().all(|b| !b.vertical || b.line != 2 || b.section == Section::None));
+        assert!(l.bars.iter().any(|b| b.vertical && b.line == 1 && b.section != Section::None));
     }
 
     #[test]
