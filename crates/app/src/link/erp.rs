@@ -141,6 +141,14 @@ pub struct Opened {
 }
 
 impl Session {
+    /// Pictures only: connected with the lock in this editor's hands, without asking anybody.
+    pub(super) fn made_up(linked: Linked, ctx: Context, revision: Option<RevisionView>) -> Session {
+        let work = PathBuf::from(&linked.project_id);
+        let mut s = Session { linked, ctx, work, keeper: None, held_by: None, generated_from: None, revision };
+        s.locked(Asked::Mine(ddc_link::Lock { held_by: "Editor".into(), mine: true, expires_at: String::new() }));
+        s
+    }
+
     fn start(linked: Linked, base: &Path) -> Result<Session, Fail> {
         let ctx = linked.client.context(&linked.project_id)?;
         let work = work_dir(base, &linked.erp, &linked.project_id);
