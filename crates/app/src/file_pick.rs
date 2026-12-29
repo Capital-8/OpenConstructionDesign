@@ -105,6 +105,11 @@ pub fn script_picks(paths: Vec<PathBuf>) {
     SCRIPT.with(|s| *s.borrow_mut() = Some(paths.into()));
 }
 
+/// Test seam: this thread's pickers answer from [`script_picks`].
+pub fn is_scripted() -> bool {
+    SCRIPT.with(|s| s.borrow().is_some())
+}
+
 /// Ends the scripted mode of this thread.
 pub fn clear_script() {
     SCRIPT.with(|s| *s.borrow_mut() = None);

@@ -541,6 +541,10 @@ fn h_hud(app: &mut EditorApp) {
     app.quick.ux.hud_pinned = !seen;
     app.quick.hud.closed = false;
     app.quick.dirty = true;
+    // the card shows only beside an element the pointer rests on
+    let state = app.sh.cat.t(if app.quick.ux.hud_off { "sb.off" } else { "sb.on" });
+    let msg = format!("{}: {state}", app.sh.cat.t("cmd.app.hud"));
+    app.sh.toasts.push(Level::Info, msg, None);
 }
 
 fn h_bar(app: &mut EditorApp) {

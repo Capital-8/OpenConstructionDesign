@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Ülemist korrust pole",
  "cmd_buttons.level.below_none": "Alumist korrust pole",
  "cmd_buttons.layout.same": "See paigutus on juba avatud",
- "cmd_buttons.look.same": "See seadistus on juba kasutusel"
+ "cmd_buttons.look.same": "See seadistus on juba kasutusel",
+ "cmd_buttons.ai.idle": "Assistendil pole midagi töös ega ühtegi mustandit ootel",
+ "cmd_buttons.file.none": "Sellist faili veel ei ole",
+ "cmd_buttons.similar.none": "Siin pole teist sellist elementi"
 }

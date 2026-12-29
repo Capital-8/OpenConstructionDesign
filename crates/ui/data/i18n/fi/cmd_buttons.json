@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Ylempää tasoa ei ole",
  "cmd_buttons.level.below_none": "Alempaa tasoa ei ole",
  "cmd_buttons.layout.same": "Tämä asettelu on jo auki",
- "cmd_buttons.look.same": "Tämä asetus on jo käytössä"
+ "cmd_buttons.look.same": "Tämä asetus on jo käytössä",
+ "cmd_buttons.ai.idle": "Avustajalla ei ole mitään kesken eikä luonnosta odottamassa",
+ "cmd_buttons.file.none": "Tällaista tiedostoa ei vielä ole",
+ "cmd_buttons.similar.none": "Täällä ei ole toista samanlaista elementtiä"
 }

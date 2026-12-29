@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Er is geen niveau erboven",
  "cmd_buttons.level.below_none": "Er is geen niveau eronder",
  "cmd_buttons.layout.same": "Deze indeling is al geopend",
- "cmd_buttons.look.same": "Deze instelling is al actief"
+ "cmd_buttons.look.same": "Deze instelling is al actief",
+ "cmd_buttons.ai.idle": "De assistent is nergens mee bezig en er wacht geen concept",
+ "cmd_buttons.file.none": "Zo'n bestand is er nog niet",
+ "cmd_buttons.similar.none": "Er is hier geen ander element zoals dit"
 }

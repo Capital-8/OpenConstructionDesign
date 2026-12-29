@@ -3190,6 +3190,9 @@ fn similar(a: &mut EditorApp, project: bool) {
     let v = &a.plan.b.vis;
     let ed = &a.ed;
     let found = selection::similar(ed, s, project, |x| v.visible(ed, x));
+    if found == a.ed.selection {
+        crate::quick::toast(a, ddc_ui::notify::Level::Info, "cmd_buttons.similar.none", &[]);
+    }
     a.ed.selection = found;
 }
 fn h_similar(a: &mut EditorApp) {

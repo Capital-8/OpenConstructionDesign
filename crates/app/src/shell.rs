@@ -967,6 +967,9 @@ impl EditorApp {
         if crate::ai::apply_job::away() {
             return false;
         }
+        if self.say_idle(id) {
+            return true;
+        }
         let pushes = self.ed.pushes;
         let before = self.watched(id).then(|| cmd_effect::probe(self));
         let was_active = self.active_command() == Some(self.sh.reg.resolve(id));
@@ -1143,7 +1146,13 @@ impl EditorApp {
                 if self.view3d && self.section.is_none() && self.scene.bounds.is_none() {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
+                let was = (self.plan.center, self.plan.scale);
                 self.plan.fit(&self.ed);
+                let on_plan = !self.view3d && self.section.is_none();
+                let other = crate::sheet_view::active().is_some() || crate::drafting_view::active().is_some();
+                if on_plan && !other && was == (self.plan.center, self.plan.scale) {
+                    self.ed.say(crate::status::Severity::Info, self.sh.cat.t("off_why.done"));
+                }
                 self.view.refit();
                 self.sview.refit();
                 crate::sheet_view::refit();
@@ -1502,13 +1511,7 @@ impl EditorApp {
         }
         self.resolve_theme(ctx);
         let ws = self.workspace();
-        self.sh.theme.density = match ddc_ui::looks::density_of(&self.prefs.density) {
-            Some(d) => d,
-            None => match workspace::resolve_density(&ws, None) {
-                workspace::LayoutDensity::Comfortable => Density::Comfortable,
-                _ => Density::Compact,
-            },
-        };
+        self.sh.theme.density = self.density_now();
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
         self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
@@ -1547,7 +1550,9 @@ impl EditorApp {
         }
         crate::nav_keys::frame(self, ctx);
         crate::edit3d::pre_input(self, ctx);
-        if let Some(cmd) = crate::edit_here::take(ctx) {
+        // a double click on a stair with its properties open has nothing to add and nothing to say
+        let shown = |c: &&str| *c == crate::edit_here::PROPS_SHOW && self.props_expanded();
+        if let Some(cmd) = crate::edit_here::take(ctx).filter(|c| !shown(c)) {
             // this command is a toggle: the third click of a quick run must not close the panel
             if !(cmd == "mod.curtain_edit" && self.curtain_edit.is_some()) {
                 self.run(cmd);
@@ -1571,6 +1576,7 @@ impl EditorApp {
         let cat = self.selection_category();
         self.sh.ribbon.set_context(cat);
         self.sync_caps_block();
+        self.sync_idle();
         crate::erp_tab::sync(self);
         // a form over the canvas is modal: the plan takes no click or drag until it is closed
         crate::plan_view::lock_canvas(ctx, self.level_edit.is_some());
@@ -2268,6 +2274,15 @@ impl EditorApp {
             _ => ddc_ui::Mode::Light,
         };
         self.sh.theme.mode = workspace::resolve_mode(&self.workspace(), user, system);
+    }
+
+    /// The density drawn: the person's choice, else the one of the layout.
+    pub(crate) fn density_now(&self) -> Density {
+        let of_layout = || match workspace::resolve_density(&self.workspace(), None) {
+            workspace::LayoutDensity::Comfortable => Density::Comfortable,
+            _ => Density::Compact,
+        };
+        ddc_ui::looks::density_of(&self.prefs.density).unwrap_or_else(of_layout)
     }
 
     /// Active workspace; unknown ids (custom layouts not loaded yet) fall back to classic.

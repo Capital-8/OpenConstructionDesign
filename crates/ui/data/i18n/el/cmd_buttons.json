@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Δεν υπάρχει επίπεδο πάνω",
  "cmd_buttons.level.below_none": "Δεν υπάρχει επίπεδο κάτω",
  "cmd_buttons.layout.same": "Αυτή η διάταξη είναι ήδη ανοιχτή",
- "cmd_buttons.look.same": "Αυτή η ρύθμιση είναι ήδη ενεργή"
+ "cmd_buttons.look.same": "Αυτή η ρύθμιση είναι ήδη ενεργή",
+ "cmd_buttons.ai.idle": "Ο βοηθός δεν εκτελεί κάτι και κανένα προσχέδιο δεν περιμένει",
+ "cmd_buttons.file.none": "Δεν υπάρχει ακόμη τέτοιο αρχείο",
+ "cmd_buttons.similar.none": "Δεν υπάρχει εδώ άλλο στοιχείο σαν αυτό"
 }

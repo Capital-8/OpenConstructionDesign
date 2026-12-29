@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "ऊपर कोई स्तर नहीं है",
  "cmd_buttons.level.below_none": "नीचे कोई स्तर नहीं है",
  "cmd_buttons.layout.same": "यह लेआउट पहले से खुला है",
- "cmd_buttons.look.same": "यह सेटिंग पहले से चालू है"
+ "cmd_buttons.look.same": "यह सेटिंग पहले से चालू है",
+ "cmd_buttons.ai.idle": "सहायक अभी कुछ नहीं कर रहा और कोई ड्राफ़्ट प्रतीक्षा में नहीं है",
+ "cmd_buttons.file.none": "ऐसी कोई फ़ाइल अभी नहीं है",
+ "cmd_buttons.similar.none": "यहाँ इसके जैसा कोई और तत्व नहीं है"
 }

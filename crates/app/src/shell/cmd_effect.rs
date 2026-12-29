@@ -59,7 +59,64 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
     }
 }
 
+/// Commands that some states leave without anything to act on ([`EditorApp::idle_reason`]).
+const IDLE: &[&str] = &[
+    "ai.apply",
+    "ai.reject",
+    "ai.cancel",
+    "ai.next_change",
+    "ai.show_draft",
+    "elem.panel_select_wall",
+    "file.import_again",
+    "file.open_kept",
+    "file.show_kept",
+    "mgr.link_reload",
+    "ui.panel.fold.table",
+    "ui.panel.props_show",
+    "ui.style.own",
+    "view.reveal_3d",
+];
+
 impl EditorApp {
+    /// Why `id` has nothing to act on now, as "name: reason". Buttons and menus are grey with it,
+    /// the palette and a shortcut show it.
+    fn idle_reason(&self, id: &str) -> Option<String> {
+        let id = self.sh.reg.resolve(id);
+        let none = |off: bool, key: &'static str| off.then_some(key);
+        let p = &self.project_ui;
+        let key = match id {
+            "elem.panel_select_wall" => none(!crate::elem::panel_rule::wall_known(), "cmd_buttons.select_all.none"),
+            "file.import_again" => none(self.open.changed.is_none(), "xlsx_idle.idle_title"),
+            "file.open_kept" => none(p.built.is_none() && p.kept_build.is_none(), "xlsx_idle.idle_title"),
+            "file.show_kept" => none(p.kept_version.is_none(), "cmd_buttons.file.none"),
+            "mgr.link_reload" => none(self.links.list.is_empty(), "links.empty"),
+            "ui.panel.fold.table" => none(!super::dock_ui::shows_table(&self.workspace()), "ux_layout.no_table"),
+            "ui.panel.props_show" => none(self.props_expanded(), "off_why.done"),
+            "ui.style.own" => none(!self.has_own_setup(), "cmd_buttons.look.same"),
+            "view.reveal_3d" => none(!crate::view3d::any_hidden(self), "off_why.done"),
+            // these two, the consent and the receipt read the disk or the project: asked at the press only
+            "app.show_log" => none(!super::report_win::has_log(self), "cmd_buttons.file.none"),
+            "file.ifc_replace_original" => none(!crate::save::has_original(&self.ed.model), "src.status.none"),
+            _ => crate::ai::ui::idle_reason(self, id),
+        }?;
+        Some(format!("{}: {}", self.label(id), self.sh.cat.t(key)))
+    }
+
+    /// The grey buttons of this frame.
+    pub(super) fn sync_idle(&mut self) {
+        let off = IDLE.iter().filter_map(|id| Some((id.to_string(), self.idle_reason(id)?)));
+        self.sh.ribbon.idle = off.collect();
+    }
+
+    /// Says why `id` cannot do anything now; false when it can.
+    pub(super) fn say_idle(&mut self, id: &str) -> bool {
+        let Some(why) = self.idle_reason(id) else {
+            return false;
+        };
+        self.ed.say(Severity::Refusal, why);
+        true
+    }
+
     /// Commands that act on a selection or start a drawing or modify tool; toggles, dialogs, file
     /// and view commands are not watched (their effect is not in the probe).
     pub(super) fn watched(&self, id: &str) -> bool {
@@ -172,6 +229,21 @@ mod tests {
         assert!(!s.contains("cmd_noeffect"), "raw key: {s}");
         assert!(s.to_lowercase().contains("select"), "no hint what to do: {s}");
         assert_eq!(a.ed.status_severity(), Some(Severity::Refusal));
+    }
+
+    /// With nothing to act on, the button is grey and a press from the palette says the same.
+    #[test]
+    fn nothing_to_act_on_is_said_the_same_way_everywhere() {
+        let mut a = app();
+        a.sync_idle();
+        for id in super::IDLE.iter().filter(|id| **id != "ui.panel.props_show" && **id != "ui.panel.fold.table") {
+            let why = a.sh.ribbon.blocked_reason(&a.sh.reg, id).unwrap_or_else(|| panic!("{id} is not grey")).to_string();
+            assert!(why.starts_with(&format!("{}: ", a.label(id))) && !why.contains("cmd_buttons."), "{id}: {why}");
+            let seq = a.ed.status_seq;
+            assert!(a.run(id));
+            assert!(a.ed.status_seq > seq, "{id} left no message");
+            assert_eq!(a.ed.status.as_deref(), Some(why.as_str()), "{id}");
+        }
     }
 
     /// A command for another element type names the selection and does not run silently.

@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Дээр түвшин алга",
  "cmd_buttons.level.below_none": "Доор түвшин алга",
  "cmd_buttons.layout.same": "Энэ байршил аль хэдийн нээлттэй",
- "cmd_buttons.look.same": "Энэ тохиргоо аль хэдийн идэвхтэй"
+ "cmd_buttons.look.same": "Энэ тохиргоо аль хэдийн идэвхтэй",
+ "cmd_buttons.ai.idle": "Туслах юу ч хийхгүй байгаа бөгөөд хүлээгдэж буй ноорог алга",
+ "cmd_buttons.file.none": "Ийм файл одоогоор алга",
+ "cmd_buttons.similar.none": "Энд үүнтэй адил өөр элемент алга"
 }

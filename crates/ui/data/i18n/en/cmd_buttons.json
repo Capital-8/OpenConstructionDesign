@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "There is no level above",
  "cmd_buttons.level.below_none": "There is no level below",
  "cmd_buttons.layout.same": "This layout is already open",
- "cmd_buttons.look.same": "This setting is already in use"
+ "cmd_buttons.look.same": "This setting is already in use",
+ "cmd_buttons.ai.idle": "The AI assistant has nothing in progress and no draft waiting",
+ "cmd_buttons.file.none": "There is no such file yet",
+ "cmd_buttons.similar.none": "There is no other element like this one here"
 }

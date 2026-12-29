@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Non c'è alcun livello sopra",
  "cmd_buttons.level.below_none": "Non c'è alcun livello sotto",
  "cmd_buttons.layout.same": "Questa disposizione è già aperta",
- "cmd_buttons.look.same": "Questa impostazione è già attiva"
+ "cmd_buttons.look.same": "Questa impostazione è già attiva",
+ "cmd_buttons.ai.idle": "L'assistente non ha nulla in corso e nessuna bozza in attesa",
+ "cmd_buttons.file.none": "Non esiste ancora un file di questo tipo",
+ "cmd_buttons.similar.none": "Qui non c'è nessun altro elemento come questo"
 }

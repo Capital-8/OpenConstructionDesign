@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "上の階はありません",
  "cmd_buttons.level.below_none": "下の階はありません",
  "cmd_buttons.layout.same": "このレイアウトはすでに開いています",
- "cmd_buttons.look.same": "この設定はすでに有効です"
+ "cmd_buttons.look.same": "この設定はすでに有効です",
+ "cmd_buttons.ai.idle": "アシスタントは作業中ではなく、待機中の下書きもありません",
+ "cmd_buttons.file.none": "該当するファイルはまだありません",
+ "cmd_buttons.similar.none": "ここには同じような要素がほかにありません"
 }

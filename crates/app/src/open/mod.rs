@@ -36,7 +36,7 @@ pub struct State {
     /// The project a queued add-on must find open before it runs.
     expect: Option<PathBuf>,
     /// A model file that changed since its project was made (the toast's "Import again").
-    changed: Option<PathBuf>,
+    pub(crate) changed: Option<PathBuf>,
     card: Option<Card>,
     /// Command line files after the first one (the start screen keeps the first).
     pub rest_args: Vec<PathBuf>,
@@ -490,7 +490,7 @@ pub fn pick(app: &mut EditorApp, door: Door) {
         .add_filter(c.t("open_file.filter.mesh"), &MESHES)
         .add_filter(c.t("open_file.filter.drawing"), &DRAWINGS)
         .add_filter(c.t("open_file.filter.table"), &["xlsx"]);
-    if crate::file_pick::native_blocked() {
+    if crate::file_pick::native_blocked() && (door == Door::Import || !crate::file_pick::is_scripted()) {
         // screenshot mode: show the in-app import window instead of a native dialog
         if door == Door::Import {
             app.run("mgr.import_cad");

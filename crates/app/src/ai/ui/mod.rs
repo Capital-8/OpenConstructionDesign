@@ -3464,6 +3464,37 @@ fn h_revoke(a: &mut EditorApp) {
     super::mcp_bridge::revoke_now(a);
 }
 
+/// Why the command `id` of the assistant has nothing to act on now.
+pub(crate) fn idle_reason(a: &EditorApp, id: &str) -> Option<&'static str> {
+    let idle = || {
+        let f = Facts::read();
+        !f.busy && f.plan.is_none() && !with(|st| st.pending.is_some() || st.starting)
+    };
+    match id {
+        "ai.apply" | "ai.reject" | "ai.cancel" | "ai.next_change" | "ai.show_draft" => idle().then_some("cmd_buttons.ai.idle"),
+        "ai.receipt_undo" => {
+            let none = with(|st| {
+                st.init(a);
+                receipt::latest(&st.log).is_none()
+            });
+            none.then_some("ai.audit.undo.gone")
+        }
+        "ai.consent.grant" => with(|st| {
+            st.init(a);
+            let Some(p) = st.active() else {
+                return Some("ai.settings.no_profiles");
+            };
+            // a model on this computer needs no consent
+            let Some(host) = Some(p).filter(|p| !connect::is_local(p)).and_then(|p| ddc_ai::consent_key(&p.base_url).ok()) else {
+                return Some("off_why.done");
+            };
+            let given = a.ed.model.ai_policy(&logic::consent_policy(&host)).ok().flatten();
+            (given.as_deref() == Some("1") && st.consent.is_none()).then_some("off_why.done")
+        }),
+        _ => None,
+    }
+}
+
 pub fn register(a: &mut EditorApp) {
     crate::ai::session::sweep_on_start();
     a.register_command("ai.ask", h_ask);
@@ -3511,7 +3542,10 @@ pub fn register(a: &mut EditorApp) {
             act(a, Action::UndoApplied(seq));
         }
     });
-    a.register_command("ai.mcp_confirm", |a| act(a, Action::McpConfirm(true)));
+    a.register_command("ai.mcp_confirm", |a| {
+        act(a, Action::McpConfirm(true));
+        crate::quick::toast(a, Level::Info, "ai.mcp.policy.confirm", &[]);
+    });
     a.register_command("ai.mcp_revoke", h_revoke);
     a.register_command("ai.mode_chat", |a| modes::enter(a, modes::AiMode::Chat));
     a.register_command("ai.mode_build", |a| modes::enter(a, modes::AiMode::Build));

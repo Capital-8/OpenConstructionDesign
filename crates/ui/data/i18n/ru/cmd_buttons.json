@@ -20,5 +20,8 @@
  "cmd_buttons.level.above_none": "Выше нет уровня",
  "cmd_buttons.level.below_none": "Ниже нет уровня",
  "cmd_buttons.layout.same": "Эта раскладка уже открыта",
- "cmd_buttons.look.same": "Эта настройка уже выбрана"
+ "cmd_buttons.look.same": "Эта настройка уже выбрана",
+ "cmd_buttons.ai.idle": "Помощник ничего не выполняет, и ни один черновик не ждёт",
+ "cmd_buttons.file.none": "Такого файла пока нет",
+ "cmd_buttons.similar.none": "Здесь нет другого такого элемента"
 }

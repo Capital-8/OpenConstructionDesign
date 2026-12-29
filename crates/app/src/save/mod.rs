@@ -944,6 +944,11 @@ fn use_original(m: &Model, s: &SourceRef) -> Result<(), ddc_model::Error> {
     m.put_save_target(&row)
 }
 
+/// The project came from a file that a save can replace, or already does.
+pub(crate) fn has_original(m: &Model) -> bool {
+    source_of(m).is_some_and(|s| s.is_ifc) || m.save_target(FORMAT).ok().flatten().is_some_and(|r| r.over_source)
+}
+
 /// The project setting: replace the imported file (with backups). On goes through the
 /// confirmation, off at once. Save As and Export never change it.
 fn toggle_replace_original(a: &mut EditorApp) {
