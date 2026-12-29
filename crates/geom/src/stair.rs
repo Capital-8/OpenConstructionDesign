@@ -532,6 +532,15 @@ impl Stair {
         out
     }
 
+    /// Width of the inner stringers of a U whose gap is too small for the width set; 0: left out.
+    pub fn narrow_stringer(&self) -> Option<f64> {
+        let (Some((sw, _)), Shape::U { gap, .. }) = (self.stringer, self.shape) else {
+            return None;
+        };
+        let w = gap / 2.0;
+        (w < sw - 1e-9).then_some(if w < 1e-3 { 0.0 } else { w })
+    }
+
     /// Stringers of one flight, the same for each.
     pub fn stringers_per_flight(&self) -> usize {
         self.flights.first().map_or(0, |f| self.stringers(f).len())

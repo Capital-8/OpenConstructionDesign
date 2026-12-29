@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Vangstycken utan plats",
+ "warn.stringer_narrow": "Avståndet mellan loppen är {gap}, så de inre vangstyckena är {got} breda i stället för {set}. Gör avståndet minst {need} för full bredd.",
+ "warn.stringer_out": "Avståndet mellan loppen är {gap}: det finns ingen plats för de inre vangstyckena och de utelämnas. Gör avståndet minst {need}."
+}

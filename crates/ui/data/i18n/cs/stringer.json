@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Schodnice bez místa",
+ "warn.stringer_narrow": "Mezera mezi rameny je {gap}, vnitřní schodnice jsou proto široké {got} místo {set}. Pro plnou šířku musí být mezera alespoň {need}.",
+ "warn.stringer_out": "Mezera mezi rameny je {gap}: pro vnitřní schodnice není místo a jsou vynechány. Mezera musí být alespoň {need}."
+}

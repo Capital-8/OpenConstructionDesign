@@ -46,6 +46,12 @@ pub fn warning_text(w: &ElementWarning) -> String {
     if w.table == "zone" {
         return crate::tr("warn.zone_empty", &[]);
     }
+    if let Some(s) = ddc_model::NarrowStringer::parse(&w.message) {
+        let len = |m: f64| crate::units::display_length(m, crate::units::active_units());
+        let key = if s.got == 0.0 { "warn.stringer_out" } else { "warn.stringer_narrow" };
+        let text = [("gap", len(s.gap)), ("got", len(s.got)), ("set", len(s.set)), ("need", len(2.0 * s.set))];
+        return crate::tr(key, &text.each_ref().map(|(k, v)| (*k, v.as_str())));
+    }
     match w
         .message
         .strip_prefix("overlaps wall ")
@@ -67,6 +73,8 @@ pub fn warning_kind(w: &ElementWarning) -> &'static str {
         "room_open"
     } else if ddc_model::AboveTop::parse(m).is_some() {
         "opening_above"
+    } else if ddc_model::NarrowStringer::parse(m).is_some() {
+        "stringer"
     } else if m.starts_with("overlaps wall") {
         "overlap"
     } else if m.contains("system") {
@@ -1022,6 +1030,21 @@ mod tests {
 
     /// A window a new roof leaves above the wall top is told at once, with the cause and the way
     /// out, in every language; it goes when the window is lowered by the number named.
+    #[test]
+    fn a_missing_inner_stringer_is_told_with_the_gap_it_needs() {
+        let told = |gap: f64, got: f64| {
+            let message = ddc_model::NarrowStringer { gap, got, set: 0.05 }.to_string();
+            let w = ElementWarning { table: "stair", id: 1, message };
+            assert_eq!(warning_kind(&w), "stringer");
+            warning_text(&w)
+        };
+        let len = |m: f64| crate::units::display_length(m, crate::units::active_units());
+        let (out, narrow) = (told(0.0, 0.0), told(0.06, 0.03));
+        assert!(out.contains(&len(0.1)) && !out.contains('{'), "{out}");
+        assert!(narrow.contains(&len(0.03)) && narrow.contains(&len(0.05)) && !narrow.contains('{'), "{narrow}");
+        assert_ne!(out, narrow);
+    }
+
     #[test]
     fn an_opening_above_the_wall_top_is_told_with_its_cause() {
         let ed = crate::editor::Editor::new_in_memory().unwrap();

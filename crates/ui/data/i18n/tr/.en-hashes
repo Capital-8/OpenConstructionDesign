@@ -6953,5 +6953,8 @@
 "library_ai.create_tip": "d6467587",
 "library_ai.ex.door3": "b1a846e7",
 "library_ai.ex.any1": "9a6e41b7",
-"library_ai.job": "10e54755"
+"library_ai.job": "10e54755",
+"warn.kind.stringer": "10a95dc8",
+"warn.stringer_narrow": "a7e48536",
+"warn.stringer_out": "f57b1d24"
 }

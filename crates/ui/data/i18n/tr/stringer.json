@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Merdiven limonlarına yer yok",
+ "warn.stringer_narrow": "Kollar arasındaki boşluk {gap}, bu yüzden iç limonların genişliği {set} yerine {got}. Tam genişlik için boşluk en az {need} olmalı.",
+ "warn.stringer_out": "Kollar arasındaki boşluk {gap}: iç limonlara yer yok ve bunlar yapılmadı. Boşluk en az {need} olmalı."
+}
