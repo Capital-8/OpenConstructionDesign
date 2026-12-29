@@ -245,6 +245,7 @@ Every interactive command is one row below, with one of these kinds.
 | `erp.revisions` | view |  | reads the revisions of the ERP project |
 | `erp.status` | view |  | reads the work status from the ERP |
 | `file.deliver` | api | `deliver_project` | delivery package window; writes the files |
+| `file.design_values` | dialog |  | opens the Design values window: the person answers for these numbers and enters them from their own source; tools use them |
 | `file.ifc_replace_original` | file |  | toggle save-over-original target |
 | `file.import` | file |  | pick file, import as new project |
 | `file.import_again` | file |  | rebuild project from changed source |
@@ -253,6 +254,7 @@ Every interactive command is one row below, with one of these kinds.
 | `file.open` | file |  | open project |
 | `file.open_kept` | file |  | open kept build |
 | `file.publish_pdf` | file |  | alias data.export_pdf; prints sheets to PDF |
+| `file.review_kept` | file |  | lists versions set aside before saves; the person removes them from the disk |
 | `file.save` | file |  | save project |
 | `file.save_as` | file |  | save as |
 | `file.save_copy` | file |  | save copy |
