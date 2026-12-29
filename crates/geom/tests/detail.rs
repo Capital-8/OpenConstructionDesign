@@ -15,6 +15,7 @@ use ddc_geom::detail::{
 use ddc_geom::member::Shape;
 use ddc_geom::mesh::Mesh;
 use ddc_geom::stair::{Railing, Shape as StairShape, StairDef};
+use ddc_geom::V3;
 use ddc_geom::{v2, v3};
 use std::sync::Arc;
 
@@ -221,6 +222,112 @@ fn railings_are_round_bars_not_blocks_and_stay_in_budget_per_metre() {
     let (h, ps, bs, _, b, d) = rail::sizes(&r, false);
     assert_eq!((h, ps), (r.guard_height, r.post_spacing));
     assert!((bs - b - r.baluster_gap).abs() < 1e-12 && d == r.handrail_d);
+}
+
+/// Corners and volume of every piece of a railing as drawn.
+fn pieces(d: &Detail) -> Vec<(Vec<V3>, f64)> {
+    let mut out = vec![];
+    for (_, m) in &d.parts {
+        let first = out.len();
+        for (t, f) in m.triangles.iter().zip(&m.face_of) {
+            let k = first + *f as usize;
+            out.resize(out.len().max(k + 1), (vec![], 0.0));
+            let p = t.map(|i| m.positions[i as usize]);
+            out[k].0.extend(p);
+            out[k].1 += p[0].dot(p[1].cross(p[2])) / 6.0;
+        }
+    }
+    out
+}
+
+fn span(p: &[V3], f: impl Fn(&V3) -> f64) -> (f64, f64) {
+    p.iter().map(f).fold((f64::MAX, f64::MIN), |(a, b), x| (a.min(x), b.max(x)))
+}
+
+/// Distance of `p` from the line `path`.
+fn off(path: &[V3], p: V3) -> f64 {
+    let to = |w: &[V3]| {
+        let d = w[1] - w[0];
+        let s = ((p - w[0]).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0);
+        (p - w[0] - d * s).len()
+    };
+    path.windows(2).map(to).fold(f64::MAX, f64::min)
+}
+
+/// The railing on screen may be finer than the body behind quantities, export and clash check, but it
+/// stands in the same place: posts, balusters, handrail axis, its ends, height and size.
+#[test]
+fn the_railing_drawn_stands_where_its_body_stands() {
+    let def = |shape| StairDef {
+        origin: v2(0.0, 0.0),
+        angle: 0.3,
+        base_z: 0.0,
+        height: 3.0,
+        width: 1.2,
+        max_riser: 0.18,
+        tread: None,
+        landing: 1.2,
+        thickness: 0.15,
+        stringer: None,
+        shape,
+    };
+    let mut paths = vec![
+        ("straight", vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0)]),
+        ("slope", vec![v3(0.0, 0.0, 0.0), v3(3.0, 1.0, 2.0)]),
+        ("corner", vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0), v3(4.0, 3.0, 0.0)]),
+        ("closed", vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0), v3(4.0, 3.0, 0.0), v3(0.0, 0.0, 0.0)]),
+        ("sharp", vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0), v3(0.5, 0.6, 0.0)]),
+    ];
+    let shapes = [
+        ("stair", StairShape::Straight),
+        ("L", StairShape::L { left: true, first: None }),
+        ("U", StairShape::U { left: true, first: None, gap: 0.2 }),
+        ("spiral", StairShape::Spiral { radius: 1.4, core: 0.15, turn: 5.5 }),
+    ];
+    for (name, shape) in shapes {
+        let s = def(shape).layout().unwrap();
+        paths.extend([0, 1].map(|side| (name, s.rail_paths()[side].clone())).into_iter().filter(|p| p.1.len() > 1));
+    }
+    for (name, path) in paths {
+        for rail in [(0.045, 0.045), (0.08, 0.04), (0.04, 0.07)] {
+            let rl = Railing { rail, ..railing(path.clone()) };
+            let what = format!("{name}, handrail {rail:?}");
+            let lay = rl.layout();
+            let q = rl.quantities();
+            let mut drawn = pieces(&rail::build(&rl, Lod::Medium));
+            let under = rl.height - rail.1;
+            for (at, low) in lay.posts.iter().map(|p| (p, 0.0)).chain(lay.balusters.iter().map(|p| (p, 0.1))) {
+                let k = drawn.iter().position(|(p, _)| {
+                    let mid = |f: fn(&V3) -> f64| (span(p, f).0 + span(p, f).1) / 2.0;
+                    let z = span(p, |p| p.z);
+                    (mid(|p| p.x) - at.x).abs() < 1e-3
+                        && (mid(|p| p.y) - at.y).abs() < 1e-3
+                        && (z.0 - at.z - low).abs() < 1e-6
+                        && (z.1 - at.z - under).abs() < 1e-6
+                });
+                drawn.remove(k.unwrap_or_else(|| panic!("{what}: nothing drawn at {at:?}")));
+            }
+            // what is left is the handrail and then, in as many pieces, the bottom rail
+            assert!(!drawn.is_empty() && drawn.len() % 2 == 0, "{what}: {} pieces left", drawn.len());
+            let hand = &drawn[..drawn.len() / 2];
+            let half = rail.0.hypot(rail.1) / 2.0;
+            for p in hand.iter().flat_map(|h| &h.0) {
+                assert!(off(&lay.rail, *p) <= 2.0 * half + 1e-6, "{what}: the handrail runs off to {p:?}");
+            }
+            for end in [lay.rail[0], lay.rail[lay.rail.len() - 1]] {
+                let d = hand.iter().flat_map(|h| &h.0).map(|p| (*p - end).len()).fold(f64::MAX, f64::min);
+                assert!(d <= half + 1e-6, "{what}: the handrail ends {d} from {end:?}");
+            }
+            let part = hand.iter().map(|h| h.1).sum::<f64>() / q.rail_volume;
+            assert!((0.6..0.85).contains(&part), "{what}: {part} of the volume of the body");
+            if name == "straight" {
+                let z = span(&hand[0].0, |p| p.z);
+                assert!((z.0 + z.1 - 2.0 * rl.height + rail.1).abs() < 1e-6, "{what}: axis at {z:?}");
+                let y = span(&hand[0].0, |p| p.y);
+                assert!(y.1 - y.0 <= rail.0 + 1e-9 && y.1 - y.0 > rail.0 * 0.85, "{what}: width {y:?}");
+            }
+        }
+    }
 }
 
 #[test]
