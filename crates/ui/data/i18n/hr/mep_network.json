@@ -12,7 +12,7 @@
  "tool.disconnect": "Odspoji",
  "tool.route": "Automatska trasa",
  "hint.conduit.first": "Cijev: prva točka trase · Esc za odustajanje",
- "hint.conduit.next": "Cijev: sljedeća točka · Enter ili klik na mrežu za završetak · Esc za odustajanje",
+ "hint.conduit.next": "Cijev: sljedeća točka · Enter ili klik na mrežu za završetak · Esc — ukloni zadnju točku; bez točaka — odustani",
  "hint.terminal.place": "Zračni terminal: odaberite položaj · Razmaknica za rotaciju · Esc za izlaz",
  "hint.fixture.place": "Sanitarni uređaj: odaberite položaj · Razmaknica za rotaciju · Esc za izlaz",
  "hint.light.place": "Svjetiljka: odaberite položaj · Esc za izlaz",

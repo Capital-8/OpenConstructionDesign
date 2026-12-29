@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Semelle filante : cliquez sur un mur (ou sur le premier point si Pick host est désactivé) · Échap — annuler",
  "hint.strip_footing.end": "Semelle filante : cliquez le point d'extrémité · Échap — annuler",
  "hint.raft.first": "Radier : cliquez le premier point du contour · Échap — annuler",
- "hint.raft.next": "Radier : point suivant · Entrée — terminer · Échap — annuler",
+ "hint.raft.next": "Radier : point suivant · Entrée — terminer · Échap — supprimer le dernier point, sans point — annuler",
  "hint.brace.first": "Contreventement : cliquez le point de départ (s'accroche à un poteau/une poutre) · Échap — annuler",
  "hint.brace.end": "Contreventement : cliquez le point d'extrémité · Échap — annuler",
  "hint.truss.first": "Ferme : cliquez le début de l'entrait · Échap — annuler",
