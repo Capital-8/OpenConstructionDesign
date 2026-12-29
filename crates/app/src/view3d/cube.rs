@@ -600,7 +600,7 @@ pub fn show(
     let mut home_cmd = None;
     let (mut go_home, mut picked) = (home_resp.clicked() && !small, None);
     if small {
-        egui::Popup::menu(&home_resp).show(|ui| {
+        egui::Popup::menu(&home_resp).id(home_resp.id.with("views")).show(|ui| {
             for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
                 let on = cluster_on(v, k);
                 let off = cluster_off(k, scene.bounds.is_some(), on);
