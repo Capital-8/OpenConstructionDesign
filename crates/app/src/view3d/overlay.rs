@@ -767,7 +767,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = space::SM;
             ui.label(v.nav.t("v3d.cut.offset").to_owned());
-            let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
+            let drag = length_drag(&mut x, u, -lim, lim);
             let r = ui.add_sized([ctl * 3.0, ctl], drag);
             typing |= r.has_focus() || r.dragged();
             if r.changed() {
@@ -797,7 +797,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
                     let off = if k == 2 { elevation } else { 0.0 };
                     // the float's noise is not a value: a tenth of a millimetre at most
                     let mut x = ((p[k] as f64 + off) * 1e4).round() / 1e4;
-                    let drag = length_drag(&mut x, u, lim).range(-lim..=lim);
+                    let drag = length_drag(&mut x, u, -lim, lim);
                     let r = ui.add_sized([ctl * 3.0, ctl], drag);
                     typing |= r.has_focus() || r.dragged();
                     if r.changed() {
@@ -856,7 +856,7 @@ fn box_panel(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene, elevation: f64)
         if let Some((_, cut)) = v.nav.level_view {
             let mut c = cut;
             ui.label(v.nav.t("v3d.box.level").to_owned());
-            let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut c, u, 100.0));
+            let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut c, u, 0.05, 100.0));
             typing |= r.has_focus() || r.dragged();
             if r.changed() {
                 c = c.max(0.05);
@@ -900,7 +900,7 @@ fn free_panel(v: &mut Viewport, ui: &mut egui::Ui) {
         ui.spacing_mut().item_spacing.x = space::SM;
         ui.label(v.nav.t("v3d.cut.offset").to_owned());
         let mut x = f64::from(p.offset);
-        let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut x, u, 1.0e5).range(-1.0e5..=1.0e5));
+        let r = ui.add_sized([ctl * 3.0, ctl], length_drag(&mut x, u, -1.0e5, 1.0e5));
         typing |= r.has_focus() || r.dragged();
         if r.changed() {
             p.offset = x as f32;
