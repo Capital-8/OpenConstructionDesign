@@ -40,7 +40,7 @@ fn authored(db: &Connection) -> Vec<String> {
 fn figures(db: &Connection) -> Vec<(String, Vec<f64>)> {
     let mut out = vec![];
     for (q, n) in [
-        ("SELECT 'comp ' || comp, volume, surface, wx, wy, wz, wrot, x0, y0, z0, x1, y1, z1 FROM comp_qty ORDER BY comp", 12),
+        ("SELECT 'comp ' || comp, volume, surface, wx, wy, wz, wrot, x0, y0, z0, x1, y1, z1 FROM comp_qty ORDER BY comp", 12usize),
         ("SELECT 'wall ' || wall || ' ' || pos, plan_area, volume FROM wall_qty ORDER BY wall, pos", 2),
         ("SELECT 'roof ' || roof || ' ' || pos, area, volume FROM roof_qty ORDER BY roof, pos", 2),
     ] {
@@ -163,7 +163,7 @@ fn elements_of_a_2_1_4_project_are_edited_without_losing_their_other_values() {
     close(now.placement.origin.2, was.placement.origin.2 + 0.2, "raised vent");
     assert_eq!((now.placement.rotation, now.placement.tilt), (was.placement.rotation, None));
 
-    // the families as 2.1.4 stored them are still accepted,
+    // the families as 2.1.4 stored them are still accepted
     let defs: Vec<String> = (1..=3).map(|id| m.db.query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| r.get(0)).unwrap()).collect();
     for (def, id) in defs.iter().zip(1i64..) {
         m.reload_family(id, def).unwrap();
