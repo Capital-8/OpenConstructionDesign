@@ -941,7 +941,8 @@ pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::ElementWarning>, Er
     let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
     let mut set = db.prepare("SELECT EXISTS(SELECT 1 FROM curtain_panel WHERE cw=?1)")?;
     for id in ids {
-        let edit = crate::wall_edit::curtain_edit_db(db, id)?;
+        // one unreadable edit must not cost the warnings of all other elements
+        let Ok(edit) = crate::wall_edit::curtain_edit_db(db, id) else { continue };
         if edit.is_none() && !set.query_row([id], |r| r.get::<_, bool>(0))? {
             continue;
         }
@@ -1384,6 +1385,26 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(told(&m), lost);
         m.assert_integrity();
+    }
+
+    /// An edit that cannot be read costs neither the warnings of other walls nor those of other elements.
+    #[test]
+    fn an_unreadable_edit_leaves_the_other_warnings() {
+        let mut s = spec(0);
+        s.b = (6.01, 0.0);
+        let (mut m, broken) = model_with_wall(&mut s);
+        let lines = vec![0.0, 1.5, 3.0, 4.5, 6.0, 6.01];
+        let e = ddc_geom::curtain_edit::CurtainEdit::new(lines, vec![0.0, 1.0, 2.0, 3.0], s.interior, s.border);
+        m.save_curtain_edit(broken, &e).unwrap();
+        (s.a, s.b) = ((0.0, 5.0), (6.01, 5.0));
+        let other = m.add_curtain_wall(&s).unwrap();
+        m.set_curtain_panel(other, 4, 0, &PanelSpec { kind: PanelKind::Door, ..PanelSpec::default() }).unwrap();
+        let message = PanelWithoutRoom { column: 5, row: 1 }.to_string();
+        let told = crate::ElementWarning { table: "curtain_wall", id: other, message };
+        assert!(m.cut_warnings().unwrap().contains(&told));
+        m.db.execute("UPDATE curtain_edit SET state='?' WHERE cw=?1", [broken]).unwrap();
+        assert!(m.curtain_edit(broken).is_err());
+        assert!(m.cut_warnings().unwrap().contains(&told));
     }
 
     /// The same for a wall edited in the grid editor, whose state is stored apart.
