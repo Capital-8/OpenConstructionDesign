@@ -653,11 +653,22 @@ pub(super) fn stair_sizes(m: &Model, level: i64, c: [f64; 4], d: &PlanView, dr: 
         let by = dr.mm(H / 2.0 + 1.5);
         let walled = |p: P| d.prims.iter().any(|x| matches!(x, ViewPrim::Cut { ring, .. } if super::dset_content::in_ring(p, ring)));
         let fits = |p: P| p.0 - by > c[0] && p.0 + by < c[2] && p.1 - by > c[1] && p.1 + by < c[3];
+        // the note and the box a door, window or room tag may take beside it
+        let long = dr.mm(text_w(&s, H) / 2.0);
+        let half = if tall { (dr.mm(H / 2.0 + 8.0), long + dr.mm(4.5)) } else { (long + dr.mm(8.0), dr.mm(H / 2.0 + 4.5)) };
+        let tagged = |p: P| d.prims.iter().any(|x| matches!(x, ViewPrim::Tag { tag } if (tag.head.0 - p.0).abs() < half.0 && (tag.head.1 - p.1).abs() < half.1));
         let spots = match tall {
             true => [(b[0] - by, mid.1), (b[2] + by, mid.1)],
             false => [(mid.0, b[3] + by), (mid.0, b[1] - by)],
         };
-        if let Some(at) = spots.into_iter().find(|p| fits(*p) && !walled(*p)) {
+        let free = |p: &P| fits(*p) && !walled(*p);
+        let whole = |p: &P| if tall { p.1 - long > c[1] && p.1 + long < c[3] } else { p.0 - long > c[0] && p.0 + long < c[2] };
+        let run = if tall { b[3] - b[1] } else { b[2] - b[0] };
+        let mut slid = [0.0, 1.0, -1.0, 2.0, -2.0, 3.0, -3.0].into_iter().flat_map(|t: f64| {
+            let by = t * run / 6.0;
+            spots.map(|p| if tall { (p.0, p.1 + by) } else { (p.0 + by, p.1) })
+        });
+        if let Some(at) = slid.find(|p| free(p) && whole(p) && !tagged(*p)).or_else(|| spots.into_iter().find(free)) {
             dr.text(at, if tall { 90.0 } else { 0.0 }, &s);
         }
     }
