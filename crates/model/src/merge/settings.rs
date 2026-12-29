@@ -54,8 +54,7 @@ fn no_base(p: &Prepared) -> bool {
 }
 
 fn stored(db: &Connection, schema: &str) -> Result<Option<String>, Error> {
-    let sql = format!("SELECT CAST(value AS TEXT) FROM {schema}.meta WHERE key=?1");
-    Ok(db.query_row(&sql, [SCHEDULE_DEFS_KEY], |r| r.get(0)).optional()?)
+    crate::schedule_defs::read(db, schema)
 }
 
 /// `None`: the text is not a list of schedules this build can read.
@@ -361,6 +360,8 @@ fn schedules(db: &Connection, s: &Schedules, st: &mut Statement, out: &mut Setti
     }
     if list != s.mine {
         let text = json!({ "v": 1, "schedules": list }).to_string();
+        let more = crate::schedule_defs::more_of(&text).map(Value::Text);
+        out.write.push((crate::schedule_defs::MORE_KEY.into(), more));
         out.write.push((SCHEDULE_DEFS_KEY.into(), Some(Value::Text(text))));
     }
     Ok(())

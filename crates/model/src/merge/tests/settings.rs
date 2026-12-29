@@ -152,3 +152,32 @@ fn a_placed_key_keeps_its_total_line_and_its_part() {
         assert_eq!(super::super::settings::placed_key(key, &mut map).unwrap(), want);
     }
 }
+
+#[test]
+fn a_param_arriving_does_not_take_the_number_of_one_deleted_here() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let gone = param(&mut mine, "Gone");
+    mine.delete_param(gone).unwrap();
+    assert_eq!(param(&mut theirs, "New"), gone, "both sides gave the same number");
+    drop(theirs);
+    merge(&mut mine, &d);
+    let got = mine.params().unwrap();
+    assert_eq!(got[0].spec.name, "New");
+    assert!(got[0].id > gone);
+}
+
+#[test]
+fn colours_of_a_merged_schedule_are_noted_for_a_save_by_an_older_release() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let mut t = def(1, "Walls");
+    t["format"] = json!([{"col": "len", "when": ">3", "color": "red"}]);
+    save(&mut theirs, &[t.clone()]);
+    drop(theirs);
+    merge(&mut mine, &d);
+    // 2.1.3 writes the row back without the field
+    let bare = json!({"v": 1, "schedules": [def(1, "Walls")]}).to_string();
+    mine.sql().execute("UPDATE meta SET value=?2 WHERE key=?1", rusqlite::params![crate::SCHEDULE_DEFS_KEY, bare]).unwrap();
+    assert_eq!(list(&mine)[0]["format"], t["format"]);
+}
