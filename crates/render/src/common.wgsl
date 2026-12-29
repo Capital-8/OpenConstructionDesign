@@ -22,7 +22,7 @@ struct U {
     csm: array<mat4x4<f32>, 3>, // sun cascades near to far (`cascades.rs`)
     csm_far: vec4<f32>,     // xyz: far eye distance per cascade, w: count (<= 1: the single light_vp)
     prev_vp: mat4x4<f32>,   // view-projection of the frame before (reflections of a moving frame)
-    live: vec4<f32>,        // x: noise seed of a moving frame's reflections
+    live: vec4<f32>,        // x: noise seed of a moving frame's reflections, w: size of the model, m
     fx: vec4<f32>,          // x: edges of unselected chunks, y: silhouette, w: surface detail
     sel_n: vec4<u32>,       // x: ranges in sel_tex (0: sel.xy alone), y: texels per row, z: generation
     wind: vec4<f32>,        // x: foliage sway, m at 10 m (0: still), y: time, s, z: 1 no image relief (lite level)
@@ -286,8 +286,9 @@ fn haze(c: vec3<f32>, dist: f32, z: f32) -> vec3<f32> {
     var res = c;
     let k = u.sky[1].w;
     if (k > 0.0) {
-        // starts well beyond the camera distance, so the model itself keeps its colours
-        let x = max(dist / max(u.eye.w * 10.0, 1.0) - 0.3, 0.0);
+        // starts well beyond the camera distance and the model, so the model itself keeps its
+        // colours, also for a walker or before a detail
+        let x = max(dist / max(max(u.eye.w * 10.0, u.live.w * 5.0), 1.0) - 0.3, 0.0);
         let f = 1.0 - exp(-x * x * 3.0 * k);
         res = mix(res, u.sky[1].xyz, clamp(f, 0.0, 0.5));
     }
