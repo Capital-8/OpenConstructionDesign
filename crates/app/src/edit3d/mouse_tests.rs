@@ -706,6 +706,48 @@ fn a_parallel_view_from_a_walk_shows_the_same_wall() {
     assert!((ends(&r) / before - 1.0).abs() < 0.1, "{before} px before, {} after", ends(&r));
 }
 
+/// To the parallel view and back between two walls: the wall at one's back takes no part.
+#[test]
+fn a_parallel_view_and_back_leaves_the_eye_between_the_walls() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let c = &mut r.view.camera;
+    (c.yaw, c.pitch, c.distance) = (std::f32::consts::FRAC_PI_2, 0.0, 5.0);
+    c.target = Vec3::new(1.5, 0.0, 1.5);
+    r.frame(vec![]);
+    r.view.nav.toggle_walk(&mut r.view.camera);
+    r.frame(vec![]);
+    let eye = r.view.camera.eye();
+    for on in [true, false] {
+        crate::view3d::overlay::set_ortho(&mut r.view, &r.scene, on);
+        r.frame(vec![]);
+        r.frame(vec![]);
+    }
+    assert!((r.view.camera.eye() - eye).length() < 1e-2, "the eye went from {eye} to {}", r.view.camera.eye());
+}
+
+/// The projection switched during a flight: the view is where the flight was going.
+#[test]
+fn a_projection_switch_ends_a_flight_at_its_goal() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let mut to = r.view.camera.pose();
+    to.yaw += 1.0;
+    r.view.nav.go(&r.view.camera, to);
+    crate::view3d::overlay::set_ortho(&mut r.view, &r.scene, true);
+    r.frame(vec![]);
+    assert!((r.view.camera.yaw - to.yaw).abs() < 1e-3, "{} of {}", r.view.camera.yaw, to.yaw);
+}
+
+/// Fit frames what the section box keeps, not the whole model.
+#[test]
+fn fit_frames_what_the_section_box_keeps() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 40.0);
+    r.view.section_box = Some(ddc_render::Aabb { min: Vec3::new(-1.0, -1.0, -1.0), max: Vec3::new(4.0, 1.0, 4.0) });
+    r.view.refit();
+    r.frame(vec![]);
+    let c = &r.view.camera;
+    assert!(c.target.y.abs() < 3.0 && c.distance < 25.0, "frames {} from {} m", c.target, c.distance);
+}
+
 /// A parallel view fitted to a small model shows the parts added far away later.
 #[test]
 fn a_parallel_view_shows_what_was_added_after_the_fit() {
