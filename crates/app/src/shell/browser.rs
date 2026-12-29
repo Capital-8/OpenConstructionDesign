@@ -1643,7 +1643,7 @@ pub fn lane_c(
     let mut import = false;
     let mut out = None;
     let sel = ed.selection.clone();
-    ui.vertical(|ui| {
+    crate::ui_kit::column(ui, |ui| {
         for g in &mut tree.groups {
             if g.rows.is_empty() {
                 // the families of a new project: say so instead of hiding the section

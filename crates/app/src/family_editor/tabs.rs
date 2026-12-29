@@ -1232,7 +1232,7 @@ fn solids(
         let l = (ui.label(RichText::new(lb.clone()).color(muted)).id, lb.as_str());
         model_field(ui, th, ("g11.fe.sb", s.f.s_kind), &mut s.f.s_b, kb, project, nf, l);
     });
-    egui::CollapsingHeader::new(cat.t("profile_sketch.title"))
+    ddc_ui::widgets::Collapsing::new(cat.t("profile_sketch.title"))
         .id_salt("ri7.psk")
         .show(ui, |ui| super::profile_sketch::show(ui, th, cat, s, project));
     hint(ui, th, cat, "fe.solid.profile_help");

@@ -1715,8 +1715,7 @@ mod dropdown_tests {
                 egui::CentralPanel::default().show(c, |ui| {
                     hs.clear();
                     // measure the rows alone: a central panel's own rect is the whole screen
-                    let h = ui
-                        .vertical(|ui| {
+                    let h = crate::widgets::column(ui, |ui| {
                             dropdown_rows(ui, &th, 0, &["a", "b", "c"]);
                         })
                         .response

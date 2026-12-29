@@ -1,0 +1,13 @@
+size 1280x720
+onboard 0
+frames 8
+shot first_card.png
+onboard 1
+frames 8
+shot first_look.png
+onboard 3
+frames 8
+shot first_menu.png
+onboard 4
+frames 8
+shot first_summary.png

@@ -1097,7 +1097,7 @@ fn form(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, ctx: &egui::Context) {
                 });
             }
         });
-    egui::CollapsingHeader::new(
+    ddc_ui::widgets::Collapsing::new(
         egui::RichText::new(cat.t("ai.settings.advanced"))
             .font(th.font(FontRole::Label))
             .color(th.c("text.secondary")),
@@ -1754,7 +1754,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     kit::caption(ui, th, &cat.t("ai.consent.snapshots_hint"));
     pictures(ui, s, cx, acts);
     // the everyday choices stay in view, the fine tuning is one click away
-    egui::CollapsingHeader::new(
+    ddc_ui::widgets::Collapsing::new(
         egui::RichText::new(cat.t("ai.settings.advanced"))
             .font(th.font(FontRole::Label))
             .color(th.c("text.secondary")),

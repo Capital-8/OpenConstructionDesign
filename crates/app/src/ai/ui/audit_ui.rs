@@ -354,8 +354,7 @@ fn row(
                 ui.add_space(space::SM);
             }
             ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
-                let text = ui
-                    .vertical(|ui| {
+                let text = crate::ui_kit::column(ui, |ui| {
                         let who = match logic::audit_source(&e.actor) {
                             logic::Source::Person => cat.t("ai.audit.src.person"),
                             logic::Source::Agent(n) => {

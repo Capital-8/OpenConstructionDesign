@@ -469,7 +469,7 @@ pub fn strip(ui: &mut Ui, cx: &Cx<'_>, d: &PlanDelta, acts: &mut Vec<Action>) {
         .on_hover_text(d.tip(cat));
     });
     if !d.removed.is_empty() {
-        egui::CollapsingHeader::new(
+        ddc_ui::widgets::Collapsing::new(
             RichText::new(cat.tf(
                 "ai.redraft.removed_list",
                 &[("n", &d.removed.len().to_string())],
