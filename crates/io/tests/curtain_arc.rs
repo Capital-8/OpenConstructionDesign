@@ -48,6 +48,7 @@ fn ifc_gives_the_arc_back() {
     assert_eq!(p.panels.len(), q.panels.len());
     assert!((p.quantities().glass_area - q.quantities().glass_area).abs() < 1e-6);
     let sizes = |l: &ddc_model::CurtainLayout| l.layout.bars.iter().map(|b| (b.section.width(), b.length())).collect::<Vec<_>>();
+    assert_eq!(sizes(&p).len(), sizes(&q).len());
     for (a, b) in sizes(&p).iter().zip(sizes(&q)) {
         assert!((a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6, "{a:?} {b:?}");
     }
@@ -100,4 +101,38 @@ fn ifc_panels_of_an_arc_end_like_the_models() {
         assert!(found, "cell {} {}: {w} {d}", c.i, c.j);
     }
     assert!(l.layout.cells.iter().any(|c| c.skew != [0.0; 2]));
+}
+
+/// An upright mullion drawn as a plain outline is not a leaning transom: its height is no width.
+#[test]
+fn a_mullion_with_a_plain_outline_is_not_read_as_a_transom() {
+    let (m, _) = arc();
+    let (t, _) = export_ifc_with_warnings(&m).unwrap();
+    let (mut n, mut out) = (0, String::new());
+    for line in t.lines() {
+        match line.split_once("=IFCRECTANGLEPROFILEDEF(") {
+            Some((id, args)) if args.ends_with(",0.05,0.1);") => {
+                n += 1;
+                out += &format!("{id}=IFCARBITRARYCLOSEDPROFILEDEF(.AREA.,$,#990000);\n");
+            }
+            _ if line == "ENDSEC;" && n > 0 => {
+                for (i, p) in ["-0.025,-0.05", "0.025,-0.05", "0.025,0.05", "-0.025,0.05"].iter().enumerate() {
+                    out += &format!("#99000{}=IFCCARTESIANPOINT(({p}));\n", i + 1);
+                }
+                out += "#990000=IFCPOLYLINE((#990001,#990002,#990003,#990004,#990001));\nENDSEC;\n";
+                n = 0;
+            }
+            _ => {
+                out += line;
+                out.push('\n');
+            }
+        }
+    }
+    assert!(out.contains("#990000=IFCPOLYLINE"), "no mullion profile found");
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, out.as_bytes()).unwrap();
+    for id in back.curtain_walls().unwrap() {
+        let l = back.curtain_layout(id).unwrap();
+        assert!(l.layout.bars.iter().all(|b| b.section.width() < 0.1), "a mullion as wide as it is high");
+    }
 }
