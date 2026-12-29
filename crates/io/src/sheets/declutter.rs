@@ -80,6 +80,35 @@ pub(super) fn tag_words(tag: &Tag, unit: &str, sep: &str, finish: bool, th: f64,
     (full, 0)
 }
 
+/// Whether the pieces `a` and `b` cross or touch.
+pub(super) fn meet(a: &Seg, b: &Seg) -> bool {
+    let side = |p: [f64; 2], q: [f64; 2], r: [f64; 2]| (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+    side(a.0, a.1, b.0) * side(a.0, a.1, b.1) <= 0.0 && side(b.0, b.1, a.0) * side(b.0, b.1, a.1) <= 0.0 && side(a.0, a.1, b.0) != side(a.0, a.1, b.1)
+}
+
+/// Where the door or window tag of half size `h`, set at `c` for the opening at `at`, stands: there,
+/// unless a size line or a stair runs under it; then the first place about its opening that is free
+/// of those, of the cut `walls` and of the `taken` boxes, and `c` when there is none.
+pub(super) fn tag_place(c: [f64; 2], at: [f64; 2], h: [f64; 2], under: &[Seg], walls: &[Seg], taken: &[Box4]) -> [f64; 2] {
+    let boxed = |p: [f64; 2]| [p[0] - h[0], p[1] - h[1], p[0] + h[0], p[1] + h[1]];
+    if !under.iter().any(|s| crosses(s, boxed(c))) {
+        return c;
+    }
+    let free = |p: &[f64; 2]| {
+        let b = boxed(*p);
+        !under.iter().chain(walls).any(|s| crosses(s, b)) && !taken.iter().any(|t| t[2].min(b[2]) > t[0].max(b[0]) && t[3].min(b[3]) > t[1].max(b[1]))
+    };
+    let d = [c[0] - at[0], c[1] - at[1]];
+    let r = d[0].hypot(d[1]).max(h[0].max(h[1]));
+    let about = [0.0, 3.0, 6.0].into_iter().flat_map(|more| {
+        (0..8).map(move |k| {
+            let (sn, cs) = (f64::from(k) * std::f64::consts::FRAC_PI_4).sin_cos();
+            [at[0] + (r + more) * cs, at[1] + (r + more) * sn]
+        })
+    });
+    std::iter::once([at[0] - d[0], at[1] - d[1]]).chain(about).find(free).unwrap_or(c)
+}
+
 /// Body edges a view shows beyond its cut, on paper; a text stands beside them where it can.
 pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, tf: &dyn Fn((f64, f64)) -> [f64; 2]) -> Vec<Seg> {
     prims
@@ -317,11 +346,14 @@ pub(super) fn break_dashes(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, fr
 
 fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own: bool, stops: &dyn Fn(usize, bool) -> bool) {
     let mut boxes: Vec<Halo> = vec![];
+    // the box of a note, at which only an axis line stops
+    let mut noted: Vec<bool> = vec![];
     let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     let cell = |v: f64| (v / CELL).floor() as i64;
     let texts = if own { marks.len() } else { from };
     for (_, m) in marks[..texts].iter().filter(|(v, _)| *v == Some(vp)) {
-        if let Some(b) = halo(m, !own) {
+        if let Some(b) = halo(m, true) {
+            noted.push(matches!(m, Mark::Text { layer, .. } if *layer == NOTES));
             for i in cell(b.near[0])..=cell(b.near[2]) {
                 for j in cell(b.near[1])..=cell(b.near[3]) {
                     cells.entry((i, j)).or_default().push(boxes.len());
@@ -365,6 +397,7 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
             on.sort_unstable();
             on.dedup();
             on.into_iter()
+                .filter(|k| !own || !noted[*k] || layer == GRID)
                 .map(|k| boxes[k])
                 .filter(|b| b.near[0] <= hi[0] && lo[0] <= b.near[2] && b.near[1] <= hi[1] && lo[1] <= b.near[3])
                 .collect()
@@ -635,6 +668,25 @@ mod tests {
         assert!((got[0][1][0] - (10.0 - HALO)).abs() < 1e-9 && (got[1][0][0] - (10.0 + w + HALO)).abs() < 1e-9, "{got:?}");
         // the outline of a cut wall is never broken
         assert_eq!(lines(&m, super::super::CUT), [vec![[0.0, 1.0], [40.0, 1.0]]]);
+    }
+
+    #[test]
+    fn an_axis_stops_at_a_note_and_a_body_line_does_not() {
+        let mut m = vec![text(10.0, 0.0, 0.0, "17 risers 176, going 277", NOTES)];
+        m.push(line([20.0, -20.0], [20.0, 20.0], GRID));
+        m.push(line([22.0, -20.0], [22.0, 20.0], PROJ));
+        break_lines(&mut m, 0, 0);
+        assert_eq!(lines(&m, GRID).len(), 2);
+        assert_eq!(lines(&m, PROJ).len(), 1);
+    }
+
+    #[test]
+    fn a_tag_leaves_a_size_line_for_the_other_side_of_its_opening() {
+        let chain: Seg = ([0.0, 20.0], [100.0, 20.0]);
+        let wall: Seg = ([0.0, 1.0], [30.0, 1.0]);
+        let got = tag_place([50.0, 20.0], [50.0, 0.0], [5.0, 3.0], &[chain], &[wall], &[]);
+        assert_eq!(got, [50.0, -20.0]);
+        assert_eq!(tag_place([50.0, 30.0], [50.0, 0.0], [5.0, 3.0], &[chain], &[wall], &[]), [50.0, 30.0]);
     }
 
     #[test]

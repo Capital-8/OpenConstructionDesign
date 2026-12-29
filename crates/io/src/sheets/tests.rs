@@ -1189,3 +1189,53 @@ fn a_thin_wall_is_cut_heavier_than_an_edge_at_every_scale() {
         }
     }
 }
+
+fn plan_at(view: &PlanView, scale: f64) -> SheetDrawing {
+    compose(&SheetSpec {
+        paper: "A3".into(),
+        landscape: true,
+        standard: "gost".into(),
+        pens: None,
+        fields: gost_fields(),
+        viewports: vec![Viewport { view, scale, rect: None, title: String::new() }],
+        units: LengthUnits::Metric,
+        area_unit: None,
+        logo: None,
+        words: None,
+    })
+    .unwrap()
+}
+
+/// At a site scale a plan has no inner sizes and a room is told by its number alone.
+#[test]
+fn a_plan_at_a_site_scale_keeps_its_words_short() {
+    let (mut v, _) = plan_model();
+    v.prims.push(ViewPrim::Dim { side: ddc_model::Side::North, chain: ddc_model::INNER_CHAIN, a: (0.5, 0.2), b: (5.5, 0.2), value: 5.0 });
+    let said = |s: &SheetDrawing, what: &str| s.marks.iter().any(|(v, m)| v.is_some() && matches!(m, Mark::Text { s, .. } if s == what));
+    let near = plan_at(&v, 100.0);
+    assert!(said(&near, "5000") && said(&near, ru("office_word")));
+    let far = plan_at(&v, 500.0);
+    assert!(!said(&far, "5000") && !said(&far, ru("office_word")) && said(&far, "101"));
+}
+
+/// A room name over a stair moves to the free floor.
+#[test]
+fn a_room_name_of_a_plan_stands_off_the_stair() {
+    let (mut v, _) = plan_model();
+    for i in 0..6 {
+        let x = 2.6 + 0.16 * f64::from(i);
+        v.prims.push(ViewPrim::Edge { table: "stair", element: 1, class: LineClass::Projection, a: (x, 0.8), b: (x, 3.2) });
+    }
+    let s = plan_at(&v, 50.0);
+    let at = s
+        .marks
+        .iter()
+        .find_map(|(_, m)| match m {
+            Mark::Text { pos, s, .. } if s == "101" => Some(*pos),
+            _ => None,
+        })
+        .unwrap();
+    let (sc, mc, k) = s.transforms[0];
+    let x = mc[0] + (at[0] - sc[0]) * k;
+    assert!(!(2.6..=3.4).contains(&x), "{x}");
+}
