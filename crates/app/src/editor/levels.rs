@@ -144,6 +144,15 @@ fn numbered(name: &str) -> Option<(&str, &str, &str)> {
     (head > 0 && own).then_some(("", n, rest))
 }
 
+/// The levels a storey height of level `id` moves, lowest first: all that stand above it now,
+/// also when its new elevation passes some of them.
+pub fn moved_by_storey(ls: &[(i64, String, f64)], id: i64) -> Vec<(i64, String, f64)> {
+    let Some(at) = ls.iter().find(|l| l.0 == id).map(|l| l.2) else { return vec![] };
+    let mut above: Vec<_> = ls.iter().filter(|l| l.0 != id && l.2 > at + 0.001).cloned().collect();
+    above.sort_by(|a, b| a.2.total_cmp(&b.2));
+    above
+}
+
 /// Name of a new level at elevation `z` among `ls`: continues the numbering of the nearest level
 /// below; below all levels it is a "Basement N" name, and the first level above a basement does
 /// not go on with the basement's numbers. Taken names are skipped.
@@ -446,11 +455,8 @@ impl Editor {
         if name.is_empty() || !elevation.is_finite() || !height.is_finite() {
             return Err(crate::tr("level.need_name", &[]));
         }
-        let all = self.levels();
-        // levels below the old elevation stay, also when this one is lowered past them
-        let floor = all.iter().find(|l| l.0 == id).map_or(elevation, |l| l.2.max(elevation)) + 0.001;
-        let mut above: Vec<(i64, String, f64)> = all.into_iter().filter(|l| l.0 != id && l.2 > floor).collect();
-        let Some(next) = above.iter().map(|l| l.2).reduce(f64::min) else {
+        let mut above = moved_by_storey(&self.levels(), id);
+        let Some(next) = above.first().map(|l| l.2) else {
             return self.try_edit_level(id, &name, elevation);
         };
         let rise = elevation + height - next;

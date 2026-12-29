@@ -944,9 +944,8 @@ fn a_changed_door_leaf_keeps_its_door_and_wall() {
     let id = rec.id;
     let wall: i64 = ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap();
     let comp = ed.model.opening_component(id).unwrap().unwrap();
-    let mut spec = ed.model.component(comp).unwrap();
-    spec.values.push(("LeafT".into(), ddc_geom::component::Value::Num(0.06)));
-    ed.model.update_component(comp, &spec).unwrap();
+    // a value on the element itself, as files from before the type rule hold it
+    ed.model.sql().execute("UPDATE comp SET vals='LeafT=60mm' WHERE id=?1", [comp]).unwrap();
     assert_eq!(row_hash(&ed.model, "opening", id).unwrap(), Some(rec.row), "only the leaf changed");
     let wall_rel = *prev.iter().find(|(_, r)| r.table == "wall" && r.id == wall).unwrap().0;
     let without = |rel: u32| -> BTreeSet<u32> { prev.keys().copied().filter(|r| *r != rel).collect() };
@@ -1213,9 +1212,8 @@ fn a_door_with_a_changed_leaf_goes_to_no_other_door_of_a_re_laid_wall() {
     }
     ed.model.migrate_openings_to_components().unwrap();
     let comp = ed.model.opening_component(door).unwrap().unwrap();
-    let mut spec = ed.model.component(comp).unwrap();
-    spec.values.push(("LeafT".into(), ddc_geom::component::Value::Num(0.06)));
-    ed.model.update_component(comp, &spec).unwrap();
+    // a value on the element itself, as files from before the type rule hold it
+    ed.model.sql().execute("UPDATE comp SET vals='LeafT=60mm' WHERE id=?1", [comp]).unwrap();
     assert_eq!(row_hash(&ed.model, "opening", door).unwrap(), Some(recs[&d].row), "only the leaf changed");
     let plan = |wall_rel: u32, wall_key: &str, door_rel: u32, door_key: &str, y: f64| {
         let points = vec![(0.0, y), (6.0, y)];

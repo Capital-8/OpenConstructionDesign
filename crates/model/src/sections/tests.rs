@@ -178,8 +178,8 @@ fn section_through_door_exact_cuts() {
     let cuts = cuts(&v);
     assert_eq!(cuts.len(), 11, "{cuts:?}");
     let total: f64 = cuts.iter().map(|c| c.2).sum();
-    // underside of the roof slab: 3 + 0.25 y, so the north wall (y = 4) is 4 m high, the south one 3 m:
-    // 0.2 (3 - 2.1) + 0.2 * 4 + frame 0.005 + leaf 0.082 + slabs 2 * 0.8 + glass 0.07125 + bars 0.015
+    // underside of the roof slab 3 + 0.25 y, at the middle of the walls (y = 0.1 and 3.9): 3.025 and 3.975
+    // 0.2 (3.025 - 2.1) + 0.2 * 3.975 + frame 0.005 + leaf 0.082 + slabs 2 * 0.8 + glass 0.07125 + bars 0.015
     assert!((total - 2.75325).abs() < 1e-9, "{total}");
     let find = |el: i64, mat: &str| -> Vec<(f64, [f64; 4])> {
         cuts.iter()
@@ -191,12 +191,12 @@ fn section_through_door_exact_cuts() {
     let s = find(south, "Brick");
     assert_eq!(s.len(), 1);
     assert!(
-        (s[0].0 - 0.18).abs() < 1e-12 && near(s[0].1, [1.0, 2.1, 1.2, 3.0]),
+        (s[0].0 - 0.185).abs() < 1e-9 && near(s[0].1, [1.0, 2.1, 1.2, 3.025]),
         "{s:?}"
     );
     let n = find(north, "Brick");
     assert!(
-        (n[0].0 - 0.8).abs() < 1e-12 && near(n[0].1, [4.8, 0.0, 5.0, 4.0]),
+        (n[0].0 - 0.795).abs() < 1e-9 && near(n[0].1, [4.8, 0.0, 5.0, 3.975]),
         "{n:?}"
     );
     let head = find(door, "Frame");
@@ -311,9 +311,9 @@ fn compass_elevations_count_and_visibility() {
             "curtain wall is behind solid walls"
         );
     }
-    // South: outline of the south wall with a 22.2 m door cutout; the door is visible, the window is not.
+    // South: outline of the south wall with a door cutout, 3.025 m high: 22.2 + 2 * 0.025 m; the door is visible, the window is not.
     assert!(
-        (edges_of(&s, "wall", south) - 22.2).abs() < 1e-9,
+        (edges_of(&s, "wall", south) - 22.25).abs() < 1e-9,
         "{}",
         edges_of(&s, "wall", south)
     );

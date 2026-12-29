@@ -92,7 +92,7 @@ fn one_right_click_on_a_tag_opens_exactly_one_menu() {
     assert!(w.a.quick.menu.is_none(), "the general menu opened beside the annotation menu");
 }
 
-/// The menu of a selected tag without a mouse: Shift+F10 opens it, Enter runs its first row.
+/// The menu of a selected tag without a mouse: Shift+F10 opens it, Down and Enter run its second row.
 #[test]
 fn the_menu_of_a_tag_works_from_the_keyboard() {
     let mut w = Win::new();
@@ -110,9 +110,11 @@ fn the_menu_of_a_tag_works_from_the_keyboard() {
     for _ in 0..3 {
         w.frame(vec![]);
     }
-    w.key(Key::Enter, true);
-    w.key(Key::Enter, false);
+    for k in [Key::ArrowDown, Key::Enter] {
+        w.key(k, true);
+        w.key(k, false);
+    }
     assert!(!w.a.plan.ann_menu_open());
-    assert!(!now(&w.a.ed, tag).hand, "the first row puts the tag back to its automatic place");
+    assert!(!now(&w.a.ed, tag).hand, "the row after the tag types puts the tag back to its automatic place");
     assert_eq!(w.a.plan.tag_sel.ids, vec![tag]);
 }
