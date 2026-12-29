@@ -16,3 +16,6 @@ wait 3
 set-pdf house_b-{lang}.pdf
 set-dxf house_b-{lang}
 save house-{lang}.ddc
+
+frames 4
+shot done.png

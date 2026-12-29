@@ -437,17 +437,26 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], thick: &dset_draf
     }
     out.extend(break_lines(prims, c, k));
     let name = |s: &String| Name { half: (half(s), step / 2.0) };
+    // walls that end above the free ground have their names under them: there the right-hand
+    // wall takes the upper name, so no leader runs through a name or across another
+    let mut walls: Vec<([f64; 4], String, i64)> = walls.into_values().collect();
+    if walls.iter().all(|w| w.0[1] > c[1] + (c[3] - c[1]) / 4.0) {
+        walls.reverse();
+    }
     // walls: straight across to the layer where it can be; the lower a floor layer, the further
     // its leader reaches, so no two leaders cross
-    let (texts, names): (Vec<String>, Vec<Name>) = walls.values().map(|(b, m, e)| wall_text(b, m, *e)).map(|s| (s.clone(), name(&s))).unzip();
-    let boxes: Vec<[f64; 4]> = walls.values().map(|w| w.0).collect();
-    let stuff: Vec<String> = walls.values().map(|w| w.1.clone()).collect();
+    let (texts, names): (Vec<String>, Vec<Name>) = walls.iter().map(|(b, m, e)| wall_text(b, m, *e)).map(|s| (s.clone(), name(&s))).unzip();
+    let boxes: Vec<[f64; 4]> = walls.iter().map(|w| w.0).collect();
+    let stuff: Vec<String> = walls.iter().map(|w| w.1.clone()).collect();
     let ways = room.columns(&names, &[col], |i, at, _| {
         let b = boxes[i];
         let x = (b[0] + b[2]) / 2.0;
         let y = (at[3] - step * (i as f64 + 0.5)).clamp(b[1].max(c[1]).min(b[3]), b[3]);
-        // where a sloped roof takes the layer's head, a little lower
-        (0..60).map(|n| (x, y - n as f64 * step / 4.0)).find(|p| own(*p, "wall", &stuff[i])).or(Some((x, y)))
+        // the leader ends inside the layer, not on its corner; where a floor or a sloped roof
+        // takes that place, lower or higher
+        let d = (2.0 * k).min((b[2] - b[0]) / 3.0);
+        let inside = |p: P| [(0.0, 0.0), (-d, 0.0), (d, 0.0), (0.0, -d), (0.0, d)].iter().all(|o| own((p.0 + o.0, p.1 + o.1), "wall", &stuff[i]));
+        (0..60).flat_map(|n| [-1.0, 1.0].map(|way| (x, y + way * n as f64 * step / 4.0))).find(|p| inside(*p)).or(Some((x, y)))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -1134,4 +1143,41 @@ pub(super) fn has_structure(m: &Model, level: i64) -> Result<(bool, bool), Sheet
 pub(super) fn material_name(s: &str) -> String {
     let mut c = s.trim().chars();
     c.next().map_or_else(String::new, |f| f.to_uppercase().chain(c).collect())
+}
+
+#[cfg(test)]
+mod leader_tests {
+    use super::*;
+
+    /// A leader ends inside the layer it names, and the walls standing on a floor give the upper
+    /// name to the one nearest the names.
+    #[test]
+    fn a_leader_of_a_detail_ends_inside_its_layer() {
+        let cut = |table: &'static str, element: i64, material: &str, b: [f64; 4]| ViewPrim::SectionCut {
+            table,
+            element,
+            material: material.into(),
+            rings: vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])],
+            holes: vec![],
+        };
+        let (left, right, floor) = ([0.0, 0.0, 0.1, 0.6], [0.3, 0.0, 0.4, 0.6], [0.05, -0.2, 0.9, 0.0]);
+        let prims = [cut("wall", 1, "brick", left), cut("wall", 2, "gypsum", right), cut("slab", 3, "concrete", floor)];
+        let c = [-0.3, -0.6, 1.1, 0.6];
+        let notes = detail_notes(&prims, &[], &dset_draft::Thick::default(), &[], c, LengthUnits::Metric, 5.0, &|k| k.to_string());
+        let mut got: Vec<(P, P)> = notes
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Tag { tag } => Some((tag.anchor, tag.head)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(got.len(), 3, "{got:?}");
+        for (a, _) in &got {
+            let well_inside = [left, right, floor].iter().any(|b| a.0 > b[0] + 0.005 && a.0 < b[2] - 0.005 && a.1 > b[1] + 0.005 && a.1 < b[3] - 0.005);
+            assert!(well_inside, "{got:?}");
+        }
+        got.retain(|(a, _)| a.1 > 0.0);
+        got.sort_by(|p, q| p.0 .0.total_cmp(&q.0 .0));
+        assert!(got.len() == 2 && got[1].1 .1 > got[0].1 .1, "{got:?}");
+    }
 }

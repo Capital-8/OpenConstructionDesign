@@ -188,6 +188,10 @@ pub const LAYERS: [&str; 15] = [
 const FRAME: usize = 0;
 const STAMP: usize = 1;
 const CUT: usize = 2;
+/// Up to this scale a plan names its doors and windows, sizes its rooms and words them in full.
+const TAGGED_TO: f64 = 200.0;
+/// How far about its room point a room name of a plan may move off a stair, mm across.
+const ROOM_REACH: f64 = 60.0;
 /// CAD colour index of hatching: grey, as [`draw_std::HATCH_GREY`] prints.
 const HATCH_ACI: i32 = 8;
 /// Layer index of section hatching.
@@ -1197,11 +1201,36 @@ pub fn compose_stamped(
         let mut blocks: Vec<[f64; 4]> = vec![];
         let quiet = |p: &ViewPrim| style.is_some_and(|s| s.is_quiet(p));
         let soft = declutter::seen_edges(prims, &quiet, &tf);
+        // at a site scale the doors, windows and rooms are too small for their sizes and words
+        let small = vp.scale > TAGGED_TO;
+        let stairs: Vec<declutter::Seg> = prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Edge { table: "stair", a, b, .. } => Some((tf(*a), tf(*b))),
+                _ => None,
+            })
+            .collect();
+        // what a size figure keeps off where it can: door swings, frames of openings, stairs
+        let faint: Vec<declutter::Seg> = prims
+            .iter()
+            .flat_map(|p| match p {
+                ViewPrim::DoorSwing { center, radius, a0, a1, .. } => {
+                    arc_pts(tf(*center), paper_mm(*radius, vp.scale), *a0, *a1).windows(2).map(|w| (w[0], w[1])).collect::<Vec<_>>()
+                }
+                ViewPrim::WindowLine { a, b, .. } | ViewPrim::CurtainLine { a, b, .. } => vec![(tf(*a), tf(*b))],
+                _ => vec![],
+            })
+            .chain(stairs.iter().copied())
+            .collect();
         // the background of a building drawing goes first, so the building covers it
         let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
         let behind = back.clone().count();
         let mut front = first;
-        for (nth, (at, p)) in back.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p))).enumerate() {
+        // tags come last: they stand where the size lines have left room
+        let tagged = |p: &ViewPrim| matches!(p, ViewPrim::Tag { .. });
+        let ahead = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && !tagged(p));
+        let labels = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && tagged(p));
+        for (nth, (at, p)) in back.chain(ahead).chain(labels).enumerate() {
             dset::go_on()?;
             let first_mark = pen.out.len();
             if nth == behind {
@@ -1287,12 +1316,18 @@ pub fn compose_stamped(
                         // the fewest cut lines under it, then the fewest seen ones; the number alone
                         // only where nothing longer is clear of the cut
                         let mut best: Option<((usize, usize), annot::Pending)> = None;
+                        let mut named = false;
                         for (form, words) in short.into_iter().enumerate() {
                             let mut tag = annot::room_tag(tf(*pos), words, wt.tag, TAGS);
                             let r = tag.rect();
                             if r[2] - r[0] > room[0] || r[3] - r[1] > room[1] {
                                 continue;
                             }
+                            // a room too narrow for its name has no lone number in the gap
+                            if form == 3 && !named && !name.is_empty() {
+                                break;
+                            }
+                            named = true;
                             let d = declutter::shift_in(r, tf(*pos), room, &soft, &walls);
                             // a search stopped halfway has no place for the name
                             dset::go_on()?;
@@ -1312,7 +1347,24 @@ pub fn compose_stamped(
                         pending.extend(best.map(|b| b.1));
                         continue;
                     }
-                    pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
+                    if small {
+                        lines = vec![if number.is_empty() { name.as_str() } else { number.as_str() }];
+                    }
+                    let at = tf(*pos);
+                    let mut tag = annot::room_tag(at, &lines, wt.tag, TAGS);
+                    let r = tag.rect();
+                    if stairs.iter().any(|s| declutter::crosses(s, r)) {
+                        let d = declutter::shift_in(r, at, [ROOM_REACH; 2], &stairs, &walls);
+                        dset::go_on()?;
+                        // never through a wall into the next room
+                        let way = (at, [at[0] + d[0], at[1] + d[1]]);
+                        if !walls.iter().any(|w| declutter::meet(w, &way)) {
+                            for (q, _) in &mut tag.lines {
+                                *q = [q[0] + d[0], q[1] + d[1]];
+                            }
+                        }
+                    }
+                    pending.push(tag);
                 }
                 ViewPrim::Annot { tier, geom, style, .. } => {
                     pending.extend(actx.draw(&mut pen, &tf, *tier, geom, style.as_deref()));
@@ -1327,16 +1379,44 @@ pub fn compose_stamped(
                     let mid = [(pa[0] + pb[0]) / 2.0, (pa[1] + pb[1]) / 2.0];
                     pen.text([mid[0] - text_w(&s, th) / 2.0, mid[1] + num(&dim, "text_gap")], th, 0.0, &s, DIMS);
                 }
+                ViewPrim::Tag { tag } if small && !tag.hand && matches!(tag.cat, TagCat::Door | TagCat::Window) => {}
                 ViewPrim::Tag { tag } => {
                     let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
                     let th = tag_th(tag, wt.tag);
-                    let (c, at) = (tf(tag.head), tf(tag.anchor));
-                    let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
+                    let (mut c, at) = (tf(tag.head), tf(tag.anchor));
+                    let (mut lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
+                    if small && tag.cat == TagCat::Room {
+                        lines.truncate(1);
+                    }
                     let (hw, hh) = tag_half(tag.cat, &lines, th);
                     // a turned tag (along its element, upright): frame and text turn about the head
                     let (sn, cs) = tag.angle.sin_cos();
-                    let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
                     let (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
+                    if !tag.hand && tag.elbow.is_none() && matches!(tag.cat, TagCat::Door | TagCat::Window) {
+                        let under: Vec<declutter::Seg> = pen.out[first..]
+                            .iter()
+                            .filter_map(|(_, m)| match m {
+                                Mark::Line { pts, layer: DIMS, .. } => Some(pts.windows(2).map(|w| (w[0], w[1]))),
+                                _ => None,
+                            })
+                            .flatten()
+                            .chain(stairs.iter().copied())
+                            .collect();
+                        let taken: Vec<[f64; 4]> = blocks.iter().copied().chain(chain_texts.iter().map(|t| t.rect())).collect();
+                        // the wider frame of a window tag
+                        c = declutter::tag_place(c, at, [bx + hh * 0.6, by], &under, &walls, &taken);
+                    }
+                    // a room name moves off a stair onto the free floor of its room
+                    let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
+                    if !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room && stairs.iter().any(|s| declutter::crosses(s, r)) {
+                        let d = declutter::shift_in(r, c, [ROOM_REACH; 2], &stairs, &walls);
+                        dset::go_on()?;
+                        let way = (c, [c[0] + d[0], c[1] + d[1]]);
+                        if !walls.iter().any(|w| declutter::meet(w, &way)) {
+                            c = way.1;
+                        }
+                    }
+                    let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
                     blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);
                     if dset_content::is_note(tag) {
                         // a note of a detail: words in line, a leader and a dot on what they name
@@ -1744,7 +1824,8 @@ pub fn compose_stamped(
         mask::order(&mut pen.out[first..], prims);
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
-        actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
+        let inner = if small { vec![] } else { annot::said_once(inner) };
+        actx.flush_inner(&mut pen, inner, &walls, &faint, &blocks);
         ddc_model::perf::timed("sheet.gaps", || declutter::break_lines(pen.out, k, first));
         if !vp.title.is_empty() {
             let s = format!("{}  {}", vp.title, scale_text(vp.scale, spec.units));
