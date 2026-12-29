@@ -11,7 +11,7 @@ use egui::{Event, Key, Modifiers};
 
 impl Rig {
     fn px(&self, x: f64, y: f64) -> egui::Pos2 {
-        self.a.plan.screen_of(v2(x, y)).expect("the point is on the plan")
+        self.a.plan.screen_of(v2(x, y)).expect("the plan was drawn")
     }
 
     fn tap(&mut self, x: f64, y: f64) {
@@ -86,6 +86,8 @@ fn scene() -> (Rig, i64, i64, i64) {
     let spec = OpeningSpec { along: 3.0, width: 1.0, sill: 0.9, height: 1.2, kind: "window".into() };
     let win = r.a.ed.model.add_opening(low, &spec).unwrap();
     r.a.ed.reload().unwrap();
+    // the whole drawing clear of the bars along the edges
+    r.a.plan.fit(&r.a.ed);
     r.settle(3);
     (r, low, right, win)
 }
@@ -403,7 +405,7 @@ fn a_pinned_wall_stays_under_every_tool_and_key() {
 
 #[test]
 fn a_group_moves_as_one_and_a_second_place_gets_its_window() {
-    let (mut r, low, right, _) = scene();
+    let (mut r, low, right, win) = scene();
     r.select(&[low, right]);
     let items = [("wall", low), ("wall", right)];
     let (group, _) = r.a.ed.model.group_create("Corner", &items).unwrap();
@@ -415,9 +417,11 @@ fn a_group_moves_as_one_and_a_second_place_gets_its_window() {
     assert_eq!((r.a.ed.walls.len(), r.a.ed.openings.len()), (4, 2));
 
     // one member picked, the whole group taken
+    r.a.ed.selection.clear();
     r.tap(-2.0, -2.0);
     assert!(r.a.run("mod.group_select"));
-    assert_eq!(r.a.ed.selection.len(), 2, "{:?}", r.a.ed.selection);
+    let all = [low, right].iter().all(|id| r.a.ed.selection.contains(&Sel::Wall(*id)));
+    assert!(all, "{:?}", r.a.ed.selection);
     assert!(r.a.run("mod.move"));
     r.tap(-1.0, 0.0);
     r.write("500");
@@ -425,6 +429,7 @@ fn a_group_moves_as_one_and_a_second_place_gets_its_window() {
     r.escape(4);
     assert!(near(r.ends(low).0, v2(-3.0, -1.5)), "{:?}", r.ends(low));
     assert!(near(r.ends(right).1, v2(3.0, 2.5)), "{:?}", r.ends(right));
+    assert!(near(r.middle(win), v2(0.5, -1.5)), "the window went to {:?}", r.middle(win));
     r.key_m(Key::Z, Modifiers::COMMAND);
     assert!(near(r.ends(low).0, v2(-3.0, -2.0)) && near(r.ends(right).1, v2(3.0, 2.0)), "one undo");
 }
