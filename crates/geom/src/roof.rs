@@ -1122,6 +1122,7 @@ impl Footprint {
                 })
                 .collect();
         }
+        share_corners(&mut faces, eps * 100.0);
         let lines = classify(&faces, z0, eps * 100.0);
         Ok(Roof {
             faces,
@@ -1254,6 +1255,34 @@ pub(crate) fn plan(f: &RoofFace) -> Vec<V2> {
 fn gradient(f: &RoofFace) -> V2 {
     let n = newell(&f.pts);
     v2(-n.x / n.z, -n.y / n.z)
+}
+
+/// Gives faces that meet along a part of an edge the same corners there, so the two sides of a
+/// ridge or valley are one line and the body gets no wall inside.
+fn share_corners(faces: &mut [RoofFace], eps: f64) {
+    let all: Vec<V3> = faces.iter().flat_map(|f| f.pts.iter().copied()).collect();
+    for f in faces.iter_mut() {
+        let n = f.pts.len();
+        let mut out = Vec::with_capacity(n);
+        for i in 0..n {
+            let (a, b) = (f.pts[i], f.pts[(i + 1) % n]);
+            out.push(a);
+            let l = (b - a).len();
+            if l <= eps {
+                continue;
+            }
+            let d = (b - a) * (1.0 / l);
+            let mut on: Vec<(f64, V3)> = all
+                .iter()
+                .map(|&p| ((p - a).dot(d), p))
+                .filter(|&(s, p)| s > eps && s < l - eps && (p - a - d * s).len() <= eps)
+                .collect();
+            on.sort_by(|x, y| x.0.total_cmp(&y.0));
+            on.dedup_by(|x, y| (x.0 - y.0).abs() <= eps);
+            out.extend(on.into_iter().map(|x| x.1));
+        }
+        f.pts = out;
+    }
 }
 
 pub(crate) fn classify(faces: &[RoofFace], eave_z: f64, eps: f64) -> Vec<RoofLine> {
@@ -2030,6 +2059,35 @@ mod tests {
         near(h.eave_z, 2.5, "eave z");
         near(q.ridge, 4.0, "ridge");
         near(h.top_at(v2(5.0, 3.0)).unwrap(), 6.0, "ridge z");
+    }
+
+    /// The two slopes north of the main ridge meet in one point of it: the ridge is a ridge on its
+    /// whole length and the body has no wall below it.
+    #[test]
+    fn the_ridge_over_a_wing_is_whole() {
+        let ring = [(0.0, 0.0), (9.0, 0.0), (9.0, 4.6), (6.0, 4.6), (6.0, 7.6), (3.0, 7.6), (3.0, 4.6), (0.0, 4.6)]
+            .map(|p| v2(p.0, p.1))
+            .to_vec();
+        let r = Footprint { ring: ring.clone(), slopes: vec![Some(10.0); 8], base_z: 0.0, overhang: 0.0, mansard: None }
+            .build()
+            .unwrap();
+        let q = r.quantities();
+        near(q.ridge, (9.0 - 4.6) + 3.0, "ridge");
+        near(q.eave, 2.0 * (9.0 + 7.6), "eaves");
+        let m = r.mesh(0.2);
+        assert!(m.is_watertight());
+        for t in &m.triangles {
+            let p = t.map(|i| m.positions[i as usize]);
+            let n = (p[1] - p[0]).cross(p[2] - p[0]);
+            if n.z.abs() < 1e-9 * n.len() {
+                let c = (p[0] + p[1] + p[2]) * (1.0 / 3.0);
+                let on = (0..ring.len()).any(|i| {
+                    let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+                    ((b - a).cross(v2(c.x, c.y) - a) / (b - a).len()).abs() < 1e-6
+                });
+                assert!(on, "a wall inside the roof at {c:?}");
+            }
+        }
     }
 
     #[test]
