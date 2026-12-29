@@ -12,7 +12,7 @@
  "tool.disconnect": "Idiskonekta",
  "tool.route": "Awtomatikong ruta",
  "hint.conduit.first": "Conduit: unang punto ng ruta · Esc para kanselahin",
- "hint.conduit.next": "Conduit: susunod na punto · Enter o i-click ang network para tapusin · Esc para kanselahin",
+ "hint.conduit.next": "Conduit: susunod na punto · Enter o i-click ang network para tapusin · Esc — alisin ang huling point; kung wala nang point, kanselahin",
  "hint.terminal.place": "Air terminal: pumili ng lokasyon · Space para paikutin · Esc para lumabas",
  "hint.fixture.place": "Plumbing fixture: pumili ng lokasyon · Space para paikutin · Esc para lumabas",
  "hint.light.place": "Ilaw: pumili ng lokasyon · Esc para lumabas",

@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Ribavundament: klõpsa seinale (või esimesele punktile, kui Vali alus on väljas) · Esc — tühista",
  "hint.strip_footing.end": "Ribavundament: vali lõpp-punkt · Esc — tühista",
  "hint.raft.first": "Aluskeskmik: vali esimene ääriku punkt · Esc — tühista",
- "hint.raft.next": "Aluskeskmik: järgmine punkt · Enter — lõpeta · Esc — tühista",
+ "hint.raft.next": "Aluskeskmik: järgmine punkt · Enter — lõpeta · Esc — eemalda viimane punkt; punktideta — tühista",
  "hint.brace.first": "Diagonaal: vali algpunkt (haakub posti/talaga) · Esc — tühista",
  "hint.brace.end": "Diagonaal: vali lõpp-punkt · Esc — tühista",
  "hint.truss.first": "Kääbas: vali alumise vöö algus · Esc — tühista",

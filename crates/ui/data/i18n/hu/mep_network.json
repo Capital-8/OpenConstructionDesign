@@ -12,7 +12,7 @@
  "tool.disconnect": "Leválasztás",
  "tool.route": "Automatikus útvonal",
  "hint.conduit.first": "Védőcső: az útvonal első pontja · Esc a megszakításhoz",
- "hint.conduit.next": "Védőcső: következő pont · Enter vagy hálózatra kattintás a befejezéshez · Esc a megszakításhoz",
+ "hint.conduit.next": "Védőcső: következő pont · Enter vagy hálózatra kattintás a befejezéshez · Esc — az utolsó pont törlése, pontok nélkül — mégse",
  "hint.terminal.place": "Légterminál: válassza ki a helyet · Szóköz a forgatáshoz · Esc a kilépéshez",
  "hint.fixture.place": "Vízvezeték-berendezés: válassza ki a helyet · Szóköz a forgatáshoz · Esc a kilépéshez",
  "hint.light.place": "Lámpa: válassza ki a helyet · Esc a kilépéshez",

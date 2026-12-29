@@ -12,7 +12,7 @@
  "tool.disconnect": "فصل",
  "tool.route": "مسار تلقائي",
  "hint.conduit.first": "مجرى كهربائي: النقطة الأولى للمسار · Esc للإلغاء",
- "hint.conduit.next": "مجرى كهربائي: النقطة التالية · Enter أو النقر على شبكة للإنهاء · Esc للإلغاء",
+ "hint.conduit.next": "مجرى كهربائي: النقطة التالية · Enter أو النقر على شبكة للإنهاء · Esc — حذف آخر نقطة، وبلا نقاط — إلغاء",
  "hint.terminal.place": "مخرج هواء: اختر الموضع · Space للتدوير · Esc للخروج",
  "hint.fixture.place": "تركيبة صحية: اختر الموضع · Space للتدوير · Esc للخروج",
  "hint.light.place": "إضاءة: اختر الموضع · Esc للخروج",

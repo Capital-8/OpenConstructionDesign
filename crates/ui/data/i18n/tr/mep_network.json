@@ -12,7 +12,7 @@
  "tool.disconnect": "Bağlantıyı kes",
  "tool.route": "Otomatik rota",
  "hint.conduit.first": "Kablo borusu: rotanın ilk noktası · iptal için Esc",
- "hint.conduit.next": "Kablo borusu: sonraki nokta · bitirmek için Enter veya bir ağa tıklayın · iptal için Esc",
+ "hint.conduit.next": "Kablo borusu: sonraki nokta · bitirmek için Enter veya bir ağa tıklayın · Esc — son noktayı kaldır; nokta yoksa — iptal",
  "hint.terminal.place": "Hava terminali: konumu seçin · döndürmek için Boşluk · çıkmak için Esc",
  "hint.fixture.place": "Tesisat armatürü: konumu seçin · döndürmek için Boşluk · çıkmak için Esc",
  "hint.light.place": "Aydınlatma: konumu seçin · çıkmak için Esc",
