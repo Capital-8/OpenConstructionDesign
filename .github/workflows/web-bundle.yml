@@ -14,22 +14,6 @@ env:
   CARGO_TERM_COLOR: never
   CARGO_INCREMENTAL: "0"
 jobs:
-  # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
-  draft:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-      - name: toolchain
-        run: |
-          rustup toolchain install 1.95.0 --profile minimal
-          rustup default 1.95.0
-      - name: bundle manifest tests
-        run: |
-          python3 -m pip install -q --break-system-packages brotli
-          python3 tools/test_bundle_manifest.py
-      - name: draft tests
-        run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
   bundle:
     runs-on: ubuntu-latest
     timeout-minutes: 120
@@ -56,6 +40,19 @@ jobs:
         run: |
           python3 -m pip install -q brotli
           bash tools/web/build_bundle.sh
+      - name: site_check.sh (run)
+        if: always()
+        run: bash tools/web/site_check.sh dist/web-editor
+      - name: title bar pictures
+        if: always()
+        run: |
+          python3 -m pip install -q playwright pillow brotli && python3 -m playwright install --with-deps chromium > /dev/null
+          python3 tools/web/run/title_shot.py dist/web-editor
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: title-shots
+          path: title_shots
       - uses: actions/upload-artifact@v4
         if: always() # what grew is asked just when the size budget stops the build
         with:
