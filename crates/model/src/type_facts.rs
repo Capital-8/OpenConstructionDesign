@@ -41,7 +41,7 @@ const RSI: &str = "Thermal.InsideSurfaceResistance";
 const RSE: &str = "Thermal.OutsideSurfaceResistance";
 const R_UNIT: &str = "m2K/W";
 /// `[[material, function], ...]` of a floor type's layers, top first; an empty function is a guess.
-const SLAB_FNS: &str = "Layers.Functions";
+pub(crate) const SLAB_FNS: &str = "Layers.Functions";
 
 /// The typed values of a type; empty text and None mean "not entered".
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -270,6 +270,17 @@ impl Model {
         let v = functions_text(now.iter().zip(layers).map(|(n, l)| (n.material.as_str(), stated(l))))?;
         self.set_prop(Layered::Slab.table(), id, SLAB_FNS, Some((Value::Text(v), "")))
     }
+}
+
+/// The stored functions `text` with material `from` called `to`; None: it does not name `from`.
+pub(crate) fn functions_renamed(text: &str, from: &str, to: &str) -> Option<String> {
+    let mut v: Vec<(String, String)> = serde_json::from_str(text).ok()?;
+    let mut hit = false;
+    for l in v.iter_mut().filter(|l| l.0 == from) {
+        l.0 = to.to_string();
+        hit = true;
+    }
+    if hit { serde_json::to_string(&v).ok() } else { None }
 }
 
 fn functions_text<'a>(layers: impl Iterator<Item = (&'a str, Option<LayerFn>)>) -> Result<String, Error> {
