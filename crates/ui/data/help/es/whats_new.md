@@ -1,5 +1,18 @@
 # Novedades
 
+## 2.1.5
+- Cotas, etiquetas y notas: Estilos de cota y tipos de etiqueta con nombre. Las etiquetas pueden mostrar varios parámetros, y «Organizar etiquetas» separa las que se solapan.
+- Muros, puertas y ventanas: Profundidad de puertas y ventanas en el muro, un editor de tipos con sección y valor U, y «Cambiar anfitrión» para pasar un elemento a otro muro, forjado, falso techo o cubierta.
+- Niveles, vistas y planos: Niveles con sus planos de planta en un solo paso, vistas dependientes, recorte de anotaciones y su propio patrón de numeración de planos.
+- Tablas: El filtro, la agrupación o el orden por una columna oculta se mantienen ahora en los planos y en el archivo XLSX, y las opciones de diseño no elegidas quedan fuera. Los totales pueden diferir de los de 2.1.4.
+- IFC: Los huecos en muros, forjados, pilares y vigas se escriben en IFC, con cantidades netas.
+- Enlace con ERP: Una pestaña propia muestra los cambios antes de enviarlos.
+- Recuperación: Un proyecto dañado, vaciado o desaparecido ofrece sus versiones guardadas.
+- Cálculos: La torsión de tubos y secciones rectangulares se calcula de nuevo; las paredes gruesas ya no salen demasiado resistentes.
+- Normas alemanas: Ya no se incluyen las temperaturas exteriores de cálculo, los caudales de aire exterior ni la altura mínima de puerta. Introduzca sus propios valores.
+- Velocidad: Mover muchos muros, importar y abrir o guardar proyectos grandes es más rápido, y las exportaciones y comprobaciones largas se pueden cancelar.
+- Navegador e instalación: La versión web abre y guarda archivos en todas las ventanas, y hay un instalador para Windows.
+
 ## 2.1.4
 - Imagen 3D: La vista 3D se puede guardar como PNG con el ancho, el alto y la resolución fijados en las propiedades de la vista.
 - Modelos vinculados: Un clic en 3D elige un elemento de un modelo vinculado, solo para lectura; Ocultar y Aislar actúan sobre él.
