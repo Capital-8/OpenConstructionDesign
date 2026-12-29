@@ -3986,23 +3986,30 @@ mod tests {
                 let order: Vec<usize> = rl::shrink_order(ins).into_iter().filter(|i| *i < lay.groups.len()).collect();
                 for (at, &b) in order.iter().enumerate() {
                     let (rare, go) = (&ins[b], &lay.groups[b]);
-                    // the daily commands of all groups come first, and a lone button never folds
-                    if go.items.is_empty() || rare.items.len() < 2 || rare.items.iter().any(|it| it.daily.is_some()) {
+                    // the daily commands of all groups come first: only the others can give way
+                    let others = || go.items.iter().filter(|p| rare.items[p.item].daily.is_none());
+                    let Some(least) = others().map(|p| (true, rare.items[p.item].priority)).max() else { continue };
+                    // a lone button never folds
+                    if rare.items.len() < 2 {
                         continue;
                     }
-                    let folded = rl::group_at(rare, rl::Stage::Collapsed, &m).0;
+                    let large = others().any(|p| p.size == Size::Large);
+                    let folded = rl::mains_only(rare, rare.main_large(go.stage), &m);
                     for &a in &order[at + 1..] {
                         let (used, more) = (&ins[a], &lay.groups[a]);
                         if used.low_use || used.priority() == rare.priority() {
                             continue;
                         }
-                        let least = go.items.iter().map(|p| rare.items[p.item].priority).max();
-                        let waits = more.hidden(used.items.len()).into_iter().map(|i| used.items[i].priority).min();
+                        pairs += 1;
+                        let key = |i: usize| (used.items[i].daily.is_none(), used.items[i].priority);
+                        let waits = more.hidden(used.items.len()).into_iter().map(key).min();
+                        let shrunk = more.items.iter().any(|p| {
+                            p.size < Size::Large && rl::effective(&used.items[p.item], rl::Stage::Full) == Size::Large
+                        });
                         // by use over all groups: a rare command of the more used group may wait
-                        if waits.is_none_or(|p| Some(p) >= least) {
+                        if !waits.map_or(large && shrunk, |k| k < least) {
                             continue;
                         }
-                        pairs += 1;
                         let need = rl::next_form(used, more, rl::Stage::Full, &m) - more.w;
                         // a window dragged by points keeps an arrangement up to 8 points longer
                         if need + 16.0 <= free + go.w - folded {
