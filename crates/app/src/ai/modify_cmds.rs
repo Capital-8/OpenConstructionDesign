@@ -1051,14 +1051,6 @@ fn carried_by_stairs(c: &mut Core, a: &J, by: (f64, f64, f64)) -> Vec<String> {
     out
 }
 
-/// The JSON answer `text` with one more field of any JSON value at its end.
-fn with_json(text: &str, key: &str, value: &J) -> String {
-    match text.trim_end().strip_suffix('}') {
-        Some(head) => format!("{head},\"{key}\":{value}}}"),
-        None => text.to_string(),
-    }
-}
-
 pub fn copy_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let list = a["offsets"].as_array().ok_or_else(|| bad("offsets", "needs [[dx, dy], ...]"))?;
     if list.len() > max_copies() {
