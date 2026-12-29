@@ -361,6 +361,3 @@ fn house(size: (f32, f32)) {
 fn hand_house_1920() {
     house((1920.0, 1080.0));
 }
-
-/// A level placed in a section takes a typed elevation exactly; the letters of its unit start no
-/// command; a refused text stays.
