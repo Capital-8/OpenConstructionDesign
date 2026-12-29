@@ -7,5 +7,6 @@
   "other": "# more tasks are running"
  },
  "sb.tasks.stop": "रद्द करें: {name}",
+ "sb.tasks.ended": "यह कार्य पहले ही समाप्त हो चुका है।",
  "sb.tasks.title": "अभी चल रहे हैं"
 }

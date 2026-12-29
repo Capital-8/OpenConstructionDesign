@@ -489,7 +489,7 @@ impl SectionView {
         ms: &mut Option<crate::tools::measure::MeasureTool>,
     ) {
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::canvas_role(ui.ctx(), &resp);
+        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
         if self.fitted != Some(id) || self.scale <= 0.0 {
             self.fit(ed, id, rect.size());
         }
@@ -515,7 +515,7 @@ impl SectionView {
         let c0 = rect.center();
         if ui.input(|i| i.key_pressed(egui::Key::Escape))
             && crate::ui_kit::canvas_owns_keys(ui.ctx())
-            && !ui.ctx().wants_keyboard_input()
+            && !crate::shell::pane_focus::keys_taken(ui.ctx())
         {
             if self.edit.dragging() {
                 self.edit.cancel();
@@ -533,7 +533,7 @@ impl SectionView {
             }
         }
         if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 for e in ui.input(|i| i.events.clone()) {
                     match e {
                         egui::Event::Copy => {

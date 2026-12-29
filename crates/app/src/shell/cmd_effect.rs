@@ -59,7 +59,52 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
     }
 }
 
+/// Why `id` has nothing to do now, in the interface language: the command is then not run.
+pub(super) fn idle(a: &EditorApp, id: &str) -> Option<String> {
+    let key = match id {
+        "file.import_again" if crate::open::nothing_changed(a) => "off_why.empty",
+        "file.open_kept" | "file.show_kept" if crate::project_ui::nothing_kept(a, id) => "off_why.empty",
+        "file.ifc_replace_original" if crate::save::no_ifc_original(a) => "off_why.empty",
+        "app.messages" if a.sh.toasts.history.is_empty() => "off_why.empty",
+        "view.gfx_auto" => {
+            use ddc_render::graphics::PerfLevel::Auto;
+            let set = a.prefs.gfx_level == Auto.key() && a.view.gfx.level == Auto;
+            set.then_some("off_why.done")?
+        }
+        "view.reveal_3d" => {
+            let (n, v) = (&a.view.nav, &a.plan.b.vis);
+            let shown = n.temp.is_none() && n.view_hidden.is_empty() && !v.temp_on();
+            if !(shown && v.parts.is_empty() && v.links.is_empty()) {
+                return None;
+            }
+            return Some(a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label(id).as_str())]));
+        }
+        _ if id == super::status_bar::style_cmd(a.view.nav.style) && style_in_sight(a) => "off_why.done",
+        _ => crate::ai::ui::idle_why(a, id)?,
+    };
+    Some(why(a, id, key))
+}
+
+/// The active view is the main 3D view and draws in the style picked for it.
+fn style_in_sight(a: &EditorApp) -> bool {
+    use crate::view_panes::Src;
+    let covered = a.section.is_some() || crate::sheet_view::active().is_some() || crate::drafting_view::active().is_some();
+    let (p, style) = (&a.panes, a.view.nav.style);
+    let pane = !p.on || (p.active_src() == Src::D3(p.main) && p.main_pane().is_some_and(|i| p.panes[i].style == style));
+    a.view3d && !covered && a.view.nav.focus.is_none() && pane
+}
+
+fn why(a: &EditorApp, id: &str, key: &str) -> String {
+    format!("{}: {}", a.label(id), a.sh.cat.t(key))
+}
+
 impl EditorApp {
+    /// Says what command `id` came to when the screen itself does not show it.
+    pub(crate) fn say_outcome(&mut self, id: &str, key: &str) {
+        let msg = why(self, id, key);
+        self.ed.say(Severity::Info, msg);
+    }
+
     /// Commands that act on a selection or start a drawing or modify tool; toggles, dialogs, file
     /// and view commands are not watched (their effect is not in the probe).
     pub(super) fn watched(&self, id: &str) -> bool {
@@ -209,6 +254,56 @@ mod tests {
         assert!(a.run("arch.level"));
         assert!(a.level_edit.is_some(), "no level window");
         assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
+    }
+
+    /// A command with nothing to work on names itself and the reason, and does not run.
+    #[test]
+    fn a_command_with_nothing_to_do_says_why() {
+        for (id, key) in [
+            ("ai.apply", "ai.err.empty"),
+            ("ai.show_draft", "off_why.empty"),
+            ("ai.reject", "off_why.empty"),
+            ("ai.cancel", "off_why.empty"),
+            ("ai.receipt_undo", "off_why.no_undo"),
+            ("ai.mcp_confirm", "off_why.done"),
+            ("file.import_again", "off_why.empty"),
+            ("file.show_kept", "off_why.empty"),
+            ("file.ifc_replace_original", "off_why.empty"),
+            ("view.gfx_auto", "off_why.done"),
+        ] {
+            let mut a = app();
+            assert!(a.run(id), "{id}");
+            let want = format!("{}: {}", a.label(id), a.sh.cat.t(key));
+            assert_eq!(a.ed.status.as_deref(), Some(want.as_str()), "{id}");
+        }
+        let mut a = app();
+        a.view.gfx.apply_level(ddc_render::graphics::PerfLevel::Speed);
+        assert!(super::idle(&a, "view.gfx_auto").is_none(), "another level is in force");
+        a.view.nav.set_view_hidden([Sel::Wall(1)].into_iter().collect());
+        assert!(super::idle(&a, "view.reveal_3d").is_none(), "an element is hidden");
+    }
+
+    /// The style in force and the fills of a view that nothing cuts have nothing to change.
+    #[test]
+    fn a_3d_command_with_nothing_to_change_says_why() {
+        let mut a = app();
+        a.view3d = true;
+        let id = crate::shell::status_bar::style_cmd(a.view.nav.style);
+        assert!(a.run(id));
+        let want = format!("{}: {}", a.label(id), a.sh.cat.t("off_why.done"));
+        assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
+        assert!(super::idle(&a, "view.style_xray").is_none(), "another style is in force");
+        a.view3d = false;
+        assert!(super::idle(&a, id).is_none(), "the plan is in sight: the press opens the 3D view");
+
+        let caps = a.view.nav.caps;
+        assert!(a.run("view.section_caps"));
+        assert_eq!(a.ed.status, Some(a.sh.cat.t("v3d.msg.no_plane")));
+        assert!(a.view3d && a.view.nav.caps == caps);
+        let (min, max) = (ddc_render::glam::Vec3::ZERO, ddc_render::glam::Vec3::ONE);
+        a.view.section_box = Some(ddc_render::Aabb { min, max });
+        assert!(a.run("view.section_caps"));
+        assert_ne!(a.view.nav.caps, caps);
     }
 
     /// Reveal after hide and isolate changes the view: no refusal. With nothing hidden it says

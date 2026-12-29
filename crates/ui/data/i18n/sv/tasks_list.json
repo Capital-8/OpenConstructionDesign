@@ -7,5 +7,6 @@
   "other": "# uppgifter till körs"
  },
  "sb.tasks.stop": "Avbryt: {name}",
+ "sb.tasks.ended": "Den här uppgiften har redan avslutats.",
  "sb.tasks.title": "Körs nu"
 }

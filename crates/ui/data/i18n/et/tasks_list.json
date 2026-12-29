@@ -7,5 +7,6 @@
   "other": "# ülesannet veel töötab"
  },
  "sb.tasks.stop": "Tühista: {name}",
+ "sb.tasks.ended": "See ülesanne on juba lõppenud.",
  "sb.tasks.title": "Praegu käimas"
 }

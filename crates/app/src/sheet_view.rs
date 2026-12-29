@@ -1223,6 +1223,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool) {
 fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut Sheets) {
     let Some(id) = st.active else { return };
     let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+    crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, t.viewport);
     let Ok(def) = ed.model.sheet(id) else {
@@ -1638,7 +1639,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             }
         }
     }
-    let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input();
+    let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx());
     if let (true, true, Some((_, pl, def))) = (keys_free, st.ann.has_selection(), &act) {
         st.ann.open_by_key(ui, ed, &|q| to_s(sheet_at(pl, def, q)));
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {

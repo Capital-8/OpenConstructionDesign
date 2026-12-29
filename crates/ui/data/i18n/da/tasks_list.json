@@ -7,5 +7,6 @@
   "other": "# opgaver mere kører"
  },
  "sb.tasks.stop": "Annuller: {name}",
+ "sb.tasks.ended": "Denne opgave er allerede afsluttet.",
  "sb.tasks.title": "Kører nu"
 }

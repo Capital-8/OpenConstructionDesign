@@ -7,5 +7,6 @@
   "other": "# pang task ang tumatakbo"
  },
  "sb.tasks.stop": "Kanselahin: {name}",
+ "sb.tasks.ended": "Tapos na ang task na ito.",
  "sb.tasks.title": "Tumatakbo ngayon"
 }

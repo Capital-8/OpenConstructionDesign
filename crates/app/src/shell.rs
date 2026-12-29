@@ -1020,6 +1020,12 @@ impl EditorApp {
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
         }
+        if let Some(why) = cmd_effect::idle(self, id) {
+            self.ed.say(crate::status::Severity::Info, why);
+            self.sh.palette.note_used(id);
+            return true;
+        }
+        looks_ui::note_before(self, id);
         if let Some(h) = self.handlers.get(id).copied() {
             crate::roof_edge_tools::reset();
             h(self);
@@ -1521,6 +1527,7 @@ impl EditorApp {
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
         self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
+        looks_ui::say_same(self, ctx);
         if !self.sh.theme.apply(ctx) {
             return;
         }
@@ -1754,6 +1761,7 @@ impl EditorApp {
         crate::project_ui::frame(self, ctx);
         crate::save::frame(self, ctx);
         crate::file_pick::frame(self, ctx);
+        tasks_ui::esc_left(self, ctx);
 
         // the card of an empty model needs the height in a low plan: the popup may hide the scale
         let low = self.plan.welcome && area.height() < LOW_PLAN && self.update_popup_rect(ctx).is_some();
@@ -1825,6 +1833,7 @@ impl EditorApp {
         match clicked.as_deref() {
             Some(ddc_ui::notify::HISTORY_CMD) => status_bar::open_messages(ctx),
             Some(crate::ai::pin_toast::CMD) => crate::ai::pin_toast::fire(self),
+            Some(tasks_ui::STOP_CMD) => tasks_ui::stop_offered(self),
             Some(c) if c.starts_with(crate::update::CMD_PREFIX) => {
                 crate::update::fire(self, c);
             }
