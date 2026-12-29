@@ -470,6 +470,9 @@ fn a_drag_under_a_modify_tool_in_3d_moves_nothing_by_hand() {
             assert_eq!(r.a.ed.undo_len(), undo, "{op:?}, collecting {collecting}");
             assert!(modify::running(&r.a.ed), "{op:?}, collecting {collecting}: the tool goes on");
             if collecting {
+                modify::tool_mut(&mut r.a.ed).unwrap().targets.clear();
+                r.a.ed.selection.clear();
+                r.settle();
                 r.drag((-2.4, -0.7), (7.3, 1.5), 0.0);
                 assert_eq!(targets(&r), Some((true, vec![wall])), "{op:?}: a frame picks");
             }
