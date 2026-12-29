@@ -19,6 +19,7 @@
  "io.w.ifcImpPhasesKept": "fases: {n} elementos alterados tanto no arquivo quanto aqui desde a última importação; os seus foram mantidos",
  "io.w.ifcImpAdded": "{n} elementos novos do arquivo foram adicionados",
  "io.w.ifcImpRemoved": "{n} elementos que o arquivo não contém mais foram removidos",
+ "io.w.ifcImpOwnAgain": "{n} elementos deste arquivo foram exportados deste projeto e agora estão em duplicidade: o arquivo não tem vínculo com eles. Desfaça a importação ou exclua um dos dois conjuntos",
  "io.w.ifcImpKeptHere": "{n} valores permanecem como estão aqui; o arquivo indica outros: {list}",
  "io.w.u_typical": "Contém valores típicos, verifique: {materials}"
 }
