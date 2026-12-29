@@ -26,5 +26,6 @@
  "cls.ifc_class": "Clasă IFC",
  "cls.from_family": "Ca în familie",
  "cls.pick": "Selectează elementele fără cod",
- "cls.all_coded": "Fiecare element are un cod"
+ "cls.all_coded": "Fiecare element are un cod",
+ "cls.own_codes": "Elemente care își păstrează propriul cod, diferit: {n}"
 }

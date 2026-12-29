@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC 类",
  "cls.from_family": "与族相同",
  "cls.pick": "选择没有编码的构件",
- "cls.all_coded": "每个构件都有编码"
+ "cls.all_coded": "每个构件都有编码",
+ "cls.own_codes": "保留自身不同编码的构件：{n}"
 }
