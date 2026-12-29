@@ -2816,6 +2816,9 @@ impl<'a> Paster<'a> {
             self.skip(s.t, id, why);
             return Ok(None);
         }
+        if s.t == "prop" && self.key_is_held(cols, row)? {
+            return Ok(None);
+        }
         let mut v = row.to_vec();
         // levels
         let (mut src, mut dst) = (None, None);
@@ -3104,6 +3107,29 @@ impl<'a> Paster<'a> {
             }
         }
         Ok(Some(v))
+    }
+
+    /// An element key names one element: a copy of an element that is still there gets none,
+    /// an element cut and pasted back keeps its own.
+    fn key_is_held(&self, cols: &[String], row: &[Value]) -> Result<bool, Error> {
+        let at = |c: &str| cols.iter().position(|x| x == c).map(|i| &row[i]);
+        let key = at("key").and_then(text).unwrap_or("");
+        if key != crate::keys::KEY_PROP && key != crate::keys::MINTED_PROP {
+            return Ok(false);
+        }
+        let Some(value) = at("value") else { return Ok(false) };
+        let holders: Vec<(String, i64)> = self
+            .db
+            .prepare_cached("SELECT kind,ref FROM prop WHERE key=?1 AND value=?2")?
+            .query_map(rusqlite::params![key, value], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        for (kind, id) in holders {
+            let Some(t) = spec(&kind).filter(|s| s.id == Some("id")).map(|s| s.t) else { continue };
+            if row_exists(self.db, t, id)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Standalone opening: the wall in the snapshot or the nearest suitable one on the target level.
