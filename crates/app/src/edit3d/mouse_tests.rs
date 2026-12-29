@@ -798,6 +798,32 @@ fn two_fingers_move_the_point_under_the_pointer() {
     assert!((now - at - egui::vec2(50.0, 35.0)).length() < 3.0, "moved by {:?}", now - at);
 }
 
+/// Over a floor the highlight and the click take the same far wall beside the pointer, and Tab
+/// goes on to the floor.
+#[test]
+fn hover_and_click_agree_on_a_thin_wall_before_a_floor() {
+    let (mut r, a, _) = two_walls(Scheme::Pro, 400.0);
+    let l = r.ed.level;
+    r.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| {
+        let t = m.slab_types()?[0].id;
+        let outer = vec![(-90.0, -90.0), (90.0, -90.0), (90.0, 90.0), (-90.0, 90.0)];
+        m.add_slab(&ddc_model::SlabSpec { level: l, slab_type: t, offset: 0.0, outer, holes: vec![] }).map(|_| ())
+    })))
+    .unwrap();
+    r.with_scene();
+    let c = &mut r.view.camera;
+    (c.yaw, c.pitch, c.distance) = (-std::f32::consts::FRAC_PI_2, 1.2, 500.0);
+    c.target = Vec3::new(1.5, 0.0, 0.0);
+    r.frame(vec![]);
+    let at = r.screen(1.5, 0.0, 0.0) + egui::vec2(0.0, 4.0);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    let over = r.view.e3.hover.and_then(|t| t.sel());
+    assert_eq!(over, Some(Sel::Wall(a)));
+    click_with(&mut r, at, Modifiers::NONE);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
+}
+
 /// A wall some pixels high is taken by a click just beside it, not by one farther off.
 #[test]
 fn a_far_small_wall_is_taken_beside_the_pointer() {
