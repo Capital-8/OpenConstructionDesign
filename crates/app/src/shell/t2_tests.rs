@@ -144,6 +144,7 @@ const OPENS_A_WINDOW: &[&str] = &[
     "mgr.object_styles", "mgr.params", "mgr.phases", "mgr.project_info", "mgr.project_params", "mgr.purge",
     "mgr.schedules", "mgr.scope", "mgr.scripts", "mgr.types", "mgr.workplane", "view.drawing_set", "view.filters",
     "view.goto", "view.range", "view.sheet", "view.sheet_set", "view.template", "view.perf_stats",
+    "view.dwg_layers", "view.sheet_numbers",
 ];
 
 /// Commands that flip a setting or the camera: the control that shows it is the answer.
