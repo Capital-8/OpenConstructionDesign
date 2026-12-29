@@ -1009,6 +1009,29 @@ pub fn typed_error_text(e: &InputError, text: &str, ru: bool) -> String {
     why
 }
 
+/// A field label with the unit a bare number is read in: "Length, mm", "Length, in".
+pub fn with_bare_unit(label: &str) -> String {
+    let k = if active_units() == Units::Metric { "host_shape.shape.elev_mm" } else { "host_shape.shape.elev_in" };
+    crate::tr(k, &[("v", &format!("{label},"))])
+}
+
+/// The label of a length being typed on the canvas: the text, the unit a bare number is read in,
+/// and the length it makes in project units, or why it makes none.
+pub fn typed_reading(text: &str, u: Units) -> String {
+    let named = text.trim_end().ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"');
+    let caret = format!("{text}\u{258f}");
+    let shown = match u {
+        _ if named => caret,
+        Units::Metric => crate::tr("host_shape.shape.elev_mm", &[("v", &caret)]),
+        Units::Imperial => crate::tr("host_shape.shape.elev_in", &[("v", &caret)]),
+    };
+    let mark = ui_decimal_mark();
+    match parse_typed_signed(text, u, mark) {
+        Ok(m) => format!("{shown} = {} {}", edit_length_mark(m, u, mark), unit_label(u)).trim_end().to_string(),
+        Err(e) => format!("{shown}  {}", typed_error_text(&e, text, crate::ui_is_ru())),
+    }
+}
+
 /// Length field text in the UI language: thousands groups and decimal mark by its locale.
 pub fn parse_edit_length(s: &str, u: Units) -> Option<f64> {
     parse_edit_length_in(s, u, &Scope::none())

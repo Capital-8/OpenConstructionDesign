@@ -599,6 +599,8 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let mut delete = false;
     let mut undo_drag = false;
     let dragging = e.drag.is_some() || e.body.is_some() || e.has_points();
+    // after a number has begun its unit follows: the letter belongs to the text, not to a command
+    let mut begun = e.typing.as_deref().is_some_and(|s| !s.is_empty());
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
             egui::Event::Copy if measure_picked => {
@@ -674,14 +676,18 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                                 | K::Comma
                                 | K::Minus
                         );
-                        !(text && num && !modifiers.command && !modifiers.alt)
+                        let unit = begun && matches!(key.name().as_bytes(), [b'A'..=b'Z']);
+                        !(text && (num || unit) && !modifiers.command && !modifiers.alt)
                     }
                 }
             }
             egui::Event::Text(t) if text => {
                 for c in t.chars() {
-                    if c.is_ascii_digit() || ".,-+/'\" ;".contains(c) {
+                    // a tool of the plan reads its own characters, as in the plan
+                    let own = c.is_ascii_digit() || ".,-+/'\" ;".contains(c);
+                    if own || live || begun {
                         keys.push(Key3::Char(c));
+                        begun |= own && c != ' ';
                     }
                 }
                 false

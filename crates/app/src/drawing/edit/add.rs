@@ -59,12 +59,11 @@ impl AddUi {
         self.shape == Shape::Line
     }
 
-    /// The typed segment length: `None` while the field is empty or holds no positive number.
-    pub(super) fn typed_length(&self) -> Option<f64> {
+    /// The typed segment length in project units: `None` while the field is empty, the reason
+    /// for text that is no length.
+    pub(super) fn typed_length(&self) -> Option<Result<f64, String>> {
         let t = self.length.trim();
-        crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
-            .ok()
-            .filter(|l| l.is_finite() && *l > 0.0)
+        (!t.is_empty()).then(|| read_length(t))
     }
 
     /// The typed radius: `None` while the field is empty, NaN for text that is no number.
@@ -73,11 +72,14 @@ impl AddUi {
         if t.is_empty() {
             return None;
         }
-        Some(
-            crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
-                .unwrap_or(f64::NAN),
-        )
+        Some(read_length(t).unwrap_or(f64::NAN))
     }
+}
+
+fn read_length(t: &str) -> Result<f64, String> {
+    let (u, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
+    crate::units::parse_edit_length_lang(t, u, &crate::expr_field::Scope::none(), mark)
+        .map_err(|e| crate::units::typed_error_text(&e, t, crate::ui_is_ru()))
 }
 
 /// Angle of `p` seen from `c`.
@@ -290,7 +292,7 @@ impl Drawings {
         match self.edit.add.shape {
             Shape::Line => {
                 ui.horizontal(|ui| {
-                    ui.label(tr("dwg_add.length"));
+                    ui.label(crate::units::with_bare_unit(&tr("dwg_add.length")));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.edit.add.length)
                             .desired_width(80.0)
@@ -321,7 +323,7 @@ impl Drawings {
             }
             Shape::Circle => {
                 ui.horizontal(|ui| {
-                    ui.label(tr("dwg_add.radius"));
+                    ui.label(crate::units::with_bare_unit(&tr("dwg_add.radius")));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.edit.add.radius)
                             .desired_width(80.0)
@@ -456,7 +458,7 @@ mod tests {
         draw_on_new_layer(&mut ds, "A-COL");
         ds.edit.draw = Some(vec![]);
         ds.edit.add.shape = Shape::Circle;
-        ds.edit.add.radius = "0,3".into();
+        ds.edit.add.radius = "300".into();
         let level = ed.level;
         let n0 = ed.undo_len();
         assert!(ds.draw_click(level, v2(10.0, 20.0), 0.0));

@@ -65,6 +65,21 @@ impl Rig {
         assert_eq!(after, again, "{what}: opened again");
     }
 
+    /// Text as a keyboard sends it: the press of each key, then its character.
+    fn spelled(&mut self, s: &str) {
+        for c in s.chars() {
+            let key = Key::from_name(&c.to_uppercase().to_string());
+            let press = key.map(|key| Event::Key {
+                key,
+                physical_key: Some(key),
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            });
+            self.frame(press.into_iter().chain([Event::Text(c.to_string())]).collect());
+        }
+    }
+
     fn steps(&self) -> (Rows, usize) {
         (rows(&self.a.ed.model), self.a.ed.undo_len())
     }
@@ -99,7 +114,7 @@ impl Rig {
 
 #[test]
 fn a_length_typed_for_a_form_is_in_the_units_of_the_project() {
-    for (units, text, want) in [(Units::Metric, "1500", 1.5), (Units::Imperial, "5'", 1.524), (Units::Imperial, "2'-6\"", 0.762)] {
+    for (units, text, want) in [(Units::Metric, "1500", 1.5), (Units::Metric, "1.5 m", 1.5), (Units::Imperial, "5'", 1.524), (Units::Imperial, "2'-6\"", 0.762)] {
         let mut r = Rig::new(&[]);
         r.a.ed.set_units(units);
         let m = r.cube(0.0);
@@ -108,11 +123,45 @@ fn a_length_typed_for_a_form_is_in_the_units_of_the_project() {
         r.settle();
         r.lone_click([1.0, 1.0, 2.0]);
         let (before, steps) = r.steps();
-        r.typed(text);
+        r.spelled(text);
+        // the text, its unit and the length it makes stand at the cursor
+        let label = r.a.ed.mass.as_ref().unwrap().typed_label().expect("a label");
+        let _ = r.text_at(&label);
+        assert!(label.starts_with(text) && label.contains(" = "), "{label}");
         r.key(Key::Enter);
         assert!(near(r.volume(m), 8.0 + 4.0 * want, 1e-6), "{text}: {} {}", r.volume(m), r.status());
         r.proven(text, &before, steps);
     }
+}
+
+#[test]
+fn a_letter_after_a_number_is_its_unit_and_starts_no_command() {
+    let mut r = Rig::new(&[((0.0, 2.0), (4.0, 2.0))]);
+    r.a.view.e3.gizmo = true;
+    let w = r.walls()[0];
+    r.pick(Target::new(Cat::Wall, w));
+    let (before, steps) = r.steps();
+    let e = &r.a.view.e3;
+    let o = e.gizmo_origin(e.bodies.as_ref().unwrap()).expect("a gizmo");
+    let tip = gizmo::Shape::new(&Cam::new(&r.a.view.camera, e.rect.unwrap()), o).axis_end(0);
+    let on = |k: f32| {
+        let p = o + (tip - o) * k;
+        [f64::from(p.x), f64::from(p.y), f64::from(p.z)]
+    };
+    let (from, to) = (r.screen(on(0.8)), r.screen(on(1.6)));
+    r.frame(vec![Event::PointerMoved(from)]);
+    r.mouse(from, true);
+    r.frame(vec![Event::PointerMoved(from + (to - from) * 0.5)]);
+    r.frame(vec![Event::PointerMoved(to)]);
+    // MM is a command of its own
+    r.spelled("1500 mm");
+    r.key(Key::Enter);
+    r.mouse(to, false);
+    r.settle();
+    let s = &r.a.ed.walls[0];
+    assert!(near(s.a.x, 1.5, 1e-6) && near(s.a.y, 2.0, 1e-6), "{:?} {}", s.a, r.status());
+    assert!(r.a.seq.pending().is_none() && !r.a.ed.tool_armed(), "no command was started");
+    r.proven("move", &before, steps);
 }
 
 #[test]

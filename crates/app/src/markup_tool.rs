@@ -67,11 +67,15 @@ fn auto_count(k: MarkupKind) -> Option<usize> {
     }
 }
 
-/// The value a dimension check states, read from its words with the decimal mark of the UI.
-pub(crate) fn stated(text: &str) -> Option<f64> {
-    let s: String = text.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-')).collect();
-    let mark = ddc_ui::numparse::DecimalMark::for_lang(crate::ui_lang());
-    ddc_ui::numparse::parse(s.trim_matches(|c| c == '.' || c == ','), mark).ok()
+/// The length a dimension check states: the first one in its words, in project units (metres).
+pub(crate) fn stated(text: &str, u: crate::units::Units) -> Option<f64> {
+    let text = text.trim();
+    let s = &text[text.find(|c: char| c.is_ascii_digit())?..];
+    let mark = crate::units::ui_decimal_mark();
+    let ends = s.char_indices().map(|(i, _)| i).skip(1).chain([s.len()]);
+    // the longest reading that ends with a word: `3 m` is not taken out of `3 may`
+    let whole = |i: usize| i == s.len() || !s[..i].ends_with(char::is_alphanumeric) || !s[i..].starts_with(char::is_alphanumeric);
+    ends.rev().filter(|&i| whole(i)).find_map(|i| crate::units::parse_typed_signed(&s[..i], u, mark).ok())
 }
 
 /// The checked shape of a sketch; the reason in words when it cannot be one.
@@ -80,7 +84,7 @@ pub(crate) fn shape(d: &Sketch, space: MarkupSpace, author: &str) -> Result<Mark
     m.text = d.text.clone();
     m.author = author.to_string();
     if d.kind == MarkupKind::DimCheck {
-        m.stated = stated(&d.text);
+        m.stated = stated(&d.text, crate::units::active_units());
     }
     m.checked().map_err(|_| {
         if matches!(d.kind, MarkupKind::Text | MarkupKind::Stamp) && d.text.trim().is_empty() {
@@ -317,5 +321,21 @@ mod tests {
         assert!(armed(), "refused, ready to start again");
         assert!(ed.model.markup_find(&MarkupQuery::default()).unwrap().is_empty());
         cancel(&mut ed);
+    }
+
+    #[test]
+    fn a_stated_dimension_is_in_project_units() {
+        use crate::units::Units;
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        let near = |t: &str, u: Units, m: f64| {
+            let v = stated(t, u);
+            assert!(v.is_some_and(|v| (v - m).abs() < 1e-9), "{t}: {v:?}");
+        };
+        near("5250", Units::Metric, 5.25);
+        near("should be 5.25 m on site", Units::Metric, 5.25);
+        near("5250 per survey", Units::Metric, 5.25);
+        near("5250 may vary", Units::Metric, 5.25);
+        near("about 10' 6\", see note", Units::Imperial, 3.2004);
+        assert_eq!(stated("no figure", Units::Metric), None);
     }
 }

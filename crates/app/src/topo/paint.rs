@@ -319,16 +319,14 @@ pub fn paint(
             }
         }
     }
-    if let (Some(cur), false) = (s.cur, s.input.is_empty()) {
-        if s.tool.is_some() {
-            p.text(
-                to_s(cur) + egui::vec2(12.0, 12.0),
-                egui::Align2::LEFT_TOP,
-                &s.input,
-                egui::FontId::proportional(ddc_ui::theme::type_size::LABEL),
-                t.accent,
-            );
-        }
+    if let (Some(cur), Some(text)) = (s.cur, super::typed_label(ed)) {
+        p.text(
+            to_s(cur) + egui::vec2(12.0, 12.0),
+            egui::Align2::LEFT_TOP,
+            text,
+            egui::FontId::proportional(ddc_ui::theme::type_size::LABEL),
+            t.accent,
+        );
     }
     if !c.items.is_empty() || c.north != 0.0 {
         north_arrow(p, rect, c.north, &north_txt, t);

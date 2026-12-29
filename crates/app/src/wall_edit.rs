@@ -346,7 +346,7 @@ impl WallEdit {
         }
     }
 
-    /// Value entry for the temporary dimension of the selected opening.
+    /// Value entry for the temporary dimension of the selected opening, metres.
     pub fn commit_dim(&mut self, k: usize, which: &str, value: f64) -> Result<(), String> {
         let i = *self.inserts.get(k).ok_or("no insert")?;
         let (along, sill, height) = we::apply_dim_h(
@@ -851,7 +851,7 @@ impl WallEdit {
                 "sill" => d.sill,
                 _ => d.head,
             };
-            self.dim_edit = Some((k, which, format!("{v:.3}")));
+            self.dim_edit = Some((k, which, crate::units::edit_length_mark(v, crate::units::active_units(), crate::units::ui_decimal_mark())));
         }
         let mut done = None;
         if let Some((k, which, text)) = self.dim_edit.as_mut() {
@@ -862,7 +862,7 @@ impl WallEdit {
             let resp = ui.put(at, egui::TextEdit::singleline(text).desired_width(110.0));
             resp.request_focus();
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let v = crate::units::parse_locale_number(text.trim(), crate::units::ui_decimal_mark());
+                let v = typed_dim(text, crate::units::active_units());
                 done = Some((*k, *which, v));
             } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 done = Some((*k, *which, Ok(f64::NAN)));
@@ -877,7 +877,7 @@ impl WallEdit {
                         self.status = Some(e);
                     }
                 }
-                Err(_) => self.status = Some(crate::tr("edit_panels.we.enter_number", &[])),
+                Err(why) => self.status = Some(why),
             }
         }
         p.line_segment(
@@ -901,12 +901,12 @@ impl WallEdit {
         let txt = |a: Pos2, b: Pos2, v: f64| {
             p.line_segment([a, b], col);
             let m = Pos2::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
-            let r = Rect::from_center_size(m, egui::vec2(40.0, 16.0));
+            let r = Rect::from_center_size(m, egui::vec2(72.0, 16.0));
             p.rect_filled(r, ddc_ui::theme::radius::SM, t.panel);
             p.text(
                 m,
                 egui::Align2::CENTER_CENTER,
-                format!("{v:.3}"),
+                crate::units::display_length(v, crate::units::active_units()),
                 egui::FontId::monospace(ddc_ui::theme::type_size::CAPTION),
                 t.accent,
             );
@@ -973,6 +973,12 @@ impl WallEdit {
             t.text,
         );
     }
+}
+
+/// A typed distance of an opening in project units; the reason for text that is no length.
+fn typed_dim(text: &str, u: crate::units::Units) -> Result<f64, String> {
+    crate::units::parse_typed_signed(text, u, crate::units::ui_decimal_mark())
+        .map_err(|e| crate::units::typed_error_text(&e, text, crate::ui_is_ru()))
 }
 
 #[cfg(test)]
@@ -1119,5 +1125,17 @@ mod tests {
             assert!(!body.contains(raw), "raw widget left: {raw}");
         }
         assert!(body.contains("opt_field::len"));
+    }
+
+    #[test]
+    fn a_typed_distance_is_in_project_units() {
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        let near = |t: &str, u: Units, m: f64| assert!((super::typed_dim(t, u).unwrap() - m).abs() < 1e-9, "{t}");
+        near("900", Units::Metric, 0.9);
+        near("0.9 m", Units::Metric, 0.9);
+        near("0", Units::Metric, 0.0);
+        near("36", Units::Imperial, 0.9144);
+        near("3'", Units::Imperial, 0.9144);
+        assert!(super::typed_dim("3..5", Units::Metric).is_err());
     }
 }

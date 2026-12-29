@@ -440,7 +440,7 @@ impl MassTool {
         }
         let mark = crate::units::ui_decimal_mark();
         let v = if self.cmd == Cmd::Draft {
-            crate::units::parse_locale_number(self.input.trim(), mark).map_err(|_| crate::units::InputError::BadAngle)
+            crate::units::parse_locale_number(self.input.trim().trim_end_matches('\u{b0}'), mark).map_err(|_| crate::units::InputError::BadAngle)
         } else {
             crate::units::parse_typed_signed(&self.input, self.units, mark)
         };
@@ -448,23 +448,21 @@ impl MassTool {
     }
 
     fn push(&mut self, c: char) {
-        if self.input.len() < 32 {
+        if crate::units::typed_char(&self.input, c) {
             self.input.push(c);
         }
     }
 
-    /// The typed text and the length it is read as, for the label at the cursor.
+    /// The typed text and what it is read as, for the label at the cursor.
     pub fn typed_label(&self) -> Option<String> {
         if self.input.is_empty() {
             return None;
         }
-        let shown = match self.typed() {
-            Ok(Some(v)) if self.cmd == Cmd::Draft => format!("{v}\u{b0}"),
-            Ok(Some(v)) => crate::units::display_length(v, self.units),
-            Ok(None) => String::new(),
-            Err(e) => e,
-        };
-        Some(format!("{}\u{258f} {shown}", self.input))
+        if self.cmd != Cmd::Draft {
+            return Some(crate::units::typed_reading(&self.input, self.units));
+        }
+        let why = self.typed().err().map(|e| format!("  {e}")).unwrap_or_default();
+        Some(format!("{}\u{258f}\u{b0}{why}", self.input.trim_end_matches('\u{b0}')))
     }
 
     pub fn t(&self, key: &str) -> String {
@@ -510,11 +508,6 @@ fn tr(ed: &Editor, key: &str) -> String {
 
 fn say(ed: &mut Editor, key: &str) {
     ed.status = Some(tr(ed, key));
-}
-
-/// Characters of a typed length: `3500`, `-1.5`, `5'-6 1/2"`.
-fn is_length_char(c: char, begun: bool) -> bool {
-    c.is_ascii_digit() || ".,-'\"".contains(c) || (begun && " /".contains(c))
 }
 
 /// A typed text that is no number applies nothing; the reason goes to the status bar.
@@ -934,8 +927,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             }
         }
         Event::Press(_) | Event::Release(_) | Event::Key(Key::Tab) | Event::Key(Key::Arc) => {}
-        Event::Char(c) if is_length_char(c, !t.input.is_empty()) => t.push(c),
-        Event::Char(_) => {}
+        Event::Char(c) => t.push(c),
         Event::Key(Key::Backspace) => {
             if t.input.pop().is_none() {
                 t.pts.pop();
@@ -964,7 +956,7 @@ fn keys(ed: &mut Editor, e: Event) -> bool {
         return false;
     };
     match e {
-        Event::Char(c) if is_length_char(c, !t.input.is_empty()) => {
+        Event::Char(c) if crate::units::typed_char(&t.input, c) => {
             t.push(c);
             typed(ed);
         }
@@ -2097,6 +2089,32 @@ mod tests {
             handle(ed, Event::Char(c));
         });
         handle(ed, Event::Key(Key::Enter));
+    }
+
+    #[test]
+    fn a_typed_height_takes_every_way_of_writing_and_refuses_the_rest() {
+        crate::set_ui_lang(Lang::En);
+        for (u, text, h) in [
+            (Units::Metric, "3 m", Some(3.0)),
+            (Units::Metric, "3000", Some(3.0)),
+            (Units::Metric, "5'", Some(1.524)),
+            (Units::Imperial, "10' 6\"", Some(3.2004)),
+            (Units::Imperial, "3 m", Some(3.0)),
+            (Units::Metric, "3..5", None),
+        ] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            ed.set_units(u);
+            arm(&mut ed, Cmd::Extrude, Lang::En);
+            for p in [v2(0.0, 0.0), v2(2.0, 0.0), v2(2.0, 1.0), v2(0.0, 1.0)] {
+                handle(&mut ed, Event::Click(p));
+            }
+            typed_enter(&mut ed, text);
+            let made: Vec<f64> = ed.model.masses().unwrap().into_iter().map(|id| ed.model.mass_body(id).unwrap().volume()).collect();
+            match h {
+                Some(h) => assert!(made.len() == 1 && (made[0] - 2.0 * h).abs() < 1e-6, "{text}: {made:?}"),
+                None => assert!(made.is_empty() && ed.mass.is_some() && ed.status.is_some(), "{text}: {made:?}"),
+            }
+        }
     }
 
     /// Freeform over two corners at the typed rise, then thickness, roof and panels on it:

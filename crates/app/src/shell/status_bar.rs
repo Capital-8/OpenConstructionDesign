@@ -712,6 +712,8 @@ fn gather(a: &mut EditorApp, now: f64) -> View {
         .or_else(|| (a.view3d && a.view.nav.hint_waits).then(|| c.t(crate::nav_scheme::hint_key())));
     let echo = if !ed.wall_draft().input.is_empty() {
         c.tf("status.input", &[("v", &ed.wall_draft().input)])
+    } else if let Some(v) = ed.mass.as_ref().and_then(|m| m.typed_label()).or_else(|| crate::topo::typed_label(ed)) {
+        c.tf("status.input", &[("v", &v)])
     } else {
         a.sh.echo.clone()
     };
