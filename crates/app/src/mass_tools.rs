@@ -8,6 +8,7 @@ use crate::scene_origin::SceneOrigin;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::tools::Rec;
+use crate::units::Units;
 use crate::wall_tool::{Event, Key, Mode};
 use ddc_geom::V2;
 use crate::edit3d::pick::Cat as Cat3;
@@ -389,6 +390,8 @@ pub struct MassTool {
     pub picks: Vec<Pick>,
     /// The typed number (height, distance, radius...).
     pub input: String,
+    /// Project units the typed length is read in.
+    units: Units,
     pub pp: Option<PushPull>,
     /// Push-pull face anchor and normal in scene coordinates.
     pub axis: Option<(Vec3, Vec3)>,
@@ -413,6 +416,7 @@ impl MassTool {
             pts: vec![],
             picks: vec![],
             input: String::new(),
+            units: Units::default(),
             pp: None,
             axis: None,
             preview: None,
@@ -426,7 +430,41 @@ impl MassTool {
     }
 
     fn value(&self, default: f64) -> f64 {
-        metres(&self.input).unwrap_or(default)
+        self.typed().ok().flatten().unwrap_or(default)
+    }
+
+    /// The typed value: metres, or degrees for the draft angle. None: nothing typed.
+    fn typed(&self) -> Result<Option<f64>, String> {
+        if self.input.trim().is_empty() {
+            return Ok(None);
+        }
+        let mark = crate::units::ui_decimal_mark();
+        let v = if self.cmd == Cmd::Draft {
+            crate::units::parse_locale_number(self.input.trim(), mark).map_err(|_| crate::units::InputError::BadAngle)
+        } else {
+            crate::units::parse_typed_signed(&self.input, self.units, mark)
+        };
+        v.map(Some).map_err(|e| crate::units::typed_error_text(&e, &self.input, self.cat.lang == Lang::Ru))
+    }
+
+    fn push(&mut self, c: char) {
+        if self.input.len() < 32 {
+            self.input.push(c);
+        }
+    }
+
+    /// The typed text and the length it is read as, for the label at the cursor.
+    pub fn typed_label(&self) -> Option<String> {
+        if self.input.is_empty() {
+            return None;
+        }
+        let shown = match self.typed() {
+            Ok(Some(v)) if self.cmd == Cmd::Draft => format!("{v}\u{b0}"),
+            Ok(Some(v)) => crate::units::display_length(v, self.units),
+            Ok(None) => String::new(),
+            Err(e) => e,
+        };
+        Some(format!("{}\u{258f} {shown}", self.input))
     }
 
     pub fn t(&self, key: &str) -> String {
@@ -474,9 +512,16 @@ fn say(ed: &mut Editor, key: &str) {
     ed.status = Some(tr(ed, key));
 }
 
-/// The typed number, meters (a comma is the decimal mark).
-fn metres(s: &str) -> Option<f64> {
-    crate::units::parse_locale_number(s.trim(), crate::units::ui_decimal_mark()).ok()
+/// Characters of a typed length: `3500`, `-1.5`, `5'-6 1/2"`.
+fn is_length_char(c: char, begun: bool) -> bool {
+    c.is_ascii_digit() || ".,-'\"".contains(c) || (begun && " /".contains(c))
+}
+
+/// A typed text that is no number applies nothing; the reason goes to the status bar.
+fn refused(ed: &mut Editor) -> bool {
+    let Some(Err(e)) = ed.mass.as_ref().map(|t| t.typed()) else { return false };
+    ed.status = Some(e);
+    true
 }
 
 /// Turn on a mass command (the step hint goes to the status bar via `tool_hint`).
@@ -486,7 +531,7 @@ pub fn arm(ed: &mut Editor, cmd: Cmd, lang: Lang) {
     if cmd.in_plan() {
         ed.selection.clear();
     }
-    ed.mass = Some(Box::new(MassTool::new(cmd, lang)));
+    ed.mass = Some(Box::new(MassTool { units: ed.tool.units, ..MassTool::new(cmd, lang) }));
     ed.status = None;
     crate::interact::Interaction::refresh(ed);
 }
@@ -833,6 +878,9 @@ fn finish_surface(ed: &mut Editor) {
 }
 
 fn finish_plan(ed: &mut Editor) {
+    if refused(ed) {
+        return;
+    }
     let Some(t) = ed.mass.as_ref() else { return };
     if t.cmd == Cmd::Freeform {
         finish_freeform(ed);
@@ -886,7 +934,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             }
         }
         Event::Press(_) | Event::Release(_) | Event::Key(Key::Tab) | Event::Key(Key::Arc) => {}
-        Event::Char(c) if c.is_ascii_digit() || ".,-".contains(c) => t.input.push(c),
+        Event::Char(c) if is_length_char(c, !t.input.is_empty()) => t.push(c),
         Event::Char(_) => {}
         Event::Key(Key::Backspace) => {
             if t.input.pop().is_none() {
@@ -902,7 +950,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
 /// Push-pull offset from the typed number (empty or not a number is 0) and a new preview.
 fn typed(ed: &mut Editor) {
     let Some(t) = ed.mass.as_mut() else { return };
-    let d = metres(&t.input).unwrap_or(0.0);
+    let d = t.value(0.0);
     if let Some(pp) = t.pp.as_mut() {
         pp.d = d;
     }
@@ -916,8 +964,8 @@ fn keys(ed: &mut Editor, e: Event) -> bool {
         return false;
     };
     match e {
-        Event::Char(c) if c.is_ascii_digit() || ".,-".contains(c) => {
-            t.input.push(c);
+        Event::Char(c) if is_length_char(c, !t.input.is_empty()) => {
+            t.push(c);
             typed(ed);
         }
         Event::Key(Key::Backspace) => {
@@ -942,6 +990,9 @@ pub fn cancel(ed: &mut Editor) {
 }
 
 fn enter(ed: &mut Editor) {
+    if refused(ed) {
+        return;
+    }
     let Some(t) = ed.mass.as_ref() else { return };
     let faces: Vec<(i64, u32)> = t
         .picks
@@ -1217,11 +1268,16 @@ fn region_click(ed: &mut Editor, el: Option<u32>) {
 /// Outline being drawn on a face: corners, edges and the rubber band to the pointer.
 pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) {
     use egui;
-    let Some(t) = ed.mass.as_ref().filter(|t| !t.pts3.is_empty()) else {
-        return;
-    };
+    let Some(t) = ed.mass.as_ref() else { return };
     let Some(rect) = view.frame_rect() else { return };
     let painter = ui.painter_at(rect);
+    if let (Some(p), Some(text)) = (view.pointer, t.typed_label()) {
+        let ov = crate::overlay::pal(view.dark);
+        crate::edit3d::paint::label(&painter, p + egui::vec2(24.0, 24.0), &text, ov.ink, ov.plate, Some(ov.snap));
+    }
+    if t.pts3.is_empty() {
+        return;
+    }
     let ink = ui.visuals().selection.stroke.color;
     let scr: Vec<Pos2> = t
         .pts3
@@ -1576,11 +1632,15 @@ pub fn drive_3d(ed: &mut Editor, view: &mut crate::viewport::Viewport) {
         };
         if let (Some(s), Some(pp)) = (s, t.pp.as_mut()) {
             let (s0, d0) = *t.drag0.get_or_insert((s, pp.d));
-            let d = ((d0 + s - s0) / 0.05).round() * 0.05;
+            let step = match t.units {
+                Units::Metric => 0.05,
+                Units::Imperial => 0.0508,
+            };
+            let d = ((d0 + s - s0) / step).round() * step;
             let d = d.clamp(pp.d - MAX_STEP, pp.d + MAX_STEP);
             if d.is_finite() && (pp.d - d).abs() > 1e-9 {
                 pp.d = d;
-                t.input = format!("{d:.2}");
+                t.input = crate::units::edit_length_mark(d, t.units, crate::units::ui_decimal_mark());
                 preview(ed);
             }
         }
@@ -1952,7 +2012,7 @@ pub fn demo_preview(ed: &mut Editor, lang: Lang) -> Option<()> {
     let idx = tags.iter().position(|t| *t == ddc_geom::csg::ftag(1, 1))?;
     arm(ed, Cmd::PushPull, lang);
     click_3d(ed, Some(slot_base(0) + idx as u32));
-    handle(ed, Event::Char('3'));
+    "3000".chars().for_each(|c| _ = handle(ed, Event::Char(c)));
     Some(())
 }
 
@@ -2047,7 +2107,7 @@ mod tests {
         crate::editor::ops_run::set_thread_exec(Some(std::sync::Arc::new(crate::ops_exec::ModelExec)));
         let mut ed = Editor::new_in_memory().unwrap();
         arm(&mut ed, Cmd::Freeform, Lang::En);
-        "4".chars().for_each(|c| {
+        "4000".chars().for_each(|c| {
             handle(&mut ed, Event::Char(c));
         });
         handle(&mut ed, Event::Click(v2(0.0, 0.0)));
@@ -2066,17 +2126,17 @@ mod tests {
         assert!(ed.mass.is_some() && ed.model.freeform(id).unwrap().thickness == 0.0);
         pick_surface(&mut ed, id);
         assert_eq!(ed.mass.as_ref().unwrap().step(), "value");
-        typed_enter(&mut ed, "0.3");
+        typed_enter(&mut ed, "300");
         assert!((ed.model.freeform(id).unwrap().thickness - 0.3).abs() < 1e-9, "{:?}", ed.status);
         ed.undo();
         assert_eq!(ed.model.freeform(id).unwrap().thickness, 0.0);
         arm(&mut ed, Cmd::SurfaceShell, Lang::En);
         pick_surface(&mut ed, id);
-        typed_enter(&mut ed, "0.25");
+        typed_enter(&mut ed, "250");
         assert_eq!(ed.model.shell_elems(None).unwrap().len(), 1, "{:?}", ed.status);
         arm(&mut ed, Cmd::Panelize, Lang::En);
         pick_surface(&mut ed, id);
-        typed_enter(&mut ed, "2");
+        typed_enter(&mut ed, "2000");
         assert_eq!(ed.model.panel_systems_on(id).unwrap().len(), 1, "{:?}", ed.status);
         ed.undo();
         assert!(ed.model.panel_systems_on(id).unwrap().is_empty());
@@ -2123,7 +2183,7 @@ mod tests {
             .element;
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(click_3d(&mut ed, Some(top)));
-        for c in "1.5".chars() {
+        for c in "1500".chars() {
             ed.handle(Event::Char(c));
         }
         let t = ed.mass.as_ref().unwrap();
@@ -2164,7 +2224,7 @@ mod tests {
             let want = if k % 2 == 0 { "next" } else { "first" };
             assert_eq!(ed.mass.as_ref().unwrap().step(), want);
         }
-        for c in "0.4".chars() {
+        for c in "400".chars() {
             ed.handle(Event::Char(c));
         }
         ed.handle(Event::Key(Key::Enter));
@@ -2196,7 +2256,7 @@ mod tests {
             click(&mut ed, x, y);
         }
         assert_eq!(ed.mass.as_ref().unwrap().pts3.len(), 4);
-        for c in "0.5".chars() {
+        for c in "500".chars() {
             ed.handle(Event::Char(c));
         }
         // the first corner again closes the outline and applies
@@ -2261,7 +2321,7 @@ mod tests {
             assert!(face_click(&mut ed, id, ftag(1, tag)));
         }
         assert_eq!(ed.mass.as_ref().unwrap().picks.len(), 1);
-        for c in "0.2".chars() {
+        for c in "200".chars() {
             ed.handle(Event::Char(c));
         }
         ed.handle(Event::Key(Key::Enter));
@@ -2316,7 +2376,7 @@ mod tests {
         for p in [v2(0., 0.), v2(6., 0.), v2(6., 4.), v2(0., 4.)] {
             ed.handle(Event::Click(p));
         }
-        ed.handle(Event::Char('9'));
+        "9000".chars().for_each(|c| ed.handle(Event::Char(c)));
         ed.handle(Event::Key(Key::Enter));
         let ids = ed.model.masses().unwrap();
         assert_eq!(ids.len(), 1);
@@ -2393,14 +2453,13 @@ mod tests {
         let top = top_face(&ed);
         arm(&mut ed, Cmd::PushPull, Lang::En);
         assert!(click_3d(&mut ed, Some(top)));
-        ed.handle(Event::Char('1'));
-        ed.handle(Event::Char('5'));
+        "10005".chars().for_each(|c| ed.handle(Event::Char(c)));
         ed.handle(Event::Key(Key::Backspace));
         let t = ed.mass.as_ref().unwrap();
         assert!((t.pp.as_ref().unwrap().d - 1.0).abs() < 1e-12);
         assert!((t.preview.as_ref().unwrap().1.volume() - 12.0).abs() < 1e-9);
         // everything erased: zero distance, no preview, Enter creates nothing
-        ed.handle(Event::Key(Key::Backspace));
+        (0..4).for_each(|_| ed.handle(Event::Key(Key::Backspace)));
         assert!(ed.mass.as_ref().unwrap().preview.is_none());
         ed.handle(Event::Key(Key::Enter));
         assert!(ed.mass.is_some());

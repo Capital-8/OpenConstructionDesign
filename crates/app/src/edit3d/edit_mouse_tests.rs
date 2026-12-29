@@ -6,12 +6,12 @@
 use super::*;
 
 impl Rig {
-    fn flat_look(&mut self) {
+    pub(super) fn flat_look(&mut self) {
         self.a.view.camera.pitch = 0.45;
         self.settle();
     }
 
-    fn drag(&mut self, from: Pos2, to: Pos2) {
+    pub(super) fn drag(&mut self, from: Pos2, to: Pos2) {
         self.frame(vec![Event::PointerMoved(from)]);
         self.mouse(from, true);
         for k in 1..=8 {
@@ -22,14 +22,14 @@ impl Rig {
     }
 
     /// A click past the double-click time of the last one.
-    fn lone_click(&mut self, p: [f64; 3]) {
+    pub(super) fn lone_click(&mut self, p: [f64; 3]) {
         for _ in 0..30 {
             self.frame(vec![]);
         }
         self.click(p);
     }
 
-    fn slab(&mut self, offset: f64) {
+    pub(super) fn slab(&mut self, offset: f64) {
         let level = self.a.ed.level;
         let m = &mut self.a.ed.model;
         let slab_type = m.default_slab_type().unwrap().0;
@@ -39,7 +39,7 @@ impl Rig {
         self.settle();
     }
 
-    fn raised(&mut self, z: f32, tool: Tool) {
+    pub(super) fn raised(&mut self, z: f32, tool: Tool) {
         let (level, elev) = (self.a.ed.level, self.a.ed.scene_elevation());
         let e = &mut self.a.view.e3;
         (e.plane, e.plane_user, e.plane_elev) = (WorkPlane::level(level, z), true, elev);
@@ -47,18 +47,18 @@ impl Rig {
         self.settle();
     }
 
-    fn ctrl_z(&mut self) {
+    pub(super) fn ctrl_z(&mut self) {
         let modifiers = egui::Modifiers::COMMAND;
         self.frame(vec![Event::Key { key: Key::Z, physical_key: Some(Key::Z), pressed: true, repeat: false, modifiers }]);
         self.settle();
     }
 
-    fn half(&self) -> f64 {
+    pub(super) fn half(&self) -> f64 {
         self.a.ed.current_type().unwrap().thickness() / 2.0
     }
 }
 
-fn near(a: f64, b: f64, tol: f64) -> bool {
+pub(super) fn near(a: f64, b: f64, tol: f64) -> bool {
     (a - b).abs() <= tol
 }
 
@@ -289,7 +289,7 @@ fn a_chain_drawn_in_3d_is_the_chain_drawn_in_the_plan() {
     assert!(a.len() == b.len() && a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| near(*x, *y, 0.02)), "{a:?} {b:?}");
 }
 
-fn body_box(r: &Rig, t: Target) -> Aabb {
+pub(super) fn body_box(r: &Rig, t: Target) -> Aabb {
     let b = r.a.view.e3.bodies.as_ref().expect("bodies");
     b.list[b.of(t).expect("a body")].aabb
 }

@@ -1865,6 +1865,9 @@ impl PlanView {
             if !input.is_empty() {
                 cursor_labels.push(Prio::Input, Style::Dim(Plate::Editing), format!("{input}▏"));
             }
+            if let Some(text) = ed.mass.as_ref().and_then(|m| m.typed_label()) {
+                cursor_labels.push(Prio::Input, Style::Dim(Plate::Editing), text);
+            }
             let anchor = if ed.tool_armed() {
                 to_s(ed.wall_snapped())
             } else {

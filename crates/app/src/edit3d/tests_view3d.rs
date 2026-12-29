@@ -11,6 +11,8 @@ use egui::{Event, Key, PointerButton, Pos2};
 
 #[path = "edit_mouse_tests.rs"]
 mod edit_mouse;
+#[path = "tools_mouse_tests.rs"]
+mod tools_mouse;
 
 struct Rig {
     a: EditorApp,

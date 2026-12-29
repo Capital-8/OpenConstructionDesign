@@ -1,0 +1,389 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Mass, host, turning and copying tools by presses in the 3D view: each step against the model,
+//! the plan tool, the drawn body, undo, redo and the reopened file.
+
+use super::edit_mouse::{body_box, near};
+use super::*;
+use crate::units::Units;
+use ddc_model::{Form, MassSpec};
+use rusqlite::types::Value;
+
+type Rows = Vec<(String, Vec<Value>)>;
+
+const TABLES: [&str; 11] =
+    ["wall", "opening", "slab", "roof", "stair", "ramp", "col", "beam", "comp", "mass", "curtain_wall"];
+
+fn rows(m: &ddc_model::Model) -> Rows {
+    let mut out = vec![];
+    for t in TABLES {
+        let mut st = m.sql().prepare(&format!("SELECT * FROM {t} ORDER BY id")).unwrap_or_else(|e| panic!("{t}: {e}"));
+        let n = st.column_count();
+        let got = st.query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>()).unwrap();
+        out.extend(got.map(|r| (t.to_string(), r.unwrap())));
+    }
+    out
+}
+
+/// Numbers within 2 cm, packed outlines by their length, everything else alike.
+fn alike(a: &Rows, b: &Rows) -> Result<(), String> {
+    let cell = |x: &Value, y: &Value| match (x, y) {
+        (Value::Real(x), Value::Real(y)) => near(*x, *y, 0.02),
+        (Value::Blob(x), Value::Blob(y)) => x.len() == y.len(),
+        _ => x == y,
+    };
+    if a.len() != b.len() {
+        return Err(format!("{} rows and {}", a.len(), b.len()));
+    }
+    for ((t, x), (u, y)) in a.iter().zip(b) {
+        if t != u || x.len() != y.len() || !x.iter().zip(y).all(|(p, q)| cell(p, q)) {
+            return Err(format!("{t} {x:?}\n{u} {y:?}"));
+        }
+    }
+    Ok(())
+}
+
+impl Rig {
+    /// One step of the model: undone, done again, saved and opened again with the same rows.
+    fn proven(&mut self, what: &str, before: &Rows, steps: usize) {
+        let after = rows(&self.a.ed.model);
+        assert_ne!(*before, after, "{what}: nothing written, {}", self.status());
+        assert_eq!(self.a.ed.undo_len(), steps + 1, "{what}: one undo step");
+        self.a.ed.undo();
+        self.settle();
+        assert_eq!(*before, rows(&self.a.ed.model), "{what}: undone");
+        self.a.ed.redo();
+        self.settle();
+        assert_eq!(after, rows(&self.a.ed.model), "{what}: done again");
+        let dir = std::env::temp_dir().join(format!("ddc-w5-{}-{:?}", std::process::id(), std::thread::current().id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("m.db");
+        _ = std::fs::remove_file(&file);
+        self.a.ed.model.backup_to(&file).unwrap();
+        let again = rows(&ddc_model::Model::open(&file.to_string_lossy()).unwrap());
+        _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(after, again, "{what}: opened again");
+    }
+
+    fn steps(&self) -> (Rows, usize) {
+        (rows(&self.a.ed.model), self.a.ed.undo_len())
+    }
+
+    /// The storey three metres up, made when the project has none there.
+    fn upstairs(&mut self) -> f64 {
+        let z = self.a.ed.elevation + 3.0;
+        let at = |r: &Rig| r.a.ed.levels().iter().find(|l| near(l.2, z, 1e-6)).map(|l| l.0);
+        if at(self).is_none() {
+            self.a.ed.add_level("Up", z);
+        }
+        let id = at(self).expect("the level above");
+        self.a.ed.set_level(id);
+        self.settle();
+        self.look();
+        z
+    }
+
+    fn cube(&mut self, z: f64) -> i64 {
+        let level = self.a.ed.level;
+        let form = Form::Cuboid { lo: (0.0, 0.0, z), hi: (2.0, 2.0, z + 2.0) };
+        let id = self.a.ed.model.add_mass(&MassSpec { level, name: "Box".into(), void: false, inplace: false, form }).unwrap();
+        self.a.ed.reload().unwrap();
+        self.settle();
+        id
+    }
+
+    fn volume(&self, mass: i64) -> f64 {
+        self.a.ed.model.mass_body(mass).unwrap().volume()
+    }
+}
+
+#[test]
+fn a_length_typed_for_a_form_is_in_the_units_of_the_project() {
+    for (units, text, want) in [(Units::Metric, "1500", 1.5), (Units::Imperial, "5'", 1.524), (Units::Imperial, "2'-6\"", 0.762)] {
+        let mut r = Rig::new(&[]);
+        r.a.ed.set_units(units);
+        let m = r.cube(0.0);
+        r.flat_look();
+        assert!(r.a.run("mass.push_pull"));
+        r.settle();
+        r.lone_click([1.0, 1.0, 2.0]);
+        let (before, steps) = r.steps();
+        r.typed(text);
+        r.key(Key::Enter);
+        assert!(near(r.volume(m), 8.0 + 4.0 * want, 1e-6), "{text}: {} {}", r.volume(m), r.status());
+        r.proven(text, &before, steps);
+    }
+}
+
+#[test]
+fn a_length_that_is_no_number_changes_no_form() {
+    let mut r = Rig::new(&[]);
+    let m = r.cube(0.0);
+    r.flat_look();
+    r.pick(Target::from_sel(Sel::Mass(m)).expect("a mass"));
+    assert!(r.a.run("mass.shell"));
+    r.settle();
+    r.lone_click([1.0, 1.0, 2.0]);
+    r.typed("3..5");
+    r.key(Key::Enter);
+    assert!(near(r.volume(m), 8.0, 1e-9) && r.a.ed.mass.is_some(), "{} {}", r.volume(m), r.status());
+    // the keys belong to the command: Backspace corrects the text and deletes nothing
+    (0..4).for_each(|_| r.key(Key::Backspace));
+    r.typed("200");
+    r.key(Key::Enter);
+    assert_eq!(r.count("mass"), 1);
+    assert!(near(r.volume(m), 8.0 - 1.6 * 1.6 * 1.8, 1e-6), "{} {}", r.volume(m), r.status());
+}
+
+#[test]
+fn a_face_is_pulled_by_the_path_of_the_cursor() {
+    for (floor, up) in [(false, false), (true, false), (false, true)] {
+        let mut r = Rig::new(&[]);
+        let z = if up { r.upstairs() } else { 0.0 };
+        if floor {
+            r.slab(0.0);
+        }
+        let m = r.cube(0.0);
+        r.flat_look();
+        assert!(r.a.run("mass.push_pull"));
+        r.settle();
+        r.lone_click([1.0, 1.0, z + 2.0]);
+        let (before, steps) = r.steps();
+        let (from, to) = (r.screen([1.0, 1.0, z + 2.0]), r.screen([1.0, 1.0, z + 3.0]));
+        r.drag(from, to);
+        assert!(near(r.volume(m), 12.0, 0.45), "floor {floor} up {up}: {} {}", r.volume(m), r.status());
+        r.proven("pull", &before, steps);
+    }
+}
+
+#[test]
+fn an_outline_on_a_raised_face_is_pushed_where_it_was_drawn() {
+    let mut r = Rig::new(&[]);
+    let z = r.upstairs();
+    let m = r.cube(0.5);
+    assert!(r.a.run("mass.push_region"));
+    r.settle();
+    let top = z + 2.5;
+    let (before, steps) = r.steps();
+    for (x, y) in [(0.5, 0.5), (1.5, 0.5), (1.5, 1.5), (0.5, 1.5)] {
+        r.lone_click([x, y, top]);
+    }
+    r.typed("500");
+    r.key(Key::Enter);
+    assert!(near(r.volume(m), 8.5, 0.02), "{} {}", r.volume(m), r.status());
+    r.proven("outline", &before, steps);
+}
+
+/// The ribbon tools pressed on the upper storey write the same rows from the plan and from 3D.
+#[test]
+fn elements_of_the_upper_storey_are_the_same_from_the_plan_and_from_3d() {
+    use crate::wall_tool::{Event as E, Key as K};
+    let line: &[(f64, f64)] = &[(0.5, 0.5), (3.5, 0.5)];
+    let ring: &[(f64, f64)] = &[(0.0, 0.0), (4.0, 0.0), (4.0, 3.0), (0.0, 3.0)];
+    let mut bad = vec![];
+    for units in [Units::Metric, Units::Imperial] {
+        for (tool, pts) in [
+            ("arch.stair", line), ("arch.ramp", line), ("str.beam", line), ("arch.column", &line[..1]),
+            ("arch.floor", ring), ("str.slab", ring), ("arch.ceiling", ring), ("arch.roof", ring),
+        ] {
+            let start = |tool: &str| {
+                let mut r = Rig::new(&[]);
+                r.a.ed.set_units(units);
+                let z = r.upstairs();
+                assert!(r.a.run(tool), "{tool}");
+                r.settle();
+                (r, z)
+            };
+            let (mut d3, z) = start(tool);
+            let (before, steps) = d3.steps();
+            pts.iter().for_each(|p| d3.lone_click([p.0, p.1, z]));
+            d3.key(Key::Enter);
+            let (mut plan, _) = start(tool);
+            for p in pts {
+                plan.a.ed.handle(E::Move(v2(p.0, p.1)));
+                plan.a.ed.handle(E::Click(v2(p.0, p.1)));
+            }
+            plan.a.ed.handle(E::Key(K::Enter));
+            let (a, b) = (rows(&d3.a.ed.model), rows(&plan.a.ed.model));
+            if a.len() == before.len() {
+                bad.push(format!("{units:?} {tool}: nothing, {}", d3.status()));
+            } else if let Err(e) = alike(&a, &b) {
+                bad.push(format!("{units:?} {tool}: {e}"));
+            } else {
+                d3.key(Key::Escape);
+                d3.key(Key::Escape);
+                d3.proven(tool, &before, steps);
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn a_window_stands_where_the_wall_of_the_upper_storey_is_clicked() {
+    let mut r = Rig::new(&[]);
+    let z = r.upstairs();
+    r.a.ed.commit_walls(vec![(v2(0.0, 0.0), v2(6.0, 0.0))]);
+    r.a.ed.selection.clear();
+    r.flat_look();
+    assert!(r.a.run("arch.window"));
+    r.settle();
+    let (before, steps) = r.steps();
+    let t = r.half();
+    r.lone_click([4.0, -t, z + 2.6]);
+    let o = *r.a.ed.openings.first().unwrap_or_else(|| panic!("{}", r.status()));
+    assert!(near(o.along + o.width / 2.0, 4.0, 0.11), "{o:?}");
+    assert!(near(o.sill, r.a.ed.otool.ty.sill, 1e-9), "{o:?}");
+    r.key(Key::Escape);
+    r.key(Key::Escape);
+    r.proven("window", &before, steps);
+}
+
+#[test]
+fn walls_are_attached_to_the_floor_clicked() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    r.slab(4.0);
+    r.flat_look();
+    let w = Target::new(Cat::Wall, r.walls()[0]);
+    r.pick(w);
+    assert!(r.a.run("e3d.attach_top"));
+    r.settle();
+    let (before, steps) = r.steps();
+    r.lone_click([6.0, 2.0, 4.0]);
+    assert_eq!(r.a.ed.undo_len(), steps + 1, "{}", r.status());
+    let under = body_box(&r, w).max.z;
+    let slab = r.a.view.e3.bodies.as_ref().unwrap().list.iter().find(|b| b.target.is_some_and(|t| t.cat == Cat::Slab)).unwrap().aabb;
+    assert!((under - slab.min.z).abs() < 1e-3, "wall top {under}, floor {}", slab.min.z);
+    r.a.ed.undo();
+    r.settle();
+    assert_eq!(before, rows(&r.a.ed.model));
+    assert!((body_box(&r, w).max.z - 3.0).abs() < 1e-3);
+}
+
+#[test]
+fn tab_reaches_the_wall_behind_and_the_click_takes_it() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))]);
+    r.flat_look();
+    let eye = r.a.view.camera.eye();
+    // a point of the far wall seen through the near one
+    let far = if eye.y < 1.0 { (2.0, 0.6) } else { (0.0, 0.6) };
+    let at = r.screen([2.0, far.0, far.1]);
+    let sel = |r: &Rig| r.a.ed.selection.clone();
+    r.click_at(at);
+    let first = sel(&r);
+    assert_eq!(first.len(), 1);
+    for _ in 0..30 {
+        r.frame(vec![]);
+    }
+    r.key(Key::Tab);
+    let shown = r.a.view.e3.hover;
+    r.mouse(at, true);
+    r.mouse(at, false);
+    r.settle();
+    assert_ne!(sel(&r), first, "{shown:?}");
+    assert_eq!(sel(&r), shown.and_then(|t| t.sel()).into_iter().collect::<Vec<_>>(), "the click takes what Tab showed");
+}
+
+#[test]
+fn the_ring_turns_by_the_angle_pulled_and_by_the_angle_typed() {
+    for typed in [None, Some("30")] {
+        let mut r = Rig::new(&[((0.0, 2.0), (4.0, 2.0))]);
+        r.a.view.e3.gizmo = true;
+        let w = r.walls()[0];
+        r.pick(Target::new(Cat::Wall, w));
+        let (before, steps) = r.steps();
+        let e = &r.a.view.e3;
+        let o = e.gizmo_origin(e.bodies.as_ref().unwrap()).expect("a gizmo");
+        let radius = gizmo::RING_PX * gizmo::Shape::new(&Cam::new(&r.a.view.camera, e.rect.unwrap()), o).s;
+        let on = |deg: f32| {
+            let a = deg.to_radians();
+            [f64::from(o.x + radius * a.cos()), f64::from(o.y + radius * a.sin()), f64::from(o.z)]
+        };
+        let (from, to) = (r.screen(on(200.0)), r.screen(on(245.0)));
+        let want: f64 = match typed {
+            None => {
+                r.drag(from, to);
+                45.0
+            }
+            Some(s) => {
+                r.frame(vec![Event::PointerMoved(from)]);
+                r.mouse(from, true);
+                r.frame(vec![Event::PointerMoved(from + (to - from) * 0.5)]);
+                r.frame(vec![Event::PointerMoved(to)]);
+                r.typed(s);
+                r.key(Key::Enter);
+                r.mouse(to, false);
+                r.settle();
+                30.0
+            }
+        };
+        let s = &r.a.ed.walls[0];
+        let got = (s.b.y - s.a.y).atan2(s.b.x - s.a.x).to_degrees();
+        assert!(near(got, want, 0.05), "{typed:?}: {got} for {want}, {}", r.status());
+        assert!(near((s.a.x + s.b.x) / 2.0, 2.0, 1e-3) && near((s.a.y + s.b.y) / 2.0, 2.0, 1e-3), "about its middle");
+        r.proven("turn", &before, steps);
+    }
+}
+
+#[test]
+fn mirror_and_array_take_their_second_point_on_the_upper_storey() {
+    for (tool, text) in [("mod.mirror", ""), ("mod.array", "3;2000")] {
+        let mut r = Rig::new(&[]);
+        let z = r.upstairs();
+        let c = r.column((1.0, 1.0));
+        r.flat_look();
+        r.pick(Target::new(Cat::Column, c));
+        assert!(r.a.run(tool), "{tool}");
+        r.settle();
+        let (before, steps) = r.steps();
+        r.lone_click([2.0, 0.0, z]);
+        if text.is_empty() {
+            r.lone_click([2.0, 3.0, z]);
+        } else {
+            let at = r.screen([4.0, 0.0, z]);
+            r.frame(vec![Event::PointerMoved(at)]);
+            r.typed(text);
+            r.key(Key::Enter);
+        }
+        let at: Vec<(f64, f64)> = {
+            let m = &r.a.ed.model;
+            let mut st = m.sql().prepare("SELECT id FROM col ORDER BY id").unwrap();
+            let ids: Vec<i64> = st.query_map([], |q| q.get(0)).unwrap().flatten().collect();
+            ids.into_iter().map(|i| m.column(i).unwrap().at).collect()
+        };
+        let want: &[(f64, f64)] = if text.is_empty() { &[(1.0, 1.0), (3.0, 1.0)] } else { &[(1.0, 1.0), (3.0, 1.0), (5.0, 1.0)] };
+        let ok = at.len() == want.len() && at.iter().zip(want).all(|(a, b)| near(a.0, b.0, 0.03) && near(a.1, b.1, 0.03));
+        assert!(ok, "{tool}: {at:?} for {want:?}, {}", r.status());
+        r.proven(tool, &before, steps);
+    }
+}
+
+/// A copy to other storeys keeps sizes, openings and the height above its own floor.
+#[test]
+fn a_wall_with_a_window_is_copied_to_two_storeys() {
+    let mut r = Rig::new(&[((0.0, 0.0), (6.0, 0.0))]);
+    let wall = r.walls()[0];
+    let spec = OpeningSpec { along: 2.0, width: 1.2, sill: 0.9, height: 1.4, kind: "window".into() };
+    r.a.ed.model.add_opening(wall, &spec).unwrap();
+    let own = r.a.ed.level;
+    let z = r.a.ed.elevation;
+    let levels: Vec<i64> = [30.0, 33.0].iter().map(|h| r.a.ed.add_level(&format!("+{h}"), z + h).expect("a level")).collect();
+    r.a.ed.set_level(own);
+    r.a.ed.reload().unwrap();
+    r.settle();
+    let (before, steps) = r.steps();
+    let clip = Arc::new(r.a.ed.model.clip_copy(&[("wall", wall)]).unwrap());
+    let made = crate::clip_tools::commit_n(&mut r.a.ed, clip, None, levels.clone());
+    assert!(made.is_some(), "{}", r.status());
+    assert_eq!((r.count("wall"), r.count("opening")), (3, 3));
+    for l in levels {
+        r.a.ed.set_level(l);
+        r.settle();
+        assert_eq!((r.a.ed.walls.len(), r.a.ed.openings.len()), (1, 1));
+        let (w, o) = (&r.a.ed.walls[0], r.a.ed.openings[0]);
+        assert!(near(w.height, 3.0, 1e-9) && near(o.sill, 0.9, 1e-9) && near(o.along, 2.0, 1e-9), "{} {o:?}", w.height);
+        let b = body_box(&r, Target::new(Cat::Wall, w.id));
+        assert!(b.min.z.abs() < 1e-3 && (b.max.z - 3.0).abs() < 1e-3, "{b:?}");
+    }
+    r.proven("copy to levels", &before, steps);
+}
