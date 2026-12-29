@@ -114,7 +114,7 @@ fn nudges(ctx: &egui::Context) -> bool {
 
 /// No field, handle or button outside `canvas` has the keyboard, and no window is in front.
 pub(crate) fn keyboard_free(ctx: &egui::Context, canvas: Option<Id>) -> bool {
-    crate::ui_kit::canvas_owns_keys(ctx) && ctx.memory(|m| m.focused().is_none_or(|f| Some(f) == canvas))
+    crate::ui_kit::canvas_owns_keys(ctx) && crate::shell::pane_focus::focused(ctx).is_none_or(|f| Some(f) == canvas)
 }
 
 /// Signs typed by a zoom key, with and without Alt (a Mac types other signs with it).
@@ -282,7 +282,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
 /// a drag in points and whether it is a move. `on`: the keys were taken in an earlier frame.
 pub fn arrows(ui: &egui::Ui, resp: &egui::Response, on: &mut bool) -> Option<(egui::Vec2, bool)> {
     let ctx = ui.ctx();
-    let here = resp.hovered() || resp.has_focus() || ddc_ui::widgets::ring_is_on(ctx, resp.id);
+    let here = resp.hovered() || resp.has_focus() || crate::shell::pane_focus::canvas_focused(resp);
     let free = here && keyboard_free(ctx, Some(resp.id)) && !nudges(ctx);
     if resp.has_focus() {
         let lock = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, ..Default::default() };

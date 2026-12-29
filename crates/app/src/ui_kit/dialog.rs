@@ -981,7 +981,7 @@ pub fn free_enter(ctx: &egui::Context) -> bool {
 /// caller was not `busy` (an armed tool): egui drops the focus on Esc before anyone can look.
 pub fn card_esc(ctx: &egui::Context, id: Id, busy: bool) -> bool {
     let taken = busy
-        || ctx.memory(|m| m.focused().is_some())
+        || crate::shell::pane_focus::focused(ctx).is_some()
         || egui::Popup::is_any_open(ctx)
         || key_owner(ctx) != KeyOwner::Canvas;
     let pass = ctx.cumulative_pass_nr();

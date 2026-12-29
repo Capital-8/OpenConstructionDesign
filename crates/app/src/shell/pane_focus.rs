@@ -2,8 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! F6 / Shift+F6: keyboard focus cycles over the visible panes (browser, canvas, properties,
 //! chat). Each pane draws one focusable landmark; the request lands on it and the shared focus
-//! ring (`widgets::focus_ring`) shows where the focus is. The canvas gets the ring alone: its keys
-//! work while no widget has the focus, as after a click on it.
+//! ring (`widgets::focus_ring`) shows where the focus is. A drawing with the focus is no typing:
+//! whoever reads keys for it asks [`keys_taken`] or [`focused`], not egui.
 
 use std::cell::Cell;
 
@@ -25,12 +25,10 @@ impl Pane {
     fn id(self) -> egui::Id {
         egui::Id::new(("ddc.pane.anchor", self.idx()))
     }
-    /// The canvas reuses the viewport's own widget id, remembered by [`land_canvas`].
+    /// The canvas has a landmark per view, the focused one remembered by [`land_canvas`].
     fn focus_id(self, ctx: &egui::Context) -> egui::Id {
         match self {
-            Pane::Canvas => ctx
-                .data(|d| d.get_temp::<egui::Id>(egui::Id::new("ddc.pane.canvas")))
-                .unwrap_or_else(|| self.id()),
+            Pane::Canvas => canvas_mark(ctx).unwrap_or_else(|| self.id()),
             _ => self.id(),
         }
     }
@@ -140,18 +138,8 @@ pub fn land(ctx: &egui::Context, pane: Pane, resp: &egui::Response) {
         if ctx.cumulative_pass_nr() > pass + 3 {
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         } else if i == pane.idx() {
-            if pane == Pane::Canvas {
-                ctx.memory_mut(|m| {
-                    if let Some(id) = m.focused() {
-                        m.surrender_focus(id);
-                    }
-                });
-                ddc_ui::widgets::ring_on(ctx, resp.id);
-                ctx.data_mut(|d| d.insert_temp(egui::Id::new(LAST), pane.idx()));
-            } else {
-                resp.request_focus();
-                ddc_ui::widgets::note_keyboard_focus(ctx);
-            }
+            resp.request_focus();
+            ddc_ui::widgets::note_keyboard_focus(ctx);
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         }
     }
@@ -173,22 +161,64 @@ pub fn anchor(ui: &mut egui::Ui, pane: Pane) -> egui::Response {
     resp
 }
 
-/// Landmark over an existing widget (the canvas): same id scheme, no extra strip.
-pub fn land_canvas(ctx: &egui::Context, resp: &egui::Response) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::new("ddc.pane.canvas"), resp.id));
-    canvas_role(ctx, resp);
-    land(ctx, Pane::Canvas, resp);
+/// What a canvas senses: Tab and F6 stop at its landmark. A focused widget that senses clicks
+/// would take Enter and Space for a click of its own.
+pub const CANVAS: egui::Sense = egui::Sense::CLICK.union(egui::Sense::DRAG);
+
+const MARK: &str = "ddc.pane.canvas_mark";
+
+fn mark_id(canvas: egui::Id) -> egui::Id {
+    canvas.with("landmark")
 }
 
-/// F6 went to the canvas and nothing was clicked or focused since.
+fn canvas_mark(ctx: &egui::Context) -> Option<egui::Id> {
+    ctx.data(|d| d.get_temp(egui::Id::new(MARK)))
+}
+
+/// The landmark of a canvas, named for screen readers. A canvas that senses focus itself (a walk
+/// in 3D) is its own landmark and keeps every key.
+pub fn land_canvas(ui: &egui::Ui, resp: &egui::Response) {
+    let ctx = ui.ctx();
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("ddc.pane.canvas"), resp.id));
+    let own = resp.sense.is_focusable();
+    let mark = if own {
+        resp.clone()
+    } else {
+        ui.interact(resp.rect, mark_id(resp.id), egui::Sense::focusable_noninteractive())
+    };
+    ctx.accesskit_node_builder(mark.id, |n| {
+        n.set_role(egui::accesskit::Role::Canvas);
+        n.set_label(crate::tr("ui_tour.canvas.title", &[]));
+    });
+    land(ctx, Pane::Canvas, &mark);
+    if !own && canvas_focused(resp) {
+        // the arrows and Esc are for the drawing: egui would move or drop the focus
+        let keep = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, tab: false };
+        ctx.memory_mut(|m| m.set_focus_lock_filter(mark.id, keep));
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new(MARK), mark.id));
+    }
+}
+
+/// The landmark of this canvas has the focus.
+pub fn canvas_focused(canvas: &egui::Response) -> bool {
+    canvas.ctx.memory(|m| m.has_focus(mark_id(canvas.id)))
+}
+
+/// The widget the keys belong to: the focused one, unless that is the landmark of a drawing.
+pub fn focused(ctx: &egui::Context) -> Option<egui::Id> {
+    let mark = canvas_mark(ctx);
+    ctx.memory(|m| m.focused()).filter(|f| Some(*f) != mark)
+}
+
+/// A field or another control has the keys, so the tools of the drawing leave them alone.
+pub fn keys_taken(ctx: &egui::Context) -> bool {
+    focused(ctx).is_some()
+}
+
 #[cfg(test)]
 pub(crate) fn on_canvas(ctx: &egui::Context) -> bool {
-    ddc_ui::widgets::ring_is_on(ctx, Pane::Canvas.focus_id(ctx))
-}
-
-/// Screen readers (and the layout probe) tell the drawing from the chrome around it.
-fn canvas_role(ctx: &egui::Context, resp: &egui::Response) {
-    ctx.accesskit_node_builder(resp.id, |n| n.set_role(egui::accesskit::Role::Canvas));
+    let id = ctx.memory(|m| m.focused());
+    id.is_some() && id == canvas_mark(ctx)
 }
 
 fn h_next(_: &mut super::EditorApp) {
@@ -311,34 +341,45 @@ mod tests {
         assert!(ddc_ui::widgets::keyboard_focus(&ctx));
     }
 
-    /// The drawing F6 went to has the ring and all keys; a field then takes both from it.
+    /// The drawing F6 went to holds the focus through arrows and Esc, and that is no typing.
     #[test]
     fn a_canvas_with_the_focus_keeps_its_keys() {
         let ctx = egui::Context::default();
         let mut text = String::new();
-        let mut draw = |typing: bool| {
-            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+        let mut draw = |typing: bool, key: Option<egui::Key>| {
+            let press = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let input = egui::RawInput { events: key.map(press).into_iter().collect(), ..Default::default() };
+            let mut clicked = false;
+            let _ = ctx.run(input, |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    let r = ui.allocate_response(egui::vec2(50.0, 50.0), egui::Sense::click_and_drag());
-                    land_canvas(ctx, &r);
+                    let r = ui.allocate_response(egui::vec2(50.0, 50.0), CANVAS);
+                    land_canvas(ui, &r);
+                    clicked |= r.clicked();
                     let te = ui.text_edit_singleline(&mut text);
                     if typing {
                         te.request_focus();
                     }
                 });
             });
+            clicked
         };
-        draw(false);
+        draw(false, None);
         request(false);
         apply(&ctx, [false, true, false, false], false);
-        draw(false);
-        draw(false);
-        assert!(on_canvas(&ctx) && ddc_ui::widgets::keyboard_focus(&ctx), "no ring on the canvas");
-        assert!(!ctx.wants_keyboard_input(), "the canvas keeps its keys from the drawing");
+        for _ in 0..3 {
+            draw(false, None);
+        }
+        use egui::Key;
+        for k in [Key::ArrowRight, Key::ArrowDown, Key::Escape, Key::Enter, Key::Space] {
+            assert!(!draw(false, Some(k)), "{k:?} clicked the canvas");
+            draw(false, None);
+            assert!(on_canvas(&ctx), "{k:?} took the focus from the canvas");
+            assert!(!keys_taken(&ctx));
+        }
         assert_eq!(current(&ctx), Some(Pane::Canvas), "the next F6 starts elsewhere");
-        draw(true);
-        draw(false);
-        assert!(ctx.wants_keyboard_input() && !on_canvas(&ctx), "a text field has the keys");
+        draw(true, None);
+        draw(false, None);
+        assert!(keys_taken(&ctx) && !on_canvas(&ctx), "a text field has the keys");
     }
 
     #[test]

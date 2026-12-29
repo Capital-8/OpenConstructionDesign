@@ -575,7 +575,7 @@ impl Edit3d {
 pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let e = &mut a.view.e3;
     e.ru = a.sh.cat.lang == Lang::Ru;
-    if !a.view3d || ctx.wants_keyboard_input() || !crate::ui_kit::canvas_owns_keys(ctx) {
+    if !a.view3d || crate::shell::pane_focus::keys_taken(ctx) || !crate::ui_kit::canvas_owns_keys(ctx) {
         return;
     }
     let live = plan_route::live(&a.ed);

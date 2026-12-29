@@ -421,7 +421,7 @@ fn hurried_shortcuts_typed_into_a_field_leave_the_model_alone() {
     assert!(!r.a.view3d);
 }
 
-/// F6 until the drawing has the ring, then a pause: letters right after a chord are not a command.
+/// F6 until the drawing has the focus, then a pause: letters right after a chord are not a command.
 fn f6_to_canvas(r: &mut Rig) {
     for _ in 0..4 {
         r.key(Key::F6);
@@ -478,7 +478,23 @@ fn hurried_wall_and_arrows_after_f6_on_the_plan() {
     r.key(Key::ArrowRight);
     r.settle(3);
     assert_ne!(x(&r), was, "the arrow did not move the wall");
-    assert!(!r.ctx.wants_keyboard_input(), "the arrow moved the focus instead");
+    assert!(crate::shell::pane_focus::on_canvas(&r.ctx), "the arrow moved the focus instead");
+}
+
+/// A screen reader hears where F6 went: the focused node is the drawing, with its name.
+#[test]
+fn hurried_f6_is_announced_as_the_drawing() {
+    for view in ["view.plan", "view.3d"] {
+        let mut r = Rig::new();
+        r.ctx.enable_accesskit();
+        assert!(r.a.run(view));
+        r.settle(4);
+        f6_to_canvas(&mut r);
+        let tree = r.out.platform_output.accesskit_update.take().expect("an accessibility tree");
+        let node = tree.nodes.iter().find(|n| n.0 == tree.focus).map(|n| &n.1).expect("the focused node");
+        assert_eq!(node.role(), egui::accesskit::Role::Canvas, "{view}");
+        assert_eq!(node.label(), Some(r.a.sh.cat.t("ui_tour.canvas.title").as_str()), "{view}");
+    }
 }
 
 /// The same keys and F6 in a text field stay in the field.

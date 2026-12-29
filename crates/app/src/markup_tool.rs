@@ -172,7 +172,7 @@ pub fn view_frame(
     let ppm = f64::from((ex - o).length()).max(1e-9);
     let to_m = |p: Pos2| [f64::from(p.x - o.x) / ppm, f64::from(o.y - p.y) / ppm, 0.0];
     let resp = ui.interact(rect, ui.id().with("markup_tool"), egui::Sense::click());
-    let keys = !ui.ctx().wants_keyboard_input();
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
     if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         cancel(ed);
         return;
@@ -203,7 +203,7 @@ pub fn frame3d(
     if !armed() {
         return false;
     }
-    let keys = !ui.ctx().wants_keyboard_input();
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
     if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         cancel(ed);
         return true;

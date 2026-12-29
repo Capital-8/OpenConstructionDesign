@@ -1655,7 +1655,7 @@ pub fn after_show_3d(
 /// Mass command keys in 3D (numbers, Enter, Esc, Backspace).
 pub fn keys_3d(ui: &mut egui::Ui, ed: &mut Editor) {
     let free = crate::ui_kit::canvas_owns_keys(ui.ctx());
-    if free && ed.mass.is_some() && !ui.ctx().wants_keyboard_input() {
+    if free && ed.mass.is_some() && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
         for e in ui.input(|i| i.events.clone()) {
             let ev = match e {
                 egui::Event::Text(s) => {

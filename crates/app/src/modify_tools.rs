@@ -1894,7 +1894,7 @@ impl Lane {
             if self.mt.as_ref().is_some_and(|m| m.src.is_some()) {
                 self.mt_window(resp, ed, to_w, r);
             }
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 self.keys(ui, ed);
             }
             return true;
@@ -1982,7 +1982,7 @@ impl Lane {
         if let Some(Some(o)) = o {
             modify::out(ed, o);
         }
-        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+        if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
             modify_keys(ui, ed);
         }
         true

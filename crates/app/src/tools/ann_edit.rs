@@ -231,7 +231,7 @@ impl AnnEdit {
 
 /// No text field and no window has the keyboard.
 fn keys_free(ui: &egui::Ui) -> bool {
-    crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input()
+    crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx())
 }
 
 /// `key` was pressed; nobody after this sees it.

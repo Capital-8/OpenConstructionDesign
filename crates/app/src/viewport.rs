@@ -416,8 +416,10 @@ impl Viewport {
         if self.boxed.begin_frame() {
             ui.ctx().request_repaint();
         }
-        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        // walking, the view takes the letters itself and holds the focus for it
+        let sense = if self.nav.walk.is_some() { Sense::click_and_drag() } else { crate::shell::pane_focus::CANVAS };
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         let resp = crate::nav_scheme::over_handles(ui, resp);
         let screen = ui.ctx().screen_rect();
         let same_window = self.screen.replace(screen) == Some(screen);
@@ -530,7 +532,7 @@ impl Viewport {
         if scheme == crate::nav_scheme::Scheme::Game
             && self.nav.walk.is_none()
             && (resp.hovered() || resp.dragged())
-            && !ui.memory(|m| m.focused().is_some_and(|f| f != resp.id))
+            && crate::shell::pane_focus::focused(ui.ctx()).is_none_or(|f| f == resp.id)
         {
             let letters = ui.input(|i| i.pointer.secondary_down());
             let arrows = self.highlight.is_none();
