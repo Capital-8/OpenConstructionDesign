@@ -656,6 +656,8 @@ impl Model {
             for t in GROUP_TABLES {
                 s.watermark(db, t)?;
             }
+            // elements and documents are written anew: they may take numbers that were free
+            s.track_free_ids(db)?;
             GROUP.with(|g| *g.borrow_mut() = Some(s));
             let before = db.total_changes();
             let v = f(self)?;
@@ -663,7 +665,7 @@ impl Model {
             let s = GROUP.with(|g| g.borrow_mut().take());
             if let (true, Some(s)) = (wrote, s) {
                 let meta = Meta { name: Some(name).filter(|n| !n.is_empty()), old: None, new: None };
-                log(db, kind, 0, meta, &s.into_inv())?;
+                log(db, kind, 0, meta, &s.close(db)?)?;
             }
             Ok(v)
         })();
@@ -1394,6 +1396,45 @@ mod tests {
         again.viewpoint = Some(bare);
         m.topic_import(&again).unwrap();
         assert_eq!(m.topic_get(id).unwrap().viewpoint.unwrap().orbit, None);
+    }
+
+    #[test]
+    fn undo_of_an_import_leaves_no_row_on_numbers_that_were_free() {
+        let (mut m, w) = model_with_wall();
+        let doc = |n: u8| TopicDoc {
+            guid: format!("d0000000-0000-4000-8000-00000000000{n}"),
+            url: String::new(),
+            description: "Markup".into(),
+            file: Some(TopicDocFile {
+                guid: format!("f0000000-0000-4000-8000-00000000000{n}"),
+                name: "note.txt".into(),
+                data: vec![n],
+            }),
+        };
+        let about = |title: &str, n: usize, docs: &[u8]| {
+            let mut t = Topic::new(title);
+            t.elements = vec![TopicElem::local("wall", w); n];
+            t.bcf.docs = docs.iter().map(|d| doc(*d)).collect();
+            t
+        };
+        m.topic_add(&about("First", 1, &[1])).unwrap();
+        let hole = m.topic_add(&about("Hole", 3, &[2, 3, 4])).unwrap();
+        let id = m.topic_add(&about("Last", 1, &[5])).unwrap();
+        m.topic_delete(hole).unwrap();
+        let (all, stored) = (m.topic_all().unwrap(), m.topic_get(id).unwrap());
+        let rows = |m: &Model| -> (i64, i64) {
+            let sql = "SELECT (SELECT count(*) FROM issue_elem), (SELECT count(*) FROM issue_doc)";
+            m.sql().query_row(sql, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+        };
+        assert_eq!(rows(&m), (2, 2));
+        let mut again = stored.clone();
+        again.elements = vec![TopicElem::local("wall", w); 2];
+        again.bcf.docs = vec![doc(6), doc(7)];
+        m.topic_import(&again).unwrap();
+        assert_eq!(rows(&m), (3, 3));
+        m.undo().unwrap();
+        assert_eq!(m.topic_all().unwrap(), all);
+        assert_eq!(rows(&m), (2, 2));
     }
 
     fn exchange_fields() -> TopicBcf {
