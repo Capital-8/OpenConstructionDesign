@@ -99,7 +99,8 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut
             });
             ui.add_space(space::SM);
             ui.horizontal(|ui| {
-                let name = ui.label(tr(ru, "shv.scale"));
+                let name = tr(ru, "shv.scale");
+                ui.label(name.to_string());
                 let vals = scale_choices(0.0, true);
                 let fit = d.picked().map(|r| r.fit).fold(0.0, f64::max);
                 let label = |s: f64| match s > 0.0 || fit <= 0.0 {
@@ -110,7 +111,8 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut
                 let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let mut i = vals.iter().position(|s| *s == d.scale).unwrap_or(0);
                 let list = ddc_ui::widgets::dropdown(ui, &th, "sheet.levels.scale", &mut i, &names, None);
-                if list.labelled_by(name.id).changed() {
+                list.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &name));
+                if list.changed() {
                     d.scale = vals[i];
                 }
             });
