@@ -139,6 +139,8 @@ use crate::Error;
 /// `schema_version` than the file's does not count (something changed the version without the
 /// rule). A build opens a newer file when `min_reader` is at most its own [`VERSION`]; it
 /// leaves tables and columns it does not know as they are and never lowers `schema_version`.
+/// A project file is refused all the same (`probe_project`): an edit that writes a whole row anew
+/// would empty the columns this build does not know.
 /// So an additive step keeps [`MIN_READER`]: new tables, and new columns that are nullable or
 /// have a default. A step that renames, moves or reinterprets data, or adds a NOT NULL column
 /// without a default, raises [`MIN_READER`] to its own number. A newer build must accept rows
