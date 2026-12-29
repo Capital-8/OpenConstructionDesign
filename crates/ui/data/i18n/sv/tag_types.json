@@ -21,5 +21,7 @@
  "tagt.save_first": "Spara typen först",
  "tagt.empty": "Lägg till minst en egenskap",
  "tagt.given": "Ändrade etiketter: {n}",
- "tagt.failed": "Etikettyper: {e}"
+ "tagt.failed": "Etikettyper: {e}",
+ "cmd.ann.tag_types": "Etikettyper…",
+ "cmd.ann.tag_types.desc": "Anger vilka parametrar en etikett visar och på hur många rader."
 }

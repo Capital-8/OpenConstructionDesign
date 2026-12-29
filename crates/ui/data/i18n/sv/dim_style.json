@@ -30,5 +30,6 @@
  "dim_style.text_named": "Text {h} mm",
  "dim_style.hint": "En ändring här ändrar allt i projektet med denna stil.",
  "dim_style.hint_unset": "Utan stil följer måttet ritningsstandarden. Skift+klick väljer fler mått.",
- "dim_style.hint_unset_text": "Välj en stil eller skriv en höjd: den blir en stil för de valda texterna."
+ "dim_style.hint_unset_text": "Välj en stil eller skriv en höjd: den blir en stil för de valda texterna.",
+ "dim_style.templates": "Vymallar med den här stilen: {n}"
 }

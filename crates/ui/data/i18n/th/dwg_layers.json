@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "ไฟล์นี้ไม่ใช่ไฟล์เลเยอร์",
  "dwg_layers.err.version": "โปรแกรมนี้อ่านไฟล์เลเยอร์เวอร์ชัน {version} ไม่ได้",
  "dwg_layers.err.part": "แถว {row}: ไม่มีส่วนของแบบ {part}",
- "dwg_layers.err.value": "{part}: อ่านชื่อ สี หรือความหนาเส้นไม่ได้"
+ "dwg_layers.err.value": "{part}: อ่านชื่อ สี หรือความหนาเส้นไม่ได้",
+ "cmd.view.dwg_layers": "เลเยอร์ DWG…",
+ "cmd.view.dwg_layers.desc": "กำหนดชื่อเลเยอร์และความหนาเส้นของแต่ละส่วนในแบบ DWG"
 }

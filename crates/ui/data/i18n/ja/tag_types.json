@@ -21,5 +21,7 @@
  "tagt.save_first": "先にタイプを保存してください",
  "tagt.empty": "パラメータを 1 つ以上追加してください",
  "tagt.given": "変更されたタグ: {n}",
- "tagt.failed": "タグのタイプ: {e}"
+ "tagt.failed": "タグのタイプ: {e}",
+ "cmd.ann.tag_types": "タグのタイプ…",
+ "cmd.ann.tag_types.desc": "タグに表示するパラメータと行数を設定します。"
 }

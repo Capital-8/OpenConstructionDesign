@@ -13,5 +13,7 @@
  "sheet_num.gap": "Mancanti tra {from} e {to}: {n}",
  "sheet_num.off": "{number} non segue lo schema {pattern}",
  "sheet_num.err.pattern": "Lo schema è un testo a scelta con una sola serie di segni # per il contatore, per esempio {example}",
- "sheet_num.err.range": "Il primo numero e il passo sono numeri interi fino a {max}, il passo almeno 1"
+ "sheet_num.err.range": "Il primo numero e il passo sono numeri interi fino a {max}, il passo almeno 1",
+ "cmd.view.sheet_numbers": "Numeri delle tavole…",
+ "cmd.view.sheet_numbers.desc": "Numera le tavole con un solo schema. Prima mostra i numeri vecchi e nuovi."
 }

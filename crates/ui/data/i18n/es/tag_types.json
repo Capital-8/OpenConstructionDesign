@@ -21,5 +21,7 @@
  "tagt.save_first": "Guarde primero el tipo",
  "tagt.empty": "Añada al menos un parámetro",
  "tagt.given": "Etiquetas cambiadas: {n}",
- "tagt.failed": "Tipos de etiqueta: {e}"
+ "tagt.failed": "Tipos de etiqueta: {e}",
+ "cmd.ann.tag_types": "Tipos de etiqueta…",
+ "cmd.ann.tag_types.desc": "Define qué parámetros muestra una etiqueta y en cuántas líneas."
 }

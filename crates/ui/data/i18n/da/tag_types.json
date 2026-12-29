@@ -21,5 +21,7 @@
  "tagt.save_first": "Gem typen først",
  "tagt.empty": "Tilføj mindst én parameter",
  "tagt.given": "Ændrede mærker: {n}",
- "tagt.failed": "Mærketyper: {e}"
+ "tagt.failed": "Mærketyper: {e}",
+ "cmd.ann.tag_types": "Mærketyper…",
+ "cmd.ann.tag_types.desc": "Angiver, hvilke parametre et mærke viser og på hvor mange linjer."
 }

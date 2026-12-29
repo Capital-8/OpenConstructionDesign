@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "यह लेयर फ़ाइल नहीं है",
  "dwg_layers.err.version": "यह प्रोग्राम लेयर फ़ाइल का संस्करण {version} नहीं पढ़ता",
  "dwg_layers.err.part": "पंक्ति {row}: ड्राइंग का कोई भाग {part} नहीं है",
- "dwg_layers.err.value": "{part}: नाम, रंग या मोटाई पढ़ी नहीं जा सकती"
+ "dwg_layers.err.value": "{part}: नाम, रंग या मोटाई पढ़ी नहीं जा सकती",
+ "cmd.view.dwg_layers": "DWG लेयर…",
+ "cmd.view.dwg_layers.desc": "DWG ड्रॉइंग के हर भाग के लिए लेयर का नाम और रेखा की मोटाई तय करता है।"
 }

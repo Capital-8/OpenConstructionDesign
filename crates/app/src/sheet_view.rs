@@ -2677,16 +2677,11 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 if ddc_ui::widgets::Button::quiet(&number).small().show(ui, &th).clicked() {
                     // the ticked sheets, in project order
                     let ids = sheets.iter().map(|x| x.0).filter(|i| s.members.contains(i)).collect();
-                    let w = NumbersWin::new(ed, ids);
-                    with(|st| st.numbers = Some(w));
+                    open_numbers(ed, ids);
                 }
                 let layers = msg(ru, "dwg_layers.open", &[]);
                 if ddc_ui::widgets::Button::quiet(&layers).small().show(ui, &th).clicked() {
-                    // an open window keeps its edits
-                    if with(|st| st.layers.is_none()) {
-                        let w = LayersWin::new(ed, ru);
-                        with(|st| st.layers = Some(w));
-                    }
+                    open_layers(ed, ru);
                 }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);
@@ -3385,6 +3380,31 @@ fn cmd_duplicate_title(app: &mut EditorApp) {
     duplicate_active(app, false);
 }
 
+fn open_numbers(ed: &Editor, ids: Vec<i64>) {
+    let new = NumbersWin::new(ed, ids.clone());
+    with(|st| match &mut st.numbers {
+        Some(w) => w.retake(ids),
+        none => *none = Some(new),
+    });
+}
+
+/// An open window keeps its edits.
+fn open_layers(ed: &Editor, ru: bool) {
+    if with(|st| st.layers.is_none()) {
+        let w = LayersWin::new(ed, ru);
+        with(|st| st.layers = Some(w));
+    }
+}
+
+fn cmd_numbers(app: &mut EditorApp) {
+    let all = app.ed.model.sheets().unwrap_or_default();
+    open_numbers(&app.ed, all.into_iter().map(|s| s.0).collect());
+}
+
+fn cmd_layers(app: &mut EditorApp) {
+    open_layers(&app.ed, app.sh.cat.lang == Lang::Ru);
+}
+
 fn cmd_sets(app: &mut EditorApp) {
     let s = Sets::new(&app.ed, app.sh.cat.lang == Lang::Ru);
     with(|st| st.sets = Some(s));
@@ -3460,6 +3480,8 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.sheet", cmd_new);
     app.register_command("view.place", cmd_place);
     app.register_command("view.sheet_set", cmd_sets);
+    app.register_command("view.sheet_numbers", cmd_numbers);
+    app.register_command("view.dwg_layers", cmd_layers);
     app.register_command("view.sheet_duplicate", cmd_duplicate);
     app.register_command("view.sheet_duplicate_title", cmd_duplicate_title);
     app.register_command("view.sheets_for_levels", levels_dlg::open);

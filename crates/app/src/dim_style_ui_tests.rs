@@ -103,6 +103,8 @@ fn the_question_before_a_style_goes_counts_apart_and_closes_with_the_panel() {
     run(&mut ed, move |m| m.add_dim_style(&made, &[a, b], &[]).map(|_| ()));
     let (lv, id) = (ed.level, ed.model.dim_styles().unwrap()[0].id);
     run(&mut ed, move |m| m.edit_view_gfx(ddc_model::ViewKey::Plan(lv), |g| g.dim_style = Some(id)));
+    let gfx = ddc_model::ViewGfx { dim_style: Some(id), ..Default::default() };
+    run(&mut ed, move |m| m.add_view_template("T", &[ddc_model::TemplateField::Categories], &gfx).map(|_| ()));
     let ctx = ddc_ui::theme::headless_ctx();
     let frame = |ed: &mut Editor, dims: &[i64]| -> Vec<String> {
         let o = ctx.run(egui::RawInput::default(), |ctx| {
@@ -118,18 +120,30 @@ fn the_question_before_a_style_goes_counts_apart_and_closes_with_the_panel() {
     };
     let ask = crate::tr("dim_style.delete_ask", &[("name", "Walls"), ("n", "2"), ("m", "1")]);
     let used = crate::tr("dim_style.used", &[("n", "2"), ("m", "1")]);
+    let templates = crate::tr("dim_style.templates", &[("n", "1")]);
+    let times = |v: &[String]| v.iter().filter(|s| **s == templates).count();
     frame(&mut ed, &[a]);
     let v = frame(&mut ed, &[a]);
-    assert!(v.contains(&used) && !v.contains(&ask), "{v:?}");
+    assert!(v.contains(&used) && !v.contains(&ask) && times(&v) == 1, "{v:?}");
     ui_kit::asking(&ctx, ask_id(), &id, true);
     frame(&mut ed, &[a]);
     let v = frame(&mut ed, &[a]);
     assert!(v.contains(&ask), "it stays while the panel is shown: {v:?}");
+    assert_eq!(times(&v), 2, "beside the count and in the question: {v:?}");
     frame(&mut ed, &[]);
     frame(&mut ed, &[]);
     frame(&mut ed, &[a]);
     let v = frame(&mut ed, &[a]);
     assert!(v.contains(&used) && !v.contains(&ask), "{v:?}");
+}
+
+#[test]
+fn a_level_with_nothing_but_dimensions_is_no_empty_plan() {
+    let (mut ed, ..) = two();
+    assert!(crate::plan_empty::drawn(&ed) == 0 && crate::plan_empty::annotated(&ed));
+    assert!(crate::shell::has_content(&ed), "no start card over them");
+    ed.add_level("Upper", 3.0).unwrap();
+    assert!(!crate::plan_empty::annotated(&ed));
 }
 
 #[test]

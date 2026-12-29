@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "See ei ole kihtide fail",
  "dwg_layers.err.version": "See programm ei loe kihtide faili versiooni {version}",
  "dwg_layers.err.part": "Rida {row}: joonise osa {part} puudub",
- "dwg_layers.err.value": "{part}: nime, värvi või joonepaksust ei saa lugeda"
+ "dwg_layers.err.value": "{part}: nime, värvi või joonepaksust ei saa lugeda",
+ "cmd.view.dwg_layers": "DWG kihid…",
+ "cmd.view.dwg_layers.desc": "Määrab kihi nime ja joone paksuse DWG joonise igale osale."
 }

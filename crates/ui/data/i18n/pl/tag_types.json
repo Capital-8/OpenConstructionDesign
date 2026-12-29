@@ -21,5 +21,7 @@
  "tagt.save_first": "Najpierw zapisz typ",
  "tagt.empty": "Dodaj co najmniej jeden parametr",
  "tagt.given": "Zmienione etykiety: {n}",
- "tagt.failed": "Typy etykiet: {e}"
+ "tagt.failed": "Typy etykiet: {e}",
+ "cmd.ann.tag_types": "Typy etykiet…",
+ "cmd.ann.tag_types.desc": "Ustala, które parametry pokazuje etykieta i w ilu wierszach."
 }

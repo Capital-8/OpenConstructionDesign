@@ -26,6 +26,12 @@ impl NumbersWin {
         Self { ids, text: p.text, first: f64::from(p.first), step: f64::from(p.step), err: String::new() }
     }
 
+    /// The button pressed again: other sheets, the typed pattern stays.
+    pub fn retake(&mut self, ids: Vec<i64>) {
+        self.ids = ids;
+        self.err.clear();
+    }
+
     /// The pattern as typed, or the reason it is none.
     pub fn pattern(&self, ru: bool) -> Result<NumberPattern, String> {
         let whole = |v: f64| (v.fract() == 0.0 && (0.0..=f64::from(NUMBER_MAX)).contains(&v)).then_some(v as u32);

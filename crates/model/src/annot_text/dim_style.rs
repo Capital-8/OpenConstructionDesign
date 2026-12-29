@@ -435,9 +435,9 @@ impl Model {
         })
     }
 
-    /// How many placed dimensions wear the style, and how many plans and sections draw their
-    /// outer chains in it (by themselves or by their template).
-    pub fn dim_style_users(&self, id: i64) -> Result<(usize, usize), Error> {
+    /// How many placed dimensions wear the style, how many plans and sections draw their outer
+    /// chains in it (by themselves or by their template), and how many view templates name it.
+    pub fn dim_style_users(&self, id: i64) -> Result<(usize, usize, usize), Error> {
         let (a, b) = wearers(&self.db, id)?;
         let mut st = self.db.prepare_cached("SELECT vkind, ref FROM view_gfx WHERE vkind IN ('level','view_def')")?;
         let rows: Vec<(String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
@@ -446,7 +446,10 @@ impl Model {
             let v = if kind == "level" { ViewKey::Plan(r) } else { ViewKey::Section(r) };
             views += usize::from(self.view_gfx(v)?.effective.dim_style == Some(id));
         }
-        Ok((a.len() + b.len(), views))
+        let mut st = self.db.prepare_cached("SELECT spec FROM view_template")?;
+        let specs: Vec<String> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        let templates = specs.iter().filter(|s| crate::view_gfx::ViewGfx::from_json(s).dim_style == Some(id)).count();
+        Ok((a.len() + b.len(), views, templates))
     }
 
     /// The styles of these dimensions and chains, each once; `None` is a dimension without one.

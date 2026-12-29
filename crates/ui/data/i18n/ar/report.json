@@ -22,5 +22,6 @@
  "report.model.fail": "تعذّر إنشاء نسخة النموذج، ولم يُحفظ شيء: {err}",
  "report.crash.notice": "انتهت الجلسة السابقة بتعطل.",
  "report.ended.notice": "انتهت الجلسة السابقة بشكل غير متوقع.",
- "report.crash.action": "الإبلاغ عن مشكلة"
+ "report.crash.action": "الإبلاغ عن مشكلة",
+ "report.no_log": "لا يوجد سجل بعد."
 }

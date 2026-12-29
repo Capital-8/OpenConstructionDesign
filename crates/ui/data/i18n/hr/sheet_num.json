@@ -13,5 +13,7 @@
  "sheet_num.gap": "Nedostaje između {from} i {to}: {n}",
  "sheet_num.off": "{number} ne slijedi uzorak {pattern}",
  "sheet_num.err.pattern": "Uzorak je vaš vlastiti tekst s jednim nizom znakova # za brojač, na primjer {example}",
- "sheet_num.err.range": "Prvi broj i korak su cijeli brojevi do {max}, korak najmanje 1"
+ "sheet_num.err.range": "Prvi broj i korak su cijeli brojevi do {max}, korak najmanje 1",
+ "cmd.view.sheet_numbers": "Brojevi listova…",
+ "cmd.view.sheet_numbers.desc": "Numerira listove prema jednom uzorku. Najprije se prikazuju stari i novi brojevi."
 }

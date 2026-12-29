@@ -1,0 +1,255 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! Windows by keyboard: Tab reaches every control in reading order; and what the windows for
+//! wall types, sheets, layers and tags keep and where their columns stand.
+
+use super::*;
+use std::cell::{Cell, RefCell};
+
+type Frame<'a> = &'a mut dyn FnMut(&egui::Context);
+
+thread_local! {
+    /// While set, every probed window is walked with Tab: how many, and what was wrong.
+    static WALKS: RefCell<Option<(usize, Vec<String>)>> = const { RefCell::new(None) };
+}
+
+fn key(key: egui::Key) -> Vec<egui::Event> {
+    let e = |pressed| egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    vec![e(true), e(false)]
+}
+
+fn click(at: egui::Pos2) -> [Vec<egui::Event>; 3] {
+    let b = |pressed| egui::Event::PointerButton {
+        pos: at,
+        button: egui::PointerButton::Primary,
+        pressed,
+        modifiers: egui::Modifiers::NONE,
+    };
+    [vec![egui::Event::PointerMoved(at)], vec![b(true)], vec![b(false)]]
+}
+
+/// Called by `probe_on`; does nothing unless [`walked`] asked for it.
+pub(super) fn walk(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (f32, f32), p: &Probe, frame: Frame) {
+    if WALKS.with(|w| w.borrow().is_none()) {
+        return;
+    }
+    let live: std::collections::HashSet<u64> = ctx.viewport(|v| {
+        let w = &v.prev_pass.widgets;
+        let on = |r: &&egui::WidgetRect| r.enabled && r.sense.is_focusable();
+        w.layer_ids().flat_map(|l| w.get_layer(l)).filter(on).map(|r| r.id.value()).collect()
+    });
+    let own = |c: &&Control| p.inner.is_none_or(|w| w.expand(40.0).contains(c.rect.center()));
+    let want: Vec<&Control> = p.controls.iter().filter(|c| live.contains(&c.id) && !c.clipped_out).filter(own).collect();
+    let mut order: Vec<u64> = vec![];
+    if let Some(f) = ctx.memory(|m| m.focused()) {
+        ctx.memory_mut(|m| m.surrender_focus(f));
+    }
+    for _ in 0..2 * live.len() + 2 {
+        pass_on(ctx, th, id, screen, key(egui::Key::Tab), &mut *frame);
+        pass_on(ctx, th, id, screen, vec![], &mut *frame);
+        let Some(f) = ctx.memory(|m| m.focused()) else { continue };
+        if order.contains(&f.value()) {
+            break;
+        }
+        order.push(f.value());
+    }
+    let mut bad: Vec<String> =
+        want.iter().filter(|c| !order.contains(&c.id)).map(|c| format!("{id:?}: Tab does not reach {:?} {:?}", c.role, c.label)).collect();
+    if let Some(win) = p.inner {
+        let at = |id: &u64| want.iter().find(|c| c.id == *id);
+        let seen: Vec<_> = order.iter().filter_map(at).collect();
+        let title = |c: &Control| c.rect.center().y < win.top() + 28.0;
+        for w in seen.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            // up is right only into the next column, or out of and into the title bar
+            let beside = b.rect.left() >= a.rect.right() - EPS || b.rect.right() <= a.rect.left() + EPS;
+            if b.rect.bottom() <= a.rect.top() + EPS && !beside && !title(a) && !title(b) {
+                bad.push(format!("{id:?}: Tab goes up from {:?} {:?} to {:?} {:?}", a.label, a.rect, b.label, b.rect));
+            }
+        }
+    }
+    WALKS.with(|w| {
+        if let Some((n, all)) = w.borrow_mut().as_mut() {
+            *n += 1;
+            all.append(&mut bad);
+        }
+    });
+}
+
+/// Runs the probes of `windows` and walks each window they draw with Tab.
+fn walked(windows: &[fn()]) {
+    WALKS.with(|w| *w.borrow_mut() = Some((0, vec![])));
+    windows.iter().for_each(|f| f());
+    let (n, bad) = WALKS.with(|w| w.borrow_mut().take()).unwrap_or_default();
+    assert!(n >= windows.len(), "only {n} windows of {} were walked", windows.len());
+    assert!(bad.is_empty(), "{} faults:\n{}", bad.len(), bad.join("\n"));
+}
+
+#[test]
+fn tab_walks_the_windows_for_sheets_layers_tags_and_the_share_picture() {
+    walked(&[
+        || dwg_layers(Lang::En),
+        || dwg_layers_ask(Lang::En),
+        || sheet_numbers(Lang::En),
+        || tag_types_on(Lang::En, SCREEN),
+        || share_picture(Lang::En),
+        || crate::with_test_locale(Lang::Ar, || dwg_layers(Lang::Ar)),
+        || tag_types_on(Lang::Ar, SCREEN),
+    ]);
+}
+
+#[test]
+fn tab_walks_the_start_page_and_the_update_window() {
+    walked(&[|| start_screen_at_desktop_widths(Lang::En), || update_news(Lang::En)]);
+}
+
+#[test]
+fn tab_walks_every_settings_page() {
+    walked(&[|| settings_anatomy_at_desktop_widths(Lang::En), || qa_settings_logo(Lang::En)]);
+}
+
+#[test]
+fn tab_walks_the_ai_windows() {
+    walked(&[
+        || ai_settings_query(Lang::En),
+        || ai_access(Lang::En, false),
+        || ai_access(Lang::En, true),
+        || ai_audit(Lang::En),
+        || drop(crate::ai::ui::consent::layout_probe(Lang::En)),
+        || drop(crate::ai::ui::attach_ui::layout_probe(Lang::En)),
+    ]);
+}
+
+#[cfg(feature = "link")]
+#[test]
+fn tab_walks_the_link_question() {
+    walked(&[|| drop(crate::link::panel::consent_layout_probe(&mut app_neutral(Lang::En)))]);
+}
+
+/// Cancel and Esc close an unchanged wall type at once and ask about a changed one.
+#[test]
+fn a_changed_wall_type_is_not_left_without_an_answer() {
+    use crate::shell::panels::wall_type_editor as we;
+    crate::with_test_locale(Lang::En, || {
+        let (cat, look) = (Catalog::new(Lang::En), Theme::new(Mode::Dark, Density::Compact));
+        let ask = egui::Id::new(("ddc.modal", "wall_type_editor.ask"));
+        let mut ed = we::test_editor();
+        let id = ed.walls[0].wall_type;
+        let was = ed.model.wall_type_layers_full(id).unwrap().len();
+        // what leaves it, the answer, whether the window goes, whether the layer is stored
+        let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cancel", "profile_sketch.ask.discard_changes", true, false), ("cancel", "dlg.save", true, true)];
+        for (by, answer, goes, stored) in cases {
+            let mut d = we::WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
+            if !answer.is_empty() {
+                assert!(d.add(None));
+            }
+            let (ctx, mut th) = driven_ctx();
+            let shown = Cell::new(true);
+            let mut go = |events: Vec<egui::Event>, id: egui::Id| {
+                pass_on(&ctx, &mut th, id, SCREEN, events, &mut |c| {
+                    if shown.get() {
+                        shown.set(we::window(c, &look, &cat, false, &mut ed, &mut d));
+                    }
+                })
+            };
+            let mut p = Probe::default();
+            for _ in 0..FRAMES {
+                p = go(vec![], dialog_id("wall_type_editor"));
+            }
+            if by == "esc" {
+                go(key(egui::Key::Escape), ask);
+            } else {
+                click(button(&p, by, &cat.t("wall_type.wt.cancel")).rect.center()).into_iter().for_each(|e| drop(go(e, ask)));
+            }
+            assert_eq!(shown.get(), !answer.is_empty(), "{by} {answer}: asks only about changes");
+            if !answer.is_empty() {
+                for _ in 0..FRAMES {
+                    p = go(vec![], ask);
+                }
+                click(button(&p, by, &cat.t(answer)).rect.center()).into_iter().for_each(|e| drop(go(e, ask)));
+                assert_eq!(shown.get(), !goes, "{by} {answer}");
+            }
+            let now = ed.model.wall_type_layers_full(id).unwrap().len();
+            assert_eq!(now, was + usize::from(stored), "{by} {answer}");
+        }
+    });
+}
+
+/// The palette opens all three windows; the numbers window opened again keeps what was typed.
+#[test]
+fn the_palette_opens_numbers_layers_and_tag_types_and_keeps_typed_values() {
+    use crate::modify_tools::tag_types_ui as tags;
+    crate::with_test_locale(Lang::En, || {
+        let mut app = app_neutral(Lang::En);
+        for n in ["1", "2"] {
+            app.ed.model.add_sheet(&ddc_model::SheetDef::new(n, "Plan")).unwrap();
+        }
+        assert!(app.run("view.sheet_numbers"));
+        crate::sheet_view::with(|s| {
+            let w = s.numbers.as_mut().expect("the window is open");
+            (w.text, w.first) = ("X-###".into(), 7.0);
+        });
+        assert!(app.run("view.sheet_numbers"));
+        crate::sheet_view::with(|s| {
+            let w = s.numbers.take().expect("still open");
+            assert_eq!((w.text.as_str(), w.first), ("X-###", 7.0));
+            assert_eq!(w.plan(&app.ed, false).unwrap().len(), 2, "all sheets of the project");
+        });
+        assert!(app.run("view.dwg_layers"));
+        assert!(crate::sheet_view::with(|s| s.layers.take()).is_some());
+        assert!(app.run("ann.tag_types"));
+        let p = probe("tag_types", |ctx| tags::show(ctx, &mut app.ed));
+        tags::close();
+        assert!(p.inner.is_some());
+    });
+}
+
+/// Read from the right the parts stand on the right and name, colour, weight follow leftwards,
+/// every column in one line.
+#[test]
+fn the_layer_table_is_mirrored_with_its_columns_in_line() {
+    for lang in [Lang::En, Lang::Ar] {
+        crate::with_test_locale(lang, || {
+            let mut app = app_neutral(lang);
+            let w = crate::sheet_view::LayersWin::new(&app.ed, false);
+            crate::sheet_view::with(|s| s.layers = Some(w));
+            let p = probe("dwg_layers", |ctx| crate::sheet_view::windows(ctx, &mut app));
+            crate::sheet_view::with(|s| s.layers = None);
+            let col = |k: &str| {
+                let head = format!("{}, ", Catalog::new(lang).t(&format!("dwg_layers.col.{k}")));
+                let x: Vec<f32> = p.controls.iter().filter(|c| c.label.starts_with(&head)).map(|c| c.rect.center().x).collect();
+                assert!(x.len() > 2 && x.iter().all(|v| (v - x[0]).abs() < 1.0), "{lang:?} {k}: {x:?}");
+                x[0]
+            };
+            let part = Catalog::new(lang).t("dwg_layers.col.part");
+            let part = p.spans.iter().find(|s| s.0 == part).expect("head of the parts").1.center().x;
+            let mut x = [part, col("name"), col("color"), col("weight")];
+            if lang == Lang::Ar {
+                x.reverse();
+            }
+            assert!(x.windows(2).all(|w| w[0] < w[1]), "{lang:?}: {x:?}");
+        });
+    }
+}
+
+/// However many fields a row has, its cross stands at the same place at the end of the row.
+#[test]
+fn the_cross_of_a_tag_row_does_not_wander() {
+    use crate::modify_tools::tag_types_ui as win;
+    for lang in [Lang::En, Lang::De, Lang::Ar] {
+        let mut app = app_neutral(lang);
+        win::open_asking(&mut app.ed).unwrap();
+        let p = crate::with_test_locale(lang, || probe("tag_types", |ctx| win::show(ctx, &mut app.ed)));
+        win::close();
+        let cross = Catalog::new(lang).t("annot_text.legend.remove");
+        let x: Vec<f32> = p.controls.iter().filter(|c| c.label == cross).map(|c| c.rect.center().x).collect();
+        assert!(x.len() > 2, "{lang:?}: {:?}", p.controls);
+        assert!(x.iter().all(|v| (v - x[0]).abs() < 1.0), "{lang:?}: {x:?}");
+    }
+}

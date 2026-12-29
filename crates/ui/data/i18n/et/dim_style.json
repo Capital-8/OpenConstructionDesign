@@ -30,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "Muudatus siin muudab projektis kõike, millel on see stiil.",
  "dim_style.hint_unset": "Stiilita mõõt järgib joonise standardit. Shift+klõps valib veel mõõte.",
- "dim_style.hint_unset_text": "Vali stiil või sisesta kõrgus: sellest saab valitud tekstide stiil."
+ "dim_style.hint_unset_text": "Vali stiil või sisesta kõrgus: sellest saab valitud tekstide stiil.",
+ "dim_style.templates": "Selle stiiliga vaatemallid: {n}"
 }

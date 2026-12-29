@@ -30,5 +30,6 @@
  "dim_style.text_named": "Teks {h} mm",
  "dim_style.hint": "Perubahan di sini mengubah semua yang memakai gaya ini di proyek.",
  "dim_style.hint_unset": "Tanpa gaya, dimensi mengikuti standar gambar. Shift+klik memilih dimensi lain.",
- "dim_style.hint_unset_text": "Pilih gaya atau ketik tinggi: menjadi gaya teks yang dipilih."
+ "dim_style.hint_unset_text": "Pilih gaya atau ketik tinggi: menjadi gaya teks yang dipilih.",
+ "dim_style.templates": "Templat tampilan dengan gaya ini: {n}"
 }

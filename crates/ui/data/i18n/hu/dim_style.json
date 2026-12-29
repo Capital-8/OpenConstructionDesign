@@ -30,5 +30,6 @@
  "dim_style.text_named": "Szöveg {h} mm",
  "dim_style.hint": "Az itteni módosítás a projektben mindent megváltoztat, aminek ez a stílusa.",
  "dim_style.hint_unset": "Stílus nélkül a méret a rajzi szabványt követi. Shift+kattintás további méreteket jelöl ki.",
- "dim_style.hint_unset_text": "Válasszon stílust vagy írjon be magasságot: ez a kijelölt szövegek stílusa lesz."
+ "dim_style.hint_unset_text": "Válasszon stílust vagy írjon be magasságot: ez a kijelölt szövegek stílusa lesz.",
+ "dim_style.templates": "Nézetsablonok ezzel a stílussal: {n}"
 }

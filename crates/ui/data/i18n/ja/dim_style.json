@@ -30,5 +30,6 @@
  "dim_style.text_named": "文字 {h} mm",
  "dim_style.hint": "ここでの変更は、プロジェクト内でこのスタイルを使うすべてに反映されます。",
  "dim_style.hint_unset": "スタイルがない寸法は製図規格に従います。Shift+クリックで寸法を追加選択します。",
- "dim_style.hint_unset_text": "スタイルを選ぶか高さを入力してください。選択した文字のスタイルになります。"
+ "dim_style.hint_unset_text": "スタイルを選ぶか高さを入力してください。選択した文字のスタイルになります。",
+ "dim_style.templates": "このスタイルのビュー テンプレート: {n}"
 }

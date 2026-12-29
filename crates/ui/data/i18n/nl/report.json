@@ -22,5 +22,6 @@
  "report.model.fail": "De kopie van het model kon niet worden gemaakt; er is niets opgeslagen: {err}",
  "report.crash.notice": "De vorige sessie is met een crash beëindigd.",
  "report.ended.notice": "De vorige sessie is onverwacht beëindigd.",
- "report.crash.action": "Een probleem melden"
+ "report.crash.action": "Een probleem melden",
+ "report.no_log": "Er is nog geen logboek."
 }

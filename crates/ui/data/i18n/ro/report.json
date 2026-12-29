@@ -22,5 +22,6 @@
  "report.model.fail": "Copia modelului nu a putut fi făcută, nimic nu a fost salvat: {err}",
  "report.crash.notice": "Sesiunea anterioară s-a încheiat cu o blocare.",
  "report.ended.notice": "Sesiunea anterioară s-a încheiat neașteptat.",
- "report.crash.action": "Raportează o problemă"
+ "report.crash.action": "Raportează o problemă",
+ "report.no_log": "Încă nu există un jurnal."
 }

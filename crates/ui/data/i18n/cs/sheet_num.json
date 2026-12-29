@@ -13,5 +13,7 @@
  "sheet_num.gap": "Chybí mezi {from} a {to}: {n}",
  "sheet_num.off": "{number} neodpovídá vzoru {pattern}",
  "sheet_num.err.pattern": "Vzor je váš vlastní text s jednou řadou znaků # pro počítadlo, například {example}",
- "sheet_num.err.range": "První číslo a krok jsou celá čísla do {max}, krok alespoň 1"
+ "sheet_num.err.range": "První číslo a krok jsou celá čísla do {max}, krok alespoň 1",
+ "cmd.view.sheet_numbers": "Čísla listů…",
+ "cmd.view.sheet_numbers.desc": "Očísluje listy podle jednoho vzoru. Nejprve ukáže stará a nová čísla."
 }
