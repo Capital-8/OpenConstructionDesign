@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Stripefundament: klikk en vegg (eller første punkt med Velg vert av) · Esc – avbryt",
  "hint.strip_footing.end": "Stripefundament: velg sluttpunkt · Esc – avbryt",
  "hint.raft.first": "Fundamentplate: velg første punkt i omrisset · Esc – avbryt",
- "hint.raft.next": "Fundamentplate: neste punkt · Enter – fullfør · Esc — fjern siste punkt; uten punkter — avbryt",
+ "hint.raft.next": "Fundamentplate: neste punkt · Enter – fullfør · Esc: fjern siste punkt; uten punkter: avbryt",
  "hint.brace.first": "Avstiver: velg startpunkt (fester seg til søyle/bjelke) · Esc – avbryt",
  "hint.brace.end": "Avstiver: velg sluttpunkt · Esc – avbryt",
  "hint.truss.first": "Fagverk: velg starten av underbeltet · Esc – avbryt",

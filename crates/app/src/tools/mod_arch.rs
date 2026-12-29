@@ -951,7 +951,13 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
             }
             refresh(ed, a);
         }
-        Event::Key(Key::Enter) | Event::Key(Key::Close) => enter(ed, a),
+        Event::Key(Key::Enter) | Event::Key(Key::Close) => {
+            enter(ed, a);
+            // the held angle ends with its outline
+            if a.pts.is_empty() {
+                ed.wall_draft_mut().lock_angle = None;
+            }
+        }
         Event::Key(Key::Arc) => {
             if loop_shapes::supports(a.kind) {
                 let s = a.opts.shape.next();

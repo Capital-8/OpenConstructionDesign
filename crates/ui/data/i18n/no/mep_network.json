@@ -12,7 +12,7 @@
  "tool.disconnect": "Koble fra",
  "tool.route": "Autotrasé",
  "hint.conduit.first": "Kabelrør: første punkt på traséen · Esc for å avbryte",
- "hint.conduit.next": "Kabelrør: neste punkt · Enter eller klikk på et nett for å fullføre · Esc — fjern siste punkt; uten punkter — avbryt",
+ "hint.conduit.next": "Kabelrør: neste punkt · Enter eller klikk på et nett for å fullføre · Esc: fjern siste punkt; uten punkter: avbryt",
  "hint.terminal.place": "Luftterminal: velg plasseringen · Mellomrom for å rotere · Esc for å avslutte",
  "hint.fixture.place": "Sanitærutstyr: velg plasseringen · Mellomrom for å rotere · Esc for å avslutte",
  "hint.light.place": "Lys: velg plasseringen · Esc for å avslutte",

@@ -926,7 +926,13 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
                 t.pts.pop();
             }
         }
-        Event::Key(Key::Escape) => cancel(ed),
+        Event::Key(Key::Escape) => {
+            if !t.input.is_empty() {
+                t.input.clear();
+            } else if t.pts.pop().is_none() {
+                cancel(ed);
+            }
+        }
         Event::Key(Key::Enter) | Event::Key(Key::Close) => finish_plan(ed),
     }
     true
@@ -958,6 +964,10 @@ fn keys(ed: &mut Editor, e: Event) -> bool {
             if t.input.pop().is_none() && t.pts3.pop().is_some() && t.pts3.is_empty() {
                 t.picks.clear();
             }
+            typed(ed);
+        }
+        Event::Key(Key::Escape) if !t.input.is_empty() => {
+            t.input.clear();
             typed(ed);
         }
         Event::Key(Key::Escape) => cancel(ed),

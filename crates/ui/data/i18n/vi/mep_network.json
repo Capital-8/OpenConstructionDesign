@@ -12,7 +12,7 @@
  "tool.disconnect": "Ngắt kết nối",
  "tool.route": "Định tuyến tự động",
  "hint.conduit.first": "Ống luồn dây: điểm đầu tiên của tuyến · Esc để hủy",
- "hint.conduit.next": "Ống luồn dây: điểm kế tiếp · Enter hoặc nhấp vào mạng để kết thúc · Esc — xóa điểm cuối; khi không còn điểm — hủy",
+ "hint.conduit.next": "Ống luồn dây: điểm kế tiếp · Enter hoặc nhấp vào mạng để kết thúc · Esc: xóa điểm cuối; khi không còn điểm: hủy",
  "hint.terminal.place": "Miệng gió: chọn vị trí · Space để xoay · Esc để thoát",
  "hint.fixture.place": "Thiết bị vệ sinh: chọn vị trí · Space để xoay · Esc để thoát",
  "hint.light.place": "Đèn: chọn vị trí · Esc để thoát",

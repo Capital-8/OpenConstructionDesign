@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Lenta poydevor: devorni bosing (yoki Tayanchni tanlamasdan birinchi nuqta) · Esc — bekor qilish",
  "hint.strip_footing.end": "Lenta poydevor: oxirgi nuqtani tanlang · Esc — bekor qilish",
  "hint.raft.first": "Asos plitasi: kontur birinchi nuqtasini tanlang · Esc — bekor qilish",
- "hint.raft.next": "Asos plitasi: keyingi nuqta · Enter — tugatish · Esc — oxirgi nuqtani olib tashlash, nuqta qolmasa — bekor qilish",
+ "hint.raft.next": "Asos plitasi: keyingi nuqta · Enter: tugatish · Esc: oxirgi nuqtani olib tashlash, nuqta qolmasa: bekor qilish",
  "hint.brace.first": "Tayanch: boshlang'ich nuqtani tanlang (ustun/to'singa ilashadi) · Esc — bekor qilish",
  "hint.brace.end": "Tayanch: oxirgi nuqtani tanlang · Esc — bekor qilish",
  "hint.truss.first": "Ferma: pastki belbog' boshini tanlang · Esc — bekor qilish",
