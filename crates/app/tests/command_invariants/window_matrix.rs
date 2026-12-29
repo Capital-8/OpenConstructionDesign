@@ -181,6 +181,10 @@ fn cut(o: &Open) -> Vec<String> {
     }
     for (id, c) in inside(o, |r| clickable(r) || field_role(r)) {
         let Some(b) = node(&o.r, id).and_then(bounds) else { continue };
+        // a ribbon or panel button that appeared with the command is not the window's
+        if !o.rect.expand(48.0).intersects(b) {
+            continue;
+        }
         if b.left() < o.rect.left() - 1.0 || b.right() > o.rect.right() + 1.0 {
             bad.push(format!("{:?} {:?} is cut by the side of the window", c.role, c.label));
         }
