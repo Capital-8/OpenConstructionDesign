@@ -44,7 +44,7 @@ fn allocate(ui: &mut Ui, th: &Theme, mark_w: f32, label: &str) -> (Rect, Rect, R
         rect.max,
     );
     let mark = Rect::from_min_size(rect.min, Vec2::new(mark_w, rect.height()));
-    let turned = super::turned(ui);
+    let turned = super::mark_right(ui);
     let enabled = ui.is_enabled();
     (super::turn(turned, rect, mark), super::turn(turned, rect, text), resp, enabled)
 }
@@ -58,7 +58,7 @@ fn paint_label(ui: &Ui, th: &Theme, rect: Rect, label: &str, enabled: bool) -> b
     } else {
         th.sem().text_disabled
     };
-    let side = if super::turned(ui) { Align::Max } else { Align::Min };
+    let side = if super::mark_right(ui) { Align::Max } else { Align::Min };
     paint_in(ui, rect, label, th.font(Role::Body), col, side)
 }
 
