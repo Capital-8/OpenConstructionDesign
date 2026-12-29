@@ -1941,6 +1941,12 @@ pub fn edit_text(v: &Val, k: Kind, u: Units) -> String {
         Kind::Pct | Kind::Mass => (x, 1),
         Kind::Text | Kind::Num => (x, 2),
     };
+    // the field keeps the value's decimals, up to six
+    let held = |k: &usize| {
+        let f = 10f64.powi(*k as i32);
+        ((n * f).round() / f - n).abs() < 1e-9
+    };
+    let d = (d..6).find(held).unwrap_or(d.max(6));
     // ungrouped in English: the field shows what is typed, `typed_num` reads both back
     match crate::units::ui_decimal_mark() {
         crate::units::DecimalMark::Comma => crate::units::fmt_num_comma(n, d).replace('\u{a0}', " "),
