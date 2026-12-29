@@ -800,6 +800,32 @@ fn dimensions_of_the_other_side_keep_their_own_style() {
 }
 
 #[test]
+fn a_view_template_of_the_other_side_keeps_its_own_filter_and_dimension_style() {
+    use crate::{DimStyle, FilterUse, GfxOverride, TemplateField, ViewFilterSpec, ViewGfx};
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let both = |m: &mut Model, n: &str| {
+        let f = m.add_view_filter(&ViewFilterSpec { name: n.into(), ..Default::default() }).unwrap();
+        (f, m.add_dim_style(&DimStyle { name: n.into(), ..Default::default() }, &[], &[]).unwrap())
+    };
+    let a = both(&mut mine, "Mine");
+    let b = both(&mut theirs, "Theirs");
+    assert_eq!(a, b, "both sides gave the same numbers");
+    let used = FilterUse { filter: b.0, enabled: true, visible: false, over: GfxOverride::default() };
+    let spec = ViewGfx { filters: vec![used], dim_style: Some(b.1), ..Default::default() };
+    theirs.add_view_template("T", &[TemplateField::Categories, TemplateField::Filters], &spec).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let t = mine.view_templates().unwrap().remove(0);
+    let filters = mine.view_filters().unwrap();
+    let style = mine.dim_styles().unwrap().into_iter().find(|s| Some(s.id) == t.spec.dim_style).unwrap();
+    let filter = filters.iter().find(|f| f.id == t.spec.filters[0].filter).unwrap();
+    assert_eq!((filter.spec.name.as_str(), style.name.as_str()), ("Theirs", "Theirs"));
+}
+
+#[test]
 fn dimensions_arrive_without_a_style_deleted_on_this_side() {
     use crate::{DimKind, DimRef, DimSpec, DimStyle};
     let d = Dir::new();
