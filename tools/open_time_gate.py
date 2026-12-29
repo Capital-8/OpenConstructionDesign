@@ -145,7 +145,7 @@ def run(head_exe, ref_exe, name, env, cwd, timeout=900):
                 label = f"{side} {'short' if short else 'big'} run {turn + 1}"
                 print(f"open_time_gate: {label}", flush=True)
                 try:
-                    p = subprocess.run([exes[side], name, "--exact", "--nocapture"], cwd=cwd, env=e, timeout=timeout,
+                    p = subprocess.run([exes[side], name, "--exact", "--nocapture"], cwd=cwd, env=dict(e, DDC_OPEN_TIME_SLOW="1") if side == "head" else e, timeout=timeout,
                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                     text, rc = p.stdout.decode("utf-8", "replace"), p.returncode
                 except (OSError, subprocess.TimeoutExpired) as err:
