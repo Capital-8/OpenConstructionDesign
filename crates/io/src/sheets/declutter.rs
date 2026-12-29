@@ -172,11 +172,26 @@ pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], hard: &[Seg], soft:
         .map(|(p, d)| (d, p.0 .0 == 0))
 }
 
-/// Where a name too big for its room stands instead: above the room, with a leader from `at`.
-pub(super) fn name_above(r: Box4, at: [f64; 2], rings: &[Vec<[f64; 2]>]) -> ([f64; 2], Seg) {
-    let top = rings.iter().flatten().map(|p| p[1]).fold(at[1], f64::max) + 1.0;
-    let d = [at[0] - (r[0] + r[2]) / 2.0, top - r[1]];
-    (d, (at, [at[0], top]))
+/// Where a name too big for its room stands instead: the box of `size` nearest to `at` that
+/// holds no `taken` box, off the `lines` where it can, and the leader to it; None where all is full.
+pub(super) fn free_spot(size: [f64; 2], at: [f64; 2], taken: &[Box4], lines: &[Seg]) -> Option<(Box4, Seg)> {
+    const CLEAR: f64 = 0.3;
+    for off_lines in [true, false] {
+        for far in 1..=40 {
+            for turn in 0..16 {
+                let (sn, cs) = (90.0 + 22.5 * f64::from(turn)).to_radians().sin_cos();
+                let c = [at[0] + cs * (f64::from(far) + size[0] / 2.0), at[1] + sn * (f64::from(far) + size[1] / 2.0)];
+                let b = [c[0] - size[0] / 2.0, c[1] - size[1] / 2.0, c[0] + size[0] / 2.0, c[1] + size[1] / 2.0];
+                let hit = |t: &Box4| t[2].min(b[2] + CLEAR) > t[0].max(b[0] - CLEAR) && t[3].min(b[3] + CLEAR) > t[1].max(b[1] - CLEAR);
+                let end = [at[0].clamp(b[0], b[2]), at[1].clamp(b[1], b[3])];
+                if end == at || taken.iter().any(hit) || off_lines && lines.iter().any(|l| crosses(l, b)) {
+                    continue;
+                }
+                return Some((b, (at, end)));
+            }
+        }
+    }
+    None
 }
 
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
