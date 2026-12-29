@@ -13,3 +13,7 @@ ai-tool edit_sheets {"title":"x","sheet":"X-2","views":["elevations"],"scale":50
 ai-tool edit_sheets {"title":"x","sheet":"X-3","views":["Level 1"],"crop":"room:1","scale":20,"paper":"fit"}
 wait 2
 set-pdf extra-{lang}.pdf
+open-sheet 2
+wait 2
+frames 6
+shot sheet2.png
