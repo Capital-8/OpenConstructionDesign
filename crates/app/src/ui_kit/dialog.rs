@@ -1227,7 +1227,7 @@ pub fn footer_room(ui: &egui::Ui) -> f32 {
 /// Height a line of `text` takes between a list and the footer, its gap included.
 pub fn note_room(ui: &egui::Ui, text: &str) -> f32 {
     let font = egui::TextStyle::Body.resolve(ui.style());
-    let g = ui.painter().layout(text.to_owned(), font, egui::Color32::WHITE, ui.available_width());
+    let g = ui.painter().layout(text.to_owned(), font, ui.visuals().text_color(), ui.available_width());
     g.size().y + ui.spacing().item_spacing.y
 }
 
