@@ -38,8 +38,10 @@ pub struct BarItem {
 pub fn set_ortho(v: &mut crate::viewport::Viewport, scene: &Scene, on: bool) {
     if v.camera.ortho != on {
         // both projections agree at the target: it goes to what is looked at
+        if let Some(a) = v.nav.anim.take() {
+            v.camera.set_pose(&a.to);
+        }
         v.aim(scene);
-        v.nav.anim = None;
     }
     v.camera.ortho = on;
     if on {
