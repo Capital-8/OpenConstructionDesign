@@ -37,6 +37,7 @@
  "project.save_failed.title": "Loyiha saqlanmadi",
  "project.save_failed.body": "Faylni yozib bo'lmadi: {detail}. Oldingi fayl o'zgarishsiz, tahrirlaringiz esa saqlanmagan holda qoldi. Diskda joy bo'shating yoki boshqa papka tanlang.",
  "project.upgraded": "Loyiha joriy formatga yangilandi. Faylning oldingi versiyasi: {backup}",
+ "project.upgraded_older": "Faylning o‘zi faqat saqlaganingizda o‘zgaradi. Shundan keyin {version} va undan eski versiyalar uni ocha olmaydi. Ular uchun faylning oldingi versiyasidan nusxa oling va nusxaga .ddc bilan tugaydigan nom bering.",
  "project.upgraded_ro": "Loyiha ish nusxasida joriy formatga yangilandi. Fayl o'zgartirilmadi.",
  "project.read_only_toast": "Faqat o'qish uchun ochildi: Saqlash yangi nom so'raydi",
  "project.filter": "DDC loyiha",

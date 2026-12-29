@@ -149,6 +149,9 @@ pub(crate) const STEPS: &[i64] = &[
     48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69, 70,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
+/// The last release that refuses files of format [`VERSION`]; the notice after an upgrade names it.
+/// The number moves with `VERSION`.
+pub const LAST_REFUSING: (i64, &str) = (70, "2.1.4");
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
 pub(crate) const MIN_READER: i64 = 58;
 /// `min_reader` of a file that holds a dimension edited by hand (claimed per file, by a trigger).
