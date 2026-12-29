@@ -1223,27 +1223,6 @@ pub(crate) mod tests {
         assert!((b.ed.model.roof(rb).unwrap().offset - o - 0.4).abs() < 1e-6);
         assert_eq!(b.ed.model.skylight(kb).unwrap().center, sb.center);
     }
-}
-
-#[cfg(test)]
-mod partial_tests {
-    use super::*;
-
-    #[test]
-    fn a_wall_with_a_panel_names_the_panel_as_skipped() {
-        let ts = [Target::new(Cat::Wall, 1), Target::new(Cat::Panel, 2), Target::new(Cat::Panel, 3)];
-        assert_eq!(skipped(&ts), vec![Cat::Panel]);
-        let note = partial_note(&ts, &Xform::Move(Vec3::X), false).unwrap();
-        assert!(note.contains(&crate::tr("e3d.cat.curtain", &[])), "{note}");
-        assert!(note.contains("move"), "{note}");
-    }
-
-    #[test]
-    fn a_fully_moved_selection_says_nothing() {
-        let ts = [Target::new(Cat::Wall, 1), Target::new(Cat::Slab, 2)];
-        assert!(skipped(&ts).is_empty());
-        assert!(partial_note(&ts, &Xform::Move(Vec3::X), true).is_none());
-    }
 
     #[test]
     fn a_stair_and_a_railing_are_copied_in_3d_as_in_plan() {
@@ -1269,5 +1248,26 @@ mod partial_tests {
         let turn = Xform::Rotate { pivot: Vec3::ZERO, axis: Vec3::Z, angle: std::f32::consts::FRAC_PI_2 };
         apply(&mut t.m, 0.0, &ts, &turn, true).unwrap();
         assert_eq!((ids(&t.m, "stair").len(), ids(&t.m, "railing").len()), (3, 3));
+    }
+}
+
+#[cfg(test)]
+mod partial_tests {
+    use super::*;
+
+    #[test]
+    fn a_wall_with_a_panel_names_the_panel_as_skipped() {
+        let ts = [Target::new(Cat::Wall, 1), Target::new(Cat::Panel, 2), Target::new(Cat::Panel, 3)];
+        assert_eq!(skipped(&ts), vec![Cat::Panel]);
+        let note = partial_note(&ts, &Xform::Move(Vec3::X), false).unwrap();
+        assert!(note.contains(&crate::tr("e3d.cat.curtain", &[])), "{note}");
+        assert!(note.contains("move"), "{note}");
+    }
+
+    #[test]
+    fn a_fully_moved_selection_says_nothing() {
+        let ts = [Target::new(Cat::Wall, 1), Target::new(Cat::Slab, 2)];
+        assert!(skipped(&ts).is_empty());
+        assert!(partial_note(&ts, &Xform::Move(Vec3::X), true).is_none());
     }
 }
