@@ -1666,7 +1666,6 @@ pub(crate) fn snapshot_except(
 }
 
 /// Lowest level among the selection: the paste anchor for other floors.
-/// The lowest floor the copied elements stand on.
 fn base_of(clip: &Clip, items: &[(&str, i64)]) -> Option<i64> {
     let lowest = |a: &(f64, i64), b: &(f64, i64)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
     let all = clip.levels.iter().map(|l| (l.2, l.0));
