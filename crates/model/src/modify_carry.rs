@@ -134,6 +134,27 @@ pub(super) fn split_wall(db: &Connection, s: &mut Snapshots, wall: i64, new: i64
     Ok(())
 }
 
+/// A part cut off was built and demolished when the whole was: no row means the first phase, and
+/// without one of its own the part would get the current one.
+fn same_phase(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -> Result<(), Error> {
+    let first = crate::phases::first(db)?;
+    s.watermark(db, "elem_phase")?;
+    let n = db.execute(
+        "INSERT OR IGNORE INTO elem_phase(kind,ref,created,demolished) \
+         SELECT kind,?3,created,demolished FROM elem_phase WHERE kind=?1 AND ref=?2",
+        params![table, old, new],
+    )?;
+    if let (0, Some(f)) = (n, first) {
+        if crate::phases::current(db)? != Some(f) {
+            db.execute(
+                "INSERT OR IGNORE INTO elem_phase(kind,ref,created,demolished) VALUES (?1,?2,?3,NULL)",
+                params![table, new, f],
+            )?;
+        }
+    }
+    Ok(())
+}
+
 /// Copies raised to another height leave behind the attachments that belong to the old one.
 pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Error> {
     let slabs: Vec<i64> = made.iter().filter_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).collect();
@@ -299,6 +320,7 @@ pub(super) fn split(db: &Connection, s: &mut Snapshots, slab: i64, new: i64, lef
             db.execute("DELETE FROM host_opening WHERE id=?1", [gone])?;
         }
     }
+    same_phase(db, s, "slab", slab, new)?;
     if has(db, "sketch")? {
         s.save(db, "sketch", "host", slab)?;
         db.execute("DELETE FROM sketch WHERE host_kind='slab' AND host IN (?1,?2)", [slab, new])?;
