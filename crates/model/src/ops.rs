@@ -133,7 +133,7 @@ impl Snapshots {
     }
 
     /// The inverse of the batch, deletes of rows on formerly free ids first.
-    fn close(self, db: &Connection) -> Result<Inv, Error> {
+    pub(crate) fn close(self, db: &Connection) -> Result<Inv, Error> {
         let mut first = Inv::default();
         let mut free: Vec<_> = self.4.into_iter().flatten().collect();
         free.sort();
