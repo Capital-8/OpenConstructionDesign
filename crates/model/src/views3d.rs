@@ -226,7 +226,7 @@ fn row_geom(s: &View3dSpec) -> ([f64; 4], f64) {
     }
 }
 
-fn write_spec(db: &Connection, id: i64, s: &View3dSpec) -> Result<(), Error> {
+pub(crate) fn write_spec(db: &Connection, id: i64, s: &View3dSpec) -> Result<(), Error> {
     db.execute(
         "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) VALUES (?1,?2,'spec',?3,'')",
         params![VIEW3D_KIND, id, s.to_json()],
@@ -256,7 +256,7 @@ pub(crate) fn read_spec(db: &Connection, id: i64) -> Result<Option<View3dSpec>, 
 }
 
 /// Inverse command: restore the view description (or delete it if there was none).
-fn spec_inv(db: &Connection, id: i64) -> Result<Inv, Error> {
+pub(crate) fn spec_inv(db: &Connection, id: i64) -> Result<Inv, Error> {
     let old: Option<String> = db
         .query_row(
             "SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key='spec'",
