@@ -915,13 +915,17 @@ fn a_drawing_on_a_level_deleted_here_is_left_out_and_a_tag_without_a_level_arriv
     let (mut mine, mut theirs, _) = start_with(&d, |m, _| top = m.add_level("Top", 3.0).unwrap());
     mine.delete_level(top).unwrap();
     let (dim, _) = draw_on(&mut theirs, top, "theirs");
+    // one step of the journal: a row outside it counts as shared history
     theirs
-        .db
-        .execute(
-            "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) \
-             SELECT 0,kind,refs,dx,dy,side,offset,tier,auto FROM dim WHERE id=?1",
-            [dim],
-        )
+        .op("dim_add", |db| {
+            db.execute(
+                "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) \
+                 SELECT 0,kind,refs,dx,dy,side,offset,tier,auto FROM dim WHERE id=?1",
+                [dim],
+            )?;
+            let id = db.last_insert_rowid();
+            Ok(((), id, crate::ops::Inv::default().delete("dim", "id", id)))
+        })
         .unwrap();
     drop(theirs);
     let p = prepare(&mine, &d);
