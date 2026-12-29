@@ -485,7 +485,8 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], thick: &dset_draf
         let fall = 0.3 * (at[3] - step * (i as f64 + 0.5) - y).abs();
         let out = if r == 0 { 4.0 * k } else { fall.max(4.0 * k) + 4.0 * r as f64 * k };
         // never past the end of its layer
-        Some(((col - out).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k).min(b[2] - 6.0 * k), y))
+        let end = (b[2] - 6.0 * k).max((from[i] + b[2]) / 2.0);
+        Some(((col - out).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k).min(end), y))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -1177,6 +1178,12 @@ mod leader_tests {
             let well_inside = [left, right, floor].iter().any(|b| a.0 > b[0] + 0.005 && a.0 < b[2] - 0.005 && a.1 > b[1] + 0.005 && a.1 < b[3] - 0.005);
             assert!(well_inside, "{got:?}");
         }
+        // a layer shorter than 6 mm on the sheet still has its leader on it
+        let short = [0.9, -0.2, 0.92, 0.0];
+        let prims = [cut("wall", 1, "brick", left), cut("slab", 3, "concrete", short)];
+        let notes = detail_notes(&prims, &[], &dset_draft::Thick::default(), &[], c, LengthUnits::Metric, 5.0, &|k| k.to_string());
+        let on = |p: &ViewPrim| matches!(p, ViewPrim::Tag { tag } if tag.anchor.0 > short[0] && tag.anchor.0 < short[2] && tag.anchor.1 < 0.0);
+        assert!(notes.iter().any(on), "{notes:?}");
         got.retain(|(a, _)| a.1 > 0.0);
         got.sort_by(|p, q| p.0 .0.total_cmp(&q.0 .0));
         assert!(got.len() == 2 && got[1].1 .1 > got[0].1 .1, "{got:?}");
