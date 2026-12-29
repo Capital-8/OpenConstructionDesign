@@ -326,13 +326,17 @@ fn source_at(list: &[Source], s: &TagSrc) -> Option<usize> {
     })
 }
 
-fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Id {
-    ui.label(egui::RichText::new(text).font(th.font(Role::TableHeader)).color(th.sem().text_secondary)).id
+fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> (egui::Id, String) {
+    let r = ui.label(egui::RichText::new(text).font(th.font(Role::TableHeader)).color(th.sem().text_secondary));
+    (r.id, text.to_string())
 }
 
-fn pick(ui: &mut egui::Ui, th: &Theme, salt: impl std::hash::Hash, name: egui::Id, at: &mut usize, items: &[String], w: f32) -> bool {
+fn pick(ui: &mut egui::Ui, th: &Theme, salt: impl std::hash::Hash, name: &(egui::Id, String), at: &mut usize, items: &[String], w: f32) -> bool {
     let caps: Vec<&str> = items.iter().map(String::as_str).collect();
-    widgets::dropdown(ui, th, salt, at, &caps, Some(w)).labelled_by(name).changed()
+    let r = widgets::dropdown(ui, th, salt, at, &caps, Some(w)).labelled_by(name.0);
+    // the list carries its caption as its own name too, not only as a relation
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &name.1));
+    r.changed()
 }
 
 fn unit_label(u: TagUnit) -> String {
@@ -430,7 +434,7 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
         let name = caption(ui, th, &t("draw_quality.styles.category"));
         let cats: Vec<String> = TagCat::ALL.iter().map(|c| t(super::tags::cat_key(*c))).collect();
         let mut at = TagCat::ALL.iter().position(|c| *c == dlg.cat).unwrap_or(0);
-        if pick(ui, th, "tagt.cat", name, &mut at, &cats, PICK_W) && TagCat::ALL[at] != dlg.cat {
+        if pick(ui, th, "tagt.cat", &name, &mut at, &cats, PICK_W) && TagCat::ALL[at] != dlg.cat {
             act = Some(Act::Leave(Next::Cat(TagCat::ALL[at])));
         }
         let name = caption(ui, th, &t("tagt.type"));
@@ -445,7 +449,7 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
                 names.len() - 1
             }
         };
-        if pick(ui, th, "tagt.type", name, &mut at, &names, PICK_W) && at <= mine.len() {
+        if pick(ui, th, "tagt.type", &name, &mut at, &names, PICK_W) && at <= mine.len() {
             act = Some(Act::Leave(Next::Type(at.checked_sub(1).map(|i| mine[i].id))));
         }
         if Button::secondary(&t("wall_type.swap.to")).show(ui, th).clicked() {
@@ -499,14 +503,14 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
 fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
     ui.horizontal_wrapped(|ui| {
         let label = t("props.name");
-        let id = caption(ui, th, &label);
+        let (id, _) = caption(ui, th, &label);
         TextField::new(&mut d.name).id_salt("tagt.name").width(PICK_W).labelled_by(id, &label).show(ui, th);
         let name = caption(ui, th, &t("text_style.lbl.text_style"));
         let styles = ed.model.text_styles().unwrap_or_default();
         let mut names = vec![t("tagt.usual")];
         names.extend(styles.iter().map(|s| crate::annot_text::text_style_name(&s.name)));
         let mut at = d.text_style.and_then(|id| styles.iter().position(|s| s.id == id)).map_or(0, |i| i + 1);
-        if pick(ui, th, "tagt.style", name, &mut at, &names, PICK_W) {
+        if pick(ui, th, "tagt.style", &name, &mut at, &names, PICK_W) {
             d.text_style = at.checked_sub(1).and_then(|i| styles.get(i)).map(|s| s.id);
         }
     });
@@ -521,7 +525,7 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
         ui.add_space(space::XS);
         let line = caption(ui, th, &crate::tr("tagt.line", &[("n", &(i + 1).to_string())]));
         for (j, p) in row.iter_mut().enumerate() {
-            if part(ui, th, &list, line, (i, j), p) {
+            if part(ui, th, &list, &line, (i, j), p) {
                 gone = Some((i, j));
             }
         }
@@ -541,7 +545,7 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
 }
 
 /// One parameter of a line. True: remove it.
-fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], line: egui::Id, at: (usize, usize), p: &mut TagPart) -> bool {
+fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], line: &(egui::Id, String), at: (usize, usize), p: &mut TagPart) -> bool {
     ui.horizontal_wrapped(|ui| {
         let now = source_at(list, &p.src);
         let mut names: Vec<String> = list.iter().map(|s| s.label.clone()).collect();
@@ -583,7 +587,7 @@ fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], line: egui::Id, at: (usi
             let mut names = vec![t("dset.dlg.auto")];
             names.extend((0..=MOST_DECIMALS).map(|n| n.to_string()));
             let mut n = p.decimals.map_or(0, |n| usize::from(n.min(MOST_DECIMALS)) + 1);
-            if pick(ui, th, ("tagt.dec", at), name, &mut n, &names, UNIT_W) {
+            if pick(ui, th, ("tagt.dec", at), &name, &mut n, &names, UNIT_W) {
                 p.decimals = n.checked_sub(1).map(|n| n as u8);
             }
         }
