@@ -18,6 +18,7 @@
 //!   ribbon CMD [menu] click a ribbon button (`menu`: its caret)  pick-search TEXT, pick-cat NAME  the family picker's filters
 //!   point X,Y         move the pointer to screen points (no click; hover in any view)
 //!   type TEXT         text into the focused field key enter|escape|tab|backspace
+//!   close             as the window's close button
 //!   fold SPEC         as `--fold`                 settings PAGE   as `--settings-page`
 //!   ai-attach FILE    a file the next `ai-tool` calls carry, as attached to the chat (ids from 1)
 //!   ai-tool NAME {JSON}  one tool call of the assistant on the open project, applied; a refusal fails
@@ -184,6 +185,7 @@ const ACTIONS: &[&str] = &[
     "coord-demo",
     "versions-demo",
     "sleep",
+    "close",
     "update-demo",
     "library-demo",
     "sched-demo",
@@ -671,6 +673,11 @@ pub fn run(
                 app.sh.toasts.push_details(ddc_ui::notify::Level::Error, text, details);
             }
             "tab" => app.sh.ribbon.tab = s.arg.clone(),
+            // the window's close button: the question about unsaved work, as a person gets it
+            "close" => {
+                crate::project_ui::close_requested(&mut app);
+                r.pass(&mut app, vec![], 4);
+            }
             "run" => {
                 if !app.run(&s.arg) {
                     return Err(err("not a command"));

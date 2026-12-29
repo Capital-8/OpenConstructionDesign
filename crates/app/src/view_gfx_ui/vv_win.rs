@@ -926,7 +926,7 @@ fn editor_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
             .labelled_by(lab.id, name.as_str())
             .show(ui, &th);
     });
-    egui::CollapsingHeader::new(if d.spec.categories.is_empty() {
+    ddc_ui::widgets::Collapsing::new(if d.spec.categories.is_empty() {
         t("view_gfx.flt.all_categories")
     } else {
         crate::tr(

@@ -44,8 +44,7 @@ pub fn formula(
     check: &Check,
 ) -> egui::Response {
     let err = th.c("error");
-    let resp = ui
-        .vertical(|ui| {
+    let resp = super::column(ui, |ui| {
             // half the smallest step: the check line sits right under the field
             ui.spacing_mut().item_spacing.y = space::XXS * 0.5;
             let h = th.d().control;

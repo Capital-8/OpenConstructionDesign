@@ -171,7 +171,7 @@ pub(crate) fn sizing(ui: &mut egui::Ui, ed: &mut Editor, id: i64, spec: &RunSpec
     if !matches!(spec.section.domain, MepDomain::Duct | MepDomain::Pipe) {
         return;
     }
-    egui::CollapsingHeader::new(tr("mep.panel.size", &[]))
+    ddc_ui::widgets::Collapsing::new(tr("mep.panel.size", &[]))
         .id_salt("mep_run_size")
         .show(ui, |ui| sizing_body(ui, ed, id, spec));
 }

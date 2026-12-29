@@ -562,7 +562,7 @@ impl EditorApp {
         };
         // each row gets its own height: a centred row given the free height drops to the middle of it
         let row_h = |ui: &egui::Ui| egui::vec2(ui.available_width(), k::BUTTON);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.allocate_ui_with_layout(row_h(ui), row(rtl), |ui| {
                 ui.set_min_height(k::BUTTON);
                 ui.spacing_mut().item_spacing.x = k::INSET;
@@ -707,7 +707,7 @@ impl EditorApp {
     pub(super) fn click_bar_slim(&mut self, ui: &mut egui::Ui, cat_key: &str, out: &mut Option<String>) {
         let mut bar = std::mem::take(&mut self.chrome.rail.click);
         bar.refresh(&self.ed);
-        ui.vertical(|ui| {
+        crate::ui_kit::column(ui, |ui| {
             ui.horizontal(|ui| {
                 ui.set_min_height(k::BUTTON);
                 ui.spacing_mut().item_spacing.x = k::INSET;

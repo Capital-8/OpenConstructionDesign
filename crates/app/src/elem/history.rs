@@ -375,7 +375,7 @@ fn features(
                 _ => ui_kit::weak(ui),
             };
             ui.colored_label(c, mark).on_hover_text(why);
-            egui::CollapsingHeader::new(format!("{}  \u{b7} {}", n.name, kind_label(n.kind.name())))
+            ddc_ui::widgets::Collapsing::new(format!("{}  \u{b7} {}", n.name, kind_label(n.kind.name())))
                 .id_salt(("param1.node", id, n.id))
                 .show(ui, |ui| {
                     ui_kit::props(ui, &format!("param1.args.{id}.{}", n.id), |ui| {

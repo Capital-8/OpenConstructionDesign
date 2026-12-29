@@ -1,0 +1,7 @@
+size 1280x720
+run help.sample
+frames 30
+shot sample.png
+run app.help
+frames 8
+shot help.png

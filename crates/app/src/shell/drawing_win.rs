@@ -913,7 +913,7 @@ impl EditorApp {
                         Some(&crate::tr("drawing_kit.no_classes_hint", &[])),
                     );
                 }
-                ui.collapsing(crate::tr("dlg.dw.elements", &[]), |ui| {
+                ddc_ui::widgets::Collapsing::new(crate::tr("dlg.dw.elements", &[])).show(ui, |ui| {
                     egui::ScrollArea::vertical()
                         .max_height(200.0)
                         .show(ui, |ui| {
@@ -1005,7 +1005,7 @@ impl EditorApp {
                 });
                 ui.weak(crate::tr("dlg.dw.click_hint", &[]));
             }
-            ui.collapsing(crate::tr("dlg.dw.rules", &[]), |ui| {
+            ddc_ui::widgets::Collapsing::new(crate::tr("dlg.dw.rules", &[])).show(ui, |ui| {
                 let mut del = None;
                 let ru = crate::ui_is_ru();
                 let nf = NumberFormat::for_lang(crate::ui_lang());
