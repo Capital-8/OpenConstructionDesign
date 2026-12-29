@@ -32,6 +32,8 @@ pub enum RoofError {
     SelfIntersecting,
     /// The skeleton did not converge (degenerate input).
     Stuck,
+    /// The same with gable ends: the sloped edges do not reach over the whole plan.
+    Uncovered,
     BadProfile,
     /// An edge overhang that is negative or not a number.
     BadOverhang,
@@ -47,6 +49,7 @@ impl RoofError {
             RoofError::NoSlopedEdge => "every edge is a gable end; give at least one edge a slope".into(),
             RoofError::SelfIntersecting => "the outline crosses or touches itself; list the corners once, in order around the building, without repeated points, and make sure no edge crosses another".into(),
             RoofError::Stuck => "the roof shape could not be solved for this outline; remove edges shorter than 5 cm and corners that lie almost on a straight line, or split the building into two roofs".into(),
+            RoofError::Uncovered => "the roof shape could not be solved for this outline: the edges with a slope do not reach over the whole plan; give another edge a slope instead of a gable end, or split the building into two roofs".into(),
             RoofError::BadProfile => "the profile needs at least 2 points with growing distance, a depth above 0 and two different end points".into(),
             RoofError::BadOverhang => "an overhang must be a number, 0 or more".into(),
         }
@@ -833,6 +836,23 @@ impl Footprint {
     /// Like `build`, with a horizontal overhang of its own for edge i where `eaves[i]` is set:
     /// the roof planes stay, the edge's eave is cut at its own height.
     pub fn build_eaves(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
+        self.build_framed(eaves).map_err(|e| match e {
+            RoofError::Stuck if self.slopes.iter().any(Option::is_none) && self.clean() => RoofError::Uncovered,
+            e => e,
+        })
+    }
+
+    /// No edge under 5 cm and no corner nearly on a straight line: nothing to tidy in the outline.
+    fn clean(&self) -> bool {
+        let n = self.ring.len();
+        (0..n).all(|i| {
+            let (a, b, c) = (self.ring[i], self.ring[(i + 1) % n], self.ring[(i + 2) % n]);
+            let (d, e) = (b - a, c - b);
+            d.len() >= 0.05 && (d.cross(e).abs() > 0.02 * d.len() * e.len() || d.dot(e) < 0.0)
+        })
+    }
+
+    fn build_framed(&self, eaves: &[Option<f64>]) -> Result<Roof, RoofError> {
         // tolerances follow the size of the shape, not its distance from the origin: build in a
         // frame at a whole metre near the centre and move the result back
         let n = self.ring.len().max(1) as f64;
@@ -1842,6 +1862,9 @@ impl Roof {
 
     /// The body with a thickness of its own under each face (by its index), without a mitre.
     pub fn mesh_by(&self, depth: impl Fn(usize) -> f64) -> Mesh {
+        if let Some(m) = self.stepped_mesh(&depth) {
+            return m;
+        }
         let mut m = Mesh::default();
         let key = |p: V3| {
             let k = |v: f64| (v * 1e7).round() as i64;
@@ -1949,6 +1972,183 @@ impl Roof {
         m
     }
 
+    /// `mesh_by` of a roof with a step inside: two faces meet in plan along a line at different
+    /// heights, and only what one of the two bodies shows beside the other gets an upright side.
+    /// None for a roof without one.
+    fn stepped_mesh(&self, depth: &impl Fn(usize) -> f64) -> Option<Mesh> {
+        const EPS: f64 = 1e-7;
+        let flat = |p: V3| v2(p.x, p.y);
+        let key = |p: V2| ((p.x * 1e6).round() as i64, (p.y * 1e6).round() as i64);
+        let faces: Vec<(usize, &RoofFace, f64)> = self
+            .faces
+            .iter()
+            .enumerate()
+            .filter(|f| f.1.sloped)
+            .map(|(i, f)| {
+                let n = newell(&f.pts);
+                (i, f, depth(i) * n.len() / n.z.abs())
+            })
+            .collect();
+        let edges: Vec<(usize, V3, V3)> = faces
+            .iter()
+            .enumerate()
+            .flat_map(|(k, f)| (0..f.1.pts.len()).map(move |i| (k, f.1.pts[i], f.1.pts[(i + 1) % f.1.pts.len()])))
+            .collect();
+        // points each face needs on its edges so that both sides of a step are cut alike
+        let mut more: Vec<Vec<V3>> = vec![vec![]; faces.len()];
+        let mut stepped = false;
+        for (x, &(ka, a, b)) in edges.iter().enumerate() {
+            let d = flat(b) - flat(a);
+            let len = d.len();
+            if len < EPS {
+                continue;
+            }
+            let u = d * (1.0 / len);
+            let at = |q: V3| (flat(q) - flat(a)).dot(u);
+            for &(kb, p, q) in &edges[x + 1..] {
+                let off = |v: V3| (flat(v) - flat(a)).cross(u).abs();
+                if ka == kb || off(p) > EPS || off(q) > EPS || at(q) >= at(p) {
+                    continue;
+                }
+                let (lo, hi) = (at(q).max(0.0), at(p).min(len));
+                if hi - lo < EPS {
+                    continue;
+                }
+                let za = |s: f64| a.z + (b.z - a.z) * s / len;
+                let zb = |s: f64| p.z + (q.z - p.z) * (s - at(p)) / (at(q) - at(p));
+                let (d0, d1) = (za(lo) - zb(lo), za(hi) - zb(hi));
+                if d0.abs() < 1e-6 && d1.abs() < 1e-6 {
+                    continue;
+                }
+                stepped = true;
+                let (da, db) = (faces[ka].2, faces[kb].2);
+                let mut cuts = vec![lo, hi];
+                for level in [0.0, -db, da, da - db] {
+                    let (e0, e1) = (d0 - level, d1 - level);
+                    if e0 * e1 < 0.0 {
+                        cuts.push(lo + (hi - lo) * e0 / (e0 - e1));
+                    }
+                }
+                for s in cuts {
+                    let c = flat(a) + u * s;
+                    more[ka].push(v3(c.x, c.y, za(s)));
+                    more[kb].push(v3(c.x, c.y, zb(s)));
+                }
+            }
+        }
+        if !stepped {
+            return None;
+        }
+        let rings: Vec<Vec<V3>> = faces
+            .iter()
+            .zip(&more)
+            .map(|(f, more)| {
+                let pts = &f.1.pts;
+                let mut out = vec![];
+                for i in 0..pts.len() {
+                    let (a, b) = (pts[i], pts[(i + 1) % pts.len()]);
+                    out.push(a);
+                    let d = flat(b) - flat(a);
+                    let len = d.len();
+                    if len < EPS {
+                        continue;
+                    }
+                    let u = d * (1.0 / len);
+                    let mut on: Vec<(f64, V3)> = more
+                        .iter()
+                        .map(|&q| ((flat(q) - flat(a)).dot(u), q))
+                        .filter(|&(s, q)| s > EPS && s < len - EPS && (flat(q) - flat(a)).cross(u).abs() <= EPS)
+                        .collect();
+                    on.sort_by(|x, y| x.0.total_cmp(&y.0));
+                    on.dedup_by(|x, y| x.0 - y.0 <= EPS);
+                    out.extend(on.into_iter().map(|x| x.1));
+                }
+                out
+            })
+            .collect();
+        let mut m = Mesh::default();
+        let mut ids: HashMap<(i64, i64, i64), u32> = HashMap::new();
+        let mut push = |m: &mut Mesh, tri: [V3; 3], face: usize| {
+            let t = tri.map(|p| {
+                let k = |v: f64| (v * 1e6).round() as i64;
+                *ids.entry((k(p.x), k(p.y), k(p.z))).or_insert_with(|| {
+                    m.positions.push(p);
+                    (m.positions.len() - 1) as u32
+                })
+            });
+            if t[0] != t[1] && t[1] != t[2] && t[2] != t[0] {
+                m.triangles.push(t);
+                m.face_of.push(face as u32);
+            }
+        };
+        // every height met above a point of the plan, and the faces left and right of a plan edge:
+        // (face, top at both ends, drop)
+        type Side = Option<(usize, f64, f64, f64)>;
+        type Plan = (i64, i64);
+        let mut column: HashMap<Plan, Vec<f64>> = HashMap::new();
+        let mut sides: std::collections::BTreeMap<(Plan, Plan), (V2, V2, [Side; 2])> = Default::default();
+        for (&(fi, _, d), ring) in faces.iter().zip(&rings) {
+            let pl: Vec<V2> = ring.iter().map(|p| flat(*p)).collect();
+            let down = v3(0.0, 0.0, -d);
+            for tr in poly::triangulate(&pl) {
+                let p = tr.map(|i| ring[i]);
+                push(&mut m, p, fi);
+                push(&mut m, [p[0] + down, p[2] + down, p[1] + down], fi);
+            }
+            for i in 0..ring.len() {
+                let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
+                let (ka, kb) = (key(flat(a)), key(flat(b)));
+                column.entry(ka).or_default().extend([a.z, a.z - d]);
+                if ka == kb {
+                    continue;
+                }
+                let side = usize::from(ka > kb);
+                let (p, q) = if side == 0 { (a, b) } else { (b, a) };
+                let e = sides.entry(if side == 0 { (ka, kb) } else { (kb, ka) }).or_insert((flat(p), flat(q), [None, None]));
+                e.2[side] = Some((fi, p.z, q.z, d));
+            }
+        }
+        for c in column.values_mut() {
+            c.sort_by(|a, b| b.total_cmp(a));
+            c.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+        }
+        for (p, q, side) in sides.into_values() {
+            let mut levels: Vec<(f64, f64)> = side.iter().flatten().flat_map(|s| [(s.1, s.2), (s.1 - s.3, s.2 - s.3)]).collect();
+            levels.sort_by(|a, b| (b.0 + b.1).total_cmp(&(a.0 + a.1)));
+            for w in levels.windows(2) {
+                let (hi, lo) = (w[0], w[1]);
+                let mid = (hi.0 + hi.1 + lo.0 + lo.1) / 4.0;
+                let inside = side.map(|s| s.filter(|s| mid < (s.1 + s.2) / 2.0 - 1e-9 && mid > (s.1 + s.2) / 2.0 - s.3 + 1e-9));
+                // the body lies to the left of p→q (`side[0]`), the wall faces the other side
+                let (from, to, zf, zt, fi) = match inside {
+                    [Some(s), None] => (p, q, (hi.0, lo.0), (hi.1, lo.1), s.0),
+                    [None, Some(s)] => (q, p, (hi.1, lo.1), (hi.0, lo.0), s.0),
+                    _ => continue,
+                };
+                let chain = |c: V2, (top, bottom): (f64, f64)| -> Vec<V3> {
+                    column[&key(c)]
+                        .iter()
+                        .filter(|&&z| z <= top + 1e-6 && z >= bottom - 1e-6)
+                        .map(|&z| v3(c.x, c.y, z))
+                        .collect()
+                };
+                let (ca, cb) = (chain(from, zf), chain(to, zt));
+                let (mut i, mut j) = (0, 0);
+                while i + 1 < ca.len() || j + 1 < cb.len() {
+                    let adv_b = i + 1 >= ca.len() || (j + 1 < cb.len() && zf.0 - ca[i + 1].z > zt.0 - cb[j + 1].z);
+                    if adv_b {
+                        push(&mut m, [ca[i], cb[j + 1], cb[j]], fi);
+                        j += 1;
+                    } else {
+                        push(&mut m, [ca[i], ca[i + 1], cb[j]], fi);
+                        i += 1;
+                    }
+                }
+            }
+        }
+        Some(m)
+    }
+
     /// Edges for views (roof lines).
     pub fn edges(&self) -> Vec<(V3, V3, LineKind)> {
         self.lines.iter().map(|l| (l.a, l.b, l.kind)).collect()
@@ -1965,6 +2165,42 @@ mod tests {
 
     fn near(a: f64, b: f64, what: &str) {
         assert!((a - b).abs() < 1e-9, "{what}: {a} vs {b}");
+    }
+
+    /// Two faces that cross in height along one line of the plan: of their upright sides only what
+    /// one body shows beside the other is left.
+    #[test]
+    fn a_step_inside_a_roof_has_no_two_sides_on_each_other() {
+        let face = |x0: f64, z: fn(f64) -> f64| RoofFace {
+            pts: [(x0, 0.0), (x0 + 2.0, 0.0), (x0 + 2.0, 2.0), (x0, 2.0)].iter().map(|p| v3(p.0, p.1, z(p.1))).collect(),
+            sloped: true,
+            edge: 0,
+            phase: 0,
+        };
+        let r = Roof { faces: vec![face(0.0, |y| y), face(2.0, |y| 0.5 + 0.5 * y)], lines: vec![], eave_z: 0.0 };
+        let t = 0.2;
+        let (a, b) = (t * 2f64.sqrt(), t * 1.25f64.sqrt());
+        let m = r.mesh(t);
+        assert!(m.is_watertight());
+        near(m.volume(), 4.0 * (a + b), "volume");
+        let wall: f64 = m
+            .triangles
+            .iter()
+            .map(|t| t.map(|i| m.positions[i as usize]))
+            .filter(|p| p.iter().all(|p| (p.x - 2.0).abs() < 1e-9))
+            .map(|p| (p[1] - p[0]).cross(p[2] - p[0]).len() / 2.0)
+            .sum();
+        near(wall, 2.0 * (a + b - 2.0 * a * b), "the side of the step");
+    }
+
+    /// An L whose only slope faces away from one arm: the advice is another slope, not tidying edges.
+    #[test]
+    fn an_l_plan_that_one_slope_cannot_cover_asks_for_another_slope() {
+        let ring = [(0.0, 0.0), (8.0, 0.0), (8.0, 4.0), (4.0, 4.0), (4.0, 8.0), (0.0, 8.0)].map(|p| v2(p.0, p.1)).to_vec();
+        let slopes = vec![None, None, Some(30.0), None, None, None];
+        let e = Footprint { ring, slopes, base_z: 3.0, overhang: 0.0, mansard: None }.build().unwrap_err();
+        assert_eq!(e, RoofError::Uncovered);
+        assert!(e.explain().contains("give another edge a slope"), "{}", e.explain());
     }
 
     #[test]
