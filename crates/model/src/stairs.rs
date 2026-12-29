@@ -15,7 +15,7 @@ use std::collections::BTreeSet;
 
 use crate::edge_host::{self, EdgeHost};
 use crate::ops::Inv;
-use crate::{Error, Model};
+use crate::{Error, LineClass, Model, ViewPrim};
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct StairSpec {
@@ -638,6 +638,44 @@ impl Model {
         Ok(self.stair_layout(id)?.plan(z))
     }
 
+    /// Railings of the level in the drawing: both sides of the handrail and the posts; a railing
+    /// that stands wholly above the cut is dashed.
+    pub fn railings_plan(&self, level: i64, cut_height: f64) -> Result<Vec<ViewPrim>, Error> {
+        let cut = elev(&self.db, level)? + cut_height;
+        let mut out = vec![];
+        for id in self.railings(level)? {
+            let Ok(r) = railing_def(&self.db, id) else { continue };
+            if r.check().is_err() {
+                continue;
+            }
+            let l = r.layout();
+            let above = r.path.iter().all(|p| p.z > cut + 1e-9);
+            let class = if above { LineClass::Overhead } else { LineClass::Projection };
+            let mut e = |a: (f64, f64), b: (f64, f64)| {
+                out.push(ViewPrim::Edge { table: "railing", element: id, class, a, b })
+            };
+            for w in l.rail.windows(2) {
+                let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
+                let len = dx.hypot(dy);
+                if len < 1e-9 {
+                    continue;
+                }
+                let (nx, ny) = (-dy / len * r.rail.0 / 2.0, dx / len * r.rail.0 / 2.0);
+                for s in [1.0, -1.0] {
+                    e((w[0].x + nx * s, w[0].y + ny * s), (w[1].x + nx * s, w[1].y + ny * s));
+                }
+            }
+            let h = r.post / 2.0;
+            for p in &l.posts {
+                let c = [(p.x - h, p.y - h), (p.x + h, p.y - h), (p.x + h, p.y + h), (p.x - h, p.y + h)];
+                for k in 0..4 {
+                    e(c[k], c[(k + 1) % 4]);
+                }
+            }
+        }
+        Ok(out)
+    }
+
     pub fn add_railing(&mut self, s: &RailingSpec) -> Result<i64, Error> {
         spec_railing(&self.db, s)?;
         self.op("railing_add", |db| {
@@ -869,13 +907,24 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{SectionSpec, ViewKind, ViewPrim};
+    use crate::{SectionSpec, ViewKind};
 
     fn model() -> (Model, i64, i64) {
         let mut m = Model::open(":memory:").unwrap();
         let a = m.add_level("L1", 0.0).unwrap();
         let b = m.add_level("L2", 3.0).unwrap();
         (m, a, b)
+    }
+
+    #[test]
+    fn a_railing_is_drawn_in_the_plan_of_its_level() {
+        let (mut m, l0, l1) = model();
+        let id = m.add_railing(&RailingSpec::new(l0, RailingHost::Path(vec![(0.0, 0.0, 0.0), (2.0, 0.0, 0.0)]))).unwrap();
+        let prims = m.railings_plan(l0, 1.2).unwrap();
+        // two handrail edges and three posts of four edges
+        assert_eq!(prims.len(), 2 + 3 * 4);
+        assert!(prims.iter().all(|p| matches!(p, ViewPrim::Edge { table: "railing", element, class: LineClass::Projection, .. } if *element == id)));
+        assert!(m.railings_plan(l1, 1.2).unwrap().is_empty());
     }
 
     #[test]
