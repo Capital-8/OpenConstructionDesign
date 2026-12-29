@@ -31,7 +31,6 @@ jobs:
           }
           build 05596b3a14afa1454d1836f97d7fbf04897e7464 0
           build 4ca6d00217ae33748e021750b49f5bb1fab4ae4d 1
-          build cff3ac26e81fb9a59a84e4cc5a4387bc533bd596 2
-          build b380c90299c1bca1b92cfb791e4343858f5270a1 3
+          build 64354b60a5f93265dc9254e9844dae79f7a93d1d 2
       - name: measure in turn
-        run: ROUNDS=3 ONLY=2000,100000 PYTHONUTF8=1 python tools/render_pair.py 2.1.4 "$T/b0.exe" d "$T/b1.exe" base "$T/b2.exe" turn "$T/b3.exe"
+        run: ROUNDS=5 ONLY=2000,100000 PYTHONUTF8=1 python tools/render_pair.py 2.1.4 "$T/b0.exe" d "$T/b1.exe" rollback "$T/b2.exe"
