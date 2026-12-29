@@ -73,6 +73,7 @@
 //!   sched-demo save|show|changed|sheet|browser|colours|colours-form   the walls tab as a schedule
 //!                     view, rows selected, a changed sort, the view on a new sheet, two views in the
 //!                     browser, or colour rules in the table and in the project schedules window
+//!   book-demo         the import window on the project's own workbook with one wall missing in it
 //!   damaged-demo checking|good|bad  the dialog of a damaged project with that state of its copies
 //!   error TEXT        an error toast with that text (a literal \n starts its details)
 //!   reset             a fresh editor on the same setup (scenes of one script stay apart)
@@ -179,6 +180,7 @@ const ACTIONS: &[&str] = &[
     "update-demo",
     "library-demo",
     "sched-demo",
+    "book-demo",
     "reset",
     "level",
     "storey",
@@ -1315,6 +1317,7 @@ pub fn run(
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "library-demo" => crate::shell::panels::browser::library_demo(&s.arg).map_err(|e| err(&e))?,
             "sched-demo" => app.sched_demo(&s.arg).map_err(|e| err(&e))?,
+            "book-demo" => book_demo(&mut app).map_err(|e| err(&e))?,
             "reset" => {
                 crate::update::demo_reset();
                 crate::sheet_view::with(|st| *st = Default::default());
@@ -1631,6 +1634,20 @@ fn compare(kind: &str, got: usize, want: &str) -> Result<(), String> {
         _ => got == n,
     };
     if ok { Ok(()) } else { Err(format!("assert failed: {kind} is {got}, wanted {op} {n}")) }
+}
+
+fn book_demo(app: &mut EditorApp) -> Result<(), String> {
+    use ddc_io::xlsx;
+    let id = app.ed.walls.first().ok_or("no wall")?.id;
+    let path = ddc_model::temp_dir().join(format!("ddc_ui_shot_book_{}.xlsx", std::process::id()));
+    xlsx::export_xlsx_units(&app.ed.model, &path, xlsx::Units::Metric).map_err(|e| e.to_string())?;
+    // the window watches the file, so it stays in the temp folder
+    let mut pv = crate::shell::xlsx_win::XlsxPreview::load(&mut app.ed.model, &path, true)?;
+    pv.synced = false;
+    pv.report.no_base = false;
+    pv.report.removed.push(xlsx::Removed { sheet: "Walls".into(), id });
+    app.xlsx = Some(pv);
+    Ok(())
 }
 
 #[cfg(test)]
