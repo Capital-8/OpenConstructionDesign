@@ -286,7 +286,10 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     }
     for (label, flag, why) in [(range[0], flags[0], "no_sheet"), (range[3], flags[3], "no_set")] {
         if let Some(pill) = (!flag).then(|| ui.ctx().read_response(ui.id().with(("seg", label)))).flatten() {
-            pill.why_off(why);
+            // the pill only senses hover: egui does not count it as disabled
+            let why = crate::tr(&format!("off_why.{why}"), &[]);
+            pill.ctx.accesskit_node_builder(pill.id, |node| node.set_description(why.clone()));
+            pill.on_hover_text(why);
         }
     }
     match p.range {
