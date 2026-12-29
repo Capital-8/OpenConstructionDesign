@@ -1974,8 +1974,11 @@ impl Edit3d {
                         target = Some(last + dir * v);
                     }
                 }
-                if let Some(c) = &self.create {
+                if let Some(c) = &mut self.create {
                     if let Some(cur) = target {
+                        if c.kind == create::Kind::Column && c.post.is_none() {
+                            c.post = Some(create::column_post(ed, cur.z));
+                        }
                         let pv = c.preview(cur);
                         paint::polyline(&painter, &cam, &pv, Stroke::new(2.0, ov.preview));
                         if let (Some(&last), true) = (c.pts.last(), c.kind != create::Kind::Column)
@@ -2166,16 +2169,17 @@ impl Edit3d {
             format!("e3d.hint.{}", self.tool.key())
         };
         let hint = self.t(&hint_key);
-        if self.tool != Tool::Select || self.gizmo {
-            paint::note(
-                &painter,
-                // under the view bar and the routed plan tool's option bar
-                under_bar(ui.ctx(), rect).left_top()
-                    + Vec2::new(12.0, if self.plan_tool.is_some() { 12.0 + bar_h } else { 12.0 }),
-                &hint,
-                fg,
-                bg,
-            );
+        // a plan tool armed on the idle view has its own option bar there, and the Select hint
+        // would tell of another tool
+        let hosted = self.tool == Tool::Select && routed;
+        // under the view bar and the routed plan tool's option bar
+        let below = if self.plan_tool.is_some() || hosted { 12.0 + bar_h } else { 12.0 };
+        let mut at = under_bar(ui.ctx(), rect).left_top() + Vec2::new(12.0, below);
+        if !hosted && (self.tool != Tool::Select || self.gizmo) {
+            at.y = paint::note(&painter, at, &hint, fg, bg).bottom() + 4.0;
+        }
+        if let Some(on) = self.drawn_on(ed, hosted || self.plan_tool.is_some()) {
+            paint::note(&painter, at, &on, fg, bg);
         }
         if self.tool == Tool::Measure {
             use crate::tools::measure as tm;
@@ -2212,6 +2216,24 @@ impl Edit3d {
         if self.drag.is_some() || self.tool != Tool::Select {
             ui.ctx().request_repaint();
         }
+    }
+
+    /// The level or plane the next point goes on, said before the click: a plan tool draws on
+    /// the active level (past the first point of a move or copy, at that point's height), the
+    /// view's own drawing tools on the work plane.
+    fn drawn_on(&self, ed: &Editor, plan: bool) -> Option<String> {
+        let cat = crate::lang_catalog(crate::flag_lang(self.ru));
+        if plan {
+            let name = ed.levels().into_iter().find(|l| l.0 == ed.level).map(|l| l.1)?;
+            let off = self.plan_z.filter(|_| plan_route::points(ed) > 0).map_or(0.0, |z| z - ed.elevation);
+            if off.abs() < 1e-6 {
+                return Some(cat.tf("cmd_buttons.wpw.now.on_level", &[("level", &name)]));
+            }
+            let off = crate::units::display_length(off, ed.tool.units);
+            return Some(cat.tf("wpw.now.level", &[("level", &name), ("offset", &off)]));
+        }
+        matches!(self.tool, Tool::Create(_) | Tool::Mirror | Tool::Array | Tool::Mep(_))
+            .then(|| wp_win::describe(self, ed, cat))
     }
 
     /// Status-line text for an edit error.
