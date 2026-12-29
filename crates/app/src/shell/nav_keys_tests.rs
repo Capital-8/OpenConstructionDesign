@@ -319,9 +319,7 @@ fn the_keys_zoom_the_3d_view_and_not_while_a_tool_types_there() {
     assert!(close(f64::from(w.a.view.camera.distance), f64::from(d1) * step(1.0)));
 }
 
-#[test]
-fn the_keys_zoom_a_section_and_a_sheet() {
-    let mut w = Win::new();
+fn open_section(w: &mut Win) {
     let spec = ddc_model::SectionSpec {
         kind: ddc_model::ViewKind::Section,
         name: "S".into(),
@@ -336,6 +334,58 @@ fn the_keys_zoom_a_section_and_a_sheet() {
     w.a.section = Some(id);
     w.idle();
     w.idle();
+}
+
+/// The elevation of a new level typed key by key in the whole window: spaces, units and sums reach
+/// it, no palette and no command opens; a click places the level at the typed elevation too.
+#[test]
+fn a_level_elevation_is_typed_in_a_section() {
+    let mut w = Win::new();
+    open_section(&mut w);
+    w.a.run("arch.level");
+    w.frame(vec![Event::PointerMoved(OVER)]);
+    let put = |w: &mut Win, s: &str| {
+        for c in s.chars() {
+            let key = match c {
+                ' ' => Key::Space,
+                '+' => Key::Plus,
+                c => Key::from_name(&c.to_uppercase().to_string()).unwrap(),
+            };
+            w.tap(key, &c.to_string(), Modifiers::NONE);
+        }
+        assert_eq!(w.a.sview.level_text, s);
+        assert!(!w.a.sh.palette.open && w.a.sview.level_tool, "{s}");
+    };
+    let has = |w: &Win, z: f64| w.a.ed.levels().iter().any(|l| (l.2 - z).abs() < 1e-9);
+    let enter = |w: &mut Win| {
+        w.frame(vec![Event::Key { key: Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+        w.release(Key::Enter, Key::Enter);
+    };
+    for (s, z) in [("3137", 3.137), ("6 mm+6300", 6.306)] {
+        put(&mut w, s);
+        enter(&mut w);
+        assert!(has(&w, z), "{s}: {:?}", w.a.ed.status);
+    }
+    let n = w.a.ed.levels().len();
+    put(&mut w, "7x");
+    enter(&mut w);
+    assert_eq!((w.a.ed.levels().len(), w.a.sview.level_text.as_str()), (n, "7x"));
+    w.frame(vec![Event::Key { key: Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }]);
+    w.release(Key::Escape, Key::Escape);
+    assert!(w.a.sview.level_tool && w.a.sview.level_text.is_empty(), "the first Esc takes the text");
+    put(&mut w, "9m");
+    enter(&mut w);
+    assert!(has(&w, 9.0), "{:?}", w.a.ed.status);
+    put(&mut w, "11111");
+    w.click(OVER);
+    assert!(has(&w, 11.111), "{:?}", w.a.ed.status);
+    assert_eq!(w.a.ed.levels().len(), n + 2, "one level for the click");
+}
+
+#[test]
+fn the_keys_zoom_a_section_and_a_sheet() {
+    let mut w = Win::new();
+    open_section(&mut w);
     let k0 = w.a.sview.scale;
     assert!(k0 > 0.0, "the section is drawn");
     w.tap(Key::Plus, "+", Modifiers::NONE);
