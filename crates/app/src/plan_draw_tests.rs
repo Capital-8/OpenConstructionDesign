@@ -20,6 +20,12 @@ fn editor(walls: &[((f64, f64), (f64, f64))]) -> Editor {
     ed
 }
 
+/// A stair needs a level to go up to.
+fn with_upper_level(ed: &mut Editor) {
+    ed.model.add_level("Up", 3.0).unwrap();
+    ed.reload().unwrap();
+}
+
 fn hover(ed: &mut Editor, x: f64, y: f64) {
     ed.handle(Event::Move(v2(x, y)));
 }
@@ -360,6 +366,7 @@ fn a_refused_text_stays_in_every_tool() {
         assert_eq!(ed.typed_text(), None, "{what}: Esc clears the text first");
     };
     let mut ed = editor(&[((0.0, 0.0), (8.0, 0.0))]);
+    with_upper_level(&mut ed);
     ed.set_mode(Mode::Polyline);
     click(&mut ed, 0.0, 3.0);
     check(&mut ed, "wall");
@@ -389,6 +396,7 @@ fn a_typed_angle_holds_in_every_straight_tool() {
     let d = v2(30f64.to_radians().cos(), 0.5);
     for kind in [Kind::Beam, Kind::Grid, Kind::RefPlane, Kind::Railing, Kind::Floor, Kind::Stair] {
         let mut ed = editor(&[]);
+        with_upper_level(&mut ed);
         arm(&mut ed, kind, Lang::En);
         click(&mut ed, 0.0, 0.0);
         hover(&mut ed, 4.0, 1.0);
@@ -435,6 +443,8 @@ fn esc_takes_back_one_point() {
     for kind in [Kind::Roof, Kind::Ceiling, Kind::Railing, Kind::Shaft, Kind::Floor, Kind::Duct] {
         let mut ed = editor(&[]);
         arm(&mut ed, kind, Lang::En);
+        // drawn by points, not by a click inside a wall loop
+        ed.model_tool_mut().unwrap().opts.pick = false;
         for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0)] {
             click(&mut ed, x, y);
         }
