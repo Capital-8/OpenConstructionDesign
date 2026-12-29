@@ -7,5 +7,6 @@
   "other": "Další běžící úlohy: #"
  },
  "sb.tasks.stop": "Zrušit: {name}",
+ "sb.tasks.ended": "Tato úloha už skončila.",
  "sb.tasks.title": "Právě probíhá"
 }

@@ -9,5 +9,6 @@
   "other": "# kolejnych zadań jest w toku"
  },
  "sb.tasks.stop": "Anuluj: {name}",
+ "sb.tasks.ended": "To zadanie już się zakończyło.",
  "sb.tasks.title": "Działa teraz"
 }

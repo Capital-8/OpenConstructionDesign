@@ -7,5 +7,6 @@
   "other": "# altre attività in corso"
  },
  "sb.tasks.stop": "Annulla: {name}",
+ "sb.tasks.ended": "Questa attività è già terminata.",
  "sb.tasks.title": "In esecuzione ora"
 }

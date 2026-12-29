@@ -7,5 +7,6 @@
   "other": "# tarefas adicionais em execução"
  },
  "sb.tasks.stop": "Cancelar: {name}",
+ "sb.tasks.ended": "Esta tarefa já terminou.",
  "sb.tasks.title": "Em execução agora"
 }

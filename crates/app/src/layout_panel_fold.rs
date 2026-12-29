@@ -84,7 +84,17 @@ fn the_command_of_every_panel_collapses_and_expands_it() {
         let mut a = app_in(Lang::En);
         a.prefs.browser_open = true;
         a.prefs.props_open = true;
+        // these fold on screen only; the command opens them otherwise
+        match d.id {
+            "table" | "help" => assert!(a.run(d.cmd)),
+            "ai_chat" => {
+                assert!(a.run(d.cmd));
+                crate::ai::ui::set_chat_dock(crate::ai::ui::ChatDock::Right);
+            }
+            _ => {}
+        }
         let before = panel_fold::collapsed(&a.prefs, d.id);
+        assert!(!before, "{}: opened by its command, yet collapsed", d.id);
         if !a.run(d.cmd) || panel_fold::collapsed(&a.prefs, d.id) == before {
             bad.push(format!("{}: {} did not change the state", d.id, d.cmd));
             continue;

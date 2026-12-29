@@ -7,5 +7,6 @@
   "other": "# zadatka više se izvodi"
  },
  "sb.tasks.stop": "Odustani: {name}",
+ "sb.tasks.ended": "Ovaj je zadatak već završio.",
  "sb.tasks.title": "Trenutno se izvodi"
 }

@@ -466,6 +466,134 @@ mod tests {
         assert!(stopped(&b) && !cancelled(), "with the list closed Esc cancels the bar's own task");
     }
 
+    /// Esc in a dialog belongs to the dialog: the task beside it goes on until the dialog is gone.
+    #[test]
+    fn esc_in_an_open_dialog_cancels_no_task() {
+        let mut b = Bar::new(Lang::En);
+        let mut open = true;
+        let mut pass = |b: &mut Bar, ev: Vec<egui::Event>| {
+            let a = &mut b.a;
+            pass_on(&b.ctx, &mut b.th, popup_id(), (1280.0, 800.0), ev, &mut |c| {
+                crate::ui_kit::keys_frame_begin(c, false);
+                tasks_ui::frame(a, c, false);
+                if open {
+                    crate::ui_kit::Dialog::new("t.esc", "T", crate::ui_kit::DialogSize::Form)
+                        .open(&mut open)
+                        .show(c, |ui| ui.label("x"));
+                }
+                tasks_ui::esc_left(a, c);
+            });
+            open
+        };
+        for _ in 0..3 {
+            assert!(pass(&mut b, vec![]));
+        }
+        let stopped = |b: &Bar| b.a.import_job.as_ref().is_some_and(|j| j.cancel.load(Ordering::Relaxed));
+        assert!(!pass(&mut b, vec![esc()]) && !stopped(&b), "Esc closes the dialog alone");
+        for _ in 0..3 {
+            pass(&mut b, vec![]);
+        }
+        assert!(b.a.sh.toasts.live.is_empty(), "the window took the key: no message");
+        pass(&mut b, vec![esc()]);
+        assert!(stopped(&b), "with the dialog gone Esc cancels the task");
+    }
+
+    /// Under a window without a close button Esc offers to cancel the running task, or says
+    /// that it runs and in which phase; the task itself goes on.
+    #[test]
+    fn esc_under_a_window_that_stays_names_the_task() {
+        for can_stop in [true, false] {
+            let mut b = Bar::new(Lang::En);
+            if !can_stop {
+                // asked to stop already: nothing is left to offer
+                b.a.import_job.as_ref().unwrap().cancel.store(true, Ordering::Relaxed);
+            }
+            for ev in [vec![], vec![], vec![esc()], vec![], vec![], vec![]] {
+                let a = &mut b.a;
+                pass_on(&b.ctx, &mut b.th, popup_id(), (1280.0, 800.0), ev, &mut |c| {
+                    crate::ui_kit::keys_frame_begin(c, false);
+                    tasks_ui::frame(a, c, false);
+                    crate::ui_kit::Dialog::new("t.stay", "T", crate::ui_kit::DialogSize::Form)
+                        .show(c, |ui| ui.label("x"));
+                    tasks_ui::esc_left(a, c);
+                });
+            }
+            let live = &b.a.sh.toasts.live;
+            assert_eq!(live.len(), 1, "{can_stop}: one message");
+            let stage = b.a.sh.cat.t("job.stage.bridge");
+            assert!(live[0].text.contains(&stage), "{:?}", live[0].text);
+            assert_eq!(live[0].command.is_some(), can_stop);
+            if can_stop {
+                let job = b.a.import_job.as_ref().unwrap();
+                assert!(!job.cancel.load(Ordering::Relaxed), "Esc alone stops nothing");
+                tasks_ui::stop_offered(&mut b.a);
+                assert!(b.a.import_job.as_ref().unwrap().cancel.load(Ordering::Relaxed));
+            }
+        }
+    }
+
+    /// An offer made for one import, pressed when that import has ended: a second import goes
+    /// on, and the press is answered in words.
+    #[test]
+    fn an_old_offer_never_stops_a_later_task() {
+        for second in [true, false] {
+            let mut b = Bar::new(Lang::En);
+            let step = |b: &mut Bar, ev: Vec<egui::Event>| {
+                let a = &mut b.a;
+                pass_on(&b.ctx, &mut b.th, popup_id(), (1280.0, 800.0), ev, &mut |c| {
+                    crate::ui_kit::keys_frame_begin(c, false);
+                    tasks_ui::frame(a, c, false);
+                    tasks_ui::window(a, c);
+                    crate::ui_kit::Dialog::new("t.old", "T", crate::ui_kit::DialogSize::Form)
+                        .show(c, |ui| ui.label("x"));
+                    tasks_ui::esc_left(a, c);
+                });
+            };
+            for ev in [vec![], vec![], vec![esc()], vec![], vec![], vec![]] {
+                step(&mut b, ev);
+            }
+            assert_eq!(b.a.sh.toasts.live.len(), 1, "the offer stands");
+            b.a.import_job = None;
+            step(&mut b, vec![]);
+            if second {
+                b.a.import_job = Some(crate::import::Job::demo("c.ifc".into(), (1, 2)));
+                step(&mut b, vec![]);
+            }
+            let seq = b.a.ed.status_seq;
+            tasks_ui::stop_offered(&mut b.a);
+            assert!(b.a.ed.status_seq > seq, "{second}: the press is not answered");
+            let said = b.a.ed.status.as_deref().unwrap_or_default();
+            assert!(said.ends_with("This task has already ended."), "{said:?}");
+            let stopped = b.a.import_job.as_ref().is_some_and(|j| j.cancel.load(Ordering::Relaxed));
+            assert!(!stopped, "the second import was stopped by the offer for the first");
+        }
+    }
+
+    /// Esc in a text field leaves the field: the window stays and there is nothing to say.
+    #[test]
+    fn esc_in_a_field_of_a_window_says_nothing() {
+        let mut b = Bar::new(Lang::En);
+        let field = egui::Id::new("t.field");
+        let mut text = String::new();
+        for (n, ev) in [vec![], vec![], vec![], vec![], vec![esc()], vec![], vec![], vec![]].into_iter().enumerate() {
+            let a = &mut b.a;
+            pass_on(&b.ctx, &mut b.th, popup_id(), (1280.0, 800.0), ev, &mut |c| {
+                crate::ui_kit::keys_frame_begin(c, false);
+                tasks_ui::frame(a, c, false);
+                crate::ui_kit::Dialog::new("t.typing", "T", crate::ui_kit::DialogSize::Form).show(c, |ui| {
+                    let r = ui.add(egui::TextEdit::singleline(&mut text).id(field));
+                    if n == 1 {
+                        r.request_focus();
+                    }
+                });
+                tasks_ui::esc_left(a, c);
+            });
+            let has = b.ctx.memory(|m| m.focused() == Some(field));
+            assert_eq!(has, (1..4).contains(&n), "pass {n}: the field and the focus");
+        }
+        assert!(b.a.sh.toasts.live.is_empty());
+    }
+
     #[test]
     fn the_pill_shows_the_bars_own_task_before_quiet_work() {
         let mut b = Bar::new(Lang::En);

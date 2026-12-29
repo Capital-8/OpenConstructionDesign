@@ -7,5 +7,6 @@
   "other": "# tugas lain sedang berjalan"
  },
  "sb.tasks.stop": "Batalkan: {name}",
+ "sb.tasks.ended": "Tugas ini sudah berakhir.",
  "sb.tasks.title": "Sedang berjalan"
 }

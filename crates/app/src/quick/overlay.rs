@@ -253,7 +253,8 @@ pub fn tips(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     // not on top of a tool, the palette, or recovery/warning windows
     // the screen tour speaks first
     let tour = crate::help::ui_tour::is_open();
-    if tour || !app.quick.tips.open || !app.prefs.first_run_done || !super::idle(app) {
+    let due = app.quick.tips.open && (app.prefs.first_run_done || app.quick.tips.asked);
+    if tour || !due || !super::idle(app) {
         return;
     }
     let c = &app.sh.cat;

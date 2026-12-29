@@ -7,5 +7,6 @@
   "other": "# משימות נוספות פועלות"
  },
  "sb.tasks.stop": "ביטול: {name}",
+ "sb.tasks.ended": "משימה זו כבר הסתיימה.",
  "sb.tasks.title": "פועל כעת"
 }

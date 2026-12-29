@@ -649,12 +649,21 @@ fn ai_fold(app: &mut EditorApp, side: AiFold) {
     app.prefs.save();
 }
 
+/// Away from the AI tabs the fold is kept for them; the message says where it shows.
+fn say_where(app: &mut EditorApp, id: &str) {
+    if crate::ai::ui::modes::current().is_none() {
+        app.say_outcome(id, &format!("cmd.{id}.desc"));
+    }
+}
+
 fn h_ai_work(app: &mut EditorApp) {
     ai_fold(app, AiFold::Work);
+    say_where(app, CMD_AI_WORK);
 }
 
 fn h_ai_preview(app: &mut EditorApp) {
     ai_fold(app, AiFold::Preview);
+    say_where(app, CMD_AI_PREVIEW);
 }
 
 pub fn register(app: &mut EditorApp) {

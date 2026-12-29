@@ -404,6 +404,16 @@ impl EditorApp {
     }
 }
 
+/// Nothing [`EditorApp::panels_reset`] puts back was changed.
+fn panels_as_new(app: &EditorApp) -> bool {
+    let (p, f, d) = (&app.prefs, &app.chrome.fold, &app.chrome.dock);
+    let kept = p.browser_open && p.props_open && p.compact_default && !p.browser_own && !p.props_own;
+    let sizes = (p.browser_width, p.props_width, p.table_height) == (BROWSER_W, ui_kit::PROPS_W, 0.0);
+    let docked = p.browser_place.is_empty() && p.props_place.is_empty();
+    let folds = !p.ribbon_collapsed && p.fold == fold::FoldPrefs::default() && !f.clean && !f.reveal;
+    kept && sizes && docked && folds && d.peeks() == (false, false)
+}
+
 /// A dock's key: a full dock folds; a rail, folded by the person or for lack of room, opens;
 /// on the clean screen the chrome comes back with this dock open.
 fn toggle(open: bool, auto: bool, peek: bool, woke: bool) -> (bool, bool) {
@@ -443,6 +453,9 @@ fn h_props_show(app: &mut EditorApp) {
 }
 
 fn h_reset(app: &mut EditorApp) {
+    if panels_as_new(app) {
+        app.say_outcome("ui.panels.reset", "off_why.done");
+    }
     app.chrome.settings.reset_panels = true;
 }
 
@@ -563,7 +576,7 @@ impl EditorApp {
     }
 
     /// Shows the table if it is hidden.
-    fn open_table(&mut self) {
+    pub(super) fn open_table(&mut self) {
         if !self.table_shown() {
             self.set_layout("data");
         }

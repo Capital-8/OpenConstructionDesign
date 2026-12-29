@@ -545,11 +545,21 @@ fn h_hud(app: &mut EditorApp) {
     app.quick.ux.hud_pinned = !seen;
     app.quick.hud.closed = false;
     app.quick.dirty = true;
+    if app.ed.selection.is_empty() {
+        app.say_outcome("app.hud", on_off(!seen));
+    }
+}
+
+fn on_off(on: bool) -> &'static str {
+    if on { "sb.on" } else { "sb.off" }
 }
 
 fn h_bar(app: &mut EditorApp) {
     app.quick.ux.bar_off = !app.quick.ux.bar_off;
     app.quick.dirty = true;
+    if app.sbar.recent.rect().is_none() {
+        app.say_outcome("app.recent_bar", on_off(!app.quick.ux.bar_off));
+    }
 }
 
 fn h_menu(app: &mut EditorApp) {

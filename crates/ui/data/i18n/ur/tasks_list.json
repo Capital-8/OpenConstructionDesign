@@ -7,5 +7,6 @@
   "other": "# مزید کام چل رہے ہیں"
  },
  "sb.tasks.stop": "منسوخ: {name}",
+ "sb.tasks.ended": "یہ کام پہلے ہی ختم ہو چکا ہے۔",
  "sb.tasks.title": "ابھی چل رہا ہے"
 }
