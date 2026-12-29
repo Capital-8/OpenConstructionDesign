@@ -50,6 +50,10 @@ on:
         description: only `cargo check` of every branch, one ubuntu job, goes on after a red one; the other inputs are ignored
         type: boolean
         default: false
+      wasm_lint:
+        description: only the browser lint of ci.yml (tools/web/wasm-lints/run.sh) on every branch; the other inputs are ignored
+        type: boolean
+        default: false
       mac_pack:
         description: also build the macOS arm64 app bundle and .dmg of the branch, check its ad-hoc signature (no release)
         type: boolean
@@ -69,7 +73,7 @@ permissions:
   contents: read
 concurrency:
   # a re-dispatch of the same check replaces the old one; another os, gate or without ref runs beside it
-  group: branch-check-${{ inputs.compile_only && 'compile-' || '' }}${{ inputs.branch || github.ref }}-${{ inputs.os }}-${{ inputs.gate }}-${{ inputs.without }}
+  group: branch-check-${{ inputs.compile_only && 'compile-' || '' }}${{ inputs.wasm_lint && 'wasm-lint-' || '' }}${{ inputs.branch || github.ref }}-${{ inputs.os }}-${{ inputs.gate }}-${{ inputs.without }}
   cancel-in-progress: true
 env:
   # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
@@ -123,8 +127,41 @@ jobs:
           read -r -a bs <<< "$BRANCHES"
           python "$RUNNER_TEMP/compile_lane.py" "$main_sha" "${bs[@]}"
 
+  wasm-lint:
+    name: browser lint (wasm32)
+    if: ${{ inputs.wasm_lint && !inputs.compile_only }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: keep the script of the dispatched ref
+        run: cp tools/web/wasm-lints/run.sh "$RUNNER_TEMP/wasm-lint.sh"
+      - name: toolchain
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal --component clippy --target wasm32-unknown-unknown
+          rustup default "$RUST_TOOLCHAIN"
+          sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends clang llvm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: wasm-check
+          save-if: false
+      - name: lint every branch
+        shell: bash
+        env:
+          BRANCHES: ${{ inputs.branch }}
+        run: |
+          rc=0
+          for b in $BRANCHES; do
+            echo "== $b"
+            git checkout -q -f --detach "origin/$b" && bash "$RUNNER_TEMP/wasm-lint.sh" || { echo "::error::$b: browser lint red"; rc=1; }
+          done
+          exit $rc
+
   plan:
-    if: ${{ !inputs.compile_only && !inputs.accept_release }}
+    if: ${{ !inputs.wasm_lint && !inputs.compile_only && !inputs.accept_release }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -685,7 +722,7 @@ jobs:
 
   mac-pack:
     name: macOS pack check
-    if: ${{ inputs.mac_pack && !inputs.compile_only }}
+    if: ${{ inputs.mac_pack && !inputs.compile_only && !inputs.wasm_lint }}
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -711,7 +748,7 @@ jobs:
 
   linux-arm64-pack:
     name: Linux ARM64 pack check
-    if: ${{ inputs.linux_arm64 && !inputs.compile_only }}
+    if: ${{ inputs.linux_arm64 && !inputs.compile_only && !inputs.wasm_lint }}
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 120
     steps:
@@ -743,7 +780,7 @@ jobs:
 
   linux-release-accept:
     name: accept published Linux ${{ matrix.arch }}
-    if: ${{ inputs.accept_release && !inputs.compile_only }}
+    if: ${{ inputs.accept_release && !inputs.compile_only && !inputs.wasm_lint }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:

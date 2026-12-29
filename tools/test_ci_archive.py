@@ -357,6 +357,13 @@ class Binary(unittest.TestCase):
                         contextlib.redirect_stdout(io.StringIO()):
                     self.assertEqual(a.run("g", 1, 1, d, "all", "run"), want, names)
 
+    def test_a_shard_over_twice_its_estimate_is_red(self):
+        self.assertFalse(a.overrun(16, 32))
+        self.assertTrue(a.overrun(16, 33))
+        self.assertFalse(a.overrun(1, 9))  # under the floor
+        self.assertTrue(a.overrun(1, 11))
+        self.assertFalse(a.overrun(None, 90))
+
     def test_cargo_environment(self):
         code = ("import os,sys;e=os.environ;ok=(e['CARGO_PKG_VERSION_PRE']=='beta.1' and e['CARGO_PKG_NAME']=='ddc-x'"
                 " and os.getcwd()==e['CARGO_MANIFEST_DIR'] and e['CARGO_BIN_EXE_tool'].endswith('tool.exe'));"
