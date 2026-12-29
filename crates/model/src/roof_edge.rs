@@ -1177,6 +1177,20 @@ pub(crate) fn taper_follow(db: &Connection, marks: &[TaperMark], inv: Inv) -> Re
     Ok(mine.then(inv))
 }
 
+/// The new part `slab` of a split slab holds a copy of each taper: one laid over the `whole` old
+/// outline now covers the new part's `outline`; a partial one stays where it was, with no copy.
+pub(crate) fn taper_split(db: &Connection, slab: i64, whole: &[(f64, f64)], outline: &[(f64, f64)]) -> Result<(), Error> {
+    for id in ids(db, "SELECT id FROM roof_taper WHERE slab=?1 ORDER BY id", slab)? {
+        if same_corners(&taper_spec(db, id)?.0.ring, whole) {
+            db.execute("UPDATE roof_taper SET ring=?2 WHERE id=?1", params![id, serde_json::to_string(outline)?])?;
+        } else {
+            db.execute("DELETE FROM roof_drain WHERE taper=?1", [id])?;
+            db.execute("DELETE FROM roof_taper WHERE id=?1", [id])?;
+        }
+    }
+    Ok(())
+}
+
 /// A slab moved, turned, mirrored or scaled takes its insulation and drains along.
 pub(crate) fn taper_transform(
     db: &Connection,

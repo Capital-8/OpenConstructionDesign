@@ -139,6 +139,19 @@ fn insulation_stops_at_openings_cut_into_the_slab() {
 }
 
 #[test]
+fn a_split_slab_gives_no_insulation_where_there_was_none() {
+    let (mut m, l, t) = setup();
+    let (slab, w) = wedged(&mut m, l, t);
+    let mut part = m.taper(w).unwrap().0;
+    m.delete_taper(w).unwrap();
+    part.ring = vec![(3.0, 0.0), (6.0, 0.0), (6.0, 4.0), (3.0, 4.0)];
+    let k = m.add_taper(&part).unwrap();
+    m.split_slab(slab, (2.0, -1.0), (2.0, 5.0)).unwrap();
+    assert_eq!(m.tapers(l).unwrap(), vec![k]);
+    assert!((m.taper_quantities(k).unwrap().area - 12.0).abs() < 1e-6);
+}
+
+#[test]
 fn both_parts_of_a_split_slab_keep_their_own_insulation() {
     let (mut m, l, t) = setup();
     let (slab, _) = wedged(&mut m, l, t);

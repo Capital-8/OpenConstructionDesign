@@ -2469,8 +2469,9 @@ impl Model {
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;
             if let Some((_, outline)) = left.first() {
-                // the copied insulation covers its own part only
-                db.execute("UPDATE roof_taper SET ring=?2 WHERE slab=?1", params![n, serde_json::to_string(outline)?])?;
+                if let Some((_, whole)) = rings.first() {
+                    crate::roof_edge::taper_split(db, n, whole, outline)?;
+                }
                 carry::split(db, s, slab, n, outline)?;
             }
             Ok(n)
