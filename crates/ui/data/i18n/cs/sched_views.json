@@ -21,5 +21,6 @@
  "schv.show_tip": "Vybrat prvky označených řádků a přiblížit je; dvojklik na řádek dělá totéž",
  "schv.show_none": "Nejprve označte řádky s prvky",
  "schv.shown": "Výkaz: {name}",
- "schv.shown_tip": "Tato karta ukazuje uložený výkaz"
+ "schv.shown_tip": "Tato karta ukazuje uložený výkaz",
+ "schv.unreadable": "{name} (nelze přečíst, zůstává beze změny)"
 }

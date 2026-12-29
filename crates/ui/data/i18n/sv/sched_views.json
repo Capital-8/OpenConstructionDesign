@@ -21,5 +21,6 @@
  "schv.show_tip": "Markera elementen i de valda raderna och zooma till dem; dubbelklick på en rad gör detsamma",
  "schv.show_none": "Välj först rader med element",
  "schv.shown": "Förteckning: {name}",
- "schv.shown_tip": "Fliken visar en sparad förteckning"
+ "schv.shown_tip": "Fliken visar en sparad förteckning",
+ "schv.unreadable": "{name} (kan inte läsas, behålls oförändrad)"
 }

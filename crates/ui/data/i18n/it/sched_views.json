@@ -21,5 +21,6 @@
  "schv.show_tip": "Seleziona gli elementi delle righe evidenziate e avvicinati; un doppio clic su una riga fa lo stesso",
  "schv.show_none": "Seleziona prima righe con elementi",
  "schv.shown": "Abaco: {name}",
- "schv.shown_tip": "Questa scheda mostra un abaco salvato"
+ "schv.shown_tip": "Questa scheda mostra un abaco salvato",
+ "schv.unreadable": "{name} (non leggibile, resta invariato)"
 }

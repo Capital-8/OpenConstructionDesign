@@ -21,5 +21,6 @@
  "schv.show_tip": "Vælg elementerne i de markerede rækker og zoom til dem; dobbeltklik på en række gør det samme",
  "schv.show_none": "Markér først rækker med elementer",
  "schv.shown": "Skema: {name}",
- "schv.shown_tip": "Fanen viser et gemt skema"
+ "schv.shown_tip": "Fanen viser et gemt skema",
+ "schv.unreadable": "{name} (kan ikke læses, bevares uændret)"
 }

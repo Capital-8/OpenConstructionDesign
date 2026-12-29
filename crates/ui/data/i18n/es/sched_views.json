@@ -21,5 +21,6 @@
  "schv.show_tip": "Seleccionar los elementos de las filas marcadas y acercarlos; un doble clic en una fila hace lo mismo",
  "schv.show_none": "Primero marque filas con elementos",
  "schv.shown": "Tabla: {name}",
- "schv.shown_tip": "Esta pestaña muestra una tabla guardada"
+ "schv.shown_tip": "Esta pestaña muestra una tabla guardada",
+ "schv.unreadable": "{name} (no se puede leer, se conserva sin cambios)"
 }
