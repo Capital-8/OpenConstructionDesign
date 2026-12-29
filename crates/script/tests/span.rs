@@ -437,6 +437,26 @@ fn piers_and_footings_agree_with_a_second_calculation() {
     }
 }
 
+/// The depth of a bridge with piers is measured against its longest span between supports.
+#[test]
+fn span_to_depth_is_that_of_the_longest_span_between_supports() {
+    for (call, ratio, usual) in [
+        ("kind = 'truss', span = 48, bays = 12, depth = 4", 12.0, true),
+        ("kind = 'truss', span = 120, bays = 24, depth = 3, piers = 1", 20.0, false),
+        ("kind = 'truss', span = 120, bays = 24, depth = 3, piers = 2", 40.0 / 3.0, true),
+        // five bays of 10 m: the pier stands after the second one
+        ("kind = 'truss', span = 50, bays = 5, depth = 2.5, piers = 1", 12.0, true),
+        ("kind = 'girder', span = 60, bays = 12, girder = 'I 1000x300', piers = 2", 20.0, true),
+    ] {
+        let r = ok(&format!(
+            "local g, info = bridge{{{call}, width = 4, deck_z = 7, size = false}}\nprint('K ratio ' .. info.check.span_depth)\n{SAID}"
+        ));
+        assert!((num(&r, "ratio") - ratio).abs() < 1e-6, "{call}: {} instead of {ratio}", num(&r, "ratio"));
+        let warned = r.log.iter().any(|l| l.starts_with("N span/depth "));
+        assert_eq!(warned, !usual, "{call}: {:?}", r.log);
+    }
+}
+
 /// A deck 6 m up at 1:20 has a ramp of 120 m: piers every 10 m down to 1 m height and a last run
 /// of 20 m. With 40 m there the pier before it would be lifted by about 680 kN.
 #[test]
