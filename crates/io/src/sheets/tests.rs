@@ -1269,15 +1269,15 @@ fn a_room_name_of_a_plan_that_starts_near_a_wall_stands_clear_of_it() {
         }
     }
     let s = plan_at(&v, 50.0);
-    let at = s
+    let left = s
         .marks
         .iter()
-        .find_map(|(_, m)| match m {
-            Mark::Text { pos, s, .. } if s.ends_with("m²") => Some(*pos),
+        .filter_map(|(_, m)| match m {
+            Mark::Text { pos, layer: TAGS, .. } => Some(pos[0]),
             _ => None,
         })
-        .unwrap();
+        .fold(f64::INFINITY, f64::min);
     let (sc, mc, k) = s.transforms[0];
-    let x = mc[0] + (at[0] - sc[0]) * k;
+    let x = mc[0] + (left - sc[0]) * k;
     assert!(x > 0.1, "{x}");
 }
