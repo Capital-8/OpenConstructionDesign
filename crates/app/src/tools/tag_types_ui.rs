@@ -78,6 +78,45 @@ pub fn close() {
     ST.with(|s| *s.borrow_mut() = None);
 }
 
+/// For the layout probe: the shown type becomes an edited new one.
+#[cfg(test)]
+pub(crate) fn probe_edit(ed: &Editor) {
+    ST.with(|s| {
+        if let Some(d) = s.borrow_mut().as_mut() {
+            d.start(&ed.model.tag_types().unwrap_or_default(), false);
+            if let Some(t) = &mut d.draft {
+                t.name.push_str(" mine");
+            }
+        }
+    });
+}
+
+/// The name of the edited type that nobody saved, for the unsaved-changes question.
+pub(crate) fn draft_name() -> Option<String> {
+    ST.with(|s| s.borrow().as_ref().filter(|d| d.dirty()).and_then(|d| d.draft.as_ref().map(|t| t.name.clone())))
+}
+
+pub(crate) fn discard_drafts() {
+    if draft_name().is_some() {
+        close();
+    }
+}
+
+/// False when the draft cannot be saved; the window stays and says why.
+pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
+    if draft_name().is_none() {
+        return true;
+    }
+    let Some(mut d) = ST.with(|s| s.borrow_mut().take()) else { return true };
+    let types = ed.model.tag_types().unwrap_or_default();
+    let done = d.model == ed.model.serial() && d.blocked(&types).is_none() && d.save(ed).is_ok();
+    if done {
+        d.ask = None;
+    }
+    ST.with(|s| *s.borrow_mut() = Some(d));
+    done
+}
+
 fn t(key: &str) -> String {
     crate::tr(key, &[])
 }

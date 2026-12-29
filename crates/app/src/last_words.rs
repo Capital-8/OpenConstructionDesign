@@ -155,7 +155,7 @@ mod closing {
     }
 
     pub(super) fn watch() {
-        let _ = std::thread::Builder::new().name("session end".into()).spawn(|| {
+        let watch = || {
             let name: Vec<u16> = "ddc_session_end\0".encode_utf16().collect();
             // SAFETY: `name` and the structs outlive the calls; a window of this thread is served by its loop
             unsafe {
@@ -185,7 +185,9 @@ mod closing {
                     DispatchMessageW(&m);
                 }
             }
-        });
+        };
+        // a panic here goes to the log through the panic note; nothing waits for this thread
+        let _ = crate::jobs::spawn_guarded("session end", watch, |_| ());
     }
 }
 
