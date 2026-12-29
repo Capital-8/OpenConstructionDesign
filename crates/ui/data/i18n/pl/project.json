@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projekt nie został zapisany",
  "project.save_failed.body": "Nie udało się zapisać pliku: {detail}. Poprzedni plik jest bez zmian, a Twoje zmiany nadal są tutaj. Zwolnij miejsce na dysku albo wybierz inny folder.",
  "project.upgraded": "Projekt zaktualizowano do bieżącego formatu. Poprzednia wersja pliku: {backup}",
+ "project.upgraded_older": "Sam plik zmieni się dopiero po zapisaniu. Potem wersja {version} i starsze nie będą już mogły go otworzyć. Dla nich należy utworzyć kopię poprzedniej wersji pliku i nadać jej nazwę kończącą się na .ddc.",
  "project.upgraded_ro": "Projekt zaktualizowano do bieżącego formatu w kopii roboczej. Plik nie został zmieniony.",
  "project.read_only_toast": "Otwarto tylko do odczytu: Zapisz poprosi o nową nazwę",
  "project.filter": "Projekt DDC",

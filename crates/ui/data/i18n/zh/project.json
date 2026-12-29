@@ -37,6 +37,7 @@
  "project.save_failed.title": "项目未保存",
  "project.save_failed.body": "无法写入文件:{detail}。先前的文件未作更改,您的编辑仍保留。请释放磁盘空间或选择其他文件夹。",
  "project.upgraded": "项目已升级至当前格式。文件的先前版本:{backup}",
+ "project.upgraded_older": "只有在您保存时，文件本身才会更改。此后，{version} 及更早版本将无法再打开它。若要在这些版本中使用，请复制文件的先前版本，并将副本的名称改为以 .ddc 结尾。",
  "project.upgraded_ro": "工作副本中的项目已升级至当前格式。文件未作更改。",
  "project.read_only_toast": "已以只读方式打开:保存时将要求输入新名称",
  "project.filter": "DDC 项目",
