@@ -1276,6 +1276,7 @@ impl EditorApp {
 
     /// Ctrl/Alt/F-key shortcuts from the command registry. Plain keys stay with the canvas tools.
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        self.ed.drop_left_values();
         // texture images: decoded when a realistic view appears, reread when a file changed
         if crate::mat_tex::sync(&self.ed) {
             ctx.request_repaint();
