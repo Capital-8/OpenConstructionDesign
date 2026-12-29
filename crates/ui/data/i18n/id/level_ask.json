@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Elevasi selatan",
  "level_ask.sec.compass.east": "Elevasi timur",
  "level_ask.sec.compass.west": "Elevasi barat",
- "level_ask.grip.no_dim": "Tidak ada dimensi untuk “{s}”"
+ "level_ask.grip.no_dim": "Tidak ada dimensi untuk “{s}”",
+ "level_ask.level.groups": "Grup yang akan dibubarkan karena level tujuan berada pada ketinggian lain: {names}. Elemennya tetap."
 }

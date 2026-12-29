@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Lõuna vaade",
  "level_ask.sec.compass.east": "Ida vaade",
  "level_ask.sec.compass.west": "Lääne vaade",
- "level_ask.grip.no_dim": "Mõõdet „{s}“ pole"
+ "level_ask.grip.no_dim": "Mõõdet „{s}“ pole",
+ "level_ask.level.groups": "Rühmad, mis lähevad laiali, sest sihttase on teisel kõrgusel: {names}. Nende elemendid jäävad alles."
 }

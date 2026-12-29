@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Mặt đứng nam",
  "level_ask.sec.compass.east": "Mặt đứng đông",
  "level_ask.sec.compass.west": "Mặt đứng tây",
- "level_ask.grip.no_dim": "Không có kích thước cho “{s}”"
+ "level_ask.grip.no_dim": "Không có kích thước cho “{s}”",
+ "level_ask.level.groups": "Các nhóm sẽ bị giải tán vì cao độ đích ở độ cao khác: {names}. Cấu kiện của chúng được giữ lại."
 }

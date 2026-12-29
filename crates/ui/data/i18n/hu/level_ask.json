@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Déli homlokzat",
  "level_ask.sec.compass.east": "Keleti homlokzat",
  "level_ask.sec.compass.west": "Nyugati homlokzat",
- "level_ask.grip.no_dim": "Nincs méretezés ehhez: „{s}”"
+ "level_ask.grip.no_dim": "Nincs méretezés ehhez: „{s}”",
+ "level_ask.level.groups": "Megszűnő csoportok, mert a célszint más magasságban van: {names}. Az elemeik megmaradnak."
 }

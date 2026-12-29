@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Южный фасад",
  "level_ask.sec.compass.east": "Восточный фасад",
  "level_ask.sec.compass.west": "Западный фасад",
- "level_ask.grip.no_dim": "Нет размера для «{s}»"
+ "level_ask.grip.no_dim": "Нет размера для «{s}»",
+ "level_ask.level.groups": "Группы будут разобраны, так как целевой уровень на другой высоте: {names}. Их элементы останутся."
 }

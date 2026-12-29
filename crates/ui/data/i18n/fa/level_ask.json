@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "نمای ارتفاعی جنوبی",
  "level_ask.sec.compass.east": "نمای ارتفاعی شرقی",
  "level_ask.sec.compass.west": "نمای ارتفاعی غربی",
- "level_ask.grip.no_dim": "بُعدی برای «{s}» نیست"
+ "level_ask.grip.no_dim": "بُعدی برای «{s}» نیست",
+ "level_ask.level.groups": "گروه‌هایی که منحل می‌شوند، چون تراز مقصد در ارتفاع دیگری است: {names}. عناصر آن‌ها باقی می‌مانند."
 }

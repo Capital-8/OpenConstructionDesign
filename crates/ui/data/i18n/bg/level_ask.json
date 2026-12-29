@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Фасада юг",
  "level_ask.sec.compass.east": "Фасада изток",
  "level_ask.sec.compass.west": "Фасада запад",
- "level_ask.grip.no_dim": "Няма размер за „{s}“"
+ "level_ask.grip.no_dim": "Няма размер за „{s}“",
+ "level_ask.level.groups": "Групи, които ще бъдат разпуснати, защото целевото ниво е на друга височина: {names}. Елементите им остават."
 }

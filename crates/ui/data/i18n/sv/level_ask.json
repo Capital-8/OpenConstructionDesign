@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Fasad syd",
  "level_ask.sec.compass.east": "Fasad öst",
  "level_ask.sec.compass.west": "Fasad väst",
- "level_ask.grip.no_dim": "Inget mått för “{s}”"
+ "level_ask.grip.no_dim": "Inget mått för “{s}”",
+ "level_ask.level.groups": "Grupper som löses upp eftersom målvåningen ligger på en annan höjd: {names}. Deras element finns kvar."
 }

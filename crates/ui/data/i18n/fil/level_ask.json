@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Elevasyon sa timog",
  "level_ask.sec.compass.east": "Elevasyon sa silangan",
  "level_ask.sec.compass.west": "Elevasyon sa kanluran",
- "level_ask.grip.no_dim": "Walang dimensyon para sa “{s}”"
+ "level_ask.grip.no_dim": "Walang dimensyon para sa “{s}”",
+ "level_ask.level.groups": "Mga grupong mabubuwag dahil nasa ibang taas ang target na level: {names}. Mananatili ang mga elemento nito."
 }

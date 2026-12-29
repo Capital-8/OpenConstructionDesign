@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Zuidaanzicht",
  "level_ask.sec.compass.east": "Oostaanzicht",
  "level_ask.sec.compass.west": "Westaanzicht",
- "level_ask.grip.no_dim": "Geen maat voor “{s}”"
+ "level_ask.grip.no_dim": "Geen maat voor “{s}”",
+ "level_ask.level.groups": "Groepen die worden opgeheven omdat de doelverdieping op een andere hoogte ligt: {names}. Hun elementen blijven bestaan."
 }

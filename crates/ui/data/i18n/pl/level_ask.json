@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Elewacja południowa",
  "level_ask.sec.compass.east": "Elewacja wschodnia",
  "level_ask.sec.compass.west": "Elewacja zachodnia",
- "level_ask.grip.no_dim": "Brak wymiaru dla „{s}”"
+ "level_ask.grip.no_dim": "Brak wymiaru dla „{s}”",
+ "level_ask.level.groups": "Grupy, które zostaną rozwiązane, bo poziom docelowy jest na innej wysokości: {names}. Ich elementy zostają."
 }
