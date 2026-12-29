@@ -582,6 +582,9 @@ fn clip_each(marks: Vec<(Option<usize>, Mark)>, out: &mut Vec<(Option<usize>, Ma
                 }
                 let mut path = pts;
                 if closed && path.len() > 2 {
+                    // begun outside, the outline is broken by the crop only and not at its first corner
+                    let out_at = path.iter().position(|&p| !inside(p, r)).unwrap_or(0);
+                    path.rotate_left(out_at);
                     path.push(path[0]);
                 }
                 let mut cur: Vec<[f64; 2]> = vec![];
@@ -2037,6 +2040,20 @@ mod tests {
         assert_eq!(unique_name(a, &mut used), "A_1.pdf");
         assert_eq!(unique_name(b, &mut used), "A_1-2.pdf");
         assert_eq!(unique_name("a_1.pdf".into(), &mut used), "a_1-3.pdf");
+    }
+
+    #[test]
+    fn an_outline_the_crop_cuts_keeps_the_corner_it_begins_at() {
+        let ring = [[40.0, 40.0], [200.0, 40.0], [200.0, 60.0], [40.0, 60.0]];
+        for first in 0..4 {
+            let mut pts = ring.to_vec();
+            pts.rotate_left(first);
+            let marks = vec![(Some(0), Mark::Line { pts, closed: true, weight: 0.5, rgb: None, layer: 2 })];
+            let mut out = vec![];
+            clip_marks(marks, &mut out, 0, [0.0, 0.0, 100.0, 100.0]);
+            let [(_, Mark::Line { pts, closed: false, .. })] = &out[..] else { panic!("{first}: {out:?}") };
+            assert_eq!(pts[..], [[100.0, 60.0], [40.0, 60.0], [40.0, 40.0], [100.0, 40.0]], "begun at {first}");
+        }
     }
 
     #[test]
