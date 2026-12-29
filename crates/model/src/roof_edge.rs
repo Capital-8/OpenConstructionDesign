@@ -54,8 +54,8 @@ fn invalid<T>(m: impl Into<String>) -> Result<T, Error> {
     Err(Error::Invalid(m.into()))
 }
 
-fn geom<E: std::fmt::Debug>(what: &'static str) -> impl Fn(E) -> Error {
-    move |e| Error::Geom(format!("{what}: {e:?}"))
+fn geom<E: std::fmt::Display>(what: &'static str) -> impl Fn(E) -> Error {
+    move |e| Error::Geom(format!("{what}: {e}"))
 }
 
 fn ids(db: &Connection, sql: &str, arg: i64) -> Result<Vec<i64>, Error> {
@@ -165,7 +165,7 @@ fn own(
     let target = roofs::load(db, t).and_then(|ts| own(db, t, &ts, false));
     match target.map(|tr| roof_shape::join(&ex, z, &tr.0)) {
         Ok(Ok(r)) => Ok((r, None)),
-        Ok(Err(e)) => Ok((plain()?, Some(format!("join to roof {t} failed: {e:?}")))),
+        Ok(Err(e)) => Ok((plain()?, Some(format!("join to roof {t} failed: {e}")))),
         Err(e) => Ok((plain()?, Some(format!("join target roof {t}: {e}")))),
     }
 }
@@ -218,7 +218,7 @@ fn lit(db: &Connection, id: i64, s: &RoofSpec) -> Result<Lit, Error> {
                 cuts.push((k, c.corners, c.normal, curb));
                 roof = c.roof;
             }
-            Err(e) => skipped.push((k, format!("{e:?}"))),
+            Err(e) => skipped.push((k, e.to_string())),
         }
     }
     Ok(Lit {

@@ -29,6 +29,14 @@ pub enum MeshError {
     },
 }
 
+impl std::fmt::Display for MeshError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoEar { .. } | Self::NoBridge { .. } => f.write_str("the outline cannot be filled: it is not flat or it crosses itself"),
+        }
+    }
+}
+
 /// Projection to 2D preserving orientation (counter-clockwise when viewed against the normal).
 pub(crate) fn projector(n: V3) -> impl Fn(V3) -> V2 {
     let (ax, ay, az) = (n.x.abs(), n.y.abs(), n.z.abs());
