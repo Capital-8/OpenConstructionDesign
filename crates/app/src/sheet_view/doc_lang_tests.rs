@@ -167,9 +167,29 @@ fn a_schedule_has_one_total_line_whatever_language_its_sheet_is_in() {
     // a DWG without a document language speaks English under any interface
     let (word, last) = in_lang(&mut ed, None, true, |ed| {
         let (words, tables) = dwg_words(ed, &[s]);
-        (words("dset.total"), tables["walls"].rows.last().unwrap()[0].clone())
+        (words("dset.total"), tables[&ddc_io::words::sheet_table_key("walls")].rows.last().unwrap()[0].clone())
     });
     assert!(last.starts_with(&format!("{word}: ")), "{word}: {last}");
+}
+
+/// A sheet with its own language words its schedules in it too, in a project of another one.
+#[test]
+fn a_sheet_in_its_own_language_words_its_schedule_in_it() {
+    let mut ed = editor();
+    let mut d = SheetDef::new("X-DE", "Plan");
+    d.fields.insert(ddc_io::words::SHEET_LANG.into(), "de".into());
+    let s = ed.model.add_sheet(&d).unwrap();
+    place(&mut ed, s, &Payload::Schedule("doors".into()), (40.0, 250.0), 0.0).unwrap();
+    let texts: Vec<String> = in_lang(&mut ed, None, false, |ed| {
+        with_ctx_in(ed, Lang::En, None, None, None, |ctx| {
+            let c = io::compose_sheet(&ed.model, s, ctx).unwrap();
+            c.drawing.marks.iter().filter_map(|(_, m)| match m {
+                Mark::Text { s, .. } => Some(s.clone()),
+                _ => None,
+            }).collect()
+        })
+    });
+    assert!(texts.iter().any(|t| t == "Breite, mm"), "{texts:?}");
 }
 
 #[test]
