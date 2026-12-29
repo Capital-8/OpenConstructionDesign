@@ -294,7 +294,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
             ctx.request_repaint();
         }
     }
-    let overlay = overlay || super::tasks_list::is_open(ctx);
+    // an open dialog takes its own Esc: the work it started stops with it
+    let overlay = overlay || super::tasks_list::is_open(ctx) || !crate::ui_kit::canvas_owns_keys(ctx);
     if !running(app) || overlay || ctx.memory(|m| m.focused().is_some()) {
         return false;
     }

@@ -13,6 +13,8 @@ pub struct Tips {
     pub idx: usize,
     /// «Do not show again» — persisted by the host.
     pub done: bool,
+    /// Opened by the person, not by the first run.
+    pub asked: bool,
 }
 
 impl Tips {
@@ -22,6 +24,7 @@ impl Tips {
             open: !done,
             idx: 0,
             done,
+            asked: false,
         }
     }
     pub fn key(&self) -> &'static str {
@@ -41,11 +44,13 @@ impl Tips {
     pub fn finish(&mut self) {
         self.open = false;
         self.done = true;
+        self.asked = false;
     }
     /// Show again from the first tip (command «Tips»).
     pub fn reopen(&mut self) {
         self.open = true;
         self.idx = 0;
+        self.asked = true;
     }
 }
 
@@ -66,7 +71,9 @@ mod tests {
         t.next();
         assert!(!t.open && t.done);
         t.reopen();
-        assert!(t.open && t.idx == 0);
+        assert!(t.open && t.idx == 0 && t.asked, "asked for: shown before the first run is done too");
+        t.finish();
+        assert!(!t.asked && !Tips::start(false).asked);
         assert!(!Tips::start(true).open);
         // every tip has both strings in both languages
         for lang in [crate::Lang::En, crate::Lang::Ru] {

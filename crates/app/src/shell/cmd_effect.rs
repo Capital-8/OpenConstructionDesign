@@ -59,7 +59,42 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
     }
 }
 
+/// Why `id` has nothing to do now, in the interface language: the command is then not run.
+pub(super) fn idle(a: &EditorApp, id: &str) -> Option<String> {
+    let key = match id {
+        "file.import_again" if crate::open::nothing_changed(a) => "off_why.empty",
+        "file.open_kept" | "file.show_kept" if crate::project_ui::nothing_kept(a, id) => "off_why.empty",
+        "file.ifc_replace_original" if crate::save::no_ifc_original(a) => "off_why.empty",
+        "app.messages" if a.sh.toasts.history.is_empty() => "off_why.empty",
+        "view.gfx_auto" => {
+            use ddc_render::graphics::PerfLevel::Auto;
+            let set = a.prefs.gfx_level == Auto.key() && a.view.gfx.level == Auto;
+            set.then_some("off_why.done")?
+        }
+        "view.reveal_3d" => {
+            let (n, v) = (&a.view.nav, &a.plan.b.vis);
+            let shown = n.temp.is_none() && n.view_hidden.is_empty() && !v.temp_on();
+            if !(shown && v.parts.is_empty() && v.links.is_empty()) {
+                return None;
+            }
+            return Some(a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label(id).as_str())]));
+        }
+        _ => crate::ai::ui::idle_why(a, id)?,
+    };
+    Some(why(a, id, key))
+}
+
+fn why(a: &EditorApp, id: &str, key: &str) -> String {
+    format!("{}: {}", a.label(id), a.sh.cat.t(key))
+}
+
 impl EditorApp {
+    /// Says what command `id` came to when the screen itself does not show it.
+    pub(crate) fn say_outcome(&mut self, id: &str, key: &str) {
+        let msg = why(self, id, key);
+        self.ed.say(Severity::Info, msg);
+    }
+
     /// Commands that act on a selection or start a drawing or modify tool; toggles, dialogs, file
     /// and view commands are not watched (their effect is not in the probe).
     pub(super) fn watched(&self, id: &str) -> bool {
@@ -209,6 +244,33 @@ mod tests {
         assert!(a.run("arch.level"));
         assert!(a.level_edit.is_some(), "no level window");
         assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
+    }
+
+    /// A command with nothing to work on names itself and the reason, and does not run.
+    #[test]
+    fn a_command_with_nothing_to_do_says_why() {
+        for (id, key) in [
+            ("ai.apply", "ai.err.empty"),
+            ("ai.show_draft", "off_why.empty"),
+            ("ai.reject", "off_why.empty"),
+            ("ai.cancel", "off_why.empty"),
+            ("ai.receipt_undo", "off_why.no_undo"),
+            ("ai.mcp_confirm", "off_why.done"),
+            ("file.import_again", "off_why.empty"),
+            ("file.show_kept", "off_why.empty"),
+            ("file.ifc_replace_original", "off_why.empty"),
+            ("view.gfx_auto", "off_why.done"),
+        ] {
+            let mut a = app();
+            assert!(a.run(id), "{id}");
+            let want = format!("{}: {}", a.label(id), a.sh.cat.t(key));
+            assert_eq!(a.ed.status.as_deref(), Some(want.as_str()), "{id}");
+        }
+        let mut a = app();
+        a.view.gfx.apply_level(ddc_render::graphics::PerfLevel::Speed);
+        assert!(super::idle(&a, "view.gfx_auto").is_none(), "another level is in force");
+        a.view.nav.set_view_hidden([Sel::Wall(1)].into_iter().collect());
+        assert!(super::idle(&a, "view.reveal_3d").is_none(), "an element is hidden");
     }
 
     /// Reveal after hide and isolate changes the view: no refusal. With nothing hidden it says

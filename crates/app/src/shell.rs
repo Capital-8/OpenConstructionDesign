@@ -1017,6 +1017,12 @@ impl EditorApp {
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
         }
+        if let Some(why) = cmd_effect::idle(self, id) {
+            self.ed.say(crate::status::Severity::Info, why);
+            self.sh.palette.note_used(id);
+            return true;
+        }
+        looks_ui::note_before(self, id);
         if let Some(h) = self.handlers.get(id).copied() {
             crate::roof_edge_tools::reset();
             h(self);
@@ -1502,6 +1508,7 @@ impl EditorApp {
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
         self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
+        looks_ui::say_same(self, ctx);
         if !self.sh.theme.apply(ctx) {
             return;
         }

@@ -140,6 +140,7 @@ pub fn land(ctx: &egui::Context, pane: Pane, resp: &egui::Response) {
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         } else if i == pane.idx() {
             resp.request_focus();
+            ddc_ui::widgets::note_keyboard_focus(ctx);
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         }
     }
@@ -278,6 +279,19 @@ mod tests {
             seen.push(current(&ctx).unwrap());
         }
         assert_eq!(seen, [Pane::Browser, Pane::Canvas, Pane::Browser, Pane::Canvas]);
+    }
+
+    /// The pane F6 went to carries the focus ring at once, before any arrow or Tab.
+    #[test]
+    fn f6_shows_where_the_focus_went() {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        frame(&ctx, &mut text, false);
+        assert!(!ddc_ui::widgets::keyboard_focus(&ctx));
+        request(false);
+        apply(&ctx, [true, true, false, false], false);
+        frame(&ctx, &mut text, false);
+        assert!(ddc_ui::widgets::keyboard_focus(&ctx));
     }
 
     #[test]

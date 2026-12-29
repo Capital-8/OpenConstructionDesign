@@ -215,6 +215,15 @@ pub fn register(a: &mut EditorApp) {
     }
 }
 
+/// The command that brings back what a Cancel or a save set aside has nothing to bring back.
+pub(crate) fn nothing_kept(a: &EditorApp, id: &str) -> bool {
+    let p = &a.project_ui;
+    match id {
+        "file.open_kept" => p.built.is_none() && p.kept_build.is_none(),
+        _ => p.kept_version.is_none(),
+    }
+}
+
 fn h_show_kept(a: &mut EditorApp) {
     if let Some(p) = a.project_ui.kept_version.as_deref() {
         crate::shell::xlsx_head::show_in_folder(p);

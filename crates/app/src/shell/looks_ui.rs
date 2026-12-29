@@ -111,6 +111,48 @@ impl EditorApp {
     }
 }
 
+/// The look as a person sees it, whatever settings it comes from.
+#[derive(Clone, PartialEq)]
+pub struct Seen {
+    palette: std::collections::BTreeMap<String, String>,
+    mode: Mode,
+    density: ddc_ui::Density,
+    /// Corner radius, text size and interface scale.
+    factors: [f32; 3],
+    font: UiFont,
+    icons: ddc_ui::icons::Style,
+    ribbon: (RibbonMode, bool),
+}
+
+fn seen(app: &EditorApp) -> Seen {
+    let th = &app.sh.theme;
+    Seen {
+        palette: th.tokens.palette(th.mode).clone(),
+        mode: th.mode,
+        density: th.density,
+        factors: [th.radius_scale, th.text_scale, th.scale],
+        font: th.font.drawn(),
+        icons: app.sh.icons.style(),
+        ribbon: (RibbonMode::of(&app.prefs), app.prefs.ribbon_small),
+    }
+}
+
+/// Before an appearance command runs: the look on screen, for [`say_same`].
+pub(super) fn note_before(app: &mut EditorApp, id: &str) {
+    if id != "ui.appearance" && COMMANDS.contains(&id) && app.chrome.look_before.is_none() {
+        app.chrome.look_before = Some((id.to_string(), seen(app)));
+    }
+}
+
+/// Once the theme took the settings: a command that left the look as it was says so.
+pub(super) fn say_same(app: &mut EditorApp, ctx: &egui::Context) {
+    let Some((id, was)) = app.chrome.look_before.take() else { return };
+    if was == seen(app) {
+        app.say_outcome(&id, "off_why.done");
+        ctx.request_repaint();
+    }
+}
+
 /// Palette of the theme a card previews: the look's own theme, else the one on screen.
 fn preview_mode(look: &Look, now: Mode) -> Mode {
     match look.theme.as_str() {
@@ -354,6 +396,24 @@ cmds! {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The colour in force chosen again is said to be there already; another one just shows.
+    #[test]
+    fn a_look_command_that_changes_nothing_says_so() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut frame = |a: &mut EditorApp| {
+            let _ = ctx.run(egui::RawInput::default(), |c| a.ui(c, None));
+        };
+        frame(&mut a);
+        for (id, said) in [("ui.theme.dark", false), ("ui.theme.dark", true), ("ui.accent.teal", false), ("ui.accent.teal", true)] {
+            let seq = a.ed.status_seq;
+            assert!(a.run(id));
+            frame(&mut a);
+            assert_eq!(a.ed.status_seq > seq, said, "{id}: {:?}", a.ed.status);
+        }
+    }
 
     #[test]
     fn names_and_sets_line_up() {

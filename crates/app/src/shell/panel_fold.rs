@@ -170,6 +170,29 @@ pub fn toggle(app: &mut EditorApp, id: &str) -> bool {
     true
 }
 
+/// The command: a panel that is not on screen opens, one that is folds or unfolds.
+fn command(app: &mut EditorApp, id: &str) {
+    let shown = match id {
+        "table" => app.table_shown(),
+        "help" => crate::help::refdock::is_open(),
+        _ => crate::ai::ui::quick_panel_shown(),
+    };
+    if shown || app.chrome_clean() {
+        return flip(app, id);
+    }
+    if collapsed(&app.prefs, id) {
+        flip(app, id);
+    }
+    match id {
+        "table" => app.open_table(),
+        "help" => {
+            app.prefs.help_open = true;
+            crate::help::refdock::toggle();
+        }
+        _ => crate::ai::ui::show_quick_panel(app),
+    }
+}
+
 fn flip(app: &mut EditorApp, id: &str) {
     if app.wake() {
         return;
@@ -426,7 +449,7 @@ fn bar_strip(
 
 macro_rules! handlers {
     ($($f:ident => $id:literal),* $(,)?) => {
-        $(fn $f(app: &mut EditorApp) { flip(app, $id); })*
+        $(fn $f(app: &mut EditorApp) { command(app, $id); })*
         pub fn register(app: &mut EditorApp) {
             $(app.register_command(concat!("ui.panel.fold.", $id), $f);)*
         }

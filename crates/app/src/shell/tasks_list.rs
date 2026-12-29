@@ -459,6 +459,36 @@ mod tests {
         assert!(stopped(&b) && !cancelled(), "with the list closed Esc cancels the bar's own task");
     }
 
+    /// Esc in a dialog belongs to the dialog: the task beside it goes on until the dialog is gone.
+    #[test]
+    fn esc_in_an_open_dialog_cancels_no_task() {
+        let mut b = Bar::new(Lang::En);
+        let mut open = true;
+        let mut pass = |b: &mut Bar, ev: Vec<egui::Event>| {
+            let a = &mut b.a;
+            pass_on(&b.ctx, &mut b.th, popup_id(), (1280.0, 800.0), ev, &mut |c| {
+                crate::ui_kit::keys_frame_begin(c, false);
+                tasks_ui::frame(a, c, false);
+                if open {
+                    crate::ui_kit::Dialog::new("t.esc", "T", crate::ui_kit::DialogSize::Form)
+                        .open(&mut open)
+                        .show(c, |ui| ui.label("x"));
+                }
+            });
+            open
+        };
+        for _ in 0..3 {
+            assert!(pass(&mut b, vec![]));
+        }
+        let stopped = |b: &Bar| b.a.import_job.as_ref().is_some_and(|j| j.cancel.load(Ordering::Relaxed));
+        assert!(!pass(&mut b, vec![esc()]) && !stopped(&b), "Esc closes the dialog alone");
+        for _ in 0..3 {
+            pass(&mut b, vec![]);
+        }
+        pass(&mut b, vec![esc()]);
+        assert!(stopped(&b), "with the dialog gone Esc cancels the task");
+    }
+
     #[test]
     fn the_pill_shows_the_bars_own_task_before_quiet_work() {
         let mut b = Bar::new(Lang::En);

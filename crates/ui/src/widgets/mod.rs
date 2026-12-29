@@ -654,6 +654,15 @@ pub fn keyboard_focus(ctx: &egui::Context) -> bool {
     focus_visible(st.key, st.pointer)
 }
 
+/// Focus was moved by a command, not a pointer: the ring shows where it went.
+pub fn note_keyboard_focus(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        let st = d.get_temp_mut_or_default::<NavState>(egui::Id::new(NAV_STATE));
+        st.seq += 1;
+        st.key = Some(st.seq);
+    });
+}
+
 /// Replays this frame's input events in order and says whether focus is keyboard-driven now.
 fn track_nav(ctx: &egui::Context) -> bool {
     let mut st: NavState = ctx
