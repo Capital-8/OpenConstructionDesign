@@ -296,9 +296,6 @@ pub struct Placed {
 pub struct GroupOut {
     /// Stage the group is drawn at.
     pub stage: Stage,
-    /// Last stage the group was offered; a step that would have widened it is drawn at the
-    /// earlier stage, so `step >= stage`.
-    pub step: Stage,
     /// Group frame, band coordinates: `x` from the band's left edge.
     pub x: f32,
     pub w: f32,
@@ -549,7 +546,6 @@ pub fn layout(groups: &[GroupIn], avail: f32, min: Stage, m: &Metrics) -> Layout
 #[derive(Clone, Debug, PartialEq)]
 struct Plan {
     form: Vec<Form>,
-    step: Vec<Stage>,
     overflow_from: usize,
 }
 
@@ -599,7 +595,6 @@ impl Queue<'_> {
         let folded = |g: &GroupIn| Form { stage: Stage::Collapsed, lead: g.items.len() };
         let plan = Plan {
             form: groups.iter().map(folded).collect(),
-            step: vec![Stage::Collapsed; groups.len()],
             overflow_from: groups.len(),
         };
         let mut q = Queue { groups, min, m, large, plan, widths: vec![0.0; groups.len()], steps: vec![] };
@@ -680,18 +675,18 @@ impl Queue<'_> {
         if self.min <= Stage::Full {
             for &i in &order {
                 let stage = self.plan.form[i].stage.min(Stage::Full);
-                self.set(i, Form { stage, lead: self.groups[i].items.len() }, Stage::Full);
+                self.set(i, Form { stage, lead: self.groups[i].items.len() });
                 self.push();
             }
         }
         for &i in &last {
             let stage = self.stage(i);
-            self.set(i, Form { stage, lead: self.groups[i].items.len() }, stage);
+            self.set(i, Form { stage, lead: self.groups[i].items.len() });
             self.push();
         }
         if self.min <= Stage::Full {
             for &i in order.iter().filter(|&&i| self.groups[i].mains() > 0).collect::<Vec<_>>() {
-                self.set(i, Form { stage: Stage::Wide, lead: self.groups[i].items.len() }, Stage::Full);
+                self.set(i, Form { stage: Stage::Wide, lead: self.groups[i].items.len() });
                 self.push();
             }
         }
@@ -724,20 +719,19 @@ impl Queue<'_> {
 
     /// Shows the `n` most used commands of group `i`; how many that are in the end.
     fn lead(&mut self, i: usize, n: usize) -> usize {
+        let (now, len) = (self.plan.form[i], self.groups[i].items.len());
+        // open from the start, because its drop-down would be wider
+        if now.stage != Stage::Collapsed && now.lead == len {
+            return len;
+        }
         let (stage, lead) = (self.stage(i), self.whole_or(i, n));
-        let step = match (self.min > Stage::Full, self.groups[i].mains() > 0 && self.large) {
-            (true, _) => self.min,
-            (_, true) => Stage::Full,
-            _ => stage.max(Stage::Bare),
-        };
-        self.set(i, Form { stage, lead }, step);
+        self.set(i, Form { stage, lead });
         lead
     }
 
-    fn set(&mut self, i: usize, f: Form, step: Stage) {
+    fn set(&mut self, i: usize, f: Form) {
         self.widths[i] = self.width(i, f);
         self.plan.form[i] = f;
-        self.plan.step[i] = step;
     }
 
     fn width(&self, i: usize, f: Form) -> f32 {
@@ -754,7 +748,7 @@ impl Queue<'_> {
 /// Frames and buttons of groups `[..overflow_from]` at their stages, left to right.
 fn place(
     groups: &[GroupIn],
-    Plan { form, step, overflow_from }: &Plan,
+    Plan { form, overflow_from }: &Plan,
     m: &Metrics,
 ) -> Layout {
     let overflow_from = *overflow_from;
@@ -765,7 +759,6 @@ fn place(
         let shift = vec2(x, 0.0);
         out.push(GroupOut {
             stage: form[i].stage,
-            step: step[i],
             x,
             w,
             items: items
@@ -1081,7 +1074,8 @@ mod tests {
             w -= 8.0;
             let l = layout(&gs, w, Stage::Full, &m);
             let st: Vec<Stage> = (0..3)
-                .map(|i| l.groups.get(i).map_or(Stage::Collapsed, |g| g.step))
+                // no icon-only button here: with or without their words is the same
+                .map(|i| l.groups.get(i).map_or(Stage::Collapsed, |g| g.stage.max(Stage::Bare)))
                 .collect();
             // narrower never un-collapses anything
             for i in 0..3 {

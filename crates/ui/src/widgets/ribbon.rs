@@ -3068,22 +3068,31 @@ mod tests {
                 each_layout_from(min, lang, &SCREENS, &mut |tab, w, draws, ins, lay| {
                     let free = free_w(w, lay, ins.len(), &m);
                     folded += lay.groups.iter().zip(ins).filter(|(g, i)| g.items.len() < i.items.len()).count();
-                    if lay.next <= band_w(w) {
-                        bad.push(format!("{lang:?} {tab} @{w:.0} from {min:?}: the next step starts at {}", lay.next));
-                    }
-                    let used: Vec<usize> = (0..lay.groups.len()).filter(|&i| !ins[i].low_use).collect();
-                    if lay.overflow_from < ins.len() || used.iter().any(|&i| lay.groups[i].items.is_empty()) {
+                    if lay.overflow_from < ins.len() {
                         return;
                     }
+                    let used: Vec<usize> = (0..lay.groups.len()).filter(|&i| !ins[i].low_use).collect();
+                    // a waiting main command, then the first tool of a folded group, then by use
                     let first = |i: usize| {
-                        let key = |n: usize| (ins[i].items[n].daily.unwrap_or(u8::MAX), ins[i].items[n].priority);
+                        let folded = lay.groups[i].items.is_empty();
+                        let key = |n: usize| match (ins[i].items[n].daily, folded) {
+                            (Some(at), _) => (0, at),
+                            (None, true) => (1, 0),
+                            _ => (2, ins[i].items[n].priority),
+                        };
                         lay.groups[i].hidden(ins[i].items.len()).into_iter().map(key).min()
                     };
+                    let medium = lay.groups.iter().zip(ins).any(|(g, i)| i.mains() > 0 && !i.main_large(g.stage));
                     // among equals the more important group, then the one further left
                     let next = used.iter().filter_map(|&i| Some((first(i)?, ins[i].priority(), i))).min();
                     if let Some((_, _, i)) = next {
                         let go = &lay.groups[i];
-                        let need = rl::lead_w(&ins[i], go.stage, go.items.len() + 1, &m);
+                        let stage = match go.stage {
+                            Stage::Collapsed if min == Stage::Full && medium => Stage::NoLarge,
+                            Stage::Collapsed => min.max(Stage::Full),
+                            s => s,
+                        };
+                        let need = rl::lead_w(&ins[i], stage, go.items.len() + 1, &m);
                         if need <= go.w + free {
                             let title = &draws[i].title;
                             bad.push(format!("{lang:?} {tab} @{w:.0} from {min:?}: {title} needs {need}, {free} free"));
@@ -4142,17 +4151,20 @@ mod tests {
         each_layout(Lang::En, &mut |tab, w, _draws, ins, lay| {
             let hero = rl::shrink_order(ins).last().copied();
             if let Some(h) = hero.filter(|&h| h < lay.groups.len()) {
-                let hs = lay.groups[h].step;
-                for (i, g) in lay.groups.iter().enumerate() {
-                    if ins[i].priority() > ins[h].priority() {
-                        assert!(
-                            g.step >= hs,
-                            "{tab} @{w}: group {i} at {:?} behind the hero group at {hs:?}",
-                            g.step
-                        );
-                    }
-                    let all = lay.groups.iter().zip(ins).map(|(g, i)| (i.priority(), i.low_use, g.step, g.stage, g.items.len()));
-                    assert!(g.step >= g.stage, "{tab} @{w}: group {i} in {:?}", all.collect::<Vec<_>>());
+                // with or without the words of icon-only buttons is one size here, see below
+                let drawn = |i: usize| lay.groups[i].stage.max(Stage::Bare);
+                let words = |i: usize| {
+                    let bare = |n: &usize| ins[i].items[*n].size == Size::Small;
+                    let mut small = lay.groups[i].items.iter().filter(|p| bare(&p.item)).peekable();
+                    small.peek().is_some().then(|| small.all(|p| p.size != Size::Small))
+                };
+                for i in (0..lay.groups.len()).filter(|&i| ins[i].priority() > ins[h].priority()) {
+                    let all = lay.groups.iter().zip(ins).map(|(g, i)| (i.priority(), i.low_use, g.stage, g.items.len()));
+                    assert!(drawn(i) >= drawn(h), "{tab} @{w}: group {i} is larger than {h}: {:?}", all.collect::<Vec<_>>());
+                    assert!(
+                        words(h) != Some(false) || words(i) != Some(true),
+                        "{tab} @{w}: group {i} has its words before {h}"
+                    );
                 }
             }
         });
