@@ -142,9 +142,10 @@ pub(super) fn inside(r: Box4, rings: &[Vec<[f64; 2]>]) -> bool {
     [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].into_iter().all(within) && !edges().any(|e| crosses(&e, r))
 }
 
-/// The move that puts the box `r` wholly inside the room with the fewest `soft` lines under it,
-/// then the shortest; None where the box fits nowhere in it.
-pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], soft: &[Seg]) -> Option<[f64; 2]> {
+/// The move that puts the box `r` wholly inside the room with the fewest `hard` lines under it,
+/// then the fewest `soft` ones, then the shortest, and whether it is clear of every hard line;
+/// None where the box fits nowhere in the room.
+pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], hard: &[Seg], soft: &[Seg]) -> Option<([f64; 2], bool)> {
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
     for p in rings.first()? {
         (0..2).for_each(|k| (lo[k], hi[k]) = (lo[k].min(p[k]), hi[k].max(p[k])));
@@ -153,18 +154,22 @@ pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], soft: &[Seg]) -> Op
     if !(span[0] >= 0.0 && span[1] >= 0.0) {
         return None;
     }
-    let near: Vec<&Seg> = soft.iter().filter(|s| (0..2).all(|k| s.0[k].max(s.1[k]) >= lo[k] && s.0[k].min(s.1[k]) <= hi[k])).collect();
+    let near = |v: &[Seg]| -> Vec<Seg> {
+        v.iter().filter(|s| (0..2).all(|k| s.0[k].max(s.1[k]) >= lo[k] && s.0[k].min(s.1[k]) <= hi[k])).copied().collect()
+    };
+    let (hard, soft) = (near(hard), near(soft));
     let step = (span[0].max(span[1]) / 60.0).max(0.5);
     let along = |k: usize| (0..=(span[k] / step) as usize).map(move |i| lo[k] - r[k] + i as f64 * step);
     let price = |d: [f64; 2]| {
         let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
-        inside(b, rings).then(|| (near.iter().filter(|s| crosses(s, b)).count(), d[0].hypot(d[1])))
+        let under = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count();
+        inside(b, rings).then(|| ((under(&hard), under(&soft)), d[0].hypot(d[1])))
     };
     std::iter::once([0.0, 0.0])
         .chain(along(0).flat_map(|x| along(1).map(move |y| [x, y])))
         .filter_map(|d| price(d).map(|p| (p, d)))
         .min_by(|a, b| a.0 .0.cmp(&b.0 .0).then(a.0 .1.total_cmp(&b.0 .1)))
-        .map(|(_, d)| d)
+        .map(|(p, d)| (d, p.0 .0 == 0))
 }
 
 /// Where a name too big for its room stands instead: above the room, with a leader from `at`.
