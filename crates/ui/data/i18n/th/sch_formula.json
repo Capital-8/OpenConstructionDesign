@@ -89,7 +89,7 @@
  "sch.group.empty": "(ว่าง)",
  "sch.filter.empty": "ว่าง",
  "sch.edit.failed": "ไม่มีการเปลี่ยนแปลง: {e}",
- "sch.edit.not_number": "ไม่มีการเปลี่ยนแปลง: “{text}” ไม่ใช่ตัวเลข",
+ "sch.edit.not_number": "“{text}” ไม่ใช่ตัวเลข",
  "sch.edit.no_type": "ไม่มีการเปลี่ยนแปลง: ไม่มีประเภท “{text}”",
  "sch.edit.no_panel_kind": "ไม่มีการเปลี่ยนแปลง: ไม่มีชนิดแผง “{text}” (ใช้ {kinds})",
  "sch.edit.no_phase": "ไม่มีการเปลี่ยนแปลง: ไม่มีเฟส “{text}”",

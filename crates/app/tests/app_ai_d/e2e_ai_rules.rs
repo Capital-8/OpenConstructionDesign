@@ -271,7 +271,8 @@ fn a_revised_project_keeps_the_norm_values_it_was_generated_with() {
     let mut s = start(&mut ed, cfg(provider.clone()));
     for ask in ["make it", "higher"] {
         turn(&mut s, &mut ed, ask, Mode::Propose);
-        apply_and_check(&mut s, &mut ed);
+        // a new floor height lays nearly every duct again: the person allows the large change
+        apply_revision_and_check(&mut s, &mut ed);
         assert_eq!(stored_input(&ed)["norms"], norms, "{ask}");
     }
 }

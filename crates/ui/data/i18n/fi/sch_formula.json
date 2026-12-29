@@ -89,7 +89,7 @@
  "sch.group.empty": "(tyhjä)",
  "sch.filter.empty": "tyhjä",
  "sch.edit.failed": "Ei muutettu: {e}",
- "sch.edit.not_number": "Ei muutettu: ”{text}” ei ole luku",
+ "sch.edit.not_number": "”{text}” ei ole luku",
  "sch.edit.no_type": "Ei muutettu: tyyppiä ”{text}” ei ole",
  "sch.edit.no_panel_kind": "Ei muutettu: paneelilajia ”{text}” ei ole (käytä: {kinds})",
  "sch.edit.no_phase": "Ei muutettu: vaihetta ”{text}” ei ole",

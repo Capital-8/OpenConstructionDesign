@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! `meta.min_reader` in undo comparisons, shared by the random tests of the model and the editor.
-//! `Model::update_dim` is the operation that raises it (58 -> 64: a dimension edited by hand), and
-//! undo leaves it raised because redo can put the edit back. Nothing else may outlive an undo.
+//! A dimension edited by hand (`Model::update_dim`, 64) and a project parameter of the type angle,
+//! material or reference (70) raise it, and undo leaves it raised because redo can put the edit
+//! back. Nothing else may outlive an undo.
 
 use ddc_model::Model;
 
@@ -19,11 +20,11 @@ impl ReaderClaim {
         Self(read(m))
     }
 
-    /// It never falls, never passes this program's format, and rises only by a dimension edit.
-    pub fn step(&mut self, m: &Model, dim_edit: bool, ctx: &str) {
+    /// It never falls, never passes this program's format, and rises only by an edit that `may_raise` it.
+    pub fn step(&mut self, m: &Model, may_raise: bool, ctx: &str) {
         let (was, now) = (self.0, read(m));
         assert!(
-            now == was || (dim_edit && now > was && now <= ddc_model::SCHEMA_VERSION),
+            now == was || (may_raise && now > was && now <= ddc_model::SCHEMA_VERSION),
             "{ctx}: min_reader {was} -> {now}"
         );
         self.0 = now;

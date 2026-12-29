@@ -3343,8 +3343,8 @@ mod tests {
         ));
         ok(run.call(
             "load_requirements",
-            &json!({"rows": [{"category": "window", "parameter": "sill", "required": "yes",
-                "rule": "range", "value": "900..2400", "unit": "mm"}]}),
+            &json!({"text": "window sills from 900 to 2400 mm", "rows": [{"category": "window", "parameter": "sill",
+                "required": "yes", "rule": "range", "value": "900..2400", "unit": "mm"}]}),
         ));
         ok(run.call(
             "add_param",

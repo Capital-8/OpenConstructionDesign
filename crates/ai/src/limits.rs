@@ -218,6 +218,14 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ui/mod.rs::MAX_AUTO_CONTINUES"];
     READ_OUTLINE_POINTS = "read_outline_points", 64, Count, G, "outline points one read row carries for a floor, ceiling or room; a longer outline says where it was cut",
         tools: [], doc: "", src: ["app/src/ai/read_geom.rs::OUTLINE_MAX"];
+    ERP_POSITIONS = "erp_positions", 2000, Count, G, "estimate positions the host page sends are held in memory",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_POSITIONS"];
+    ERP_RULES = "erp_rules", 500, Count, G, "findings of the project rules the host page sends are held in memory",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_RULES"];
+    ERP_KEYS = "erp_keys", 20, Count, G, "elements listed per estimate position or rule finding",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_KEYS"];
+    ERP_TEXT = "erp_text", 200, Chars, G, "a text the host page sends is a name, not a document",
+        tools: [], doc: "", src: ["app/src/ai/erp_read.rs::MAX_TEXT"];
     GLOW_BOXES = "glow_boxes", 200, Count, G, "elements an Apply outlines in the view; past it the outline would cost more than it shows",
         tools: [], doc: "", src: ["app/src/ai/applied_glow.rs::MAX_BOXES"];
     SEEN_LISTED = "seen_listed", 12, Count, G, "categories and rules a build step's look lists; the rest are counted",

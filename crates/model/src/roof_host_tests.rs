@@ -166,7 +166,7 @@ fn a_void_cuts_the_roof_through_its_whole_thickness() {
     for (plumb, y, want) in [(false, 4.0, 0.8 * T), (true, 4.0, 0.8 * T / cos), (true, 0.6, 0.8 * T / cos)] {
         let mut s = shed(":memory:");
         // drawn 0.15 m deep: past the middle of the boards, short of their underside
-        let t = family(&mut s.m, "Hatch", "none", plumb, Some(0.15));
+        let t = family(&mut s.m, "Hatch", "floor", plumb, Some(0.15));
         let full = s.body();
         s.put(t, 5.0, y);
         near(full - s.body(), want, 1e-4, &format!("hole, plumb {plumb}, y {y}"));
@@ -175,7 +175,7 @@ fn a_void_cuts_the_roof_through_its_whole_thickness() {
     }
     // a shallow recess stays one: 0.8 * 0.05
     let mut s = shed(":memory:");
-    let t = family(&mut s.m, "Tray", "none", false, Some(0.05));
+    let t = family(&mut s.m, "Tray", "floor", false, Some(0.05));
     let full = s.body();
     s.put(t, 5.0, 4.0);
     near(full - s.body(), 0.8 * 0.05, 1e-4, "recess");
@@ -184,7 +184,7 @@ fn a_void_cuts_the_roof_through_its_whole_thickness() {
 #[test]
 fn deleting_the_roof_takes_its_elements_and_one_undo_brings_all_back() {
     let mut s = shed(":memory:");
-    let t = family(&mut s.m, "Hatch", "none", false, Some(0.15));
+    let t = family(&mut s.m, "Hatch", "floor", false, Some(0.15));
     let (a, b) = (s.put(t, 3.0, 4.0), s.put(t, 7.0, 4.0));
     let (at, body) = (s.matrix(a), s.body());
     let tag = s.m.tag_element(s.level, crate::TagHost::Comp(a), false).unwrap();
@@ -252,7 +252,7 @@ fn a_file_written_before_opens_unchanged() {
     let p = path.to_str().unwrap().to_string();
     let _ = std::fs::remove_file(&p);
     let mut s = shed(&p);
-    let t = family(&mut s.m, "Hatch", "none", false, Some(0.15));
+    let t = family(&mut s.m, "Hatch", "floor", false, Some(0.15));
     let c = s.m.add_component(&CompSpec::at(s.level, t, 5.0, 4.0)).unwrap();
     let (at, body) = (s.matrix(c), s.body());
     s.m.sql()

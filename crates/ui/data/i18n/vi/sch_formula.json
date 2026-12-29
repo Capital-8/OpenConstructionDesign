@@ -89,7 +89,7 @@
  "sch.group.empty": "(trống)",
  "sch.filter.empty": "trống",
  "sch.edit.failed": "Chưa thay đổi: {e}",
- "sch.edit.not_number": "Chưa thay đổi: “{text}” không phải là số",
+ "sch.edit.not_number": "“{text}” không phải là số",
  "sch.edit.no_type": "Chưa thay đổi: không có kiểu “{text}”",
  "sch.edit.no_panel_kind": "Chưa thay đổi: không có loại tấm “{text}” (dùng {kinds})",
  "sch.edit.no_phase": "Chưa thay đổi: không có giai đoạn “{text}”",

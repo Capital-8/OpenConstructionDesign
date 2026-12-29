@@ -89,7 +89,7 @@
  "sch.group.empty": "(boş)",
  "sch.filter.empty": "boş",
  "sch.edit.failed": "Değiştirilmedi: {e}",
- "sch.edit.not_number": "Değiştirilmedi: “{text}” bir sayı değil",
+ "sch.edit.not_number": "“{text}” bir sayı değil",
  "sch.edit.no_type": "Değiştirilmedi: “{text}” adında bir tip yok",
  "sch.edit.no_panel_kind": "Değiştirilmedi: “{text}” adında bir panel türü yok (şunlardan birini kullanın: {kinds})",
  "sch.edit.no_phase": "Değiştirilmedi: “{text}” adında bir faz yok",

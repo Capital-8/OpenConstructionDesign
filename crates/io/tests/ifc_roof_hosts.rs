@@ -23,7 +23,7 @@ fn built() -> Built {
         mansard: None,
     };
     let roof = m.add_roof(&RoofSpec { level, slab_type, offset: 0.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
-    let def = r#"{"name":"Hatch","category":"generic","host":"none","unit":"mm","params":[],"types":[{"name":"Std","values":{}}],
+    let def = r#"{"name":"Hatch","category":"generic","host":"floor","unit":"mm","params":[],"types":[{"name":"Std","values":{}}],
         "forms":[{"name":"Hole","extrude":{"rect":[-500,-400,500,400]},"z":[-150,50],"void":true,"cuts":["host"]},
         {"name":"Body","extrude":{"rect":[-500,-400,500,400]},"z":[0,300],"material":"Steel"}]}"#;
     let p = ddc_model::family_compose::prepare_text(def);

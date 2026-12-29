@@ -382,10 +382,10 @@ fn level_two_is_copied_onto_levels_three_to_six() {
     assert_eq!(changes(&r[0]).0, made, "{}", r[0]);
 }
 
-/// The chat does not undo by itself: it names the step and says the person presses Undo, which
-/// takes back the whole edit in one step.
+/// The chat does not undo by itself: it puts the undo on a card, and the person's Apply takes back
+/// the whole edit in one step.
 #[test]
-fn undo_that_is_one_press_of_undo_and_the_chat_says_so() {
+fn undo_that_in_the_chat_waits_for_one_apply() {
     let mut s = site(3, 0);
     let before = dump_except(&s.ed.model, NOT_MODEL);
     let edit = json!({"title": "Tall", "target": {"filter": "windows facade=south"}, "set": {"height": 1.8}});
@@ -395,14 +395,15 @@ fn undo_that_is_one_press_of_undo_and_the_chat_says_so() {
     assert!(done.wait_idle(&mut s.ed, WAIT));
     let after = dump_except(&s.ed.model, NOT_MODEL);
     let step = s.ed.model.op_top().unwrap();
-    let (sess, res) = turn_of(&mut s.ed, vec![("history_recent", json!({})), ("undo_step", json!({"step": step}))]);
+    let (mut sess, res) = turn_of(&mut s.ed, vec![("history_recent", json!({})), ("undo_step", json!({"step": step}))]);
     assert!(!res[0].1, "{}", res[0].0);
     assert_eq!(parsed(&res[0].0)["steps"][0]["by"], "assistant", "{}", res[0].0);
-    assert!(res[1].1 && res[1].0.contains("presses Undo"), "{}", res[1].0);
-    assert!(sess.plan().is_none_or(|p| p.items.is_empty()), "a refused undo queues nothing");
-    assert_same(&dump_except(&s.ed.model, NOT_MODEL), &after, "the refusal changed the model");
-    s.ed.undo();
-    assert_same(&dump_except(&s.ed.model, NOT_MODEL), &before, "one Undo takes the whole edit back");
+    assert!(!res[1].1 && parsed(&res[1].0)["status"] == "pending_user", "{}", res[1].0);
+    assert!(sess.plan().is_none_or(|p| p.items.is_empty()), "the undo is no edit of the plan");
+    assert_same(&dump_except(&s.ed.model, NOT_MODEL), &after, "nothing is undone before the Apply");
+    let rev = sess.agent_draft("AI").filter(|d| d.history.is_some()).expect("a card with the undo").rev;
+    sess.apply_agent_draft(&mut s.ed, "AI", rev).unwrap();
+    assert_same(&dump_except(&s.ed.model, NOT_MODEL), &before, "one Apply takes the whole edit back");
 }
 
 #[test]
