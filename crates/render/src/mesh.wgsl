@@ -644,6 +644,16 @@ fn line_depth(i: VOut, px: f32) -> f32 {
         let tol0 = 1e-4 + 1e-6 * max(max(abs(i.start.x), abs(i.start.y)), abs(i.start.z));
         if (abs(dot(m, i.start) - w) <= tol0) { return min(d * 1.00001, 1.0); }
     }
+    // An edge of the body seen here, more than a pixel under the face seen, is on its hidden side.
+    // Depths cannot tell: on a slanted face two pixels span more than a thin body is thick.
+    if (id == i.elem && abs(o.x) <= 1.0) {
+        // `px` runs along the line: a line pointing away from the eye has a longer one
+        let along = i.world - i.start;
+        let away = u.eye.xyz - i.world;
+        let across = length(cross(along, away)) / max(length(along) * length(away), 1e-20);
+        let side = sign(dot(m, u.eye.xyz) - w);
+        if (length(along) > 0.0 && side * (dot(m, i.world) - w) < -(tol + px * across)) { return min(z, d * 0.9999); }
+    }
     var lo = 2.0;
     var hi = 0.0;
     var under = false;
