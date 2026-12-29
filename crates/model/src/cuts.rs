@@ -98,7 +98,7 @@ fn tup(r: &[V2]) -> Vec<(f64, f64)> {
 pub(crate) fn opening_ring(sk: &Sketch) -> Result<Vec<V2>, Error> {
     let rs = sk
         .validate()
-        .map_err(|e| Error::Invalid(format!("opening sketch: {e:?}")))?;
+        .map_err(|e| Error::Invalid(format!("opening sketch: {}", ddc_geom::sketch::told(&e))))?;
     if rs.len() != 1 || !rs[0].holes.is_empty() {
         return invalid("opening sketch must be one loop without holes".into());
     }
@@ -1023,7 +1023,7 @@ impl Model {
                 ddc_geom::Solid::extrude(&p, (z1 - z0).max(1e-3), tol)
                     .translated_z(z0)
                     .triangulate()
-                    .map_err(|e| Error::Geom(format!("ceiling {id}: {e:?}")))?,
+                    .map_err(|e| Error::Geom(format!("ceiling {id}: {e}")))?,
             );
         }
         Ok(concat(ms))

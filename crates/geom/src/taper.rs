@@ -25,6 +25,16 @@ pub enum TaperError {
     DrainOutside(usize),
 }
 
+impl std::fmt::Display for TaperError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::BadRing => f.write_str("the outline needs at least 3 corners and must not cross itself"),
+            Self::BadParams => f.write_str("slope and thickness must be numbers above 0"),
+            Self::DrainOutside(i) => write!(f, "drain {} is outside the outline", i + 1),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Taper {
     pub ring: Vec<V2>,

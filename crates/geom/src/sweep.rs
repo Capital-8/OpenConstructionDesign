@@ -24,6 +24,15 @@ pub enum SweepError {
     BadPath,
 }
 
+impl std::fmt::Display for SweepError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::BadProfile => f.write_str("the profile needs at least 3 corners and must not cross itself"),
+            Self::BadPath => f.write_str("the path needs at least 2 different points and no vertical stretch"),
+        }
+    }
+}
+
 /// Profile: vertices (x, y, bulge of the edge to the next vertex).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SectionProfile {

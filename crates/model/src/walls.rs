@@ -881,7 +881,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
             // an arc is split by axis length: a point on the arc, part angles proportional to lengths
             let (split_pt, bulges) = if bulge != 0.0 {
                 let arc = ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default())
-                    .map_err(|e| split_geom(format!("{e:?}")))?;
+                    .map_err(|e| split_geom(e.to_string()))?;
                 let eps = Tol::default().length;
                 if !(t > eps && t < arc.length() - eps) {
                     return Err(split_geom(format!("{:?}", JoinError::SplitOutside)));
@@ -908,7 +908,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                     height: 1.0,
                 };
                 let (_, right) = split_at(&strip, t, Tol::default())
-                    .map_err(|e| split_geom(format!("{e:?}")))?;
+                    .map_err(|e| split_geom(e.to_string()))?;
                 (right.a, (0.0, 0.0))
             };
             let rows = wall_openings(db, id)?;
@@ -967,7 +967,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 (bx - ax).hypot(by - ay)
             } else {
                 ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default())
-                    .map_err(|e| split_geom(format!("{e:?}")))?
+                    .map_err(|e| split_geom(e.to_string()))?
                     .length()
             };
             let loads = crate::floor_loads::split(db, "wall", id, new, t, len)?;
@@ -1003,7 +1003,7 @@ pub fn check_bulge(a: (f64, f64), b: (f64, f64), bulge: f64) -> Result<(), Error
     }
     ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default())
         .map(|_| ())
-        .map_err(|e| Error::Invalid(format!("arc wall: {e:?}")))
+        .map_err(|e| Error::Invalid(format!("arc wall: {e}")))
 }
 
 pub(crate) fn check_kind(o: &OpeningSpec) -> Result<(), Error> {
