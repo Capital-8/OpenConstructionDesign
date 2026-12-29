@@ -388,6 +388,25 @@ fn the_live_load_stands_on_the_worst_spans() {
     }
 }
 
+/// Equal spans of a girder swing against each other, each like a simple span: piers between
+/// them do not raise the first frequency.
+#[test]
+fn piers_between_equal_spans_leave_the_frequency_of_one_span() {
+    let freq = |spans: usize| {
+        let r = ok(&format!(
+            "local g, info = bridge{{kind = 'girder', span = {}, bays = {}, piers = {}, width = 4, deck_z = 7, girder = 'I 1000x300'}}\n{PROBE}",
+            20 * spans,
+            8 * spans,
+            spans - 1
+        ));
+        num(&r, "freq")
+    };
+    let one = freq(1);
+    for spans in [2, 3] {
+        assert!((freq(spans) / one - 1.0).abs() < 0.03, "{spans} spans: {} Hz, one span {one} Hz", freq(spans));
+    }
+}
+
 /// With piers the inner supports take more than the ends, and each pier has a section of its own.
 #[test]
 fn every_pier_is_sized_for_its_own_reaction() {
