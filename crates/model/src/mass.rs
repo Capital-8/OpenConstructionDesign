@@ -2839,6 +2839,7 @@ impl Model {
 
     /// [`Self::move_mass`] of several forms as one operation: a part of two of them moves once.
     pub fn move_masses(&mut self, ids: &[i64], d: (f64, f64, f64)) -> Result<(), Error> {
+        crate::modify::finite(&[d.0, d.1, d.2])?;
         let all = bool_link::movable(&self.db, ids)?;
         let first = ids.first().copied().unwrap_or(0);
         self.op("mass_edit", |db| {
@@ -4296,6 +4297,22 @@ mod tests {
         }
         m.undo().unwrap();
         assert_eq!(at(&m), was);
+    }
+
+    #[test]
+    fn a_mass_is_not_moved_to_no_place() {
+        let (mut m, lv, _, wt) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        m.wall_by_face(id, ftag(1, 2), wt).unwrap();
+        let n = ops(&m);
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for d in [(bad, 0.0, 0.0), (0.0, bad, 0.0), (0.0, 0.0, bad)] {
+                let e = m.move_masses(&[id], d).unwrap_err().to_string();
+                assert!(e.contains("not a finite number"), "{d:?}: {e}");
+            }
+        }
+        assert_eq!(ops(&m), n);
+        assert!(matches!(m.mass(id).unwrap().form, Form::Extrude { .. }));
     }
 
     #[test]
