@@ -72,6 +72,7 @@ fn auto_count(k: MarkupKind) -> Option<usize> {
 /// The length a dimension check states in its words, m: read as every typed length is (units,
 /// feet and inches, the decimal mark). The reading with the most digits wins (`W1 = 3000`).
 pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64> {
+    let text = &text.replace(['\u{2032}', '\u{2019}'], "'").replace(['\u{2033}', '\u{201d}'], "\"");
     let digits = |s: &str| s.chars().filter(char::is_ascii_digit).count();
     let mut best: Option<(usize, f64)> = None;
     let mut done = 0;
@@ -93,6 +94,11 @@ pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64>
             parse_elevation_lang(piece, u, mark).filter(|v| *v > 0.0).map(|v| (j, digits(piece), v))
         });
         if let Some((j, n, v)) = read {
+            // a number read only in part (`2,5` where the mark is a point) is another number
+            let mut rest = text[j..].trim_start().chars();
+            if rest.next().is_some_and(|c| ".,/".contains(c)) && rest.next().is_some_and(|c| c.is_ascii_digit()) {
+                return None;
+            }
             done = j;
             // `3000-3200` states no single length; `W1 - 3000` is a mark and its length
             let second = text[j..].trim_start().strip_prefix(dash).map(str::trim_start);
@@ -385,5 +391,39 @@ mod stated_tests {
         assert_eq!(at("3000 mm - 3200 mm", Units::Metric, point), None);
         assert_eq!(at("axis 1-2: 6000", Units::Metric, point), Some(6.0));
         assert_eq!(at("W1 - 3000", Units::Metric, point), Some(3.0));
+    }
+
+    /// Every writing of feet and inches states the same length, whatever the project units.
+    #[test]
+    fn every_writing_of_feet_and_inches_is_read() {
+        let inch = 0.0254;
+        for u in [Units::Imperial, Units::Metric] {
+            for mark in [DecimalMark::Point, DecimalMark::Comma] {
+                for (t, want) in [
+                    ("12'6\"", 150.0),
+                    ("12'-6\"", 150.0),
+                    ("12' - 6\"", 150.0),
+                    ("12\u{2032}6\u{2033}", 150.0),
+                    ("12' 6 1/2\"", 150.5),
+                    ("12'-6 1/2\"", 150.5),
+                    ("6 1/2\"", 6.5),
+                    ("must be 12' 6 1/2\"!", 150.5),
+                ] {
+                    let got = stated_len(t, u, mark).unwrap_or(f64::NAN);
+                    assert!((got - want * inch).abs() < 1e-9, "{t} {u:?} {mark:?}: {got}");
+                }
+            }
+        }
+        for (t, mark, want) in [
+            ("2500,5", DecimalMark::Comma, Some(2.5005)),
+            ("2500.5", DecimalMark::Point, Some(2.5005)),
+            ("2.5 m", DecimalMark::Point, Some(2.5)),
+            ("2,5 m", DecimalMark::Comma, Some(2.5)),
+            // a number that cannot be read whole states nothing
+            ("2,5 m", DecimalMark::Point, None),
+        ] {
+            let got = stated_len(t, Units::Metric, mark);
+            assert!(got.zip(want).map_or(got == want, |(a, b)| (a - b).abs() < 1e-9), "{t} {mark:?}: {got:?}");
+        }
     }
 }
