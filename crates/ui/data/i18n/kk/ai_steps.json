@@ -1,6 +1,6 @@
 {
  "ai.step.title_read": "Модель оқылды",
- "ai.step.title_draft": "Жоба дайындалды",
+ "ai.step.title_draft": "Нобай дайындалды",
  "ai.step.count": {
   "one": "# қадам",
   "other": "# қадам"
@@ -16,7 +16,7 @@
  "ai.step.copy": "Мәліметтерді көшіру",
  "ai.step.group.read": "Модельді оқиды",
  "ai.step.group.query": "Модельден іздейді",
- "ai.step.group.draft": "Жоба дайындайды",
+ "ai.step.group.draft": "Нобай дайындайды",
  "ai.step.state.running": "Орындалуда",
  "ai.step.state.ok": "Дайын",
  "ai.step.state.failed": "Сәтсіз",

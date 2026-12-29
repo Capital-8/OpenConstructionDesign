@@ -20,7 +20,7 @@
  "ai_result.changed.tick_all": "Барлығын белгілеу",
  "ai_result.changed.tick_all.tip": "Жасалған әрбір элементті қалдыру",
  "ai_result.checks.ask": "AI-дан сұрау",
- "ai_result.checks.ask.tip": "AI түзету жобасын жасайды. Қолданғанша ештеңе өзгермейді.",
+ "ai_result.checks.ask.tip": "AI түзету нобайын жасайды. Қолданғанша ештеңе өзгермейді.",
  "ai_result.checks.ask_busy.tip": "AI аяқтағанша күтіңіз",
  "ai_result.checks.clean": "Тексерулер осы элементтерде жаңа ештеңе таппады.",
  "ai_result.checks.fix": "Түзету",
