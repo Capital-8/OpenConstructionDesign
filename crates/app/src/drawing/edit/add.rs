@@ -31,9 +31,9 @@ pub enum Shape {
 pub(super) struct AddUi {
     pub(super) shape: Shape,
     text: String,
-    /// Typed circle radius (m); empty: the second click gives it.
+    /// Typed circle radius in project units; empty: the second click gives it.
     radius: String,
-    /// Typed segment length (m); empty: the click gives the point.
+    /// Typed segment length in project units; empty: the click gives the point.
     pub(super) length: String,
     /// Drawing scale N of 1:N, for the default text height.
     scale: f64,

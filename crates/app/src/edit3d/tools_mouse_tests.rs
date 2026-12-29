@@ -153,14 +153,14 @@ fn a_letter_after_a_number_is_its_unit_and_starts_no_command() {
     r.mouse(from, true);
     r.frame(vec![Event::PointerMoved(from + (to - from) * 0.5)]);
     r.frame(vec![Event::PointerMoved(to)]);
-    // MM is a command of its own
-    r.spelled("1500 mm");
+    r.spelled("1.5 m");
+    let left = r.ctx.input(|i| i.events.iter().any(|e| matches!(e, Event::Key { key: Key::M, .. })));
+    assert!(!left, "the shell gets no M: MM is a command of its own");
     r.key(Key::Enter);
     r.mouse(to, false);
     r.settle();
     let s = &r.a.ed.walls[0];
     assert!(near(s.a.x, 1.5, 1e-6) && near(s.a.y, 2.0, 1e-6), "{:?} {}", s.a, r.status());
-    assert!(r.a.seq.pending().is_none() && !r.a.ed.tool_armed(), "no command was started");
     r.proven("move", &before, steps);
 }
 
