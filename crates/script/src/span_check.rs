@@ -422,6 +422,7 @@ pub(crate) struct SideFrames {
     pub height: f64,
     pub width: f64,
     pub bay: f64,
+    pub bays: usize,
 }
 
 impl SideFrames {
@@ -432,15 +433,80 @@ impl SideFrames {
         1.0 / (h.powi(3) / (3.0 * E * post.iy.min(post.iz)) + h * h * b / (2.0 * E * cross.iy))
     }
 
-    /// Length of a pinned bar that buckles under the same force as the chord. On frames of the
-    /// stiffness k at every bay a the chord takes N = E I (pi / l)^2 + k / a (l / pi)^2 for
-    /// half waves of the length l, at the least 2 sqrt(E I k / a).
-    pub fn free_length(&self, groups: &[Group], lads: &[Vec<Sec>]) -> f64 {
+    /// Length of a pinned bar that buckles under the same force as the chord where it is pressed
+    /// most. `push` is the compression of the chord in every bay, N.
+    pub fn free_length(&self, groups: &[Group], lads: &[Vec<Sec>], push: &[f64]) -> f64 {
         let sec = |g: usize| &lads[g][groups[g].idx];
         let ei = E * sec(self.chord).iy.min(sec(self.chord).iz);
-        let least = 2.0 * (ei * self.stiffness(sec(self.post), sec(self.cross)) / self.bay).sqrt();
-        (PI * (ei / least).sqrt()).max(self.bay)
+        let most = push.iter().fold(0.0f64, |a, x| a.max(*x));
+        if most <= 0.0 {
+            return self.bay;
+        }
+        let factor = held_bar(ei, self.stiffness(sec(self.post), sec(self.cross)), self.bay, push);
+        (PI * (ei / (factor * most)).sqrt()).max(self.bay)
     }
+}
+
+/// Lower band of a symmetric matrix: the row, then the distance to the left of the diagonal.
+type Band = Vec<[f64; 4]>;
+
+/// Factor on the forces `push` at which a bar buckles that springs `k` hold at every distance `a`,
+/// its ends included: the least root of (K - f G) x = 0, two beam elements a bay.
+#[allow(clippy::needless_range_loop)]
+fn held_bar(ei: f64, k: f64, a: f64, push: &[f64]) -> f64 {
+    const PARTS: usize = 2;
+    let h = a / PARTS as f64;
+    let n = 2 * (push.len() * PARTS + 1);
+    let (mut stiff, mut geo): (Band, Band) = (vec![[0.0; 4]; n], vec![[0.0; 4]; n]);
+    let bend = [[12.0, 0.0, 0.0, 0.0], [6.0 * h, 4.0 * h * h, 0.0, 0.0], [-12.0, -6.0 * h, 12.0, 0.0], [6.0 * h, 2.0 * h * h, -6.0 * h, 4.0 * h * h]];
+    let pull = [[36.0, 0.0, 0.0, 0.0], [3.0 * h, 4.0 * h * h, 0.0, 0.0], [-36.0, -3.0 * h, 36.0, 0.0], [3.0 * h, -h * h, -3.0 * h, 4.0 * h * h]];
+    for e in 0..push.len() * PARTS {
+        let f = push[e / PARTS].max(0.0) / (30.0 * h);
+        for i in 0..4 {
+            for j in 0..=i {
+                stiff[2 * e + i][i - j] += ei / h.powi(3) * bend[i][j];
+                geo[2 * e + i][i - j] += f * pull[i][j];
+            }
+        }
+    }
+    for b in 0..=push.len() {
+        stiff[2 * PARTS * b][0] += k;
+    }
+    let times = |m: &Band, x: &[f64]| {
+        let mut y = vec![0.0; n];
+        for i in 0..n {
+            y[i] += m[i][0] * x[i];
+            for d in 1..=i.min(3) {
+                y[i] += m[i][d] * x[i - d];
+                y[i - d] += m[i][d] * x[i];
+            }
+        }
+        y
+    };
+    // K = L D L^T, D on the diagonal of `low`
+    let mut low = stiff.clone();
+    for i in 0..n {
+        for j in i.saturating_sub(3)..=i {
+            let known: f64 = (i.saturating_sub(3)..j).map(|m| low[i][i - m] * low[m][0] * low[j][j - m]).sum();
+            let left = stiff[i][i - j] - known;
+            low[i][i - j] = if j < i { left / low[j][0] } else { left };
+        }
+    }
+    // a start without symmetry, so that no shape is missed
+    let mut x: Vec<f64> = (0..n).map(|i| if i % 2 == 0 { (1.0 + 0.85 * i as f64).sin() } else { 0.0 }).collect();
+    for _ in 0..300 {
+        x = times(&geo, &x);
+        for i in 0..n {
+            x[i] -= (1..=i.min(3)).map(|d| low[i][d] * x[i - d]).sum::<f64>();
+        }
+        for i in (0..n).rev() {
+            x[i] = x[i] / low[i][0] - (1..=3.min(n - 1 - i)).map(|d| low[i + d][d] * x[i + d]).sum::<f64>();
+        }
+        let most = x.iter().fold(0.0f64, |p, q| p.max(q.abs()));
+        x.iter_mut().for_each(|q| *q /= most);
+    }
+    let dot = |y: Vec<f64>| x.iter().zip(&y).map(|(p, q)| p * q).sum::<f64>();
+    dot(times(&stiff, &x)) / dot(times(&geo, &x))
 }
 
 impl Lat {
@@ -747,7 +813,18 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
     let of_set = |i: usize| COMBOS + i * PER_SET;
     let strength: Vec<usize> = (1..=3).chain((0..sets).flat_map(|i| of_set(i) + 1..of_set(i) + PER_SET)).collect();
     // `utilisation` takes the length times `eff_len`
-    let free = lat.side.as_ref().map(|s| (s.chord, s.free_length(groups, lads) / r.get("eff_len")));
+    let free = lat.side.as_ref().map(|s| {
+        // the largest compression in every bay, of both chords and all combinations
+        let mut push = vec![0.0f64; s.bays];
+        for &c in &strength {
+            for (k, m) in lat.mems.iter().enumerate().filter(|x| x.1.g == s.chord) {
+                let ef = &sol.combos[c].end_forces[k];
+                let bay = (lat.nodes[m.a].x.min(lat.nodes[m.b].x) / s.bay).round() as usize;
+                push[bay.min(s.bays - 1)] = push[bay.min(s.bays - 1)].max(ef[0][0]).max(-ef[1][0]);
+            }
+        }
+        (s.chord, s.free_length(groups, lads, &push) / r.get("eff_len"))
+    });
     let (mut most, mut by) = (0.0f64, [1, 0]);
     for &c in &strength {
         let res = &sol.combos[c];
@@ -856,6 +933,7 @@ fn lowest(loads: &[Vec<(usize, [f64; 3])>], shapes: &[&[[f64; 6]]], mass: &[f64]
 }
 
 /// x of A x = b for a small symmetric positive A.
+#[allow(clippy::needless_range_loop)]
 fn solved(a: &[Vec<f64>], mut b: Vec<f64>) -> Option<Vec<f64>> {
     let n = b.len();
     let mut a = a.to_vec();
@@ -1342,11 +1420,12 @@ mod tests {
         }
     }
 
-    /// Side frames: the stiffness against a frame of two posts and a cross beam pushed inwards,
-    /// the force against the least one over half waves of any length.
+    /// Side frames: the stiffness against a frame of two posts and a cross beam pushed inwards.
+    /// A stiff chord of 4 bays under an even force N only turns: k a^2 (4 + 1 + 0 + 1 + 4) against
+    /// N 4 a gives N = 2.5 k a. On stiff frames every bay is a pinned bar: N = pi^2 E I / a^2.
     #[test]
     fn a_chord_between_side_frames_buckles_over_its_free_length() {
-        let side = SideFrames { chord: 0, post: 1, cross: 2, height: 2.5, width: 4.0, bay: 5.0 };
+        let side = SideFrames { chord: 0, post: 1, cross: 2, height: 2.5, width: 4.0, bay: 5.0, bays: 4 };
         let mut gs = vec![Group::new("chord", Ladder::Chs, false), Group::new("web", Ladder::Chs, false), Group::new("cross", Ladder::Beam, false)];
         gs[0].idx = 6;
         gs[1].idx = 2;
@@ -1367,11 +1446,14 @@ mod tests {
         let k = 2000.0 / (moved(0.0) - moved(4.0));
         assert!(rel(side.stiffness(post, cross), k) < 1e-3, "{} against {k}", side.stiffness(post, cross));
 
+        let even = [1.0; 4];
+        assert!(rel(held_bar(1e12, 1e5, 5.0, &even), 2.5 * 1e5 * 5.0) < 1e-3);
+        assert!(rel(held_bar(1e6, 1e12, 5.0, &even), PI * PI * 1e6 / 25.0) < 1e-2);
+        // the frames let the chord go over more than one bay, and more so towards its ends
         let ei = E * chord.iy;
-        let force = |l: f64| ei * (PI / l).powi(2) + k / 5.0 * (l / PI).powi(2);
-        let least = (1..=4000).map(|i| force(i as f64 * 0.01)).fold(f64::INFINITY, f64::min);
-        let free = side.free_length(&gs, &lads);
-        assert!(free > 5.0 && rel(PI * PI * ei / (free * free), least) < 2e-3, "{free}: {least}");
+        let free = side.free_length(&gs, &lads, &[4e5; 4]);
+        assert!(rel(PI * (ei / held_bar(ei, k, 5.0, &even)).sqrt(), free) < 1e-3 && free > 5.0, "{free}");
+        assert!(side.free_length(&gs, &lads, &[4e5, 1e5, 1e5, 4e5]) > side.free_length(&gs, &lads, &[1e5, 4e5, 4e5, 1e5]));
     }
 
     /// One span has nothing to alternate: the same cases and combinations as ever.

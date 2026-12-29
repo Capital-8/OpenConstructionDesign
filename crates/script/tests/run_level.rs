@@ -154,6 +154,7 @@ fn only_a_bridge_whose_result_can_change_is_told_after_version_3() {
         // not written out: it may be one of those
         "bridge{span = param('span', 60)}",
         "bridge{kind = k, span = 20}",
+        "bridge{kind = 'girder', ['piers'] = 2}",
         "bridge(opts)",
     ] {
         assert!(old(changed), "{changed}");

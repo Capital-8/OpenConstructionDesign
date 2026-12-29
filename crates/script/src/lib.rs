@@ -130,6 +130,9 @@ fn fields_of(table: &str) -> Option<Vec<(&str, &str)>> {
                 let field = table[from..i].trim();
                 if !field.is_empty() {
                     let (k, v) = field.split_once('=')?;
+                    if !k.trim().chars().all(|c| c.is_alphanumeric() || c == '_') {
+                        return None;
+                    }
                     out.push((k.trim(), v.trim()));
                 }
                 if c == '}' {

@@ -626,7 +626,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     // no bracing between low top chords: the cross beams with the verticals hold them
     let low_truss = kind == "truss" && depth < 2.6;
     if low_truss {
-        lat.side = Some(sc::SideFrames { chord: B_CHORD, post: B_WEB, cross: B_CROSS, height: depth, width, bay: span / bays as f64 });
+        lat.side = Some(sc::SideFrames { chord: B_CHORD, post: B_WEB, cross: B_CROSS, height: depth, width, bay: span / bays as f64, bays });
     }
     let des = run_design(lua, &lat, &mut groups, &crit, &r, size)?;
     let sized = des.as_ref().is_some_and(|d| d.failed.is_none());
@@ -964,8 +964,10 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     }
     if low_truss {
         const NAME: &str = "sideways buckling of the top chord";
-        list.push(match des.as_ref().and_then(|d| Some((d.free.filter(|_| d.failed.is_none())?, d.util[B_CHORD]))) {
-            Some((free, u)) => {
+        let unread = |d: &Design| d.unchecked.iter().any(|n| ["chord", "web", "cross"].contains(&n.as_str()));
+        list.push(match des.as_ref().and_then(|d| Some((d, d.free.filter(|_| d.failed.is_none())?, d.util[B_CHORD]))) {
+            Some((d, ..)) if unread(d) => Part::new(NAME, &["top_chord"], State::NotShown, "a given section could not be read"),
+            Some((_, free, u)) => {
                 let told = format!("no bracing between the top chords: held by the cross beams and verticals, free over {free:.1} m, ratio {u:.2}");
                 Part::ratio(NAME, &["top_chord"], u, r.get("util_max"), told)
             }
