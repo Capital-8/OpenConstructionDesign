@@ -413,12 +413,12 @@ fn the_column_preview_follows_a_change_while_the_tool_is_armed() {
 #[test]
 fn a_room_on_a_raised_plane_has_the_figures_of_the_same_room_drawn_in_plan() {
     let mut r = Rig::new("");
-    // on the level (the plan tools), then 6 m away on a plane 0.5 above it
-    for (up, x0) in [(0.0, -2.0), (0.5, 4.0)] {
+    // on the level (the plan tools), then 4 m nearer on a plane 0.5 above it
+    for (up, y0) in [(0.0, 1.5), (0.5, -2.5)] {
         if up > 0.0 {
             r.raise(up as f32);
         }
-        let corners = [(x0, 0.0), (x0 + 4.0, 0.0), (x0 + 4.0, 3.0), (x0, 3.0)];
+        let corners = [(0.0, y0), (4.0, y0), (4.0, y0 + 2.5), (0.0, y0 + 2.5)];
         assert!(r.a.run("e3d.wall"));
         r.settle();
         for (x, y) in corners.into_iter().chain([corners[0]]) {
@@ -434,12 +434,12 @@ fn a_room_on_a_raised_plane_has_the_figures_of_the_same_room_drawn_in_plan() {
         r.leave();
         assert!(r.a.run("e3d.column"));
         r.settle();
-        r.click_up(x0 + 2.0, 1.5, up);
+        r.click_up(2.0, y0 + 1.25, up);
         r.leave();
         assert!(r.a.run("e3d.beam"));
         r.settle();
-        r.click_up(x0, -2.0, up);
-        r.click_up(x0 + 4.0, -2.0, up);
+        r.click_up(0.0, y0 - 1.0, up);
+        r.click_up(4.0, y0 - 1.0, up);
         r.leave();
     }
     // every figure of the second room is that of the first
@@ -458,7 +458,7 @@ fn a_room_on_a_raised_plane_has_the_figures_of_the_same_room_drawn_in_plan() {
     let outline = r.rows("SELECT x, y FROM slab_vertex WHERE ring = 0");
     assert_eq!(outline.len(), 8, "{outline:?}");
     let (plan, raised) = outline.split_at(4);
-    assert!(plan.iter().zip(raised).all(|(a, b)| (b[0] - a[0] - 6.0).abs() < 1e-2 && (b[1] - a[1]).abs() < 1e-2), "{outline:?}");
+    assert!(plan.iter().zip(raised).all(|(a, b)| (b[0] - a[0]).abs() < 1e-2 && (b[1] - a[1] + 4.0).abs() < 1e-2), "{outline:?}");
 }
 
 #[test]
@@ -484,8 +484,10 @@ fn tab_reaches_the_floor_behind_a_wall_and_esc_lets_it_go_without_a_change() {
     assert!(picked(&r).is_empty());
     r.hover(2.0, 1.5, top);
     r.key(Key::Tab);
+    let under = |r: &Rig| r.a.view.e3.hit_memo.as_ref().map(|(_, v)| v.iter().map(|h| h.target.cat).collect::<Vec<_>>());
+    let after_tab = (r.a.view.e3.cycle, under(&r), r.rows("SELECT level, offset FROM slab"));
     r.click_up(2.0, 1.5, top);
-    assert_eq!(picked(&r), [Cat::Slab], "the floor behind the wall: {:?}", r.a.ed.status);
+    assert_eq!(picked(&r), [Cat::Slab], "the floor behind the wall: {after_tab:?}, then {} {:?}", r.a.view.e3.cycle, under(&r));
     r.key(Key::Escape);
     assert!(picked(&r).is_empty());
     assert_eq!(r.a.ed.undo_len(), undo, "choosing changes nothing");
