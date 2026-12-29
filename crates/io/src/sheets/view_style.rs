@@ -38,7 +38,12 @@ pub struct ViewStyle {
     site: Option<HashSet<(&'static str, i64)>>,
     /// Walls the view shows as existing beside new ones.
     kept: HashSet<i64>,
+    /// Rooms of a plan, each its outline and its holes (walls, separators and door openings close them).
+    rooms: Vec<Rings>,
 }
+
+/// The outline of a room, then its holes.
+type Rings = Vec<Vec<(f64, f64)>>;
 
 /// Ink of the background of a building drawing.
 const QUIET: [u8; 3] = [150; 3];
@@ -112,6 +117,17 @@ impl ViewStyle {
             let ids = st.query_map([], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
             kept.extend(ids.into_iter().filter(|&id| ix.show("wall", id, phase) == PhaseShow::Halftone));
         }
+        let mut rooms = vec![];
+        if let ViewRef::Plan { level, .. } = *v {
+            rooms.extend(m.room_regions(level)?.into_iter().map(|r| {
+                std::iter::once(r.outer).chain(r.holes).map(|q| q.iter().map(|p| (p.x, p.y)).collect()).collect()
+            }));
+            let mut st = m.sql().prepare("SELECT id FROM room WHERE level=?1")?;
+            let ids = st.query_map([level], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
+            for id in ids {
+                rooms.extend(m.room_outline(id)?.map(|q| vec![q]));
+            }
+        }
         Ok(ViewStyle {
             paint: m.view_paint(key)?,
             hatches,
@@ -119,7 +135,32 @@ impl ViewStyle {
             denom: 100.0,
             site: None,
             kept,
+            rooms,
         })
+    }
+
+    /// The room `p` stands in, the smallest where a sketched one lies over walls'.
+    pub(super) fn room_at(&self, p: (f64, f64)) -> Option<&[Vec<(f64, f64)>]> {
+        let size = |r: &[(f64, f64)]| {
+            let n = r.len();
+            (0..n).map(|i| r[i].0 * r[(i + 1) % n].1 - r[(i + 1) % n].0 * r[i].1).sum::<f64>().abs()
+        };
+        let of = self.rooms.iter().filter(|r| r.iter().filter(|q| super::dset_content::in_ring(p, q)).count() % 2 == 1);
+        of.min_by(|a, b| size(&a[0]).total_cmp(&size(&b[0]))).map(|r| &r[..])
+    }
+
+    /// A style that knows nothing but the rooms of its plan.
+    #[cfg(test)]
+    pub(super) fn of_rooms(rooms: Vec<Vec<(f64, f64)>>) -> ViewStyle {
+        ViewStyle {
+            paint: Arc::new(ViewPaint::default()),
+            hatches: HashMap::new(),
+            look: DrawLook::default(),
+            denom: 100.0,
+            site: None,
+            kept: HashSet::new(),
+            rooms: rooms.into_iter().map(|r| vec![r]).collect(),
+        }
     }
 
     /// The view shows the building: pipes, ducts and cables and the `site` elements about it are
@@ -433,6 +474,7 @@ mod tests {
             denom: 100.0,
             site: None,
             kept: HashSet::new(),
+            rooms: vec![],
         }
     }
 
