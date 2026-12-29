@@ -1709,9 +1709,15 @@ impl PlanPath for SolidPath {
     }
 }
 
-fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64) {
+fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64, hi: f64) {
+    use crate::units::{active_units, Units};
     ui.label(label);
-    ui.add(crate::ui_kit::local_drag(egui::DragValue::new(v).speed(0.01).suffix(format!(" {unit}")), lo, 1.0e4));
+    let feet = unit != "°" && active_units() == Units::Imperial;
+    ui.add(if feet {
+        crate::ui_kit::length_drag(v, Units::Imperial, lo, hi)
+    } else {
+        crate::ui_kit::local_drag(egui::DragValue::new(v).speed(0.01).suffix(format!(" {unit}")), lo, hi)
+    });
 }
 
 /// The option bar of the solid being drawn, drawn last in a plan as `tools::options` is.
@@ -1757,19 +1763,18 @@ fn options_row(ui: &mut egui::Ui, d: &mut Draft, t: &Tokens) {
     ui.separator();
     let c = &d.cat;
     let o = &mut d.opts;
-    num(ui, &c.t("solid.base"), &mut o.base, &m, -1.0e4);
+    num(ui, &c.t("solid.base"), &mut o.base, &m, -1.0e4, 1.0e4);
     match d.kind {
         Kind::Extrusion => {
-            num(ui, &c.t("solid.start"), &mut o.start, &m, -1.0e4);
-            num(ui, &c.t("solid.end"), &mut o.end, &m, -1.0e4);
+            num(ui, &c.t("solid.start"), &mut o.start, &m, -1.0e4, 1.0e4);
+            num(ui, &c.t("solid.end"), &mut o.end, &m, -1.0e4, 1.0e4);
         }
-        Kind::Blend => num(ui, &c.t("solid.height"), &mut o.height, &m, 0.001),
+        Kind::Blend => num(ui, &c.t("solid.height"), &mut o.height, &m, 0.001, 1.0e4),
         Kind::Revolve => {
-            num(ui, &c.t("solid.opt.angle"), &mut o.angle_deg, "°", 0.1);
-            o.angle_deg = o.angle_deg.min(360.0);
+            num(ui, &c.t("solid.opt.angle"), &mut o.angle_deg, "°", 0.1, 360.0);
             ui.checkbox(&mut o.upright, c.t("solid.opt.upright"));
         }
-        Kind::Sweep | Kind::SweptBlend => num(ui, &c.t("solid.opt.rise"), &mut o.rise, &m, -1.0e4),
+        Kind::Sweep | Kind::SweptBlend => num(ui, &c.t("solid.opt.rise"), &mut o.rise, &m, -1.0e4, 1.0e4),
     }
     if takes_holes(d.kind) {
         ui.checkbox(&mut o.holes, c.t("solid.opt.holes"));
