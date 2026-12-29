@@ -107,6 +107,9 @@ fn param_row(m: &mut Model, r: &Row) -> Result<(), Error> {
     }
     if !same("default") {
         x.default = text_or_none(r, "default")?.map(|t| parse_value(s.ptype, &t)).transpose()?;
+    } else if !same("formula") && x.formula.is_some() {
+        // the formula takes the place of the old default
+        x.default = None;
     }
     x.tooltip = r.text("tooltip")?.map_or(x.tooltip, str::to_string);
     x.pset = if r.get("ifc_set").is_none() || same("ifc_set") { None } else { Some(text_or_none(r, "ifc_set")?.unwrap_or_default()) };

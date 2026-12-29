@@ -8,8 +8,8 @@ use ddc_model::{Error, Model, TextStyle};
 use serde_json::{json, Map, Value as J};
 
 const TEXT_STYLES: &str = "[{\"name\": text, \"height_mm\": mm on paper, \"bold\", \"underline\", \"frame\": true or false},...]: \
-     styles of text notes; a row without id adds a style, with id changes what it names and its notes follow, styles left \
-     out stay; used_by (notes) is only read";
+     styles of text notes; a row without id adds a style, with id changes what it names and its notes follow; used_by (notes) \
+     is only read; styles left out stay";
 
 pub static FIELDS: &[Field] = &[Field {
     table: "project",
