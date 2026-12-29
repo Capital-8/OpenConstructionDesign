@@ -13,7 +13,6 @@ import shutil
 import statistics
 import subprocess
 import sys
-import tempfile
 import json
 
 # v2.1.4: a commit id is the hash of what gets built
@@ -36,26 +35,30 @@ _STAGES = re.compile(r"OPEN-TIME (\S+) stages: (.*)")
 
 def build_ref(root):
     """The test binary of REF, put at BINARY under `root`; raises when it cannot be built."""
-    tmp = tempfile.mkdtemp(prefix="open-time-ref-")
-    tree = os.path.join(tmp, "tree")
+    # the same paths on every run, or the compile cache never hits
+    work = os.path.join(root, os.path.dirname(BINARY))
+    tree = os.path.join(work, "tree")
     subprocess.run(["git", "fetch", "-q", "--depth", "1", "origin", REF], cwd=root, check=True)
-    subprocess.run(["git", "worktree", "add", "-q", "--detach", tree, REF], cwd=root, check=True)
-    shutil.copyfile(os.path.join(root, SOURCE), os.path.join(tree, SOURCE))
-    cmd = ["cargo", "test", "-p", "ddc-io", "--lib", "--locked", "--no-run", "--message-format=json-render-diagnostics"]
-    print(f"+ {' '.join(cmd)}  (of {REF[:9]})", flush=True)
-    out = subprocess.run(cmd, cwd=tree, check=True, stdout=subprocess.PIPE,
-                         env=dict(os.environ, CARGO_TARGET_DIR=os.path.join(tmp, "target"))).stdout
-    exes = []
-    for raw in out.splitlines():
-        try:
-            m = json.loads(raw)
-        except ValueError:
-            continue
-        if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
-            exes.append(m["executable"])
-    (exe,) = exes
-    os.makedirs(os.path.join(root, os.path.dirname(BINARY)), exist_ok=True)
-    shutil.copy2(exe, os.path.join(root, BINARY))
+    subprocess.run(["git", "worktree", "add", "-q", "--force", "--detach", tree, REF], cwd=root, check=True)
+    try:
+        shutil.copyfile(os.path.join(root, SOURCE), os.path.join(tree, SOURCE))
+        cmd = ["cargo", "test", "-p", "ddc-io", "--lib", "--locked", "--no-run", "--message-format=json-render-diagnostics"]
+        print(f"+ {' '.join(cmd)}  (of {REF[:9]})", flush=True)
+        out = subprocess.run(cmd, cwd=tree, check=True, stdout=subprocess.PIPE,
+                             env=dict(os.environ, CARGO_TARGET_DIR=os.path.join(work, "build"))).stdout
+        exes = []
+        for raw in out.splitlines():
+            try:
+                m = json.loads(raw)
+            except ValueError:
+                continue
+            if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
+                exes.append(m["executable"])
+        (exe,) = exes
+        shutil.copy2(exe, os.path.join(root, BINARY))
+    finally:
+        subprocess.run(["git", "worktree", "remove", "--force", tree], cwd=root)
+    shutil.rmtree(os.path.join(work, "build"), ignore_errors=True)
     return os.path.join(root, BINARY)
 
 
