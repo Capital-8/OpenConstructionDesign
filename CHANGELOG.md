@@ -1627,9 +1627,6 @@ Version 2.0 brings a whole project from one description, an AI that can use ever
 
 ## 0.9.0 - first public release
 
-Pre-1.0: the project file format and the interface can still change between releases. Keep an
-IFC export of every model you care about.
-
 ### Editor
 - Levels, grids, walls, floors, roofs, stairs, openings, doors, windows, structure, MEP
   systems and rooms, in plan, section, elevation and 3D views.
