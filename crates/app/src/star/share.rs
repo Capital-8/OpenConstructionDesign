@@ -213,7 +213,7 @@ pub(crate) fn stamp(px: &mut [u8], w: u32, h: u32, caption: Option<&str>, credit
     let credit = credit.to_string();
     crate::video_badge::stamp_with(px, w, h, move |p, screen| {
         let size = (screen.width() / 64.0).max(15.0);
-        let (ink, plate) = (egui::Color32::WHITE, egui::Color32::from_black_alpha(165));
+        let (ink, plate) = (egui::Color32::WHITE, egui::Color32::from_black_alpha(165)); // design-lint: data
         let (margin, pad) = (size * 0.8, egui::vec2(size * 0.6, size * 0.3));
         let put = |at: egui::Rect, g: std::sync::Arc<egui::Galley>| {
             p.rect_filled(at, size * 0.4, plate);
@@ -354,7 +354,7 @@ fn preview(ui: &mut egui::Ui, c: &ddc_ui::Catalog, w: &Window, room: egui::Vec2,
     let at = egui::Rect::from_center_size(r.center(), fit);
     if let Some(t) = &w.shown {
         let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-        ui.painter().image(t.id(), at, uv, egui::Color32::WHITE);
+        ui.painter().image(t.id(), at, uv, egui::Color32::WHITE); // design-lint: data
         let name = c.t("share.title");
         ui.interact(at, ui.id().with("share.preview"), egui::Sense::hover())
             .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &name));
