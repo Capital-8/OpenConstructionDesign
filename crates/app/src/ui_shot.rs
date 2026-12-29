@@ -49,6 +49,8 @@
 //!                     (`drawing-set` takes a STAGE: basic|permit|construction)
 //!   turn DEG          the whole `sample-demo` building turned in plan, before the drawing set is made
 //!   set-pdf FILE      every sheet of the project in one PDF; `{lang}` in the name is the language code
+//!   set-dxf PREFIX    every sheet as PREFIX_<n>.dxf, and the model as PREFIX_model.dxf
+//!   issue TEXT        a revision of that text on every sheet, the next free mark
 //!   sched-dump PREFIX every category schedule with rows as PREFIX_<category>.xlsx, .csv, .pdf and .tsv
 //!   import FILE [underlay]  a DXF or DWG into the project, or placed under the active level
 //!   loads-demo [form|window]  loads on the slabs and walls of the model, shown in the views; the slabs selected
@@ -158,6 +160,8 @@ const ACTIONS: &[&str] = &[
     "material-values",
     "drawing-set",
     "set-pdf",
+    "set-dxf",
+    "issue",
     "sched-dump",
     "sample-demo",
     "turn",
@@ -1276,6 +1280,27 @@ pub fn run(
                 let ru = app.sh.cat.lang == ddc_ui::Lang::Ru;
                 app.ed.underlays = app.plan.drawings.on_sheets(app.ed.project_id());
                 crate::sheet_view::print_to(&app.ed, ru, &print, &ids, &path(&s.arg.replace("{lang}", app.sh.cat.lang.code()))).map_err(|e| err(&e))?;
+            }
+            "set-dxf" => {
+                #[cfg(not(feature = "dxf-export"))]
+                return Err(err("set-dxf needs a build with dxf-export"));
+                #[cfg(feature = "dxf-export")]
+                {
+                    app.ed.underlays = app.plan.drawings.on_sheets(app.ed.project_id());
+                    for (i, (id, _)) in app.ed.model.sheets().map_err(|e| err(&e.to_string()))?.into_iter().enumerate() {
+                        let c = crate::sheet_view::compose_doc(&app.ed, id).map_err(|e| err(&e))?;
+                        ddc_io::dxf::write_file(&c.drawing.to_dxf(), &path(&format!("{}_{}.dxf", s.arg, i + 1))).map_err(|e| err(&e.to_string()))?;
+                    }
+                    let doc = ddc_io::dxf::export_from(&app.ed.model).map_err(|e| err(&e.to_string()))?;
+                    ddc_io::dxf::write_file(&doc, &path(&format!("{}_model.dxf", s.arg))).map_err(|e| err(&e.to_string()))?;
+                }
+            }
+            "issue" => {
+                let ids: Vec<i64> = app.ed.model.sheets().map_err(|e| err(&e.to_string()))?.into_iter().map(|s| s.0).collect();
+                let rev = ddc_model::Revision { mark: String::new(), date: "29.12.26".into(), description: s.arg.clone(), author: "AB".into() };
+                app.ed
+                    .run_op(crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.issue_revision(&ids, &rev))))
+                    .map_err(|e| err(&e.to_string()))?;
             }
             "sched-dump" => {
                 let u = app.ed.tool.units;
