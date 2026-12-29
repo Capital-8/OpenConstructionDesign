@@ -133,6 +133,29 @@ fn tag_types_ar() {
     win::close();
 }
 
+/// Fields first, OK and Cancel last, and the footer stands right under the last row.
+#[test]
+fn tab_walks_the_type_editor_and_a_window_with_a_pinned_footer() {
+    walked(&[wall_type_editor_en, || help_window(Lang::En, "")]);
+}
+
+fn wall_type_editor_en() {
+    use crate::shell::panels::wall_type_editor as we;
+    crate::with_test_locale(Lang::En, || {
+        let (cat, look) = (Catalog::new(Lang::En), Theme::new(Mode::Dark, Density::Compact));
+        let mut ed = we::test_editor();
+        let id = ed.walls[0].wall_type;
+        let mut d = we::WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
+        let p = probe("wall_type_editor", |c| {
+            we::window(c, &look, &cat, false, &mut ed, &mut d);
+        });
+        let (win, ok) = (p.inner.expect("window"), button(&p, "footer", &cat.t("wall_type.wt.ok")).rect);
+        assert!(win.contains_rect(ok), "{ok:?} leaves {win:?}");
+        let last = p.scrolls.iter().map(|r| r.bottom()).fold(win.top(), f32::max);
+        assert!(ok.top() - last < 32.0, "an empty strip over the buttons: {last} to {ok:?}");
+    });
+}
+
 #[test]
 fn tab_walks_the_start_page_and_the_update_window() {
     walked(&[|| start_screen_at_desktop_widths(Lang::En), || update_news(Lang::En)]);
@@ -267,6 +290,10 @@ fn the_layer_table_is_mirrored_with_its_columns_in_line() {
             let from = |x: f32| if lang == Lang::Ar { win.right() - x } else { x - win.left() };
             let x = [col("name"), col("color"), col("weight")].map(from);
             assert!(x[0] > 160.0 && x[0] < x[1] && x[1] < x[2], "{lang:?}: {x:?}");
+            let part = Catalog::new(lang).t("dwg_layers.col.part").to_string();
+            let drawn = ddc_ui::rtl::display(&part).into_owned();
+            let head = p.spans.iter().find(|(t, _)| *t == part || *t == drawn).unwrap_or_else(|| panic!("{lang:?}: no head {part:?}")).1;
+            assert!(from(head.center().x) < x[0], "{lang:?}: the part comes first, {head:?} {x:?}");
         });
     }
 }

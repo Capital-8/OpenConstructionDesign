@@ -830,10 +830,9 @@ pub fn window(
     };
     let blocked = d.blocked(&ed.model, ru);
     kit::Dialog::new("wall_type_editor", tr(title), kit::DialogSize::Workspace)
-        .stable()
         .open(&mut open)
         .show(ctx, |ui| {
-            kit::pinned_footer(ui, |ui, footer| {
+            kit::footer_in_sight(ui, |ui, footer| {
                 if footer {
                     ok = kit::primary_action_table(ui, tr("wall_type.wt.ok"), blocked.as_deref());
                     cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
