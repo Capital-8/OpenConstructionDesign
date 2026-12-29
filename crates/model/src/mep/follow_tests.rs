@@ -529,7 +529,7 @@ fn hosted(m: &mut Model, l: i64, host: crate::CompHost) -> (i64, i64) {
 #[test]
 fn a_slab_edit_takes_the_runs_and_the_level_of_its_devices_along() {
     let (mut m, l) = model();
-    let l2 = m.add_level("L2", 3.0).unwrap();
+    let l2 = m.add_level("L2", 0.5).unwrap();
     let layer = crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
     let stype = m.add_slab_type("S", &[layer]).unwrap();
     let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
