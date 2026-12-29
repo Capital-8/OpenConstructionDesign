@@ -152,6 +152,14 @@ fn me<T>(e: ModifyError) -> Result<T, Error> {
     Err(Error::Modify(e))
 }
 
+/// Refuses distances and angles that lead to no place.
+pub(crate) fn finite(v: &[f64]) -> Result<(), Error> {
+    match v.iter().all(|x| x.is_finite()) {
+        true => Ok(()),
+        false => Err(Error::Invalid("the distance or angle is not a finite number".into())),
+    }
+}
+
 /// Orthogonal plane transform: p' = m·p + t (det −1 is a mirror).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Xf {
@@ -164,10 +172,7 @@ pub(crate) struct Xf {
 impl Xf {
     /// Refuses a transform that would carry elements to no place.
     fn checked(&self) -> Result<(), Error> {
-        if self.m.iter().flatten().chain([&self.t.0, &self.t.1]).all(|v| v.is_finite()) {
-            return Ok(());
-        }
-        Err(Error::Invalid("the distance or angle is not a finite number".into()))
+        finite(&[self.m[0][0], self.m[0][1], self.m[1][0], self.m[1][1], self.t.0, self.t.1])
     }
     pub(crate) fn translate(v: P) -> Self {
         Xf {
