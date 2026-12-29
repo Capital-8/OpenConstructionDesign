@@ -1605,7 +1605,7 @@ mod field_name_tests {
         const NAMED: &[&str] = &[
             "tools/measure.rs", "opening_tool.rs", "fam_params_ui.rs", "modify_tools.rs", "grips.rs", "quick/hud.rs",
             "sel_dims.rs", "shell/panels.rs", "ui_kit.rs", "drawing/xform.rs", "schedule.rs", "schedule/extra.rs",
-            "modify_opts.rs", "tools/opt_field.rs", "edit3d/mirror_array.rs", "imported_props.rs", "query.rs",
+            "drawing/edit/add.rs", "modify_opts.rs", "tools/opt_field.rs", "edit3d/mirror_array.rs", "imported_props.rs", "query.rs",
             "view3d/boxdrag.rs",
         ];
         // refusals are catalog sentences that lead with the field label (checked below)

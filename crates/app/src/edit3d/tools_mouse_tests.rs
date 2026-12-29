@@ -25,11 +25,17 @@ fn rows(m: &ddc_model::Model) -> Rows {
     out
 }
 
-/// Numbers within 2 cm, packed outlines by their length, everything else alike.
+/// Numbers within 2 cm (also those written in a text), packed outlines by their length,
+/// everything else alike.
 fn alike(a: &Rows, b: &Rows) -> Result<(), String> {
+    let numbers = |s: &str| s.split([',', ';']).map(|n| n.trim().parse::<f64>().ok()).collect::<Option<Vec<_>>>();
     let cell = |x: &Value, y: &Value| match (x, y) {
         (Value::Real(x), Value::Real(y)) => near(*x, *y, 0.02),
         (Value::Blob(x), Value::Blob(y)) => x.len() == y.len(),
+        (Value::Text(x), Value::Text(y)) if x != y => match (numbers(x), numbers(y)) {
+            (Some(p), Some(q)) => p.len() == q.len() && p.iter().zip(&q).all(|(p, q)| near(*p, *q, 0.02)),
+            _ => false,
+        },
         _ => x == y,
     };
     if a.len() != b.len() {
@@ -239,8 +245,17 @@ fn elements_of_the_upper_storey_are_the_same_from_the_plan_and_from_3d() {
                 let mut r = Rig::new(&[]);
                 r.a.ed.set_units(units);
                 let z = r.upstairs();
+                // a stair climbs to the storey above
+                let own = r.a.ed.level;
+                r.a.ed.add_level("Top", z + 3.0);
+                r.a.ed.set_level(own);
+                r.settle();
                 assert!(r.a.run(tool), "{tool}");
                 r.settle();
+                // a ceiling is first of all picked inside walls: here it is outlined
+                if let Some(t) = r.a.ed.model_tool_mut() {
+                    t.opts.pick = false;
+                }
                 (r, z)
             };
             let (mut d3, z) = start(tool);
