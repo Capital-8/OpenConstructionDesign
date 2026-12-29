@@ -201,8 +201,10 @@ fn numbers_open_whole_and_a_shortened_one_has_its_tooltip() {
             d.v.paste(&mut e, "10129756789");
             let (own, other) = (d.v.lang, d.cols[1 - price]);
             d.v.sync(&e);
-            let tb = d.v.table.as_ref().unwrap();
-            let (kind, by) = (tb.cols[j].kind, tb.cols[other].key.clone());
+            // a kind that has totals: a plain number parameter is not summed
+            let tb = d.v.table.as_mut().unwrap();
+            tb.cols[j].kind = Kind::Area;
+            let (kind, by) = (Kind::Area, tb.cols[other].key.clone());
             let full = fmt(&Val::N(10129756789.0), kind, Units::Metric);
             let t = &mut d.v.tabs[d.v.cat.index()];
             (t.group, t.subtotals) = (vec![by], true);
