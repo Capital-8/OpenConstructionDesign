@@ -24,6 +24,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - The text size of notes and spot marks is in Properties and can be kept as a text style.
 - Tags can show several parameters in one or more lines, with prefix, suffix, unit and decimals, and are kept as tag types. They work in sections too. "Arrange labels" on plans moves tags not placed by hand clear of each other.
 - Automatic dimensions include the openings of partitions, and a selected wall is also dimensioned to the nearest parallel grid.
+- A text note or a table cell that is still being typed is kept when the project is saved or closed; before, it was silently lost.
 
 ### Walls, doors, windows and types
 

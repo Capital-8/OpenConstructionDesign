@@ -553,6 +553,7 @@ pub(crate) fn ask_after_cancel(a: &mut EditorApp, target: PathBuf) {
 
 /// The window is asked to close: `true` when the close waits for a running save or a prompt.
 pub(crate) fn close_requested(a: &mut EditorApp) -> bool {
+    commit_typed(a);
     if matches!(a.project_ui.job, Some(Running::Save(_))) {
         a.project_ui.after_save = Some(Pending::Close);
         true
@@ -563,6 +564,21 @@ pub(crate) fn close_requested(a: &mut EditorApp) -> bool {
         true
     } else {
         false
+    }
+}
+
+/// What is still in an open text box or table cell goes into the model before the project is
+/// saved or left.
+pub(crate) fn commit_typed(a: &mut EditorApp) {
+    crate::annot_text::commit_typed(&mut a.ed);
+    // the editor of a hidden table is left over, its row number may be stale
+    let shown = a.table_shown();
+    let Some((row, col, text)) = a.table.take_typed(a.ed.tool.units).filter(|_| shown) else {
+        return;
+    };
+    if let Some(tb) = a.table.table.take() {
+        crate::schedule::apply_edit(&mut a.ed, &tb, row, col, &text);
+        a.table.table = Some(tb);
     }
 }
 
@@ -651,6 +667,7 @@ fn guard(a: &mut EditorApp, p: Pending) -> bool {
     }
     // the answer given before a build covers model edits only; drawings, drafts and workbook
     // always ask
+    commit_typed(a);
     let u = unsaved(a);
     let dirty = needs_ask(
         u.model,
@@ -2249,6 +2266,7 @@ mod tests {
     use crate::editor::{Editor, OpFn};
     use ddc_model::Model;
     use ddc_ui::{Catalog, Lang, Registry};
+    use std::sync::Arc;
 
     /// Tab, Tab, Enter over what `draw` shows: the second button of the window is pressed.
     fn tab_tab_enter(mut draw: impl FnMut(&egui::Context)) {
@@ -2360,6 +2378,112 @@ mod tests {
             m.add_level(&name, z).map(|_| ())
         }));
         a.ed.run_op(op).unwrap();
+    }
+
+    /// A text note typed into the open box at (1, 1) and not yet accepted.
+    fn typing_a_note(a: &mut EditorApp, text: &str) {
+        use crate::wall_tool::Event;
+        crate::annot_text::cancel(&mut a.ed);
+        crate::annot_text::arm(&mut a.ed, crate::annot_text::Kind::Text, ddc_ui::Lang::En);
+        a.ed.handle(Event::Click(ddc_geom::v2(1.0, 1.0)));
+        crate::annot_text::test_buffer(text);
+    }
+
+    fn notes(m: &Model, level: i64) -> Vec<String> {
+        m.annos(ddc_model::AnnoView::Plan(level))
+            .unwrap()
+            .into_iter()
+            .filter_map(|x| match x.shape {
+                ddc_model::AnnoShape::Text(t) => Some(t.text),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_note_still_being_typed_is_in_the_saved_file() {
+        let (mut a, d) = app("typedsave");
+        typing_a_note(&mut a, "Beam over");
+        let file = d.join("t.ddc");
+        assert!(start_save(&mut a, Some(file.clone())));
+        wait_for_job(&mut a);
+        let level = a.ed.level;
+        assert_eq!(notes(&Model::open_copy(file.to_str().unwrap()).unwrap(), level), ["Beam over"]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn closing_the_window_asks_while_a_note_is_typed() {
+        let (mut a, d) = app("typedclose");
+        typing_a_note(&mut a, "Beam over");
+        assert!(close_requested(&mut a), "the note is unsaved work");
+        assert_eq!(a.project_ui.prompt, Some(Pending::Close));
+        assert_eq!(notes(&a.ed.model, a.ed.level), ["Beam over"]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn leaving_the_project_asks_while_a_note_is_typed() {
+        let (mut a, d) = app("typednew");
+        typing_a_note(&mut a, "Beam over");
+        assert!(!guard(&mut a, Pending::New), "it waits for the answer");
+        assert_eq!(a.project_ui.prompt, Some(Pending::New));
+        assert_eq!(notes(&a.ed.model, a.ed.level), ["Beam over"]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn escape_still_discards_the_typed_note() {
+        use crate::wall_tool::{Event, Key};
+        let (mut a, d) = app("typedesc");
+        typing_a_note(&mut a, "Beam over");
+        a.ed.handle(Event::Key(Key::Escape));
+        assert!(!close_requested(&mut a), "nothing to ask about");
+        assert!(notes(&a.ed.model, a.ed.level).is_empty());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn autosave_leaves_the_typed_note_in_its_box() {
+        let (mut a, d) = app("typedauto");
+        add_level(&mut a, "mine", 3.0);
+        typing_a_note(&mut a, "Beam over");
+        a.flush_autosave().expect("snapshot written");
+        assert!(crate::annot_text::busy(), "the box stays open");
+        assert!(notes(&a.ed.model, a.ed.level).is_empty());
+        assert!(close_requested(&mut a));
+        assert_eq!(notes(&a.ed.model, a.ed.level), ["Beam over"]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_table_cell_still_being_typed_is_in_the_saved_file() {
+        let (mut a, d) = app("typedcell");
+        let (level, wall_type) = (a.ed.level, a.ed.current_type().expect("a wall type").id);
+        a.ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
+            let w = ddc_model::WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            m.add_wall(&w).map(|_| ())
+        })))
+        .unwrap();
+        a.set_layout("data");
+        a.table.sync(&a.ed);
+        let (ri, j) = {
+            let tb = a.table.table.as_ref().expect("a table");
+            let j = tb.cols.iter().position(|c| c.key == "len").expect("walls have a length");
+            (0, j)
+        };
+        assert!(!a.table.table.as_ref().unwrap().rows.is_empty());
+        a.table.type_cell(ri, j, "7000");
+        let file = d.join("t.ddc");
+        assert!(start_save(&mut a, Some(file.clone())));
+        wait_for_job(&mut a);
+        let n: i64 = Model::open_copy(file.to_str().unwrap())
+            .unwrap()
+            .sql()
+            .query_row("SELECT COUNT(*) FROM wall WHERE abs(abs(bx-ax)+abs(by-ay)-7.0)<1e-6", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(n, 1);
+        let _ = std::fs::remove_dir_all(d);
     }
 
     /// Title-bar File/Data rows carry their keys from the keymap.

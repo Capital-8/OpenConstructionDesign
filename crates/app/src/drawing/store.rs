@@ -445,6 +445,7 @@ fn unloaded_msg(say: Say, name: &str) -> String {
 /// [`persist`] for a save to the project file: what it wrote becomes the saved state once
 /// the save lands ([`saved`]).
 pub fn begin_save(a: &mut EditorApp) -> Result<(), String> {
+    crate::project_ui::commit_typed(a);
     persist(a)?;
     let ds = &mut a.plan.drawings;
     ds.store.saving = Some(ds.sig_map());
