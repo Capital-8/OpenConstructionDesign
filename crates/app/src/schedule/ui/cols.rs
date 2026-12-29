@@ -141,6 +141,12 @@ impl Lay<'_> {
         let mut inner = cell.shrink2(Vec2::new(PAD.min(cell.width() / 2.0), 0.0));
         if self.turned {
             inner.max.x = (inner.max.x - indent).max(inner.min.x);
+            // cut by the pane's edge a number would lose its first digits and read as another one:
+            // it is shortened with an ellipsis instead
+            inner.min.x = inner.min.x.max(ui.clip_rect().left());
+            if inner.width() < 1.0 {
+                return false;
+            }
         } else {
             inner.min.x = (inner.min.x + indent).min(inner.max.x);
         }

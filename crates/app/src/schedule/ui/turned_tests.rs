@@ -164,3 +164,26 @@ fn a_menu_opens_from_the_right_edge_of_its_button() {
         });
     }
 }
+
+/// A number in a column the pane's edge cuts never shows its last digits alone.
+#[test]
+fn a_number_at_the_edge_is_shortened_not_cut() {
+    crate::with_test_locale(Lang::Ar, || {
+        let (_e, mut d) = Desk::new(Lang::Ar);
+        let ctx = d.ctx.clone();
+        let mut cut = None;
+        pass_on(&ctx, &mut d.th, egui::Id::new("none"), SCREEN, vec![], &mut |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                let y = egui::Rangef::new(100.0, 124.0);
+                let lay = cols::Lay { xs: &[0.0, 120.0], span: egui::Rangef::new(200.0, 320.0), turned: true };
+                let font = egui::TextStyle::Body.resolve(ui.style());
+                let mut paint = |edge: f32| {
+                    ui.set_clip_rect(Rect::from_x_y_ranges(edge..=800.0, 0.0..=400.0));
+                    lay.paint_cell(ui, lay.cell(0, y), 0.0, "10,129.75", font.clone(), egui::Color32::WHITE, true)
+                };
+                cut = Some((paint(150.0), paint(290.0)));
+            });
+        });
+        assert_eq!(cut, Some((false, true)), "whole in the pane, shortened at its edge");
+    });
+}
