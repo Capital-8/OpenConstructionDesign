@@ -157,6 +157,7 @@
  "whereis.arch.component": "rodzina, blok, obiekt, meble, umieść obiekt, wstaw obiekt",
  "whereis.arch.refplane": "linia konstrukcyjna, linia pomocnicza, linia odniesienia, linia osi",
  "whereis.arch.room": "przestrzeń, powierzchnia, lokal, znacznik pomieszczenia, granica pomieszczenia",
+ "whereis.arch.wall_room": "ściana prostokątna, cztery ściany, ściany pomieszczenia, ściany pomieszczeń, pokój, pudełko ze ścian, pomieszczenie z czterech ścian",
  "whereis.arch.zone": "mieszkanie, lokal, grupa powierzchni, strefa pożarowa",
  "whereis.arch.opening": "otwór, pustka, wycięcie, otwór w ścianie",
  "whereis.arch.curtain_wall": "przeszklenie, elewacja, witryna, szklana ściana",

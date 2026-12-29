@@ -157,6 +157,7 @@
  "whereis.arch.component": "패밀리, 블록, 객체, 가구, 객체 배치, 객체 삽입",
  "whereis.arch.refplane": "구성선, 가이드 선, 기준선, 축선",
  "whereis.arch.room": "공간, 면적, 구역, 실 태그, 실 경계",
+ "whereis.arch.wall_room": "벽 사각형, 네 벽, 벽 네 개, 실 벽, 방 벽, 벽 상자",
  "whereis.arch.zone": "아파트, 세대, 면적 그룹, 방화 구획",
  "whereis.arch.opening": "구멍, 공극, 컷아웃, 벽 개구부",
  "whereis.arch.curtain_wall": "글레이징, 파사드, 상점 전면, 유리벽",
