@@ -848,7 +848,9 @@ impl Model {
     /// New roof shape/parameters; attached walls are recomputed in the same operation.
     pub fn update_roof(&mut self, id: i64, s: &RoofSpec) -> Result<(), Error> {
         check(&self.db, s)?;
-        self.op("roof_edit", |db| {
+        // what is joined to the devices on the roof follows them
+        let hung = self.hung_on(crate::Target::Roof(id))?;
+        self.keep_joined("roof_edit", &hung, |m| m.op("roof_edit", |db| {
             let inv = Inv::default()
                 .delete("roof_vertex", "roof", id)
                 .restore(db, "roof", "id", id)?
@@ -868,7 +870,7 @@ impl Model {
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
             let inv = crate::roof_auto::sync_roof(db, inv, id)?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     /// The overhang of each edge of a footprint roof; None: the roof's own `overhang`.
