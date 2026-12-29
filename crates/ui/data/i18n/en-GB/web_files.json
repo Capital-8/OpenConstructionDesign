@@ -4,7 +4,7 @@
  "web_files.read_failed": "Could not read {name}: {why}",
  "web_files.too_big": "{name} is {size} MB, the browser takes at most {max} MB. Open it in the desktop program.",
  "web_files.worker_failed": "The browser has too little memory for this file. Open it in the desktop program.",
- "web_files.ai_off": "The AI chat is off in this browser demo. In the desktop app you connect your own AI model in the settings.",
+ "web_files.ai_off": "The AI assistant is off in this browser demo. In the desktop app you connect your own AI model in the settings.",
  "web_files.get_desktop": "Download the desktop app",
  "web_files.look": "Preparing materials and light",
  "web_files.original.choose": "Choose the original…",
