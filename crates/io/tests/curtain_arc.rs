@@ -106,8 +106,18 @@ fn ifc_panels_of_an_arc_end_like_the_models() {
 /// An upright mullion drawn as a plain outline is not a leaning transom: its height is no width.
 #[test]
 fn a_mullion_with_a_plain_outline_is_not_read_as_a_transom() {
-    let (m, _) = arc();
+    let (m, id) = arc();
     let (t, _) = export_ifc_with_warnings(&m).unwrap();
+    // the file as written: the wall is there, its mullions upright and as wide as they were
+    let upright = |m: &Model, id: i64| -> Vec<f64> {
+        let l = m.curtain_layout(id).unwrap();
+        l.layout.bars.iter().filter(|b| b.vertical).map(|b| b.section.width()).collect()
+    };
+    let mut plain = Model::open(":memory:").unwrap();
+    assert_eq!(import_ifc(&mut plain, t.as_bytes()).unwrap().curtain_walls, 1);
+    let widths = upright(&plain, plain.curtain_walls().unwrap()[0]);
+    assert_eq!(widths.len(), upright(&m, id).len());
+    assert!(!widths.is_empty() && widths.iter().all(|w| (w - 0.05).abs() < 1e-6), "{widths:?}");
     let (mut n, mut out) = (0, String::new());
     for line in t.lines() {
         match line.split_once("=IFCRECTANGLEPROFILEDEF(") {
@@ -130,9 +140,8 @@ fn a_mullion_with_a_plain_outline_is_not_read_as_a_transom() {
     }
     assert!(out.contains("#990000=IFCPOLYLINE"), "no mullion profile found");
     let mut back = Model::open(":memory:").unwrap();
-    import_ifc(&mut back, out.as_bytes()).unwrap();
-    for id in back.curtain_walls().unwrap() {
-        let l = back.curtain_layout(id).unwrap();
-        assert!(l.layout.bars.iter().all(|b| b.section.width() < 0.1), "a mullion as wide as it is high");
-    }
+    let rep = import_ifc(&mut back, out.as_bytes()).unwrap();
+    // such a profile is not read as a mullion: the wall is left out with that reason, never misread
+    assert_eq!(rep.curtain_walls, 0, "{rep:?}");
+    assert!(rep.skipped.keys().chain(rep.as_mesh.keys()).any(|k| k.contains("member profile")), "{rep:?}");
 }
