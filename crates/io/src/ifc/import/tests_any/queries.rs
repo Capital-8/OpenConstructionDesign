@@ -6,7 +6,7 @@ use super::*;
 use crate::ifc::import::commit::commit_with_ctl;
 use crate::job::Progress;
 use ddc_model::source::Policy;
-use rusqlite::trace::{TraceEvent, TraceEventCodes};
+use rusqlite::trace::TraceEvent;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -44,6 +44,7 @@ fn plan(n: usize) -> Plan {
             height: 2.0,
             kind: if door { "door" } else { "window" }.into(),
             swing: (false, false),
+            reveal: None,
         });
         pl.elems.push(elem("opening", k));
         pl.etypes.push(PElemType { kind: "opening_fill", index: k, name: if door { "D" } else { "W" }.into() });
@@ -91,13 +92,12 @@ fn ran(start: &str) -> usize {
 /// The commit of `pl` as one batch, its statements traced; false: it failed and was rolled back.
 fn commit(m: &mut Model, pl: &Plan, ctl: Option<&Progress>) -> bool {
     SQL.with(|l| l.borrow_mut().clear());
-    m.batch_walls_edit("wall_import_ifc", |db, snaps| {
-        db.trace_v2(TraceEventCodes::SQLITE_TRACE_STMT, Some(on_stmt as fn(TraceEvent<'_>)))?;
-        let done = commit_with_ctl(db, snaps, pl, Policy::default(), ctl);
-        db.trace_v2(TraceEventCodes::empty(), None::<fn(TraceEvent<'_>)>)?;
-        done.map(|_| ())
-    })
-    .is_ok()
+    m.trace_sql(Some(on_stmt)).unwrap();
+    let done = m
+        .batch_walls_edit("wall_import_ifc", |db, snaps| commit_with_ctl(db, snaps, pl, Policy::default(), ctl).map(|_| ()))
+        .is_ok();
+    m.trace_sql(None).unwrap();
+    done
 }
 
 fn rows(m: &Model, sql: &str) -> Vec<String> {
