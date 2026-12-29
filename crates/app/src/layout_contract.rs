@@ -3678,6 +3678,25 @@ fn report_form_ru() {
     report_form(Lang::Ru);
 }
 
+/// "How can we help?" keeps its rows inside the window.
+fn feedback_window(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let p = probe("feedback", |ctx| crate::shell::feedback_win::layout_frame(&mut app, ctx));
+    let tag = format!("feedback {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+}
+
+#[test]
+fn feedback_window_en() {
+    feedback_window(Lang::En);
+}
+
+#[test]
+fn feedback_window_ru() {
+    feedback_window(Lang::Ru);
+}
+
 #[test]
 fn data_purge_empty_ru() {
     data_window(Lang::Ru, "none");

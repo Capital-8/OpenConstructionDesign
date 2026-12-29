@@ -1,7 +1,5 @@
 size 1600x900
 run app.report
-frames 8
-type The wall is gone after undo
-tap 800,800
-frames 4
+sleep 1500
+frames 90
 shot report.png
