@@ -292,6 +292,10 @@ fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Id {
 
 fn pick(ui: &mut egui::Ui, th: &Theme, salt: impl std::hash::Hash, at: &mut usize, items: &[String], w: f32) -> bool {
     let caps: Vec<&str> = items.iter().map(String::as_str).collect();
+    // a wrapped line does not break before a list by itself
+    if ui.layout().main_wrap() && ui.available_size_before_wrap().x < widgets::field::dropdown_want(ui, th, &caps, w) {
+        ui.end_row();
+    }
     widgets::dropdown(ui, th, salt, at, &caps, Some(w)).changed()
 }
 
@@ -571,6 +575,7 @@ fn part_fields(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize
 }
 
 /// The window with a stored type of several lines, at the question before a delete.
+#[cfg(any(test, feature = "gui"))]
 pub(crate) fn open_asking(ed: &mut Editor) -> Result<(), String> {
     let mut d = Dlg::new(ed, &[]);
     d.start(&[], false);
