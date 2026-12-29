@@ -7,5 +7,6 @@
   "other": "另有 # 个任务正在运行"
  },
  "sb.tasks.stop": "取消：{name}",
+ "sb.tasks.ended": "此任务已结束。",
  "sb.tasks.title": "正在运行"
 }

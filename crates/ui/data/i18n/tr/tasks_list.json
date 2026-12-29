@@ -7,5 +7,6 @@
   "other": "# görev daha çalışıyor"
  },
  "sb.tasks.stop": "İptal: {name}",
+ "sb.tasks.ended": "Bu görev zaten sona erdi.",
  "sb.tasks.title": "Şu an çalışanlar"
 }

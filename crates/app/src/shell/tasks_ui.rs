@@ -38,6 +38,12 @@ pub struct TasksUi {
     pub calm: Calm,
     /// Esc went to this window while a task ran, in this pass: see [`esc_left`].
     esc_at: Option<(crate::ui_kit::KeyOwner, u64)>,
+    /// The last pass a widget had the focus: egui drops it by Esc before the frame starts.
+    focus_at: Option<u64>,
+    /// Per source: how long its task has run, and which task of this session it is.
+    runs: Vec<(Option<f64>, u64)>,
+    /// The task a message offers to cancel: its source, its number there and its name.
+    offered: Option<(usize, u64, &'static str)>,
 }
 
 /// Keeps the pill steady: a late start, a minimum time on screen and a short hold of the last frame at the end.
@@ -296,15 +302,22 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
             ctx.request_repaint();
         }
     }
+    note_runs(app);
     let overlay = overlay || super::tasks_list::is_open(ctx);
-    if !running(app) || overlay || ctx.memory(|m| m.focused().is_some()) {
+    let pass = ctx.cumulative_pass_nr();
+    let focused = ctx.memory(|m| m.focused().is_some());
+    let left_field = !focused && app.chrome.tasks.focus_at.is_some_and(|p| p + 1 >= pass);
+    if focused {
+        app.chrome.tasks.focus_at = Some(pass);
+    }
+    if !running(app) || overlay || focused {
         return false;
     }
     // an open dialog takes its own Esc: the work it started stops with it
     let owner = crate::ui_kit::key_owner(ctx);
     if owner != crate::ui_kit::KeyOwner::Canvas {
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
-            app.chrome.tasks.esc_at = Some((owner, ctx.cumulative_pass_nr()));
+        if !left_field && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            app.chrome.tasks.esc_at = Some((owner, pass));
         }
         return false;
     }
@@ -315,8 +328,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
     esc
 }
 
-/// Command of the toast that offers to cancel the task of source `n`: `<this><n>`.
-pub(super) const STOP_CMD: &str = "job.stop.";
+/// Command of the toast that offers to cancel [`TasksUi::offered`].
+pub(super) const STOP_CMD: &str = "job.stop_offered";
 
 /// After the windows: Esc that no window took, and whose window still stands, does not pass in
 /// silence. A message names the running task and offers to cancel it, or says why it cannot.
@@ -336,11 +349,46 @@ pub(super) fn esc_left(app: &mut EditorApp, ctx: &egui::Context) {
     let (Some(at), Some(v)) = (super::tasks_list::current_at(app), current(app)) else { return };
     let text = running_text(&app.sh.cat, &v);
     if v.cancellable && !v.cancelling {
+        withdraw_offer(app);
+        note_runs(app);
+        app.chrome.tasks.offered = Some((at, app.chrome.tasks.runs[at].1, v.title));
         let label = app.sh.cat.t("job.cancel");
-        app.sh.toasts.push_cmd(ddc_ui::notify::Level::Info, text, label, format!("{STOP_CMD}{at}"));
+        app.sh.toasts.push_cmd(ddc_ui::notify::Level::Info, text, label, STOP_CMD);
     } else {
         app.sh.toasts.push(ddc_ui::notify::Level::Info, text, None);
     }
+}
+
+/// Numbers the tasks of each source: one that starts, or whose clock went back, is another task.
+fn note_runs(app: &mut EditorApp) {
+    let now: Vec<Option<f64>> = SOURCES.iter().map(|s| (s.view)(app).map(|v| v.elapsed)).collect();
+    let runs = &mut app.chrome.tasks.runs;
+    runs.resize(now.len(), (None, 0));
+    for (r, now) in runs.iter_mut().zip(now) {
+        if now.is_some_and(|t| r.0.is_none_or(|was| t < was)) {
+            r.1 += 1;
+        }
+        r.0 = now;
+    }
+}
+
+/// The button of the message: cancels the task it names, never a later one of the same source;
+/// once that task has ended it says so.
+pub(super) fn stop_offered(app: &mut EditorApp) {
+    let Some((at, run, title)) = app.chrome.tasks.offered.take() else { return };
+    note_runs(app);
+    if app.chrome.tasks.runs[at].0.is_some() && app.chrome.tasks.runs[at].1 == run {
+        super::tasks_list::stop(app, at);
+    } else {
+        let c = &app.sh.cat;
+        let text = format!("{}: {}", c.t(title), c.t("sb.tasks.ended"));
+        app.ed.say(crate::status::Severity::Info, text);
+    }
+}
+
+fn withdraw_offer(app: &mut EditorApp) {
+    app.chrome.tasks.offered = None;
+    app.sh.toasts.live.retain(|t| t.command.as_deref() != Some(STOP_CMD));
 }
 
 /// The task, its phase and how far it is; for one that cannot be stopped, that too.

@@ -1808,11 +1808,7 @@ impl EditorApp {
         match clicked.as_deref() {
             Some(ddc_ui::notify::HISTORY_CMD) => status_bar::open_messages(ctx),
             Some(crate::ai::pin_toast::CMD) => crate::ai::pin_toast::fire(self),
-            Some(c) if c.starts_with(tasks_ui::STOP_CMD) => {
-                if let Ok(at) = c[tasks_ui::STOP_CMD.len()..].parse() {
-                    tasks_list::stop(self, at);
-                }
-            }
+            Some(tasks_ui::STOP_CMD) => tasks_ui::stop_offered(self),
             Some(c) if c.starts_with(crate::update::CMD_PREFIX) => {
                 crate::update::fire(self, c);
             }
