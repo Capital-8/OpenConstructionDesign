@@ -101,7 +101,8 @@ fn begin(r: &mut Rig, cmd: &str, clicks: usize) {
 /// How many clicks of `cmd` are only a beginning.
 fn free_clicks(cmd: &str) -> usize {
     match cmd {
-        "mod.rotate" | "mod.scale" | "ann.dim" => 2,
+        // Rotate starts with its centre set: the second click already turns
+        "mod.scale" | "ann.dim" => 2,
         _ => 1,
     }
 }
