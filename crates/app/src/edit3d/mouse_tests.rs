@@ -674,6 +674,22 @@ fn walker(r: &mut Rig) {
     assert!(r.view.nav.walk.is_some() && r.view.camera.distance <= 1.0);
 }
 
+/// A walk begun before the first picture of the model stays a walk, from where the model is
+/// framed; a zoom to fit asked for later ends it.
+#[test]
+fn a_walk_begun_before_the_first_picture_goes_on() {
+    let mut r = Rig::new(Scheme::Pro);
+    r.ed.commit_walls(vec![(v2(0.0, 0.0), v2(3.0, 0.0))]);
+    r.view.nav.toggle_walk(&mut r.view.camera);
+    r.with_scene();
+    assert!(r.view.nav.walk.is_some(), "the first fit ended the walk");
+    let c = &r.view.camera;
+    assert!(c.distance <= 1.0 && c.eye().distance(Vec3::new(1.5, 0.0, 1.5)) < 40.0, "{} m, eye {}", c.distance, c.eye());
+    r.view.refit();
+    r.frame(vec![]);
+    assert!(r.view.nav.walk.is_none() && r.view.camera.distance > 1.0);
+}
+
 /// After a walk the target is what one looks at: a pan, a turn and the wheel are in its scale.
 #[test]
 fn leaving_a_walk_aims_at_what_is_seen_and_keeps_the_picture() {
@@ -838,7 +854,9 @@ fn the_point_under_the_pointer_follows_tab() {
     let seen = |r: &Rig| (r.view.e3.hover.and_then(|t| t.sel()), r.view.e3.cursor_pt.expect("a point").y);
     let (s, y) = seen(&r);
     assert!(s == Some(Sel::Wall(a)) && y.abs() < 1.0, "{s:?} {y}");
-    r.frame(vec![Rig::key(egui::Key::Tab, true, Modifiers::NONE)]);
+    // the window routes the key here (`pre_input` is not part of the rig)
+    r.view.e3.keys.push(crate::edit3d::Key3::Tab);
+    r.frame(vec![]);
     r.frame(vec![]);
     let (s, y) = seen(&r);
     assert!(s == Some(Sel::Wall(b)) && (y - 8.0).abs() < 1.0, "{s:?} {y}");

@@ -534,7 +534,7 @@ impl Nav {
         self.set_view_hidden(HashSet::new());
         (self.current, self.temp, self.focus, self.level_view) = (None, None, None, None);
         // a place in the closed project
-        self.home = None;
+        (self.home, self.walk) = (None, None);
         self.rules.clear();
         self.pending.clear();
     }
