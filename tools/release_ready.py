@@ -6,6 +6,7 @@
   python tools/release_ready.py manifest <tag> <sha> <dir>         write <dir>/BUILD.json and SHA256SUMS.txt
   python tools/release_ready.py publish <owner/repo> <tag> <sha>   on a tag push
   python tools/release_ready.py guard <owner/repo> <tag>           ends 1 when the files of the release are final
+  python tools/release_ready.py complete <dir>                     ends 1 when a release lacks one of its files
   python tools/release_ready.py perf <owner/repo> <sha>            ends 1 without a green perf run of the commit
 
 `publish` prints `action=build` when the tag has no release, so that it is built as before, and
@@ -28,6 +29,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST, SCAN, SUMS = "BUILD.json", "AV-SCAN.txt", "SHA256SUMS.txt"
 REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz", "-linux-arm64-beta.tar.gz",
                   "-macos-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz", "-macos-x64-beta.dmg")
+# A draft may be published without these. A release that is already public waits for them: with its
+# SHA256SUMS.txt it is final, and nothing could be added.
+APPIMAGE_FILES = ("-linux-x64.AppImage", "-linux-x64.AppImage.sha256", "-linux-arm64-beta.AppImage",
+                  "-linux-arm64-beta.AppImage.sha256", "-appimage-runtime-sources.tar.gz")
+EXPECTED_FILES = REQUIRED_FILES + APPIMAGE_FILES
 MARK = re.compile(r"<!-- prebuilt ([0-9a-f]{40}) -->")
 
 
@@ -65,9 +71,9 @@ def sums(files):
     return "".join(f"{h}  {n}\n" for n, h in sorted(files.items()))
 
 
-def missing(files):
+def missing(files, wanted=REQUIRED_FILES):
     """The packages of a release that `files` lacks: a job can end green or be switched off without its file."""
-    return [end for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+    return [end for end in wanted if not any(n.endswith(end) for n in files)]
 
 
 def problems(folder, tag, expected):
@@ -350,6 +356,11 @@ def main(argv):
             prepare(*args)
         elif cmd == "guard":
             guard(*args)
+        elif cmd == "complete":
+            gone = missing(os.listdir(*args), EXPECTED_FILES)
+            if gone:
+                raise Refused("\n".join(f"no file ending in {end}" for end in gone) +
+                              f"\nSo no {SUMS} yet: run the failed jobs again.")
         elif cmd == "manifest":
             tag, sha, folder = args
             data = manifest(tag, inputs(sha), folder)
@@ -367,7 +378,7 @@ def main(argv):
         else:
             raise Refused(f"unknown command {cmd}")
     except Refused as e:
-        print(f"release_ready: {'refused' if cmd == 'guard' else 'nothing published'}:\n{e}", file=sys.stderr)
+        print(f"release_ready: {'refused' if cmd in ('guard', 'complete') else 'nothing published'}:\n{e}", file=sys.stderr)
         return 1
     return 0
 
