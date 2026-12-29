@@ -250,3 +250,58 @@ fn a_box_is_counted_as_it_is_drawn() {
         assert_eq!(got, triangles, "card culling {card}");
     }
 }
+
+/// What is selected or under the mouse keeps its own shape in a turn whose budget holds only a box.
+#[test]
+fn a_selected_or_hovered_group_stays_itself_under_a_tight_budget() {
+    let rig = crate::synth::rig(crate::synth::env_backends(), (16, 16), crate::renderer::Quality::Off, Default::default());
+    let rig = match pollster::block_on(rig) {
+        Ok(r) => r,
+        Err(e) => return crate::reveal_export::gpu_skipped(&e),
+    };
+    // two groups of bodies of three boxes: 3600 triangles each, 1200 as boxes
+    let groups = (0..2u32)
+        .map(|k| {
+            let mut body = SceneMesh { element: 0, tag: 0, positions: vec![], triangles: vec![] };
+            for i in 0..3 {
+                let min = Vec3::new(0.2 * i as f32 - 0.3, 0.1, -0.2);
+                let b = box_mesh(&Aabb { min, max: min + Vec3::new(0.1, 0.4, 1.1 + 0.01 * k as f32) }, 0, 0);
+                let base = body.positions.len() as u32;
+                body.positions.extend(b.positions);
+                body.triangles.extend(b.triangles.iter().map(|t| t.map(|v| v + base)));
+            }
+            let inst = (0..100u32)
+                .map(|e| {
+                    let at = Vec3::new(3.0 + (e % 10) as f32, 3.0 + (e / 10) as f32, 1.0 + 3.0 * k as f32);
+                    Inst { m: Mat4::from_translation(at), element: 70_000 + k * 100 + e }
+                })
+                .collect();
+            Instanced::new(u64::from(k) + 1, Arc::new(body), inst)
+        })
+        .collect();
+    let scene = Scene::new(vec![]).with_instanced(groups);
+    let mut c = Chunks::default();
+    c.cfg.big_tris = 0;
+    c.cfg.sync_tris = u64::MAX;
+    (c.cfg.tris_moving, c.cfg.tris_moving_least) = (5_600, 5_600);
+    c.sync(&rig.device, &scene);
+    // one group selected, the other under the mouse
+    c.set_hot([70_000, 70_100, 70_100, 70_200], &[], 1);
+    for i in 0..400 {
+        let eye = Vec3::new(-25.0 - (i % 2) as f32 * 0.01, 8.0, 5.0);
+        let vp = Mat4::perspective_infinite_reverse_rh(1.0, 1.0, 0.1) * Mat4::look_at_rh(eye, Vec3::new(8.0, 8.0, 3.0), Vec3::Z);
+        c.cull(vp, (1000, 1000), eye, None);
+        c.pump(&rig.device, &rig.queue);
+        if i > 8 && c.frame_stats().pending == 0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(c.frame_stats().moving);
+    assert_eq!((c.visible.len(), c.impostors.len()), (2, 0), "{:?}", c.frame_stats());
+    for d in &c.visible {
+        let Src::Inst { proto, .. } = &c.list[d.chunk as usize].src else { panic!("a group of copies") };
+        let own = c.protos[proto].gpu[0].as_ref().unwrap();
+        assert!(Arc::ptr_eq(d.level.as_ref().unwrap(), own), "a selected group was drawn coarser");
+    }
+}
