@@ -13,6 +13,7 @@
   site <release zip> <app>                          adds the zip's .br/.gz copies, packed samples and the
                                                     .htaccess that serves them to a prepared site folder;
                                                     copies left from an earlier build are removed first
+  same-version <app> < sha256sum of the server      refuses other content under a version the site has served
   site-check <app> [--url U --version V]            every copy unpacks to its file; with --url also that the
                                                     site at U sends the files of <app>, packed once
 
@@ -325,6 +326,19 @@ def url_problems(app, url, version):
     return out
 
 
+def served_conflicts(app, listing):
+    """Files the site keeps for a year that differ from `app`'s; `listing` is `sha256sum` of what it
+    holds, or held, under the version of `app`."""
+    app, bad = Path(app), set()
+    for line in listing.splitlines():
+        digest, _, path = line.strip().partition("  ")
+        path = path.removeprefix("./")
+        if path.startswith(("editor/", "samples/")) and path != f"editor/{MANIFEST}" and (app / path).is_file():
+            if sha256(app / path) != digest:
+                bad.add(path)
+    return sorted(bad)
+
+
 def entry_text(version):
     """ddc-editor.js: entry.js with its version and device.js written in, so a host needs no further file."""
     text, line = (HERE / "entry.js").read_text(encoding="utf-8"), 'import { lookOnly, lookOnlyNote } from "./device.js";\n'
@@ -359,7 +373,15 @@ def main(argv=None):
     k.add_argument("app")
     k.add_argument("--url")
     k.add_argument("--version", default="")
+    v = sub.add_parser("same-version")
+    v.add_argument("app")
     a = ap.parse_args(argv)
+    if a.cmd == "same-version":
+        bad = served_conflicts(a.app, sys.stdin.read())
+        if bad:
+            print(f"the site has served other content under this version: {', '.join(bad[:5])} ({len(bad)} files). "
+                  "Browsers keep it for a year: build the new content as <version>-web.N.", file=sys.stderr)
+        return 1 if bad else 0
     if a.cmd == "site-check":
         problems = site_problems(a.app) or (url_problems(a.app, a.url.rstrip("/"), a.version) if a.url else [])
         for p in problems:
