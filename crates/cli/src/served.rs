@@ -106,7 +106,7 @@ pub(crate) fn needs_window(name: &str) -> Option<String> {
         return None;
     }
     Some(format!(
-        "{name} needs the editor window. Without it writes are queued (`ddc mcp stdio` saves them by itself, `ddc tool serve` only when started with --out); take one back with drop_item and its item number"
+        "{name} needs the editor window. Without it writes are queued (a server on stdio saves them by itself, one on HTTP only when started with --out); take one back with drop_item and its item number"
     ))
 }
 
