@@ -1746,5 +1746,37 @@ mod tests {
 }
 
 #[cfg(test)]
+mod group_pick_tests {
+    use super::*;
+
+    #[test]
+    fn a_deleted_group_pick_does_not_bring_in_the_next_wall_with_its_number() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        let lay = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wt = a.ed.model.add_wall_type("Pick wall", &[lay]).unwrap();
+        let level = a.ed.level;
+        let wall = |y: f64| ddc_model::WallSpec {
+            a: (0.0, y),
+            b: (5.0, y),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: Some(0.0),
+        };
+        let first = a.ed.model.add_wall(&wall(0.0)).unwrap();
+        let (_, inst) = a.ed.model.group_create("G", &[("wall", first)]).unwrap();
+        with(|s| s.editing = Some((inst, vec![], vec![])));
+        let picked = a.ed.model.add_wall(&wall(3.0)).unwrap();
+        a.ed.selection = [Sel::Wall(picked)].into_iter().collect();
+        group_add_member(&mut a, true);
+        a.ed.model.delete_walls(&[picked]).unwrap();
+        assert_eq!(a.ed.model.add_wall(&wall(6.0)).unwrap(), picked, "else the test says nothing");
+        group_finish(&mut a);
+        assert_eq!(a.ed.model.group_members(inst).unwrap().len(), 1);
+    }
+}
+
+#[cfg(test)]
 #[path = "level_create_tests.rs"]
 mod level_create_tests;
