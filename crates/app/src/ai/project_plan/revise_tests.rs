@@ -607,12 +607,13 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
 
 /// Higher storeys give every cable another way: a circuit stays the same circuit, one whose values
 /// a person changed keeps them, a load given to a device by hand stays with the device.
+/// The cables are asked for: `true` alone lays none, and the circuits then have no way to follow.
 #[test]
 fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
     let mut ed = editor();
     let level = ed.level;
     let set = |ed: &mut Editor, height: f64| -> Vec<(i64, String)> {
-        let input = json!({"typology": "house", "floors": 2, "services": true, "floor_height": height});
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
         let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
         compiling(ed, |cx| {
             compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
