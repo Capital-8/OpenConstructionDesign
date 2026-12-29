@@ -4,6 +4,8 @@
 //! carries, the edge of a layer, of a thin layer, of the ground. No line takes more than a share
 //! of the layer it bounds, and lines of a cut end at the break line that ends it.
 
+use std::collections::HashMap;
+
 use ddc_model::cut_join::{CutEdge, CutLine};
 use ddc_model::ViewPrim;
 
@@ -63,6 +65,89 @@ pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
     let most = SHARE * paper_mm(room, scale) + 1e-9;
     let ladder = [wt.cut, wt.outline, wt.thin, wt.hatch];
     Some(ladder.into_iter().find(|w| *w <= role + 1e-9 && *w <= most).unwrap_or(wt.hatch.min(role)))
+}
+
+/// How heavy a line of a cut wall is: as `cut_pen`, but outside details its contour keeps the full
+/// weight however thin the wall is, so a partition never looks like something only seen.
+pub(super) fn wall_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
+    if l.kind == CutEdge::Outer && scale > DETAIL_MAX {
+        return Some(wt.cut);
+    }
+    cut_pen(l, wt, scale)
+}
+
+/// Joins the open cut lines of `marks` from `first` on that meet end to end in one weight, so the
+/// corner of two parts is drawn as a corner and not as two blunt ends with a notch.
+pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
+    let key = |p: Pt| ((p[0] * 1e3).round() as i64, (p[1] * 1e3).round() as i64);
+    // an end is a line and whether it is the last point of it
+    type End = (usize, bool);
+    let mut ends: HashMap<_, Vec<End>> = HashMap::new();
+    for (i, (_, m)) in marks.iter().enumerate().skip(first) {
+        let Mark::Line { pts, closed: false, weight, rgb, layer } = m else { continue };
+        if *layer != super::CUT || pts.len() < 2 || key(pts[0]) == key(pts[pts.len() - 1]) {
+            continue;
+        }
+        for (p, last) in [(pts[0], false), (pts[pts.len() - 1], true)] {
+            ends.entry((key(p), weight.to_bits(), *rgb)).or_default().push((i, last));
+        }
+    }
+    let mut next: HashMap<End, End> = HashMap::new();
+    for v in ends.values() {
+        if let [a, b] = v[..] {
+            next.insert(a, b);
+            next.insert(b, a);
+        }
+    }
+    let mut gone = vec![false; marks.len()];
+    for i in first..marks.len() {
+        if gone[i] || !next.contains_key(&(i, false)) && !next.contains_key(&(i, true)) {
+            continue;
+        }
+        let mut head = (i, false);
+        while let Some(&(j, e)) = next.get(&head) {
+            head = (j, !e);
+            if j == i {
+                break;
+            }
+        }
+        let (mut at, mut run, mut path, mut round) = ((head.0, !head.1), vec![], Vec::<Pt>::new(), false);
+        loop {
+            let Mark::Line { pts, .. } = &marks[at.0].1 else { break };
+            let skip = usize::from(!path.is_empty());
+            if at.1 {
+                path.extend(pts.iter().skip(skip));
+            } else {
+                path.extend(pts.iter().rev().skip(skip));
+            }
+            run.push(at.0);
+            let Some(&(j, e)) = next.get(&at) else { break };
+            if j == head.0 {
+                round = true;
+                break;
+            }
+            at = (j, !e);
+        }
+        if round {
+            path.pop();
+        }
+        let keep = run.iter().copied().max().unwrap_or(i);
+        run.iter().for_each(|&k| gone[k] = true);
+        if let Mark::Line { pts, closed, .. } = &mut marks[keep].1 {
+            (*pts, *closed) = (path, round);
+        }
+        // lines before `i` are done, one after it that was joined is not taken up again
+        for &k in &run {
+            next.remove(&(k, false));
+            next.remove(&(k, true));
+        }
+        gone[keep] = false;
+    }
+    let mut k = 0;
+    marks.retain(|_| {
+        k += 1;
+        !gone[k - 1]
+    });
 }
 
 /// The tone of a thin layer in a detail: it is filled, a hatch has no room in it.
@@ -188,6 +273,36 @@ mod tests {
         let wt = super::super::weights("iso", 100.0).unwrap();
         assert_eq!(cut_pen(&line(CutEdge::Outer, 0.015, 0.175, false), &wt, 100.0), Some(wt.cut));
         assert_eq!(cut_pen(&line(CutEdge::Layer, 0.015, 0.175, true), &wt, 100.0), None);
+    }
+
+    #[test]
+    fn cut_lines_that_meet_are_one_line() {
+        let cut = |pts: &[Pt], weight: f64| (Some(0), Mark::Line { pts: pts.to_vec(), closed: false, weight, rgb: None, layer: super::super::CUT });
+        // an L of two walls, a lighter line that ends on it, and a square in four pieces
+        let mut m = vec![
+            cut(&[[0.0, 0.0], [10.0, 0.0]], 0.5),
+            cut(&[[10.0, 0.0], [20.0, 0.0]], 0.25),
+            cut(&[[10.0, 9.0], [10.0, 0.0]], 0.5),
+            cut(&[[30.0, 0.0], [34.0, 0.0], [34.0, 4.0]], 0.5),
+            cut(&[[30.0, 4.0], [34.0, 4.0]], 0.5),
+            cut(&[[30.0, 4.0], [30.0, 0.0]], 0.5),
+        ];
+        stitch(&mut m, 0);
+        let got: Vec<(usize, bool)> = m.iter().filter_map(|(_, x)| if let Mark::Line { pts, closed, .. } = x { Some((pts.len(), *closed)) } else { None }).collect();
+        assert_eq!(got, [(2, false), (3, false), (4, true)], "{m:?}");
+    }
+
+    #[test]
+    fn a_cut_wall_is_heavier_than_what_is_seen_however_thin() {
+        for standard in ["iso", "gost"] {
+            for scale in [50.0, 100.0, 200.0] {
+                let wt = super::super::weights(standard, scale).unwrap();
+                assert!(wt.cut >= 1.4 * wt.outline - 1e-9, "{standard} 1:{scale}: {} {}", wt.cut, wt.outline);
+                for t in [0.05, 0.1, 0.2, 0.4] {
+                    assert_eq!(wall_pen(&line(CutEdge::Outer, t, t, true), &wt, scale), Some(wt.cut), "{standard} 1:{scale}, {t} m");
+                }
+            }
+        }
     }
 
     #[test]

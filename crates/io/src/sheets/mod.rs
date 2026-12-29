@@ -1120,9 +1120,10 @@ pub fn compose_stamped(
         let (grid_dash, hidden_dash) = (draw_std::dash_for(&dash, wt.thin), draw_std::dash_for(&hidden, wt.thin));
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
-        // what a section cuts is drawn as it meets, each shared line once
-        let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. }));
-        let joined = cuts.then(|| ddc_model::perf::timed("sheet.joints", || ddc_model::cut_join::join(&vp.view.prims)));
+        // what a section or a plan cuts is drawn as it meets, each shared line once
+        let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Cut { .. }));
+        let look = styles.get(k).and_then(|s| s.as_ref());
+        let joined = cuts.then(|| ddc_model::perf::timed("sheet.joints", || ddc_model::cut_join::join_apart(&vp.view.prims, &|p| look.map_or(0, |s| s.look_of(p)))));
         let prims = joined.as_ref().map_or(&vp.view.prims, |j| &j.prims);
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
         let sheet_c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
@@ -1236,7 +1237,11 @@ pub fn compose_stamped(
                         let rs = std::slice::from_ref(&r);
                         hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch, hatch_k);
                     }
-                    pen.line(r, true, wt.cut, CUT);
+                    for l in joined.iter().flat_map(|j| &j.lines[at]) {
+                        if let Some(w) = line_roles::wall_pen(l, &wt, vp.scale) {
+                            pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
+                        }
+                    }
                 }
                 ViewPrim::DoorLeaf { a, b, .. } => {
                     pen.line(vec![tf(*a), tf(*b)], false, wt.outline, OPEN)
@@ -1466,7 +1471,8 @@ pub fn compose_stamped(
                         }
                     }
                     for l in joined.iter().flat_map(|j| &j.lines[at]) {
-                        if let Some(w) = line_roles::cut_pen(l, &wt, vp.scale) {
+                        let pen_of = if *table == "wall" { line_roles::wall_pen } else { line_roles::cut_pen };
+                        if let Some(w) = pen_of(l, &wt, vp.scale) {
                             let pts = l.pts.iter().map(|&q| tf(q)).collect();
                             if l.closed {
                                 pen.outline(pts, w, CUT);
@@ -1698,6 +1704,7 @@ pub fn compose_stamped(
             }
         }
         line_roles::tones_first(pen.out, front);
+        line_roles::stitch(pen.out, front);
         let facade = declutter::facade_edges(prims, &quiet, &tf);
         for ring in declutter::contours(&facade) {
             pen.line(ring, true, wt.cut, PROJ);

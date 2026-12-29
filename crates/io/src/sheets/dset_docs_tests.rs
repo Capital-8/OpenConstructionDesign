@@ -490,6 +490,45 @@ fn an_enlarged_stair_has_its_risers_and_the_section_line() {
     assert!(super::dset_content::sections_through_stairs(&d, [10.0, 0.0, 14.0, 4.0], &defs).is_empty(), "no stair there");
 }
 
+/// The note of a stair makes room for a tag that stands where it would go.
+#[test]
+fn the_note_of_a_stair_keeps_off_a_tag() {
+    let (m, _, _) = sample(Sample::Office, Stage::Construction);
+    let lv = super::dset::tag_levels(&m).unwrap()[0];
+    let mut d = super::dset::raw_plan(&m, lv).unwrap();
+    let note = |d: &PlanView| {
+        let mut dr = super::dset_draft::Draft::new(lv, 50.0, super::LengthUnits::Metric);
+        super::dset_draft::stair_sizes(&m, lv, [-3.0, 4.0, 6.0, 15.0], d, &mut dr, &|k| catalog("en")[k].clone()).unwrap();
+        match &dr.out[..] {
+            [ViewPrim::Anno { item }] => match &item.shape {
+                AnnoShape::Text(n) => n.pos,
+                _ => panic!("no text"),
+            },
+            v => panic!("{} notes", v.len()),
+        }
+    };
+    let mut tag = d.prims.iter().find_map(|p| if let ViewPrim::Tag { tag } = p { Some(tag.clone()) } else { None }).expect("a tag");
+    d.prims.retain(|p| !matches!(p, ViewPrim::Tag { .. }));
+    let first = note(&d);
+    tag.head = first;
+    d.prims.push(ViewPrim::Tag { tag });
+    let then = note(&d);
+    assert!((first.0 - then.0).hypot(first.1 - then.1) > 0.3, "{first:?} {then:?}");
+}
+
+/// A section at an angle to a wall shows its layers wider; the note names the layer as it is built.
+#[test]
+fn a_note_says_the_thickness_of_the_layer_not_of_its_slanting_cut() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let (wall, material, t): (i64, String, f64) = m
+        .sql()
+        .query_row("SELECT w.id, l.material, l.thickness FROM wall w JOIN wall_type_layer l ON l.wtype=w.wtype ORDER BY l.thickness DESC, w.id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap();
+    let thick = super::dset_draft::Thick::read(&m).unwrap();
+    assert_eq!(thick.of(wall, &material, t * 4.3), t);
+    assert_eq!(thick.of(-1, &material, 0.43), 0.43, "a wall of no type is as wide as it is seen");
+}
+
 /// What keeps sheet `id` off `small`: its views at 1:`scale` (None: their own), its tables or its
 /// opening types with the room they need and the room there is; None: it would fit.
 fn off_small(m: &Model, id: i64, small: &str, scale: Option<f64>) -> Option<String> {
