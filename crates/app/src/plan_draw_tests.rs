@@ -676,7 +676,7 @@ fn the_letters_of_a_value_start_no_command() {
 
 /// The typed text as the state before the repair keeps it.
 impl Editor {
-    fn typed_text(&self) -> Option<(&str, bool)> {
+    pub(crate) fn typed_text(&self) -> Option<(&str, bool)> {
         let s = if self.opening_mode {
             self.otool.input.as_str()
         } else if let Some(t) = &self.mass {
