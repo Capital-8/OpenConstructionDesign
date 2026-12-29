@@ -419,4 +419,52 @@ mod tests {
         let (_, w) = read_str("mtllib gone.mtl\nusemtl x\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n", "w.obj", ObjOptions::default(), &mut |_| None, None).unwrap();
         assert_eq!(w.len(), 2, "{w:?}");
     }
+
+    fn scratch(name: &str) -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!("ddc-obj-{}-{name}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    #[test]
+    fn a_name_with_spaces_keeps_the_materials() {
+        let dir = scratch("spaces");
+        let p = dir.join("my house.obj");
+        write_file(&two_cubes(), &p, ObjOptions::default(), "").unwrap();
+        let (back, w) = read_file(&p, ObjOptions::default(), None).unwrap();
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(back.materials[back.parts[0].material.unwrap()].rgba, [1.0, 0.0, 0.0, 1.0]);
+        // one name with spaces, as other programs write it
+        std::fs::write(dir.join("two words.mtl"), "newmtl g\nKd 0 1 0\n").unwrap();
+        std::fs::write(dir.join("a.obj"), "mtllib two words.mtl\nusemtl g\nv 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n").unwrap();
+        let (back, w) = read_file(&dir.join("a.obj"), ObjOptions::default(), None).unwrap();
+        assert!(w.is_empty(), "{w:?}");
+        assert_eq!(back.materials[0].rgba, [0.0, 1.0, 0.0, 1.0]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Our own STL and OBJ say their units: a small part in mm and a large site in m keep their
+    /// size whatever the guess by extent would say.
+    #[test]
+    fn a_file_written_here_is_read_back_at_its_own_units() {
+        let dir = scratch("units");
+        for (k, units) in [(0.05, Units::Millimetre), (400.0, Units::Metre)] {
+            let mut s = two_cubes();
+            for p in &mut s.parts {
+                for v in &mut p.positions {
+                    *v = v.map(|c| c * k);
+                }
+            }
+            let want = s.bbox().unwrap().1;
+            let (stl, obj) = (dir.join("a.stl"), dir.join("a.obj"));
+            crate::stl::write_file(&s, units, &stl).unwrap();
+            write_file(&s, &obj, ObjOptions { units, y_up: true }, "Open data").unwrap();
+            for p in [stl, obj] {
+                let (back, _) = crate::meshx::read_file(&p, None).unwrap();
+                let got = back.bbox().unwrap().1;
+                assert!((0..3).all(|i| (got[i] - want[i]).abs() < 1e-4 * k.max(1.0)), "{p:?} {got:?} {want:?}");
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
