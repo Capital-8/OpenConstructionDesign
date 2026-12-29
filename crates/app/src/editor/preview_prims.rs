@@ -4,8 +4,9 @@
 //! the wall draft of the old wall tool as bands with a temporary dimension, so 3D and section
 //! show the rubber band the plan shows.
 use super::Editor;
-use crate::interact::{Interaction, Preview, Prim};
-use ddc_geom::v3;
+use crate::interact::{Glyph, Interaction, Preview, Prim, Style};
+use crate::tools::{loop_shapes, Active, Shape};
+use ddc_geom::{v3, V2};
 
 impl Editor {
     pub fn preview_prims(&self) -> Preview {
@@ -13,10 +14,18 @@ impl Editor {
         if !out.0.is_empty() {
             return out;
         }
+        if let Some(a) = self.model_tool() {
+            self.model_tool_prims(a, &mut out);
+            return out;
+        }
         let Some(t) = self.current_type() else {
             return out;
         };
         let z = self.elevation;
+        let arc = self.draft_arc();
+        if arc.len() > 1 {
+            out.0.push(self.draft_line(&arc, false));
+        }
         // the band lies where the wall will: on the chosen location line and offset
         let off0 = self.wall_line.offset0(t.thickness(), self.wall_offset);
         for (a, b) in self.draft_preview() {
@@ -41,6 +50,46 @@ impl Editor {
         }
         out
     }
+
+    fn draft_line(&self, pts: &[V2], closed: bool) -> Prim {
+        let pts = pts.iter().map(|p| v3(p.x, p.y, self.elevation)).collect();
+        Prim::Polyline { pts, closed, style: Style::Line }
+    }
+
+    /// Draft of a drawing tool (beam, grid, floor, roof...): its lines to the point the next click
+    /// places, with the length of the last one; the loop it would take; the place of an element.
+    fn model_tool_prims(&self, a: &Active, out: &mut Preview) {
+        if !a.seen && a.pts.is_empty() {
+            return;
+        }
+        let first = out.0.len();
+        let to = crate::tools::shown(self, a);
+        if a.region.len() > 2 && a.pts.is_empty() {
+            out.0.push(self.draft_line(&a.region, true));
+        } else if a.kind.shape() == Shape::Point {
+            let p = a.face.as_ref().map_or(v3(to.x, to.y, self.elevation), |f| f.p);
+            out.0.push(Prim::Point { p, glyph: Glyph::Point });
+        } else if let Some(&last) = a.pts.last() {
+            if loop_shapes::active(a) {
+                let ring = loop_shapes::ring(a, to).unwrap_or_else(|_| vec![a.pts[0], to]);
+                out.0.push(self.draft_line(&ring, ring.len() > 2));
+            } else {
+                let mut pts = a.pts.clone();
+                pts.push(to);
+                out.0.push(self.draft_line(&pts, a.kind.shape() == Shape::Loop && pts.len() > 2));
+                let len = (to - last).len();
+                if len > 1e-9 {
+                    let (z, at) = (self.elevation, |p: V2, z: f64| v3(p.x, p.y, z));
+                    out.0.push(Prim::TempDim { a: at(last, z), b: at(to, z), value: len, editable: true });
+                }
+            }
+        }
+        if a.invalid.is_some() {
+            for p in out.0.drain(first..).collect::<Vec<_>>() {
+                out.0.push(p.invalid());
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -49,6 +98,56 @@ mod tests {
     use crate::interact::{PlanAdapter, Prim, SectionAdapter, ViewAdapter};
     use crate::wall_tool::{Event, Mode};
     use ddc_geom::v2;
+
+    fn line(ed: &Editor) -> Option<(usize, bool)> {
+        ed.preview_prims().0.iter().find_map(|p| match p {
+            Prim::Polyline { pts, closed, .. } => Some((pts.len(), *closed)),
+            _ => None,
+        })
+    }
+
+    fn dim(ed: &Editor) -> Option<f64> {
+        ed.preview_prims().0.iter().find_map(|p| match p {
+            Prim::TempDim { value, .. } => Some((value * 1e6).round() / 1e6),
+            _ => None,
+        })
+    }
+
+    /// 3D and section show the draft of every drawing tool, to the typed length when one is typed.
+    #[test]
+    fn the_draft_of_a_drawing_tool_is_shown_in_every_view() {
+        use crate::tools::Kind;
+        for (kind, closed) in [(Kind::Beam, false), (Kind::Grid, false), (Kind::RefPlane, false), (Kind::Floor, true)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            crate::tools::arm(&mut ed, kind, ddc_ui::i18n::Lang::En);
+            ed.model_tool_mut().unwrap().opts.pick = false;
+            let mut n = 1;
+            for (x, y) in [(0.0, 0.0), (6.0, 0.0)].into_iter().take(if closed { 2 } else { 1 }) {
+                ed.handle(Event::Move(v2(x, y)));
+                ed.handle(Event::Click(v2(x, y)));
+                n += 1;
+            }
+            let (x, len) = if closed { (6.0, 4.0) } else { (0.0, 4.0) };
+            ed.handle(Event::Move(v2(x, len)));
+            assert_eq!(line(&ed), Some((n, closed)), "{kind:?}");
+            assert_eq!(dim(&ed), Some(len), "{kind:?}");
+            "2500".chars().for_each(|c| ed.handle(Event::Char(c)));
+            assert_eq!(dim(&ed), Some(2.5), "{kind:?}: the typed length");
+        }
+    }
+
+    #[test]
+    fn an_arc_wall_draft_is_shown_in_every_view() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        ed.set_mode(Mode::Polyline);
+        ed.tool.arc = true;
+        for p in [v2(0.0, 0.0), v2(6.0, 0.0)] {
+            ed.handle(Event::Move(p));
+            ed.handle(Event::Click(p));
+        }
+        ed.handle(Event::Move(v2(3.0, 2.0)));
+        assert!(line(&ed).is_some_and(|l| l.0 > 4), "{:?}", line(&ed));
+    }
 
     #[test]
     fn wall_draft_is_a_band_every_view_draws() {

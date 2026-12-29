@@ -32,7 +32,7 @@ mod layer;
 #[path = "level.rs"]
 mod level;
 #[path = "loop_shapes.rs"]
-mod loop_shapes;
+pub(crate) mod loop_shapes;
 pub mod measure;
 #[path = "mep.rs"]
 pub(crate) mod mep;
