@@ -393,7 +393,7 @@ impl<'o> Dialog<'o> {
                 }
             };
             let body = |ui: &mut egui::Ui| match mirrored {
-                true => ui.with_layout(Layout::top_down(egui::Align::Max), content).inner,
+                true => ui.scope_builder(from_right(), content).inner,
                 false => content(ui),
             };
             let out = match (fixed_w, stable) {
@@ -517,6 +517,12 @@ fn scroll_from_side<R>(
     out
 }
 
+/// The body of a window or menu whose lines start at the right, told to the controls in it.
+fn from_right() -> egui::UiBuilder {
+    let tag = egui::UiStackInfo::default().with_tag(ddc_ui::widgets::MIRRORED);
+    egui::UiBuilder::new().layout(Layout::top_down(egui::Align::Max)).ui_stack_info(tag)
+}
+
 /// A modal read right to left. It has no width of its own, so it takes the one its body had
 /// last frame (the sizing pass, the first time) and lays the rows out from that right edge.
 fn mirrored_modal<R>(ui: &mut egui::Ui, key: Id, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
@@ -528,7 +534,7 @@ fn mirrored_modal<R>(ui: &mut egui::Ui, key: Id, add: impl FnOnce(&mut egui::Ui)
         return out;
     };
     ui.set_max_width(width);
-    let out = ui.with_layout(Layout::top_down(egui::Align::Max), add).inner;
+    let out = ui.scope_builder(from_right(), add).inner;
     let now = ui.min_rect().width();
     if now > width + 0.5 {
         ui.data_mut(|d| d.insert_temp(key, now));
