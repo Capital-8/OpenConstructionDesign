@@ -18,8 +18,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
-use std::time::{Duration, SystemTime};
-use web_time::Instant;
+use std::time::Duration;
+use web_time::{Instant, SystemTime};
 
 /// Key of the column that names the linked model; empty for the project's own elements.
 pub const KEY: &str = "link";
@@ -298,7 +298,7 @@ fn source(dir: Option<&Path>, cache: &str) -> Option<Source> {
     }
     let file = dir?.join(cache);
     let m = std::fs::metadata(&file).ok().filter(std::fs::Metadata::is_file)?;
-    Some(Source { stamp: (m.len(), m.modified().ok()), file })
+    Some(Source { stamp: (m.len(), ddc_model::wtime::modified(&m).ok()), file })
 }
 
 /// The tables of `cats` from every link of `ed`'s model, whole building. Inside [`live`] a

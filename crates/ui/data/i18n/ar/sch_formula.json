@@ -89,7 +89,7 @@
  "sch.group.empty": "(فارغ)",
  "sch.filter.empty": "فارغ",
  "sch.edit.failed": "لم يتغير: {e}",
- "sch.edit.not_number": "لم يتغير: “{text}” ليس رقماً",
+ "sch.edit.not_number": "“{text}” ليس رقماً",
  "sch.edit.no_type": "لم يتغير: لا يوجد نوع “{text}”",
  "sch.edit.no_panel_kind": "لم يتغير: لا يوجد نوع لوح “{text}” (استخدم {kinds})",
  "sch.edit.no_phase": "لم يتغير: لا توجد مرحلة “{text}”",

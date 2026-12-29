@@ -89,7 +89,7 @@
  "sch.group.empty": "（空）",
  "sch.filter.empty": "空",
  "sch.edit.failed": "未更改：{e}",
- "sch.edit.not_number": "未更改：“{text}”不是数字",
+ "sch.edit.not_number": "“{text}”不是数字",
  "sch.edit.no_type": "未更改：没有类型“{text}”",
  "sch.edit.no_panel_kind": "未更改：没有嵌板类别“{text}”（可用：{kinds}）",
  "sch.edit.no_phase": "未更改：没有阶段“{text}”",

@@ -453,6 +453,10 @@ mod tests {
     #[test]
     fn the_depth_grip_moves_the_frame_across_the_wall() {
         let (mut e, w, d, _) = setup();
+        // the frame is 100 mm deep: a 200 mm wall leaves it 50 mm each way
+        let thick = e.model.add_wall_type("two hundred", &[ddc_model::LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        e.model.set_wall_type(w, thick).unwrap();
+        e.reload().unwrap();
         assert!(e.model.opening_frame_place(d).unwrap().is_none(), "a plain door stands on the axis");
         let g = find(&e.model, d, Role::Depth);
         // a quarter of 0.9 m from the first jamb, on the axis

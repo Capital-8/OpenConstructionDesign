@@ -7,6 +7,8 @@ use std::path::Path;
 use super::KEEPS;
 
 const COMPUTES: &str = "
+anno_dim_set anno_dim_style anno_style anno_text_style category_code category_ifc_class
+clash_status mep_run_props point_cloud
 ai_revert an_override an_override_delete analytical_adj anno_batch anno_drafting_add
 anno_drafting_delete anno_drafting_duplicate anno_drafting_rename anno_drafting_scale
 anno_legend_add anno_legend_delete anno_legend_edit anno_legend_place anno_legend_place_move

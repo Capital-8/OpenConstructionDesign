@@ -700,7 +700,7 @@ mod tests {
         let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let erp = ErpUrl::parse(&format!("http://{}", l.local_addr().unwrap())).unwrap();
         let c = Client::new(&erp).unwrap();
-        let t = std::time::Instant::now();
+        let t = web_time::Instant::now();
         assert!(matches!(c.release_lock("p"), Err(LinkError::Network(_))));
         assert!(matches!(c.heartbeat("p"), Err(LinkError::Network(_))));
         assert!(t.elapsed() < LOCK_TIMEOUT * 4, "{:?}", t.elapsed());
