@@ -796,7 +796,10 @@ proptest! {
             // line before it, the piece ends at the edge one, which is turned by its own width more
             let b = (bulge as f64 / 10.0).abs();
             let radius = l * (1.0 + b * b) / (4.0 * b);
-            let turn = ((su as f64 / 200.0).min(2.0 * b.atan() * radius) + mw as f64 / 100.0) / radius;
+            let bars = m.curtain_layout(id).map_err(|e| e.to_string())?.layout.bars;
+            let covered = bars.iter().any(|b| b.vertical && !b.border && b.section.width() == 0.0);
+            let more = if covered { mw as f64 / 100.0 } else { 0.0 };
+            let turn = ((su as f64 / 200.0).min(2.0 * b.atan() * radius) + more) / radius;
             let skin = 0.002 + (md as f64 / 200.0).max(0.0125) * turn.min(1.2).tan();
             for (_, b) in m.joined_parts("curtain_wall", id).map_err(|e| e.to_string())? {
                 sound_but("curved curtain wall", &b, true, skin)?;
