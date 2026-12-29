@@ -91,13 +91,20 @@ pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64>
             if piece.char_indices().any(|(k, c)| dash(c) && !feet(&piece[..k])) {
                 return None;
             }
-            parse_elevation_lang(piece, u, mark).filter(|v| *v > 0.0).map(|v| (j, digits(piece), v))
+            // `3000/3200` is two lengths, not a division; a fraction belongs to inches
+            let inches = u == Units::Imperial || piece.contains(['\'', '"']) || piece.contains("in") || piece.contains("ft");
+            if piece.contains('/') && !inches {
+                return None;
+            }
+            parse_elevation_lang(piece, u, mark).filter(|v| *v > 0.0).map(|v| (i + piece.len(), digits(piece), v))
         });
         if let Some((j, n, v)) = read {
             // a number read only in part (`2,5` where the mark is a point) is another number
-            let mut rest = text[j..].trim_start().chars();
+            let mut rest = text[j..].chars();
             if rest.next().is_some_and(|c| ".,/".contains(c)) && rest.next().is_some_and(|c| c.is_ascii_digit()) {
-                return None;
+                let run = text[i..].trim_start_matches(|d: char| d.is_ascii_digit() || ".,/".contains(d));
+                done = text.len() - run.len();
+                continue;
             }
             done = j;
             // `3000-3200` states no single length; `W1 - 3000` is a mark and its length
@@ -421,6 +428,13 @@ mod stated_tests {
             ("2,5 m", DecimalMark::Comma, Some(2.5)),
             // a number that cannot be read whole states nothing
             ("2,5 m", DecimalMark::Point, None),
+            ("3000/3200", DecimalMark::Point, None),
+            // a date or a position number beside the length does not hide it
+            ("12.05.2026: 3000", DecimalMark::Point, Some(3.0)),
+            ("12.05.2026: 3000", DecimalMark::Comma, Some(3.0)),
+            ("12.05.2026 3000", DecimalMark::Point, Some(3.0)),
+            ("pos 1.2.3 = 3000", DecimalMark::Point, Some(3.0)),
+            ("axis 1,2: 6000", DecimalMark::Point, Some(6.0)),
         ] {
             let got = stated_len(t, Units::Metric, mark);
             assert!(got.zip(want).map_or(got == want, |(a, b)| (a - b).abs() < 1e-9), "{t} {mark:?}: {got:?}");
