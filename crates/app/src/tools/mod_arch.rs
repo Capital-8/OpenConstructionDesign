@@ -938,6 +938,7 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
                 // the points stay
             } else if !(a.kind.steps_back() || (a.kind == Kind::Roof && a.opts.walls)) {
                 a.pts.clear();
+                a.picked.clear();
             } else {
                 a.pts.pop();
                 a.picked.pop();

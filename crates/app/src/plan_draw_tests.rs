@@ -465,6 +465,23 @@ fn esc(ed: &mut Editor) {
     ed.handle(Event::Key(Key::Escape));
 }
 
+/// W and A pressed in one frame, after a digit if asked for.
+fn press(app: &mut crate::shell::EditorApp, digit: bool) {
+    let key = |key| egui::Event::Key {
+        key,
+        physical_key: Some(key),
+        pressed: true,
+        repeat: false,
+        modifiers: egui::Modifiers::NONE,
+    };
+    let mut events = vec![key(egui::Key::W), key(egui::Key::A)];
+    if digit {
+        events.insert(0, egui::Event::Text("3".into()));
+    }
+    let ctx = egui::Context::default();
+    let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| app.shortcuts(c));
+}
+
 /// Each Esc takes back one thing: the text, the held angle, one point at a time, then the tool.
 #[test]
 fn each_esc_takes_back_one_thing() {
@@ -525,6 +542,46 @@ fn each_esc_takes_back_one_thing() {
     assert!(ed.wall_draft().lock_angle.is_none() && ed.chain().len() == 2);
     esc(&mut ed);
     assert_eq!(ed.walls.len(), 1);
+    assert_eq!(ed.wall_mode(), Mode::Polyline, "the tool is left by an Esc of its own");
+}
+
+/// Selecting something else, as the browser does, ends a half-typed distance: the letters are
+/// commands again and the other element does not get the value.
+#[test]
+fn another_selection_ends_a_half_typed_distance() {
+    let mut app = crate::shell::EditorApp::new(editor(&[((0.0, 0.0), (5.0, 0.0)), ((0.0, 3.0), (5.0, 3.0))]), None, "test".into());
+    for next in [vec![], vec![crate::editor::Sel::Wall(app.ed.walls[1].id)]] {
+        app.ed.set_mode(Mode::Select);
+        app.ed.selection = vec![crate::editor::Sel::Wall(app.ed.walls[0].id)];
+        let at = crate::sel_dims::for_selection(&app.ed)[0].mid();
+        assert!(crate::sel_dims::handle(&mut app.ed, &Event::Click(at)));
+        assert!(crate::sel_dims::handle(&mut app.ed, &Event::Char('3')));
+        press(&mut app, false);
+        assert!(app.ed.typing_value() && app.ed.wall_mode() == Mode::Select, "a value is being typed");
+        app.ed.selection = next;
+        press(&mut app, false);
+        assert!(crate::sel_dims::typing().is_none());
+        assert_eq!(app.ed.wall_mode(), Mode::Polyline, "the letters are the command again");
+    }
+}
+
+/// A floor from picked walls: each Esc takes back the last wall, then the tool ends.
+#[test]
+fn esc_takes_back_one_picked_wall() {
+    let mut ed = editor(&[((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((6.0, 4.0), (0.0, 4.0))]);
+    arm(&mut ed, Kind::Floor, Lang::En);
+    ed.model_tool_mut().unwrap().opts.walls = true;
+    for (x, y) in [(3.0, 0.0), (6.0, 2.0), (3.0, 4.0)] {
+        click(&mut ed, x, y);
+    }
+    let all = ed.model_tool().unwrap().picked.clone();
+    assert_eq!(all.len(), 3);
+    for left in [2, 1, 0] {
+        esc(&mut ed);
+        assert_eq!(ed.model_tool().unwrap().picked, all[..left]);
+    }
+    esc(&mut ed);
+    assert!(ed.model_tool().is_none());
 }
 
 /// A form and a terrain outline keep their points while a text is taken back.
@@ -595,21 +652,6 @@ fn a_held_angle_ends_with_its_outline() {
 /// Letters typed in a value start no command, also when they come in one frame with the digits.
 #[test]
 fn the_letters_of_a_value_start_no_command() {
-    let press = |app: &mut crate::shell::EditorApp, digit: bool| {
-        let key = |key| egui::Event::Key {
-            key,
-            physical_key: Some(key),
-            pressed: true,
-            repeat: false,
-            modifiers: egui::Modifiers::NONE,
-        };
-        let mut events = vec![key(egui::Key::W), key(egui::Key::A)];
-        if digit {
-            events.insert(0, egui::Event::Text("3".into()));
-        }
-        let ctx = egui::Context::default();
-        let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| app.shortcuts(c));
-    };
     let mut app = crate::shell::EditorApp::new(editor(&[]), None, "test".into());
     press(&mut app, false);
     assert_eq!(app.ed.wall_mode(), Mode::Polyline, "with no value the letters are the command");

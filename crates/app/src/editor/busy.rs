@@ -69,7 +69,7 @@ impl Editor {
         self.typed_text().is_some()
             || self.wall_draft().lock_angle.is_some()
             || self.tool.esc_takes_point(self.wall_draft())
-            || self.model_tool().is_some_and(|t| !t.pts.is_empty())
+            || self.model_tool().is_some_and(|t| !t.pts.is_empty() || !t.picked.is_empty())
             || self.mass.as_ref().is_some_and(|t| !t.pts.is_empty())
             || (self.topo.tool.is_some() && !self.topo.pts.is_empty())
             || crate::annot_text::drawn()
@@ -80,12 +80,23 @@ impl Editor {
     pub fn typing_value(&self) -> bool {
         self.typed_text().is_some()
             || self.grip.typing.as_ref().is_some_and(|t| !t.1.is_empty())
-            || crate::sel_dims::typing().is_some_and(|t| !t.1.is_empty())
+            || crate::sel_dims::typing_in(self).is_some_and(|t| !t.1.is_empty())
     }
 
     /// Would a digit typed now begin a value?
     pub fn takes_value(&self) -> bool {
-        self.is_busy() || self.grip.active.is_some() || self.grip.typing.is_some() || crate::sel_dims::typing().is_some()
+        self.is_busy() || self.grip.active.is_some() || self.grip.typing.is_some() || crate::sel_dims::typing_in(self).is_some()
+    }
+
+    /// A half-typed distance or grip value ends when something else is selected (plan, browser,
+    /// tree, 3D): it was meant for the element it was opened on.
+    pub fn drop_left_values(&mut self) {
+        if crate::sel_dims::typing().is_some() && crate::sel_dims::typing_in(self).is_none() {
+            crate::sel_dims::set_typing(None);
+        }
+        if self.grip.typing.is_some() && self.grip.active.is_none() && self.grip.last.is_some() && !crate::grips::last_here(self) {
+            self.grip.typing = None;
+        }
     }
 
     /// Input is in progress inside the editor (Enter/Space belong to it, not to quick commands).
