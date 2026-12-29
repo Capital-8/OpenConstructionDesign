@@ -1554,7 +1554,11 @@ mod tests {
             let p = d.param_by_name(&format!("Classification.{sys}")).unwrap().unwrap();
             assert_eq!(d.param_value_of(&p, "wall", dw).unwrap(), Some(PVal::Text(code.into())), "{sys}");
         }
-        assert!(d.props("wall", dw).unwrap().iter().all(|p| !p.0.starts_with("Classification.")), "no second copy");
+        let kept = |m: &Model, id: i64| -> Vec<String> {
+            m.props("wall", id).unwrap().into_iter().map(|p| p.0).filter(|k| k.starts_with("Classification.")).collect()
+        };
+        // the file's automatic Uniclass code is a system this project lacks: it stays a property
+        assert_eq!(kept(&d, dw), ["Classification.Uniclass"], "no second copy");
         assert_eq!(refs(&export_ifc(&d).unwrap()), r);
         // back into the same project: the code stays the one of the category
         import_ifc(&mut m, t.as_bytes()).unwrap();
@@ -1565,6 +1569,30 @@ mod tests {
         let mut e = Model::open(":memory:").unwrap();
         import_ifc(&mut e, t.as_bytes()).unwrap();
         assert_eq!(refs(&export_ifc(&e).unwrap()), r);
+        // a code chosen later replaces the imported one everywhere; other systems stay
+        let (ew, _) = wall_ids(&e);
+        let all = kept(&e, ew);
+        e.set_category_code("Site", "wall", Some("22")).unwrap();
+        assert_eq!(kept(&e, ew).len(), all.len() - 1);
+        assert!(!kept(&e, ew).contains(&"Classification.Site".to_string()), "two codes of one system");
+        let site = e.param_by_name("Classification.Site").unwrap().unwrap();
+        assert_eq!(e.param_value_of(&site, "wall", ew).unwrap(), Some(PVal::Text("22".into())));
+        e.set_param_values(&[ddc_model::ParamSet {
+            param: site.id,
+            kind: "wall".into(),
+            id: ew,
+            value: Some(PVal::Text("23".into())),
+        }])
+        .unwrap();
+        let t2 = export_ifc(&e).unwrap();
+        assert!(refs(&t2).iter().any(|x| x == "$,'23',$"), "{:?}", refs(&t2));
+        assert!(!t2.contains("'21.10'"), "the replaced code is still written");
+        let mut g = Model::open(":memory:").unwrap();
+        import_ifc(&mut g, t2.as_bytes()).unwrap();
+        assert_eq!(refs(&export_ifc(&g).unwrap()), refs(&t2));
+        e.undo().unwrap();
+        e.undo().unwrap();
+        assert_eq!(kept(&e, ew), all, "undo brings the imported code back");
     }
 
     #[test]
