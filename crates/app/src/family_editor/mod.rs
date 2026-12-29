@@ -1045,13 +1045,7 @@ fn load_all(st: &mut State, load: &mut Load<'_>) -> bool {
     }
 }
 
-/// A number or constant expression (`600mm`, `30deg`, `2 * 150mm`) in SI.
-#[cfg(test)]
-pub fn parse_num(s: &str) -> Result<f64, String> {
-    parse_quantity(s).map(|q| q.v)
-}
-
-/// [`parse_num`] keeping the dimension: a bare number is still to be read in project units.
+/// A constant expression with its dimension: a bare number is still to be read in project units.
 pub(crate) fn parse_quantity(s: &str) -> Result<expr::Q, String> {
     expr::parse(s.trim())
         .map_err(|e| e.to_string())?
@@ -1832,6 +1826,10 @@ fn load_doc(ed: &mut Editor, cat: &Catalog, s: &mut Session) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn parse_num(s: &str) -> Result<f64, String> {
+        parse_quantity(s).map(|q| q.v)
+    }
 
     /// A size of zero or of kilometres is taken back by hand, so the editor says so at once, also
     /// when the only type hides the default the edit changed.

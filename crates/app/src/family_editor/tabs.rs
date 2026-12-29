@@ -724,7 +724,8 @@ fn constraints(
             let at = match ref_at(s.f.r_free, &s.f.r_val, nf, project.imperial) {
                 Ok(at) => at,
                 Err(e) => {
-                    s.msg = Some((true, e));
+                    let field = cat.t("fe.col.at");
+                    s.msg = Some((true, crate::units::named_reason(crate::ui_is_ru(), &field, &e)));
                     return;
                 }
             };
