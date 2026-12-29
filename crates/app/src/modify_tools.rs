@@ -2614,7 +2614,12 @@ impl Lane {
     }
 }
 
-pub(crate) fn chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {
+/// Small framed text on the canvas, for the tools beside this one.
+pub(crate) fn text_chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {
+    chip(p, at, s, t, font);
+}
+
+fn chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {
     let g = p.layout_no_wrap(s.to_string(), font, t.text);
     let r = egui::Rect::from_min_size(at, g.size()).expand2(egui::vec2(6.0, 3.0));
     p.rect_filled(r, ddc_ui::theme::radius::MD, t.panel);
