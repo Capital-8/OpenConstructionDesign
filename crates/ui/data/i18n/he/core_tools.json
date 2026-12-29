@@ -19,7 +19,7 @@
  "hint.room_sep.first": "תחילת קו המפריד",
  "hint.room_sep.end": "סוף הקו; Esc חוזר צעד אחד",
  "hint.zone.place": "לחץ על חדרי האזור; Enter יוצר",
- "hint.level.place": "לחץ בחתך כדי להציב מפלס; Esc יוצא",
+ "hint.level.place": "לחץ בחתך כדי להציב מפלס; מספר, Enter: גובה מדויק; Esc יוצא",
  "selcat.ramp": "רמפות",
  "selcat.room_sep": "מפרידי חדרים",
  "selcat.zone": "אזורים",
