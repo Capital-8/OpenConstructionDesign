@@ -14,7 +14,7 @@ impl Editor {
         if !out.0.is_empty() {
             return out;
         }
-        if let Some(a) = self.model_tool() {
+        if let Some(a) = self.model_tool().filter(|_| false) {
             self.model_tool_prims(a, &mut out);
             return out;
         }
@@ -23,7 +23,7 @@ impl Editor {
         };
         let z = self.elevation;
         let arc = self.draft_arc();
-        if arc.len() > 1 {
+        if arc.is_empty() && arc.len() > 1 {
             out.0.push(self.draft_line(&arc, false));
         }
         // the band lies where the wall will: on the chosen location line and offset
