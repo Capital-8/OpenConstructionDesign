@@ -108,7 +108,7 @@ pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64>
             }
             done = j;
             // `3000-3200` states no single length; `W1 - 3000` is a mark and its length
-            let second = text[j..].trim_start().strip_prefix(dash).map(str::trim_start);
+            let second = text[j..].trim_start().strip_prefix(|c: char| dash(c) || c == '/').map(str::trim_start);
             let second = second.filter(|r| r.starts_with(|d: char| d.is_ascii_digit()));
             if let Some(r) = second.filter(|_| !text[..i].ends_with(char::is_alphabetic) && !feet(&text[..j])) {
                 done = text.len() - r.trim_start_matches(|d: char| d.is_ascii_digit() || ".,'\"".contains(d)).len();
@@ -429,6 +429,7 @@ mod stated_tests {
             // a number that cannot be read whole states nothing
             ("2,5 m", DecimalMark::Point, None),
             ("3000/3200", DecimalMark::Point, None),
+            ("3000 / 3200", DecimalMark::Point, None),
             // a date or a position number beside the length does not hide it
             ("12.05.2026: 3000", DecimalMark::Point, Some(3.0)),
             ("12.05.2026: 3000", DecimalMark::Comma, Some(3.0)),
