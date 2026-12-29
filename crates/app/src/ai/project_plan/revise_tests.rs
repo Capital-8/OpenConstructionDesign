@@ -605,6 +605,87 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
     assert_eq!(shafts(&[9, 10]), shafts(&[10]));
 }
 
+/// Higher storeys give every cable another way: a circuit stays the same circuit, one whose values
+/// a person changed keeps them, a load given to a device by hand stays with the device.
+/// The cables are asked for: `true` alone lays none, and the circuits then have no way to follow.
+#[test]
+fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, height: f64| -> Vec<(i64, String)> {
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
+            cx.skips.iter().map(|s| (s.id, s.why.clone())).collect()
+        })
+    };
+    let all = |ed: &Editor| ed.model.circuits(None).unwrap();
+    set(&mut ed, 3.0);
+    let first = all(&ed);
+    let mut fed = first.iter().filter(|c| !c.spec.devices.is_empty() && !c.spec.trace.is_empty());
+    let (hand, load) = (fed.next().unwrap().clone(), fed.next().unwrap().clone());
+    let mut mine = hand.spec.clone();
+    (mine.name, mine.breaker) = ("Mine".into(), hand.spec.breaker + 4.0);
+    ed.model.update_circuit(hand.id, &mine).unwrap();
+    let mut loaded = load.spec.clone();
+    loaded.devices[0].load = Some(123.0);
+    ed.model.update_circuit(load.id, &loaded).unwrap();
+    let mut was = first;
+    for height in [3.3, 3.4, 3.0] {
+        let notes = set(&mut ed, height);
+        let now = all(&ed);
+        for c in &was {
+            let there = now.iter().find(|n| (n.spec.panel, n.spec.number) == (c.spec.panel, c.spec.number));
+            assert_eq!(there.map(|n| n.id), Some(c.id), "{height}: way {} of panel {}", c.spec.number, c.spec.panel);
+        }
+        let of = |list: &[ddc_model::Circuit], id: i64| list.iter().find(|c| c.id == id).unwrap().spec.clone();
+        let kept = of(&now, hand.id);
+        assert_eq!((kept.name.as_str(), kept.breaker), ("Mine", mine.breaker), "{height}");
+        assert_ne!(kept.trace, of(&was, hand.id).trace, "{height}: the cable follows the storeys");
+        assert!(notes.iter().any(|n| n.0 == hand.id && n.1.contains("by hand")), "{height}: {notes:?}");
+        let d = &loaded.devices[0];
+        let given = now.iter().flat_map(|c| &c.spec.devices).find(|x| x.comp == d.comp && x.connector == d.connector);
+        assert_eq!(given.and_then(|x| x.load), Some(123.0), "{height}");
+        let recs = load_circuits(&ed);
+        assert_eq!(recs, now.iter().map(|c| c.id).collect::<BTreeSet<_>>(), "{height}: one record for every circuit");
+        was = now;
+    }
+}
+
+/// Devices decide which circuit goes on as which: cable and sizes take no part.
+#[test]
+fn revised_circuits_are_paired_by_panel_and_devices() {
+    use ddc_model::{CircuitDevice, CircuitKind, CircuitSpec};
+    let of = |panel: i64, number: u32, name: &str, comps: &[i64]| {
+        let devices = comps.iter().map(|c| CircuitDevice { comp: *c, connector: "Power".into(), load: None }).collect();
+        let mut s = CircuitSpec::new(panel, CircuitKind::Power, devices);
+        (s.number, s.name) = (number, name.into());
+        s
+    };
+    let pair = |old: &[CircuitSpec], new: &[CircuitSpec]| {
+        let old: Vec<(&CircuitSpec, bool)> = old.iter().map(|c| (c, false)).collect();
+        let new: Vec<(usize, &CircuitSpec)> = new.iter().enumerate().collect();
+        super::net::partners(&old, &new)
+    };
+    let old = [of(1, 1, "a", &[10, 11]), of(1, 2, "b", &[12, 13])];
+    // numbered and named anew, a device more and a device less: the devices decide
+    assert_eq!(pair(&old, &[of(1, 1, "a", &[12, 13, 14]), of(1, 2, "b", &[10])]), [Some(1), Some(0)]);
+    // two become one: the one with more of its devices goes on, the other has no partner
+    assert_eq!(pair(&old, &[of(1, 1, "c", &[10, 12, 13])]), [None, Some(0)]);
+    // equally shared: the lower old way
+    assert_eq!(pair(&old, &[of(1, 5, "c", &[11, 12])]), [Some(0), None]);
+    // devices built anew: the name is what is left
+    assert_eq!(pair(&old, &[of(1, 4, "b", &[22, 23])]), [None, Some(0)]);
+    // another panel or nothing in common is another circuit
+    assert_eq!(pair(&old, &[of(2, 1, "a", &[10, 11]), of(1, 1, "z", &[30])]), [None, None]);
+}
+
+fn load_circuits(ed: &Editor) -> BTreeSet<i64> {
+    let recs = load(&ed.model, "P1").unwrap().recs;
+    recs.values().filter(|r| r.table == "elec_circuit").map(|r| r.id).collect()
+}
+
 /// One item as the draft runs it; its steps.
 fn item(ed: &mut Editor, floors: u32, height: f64) -> Vec<ModelStep> {
     let input = json!({"typology": "house", "floors": floors, "services": true, "floor_height": height});

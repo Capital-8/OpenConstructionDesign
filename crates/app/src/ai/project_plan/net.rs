@@ -6,7 +6,7 @@
 
 use super::same::{self, One, P3};
 use super::*;
-use ddc_model::{MepBuild, RunSpec, SysRef};
+use ddc_model::{Circuit, CircuitSpec, MepBuild, RunSpec, SysRef};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
@@ -81,6 +81,8 @@ struct Part<'a> {
     over: &'a [Held],
     made: &'a [usize],
     circuits: &'a [usize],
+    /// Circuits written over: place in the plan, stored id.
+    wired: &'a [(usize, i64)],
     above: i64,
     /// The voids in walls and slabs go with this part.
     voids: bool,
@@ -183,7 +185,8 @@ impl Part<'_> {
             links: self.links.to_vec(),
             sleeves: if self.voids { self.build.sleeves.clone() } else { vec![] },
             holes: if self.voids { self.build.holes.clone() } else { vec![] },
-            circuits: self.circuits.iter().map(|&i| self.build.circuits[i].clone()).collect(),
+            standing_circuits: self.wired.iter().enumerate().map(|(k, w)| (k, w.1)).collect(),
+            circuits: self.wired.iter().map(|w| &w.0).chain(self.circuits).map(|&i| self.build.circuits[i].clone()).collect(),
             retype: self.build.retype.clone(),
             above: self.above,
             ..MepBuild::default()
@@ -232,6 +235,38 @@ fn retypes(cx: &CompileCx<'_>, sy: &Sync, build: &MepBuild, what: &str) -> Resul
         }
     }
     Ok(out)
+}
+
+/// The stored circuit each planned one goes on as, by the panel and the devices they serve: the
+/// same devices first, then the most shared, then the name; ties by the old way, each used once.
+/// Cables and sizes are results and take no part. One changed by hand may have another kind now.
+pub(super) fn partners(old: &[(&CircuitSpec, bool)], new: &[(usize, &CircuitSpec)]) -> Vec<Option<usize>> {
+    let devices = |c: &CircuitSpec| -> BTreeSet<(i64, String)> {
+        c.devices.iter().map(|d| (d.comp, d.connector.clone())).collect()
+    };
+    let planned: Vec<_> = new.iter().map(|n| devices(n.1)).collect();
+    let mut all = vec![];
+    for (i, (was, by_hand)) in old.iter().enumerate() {
+        let had = devices(was);
+        for (k, (_, now)) in new.iter().enumerate() {
+            let shared = had.intersection(&planned[k]).count();
+            let named = was.name == now.name;
+            if was.panel == now.panel && (*by_hand || was.kind == now.kind) && (shared > 0 || named) {
+                let score = (had == planned[k], shared, named, was.number == now.number);
+                all.push((std::cmp::Reverse(score), was.number, i, k));
+            }
+        }
+    }
+    all.sort_unstable();
+    let mut out: Vec<Option<usize>> = vec![None; old.len()];
+    let mut taken = vec![false; new.len()];
+    for (_, _, i, k) in all {
+        if out[i].is_none() && !taken[k] {
+            out[i] = Some(new[k].0);
+            taken[k] = true;
+        }
+    }
+    out
 }
 
 pub(super) fn sync(
@@ -285,14 +320,57 @@ pub(super) fn sync(
         }
     }
     let mut free_circs = vec![true; circ_intents.len()];
+    // stored circuits the plan changed: by row, whether a person changed the row since Apply
+    let mut ways: Vec<(u32, Rec, bool)> = vec![];
     for (rel, r) in stored(&*sy, &circuits) {
-        let same = row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
-        match (0..circ_intents.len()).find(|&i| same && free_circs[i] && circ_intents[i] == r.intent) {
+        let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else { continue };
+        match (0..circ_intents.len()).find(|&i| free_circs[i] && circ_intents[i] == r.intent) {
             Some(i) => {
                 free_circs[i] = false;
                 sy.recs.insert(rel, r);
             }
-            None => gone.push((rel, r)),
+            None => {
+                let by_hand = now != r.row;
+                ways.push((rel, r, by_hand));
+            }
+        }
+    }
+    // a revised circuit is written over and keeps its id, way and all that hangs on it: the plan
+    // gives its devices and cable, and its values too unless a person changed them
+    let mut wired: Vec<(usize, u32, Rec, bool)> = vec![];
+    if !circuits.is_empty() {
+        let all: HashMap<i64, Circuit> = cx.ed.model.circuits(None)?.into_iter().map(|c| (c.id, c)).collect();
+        ways.retain(|w| all.contains_key(&w.1.id));
+        let old: Vec<(&CircuitSpec, bool)> = ways.iter().map(|w| (&all[&w.1.id].spec, w.2)).collect();
+        let new: Vec<(usize, &CircuitSpec)> =
+            (0..free_circs.len()).filter(|&i| free_circs[i]).map(|i| (i, &build.circuits[i].1)).collect();
+        let of = partners(&old, &new);
+        for ((rel, r, by_hand), i) in ways.into_iter().zip(of) {
+            let Some(i) = i else {
+                gone.push((rel, r));
+                continue;
+            };
+            free_circs[i] = false;
+            let was = &all[&r.id].spec;
+            let plan = &mut build.circuits[i].1;
+            if by_hand {
+                let (devices, trace) = (std::mem::take(&mut plan.devices), std::mem::take(&mut plan.trace));
+                *plan = CircuitSpec { devices, trace, ..was.clone() };
+                skip(cx, &r.table, r.id, "changed by hand after Apply: its values are kept, its cable and devices follow the revision");
+            }
+            plan.number = was.number;
+            // the row a person changed keeps the old hash: it is theirs for the next revision too
+            wired.push((i, rel, Rec { intent: circ_intents[i], ..r }, by_hand));
+        }
+        // a load a person gave a device stays with the device, whatever circuit it is on now
+        let mut loads: HashMap<(i64, &str), f64> = HashMap::new();
+        for d in all.values().flat_map(|c| &c.spec.devices) {
+            if let Some(l) = d.load {
+                loads.insert((d.comp, d.connector.as_str()), l);
+            }
+        }
+        for d in build.circuits.iter_mut().flat_map(|c| &mut c.1.devices).filter(|d| d.load.is_none()) {
+            d.load = loads.get(&(d.comp, d.connector.as_str())).copied();
         }
     }
     let open: Vec<usize> = (0..free.len()).filter(|&j| free[j]).collect();
@@ -416,7 +494,27 @@ pub(super) fn sync(
             Some(_) => drop_named(cx, out, &r)?,
         }
     }
-    if open.is_empty() && circs.is_empty() {
+    if !circs.is_empty() {
+        // a new circuit takes the planned way, or the first free one when a kept circuit holds it
+        let mut taken: HashSet<(i64, u32)> =
+            cx.ed.model.circuits(None)?.into_iter().map(|c| (c.spec.panel, c.spec.number)).collect();
+        let mut late = vec![];
+        for &i in &circs {
+            let c = &build.circuits[i].1;
+            if !taken.insert((c.panel, c.number)) {
+                late.push(i);
+            }
+        }
+        for i in late {
+            let panel = build.circuits[i].1.panel;
+            let mut n = 1;
+            while !taken.insert((panel, n)) {
+                n += 1;
+            }
+            build.circuits[i].1.number = n;
+        }
+    }
+    if open.is_empty() && circs.is_empty() && wired.is_empty() {
         return Ok(());
     }
     let mut links = build.links.clone();
@@ -426,7 +524,8 @@ pub(super) fn sync(
             sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
         links.retain(|l| !stood.contains(&l.0));
     }
-    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above, voids: true, retried: false };
+    let rewired: Vec<(usize, i64)> = wired.iter().map(|w| (w.0, w.2.id)).collect();
+    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, wired: &rewired, above, voids: true, retried: false };
     let mut res = part.write(cx, out);
     let mut refused: Vec<(Held, String)> = vec![];
     if res.is_err() && !over.is_empty() {
@@ -435,7 +534,7 @@ pub(super) fn sync(
         let mut todo = vec![std::mem::take(&mut over)];
         while let Some(mut some) = todo.pop() {
             ddc_geom::cancel::check().map_err(|_| ddc_model::Error::Cancelled)?;
-            let part = Part { build: &build, links: &[], over: &some, made: &[], circuits: &[], above, voids: false, retried: false };
+            let part = Part { build: &build, links: &[], over: &some, made: &[], circuits: &[], wired: &[], above, voids: false, retried: false };
             match part.write(cx, out) {
                 Ok(ids) => {
                     systems.extend(ids);
@@ -449,7 +548,7 @@ pub(super) fn sync(
                 }
             }
         }
-        let part = Part { build: &build, links: &links, over: &[], made: &made, circuits: &circs, above, voids: true, retried: true };
+        let part = Part { build: &build, links: &links, over: &[], made: &made, circuits: &circs, wired: &rewired, above, voids: true, retried: true };
         res = part.write(cx, out).map(|mut ids| {
             ids.extend(systems);
             ids
@@ -469,6 +568,13 @@ pub(super) fn sync(
         cx.declared.insert((r.table.clone(), r.id));
         sy.recs.insert(rel, r);
         sy.fresh.insert(rel);
+    }
+    for (_, rel, r, by_hand) in wired {
+        cx.declared.insert((r.table.clone(), r.id));
+        sy.recs.insert(rel, r);
+        if !by_hand {
+            sy.fresh.insert(rel);
+        }
     }
     for (_, rel, r) in pinned {
         skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
