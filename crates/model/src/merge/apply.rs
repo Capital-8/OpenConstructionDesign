@@ -147,6 +147,14 @@ pub(crate) fn drop_row(
     }
     snaps.save(db, &t.name, "id", id)?;
     db.execute(&format!("DELETE FROM {tq} WHERE id=?1"), [id])?;
+    if table == "pparam" {
+        // in front: of several notes the first one is taken back last
+        let key = Value::Text(crate::params::TOP_KEY.into());
+        match crate::params::note_deleted(db, id)? {
+            Some(was) => snaps.push_front("UPDATE meta SET value=?2 WHERE key=?1", vec![key, was]),
+            None => snaps.push_front("DELETE FROM meta WHERE key=?1", vec![key]),
+        }
+    }
     Ok(n)
 }
 

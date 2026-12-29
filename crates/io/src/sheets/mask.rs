@@ -221,7 +221,7 @@ mod tests {
 
     #[test]
     fn a_text_goes_when_the_mask_reaches_its_box() {
-        let text = |x: f64, y: f64, rot: f64| Mark::Text { pos: [x, y], h: 1.0, rot, s: "Entrance hall".into(), layer: NOTES };
+        let text = |x: f64, y: f64, rot: f64| Mark::Text { pos: [x, y], h: 1.0, rot, s: "Entrance hall".into(), rgb: None, layer: NOTES };
         let shown = |t: Mark| cut(&[(None, t), mask(None)]).iter().any(|(_, m)| matches!(m, Mark::Text { .. }));
         let w = super::super::text_w("Entrance hall", 1.0);
         assert!(w > 3.0, "{w}");

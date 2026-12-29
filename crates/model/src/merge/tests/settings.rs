@@ -181,3 +181,15 @@ fn colours_of_a_merged_schedule_are_noted_for_a_save_by_an_older_release() {
     mine.sql().execute("UPDATE meta SET value=?2 WHERE key=?1", rusqlite::params![crate::SCHEDULE_DEFS_KEY, bare]).unwrap();
     assert_eq!(list(&mine)[0]["format"], t["format"]);
 }
+
+#[test]
+fn the_number_of_a_param_deleted_by_the_other_side_is_not_given_again() {
+    let d = Dir::new();
+    let mut gone = 0;
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| gone = param(m, "Gone"));
+    theirs.delete_param(gone).unwrap();
+    drop(theirs);
+    merge(&mut mine, &d);
+    assert!(mine.params().unwrap().is_empty(), "the deletion arrived");
+    assert!(param(&mut mine, "New") > gone);
+}

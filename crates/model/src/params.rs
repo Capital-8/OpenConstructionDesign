@@ -488,12 +488,11 @@ fn guid_free(db: &Connection, g: &str, except: Option<i64>) -> Result<(), Error>
     }
 }
 
-/// Inserts a definition (shared by `add_param` and the XLSX batch); the inverse command goes to `inv`.
 /// `meta` key of the highest number a deleted parameter had.
-const TOP_KEY: &str = "pparam_top";
+pub(crate) const TOP_KEY: &str = "pparam_top";
 
 /// A number no parameter has or had: schedules and tags keep naming a deleted one by its number.
-pub(crate) fn free_id(db: &Connection) -> Result<i64, Error> {
+pub fn free_id(db: &Connection) -> Result<i64, Error> {
     let top: i64 = db.query_row(
         "SELECT max((SELECT COALESCE(max(id),0) FROM pparam), \
          COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?1),0))",
@@ -509,6 +508,16 @@ pub(crate) fn free_id(db: &Connection) -> Result<i64, Error> {
     Ok(named.fold(top, i64::max) + 1)
 }
 
+/// Notes that parameter `id` is deleted; returns the row as it was, for the inverse command.
+pub(crate) fn note_deleted(db: &Connection, id: i64) -> Result<Option<Value>, Error> {
+    let was: Option<Value> =
+        db.query_row("SELECT value FROM meta WHERE key=?1", [TOP_KEY], |r| r.get(0)).optional()?;
+    let top = was.as_ref().and_then(|v| if let Value::Integer(n) = v { Some(*n) } else { None }).unwrap_or(0);
+    db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![TOP_KEY, top.max(id)])?;
+    Ok(was)
+}
+
+/// Inserts a definition (shared by `add_param` and the XLSX batch); the inverse command goes to `inv`.
 pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i64, Inv), Error> {
     check_spec(s)?;
     let name = s.name.trim();
@@ -898,11 +907,7 @@ impl Model {
             db.execute("DELETE FROM pparam_val WHERE param=?1", [id])?;
             db.execute("DELETE FROM pparam_cat WHERE param=?1", [id])?;
             db.execute("DELETE FROM pparam WHERE id=?1", [id])?;
-            let was: Option<Value> =
-                db.query_row("SELECT value FROM meta WHERE key=?1", [TOP_KEY], |r| r.get(0)).optional()?;
-            let top = was.as_ref().and_then(|v| if let Value::Integer(n) = v { Some(*n) } else { None }).unwrap_or(0);
-            db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![TOP_KEY, top.max(id)])?;
-            let inv = inv.meta(TOP_KEY, was);
+            let inv = inv.meta(TOP_KEY, note_deleted(db, id)?);
             ext::after_delete(db, &name)?;
             let inv = inv.then(crate::groups::drop_locks(db, &name)?);
             Ok(((), id, inv))
