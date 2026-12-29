@@ -169,3 +169,25 @@ fn the_ratings_of_a_type_go_with_it_into_another_project() {
     own.add_wall_type("Fire wall", &[spec("brick", 0.24)]).unwrap();
     assert_eq!(paste(&mut own), TypeFacts::default());
 }
+
+#[test]
+fn chosen_functions_of_a_floor_outlive_a_new_name_of_the_material() {
+    let mut m = Model::open(":memory:").unwrap();
+    let id = m.add_slab_type("Floor", &[spec("Stuff A", 0.05), spec("Stuff B", 0.2)]).unwrap();
+    let guess = m.slab_type_layers_full(id).unwrap()[0].function;
+    let other = [LayerFn::Insulation, LayerFn::Structure].into_iter().find(|f| *f != guess).unwrap();
+    let layers = [TypeLayer::new("Stuff A", 0.05, other), TypeLayer::new("Stuff B", 0.2, LayerFn::Structure)];
+    m.edit_slab_type(id, "Floor", &layers).unwrap();
+    let first = |m: &Model| {
+        let l = m.slab_type_layers_full(id).unwrap().remove(0);
+        (l.material, l.function, l.guessed)
+    };
+    with_lambda(&mut m, "Stuff A", 0.1);
+    let named = MaterialSpec { name: "Stuff C".into(), ..m.material("Stuff A").unwrap().spec };
+    m.set_material("Stuff A", &named).unwrap();
+    assert_eq!(first(&m), ("Stuff C".to_string(), other, false));
+    m.undo().unwrap();
+    assert_eq!(first(&m), ("Stuff A".to_string(), other, false));
+    m.replace_material("Stuff A", "Stuff B").unwrap();
+    assert_eq!(first(&m), ("Stuff B".to_string(), other, false));
+}

@@ -408,6 +408,20 @@ fn repoint(db: &Connection, from: &str, to: &str) -> Result<Inv, Error> {
         inv = inv.restore_where(db, t, cond, &[Value::Text(from.to_string())])?;
         db.execute(&format!("UPDATE {t} SET {set}=?2 WHERE {cond}"), [from, to])?;
     }
+    // the functions of floor layers are stored beside the names of their materials
+    let key = [Value::Text(crate::type_facts::SLAB_FNS.to_string())];
+    let rows: Vec<(i64, String)> = db
+        .prepare("SELECT ref, value FROM prop WHERE kind='slab_type' AND key=?1 AND typeof(value)='text'")?
+        .query_map([crate::type_facts::SLAB_FNS], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, text) in rows {
+        let Some(new) = crate::type_facts::functions_renamed(&text, from, to) else { continue };
+        inv = inv.restore_where(db, "prop", &format!("kind='slab_type' AND ref={id} AND key=?1"), &key)?;
+        db.execute(
+            "UPDATE prop SET value=?3 WHERE kind='slab_type' AND ref=?1 AND key=?2",
+            params![id, crate::type_facts::SLAB_FNS, new],
+        )?;
+    }
     Ok(inv)
 }
 
