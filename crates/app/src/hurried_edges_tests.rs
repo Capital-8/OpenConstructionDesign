@@ -324,13 +324,12 @@ fn feet_and_inches_reach_a_dragged_end_in_the_mark_of_the_language() {
 #[test]
 fn a_decimal_comma_counts_while_an_end_is_dragged() {
     let (mut r, low, _, _) = scene();
+    r.a.set_lang(ddc_ui::i18n::Lang::De);
+    r.settle(2);
     r.select(&[low]);
     r.hold((-3.0, -2.0), (-2.5, -2.0));
     r.write("5500,5");
-    let old = crate::units::ui_decimal_mark();
-    crate::units::set_ui_decimal_mark(DecimalMark::Comma);
     r.key(Key::Enter);
-    crate::units::set_ui_decimal_mark(old);
     let (a, b) = r.ends(low);
     assert!(((b - a).len() - 5.5005).abs() < 1e-9, "{} {:?}", (b - a).len(), r.a.ed.status);
 }
@@ -343,6 +342,11 @@ fn mod_clicks(r: &mut Rig, cmd: &str, ids: &[i64], at: &[(f64, f64)]) {
         r.tap(*x, *y);
     }
     r.escape(5);
+}
+
+fn short_wall(r: &mut Rig) {
+    crate::modify_tools::tests::walls(&mut r.a.ed, &[((2.0, 1.0), (2.0, 1.8))]);
+    r.settle(2);
 }
 
 /// One edit of each tool on the scene.
@@ -377,11 +381,8 @@ fn edit(r: &mut Rig, what: &str, low: i64, right: i64) {
         "mod.scale" => mod_clicks(r, what, &[right], &[(0.0, 0.0), (1.0, 0.0), (1.5, 0.0)]),
         "mod.offset" => mod_clicks(r, what, &[], &[(-2.0, -1.95)]),
         "mod.split" => mod_clicks(r, what, &[], &[(-1.0, -2.0)]),
-        "mod.align" => {
-            crate::modify_tools::tests::walls(&mut r.a.ed, &[((2.0, 1.0), (2.0, 1.8))]);
-            r.settle(2);
-            mod_clicks(r, what, &[], &[(2.0, 1.5), (3.0, 0.5)]);
-        }
+        // `short_wall` stands beside the right one
+        "mod.align" => mod_clicks(r, what, &[], &[(2.0, 1.5), (3.0, 0.5)]),
         "mod.delete" => {
             r.select(&[low]);
             r.point(0.0, 0.0);
@@ -406,7 +407,7 @@ fn edit(r: &mut Rig, what: &str, low: i64, right: i64) {
             r.select(&[low]);
             assert!(r.a.run(what));
         }
-        "ann.dim" => mod_clicks(r, what, &[], &[(-2.9, -2.0), (2.5, -2.0), (0.0, -3.0)]),
+        "ann.dim" => mod_clicks(r, what, &[], &[(-2.9, -2.0), (2.5, -2.0), (0.0, -1.0)]),
         _ => unreachable!(),
     }
     r.settle(1);
@@ -418,6 +419,9 @@ fn undo_and_redo_of_each_edit_give_every_value_back() {
     let mut bad = vec![];
     for what in EDITS {
         let (mut r, low, right, _) = scene();
+        if what == "mod.align" {
+            short_wall(&mut r);
+        }
         let (first, undo) = (rows(&r.a.ed.model), r.a.ed.undo_len());
         edit(&mut r, what, low, right);
         let steps = r.a.ed.undo_len() - undo;
