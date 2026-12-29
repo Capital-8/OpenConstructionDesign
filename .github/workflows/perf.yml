@@ -113,12 +113,13 @@ jobs:
         if: ${{ inputs.open_time }}
         run: |
           set -uo pipefail
-          for x in "old 05596b3a14afa1454d1836f97d7fbf04897e7464" "new 4ca6d0021"; do
+          for x in "old 05596b3a14afa1454d1836f97d7fbf04897e7464" "new ${{ inputs.ab_ref || '4ca6d0021' }}"; do
             set -- $x
             sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$2" -q .sha) || exit 1
             git fetch -q --depth 1 origin "$sha" && git worktree add -q --detach "$RUNNER_TEMP/$1" "$sha" || exit 1
             (cd "$RUNNER_TEMP/$1" && CARGO_TARGET_DIR="$RUNNER_TEMP/target-$1" cargo test -q --locked -p ddc-io --lib --no-run) || exit 1
           done
+          echo "OPEN-AB CPU:$(lscpu | sed -n 's/^Model name://p' | tr -s ' ')"
           for turn in "1 old new" "2 new old" "3 old new"; do
             set -- $turn
             for side in $2 $3; do
