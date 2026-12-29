@@ -108,7 +108,17 @@ fn tab_walks_the_windows_for_sheets_layers_tags_and_the_share_picture() {
         || share_picture(Lang::En),
         || crate::with_test_locale(Lang::Ar, || dwg_layers(Lang::Ar)),
         || crate::with_test_locale(Lang::Ar, tag_types_ar),
+        || crate::with_test_locale(Lang::En, sheets_for_levels),
     ]);
+}
+
+fn sheets_for_levels() {
+    let mut a = app_neutral(Lang::En);
+    crate::sheet_view::add_level_sheets(&mut a.ed, false, None).unwrap();
+    a.ed.try_add_level("Upper", 3.0).unwrap();
+    assert!(a.run("view.sheets_for_levels"));
+    probe("sheet_levels", |ctx| crate::sheet_view::windows(ctx, &mut a));
+    crate::sheet_view::with(|s| *s = Default::default());
 }
 
 fn tag_types_ar() {
@@ -122,6 +132,11 @@ fn tag_types_ar() {
 #[test]
 fn tab_walks_the_start_page_and_the_update_window() {
     walked(&[|| start_screen_at_desktop_widths(Lang::En), || update_news(Lang::En)]);
+}
+
+#[test]
+fn tab_walks_the_loading_window_and_the_question_before_it() {
+    walked(&[|| qa_load_window(Lang::En), || qa_open_card(Lang::En)]);
 }
 
 #[test]
