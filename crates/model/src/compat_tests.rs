@@ -175,21 +175,26 @@ fn a_2_1_4_project_keeps_what_was_set_in_a_field_without_room() {
     };
     let m = Model::open(old.to_str().unwrap()).unwrap();
     let first = check(&m);
-    // By hand: section times the length of its middle line from the face at y = 0.2. The middle line lies
-    // on the beam line; 15 cm under it, square to the slope of 1 in 4; 10 cm beside it. 2.1.4 had the same
-    // for the first and 0.2331035, 0.2261436 for the others: this release changes them.
-    let sin60 = 60f64.to_radians().sin();
-    let len = 17f64.sqrt();
-    let (up, along) = (1.0 / len, 4.0 / len);
-    near("level beam", first[0], 0.06 * (4.0 - 0.2 / sin60));
-    near("sloping beam", first[1], 0.06 * (len - (0.2 - 0.15 * up * sin60) / (along * sin60)));
-    near("beam set off", first[2], 0.06 * (4.0 - (0.2 - 0.1 * 0.5) / sin60));
+    // stored figures of an earlier version stay as they are until they are recomputed
+    for (v, was) in first.iter().zip([0.2261435935, 0.2331034807, 0.2261435935]) {
+        near("beam as 2.1.4 had it", *v, was);
+    }
     let saved = d.join("saved.ddc");
     m.snapshot_to(&saved).unwrap();
     drop(m);
     assert_eq!(missing_rows(&before, &saved), Vec::<String>::new());
     let mut m = Model::open(saved.to_str().unwrap()).unwrap();
     assert_eq!(check(&m), first);
+    m.recalculate().unwrap();
+    let now = check(&m);
+    // By hand: section times the length of its middle line from the face at y = 0.2. The middle line lies
+    // on the beam line; 15 cm under it, square to the slope of 1 in 4; 10 cm beside it.
+    let sin60 = 60f64.to_radians().sin();
+    let len = 17f64.sqrt();
+    let (up, along) = (1.0 / len, 4.0 / len);
+    near("level beam", now[0], 0.06 * (4.0 - 0.2 / sin60));
+    near("sloping beam", now[1], 0.06 * (len - (0.2 - 0.15 * up * sin60) / (along * sin60)));
+    near("beam set off", now[2], 0.06 * (4.0 - (0.2 - 0.1 * 0.5) / sin60));
     // what the warning promises: a wider field brings all of it back
     for (id, hand_segments) in [(m.curtain_walls().unwrap()[0], 3), (m.curtain_walls().unwrap()[1], 1)] {
         let mut s = m.curtain_wall(id).unwrap();
