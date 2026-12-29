@@ -472,6 +472,18 @@ fn the_default_depth_of_a_truss_follows_its_longest_span() {
     }
 }
 
+/// The lower truss that comes with piers holds, sized by the program.
+#[test]
+fn a_truss_of_the_default_depth_is_sized_and_holds() {
+    for piers in 0..=2 {
+        let r = ok(&format!(
+            "local g, info = bridge{{kind = 'truss', span = 60, bays = 12, piers = {piers}, width = 4, deck_z = 7}}\n{PROBE}{PARTS}{SAID}"
+        ));
+        assert!(num(&r, "ok") == 1.0 && num(&r, "strength") == 1.0, "{piers} piers: {:?}", r.log);
+        assert!(num(&r, "util") <= 0.95 + 1e-9 && num(&r, "defl") <= num(&r, "limit"), "{piers} piers: {:?}", r.log);
+    }
+}
+
 /// Spans of 20 and 30 m: the long one governs, against 30 m / 400 and not against the mean.
 #[test]
 fn unequal_spans_are_held_against_their_own_length() {
