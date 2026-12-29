@@ -1259,3 +1259,25 @@ fn a_room_name_of_a_plan_stands_off_a_duct_along_the_room() {
     let y = mc[1] + (at[1] - sc[1]) * k;
     assert!(!(1.9..=2.1).contains(&y), "{y}");
 }
+
+#[test]
+fn a_room_name_of_a_plan_that_starts_near_a_wall_stands_clear_of_it() {
+    let (mut v, _) = plan_model();
+    for p in &mut v.prims {
+        if let ViewPrim::RoomTag { pos, .. } = p {
+            *pos = (0.3, 2.0);
+        }
+    }
+    let s = plan_at(&v, 50.0);
+    let at = s
+        .marks
+        .iter()
+        .find_map(|(_, m)| match m {
+            Mark::Text { pos, s, .. } if s == "101" => Some(*pos),
+            _ => None,
+        })
+        .unwrap();
+    let (sc, mc, k) = s.transforms[0];
+    let x = mc[0] + (at[0] - sc[0]) * k;
+    assert!(x > 0.3, "{x}");
+}
