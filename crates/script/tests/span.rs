@@ -445,7 +445,7 @@ fn piers_and_footings_agree_with_a_second_calculation() {
         let least = if kind == "truss" { 0.97 } else { coef * 0.95 };
         assert!(n_most >= least * q * run && n_most <= coef * 1.05 * q * run, "{kind} {piers}: {n_most} kN, q l = {:.0}", q * run);
         assert!(h_most >= 0.9 * wind * run && h_most <= 1.35 * wind * run, "{kind} {piers}: {h_most} kN, w l = {:.0}", wind * run);
-        assert!((n_most / n0 - 1.0).abs() < 0.15 && (h_most / h0 - 1.0).abs() < 0.3, "{kind} {piers}: {n_most}, {h_most} against {n0}, {h0}");
+        assert!((n_most / n0 - 1.0).abs() < 0.15 && (h_most / h0 - 1.0).abs() < 0.3, "{kind} {piers}: {n_most}, {h_most} against {n0}, {h0}; steel {} t, {:#?}", num(&r, "mass"), r.log);
     }
 }
 
