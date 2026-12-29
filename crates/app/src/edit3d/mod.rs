@@ -736,14 +736,16 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
     let rect = ui.available_rect_before_wrap();
     e.frame(ui, view, scene, ed, rect);
     e.sync_scope(ed);
+    // the handles of the selection give way to a tool that takes points
+    let free = e.tool == Tool::Select && !plan_route::live(ed);
     let one = match e.sel.as_slice() {
-        [t] if t.cat == Cat::Comp && e.tool == Tool::Select => Some(t.id),
+        [t] if t.cat == Cat::Comp && free => Some(t.id),
         _ => None,
     };
     // the arrows measure the drawn shape: not while the part is shown moved
     let one = one.filter(|_| !ed.joint_view.changed());
     comp_dims::show(ui, &mut e.comp_dims, view, ed, one, rect);
-    joint_view::show(ui, view, scene, ed, rect, e.tool == Tool::Select);
+    joint_view::show(ui, view, scene, ed, rect, free);
     view.e3 = e;
     // map data shown in 3D names its sources there too, as its licence asks
     let v = ui.visuals();
@@ -1337,9 +1339,16 @@ impl Edit3d {
         ports::show(&painter, view, ed, &cam, self.tool, bodies, pointer, self.drag.is_some(), self.ru);
 
         // ---- grips ----
+        // a running plan tool or modify session takes its points on the handles of the selection
+        // too: a grip pressed there would end the session
+        let handles = self.tool == Tool::Select && !plan_route::live(ed);
+        if !handles && self.tool == Tool::Select {
+            self.drop_dim();
+        }
         // a press on a dimension arrow is not a press on the model
-        let mut over_handle = pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p) || ed.joint_view.over_body(p) && hits.is_empty());
-        let gs = if self.tool == Tool::Select {
+        let mut over_handle = !plan_route::live(ed)
+            && pointer.is_some_and(|p| self.comp_dims.dims.over(p) || ed.joint_view.over(p) || ed.joint_view.over_body(p) && hits.is_empty());
+        let gs = if handles {
             self.grips(ed)
         } else {
             vec![]
@@ -1479,7 +1488,7 @@ impl Edit3d {
         } else {
             gizmo::RINGS_Z
         };
-        if let (true, Some(o), Tool::Select) = (self.gizmo, origin, self.tool) {
+        if let (true, Some(o), true) = (self.gizmo, origin, handles) {
             // a drag by the body is not a drag of the widget
             let held = match &self.drag {
                 Some(Drag3::Gizmo { d, .. }) if self.body.is_none() => Some(*d),
