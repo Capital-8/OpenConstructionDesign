@@ -42,7 +42,8 @@ fn settle(a: &mut EditorApp, ctx: &egui::Context) -> Vec<egui::epaint::ClippedSh
 fn texts(shapes: &[egui::epaint::ClippedShape], label: &str) -> Vec<egui::Pos2> {
     fn find(s: &egui::Shape, label: &str, out: &mut Vec<egui::Pos2>) {
         match s {
-            egui::Shape::Text(t) if t.galley.text() == label => out.push(t.pos + t.galley.rect.center().to_vec2()),
+            // the ink, not the galley: a label of a wrapping row starts with its leading space
+            egui::Shape::Text(t) if t.galley.text() == label => out.push(s.visual_bounding_rect().center()),
             egui::Shape::Vec(v) => v.iter().for_each(|s| find(s, label, out)),
             _ => {}
         }
@@ -135,10 +136,25 @@ fn the_bar_and_the_start_window_each_have_the_button() {
         let shapes = settle(&mut a, &ctx);
         let word = a.sh.cat.t("feedback.button");
         let at = *texts(&shapes, &word).last().unwrap_or_else(|| panic!("no button, start: {start}"));
-        assert!(!is_open());
+        let title = a.sh.cat.t("feedback.title");
+        assert!(texts(&shapes, &title).is_empty());
         click_at(&mut a, &ctx, at);
-        assert!(is_open(), "start: {start}");
+        assert!(!texts(&settle(&mut a, &ctx), &title).is_empty(), "drawn, start: {start}");
+        let esc = egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        pass(&mut a, &ctx, vec![esc]);
+        assert!(texts(&settle(&mut a, &ctx), &title).is_empty(), "Esc closes it, start: {start}");
+        assert_eq!(a.chrome.start.open, start, "Esc did not leave the start window");
     }
+}
+
+#[test]
+fn the_report_window_shows_over_the_start_window() {
+    let (mut a, ctx) = app();
+    a.open_start();
+    a.run(super::super::report_win::COMMAND);
+    let title = a.sh.cat.t("report.title");
+    let drawn = (0..200).any(|_| !texts(&pass(&mut a, &ctx, vec![]).1, &title).is_empty());
+    assert!(drawn && a.chrome.start.open);
 }
 
 #[test]
@@ -159,8 +175,10 @@ fn a_copied_report_is_offered_both_forms() {
             let word = a.sh.cat.t(key);
             (0..200).find_map(|_| texts(&pass(a, &ctx, vec![]).1, &word).first().copied())
         };
-        let copy = find(&mut a, "report.copy").expect("the report window");
+        find(&mut a, "report.title").expect("the report window");
         super::super::report_win::fill("the wall is gone");
+        settle(&mut a, &ctx);
+        let copy = find(&mut a, "report.copy").expect("the copy button");
         let offer = a.sh.cat.t("feedback.open_form");
         assert!(texts(&settle(&mut a, &ctx), &offer).is_empty(), "no form before the text is copied");
         assert!(click_at(&mut a, &ctx, copy).is_empty());

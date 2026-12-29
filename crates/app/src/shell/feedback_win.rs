@@ -94,7 +94,6 @@ pub fn register(app: &mut EditorApp) {
     });
 }
 
-#[cfg(test)]
 pub(crate) fn is_open() -> bool {
     ST.with(|s| s.borrow().open)
 }
