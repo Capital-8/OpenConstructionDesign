@@ -638,10 +638,14 @@ fn paste_aligned(a: &mut EditorApp) {
         a.ed.status = Some(t("clip.clip_empty"));
         return;
     };
+    // the lowest level copied lands on the floor in view; from another project all keep their levels
+    let here = level_rows(&a.ed.model);
+    let ours = c.levels.iter().all(|l| here.iter().any(|h| h.0 == l.0 && h.1 == l.1));
+    let elsewhere = c.base_level.is_some_and(|b| b != a.ed.level);
     let o = PasteOpts {
         dx: 0.0,
         dy: 0.0,
-        level: PlaceLevel::Same,
+        level: if ours && elsewhere { PlaceLevel::Base(a.ed.level) } else { PlaceLevel::Same },
     };
     commit(&mut a.ed, c, Some(o), vec![]);
 }
@@ -1084,17 +1088,17 @@ fn aim(ed: &Editor, p: V2) {
             let r = ed.tool.radius;
             let list = |q: V2| crate::snap_refine::gate(ed.snap_list(q, None, r, None), q, ed.tool.no_snap);
             let own = list(p).first().copied();
-            let mut ends: Vec<V2> = c.ghost.iter().flat_map(|g| [v2(g[0], g[1]), v2(g[2], g[3])]).collect();
-            if ends.len() > SNAP_ENDS {
-                // the outermost ones: they meet what stands around
-                ends.select_nth_unstable_by(SNAP_ENDS, |a, b| (*b - center).len().total_cmp(&(*a - center).len()));
-                ends.truncate(SNAP_ENDS);
-            }
             let binds = |s: &crate::snap::Snap| {
                 use crate::snap::SnapKind::{Center, Endpoint, Intersection, Midpoint, Quadrant};
                 matches!(s.kind, Endpoint | Midpoint | Intersection | Center | Quadrant)
             };
             let held = own.filter(binds).map(|s| (s.p, s)).or_else(|| {
+                let mut ends: Vec<V2> = c.ghost.iter().flat_map(|g| [v2(g[0], g[1]), v2(g[2], g[3])]).collect();
+                if ends.len() > SNAP_ENDS {
+                    // the outermost ones: they meet what stands around
+                    ends.select_nth_unstable_by(SNAP_ENDS, |a, b| (*b - center).len().total_cmp(&(*a - center).len()));
+                    ends.truncate(SNAP_ENDS);
+                }
                 ends.iter().filter_map(|&e| {
                     let q = p + (e - center);
                     let s = list(q).first().copied().filter(binds)?;
@@ -1214,7 +1218,7 @@ pub fn paint(p: &egui::Painter, t: &crate::ui_kit::Tokens, to_s: &dyn Fn(V2) -> 
     }
     if !input.is_empty() {
         let font = egui::FontId::proportional(ddc_ui::theme::type_size::LABEL);
-        crate::modify_tools::chip(p, to_s(cur) + egui::vec2(16.0, 16.0), &input, t, font);
+        crate::modify_tools::text_chip(p, to_s(cur) + egui::vec2(16.0, 16.0), &input, t, font);
     }
 }
 
