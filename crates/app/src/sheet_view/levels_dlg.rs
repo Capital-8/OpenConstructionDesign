@@ -99,7 +99,7 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut
             });
             ui.add_space(space::SM);
             ui.horizontal(|ui| {
-                ui.label(tr(ru, "shv.scale"));
+                let name = ui.label(tr(ru, "shv.scale"));
                 let vals = scale_choices(0.0, true);
                 let fit = d.picked().map(|r| r.fit).fold(0.0, f64::max);
                 let label = |s: f64| match s > 0.0 || fit <= 0.0 {

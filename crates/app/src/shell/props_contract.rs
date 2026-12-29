@@ -276,6 +276,9 @@ fn column_violations(d: &Drawn) -> Vec<String> {
     let rows = row_widgets(d);
     if rows.is_empty() {
         bad.push("no value widget was found next to a key".to_string());
+        let keys: Vec<_> = d.keys.iter().map(|k| (&k.0, k.1.min, k.1.max)).collect();
+        let widgets: Vec<_> = d.widgets.iter().map(|w| (w.0, &w.1, w.2.min, w.2.max)).collect();
+        bad.push(format!("panel {:?}; keys {keys:?}; probes {:?}; widgets {widgets:?}", d.panel, d.probes));
     }
     if let Some((_, first)) = rows.first() {
         for (k, r) in &rows {
