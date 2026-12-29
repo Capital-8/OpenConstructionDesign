@@ -192,8 +192,9 @@ fn write(db: &Connection, s: &StairSpec, id: Option<i64>) -> Result<i64, Error> 
     let (spr, spc, spt) = spiral.map_or((None, None, None), |(a, b, c)| (Some(a), Some(b), Some(c)));
     db.execute(
         "INSERT OR REPLACE INTO stair(id,level,top_level,base_offset,top_offset,kind,turn,x,y,angle,width,\
-         max_riser,tread,first,gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn,spiral_post) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)",
+         max_riser,tread,first,gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn,spiral_post,etype) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,\
+         (SELECT etype FROM stair WHERE id=?1))",
         params![
             id,
             s.level,
@@ -339,8 +340,8 @@ fn write_railing_as(db: &Connection, s: &RailingSpec, row: Option<i64>) -> Resul
     };
     db.execute(
         // over the old row: a delete would take the element's properties and phase with it
-        "INSERT OR REPLACE INTO railing(id,level,stair,side,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material) \
-         VALUES (?12,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+        "INSERT OR REPLACE INTO railing(id,level,stair,side,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material,etype) \
+         VALUES (?12,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,(SELECT etype FROM railing WHERE id=?12))",
         params![
             level,
             stair,
