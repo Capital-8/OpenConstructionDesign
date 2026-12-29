@@ -21,5 +21,6 @@
  "schv.show_tip": "Valitse merkittyjen rivien elementit ja zoomaa niihin; rivin kaksoisnapsautus tekee saman",
  "schv.show_none": "Merkitse ensin rivejä, joilla on elementtejä",
  "schv.shown": "Luettelo: {name}",
- "schv.shown_tip": "Välilehti näyttää tallennetun luettelon"
+ "schv.shown_tip": "Välilehti näyttää tallennetun luettelon",
+ "schv.unreadable": "{name} (ei luettavissa, säilyy muuttumattomana)"
 }

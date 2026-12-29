@@ -21,5 +21,6 @@
  "schv.show_tip": "Selecionar os elementos das linhas marcadas e aproximar; um clique duplo em uma linha faz o mesmo",
  "schv.show_none": "Marque primeiro linhas com elementos",
  "schv.shown": "Tabela: {name}",
- "schv.shown_tip": "Esta aba mostra uma tabela salva"
+ "schv.shown_tip": "Esta aba mostra uma tabela salva",
+ "schv.unreadable": "{name} (não pode ser lida, mantida sem alterações)"
 }

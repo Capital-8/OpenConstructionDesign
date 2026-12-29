@@ -21,5 +21,6 @@
  "schv.show_tip": "Elemente der markierten Zeilen auswählen und heranzoomen; ein Doppelklick auf eine Zeile tut dasselbe",
  "schv.show_none": "Zuerst Zeilen mit Elementen markieren",
  "schv.shown": "Bauteilliste: {name}",
- "schv.shown_tip": "Dieser Reiter zeigt eine gespeicherte Bauteilliste"
+ "schv.shown_tip": "Dieser Reiter zeigt eine gespeicherte Bauteilliste",
+ "schv.unreadable": "{name} (nicht lesbar, bleibt unverändert)"
 }
