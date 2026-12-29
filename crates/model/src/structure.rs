@@ -398,6 +398,25 @@ fn flat(p: V3) -> V2 {
     v2(p.x, p.y)
 }
 
+/// Of the beams that meet in a point (index, direction away from it) the two that run on in one line
+/// and count as one beam: the deepest pair, then the widest, then the first.
+fn through_pair(node: &[(usize, V3)], of: &[Member]) -> Option<(usize, usize)> {
+    let mut best: Option<((f64, f64), (usize, usize))> = None;
+    for (n, a) in node.iter().enumerate() {
+        for b in &node[n + 1..] {
+            if a.1.dot(b.1) > -0.9998 || flat(a.1).len() < 0.34 {
+                continue;
+            }
+            let (s, t) = (of[a.0].shape.size(), of[b.0].shape.size());
+            let size = (s.1.max(t.1), s.0.max(t.0));
+            if best.is_none_or(|x| size > x.0) {
+                best = Some((size, (a.0, b.0)));
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
 /// The face of beam `j` on the side of point `body` (the y-face of the extents, or the web if `web`).
 fn side_face(j: &Member, p: V3, body: V3, web: bool) -> Option<(Cap, f64)> {
     let u = j.axis_dir()?;
@@ -549,22 +568,27 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                 .filter(|(j, _)| *j != i)
                 .filter_map(|&(j, s)| snapshot[j].axis_dir().map(|d| (j, s, if s { d } else { -d })))
                 .collect();
-            // of three or more, two that run on in one line are one beam and the others end at its side
-            let in_line = |a: V3, b: V3| a.dot(b) < -0.9998;
             let auto = |j: usize, s: bool| {
                 (if s { beams[j].1.join_start } else { beams[j].1.join_end }) == BeamJoin::Auto
             };
             let mut other_end = mates.first().map(|m| (m.0, m.1));
             if mates.len() > 1 && mode == BeamJoin::Auto && mates.iter().all(|m| auto(m.0, m.1)) {
-                let through = mates
-                    .iter()
-                    .filter(|m| mates.iter().any(|o| in_line(m.2, o.2)) && m.2.dot(fwd).abs() < 0.94)
-                    .max_by(|a, b| snapshot[a.0].shape.size().0.total_cmp(&snapshot[b.0].shape.size().0));
-                if let Some(m) = mates.iter().find(|m| in_line(m.2, -fwd)) {
-                    other_end = Some((m.0, m.1));
-                } else if let Some((cap, _)) = through.and_then(|m| side_face(&snapshot[m.0], p, body, false)) {
-                    caps[k] = Some(cap);
-                    continue;
+                let mut node: Vec<(usize, V3)> = mates.iter().map(|m| (m.0, m.2)).collect();
+                node.push((i, -fwd));
+                node.sort_by_key(|n| n.0);
+                if let Some((g, h)) = through_pair(&node, &snapshot) {
+                    let (dir, own) = (flat(node.iter().find(|n| n.0 == g).map_or(fwd, |n| n.1)), flat(fwd));
+                    if i == g || i == h {
+                        let mate = if i == g { h } else { g };
+                        other_end = mates.iter().find(|m| m.0 == mate).map(|m| (m.0, m.1));
+                    } else if own.len() > 0.34 && dir.cross(own).abs() > 0.34 * dir.len() * own.len() {
+                        // not for a beam that stands or lies along the pair in plan: its side cannot end it
+                        let wide = if snapshot[h].shape.size().0 > snapshot[g].shape.size().0 { h } else { g };
+                        if let Some((cap, _)) = side_face(&snapshot[wide], p, body, false) {
+                            caps[k] = Some(cap);
+                            continue;
+                        }
+                    }
                 }
             }
             if let Some((j, at_start)) = other_end {
@@ -1577,6 +1601,52 @@ mod tests {
                 let l = [4.0, 3.0, 5.0 - 0.15][i];
                 near(m.beam_quantities(id).unwrap().volume, l * 0.15, &format!("beam {i} of {order:?}"));
             }
+        }
+    }
+
+    /// A main beam split at the node with a secondary beam on each side, also in line: the deeper pair
+    /// runs through, both secondaries end at its side.
+    #[test]
+    fn two_secondary_beams_end_at_the_deeper_main_beam() {
+        let ends = [(4.0, 0.0), (-3.0, 0.0), (0.0, 5.0), (0.0, -2.0)];
+        for order in [[0, 1, 2, 3], [2, 3, 0, 1], [3, 0, 2, 1]] {
+            let (mut m, l0, _) = setup();
+            let main = m.add_member_type("M", &Shape::Rect { b: 0.3, h: 0.6 }, "Concrete").unwrap();
+            let side = m.add_member_type("S", &Shape::Rect { b: 0.2, h: 0.4 }, "Concrete").unwrap();
+            for i in order {
+                let (x, y) = ends[i];
+                let t = if i < 2 { main } else { side };
+                let id = m.add_beam(&beam(l0, t, (0., 0., 3.), (x, y, 3.))).unwrap();
+                let _ = id;
+            }
+            let ids: Vec<i64> = {
+                let mut st = m.sql().prepare("SELECT id FROM beam ORDER BY id").unwrap();
+                let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+                v
+            };
+            for (id, i) in ids.into_iter().zip(order) {
+                let v = [4.0 * 0.18, 3.0 * 0.18, 4.85 * 0.08, 1.85 * 0.08][i];
+                near(m.beam_quantities(id).unwrap().volume, v, &format!("beam {i} of {order:?}"));
+            }
+        }
+    }
+
+    /// A chord split at a truss node with a diagonal and an upright above it: no side of the chord can
+    /// end them, they are mitred and keep a finite body.
+    #[test]
+    fn a_diagonal_over_a_split_chord_keeps_its_body() {
+        for up in [(3.0, 0.0, 6.0), (0.0, 0.0, 6.0)] {
+            let (mut m, l0, _) = setup();
+            let t = m.add_member_type("R", &Shape::Rect { b: 0.1, h: 0.1 }, "Steel").unwrap();
+            for to in [(4.0, 0.0, 3.0), (-3.0, 0.0, 3.0), up] {
+                m.add_beam(&beam(l0, t, (0., 0., 3.), to)).unwrap();
+            }
+            let id: i64 = m.sql().query_row("SELECT max(id) FROM beam", [], |r| r.get(0)).unwrap();
+            let hand = (up.0 * up.0 + 9.0_f64).sqrt() * 0.01;
+            let v = m.beam_quantities(id).unwrap().volume;
+            assert!((v / hand - 1.0).abs() < 0.1, "{up:?}: {v} against {hand}");
+            let b = m.member_mesh("beam", id).unwrap();
+            assert!(b.positions.iter().all(|p| p.len() < 10.0), "{up:?}");
         }
     }
 
