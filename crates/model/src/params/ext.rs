@@ -627,7 +627,6 @@ fn row_at<'a>(db: &Connection, kind: &'a str, id: i64) -> Result<At<'a>, Error> 
     Ok(At { kind, id, ty: Some(type_of(db, kind, id)?), cat: super::category_of(db, kind, id)? })
 }
 
-/// Value of parameter `param` on an instance or type row, computed or by default.
 /// [`row_at`] of every row of a table, in one query.
 fn rows_at<'a>(db: &Connection, kind: &'a str) -> Result<Vec<At<'a>>, Error> {
     let on_type = TYPE_OF.iter().any(|t| t.1 == kind);
@@ -656,6 +655,7 @@ fn rows_at<'a>(db: &Connection, kind: &'a str) -> Result<Vec<At<'a>>, Error> {
     Ok(out)
 }
 
+/// Value of parameter `param` on an instance or type row, computed or by default.
 pub(super) fn value(db: &Connection, param: i64, kind: &str, id: i64) -> Result<Got, Error> {
     value_in(&Book::load(db)?, db, param, kind, id)
 }
