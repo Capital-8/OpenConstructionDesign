@@ -174,6 +174,7 @@ fn ask_id() -> egui::Id {
 }
 
 /// The question of style `id`, as its Delete button asks it; for pictures.
+#[cfg(any(test, feature = "gui"))]
 pub(crate) fn ask_shown(ctx: &egui::Context, id: i64) {
     ui_kit::asking(ctx, ask_id(), &id, true);
 }
