@@ -446,3 +446,46 @@ fn device_steps_of_a_plan_wait_for_one_recompute_and_give_the_same_model() {
         assert_eq!(one_by_one.len(), planned.len());
     }
 }
+
+/// A wall changed in the properties or a table carries its devices: their runs and level go along.
+#[test]
+fn a_wall_edit_takes_the_runs_and_the_level_of_its_devices_along() {
+    let (mut m, l) = model();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let layer = crate::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+    let wt = m.add_wall_type("W", &[layer]).unwrap();
+    let was = crate::WallSpec {
+        a: (0.0, 0.0),
+        b: (6.0, 0.0),
+        level: l,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: wt,
+        offset0: None,
+    };
+    let wall = m.add_wall(&was).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let mut d = diffuser(l, sa, 3.0);
+    d.place.host = crate::CompHost::Wall(wall);
+    d.place.at = (3.0, 0.5, 1.5);
+    d.system = None;
+    let comp = m.mep_place(&d).unwrap().comp;
+    let port = m.component_ports(Some(comp)).unwrap()[0].clone();
+    let at = v3(port.at.0, port.at.1, port.at.2);
+    let end = at + v3(port.dir.0, port.dir.1, port.dir.2) * 1.0;
+    let run = m.add_mep_run(&duct(sa, l, vec![port.at, (end.x, end.y, end.z)])).unwrap();
+    assert!(joined(&m, comp, run));
+    let edit = |m: &mut Model, spec: crate::WallSpec| {
+        m.apply_edits(&[crate::Edit::Wall { id: wall, spec, bulge: 0.0 }]).unwrap();
+    };
+    edit(&mut m, crate::WallSpec { base_offset: 0.2, ..was.clone() });
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, run), "undo");
+    edit(&mut m, crate::WallSpec { level: l2, ..was.clone() });
+    assert_eq!(m.component(comp).unwrap().level, l2);
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert_eq!(m.component(comp).unwrap().level, l);
+    assert!(joined(&m, comp, run), "undo of the level");
+}
