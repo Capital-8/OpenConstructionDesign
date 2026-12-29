@@ -21,5 +21,7 @@
  "tagt.save_first": "I-save muna ang uri",
  "tagt.empty": "Magdagdag ng kahit isang parametro",
  "tagt.given": "Mga tag na nabago: {n}",
- "tagt.failed": "Mga uri ng tag: {e}"
+ "tagt.failed": "Mga uri ng tag: {e}",
+ "cmd.ann.tag_types": "Mga uri ng tag…",
+ "cmd.ann.tag_types.desc": "Itinatakda kung aling parameter ang ipinapakita ng tag at sa ilang linya."
 }

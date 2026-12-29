@@ -22,5 +22,6 @@
  "report.model.fail": "کپی مدل ساخته نشد، چیزی ذخیره نشد: {err}",
  "report.crash.notice": "نشست قبلی با خرابی پایان یافت.",
  "report.ended.notice": "نشست قبلی به‌طور غیرمنتظره پایان یافت.",
- "report.crash.action": "گزارش یک مشکل"
+ "report.crash.action": "گزارش یک مشکل",
+ "report.no_log": "هنوز گزارشی وجود ندارد."
 }

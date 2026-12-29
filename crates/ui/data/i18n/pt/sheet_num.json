@@ -13,5 +13,7 @@
  "sheet_num.gap": "Em falta entre {from} e {to}: {n}",
  "sheet_num.off": "{number} não segue o padrão {pattern}",
  "sheet_num.err.pattern": "O padrão é um texto seu com uma única sequência de sinais # para o contador, por exemplo {example}",
- "sheet_num.err.range": "O primeiro número e o passo são números inteiros até {max}, o passo no mínimo 1"
+ "sheet_num.err.range": "O primeiro número e o passo são números inteiros até {max}, o passo no mínimo 1",
+ "cmd.view.sheet_numbers": "Números das folhas…",
+ "cmd.view.sheet_numbers.desc": "Numera as folhas com um só padrão. Primeiro mostra os números antigos e novos."
 }

@@ -13,5 +13,7 @@
  "sheet_num.gap": "Puudu vahemikus {from} kuni {to}: {n}",
  "sheet_num.off": "{number} ei järgi mustrit {pattern}",
  "sheet_num.err.pattern": "Muster on teie enda tekst ühe #-märkide reaga loenduri jaoks, näiteks {example}",
- "sheet_num.err.range": "Esimene number ja samm on täisarvud kuni {max}, samm vähemalt 1"
+ "sheet_num.err.range": "Esimene number ja samm on täisarvud kuni {max}, samm vähemalt 1",
+ "cmd.view.sheet_numbers": "Lehtede numbrid…",
+ "cmd.view.sheet_numbers.desc": "Nummerdab lehed ühe mustri järgi. Enne näidatakse vanu ja uusi numbreid."
 }

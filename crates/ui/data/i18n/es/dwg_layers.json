@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Este no es un archivo de capas",
  "dwg_layers.err.version": "Este programa no lee la versión {version} del archivo de capas",
  "dwg_layers.err.part": "Fila {row}: no existe la parte del dibujo {part}",
- "dwg_layers.err.value": "{part}: no se puede leer el nombre, el color o el grosor"
+ "dwg_layers.err.value": "{part}: no se puede leer el nombre, el color o el grosor",
+ "cmd.view.dwg_layers": "Capas DWG…",
+ "cmd.view.dwg_layers.desc": "Define el nombre de capa y el grosor de línea de cada parte de un dibujo DWG."
 }

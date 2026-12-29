@@ -13,5 +13,7 @@
  "sheet_num.gap": "Mangler mellem {from} og {to}: {n}",
  "sheet_num.off": "{number} følger ikke mønsteret {pattern}",
  "sheet_num.err.pattern": "Mønsteret er din egen tekst med én række #-tegn til tælleren, for eksempel {example}",
- "sheet_num.err.range": "Det første nummer og trinnet er hele tal op til {max}, trinnet mindst 1"
+ "sheet_num.err.range": "Det første nummer og trinnet er hele tal op til {max}, trinnet mindst 1",
+ "cmd.view.sheet_numbers": "Arknumre…",
+ "cmd.view.sheet_numbers.desc": "Nummererer arkene efter ét mønster. Gamle og nye numre vises først."
 }

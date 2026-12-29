@@ -30,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "Promjena ovdje mijenja sve u projektu s ovim stilom.",
  "dim_style.hint_unset": "Bez stila kota slijedi normu crteža. Shift+klik odabire još kota.",
- "dim_style.hint_unset_text": "Odaberite stil ili upišite visinu: postaje stil odabranih tekstova."
+ "dim_style.hint_unset_text": "Odaberite stil ili upišite visinu: postaje stil odabranih tekstova.",
+ "dim_style.templates": "Predlošci pogleda s ovim stilom: {n}"
 }

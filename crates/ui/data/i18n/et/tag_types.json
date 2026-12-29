@@ -21,5 +21,7 @@
  "tagt.save_first": "Salvesta kõigepealt tüüp",
  "tagt.empty": "Lisa vähemalt üks parameeter",
  "tagt.given": "Muudetud silte: {n}",
- "tagt.failed": "Sildi tüübid: {e}"
+ "tagt.failed": "Sildi tüübid: {e}",
+ "cmd.ann.tag_types": "Sildi tüübid…",
+ "cmd.ann.tag_types.desc": "Määrab, milliseid parameetreid silt näitab ja mitmel real."
 }

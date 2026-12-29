@@ -495,8 +495,14 @@ fn log_to_show(records: Option<&Path>, logs: Option<&Path>) -> Option<PathBuf> {
 
 fn show_log(app: &mut EditorApp) {
     let (records, logs) = (app.prefs.autosave_folder(), crate::gfx::logs_dir());
-    if let Some(p) = log_to_show(records.as_deref(), logs.as_deref()) {
+    show_or_say(app, log_to_show(records.as_deref(), logs.as_deref()));
+}
+
+fn show_or_say(app: &mut EditorApp, log: Option<PathBuf>) {
+    if let Some(p) = log {
         super::xlsx_head::show_in_folder(&p);
+    } else {
+        app.sh.toasts.push(Level::Info, app.sh.cat.t("report.no_log"), None);
     }
 }
 
@@ -1081,6 +1087,13 @@ mod tests {
         std::fs::write(d.join("ended-5.txt"), "b").unwrap();
         assert_eq!(log_to_show(Some(&d), Some(&logs)), Some(d.join("ended-5.txt")));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn show_log_says_when_there_is_none() {
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        show_or_say(&mut a, None);
+        assert_eq!(a.sh.toasts.live.last().map(|t| t.text.clone()), Some(a.sh.cat.t("report.no_log")));
     }
 
     #[test]

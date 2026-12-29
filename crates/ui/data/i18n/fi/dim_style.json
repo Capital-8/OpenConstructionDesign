@@ -30,5 +30,6 @@
  "dim_style.text_named": "Teksti {h} mm",
  "dim_style.hint": "Muutos tässä muuttaa projektissa kaiken, jolla on tämä tyyli.",
  "dim_style.hint_unset": "Ilman tyyliä mitta noudattaa piirustusstandardia. Vaihto+napsautus valitsee lisää mittoja.",
- "dim_style.hint_unset_text": "Valitse tyyli tai kirjoita korkeus: siitä tulee valittujen tekstien tyyli."
+ "dim_style.hint_unset_text": "Valitse tyyli tai kirjoita korkeus: siitä tulee valittujen tekstien tyyli.",
+ "dim_style.templates": "Näkymämallit, joissa on tämä tyyli: {n}"
 }

@@ -21,5 +21,7 @@
  "tagt.save_first": "请先保存类型",
  "tagt.empty": "请至少添加一个参数",
  "tagt.given": "已更改的标记：{n}",
- "tagt.failed": "标记类型：{e}"
+ "tagt.failed": "标记类型：{e}",
+ "cmd.ann.tag_types": "标记类型…",
+ "cmd.ann.tag_types.desc": "设置标记显示哪些参数以及分几行。"
 }

@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Dit is geen lagenbestand",
  "dwg_layers.err.version": "Dit programma leest versie {version} van het lagenbestand niet",
  "dwg_layers.err.part": "Rij {row}: er is geen tekeningdeel {part}",
- "dwg_layers.err.value": "{part}: de naam, kleur of lijndikte kan niet worden gelezen"
+ "dwg_layers.err.value": "{part}: de naam, kleur of lijndikte kan niet worden gelezen",
+ "cmd.view.dwg_layers": "DWG-lagen…",
+ "cmd.view.dwg_layers.desc": "Bepaalt de laagnaam en lijndikte voor elk deel van een DWG-tekening."
 }

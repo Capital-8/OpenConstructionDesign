@@ -22,5 +22,6 @@
  "report.model.fail": "Kopian av modellen kunde inte göras, ingenting sparades: {err}",
  "report.crash.notice": "Föregående session avslutades med en krasch.",
  "report.ended.notice": "Föregående session avslutades oväntat.",
- "report.crash.action": "Rapportera ett problem"
+ "report.crash.action": "Rapportera ett problem",
+ "report.no_log": "Det finns ingen logg ännu."
 }

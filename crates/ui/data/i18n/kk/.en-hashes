@@ -5167,5 +5167,13 @@
 "library_ai.like": "17382576",
 "library_ai.plan": "813b65de",
 "library_ai.ex.any2": "eccb500a",
-"library_ai.job": "10e54755"
+"library_ai.job": "10e54755",
+"cmd.view.sheet_numbers": "f139cbde",
+"cmd.view.sheet_numbers.desc": "06f3a1f2",
+"cmd.view.dwg_layers": "a9a9034f",
+"cmd.view.dwg_layers.desc": "8dc3afb1",
+"cmd.ann.tag_types": "5688a798",
+"cmd.ann.tag_types.desc": "85beed8e",
+"dim_style.templates": "134b715a",
+"report.no_log": "320c5513"
 }

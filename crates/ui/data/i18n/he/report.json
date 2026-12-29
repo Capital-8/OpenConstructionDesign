@@ -22,5 +22,6 @@
  "report.model.fail": "לא ניתן היה להכין עותק של המודל, דבר לא נשמר: {err}",
  "report.crash.notice": "הסשן הקודם הסתיים בקריסה.",
  "report.ended.notice": "הסשן הקודם הסתיים באופן בלתי צפוי.",
- "report.crash.action": "דווח על בעיה"
+ "report.crash.action": "דווח על בעיה",
+ "report.no_log": "עדיין אין יומן."
 }

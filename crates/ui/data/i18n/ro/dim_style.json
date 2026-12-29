@@ -30,5 +30,6 @@
  "dim_style.text_named": "Text {h} mm",
  "dim_style.hint": "O modificare aici schimbă tot ce are acest stil în proiect.",
  "dim_style.hint_unset": "Fără stil, cota urmează standardul desenului. Shift+clic selectează mai multe cote.",
- "dim_style.hint_unset_text": "Alegeți un stil sau scrieți o înălțime: devine un stil al textelor selectate."
+ "dim_style.hint_unset_text": "Alegeți un stil sau scrieți o înălțime: devine un stil al textelor selectate.",
+ "dim_style.templates": "Șabloane de vedere cu acest stil: {n}"
 }

@@ -22,5 +22,6 @@
  "report.model.fail": "Kopii modelu nebylo možné vytvořit, nic nebylo uloženo: {err}",
  "report.crash.notice": "Předchozí relace skončila pádem.",
  "report.ended.notice": "Předchozí relace neočekávaně skončila.",
- "report.crash.action": "Nahlásit problém"
+ "report.crash.action": "Nahlásit problém",
+ "report.no_log": "Zatím není žádný protokol."
 }

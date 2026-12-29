@@ -13,5 +13,7 @@
  "sheet_num.gap": "{from} 和 {to} 之间缺少：{n}",
  "sheet_num.off": "{number} 不符合格式 {pattern}",
  "sheet_num.err.pattern": "格式是您自定义的文本，其中用一组连续的 # 号表示计数器，例如 {example}",
- "sheet_num.err.range": "起始编号和步长是不超过 {max} 的整数，步长至少为 1"
+ "sheet_num.err.range": "起始编号和步长是不超过 {max} 的整数，步长至少为 1",
+ "cmd.view.sheet_numbers": "图纸编号…",
+ "cmd.view.sheet_numbers.desc": "按一种格式为图纸编号，并先显示新旧编号。"
 }

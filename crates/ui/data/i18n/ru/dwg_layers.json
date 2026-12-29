@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Это не файл слоёв",
  "dwg_layers.err.version": "Программа не читает версию {version} файла слоёв",
  "dwg_layers.err.part": "Строка {row}: нет части чертежа {part}",
- "dwg_layers.err.value": "{part}: не удалось прочитать имя, цвет или толщину"
+ "dwg_layers.err.value": "{part}: не удалось прочитать имя, цвет или толщину",
+ "cmd.view.dwg_layers": "Слои DWG…",
+ "cmd.view.dwg_layers.desc": "Задаёт имя слоя и толщину линии для каждой части чертежа DWG."
 }

@@ -22,5 +22,6 @@
  "report.model.fail": "Копия модели не создана, ничего не сохранено: {err}",
  "report.crash.notice": "Прошлый сеанс завершился сбоем.",
  "report.ended.notice": "Прошлый сеанс завершился неожиданно.",
- "report.crash.action": "Сообщить о проблеме"
+ "report.crash.action": "Сообщить о проблеме",
+ "report.no_log": "Журнала пока нет."
 }
