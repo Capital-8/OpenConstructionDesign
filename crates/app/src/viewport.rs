@@ -533,6 +533,7 @@ impl Viewport {
             && self.nav.walk.is_none()
             && (resp.hovered() || resp.dragged())
             && crate::shell::pane_focus::focused(ui.ctx()).is_none_or(|f| f == resp.id)
+            && !crate::shell::pane_focus::focus_on_another(&resp)
         {
             let letters = ui.input(|i| i.pointer.secondary_down());
             let arrows = self.highlight.is_none();
@@ -1134,7 +1135,8 @@ fn paint_queue(ui: &egui::Ui, rect: egui::Rect, pending: usize) {
 
 /// F over the view fits it, unless a field, button or window has the keyboard.
 fn fit_key(ui: &egui::Ui, resp: &egui::Response) -> bool {
-    resp.hovered()
+    (resp.hovered() || crate::shell::pane_focus::canvas_focused(resp))
+        && !crate::shell::pane_focus::focus_on_another(resp)
         && ui.input(|i| i.modifiers.is_none() && i.key_pressed(egui::Key::F))
         && crate::nav_keys::keyboard_free(ui.ctx(), Some(resp.id))
 }

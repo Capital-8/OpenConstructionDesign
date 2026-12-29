@@ -905,10 +905,12 @@ impl PlanView {
             if let Some(m) = self.drawings.grip_keys(ui) {
                 ed.status = Some(m);
             }
-            if !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
+            // the arrows of another focused drawing are its own; the tool and the selection are shared
+            let arrows = !crate::shell::pane_focus::focus_on_another(&resp);
+            if arrows && !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
                 crate::nav_keys::note_nudge(ui.ctx());
             }
-            self.keys(ui, ed, typed_before);
+            self.keys(ui, ed, typed_before, arrows);
         }
 
         let full = ui.painter_at(rect);
@@ -2165,7 +2167,7 @@ impl PlanView {
         false
     }
 
-    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool) {
+    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool, arrows: bool) {
         let evs = ui.input_mut(|i| {
             // Tab cycles snaps, not focus
             let tab = i.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
@@ -2225,7 +2227,7 @@ impl PlanView {
                             }
                         }
                         egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp
-                        | egui::Key::ArrowDown => {
+                        | egui::Key::ArrowDown if arrows => {
                             let (dx, dy) = match key {
                                 egui::Key::ArrowLeft => (-1, 0),
                                 egui::Key::ArrowRight => (1, 0),

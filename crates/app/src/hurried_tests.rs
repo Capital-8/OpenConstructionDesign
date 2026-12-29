@@ -481,6 +481,38 @@ fn hurried_wall_and_arrows_after_f6_on_the_plan() {
     assert!(crate::shell::pane_focus::on_canvas(&r.ctx), "the arrow moved the focus instead");
 }
 
+/// Plan and 3D side by side: F6 goes from one to the other, its pane is the active one, and the
+/// arrows move the wall on the plan or turn the 3D view, never both.
+#[test]
+fn hurried_f6_between_the_views_of_a_split_window() {
+    use crate::view_panes::Src;
+    let mut r = Rig::new();
+    let id = r.a.ed.walls[0].id;
+    r.a.ed.selection = vec![Sel::Wall(id)];
+    assert!(r.a.run("view.panes"));
+    r.settle(6);
+    let state = |r: &Rig| {
+        let x = r.a.ed.walls.iter().find(|w| w.id == id).map(|w| w.a.x);
+        (x, r.a.view.camera.yaw)
+    };
+    f6_to_canvas(&mut r);
+    let mut seen = vec![];
+    for _ in 0..2 {
+        assert!(crate::shell::pane_focus::on_canvas(&r.ctx), "F6 left the drawings too early");
+        let plan = matches!(r.a.panes.active_src(), Src::Plan(_));
+        seen.push(plan);
+        let was = state(&r);
+        r.key(Key::ArrowRight);
+        r.settle(3);
+        let now = state(&r);
+        assert_eq!((now.0 != was.0, now.1 != was.1), (plan, !plan), "{was:?} {now:?}");
+        r.key(Key::F6);
+        r.settle(3);
+    }
+    assert_eq!(seen, [true, false], "plan first, then 3D");
+    assert!(!crate::shell::pane_focus::on_canvas(&r.ctx), "F6 stays on the drawings");
+}
+
 /// A screen reader hears where F6 went: the focused node is the drawing, with its name.
 #[test]
 fn hurried_f6_is_announced_as_the_drawing() {

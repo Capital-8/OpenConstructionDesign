@@ -1067,7 +1067,7 @@ impl EditorApp {
         }
         if keys_live {
             let focus = focused_card(ctx.memory(|m| m.focused()), n);
-            let typing = ctx.wants_keyboard_input();
+            let typing = super::pane_focus::keys_taken(&ctx);
             let mirrored = c.lang.is_rtl();
             let hit = ctx.input_mut(|i| {
                 GRID_KEYS.iter().find_map(|k| {

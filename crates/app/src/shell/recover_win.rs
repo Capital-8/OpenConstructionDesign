@@ -1532,7 +1532,7 @@ impl EditorApp {
         }
         let focus_restore = modal
             && pending.is_none()
-            && ctx.memory(|m| m.focused().is_none())
+            && super::pane_focus::focused(ctx).is_none()
             && ctx.input(|i| kit::fresh_key(i, egui::Key::Enter))
             && rows::enter_focuses_restore(&r.snaps, r.pick);
         let mut ev: Option<Ev> = None;

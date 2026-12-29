@@ -79,6 +79,34 @@ fn take() -> Option<bool> {
 
 const REQ: &str = "ddc.pane.req";
 const LAST: &str = "ddc.pane.last";
+/// Which of several canvases the request means.
+const WANT: &str = "ddc.pane.want";
+const MARKS: &str = "ddc.pane.canvas_marks";
+const LANDED: &str = "ddc.pane.landed";
+
+/// Landmarks of the canvases of the last frame, as they were drawn.
+fn marks(ctx: &egui::Context) -> Vec<egui::Id> {
+    let pass = ctx.cumulative_pass_nr();
+    let all = ctx.data(|d| d.get_temp::<Vec<(egui::Id, u64)>>(egui::Id::new(MARKS))).unwrap_or_default();
+    all.into_iter().filter(|m| m.1 + 1 >= pass).map(|m| m.0).collect()
+}
+
+fn note_mark(ctx: &egui::Context, mark: egui::Id) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| {
+        let all = d.get_temp_mut_or_default::<Vec<(egui::Id, u64)>>(egui::Id::new(MARKS));
+        all.retain(|m| m.0 != mark && m.1 + 1 >= pass);
+        all.push((mark, pass));
+    });
+}
+
+/// The canvas after (before) the focused one, in a split view.
+fn beside(ctx: &egui::Context, back: bool) -> Option<egui::Id> {
+    let on = ctx.memory(|m| m.focused())?;
+    let all = marks(ctx);
+    let at = all.iter().position(|m| *m == on)?;
+    all.get(if back { at.checked_sub(1)? } else { at + 1 }).copied()
+}
 
 /// Once per frame before the panels: turns a pending F6 into a landing request.
 pub fn apply(ctx: &egui::Context, visible: [bool; 4], modal: bool) {
@@ -87,7 +115,15 @@ pub fn apply(ctx: &egui::Context, visible: [bool; 4], modal: bool) {
     let typing = text_focused(ctx);
     if let Some(p) = plan(visible, cur, back, modal, typing) {
         let pass = ctx.cumulative_pass_nr();
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new(REQ), (p.idx(), pass)));
+        let (p, mark) = match beside(ctx, back) {
+            Some(m) if cur == Some(Pane::Canvas) => (Pane::Canvas, Some(m)),
+            _ if p == Pane::Canvas => (p, if back { marks(ctx).pop() } else { marks(ctx).first().copied() }),
+            _ => (p, None),
+        };
+        ctx.data_mut(|d| {
+            d.insert_temp(egui::Id::new(REQ), (p.idx(), pass));
+            d.insert_temp(egui::Id::new(WANT), mark);
+        });
     }
 }
 
@@ -129,6 +165,10 @@ pub fn plain_ctrl_f(key: egui::Key, m: egui::Modifiers) -> bool {
     key == egui::Key::F && m.command && !m.shift && !m.alt
 }
 
+fn wanted(ctx: &egui::Context) -> Option<egui::Id> {
+    ctx.data(|d| d.get_temp::<Option<egui::Id>>(egui::Id::new(WANT))).flatten()
+}
+
 /// Call with the pane's landmark response; takes focus when F6 chose this pane.
 pub fn land(ctx: &egui::Context, pane: Pane, resp: &egui::Response) {
     let req_id = egui::Id::new(REQ);
@@ -137,7 +177,7 @@ pub fn land(ctx: &egui::Context, pane: Pane, resp: &egui::Response) {
         // a request for a pane that is not drawn must not linger
         if ctx.cumulative_pass_nr() > pass + 3 {
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
-        } else if i == pane.idx() {
+        } else if i == pane.idx() && wanted(ctx).is_none_or(|w| w == resp.id) {
             resp.request_focus();
             ddc_ui::widgets::note_keyboard_focus(ctx);
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
@@ -190,7 +230,13 @@ pub fn land_canvas(ui: &egui::Ui, resp: &egui::Response) {
         n.set_role(egui::accesskit::Role::Canvas);
         n.set_label(crate::tr("ui_tour.canvas.title", &[]));
     });
+    note_mark(ctx, mark.id);
     land(ctx, Pane::Canvas, &mark);
+    if mark.gained_focus() {
+        let at = (resp.rect.center(), ctx.cumulative_pass_nr());
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new(LANDED), at));
+        ctx.request_repaint();
+    }
     if !own && canvas_focused(resp) {
         // the arrows and Esc are for the drawing: egui would move or drop the focus
         let keep = egui::EventFilter { horizontal_arrows: true, vertical_arrows: true, escape: true, tab: false };
@@ -201,7 +247,23 @@ pub fn land_canvas(ui: &egui::Ui, resp: &egui::Response) {
 
 /// The landmark of this canvas has the focus.
 pub fn canvas_focused(canvas: &egui::Response) -> bool {
-    canvas.ctx.memory(|m| m.has_focus(mark_id(canvas.id)))
+    focus_in(&canvas.ctx, canvas.id)
+}
+
+pub fn focus_in(ctx: &egui::Context, canvas: egui::Id) -> bool {
+    ctx.memory(|m| m.has_focus(mark_id(canvas)))
+}
+
+/// In a split view another drawing has the focus, so the keys are not for this one.
+pub fn focus_on_another(canvas: &egui::Response) -> bool {
+    let on = canvas.ctx.memory(|m| m.focused());
+    on.is_some() && on == canvas_mark(&canvas.ctx) && on != Some(mark_id(canvas.id))
+}
+
+/// The middle of the canvas that has just got the focus: its pane becomes the active one.
+pub fn take_landed(ctx: &egui::Context) -> Option<egui::Pos2> {
+    let (at, pass) = ctx.data_mut(|d| d.remove_temp::<(egui::Pos2, u64)>(egui::Id::new(LANDED)))?;
+    (pass + 1 >= ctx.cumulative_pass_nr()).then_some(at)
 }
 
 /// The widget the keys belong to: the focused one, unless that is the landmark of a drawing.
@@ -380,6 +442,45 @@ mod tests {
         draw(true, None);
         draw(false, None);
         assert!(keys_taken(&ctx) && !on_canvas(&ctx), "a text field has the keys");
+    }
+
+    /// F6 goes from one canvas of a split view to the other and then on, Shift+F6 back.
+    #[test]
+    fn f6_visits_every_canvas_of_a_split_view() {
+        let ctx = egui::Context::default();
+        let mut draw = |f6: Option<bool>| {
+            let mut on = vec![];
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                if let Some(back) = f6 {
+                    request(back);
+                    apply(ctx, [false, true, true, false], false);
+                }
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let views: Vec<_> = (0..2).map(|_| {
+                        let r = ui.allocate_response(egui::vec2(50.0, 50.0), CANVAS);
+                        land_canvas(ui, &r);
+                        r
+                    }).collect();
+                    anchor(ui, Pane::Props);
+                    on = views.iter().map(|r| (canvas_focused(r), focus_on_another(r))).collect();
+                });
+            });
+            on
+        };
+        draw(None);
+        let (mine, other, none) = ((true, false), (false, true), (false, false));
+        for (back, want) in [
+            (false, [mine, other]),
+            (false, [other, mine]),
+            (false, [none, none]),
+            (true, [other, mine]),
+            (true, [mine, other]),
+            (true, [none, none]),
+        ] {
+            draw(Some(back));
+            assert_eq!(draw(None), want, "back {back}");
+            assert_eq!(keys_taken(&ctx), want == [none, none], "back {back}");
+        }
     }
 
     #[test]

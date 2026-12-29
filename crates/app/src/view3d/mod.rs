@@ -767,7 +767,7 @@ impl Nav {
         };
         use egui::Key;
         // the keyboard belongs to an input field (view name, box numbers): do not take focus and do not move
-        if ui.memory(|m| m.focused().is_some_and(|f| f != resp.id)) {
+        if crate::shell::pane_focus::focused(ui.ctx()).is_some_and(|f| f != resp.id) {
             return;
         }
         resp.request_focus();
