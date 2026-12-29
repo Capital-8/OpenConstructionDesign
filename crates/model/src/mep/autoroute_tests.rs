@@ -1056,6 +1056,8 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
 /// A storey planned in two steps: the connection of the board carries the cables of both.
 #[test]
 fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
+    // the widest carrier after the first step alone, untold and told
+    let mut widest = vec![];
     for told in [false, true] {
         let (mut m, l, panel, sockets) = office();
         let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
@@ -1079,11 +1081,19 @@ fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
             let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part(later)), Some(("Power", at, hang))).unwrap();
             assert!(plan.metrics.failed.is_empty(), "told {told}: {:?}", plan.metrics.failed);
             m.mep_build(&plan.build).unwrap();
+            if hang {
+                let area = |id: i64| match m.mep_run(id).unwrap().section.envelope() {
+                    Shape::Round { d } => std::f64::consts::PI * d * d / 4.0,
+                    Shape::Rect { w, h } | Shape::Oval { w, h } => w * h,
+                };
+                widest.push(m.mep_runs(None).unwrap().into_iter().map(area).fold(0.0, f64::max));
+            }
         }
         let fill = m.mep_cable_fill().unwrap().runs;
         let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
         assert_eq!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, told, "told {told}: {worst:?}");
     }
+    assert!(widest[1] > widest[0], "room is kept for the circuits still to come: {widest:?}");
 }
 
 /// A board whose load no feeder carries is named; the runs of the rest are still counted.
