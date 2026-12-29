@@ -370,6 +370,7 @@ impl Rig {
             camera: format!("{:?}", a.view.camera),
             focus: self.ctx.memory(|m| m.focused()),
             shapes: self.shapes.clone(),
+            layout: a.layout.clone(),
             panels: {
                 let p = &a.prefs;
                 format!("{} browser {} properties {} collapsed {:?}", a.layout, p.browser_open, p.props_open, p.panels_collapsed)
@@ -394,6 +395,7 @@ struct Look {
     shapes: Vec<egui::epaint::ClippedShape>,
     /// The layout and its panels, as the settings hold them.
     panels: String,
+    layout: String,
 }
 
 /// One line of the matrix.
@@ -494,25 +496,34 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
     let shown = |r: &Rig| r.a.sh.toasts.live.iter().any(|t| t.text == back);
     let before = shown(r);
     let mut table_said = false;
-    for _ in 0..ESC {
-        r.esc();
-        table_said |= !before && shown(r);
-    }
-    r.rest();
-    let after = r.look();
     // a panel, docked or floating, belongs to the workspace: Esc closes windows only
     let titles: Vec<String> = ddc_app::shell::panel_fold::PANELS
         .iter()
         .filter(|d| !d.name_key.is_empty())
         .map(|d| r.a.sh.cat.t(d.name_key))
         .collect();
+    for _ in 0..ESC {
+        let window = r.windows.iter().find(|w| !was.windows.contains(*w) && !titles.contains(*w)).cloned();
+        let running = r.a.active_command().map(String::from).or(window);
+        let layout = r.a.layout.clone();
+        r.esc();
+        table_said |= !before && shown(r);
+        if let Some(what) = running.filter(|_| r.a.layout != layout) {
+            row.faults.push(format!("one Esc ends {what:?} and closes the table"));
+        }
+    }
+    r.rest();
+    let after = r.look();
     // a dialog that carries the name of a panel is still a dialog
     let dialog = opened.iter().any(|w| w == "<modal>");
     let (panels, windows): (Vec<&String>, Vec<&String>) = opened.iter().partition(|w| !dialog && titles.contains(*w));
     if let Some(p) = panels.iter().find(|p| !after.windows.contains(**p)) {
         row.faults.push(format!("Esc closes the panel {p:?}"));
     }
-    let table_left = TABLE_ESC.contains(&what) && after.panels == was.panels && table_said;
+    // the table was open before the press: with nothing running Esc leaves it, all else stays
+    let beside = |l: &Look| l.panels.split_once(' ').map(|p| p.1.to_string());
+    let was_open = st == St::Schedule && now.layout == was.layout && beside(&after) == beside(&now);
+    let table_left = table_said && (was_open || TABLE_ESC.contains(&what) && after.panels == was.panels);
     if after.panels != now.panels && !table_left {
         row.faults.push(format!("Esc turns the panels {:?} into {:?}", now.panels, after.panels));
     }

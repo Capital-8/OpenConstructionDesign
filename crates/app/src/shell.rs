@@ -1521,6 +1521,8 @@ impl EditorApp {
             self.mode_layout_use(ctx, &n);
         }
         ddc_ui::z::begin(ctx);
+        // asked before any key is read: the Esc that ends a tool is not the one that closes the table
+        let nothing_runs = self.nothing_runs(ctx);
         self.mode_keys(ctx);
         let overlay = self.sh.palette.open || self.quick.menu.is_some() || self.chrome.mode.open;
         ui_kit::keys_frame_begin(ctx, overlay);
@@ -1556,7 +1558,9 @@ impl EditorApp {
         }
         self.shortcuts(ctx);
         self.clean_screen_esc(ctx);
-        self.table_esc(ctx);
+        if nothing_runs {
+            self.table_esc(ctx);
+        }
         crate::clip_tools::frame(self, ctx);
         crate::units_win::frame(self, ctx);
         crate::family_inplace::frame(self, ctx);

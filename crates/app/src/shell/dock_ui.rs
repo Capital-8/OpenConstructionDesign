@@ -547,19 +547,25 @@ impl EditorApp {
         self.set_layout(&back);
     }
 
+    /// No tool, selection, menu, window or cell edit that Esc has to end first.
+    pub(super) fn nothing_runs(&self, ctx: &egui::Context) -> bool {
+        self.table_shown()
+            && !egui::Popup::is_any_open(ctx)
+            && !ui_kit::modal_up()
+            && self.seq_ready()
+            && self.active_command().is_none()
+            && self.ed.selection.is_empty()
+            && self.ed.chain().is_empty()
+            && !self.table.editing()
+    }
+
     /// Esc with nothing else to stop (no tool, selection, menu, dialog or typing) closes the
     /// table and returns to the view before it.
     pub(super) fn table_esc(&mut self, ctx: &egui::Context) {
-        if !self.table_shown()
-            || self.chrome.fold.clean
+        if self.chrome.fold.clean
             || ctx.wants_keyboard_input()
             || !ui_kit::canvas_owns_keys(ctx)
-            || egui::Popup::is_any_open(ctx)
-            || !self.seq_ready()
-            || self.active_command().is_some()
-            || !self.ed.selection.is_empty()
-            || !self.ed.chain().is_empty()
-            || self.table.editing()
+            || !self.nothing_runs(ctx)
         {
             return;
         }

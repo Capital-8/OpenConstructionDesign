@@ -57,7 +57,9 @@ fn behind_a_view(app: &EditorApp, cmd: &str) -> bool {
         return true;
     }
     if crate::drafting_view::active().is_some() {
-        return !["ann.", "mod.", "edit."].iter().any(|p| cmd.starts_with(p));
+        // they measure the building, a drafting view has none
+        let of_model = matches!(cmd, "ann.dim_chain" | "ann.spot_elev" | "ann.spot_coord");
+        return of_model || !["ann.", "mod.", "edit."].iter().any(|p| cmd.starts_with(p));
     }
     if app.view3d {
         return app.plan.b.active();

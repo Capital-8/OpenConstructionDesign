@@ -225,6 +225,35 @@ fn esc_ends_the_edit_and_the_marks_before_it_leaves_the_table() {
     assert_eq!(a.ed.model.content_hash().unwrap(), entered, "the entered height is kept");
 }
 
+/// With the table open an Esc that ends a tool or a window leaves the table; the next one closes it.
+#[test]
+fn esc_ends_what_runs_before_it_closes_the_table() {
+    let size = SIZES[0];
+    for id in ["arch.wall", "arch.floor", "arch.door", "ann.text", "ann.dim", "mod.move", "ann.measure_gap", "data.query"] {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        assert!(a.run("view.schedule"));
+        frames(&mut a, &ctx, size, 2);
+        if id == "mod.move" {
+            a.ed.selection = vec![crate::editor::Sel::Wall(a.ed.walls[0].id)];
+        }
+        assert!(a.run(id));
+        frames(&mut a, &ctx, size, 2);
+        let runs = |a: &EditorApp| a.active_command().is_some() || crate::ui_kit::modal_up() || !a.ed.selection.is_empty();
+        assert!(runs(&a), "{id} runs");
+        for n in 0..4 {
+            let ran = runs(&a);
+            key_frame(&mut a, &ctx, size, egui::Key::Escape);
+            frames(&mut a, &ctx, size, 1);
+            assert_eq!(a.table_shown(), ran, "{id}: Esc {n}, running before it: {ran}");
+            if !ran {
+                break;
+            }
+        }
+        assert!(!a.table_shown() && hidden_toast(&a), "{id}: then Esc leaves the table and says how it comes back");
+    }
+}
+
 /// Esc for a window that came over a cell closes the window: what is typed in the cell stays.
 #[test]
 fn esc_for_a_window_over_a_cell_keeps_what_is_typed() {
