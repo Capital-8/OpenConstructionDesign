@@ -348,3 +348,21 @@ fn undo_with_a_measured_chain_on_screen_undoes_the_model() {
     r.key(Key::Backspace);
     assert_eq!(r.a.view.e3.measure.pts.len(), n - 1);
 }
+
+/// The corner holds the cursor from outside the silhouette too, where the ray passes the wall.
+#[test]
+fn a_corner_is_taken_from_just_outside_the_wall() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    r.flat_look();
+    let (h, t) = (r.a.ed.walls[0].height, r.half());
+    r.a.view.e3.set_tool(Tool::Measure);
+    r.settle();
+    let corner = r.screen([4.0, -t, h]);
+    let next = r.screen([0.0, -t, h]);
+    let out = (corner - next).normalized() * 5.0;
+    r.frame(vec![Event::PointerMoved(corner + out)]);
+    r.frame(vec![Event::PointerMoved(corner + out)]);
+    let s = r.a.view.e3.snap.expect("a snap");
+    assert_eq!(s.kind, SnapKind::Vertex, "{s:?}");
+    assert!((s.p.x - 4.0).abs() < 1e-3 && near(f64::from(s.p.z), h, 1e-3), "{s:?}");
+}
