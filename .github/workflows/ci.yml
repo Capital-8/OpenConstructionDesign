@@ -238,7 +238,7 @@ jobs:
         run: |
           watch=
           if [ "${{ matrix.group }}" = libs-any ] && [ "$RUNNER_OS" = Linux ]; then watch="python tools/stack_watch.py 1800 --"; fi
-          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast
+          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast ${{ matrix.only && format('--only {0}', matrix.only) || '' }}
       - name: commands that hung
         if: always()
         shell: bash
