@@ -542,7 +542,8 @@ fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
         .query_map([crate::views3d::VIEW3D_KIND], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for view in views {
-        let Some(mut spec) = crate::views3d::read_spec(db, view)? else { continue };
+        // a view that does not read must not stop a deletion
+        let Ok(Some(mut spec)) = crate::views3d::read_spec(db, view) else { continue };
         let before = spec.hidden.len();
         let mut kept = Vec::with_capacity(before);
         for (table, id) in std::mem::take(&mut spec.hidden) {
