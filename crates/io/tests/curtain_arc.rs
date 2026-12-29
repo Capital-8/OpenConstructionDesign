@@ -67,3 +67,33 @@ fn dxf_faces_follow_the_arc() {
     }
     assert!((off - 1.6).abs() < 0.12, "the faces stand {off} m off the chord");
 }
+
+/// The panels in the file end on the mullion faces as the model's do.
+#[test]
+fn ifc_panels_of_an_arc_end_like_the_models() {
+    let (m, id) = arc();
+    let (t, _) = export_ifc_with_warnings(&m).unwrap();
+    let line = |r: &str| t.lines().find_map(|l| l.strip_prefix(r)?.strip_prefix('=')).unwrap();
+    let refs = |l: &str| l.split(['(', ',', ')']).filter(|p| p.starts_with('#')).map(str::to_string).collect::<Vec<_>>();
+    let xy = |r: &str| -> Vec<f64> { line(r).split(['(', ',', ')']).filter_map(|v| v.parse().ok()).collect() };
+    // the two long sides of every four cornered outline
+    let sides: Vec<[f64; 2]> = t
+        .lines()
+        .filter(|l| l.contains("=IFCPOLYLINE("))
+        .map(refs)
+        .filter(|p| p.len() == 5)
+        .map(|p| {
+            let p: Vec<Vec<f64>> = p.iter().map(|r| xy(r)).collect();
+            [(p[1][0] - p[0][0]).abs(), (p[2][0] - p[3][0]).abs()]
+        })
+        .collect();
+    let l = m.curtain_layout(id).unwrap();
+    for c in &l.layout.cells {
+        let w = (c.net[1] - c.net[0]).len();
+        let d = (c.skew[1] - c.skew[0]) * 0.0125;
+        assert!(d.abs() > 1e-4 || c.skew == [0.0; 2], "{:?}", c.skew);
+        let found = sides.iter().any(|s| (s[0] - (w - d)).abs() < 1e-6 && (s[1] - (w + d)).abs() < 1e-6);
+        assert!(found, "cell {} {}: {w} {d}", c.i, c.j);
+    }
+    assert!(l.layout.cells.iter().any(|c| c.skew != [0.0; 2]));
+}
