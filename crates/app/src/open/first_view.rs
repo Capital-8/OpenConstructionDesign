@@ -289,6 +289,10 @@ fn fit_plan(a: &mut EditorApp) {
     }
 }
 
+fn starts_in_3d(a: &EditorApp) -> bool {
+    a.focus().first() == Some(&crate::shell::onboard::Focus::Model)
+}
+
 /// After a project replaced the model (`project_ui::after_swap`): picks and shows the view.
 pub fn on_swap(a: &mut EditorApp) {
     let levels: Vec<i64> = a.ed.levels().iter().map(|l| l.0).collect();
@@ -321,6 +325,11 @@ pub fn on_swap(a: &mut EditorApp) {
             a.ed.set_level(l);
             a.view3d = false;
             fit_plan(a);
+        }
+        // nothing drawn yet: the first wall goes on the plan, unless the person starts in 3D
+        First::ThreeD if plan_points(a).is_empty() && a.ed.bodies.is_empty() && !starts_in_3d(a) => {
+            a.view3d = false;
+            a.plan.fit(&a.ed);
         }
         First::ThreeD => {
             a.view3d = true;
