@@ -19,7 +19,7 @@
  "hint.room_sep.first": "বিভাজক লাইনের শুরু",
  "hint.room_sep.end": "লাইনের শেষ; Esc এক ধাপ ফেরায়",
  "hint.zone.place": "জোনের রুমগুলোতে ক্লিক করুন; Enter তৈরি করে",
- "hint.level.place": "লেভেল বসাতে সেকশনে ক্লিক করুন; Esc বের হয়",
+ "hint.level.place": "লেভেল বসাতে সেকশনে ক্লিক করুন; সংখ্যা, Enter: সঠিক উচ্চতা; Esc বের হয়",
  "selcat.ramp": "র‍্যাম্প",
  "selcat.room_sep": "রুম বিভাজক",
  "selcat.zone": "জোন",

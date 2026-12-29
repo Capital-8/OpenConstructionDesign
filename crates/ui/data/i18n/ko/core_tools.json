@@ -19,7 +19,7 @@
  "hint.room_sep.first": "구분선의 시작점",
  "hint.room_sep.end": "선의 끝. Esc는 한 단계 뒤로 갑니다",
  "hint.zone.place": "영역의 방을 클릭하세요. Enter로 만듭니다",
- "hint.level.place": "단면에서 클릭해 레벨을 놓으세요. Esc로 나갑니다",
+ "hint.level.place": "단면에서 클릭해 레벨을 놓으세요. 숫자, Enter: 정확한 높이. Esc로 나갑니다",
  "selcat.ramp": "경사로",
  "selcat.room_sep": "방 구분선",
  "selcat.zone": "영역",

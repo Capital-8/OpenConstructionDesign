@@ -19,7 +19,7 @@
  "hint.room_sep.first": "房间分隔线起点",
  "hint.room_sep.end": "线段终点;Esc 返回上一步",
  "hint.zone.place": "点击分区内的房间;按 Enter 创建",
- "hint.level.place": "点击剖面以放置标高;Esc 退出",
+ "hint.level.place": "点击剖面以放置标高；数字，Enter：精确标高；Esc 退出",
  "selcat.ramp": "坡道",
  "selcat.room_sep": "房间分隔线",
  "selcat.zone": "分区",
