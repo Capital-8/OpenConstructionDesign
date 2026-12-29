@@ -1,0 +1,28 @@
+# The dimension style row of the view and of the dimension tool, then a selected door.
+size 1920x1080
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+run arch.door
+at 4,0
+key Escape
+key Escape
+mode select
+fit
+quiet
+frames 8
+shot view_props.png
+run ann.dim
+frames 8
+shot dim_bar.png
+key Escape
+key Escape
+mode select
+at 4,0
+frames 8
+shot door_props.png

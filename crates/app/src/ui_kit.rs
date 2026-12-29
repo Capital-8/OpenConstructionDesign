@@ -1227,12 +1227,27 @@ pub fn kv_widget_w<R>(
         return kv_widget_w(&mut row, k, want, add);
     }
     let label = key(ui, k).rect;
+    value_cell(ui, k, Some(label), want, add)
+}
+
+/// The value and unit cells of row `k`, its key cell already placed; no `label`: the whole key
+/// cell is free for the value.
+fn value_cell<R>(
+    ui: &mut egui::Ui,
+    k: &str,
+    label: Option<egui::Rect>,
+    want: f32,
+    add: impl FnOnce(&mut egui::Ui, f32) -> R,
+) -> R {
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
     let rtl = in_mirrored_row(ui);
-    let room = if rtl { label.left() - r.max.x } else { r.min.x - label.right() };
-    let room = (room - GAP).max(0.0);
-    let w = want.clamp(WIDGET_W, WIDGET_W + room);
+    let room = match label {
+        Some(l) if rtl => l.left() - r.max.x - GAP,
+        Some(l) => r.min.x - l.right() - GAP,
+        None => key_w(ui),
+    };
+    let w = want.clamp(WIDGET_W, WIDGET_W + room.max(0.0));
     let span = egui::Rect::from_min_size(
         egui::pos2(if rtl { r.max.x - WIDGET_W } else { r.min.x + WIDGET_W - w }, r.min.y),
         egui::vec2(w, h),
@@ -1310,18 +1325,20 @@ pub fn kv_dropdown_whole(
     if want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
         return kv_dropdown_shown(ui, k, salt, sel, items, closed);
     }
-    match mirrored_row(ui) {
-        Some(mut row) => {
-            key(&mut row, k);
-        }
-        None => {
-            key(ui, k);
-            ui.end_row();
-        }
-    }
-    kv_widget_w(ui, "", want, |ui, w| {
+    let add = |ui: &mut egui::Ui, w| {
         ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
-    })
+    };
+    if let Some(mut row) = mirrored_row(ui) {
+        key(&mut row, k);
+        return kv_widget_w(ui, "", want, add);
+    }
+    let label = key(ui, k).rect;
+    // a label that already took a row of its own has left an empty key cell below it
+    if ui.cursor().top() < label.bottom() {
+        ui.end_row();
+        key(ui, "");
+    }
+    value_cell(ui, k, None, want, add)
 }
 
 /// Test hook: where the value widget of row `k` ended up.
