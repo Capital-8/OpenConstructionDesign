@@ -157,6 +157,7 @@
  "whereis.arch.component": "perhe, lohko, kohde, kalusteet, sijoita kohde, lisää kohde",
  "whereis.arch.refplane": "rakennelinja, ohjauslinja, viitelinja, akselilinja",
  "whereis.arch.room": "tila, pinta-ala, huoneen tunniste, huoneen rajaus",
+ "whereis.arch.wall_room": "seinä suorakulmiona, neljä seinää, seinät huoneelle, huoneen seinät, huoneet, seinälaatikko",
  "whereis.arch.zone": "asunto, yksikkö, aluekokonaisuus, palo-osasto",
  "whereis.arch.opening": "aukko, tyhjä tila, leikkaus, seinäaukko",
  "whereis.arch.curtain_wall": "lasitus, julkisivu, liiketilan julkisivu, lasiseinä",

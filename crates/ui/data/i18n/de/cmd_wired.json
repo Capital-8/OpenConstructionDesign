@@ -159,6 +159,7 @@
  "whereis.arch.component": "Familie, Block, Objekt, Möbel, Objekt platzieren, Objekt einfügen",
  "whereis.arch.refplane": "Konstruktionslinie, Hilfslinie, Bezugslinie, Achslinie",
  "whereis.arch.room": "Raum, Fläche, Räumlichkeit, Raumkennzeichnung, Raumbegrenzung",
+ "whereis.arch.wall_room": "Wand als Rechteck, vier Wände, Wände für Räume, Raumwände, Raum aus Wänden, Kasten aus Wänden",
  "whereis.arch.zone": "Wohnung, Einheit, Bereichsgruppe, Brandabschnitt",
  "whereis.arch.opening": "Loch, Aussparung, Ausschnitt, Wandöffnung",
  "whereis.arch.curtain_wall": "Verglasung, Fassade, Schaufensterfront, Glaswand",

@@ -157,6 +157,7 @@
  "whereis.arch.component": "famili, blok, objek, furnitur, tempatkan objek, sisipkan objek",
  "whereis.arch.refplane": "garis konstruksi, garis panduan, garis acuan, garis sumbu",
  "whereis.arch.room": "ruang, area, premis, tag ruang, batas ruang",
+ "whereis.arch.wall_room": "dinding persegi panjang, empat dinding, dinding ruang, dinding ruangan, dinding kamar, kotak dinding",
  "whereis.arch.zone": "apartemen, unit, grup area, kompartemen api",
  "whereis.arch.opening": "lubang, rongga, potongan, bukaan dinding",
  "whereis.arch.curtain_wall": "kaca, fasad, storefront, dinding kaca",
