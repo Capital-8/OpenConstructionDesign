@@ -101,7 +101,11 @@ pub struct UnderlayTask {
     job: Job<Vec<UnderlayRead>>,
     /// Back into the form when the read is cancelled or fails.
     files: Vec<(PathBuf, LevelPick)>,
+    /// PDF files of several pages: name, page placed, pages in the file.
+    pages: PdfPages,
 }
+
+type PdfPages = Arc<std::sync::Mutex<Vec<(String, usize, usize)>>>;
 
 /// The running job of the open flow, kept by `bigfile` next to the other jobs.
 pub enum Task {
@@ -617,6 +621,7 @@ pub fn start_underlay(
     files: Vec<(PathBuf, LevelPick)>,
     unit: Option<f64>,
     ratio: f64,
+    page: usize,
 ) {
     if files.is_empty() {
         return;
@@ -631,6 +636,8 @@ pub fn start_underlay(
         .0
         .file_name()
         .map(|n| n.to_string_lossy().into_owned());
+    let pages = PdfPages::default();
+    let said = pages.clone();
     let job = Job::spawn("job.title.import", move |c: &Arc<Progress>| {
         c.phase("job.stage.read", 0.0, 1.0);
         c.set_total(work.len() as u64);
@@ -639,7 +646,11 @@ pub fn start_underlay(
             check(c)?;
             c.set_detail(&p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default());
             let part = c.child();
-            let r = crate::drawing::read_underlay_with(&p, unit, ratio, 0, &part);
+            let r = crate::drawing::read_underlay_with(&p, unit, ratio, page, &part);
+            if let (true, Some(n)) = (r.is_ok(), crate::drawing::pdf_pages(&p).filter(|n| *n > 1)) {
+                let name = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                said.lock().unwrap_or_else(|e| e.into_inner()).push((name, page.min(n - 1) + 1, n));
+            }
             check(c)?;
             c.set(i as u64 + 1);
             out.push((p, pick, r));
@@ -649,7 +660,7 @@ pub fn start_underlay(
     });
     let size = files.iter().filter_map(|f| crate::bigfile::file_size(&f.0)).sum();
     a.big
-        .set_open(Task::Underlay(Box::new(UnderlayTask { job, files })), name);
+        .set_open(Task::Underlay(Box::new(UnderlayTask { job, files, pages })), name);
     a.big.set_size(Some(size));
 }
 
@@ -713,6 +724,7 @@ pub(crate) fn parked_task(release: Arc<std::sync::atomic::AtomicBool>) -> Task {
     Task::Underlay(Box::new(UnderlayTask {
         job,
         files: Vec::new(),
+        pages: Default::default(),
     }))
 }
 
@@ -776,7 +788,11 @@ pub fn finish(a: &mut EditorApp, t: Task) -> Option<Task> {
                     a.drawing_form.files = u.files;
                     failed(a, &e);
                 }
-                Poll::Done(read) => a.place_read(read),
+                Poll::Done(read) => {
+                    a.place_read(read);
+                    let pages = std::mem::take(&mut *u.pages.lock().unwrap_or_else(|e| e.into_inner()));
+                    a.say_pdf_pages(pages);
+                }
             }
             None
         }

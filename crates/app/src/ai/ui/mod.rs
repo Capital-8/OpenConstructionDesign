@@ -2177,7 +2177,7 @@ impl PanelUi {
                 if let Some(path) = self.attach.get(id).and_then(|a| a.path.clone()) {
                     let level = crate::shell::drawing_win::LevelPick::Existing(app.ed.level);
                     let ratio = self.attach.get(id).and_then(|a| a.ex.scale.as_ref()).map_or(100.0, |s| s.ratio);
-                    crate::open::build::start_underlay(app, vec![(path, level)], None, ratio);
+                    crate::open::build::start_underlay(app, vec![(path, level)], None, ratio, 0);
                 }
             }
             Action::Review => {
