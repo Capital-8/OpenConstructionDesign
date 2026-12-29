@@ -111,6 +111,11 @@ pub fn start(a: &mut EditorApp) {
     }
 }
 
+pub(super) fn with(w: &mut MergeWin, path: PathBuf) {
+    w.pending = Some(path);
+    w.preset = None;
+}
+
 fn begin(w: &mut MergeWin, a: &mut EditorApp, path: PathBuf) {
     let line = match a.ed.model.merge_lineage() {
         Ok(l) => l,
@@ -497,6 +502,11 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
         close |= press_apply(w, a);
     }
     if close {
+        if let Stage::Review(r) = &w.stage {
+            if r.plan.nothing {
+                crate::project_ui::merged(a, &r.prepared.source);
+            }
+        }
         w.stage = Stage::Closed;
     }
 }
@@ -547,6 +557,7 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
                 msg
             };
             a.sh.toasts.push(Level::Info, msg, None);
+            crate::project_ui::merged(a, &r.prepared.source);
             w.stage = Stage::Closed;
             true
         }

@@ -860,6 +860,12 @@ impl ProjectState {
         self.read_only = true;
     }
 
+    /// The version `stamp` of the project's file is in this model now, or was left on purpose.
+    pub(crate) fn set_seen(&mut self, stamp: String) {
+        self.stamp = Some(stamp);
+        self.write_note();
+    }
+
     /// The note beside the working file: which project it is and how the file was left.
     pub(crate) fn write_note(&self) {
         if let Some(w) = self.work_path() {
@@ -1317,16 +1323,17 @@ impl Editor {
     /// Another program or window wrote the project file since it was read or saved here: before
     /// a Save goes over it, that version is kept beside it.
     pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<Option<PathBuf>> {
-        let p = &self.project;
-        let Some(now) = file_stamp(target) else {
-            // there but without a time: the check right before the rename keeps it
-            return Ok(None);
-        };
-        // no stamp: the file was not there when it was last looked at
-        if p.stamp.as_ref() == Some(&now) || !self.is_own_file(target) {
-            return Ok(None);
+        // there but without a time: the check right before the rename keeps it
+        match self.outside_stamp(target) {
+            None => Ok(None),
+            Some(now) => outside::set_aside(target, &now).map(Some),
         }
-        outside::set_aside(target, &now).map(Some)
+    }
+
+    /// Stamp of the version of the project's own file that was not written or read here.
+    pub(crate) fn outside_stamp(&self, target: &Path) -> Option<String> {
+        // no stamp in the project: the file was not there when it was last looked at
+        file_stamp(target).filter(|now| self.project.stamp.as_ref() != Some(now) && self.is_own_file(target))
     }
 
     /// To be taken when a save or an open begins.

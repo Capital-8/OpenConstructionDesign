@@ -31,6 +31,8 @@ mod other_computer;
 mod repair;
 pub(crate) use repair::offer as offer_repair;
 mod save_fail;
+mod shared;
+pub(crate) use shared::merged;
 mod web_save;
 mod old_figures;
 pub(crate) use old_figures::is_recalc;
@@ -95,6 +97,8 @@ enum Pending {
     AdoptBuilt,
     /// A model file becomes a new project: asked now, before the long build.
     BuildFirst(PathBuf),
+    /// The person's own copy goes into the shared file: that one opens, then the merge preview.
+    Bring { copy: PathBuf, shared: PathBuf },
 }
 
 struct SaveJob {
@@ -130,6 +134,8 @@ enum Notice {
     OtherComputer(other_computer::OtherComputer),
     /// Versions set aside before saves, for the person to remove.
     Kept(kept::Review),
+    /// Somebody wrote the project's file since it was opened: merge, another name, or both.
+    Changed(shared::Changed),
     Plain {
         title: String,
         body: String,
@@ -157,6 +163,12 @@ pub struct State {
     sketches_after_save: bool,
     /// The version from outside the last Save kept.
     kept_version: Option<PathBuf>,
+    /// What happens once the shared file is open.
+    then: Option<shared::Then>,
+    /// Stamp of the outside version the next save may set aside without asking.
+    beside: Option<String>,
+    /// The outside version being merged.
+    merging: Option<shared::Merging>,
     /// Finished Open waiting for the answer about edits made meanwhile.
     opened: Option<Opened>,
     /// Finished import build waiting for the unsaved-work answer.
@@ -223,6 +235,8 @@ pub fn register(a: &mut EditorApp) {
         ("file.open_kept", h_open_kept),
         ("file.show_kept", h_show_kept),
         ("file.review_kept", kept::h_review),
+        ("file.own_copy", shared::h_own_copy),
+        ("file.bring_changes", shared::h_bring),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
@@ -658,7 +672,11 @@ fn guard(a: &mut EditorApp, p: Pending) -> bool {
 fn proceed(a: &mut EditorApp, p: Pending) {
     match p {
         Pending::New => do_new(a),
-        Pending::Open(path) => start_open(a, path, false),
+        Pending::Open(path) => {
+            a.project_ui.then = None;
+            start_open(a, path, false)
+        }
+        Pending::Bring { copy, shared } => shared::bring(a, copy, shared),
         Pending::Close => a.project_ui.close_now = true,
         Pending::Sample => crate::help::load_sample(a),
         Pending::Restore { snap, project, unbound } => {
@@ -796,6 +814,7 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         web_save::open(a, path);
         return;
     }
+    shared::opening(a, &path, read_only);
     let (lock, read_only) = if read_only {
         (None, true)
     } else {
@@ -992,6 +1011,9 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             return false;
         }
     };
+    if shared::asks(a, &target) {
+        return false;
+    }
     let outside = Outside::watch(&target);
     match a.ed.keep_outside_version(&target) {
         Ok(Some(k)) => kept::tell(a, &target, vec![k]),
@@ -1147,6 +1169,9 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
             None => a.sh.cat.t("project.upgraded_ro"),
         };
         a.sh.toasts.push(Level::Info, msg, None);
+    }
+    if shared::opened(a, &path, read_only) {
+        return;
     }
     if read_only {
         let msg = a.sh.cat.t("project.read_only_toast");
@@ -1661,6 +1686,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         Some(Notice::Damaged(d)) => return damaged::window(a, ctx, d),
         Some(Notice::OtherComputer(o)) => return other_computer::window(a, ctx, o),
         Some(Notice::Kept(r)) => return kept::window(a, ctx, r),
+        Some(Notice::Changed(n)) => return shared::window(a, ctx, n),
         Some(n) => n,
     };
     let c = &a.sh.cat;
@@ -1668,12 +1694,17 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
     let mut keep = true;
     let mut read_only = None;
     let mut switch = None;
+    let mut own_copy = None;
+    let may_copy = !shared::bringing(a);
     let enter = crate::ui_kit::free_enter(ctx);
     let resp = egui::Modal::new(egui::Id::new("f1.notice")).show(ctx, |ui| match &n {
         Notice::Locked(path) => {
             let name = file_name(path);
             let body = c.tf("project.locked.body", &[("name", name.as_str())]);
             message(ui, th, &c.t("project.locked.title"), &body);
+            if may_copy && shared::offer(ui, c, th) {
+                own_copy = Some(path.clone());
+            }
             right_to_left(ui, |ui| {
                 if primary(ui, th, c.t("project.btn.read_only")).clicked() || enter {
                     read_only = Some(path.clone());
@@ -1700,13 +1731,16 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         Notice::SaveFailed(_)
         | Notice::Damaged(_)
         | Notice::OtherComputer(_)
-        | Notice::Kept(_) => {}
+        | Notice::Kept(_)
+        | Notice::Changed(_) => {}
     });
     if let Some(pid) = switch {
         // the other window is the answer: nothing else to do here
         if !crate::open::window::raise(pid) {
             note_no_window(a);
         }
+    } else if let Some(p) = own_copy {
+        shared::ask_copy(a, p);
     } else if let Some(p) = read_only {
         start_open(a, p, true);
     } else if keep && !resp.should_close() {
@@ -2309,7 +2343,7 @@ mod tests {
         (a, d)
     }
 
-    fn add_level(a: &mut EditorApp, name: &str, z: f64) {
+    pub(super) fn add_level(a: &mut EditorApp, name: &str, z: f64) {
         let name = name.to_string();
         let op = OpFn(Arc::new(move |m: &mut Model| {
             m.add_level(&name, z).map(|_| ())

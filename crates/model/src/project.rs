@@ -503,7 +503,20 @@ pub enum LockError {
 pub struct LockHolder {
     pub pid: String,
     pub host: String,
+    /// Account name of the person there; empty when that program did not tell.
+    pub user: String,
     token: String,
+}
+
+impl LockHolder {
+    /// Person and computer as a message names them.
+    pub fn who(&self) -> String {
+        if self.user.is_empty() {
+            self.host.clone()
+        } else {
+            format!("{}, {}", self.user, self.host)
+        }
+    }
 }
 
 /// Lock on `<target>.lock`, held while this value lives. The system releases it when the process
@@ -568,7 +581,7 @@ impl ProjectLock {
         // older programs read the pid files whole, so the computer has a file of its own
         let token = host_name().filter(|_| shared).and_then(|host| {
             let token = new_token();
-            let text = format!("{}\n{host}\n{token}", crate::process_id());
+            let text = format!("{}\n{host}\n{token}\n{}", crate::process_id(), user_name());
             fs::write(side(&path, ".host"), text).ok().map(|()| token)
         });
         Ok(Self {
@@ -665,6 +678,11 @@ fn host_name() -> Option<&'static str> {
         .as_deref()
 }
 
+fn user_name() -> String {
+    let name = std::env::var("USERNAME").or_else(|_| std::env::var("USER"));
+    clean_host(&name.unwrap_or_default())
+}
+
 /// One short line: the name comes from a file others write and is shown in a window.
 fn clean_host(name: &str) -> String {
     name.trim().chars().filter(|c| !c.is_control()).take(64).collect()
@@ -676,6 +694,7 @@ fn read_holder(lock: &Path) -> Option<LockHolder> {
     let text = fs::read_to_string(side(lock, ".host")).ok()?;
     let mut lines = text.lines();
     let (pid, host, token) = (lines.next()?, clean_host(lines.next()?), lines.next()?);
+    let user = clean_host(lines.next().unwrap_or_default());
     let pid_in = |p: &Path| {
         let t = fs::read_to_string(p).ok()?.trim().to_string();
         (!t.is_empty()).then_some(t)
@@ -685,6 +704,7 @@ fn read_holder(lock: &Path) -> Option<LockHolder> {
     (now == pid && !host.is_empty()).then(|| LockHolder {
         pid: pid.to_string(),
         host,
+        user,
         token: token.to_string(),
     })
 }
@@ -1371,6 +1391,17 @@ mod tests {
         assert!(matches!(ProjectLock::acquire(&p), Err(LockError::Busy)));
         drop(mine);
         assert_eq!(fs::read_dir(&d).unwrap().count(), 0, "nothing is left beside the project");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_holder_is_named_with_the_person_when_known() {
+        let d = dir("lockwho");
+        let p = d.join("house.ddc");
+        lock_of(&p, "999999", "FAR-AWAY", true);
+        assert_eq!(ProjectLock::other_computer(&p).unwrap().who(), "FAR-AWAY");
+        fs::write(side(&p, ".lock.host"), "999999\nFAR-AWAY\nmark\nAnna").unwrap();
+        assert_eq!(ProjectLock::other_computer(&p).unwrap().who(), "Anna, FAR-AWAY");
         let _ = fs::remove_dir_all(d);
     }
 
