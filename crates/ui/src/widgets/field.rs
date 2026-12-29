@@ -84,7 +84,7 @@ pub fn let_go(ui: &Ui, field: Id) {
     let id = held_id(ui);
     ui.data_mut(|d| {
         if d.get_temp::<Held>(id).is_some_and(|h| h.field == field) {
-            d.remove_temp::<Held>(id);
+            d.remove::<Held>(id);
         }
     });
 }
@@ -109,7 +109,7 @@ pub fn waits_for_field(ui: &Ui) -> bool {
     let Some(h) = held(ui) else { return false };
     let id = held_id(ui);
     ui.data_mut(|d| {
-        d.remove_temp::<Held>(id);
+        d.remove::<Held>(id);
         d.insert_temp(h.key.with("reopen"), h.text);
     });
     note_refusal(ui.ctx(), Refusal { open: true, ..h.refusal });
@@ -137,7 +137,7 @@ pub fn reopened(ui: &Ui, key: Id) -> Option<String> {
 pub fn take_refusal(ctx: &egui::Context) -> Option<Refusal> {
     ctx.data_mut(|d| {
         let r = d.get_temp::<Refusal>(refusal_id());
-        d.remove_temp::<Refusal>(refusal_id());
+        d.remove::<Refusal>(refusal_id());
         r
     })
 }
