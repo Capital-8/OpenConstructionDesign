@@ -981,6 +981,19 @@ mod tests {
         }
     }
 
+    /// Narrower than any phone: Redo, then Undo, leave the bar for the File menu.
+    #[test]
+    fn a_bar_under_320_moves_history_into_the_file_menu() {
+        let mut a = app();
+        let ctx = egui::Context::default();
+        for _ in 0..3 {
+            frame_at(&mut a, &ctx, 280.0, vec![]);
+        }
+        assert!(a.chrome.history < 2, "{}", a.chrome.history);
+        let g = a.chrome.title.expect("title bar drawn");
+        assert!(g.left_end <= g.fit.group.left(), "names end {}", g.left_end);
+    }
+
     /// The quick access toolbar sits left of the search field and never under it, at the three
     /// common widths and in a right-to-left language; wider windows show more pins.
     #[test]
