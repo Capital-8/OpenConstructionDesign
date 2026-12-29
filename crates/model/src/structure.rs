@@ -358,6 +358,7 @@ fn column_member(sh: Shape, s: &ColumnSpec, lv: &HashMap<i64, f64>) -> Member {
         column: true,
         start: None,
         end: None,
+        folds: Default::default(),
     }
 }
 
@@ -385,6 +386,7 @@ fn beam_member(sh: Shape, s: &BeamSpec, lv: &HashMap<i64, f64>) -> Member {
         column: false,
         start: None,
         end: None,
+        folds: Default::default(),
     }
 }
 
@@ -476,6 +478,57 @@ fn column_face(ring: &[V2], round: Option<V2>, q: V2, away: V3) -> Option<V3> {
     best.and_then(steep)
 }
 
+/// Vertical cuts and no turn of the section: the planes of such a joint cross in plan alone.
+fn plumb(m: &Member) -> bool {
+    !m.column && m.rotation.abs() < 1e-12 && m.axis_dir().is_some_and(|d| d.z.abs() < 1e-9)
+}
+
+/// Counter-clockwise turn in plan from `a` to `b`, 0 up to a full turn.
+fn turn(a: V3, b: V3) -> f64 {
+    (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y).rem_euclid(std::f64::consts::TAU)
+}
+
+/// The end of the beam at node `p`, leaving it along `away`, under the cuts `planes` at once: of all
+/// of them the one that takes most counts, each across its own part of the width. Returns the plane
+/// of the leftmost part and the dividing lines; None when one would take half the beam or more.
+fn joint_end(me: &Member, p: V3, away: V3, planes: &[Cap], length: f64) -> Option<(Cap, Vec<(f64, Cap)>)> {
+    let u = me.axis_dir()?;
+    let left = v2(-u.y, u.x);
+    let take = |c: &Cap, y: f64| {
+        let q = v3(p.x + left.x * y, p.y + left.y * y, c.p.z);
+        c.n.dot(c.p - q) / c.n.dot(away)
+    };
+    let (lo, hi) = me.extents();
+    let mut at = vec![lo.x, hi.x];
+    for (i, a) in planes.iter().enumerate() {
+        for b in &planes[i + 1..] {
+            // both distances run straight across the width
+            let (d0, d1) = (take(a, 0.0) - take(b, 0.0), take(a, 1.0) - take(b, 1.0));
+            if (d0 - d1).abs() > 1e-9 {
+                let y = d0 / (d0 - d1);
+                if y > lo.x + 1e-7 && y < hi.x - 1e-7 {
+                    at.push(y);
+                }
+            }
+        }
+    }
+    at.sort_by(f64::total_cmp);
+    let mut parts: Vec<(f64, usize)> = vec![];
+    for w in at.windows(2) {
+        let mid = (w[0] + w[1]) / 2.0;
+        let best = (0..planes.len()).max_by(|&i, &j| take(&planes[i], mid).total_cmp(&take(&planes[j], mid)))?;
+        if w.iter().any(|&y| take(&planes[best], y) > 0.5 * length) {
+            return None;
+        }
+        match parts.last_mut() {
+            Some(last) if last.1 == best => last.0 = w[1],
+            _ => parts.push((w[1], best)),
+        }
+    }
+    let base = parts.pop()?.1;
+    Some((planes[base], parts.into_iter().map(|(y, i)| (y, planes[i])).collect()))
+}
+
 /// A flat cell grid for neighbour search (element extents).
 struct Grid {
     cell: f64,
@@ -558,6 +611,7 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
         let (a, b) = ends(me);
         let mut cut = 0.0;
         let mut caps: [Option<Cap>; 2] = [None, None];
+        let mut folds: [Vec<(f64, Cap)>; 2] = Default::default();
         for (k, (p, body, mode)) in [(a, b, spec.join_start), (b, a, spec.join_end)]
             .into_iter()
             .enumerate()
@@ -565,6 +619,29 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
             if mode == BeamJoin::None {
                 continue;
             }
+            let fwd = if k == 0 { -u } else { u }; // towards the joint
+            let mates: Vec<(usize, bool, V3)> = at_end
+                .get(&key(p))
+                .into_iter()
+                .flatten()
+                .filter(|(j, _)| *j != i)
+                .filter_map(|&(j, s)| snapshot[j].axis_dir().map(|d| (j, s, if s { d } else { -d })))
+                .collect();
+            let join = |j: usize, s: bool| if s { beams[j].1.join_start } else { beams[j].1.join_end };
+            let mitres = |m: BeamJoin| matches!(m, BeamJoin::Auto | BeamJoin::Miter);
+            // mitre planes against the neighbours at the node, where all of them are plain cuts
+            let away = -fwd;
+            let bisector = |d: V3| Cap { p, n: d - away };
+            let sides: Vec<(f64, V3)> = if plumb(me) && mitres(mode) {
+                mates
+                    .iter()
+                    .filter(|m| plumb(&snapshot[m.0]) && mitres(join(m.0, m.1)))
+                    .map(|m| (turn(away, m.2), m.2))
+                    .filter(|m| m.0 > 0.17 && m.0 < std::f64::consts::TAU - 0.17)
+                    .collect()
+            } else {
+                vec![]
+            };
             // column
             let host = cgrid
                 .near(flat(p))
@@ -589,22 +666,25 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                     let rest = (b - a).len() * if k == 0 { 1.0 - t } else { t };
                     // a short beam could run out within its slanting end
                     let face = (rest > 3.0 * w.max(h)).then(|| column_face(ring, *round, flat(q), away)).flatten();
-                    caps[k] = Some(Cap { p: q, n: -face.unwrap_or(away) });
+                    let end = Cap { p: q, n: -face.unwrap_or(away) };
+                    caps[k] = Some(end);
+                    // beams that would still overlap beside the column are mitred there
+                    let near = |a: &&(f64, V3), b: &&(f64, V3)| a.0.total_cmp(&b.0);
+                    let inner = |s: &&(f64, V3)| s.0 < std::f64::consts::PI - 1e-3;
+                    let ccw = sides.iter().filter(inner).min_by(near);
+                    let cw = sides.iter().filter(|s| s.0 > std::f64::consts::PI + 1e-3).max_by(near);
+                    let mut planes = vec![end];
+                    planes.extend(ccw.into_iter().chain(cw).map(|s| bisector(s.1)));
+                    if planes.len() > 1 {
+                        if let Some((base, parts)) = joint_end(me, p, away, &planes, (b - a).len()) {
+                            (caps[k], folds[k]) = (Some(base), parts);
+                        }
+                    }
                     continue;
                 }
             }
             // shared end of another beam
-            let fwd = if k == 0 { -u } else { u }; // towards the joint
-            let mates: Vec<(usize, bool, V3)> = at_end
-                .get(&key(p))
-                .into_iter()
-                .flatten()
-                .filter(|(j, _)| *j != i)
-                .filter_map(|&(j, s)| snapshot[j].axis_dir().map(|d| (j, s, if s { d } else { -d })))
-                .collect();
-            let auto = |j: usize, s: bool| {
-                (if s { beams[j].1.join_start } else { beams[j].1.join_end }) == BeamJoin::Auto
-            };
+            let auto = |j: usize, s: bool| join(j, s) == BeamJoin::Auto;
             let mut other_end = mates.first().map(|m| (m.0, m.1));
             if mates.len() > 1 && mode == BeamJoin::Auto && mates.iter().all(|m| auto(m.0, m.1)) {
                 let mut node: Vec<(usize, V3)> = mates.iter().map(|m| (m.0, m.2)).collect();
@@ -622,6 +702,17 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                             caps[k] = Some(cap);
                             continue;
                         }
+                    }
+                } else if sides.len() == mates.len() {
+                    // no two run on in one line: each end is mitred with both its neighbours
+                    let near = |a: &&(f64, V3), b: &&(f64, V3)| a.0.total_cmp(&b.0);
+                    let (ccw, cw) = (sides.iter().min_by(near), sides.iter().max_by(near));
+                    if let (Some(ccw), Some(cw)) = (ccw, cw) {
+                        // section y is left of a→b: the counter-clockwise neighbour at the start only
+                        let (left, right) = if k == 0 { (ccw.1, cw.1) } else { (cw.1, ccw.1) };
+                        caps[k] = Some(bisector(left));
+                        folds[k] = vec![(0.0, bisector(right))];
+                        continue;
                     }
                 }
             }
@@ -689,6 +780,7 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
         let bm = &mut built[first_beam + i];
         bm.m.start = caps[0].or(bm.m.start);
         bm.m.end = caps[1].or(bm.m.end);
+        bm.m.folds = folds;
         bm.cut += cut;
     }
 }
