@@ -277,3 +277,118 @@ fn escape_drops_a_typed_grid_name_and_undo_shows_the_old_one() {
     r.settle(3);
     assert_eq!(r.shown(&label), was);
 }
+
+/// A window with one number and an OK, driven by hand: the number, how often OK ran, open or not.
+struct Ask {
+    ctx: egui::Context,
+    t: f64,
+    v: f64,
+    ran: usize,
+    open: bool,
+    len: bool,
+    field: Pos2,
+    ok: Pos2,
+}
+
+impl Ask {
+    fn new(len: bool) -> Ask {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut w = Ask { ctx, t: 1.0, v: 3.0, ran: 0, open: true, len, field: Pos2::ZERO, ok: Pos2::ZERO };
+        for _ in 0..4 {
+            w.frame(vec![]);
+        }
+        w
+    }
+
+    fn frame(&mut self, events: Vec<Event>) {
+        use crate::ui_kit::{self as kit, NumKind};
+        self.t += 0.05;
+        let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 700.0));
+        let input = egui::RawInput { screen_rect: Some(screen), time: Some(self.t), events, ..Default::default() };
+        let ctx = self.ctx.clone();
+        let _ = ctx.run(input, |c| {
+            if !self.open {
+                return;
+            }
+            let mut open = true;
+            let (v, ran, len) = (&mut self.v, &mut self.ran, self.len);
+            let mut at = (Pos2::ZERO, Pos2::ZERO);
+            kit::Dialog::new("t.held", "Title", kit::DialogSize::Form).open(&mut open).show(c, |ui| {
+                let kind = if len { NumKind::Len(crate::units::Units::Metric) } else { NumKind::COUNT };
+                kit::props(ui, "t.held", |ui| {
+                    kit::kv_field_lang(ui, egui::Id::new("t.held.v"), "Number", v, kind, 1.0, 50.0, "", false);
+                });
+                let r = kit::probed(ui.ctx(), "Number").expect("the field was drawn");
+                at.0 = Pos2::new(r.left() + r.width() * 0.4, r.center().y);
+                kit::dialog_footer(ui, |ui| {
+                    if kit::primary_action(ui, "OK", None) {
+                        *ran += 1;
+                    }
+                    at.1 = Pos2::new(ui.min_rect().right() - 12.0, ui.min_rect().center().y);
+                });
+            });
+            self.open = open;
+            (self.field, self.ok) = at;
+        });
+    }
+
+    fn click(&mut self, pos: Pos2) {
+        self.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.frame(vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+        }
+        self.frame(vec![]);
+    }
+
+    fn key(&mut self, key: Key, modifiers: Modifiers) {
+        for pressed in [true, false] {
+            self.frame(vec![Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }]);
+        }
+    }
+
+    fn typed(&mut self, text: &str) {
+        self.click(self.field);
+        self.over(text);
+    }
+
+    fn over(&mut self, text: &str) {
+        self.key(Key::A, Modifiers::COMMAND);
+        self.frame(vec![Event::Text(text.into())]);
+    }
+}
+
+#[test]
+fn ok_waits_for_a_refused_number_and_cancel_does_not() {
+    use ddc_ui::widgets::field::take_refusal;
+    for len in [true, false] {
+        for bad in ["abc", "99999999"] {
+            let tag = format!("length {len}, {bad}");
+            let mut w = Ask::new(len);
+            w.typed(bad);
+            w.click(w.ok);
+            assert_eq!((w.ran, w.v, w.open), (0, 3.0, true), "{tag}: OK ran");
+            assert!(w.ctx.memory(|m| m.focused()).is_some(), "{tag}: the field has the focus");
+            let said = take_refusal(&w.ctx).expect("a reason");
+            assert!(said.open && said.label == "Number", "{tag}: {said:?}");
+            // again, and by Enter after Tab
+            w.click(w.ok);
+            assert_eq!(w.ran, 0, "{tag}: the second press ran");
+            w.key(Key::Tab, Modifiers::NONE);
+            w.click(Pos2::new(5.0, 5.0));
+            w.click(w.field);
+            w.key(Key::Enter, Modifiers::NONE);
+            assert_eq!((w.ran, w.v), (0, 3.0), "{tag}: Enter ran");
+            // a right number runs
+            w.over(if len { "4000" } else { "4" });
+            w.click(w.ok);
+            assert_eq!((w.ran, w.v), (1, 4.0), "{tag}: a right number");
+            // Esc leaves the field, then the window
+            let mut w = Ask::new(len);
+            w.typed(bad);
+            w.key(Key::Escape, Modifiers::NONE);
+            w.frame(vec![]);
+            w.key(Key::Escape, Modifiers::NONE);
+            assert_eq!((w.open, w.ran, w.v), (false, 0, 3.0), "{tag}: Esc");
+        }
+    }
+}
