@@ -245,11 +245,6 @@ pub(super) fn bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &Library) {
     });
 }
 
-/// Enter was pressed in the field that just lost the keyboard to it.
-fn entered(ui: &egui::Ui, r: &egui::Response) -> bool {
-    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
-}
-
 fn entry(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &Library, s: &mut State) {
     let hint = cat.t("library_ai.hint");
     let mut go = false;
@@ -275,7 +270,7 @@ fn entry(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &Library, s: &mut St
                     .labelled_by(field_id().with("lbl"), &hint)
                     .width(w)
                     .show(ui, th);
-                go |= entered(ui, &out.response) && !s.text.trim().is_empty();
+                go |= kit::enter_runs(ui, &out.response) && !s.text.trim().is_empty();
             });
         });
     });
@@ -615,7 +610,7 @@ fn change_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut State, made:
                     .labelled_by(change_id().with("lbl"), &hint)
                     .width(w)
                     .show(ui, th);
-                go |= entered(ui, &out.response);
+                go |= kit::enter_runs(ui, &out.response);
             });
         });
     });
@@ -701,23 +696,14 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut State, made: &mu
         }
         let (mut text, error) = s.edits.get(&i).cloned().unwrap_or_else(|| (made.shown(i), None));
         let id = egui::Id::new(("c.lib.ai.param", i));
-        let out = ui
-            .horizontal(|ui| {
-                ui.with_layout(kit::from_far_end(ui), |ui| {
-                    let out = TextField::new(&mut text)
-                        .id(id)
-                        .labelled_by(id.with("lbl"), &label)
-                        .error(error.is_some())
-                        .width(full * 0.5)
-                        .show(ui, th);
-                    kit::column_left_over(ui, |ui| {
-                        widgets::elided_label(ui, &label, th.font(Role::Body), sem.text_primary)
-                    });
-                    out
-                })
-                .inner
-            })
-            .inner;
+        // the name stands over its field: a long one has the whole column
+        widgets::wrapped_label(ui, &label, th.font(Role::Body), sem.text_primary, 2);
+        let out = TextField::new(&mut text)
+            .id(id)
+            .labelled_by(id.with("lbl"), &label)
+            .error(error.is_some())
+            .width(full)
+            .show(ui, th);
         if let Some(e) = &error {
             widgets::wrapped_label(ui, e, th.font(Role::Small), sem.danger, 2);
         }
@@ -792,7 +778,7 @@ fn keep_card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut State) {
         let half = (ui.available_width() - space::SM) / 2.0;
         ui.horizontal(|ui| {
             let out = TextField::new(&mut k.name).id(id).hint(&hint).labelled_by(id.with("lbl"), &hint).width(half).show(ui, th);
-            save |= entered(ui, &out.response);
+            save |= kit::enter_runs(ui, &out.response);
             if out.changed {
                 (k.error, k.own) = (None, false);
             }
@@ -848,7 +834,7 @@ pub(super) fn own_buttons(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, e: &Entr
                     let (id, hint) = (egui::Id::new("c.lib.ai.rename"), cat.t("library_ai.name"));
                     let w = ui.available_width();
                     let out = TextField::new(to).id(id).hint(&hint).labelled_by(id.with("lbl"), &hint).width(w).show(ui, th);
-                    go = entered(ui, &out.response);
+                    go = kit::enter_runs(ui, &out.response);
                 }
                 None => {
                     let ask = cat.tf("library_ai.delete_ask", &[("name", &m.name)]);
