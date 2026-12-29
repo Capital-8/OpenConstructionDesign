@@ -277,10 +277,12 @@ where
     out
 }
 
-/// `EditDim` runs `update_dim`, the one operation that may raise the claim, and only if accepted.
+/// Only an accepted dimension edit or parameter of a type older builds cannot read may raise it.
 fn claim_after(claim: &mut ReaderClaim, m: &Model, log: &[String]) {
     let op = log.last().map_or("", String::as_str);
-    claim.step(m, op.contains(" ok EditDim("), &format!("after {op}"));
+    let new_type = || ["Angle", "Material", "Reference"].iter().any(|t| op.contains(&format!("ptype: {t}")));
+    let may_raise = op.contains(" ok ") && (op.contains(" ok EditDim(") || new_type());
+    claim.step(m, may_raise, &format!("after {op}"));
 }
 
 fn one_seq<O, G, A>(

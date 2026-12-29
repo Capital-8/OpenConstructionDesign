@@ -50,8 +50,26 @@ const MISSING: i64 = 9_999;
 /// Outside the journal (clash statuses): not part of the undo contract.
 const SKIP: &[&str] = &["clash_item"];
 
+/// Everything but `meta.min_reader`, which outlives an undo on purpose; `Sess::step` follows it.
 fn snap(m: &Model) -> Vec<TableRows> {
-    ec::dump_except(m, SKIP)
+    let mut d = ec::dump_except(m, SKIP);
+    for (t, rows) in &mut d {
+        rows.retain(|r| t != "meta" || !r.starts_with("Text(\"min_reader\")"));
+    }
+    d
+}
+
+fn min_reader(m: &Model) -> Result<i64, String> {
+    m.sql()
+        .query_row("SELECT CAST(value AS INTEGER) FROM meta WHERE key='min_reader'", [], |r| r.get(0))
+        .map_err(|e| format!("min_reader: {e}"))
+}
+
+/// The project has a parameter of a type builds before format 70 cannot read.
+fn has_new_type(m: &Model) -> Result<bool, String> {
+    m.sql()
+        .query_row("SELECT EXISTS(SELECT 1 FROM pparam WHERE ptype IN ('angle','material','reference'))", [], |r| r.get(0))
+        .map_err(|e| format!("pparam: {e}"))
 }
 
 fn job<F>(f: F) -> Job
@@ -1241,6 +1259,8 @@ struct Sess {
     /// Undo-then-redo identity is checked on every `every`-th accepted op.
     every: usize,
     files: Vec<PathBuf>,
+    /// `min_reader` after the last step.
+    claim: i64,
 }
 
 impl Sess {
@@ -1252,7 +1272,9 @@ impl Sess {
             return Err("fixture is on the undo stack".into());
         }
         let first = snap(&ed.model);
+        let claim = min_reader(&ed.model)?;
         Ok(Sess {
+            claim,
             ed,
             fx,
             states: vec![first],
@@ -1278,7 +1300,15 @@ impl Sess {
                 Some(j) => self.apply(j),
                 None => Ok(()),
             },
+        }?;
+        // opening a file works the claim out anew from what the file holds
+        let (was, now) = (self.claim, min_reader(&self.ed.model)?);
+        let raised = now > was && !(now == 70 && has_new_type(&self.ed.model)?);
+        if raised || (now < was && a.kind != Kind::SaveReopen) {
+            return Err(format!("min_reader {was} -> {now}"));
         }
+        self.claim = now;
+        Ok(())
     }
 
     fn record(&mut self) {

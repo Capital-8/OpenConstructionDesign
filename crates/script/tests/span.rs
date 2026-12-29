@@ -404,8 +404,12 @@ fn piers_and_footings_agree_with_a_second_calculation() {
         let wind = 1.5 * face / 2.0;
         let list: Vec<&String> = r.log.iter().filter(|l| l.starts_with("P pier at x = ")).collect();
         assert_eq!(list.len(), 2 * piers, "{:?}", r.log);
-        let (mut n_most, mut h_most) = (0.0f64, 0.0f64);
-        for line in list {
+        // the two piers of a line share their name: a footing belongs to the pier of its place
+        let feet: Vec<&String> = r.log.iter().filter(|l| l.starts_with("P footing of the pier at x = ")).collect();
+        assert_eq!(feet.len(), list.len(), "{:?}", r.log);
+        let mut n_most = 0.0f64;
+        let mut sides: std::collections::BTreeMap<&str, Vec<f64>> = Default::default();
+        for (line, foot) in list.into_iter().zip(feet) {
             let at = line.split('|').next().unwrap().trim_start_matches("P ");
             // tube, wall, vertical, sideways, ratio
             let v = numbers(line.split('|').nth(2).unwrap());
@@ -415,19 +419,27 @@ fn piers_and_footings_agree_with_a_second_calculation() {
             let (short, long) = (z - 0.9, z - 0.25);
             assert!(pier_by_hand(tube, n, h - 0.5, short) <= ratio + 0.02 && pier_by_hand(tube, n, h + 0.5, long) >= ratio - 0.02, "{line}");
             assert!(ratio <= 0.95 && pier_by_hand(TUBES[k - 1], n, h + 0.5, long) > 0.95, "one size smaller would do: {line}");
-            // sized for the vertical force alone it would not pass
-            let mid = (short + long) / 2.0;
-            let old = TUBES.iter().find(|t| pier_by_hand(**t, n, 0.0, mid) <= 0.95).unwrap();
-            assert!(pier_by_hand(*old, n, h, mid) > 0.95, "{old:?} {line}");
-            let foot = r.log.iter().find(|l| l.starts_with(&format!("P footing of the {at}|"))).unwrap_or_else(|| panic!("{at}: {:?}", r.log));
+            // sized for the vertical force alone it would not pass; the pier is as long as its own ratio says
+            let (mut l, mut most) = (short, long);
+            for _ in 0..40 {
+                let mid = (l + most) / 2.0;
+                if pier_by_hand(tube, n, h, mid) < ratio { l = mid } else { most = mid }
+            }
+            let old = TUBES.iter().find(|t| pier_by_hand(**t, n, 0.0, l) <= 0.95).unwrap();
+            assert!(pier_by_hand(*old, n, h, l) > 0.95, "{old:?} {l:.2} m {line}");
+            assert!(foot.starts_with(&format!("P footing of the {at}|")), "{foot}; {line}");
             let b = *numbers(foot.split('|').nth(2).unwrap()).last().unwrap();
             assert!(foot.contains("|passes|"), "{foot}");
             assert!(soil_by_hand(n / 1.4, (h - 0.5) * short / 1.4, b + 0.05) <= 201.0, "{foot}; {line}");
             let b_old = (n / 1.4 / 200.0).sqrt().max(1.6);
             assert!(soil_by_hand(n / 1.4, (h + 0.5) * long / 1.4, b_old) > 200.0 && b + 0.05 > b_old, "{b_old} {foot}");
             println!("{kind} {span} m, {piers} piers, {at}: {n} kN, {h} kN; {old:?} -> {tube:?} ratio {ratio}; footing {b_old:.2} -> {b} m");
-            (n_most, h_most) = (n_most.max(n), h_most.max(h));
+            n_most = n_most.max(n);
+            sides.entry(at).or_default().push(h);
         }
+        // how the two girders share the wind depends on their stiffness, their sum does not
+        assert!(sides.values().all(|s| s.len() == 2), "{sides:?}");
+        let h_most = sides.values().map(|s| s.iter().sum::<f64>() / 2.0).fold(0.0, f64::max);
         // a truss gives way in shear too: its inner supports take less than those of a beam
         let coef = if piers == 1 { 1.25 } else if piers == 2 { 1.1 } else { 1.143 };
         let least = if kind == "truss" { 0.97 } else { coef * 0.95 };

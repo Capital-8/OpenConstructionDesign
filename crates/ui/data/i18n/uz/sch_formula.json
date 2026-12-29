@@ -89,7 +89,7 @@
  "sch.group.empty": "(bo'sh)",
  "sch.filter.empty": "bo'sh",
  "sch.edit.failed": "O'zgartirilmadi: {e}",
- "sch.edit.not_number": "O'zgartirilmadi: “{text}” son emas",
+ "sch.edit.not_number": "“{text}” son emas",
  "sch.edit.no_type": "O'zgartirilmadi: “{text}” turi yo'q",
  "sch.edit.no_panel_kind": "O'zgartirilmadi: “{text}” panel turi yo'q (ishlating: {kinds})",
  "sch.edit.no_phase": "O'zgartirilmadi: “{text}” bosqichi yo'q",

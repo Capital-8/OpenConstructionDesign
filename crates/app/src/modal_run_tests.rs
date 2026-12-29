@@ -302,7 +302,7 @@ fn modal_runs_go_out_of_date_when_element_loads_are_set_changed_or_deleted() {
 fn bg_app() -> EditorApp {
     let mut m = sample();
     footings(&mut m);
-    let mut a = EditorApp::new(crate::editor::Editor::seeded(m).expect("editor"), None, "t".into());
+    let mut a = EditorApp::new(crate::editor::Editor::over(m).expect("editor"), None, "t".into());
     a.ed.bg = true;
     a
 }

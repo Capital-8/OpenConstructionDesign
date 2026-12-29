@@ -214,6 +214,8 @@ fn kept_copies(path: &Path) -> Vec<Kept> {
         bytes: v.bytes,
         path: v.path,
     }));
+    // last: nobody can say when they were kept
+    out.extend(ddc_model::versions::undated(path).into_iter().map(|(path, bytes)| Kept { at: UNIX_EPOCH, bytes, path }));
     out.sort_by(|a, b| b.at.cmp(&a.at));
     out
 }
@@ -388,7 +390,7 @@ pub(super) fn lines(c: &Catalog, d: &Damaged, ru: bool) -> Vec<String> {
     let mut v = vec![c.tf(body, &[("detail", detail.as_str())])];
     if let Some(p) = &d.prev {
         // a version is named by its time and hash: the project's name says more
-        let version = ddc_model::versions::kept_at(&p.path).is_some();
+        let version = p.path.parent() == Some(ddc_model::versions::versions_dir(&d.path).as_path());
         let name = super::file_name(if version { &d.path } else { &p.path });
         let date = recover_win::fmt_time(p.at);
         v.push(c.tf("project.damaged.prev", &[("name", name.as_str()), ("date", date.as_str())]));

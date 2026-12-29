@@ -2124,7 +2124,7 @@ mod tests {
         std::fs::create_dir_all(&work).unwrap();
         let proj = d.join("house.ddc");
         std::fs::write(&proj, b"as saved").unwrap();
-        let ahead = std::time::SystemTime::now() + std::time::Duration::from_secs(600);
+        let ahead = web_time::SystemTime::now() + std::time::Duration::from_secs(600);
         std::fs::OpenOptions::new().write(true).open(&proj).unwrap().set_modified(ahead).unwrap();
         dead_work(&work, "1-0-7", Some(&proj));
         sweep_dir(&work, &auto);
