@@ -6,7 +6,7 @@
 use super::Rig;
 use crate::editor::Sel;
 use ddc_geom::{v2, V2};
-use ddc_model::{DimKind, DimRef, DimSpec, OpeningSpec, TagHost};
+use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, OpeningSpec, TagHost};
 use egui::{Event, Key, Modifiers};
 
 impl Rig {
@@ -125,6 +125,19 @@ fn move_without_a_selection_takes_only_what_the_filter_lets_through() {
     assert_eq!(r.a.ed.selection, vec![Sel::Opening(win)]);
 }
 
+#[test]
+fn move_without_a_selection_takes_a_drawn_line_that_lies_over_a_wall() {
+    let (mut r, _, _, _) = scene();
+    let shape = AnnoShape::Line { pts: vec![(-2.0, -2.5), (-2.0, -1.5)], closed: false };
+    let line = r.a.ed.model.add_anno(AnnoView::Plan(r.a.ed.level), &shape, None, None).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.selection.clear();
+    r.settle(2);
+    assert!(r.a.run("mod.move"));
+    r.tap(-2.0, -2.0);
+    assert_eq!(r.a.ed.selection, vec![Sel::Anno(line)]);
+}
+
 /// One test for every use of the clipboard: it is one for the process.
 #[test]
 fn a_paste_lands_on_ends_at_typed_values_on_levels_and_in_another_project() {
@@ -170,6 +183,21 @@ fn a_paste_lands_on_ends_at_typed_values_on_levels_and_in_another_project() {
     r.write("700");
     r.escape(3);
     assert_eq!((r.a.ed.walls.len(), r.a.ed.undo_len()), (2, undo));
+
+    // the number typed for a paste is gone with it: the next command gets its first click
+    copy(&mut r);
+    r.write("700");
+    r.escape(1);
+    let (low_type, other) = (r.a.ed.walls[0].wall_type, r.a.ed.types.iter().map(|t| t.id).max().unwrap());
+    let right = r.a.ed.walls.iter().find(|w| w.id != low).unwrap().id;
+    assert_ne!(low_type, other, "the project has several wall types");
+    r.a.ed.model.set_wall_type(low, other).unwrap();
+    r.a.ed.reload().unwrap();
+    r.select(&[low]);
+    assert!(r.a.run("mod.match"));
+    r.tap(3.0, 0.0);
+    r.escape(3);
+    assert_eq!(r.a.ed.walls.iter().find(|w| w.id == right).unwrap().wall_type, other, "the first click was lost");
 
     // the level above, in the same place
     copy(&mut r);

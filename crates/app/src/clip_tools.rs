@@ -137,6 +137,15 @@ struct State {
     project: Option<(String, u64)>,
 }
 
+impl State {
+    /// What waits for a click now; the typed value and the snap belonged to the one before.
+    fn arm(&mut self, a: Option<Armed>) {
+        self.armed = a;
+        self.input.clear();
+        self.snap = None;
+    }
+}
+
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
 }
@@ -199,7 +208,7 @@ pub(crate) fn note_table(rect: egui::Rect) {
 
 /// Clears everything waiting for a click: another command cancels paste and match, but not a group edit.
 pub fn reset() {
-    with(|s| s.armed = None);
+    with(|s| s.arm(None));
 }
 
 /// Command of what waits for a click, while `handle` would take it (`interact::Scope`).
@@ -620,9 +629,7 @@ fn paste(a: &mut EditorApp) {
     a.ed.set_mode(Mode::Select);
     a.ed.status = Some(t("clip.paste_hint"));
     with(|s| {
-        s.armed = Some(Armed::Paste(c));
-        s.input.clear();
-        s.snap = None;
+        s.arm(Some(Armed::Paste(c)));
     });
 }
 
@@ -680,7 +687,7 @@ fn match_cmd(a: &mut EditorApp) {
             let sample = one.clone();
             a.ed.set_mode(Mode::Select);
             a.ed.status = Some(t("clip.match_hint"));
-            with(|s| s.armed = Some(Armed::Match(sample)));
+            with(|s| s.arm(Some(Armed::Match(sample))));
         }
         [first, rest @ ..] => {
             let (k, id) = first.clone();
@@ -952,7 +959,7 @@ fn arm_place(a: &mut EditorApp, group: i64) {
     };
     a.ed.set_mode(Mode::Select);
     a.ed.status = Some(t("clip.place_hint"));
-    with(|s| s.armed = Some(Armed::Place(group, Arc::new(c))));
+    with(|s| s.arm(Some(Armed::Place(group, Arc::new(c)))));
 }
 
 pub fn register(app: &mut EditorApp) {
@@ -1077,13 +1084,18 @@ fn aim(ed: &Editor, p: V2) {
             let r = ed.tool.radius;
             let list = |q: V2| crate::snap_refine::gate(ed.snap_list(q, None, r, None), q, ed.tool.no_snap);
             let own = list(p).first().copied();
-            let ends = c.ghost.iter().take(SNAP_ENDS / 2).flat_map(|g| [v2(g[0], g[1]), v2(g[2], g[3])]);
+            let mut ends: Vec<V2> = c.ghost.iter().flat_map(|g| [v2(g[0], g[1]), v2(g[2], g[3])]).collect();
+            if ends.len() > SNAP_ENDS {
+                // the outermost ones: they meet what stands around
+                ends.select_nth_unstable_by(SNAP_ENDS, |a, b| (*b - center).len().total_cmp(&(*a - center).len()));
+                ends.truncate(SNAP_ENDS);
+            }
             let binds = |s: &crate::snap::Snap| {
                 use crate::snap::SnapKind::{Center, Endpoint, Intersection, Midpoint, Quadrant};
                 matches!(s.kind, Endpoint | Midpoint | Intersection | Center | Quadrant)
             };
             let held = own.filter(binds).map(|s| (s.p, s)).or_else(|| {
-                ends.filter_map(|e| {
+                ends.iter().filter_map(|&e| {
                     let q = p + (e - center);
                     let s = list(q).first().copied().filter(binds)?;
                     Some((p + (s.p - q), s))
@@ -1279,7 +1291,7 @@ fn project_changed(a: &EditorApp) {
     });
     if changed {
         with(|s| {
-            s.armed = None;
+            s.arm(None);
             s.editing = None;
         });
     }
