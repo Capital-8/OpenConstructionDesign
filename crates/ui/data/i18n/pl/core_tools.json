@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Początek linii separatora",
  "hint.room_sep.end": "Koniec linii; Esc cofa krok",
  "hint.zone.place": "Kliknij pomieszczenia strefy; Enter tworzy",
- "hint.level.place": "Kliknij w przekroju, aby umieścić poziom; Esc wychodzi",
+ "hint.level.place": "Kliknij w przekroju, aby umieścić poziom; liczba, Enter: dokładna rzędna; Esc wychodzi",
  "selcat.ramp": "Pochylnie",
  "selcat.room_sep": "Separatory pomieszczeń",
  "selcat.zone": "Strefy",

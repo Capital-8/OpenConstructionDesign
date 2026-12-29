@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Início da linha do aba",
  "hint.room_sep.end": "Fim da linha; Esc recua um passo",
  "hint.zone.place": "Clique nos espaços da zona; Enter cria",
- "hint.level.place": "Clique na seção para colocar um piso; Esc sai",
+ "hint.level.place": "Clique na seção para colocar um piso; número, Enter: cota exata; Esc sai",
  "selcat.ramp": "Rampas",
  "selcat.room_sep": "Abas de espaços",
  "selcat.zone": "Zonas",

@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Anfang der Trennlinie",
  "hint.room_sep.end": "Ende der Linie; Esc geht einen Schritt zurück",
  "hint.zone.place": "Die Räume der Zone anklicken; Enter erstellt",
- "hint.level.place": "Im Schnitt klicken, um ein Geschoss zu platzieren; Esc beendet",
+ "hint.level.place": "Im Schnitt klicken, um ein Geschoss zu platzieren; Zahl, Enter: genaue Höhe; Esc beendet",
  "selcat.ramp": "Rampen",
  "selcat.room_sep": "Raumtrenner",
  "selcat.zone": "Zonen",
