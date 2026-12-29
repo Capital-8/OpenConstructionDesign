@@ -624,22 +624,36 @@ fn a_note_on_an_air_box_stays_on_its_storey_when_another_storey_gets_a_room_more
         let mut st = ed.model.sql().prepare(sql).unwrap();
         st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
     };
-    set(&mut ed, json!({"typology": "hospital_wing", "floors": 4}));
-    let was = boxes(&ed);
+    // the storey and the room a plan has each stored box for
+    let served = |ed: &Editor, input: &serde_json::Value| -> HashMap<i64, (Option<u32>, Option<String>)> {
+        let b = build(input).unwrap();
+        let p = super::super::gen_arcs::merge(&b.project).0;
+        let (dc, timber) = (ddc_gen::project::dc::design(&b.spec, &p), ddc_gen::project::timber::design(&b.spec, &p));
+        let units = numbered::units(&p, &key_map(&p, 1), numbered::mech_plan(&b.spec, &p).as_ref(), &dc, &timber);
+        let recs = load(&ed.model, "P1").unwrap().recs;
+        units.into_iter().filter_map(|(rel, u)| Some((recs.get(&rel)?.id, (u.floor, u.room)))).collect()
+    };
+    let (first, second) = (
+        json!({"typology": "hospital_wing", "floors": 4}),
+        json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"2": [theatre]}}),
+    );
+    set(&mut ed, first.clone());
+    let (was, room_was) = (boxes(&ed), served(&ed, &first));
+    assert!(was.keys().filter(|id| room_was[*id].1.is_some()).count() > 1, "the boxes serve rooms");
     let storeys: BTreeSet<i64> = was.values().copied().collect();
     assert!(storeys.len() > 1, "boxes on one storey alone prove nothing");
     for id in was.keys() {
         let text = Value::Text(format!("box {id}"));
         ed.model.set_prop("comp", *id, "Note", Some((text, ""))).unwrap();
     }
-    let named = set(&mut ed, json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"2": [theatre]}}));
-    let now = boxes(&ed);
+    let named = set(&mut ed, second.clone());
+    let (now, room_now) = (boxes(&ed), served(&ed, &second));
     let mut stay = BTreeSet::new();
     for (id, at) in &was {
         match now.get(id) {
             Some(level) => {
                 assert_eq!(level, at, "box {id} is a box of another storey now");
-                assert_eq!(ed.model.props("comp", *id).unwrap().iter().filter(|p| format!("{p:?}").contains(&format!("box {id}"))).count(), 1);
+                assert_eq!(room_now[id], room_was[id], "box {id} is the box of another room now");
                 stay.insert(*at);
             }
             None => assert!(named.iter().any(|n| n.0 == *id && n.1.contains(&format!("box {id}"))), "box {id} went unnamed"),

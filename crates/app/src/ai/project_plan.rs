@@ -3304,6 +3304,7 @@ pub fn compile(
             }
             Err(_) => Default::default(),
         };
+        let units = numbered::stored(&cx.ed.model, &prev, &units)?;
         let now = numbered::units(p, &keys, mech.as_ref(), &dc, &timber);
         let moved = by_key(&cx.ed.model, &prev, (&had, &keys), &was, &places(p), (&units, &now))?;
         name_moved(cx, &moved.moved)?;
