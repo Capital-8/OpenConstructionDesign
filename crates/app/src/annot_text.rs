@@ -1951,12 +1951,7 @@ fn cached_lists(ed: &Editor, c: &Catalog) -> Rc<Lists> {
 
 fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64, hi: f64) -> bool {
     ui.label(label);
-    ui.add(
-        egui::DragValue::new(v)
-            .speed(0.1)
-            .range(lo..=hi)
-            .suffix(format!(" {unit}")),
-    )
+    ui.add(crate::ui_kit::local_drag(egui::DragValue::new(v).speed(0.1).range(lo..=hi).suffix(format!(" {unit}"))))
     .changed()
 }
 

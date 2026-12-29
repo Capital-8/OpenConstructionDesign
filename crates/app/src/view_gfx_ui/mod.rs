@@ -995,7 +995,7 @@ pub(super) fn over_cells_marked(
     ui.horizontal(|ui| match o.line_weight {
         Some(mut w) => {
             if ui
-                .add(egui::DragValue::new(&mut w).range(0.25..=8.0).speed(0.05))
+                .add(crate::ui_kit::local_drag(egui::DragValue::new(&mut w).range(0.25..=8.0).speed(0.05)))
                 .changed()
             {
                 o.line_weight = Some(w);
