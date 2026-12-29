@@ -4215,4 +4215,111 @@ pub(crate) mod tests {
         ed.undo();
         assert_eq!(slabs(&ed), 1, "one undo step");
     }
+
+    /// One arc wall from (0, 0) to (4, 0): radius 2.5 about (2, 1.5), its middle at (2, -1).
+    fn arc_wall(ed: &mut Editor) -> (i64, ddc_geom::arc::ArcAxis) {
+        walls(ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let id = ed.walls[0].id;
+        ed.model.set_wall_bulge(id, 0.5).unwrap();
+        ed.reload().unwrap();
+        let ax = ddc_geom::arc::ArcAxis::new(v2(0.0, 0.0), v2(4.0, 0.0), 0.5, ddc_geom::Tol::default()).unwrap();
+        assert!(near(ax.point_at(ax.length() / 2.0), v2(2.0, -1.0)));
+        (id, ax)
+    }
+
+    #[test]
+    fn an_arc_wall_offsets_to_the_side_of_the_click() {
+        for (y, want) in [(-0.95, 2.2), (-1.05, 2.8)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let (id, ax) = arc_wall(&mut ed);
+            let mut t = ModTool::new(Op::Offset, &[]);
+            t.opts.dist = 0.3;
+            assert_eq!(t.click(&mut ed, v2(2.0, y)), Out::Done);
+            let n = ed.walls.iter().find(|w| w.id != id).expect("the copy");
+            let r = (n.a - ax.center).len();
+            assert!((r - want).abs() < 1e-6, "click at y = {y}: radius {r}, not {want}");
+        }
+    }
+
+    #[test]
+    fn an_arc_wall_splits_where_it_is_clicked_and_at_the_typed_length_of_arc() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (id, ax) = arc_wall(&mut ed);
+        let at = ax.point_at(ax.length() * 0.25);
+        let mut t = ModTool::new(Op::Split, &[]);
+        assert_eq!(t.click(&mut ed, at), Out::Done);
+        assert_eq!(ed.walls.len(), 2);
+        assert!(near(ends(&ed, id).1, at), "{:?} is not {at:?}", ends(&ed, id).1);
+        ed.undo();
+        "1000".chars().for_each(|c| t.char(c));
+        assert_eq!(t.click(&mut ed, at), Out::Done);
+        assert!(near(ends(&ed, id).1, ax.point_at(1.0)));
+        ed.undo();
+        // longer than the wall, and longer than its whole circle
+        for text in ["9000", "16000"] {
+            t.input = text.into();
+            assert!(matches!(t.click(&mut ed, at), Out::Error(_)), "{text}");
+            assert_eq!(ed.walls.len(), 1, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_window_in_an_arc_wall_is_boxed_where_it_is_drawn() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (id, ax) = arc_wall(&mut ed);
+        let spec = ddc_model::OpeningSpec {
+            along: ax.length() / 2.0 - 0.5,
+            width: 1.0,
+            sill: 0.9,
+            height: 1.2,
+            kind: "window".into(),
+        };
+        let o = ed.model.add_opening(id, &spec).unwrap();
+        ed.reload().unwrap();
+        let mode = selection::BoxMode::Window;
+        let got = selection::in_box(&ed, v2(1.2, -1.5), v2(2.8, -0.5), mode, |_| true);
+        assert_eq!(got, vec![Sel::Opening(o)]);
+    }
+
+    #[test]
+    fn a_disjoined_move_leaves_the_joined_wall_where_it_is() {
+        for disjoin in [false, true] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            walls(&mut ed, &[((0.0, 0.0), (8.0, 0.0)), ((8.0, 0.0), (8.0, 6.0))]);
+            let (s, e) = (ed.walls[0].id, ed.walls[1].id);
+            let mut t = ModTool::new(Op::Move, &[Sel::Wall(s)]);
+            t.opts.disjoin = disjoin;
+            t.click(&mut ed, v2(0.0, 0.0));
+            assert_eq!(t.click(&mut ed, v2(0.0, -1.0)), Out::Exit);
+            assert!(near(ends(&ed, s).0, v2(0.0, -1.0)));
+            let y = if disjoin { 0.0 } else { -1.0 };
+            assert!(near(ends(&ed, e).0, v2(8.0, y)), "disjoin {disjoin}: {:?}", ends(&ed, e));
+            ed.undo();
+            assert!(near(ends(&ed, s).0, v2(0.0, 0.0)), "one undo step");
+        }
+    }
+
+    #[test]
+    fn a_typed_angle_turns_about_the_centre_without_a_reference_ray() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let id = ed.walls[0].id;
+        let mut t = ModTool::new(Op::Rotate, &[Sel::Wall(id)]);
+        "90".chars().for_each(|c| t.char(c));
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        assert!(near(ends(&ed, id).0, v2(2.0, -2.0)), "{:?}", ends(&ed, id));
+    }
+
+    #[test]
+    fn a_distance_that_cannot_be_read_is_refused_by_the_click() {
+        for op in [Op::Offset, Op::Split] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+            let mut t = ModTool::new(op, &[]);
+            "1..2".chars().for_each(|c| t.char(c));
+            assert!(matches!(t.click(&mut ed, v2(1.0, 0.0)), Out::Refused(_)), "{op:?}");
+            assert_eq!(ed.walls.len(), 1, "{op:?} went on with another distance");
+            assert!(t.input.is_empty());
+        }
+    }
 }
