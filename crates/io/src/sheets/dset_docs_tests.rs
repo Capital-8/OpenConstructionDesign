@@ -2064,3 +2064,12 @@ fn the_building_height_ends_at_the_built_walls() {
     let row = all.iter().flat_map(|s| &s.1).find(|r| r.id == "building.height").expect("height row");
     assert!(matches!(&row.fact, Fact::Known(v) if v.starts_with("5.8")), "{:?}", row.fact);
 }
+
+/// The gables of a house reach above the roof level: that is no storey to plan.
+#[test]
+fn a_level_that_only_carries_the_roof_has_no_floor_plan() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let roof = m.level_list().unwrap().last().unwrap().clone();
+    assert!(!m.level_is_storey(roof.0).unwrap(), "{}", roof.1);
+    assert!(!super::set_levels(&m).unwrap().contains(&roof.0), "{}", roof.1);
+}
