@@ -545,7 +545,10 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
 fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &mut TagPart) -> bool {
     // the fields wrap in a column of their own, so the cross stands at the end of the first line
     ui.horizontal_top(|ui| {
-        let w = ui.available_width() - th.d().control_sm - ui.spacing().item_spacing.x;
+        let (row, side) = (ui.available_rect_before_wrap(), th.d().control_sm);
+        let w = row.width() - side - ui.spacing().item_spacing.x;
+        let x = if ui.layout().prefer_right_to_left() { row.left() } else { row.right() - side };
+        let end = egui::Rect::from_min_size(egui::pos2(x, row.top()), egui::Vec2::splat(side));
         let fields = egui::vec2(w, ui.spacing().interact_size.y);
         ui.allocate_ui(fields, |ui| {
             kit::column(ui, |ui| {
@@ -553,7 +556,8 @@ fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &
                 ui.horizontal_wrapped(|ui| part_fields(ui, th, list, at, p));
             });
         });
-        widgets::close_button(ui, &t("annot_text.legend.remove")).clicked()
+        // at a fixed place: a wrapped line may end a little past its width
+        ui.put(end, |ui: &mut egui::Ui| widgets::close_button(ui, &t("annot_text.legend.remove"))).clicked()
     })
     .inner
 }
