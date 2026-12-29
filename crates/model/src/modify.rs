@@ -2230,16 +2230,22 @@ impl Model {
             let mut inv = Inv::default();
             let mut ids = vec![];
             for &(wall, na, nb) in &plan.axes {
-                if wall != id {
-                    // openings and hosted elements keep their place on the plan
-                    let w = wall_row(db, wall)?;
-                    let shift = dot(sub(na, w.a), unit(sub(w.b, w.a)));
-                    if shift.abs() > 1e-9 {
-                        inv = inv.restore(db, "opening", "wall", wall)?;
-                        inv = inv.restore(db, "comp", "host_wall", wall)?;
-                        db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
-                        db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
-                    }
+                // openings and hosted elements keep their place on the plan
+                let w = wall_row(db, wall)?;
+                let shift = if wall != id {
+                    dot(sub(na, w.a), unit(sub(w.b, w.a)))
+                } else if nb == w.b && na != w.a {
+                    // only the start is pulled: they keep their distance to the end that stands
+                    let t = Target::Wall(wall);
+                    axis_len(&w, t)? - axis_len(&WallRow { a: na, b: nb, bulge: w.bulge }, t)?
+                } else {
+                    0.0
+                };
+                if shift.abs() > 1e-9 {
+                    inv = inv.restore(db, "opening", "wall", wall)?;
+                    inv = inv.restore(db, "comp", "host_wall", wall)?;
+                    db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
+                    db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
                 }
                 inv = crate::walls::write_axis(db, inv, wall, na, nb)?;
                 ids.push(wall);
