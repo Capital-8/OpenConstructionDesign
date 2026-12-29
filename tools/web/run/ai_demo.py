@@ -29,6 +29,7 @@ class H(BaseHTTPRequestHandler):
     def do_GET(self):
         p = self.path.split("?")[0]; rel = "index.html" if p == "/app/" else p[5:]
         data = files.get(rel) if p.startswith("/app/") else None
+        if p == "/app/frame": data, rel = b'<!DOCTYPE html><iframe src="/app/?lang=en&view=3d" style="width:1440px;height:880px;border:0"></iframe>', "frame.html"
         if data is None: print("404", p, flush=True)
         self.send_response(200 if data is not None else 404)
         if data is not None:
@@ -130,3 +131,17 @@ with sync_playwright() as pw:
         if flag is not (query == "&view=3d"): wrong.append((name, flag))
         r.close()
     assert not wrong, wrong
+
+    # a page nobody has clicked into: the window has no focus, the start in 3D must hold
+    browser = pw.chromium.launch(channel="chromium", args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"])
+    g = browser.new_page(viewport={"width": 1440, "height": 900})
+    g.goto(URL + "frame", timeout=600000)
+    g.wait_for_timeout(2000)
+    f = g.frames[1]
+    f.wait_for_function("window.ddc?.started", timeout=600000)
+    f.evaluate("window.ddc.ed.watch_screen(true)")
+    g.wait_for_timeout(5000)
+    flag = json.loads(f.evaluate("window.ddc.ed.screen()")).get("view3d")
+    print("VIEW3D FRAMED", flag, "focus", f.evaluate("document.hasFocus()"), flush=True)
+    browser.close()
+    assert flag is True, "framed page stayed on the plan"
