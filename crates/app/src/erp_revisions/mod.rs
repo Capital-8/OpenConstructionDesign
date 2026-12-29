@@ -597,6 +597,23 @@ fn linked(a: &EditorApp, s: &State) -> bool {
     a.prefs.erp_link && s.base.is_some() && s.project.is_some()
 }
 
+/// Pictures only: the made-up project, connected, nothing read yet.
+pub(crate) fn demo_place(a: &mut EditorApp) {
+    a.erp_revs = State {
+        model: a.ed.project_id(),
+        path: a.ed.project.path().map(Path::to_path_buf),
+        session: crate::link::panel::linked(a),
+        base: Some(crate::erp_demo::BASE.into()),
+        project: Some(crate::erp_demo::PROJECT.into()),
+        ..State::default()
+    };
+}
+
+/// Pictures only: these revisions, as if the ERP had just told them.
+pub(crate) fn demo(a: &mut EditorApp, all: Vec<Revision>) {
+    a.erp_revs.take_revisions(all);
+}
+
 pub fn register(a: &mut EditorApp) {
     let part = crate::erp_panel::Section {
         id: "revisions",
