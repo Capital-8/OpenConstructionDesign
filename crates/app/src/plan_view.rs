@@ -1996,9 +1996,9 @@ impl PlanView {
         }
         let v = &self.b.vis;
         let hides = crate::plan_empty::Hides {
-            temporary: v.temp_on(),
+            temporary: v.temp_on() || v.kept_hidden(),
             phase: !v.phase.hide.is_empty(),
-            graphics: !v.gfx.hide.is_empty() || !v.hidden.is_empty(),
+            graphics: !v.gfx.hide.is_empty(),
         };
         // what is hidden is still said over dimensions; an empty level is not empty with them
         if total == 0 && crate::plan_empty::annotated(ed) {
@@ -2016,7 +2016,7 @@ impl PlanView {
     fn empty_act(&mut self, ed: &mut Editor, kind: crate::plan_empty::Kind) {
         use crate::plan_empty::Kind;
         match kind {
-            Kind::Hidden => self.b.vis.temp = crate::isolate::Temp::Off,
+            Kind::Hidden => self.b.vis.reveal(),
             Kind::Graphics => crate::view_gfx_ui::open_vv(),
             Kind::Phase => crate::phase_ui::open_window(),
             Kind::Level => {
