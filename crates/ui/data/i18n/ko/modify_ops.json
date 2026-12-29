@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "지붕, 바닥 또는 레벨에 부착하지 않고 복사한 벽(높이 유지): {n}",
  "modify_ops.op.done": "{op}: 완료",
  "modify_ops.op.failed": "작업이 적용되지 않음: {why}",
  "modify_ops.op.select_first": "먼저 요소를 선택하십시오",

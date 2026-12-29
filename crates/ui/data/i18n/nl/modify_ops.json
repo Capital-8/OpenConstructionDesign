@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Wanden gekopieerd zonder koppeling aan dak, vloer of niveau, hoogte behouden: {n}",
  "modify_ops.op.done": "{op}: klaar",
  "modify_ops.op.failed": "Bewerking niet toegepast: {why}",
  "modify_ops.op.select_first": "Selecteer eerst elementen",
