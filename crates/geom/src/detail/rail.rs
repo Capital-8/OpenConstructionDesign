@@ -8,10 +8,9 @@ use super::rules::DetailRules;
 use super::{round_sides, Detail, Lod, Mat};
 use crate::math::{v2, v3, V2, V3};
 use crate::mesh::Mesh;
-use crate::stair::{upright, Railing};
+use crate::stair::{upright, Railing, BOTTOM_RAIL};
 
-/// Bottom rail above the path, plate size and thickness under a post.
-const BOTTOM_RAIL: f64 = 0.1;
+/// Plate size and thickness under a post.
 const PLATE: f64 = 0.1;
 const PLATE_T: f64 = 0.01;
 
@@ -93,12 +92,15 @@ pub fn build(rl: &Railing, lod: Lod) -> Detail {
     if lod == Lod::Coarse {
         return d;
     }
-    let br: Vec<V3> = rl.path.iter().map(|p| up(*p, BOTTOM_RAIL)).collect();
-    let r = (rl.baluster * 0.8).max(0.008);
-    along(m, &br, &ngon(r, round_sides(lod, true)), (r, r));
+    let mut foot = 0.0;
+    if let Some(r) = rl.bottom_rail() {
+        let br: Vec<V3> = rl.path.iter().map(|p| up(*p, BOTTOM_RAIL)).collect();
+        along(m, &br, &ngon(r, round_sides(lod, true)), (r, r));
+        foot = BOTTOM_RAIL;
+    }
     let n = round_sides(lod, true);
     for b in &l.balusters {
-        rod(m, up(*b, BOTTOM_RAIL), up(*b, under), rl.baluster / 2.0, n);
+        rod(m, up(*b, foot), up(*b, under), rl.baluster / 2.0, n);
     }
     d
 }
