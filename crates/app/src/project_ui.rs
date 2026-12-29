@@ -1283,8 +1283,7 @@ fn poll_job(a: &mut EditorApp) {
                 // the merge was undone while the save began: the question comes now
                 Poll::Failed(_) if s.outside.undone() => {
                     if !start_save(a, Some(s.target)) {
-                        a.project_ui.after_save = None;
-                        a.project_ui.sketches_after_save = false;
+                        forget_pending(a);
                     }
                 }
                 Poll::Failed(e) => match s.outside.take_refused() {

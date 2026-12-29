@@ -433,28 +433,51 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// The project with "mine" and, merged but not saved, "theirs" from the file at the path.
+    fn merged_in(tag: &str) -> (EditorApp, PathBuf, PathBuf) {
+        let (mut a, d) = app(tag);
+        let (p, other) = (d.join("house.ddc"), d.join("other.ddc"));
+        assert!(start_save(&mut a, Some(p.clone())));
+        wait_for_job(&mut a);
+        std::fs::copy(&p, &other).unwrap();
+        let mut theirs = Model::open_working(other.to_str().unwrap()).unwrap();
+        theirs.add_level("theirs", 50.0).unwrap();
+        theirs.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+        drop(theirs);
+        add_level(&mut a, "mine", 60.0);
+        assert!(!start_save(&mut a, None));
+        let Some(Notice::Changed(n)) = a.project_ui.notice.take() else {
+            panic!("the question");
+        };
+        run(&mut a, n, Answer::Merge);
+        preview(&mut a);
+        assert!(press_merge_apply(&mut a));
+        (a, d, p)
+    }
+
+    /// "Keep both" after an undone merge is an answer: it saves and does not ask in a circle.
+    #[test]
+    fn keeping_both_after_an_undone_merge_saves() {
+        let (mut a, d, p) = merged_in("mergeundobeside");
+        let before = std::fs::read(&p).unwrap();
+        a.ed.undo();
+        assert!(!start_save(&mut a, None));
+        answer_beside(&mut a);
+        wait_for_job(&mut a);
+        assert!(a.project_ui.notice.is_none(), "not asked again");
+        assert!(has(&p, &["mine"]) && !has(&p, &["theirs"]));
+        let kept = a.project_ui.kept_version.clone().expect("told");
+        assert_eq!(std::fs::read(kept).unwrap(), before);
+        drop(a);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     /// An undone merge took their version out again: every way of saving asks, until the redo.
     #[test]
     fn an_undone_merge_asks_again_and_a_redone_one_does_not() {
         for closing in [false, true] {
-            let (mut a, d) = app(if closing { "mergeundoclose" } else { "mergeundo" });
-            let (p, other) = (d.join("house.ddc"), d.join("other.ddc"));
-            assert!(start_save(&mut a, Some(p.clone())));
-            wait_for_job(&mut a);
-            std::fs::copy(&p, &other).unwrap();
-            let mut theirs = Model::open_working(other.to_str().unwrap()).unwrap();
-            theirs.add_level("theirs", 50.0).unwrap();
-            theirs.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
-            drop(theirs);
-            add_level(&mut a, "mine", 60.0);
+            let (mut a, d, p) = merged_in(if closing { "mergeundoclose" } else { "mergeundo" });
             let before = std::fs::read(&p).unwrap();
-            assert!(!start_save(&mut a, None));
-            let Some(Notice::Changed(n)) = a.project_ui.notice.take() else {
-                panic!("the question");
-            };
-            run(&mut a, n, Answer::Merge);
-            preview(&mut a);
-            assert!(press_merge_apply(&mut a));
             let work = a.ed.project.work_path().unwrap().to_path_buf();
             assert!(!crate::project::written_since_note(&work, &p));
 

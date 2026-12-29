@@ -1366,9 +1366,10 @@ impl Editor {
         })
     }
 
-    /// The merge the version now at `target` came in with: a save over it must hold it.
+    /// The merge the version now at `target` came in with: a save over it must hold it. None once
+    /// it is undone: the person was asked then.
     pub(crate) fn merge_held(&self, target: &Path) -> Option<ddc_model::OpMark> {
-        let c = self.project.contained.as_ref()?;
+        let c = self.project.contained.as_ref().filter(|c| c.holds(&self.model))?;
         let same = self.is_own_file(target) && file_stamp(target).as_ref() == Some(&c.stamp);
         same.then(|| c.step.lock().ok().and_then(|s| *s)).flatten()
     }
