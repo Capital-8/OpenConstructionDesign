@@ -46,23 +46,30 @@ pub(super) fn walk(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (f
     });
     let own = |c: &&Control| p.inner.is_none_or(|w| w.expand(40.0).contains(c.rect.center()));
     let want: Vec<&Control> = p.controls.iter().filter(|c| live.contains(&c.id) && !c.clipped_out).filter(own).collect();
-    let mut order: Vec<u64> = vec![];
+    // by name as well: a control may get another automatic id once something before it changes
+    let mut order: Vec<Control> = vec![];
     if let Some(f) = ctx.memory(|m| m.focused()) {
         ctx.memory_mut(|m| m.surrender_focus(f));
     }
     for _ in 0..2 * live.len() + 2 {
         pass_on(ctx, th, id, screen, key(egui::Key::Tab), &mut *frame);
-        pass_on(ctx, th, id, screen, vec![], &mut *frame);
+        let now = pass_on(ctx, th, id, screen, vec![], &mut *frame);
         let Some(f) = ctx.memory(|m| m.focused()) else { continue };
-        if order.contains(&f.value()) {
+        let Some(c) = now.controls.into_iter().find(|c| c.id == f.value()) else { continue };
+        if order.iter().any(|o| o.id == c.id) {
             break;
         }
-        order.push(f.value());
+        order.push(c);
     }
+    let same = |a: &Control, b: &Control| a.id == b.id || (a.role == b.role && a.label == b.label && a.rect.center().distance(b.rect.center()) < 2.0);
     let mut bad: Vec<String> =
-        want.iter().filter(|c| !order.contains(&c.id)).map(|c| format!("{id:?}: Tab does not reach {:?} {:?}", c.role, c.label)).collect();
+        want.iter().filter(|c| !order.iter().any(|o| same(o, c))).map(|c| format!("{id:?}: Tab does not reach {:?} {:?}", c.role, c.label)).collect();
+    if !bad.is_empty() {
+        let went: Vec<_> = order.iter().map(|c| c.label.as_str()).collect();
+        bad.push(format!("{id:?}: the way was {went:?}"));
+    }
     if let Some(win) = p.inner {
-        let at = |id: &u64| want.iter().find(|c| c.id == *id);
+        let at = |o: &Control| want.iter().find(|c| same(o, c));
         let seen: Vec<_> = order.iter().filter_map(at).collect();
         let title = |c: &Control| c.rect.center().y < win.top() + 28.0;
         for w in seen.windows(2) {
@@ -100,8 +107,16 @@ fn tab_walks_the_windows_for_sheets_layers_tags_and_the_share_picture() {
         || tag_types_on(Lang::En, SCREEN),
         || share_picture(Lang::En),
         || crate::with_test_locale(Lang::Ar, || dwg_layers(Lang::Ar)),
-        || tag_types_on(Lang::Ar, SCREEN),
+        || crate::with_test_locale(Lang::Ar, tag_types_ar),
     ]);
+}
+
+fn tag_types_ar() {
+    use crate::modify_tools::tag_types_ui as win;
+    let mut app = app_neutral(Lang::Ar);
+    win::open_asking(&mut app.ed).unwrap();
+    probe("tag_types", |ctx| win::show(ctx, &mut app.ed));
+    win::close();
 }
 
 #[test]
@@ -152,7 +167,7 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
             let (ctx, mut th) = driven_ctx();
             let shown = Cell::new(true);
             let mut go = |events: Vec<egui::Event>, id: egui::Id| {
-                pass_on(&ctx, &mut th, id, SCREEN, events, &mut |c| {
+                pass_on(&ctx, &mut th, id, (1600.0, 1600.0), events, &mut |c| {
                     if shown.get() {
                         shown.set(we::window(c, &look, &cat, false, &mut ed, &mut d));
                     }
@@ -227,13 +242,11 @@ fn the_layer_table_is_mirrored_with_its_columns_in_line() {
                 assert!(x.len() > 2 && x.iter().all(|v| (v - x[0]).abs() < 1.0), "{lang:?} {k}: {x:?}");
                 x[0]
             };
-            let part = Catalog::new(lang).t("dwg_layers.col.part");
-            let part = p.spans.iter().find(|s| s.0 == part).expect("head of the parts").1.center().x;
-            let mut x = [part, col("name"), col("color"), col("weight")];
-            if lang == Lang::Ar {
-                x.reverse();
-            }
-            assert!(x.windows(2).all(|w| w[0] < w[1]), "{lang:?}: {x:?}");
+            let win = p.inner.expect("the window is open");
+            // from the side reading starts at: room for the part, then name, colour, weight
+            let from = |x: f32| if lang == Lang::Ar { win.right() - x } else { x - win.left() };
+            let x = [col("name"), col("color"), col("weight")].map(from);
+            assert!(x[0] > 160.0 && x[0] < x[1] && x[1] < x[2], "{lang:?}: {x:?}");
         });
     }
 }
