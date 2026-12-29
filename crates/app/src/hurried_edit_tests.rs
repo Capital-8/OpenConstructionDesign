@@ -61,6 +61,20 @@ impl Rig {
         (w.a, w.b)
     }
 
+    /// All texts drawn in the last frame.
+    fn words(&self) -> Vec<String> {
+        fn walk(s: &egui::Shape, out: &mut Vec<String>) {
+            match s {
+                egui::Shape::Text(t) => out.push(t.galley.text().to_string()),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = vec![];
+        self.out.shapes.iter().for_each(|c| walk(&c.shape, &mut out));
+        out
+    }
+
     /// Middle of an opening on the plan.
     fn middle(&self, id: i64) -> V2 {
         let o = self.a.ed.opening(id).expect("the opening is on this level");
@@ -313,6 +327,46 @@ fn a_dragged_end_leaves_the_window_where_it_is_and_esc_takes_the_drag_back() {
     assert_eq!(r.a.ed.undo_len(), undo + 1);
     r.key_m(Key::Z, Modifiers::COMMAND);
     assert_eq!(r.ends(low), before);
+}
+
+/// Neither end of a wall goes past its door: a sentence names the door, nothing is changed and
+/// no undo step is left. Up to the edge of the door the drag works.
+#[test]
+fn a_wall_end_dragged_past_a_door_is_refused_in_words() {
+    let (mut r, low, _, win) = scene();
+    r.a.ed.model.delete_opening(win).unwrap();
+    let spec = OpeningSpec { along: 2.0, width: 1.0, sill: 0.0, height: 2.1, kind: "door".into() };
+    let door = r.a.ed.model.add_opening(low, &spec).unwrap();
+    r.a.ed.reload().unwrap();
+    r.settle(2);
+    let (undo, axis, mid) = (r.a.ed.undo_len(), r.ends(low), r.middle(door));
+    let said = crate::tr("ai.check.opening_outside", &[("0", crate::tr("dlg.dw.kind.door", &[]).as_str())]);
+    assert!(said.contains("door"), "{said}");
+
+    // the door stands from x = -1 to x = 0; the start is let go inside it, then beyond it
+    for x in [-0.5, 1.5] {
+        r.a.ed.status = None;
+        r.select(&[low]);
+        r.hold((-3.0, -2.0), (x, -2.0));
+        let p = r.px(x, -2.0);
+        r.button(p, false);
+        let shown = |r: &Rig| r.a.ed.status.as_deref() == Some(said.as_str()) || r.words().iter().any(|w| w.contains(&said));
+        let mut seen = shown(&r);
+        for _ in 0..3 {
+            r.settle(1);
+            seen |= shown(&r);
+        }
+        assert!(seen, "to {x}: {:?}", r.a.ed.status);
+        assert_eq!((r.ends(low), r.middle(door), r.a.ed.undo_len()), (axis, mid, undo), "to {x}");
+    }
+
+    r.select(&[low]);
+    r.hold((-3.0, -2.0), (-1.0, -2.0));
+    r.let_go(-1.0, -2.0);
+    assert!(near(r.ends(low).0, v2(-1.0, -2.0)), "up to the edge: {:?} {:?}", r.ends(low), r.a.ed.status);
+    assert!((r.middle(door) - mid).len() < 1e-6 && r.a.ed.undo_len() == undo + 1);
+    r.key_m(Key::Z, Modifiers::COMMAND);
+    assert_eq!((r.ends(low), r.middle(door)), (axis, mid));
 }
 
 /// A number typed while an end is dragged counts when the button is let go, as with Enter.
