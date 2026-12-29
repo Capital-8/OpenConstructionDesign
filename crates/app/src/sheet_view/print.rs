@@ -284,6 +284,14 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     if let Some(i) = widgets::segmented_enabled(ui, &th, &range, usize::from(p.range), &flags) {
         p.range = i as u8;
     }
+    for (label, flag, why) in [(range[0], flags[0], "no_sheet"), (range[3], flags[3], "no_set")] {
+        if let Some(pill) = (!flag).then(|| ui.ctx().read_response(ui.id().with(("seg", label)))).flatten() {
+            // the pill only senses hover: egui does not count it as disabled
+            let why = crate::tr(&format!("off_why.{why}"), &[]);
+            pill.ctx.accesskit_node_builder(pill.id, |node| node.set_description(why.clone()));
+            pill.on_hover_text(why);
+        }
+    }
     match p.range {
         2 => {
             ui.add_space(space::SM);
@@ -356,7 +364,10 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     });
     ui.add_space(space::LG);
     field_label(ui, &th, tr(ru, "shv.file_name"));
-    ui.add(egui::TextEdit::singleline(&mut p.pattern).desired_width(OPTIONS_W));
+    let r = ui.add(egui::TextEdit::singleline(&mut p.pattern).desired_width(OPTIONS_W));
+    let name = tr(ru, "shv.file_name");
+    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, name));
+    crate::ui_kit::track_field(ui, &r, &mut p.pattern);
     ui.label(
         RichText::new(msg(ru, "sheets.print.hint", &[]))
             .font(th.font(Role::Caption))
@@ -566,7 +577,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
     let mut fit = false;
     ui.horizontal(|ui| {
         let tip = |k: &str| msg(ru, k, &[]);
-        if widgets::glyph_button(ui, "arrow-left", p.page > 0, &tip("sheets.print.prev")).clicked()
+        if widgets::glyph_button(ui, "arrow-left", p.page > 0, &tip("sheets.print.prev")).why_off("end").clicked()
             || (prev_key && p.page > 0)
         {
             p.page = step_page(p.page, pages, -1);
@@ -578,7 +589,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
                 .color(s.text_primary),
         );
         let more = p.page + 1 < pages;
-        if widgets::glyph_button(ui, "arrow-right", more, &tip("sheets.print.next")).clicked()
+        if widgets::glyph_button(ui, "arrow-right", more, &tip("sheets.print.next")).why_off("end").clicked()
             || (next_key && more)
         {
             p.page = step_page(p.page, pages, 1);

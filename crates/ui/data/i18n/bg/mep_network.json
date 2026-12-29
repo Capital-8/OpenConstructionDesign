@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Подаван въздух",
  "mep.kind.return_air": "Връщащ въздух",
  "mep.kind.exhaust_air": "Отработен въздух",
+ "mep.kind.medical_gas": "Медицински газове",
  "mep.kind.cold_water": "Студена вода",
  "mep.kind.hot_water": "Топла вода",
  "mep.kind.sanitary": "Канализация",

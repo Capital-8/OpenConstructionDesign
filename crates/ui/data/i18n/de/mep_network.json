@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Zuluft",
  "mep.kind.return_air": "Rückluft",
  "mep.kind.exhaust_air": "Abluft",
+ "mep.kind.medical_gas": "Medizinische Gase",
  "mep.kind.cold_water": "Kaltwasser",
  "mep.kind.hot_water": "Warmwasser",
  "mep.kind.sanitary": "Abwasser",

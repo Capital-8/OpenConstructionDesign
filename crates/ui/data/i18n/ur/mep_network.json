@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "سپلائی ہوا",
  "mep.kind.return_air": "ریٹرن ہوا",
  "mep.kind.exhaust_air": "ایگزاسٹ ہوا",
+ "mep.kind.medical_gas": "طبی گیسیں",
  "mep.kind.cold_water": "ٹھنڈا پانی",
  "mep.kind.hot_water": "گرم پانی",
  "mep.kind.sanitary": "سینیٹری",

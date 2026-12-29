@@ -700,10 +700,10 @@ fn row_ui(
     cell(ui, w[6], |ui| {
         ui.spacing_mut().item_spacing.x = space::XS;
         let tr = |k: &'static str| crate::tr_str(ru, k);
-        if widgets::glyph_button(ui, "move-up", i > 0, tr("wall_type.wt.move_up")).clicked() {
+        if widgets::glyph_button(ui, "move-up", i > 0, tr("wall_type.wt.move_up")).why_off("end").clicked() {
             acts.shift = Some((i, true));
         }
-        if widgets::glyph_button(ui, "move-down", i + 1 < n, tr("wall_type.wt.move_down")).clicked() {
+        if widgets::glyph_button(ui, "move-down", i + 1 < n, tr("wall_type.wt.move_down")).why_off("end").clicked() {
             acts.shift = Some((i, false));
         }
         if widgets::glyph_button(ui, "copy", n < MAX_LAYERS, tr("wall_type.wt.dup_layer")).clicked() {

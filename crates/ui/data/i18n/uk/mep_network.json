@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Приточне повітря",
  "mep.kind.return_air": "Повернене повітря",
  "mep.kind.exhaust_air": "Витяжне повітря",
+ "mep.kind.medical_gas": "Медичні гази",
  "mep.kind.cold_water": "Холодна вода",
  "mep.kind.hot_water": "Гаряча вода",
  "mep.kind.sanitary": "Каналізація",

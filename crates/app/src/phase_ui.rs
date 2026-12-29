@@ -3,6 +3,7 @@
 //! Phases in the UI: labels of the standard phases, the view visibility layer (hidden / halftone /
 //! dashed demolished), plan overlay, the "Demolish" command and the "Phases" window.
 
+use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit as kit;
 use crate::ui_kit::Tokens;
@@ -563,11 +564,11 @@ fn rows(
                     i + 1 < phases.len(),
                     crate::tr_str(ru, "rebar_list.move_down"),
                 );
-                if down.clicked() {
+                if down.why_off("end").clicked() {
                     act = Some(Act::Move(id, i + 1));
                 }
                 let up = widgets::glyph_button(ui, "move-up", i > 0, crate::tr_str(ru, "rebar_list.move_up"));
-                if up.clicked() {
+                if up.why_off("end").clicked() {
                     act = Some(Act::Move(id, i.saturating_sub(1)));
                 }
                 if cur == Some(id) {

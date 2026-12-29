@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Aria di mandata",
  "mep.kind.return_air": "Aria di ripresa",
  "mep.kind.exhaust_air": "Aria di espulsione",
+ "mep.kind.medical_gas": "Gas medicali",
  "mep.kind.cold_water": "Acqua fredda",
  "mep.kind.hot_water": "Acqua calda",
  "mep.kind.sanitary": "Scarico sanitario",

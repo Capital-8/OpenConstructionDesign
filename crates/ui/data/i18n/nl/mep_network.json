@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Toevoerlucht",
  "mep.kind.return_air": "Retourlucht",
  "mep.kind.exhaust_air": "Afvoerlucht",
+ "mep.kind.medical_gas": "Medische gassen",
  "mep.kind.cold_water": "Koud water",
  "mep.kind.hot_water": "Warm water",
  "mep.kind.sanitary": "Sanitair",

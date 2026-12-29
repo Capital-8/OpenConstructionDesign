@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Berilayotgan havo",
  "mep.kind.return_air": "Qaytarilgan havo",
  "mep.kind.exhaust_air": "Chiqariladigan havo",
+ "mep.kind.medical_gas": "Tibbiy gazlar",
  "mep.kind.cold_water": "Sovuq suv",
  "mep.kind.hot_water": "Issiq suv",
  "mep.kind.sanitary": "Kanalizatsiya",

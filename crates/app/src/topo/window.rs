@@ -183,8 +183,8 @@ fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f6
             .step(s.step)
             .range(s.min, s.max)
             .unit(&s.unit)
-            // a narrow panel gives the field less, the unit stays beside it
-            .width(FIELD_W.min((ui.available_width() - ddc_ui::theme::space::XXL).max(64.0)))
+            // a narrow panel gives the field less; the unit stands inside the field
+            .width(FIELD_W.min(ui.available_width().max(64.0)))
             .show(ui, th);
         if d != before {
             *v = d / s.scale;

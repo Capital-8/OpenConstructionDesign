@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "給気",
  "mep.kind.return_air": "還気",
  "mep.kind.exhaust_air": "排気",
+ "mep.kind.medical_gas": "医療ガス",
  "mep.kind.cold_water": "冷水",
  "mep.kind.hot_water": "温水",
  "mep.kind.sanitary": "衛生",

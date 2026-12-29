@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Ar de insuflação",
  "mep.kind.return_air": "Ar de retorno",
  "mep.kind.exhaust_air": "Ar de extração",
+ "mep.kind.medical_gas": "Gases medicinais",
  "mep.kind.cold_water": "Água fria",
  "mep.kind.hot_water": "Água quente",
  "mep.kind.sanitary": "Saneamento",

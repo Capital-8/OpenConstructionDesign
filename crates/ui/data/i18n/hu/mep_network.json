@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Befúvott levegő",
  "mep.kind.return_air": "Visszatérő levegő",
  "mep.kind.exhaust_air": "Elszívott levegő",
+ "mep.kind.medical_gas": "Orvosi gázok",
  "mep.kind.cold_water": "Hideg víz",
  "mep.kind.hot_water": "Meleg víz",
  "mep.kind.sanitary": "Szennyvíz",

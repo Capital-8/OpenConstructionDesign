@@ -1453,11 +1453,13 @@ fn structure(
                         });
                         line(ui, &mut |ui| {
                             if widgets::glyph_button(ui, "move-up", edit && i > 0, &cat.t("rebar_list.move_up"))
+                                .why_off(if edit { "end" } else { "locked" })
                                 .clicked()
                             {
                                 mv = Some((i, true));
                             }
                             if widgets::glyph_button(ui, "move-down", edit && i + 1 < n, &cat.t("rebar_list.move_down"))
+                                .why_off(if edit { "end" } else { "locked" })
                                 .clicked()
                             {
                                 mv = Some((i, false));

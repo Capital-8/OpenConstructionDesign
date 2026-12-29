@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Supply na hangin",
  "mep.kind.return_air": "Return na hangin",
  "mep.kind.exhaust_air": "Exhaust na hangin",
+ "mep.kind.medical_gas": "Mga medikal na gas",
  "mep.kind.cold_water": "Malamig na tubig",
  "mep.kind.hot_water": "Mainit na tubig",
  "mep.kind.sanitary": "Sanitasyon",

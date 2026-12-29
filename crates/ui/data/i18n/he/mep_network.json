@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "אוויר אספקה",
  "mep.kind.return_air": "אוויר חוזר",
  "mep.kind.exhaust_air": "אוויר פליטה",
+ "mep.kind.medical_gas": "גזים רפואיים",
  "mep.kind.cold_water": "מים קרים",
  "mep.kind.hot_water": "מים חמים",
  "mep.kind.sanitary": "סניטרי",

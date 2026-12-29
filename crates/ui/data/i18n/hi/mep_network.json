@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "आपूर्ति हवा",
  "mep.kind.return_air": "रिटर्न हवा",
  "mep.kind.exhaust_air": "निकास हवा",
+ "mep.kind.medical_gas": "चिकित्सा गैसें",
  "mep.kind.cold_water": "ठंडा पानी",
  "mep.kind.hot_water": "गर्म पानी",
  "mep.kind.sanitary": "सैनिटरी",
