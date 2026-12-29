@@ -141,7 +141,8 @@ fn a_mullion_with_a_plain_outline_is_not_read_as_a_transom() {
     assert!(out.contains("#990000=IFCPOLYLINE"), "no mullion profile found");
     let mut back = Model::open(":memory:").unwrap();
     let rep = import_ifc(&mut back, out.as_bytes()).unwrap();
-    // such a profile is not read as a mullion: the wall is left out with that reason, never misread
+    // such a profile is not read as a mullion: no wall is made up, its parts arrive one by one
     assert_eq!(rep.curtain_walls, 0, "{rep:?}");
-    assert!(rep.skipped.keys().chain(rep.as_mesh.keys()).any(|k| k.contains("member profile")), "{rep:?}");
+    assert_eq!(rep.skipped.get("IFCCURTAINWALL: decomposed into parts"), Some(&1), "{rep:?}");
+    assert!(rep.beams > 0 && rep.meshes > 0, "{rep:?}");
 }
