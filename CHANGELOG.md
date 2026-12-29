@@ -92,6 +92,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Browser version: the first view and the demo appear sooner.
 - Linux: --safe-graphics draws in software with OpenGL too.
 - Zoom in and out have their own icons, and their keys show as + and -.
+- A Feedback button opens a window with the community and GitHub forms.
 
 ## 2.1.4 (2026-12-28)
 
