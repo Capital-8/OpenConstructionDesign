@@ -13,7 +13,7 @@ fn edge(table: &'static str, element: i64, a: P, b: P) -> ViewPrim {
 }
 
 fn regions(j: &Joined) -> Vec<Region> {
-    read(&j.prims)
+    read(&j.prims, &|_| 0)
 }
 
 /// Area of element `e` of `table`, and of all of its `material`.
@@ -201,6 +201,14 @@ fn a_tall_frame_joins_in_time_that_follows_its_size() {
 
 fn layer(wall: i64, layer: usize, material: &str, b: [f64; 4]) -> ViewPrim {
     ViewPrim::Cut { wall, layer, material: material.into(), ring: vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])] }
+}
+
+#[test]
+fn a_new_wall_keeps_its_line_against_an_existing_one() {
+    let p = [layer(1, 0, "brick", [0.0, 0.0, 6.0, 0.2]), layer(2, 0, "brick", [6.0, 0.0, 9.0, 0.2])];
+    assert_eq!(length(&join(&p), CutEdge::Joint), 0.0);
+    let j = join_apart(&p, &|q| matches!(q, ViewPrim::Cut { wall: 2, .. }).into());
+    assert!((length(&j, CutEdge::Joint) - 0.2).abs() < 1e-9, "{}", length(&j, CutEdge::Joint));
 }
 
 /// A plan: a wall of brick and insulation, another of brick that runs into it, and a column.

@@ -118,6 +118,8 @@ struct Region {
     wide: f64,
     body: f64,
     fabric: bool,
+    /// Parts that the view tells apart, new from existing, never join.
+    look: u64,
     /// A wall layer of a plan: what is drawn over it stays, it lies above the cut or is a symbol.
     plan: bool,
     lo: V2,
@@ -177,7 +179,7 @@ impl Region {
 
     fn one_body(&self, o: &Region) -> bool {
         let named = |s: &str| s.trim().to_lowercase();
-        self.fabric && o.fabric && named(&self.material) == named(&o.material) && (self.same(o) || self.core == o.core && runs_on(&self.material))
+        self.fabric && o.fabric && named(&self.material) == named(&o.material) && (self.same(o) || self.core == o.core && self.look == o.look && runs_on(&self.material))
     }
 
     fn footing(&self) -> bool {
@@ -252,7 +254,7 @@ fn settle(mut ts: Vec<f64>, l: f64) -> Vec<f64> {
     ts
 }
 
-fn read(prims: &[ViewPrim]) -> Vec<Region> {
+fn read(prims: &[ViewPrim], look: &dyn Fn(&ViewPrim) -> u64) -> Vec<Region> {
     let mut out: Vec<Region> = vec![];
     let mut of = vec![];
     let mut layers = HashMap::new();
@@ -278,7 +280,7 @@ fn read(prims: &[ViewPrim]) -> Vec<Region> {
             *w = w.max(wide);
         }
         of.push(layer.map(|l| (element, l)));
-        out.push(Region { wide, body: wide, prim, table, element, material: material.clone(), rings, rank, core: true, fabric: place.is_some(), plan: layer.is_some(), lo, hi });
+        out.push(Region { wide, body: wide, prim, table, element, material: material.clone(), rings, rank, core: true, fabric: place.is_some(), look: look(p), plan: layer.is_some(), lo, hi });
     }
     for (r, l) in out.iter_mut().zip(&of) {
         if let Some(w) = l.and_then(|l| layers.get(&l)) {
@@ -384,7 +386,12 @@ fn tri(t: &[V2; 3]) -> f64 {
 
 /// Joins the cuts of a view; the primitives of a view without a cut come back as they are.
 pub fn join(prims: &[ViewPrim]) -> Joined {
-    let whole = beds(read(prims));
+    join_apart(prims, &|_| 0)
+}
+
+/// As [`join`]; elements of different `look` keep a line between them, of one material too.
+pub fn join_apart(prims: &[ViewPrim], look: &dyn Fn(&ViewPrim) -> u64) -> Joined {
+    let whole = beds(read(prims, look));
     if whole.is_empty() {
         return Joined { prims: prims.to_vec(), lines: vec![vec![]; prims.len()], core: vec![false; prims.len()] };
     }
