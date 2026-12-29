@@ -371,6 +371,10 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
             let (c, end) = (axis.point_at(at[k]), axis.point_at(at[e]));
             let gap = (c.x - end.x) * le.y - (c.y - end.y) * le.x;
             let turn = l.x * le.y - l.y * le.x;
+            // turned a quarter or more, the two are at opposite ends of the arc
+            if l.x * le.x + l.y * le.y <= 0.0 {
+                return (at[k] - at[e]).abs() - half;
+            }
             gap.abs() - half * (l.x * le.x + l.y * le.y).abs() - depth(k).min(depth(e)) / 2.0 * turn.abs()
         };
         (0..at.len())
