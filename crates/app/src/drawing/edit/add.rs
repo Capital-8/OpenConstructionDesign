@@ -38,7 +38,7 @@ pub(super) struct AddUi {
     /// Drawing scale N of 1:N, for the default text height.
     scale: f64,
     /// Result of the last canvas click, shown by the next panel frame.
-    note: Option<String>,
+    pub(super) note: Option<String>,
 }
 
 impl Default for AddUi {

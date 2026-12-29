@@ -598,6 +598,8 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let mut clear_sel = false;
     let mut delete = false;
     let mut undo_drag = false;
+    // a page may send the last letter of a command a frame late: the shell drops it
+    let late = a.late_text.is_some();
     let dragging = e.drag.is_some() || e.body.is_some() || e.has_points();
     // after a number has begun its unit follows: the letter belongs to the text, not to a command
     let mut begun = e.typing.as_deref().is_some_and(|s| !s.is_empty());
@@ -681,6 +683,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                     }
                 }
             }
+            egui::Event::Text(t) if late && t.chars().all(char::is_alphabetic) => true,
             egui::Event::Text(t) if text => {
                 for c in t.chars() {
                     // a tool of the plan reads its own characters, as in the plan

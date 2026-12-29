@@ -67,15 +67,39 @@ fn auto_count(k: MarkupKind) -> Option<usize> {
     }
 }
 
-/// The length a dimension check states: the first one in its words, in project units (metres).
+/// The length a dimension check states in its words, in project units (metres). A number with its
+/// unit wins; of several bare numbers none is taken, since `axis 3: 450` states only one of them.
 pub(crate) fn stated(text: &str, u: crate::units::Units) -> Option<f64> {
-    let text = text.trim();
-    let s = &text[text.find(|c: char| c.is_ascii_digit())?..];
     let mark = crate::units::ui_decimal_mark();
-    let ends = s.char_indices().map(|(i, _)| i).skip(1).chain([s.len()]);
-    // the longest reading that ends with a word: `3 m` is not taken out of `3 may`
-    let whole = |i: usize| i == s.len() || !s[..i].ends_with(char::is_alphanumeric) || !s[i..].starts_with(char::is_alphanumeric);
-    ends.rev().filter(|&i| whole(i)).find_map(|i| crate::units::parse_typed_signed(&s[..i], u, mark).ok())
+    let (mut named, mut bare) = (vec![], vec![]);
+    let mut at = 0;
+    while let Some(d) = text[at..].find(|c: char| c.is_ascii_digit()).map(|d| at + d) {
+        let lead = text[at..d].trim_end_matches(['.', ',', '-', '+', '\u{2212}']).len();
+        let from = at + lead;
+        let digits = d + text[d..].bytes().take_while(u8::is_ascii_digit).count();
+        // `W1` is a name, not a length
+        if text[..from].ends_with(char::is_alphanumeric) {
+            at = digits;
+            continue;
+        }
+        let s = &text[from..];
+        let ends = s.char_indices().map(|(i, _)| i).skip(1).chain([s.len()]);
+        // a reading ends with a word: `3 may` is not three metres
+        let whole = |i: usize| !s[..i].ends_with(char::is_alphanumeric) || !s[i..].starts_with(char::is_alphanumeric);
+        let read = ends.rev().filter(|&i| whole(i)).find_map(|i| Some((i, crate::units::parse_typed_signed(&s[..i], u, mark).ok()?)));
+        match read {
+            Some((i, v)) => {
+                let unit = s[..i].trim_end().ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"');
+                if unit { named.push(v) } else { bare.push(v) }
+                at = (from + i).max(digits);
+            }
+            None => at = digits,
+        }
+    }
+    match (named.as_slice(), bare.as_slice()) {
+        ([v], _) | ([], [v]) => Some(*v),
+        _ => None,
+    }
 }
 
 /// The checked shape of a sketch; the reason in words when it cannot be one.
@@ -336,6 +360,11 @@ mod tests {
         near("5250 per survey", Units::Metric, 5.25);
         near("5250 may vary", Units::Metric, 5.25);
         near("about 10' 6\", see note", Units::Imperial, 3.2004);
+        near(".5 m", Units::Metric, 0.5);
+        near("-300", Units::Metric, -0.3);
+        near("W1 900", Units::Metric, 0.9);
+        near("axis 3: 450 mm", Units::Metric, 0.45);
+        assert_eq!(stated("axis 3: 450", Units::Metric), None);
         assert_eq!(stated("no figure", Units::Metric), None);
     }
 }

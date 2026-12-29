@@ -431,7 +431,7 @@ pub struct EditorApp {
     pub keys2: ddc_ui::shortcuts2::Keymap,
     pub seq: ddc_ui::shortcuts2::Seq,
     /// A two-letter command ran on a key press whose text has not come yet (see `late_letter`).
-    late_text: Option<egui::Event>,
+    pub(crate) late_text: Option<egui::Event>,
     pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
