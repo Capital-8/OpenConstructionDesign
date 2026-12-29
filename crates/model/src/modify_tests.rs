@@ -1642,3 +1642,125 @@ fn a_followed_beam_is_never_thrown_along_its_wall() {
     f.m.move_elements(&[Target::Wall(v)], (0.0, 3.0)).unwrap();
     assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 8.0)));
 }
+
+fn outline(x0: f64, y0: f64, w: f64, h: f64) -> ddc_geom::sketch::Sketch {
+    let c = [(x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h)];
+    let curves = (0..4)
+        .map(|k| ddc_geom::sketch::SketchCurve::Line { a: v2(c[k].0, c[k].1), b: v2(c[(k + 1) % 4].0, c[(k + 1) % 4].1) })
+        .collect();
+    ddc_geom::sketch::Sketch { curves }
+}
+
+fn count(m: &Model, sql: &str, id: i64) -> i64 {
+    m.sql().query_row(sql, [id], |r| r.get(0)).unwrap()
+}
+
+/// A slab with a hole cut by its sketch: 6×4 at the origin, the hole 1×1 at (1, 1).
+fn holed_slab(f: &mut Fx) -> i64 {
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let s = f
+        .m
+        .add_slab(&SlabSpec {
+            level: f.lv,
+            slab_type: st,
+            offset: 0.0,
+            outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
+            holes: vec![],
+        })
+        .unwrap();
+    f.m.finish_sketch(crate::SketchHost::Slab(s), &outline(0.0, 0.0, 6.0, 4.0)).unwrap();
+    f.m.add_host_opening(crate::OpeningHost::Slab(s), &outline(1.0, 1.0, 1.0, 1.0), false).unwrap();
+    s
+}
+
+/// Least x of the sketch and of each hole of slab `s`.
+fn drawn_at(m: &Model, s: i64) -> (f64, Vec<f64>) {
+    let least = |v: Vec<f64>| v.into_iter().fold(f64::MAX, f64::min);
+    let sk = m.sketch_of(crate::SketchHost::Slab(s)).unwrap().unwrap();
+    let xs = sk
+        .curves
+        .iter()
+        .map(|c| match c {
+            ddc_geom::sketch::SketchCurve::Line { a, b } => a.x.min(b.x),
+            _ => panic!("lines only"),
+        })
+        .collect();
+    let holes = m.host_openings(crate::OpeningHost::Slab(s)).unwrap();
+    (least(xs), holes.into_iter().map(|h| least(h.ring.iter().map(|p| p.0).collect())).collect())
+}
+
+/// A hole cut in a slab and its sketch are drawn in plan coordinates: they go where the slab goes,
+/// a copy has its own, and undo puts all of it back.
+#[test]
+fn a_moved_or_copied_slab_takes_its_hole_and_sketch_along() {
+    let mut f = fx();
+    let s = holed_slab(&mut f);
+    let before = db_hash(&f.m);
+    f.m.move_elements(&[Target::Slab(s)], (10.0, 0.0)).unwrap();
+    assert_eq!(drawn_at(&f.m, s), (10.0, vec![11.0]));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    f.m.mirror_elements(&[Target::Slab(s)], (0.0, 0.0), (0.0, 1.0), false).unwrap();
+    assert_eq!(drawn_at(&f.m, s), (-6.0, vec![-2.0]));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    let made = f.m.copy_elements(&[Target::Slab(s)], &[(20.0, 0.0)]).unwrap();
+    let Target::Slab(n) = made[0] else { panic!("a slab") };
+    assert_eq!(drawn_at(&f.m, n), (20.0, vec![21.0]));
+    assert_eq!(drawn_at(&f.m, s), (0.0, vec![1.0]));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
+
+#[test]
+fn a_split_slab_gives_each_hole_to_its_part() {
+    let mut f = fx();
+    let s = holed_slab(&mut f);
+    let before = db_hash(&f.m);
+    let n = f.m.split_slab(s, (3.0, -1.0), (3.0, 5.0)).unwrap();
+    let holes = |m: &Model, s: i64| m.host_openings(crate::OpeningHost::Slab(s)).unwrap().len();
+    assert_eq!((holes(&f.m, n), holes(&f.m, s)), (1, 0));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
+
+/// Copy, mirror-copy and array are the same copy: what the element carries goes with it.
+#[test]
+fn a_copy_keeps_values_and_sweeps_but_not_the_element_key() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let d = f.door(w, 1.0);
+    let text = |t: &str| Some((Value::Text(t.into()), ""));
+    f.m.set_prop("wall", w, "Comments", text("fire wall")).unwrap();
+    f.m.set_prop("wall", w, crate::KEY_PROP, text("a/1")).unwrap();
+    f.m.set_prop("opening", d, "Rating", text("EI30")).unwrap();
+    let profile = ddc_geom::wall_edit::rect_profile(0.05, 0.1, 0.0, false);
+    f.m.add_wall_sweep(w, &ddc_geom::wall_edit::Sweep { profile, s0: 0.0, s1: 6.0, reveal: false, left: true }).unwrap();
+    let before = db_hash(&f.m);
+
+    let made = f.m.copy_elements(&[Target::Wall(w)], &[(0.0, 5.0)]).unwrap();
+    let Target::Wall(n) = made[0] else { panic!("a wall") };
+    let props = "SELECT count(*) FROM prop WHERE kind='wall' AND ref=?1 AND key=";
+    assert_eq!(count(&f.m, &format!("{props}'Comments'"), n), 1);
+    assert_eq!(count(&f.m, &format!("{props}'{}'", crate::KEY_PROP), n), 0);
+    assert_eq!(count(&f.m, "SELECT count(*) FROM wall_sweep WHERE wall=?1", n), 1);
+    let rated = "SELECT count(*) FROM prop p JOIN opening o ON o.id=p.ref \
+                 WHERE p.kind='opening' AND p.key='Rating' AND o.wall=?1";
+    assert_eq!(count(&f.m, rated, n), 1);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    // paste: the copy of a live element gets no key, the cut and pasted one keeps it
+    let paste = |dy| crate::PasteOpts { dx: 0.0, dy, level: crate::PlaceLevel::Same };
+    let keyed = format!("SELECT count(*) FROM prop WHERE key='{}' AND ref>?1", crate::KEY_PROP);
+    let clip = f.m.clip_copy(&[("wall", w)]).unwrap();
+    f.m.clip_paste(&clip, &paste(5.0)).unwrap();
+    assert_eq!(count(&f.m, &keyed, 0), 1);
+    let clip = f.m.clip_cut(&[("wall", w)]).unwrap();
+    f.m.clip_paste(&clip, &paste(9.0)).unwrap();
+    let held = "SELECT count(*) FROM prop p JOIN wall w ON w.id=p.ref WHERE p.kind='wall' AND p.key=?1";
+    let n: i64 = f.m.sql().query_row(held, [crate::KEY_PROP], |r| r.get(0)).unwrap();
+    assert_eq!(n, 1);
+}
