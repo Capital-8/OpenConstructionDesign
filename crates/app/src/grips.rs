@@ -1785,6 +1785,20 @@ pub(crate) fn hit(ed: &crate::editor::Editor, p: V2) -> Option<Grip> {
         .map(|x| x.1)
 }
 
+/// The last grip still belongs to what is selected; another selection shows its own distances.
+pub fn last_here(ed: &crate::editor::Editor) -> bool {
+    ed.grip.last.is_some() && ed.grip.last_sel == ed.selection
+}
+
+/// The dimensions of the last grip as painted and clicked.
+fn shown_dims(ed: &crate::editor::Editor) -> Vec<TempDim> {
+    if last_here(ed) {
+        last_dims(ed)
+    } else {
+        vec![]
+    }
+}
+
 /// Current temporary dimensions of the last grip (for click and entry).
 pub fn last_dims(ed: &crate::editor::Editor) -> Vec<TempDim> {
     let Some((k, id, role)) = &ed.grip.last else {
@@ -2021,7 +2035,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
             }
             // a click on a temporary dimension label starts exact value entry
             let r = ed.tool.radius;
-            if let Some(k) = last_dims(ed)
+            if let Some(k) = shown_dims(ed)
                 .iter()
                 .position(|d| (mid(d.a, d.b) - p).len() <= r)
             {
@@ -2521,7 +2535,7 @@ pub fn paint(
             overlay::label_at(painter, at, e.clone(), Plate::Error, ov);
         }
     } else {
-        draw_dims(&last_dims(ed), ed.grip.typing.as_ref());
+        draw_dims(&shown_dims(ed), ed.grip.typing.as_ref());
         crate::sel_dims::paint(painter, ed, to_s, t);
     }
     crate::constraints_ui::paint(painter, ed, to_s, t);

@@ -254,13 +254,16 @@ fn grips_and_distances_read_the_language_and_units() {
     assert!(crate::grips::handle(&mut ed, Event::Key(Key::Enter)));
     let w = &ed.walls[0];
     assert!(((w.b - w.a).len() - 3.001).abs() < 1e-6, "{:?}", ed.status);
-    let at = crate::sel_dims::for_selection(&ed)[0].mid();
+    // the other wall shows its own distances at once, not those of the dragged end
+    ed.selection = vec![crate::editor::Sel::Wall(ed.walls[1].id)];
+    let at = crate::sel_dims::for_selection(&ed).first().expect("distances of the selected wall").mid();
     assert!(crate::sel_dims::handle(&mut ed, &Event::Click(at)));
     for c in "1000,5".chars() {
         assert!(crate::sel_dims::handle(&mut ed, &Event::Char(c)));
     }
     assert!(crate::sel_dims::handle(&mut ed, &Event::Key(Key::Enter)));
-    assert!((ed.walls[0].a.y - 1.9995).abs() < 1e-6, "{:?}", ed.status);
+    let gap = ed.walls[1].a.y - ed.walls[0].a.y;
+    assert!((gap - 1.0005).abs() < 1e-6, "{:?}", ed.status);
 }
 
 /// Corners at every angle and with different thicknesses: no gap in either wall, nothing twice.
@@ -298,7 +301,14 @@ fn wall_corners_are_clean_at_every_angle_and_thickness() {
                         continue;
                     }
                     let n = ed.plan.iter().filter(|rings| ddc_geom::poly::contains(rings, p)).count();
-                    let body = dirs.iter().any(|(t, h)| p.dot(*t) > 0.0 && (p.x * t.y - p.y * t.x).abs() < h - 1e-4);
+                    // a corner ends at the outer faces: the square end of a thick wall does not
+                    // stand out behind a thin one
+                    let side = |t: V2| p.x * t.y - p.y * t.x;
+                    let body = [(0, 1), (1, 0)].iter().any(|&(k, o)| {
+                        let ((t, h), (u, g)) = (dirs[k], dirs[o]);
+                        let out = -(t.x * u.y - t.y * u.x).signum();
+                        p.dot(t) > 0.0 && side(t).abs() < h - 1e-4 && side(u) * out < g - 1e-4
+                    });
                     gap += usize::from(body && n == 0);
                     twice += usize::from(n > 1);
                 }
