@@ -11,7 +11,7 @@ use serde_json::{json, Value as J};
 const PARAMS: &str = "[{\"name\", \"type\": text|int|number|length|area|volume|yesno|angle|material|reference, \
      \"categories\": [wall, door, room,...], \"per_type\", \"unit\": label of a number, \"group\", \"formula\": as \
      Width * Height or [Door width] + 50mm, null for none, \"default\": value of what has none of its own, m, m2, m3 or \
-     degrees, \"tooltip\", \"ifc_set\": property set of the group},...]; a row without id adds one, with id changes what \
+     degrees, \"tooltip\", \"ifc_set\": property set of the group, null for the usual one},...]; a row without id adds one, with id changes what \
      it names, parameters left out stay; read_by (formulas that read it) is only read; a change that would lose stored \
      values is refused";
 
@@ -109,7 +109,7 @@ fn param_row(m: &mut Model, r: &Row) -> Result<(), Error> {
         x.default = text_or_none(r, "default")?.map(|t| parse_value(s.ptype, &t)).transpose()?;
     }
     x.tooltip = r.text("tooltip")?.map_or(x.tooltip, str::to_string);
-    x.pset = if same("ifc_set") { None } else { text_or_none(r, "ifc_set")? };
+    x.pset = if r.get("ifc_set").is_none() || same("ifc_set") { None } else { Some(text_or_none(r, "ifc_set")?.unwrap_or_default()) };
     if let Some(d) = &was {
         keeps_values(m, d, &s, &x)?;
     }
@@ -124,6 +124,13 @@ fn keeps_values(m: &Model, d: &ParamDef, s: &ParamSpec, x: &ParamExt) -> Result<
     if !drops.is_empty() {
         let drops: Vec<String> = drops.iter().map(|(c, n)| format!("{n} on {c}")).collect();
         return bad(format!("without these categories '{name}' loses stored values ({}): {WAY}", drops.join(", ")));
+    }
+    if let Some(system) = d.spec.name.strip_prefix(ddc_model::CLASSIFICATION_PREFIX) {
+        let codes = m.category_codes(system)?;
+        let lost: Vec<&str> = codes.keys().map(String::as_str).filter(|c| s.ptype != d.spec.ptype || !s.categories.iter().any(|k| k == c)).collect();
+        if !lost.is_empty() {
+            return bad(format!("this change of type or categories deletes the codes of {}: clear them in category_codes first", lost.join(", ")));
+        }
     }
     if x.formula.is_none() || m.param_ext(d.id)?.formula.is_some() {
         return Ok(());

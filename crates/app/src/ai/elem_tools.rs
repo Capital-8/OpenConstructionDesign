@@ -148,6 +148,12 @@ pub(crate) fn boolean_facts(m: &ddc_model::Model, table: &str, id: i64) -> Optio
     (!v.is_empty()).then_some(J::Object(v))
 }
 
+/// Why a project formula gives this element no value.
+fn fault_of(c: &Core, f: &Family, id: i64, r: &ParamRow) -> Option<String> {
+    let (ParamOrigin::Project(d), true, None) = (r.origin, r.formula, &r.value) else { return None };
+    c.ed.model.param_fault(d, f.table, id).ok().flatten().map(|why| fmt::text(&why.to_string()))
+}
+
 /// One parameter with its form and value uncut; a list of rows comes from row `offset` on, as many
 /// rows as the reply holds.
 fn describe_one(c: &Core, a: &J, f: &Family, id: i64, rows: &[ParamRow]) -> Result<Done, String> {
@@ -161,6 +167,9 @@ fn describe_one(c: &Core, a: &J, f: &Family, id: i64, rows: &[ParamRow]) -> Resu
     o.whole().put("ref", &json!(format!("{}:{id}", f.table))).put("name", &json!(r.name)).put("kind", &json!(r.kind));
     o.put("unit", &json!(r.unit)).put("instance", &json!(r.instance)).put("editable", &json!(r.editable));
     o.put("formula", &json!(r.formula)).put("origin", &json!(origin_word(r.origin)));
+    if let Some(why) = fault_of(c, f, id, r) {
+        o.put("why", &json!(why));
+    }
     let value = r.value.as_deref().unwrap_or_default();
     let list = serde_json::from_str::<Vec<J>>(value).ok().filter(|l| l.iter().all(|x| x.is_object() || x.is_array()));
     match list.filter(|l| !l.is_empty()) {
@@ -206,12 +215,10 @@ pub fn elem_describe(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
                 "editable": r.editable,
                 "formula": r.formula,
                 "origin": origin_word(r.origin),
-                "value": r.value.as_deref().map(|v| fmt::clip(v, ELEM_VALUE_MAX)),
+                "value": r.value,
             });
-            if let (ParamOrigin::Project(d), true, None) = (r.origin, r.formula, &r.value) {
-                if let Ok(Some(why)) = c.ed.model.param_fault(d, f.table, id) {
-                    p["why"] = json!(fmt::text(&why.to_string()));
-                }
+            if let Some(why) = fault_of(c, f, id, r) {
+                p["why"] = json!(why);
             }
             p
         })

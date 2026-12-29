@@ -137,6 +137,24 @@ fn a_category_gets_its_code_and_its_ifc_class_on_the_project() {
     let code = json!([{"system": "Agent S", "category": "wall", "code": "21.10"}]).to_string();
     let read = |m: &ddc_model::Model| m.category_codes("Agent S").unwrap().get("wall").cloned();
     assert_eq!(set_undo(&mut fx.ed, "project:0", "category_codes", &code, read), (None, Some("21.10".to_string())));
+    // the parameter of the system does not lose a code with its category or its type
+    fx.ed.model.set_category_code("Agent S", "wall", Some("21.10")).unwrap();
+    let d = fx.ed.model.param_by_name(&format!("{}Agent S", ddc_model::CLASSIFICATION_PREFIX)).unwrap().unwrap();
+    for v in [json!([{"id": d.id, "categories": ["door"]}]), json!([{"id": d.id, "type": "number"}])] {
+        let e = crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &v.to_string(), &ddc_model::TypeScope::All).unwrap_err().to_string();
+        assert!(e.contains("wall") && e.contains("category_codes"), "{e}");
+        assert_eq!(read(&fx.ed.model).as_deref(), Some("21.10"));
+    }
+    // a property set goes back to the usual one
+    let set_name = |m: &ddc_model::Model| {
+        let d = m.param_by_name("Classification.Agent S").unwrap().unwrap();
+        m.param_set_name(&d).unwrap()
+    };
+    let usual = set_name(&fx.ed.model);
+    let own = json!([{"id": d.id, "ifc_set": "Agent_Set"}]).to_string();
+    crate::elem::api::set(&mut fx.ed.model, "project", 0, "params", &own, &ddc_model::TypeScope::All).unwrap();
+    let null = json!([{"id": d.id, "ifc_set": null}]).to_string();
+    assert_eq!(set_undo(&mut fx.ed, "project:0", "params", &null, set_name), ("Agent_Set".to_string(), usual));
     let class = |m: &ddc_model::Model| m.ifc_class_table().unwrap().get("furniture").cloned();
     let v = json!([{"category": "furniture", "class": "IfcLamp"}]).to_string();
     assert_eq!(set_undo(&mut fx.ed, "project:0", "ifc_classes", &v, class), (None, Some("IfcLamp".to_string())));
