@@ -506,14 +506,16 @@ fn print_rows(rows: &[Row]) -> Vec<String> {
     bad.map(|r| format!("{} [{}]: {}", r.state, r.what, r.faults.join("; "))).collect()
 }
 
-/// `matrix` over the jobs, its faults handed back instead of stopping the test.
+/// `matrix` over the jobs, its faults handed back instead of stopping the test; in small lots, so
+/// that a run that is cut short still shows what it pressed.
 fn run(st: St, jobs: Vec<(Win, Ctl)>, press: fn(&(Win, Ctl), St) -> Option<Row>) -> Option<String> {
-    if jobs.is_empty() {
-        return None;
+    let mut bad = vec![];
+    for lot in jobs.chunks(40) {
+        let lot: Vec<_> = lot.iter().map(|j| (j.1.name(&j.0), j.clone())).collect();
+        let done = std::panic::catch_unwind(move || matrix(st, lot, press));
+        bad.extend(done.err().map(|e| panic_text(&*e)));
     }
-    let jobs: Vec<_> = jobs.into_iter().map(|j| (j.1.name(&j.0), j)).collect();
-    let done = std::panic::catch_unwind(move || matrix(st, jobs, press));
-    done.err().map(|e| panic_text(&*e))
+    (!bad.is_empty()).then(|| bad.join("\n"))
 }
 
 fn all_clear(bad: Vec<String>) {
