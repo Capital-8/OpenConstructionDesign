@@ -737,6 +737,82 @@ fn a_projection_switch_ends_a_flight_at_its_goal() {
     assert!((r.view.camera.yaw - to.yaw).abs() < 1e-3, "{} of {}", r.view.camera.yaw, to.yaw);
 }
 
+/// A parallel view zoomed in so far that its eye is between the walls shows the front wall; the
+/// perspective after it stands before that wall.
+#[test]
+fn a_perspective_after_a_close_parallel_view_stands_before_the_front() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let c = &mut r.view.camera;
+    (c.ortho, c.yaw, c.pitch, c.distance) = (true, -std::f32::consts::FRAC_PI_2, 0.0, 2.0);
+    c.target = Vec3::new(1.5, 6.0, 1.5);
+    r.frame(vec![]);
+    crate::view3d::overlay::set_ortho(&mut r.view, &r.scene, false);
+    r.frame(vec![]);
+    let eye = r.view.camera.eye();
+    assert!((-2.5..-1.5).contains(&eye.y), "the eye is at {eye}");
+}
+
+/// A quarter turn by the cube's arrows keeps the selection where it stands in the picture.
+#[test]
+fn an_arrow_of_the_cube_turns_around_the_selection() {
+    let (mut r, a, _) = two_walls(Scheme::Pro, 8.0);
+    r.ed.selection = vec![Sel::Wall(a)];
+    let c = &mut r.view.camera;
+    (c.yaw, c.pitch) = (-std::f32::consts::FRAC_PI_2, 0.0);
+    r.frame(vec![]);
+    let c = crate::view3d::cube::center(r.view.e3.rect.unwrap());
+    let (yaw, mark) = (r.cam().0, r.screen(1.5, 0.0, 1.5));
+    // the arrows stand around the cube on its axes
+    'found: for d in 20..90 {
+        for dir in [egui::vec2(1.0, 0.0), egui::vec2(-1.0, 0.0)] {
+            click_with(&mut r, c + dir * d as f32, Modifiers::NONE);
+            for _ in 0..60 {
+                r.frame(vec![]);
+            }
+            if changed(r.cam().0, yaw) {
+                break 'found;
+            }
+        }
+    }
+    assert!(((r.cam().0 - yaw).abs() - std::f32::consts::FRAC_PI_2).abs() < 1e-2, "no quarter turn: {}", r.cam().0 - yaw);
+    let now = r.screen(1.5, 0.0, 1.5);
+    assert!(now.distance(mark) < 2.0, "the wall ran from {mark:?} to {now:?}");
+}
+
+/// Two fingers move the point under the pointer with them, however far the target is.
+#[test]
+fn two_fingers_move_the_point_under_the_pointer() {
+    let (mut r, _, _) = two_walls(Scheme::Pro, 8.0);
+    let c = &mut r.view.camera;
+    (c.yaw, c.pitch, c.distance) = (-std::f32::consts::FRAC_PI_2, 0.0, 60.0);
+    // the eye is 6 m before the first wall, the target far behind it
+    c.target = Vec3::new(1.5, 54.0, 1.5);
+    r.frame(vec![]);
+    let at = r.screen(1.5, -0.1, 1.5);
+    r.frame(vec![Event::PointerMoved(at)]);
+    idle(&mut r);
+    for _ in 0..5 {
+        wheel(&mut r, Unit::Point, egui::vec2(10.0, 7.0));
+    }
+    let now = r.screen(1.5, -0.1, 1.5);
+    assert!((now - at - egui::vec2(50.0, 35.0)).length() < 3.0, "moved by {:?}", now - at);
+}
+
+/// A wall some pixels high is taken by a click just beside it, not by one farther off.
+#[test]
+fn a_far_small_wall_is_taken_beside_the_pointer() {
+    let (mut r, a, _) = two_walls(Scheme::Pro, 400.0);
+    let c = &mut r.view.camera;
+    (c.yaw, c.pitch, c.distance) = (-std::f32::consts::FRAC_PI_2, 0.0, 700.0);
+    c.target = Vec3::new(1.5, 0.0, 1.5);
+    r.frame(vec![]);
+    let foot = r.screen(1.5, 0.0, 0.0);
+    click_with(&mut r, foot + egui::vec2(0.0, 20.0), Modifiers::NONE);
+    assert!(r.ed.selection.is_empty(), "{:?}", r.ed.selection);
+    click_with(&mut r, foot + egui::vec2(0.0, 3.0), Modifiers::NONE);
+    assert_eq!(r.ed.selection, vec![Sel::Wall(a)]);
+}
+
 /// Fit frames what the section box keeps, not the whole model.
 #[test]
 fn fit_frames_what_the_section_box_keeps() {
