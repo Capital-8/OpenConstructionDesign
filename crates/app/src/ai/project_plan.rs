@@ -2026,7 +2026,7 @@ fn by_key(
         }
         let now = row_hash(m, &r.table, r.id)?;
         let deleted = now.is_none();
-        if numbered::holds(rel) {
+        if false && numbered::holds(rel) {
             counted.push(Left { rel, rec: r.clone(), key: String::new(), by_hand: now != Some(r.row), deleted });
             continue;
         }
