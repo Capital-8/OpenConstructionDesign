@@ -419,10 +419,14 @@ fn piers_and_footings_agree_with_a_second_calculation() {
             let (short, long) = (z - 0.9, z - 0.25);
             assert!(pier_by_hand(tube, n, h - 0.5, short) <= ratio + 0.02 && pier_by_hand(tube, n, h + 0.5, long) >= ratio - 0.02, "{line}");
             assert!(ratio <= 0.95 && pier_by_hand(TUBES[k - 1], n, h + 0.5, long) > 0.95, "one size smaller would do: {line}");
-            // sized for the vertical force alone it would not pass
-            let mid = (short + long) / 2.0;
-            let old = TUBES.iter().find(|t| pier_by_hand(**t, n, 0.0, mid) <= 0.95).unwrap();
-            assert!(pier_by_hand(*old, n, h, mid) > 0.95, "{old:?} {line}");
+            // sized for the vertical force alone it would not pass; the pier is as long as its own ratio says
+            let (mut l, mut most) = (short, long);
+            for _ in 0..40 {
+                let mid = (l + most) / 2.0;
+                if pier_by_hand(tube, n, h, mid) < ratio { l = mid } else { most = mid }
+            }
+            let old = TUBES.iter().find(|t| pier_by_hand(**t, n, 0.0, l) <= 0.95).unwrap();
+            assert!(pier_by_hand(*old, n, h, l) > 0.95, "{old:?} {l:.2} m {line}");
             assert!(foot.starts_with(&format!("P footing of the {at}|")), "{foot}; {line}");
             let b = *numbers(foot.split('|').nth(2).unwrap()).last().unwrap();
             assert!(foot.contains("|passes|"), "{foot}");
