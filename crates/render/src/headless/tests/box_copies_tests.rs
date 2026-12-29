@@ -43,6 +43,8 @@ fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
         v.r.chunks.cfg.big_tris = 0;
         v.r.chunks.cfg.sync_tris = u64::MAX;
         (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.impostor_max_px) = (0.0, 0.0);
+        // a draw per copy is past the default: every draw gets the depth pass, as a group does
+        v.r.chunks.cfg.prepass_draws_moving = u64::MAX;
         v.r.chunks.sync(&v.device, &scene);
         Ok((0..12u32)
             .map(|pass| {
@@ -77,6 +79,7 @@ fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
     for (pass, (a, b)) in own.iter().zip(&grouped).enumerate() {
         assert!(pass == 0 || *a != own[0], "pass {pass}: the selection shows");
         let far = a.chunks(4).zip(b.chunks(4)).filter(|(p, q)| p != q).count();
-        assert_eq!(far, 0, "pass {pass}: {far} px differ");
+        let first = a.chunks(4).zip(b.chunks(4)).enumerate().find(|(_, (p, q))| p != q);
+        assert_eq!(far, 0, "pass {pass}: {far} px differ, first (pixel, colours) {first:?}");
     }
 }
