@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC class",
  "cls.from_family": "Gaya ng nasa pamilya",
  "cls.pick": "Piliin ang mga elementong walang code",
- "cls.all_coded": "May code ang bawat elemento"
+ "cls.all_coded": "May code ang bawat elemento",
+ "cls.own_codes": "Mga elementong pinananatili ang sariling naiibang code: {n}"
 }

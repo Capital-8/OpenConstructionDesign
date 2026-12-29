@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC-klasse",
  "cls.from_family": "Zoals in de familie",
  "cls.pick": "Elementen zonder code selecteren",
- "cls.all_coded": "Elk element heeft een code"
+ "cls.all_coded": "Elk element heeft een code",
+ "cls.own_codes": "Elementen die hun eigen, afwijkende code houden: {n}"
 }

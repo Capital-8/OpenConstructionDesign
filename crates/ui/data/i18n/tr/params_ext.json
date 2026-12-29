@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC sınıfı",
  "cls.from_family": "Ailedeki gibi",
  "cls.pick": "Kodsuz öğeleri seç",
- "cls.all_coded": "Her öğenin kodu var"
+ "cls.all_coded": "Her öğenin kodu var",
+ "cls.own_codes": "Kendi farklı kodunu koruyan öğeler: {n}"
 }

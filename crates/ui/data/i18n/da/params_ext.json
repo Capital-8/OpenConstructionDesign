@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC-klasse",
  "cls.from_family": "Som i familien",
  "cls.pick": "Vælg elementer uden kode",
- "cls.all_coded": "Alle elementer har en kode"
+ "cls.all_coded": "Alle elementer har en kode",
+ "cls.own_codes": "Elementer, der beholder deres egen, afvigende kode: {n}"
 }

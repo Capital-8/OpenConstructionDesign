@@ -26,5 +26,6 @@
  "cls.ifc_class": "Clase IFC",
  "cls.from_family": "Como en la familia",
  "cls.pick": "Seleccionar elementos sin código",
- "cls.all_coded": "Todos los elementos tienen código"
+ "cls.all_coded": "Todos los elementos tienen código",
+ "cls.own_codes": "Elementos que conservan su propio código, distinto: {n}"
 }
