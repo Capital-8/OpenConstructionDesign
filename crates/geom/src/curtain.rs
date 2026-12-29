@@ -193,6 +193,9 @@ pub fn line_sections(n: usize, interior: Section, border: Section) -> Vec<Sectio
         .collect()
 }
 
+/// Half the thickness a panel has when none is stated.
+const PANEL_HALF: f64 = 0.0125;
+
 /// Layout: `u` are nodes along the axis (0..length), `v` are nodes along the height (0..height), `z0` is the bottom.
 pub fn layout(
     axis: &Axis,
@@ -386,12 +389,17 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
     // (what a distance from the line is along the chord, run along the chord per unit of normal).
     // A round mullion is the same from every side.
     let face_at = |k: usize, seg: usize, d: V3| -> (f64, f64) {
-        if axis.arc.is_none() || matches!(sec(true, k, seg), Section::Circle { .. }) {
+        // before 2.1.5 every piece of a curve ended square
+        if !edge_wins || axis.arc.is_none() || matches!(sec(true, k, seg), Section::Circle { .. }) {
             return (1.0, 0.0);
         }
         let l = axis.left_at(u[k]);
         let t = v3(l.y, -l.x, 0.0);
         let along = d.dot(t);
+        // a chord nearly along the normal (a half circle in one field) has no face to lean on
+        if along < 0.2 {
+            return (1.0, 0.0);
+        }
         (1.0 / along, -v3(-d.y, d.x, 0.0).dot(t) / along)
     };
     // as `inset` turned into run along the chord `d`, with the skew of that end. The face of the
@@ -403,7 +411,7 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         let last = u.len() - 1;
         let e = if far { last } else { 0 };
         let m = sec(true, e, seg);
-        if axis.arc.is_none() || k == 0 || k == last || matches!(m, Section::Circle { .. }) {
+        if !edge_wins || axis.arc.is_none() || k == 0 || k == last || matches!(m, Section::Circle { .. }) {
             return flat;
         }
         let l = axis.left_at(u[e]);
@@ -412,10 +420,10 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         let gap = v3(c.x - end.x, c.y - end.y, 0.0).dot(t);
         let edge = m.width() - if far { -gap } else { gap };
         let own = sec(true, k, seg).width() / 2.0;
-        if edge <= own {
+        let along = d.dot(t);
+        if edge <= own || along < 0.02 {
             return (own * f.0, f.1);
         }
-        let along = d.dot(t);
         (edge / along, -v3(-d.y, d.x, 0.0).dot(t) / along)
     };
     let mut cells = vec![];
@@ -432,7 +440,9 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
             let chord = (c[1] - c[0]) * (1.0 / width.max(1e-12));
             let ((s0, k0), (s1, k1)) = (reach(i, j, false, chord), reach(i, j, true, chord));
             let (h0, h1) = (inset(false, j, i, false), inset(false, j, i, true));
-            let (nw, nh) = ((width - s0 - s1).max(0.0), (height - h0 - h1).max(0.0));
+            // leaning ends of a very short piece would cross inside its thickness
+            let short = width - s0 - s1 <= (k1 - k0).abs() * PANEL_HALF;
+            let (nw, nh) = (if short { 0.0 } else { width - s0 - s1 }, (height - h0 - h1).max(0.0));
             let side = (c[1] - c[0]) * (1.0 / width.max(1e-12));
             let b0 = c[0] + side * s0 + v3(0.0, 0.0, h0);
             let net = [
@@ -560,7 +570,14 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
             } else {
                 vec![(s0, len - s1)]
             };
+            let half = match section {
+                Section::Rect { d, .. } | Section::Circle { d } => d / 2.0,
+                Section::None => 0.0,
+            };
             for (xa, xb) in spans {
+                if xb - xa <= (k1 - k0).abs() * half {
+                    continue;
+                }
                 bars.push(Bar {
                     a: a + d * xa,
                     b: a + d * xb,
@@ -850,6 +867,32 @@ mod tests {
         // the horizontals end at the same faces
         let along: f64 = l.bars.iter().filter(|b| !b.vertical && b.line == 0).map(Bar::length).sum();
         assert!((along - long).abs() < 1e-9, "{along}");
+    }
+
+    /// A field so short that its transom would have the two ends crossed has none.
+    #[test]
+    fn a_transom_on_a_curve_never_has_crossed_ends() {
+        let ax = Axis::new(v2(0.0, 0.0), v2(1.74, 0.0), -0.1).unwrap();
+        let u = spacing_lines(ax.length(), 0.8);
+        let m = Section::Rect { w: 0.1, d: 0.17 };
+        let l = layout(&ax, 0.0, &u, &[0.0, 0.3, 1.0], m, m);
+        assert!(l.bars.iter().all(|b| b.vertical || b.length() > (b.skew[1] - b.skew[0]).abs() * 0.085));
+        assert!(!l.bars.iter().any(|b| !b.vertical && b.seg + 2 == u.len()));
+        assert!(l.bars.iter().any(|b| !b.vertical));
+    }
+
+    #[test]
+    fn a_curve_as_it_was_before_ends_square() {
+        let ax = Axis::new(v2(0.0, 0.0), v2(6.0, 0.0), 0.5).unwrap();
+        let u = spacing_lines(ax.length(), ax.length() / 4.0 + 1e-12);
+        let m = Section::Rect { w: 0.08, d: 0.2 };
+        let g = Grid { su: vec![m; u.len()], sv: vec![m; 2], ..Default::default() };
+        let old = layout_grid_before(&ax, 0.0, &u, &[0.0, 3.0], &g);
+        assert!(old.cells.iter().all(|c| c.skew == [0.0; 2]));
+        for c in &old.cells {
+            let ends = if c.i == 0 || c.i == 3 { 0.12 } else { 0.08 };
+            assert!((c.width - (c.net[1] - c.net[0]).len() - ends).abs() < 1e-9, "{}", c.i);
+        }
     }
 
     /// On a curve the panels and transoms are chords; their ends lie on the faces of the mullions,
