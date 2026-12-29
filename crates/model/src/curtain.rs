@@ -1280,6 +1280,45 @@ mod tests {
         assert!(w.iter().any(|x| x.contains("removed")), "{w:?}");
     }
 
+    /// The line 1 cm before the end shows no mullion; what was set there stays stored and comes back
+    /// with the room for it.
+    #[test]
+    fn a_covered_line_keeps_the_panels_and_mullion_set_by_hand() {
+        let mut s = spec(0);
+        s.b = (6.01, 0.0);
+        let hand = Section::Rect { w: 0.06, d: 0.2 };
+        s.lines.u = vec![(4, None, hand)];
+        let (mut m, id) = model_with_wall(&mut s);
+        let panel = |kind: PanelKind, name: &str| PanelSpec { kind, name: name.into(), swing_side: true, swing_hinge: true };
+        let set = [
+            (3, 0, panel(PanelKind::Door, "Next to it")),
+            (4, 0, panel(PanelKind::Door, "Last")),
+            (4, 1, panel(PanelKind::Solid, "Plate")),
+            (4, 2, panel(PanelKind::Empty, "")),
+        ];
+        m.set_curtain_panels(id, &set).unwrap();
+        let kept = |m: &Model| {
+            let l = m.curtain_layout(id).unwrap();
+            assert_eq!(l.spec.lines.u, [(4, None, hand)]);
+            for (i, j, p) in &set {
+                let k = l.layout.cells.iter().position(|c| (c.i, c.j) == (*i as usize, *j as usize)).unwrap();
+                assert_eq!(&l.panels[k], p, "panel {i},{j}");
+            }
+            let line = l.layout.bars.iter().find(|b| b.vertical && b.line == 4).unwrap().section;
+            (line, l.quantities().doors)
+        };
+        assert_eq!(kept(&m), (Section::None, 2));
+        // an edit of the wall that leaves the grid alone carries them over
+        let mut e = m.curtain_wall(id).unwrap();
+        e.name = "Renamed".into();
+        assert!(m.set_curtain_wall(id, &e).unwrap().is_empty());
+        assert_eq!(kept(&m), (Section::None, 2));
+        e.b = (6.5, 0.0);
+        m.set_curtain_wall(id, &e).unwrap();
+        assert_eq!(kept(&m), (hand, 2));
+        m.assert_integrity();
+    }
+
     #[test]
     fn spacing_edit_remaps_line_overrides_by_position() {
         let mut s = spec(0);
