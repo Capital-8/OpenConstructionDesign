@@ -1244,12 +1244,21 @@ pub fn footer_in_sight(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, boo
     let mirrored = ui.layout().prefer_right_to_left();
     let key = ui.id().with("ddc.footer.in_sight");
     let foot = foot_height(ui, key);
+    let most = (room_left(ui) - foot).max(0.0);
     let area = egui::ScrollArea::vertical()
         .auto_shrink([false, true])
         .min_scrolled_height(0.0)
-        .max_height((room_left(ui) - foot).max(0.0));
+        .max_height(most);
     let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
     super::mark_scroll(ui, &out);
+    // the window follows a grown body by a footer's height a frame: go on while it still moves
+    let (want, got) = (out.content_size.y, out.inner_rect.height());
+    let grown = key.with("grown");
+    let before = ui.data(|d| d.get_temp::<(f32, f32)>(grown));
+    if want > got + 0.5 && got + 0.5 < most && before != Some((want, got)) {
+        ui.ctx().request_repaint();
+    }
+    ui.data_mut(|d| d.insert_temp(grown, (want, got)));
     // the gap after the body belongs to the footer, or the window is a spacing too tall
     let top = ui.cursor().top() - ui.spacing().item_spacing.y;
     dialog_footer(ui, |ui| add(ui, true));
