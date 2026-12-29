@@ -521,6 +521,13 @@ impl Edit3d {
             self.ix_last = crate::interact::Scope::Idle;
             return;
         }
+        // the frame (or the press of a click) that picks for a modify session still collecting
+        // its selection belongs to that session: the view's own one would replace it
+        let collecting = crate::interact::sessions::modify::tool(ed).is_some_and(|t| t.selecting);
+        if collecting && self.tool == Tool::Select && matches!(self.drag, Some(Drag3::Box { .. })) {
+            self.ix_last = crate::interact::Scope::Idle;
+            return;
+        }
         let want = self.scope();
         if !crate::interact::sessions::view3d::sync(ed, self.ix_last, want) {
             self.set_tool(Tool::Select);
@@ -796,6 +803,14 @@ fn bar_room(ctx: &egui::Context, rect: Rect) -> Rect {
 
 /// A canvas narrower than this beside the cube gives the bar its whole width.
 const BAR_MIN_W: f32 = 320.0;
+
+/// A modify session still collecting its selection takes what was just picked in 3D.
+fn hand_picked(ed: &mut Editor) {
+    let picked = ed.selection.clone();
+    if let Some(m) = crate::interact::sessions::modify::tool_mut(ed).filter(|m| m.selecting) {
+        m.targets = picked;
+    }
+}
 
 /// A scene point in model coordinates.
 fn face_point(v: Vec3, z0: f64) -> ddc_geom::V3 {
@@ -1740,6 +1755,7 @@ impl Edit3d {
                     }
                 }
                 self.set_sel(ed, ts);
+                hand_picked(ed);
             }
         }
 
@@ -1755,7 +1771,9 @@ impl Edit3d {
                 if ui.input(|i| i.pointer.primary_pressed()) {
                     // the left drag that starts on a selected element moves it on the level plane
                     // (the snaps and the one undo step of the gizmo, shown or not); elsewhere it frames
+                    // (a modify session collecting its selection frames there too)
                     let on_selected = self.tool == Tool::Select
+                        && !plan_route::live(ed)
                         && hit.as_ref().is_some_and(|h| self.sel.contains(&h.target));
                     // from the grabbed point: the cursor and a snap both shift that point
                     let grab = match (on_selected, hit.as_ref(), ray.as_ref()) {
@@ -1802,10 +1820,7 @@ impl Edit3d {
                 let how = SelMods::of(&mods);
                 self.other_level_click(ed, bodies, scene, ray.as_ref(), &q, t, how != SelMods::Replace);
                 self.click_select(ed, t, how);
-                let picked = ed.selection.clone();
-                if let Some(m) = crate::interact::sessions::modify::tool_mut(ed).filter(|m| m.selecting) {
-                    m.targets = picked;
-                }
+                hand_picked(ed);
             }
             Tool::Measure => {
                 // a click on a value picks that measurement and copies it
