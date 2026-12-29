@@ -1,0 +1,6 @@
+size 1280x800
+office-demo
+fit
+book-demo
+frames 8
+shot mirror_book.png
