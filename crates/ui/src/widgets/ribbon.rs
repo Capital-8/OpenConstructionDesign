@@ -3991,11 +3991,8 @@ mod tests {
                     let Some(least) = others().map(|p| (true, rare.items[p.item].priority)).max() else { continue };
                     // every group keeps its main tool, and a list of one row is none
                     let keep = rare.items.iter().filter(|it| it.daily.is_some()).count().max(1);
-                    if go.items.len() <= keep || keep + rl::MORE_MIN > rare.items.len() {
-                        continue;
-                    }
-                    let large = others().any(|p| p.size == Size::Large);
-                    let folded = rl::lead_w(rare, go.stage, keep, &m);
+                    let folds = go.items.len() > keep && keep + rl::MORE_MIN <= rare.items.len();
+                    let large = others().any(|p| p.size == Size::Large) && rare.allows(rl::Stage::NoLarge);
                     for &a in &order[at + 1..] {
                         let (used, more) = (&ins[a], &lay.groups[a]);
                         if used.low_use || used.priority() == rare.priority() {
@@ -4008,9 +4005,12 @@ mod tests {
                             p.size < Size::Large && rl::effective(&used.items[p.item], rl::Stage::Full) == Size::Large
                         });
                         // by use over all groups: a rare command of the more used group may wait
-                        if !waits.map_or(large && shrunk, |k| k < least) {
+                        if !waits.map_or(large && shrunk, |k| folds && k < least) {
                             continue;
                         }
+                        // its large buttons give way as medium ones, its other buttons go into the list
+                        let (stage, n) = if waits.is_none() { (rl::Stage::NoLarge, go.items.len().min(keep)) } else { (go.stage, keep) };
+                        let folded = rl::lead_w(rare, stage, n, &m);
                         let shown = more.items.len();
                         let next = match (waits, shown) {
                             (None, _) => rl::next_form(used, more, rl::Stage::Full, &m),

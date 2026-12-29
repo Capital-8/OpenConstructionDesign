@@ -883,7 +883,11 @@ impl Fill<'_> {
             })
             .collect();
         waiting.sort_by_key(|w| w.0);
-        waiting.into_iter().any(|(_, i)| self.one_more(i))
+        waiting.into_iter().any(|(_, i)| {
+            // the last commands of a list come out together
+            let last = self.form[i].lead + MORE_MIN >= self.known.groups[i].items.len();
+            if last { self.stage(i, Stage::Collapsed) } else { self.one_more(i) }
+        })
     }
 
     /// One button more beside the "More" list.
