@@ -75,6 +75,8 @@
  "io.w.ifcImpNoStatusTaken": "ingen status i filen, räknas som {phase}",
  "io.w.ifcImpPhaseUnknown": "skedet {phase} i filen finns inte i det här projektet: dess element följer sin status",
  "io.w.ifcImpPhasesKept": "skeden: {n} element har ändrats både i filen och här sedan senaste importen; dina ändringar behålls",
+ "io.w.ifcImpAdded": "{n} nya element i filen lades till",
+ "io.w.ifcImpRemoved": "{n} element som filen inte längre har togs bort",
  "io.w.ifcImpKeptHere": "{n} värden behålls som de är här; filen anger andra: {list}",
  "io.w.siteImpNoCrs": "inget koordinatsystem: koordinaterna används som de är",
  "io.w.siteImpConverted": "omräknat från {from} till {to}",

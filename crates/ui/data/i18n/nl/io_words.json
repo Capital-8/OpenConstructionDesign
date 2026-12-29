@@ -75,6 +75,8 @@
  "io.w.ifcImpNoStatusTaken": "geen status in het bestand, aangenomen als {phase}",
  "io.w.ifcImpPhaseUnknown": "fase {phase} uit het bestand bestaat niet in dit project: de elementen ervan volgen hun status",
  "io.w.ifcImpPhasesKept": "fasen: {n} elementen zijn sinds de laatste import zowel in het bestand als hier gewijzigd; uw wijzigingen zijn behouden",
+ "io.w.ifcImpAdded": "{n} nieuwe elementen uit het bestand toegevoegd",
+ "io.w.ifcImpRemoved": "{n} elementen verwijderd die niet meer in het bestand staan",
  "io.w.ifcImpKeptHere": "{n} waarden blijven zoals ze hier zijn; het bestand noemt andere: {list}",
  "io.w.siteImpNoCrs": "geen coördinatensysteem: de coördinaten worden ongewijzigd gebruikt",
  "io.w.siteImpConverted": "omgerekend van {from} naar {to}",
