@@ -714,7 +714,8 @@ fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
     loaded.devices[0].load = Some(123.0);
     ed.model.update_circuit(load.id, &loaded).unwrap();
     let mut was = first;
-    for height in [3.3, 3.4, 3.0] {
+    let start = was.clone();
+    for height in [3.3, 3.4] {
         let notes = set(&mut ed, height);
         let now = all(&ed);
         for c in &was {
@@ -733,6 +734,15 @@ fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
         assert_eq!(recs, now.iter().map(|c| c.id).collect::<BTreeSet<_>>(), "{height}: one record for every circuit");
         was = now;
     }
+    // and down again: every circuit of the first apply is still itself
+    set(&mut ed, 3.0);
+    let back = all(&ed);
+    for c in &start {
+        let there = back.iter().find(|n| (n.spec.panel, n.spec.number) == (c.spec.panel, c.spec.number));
+        assert_eq!(there.map(|n| n.id), Some(c.id), "back: way {} of panel {}", c.spec.number, c.spec.panel);
+    }
+    let kept = &back.iter().find(|c| c.id == hand.id).unwrap().spec;
+    assert_eq!((kept.name.as_str(), kept.breaker), ("Mine", mine.breaker), "back");
 }
 
 /// Devices decide which circuit goes on as which: cable and sizes take no part.
