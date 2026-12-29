@@ -70,7 +70,6 @@ impl Editor {
             || self.wall_draft().lock_angle.is_some()
             || self.tool.esc_takes_point(self.wall_draft())
             || self.model_tool().is_some_and(|t| !t.pts.is_empty() || !t.picked.is_empty())
-            || crate::interact::sessions::modify::tool(self).is_some_and(|t| t.esc_takes())
             || self.mass.as_ref().is_some_and(|t| !t.pts.is_empty())
             || (self.topo.tool.is_some() && !self.topo.pts.is_empty())
             || crate::annot_text::drawn()
