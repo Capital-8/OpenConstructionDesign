@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: kézzel beállítva az ERP-ben; munkanapok: {days}",
  "erp_revs.buy.names": "Ajánlati csomagok",
  "erp_revs.buy.issued_one": "{name}: már kiadva",
- "erp_revs.buy.new": "Új ajánlati csomagok: {n}"
+ "erp_revs.buy.new": "Új ajánlati csomagok: {n}",
+ "erp_el.pick_one": "Válasszon ki egyetlen elemet a munkái és árai megtekintéséhez"
 }

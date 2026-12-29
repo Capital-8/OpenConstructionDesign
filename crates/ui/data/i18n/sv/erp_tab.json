@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: satt för hand i ERP; arbetsdagar: {days}",
  "erp_revs.buy.names": "Upphandlingspaket",
  "erp_revs.buy.issued_one": "{name}: redan utskickat",
- "erp_revs.buy.new": "Nya upphandlingspaket: {n}"
+ "erp_revs.buy.new": "Nya upphandlingspaket: {n}",
+ "erp_el.pick_one": "Markera ett element för att se dess arbeten och priser"
 }

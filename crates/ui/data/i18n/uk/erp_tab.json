@@ -112,5 +112,6 @@
  "erp_revs.time.by_hand": "{name}: задано вручну в ERP; робочі дні: {days}",
  "erp_revs.buy.names": "Тендерні пакети",
  "erp_revs.buy.issued_one": "{name}: уже видано",
- "erp_revs.buy.new": "Нові тендерні пакети: {n}"
+ "erp_revs.buy.new": "Нові тендерні пакети: {n}",
+ "erp_el.pick_one": "Виберіть один елемент, щоб побачити його роботи й ціни"
 }
