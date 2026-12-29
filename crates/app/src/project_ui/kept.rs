@@ -11,6 +11,7 @@ use egui::{self, RichText};
 
 use super::{file_name, Notice};
 use crate::jobs::{Job, Poll};
+use crate::off_why::Why as _;
 use crate::project::outside::{kept_files, kept_of, remove_kept, KeptFile, KEPT_TOLD};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
@@ -107,7 +108,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Review) {
         ui.label(RichText::new(c.t("project.kept_review.body")).color(th.c("text.secondary")));
         ui.add_space(space::SM);
         let row_h = 2.0 * th.control_h(ddc_ui::theme::ControlSize::Medium);
-        ui.add_enabled_ui(!busy, |ui| {
+        crate::off_why::gate(ui, !busy, "busy", |ui| {
             kit::scroll_list(ui, "kept_review", 6, row_h, |ui| {
                 for (k, on) in &mut r.rows {
                     let label = format!("{} \u{b7} {}", file_name(&k.path), kit::fmt_size(c, k.bytes));
@@ -126,9 +127,10 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Review) {
         kit::dialog_footer(ui, |ui| {
             let ready = n > 0 && !busy;
             let text = c.t("project.kept_review.remove");
+            let off = if busy { "busy" } else { "pick" };
             if r.sure {
-                go = kit::confirm_danger_button(ui, text, ready).clicked();
-            } else if kit::danger_button(ui, text, ready).clicked() {
+                go = kit::confirm_danger_button(ui, text, ready).why_off(off).clicked();
+            } else if kit::danger_button(ui, text, ready).why_off(off).clicked() {
                 r.sure = true;
             }
             close = kit::cancel_button(ui, c.t("project.btn.cancel")).clicked();
