@@ -760,6 +760,12 @@ fn model_copy(app: &mut EditorApp) -> Result<Vec<u8>, String> {
     r
 }
 
+/// What happened, as if typed: the copy and the form need it.
+#[cfg(test)]
+pub(crate) fn fill(text: &str) {
+    ST.with(|s| s.borrow_mut().form.what = text.into());
+}
+
 /// The open window with every optional part (shot, crash, model, error), for the layout contract.
 #[cfg(test)]
 pub(crate) fn layout_frame(app: &EditorApp, ctx: &egui::Context) {
