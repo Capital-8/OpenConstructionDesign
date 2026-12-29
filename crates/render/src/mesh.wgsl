@@ -638,11 +638,12 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     let m = plane_normal(o);
     let w = bitcast<f32>(seen.w);
     let on_face = d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(dot(m, i.world) - w) <= tol;
+    var in_face = false;
     if (on_face) {
         // the whole edge lies in the face, not just the point: an end of a short edge buried under
         // a face is extrapolated onto it by up to a pixel, while its first end stays under the cover
         let tol0 = 1e-4 + 1e-6 * max(max(abs(i.start.x), abs(i.start.y)), abs(i.start.z));
-        if (abs(dot(m, i.start) - w) <= tol0) { return min(d * 1.00001, 1.0); }
+        in_face = abs(dot(m, i.start) - w) <= tol0;
     }
     // An edge of the body seen here, more than a pixel under the face seen, is on its hidden side.
     // Depths cannot tell: on a slanted face two pixels span more than a thin body is thick.
@@ -680,6 +681,7 @@ fn line_depth(i: VOut, px: f32) -> f32 {
         // an edge on the far side of its own body: its faces hide it
         if (id == i.elem) { return z; }
     }
+    if (in_face) { return min(d * 1.00001, 1.0); }
     // the point is on the face but the edge is not: an end extrapolated onto it from under the
     // cover. Its depth equals the face's, so the plain depth return below would pass it
     if (on_face && hi <= 0.0) { return 0.0; }
