@@ -187,19 +187,53 @@ impl Bodies {
         if !thin.is_empty() {
             let first = hits.first().is_some_and(|h| self.slim(scene, cam, pos, h));
             let at = usize::from(first);
+            // the far side of an element already offered
+            hits.retain(|h| thin.iter().all(|t| t.target != h.target));
             hits.splice(at..at, thin.iter().copied());
         }
         hits
     }
 
-    /// The element hit at `pos` ends within `THIN_BODY_PX` on both sides.
+    /// The element's own width in the picture, across its longest direction, is that of a thin one.
+    fn slender(&self, scene: &Scene, cam: &Cam, i: usize) -> bool {
+        let mut pts: Vec<Pos2> = vec![];
+        let b = &self.list[i];
+        if self.tri_count(scene, i) <= 2_000 {
+            let mut all = true;
+            b.for_tris(scene, |t| t.iter().for_each(|p| cam.to_screen(*p).map_or_else(|| all = false, |q| pts.push(q))));
+            if !all {
+                return false;
+            }
+        } else {
+            for c in 0..8 {
+                let pick = |k: usize| if c >> k & 1 == 0 { b.aabb.min[k] } else { b.aabb.max[k] };
+                let Some(q) = cam.to_screen(Vec3::new(pick(0), pick(1), pick(2))) else { return false };
+                pts.push(q);
+            }
+        }
+        let n = pts.len().max(1) as f32;
+        let mid = pts.iter().fold(egui::Vec2::ZERO, |s, p| s + p.to_vec2()) / n;
+        let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+        for d in pts.iter().map(|p| p.to_vec2() - mid) {
+            (xx, xy, yy) = (xx + d.x * d.x, xy + d.x * d.y, yy + d.y * d.y);
+        }
+        let along = egui::Vec2::angled(0.5 * f32::atan2(2.0 * xy, xx - yy));
+        let (lo, hi) = pts.iter().map(|p| (p.to_vec2() - mid).dot(along.rot90())).fold((f32::MAX, f32::MIN), |(l, h), w| (l.min(w), h.max(w)));
+        hi - lo < 2.0 * THIN_BODY_PX
+    }
+
+    /// The element hit at `pos` is thin: it ends on both sides and goes on across (a pipe, bent or
+    /// not), or is slender as a whole (an end, a small part). The corner of a wall is neither.
     fn slim(&self, scene: &Scene, cam: &Cam, pos: Pos2, h: &Hit3) -> bool {
         let b = &self.list[h.body];
         b.rank == 0
             && !super::pick::is_grid(h.target)
-            && [(1.0, 0.0), (0.0, 1.0), (0.7, 0.7), (0.7, -0.7)].into_iter().any(|(x, y)| {
-                [THIN_BODY_PX, -THIN_BODY_PX].into_iter().all(|d| b.nearest(scene, &cam.ray(pos + egui::vec2(x, y) * d), &|_| true).is_none())
-            })
+            && {
+                // hit on both sides along each of four lines, 45 degrees apart: line k + 2 runs across line k
+                let at = |k: usize, d: f32| b.nearest(scene, &cam.ray(pos + egui::Vec2::angled(k as f32 * std::f32::consts::FRAC_PI_4) * d), &|_| true).is_some();
+                let on: [[bool; 2]; 4] = std::array::from_fn(|k| [at(k, THIN_BODY_PX), at(k, -THIN_BODY_PX)]);
+                (0..4).any(|k| on[k] == [false; 2] && on[(k + 2) % 4] == [true; 2]) || on.contains(&[false; 2]) && self.slender(scene, cam, h.body)
+            }
     }
 
     /// Thin elements within `THIN_PX` of the pointer, the nearest on the screen first: none of
@@ -219,10 +253,10 @@ impl Bodies {
         for i in ids {
             let b = &self.list[i];
             let Some(target) = b.target.filter(|t| b.rank == 0 && !super::pick::is_grid(*t)) else { continue };
-            if !q.clip.may_show(&b.aabb) || exact.iter().any(|h| h.target == target) {
+            if !q.clip.may_show(&b.aabb) || exact.iter().any(|h| h.target == target && h.t <= front) {
                 continue;
             }
-            let mut best: Option<(f32, f32, Vec3)> = None;
+            let mut best: Option<(f32, f32, Vec3, Vec3)> = None;
             let left = THIN_TRIS - cost.tris;
             let mut n = 0;
             b.tris_beside(scene, &ray, base, k, &mut |[u, v, w]| {
@@ -231,17 +265,18 @@ impl Bodies {
                     let p = super::math::ray_segment(&ray, s, e);
                     let (px, t) = (cam.px_dist(p, pos), (p - ray.origin).dot(ray.dir));
                     if px <= THIN_PX && t > 0.0 && t < max_t && best.is_none_or(|x| (px, t) < (x.0, x.1)) && q.keeps(p) {
-                        best = Some((px, t, p));
+                        best = Some((px, t, p, facing(u, v, w, ray.dir)));
                     }
                 }
                 n < left
             });
             cost.tris += n;
-            if let Some((px, t, point)) = best {
+            if let Some((px, t, point, normal)) = best {
+                let hit = Hit3 { body: i, target, t, point, normal };
                 match found.iter_mut().find(|f| f.1.target == target) {
                     Some(f) if f.0 <= px => {}
-                    Some(f) => *f = (px, Hit3 { body: i, target, t, point, normal: -ray.dir }),
-                    None => found.push((px, Hit3 { body: i, target, t, point, normal: -ray.dir })),
+                    Some(f) => *f = (px, hit),
+                    None => found.push((px, hit)),
                 }
             }
             if cost.tris >= THIN_TRIS {
@@ -251,15 +286,19 @@ impl Bodies {
         found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.t.total_cmp(&b.1.t)));
         let mut out = vec![];
         for (_, h) in found {
-            if out.len() == THIN_MANY || cost.rays + 3 > THIN_RAYS {
+            if out.len() == THIN_MANY || cost.rays + 7 > THIN_RAYS {
                 break;
             }
             let Some(at) = cam.to_screen(h.point) else { continue };
-            cost.rays += 3;
+            cost.rays += 7;
             let inward = (at - pos).normalized();
-            // two probes: the gap between two posts of one railing is no body
-            let goes_on = |d: f32| self.list[h.body].nearest(scene, &cam.ray(at + inward * d), &|_| true).is_some();
-            if goes_on(THIN_BODY_PX) && goes_on(THIN_BODY_PX * 1.4) {
+            // two probes: the gap between two posts of one railing is no body; three directions:
+            // beside a corner of a wall the straight one runs along its edge
+            let goes_on = |a: f32| {
+                let dir = egui::emath::Rot2::from_angle(a) * inward;
+                [THIN_BODY_PX, THIN_BODY_PX * 1.4].into_iter().all(|d| self.list[h.body].nearest(scene, &cam.ray(at + dir * d), &|_| true).is_some())
+            };
+            if [0.0, 0.5, -0.5].into_iter().any(goes_on) && !self.slender(scene, cam, h.body) {
                 continue;
             }
             let on = cam.ray(at);
