@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "শীতলতার লোড",
  "room_loads.param.heating_per_area": "এলাকা প্রতি গরমের লোড",
  "room_loads.param.outdoor_air": "বাইরের বাতাস",
- "room_loads.param.group": "লোড"
+ "room_loads.param.group": "লোড",
+ "room_loads.assumed": "এগুলোর কোনো মান জানা নেই: {fields}। প্রোগ্রামের নিজস্ব অনুমান ব্যবহার করা হয়েছে, অনুগ্রহ করে যাচাই করুন; 'ডিজাইন মান'-এ আপনার মান লিখুন।"
 }

@@ -86,5 +86,8 @@
  "diff.report_saved": "비교 결과 저장됨: {file}",
  "diff.report_working": "{file} 쓰는 중…",
  "merge.settings_taken": "가져올 일람표와 IFC 클래스: {n}.",
- "merge.settings_left": "양쪽에서 변경되어 여기 값 그대로 둔 설정: {n}."
+ "merge.views_taken": "가져올 뷰 설정과 빈 면적 구성표: {n}.",
+ "merge.settings_left": "양쪽에서 변경되어 여기 값 그대로 둔 설정: {n}.",
+ "merge.more_taken": "추가로 가져올 항목: {list}.",
+ "merge.left_out": "가져오지 않아 다른 파일에만 남아 있는 항목: {list}."
 }

@@ -10,7 +10,7 @@ use ddc_model::{LineClass, Tag, TagCat, ViewPrim};
 
 use super::annot::text_width;
 use super::set::clip_seg;
-use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, OPEN, PROJ, TAGS};
+use super::{tag_half, tag_lines, Mark, BEYOND, DIMS, GRID, HATCH, LEVELS, NOTES, OPEN, PROJ, TAGS};
 
 pub(super) type Seg = ([f64; 2], [f64; 2]);
 pub(super) type Box4 = [f64; 4];
@@ -203,30 +203,59 @@ fn shift_counted(r: Box4, at: [f64; 2], room: [f64; 2], soft: &[Seg], cut: &[Seg
     (best.1, under.looks.get(), under.places.get())
 }
 
+/// The box of a text along its own line: `own` stands on `at`, turned to `u`; `near` holds it upright.
+#[derive(Clone, Copy)]
+struct Halo {
+    near: Box4,
+    own: Box4,
+    at: [f64; 2],
+    u: [f64; 2],
+}
+
+impl Halo {
+    /// The share of a→b inside the box.
+    fn gap(&self, a: [f64; 2], b: [f64; 2]) -> Option<(f64, f64)> {
+        let to = |p: [f64; 2]| {
+            let d = [p[0] - self.at[0], p[1] - self.at[1]];
+            [d[0] * self.u[0] + d[1] * self.u[1], d[1] * self.u[0] - d[0] * self.u[1]]
+        };
+        let r = self.own;
+        clip_seg(to(a), to(b), [r[0], r[1], r[2] - r[0], r[3] - r[1]])
+    }
+}
+
 /// Paper box a line keeps out of for the text of `m`; None for a text no line stops at (titles,
-/// axis names, notes with a frame of their own) and for one that is not upright or turned 90°.
-fn halo(m: &Mark) -> Option<Box4> {
+/// axis names, and unless `notes`, notes).
+fn halo(m: &Mark, notes: bool) -> Option<Halo> {
     let Mark::Text { pos, h, rot, s, layer, .. } = m else { return None };
-    if ![TAGS, DIMS, LEVELS].contains(layer) || s.trim().is_empty() {
+    if !([TAGS, DIMS, LEVELS].contains(layer) || notes && *layer == NOTES) || s.trim().is_empty() {
         return None;
     }
     // figures have no descenders, and their own dimension line runs just under them
     let low = if *layer == DIMS { 0.1 } else { 0.25 };
     let (w, y0, y1) = (text_width(s, *h) + HALO, -low * h - HALO, 0.8 * h + HALO);
     let [x, y] = *pos;
+    let upright = |b: Box4| Some(Halo { near: b, own: b, at: [0.0, 0.0], u: [1.0, 0.0] });
     if rot.abs() < 1e-6 {
-        Some([x - HALO, y + y0, x + w, y + y1])
+        upright([x - HALO, y + y0, x + w, y + y1])
     } else if (rot - 90.0).abs() < 1e-6 {
-        Some([x - y1, y - HALO, x - y0, y + w])
+        upright([x - y1, y - HALO, x - y0, y + w])
     } else if (rot + 90.0).abs() < 1e-6 {
-        Some([x + y0, y - w, x + y1, y + HALO])
+        upright([x + y0, y - w, x + y1, y + HALO])
     } else {
-        None
+        let (sn, cs) = rot.to_radians().sin_cos();
+        let own = [-HALO, y0, w, y1];
+        let mut near = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for (p, q) in [(own[0], y0), (own[0], y1), (w, y0), (w, y1)] {
+            let c = [x + p * cs - q * sn, y + p * sn + q * cs];
+            near = [near[0].min(c[0]), near[1].min(c[1]), near[2].max(c[0]), near[3].max(c[1])];
+        }
+        Some(Halo { near, own, at: *pos, u: [cs, sn] })
     }
 }
 
 /// The parts of a path outside `boxes`; None when it touches none of them.
-fn outside(pts: &[[f64; 2]], closed: bool, boxes: &[Box4]) -> Option<Vec<Vec<[f64; 2]>>> {
+fn outside(pts: &[[f64; 2]], closed: bool, boxes: &[Halo]) -> Option<Vec<Vec<[f64; 2]>>> {
     let n = pts.len();
     let segs = if closed && n >= 3 { n } else { n.saturating_sub(1) };
     let mut out: Vec<Vec<[f64; 2]>> = vec![];
@@ -236,7 +265,7 @@ fn outside(pts: &[[f64; 2]], closed: bool, boxes: &[Box4]) -> Option<Vec<Vec<[f6
         let (a, b) = (pts[i], pts[(i + 1) % n]);
         let mut gaps: Vec<(f64, f64)> = boxes
             .iter()
-            .filter_map(|r| clip_seg(a, b, [r[0], r[1], r[2] - r[0], r[3] - r[1]]))
+            .filter_map(|r| r.gap(a, b))
             .filter(|g| g.1 - g.0 > 1e-9)
             .collect();
         hit |= !gaps.is_empty();
@@ -287,14 +316,14 @@ pub(super) fn break_dashes(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, fr
 }
 
 fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own: bool, stops: &dyn Fn(usize, bool) -> bool) {
-    let mut boxes: Vec<Box4> = vec![];
+    let mut boxes: Vec<Halo> = vec![];
     let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     let cell = |v: f64| (v / CELL).floor() as i64;
     let texts = if own { marks.len() } else { from };
     for (_, m) in marks[..texts].iter().filter(|(v, _)| *v == Some(vp)) {
-        if let Some(b) = halo(m) {
-            for i in cell(b[0])..=cell(b[2]) {
-                for j in cell(b[1])..=cell(b[3]) {
+        if let Some(b) = halo(m, !own) {
+            for i in cell(b.near[0])..=cell(b.near[2]) {
+                for j in cell(b.near[1])..=cell(b.near[3]) {
                     cells.entry((i, j)).or_default().push(boxes.len());
                 }
             }
@@ -311,7 +340,7 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
             continue;
         };
         // stopped: the line stays whole and the composing ends with an error
-        let near: Vec<Box4> = if v == Some(vp) && stops(layer, closed) && !requested() {
+        let near: Vec<Halo> = if v == Some(vp) && stops(layer, closed) && !requested() {
             let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
             for p in &pts {
                 for k in 0..2 {
@@ -337,7 +366,7 @@ fn break_on(marks: &mut Vec<(Option<usize>, Mark)>, vp: usize, from: usize, own:
             on.dedup();
             on.into_iter()
                 .map(|k| boxes[k])
-                .filter(|b| b[0] <= hi[0] && lo[0] <= b[2] && b[1] <= hi[1] && lo[1] <= b[3])
+                .filter(|b| b.near[0] <= hi[0] && lo[0] <= b.near[2] && b.near[1] <= hi[1] && lo[1] <= b.near[3])
                 .collect()
         } else {
             vec![]
@@ -606,6 +635,32 @@ mod tests {
         assert!((got[0][1][0] - (10.0 - HALO)).abs() < 1e-9 && (got[1][0][0] - (10.0 + w + HALO)).abs() < 1e-9, "{got:?}");
         // the outline of a cut wall is never broken
         assert_eq!(lines(&m, super::super::CUT), [vec![[0.0, 1.0], [40.0, 1.0]]]);
+    }
+
+    #[test]
+    fn a_section_line_stops_at_a_note() {
+        let mut m = vec![text(10.0, 0.0, 0.0, "17 risers 176, going 277", NOTES)];
+        m.push(line([20.0, -20.0], [20.0, 20.0], TAGS));
+        break_dashes(&mut m, 0, 1);
+        let got = lines(&m, TAGS);
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert!(got[0][1][1] < -0.5 && got[1][0][1] > 2.0, "{got:?}");
+    }
+
+    #[test]
+    fn a_line_stops_at_a_turned_text() {
+        // the figure starts at (10, 10) and rises 30 degrees; the axis crosses its middle upright
+        let w = text_width("6000", 2.5);
+        let (c, s) = (30f64.to_radians().cos(), 30f64.to_radians().sin());
+        let mid = [10.0 + w / 2.0 * c - 1.0 * s, 10.0 + w / 2.0 * s + 1.0 * c];
+        let under = [[10.0 + s, 10.0 - c], [10.0 + 20.0 * c + s, 10.0 + 20.0 * s - c]];
+        let mut m = vec![line([mid[0], 0.0], [mid[0], 40.0], super::super::GRID), line(under[0], under[1], DIMS), text(10.0, 10.0, 30.0, "6000", DIMS)];
+        break_lines(&mut m, 0, 0);
+        let got = lines(&m, super::super::GRID);
+        assert_eq!(got.len(), 2, "{got:?}");
+        assert!(got[0][1][1] < mid[1] - 1.0 && got[1][0][1] > mid[1] + 1.0, "{got:?}");
+        // its own line, 1 mm under it, stays whole
+        assert_eq!(lines(&m, DIMS).len(), 1);
     }
 
     #[test]

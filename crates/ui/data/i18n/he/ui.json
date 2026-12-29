@@ -52,7 +52,7 @@
  "ribbon.small": "כפתורים קטנים",
  "ribbon.overflow": "עוד",
  "ribbon.more_tip": "פקודות של גרסאות מאוחרות יותר",
- "cmd.arch.wall_room.short": "לפי מתאר",
+ "cmd.arch.wall_room.short": "מלבן",
  "cmd.str.wall.short": "קיר קונסטרוקטיבי",
  "cmd.mgr.import_cad.short": "ייבוא…",
  "rgroup.walls": "קירות ופתחים",
@@ -197,5 +197,6 @@
  },
  "hint.section.next": "חתך: בחר סוף קו, המבט פונה לשמאלו · Space הפוך מבט · Esc בטל את הנקודה",
  "palette.did_you_mean": "האם התכוונת ל…",
- "warn.roof_later": "קירות החודרים גג נבדקים בבדיקת המודל"
+ "warn.roof_later": "קירות החודרים גג נבדקים בבדיקת המודל",
+ "warn.toast": "⚠ {n}: {text}"
 }

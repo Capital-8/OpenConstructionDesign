@@ -605,105 +605,86 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
     assert_eq!(shafts(&[9, 10]), shafts(&[10]));
 }
 
-/// Higher storeys give every cable another way: a circuit stays the same circuit, one whose values
-/// a person changed keeps them, a load given to a device by hand stays with the device.
+/// A theatre more on one storey of a hospital wing adds air boxes there: a box of another storey
+/// or room does not become one of them, and a person's note on one is not on another.
 #[test]
-fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
+fn a_note_on_an_air_box_stays_on_its_storey_when_another_storey_gets_a_room_more() {
     let mut ed = editor();
     let level = ed.level;
-    let set = |ed: &mut Editor, height: f64| -> Vec<(i64, String)> {
-        let input = json!({"typology": "house", "floors": 2, "services": true, "floor_height": height});
+    let theatre = json!({"name": "Operating theatre", "kind": "technical", "area": 48, "tags": ["operating"]});
+    let set = |ed: &mut Editor, input: serde_json::Value| -> Vec<(i64, String)> {
         let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
         compiling(ed, |cx| {
             compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
             cx.skips.iter().map(|s| (s.id, s.why.clone())).collect()
         })
     };
-    let all = |ed: &Editor| ed.model.circuits(None).unwrap();
-    set(&mut ed, 3.0);
-    let first = all(&ed);
-    let mut fed = first.iter().filter(|c| !c.spec.devices.is_empty() && !c.spec.trace.is_empty());
-    let (hand, load) = (fed.next().unwrap().clone(), fed.next().unwrap().clone());
-    let mut mine = hand.spec.clone();
-    (mine.name, mine.breaker) = ("Mine".into(), hand.spec.breaker + 4.0);
-    ed.model.update_circuit(hand.id, &mine).unwrap();
-    let mut loaded = load.spec.clone();
-    loaded.devices[0].load = Some(123.0);
-    ed.model.update_circuit(load.id, &loaded).unwrap();
-    let mut was = first;
-    for height in [3.3, 3.4] {
-        let notes = set(&mut ed, height);
-        let now = all(&ed);
-        for c in &was {
-            let there = now.iter().find(|n| (n.spec.panel, n.spec.number) == (c.spec.panel, c.spec.number));
-            assert_eq!(there.map(|n| n.id), Some(c.id), "{height}: way {} of panel {}", c.spec.number, c.spec.panel);
+    let boxes = |ed: &Editor| -> BTreeMap<i64, i64> {
+        let sql = "SELECT c.id, c.level FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.name LIKE 'VAV %'";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    // the storey and the room a plan has each stored box for
+    let served = |ed: &Editor, input: &serde_json::Value| -> HashMap<i64, (Option<u32>, Option<String>)> {
+        let b = build(input).unwrap();
+        let p = super::super::gen_arcs::merge(&b.project).0;
+        let (dc, timber) = (ddc_gen::project::dc::design(&b.spec, &p), ddc_gen::project::timber::design(&b.spec, &p));
+        let units = numbered::units(&p, &key_map(&p, 1), numbered::mech_plan(&b.spec, &p).as_ref(), &dc, &timber);
+        let recs = load(&ed.model, "P1").unwrap().recs;
+        units.into_iter().filter_map(|(rel, u)| Some((recs.get(&rel)?.id, (u.floor, u.room)))).collect()
+    };
+    let (first, second) = (
+        json!({"typology": "hospital_wing", "floors": 4}),
+        json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"2": [theatre]}}),
+    );
+    set(&mut ed, first.clone());
+    let (was, room_was) = (boxes(&ed), served(&ed, &first));
+    assert!(was.keys().filter(|id| room_was[*id].1.is_some()).count() > 1, "the boxes serve rooms");
+    let storeys: BTreeSet<i64> = was.values().copied().collect();
+    assert!(storeys.len() > 1, "boxes on one storey alone prove nothing");
+    for id in was.keys() {
+        let text = Value::Text(format!("box {id}"));
+        ed.model.set_prop("comp", *id, "Note", Some((text, ""))).unwrap();
+    }
+    let named = set(&mut ed, second.clone());
+    let (now, room_now) = (boxes(&ed), served(&ed, &second));
+    let mut stay = BTreeSet::new();
+    for (id, at) in &was {
+        match now.get(id) {
+            Some(level) => {
+                assert_eq!(level, at, "box {id} is a box of another storey now");
+                assert_eq!(room_now[id], room_was[id], "box {id} is the box of another room now");
+                stay.insert(*at);
+            }
+            None => assert!(named.iter().any(|n| n.0 == *id && n.1.contains(&format!("box {id}"))), "box {id} went unnamed"),
         }
-        let of = |list: &[ddc_model::Circuit], id: i64| list.iter().find(|c| c.id == id).unwrap().spec.clone();
-        let kept = of(&now, hand.id);
-        assert_eq!((kept.name.as_str(), kept.breaker), ("Mine", mine.breaker), "{height}");
-        assert_ne!(kept.trace, of(&was, hand.id).trace, "{height}: the cable follows the storeys");
-        assert!(notes.iter().any(|n| n.0 == hand.id && n.1.contains("by hand")), "{height}: {notes:?}");
-        let d = &loaded.devices[0];
-        let given = now.iter().flat_map(|c| &c.spec.devices).find(|x| x.comp == d.comp && x.connector == d.connector);
-        assert_eq!(given.and_then(|x| x.load), Some(123.0), "{height}");
-        let recs = load_circuits(&ed);
-        assert_eq!(recs, now.iter().map(|c| c.id).collect::<BTreeSet<_>>(), "{height}: one record for every circuit");
-        was = now;
     }
+    assert!(stay.len() > 1, "boxes stay on their storeys: {stay:?}");
 }
 
-/// Another circuit numbered onto the way of one a person changed does not take that circuit over:
-/// it stays as stored with its devices, and the note names the devices left without a circuit.
+/// A pinned box the plan has moved is no sign of another numbering: a box deleted by hand is still
+/// known by its number. An unchanged box elsewhere is such a sign.
 #[test]
-fn a_circuit_changed_by_hand_is_not_taken_over_by_one_of_another_kind() {
-    use ddc_model::{CableTrace, CircuitDevice, CircuitKind, CircuitSpec, CompSpec};
+fn a_pinned_box_the_plan_moved_leaves_the_numbers_of_the_others_valid() {
     let mut ed = editor();
-    let level = ed.level;
-    let ctype = types(&mut ed, "CRAH Unit")[0];
-    let mut place = |x: f64| ed.model.add_component(&CompSpec::at(level, ctype, x, 0.0)).unwrap();
-    let (panel, lamp, lamp2, socket) = (place(0.0), place(5.0), place(10.0), place(15.0));
-    let circuit = |number: u32, name: &str, kind: CircuitKind, comps: &[i64]| {
-        let devices = comps.iter().map(|&comp| CircuitDevice { comp, connector: "power".into(), load: Some(50.0) }).collect();
-        let trace = vec![CableTrace { level, points: vec![(0.0, 0.0, 2.5), (f64::from(number), 0.0, 2.5)] }];
-        (None, CircuitSpec { number, name: name.into(), trace, ..CircuitSpec::new(panel, kind, devices) })
-    };
-    let revise = |ed: &mut Editor, prev: &Recs, circuits: Vec<(Option<SysRef>, CircuitSpec)>| {
-        let build = MepBuild { circuits, ..MepBuild::default() };
-        step(ed, prev, |cx, sy| sync_mep(cx, &mut vec![], sy, [slots::ELEC, slots::CIRCUITS], build))
-    };
-    let (mut recs, _) = revise(&mut ed, &Recs::new(), vec![circuit(3, "Light", CircuitKind::Lighting, &[lamp, lamp2])]);
-    let first = ed.model.circuits(None).unwrap().remove(0);
-    let mine = CircuitSpec { breaker: 6.0, ..first.spec.clone() };
-    ed.model.update_circuit(first.id, &mine).unwrap();
-    let stored = ed.model.circuits(None).unwrap();
-    // sockets are now way 3, and the lights ways 4 and 5
-    let plan = vec![
-        circuit(3, "Sockets", CircuitKind::Power, &[socket]),
-        circuit(4, "Light", CircuitKind::Lighting, &[lamp]),
-        circuit(5, "Light 2", CircuitKind::Lighting, &[lamp2]),
-    ];
-    for round in 1..=2 {
-        let (now, notes) = revise(&mut ed, &recs, plan.clone());
-        assert_eq!(ed.model.circuits(None).unwrap(), stored, "revision {round}");
-        assert_eq!(ids(&now), [first.id], "revision {round}: the record stays");
-        let own: Vec<&String> = notes.iter().filter(|n| n.starts_with(&format!("elec_circuit {}:", first.id))).collect();
-        assert_eq!(own.len(), 1, "revision {round}: {notes:?}");
-        assert!(own[0].contains("not connected") && own[0].contains(&format!("comp {socket} (")), "{own:?}");
-        assert!(!own[0].contains(&format!("comp {lamp} (")), "{own:?}");
-        recs = now;
-    }
-    // the same plan with a way of its own for the sockets builds them, and leaves the lights
-    let plan = vec![circuit(3, "Light", CircuitKind::Lighting, &[lamp, lamp2]), circuit(4, "Sockets", CircuitKind::Power, &[socket])];
-    revise(&mut ed, &recs, plan);
-    let now = ed.model.circuits(None).unwrap();
-    assert_eq!(now.len(), 2);
-    assert_eq!(now[0], stored[0]);
-    assert_eq!(now[1].spec.devices[0].comp, socket);
-}
-
-fn load_circuits(ed: &Editor) -> BTreeSet<i64> {
-    let recs = load(&ed.model, "P1").unwrap().recs;
-    recs.values().filter(|r| r.table == "elec_circuit").map(|r| r.id).collect()
+    let input = json!({"typology": "hospital_wing", "floors": 2});
+    let op = PlanOp::Project(ProjectOp { input: input.clone(), level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    let b = build(&input).unwrap();
+    let p = super::super::gen_arcs::merge(&b.project).0;
+    let (dc, timber) = (ddc_gen::project::dc::design(&b.spec, &p), ddc_gen::project::timber::design(&b.spec, &p));
+    let mut planned = numbered::units(&p, &key_map(&p, 1), numbered::mech_plan(&b.spec, &p).as_ref(), &dc, &timber);
+    let was = load(&ed.model, "P1").unwrap();
+    let mut rels = planned.keys().copied().filter(|rel| was.recs.contains_key(rel));
+    let (pinned, deleted) = (rels.next().unwrap(), rels.next().unwrap());
+    drop(rels);
+    ed.model.delete_component(was.recs[&deleted].id).unwrap();
+    planned.get_mut(&pinned).unwrap().at.0 += 3.0;
+    let known = |ed: &Editor| numbered::stored(&ed.model, &was, &planned).unwrap();
+    assert!(!known(&ed).contains_key(&deleted), "an unchanged box elsewhere: another numbering");
+    ed.model.pin(&[("comp", was.recs[&pinned].id)]).unwrap();
+    let got = known(&ed);
+    assert!(got.contains_key(&pinned) && got.contains_key(&deleted));
 }
 
 /// One item as the draft runs it; its steps.
@@ -1121,7 +1102,7 @@ fn a_door_that_goes_leaves_the_notes_of_the_others_on_their_doors() {
     let stored = Stored { recs, ..Stored::default() };
     let revise = |ed: &mut Editor, doors: &[f64]| {
         let (new, keys) = plan(doors);
-        let got = by_key(&ed.model, &stored, (&plan(&was).1, &keys), &plan(&was).0, &new).unwrap();
+        let got = by_key(&ed.model, &stored, (&plan(&was).1, &keys), &plan(&was).0, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
         let row = |i: usize| got.recs.get(&(slots::OPENINGS + i as u32)).map(|r| r.id);
         let rows: Vec<Option<i64>> = (0..doors.len()).map(row).collect();
         let said = compiling(ed, |cx| {
@@ -1176,7 +1157,7 @@ fn a_deleted_one_takes_no_slot_of_its_neighbours(ed: &mut Editor, mut recs: Recs
         (vec![7.0, 10.0], vec![Some(ids[2]), Some(ids[3])]),
     ] {
         let (new, keys) = plan(&at);
-        let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+        let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
         let rows: Vec<Option<i64>> = (0..at.len() as u32).map(|i| got.recs.get(&(first + i)).map(|r| r.id)).collect();
         assert_eq!(rows, want, "{kind} at {at:?}");
         assert!(got.moved.is_empty(), "{:?}", got.moved);
@@ -1247,7 +1228,7 @@ fn a_door_with_a_changed_leaf_goes_to_no_other_door_of_a_re_laid_wall() {
     let (old, had) = plan(w, "s1/a", d, "s1/r/door-1", 0.0);
     let (new, keys) = plan(new_w, "s1/b", new_d, "s1/r/door-2", 3.0);
     let stored = Stored { recs, ..Stored::default() };
-    let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+    let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
     assert_eq!(got.recs.get(&new_d).map(|r| r.id), None, "the new door is another one");
     let asked: BTreeSet<u32> = keys.keys().copied().collect();
     let (_, skips) = step(&mut ed, &got.recs, |cx, sy| delete_gone(cx, &mut vec![], sy, &asked).map(drop));

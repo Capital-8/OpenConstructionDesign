@@ -60,5 +60,19 @@
  "project.repair.also": "Fjernet sammen med dem: {list}.",
  "project.repair.checking": "Søger efter beskadigede tal…",
  "project.repair.unchecked": "Tal i JSON- eller tekstfelter og tomme valgfrie felter kontrolleres ikke.",
- "project.outside_kept": "Et andet program har ændret projektfilen. Den version er gemt som {name}."
+ "project.outside_kept": "Et andet program har ændret projektfilen. Den version er gemt som {name}.",
+ "project.locked_other.body": "“{name}” er åben på computeren “{host}”. Du kan åbne den skrivebeskyttet og gemme dine ændringer under et andet navn.",
+ "project.locked_other.save": "“{name}” er åben på computeren “{host}” og kan derfor ikke skrives. Luk den dér, eller vælg et andet navn.",
+ "project.locked_other.hint": "Hvis computeren er blevet slukket, eller programmet dér stoppede uventet, kan du overtage filen.",
+ "project.btn.take_over": "Overtag",
+ "project.take_over.title": "Overtag filen?",
+ "project.take_over.body": "Arbejder nogen stadig på “{name}” på computeren “{host}”? Spørg dér først: Efter overtagelsen kan ændringerne dér og dine ende i hver sin version.",
+ "project.take_over.failed": "“{name}” kunne ikke overtages: Den er stadig i brug, eller der kan ikke skrives i mappen. Intet blev ændret.",
+ "project.kept_many": "Gemte versioner af dette projekt: {n}, {size}. De bliver, indtil du fjerner dem.",
+ "project.kept_review.body": "Disse versioner er skrevet af en anden og lagt til side før en lagring. Ingen fjernes, medmindre du vælger den her.",
+ "project.kept_review.remove": "Fjern valgte",
+ "project.kept_review.sure": "Fjern de valgte versioner permanent? Valgt: {n}. Tryk på knappen igen.",
+ "project.kept_review.empty": "Der er ingen gemte versioner.",
+ "project.kept_review.done": "Gemte versioner fjernet: {n}. Findes stadig, fordi de er i brug eller ændret: {left}.",
+ "project.values_withdrawn": "Der leveres ikke længere en værdi for: {fields}. Indtast venligst dine egne i Dimensionerende værdier."
 }

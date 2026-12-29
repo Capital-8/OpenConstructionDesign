@@ -512,6 +512,7 @@ impl Model {
                     )?;
                 }
             }
+            inv = crate::level_into::carry(db, inv, id, to, delta)?;
             db.execute(
                 "UPDATE wall_attach_level SET level=?1, offset=offset+?3 WHERE level=?2",
                 rusqlite::params![to, id, delta],
@@ -546,7 +547,16 @@ impl Model {
                 if shifted.is_empty() {
                     db.execute(&sql(String::new()), rusqlite::params![to, id])?;
                 } else {
-                    let set: String = shifted.iter().map(|c| format!(", {c}={c}+?3")).collect();
+                    let set: String = shifted
+                        .iter()
+                        .map(|c| match (child, *c) {
+                            // the height of a hosted component is measured from its host, which moves itself
+                            ("comp", "z") => ", z=z+CASE WHEN host_wall IS NULL AND host_slab IS NULL \
+                                AND host_ceiling IS NULL AND host_roof IS NULL THEN ?3 ELSE 0 END"
+                                .to_string(),
+                            _ => format!(", {c}={c}+?3"),
+                        })
+                        .collect();
                     db.execute(&sql(set), rusqlite::params![to, id, delta])?;
                 }
             }
@@ -572,6 +582,7 @@ impl Model {
                     crate::constraints::drop_for_ref(db, inv, crate::constraints::Ref::Level(id))?;
                 let inv = crate::datum_view::drop_for_datum(db, inv, crate::DatumKind::Level, id)?;
                 let inv = crate::drawq::drop_crops(db, inv, crate::phases::ViewKey::Plan(id))?;
+                let inv = crate::level_into::drop_dims(db, inv, id)?;
                 crate::annot_text::drop_view(db, inv, crate::AnnoView::Plan(id))
             },
         )
@@ -700,6 +711,9 @@ fn referrers(db: &Connection, parent: &str, id: i64) -> Result<Vec<(&'static str
             .query_map([id], |r| r.get(0))?
             .collect::<Result<_, _>>()?;
         out.extend(ids.into_iter().map(|i| (child, i)));
+    }
+    if parent == "level" {
+        out.extend(crate::level_into::held(db, id)?);
     }
     Ok(out)
 }

@@ -58,7 +58,7 @@
  "ribbon.small": "أزرار صغيرة",
  "ribbon.overflow": "المزيد",
  "ribbon.more_tip": "أوامر الإصدارات اللاحقة",
- "cmd.arch.wall_room.short": "حسب المخطط",
+ "cmd.arch.wall_room.short": "مستطيل",
  "cmd.str.wall.short": "جدار إنشائي",
  "cmd.mgr.import_cad.short": "استيراد…",
  "rgroup.walls": "الجدران والفتحات",
@@ -206,5 +206,6 @@
  },
  "palette.did_you_mean": "هل تقصد…",
  "hint.section.next": "مقطع: حدّد نهاية الخط، المنظر ينظر إلى يساره · Space قلب المنظر · Esc تجاهل النقطة",
- "warn.roof_later": "تُفحَص الجدران التي تخترق السقف ضمن فحص النموذج"
+ "warn.roof_later": "تُفحَص الجدران التي تخترق السقف ضمن فحص النموذج",
+ "warn.toast": "⚠ {n}: {text}"
 }

@@ -4,7 +4,7 @@
 //! window, sheets, the PDF and the workbook all ask [`fills`]. The condition is the text of the
 //! filter row, read by the same function. For a cell the first rule that fits wins.
 
-use super::{matches, Row, Table};
+use super::{matches, Col, Row, Table, Val};
 use crate::units::Units;
 use serde_json::{json, Value as J};
 
@@ -26,7 +26,7 @@ pub const INK: [u8; 3] = [20, 20, 20];
 impl Tint {
     pub const ALL: [Tint; 6] = [Tint::Red, Tint::Orange, Tint::Yellow, Tint::Green, Tint::Blue, Tint::Gray];
 
-    /// The word in the stored view and in the typed form.
+    /// The word in the stored view and in the form an agent writes.
     pub fn key(self) -> &'static str {
         match self {
             Tint::Red => "red",
@@ -75,6 +75,59 @@ pub struct Rule {
     pub tint: Tint,
     /// Fill the whole row, not the cell alone.
     pub row: bool,
+    /// The stored rule when this build does not know all of it; saved again with only the
+    /// changed parts replaced.
+    pub raw: Option<J>,
+}
+
+impl Rule {
+    /// The rule has a condition: one without an operand yet colours nothing.
+    pub fn acts(&self) -> bool {
+        !matches!(self.when.trim(), "" | "!" | "<>")
+    }
+
+    /// The stored text of a rule that lacks its column or condition, or is no rule at all.
+    pub fn unread(&self) -> Option<String> {
+        let j = self.raw.as_ref()?;
+        let lacks = |k: &str, now: &str| !j[k].is_string() && now.is_empty();
+        (!j.is_object() || lacks("col", &self.key) || lacks("when", &self.when)).then(|| j.to_string())
+    }
+
+    /// The stored colour word this build does not know; the cells are gray meanwhile.
+    pub fn odd_tint(&self) -> Option<&str> {
+        self.raw.as_ref()?["color"].as_str().filter(|c| Tint::parse(c).is_none())
+    }
+
+    pub fn set_tint(&mut self, t: Tint) {
+        self.tint = t;
+        if let Some(J::Object(o)) = self.raw.as_mut() {
+            o.insert("color".into(), json!(t.key()));
+        }
+    }
+}
+
+/// The rule that colours each of the columns `at`, by its place in `rules`. `val` gives the
+/// value of the row in a column of `cols`.
+pub fn winners<'v>(
+    rules: &[Rule],
+    cols: &[Col],
+    val: impl Fn(usize) -> Option<&'v Val>,
+    at: &[usize],
+    u: Units,
+) -> Vec<Option<usize>> {
+    let mut won = vec![None; at.len()];
+    for (n, r) in rules.iter().enumerate().filter(|(_, r)| r.acts()) {
+        let Some(j) = cols.iter().position(|c| c.key == r.key) else {
+            continue;
+        };
+        if !val(j).is_some_and(|v| matches(v, cols[j].kind, &r.when, u)) {
+            continue;
+        }
+        for (slot, _) in won.iter_mut().zip(at).filter(|(_, c)| r.row || **c == j) {
+            slot.get_or_insert(n);
+        }
+    }
+    won
 }
 
 /// Fills of `row` as (position in `cols`, colour), by position.
@@ -82,50 +135,64 @@ pub fn fills(tb: &Table, row: &Row, cols: &[usize], u: Units) -> Vec<(usize, [u8
     if tb.format.is_empty() {
         return vec![];
     }
-    let mut at: Vec<Option<Tint>> = vec![None; cols.len()];
-    for r in tb.format.iter().filter(|r| !r.when.trim().is_empty()) {
-        let Some(j) = tb.cols.iter().position(|c| c.key == r.key) else {
-            continue;
-        };
-        if !row.vals.get(j).is_some_and(|v| matches(v, tb.cols[j].kind, &r.when, u)) {
-            continue;
-        }
-        for (slot, _) in at.iter_mut().zip(cols).filter(|(_, c)| r.row || **c == j) {
-            slot.get_or_insert(r.tint);
-        }
-    }
-    at.iter().enumerate().filter_map(|(k, t)| t.map(|t| (k, t.rgb()))).collect()
+    let won = winners(&tb.format, &tb.cols, |j| row.vals.get(j), cols, u);
+    won.iter().enumerate().filter_map(|(k, n)| n.map(|n| (k, tb.format[n].tint.rgb()))).collect()
 }
 
 pub fn to_json(rules: &[Rule]) -> J {
-    rules
-        .iter()
-        .map(|r| {
-            let mut j = json!({ "col": r.key, "when": r.when, "color": r.tint.key() });
-            if r.row {
-                j["row"] = json!(true);
-            }
-            j
-        })
-        .collect()
+    rules.iter().map(one_to_json).collect()
 }
 
+fn one_to_json(r: &Rule) -> J {
+    let Some(raw) = &r.raw else {
+        let mut j = json!({ "col": r.key, "when": r.when, "color": r.tint.key() });
+        if r.row {
+            j["row"] = json!(true);
+        }
+        return j;
+    };
+    let was = one_from_json(raw);
+    let mut j = raw.clone();
+    if let J::Object(o) = &mut j {
+        let mut put = |changed: bool, k: &str, v: J| {
+            if changed {
+                o.insert(k.into(), v);
+            }
+        };
+        put(was.key != r.key, "col", json!(r.key));
+        put(was.when != r.when, "when", json!(r.when));
+        put(was.tint != r.tint, "color", json!(r.tint.key()));
+        put(was.row != r.row, "row", json!(r.row));
+    }
+    j
+}
+
+fn one_from_json(j: &J) -> Rule {
+    let text = |k: &str| j[k].as_str().map(str::to_string);
+    let (key, when, tint) = (text("col"), text("when"), j["color"].as_str().and_then(Tint::parse));
+    let plain = key.is_some()
+        && when.is_some()
+        && tint.is_some_and(|t| j["color"] == t.key())
+        && (j["row"].is_null() || j["row"].is_boolean())
+        && j.as_object().is_some_and(|o| o.keys().all(|k| matches!(k.as_str(), "col" | "when" | "color" | "row")));
+    Rule {
+        key: key.unwrap_or_default(),
+        when: when.unwrap_or_default(),
+        // a colour of a later version still marks the cell
+        tint: tint.unwrap_or(Tint::Gray),
+        row: j["row"].as_bool().unwrap_or(false),
+        raw: (!plain).then(|| j.clone()),
+    }
+}
+
+/// Every stored rule, also one this build does not understand; an error only when there is no
+/// list at all.
 pub fn from_json(j: &J) -> Result<Vec<Rule>, String> {
-    let text = |v: &J| v.as_str().map(str::to_string);
-    j.as_array()
-        .map_or(&[][..], |v| v.as_slice())
-        .iter()
-        .map(|r| match (text(&r["col"]), text(&r["when"])) {
-            (Some(key), Some(when)) => Ok(Rule {
-                key,
-                when,
-                // a colour of a later version still marks the cell
-                tint: r["color"].as_str().and_then(Tint::parse).unwrap_or(Tint::Gray),
-                row: r["row"].as_bool().unwrap_or(false),
-            }),
-            _ => Err("format".to_string()),
-        })
-        .collect()
+    match j {
+        J::Null => Ok(vec![]),
+        J::Array(v) => Ok(v.iter().map(one_from_json).collect()),
+        _ => Err("format".to_string()),
+    }
 }
 
 fn items(text: &str) -> impl Iterator<Item = &str> {
@@ -143,15 +210,15 @@ fn parse_one(t: &str) -> Option<Rule> {
         (Some(w), None) if w.eq_ignore_ascii_case("row") => true,
         _ => return None,
     };
-    Some(Rule { key, when, tint, row })
+    Some(Rule { key, when, tint, row, raw: None })
 }
 
-/// Rules as typed in the form of the project schedules window, split by `;` or a line break.
+/// Rules as an agent writes them, split by `;` or a line break.
 pub fn parse(text: &str) -> Vec<Rule> {
     items(text).filter_map(parse_one).collect()
 }
 
-/// The typed items that are no rule: the form names them instead of dropping them in silence.
+/// The typed items that are no rule: the reply names them instead of dropping them in silence.
 pub fn unread(text: &str) -> Vec<String> {
     items(text).filter(|t| parse_one(t).is_none()).map(String::from).collect()
 }

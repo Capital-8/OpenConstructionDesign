@@ -177,3 +177,26 @@ fn a_size_is_refused_with_a_reason() {
     }
     assert_eq!(why(m.mep_size_plan(b, 1.0, RunLimit::Speed(1.0))), "mep.err.size_kind");
 }
+
+#[test]
+fn the_circuits_of_a_panel_go_with_its_trays_to_another_system() {
+    let (mut m, l, panel, sockets) = super::super::autoroute_tests::office();
+    let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+    let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
+    m.mep_build(&plan.build).unwrap();
+    let state = |m: &Model| {
+        let systems: Vec<Option<i64>> = m.circuits(Some(panel)).unwrap().iter().map(|c| c.spec.system).collect();
+        let lengths: Vec<f64> = m.panel_schedule(panel).unwrap().rows.iter().map(|r| r.length).collect();
+        (systems, lengths)
+    };
+    let was = state(&m);
+    let old = was.0[0].unwrap();
+    assert!(was.0.iter().all(|s| *s == Some(old)) && was.1.iter().all(|x| *x > 0.0), "{was:?}");
+    let kind = m.mep_systems().unwrap().into_iter().find(|s| s.id == old).unwrap().kind;
+    let new = m.add_mep_system("Second", kind).unwrap();
+    let run = m.mep_runs(Some(old)).unwrap()[0];
+    m.mep_set_run_system(run, new).unwrap();
+    assert_eq!(state(&m), (vec![Some(new); was.0.len()], was.1.clone()));
+    m.undo().unwrap();
+    assert_eq!(state(&m), was);
+}

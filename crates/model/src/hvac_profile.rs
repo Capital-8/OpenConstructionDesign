@@ -506,6 +506,25 @@ impl Model {
         Ok(out)
     }
 
+    /// Fields the German rule pack shipped numbers for in earlier versions and that have none now:
+    /// neither the program nor the project states one. Empty for every other project.
+    pub fn withdrawn_values(&self) -> Result<Vec<&'static str>, Error> {
+        let country = self.hvac_country()?;
+        if ![country.as_str(), self.norm_locale()?.pack.as_str()].iter().any(|c| *c == "de" || c.starts_with("de-")) {
+            return Ok(vec![]);
+        }
+        let mut out = vec![];
+        for key in ["outdoor.heating_temp", "outdoor.cooling_temp", "vent.per_person", "vent.per_area"] {
+            if self.hvac_value(key)?.is_none() {
+                out.push(key);
+            }
+        }
+        if self.country_field("door.height_min")?.plain().is_none() {
+            out.push("door.height_min");
+        }
+        Ok(out)
+    }
+
     /// The number to calculate with; `None`: there is none, so the user must be asked.
     pub fn hvac_value(&self, key: &str) -> Result<Option<HvacValue>, Error> {
         Ok(self.hvac_field(key)?.values.into_iter().next())

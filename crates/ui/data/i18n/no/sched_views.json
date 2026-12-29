@@ -21,5 +21,6 @@
  "schv.show_tip": "Velg elementene i de merkede radene og zoom til dem; dobbeltklikk på en rad gjør det samme",
  "schv.show_none": "Merk først rader med elementer",
  "schv.shown": "Liste: {name}",
- "schv.shown_tip": "Fanen viser en lagret liste"
+ "schv.shown_tip": "Fanen viser en lagret liste",
+ "schv.unreadable": "{name} (kan ikke leses, beholdes uendret)"
 }

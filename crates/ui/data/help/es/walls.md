@@ -15,7 +15,7 @@ Un muro es un elemento de varias capas con un eje, una altura y un tipo. Se dibu
 6. Selecciona un muro: aparecen de inmediato los tiradores de extremo y de arco y las cotas temporales; las capas y las uniones se editan en [[topic:wall_layers]] y [[topic:wall_joins]].
 
 ## keys
-- `WA` - muro, `SW` - muro portante, `WR` - muro por contorno de habitación
+- `WA` - muro, `SW` - muro portante, `WR` - rectángulo de muros
 - `A` - arco / recto, `Tab` - siguiente ajuste
 - `C` - cerrar, `Enter` - terminar, `Esc` - salir
 - `WL` - muro por línea ([[cmd:arch.wall_pick]]): haz clic en una línea del dibujo; `F` eje / cara sobre la línea, `Tab` la cadena conectada

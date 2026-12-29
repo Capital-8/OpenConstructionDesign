@@ -556,7 +556,7 @@ pub fn run(
         fs::create_dir_all(dir).map_err(|e| fail(Stage::Snapshot, e.to_string()))?;
     }
     // two windows saving to one file take turns; a folder that refuses the lock fails at the write
-    let _lock = match ProjectLock::acquire(target) {
+    let _lock = match ProjectLock::acquire_local(target) {
         Ok(l) => Some(l),
         Err(LockError::Busy) => {
             return Err(fail(

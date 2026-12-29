@@ -29,7 +29,7 @@ fn one_style_goes_to_many_dimensions_and_its_change_reaches_all_in_one_step() {
     let ch = chain(&mut m, lv);
     let mut s = m.add_dim_style(&style("Walls"), &all[..3], &[ch]).unwrap();
     assert_eq!(worn(&m, lv).iter().filter(|w| **w == Some(s)).count(), 3);
-    assert_eq!(m.dim_style_users(s).unwrap(), 4);
+    assert_eq!(m.dim_style_users(s).unwrap(), (4, 0));
     assert_eq!(m.anno(ch).unwrap().dim.unwrap().name, "Walls");
     m.undo().unwrap();
     assert!(m.dim_styles().unwrap().is_empty() && worn(&m, lv).iter().all(Option::is_none));
@@ -271,6 +271,7 @@ fn a_view_names_the_style_of_its_own_chains_and_a_deleted_style_leaves_it() {
             name(m.section_view_only(&sec, &[], &Default::default()).unwrap()),
         ]
     };
+    assert_eq!(m.dim_style_users(s).unwrap(), (0, 2), "the plan and the section; the template is no view");
     assert_eq!(all(&m), [(); 4].map(|_| Some("Outer".to_string())));
     assert_eq!(m.plan_view(&spec).unwrap().prims, plain.prims, "the sizes stay the same");
     let other = crate::SectionSpec { name: "B".into(), ..sec.clone() };

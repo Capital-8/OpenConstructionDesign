@@ -439,19 +439,24 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                         ui.colored_label(a.sh.theme.c("warning"), a.sh.cat.t("merge.by_key"));
                     }
                     ui.add_space(a.sh.theme.d().gap);
-                    if r.plan.nothing {
+                    let left_out = !r.plan.left_out.is_empty() || r.plan.gaps_left > 0;
+                    if r.plan.nothing && !left_out {
                         ui.label(a.sh.cat.t("merge.nothing"));
-                    } else {
+                    } else if !r.plan.nothing {
                         counts(ui, a, &r.plan);
                         for (key, n) in [
                             ("merge.marks_taken", r.plan.marks),
                             ("merge.marks_left", r.plan.marks_left),
                             ("merge.settings_taken", r.plan.settings),
+                            ("merge.views_taken", r.plan.views),
                             ("merge.settings_left", r.plan.settings_left),
                         ] {
                             if n > 0 {
                                 ui.label(a.sh.cat.tf(key, &[("n", &n.to_string())]));
                             }
+                        }
+                        if !r.plan.more.is_empty() {
+                            ui.label(a.sh.cat.tf("merge.more_taken", &[("list", &kinds(a, &r.plan.more))]));
                         }
                         if ddc_ui::widgets::Button::secondary(&a.sh.cat.t("collab_diff.reveal.start")).show(ui, &a.sh.theme).clicked() {
                             crate::reveal::request(crate::reveal::from_merge(&r.plan), false);
@@ -460,6 +465,10 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                     // they stay in the other file whether or not there is anything to apply
                     if r.plan.gaps_left > 0 {
                         ui.label(a.sh.cat.tf("merge.gaps_left", &[("n", &r.plan.gaps_left.to_string())]));
+                    }
+                    if !r.plan.left_out.is_empty() {
+                        let text = a.sh.cat.tf("merge.left_out", &[("list", &kinds(a, &r.plan.left_out))]);
+                        ui.colored_label(a.sh.theme.c("warning"), text);
                     }
                     if !r.plan.conflicts.is_empty() {
                         ui.separator();
@@ -499,6 +508,36 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
     if close {
         w.stage = Stage::Closed;
     }
+}
+
+/// Title of a kind of content a merge takes or leaves out.
+fn kind_key(kind: &str) -> &'static str {
+    match kind {
+        "issues" => "issues.issues.title",
+        "pens" => "draw_quality.tab.pens",
+        "patterns" => "draw_quality.lines.patterns",
+        "hatches" => "draw_quality.lines.hatches",
+        "measurements" => "api.cmd.measure_list",
+        "underlays" => "cmd.view.underlay.short",
+        "attachments" => "ai.tool.attachments_list",
+        "family_drafts" => "fe.title",
+        "materials" => "view_gfx.mat.title",
+        "phases" => "phui.title",
+        "options" => "options.title",
+        "view_graphics" => "v3d.vg.title",
+        "object_styles" => "view_gfx.styles.title",
+        "pinned" => "why.pinned",
+        "groups" => "view_gfx.cat.group",
+        "legends" => "annot_text.legend.title",
+        "clashes" => "clash.title",
+        "project_info" => "data_export.info.title",
+        _ => "mat.other",
+    }
+}
+
+fn kinds(a: &EditorApp, list: &[(&'static str, usize)]) -> String {
+    let one = |(kind, n): &(&'static str, usize)| format!("{}: {n}", a.sh.cat.t(kind_key(kind)));
+    list.iter().map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// Apply pressed on the review: one undo step, a toast, and true to close the window.
@@ -545,6 +584,16 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
                 format!("{msg} {}: {}.", a.sh.cat.t("clip.why.area"), rep.areas_left)
             } else {
                 msg
+            };
+            let msg = if rep.kept_mine > 0 {
+                format!("{msg} {} ({}): {}.", a.sh.cat.t("merge.conflicts"), a.sh.cat.t("merge.mine"), rep.kept_mine)
+            } else {
+                msg
+            };
+            let msg = if rep.left_out.is_empty() {
+                msg
+            } else {
+                format!("{msg} {}", a.sh.cat.tf("merge.left_out", &[("list", &kinds(a, &rep.left_out))]))
             };
             a.sh.toasts.push(Level::Info, msg, None);
             w.stage = Stage::Closed;

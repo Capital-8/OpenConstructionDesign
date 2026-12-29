@@ -60,5 +60,19 @@
  "project.repair.also": "Removido junto com eles: {list}.",
  "project.repair.checking": "Procurando números danificados…",
  "project.repair.unchecked": "Os números dentro de campos JSON ou de texto e os campos opcionais vazios não são verificados.",
- "project.outside_kept": "Outro programa alterou o arquivo de projeto. Essa versão foi mantida como {name}."
+ "project.outside_kept": "Outro programa alterou o arquivo de projeto. Essa versão foi mantida como {name}.",
+ "project.locked_other.body": "“{name}” está aberto no computador “{host}”. Você pode abri-lo somente para leitura e salvar suas alterações com outro nome.",
+ "project.locked_other.save": "“{name}” está aberto no computador “{host}”, por isso não pode ser gravado. Feche-o lá ou escolha outro nome.",
+ "project.locked_other.hint": "Se esse computador foi desligado ou o programa parou lá inesperadamente, você pode assumir o controle do arquivo.",
+ "project.btn.take_over": "Assumir o controle",
+ "project.take_over.title": "Assumir o controle do arquivo?",
+ "project.take_over.body": "Alguém ainda está trabalhando em “{name}” no computador “{host}”? Pergunte lá primeiro: depois disso, as alterações feitas lá e as suas podem ficar em versões separadas.",
+ "project.take_over.failed": "Não foi possível assumir o controle de “{name}”: ainda está em uso ou não é possível gravar na pasta. Nada foi alterado.",
+ "project.kept_many": "Versões mantidas deste projeto: {n}, {size}. Elas ficam até você removê-las.",
+ "project.kept_review.body": "Estas versões foram escritas por outra pessoa e separadas antes de salvar. Nenhuma é removida sem que você a escolha aqui.",
+ "project.kept_review.remove": "Remover selecionadas",
+ "project.kept_review.sure": "Remover permanentemente as versões selecionadas? Selecionadas: {n}. Pressione o botão novamente.",
+ "project.kept_review.empty": "Não há versões mantidas.",
+ "project.kept_review.done": "Versões mantidas removidas: {n}. Ainda presentes por estarem em uso ou alteradas: {left}.",
+ "project.values_withdrawn": "Não é mais fornecido um valor para: {fields}. Insira os seus em Valores de projeto."
 }

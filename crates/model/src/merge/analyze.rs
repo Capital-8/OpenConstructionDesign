@@ -138,6 +138,7 @@ fn map_table(db: &Connection, t: &Table) -> Result<(), Error> {
         [],
         |r| r.get(0),
     )?;
+    let max = if n == "pparam" { max.max(crate::params::free_id(db)? - 1) } else { max };
     db.execute(
         &format!(
             "INSERT INTO temp.mg_add(tbl,their) SELECT '{n}', t.id FROM their.{nq} t WHERE {fresh}"
@@ -444,6 +445,30 @@ pub(crate) fn canon_text(
             }
             if moved { v.to_string() } else { text.to_string() }
         }
+        ("view_template", "spec") => {
+            let Ok(mut v) = serde_json::from_str::<J>(text) else {
+                return Ok(text.to_string());
+            };
+            let mut moved = false;
+            let mut put = |at: &mut J, tbl: &str| -> Result<(), Error> {
+                let Some(id) = at.as_i64() else { return Ok(()) };
+                let here = map(tbl, id)?;
+                if here != id {
+                    *at = J::from(here);
+                    moved = true;
+                }
+                Ok(())
+            };
+            if let Some(s) = v.get_mut("dim_style") {
+                put(s, "anno_dim_style")?;
+            }
+            for f in v.get_mut("filters").and_then(J::as_array_mut).into_iter().flatten() {
+                if let Some(id) = f.get_mut("filter") {
+                    put(id, "view_filter")?;
+                }
+            }
+            if moved { v.to_string() } else { text.to_string() }
+        }
         ("sheet_schedule", "schedule") => settings::placed_key(text, map)?,
         _ => text.to_string(),
     })
@@ -456,6 +481,7 @@ pub(crate) fn text_ref(table: &str) -> Option<(&'static str, Option<&'static str
         "constraint_rule" => Some(("walls", Some("kind"))),
         "sweep" => Some(("hosts", Some("host_kind"))),
         "tag_type" => Some(("data", None)),
+        "view_template" => Some(("spec", None)),
         "sheet_schedule" => Some(("schedule", None)),
         _ => None,
     }
@@ -805,8 +831,13 @@ pub(crate) fn analyze(db: &Connection, p: &Prepared) -> Result<Analysis, Error> 
     let takes = by_fields(db, &schema, &mut plan)?;
     sum_up(db, &mut plan)?;
     let settings = settings::compare(db, p, &schedules)?;
-    (plan.settings, plan.settings_left) = (settings.taken, settings.left);
-    plan.nothing &= settings.taken == 0 && settings.left == 0;
+    (plan.settings, plan.settings_left, plan.views) = (settings.taken, settings.left, settings.views);
+    plan.nothing &= settings.taken == 0 && settings.left == 0 && settings.views == 0 && settings.schemes.is_empty();
+    plan.nothing &= settings.more.is_empty();
+    (plan.more, plan.left_out) = (settings.more.clone(), settings.kept.clone());
+    for (kind, n) in super::left::out(db, p)? {
+        super::left::add(&mut plan.left_out, kind, n);
+    }
     Ok(Analysis {
         schema,
         takes,

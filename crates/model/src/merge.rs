@@ -18,6 +18,8 @@
 mod analyze;
 mod apply;
 mod base;
+mod issues;
+mod left;
 mod settings;
 pub(crate) mod tables;
 #[cfg(test)]
@@ -130,7 +132,13 @@ pub struct MergePlan {
     /// stay as they are here.
     pub settings: usize,
     pub settings_left: usize,
-    /// Everything already matches: nothing to apply.
+    /// Looks and annotation scales of views and area schemes without areas an apply would take over.
+    pub views: usize,
+    /// Pens, line patterns, hatches and issues an apply would take over, by kind.
+    pub more: Vec<(&'static str, usize)>,
+    /// What stays in the colleague's file only, by kind.
+    pub left_out: Vec<(&'static str, usize)>,
+    /// Nothing to apply; something may still be left out.
     pub nothing: bool,
 }
 
@@ -156,6 +164,12 @@ pub struct MergeReport {
     /// they stayed as they were here.
     pub settings: usize,
     pub settings_left: usize,
+    /// Looks and annotation scales of views and area schemes without areas that were taken over.
+    pub views: usize,
+    /// Pens, line patterns, hatches and issues taken over, by kind.
+    pub more: Vec<(&'static str, usize)>,
+    /// What stayed in the colleague's file only, by kind.
+    pub left_out: Vec<(&'static str, usize)>,
     /// Areas of the colleague's scheme left out over areas of the same scheme here.
     pub areas_left: usize,
 }

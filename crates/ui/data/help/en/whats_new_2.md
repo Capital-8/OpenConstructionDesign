@@ -12,7 +12,7 @@ Version 2.0 brings a whole project from one description, an AI that can use ever
 4. Every editor command is reachable by the AI, through the same commands as the tools: groups, phases and phase filters, tags and numbering, find and replace, dormers, leader notes, dimension chains, area boundaries, saved 3D views, value locks and own title blocks. Choose how often the AI asks first: Just do it, Balanced or Ask me, beside the composer.
 5. ERP link 2.0: elements selected in the ERP are framed in the model and the status line says how many were found; publish a revision in three presses from [[cmd:erp.panel]] and see whether the ERP accepted or rejected the last one, with its comment; see [[topic:erp_link]].
 6. Editor: drag the end grip of a dimension to a new point; sections and elevations get a crop frame and a far clip depth; walls whose top meets the next level follow that level when it moves; the wall tool bar sets the location line, offset and chain; room tags keep their number whole.
-7. Documents: area plans per DIN 277 with categories, totals per storey, colour fill and a schedule for sheets; your own title block drawn on sheets, PDF and DXF.
+7. Documents: area plans per DIN 277 with categories, totals per storey, colour fill and a schedule for sheets; your own title block drawn on sheets and PDF.
 8. IFC: project parameters with a property set group are written into that set and read back on import; CSV and XLSX exports carry the IFC GlobalId of every element.
 
 ## keys

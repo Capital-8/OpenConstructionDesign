@@ -3,7 +3,7 @@
 """Build the test binaries of a group of crates once, then run them in shards on other runners.
 
   python tools/ci_archive.py build <group> --out DIR [--tier T] <crate[+features]>...
-  python tools/ci_archive.py run   <group> <k>/<n> --dir DIR [--tier T]
+  python tools/ci_archive.py run   <group> <k>/<n> --dir DIR [--tier T] [--only <binary of OWN>]
   python tools/ci_archive.py plan  <group> <k>/<n> --dir DIR [--tier T]
   python tools/ci_archive.py matrix <full: true|false>   GitHub outputs builds= and tests= for ci.yml
 
@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import zlib
 
 import ci_shard
@@ -37,24 +38,41 @@ import ci_tiers
 import known_tests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# measured test minutes of a whole crate on windows-latest (gate run 47305044370); unlisted: 1
+# measured test minutes of a whole crate on windows-latest (full run 52414074185); unlisted: 1
 CRATE_MIN = {
-    "ddc-io": 12.5, "ddc-model": 10.4, "ddc-script": 6.6, "ddc-geom": 4.3, "ddc-render": 117.0,
-    "ddc-cli": 2.4, "ddc-ai": 1.4, "ddc-fem": 1.3, "ddc-ui": 1.2, "ddc-bridge-proto": 1.1,
+    "ddc-io": 30.7, "ddc-model": 28.5, "ddc-script": 5.5, "ddc-geom": 6.6, "ddc-render": 117.0,
+    "ddc-cli": 2.4, "ddc-ai": 1.0, "ddc-ui": 3.8, "ddc-view": 1.5, "ddc-fem": 1.3, "ddc-bridge-proto": 1.1,
 }
+# of those, the lib binary alone, for a crate of ci_shard.CUT whose other binaries are worth a shard
+LIB_MIN = {"ddc-io": 19.3, "ddc-model": 20.9}
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
 GROUPS = {
     "app": ("build ddc-app", "ddc-app+test-hooks", 8),
     # ddc-cli builds and tests in its own job beside the app build, which it no longer lengthens
     "cli": ("test ddc-cli", "ddc-cli+link!", 0),
     # a test file behind a feature compiles empty without it: link and test-hooks name those features
-    "libs": ("build libs", "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 7),
+    "libs": ("build libs", "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 8),
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
     # mock-erp runs the link client against the in-process ERP
-    "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 2),
+    "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 3),
 }
 WIN, LINUX = "windows-latest", "ubuntu-latest"
 LIB_KINDS = {"lib", "rlib", "cdylib", "staticlib", "dylib", "proc-macro"}
+# a shard whose tests took over OVER times their estimate is red, before it grows into the job's time
+# limit; short shards are noise, so nothing under OVER_FLOOR minutes counts
+OVER, OVER_FLOOR = 2.0, 10.0
+OVER_CAP = 33.0  # red before the test job's 40 minutes cancel it, however long the estimate
+ESTIMATE = {}  # {(k, n): minutes shard_of gave the shard}
+# test binaries too long for a shard: left out of the crate's shards, cut test by test over jobs of
+# their own. {crate: {binary: jobs}}
+OWN = {"ddc-app": {"command_invariants": 6}}
+OWN_MIN = 15  # what one such job may take, the estimate the overrun check measures it against
+# rough relative weights by test name, until tools/ci_timing.json has the test's seconds
+OWN_WEIGHTS = (("every_command_", 480), ("view_commands_", 240), ("_commands_answer_", 120))
+
+
+def overrun(estimate, took):
+    return estimate is not None and took > max(min(OVER * estimate, OVER_CAP), OVER_FLOOR)
 
 
 def tar_create(dest, paths):
@@ -184,8 +202,41 @@ def crate_units(pkg, tier):
         return []
     w, p = CRATE_MIN.get(crate, 1.0), ci_shard.CUT.get(crate)
     if p:
-        return [(crate, f"lib#{i}/{p}", "lib", None, w / p) for i in range(1, p + 1)] + [(crate, "others", "others", None, 0.1)]
+        lib = LIB_MIN.get(crate, w)
+        keys = [f"lib#{i}/{p}" for i in range(1, p + 1)] if p > 1 else ["lib"]
+        return [(crate, k, "lib", None, lib / p) for k in keys] + [(crate, "others", "others", None, max(w - lib, 0.1))]
     return [(crate, crate, "crate", None, w)]
+
+
+def own_parts(names, n, secs):
+    """The tests of a binary in n parts, heaviest first onto the lightest; each part is name filters.
+    Every test must be selected by exactly one part, else the job stops."""
+    def weight(t):
+        return secs.get(t) or next((w for s, w in OWN_WEIGHTS if s in t), 1)
+    parts, load = [[] for _ in range(n)], [0] * n
+    for t in sorted(names, key=lambda t: (-weight(t), zlib.crc32(t.encode()), t)):
+        j = min(range(n), key=lambda j: (load[j], j))
+        parts[j].append(t)
+        load[j] += weight(t)
+    bad = [t for t in names if sum(bool(p) and hits(t, p, []) for p in parts) != 1]
+    if bad or len(names) != len(set(names)):
+        sys.exit(f"ci_archive: the parts do not hold these tests exactly once: {' '.join(bad)}")
+    return parts
+
+
+def own_calls(entry, binary, k, n, tier, lister):
+    """(binary, libtest arguments) of job k of n of a binary of OWN; an empty part runs nothing."""
+    cut = ci_tiers.skips(entry["pkg"]["name"], tier)
+    exes = [e for e in entry["exes"] if e["kind"] == "test" and e["name"] == binary]
+    if not exes:
+        sys.exit(f"ci_archive: no binary for test {binary}")
+    if lister is None:
+        return [(exes[0], [f"<part {k}/{n}>"])]
+    names = [t for t in lister(entry, exes[0]) if hits(t, [], pos_skip(cut)[1])]
+    if not names:
+        sys.exit(f"ci_archive: {binary} lists no test")
+    part = own_parts(names, n, ci_shard.test_timing(entry["pkg"]["name"]))[k - 1]
+    return [(exes[0], [*part, *cut])] if part else []
 
 
 def shard_of(manifest, k, n, tier):
@@ -198,8 +249,9 @@ def shard_of(manifest, k, n, tier):
         (crate,) = sharded
         pkg = manifest[crate]["pkg"]
         ci_shard.check(pkg, n)
-        shards, load = ci_shard.assign(pkg, n, tier, split=True)
+        shards, load = ci_shard.assign(pkg, n, tier, split=True, leave=OWN.get(crate, ()))
         units = [u for u in shards[k - 1] if u[1] not in ("doc", "examples")]
+        ESTIMATE[k, n] = load[k - 1]
         print(f"shard {k}/{n} of {crate}, about {load[k - 1]:.0f} min: " + " ".join(u[0] for u in units))
         return [(crate, units)]
     shards, load = [[] for _ in range(n)], [0.0] * n
@@ -213,6 +265,7 @@ def shard_of(manifest, k, n, tier):
         i = min(range(free or n), key=lambda j: (load[j], j))
         shards[i].append(u)
         load[i] += u[4]
+    ESTIMATE[k, n] = load[k - 1]
     print(f"shard {k}/{n}, about {load[k - 1]:.0f} min: " + " ".join(u[0] for u in shards[k - 1]))
     return [(u[0], [(u[1], u[2], u[3])]) for u in shards[k - 1]]
 
@@ -442,13 +495,25 @@ RESULT_LINE = "test result:"
 SEEN = re.compile(r"test (\S+?)(?: - should panic)? \.\.\. ")
 
 
-def run(group, k, n, d, tier, mode):
+def run(group, k, n, d, tier, mode, only=None):
     with open(os.path.join(d, group + ".json"), encoding="utf-8") as f:
         manifest = json.load(f)
-    plan = shard_of(manifest, k, n, tier)
+    if only:
+        (crate,) = [c for c in manifest if only in OWN.get(c, ())]
+        ESTIMATE[k, n] = OWN_MIN
+        print(f"job {k}/{n} of {only}")
+        plan = [(crate, [])]
+    else:
+        plan = shard_of(manifest, k, n, tier)
+
+    def planned(crate, units, lister):
+        if only:
+            return own_calls(manifest[crate], only, k, n, tier, lister)
+        return calls(manifest[crate], units, crate, tier) if lister else calls(manifest[crate], units, crate, tier, None)
+
     if mode == "plan":
         for crate, units in plan:
-            for exe, args in calls(manifest[crate], units, crate, tier, None):
+            for exe, args in planned(crate, units, None):
                 print(f"{crate} {exe['path']} {' '.join(args)}")
         return 0
     print(f"unpacking {group}", flush=True)
@@ -456,11 +521,11 @@ def run(group, k, n, d, tier, mode):
     print(f"unpacked {group}", flush=True)
     os.makedirs(os.path.join(ROOT, "target", "tmp"), exist_ok=True)
     unfinished, timing = known_tests.load(known_tests.UNFINISHED), known_tests.load(known_tests.TIMING)
-    red, picked, ran = False, 0, 0
+    red, picked, ran, start = False, 0, 0, time.monotonic()
     for crate, units in plan:
         print(f"==== tests of {crate} ====", flush=True)
         o = known_tests.Outcome()
-        for exe, args in calls(manifest[crate], units, crate, tier):
+        for exe, args in planned(crate, units, listed):
             # time-budget tests run after the rest, each in its own process, so no fuzz test shares their
             # cores; one test per process keeps libtest's result line whole, as known_tests reads it
             names = listed(manifest[crate], exe)
@@ -478,9 +543,14 @@ def run(group, k, n, d, tier, mode):
                 print(f"ci_archive: {len(gone)} selected tests of {exe['name']} gave no result: {' '.join(gone[:20])}", flush=True)
                 o.problems.append(f"{exe['name']}: {len(gone)} selected tests gave no result")
         red |= bool(known_tests.report(crate, o, unfinished, timing))
-    # a shard with no call at all is a part of a unit that could not be cut
-    if ran and not picked:
+    # nothing run is never green: an empty --list, or parts of a unit that could not be cut
+    if not picked:
         print(f"ci_archive: shard {k}/{n} of {group} selected no test", flush=True)
+        return 1
+    took = (time.monotonic() - start) / 60
+    if overrun(ESTIMATE.get((k, n)), took):
+        print(f"::error::ci_archive: shard {k}/{n} of {group} took {took:.0f} min, estimated {ESTIMATE[k, n]:.0f}: "
+              "refresh tools/ci_timing.json (python tools/ci_timing.py)", flush=True)
         return 1
     return 1 if red else 0
 
@@ -496,6 +566,10 @@ def matrix(full):
             own = [c for c in (s.partition("+")[0] for s in crates.split()) for _ in range(ci_shard.CUT.get(c, 0))]
             names = [label] * (n - len(own)) + own
             tests += [{"os": os_, "crate": names[k - 1], "group": g, "shard": f"{k}/{n}"} for k in range(1, n + 1)]
+            for c in (s.partition("+")[0] for s in crates.split()):
+                for binary, m in OWN.get(c, {}).items():
+                    tests += [{"os": os_, "crate": binary, "group": g, "shard": f"{k}/{m}", "only": binary}
+                              for k in range(1, m + 1)]
     return builds, tests
 
 
@@ -515,7 +589,7 @@ def main(argv):
     tier = opt(argv, "--tier", "all")
     if tier not in ci_tiers.TIERS:
         sys.exit(f"ci_archive: bad tier {tier!r}")
-    out, d = opt(argv, "--out"), opt(argv, "--dir")
+    out, d, only = opt(argv, "--out"), opt(argv, "--dir"), opt(argv, "--only")
     if len(argv) == 3 and argv[1] == "matrix":
         builds, tests = matrix(argv[2] == "true")
         print("builds=" + json.dumps(builds))
@@ -527,7 +601,7 @@ def main(argv):
         k, n = (int(x) for x in argv[3].split("/"))
         if not 1 <= k <= n:
             sys.exit(f"ci_archive: bad shard {argv[3]}")
-        return run(argv[2], k, n, d, tier, argv[1])
+        return run(argv[2], k, n, d, tier, argv[1], only)
     sys.exit(__doc__)
 
 

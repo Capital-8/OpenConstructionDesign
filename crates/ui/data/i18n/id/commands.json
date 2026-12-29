@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Bukaan shaft",
  "cmd.arch.stair": "Tangga",
  "cmd.arch.wall": "Dinding",
- "cmd.arch.wall_room": "Dinding dari garis luar ruang",
+ "cmd.arch.wall_room": "Persegi panjang dinding",
  "cmd.arch.window": "Jendela",
  "cmd.arch.zone": "Zona",
  "cmd.data.check": "Periksa terhadap aturan",

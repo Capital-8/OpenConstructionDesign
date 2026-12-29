@@ -488,6 +488,35 @@ fn guid_free(db: &Connection, g: &str, except: Option<i64>) -> Result<(), Error>
     }
 }
 
+/// `meta` key of the highest number a deleted parameter had.
+pub(crate) const TOP_KEY: &str = "pparam_top";
+
+/// A number no parameter has or had: schedules and tags keep naming a deleted one by its number.
+pub fn free_id(db: &Connection) -> Result<i64, Error> {
+    let top: i64 = db.query_row(
+        "SELECT max((SELECT COALESCE(max(id),0) FROM pparam), \
+         COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?1),0))",
+        [TOP_KEY],
+        |r| r.get(0),
+    )?;
+    // a release before this row deleted without a note
+    let text = crate::schedule_defs::read(db, "main")?.unwrap_or_default();
+    let named = text.split("p:").skip(1).filter_map(|t| {
+        let n = t.bytes().take_while(u8::is_ascii_digit).count();
+        t[..n].parse::<i32>().ok().map(i64::from)
+    });
+    Ok(named.fold(top, i64::max) + 1)
+}
+
+/// Notes that parameter `id` is deleted; returns the row as it was, for the inverse command.
+pub(crate) fn note_deleted(db: &Connection, id: i64) -> Result<Option<Value>, Error> {
+    let was: Option<Value> =
+        db.query_row("SELECT value FROM meta WHERE key=?1", [TOP_KEY], |r| r.get(0)).optional()?;
+    let top = was.as_ref().and_then(|v| if let Value::Integer(n) = v { Some(*n) } else { None }).unwrap_or(0);
+    db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![TOP_KEY, top.max(id)])?;
+    Ok(was)
+}
+
 /// Inserts a definition (shared by `add_param` and the XLSX batch); the inverse command goes to `inv`.
 pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i64, Inv), Error> {
     check_spec(s)?;
@@ -506,9 +535,11 @@ pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i6
         Some(g) => g.clone(),
         None => free_guid(db, &format!("{name}|{}", s.ptype.key()))?,
     };
+    let id = free_id(db)?;
     db.execute(
-        "INSERT INTO pparam(name, ptype, per_type, unit, grp, guid) VALUES (?1,?2,?3,?4,?5,?6)",
+        "INSERT INTO pparam(id, name, ptype, per_type, unit, grp, guid) VALUES (?1,?2,?3,?4,?5,?6,?7)",
         params![
+            id,
             name,
             s.ptype.key(),
             i64::from(s.per_type),
@@ -517,7 +548,6 @@ pub(crate) fn insert_def(db: &Connection, s: &ParamSpec, inv: Inv) -> Result<(i6
             guid
         ],
     )?;
-    let id = db.last_insert_rowid();
     for c in &s.categories {
         db.execute(
             "INSERT OR IGNORE INTO pparam_cat(param, category) VALUES (?1,?2)",
@@ -877,6 +907,7 @@ impl Model {
             db.execute("DELETE FROM pparam_val WHERE param=?1", [id])?;
             db.execute("DELETE FROM pparam_cat WHERE param=?1", [id])?;
             db.execute("DELETE FROM pparam WHERE id=?1", [id])?;
+            let inv = inv.meta(TOP_KEY, note_deleted(db, id)?);
             ext::after_delete(db, &name)?;
             let inv = inv.then(crate::groups::drop_locks(db, &name)?);
             Ok(((), id, inv))
@@ -1526,6 +1557,24 @@ mod tests {
             m.params().unwrap()[0].spec.categories,
             vec!["wall".to_string()]
         );
+    }
+
+    #[test]
+    fn the_number_of_a_deleted_param_is_not_given_again() {
+        let (mut m, ..) = model();
+        let a = m.add_param(&spec("A", ParamType::Number, &["wall"])).unwrap();
+        m.delete_param(a).unwrap();
+        let b = m.add_param(&spec("B", ParamType::Number, &["wall"])).unwrap();
+        assert!(b > a, "a schedule column p:{a} would show B");
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert_eq!(m.params().unwrap()[0].id, a);
+        m.delete_param(a).unwrap();
+        // deleted by a release that keeps no note, still named in a schedule
+        m.sql().execute("DELETE FROM meta WHERE key=?1", [TOP_KEY]).unwrap();
+        let named = r#"{"v":1,"schedules":[{"id":1,"name":"S","cats":["walls"],"columns":[{"col":"p:41"}]}]}"#;
+        m.set_schedule_defs(named).unwrap();
+        assert_eq!(m.add_param(&spec("C", ParamType::Number, &["wall"])).unwrap(), 42);
     }
 
     fn door(m: &mut Model, w: i64, along: f64, kind: &str) -> i64 {

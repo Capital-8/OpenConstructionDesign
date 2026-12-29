@@ -4,6 +4,8 @@
 //! carries, the edge of a layer, of a thin layer, of the ground. No line takes more than a share
 //! of the layer it bounds, and lines of a cut end at the break line that ends it.
 
+use std::collections::HashMap;
+
 use ddc_model::cut_join::{CutEdge, CutLine};
 use ddc_model::ViewPrim;
 
@@ -63,6 +65,143 @@ pub(super) fn cut_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
     let most = SHARE * paper_mm(room, scale) + 1e-9;
     let ladder = [wt.cut, wt.outline, wt.thin, wt.hatch];
     Some(ladder.into_iter().find(|w| *w <= role + 1e-9 && *w <= most).unwrap_or(wt.hatch.min(role)))
+}
+
+/// How heavy a line of a cut wall is: as `cut_pen`, but outside details its contour keeps the full
+/// weight however thin the wall is, so a partition never looks like something only seen.
+pub(super) fn wall_pen(l: &CutLine, wt: &Weights, scale: f64) -> Option<f64> {
+    if l.kind == CutEdge::Outer && scale > DETAIL_MAX {
+        return Some(wt.cut);
+    }
+    cut_pen(l, wt, scale)
+}
+
+/// Two ends closer than this (mm on paper) are one point.
+const SAME: f64 = 1e-3;
+
+/// An end of a line: its place in the marks and whether it is the last point.
+type End = (usize, bool);
+
+/// An end, the weight and colour of its line, and the direction the line leaves in.
+type Leaving = (End, (u64, Option<[u8; 3]>), f64);
+
+/// Joins the open cut lines of `marks` from `first` on that meet end to end in one weight, so the
+/// corner of two parts is drawn as a corner and not as two blunt ends with a notch.
+pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
+    let near = |a: Pt, b: Pt| (a[0] - b[0]).hypot(a[1] - b[1]) < SAME;
+    let cell = |p: Pt| ((p[0] / SAME).floor() as i64, (p[1] / SAME).floor() as i64);
+    // the points where ends lie; each end with its pen and the direction its line leaves in
+    let mut points: Vec<(Pt, Vec<Leaving>)> = vec![];
+    let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
+    // a doubled point would leave its end without a direction
+    for (_, m) in &mut marks[first..] {
+        if let Mark::Line { pts, closed: false, layer: super::CUT, .. } = m {
+            if pts.iter().any(|p| !near(*p, pts[0])) {
+                pts.dedup_by(|b, a| near(*a, *b));
+            }
+        }
+    }
+    for (i, (_, m)) in marks.iter().enumerate().skip(first) {
+        let Mark::Line { pts, closed: false, weight, rgb, layer } = m else { continue };
+        let n = pts.len();
+        if *layer != super::CUT || n < 2 || near(pts[0], pts[n - 1]) {
+            continue;
+        }
+        for (p, to, last) in [(pts[0], pts[1], false), (pts[n - 1], pts[n - 2], true)] {
+            let (x, y) = cell(p);
+            let mut around = (x - 1..=x + 1).flat_map(|x| (y - 1..=y + 1).map(move |y| (x, y)));
+            let known = around.find_map(|c| cells.get(&c)?.iter().copied().find(|&k| near(points[k].0, p)));
+            let k = known.unwrap_or_else(|| {
+                points.push((p, vec![]));
+                cells.entry((x, y)).or_default().push(points.len() - 1);
+                points.len() - 1
+            });
+            let dir = (to[1] - p[1]).atan2(to[0] - p[0]);
+            points[k].1.push(((i, last), (weight.to_bits(), *rgb), dir));
+        }
+    }
+    let mut next: HashMap<End, End> = HashMap::new();
+    for (_, mut ends) in points {
+        while let Some(&(_, pen, _)) = ends.first() {
+            let (same, rest): (Vec<_>, Vec<_>) = ends.into_iter().partition(|e| e.1 == pen);
+            for (a, b) in partners(same.into_iter().map(|(e, _, dir)| (dir, e)).collect()) {
+                if a.0 != b.0 {
+                    next.insert(a, b);
+                    next.insert(b, a);
+                }
+            }
+            ends = rest;
+        }
+    }
+    let mut gone = vec![false; marks.len()];
+    for i in first..marks.len() {
+        if gone[i] || !next.contains_key(&(i, false)) && !next.contains_key(&(i, true)) {
+            continue;
+        }
+        let mut head = (i, false);
+        while let Some(&(j, e)) = next.get(&head) {
+            head = (j, !e);
+            if j == i {
+                break;
+            }
+        }
+        let (mut at, mut run, mut path, mut round) = ((head.0, !head.1), vec![], Vec::<Pt>::new(), false);
+        loop {
+            let Mark::Line { pts, .. } = &marks[at.0].1 else { break };
+            let skip = usize::from(!path.is_empty());
+            if at.1 {
+                path.extend(pts.iter().skip(skip));
+            } else {
+                path.extend(pts.iter().rev().skip(skip));
+            }
+            run.push(at.0);
+            let Some(&(j, e)) = next.get(&at) else { break };
+            if j == head.0 {
+                round = true;
+                break;
+            }
+            at = (j, !e);
+        }
+        if round {
+            path.pop();
+        }
+        let keep = run.iter().copied().max().unwrap_or(i);
+        run.iter().for_each(|&k| gone[k] = true);
+        if let Mark::Line { pts, closed, .. } = &mut marks[keep].1 {
+            // two equal lines on each other are one line, not a ring of two points
+            (*closed, *pts) = (round && path.len() > 2, path);
+        }
+        // lines before `i` are done, one after it that was joined is not taken up again
+        for &k in &run {
+            next.remove(&(k, false));
+            next.remove(&(k, true));
+        }
+        gone[keep] = false;
+    }
+    let mut k = 0;
+    marks.retain(|_| {
+        k += 1;
+        !gone[k - 1]
+    });
+}
+
+/// Which ends at one point run on into each other. Blunt ends leave a notch only in a gap wider
+/// than half a turn, so its two sides are joined; four lines that cross run straight through.
+fn partners(mut ends: Vec<(f64, End)>) -> Vec<(End, End)> {
+    use std::f64::consts::{PI, TAU};
+    ends.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let n = ends.len();
+    if n < 2 {
+        return vec![];
+    }
+    let gap = |i: usize| if i + 1 < n { ends[i + 1].0 - ends[i].0 } else { ends[0].0 + TAU - ends[i].0 };
+    let wide = (0..n).find(|&i| gap(i) > PI + 1e-6);
+    match (n, wide) {
+        (2, _) => vec![(ends[0].1, ends[1].1)],
+        (_, Some(i)) => vec![(ends[i].1, ends[(i + 1) % n].1)],
+        (4, None) => vec![(ends[0].1, ends[2].1), (ends[1].1, ends[3].1)],
+        _ => vec![],
+    }
 }
 
 /// The tone of a thin layer in a detail: it is filled, a hatch has no room in it.
@@ -188,6 +327,104 @@ mod tests {
         let wt = super::super::weights("iso", 100.0).unwrap();
         assert_eq!(cut_pen(&line(CutEdge::Outer, 0.015, 0.175, false), &wt, 100.0), Some(wt.cut));
         assert_eq!(cut_pen(&line(CutEdge::Layer, 0.015, 0.175, true), &wt, 100.0), None);
+    }
+
+    fn cut(pts: &[Pt], weight: f64) -> (Option<usize>, Mark) {
+        (Some(0), Mark::Line { pts: pts.to_vec(), closed: false, weight, rgb: None, layer: super::super::CUT })
+    }
+
+    /// Points and closing of every line.
+    fn shapes(m: &[(Option<usize>, Mark)]) -> Vec<(usize, bool)> {
+        m.iter().filter_map(|(_, x)| if let Mark::Line { pts, closed, .. } = x { Some((pts.len(), *closed)) } else { None }).collect()
+    }
+
+    #[test]
+    fn ends_a_hair_apart_meet_wherever_they_lie() {
+        for x in [1.0, 1.0005, 2.4995, -3.0005, 0.0] {
+            let mut m = vec![cut(&[[x - 9.0, 0.0], [x - 1e-7, 1e-7]], 0.5), cut(&[[x + 1e-7, -1e-7], [x, 5.0]], 0.5)];
+            stitch(&mut m, 0);
+            assert_eq!(shapes(&m), [(3, false)], "{x}: {m:?}");
+        }
+        let mut m = vec![cut(&[[0.0, 0.0], [1.0, 0.0]], 0.5), cut(&[[1.01, 0.0], [1.01, 5.0]], 0.5)];
+        stitch(&mut m, 0);
+        assert_eq!(m.len(), 2, "a real gap stays");
+    }
+
+    #[test]
+    fn the_same_line_twice_is_no_ring() {
+        for other in [[[7.0, 0.0], [9.0, 0.0]], [[9.0, 0.0], [7.0, 0.0]]] {
+            let mut m = vec![cut(&[[7.0, 0.0], [9.0, 0.0]], 0.5), cut(&other, 0.5)];
+            stitch(&mut m, 0);
+            assert_eq!(shapes(&m), [(2, false)], "{m:?}");
+        }
+    }
+
+    #[test]
+    fn four_ends_at_one_point_leave_no_notch() {
+        let star = |at: &[f64]| -> Vec<_> { at.iter().map(|a| cut(&[[0.0, 0.0], [9.0 * a.to_radians().cos(), 9.0 * a.to_radians().sin()]], 0.5)).collect() };
+        // the angle between the two sides of every joined line
+        let bends = |at: &[f64]| {
+            let mut m = star(at);
+            stitch(&mut m, 0);
+            let mut v: Vec<i64> = m
+                .iter()
+                .filter_map(|(_, x)| match x {
+                    Mark::Line { pts, .. } if pts.len() == 3 => {
+                        let a = |p: Pt| p[1].atan2(p[0]).to_degrees();
+                        let d = (a(pts[0]) - a(pts[2])).abs().round() as i64;
+                        Some(d.min(360 - d))
+                    }
+                    _ => None,
+                })
+                .collect();
+            v.sort();
+            (m.len(), v)
+        };
+        assert_eq!(bends(&[0.0, 90.0, 180.0, 270.0]), (2, vec![180, 180]), "a crossing runs straight through");
+        assert_eq!(bends(&[20.0, 75.0, 200.0, 255.0]), (2, vec![180, 180]), "at an angle too");
+        assert_eq!(bends(&[0.0, 30.0, 60.0, 100.0]), (3, vec![100]), "the outer two make the corner");
+        assert_eq!(bends(&[300.0, 0.0, 40.0]), (2, vec![100]), "three on one side");
+        assert_eq!(bends(&[0.0, 120.0, 240.0]), (3, vec![]), "three all round cover the point");
+    }
+
+    #[test]
+    fn a_doubled_point_does_not_turn_the_corner() {
+        // the corner is between the rays of 100 and 300 degrees; the doubled start is on that of 100
+        let ray = |a: f64| [9.0 * a.to_radians().cos(), 9.0 * a.to_radians().sin()];
+        let mut m = vec![cut(&[[0.0, 0.0], ray(40.0)], 0.5), cut(&[[0.0, 0.0], [0.0, 0.0], ray(100.0)], 0.5), cut(&[[0.0, 0.0], ray(300.0)], 0.5)];
+        stitch(&mut m, 0);
+        assert_eq!(shapes(&m), [(2, false), (3, false)], "{m:?}");
+        let Mark::Line { pts, .. } = &m[1].1 else { panic!() };
+        let ends = [pts[0], pts[2]];
+        assert!(ends.contains(&ray(100.0)) && ends.contains(&ray(300.0)), "{pts:?}");
+    }
+
+    #[test]
+    fn cut_lines_that_meet_are_one_line() {
+        // an L of two walls, a lighter line that ends on it, and a square in four pieces
+        let mut m = vec![
+            cut(&[[0.0, 0.0], [10.0, 0.0]], 0.5),
+            cut(&[[10.0, 0.0], [20.0, 0.0]], 0.25),
+            cut(&[[10.0, 9.0], [10.0, 0.0]], 0.5),
+            cut(&[[30.0, 0.0], [34.0, 0.0], [34.0, 4.0]], 0.5),
+            cut(&[[30.0, 4.0], [34.0, 4.0]], 0.5),
+            cut(&[[30.0, 4.0], [30.0, 0.0]], 0.5),
+        ];
+        stitch(&mut m, 0);
+        assert_eq!(shapes(&m), [(2, false), (3, false), (4, true)], "{m:?}");
+    }
+
+    #[test]
+    fn a_cut_wall_is_heavier_than_what_is_seen_however_thin() {
+        for standard in ["iso", "gost"] {
+            for scale in [50.0, 100.0, 200.0] {
+                let wt = super::super::weights(standard, scale).unwrap();
+                assert!(wt.cut >= 1.4 * wt.outline - 1e-9, "{standard} 1:{scale}: {} {}", wt.cut, wt.outline);
+                for t in [0.05, 0.1, 0.2, 0.4] {
+                    assert_eq!(wall_pen(&line(CutEdge::Outer, t, t, true), &wt, scale), Some(wt.cut), "{standard} 1:{scale}, {t} m");
+                }
+            }
+        }
     }
 
     #[test]

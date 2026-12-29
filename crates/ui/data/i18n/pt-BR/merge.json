@@ -33,6 +33,7 @@
  "merge.marks_taken": "Marcas posicionadas à mão a incorporar: {n}.",
  "merge.marks_left": "Marcas posicionadas à mão não incorporadas: {n}.",
  "merge.gaps_left": "Regras de folga do outro projeto não incorporadas: {n}.",
+ "merge.left_out": "Não incorporado, continua apenas no outro arquivo: {list}.",
  "merge.done": "Mesclado: {added} adicionados, {changed} alterados, {deleted} excluídos, {skipped} ignorados. Desfazer reverte em uma única etapa.",
  "diff.title": "Comparar versões",
  "diff.pick": "Escolha a versão para comparar",

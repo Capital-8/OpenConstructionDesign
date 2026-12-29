@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "حمل التبريد",
  "room_loads.param.heating_per_area": "حمل التدفئة لكل مساحة",
  "room_loads.param.outdoor_air": "الهواء الخارجي",
- "room_loads.param.group": "الأحمال"
+ "room_loads.param.group": "الأحمال",
+ "room_loads.assumed": "لا توجد قيمة معروفة لـ: {fields}. استُخدم افتراض البرنامج نفسه، يرجى التحقق منه؛ أدخل قيمك في «قيم التصميم»."
 }

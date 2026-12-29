@@ -50,7 +50,7 @@
  "ribbon.small": "Nút nhỏ",
  "ribbon.overflow": "Thêm",
  "ribbon.more_tip": "Lệnh của các phiên bản sau",
- "cmd.arch.wall_room.short": "Theo đường viền",
+ "cmd.arch.wall_room.short": "Chữ nhật",
  "cmd.str.wall.short": "Tường kết cấu",
  "cmd.mgr.import_cad.short": "Nhập…",
  "rgroup.walls": "Tường và lỗ mở",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Mặt cắt: chọn điểm cuối của đường, góc nhìn hướng về bên trái của nó · Space lật góc nhìn · Esc bỏ điểm",
  "palette.did_you_mean": "Ý bạn là…",
- "warn.roof_later": "Tường xuyên qua mái được kiểm tra khi kiểm tra mô hình"
+ "warn.roof_later": "Tường xuyên qua mái được kiểm tra khi kiểm tra mô hình",
+ "warn.toast": "⚠ {n}: {text}"
 }

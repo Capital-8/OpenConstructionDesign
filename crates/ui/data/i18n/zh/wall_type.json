@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "表面热阻必须大于或等于零",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U 值",
  "wall_type.lib.title": "墙类型库",
  "wall_type.lib.import": "从项目复制…",
  "wall_type.lib.purge": "清理未使用项…",

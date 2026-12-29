@@ -60,5 +60,19 @@
  "project.repair.also": "Bunlarla birlikte kaldırıldı: {list}.",
  "project.repair.checking": "Bozuk sayılar aranıyor…",
  "project.repair.unchecked": "JSON veya metin alanlarının içindeki sayılar ve boş isteğe bağlı alanlar denetlenmez.",
- "project.outside_kept": "Başka bir program proje dosyasını değiştirdi. O sürüm {name} olarak saklandı."
+ "project.outside_kept": "Başka bir program proje dosyasını değiştirdi. O sürüm {name} olarak saklandı.",
+ "project.locked_other.body": "“{name}”, “{host}” bilgisayarında açık. Dosyayı salt okunur açıp değişikliklerinizi başka bir adla kaydedebilirsiniz.",
+ "project.locked_other.save": "“{name}”, “{host}” bilgisayarında açık olduğundan yazılamıyor. Orada kapatın veya başka bir ad seçin.",
+ "project.locked_other.hint": "O bilgisayar kapatıldıysa veya program orada beklenmedik şekilde durduysa dosyayı devralabilirsiniz.",
+ "project.btn.take_over": "Devral",
+ "project.take_over.title": "Dosya devralınsın mı?",
+ "project.take_over.body": "“{host}” bilgisayarında “{name}” üzerinde hâlâ çalışan var mı? Önce oraya sorun: devralmadan sonra oradaki değişiklikler ve sizinkiler ayrı sürümlerde kalabilir.",
+ "project.take_over.failed": "“{name}” devralınamadı: hâlâ kullanımda veya klasörüne yazılamıyor. Hiçbir şey değiştirilmedi.",
+ "project.kept_many": "Bu projenin saklanan sürümleri: {n}, {size}. Siz kaldırana kadar kalırlar.",
+ "project.kept_review.body": "Bu sürümleri başka biri yazdı ve kaydetmeden önce kenara ayrıldılar. Burada seçmediğiniz hiçbir sürüm kaldırılmaz.",
+ "project.kept_review.remove": "Seçilenleri kaldır",
+ "project.kept_review.sure": "Seçilen sürümler kalıcı olarak kaldırılsın mı? Seçilen: {n}. Düğmeye yeniden basın.",
+ "project.kept_review.empty": "Saklanan sürüm yok.",
+ "project.kept_review.done": "Kaldırılan saklanan sürüm: {n}. Kullanımda veya değişmiş olduğu için duran: {left}.",
+ "project.values_withdrawn": "Şunlar için artık değer sağlanmıyor: {fields}. Lütfen kendi değerlerinizi Tasarım değerleri penceresinde girin."
 }

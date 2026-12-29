@@ -21,5 +21,6 @@
  "schv.show_tip": "Vali märgitud ridade elemendid ja suumi neile; topeltklõps real teeb sama",
  "schv.show_none": "Märgi esmalt elementidega read",
  "schv.shown": "Loend: {name}",
- "schv.shown_tip": "See sakk näitab salvestatud loendit"
+ "schv.shown_tip": "See sakk näitab salvestatud loendit",
+ "schv.unreadable": "{name} (ei ole loetav, jääb muutmata)"
 }

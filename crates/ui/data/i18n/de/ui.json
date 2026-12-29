@@ -50,7 +50,7 @@
  "ribbon.small": "Kleine Schaltflächen",
  "ribbon.overflow": "Mehr",
  "ribbon.more_tip": "Befehle späterer Versionen",
- "cmd.arch.wall_room.short": "Nach Umriss",
+ "cmd.arch.wall_room.short": "Rechteck",
  "cmd.str.wall.short": "Tragende Wand",
  "cmd.mgr.import_cad.short": "Importieren…",
  "rgroup.walls": "Wände und Öffnungen",
@@ -194,5 +194,6 @@
  },
  "palette.did_you_mean": "Meinten Sie…",
  "hint.section.next": "Schnitt: Ende der Linie wählen, die Ansicht blickt nach links · Leertaste Ansicht wenden · Esc Punkt verwerfen",
- "warn.roof_later": "Wände, die durch ein Dach ragen, prüft die Modellprüfung"
+ "warn.roof_later": "Wände, die durch ein Dach ragen, prüft die Modellprüfung",
+ "warn.toast": "⚠ {n}: {text}"
 }

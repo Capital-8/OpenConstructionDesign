@@ -21,6 +21,8 @@ struct WinState {
     open: bool,
     loaded: bool,
     defs: Vec<MultiDef>,
+    /// Stored schedules this build cannot read.
+    lost: Vec<multi::Unread>,
     sel: usize,
     /// Form buffers of the selected definition.
     form: Option<Form>,
@@ -35,6 +37,8 @@ struct WinState {
     top: Option<i64>,
     gen: u64,
     cache: Option<Rc<Cache>>,
+    /// The schedule with the categories and levels ticked but not saved yet, for the colour rules.
+    trial: Option<Rc<Cache>>,
     pv: Option<((u64, u64), Rc<multi::Preview>)>,
     seen: linked::Seen,
     msg: Option<String>,
@@ -106,7 +110,7 @@ struct Form {
     filters: String,
     totals: bool,
     levels: Vec<i64>,
-    format: String,
+    format: Vec<super::paint::Rule>,
     links: bool,
 }
 
@@ -138,38 +142,28 @@ fn form_of(d: &MultiDef) -> Form {
         filters: multi::filters_text(&d.filters),
         totals: d.totals,
         levels: d.levels.clone(),
-        format: super::paint::text(&d.format),
+        format: d.format.clone(),
         links: d.links,
     }
 }
 
 /// The form as a definition; `id` stays the view's own (a view without one gets the next).
-fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
+fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
     let id = match defs.get(sel).map_or(0, |d| d.id) {
-        0 => super::views::next_id(defs),
+        0 => super::views::new_id(ed, defs),
         n => n,
-    };
-    // untouched rules stay as stored: a condition set in the table may hold what the text splits at
-    let format = match defs.get(sel).filter(|d| super::paint::text(&d.format) == f.format) {
-        Some(d) => d.format.clone(),
-        None => super::paint::parse(&f.format),
     };
     MultiDef {
         id,
         name: f.name.trim().to_string(),
-        cats: Cat::ALL
-            .iter()
-            .zip(&f.cats)
-            .filter(|(_, on)| **on)
-            .map(|(c, _)| *c)
-            .collect(),
+        cats: ticked_cats(f),
         columns: multi::parse_columns(&f.columns),
         filters: multi::parse_filters(&f.filters),
         sort: multi::parse_sort(&f.sort),
         group: multi::parse_keys(&f.group),
         totals: f.totals,
         levels: f.levels.clone(),
-        format,
+        format: f.format.clone(),
         links: f.links,
     }
 }
@@ -198,6 +192,7 @@ pub fn window(ctx: &egui::Context, ed: &mut Editor, ru: bool) {
 fn refresh(st: &mut WinState, ed: &Editor) {
     let dirty = st.form.is_some() && st.form != st.defs.get(st.sel).map(form_of);
     st.defs = multi::load(ed);
+    st.lost = multi::unread(ed);
     st.sel = st.sel.min(st.defs.len().saturating_sub(1));
     if !dirty || st.defs.is_empty() {
         st.form = st.defs.get(st.sel).map(form_of);
@@ -258,7 +253,7 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     if new {
         let n = (st.defs.len() + 1).to_string();
         st.defs.push(MultiDef {
-            id: super::views::next_id(&st.defs),
+            id: super::views::new_id(ed, &st.defs),
             name: crate::tr_lang(ru, "schm.ui.default_name", &[("n", &n)]),
             cats: vec![Cat::Walls],
             columns: vec![ColSpec::Param("id".into()), ColSpec::Param("len".into())],
@@ -283,13 +278,23 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         st.touch();
         st.row = None;
     }
+    for u in &st.lost {
+        ui.label(u.label());
+    }
     let Some(mut form) = st.form.clone() else {
         kit::empty_note(ui, tr("schm.ui.none"), Some(tr("schm.ui.none_hint")));
         return;
     };
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
-    let stored = st.defs.get(st.sel).map_or_else(String::new, |d| super::paint::text(&d.format));
-    definition_form(ui, &th, &mut form, &stored, &levels, ru);
+    let u = ed.tool.units;
+    let def = st.defs[st.sel].clone();
+    let mut cache = layout_of(st, ed, &def, ru);
+    let trial = trial_of(st, ed, &def, &form, ru).unwrap_or_else(|| cache.clone());
+    let ticked = (form.cats.clone(), form.levels.clone());
+    definition_form(ui, &th, &mut form, &trial, &levels, ru);
+    if ticked != (form.cats.clone(), form.levels.clone()) {
+        ui.ctx().request_repaint();
+    }
     let dirty = st.defs.get(st.sel).map(form_of).as_ref() != Some(&form);
     st.form = Some(form.clone());
     ui.horizontal(|ui| {
@@ -298,17 +303,16 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
             tr("schm.ui.save"),
             (!dirty).then_some(tr("schm.ui.saved")),
         ) {
-            let d = def_of(&form, &st.defs, st.sel);
+            let d = def_of(ed, &form, &st.defs, st.sel);
             st.defs[st.sel] = d;
             st.msg = save_defs(ed, st);
             st.draft = Draft::default();
             st.touch();
+            let def = st.defs[st.sel].clone();
+            cache = layout_of(st, ed, &def, ru);
         }
     });
     ui.separator();
-    let def = st.defs[st.sel].clone();
-    let u = ed.tool.units;
-    let cache = layout_of(st, ed, &def, ru);
     for n in &cache.m.notes {
         ui.label(egui::RichText::new(n).color(th.sem().error));
     }
@@ -349,30 +353,54 @@ fn links_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, m: &Multi, ru: bool) {
 /// The schedule of `def` laid out over the model, rebuilt only when it, the language, the
 /// units or the model changed since the last frame.
 fn layout_of(st: &mut WinState, ed: &Editor, def: &MultiDef, ru: bool) -> Rc<Cache> {
+    let links = def.links.then(|| st.seen.mark(ed));
+    let kept = st.cache.take();
+    let c = laid_out(st, ed, def, links, kept, ru);
+    st.cache = Some(c.clone());
+    c
+}
+
+/// The stored schedule with the categories and levels as ticked in the form; `None` when they
+/// are the stored ones. The colour rules offer the columns of a new category before a save.
+fn trial_of(st: &mut WinState, ed: &Editor, def: &MultiDef, f: &Form, ru: bool) -> Option<Rc<Cache>> {
+    let cats = ticked_cats(f);
+    if cats.is_empty() || (form_of(def).cats == f.cats && def.levels == f.levels) {
+        st.trial = None;
+        return None;
+    }
+    // own elements only: a tick starts no reading of linked models
+    let d = MultiDef { cats, levels: f.levels.clone(), links: false, ..def.clone() };
+    let kept = st.trial.take();
+    let c = laid_out(st, ed, &d, None, kept, ru);
+    st.trial = Some(c.clone());
+    Some(c)
+}
+
+/// `kept` while it still holds, else the schedule built anew.
+fn laid_out(st: &mut WinState, ed: &Editor, def: &MultiDef, links: Option<linked::Mark>, kept: Option<Rc<Cache>>, ru: bool) -> Rc<Cache> {
     let u = ed.tool.units;
     // `false` is the interface language here, not English: headers and notes as the window
     let lang = crate::flag_lang(ru);
     let key = (ed.model.op_top().ok(), def.clone(), lang, u);
-    let links = def.links.then(|| st.seen.mark(ed));
-    if let Some(c) = &st.cache {
-        if c.key == key && c.links == links {
-            return c.clone();
-        }
+    if let Some(c) = kept.filter(|c| c.key == key && c.links == links) {
+        return c;
     }
     let m = linked::live(|| multi::build(ed, def, lang)).0;
     let laid = multi::lay(&m, u);
     let fills = laid.ord.iter().map(|&i| super::paint::fills(&m.table, &m.table.rows[i as usize], &laid.cols, u)).collect();
     st.gen += 1;
-    let c = Rc::new(Cache {
+    Rc::new(Cache {
         key,
         links,
         gen: st.gen,
         m,
         laid,
         fills,
-    });
-    st.cache = Some(c.clone());
-    c
+    })
+}
+
+fn ticked_cats(f: &Form) -> Vec<Cat> {
+    Cat::ALL.iter().zip(&f.cats).filter(|(_, on)| **on).map(|(c, _)| *c).collect()
 }
 
 /// What Apply would change; asked again only when the draft or the schedule changed.
@@ -393,7 +421,7 @@ fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
     multi::save(ed, &st.defs).err()
 }
 
-fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, stored_format: &str, levels: &[(i64, String)], ru: bool) {
+fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, c: &Cache, levels: &[(i64, String)], ru: bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     kit::labeled_row_id(ui, tr("schm.ui.name"), |ui, lid| {
         TextField::new(&mut f.name)
@@ -404,7 +432,7 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, stored_f
     ui.label(egui::RichText::new(tr("schm.ui.cats")).strong());
     ui.horizontal_wrapped(|ui| {
         for (c, on) in Cat::ALL.iter().zip(f.cats.iter_mut()) {
-            widgets::checkbox(ui, th, on, &c.title_in(ru));
+            widgets::checkbox(ui, th, on, &c.title_in(crate::flag_lang(ru)));
         }
     });
     let lang = crate::flag_lang(ru);
@@ -456,18 +484,36 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, stored_f
     if f.links {
         kit::hint(ui, tr("schm.links.hint"));
     }
-    kit::labeled_row_id(ui, tr("sch.fmt.title"), |ui, lid| {
-        TextField::new(&mut f.format)
-            .id_salt("ddc.schm.format")
-            .labelled_by(lid, tr("sch.fmt.title"))
-            .show(ui, th);
-    });
-    kit::hint(ui, tr("sch.fmt.form_hint"));
-    if f.format != stored_format {
-        for t in super::paint::unread(&f.format) {
-            ui.label(egui::RichText::new(crate::tr_in(lang, "sch.fmt.unread", &[("t", &t)])).color(th.sem().error));
+    ui.label(egui::RichText::new(tr("sch.fmt.title")).strong());
+    colour_rules(ui, th, f, c, lang);
+}
+
+/// Cell colours by condition, tried on the rows of the ticked categories. A rule may read
+/// any column of them, also one the schedule does not show.
+fn colour_rules(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, c: &Cache, lang: ddc_ui::i18n::Lang) {
+    let (tb, own) = (&c.m.table, c.m.table.cols.len());
+    let mut cols = tb.cols.clone();
+    for p in c.m.parts.iter().flat_map(|p| &p.cols) {
+        if !cols.iter().any(|x| x.key == p.key) {
+            cols.push(p.clone());
         }
     }
+    let src = super::rules_ui::Source {
+        cols: &cols,
+        shown: &c.laid.cols,
+        rows: &c.laid.ord,
+        val: &|i, j| match j < own {
+            true => tb.rows.get(i as usize)?.vals.get(j),
+            false => {
+                let &(p, row) = c.m.origin.get(i as usize)?;
+                let part = &c.m.parts[p];
+                let at = part.cols.iter().position(|x| x.key == cols[j].key)?;
+                part.rows.get(row)?.vals.get(at)
+            }
+        },
+        stamp: c.gen,
+    };
+    super::rules_ui::editor(ui, th, "form", &mut f.format, &src, c.key.3, lang);
 }
 
 const GRID_ROWS: f32 = 10.0;
@@ -599,7 +645,7 @@ fn draft_panel(
             ru,
             "schm.ui.change",
             &[
-                ("cat", &c.cat.title_in(ru)),
+                ("cat", &c.cat.title_in(crate::flag_lang(ru))),
                 ("id", &c.id.to_string()),
                 ("col", &c.column),
                 ("before", &c.before),
@@ -724,7 +770,7 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
     }
     let edited = st.form.as_ref().filter(|f| st.defs.get(st.sel).map(form_of).as_ref() != Some(*f));
     if let Some(f) = edited.cloned() {
-        let d = def_of(&f, &st.defs, st.sel);
+        let d = def_of(ed, &f, &st.defs, st.sel);
         st.defs[st.sel] = d;
         st.msg = save_defs(ed, st);
         return st.msg.is_none();
@@ -783,6 +829,93 @@ mod tests {
         sync(&mut st, &e);
         assert_eq!(st.defs.len(), 2);
         assert_eq!(st.form.as_ref().map(|f| f.name.as_str()), Some("typing"));
+    }
+
+    /// The window opened on a schedule with an old rule and one of a later version: a rule added
+    /// with the mouse and saved leaves both as they were, in English and German.
+    #[test]
+    fn a_rule_added_in_the_window_leaves_the_stored_ones_alone() {
+        use crate::layout_contract::{driven_ctx, pass_on};
+        use ddc_ui::i18n::Lang;
+        let old = serde_json::json!([
+            { "col": "len", "when": ">5000", "color": "red" },
+            { "col": "h", "when": ">1", "color": "pink" },
+        ]);
+        for (lang, add, save) in [(Lang::En, "Add rule", "Save schedule"), (Lang::De, "Regel hinzufügen", "Liste speichern")] {
+            crate::with_test_locale(lang, || {
+                assert_eq!(crate::tr_str(false, "schm.ui.save"), save);
+                let mut e = editor();
+                let d = MultiDef { format: super::super::paint::from_json(&old).unwrap(), ..def("A") };
+                multi::save(&mut e, &[d]).unwrap();
+                WIN.with(|w| *w.borrow_mut() = WinState::default());
+                open_window();
+                let (ctx, mut th) = driven_ctx();
+                let id = egui::Id::new(("ddc.dialog", "schedules_multi"));
+                let mut pass = |ev: Vec<egui::Event>| pass_on(&ctx, &mut th, id, (1600.0, 1400.0), ev, &mut |c| window(c, &mut e, false));
+                pass(vec![]);
+                let walls = Cat::Walls.title_in(lang);
+                assert!(pass(vec![]).controls.iter().any(|c| c.label == walls), "the categories speak {lang:?}: {walls}");
+                for label in [add, save] {
+                    let mut at = None;
+                    for _ in 0..40 {
+                        pass(vec![]);
+                        let p = pass(vec![]);
+                        let c = p.controls.iter().find(|c| c.label == label).unwrap_or_else(|| panic!("no «{label}»")).rect.center();
+                        if p.scrolls.is_empty() || p.scrolls.iter().any(|s| s.shrink(12.0).contains(c)) {
+                            at = Some(c);
+                            break;
+                        }
+                        let mid = p.inner.unwrap().center();
+                        pass(vec![
+                            egui::Event::PointerMoved(mid),
+                            egui::Event::MouseWheel {
+                                unit: egui::MouseWheelUnit::Point,
+                                delta: egui::vec2(0.0, if c.y > mid.y { -60.0 } else { 60.0 }),
+                                modifiers: egui::Modifiers::NONE,
+                            },
+                        ]);
+                    }
+                    let pos = at.unwrap_or_else(|| panic!("«{label}» cannot be scrolled to"));
+                    pass(vec![egui::Event::PointerMoved(pos)]);
+                    for pressed in [true, false] {
+                        pass(vec![egui::Event::PointerButton {
+                            pos,
+                            button: egui::PointerButton::Primary,
+                            pressed,
+                            modifiers: egui::Modifiers::NONE,
+                        }]);
+                    }
+                }
+                let got = super::super::paint::to_json(&multi::load(&e)[0].format);
+                assert_eq!((&got[0], &got[1], got.as_array().map(Vec::len)), (&old[0], &old[1], Some(3)), "{lang:?}");
+                assert_eq!((&got[2]["when"], &got[2]["color"]), (&serde_json::json!(""), &serde_json::json!("red")));
+                WIN.with(|w| *w.borrow_mut() = WinState::default());
+            });
+        }
+    }
+
+    /// Ticking a category offers its columns to the colour rules at once; the stored schedule and
+    /// its grid stay as saved, and nothing is built again while the ticks stay.
+    #[test]
+    fn a_ticked_category_brings_its_columns_before_a_save() {
+        let mut e = editor();
+        multi::save(&mut e, &[def("A")]).unwrap();
+        let mut st = WinState::default();
+        sync(&mut st, &e);
+        let d = st.defs[0].clone();
+        let mut f = form_of(&d);
+        assert!(trial_of(&mut st, &e, &d, &f, false).is_none());
+        let saved = layout_of(&mut st, &e, &d, false);
+        let keys = |c: &Cache| -> Vec<String> { c.m.parts.iter().flat_map(|p| &p.cols).map(|c| c.key.clone()).collect() };
+        let rooms = crate::schedule::build_in(&e, Cat::Rooms, crate::flag_lang(false));
+        let new = rooms.cols.iter().map(|c| c.key.clone()).find(|k| !keys(&saved).contains(k)).expect("rooms have columns of their own");
+        f.cats[Cat::ALL.iter().position(|c| *c == Cat::Rooms).unwrap()] = true;
+        let t = trial_of(&mut st, &e, &d, &f, false).unwrap();
+        assert!(keys(&t).contains(&new), "{new}");
+        assert!(Rc::ptr_eq(&t, &trial_of(&mut st, &e, &d, &f, false).unwrap()));
+        assert!(Rc::ptr_eq(&saved, &layout_of(&mut st, &e, &d, false)), "the grid shows the stored schedule");
+        f.cats.iter_mut().for_each(|on| *on = false);
+        assert!(trial_of(&mut st, &e, &d, &f, false).is_none(), "nothing ticked");
     }
 
     /// The schedule is built once per model state, not once per frame.

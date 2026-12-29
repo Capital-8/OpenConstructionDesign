@@ -1108,10 +1108,8 @@ impl PlanView {
                 painter.add(egui::Shape::line(pts, st));
             }
             if sel {
-                if let Some(o) = sl.rings.first() {
-                    let pts: Vec<Pos2> = o.iter().map(|&p| to_s(p)).collect();
-                    let mesh = egui::Shape::convex_polygon(pts, ov.selection_fill, Stroke::NONE);
-                    painter.add(mesh);
+                if let Some(sh) = region_fill(&sl.rings, &sl.cuts, &to_s, ov.selection_fill) {
+                    painter.add(sh);
                 }
             }
             if let (Some(pl), Some(o)) = (sl.slope.filter(|p| !p.is_flat()), sl.rings.first()) {
@@ -1473,11 +1471,7 @@ impl PlanView {
                         }
                     }
                 }
-                painter.add(egui::Shape::convex_polygon(
-                    pts.clone(),
-                    fill,
-                    Stroke::new(0.75, fill),
-                ));
+                painter.add(ring_fill(o, &to_s, fill, Stroke::new(0.75, fill)));
                 overlay::hatch(&painter, &pts, pattern, hatch_st, rect, &mut hatch_left);
                 // a hatch of the project's own library is not among the overlay's patterns
                 let own = name.map(|n| gfx.mat_hatch(n)).filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX));
@@ -1561,12 +1555,10 @@ impl PlanView {
                 continue;
             };
             let pts: Vec<Pos2> = o.iter().map(|&p| to_s(p)).collect();
-            if sel && convex(o) {
-                painter.add(egui::Shape::convex_polygon(
-                    pts.clone(),
-                    ov.selection_fill,
-                    Stroke::NONE,
-                ));
+            if sel {
+                if let Some(sh) = region_fill(&r.rings, &[], &to_s, ov.selection_fill) {
+                    painter.add(sh);
+                }
             }
             let mut line = pts;
             line.push(line[0]);
@@ -2725,6 +2717,17 @@ pub(crate) fn region_fill(
     (!m.indices.is_empty()).then(|| egui::Shape::mesh(m))
 }
 
+/// Fill of one closed outline of any shape: a curved wall or an L stays inside its own lines.
+pub(crate) fn ring_fill(ring: &[V2], to_s: &dyn Fn(V2) -> Pos2, fill: egui::Color32, edge: Stroke) -> egui::Shape {
+    let pts: Vec<Pos2> = ring.iter().map(|&p| to_s(p)).collect();
+    if !convex(ring) {
+        if let Some(body) = region_fill(&[ring.to_vec()], &[], to_s, fill) {
+            return egui::Shape::Vec(vec![body, egui::Shape::closed_line(pts, edge)]);
+        }
+    }
+    egui::Shape::convex_polygon(pts, fill, edge)
+}
+
 /// The start card shows only while the model has no element and no underlay.
 fn start_hint_shown(empty_model: bool, has_underlay: bool) -> bool {
     empty_model && !has_underlay
@@ -3182,6 +3185,28 @@ mod tests {
             assert!(!line.contains("Wall"), "{id}: {line}");
             assert_eq!(line.is_empty(), !id.starts_with("ann."), "{id}: {line}");
         }
+    }
+
+    #[test]
+    fn a_curved_wall_is_filled_between_its_faces_and_not_up_to_its_chord() {
+        use ddc_geom::v2;
+        let to_s = |p: ddc_geom::V2| egui::pos2(p.x as f32, p.y as f32);
+        let at = |r: f64, k: i32| {
+            let (sn, cs) = (f64::from(k) * std::f64::consts::PI / 24.0).sin_cos();
+            v2(cs, sn) * r
+        };
+        let ring: Vec<_> = (0..=24).map(|k| at(5.0, k)).chain((0..=24).rev().map(|k| at(4.0, k))).collect();
+        let c = egui::Color32::RED;
+        let egui::Shape::Vec(parts) = super::ring_fill(&ring, &to_s, c, egui::Stroke::NONE) else {
+            panic!("a bent outline is no convex polygon")
+        };
+        let egui::Shape::Mesh(m) = &parts[0] else { panic!("mesh expected") };
+        let tri = |t: &[u32]| [0, 1, 2].map(|i| m.vertices[t[i] as usize].pos);
+        let area: f32 = m.indices.chunks(3).map(tri).map(|[a, b, c]| ((b - a).x * (c - a).y - (b - a).y * (c - a).x).abs() / 2.0).sum();
+        // half a ring of radii 5 and 4: 14.1 m2, up to its chord it would be over 39
+        assert!((area - 14.1).abs() < 0.2, "{area}");
+        let square = [v2(0.0, 0.0), v2(1.0, 0.0), v2(1.0, 1.0), v2(0.0, 1.0)];
+        assert!(matches!(super::ring_fill(&square, &to_s, c, egui::Stroke::NONE), egui::Shape::Path(_)));
     }
 
     #[test]

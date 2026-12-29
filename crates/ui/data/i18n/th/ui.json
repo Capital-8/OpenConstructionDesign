@@ -50,7 +50,7 @@
  "ribbon.small": "ปุ่มเล็ก",
  "ribbon.overflow": "เพิ่มเติม",
  "ribbon.more_tip": "คำสั่งของเวอร์ชันถัดไป",
- "cmd.arch.wall_room.short": "ตามขอบเขต",
+ "cmd.arch.wall_room.short": "สี่เหลี่ยมผืนผ้า",
  "cmd.str.wall.short": "ผนังโครงสร้าง",
  "cmd.mgr.import_cad.short": "นำเข้า…",
  "rgroup.walls": "ผนังและช่องเปิด",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "หน้าตัด: เลือกจุดปลายของเส้น มุมมองมองไปทางซ้ายของเส้น · Space กลับด้านมุมมอง · Esc ทิ้งจุด",
  "palette.did_you_mean": "คุณหมายถึง…",
- "warn.roof_later": "ผนังที่ทะลุหลังคาจะถูกตรวจเมื่อตรวจสอบแบบจำลอง"
+ "warn.roof_later": "ผนังที่ทะลุหลังคาจะถูกตรวจเมื่อตรวจสอบแบบจำลอง",
+ "warn.toast": "⚠ {n}: {text}"
 }

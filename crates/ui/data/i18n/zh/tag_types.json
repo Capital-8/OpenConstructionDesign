@@ -7,6 +7,8 @@
  "tagt.usual": "常规标记文字",
  "tagt.default": "该类别的新标记使用此类型",
  "tagt.used": "此类型的标记：{n}。更改会显示在所有标记中。",
+ "tagt.delete_ask": "删除“{name}”？此类型的标记：{n}。它们将重新显示内置文字。",
+ "tagt.builtin_hint": "内置文字无法更改。如需自己的文字，请新建类型。",
  "tagt.line": "第 {n} 行",
  "tagt.add_part": "添加参数",
  "tagt.prefix": "前缀",

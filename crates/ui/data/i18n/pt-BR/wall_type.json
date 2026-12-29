@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "A resistência superficial deve ser zero ou mais",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Transmitância U",
  "wall_type.lib.title": "Biblioteca de tipos de parede",
  "wall_type.lib.import": "Copiar do projeto…",
  "wall_type.lib.purge": "Remover não utilizados…",

@@ -60,5 +60,19 @@
  "project.repair.also": "Eliminate împreună cu ele: {list}.",
  "project.repair.checking": "Se caută numere deteriorate…",
  "project.repair.unchecked": "Numerele din câmpurile JSON sau text și câmpurile opționale goale nu sunt verificate.",
- "project.outside_kept": "Alt program a modificat fișierul de proiect. Acea versiune este păstrată ca {name}."
+ "project.outside_kept": "Alt program a modificat fișierul de proiect. Acea versiune este păstrată ca {name}.",
+ "project.locked_other.body": "„{name}” este deschis pe computerul „{host}”. Îl puteți deschide doar pentru citire și puteți salva modificările sub alt nume.",
+ "project.locked_other.save": "„{name}” este deschis pe computerul „{host}”, deci nu poate fi scris. Închideți-l acolo sau alegeți alt nume.",
+ "project.locked_other.hint": "Dacă acel computer a fost oprit sau programul s-a închis acolo neașteptat, puteți prelua fișierul.",
+ "project.btn.take_over": "Preia",
+ "project.take_over.title": "Preluați fișierul?",
+ "project.take_over.body": "Mai lucrează cineva la „{name}” pe computerul „{host}”? Întrebați mai întâi acolo: după preluare, modificările făcute acolo și ale dvs. pot ajunge în versiuni separate.",
+ "project.take_over.failed": "„{name}” nu a putut fi preluat: este încă în uz sau nu se poate scrie în dosarul lui. Nu s-a modificat nimic.",
+ "project.kept_many": "Versiuni păstrate ale acestui proiect: {n}, {size}. Rămân până când le eliminați.",
+ "project.kept_review.body": "Aceste versiuni au fost scrise de altcineva și puse deoparte înaintea unei salvări. Niciuna nu este eliminată dacă nu o alegeți aici.",
+ "project.kept_review.remove": "Elimină selecția",
+ "project.kept_review.sure": "Eliminați definitiv versiunile selectate? Selectate: {n}. Apăsați din nou butonul.",
+ "project.kept_review.empty": "Nu există versiuni păstrate.",
+ "project.kept_review.done": "Versiuni păstrate eliminate: {n}. Încă existente, fiind în uz sau modificate: {left}.",
+ "project.values_withdrawn": "Nu se mai livrează o valoare pentru: {fields}. Introduceți valorile dvs. în Valori de proiectare."
 }

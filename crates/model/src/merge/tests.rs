@@ -800,6 +800,32 @@ fn dimensions_of_the_other_side_keep_their_own_style() {
 }
 
 #[test]
+fn a_view_template_of_the_other_side_keeps_its_own_filter_and_dimension_style() {
+    use crate::{DimStyle, FilterUse, GfxOverride, TemplateField, ViewFilterSpec, ViewGfx};
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let both = |m: &mut Model, n: &str| {
+        let f = m.add_view_filter(&ViewFilterSpec { name: n.into(), ..Default::default() }).unwrap();
+        (f, m.add_dim_style(&DimStyle { name: n.into(), ..Default::default() }, &[], &[]).unwrap())
+    };
+    let a = both(&mut mine, "Mine");
+    let b = both(&mut theirs, "Theirs");
+    assert_eq!(a, b, "both sides gave the same numbers");
+    let used = FilterUse { filter: b.0, enabled: true, visible: false, over: GfxOverride::default() };
+    let spec = ViewGfx { filters: vec![used], dim_style: Some(b.1), ..Default::default() };
+    theirs.add_view_template("T", &[TemplateField::Categories, TemplateField::Filters], &spec).unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let t = mine.view_templates().unwrap().remove(0);
+    let filters = mine.view_filters().unwrap();
+    let style = mine.dim_styles().unwrap().into_iter().find(|s| Some(s.id) == t.spec.dim_style).unwrap();
+    let filter = filters.iter().find(|f| f.id == t.spec.filters[0].filter).unwrap();
+    assert_eq!((filter.spec.name.as_str(), style.name.as_str()), ("Theirs", "Theirs"));
+}
+
+#[test]
 fn dimensions_arrive_without_a_style_deleted_on_this_side() {
     use crate::{DimKind, DimRef, DimSpec, DimStyle};
     let d = Dir::new();
@@ -889,13 +915,17 @@ fn a_drawing_on_a_level_deleted_here_is_left_out_and_a_tag_without_a_level_arriv
     let (mut mine, mut theirs, _) = start_with(&d, |m, _| top = m.add_level("Top", 3.0).unwrap());
     mine.delete_level(top).unwrap();
     let (dim, _) = draw_on(&mut theirs, top, "theirs");
+    // one step of the journal: a row outside it counts as shared history
     theirs
-        .db
-        .execute(
-            "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) \
-             SELECT 0,kind,refs,dx,dy,side,offset,tier,auto FROM dim WHERE id=?1",
-            [dim],
-        )
+        .op("dim_add", |db| {
+            db.execute(
+                "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) \
+                 SELECT 0,kind,refs,dx,dy,side,offset,tier,auto FROM dim WHERE id=?1",
+                [dim],
+            )?;
+            let id = db.last_insert_rowid();
+            Ok(((), id, crate::ops::Inv::default().delete("dim", "id", id)))
+        })
         .unwrap();
     drop(theirs);
     let p = prepare(&mine, &d);
@@ -938,7 +968,8 @@ fn a_scheme_spelled_otherwise_is_the_scheme_here() {
     let p = prepare(&mine, &d);
     let plan = mine.merge_preview(&p).unwrap();
     let rep = mine.merge_apply(&p, &plan, &[]).unwrap();
-    assert_eq!(mine.area_schemes().unwrap(), ["Rent"]);
+    assert_eq!(mine.area_schemes().unwrap(), ["Other", "Rent"], "an empty scheme comes too");
+    assert_eq!((plan.views, rep.views), (1, 1));
     let areas = mine.scheme_areas("Rent", c.level).unwrap();
     assert_eq!(areas.iter().map(|a| (a.id, a.name.as_str())).collect::<Vec<_>>(), [(1, "Shop"), (2, "Free")]);
     assert_eq!(rep.areas_left, 1, "the one left out is told");
@@ -1033,4 +1064,48 @@ fn an_unrelated_file_with_no_key_in_common_is_still_refused() {
     drop(other);
     let r = prepare_merge(&mine.merge_lineage().unwrap(), &d.file("theirs.ddc"), &d.file("work"));
     assert!(matches!(r, Err(MergeError::NoCommonBase)), "{r:?}");
+}
+
+#[test]
+fn a_circuit_of_the_other_side_stays_with_its_own_panel_and_level() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let place = |m: &mut Model, level: i64, x: f64| {
+        let f = m.load_library_family("Chair").unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        m.add_component(&crate::CompSpec::at(level, t, x, 10.0)).unwrap()
+    };
+    let new = |m: &mut Model, x: f64| {
+        let level = m.add_level(&format!("At {x}"), x).unwrap();
+        (level, place(m, level, x), place(m, level, x + 0.5))
+    };
+    let a = new(&mut mine, 6.0);
+    let b = new(&mut theirs, 9.0);
+    assert_eq!(a, b, "both sides gave the same numbers");
+    // the links are what is merged here, any component does for a panel
+    let (level, panel, device) = b;
+    // one step of the journal: a row outside it counts as shared history
+    theirs
+        .op("elec_circuit_add", |db| {
+            db.execute_batch(&format!(
+                "INSERT INTO elec_circuit(id,panel,number,name,kind,voltage,poles,breaker,cable,max_drop) \
+                 VALUES (1,{panel},1,'C','lighting',230,1,10,1.5,3);
+                 INSERT INTO elec_circuit_dev(circuit,comp,connector) VALUES (1,{device},'Power');
+                 INSERT INTO elec_cable(circuit,level,points) VALUES (1,{level},'0 0 9');"
+            ))?;
+            let inv = crate::ops::Inv::default()
+                .delete("elec_cable", "circuit", 1)
+                .delete("elec_circuit_dev", "circuit", 1)
+                .delete("elec_circuit", "id", 1);
+            Ok(((), 1, inv))
+        })
+        .unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let at = |sql: &str| mine.db.query_row(sql, [], |r| r.get::<_, f64>(0)).unwrap();
+    assert_eq!(at("SELECT c.x FROM elec_circuit e JOIN comp c ON c.id=e.panel"), 9.0);
+    assert_eq!(at("SELECT c.x FROM elec_circuit_dev e JOIN comp c ON c.id=e.comp"), 9.5);
+    assert_eq!(at("SELECT l.elevation FROM elec_cable e JOIN level l ON l.id=e.level"), 9.0);
 }

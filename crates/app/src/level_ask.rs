@@ -21,7 +21,7 @@ pub struct Ask {
     pub by: Vec<(&'static str, i64)>,
     /// Level the move goes to; None until picked.
     pub target: Option<i64>,
-    /// The room-height warning was shown; the next Move click goes through.
+    /// The warnings were shown; the next Move click goes through.
     pub confirm: bool,
 }
 
@@ -64,7 +64,13 @@ pub fn open(ed: &Editor, id: i64, by: Vec<(&'static str, i64)>) {
 
 /// One element of the kind ("Wall"), else the kind's plural.
 pub(crate) fn kind_name(ru: bool, table: &str) -> String {
-    let key = format!("level_ask.kind.{table}");
+    let key = match table {
+        "freeform" => "name.mass.freeform".to_string(),
+        "shell_elem" => "links.kind.shell_elem".to_string(),
+        "gridshell" => "tool.gridshell".to_string(),
+        "steel_conn" => "hist.n_steel".to_string(),
+        _ => format!("level_ask.kind.{table}"),
+    };
     let s = crate::tr_lang(ru, &key, &[]);
     if s == key {
         crate::phase_ui::kind_name(table, ru).to_string()
@@ -130,6 +136,17 @@ pub fn room_warning(ru: bool, ed: &Editor, ask: &Ask, to: i64) -> Option<String>
     ))
 }
 
+/// Groups the move to `to` dissolves, named. None when there are none.
+pub fn group_warning(ru: bool, ed: &Editor, ask: &Ask, to: i64) -> Option<String> {
+    let names = ed.model.groups_lost_into(ask.id, to).unwrap_or_default();
+    (!names.is_empty()).then(|| crate::tr_lang(ru, "level_ask.level.groups", &[("names", &names.join(", "))]))
+}
+
+/// What the move to `to` changes beside the level: shown before it, the next click goes through.
+fn warnings(ru: bool, ed: &Editor, ask: &Ask, to: i64) -> Vec<String> {
+    [room_warning(ru, ed, ask, to), group_warning(ru, ed, ask, to)].into_iter().flatten().collect()
+}
+
 /// Pinned elements on level `id`, named for the refusal ("Wall #3, Slab #7"); None when free.
 pub fn pinned_names(ru: bool, ed: &Editor, id: i64) -> Option<String> {
     let pinned = ed.model.level_pinned(id).unwrap_or_default();
@@ -172,6 +189,14 @@ pub fn select_contents(ru: bool, ed: &mut Editor, ask: &Ask) {
     );
 }
 
+/// Areas the move leaves out, by scheme, name and number; None when all of them go along.
+fn areas_left(ru: bool, ed: &Editor, id: i64, to: i64) -> Option<String> {
+    let left = ed.model.areas_left_out(id, to).unwrap_or_default();
+    let names: Vec<String> = left.iter().map(|(s, a)| format!("{s}: {} #{}", a.name, a.id)).collect();
+    (!names.is_empty())
+        .then(|| format!("{}: {}", crate::tr_lang(ru, "clip.why.area", &[]), names.join(", ")))
+}
+
 /// Moves the contents to `to` and deletes the level as one undo step.
 /// Refused, with nothing written, while any of the contents is pinned.
 pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
@@ -180,6 +205,7 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
         return false;
     }
     let was_active = ed.level == id;
+    let left = areas_left(ru, ed, id, to);
     let op = OpFn(Arc::new(move |m: &mut Model| m.delete_level_into(id, to)));
     // the reload after the op must not look for the deleted level
     if was_active {
@@ -189,7 +215,11 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
     let head = ed.model.change_head();
     match ed.run_op(op) {
         Ok(()) => {
-            ed.say(Severity::Info, crate::tr_lang(ru, "level_ask.level.moved", &[]));
+            let moved = crate::tr_lang(ru, "level_ask.level.moved", &[]);
+            match left {
+                Some(left) => ed.say(Severity::Warning, format!("{moved}. {left}")),
+                None => ed.say(Severity::Info, moved),
+            }
             true
         }
         // the move is done and on the undo stack; only the view reload failed
@@ -249,7 +279,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
             ui.add_space(ddc_ui::theme::space::SM);
             ui.label(p.as_str());
         } else if ask.confirm {
-            if let Some(w) = ask.target.and_then(|t| room_warning(ru, &app.ed, &ask, t)) {
+            for w in ask.target.map(|t| warnings(ru, &app.ed, &ask, t)).unwrap_or_default() {
                 ui.add_space(ddc_ui::theme::space::SM);
                 ui.label(w);
             }
@@ -274,7 +304,7 @@ pub fn ui(app: &mut EditorApp, ctx: &egui::Context) {
     if mv {
         let target = ask.target;
         match target {
-            Some(to) if !ask.confirm && room_warning(ru, &app.ed, &ask, to).is_some() => {
+            Some(to) if !ask.confirm && !warnings(ru, &app.ed, &ask, to).is_empty() => {
                 ask.confirm = true;
                 ASK.with(|a| *a.borrow_mut() = Some(ask));
             }
@@ -400,6 +430,35 @@ mod tests {
         let z = e.levels().iter().find(|l| l.0 == a).unwrap().2;
         let same = e.add_level("Same", z).unwrap();
         assert!(room_warning(false, &e, &ask, same).is_none(), "equal elevation: no change");
+        clear();
+    }
+
+    #[test]
+    fn an_area_left_out_is_named_with_the_move() {
+        let (mut e, a, b) = with_walls();
+        let ring = |x: f64| vec![vec![(x, 0.0), (x + 2.0, 0.0), (x + 2.0, 2.0), (x, 2.0)]];
+        e.model.add_area_scheme("Rent").unwrap();
+        e.model.add_scheme_area("Rent", b, "Hall", 100.0, ring(0.0)).unwrap();
+        e.model.add_scheme_area("Rent", a, "Free", 100.0, ring(6.0)).unwrap();
+        e.model.add_scheme_area("Rent", a, "Shop", 100.0, ring(1.0)).unwrap();
+        assert!(move_and_delete(false, &mut e, a, b));
+        let said = e.status.clone().unwrap_or_default();
+        assert!(said.contains("Rent: Shop #2") && !said.contains("Free"), "{said}");
+    }
+
+    #[test]
+    fn delete_into_confirm_names_the_groups_it_dissolves() {
+        let (mut e, a, b) = with_walls();
+        let w: i64 = e.model.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+        e.model.group_create("Bay", &[("wall", w)]).unwrap();
+        e.reload().unwrap();
+        assert!(!e.delete_level(a));
+        let ask = pending().expect("choice is offered");
+        let said = warnings(false, &e, &ask, b);
+        assert!(said.len() == 1 && said[0].contains("Bay"), "{said:?}");
+        let z = e.levels().iter().find(|l| l.0 == a).unwrap().2;
+        let same = e.add_level("Same", z).unwrap();
+        assert!(warnings(false, &e, &ask, same).is_empty(), "equal elevation: the group goes along");
         clear();
     }
 

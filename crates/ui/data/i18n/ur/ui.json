@@ -50,7 +50,7 @@
  "ribbon.small": "چھوٹے بٹن",
  "ribbon.overflow": "مزید",
  "ribbon.more_tip": "بعد کے ورژنز کی کمانڈز",
- "cmd.arch.wall_room.short": "خاکے کے مطابق",
+ "cmd.arch.wall_room.short": "مستطیل",
  "cmd.str.wall.short": "ساختی دیوار",
  "cmd.mgr.import_cad.short": "درآمد…",
  "rgroup.walls": "دیواریں اور اوپننگز",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "سیکشن: لائن کا اختتام چنیں، ویو اس کے بائیں دیکھتا ہے · Space ویو الٹائیں · Esc نقطہ چھوڑیں",
  "palette.did_you_mean": "کیا آپ کی مراد تھی…",
- "warn.roof_later": "چھت سے پار نکلی دیواریں ماڈل کی جانچ میں دیکھی جاتی ہیں"
+ "warn.roof_later": "چھت سے پار نکلی دیواریں ماڈل کی جانچ میں دیکھی جاتی ہیں",
+ "warn.toast": "⚠ {n}: {text}"
 }

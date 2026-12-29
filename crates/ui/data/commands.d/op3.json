@@ -11,7 +11,29 @@
   "stage": "M1"
  },
  {
+  "id": "file.design_values",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "A"
+  ],
+  "stage": "M1"
+ },
+ {
   "id": "file.show_kept",
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "A"
+  ],
+  "stage": "M1"
+ },
+ {
+  "id": "file.review_kept",
   "icon": "",
   "mnemonic": null,
   "shortcuts": [],

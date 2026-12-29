@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "Sjaktåpning",
  "cmd.arch.stair": "Trapp",
  "cmd.arch.wall": "Vegg",
- "cmd.arch.wall_room": "Vegg etter romomriss",
+ "cmd.arch.wall_room": "Rektangel av vegger",
  "cmd.arch.window": "Vindu",
  "cmd.arch.zone": "Sone",
  "cmd.data.check": "Kontroller mot regler",

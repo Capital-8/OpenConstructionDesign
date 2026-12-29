@@ -50,7 +50,7 @@
  "ribbon.small": "Pulsanti piccoli",
  "ribbon.overflow": "Altro",
  "ribbon.more_tip": "Comandi delle versioni future",
- "cmd.arch.wall_room.short": "Per contorno",
+ "cmd.arch.wall_room.short": "Rettangolo",
  "cmd.str.wall.short": "Muro strutturale",
  "cmd.mgr.import_cad.short": "Importa…",
  "rgroup.walls": "Muri e aperture",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Sezione: scegli la fine della linea, la vista guarda alla sua sinistra · Spazio ribalta vista · Esc scarta il punto",
  "palette.did_you_mean": "Forse cercavi…",
- "warn.roof_later": "I muri che attraversano un tetto sono controllati dalla verifica del modello"
+ "warn.roof_later": "I muri che attraversano un tetto sono controllati dalla verifica del modello",
+ "warn.toast": "⚠ {n}: {text}"
 }

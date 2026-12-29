@@ -86,5 +86,8 @@
  "diff.report_saved": "Comparaison enregistrée : {file}",
  "diff.report_working": "Écriture de {file}…",
  "merge.settings_taken": "Nomenclatures et classes IFC à reprendre : {n}.",
- "merge.settings_left": "Réglages modifiés des deux côtés, conservés tels qu’ici : {n}."
+ "merge.views_taken": "Réglages de vues et schémas de surfaces vides à reprendre : {n}.",
+ "merge.settings_left": "Réglages modifiés des deux côtés, conservés tels qu’ici : {n}.",
+ "merge.more_taken": "À reprendre également : {list}.",
+ "merge.left_out": "Non repris, toujours uniquement dans l’autre fichier : {list}."
 }

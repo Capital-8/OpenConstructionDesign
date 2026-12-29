@@ -7,6 +7,8 @@
  "tagt.usual": "Uobičajeni tekst oznake",
  "tagt.default": "Nove oznake kategorije dobivaju ovu vrstu",
  "tagt.used": "Oznake ove vrste: {n}. Promjena se vidi u svima.",
+ "tagt.delete_ask": "Izbrisati „{name}“? Oznake ove vrste: {n}. Ponovno prikazuju ugrađeni tekst.",
+ "tagt.builtin_hint": "Ugrađeni tekst nije moguće mijenjati. Za vlastiti tekst izradite novu vrstu.",
  "tagt.line": "Redak {n}",
  "tagt.add_part": "Dodaj parametar",
  "tagt.prefix": "Prefiks",

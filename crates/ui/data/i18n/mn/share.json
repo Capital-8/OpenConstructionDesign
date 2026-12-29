@@ -28,6 +28,7 @@
  "share.retry": "Дахин оролдох",
  "share.copied": "Хууллаа",
  "share.failed": "Зураг үүсгэж чадсангүй: {why}",
+ "share.not_ready": "Зураг хараахан бэлэн болоогүй",
  "share.clipboard_failed": "Хуулсангүй: {why}",
  "cmd.view3d.share": "Зураг хуваалцах…",
  "cmd.view3d.share.desc": "3D харагдацыг хадгалах эсвэл хуулахад бэлэн хэлбэрээр зурна. Юу ч илгээгдэхгүй.",

@@ -37,6 +37,42 @@ pub struct ExportOpts {
     pub path: Option<String>,
     pub title: String,
     pub scope: schedule::Scope,
+    /// The rows of linked models too, after the own ones.
+    pub links: bool,
+}
+
+/// `p` over the project and its linked models; `tb`: the own table with the column of the model's name.
+pub fn linked_def(p: &Preset, tb: &Table, title: &str) -> schedule::multi::MultiDef {
+    let mut d = schedule::views::def_of_preset(p, tb, title);
+    d.links = true;
+    // without groups the only total is that of the whole list
+    d.totals |= d.group.is_empty();
+    d
+}
+
+/// The file of a laid-out schedule, as the schedule windows write it.
+pub fn write_schedule(
+    ed: &crate::editor::Editor,
+    p: &Preset,
+    title: &str,
+    links: bool,
+    lang: ddc_ui::i18n::Lang,
+    path: &std::path::Path,
+) -> Result<(), String> {
+    let units = ed.tool.units;
+    let mut tb = schedule::build_scope(ed, p.cat, lang, &p.scope);
+    if !links {
+        tb.format = p.format.clone();
+        let laid = p.lay(&tb, units);
+        return schedule::export_file(None, &tb, &laid.ord, &laid.cols, units, path, &laid.lines);
+    }
+    let def = linked_def(p, &schedule::linked::named(&tb, "", lang), title);
+    let m = schedule::multi::build(ed, &def, lang);
+    let laid = schedule::multi::lay(&m, units);
+    match path.extension().is_some_and(|e| e.eq_ignore_ascii_case("xlsx")) {
+        true => schedule::multi::export_xlsx(&ed.model, &m, &laid, units, path),
+        false => schedule::export_file(None, &m.table, &laid.ord, &laid.cols, units, path, &laid.lines),
+    }
 }
 
 /// The `path` argument: a relative .xlsx name inside the project's folder.
@@ -165,11 +201,49 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
         }
         _ => return Err("filters must be an object of column to filter text".to_string()),
     }
+    let format = colours_of(a, &mut columns, key)?;
     let subtotals = a["subtotals"].as_bool().unwrap_or(!group.is_empty());
     let word = a["cat"].as_str().unwrap_or_default();
     let cat = super::ui::consent::schedule_cat(word)
         .ok_or_else(|| super::ui::consent::no_schedule(word))?;
-    Ok(Preset { cat, columns, group, sort, filters, subtotals, scope: Default::default(), format: vec![] })
+    Ok(Preset { cat, columns, group, sort, filters, subtotals, scope: Default::default(), format })
+}
+
+/// The colour rules of `highlight`; a column that gives a cell its colour is shown.
+fn colours_of(
+    a: &J,
+    columns: &mut Vec<String>,
+    key: impl Fn(&str, &str) -> Result<String, String>,
+) -> Result<Vec<schedule::paint::Rule>, String> {
+    use schedule::paint;
+    let text = a["highlight"].as_str().unwrap_or_default();
+    let unread = paint::unread(text);
+    if !unread.is_empty() {
+        let have: Vec<&str> = paint::Tint::ALL.iter().map(|t| t.key()).collect();
+        return Err(format!(
+            "highlight not read: {}; write column: condition -> colour, as area: <10 -> red, or mark: empty -> yellow row; colours: {}",
+            fmt::text(&unread.join("; ")),
+            have.join(", ")
+        ));
+    }
+    let mut rules = paint::parse(text);
+    for r in &mut rules {
+        r.key = key("highlight column", &r.key)?;
+        if !r.row && !columns.is_empty() && !columns.contains(&r.key) {
+            columns.push(r.key.clone());
+        }
+    }
+    Ok(rules)
+}
+
+/// How many of the listed rows each colour rule marks, and the unit its numbers are read in.
+pub(super) fn colours_reply(tb: &Table, ord: &[u32], rules: &[schedule::paint::Rule], u: crate::units::Units) -> Vec<J> {
+    let one = |r: &schedule::paint::Rule| {
+        let j = tb.cols.iter().position(|c| c.key == r.key)?;
+        let n = ord.iter().filter(|&&i| schedule::matches(&tb.rows[i as usize].vals[j], tb.cols[j].kind, &r.when, u)).count();
+        Some(json!({"rule": fmt::text(&schedule::paint::text(std::slice::from_ref(r))), "header": schedule::header(&tb.cols[j], u), "rows": n}))
+    };
+    rules.iter().filter_map(one).collect()
 }
 
 pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
@@ -258,6 +332,9 @@ pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
     // the wall table has two face areas; the reply says which one a total is
     if cat == schedule::Cat::Walls && (preset.columns.is_empty() || preset.columns.iter().any(|k| k == "side")) {
         o.put("note", &json!("side is the gross face (length x height); net is the face less its openings: quote net for finishes and say which one a figure is"));
+    }
+    if !preset.format.is_empty() {
+        o.put("colours", &json!(colours_reply(&en, &laid.ord, &preset.format, units)));
     }
     o.put("group_by", &json!(preset.group));
     o.put("groups", &json!(heads.len()));
@@ -359,6 +436,22 @@ mod tests {
         assert_eq!(preset_of(&en, &ru, &a).unwrap().columns, ["type", "len", "side", "vol"]);
         let e = preset_of(&en, &ru, &json!({"cat": "wall", "columns": ["type", "count"]})).unwrap_err();
         assert!(e.contains("group_by"), "{e}");
+    }
+
+    #[test]
+    fn cells_are_coloured_by_a_condition_and_a_misread_rule_is_refused() {
+        let (en, ru) = tables();
+        let of = |f: &str| preset_of(&en, &ru, &json!({"cat": "wall", "columns": ["type"], "highlight": f}));
+        let p = of("length: >0 -> red; type: empty -> yellow row").unwrap();
+        // the coloured cell is shown, and the columns are named by key
+        assert_eq!(p.columns, ["type", "len"]);
+        assert_eq!(schedule::paint::text(&p.format), "len: >0 -> red; type: empty -> yellow row");
+        let ord: Vec<u32> = (0..en.rows.len() as u32).collect();
+        let n: Vec<J> = colours_reply(&en, &ord, &p.format, Default::default()).iter().map(|r| r["rows"].clone()).collect();
+        assert_eq!(n, [json!(en.rows.len()), json!(0)]);
+        let e = of("length: >0 -> purple").unwrap_err();
+        assert!(e.contains("purple") && e.contains("orange"), "{e}");
+        assert!(of("nonsense: >0 -> red").unwrap_err().contains("nonsense"));
     }
 
     #[test]

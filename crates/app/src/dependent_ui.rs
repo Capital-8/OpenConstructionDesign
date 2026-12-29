@@ -46,9 +46,9 @@ impl Drop for Keep {
     }
 }
 
-/// The open dependent view while the plan is the view on screen.
+/// The open dependent view while the plan is on screen, alone or beside 3D or a section.
 pub(crate) fn shown(app: &crate::shell::EditorApp) -> Option<i64> {
-    matches!(crate::view_cmds::view_tabs(app).1, crate::view_cmds::ViewTab::Plan).then(|| active_id(&app.ed)).flatten()
+    crate::view_cmds::plan_on_screen(app).then(|| active_id(&app.ed)).flatten()
 }
 
 /// The dependent view the plan canvas shows; a move to another level closes it.

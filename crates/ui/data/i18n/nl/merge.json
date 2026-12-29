@@ -86,5 +86,8 @@
  "diff.report_saved": "Vergelijking opgeslagen: {file}",
  "diff.report_working": "{file} schrijven…",
  "merge.settings_taken": "Over te nemen staten en IFC-klassen: {n}.",
- "merge.settings_left": "Aan beide kanten gewijzigde instellingen, hier ongewijzigd gelaten: {n}."
+ "merge.views_taken": "Over te nemen weergave-instellingen en lege oppervlakteschema's: {n}.",
+ "merge.settings_left": "Aan beide kanten gewijzigde instellingen, hier ongewijzigd gelaten: {n}.",
+ "merge.more_taken": "Ook over te nemen: {list}.",
+ "merge.left_out": "Niet overgenomen, nog steeds alleen in het andere bestand: {list}."
 }

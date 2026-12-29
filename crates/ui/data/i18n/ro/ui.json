@@ -52,7 +52,7 @@
  "ribbon.small": "Butoane mici",
  "ribbon.overflow": "Mai multe",
  "ribbon.more_tip": "Comenzi din versiuni ulterioare",
- "cmd.arch.wall_room.short": "După contur",
+ "cmd.arch.wall_room.short": "Dreptunghi",
  "cmd.str.wall.short": "Perete structural",
  "cmd.mgr.import_cad.short": "Importă…",
  "rgroup.walls": "Pereți și deschideri",
@@ -197,5 +197,6 @@
  },
  "hint.section.next": "Secțiune: alegeți sfârșitul liniei, vederea privește spre stânga ei · Space întoarce vederea · Esc renunță la punct",
  "palette.did_you_mean": "Ați vrut să spuneți…",
- "warn.roof_later": "Pereții care trec prin acoperiș sunt verificați la verificarea modelului"
+ "warn.roof_later": "Pereții care trec prin acoperiș sunt verificați la verificarea modelului",
+ "warn.toast": "⚠ {n}: {text}"
 }

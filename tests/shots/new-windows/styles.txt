@@ -1,0 +1,27 @@
+size 1366x768
+click-demo wall
+window-demo dimstyle
+quiet
+frames 20
+shot dimstyle.png
+reset
+click-demo wall
+window-demo dimstyle-ask
+frames 4
+scroll 1236,500 0,-3000
+scroll 120,500 0,-3000
+quiet
+frames 20
+shot dimstyle-ask.png
+reset
+click-demo wall
+window-demo scheme
+quiet
+frames 20
+shot scheme.png
+reset
+click-demo wall
+window-demo scheme-ask
+quiet
+frames 20
+shot scheme-ask.png

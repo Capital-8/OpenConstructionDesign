@@ -41,15 +41,16 @@ function Save-Screen($name) {
     $bmp.Save((Join-Path $out "$name.png")); $g.Dispose(); $bmp.Dispose()
 }
 # the visible window of a running setup or uninstaller (both work from a .tmp copy of themselves)
-function Wait-SetupWindow {
-    for ($i = 0; $i -lt 120; $i++) {
+function Wait-SetupWindow($Tries = 120) {
+    for ($i = 0; $i -lt $Tries; $i++) {
         $p = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.Name -like '*setup*' -or $_.Name -like '_iu*' -or $_.Name -like '*.tmp') } | Select-Object -First 1
         if ($p) { Start-Sleep 2; $p.Refresh(); [Win]::SetForegroundWindow($p.MainWindowHandle) | Out-Null; return $p }
         Start-Sleep -Milliseconds 500
     }
 }
 function Stop-Setup {
-    Get-Process | Where-Object { $_.Name -like '*setup*' -or $_.Name -like '_iu*' } | Stop-Process -Force
+    # an uninstaller left at its message keeps unins000.exe open: the next removal then fails
+    Get-Process | Where-Object { $_.Name -like '*setup*' -or $_.Name -like '_iu*' -or $_.Name -like '_unins*' -or $_.Name -like 'unins*' } | Stop-Process -Force
     Start-Sleep 2
 }
 function Run-Setup($log, [string[]]$more = @()) {
@@ -144,6 +145,36 @@ $start = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $links = @(Get-ChildItem $start -Filter '*OpenConstructionDesign*.lnk' | ForEach-Object Name)
 Check 'German install, one translated uninstall entry' ($code -eq 0 -and $links.Count -eq 2 -and $links -notcontains 'Uninstall OpenConstructionDesign.lnk') ($links -join ', ')
 $null = Run-Uninstall 'uninstall-german'
+Check 'the removal leaves no program folder' (-not (Test-Path $app)) ((Get-ChildItem $app -Force -ErrorAction SilentlyContinue).Name -join ', ')
+
+# --- every window a person sees from the double click to the removal, one picture each
+function Walk($file, $name, $first) {
+    $log = "$out\$name.log"
+    Start-Process $file -ArgumentList "/LOG=$log"
+    for ($i = 1; $i -le 12; $i++) {
+        $w = Wait-SetupWindow -Tries 40
+        if (-not $w) { return }
+        # no key while files are copied or removed: Enter would press Cancel
+        $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
+        if ($text -match 'Starting the (un)?installation process' -and $text -notmatch 'nstallation process succeeded') {
+            Save-Screen "$name-$i-working"
+            for ($j = 0; $j -lt 150 -and (Get-Content $log -Raw) -notmatch 'nstallation process succeeded'; $j++) { Start-Sleep 2 }
+            Start-Sleep 3
+        }
+        Save-Screen "$name-$i"
+        Write-Host "$name-$i '$($w.MainWindowTitle)'"
+        # the confirmation of a removal has No preselected
+        [System.Windows.Forms.SendKeys]::SendWait($(if ($i -eq 1) { $first } else { '{ENTER}' }))
+        Start-Sleep 5
+    }
+}
+Walk $Setup 'wizard' '{ENTER}'
+Check 'the wizard installs with Enter alone' ((Test-Path "$app\ddc-app.exe") -and (Test-Path $key))
+Get-Process ddc-app -ErrorAction SilentlyContinue | Stop-Process -Force
+Stop-Setup
+Walk "$app\unins000.exe" 'wizard-remove' 'y'
+Check 'the wizard removes the program' (-not (Test-Path "$app\ddc-app.exe"))
+Stop-Setup
 
 if ($script:bad) { Write-Host "FAILED: $($script:bad -join '; ')"; exit 1 }
 Write-Host 'ALL OK'

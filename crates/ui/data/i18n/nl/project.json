@@ -60,5 +60,19 @@
  "project.repair.also": "Samen daarmee verwijderd: {list}.",
  "project.repair.checking": "Beschadigde getallen zoeken…",
  "project.repair.unchecked": "Getallen in JSON- of tekstvelden en lege optionele velden worden niet gecontroleerd.",
- "project.outside_kept": "Een ander programma heeft het projectbestand gewijzigd. Die versie is bewaard als {name}."
+ "project.outside_kept": "Een ander programma heeft het projectbestand gewijzigd. Die versie is bewaard als {name}.",
+ "project.locked_other.body": "‘{name}’ is geopend op de computer ‘{host}’. U kunt het alleen-lezen openen en uw wijzigingen onder een andere naam opslaan.",
+ "project.locked_other.save": "‘{name}’ is geopend op de computer ‘{host}’ en kan daarom niet worden geschreven. Sluit het daar of kies een andere naam.",
+ "project.locked_other.hint": "Als die computer is uitgeschakeld of het programma daar onverwacht is gestopt, kunt u het bestand overnemen.",
+ "project.btn.take_over": "Overnemen",
+ "project.take_over.title": "Bestand overnemen?",
+ "project.take_over.body": "Wordt er op de computer ‘{host}’ nog aan ‘{name}’ gewerkt? Vraag het daar eerst: na het overnemen kunnen de wijzigingen daar en die van u in aparte versies terechtkomen.",
+ "project.take_over.failed": "‘{name}’ kon niet worden overgenomen: het is nog in gebruik of de map is niet beschrijfbaar. Er is niets gewijzigd.",
+ "project.kept_many": "Bewaarde versies van dit project: {n}, {size}. Ze blijven staan tot u ze verwijdert.",
+ "project.kept_review.body": "Deze versies zijn door iemand anders geschreven en vóór het opslaan apart gezet. Er wordt niets verwijderd wat u hier niet kiest.",
+ "project.kept_review.remove": "Selectie verwijderen",
+ "project.kept_review.sure": "De geselecteerde versies definitief verwijderen? Geselecteerd: {n}. Klik nogmaals op de knop.",
+ "project.kept_review.empty": "Er zijn geen bewaarde versies.",
+ "project.kept_review.done": "Bewaarde versies verwijderd: {n}. Nog aanwezig omdat ze in gebruik of gewijzigd zijn: {left}.",
+ "project.values_withdrawn": "Er wordt geen waarde meer meegeleverd voor: {fields}. Voer uw eigen waarden in bij Ontwerpwaarden."
 }

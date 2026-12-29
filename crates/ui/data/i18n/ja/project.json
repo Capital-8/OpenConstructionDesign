@@ -60,5 +60,19 @@
  "project.repair.also": "一緒に削除: {list}。",
  "project.repair.checking": "壊れた数値を確認中…",
  "project.repair.unchecked": "JSON やテキスト欄内の数値と、空の任意項目は検査されません。",
- "project.outside_kept": "別のプログラムがプロジェクトファイルを変更しました。そのバージョンは {name} として保管されています。"
+ "project.outside_kept": "別のプログラムがプロジェクトファイルを変更しました。そのバージョンは {name} として保管されています。",
+ "project.locked_other.body": "「{name}」はコンピューター「{host}」で開かれています。読み取り専用で開き、変更を別の名前で保存できます。",
+ "project.locked_other.save": "「{name}」はコンピューター「{host}」で開かれているため、書き込めません。そちらで閉じるか、別の名前を選んでください。",
+ "project.locked_other.hint": "そのコンピューターの電源が切られたか、プログラムが予期せず終了した場合は、ファイルを引き継ぐことができます。",
+ "project.btn.take_over": "引き継ぐ",
+ "project.take_over.title": "ファイルを引き継ぎますか?",
+ "project.take_over.body": "コンピューター「{host}」で「{name}」の作業がまだ続いていませんか? 先に確認してください。引き継いだ後は、そちらの変更とあなたの変更が別々のバージョンに分かれることがあります。",
+ "project.take_over.failed": "「{name}」を引き継げませんでした。まだ使用中か、フォルダに書き込めません。何も変更されていません。",
+ "project.kept_many": "このプロジェクトの保管されたバージョン: {n}、{size}。削除するまで残ります。",
+ "project.kept_review.body": "これらは他の人が書き込み、保存の前に取り分けられたバージョンです。ここで選ばない限り削除されません。",
+ "project.kept_review.remove": "選択したものを削除",
+ "project.kept_review.sure": "選択したバージョンを完全に削除しますか? 選択数: {n}。もう一度ボタンを押してください。",
+ "project.kept_review.empty": "保管されたバージョンはありません。",
+ "project.kept_review.done": "削除したバージョン: {n}。使用中または変更されたため残っているもの: {left}。",
+ "project.values_withdrawn": "次の値は付属しなくなりました: {fields}。「設計値」で値を入力してください。"
 }

@@ -290,9 +290,13 @@ pub(crate) fn demo(a: &mut EditorApp, which: &str) {
     };
     let (reading, good) = (which == "checking", which == "good");
     let check: Check = Arc::new(move |r, stop| {
+        // the page has no thread to hold the check in "being read"
+        #[cfg(not(target_arch = "wasm32"))]
         while reading && !stop.load(Ordering::Relaxed) {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+        #[cfg(target_arch = "wasm32")]
+        let _ = (reading, stop);
         good && r.kept.path.extension().is_some_and(|e| e == "1")
     });
     let mut copies = Copies::of(vec![row(0, false), row(1, false), row(2, false), row(3, true)], check);
@@ -493,7 +497,8 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
                 } else if *act == Act::Close {
                     kit::cancel_button(ui, text).clicked()
                 } else {
-                    ui.add_enabled_ui(wait.is_none(), |ui| kit::secondary_button(ui, text).clicked()).inner
+                    let why = || wait.clone().unwrap_or_default();
+                    crate::off_why::gate_text(ui, wait.is_none(), why, |ui| kit::secondary_button(ui, text).clicked()).inner
                 };
                 if hit {
                     pick = Some(*act);

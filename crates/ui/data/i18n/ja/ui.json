@@ -50,7 +50,7 @@
  "ribbon.small": "小さいボタン",
  "ribbon.overflow": "その他",
  "ribbon.more_tip": "後のバージョンのコマンド",
- "cmd.arch.wall_room.short": "外形から",
+ "cmd.arch.wall_room.short": "矩形",
  "cmd.str.wall.short": "構造壁",
  "cmd.mgr.import_cad.short": "読み込み…",
  "rgroup.walls": "壁と開口",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "断面: 線の終点を指定、ビューは線の左側を向く · Space ビューを反転 · Esc 点を破棄",
  "palette.did_you_mean": "もしかして…",
- "warn.roof_later": "屋根を突き抜ける壁はモデルチェックで確認されます"
+ "warn.roof_later": "屋根を突き抜ける壁はモデルチェックで確認されます",
+ "warn.toast": "⚠ {n}: {text}"
 }

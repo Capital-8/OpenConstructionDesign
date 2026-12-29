@@ -1,0 +1,37 @@
+# A curved wall picked on its arc; a box begun inside a room; a paste held by an end and by a typed distance
+size 1600x1000
+scene arc_openings
+quiet
+fit
+mode select
+at 3.42,-1.346
+frames 12
+assert selected 1
+shot arc_wall.png
+key escape
+box 6,11 -0.5,15
+frames 12
+shot arc_box.png
+reset
+click-demo wall
+fit
+quiet
+key escape
+box 6,3 3,-0.5
+frames 12
+shot room_box.png
+reset
+click-demo wall
+fit
+quiet
+run edit.copy
+run edit.paste
+hover 5.05,6.04
+frames 12
+shot paste_snap.png
+hover 5.05,3
+frames 12
+shot paste_free.png
+type 2500
+frames 12
+shot paste_typed.png

@@ -86,5 +86,8 @@
  "diff.report_saved": "Đã lưu kết quả so sánh: {file}",
  "diff.report_working": "Đang ghi {file}…",
  "merge.settings_taken": "Bảng thống kê và lớp IFC sẽ được lấy: {n}.",
- "merge.settings_left": "Thiết lập bị đổi ở cả hai phía, giữ nguyên như ở đây: {n}."
+ "merge.views_taken": "Thiết lập khung nhìn và sơ đồ diện tích trống sẽ được lấy: {n}.",
+ "merge.settings_left": "Thiết lập bị đổi ở cả hai phía, giữ nguyên như ở đây: {n}.",
+ "merge.more_taken": "Cũng sẽ được lấy: {list}.",
+ "merge.left_out": "Chưa được lấy, vẫn chỉ có trong tệp kia: {list}."
 }

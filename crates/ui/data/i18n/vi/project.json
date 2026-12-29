@@ -60,5 +60,19 @@
  "project.repair.also": "Đã xóa cùng với chúng: {list}.",
  "project.repair.checking": "Đang tìm số bị hỏng…",
  "project.repair.unchecked": "Số nằm trong trường JSON hoặc văn bản và trường tùy chọn để trống không được kiểm tra.",
- "project.outside_kept": "Một chương trình khác đã thay đổi tệp dự án. Phiên bản đó được giữ lại với tên {name}."
+ "project.outside_kept": "Một chương trình khác đã thay đổi tệp dự án. Phiên bản đó được giữ lại với tên {name}.",
+ "project.locked_other.body": "“{name}” đang mở trên máy tính “{host}”. Bạn có thể mở ở chế độ chỉ đọc và lưu thay đổi dưới tên khác.",
+ "project.locked_other.save": "“{name}” đang mở trên máy tính “{host}” nên không thể ghi. Hãy đóng tệp ở đó hoặc chọn tên khác.",
+ "project.locked_other.hint": "Nếu máy tính đó đã tắt hoặc chương trình ở đó dừng đột ngột, bạn có thể tiếp quản tệp.",
+ "project.btn.take_over": "Tiếp quản",
+ "project.take_over.title": "Tiếp quản tệp?",
+ "project.take_over.body": "Có ai còn đang làm việc với “{name}” trên máy tính “{host}” không? Hãy hỏi ở đó trước: sau khi tiếp quản, thay đổi ở đó và của bạn có thể nằm trong các phiên bản riêng.",
+ "project.take_over.failed": "Không thể tiếp quản “{name}”: tệp vẫn đang được dùng hoặc không thể ghi vào thư mục của nó. Không có gì thay đổi.",
+ "project.kept_many": "Các phiên bản đã giữ lại của dự án này: {n}, {size}. Chúng được giữ cho đến khi bạn xóa.",
+ "project.kept_review.body": "Các phiên bản này do người khác ghi và được để riêng trước khi lưu. Không bản nào bị xóa nếu bạn không chọn ở đây.",
+ "project.kept_review.remove": "Xóa mục đã chọn",
+ "project.kept_review.sure": "Xóa vĩnh viễn các phiên bản đã chọn? Đã chọn: {n}. Nhấn nút lần nữa.",
+ "project.kept_review.empty": "Không có phiên bản nào được giữ lại.",
+ "project.kept_review.done": "Số phiên bản đã xóa: {n}. Vẫn còn vì đang được dùng hoặc đã thay đổi: {left}.",
+ "project.values_withdrawn": "Không còn cung cấp sẵn giá trị cho: {fields}. Vui lòng nhập giá trị của bạn trong Giá trị thiết kế."
 }

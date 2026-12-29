@@ -89,7 +89,7 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut
                     match &r.on {
                         Some(n) => {
                             let label = format!("{}  ({} {n})", r.name, tr(ru, "shv.on_sheet"));
-                            ui.add_enabled_ui(false, |ui| ddc_ui::widgets::checkbox(ui, &th, &mut true, &label));
+                            crate::off_why::gate(ui, false, "done", |ui| ddc_ui::widgets::checkbox(ui, &th, &mut true, &label));
                         }
                         None => {
                             ddc_ui::widgets::checkbox(ui, &th, &mut r.pick, &r.name);

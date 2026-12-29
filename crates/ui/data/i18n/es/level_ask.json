@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Alzado sur",
  "level_ask.sec.compass.east": "Alzado este",
  "level_ask.sec.compass.west": "Alzado oeste",
- "level_ask.grip.no_dim": "No hay cota para “{s}”"
+ "level_ask.grip.no_dim": "No hay cota para “{s}”",
+ "level_ask.level.groups": "Grupos que se disolverán porque el nivel de destino está a otra altura: {names}. Sus elementos se mantienen."
 }

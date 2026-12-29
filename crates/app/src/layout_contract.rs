@@ -742,6 +742,12 @@ fn schedules_multi(ru: bool) {
         name: "Walls".into(),
         cats: vec![crate::schedule::Cat::Walls, crate::schedule::Cat::Doors],
         columns: crate::schedule::multi::parse_columns("id; len; h; Twice = h * 2"),
+        format: crate::schedule::paint::from_json(&serde_json::json!([
+            { "col": "len", "when": "1000..5000", "color": "red", "row": true },
+            { "col": "h", "when": ">abc", "color": "pink" },
+            { "col": "len" },
+        ]))
+        .unwrap(),
         totals: true,
         ..Default::default()
     };
@@ -7958,6 +7964,90 @@ fn dwg_layers(lang: Lang) {
 
 en_ru!(dwg_layers, dwg_layers_en, dwg_layers_ru);
 
+/// A tag type of several lines at the question before its delete, on a screen of `screen` points.
+fn tag_types_on(lang: Lang, screen: (f32, f32)) {
+    use crate::modify_tools::tag_types_ui as win;
+    let mut app = app_neutral(lang);
+    win::open_asking(&mut app.ed).unwrap();
+    let p = crate::with_test_locale(lang, || probe_on(dialog_id("tag_types"), screen, |ctx| win::show(ctx, &mut app.ed)));
+    win::close();
+    let tag = format!("tag_types {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    let cat = Catalog::new(lang);
+    for k in ["annot_text.legend.delete", "sheet_tools.keep", "dlg.save"] {
+        assert!(!button(&p, &tag, &cat.t(k)).clipped_out, "{tag}: {k} is out of reach");
+    }
+}
+
+fn tag_types(lang: Lang) {
+    tag_types_on(lang, SCREEN);
+}
+
+en_ru!(tag_types, tag_types_en, tag_types_ru);
+
+/// The built-in tag text has nothing to edit: the window itself says what to do instead.
+#[test]
+fn tag_types_on_the_built_in_text_say_what_to_do() {
+    use crate::modify_tools::tag_types_ui as win;
+    let mut app = app_neutral(Lang::En);
+    win::open(&app.ed, &[]);
+    let p = crate::with_test_locale(Lang::En, || probe("tag_types", |ctx| win::show(ctx, &mut app.ed)));
+    win::close();
+    let hint = Catalog::new(Lang::En).t("tagt.builtin_hint");
+    assert!(p.text.iter().any(|t| *t == hint), "{:?}", p.text);
+}
+
+/// "Share picture" before there is a picture: the buttons that need one are off.
+fn share_picture_on(lang: Lang, screen: (f32, f32)) {
+    let mut app = app_neutral(lang);
+    crate::star::share::open_empty(&mut app);
+    let p = probe_on(dialog_id("share_picture"), screen, |ctx| crate::star::share::frame(&mut app, ctx));
+    let tag = format!("share_picture {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    let cat = Catalog::new(lang);
+    for k in ["share.save", "share.copy_picture", "share.close"] {
+        assert!(!button(&p, &tag, &cat.t(k)).clipped_out, "{tag}: {k} is out of reach");
+    }
+}
+
+fn share_picture(lang: Lang) {
+    share_picture_on(lang, SCREEN);
+}
+
+en_ru!(share_picture, share_picture_en, share_picture_ru);
+
+/// The question over an edited layer table.
+fn dwg_layers_ask(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let mut w = crate::sheet_view::LayersWin::new(&app.ed, lang == Lang::Ru);
+    w.table.rows[0].name = "Mine".into();
+    assert!(w.close(), "an edited table does not close unasked");
+    crate::sheet_view::with(|s| s.layers = Some(w));
+    let id = egui::Id::new(("ddc.modal", "dwg_layers.ask"));
+    let p = crate::with_test_locale(lang, || probe_id(id, |ctx| crate::sheet_view::windows(ctx, &mut app)));
+    crate::sheet_view::with(|s| s.layers = None);
+    let tag = format!("dwg_layers_ask {lang:?}");
+    let cat = Catalog::new(lang);
+    for k in ["profile_sketch.ask.keep", "dlg.save", "profile_sketch.ask.discard_changes"] {
+        assert!(!button(&p, &tag, &cat.t(k)).clipped_out, "{tag}: {k} is out of reach");
+    }
+}
+
+en_ru!(dwg_layers_ask, dwg_layers_ask_en, dwg_layers_ask_ru);
+
+/// Long German words on a laptop screen.
+#[test]
+fn new_windows_fit_a_laptop_in_german() {
+    const LAPTOP: (f32, f32) = (1366.0, 768.0);
+    tag_types_on(Lang::De, LAPTOP);
+    share_picture_on(Lang::De, LAPTOP);
+    crate::with_test_locale(Lang::De, || dwg_layers(Lang::De));
+    dwg_layers_ask(Lang::De);
+    crate::with_test_locale(Lang::De, || sheet_numbers(Lang::De));
+}
+
 /// Stamp template editor opened from the drawing set dialog: name, size, the cell list, the
 /// footer; nothing clipped, every control labelled, in the probe's language.
 fn stamp_template(lang: Lang) {
@@ -9266,3 +9356,46 @@ fn a_right_to_left_grid_grows_when_its_content_does() {
     }
     assert!(width > 150.0, "the cell stayed {width} wide");
 }
+
+/// The tag type window, and its question about an edited type.
+fn qa_tag_types(lang: Lang) {
+    use crate::modify_tools::tag_types_ui as tt;
+    for (name, screen) in QA_SCREENS {
+        let mut a = app_neutral(lang);
+        tt::open(&a.ed, &[]);
+        let p = probe_on(dialog_id("tag_types"), screen, |ctx| tt::show(ctx, &mut a.ed));
+        assert_card(&format!("tag_types {name} {lang:?}"), &p, lang, None, None);
+        tt::probe_edit(&a.ed);
+        tt::open(&a.ed, &[]);
+        let p = probe_on(egui::Id::new(("ddc.modal", "tag_types.ask")), screen, |ctx| tt::show(ctx, &mut a.ed));
+        assert_card(&format!("tag_types.ask {name} {lang:?}"), &p, lang, None, None);
+        tt::close();
+    }
+}
+
+/// The picture to share, while it is painted and after.
+fn qa_share_picture(lang: Lang) {
+    for (name, screen) in QA_SCREENS {
+        let mut a = app_neutral(lang);
+        crate::star::share::open(&mut a);
+        let close = a.sh.cat.t("share.close");
+        let p = probe_on(dialog_id("share_picture"), screen, |ctx| crate::star::share::frame(&mut a, ctx));
+        assert_card(&format!("share_picture {name} {lang:?}"), &p, lang, Some(&close), None);
+    }
+}
+
+/// The question between the person's version of a revision and the one in the ERP.
+fn qa_erp_choice(lang: Lang) {
+    for (name, screen) in QA_SCREENS {
+        let (_erp, mut a, ..) = crate::link::ask_tests::asked(&format!("qa{name}{lang:?}"));
+        a.sh.cat = Catalog::new(lang);
+        let mine = a.sh.cat.t("erp_tab.own.mine");
+        let id = egui::Id::new(("ddc.modal", "erp.choice"));
+        let p = probe_on(id, screen, |ctx| crate::link::panel::frame(&mut a, ctx));
+        assert_card(&format!("erp.choice {name} {lang:?}"), &p, lang, Some(&mine), None);
+    }
+}
+
+en_ru!(qa_tag_types, qa_tag_types_en, qa_tag_types_ru);
+en_ru!(qa_share_picture, qa_share_picture_en, qa_share_picture_ru);
+en_ru!(qa_erp_choice, qa_erp_choice_en, qa_erp_choice_ru);

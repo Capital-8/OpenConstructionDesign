@@ -21,5 +21,6 @@
  "schv.show_tip": "A kijelölt sorok elemeinek kiválasztása és ráközelítés; dupla kattintás egy soron ugyanezt teszi",
  "schv.show_none": "Először jelöljön ki elemekhez tartozó sorokat",
  "schv.shown": "Kimutatás: {name}",
- "schv.shown_tip": "Ez a fül egy mentett kimutatást mutat"
+ "schv.shown_tip": "Ez a fül egy mentett kimutatást mutat",
+ "schv.unreadable": "{name} (nem olvasható, változatlanul megmarad)"
 }

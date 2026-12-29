@@ -49,7 +49,7 @@
  "deliver.job.ifc": "Sinusulat ang IFC file",
  "deliver.card.after": "Pagkatapos ng Apply, isulat ang mga file na ito",
  "deliver.card.folder": "sa {dir}",
- "deliver.busy": "Hindi naisulat ang mga file: may isa pang delivery na tumatakbo. Kapag natapos ito, buksan ang File > Mga drawing at file.",
+ "deliver.busy": "Hindi naisulat ang mga file: may isa pang delivery na tumatakbo. Kapag natapos na ito, buksan ang “Mga drawing at file” sa tab na Datos.",
  "deliver.busy_apply": "Hindi nailapat: may isa pang delivery na tumatakbo. Ilapat muli kapag natapos ito.",
  "deliver.card.exists": "May {name} na: mananatili ito, bibigyan ng libreng pangalan ang bagong file",
  "deliver.card.replace": "Palitan ang {name}",

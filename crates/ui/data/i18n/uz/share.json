@@ -28,6 +28,7 @@
  "share.retry": "Qayta urinish",
  "share.copied": "Nusxalandi",
  "share.failed": "Rasm yaratilmadi: {why}",
+ "share.not_ready": "Rasm hali tayyor emas",
  "share.clipboard_failed": "Nusxalanmadi: {why}",
  "cmd.view3d.share": "Rasmni ulashish…",
  "cmd.view3d.share.desc": "3D ko‘rinishni saqlash yoki nusxalash uchun tayyor shaklda chizadi. Hech narsa yuklanmaydi.",

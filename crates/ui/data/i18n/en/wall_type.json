@@ -66,6 +66,7 @@
   "wall_type.wt.bad_surface": "Surface resistance must be a number of zero or more",
   "wall_type.wt.unit_u": "W/(m²·K)",
   "wall_type.wt.unit_r": "m²·K/W",
+  "wall_type.wt.u": "U-value",
   "wall_type.lib.title": "Wall type library",
   "wall_type.lib.import": "Copy from project…",
   "wall_type.lib.purge": "Purge unused…",

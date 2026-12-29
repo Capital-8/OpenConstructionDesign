@@ -199,6 +199,8 @@ file.new	file	-	new project
 file.open	file	-	open project
 file.open_kept	file	-	open kept build
 file.show_kept	file	-	show the kept version in its folder
+file.design_values	dialog	-	opens the Design values window: the person answers for these numbers and enters them from their own source; tools use them
+file.review_kept	file	-	lists versions set aside before saves; the person removes them from the disk
 file.save	file	-	save project
 file.save_as	file	-	save as
 file.save_copy	file	-	save copy

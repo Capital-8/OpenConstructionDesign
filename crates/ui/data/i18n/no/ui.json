@@ -50,7 +50,7 @@
  "ribbon.small": "Små knapper",
  "ribbon.overflow": "Mer",
  "ribbon.more_tip": "Kommandoer fra senere versjoner",
- "cmd.arch.wall_room.short": "Etter kontur",
+ "cmd.arch.wall_room.short": "Rektangel",
  "cmd.str.wall.short": "Bærevegg",
  "cmd.mgr.import_cad.short": "Importer…",
  "rgroup.walls": "Vegger og åpninger",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Snitt: velg slutt på linjen, visningen ser til venstre for den · Mellomrom snur visningen · Esc forkast punktet",
  "palette.did_you_mean": "Mente du…",
- "warn.roof_later": "Vegger gjennom et tak kontrolleres av modellkontrollen"
+ "warn.roof_later": "Vegger gjennom et tak kontrolleres av modellkontrollen",
+ "warn.toast": "⚠ {n}: {text}"
 }

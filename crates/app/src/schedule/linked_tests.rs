@@ -297,3 +297,60 @@ fn the_choice_is_stored_and_opens_in_the_project_window() {
     assert!(def(false).to_json().get("links").is_none(), "older files stay as they were");
     assert!(views::preset_of_def(&d).is_none());
 }
+
+/// What an agent offers for saving, written as the card writes it.
+#[test]
+fn an_exported_schedule_carries_the_colours_and_the_rows_of_linked_models() {
+    use crate::ai::session::{pure_exec::PureRun, FromWorker};
+    use calamine::{open_workbook, Reader, Xlsx};
+    let mut s = site("agent");
+    let heights: Vec<f64> = s.ed.model.sql().prepare("SELECT height FROM wall").unwrap().query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+    let limit = (heights.iter().copied().fold(0.0, f64::max) * 1000.0 + 100.0).round();
+    let args = |links: bool| serde_json::json!({"cat": "wall", "columns": ["h"], "highlight": format!("h: >{limit} -> red"), "links": links});
+    let offer = |ed: &Editor, args: &serde_json::Value| {
+        let mut r = PureRun::of_editor(ed, "linked_export");
+        r.core_mut().live_file = ed.project.path().map(Path::to_path_buf);
+        let o = r.call("export_schedule", args);
+        assert!(!o.is_error, "{}", o.text);
+        let opts = r.sent().into_iter().find_map(|m| match m {
+            FromWorker::ExportOffer { opts, .. } => Some(opts),
+            _ => None,
+        });
+        (serde_json::from_str::<serde_json::Value>(&o.text).unwrap(), opts.expect("the card"))
+    };
+    let book = |s: &Site, o: &crate::ai::sched_tool::ExportOpts| {
+        use std::io::Read;
+        let p = s.dir.join("out.xlsx");
+        crate::ai::sched_tool::write_schedule(&s.ed, o.preset.as_ref().unwrap(), &o.title, o.links, Lang::En, &p).unwrap();
+        let mut wb: Xlsx<_> = open_workbook(&p).unwrap();
+        let sheet = wb.sheet_names()[0].clone();
+        let annex = wb.worksheet_range(&sheet).unwrap().rows().filter(|r| r.iter().any(|c| c.to_string() == "Annex")).count();
+        let mut styles = String::new();
+        let mut z = zip::ZipArchive::new(std::fs::File::open(&p).unwrap()).unwrap();
+        z.by_name("xl/styles.xml").unwrap().read_to_string(&mut styles).unwrap();
+        (annex, styles.contains("F8C8C4"))
+    };
+
+    let (v, o) = offer(&s.ed, &args(true));
+    assert_eq!((v["total"].as_i64(), v["colours"][0]["rows"].as_i64()), (Some(8), Some(4)), "{v}");
+    assert_eq!(v["linked_models"]["listed"], serde_json::json!([{"model": "Annex", "rows": 4}]), "{v}");
+    assert_eq!(book(&s, &o), (4, true));
+
+    // without them the reply says that they are left out
+    let (v, _) = offer(&s.ed, &args(false));
+    assert_eq!((v["total"].as_i64(), v["colours"][0]["rows"].as_i64()), (Some(4), Some(0)), "{v}");
+    assert!(v["linked_models"]["note"].as_str().unwrap().contains("not in this file"), "{v}");
+    let mut own = args(false);
+    own["highlight"] = "h: >1 -> red".into();
+    assert_eq!(book(&s, &offer(&s.ed, &own).1), (0, true), "the card writes the colours");
+
+    // a model that is not loaded is named; levels are of the own model only
+    s.ed.model.mark_link_loaded(s.link, 1, "").unwrap();
+    let (v, _) = offer(&s.ed, &args(true));
+    assert_eq!((v["total"].as_i64(), v["linked_models"]["listed"].clone()), (Some(4), serde_json::json!([])), "{v}");
+    assert!(v["linked_models"]["left_out"].to_string().contains("Annex"), "{v}");
+    let mut bad = args(true);
+    bad["levels"] = serde_json::json!([s.ed.levels()[0].1]);
+    let o = PureRun::of_editor(&s.ed, "linked_levels").call("export_schedule", &bad);
+    assert!(o.is_error && o.text.contains("own levels"), "{}", o.text);
+}

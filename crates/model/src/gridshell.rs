@@ -323,6 +323,21 @@ fn insert(db: &Connection, s: &GridShellSpec, g: &Grid) -> Result<i64, Error> {
     Ok(id)
 }
 
+/// Grid `id` goes to level `to` and its host and nodes up by `dz`, inside an operation.
+pub(crate) fn relevel(db: &Connection, inv: Inv, id: i64, to: i64, dz: f64) -> Result<Inv, Error> {
+    let inv = inv.restore(db, "gridshell", "id", id)?.restore(db, "gridshell_node", "shell", id)?;
+    let host: String = db.query_row("SELECT host FROM gridshell WHERE id=?1", [id], |r| r.get(0))?;
+    // the text of a host: its kind, then x, y, z of its origin
+    let mut t: Vec<String> = host.split_whitespace().map(str::to_owned).collect();
+    if let Some(z) = t.get_mut(3) {
+        let was: f64 = z.parse().map_err(|_| Error::Invalid(format!("grid {id} has an unreadable definition")))?;
+        *z = format!("{}", was + dz);
+    }
+    db.execute("UPDATE gridshell SET level=?2, host=?3 WHERE id=?1", params![id, to, t.join(" ")])?;
+    db.execute("UPDATE gridshell_node SET z=z+?2 WHERE shell=?1", params![id, dz])?;
+    Ok(inv)
+}
+
 /// Stored grid (nodes shifted by `dz`), topology regenerated for the faces.
 fn stored_grid(db: &Connection, id: i64, dz: f64) -> Result<(GridShellSpec, Grid), Error> {
     let s = spec_of(db, id)?;

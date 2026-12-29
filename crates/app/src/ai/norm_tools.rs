@@ -177,9 +177,26 @@ fn norms_with_own(p: Option<&NormPack>, own: &BTreeMap<&'static str, Val>) -> J 
     })
 }
 
+/// The country values entered in the project, and the Design values entered there for the
+/// keys a pack can state.
+fn own_values(m: &ddc_model::Model) -> Result<BTreeMap<&'static str, Val>, ddc_model::Error> {
+    let mut own = m.own_country_values()?;
+    for (field, key) in [
+        ("outdoor.heating_temp", "climate.heating_design_temp"),
+        ("outdoor.cooling_temp", "climate.cooling_design_temp"),
+        ("vent.per_person", "ventilation.oa_per_person"),
+        ("vent.per_area", "ventilation.oa_per_area"),
+    ] {
+        if let Some(v) = m.hvac_value(field)?.filter(|v| v.layer == ddc_model::hvac_profile::Layer::Project) {
+            own.insert(key, Val::Num(v.value));
+        }
+    }
+    Ok(own)
+}
+
 /// Puts the project's own values over the `norms` a spec already carries.
 pub fn own_over_norms(m: &ddc_model::Model, spec: &mut J) -> Result<(), ddc_model::Error> {
-    let own = norms_with_own(None, &m.own_country_values()?);
+    let own = norms_with_own(None, &own_values(m)?);
     if let (Some(n), J::Object(own)) = (spec.get_mut("norms").and_then(J::as_object_mut), own) {
         n.extend(own);
     }
@@ -196,7 +213,7 @@ pub fn with_pack_norms(c: &Core, pack: Option<&str>, mut spec: J) -> Result<J, S
         Some(p) => p.to_string(),
         None => c.ed.model.norm_locale().map_err(|e| e.to_string())?.pack,
     };
-    let own = c.ed.model.own_country_values().map_err(|e| e.to_string())?;
+    let own = own_values(&c.ed.model).map_err(|e| e.to_string())?;
     if id.is_empty() {
         let norms = norms_with_own(None, &own);
         if norms.as_object().is_some_and(|n| !n.is_empty()) {

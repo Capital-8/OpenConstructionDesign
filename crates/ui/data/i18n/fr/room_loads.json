@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Charge de climatisation",
  "room_loads.param.heating_per_area": "Charge de chauffage par surface",
  "room_loads.param.outdoor_air": "Air neuf",
- "room_loads.param.group": "Charges"
+ "room_loads.param.group": "Charges",
+ "room_loads.assumed": "Aucune valeur connue pour : {fields}. Une hypothèse propre au programme a été utilisée, veuillez la vérifier ; saisissez les vôtres dans Valeurs de calcul."
 }

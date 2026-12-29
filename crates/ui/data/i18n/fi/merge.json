@@ -86,5 +86,8 @@
  "diff.report_saved": "Vertailu tallennettu: {file}",
  "diff.report_working": "Kirjoitetaan {file}…",
  "merge.settings_taken": "Tuotavat luettelot ja IFC-luokat: {n}.",
- "merge.settings_left": "Molemmilla puolilla muutetut asetukset, pidetty kuten täällä: {n}."
+ "merge.views_taken": "Tuotavat näkymäasetukset ja tyhjät pinta-alakaaviot: {n}.",
+ "merge.settings_left": "Molemmilla puolilla muutetut asetukset, pidetty kuten täällä: {n}.",
+ "merge.more_taken": "Lisäksi tuodaan: {list}.",
+ "merge.left_out": "Ei tuotu, yhä vain toisessa tiedostossa: {list}."
 }

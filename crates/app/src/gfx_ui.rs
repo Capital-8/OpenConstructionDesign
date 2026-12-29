@@ -500,7 +500,8 @@ pub fn warm_up(a: &mut EditorApp, ctx: &egui::Context) {
         w.frames -= 1;
         ctx.request_repaint();
     }
-    if !waiting {
+    // a plan does not wait for the 3D programs, so nothing is said over it
+    if !waiting || !a.view3d {
         w.card = false;
     } else if !crate::web_files::saving() {
         if !w.card {

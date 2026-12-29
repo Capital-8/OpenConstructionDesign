@@ -21,5 +21,6 @@
  "schv.show_tip": "Select the elements of the selected rows and zoom to them; a double click on a row does the same",
  "schv.show_none": "Select rows that have elements first",
  "schv.shown": "Schedule: {name}",
- "schv.shown_tip": "This tab shows a saved schedule"
+ "schv.shown_tip": "This tab shows a saved schedule",
+ "schv.unreadable": "{name} (cannot be read, kept unchanged)"
 }

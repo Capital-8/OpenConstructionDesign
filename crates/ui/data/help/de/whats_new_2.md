@@ -12,7 +12,7 @@ Version 2.0 bringt ein ganzes Projekt aus einer Beschreibung, eine KI, die jeden
 4. Jeder Befehl des Editors ist für die KI erreichbar, über dieselben Befehle wie die Werkzeuge: Gruppen, Phasen und Phasenfilter, Beschriftungen und Nummerierung, Suchen und Ersetzen, Gauben, Hinweistexte mit Führungslinie, Maßketten, Flächenbegrenzungen, gespeicherte 3D-Ansichten, gesperrte Werte und eigene Schriftfelder. Wählen Sie neben dem Eingabefeld, wie oft die KI zuerst fragt: Einfach machen, Ausgewogen oder Frag mich.
 5. ERP-Verbindung 2.0: Im ERP ausgewählte Elemente werden im Modell eingerahmt, die Statuszeile nennt, wie viele gefunden wurden; eine Revision mit drei Klicks über [[cmd:erp.panel]] veröffentlichen und sehen, ob das ERP die letzte angenommen oder abgelehnt hat, mit Kommentar; siehe [[topic:erp_link]].
 6. Editor: den Endgriff einer Bemaßung auf einen neuen Punkt ziehen; Schnitte und Ansichten erhalten einen Zuschneiderahmen und eine hintere Schnitttiefe; Wände, deren Oberkante die nächste Ebene erreicht, folgen dieser Ebene, wenn sie verschoben wird; die Leiste des Wandwerkzeugs setzt Bezugslinie, Versatz und Kette; Raumstempel zeigen ihre Nummer immer vollständig.
-7. Dokumente: Flächenpläne nach DIN 277 mit Kategorien, Summen je Geschoss, Farbfüllung und einer Tabelle für Pläne; ein eigenes Schriftfeld auf Plänen, in PDF und DXF.
+7. Dokumente: Flächenpläne nach DIN 277 mit Kategorien, Summen je Geschoss, Farbfüllung und einer Tabelle für Pläne; ein eigenes Schriftfeld auf Plänen und in PDF.
 8. IFC: Projektparameter mit einer Eigenschaftssatz-Gruppe werden in diesen Satz geschrieben und beim Import zurückgelesen; CSV- und XLSX-Exporte enthalten die IFC-GlobalId jedes Elements.
 
 ## keys

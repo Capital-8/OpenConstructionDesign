@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "חזית דרומית",
  "level_ask.sec.compass.east": "חזית מזרחית",
  "level_ask.sec.compass.west": "חזית מערבית",
- "level_ask.grip.no_dim": "אין מידה עבור “{s}”"
+ "level_ask.grip.no_dim": "אין מידה עבור “{s}”",
+ "level_ask.level.groups": "קבוצות שיפורקו כי מפלס היעד בגובה אחר: {names}. האלמנטים שלהן נשארים."
 }

@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "शाफ़्ट छिद्र",
  "cmd.arch.stair": "सीढ़ी",
  "cmd.arch.wall": "दीवार",
- "cmd.arch.wall_room": "कक्ष रूपरेखा से दीवार",
+ "cmd.arch.wall_room": "दीवारों का आयत",
  "cmd.arch.window": "खिड़की",
  "cmd.arch.zone": "ज़ोन",
  "cmd.data.check": "नियमों से जाँचें",

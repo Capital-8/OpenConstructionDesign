@@ -66,6 +66,7 @@
  "wall_type.wt.bad_surface": "表面熱抵抗は 0 以上の数値にしてください",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U値",
  "wall_type.lib.title": "壁タイプライブラリ",
  "wall_type.lib.import": "プロジェクトからコピー…",
  "wall_type.lib.purge": "未使用を削除…",

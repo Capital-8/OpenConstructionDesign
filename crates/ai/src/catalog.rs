@@ -281,15 +281,17 @@ fn export_schedule() -> Schema {
         ("cat", desc("Category such as wall, door or room", str_())),
         ("title", opt(desc("Sheet title", str_max(80)))),
         ("path", opt(desc("Relative .xlsx file name in the project folder, e.g. out/walls.xlsx; the person confirms on the card", str_max(200)))),
-        ("filter", opt(desc("Element filter; not with group_by, sort, filters or subtotals", str_()))),
+        ("filter", opt(desc("Element filter; not with group_by, classification, sort, filters, highlight, links or subtotals", str_()))),
         ("columns", opt(desc("Column keys or titles; none: all", arr_max(str_(), 24)))),
         ("group", opt(desc("One group column; for more levels use group_by", str_()))),
         ("group_by", opt(desc("Up to three group levels, outermost first", arr_max(str_(), 3)))),
         ("classification", opt(desc("Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
+        ("highlight", opt(desc("Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row", str_max(1000)))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
         ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
+        ("links", opt(desc("Rows of linked models too, with a column that names the model; not with levels", bool_()))),
     ])
 }
 
@@ -531,6 +533,7 @@ fn create_schedule() -> Schema {
         ("classification", opt(desc("Classification system to group by, outermost, with subtotals: DIN276, Uniclass...; empty: the first one", str_()))),
         ("sort", opt(desc("Sort by column col, desc for descending", obj(vec![("col", str_()), ("desc", opt(bool_()))])))),
         ("filters", opt(desc("Column to the text typed in that column's filter row: wood, >=2, !x", map()))),
+        ("highlight", opt(desc("Cell colours, numbers in the unit of the column header: area: <10 -> red; mark: empty -> yellow row", str_max(1000)))),
         ("subtotals", opt(desc("Subtotal rows per group", bool_()))),
         ("levels", opt(desc(SCHEDULE_LEVELS, arr_max(str_(), 200)))),
     ])
@@ -1903,7 +1906,7 @@ pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
 const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.";
-const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height).";
+const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.";
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: another type of its kind for one element (type: name or id from elem_describe; a family name, loaded or from the library, swaps a component or door to that family in place), or new_type_name: a copy of its type for this element only. Kinds without types refuse.";
 
@@ -1914,7 +1917,7 @@ fn edit_type() -> Schema {
     let layer = obj(vec![
         ("material", desc("Material name (list_materials)", str_max(128))),
         ("thickness_mm", desc("Millimetres, 0.1 to 5000", num())),
-        ("function", opt(desc("Wall layers only; omitted: guessed from the material", enum_(LAYER_FUNCTIONS)))),
+        ("function", opt(desc("Omitted: guessed from the material", enum_(LAYER_FUNCTIONS)))),
         ("wrap", opt(desc("Wall layers only: the layer wraps at inserts and ends", bool_()))),
     ]);
     let param = obj(vec![
@@ -1954,7 +1957,11 @@ fn elem_ref() -> Schema {
 }
 
 fn elem_describe() -> Schema {
-    obj(vec![("ref", elem_ref())])
+    obj(vec![
+        ("ref", desc("Element reference such as wall:12, door:5 or comp:n3 (new in the plan); project:0 for the lists of the whole project (text styles and others)", str_max(80))),
+        ("name", opt(desc("One parameter, its form and value uncut; a list comes as rows", str_max(120)))),
+        ("offset", opt(desc("With name: first row of a long list, 0-based; total says how many there are", int_range(0, 1_000_000)))),
+    ])
 }
 
 fn elem_set() -> Schema {
@@ -3450,12 +3457,12 @@ static CATALOG: &[ToolSpec] = &[
     read(RENDER_SHEET, "Offscreen image of one drawing sheet as it prints. Look at every sheet of a set and fix what is cut, overlapping, empty or unreadable.", render_sheet),
     read("check_drawings", "Check the drawing sheets against the model: rooms and openings without tags or dimensions, marks used twice, schedule rows the model does not have or that are missing, references to missing sheets, empty or overlapping views, empty title block fields. Each finding names the tool that fixes it. Not proof of code compliance.", check_drawings),
     read("get_element", "All fields and parameters of one element.", get_element),
-    read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe),
+    read(ELEM_DESCRIBE, ELEM_DESCRIBE_HELP, elem_describe).at_version(2),
     read("get_card", "One line about one element, at most 400 characters: type, size with units, level, host, room, changes by the AI.", get_element),
     read("model_summary", "The model in a size you choose: levels, categories with counts, rooms, types, bounds. Says what it cut. Same model, same text.", model_summary),
     read("quantities", "Area and volume totals of a target, grouped; group_by cost is the cost estimate, naming materials without a rate.", quantities).at_version(4),
     read("schedule", "Tabular schedule of a category.", schedule).at_version(2),
-    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(3),
+    read("export_schedule", "Offer a schedule for saving as XLSX: the person confirms the card and, without `path`, picks the file. `path` is a relative .xlsx name in the project folder. Layout as in create_schedule.", export_schedule).as_kind(Kind::Export).at_version(4),
     read("export_dwg", "Offer the drawing sheets for saving as one DWG file (version 2000), a layout per sheet: the person confirms the card and, without `path`, picks the file. `path` is a relative .dwg name in the project folder. Nothing is written here.", export_dwg).as_kind(Kind::Export),
     read("family_export", "Offer a family as a 3D file: glTF 2.0 (.glb) or STEP AP242 (.step), one node or part per body, one type. The person confirms the card and, without `path`, picks the file. `path` is a relative name in the project folder. Nothing is written here.", family_export).as_kind(Kind::Export),
     read("run_checks", "Run deterministic model checks and company rules. Returns findings with references, and which rules ran. Each finding carries cite (rule id, message, table#id elements), title and clause when the project rule has them; summary states what was checked. For does-this-comply or check-against-the-norms questions call this and cite the rule and the elements; never claim compliance without a check. Passing means only that those rules found nothing: it is not proof of code compliance.", run_checks).at_version(4),
@@ -3548,7 +3555,7 @@ static CATALOG: &[ToolSpec] = &[
     read("pointcloud_place", "Move, rotate or recolor one point cloud. The model is not changed.", pointcloud_place).as_kind(Kind::View),
     read("pointcloud_toggle", "Show or hide one point cloud, or every cloud when none is named. The model is not changed.", pointcloud_toggle).as_kind(Kind::View),
     read("pointcloud_deviation", "How far the visible scan is from model elements (the target, else every element): points measured, share within tolerance, mean, median, p95, max in mm; colors the cloud by distance in 3D unless color is false. The model is not changed.", pointcloud_deviation).as_kind(Kind::View),
-    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule).at_version(2),
+    read("create_schedule", "Lay a schedule out for the person: columns, up to three group levels, sorting, column filters. It opens from the chat card as a real schedule the person can edit and save to XLSX. Returns row count, groups and totals; the model is not changed.", create_schedule).at_version(3),
     read("find_missing", "Elements of a category with no value of a parameter: N of M, ids, and a frozen set id. Fill them with update_elements on {\"set\": id}; the person verifies the values.", find_missing),
     propose("create_grids", "Plan: create grid lines from a count, spacing, angle, origin and labelling (numbers one way, letters the other); a second family may lean for a skewed grid. One item for the whole set.", create_grids).plan_item(),
     propose(
@@ -4276,7 +4283,7 @@ mod tests {
             k.sort();
             k
         };
-        assert_eq!(props(ELEM_DESCRIBE), ["ref"]);
+        assert_eq!(props(ELEM_DESCRIBE), ["name", "offset", "ref"]);
         assert_eq!(props(ELEM_SET), ["driven", "name", "new_type_name", "ref", "scope", "title", "value", "why"]);
         assert_eq!(props(ELEM_SET_TYPE), ["new_type_name", "ref", "title", "type", "why"]);
     }

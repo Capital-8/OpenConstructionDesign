@@ -60,5 +60,19 @@
  "project.repair.also": "Spolu s nimi odstraněno: {list}.",
  "project.repair.checking": "Hledání poškozených čísel…",
  "project.repair.unchecked": "Čísla uvnitř polí JSON a textových polí ani prázdná nepovinná pole se nekontrolují.",
- "project.outside_kept": "Jiný program změnil soubor projektu. Tato verze je uchována jako {name}."
+ "project.outside_kept": "Jiný program změnil soubor projektu. Tato verze je uchována jako {name}.",
+ "project.locked_other.body": "Soubor „{name}“ je otevřený na počítači „{host}“. Můžete ho otevřít jen pro čtení a uložit změny pod jiným názvem.",
+ "project.locked_other.save": "Soubor „{name}“ je otevřený na počítači „{host}“, takže do něj nelze zapisovat. Zavřete ho tam nebo zvolte jiný název.",
+ "project.locked_other.hint": "Pokud byl ten počítač vypnut nebo tam program neočekávaně skončil, můžete soubor převzít.",
+ "project.btn.take_over": "Převzít",
+ "project.take_over.title": "Převzít soubor?",
+ "project.take_over.body": "Pracuje někdo se souborem „{name}“ na počítači „{host}“? Nejdřív se tam zeptejte: po převzetí mohou změny provedené tam a vaše skončit v oddělených verzích.",
+ "project.take_over.failed": "Soubor „{name}“ se nepodařilo převzít: stále se používá nebo do jeho složky nelze zapisovat. Nic se nezměnilo.",
+ "project.kept_many": "Uchované verze tohoto projektu: {n}, {size}. Zůstanou, dokud je neodeberete.",
+ "project.kept_review.body": "Tyto verze zapsal někdo jiný a byly odloženy před uložením. Žádná se neodebere, pokud ji tady nevyberete.",
+ "project.kept_review.remove": "Odebrat vybrané",
+ "project.kept_review.sure": "Trvale odebrat vybrané verze? Vybráno: {n}. Stiskněte tlačítko znovu.",
+ "project.kept_review.empty": "Nejsou žádné uchované verze.",
+ "project.kept_review.done": "Odebrané uchované verze: {n}. Zůstaly, protože se používají nebo se změnily: {left}.",
+ "project.values_withdrawn": "Program už nedodává hodnotu pro: {fields}. Zadejte prosím své hodnoty v okně Návrhové hodnoty."
 }

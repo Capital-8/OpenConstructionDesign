@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "冷房負荷",
  "room_loads.param.heating_per_area": "面積当たり暖房負荷",
  "room_loads.param.outdoor_air": "外気量",
- "room_loads.param.group": "負荷"
+ "room_loads.param.group": "負荷",
+ "room_loads.assumed": "次の値が不明です: {fields}。プログラム独自の仮定を使用したため、確認してください。値は「設計値」で入力できます。"
 }

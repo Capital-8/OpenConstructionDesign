@@ -1,4 +1,19 @@
 AddType application/wasm .wasm
+# A file asked by the version that is served (written in by `site`) is kept for a year; an older
+# tab asks for an older one and gets today's file, which is not kept. Page and manifest are always asked.
+<IfModule mod_rewrite.c>
+RewriteEngine On
+RewriteCond %{QUERY_STRING} ^v=__VERSION__$
+RewriteCond %{REQUEST_URI} !/manifest\.json$
+RewriteRule ^(editor|samples)/ - [E=DDC_VER:1]
+</IfModule>
+<IfModule mod_headers.c>
+Header set Cache-Control "public, max-age=31536000, immutable" env=DDC_VER
+Header set Cache-Control "public, max-age=31536000, immutable" env=REDIRECT_DDC_VER
+<Files "manifest.json">
+Header set Cache-Control "no-cache"
+</Files>
+</IfModule>
 # the packed copies made for the release (brotli 11, gzip 9) are a third smaller than packing on the fly
 <IfModule mod_setenvif.c>
 # a packed copy must not be packed again on its way out

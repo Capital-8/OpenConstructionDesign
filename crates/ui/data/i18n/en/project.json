@@ -38,6 +38,7 @@
  "project.save_failed.body": "The file could not be written: {detail}. The previous file is unchanged and your edits are still here. Free up disk space or choose another folder.",
  "project.upgraded": "Project upgraded to the current format. Previous version of the file: {backup}",
  "project.upgraded_ro": "Project upgraded to the current format in the working copy. The file was not changed.",
+ "project.values_withdrawn": "No value is shipped any more for: {fields}. Please enter yours in Design values.",
  "project.read_only_toast": "Opened read-only: Save will ask for a new name",
  "project.filter": "DDC project",
  "project.menu.recent": "Recent projects",
@@ -60,5 +61,18 @@
  "project.repair.also": "Removed together with them: {list}.",
  "project.repair.checking": "Looking for damaged numbers…",
  "project.repair.unchecked": "Numbers inside JSON or text fields and empty optional fields are not checked.",
- "project.outside_kept": "Another program changed the project file. That version is kept as {name}."
+ "project.outside_kept": "Another program changed the project file. That version is kept as {name}.",
+ "project.locked_other.body": "“{name}” is open on the computer “{host}”. You can open it read-only and save your changes under another name.",
+ "project.locked_other.save": "“{name}” is open on the computer “{host}”, so it can't be written. Close it there or choose another name.",
+ "project.locked_other.hint": "If that computer was switched off or the program there stopped unexpectedly, you can take the file over.",
+ "project.btn.take_over": "Take over",
+ "project.take_over.title": "Take over the file?",
+ "project.take_over.body": "Is “{name}” still being worked on at the computer “{host}”? Ask there first: after a takeover, changes made there and yours may end up in separate versions.",
+ "project.take_over.failed": "“{name}” could not be taken over: it is still in use, or its folder can't be written. Nothing was changed.",
+ "project.kept_many": "Kept versions of this project: {n}, {size}. They stay until you remove them.",
+ "project.kept_review.body": "These versions were written by someone else and set aside before a save. None is removed unless you choose it here.",
+ "project.kept_review.remove": "Remove selected",
+ "project.kept_review.sure": "Remove the selected versions permanently? Selected: {n}. Press the button again.",
+ "project.kept_review.empty": "There are no kept versions.",
+ "project.kept_review.done": "Kept versions removed: {n}. Still there because in use or changed: {left}."
 }

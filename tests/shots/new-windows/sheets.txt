@@ -1,0 +1,20 @@
+size 1366x768
+window-demo dwg
+quiet
+frames 20
+shot dwg.png
+reset
+window-demo dwg-ask
+quiet
+frames 20
+shot dwg-ask.png
+reset
+window-demo numbers
+quiet
+frames 20
+shot numbers.png
+reset
+run view.sheets_for_levels
+quiet
+frames 20
+shot levels.png

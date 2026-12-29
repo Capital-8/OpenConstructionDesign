@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Φορτίο ψύξης",
  "room_loads.param.heating_per_area": "Φορτίο θέρμανσης ανά επιφάνεια",
  "room_loads.param.outdoor_air": "Εξωτερικός αέρας",
- "room_loads.param.group": "Φορτία"
+ "room_loads.param.group": "Φορτία",
+ "room_loads.assumed": "Δεν υπάρχει γνωστή τιμή για: {fields}. Χρησιμοποιήθηκε παραδοχή του προγράμματος, ελέγξτε την· εισαγάγετε τις δικές σας στο «Τιμές σχεδιασμού»."
 }

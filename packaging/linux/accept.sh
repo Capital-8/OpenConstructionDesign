@@ -1,4 +1,6 @@
 #!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Acceptance of a packaged Linux build: unpacks the .tar.gz and drives the programs in it, no window.
 # Needs a Vulkan driver (mesa-vulkan-drivers is enough). usage: accept.sh <package.tar.gz>
 set -eu

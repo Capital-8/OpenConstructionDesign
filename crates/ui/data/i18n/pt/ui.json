@@ -50,7 +50,7 @@
  "ribbon.small": "Botões pequenos",
  "ribbon.overflow": "Mais",
  "ribbon.more_tip": "Comandos de versões futuras",
- "cmd.arch.wall_room.short": "Pelo contorno",
+ "cmd.arch.wall_room.short": "Retângulo",
  "cmd.str.wall.short": "Parede estrutural",
  "cmd.mgr.import_cad.short": "Importar…",
  "rgroup.walls": "Paredes e aberturas",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Corte: escolha o fim da linha, a vista olha para a sua esquerda · Espaço inverte a vista · Esc descarta o ponto",
  "palette.did_you_mean": "Quis dizer…",
- "warn.roof_later": "As paredes que atravessam um telhado são verificadas na verificação do modelo"
+ "warn.roof_later": "As paredes que atravessam um telhado são verificadas na verificação do modelo",
+ "warn.toast": "⚠ {n}: {text}"
 }

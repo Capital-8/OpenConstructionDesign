@@ -299,6 +299,7 @@ mod regen;
 pub use regen::Warm;
 mod layer_core;
 mod level_follow;
+mod level_into;
 mod level_services;
 pub use level_follow::Elevations;
 mod lining;
@@ -753,7 +754,7 @@ pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSe
 pub use num_text::{parse_invariant, parse_stored};
 pub use class_table::{adopt_classes, class_categories, ifc_of, ClassTable, IFC_CLASSES};
 pub use params::{
-    new_guid, parse_shared, parse_value, set_name as param_set_name, shared_text, FormulaFault, PVal, ParamDef, ParamExt, ParamLoss, ParamSet,
+    free_id as free_param_id, new_guid, parse_shared, parse_value, set_name as param_set_name, shared_text, FormulaFault, PVal, ParamDef, ParamExt, ParamLoss, ParamSet,
     ParamSpec, ParamType, CATEGORIES as PARAM_CATEGORIES, DEFAULT_SET as PARAM_SET, SHARED_HEADER, TYPE_OF as PARAM_TYPE_OF,
 };
 pub use journal_walk::{JournalWalk, WalkStep};
@@ -766,7 +767,8 @@ pub use phases::{
 pub use repair::{affected_elements, save_repaired_copy, Affected, Repair};
 pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
-    save_project_file, LockError, OpenedCopy, ProjectError, ProjectLock, PROJECT_EXT, RENAME_WAIT,
+    save_project_file, save_project_file_guarded, LockError, LockHolder, OpenedCopy, ProjectError,
+    ProjectLock, RenameGuard, PROJECT_EXT, RENAME_WAIT,
 };
 pub use project_info::{read_info as read_project_info, write_in_batch as write_project_info_in_batch, ProjectInfo, LENGTH_UNITS};
 pub use project_logo::{png_size, MAX_LOGO_BYTES};

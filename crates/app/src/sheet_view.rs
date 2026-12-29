@@ -2653,8 +2653,11 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 }
                 let layers = msg(ru, "dwg_layers.open", &[]);
                 if ddc_ui::widgets::Button::quiet(&layers).small().show(ui, &th).clicked() {
-                    let w = LayersWin::new(ed, ru);
-                    with(|st| st.layers = Some(w));
+                    // an open window keeps its edits
+                    if with(|st| st.layers.is_none()) {
+                        let w = LayersWin::new(ed, ru);
+                        with(|st| st.layers = Some(w));
+                    }
                 }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);

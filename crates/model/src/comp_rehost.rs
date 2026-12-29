@@ -277,6 +277,7 @@ impl Model {
     /// Puts opening `id` with its door or window into `wall`. One undo step.
     pub fn rehost_opening(&mut self, id: i64, wall: i64, to: Option<(f64, f64)>) -> Result<(), Error> {
         let (o, swing) = moved_opening(self, id, wall, to)?;
+        let turned = swing.hinge != self.opening_swing(id)?.hinge;
         self.op("wall_opening_update", |db| {
             let inv = Inv::default().restore(db, "opening", "id", id)?;
             let left = crate::roof_auto::opening_leaves(db, id)?;
@@ -284,6 +285,9 @@ impl Model {
                 "UPDATE opening SET wall=?2, along=?3, width=?4, sill=?5, height=?6 WHERE id=?1",
                 params![id, wall, o.along, o.width, o.sill, o.height],
             )?;
+            if turned {
+                crate::opening_reveal::mirror_laps(db, "id=?1", id)?;
+            }
             crate::modify::openings_clear(db, &[Target::Opening(id)], &[])?;
             let inv = crate::opening_comp::sync_fill(db, id, &o)?.then(inv);
             let inv = crate::opening_comp::write_swing(db, id, swing)?.1.then(inv);

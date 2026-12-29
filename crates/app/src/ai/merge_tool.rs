@@ -91,9 +91,19 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
         o.put("matched_by", &json!("global_id"));
         o.put("note", &json!("No common history: elements are matched by GlobalId and deletions are not detected."));
     }
-    for (key, n) in [("settings", plan.settings), ("settings_kept_here", plan.settings_left)] {
+    for (key, n) in [
+        ("settings", plan.settings),
+        ("view_settings", plan.views),
+        ("settings_kept_here", plan.settings_left),
+    ] {
         if n > 0 {
             o.put(key, &json!(n));
+        }
+    }
+    for (key, list) in [("also_taken_over", &plan.more), ("left_in_the_other_file", &plan.left_out)] {
+        if !list.is_empty() {
+            let kinds: serde_json::Map<String, J> = list.iter().map(|(k, n)| (k.to_string(), json!(n))).collect();
+            o.put(key, &J::Object(kinds));
         }
     }
     if plan.gaps_left > 0 {

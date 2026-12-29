@@ -86,5 +86,8 @@
  "diff.report_saved": "Usporedba spremljena: {file}",
  "diff.report_working": "Zapisivanje {file}…",
  "merge.settings_taken": "Iskazi i klase IFC za preuzimanje: {n}.",
- "merge.settings_left": "Postavke promijenjene na obje strane, zadržane kao ovdje: {n}."
+ "merge.views_taken": "Postavke pogleda i prazne sheme površina za preuzimanje: {n}.",
+ "merge.settings_left": "Postavke promijenjene na obje strane, zadržane kao ovdje: {n}.",
+ "merge.more_taken": "Također se preuzima: {list}.",
+ "merge.left_out": "Nije preuzeto, i dalje samo u drugoj datoteci: {list}."
 }

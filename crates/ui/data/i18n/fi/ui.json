@@ -50,7 +50,7 @@
  "ribbon.small": "Pienet painikkeet",
  "ribbon.overflow": "Lisää",
  "ribbon.more_tip": "Myöhempien versioiden komennot",
- "cmd.arch.wall_room.short": "Rajauksen mukaan",
+ "cmd.arch.wall_room.short": "Suorakulmio",
  "cmd.str.wall.short": "Kantava seinä",
  "cmd.mgr.import_cad.short": "Tuo…",
  "rgroup.walls": "Seinät ja aukot",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Leikkaus: valitse viivan loppu, näkymä katsoo sen vasemmalle puolelle · Välilyönti käännä näkymä · Esc hylkää piste",
  "palette.did_you_mean": "Tarkoititko…",
- "warn.roof_later": "Katon läpi ulottuvat seinät tarkistetaan mallin tarkistuksessa"
+ "warn.roof_later": "Katon läpi ulottuvat seinät tarkistetaan mallin tarkistuksessa",
+ "warn.toast": "⚠ {n}: {text}"
 }

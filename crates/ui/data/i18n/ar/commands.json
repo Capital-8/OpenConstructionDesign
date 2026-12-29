@@ -35,7 +35,7 @@
  "cmd.arch.shaft": "فتحة بئر",
  "cmd.arch.stair": "درج",
  "cmd.arch.wall": "جدار",
- "cmd.arch.wall_room": "جدار حسب مخطط الغرفة",
+ "cmd.arch.wall_room": "مستطيل جدران",
  "cmd.arch.window": "نافذة",
  "cmd.arch.zone": "منطقة",
  "cmd.data.check": "التحقق وفق القواعد",

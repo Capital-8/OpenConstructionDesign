@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
 use crate::ru_fixtures::ru;
-use ddc_model::{LayerSpec, Model, OpeningSpec, PlanViewSpec, RoomSpec, Swing, ViewPrim, WallSpec};
+use ddc_model::{LayerSpec, LineClass, Model, OpeningSpec, PlanViewSpec, RoomSpec, Swing, ViewPrim, WallSpec};
 
 /// A 6×4 m room by outer faces (200 wall inward), door 900, window 1500 — as in model::views.
 fn plan() -> PlanView {
@@ -192,24 +192,25 @@ fn sheet_scale_and_frame_geometry() {
         .collect();
     assert_eq!(frame[1][0], [20.0, 5.0]);
     assert_eq!(frame[1][2], [415.0, 292.0]);
-    let cuts: Vec<(f64, f64)> = s
+    let cuts: Vec<(usize, f64, f64)> = s
         .marks
         .iter()
         .filter_map(|(_, m)| match m {
             Mark::Line {
-                pts, layer, weight, ..
+                pts, layer, weight, closed, ..
             } if *layer == CUT => {
-                let xs = pts.iter().map(|p| p[0]);
-                let (lo, hi) = xs.fold((f64::MAX, f64::MIN), |a, x| (a.0.min(x), a.1.max(x)));
-                Some((r6(hi - lo), *weight))
+                let back = closed.then(|| [pts[pts.len() - 1], pts[0]]);
+                let all = pts.windows(2).chain(back.iter().map(|b| &b[..]));
+                Some((pts.len(), all.map(|w| (w[1][0] - w[0][0]).hypot(w[1][1] - w[0][1])).sum(), *weight))
             }
             _ => None,
         })
         .collect();
-    assert_eq!(cuts.len(), v.count(|p| matches!(p, ViewPrim::Cut { .. })));
-    assert!(cuts.iter().all(|c| c.1 == 0.8));
-    let total: f64 = cuts.iter().map(|c| c.0).sum();
-    assert!(total > 120.0, "{total}");
+    assert!(cuts.iter().all(|c| c.2 == 0.8), "{cuts:?}");
+    // both faces of the walls less the openings, and the four jambs: walls of one material meet
+    // without a line across the corner. 20 + 18.4 - 2 x 2.4 + 4 x 0.2 m at 1:50
+    let total: f64 = cuts.iter().map(|c| c.1).sum();
+    assert!((total - 688.0).abs() < 1e-6, "{total}: {cuts:?}");
     // ISO 1:100 is thinner and has a different title block.
     let iso = compose(&SheetSpec {
         paper: "A3".into(),
@@ -1100,4 +1101,91 @@ fn an_unreadable_layer_table_does_not_stop_the_dwg() {
     // the way out the note names
     save_dwg_layers(&mut m, &LayerTable::default()).unwrap();
     assert_eq!(dwg_layers(&m), Ok(None));
+}
+
+/// An inner size whose line stands off the wall is led back to the points it measures.
+#[test]
+fn an_inner_size_off_its_wall_has_lines_to_what_it_measures() {
+    let (mut v, _) = plan_model();
+    v.prims.retain(|p| !matches!(p, ViewPrim::Dim { .. } | ViewPrim::Tag { .. } | ViewPrim::RoomTag { .. }));
+    v.prims.push(ViewPrim::Dim { side: ddc_model::Side::North, chain: ddc_model::INNER_CHAIN, a: (2.0, 0.2), b: (4.0, 0.2), value: 2.0 });
+    let s = a3_gost(&v);
+    let open: Vec<&Vec<[f64; 2]>> = s
+        .marks
+        .iter()
+        .filter_map(|(_, m)| match m {
+            Mark::Line { pts, closed: false, layer: DIMS, .. } if (pts[0][0] - pts[1][0]).abs() < 1e-6 => Some(pts),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(open.len(), 2, "{open:?}");
+    assert!(((open[0][0][0] - open[1][0][0]).abs() - 40.0).abs() < 1e-6, "{open:?}");
+}
+
+/// The frame around an enlarged part stops at a room number it runs through.
+#[test]
+fn the_frame_of_a_callout_stops_at_a_text() {
+    let v = plan();
+    let mut s = a3_gost(&v);
+    let (p, h) = s
+        .marks
+        .iter()
+        .find_map(|(_, m)| match m {
+            Mark::Text { pos, h, s, layer: TAGS, .. } if s == "101" => Some((*pos, *h)),
+            _ => None,
+        })
+        .unwrap();
+    let (sc, mc, k) = s.transforms[0];
+    let y = mc[1] + (p[1] + h * 0.4 - sc[1]) * k;
+    let view = ddc_model::ViewRef::Plan { level: 1, cut: 1.2 };
+    let on = ddc_model::ViewportDef { sheet: 1, view, scale: 50.0, center: (0.0, 0.0), crop: None, title: String::new() };
+    let part = Callout { view, crop: [0.5, y, 5.5, 3.5], detail: "1".into(), sheet: 2, viewport: 7, sheet_number: "A-2".into() };
+    let from = s.marks.len();
+    dset_callout::draw(&mut s, 0, 1, &on, &[1], &[part], [0.0, 0.0, 420.0, 297.0]);
+    let at = p[1] + h * 0.4;
+    let over = s.marks[from..].iter().any(|(_, m)| match m {
+        Mark::Line { pts, closed: false, .. } => pts.windows(2).any(|w| (w[0][1] - at).abs() < 1e-6 && (w[1][1] - at).abs() < 1e-6 && w[0][0].min(w[1][0]) < p[0] + 3.0 && w[0][0].max(w[1][0]) > p[0] + 0.5),
+        _ => false,
+    });
+    assert!(!over && s.marks.len() > from + 10);
+}
+
+/// A partition of 100 mm cut by a plan and by a section, with an edge seen behind it: on the sheet
+/// and in its PDF the wall is drawn at the full cut weight, the edge lighter.
+#[test]
+fn a_thin_wall_is_cut_heavier_than_an_edge_at_every_scale() {
+    let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 0.1), (0.0, 0.1)];
+    let plan = ViewPrim::Cut { wall: 1, layer: 0, material: "Gypsum".into(), ring: ring.clone() };
+    let section = ViewPrim::SectionCut { table: "wall", element: 1, material: "Gypsum".into(), rings: ring, holes: vec![] };
+    let seen = ViewPrim::Edge { table: "slab", element: 2, class: LineClass::Projection, a: (0.0, 2.0), b: (6.0, 2.0) };
+    for prim in [plan, section] {
+        let mut v = self::plan();
+        v.prims = vec![prim, seen.clone()];
+        for scale in [50.0, 100.0, 200.0] {
+            let s = compose(&SheetSpec {
+                paper: "A3".into(),
+                landscape: true,
+                standard: "iso".into(),
+                pens: None,
+                fields: Default::default(),
+                viewports: vec![Viewport { view: &v, scale, rect: None, title: String::new() }],
+                units: LengthUnits::Metric,
+                area_unit: None,
+                logo: None,
+                words: None,
+            })
+            .unwrap();
+            let on = |want: usize| -> Vec<f64> {
+                let lines = s.marks.iter().filter_map(|(_, m)| if let Mark::Line { weight, layer, .. } = m { (*layer == want).then_some(*weight) } else { None });
+                lines.collect()
+            };
+            let wt = weights("iso", scale).unwrap();
+            let (cut, edge) = (on(CUT), on(PROJ));
+            assert!(!cut.is_empty() && cut.iter().all(|w| *w == wt.cut), "1:{scale}: {cut:?}");
+            assert!(!edge.is_empty() && edge.iter().all(|w| *w < wt.cut), "1:{scale}: {edge:?}");
+            let pdf = crate::pdf::import::PdfFile::parse(&s.to_pdf().unwrap()).unwrap();
+            let shapes = pdf.page(0).unwrap().shapes;
+            assert!(shapes.iter().any(|x| x.stroke && (x.width_mm - wt.cut).abs() < 1e-3), "1:{scale}: PDF without the cut weight");
+        }
+    }
 }

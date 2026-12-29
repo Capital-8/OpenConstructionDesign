@@ -86,5 +86,8 @@
  "diff.report_saved": "Харьцуулалт хадгалагдлаа: {file}",
  "diff.report_working": "{file} бичиж байна…",
  "merge.settings_taken": "Авах хүснэгт ба IFC анги: {n}.",
- "merge.settings_left": "Хоёр талд өөрчлөгдсөн, энд байгаагаар үлдээсэн тохиргоо: {n}."
+ "merge.views_taken": "Авах харагдацын тохиргоо ба хоосон талбайн схем: {n}.",
+ "merge.settings_left": "Хоёр талд өөрчлөгдсөн, энд байгаагаар үлдээсэн тохиргоо: {n}.",
+ "merge.more_taken": "Мөн авах: {list}.",
+ "merge.left_out": "Аваагүй, зөвхөн нөгөө файлд үлдсэн: {list}."
 }

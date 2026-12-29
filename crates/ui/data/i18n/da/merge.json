@@ -86,5 +86,8 @@
  "diff.report_saved": "Sammenligning gemt: {file}",
  "diff.report_working": "Skriver {file}…",
  "merge.settings_taken": "Skemaer og IFC-klasser, der overtages: {n}.",
- "merge.settings_left": "Indstillinger ændret på begge sider, beholdt som her: {n}."
+ "merge.views_taken": "Visningsindstillinger og tomme arealskemaer, der overtages: {n}.",
+ "merge.settings_left": "Indstillinger ændret på begge sider, beholdt som her: {n}.",
+ "merge.more_taken": "Overtages også: {list}.",
+ "merge.left_out": "Ikke overtaget, findes stadig kun i den anden fil: {list}."
 }

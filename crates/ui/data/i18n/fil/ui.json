@@ -50,7 +50,7 @@
  "ribbon.small": "Maliliit na button",
  "ribbon.overflow": "Higit pa",
  "ribbon.more_tip": "Mga command ng mas bagong bersyon",
- "cmd.arch.wall_room.short": "Ayon sa outline",
+ "cmd.arch.wall_room.short": "Parihaba",
  "cmd.str.wall.short": "Structural na pader",
  "cmd.mgr.import_cad.short": "Mag-import…",
  "rgroup.walls": "Mga pader at opening",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Section: pumili ng dulo ng linya, nakatingin ang view sa kaliwa nito · Space baligtarin ang view · Esc itapon ang punto",
  "palette.did_you_mean": "Ang ibig mo bang sabihin ay…",
- "warn.roof_later": "Ang mga pader na tumatagos sa bubong ay sinusuri kasama ng pagsusuri ng modelo"
+ "warn.roof_later": "Ang mga pader na tumatagos sa bubong ay sinusuri kasama ng pagsusuri ng modelo",
+ "warn.toast": "⚠ {n}: {text}"
 }

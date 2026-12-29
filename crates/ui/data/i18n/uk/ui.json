@@ -52,7 +52,7 @@
  "ribbon.small": "Дрібні кнопки",
  "ribbon.overflow": "Ще",
  "ribbon.more_tip": "Команди наступних версій",
- "cmd.arch.wall_room.short": "За контуром",
+ "cmd.arch.wall_room.short": "Прямокутник",
  "cmd.str.wall.short": "Несуча стіна",
  "cmd.mgr.import_cad.short": "Імпорт…",
  "rgroup.walls": "Стіни та отвори",
@@ -197,5 +197,6 @@
  },
  "hint.section.next": "Розріз: вкажіть кінець лінії, вид дивиться ліворуч від неї · Пробіл перевернути вид · Esc відкинути точку",
  "palette.did_you_mean": "Можливо, ви мали на увазі…",
- "warn.roof_later": "Стіни, що проходять крізь дах, перевіряє перевірка моделі"
+ "warn.roof_later": "Стіни, що проходять крізь дах, перевіряє перевірка моделі",
+ "warn.toast": "⚠ {n}: {text}"
 }

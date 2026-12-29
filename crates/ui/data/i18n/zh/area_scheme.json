@@ -8,6 +8,8 @@
  "area_scheme.draw": "绘制区域",
  "area_scheme.overlap": "轮廓与区域“{name}”重叠",
  "area_scheme.auto": "区域 {n}",
+ "area_scheme.delete_ask": "删除“{name}”？其在所有标高的区域也会一并删除。",
+ "area_scheme.empty": "此标高还没有区域。请绘制第一个。",
  "hint.scheme_area.first": "区域轮廓的第一个点",
  "hint.scheme_area.pick": "在闭合墙体内点击以创建区域",
  "tool.scheme_area": "方案的区域"

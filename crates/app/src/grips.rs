@@ -1997,6 +1997,14 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
             commit(ed, a.grip, f);
             true
         }
+        // a value typed during the drag counts as with Enter; one that is refused ends the drag
+        Event::Release(_) if ed.grip.active.is_some() && ed.grip.typing.as_ref().is_some_and(|t| !t.1.is_empty()) => {
+            handle(ed, Event::Key(Key::Enter));
+            ed.grip.active = None;
+            ed.grip.typing = None;
+            ed.grip.snaps.clear();
+            true
+        }
         Event::Release(_) => {
             let Some(a) = ed.grip.active.take() else {
                 return false;

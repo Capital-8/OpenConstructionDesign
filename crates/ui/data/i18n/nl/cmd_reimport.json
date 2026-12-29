@@ -3,6 +3,10 @@
  "cmd.file.import_again.desc": "Bouwt een nieuw project uit het bronbestand zoals het nu is.",
  "cmd.file.open_kept": "Bewaarde import openen",
  "cmd.file.open_kept.desc": "Opent de voltooide import die is bewaard toen de melding over niet-opgeslagen wijzigingen is geannuleerd.",
+ "cmd.file.review_kept": "Bewaarde versies bekijken",
+ "cmd.file.review_kept.desc": "Toon de versies die vóór het opslaan apart zijn gezet en verwijder wat u niet meer nodig hebt.",
  "cmd.file.show_kept": "De bewaarde versie tonen",
- "cmd.file.show_kept.desc": "Toon in de map de versie die een ander programma had geschreven en die vóór het opslaan is bewaard."
+ "cmd.file.show_kept.desc": "Toon in de map de versie die een ander programma had geschreven en die vóór het opslaan is bewaard.",
+ "cmd.file.design_values": "Ontwerpwaarden openen",
+ "cmd.file.design_values.desc": "Opent het venster waarin de ontwerpwaarden van het project worden ingevoerd."
 }

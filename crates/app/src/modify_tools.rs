@@ -219,7 +219,7 @@ pub(crate) fn typed_count(text: &str, mark: crate::units::DecimalMark) -> Option
     }
 }
 
-fn bad_length_text(e: &crate::units::InputError, text: &str, mark: crate::units::DecimalMark) -> String {
+pub(crate) fn bad_length_text(e: &crate::units::InputError, text: &str, mark: crate::units::DecimalMark) -> String {
     let ru = mark == crate::units::DecimalMark::Comma;
     let why = crate::units::typed_error_text(e, text, ru);
     let why = crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", &crate::tr_lang(ru, crate::units::UnitField::Distance.key(), &[])), ("why", &why)]);
@@ -997,13 +997,13 @@ impl ModTool {
 
     pub fn click(&mut self, ed: &mut Editor, p: V2) -> Out {
         if self.selecting {
-            if let Some(c) = selection::candidates(ed, p, self.r, |_| true).first() {
-                for s in c {
-                    if let Some(i) = self.targets.iter().position(|x| x == s) {
-                        self.targets.remove(i);
-                    } else {
-                        self.targets.push(*s);
-                    }
+            // the same element a Select click takes, by the same filter
+            let note = crate::annot_text::hits(ed, p, self.r).into_iter().map(Sel::Anno).find(|s| ed.pick_filter.allows(ed, *s));
+            if let Some(s) = note.or_else(|| crate::pick_rules::target_at(ed, p)) {
+                if let Some(i) = self.targets.iter().position(|x| *x == s) {
+                    self.targets.remove(i);
+                } else {
+                    self.targets.push(s);
                 }
                 ed.selection = self.targets.clone();
             }
@@ -1014,6 +1014,22 @@ impl ModTool {
         }
         let p = self.constrained(p);
         self.cursor = p;
+        // a typed value counts with a click as with Enter; the click gives the direction
+        if !self.input.is_empty() {
+            let last = match self.op {
+                Op::Move | Op::Copy => self.pts.len() == 1,
+                Op::Rotate | Op::Scale => self.pts.len() == 2,
+                _ => false,
+            };
+            if last {
+                return self.enter(ed);
+            }
+            if self.op == Op::Array {
+                if let o @ Out::Refused(_) = self.enter(ed) {
+                    return o;
+                }
+            }
+        }
         let commits = match self.op {
             Op::Move | Op::Copy => !self.pts.is_empty(),
             Op::Offset => true,
@@ -1240,7 +1256,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -1275,7 +1291,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -1301,7 +1317,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -2596,6 +2612,11 @@ impl Lane {
             self.tag_all = None;
         }
     }
+}
+
+/// Small framed text on the canvas, for the tools beside this one.
+pub(crate) fn text_chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {
+    chip(p, at, s, t, font);
 }
 
 fn chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {

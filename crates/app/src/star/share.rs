@@ -5,10 +5,12 @@
 use std::time::Duration;
 
 use ddc_ui::notify::Level;
-use ddc_ui::widgets::Button;
+use ddc_ui::sem::space;
+use ddc_ui::widgets::{self, Button};
 
 use super::REPO_URL;
 use crate::jobs::{Job, Poll};
+use crate::off_why::Why as _;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use crate::view3d::picture;
@@ -108,6 +110,12 @@ pub fn open(app: &mut EditorApp) {
         ..Window::default()
     };
     w.paint(app);
+    app.quick.star.share = Some(Box::new(w));
+}
+
+/// The window without a picture: none is painted.
+pub(crate) fn open_empty(app: &mut EditorApp) {
+    let w = Window { text: app.sh.cat.t("share.text"), failed: Some(String::new()), ..Window::default() };
     app.quick.star.share = Some(Box::new(w));
 }
 
@@ -211,7 +219,7 @@ pub(crate) fn stamp(px: &mut [u8], w: u32, h: u32, caption: Option<&str>, credit
     let credit = credit.to_string();
     crate::video_badge::stamp_with(px, w, h, move |p, screen| {
         let size = (screen.width() / 64.0).max(15.0);
-        let (ink, plate) = (egui::Color32::WHITE, egui::Color32::from_black_alpha(165));
+        let (ink, plate) = (egui::Color32::WHITE, egui::Color32::from_black_alpha(165)); // design-lint: data
         let (margin, pad) = (size * 0.8, egui::vec2(size * 0.6, size * 0.3));
         let put = |at: egui::Rect, g: std::sync::Arc<egui::Galley>| {
             p.rect_filled(at, size * 0.4, plate);
@@ -271,9 +279,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             egui::ScrollArea::vertical().max_height((screen.height() - 170.0).max(160.0)).show(ui, |ui| {
                 if wide {
                     ui.horizontal_top(|ui| {
-                        let left = ui.available_width() - OPTIONS_W - 16.0;
+                        let left = ui.available_width() - OPTIONS_W - 16.0 - ui.spacing().item_spacing.x;
                         kit::column(ui, |ui| preview(ui, c, &w, egui::vec2(left, 420.0), &mut act));
-                        ui.add_space(16.0);
+                        ui.add_space(space::LG);
                         kit::column(ui, |ui| {
                             ui.set_width(OPTIONS_W);
                             options(ui, c, &mut w.text, &mut format, &mut ground, &mut on, &mut act);
@@ -282,7 +290,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 } else {
                     let width = ui.available_width();
                     preview(ui, c, &w, egui::vec2(width, 220.0), &mut act);
-                    ui.add_space(8.0);
+                    ui.add_space(space::SM);
                     options(ui, c, &mut w.text, &mut format, &mut ground, &mut on, &mut act);
                 }
             });
@@ -290,11 +298,12 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 ui.add(egui::Label::new(said).wrap());
             }
             let ready = w.made.is_some();
+            let why = c.t(if w.job.is_some() { "off_why.busy" } else { "share.not_ready" });
             kit::dialog_footer(ui, |ui| {
-                if kit::primary_button(ui, c.t("share.save"), ready).clicked() {
+                if kit::primary_button(ui, c.t("share.save"), ready).why_hover(why.as_str()).clicked() {
                     act = Some(Act::Save);
                 }
-                if ui.add_enabled_ui(ready, |ui| kit::secondary_button(ui, c.t("share.copy_picture"))).inner.clicked() {
+                if crate::off_why::gate_text(ui, ready, || why.clone(), |ui| kit::secondary_button(ui, c.t("share.copy_picture"))).inner.clicked() {
                     act = Some(Act::CopyPicture);
                 }
                 if kit::cancel_button(ui, c.t("share.close")).clicked() {
@@ -351,7 +360,7 @@ fn preview(ui: &mut egui::Ui, c: &ddc_ui::Catalog, w: &Window, room: egui::Vec2,
     let at = egui::Rect::from_center_size(r.center(), fit);
     if let Some(t) = &w.shown {
         let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-        ui.painter().image(t.id(), at, uv, egui::Color32::WHITE);
+        ui.painter().image(t.id(), at, uv, egui::Color32::WHITE); // design-lint: data
         let name = c.t("share.title");
         ui.interact(at, ui.id().with("share.preview"), egui::Sense::hover())
             .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, true, &name));
@@ -394,20 +403,24 @@ fn options(
     for f in Format::ALL {
         let (w, h) = f.size();
         ui.horizontal_wrapped(|ui| {
-            ui.radio_value(format, f, c.t(f.key()));
+            if widgets::radio(ui, &th, *format == f, &c.t(f.key())).clicked() {
+                *format = f;
+            }
             ui.label(egui::RichText::new(format!("{w} × {h}")).weak().small());
         });
     }
-    ui.add_space(8.0);
+    ui.add_space(space::SM);
     ui.label(egui::RichText::new(c.t("share.background")).strong());
     ui.horizontal_wrapped(|ui| {
         for g in Ground::ALL {
-            ui.radio_value(ground, g, c.t(g.key()));
+            if widgets::radio(ui, &th, *ground == g, &c.t(g.key())).clicked() {
+                *ground = g;
+            }
         }
     });
-    ui.add_space(8.0);
-    ui.checkbox(caption, c.t("share.caption_on"));
-    ui.add_space(8.0);
+    ui.add_space(space::SM);
+    widgets::checkbox(ui, &th, caption, &c.t("share.caption_on"));
+    ui.add_space(space::SM);
     let label = ui.label(egui::RichText::new(c.t("share.text_label")).strong());
     ui.add(egui::TextEdit::multiline(text).desired_rows(4).desired_width(f32::INFINITY)).labelled_by(label.id);
     if Button::secondary(&c.t("share.copy_text")).small().show(ui, &th).clicked() {

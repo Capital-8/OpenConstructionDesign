@@ -86,5 +86,8 @@
  "diff.ghosts_failed": "No se pudieron crear los fantasmas: {e}",
  "diff.report_working": "Escribiendo {file}…",
  "merge.settings_taken": "Tablas y clases IFC que se incorporarán: {n}.",
- "merge.settings_left": "Ajustes cambiados en ambos lados, se conservan los de aquí: {n}."
+ "merge.views_taken": "Ajustes de vistas y esquemas de áreas vacíos que se incorporarán: {n}.",
+ "merge.settings_left": "Ajustes cambiados en ambos lados, se conservan los de aquí: {n}.",
+ "merge.more_taken": "También se incorporará: {list}.",
+ "merge.left_out": "No incorporado, sigue solo en el otro archivo: {list}."
 }

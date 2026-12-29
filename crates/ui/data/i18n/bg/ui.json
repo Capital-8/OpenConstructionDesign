@@ -50,7 +50,7 @@
  "ribbon.small": "Малки бутони",
  "ribbon.overflow": "Още",
  "ribbon.more_tip": "Команди от по-нови версии",
- "cmd.arch.wall_room.short": "По контур",
+ "cmd.arch.wall_room.short": "Правоъгълник",
  "cmd.str.wall.short": "Носеща стена",
  "cmd.mgr.import_cad.short": "Импорт…",
  "rgroup.walls": "Стени и отвори",
@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Разрез: посочете края на линията, изгледът гледа отляво · Space обръщане на изгледа · Esc отхвърляне на точката",
  "palette.did_you_mean": "Може би имахте предвид…",
- "warn.roof_later": "Стените през покрив се проверяват с проверката на модела"
+ "warn.roof_later": "Стените през покрив се проверяват с проверката на модела",
+ "warn.toast": "⚠ {n}: {text}"
 }

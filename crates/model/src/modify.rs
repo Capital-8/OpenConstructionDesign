@@ -2208,6 +2208,28 @@ fn neighbour_axes(
     Ok(Ok(plan))
 }
 
+/// How far a pull of the start alone along the wall moves the zero of its positions. A wall
+/// turned to another direction keeps its positions: there is no old place on it to hold.
+fn pulled_start(w: &WallRow, na: P, nb: P) -> Result<f64, Error> {
+    let (old, new) = (sub(w.b, w.a), sub(nb, na));
+    if nb != w.b || na == w.a || len(old) < 1e-9 || len(new) < 1e-9 {
+        return Ok(0.0);
+    }
+    let (u, v, d) = (unit(old), unit(new), sub(na, w.a));
+    // a start put sideways is one half of a move, not a pull
+    if dot(u, v) < PULL_COS || dot(d, u).abs() < cross(d, u).abs() {
+        return Ok(0.0);
+    }
+    if w.bulge == 0.0 {
+        return Ok(dot(d, u));
+    }
+    let t = Target::Wall(0);
+    Ok(axis_len(w, t)? - axis_len(&WallRow { a: na, b: nb, bulge: w.bulge }, t)?)
+}
+
+/// Cosine of 10 degrees: up to here a pulled start lengthens or shortens the wall, beyond it turns it.
+const PULL_COS: f64 = 0.984_807_753;
+
 impl Model {
     /// The ends of a wall put at `a` and `b`, the walls joined to them following (one operation).
     /// Returns the walls that stayed, their corner now open, and why.
@@ -2230,16 +2252,18 @@ impl Model {
             let mut inv = Inv::default();
             let mut ids = vec![];
             for &(wall, na, nb) in &plan.axes {
-                if wall != id {
-                    // openings and hosted elements keep their place on the plan
-                    let w = wall_row(db, wall)?;
-                    let shift = dot(sub(na, w.a), unit(sub(w.b, w.a)));
-                    if shift.abs() > 1e-9 {
-                        inv = inv.restore(db, "opening", "wall", wall)?;
-                        inv = inv.restore(db, "comp", "host_wall", wall)?;
-                        db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
-                        db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
-                    }
+                // openings and hosted elements keep their place on the plan
+                let w = wall_row(db, wall)?;
+                let shift = if wall != id {
+                    dot(sub(na, w.a), unit(sub(w.b, w.a)))
+                } else {
+                    pulled_start(&w, na, nb)?
+                };
+                if shift.abs() > 1e-9 {
+                    inv = inv.restore(db, "opening", "wall", wall)?;
+                    inv = inv.restore(db, "comp", "host_wall", wall)?;
+                    db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
+                    db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
                 }
                 inv = crate::walls::write_axis(db, inv, wall, na, nb)?;
                 ids.push(wall);

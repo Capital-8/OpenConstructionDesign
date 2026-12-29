@@ -299,7 +299,7 @@ pub(crate) fn check(db: &Connection, s: &ShellElemSpec) -> Result<(), Error> {
     Ok(())
 }
 
-fn write(db: &Connection, s: &ShellElemSpec, id: Option<i64>) -> Result<i64, Error> {
+pub(crate) fn write(db: &Connection, s: &ShellElemSpec, id: Option<i64>) -> Result<i64, Error> {
     let args = params![
         id,
         s.level,

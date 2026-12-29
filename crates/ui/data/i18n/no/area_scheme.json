@@ -8,6 +8,8 @@
  "area_scheme.draw": "Tegn areal",
  "area_scheme.overlap": "Omrisset overlapper arealet «{name}»",
  "area_scheme.auto": "Areal {n}",
+ "area_scheme.delete_ask": "Slette “{name}”? Arealene i alle etasjer slettes også.",
+ "area_scheme.empty": "Ingen arealer i denne etasjen ennå. Tegn det første.",
  "hint.scheme_area.first": "Første punkt i arealets omriss",
  "hint.scheme_area.pick": "Klikk innenfor et lukket veggomriss for å lage arealet",
  "tool.scheme_area": "Areal i skjemaet"

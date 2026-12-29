@@ -3,6 +3,81 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.5 (2026-12-29)
+
+### What changes in existing projects
+
+Opening a project does not rewrite it, but figures, drawings and results listed here can differ from 2.1.4.
+
+- A schedule filtered, grouped or sorted by a column that is not shown now keeps that filter, grouping and order on sheets, in the project schedules window and in its XLSX file, so totals on sheets can differ from earlier prints.
+- Schedules, estimates and area reports leave out design options that are not chosen; category totals do the same and also give roof, ceiling and stair figures.
+- A parapet under a stair head steps down. A roof lining stops at the wall cores inside it. A thin covering no longer counts as the structure of a roof.
+- Torsion of tubes and rectangular sections in the frame and bridge checks is calculated anew: thick walls are no longer rated too strong. Results made with an older method say so.
+- German rules: the program no longer ships outdoor design temperatures, outdoor air rates and the minimum door height, as none was read in a free official source; existing German projects show these fields without a shipped value, so enter your own. Buildings generated anew use our own assumptions until you do (30 m3/h per person plus 2.1 m3/h per m2 of outdoor air, -15 C in winter, 32 C in summer), marked "please check".
+- Automatic dimensions on existing plans now also include the openings of partitions. Hand-placed dimensions without a style and imported drawings already in a project look as before.
+- Sections fill walls and slabs of other levels in the colour and hatch of their material.
+
+### Dimensions, tags and notes
+
+- Dimension styles: text height, line ends, gaps, extension lines, unit, rounding and colour are one named style. Select several dimensions with Shift+click and style them together; a change of the style changes every dimension that has it, on plans, sheets, in print, PDF and DXF.
+- A new dimension takes the style chosen last. "Outer dimensions" in the properties of a plan or section gives a style to the chains the view draws by itself. The assistant can set dimension and text styles.
+- The text size of notes and spot marks is in Properties and can be kept as a text style.
+- Tags can show several parameters in one or more lines, with prefix, suffix, unit and decimals, and are kept as tag types. They work in sections too. "Arrange labels" on plans moves tags not placed by hand clear of each other.
+- Automatic dimensions include the openings of partitions, and a selected wall is also dimensioned to the nearest parallel grid.
+
+### Walls, doors, windows and types
+
+- Doors and windows can stand at a chosen depth in the wall, and the wall can overlap the frame. Quantities, 3D, sections and IFC follow.
+- Type editor for walls, floors, roofs and ceilings: layers with material, thickness, function and hatch, reordered by drag, with a live section picture; fire and sound ratings, and a U-value calculated from your conductivities and surface resistances.
+- Change host: move a placed family, door or window to another wall, floor, ceiling or roof, keeping its type, values and marks.
+- Families can stand on a roof. New checks find walls standing in one place, a wall in a door opening, and bolts in a wall without a hole.
+- Ceiling tile grids with whole and cut tiles counted, and your own area schemes with drawn areas and sums by storey.
+
+### Levels, views and sheets
+
+- Level window with a reference level, storey heights and plan sheets in the same step; several levels move as one operation and walls, rooms and stairs follow once.
+- Dependent views: parts of one plan with a region of their own that share its scale and annotations. Annotation crop lets notes and dimensions stand past the crop region.
+- Masking regions lie under dimensions and tags. Sections, elevations and plans come onto a sheet at their own scale. Imported drawings start pale and are listed as underlays.
+- Sheet numbers follow your own pattern, with a check for duplicates and gaps. DWG layer names, colours and weights are yours and kept in the project.
+
+### Schedules
+
+- Doors and windows name the rooms they lead from and to; cells can be coloured by a condition; elements of linked models can be listed. A total over blank cells names the rows it covers.
+- Project parameters have a formula, a default value and a tooltip, and the types angle, material and reference.
+
+### MEP and IFC
+
+- Pipes, ducts and trays: end height, slope and connected parts in the properties; size from flow and allowed speed or pressure loss.
+- Pipes, ducts and cables follow levels, ceilings and slabs that move.
+- Reading a changed IFC file again keeps a changed door or window filling and pipe connection; conduits stay conduits, cable trays are cable carriers and ducts keep their outer size.
+
+### Assistant and families
+
+- The assistant works with rooms by their windows and doors, can be undone from the chat and reports counts as they are.
+- Changes made by hand stay when the assistant revises a building.
+- Family tools name sizes and outlines, and refuse a change that would turn a body inside out.
+
+### ERP link
+
+- A tab of its own: what changed, element by element, before sending; prices, works, documents and the effect on schedule and purchasing. A send whose answer was lost is never made twice.
+
+### Recovery and stability
+
+- A damaged, emptied or missing project offers its kept versions, and the next start says when the last session ended unexpectedly.
+- Exports of meshes, schedules and BCF and checks of large models run in the background with Cancel.
+- Fixes for crashes in empty tables, narrow 3D views and very long search text, and for half-written files on a full disk.
+
+### Browser, install and interface
+
+- Browser version: files open and save in every window, saved projects and IFC match the desktop, and the online demo opens offline after one visit.
+- Windows installer (unsigned, per user) with icon and languages that asks to close a running program; disk images for Mac (beta); Linux AppImage for x86_64 and aarch64.
+- Enter presses the focused button, walk keys work on every keyboard layout, the window returns to its place on monitors of different scaling.
+- Clearer wording of building terms in many languages.
+- With a door or window selected, the ribbon tab is named after it and offers Edit wall, Distribute and Demolish; the right-click menu can flip it.
+- A 3D tool pressed from the plan opens in 3D, and a drawing tool started over a sheet opens the view it draws in; before, both did nothing you could see.
+- With a duct or pipe run selected, the fitting window button is on the ribbon. A refused group edit keeps its list.
+- The automatic update check asks at most once in 24 hours, failed attempts too; its message stays clear of questions and start cards.
+
 ## 2.1.4 (2026-12-28)
 
 ### New

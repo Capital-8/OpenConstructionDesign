@@ -21,5 +21,6 @@
  "schv.show_tip": "Belgilangan qatorlar elementlarini tanlash va ularga yaqinlashtirish; qatorni ikki marta bosish ham shuni qiladi",
  "schv.show_none": "Avval elementli qatorlarni belgilang",
  "schv.shown": "Spetsifikatsiya: {name}",
- "schv.shown_tip": "Bu yorliq saqlangan spetsifikatsiyani ko‘rsatadi"
+ "schv.shown_tip": "Bu yorliq saqlangan spetsifikatsiyani ko‘rsatadi",
+ "schv.unreadable": "{name} (o‘qib bo‘lmaydi, o‘zgarishsiz saqlanadi)"
 }

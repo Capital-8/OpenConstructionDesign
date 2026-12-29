@@ -7,6 +7,8 @@
  "tagt.usual": "Olağan etiket metni",
  "tagt.default": "Kategorinin yeni etiketleri bu tipi alır",
  "tagt.used": "Bu tipteki etiketler: {n}. Değişiklik hepsinde görünür.",
+ "tagt.delete_ask": "“{name}” silinsin mi? Bu tipteki etiketler: {n}. Yeniden yerleşik metni gösterirler.",
+ "tagt.builtin_hint": "Yerleşik metin değiştirilemez. Kendi metniniz için yeni bir tip oluşturun.",
  "tagt.line": "Satır {n}",
  "tagt.add_part": "Parametre ekle",
  "tagt.prefix": "Ön ek",

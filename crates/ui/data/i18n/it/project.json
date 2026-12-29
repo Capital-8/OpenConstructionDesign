@@ -60,5 +60,19 @@
  "project.repair.also": "Rimossi insieme a essi: {list}.",
  "project.repair.checking": "Ricerca dei numeri danneggiati…",
  "project.repair.unchecked": "I numeri all’interno di campi JSON o di testo e i campi facoltativi vuoti non vengono controllati.",
- "project.outside_kept": "Un altro programma ha modificato il file di progetto. Quella versione è conservata come {name}."
+ "project.outside_kept": "Un altro programma ha modificato il file di progetto. Quella versione è conservata come {name}.",
+ "project.locked_other.body": "«{name}» è aperto sul computer «{host}». Puoi aprirlo in sola lettura e salvare le modifiche con un altro nome.",
+ "project.locked_other.save": "«{name}» è aperto sul computer «{host}», quindi non può essere scritto. Chiudilo lì o scegli un altro nome.",
+ "project.locked_other.hint": "Se quel computer è stato spento o il programma si è interrotto in modo imprevisto, puoi prendere il controllo del file.",
+ "project.btn.take_over": "Prendi il controllo",
+ "project.take_over.title": "Prendere il controllo del file?",
+ "project.take_over.body": "Qualcuno sta ancora lavorando su «{name}» sul computer «{host}»? Chiedi prima lì: in seguito le modifiche fatte lì e le tue potrebbero finire in versioni separate.",
+ "project.take_over.failed": "Impossibile prendere il controllo di «{name}»: è ancora in uso o la sua cartella non è scrivibile. Non è stato modificato nulla.",
+ "project.kept_many": "Versioni conservate di questo progetto: {n}, {size}. Restano finché non le rimuovi.",
+ "project.kept_review.body": "Queste versioni sono state scritte da qualcun altro e messe da parte prima di un salvataggio. Nessuna viene rimossa se non la scegli qui.",
+ "project.kept_review.remove": "Rimuovi selezionate",
+ "project.kept_review.sure": "Rimuovere definitivamente le versioni selezionate? Selezionate: {n}. Premi di nuovo il pulsante.",
+ "project.kept_review.empty": "Non ci sono versioni conservate.",
+ "project.kept_review.done": "Versioni conservate rimosse: {n}. Ancora presenti perché in uso o modificate: {left}.",
+ "project.values_withdrawn": "Non viene più fornito alcun valore per: {fields}. Inserire i propri in Valori di progetto."
 }

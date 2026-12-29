@@ -28,6 +28,7 @@
  "share.retry": "Try again",
  "share.copied": "Copied",
  "share.failed": "The picture could not be made: {why}",
+ "share.not_ready": "The picture is not ready yet",
  "share.clipboard_failed": "Not copied: {why}",
  "cmd.view3d.share": "Share picture…",
  "cmd.view3d.share.desc": "Paints the 3D view in a ready-made shape, to save or copy. Nothing is uploaded.",

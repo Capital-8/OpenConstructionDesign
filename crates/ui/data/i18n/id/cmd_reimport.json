@@ -3,6 +3,10 @@
  "cmd.file.import_again.desc": "Buat proyek baru dari file sumber seperti kondisinya sekarang.",
  "cmd.file.open_kept": "Buka impor yang disimpan",
  "cmd.file.open_kept.desc": "Buka impor yang sudah selesai dan disimpan saat dialog perubahan belum tersimpan dibatalkan.",
+ "cmd.file.review_kept": "Tinjau versi yang disimpan",
+ "cmd.file.review_kept.desc": "Tampilkan versi yang disisihkan sebelum penyimpanan dan hapus yang tidak lagi diperlukan.",
  "cmd.file.show_kept": "Tampilkan versi yang disimpan",
- "cmd.file.show_kept.desc": "Tampilkan di foldernya versi yang ditulis program lain, yang disimpan sebelum penyimpanan."
+ "cmd.file.show_kept.desc": "Tampilkan di foldernya versi yang ditulis program lain, yang disimpan sebelum penyimpanan.",
+ "cmd.file.design_values": "Buka Nilai desain",
+ "cmd.file.design_values.desc": "Membuka jendela tempat nilai desain proyek dimasukkan."
 }
