@@ -957,3 +957,14 @@ mod tests {
         assert!(contours(&[]).is_empty());
     }
 }
+
+#[cfg(test)]
+mod free_spot_tests {
+    #[test]
+    fn a_led_name_keeps_off_what_stands_there_and_is_left_where_all_is_full() {
+        let above = [-50.0, 0.5, 50.0, 50.0];
+        let (b, lead) = super::free_spot([10.0, 4.0], [0.0, 0.0], &[above], &[]).unwrap();
+        assert!(b[3] <= above[1] && lead.0 == [0.0, 0.0], "{b:?} {lead:?}");
+        assert!(super::free_spot([10.0, 4.0], [0.0, 0.0], &[[-99.0, -99.0, 99.0, 99.0]], &[]).is_none());
+    }
+}
