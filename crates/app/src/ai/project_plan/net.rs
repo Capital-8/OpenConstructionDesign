@@ -6,7 +6,7 @@
 
 use super::same::{self, One, P3};
 use super::*;
-use ddc_model::{Circuit, CircuitDevice, CircuitSpec, MepBuild, RunSpec, SysRef};
+use ddc_model::{MepBuild, RunSpec, SysRef};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
@@ -81,8 +81,6 @@ struct Part<'a> {
     over: &'a [Held],
     made: &'a [usize],
     circuits: &'a [usize],
-    /// Circuits written over: place in the plan, stored id.
-    wired: &'a [(usize, i64)],
     above: i64,
     /// The voids in walls and slabs go with this part.
     voids: bool,
@@ -185,8 +183,7 @@ impl Part<'_> {
             links: self.links.to_vec(),
             sleeves: if self.voids { self.build.sleeves.clone() } else { vec![] },
             holes: if self.voids { self.build.holes.clone() } else { vec![] },
-            standing_circuits: self.wired.iter().enumerate().map(|(k, w)| (k, w.1)).collect(),
-            circuits: self.wired.iter().map(|w| &w.0).chain(self.circuits).map(|&i| self.build.circuits[i].clone()).collect(),
+            circuits: self.circuits.iter().map(|&i| self.build.circuits[i].clone()).collect(),
             retype: self.build.retype.clone(),
             above: self.above,
             ..MepBuild::default()
@@ -235,21 +232,6 @@ fn retypes(cx: &CompileCx<'_>, sy: &Sync, build: &MepBuild, what: &str) -> Resul
         }
     }
     Ok(out)
-}
-
-/// Whether the plan's circuit on the way of a stored one is that circuit, not another one the
-/// revision numbered so.
-fn same_circuit(was: &CircuitSpec, now: &CircuitSpec) -> bool {
-    let feeds = |d: &ddc_model::CircuitDevice| was.devices.iter().any(|o| o.comp == d.comp && o.connector == d.connector);
-    was.kind == now.kind && (was.name == now.name || now.devices.iter().any(feeds))
-}
-
-/// A device as a note names it: its component, type and connector.
-fn device_name(m: &Model, d: &CircuitDevice) -> Result<String, PlanError> {
-    let ctype = m.component(d.comp)?.ctype;
-    let sql = "SELECT name FROM comp_type WHERE id=?1";
-    let name: String = m.sql().prepare_cached(sql)?.query_row([ctype], |r| r.get(0))?;
-    Ok(format!("comp {} ({name}, {})", d.comp, d.connector))
 }
 
 pub(super) fn sync(
@@ -303,108 +285,15 @@ pub(super) fn sync(
         }
     }
     let mut free_circs = vec![true; circ_intents.len()];
-    // stored circuits the plan changed: by row, whether a person changed the row since Apply
-    let mut ways: Vec<(u32, Rec, bool)> = vec![];
     for (rel, r) in stored(&*sy, &circuits) {
-        let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else { continue };
-        match (0..circ_intents.len()).find(|&i| free_circs[i] && circ_intents[i] == r.intent) {
+        let same = row_hash(&cx.ed.model, &r.table, r.id)?.is_some_and(|now| now == r.row);
+        match (0..circ_intents.len()).find(|&i| same && free_circs[i] && circ_intents[i] == r.intent) {
             Some(i) => {
                 free_circs[i] = false;
                 sy.recs.insert(rel, r);
             }
-            None => {
-                let by_hand = now != r.row;
-                ways.push((rel, r, by_hand));
-            }
+            None => gone.push((rel, r)),
         }
-    }
-    // one on its way stays that circuit, with its id: the plan gives the cable and the devices,
-    // and the values too unless a person changed them
-    let mut wired: Vec<(usize, u32, Rec, bool)> = vec![];
-    // planned circuits whose way a circuit of another kind holds, one a person changed
-    let mut blocked: Vec<(usize, i64)> = vec![];
-    // stored circuits that lose the devices they have now
-    let mut leaving: HashSet<i64> = HashSet::new();
-    if free_circs.contains(&true) && !circuits.is_empty() {
-        let all: HashMap<i64, Circuit> = cx.ed.model.circuits(None)?.into_iter().map(|c| (c.id, c)).collect();
-        for (rel, r, by_hand) in ways {
-            let on_way = |s: &CircuitSpec, was: &CircuitSpec| {
-                s.panel == was.panel && s.number == was.number && (by_hand || same_circuit(was, s))
-            };
-            let was = all.get(&r.id).map(|c| &c.spec);
-            let i = was.and_then(|w| (0..free_circs.len()).find(|&i| free_circs[i] && on_way(&build.circuits[i].1, w)));
-            let (Some(i), Some(was)) = (i, was) else {
-                if !by_hand {
-                    leaving.insert(r.id);
-                }
-                gone.push((rel, r));
-                continue;
-            };
-            free_circs[i] = false;
-            if by_hand && was.kind != build.circuits[i].1.kind {
-                blocked.push((i, r.id));
-                sy.recs.insert(rel, r);
-                continue;
-            }
-            leaving.insert(r.id);
-            if by_hand {
-                let plan = &mut build.circuits[i].1;
-                let (devices, trace) = (std::mem::take(&mut plan.devices), std::mem::take(&mut plan.trace));
-                *plan = CircuitSpec { devices, trace, ..was.clone() };
-                skip(cx, &r.table, r.id, "changed by hand after Apply: its values are kept, its cable and devices follow the revision");
-            }
-            // the row a person changed keeps the old hash: it is theirs for the next revision too
-            wired.push((i, rel, Rec { intent: circ_intents[i], ..r }, by_hand));
-        }
-        if !blocked.is_empty() {
-            let key = |d: &CircuitDevice| (d.comp, d.connector.clone());
-            let of = |ids: &dyn Fn(i64) -> bool| -> HashSet<(i64, String)> {
-                all.values().filter(|c| ids(c.id)).flat_map(|c| &c.spec.devices).map(key).collect()
-            };
-            let held = of(&|id| blocked.iter().any(|b| b.1 == id));
-            let fed = of(&|id| !leaving.contains(&id));
-            for &(i, id) in &blocked {
-                let plan = &build.circuits[i].1;
-                let mut open: Vec<String> = vec![];
-                for d in plan.devices.iter().filter(|d| !fed.contains(&key(d))) {
-                    open.push(device_name(&cx.ed.model, d)?);
-                }
-                let why = format!(
-                    "changed by hand after Apply: kept as it is, with its devices. The revision has a {} circuit \"{}\" \
-                     on its way {}, which is not built; {}",
-                    plan.kind.name(),
-                    plan.name,
-                    plan.number,
-                    if open.is_empty() {
-                        "all its devices are on other circuits".to_string()
-                    } else {
-                        format!("devices not connected to any circuit: {}", open.join(", "))
-                    }
-                );
-                skip(cx, "elec_circuit", id, &why);
-            }
-            // the kept circuits keep their devices; a planned one left without any is not built
-            for (i, c) in build.circuits.iter_mut().enumerate() {
-                let had = !c.1.devices.is_empty();
-                c.1.devices.retain(|d| !held.contains(&key(d)));
-                if had && c.1.devices.is_empty() {
-                    c.1.trace.clear();
-                    free_circs[i] = false;
-                }
-            }
-        }
-        // a load a person gave a device stays with the device, whatever circuit it is on now
-        let mut loads: HashMap<(i64, &str), f64> = HashMap::new();
-        for d in all.values().flat_map(|c| &c.spec.devices) {
-            if let Some(l) = d.load {
-                loads.insert((d.comp, d.connector.as_str()), l);
-            }
-        }
-        for d in build.circuits.iter_mut().flat_map(|c| &mut c.1.devices).filter(|d| d.load.is_none()) {
-            d.load = loads.get(&(d.comp, d.connector.as_str())).copied();
-        }
-    } else {
-        gone.extend(ways.into_iter().map(|w| (w.0, w.1)));
     }
     let open: Vec<usize> = (0..free.len()).filter(|&j| free[j]).collect();
     let circs: Vec<usize> = (0..free_circs.len()).filter(|&i| free_circs[i]).collect();
@@ -527,7 +416,7 @@ pub(super) fn sync(
             Some(_) => drop_named(cx, out, &r)?,
         }
     }
-    if open.is_empty() && circs.is_empty() && wired.is_empty() {
+    if open.is_empty() && circs.is_empty() {
         return Ok(());
     }
     let mut links = build.links.clone();
@@ -537,8 +426,7 @@ pub(super) fn sync(
             sy.prev.recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect();
         links.retain(|l| !stood.contains(&l.0));
     }
-    let rewired: Vec<(usize, i64)> = wired.iter().map(|w| (w.0, w.2.id)).collect();
-    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, wired: &rewired, above, voids: true, retried: false };
+    let part = Part { build: &build, links: &links, over: &over, made: &made, circuits: &circs, above, voids: true, retried: false };
     let mut res = part.write(cx, out);
     let mut refused: Vec<(Held, String)> = vec![];
     if res.is_err() && !over.is_empty() {
@@ -547,7 +435,7 @@ pub(super) fn sync(
         let mut todo = vec![std::mem::take(&mut over)];
         while let Some(mut some) = todo.pop() {
             ddc_geom::cancel::check().map_err(|_| ddc_model::Error::Cancelled)?;
-            let part = Part { build: &build, links: &[], over: &some, made: &[], circuits: &[], wired: &[], above, voids: false, retried: false };
+            let part = Part { build: &build, links: &[], over: &some, made: &[], circuits: &[], above, voids: false, retried: false };
             match part.write(cx, out) {
                 Ok(ids) => {
                     systems.extend(ids);
@@ -561,7 +449,7 @@ pub(super) fn sync(
                 }
             }
         }
-        let part = Part { build: &build, links: &links, over: &[], made: &made, circuits: &circs, wired: &rewired, above, voids: true, retried: true };
+        let part = Part { build: &build, links: &links, over: &[], made: &made, circuits: &circs, above, voids: true, retried: true };
         res = part.write(cx, out).map(|mut ids| {
             ids.extend(systems);
             ids
@@ -581,13 +469,6 @@ pub(super) fn sync(
         cx.declared.insert((r.table.clone(), r.id));
         sy.recs.insert(rel, r);
         sy.fresh.insert(rel);
-    }
-    for (_, rel, r, by_hand) in wired {
-        cx.declared.insert((r.table.clone(), r.id));
-        sy.recs.insert(rel, r);
-        if !by_hand {
-            sy.fresh.insert(rel);
-        }
     }
     for (_, rel, r) in pinned {
         skip(cx, &r.table, r.id, "pinned: kept as it is, the revision would change it");
