@@ -10,7 +10,7 @@ use super::{fmt, header, is_empty_word, operand, split_unit, Col, Kind, Val};
 use crate::units::{fmt_num, ui_decimal_mark, Units};
 use ddc_ui::i18n::Lang;
 use ddc_ui::theme::{control, space, Role, Theme};
-use ddc_ui::widgets::{self, Button, Cell, Column, FieldOutput, RowState, Table, TextField};
+use ddc_ui::widgets::{self, Button, Cell, Column, RowState, Table, TextField};
 
 /// Width of a value field.
 const VALUE_W: f32 = 110.0;
@@ -338,7 +338,7 @@ fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[
         let wrong = (bad(&c.a, &c.b), bad(&c.b, &c.a));
         let not_number = tr("click.err.number");
         let mut one = |ui: &mut egui::Ui, salt: &str, s: &mut String, wrong: bool| {
-            let out: FieldOutput = TextField::new(s)
+            let out = TextField::new(s)
                 .id_salt(salt)
                 .hint(&name)
                 .labelled_by(id.with((salt, "lbl")), &name)
