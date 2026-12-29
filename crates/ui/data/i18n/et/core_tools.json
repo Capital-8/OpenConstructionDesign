@@ -24,6 +24,7 @@
  "selcat.room_sep": "Ruumi eraldajad",
  "selcat.zone": "Tsoonid",
  "tool.err.zone_taken": "Ruum kuulub juba tsooni",
+ "tool.err.has_railing": "Seal on piire juba olemas",
  "tool.err.level_taken": "Sellel kõrgusel korrus on juba olemas",
  "core_tools.mode.contour": "Kontuur klõpsudega",
  "core_tools.mode.pick": "Seina ahela sees",

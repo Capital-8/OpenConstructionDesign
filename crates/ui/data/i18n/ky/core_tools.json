@@ -24,6 +24,7 @@
  "selcat.room_sep": "Бөлмө бөлгүчтөрү",
  "selcat.zone": "Зоналар",
  "tool.err.zone_taken": "Бөлмө мурунтан зонада",
+ "tool.err.has_railing": "Ал жерде тосмо бар",
  "tool.err.level_taken": "Бул белгиде деңгээл мурунтан бар",
  "core_tools.mode.contour": "Чекиттер менен контур",
  "core_tools.mode.pick": "Дубал контурунун ичинен",

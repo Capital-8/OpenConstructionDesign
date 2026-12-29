@@ -24,6 +24,7 @@
  "selcat.room_sep": "מפרידי חדרים",
  "selcat.zone": "אזורים",
  "tool.err.zone_taken": "החדר כבר נמצא באזור",
+ "tool.err.has_railing": "כבר יש שם מעקה",
  "tool.err.level_taken": "כבר קיים מפלס בגובה זה",
  "core_tools.mode.contour": "קו מתאר בלחיצות",
  "core_tools.mode.pick": "בתוך לולאת קירות",

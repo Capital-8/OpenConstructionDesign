@@ -1053,7 +1053,14 @@ pub fn rows() -> Vec<Row> {
             ScenePlan,
             &["width"],
             true,
-            field!(stair, update_stair, |s| s.width),
+            pair(
+                |m: &Model, id: i64| Ok(with_flights(m, id)?.width),
+                |m: &mut Model, id: i64, v: f64| {
+                    let mut s = with_flights(m, id)?;
+                    s.width = v;
+                    m.update_stair(id, &s)
+                },
+            ),
         ),
         row(
             "stair",
@@ -1075,7 +1082,14 @@ pub fn rows() -> Vec<Row> {
             Scene,
             &["landing"],
             true,
-            field!(stair, update_stair, |s| s.landing),
+            pair(
+                |m: &Model, id: i64| Ok(with_flights(m, id)?.landing),
+                |m: &mut Model, id: i64, v: f64| {
+                    let mut s = with_flights(m, id)?;
+                    s.landing = v;
+                    m.update_stair(id, &s)
+                },
+            ),
         ),
         row(
             "stair",
@@ -1099,12 +1113,12 @@ pub fn rows() -> Vec<Row> {
             &["tread"],
             true,
             pair(
-                |m: &Model, id: i64| match m.stair(id)?.tread {
+                |m: &Model, id: i64| match with_flights(m, id)?.tread {
                     Some(t) => Ok(t),
                     None => Ok(m.stair_layout(id)?.tread),
                 },
                 |m: &mut Model, id: i64, v: f64| {
-                    let mut s = m.stair(id)?;
+                    let mut s = with_flights(m, id)?;
                     s.tread = Some(v);
                     m.update_stair(id, &s)
                 },
@@ -1458,6 +1472,15 @@ fn stair_post_set(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     let mut s = m.stair(id)?;
     s.post = v >= 0.5;
     m.update_stair(id, &s)
+}
+
+/// The stair, if it has straight flights: a spiral takes its going and width from radius and turn.
+fn with_flights(m: &Model, id: i64) -> Result<ddc_model::StairSpec, Error> {
+    let s = m.stair(id)?;
+    if matches!(s.shape, ddc_model::StairShape::Spiral { .. }) {
+        return Err(Error::Invalid("a spiral stair has no flight: set spiral [radius, core, turn]".into()));
+    }
+    Ok(s)
 }
 
 fn no_stringer() -> Error {
