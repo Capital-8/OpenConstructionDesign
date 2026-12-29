@@ -106,6 +106,10 @@ pub(super) fn drive(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (
             }
         }
         // Esc takes the field back; the click goes to where the action has scrolled it
+        // half a second: longer than the scroll to the field runs
+        for _ in 0..30 {
+            go(vec![]);
+        }
         let now = go(vec![]);
         let at = now.controls.iter().find(|c| c.id == field).map_or(at, |c| Pos2::new(c.rect.left() + c.rect.width() * 0.4, c.rect.center().y));
         go(vec![Event::PointerMoved(at)]);
