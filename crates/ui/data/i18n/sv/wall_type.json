@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Övergångsmotståndet måste vara noll eller mer",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-värde",
  "wall_type.lib.title": "Väggtypsbibliotek",
  "wall_type.lib.import": "Kopiera från projekt…",
  "wall_type.lib.purge": "Rensa oanvända…",

@@ -66,6 +66,7 @@
  "wall_type.wt.bad_surface": "يجب أن تكون مقاومة السطح صفرًا أو أكثر",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "معامل انتقال الحرارة U",
  "wall_type.lib.title": "مكتبة أنواع الجدران",
  "wall_type.lib.import": "نسخ من المشروع…",
  "wall_type.lib.purge": "تنظيف غير المستخدم…",

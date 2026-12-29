@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Snitt: velg slutt på linjen, visningen ser til venstre for den · Mellomrom snur visningen · Esc forkast punktet",
  "palette.did_you_mean": "Mente du…",
- "warn.roof_later": "Vegger gjennom et tak kontrolleres av modellkontrollen"
+ "warn.roof_later": "Vegger gjennom et tak kontrolleres av modellkontrollen",
+ "warn.toast": "⚠ {n}: {text}"
 }

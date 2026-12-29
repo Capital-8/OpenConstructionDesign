@@ -51,7 +51,6 @@ const UNUSED_OK: &[(&str, &str)] = &[
     ("edst.wall_changed", OPEN),
     ("annot_text.detail", SLUG),
     ("annot_text.lstyle", SLUG),
-    ("annot_text.tstyle", SLUG),
     ("fe.close", OPEN),
     ("fe.new", OPEN),
     ("gen.why", "rule reasons moved out of crates/gen/data/rules.json, kept for translation"),

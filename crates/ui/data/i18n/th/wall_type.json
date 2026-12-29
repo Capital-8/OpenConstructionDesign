@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "ความต้านทานผิวต้องเป็นศูนย์หรือมากกว่า",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "ค่า U",
  "wall_type.lib.title": "คลังประเภทผนัง",
  "wall_type.lib.import": "คัดลอกจากโครงการ…",
  "wall_type.lib.purge": "ล้างประเภทที่ไม่ได้ใช้…",

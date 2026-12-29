@@ -66,6 +66,7 @@
  "wall_type.wt.bad_surface": "Der Wärmeübergangswiderstand muss null oder größer sein",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-Wert",
  "wall_type.lib.title": "Wandtypen-Bibliothek",
  "wall_type.lib.import": "Aus Projekt kopieren…",
  "wall_type.lib.purge": "Ungenutzte entfernen…",

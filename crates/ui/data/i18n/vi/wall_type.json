@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Nhiệt trở bề mặt phải bằng không hoặc lớn hơn",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Hệ số U",
  "wall_type.lib.title": "Thư viện loại tường",
  "wall_type.lib.import": "Sao chép từ dự án…",
  "wall_type.lib.purge": "Dọn loại không dùng…",
