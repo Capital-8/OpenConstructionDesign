@@ -27,6 +27,8 @@ const KEEPS_WINDOW: &[(&str, &str)] = &[
 ];
 /// Frames a command may take that first draws the picture its form attaches.
 const LATE: usize = 34;
+/// Longer than the navigation hint of the 3D view stays, s.
+const HINT_GONE: f64 = 25.0;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum On {
@@ -55,6 +57,8 @@ struct Stage {
     a: EditorApp,
     ctx: egui::Context,
     t: f64,
+    /// The navigation hint of the 3D view is still to go.
+    hint: bool,
 }
 
 struct Shot {
@@ -127,7 +131,7 @@ impl Shot {
 
 impl Stage {
     fn new(on: On) -> Self {
-        Stage { a: app_on(on), ctx: new_ctx(), t: 0.0 }
+        Stage { a: app_on(on), ctx: new_ctx(), t: 0.0, hint: on == On::D3 }
     }
 
     fn frame(&mut self, events: Vec<egui::Event>) -> Shot {
@@ -161,8 +165,16 @@ impl Stage {
         Shot { shapes: out.shapes, passes, os, window, windows, layers }
     }
 
-    /// Frames until two in a row draw the same picture.
+    /// Frames until two in a row draw the same picture. The 3D hint leaves by itself after its time
+    /// on screen: that is let pass here, or it would count as the answer of a later command.
     fn rest(&mut self) -> Option<Shot> {
+        if std::mem::take(&mut self.hint) {
+            let with = self.rest()?;
+            self.t += HINT_GONE;
+            let without = self.rest()?;
+            assert!(!without.same_picture(&with), "the 3D view showed no hint, or it stays");
+            return Some(without);
+        }
         let mut last = self.frame(vec![]);
         for _ in 0..20 {
             let next = self.frame(vec![]);
