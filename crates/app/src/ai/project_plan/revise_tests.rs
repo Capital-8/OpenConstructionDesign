@@ -50,6 +50,7 @@ fn try_step(
         prev: Stored { recs: prev.clone(), ..Stored::default() },
         recs: BTreeMap::new(),
         held: BTreeSet::new(),
+        rearranged: Default::default(),
         fresh: BTreeSet::new(),
         roles: BTreeMap::new(),
         sem: BTreeMap::new(),
@@ -389,7 +390,7 @@ fn one_refused_rewrite_leaves_all_other_runs_and_the_pinned_one() {
     assert!(skips.iter().any(|s| s.starts_with(&format!("mep_run {forced}:")) && s.contains("could not be updated")), "{skips:?}");
     applied(&mut real, steps);
     assert_eq!(all_runs(&real), all_runs(&draft));
-    real.model.undo().unwrap();
+    real.undo();
     assert_eq!(all_runs(&real), before);
 }
 
@@ -603,6 +604,190 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
         (ed.model.shaft_ids().unwrap().len(), wells)
     };
     assert_eq!(shafts(&[9, 10]), shafts(&[10]));
+}
+
+/// Higher storeys give every cable another way: a circuit stays the same circuit, one whose values
+/// a person changed keeps them, a load given to a device by hand stays with the device.
+/// The cables are asked for: `true` alone lays none, and the circuits then have no way to follow.
+#[test]
+fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, height: f64| -> Vec<(i64, String)> {
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
+            cx.skips.iter().map(|s| (s.id, s.why.clone())).collect()
+        })
+    };
+    let all = |ed: &Editor| ed.model.circuits(None).unwrap();
+    set(&mut ed, 3.0);
+    let first = all(&ed);
+    let mut fed = first.iter().filter(|c| !c.spec.devices.is_empty() && !c.spec.trace.is_empty());
+    let (hand, load) = (fed.next().unwrap().clone(), fed.next().unwrap().clone());
+    let mut mine = hand.spec.clone();
+    (mine.name, mine.breaker, mine.cable) = ("Mine".into(), hand.spec.breaker + 4.0, 10.0);
+    ed.model.update_circuit(hand.id, &mine).unwrap();
+    let mut loaded = load.spec.clone();
+    loaded.devices[0].load = Some(123.0);
+    ed.model.update_circuit(load.id, &loaded).unwrap();
+    let mut was = first;
+    let start = was.clone();
+    for height in [3.3, 3.4] {
+        let notes = set(&mut ed, height);
+        let now = all(&ed);
+        for c in &was {
+            let there = now.iter().find(|n| (n.spec.panel, n.spec.number) == (c.spec.panel, c.spec.number));
+            assert_eq!(there.map(|n| n.id), Some(c.id), "{height}: way {} of panel {}", c.spec.number, c.spec.panel);
+        }
+        let of = |list: &[ddc_model::Circuit], id: i64| list.iter().find(|c| c.id == id).unwrap().spec.clone();
+        let kept = of(&now, hand.id);
+        assert_eq!((kept.name.as_str(), kept.breaker, kept.cable), ("Mine", mine.breaker, 10.0), "{height}");
+        assert_ne!(kept.trace, of(&was, hand.id).trace, "{height}: the cable follows the storeys");
+        assert!(notes.iter().any(|n| n.0 == hand.id && n.1.contains("by hand")), "{height}: {notes:?}");
+        let d = &loaded.devices[0];
+        let given = now.iter().flat_map(|c| &c.spec.devices).find(|x| x.comp == d.comp && x.connector == d.connector);
+        assert_eq!(given.and_then(|x| x.load), Some(123.0), "{height}");
+        let recs = load_circuits(&ed);
+        assert_eq!(recs, now.iter().map(|c| c.id).collect::<BTreeSet<_>>(), "{height}: one record for every circuit");
+        was = now;
+    }
+    // and down again: every circuit of the first apply is still itself
+    set(&mut ed, 3.0);
+    let back = all(&ed);
+    for c in &start {
+        let there = back.iter().find(|n| (n.spec.panel, n.spec.number) == (c.spec.panel, c.spec.number));
+        assert_eq!(there.map(|n| n.id), Some(c.id), "back: way {} of panel {}", c.spec.number, c.spec.panel);
+    }
+    let kept = &back.iter().find(|c| c.id == hand.id).unwrap().spec;
+    assert_eq!((kept.name.as_str(), kept.breaker), ("Mine", mine.breaker), "back");
+}
+
+/// Devices decide which circuit goes on as which: cable and sizes take no part.
+#[test]
+fn revised_circuits_are_paired_by_panel_and_devices() {
+    use ddc_model::{CircuitDevice, CircuitKind, CircuitSpec};
+    let of = |panel: i64, number: u32, name: &str, comps: &[i64]| {
+        let devices = comps.iter().map(|c| CircuitDevice { comp: *c, connector: "Power".into(), load: None }).collect();
+        let mut s = CircuitSpec::new(panel, CircuitKind::Power, devices);
+        (s.number, s.name) = (number, name.into());
+        s
+    };
+    let pair = |old: &[CircuitSpec], new: &[CircuitSpec]| {
+        let old: Vec<(&CircuitSpec, bool)> = old.iter().map(|c| (c, false)).collect();
+        let new: Vec<(usize, &CircuitSpec)> = new.iter().enumerate().collect();
+        super::net::partners(&old, &new)
+    };
+    let old = [of(1, 1, "a", &[10, 11]), of(1, 2, "b", &[12, 13])];
+    // numbered and named anew, a device more and a device less: the devices decide
+    assert_eq!(pair(&old, &[of(1, 1, "a", &[12, 13, 14]), of(1, 2, "b", &[10])]), [Some(1), Some(0)]);
+    // two become one: the one with more of its devices goes on, the other has no partner
+    assert_eq!(pair(&old, &[of(1, 1, "c", &[10, 12, 13])]), [None, Some(0)]);
+    // equally shared: the lower old way
+    assert_eq!(pair(&old, &[of(1, 5, "c", &[11, 12])]), [Some(0), None]);
+    // devices built anew: the name is what is left
+    assert_eq!(pair(&old, &[of(1, 4, "b", &[22, 23])]), [None, Some(0)]);
+    // another panel or nothing in common is another circuit
+    assert_eq!(pair(&old, &[of(2, 1, "a", &[10, 11]), of(1, 1, "z", &[30])]), [None, None]);
+}
+
+/// Circuits a person split or replaced by their own stay so, a deleted number is not given again.
+#[test]
+fn a_revision_keeps_the_circuits_a_person_rearranged() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed, 3.0);
+    let first = ed.model.circuits(None).unwrap();
+    let mut many = first.iter().filter(|c| c.spec.devices.len() > 3);
+    let (split, gone) = (many.next().unwrap().clone(), many.next().unwrap().clone());
+    let top = first.iter().map(|c| c.id).max().unwrap();
+    // half of one circuit becomes a circuit of the person's own, another is replaced whole
+    let own = |ed: &mut Editor, of: &ddc_model::CircuitSpec, name: &str, devices: &[ddc_model::CircuitDevice]| {
+        let mut s = of.clone();
+        (s.name, s.number, s.devices, s.trace) = (name.into(), 0, devices.to_vec(), vec![]);
+        ed.model.add_circuit(&s).unwrap()
+    };
+    let half = own(&mut ed, &split.spec, "Half", &split.spec.devices[..2]);
+    ed.model.delete_circuit(gone.id).unwrap();
+    let whole = own(&mut ed, &gone.spec, "Whole", &gone.spec.devices);
+    assert!(half > top && whole > half, "{top} {half} {whole}");
+    let devices = |ed: &Editor, id: i64| -> BTreeSet<i64> {
+        let all = ed.model.circuits(None).unwrap();
+        all.iter().find(|c| c.id == id).map(|c| c.spec.devices.iter().map(|d| d.comp).collect()).unwrap_or_default()
+    };
+    let was = [split.id, half, whole].map(|id| devices(&ed, id));
+    ed.model.delete_circuit(whole).unwrap();
+    let again = own(&mut ed, &gone.spec, "Whole", &gone.spec.devices);
+    assert!(again > whole, "a deleted number was given again");
+    for height in [3.3, 3.0] {
+        set(&mut ed, height);
+        assert_eq!(devices(&ed, half), was[1], "{height}");
+        assert_eq!(devices(&ed, again), was[2], "{height}");
+        assert!(devices(&ed, split.id).is_superset(&was[0]), "{height}");
+        assert!(devices(&ed, split.id).is_disjoint(&was[1]), "{height}");
+        assert!(ed.model.circuits(None).unwrap().iter().all(|c| c.id != gone.id), "{height}");
+    }
+}
+
+/// A value a person set does not make the devices theirs: they go on following the plan.
+#[test]
+fn a_circuit_with_a_hand_value_keeps_following_the_plan() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed, 3.0);
+    for c in ed.model.circuits(None).unwrap() {
+        let mut s = c.spec.clone();
+        s.breaker += 4.0;
+        ed.model.update_circuit(c.id, &s).unwrap();
+    }
+    let devices = |ed: &Editor| -> BTreeSet<(i64, i64)> {
+        let all = ed.model.circuits(None).unwrap();
+        all.iter().flat_map(|c| c.spec.devices.iter().map(move |d| (c.id, d.comp))).collect()
+    };
+    let start = devices(&ed);
+    // only a circuit that stood before counts: a new one is never taken for rearranged
+    let stood: BTreeSet<i64> = start.iter().map(|d| d.0).collect();
+    let mut changed = false;
+    for height in [3.3, 3.0, 3.3] {
+        set(&mut ed, height);
+        changed |= devices(&ed).into_iter().filter(|d| stood.contains(&d.0)).collect::<BTreeSet<_>>() != start;
+        let recs = load(&ed.model, "P1").unwrap().recs;
+        let theirs = super::net::rearranged(&ed.model, &recs).unwrap();
+        assert!(theirs.is_empty(), "{height}: {theirs:?}");
+    }
+    assert!(changed, "no circuit changed its devices: the test says nothing");
+}
+
+/// Undo and redo of an applied revision give the same circuits back, ids and all.
+#[test]
+fn undo_and_redo_of_a_revision_keep_the_circuits() {
+    let (mut draft, mut real) = (editor(), editor());
+    let steps = item(&mut draft, 2, 3.0);
+    applied(&mut real, steps);
+    let before = real.model.circuits(None).unwrap();
+    let steps = item(&mut draft, 2, 3.3);
+    applied(&mut real, steps);
+    let after = real.model.circuits(None).unwrap();
+    real.undo();
+    assert_eq!(real.model.circuits(None).unwrap(), before);
+    real.redo();
+    assert_eq!(real.model.circuits(None).unwrap(), after);
+}
+
+fn load_circuits(ed: &Editor) -> BTreeSet<i64> {
+    let recs = load(&ed.model, "P1").unwrap().recs;
+    recs.values().filter(|r| r.table == "elec_circuit").map(|r| r.id).collect()
 }
 
 /// A theatre more on one storey of a hospital wing adds air boxes there: a box of another storey
