@@ -1120,8 +1120,8 @@ pub fn compose_stamped(
         let (grid_dash, hidden_dash) = (draw_std::dash_for(&dash, wt.thin), draw_std::dash_for(&hidden, wt.thin));
         let rect = vp.rect.unwrap_or([ix, iy + sh, iw, ih - sh]);
         let bb = vp.view.bbox;
-        // what a section cuts is drawn as it meets, each shared line once
-        let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. }));
+        // what a section or a plan cuts is drawn as it meets, each shared line once
+        let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Cut { .. }));
         let joined = cuts.then(|| ddc_model::perf::timed("sheet.joints", || ddc_model::cut_join::join(&vp.view.prims)));
         let prims = joined.as_ref().map_or(&vp.view.prims, |j| &j.prims);
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
@@ -1236,7 +1236,11 @@ pub fn compose_stamped(
                         let rs = std::slice::from_ref(&r);
                         hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch, hatch_k);
                     }
-                    pen.line(r, true, wt.cut, CUT);
+                    for l in joined.iter().flat_map(|j| &j.lines[at]) {
+                        if let Some(w) = line_roles::cut_pen(l, &wt, vp.scale) {
+                            pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
+                        }
+                    }
                 }
                 ViewPrim::DoorLeaf { a, b, .. } => {
                     pen.line(vec![tf(*a), tf(*b)], false, wt.outline, OPEN)
