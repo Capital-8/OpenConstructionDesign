@@ -508,8 +508,10 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
         let layout = r.a.layout.clone();
         r.esc();
         table_said |= !before && shown(r);
-        if let Some(what) = running.filter(|_| r.a.layout != layout) {
-            row.faults.push(format!("one Esc ends {what:?} and closes the table"));
+        // what stays open by agreement does not hold the table, unless this Esc ended it too
+        let stays = |w: &String| listed(STAYS, what, st) && r.windows.contains(w);
+        if let Some(ran) = running.filter(|w| r.a.layout != layout && !stays(w)) {
+            row.faults.push(format!("one Esc ends {ran:?} and closes the table"));
         }
     }
     r.rest();

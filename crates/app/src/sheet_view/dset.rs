@@ -503,7 +503,7 @@ fn set_done(app: &mut EditorApp, ru: bool, added: Added, ids: &[i64]) {
 }
 
 /// The preview: the summary line and the sheets' numbers and names.
-type Preview = Result<(String, Vec<(String, String)>), String>;
+pub(super) type Preview = Result<(String, Vec<(String, String)>), String>;
 
 fn preview(ed: &Editor, o: &DsetOptions, ui: Lang) -> Preview {
     let ru = ui == Lang::Ru;
@@ -586,7 +586,7 @@ impl DsetDialog {
     /// Content, scale, paper and title block, then the preview; the preview resets on a change.
     pub fn controls(&mut self, ui: &mut egui::Ui, ru: bool) {
         options_ui(ui, ru, self);
-        preview_ui(ui, ru, self);
+        preview_ui(ui, ru, self.preview.as_ref());
     }
 }
 
@@ -702,27 +702,32 @@ fn pens_actions(ui: &mut egui::Ui, app: &mut EditorApp, ru: bool, d: &mut DsetDi
     });
 }
 
-fn preview_ui(ui: &mut egui::Ui, ru: bool, d: &DsetDialog) {
+/// The preview takes the same room before and after it is there: it comes from another thread, and
+/// the window must not grow under the pointer.
+pub(super) fn preview_ui(ui: &mut egui::Ui, ru: bool, preview: Option<&Preview>) {
     let th = ddc_ui::theme::of(ui.ctx());
     ui.add_space(space::SM);
     ui.label(RichText::new(msg(ru, "dset.dlg.preview", &[])).strong());
-    match &d.preview {
-        Some(Ok((line, rows))) => {
-            ui.label(RichText::new(line).color(th.sem().text_secondary));
-            egui::ScrollArea::vertical()
-                .id_salt("dset.preview")
-                .max_height(space::XXXL * 5.0)
-                .show(ui, |ui| {
-                    for (n, name) in rows {
-                        ui.label(format!("{n}  {name}"));
-                    }
-                });
-        }
-        Some(Err(e)) => {
-            ui.label(RichText::new(e).color(th.sem().error));
-        }
-        None => {}
-    }
+    let room = space::XXXL * 5.0;
+    egui::ScrollArea::vertical()
+        .id_salt("dset.preview")
+        .auto_shrink(false)
+        .min_scrolled_height(room)
+        .max_height(room)
+        .show(ui, |ui| match preview {
+            Some(Ok((line, rows))) => {
+                ui.label(RichText::new(line).color(th.sem().text_secondary));
+                for (n, name) in rows {
+                    ui.label(format!("{n}  {name}"));
+                }
+            }
+            Some(Err(e)) => {
+                ui.label(RichText::new(e).color(th.sem().error));
+            }
+            None => {
+                ui.label(RichText::new(msg(ru, "job.stage.plan", &[])).color(th.sem().text_secondary));
+            }
+        });
 }
 
 /// Stages of the preview in the task card: the copy, then the layout.

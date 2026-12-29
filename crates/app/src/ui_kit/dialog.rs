@@ -419,7 +419,7 @@ impl<'o> Dialog<'o> {
                 left_grip(ctx, r.response.layer_id, r.response.rect, size);
             }
         }
-        keys_end(ctx, keys);
+        keys_end(ctx, keys, LayerId::new(Order::Middle, id));
         if !scroll {
             if let Some(r) = &resp {
                 // a body taller than the room overflows even where egui clips the window to it
@@ -745,7 +745,7 @@ pub fn modal_dialog<R>(
         ctx.data_mut(|d| d.insert_temp(over_id, over));
         ctx.request_repaint();
     }
-    keys_end(ctx, keys);
+    keys_end(ctx, keys, layer);
     out
 }
 
@@ -779,6 +779,8 @@ struct Stack {
     items: Vec<(Id, u64)>,
     attention: bool,
     typing: bool,
+    /// The field typed in is the window's own, not one under it.
+    own_field: bool,
     numeric: bool,
     resolved: Option<u64>,
     owner: KeyOwner,
@@ -918,12 +920,13 @@ fn keys_begin(ctx: &egui::Context, id: Id, hud: bool) -> Keys {
             st.items.push((id, pass));
             st.attention = true;
             st.typing = false;
+            st.own_field = false;
             st.numeric = false;
         }
     }
     let k = Keys {
         enter: free,
-        esc: free && !st.typing,
+        esc: free && !(st.typing && st.own_field),
         typing: st.typing,
         numeric: st.numeric,
     };
@@ -961,17 +964,20 @@ fn numeric_field_focused(ctx: &egui::Context) -> bool {
         .is_some_and(|f| ctx.data(|d| d.get_temp::<String>(f).is_some()))
 }
 
-fn keys_end(ctx: &egui::Context, k: Keys) {
+fn keys_end(ctx: &egui::Context, k: Keys, layer: LayerId) {
     if !k.enter {
         return;
     }
     let empty_search = ctx.data(|d| d.get_temp::<Id>(Id::new("ddc.search.empty_focus")));
     let typing = focused_sense(ctx).is_some_and(|s| s.senses_drag())
         && empty_search != ctx.memory(|m| m.focused());
+    let field = ctx.memory(|m| m.focused()).and_then(|f| ctx.read_response(f));
+    let own_field = field.is_some_and(|r| r.layer_id == layer);
     let numeric = numeric_field_focused(ctx);
     ctx.data_mut(|d| {
         let st = d.get_temp_mut_or_default::<Stack>(stack_id());
         st.typing = typing;
+        st.own_field = own_field;
         st.numeric = numeric;
     });
 }
@@ -1965,6 +1971,48 @@ mod tests {
         assert!(!DialogSize::Form.resizable());
         assert!(DialogSize::Tool.resizable());
         assert!(DialogSize::Workspace.resizable());
+    }
+
+    /// A field under the window (a table cell) does not cost the window its Esc; its own field does.
+    #[test]
+    fn esc_leaves_the_windows_own_field_first_and_no_other() {
+        for own in [false, true] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            let (mut open, mut text) = (true, String::from("9.9"));
+            let mut draw = |events: Vec<egui::Event>, first: bool| {
+                let _ = ctx.run(input(events), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        if !own {
+                            let r = ui.text_edit_singleline(&mut text);
+                            if first {
+                                r.request_focus();
+                            }
+                        }
+                    });
+                    if open {
+                        Dialog::new("t.over", "A", DialogSize::Form).open(&mut open).show(c, |ui| {
+                            if own {
+                                let r = ui.text_edit_singleline(&mut text);
+                                if first {
+                                    r.request_focus();
+                                }
+                            }
+                        });
+                    }
+                });
+                assert!(!first || ctx.memory(|m| m.focused().is_some()), "own {own}: a field has the focus");
+                open
+            };
+            for k in 0..3 {
+                assert!(draw(vec![], k == 0));
+            }
+            let esc = || vec![key_event(Key::Escape, false, Modifiers::NONE)];
+            assert_eq!(draw(esc(), false), own, "own {own}: the first Esc");
+            if own {
+                draw(vec![], false);
+                assert!(!draw(esc(), false), "the second Esc closes the window");
+            }
+        }
     }
 
     #[test]
