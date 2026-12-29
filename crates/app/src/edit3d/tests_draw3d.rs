@@ -352,7 +352,8 @@ fn a_move_in_3d_reads_the_unit() {
     r.key(Key::Escape);
     r.leave();
     let mut e = std::mem::take(&mut r.a.view.e3);
-    e.set_sel(&mut r.a.ed, vec![Target::new(Cat::Wall, r.a.ed.walls[0].id)]);
+    let wall = r.a.ed.walls[0].id;
+    e.set_sel(&mut r.a.ed, vec![Target::new(Cat::Wall, wall)]);
     r.a.view.e3 = e;
     r.settle();
     r.a.ed.selection = vec![crate::editor::Sel::Wall(r.a.ed.walls[0].id)];
