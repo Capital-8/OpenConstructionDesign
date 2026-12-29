@@ -157,6 +157,7 @@
  "whereis.arch.component": "family, block, object, আসবাব, place object, insert object",
  "whereis.arch.refplane": "নির্মাণ রেখা, গাইড লাইন, রেফারেন্স লাইন, অক্ষরেখা",
  "whereis.arch.room": "space, area, premises, রুম ট্যাগ, রুমের সীমানা",
+ "whereis.arch.wall_room": "দেয়াল দিয়ে আয়তক্ষেত্র, চার দেয়াল, রুমের দেয়াল, ঘরের দেয়াল, দেয়ালের বাক্স",
  "whereis.arch.zone": "অ্যাপার্টমেন্ট, ইউনিট, এলাকা গ্রুপ, অগ্নি বিভাগ",
  "whereis.arch.opening": "hole, void, cutout, দেয়ালের ওপেনিং",
  "whereis.arch.curtain_wall": "glazing, facade, storefront, কাচের দেয়াল",

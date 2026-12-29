@@ -154,6 +154,7 @@
  "whereis.arch.component": "família, bloco, objeto, mobiliário, inserir objeto, inserir componente",
  "whereis.arch.refplane": "linha de construção, linha-guia, linha de referência, linha de eixo",
  "whereis.arch.room": "espaço, área, ambiente, identificação de ambiente, contorno de ambiente",
+ "whereis.arch.wall_room": "parede retangular, quatro paredes, paredes do espaço, paredes do cômodo, paredes dos cômodos, caixa de paredes",
  "whereis.arch.zone": "apartamento, unidade, grupo de áreas, compartimento corta-fogo",
  "whereis.arch.opening": "furo, vazio, recorte, abertura na parede",
  "whereis.arch.curtain_wall": "envidraçamento, fachada, vitrine, parede de vidro",
