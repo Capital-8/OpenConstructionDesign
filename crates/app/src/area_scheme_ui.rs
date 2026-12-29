@@ -118,7 +118,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     }
 }
 
-/// Where the name of the scheme whose delete waits for an answer is kept.
+/// The question before a scheme goes.
 fn ask_id() -> egui::Id {
     egui::Id::new("area_scheme.ask_delete")
 }
@@ -135,22 +135,23 @@ fn body(ui: &mut egui::Ui, ed: &Editor, s: &crate::editor::area_scheme::Shown, t
     let area = |v: f64| crate::units::fmt_area_in(v, units);
     let ask = ask_id();
     if let Some(c) = chooser(ui, ed) {
-        ui.data_mut(|d| d.remove::<String>(ask));
+        ui_kit::asked::<String>(ui.ctx(), ask);
         *act = Some(Act::Choose(c));
     }
+    let mut pressed = false;
     ui.horizontal(|ui| {
         if let Some(n) = text(ui, &s.scheme, &s.scheme, 180.0) {
             *act = Some(Act::Rename(n));
         }
         if Button::quiet(&tr("drafting_view.delete", &[])).small().show(ui, &th).clicked() {
             if holds_areas(&ed.model, &s.scheme) {
-                ui.data_mut(|d| d.insert_temp(ask, s.scheme.clone()));
+                pressed = true;
             } else {
                 *act = Some(Act::DeleteScheme);
             }
         }
     });
-    if ui.data(|d| d.get_temp::<String>(ask)).as_ref() == Some(&s.scheme) {
+    if ui_kit::asking(ui.ctx(), ask, &s.scheme, pressed) {
         ui_kit::warn_note(ui, tr("area_scheme.delete_ask", &[("name", s.scheme.as_str())]));
         ui.horizontal_wrapped(|ui| {
             let yes = ui_kit::confirm_danger_button(ui, tr("drafting_view.delete", &[]), true).clicked();
@@ -159,7 +160,7 @@ fn body(ui: &mut egui::Ui, ed: &Editor, s: &crate::editor::area_scheme::Shown, t
                 *act = Some(Act::DeleteScheme);
             }
             if yes || no {
-                ui.data_mut(|d| d.remove::<String>(ask));
+                ui_kit::asked::<String>(ui.ctx(), ask);
             }
         });
     }
@@ -252,6 +253,35 @@ mod tests {
                 egui::CentralPanel::default().show(ctx, |ui| legend(ui, ed, ui.max_rect(), &tok));
             });
         }
+    }
+
+    #[test]
+    fn the_question_before_a_scheme_goes_closes_when_the_card_is_left() {
+        let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+        ed.toggle_area_scheme().unwrap();
+        let shown = ed.area_scheme.clone().unwrap();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let tok = crate::shell::tokens(&th);
+        let ask = tr("area_scheme.delete_ask", &[("name", shown.scheme.as_str())]);
+        let mut frame = |ed: &mut Editor| {
+            let o = ctx.run(Default::default(), |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| legend(ui, ed, ui.max_rect(), &tok));
+            });
+            o.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == ask))
+        };
+        frame(&mut ed);
+        assert!(!frame(&mut ed));
+        ui_kit::asking(&ctx, ask_id(), &shown.scheme, true);
+        frame(&mut ed);
+        assert!(frame(&mut ed) && frame(&mut ed), "it stays while the card is shown");
+        ed.area_scheme = None;
+        frame(&mut ed);
+        frame(&mut ed);
+        ed.area_scheme = Some(shown);
+        frame(&mut ed);
+        assert!(!frame(&mut ed), "the card opened again asks nothing");
     }
 
     #[test]
