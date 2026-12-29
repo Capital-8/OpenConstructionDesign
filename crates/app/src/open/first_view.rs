@@ -325,7 +325,7 @@ pub fn on_swap(a: &mut EditorApp) {
             fit_plan(a);
         }
         // nothing drawn yet: the first wall goes on the plan, unless the person starts in 3D
-        First::ThreeD if plan_points(a).is_empty() && a.ed.bodies.is_empty() && !starts_in_3d(a) => {
+        First::ThreeD if a.ed.project.path().is_none() && plan_points(a).is_empty() && a.ed.bodies.is_empty() && !starts_in_3d(a) => {
             a.view3d = false;
             a.plan.fit(&a.ed);
         }
