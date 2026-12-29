@@ -143,9 +143,23 @@ fn moving_by_a_far_corner_lands_on_that_corner() {
     r.settle();
     // from the top corner of one wall to that of the other: 4 m along y
     r.lone_click([4.0, -t, h]);
+    let mut seen = vec![];
+    let at2 = r.screen([4.0, 4.0 - t, high]);
+    for k in 0..4 {
+        r.frame(vec![Event::PointerMoved(at2)]);
+        let mt = crate::interact::sessions::modify::tool(&r.a.ed).map(|m| (m.pts.clone(), m.cursor));
+        let e = &r.a.view.e3;
+        seen.push(format!(
+            "{k}: snap {:?} tool {:?} plan_tool {} corners {} scope {:?} plan_z {:?} body {} drag {} off {} mt {mt:?}",
+            e.snap.map(|s| (s.kind, s.p)), e.tool, e.plan_tool.is_some(), plan_route::takes_corners(&r.a.ed),
+            r.a.ed.ix.scope().kind(), e.plan_z, e.body.is_some(), e.drag.is_some(), e.snaps_off
+        ));
+    }
+    let top = body_box(&r, Target::new(Cat::Wall, far));
+    seen.push(format!("far wall {top:?} h {h} t {t} high {high} old {}", r.a.ed.scene_old().is_some()));
     r.lone_click([4.0, 4.0 - t, high]);
     let at = r.a.ed.model.column(c).unwrap().at;
-    assert!(near(at.0, 1.0, 0.02) && near(at.1, 1.0, 0.02), "{at:?} {}", r.status());
+    assert!(near(at.0, 1.0, 0.02) && near(at.1, 1.0, 0.02), "{at:?} {} {seen:#?}", r.status());
 }
 
 #[test]
