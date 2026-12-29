@@ -38,7 +38,7 @@ env:
   PREVIEW_BASE: "1.5.0"
 
 jobs:
-  # max-parallel: one run holds about 10 runners, the account has 20 shared with another project
+  # max-parallel and the extra needs keep one run at 10 runners (20 are shared); longest units go first
   plan:
     name: plan
     runs-on: ubuntu-latest
@@ -207,7 +207,7 @@ jobs:
     timeout-minutes: 55
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 6
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.tests) }}
     env:
@@ -314,12 +314,12 @@ jobs:
         os: ${{ fromJSON(needs.plan.outputs.os) }}
         unit:
           - {crate: ddc-app, shard: 1/4}
-          - {crate: ddc-app, shard: 2/4}
-          - {crate: ddc-app, shard: 3/4}
           - {crate: ddc-app, shard: 4/4}
+          - {crate: ddc-app, shard: 3/4}
+          - {crate: ddc-app, shard: 2/4}
           - {crate: ddc-model}
-          - {crate: ddc-render}
           - {crate: ddc-io, features: link}
+          - {crate: ddc-render}
     env:
       # software adapter present (Windows: built in, ubuntu: mesa-vulkan-drivers): a picture test that
       # finds no adapter, or no reference picture, fails instead of passing unseen
@@ -384,7 +384,7 @@ jobs:
   # The Python package: its generated methods match the command registry, and it drives a ddc of this commit.
   python-api:
     name: python package
-    needs: plan
+    needs: [plan, build]
     if: needs.plan.outputs.done != 'true'
     uses: ./.github/workflows/python-api.yml
 
@@ -429,7 +429,7 @@ jobs:
 
   uq:
     name: uq quality bench (advisory)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, test]
     # in full runs only: the score never blocks
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: windows-latest
@@ -488,7 +488,7 @@ jobs:
 
   macos-check:
     name: macOS build check (beta, advisory)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, test]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' }}
     runs-on: macos-latest
     timeout-minutes: 90
