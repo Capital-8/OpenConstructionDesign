@@ -15,5 +15,7 @@
  "requant.newer": "Proyek ini dihitung oleh versi yang lebih baru. Kuantitas ditampilkan apa adanya.",
  "requant.continue": "Lanjutkan",
  "requant.recalc": "Hitung ulang",
- "requant.moved": "Elemen yang bergeser: {n}"
+ "requant.moved": "Elemen yang bergeser: {n}",
+ "requant.old.curtain": "Dinding tirai sudah menampilkan angka baru; “Hitung ulang” menunjukkan apa yang berubah.",
+ "requant.totals": "Total sebelum dan sesudah"
 }

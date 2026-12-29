@@ -1451,6 +1451,10 @@ impl crate::WorkerCopy {
         if let Ok(w) = warm(&m.db) {
             ready(w);
         }
+        // not in any table: the recompute that lists the change is still to be offered
+        if crate::old_figures::curtains_changed(&m.db)? {
+            return Ok(false);
+        }
         for t in DERIVED {
             if m.db.prepare(&format!("SELECT * FROM {t}")).is_ok() {
                 m.db.execute_batch(&format!("CREATE TEMP TABLE keep_{t} AS SELECT * FROM main.{t}"))?;
