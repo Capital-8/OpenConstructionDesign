@@ -1997,7 +1997,7 @@ fn openings_past_a_joint(
             // a door that stands in a joint piece too is spared to its own wall there already
             let spared = crossed.spares(i, &o);
             // its full box was taken off: back comes all outside its footprint, in a neighbour or in none
-            if !spared && !found.is_empty() {
+            if !spared {
                 for (q, a) in qtys[i].iter_mut().zip(&outside).filter(|(q, _)| q.plan_area > 0.0) {
                     q.volume += a * o.height;
                 }
