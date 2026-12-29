@@ -85,6 +85,22 @@ pub fn action_row(
     keys: &str,
     strong: bool,
 ) -> egui::Response {
+    let mark = |ui: &Ui, ic: Rect, ink: Color32| icons.paint(ui, &icon_name(icon, false), 20, ic, ink);
+    marked_row(ui, th, mark, title, sub, keys, strong, None)
+}
+
+/// [`action_row`] with a mark the caller paints; `title_ink` keeps the title in that colour at rest.
+#[allow(clippy::too_many_arguments)]
+pub fn marked_row(
+    ui: &mut Ui,
+    th: &Theme,
+    mark: impl FnOnce(&Ui, Rect, Color32),
+    title: &str,
+    sub: &str,
+    keys: &str,
+    strong: bool,
+    title_ink: Option<Color32>,
+) -> egui::Response {
     let w = ui.available_width();
     // the caption wraps to a second line before it is ever cut
     let keys_w = if keys.is_empty() {
@@ -129,7 +145,7 @@ pub fn action_row(
     // `inward(d)` is the x coordinate `d` points in from the side the row starts on
     let inward = |d: f32| if rtl { r.right() - d } else { r.left() + d };
     let ic = Rect::from_center_size(egui::pos2(inward(20.0), r.center().y), Vec2::splat(20.0));
-    icons.paint(ui, &icon_name(icon, false), 20, ic, fg);
+    mark(ui, ic, fg);
     let mut room = r.width() - 40.0 - 8.0;
     if !keys.is_empty() {
         let (x, align) = match rtl {
@@ -145,7 +161,7 @@ pub fn action_row(
         );
         room -= g.width() + 12.0;
     }
-    let tg = elided(ui, title, th.font(Role::BodyStrong), fg, room);
+    let tg = elided(ui, title, th.font(Role::BodyStrong), title_ink.unwrap_or(fg), room);
     if let Some(sg) = sub_g {
         let top = r.center().y - (tg.size().y + sg.size().y + 2.0) / 2.0;
         let y2 = top + tg.size().y + 2.0;
