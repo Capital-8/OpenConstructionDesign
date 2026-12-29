@@ -697,7 +697,7 @@ fn solve_node(
             }
             node + e.n * e.smax // straight continuation: square end along the normal
         } else {
-            intersect(
+            let p = intersect(
                 node + e.n * e.smax,
                 e.t,
                 node + f.n * f.smin,
@@ -707,7 +707,12 @@ fn solve_node(
             .ok_or(JoinError::NearlyParallel {
                 a: e.strip,
                 b: f.strip,
-            })?
+            })?;
+            let limit = MITER_LIMIT * (e.smax - e.smin + f.smax - f.smin);
+            match (p - node).len() > limit {
+                true => flat_meeting(e, f, node, tol).unwrap_or(p),
+                false => p,
+            }
         };
         left.push(p);
     }
@@ -730,6 +735,18 @@ fn solve_node(
         }
     }
     Ok(out)
+}
+
+/// Where the faces of two ends nearly in line meet when their crossing is too far off: on the
+/// line that halves their angle, at the face farther out, so neither wall loses a wedge. `None`
+/// for a sharp or right angle: there the walls do lie in each other up to the crossing.
+fn flat_meeting(e: &End, f: &End, node: V2, tol: Tol) -> Option<V2> {
+    if e.t.dot(f.t) >= 0.0 {
+        return None;
+    }
+    let (x, s) = if e.smax >= -f.smin { (e, e.smax) } else { (f, f.smin) };
+    let w = e.t - f.t;
+    intersect(node + x.n * s, x.t, node, V2 { x: -w.y, y: w.x }, tol.angle)
 }
 
 /// The ends of a node counterclockwise.
@@ -2119,6 +2136,21 @@ mod tests {
                     }
                     covered_once(&s, &joint_rings(&s).0, from);
                 }
+            }
+        }
+    }
+
+    /// Two of four walls nearly in line: their faces cross 0.86 m off the node, and one of the two
+    /// was thinned down to there or the other ran on beside it.
+    #[test]
+    fn walls_nearly_in_line_at_a_node_of_four_keep_their_thickness() {
+        for (first, last) in [(0.08, 0.05), (0.05, 0.08)] {
+            for deg in [179.0, 181.0] {
+                let s = star(&[(0.0, first), (60.0, 0.1), (120.0, 0.1), (deg, last)]);
+                let (rings, _) = joint_rings(&s);
+                covered_once(&s, &rings, 0.003);
+                let filler = &join(&s, Tol::default()).unwrap().fillers[0];
+                assert!(filler.iter().all(|p| p.len() < 0.2), "{first} {last} {deg}: {filler:?}");
             }
         }
     }
