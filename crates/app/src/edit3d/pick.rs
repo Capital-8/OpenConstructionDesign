@@ -1703,6 +1703,69 @@ pub(crate) mod tests {
         assert_eq!(ids(&b, &cam, on(-1.0))[0], w);
     }
 
+    /// Beside an edge of a thin bar the face turned to the eye gives the normal, not the one the
+    /// edge shares with it.
+    #[test]
+    fn a_thin_hit_has_the_normal_of_the_face_seen() {
+        let (cam, _) = before_a_wall();
+        let b = Bodies::from_list(vec![pipe(5, 1.0, 0.3)]);
+        let on = cam.to_screen(Vec3::new(1.0, 0.3, 2.0)).unwrap();
+        for x in [-3.0, 3.0] {
+            let h = b.pointed(&Scene::default(), &cam, on + egui::vec2(x, 0.0), &ALL);
+            assert!(h.len() == 1 && h[0].normal.y > 0.9, "{x} px: {h:?}");
+        }
+    }
+
+    /// A low thin wall seen from above at an angle, taken from beside its far top edge: the hit is on
+    /// its front, which shows most, and on the top only where the pointer is on the top.
+    #[test]
+    fn beside_a_thin_wall_seen_from_above_the_front_is_the_face() {
+        let oc = ddc_render::OrbitCamera { target: Vec3::ZERO, pitch: 0.8, yaw: std::f32::consts::FRAC_PI_2, distance: 14.0, ..Default::default() };
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let (pos, tris) = bar(Vec3::new(-2.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0), 0.05, 0.2, Vec3::Z);
+        let b = Bodies::from_list(vec![Body::own(Target::new(Cat::Wall, 1), pos, tris, 0)]);
+        let far = cam.to_screen(Vec3::new(0.3, -0.025, 0.1)).unwrap();
+        let foot = cam.to_screen(Vec3::new(0.3, 0.025, -0.1)).unwrap();
+        for at in [far - egui::vec2(0.0, 3.0), foot + egui::vec2(0.0, 3.0)] {
+            let h = b.pointed(&Scene::default(), &cam, at, &ALL);
+            assert!(h.len() == 1 && h[0].normal.y > 0.99 && (h[0].point.y - 0.025).abs() < 2e-3, "{at:?}: {h:?}");
+        }
+        let top = b.pointed(&Scene::default(), &cam, cam.to_screen(Vec3::new(0.3, 0.0, 0.1)).unwrap(), &ALL);
+        assert!(top[0].normal.z > 0.99, "{top:?}");
+    }
+
+    /// A bar of a railing is taken by a click on it from 4 m to 400 m, before a wall and over
+    /// nothing; between two bars that stand far apart on the screen the click goes through.
+    #[test]
+    fn a_bar_of_a_railing_is_taken_near_and_far() {
+        let (mut pos, mut tris): (Vec<Vec3>, Vec<[u32; 3]>) = (vec![], vec![]);
+        for k in -40..=40 {
+            let x = k as f32 * 0.12;
+            let (p, t) = bar(Vec3::new(x, 0.0, 0.0), Vec3::new(x, 0.0, 1.0), 0.015, 0.015, Vec3::X);
+            let n = pos.len() as u32;
+            pos.extend(p);
+            tris.extend(t.into_iter().map(|t| t.map(|i| i + n)));
+        }
+        let rail = Body::own(Target::new(Cat::Mesh, 7), pos, tris, 0);
+        let wall = cube(Target::new(Cat::Wall, 9), Vec3::new(0.0, -20.0, 0.0), 30.0);
+        for d in [4.0, 10.0, 25.0, 60.0, 150.0, 400.0] {
+            let oc = ddc_render::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.5), pitch: 0.0, yaw: std::f32::consts::FRAC_PI_2, distance: d, ..Default::default() };
+            let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+            let on = |x: f32| cam.to_screen(Vec3::new(x, 0.0, 0.5)).unwrap();
+            for list in [vec![rail.clone()], vec![rail.clone(), wall.clone()]] {
+                let b = Bodies::from_list(list);
+                for (k, off) in (-10..=10).flat_map(|k| [-0.7, 0.0, 0.7].map(|o| (k, o))) {
+                    let got = ids(&b, &cam, on(k as f32 * 0.12) + egui::vec2(off, 0.0));
+                    assert_eq!(got.first(), Some(&(Cat::Mesh, 7)), "{d} m, bar {k}, {off} px: {got:?}");
+                }
+            }
+        }
+        let oc = ddc_render::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.5), pitch: 0.0, yaw: std::f32::consts::FRAC_PI_2, distance: 4.0, ..Default::default() };
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let b = Bodies::from_list(vec![rail, wall]);
+        assert_eq!(ids(&b, &cam, cam.to_screen(Vec3::new(0.06, 0.0, 0.5)).unwrap()), [(Cat::Wall, 9)], "between two bars");
+    }
+
     /// The corner of a wall is no thin element: a pipe before it wins there too, and right beside
     /// the corner the wall is not offered.
     #[test]
