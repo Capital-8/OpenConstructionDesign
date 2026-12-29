@@ -11,7 +11,7 @@ use ddc_ui::notify::Level;
 use ddc_ui::theme::{control, space, stroke, Role};
 use ddc_ui::widgets::{self, Button, MenuTone, TextField};
 use ddc_ui::Theme;
-use egui::{self, Align, Key, Layout};
+use egui::{self, Align, Layout};
 
 use crate::editor::OpFn;
 use crate::shell::EditorApp;
