@@ -18,7 +18,7 @@ use ddc_render::texture::{self, TexLayer, TextureSet, MAX_LAYERS};
 use crate::editor::Editor;
 
 /// Largest image side taken from a file; bigger ones are refused, not scaled.
-const MAX_SIDE: u32 = 8192;
+pub(crate) const MAX_SIDE: u32 = 8192;
 
 /// Texture layer per element and per wall layer.
 #[derive(Clone, Default, Debug)]

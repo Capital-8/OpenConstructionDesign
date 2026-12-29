@@ -119,6 +119,8 @@ pub struct Form {
     pub dy: f64,
     /// PDF sheet scale 1:N.
     pub pdf_ratio: f64,
+    /// Page of a PDF file, from 1.
+    pub pdf_page: f64,
     pub msg: Vec<String>,
 }
 
@@ -132,6 +134,7 @@ impl Default for Form {
             dx: 0.0,
             dy: 0.0,
             pdf_ratio: 100.0,
+            pdf_page: 1.0,
             msg: vec![],
         }
     }
@@ -271,7 +274,18 @@ impl EditorApp {
         let files = std::mem::take(&mut self.drawing_form.files);
         let (unit, ratio) = (UNITS[self.drawing_form.unit].1, self.drawing_form.pdf_ratio);
         // the files are read on a worker (cancellable); `place_read` places what it brings
-        crate::open::build::start_underlay(self, files, unit, ratio);
+        let page = self.drawing_form.pdf_page.max(1.0) as usize - 1;
+        crate::open::build::start_underlay(self, files, unit, ratio, page);
+    }
+
+    /// Adds which page of a many-page PDF was placed to what the placing said.
+    pub(crate) fn say_pdf_pages(&mut self, pages: Vec<(String, usize, usize)>) {
+        for (name, n, m) in pages {
+            let line = crate::tr("dlg.dw.pdf_page_of", &[("name", &name), ("n", &n.to_string()), ("m", &m.to_string())]);
+            self.drawing_form.msg.push(line.clone());
+            let said = self.ed.status.take().map_or_else(|| line.clone(), |s| format!("{s} {line}"));
+            self.ed.say(crate::status::Severity::Info, said);
+        }
     }
 
     /// The read files of [`Self::place_files`], placed on their levels.
@@ -506,6 +520,20 @@ impl EditorApp {
                     NumberField::new("dwg_pdf", &mut form.pdf_ratio, nf)
                         .labelled_by(lid, &pdf_lbl)
                         .range(1.0, 10000.0)
+                        .width(DW_NUM_W)
+                        .show(ui, &th)
+                        .response
+                })
+                .inner
+                .why_hover(crate::tr("dlg.dw.pdf_only", &[]));
+                let page = crate::tr("dlg.dw.pdf_page", &[]);
+                ui.label(&page);
+                ui.add_enabled_ui(has_pdf, |ui| {
+                    NumberField::new("dwg_pdf_page", &mut form.pdf_page, nf)
+                        .labelled_by(lid, &page)
+                        .range(1.0, 100_000.0)
+                        .decimals(0)
+                        .step(1.0)
                         .width(DW_NUM_W)
                         .show(ui, &th)
                         .response
