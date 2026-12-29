@@ -740,6 +740,30 @@ pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
         .collect()
 }
 
+/// Where a line of `w` px gets round ends, as the PDF prints it: lines that meet then leave no
+/// notch. Cut lines end square, and a hair line shows none.
+fn end_caps(pts: &[Pos2], closed: bool, w: f32, layer: usize) -> Vec<Pos2> {
+    if closed || w < 1.5 || ddc_io::sheets::LAYERS.get(layer) == Some(&"Cut") {
+        return vec![];
+    }
+    pts.first().into_iter().chain(pts.last()).copied().collect()
+}
+
+#[cfg(test)]
+mod end_cap_tests {
+    use super::*;
+
+    #[test]
+    fn a_heavy_edge_line_has_round_ends_and_a_cut_line_none() {
+        let pts = [Pos2::new(0.0, 0.0), Pos2::new(10.0, 0.0)];
+        let layer = |n: &str| ddc_io::sheets::LAYERS.iter().position(|l| *l == n).unwrap();
+        assert_eq!(end_caps(&pts, false, 3.0, layer("Projection")), pts.to_vec());
+        assert!(end_caps(&pts, false, 3.0, layer("Cut")).is_empty());
+        assert!(end_caps(&pts, false, 1.0, layer("Projection")).is_empty());
+        assert!(end_caps(&pts, true, 3.0, layer("Projection")).is_empty());
+    }
+}
+
 /// Sheet `id` composed as the canvas draws it, in the project's document language.
 pub fn compose_doc(ed: &Editor, id: i64) -> Result<Composed, String> {
     with_ctx_in(ed, doc_lang(&ed.model), None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx)).map_err(|e| e.0)
@@ -1331,6 +1355,11 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                     |c| Color32::from_rgb(c[0], c[1], c[2]),
                 );
                 let s = Stroke::new(w, tone(c));
+                if !faded {
+                    for p in end_caps(&pts, *closed, w, *layer) {
+                        painter.circle_filled(p, w / 2.0, c);
+                    }
+                }
                 painter.add(if *closed {
                     egui::Shape::closed_line(pts, s)
                 } else {
