@@ -136,7 +136,7 @@
  "sch.fmt.delete": "Poista sääntö",
  "sch.fmt.add": "Lisää sääntö",
  "sch.fmt.unread": "Ei ole sääntö: {t}",
- "sch.fmt.between": "välillä",
+ "sch.fmt.between": "on välillä",
  "sch.fmt.other": "muu ehto",
  "sch.fmt.count": "Väritettyjä rivejä: {n}",
  "sch.fmt.red": "Punainen",

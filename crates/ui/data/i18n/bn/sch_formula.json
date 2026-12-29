@@ -136,7 +136,7 @@
  "sch.fmt.delete": "নিয়ম মুছুন",
  "sch.fmt.add": "নিয়ম যোগ করুন",
  "sch.fmt.unread": "নিয়ম নয়: {t}",
- "sch.fmt.between": "এর মধ্যে",
+ "sch.fmt.between": "এই সীমার মধ্যে",
  "sch.fmt.other": "অন্য শর্ত",
  "sch.fmt.count": "রঙিন সারি: {n}",
  "sch.fmt.red": "লাল",

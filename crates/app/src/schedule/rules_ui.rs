@@ -14,6 +14,8 @@ use ddc_ui::widgets::{self, Button, Cell, Column, FieldOutput, RowState, Table, 
 
 /// Width of a value field.
 const VALUE_W: f32 = 110.0;
+/// Width of the condition list; the longest names take half as much again.
+const OP_W: f32 = 130.0;
 /// Width of the example table.
 const SAMPLE_W: f32 = 560.0;
 /// Rows and columns of the example at most.
@@ -233,7 +235,11 @@ pub fn editor(ui: &mut egui::Ui, th: &Theme, salt: &str, rules: &mut Vec<Rule>, 
     for (n, r) in rules.iter_mut().enumerate() {
         ui.push_id((salt, n), |ui| {
             if r.raw.as_ref().is_none_or(|j| j.is_object()) {
-                ui.horizontal(|ui| condition(ui, th, id.with(("typing", n)), r, src.cols, &titles, u, lang));
+                let amiss = ui.horizontal(|ui| condition(ui, th, id.with(("typing", n)), r, src.cols, &titles, u, lang)).inner;
+                // on its own line: beside two values it would leave the window
+                if amiss {
+                    ui.label(egui::RichText::new(tr("click.err.number")).color(th.sem().error));
+                }
             }
             if let Some(text) = r.unread() {
                 let say = crate::tr_in(lang, "sch.fmt.unread", &[("t", &text)]);
@@ -282,9 +288,9 @@ pub fn editor(ui: &mut egui::Ui, th: &Theme, salt: &str, rules: &mut Vec<Rule>, 
     }
 }
 
-/// Column, condition and value.
+/// Column, condition and value; true when a value that has to be a number is none.
 #[allow(clippy::too_many_arguments)]
-fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[Col], titles: &[String], u: Units, lang: Lang) {
+fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[Col], titles: &[String], u: Units, lang: Lang) -> bool {
     let tr = |k: &str| crate::tr_in(lang, k, &[]);
     let at = cols.iter().position(|c| c.key == r.key);
     let kind = at.map(|j| cols[j].kind);
@@ -308,7 +314,7 @@ fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[
     let words: Vec<String> = ops.iter().map(|o| tr(o.label_key())).collect();
     let words: Vec<&str> = words.iter().map(String::as_str).collect();
     let mut k = ops.iter().position(|o| *o == c.op).unwrap_or(0);
-    let asked = widgets::dropdown(ui, th, "op", &mut k, &words, Some(VALUE_W));
+    let asked = widgets::dropdown(ui, th, "op", &mut k, &words, Some(OP_W));
     if asked.on_hover_text(tr("sch.fmt.when")).changed() {
         if c.op == Op::Other {
             c.a.clear();
@@ -317,7 +323,7 @@ fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[
         r.when = join(&c);
     }
 
-    let (mut typed, mut focus) = (false, false);
+    let (mut typed, mut focus, mut amiss) = (false, false, false);
     if !matches!(c.op, Op::Filled | Op::Empty) {
         let name = tr("fe.col.value");
         let mark = ui_decimal_mark();
@@ -348,9 +354,7 @@ fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[
             ui.label("\u{2013}");
             one(ui, "b", &mut c.b, wrong.1);
         }
-        if wrong.0 || wrong.1 {
-            ui.label(egui::RichText::new(&not_number).color(th.sem().error));
-        }
+        amiss = wrong.0 || wrong.1;
     }
     if typed {
         r.when = join(&c);
@@ -368,6 +372,7 @@ fn condition(ui: &mut egui::Ui, th: &Theme, id: egui::Id, r: &mut Rule, cols: &[
             r.when = join(&Cond { op: Op::Has, ..c });
         }
     }
+    amiss
 }
 
 fn colour(ui: &mut egui::Ui, th: &Theme, r: &mut Rule, lang: Lang) {
