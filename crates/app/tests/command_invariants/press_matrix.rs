@@ -23,6 +23,7 @@ const ESC: usize = 4;
 const QUIET: &[(&str, &str, &str)] = &[
     ("OpenConstructionERP", "*", "the browser opens"),
     ("OpenConstructionAcademy", "*", "the browser opens"),
+    ("3,000", "halfway", "the wall already has this height"),
 ];
 /// (id or control, state or `*`, why Esc leaves something open).
 const STAYS: &[(&str, &str, &str)] = &[
@@ -31,6 +32,12 @@ const STAYS: &[(&str, &str, &str)] = &[
     ("help.tutorial", "*", "the same lesson card"),
     ("Graphics", "*", "a strip of the 3D view beside the tools; Esc is the tool's"),
     ("view.vg_3d", "*", "the same strip"),
+];
+
+/// What keeps moving after the press because that is what it is for.
+const MOVES: &[(&str, &str, &str)] = &[
+    ("Auto-orbit the model", "*", "the model turns until it is stopped"),
+    ("view.orbit_auto", "*", "the model turns until it is stopped"),
 ];
 
 /// The 3D callbacks are new objects in every frame: their place stands in for them.
@@ -105,6 +112,18 @@ fn saved_file() -> &'static PathBuf {
     })
 }
 
+/// A shape in a few words, for a fault text.
+fn short(s: &egui::epaint::ClippedShape) -> String {
+    let b = s.shape.visual_bounding_rect();
+    let text = match &s.shape {
+        egui::Shape::Text(t) => format!("text {:?}", t.galley.text().chars().take(30).collect::<String>()),
+        egui::Shape::Rect(_) => "rect".into(),
+        egui::Shape::Vec(v) => format!("group of {}", v.len()),
+        _ => "shape".into(),
+    };
+    format!("{text} {b:.1?} clip {:.1?}", s.clip_rect)
+}
+
 struct Rig {
     a: EditorApp,
     ctx: egui::Context,
@@ -114,6 +133,8 @@ struct Rig {
     shapes: Vec<egui::epaint::ClippedShape>,
     /// Something went to the system: a link, the clipboard, a window command.
     sent: bool,
+    /// What differed last between two frames of a picture that did not rest.
+    moving: String,
 }
 
 impl Rig {
@@ -135,7 +156,7 @@ impl Rig {
         ddc_app::file_pick::script_picks(vec![]);
         let ctx = new_ctx();
         let (nodes, windows, shapes) = Default::default();
-        let mut r = Rig { a, ctx, t: 1.0, nodes, windows, shapes, sent: false };
+        let mut r = Rig { a, ctx, t: 1.0, nodes, windows, shapes, sent: false, moving: String::new() };
         r.rest();
         match st {
             St::Empty | St::Project | St::ReadOnly => {}
@@ -240,6 +261,10 @@ impl Rig {
             if self.shapes == was {
                 return true;
             }
+            self.moving = match self.shapes.iter().zip(&was).find(|(a, b)| a != b) {
+                Some((now, old)) => format!("{} after {}", short(now), short(old)),
+                None => format!("{} shapes after {}", self.shapes.len(), was.len()),
+            };
         }
         false
     }
@@ -278,6 +303,7 @@ impl Rig {
             said: (a.ed.status_seq, a.sh.toasts.history.len(), a.ed.status.clone()),
             asked: ddc_app::file_pick::script_asked(),
             camera: format!("{:?}", a.view.camera),
+            focus: self.ctx.memory(|m| m.focused()),
             shapes: self.shapes.clone(),
         }
     }
@@ -295,6 +321,7 @@ struct Look {
     /// File dialogs asked for.
     asked: u32,
     camera: String,
+    focus: Option<egui::Id>,
     shapes: Vec<egui::epaint::ClippedShape>,
 }
 
@@ -329,8 +356,8 @@ fn listed(list: &[(&str, &str, &str)], what: &str, st: St) -> bool {
 
 /// What the press left behind, then Esc, then one undo.
 fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue], row: &mut Row) {
-    if !r.rest() {
-        row.faults.push("the picture never comes to rest".into());
+    if !r.rest() && !listed(MOVES, what, st) {
+        row.faults.push(format!("the picture never comes to rest: {}", r.moving));
     }
     let now = r.look();
     let swapped = now.uid != was.uid;
@@ -351,6 +378,7 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
     see(now.said != was.said, format!("says {:?}", now.said.2.as_deref().unwrap_or("(notice)")));
     see(now.asked != was.asked, "asks for a file".into());
     see(now.camera != was.camera, "3D camera".into());
+    see(now.focus.is_some() && now.focus != was.focus, "keyboard focus".into());
     see(r.sent, "goes to the system".into());
     see(now.shapes != was.shapes, "picture".into());
     if row.seen.is_empty() && !listed(QUIET, what, st) {
@@ -524,6 +552,8 @@ fn press_control(want: &Target, st: St) -> Option<Row> {
     }
     r.frame(0.05, vec![Event::PointerGone]);
     r.rest();
+    // where it stands now: the panel may have settled since
+    let at = targets(&r, &want.tab).into_iter().find(|(k, _)| *k == id).map_or(at, |(_, t)| t.rect.center());
     let was = r.look();
     r.sent = false;
     r.click(at, PointerButton::Primary);

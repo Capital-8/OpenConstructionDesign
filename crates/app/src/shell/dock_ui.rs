@@ -374,6 +374,7 @@ impl EditorApp {
 
     /// Back to default sizes; egui's own panel state goes too, or the old width would win.
     pub(super) fn panels_reset(&mut self, ctx: &egui::Context) {
+        let was = self.prefs.clone();
         let p = &mut self.prefs;
         p.browser_open = true;
         p.props_open = true;
@@ -386,6 +387,10 @@ impl EditorApp {
         p.ribbon_collapsed = false;
         p.fold = Default::default();
         p.save();
+        if self.prefs == was {
+            let msg = self.sh.cat.t("cmd_buttons.look.same");
+            self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+        }
         self.sh.ribbon.collapsed = false;
         self.sh.ribbon.peek = false;
         self.chrome.fold = Default::default();
