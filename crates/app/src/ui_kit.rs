@@ -1352,6 +1352,11 @@ pub fn field_end(lost_focus: bool, enter: bool, esc: bool, changed: bool) -> Fie
     }
 }
 
+/// Esc ended the edit this frame: what was typed is dropped.
+pub fn given_up(ui: &egui::Ui) -> bool {
+    ui.input(|i| i.key_pressed(egui::Key::Escape))
+}
+
 /// True for non-empty text that is not a length (the field shows the reason).
 pub fn length_text_invalid(s: &str, u: Units) -> bool {
     !s.trim().is_empty() && parse_edit_length(s, u).is_none()
@@ -1511,7 +1516,18 @@ pub fn length_drag(v: &mut f64, u: Units, max: f64) -> egui::DragValue<'_> {
         .speed(0.01)
         .range(0.0..=max)
         .custom_formatter(move |x, _| edit_length(x, u))
-        .custom_parser(move |s| parse_edit_length(s, u))
+        // zero and a minus are read; the range of the field decides
+        .custom_parser(move |s| len_commit(s, u, f64::NEG_INFINITY, f64::INFINITY, crate::units::ui_decimal_mark()).ok())
+}
+
+/// A drag number that shows and reads the decimal mark of the interface language.
+pub fn local_drag(d: egui::DragValue<'_>) -> egui::DragValue<'_> {
+    let comma = crate::units::ui_decimal_mark() == DecimalMark::Comma;
+    d.custom_formatter(move |v, decimals| {
+        let s = egui::emath::format_with_decimals_in_range(v, decimals);
+        if comma { s.replace('.', ",") } else { s }
+    })
+    .custom_parser(|s| crate::units::parse_field_number(s, crate::units::ui_decimal_mark()).ok())
 }
 
 /// Angle field in degrees, between `-max` and `max`.
