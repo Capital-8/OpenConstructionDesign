@@ -280,6 +280,7 @@
           c.dispatchEvent(new PointerEvent(type, { ...at, buttons }));
           await paint();
         }
+        c.dispatchEvent(new MouseEvent("mouseleave", at));
         for (let i = 0; i < 3; i++) await paint();
       }
       ed.watch_screen(false);
