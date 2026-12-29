@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use rusqlite::{OptionalExtension, params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
 use crate::structure::{check_beam, check_column, insert_beam, insert_column};
@@ -305,7 +305,7 @@ impl Model {
         // devices on an edited wall move with it: what is joined to them follows
         let mut hosted = vec![];
         for e in edits {
-            if let Edit::Wall { id, .. } = e {
+            if let Edit::Wall { id, .. } | Edit::WallShape { id, .. } = e {
                 hosted.extend(self.hung_on(crate::Target::Wall(*id))?);
             }
         }
