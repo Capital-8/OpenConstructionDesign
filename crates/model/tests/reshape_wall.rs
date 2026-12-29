@@ -295,13 +295,12 @@ fn a_pulled_start_leaves_the_door_where_it_stands() {
         }
     }
 
-    // a start pulled past the door: it stands outside and is named so, as past the other end
-    let spec = |along| OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
-    m.reshape_wall(w, (4.5, 0.0), (6.0, 0.0)).unwrap();
-    assert!((along(&m, d) + 1.5).abs() < 1e-9, "{}", along(&m, d));
-    assert!(m.opening_fit_rejection(w, &spec(along(&m, d))).unwrap().is_some());
-    m.undo().unwrap();
-    assert_eq!(along(&m, d), 3.0);
+    // neither end goes past the door: refused by name, nothing changes
+    for (a, b) in [((4.5, 0.0), (6.0, 0.0)), ((0.0, 0.0), (2.0, 0.0))] {
+        let e = m.reshape_wall(w, a, b).unwrap_err().to_string();
+        assert!(e.contains("opening"), "{e}");
+        assert_eq!((along(&m, d), axis(&m, w)), (3.0, ((0.0, 0.0), (6.0, 0.0))));
+    }
 }
 
 #[test]
