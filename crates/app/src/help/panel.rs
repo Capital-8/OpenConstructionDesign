@@ -418,6 +418,53 @@ pub fn body(
     go
 }
 
+/// The pieces a right-to-left line flows as, each with "a space stands before it": every word on
+/// its own, a run of left-to-right words together so they keep their order.
+fn words(t: &str) -> Vec<(bool, String)> {
+    let mut out: Vec<(bool, String)> = Vec::new();
+    let (mut spaced, mut ltr_before) = (false, false);
+    for (i, w) in t.split(' ').enumerate() {
+        spaced |= i > 0;
+        if w.is_empty() {
+            continue;
+        }
+        let ltr = !ddc_ui::rtl::contains_rtl(w);
+        match out.last_mut() {
+            Some(last) if ltr && ltr_before && spaced => {
+                last.1.push(' ');
+                last.1.push_str(w);
+            }
+            _ => out.push((spaced, w.to_string())),
+        }
+        (spaced, ltr_before) = (false, ltr);
+    }
+    out
+}
+
+/// Text and bold runs of a line. Right to left a wrapped label would stand apart from the caps
+/// around it, so the words are laid one by one; `space` carries to what follows.
+fn flow(ui: &mut egui::Ui, t: &str, strong: bool, turned: bool, space: &mut bool) {
+    let rich = |s: String| if strong { RichText::new(s).strong() } else { RichText::new(s) };
+    if !turned {
+        ui.label(rich(t.to_string()));
+        return;
+    }
+    for (before, w) in words(t) {
+        gap(ui, before || *space);
+        *space = false;
+        // no right-to-left letter tells the side of its brackets and full stop
+        let w = if ddc_ui::rtl::contains_rtl(&w) { w } else { ddc_ui::rtl::reorder_line(&w, true) };
+        ui.add(egui::Label::new(rich(w)).wrap_mode(egui::TextWrapMode::Extend));
+    }
+    *space |= t.ends_with(' ');
+}
+
+fn gap(ui: &mut egui::Ui, wanted: bool) {
+    if wanted && !kit::at_row_start(ui) {
+        ui.add_space(space::XS);
+    }
+}
+
 /// A markup line: text wraps, commands are buttons, topics are links.
 fn spans(
     ui: &mut egui::Ui,
@@ -446,17 +493,14 @@ fn spans(
         if let Some(l) = lead {
             ui.label(RichText::new(format!("{l} ")).strong());
         }
+        let mut spaced = false;
         for x in s {
+            if !matches!(x, Inline::Text(_) | Inline::Bold(_)) {
+                gap(ui, std::mem::take(&mut spaced));
+            }
             match x {
-                Inline::Text(t) => {
-                    let t = os_keys(t);
-                    // brackets around a key have no letter beside them that tells their side
-                    let bare = turned && !t.chars().any(char::is_alphanumeric);
-                    ui.label(if bare { ddc_ui::rtl::reorder_line(&t, true) } else { t });
-                }
-                Inline::Bold(t) => {
-                    ui.label(RichText::new(os_keys(t)).strong());
-                }
+                Inline::Text(t) => flow(ui, &os_keys(t), false, turned, &mut spaced),
+                Inline::Bold(t) => flow(ui, &os_keys(t), true, turned, &mut spaced),
                 Inline::Key(k) => {
                     // the caps sit in a scope of their own, which never wraps
                     let w = widgets::keycaps_width(ui.painter(), &th, k);
@@ -671,8 +715,51 @@ mod tests {
         }
     }
 
+mod tests {
+    use super::*;
+
+    /// Words and caps of an Arabic line share its rows in reading order.
     #[test]
-    fn panel_has_no_raw_egui_controls() {
+    fn a_right_to_left_line_flows_around_its_keys() {
+        let ar = "\u{62c}\u{62f}\u{627}\u{631}";
+        let line = [
+            Inline::Text(format!("{} ", vec![ar; 12].join(" "))),
+            Inline::Key("Ctrl".into()),
+            Inline::Text(format!(" {}", vec![ar; 30].join(" "))),
+        ];
+        let (cat, lib, reg) = (Catalog::new(Lang::Ar), Library::builtin(Lang::En), Registry::builtin());
+        let ctx = theme::headless_ctx();
+        let out = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                ui.set_width(320.0);
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    spans(ui, None, &line, &lib, &cat, &reg, &mut vec![]);
+                });
+            });
+        });
+        let texts: Vec<(usize, egui::Rect, String)> = (out.shapes.iter())
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => {
+                    Some((t.galley.rows.len(), t.galley.rect.translate(t.pos.to_vec2()), t.galley.text().to_string()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(texts.iter().all(|t| t.0 == 1), "a word wraps inside itself: {texts:?}");
+        let cap = texts.iter().position(|t| t.2 == "Ctrl").expect("the cap");
+        let (before, at) = (&texts[cap - 1].1, &texts[cap].1);
+        assert!((before.center().y - at.center().y).abs() < 6.0, "{before:?} {at:?}");
+        assert!(at.right() <= before.left(), "the cap follows the word before it: {before:?} {at:?}");
+    }
+
+    #[test]
+    fn a_left_to_right_run_stays_one_piece() {
+        let got = words("\u{62c} MCP server, \u{62f} ");
+        let want = [(false, "\u{62c}"), (true, "MCP server,"), (true, "\u{62f}")];
+        assert_eq!(got, want.map(|(b, w)| (b, w.to_string())).to_vec());
+    }
+
+() {
         let src = include_str!("panel.rs");
         let prod = src.split("#[cfg(test)]").next().unwrap();
         for raw in [
