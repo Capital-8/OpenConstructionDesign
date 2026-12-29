@@ -87,6 +87,20 @@ pub(crate) fn carry(db: &Connection, mut inv: Inv, id: i64, to: i64, dz: f64) ->
     Ok(inv)
 }
 
+impl crate::Model {
+    /// Names of the groups on level `id` whose instances [`crate::Model::delete_level_into`]
+    /// dissolves: a definition holds heights from its level, so the target must be as high.
+    pub fn groups_lost_into(&self, id: i64, to: i64) -> Result<Vec<String>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT DISTINCT g.name FROM group_inst i JOIN el_group g ON g.id=i.grp \
+             JOIN level a ON a.id=i.level JOIN level b ON b.id=?2 \
+             WHERE i.level=?1 AND abs(a.elevation-b.elevation)>1e-12 ORDER BY g.name",
+        )?;
+        let names = st.query_map([id, to], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(names)
+    }
+}
+
 /// Dimensions and tags of a deleted plan go with it: a later level may take its id.
 pub(crate) fn drop_dims(db: &Connection, inv: Inv, level: i64) -> Result<Inv, Error> {
     let inv = inv.restore(db, "dim", "level", level)?;
