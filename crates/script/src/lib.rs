@@ -75,20 +75,73 @@ pub const STD_VERSION: u32 = 4;
 /// The recipe last ran with an earlier load check of a long-span block it calls: the sizes and
 /// the verdict it left may differ from those of today.
 pub fn older_check(script: &str, version: i64) -> bool {
-    let since: &[&str] = match version {
-        ..3 => &["bridge", "stadium_roof", "space_frame"],
-        3 => &["bridge"],
-        _ => return false,
-    };
-    script.lines().any(|l| {
-        let code = l.split("--").next().unwrap_or("");
-        since.iter().any(|b| {
-            code.match_indices(b).any(|(i, _)| {
-                let own = !code[..i].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '"' | '\''));
-                own && code[i + b.len()..].trim_start().starts_with(['{', '('])
-            })
+    let code: Vec<&str> = script.lines().map(|l| l.split("--").next().unwrap_or("")).collect();
+    let code = code.join("\n");
+    let calls = |b: &str, differs: &dyn Fn(&str) -> bool| {
+        code.match_indices(b).any(|(i, _)| {
+            let own = !code[..i].ends_with(|c: char| c.is_alphanumeric() || matches!(c, '_' | '.' | '"' | '\''));
+            let args = code[i + b.len()..].trim_start();
+            own && args.starts_with(['{', '(']) && differs(args)
         })
-    })
+    };
+    match version {
+        ..3 => ["bridge", "stadium_roof", "space_frame"].iter().any(|b| calls(b, &|_| true)),
+        3 => calls("bridge", &bridge_differs),
+        _ => false,
+    }
+}
+
+/// Version 4 calculates a bridge otherwise only with piers, or as a truss without bracing between
+/// its top chords. What the call does not write out as a value counts as possible.
+fn bridge_differs(args: &str) -> bool {
+    let table = args.trim_start_matches(|c: char| c == '(' || c.is_whitespace());
+    let Some(fields) = table.strip_prefix('{').and_then(fields_of) else { return true };
+    let value = |k: &str| fields.iter().find(|f| f.0 == k).map(|f| f.1);
+    let text = |s: &str| s.strip_prefix(['"', '\'']).and_then(|s| s.strip_suffix(['"', '\''])).map(str::to_string);
+    let metres = |s: &str| s.parse().ok().or_else(|| parse_len(&text(s)?).ok());
+    if value("piers").is_some_and(|v| v.parse::<f64>() != Ok(0.0)) {
+        return true;
+    }
+    if value("kind").is_some_and(|v| text(v).is_some_and(|k| k != "truss")) {
+        return false;
+    }
+    let depth = match (value("depth"), value("span")) {
+        (Some(d), _) => metres(d),
+        (None, Some(s)) => metres(s).map(|s: f64| s / 12.0),
+        (None, None) => return false,
+    };
+    depth.is_none_or(|d| d < 2.6)
+}
+
+/// The `key = value` fields of a table up to its closing brace; `None` when one is given otherwise.
+fn fields_of(table: &str) -> Option<Vec<(&str, &str)>> {
+    let (mut out, mut depth, mut from, mut quote) = (vec![], 0, 0, None);
+    for (i, c) in table.char_indices() {
+        if let Some(q) = quote {
+            if c == q {
+                quote = None;
+            }
+            continue;
+        }
+        match c {
+            '"' | '\'' => quote = Some(c),
+            '{' | '(' | '[' => depth += 1,
+            ',' | ';' | '}' if depth == 0 => {
+                let field = table[from..i].trim();
+                if !field.is_empty() {
+                    let (k, v) = field.split_once('=')?;
+                    out.push((k.trim(), v.trim()));
+                }
+                if c == '}' {
+                    return Some(out);
+                }
+                from = i + 1;
+            }
+            '}' | ')' | ']' => depth -= 1,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// Hard ceiling of elements even with `allow_many`.

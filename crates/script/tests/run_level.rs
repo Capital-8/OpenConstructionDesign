@@ -122,6 +122,41 @@ fn a_recipe_with_a_load_check_of_an_earlier_version_is_told() {
     for other in ["-- bridge{span = 20}", "my_bridge{}", "g.bridge{}", "bridge_len(3)", "print('bridge(old)')", "solid.box(1, 1, 1)"] {
         assert!(!old(other), "{other}");
     }
-    assert!(ddc_script::older_check("bridge{span = 20}", 3) && !ddc_script::older_check("space_frame{nx = 4}", 3));
     assert!(!ddc_script::older_check("bridge{span = 20}", ddc_script::STD_VERSION as i64));
+}
+
+/// Version 4 changed bridges over piers and low trusses alone: nothing else is told.
+#[test]
+fn only_a_bridge_whose_result_can_change_is_told_after_version_3() {
+    let old = |s: &str| ddc_script::older_check(s, 3);
+    for same in [
+        "steel_frame{kind = 'truss_hall', span = 30}",
+        "space_frame{nx = 4}",
+        "stadium_roof{}",
+        "stair{height = 3}",
+        "tower{height = 30}",
+        "bridge{}",
+        "bridge{span = 60, width = 4}",
+        "bridge{kind = 'truss', span = 24, depth = 3}",
+        "bridge{span = '36 m', depth = '3000 mm', piers = 0}",
+        "bridge{kind = 'girder', span = 20}",
+        "bridge{kind = \"arch\", span = 20, rules = {piers = 1}}",
+        "-- bridge{piers = 2}",
+    ] {
+        assert!(!old(same), "{same}");
+    }
+    for changed in [
+        "bridge{span = 60, piers = 1}",
+        "local b, info = bridge{\n  kind = 'girder', -- plate girders\n  span = 60,\n  piers = 3,\n}",
+        "bridge{kind = 'girder', span = 60, piers = n}",
+        "bridge{span = 24}",
+        "bridge({kind = 'truss', span = 60, depth = 2.5})",
+        // not written out: it may be one of those
+        "bridge{span = param('span', 60)}",
+        "bridge{kind = k, span = 20}",
+        "bridge(opts)",
+    ] {
+        assert!(old(changed), "{changed}");
+    }
+    assert!(!ddc_script::older_check("bridge{span = 60, piers = 1}", ddc_script::STD_VERSION as i64));
 }
