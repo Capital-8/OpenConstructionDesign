@@ -30,6 +30,6 @@ jobs:
             cp target/release/ddc-app.exe "$T/b$2.exe"
           }
           build 4ca6d00217ae33748e021750b49f5bb1fab4ae4d 0
-          build 47de0fbc955d792407388ca6d7af4cf260f4bcbf 1
+          build d3bcdd726905351e350844e0611e8657c15aac05 1
       - name: measure in turn
-        run: ROUNDS=3 ONLY=100000 PYTHONUTF8=1 python tools/render_pair.py d "$T/b0.exe" fix "$T/b1.exe"
+        run: ROUNDS=3 ONLY=100000 PYTHONUTF8=1 python tools/render_pair.py d "$T/b0.exe" noshare "$T/b1.exe"
