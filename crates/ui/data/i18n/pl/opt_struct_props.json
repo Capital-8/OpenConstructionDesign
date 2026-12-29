@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Ława fundamentowa: kliknij ścianę (lub pierwszy punkt przy wyłączonym wyborze elementu nadrzędnego) · Esc — anuluj",
  "hint.strip_footing.end": "Ława fundamentowa: wskaż punkt końcowy · Esc — anuluj",
  "hint.raft.first": "Płyta fundamentowa: wskaż pierwszy punkt obrysu · Esc — anuluj",
- "hint.raft.next": "Płyta fundamentowa: następny punkt · Enter — zakończ · Esc — usuń ostatni punkt, bez punktów — anuluj",
+ "hint.raft.next": "Płyta fundamentowa: następny punkt · Enter: zakończ · Esc: usuń ostatni punkt, bez punktów: anuluj",
  "hint.brace.first": "Krzyżulec: wskaż punkt początkowy (przyciąga do słupa/belki) · Esc — anuluj",
  "hint.brace.end": "Krzyżulec: wskaż punkt końcowy · Esc — anuluj",
  "hint.truss.first": "Kratownica: wskaż początek pasa dolnego · Esc — anuluj",

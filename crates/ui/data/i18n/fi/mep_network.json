@@ -12,7 +12,7 @@
  "tool.disconnect": "Irrota",
  "tool.route": "Automaattireitti",
  "hint.conduit.first": "Putki: reitin ensimmäinen piste · Esc peruuttaa",
- "hint.conduit.next": "Putki: seuraava piste · Enter tai napsauta verkkoa lopettaaksesi · Esc — poista viimeinen piste, ilman pisteitä — peruuta",
+ "hint.conduit.next": "Putki: seuraava piste · Enter tai napsauta verkkoa lopettaaksesi · Esc: poista viimeinen piste, ilman pisteitä: peruuta",
  "hint.terminal.place": "Ilmanvaihtopääte: valitse paikka · Välilyönti kiertää · Esc poistuu",
  "hint.fixture.place": "LVI-kaluste: valitse paikka · Välilyönti kiertää · Esc poistuu",
  "hint.light.place": "Valaisin: valitse paikka · Esc poistuu",

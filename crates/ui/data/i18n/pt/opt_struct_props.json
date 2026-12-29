@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Sapata corrida: clique numa parede (ou no primeiro ponto com \"Escolher hospedeiro\" desligado) · Esc — cancela",
  "hint.strip_footing.end": "Sapata corrida: escolha o ponto final · Esc — cancela",
  "hint.raft.first": "Laje de fundação: escolha o primeiro ponto do contorno · Esc — cancela",
- "hint.raft.next": "Laje de fundação: próximo ponto · Enter — concluir · Esc — remove o último ponto; sem pontos — cancela",
+ "hint.raft.next": "Laje de fundação: próximo ponto · Enter: concluir · Esc: remove o último ponto; sem pontos: cancela",
  "hint.brace.first": "Contraventamento: escolha o ponto inicial (encaixa num pilar ou viga) · Esc — cancela",
  "hint.brace.end": "Contraventamento: escolha o ponto final · Esc — cancela",
  "hint.truss.first": "Treliça: escolha o início da corda inferior · Esc — cancela",

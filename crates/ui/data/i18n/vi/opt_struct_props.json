@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Móng băng: nhấp một tường (hoặc điểm đầu khi tắt Pick host) · Esc — hủy",
  "hint.strip_footing.end": "Móng băng: chọn điểm cuối · Esc — hủy",
  "hint.raft.first": "Bản móng: chọn điểm đường bao đầu tiên · Esc — hủy",
- "hint.raft.next": "Bản móng: điểm tiếp theo · Enter — kết thúc · Esc — xóa điểm cuối; khi không còn điểm — hủy",
+ "hint.raft.next": "Bản móng: điểm tiếp theo · Enter: kết thúc · Esc: xóa điểm cuối; khi không còn điểm: hủy",
  "hint.brace.first": "Thanh chống: chọn điểm đầu (bắt vào cột/dầm) · Esc — hủy",
  "hint.brace.end": "Thanh chống: chọn điểm cuối · Esc — hủy",
  "hint.truss.first": "Vì kèo: chọn đầu bắt đầu thanh biên dưới · Esc — hủy",
