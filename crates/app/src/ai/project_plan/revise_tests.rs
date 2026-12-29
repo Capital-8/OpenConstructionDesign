@@ -817,6 +817,38 @@ fn a_revision_keeps_the_circuits_a_person_rearranged() {
     }
 }
 
+/// A value a person set does not make the devices theirs: they go on following the plan.
+#[test]
+fn a_circuit_with_a_hand_value_keeps_following_the_plan() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed, 3.0);
+    for c in ed.model.circuits(None).unwrap() {
+        let mut s = c.spec.clone();
+        s.breaker += 4.0;
+        ed.model.update_circuit(c.id, &s).unwrap();
+    }
+    let devices = |ed: &Editor| -> BTreeSet<(i64, i64)> {
+        let all = ed.model.circuits(None).unwrap();
+        all.iter().flat_map(|c| c.spec.devices.iter().map(move |d| (c.id, d.comp))).collect()
+    };
+    let start = devices(&ed);
+    let mut changed = false;
+    for height in [3.3, 3.0, 3.3] {
+        set(&mut ed, height);
+        changed |= devices(&ed) != start;
+        let recs = load(&ed.model, "P1").unwrap().recs;
+        let theirs = super::net::rearranged(&ed.model, &recs).unwrap();
+        assert!(theirs.is_empty(), "{height}: {theirs:?}");
+    }
+    assert!(changed, "no circuit changed its devices: the test says nothing");
+}
+
 /// Undo and redo of an applied revision give the same circuits back, ids and all.
 #[test]
 fn undo_and_redo_of_a_revision_keep_the_circuits() {

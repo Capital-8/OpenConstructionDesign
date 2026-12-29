@@ -430,11 +430,13 @@ pub(super) fn sync(
                 let (devices, trace) = (std::mem::take(&mut plan.devices), std::mem::take(&mut plan.trace));
                 *plan = CircuitSpec { devices, trace, ..was.clone() };
                 skip(cx, &r.table, r.id, "changed by hand after Apply: its values are kept, its cable and devices follow the revision");
-            } else {
+            }
+            // the devices written now are the project's; a person's own move of them stays theirs
+            if !edited.contains(&r.id) {
                 what = Some((devices_hash(&plan.devices), None));
             }
             plan.number = was.number;
-            // the row a person changed keeps the old hash: it is theirs for the next revision too
+            // the row a person changed keeps the old row hash: it is theirs for the next revision too
             wired.push((i, rel, Rec { intent: circ_intents[i], what, ..r }, by_hand));
         }
         // a load a person gave a device stays with the device, whatever circuit it is on now
