@@ -266,6 +266,54 @@ fn gate_panel_three_circuits_twenty_sockets() {
     assert_eq!(n, 20);
 }
 
+/// A circuit written over keeps its id and way; a device it takes leaves the other circuit; one
+/// undo gives every row back.
+#[test]
+fn a_standing_circuit_is_written_over_in_place_and_undone() {
+    let (mut m, l, panel, sockets) = office();
+    let of = |ids: &[i64]| ids.iter().map(|s| CircuitDevice { comp: *s, connector: "Power".into(), load: None }).collect::<Vec<_>>();
+    let cable = |x: f64| vec![CableTrace { level: l, points: vec![(0.0, 0.0, 2.5), (x, 0.0, 2.5)] }];
+    let spec = |number: u32, ids: &[i64], x: f64| {
+        let mut c = CircuitSpec::new(panel, CircuitKind::Power, of(ids));
+        (c.number, c.name, c.trace) = (number, format!("Sockets {number}"), cable(x));
+        c
+    };
+    let a = m.add_circuit(&spec(1, &sockets[..3], 5.0)).unwrap();
+    let b = m.add_circuit(&spec(2, &sockets[3..6], 7.0)).unwrap();
+    let rows = |m: &Model| -> Vec<String> {
+        ["elec_circuit", "elec_circuit_dev", "elec_cable"]
+            .iter()
+            .map(|t| {
+                let mut st = m.sql().prepare(&format!("SELECT * FROM {t} ORDER BY id")).unwrap();
+                let n = st.column_count();
+                let all = st.query_map([], |r| Ok((0..n).map(|i| format!("{:?}", r.get_ref(i).unwrap())).collect::<Vec<_>>().join(";")));
+                all.unwrap().map(|x| x.unwrap()).collect::<Vec<_>>().join("\n")
+            })
+            .collect()
+    };
+    let before = rows(&m);
+    let mut wide = spec(1, &sockets[1..5], 9.0);
+    wide.breaker = 20.0;
+    let new = spec(3, &sockets[6..8], 3.0);
+    let build = MepBuild {
+        circuits: vec![(None, new), (None, wide.clone()), (None, spec(2, &sockets[5..6], 8.0))],
+        standing_circuits: [(1, a), (2, b)].into(),
+        ..MepBuild::default()
+    };
+    let built = m.mep_build(&build).unwrap();
+    assert_eq!(built.circuits.len(), 1, "only the new one was made");
+    let now = m.circuits(Some(panel)).unwrap();
+    assert_eq!(now.iter().map(|c| c.id).collect::<Vec<_>>(), [a, b, built.circuits[0]]);
+    assert_eq!(now[0].spec, wide);
+    assert_eq!(now[1].spec.devices, of(&sockets[5..6]));
+    m.undo().unwrap();
+    assert_eq!(rows(&m), before);
+    // another way is another circuit
+    let other = MepBuild { circuits: vec![(None, spec(9, &[], 1.0))], standing_circuits: [(0, a)].into(), ..MepBuild::default() };
+    assert!(m.mep_build(&other).is_err());
+    assert_eq!(rows(&m), before);
+}
+
 #[test]
 fn circuit_overload_and_drop_are_reported() {
     let (mut m, _l, panel, sockets) = office();
