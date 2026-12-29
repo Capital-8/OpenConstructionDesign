@@ -306,6 +306,21 @@ mod tests {
         assert_ne!(a.view.nav.caps, caps);
     }
 
+    /// What "Apply to view" hid has a way back.
+    #[test]
+    fn reveal_brings_back_what_apply_to_view_hid() {
+        let mut a = app();
+        let w = room(&mut a);
+        a.ed.selection = vec![Sel::Wall(w)];
+        assert!(a.run("mod.hide"));
+        assert!(a.run("mod.apply_hide"));
+        assert!(!a.plan.b.vis.visible(&a.ed, Sel::Wall(w)));
+        let seq = a.ed.status_seq;
+        assert!(a.run("mod.reveal"));
+        assert!(a.plan.b.vis.visible(&a.ed, Sel::Wall(w)), "the wall stays hidden for good");
+        assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
+    }
+
     /// Reveal after hide and isolate changes the view: no refusal. With nothing hidden it says
     /// that, and never asks for a selection.
     #[test]
