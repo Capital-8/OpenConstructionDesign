@@ -105,14 +105,17 @@ pub(super) fn drive(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (
                 }
             }
         }
-        // Esc takes the field back; the click makes sure it is the one with the focus
+        // Esc takes the field back; the click goes to where the action has scrolled it
+        let now = go(vec![]);
+        let at = now.controls.iter().find(|c| c.id == field).map_or(at, |c| Pos2::new(c.rect.left() + c.rect.width() * 0.4, c.rect.center().y));
         go(vec![Event::PointerMoved(at)]);
         go(vec![press(at, true)]);
         go(vec![press(at, false)]);
+        let focus = ctx.memory(|m| m.focused()).is_some_and(|f| f.value() == field);
         go(vec![key(Key::Escape, true, Modifiers::NONE), key(Key::Escape, false, Modifiers::NONE)]);
         go(vec![]);
         if held(ctx) {
-            into.faults.push(format!("Esc left the refused text in {label:?}"));
+            into.faults.push(format!("Esc left the refused text in {label:?}, focus {focus}"));
         }
         if !ctx.memory(|m| m.areas().is_visible(&layer)) {
             return;

@@ -285,6 +285,37 @@ fn escape_drops_a_typed_grid_name_and_undo_shows_the_old_one() {
     assert_eq!(r.shown(&label), was);
 }
 
+#[test]
+fn shaft_grid_plane_and_separator_show_all_their_fields() {
+    for kind in ["shaft", "grid", "ref_plane", "room_sep"] {
+        let fx = fixture();
+        let r = Rig::new(fx.ed, vec![crate::clip_tools::sel_of(kind, fx.ids[kind]).unwrap()]);
+        for f in crate::struct_props::fields(kind) {
+            r.row(&r.a.sh.cat.t(f.key));
+        }
+    }
+}
+
+#[test]
+fn an_undone_shaft_offset_is_shown_and_not_written_back() {
+    let fx = fixture();
+    let id = fx.ids["shaft"];
+    let was = fx.ed.model.shaft(id).unwrap();
+    let mut r = Rig::new(fx.ed, vec![crate::clip_tools::sel_of("shaft", id).unwrap()]);
+    let (base, top) = (r.a.sh.cat.t("opt.base_off"), r.a.sh.cat.t("opt.top_off"));
+    let shown = r.shown(&base);
+    r.enter(&base, "-250", Key::Tab);
+    let now = r.a.ed.model.shaft(id).unwrap().base_offset;
+    assert!((now + 0.25).abs() < 1e-9, "{now} {}", r.said());
+    r.a.ed.undo();
+    r.settle(3);
+    assert_eq!(r.shown(&base), shown);
+    r.enter(&top, "150", Key::Tab);
+    let s = r.a.ed.model.shaft(id).unwrap();
+    assert!((s.top_offset - 0.15).abs() < 1e-9, "{} {}", s.top_offset, r.said());
+    assert_eq!(s.base_offset, was.base_offset);
+}
+
 /// A window with one number and an OK, driven by hand: the number, how often OK ran, open or not.
 struct Ask {
     ctx: egui::Context,
