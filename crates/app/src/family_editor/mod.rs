@@ -1114,9 +1114,12 @@ fn name_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) {
         kit::modal_title(ui, cat.t("fe.name.title"));
         ui.label(RichText::new(cat.t("fe.name.label")).color(th.c("text.secondary")));
         let r = ui.add(egui::TextEdit::singleline(&mut name).id(egui::Id::new("fe.name.edit")).desired_width(f32::INFINITY));
-        if !r.has_focus() && !r.lost_focus() {
+        // only while nothing holds the keys: Tab must be able to leave the field
+        if !r.lost_focus() && ui.memory(|m| m.focused().is_none()) {
             r.request_focus();
         }
+        let label = cat.t("fe.name.label");
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &label));
         let enter = crate::ui_kit::enter_left(ui, &r);
         let empty = blank_named(&name).is_none();
         let why = cat.t("fe.name.empty");

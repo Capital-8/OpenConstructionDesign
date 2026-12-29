@@ -729,7 +729,7 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                 }
                 // the last column gives way where longer words widen the ones before it
                 let formula_w = ui.available_width().clamp(160.0, 260.0);
-                widgets::formula::formula(
+                let f = widgets::formula::formula(
                     ui,
                     th,
                     ("c.f", i),
@@ -737,6 +737,9 @@ fn params_table(ui: &mut egui::Ui, th: &Theme, d: &mut Draft, ev: &Eval) {
                     formula_w,
                     &ev.formula[i],
                 );
+                let label = t("pe.formula");
+                f.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &label));
+                crate::ui_kit::track_field(ui, &f, &mut r.formula);
                 ui.end_row();
             }
         });

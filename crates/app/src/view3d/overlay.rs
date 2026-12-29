@@ -1083,9 +1083,23 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
                 let name = v.nav.t(&format!("v3d.cat.{c}")).to_owned();
                 let mut r = v.nav.rules.get(c).copied().unwrap_or_default();
                 // the category name is the checkbox label, so it carries an accessible name
-                ddc_ui::widgets::checkbox(ui, &th, &mut r.visible, &name);
+                let shown = ddc_ui::widgets::checkbox(ui, &th, &mut r.visible, &name);
                 let mut t = r.transparency as u32;
-                ui.add_enabled(r.visible, egui::Slider::new(&mut t, 0..=90).suffix(" %")).why_off("option");
+                ui.horizontal(|ui| {
+                    // the slider and its number are two controls: each is read with its category
+                    let slider = egui::Slider::new(&mut t, 0..=90).show_value(false);
+                    let s = ui.add_enabled(r.visible, slider).labelled_by(shown.id);
+                    s.widget_info(|| egui::WidgetInfo::slider(r.visible, f64::from(t), &name));
+                    let number = egui::DragValue::new(&mut t).range(0..=90).suffix(" %").update_while_editing(false);
+                    let n = ui.add_enabled(r.visible, number).labelled_by(shown.id);
+                    n.widget_info(|| {
+                        let mut info = egui::WidgetInfo::drag_value(r.visible, f64::from(t));
+                        info.label = Some(name.clone());
+                        info
+                    });
+                    n.why_off("option");
+                    s.why_off("option");
+                });
                 r.transparency = t as u8;
                 if r == CatRule::default() {
                     v.nav.rules.remove(c);
