@@ -953,6 +953,18 @@ pub struct RailingQty {
     pub post_volume: f64,
     pub baluster_volume: f64,
     pub rail_volume: f64,
+    /// The bottom rail between the posts.
+    pub bottom_volume: f64,
+}
+
+/// Axis of the bottom rail above the path.
+pub const BOTTOM_RAIL: f64 = 0.1;
+
+/// From one post to the next: its ends on the path and how many balusters stand between them.
+struct Span {
+    a: V3,
+    b: V3,
+    balusters: usize,
 }
 
 impl Railing {
@@ -987,37 +999,72 @@ impl Railing {
         Ok(())
     }
 
-    /// Posts at vertices and at spacing no greater than the given one; balusters evenly between posts.
-    /// A step straight up (a flight that starts at a landing) stands on the post it has, and a path
-    /// that comes back to its start has one post there.
-    pub fn layout(&self) -> RailingLayout {
-        let mut posts: Vec<V3> = vec![];
-        let mut bal = vec![];
-        let mut len = 0.0;
+    /// Half the side of the bottom rail; None for a railing too low to have one.
+    pub fn bottom_rail(&self) -> Option<f64> {
+        let half = (self.baluster * 0.8).max(0.008);
+        (BOTTOM_RAIL + half < self.height - self.rail.1).then_some(half)
+    }
+
+    /// The path from post to post; a step straight up (a flight that starts at a landing) has none.
+    fn spans(&self) -> Vec<Span> {
+        let mut out = vec![];
         for w in self.path.windows(2) {
             let (a, b) = (w[0], w[1]);
             let l = (b - a).len();
-            if l < 1e-12 {
-                continue;
-            }
-            len += l;
-            if posts.is_empty() {
-                posts.push(a);
-            }
-            if upright(a, b) {
+            if l < 1e-12 || upright(a, b) {
                 continue;
             }
             let n = ((l / self.post_spacing - 1e-9).ceil() as usize).max(1);
             for i in 1..=n {
                 let p = a + (b - a) * (i as f64 / n as f64);
                 let q = a + (b - a) * ((i - 1) as f64 / n as f64);
-                let span = l / n as f64;
-                let m = ((span / self.baluster_spacing - 1e-9).ceil() as usize).max(1) - 1;
-                for j in 1..=m {
-                    bal.push(q + (p - q) * (j as f64 / (m + 1) as f64));
-                }
-                posts.push(p);
+                let balusters = ((l / n as f64 / self.baluster_spacing - 1e-9).ceil() as usize).max(1) - 1;
+                out.push(Span { a: q, b: p, balusters });
             }
+        }
+        out
+    }
+
+    /// Where a span's balusters stand, and the height their feet have above the path there with the
+    /// run of the span in plan and its slope: they stand on the bottom rail, cut to its slope.
+    fn feet(&self, s: &Span) -> (Vec<V3>, f64, V2, f64) {
+        let p = v2(s.b.x - s.a.x, s.b.y - s.a.y);
+        let l = p.len();
+        let (d, slope) = (p * (1.0 / l), (s.b.z - s.a.z) / l);
+        let low = self.bottom_rail().map_or(0.0, |half| BOTTOM_RAIL + half * (1.0 + slope * slope).sqrt());
+        let at = (1..=s.balusters).map(|j| s.a + (s.b - s.a) * (j as f64 / (s.balusters + 1) as f64)).collect();
+        (at, low, d, slope)
+    }
+
+    /// The pieces of the bottom rail, each from the face of one post to the face of the next.
+    fn bottom_links(&self) -> Vec<(Link, f64, f64, f64)> {
+        let Some(half) = self.bottom_rail() else { return vec![] };
+        let up = v3(0.0, 0.0, BOTTOM_RAIL);
+        self.spans()
+            .iter()
+            .filter_map(|s| {
+                let link = Link::new(s.a + up, s.b + up);
+                // posts stand square to the axes of the plan, not to the path
+                let trim = self.post / 2.0 / link.d.x.abs().max(link.d.y.abs());
+                let (from, to) = (trim, link.l - trim);
+                (to - from > 1e-6).then_some((link, from, to, half))
+            })
+            .collect()
+    }
+
+    /// Posts at vertices and at spacing no greater than the given one; balusters evenly between posts.
+    /// A step straight up stands on the post it has, and a path that comes back to its start has one
+    /// post there.
+    pub fn layout(&self) -> RailingLayout {
+        let mut posts: Vec<V3> = vec![];
+        let mut bal = vec![];
+        let len: f64 = self.path.windows(2).map(|w| (w[1] - w[0]).len()).filter(|l| *l >= 1e-12).sum();
+        if let Some(w) = self.path.windows(2).find(|w| (w[1] - w[0]).len() >= 1e-12) {
+            posts.push(w[0]);
+        }
+        for s in self.spans() {
+            bal.extend(self.feet(&s).0);
+            posts.push(s.b);
         }
         if posts.len() > 2 && (posts[0] - posts[posts.len() - 1]).len() < 1e-6 {
             posts.pop();
@@ -1034,27 +1081,54 @@ impl Railing {
     pub fn quantities(&self) -> RailingQty {
         let l = self.layout();
         let below = self.height - self.rail.1;
+        let square = self.baluster * self.baluster;
+        let baluster_volume: f64 = self
+            .spans()
+            .iter()
+            .map(|s| square * (below - self.feet(s).1).max(0.0) * s.balusters as f64)
+            .sum();
+        let bottom_volume: f64 = self
+            .bottom_links()
+            .iter()
+            .map(|(link, from, to, half)| 4.0 * half * half * (to - from) * (1.0 + link.s * link.s).sqrt())
+            .sum();
         RailingQty {
             length: l.length,
             posts: l.posts.len(),
             balusters: l.balusters.len(),
             post_volume: l.posts.len() as f64 * self.post * self.post * below,
-            baluster_volume: l.balusters.len() as f64 * self.baluster * self.baluster * below,
+            baluster_volume,
             rail_volume: self.rail.0 * self.rail.1 * l.length,
+            bottom_volume,
         }
     }
 
-    /// Meshes of posts, balusters and handrail links (vertical side faces).
+    /// Meshes of posts, balusters, the bottom rail and the handrail links (vertical side faces).
     pub fn meshes(&self) -> Vec<Mesh> {
         let l = self.layout();
         let below = self.height - self.rail.1;
-        let mut out = vec![];
-        for (pts, s) in [(&l.posts, self.post), (&l.balusters, self.baluster)] {
-            for p in pts {
-                let h = s / 2.0;
-                let ring = [v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)].map(|q| v2(p.x, p.y) + q);
-                out.push(box_mesh(&ring, &[p.z; 4], below));
+        let square = |p: V3, s: f64| {
+            let h = s / 2.0;
+            [v2(-h, -h), v2(h, -h), v2(h, h), v2(-h, h)].map(|q| v2(p.x, p.y) + q)
+        };
+        let mut out: Vec<Mesh> = l.posts.iter().map(|p| box_mesh(&square(*p, self.post), &[p.z; 4], below)).collect();
+        for s in self.spans() {
+            let (at, low, d, slope) = self.feet(&s);
+            if below - low <= 0.0 {
+                continue;
             }
+            for p in at {
+                let ring = square(p, self.baluster);
+                let foot = ring.map(|q| p.z + low + slope * (q - v2(p.x, p.y)).dot(d));
+                let mut m = box_mesh(&ring, &foot, 1.0);
+                for top in &mut m.positions[4..] {
+                    top.z = p.z + below;
+                }
+                out.push(m);
+            }
+        }
+        for (link, from, to, half) in self.bottom_links() {
+            out.push(loft(&[link.section(from, half, half), link.section(to, half, half)], false));
         }
         self.rail_links(&mut out);
         out
@@ -1691,6 +1765,37 @@ mod tests {
         }
     }
 
+    /// 4 m level and 5 m at a slope of 3:4, posts of 5 cm every metre, balusters of 2 cm: the bottom
+    /// rail of 3.2 cm runs from post to post, the balusters stand on it.
+    #[test]
+    fn the_bottom_rail_is_a_body_between_the_posts() {
+        let (half, below) = (0.016, 0.9 - 0.04);
+        for (end, long, tall) in [(v3(4.0, 0.0, 0.0), 4.0, 1.0), (v3(4.0, 0.0, 3.0), 5.0, 1.25)] {
+            let r = rails(vec![v3(0.0, 0.0, 0.0), end]);
+            let q = r.quantities();
+            let spans = long as usize;
+            assert_eq!((q.posts, q.balusters), (spans + 1, spans * 8));
+            // each metre of path has 1 / tall of it in plan, the post faces take 5 cm of that
+            let run = 4.0 / spans as f64 - 0.05;
+            let bottom = 4.0 * half * half * run * tall * spans as f64;
+            assert!((q.bottom_volume - bottom).abs() < 1e-12, "{} by hand {bottom}", q.bottom_volume);
+            let balusters = 0.0004 * (below - 0.1 - half * tall) * (spans * 8) as f64;
+            assert!((q.baluster_volume - balusters).abs() < 1e-12, "{} by hand {balusters}", q.baluster_volume);
+            let all: Vec<crate::csg::Body> = r.meshes().iter().map(|m| crate::csg::Body::from_mesh(m, 0)).collect();
+            let total = q.post_volume + q.baluster_volume + q.rail_volume + q.bottom_volume;
+            let v: f64 = all.iter().map(|b| b.volume()).sum();
+            assert!((v - total).abs() < 1e-9, "{v} of {total}");
+            // nothing twice along the bottom rail, nothing missing between post and baluster
+            for i in 1..4000 {
+                let x = 4.0 * (i as f64 + 0.317) / 4000.0;
+                let q = v3(x, 0.003, x * end.z / 4.0 + 0.1);
+                assert_eq!(all.iter().filter(|b| b.contains(q)).count(), 1, "at {q:?}");
+            }
+        }
+        let low = Railing { height: 0.12, ..rails(vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 0.0)]) };
+        assert!(low.bottom_rail().is_none() && low.quantities().bottom_volume == 0.0);
+    }
+
     #[test]
     fn a_closed_railing_has_one_post_where_it_closes() {
         let r = rails(vec![
@@ -1712,8 +1817,9 @@ mod tests {
             v3(4.0, 2.0, 3.0),
         ]);
         let q = r.quantities();
-        let m = r.meshes();
-        let v: f64 = m[q.posts + q.balusters..].iter().map(|m| m.volume()).sum();
+        let mut m = vec![];
+        r.rail_links(&mut m);
+        let v: f64 = m.iter().map(|m| m.volume()).sum();
         assert!((q.rail_volume - 0.05 * 0.04 * 7.0).abs() < 1e-12);
         assert!((v - q.rail_volume).abs() < 1e-9, "{v} of {}", q.rail_volume);
     }
@@ -1823,7 +1929,8 @@ mod tests {
         for path in [straight, turned] {
             let r = rails(path);
             let q = r.quantities();
-            let rail = &r.meshes()[q.posts + q.balusters..];
+            let mut rail = vec![];
+            r.rail_links(&mut rail);
             assert_eq!(rail.len(), r.path.len() - 1);
             for w in rail.windows(2) {
                 let same = w[0]
@@ -1865,7 +1972,8 @@ mod tests {
             for path in s.edge_paths() {
                 let r = rails(path);
                 let q = r.quantities();
-                let rail: Vec<Mesh> = r.meshes().split_off(q.posts + q.balusters);
+                let mut rail = vec![];
+                r.rail_links(&mut rail);
                 let steps = r.path.windows(2).filter(|w| upright(w[0], w[1])).count();
                 assert_eq!(steps, 1);
                 assert!(rail.iter().all(|m| m.is_watertight() && m.volume() > 0.0));

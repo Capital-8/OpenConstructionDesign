@@ -513,7 +513,7 @@ fn write_qty(db: &Connection, stairs: &[i64], rails: &[i64]) -> Result<(), Error
                 q.length,
                 q.posts as i64,
                 q.balusters as i64,
-                q.post_volume + q.baluster_volume + q.rail_volume
+                q.post_volume + q.baluster_volume + q.rail_volume + q.bottom_volume
             ],
         )?;
     }
