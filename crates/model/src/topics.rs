@@ -632,7 +632,7 @@ pub(crate) fn fresh_guid(seed: &str) -> String {
     crate::new_guid(&format!("issue|{seed}|{t}|{n}|{}", crate::process_id()))
 }
 
-fn is_element_table(t: &str) -> bool {
+pub(crate) fn is_element_table(t: &str) -> bool {
     crate::phases::PHASED.iter().any(|p| *p == t)
 }
 

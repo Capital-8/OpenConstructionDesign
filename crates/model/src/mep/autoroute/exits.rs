@@ -237,8 +237,9 @@ mod tests {
             let need = PowerNeed { lights: (40 * k, 40.0 * k as f64 * light), other: (20 * k, 20.0 * k as f64 * socket) };
             m.mep_power_riser_half(&vec![need; storeys]).unwrap()
         };
-        assert!(half(5, 1) > 0.07, "wider than the least place: {}", half(5, 1));
-        assert!(half(10, 1) > half(2, 1) && half(5, 4) > half(5, 1), "{} {} {} {}", half(2, 1), half(5, 1), half(10, 1), half(5, 4));
+        // one socket and light circuit set per storey fits the smallest tray; four times that does not
+        assert!(half(5, 4) > 0.07, "wider than the least place: {}", half(5, 4));
+        assert!(half(10, 4) > half(2, 4) && half(5, 4) > half(5, 1), "{} {} {} {}", half(2, 4), half(5, 1), half(10, 4), half(5, 4));
     }
 
     /// A pipe before a window is before it on either side of the wall, however the wall is drawn.

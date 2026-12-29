@@ -212,8 +212,12 @@ fn diffuser(l: i64, sa: i64, x: f64) -> DeviceSpec {
 }
 
 fn joined(m: &Model, comp: i64, run: i64) -> bool {
-    let port = m.component_ports(Some(comp)).unwrap()[0].at;
-    (m.mep_run(run).unwrap().pts()[0] - v3(port.0, port.1, port.2)).len() < PORT_TOL
+    let start = m.mep_run(run).unwrap().pts()[0];
+    m.component_ports(Some(comp)).unwrap().iter().any(|p| (start - v3(p.at.0, p.at.1, p.at.2)).len() < PORT_TOL)
+}
+
+fn duct_port(m: &Model, comp: i64) -> crate::WorldPort {
+    m.component_ports(Some(comp)).unwrap().into_iter().find(|p| p.domain == Domain::Duct).unwrap()
 }
 
 /// An assistant plan applies like this: one step, derived tables recomputed once at its end.
@@ -462,4 +466,109 @@ fn a_disjoined_move_of_a_run_or_a_device_leaves_the_joined_runs() {
     m.move_disjoined(&[crate::Target::Component(comp)], (1.0, 0.0)).unwrap();
     assert_eq!(m.mep_run(stub).unwrap(), was);
     assert_eq!(m.component(comp).unwrap().at.0, 4.0);
+}
+
+/// A wall changed in the properties or a table carries its devices: their runs and level go along.
+#[test]
+fn a_wall_edit_takes_the_runs_and_the_level_of_its_devices_along() {
+    let (mut m, l) = model();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let layer = crate::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+    let wt = m.add_wall_type("W", &[layer]).unwrap();
+    let was = crate::WallSpec {
+        a: (0.0, 0.0),
+        b: (6.0, 0.0),
+        level: l,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: wt,
+        offset0: None,
+    };
+    let wall = m.add_wall(&was).unwrap();
+    let pw = m.add_mep_system("PW", SystemKind::Power).unwrap();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 0.5);
+    (place.host, place.at.2) = (crate::CompHost::Wall(wall), 0.3);
+    let socket = DeviceSpec { family: "Socket Outlet".into(), ty: "Single".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&socket).unwrap().comp;
+    let port = m.component_ports(Some(comp)).unwrap()[0].clone();
+    let at = v3(port.at.0, port.at.1, port.at.2);
+    let end = at + v3(port.dir.0, port.dir.1, port.dir.2) * 1.0;
+    let conduit = Section::new(Domain::Conduit, Shape::Round { d: 0.02 });
+    let run = m.add_mep_run(&RunSpec::new(pw, l, conduit, vec![port.at, (end.x, end.y, end.z)])).unwrap();
+    assert!(joined(&m, comp, run));
+    let edit = |m: &mut Model, spec: crate::WallSpec| {
+        m.apply_edits(&[crate::Edit::Wall { id: wall, spec, bulge: 0.0 }]).unwrap();
+    };
+    edit(&mut m, crate::WallSpec { base_offset: 0.2, ..was.clone() });
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, run), "undo");
+    edit(&mut m, crate::WallSpec { level: l2, ..was.clone() });
+    assert_eq!(m.component(comp).unwrap().level, l2);
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert_eq!(m.component(comp).unwrap().level, l);
+    assert!(joined(&m, comp, run), "undo of the level");
+}
+
+/// An air handling unit on a host, with a duct on one of its duct connectors.
+fn hosted(m: &mut Model, l: i64, host: crate::CompHost) -> (i64, i64) {
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 2.0);
+    place.host = host;
+    let unit = DeviceSpec { family: "Air Handling Unit".into(), ty: "2000x1000".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&unit).unwrap().comp;
+    let port = duct_port(m, comp);
+    let at = v3(port.at.0, port.at.1, port.at.2);
+    let end = at + v3(port.dir.0, port.dir.1, port.dir.2) * 1.0;
+    let run = m.add_mep_run(&duct(sa, l, vec![port.at, (end.x, end.y, end.z)])).unwrap();
+    assert!(joined(m, comp, run));
+    (comp, run)
+}
+
+#[test]
+fn a_slab_edit_takes_the_runs_and_the_level_of_its_devices_along() {
+    let (mut m, l) = model();
+    let l2 = m.add_level("L2", 0.5).unwrap();
+    let layer = crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+    let stype = m.add_slab_type("S", &[layer]).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: stype, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let (comp, run) = hosted(&mut m, l, crate::CompHost::Floor(slab));
+    let edit = |m: &mut Model, level: i64, offset: f64| {
+        m.apply_edits(&[crate::Edit::Slab { id: slab, level, slab_type: stype, offset }]).unwrap();
+    };
+    edit(&mut m, l, 0.2);
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, run), "undo");
+    edit(&mut m, l2, 0.0);
+    assert_eq!(m.component(comp).unwrap().level, l2);
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert_eq!(m.component(comp).unwrap().level, l);
+}
+
+#[test]
+fn a_roof_edit_takes_the_runs_of_its_devices_along() {
+    let (mut m, l) = model();
+    let layer = crate::LayerSpec { material: "Wood".into(), thickness: 0.2 };
+    let stype = m.add_slab_type("R", &[layer]).unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let was = crate::RoofSpec {
+        level: l,
+        slab_type: stype,
+        offset: 0.0,
+        overhang: 0.0,
+        fascia: 0.0,
+        kind: crate::RoofKind::Footprint { ring, slopes: vec![Some(30.0), None, None, None], mansard: None },
+    };
+    let roof = m.add_roof(&was).unwrap();
+    let (comp, run) = hosted(&mut m, l, crate::CompHost::Roof { id: roof, plumb: Some(true) });
+    m.update_roof(roof, &crate::RoofSpec { offset: 0.2, ..was.clone() }).unwrap();
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
+    m.undo().unwrap();
+    assert!(joined(&m, comp, run), "undo");
+    m.apply_edits(&[crate::Edit::Roof { id: roof, offset: 0.3, overhang: 0.0, fascia: 0.0 }]).unwrap();
+    assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
 }

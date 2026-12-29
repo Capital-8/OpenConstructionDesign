@@ -498,9 +498,92 @@ fn exists(db: &Connection, h: TagHost) -> Result<bool, Error> {
         .exists([h.id()])?)
 }
 
+/// SQLite gives the number of a deleted row again: what still names a deleted element is turned
+/// away from it, so it never takes the next one (undo puts the number back).
+fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+    let there = |t: &str, id: i64| -> Result<bool, Error> {
+        Ok(db.prepare_cached(&format!("SELECT 1 FROM {t} WHERE id=?1"))?.exists([id])?)
+    };
+    let dims: Vec<(i64, String)> = db
+        .prepare_cached("SELECT id, refs FROM dim WHERE kind<>'tag'")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, text) in dims {
+        let mut refs = Vec::new();
+        let mut gone = false;
+        for part in text.split(';') {
+            let Some(mut r) = super::parse_ref(part) else {
+                refs.push(part.to_string());
+                continue;
+            };
+            use DimRef as D;
+            let named: Vec<(&str, &mut i64)> = match &mut r {
+                D::Point(_) => vec![],
+                D::OpeningEdge { opening, .. } => vec![("opening", opening)],
+                D::GridAt { grid, wall } => vec![("grid", grid), ("wall", wall)],
+                D::WallEnd { wall, .. } | D::AxisEnd { wall, .. } | D::AxisLine { wall } => vec![("wall", wall)],
+                D::ArcFace { wall, .. } | D::WallLevel { wall, .. } => vec![("wall", wall)],
+            };
+            for (table, n) in named {
+                if *n > 0 && !there(table, *n)? {
+                    (*n, gone) = (-*n, true);
+                }
+            }
+            refs.push(super::ref_text(&r));
+        }
+        if gone {
+            inv = inv.restore(db, "dim", "id", id)?;
+            db.execute("UPDATE dim SET refs=?1 WHERE id=?2", params![refs.join(";"), id])?;
+        }
+    }
+    // what a saved 3D view hides
+    let views: Vec<i64> = db
+        .prepare_cached("SELECT id FROM view_def WHERE kind=?1")?
+        .query_map([crate::views3d::VIEW3D_KIND], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for view in views {
+        let Some(mut spec) = crate::views3d::read_spec(db, view)? else { continue };
+        let before = spec.hidden.len();
+        let mut kept = Vec::with_capacity(before);
+        for (table, id) in std::mem::take(&mut spec.hidden) {
+            if id <= 0 || !crate::topics::is_element_table(&table) || there(&table, id)? {
+                kept.push((table, id));
+            }
+        }
+        if kept.len() != before {
+            spec.hidden = kept;
+            inv = inv.then(crate::views3d::spec_inv(db, view)?);
+            crate::views3d::write_spec(db, view, &spec)?;
+        }
+    }
+    let listed = "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1";
+    if !db.prepare_cached(listed)?.exists(["issue_elem"])? {
+        return Ok(inv);
+    }
+    let elems: Vec<(i64, i64, String, i64)> = db
+        .prepare_cached("SELECT rowid, issue, tbl, ref FROM issue_elem WHERE tbl<>''")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut noted = std::collections::BTreeSet::new();
+    for (row, issue, table, id) in elems {
+        // a negative id is a roof drawn from a shell, not a row of its table
+        if id <= 0 || !crate::topics::is_element_table(&table) || there(&table, id)? {
+            continue;
+        }
+        if noted.insert(issue) {
+            inv = inv.restore(db, "issue_elem", "issue", issue)?;
+        }
+        // one with an outside GUID stays as an unmatched row, so a re-export loses nothing
+        db.execute("DELETE FROM issue_elem WHERE rowid=?1 AND guid IS NULL", [row])?;
+        db.execute("UPDATE issue_elem SET tbl='', ref=0 WHERE rowid=?1", [row])?;
+    }
+    Ok(inv)
+}
+
 /// Tags of deleted hosts and numbers of deleted openings are removed (undo restores them).
 pub(crate) fn cascade(db: &Connection) -> Result<Inv, Error> {
     let mut inv = Inv::default();
+    inv = let_go(db, inv)?;
     for (id, s) in tag_rows(db, None)? {
         if !exists(db, s.host)? {
             inv = inv.restore(db, "dim", "id", id)?;

@@ -434,6 +434,10 @@ fn spec_of(r: &rusqlite::Row) -> rusqlite::Result<(i64, CircuitSpec)> {
     ))
 }
 
+/// `meta` key of the highest number a deleted circuit had: tags, schedules and issues name a
+/// circuit by it, so it is not given again.
+const TOP_KEY: &str = "elec_circuit_top";
+
 const COLS: &str =
     "id,panel,number,name,kind,system,voltage,poles,breaker,cable,max_drop,cos_phi,laying,\
      ambient_c,grouped,conductor,load_type,rcd,cable_type";
@@ -533,8 +537,10 @@ fn insert_checked(db: &Connection, s: &CircuitSpec) -> Result<(i64, Inv), Error>
     };
     db.execute(
         "INSERT INTO elec_circuit(panel,number,name,kind,system,voltage,poles,breaker,cable,\
-         max_drop,cos_phi,laying,ambient_c,grouped,conductor,load_type,rcd,cable_type) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
+         max_drop,cos_phi,laying,ambient_c,grouped,conductor,load_type,rcd,cable_type,id) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,\
+         1+max((SELECT COALESCE(max(id),0) FROM elec_circuit), \
+         COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?19),0)))",
         params![
             s.panel,
             number,
@@ -553,14 +559,20 @@ fn insert_checked(db: &Connection, s: &CircuitSpec) -> Result<(i64, Inv), Error>
             s.conductor.name(),
             s.load_type,
             s.rcd,
-            s.cable_type
+            s.cable_type,
+            TOP_KEY
         ],
     )?;
     let id = db.last_insert_rowid();
-    let mut inv = Inv::default()
+    let inv = Inv::default()
         .delete("elec_circuit", "id", id)
         .delete("elec_circuit_dev", "circuit", id)
         .delete("elec_cable", "circuit", id);
+    Ok((id, write_parts(db, id, s, inv)?))
+}
+
+/// The cable pieces and devices of circuit `id`, which has none now; `inv` undoes it.
+fn write_parts(db: &Connection, id: i64, s: &CircuitSpec, mut inv: Inv) -> Result<Inv, Error> {
     for t in &s.trace {
         db.execute(
             "INSERT INTO elec_cable(circuit,level,points) VALUES (?1,?2,?3)",
@@ -587,7 +599,61 @@ fn insert_checked(db: &Connection, s: &CircuitSpec) -> Result<(i64, Inv), Error>
             params![id, d.comp, d.connector, d.load],
         )?;
     }
-    Ok((id, inv))
+    Ok(inv)
+}
+
+/// Writes circuit `id` over inside an operation: its values, network, devices and cable. The id
+/// stays with all that hangs on it, and so do panel and way: another way is another circuit.
+pub(super) fn rewrite_circuit(db: &Connection, id: i64, s: &CircuitSpec) -> Result<Inv, Error> {
+    check_spec(s)?;
+    let at: Option<(i64, i64)> = db
+        .query_row("SELECT panel, number FROM elec_circuit WHERE id=?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    if at != Some((s.panel, i64::from(s.number))) {
+        return invalid(format!("circuit {id} is not way {} of panel {}", s.number, s.panel));
+    }
+    if s.name.trim().is_empty() {
+        return invalid("circuit: the name must not be empty");
+    }
+    // undo clears the new rows first: a restore alone would leave them beside the old ones
+    let inv = Inv::default()
+        .delete("elec_circuit_dev", "circuit", id)
+        .delete("elec_cable", "circuit", id)
+        .restore(db, "elec_circuit", "id", id)?
+        .restore(db, "elec_circuit_dev", "circuit", id)?
+        .restore(db, "elec_cable", "circuit", id)?;
+    db.execute("DELETE FROM elec_circuit_dev WHERE circuit=?1", [id])?;
+    db.execute("DELETE FROM elec_cable WHERE circuit=?1", [id])?;
+    write_values(db, id, s)?;
+    db.execute("UPDATE elec_circuit SET system=?1 WHERE id=?2", params![s.system, id])?;
+    write_parts(db, id, s, inv)
+}
+
+/// The electrical values of circuit `id`; how many rows took them.
+fn write_values(db: &Connection, id: i64, s: &CircuitSpec) -> Result<usize, Error> {
+    Ok(db.execute(
+        "UPDATE elec_circuit SET name=?1,kind=?2,voltage=?3,poles=?4,breaker=?5,cable=?6,\
+         max_drop=?7,cos_phi=?8,laying=?9,ambient_c=?10,grouped=?11,conductor=?12,\
+         load_type=?13,rcd=?14,cable_type=?15 WHERE id=?16",
+        params![
+            s.name.trim(),
+            s.kind.name(),
+            s.voltage,
+            s.poles,
+            s.breaker,
+            s.cable,
+            s.max_drop,
+            s.cos_phi,
+            s.laying,
+            s.ambient_c,
+            s.grouped,
+            s.conductor.name(),
+            s.load_type,
+            s.rcd,
+            s.cable_type,
+            id
+        ],
+    )?)
 }
 
 /// Circuits of deleted panels and devices of deleted components go in the same entry.
@@ -597,6 +663,10 @@ pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
         .prepare_cached("SELECT id FROM elec_circuit WHERE panel NOT IN (SELECT id FROM comp)")?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
+    // one note: undo replays in order, a second would leave the first one's mark
+    if let Some(&top) = gone.iter().max() {
+        inv = inv.meta(TOP_KEY, crate::params::note_top(db, TOP_KEY, top)?);
+    }
     for id in gone {
         inv = inv
             .restore(db, "elec_circuit", "id", id)?
@@ -705,30 +775,7 @@ impl Model {
             let inv = Inv::default()
                 .restore(db, "elec_circuit", "id", id)?
                 .restore(db, "elec_circuit_dev", "circuit", id)?;
-            let n = db.execute(
-                "UPDATE elec_circuit SET name=?1,kind=?2,voltage=?3,poles=?4,breaker=?5,cable=?6,\
-                 max_drop=?7,cos_phi=?8,laying=?9,ambient_c=?10,grouped=?11,conductor=?12,\
-                 load_type=?13,rcd=?14,cable_type=?15 WHERE id=?16",
-                params![
-                    s.name.trim(),
-                    s.kind.name(),
-                    s.voltage,
-                    s.poles,
-                    s.breaker,
-                    s.cable,
-                    s.max_drop,
-                    s.cos_phi,
-                    s.laying,
-                    s.ambient_c,
-                    s.grouped,
-                    s.conductor.name(),
-                    s.load_type,
-                    s.rcd,
-                    s.cable_type,
-                    id
-                ],
-            )?;
-            if n == 0 {
+            if write_values(db, id, s)? == 0 {
                 return invalid(format!("no circuit {id}"));
             }
             for d in &s.devices {
@@ -799,6 +846,7 @@ impl Model {
     pub fn delete_circuit(&mut self, id: i64) -> Result<(), Error> {
         self.op("elec_circuit_delete", |db| {
             let inv = Inv::default()
+                .meta(TOP_KEY, crate::params::note_top(db, TOP_KEY, id)?)
                 .restore(db, "elec_circuit", "id", id)?
                 .restore(db, "elec_circuit_dev", "circuit", id)?
                 .restore(db, "elec_cable", "circuit", id)?;

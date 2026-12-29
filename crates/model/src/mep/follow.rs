@@ -1044,12 +1044,13 @@ impl Model {
         })
     }
 
-    /// Devices that hang on wall, slab or ceiling `t`.
+    /// Devices that hang on wall, slab, ceiling or roof `t`.
     pub(crate) fn hung_on(&self, t: Target) -> Result<Vec<i64>, Error> {
         let (col, id) = match t {
             Target::Wall(i) => ("host_wall", i),
             Target::Slab(i) => ("host_slab", i),
             Target::Ceiling(i) => ("host_ceiling", i),
+            Target::Roof(i) => ("host_roof", i),
             _ => return Ok(vec![]),
         };
         let mut st = self.db.prepare(&format!("SELECT id FROM comp WHERE {col}=?1"))?;
