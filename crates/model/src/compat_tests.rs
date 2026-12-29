@@ -267,6 +267,46 @@ fn a_2_1_4_project_is_offered_the_recompute_and_told_its_changes() {
 }
 
 #[test]
+fn curtain_walls_stay_named_until_the_recompute_also_over_a_save() {
+    let d = dir("curtains_saved");
+    let file = golden(&d, "2.1.4_edges");
+    // another version than this build, whichever that is; only curtain walls have old figures
+    raw(&file)
+        .execute_batch(
+            "PRAGMA user_version=0; UPDATE meta SET value='ddc 2.1.3' WHERE key='writer_stamp';
+             DELETE FROM member_qty; DELETE FROM beam; DELETE FROM col",
+        )
+        .unwrap();
+    let open = |p: &std::path::Path| Model::open_working(p.to_str().unwrap()).unwrap();
+    let save = |m: &Model, p: &std::path::Path| m.save_project_to(p, &mut |_, _| Ok(())).unwrap();
+    let named = |m: &Model| m.old_figures() && m.curtains_refigured();
+    let origin = |p: &std::path::Path| -> i64 {
+        let sql = "SELECT count(*) FROM meta WHERE key='pref:figures_from' AND value='ddc 2.1.3'";
+        raw(p).query_row(sql, [], |r| r.get(0)).unwrap()
+    };
+    let (once, twice, done) = (d.join("once.ddc"), d.join("twice.ddc"), d.join("done.ddc"));
+    let m = open(&file);
+    assert!(named(&m), "the working copy is stamped by this version at once");
+    save(&m, &once);
+    drop(m);
+    assert_eq!(origin(&once), 1);
+    let m = open(&once);
+    assert!(named(&m));
+    save(&m, &twice);
+    drop(m);
+    let mut m = open(&twice);
+    assert!(named(&m));
+    m.recalculate().unwrap();
+    let said = m.take_refigured().unwrap();
+    assert!(said.totals.iter().any(|t| t.kind == "curtain_wall" && t.old > t.new), "{said:?}");
+    save(&m, &done);
+    drop(m);
+    assert_eq!(origin(&done), 0);
+    let m = open(&done);
+    assert!(!m.old_figures() && !m.curtains_refigured());
+}
+
+#[test]
 fn release_names_pick_the_format_of_the_line() {
     assert_eq!(release("1.6").map(|r| r.schema), Some(57));
     assert_eq!(release("1.6.2").map(|r| r.schema), Some(57));
