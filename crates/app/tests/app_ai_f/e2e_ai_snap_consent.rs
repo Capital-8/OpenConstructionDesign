@@ -167,6 +167,8 @@ fn walls_on_a_file(name: &str) -> (Editor, ddc_model::Model, std::path::PathBuf)
     let file = std::env::temp_dir().join(format!("ddc_snap_send_{name}_{}.ddc", std::process::id()));
     let _ = std::fs::remove_file(&file);
     ed.save_project_as(&file).unwrap();
+    // "Save as" writes a copy and keeps working in memory; an opened project works on a file
+    ed.open_project(&file).unwrap();
     let path = ed.model.sql().path().filter(|p| !p.is_empty()).expect("the project is a file").to_string();
     let other = ddc_model::Model::open(&path).unwrap();
     other.set_ai_policy("egress.snapshots", "1").unwrap();
@@ -226,7 +228,8 @@ fn snap_consent_taken_back_while_an_agents_call_waits_holds_its_picture() {
             if let Ok(o) = rx.try_recv() {
                 break o;
             }
-            assert!(Instant::now() < until, "no answer from the worker");
+            // a worker that failed to open says so in an event
+            assert!(Instant::now() < until, "{case}: no answer from the worker: {:?}", s.drain_events());
         };
         assert!(!o.is_error, "{case}: {}", o.text);
         assert_eq!(!o.images.is_empty(), case == "kept", "{case}: {}", o.text);

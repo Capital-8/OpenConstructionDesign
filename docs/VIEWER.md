@@ -31,10 +31,10 @@ Without a graphics card, or to draw with your own renderer, turn the `gpu` featu
 ## What is public, and what we promise
 
 - Public API is what `ddc-view` exports at its root and in its public modules, including the
-  `ddc-render` types it re-exports. Everything else, in this crate or any other, may change at
-  any time, as may any `#[doc(hidden)]` item.
-- Until version 1.0 of the crate API, a release may change it. Every such change is listed in
-  `CHANGELOG.md` under "Viewer API", with what to write instead.
+  `ddc-render` types it re-exports. Everything else, in this crate or any other, and any
+  `#[doc(hidden)]` item, is internal.
+- Changes to the public API are listed in `CHANGELOG.md` under "Viewer API", with what to write
+  instead.
 - Where it can, a replaced item stays for one minor release, marked `#[deprecated]`.
 - `SceneSource` gains new methods only with a default, so existing sources keep building.
 - `SourceError` and `Value` may gain variants.

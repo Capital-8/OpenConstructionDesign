@@ -537,6 +537,8 @@ impl EditorApp {
             || self.import_open
             || project_seam::modal(self)
             || crate::update::dialog_open()
+            || super::feedback_win::is_open()
+            || super::report_win::is_open()
             || ctx.memory(|m| m.top_modal_layer().is_some())
     }
 
@@ -639,6 +641,8 @@ impl EditorApp {
         self.recover_window(ctx);
         project_seam::frame(self, ctx);
         crate::update::start_frame(self, ctx);
+        super::report_win::frame(self, ctx);
+        super::feedback_win::frame(self, ctx);
         self.status_to_toast();
         let d = self.sh.theme.d();
         let s = &mut self.sh;
@@ -800,30 +804,39 @@ impl EditorApp {
     }
 
     fn start_header(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>) {
-        let s = &mut self.sh;
-        let (th, c) = (&s.theme, &s.cat);
+        let mut feedback = false;
         ui.horizontal(|ui| {
-            crate::brand::design_mark(ui, th, 28.0);
-            ui.label(
-                RichText::new(c.t("start.brand"))
-                    .font(th.font(Role::Heading))
-                    .color(th.c("text.primary")),
-            );
-            ui.label(
-                RichText::new(env!("CARGO_PKG_VERSION"))
-                    .font(th.font(Role::Caption))
-                    .color(th.c("text.secondary")),
-            );
+            self.start_brand(ui);
             ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
-                let tip = c.t("cmd.mgr.settings");
-                if widgets::icon_button(ui, &mut s.icons, th, "settings", false, &tip).clicked() {
+                let s = &mut self.sh;
+                let tip = s.cat.t("cmd.mgr.settings");
+                if widgets::icon_button(ui, &mut s.icons, &s.theme, "settings", false, &tip).clicked() {
                     *act = Some(Act::Run("mgr.settings"));
                 }
-                if crate::ui_kit::link(ui, c.t("start.skip")).on_hover_text("Esc").clicked() {
+                feedback = super::feedback_win::button(self, ui, true);
+                if crate::ui_kit::link(ui, self.sh.cat.t("start.skip")).on_hover_text("Esc").clicked() {
                     *act = Some(Act::Skip);
                 }
             });
         });
+        if feedback {
+            *act = Some(Act::Run(super::feedback_win::COMMAND));
+        }
+    }
+
+    fn start_brand(&mut self, ui: &mut egui::Ui) {
+        let (th, c) = (&self.sh.theme, &self.sh.cat);
+        crate::brand::design_mark(ui, th, 28.0);
+        ui.label(
+            RichText::new(c.t("start.brand"))
+                .font(th.font(Role::Heading))
+                .color(th.c("text.primary")),
+        );
+        ui.label(
+            RichText::new(env!("CARGO_PKG_VERSION"))
+                .font(th.font(Role::Caption))
+                .color(th.c("text.secondary")),
+        );
     }
 
     /// The assistant first: describe the project in words and the AI panel takes it from there.
@@ -853,7 +866,7 @@ impl EditorApp {
                 .hint(&hint)
                 .width(ui.available_width())
                 .show(ui, th);
-            let enter = out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = crate::ui_kit::enter_out(ui, &out);
             ui.add_space(space::XS);
             let go = c.t("start.ai.go");
             let tip = format!("{}  \u{b7}  Ctrl+J", c.t("cmd.ai.home.desc"));

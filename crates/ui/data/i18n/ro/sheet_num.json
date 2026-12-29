@@ -13,5 +13,7 @@
  "sheet_num.gap": "Lipsesc între {from} și {to}: {n}",
  "sheet_num.off": "{number} nu respectă modelul {pattern}",
  "sheet_num.err.pattern": "Modelul este textul dvs. cu un singur șir de semne # pentru contor, de exemplu {example}",
- "sheet_num.err.range": "Primul număr și pasul sunt numere întregi până la {max}, pasul cel puțin 1"
+ "sheet_num.err.range": "Primul număr și pasul sunt numere întregi până la {max}, pasul cel puțin 1",
+ "cmd.view.sheet_numbers": "Numere de planșe…",
+ "cmd.view.sheet_numbers.desc": "Numerotează planșele după un singur model. Mai întâi arată numerele vechi și noi."
 }

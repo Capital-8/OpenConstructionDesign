@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Murs copiés sans attache à un toit, un plancher ou un niveau, hauteur conservée : {n}",
  "modify_ops.op.done": "{op} : terminé",
  "modify_ops.op.failed": "Opération non appliquée : {why}",
  "modify_ops.op.select_first": "Sélectionnez d'abord des éléments",

@@ -99,6 +99,61 @@ fn project_tag(model: &Model) -> String {
     if t.is_empty() { t } else { format!("uid:{t}") }
 }
 
+/// How many of `elems` (ext_ref kind, GlobalId) carry the GlobalId this model's own export gives
+/// a row that no file is linked to: elements the project wrote itself and is now reading back.
+pub(crate) fn own_unlinked<'a>(model: &Model, elems: impl Iterator<Item = (&'a str, &'a str)>) -> Result<usize, String> {
+    let e = |e: rusqlite::Error| format!("db: {e}");
+    let sql = model.sql();
+    // without a project tag the ids of two projects are alike
+    if super::post::project_salt(model).is_empty() {
+        return Ok(0);
+    }
+    let mut by_kind: std::collections::BTreeMap<&str, HashSet<&str>> = Default::default();
+    {
+        // once: ext_ref has no index by GlobalId alone
+        let mut st = sql.prepare("SELECT guid FROM ext_ref").map_err(e)?;
+        let linked: HashSet<String> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
+        for (kind, guid) in elems {
+            if !linked.contains(guid) {
+                by_kind.entry(kind).or_default().insert(guid);
+            }
+        }
+    }
+    let mut ids = None;
+    let mut n = 0;
+    for (table, guids) in by_kind {
+        // the name the exporter asks by
+        let Some(asked) = [
+            "wall", "slab", "comp", "space", "curtain", "separator", "ceiling", "roof", "mesh", "mass", "col", "beam",
+            "opening", "mep-run", "stair", "railing", "ramp",
+        ]
+        .into_iter()
+        .find(|k| ext_kind(k) == Some(table)) else {
+            continue;
+        };
+        let mut st = sql
+            .prepare(&format!(
+                "SELECT id FROM \"{table}\" WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{table}')"
+            ))
+            .map_err(e)?;
+        let rows: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
+        // a new project has nothing of its own: the export's ids are not worked out for it
+        if rows.is_empty() {
+            continue;
+        }
+        if ids.is_none() {
+            ids = Some(Guids::load(model)?);
+        }
+        let Some(ids) = ids.as_mut() else { continue };
+        for id in rows {
+            if guids.contains(ids.get(asked, id).trim_matches('\'')) {
+                n += 1;
+            }
+        }
+    }
+    Ok(n)
+}
+
 /// Candidate GlobalId of one `ext_ref` row, with its rank (0 = main project, lower is better).
 fn candidate(source: &str, guid: &str, main: &str) -> Option<(u8, String)> {
     if ifc_source(source) {
@@ -149,6 +204,8 @@ pub(super) struct Guids {
     /// (table, row) -> generation of a row created under an id a deleted row had (`gid_gen`)
     gens: HashMap<(String, i64), (i64, i64)>,
     pub warnings: Vec<String>,
+    /// Elements whose cut by a joined element is not in the file, though their kind can hold it.
+    pub cuts_lost: Vec<(String, i64)>,
 }
 
 /// Table of the row an entity is keyed by: an element (its `ext_ref` kind) and the property
@@ -309,6 +366,7 @@ impl Guids {
             used: HashSet::new(),
             gens,
             warnings: vec![],
+            cuts_lost: vec![],
         })
     }
 
@@ -367,6 +425,20 @@ impl Guids {
     /// This GlobalId came from an imported file.
     pub(super) fn is_imported(&self, g: &str) -> bool {
         self.reserved.contains(g)
+    }
+
+    /// The id of entity (`kind`, `id`), made from `key` alone and so the same in every export:
+    /// `key` names the ids it hangs on.
+    pub(super) fn derived(&mut self, kind: &str, id: i64, key: &str) -> String {
+        let mut salt = 0u32;
+        loop {
+            let g = compress_guid(hash128(&if salt == 0 { key.to_string() } else { format!("{key}|#{salt}") }));
+            if !self.taken(&g) {
+                self.give((kind.to_string(), id), &g);
+                return g;
+            }
+            salt += 1;
+        }
     }
 
     /// An entity of this file has the id already.

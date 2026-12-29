@@ -7,6 +7,8 @@
  "tagt.usual": "Gewone labeltekst",
  "tagt.default": "Nieuwe labels van de categorie krijgen dit type",
  "tagt.used": "Labels van dit type: {n}. Een wijziging is in alle te zien.",
+ "tagt.delete_ask": "“{name}” verwijderen? Labels van dit type: {n}. Ze tonen weer de ingebouwde tekst.",
+ "tagt.builtin_hint": "De ingebouwde tekst kan niet worden gewijzigd. Maak een nieuw type voor uw eigen tekst.",
  "tagt.line": "Regel {n}",
  "tagt.add_part": "Parameter toevoegen",
  "tagt.prefix": "Voorvoegsel",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Sla eerst het type op",
  "tagt.empty": "Voeg minstens één parameter toe",
  "tagt.given": "Gewijzigde labels: {n}",
- "tagt.failed": "Labeltypen: {e}"
+ "tagt.failed": "Labeltypen: {e}",
+ "cmd.ann.tag_types": "Labeltypen…",
+ "cmd.ann.tag_types.desc": "Bepaalt welke parameters een label toont en op hoeveel regels."
 }

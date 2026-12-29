@@ -34,8 +34,9 @@ struct Seen {
     text_styles: Vec<TextStyle>,
     dim_worn: BTreeSet<Option<i64>>,
     text_worn: BTreeSet<Option<i64>>,
-    /// Everything in the project that wears the one style shown.
-    dim_users: usize,
+    /// Everything in the project that wears the one style shown: dimensions, outer chains of views.
+    /// Dimensions, views, view templates.
+    dim_users: (usize, usize, usize),
     text_users: usize,
 }
 
@@ -53,7 +54,7 @@ fn read(ed: &Editor, dims: &[i64]) -> Result<Seen, ddc_model::Error> {
     let dim_worn = m.dim_styles_of(dims, &chains)?;
     let text_worn = m.text_styles_of(&texts)?;
     Ok(Seen {
-        dim_users: one(&dim_worn).map_or(Ok(0), |i| m.dim_style_users(i))?,
+        dim_users: one(&dim_worn).map_or(Ok((0, 0, 0)), |i| m.dim_style_users(i))?,
         text_users: one(&text_worn).map_or(Ok(0), |i| m.text_style_users(i))?,
         dims: dims.to_vec(),
         chains,
@@ -105,7 +106,7 @@ fn pick(ui: &mut egui::Ui, salt: &str, worn: &BTreeSet<Option<i64>>, items: &[(O
     let words: Vec<&str> = items.iter().map(|i| i.1.as_str()).collect();
     let several = t("dim_style.mixed");
     let mut at = if mixed { usize::MAX } else { was };
-    ui_kit::kv_dropdown_shown(ui, &t("dim_style.style"), salt, &mut at, &words, mixed.then_some(several.as_str()));
+    ui_kit::kv_dropdown_whole(ui, &t("dim_style.style"), salt, &mut at, &words, mixed.then_some(several.as_str()));
     let got = items.get(at)?.0;
     (mixed || at != was).then_some(got)
 }
@@ -136,7 +137,10 @@ pub(crate) fn now_row(ui: &mut egui::Ui, th: &ddc_ui::theme::Theme, ed: &mut Edi
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = ddc_ui::theme::space::XS;
         ddc_ui::widgets::form::label(ui, th, &t("dim_style.now"), f32::INFINITY);
-        ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, None).on_hover_text(t("dim_style.now_tip"));
+        // the bar scrolls sideways, so the closed list takes the width its text needs
+        let shown = words.get(was).copied().unwrap_or("");
+        let w = ddc_ui::widgets::field::dropdown_want(ui, th, &[shown], ddc_ui::sem::control::DROPDOWN_W);
+        ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, Some(w)).on_hover_text(t("dim_style.now_tip"));
     });
     if at != was {
         let c = items.get(at).and_then(|i| i.0);
@@ -168,6 +172,41 @@ fn buttons(ui: &mut egui::Ui, has: bool) -> (bool, bool) {
     .inner
 }
 
+fn ask_id() -> egui::Id {
+    egui::Id::new("props.dim_style.ask_delete")
+}
+
+/// The question of style `id`, as its Delete button asks it; for pictures.
+#[cfg(any(test, feature = "gui"))]
+pub(crate) fn ask_shown(ctx: &egui::Context, id: i64) {
+    ui_kit::asking(ctx, ask_id(), &id, true);
+}
+
+/// The question before the shown style goes; true when it is to go. `pressed`: the delete button.
+fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize, usize), pressed: bool) -> bool {
+    let key = ask_id();
+    let Some(s) = shown.filter(|s| ui_kit::asking(ui.ctx(), key, &s.id, pressed)) else {
+        return false;
+    };
+    ui_kit::warn_note(ui, crate::tr("dim_style.delete_ask", &[("name", &s.name), ("n", &users.0.to_string()), ("m", &users.1.to_string())]));
+    if users.2 > 0 {
+        ui_kit::warn_note(ui, crate::tr("dim_style.templates", &[("n", &users.2.to_string())]));
+    }
+    let th = ddc_ui::theme::of(ui.ctx());
+    let answers = ui.horizontal_wrapped(|ui| {
+        let yes = ui_kit::confirm_danger_button(ui, t("dim_style.delete"), true).clicked();
+        let no = ddc_ui::widgets::Button::quiet(&t("sheet_tools.keep")).show(ui, &th).clicked();
+        if yes || no {
+            ui_kit::asked::<i64>(ui.ctx(), key);
+        }
+        yes
+    });
+    if pressed {
+        answers.response.scroll_to_me(None);
+    }
+    answers.inner
+}
+
 fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
     if !ui_kit::heading(ui, &t("dim_style.title")) {
         return;
@@ -184,10 +223,19 @@ fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
         choice = pick(ui, "sel.dim_style.pick", &seen.dim_worn, &items);
         if let Some(s) = &mut edit {
             style_rows(ui, s);
-            ui_kit::kv(ui, &t("dim_style.users"), seen.dim_users.to_string());
         }
     });
-    let (new, del) = buttons(ui, shown.is_some());
+    if shown.is_some() {
+        // two counts are wider than a value cell, which would cut the second one
+        let (n, views) = (seen.dim_users.0.to_string(), seen.dim_users.1.to_string());
+        ui_kit::quiet_note(ui, t("dim_style.users"));
+        ui_kit::quiet_note(ui, crate::tr("dim_style.used", &[("n", &n), ("m", &views)]));
+        if seen.dim_users.2 > 0 {
+            ui_kit::quiet_note(ui, crate::tr("dim_style.templates", &[("n", &seen.dim_users.2.to_string())]));
+        }
+    }
+    let (new, pressed) = buttons(ui, shown.is_some());
+    let del = ask_delete(ui, shown, seen.dim_users, pressed);
     let (dims, chains) = (seen.dims.clone(), seen.chains.clone());
     if let Some(c) = choice {
         run(ed, move |m| m.set_dim_style(c, &dims, &chains).map(|_| ()));

@@ -4,7 +4,7 @@
 //! the repair live in `ddc_ai::family_quick`; here the project checks the text and takes the draft.
 
 use super::fmt::{self, Out};
-use super::fam_tools::{grey_parts, project_def};
+use super::fam_tools::{grey_parts_by, project_def};
 use super::session::{Core, Done, FromWorker};
 use ddc_ai::family_draft::{draft, Drafted, Refusal};
 use ddc_ai::family_quick::{self as fq, Ask, Link, Ran, Why};
@@ -73,14 +73,25 @@ impl Core {
     }
 }
 
-/// The check of a draft, and every visible body must show a look.
 fn check(m: &Model, text: &str, base: Option<&str>) -> Result<Drafted, Refusal> {
+    let look = |n: &str| Ok(m.material_look(n).map_err(|e| e.to_string())?.is_some());
+    check_by(text, base, &|n| project_def(m, n), &look)
+}
+
+/// The check of a draft, and every visible body must show a look. `known` gives the text of a
+/// project family, `look` says whether a material has a look.
+pub(crate) fn check_by(
+    text: &str,
+    base: Option<&str>,
+    known: &dyn Fn(&str) -> Option<String>,
+    look: &dyn Fn(&str) -> Result<bool, String>,
+) -> Result<Drafted, Refusal> {
     let mut args = json!({ "text": text });
     if let Some(b) = base {
         args["base_family"] = json!(b);
     }
-    let d = draft(&args, &|n| project_def(m, n))?;
-    let grey = grey_parts(m, &d.text).unwrap_or_default();
+    let d = draft(&args, known)?;
+    let grey = grey_parts_by(&d.text, look).unwrap_or_default();
     if grey.is_empty() {
         return Ok(d);
     }
@@ -103,16 +114,16 @@ fn check(m: &Model, text: &str, base: Option<&str>) -> Result<Drafted, Refusal> 
     Err(Refusal::DraftInvalid(json!({ "ok": false, "findings": findings })))
 }
 
+/// Names of the project materials that have a look.
+pub(crate) fn looked_materials(m: &Model) -> Vec<String> {
+    let all = m.materials().unwrap_or_default().into_iter().map(|x| x.spec.name);
+    all.filter(|n| matches!(m.material_look(n), Ok(Some(_)))).collect()
+}
+
 fn ask(c: &Core, brief: &str, base: Option<&str>, target: Vec<String>) -> Ask {
     let m = &c.ed.model;
-    let materials = m
-        .materials()
-        .unwrap_or_default()
-        .into_iter()
-        .map(|x| x.spec.name)
-        .filter(|n| matches!(m.material_look(n), Ok(Some(_))))
-        .collect();
-    Ask { brief: brief.to_string(), materials, target, base: base.and_then(|b| project_def(m, b)) }
+    let base = base.and_then(|b| project_def(m, b));
+    Ask { brief: brief.to_string(), materials: looked_materials(m), target, base, like: None }
 }
 
 fn run(c: &Core, a: &Ask, base: Option<&str>, cancel: &CancelToken, ev: &mut dyn FnMut(ConvoEvent)) -> Ran {

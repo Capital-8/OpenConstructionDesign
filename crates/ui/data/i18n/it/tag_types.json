@@ -7,6 +7,8 @@
  "tagt.usual": "Testo abituale dell’etichetta",
  "tagt.default": "Le nuove etichette della categoria prendono questo tipo",
  "tagt.used": "Etichette di questo tipo: {n}. Una modifica si vede in tutte.",
+ "tagt.delete_ask": "Eliminare “{name}”? Etichette di questo tipo: {n}. Mostreranno di nuovo il testo integrato.",
+ "tagt.builtin_hint": "Il testo integrato non si può modificare. Crea un nuovo tipo per il tuo testo.",
  "tagt.line": "Riga {n}",
  "tagt.add_part": "Aggiungi un parametro",
  "tagt.prefix": "Prefisso",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Salvare prima il tipo",
  "tagt.empty": "Aggiungere almeno un parametro",
  "tagt.given": "Etichette modificate: {n}",
- "tagt.failed": "Tipi di etichetta: {e}"
+ "tagt.failed": "Tipi di etichetta: {e}",
+ "cmd.ann.tag_types": "Tipi di etichetta…",
+ "cmd.ann.tag_types.desc": "Imposta quali parametri mostra un’etichetta e su quante righe."
 }

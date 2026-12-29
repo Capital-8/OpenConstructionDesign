@@ -7,7 +7,7 @@
  "ai.status.background": "Фондо: {name}",
  "ai.status.background_pct": "Фондо: {name} · {pct}%",
  "ai.status.connected": "Туташып турат · {where}",
- "ai.status.draft": "Долбоор",
+ "ai.status.draft": "Черновик",
  "ai.status.erp": {
   "one": "ERP үчүн # толтурулбаган жер",
   "other": "ERP үчүн # толтурулбаган жер"

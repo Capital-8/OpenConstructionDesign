@@ -308,11 +308,8 @@ impl Drawings {
                             .hint_text(tr("dwg_add.text_hint")),
                     );
                     ui.label(tr("dwg_add.scale"));
-                    ui.add(
-                        egui::DragValue::new(&mut self.edit.add.scale)
-                            .range(1.0..=10000.0)
-                            .prefix("1:"),
-                    )
+                    let scale = egui::DragValue::new(&mut self.edit.add.scale).prefix("1:");
+                    ui.add(crate::ui_kit::local_drag(scale, 1.0, 10000.0))
                     .on_hover_text(tr("dwg_add.scale_tip"));
                 });
                 crate::off_why::gate(ui, n >= 1, "pick", |ui| {

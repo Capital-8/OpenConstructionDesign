@@ -449,5 +449,7 @@ fn an_edit_that_breaks_a_family_rule_is_said_in_the_same_reply() {
     let mut s = start(&mut ed, cfg(provider.clone()));
     turn(&mut s, &mut ed, "place a ledge", Mode::Propose);
     let said = tool_results(&provider);
-    assert!(said.iter().any(|r| r.0.contains("family_rules") && r.0.contains("Depth <= 100mm")), "{said:?}");
+    let refused = |r: &(String, bool)| r.1 && r.0.contains("these values break the rule") && r.0.contains("Depth <= 100mm");
+    assert!(said.iter().any(refused), "{said:?}");
+    assert_eq!(count(&ed.model, "comp"), 0);
 }

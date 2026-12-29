@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Wände ohne Verbindung zu Dach, Decke oder Ebene kopiert, Höhe beibehalten: {n}",
  "modify_ops.op.done": "{op}: erledigt",
  "modify_ops.op.failed": "Vorgang nicht angewendet: {why}",
  "modify_ops.op.select_first": "Zuerst Elemente auswählen",

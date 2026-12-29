@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projektia ei tallennettu",
  "project.save_failed.body": "Tiedostoa ei voitu kirjoittaa: {detail}. Edellinen tiedosto on ennallaan ja muutoksesi ovat yhä tallessa. Vapauta levytilaa tai valitse toinen kansio.",
  "project.upgraded": "Projekti päivitettiin nykyiseen muotoon. Tiedoston edellinen versio: {backup}",
+ "project.upgraded_older": "Itse tiedosto muuttuu vasta, kun tallennat. Sen jälkeen versio {version} ja vanhemmat eivät enää voi avata sitä.",
  "project.upgraded_ro": "Projekti päivitettiin nykyiseen muotoon työkopiossa. Tiedostoa ei muutettu.",
  "project.read_only_toast": "Avattu vain luku -tilassa: Tallenna pyytää uutta nimeä",
  "project.filter": "DDC-projekti",

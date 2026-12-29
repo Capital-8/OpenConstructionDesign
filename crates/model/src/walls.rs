@@ -881,7 +881,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
             // an arc is split by axis length: a point on the arc, part angles proportional to lengths
             let (split_pt, bulges) = if bulge != 0.0 {
                 let arc = ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default())
-                    .map_err(|e| split_geom(format!("{e:?}")))?;
+                    .map_err(|e| split_geom(e.to_string()))?;
                 let eps = Tol::default().length;
                 if !(t > eps && t < arc.length() - eps) {
                     return Err(split_geom(format!("{:?}", JoinError::SplitOutside)));
@@ -908,7 +908,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                     height: 1.0,
                 };
                 let (_, right) = split_at(&strip, t, Tol::default())
-                    .map_err(|e| split_geom(format!("{e:?}")))?;
+                    .map_err(|e| split_geom(e.to_string()))?;
                 (right.a, (0.0, 0.0))
             };
             let rows = wall_openings(db, id)?;
@@ -967,7 +967,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 (bx - ax).hypot(by - ay)
             } else {
                 ArcAxis::new(v2(ax, ay), v2(bx, by), bulge, Tol::default())
-                    .map_err(|e| split_geom(format!("{e:?}")))?
+                    .map_err(|e| split_geom(e.to_string()))?
                     .length()
             };
             let loads = crate::floor_loads::split(db, "wall", id, new, t, len)?;
@@ -1003,7 +1003,7 @@ pub fn check_bulge(a: (f64, f64), b: (f64, f64), bulge: f64) -> Result<(), Error
     }
     ArcAxis::new(v2(a.0, a.1), v2(b.0, b.1), bulge, Tol::default())
         .map(|_| ())
-        .map_err(|e| Error::Invalid(format!("arc wall: {e:?}")))
+        .map_err(|e| Error::Invalid(format!("arc wall: {e}")))
 }
 
 pub(crate) fn check_kind(o: &OpeningSpec) -> Result<(), Error> {
@@ -1954,8 +1954,15 @@ fn openings_past_a_joint(
                 })
                 .collect();
             let inside = |ring: &ddc_geom::arc::BulgeRing, r: &[ddc_geom::V2; 4]| area(&clip_convex(&ring.tessellate(CHORD_SAG), r)).abs();
-            let own: f64 = rects.iter().map(|r| rings[i].iter().flatten().map(|g| inside(g, r)).sum::<f64>()).sum();
-            let missing = o.width * (b[s.layers.len()] - b[0]) - own;
+            let outside: Vec<f64> = rects
+                .iter()
+                .enumerate()
+                .map(|(k, r)| {
+                    let own: f64 = rings[i].get(k).into_iter().flatten().map(|g| inside(g, r)).sum();
+                    (o.width * (b[k + 1] - b[k]) - own).max(0.0)
+                })
+                .collect();
+            let missing: f64 = outside.iter().sum();
             let over = |j: usize| crossed.runs_over(walls[i].0, walls[j].0);
             if missing <= NONE && !crossed.runs_over_any(walls[i].0) {
                 continue;
@@ -1989,10 +1996,13 @@ fn openings_past_a_joint(
             }
             // a door that stands in a joint piece too is spared to its own wall there already
             let spared = crossed.spares(i, &o);
-            for (k, j, l, a, high) in found {
-                if let Some(q) = qtys[i].get_mut(k).filter(|q| !spared && !over(j) && q.plan_area > 0.0) {
+            // its full box was taken off: back comes all outside its footprint, in a neighbour or in none
+            if !spared {
+                for (q, a) in qtys[i].iter_mut().zip(&outside).filter(|(q, _)| q.plan_area > 0.0) {
                     q.volume += a * o.height;
                 }
+            }
+            for (k, j, l, a, high) in found {
                 if let Some(q) = qtys[j].get_mut(l).filter(|q| q.plan_area > 0.0) {
                     q.volume -= a * high;
                 }
@@ -2307,6 +2317,7 @@ fn build_walls(
     let mut rows = vec![];
     let mut reveals = vec![];
     let revealed = crate::opening_reveal::any(db)?;
+    let around = crate::opening_reveal::Around::new(&strips, if revealed { &joined.rings[..] } else { &[] });
     // wall edits: profiles, structure regions, return, stacked type
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
@@ -2336,6 +2347,8 @@ fn build_walls(
             plain: bulges[i] == 0.0 && leans[i].is_plain(),
             layers: layers.get(first_layer[i]..first_layer[i] + s.layers.len()).unwrap_or(&[]),
             past: &past,
+            at: i,
+            around: &around,
         };
         let own_reveals = if ops.is_empty() { vec![] } else { crate::opening_reveal::of_wall(db, &host, &ops)? };
         let reveal_of = |id: i64| own_reveals.iter().find(|r| r.opening == id).map(|r| r.delta(s.layers.len()));

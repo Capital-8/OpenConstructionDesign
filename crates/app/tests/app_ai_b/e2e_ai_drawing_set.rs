@@ -290,3 +290,84 @@ fn a_construction_set_tells_what_it_added_and_what_it_could_not_make() {
     assert_eq!(set_ids(&ed).len(), n);
     assert_eq!(scope_of(&ed.model).unwrap().expect("a scope").0, Stage::Construction);
 }
+
+/// An asked language words the whole of the asked sheets and nothing else in the project.
+#[test]
+fn an_asked_language_stays_with_the_asked_set() {
+    fn words(ed: &Editor, id: i64) -> Vec<String> {
+        let c = ddc_app::sheet_view::compose_doc(ed, id).unwrap();
+        c.drawing
+            .marks
+            .into_iter()
+            .filter_map(|m| match m.1 {
+                ddc_io::sheets::Mark::Text { s, .. } => Some(s),
+                _ => None,
+            })
+            .collect()
+    }
+    let mut ed = Editor::new_in_memory().unwrap();
+    build_into(&mut ed.model, 1).unwrap();
+    ed.model.set_document_lang(Some("de")).unwrap();
+    let mut own = ddc_model::SheetDef::new("X-900", "Lageplan");
+    own.fields.insert("title".into(), "Lageplan".into());
+    let own = ed.model.add_sheet(&own).unwrap();
+    ed.reload().unwrap();
+    let before = words(&ed, own);
+    let call = tool("create_drawing_set", json!({"title": "Drawings", "language": "ar"}));
+    let (mut s, p) = run(&mut ed, vec![call]);
+    assert!(tool_results(&p).iter().all(|r| !r.1), "{:?}", tool_results(&p));
+    apply_and_check(&mut s, &mut ed);
+    assert_eq!(ed.model.document_lang().unwrap().as_deref(), Some("de"));
+    // only the "sheet n of m" counter grows with the set
+    let worded = |w: Vec<String>| w.into_iter().filter(|w| !w.starts_with("1/")).collect::<Vec<_>>();
+    assert_eq!(worded(words(&ed, own)), worded(before), "the sheet made before keeps its language");
+    let cover = words(&ed, set_ids(&ed)[0]);
+    assert!(cover.iter().all(|w| w != "Allgemeine Hinweise"), "{cover:?}");
+    let arabic = |w: &String| w.chars().any(|c| ('\u{0600}'..='\u{06FF}').contains(&c));
+    assert!(cover.iter().filter(|w| arabic(w)).count() > 3, "{cover:?}");
+    // the CAD export words each sheet the same way
+    let id = set_ids(&ed)[0];
+    let (word, _) = ddc_app::sheet_view::dwg_words(&ed, &[id]);
+    let _own = ddc_io::words::in_sheet_language(&ed.model, id);
+    assert!(arabic(&word("dset.notes.title")));
+}
+
+#[test]
+fn one_schedule_on_two_sheets_is_exported_in_each_sheets_language() {
+    fn words(d: &ddc_io::sheets::SheetDrawing) -> Vec<String> {
+        let text = |m: &(_, ddc_io::sheets::Mark)| match &m.1 {
+            // the "sheet n of m" counter depends on the set asked for
+            ddc_io::sheets::Mark::Text { s, .. } if !s.contains('/') => Some(s.clone()),
+            _ => None,
+        };
+        d.marks.iter().filter_map(text).collect()
+    }
+    let mut ed = Editor::new_in_memory().unwrap();
+    build_into(&mut ed.model, 1).unwrap();
+    ed.model.set_document_lang(Some("de")).unwrap();
+    let ids: Vec<i64> = [("X-901", None), ("X-902", Some("fr"))]
+        .into_iter()
+        .map(|(number, lang)| {
+            let mut def = ddc_model::SheetDef::new(number, "Doors");
+            if let Some(l) = lang {
+                def.fields.insert(ddc_io::words::SHEET_LANG.into(), l.into());
+            }
+            let id = ed.model.add_sheet(&def).unwrap();
+            let place = ddc_model::SchedulePlace { sheet: id, schedule: "doors".into(), pos: (30.0, 30.0) };
+            ed.model.add_schedule_place(&place).unwrap();
+            id
+        })
+        .collect();
+    ed.reload().unwrap();
+    let (word, tables) = ddc_app::sheet_view::dwg_words(&ed, &ids);
+    assert!(!tables.is_empty(), "the door schedule is printed");
+    let sheets = ids.iter().map(|&i| (i, ed.model.sheet(i).unwrap())).collect();
+    let mut b = ddc_io::sheets::DwgBuild::new(&ed.model, sheets).unwrap().in_words(word, tables);
+    while !b.step(&ed.model).unwrap() {}
+    let exported: Vec<Vec<String>> = b.drawings().map(words).collect();
+    for (id, got) in ids.iter().zip(&exported) {
+        let shown = words(&ddc_app::sheet_view::compose_doc(&ed, *id).unwrap().drawing);
+        let missing: Vec<_> = shown.iter().filter(|w| !got.contains(w)).collect();
+        assert!(missing.is_empty(), "sheet {id}: {missing:?} of the screen is not exported: {got:?}");
+    }
+}

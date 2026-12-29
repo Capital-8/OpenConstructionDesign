@@ -111,21 +111,15 @@ pub fn elevation_bad(u: Units, ru: bool) -> String {
 const SAME_M: f64 = 0.001;
 
 /// The level a storey height is measured to: the one below a new level, or the lowest one above
-/// a new level under all others; for an existing level the next one above its old and new
-/// elevation, the first that a typed height moves.
+/// a new level under all others; for an existing level the first one that a typed height moves.
 pub fn storey_base(levels: &[(i64, String, f64)], id: Option<i64>, z: f64) -> Option<(String, f64)> {
-    let others = levels.iter().filter(|l| Some(l.0) != id);
-    let floor = levels.iter().find(|l| Some(l.0) == id).map_or(z, |l| l.2.max(z));
-    let l = match id {
-        Some(_) => others.filter(|l| l.2 > floor + SAME_M).min_by(|a, b| a.2.total_cmp(&b.2)),
-        None => {
-            let below = others.clone().filter(|l| l.2 < z - SAME_M).max_by(|a, b| a.2.total_cmp(&b.2));
-            // a level at this very height leaves no storey to measure
-            let lowest = || others.min_by(|a, b| a.2.total_cmp(&b.2)).filter(|l| l.2 > z + SAME_M);
-            below.or_else(lowest)
-        }
-    }?;
-    Some((l.1.clone(), l.2))
+    if let Some(id) = id {
+        return crate::editor::levels::moved_by_storey(levels, id).into_iter().next().map(|l| (l.1, l.2));
+    }
+    let below = levels.iter().filter(|l| l.2 < z - SAME_M).max_by(|a, b| a.2.total_cmp(&b.2));
+    // a level at this very height leaves no storey to measure
+    let lowest = || levels.iter().min_by(|a, b| a.2.total_cmp(&b.2)).filter(|l| l.2 > z + SAME_M);
+    below.or_else(lowest).map(|l| (l.1.clone(), l.2))
 }
 
 /// Storey height text in project units to metres; None unless it is a length above zero.
@@ -231,6 +225,9 @@ impl LevelEdit {
             self.h_typed = false;
         }
         if !self.h_typed {
+            // raised to the next level or past it, the storey has the height it had
+            let old = levels.iter().find(|l| Some(l.0) == self.id).map(|l| l.2);
+            let z = z.map(|z| old.filter(|_| self.base.as_ref().is_some_and(|b| b.1 <= z + SAME_M)).unwrap_or(z));
             self.h = match (&self.base, z) {
                 (Some((_, b)), Some(z)) => format_elevation((b - z).abs(), u),
                 _ => String::new(),
@@ -421,7 +418,8 @@ fn from_row(ui: &mut egui::Ui, st: &LevelEdit, levels: &[(i64, String, f64)], lo
     let names: Vec<&str> = std::iter::once(zero.as_str()).chain(others.iter().map(|l| l.1.as_str())).collect();
     let mut i = others.iter().position(|l| Some(l.0) == st.from).map_or(0, |i| i + 1);
     kit::labeled_row_id(ui, &label, |ui, _| {
-        ddc_ui::widgets::dropdown(ui, &th, "level_props.level.from", &mut i, &names, None);
+        let r = ddc_ui::widgets::dropdown(ui, &th, "level_props.level.from", &mut i, &names, None);
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
     });
     i.checked_sub(1).and_then(|i| others.get(i)).map(|l| l.0)
 }
@@ -816,6 +814,48 @@ mod tests {
         ed.undo();
         let z: Vec<i64> = ed.levels().iter().map(|l| (l.2 * 1000.0).round() as i64).collect();
         assert_eq!(z, [0, 3000], "one undo step");
+    }
+
+    /// Whatever the new elevation, the level the window names and those above it move, no other.
+    #[test]
+    fn the_window_names_the_levels_that_a_storey_height_moves() {
+        // a cellar, a basement, half levels at -1.5 m and 1.5 m, storeys at 0, 3 and 6 m
+        const Z: [f64; 7] = [-6.0, -3.0, -1.5, 0.0, 1.5, 3.0, 6.0];
+        let (u, loc) = (Units::Metric, Loc::of(false));
+        for (from, old) in Z.iter().enumerate() {
+            for new in [-7000, -4000, -2000, -500, 500, 2000, 3000, 3500, 7000] {
+                let case = format!("from {old} m to {new} mm");
+                let mut ed = Editor::new_in_memory().unwrap();
+                for z in Z.iter().filter(|z| **z != 0.0) {
+                    ed.try_add_level(&format!("At {z}"), *z).unwrap();
+                }
+                let before = ed.levels();
+                let (id, name, _) = before.iter().find(|l| (l.2 - old).abs() < 1e-9).unwrap().clone();
+                let mut d = dlg(Some(id), &name, &new.to_string());
+                d.sync(&before, u, loc.mark, Typed::Elevation);
+                let named = d.base.clone();
+                assert_eq!(named.as_ref().map(|b| b.1), Z.get(from + 1).copied(), "{case}");
+                let Some((_, first)) = named else {
+                    assert!(d.h.is_empty(), "{case}: nothing above");
+                    continue;
+                };
+                let was = if first * 1000.0 > f64::from(new) { first * 1000.0 - f64::from(new) } else { (first - old) * 1000.0 };
+                assert_eq!(d.h, format!("{was:.0}"), "{case}");
+                d.h = "10000".into();
+                d.sync(&before, u, loc.mark, Typed::Storey);
+                assert!(d.commit(&mut ed, u, loc), "{case}: {:?}", d.err);
+                let after = ed.levels();
+                let at = |id: i64| after.iter().find(|l| l.0 == id).unwrap().2;
+                assert!((at(id) - f64::from(new) / 1000.0).abs() < 1e-6, "{case}");
+                let rise = f64::from(new) / 1000.0 + 10.0 - first;
+                for l in before.iter().filter(|l| l.0 != id) {
+                    let want = if l.2 >= first { l.2 + rise } else { l.2 };
+                    assert!((at(l.0) - want).abs() < 1e-6, "{case}: {} at {}", l.1, at(l.0));
+                }
+                ed.undo();
+                assert_eq!(ed.levels(), before, "{case}: one undo step");
+            }
+        }
     }
 
     fn key_ev(key: egui::Key, pressed: bool) -> egui::Event {

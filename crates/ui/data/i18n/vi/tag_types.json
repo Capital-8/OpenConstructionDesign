@@ -7,6 +7,8 @@
  "tagt.usual": "Văn bản nhãn thông thường",
  "tagt.default": "Nhãn mới của danh mục dùng loại này",
  "tagt.used": "Số nhãn thuộc loại này: {n}. Thay đổi hiện ở tất cả.",
+ "tagt.delete_ask": "Xóa “{name}”? Số nhãn thuộc loại này: {n}. Chúng sẽ hiện lại văn bản có sẵn.",
+ "tagt.builtin_hint": "Không thể sửa văn bản có sẵn. Hãy tạo loại mới cho văn bản của bạn.",
  "tagt.line": "Dòng {n}",
  "tagt.add_part": "Thêm tham số",
  "tagt.prefix": "Tiền tố",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Hãy lưu loại trước",
  "tagt.empty": "Thêm ít nhất một tham số",
  "tagt.given": "Số nhãn đã đổi: {n}",
- "tagt.failed": "Các loại nhãn: {e}"
+ "tagt.failed": "Các loại nhãn: {e}",
+ "cmd.ann.tag_types": "Các loại nhãn…",
+ "cmd.ann.tag_types.desc": "Đặt các tham số mà nhãn hiển thị và số dòng."
 }

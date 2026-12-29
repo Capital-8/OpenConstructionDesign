@@ -128,7 +128,44 @@ fn layout(db: &Connection, s: &StairSpec) -> Result<Stair, Error> {
     def(db, s)?
         .layout()
         .map(|l| Stair { post: s.post, ..l })
-        .map_err(|e| Error::Invalid(format!("stair: {e:?}")))
+        .map_err(|e| Error::Invalid(format!("stair: {e}")))
+}
+
+/// The inner stringers of a U-shaped stair do not fit between its flights (metres).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NarrowStringer {
+    pub gap: f64,
+    /// Width built; 0 when they are left out.
+    pub got: f64,
+    pub set: f64,
+}
+
+impl std::fmt::Display for NarrowStringer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "stringers between the flights: gap {} m, width {} m, set {} m", self.gap, self.got, self.set)
+    }
+}
+
+impl NarrowStringer {
+    pub fn parse(message: &str) -> Option<Self> {
+        let (gap, rest) = message.strip_prefix("stringers between the flights: gap ")?.split_once(" m, width ")?;
+        let (got, set) = rest.strip_suffix(" m")?.split_once(" m, set ")?;
+        Some(Self { gap: gap.parse().ok()?, got: got.parse().ok()?, set: set.parse().ok()? })
+    }
+}
+
+pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
+    let mut out = vec![];
+    for id in ids(db, "SELECT id FROM stair WHERE kind='u' AND stringer_w IS NOT NULL ORDER BY id")? {
+        // a stair that cannot be built has its own warning
+        let Ok(l) = layout_of(db, id) else { continue };
+        let (Some(got), Some((set, _)), Shape::U { gap, .. }) = (l.narrow_stringer(), l.stringer, l.shape) else {
+            continue;
+        };
+        let message = NarrowStringer { gap, got, set }.to_string();
+        out.push(crate::ElementWarning { table: "stair", id, message });
+    }
+    Ok(out)
 }
 
 /// Layout of a stored stair.
@@ -192,8 +229,9 @@ fn write(db: &Connection, s: &StairSpec, id: Option<i64>) -> Result<i64, Error> 
     let (spr, spc, spt) = spiral.map_or((None, None, None), |(a, b, c)| (Some(a), Some(b), Some(c)));
     db.execute(
         "INSERT OR REPLACE INTO stair(id,level,top_level,base_offset,top_offset,kind,turn,x,y,angle,width,\
-         max_riser,tread,first,gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn,spiral_post) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24)",
+         max_riser,tread,first,gap,landing,thickness,stringer_w,stringer_h,material,spiral_r,spiral_core,spiral_turn,spiral_post,etype) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,\
+         (SELECT etype FROM stair WHERE id=?1))",
         params![
             id,
             s.level,
@@ -339,8 +377,8 @@ fn write_railing_as(db: &Connection, s: &RailingSpec, row: Option<i64>) -> Resul
     };
     db.execute(
         // over the old row: a delete would take the element's properties and phase with it
-        "INSERT OR REPLACE INTO railing(id,level,stair,side,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material) \
-         VALUES (?12,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11)",
+        "INSERT OR REPLACE INTO railing(id,level,stair,side,height,post_spacing,baluster_spacing,post,baluster,rail_w,rail_h,material,etype) \
+         VALUES (?12,?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,(SELECT etype FROM railing WHERE id=?12))",
         params![
             level,
             stair,
@@ -476,7 +514,7 @@ fn write_qty(db: &Connection, stairs: &[i64], rails: &[i64]) -> Result<(), Error
                 q.length,
                 q.posts as i64,
                 q.balusters as i64,
-                q.post_volume + q.baluster_volume + q.rail_volume
+                q.post_volume + q.baluster_volume + q.rail_volume + q.bottom_volume
             ],
         )?;
     }
@@ -501,7 +539,7 @@ pub(crate) fn prisms(db: &Connection) -> Result<Vec<(i64, String, Prism)>, Error
                 id,
                 spec.material.clone(),
                 Prism {
-                    rings: vec![f.ring(s.tread)],
+                    rings: vec![s.flight_ring(f)],
                     bottom: zf(s.flight_bottom(f)),
                     top: zf(s.flight_top(f)),
                     voids: vec![],
@@ -838,6 +876,26 @@ mod tests {
         let a = m.add_level("L1", 0.0).unwrap();
         let b = m.add_level("L2", 3.0).unwrap();
         (m, a, b)
+    }
+
+    #[test]
+    fn stringers_that_do_not_fit_between_the_flights_are_told() {
+        for (gap, got) in [(0.0, Some(0.0)), (0.06, Some(0.03)), (0.1, None), (0.2, None)] {
+            let (mut m, l0, l1) = model();
+            let s = StairSpec {
+                shape: Shape::U { left: true, first: None, gap },
+                stringer: Some((0.05, 0.3)),
+                ..StairSpec::straight(l0, l1, (0.0, 0.0), 0.0)
+            };
+            let id = m.add_stair(&s).unwrap();
+            let told: Vec<_> = m.cut_warnings().unwrap().into_iter().filter(|w| w.table == "stair").collect();
+            let want = got.map(|got| NarrowStringer { gap, got, set: 0.05 });
+            assert_eq!(told.first().and_then(|w| NarrowStringer::parse(&w.message)), want, "gap {gap}: {told:?}");
+            assert_eq!(told.len(), want.is_some() as usize);
+            assert!(told.iter().all(|w| w.id == id));
+            let four = m.stair_layout(id).unwrap().stringers_per_flight() == 2;
+            assert_eq!(four, got != Some(0.0), "gap {gap}");
+        }
     }
 
     #[test]

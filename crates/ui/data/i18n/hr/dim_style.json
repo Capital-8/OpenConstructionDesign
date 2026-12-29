@@ -5,10 +5,12 @@
  "dim_style.name": "Naziv",
  "dim_style.selected": "Odabrano",
  "dim_style.users": "Koristi",
+ "dim_style.used": "Kote: {n}, pogledi: {m}",
  "dim_style.mixed": "Različiti stilovi",
  "dim_style.unset": "Prema normi crteža",
  "dim_style.new": "Novi stil",
  "dim_style.delete": "Izbriši stil",
+ "dim_style.delete_ask": "Izbrisati „{name}“? Kote s ovim stilom: {n}. Pogledi s vanjskim kotama u ovom stilu: {m}. Ponovno slijede normu crteža.",
  "dim_style.now": "Nove kote",
  "dim_style.now_tip": "Stil koji dobivaju nove kote. Stilovi se stvaraju u svojstvima odabrane kote.",
  "dim_style.chains": "Vanjske kote",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "Promjena ovdje mijenja sve u projektu s ovim stilom.",
  "dim_style.hint_unset": "Bez stila kota slijedi normu crteža. Shift+klik odabire još kota.",
- "dim_style.hint_unset_text": "Odaberite stil ili upišite visinu: postaje stil odabranih tekstova."
+ "dim_style.hint_unset_text": "Odaberite stil ili upišite visinu: postaje stil odabranih tekstova.",
+ "dim_style.templates": "Predlošci pogleda s ovim stilom: {n}"
 }

@@ -12,6 +12,18 @@ struct Rig {
     a: EditorApp,
     ctx: egui::Context,
     level: i64,
+    /// Texts and line colours painted by the last frame.
+    texts: Vec<String>,
+    lines: Vec<egui::Color32>,
+}
+
+fn painted(s: &egui::Shape, texts: &mut Vec<String>, lines: &mut Vec<egui::Color32>) {
+    match s {
+        egui::Shape::Text(t) => texts.push(t.galley.text().to_string()),
+        egui::Shape::LineSegment { stroke, .. } => lines.push(stroke.color),
+        egui::Shape::Vec(v) => v.iter().for_each(|s| painted(s, texts, lines)),
+        _ => {}
+    }
 }
 
 impl Rig {
@@ -27,7 +39,7 @@ impl Rig {
         a.view3d = true;
         let ctx = egui::Context::default();
         ddc_ui::theme::install_fonts(&ctx);
-        let mut r = Rig { a, ctx, level };
+        let mut r = Rig { a, ctx, level, texts: vec![], lines: vec![] };
         r.settle();
         let c = &mut r.a.view.camera;
         c.target = Vec3::new(2.0, 2.0, 1.0);
@@ -59,21 +71,46 @@ impl Rig {
             ..Default::default()
         };
         let a = &mut self.a;
-        let _ = self.ctx.run(input, |c| {
+        let out = self.ctx.run(input, |c| {
             pre_input(a, c);
             if window {
                 a.shortcuts(c);
             }
             egui::CentralPanel::default().show(c, |ui| show(ui, &mut a.view, &a.scene, &mut a.ed));
         });
+        (self.texts, self.lines) = Default::default();
+        out.shapes.iter().for_each(|s| painted(&s.shape, &mut self.texts, &mut self.lines));
+    }
+
+    /// Where plan point (x, y), `up` above the active level, is on the screen.
+    fn screen(&self, x: f64, y: f64, up: f64) -> Pos2 {
+        let rect = self.a.view.e3.rect.expect("a frame was drawn");
+        let wp = WorkPlane::level(self.a.ed.level, 0.0);
+        let ad = adapter(&self.a.view.camera, rect, self.a.ed.elevation, &wp);
+        Pos2::from(ad.project(v3(x, y, self.a.ed.elevation + up)).expect("in front of the camera"))
+    }
+
+    fn hover(&mut self, x: f64, y: f64, up: f64) {
+        let at = self.screen(x, y, up);
+        self.frame(vec![Event::PointerMoved(at)]);
+        self.settle();
+    }
+
+    /// The user's work plane `up` above the active level.
+    fn raise(&mut self, up: f32) {
+        let elev = self.a.ed.scene_elevation();
+        let e = &mut self.a.view.e3;
+        (e.plane, e.plane_user, e.plane_elev) = (WorkPlane::level(self.a.ed.level, up), true, elev);
+        self.settle();
     }
 
     /// A click on the active level at plan point (x, y).
     fn click(&mut self, x: f64, y: f64) {
-        let rect = self.a.view.e3.rect.expect("a frame was drawn");
-        let wp = WorkPlane::level(self.a.ed.level, 0.0);
-        let ad = adapter(&self.a.view.camera, rect, self.a.ed.elevation, &wp);
-        let at = Pos2::from(ad.project(v3(x, y, self.a.ed.elevation)).expect("in front of the camera"));
+        self.click_up(x, y, 0.0);
+    }
+
+    fn click_up(&mut self, x: f64, y: f64, up: f64) {
+        let at = self.screen(x, y, up);
         self.frame(vec![Event::PointerMoved(at)]);
         for pressed in [true, false] {
             self.frame(vec![Event::PointerButton {
@@ -256,8 +293,8 @@ fn a_roof_is_drawn_in_3d() {
     outline("e3d.roof", "roof", "SELECT x, y FROM roof_vertex");
 }
 
-#[test]
-fn a_typed_minus_distance_moves_the_other_way() {
+/// A wall whose start is being dragged along X in the 3D view.
+fn dragged_wall() -> Rig {
     let mut r = Rig::new("e3d.wall");
     r.click(0.0, 0.0);
     r.click(4.0, 0.0);
@@ -280,8 +317,162 @@ fn a_typed_minus_distance_moves_the_other_way() {
     for k in 1..=4 {
         r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
     }
+    r
+}
+
+#[test]
+fn a_typed_minus_distance_moves_the_other_way() {
+    let mut r = dragged_wall();
     r.frame(vec![Event::Text("-2000".into())]);
     r.key(Key::Enter);
     let s = &r.a.ed.walls[0];
     assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{:?} {:?}", (s.a, s.b), r.a.ed.status);
+}
+
+/// `-200cm` over a drag is a value: C and M are its unit, not the command of that name.
+#[test]
+fn the_unit_of_a_typed_distance_starts_no_command() {
+    for one_frame in [false, true] {
+        let mut r = dragged_wall();
+        let mut events = vec![vec![Event::Text("-200".into())]];
+        for (key, t) in [(Key::C, "c"), (Key::M, "m")] {
+            let press = Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            events.push(vec![press, Event::Text(t.into())]);
+        }
+        if one_frame {
+            events = vec![events.concat()];
+        }
+        for e in events {
+            r.run_frame(e, true);
+        }
+        assert_eq!(r.a.view.e3.typing.as_deref(), Some("-200cm"), "one frame: {one_frame}");
+        r.key(Key::Enter);
+        let s = &r.a.ed.walls[0];
+        assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{:?} {:?}", (s.a, s.b), r.a.ed.status);
+    }
+}
+
+/// A plan tool used in 3D reads `300cm` typed one key at a time as 3 m, and starts no command.
+#[test]
+fn a_plan_tool_in_3d_reads_the_unit() {
+    let mut r = Rig::new("arch.wall");
+    r.click(0.0, 0.0);
+    type_300cm(&mut r, 4.0, 0.0);
+    assert_eq!(r.a.ed.typed_text(), Some(("300cm", false)));
+    r.key(Key::Enter);
+    r.key(Key::Escape);
+    let w = r.rows(WALLS);
+    assert_eq!(w.len(), 1, "{:?}", r.a.ed.status);
+    r.on_level(&w[0], &[0.0, 0.0, 3.0, 0.0]);
+}
+
+/// The pointer goes to plan point (x, y), then `300cm` is typed one key a frame.
+fn type_300cm(r: &mut Rig, x: f64, y: f64) {
+    let rect = r.a.view.e3.rect.expect("a frame was drawn");
+    let wp = WorkPlane::level(r.a.ed.level, 0.0);
+    let ad = adapter(&r.a.view.camera, rect, r.a.ed.elevation, &wp);
+    let at = Pos2::from(ad.project(v3(x, y, r.a.ed.elevation)).expect("in front of the camera"));
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Event::Text("300".into())]);
+    for (key, t) in [(Key::C, "c"), (Key::M, "m")] {
+        let press = Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        r.run_frame(vec![press, Event::Text(t.into())], true);
+    }
+}
+
+/// Move in 3D reads the unit too: `300cm` is 3 m.
+#[test]
+fn a_move_in_3d_reads_the_unit() {
+    let mut r = Rig::new("e3d.wall");
+    r.click(0.0, 0.0);
+    r.click(4.0, 0.0);
+    r.key(Key::Escape);
+    r.leave();
+    let mut e = std::mem::take(&mut r.a.view.e3);
+    let wall = r.a.ed.walls[0].id;
+    e.set_sel(&mut r.a.ed, vec![Target::new(Cat::Wall, wall)]);
+    r.a.view.e3 = e;
+    r.settle();
+    r.a.ed.selection = vec![crate::editor::Sel::Wall(r.a.ed.walls[0].id)];
+    assert!(r.a.run("mod.move"));
+    r.settle();
+    r.click(0.0, 0.0);
+    type_300cm(&mut r, 0.0, 2.0);
+    r.key(Key::Enter);
+    let w = r.rows(WALLS);
+    assert_eq!(w.len(), 1, "{:?}", r.a.ed.status);
+    r.on_level(&w[0], &[0.0, 3.0, 4.0, 3.0]);
+}
+
+#[test]
+fn elements_on_a_raised_plane_are_those_of_the_plan_tools() {
+    let mut r = Rig::new("");
+    let top = r.a.ed.model.add_level("Top", 6.0).unwrap();
+    r.a.ed.reload().unwrap();
+    r.a.ed.wall_line = crate::editor::WallLine::Left;
+    r.settle();
+    // on the level (the plan tools), then on a plane 0.5 above it
+    for (up, y) in [(0.0, 0.0), (0.5, 1.5)] {
+        if up > 0.0 {
+            r.raise(up as f32);
+        }
+        for (command, pts) in [("e3d.column", vec![(5.0, y)]), ("e3d.wall", vec![(0.0, y), (3.0, y)]), ("e3d.beam", vec![(0.0, y - 3.0), (3.0, y - 3.0)])] {
+            assert!(r.a.run(command), "{command}");
+            r.settle();
+            for (x, y) in pts {
+                r.click_up(x, y, up);
+            }
+            r.leave();
+        }
+    }
+    let ids = |r: &Rig, table: &str| r.rows(&format!("SELECT id FROM {table} ORDER BY id")).iter().map(|v| v[0] as i64).collect::<Vec<_>>();
+    let (cols, walls, beams) = (ids(&r, "col"), ids(&r, "wall"), ids(&r, "beam"));
+    assert_eq!((cols.len(), walls.len(), beams.len()), (2, 2, 2), "{:?}", r.a.ed.status);
+    let m = &r.a.ed.model;
+    let (a, b) = (m.column(cols[0]).unwrap(), m.column(cols[1]).unwrap());
+    assert_eq!((b.top_level, b.top_offset), (Some(top), 0.0), "attached to the level above, as in plan");
+    assert_eq!((b.level, b.member_type, b.structural, b.top_level), (a.level, a.member_type, a.structural, a.top_level));
+    assert!((b.base_offset - a.base_offset - 0.5).abs() < 1e-6, "{a:?} {b:?}");
+    let (a, b) = (super::grips::wall_spec(m, walls[0]).unwrap(), super::grips::wall_spec(m, walls[1]).unwrap());
+    assert!(a.offset0.is_some());
+    assert_eq!((b.level, b.wall_type, b.height, b.offset0), (a.level, a.wall_type, a.height, a.offset0), "the location line");
+    let (a, b) = (m.beam(beams[0]).unwrap(), m.beam(beams[1]).unwrap());
+    assert_eq!((b.level, b.member_type, b.yjust, b.zjust), (a.level, a.member_type, a.yjust, a.zjust), "the beam's top face");
+    assert_eq!((b.join_start, b.join_end), (a.join_start, a.join_end));
+    assert!((b.a.2 - 0.5).abs() < 1e-6 && (b.b.2 - 0.5).abs() < 1e-6, "{b:?}");
+}
+
+#[test]
+fn the_view_says_the_level_or_plane_before_the_click() {
+    let mut r = Rig::new("e3d.wall");
+    let cat = crate::lang_catalog(crate::flag_lang(r.a.view.e3.ru));
+    let on_level = cat.tf("cmd_buttons.wpw.now.on_level", &[("level", "Up")]);
+    r.hover(1.0, 1.0, 0.0);
+    assert!(r.texts.contains(&on_level), "the plan wall tool: {:?}", r.texts);
+    r.leave();
+    r.raise(0.5);
+    assert!(r.a.run("e3d.wall"));
+    r.hover(1.0, 1.0, 0.5);
+    let raised = super::wp_win::describe(&r.a.view.e3, &r.a.ed, cat);
+    assert_ne!(raised, on_level);
+    assert!(r.texts.contains(&raised), "a raised plane: {:?}", r.texts);
+    r.leave();
+    // a plan tool armed on the idle view: the level, and not the hint of the Select tool
+    r.a.view.e3.plane_user = false;
+    assert!(crate::interact::script::arm(&mut r.a.ed, "DR"));
+    r.settle();
+    r.hover(1.0, 1.0, 0.0);
+    assert!(r.texts.contains(&on_level), "a routed tool: {:?}", r.texts);
+    assert!(!r.texts.contains(&tr(r.a.view.e3.ru, "e3d.hint.select")), "{:?}", r.texts);
+}
+
+#[test]
+fn a_column_over_a_raised_plane_is_previewed_before_the_click() {
+    let mut r = Rig::new("");
+    r.raise(0.5);
+    assert!(r.a.run("e3d.column"));
+    r.settle();
+    let preview = crate::overlay::pal(r.a.view.dark).preview;
+    r.hover(1.0, 1.0, 0.5);
+    assert!(r.lines.iter().filter(|c| **c == preview).count() >= 9, "foot, top and an edge");
 }

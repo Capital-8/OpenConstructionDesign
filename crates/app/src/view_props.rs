@@ -280,7 +280,8 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
                 }
             }
             if v != ViewKey::ThreeD {
-                let items = crate::dim_style_ui::choices(&ed.model.dim_styles().unwrap_or_default());
+                let styles = ed.model.read_cached("view_props.dim_styles", 0, 0, || ed.model.dim_styles()).unwrap_or_default();
+                let items = crate::dim_style_ui::choices(&styles);
                 let was = items.iter().position(|i| i.0 == p.dims).unwrap_or(0);
                 let mut at = was;
                 let label = tr("dim_style.chains");
@@ -288,7 +289,7 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
                     ui_kit::kv(ui, &label, tmpl(items[was].1.clone()));
                 } else {
                     let words: Vec<&str> = items.iter().map(|i| i.1.as_str()).collect();
-                    let r = ui_kit::kv_dropdown(ui, &label, "view_props.dims", &mut at, &words);
+                    let r = ui_kit::kv_dropdown_whole(ui, &label, "view_props.dims", &mut at, &words, None);
                     r.on_hover_text(tr("dim_style.chains_tip"));
                 }
                 if at != was {

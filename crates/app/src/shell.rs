@@ -10,8 +10,7 @@ use crate::plan_view::PlanView;
 use crate::prefs::Prefs;
 use crate::ui_kit::{self, Tokens};
 use crate::units::{
-    display_length, edit_length, parse_edit_length, parse_length, unit_label,
-    Units,
+    display_length, unit_label, Units,
 };
 use crate::view_panes::Src;
 use crate::viewport::Viewport;
@@ -64,7 +63,7 @@ pub mod xlsx_win;
 pub mod xl_diff;
 pub mod xl_issue_list;
 pub mod import_win;
-mod level_win;
+pub(crate) mod level_win;
 pub(crate) mod fam_pick_view;
 mod ribbon_types;
 #[cfg(test)]
@@ -79,6 +78,7 @@ mod tab_strip;
 pub(crate) mod prop_rows;
 pub mod recover_rows;
 pub mod recover_win;
+pub mod feedback_win;
 pub mod report_win;
 pub(crate) mod form_pic;
 pub mod licenses_win;
@@ -173,6 +173,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::roof_edge_tools::register,
     crate::help::register,
     report_win::register,
+    feedback_win::register,
     licenses_win::register,
     crate::edit3d::register,
     crate::solid_tools::register,
@@ -331,11 +332,6 @@ pub struct EditorApp {
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
-    /// Opening size edit in properties: (id, [width, height, sill]) before commit.
-    edit: Option<(i64, [f64; 3])>,
-    /// Wall edit in properties: (id, length, height) — text held until Enter.
-    wedit: Option<(i64, String, String)>,
-    cwedit: crate::cw_props::Buf,
     bridges: crate::import::Bridges,
     import_open: bool,
     import_path: String,
@@ -705,9 +701,6 @@ impl EditorApp {
             sh,
             backend,
             scene,
-            edit: None,
-            wedit: None,
-            cwedit: None,
             reveal: None,
             reveal_pack: None,
             reveal_boot: None,
@@ -1027,6 +1020,12 @@ impl EditorApp {
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
         }
+        if let Some(why) = cmd_effect::idle(self, id) {
+            self.ed.say(crate::status::Severity::Info, why);
+            self.sh.palette.note_used(id);
+            return true;
+        }
+        looks_ui::note_before(self, id);
         if let Some(h) = self.handlers.get(id).copied() {
             crate::roof_edge_tools::reset();
             h(self);
@@ -1144,7 +1143,7 @@ impl EditorApp {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
                 self.plan.fit(&self.ed);
-                self.view.refit();
+                self.view.fit_asked();
                 self.sview.refit();
                 crate::sheet_view::refit();
                 crate::drafting_view::refit();
@@ -1286,6 +1285,7 @@ impl EditorApp {
 
     /// Ctrl/Alt/F-key shortcuts from the command registry. Plain keys stay with the canvas tools.
     pub(crate) fn shortcuts(&mut self, ctx: &egui::Context) {
+        self.ed.drop_left_values();
         // texture images: decoded when a realistic view appears, reread when a file changed
         if crate::mat_tex::sync(&self.ed) {
             ctx.request_repaint();
@@ -1341,8 +1341,15 @@ impl EditorApp {
                 let held = ghost_b || crate::ai::ui::review_keys_live();
                 // the Shift chords menus show (flip a door's facing or hand) act on a selected
                 // opening; otherwise Shift only types the code in capitals, as menus print it
+                // `300mm` may come in one frame: the digits before this letter are not read yet
+                let digit = |e: &egui::Event| matches!(e, egui::Event::Text(t) if t.chars().any(|c| c.is_ascii_digit()));
+                let level = &self.sview;
+                let in_value = self.ed.typing_value()
+                    || (level.level_tool && !level.level_text.is_empty())
+                    || ((self.ed.takes_value() || level.level_tool) && events[..n].iter().any(digit));
                 let shift_chord = modifiers.shift
                     && !typing
+                    && !in_value
                     && !windowed
                     && self.seq.pending().is_none()
                     && self.ed.selection.iter().any(|s| matches!(s, crate::editor::Sel::Opening(_)))
@@ -1351,7 +1358,7 @@ impl EditorApp {
                     if let Some(id) = crate::quick::chord(self, key, modifiers) {
                         self.run(&id);
                     }
-                } else if !typing && !windowed && self.seq_ready() && !held && !after_combo(ctx, now) {
+                } else if !typing && !windowed && self.seq_ready() && !in_value && !held && !after_combo(ctx, now) {
                     if self.seq_key(physical_key.unwrap_or(key), times[n]) {
                         self.drop_letters(ctx, &events, n);
                     }
@@ -1494,6 +1501,14 @@ impl EditorApp {
         crate::quick::note_typing(self, ctx);
         ddc_ui::commands::set_mac(ctx.os() == egui::os::OperatingSystem::Mac);
         crate::view_gfx_ui::mat_swatch::pump(ctx, rs);
+        #[cfg(feature = "gui")]
+        if let Some(r) = rs.and_then(|rs| rs.renderer.read().callback_resources.get::<ddc_render::Renderer>().map(ddc_render::Renderer::unlit)) {
+            // the renderer reports after the paint: a changed list needs one more frame to be drawn
+            if self.view.unlit != r {
+                ctx.request_repaint();
+            }
+            self.view.unlit = r;
+        }
         self.sync_level_tool();
         crate::set_ui_lang(self.sh.cat.lang);
         if self.chrome.full != self.chrome.full_sent {
@@ -1512,6 +1527,7 @@ impl EditorApp {
         self.sh.theme.radius_scale = ws.tokens.radius_scale;
         self.sh.ribbon.band_extra = ddc_ui::widgets::ribbon::band_extra(&self.sh.theme);
         self.apply_look();
+        looks_ui::say_same(self, ctx);
         if !self.sh.theme.apply(ctx) {
             return;
         }
@@ -1641,6 +1657,7 @@ impl EditorApp {
         crate::erp_element::frame(self, ctx);
         crate::erp_panel::frame(self, ctx);
         crate::erp_tab::frame(self, ctx);
+        crate::ui_kit::say_refusals(ctx, &mut self.ed);
         self.status_to_toast();
         let t = tokens(&self.sh.theme);
         let d = self.sh.theme.d();
@@ -1733,6 +1750,7 @@ impl EditorApp {
         crate::help::frame(self, ctx);
         crate::ix_card::frame(self, ctx);
         crate::update::frame(self, ctx);
+        feedback_win::frame(self, ctx);
         report_win::frame(self, ctx);
         crate::issues_ui::frame(self, ctx);
         licenses_win::frame(self, ctx);
@@ -1743,6 +1761,7 @@ impl EditorApp {
         crate::project_ui::frame(self, ctx);
         crate::save::frame(self, ctx);
         crate::file_pick::frame(self, ctx);
+        tasks_ui::esc_left(self, ctx);
 
         // the card of an empty model needs the height in a low plan: the popup may hide the scale
         let low = self.plan.welcome && area.height() < LOW_PLAN && self.update_popup_rect(ctx).is_some();
@@ -1814,6 +1833,7 @@ impl EditorApp {
         match clicked.as_deref() {
             Some(ddc_ui::notify::HISTORY_CMD) => status_bar::open_messages(ctx),
             Some(crate::ai::pin_toast::CMD) => crate::ai::pin_toast::fire(self),
+            Some(tasks_ui::STOP_CMD) => tasks_ui::stop_offered(self),
             Some(c) if c.starts_with(crate::update::CMD_PREFIX) => {
                 crate::update::fire(self, c);
             }
@@ -2370,6 +2390,7 @@ pub(crate) fn has_content(ed: &crate::editor::Editor) -> bool {
         || !ed.rooms.is_empty()
         || ed.model.has_solids().unwrap_or(false)
         || model_has_elements(ed)
+        || crate::plan_empty::annotated(ed)
 }
 
 /// Some level holds an element; the editor's lists above hold only the active one.
@@ -2860,7 +2881,15 @@ mod tests {
         for _ in 0..5 {
             step(&mut a, vec![]);
         }
-        let (from, to) = (egui::pos2(600.0, 400.0), egui::pos2(680.0, 440.0));
+        // an empty model has its card in the middle of the view: the drag begins beside it
+        let area = a.chrome.fold.canvas.expect("the view is drawn");
+        let bare = |p: egui::Pos2| ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background);
+        assert!(!bare(area.center()), "the card of an empty model");
+        let from = (0..40)
+            .map(|k| egui::pos2(area.left() + 20.0 + 10.0 * k as f32, area.center().y))
+            .find(|p| bare(*p))
+            .expect("a bare place of the view");
+        let to = from + egui::vec2(80.0, 40.0);
         let press = egui::Event::PointerButton {
             pos: from,
             button: egui::PointerButton::Primary,

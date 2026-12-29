@@ -165,9 +165,10 @@ pub(super) fn inside(r: Box4, rings: &[Vec<[f64; 2]>]) -> bool {
     [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].into_iter().all(within) && !edges().any(|e| crosses(&e, r))
 }
 
-/// The move that puts the box `r` wholly inside the room with the fewest `soft` lines under it,
-/// then the shortest; None where the box fits nowhere in it clear of the `labels`.
-pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], soft: &[Seg], labels: &[Box4]) -> Option<[f64; 2]> {
+/// The move that puts the box `r` wholly inside the room with the fewest `hard` lines under it,
+/// then the fewest `soft` ones, then the shortest, and whether it is clear of every hard line;
+/// None where the box fits nowhere in the room.
+pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], hard: &[Seg], soft: &[Seg]) -> Option<([f64; 2], bool)> {
     let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
     for p in rings.first()? {
         (0..2).for_each(|k| (lo[k], hi[k]) = (lo[k].min(p[k]), hi[k].max(p[k])));
@@ -176,25 +177,44 @@ pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], soft: &[Seg], label
     if !(span[0] >= 0.0 && span[1] >= 0.0) {
         return None;
     }
-    let near: Vec<&Seg> = soft.iter().filter(|s| (0..2).all(|k| s.0[k].max(s.1[k]) >= lo[k] && s.0[k].min(s.1[k]) <= hi[k])).collect();
+    let near = |v: &[Seg]| -> Vec<Seg> {
+        v.iter().filter(|s| (0..2).all(|k| s.0[k].max(s.1[k]) >= lo[k] && s.0[k].min(s.1[k]) <= hi[k])).copied().collect()
+    };
+    let (hard, soft) = (near(hard), near(soft));
     let step = (span[0].max(span[1]) / 60.0).max(0.5);
     let along = |k: usize| (0..=(span[k] / step) as usize).map(move |i| lo[k] - r[k] + i as f64 * step);
     let price = |d: [f64; 2]| {
         let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
-        (!labels.iter().any(|t| over(*t, b)) && inside(b, rings)).then(|| (near.iter().filter(|s| crosses(s, b)).count(), d[0].hypot(d[1])))
+        let under = |v: &[Seg]| v.iter().filter(|s| crosses(s, b)).count();
+        inside(b, rings).then(|| ((under(&hard), under(&soft)), d[0].hypot(d[1])))
     };
     std::iter::once([0.0, 0.0])
         .chain(along(0).flat_map(|x| along(1).map(move |y| [x, y])))
         .filter_map(|d| price(d).map(|p| (p, d)))
         .min_by(|a, b| a.0 .0.cmp(&b.0 .0).then(a.0 .1.total_cmp(&b.0 .1)))
-        .map(|(_, d)| d)
+        .map(|(p, d)| (d, p.0 .0 == 0))
 }
 
-/// Where a name too big for its room stands instead: above the room, with a leader from `at`.
-pub(super) fn name_above(r: Box4, at: [f64; 2], rings: &[Vec<[f64; 2]>]) -> ([f64; 2], Seg) {
-    let top = rings.iter().flatten().map(|p| p[1]).fold(at[1], f64::max) + 1.0;
-    let d = [at[0] - (r[0] + r[2]) / 2.0, top - r[1]];
-    (d, (at, [at[0], top]))
+/// Where a name too big for its room stands instead: the box of `size` nearest to `at` that
+/// holds no `taken` box, off the `lines` where it can, and the leader to it; None where all is full.
+pub(super) fn free_spot(size: [f64; 2], at: [f64; 2], taken: &[Box4], lines: &[Seg]) -> Option<(Box4, Seg)> {
+    const CLEAR: f64 = 0.3;
+    for off_lines in [true, false] {
+        for far in 1..=40 {
+            for turn in 0..16 {
+                let (sn, cs) = (90.0 + 22.5 * f64::from(turn)).to_radians().sin_cos();
+                let c = [at[0] + cs * (f64::from(far) + size[0] / 2.0), at[1] + sn * (f64::from(far) + size[1] / 2.0)];
+                let b = [c[0] - size[0] / 2.0, c[1] - size[1] / 2.0, c[0] + size[0] / 2.0, c[1] + size[1] / 2.0];
+                let hit = |t: &Box4| t[2].min(b[2] + CLEAR) > t[0].max(b[0] - CLEAR) && t[3].min(b[3] + CLEAR) > t[1].max(b[1] - CLEAR);
+                let end = [at[0].clamp(b[0], b[2]), at[1].clamp(b[1], b[3])];
+                if end == at || taken.iter().any(hit) || off_lines && lines.iter().any(|l| crosses(l, b)) {
+                    continue;
+                }
+                return Some((b, (at, end)));
+            }
+        }
+    }
+    None
 }
 
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
@@ -813,15 +833,6 @@ mod tests {
     }
 
     #[test]
-    fn a_room_name_keeps_off_the_labels_or_has_no_place() {
-        let room = vec![vec![[0.0, 0.0], [30.0, 0.0], [30.0, 20.0], [0.0, 20.0]]];
-        let name = [10.0, 8.0, 20.0, 12.0];
-        let d = place_inside(name, &room, &[], &[[0.0, 5.0, 30.0, 15.0]]).unwrap();
-        assert!(8.0 + d[1] >= 15.0 || 12.0 + d[1] <= 5.0, "{d:?}");
-        assert_eq!(place_inside(name, &room, &[], &[[0.0, 2.0, 30.0, 18.0]]), None);
-    }
-
-    #[test]
     fn a_section_line_stops_at_a_note() {
         let mut m = vec![text(10.0, 0.0, 0.0, "17 risers 176, going 277", NOTES)];
         m.push(line([20.0, -20.0], [20.0, 20.0], TAGS));
@@ -983,5 +994,16 @@ mod tests {
             assert!(has(x, y), "no corner at {x}, {y}: {c:?}");
         }
         assert!(contours(&[]).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod free_spot_tests {
+    #[test]
+    fn a_led_name_keeps_off_what_stands_there_and_is_left_where_all_is_full() {
+        let above = [-50.0, 0.5, 50.0, 50.0];
+        let (b, lead) = super::free_spot([10.0, 4.0], [0.0, 0.0], &[above], &[]).unwrap();
+        assert!(b[3] <= above[1] && lead.0 == [0.0, 0.0], "{b:?} {lead:?}");
+        assert!(super::free_spot([10.0, 4.0], [0.0, 0.0], &[[-99.0, -99.0, 99.0, 99.0]], &[]).is_none());
     }
 }

@@ -8,6 +8,8 @@
  "area_scheme.draw": "Начертить область",
  "area_scheme.overlap": "Контур пересекает область «{name}»",
  "area_scheme.auto": "Область {n}",
+ "area_scheme.delete_ask": "Удалить «{name}»? Её области на всех уровнях тоже удалятся.",
+ "area_scheme.empty": "На этом уровне ещё нет областей. Начертите первую.",
  "hint.scheme_area.first": "Первая точка контура области",
  "hint.scheme_area.pick": "Щёлкните внутри замкнутого контура стен, чтобы создать область",
  "tool.scheme_area": "Область схемы"

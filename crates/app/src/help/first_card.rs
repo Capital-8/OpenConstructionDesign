@@ -165,6 +165,18 @@ pub fn offer(app: &EditorApp) {
     }
 }
 
+fn rect_id() -> egui::Id {
+    egui::Id::new("ddc.help.first_card.rect")
+}
+
+/// Where the card stood this frame or the last one; what shares its corner stays clear of it.
+pub fn shown(ctx: &egui::Context) -> Option<egui::Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(rect_id()))
+        .filter(|(p, _)| *p + 1 >= pass)
+        .map(|(_, r)| r)
+}
+
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let mut card = CARD.with(|c| c.borrow().clone());
     if !card.active {
@@ -226,7 +238,13 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 right
             };
         }
-        egui::Area::new(egui::Id::new("ddc.help.first_card"))
+        // an area of its own takes no mirroring from a window
+        let turned = app.sh.cat.lang.is_rtl();
+        let (side, far) = match turned {
+            true => (egui::Align::Max, egui::Layout::left_to_right(egui::Align::Center)),
+            false => (egui::Align::Min, egui::Layout::right_to_left(egui::Align::Center)),
+        };
+        let area = egui::Area::new(egui::Id::new("ddc.help.first_card"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
             .fixed_pos(pos)
@@ -240,6 +258,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                     .inner_margin(egui::Margin::same(space::MD as i8))
                     .show(ui, |ui| {
                         ui.set_width(CARD_W - 2.0 * space::MD);
+                        ui.with_layout(egui::Layout::top_down(side), |ui| {
                         ui.label(th.rich(Role::BodyStrong, &title).color(s.text_primary));
                         ui.add_space(space::XS);
                         if open {
@@ -270,7 +289,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                                 xlsx = true;
                             }
                             ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
+                                far,
                                 |ui| {
                                     if Button::quiet(&skip).small().show(ui, &th).clicked() {
                                         skipped = true;
@@ -278,8 +297,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                                 },
                             );
                         });
+                        });
                     });
             });
+        let at = (ctx.cumulative_pass_nr(), area.response.rect);
+        ctx.data_mut(|d| d.insert_temp(rect_id(), at));
     }
     if toggled {
         ctx.data_mut(|d| d.insert_temp(open_id, !open));
@@ -348,6 +370,30 @@ mod tests {
         assert!(p.y <= screen.bottom() - bar - VIEW_CHIPS_H, "card covers the zoom chips");
         assert!(p.x >= screen.left() + space::LG);
         assert!(CARD_W < screen.width());
+    }
+
+    #[test]
+    fn the_card_is_mirrored_with_a_right_to_left_window() {
+        for lang in [ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
+            let mut app = crate::layout_contract::app_in(lang);
+            app.prefs.first_card_done = false;
+            offer(&app);
+            let ctx = crate::layout_contract::font_ctx();
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+            let mut marks = Vec::new();
+            for _ in 0..4 {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let out = ctx.run(input, |ctx| frame(&mut app, ctx));
+                marks = out.shapes.iter().filter_map(|s| match &s.shape {
+                    egui::Shape::Circle(c) => Some(c.center.x),
+                    _ => None,
+                }).collect();
+            }
+            let card = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.help.first_card"))).expect("the card is drawn");
+            assert!(!marks.is_empty(), "{lang:?}: the step mark");
+            assert!(card.width() <= CARD_W + 4.0, "{lang:?}: {card:?}");
+            assert!(marks.iter().all(|&x| (x > card.center().x) == lang.is_rtl()), "{lang:?}: {marks:?} in {card:?}");
+        }
     }
 
     #[test]

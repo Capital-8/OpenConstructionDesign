@@ -154,7 +154,8 @@ pub fn recent_bar(
     let row = crate::plan_hud::HUD_MARGIN + crate::plan_hud::CHIP_H;
     let at = area.left_bottom() + egui::vec2(space::SM, -row - space::SM);
     let want = egui::Rect::from_min_size(at - egui::vec2(0.0, last.y), last);
-    let taken: Vec<_> = crate::foot::rects(ctx).into_iter().chain(input).collect();
+    let exercise = crate::help::first_card::shown(ctx);
+    let taken: Vec<_> = crate::foot::rects(ctx).into_iter().chain(input).chain(exercise).collect();
     ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.recent_input"), input));
     let bottom = crate::foot::bottom_for(want, &taken);
     let out = egui::Area::new(egui::Id::new("ddc.quick.bar"))
@@ -219,9 +220,7 @@ pub fn recent_bar(
 /// Width `paint_keycaps` takes for `keys`.
 fn keycaps_w(ui: &egui::Ui, th: &ddc_ui::Theme, keys: &str) -> f32 {
     use ddc_ui::theme::{control, space, Role};
-    let caps: Vec<f32> = keys
-        .split(['+', ' '])
-        .filter(|k| !k.is_empty())
+    let caps: Vec<f32> = ddc_ui::widgets::key_parts(keys)
         .map(|k| {
             let g = ui.painter().layout_no_wrap(
                 k.to_string(),
@@ -254,7 +253,8 @@ pub fn tips(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     // not on top of a tool, the palette, or recovery/warning windows
     // the screen tour speaks first
     let tour = crate::help::ui_tour::is_open();
-    if tour || !app.quick.tips.open || !app.prefs.first_run_done || !super::idle(app) {
+    let due = app.quick.tips.open && (app.prefs.first_run_done || app.quick.tips.asked);
+    if tour || !due || !super::idle(app) {
         return;
     }
     let c = &app.sh.cat;
@@ -421,6 +421,33 @@ mod tests {
         let h = hud::layout(area, w);
         for chip in [h.name, h.scale, h.fit] {
             assert!(hud::shown(chip) && !strip.intersects(chip), "{strip:?} over {chip:?}");
+        }
+    }
+
+    /// The exercise card of a freshly opened sample stands in the same corner as the strip.
+    #[test]
+    fn recent_strip_leaves_the_exercise_card_free() {
+        use crate::help::first_card;
+        for size in [egui::vec2(1280.0, 720.0), egui::vec2(1920.0, 1080.0)] {
+            let mut app = crate::layout_contract::app_in(ddc_ui::Lang::De);
+            app.prefs.first_card_done = false;
+            first_card::offer(&app);
+            ddc_ui::frecency::note("mgr.scope");
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+            let area = egui::Rect::from_min_max(egui::pos2(36.0, 96.0), egui::pos2(size.x - 280.0, size.y - 68.0));
+            let ctx = crate::layout_contract::font_ctx();
+            for _ in 0..4 {
+                app.sbar.recent.hold = true;
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(input, |ctx| {
+                    super::recent_bar(&mut app, ctx, area, &mut vec![]);
+                    first_card::frame(&mut app, ctx);
+                });
+            }
+            let strip = app.sbar.recent.rect().expect("the strip is drawn");
+            let card = ctx.memory(|m| m.area_rect(egui::Id::new("ddc.help.first_card"))).expect("the card is drawn");
+            assert!(!strip.intersects(card), "{size:?}: {strip:?} under {card:?}");
+            assert!(area.contains_rect(strip), "{size:?}: {strip:?} leaves {area:?}");
         }
     }
 

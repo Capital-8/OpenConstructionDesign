@@ -7,6 +7,8 @@
  "tagt.usual": "Text obișnuit al etichetei",
  "tagt.default": "Etichetele noi ale categoriei primesc acest tip",
  "tagt.used": "Etichete de acest tip: {n}. O modificare apare în toate.",
+ "tagt.delete_ask": "Ștergi „{name}”? Etichete de acest tip: {n}. Vor afișa din nou textul încorporat.",
+ "tagt.builtin_hint": "Textul încorporat nu poate fi modificat. Creează un tip nou pentru textul tău.",
  "tagt.line": "Rândul {n}",
  "tagt.add_part": "Adaugă un parametru",
  "tagt.prefix": "Prefix",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Salvați întâi tipul",
  "tagt.empty": "Adăugați cel puțin un parametru",
  "tagt.given": "Etichete modificate: {n}",
- "tagt.failed": "Tipuri de etichete: {e}"
+ "tagt.failed": "Tipuri de etichete: {e}",
+ "cmd.ann.tag_types": "Tipuri de etichete…",
+ "cmd.ann.tag_types.desc": "Stabilește ce parametri arată o etichetă și pe câte rânduri."
 }

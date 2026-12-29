@@ -207,8 +207,7 @@ fn content(ui: &mut egui::Ui, app: &EditorApp, st: &mut State, out: &mut Out, do
     let found = cmdref::search(&st.rows, &st.query);
     // an empty query lists everything: Enter then would run an arbitrary first command
     if !st.query.trim().is_empty()
-        && r.lost_focus()
-        && ui.input(|i| i.key_pressed(egui::Key::Enter))
+        && crate::ui_kit::enter_left(ui, &r)
     {
         if let Some(first) = found.first() {
             out.run = Some(first.id.clone());

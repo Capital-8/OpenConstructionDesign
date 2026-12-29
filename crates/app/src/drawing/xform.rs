@@ -774,6 +774,12 @@ mod tests {
         assert_eq!(ed.undo_len(), n0);
     }
 
+    /// The refusal of a typed length: the field, then the reason.
+    fn no_length(ru: bool) -> String {
+        let field = crate::tr_lang(ru, crate::units::UnitField::Distance.key(), &[]);
+        crate::units::named_reason(ru, &field, &crate::tr_lang(ru, "dwgmir.st.len_parse", &[]))
+    }
+
     #[test]
     fn unreadable_length_writes_nothing() {
         for (loc, txt) in [(EN, "abc"), (EN, ""), (EN, "0"), (EN, "-3"), (EN, "2,5 m"), (RU, "2.5.1")] {
@@ -782,7 +788,7 @@ mod tests {
             let (n0, steps) = (ed.undo_len(), ds.steps.len());
             ds.edit.xform.len_text = txt.into();
             let msg = ds.scale_to_typed_len(v2(1.0, 0.0), Units::Metric, loc, false);
-            assert_eq!(msg, crate::tr_lang(loc.0, "dwgmir.st.len_parse", &[]), "{txt:?}");
+            assert_eq!(msg, no_length(loc.0), "{txt:?}");
             ds.sync_undo(&mut ed);
             assert_eq!((ed.undo_len(), ds.steps.len()), (n0, steps), "{txt:?}");
             assert_eq!(ds.list[0].u, before, "{txt:?}");
@@ -796,7 +802,7 @@ mod tests {
         ds.edit.xform.len_text = "x".into();
         let before = ds.list[0].u.clone();
         let msg = ds.scale_by_ref_typed(Units::Metric, EN, false);
-        assert_eq!(msg, crate::tr_lang(false, "dwgmir.st.len_parse", &[]));
+        assert_eq!(msg, no_length(false));
         assert_eq!(ds.list[0].u, before);
         assert!(ds.edit.xform.reference.is_some(), "a refused apply keeps the reference");
         // a bare metric number is millimetres, so the metre is named

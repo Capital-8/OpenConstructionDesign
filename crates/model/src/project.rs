@@ -358,6 +358,8 @@ pub fn autosave_file(work: &Path, file_name: &Path, keep: usize) -> Result<PathB
 }
 
 /// Format version of a project file; refuses newer files and files that are not projects.
+/// `min_reader` is not asked: edits that write a row anew (`INSERT OR REPLACE`) would empty the
+/// columns this build does not know.
 pub fn probe_project(path: &Path) -> Result<i64, ProjectError> {
     fs::metadata(path)?;
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
@@ -404,11 +406,11 @@ pub fn open_project_copy(
     let w = work
         .to_str()
         .ok_or_else(|| Error::Invalid("non-UTF-8 path".into()))?;
-    let model = Model::open_working(w)?;
-    if old {
-        // migration copy of the private file: the user's file is the real one
-        let _ = fs::remove_file(format!("{w}.bak-v{found}"));
-    }
+    // the user's file is the real one: a second copy of the private file would only be deleted
+    let model = {
+        let _private = schema::PrivateCopy::enter();
+        Model::open_working(w)?
+    };
     Ok(OpenedCopy {
         model,
         upgraded_from: old.then_some(found),
@@ -1197,7 +1199,10 @@ mod tests {
                 .unwrap();
         }
         let w = d.join("w.ddc");
+        let copies = || file::BACKUPS.with(std::cell::Cell::get);
+        let before = copies();
         let o = open_project_copy(&p, &w, true, &mut go).unwrap();
+        assert_eq!(copies() - before, 1, "the file is copied once, the working copy not at all");
         assert_eq!(o.model.schema_version().unwrap(), schema::VERSION);
         assert_eq!(levels(&o.model), 1);
         assert_eq!(o.upgraded_from, Some(old));
@@ -1225,6 +1230,11 @@ mod tests {
         assert!(!d.join(format!("r.ddc.bak-v{old}")).exists());
         drop((o, r));
         let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn the_named_release_moves_with_the_format() {
+        assert_eq!(schema::LAST_REFUSING.0, schema::VERSION, "name the last release before the new format");
     }
 
     #[test]

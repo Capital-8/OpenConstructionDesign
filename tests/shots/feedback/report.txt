@@ -1,0 +1,5 @@
+size 1600x900
+run app.report
+sleep 1500
+frames 90
+shot report.png

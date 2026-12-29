@@ -2237,6 +2237,28 @@ mod tests {
         (Scene::new(m), cam)
     }
 
+    /// The colours of a model do not fade when the point looked at comes close to the eye (a walk,
+    /// a detail before the building): the haze lies behind the model, not on it.
+    #[test]
+    fn a_near_target_does_not_put_haze_on_the_model() {
+        let (s, far) = box_on_plate();
+        let mut near = far.clone();
+        near.to_first_person(0.5);
+        let shot = |cam: &OrbitCamera| {
+            let mut v = Views::new(&s, 1, (160, 100)).ok()?;
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            Some(v.frame(std::slice::from_ref(cam)).remove(0))
+        };
+        let (Some(a), Some(b)) = (shot(&far), shot(&near)) else { return gpu_skipped(NO_PICTURE) };
+        // the plate beside the box and the box
+        for p in [Vec3::new(2.0, 2.0, 0.0), Vec3::new(2.5, -2.0, 0.0), Vec3::new(0.0, 0.0, 2.0)] {
+            let c = far.project(p, 1.6);
+            let (x, y) = (((c.x * 0.5 + 0.5) * 160.0) as usize, ((0.5 - c.y * 0.5) * 100.0) as usize);
+            let i = (y * 160 + x) * 4;
+            assert!(diff(&a[i..i + 3], &b[i..i + 3]) <= 8, "{p}: {:?} to {:?}", &a[i..i + 3], &b[i..i + 3]);
+        }
+    }
+
     /// A wall folded by 24 degrees is shaded smooth across the fold. Seen at a grazing angle from
     /// its lit side, the smooth normal near the fold leans past the eye; the face still shows its
     /// lit side (the side is the triangle's, not the bent normal's), not a dark patch.
@@ -3604,6 +3626,91 @@ mod tests {
         }
         let list = got.iter().map(|g| g.1.as_str()).collect::<Vec<_>>().join("\n");
         assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, above, below):\n{list}");
+    }
+
+    /// The hidden edges of a thin body never dot its slanted face: the picture is that of the same
+    /// body with the faces turned away left out.
+    #[test]
+    fn the_hidden_edges_of_a_thin_body_stay_hidden() {
+        let size = (256_u32, 160_u32);
+        let mut bad = vec![];
+        for h in [0.1_f32, 0.15, 0.2] {
+            let whole = block(1, [200, 200, 198], [0., 0., 0.], [6., 3., h]);
+            // of `block`: bottom, top, front, back, left, right; the eye sees top, front and left
+            let keep = [2, 3, 4, 5, 8, 9];
+            let seen = SceneMesh { triangles: keep.map(|k| whole.triangles[k]).to_vec(), ..whole.clone() };
+            let (a, b) = (Scene::new(vec![whole]), Scene::new(vec![seen]));
+            for distance in [8.0_f32, 60.0, 300.0] {
+                for (yaw, pitch) in [(-1.8_f32, 0.1_f32), (-1.8, 0.2), (-2.2, 0.35), (-2.2, 0.6)] {
+                    let cam = eye_at(yaw, pitch, distance);
+                    let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                    let (Ok(x), Ok(y)) = (render_rgba(&a, &cam, size, &Look::default()), render_rgba(&b, &cam, size, &Look::default())) else {
+                        return gpu_skipped(NO_PICTURE);
+                    };
+                    let mut n = 0;
+                    for k in 5..95 {
+                        let t = k as f32 / 100.0;
+                        for p in [Vec3::new(6.0 * t, 3.0, 0.0), Vec3::new(6.0, 3.0 * t, 0.0)] {
+                            let c = vp * p.extend(1.0);
+                            let (u, v) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                            if u < 2.0 || v < 2.0 || u > size.0 as f32 - 3.0 || v > size.1 as f32 - 3.0 {
+                                continue;
+                            }
+                            let (p, q) = (px(&x, u as usize, v as usize), px(&y, u as usize, v as usize));
+                            n += u32::from((0..3).any(|i| p[i].abs_diff(q[i]) > 12));
+                        }
+                    }
+                    if n > 0 {
+                        bad.push(format!("{h} m thick, {distance} m, yaw {yaw}, pitch {pitch}: {n} points"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "hidden edges show:\n{}", bad.join("\n"));
+    }
+
+    /// An upright edge in the face of another body flush with its own is an unbroken line: its depth
+    /// was taken from its own body a pixel aside, behind the slanted face seen, and it came out dashed.
+    #[test]
+    fn an_edge_flush_with_another_body_is_unbroken() {
+        let (rgb, size) = ([200, 200, 198], (256_u32, 160_u32));
+        // only the first body has an edge at x = 3; it stands out by less than the tolerance of the plane test
+        let s = Scene::new(vec![block(1, rgb, [0., -5e-5, -1.5], [3., 1., 1.5]), block(2, rgb, [0., 0., -1.5], [6., 1., 1.5])]);
+        let mut got = vec![];
+        for distance in [8.0_f32, 60.0, 300.0] {
+            for yaw in [-0.7_f32, -1.1, -1.4, -2.0, -2.5] {
+                for pitch in [0.02_f32, 0.3] {
+                    let cam = eye_at(yaw, pitch, distance);
+                    let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                    let Ok(img) = render_rgba(&s, &cam, size, &Look::default()) else {
+                        return gpu_skipped(NO_PICTURE);
+                    };
+                    let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+                    let (mut seen, mut all, mut gap) = (0, 0, vec![]);
+                    for k in 8..92 {
+                        let c = vp * Vec3::new(3.0, 0.0, -1.5 + 3.0 * k as f32 / 100.0).extend(1.0);
+                        let (x, y) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                        if x < 7.0 || y < 2.0 || x > size.0 as f32 - 8.0 || y > size.1 as f32 - 3.0 {
+                            continue;
+                        }
+                        let (x, y) = (x as usize, y as usize);
+                        let line = (x - 1..=x + 1).map(|x| sum(x, y)).min().unwrap();
+                        let face = sum(x - 5, y).min(sum(x + 5, y));
+                        all += 1;
+                        if line + 8 < face {
+                            seen += 1;
+                        } else {
+                            gap.push((x, y, line, face));
+                        }
+                    }
+                    assert!(all > 40, "the edge is in the picture: {all}");
+                    gap.truncate(3);
+                    got.push((seen * 100 >= all * 95, format!("{distance} m, yaw {yaw}, pitch {pitch}: {seen} of {all}, gaps {gap:?}")));
+                }
+            }
+        }
+        let list = got.iter().map(|g| g.1.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, face):\n{list}");
     }
 
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than

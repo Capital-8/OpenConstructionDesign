@@ -8,6 +8,8 @@
  "area_scheme.draw": "Draw area",
  "area_scheme.overlap": "The outline overlaps the area \"{name}\"",
  "area_scheme.auto": "Area {n}",
+ "area_scheme.delete_ask": "Delete “{name}”? Its areas on every level go too.",
+ "area_scheme.empty": "No areas on this level yet. Draw the first one.",
  "hint.scheme_area.first": "First point of the area outline",
  "hint.scheme_area.pick": "Click inside a wall loop to make the area",
  "tool.scheme_area": "Area of the scheme"

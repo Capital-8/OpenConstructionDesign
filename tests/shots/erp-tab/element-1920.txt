@@ -1,0 +1,11 @@
+# ERP page: one selected wall: works, prices, quantities, documents and remarks, window 1920x1080 (made-up answers, nobody is asked)
+size 1920x1080
+sample-demo house
+erp-status-demo element
+tab erp
+frames 8
+shot element-1920.png
+scroll 1800,540 0,-540
+scroll 120,540 0,-540
+frames 4
+shot element-1920-2.png

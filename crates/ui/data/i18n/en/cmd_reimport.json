@@ -1,5 +1,5 @@
 {
- "cmd.file.design_values": "Open Design values",
+ "cmd.file.design_values": "Open design values",
  "cmd.file.design_values.desc": "Opens the window where the design values of the project are entered.",
  "cmd.file.import_again": "Import again",
  "cmd.file.import_again.desc": "Build a new project from the source file as it is now.",

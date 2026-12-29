@@ -15,5 +15,7 @@
  "requant.newer": "此项目由更新的版本计算，工程量按原样显示。",
  "requant.continue": "继续",
  "requant.recalc": "重新计算",
- "requant.moved": "已移动的构件：{n}"
+ "requant.moved": "已移动的构件：{n}",
+ "requant.old.curtain": "幕墙已显示新数值；点击“重新计算”可查看变化。",
+ "requant.totals": "前后合计"
 }

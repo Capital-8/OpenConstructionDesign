@@ -53,7 +53,7 @@
  "erp_revs.cost.not_here": "اس مد کے عناصر اس ماڈل میں نہیں۔",
  "erp_revs.cost.show_tip": "مد کے عناصر منتخب کر کے نظر کے سامنے لاتا ہے۔",
  "erp_revs.cost.title": "ERP میں تخمینہ",
- "erp_revs.cost.total": "تخمینہ {now} → {after} ({delta})",
+ "erp_revs.cost.total": "تخمینہ {now} ← {after} ({delta})",
  "erp_revs.cost.unpriced": "ERP میں بغیر قیمت والی مدیں: {n}۔",
  "erp_revs.cost.variant": "ریویژن {n}: {after} (اس کے مقابلے {delta})"
 }

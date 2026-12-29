@@ -89,7 +89,7 @@
  "sch.group.empty": "(vide)",
  "sch.filter.empty": "vide",
  "sch.edit.failed": "Non modifié : {e}",
- "sch.edit.not_number": "Non modifié : « {text} » n'est pas un nombre",
+ "sch.edit.not_number": "« {text} » n'est pas un nombre",
  "sch.edit.no_type": "Non modifié : aucun type « {text} »",
  "sch.edit.no_panel_kind": "Non modifié : aucune nature de panneau « {text} » (utilisez {kinds})",
  "sch.edit.no_phase": "Non modifié : aucune phase « {text} »",

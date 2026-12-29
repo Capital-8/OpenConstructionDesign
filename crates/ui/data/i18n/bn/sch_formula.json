@@ -89,7 +89,7 @@
  "sch.group.empty": "(খালি)",
  "sch.filter.empty": "খালি",
  "sch.edit.failed": "অপরিবর্তিত: {e}",
- "sch.edit.not_number": "অপরিবর্তিত: “{text}” সংখ্যা নয়",
+ "sch.edit.not_number": "“{text}” সংখ্যা নয়",
  "sch.edit.no_type": "অপরিবর্তিত: “{text}” নামে টাইপ নেই",
  "sch.edit.no_panel_kind": "অপরিবর্তিত: “{text}” নামে প্যানেলের ধরন নেই (ব্যবহার করুন {kinds})",
  "sch.edit.no_phase": "অপরিবর্তিত: “{text}” নামে ফেজ নেই",

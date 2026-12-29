@@ -112,5 +112,6 @@
  "erp_revs.time.by_hand": "{name}: נקבע ידנית ב-ERP; ימי עבודה: {days}",
  "erp_revs.buy.names": "חבילות מכרז",
  "erp_revs.buy.issued_one": "{name}: כבר הונפקה",
- "erp_revs.buy.new": "חבילות מכרז חדשות: {n}"
+ "erp_revs.buy.new": "חבילות מכרז חדשות: {n}",
+ "erp_el.pick_one": "בחרו אלמנט אחד כדי לראות את העבודות והמחירים שלו"
 }

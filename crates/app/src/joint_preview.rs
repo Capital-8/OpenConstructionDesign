@@ -15,7 +15,7 @@ use egui::{Key, Modifiers, Pos2, Rect, Sense, Stroke, Vec2};
 use crate::dim_drag::Project;
 use crate::dim_look::{edges, Edges};
 use crate::grip::{self, Grab};
-use crate::units::{format_length, parse_edit_length, unit_label, Units};
+use crate::units::{format_length, unit_label, Units};
 
 /// Seconds from one limit to the other while playing.
 const SWEEP: f64 = 2.0;
@@ -98,7 +98,7 @@ pub fn position_text(kind: JointKind, v: f64, units: Units) -> String {
 fn parse_position(kind: JointKind, t: &str, units: Units) -> Option<f64> {
     match kind {
         JointKind::Hinge => crate::units::parse_locale_number(t.trim().trim_end_matches('°').trim_end(), crate::units::ui_decimal_mark()).ok().map(f64::to_radians),
-        JointKind::Slide => parse_edit_length(t, units),
+        JointKind::Slide => crate::ui_kit::len_commit(t, units, f64::NEG_INFINITY, f64::INFINITY, crate::units::ui_decimal_mark()).ok(),
     }
 }
 
@@ -435,12 +435,26 @@ impl JointPreview {
                 let limits = format!("{} – {}", position_text(kind, min, units), position_text(kind, max, units));
                 typed = crate::ui_kit::kv_edit(ui, &name, &mut text, "", &limits);
             });
-            ui.data_mut(|d| d.insert_temp(id, (shown.clone(), text)));
-            if let Some(v) = typed.filter(|t| t.trim() != shown).and_then(|t| parse_position(kind, &t, units)) {
-                self.play = None;
-                self.held = k;
-                self.set_value(k, v);
+            if let Some(t) = typed.filter(|t| t.trim() != shown) {
+                use ddc_ui::widgets::field::{note_refusal, within, Refusal, Why};
+                // half of the last digit shown: a limit typed as it reads is taken
+                let slack = if kind == JointKind::Slide { 0.0005 } else { 0.5f64.to_radians() };
+                match parse_position(kind, &t, units).ok_or(Why::NotNumber).and_then(|v| {
+                    let range = || Why::Range { lo: position_text(kind, min, units), hi: position_text(kind, max, units) };
+                    within(v, min, max, slack).ok_or_else(range)
+                }) {
+                    Ok(v) => {
+                        self.play = None;
+                        self.held = k;
+                        self.set_value(k, v);
+                    }
+                    Err(why) => {
+                        note_refusal(ui.ctx(), Refusal { label: name.clone(), why, open: false });
+                        text = shown.clone();
+                    }
+                }
             }
+            ui.data_mut(|d| d.insert_temp(id, (shown.clone(), text)));
             let mut v = self.value(k);
             ui.spacing_mut().slider_width = (ui.available_width() - 16.0).max(80.0);
             let r = ui.add(egui::Slider::new(&mut v, min..=max).show_value(false)).on_hover_text(crate::tr("fe.joint.tip", &[]));

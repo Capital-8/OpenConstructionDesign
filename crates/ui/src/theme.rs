@@ -157,6 +157,13 @@ impl UiFont {
     pub fn drawn(self) -> Self {
         if self == Self::Plex && !plex_here() { Self::Sans } else { self }
     }
+    /// The face on screen, for comparing looks: a computer without the system face draws DDC Sans.
+    pub fn on_screen(self) -> Self {
+        match self.drawn() {
+            Self::System if system_faces().is_none() => Self::Sans,
+            f => f,
+        }
+    }
     /// The user chose this face: files that could not be fetched before are asked for again.
     pub fn chosen(self) {
         #[cfg(feature = "external-assets")]

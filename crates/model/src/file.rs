@@ -36,7 +36,12 @@ pub enum Verified {
 
 /// Writes the content checksum of the database file at `path` into its meta.
 pub(crate) fn stamp_checksum(path: &Path) -> Result<(), Error> {
-    stamp_checksum_db(&Connection::open(path)?)
+    let mut db = Connection::open(path)?;
+    // one commit: each one flushes the disk. An error below leaves the file unstamped.
+    let tx = db.transaction()?;
+    stamp_checksum_db(&tx)?;
+    tx.commit()?;
+    db.close().map_err(|(_, e)| Error::Db(e))
 }
 
 /// [`stamp_checksum`] of an open copy.
@@ -204,10 +209,18 @@ pub(crate) fn backup_before_migration(db: &Connection, path: &str, old: i64) -> 
     project_backup(db, Path::new(path), old).map(|_| ())
 }
 
+#[cfg(test)]
+thread_local! {
+    /// Project copies made before an upgrade by this thread.
+    pub(crate) static BACKUPS: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
 /// Copy of project `src` before its first save replaces it with a newer format. An existing
 /// `<src>.bak-v<old>*` is reused only when it carries the time of this very file: another file
 /// at the same path gets a copy of its own under a unique name.
 pub(crate) fn project_backup(db: &Connection, src: &Path, old: i64) -> Result<PathBuf, Error> {
+    #[cfg(test)]
+    BACKUPS.with(|n| n.set(n.get() + 1));
     let stamp = fs::metadata(src)?.modified()?;
     let base = format!("{}.bak-v{old}", src.to_string_lossy());
     let plain = PathBuf::from(&base);

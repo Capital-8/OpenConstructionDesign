@@ -325,9 +325,17 @@ impl CopyStore for MemCopies {
         if !source.is_file() {
             return Err(Error::Invalid(format!("no model file: {}", source.display())));
         }
-        let from = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        let mut from = Connection::open_with_flags(source, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         hold_snapshot(&from)?;
-        self.fill_base(&from, progress)?;
+        // memdb has no write-ahead log and cannot open a page copy of a WAL file: that one goes
+        // through its bytes, whose header `conn_of_bytes` rewrites
+        let mode: String = from.query_row("PRAGMA journal_mode", [], |r| r.get(0))?;
+        if mode.eq_ignore_ascii_case("wal") {
+            let bytes = from.serialize(rusqlite::MAIN_DB)?;
+            self.fill_base(&conn_of_bytes(&bytes)?, progress)?;
+        } else {
+            self.fill_base(&from, progress)?;
+        }
         drop(from);
         self.reset_work()
     }
@@ -825,6 +833,7 @@ impl Model {
         crate::struct_ext::clear_stash();
         self.struct_cache = Default::default();
         self.memo = Default::default();
+        self.judged = Default::default();
         // like `trial`: these may describe rows of the rolled-back ops
         self.regen = self.regen.reset();
         self.rebar_cache = Default::default();
@@ -1175,7 +1184,7 @@ const DERIVED: &[&str] = &[
 ];
 
 /// What a written copy says about its file, not about the model: checksums, writer stamp, seal.
-const FILE_KEYS: &str = "'content_checksum','content_checksum_v2','writer_stamp','finite_seal'";
+const FILE_KEYS: &str = "'content_checksum','content_checksum_v2','writer_stamp','finite_seal','pref:figures_from'";
 
 fn same_attached(db: &Connection) -> Result<bool, Error> {
     let tables = |schema: &str| -> Result<BTreeSet<String>, Error> {

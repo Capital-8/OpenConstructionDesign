@@ -283,7 +283,8 @@ fn insert_footing(db: &Connection, s: &FootingSpec, id: Option<i64>) -> Result<i
     let (ex, ey) = if s.column.is_some() { s.at } else { (0.0, 0.0) };
     db.execute(
         "INSERT OR REPLACE INTO iso_footing(id,level,col,x,y,ex,ey,rotation,round,steps,top_offset,\
-         material,frot,ftop) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?11)",
+         material,frot,ftop,etype) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?11,\
+         (SELECT etype FROM iso_footing WHERE id=?1))",
         params![
             id,
             s.level,
@@ -306,7 +307,8 @@ fn insert_footing(db: &Connection, s: &FootingSpec, id: Option<i64>) -> Result<i
 fn insert_strip(db: &Connection, s: &StripFootingSpec, id: Option<i64>) -> Result<i64, Error> {
     db.execute(
         "INSERT OR REPLACE INTO strip_footing(id,level,wall,ax,ay,bx,by,bulge,width,depth,ecc,\
-         top_offset,material,ftop) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?12)",
+         top_offset,material,ftop,etype) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?12,\
+         (SELECT etype FROM strip_footing WHERE id=?1))",
         params![
             id,
             s.level,
@@ -328,8 +330,8 @@ fn insert_strip(db: &Connection, s: &StripFootingSpec, id: Option<i64>) -> Resul
 
 fn insert_raft(db: &Connection, s: &RaftSpec, id: Option<i64>) -> Result<i64, Error> {
     db.execute(
-        "INSERT OR REPLACE INTO raft(id,level,thickness,edge_width,edge_depth,top_offset,material) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7)",
+        "INSERT OR REPLACE INTO raft(id,level,thickness,edge_width,edge_depth,top_offset,material,etype) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,(SELECT etype FROM raft WHERE id=?1))",
         params![
             id,
             s.level,
@@ -602,8 +604,8 @@ pub(crate) fn follow_pieces(db: &Connection, old: &[i64], new: &[i64]) -> Result
     for &w in new.iter().skip(old.len()) {
         db.execute(
             "INSERT INTO strip_footing(level,wall,ax,ay,bx,by,bulge,width,depth,ecc,top_offset,\
-             material,ftop) SELECT level,?2,ax,ay,bx,by,bulge,width,depth,ecc,top_offset,material,\
-             ftop FROM strip_footing WHERE id=?1",
+             material,ftop,etype) SELECT level,?2,ax,ay,bx,by,bulge,width,depth,ecc,top_offset,material,\
+             ftop,etype FROM strip_footing WHERE id=?1",
             params![tpl, w],
         )?;
         inv = inv.delete("strip_footing", "id", db.last_insert_rowid());
@@ -1281,7 +1283,8 @@ impl Model {
                 .delete("raft_vertex", "raft", id)
                 .restore(db, "raft", "id", id)?
                 .restore(db, "raft_vertex", "raft", id)?;
-            if db.execute("DELETE FROM raft WHERE id=?1", [id])? == 0 {
+            // the row is replaced, not deleted first: `insert_raft` takes its type over
+            if !db.prepare("SELECT 1 FROM raft WHERE id=?1")?.exists([id])? {
                 return invalid(format!("no such raft {id}"));
             }
             insert_raft(db, s, Some(id))?;

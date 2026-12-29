@@ -133,7 +133,7 @@ impl Snapshots {
     }
 
     /// The inverse of the batch, deletes of rows on formerly free ids first.
-    fn close(self, db: &Connection) -> Result<Inv, Error> {
+    pub(crate) fn close(self, db: &Connection) -> Result<Inv, Error> {
         let mut first = Inv::default();
         let mut free: Vec<_> = self.4.into_iter().flatten().collect();
         free.sort();
@@ -440,6 +440,89 @@ impl Inv {
             cols.iter().map(|c| get(c)).collect()
         };
         self.0.iter().filter_map(row).collect()
+    }
+
+    /// Drops the restores that would write a property back exactly as it stands. Call it with the
+    /// note complete and the rows final; a `prop` edited by any other statement keeps all of them.
+    /// Elements keep theirs: a selective revert finds by them what a re-read may have hung on.
+    pub(crate) fn drop_unchanged(&mut self, db: &Connection) -> Result<(), Error> {
+        use std::collections::{HashMap, HashSet};
+        fn name(rest: &str) -> Option<&str> {
+            let end = rest.find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))?;
+            // "OR": the head of a form not listed below, whose table is further on
+            (end > 0 && &rest[..end] != "OR" && !rest[end..].starts_with('.')).then(|| &rest[..end])
+        }
+        // (table, columns) of a restore taken by `restore_where`
+        fn image(sql: &str) -> Option<(&str, &str)> {
+            let (head, _) = sql.split_once(STAMP)?;
+            let (table, rest) = head.strip_prefix("INSERT OR REPLACE INTO ")?.split_once('(')?;
+            let cols = rest.split_once(')')?.0;
+            cols.starts_with("rowid,").then_some((table, cols))
+        }
+        let mut edited = HashSet::new();
+        let mut marks: HashMap<&str, i64> = HashMap::new();
+        let mut deleted = HashSet::new();
+        let mut images: HashMap<(&str, i64), u32> = HashMap::new();
+        for (sql, args) in &self.0 {
+            let first = match args.first() {
+                Some(Value::Integer(r)) => Some(*r),
+                _ => None,
+            };
+            if let (Some((table, _)), Some(r)) = (image(sql), first) {
+                *images.entry((table, r)).or_default() += 1;
+                continue;
+            }
+            let heads = ["INSERT OR REPLACE INTO ", "INSERT OR IGNORE INTO ", "INSERT INTO ", "DELETE FROM ", "UPDATE "];
+            // a statement of another shape may change any table
+            let Some(rest) = heads.iter().find_map(|h| sql.strip_prefix(h)) else { return Ok(()) };
+            let Some(table) = name(rest) else { return Ok(()) };
+            match (&rest[table.len()..], first) {
+                (" WHERE rowid>?1", Some(r)) if sql.starts_with("DELETE") => {
+                    let m = marks.entry(table).or_insert(r);
+                    *m = (*m).min(r);
+                }
+                (" WHERE rowid=?1", Some(r)) if sql.starts_with("DELETE") => {
+                    deleted.insert((table, r));
+                }
+                _ => {
+                    edited.insert(table);
+                }
+            }
+        }
+        let mut same = vec![false; self.0.len()];
+        for (i, (sql, args)) in self.0.iter().enumerate() {
+            let (Some((table, cols)), Some(Value::Integer(r))) = (image(sql), args.first()) else {
+                continue;
+            };
+            if table != "prop"
+                || edited.contains(table)
+                || marks.get(table).is_some_and(|m| r > m)
+                || deleted.contains(&(table, *r))
+                || images[&(table, *r)] > 1
+            {
+                continue;
+            }
+            let mut st = db.prepare_cached(&format!("SELECT rowid, * FROM {table} WHERE rowid=?1"))?;
+            // a column added since the image would keep its value without the restore
+            if st.column_count() != args.len()
+                || !st.column_names().skip(1).eq(cols.split(',').skip(1))
+            {
+                continue;
+            }
+            let mut rows = st.query([*r])?;
+            let Some(row) = rows.next()? else { continue };
+            let mut equal = true;
+            for (n, was) in args.iter().enumerate() {
+                equal &= match (row.get::<_, Value>(n)?, was) {
+                    (Value::Real(a), Value::Real(b)) => a.to_bits() == b.to_bits(),
+                    (a, b) => a == *b,
+                };
+            }
+            same[i] = equal;
+        }
+        let mut same = same.into_iter();
+        self.0.retain(|_| same.next() != Some(true));
+        Ok(())
     }
 
     /// Parts of one step list their snapshots of a row in either order, and undo replays top to
@@ -773,7 +856,11 @@ impl Model {
         let _fin = crate::perf::span("model.op.log_commit");
         let inv = if recount && !held { self.regen.with_old(&tx, inv)? } else { inv };
         // clash pairs of deleted elements (status, comment) follow the elements themselves
-        let inv = crate::mep::clash_gone(&tx, inv)?;
+        let mut inv = crate::mep::clash_gone(&tx, inv)?;
+        // a known file read again leaves most rows as they were, and their images were most of the note
+        if kind == "wall_import_ifc" {
+            inv.drop_unchanged(&tx)?;
+        }
         let meta = Meta {
             name: None,
             old: None,
@@ -1400,6 +1487,83 @@ mod snapshot_mark_tests {
         assert_eq!(n("SELECT count(*) FROM pparam_val"), 0);
         assert_eq!(n("SELECT count(*) FROM pparam"), 0);
         assert_eq!(n("SELECT count(*) FROM prop WHERE ref=7"), 0);
+    }
+}
+
+#[cfg(test)]
+mod unchanged_note_tests {
+    use crate::Model;
+
+    /// A known file read again: the note keeps the rows that changed and no others, and undo
+    /// still puts the changed ones back.
+    #[test]
+    fn a_reimport_notes_no_row_that_came_out_unchanged() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.batch_walls("wall_seed_test", |db| {
+            for (r, v) in [(7, "stays as it was"), (8, "before the file")] {
+                db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',?1,'k',?2,'')", rusqlite::params![r, v])?;
+            }
+            Ok(())
+        })
+        .unwrap();
+        m.batch_walls_edit("wall_import_ifc", |db, s| {
+            for r in [7, 8] {
+                s.save(db, "prop", "ref", r)?;
+            }
+            db.execute("UPDATE prop SET value=value WHERE ref=7", [])?;
+            db.execute("UPDATE prop SET value='after the file' WHERE ref=8", [])?;
+            Ok(())
+        })
+        .unwrap();
+        let note: String = m.db.query_row("SELECT inv FROM op ORDER BY seq DESC LIMIT 1", [], |r| r.get(0)).unwrap();
+        assert!(note.contains("before the file"), "{note}");
+        assert!(!note.contains("stays as it was"), "{note}");
+        m.undo().unwrap();
+        let value = |r: i64| -> String { m.db.query_row("SELECT value FROM prop WHERE ref=?1", [r], |x| x.get(0)).unwrap() };
+        assert_eq!((value(7), value(8)), ("stays as it was".into(), "before the file".into()));
+    }
+
+    /// The re-read hangs a door on a wall an agent's step made and leaves the wall itself as it
+    /// was: taking that step back alone must still refuse, and the door keeps its wall.
+    #[test]
+    fn a_wall_a_reread_hung_a_door_on_is_not_reverted_from_under_it() {
+        use crate::{LayerSpec, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let agent = crate::Provenance::by(ddc_ops::Actor::Agent { name: "agent".into() }, "A wall");
+        let spec = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let (wall, seq) = m.atomic_with("wall_ai_plan", &agent, |m| m.add_wall(&spec)).unwrap();
+        m.batch_walls_edit("wall_import_ifc", |db, s| {
+            s.save(db, "wall", "id", wall)?;
+            db.execute("INSERT INTO opening(wall,along,width,sill,height,kind) VALUES (?1,2.0,0.9,0.0,2.1,'door')", [wall])?;
+            Ok(())
+        })
+        .unwrap();
+        assert_ne!(m.revert_check(seq).unwrap(), crate::RevertCheck::Ready);
+        assert!(m.revert_ai(&[seq]).is_err());
+        let n: i64 = m.db.query_row("SELECT count(*) FROM opening o JOIN wall w ON w.id=o.wall", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1, "the door and its wall stay");
+    }
+
+    /// An unchanged row that another command of the note deletes first still needs its restore.
+    #[test]
+    fn a_restore_after_a_delete_of_its_row_stays() {
+        let mut m = Model::open(":memory:").unwrap();
+        m.batch_walls("wall_seed_test", |db| {
+            db.execute("INSERT INTO prop(kind,ref,key,value,unit) VALUES ('wall',7,'k','kept','')", [])?;
+            Ok(())
+        })
+        .unwrap();
+        m.batch_walls_edit("wall_import_ifc", |db, s| {
+            s.push(super::Inv::default().sql("DELETE FROM prop WHERE ref=?1", vec![rusqlite::types::Value::Integer(7)]));
+            s.save(db, "prop", "ref", 7)?;
+            Ok(())
+        })
+        .unwrap();
+        m.undo().unwrap();
+        let n: i64 = m.db.query_row("SELECT count(*) FROM prop WHERE ref=7 AND value='kept'", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
     }
 }
 

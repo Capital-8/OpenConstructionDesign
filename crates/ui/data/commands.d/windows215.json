@@ -1,0 +1,38 @@
+[
+ {
+  "id": "ann.tag_types",
+  "dialog": true,
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M5"
+ },
+ {
+  "id": "view.dwg_layers",
+  "dialog": true,
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M5"
+ },
+ {
+  "id": "view.sheet_numbers",
+  "dialog": true,
+  "icon": "",
+  "mnemonic": null,
+  "shortcuts": [],
+  "tab": null,
+  "surfaces": [
+   "P"
+  ],
+  "stage": "M5"
+ }
+]

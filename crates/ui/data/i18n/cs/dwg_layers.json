@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Toto není soubor hladin",
  "dwg_layers.err.version": "Tento program nečte verzi {version} souboru hladin",
  "dwg_layers.err.part": "Řádek {row}: část výkresu {part} neexistuje",
- "dwg_layers.err.value": "{part}: název, barvu nebo tloušťku nelze přečíst"
+ "dwg_layers.err.value": "{part}: název, barvu nebo tloušťku nelze přečíst",
+ "cmd.view.dwg_layers": "Hladiny DWG…",
+ "cmd.view.dwg_layers.desc": "Nastaví název hladiny a tloušťku čar pro každou část výkresu DWG."
 }

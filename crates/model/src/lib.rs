@@ -622,7 +622,7 @@ pub use constraints::dist::{
 pub use constraints::{ConstraintKind, ConstraintSpec, Ref as ConstraintRef, LEVEL_STEP};
 pub use curtain::{
     check_curtain, grid as curtain_grid, parse_section, section_text, CurtainLayout, CurtainQty,
-    CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec,
+    CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec, PanelWithoutRoom,
 };
 pub use cuts::{HostOpening, OpeningHost};
 pub use datum::{Grid, GridSpec, Snap};
@@ -684,7 +684,7 @@ pub use instance_set::{
 };
 pub use integrity::Issue;
 pub use mass::{CUT_KINDS, join_priority, put_mass, FaceClass, Form, MassFace, MassHost, MassMeasure, MassRow, MassSpec, PushGoal};
-pub use mass::{BoolLink, BoolRequest, VoidRequest};
+pub use mass::{BoolLink, BoolRequest, CutPiece, CutPieces, VoidRequest};
 pub use concrete::{kind_of_name, names_aerated, names_concrete, names_light_concrete, MatKind};
 pub use materials::{
     is_lib_hatch, material_default_hatch, material_defaults, typical_density_class, Material, MaterialSpec,
@@ -725,7 +725,7 @@ pub use mep::{with_end_z as with_run_end_z, with_size as with_run_size, JointAt,
 pub use mep::{MepBlocks, MepExit, MepStand};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
-    cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, Planned as MepPlanned, RouteFrom, RouteMetrics,
+    cable_fill_limit, CableFill, CableFills, CircuitSpec, LayoutPart, MepBuild, NetReq, PanelSchedule, PowerNeed, Planned as MepPlanned, RouteFrom, RouteMetrics,
     SysRef, VARIANTS as ROUTE_VARIANTS,
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
@@ -747,7 +747,7 @@ pub use modify::{
     PatternPreview, SurfaceUp,
 };
 pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
-pub use old_figures::{QtyChange, QtyMeasure, Refigured};
+pub use old_figures::{QtyChange, QtyMeasure, QtyTotal, Refigured};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSet};
@@ -765,6 +765,7 @@ pub use phases::{
     put_phase_in_batch, phases_in_batch, Renovation,
 };
 pub use repair::{affected_elements, save_repaired_copy, Affected, Repair};
+pub use schema::LAST_REFUSING;
 pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
     save_project_file, save_project_file_guarded, LockError, LockHolder, OpenedCopy, ProjectError,
@@ -806,12 +807,12 @@ pub use sketch::{
 pub use slabs::{parse_slope, slope_text, SlabQty, SlabSpec};
 pub use freeform::{FreeformMesh, FreeformQty, FreeformSpec, ShellSide};
 pub use solids::{
-    form_json, form_of, frame_json, put_solid, solid_meshes_placed, SolidCut, SolidGroup, SolidIfc, SolidQty, SolidSpec,
-    HOST_KINDS, SOLID_IFC_CLASSES,
+    form_json, form_of, frame_json, put_solid, solid_meshes_placed, SolidCut, SolidGroup, SolidIfc, SolidPlaces, SolidQty,
+    SolidSpec, HOST_KINDS, SOLID_IFC_CLASSES,
 };
 pub use panel_system::{PanelLayout, PanelQty, PanelSystemGeom, PanelSystemSpec};
 pub use shell_elem::{LayerQty, ShellElemSpec, ShellKind, ShellLayer, ShellMesh, ShellQty};
-pub use stairs::{put_railing, put_stair, RailingHost, RailingSpec, StairSpec};
+pub use stairs::{put_railing, put_stair, NarrowStringer, RailingHost, RailingSpec, StairSpec};
 pub use stats::{
     category_counts, CategoryTotal, WallFace, LevelTotals, Totals, COUNTED_CATEGORIES, SOLID_CATEGORIES,
     SUMMARY_CATEGORIES,
@@ -1006,12 +1007,16 @@ pub struct Model {
     /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
     /// its reader closes first, so `db` is the last connection and takes the log with it.
     finite_bg: finite::Bg,
+    /// [`Model::curtains_refigured`] of the model as opened: laying out every wall is asked once.
+    curtains_old: std::sync::OnceLock<bool>,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
     pub(crate) struct_cache: struct_ext::Cache,
     /// Cache of roof edge solids until the next file change.
     pub(crate) memo: roof_edge::Memo,
+    /// Issues of the realism check until the next file change.
+    pub(crate) judged: checks::realism::Judged,
     /// Reads of a window frame until the next write (`read_cached`).
     reads: read_cache::Reads,
     /// Index for partial recompute of derived tables (`regen`).
@@ -1033,6 +1038,8 @@ pub struct Model {
     /// The state of the model they were resolved for.
     pub(crate) load_filters_at: std::cell::Cell<Option<changes::ContentMark>>,
     floor_follow: FloorFollow,
+    /// Walls the copies of late came without an attachment, see `take_let_go`.
+    let_go: usize,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
     /// Which parts the path check has cleared, and at which state of the model.
@@ -1047,6 +1054,15 @@ impl Drop for Model {
     fn drop(&mut self) {
         let _ = self.db.rollback_hook(None::<fn()>);
     }
+}
+
+/// The schema of a project is whatever its file holds: it gets no more than plain SQL, and the
+/// connection refuses statements that damage the database.
+pub(crate) fn distrust_schema(db: &Connection) -> Result<(), Error> {
+    use rusqlite::config::DbConfig;
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE, true)?;
+    Ok(())
 }
 
 impl Model {
@@ -1227,6 +1243,7 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
+        distrust_schema(&db)?;
         // the bundled SQLite has no math functions; the check queries use sqrt
         db.create_scalar_function(
             "sqrt",
@@ -1266,6 +1283,7 @@ impl Model {
             tracker,
             struct_cache: Default::default(),
             memo: Default::default(),
+            judged: Default::default(),
             reads: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
@@ -1277,8 +1295,10 @@ impl Model {
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),
+            let_go: 0,
             serial: trial::next_serial(),
             finite_bg: Default::default(),
+            curtains_old: Default::default(),
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         };
@@ -1317,6 +1337,13 @@ impl Model {
         Ok(())
     }
 
+    /// Hands every statement of this model to `f`; `None` stops it. Tests only.
+    #[cfg(feature = "sql-count")]
+    pub fn trace_sql(&mut self, f: Option<fn(rusqlite::trace::TraceEvent<'_>)>) -> Result<(), Error> {
+        self.db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, f)?;
+        Ok(())
+    }
+
     /// Connection for arbitrary SQL queries over the data (write through model methods, otherwise there is no undo).
     pub fn sql(&self) -> &Connection {
         &self.db
@@ -1324,3 +1351,17 @@ impl Model {
 }
 #[cfg(test)]
 mod slab_follow_tests;
+
+#[cfg(test)]
+mod distrust_tests {
+    use rusqlite::config::DbConfig;
+
+    #[test]
+    fn an_open_project_does_not_trust_its_schema() {
+        let mut m = crate::Model::open(":memory:").unwrap();
+        assert!(!m.db.db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA).unwrap());
+        assert!(m.db.db_config(DbConfig::SQLITE_DBCONFIG_DEFENSIVE).unwrap());
+        // the program's own triggers still run
+        m.add_level("L1", 0.0).unwrap();
+    }
+}

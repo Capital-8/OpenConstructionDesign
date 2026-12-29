@@ -534,6 +534,24 @@ pub struct Member {
     /// End cuts (straight members only): None means perpendicular to the axis (a column: horizontal).
     pub start: Option<Cap>,
     pub end: Option<Cap>,
+    /// Ends of more than one plane (start, end): section points left of `.0` (measured from the
+    /// reference line towards the left of the run) end on `.1`, the first entry that applies, the
+    /// rest on `start`/`end`. Entries ascend, and neighbouring planes cross on the dividing line.
+    pub folds: [Vec<(f64, Cap)>; 2],
+}
+
+/// The pieces of triangle `t` between the dividing lines `at` (ascending) of the section.
+fn sliced(t: [V2; 3], at: &[f64]) -> Vec<Vec<V2>> {
+    let mut rest = t.to_vec();
+    let mut out = vec![];
+    for &y in at {
+        let low = poly::clip_half(&rest, v2(1.0, 0.0), y);
+        rest = poly::clip_half(&rest, v2(-1.0, 0.0), -y);
+        out.push(low);
+    }
+    out.push(rest);
+    out.retain(|r| r.len() > 2 && poly::area(r).abs() > 1e-14);
+    out
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -614,7 +632,166 @@ impl Member {
         Some((center, r, a0, theta, a.z))
     }
 
+    fn folded(&self) -> bool {
+        self.folds.iter().any(|f| !f.is_empty())
+    }
+
+    /// The plane that ends section point `y` (from the reference line) at end 0 or 1.
+    fn cap_at<'a>(&'a self, end: usize, base: &'a Cap, y: f64) -> &'a Cap {
+        self.folds[end].iter().find(|f| y < f.0).map_or(base, |f| &f.1)
+    }
+
+    /// Dividing lines of both ends in section coordinates.
+    fn splits(&self) -> Vec<f64> {
+        let off = self.offset();
+        let mut at: Vec<f64> = self.folds.iter().flatten().map(|f| f.0 - off.x).collect();
+        at.sort_by(f64::total_cmp);
+        at.dedup_by(|a, b| (*a - *b).abs() < 1e-9);
+        at
+    }
+
+    /// The section rings with a corner wherever a dividing line crosses them.
+    fn split_rings(&self, at: &[f64]) -> Vec<Vec<V2>> {
+        let (o, h) = self.shape.rings();
+        std::iter::once(o)
+            .chain(h)
+            .map(|r| {
+                let mut out = vec![];
+                for i in 0..r.len() {
+                    let (p, q) = (r[i], r[(i + 1) % r.len()]);
+                    out.push(p);
+                    let mut cross: Vec<f64> = at
+                        .iter()
+                        .filter(|&&y| (p.x - y) * (q.x - y) < 0.0 && (p.x - y).abs() > 1e-9 && (q.x - y).abs() > 1e-9)
+                        .map(|&y| (y - p.x) / (q.x - p.x))
+                        .collect();
+                    cross.sort_by(f64::total_cmp);
+                    out.extend(cross.into_iter().map(|f| p + (q - p) * f));
+                }
+                out
+            })
+            .collect()
+    }
+
+    /// Triangles of the section, counter-clockwise (not cut at the dividing lines).
+    fn section_triangles(&self) -> Vec<[V2; 3]> {
+        let (o, h) = self.shape.rings();
+        let mut out: Vec<[V2; 3]> = match h {
+            // ring: outer i ↔ inner (reversed), same angles
+            Some(h) => {
+                let n = o.len();
+                (0..n)
+                    .flat_map(|i| {
+                        let j = (i + 1) % n;
+                        let (a, b) = (o[i], o[j]);
+                        let (c, d) = (h[n - 1 - i], h[n - 1 - j]);
+                        [[a, b, d], [a, d, c]]
+                    })
+                    .collect()
+            }
+            None => poly::triangulate(&o).iter().map(|t| [o[t[0]], o[t[1]], o[t[2]]]).collect(),
+        };
+        for t in &mut out {
+            if (t[1] - t[0]).cross(t[2] - t[0]) < 0.0 {
+                t.swap(1, 2);
+            }
+        }
+        out
+    }
+
+    fn folded_quantities(&self) -> MemberQty {
+        let sh = &self.shape;
+        let Some((s, e, u, ey, ez)) = self.caps() else {
+            return MemberQty::default();
+        };
+        let (a, _, _) = self.line().unwrap();
+        let off = self.offset();
+        let at = self.splits();
+        let len_at = |p: V2, y: f64| {
+            let q = Self::at(a, ey, ez, off, p);
+            plane_hit(q, u, self.cap_at(1, &e, y)) - plane_hit(q, u, self.cap_at(0, &s, y))
+        };
+        let (mut area, mut volume, mut ends) = (0.0, 0.0, 0.0);
+        for piece in self.section_triangles().into_iter().flat_map(|t| sliced(t, &at)) {
+            let (f, c) = (poly::area(&piece).abs(), poly::centroid(&piece));
+            let y = c.x + off.x;
+            area += f;
+            volume += f * len_at(c, y);
+            ends += f / self.cap_at(0, &s, y).n.normalized().dot(u).abs() + f / self.cap_at(1, &e, y).n.normalized().dot(u).abs();
+        }
+        let (mut round, mut lateral) = (0.0, 0.0);
+        for r in self.split_rings(&at) {
+            for i in 0..r.len() {
+                let (p, q) = (r[i], r[(i + 1) % r.len()]);
+                let m = (p + q) * 0.5;
+                // an edge along the run of a dividing line belongs to the side it lies on
+                round += (q - p).len();
+                lateral += (q - p).len() * len_at(m, m.x + off.x);
+            }
+        }
+        // a circle is a 32-gon here; area and perimeter are its own
+        let (fa, fp) = (sh.area() / area, sh.perimeter() / round);
+        MemberQty {
+            area: sh.area(),
+            length: volume / area,
+            volume: volume * fa,
+            surface: lateral * fp + ends * fa,
+        }
+    }
+
+    fn folded_mesh(&self) -> Mesh {
+        let mut m = Mesh::default();
+        let Some((s, e, u, ey, ez)) = self.caps() else {
+            return m;
+        };
+        let (a, _, _) = self.line().unwrap();
+        let off = self.offset();
+        let at = self.splits();
+        let mut known: std::collections::HashMap<(usize, i64, i64), u32> = Default::default();
+        let mut id = |m: &mut Mesh, end: usize, p: V2| {
+            let key = (end, (p.x * 1e8).round() as i64, (p.y * 1e8).round() as i64);
+            *known.entry(key).or_insert_with(|| {
+                let q = Self::at(a, ey, ez, off, p);
+                let base = if end == 0 { &s } else { &e };
+                m.positions.push(q + u * plane_hit(q, u, self.cap_at(end, base, p.x + off.x)));
+                (m.positions.len() - 1) as u32
+            })
+        };
+        let mut tris: Vec<[u32; 3]> = vec![];
+        for r in self.split_rings(&at) {
+            for i in 0..r.len() {
+                let (p, q) = (r[i], r[(i + 1) % r.len()]);
+                let (p0, q0) = (id(&mut m, 0, p), id(&mut m, 0, q));
+                let (p1, q1) = (id(&mut m, 1, p), id(&mut m, 1, q));
+                tris.push([p0, q0, q1]);
+                tris.push([p0, q1, p1]);
+            }
+        }
+        for t in self.section_triangles() {
+            for piece in sliced(t, &at) {
+                for k in 1..piece.len() - 1 {
+                    for end in 0..2 {
+                        let v = [piece[0], piece[k], piece[k + 1]].map(|p| id(&mut m, end, p));
+                        tris.push(if end == 0 { [v[0], v[2], v[1]] } else { v });
+                    }
+                }
+            }
+        }
+        tris.retain(|t| t[0] != t[1] && t[1] != t[2] && t[2] != t[0]);
+        m.face_of = vec![0; tris.len()];
+        m.triangles = tris;
+        if m.volume() < 0.0 {
+            for t in &mut m.triangles {
+                t.swap(1, 2);
+            }
+        }
+        m
+    }
+
     pub fn quantities(&self) -> MemberQty {
+        if self.folded() {
+            return self.folded_quantities();
+        }
         let sh = &self.shape;
         let (area, per) = (sh.area(), sh.perimeter());
         let off = self.offset();
@@ -710,6 +887,9 @@ impl Member {
 
     /// Closed body mesh (a circle is a 32-gon).
     pub fn mesh(&self) -> Mesh {
+        if self.folded() {
+            return self.folded_mesh();
+        }
         let st = self.stations();
         let (o, h) = self.shape.rings();
         let (no, nh) = (o.len(), h.as_ref().map_or(0, |h| h.len()));
@@ -803,7 +983,10 @@ impl Member {
     pub fn axis_ends(&self) -> Option<(V3, V3)> {
         let (s, e, u, _, _) = self.caps()?;
         let (a, _, _) = self.line()?;
-        Some((a + u * plane_hit(a, u, &s), a + u * plane_hit(a, u, &e)))
+        Some((
+            a + u * plane_hit(a, u, self.cap_at(0, &s, 0.0)),
+            a + u * plane_hit(a, u, self.cap_at(1, &e, 0.0)),
+        ))
     }
 
     /// Direction of the straight axis.
@@ -820,9 +1003,29 @@ impl Member {
         Some((a + ey * off.x + ez * off.y, u, ey, ez))
     }
 
-    /// End planes of a straight member (start, end), outward normals.
+    /// End planes of a straight member (start, end), outward normals. A folded end has two planes:
+    /// what joins there takes the square plane where the whole section is still there.
     pub fn end_caps(&self) -> Option<(Cap, Cap)> {
-        self.caps().map(|(s, e, ..)| (s, e))
+        let (s, e, u, ey, ez) = self.caps()?;
+        if !self.folded() {
+            return Some((s, e));
+        }
+        let (a, _, _) = self.line()?;
+        let off = self.offset();
+        let corners: Vec<V2> = self.split_rings(&self.splits()).concat();
+        let square = |end: usize, base: &Cap, sign: f64| {
+            if self.folds[end].is_empty() {
+                return *base;
+            }
+            let along = corners.iter().flat_map(|&p| {
+                let q = Self::at(a, ey, ez, off, p);
+                // a corner on a dividing line belongs to both sides of it
+                [-1e-9, 1e-9].map(|d| sign * plane_hit(q, u, self.cap_at(end, base, p.x + off.x + d)))
+            });
+            let t = sign * along.fold(f64::MIN, f64::max);
+            Cap { p: a + u * t, n: u * -sign }
+        };
+        Some((square(0, &s, 1.0), square(1, &e, -1.0)))
     }
 
     /// z extent of the body (for height intersections).
@@ -876,7 +1079,18 @@ mod tests {
             column: false,
             start: None,
             end: None,
+            folds: Default::default(),
         }
+    }
+
+    #[test]
+    fn what_joins_a_folded_end_stands_where_the_whole_section_is() {
+        let mut m = beam(Shape::Rect { b: 0.2, h: 0.3 }, v3(0.0, 0.0, 0.0), v3(3.0, 0.0, 0.0));
+        m.folds[0] = vec![(0.0, Cap { p: v3(0.3, 0.0, 0.0), n: v3(-1.0, 0.0, 0.0) })];
+        let bar = crate::steel::Bar::new(&m).unwrap();
+        let (_, e) = m.end_caps().unwrap();
+        assert!((bar.at(bar.t0, 0.0, 0.0).x - 0.3).abs() < 1e-9, "{}", bar.t0);
+        assert!((bar.at(bar.t1, 0.0, 0.0).x - 3.0).abs() < 1e-9 && e.n.x > 0.0, "{}", bar.t1);
     }
 
     #[test]

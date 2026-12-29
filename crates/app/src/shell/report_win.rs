@@ -8,6 +8,7 @@
 use crate::off_why::Why as _;
 use crate::shell::form_pic::{Pic, WAIT_FRAMES};
 use crate::shell::EditorApp;
+use crate::shell::feedback_win as feedback;
 use crate::ui_kit::{self as kit, DialogSize};
 use crate::ai::ui::kit::Button;
 use ddc_ui::notify::Level;
@@ -495,8 +496,14 @@ fn log_to_show(records: Option<&Path>, logs: Option<&Path>) -> Option<PathBuf> {
 
 fn show_log(app: &mut EditorApp) {
     let (records, logs) = (app.prefs.autosave_folder(), crate::gfx::logs_dir());
-    if let Some(p) = log_to_show(records.as_deref(), logs.as_deref()) {
+    show_or_say(app, log_to_show(records.as_deref(), logs.as_deref()));
+}
+
+fn show_or_say(app: &mut EditorApp, log: Option<PathBuf>) {
+    if let Some(p) = log {
         super::xlsx_head::show_in_folder(&p);
+    } else {
+        app.sh.toasts.push(Level::Info, app.sh.cat.t("report.no_log"), None);
     }
 }
 
@@ -552,6 +559,8 @@ struct State {
     tried: bool,
     /// Size of the project file on disk, when it has one.
     model_size: Option<u64>,
+    /// The bundle was saved or the text copied: the window offers the form.
+    sent: bool,
 }
 
 const PREVIEW_MAX_H: f32 = 140.0;
@@ -622,6 +631,8 @@ fn take_shot(ctx: &egui::Context) -> Option<Vec<u8>> {
 enum Act {
     Save,
     Copy,
+    Form,
+    GitHub,
     Close,
 }
 
@@ -655,7 +666,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                     ..Form::default()
                 };
                 st.error = None;
-                st.tried = false;
+                (st.tried, st.sent) = (false, false);
                 st.model_size = app
                     .ed
                     .model
@@ -680,6 +691,15 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 ctx.copy_text(text);
                 let msg = app.sh.cat.t("report.copied");
                 app.sh.toasts.push(Level::Info, msg, None);
+                st.sent = true;
+            }
+            Some(Act::Form) => {
+                let url = feedback::community_url(feedback::Kind::Bug);
+                ctx.open_url(egui::OpenUrl::new_tab(url));
+            }
+            Some(Act::GitHub) => {
+                let url = feedback::github_url(feedback::Kind::Bug);
+                ctx.open_url(egui::OpenUrl::new_tab(url));
             }
             Some(Act::Save) => save(app, &mut st),
             None => {}
@@ -721,7 +741,7 @@ fn save(app: &mut EditorApp, st: &mut State) {
             let p = dir.display().to_string();
             let msg = app.sh.cat.tf("report.saved", &[("path", p.as_str())]);
             app.sh.toasts.push(Level::Info, msg, None);
-            st.stage = Stage::Idle;
+            (st.error, st.sent) = (None, true);
         }
         Err(e) => st.error = Some(app.sh.cat.tf("report.failed", &[("err", e.as_str())])),
     }
@@ -738,6 +758,17 @@ fn model_copy(app: &mut EditorApp) -> Result<Vec<u8>, String> {
         .and_then(|()| ddc_model::fs::read(&tmp).map_err(|e| e.to_string()));
     let _ = ddc_model::fs::remove_file(&tmp);
     r
+}
+
+/// The window is up or its picture of the program is being taken.
+pub(crate) fn is_open() -> bool {
+    ST.with(|s| !matches!(s.borrow().stage, Stage::Idle))
+}
+
+/// What happened, as if typed: the copy and the form need it.
+#[cfg(test)]
+pub(crate) fn fill(text: &str) {
+    ST.with(|s| s.borrow_mut().form.what = text.into());
 }
 
 /// The open window with every optional part (shot, crash, model, error), for the layout contract.
@@ -769,6 +800,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
         tried,
         model_size,
         crash,
+        sent,
         ..
     } = st;
     kit::Dialog::new(FORM_KEY, c.t("report.title"), DialogSize::Form)
@@ -797,7 +829,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
             caption(ui, th, &c.t("update_check.rep.keys.note"));
 
             ui.add_space(space::SM);
-            egui::CollapsingHeader::new(c.t("update_check.rep.preview"))
+            ddc_ui::widgets::Collapsing::new(c.t("update_check.rep.preview"))
                 .id_salt("update_check.rep.preview")
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()
@@ -817,6 +849,18 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
             if let Some(e) = error.as_deref() {
                 kit::error_note(ui, e);
             }
+            if *sent {
+                ui.add_space(space::SM);
+                caption(ui, th, &c.t("feedback.after"));
+                ui.horizontal_wrapped(|ui| {
+                    if Button::secondary(&c.t("feedback.open_form")).show(ui, th).clicked() {
+                        act = Some(Act::Form);
+                    }
+                    if Button::secondary("GitHub").show(ui, th).clicked() {
+                        act = Some(Act::GitHub);
+                    }
+                });
+            }
             kit::dialog_footer(ui, |ui| {
                 if Button::primary(&c.t("report.save")).show(ui, th).clicked() {
                     if form.ready() {
@@ -832,7 +876,8 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
                 if copy.clicked() {
                     act = Some(Act::Copy);
                 }
-                if kit::cancel_button(ui, c.t("report.cancel")).clicked() {
+                let close = if *sent { "feedback.close" } else { "report.cancel" };
+                if kit::cancel_button(ui, c.t(close)).clicked() {
                     act = Some(Act::Close);
                 }
             });
@@ -1081,6 +1126,13 @@ mod tests {
         std::fs::write(d.join("ended-5.txt"), "b").unwrap();
         assert_eq!(log_to_show(Some(&d), Some(&logs)), Some(d.join("ended-5.txt")));
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn show_log_says_when_there_is_none() {
+        let mut a = EditorApp::new(crate::editor::Editor::new_in_memory().unwrap(), None, "test".into());
+        show_or_say(&mut a, None);
+        assert_eq!(a.sh.toasts.live.last().map(|t| t.text.clone()), Some(a.sh.cat.t("report.no_log")));
     }
 
     #[test]

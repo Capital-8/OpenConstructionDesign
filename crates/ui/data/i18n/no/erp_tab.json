@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: satt for hånd i ERP; arbeidsdager: {days}",
  "erp_revs.buy.names": "Anbudspakker",
  "erp_revs.buy.issued_one": "{name}: allerede sendt ut",
- "erp_revs.buy.new": "Nye anbudspakker: {n}"
+ "erp_revs.buy.new": "Nye anbudspakker: {n}",
+ "erp_el.pick_one": "Velg ett element for å se arbeidene og prisene"
 }

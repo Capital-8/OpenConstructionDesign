@@ -59,7 +59,7 @@ pub fn host_at(ed: &Editor, p: V2, r: f64) -> Option<TagHost> {
                 .iter()
                 .find(|t| t.id == w.wall_type)
                 .map_or(0.2, |t| t.thickness());
-            let d = (crate::snap::closest_on_segment(p, w.a, w.b).0 - p).len();
+            let d = (w.nearest(p) - p).len();
             (d - t / 2.0, w.id)
         })
         .filter(|x| x.0 <= r)

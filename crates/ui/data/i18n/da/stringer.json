@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Trappevanger uden plads",
+ "warn.stringer_narrow": "Afstanden mellem løbene er {gap}, så de indre vanger er {got} brede i stedet for {set}. Gør afstanden mindst {need} for fuld bredde.",
+ "warn.stringer_out": "Afstanden mellem løbene er {gap}: der er ikke plads til de indre vanger, og de udelades. Gør afstanden mindst {need}."
+}

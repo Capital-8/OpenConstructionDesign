@@ -1554,8 +1554,17 @@ mod tests {
             let p = d.param_by_name(&format!("Classification.{sys}")).unwrap().unwrap();
             assert_eq!(d.param_value_of(&p, "wall", dw).unwrap(), Some(PVal::Text(code.into())), "{sys}");
         }
-        assert!(d.props("wall", dw).unwrap().iter().all(|p| !p.0.starts_with("Classification.")), "no second copy");
+        let kept = |m: &Model, id: i64| -> Vec<String> {
+            m.props("wall", id).unwrap().into_iter().map(|p| p.0).filter(|k| k.starts_with("Classification.")).collect()
+        };
+        // the file's automatic Uniclass code is a system this project lacks: it stays a property
+        assert_eq!(kept(&d, dw), ["Classification.Uniclass 2015"], "no second copy");
         assert_eq!(refs(&export_ifc(&d).unwrap()), r);
+        // a code chosen for that system later goes out instead of the imported one
+        d.set_category_code("Uniclass 2015", "wall", Some("Ss_99")).unwrap();
+        let later = refs(&export_ifc(&d).unwrap());
+        assert_eq!(later.iter().filter(|x| *x == "$,'Ss_99',$").count(), 1, "{later:?}");
+        assert!(!later.iter().any(|x| x.contains("'Ss_25'")), "{later:?}");
         // back into the same project: the code stays the one of the category
         import_ifc(&mut m, t.as_bytes()).unwrap();
         m.set_category_code("Site", "wall", Some("22")).unwrap();
@@ -1565,6 +1574,78 @@ mod tests {
         let mut e = Model::open(":memory:").unwrap();
         import_ifc(&mut e, t.as_bytes()).unwrap();
         assert_eq!(refs(&export_ifc(&e).unwrap()), r);
+    }
+
+    #[test]
+    fn a_category_code_keeps_the_own_codes_an_import_brought() {
+        let mut m = wall_model(&[]);
+        let (a, wall_type) = wall_ids(&m);
+        let level: i64 = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+        let mut add = |y: f64| {
+            let s = WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            m.add_wall(&s).unwrap()
+        };
+        let (b, c) = (add(20.0), add(40.0));
+        m.set_category_code("Site", "wall", Some("10")).unwrap();
+        let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+        for (id, code) in [(a, "21"), (b, "22"), (c, "23")] {
+            let value = Some(PVal::Text(code.into()));
+            m.set_param_values(&[ddc_model::ParamSet { param: p.id, kind: "wall".into(), id, value }]).unwrap();
+        }
+        let mut e = Model::open(":memory:").unwrap();
+        import_ifc(&mut e, export_ifc(&m).unwrap().as_bytes()).unwrap();
+        let ids = |m: &Model| -> Vec<i64> {
+            let mut st = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        let walls = ids(&e);
+        let props = |m: &Model| -> Vec<Option<String>> {
+            walls
+                .iter()
+                .map(|&w| {
+                    let p = m.props("wall", w).unwrap().into_iter().find(|p| p.0 == "Classification.Site");
+                    p.map(|p| format!("{:?}", p.1))
+                })
+                .collect()
+        };
+        let imported = props(&e);
+        assert!(imported.iter().all(Option::is_some), "{imported:?}");
+        // "22" is what one wall already has; the other two differ
+        e.set_category_code("Site", "wall", Some("22")).unwrap();
+        assert_eq!(props(&e), [None, None, None], "a second place for the code");
+        assert_eq!(e.own_codes("Site", "wall").unwrap(), 2);
+        // properties and schedules read the parameter
+        let codes = |m: &Model| -> Vec<String> {
+            let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+            let mut v: Vec<String> =
+                ids(m).iter().map(|&w| m.param_value_of(&p, "wall", w).unwrap().map_or_else(String::new, |v| v.text())).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(codes(&e), ["21", "22", "23"]);
+        let t = export_ifc(&e).unwrap();
+        for code in ["21", "22", "23"] {
+            assert_eq!(t.matches(&format!("$,'{code}',$")).count(), 1, "{code}");
+        }
+        let mut g = Model::open(":memory:").unwrap();
+        g.set_category_code("Site", "wall", Some("22")).unwrap();
+        import_ifc(&mut g, t.as_bytes()).unwrap();
+        assert_eq!(codes(&g), ["21", "22", "23"]);
+        e.undo().unwrap();
+        assert_eq!(props(&e), imported, "undo brings the imported codes back");
+    }
+
+    #[test]
+    fn a_code_stored_as_a_number_is_the_elements_own_code_too() {
+        for (stored, own) in [(Value::Integer(331), "331"), (Value::Text("007".into()), "007")] {
+            let mut m = wall_model(&[("Classification.Site", stored, "")]);
+            let (w, _) = wall_ids(&m);
+            m.set_category_code("Site", "wall", Some("22")).unwrap();
+            assert!(m.props("wall", w).unwrap().iter().all(|p| p.0 != "Classification.Site"), "two codes");
+            let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+            assert_eq!(m.param_value_of(&p, "wall", w).unwrap(), Some(ddc_model::PVal::Text(own.into())));
+            assert!(export_ifc(&m).unwrap().contains(&format!("$,'{own}',$")));
+        }
     }
 
     #[test]
@@ -1606,6 +1687,11 @@ mod tests {
         assert!(!export_ifc(&m).unwrap().contains("'FireRating'"));
         let f = TypeFacts { fire: "F 1".into(), sound: "S 1".into(), rsi: Some(1.0), rse: Some(1.0) };
         m.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        // built-in materials have a conductivity from the start
+        for l in m.wall_type_layers_full(ty).unwrap() {
+            let s = ddc_model::MaterialSpec { conductivity: None, ..ddc_model::material_defaults(&l.material) };
+            m.set_material(&l.material, &s).unwrap();
+        }
         let t = export_ifc(&m).unwrap();
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('F 1'),$)"));
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('AcousticRating',$,IFCLABEL('S 1'),$)"));

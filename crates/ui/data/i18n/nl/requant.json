@@ -16,5 +16,7 @@
  "requant.newer": "Dit project is door een nieuwere versie berekend. De hoeveelheden worden getoond zoals ze zijn.",
  "requant.continue": "Doorgaan",
  "requant.recalc": "Opnieuw berekenen",
- "requant.moved": "Verplaatste elementen: {n}"
+ "requant.moved": "Verplaatste elementen: {n}",
+ "requant.old.curtain": "Gordijngevels tonen de nieuwe cijfers al; “Opnieuw berekenen” laat zien wat er is veranderd.",
+ "requant.totals": "Totalen voor en na"
 }

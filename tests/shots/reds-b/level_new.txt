@@ -1,0 +1,5 @@
+# The new level window: its reference level list.
+size 1280x720
+run mgr.level
+frames 8
+shot level_new.png

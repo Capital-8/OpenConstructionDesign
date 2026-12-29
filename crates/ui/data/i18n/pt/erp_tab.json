@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: definido à mão no ERP; dias úteis: {days}",
  "erp_revs.buy.names": "Pacotes de concurso",
  "erp_revs.buy.issued_one": "{name}: já emitido",
- "erp_revs.buy.new": "Novos pacotes de concurso: {n}"
+ "erp_revs.buy.new": "Novos pacotes de concurso: {n}",
+ "erp_el.pick_one": "Selecione um só elemento para ver os seus trabalhos e preços"
 }

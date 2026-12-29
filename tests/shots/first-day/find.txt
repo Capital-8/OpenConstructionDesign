@@ -1,0 +1,13 @@
+size 1280x720
+run app.palette
+type save
+frames 6
+shot find_save.png
+key escape
+run set.lang
+frames 6
+shot language.png
+key escape
+run ui.layout.settings
+frames 8
+shot settings.png

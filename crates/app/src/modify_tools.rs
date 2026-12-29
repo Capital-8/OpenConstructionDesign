@@ -219,7 +219,7 @@ pub(crate) fn typed_count(text: &str, mark: crate::units::DecimalMark) -> Option
     }
 }
 
-fn bad_length_text(e: &crate::units::InputError, text: &str, mark: crate::units::DecimalMark) -> String {
+pub(crate) fn bad_length_text(e: &crate::units::InputError, text: &str, mark: crate::units::DecimalMark) -> String {
     let ru = mark == crate::units::DecimalMark::Comma;
     let why = crate::units::typed_error_text(e, text, ru);
     let why = crate::tr_lang(ru, "unit_fmt.units.in_field", &[("field", &crate::tr_lang(ru, crate::units::UnitField::Distance.key(), &[])), ("why", &why)]);
@@ -373,15 +373,17 @@ fn line_pts(l: &ddc_model::Line, at: Option<(f64, f64)>) -> Vec<V2> {
 }
 
 /// Where a split puts its cut: at the click, or at the typed distance from the nearer end.
-fn split_point(l: &ddc_model::Line, p: V2, typed: Option<f64>) -> (f64, f64) {
+fn split_point(l: &ddc_model::Line, p: V2, typed: Option<f64>) -> Option<(f64, f64)> {
     let s = l.station((p.x, p.y));
     let s = match typed {
+        // a station past the end of an arc would come round to its start
+        Some(v) if l.arc().is_some() && v >= l.plan_len() => return None,
         Some(v) if s <= l.plan_len() / 2.0 => v,
         Some(v) => l.plan_len() - v,
         None => s,
     };
     let q = l.point(s);
-    (q.0, q.1)
+    Some((q.0, q.1))
 }
 
 fn axis(ed: &Editor, id: i64) -> Option<(V2, V2)> {
@@ -595,7 +597,9 @@ impl ModTool {
                     return Self::no_line();
                 };
                 let (d1, d2) = (a1 - a0, b1 - b0);
-                if w == b || (d1.x * d2.y - d1.y * d2.x).abs() <= 1e-9 * d1.len() * d2.len() {
+                let straight = |id| ed.walls.iter().any(|x| x.id == id && x.bulge == 0.0);
+                let both = straight(w) && straight(b);
+                if w == b || both && (d1.x * d2.y - d1.y * d2.x).abs() <= 1e-9 * d1.len() * d2.len() {
                     // the boundary stays selected for the next pick
                     return Out::Error(crate::tr("tr.parallel", &[]));
                 }
@@ -647,9 +651,7 @@ impl ModTool {
             return Some(op_fn(move |m| m.offset_slab(id, d)));
         };
         if let Target::Wall(w) = t {
-            let (a, b) = axis(ed, w)?;
-            let d = b - a;
-            let left = d.x * (p.y - a.y) - d.y * (p.x - a.x) > 0.0;
+            let left = ed.model.line_axis(t)?.left_of((p.x, p.y));
             return Some(op_fn(move |m| m.offset_wall(w, dist, left).map(|_| ())));
         }
         let (kind, id) = line_key(t)?;
@@ -673,6 +675,11 @@ impl ModTool {
             return Self::no_line();
         };
         let n = self.opts.parts;
+        if n < 2 {
+            if let Some(o) = self.bad_input(ed) {
+                return o;
+            }
+        }
         let Target::Wall(w) = t else {
             let (Some((kind, id)), Some(l)) = (line_key(t), ed.model.line_axis(t)) else {
                 return Self::no_line();
@@ -681,36 +688,24 @@ impl ModTool {
                 return self.run(ed, op_fn(move |m| m.divide_line(kind, id, n).map(|_| ())), true);
             }
             let typed = self.parse(ed);
-            if typed.is_some() {
-                self.input.clear();
-            }
-            let at = split_point(&l, p, typed);
+            self.input.clear();
+            let Some(at) = split_point(&l, p, typed) else {
+                return self.run(ed, op_fn(move |_| Err(ddc_model::Error::Modify(ddc_model::ModifyError::OffWall(id)))), true);
+            };
             return self.run(ed, op_fn(move |m| m.split_line(kind, id, at).map(|_| ())), true);
         };
         if n >= 2 {
             return self.run(ed, op_fn(move |m| m.divide_wall(w, n).map(|_| ())), true);
         }
-        let Some((a, b)) = axis(ed, w) else {
+        let Some(l) = ed.model.line_axis(t) else {
             return Self::no_line();
         };
-        let at = match self.parse(ed) {
-            Some(v) => {
-                self.input.clear();
-                let (e, o) = if (p - a).len() <= (p - b).len() {
-                    (a, b)
-                } else {
-                    (b, a)
-                };
-                let d = o - e;
-                e + d * (v / d.len().max(1e-12))
-            }
-            None => crate::snap::closest_on_segment(p, a, b).0,
+        let typed = self.parse(ed);
+        self.input.clear();
+        let Some(at) = split_point(&l, p, typed) else {
+            return self.run(ed, op_fn(move |_| Err(ddc_model::Error::Modify(ddc_model::ModifyError::OffWall(w)))), true);
         };
-        self.run(
-            ed,
-            op_fn(move |m| m.split_wall_at(w, (at.x, at.y)).map(|_| ())),
-            true,
-        )
+        self.run(ed, op_fn(move |m| m.split_wall_at(w, at).map(|_| ())), true)
     }
 
     /// The cursor with "Constrain" applied (0/90 degrees from the last point).
@@ -762,15 +757,19 @@ impl ModTool {
                     return None;
                 }
                 let copy = self.op == Op::Copy || self.opts.copy;
+                let apart = self.opts.disjoin;
                 let size = ts.len();
                 let key = Key::new("move")
                     .h(ed.model.change_head())
                     .h(copy)
+                    .h(apart)
                     .h(&self.targets)
                     .p(v)
                     .done();
                 let op = if copy {
                     op_fn(move |m| m.copy_elements(&ts, &[(v.x, v.y)]).map(|_| ()))
+                } else if apart {
+                    op_fn(move |m| m.move_disjoined(&ts, (v.x, v.y)))
                 } else {
                     op_fn(move |m| m.move_elements(&ts, (v.x, v.y)))
                 };
@@ -785,12 +784,6 @@ impl ModTool {
                 let p = self.cursor;
                 let dist = self.parse(ed).unwrap_or(self.opts.dist);
                 let key = match line_at(ed, p, self.r) {
-                    Some(Target::Wall(w)) => {
-                        let (a, b) = axis(ed, w)?;
-                        let d = b - a;
-                        let left = d.x * (p.y - a.y) - d.y * (p.x - a.x) > 0.0;
-                        Key::new("offset").h(ed.model.change_head()).h(w).h(left).f(dist).done()
-                    }
                     Some(t) => {
                         let left = ed.model.line_axis(t)?.left_of((p.x, p.y));
                         Key::new("offset").h(ed.model.change_head()).h(t).h(left).f(dist).done()
@@ -907,6 +900,19 @@ impl ModTool {
         typed_length(&self.input, ed.tool.units, self.mark).ok()
     }
 
+    /// Typed text that is no length: refused by name, never replaced by another distance.
+    fn bad_input(&mut self, ed: &Editor) -> Option<Out> {
+        if self.input.is_empty() {
+            return None;
+        }
+        let e = typed_length(&self.input, ed.tool.units, self.mark).err()?;
+        let text = std::mem::take(&mut self.input);
+        if matches!(e, crate::units::InputError::NonPositive) {
+            return Some(Out::Refused(crate::tr(crate::modify_opts::Reject::NotPositive.key(), &[])));
+        }
+        Some(Out::Refused(bad_length_text(&e, &text, self.mark)))
+    }
+
     /// This tool can edit the element (a mass moves and copies, it never turns).
     fn handled(&self, s: Sel) -> bool {
         let moves_mass = matches!(self.op, Op::Move | Op::Copy);
@@ -987,17 +993,18 @@ impl ModTool {
         };
         let m = self.done_status(ed);
         ed.say(sev, m);
+        ed.say_let_go();
     }
 
     pub fn click(&mut self, ed: &mut Editor, p: V2) -> Out {
         if self.selecting {
-            if let Some(c) = selection::candidates(ed, p, self.r, |_| true).first() {
-                for s in c {
-                    if let Some(i) = self.targets.iter().position(|x| x == s) {
-                        self.targets.remove(i);
-                    } else {
-                        self.targets.push(*s);
-                    }
+            // the same element a Select click takes, by the same filter
+            let note = crate::annot_text::hits(ed, p, self.r).into_iter().map(Sel::Anno).find(|s| ed.pick_filter.allows(ed, *s));
+            if let Some(s) = note.or_else(|| crate::pick_rules::target_at(ed, p)) {
+                if let Some(i) = self.targets.iter().position(|x| *x == s) {
+                    self.targets.remove(i);
+                } else {
+                    self.targets.push(s);
                 }
                 ed.selection = self.targets.clone();
             }
@@ -1008,6 +1015,22 @@ impl ModTool {
         }
         let p = self.constrained(p);
         self.cursor = p;
+        // a typed value counts with a click as with Enter; the click gives the direction
+        if !self.input.is_empty() {
+            let last = match self.op {
+                Op::Move | Op::Copy => self.pts.len() == 1,
+                Op::Rotate | Op::Scale => self.pts.len() == 2,
+                _ => false,
+            };
+            if last {
+                return self.enter(ed);
+            }
+            if self.op == Op::Array {
+                if let o @ Out::Refused(_) = self.enter(ed) {
+                    return o;
+                }
+            }
+        }
         let commits = match self.op {
             Op::Move | Op::Copy => !self.pts.is_empty(),
             Op::Offset => true,
@@ -1097,6 +1120,9 @@ impl ModTool {
                 self.run_with(ed, f, elems, annos, false)
             }
             Op::Offset => {
+                if let Some(o) = self.bad_input(ed) {
+                    return o;
+                }
                 if let Some(v) = self.parse(ed) {
                     if !crate::modify_opts::dist_ok(v) {
                         self.input.clear();
@@ -1138,6 +1164,8 @@ impl ModTool {
         let elems = !ts.is_empty();
         let f = if copy {
             op_fn(move |m| m.copy_elements(&ts, &[(v.x, v.y)]).map(|_| ()))
+        } else if self.opts.disjoin {
+            op_fn(move |m| m.move_disjoined(&ts, (v.x, v.y)))
         } else {
             op_fn(move |m| m.move_elements(&ts, (v.x, v.y)))
         };
@@ -1209,9 +1237,12 @@ impl ModTool {
         let mut ts = ts;
         let alone = ts.is_empty();
         ts.extend(masses.iter().copied().map(Target::Mass));
+        let apart = self.opts.disjoin;
         let mut steps: Vec<Step> = vec![Box::new(move |m: &mut Model| {
             if alone {
                 m.move_masses(&masses, (v.x, v.y, 0.0))
+            } else if apart {
+                m.move_disjoined(&ts, (v.x, v.y))
             } else {
                 m.move_elements(&ts, (v.x, v.y))
             }
@@ -1226,7 +1257,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -1252,6 +1283,7 @@ impl ModTool {
         match ed.apply_ext(steps_rec("undo.anno.modify", steps)) {
             Ok(()) => {
                 ed.say(Severity::Info, crate::tr("modify_ops.op.done", &[("op", &crate::tr(&format!("cmd.{}", self.op.command()), &[]))]));
+                ed.say_let_go();
                 if stay {
                     Out::Done
                 } else {
@@ -1261,7 +1293,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -1287,7 +1319,7 @@ impl ModTool {
             Err(e) => {
                 self.pts.clear();
                 self.drop_picked();
-                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::elem::mep::explain(&e))]))
+                Out::Error(crate::tr("modify_ops.op.failed", &[("why", &crate::constraints_ui::left_out(&ed.model, &e).unwrap_or_else(|| crate::elem::mep::explain(&e)))]))
             }
         }
     }
@@ -1327,12 +1359,15 @@ impl ModTool {
                     &[("text", &text), ("max", &ddc_model::MAX_DIVIDE.to_string())],
                 )),
             },
-            (Op::Rotate, [o, r1]) => {
-                let Ok(deg) = crate::units::parse_locale_number(text.trim(), self.mark) else {
+            // a typed angle needs no reference ray: the centre is enough
+            (Op::Rotate, pts) => {
+                let Some(o) = pts.first().copied().or_else(|| self.center(ed)) else {
+                    self.input = text;
+                    return Out::Nothing;
+                };
+                let Ok(deg) = crate::units::parse_locale_number(text.trim().trim_end_matches('\u{b0}'), self.mark) else {
                     return Out::Refused(crate::tr("modify_ops.op.not_angle", &[("text", &text)]));
                 };
-                let (o, r1) = (*o, *r1);
-                let _ = r1;
                 self.rotate(ed, ts, o, deg.to_radians())
             }
             (Op::Scale, [o, ..]) => {
@@ -1420,11 +1455,9 @@ impl ModTool {
     }
 
     pub fn char(&mut self, ch: char) {
-        // a space inside a number groups thousands (`3 000`); Rotate keeps Space for the centre
-        let group = ch == ' ' && !self.input.is_empty() && self.op != Op::Rotate;
-        // `<` splits a Move or Copy distance from its angle
-        let angle = ch == '<' && matches!(self.op, Op::Move | Op::Copy) && !self.input.contains('<');
-        if (ch.is_ascii_digit() || ".,-=+m".contains(ch) || group || angle) && self.input.len() < 32 {
+        // Rotate keeps Space for the centre
+        let centre = ch == ' ' && self.op == Op::Rotate;
+        if !centre && crate::units::typed_char(&self.input, ch) {
             self.input.push(ch);
         }
     }
@@ -1555,6 +1588,8 @@ pub struct Lane {
     pub cycle: Cycle,
     /// Selection box: the start (screen, world) and the current point (screen, world).
     pub drag: Option<(Pos2, V2, Pos2, V2)>,
+    /// Another picker of the view owns the box drag.
+    pub no_box: bool,
     /// The plan rectangle in the last frame.
     pub rect: Option<egui::Rect>,
     pub filter_open: bool,
@@ -1907,7 +1942,8 @@ impl Lane {
         if resp.drag_started_by(egui::PointerButton::Primary) {
             if let Some(p) = crate::plan_view::drag_origin(resp) {
                 let w = to_w(p);
-                if selection::candidates(ed, w, r, vis).is_empty()
+                if !self.no_box
+                    && selection::box_start(ed, w, r, vis)
                     && !crate::annot_text::grabs(ed, w, r)
                 {
                     self.drag = Some((p, w, p, w));
@@ -2578,6 +2614,11 @@ impl Lane {
     }
 }
 
+/// Small framed text on the canvas, for the tools beside this one.
+pub(crate) fn text_chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {
+    chip(p, at, s, t, font);
+}
+
 fn chip(p: &egui::Painter, at: Pos2, s: &str, t: &Tokens, font: egui::FontId) {
     let g = p.layout_no_wrap(s.to_string(), font, t.text);
     let r = egui::Rect::from_min_size(at, g.size()).expand2(egui::vec2(6.0, 3.0));
@@ -2680,8 +2721,9 @@ fn draw_tool(
         p.circle_stroke(to_s(q), 4.0, Stroke::new(1.5, temp));
     }
     for &w in &tool.walls {
-        if let Some((a, b)) = axis(ed, w) {
-            p.line_segment([to_s(a), to_s(b)], Stroke::new(3.0, temp));
+        if let Some(l) = ed.model.line_axis(Target::Wall(w)) {
+            let pts = line_pts(&l, None).into_iter().map(to_s).collect();
+            p.add(egui::Shape::line(pts, Stroke::new(3.0, temp)));
         }
     }
     if let Some(l) = tool.line.and_then(|x| ed.model.line_axis(x.of)) {
@@ -2693,7 +2735,7 @@ fn draw_tool(
     }
     match (tool.op, tool.pts.as_slice()) {
         (Op::Move | Op::Copy, [p0]) => {
-            if tool.op == Op::Move && !tool.opts.copy && tool.targets.len() <= FOLLOW_MAX {
+            if tool.op == Op::Move && !tool.opts.copy && !tool.opts.disjoin && tool.targets.len() <= FOLLOW_MAX {
                 for (a, b) in followers(ed, &tool.targets, c - *p0) {
                     p.line_segment([to_s(a), to_s(b)], Stroke::new(3.0, col));
                 }
@@ -2773,18 +2815,7 @@ fn draw_tool(
         }
         (Op::Offset, _) => {
             let hit = line_at(ed, c, tool.r);
-            if let Some(Target::Wall(w)) = hit {
-                let Some((a, b)) = axis(ed, w) else { return };
-                let d = b - a;
-                let n = v2(-d.y, d.x) * (1.0 / d.len().max(1e-12));
-                let left = d.x * (c.y - a.y) - d.y * (c.x - a.x) > 0.0;
-                let o = n * if left {
-                    tool.opts.dist
-                } else {
-                    -tool.opts.dist
-                };
-                dash(a + o, b + o);
-            } else if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
+            if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
                 let left = l.left_of((c.x, c.y));
                 let d = if left { tool.opts.dist } else { -tool.opts.dist };
                 if let Some(o) = l.offset(d) {
@@ -2794,21 +2825,7 @@ fn draw_tool(
         }
         (Op::Split, _) => {
             let hit = line_at(ed, c, tool.r);
-            if let Some(Target::Wall(w)) = hit {
-                let Some((a, b)) = axis(ed, w) else { return };
-                let d = b - a;
-                let n = v2(-d.y, d.x) * (0.3 / d.len().max(1e-12));
-                let k = tool.opts.parts;
-                // divide: a tick at every cut (arc walls: chord preview)
-                let cuts: Vec<V2> = if k >= 2 {
-                    (1..k).map(|i| a + d * (i as f64 / k as f64)).collect()
-                } else {
-                    vec![crate::snap::closest_on_segment(c, a, b).0]
-                };
-                for q in cuts {
-                    p.line_segment([to_s(q - n), to_s(q + n)], Stroke::new(2.0, temp));
-                }
-            } else if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
+            if let Some(l) = hit.and_then(|t| ed.model.line_axis(t)) {
                 let (k, full) = (tool.opts.parts, l.plan_len());
                 let cuts: Vec<f64> = if k >= 2 {
                     (1..k).map(|i| full * i as f64 / k as f64).collect()
@@ -3264,6 +3281,7 @@ pub fn register(a: &mut EditorApp) {
         ("ann.dim_auto", h_dim_auto),
         ("ann.tag", h_tag),
         ("ann.tag_all", h_tag_all),
+        ("ann.tag_types", |a| tag_types_ui::open(&a.ed, &[])),
         ("ann.number", h_number),
         ("ann.measure_distance", h_ms_distance),
         ("ann.measure_gap", h_ms_clear),
@@ -4214,5 +4232,112 @@ pub(crate) mod tests {
         assert!((xs.1 - xs.0 - 5.0).abs() < 1e-6, "{xs:?}");
         ed.undo();
         assert_eq!(slabs(&ed), 1, "one undo step");
+    }
+
+    /// One arc wall from (0, 0) to (4, 0): radius 2.5 about (2, 1.5), its middle at (2, -1).
+    fn arc_wall(ed: &mut Editor) -> (i64, ddc_geom::arc::ArcAxis) {
+        walls(ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let id = ed.walls[0].id;
+        ed.model.set_wall_bulge(id, 0.5).unwrap();
+        ed.reload().unwrap();
+        let ax = ddc_geom::arc::ArcAxis::new(v2(0.0, 0.0), v2(4.0, 0.0), 0.5, ddc_geom::Tol::default()).unwrap();
+        assert!(near(ax.point_at(ax.length() / 2.0), v2(2.0, -1.0)));
+        (id, ax)
+    }
+
+    #[test]
+    fn an_arc_wall_offsets_to_the_side_of_the_click() {
+        for (y, want) in [(-0.95, 2.2), (-1.05, 2.8)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            let (id, ax) = arc_wall(&mut ed);
+            let mut t = ModTool::new(Op::Offset, &[]);
+            t.opts.dist = 0.3;
+            assert_eq!(t.click(&mut ed, v2(2.0, y)), Out::Done);
+            let n = ed.walls.iter().find(|w| w.id != id).expect("the copy");
+            let r = (n.a - ax.center).len();
+            assert!((r - want).abs() < 1e-6, "click at y = {y}: radius {r}, not {want}");
+        }
+    }
+
+    #[test]
+    fn an_arc_wall_splits_where_it_is_clicked_and_at_the_typed_length_of_arc() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (id, ax) = arc_wall(&mut ed);
+        let at = ax.point_at(ax.length() * 0.25);
+        let mut t = ModTool::new(Op::Split, &[]);
+        assert_eq!(t.click(&mut ed, at), Out::Done);
+        assert_eq!(ed.walls.len(), 2);
+        assert!(near(ends(&ed, id).1, at), "{:?} is not {at:?}", ends(&ed, id).1);
+        ed.undo();
+        "1000".chars().for_each(|c| t.char(c));
+        assert_eq!(t.click(&mut ed, at), Out::Done);
+        assert!(near(ends(&ed, id).1, ax.point_at(1.0)));
+        ed.undo();
+        // longer than the wall, and longer than its whole circle
+        for text in ["9000", "16000"] {
+            t.input = text.into();
+            assert!(matches!(t.click(&mut ed, at), Out::Error(_)), "{text}");
+            assert_eq!(ed.walls.len(), 1, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_window_in_an_arc_wall_is_boxed_where_it_is_drawn() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (id, ax) = arc_wall(&mut ed);
+        let spec = ddc_model::OpeningSpec {
+            along: ax.length() / 2.0 - 0.5,
+            width: 1.0,
+            sill: 0.9,
+            height: 1.2,
+            kind: "window".into(),
+        };
+        let o = ed.model.add_opening(id, &spec).unwrap();
+        ed.reload().unwrap();
+        let mode = selection::BoxMode::Window;
+        let got = selection::in_box(&ed, v2(1.2, -1.5), v2(2.8, -0.5), mode, |_| true);
+        assert_eq!(got, vec![Sel::Opening(o)]);
+    }
+
+    #[test]
+    fn a_disjoined_move_leaves_the_joined_wall_where_it_is() {
+        for disjoin in [false, true] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            walls(&mut ed, &[((0.0, 0.0), (8.0, 0.0)), ((8.0, 0.0), (8.0, 6.0))]);
+            let (s, e) = (ed.walls[0].id, ed.walls[1].id);
+            let mut t = ModTool::new(Op::Move, &[Sel::Wall(s)]);
+            t.opts.disjoin = disjoin;
+            t.click(&mut ed, v2(0.0, 0.0));
+            assert_eq!(t.click(&mut ed, v2(0.0, -1.0)), Out::Exit);
+            assert!(near(ends(&ed, s).0, v2(0.0, -1.0)));
+            let y = if disjoin { 0.0 } else { -1.0 };
+            assert!(near(ends(&ed, e).0, v2(8.0, y)), "disjoin {disjoin}: {:?}", ends(&ed, e));
+            ed.undo();
+            assert!(near(ends(&ed, s).0, v2(0.0, 0.0)), "one undo step");
+        }
+    }
+
+    #[test]
+    fn a_typed_angle_turns_about_the_centre_without_a_reference_ray() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let id = ed.walls[0].id;
+        let mut t = ModTool::new(Op::Rotate, &[Sel::Wall(id)]);
+        "90".chars().for_each(|c| t.char(c));
+        assert_eq!(t.enter(&mut ed), Out::Exit);
+        assert!(near(ends(&ed, id).0, v2(2.0, -2.0)), "{:?}", ends(&ed, id));
+    }
+
+    #[test]
+    fn a_distance_that_cannot_be_read_is_refused_by_the_click() {
+        for op in [Op::Offset, Op::Split] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+            let mut t = ModTool::new(op, &[]);
+            "1..2".chars().for_each(|c| t.char(c));
+            assert!(matches!(t.click(&mut ed, v2(1.0, 0.0)), Out::Refused(_)), "{op:?}");
+            assert_eq!(ed.walls.len(), 1, "{op:?} went on with another distance");
+            assert!(t.input.is_empty());
+        }
     }
 }

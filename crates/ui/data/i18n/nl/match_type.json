@@ -8,7 +8,7 @@
  "match_type.kind.slab": "vloer",
  "match_type.kind.column": "kolom",
  "match_type.kind.beam": "balk",
- "match_type.refuse.category": "Andere categorie: alleen een {cat} kan dit type krijgen",
+ "match_type.refuse.category": "Andere categorie: dit type past alleen bij de categorie “{cat}”",
  "match_type.refuse.curtain": "Gordijngevel: het type wordt hier niet overgenomen",
  "match_type.refuse.pinned": "Vastgezet: maak het los om het type te wijzigen",
  "match_type.pick_bad": "Kies een wand, vloer, kolom of balk als bron",

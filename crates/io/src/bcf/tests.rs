@@ -992,3 +992,16 @@ fn our_own_lines_read_back_do_not_double_the_shapes() {
         }
     }
 }
+
+#[test]
+fn one_document_referenced_over_and_over_is_refused() {
+    let refs = "<DocumentReference><ReferencedDocument>a.bin</ReferencedDocument></DocumentReference>".repeat(70);
+    let markup = format!(
+        "<Markup><Topic Guid=\"0f8fad5b-d9cb-469f-a165-70867728950e\"><Title>t</Title>{refs}</Topic></Markup>"
+    );
+    let version = "<Version VersionId=\"2.1\"/>";
+    let doc = vec![0u8; 4 << 20];
+    let zip = zip_of(&[("bcf.version", version.as_bytes()), ("t/markup.bcf", markup.as_bytes()), ("t/a.bin", &doc)]);
+    let e = parse_archive(&zip, "").map(|_| ()).unwrap_err();
+    assert!(e.to_string().contains("referenced many times"), "{e}");
+}

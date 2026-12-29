@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "这不是图层文件",
  "dwg_layers.err.version": "本程序无法读取版本 {version} 的图层文件",
  "dwg_layers.err.part": "第 {row} 行：没有图纸内容 {part}",
- "dwg_layers.err.value": "{part}：无法读取名称、颜色或线宽"
+ "dwg_layers.err.value": "{part}：无法读取名称、颜色或线宽",
+ "cmd.view.dwg_layers": "DWG 图层…",
+ "cmd.view.dwg_layers.desc": "为 DWG 图形的每个部分设置图层名称和线宽。"
 }

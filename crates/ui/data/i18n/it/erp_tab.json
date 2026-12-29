@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: impostato a mano nell'ERP; giorni lavorativi: {days}",
  "erp_revs.buy.names": "Pacchetti di gara",
  "erp_revs.buy.issued_one": "{name}: già emesso",
- "erp_revs.buy.new": "Nuovi pacchetti di gara: {n}"
+ "erp_revs.buy.new": "Nuovi pacchetti di gara: {n}",
+ "erp_el.pick_one": "Seleziona un solo elemento per vedere i suoi lavori e prezzi"
 }

@@ -50,6 +50,8 @@ pub struct WallTypeDraft {
     pub physics: Physics,
     /// Why the last OK failed.
     pub error: Option<String>,
+    /// The window was left with edits: the question is open.
+    ask: bool,
     stored_name: String,
     stored: Vec<TypeLayer>,
     conn: usize,
@@ -110,6 +112,7 @@ impl WallTypeDraft {
             walls: placed,
             physics: Physics::load(m, kind, id).map_err(e)?,
             error: None,
+            ask: false,
             stored_name: name,
             stored,
             conn: conn_of(m),
@@ -829,71 +832,84 @@ pub fn window(
     kit::Dialog::new("wall_type_editor", tr(title), kit::DialogSize::Workspace)
         .open(&mut open)
         .show(ctx, |ui| {
-            kit::labeled_row(ui, tr("wall_type.wt.type"), |ui| {
-                let names: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
-                let mut sel = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
-                let clean = !d.dirty();
-                let tw = Some(layout::PROP_VALUE * 3.0);
-                let r = ui
-                    .add_enabled_ui(clean, |ui| {
-                        widgets::dropdown(ui, th, "wall_type.wt.type", &mut sel, &names, tw)
-                    })
-                    .inner;
-                let r = if clean { r } else { r.why_hover(tr("wall_type.wt.switch_dirty")) };
-                if r.changed() {
-                    switch = types.get(sel).map(|t| t.0);
+            kit::footer_in_sight(ui, |ui, footer| {
+                if footer {
+                    ok = kit::primary_action_table(ui, tr("wall_type.wt.ok"), blocked.as_deref());
+                    cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
+                    return;
                 }
-                let b = widgets::Button::secondary(tr("wall_type.wt.duplicate_type"))
-                    .tooltip(tr("wall_type.wt.duplicate_tip"), "")
-                    .show(ui, th);
-                dup = b.clicked();
-            });
-            let no_name = d.name.trim().is_empty();
-            kit::labeled_row(ui, tr("wall_type.wt.name"), |ui| {
-                widgets::TextField::new(&mut d.name)
-                    .id_salt("wall_type.wt.name")
-                    .width(layout::PROP_VALUE * 3.0)
-                    .error(no_name)
-                    .labelled_by(egui::Id::new("ag3.wt.name.lbl"), tr("wall_type.wt.name"))
-                    .show(ui, th);
-            });
-            ui.add_space(space::SM);
-            egui::ScrollArea::vertical()
-                .id_salt("ag3.wt.rows")
-                .max_height(control::HIT_MIN * 10.0)
-                .show(ui, |ui| table(ui, th, cat, ru, d, &extra));
-            ui.add_space(space::SM);
-            section(ui, th, ru, d);
-            ui.add_space(space::SM);
-            let sizes = d.sizes();
-            physics::show(ui, th, cat, ru, &mut d.physics, &sizes);
-            ui.add_space(space::SM);
-            if d.kind == Layered::Wall {
-                kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
-                    let items = [tr("wall_type.wt.keep_core"), tr("wall_type.wt.keep_exterior")];
-                    let at = usize::from(d.align == Align::Exterior);
-                    if let Some(i) = widgets::segmented(ui, th, &items, at) {
-                        d.align = if i == 0 { Align::Core } else { Align::Exterior };
+                kit::labeled_row(ui, tr("wall_type.wt.type"), |ui| {
+                    let names: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
+                    let mut sel = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
+                    let clean = !d.dirty();
+                    let tw = Some(layout::PROP_VALUE * 3.0);
+                    let r = ui
+                        .add_enabled_ui(clean, |ui| {
+                            widgets::dropdown(ui, th, "wall_type.wt.type", &mut sel, &names, tw)
+                        })
+                        .inner;
+                    let r = if clean { r } else { r.why_hover(tr("wall_type.wt.switch_dirty")) };
+                    if r.changed() {
+                        switch = types.get(sel).map(|t| t.0);
                     }
+                    let b = widgets::Button::secondary(tr("wall_type.wt.duplicate_type"))
+                        .tooltip(tr("wall_type.wt.duplicate_tip"), "")
+                        .show(ui, th);
+                    dup = b.clicked();
                 });
-            }
-            let n = d.walls.to_string();
-            let uses = crate::tr_lang(ru, uses_key, &[("n", n.as_str())]);
-            ui.label(RichText::new(uses).font(th.font(Role::Label)).color(th.c("text.secondary")));
-            let resized = d.resized_walls();
-            if resized > 0 {
-                let k = resized.to_string();
-                kit::warn_note(ui, crate::tr_lang(ru, resizes_key, &[("n", k.as_str())]));
-            }
-            if let Some(e) = &d.error {
-                let t = RichText::new(e.as_str()).font(th.font(Role::Label));
-                ui.label(t.color(th.c("danger")));
-            }
-            kit::dialog_footer(ui, |ui| {
-                ok = kit::primary_action_table(ui, tr("wall_type.wt.ok"), blocked.as_deref());
-                cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
+                let no_name = d.name.trim().is_empty();
+                kit::labeled_row(ui, tr("wall_type.wt.name"), |ui| {
+                    widgets::TextField::new(&mut d.name)
+                        .id_salt("wall_type.wt.name")
+                        .width(layout::PROP_VALUE * 3.0)
+                        .error(no_name)
+                        .labelled_by(egui::Id::new("ag3.wt.name.lbl"), tr("wall_type.wt.name"))
+                        .show(ui, th);
+                });
+                ui.add_space(space::SM);
+                egui::ScrollArea::vertical()
+                    .id_salt("ag3.wt.rows")
+                    .max_height(control::HIT_MIN * 10.0)
+                    .show(ui, |ui| table(ui, th, cat, ru, d, &extra));
+                ui.add_space(space::SM);
+                section(ui, th, ru, d);
+                ui.add_space(space::SM);
+                let sizes = d.sizes();
+                physics::show(ui, th, cat, ru, &mut d.physics, &sizes);
+                ui.add_space(space::SM);
+                if d.kind == Layered::Wall {
+                    kit::labeled_row(ui, tr("wall_type.wt.walls_keep"), |ui| {
+                        let items = [tr("wall_type.wt.keep_core"), tr("wall_type.wt.keep_exterior")];
+                        let at = usize::from(d.align == Align::Exterior);
+                        if let Some(i) = widgets::segmented(ui, th, &items, at) {
+                            d.align = if i == 0 { Align::Core } else { Align::Exterior };
+                        }
+                    });
+                }
+                let n = d.walls.to_string();
+                let uses = crate::tr_lang(ru, uses_key, &[("n", n.as_str())]);
+                ui.label(RichText::new(uses).font(th.font(Role::Label)).color(th.c("text.secondary")));
+                let resized = d.resized_walls();
+                if resized > 0 {
+                    let k = resized.to_string();
+                    kit::warn_note(ui, crate::tr_lang(ru, resizes_key, &[("n", k.as_str())]));
+                }
+                if let Some(e) = &d.error {
+                    let t = RichText::new(e.as_str()).font(th.font(Role::Label));
+                    ui.label(t.color(th.c("danger")));
+                }
             });
         });
+    if d.ask {
+        // the window under the question takes no input, Esc included
+        let answer = kit::ask_unsaved(ctx, "wall_type_editor.ask", tr(title).to_string(), blocked.as_deref());
+        d.ask = answer.is_none();
+        return match answer {
+            Some(kit::Unsaved::Discard) => false,
+            Some(kit::Unsaved::Save) => blocked.is_some() || !apply(ed, d, ru),
+            _ => true,
+        };
+    }
     if dup {
         match duplicate_type(ed, d, ru) {
             Ok(nid) => {
@@ -914,7 +930,8 @@ pub fn window(
     if ok && blocked.is_none() {
         return !apply(ed, d, ru);
     }
-    open && !cancel
+    d.ask = (cancel || !open) && d.dirty();
+    d.ask || (open && !cancel)
 }
 
 /// What the layout probe opens the editor on.
@@ -1162,8 +1179,8 @@ mod tests {
     #[test]
     fn a_hatch_alone_does_not_store_the_typical_conductivity() {
         let mut m = Model::open(":memory:").unwrap();
-        physics::write_materials(&mut m, &[("concrete".into(), None, Some("dots".into()))]).unwrap();
-        let s = m.material_rows().unwrap().remove(0).spec;
+        physics::write_materials(&mut m, &[("reinforced concrete".into(), None, Some("dots".into()))]).unwrap();
+        let s = m.material_rows().unwrap().into_iter().find(|r| r.spec.name == "reinforced concrete").unwrap().spec;
         assert_eq!((s.hatch.as_str(), s.conductivity), ("dots", None));
     }
 

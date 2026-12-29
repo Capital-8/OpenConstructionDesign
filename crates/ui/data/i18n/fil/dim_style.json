@@ -5,10 +5,12 @@
  "dim_style.name": "Pangalan",
  "dim_style.selected": "Napili",
  "dim_style.users": "Ginagamit ng",
+ "dim_style.used": "Mga sukat: {n}, mga view: {m}",
  "dim_style.mixed": "Magkakaibang estilo",
  "dim_style.unset": "Ayon sa pamantayan ng guhit",
  "dim_style.new": "Bagong estilo",
  "dim_style.delete": "Burahin ang estilo",
+ "dim_style.delete_ask": "Burahin ang “{name}”? Mga sukat na may ganitong estilo: {n}. Mga view na may sukat sa labas sa ganitong estilo: {m}. Susunod ulit sila sa pamantayan ng guhit.",
  "dim_style.now": "Mga bagong sukat",
  "dim_style.now_tip": "Ang estilong kukunin ng mga bagong sukat. Ginagawa ang mga estilo sa mga katangian ng napiling sukat.",
  "dim_style.chains": "Mga sukat sa labas",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Teksto {h} mm",
  "dim_style.hint": "Ang pagbabago rito ay nagbabago sa lahat ng may ganitong estilo sa proyekto.",
  "dim_style.hint_unset": "Kung walang estilo, sumusunod ang sukat sa pamantayan ng guhit. Shift+click para pumili pa ng mga sukat.",
- "dim_style.hint_unset_text": "Pumili ng estilo o mag-type ng taas: magiging estilo ito ng mga napiling teksto."
+ "dim_style.hint_unset_text": "Pumili ng estilo o mag-type ng taas: magiging estilo ito ng mga napiling teksto.",
+ "dim_style.templates": "Mga view template na may ganitong estilo: {n}"
 }

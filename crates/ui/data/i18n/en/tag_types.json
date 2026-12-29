@@ -7,6 +7,8 @@
  "tagt.usual": "Usual tag text",
  "tagt.default": "New tags of the category take this type",
  "tagt.used": "Tags of this type: {n}. A change shows in all of them.",
+ "tagt.delete_ask": "Delete “{name}”? Tags of this type: {n}. They show the built-in text again.",
+ "tagt.builtin_hint": "The built-in text cannot be changed. Create a new type for your own text.",
  "tagt.line": "Line {n}",
  "tagt.add_part": "Add a parameter",
  "tagt.prefix": "Prefix",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Save the type first",
  "tagt.empty": "Add at least one parameter",
  "tagt.given": "Tags changed: {n}",
- "tagt.failed": "Tag types: {e}"
+ "tagt.failed": "Tag types: {e}",
+ "cmd.ann.tag_types": "Tag types…",
+ "cmd.ann.tag_types.desc": "Sets which parameters a tag shows and in how many lines."
 }

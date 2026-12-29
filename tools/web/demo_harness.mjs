@@ -17,13 +17,14 @@ const element = (id) => (made[id] ??= {
   classList: { add: (c) => { if (id === "ddc" && c === "on") log.push("shown"); } },
   set innerHTML(v) { this.children = Array.from({ length: 5 }, () => element(`li${Math.random()}`)); },
 });
+let framed = false;
 // a language's texts first; the script face is asked by the frame drawn with them
 class WebEditor {
   on_assets(cb) { this.ask = (p) => setTimeout(() => cb(JSON.stringify([p])), 5); }
   async start() {}
   set_locale() { this.ask("i18n/ar.json"); }
   add_asset(p) { log.push(p); if (p === "i18n/ar.json") this.ask("fonts/NotoSansArabic.ttf"); }
-  set_ai_host() {} load_model() {} set_project_name() {} set_view_only(v) { view = v; } on_select() {}
+  set_ai_host() {} load_model() {} read_model() { framed = false; } show_model() { if (framed) log.push("frame between"); } set_project_name() {} set_view_only(v) { view = v; } on_select() {}
   revision() { return 0; }
   levels() { return '{"levels":[],"current":0}'; }
   first_frame_ms() { return 1; }
@@ -31,14 +32,16 @@ class WebEditor {
 // further arguments: "no-rule" = the bundle lacks device.js, "touch" = a touch screen without a mouse
 globalThis.__device = () => import(new URL(process.argv.includes("no-rule") ? "./missing.js" : "./device.js", import.meta.url));
 if (process.argv.includes("touch")) Object.defineProperty(globalThis.navigator, "maxTouchPoints", { value: 5, configurable: true });
-globalThis.__glue = { default: async () => {}, WebEditor };
+// what happened first: the compiler got the program, or the whole of it was here
+const order = [];
+globalThis.__glue = { default: async (o) => { order.push("compile"); await o?.module_or_path; }, WebEditor };
 globalThis.document = { getElementById: element, documentElement: {} };
 globalThis.window = {};
 globalThis.location = { search: "?lang=ar", reload() {} };
 globalThis.localStorage = { getItem: () => null, setItem() {} };
 globalThis.addEventListener = () => {};
 globalThis.matchMedia = () => ({ matches: false });
-globalThis.requestAnimationFrame = (f) => setTimeout(f, 5);
+globalThis.requestAnimationFrame = (f) => setTimeout(() => { framed = true; f(); }, 5);
 const body = new Uint8Array([123, 125]);
 const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((x) => x.toString(16).padStart(2, "0")).join("");
 const manifest = { files: ["i18n/ar.json", "fonts/NotoSansArabic.ttf"].map((path) => ({ path, sha256: sha, load: "on_demand" })) };
@@ -53,15 +56,24 @@ globalThis.fetch = async (url) => {
     return { ok: true, json: async () => manifest };
   }
   if (name.startsWith("fonts/")) await sleep(150); // the slow file
-  const chunks = [body];
-  return {
-    ok: true,
-    headers: { get: () => null },
-    arrayBuffer: async () => body.slice().buffer,
-    body: { getReader: () => ({ read: async () => (chunks.length ? { done: false, value: chunks.pop() } : { done: true }) }) },
+  const wasm = name === "ddc_web_editor_bg.wasm";
+  const answer = () => {
+    const chunks = [body];
+    return {
+      ok: true,
+      headers: { get: () => null },
+      arrayBuffer: async () => body.slice().buffer,
+      clone: answer,
+      body: { getReader: () => ({ read: async () => {
+        if (chunks.length) return { done: false, value: chunks.pop() };
+        if (wasm) { await sleep(100); order.push("arrived"); }
+        return { done: true };
+      } }) },
+    };
   };
+  return answer();
 };
 await import(`data:text/javascript,${encodeURIComponent(script)}`);
 for (let t = 0; t < 200 && !(log.includes("shown") && log.includes("fonts/NotoSansArabic.ttf")); t++) await sleep(10);
-console.log(JSON.stringify({ log, fetched, view, early }));
+console.log(JSON.stringify({ log, fetched, view, early, order }));
 process.exit(0);

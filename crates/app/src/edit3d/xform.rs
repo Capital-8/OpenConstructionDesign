@@ -104,8 +104,19 @@ pub fn from_modify(t: ddc_model::Target) -> Option<Target> {
         T::Mass(i) => Target::new(Cat::Ext(crate::scene_ids::EXT_MASS), i),
         T::Topo(i) => Target::new(Cat::Ext(crate::scene_ids::EXT_TOPO), i),
         T::Roof(i) => Target::new(Cat::Roof, i),
+        T::Stair(i) => Target::new(Cat::Stair, i),
+        T::Railing(i) => Target::new(Cat::Railing, i),
         _ => return None,
     })
+}
+
+/// Stairs and railings move in 3D by their own values; their copies are the plan operation's.
+fn datum(t: &Target) -> Option<ddc_model::Target> {
+    match t.cat {
+        Cat::Stair => Some(ddc_model::Target::Stair(t.id)),
+        Cat::Railing => Some(ddc_model::Target::Railing(t.id)),
+        _ => None,
+    }
 }
 
 /// Transform targets; `copy` copies (supported for plan edits, columns, beams,
@@ -341,11 +352,14 @@ fn run(
                     .filter(|t| t.cat == Cat::Roof)
                     .map(|t| ddc_model::Target::Roof(t.id)),
             );
+            if copy {
+                mv.extend(ts.iter().filter_map(datum));
+            }
             if !mv.is_empty() && (flat || copy) {
                 if copy {
                     let new = m.copy_elements(&mv, &[(dx, dy)])?;
                     *n += 1;
-                    zs.retain(|t| t.modify().is_none() && t.cat != Cat::Roof);
+                    zs.retain(|t| t.modify().is_none() && t.cat != Cat::Roof && datum(t).is_none());
                     zs.extend(new.into_iter().filter_map(from_modify));
                 } else {
                     m.move_elements(&mv, (dx, dy))?;
@@ -496,7 +510,23 @@ fn run(
                         m.move_mesh(id, (dx, dy, dz))?;
                         *n += 1;
                     }
-                    Cat::Stair | Cat::Railing | Cat::Mesh => return Err(bad("e3d.err.copy")),
+                    // a copy is in place in plan already; only its height is left
+                    Cat::Stair if lift => {
+                        let mut s = m.stair(id)?;
+                        s.base_offset += dz;
+                        s.top_offset += dz;
+                        m.update_stair(id, &s)?;
+                        *n += 1;
+                    }
+                    Cat::Railing if lift => {
+                        let p = m.railing_path(id)?;
+                        if !p.is_empty() && m.railing_follows(id)?.is_none() {
+                            let p: Vec<_> = p.iter().map(|q| (q.0, q.1, q.2 + dz)).collect();
+                            m.set_railing_path(id, &p)?;
+                            *n += 1;
+                        }
+                    }
+                    Cat::Mesh if copy => return Err(bad("e3d.err.copy")),
                     _ => {}
                 }
             }
@@ -534,6 +564,9 @@ fn run(
                     write_run(m, ts, t.id, &r)?;
                     *n += 1;
                 }
+            }
+            if copy {
+                plan_ts.extend(ts.iter().filter_map(datum));
             }
             if !plan_ts.is_empty() {
                 m.rotate_elements(&plan_ts, c, a, copy)?;
@@ -640,7 +673,6 @@ fn run(
                         }
                         *n += 1;
                     }
-                    Cat::Stair | Cat::Railing => return Err(bad("e3d.err.copy")),
                     Cat::Mesh => return Err(bad("e3d.err.unsupported")),
                     _ => {}
                 }
@@ -1190,6 +1222,32 @@ pub(crate) mod tests {
         // the gizmo delta is f32: 0.4 arrives as 0.4000000059…
         assert!((b.ed.model.roof(rb).unwrap().offset - o - 0.4).abs() < 1e-6);
         assert_eq!(b.ed.model.skylight(kb).unwrap().center, sb.center);
+    }
+
+    #[test]
+    fn a_stair_and_a_railing_are_copied_in_3d_as_in_plan() {
+        use ddc_model::{RailingHost, RailingSpec, StairSpec};
+        let mut t = base();
+        let s = t.m.add_stair(&StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0)).unwrap();
+        let path = RailingHost::Path(vec![(0.0, 5.0, 0.0), (3.0, 5.0, 0.0)]);
+        let r = t.m.add_railing(&RailingSpec::new(t.lv, path)).unwrap();
+        let ts = [Target::new(Cat::Stair, s), Target::new(Cat::Railing, r)];
+        let ids = |m: &Model, table: &str| -> Vec<i64> {
+            let mut st = m.sql().prepare(&format!("SELECT id FROM {table} ORDER BY id")).unwrap();
+            let v = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+            v
+        };
+        apply(&mut t.m, 0.0, &ts, &Xform::Move(Vec3::new(10.0, 0.0, 0.5)), true).unwrap();
+        let (stairs, rails) = (ids(&t.m, "stair"), ids(&t.m, "railing"));
+        assert_eq!((stairs.len(), rails.len()), (2, 2));
+        let (old, new) = (t.m.stair(s).unwrap(), t.m.stair(stairs[1]).unwrap());
+        assert_eq!((old.origin, old.base_offset), ((0.0, 0.0), 0.0), "the original stays");
+        assert!(near(new.origin.0, 10.0) && near(new.base_offset, 0.5) && near(new.top_offset, 0.5), "{new:?}");
+        let p = t.m.railing_path(rails[1]).unwrap();
+        assert!(near(p[0].0, 10.0) && near(p[0].1, 5.0) && near(p[0].2, 0.5), "{p:?}");
+        let turn = Xform::Rotate { pivot: Vec3::ZERO, axis: Vec3::Z, angle: std::f32::consts::FRAC_PI_2 };
+        apply(&mut t.m, 0.0, &ts, &turn, true).unwrap();
+        assert_eq!((ids(&t.m, "stair").len(), ids(&t.m, "railing").len()), (3, 3));
     }
 }
 

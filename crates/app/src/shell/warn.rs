@@ -46,6 +46,15 @@ pub fn warning_text(w: &ElementWarning) -> String {
     if w.table == "zone" {
         return crate::tr("warn.zone_empty", &[]);
     }
+    if let Some(s) = ddc_model::NarrowStringer::parse(&w.message) {
+        let len = |m: f64| crate::units::display_length(m, crate::units::active_units());
+        let key = if s.got == 0.0 { "warn.stringer_out" } else { "warn.stringer_narrow" };
+        let text = [("gap", len(s.gap)), ("got", len(s.got)), ("set", len(s.set)), ("need", len(2.0 * s.set))];
+        return crate::tr(key, &text.each_ref().map(|(k, v)| (*k, v.as_str())));
+    }
+    if let Some(p) = ddc_model::PanelWithoutRoom::parse(&w.message) {
+        return crate::tr("warn.panel_no_room", &[("col", &p.column.to_string()), ("row", &p.row.to_string())]);
+    }
     match w
         .message
         .strip_prefix("overlaps wall ")
@@ -67,6 +76,10 @@ pub fn warning_kind(w: &ElementWarning) -> &'static str {
         "room_open"
     } else if ddc_model::AboveTop::parse(m).is_some() {
         "opening_above"
+    } else if ddc_model::NarrowStringer::parse(m).is_some() {
+        "stringer"
+    } else if ddc_model::PanelWithoutRoom::parse(m).is_some() {
+        "panel_room"
     } else if m.starts_with("overlaps wall") {
         "overlap"
     } else if m.contains("system") {
@@ -350,7 +363,11 @@ impl EditorApp {
             if key.0 == u64::MAX {
                 return None;
             }
-            if let Ok(found) = self.warn_bg.step(m, key, same) {
+            if !same {
+                self.warn_bg.after_picture(key);
+                return None;
+            }
+            if let Ok(found) = self.warn_bg.step(m, key) {
                 return found;
             }
         }
@@ -574,7 +591,7 @@ impl EditorApp {
                         ui.label(RichText::new(format!("{} · {}", c.t(tone_key), list.len())).color(th.c(color)).strong());
                         for (k, items) in grouped(list.iter().copied()) {
                             let head = format!("{} · {}", c.t(&format!("warn.kind.{k}")), items.len());
-                            egui::CollapsingHeader::new(RichText::new(head).strong())
+                            ddc_ui::widgets::Collapsing::new(RichText::new(head).strong())
                                 .id_salt(("warn.kind", tone_key, k))
                                 .default_open(true)
                                 .show(ui, |ui| {
@@ -1018,6 +1035,29 @@ mod tests {
             });
         }
         assert!(wrapped > 0, "no name was too long for its column: the test shows nothing");
+    }
+
+    #[test]
+    fn a_missing_inner_stringer_is_told_with_the_gap_it_needs() {
+        let told = |gap: f64, got: f64| {
+            let message = ddc_model::NarrowStringer { gap, got, set: 0.05 }.to_string();
+            let w = ElementWarning { table: "stair", id: 1, message };
+            assert_eq!(warning_kind(&w), "stringer");
+            warning_text(&w)
+        };
+        let len = |m: f64| crate::units::display_length(m, crate::units::active_units());
+        let (out, narrow) = (told(0.0, 0.0), told(0.06, 0.03));
+        assert!(out.contains(&len(0.1)) && !out.contains('{'), "{out}");
+        assert!(narrow.contains(&len(0.03)) && narrow.contains(&len(0.05)) && !narrow.contains('{'), "{narrow}");
+        assert_ne!(out, narrow);
+    }
+
+    #[test]
+    fn a_curtain_panel_without_room_is_told_with_its_field() {
+        let w = ElementWarning { table: "curtain_wall", id: 1, message: ddc_model::PanelWithoutRoom { column: 5, row: 2 }.to_string() };
+        assert_eq!(warning_kind(&w), "panel_room");
+        let text = warning_text(&w);
+        assert!(text.contains('5') && text.contains('2') && !text.contains('{') && !text.contains("without room"), "{text}");
     }
 
     /// A window a new roof leaves above the wall top is told at once, with the cause and the way

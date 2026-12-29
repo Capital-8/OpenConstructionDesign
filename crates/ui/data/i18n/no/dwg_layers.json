@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Dette er ikke en lagfil",
  "dwg_layers.err.version": "Dette programmet leser ikke versjon {version} av lagfilen",
  "dwg_layers.err.part": "Rad {row}: det finnes ingen tegningsdel {part}",
- "dwg_layers.err.value": "{part}: navnet, fargen eller linjetykkelsen kan ikke leses"
+ "dwg_layers.err.value": "{part}: navnet, fargen eller linjetykkelsen kan ikke leses",
+ "cmd.view.dwg_layers": "DWG-lag…",
+ "cmd.view.dwg_layers.desc": "Angir lagnavn og linjetykkelse for hver del av en DWG-tegning."
 }

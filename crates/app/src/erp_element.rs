@@ -276,6 +276,9 @@ fn lacks(ui: &mut Ui, a: &EditorApp, w: &Works, acts: &mut Vec<Act>) {
     if w.book.by_key.is_empty() {
         return;
     }
+    // under a title of its own: these counts are not about the selection
+    ui.add_space(space::SM);
+    say(ui, th, Role::BodyStrong, &c.t("erp_revs.cost.title"), None);
     if w.no_price.is_empty() {
         note(ui, a, &c.t("erp_el.all_priced"));
     }
@@ -314,19 +317,17 @@ fn draw(ui: &mut Ui, a: &EditorApp, keys: &Keys, acts: &mut Vec<Act>) {
             note(ui, a, &c.t(text));
         }
     }
-    if let Some(w) = &s.works {
-        lacks(ui, a, w, acts);
-    }
-    if keys.is_empty() {
-        return note(ui, a, &c.t("erp_el.pick"));
-    }
     match (&s.works, keys.as_slice()) {
+        (_, []) => note(ui, a, &c.t("erp_el.pick")),
         (Some(w), [key]) => works(ui, a, w, key),
-        (Some(_), _) => note(ui, a, &c.t("erp_status.card.none")),
+        (Some(_), _) => note(ui, a, &c.t("erp_el.pick_one")),
         _ => {}
     }
-    if let Some((_, x)) = s.about.as_ref().filter(|(k, _)| k == keys) {
+    if let Some((_, x)) = s.about.as_ref().filter(|(k, _)| k == keys && !k.is_empty()) {
         about(ui, a, x, keys.len(), acts);
+    }
+    if let Some(w) = &s.works {
+        lacks(ui, a, w, acts);
     }
 }
 
@@ -430,7 +431,9 @@ fn about(ui: &mut Ui, a: &EditorApp, x: &ElementContext, picked: usize, acts: &m
             };
             match e.url.as_deref().and_then(|p| ddc_link::page_url(base, p)) {
                 Some(url) => {
-                    if kit::link_named(ui, &ddc_ui::rtl::display(&text), &text).on_hover_text(c.t("erp_status.open")).clicked() {
+                    let side = egui::Layout::top_down(ddc_ui::i18n::text_align());
+                    let link = ui.with_layout(side, |ui| kit::link_named(ui, &ddc_ui::rtl::display(&text), &text)).inner;
+                    if link.on_hover_text(c.t("erp_status.open")).clicked() {
                         acts.push(Act::Open(url));
                     }
                 }
@@ -438,6 +441,18 @@ fn about(ui: &mut Ui, a: &EditorApp, x: &ElementContext, picked: usize, acts: &m
             }
         }
     }
+}
+
+/// Pictures only: these answers, as if the ERP had just given them.
+pub(crate) fn demo(a: &mut EditorApp, works: Works, about: (Keys, ElementContext)) {
+    a.erp_element = State {
+        model: a.ed.project_id(),
+        project: a.erp_progress.project.clone(),
+        session: crate::link::panel::linked(a),
+        works: Some(works),
+        about: Some(about),
+        ..State::default()
+    };
 }
 
 pub fn register(a: &mut EditorApp) {

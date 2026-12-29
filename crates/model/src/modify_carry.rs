@@ -1,0 +1,511 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+//! What an element keeps beside its own row: values, outline curves, shape points, openings cut
+//! into it, sweeps. A copy takes them along; a plan move or turn moves their coordinates.
+
+use ddc_geom::sketch::SketchCurve;
+use ddc_geom::{v2, V2};
+use rusqlite::{params, Connection, OptionalExtension};
+
+use super::{dup_rows, Target, Xf, P};
+use crate::ops::Snapshots;
+use crate::Error;
+
+/// (element table, table of its rows, column naming the element).
+const ROWS: &[(&str, &str, &str)] = &[
+    ("wall", "wall_stack", "wall"),
+    ("wall", "wall_sweep", "wall"),
+    ("wall", "wall_join", "wall"),
+    ("wall", "wall_attach", "wall"),
+    ("wall", "wall_attach_level", "wall"),
+    ("curtain_wall", "curtain_edit", "cw"),
+    ("slab", "slab_shape", "slab"),
+    ("roof", "roof_ext", "roof"),
+];
+
+/// Hosts whose sketch and cut openings are drawn in plan coordinates.
+const DRAWN: [&str; 4] = ["slab", "roof", "ceiling", "shaft"];
+
+fn has(db: &Connection, table: &str) -> Result<bool, Error> {
+    let sql = "SELECT EXISTS(SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1)";
+    Ok(db.query_row(sql, [table], |r| r.get(0))?)
+}
+
+fn openings(db: &Connection, table: &str, id: i64) -> Result<Vec<(i64, i64)>, Error> {
+    if !has(db, "host_opening")? {
+        return Ok(vec![]);
+    }
+    let mut st = db.prepare_cached("SELECT id,dormer FROM host_opening WHERE host_kind=?1 AND host=?2 ORDER BY id")?;
+    let v = st
+        .query_map(params![table, id], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    Ok(v)
+}
+
+/// User values, parameters and the sketch of `old`, given to `new`. An element key names one
+/// element and an opening's number is its own: neither is copied.
+fn values(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -> Result<(), Error> {
+    s.watermark(db, "prop")?;
+    db.execute(
+        "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) SELECT kind,?3,key,value,unit FROM prop \
+         WHERE kind=?1 AND ref=?2 AND key NOT IN (?4,?5) AND NOT (kind='opening' AND key='mark')",
+        params![table, old, new, crate::keys::KEY_PROP, crate::keys::MINTED_PROP],
+    )?;
+    if has(db, "pparam_val")? {
+        s.watermark(db, "pparam_val")?;
+        db.execute(
+            "INSERT OR REPLACE INTO pparam_val(param,kind,ref,value) \
+             SELECT param,kind,?3,value FROM pparam_val WHERE kind=?1 AND ref=?2",
+            params![table, old, new],
+        )?;
+    }
+    if has(db, "sketch")? {
+        s.watermark(db, "sketch")?;
+        db.execute(
+            "INSERT OR REPLACE INTO sketch(host_kind,host,data) \
+             SELECT host_kind,?3,data FROM sketch WHERE host_kind=?1 AND host=?2",
+            params![table, old, new],
+        )?;
+    }
+    Ok(())
+}
+
+/// Everything element `old` of `table` keeps beside its row, copied for its copy `new`.
+pub(super) fn copy(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -> Result<(), Error> {
+    values(db, s, table, old, new)?;
+    for &(of, t, col) in ROWS {
+        if of == table && has(db, t)? {
+            s.watermark(db, t)?;
+            s.save(db, t, col, new)?;
+            db.execute(&format!("DELETE FROM {t} WHERE {col}=?1"), [new])?;
+            dup_rows(db, t, col, old, &[(col, new)])?;
+        }
+    }
+    if DRAWN.contains(&table) {
+        for (o, dormer) in openings(db, table, old)? {
+            s.watermark(db, "host_opening")?;
+            db.execute(
+                "INSERT INTO host_opening(host_kind,host,dormer) VALUES (?1,?2,?3)",
+                params![table, new, dormer],
+            )?;
+            let n = db.last_insert_rowid();
+            values(db, s, "host_opening", o, n)?;
+        }
+    }
+    Ok(())
+}
+
+/// The second part `new` of wall `wall` cut at `t` is the same wall: values, phase, stacked type,
+/// attachments and the sweeps lying past the cut.
+pub(super) fn split_wall(db: &Connection, s: &mut Snapshots, wall: i64, new: i64, t: f64) -> Result<(), Error> {
+    super::line_ops::copy_sides(db, s, "wall", wall, new)?;
+    for table in ["wall_stack", "wall_attach", "wall_attach_level"] {
+        if has(db, table)? {
+            s.watermark(db, table)?;
+            dup_rows(db, table, "wall", wall, &[("wall", new)])?;
+        }
+    }
+    if !has(db, "wall_sweep")? {
+        return Ok(());
+    }
+    let runs: Vec<(i64, f64, f64)> = db
+        .prepare("SELECT id,s0,s1 FROM wall_sweep WHERE wall=?1 ORDER BY id")?
+        .query_map([wall], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    if runs.is_empty() {
+        return Ok(());
+    }
+    s.watermark(db, "wall_sweep")?;
+    s.save(db, "wall_sweep", "wall", wall)?;
+    for (id, s0, s1) in runs {
+        if s1 > t {
+            db.execute(
+                "INSERT INTO wall_sweep(wall,reveal,left_,s0,s1,profile) \
+                 SELECT ?2,reveal,left_,?3,?4,profile FROM wall_sweep WHERE id=?1",
+                params![id, new, (s0 - t).max(0.0), s1 - t],
+            )?;
+        }
+        if s0 < t {
+            db.execute("UPDATE wall_sweep SET s1=?2 WHERE id=?1", params![id, s1.min(t)])?;
+        } else {
+            db.execute("DELETE FROM wall_sweep WHERE id=?1", [id])?;
+        }
+    }
+    Ok(())
+}
+
+/// A part cut off was built and demolished when the whole was: no row means the first phase, and
+/// without one of its own the part would get the current one.
+fn same_phase(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -> Result<(), Error> {
+    let first = crate::phases::first(db)?;
+    s.watermark(db, "elem_phase")?;
+    let n = db.execute(
+        "INSERT OR IGNORE INTO elem_phase(kind,ref,created,demolished) \
+         SELECT kind,?3,created,demolished FROM elem_phase WHERE kind=?1 AND ref=?2",
+        params![table, old, new],
+    )?;
+    if let (0, Some(f)) = (n, first) {
+        if crate::phases::current(db)? != Some(f) {
+            db.execute(
+                "INSERT OR IGNORE INTO elem_phase(kind,ref,created,demolished) VALUES (?1,?2,?3,NULL)",
+                params![table, new, f],
+            )?;
+        }
+    }
+    Ok(())
+}
+
+/// How far off a slab's outline a wall may stand and still rest on it (a facade wall on the edge).
+const BY_EDGE: f64 = 0.3;
+
+/// Whether slab `slab` still reaches under or over wall `wall`.
+fn slab_reaches(db: &Connection, slab: i64, wall: i64) -> Result<bool, Error> {
+    let (ax, ay, bx, by): (f64, f64, f64, f64) =
+        db.query_row("SELECT ax,ay,bx,by FROM wall WHERE id=?1", [wall], |r| {
+            Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?))
+        })?;
+    let rings = super::slab_rings(db, slab)?;
+    let Some((_, ring)) = rings.iter().find(|r| r.0 == 0) else { return Ok(false) };
+    let near = |p: P| {
+        let next = ring.iter().cycle().skip(1);
+        ring.iter().zip(next).any(|(a, b)| {
+            let (d, w) = ((b.0 - a.0, b.1 - a.1), (p.0 - a.0, p.1 - a.1));
+            let t = ((w.0 * d.0 + w.1 * d.1) / (d.0 * d.0 + d.1 * d.1).max(1e-12)).clamp(0.0, 1.0);
+            (w.0 - d.0 * t).hypot(w.1 - d.1 * t) <= BY_EDGE
+        })
+    };
+    Ok([0.1, 0.5, 0.9].iter().any(|k| {
+        let p = (ax + (bx - ax) * k, ay + (by - ay) * k);
+        inside(ring, p) || near(p)
+    }))
+}
+
+/// Notes a copy that came without an attachment of its original, for [`Model::take_let_go`].
+fn let_go(db: &Connection, wall: i64) -> Result<(), Error> {
+    db.execute_batch("CREATE TEMP TABLE IF NOT EXISTS ddc_let_go(wall INTEGER PRIMARY KEY)")?;
+    db.execute("INSERT OR IGNORE INTO temp.ddc_let_go(wall) VALUES (?1)", [wall])?;
+    Ok(())
+}
+
+/// A copied wall hangs on the copy of its roof or slab; copied alone it stays on the original
+/// where that still reaches it, and elsewhere keeps the height it was seen with. A copied roof
+/// joins the copy of the roof it joined.
+pub(super) fn relink(db: &Connection, copies: &[(&str, i64, i64)]) -> Result<(), Error> {
+    let twin = |table: &str, old: i64| copies.iter().find(|c| c.0 == table && c.1 == old).map(|c| c.2);
+    for &(table, old, new) in copies {
+        if table == "wall" {
+            relink_slabs(db, old, new, &twin)?;
+            relink_roof(db, new, &twin)?;
+        }
+        if table == "roof" && has(db, "roof_ext")? {
+            let target: Option<i64> = db
+                .query_row("SELECT join_roof FROM roof_ext WHERE roof=?1", [new], |r| r.get(0))
+                .optional()?
+                .flatten();
+            if let Some(n) = target.and_then(|t| twin("roof", t)) {
+                db.execute("UPDATE roof_ext SET join_roof=?2 WHERE roof=?1", [new, n])?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn relink_slabs(db: &Connection, old: i64, new: i64, twin: &dyn Fn(&str, i64) -> Option<i64>) -> Result<(), Error> {
+    if !has(db, "wall_attach")? {
+        return Ok(());
+    }
+    let held: Vec<(String, i64)> = db
+        .prepare_cached("SELECT side,slab FROM wall_attach WHERE wall=?1")?
+        .query_map([new], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (side, slab) in held {
+        if let Some(n) = twin("slab", slab) {
+            db.execute("UPDATE wall_attach SET slab=?3 WHERE wall=?1 AND side=?2", params![new, side, n])?;
+        } else if !slab_reaches(db, slab, new)? {
+            if side == "base" {
+                keep_bottom(db, new, crate::cuts::flat_base(db, old)?.unwrap_or(0.0))?;
+            }
+            db.execute("DELETE FROM wall_attach WHERE wall=?1 AND side=?2", params![new, side])?;
+            let_go(db, new)?;
+        }
+    }
+    Ok(())
+}
+
+fn relink_roof(db: &Connection, new: i64, twin: &dyn Fn(&str, i64) -> Option<i64>) -> Result<(), Error> {
+    let (roof, auto): (Option<i64>, i64) = db.query_row(
+        "SELECT top_roof, COALESCE(top_auto,0) FROM wall WHERE id=?1",
+        [new],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    // a top the roof rule sets is set again by the rule
+    let Some(roof) = roof.filter(|_| auto != 1) else { return Ok(()) };
+    let target = twin("roof", roof).unwrap_or(roof);
+    match crate::roofs::top_under(db, new, target) {
+        Ok(top) => {
+            db.execute(
+                "UPDATE wall SET top_roof=?2, top_profile=?3, top_core=NULL WHERE id=?1",
+                params![new, target, crate::walls::top_profile_text(&top)],
+            )?;
+        }
+        Err(Error::Invalid(_)) => {
+            db.execute("UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1", [new])?;
+            let_go(db, new)?;
+        }
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
+/// The bottom of an attached wall is not stored in its row: a wall let go of its floor takes the
+/// level offset `dz` into its base, and its top, measured from there, stays where it was.
+fn keep_bottom(db: &Connection, wall: i64, dz: f64) -> Result<(), Error> {
+    let top: Option<String> = db.query_row("SELECT top_profile FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+    let top = top.as_deref().and_then(crate::walls::parse_top_profile).map(|p| {
+        crate::walls::top_profile_text(&p.iter().map(|q| (q.0, q.1 - dz)).collect::<Vec<_>>())
+    });
+    db.execute(
+        "UPDATE wall SET base_offset=base_offset+?2, height=height-?2, top_profile=?3 WHERE id=?1",
+        params![wall, dz, top],
+    )?;
+    Ok(())
+}
+
+/// Copies raised to another height hold on only to what was raised with them.
+pub(super) fn detach_raised(db: &Connection, made: &[Target], rise: f64) -> Result<(), Error> {
+    let slabs: Vec<i64> = made.iter().filter_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).collect();
+    let roofs: Vec<i64> = made.iter().filter_map(|t| if let Target::Roof(i) = t { Some(*i) } else { None }).collect();
+    for t in made {
+        let Target::Wall(w) = t else { continue };
+        let mut lost = 0;
+        if has(db, "wall_attach_level")? {
+            lost += db.execute("DELETE FROM wall_attach_level WHERE wall=?1", [w])?;
+        }
+        if has(db, "wall_attach")? {
+            let held: Vec<(String, i64)> = db
+                .prepare_cached("SELECT side,slab FROM wall_attach WHERE wall=?1")?
+                .query_map([w], |r| Ok((r.get(0)?, r.get(1)?)))?
+                .collect::<Result<_, _>>()?;
+            for (side, slab) in held.into_iter().filter(|x| !slabs.contains(&x.1)) {
+                // the floor stayed below: its offset from the raised base, less the rise
+                if side == "base" {
+                    if let Some(dz) = crate::cuts::flat_base(db, *w)? {
+                        keep_bottom(db, *w, dz + rise)?;
+                    }
+                }
+                lost += db.execute("DELETE FROM wall_attach WHERE wall=?1 AND slab=?2", [*w, slab])?;
+            }
+        }
+        let roof: Option<i64> = db.query_row("SELECT top_roof FROM wall WHERE id=?1", [w], |r| r.get(0))?;
+        if roof.is_some_and(|r| !roofs.contains(&r)) {
+            lost += db.execute("UPDATE wall SET top_roof=NULL, top_core=NULL, top_auto=0 WHERE id=?1", [w])?;
+        }
+        if lost > 0 {
+            let_go(db, *w)?;
+        }
+    }
+    Ok(())
+}
+
+/// The walls [`let_go`] noted in the operation just written; the notes go with it.
+pub(super) fn drain(db: &Connection) -> usize {
+    let count = "SELECT count(*) FROM temp.ddc_let_go";
+    let n = db.query_row(count, [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+    if n > 0 {
+        let _ = db.execute("DELETE FROM temp.ddc_let_go", []);
+    }
+    n as usize
+}
+
+impl crate::Model {
+    /// How many copied walls came without an attachment of their original since the last call.
+    pub fn take_let_go(&mut self) -> usize {
+        std::mem::take(&mut self.let_go)
+    }
+}
+
+/// A mirrored wall runs the other way: what is measured from its start is measured from the other end.
+fn flip(db: &Connection, wall: i64) -> Result<(), Error> {
+    if has(db, "wall_join")? {
+        db.execute("UPDATE wall_join SET end_=-1-end_ WHERE wall=?1", [wall])?;
+        db.execute("UPDATE wall_join SET end_=end_+2 WHERE wall=?1", [wall])?;
+    }
+    if has(db, "wall_sweep")? {
+        let (ax, ay, bx, by, bulge): (f64, f64, f64, f64, f64) = db.query_row(
+            "SELECT ax,ay,bx,by,bulge FROM wall WHERE id=?1",
+            [wall],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
+        // arc length of a bulge = tan(sweep / 4) over the chord
+        let chord = (bx - ax).hypot(by - ay);
+        let half = 2.0 * bulge.abs().atan();
+        let len = if bulge == 0.0 { chord } else { chord * half / half.sin() };
+        db.execute(
+            "UPDATE wall_sweep SET s0=max(?2-s1,0.0), s1=?2-s0 WHERE wall=?1 AND s0<?2",
+            params![wall, len],
+        )?;
+    }
+    Ok(())
+}
+
+/// Snapshot of what [`turn`] rewrites.
+pub(super) fn save(db: &Connection, s: &mut Snapshots, table: &str, id: i64) -> Result<(), Error> {
+    if table == "wall" {
+        for t in ["wall_sweep", "wall_join"] {
+            if has(db, t)? {
+                s.save(db, t, "wall", id)?;
+            }
+        }
+    }
+    if !DRAWN.contains(&table) {
+        return Ok(());
+    }
+    if has(db, "sketch")? {
+        s.save(db, "sketch", "host", id)?;
+        for (o, _) in openings(db, table, id)? {
+            s.save(db, "sketch", "host", o)?;
+        }
+    }
+    if table == "slab" && has(db, "slab_shape")? {
+        s.save(db, "slab_shape", "slab", id)?;
+    }
+    Ok(())
+}
+
+fn point(xf: &Xf, p: V2) -> V2 {
+    let q = xf.p((p.x, p.y));
+    v2(q.0, q.1)
+}
+
+/// Angle of the image of the direction at angle `a`.
+fn angle(xf: &Xf, a: f64) -> f64 {
+    let d = xf.dir((a.cos(), a.sin()));
+    d.1.atan2(d.0)
+}
+
+fn curve(xf: &Xf, c: &SketchCurve) -> SketchCurve {
+    let way = if xf.mirrored() { -1.0 } else { 1.0 };
+    match c {
+        SketchCurve::Line { a, b } => SketchCurve::Line { a: point(xf, *a), b: point(xf, *b) },
+        SketchCurve::Arc { c, r, a0, sweep } => SketchCurve::Arc {
+            c: point(xf, *c),
+            r: r * xf.k,
+            a0: angle(xf, *a0),
+            sweep: sweep * way,
+        },
+        SketchCurve::Ellipse { c, rx, ry, rot, t0, sweep } => SketchCurve::Ellipse {
+            c: point(xf, *c),
+            rx: rx * xf.k,
+            ry: ry * xf.k,
+            rot: angle(xf, *rot),
+            t0: t0 * way,
+            sweep: sweep * way,
+        },
+        SketchCurve::Spline { ctrl } => SketchCurve::Spline { ctrl: ctrl.iter().map(|p| point(xf, *p)).collect() },
+    }
+}
+
+fn turn_sketch(db: &Connection, xf: &Xf, kind: &str, id: i64) -> Result<(), Error> {
+    let old: Option<String> = db
+        .query_row("SELECT data FROM sketch WHERE host_kind=?1 AND host=?2", params![kind, id], |r| r.get(0))
+        .optional()?;
+    let Some(old) = old else { return Ok(()) };
+    let mut sk = crate::sketch::parse_sketch(&old)?;
+    for c in &mut sk.curves {
+        *c = curve(xf, c);
+    }
+    let new = crate::sketch::sketch_text(&sk);
+    if new != old {
+        db.execute("UPDATE sketch SET data=?3 WHERE host_kind=?1 AND host=?2", params![kind, id, new])?;
+    }
+    Ok(())
+}
+
+/// Shape rows: points and lines move; a mirror reverses the rings, so their vertex numbers turn too.
+fn turn_shape(db: &Connection, xf: &Xf, slab: i64) -> Result<(), Error> {
+    let old: Option<String> =
+        db.query_row("SELECT data FROM slab_shape WHERE slab=?1", [slab], |r| r.get(0)).optional()?;
+    let Some(old) = old else { return Ok(()) };
+    let mut out = vec![];
+    for line in old.lines() {
+        let mut it = line.split_whitespace();
+        let k = it.next().unwrap_or("");
+        let v: Vec<f64> = it.filter_map(|x| x.parse().ok()).collect();
+        let at = |x: f64, y: f64| -> P { xf.p((x, y)) };
+        out.push(match (k, v.as_slice()) {
+            ("R", [ring, i, dz]) if xf.mirrored() => {
+                let sql = "SELECT count(*) FROM slab_vertex WHERE slab=?1 AND ring=?2";
+                let n: i64 = db.query_row(sql, params![slab, *ring as i64], |r| r.get(0))?;
+                format!("R {ring} {} {dz}", (n - 1 - *i as i64).max(0))
+            }
+            ("P", [x, y, z]) => {
+                let p = at(*x, *y);
+                format!("P {} {} {z}", p.0, p.1)
+            }
+            ("S", [ax, ay, bx, by, za, zb]) => {
+                let (a, b) = (at(*ax, *ay), at(*bx, *by));
+                format!("S {} {} {} {} {za} {zb}", a.0, a.1, b.0, b.1)
+            }
+            _ => line.to_string(),
+        });
+    }
+    let new = out.join("\n");
+    if new != old {
+        db.execute("UPDATE slab_shape SET data=?2 WHERE slab=?1", params![slab, new])?;
+    }
+    Ok(())
+}
+
+/// The sketch, cut openings and shape of a host that has just been moved, turned or mirrored.
+pub(super) fn turn(db: &Connection, xf: &Xf, table: &str, id: i64) -> Result<(), Error> {
+    if table == "wall" && xf.mirrored() {
+        flip(db, id)?;
+    }
+    if !DRAWN.contains(&table) {
+        return Ok(());
+    }
+    if has(db, "sketch")? {
+        turn_sketch(db, xf, table, id)?;
+        for (o, _) in openings(db, table, id)? {
+            turn_sketch(db, xf, "host_opening", o)?;
+        }
+    }
+    if table == "slab" && has(db, "slab_shape")? {
+        turn_shape(db, xf, id)?;
+    }
+    Ok(())
+}
+
+/// Even-odd test of a point against one ring.
+fn inside(ring: &[P], p: P) -> bool {
+    let next = ring.iter().cycle().skip(1);
+    let crossed = ring.iter().zip(next).filter(|(a, b)| {
+        (a.1 > p.1) != (b.1 > p.1) && p.0 < a.0 + (p.1 - a.1) / (b.1 - a.1) * (b.0 - a.0)
+    });
+    crossed.count() % 2 == 1
+}
+
+/// After slab `new` was cut off `slab` with copies of everything: each opening stays with the part
+/// its middle lies on, and neither part keeps the sketch of the whole outline.
+pub(super) fn split(db: &Connection, s: &mut Snapshots, slab: i64, new: i64, left: &[P]) -> Result<(), Error> {
+    if has(db, "host_opening")? {
+        let had = crate::cuts::openings_of(db, "slab", slab)?;
+        for (old, copy) in had.iter().zip(crate::cuts::openings_of(db, "slab", new)?) {
+            let n = old.ring.len().max(1) as f64;
+            let mid = old.ring.iter().fold((0.0, 0.0), |a, p| (a.0 + p.0 / n, a.1 + p.1 / n));
+            let gone = if inside(left, mid) { old.id } else { copy.id };
+            if gone == old.id {
+                s.save(db, "host_opening", "id", gone)?;
+                s.save(db, "sketch", "host", gone)?;
+            }
+            db.execute("DELETE FROM sketch WHERE host_kind='host_opening' AND host=?1", [gone])?;
+            db.execute("DELETE FROM host_opening WHERE id=?1", [gone])?;
+        }
+    }
+    same_phase(db, s, "slab", slab, new)?;
+    if has(db, "sketch")? {
+        s.save(db, "sketch", "host", slab)?;
+        db.execute("DELETE FROM sketch WHERE host_kind='slab' AND host IN (?1,?2)", [slab, new])?;
+    }
+    Ok(())
+}

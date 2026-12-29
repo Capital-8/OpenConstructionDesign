@@ -248,7 +248,46 @@ fn row_at(c: Pos2, control: f32) -> egui::Rect {
 /// All the cube takes of the canvas: the ring, the step arrows on its rim, the row of buttons.
 pub(crate) fn taken(rect: egui::Rect, control: f32) -> egui::Rect {
     let ring = zone(rect).expand(ARROW_R - RING_OUT + ARROW_HIT / 2.0);
-    ring.union(row_at(center(rect), control).expand(ddc_ui::theme::space::XXS))
+    ring.union(plate_at(rect, control).expand(ddc_ui::theme::space::XXS))
+}
+
+/// A view this small (one of several panes) has the row of buttons folded into one.
+pub(crate) fn folded(rect: egui::Rect) -> bool {
+    rect.width() < 640.0 || rect.height() < 360.0
+}
+
+/// The plate under the buttons beside the cube: the whole row, in a small view the one button.
+fn plate_at(rect: egui::Rect, control: f32) -> egui::Rect {
+    if folded(rect) { home_at(center(rect), control) } else { row_at(center(rect), control) }
+}
+
+/// What the `k`-th button of the cluster does, from the row and from the folded menu alike.
+fn cluster_run(v: &mut Viewport, k: usize, scene: &Scene, aspect: f32, rect: egui::Rect) {
+    match k {
+        0 => v.nav.toggle_orbit_centre(),
+        1 => {
+            v.nav.auto_orbit = !v.nav.auto_orbit;
+            v.nav.walk = None;
+        }
+        2 => {
+            v.nav.walk = None;
+            let b = Nav::frame_target(None, scene.focus, scene.bounds, v.clip());
+            v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
+        }
+        _ => {
+            let b = super::boxdrag::selected_bounds(v, scene).or(scene.focus).or(scene.bounds);
+            v.change_cut(|v| v.toggle_section_box(b));
+        }
+    }
+}
+
+fn cluster_on(v: &Viewport, k: usize) -> bool {
+    match k {
+        0 => v.nav.orbits_centre(),
+        1 => v.nav.auto_orbit,
+        3 => v.section_box.is_some(),
+        _ => false,
+    }
 }
 
 /// Tooltip key of a step arrow.
@@ -543,21 +582,51 @@ pub fn show(
         );
     }
 
-    // home icon
+    // home icon, or in a small view the one button that opens the row as a menu
+    let small = folded(rect);
     let home = home_at(c, th.d().control);
     // the row of view buttons stands on a plate of its own, not as loose glyphs on the model
-    let row = row_at(c, th.d().control);
+    let row = plate_at(rect, th.d().control);
     let edge = egui::Stroke::new(ddc_ui::sem::stroke::HAIRLINE, th.c("border.overlay"));
     ui.painter().rect(row.expand(ddc_ui::theme::space::XXS), th.radius("md"), th.c("bg.canvas_chip"), edge, egui::StrokeKind::Inside);
-    let home_tip = v.nav.t("v3d.home.tip").to_owned();
+    let home_tip = v.nav.t(if small { "sb.more.title" } else { "v3d.home.tip" }).to_owned();
     let home_resp = ui
         .scope_builder(egui::UiBuilder::new().max_rect(home), |ui| {
-            ddc_ui::widgets::glyph_button(ui, "home-3d", true, &home_tip)
+            ddc_ui::widgets::glyph_button(ui, if small { "chevron-down" } else { "home-3d" }, true, &home_tip)
         })
         .inner;
     let set_home = v.nav.t("v3d.home.set").to_owned();
     let reset_home = v.nav.t("v3d.home.reset").to_owned();
     let mut home_cmd = None;
+    let (mut go_home, mut picked) = (home_resp.clicked() && !small, None);
+    if small {
+        egui::Popup::menu(&home_resp).id(home_resp.id.with("views")).show(|ui| {
+            for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
+                let on = cluster_on(v, k);
+                let off = cluster_off(k, scene.bounds.is_some(), on);
+                let tip = cluster_tip(v.nav.t(key), k);
+                let (name, keys) = ddc_ui::widgets::split_tip(&tip);
+                let icon = if on { "check" } else { icon };
+                let tone = ddc_ui::widgets::MenuTone::Normal;
+                let r = ddc_ui::widgets::menu_item_icon(ui, &th, Some(icon), name, keys, tone, off.is_none());
+                let r = match off {
+                    Some(why) => r.why_hover(format!("{name}: {}", v.nav.t(why))),
+                    None => r,
+                };
+                if r.clicked() {
+                    picked = Some(k);
+                    ui.close();
+                }
+            }
+            ddc_ui::widgets::menu_divider(ui, &th);
+            let tone = ddc_ui::widgets::MenuTone::Normal;
+            let name = v.nav.t("orient_cube.cube.home");
+            if ddc_ui::widgets::menu_item_icon(ui, &th, Some("home-3d"), name, "", tone, true).clicked() {
+                go_home = true;
+                ui.close();
+            }
+        });
+    }
     home_resp.context_menu(|ui| {
         let row = |ui: &mut egui::Ui, label: &str| {
             ddc_ui::widgets::menu_item(ui, &th, label, "", ddc_ui::widgets::MenuTone::Normal, true)
@@ -578,19 +647,14 @@ pub fn show(
         None => {}
     }
     let extents = Nav::extents(scene.focus.or(scene.bounds), v.clip());
-    if home_resp.clicked() {
+    if go_home {
         v.nav.go_home(&mut v.camera, extents, aspect);
     }
     // orbit around the model centre, the automatic orbit for presentations, zoom to fit and the
     // section box: the ribbon's commands, here where the 3D work happens
     let mut orbit_hot = false;
-    for (k, (icon, key)) in CLUSTER.into_iter().enumerate() {
-        let on = match k {
-            0 => v.nav.orbits_centre(),
-            1 => v.nav.auto_orbit,
-            3 => v.section_box.is_some(),
-            _ => false,
-        };
+    for (k, (icon, key)) in CLUSTER.into_iter().enumerate().take(if small { 0 } else { CLUSTER.len() }) {
+        let on = cluster_on(v, k);
         let r = egui::Rect::from_center_size(
             home.center() - egui::Vec2::new((th.d().control + 6.0) * (k as f32 + 1.0), 0.0),
             home.size(),
@@ -612,23 +676,11 @@ pub fn show(
         };
         orbit_hot |= resp.hovered();
         if resp.clicked() {
-            match k {
-                0 => v.nav.toggle_orbit_centre(),
-                1 => {
-                    v.nav.auto_orbit = !v.nav.auto_orbit;
-                    v.nav.walk = None;
-                }
-                2 => {
-                    v.nav.walk = None;
-                    let b = Nav::frame_target(None, scene.focus, scene.bounds, v.clip());
-                    v.nav.fit_animated_in(&mut v.camera, b, aspect, rect);
-                }
-                _ => {
-                    let b = super::boxdrag::selected_bounds(v, scene).or(scene.focus).or(scene.bounds);
-                    v.change_cut(|v| v.toggle_section_box(b));
-                }
-            }
+            picked = Some(k);
         }
+    }
+    if let Some(k) = picked {
+        cluster_run(v, k, scene, aspect, rect);
     }
 
     // step arrows: shown while the pointer is near the cube, never during a drag
@@ -657,9 +709,16 @@ pub fn show(
         }
     }
     if let Some(s) = step {
-        v.nav.walk = None;
-        let to = step_target(v.camera.pose(), s);
-        v.nav.go(&v.camera, to);
+        if v.nav.walk.take().is_some() {
+            v.aim(scene);
+        }
+        let (from, to) = (v.camera.pose(), step_target(v.camera.pose(), s));
+        if crate::nav_scheme::is_pro() {
+            let p = v.orbit_pivot(scene).unwrap_or(v.camera.target);
+            v.nav.anim = Some(nav::Transition::turn(from, to, p, nav::TRANSITION_S));
+        } else {
+            v.nav.go(&v.camera, to);
+        }
     }
 
     // drag: the cube orbits like the mouse in the view, the ring turns around Z only
@@ -667,13 +726,13 @@ pub fn show(
     v.nav.cube_turns = pro && resp.dragged();
     if resp.dragged() {
         let d = resp.drag_delta();
+        if pro && grab.is_some() && v.nav.pivot.is_none() {
+            v.nav.pivot = v.orbit_pivot(scene).or(Some(v.camera.target));
+        }
         match grab {
             Some(Grab::Cube) => {
                 v.nav.anim = None;
                 if pro {
-                    if v.nav.pivot.is_none() {
-                        v.nav.pivot = v.orbit_pivot(scene).or(Some(v.camera.target));
-                    }
                     let k = crate::nav_scheme::pro::ORBIT_RAD_PER_PX / ddc_render::ORBIT_RAD_PER_PX;
                     let p = v.nav.pivot.unwrap_or(v.camera.target);
                     v.camera.orbit_about(p, d.x * k, d.y * k);
@@ -684,7 +743,9 @@ pub fn show(
             Some(Grab::Ring) => {
                 if let Some(to) = resp.interact_pointer_pos() {
                     v.nav.anim = None;
-                    v.camera.yaw += ring_yaw_delta(c, to - d, to, v.camera.pitch < 0.0);
+                    let p = v.nav.pivot.unwrap_or(v.camera.target);
+                    let turn = ring_yaw_delta(c, to - d, to, v.camera.pitch < 0.0);
+                    super::turn_z(&mut v.camera, p, turn);
                 }
             }
             None => {}
@@ -723,8 +784,8 @@ pub fn show(
         }
     });
     match menu {
-        Some(MenuAct::Persp) => super::overlay::set_ortho(v, false),
-        Some(MenuAct::Ortho) => super::overlay::set_ortho(v, true),
+        Some(MenuAct::Persp) => super::overlay::set_ortho(v, scene, false),
+        Some(MenuAct::Ortho) => super::overlay::set_ortho(v, scene, true),
         Some(MenuAct::Home) => v.nav.go_home(&mut v.camera, extents, aspect),
         Some(MenuAct::Fit) => {
             v.nav.walk = None;
@@ -785,6 +846,87 @@ mod tests {
             let t = ddc_ui::Catalog::new(lang).t_in(lang, key);
             assert!(!t.is_empty() && t != key, "{lang:?}: {key} has no text");
         }
+    }
+
+    /// One frame of the cube over a small body in `rect`; the texts drawn, with their places.
+    fn frame(ctx: &egui::Context, v: &mut Viewport, rect: egui::Rect, events: Vec<egui::Event>) -> Vec<(String, egui::Rect)> {
+        fn walk(s: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+            match s {
+                egui::Shape::Text(t) => out.push((t.galley.text().to_owned(), t.galley.rect.translate(t.pos.to_vec2()))),
+                egui::Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let body = ddc_render::SceneMesh {
+            element: 1,
+            tag: 0,
+            positions: vec![[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [0.0, 4.0, 3.0]],
+            triangles: vec![[0, 1, 2]],
+        };
+        let scene = Scene::new(vec![body]);
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1600.0, 1000.0))),
+            events,
+            ..Default::default()
+        };
+        let out = ctx.run(input, |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                show(v, ui, rect, &scene, 1.6);
+            });
+        });
+        let mut texts = vec![];
+        out.shapes.iter().for_each(|s| walk(&s.shape, &mut texts));
+        texts
+    }
+
+    fn press(at: Pos2, pressed: bool) -> egui::Event {
+        egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
+    /// One of four panes: the row under the cube lay on the model. One button stays, and its menu
+    /// has every command, by pointer and by keyboard; a full view keeps the row.
+    #[test]
+    fn a_small_pane_folds_the_row_into_one_button() {
+        let pane = egui::Rect::from_min_size(Pos2::new(500.0, 520.0), egui::vec2(490.0, 260.0));
+        let full = egui::Rect::from_min_size(Pos2::new(40.0, 200.0), egui::vec2(1000.0, 620.0));
+        assert!(taken(pane, 28.0).left() > zone(pane).left() - 16.0, "{:?} reaches over the model", taken(pane, 28.0));
+        assert!(taken(full, 28.0).left() < zone(full).left() - 60.0, "the full view keeps its row");
+
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut v = Viewport::new();
+        let button = home_at(center(pane), ddc_ui::theme::of(&ctx).d().control).center();
+        let settle = |v: &mut Viewport| {
+            frame(&ctx, v, pane, vec![]);
+            frame(&ctx, v, pane, vec![])
+        };
+        settle(&mut v);
+        frame(&ctx, &mut v, pane, vec![egui::Event::PointerMoved(button)]);
+        frame(&ctx, &mut v, pane, vec![press(button, true)]);
+        frame(&ctx, &mut v, pane, vec![press(button, false)]);
+        let texts = settle(&mut v);
+        for (_, key) in CLUSTER {
+            let name = v.nav.t(key);
+            assert!(texts.iter().any(|t| t.0 == name), "{name} is not in the menu: {texts:?}");
+        }
+        assert!(!v.nav.auto_orbit);
+        let row = texts.iter().find(|t| t.0 == v.nav.t(CLUSTER[1].1)).unwrap().1.center();
+        frame(&ctx, &mut v, pane, vec![egui::Event::PointerMoved(row)]);
+        frame(&ctx, &mut v, pane, vec![press(row, true)]);
+        frame(&ctx, &mut v, pane, vec![press(row, false)]);
+        assert!(v.nav.auto_orbit, "the menu row acts");
+        settle(&mut v);
+        assert!(!egui::Popup::is_any_open(&ctx), "the menu closes after a choice");
+
+        let key = |key, pressed| egui::Event::Key { key, physical_key: None, pressed, repeat: false, modifiers: egui::Modifiers::NONE };
+        let opened = (0..4).any(|_| {
+            for k in [egui::Key::Tab, egui::Key::Enter] {
+                frame(&ctx, &mut v, pane, vec![key(k, true)]);
+                frame(&ctx, &mut v, pane, vec![key(k, false)]);
+            }
+            egui::Popup::is_any_open(&ctx)
+        });
+        assert!(opened, "the keyboard does not reach the button");
     }
 
     #[test]

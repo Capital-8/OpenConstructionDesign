@@ -25,6 +25,8 @@ pub(crate) struct AnnMemo {
     key: (u64, u64),
     tags: HashMap<i64, Arc<Vec<Tag>>>,
     dims: HashMap<i64, Arc<Vec<Annot>>>,
+    /// Whether the plan holds notes or detail lines.
+    notes: HashMap<i64, bool>,
     /// Reads of the model so far.
     #[cfg(test)]
     pub(crate) reads: usize,
@@ -36,6 +38,7 @@ impl AnnMemo {
             self.key = key;
             self.tags.clear();
             self.dims.clear();
+            self.notes.clear();
         }
         self
     }
@@ -51,19 +54,22 @@ pub struct RoomItem {
 }
 
 pub(super) fn load_rooms(m: &Model, level: i64) -> Vec<RoomItem> {
-    let rows: Vec<(i64, String, String)> = m
+    // one statement for the whole level; a room without quantities or with unreadable rings is skipped
+    let rows: Vec<(i64, String, String, String)> = m
         .sql()
-        .prepare("SELECT id, name, number FROM room WHERE level=?1 ORDER BY id")
+        .prepare(
+            "SELECT r.id, r.name, r.number, q.rings FROM room r JOIN room_qty q ON q.room=r.id \
+             WHERE r.level=?1 ORDER BY r.id",
+        )
         .and_then(|mut st| {
-            st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
                 .collect()
         })
         .unwrap_or_default();
     rows.into_iter()
-        .filter_map(|(id, name, number)| {
-            let q = m.room_quantities(id).ok().flatten()?;
-            let rings = q
-                .rings
+        .filter_map(|(id, name, number, rings)| {
+            let rings: Vec<Vec<(f64, f64)>> = serde_json::from_str(&rings).ok()?;
+            let rings = rings
                 .iter()
                 .map(|r| r.iter().map(|&(x, y)| v2(x, y)).collect())
                 .collect();
@@ -142,6 +148,15 @@ fn numbered(name: &str) -> Option<(&str, &str, &str)> {
         None => false,
     };
     (head > 0 && own).then_some(("", n, rest))
+}
+
+/// The levels a storey height of level `id` moves, lowest first: all that stand above it now,
+/// also when its new elevation passes some of them.
+pub fn moved_by_storey(ls: &[(i64, String, f64)], id: i64) -> Vec<(i64, String, f64)> {
+    let Some(at) = ls.iter().find(|l| l.0 == id).map(|l| l.2) else { return vec![] };
+    let mut above: Vec<_> = ls.iter().filter(|l| l.0 != id && l.2 > at + 0.001).cloned().collect();
+    above.sort_by(|a, b| a.2.total_cmp(&b.2));
+    above
 }
 
 /// Name of a new level at elevation `z` among `ls`: continues the numbering of the nearest level
@@ -283,6 +298,14 @@ impl Editor {
         let v = Arc::new(self.model.dims(level)?);
         memo.dims.insert(level, v.clone());
         Ok(v)
+    }
+
+    /// The plan of `level` holds notes or detail lines; read once per cache key.
+    pub fn notes_on(&self, level: i64) -> bool {
+        let key = self.cache_key();
+        let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+        let read = || self.model.annos(ddc_model::AnnoView::Plan(level)).is_ok_and(|v| !v.is_empty());
+        *memo.at(key).notes.entry(level).or_insert_with(read)
     }
 
     pub fn level_name(&self) -> String {
@@ -446,11 +469,8 @@ impl Editor {
         if name.is_empty() || !elevation.is_finite() || !height.is_finite() {
             return Err(crate::tr("level.need_name", &[]));
         }
-        let all = self.levels();
-        // levels below the old elevation stay, also when this one is lowered past them
-        let floor = all.iter().find(|l| l.0 == id).map_or(elevation, |l| l.2.max(elevation)) + 0.001;
-        let mut above: Vec<(i64, String, f64)> = all.into_iter().filter(|l| l.0 != id && l.2 > floor).collect();
-        let Some(next) = above.iter().map(|l| l.2).reduce(f64::min) else {
+        let mut above = moved_by_storey(&self.levels(), id);
+        let Some(next) = above.first().map(|l| l.2) else {
             return self.try_edit_level(id, &name, elevation);
         };
         let rise = elevation + height - next;
@@ -696,7 +716,7 @@ impl Editor {
             .0;
         let on_wall = self.walls.iter().any(|w| {
             let half = self.type_by_id(w.wall_type).map_or(0.05, |t| t.thickness() / 2.0);
-            (crate::snap::closest_on_segment(p, w.a, w.b).0 - p).len() <= half
+            (w.nearest(p) - p).len() <= half
         });
         (!on_wall).then_some(id)
     }

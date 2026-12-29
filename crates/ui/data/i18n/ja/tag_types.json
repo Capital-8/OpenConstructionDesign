@@ -7,6 +7,8 @@
  "tagt.usual": "通常のタグ文字",
  "tagt.default": "このカテゴリの新しいタグにこのタイプを使う",
  "tagt.used": "このタイプのタグ: {n}。変更はすべてに反映されます。",
+ "tagt.delete_ask": "「{name}」を削除しますか？このタイプのタグ: {n}。組み込みの文字の表示に戻ります。",
+ "tagt.builtin_hint": "組み込みの文字は変更できません。独自の文字には新しいタイプを作成してください。",
  "tagt.line": "{n} 行目",
  "tagt.add_part": "パラメータを追加",
  "tagt.prefix": "接頭辞",
@@ -19,5 +21,7 @@
  "tagt.save_first": "先にタイプを保存してください",
  "tagt.empty": "パラメータを 1 つ以上追加してください",
  "tagt.given": "変更されたタグ: {n}",
- "tagt.failed": "タグのタイプ: {e}"
+ "tagt.failed": "タグのタイプ: {e}",
+ "cmd.ann.tag_types": "タグのタイプ…",
+ "cmd.ann.tag_types.desc": "タグに表示するパラメータと行数を設定します。"
 }

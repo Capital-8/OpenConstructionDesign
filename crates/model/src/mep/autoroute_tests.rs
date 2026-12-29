@@ -1005,6 +1005,39 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
     assert!(m.mep_network(None).unwrap().open_ends.is_empty());
 }
 
+/// A storey planned in two steps: the connection of the board carries the cables of both.
+#[test]
+fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
+    for told in [false, true] {
+        let (mut m, l, panel, sockets) = office();
+        let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+        // a circuit each
+        for (c, port) in &devs {
+            m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
+        }
+        let (first, second) = devs.split_at(2);
+        let part = |later: &[(i64, String)]| LayoutPart {
+            layer: 2.7,
+            ceiling: 3.0,
+            soffit: 3.0,
+            riser: (0.0, 1_000.0, 2),
+            lowest: true,
+            later: later.to_vec(),
+            ..LayoutPart::default()
+        };
+        let at = (8.0, 1.0);
+        let steps = [(first, if told { second } else { &[] }, true), (second, &[][..], false)];
+        for (d, later, hang) in steps {
+            let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part(later)), Some(("Power", at, hang))).unwrap();
+            assert!(plan.metrics.failed.is_empty(), "told {told}: {:?}", plan.metrics.failed);
+            m.mep_build(&plan.build).unwrap();
+        }
+        let fill = m.mep_cable_fill().unwrap().runs;
+        let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
+        assert_eq!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, told, "told {told}: {worst:?}");
+    }
+}
+
 /// A board whose load no feeder carries is named; the runs of the rest are still counted.
 #[test]
 fn a_board_without_a_feeder_is_named() {

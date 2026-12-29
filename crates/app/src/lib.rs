@@ -56,6 +56,8 @@ mod hand_accept_tests;
 #[cfg(test)]
 mod hurried_tests;
 #[cfg(test)]
+mod panel_fields_tests;
+#[cfg(test)]
 mod qa_app_layout;
 #[cfg(test)]
 mod qa16d_tests;
@@ -132,6 +134,8 @@ pub mod erp_revisions;
 pub mod erp_progress;
 #[cfg(feature = "link")]
 pub mod erp_element;
+#[cfg(feature = "link")]
+pub mod erp_demo;
 pub mod explain_ui;
 pub mod gen_rules_ui;
 pub mod pdf_underlay;
@@ -318,6 +322,8 @@ pub mod status;
 pub mod angle_aid;
 #[cfg(test)]
 mod angle_aid_flow_tests;
+#[cfg(test)]
+mod plan_draw_tests;
 pub mod snap_align;
 pub mod snap_refine;
 pub mod draw_chip;
@@ -453,9 +459,13 @@ pub fn tr_n(key: &str, n: u64) -> String {
 
 /// As `tr_n`, in an explicit language.
 pub fn tr_n_lang(ru: bool, key: &str, n: u64) -> String {
+    lang_catalog(flag_lang(ru)).plural(key, n)
+}
+
+/// The catalog of `lang`, built once.
+pub(crate) fn lang_catalog(lang: ddc_ui::i18n::Lang) -> &'static ddc_ui::i18n::Catalog {
     use ddc_ui::i18n::{Catalog, Lang};
     static CATS: std::sync::Mutex<Vec<(Lang, &'static Catalog)>> = std::sync::Mutex::new(Vec::new());
-    let lang = flag_lang(ru);
     let mut g = CATS.lock().unwrap_or_else(|e| e.into_inner());
     let c = match g.iter().find(|(l, _)| *l == lang) {
         Some((_, c)) => *c,
@@ -465,8 +475,7 @@ pub fn tr_n_lang(ru: bool, key: &str, n: u64) -> String {
             c
         }
     };
-    drop(g);
-    c.plural(key, n)
+    c
 }
 
 fn catalog() -> &'static ddc_ui::i18n::Catalog {
@@ -599,6 +608,9 @@ pub fn tr_in(lang: ddc_ui::i18n::Lang, key: &str, args: &[(&str, &str)]) -> Stri
 
 #[cfg(test)]
 mod field_a11y_scan;
+
+#[cfg(test)]
+mod enter_scan;
 
 #[cfg(test)]
 mod lang_guard_tests {

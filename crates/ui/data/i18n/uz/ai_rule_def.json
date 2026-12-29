@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Tegish: {a} va {b} (tegish uzunligi, ustma-ust tushishsiz)",
  "ai.check.opening_no_host": "Teshikning devori yo'q",
  "ai.check.comp_no_host": "Devorga biriktirilgan komponentning devori yo'q",
- "ai.check.opening_outside": "{0} o'z devoriga sig'maydi",
+ "ai.check.opening_outside": "Teshik ({0}) devorga sig'maydi",
  "ai.check.opening_overlap": "Bitta devordagi teshiklar ustma-ust tushadi",
  "ai.check.room_unplaced": "Xona o'z qavatining devorlaridan tashqarida",
  "ai.check.room_open": "Xona devorlar bilan o'ralmagan",

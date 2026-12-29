@@ -54,7 +54,7 @@ pub struct Before {
 
 impl Before {
     /// Scene z is measured from the current level: the kept box moves with it.
-    pub(super) fn shift(&mut self, dz: f32) {
+    pub(crate) fn shift(&mut self, dz: f32) {
         let before = self.cut.as_mut().and_then(|c| c.0.as_mut());
         for b in before.into_iter().chain(self.own.as_mut()) {
             b.min.z -= dz;

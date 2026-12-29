@@ -1213,7 +1213,7 @@ impl Model {
                 ddc_geom::v2(sp.b.0, sp.b.1),
                 sp.bulge,
             )
-            .map_err(|e| Error::Invalid(format!("curtain wall {id}: {e:?}")))?;
+            .map_err(|e| Error::Invalid(format!("curtain wall {id}: {e}")))?;
             let at = |s: f64, o: f64| {
                 let p = ax.point_at(s) + ax.left_at(s) * o;
                 (p.x, p.y)

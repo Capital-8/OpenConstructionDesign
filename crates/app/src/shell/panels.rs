@@ -18,6 +18,8 @@ use crate::ui_kit::KitScroll;
 pub(crate) mod browser_sec;
 #[path = "browser.rs"]
 pub(crate) mod browser;
+#[path = "library_ai.rs"]
+pub(crate) mod library_ai;
 #[path = "library_card.rs"]
 pub(crate) mod library_card;
 #[path = "library_win.rs"]
@@ -60,6 +62,9 @@ pub(super) fn file_title_max(bar_w: f32) -> f32 {
     let xl = ddc_ui::theme::space::XXXL;
     (bar_w * 0.16).clamp(xl * 2.5, xl * 7.5)
 }
+
+/// Bar width from which the Feedback button carries its word.
+const FEEDBACK_WORD_MIN: f32 = 1200.0;
 
 impl EditorApp {
     pub(super) fn title_bar(&mut self, ui: &mut egui::Ui, fire: &mut Vec<String>) {
@@ -154,7 +159,9 @@ impl EditorApp {
         });
         widgets::vdivider(ui, &self.sh.theme, 24.0);
         // the Help icon takes the bar's right end; the work-mode group ends before it
-        let help_w = self.sh.theme.d().control + 4.0 + ddc_ui::theme::space::XS;
+        let word = full.width() >= FEEDBACK_WORD_MIN;
+        let feedback_w = super::feedback_win::button_width(self, ui, word) + ddc_ui::theme::space::XS;
+        let help_w = self.sh.theme.d().control + 4.0 + ddc_ui::theme::space::XS + feedback_w;
         let mut bar = full;
         bar.max.x -= help_w;
         self.quick_access(ui, bar, fire);
@@ -230,9 +237,14 @@ impl EditorApp {
         let at = egui::UiBuilder::new()
             .max_rect(slot)
             .layout(egui::Layout::left_to_right(egui::Align::Center));
-        if ui.scope_builder(at, |ui| self.icon_cmd(ui, "app.help", false, true)).inner {
-            fire.push("app.help".into());
-        }
+        ui.scope_builder(at, |ui| {
+            if super::feedback_win::button(self, ui, word) {
+                fire.push(super::feedback_win::COMMAND.into());
+            }
+            if self.icon_cmd(ui, "app.help", false, true) {
+                fire.push("app.help".into());
+            }
+        });
     }
 
     /// The browser panel at `width` points, for the layout probe.
@@ -359,10 +371,9 @@ impl EditorApp {
                             .collect();
                         let show3d = tree_ux::matches(&q, &view3d_label);
                         // under its plan; found by search, also where the plan's own name does not match
-                        let deps: Vec<ddc_model::DependentView> = self
-                            .ed
-                            .model
-                            .dependent_views(None)
+                        let m = &self.ed.model;
+                        let deps: Vec<ddc_model::DependentView> = m
+                            .read_cached("browser.dependent_views", 0, 0, || m.dependent_views(None))
                             .unwrap_or_default()
                             .into_iter()
                             .filter(|d| tree_ux::matches(&q, &d.name))
@@ -889,7 +900,8 @@ impl EditorApp {
         crate::ui_kit::mark_hscroll_viewport(ui.ctx(), bar_out.inner_rect);
         if more {
             let ru = self.sh.cat.lang == Lang::Ru;
-            tool_opts::wall_more(ui, &self.sh.theme, &mut self.sh.icons, ru, &mut self.ed);
+            let tip = self.sh.cat.t("opt.wall_more");
+            tool_opts::wall_more(ui, &self.sh.theme, &mut self.sh.icons, ru, &tip, &mut self.ed);
         }
         if isolate {
             fire.push("mod.isolate".into());
@@ -930,7 +942,7 @@ impl EditorApp {
         let spot = self.place(Which::Props).spot;
         let float = spot == Spot::Float;
         let mut moved: Option<dock_place::Moved> = None;
-        let (ed, edit) = (&mut self.ed, &mut self.edit);
+        let ed = &mut self.ed;
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let icons = &mut self.sh.icons;
         let mut export = false;
@@ -1025,7 +1037,7 @@ impl EditorApp {
         }
         // a tool that takes a family: its pictures lead the panel, the view's rows wait
         let picking = self.family_picker(ui, true);
-        let (ed, edit) = (&mut self.ed, &mut self.edit);
+        let ed = &mut self.ed;
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         if crate::dim_style_ui::props(ui, ed, &sel_dims) {
             ui_kit::hint_footer(ui);
@@ -1073,10 +1085,7 @@ impl EditorApp {
             })
             .cloned();
         if let Some(o) = sel_op {
-            let mut cur = match edit {
-                Some((id, v)) if *id == o.id => *v,
-                _ => [o.width, o.height, o.sill],
-            };
+            let mut cur = [o.width, o.height, o.sill];
             let mut commit = false;
             let (icon, kind) = match o.kind {
                 Kind::Door => ("door", c.t("props.door")),
@@ -1111,7 +1120,7 @@ impl EditorApp {
                 self.family_picker(ui, false);
                 crate::fam_swap_ui::row(ui, &mut self.ed, "opening", o.id);
             }
-            let (ed, edit) = (&mut self.ed, &mut self.edit);
+            let ed = &mut self.ed;
             let (th, c) = (&self.sh.theme, &self.sh.cat);
             ui_kit::group_title(ui, &c.t("props.instance"));
             ui_kit::props(ui, "sel", |ui| {
@@ -1150,21 +1159,13 @@ impl EditorApp {
             if flip_facing || flip_hand {
                 crate::grips_opening::flip_selected(ed, flip_hand);
             }
-            *edit = Some((o.id, cur));
             if commit && cur != [o.width, o.height, o.sill] {
                 ed.set_opening_dims(o.id, cur[0], cur[1], cur[2]);
-                *edit = None;
             }
             ui_kit::hint(ui, c.t("props.hint.opening"));
         } else if let Some(w) = sel {
             super::warn::badge(ui, &self.warnings.1, "wall", w.id, self.warn_bg.wake().is_some());
             let len = wall_length(&w);
-            let (lt, ht) = (edit_length(len, u), edit_length(w.height, u));
-            let buf = match self.wedit.take() {
-                Some(b) if b.0 == w.id => b,
-                _ => (w.id, lt.clone(), ht.clone()),
-            };
-            let (mut lbuf, mut hbuf) = (buf.1, buf.2);
             let mut new_type = None;
             let mut edit_type = false;
             let (mut new_len, mut new_h) = (None, None);
@@ -1197,6 +1198,7 @@ impl EditorApp {
                 None,
             );
             let tip = c.t("props.tip_length");
+            let kind = ui_kit::NumKind::Len(u);
             ui_kit::props(ui, "sel", |ui| {
                 let ru = c.lang == Lang::Ru;
                 let rows = type_items::items(&ed.types, u, ru);
@@ -1211,11 +1213,13 @@ impl EditorApp {
                     return;
                 }
                 if straight {
-                    new_len = ui_kit::kv_length(ui, &c.t("props.length"), &mut lbuf, u, &tip);
+                    let id = egui::Id::new(("props.wall.length", w.id));
+                    new_len = ui_kit::kv_opt(ui, id, &c.t("props.length"), Some(len), kind, 0.02, crate::units::MAX_LEN, unit_label(u), &tip, "");
                 } else {
                     ui_kit::kv_num(ui, &c.t("props.axis_length"), display_length(len, u));
                 }
-                new_h = ui_kit::kv_length(ui, &c.t("props.height"), &mut hbuf, u, &tip);
+                let id = egui::Id::new(("props.wall.height", w.id));
+                new_h = ui_kit::kv_opt(ui, id, &c.t("props.height"), Some(w.height), kind, 0.001, crate::units::MAX_LEN, unit_label(u), &tip, "");
             });
             if edit_type {
                 with_type_dialog(ed, type_dialog::Fam::Wall, w.wall_type);
@@ -1233,36 +1237,14 @@ impl EditorApp {
                 crate::wall_ext_ui::show_top(ui, ed, w.id);
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
-            let parse = |s: &str| {
-                parse_edit_length(s, u).ok_or_else(|| {
-                    parse_length(s.trim(), u).err().map_or_else(
-                        || c.t("units.err.invalid"),
-                        |e| crate::expr_field::error_text_in(c, &e, crate::units::UnitField::Value),
-                    )
-                })
-            };
-            let err = |s: &str| parse(s).err();
-            let mut reset = new_type.is_some();
             if let Some(t) = new_type {
                 ed.edit_wall(w.id, None, Some(t), None);
             }
             if let Some(v) = new_len {
                 ed.edit_wall(w.id, Some(v), None, None);
-                reset = true;
             }
             if let Some(v) = new_h {
                 ed.edit_wall(w.id, None, None, Some(v));
-                reset = true;
-            }
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            for b in [&lbuf, &hbuf] {
-                if let (true, Some(e)) = (enter && new_len.is_none() && new_h.is_none(), err(b)) {
-                    ed.status = Some(c.tf("units.err.kept", &[("reason", e.as_str())]));
-                    reset = true;
-                }
-            }
-            if !reset {
-                self.wedit = Some((w.id, lbuf, hbuf));
             }
             ui_kit::hint(ui, c.t("props.hint.wall"));
         } else if let Some(r) = ed.selection.iter().find_map(|s| match s {
@@ -1354,7 +1336,7 @@ impl EditorApp {
             && !crate::elem::stairs::props(ui, ed)
             && !crate::elem::fitting::props(ui, ed)
             && !crate::elem::show(ui, ed)
-            && !crate::cw_props::show(ui, t, ed, &mut self.cwedit)
+            && !crate::cw_props::show(ui, t, ed)
             && !crate::mep3d::props(ui, ed)
             && !crate::elem::mep::comp_props(ui, ed)
             && !crate::struct_props::show(ui, &self.sh.cat, ed)
@@ -1668,10 +1650,14 @@ impl EditorApp {
             height
         };
         let min_h = PanelId::DataTable.min_size().y;
-        let max_h = table_max_h(ctx.available_rect().height(), ctx.screen_rect().height(), min_h);
+        let avail = ctx.available_rect().height();
+        let rows_h = table_rows_h(avail, min_h);
+        // a roomy window keeps the views' share; only a lower one lets the rows cut into it
+        let floor = if ctx.screen_rect().height() < ROOMY_H { rows_h } else { min_h };
+        let max_h = table_max_h(avail, ctx.screen_rect().height(), min_h).max(floor);
         let panel = egui::TopBottomPanel::bottom(PanelId::DataTable.egui_id())
             .resizable(true)
-            .default_height(start_h.min(max_h))
+            .default_height(if self.prefs.table_height > 0.0 { start_h } else { start_h.max(rows_h) }.min(max_h))
             .min_height(min_h)
             .max_height(max_h)
             .frame(
@@ -1853,7 +1839,6 @@ impl EditorApp {
         let lane = &mut self.plan.b;
         lane.vis = Default::default();
         (lane.ms, lane.hot_tag, lane.tag_edit, lane.drag) = (None, None, None, None);
-        (self.edit, self.wedit, self.cwedit) = (None, None, None);
         self.view.forget_element_state();
         self.panes.forget_element_state();
         self.mep_browser.forget_element_state();
@@ -1938,6 +1923,9 @@ impl EditorApp {
             let scene = p.step(&self.view.camera, &selected, &cut, full)?;
             Some((scene, p.targets.clone()))
         });
+        if self.paged.as_ref().is_some_and(|p| p.take_crash()) {
+            self.sh.toasts.push(ddc_ui::notify::Level::Warning, crate::jobs::internal_error(), None);
+        }
         self.view.simplified = self.paged.as_ref().and_then(|p| match p.view_only {
             Some(need) => {
                 let gb = format!("{:.1}", need as f64 / f64::from(1u32 << 30));
@@ -2074,7 +2062,7 @@ impl EditorApp {
                             self.view.keep_camera();
                         }
                     }
-                } else if !parts_arrived && !self.view.loading_frame {
+                } else if !parts_arrived && !self.view.loading_frame && self.view.nav.walk.is_none() {
                     // storeys and pages that arrive are framed by the automatic fit, until the camera moves
                     self.view.refit();
                 }
@@ -3096,10 +3084,6 @@ fn props_multi(
             });
             let ct = vals.common_type;
             let ch = vals.common_height.clone();
-            let mut buf = browser::with(|s| match &s.multi_h {
-                Some((k, b)) if *k == ids => b.clone(),
-                _ => ch.clone().unwrap_or_default(),
-            });
             let (mut new_t, mut new_h) = (None, None);
             let mut edit_type = false;
             if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
@@ -3114,7 +3098,10 @@ fn props_multi(
                     edit_type = edit;
                     let hl = crate::tr_str(ru, "type_dialog.panels.height");
                     let hint = if ch.is_none() { various.as_str() } else { "" };
-                    new_h = ui_kit::kv_length_hint(ui, hl, &mut buf, u, tip, hint);
+                    let id = egui::Id::new(("props.multi.height", &ids));
+                    // the common value is of the first wall when all of them show the same
+                    let cur = ch.as_ref().and_then(|_| ed.walls.iter().find(|w| Some(&w.id) == ids.first())).map(|w| w.height);
+                    new_h = ui_kit::kv_opt(ui, id, hl, cur, ui_kit::NumKind::Len(u), 0.001, crate::units::MAX_LEN, unit_label(u), tip, hint);
                     ui_kit::kv_num(
                         ui,
                         crate::tr_str(ru, "type_dialog.panels.length"),
@@ -3134,7 +3121,6 @@ fn props_multi(
                     ui_kit::hint(ui, format!("{}: {s}", c.t("props.length")));
                 }
             }
-            browser::with(|s| s.multi_h = Some((ids.clone(), buf)));
             let rows: Vec<(&str, String)> = vec![
                 (
                     crate::tr_str(ru, "type_dialog.panels.thickness"),
@@ -3155,7 +3141,6 @@ fn props_multi(
             }
             if new_t.is_some() || new_h.is_some() {
                 edit_walls(ed, &ids, new_t, new_h);
-                browser::with(|s| s.multi_h = None);
             }
         }
         "opening" => {
@@ -3169,10 +3154,7 @@ fn props_multi(
                     prop_rows::OpeningVals::build(&*ed, &ids, u)
                 })
             });
-            let mut bufs = browser::with(|s| match &s.multi_o {
-                Some((k, b)) if *k == ids => b.clone(),
-                _ => vals.common.clone().map(Option::unwrap_or_default),
-            });
+            let first = ids.first().and_then(|id| ed.opening(*id)).map(|o| [o.width, o.height, o.sill]);
             let mut new = [None; 3];
             ui_kit::props(ui, "sel.multi_o", |ui| {
                 for k in 0..3 {
@@ -3182,7 +3164,11 @@ fn props_multi(
                     } else {
                         ""
                     };
-                    new[k] = ui_kit::kv_length_hint(ui, names[k], &mut bufs[k], u, tip, hint);
+                    let id = egui::Id::new(("props.multi.opening", &ids, k));
+                    let cur = vals.common[k].as_ref().and(first).map(|v| v[k]);
+                    // only the sill may be zero
+                    let lo = if k == 2 { 0.0 } else { 0.001 };
+                    new[k] = ui_kit::kv_opt(ui, id, names[k], cur, ui_kit::NumKind::Len(u), lo, 50.0, unit_label(u), tip, hint);
                 }
             });
             for k in 0..3 {
@@ -3190,10 +3176,8 @@ fn props_multi(
                     ui_kit::hint(ui, format!("{}: {spread}", names[k]));
                 }
             }
-            browser::with(|s| s.multi_o = Some((ids.clone(), bufs)));
             if new.iter().any(Option::is_some) {
                 edit_openings(ed, &ids, new);
-                browser::with(|s| s.multi_o = None);
             }
         }
         "room" => {}
@@ -3301,6 +3285,70 @@ pub(crate) const VIEW_MIN_SHARE: f32 = 0.4;
 /// `VIEW_MIN_SHARE` of the `window` for the views; never below the table's own minimum.
 pub(crate) fn table_max_h(avail: f32, window: f32, min: f32) -> f32 {
     (avail - VIEW_MIN_SHARE * window).max(min)
+}
+
+/// The height with tabs, actions, header, filters and some rows of the table.
+const TABLE_ROWS_H: f32 = 250.0;
+/// From this window height on the views keep `VIEW_MIN_SHARE`.
+const ROOMY_H: f32 = 720.0;
+/// What a low window keeps for the view above the table.
+const VIEW_FLOOR_H: f32 = 120.0;
+
+/// The height the table takes on a low window so that it still shows rows.
+pub(crate) fn table_rows_h(avail: f32, min: f32) -> f32 {
+    TABLE_ROWS_H.min(avail - VIEW_FLOOR_H).max(min)
+}
+
+#[cfg(test)]
+mod table_room_tests {
+    /// Screens 1024x640, 1280x800 and 1366x768 at 100, 125 and 150 %, and 1280x720, in points.
+    #[test]
+    fn a_schedule_shows_rows_on_every_common_screen() {
+        // what rounding and the strip of view tabs may take
+        const TOL: f32 = 8.0;
+        const ROWS: usize = 3;
+        let mut sizes = vec![egui::vec2(1280.0, 720.0)];
+        for (w, h) in [(1024.0, 640.0), (1280.0, 800.0), (1366.0, 768.0)] {
+            sizes.extend([1.0, 1.25, 1.5].map(|scale| egui::vec2(w / scale, h / scale)));
+        }
+        let mut bad = vec![];
+        for lang in [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::De, ddc_ui::i18n::Lang::Ar] {
+            for &size in &sizes {
+                let mut a = crate::layout_contract::app_in(lang);
+                a.ed.set_mode(crate::wall_tool::Mode::Polyline);
+                crate::schedule::test_room(&mut a.ed);
+                a.ed.set_mode(crate::wall_tool::Mode::Select);
+                let (ctx, mut th) = crate::layout_contract::driven_ctx();
+                let id = egui::Id::new("ddc.table.probe");
+                let mut frames = |a: &mut crate::shell::EditorApp| {
+                    for _ in 0..8 {
+                        crate::layout_contract::pass_on(&ctx, &mut th, id, (size.x, size.y), vec![], &mut |c| a.ui(c, None));
+                    }
+                };
+                frames(&mut a);
+                // the height below the bars, before there is a table
+                let bare = a.chrome.tasks.canvas.expect("a view").height();
+                assert!(a.run("view.schedule"));
+                frames(&mut a);
+                let table = egui::containers::panel::PanelState::load(&ctx, ddc_ui::workspace::PanelId::DataTable.egui_id().into())
+                    .expect("the table is shown")
+                    .rect;
+                let rows = ctx.data(|d| d.get_temp::<usize>(egui::Id::new("ddc.table.whole_rows"))).unwrap_or(0);
+                // a roomy window: what the views' share leaves; a window of 500 points has
+                // under 370 below the bars and the view keeps 120
+                let want = match size.y {
+                    y if y >= super::ROOMY_H => (bare - super::VIEW_MIN_SHARE * y).min(super::TABLE_ROWS_H) - TOL,
+                    y if y >= 600.0 => super::TABLE_ROWS_H - 1.0,
+                    _ => 130.0 - 1.0,
+                };
+                eprintln!("table {lang:?} {size:?}: height {} of wanted {want}, {rows} whole rows", table.height());
+                if table.height() < want || table.top() <= 100.0 || (size.y >= 600.0 && rows < ROWS) {
+                    bad.push(format!("{lang:?} {size:?}: table {} (wanted {want}), top {}, {rows} rows", table.height(), table.top()));
+                }
+            }
+        }
+        assert!(bad.is_empty(), "the schedule shows too little: {bad:#?}");
+    }
 }
 
 #[cfg(test)]

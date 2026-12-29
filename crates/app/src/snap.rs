@@ -189,6 +189,7 @@ impl SnapProfile {
     pub const COLUMN: SnapProfile = SnapProfile {
         kinds: SnapKind::Intersection.bit()
             | SnapKind::GridAxis.bit()
+            | SnapKind::RefPlane.bit()
             | SnapKind::Center.bit()
             | SnapKind::Endpoint.bit()
             | SnapKind::Midpoint.bit()

@@ -7,6 +7,8 @@
  "tagt.usual": "Teks tag biasa",
  "tagt.default": "Tag baru kategori ini memakai tipe ini",
  "tagt.used": "Tag bertipe ini: {n}. Perubahan tampil di semuanya.",
+ "tagt.delete_ask": "Hapus “{name}”? Tag bertipe ini: {n}. Tag itu kembali menampilkan teks bawaan.",
+ "tagt.builtin_hint": "Teks bawaan tidak dapat diubah. Buat tipe baru untuk teks Anda sendiri.",
  "tagt.line": "Baris {n}",
  "tagt.add_part": "Tambah parameter",
  "tagt.prefix": "Awalan",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Simpan tipe dahulu",
  "tagt.empty": "Tambahkan minimal satu parameter",
  "tagt.given": "Tag yang berubah: {n}",
- "tagt.failed": "Tipe tag: {e}"
+ "tagt.failed": "Tipe tag: {e}",
+ "cmd.ann.tag_types": "Tipe tag…",
+ "cmd.ann.tag_types.desc": "Mengatur parameter yang ditampilkan tag dan jumlah barisnya."
 }

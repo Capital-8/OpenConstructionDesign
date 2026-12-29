@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Väggar kopierade utan koppling till tak, bjälklag eller nivå, höjden behållen: {n}",
  "modify_ops.op.done": "{op}: klart",
  "modify_ops.op.failed": "Åtgärden tillämpades inte: {why}",
  "modify_ops.op.select_first": "Markera element först",

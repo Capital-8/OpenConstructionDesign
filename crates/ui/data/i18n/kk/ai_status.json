@@ -7,7 +7,7 @@
  "ai.status.background": "Фонда: {name}",
  "ai.status.background_pct": "Фонда: {name} · {pct}%",
  "ai.status.connected": "Қосылған · {where}",
- "ai.status.draft": "Жоба",
+ "ai.status.draft": "Нобай",
  "ai.status.erp": {
   "one": "ERP үшін # олқылық",
   "other": "ERP үшін # олқылық"

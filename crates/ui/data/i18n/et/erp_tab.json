@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERP-s käsitsi määratud; tööpäevi: {days}",
  "erp_revs.buy.names": "Hankepaketid",
  "erp_revs.buy.issued_one": "{name}: juba väljastatud",
- "erp_revs.buy.new": "Uued hankepaketid: {n}"
+ "erp_revs.buy.new": "Uued hankepaketid: {n}",
+ "erp_el.pick_one": "Vali üks element, et näha selle töid ja hindu"
 }

@@ -13,5 +13,7 @@
  "sheet_num.gap": "الناقص بين {from} و{to}: {n}",
  "sheet_num.off": "{number} لا يتبع النمط {pattern}",
  "sheet_num.err.pattern": "النمط هو نصك الخاص مع سلسلة واحدة من علامات # للعداد، مثل {example}",
- "sheet_num.err.range": "الرقم الأول والخطوة عددان صحيحان حتى {max}، والخطوة 1 على الأقل"
+ "sheet_num.err.range": "الرقم الأول والخطوة عددان صحيحان حتى {max}، والخطوة 1 على الأقل",
+ "cmd.view.sheet_numbers": "أرقام الأوراق…",
+ "cmd.view.sheet_numbers.desc": "يرقّم الأوراق وفق نمط واحد. تظهر الأرقام القديمة والجديدة أولاً."
 }

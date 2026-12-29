@@ -388,7 +388,7 @@ pub(crate) fn shape_mesh_ex(db: &Connection, id: i64) -> Result<Option<(ShapeMes
     let rings = slab_rings(db, id)?;
     let m0 = s
         .build(&rings)
-        .map_err(|e| Error::Geom(format!("slab {id} shape: {e:?}")))?;
+        .map_err(|e| Error::Geom(format!("slab {id} shape: {e}")))?;
     let Some(cut) = crate::cuts::slab_cut(db, id)? else {
         return Ok(Some((m0, true)));
     };
@@ -432,7 +432,7 @@ impl Model {
     ) -> Result<usize, Error> {
         let regions = sk
             .validate()
-            .map_err(|e| Error::Invalid(format!("sketch: {e:?}")))?;
+            .map_err(|e| Error::Invalid(format!("sketch: {}", ddc_geom::sketch::told(&e))))?;
         let (kind, id) = host.key();
         if let SketchHost::HostOpening(_) = host {
             crate::cuts::opening_ring(sk)?;
@@ -562,7 +562,7 @@ impl Model {
             let (_, t) = slab_top_t(&self.db, id)?;
             s.build(&rings)
                 .and_then(|m| m.check_thickness(t))
-                .map_err(|e| Error::Invalid(format!("slab {id} shape: {e:?}")))?;
+                .map_err(|e| Error::Invalid(format!("slab {id} shape: {e}")))?;
         }
         let row = shape.filter(|s| !s.is_empty()).map(|s| {
             (
@@ -634,7 +634,7 @@ impl Model {
                 }
                 let m = SlabShape::default()
                     .build(&cur)
-                    .map_err(|e| Error::Geom(format!("{e:?}")))?;
+                    .map_err(|e| Error::Geom(format!("slab shape: {e}")))?;
                 Ok((m.volume(t), m.top_area()))
             }
         }
@@ -649,7 +649,7 @@ impl Model {
         crate::wall_spline::refuse_piece(&self.db, wall)?;
         if let Some(p) = p {
             p.validate()
-                .map_err(|e| Error::Invalid(format!("wall {wall} profile: {e:?}")))?;
+                .map_err(|e| Error::Invalid(format!("wall {wall} profile: {e}")))?;
             let len = self.wall_length(wall)?;
             let out = p.outer.iter().chain(p.holes.iter().flatten());
             if out.into_iter().any(|q| q.0 < -1e-9 || q.0 > len + 1e-9) {
@@ -1065,7 +1065,7 @@ mod tests {
             ..Default::default()
         };
         let e = m.set_slab_shape(s, Some(&sh)).unwrap_err();
-        assert!(e.to_string().contains("TooDeep"), "{e}");
+        assert!(e.to_string().contains("more than the slab thickness"), "{e}");
         assert!(m.slab_shape(s).unwrap().is_none());
         sh.points[0].1 = -0.1;
         m.set_slab_shape(s, Some(&sh)).unwrap();

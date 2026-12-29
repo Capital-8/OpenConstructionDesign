@@ -5,10 +5,12 @@
  "dim_style.name": "Nazwa",
  "dim_style.selected": "Wybrane",
  "dim_style.users": "Używany przez",
+ "dim_style.used": "Wymiary: {n}, widoki: {m}",
  "dim_style.mixed": "Różne style",
  "dim_style.unset": "Według normy rysunku",
  "dim_style.new": "Nowy styl",
  "dim_style.delete": "Usuń styl",
+ "dim_style.delete_ask": "Usunąć „{name}”? Wymiary z tym stylem: {n}. Widoki z wymiarami zewnętrznymi w tym stylu: {m}. Znów będą stosować normę rysunku.",
  "dim_style.now": "Nowe wymiary",
  "dim_style.now_tip": "Styl, który otrzymują nowe wymiary. Style tworzy się we właściwościach wybranego wymiaru.",
  "dim_style.chains": "Wymiary zewnętrzne",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "Zmiana tutaj zmienia w projekcie wszystko, co ma ten styl.",
  "dim_style.hint_unset": "Bez stylu wymiar stosuje normę rysunku. Shift+klik wybiera kolejne wymiary.",
- "dim_style.hint_unset_text": "Wybierz styl lub wpisz wysokość: stanie się stylem wybranych tekstów."
+ "dim_style.hint_unset_text": "Wybierz styl lub wpisz wysokość: stanie się stylem wybranych tekstów.",
+ "dim_style.templates": "Szablony widoku z tym stylem: {n}"
 }

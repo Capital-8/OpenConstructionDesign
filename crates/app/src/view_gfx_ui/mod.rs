@@ -995,7 +995,7 @@ pub(super) fn over_cells_marked(
     ui.horizontal(|ui| match o.line_weight {
         Some(mut w) => {
             if ui
-                .add(egui::DragValue::new(&mut w).range(0.25..=8.0).speed(0.05))
+                .add(crate::ui_kit::local_drag(egui::DragValue::new(&mut w).speed(0.05), 0.25, 8.0))
                 .changed()
             {
                 o.line_weight = Some(w);
@@ -1024,7 +1024,7 @@ pub(super) fn over_cells_marked(
     ui.horizontal(|ui| match o.transparency {
         Some(mut v) => {
             if ui
-                .add(egui::DragValue::new(&mut v).range(0..=100).suffix(" %"))
+                .add(crate::ui_kit::local_drag(egui::DragValue::new(&mut v).suffix(" %"), 0.0, 100.0))
                 .changed()
             {
                 o.transparency = Some(v);

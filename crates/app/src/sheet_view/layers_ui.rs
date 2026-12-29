@@ -4,6 +4,7 @@
 //! name, colour and line weight for each part of a drawing, saved in the project or as a file.
 
 use super::*;
+use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use ddc_io::sheets::{LayerFileError, LayerIssue, LayerTable, LAYERS, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 use ddc_ui::widgets;
@@ -14,7 +15,19 @@ const TABLE_MAX_H: f32 = 420.0;
 
 pub struct LayersWin {
     pub table: LayerTable,
+    /// The table as it was opened or put in its place.
+    start: LayerTable,
     err: String,
+    /// What waits for the answer about an edited table.
+    pub(super) ask: Option<Next>,
+}
+
+/// A step that leaves the edited table.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Next {
+    Close,
+    /// The standard layers or a loaded file.
+    Take(LayerTable),
 }
 
 impl LayersWin {
@@ -23,7 +36,50 @@ impl LayersWin {
             Ok(t) => (t.unwrap_or_default(), String::new()),
             Err(e) => (LayerTable::default(), file_error_text(ru, &e)),
         };
-        Self { table, err }
+        Self { start: table.clone(), table, err, ask: None }
+    }
+
+    /// The table has edits nobody saved.
+    pub fn dirty(&self) -> bool {
+        self.table != self.start
+    }
+
+    /// Takes the step, or asks first when it would lose edits. False: the window closes.
+    pub fn leave(&mut self, next: Next) -> bool {
+        if self.dirty() {
+            self.ask = Some(next);
+            return true;
+        }
+        self.go(next)
+    }
+
+    /// Close, Esc and the cross. False: the window closes.
+    pub fn close(&mut self) -> bool {
+        self.leave(Next::Close)
+    }
+
+    fn go(&mut self, next: Next) -> bool {
+        let Next::Take(t) = next else { return false };
+        self.table = t;
+        self.err.clear();
+        true
+    }
+
+    /// The answer to the question; a refused save keeps the table. False: the window closes.
+    pub fn answer(&mut self, ed: &mut Editor, ru: bool, a: kit::Unsaved) -> bool {
+        let Some(next) = self.ask.take() else { return true };
+        match a {
+            kit::Unsaved::Keep => return true,
+            kit::Unsaved::Save => {
+                if let Err(e) = save(ed, ru, &self.table) {
+                    self.err = e;
+                    return true;
+                }
+                self.start = self.table.clone();
+            }
+            kit::Unsaved::Discard => self.table = self.start.clone(),
+        }
+        self.go(next)
     }
 }
 
@@ -82,7 +138,11 @@ fn import(app: &mut EditorApp, ru: bool) {
             _ => ddc_model::fs::read_to_string(&p).map_err(|e| e.to_string()),
         };
         match text.and_then(|t| LayerTable::from_text(&t).map_err(|e| file_error_text(ru, &e))) {
-            Ok(table) => with(|s| s.layers = Some(LayersWin { table, err: String::new() })),
+            Ok(table) => {
+                let mut w = with(|s| s.layers.take()).unwrap_or_else(|| LayersWin::new(&app.ed, ru));
+                w.leave(Next::Take(table));
+                with(|s| s.layers = Some(w));
+            }
             Err(e) => app.sh.toasts.push(Level::Error, format!("{shown}: {e}"), None),
         }
     });
@@ -91,41 +151,77 @@ fn import(app: &mut EditorApp, ru: bool) {
 fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[usize]) {
     let fmt = widgets::NumberFormat::for_lang(crate::flag_lang(ru));
     let cols = ["name", "color", "weight"].map(|c| msg(ru, &format!("dwg_layers.col.{c}"), &[]));
-    egui::Grid::new("dwg_layers.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, "dwg_layers.grid", |ui| {
-        ui.strong(msg(ru, "dwg_layers.col.part", &[]));
-        for c in &cols {
-            ui.strong(c);
-        }
-        ui.label("");
-        ui.end_row();
+    let head = |ui: &egui::Ui, s: &str| {
+        let bold = egui::WidgetText::from(RichText::new(s).strong());
+        bold.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x
+    };
+    let widths = [NAME_W, CELL_W, CELL_W];
+    let widths: Vec<f32> = cols.iter().zip(widths).map(|(c, w)| w.max(head(ui, c))).collect();
+    let cell = |ui: &mut egui::Ui, k: usize, add: &mut dyn FnMut(&mut egui::Ui)| {
+        let h = ui.spacing().interact_size.y;
+        ui.allocate_ui(Vec2::new(widths[k], h), |ui| {
+            ui.horizontal(|ui| {
+                ui.set_width(widths[k]);
+                add(ui);
+            });
+        });
+    };
+    // a form: from right to left the names stand on the right and the fields follow them
+    egui::Grid::new("dwg_layers.grid").striped(true).spacing([space::SM, space::XS]).show_form(ui, "dwg_layers.grid", |ui| {
+        kit::form_row(ui, |ui, name| {
+            if name {
+                ui.strong(msg(ru, "dwg_layers.col.part", &[]));
+                return;
+            }
+            ui.horizontal(|ui| {
+                for (k, c) in cols.iter().enumerate() {
+                    cell(ui, k, &mut |ui| {
+                        ui.strong(c);
+                    });
+                }
+            });
+        });
         for (i, r) in t.rows.iter_mut().enumerate() {
             let at = part(ru, i);
-            let lid = ui.label(&at).id;
-            widgets::TextField::new(&mut r.name)
-                .id_salt(("dwg_layers.name", i))
-                .labelled_by(lid, &format!("{}, {at}", cols[0]))
-                .width(NAME_W)
-                .error(bad.contains(&i))
-                .show(ui, th);
-            let mut color = f64::from(r.color);
-            widgets::NumberField::new(("dwg_layers.color", i), &mut color, fmt)
-                .labelled_by(lid, &format!("{}, {at}", cols[1]))
-                .range(0.0, 255.0)
-                .width(CELL_W)
-                .show(ui, th);
-            r.color = color.round().clamp(0.0, 255.0) as u8;
-            widgets::NumberField::new(("dwg_layers.weight", i), &mut r.weight, fmt)
-                .labelled_by(lid, &format!("{}, {at}", cols[2]))
-                .decimals(2)
-                .step(0.05)
-                .range(0.0, LAYER_WEIGHT_MAX)
-                .width(CELL_W)
-                .show(ui, th);
-            let (rect, _) = ui.allocate_exact_size(Vec2::splat(control::CHECK), Sense::hover());
-            if let Some([r, g, b]) = ddc_io::drawing_model::aci_rgb(i32::from(r.color)).filter(|_| r.color > 0) {
-                ui.painter().rect_filled(rect, 2.0, Color32::from_rgb(r, g, b));
-            }
-            ui.end_row();
+            let lid = egui::Id::new(("dwg_layers.part", i));
+            kit::form_row(ui, |ui, name| {
+                if name {
+                    ui.label(&at);
+                    return;
+                }
+                ui.horizontal(|ui| {
+                    cell(ui, 0, &mut |ui| {
+                        widgets::TextField::new(&mut r.name)
+                            .id_salt(("dwg_layers.name", i))
+                            .labelled_by(lid, &format!("{}, {at}", cols[0]))
+                            .width(NAME_W)
+                            .error(bad.contains(&i))
+                            .show(ui, th);
+                    });
+                    let mut color = f64::from(r.color);
+                    cell(ui, 1, &mut |ui| {
+                        widgets::NumberField::new(("dwg_layers.color", i), &mut color, fmt)
+                            .labelled_by(lid, &format!("{}, {at}", cols[1]))
+                            .range(0.0, 255.0)
+                            .width(CELL_W)
+                            .show(ui, th);
+                    });
+                    r.color = color.round().clamp(0.0, 255.0) as u8;
+                    cell(ui, 2, &mut |ui| {
+                        widgets::NumberField::new(("dwg_layers.weight", i), &mut r.weight, fmt)
+                            .labelled_by(lid, &format!("{}, {at}", cols[2]))
+                            .decimals(2)
+                            .step(0.05)
+                            .range(0.0, LAYER_WEIGHT_MAX)
+                            .width(CELL_W)
+                            .show(ui, th);
+                    });
+                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(control::CHECK), Sense::hover());
+                    if let Some([r, g, b]) = ddc_io::drawing_model::aci_rgb(i32::from(r.color)).filter(|_| r.color > 0) {
+                        ui.painter().rect_filled(rect, 2.0, Color32::from_rgb(r, g, b));
+                    }
+                });
+            });
         }
     });
 }
@@ -133,7 +229,7 @@ fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[
 /// False when it closes.
 pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, w: &mut LayersWin) -> bool {
     let (mut keep, mut open) = (true, true);
-    let (mut save_now, mut out, mut read) = (false, false, false);
+    let (mut save_now, mut out, mut read, mut reset) = (false, false, false, false);
     let title = msg(ru, "dwg_layers.title", &[]);
     kit::Dialog::new("dwg_layers", title, kit::DialogSize::Wide).open(&mut open).show(ctx, |ui| {
         let th = ddc_ui::theme::of(ui.ctx());
@@ -151,36 +247,47 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, w: &mut
         kit::dialog_footer_split(
             ui,
             |ui| {
-                if kit::secondary_button(ui, msg(ru, "dwg_layers.reset", &[])).clicked() {
-                    w.table = LayerTable::default();
-                }
+                reset = kit::secondary_button(ui, msg(ru, "dwg_layers.reset", &[])).clicked();
             },
             |ui| {
                 save_now = kit::primary_action_table(ui, tr(ru, "shv.save"), why);
                 if kit::cancel_button(ui, tr(ru, "shv.close")).clicked() {
                     keep = false;
                 }
-                // a table with a fault gives no file: the note above the buttons names it
-                out = kit::secondary_button(ui, msg(ru, "dwg_layers.export", &[])).clicked() && why.is_none();
+                // a table with a fault gives no file
+                let file = ui.add_enabled_ui(why.is_none(), |ui| kit::secondary_button(ui, msg(ru, "dwg_layers.export", &[])));
+                out = file.inner.why_hover(why.unwrap_or_default()).clicked();
                 read = kit::secondary_button(ui, msg(ru, "dwg_layers.import", &[])).clicked();
             },
         );
     });
+    if w.ask.is_some() {
+        // the window under the question takes no input, Esc included
+        let why = w.table.issues().first().map(|i| issue_text(ru, i));
+        let title = msg(ru, "dwg_layers.title", &[]);
+        return match kit::ask_unsaved(ctx, "dwg_layers.ask", title, why.as_deref()) {
+            Some(a) => w.answer(&mut app.ed, ru, a),
+            None => true,
+        };
+    }
     if save_now {
         match save(&mut app.ed, ru, &w.table) {
-            Ok(()) => keep = false,
+            Ok(()) => return false,
             Err(e) => w.err = e,
         }
+    }
+    if reset {
+        w.leave(Next::Take(LayerTable::default()));
     }
     if out {
         export(app, ru, w.table.to_text());
     }
     if read {
         import(app, ru);
-        // a picker that answers at once has put the new table in place already
+        // a picker that answers at once has put its table in a window of its own
         if let Some(new) = with(|s| s.layers.take()) {
-            *w = new;
+            w.leave(Next::Take(new.table));
         }
     }
-    keep && open
+    (keep && open) || w.close()
 }

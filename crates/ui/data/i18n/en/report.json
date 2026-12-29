@@ -22,5 +22,6 @@
  "report.model.fail": "The model copy could not be made, nothing was saved: {err}",
  "report.crash.notice": "The previous session ended with a crash.",
  "report.ended.notice": "The previous session ended unexpectedly.",
- "report.crash.action": "Report a problem"
+ "report.crash.action": "Report a problem",
+ "report.no_log": "There is no log yet."
 }

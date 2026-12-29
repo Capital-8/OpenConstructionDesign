@@ -7,6 +7,8 @@
  "tagt.usual": "Vanlig merkelapptekst",
  "tagt.default": "Nye merkelapper i kategorien får denne typen",
  "tagt.used": "Merkelapper av denne typen: {n}. En endring vises i alle.",
+ "tagt.delete_ask": "Slette “{name}”? Merkelapper av denne typen: {n}. De viser den innebygde teksten igjen.",
+ "tagt.builtin_hint": "Den innebygde teksten kan ikke endres. Opprett en ny type for din egen tekst.",
  "tagt.line": "Linje {n}",
  "tagt.add_part": "Legg til en parameter",
  "tagt.prefix": "Prefiks",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Lagre typen først",
  "tagt.empty": "Legg til minst én parameter",
  "tagt.given": "Endrede merkelapper: {n}",
- "tagt.failed": "Merkelapptyper: {e}"
+ "tagt.failed": "Merkelapptyper: {e}",
+ "cmd.ann.tag_types": "Merkelapptyper…",
+ "cmd.ann.tag_types.desc": "Angir hvilke parametere en merkelapp viser og på hvor mange linjer."
 }

@@ -71,6 +71,8 @@ pub struct Bg {
     flight: Option<Flight>,
     /// Newest key seen and since when; its check has not been handed out yet.
     want: Option<(Key, Instant)>,
+    /// A model just put on screen: its check starts at the next step, with no pause.
+    fresh: bool,
     /// Checks started and thrown away.
     pub started: usize,
     pub dropped: usize,
@@ -78,7 +80,7 @@ pub struct Bg {
 
 impl Default for Bg {
     fn default() -> Self {
-        Self { large: LARGE, flight: None, want: None, started: 0, dropped: 0 }
+        Self { large: LARGE, flight: None, want: None, fresh: false, started: 0, dropped: 0 }
     }
 }
 
@@ -98,9 +100,17 @@ impl Bg {
     /// Nothing is wanted any more; a running check is told to stop.
     pub fn cancel(&mut self) {
         self.want = None;
+        self.fresh = false;
         if let Some(f) = self.flight.take() {
             f.stop.store(true, Ordering::Relaxed);
         }
+    }
+
+    /// The frame that first shows a model does not copy it for the worker: the check of `key` waits
+    /// for the next step, so the picture comes first.
+    pub fn after_picture(&mut self, key: Key) {
+        self.want = Some((key, Instant::now()));
+        self.fresh = true;
     }
 
     /// When the frame loop should call again, if a check waits or runs.
@@ -109,8 +119,8 @@ impl Bg {
     }
 
     /// One step towards the check of `key`: its result once it is there. A result of any other
-    /// key is dropped. `calm` waits for a pause between edits. `Err`: no worker could be had.
-    pub fn step(&mut self, m: &Model, key: Key, calm: bool) -> Result<Option<Found>, ()> {
+    /// key is dropped. After an edit it waits for a pause between edits. `Err`: no worker could be had.
+    pub fn step(&mut self, m: &Model, key: Key) -> Result<Option<Found>, ()> {
         let since = match self.want {
             Some((k, t)) if k == key => t,
             _ => Instant::now(),
@@ -135,7 +145,8 @@ impl Bg {
             }
             self.dropped += 1;
         }
-        if !calm || since.elapsed() >= CALM {
+        if self.fresh || since.elapsed() >= CALM {
+            self.fresh = false;
             self.start(m, key)?;
         }
         Ok(None)
@@ -212,6 +223,9 @@ pub(crate) mod tests {
         a.refresh_warnings();
         assert_ne!(a.warnings.0, a.ed.cache_key(), "the frame does not wait for the check");
         assert!(a.warnings_stale());
+        assert_eq!(a.warn_bg.started, 0, "the first frame of a model copies nothing");
+        a.refresh_warnings();
+        assert_eq!(a.warn_bg.started, 1, "the next one starts the check at once");
         settle(&mut a);
         same_as_in_place(&a);
         assert!(a.warnings.1.iter().any(|w| w.table == "zone"), "{:?}", a.warnings.1);
@@ -440,7 +454,8 @@ pub(crate) mod tests {
     fn closing_stops_the_check() {
         let m = Model::open(":memory:").unwrap();
         let mut bg = Bg::default();
-        assert!(bg.step(&m, (1, 1), false).unwrap().is_none());
+        bg.after_picture((1, 1));
+        assert!(bg.step(&m, (1, 1)).unwrap().is_none());
         let stop = bg.flight.as_ref().unwrap().stop.clone();
         drop(bg);
         assert!(stop.load(Ordering::Relaxed));

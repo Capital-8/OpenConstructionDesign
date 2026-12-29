@@ -1,0 +1,5 @@
+# A wall tool bar too long for its window keeps "more" in sight.
+size 700x520
+mode wall
+frames 8
+shot wall_more.png

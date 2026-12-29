@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Limons sans place",
+ "warn.stringer_narrow": "L'écart entre les volées est de {gap}, les limons intérieurs font donc {got} de large au lieu de {set}. Pour la largeur complète, portez l'écart à au moins {need}.",
+ "warn.stringer_out": "L'écart entre les volées est de {gap} : il n'y a pas de place pour les limons intérieurs, ils sont omis. Portez l'écart à au moins {need}."
+}

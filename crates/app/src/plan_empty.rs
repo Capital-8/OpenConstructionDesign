@@ -65,6 +65,14 @@ pub fn drawn(ed: &crate::editor::Editor) -> usize {
         + crate::solid_tools::plan_count(ed)
 }
 
+/// The level holds dimensions, tags, notes or the areas of a shown scheme: no card may cover them.
+pub fn annotated(ed: &crate::editor::Editor) -> bool {
+    ed.area_scheme.as_ref().is_some_and(|s| !s.areas.is_empty())
+        || !ed.tags.is_empty()
+        || ed.dims_on(ed.level).is_ok_and(|d| !d.is_empty())
+        || ed.notes_on(ed.level)
+}
+
 /// `total` plan elements on the level before hiding, `visible` after it; `other_level` is a
 /// level that holds elements. `None`: something is shown, or the whole model is empty (the
 /// start hint covers that).

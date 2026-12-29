@@ -713,6 +713,34 @@ fn sent_text(c: &ddc_ui::i18n::Catalog, v: &RevisionView, late: bool, left: usiz
     format!("{t}. {}", c.t("erp.no_qto"))
 }
 
+/// Pictures only: connected to a made-up project; `sent`: its revision 4 has just arrived.
+pub(crate) fn demo(a: &mut EditorApp, sent: bool) -> Result<(), String> {
+    use crate::erp_demo::{BASE, PROJECT};
+    use serde_json::json;
+    let bad = |e: LinkError| e.to_string();
+    // a closed port of this computer: giving the lock back at the end reaches nobody
+    let client = ddc_link::Client::new(&ErpUrl::parse("http://127.0.0.1:9").map_err(bad)?).map_err(bad)?;
+    let linked = ddc_link::Linked { erp: ErpUrl::parse(BASE).map_err(bad)?, project_id: PROJECT.into(), client, session_only: false };
+    let ctx = json!({
+        "schema": "ddc-context/1", "link_versions": [1], "lock": null, "latest_revision": null, "brief": null,
+        "project": {"id": PROJECT, "name": "Garden Street 12", "country": "DE", "currency": "EUR", "locale": "en"},
+        "permissions": {"can_publish": true, "can_accept": false, "can_generate": false},
+    });
+    let four = json!({
+        "revision_id": "00000000-0000-4000-8000-000000000004", "project_id": PROJECT, "number": 4, "parent_revision_id": null,
+        "status": "shared", "source_kind": "editor", "brief_version": null, "depth_level": "LOD300", "message": "",
+        "bim_model_id": null, "package_sha256": "", "package_bytes": 1, "created_at": "2027-04-15T09:00:00Z",
+        "manifest": {"author": {"display_name": "Alex Morgan"}, "counts": {"elements": 128}, "files": [{"role": "qto", "path": "qto.json"}]},
+    });
+    let revision: Option<RevisionView> = if sent { Some(serde_json::from_value(four).map_err(|e| e.to_string())?) } else { None };
+    let ctx = serde_json::from_value(ctx).map_err(|e| e.to_string())?;
+    a.erp.status = revision.as_ref().map(|v| (Level::Success, sent_text(&a.sh.cat, v, false, 0)));
+    let uid = erp::project_uid(a.ed.model.sql()).unwrap_or_default();
+    a.erp.bond = Some(Bond { model: a.ed.project_id(), uid, path: a.ed.project.path().map(Path::to_path_buf) });
+    a.erp.session = Some(Session::made_up(linked, ctx, revision));
+    Ok(())
+}
+
 fn adopt(a: &mut EditorApp, session: Session) {
     let name = session.ctx.project.name.clone();
     a.erp.seen = a.ed.project.path().map(Path::to_path_buf);

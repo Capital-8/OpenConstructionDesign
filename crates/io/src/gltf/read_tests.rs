@@ -354,3 +354,22 @@ fn gpu_instances_with_bad_data_say_why() {
     let e = read(j, &bin).unwrap_err();
     assert!(e.contains("no TRANSLATION, ROTATION or SCALE"), "{e}");
 }
+
+#[test]
+fn a_child_list_repeated_on_every_level_stops_early() {
+    let (mut j, bin) = quad();
+    j["nodes"] = json!([{"children": vec![0u32; 5_000]}]);
+    let e = read(j, &bin).unwrap_err();
+    assert!(e.contains("over a million nodes"), "{e}");
+}
+
+#[test]
+fn triangles_from_one_shared_buffer_are_counted_for_the_whole_scene() {
+    let (mut j, mut bin) = quad();
+    j["bufferViews"][1] = json!({"buffer": 0, "byteOffset": bin.len(), "byteLength": 60_000});
+    j["accessors"][1]["count"] = json!(60_000);
+    bin.resize(bin.len() + 60_000, 0);
+    j["meshes"][0]["primitives"] = json!(vec![json!({"attributes": {"POSITION": 0}, "indices": 1}); 100]);
+    let e = read(j, &bin).unwrap_err();
+    assert!(e.contains("triangles"), "{e}");
+}

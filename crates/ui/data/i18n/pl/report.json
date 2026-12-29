@@ -22,5 +22,6 @@
  "report.model.fail": "Nie udało się wykonać kopii modelu, niczego nie zapisano: {err}",
  "report.crash.notice": "Poprzednia sesja zakończyła się awarią.",
  "report.ended.notice": "Poprzednia sesja zakończyła się nieoczekiwanie.",
- "report.crash.action": "Zgłoś problem"
+ "report.crash.action": "Zgłoś problem",
+ "report.no_log": "Nie ma jeszcze dziennika."
 }

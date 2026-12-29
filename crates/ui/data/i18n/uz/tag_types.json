@@ -7,6 +7,8 @@
  "tagt.usual": "Odatdagi marka matni",
  "tagt.default": "Turkumning yangi markalari shu turni oladi",
  "tagt.used": "Bu turdagi markalar: {n}. Oʻzgarish hammasida koʻrinadi.",
+ "tagt.delete_ask": "“{name}” oʻchirilsinmi? Bu turdagi markalar: {n}. Ularda yana ichki matn koʻrinadi.",
+ "tagt.builtin_hint": "Ichki matnni oʻzgartirib boʻlmaydi. Oʻz matningiz uchun yangi tur yarating.",
  "tagt.line": "{n}-qator",
  "tagt.add_part": "Parametr qoʻshish",
  "tagt.prefix": "Old qoʻshimcha",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Avval turni saqlang",
  "tagt.empty": "Kamida bitta parametr qoʻshing",
  "tagt.given": "Oʻzgargan markalar: {n}",
- "tagt.failed": "Marka turlari: {e}"
+ "tagt.failed": "Marka turlari: {e}",
+ "cmd.ann.tag_types": "Marka turlari…",
+ "cmd.ann.tag_types.desc": "Marka qaysi parametrlarni nechta qatorda ko'rsatishini belgilaydi."
 }

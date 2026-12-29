@@ -5,10 +5,12 @@
  "dim_style.name": "Navn",
  "dim_style.selected": "Valgt",
  "dim_style.users": "Brukt av",
+ "dim_style.used": "Mål: {n}, visninger: {m}",
  "dim_style.mixed": "Ulike stiler",
  "dim_style.unset": "Etter tegningsstandarden",
  "dim_style.new": "Ny stil",
  "dim_style.delete": "Slett stil",
+ "dim_style.delete_ask": "Slette “{name}”? Mål med denne stilen: {n}. Visninger med ytre mål i denne stilen: {m}. De følger tegningsstandarden igjen.",
  "dim_style.now": "Nye mål",
  "dim_style.now_tip": "Stilen nye mål får. Stiler lages i egenskapene til et valgt mål.",
  "dim_style.chains": "Ytre mål",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "En endring her endrer alt i prosjektet med denne stilen.",
  "dim_style.hint_unset": "Uten stil følger målet tegningsstandarden. Shift+klikk velger flere mål.",
- "dim_style.hint_unset_text": "Velg en stil eller skriv en høyde: den blir en stil for de valgte tekstene."
+ "dim_style.hint_unset_text": "Velg en stil eller skriv en høyde: den blir en stil for de valgte tekstene.",
+ "dim_style.templates": "Visningsmaler med denne stilen: {n}"
 }

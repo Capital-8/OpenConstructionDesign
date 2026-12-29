@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "画層ファイルではありません",
  "dwg_layers.err.version": "このプログラムは画層ファイルのバージョン {version} を読めません",
  "dwg_layers.err.part": "{row} 行目: 図面の部分 {part} はありません",
- "dwg_layers.err.value": "{part}: 名前、色、太さのいずれかを読み取れません"
+ "dwg_layers.err.value": "{part}: 名前、色、太さのいずれかを読み取れません",
+ "cmd.view.dwg_layers": "DWG 画層…",
+ "cmd.view.dwg_layers.desc": "DWG 図面の各部分の画層名と線の太さを設定します。"
 }

@@ -31,6 +31,19 @@ pub enum ShapeError {
     NoOverhang,
 }
 
+impl std::fmt::Display for ShapeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Roof(e) => f.write_str(&e.explain()),
+            Self::NotOnRoof => f.write_str("the point is not on a slope of the roof"),
+            Self::OutsideFace => f.write_str("the opening runs past its roof slope (over a ridge, an edge or the eave): move it or make it smaller"),
+            Self::BadSize => f.write_str("a size is missing or too small"),
+            Self::BadArc => f.write_str("an arc of the profile turns back on itself"),
+            Self::NoOverhang => f.write_str("there is no overhang beyond the walls"),
+        }
+    }
+}
+
 impl From<RoofError> for ShapeError {
     fn from(e: RoofError) -> Self {
         ShapeError::Roof(e)

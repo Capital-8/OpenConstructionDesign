@@ -230,6 +230,15 @@ pub fn register(a: &mut EditorApp) {
     }
 }
 
+/// The command that brings back what a Cancel or a save set aside has nothing to bring back.
+pub(crate) fn nothing_kept(a: &EditorApp, id: &str) -> bool {
+    let p = &a.project_ui;
+    match id {
+        "file.open_kept" => p.built.is_none() && p.kept_build.is_none(),
+        _ => p.kept_version.is_none(),
+    }
+}
+
 fn h_show_kept(a: &mut EditorApp) {
     if let Some(p) = a.project_ui.kept_version.as_deref() {
         crate::shell::xlsx_head::show_in_folder(p);
@@ -1146,8 +1155,7 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
     if upgraded.is_some() {
         let msg = match &backup {
             Some(b) => {
-                let name = file_name(b);
-                a.sh.cat.tf("project.upgraded", &[("backup", name.as_str())])
+                upgraded_text(&a.sh.cat, &file_name(b))
             }
             None => a.sh.cat.t("project.upgraded_ro"),
         };
@@ -1158,6 +1166,13 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         a.sh.toasts.push(Level::Info, msg, None);
     }
     tell_withdrawn(a, &path.display().to_string());
+}
+
+/// The file is written at the first save: the text says so, and who cannot open it after that.
+fn upgraded_text(cat: &ddc_ui::Catalog, backup: &str) -> String {
+    let done = cat.tf("project.upgraded", &[("backup", backup)]);
+    let older = cat.tf("project.upgraded_older", &[("version", ddc_model::LAST_REFUSING.1)]);
+    format!("{done}\n{older}")
 }
 
 /// Once per project: which values are no longer shipped, with the way to the window for them.
@@ -2612,6 +2627,32 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    #[test]
+    fn new_after_a_saved_project_opens_on_the_plan() {
+        let (mut a, d) = app("newplan");
+        add_level(&mut a, "kept work", 9.0);
+        saved_project(&mut a, &d, "house.ddc");
+        let ctx = crate::layout_contract::font_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let frames = |a: &mut EditorApp| {
+            for _ in 0..8 {
+                let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+                let _ = ctx.run(input, |c| a.ui(c, None));
+            }
+        };
+        frames(&mut a);
+        assert!(!a.view3d, "before New");
+        a.run("file.new");
+        assert!(!has_level(&a, "kept work"));
+        assert!(!a.view3d, "right after New");
+        frames(&mut a);
+        assert!(!a.view3d, "New ends on the 3D view");
+        a.set_focus(None, &[crate::shell::onboard::Focus::Model]);
+        a.run("file.new");
+        assert!(a.view3d, "a 3D start was chosen: New keeps it");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     /// A project emptied by a cut write or removed by a sync client: its kept version is offered
     /// and brings the work back, bound to no file.
     #[test]
@@ -3546,7 +3587,7 @@ mod tests {
         (saved_project(a, d, name), first)
     }
 
-    fn parts_left(path: &Path, parts: &[(String, i64)]) -> i64 {
+    fn parts_left(path: &Path, parts: &[(&str, i64)]) -> i64 {
         let m = Model::open_copy(path.to_str().unwrap()).unwrap();
         parts
             .iter()
@@ -3751,6 +3792,16 @@ mod tests {
     }
 
     #[test]
+    fn the_upgrade_notice_names_the_versions_that_cannot_open_the_file() {
+        for &lang in Lang::ALL {
+            let t = upgraded_text(&Catalog::new(lang), "house.ddc.bak-v66");
+            assert!(t.contains("house.ddc.bak-v66"), "{lang:?}: {t}");
+            assert!(t.contains(ddc_model::LAST_REFUSING.1), "{lang:?}: {t}");
+            assert!(!t.contains("upgraded_older"), "{lang:?}: {t}");
+        }
+    }
+
+    #[test]
     fn strings_and_commands_exist_in_both_languages() {
         let reg = Registry::builtin();
         for id in ["file.new", "file.open", "file.save", "file.save_as"] {
@@ -3786,6 +3837,7 @@ mod tests {
                 "project.save_failed.body",
                 "project.saved",
                 "project.upgraded",
+                "project.upgraded_older",
                 "project.upgraded_ro",
                 "project.read_only_toast",
                 "project.filter",

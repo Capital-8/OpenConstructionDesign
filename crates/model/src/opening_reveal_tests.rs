@@ -248,6 +248,30 @@ fn near_another_wall_the_hole_stays_square_and_body_and_figures_agree() {
 }
 
 #[test]
+fn a_wall_across_the_hole_counts_only_where_it_stands() {
+    // (second wall, its height, the hole stays square)
+    let cases = [
+        ("ends at the inner face", (4.0, 0.1675), (4.0, 5.0), 3.0, true),
+        ("ends short of the wall", (4.0, 0.5), (4.0, 5.0), 3.0, false),
+        ("lower than the window", (4.0, 0.0), (4.0, 5.0), 0.8, false),
+        ("beside the window", (2.0, 0.0), (2.0, 5.0), 3.0, false),
+        ("a lining along the wall", (1.0, 0.335), (7.0, 0.335), 3.0, false),
+    ];
+    for (name, a, b, height, square) in cases {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = wall_type(&mut m, "Clad", &LAYERS);
+        let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+        let s = WallSpec { a, b, level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None };
+        m.add_walls_bound(&[s], &[0.0]).unwrap();
+        let o = window(&mut m, w, 3.5);
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+        assert_eq!(m.opening_reveal_refusal(o).unwrap(), square.then_some(RevealRefusal::Joint), "{name}");
+        near(&body(&m, w), &rows(&m, w), name);
+    }
+}
+
+#[test]
 fn a_joined_column_does_not_take_the_added_volume() {
     let (mut m, lv, _, w, o) = one();
     let t = m.add_member_type("C300", &Shape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();
@@ -382,6 +406,47 @@ fn an_edit_measures_only_the_walls_around_it() {
         m.add_wall(&part).unwrap();
     });
     set_verify(false);
+}
+
+/// `n` walls far apart, each with a window that has a depth and an overlap.
+#[cfg(feature = "sql-count")]
+fn street(n: usize) -> (Model, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let wt = wall_type(&mut m, "Clad", &LAYERS);
+    let wins = (0..n)
+        .map(|k| {
+            let y = 5.0 * k as f64;
+            let w = wall(&mut m, lv, wt, (0.0, y), (8.0, y));
+            let o = window(&mut m, w, 2.0);
+            m.set_opening_reveal(o, Some(&at_masonry(even(0.03)))).unwrap();
+            o
+        })
+        .collect();
+    m.count_sql().unwrap();
+    (m, wins)
+}
+
+#[cfg(feature = "sql-count")]
+#[test]
+fn an_edit_takes_the_same_statements_however_many_windows_have_a_rule() {
+    let taken = |n: usize| {
+        let (m, wins) = street(n);
+        crate::sql_count::take();
+        super::place_fills(&m.db).unwrap();
+        let place = crate::sql_count::take().statements;
+        m.db.execute("UPDATE opening SET reveal=NULL WHERE id=?1", [wins[1]]).unwrap();
+        crate::sql_count::take();
+        crate::host_voids::sync(&m.db).unwrap();
+        let sync = crate::sql_count::take().statements;
+        assert_eq!(m.host_cuts().unwrap().len(), n - 1);
+        let own: i64 = m.db.query_row("SELECT count(*) FROM host_cut_reveal", [], |r| r.get(0)).unwrap();
+        assert_eq!(own as usize, n - 1);
+        (place, sync)
+    };
+    let few = taken(3);
+    assert!(few.0 > 0 && few.1 > 0);
+    assert_eq!(taken(12), few);
 }
 
 #[test]

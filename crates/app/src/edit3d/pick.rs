@@ -691,6 +691,35 @@ impl Bodies {
         out
     }
 
+    /// Shown bodies that come closer to the ray than `base + k * depth` and begin before `max_t`,
+    /// from near to far, and the boxes looked at. A big scene waits for its index, as for the
+    /// exact hit.
+    pub(super) fn beside(&self, scene: &Scene, r: &Ray, q: &Query, base: f32, k: f32, max_t: f32, cap: usize) -> (Vec<usize>, usize) {
+        let mut looked = 0;
+        let ids = self.cands(scene, q, |ix| {
+            let (v, n) = ix.beside(r, base, k, max_t, cap);
+            looked = n;
+            v
+        });
+        looked += ids.len();
+        let near = |i: usize| crate::spatial::beside_box(r, &self.list[i].aabb, base, k).filter(|t| *t <= max_t);
+        let mut v: Vec<(f32, usize)> = ids.into_iter().filter_map(|i| Some((near(i)?, i))).collect();
+        v.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        (v.into_iter().map(|x| x.1).collect(), looked)
+    }
+
+    /// Another element than `own` hides what lies `t` along the ray.
+    pub(super) fn covered(&self, scene: &Scene, r: &Ray, q: &Query, own: usize, t: f32) -> bool {
+        self.cands(scene, q, |ix| ix.along(r)).into_iter().any(|i| {
+            let b = &self.list[i];
+            i != own
+                && b.rank == 0
+                && !b.target.is_some_and(is_grid)
+                && ray_aabb(r, &b.aabb).is_some_and(|x| x < t)
+                && b.nearest(scene, r, &|x| q.keeps(r.at(x))).is_some_and(|x| x.0 < t)
+        })
+    }
+
     /// Distance along `r` to the nearest triangle of any body except grids, pickable or not.
     fn first_surface(&self, scene: &Scene, r: &Ray, q: &Query) -> f32 {
         let mut best = f32::INFINITY;
@@ -1589,6 +1618,281 @@ pub(crate) mod tests {
         assert_eq!(open.first().map(|h| h.target), Some(t), "a free axis is picked");
         let hidden = b(Some(wall)).hits_px(&s, &cam, on, &ALL, GRID_PX);
         assert!(hidden.is_empty(), "the axis behind the wall is not hit: {hidden:?}");
+    }
+
+    /// A rod of 1 cm, 60 m away: far thinner than a pixel.
+    #[test]
+    fn a_thin_rod_is_taken_beside_the_pointer_unless_hidden_or_cut_away() {
+        use crate::edit3d::pick_fast::THIN_PX;
+        let mut oc = ddc_render::OrbitCamera::default();
+        (oc.target, oc.distance, oc.pitch) = (Vec3::ZERO, 60.0, 0.4);
+        let s = Scene::default();
+        let t = Target::new(Cat::Mep, 5);
+        let (pos, tris) = bar(Vec3::Z * -4.0, Vec3::Z * 4.0, 0.01, 0.01, Vec3::X);
+        let rod = Body::own(t, pos, tris, 0);
+        for ortho in [false, true] {
+            oc.ortho = ortho;
+            let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+            let on = cam.to_screen(Vec3::ZERO).unwrap();
+            let at = |x: f32| on + egui::vec2(x, 0.0);
+            let take = |list: Vec<Body>, x: f32, q: &Query| Bodies::from_list(list).pointed(&s, &cam, at(x), q).first().map(|h| h.target);
+            assert_eq!(take(vec![rod.clone()], 3.0, &ALL), Some(t), "ortho {ortho}");
+            assert_eq!(take(vec![rod.clone()], -3.0, &ALL), Some(t), "ortho {ortho}");
+            assert_eq!(take(vec![rod.clone()], THIN_PX + 3.0, &ALL), None, "ortho {ortho}: too far");
+            // 10 m nearer to the eye, its edges many px away
+            let wall = cube(Target::new(Cat::Wall, 9), oc.back() * 10.0 - Vec3::Z, 2.0);
+            let b = Bodies::from_list(vec![rod.clone(), wall]);
+            for x in [-3.0, 3.0] {
+                // all that Tab goes through
+                assert_eq!(ids(&b, &cam, at(x)), [(Cat::Wall, 9)], "ortho {ortho}: hidden");
+            }
+            let away = ddc_render::Clip { bx: Some(Aabb { min: Vec3::splat(9.0), max: Vec3::splat(10.0) }), ..Default::default() };
+            assert_eq!(take(vec![rod.clone()], 3.0, &Query { clip: away, ..ALL }), None, "ortho {ortho}: cut away");
+            let mut b = Bodies::from_list(vec![rod.clone()]);
+            b.mark_unseen(vec![true]);
+            assert!(b.pointed(&s, &cam, at(3.0), &ALL).is_empty(), "ortho {ortho}: not shown");
+        }
+    }
+
+    /// A thick element is hit or missed: a click on the ground beside a wall stays a click beside it.
+    #[test]
+    fn nothing_thick_is_taken_beside_the_pointer() {
+        let oc = ddc_render::OrbitCamera { target: Vec3::ZERO, pitch: 0.0, yaw: 0.0, distance: 20.0, ..Default::default() };
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let b = Bodies::from_list(vec![cube(Target::new(Cat::Wall, 9), Vec3::ZERO, 4.0)]);
+        let s = Scene::default();
+        let (mut x, y) = (400.0, cam.to_screen(Vec3::new(0.0, 0.0, 2.0)).unwrap().y);
+        while !b.hits(&s, &cam.ray(pos2(x, y))).is_empty() {
+            x += 1.0;
+        }
+        assert!(x > 420.0 && x < 700.0, "the side of the cube: {x}");
+        assert!(b.pointed(&s, &cam, pos2(x + 2.0, y), &ALL).is_empty());
+    }
+
+    /// Looks along -Y at a wall 4 m high at y = 0 from 20 m; (camera, wall).
+    fn before_a_wall() -> (Cam, Body) {
+        let oc = ddc_render::OrbitCamera { target: Vec3::new(0.0, 0.0, 2.0), pitch: 0.0, yaw: std::f32::consts::FRAC_PI_2, distance: 20.0, ..Default::default() };
+        let (pos, tris) = bar(Vec3::new(-6.0, -0.1, 2.0), Vec3::new(6.0, -0.1, 2.0), 0.2, 4.0, Vec3::Z);
+        (Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0))), Body::own(Target::new(Cat::Wall, 1), pos, tris, 0))
+    }
+
+    fn pipe(id: i64, x: f32, y: f32) -> Body {
+        let (pos, tris) = bar(Vec3::new(x, y, 0.5), Vec3::new(x, y, 3.5), 0.02, 0.02, Vec3::X);
+        Body::own(Target::new(Cat::Mep, id), pos, tris, 0)
+    }
+
+    fn ids(b: &Bodies, cam: &Cam, at: Pos2) -> Vec<(Cat, i64)> {
+        b.pointed(&Scene::default(), cam, at, &ALL).iter().map(|h| (h.target.cat, h.target.id)).collect()
+    }
+
+    /// A pipe before a wall is taken some px beside it, the wall is the next one; behind the wall
+    /// it is not offered, and farther off the wall alone is.
+    #[test]
+    fn a_pipe_before_a_wall_wins_and_one_behind_it_does_not() {
+        let (cam, wall) = before_a_wall();
+        let on = |y: f32| cam.to_screen(Vec3::new(1.0, y, 2.0)).unwrap();
+        let px = |p: Pos2, x: f32| p + egui::vec2(x, 0.0);
+        let b = Bodies::from_list(vec![wall.clone(), pipe(5, 1.0, 0.3)]);
+        let (w, p) = ((Cat::Wall, 1), (Cat::Mep, 5));
+        for x in [-4.0, 0.0, 4.0] {
+            assert_eq!(ids(&b, &cam, px(on(0.3), x)), [p, w], "{x} px");
+        }
+        assert_eq!(ids(&b, &cam, px(on(0.3), 9.0)), [w]);
+        let b = Bodies::from_list(vec![wall, pipe(5, 1.0, -1.0)]);
+        assert_eq!(ids(&b, &cam, px(on(-1.0), 3.0)), [w]);
+        assert_eq!(ids(&b, &cam, on(-1.0))[0], w);
+    }
+
+    /// Beside an edge of a thin bar the face turned to the eye gives the normal, not the one the
+    /// edge shares with it.
+    #[test]
+    fn a_thin_hit_has_the_normal_of_the_face_seen() {
+        let (cam, _) = before_a_wall();
+        let b = Bodies::from_list(vec![pipe(5, 1.0, 0.3)]);
+        let on = cam.to_screen(Vec3::new(1.0, 0.3, 2.0)).unwrap();
+        for x in [-3.0, 3.0] {
+            let h = b.pointed(&Scene::default(), &cam, on + egui::vec2(x, 0.0), &ALL);
+            assert!(h.len() == 1 && h[0].normal.y > 0.9, "{x} px: {h:?}");
+        }
+    }
+
+    /// A low thin wall seen from above at an angle, taken from beside its far top edge: the hit is on
+    /// its front, which shows most, and on the top only where the pointer is on the top.
+    #[test]
+    fn beside_a_thin_wall_seen_from_above_the_front_is_the_face() {
+        let oc = ddc_render::OrbitCamera { target: Vec3::ZERO, pitch: 0.8, yaw: std::f32::consts::FRAC_PI_2, distance: 14.0, ..Default::default() };
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let (pos, tris) = bar(Vec3::new(-2.0, 0.0, 0.0), Vec3::new(2.0, 0.0, 0.0), 0.05, 0.2, Vec3::Z);
+        let b = Bodies::from_list(vec![Body::own(Target::new(Cat::Wall, 1), pos, tris, 0)]);
+        let far = cam.to_screen(Vec3::new(0.3, -0.025, 0.1)).unwrap();
+        let foot = cam.to_screen(Vec3::new(0.3, 0.025, -0.1)).unwrap();
+        for at in [far - egui::vec2(0.0, 3.0), foot + egui::vec2(0.0, 3.0)] {
+            let h = b.pointed(&Scene::default(), &cam, at, &ALL);
+            assert!(h.len() == 1 && h[0].normal.y > 0.99 && (h[0].point.y - 0.025).abs() < 2e-3, "{at:?}: {h:?}");
+        }
+        let top = b.pointed(&Scene::default(), &cam, cam.to_screen(Vec3::new(0.3, 0.0, 0.1)).unwrap(), &ALL);
+        assert!(top[0].normal.z > 0.99, "{top:?}");
+        // the front half cut away: the point stays on what is left
+        let back = ddc_render::Clip { bx: Some(Aabb { min: Vec3::new(-9.0, -9.0, -9.0), max: Vec3::new(9.0, 0.0, 9.0) }), ..Default::default() };
+        let q = Query { clip: back, ..ALL };
+        let h = b.pointed(&Scene::default(), &cam, far - egui::vec2(0.0, 3.0), &q);
+        assert!(h.len() == 1 && q.keeps(h[0].point), "{h:?}");
+    }
+
+    /// A bar of a railing is taken by a click on it from 4 m to 400 m, before a wall and over
+    /// nothing; between two bars that stand far apart on the screen the click goes through.
+    #[test]
+    fn a_bar_of_a_railing_is_taken_near_and_far() {
+        let (mut pos, mut tris): (Vec<Vec3>, Vec<[u32; 3]>) = (vec![], vec![]);
+        for k in -40..=40 {
+            let x = k as f32 * 0.12;
+            let (p, t) = bar(Vec3::new(x, 0.0, 0.0), Vec3::new(x, 0.0, 1.0), 0.015, 0.015, Vec3::X);
+            let n = pos.len() as u32;
+            pos.extend(p);
+            tris.extend(t.into_iter().map(|t| t.map(|i| i + n)));
+        }
+        let rail = Body::own(Target::new(Cat::Mesh, 7), pos, tris, 0);
+        let wall = cube(Target::new(Cat::Wall, 9), Vec3::new(0.0, -20.0, 0.0), 30.0);
+        for d in [4.0, 10.0, 25.0, 60.0, 150.0, 400.0] {
+            let oc = ddc_render::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.5), pitch: 0.0, yaw: std::f32::consts::FRAC_PI_2, distance: d, ..Default::default() };
+            let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+            let on = |x: f32| cam.to_screen(Vec3::new(x, 0.0, 0.5)).unwrap();
+            for list in [vec![rail.clone()], vec![rail.clone(), wall.clone()]] {
+                let b = Bodies::from_list(list);
+                for (k, off) in (-10..=10).flat_map(|k| [-0.7, 0.0, 0.7].map(|o| (k, o))) {
+                    let got = ids(&b, &cam, on(k as f32 * 0.12) + egui::vec2(off, 0.0));
+                    assert_eq!(got.first(), Some(&(Cat::Mesh, 7)), "{d} m, bar {k}, {off} px: {got:?}");
+                }
+            }
+        }
+        let oc = ddc_render::OrbitCamera { target: Vec3::new(0.0, 0.0, 0.5), pitch: 0.0, yaw: std::f32::consts::FRAC_PI_2, distance: 4.0, ..Default::default() };
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let b = Bodies::from_list(vec![rail, wall]);
+        assert_eq!(ids(&b, &cam, cam.to_screen(Vec3::new(0.06, 0.0, 0.5)).unwrap()), [(Cat::Wall, 9)], "between two bars");
+    }
+
+    /// The corner of a wall is no thin element: a pipe before it wins there too, and right beside
+    /// the corner the wall is not offered.
+    #[test]
+    fn a_pipe_before_the_corner_of_a_wall_wins() {
+        let (cam, wall) = before_a_wall();
+        let corner = cam.to_screen(Vec3::new(6.0, 0.0, 4.0)).unwrap();
+        let mid = cam.to_screen(Vec3::new(0.0, 0.0, 2.0)).unwrap();
+        let into = egui::vec2((mid.x - corner.x).signum(), (mid.y - corner.y).signum());
+        let (pos, tris) = bar(Vec3::new(5.93, 0.3, 0.5), Vec3::new(5.93, 0.3, 4.5), 0.02, 0.02, Vec3::X);
+        let pipe = Body::own(Target::new(Cat::Mep, 5), pos, tris, 0);
+        let b = Bodies::from_list(vec![wall.clone(), pipe]);
+        for d in [2.0, 3.0] {
+            assert_eq!(ids(&b, &cam, corner + into * d), [(Cat::Mep, 5), (Cat::Wall, 1)], "{d} px inside the corner");
+        }
+        let b = Bodies::from_list(vec![wall]);
+        for out in [egui::vec2(-into.x, 0.3 * into.y), egui::vec2(0.3 * into.x, -into.y), -into] {
+            assert!(ids(&b, &cam, corner + out * 3.0).is_empty(), "{out:?}");
+        }
+    }
+
+    /// An element whose far part lies under the pointer behind the wall is still taken by its thin
+    /// part before the wall, and given once.
+    #[test]
+    fn the_part_behind_the_wall_does_not_hide_the_part_before_it() {
+        let (cam, wall) = before_a_wall();
+        let near = pipe(5, 1.0, 0.3);
+        let far = cube(Target::new(Cat::Mep, 5), Vec3::new(1.0, -3.0, 1.0), 2.0);
+        let b = Bodies::from_list(vec![wall, near, far]);
+        let at = cam.to_screen(Vec3::new(1.0, 0.3, 2.0)).unwrap() + egui::vec2(3.0, 0.0);
+        assert_eq!(ids(&b, &cam, at), [(Cat::Mep, 5), (Cat::Wall, 1)]);
+    }
+
+    /// Of two pipes close together the one hit wins, between them the nearer on the screen; the
+    /// other is next.
+    #[test]
+    fn of_two_pipes_the_one_under_the_pointer_wins() {
+        let (cam, wall) = before_a_wall();
+        // b stands nearer to the eye and some px beside a
+        let b = Bodies::from_list(vec![wall, pipe(5, 1.0, 0.3), pipe(6, 1.1, 0.6)]);
+        let (a, c) = (cam.to_screen(Vec3::new(1.0, 0.3, 2.0)).unwrap(), cam.to_screen(Vec3::new(1.1, 0.6, 2.0)).unwrap());
+        let gap = c.x - a.x;
+        assert!((2.5..4.9).contains(&gap.abs()), "{gap} px");
+        assert_eq!(ids(&b, &cam, a), [(Cat::Mep, 5), (Cat::Mep, 6), (Cat::Wall, 1)]);
+        assert_eq!(ids(&b, &cam, c), [(Cat::Mep, 6), (Cat::Mep, 5), (Cat::Wall, 1)]);
+        assert_eq!(ids(&b, &cam, a - egui::vec2(gap.signum() * 2.0, 0.0)), [(Cat::Mep, 5), (Cat::Wall, 1)]);
+    }
+
+    /// Beside the handle of a door the door is hit: the handle is the same element, given once.
+    #[test]
+    fn beside_the_handle_of_a_door_the_door_is_taken_once() {
+        let (cam, wall) = before_a_wall();
+        let door = Target::new(Cat::Opening, 7);
+        let (pos, tris) = bar(Vec3::new(0.0, 0.0, 1.0), Vec3::new(1.0, 0.0, 1.0), 0.1, 2.0, Vec3::Z);
+        let leaf = Body::own(door, pos, tris, 0);
+        let (pos, tris) = bar(Vec3::new(0.8, 0.1, 1.0), Vec3::new(0.9, 0.1, 1.0), 0.02, 0.02, Vec3::Z);
+        let b = Bodies::from_list(vec![wall, leaf, Body::own(door, pos, tris, 0)]);
+        let at = cam.to_screen(Vec3::new(0.85, 0.1, 1.0)).unwrap();
+        for y in [0.0, 3.0, 5.0] {
+            assert_eq!(ids(&b, &cam, at + egui::vec2(0.0, y)), [(Cat::Opening, 7), (Cat::Wall, 1)], "{y} px");
+        }
+    }
+
+    /// 100 000 rods before a floor: the pointer meets the nearest by few boxes and triangles, from
+    /// near to far, and a mesh far over the budget nearer to the eye does not use it up.
+    #[test]
+    fn a_pointer_move_in_a_dense_scene_looks_at_little() {
+        use ddc_render::glam::Mat4;
+        let mesh = |pos: Vec<Vec3>, tris: Vec<[u32; 3]>| {
+            SceneMesh { positions: pos.iter().map(|p| p.to_array()).collect(), triangles: tris, ..Default::default() }
+        };
+        let (pos, tris) = bar(Vec3::Z * -0.5, Vec3::Z * 0.5, 0.01, 0.01, Vec3::X);
+        let rod = Arc::new(mesh(pos, tris));
+        let inst: Vec<Inst> = (0..100_000u32)
+            .map(|i| Inst { m: Mat4::from_translation(Vec3::new((i % 100) as f32, (i / 100 % 100) as f32, (i / 10_000) as f32 * 1.5)), element: i + 1 })
+            .collect();
+        // a sheet of 80 000 triangles above everything, with a hole around the ray
+        let (mut pos, mut tris) = (vec![], vec![]);
+        for i in 0..40_000u32 {
+            let p = Vec3::new((i % 200) as f32 * 0.5, (i / 200) as f32 * 0.5, 20.0);
+            if (p + Vec3::new(0.25, 0.25, 0.0) - Vec3::new(50.25, 50.25, 20.0)).length() < 2.5 {
+                continue;
+            }
+            let k = pos.len() as u32;
+            pos.extend([p, p + Vec3::X * 0.5, p + Vec3::new(0.5, 0.5, 0.0), p + Vec3::Y * 0.5]);
+            tris.extend([[k, k + 1, k + 2], [k, k + 2, k + 3]]);
+        }
+        let s = Scene::new(vec![mesh(pos, tris)]).with_instanced(vec![Instanced::new(1, rod, inst.clone())]);
+        let grp = &s.instanced[0];
+        let sheet = Aabb { min: Vec3::new(0.0, 0.0, 20.0), max: Vec3::new(100.0, 100.0, 20.0) };
+        let mut list = vec![Body { target: Some(Target::new(Cat::Roof, 1)), src: Src::Scene(vec![0]), aabb: sheet, rank: 0, feat: None }];
+        list.extend(inst.iter().enumerate().map(|(k, i)| Body {
+            target: Some(Target::new(Cat::Mep, k as i64)),
+            src: Src::Inst { g: 0, k },
+            aabb: grp.world_bounds(i),
+            rank: 0,
+            feat: None,
+        }));
+        let b = Bodies::from_list(list);
+        let ix = crate::spatial::Index::build(&s);
+        let q = Query { index: Some(&ix), ..ALL };
+        let oc = ddc_render::OrbitCamera { target: Vec3::new(50.25, 50.25, 13.5), pitch: 1.4, yaw: 0.3, distance: 30.0, ..Default::default() };
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(1600.0, 1000.0)));
+        let rod_at = |x: f32, y: f32| cam.to_screen(Vec3::new(x, y, 14.0)).unwrap();
+        let at = rod_at(50.0, 50.0) + egui::vec2(3.0, 0.0);
+        let got = b.pointed(&s, &cam, at, &q);
+        assert!(got.first().is_some_and(|h| h.target.cat == Cat::Mep), "{got:?}");
+        let (mut boxes, mut tris, mut rays) = (0, 0, 0);
+        let n = 200;
+        let (mut exact_ms, mut all_ms) = (0.0, 0.0);
+        for i in 0..n {
+            let p = pos2(200.0 + 6.0 * i as f32, 150.0 + 3.5 * i as f32);
+            let t0 = std::time::Instant::now();
+            let hits = b.hits_px(&s, &cam, p, &q, GRID_PX);
+            exact_ms += t0.elapsed().as_secs_f64() * 1e3;
+            let (_, c) = b.thin_px(&s, &cam, p, &q, &hits);
+            all_ms += t0.elapsed().as_secs_f64() * 1e3;
+            (boxes, tris, rays) = (boxes.max(c.boxes), tris.max(c.tris), rays.max(c.rays));
+        }
+        let n = n as f64;
+        // straight to the stream: the log of a passing test shows it too
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("100k pick: exact {:.4} ms, with thin {:.4} ms per move; most boxes {boxes}, triangles {tris}, rays {rays}\n", exact_ms / n, all_ms / n).as_bytes());
+        assert!(boxes < 6_000 && tris < 3_000 && rays < 200, "{boxes} boxes, {tris} triangles, {rays} rays");
     }
 
     fn down(x: f32, y: f32) -> Ray {

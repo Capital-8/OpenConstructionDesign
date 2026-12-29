@@ -19,6 +19,7 @@ use super::step::{list, r, real, reals, text, Step};
 mod adv;
 mod classify_auto;
 mod covers;
+pub(super) mod cuts;
 pub(super) mod comp_types;
 mod elem_types;
 mod library_types;
@@ -30,6 +31,7 @@ mod foreign;
 mod freeform;
 mod shell_elem;
 mod guids;
+pub(crate) use guids::own_unlinked;
 mod ifc2x3;
 mod matdef;
 mod mep;
@@ -453,7 +455,7 @@ pub fn export_ifc_with_warnings(model: &Model) -> Result<(String, Vec<String>), 
     let lang = crate::words::model_lang(model, "en");
     g.warnings.extend(crate::ifc::weights_unit_note(model, &lang));
     let missing = sink::not_written(model, &g)?;
-    g.warnings.extend(sink::cuts_left_out(model, None)?);
+    g.warnings.extend(sink::cuts_not_in(model, None, &g.cuts_lost)?);
     g.warnings.extend(sink::left_out(&missing));
     let text = step.finish("model.ifc");
     // Every real written passes through here: NaN/inf must never reach a file.
@@ -755,6 +757,8 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let mut mass_joins = None;
     let net = model.mep_network(None).map_err(|e| e.to_string())?;
     let extra = extra::prepare(model)?;
+    lap.to("ifc.cuts");
+    let cut = cuts::plan(model)?;
     let struct_bodies = structure::load(model)?;
     let mut mep_out = mep::MepOut {
         devices: mep::device_ports(model, &net)?,
@@ -1693,6 +1697,9 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     library_types::write(&mut c, model, &layer_sets)?;
     // void hosts may sit on other levels: relate after all levels
     solids::relate_voids(&mut c, &solid_voids);
+    let places: HashMap<i64, (u32, f64)> = levels.iter().zip(&storey_pls).map(|(l, p)| (l.0, (*p, l.2))).collect();
+    let lost = cuts::write(&mut c, model, &cut, body_ctx, &places)?;
+    c.g.cuts_lost = [cut.failed.clone(), lost].concat();
     let level_ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
     solids::assemblies(&mut c, &solid_asm, &level_ids, &storey_pls, &mut storey_walls);
     comp_types::write(&mut c, model, &comp_type_out)?;
@@ -2822,6 +2829,18 @@ fn rect_prof(c: &mut Ctx, cx: f64, w: f64, h: f64) -> u32 {
     )
 }
 
+/// Plan outline of a piece `len` long and `t` thick whose ends run `k` along it per unit across.
+fn leaning_prof(c: &mut Ctx, len: f64, t: f64, k: [f64; 2]) -> u32 {
+    let y = t / 2.0;
+    let mut pts: Vec<u32> = [(-k[0] * y, -y), (len - k[1] * y, -y), (len + k[1] * y, y), (k[0] * y, y)]
+        .iter()
+        .map(|p| c.point2(p.0, p.1))
+        .collect();
+    pts.push(pts[0]);
+    let poly = c.s.add("IFCPOLYLINE", &[list(&pts)]);
+    c.s.add("IFCARBITRARYCLOSEDPROFILEDEF", &[s(".AREA."), s(NONE), r(poly)])
+}
+
 /// Curtain walls of a level: IfcCurtainWall (axis only) aggregating one IfcPlate / IfcDoor /
 /// IfcWindow per non-empty cell and one IfcMember per mullion segment, all in storey
 /// coordinates; quantities from the model's layout.
@@ -2936,8 +2955,13 @@ fn curtain_walls(
                     &[s(".AREA."), s(NONE), r(poly)],
                 );
                 part_body(c, g, dn(base + nrm * (t / 2.0)), -nrm, side, prof, t)
-            } else {
+            } else if cell.skew == [0.0; 2] {
                 let prof = rect_prof(c, cx, w, t);
+                part_body(c, g, o, up, x, prof, h)
+            } else {
+                // on a curve the ends lean onto the mullion faces; seen from the other end they swap
+                let [k0, k1] = cell.skew;
+                let prof = leaning_prof(c, w, t, if flip { [k1, k0] } else { [k0, k1] });
                 part_body(c, g, o, up, x, prof, h)
             };
             let label = if panel.name.is_empty() {
@@ -3025,7 +3049,13 @@ fn curtain_walls(
             let z = dir * (1.0 / blen);
             let x = bar.normal.cross(z).normalized();
             let o = dn(bar.a + bar.inward * (sec.width() / 2.0));
-            let (mpl, pds) = part_body(c, g, o, z, x, prof, blen);
+            let (mpl, pds) = match sec {
+                Section::Rect { w, d } if bar.skew != [0.0; 2] => {
+                    let prof = leaning_prof(c, blen, d, bar.skew);
+                    part_body(c, g, o - up * (w / 2.0), up, z, prof, w)
+                }
+                _ => part_body(c, g, o, z, x, prof, blen),
+            };
             let bar_kind = |kind: &str| {
                 let dir = if bar.vertical { 'v' } else { 'h' };
                 format!("{kind}:{dir}:{}:{}", bar.line, bar.seg)

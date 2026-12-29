@@ -549,7 +549,7 @@ fn row(
         hot,
         acts,
         |ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     kit::badge(ui, th, &cat.t(key), tone);
                     if r.example {
@@ -972,7 +972,7 @@ mod tests {
             width[3],
             Cell::Text("SP 1.13130.2020 (amend. 1-3, 2025)".into())
         );
-        assert_eq!(width[4], Cell::Text("p.4.2.19".into()));
+        assert_eq!(width[4], Cell::Text("p.4.2.19, unconfirmed number, please check".into()));
         assert_eq!(
             (width[7].clone(), width[8].clone()),
             (Cell::Num(0.7), Cell::Num(0.8))

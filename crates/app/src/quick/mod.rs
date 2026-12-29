@@ -464,6 +464,10 @@ fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     if app.quick.typing.1 || ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
         return;
     }
+    // Enter and Space belong to the elevation typed for a new level
+    if app.sview.level_tool {
+        return;
+    }
     let (space, enter) = ctx.input(|i| {
         let plain = i.modifiers.is_none();
         (
@@ -541,11 +545,21 @@ fn h_hud(app: &mut EditorApp) {
     app.quick.ux.hud_pinned = !seen;
     app.quick.hud.closed = false;
     app.quick.dirty = true;
+    if app.ed.selection.is_empty() {
+        app.say_outcome("app.hud", on_off(!seen));
+    }
+}
+
+fn on_off(on: bool) -> &'static str {
+    if on { "sb.on" } else { "sb.off" }
 }
 
 fn h_bar(app: &mut EditorApp) {
     app.quick.ux.bar_off = !app.quick.ux.bar_off;
     app.quick.dirty = true;
+    if app.sbar.recent.rect().is_none() {
+        app.say_outcome("app.recent_bar", on_off(!app.quick.ux.bar_off));
+    }
 }
 
 fn h_menu(app: &mut EditorApp) {
@@ -937,6 +951,23 @@ mod tests {
         track_project(&mut a);
         assert_eq!(a.quick.sets.list.len(), 1);
         assert_eq!(a.quick.sets.list[0].level, a.ed.level);
+    }
+
+    /// While a level is placed in a section Enter ends its typed elevation; the right click menu
+    /// stays.
+    #[test]
+    fn the_level_tool_keeps_enter_and_leaves_the_menu() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Select);
+        for on in [false, true] {
+            a.sview.level_tool = on;
+            let enter = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let mut fire = vec![];
+            let ctx = egui::Context::default();
+            let _ = ctx.run(egui::RawInput { events: vec![enter], ..Default::default() }, |c| keys(&mut a, c, &mut fire));
+            assert_eq!(fire.is_empty(), on, "{fire:?}");
+            assert!(idle(&a), "the menu opens");
+        }
     }
 
     #[test]

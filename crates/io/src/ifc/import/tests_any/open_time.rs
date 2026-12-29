@@ -186,6 +186,22 @@ fn report(name: &str, mb: f64, o: &Opened) -> ([f64; 5], f64) {
 
 #[test]
 fn open_time_of_big_files_per_stage_within_budget() {
+    // tools/open_time_gate.py repeats the short file alone, to measure it finer than its limit
+    if std::env::var_os("DDC_OPEN_TIME_SHORT").is_none() {
+        open_time_of_the_big_file();
+    }
+    let t = Instant::now();
+    let src = round_trip(2_000);
+    let gen = t.elapsed().as_secs_f64();
+    let o = open("roundtrip2k", &src);
+    report("roundtrip2k", src.len() as f64 / 1e6, &o);
+    assert_eq!(count(&o.model, "wall"), 2_000);
+    assert_eq!(count(&o.model, "opening"), 4_000);
+    use std::io::Write as _;
+    let _ = writeln!(std::io::stderr(), "OPEN-TIME roundtrip2k fixture generated in {gen:.2} s");
+}
+
+fn open_time_of_the_big_file() {
     let t = Instant::now();
     let src = foreign(100_000);
     let gen = t.elapsed().as_secs_f64();
@@ -211,25 +227,16 @@ fn open_time_of_big_files_per_stage_within_budget() {
     // regression guard, generous for a debug build on a shared runner (measured: model 23 s,
     // whole open 56 s; runners differ by a third); a release build is several times faster
     let (model_max, total_max) = if cfg!(debug_assertions) { (45.0, 150.0) } else { (10.0, 30.0) };
+    // tools/open_time_gate.py judges against the released version on the same machine instead
+    let gated = std::env::var_os("DDC_OPEN_TIME_GATED").is_some();
     assert!(
-        sums[3] <= model_max,
+        gated || sums[3] <= model_max,
         "100k products: model build took {:.1} s, budget {model_max} s",
         sums[3]
     );
-    assert!(total <= total_max, "100k products: open took {total:.1} s, budget {total_max} s");
-
-    let t = Instant::now();
-    let src = round_trip(2_000);
-    let gen2 = t.elapsed().as_secs_f64();
-    let o = open("roundtrip2k", &src);
-    report("roundtrip2k", src.len() as f64 / 1e6, &o);
-    assert_eq!(count(&o.model, "wall"), 2_000);
-    assert_eq!(count(&o.model, "opening"), 4_000);
+    assert!(gated || total <= total_max, "100k products: open took {total:.1} s, budget {total_max} s");
     use std::io::Write as _;
-    let _ = writeln!(
-        std::io::stderr(),
-        "OPEN-TIME fixtures generated in {gen:.2} s and {gen2:.2} s; foreign rows (wall, mesh, comp) {rows:?}"
-    );
+    let _ = writeln!(std::io::stderr(), "OPEN-TIME foreign100k fixture generated in {gen:.2} s; rows (wall, mesh, comp) {rows:?}");
 }
 
 /// Import of a generated 100k-product file, save as `.ddc`, checksum check and reopen; one

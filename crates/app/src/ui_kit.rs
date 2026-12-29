@@ -207,8 +207,29 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     let id = section_id(state_key);
     let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
     let f = ddc_ui::typo::font(ddc_ui::theme::Role::Section);
-    let (r, resp) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 20.0), egui::Sense::click());
+    // joined letters must touch, so right-to-left text gets no extra spacing
+    let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
+    let caps = text.to_uppercase();
+    let laid = |ui: &egui::Ui, shown: &str, wrap: f32| {
+        let format = egui::TextFormat { font_id: f.clone(), color: Color32::PLACEHOLDER, extra_letter_spacing: spacing, ..Default::default() };
+        let mut job = egui::text::LayoutJob::single_section(shown.to_owned(), format);
+        job.wrap.max_width = wrap;
+        ui.fonts(|fo| fo.layout_job(job))
+    };
+    let mut g = laid(ui, &ddc_ui::rtl::display(&caps), f32::INFINITY);
+    let room = (ui.available_width() - 14.0).max(1.0);
+    let mut high = 20.0;
+    // a title wider than the panel takes a second line: cut, it would lose its count too
+    if g.size().x > room {
+        g = if ddc_ui::rtl::contains_rtl(text) {
+            let lines = ddc_ui::rtl::display_wrapped(&caps, ddc_ui::i18n::rtl(), room, |t| laid(ui, t, f32::INFINITY).size().x);
+            laid(ui, &lines, f32::INFINITY)
+        } else {
+            laid(ui, &caps, room)
+        };
+        high = (g.size().y + 6.0).max(high);
+    }
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), high), egui::Sense::click());
     let col = if resp.hovered() {
         ui.visuals().widgets.hovered.fg_stroke.color
     } else {
@@ -225,24 +246,10 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         vec![rot(-3.5, -1.75), rot(0.0, 1.75), rot(3.5, -1.75)],
         Stroke::new(1.25, col),
     ));
-    let mut job = egui::text::LayoutJob::default();
-    // joined letters must touch, so right-to-left text gets no extra spacing
-    let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
-    job.append(
-        &ddc_ui::rtl::display(&text.to_uppercase()),
-        0.0,
-        egui::TextFormat {
-            font_id: f,
-            color: col,
-            extra_letter_spacing: spacing,
-            ..Default::default()
-        },
-    );
-    let g = ui.fonts(|fo| fo.layout_job(job));
     // the letters' middle on the row's middle, level with the chevron: centring the line box
     // of the small section font sets the caps 1.5 px off
     ui.painter().galley(
-        egui::pos2(r.left() + 14.0, r.center().y - x_mid(&g)),
+        egui::pos2(r.left() + 14.0, if high > 20.0 { r.center().y - g.size().y / 2.0 } else { r.center().y - x_mid(&g) }),
         g,
         col,
     );
@@ -393,8 +400,7 @@ pub fn grid_order<const N: usize>(ui: &egui::Ui) -> [usize; N] {
 
 /// A column inside a window: `ui.vertical` that keeps the side its lines start from.
 pub fn column<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
-    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
-    ui.with_layout(egui::Layout::top_down(side), add)
+    ddc_ui::widgets::column(ui, add)
 }
 
 /// `Grid::show` for every window: egui hands a grid the direction of its lines, and laid out
@@ -1221,12 +1227,27 @@ pub fn kv_widget_w<R>(
         return kv_widget_w(&mut row, k, want, add);
     }
     let label = key(ui, k).rect;
+    value_cell(ui, k, Some(label), want, add)
+}
+
+/// The value and unit cells of row `k`, its key cell already placed; no `label`: the whole key
+/// cell is free for the value.
+fn value_cell<R>(
+    ui: &mut egui::Ui,
+    k: &str,
+    label: Option<egui::Rect>,
+    want: f32,
+    add: impl FnOnce(&mut egui::Ui, f32) -> R,
+) -> R {
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
     let rtl = in_mirrored_row(ui);
-    let room = if rtl { label.left() - r.max.x } else { r.min.x - label.right() };
-    let room = (room - GAP).max(0.0);
-    let w = want.clamp(WIDGET_W, WIDGET_W + room);
+    let room = match label {
+        Some(l) if rtl => l.left() - r.max.x - GAP,
+        Some(l) => r.min.x - l.right() - GAP,
+        None => key_w(ui),
+    };
+    let w = want.clamp(WIDGET_W, WIDGET_W + room.max(0.0));
     let span = egui::Rect::from_min_size(
         egui::pos2(if rtl { r.max.x - WIDGET_W } else { r.min.x + WIDGET_W - w }, r.min.y),
         egui::vec2(w, h),
@@ -1285,6 +1306,39 @@ pub fn kv_dropdown_shown(
     kv_widget_w(ui, k, want, |ui, w| {
         ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
     })
+}
+
+/// As `kv_dropdown_shown` for a value that must be read whole: where the label leaves it too
+/// little room, the value takes the next row and grows across the empty label cell.
+pub fn kv_dropdown_whole(
+    ui: &mut egui::Ui,
+    k: &str,
+    salt: impl std::hash::Hash,
+    sel: &mut usize,
+    items: &[&str],
+    closed: Option<&str>,
+) -> egui::Response {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let shown = closed.or_else(|| items.get(*sel).copied()).unwrap_or("");
+    let want = ddc_ui::widgets::field::dropdown_want(ui, &th, &[shown], WIDGET_W);
+    let label_w = key_galley(ui, k, key_w(ui), weak(ui)).size().x;
+    if want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
+        return kv_dropdown_shown(ui, k, salt, sel, items, closed);
+    }
+    let add = |ui: &mut egui::Ui, w| {
+        ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
+    };
+    if let Some(mut row) = mirrored_row(ui) {
+        key(&mut row, k);
+        return kv_widget_w(ui, "", want, add);
+    }
+    let label = key(ui, k).rect;
+    // a label that already took a row of its own has left an empty key cell below it
+    if ui.cursor().top() < label.bottom() {
+        ui.end_row();
+        key(ui, "");
+    }
+    value_cell(ui, k, None, want, add)
 }
 
 /// Test hook: where the value widget of row `k` ended up.
@@ -1350,6 +1404,11 @@ pub fn field_end(lost_focus: bool, enter: bool, esc: bool, changed: bool) -> Fie
     } else {
         FieldEnd::Keep
     }
+}
+
+/// Esc ended the edit this frame: what was typed is dropped.
+pub fn given_up(ui: &egui::Ui) -> bool {
+    ui.input(|i| i.key_pressed(egui::Key::Escape))
 }
 
 /// True for non-empty text that is not a length (the field shows the reason).
@@ -1458,95 +1517,102 @@ pub fn kv_text(
     r
 }
 
-/// Length field: type + Enter, ▴/▾ steppers (10 mm, Shift ×10) or drag the label to scrub
-/// (1 mm per point). Returns the new value in metres when a change is committed.
-pub fn kv_length(ui: &mut egui::Ui, k: &str, buf: &mut String, u: Units, tip: &str) -> Option<f64> {
-    kv_length_hint(ui, k, buf, u, tip, "")
-}
-
-/// `kv_length` with a hint in the empty field (e.g. "<various>" for multi-selection).
-pub fn kv_length_hint(
-    ui: &mut egui::Ui,
-    k: &str,
-    buf: &mut String,
-    u: Units,
-    tip: &str,
-    hint: &str,
-) -> Option<f64> {
+/// Number row of one value or of a whole selection. `cur` is the stored value, `None` when the
+/// elements differ (an empty field with `hint`). Enter, Tab or a click away commit a changed text,
+/// Esc restores; the stepper and a drag of the label move the value. Returns the new value only
+/// when it differs; the text being typed is kept only while the field has the focus.
+#[allow(clippy::too_many_arguments)]
+pub fn kv_opt(ui: &mut egui::Ui, salt: egui::Id, k: &str, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, unit: &str, tip: &str, hint: &str) -> Option<f64> {
     if let Some(mut row) = mirrored_row(ui) {
-        return kv_length_hint(&mut row, k, buf, u, tip, hint);
+        return kv_opt(&mut row, salt, k, cur, kind, lo, hi, unit, tip, hint);
     }
+    let ru = crate::ui_is_ru();
+    let cur = cur.filter(|v| !v.is_nan());
     let label = key(ui, k).on_hover_cursor(egui::CursorIcon::ResizeHorizontal);
-    let mut out = None;
-    let cur = parse_edit_length(buf, u);
-    let fast = ui.input(|i| i.modifiers.shift);
-    let step = if fast { 0.1 } else { 0.01 };
-    let tip = if length_text_invalid(buf, u) {
-        crate::tr("units.err.parse", &[])
-    } else {
-        tip.to_string()
-    };
+    let drag_id = salt.with("scrub");
+    let mut scrub = ui.data(|d| d.get_temp::<f64>(drag_id));
+    if label.dragged() {
+        if let Some(v) = scrub.or(cur) {
+            let fast = if ui.input(|i| i.modifiers.shift) { 10.0 } else { 1.0 };
+            let v = (v + f64::from(label.drag_delta().x) * fast * kind.step() * 0.1).clamp(lo, hi);
+            ui.data_mut(|d| d.insert_temp(drag_id, v));
+            scrub = Some(v);
+        }
+    }
     let th = ddc_ui::theme::of(ui.ctx());
-    let label_id = label.id;
-    let bad = length_text_invalid(buf, u);
-    let r = cell(
+    let typed = cell(
         ui,
         VAL_W,
         egui::Layout::right_to_left(egui::Align::Center),
         |ui| {
-            // the stepper lives inside the field, so stepped and plain fields end at one x
-            let f = ddc_ui::widgets::TextField::new(buf)
-                .labelled_by(label_id, k)
-                .right_aligned()
-                .stepper(true)
-                .error(bad)
-                .hint(hint)
-                .width(VAL_W)
-                .show(ui, &th);
-            if f.step != 0 {
-                if let Some(v) = cur {
-                    let nv = (v + f64::from(f.step) * step).max(0.0);
-                    *buf = edit_length(nv, u);
-                    out = Some(nv);
-                }
-            }
+            let r = opt_field(ui, &th, salt, scrub.or(cur), kind, lo, hi, ru, label.id, k, VAL_W, hint, tip);
             #[cfg(test)]
             probe(ui, k, ui.min_rect());
-            f.response.on_hover_text(tip)
+            r
         },
     );
-    unit_cell(ui, crate::units::unit_label(u));
+    unit_cell(ui, unit);
     ui.end_row();
-    if label.dragged() {
-        if let Some(v) = cur {
-            let dx = label.drag_delta().x as f64;
-            *buf = edit_length((v + dx * step * 0.1).max(0.0), u);
-        }
+    if let (true, Some(v)) = (label.drag_stopped(), scrub) {
+        ui.data_mut(|d| d.remove_temp::<f64>(drag_id));
+        // the value the row showed at the end of the drag
+        return match opt_step(&opt_text(Some(v), kind, ru), cur, kind, lo, hi, ru) {
+            LenStep::Set(n) => Some(n),
+            _ => None,
+        };
     }
-    if label.drag_stopped() {
-        out = parse_edit_length(buf, u);
-    }
-    if track_field(ui, &r, buf) == FieldEnd::Apply {
-        out = parse_edit_length(buf, u);
-    }
-    out
+    typed
 }
 
 /// Length field in current units: same format and parsing as in properties and status.
-pub fn length_drag(v: &mut f64, u: Units, max: f64) -> egui::DragValue<'_> {
+pub fn length_drag(v: &mut f64, u: Units, lo: f64, hi: f64) -> egui::DragValue<'_> {
     egui::DragValue::new(v)
         .speed(0.01)
-        .range(0.0..=max)
+        .range(lo..=hi)
         .custom_formatter(move |x, _| edit_length(x, u))
-        .custom_parser(move |s| parse_edit_length(s, u))
+        .custom_parser(move |s| {
+            let read = len_commit(s, u, f64::NEG_INFINITY, f64::INFINITY, crate::units::ui_decimal_mark());
+            drag_read(read.ok(), lo, hi, 0.0005, |x| crate::units::display_length(x, u))
+        })
+}
+
+thread_local! {
+    /// Why the drag number being typed into does not take its text.
+    static DRAG_WHY: std::cell::RefCell<Option<ddc_ui::widgets::field::Why>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A typed drag number in its range; egui alone would move it to the limit without a word.
+fn drag_read(read: Option<f64>, lo: f64, hi: f64, slack: f64, show: impl Fn(f64) -> String) -> Option<f64> {
+    use ddc_ui::widgets::field::{within, Why};
+    let got = read
+        .ok_or(Why::NotNumber)
+        .and_then(|v| within(v, lo, hi, slack).ok_or_else(|| Why::Range { lo: show(lo), hi: show(hi) }));
+    DRAG_WHY.with(|w| *w.borrow_mut() = got.as_ref().err().cloned());
+    got.ok()
+}
+
+/// The reason a drag number was left with a text it does not take; none while one still types.
+fn drag_refusal(ctx: &egui::Context) -> Option<ddc_ui::widgets::field::Refusal> {
+    let why = DRAG_WHY.with(|w| w.borrow_mut().take())?;
+    let typing = ctx.memory(|m| m.focused()).is_some_and(|f| ctx.data(|d| d.get_temp::<String>(f).is_some()));
+    (!typing).then(|| ddc_ui::widgets::field::Refusal { label: String::new(), why, open: false })
+}
+
+/// A drag number that shows and reads the decimal mark of the interface language.
+pub fn local_drag(d: egui::DragValue<'_>, lo: f64, hi: f64) -> egui::DragValue<'_> {
+    let comma = crate::units::ui_decimal_mark() == DecimalMark::Comma;
+    let text = move |s: String| if comma { s.replace('.', ",") } else { s };
+    d.range(lo..=hi)
+        .custom_formatter(move |v, decimals| text(egui::emath::format_with_decimals_in_range(v, decimals)))
+        .custom_parser(move |s| {
+            let read = crate::units::parse_field_number(s, crate::units::ui_decimal_mark());
+            drag_read(read.ok(), lo, hi, 1e-9, |x| text(x.to_string()))
+        })
 }
 
 /// Angle field in degrees, between `-max` and `max`.
 pub fn angle_drag(v: &mut f64, max: f64) -> egui::DragValue<'_> {
-    egui::DragValue::new(v)
-        .suffix("°")
-        .max_decimals(1)
-        .range(-max..=max)
+    local_drag(egui::DragValue::new(v).suffix("°").max_decimals(1), -max, max)
 }
 
 /// What a Properties number row holds: a length in project units (metres in the model) or a
@@ -1561,6 +1627,14 @@ impl NumKind {
     pub const DEG: Self = Self::Plain { decimals: 2, step: 1.0 };
     pub const PCT: Self = Self::Plain { decimals: 2, step: 0.1 };
     pub const COUNT: Self = Self::Plain { decimals: 0, step: 1.0 };
+
+    /// One press of the stepper: 10 mm for a length.
+    fn step(self) -> f64 {
+        match self {
+            Self::Len(_) => 0.01,
+            Self::Plain { step, .. } => step,
+        }
+    }
 }
 
 /// Field text of a length in the locale of `mark`, at the project display precision
@@ -1582,6 +1656,8 @@ pub enum LenStep {
     /// A typed value that differs from the stored one.
     Set(f64),
     Refuse(InputError),
+    /// A number, but not one this field takes.
+    OutOfRange,
 }
 
 /// Decides a commit from the typed `text`, the `shown` text of the stored value `v`.
@@ -1589,11 +1665,92 @@ pub fn len_step(text: &str, shown: &str, v: f64, u: Units, lo: f64, hi: f64, mar
     if text.trim() == shown {
         return LenStep::Keep;
     }
-    match len_commit(text, u, lo, hi, mark) {
-        Ok(n) if n == v => LenStep::Keep,
-        Ok(n) => LenStep::Set(n),
+    match len_commit(text, u, f64::NEG_INFINITY, f64::INFINITY, mark) {
+        Ok(n) => match ddc_ui::widgets::field::within(n, lo, hi, 0.0005) {
+            Some(n) if n == v => LenStep::Keep,
+            Some(n) => LenStep::Set(n),
+            None => LenStep::OutOfRange,
+        },
         Err(e) => LenStep::Refuse(e),
     }
+}
+
+/// Number typed with or without the `unit` of its row.
+pub fn read_plain(text: &str, unit: &str, mark: DecimalMark) -> Option<f64> {
+    let t = text.trim();
+    let t = if unit.is_empty() { t } else { t.trim_end_matches(unit) };
+    crate::units::parse_field_number(t.trim(), mark).ok()
+}
+
+/// Field text of a row's value; different values (`None`) are an empty field.
+fn opt_text(v: Option<f64>, kind: NumKind, ru: bool) -> String {
+    let Some(v) = v else { return String::new() };
+    match kind {
+        NumKind::Len(u) => len_text(v, u, crate::units::flag_mark(ru)),
+        NumKind::Plain { decimals, .. } => {
+            let nf = ddc_ui::widgets::NumberFormat { group: None, ..crate::units::flag_format(ru) };
+            let s = ddc_ui::widgets::field::format_number(v, decimals, nf);
+            if s.contains(nf.decimal) {
+                s.trim_end_matches('0').trim_end_matches(nf.decimal).to_string()
+            } else {
+                s
+            }
+        }
+    }
+}
+
+/// [`len_step`] for any row kind.
+fn opt_step(text: &str, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, ru: bool) -> LenStep {
+    let mark = crate::units::flag_mark(ru);
+    let shown = opt_text(cur, kind, ru);
+    match kind {
+        NumKind::Len(u) => len_step(text, &shown, cur.unwrap_or(f64::NAN), u, lo, hi, mark),
+        NumKind::Plain { .. } if text.trim() == shown => LenStep::Keep,
+        NumKind::Plain { decimals, .. } => {
+            let read = ["", "%", "\u{b0}"].iter().find_map(|unit| read_plain(text, unit, mark));
+            let Some(n) = read else { return LenStep::Refuse(InputError::NotNumber(1)) };
+            let n = if decimals == 0 { n.round() } else { n };
+            match ddc_ui::widgets::field::within(n, lo, hi, 0.5 * 0.1f64.powi(decimals as i32)) {
+                Some(n) if Some(n) == cur => LenStep::Keep,
+                Some(n) => LenStep::Set(n),
+                None => LenStep::OutOfRange,
+            }
+        }
+    }
+}
+
+/// The reason a typed value was refused, in words; None when it was taken.
+fn refused_text(step: &LenStep, kind: NumKind, lo: f64, hi: f64, ru: bool) -> Option<String> {
+    match step {
+        LenStep::Keep | LenStep::Set(_) => None,
+        LenStep::OutOfRange => {
+            let f = |x: f64| match kind {
+                NumKind::Len(u) => crate::units::display_length(x, u),
+                NumKind::Plain { .. } => opt_text(Some(x), kind, ru),
+            };
+            Some(crate::tr_lang(ru, "geom_props.out_of_range", &[("lo", &f(lo)), ("hi", &f(hi))]))
+        }
+        LenStep::Refuse(e) => Some(match kind {
+            NumKind::Len(_) => e.text(ru),
+            NumKind::Plain { .. } => crate::tr_lang(ru, "number_input.bad_number", &[]),
+        }),
+    }
+}
+
+/// Says the refusals the fields of this window met since the last frame.
+pub fn say_refusals(ctx: &egui::Context, ed: &mut crate::editor::Editor) {
+    use ddc_ui::widgets::field::{take_refusal, Why};
+    ddc_ui::widgets::field::sweep(ctx);
+    let dragged = drag_refusal(ctx);
+    let Some(r) = take_refusal(ctx).or(dragged) else { return };
+    let why = match r.why {
+        Why::NotNumber => crate::tr("number_input.bad_number", &[]),
+        Why::Range { lo, hi } => crate::tr("geom_props.out_of_range", &[("lo", &lo), ("hi", &hi)]),
+        Why::Text(t) => t,
+    };
+    let why = if r.label.is_empty() { why } else { crate::units::named_reason(crate::ui_is_ru(), &r.label, &why) };
+    let text = if r.open { why } else { crate::tr("units.err.kept", &[("reason", &why)]) };
+    ed.say(crate::status::Severity::Refusal, text);
 }
 
 /// Typed length to metres, clamped to `lo..=hi`; refused text gives the reason and no value.
@@ -1629,54 +1786,116 @@ pub fn len_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f6
 /// [`len_field`] `w` points wide.
 #[allow(clippy::too_many_arguments)]
 fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64, u: Units, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32) -> bool {
-    let mark = crate::units::flag_mark(ru);
-    let buf_id = id.with("buf");
-    let stored = ui.data(|d| d.get_temp::<String>(buf_id));
-    let shown = len_text(*v, u, mark);
-    let mut text = stored.clone().unwrap_or_else(|| shown.clone());
-    let bad = stored.as_deref().and_then(|s| len_commit(s, u, lo, hi, mark).err());
-    let reason = bad.as_ref().map(|e| e.in_unit_field(crate::units::UnitField::Value, ru)).unwrap_or_default();
+    match opt_field(ui, th, id, Some(*v), NumKind::Len(u), lo, hi, ru, label_id, k, w, "", "") {
+        Some(n) => {
+            *v = n;
+            true
+        }
+        None => false,
+    }
+}
+
+/// When and over which shown value the text of an [`opt_field`] was last drawn.
+#[derive(Clone, Default)]
+struct LeftText {
+    shown: String,
+    pass: u64,
+    /// Refused and left behind without the focus.
+    held: bool,
+}
+
+/// The one typed-number field behind [`len_field`] and [`kv_opt`].
+#[allow(clippy::too_many_arguments)]
+fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32, hint: &str, tip: &str) -> Option<f64> {
+    use ddc_ui::widgets::field as wf;
+    let (buf_id, tried_id, left_id) = (id.with("buf"), id.with("refused"), id.with("left"));
+    let (stored, tried) = ui.data(|d| (d.get_temp::<String>(buf_id), d.get_temp::<String>(tried_id)));
+    let left = ui.data(|d| d.get_temp::<LeftText>(left_id)).unwrap_or_default();
+    let (shown, pass) = (opt_text(cur, kind, ru), ui.ctx().cumulative_pass_nr());
+    // a field that vanished lost its text; one left behind belongs to the value it was typed for
+    let live = left.pass + 1 >= pass && (!left.held || left.shown == shown);
+    let stored = wf::reopened(ui, id, &shown).or(stored.filter(|_| live));
+    let edited = stored.is_some();
+    // a number on its way into the range is no error until it was refused
+    let reason = stored.as_ref().and_then(|s| {
+        let step = opt_step(s, cur, kind, lo, hi, ru);
+        if step == LenStep::OutOfRange && tried.as_ref() != Some(s) {
+            return None;
+        }
+        refused_text(&step, kind, lo, hi, ru)
+    });
+    let mut text = stored.unwrap_or_else(|| shown.clone());
+    let spoken = reason.as_ref().map(|why| crate::units::named_reason(ru, k, why)).unwrap_or_default();
     let out = ddc_ui::widgets::field::TextField::new(&mut text)
         .id_salt(id)
         .labelled_by(label_id, k)
-        .error(bad.is_some())
-        .error_text(&reason)
+        .error(reason.is_some())
+        .error_text(&spoken)
+        .hint(hint)
         .right_aligned()
         .stepper(true)
         .width(w)
         .show(ui, th);
-    let mut done = false;
+    let hover = reason.as_deref().unwrap_or(tip);
+    if !hover.is_empty() {
+        out.response.clone().on_hover_text(hover);
+    }
     if out.step != 0 {
         // 10 mm a press, Shift ×10, as the Up/Down keys of the other number fields
-        let fast = ui.input(|i| i.modifiers.shift);
-        let k = f64::from(out.step) * if fast { 0.1 } else { 0.01 };
-        let n = (*v + k).clamp(lo, hi);
-        if n != *v {
-            *v = n;
-            done = true;
-        }
+        let fast = if ui.input(|i| i.modifiers.shift) { 10.0 } else { 1.0 };
         ui.data_mut(|d| d.remove_temp::<String>(buf_id));
-        return done;
+        wf::let_go(ui, out.response.id);
+        return cur
+            .map(|v| (v + f64::from(out.step) * kind.step() * fast).clamp(lo, hi))
+            .filter(|n| Some(*n) != cur);
     }
     let mut keep = out.response.has_focus();
-    if out.committed && !out.cancelled {
-        match len_step(&text, &shown, *v, u, lo, hi, mark) {
-            LenStep::Set(n) => {
-                *v = n;
-                done = true;
+    let mut done = None;
+    let (mut holds, mut held) = (false, false);
+    let stays = wf::keeps_refused(ui);
+    let field = out.response.id;
+    let refusal = |why: String, open: bool| wf::Refusal { label: k.to_string(), why: wf::Why::Text(why), open };
+    if keep {
+        let step = opt_step(&text, cur, kind, lo, hi, ru);
+        if let Some(why) = refused_text(&step, kind, lo, hi, ru) {
+            wf::hold(ui, field, id, &text, &shown, false, refusal(why, stays));
+            holds = true;
+        }
+    }
+    let gone = out.committed || (edited && !keep && text != shown);
+    if gone && !out.cancelled {
+        let step = opt_step(&text, cur, kind, lo, hi, ru);
+        if let Some(why) = refused_text(&step, kind, lo, hi, ru) {
+            // Enter for the window with the focus elsewhere is its action's to judge
+            let enter = !left.held && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let r = refusal(why, stays || enter);
+            if !left.held {
+                wf::note_refusal(ui.ctx(), r.clone());
             }
-            LenStep::Keep => {}
-            LenStep::Refuse(_) if ui.input(|i| i.key_pressed(egui::Key::Enter)) => {
+            ui.data_mut(|d| d.insert_temp(tried_id, text.clone()));
+            if stays || !enter {
+                wf::hold(ui, field, id, &text, &shown, true, r);
+                holds = true;
+            }
+            if enter {
                 // stays open with the error: a dialog must not read this Enter as its action
                 ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
                 out.response.request_focus();
-                keep = true;
             }
-            LenStep::Refuse(_) => {}
+            held = stays && !enter;
+            keep = stays || enter;
+        } else if let LenStep::Set(n) = step {
+            done = Some(n);
         }
     }
+    if edited && !holds {
+        wf::let_go(ui, field);
+    }
     if keep {
-        ui.data_mut(|d| d.insert_temp(buf_id, text));
+        ui.data_mut(|d| {
+            d.insert_temp(buf_id, text);
+            d.insert_temp(left_id, LeftText { shown, pass, held });
+        });
     } else {
         ui.data_mut(|d| d.remove_temp::<String>(buf_id));
     }
@@ -1751,6 +1970,29 @@ fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut 
 mod tests {
     use super::*;
     use ddc_ui::widgets::field::NumberFormat;
+
+    /// A long section title wraps inside the panel and keeps its count.
+    #[test]
+    fn a_long_heading_stays_inside_the_panel_with_its_count() {
+        let ctx = crate::layout_contract::font_ctx();
+        let (title, mut right) = ("Arbeiten außerhalb des Terminplans", 0.0);
+        let size = egui::vec2(PROPS_W, 400.0);
+        let raw = || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() };
+        let mut out = None;
+        for _ in 0..3 {
+            out = Some(ctx.run(raw(), |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    ui.set_max_width(220.0);
+                    right = ui.max_rect().right();
+                    heading_keyed(ui, "long", title, Some(12));
+                });
+            }));
+        }
+        let texts: Vec<_> = out.unwrap().shapes.into_iter().filter_map(|s| if let egui::Shape::Text(t) = s.shape { Some(t) } else { None }).collect();
+        let t = texts.iter().find(|t| t.galley.text().ends_with("12")).expect("the title with its count");
+        assert!(t.galley.rows.len() > 1, "the title is too wide for one line");
+        assert!(t.visual_bounding_rect().right() <= right + 0.5, "{:?} beyond {right}", t.visual_bounding_rect());
+    }
 
     /// Audit 6: in a tall panel the hint gets its own strip under the scrolling body, so it
     /// never lies over a row; a low panel drops it and gives the rows all the room.

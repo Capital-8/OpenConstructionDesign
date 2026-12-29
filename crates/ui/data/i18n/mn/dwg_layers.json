@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Энэ бол давхаргын файл биш",
  "dwg_layers.err.version": "Энэ програм давхаргын файлын {version} хувилбарыг уншихгүй",
  "dwg_layers.err.part": "{row}-р мөр: зургийн {part} хэсэг алга",
- "dwg_layers.err.value": "{part}: нэр, өнгө эсвэл зузааныг унших боломжгүй"
+ "dwg_layers.err.value": "{part}: нэр, өнгө эсвэл зузааныг унших боломжгүй",
+ "cmd.view.dwg_layers": "DWG давхаргууд…",
+ "cmd.view.dwg_layers.desc": "DWG зургийн хэсэг бүрийн давхаргын нэр, шугамын зузааныг тогтооно."
 }

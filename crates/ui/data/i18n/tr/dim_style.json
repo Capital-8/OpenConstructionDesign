@@ -5,10 +5,12 @@
  "dim_style.name": "Ad",
  "dim_style.selected": "Seçili",
  "dim_style.users": "Kullanan",
+ "dim_style.used": "Ölçüler: {n}, görünümler: {m}",
  "dim_style.mixed": "Farklı stiller",
  "dim_style.unset": "Çizim standardına göre",
  "dim_style.new": "Yeni stil",
  "dim_style.delete": "Stili sil",
+ "dim_style.delete_ask": "“{name}” silinsin mi? Bu stildeki ölçüler: {n}. Dış ölçüleri bu stilde olan görünümler: {m}. Yeniden çizim standardına uyarlar.",
  "dim_style.now": "Yeni ölçüler",
  "dim_style.now_tip": "Yeni ölçülerin aldığı stil. Stiller, seçili bir ölçünün özelliklerinde oluşturulur.",
  "dim_style.chains": "Dış ölçüler",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Metin {h} mm",
  "dim_style.hint": "Buradaki değişiklik projede bu stildeki her şeyi değiştirir.",
  "dim_style.hint_unset": "Stilsiz ölçü çizim standardına uyar. Shift+tıklama başka ölçüler de seçer.",
- "dim_style.hint_unset_text": "Bir stil seçin veya yükseklik yazın: seçili metinlerin stili olur."
+ "dim_style.hint_unset_text": "Bir stil seçin veya yükseklik yazın: seçili metinlerin stili olur.",
+ "dim_style.templates": "Bu stildeki görünüm şablonları: {n}"
 }

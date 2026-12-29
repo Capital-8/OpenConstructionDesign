@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Contacto: {a} e {b} (comprimento de contacto, sem sobreposição)",
  "ai.check.opening_no_host": "A abertura não tem parede",
  "ai.check.comp_no_host": "O componente hospedado em parede não tem parede",
- "ai.check.opening_outside": "O {0} não cabe dentro de sua parede",
+ "ai.check.opening_outside": "A abertura ({0}) não cabe na parede",
  "ai.check.opening_overlap": "Aberturas se sobrepõem na mesma parede",
  "ai.check.room_unplaced": "O compartimento está fora das paredes do seu nível",
  "ai.check.room_open": "O compartimento não está fechado por paredes",

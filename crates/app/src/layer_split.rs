@@ -10,10 +10,11 @@ use ddc_render::SceneMesh;
 type P = [f32; 3];
 
 /// Pieces of `m` per layer. `layers` are thickness and face tag, top layer first; `edge` is the
-/// tag of edge faces that cannot be banded. Empty when there is nothing to split (under two
+/// tag of edge faces that cannot be banded, of all of them without `bands`. Empty when there is
+/// nothing to split (under two
 /// layers, no triangles, a non-finite mesh). Triangle area is kept: edge triangles that cross a
 /// joint are cut there.
-pub fn split(m: &SceneMesh, layers: &[(f32, u32)], edge: u32) -> Vec<SceneMesh> {
+pub fn split(m: &SceneMesh, layers: &[(f32, u32)], edge: u32, bands: bool) -> Vec<SceneMesh> {
     if layers.len() < 2 || m.triangles.is_empty() {
         return vec![];
     }
@@ -78,7 +79,7 @@ pub fn split(m: &SceneMesh, layers: &[(f32, u32)], edge: u32) -> Vec<SceneMesh> 
             put(layers[0].1, t);
         } else if nz < -0.5 {
             put(layers[layers.len() - 1].1, t);
-        } else if flat {
+        } else if flat && bands {
             for (i, l) in layers.iter().enumerate() {
                 let hi = if i == 0 { f32::INFINITY } else { joints[i - 1] };
                 let lo = if i == layers.len() - 1 {
@@ -198,7 +199,7 @@ mod tests {
     #[test]
     fn top_bottom_and_edge_bands_take_their_layers() {
         let m = slab(4.0, 2.0, 0.3);
-        let out = split(&m, &[(0.1, 100), (0.2, 200)], 999);
+        let out = split(&m, &[(0.1, 100), (0.2, 200)], 999, true);
         assert!(out.iter().all(|o| o.element == 5));
         // top face 4 x 2, bottom face 4 x 2, each in its own layer plus the edge band
         let top = of(&out, 100);
@@ -217,7 +218,7 @@ mod tests {
     #[test]
     fn edge_pieces_stay_inside_their_band() {
         let m = slab(1.0, 1.0, 1.0);
-        let out = split(&m, &[(0.25, 1), (0.5, 2), (0.25, 3)], 9);
+        let out = split(&m, &[(0.25, 1), (0.5, 2), (0.25, 3)], 9, true);
         let mid = of(&out, 2);
         let side: Vec<_> = mid.positions.iter().filter(|p| p[2] > 0.0 && p[2] < 1.0).collect();
         assert!(!side.is_empty());
@@ -233,7 +234,7 @@ mod tests {
         let mut m = slab(1.0, 1.0, 0.5);
         m.positions[5][2] = 0.6;
         m.positions[6][2] = 0.6;
-        let out = split(&m, &[(0.1, 10), (0.4, 20)], 77);
+        let out = split(&m, &[(0.1, 10), (0.4, 20)], 77, true);
         let edge = of(&out, 77);
         assert!(area(edge) > 0.0);
         // the tilted top still takes the top layer, the flat bottom the bottom layer
@@ -245,17 +246,17 @@ mod tests {
     #[test]
     fn nothing_to_split_gives_empty() {
         let m = slab(1.0, 1.0, 1.0);
-        assert!(split(&m, &[(1.0, 1)], 0).is_empty());
-        assert!(split(&m, &[], 0).is_empty());
+        assert!(split(&m, &[(1.0, 1)], 0, true).is_empty());
+        assert!(split(&m, &[], 0, true).is_empty());
         let empty = SceneMesh {
             element: 0,
             tag: 0,
             positions: vec![],
             triangles: vec![],
         };
-        assert!(split(&empty, &[(0.5, 1), (0.5, 2)], 0).is_empty());
+        assert!(split(&empty, &[(0.5, 1), (0.5, 2)], 0, true).is_empty());
         let mut nan = slab(1.0, 1.0, 1.0);
         nan.positions[0][0] = f32::NAN;
-        assert!(split(&nan, &[(0.5, 1), (0.5, 2)], 0).is_empty());
+        assert!(split(&nan, &[(0.5, 1), (0.5, 2)], 0, true).is_empty());
     }
 }

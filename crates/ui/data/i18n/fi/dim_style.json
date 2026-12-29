@@ -5,10 +5,12 @@
  "dim_style.name": "Nimi",
  "dim_style.selected": "Valittu",
  "dim_style.users": "Käytössä",
+ "dim_style.used": "Mitat: {n}, näkymät: {m}",
  "dim_style.mixed": "Eri tyylejä",
  "dim_style.unset": "Piirustusstandardin mukaan",
  "dim_style.new": "Uusi tyyli",
  "dim_style.delete": "Poista tyyli",
+ "dim_style.delete_ask": "Poistetaanko “{name}”? Tämän tyylin mittoja: {n}. Näkymiä, joiden ulkomitoissa on tämä tyyli: {m}. Ne noudattavat taas piirustusstandardia.",
  "dim_style.now": "Uudet mitat",
  "dim_style.now_tip": "Tyyli, jonka uudet mitat saavat. Tyylit luodaan valitun mitan ominaisuuksissa.",
  "dim_style.chains": "Ulkomitat",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Teksti {h} mm",
  "dim_style.hint": "Muutos tässä muuttaa projektissa kaiken, jolla on tämä tyyli.",
  "dim_style.hint_unset": "Ilman tyyliä mitta noudattaa piirustusstandardia. Vaihto+napsautus valitsee lisää mittoja.",
- "dim_style.hint_unset_text": "Valitse tyyli tai kirjoita korkeus: siitä tulee valittujen tekstien tyyli."
+ "dim_style.hint_unset_text": "Valitse tyyli tai kirjoita korkeus: siitä tulee valittujen tekstien tyyli.",
+ "dim_style.templates": "Näkymämallit, joissa on tämä tyyli: {n}"
 }

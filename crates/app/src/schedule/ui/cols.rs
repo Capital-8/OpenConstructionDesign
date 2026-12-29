@@ -70,13 +70,123 @@ pub fn widths(cols: &[Col], stored: &HashMap<String, f32>) -> Vec<f32> {
         .collect()
 }
 
-/// Cumulative left edges of the visible columns `vis` (table indices), `xs[0] == 0`.
+/// Cumulative edges of the visible columns `vis` (table indices), counted from the side the
+/// table is read from: `xs[0] == 0`.
 pub fn edges(ws: &[f32], vis: &[usize]) -> Vec<f32> {
     let mut xs = vec![0.0f32];
     for &j in vis {
         xs.push(xs.last().copied().unwrap_or(0.0) + ws.get(j).copied().unwrap_or(MIN_W));
     }
     xs
+}
+
+/// Where the visible columns stand on the screen: `xs` counts from the side the table is read
+/// from, `span` holds all of them.
+#[derive(Clone, Copy)]
+pub struct Lay<'a> {
+    pub xs: &'a [f32],
+    pub span: egui::Rangef,
+    pub turned: bool,
+}
+
+impl Lay<'_> {
+    /// Distance of the screen place `x` from the side the first column stands at.
+    pub fn from_start(&self, x: f32) -> f32 {
+        if self.turned { self.span.max - x } else { x - self.span.min }
+    }
+
+    /// Screen place at the distance `d` from that side.
+    pub fn at(&self, d: f32) -> f32 {
+        if self.turned { self.span.max - d } else { self.span.min + d }
+    }
+
+    /// The cells `a..b` of the line `y` as one.
+    pub fn cells(&self, a: usize, b: usize, y: egui::Rangef) -> Rect {
+        let (p, q) = (self.at(self.xs[a]), self.at(self.xs[b]));
+        Rect::from_x_y_ranges(p.min(q)..=p.max(q), y)
+    }
+
+    pub fn cell(&self, k: usize, y: egui::Rangef) -> Rect {
+        self.cells(k, k + 1, y)
+    }
+
+    /// The column under the screen place `x`.
+    pub fn col_at(&self, x: f32) -> Option<usize> {
+        let d = self.from_start(x);
+        (1..self.xs.len()).find(|&e| d < self.xs[e]).map(|e| e - 1)
+    }
+
+    /// Where a list under `cell` hangs, and by which corner.
+    pub fn under(&self, cell: Rect) -> (Align2, egui::Pos2) {
+        match self.turned {
+            true => (Align2::RIGHT_TOP, cell.right_bottom()),
+            false => (Align2::LEFT_TOP, cell.left_bottom()),
+        }
+    }
+
+    /// One line of text in a cell (`indent` extra at its start), elided when it does not fit the
+    /// cell or the part of it the pane shows.
+    /// Numbers stand at the right whichever way the table reads, so their digits line up.
+    /// Returns true when it was cut, so the caller can offer the full text in a tooltip.
+    #[allow(clippy::too_many_arguments)]
+    pub fn paint_cell(
+        &self,
+        ui: &egui::Ui,
+        cell: Rect,
+        indent: f32,
+        text: &str,
+        font: egui::FontId,
+        color: egui::Color32,
+        right: bool,
+    ) -> bool {
+        let mut inner = cell.shrink2(Vec2::new(PAD.min(cell.width() / 2.0), 0.0));
+        if self.turned {
+            inner.max.x = (inner.max.x - indent).max(inner.min.x);
+        } else {
+            inner.min.x = (inner.min.x + indent).min(inner.max.x);
+        }
+        let al = if right || self.turned { egui::Align::Max } else { egui::Align::Min };
+        ddc_ui::widgets::text::paint_shown(ui, inner, text, font, color, al)
+    }
+}
+
+/// Tooltip of the cell `r`: its text when that is cut, then what else there is to say.
+pub(super) fn cell_tip(ui: &egui::Ui, r: Rect, id: egui::Id, lines: Vec<String>) {
+    if !lines.is_empty() {
+        ui.interact(r, id, Sense::hover()).on_hover_text(lines.join("\n"));
+    }
+}
+
+/// The sideways scroll of a table read from the right. egui counts its offset from the left; the
+/// table counts from the right, where its first column stands.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct FromRight {
+    /// Width of the content, of the pane and of what the pane showed, last frame.
+    content: f32,
+    pane: f32,
+    view: f32,
+}
+
+impl FromRight {
+    /// The offset to set before a frame that shows `content` in `pane`, `want` from the right.
+    /// `None` leaves the scroll as the person left it.
+    pub fn offset(&self, content: f32, pane: f32, want: f32, asked: bool) -> Option<f32> {
+        if !asked && self.content == content && self.pane == pane {
+            return None;
+        }
+        Some((content - self.room(pane) - want).max(0.0))
+    }
+
+    /// Width `pane` shows: less than its own when a bar stood beside the content last frame.
+    pub fn room(&self, pane: f32) -> f32 {
+        if self.pane == pane { self.view } else { pane }
+    }
+
+    /// Notes what the frame showed; the distance from the right it came to.
+    pub fn note(&mut self, content: f32, pane: f32, view: f32, offset: f32) -> f32 {
+        *self = Self { content, pane, view };
+        (content.max(view) - view - offset).max(0.0)
+    }
 }
 
 /// Horizontal scroll offset that brings visible column `k` fully into the viewport
@@ -93,32 +203,12 @@ pub fn scroll_x_for(xs: &[f32], k: usize, offset: f32, view_w: f32) -> Option<f3
     }
 }
 
-/// One line of text in a cell (`indent` extra on the left), elided when it does not fit.
-/// Returns true when it was cut, so the caller can offer the full text in a tooltip.
-pub fn paint_cell(
-    ui: &egui::Ui,
-    cell: Rect,
-    indent: f32,
-    text: &str,
-    font: egui::FontId,
-    color: egui::Color32,
-    right: bool,
-) -> bool {
-    let l = cell.left() + PAD + indent;
-    let inner = Rect::from_x_y_ranges(l..=(cell.right() - PAD).max(l), cell.y_range());
-    let al = if right {
-        egui::Align::Max
-    } else {
-        egui::Align::Min
-    };
-    ddc_ui::widgets::text::paint_in(ui, inner, text, font, color, al)
-}
-
 fn drag_id() -> egui::Id {
     egui::Id::new("ddc.table.col_drag")
 }
 
-/// Edge grab zone of column `j` whose right edge is at `x`: returns a new width while dragging
+/// Edge grab zone of column `j` whose far edge is at `x`, its left one when `turned`: returns a
+/// new width while dragging
 /// and `fit` on a double-click.
 pub(super) struct EdgeOut {
     pub width: Option<(usize, f32)>,
@@ -128,7 +218,7 @@ pub(super) struct EdgeOut {
 pub(super) fn edge_widget(
     ui: &mut egui::Ui,
     hdr: Rect,
-    x: f32,
+    (x, turned): (f32, bool),
     j: usize,
     width: f32,
     accent: egui::Color32,
@@ -162,7 +252,7 @@ pub(super) fn edge_widget(
         let base: Option<f32> = ui.ctx().data(|d| d.get_temp(drag_id()));
         let (now, origin) = ui.input(|i| (i.pointer.interact_pos(), i.pointer.press_origin()));
         if let (Some(b), Some(n), Some(o)) = (base, now, origin) {
-            out.width = Some((j, clamp_width(b + n.x - o.x)));
+            out.width = Some((j, clamp_width(if turned { b + o.x - n.x } else { b + n.x - o.x })));
         }
     }
 }
@@ -195,26 +285,63 @@ impl View {
             .insert(key, clamp_width(w));
     }
 
-    /// Width that shows the header and the first `FIT_ROWS` shown values of column `j` whole.
+    /// Width that shows whole the header, the first `FIT_ROWS` values of column `j` and, of
+    /// numbers, the largest, the smallest and the total.
     pub(super) fn fit_width(&self, ui: &egui::Ui, j: usize, u: Units, font: &egui::FontId) -> f32 {
         let Some(tb) = self.table.as_ref() else {
             return MIN_W;
         };
+        // as painted: shaped letters are not as wide as the written ones
         let measure = |s: String| {
             ui.painter()
-                .layout_no_wrap(s, font.clone(), egui::Color32::PLACEHOLDER)
+                .layout_no_wrap(ddc_ui::rtl::display(&s).into_owned(), font.clone(), egui::Color32::PLACEHOLDER)
                 .size()
                 .x
         };
         let c = &tb.cols[j];
         let mut ws = vec![measure(format!("{} ▲", header(c, u)))];
-        ws.extend(
-            self.ord
-                .iter()
-                .take(FIT_ROWS)
-                .map(|&i| measure(fmt(&tb.rows[i as usize].vals[j], c.kind, u))),
-        );
+        let shown = self.ord.iter().take(FIT_ROWS).map(|&i| fmt(&tb.rows[i as usize].vals[j], c.kind, u));
+        if !c.kind.numeric() {
+            ws.extend(shown.map(measure));
+            return autofit(&ws, MIN_W, MAX_W);
+        }
+        let mut texts: Vec<String> = shown.collect();
+        let nums = self.ord.iter().filter_map(|&i| match &tb.rows[i as usize].vals[j] {
+            Val::N(x) if x.is_finite() => Some(*x),
+            _ => None,
+        });
+        let ends = nums.fold(None, |e: Option<(f64, f64)>, x| Some(e.map_or((x, x), |(a, b)| (a.min(x), b.max(x)))));
+        let tot = self.tot.get(j).copied().flatten();
+        for x in [ends.map(|e| e.0), ends.map(|e| e.1), tot].into_iter().flatten() {
+            texts.push(fmt(&Val::N(x), c.kind, u));
+        }
+        if let (Some(p), Some(s)) = (self.part.get(j).and_then(Option::as_ref), texts.last()) {
+            let s = p.label(s);
+            texts.push(s);
+        }
+        // numbers of one form are measured once, in the widest digit
+        let digit = ('0'..='9').max_by(|a, b| measure(a.to_string()).total_cmp(&measure(b.to_string()))).unwrap_or('0');
+        let forms: HashSet<String> =
+            texts.iter().map(|s| s.chars().map(|c| if c.is_ascii_digit() { digit } else { c }).collect()).collect();
+        ws.extend(forms.into_iter().map(|s| measure(s).ceil()));
         autofit(&ws, MIN_W, MAX_W)
+    }
+
+    /// Widens the columns of numbers nobody has set a width for, so that a schedule opens with its
+    /// numbers whole.
+    pub(super) fn widen_numbers(&mut self, ui: &egui::Ui, u: Units, font: &egui::FontId) {
+        if std::mem::replace(&mut self.widened, true) {
+            return;
+        }
+        let stored = &self.tabs[self.cat.index()].widths;
+        let need: Vec<(usize, f32)> = self.table.iter().flat_map(|tb| tb.cols.iter().enumerate())
+            .filter(|(_, c)| c.kind.numeric() && !stored.contains_key(&c.key))
+            .map(|(j, _)| (j, self.fit_width(ui, j, u, font)))
+            .collect();
+        let Some(tb) = self.table.as_mut() else { return };
+        for (j, w) in need {
+            tb.cols[j].width = tb.cols[j].width.max(w);
+        }
     }
 
     /// Keep the active column inside the horizontal viewport (uses the current widths).
@@ -273,6 +400,39 @@ mod tests {
         let tight = [0.0, 10.0, 16.0];
         assert_eq!(hit_edge(14.0, &tight, SLOP), Some(1));
         assert_eq!(hit_edge(5.0, &[0.0], SLOP), None);
+    }
+
+    #[test]
+    fn a_table_read_from_the_right_scrolls_from_its_right_end() {
+        let mut s = FromRight::default();
+        assert_eq!(s.offset(900.0, 400.0, 0.0, false), Some(500.0), "opens at the first column");
+        assert_eq!(s.note(900.0, 400.0, 400.0, 500.0), 0.0);
+        assert_eq!(s.offset(900.0, 400.0, 0.0, false), None, "the person's own scroll stays");
+        assert_eq!(s.note(900.0, 400.0, 400.0, 380.0), 120.0);
+        // a column dragged wider: the same distance from the right is kept
+        assert_eq!(s.offset(950.0, 400.0, 120.0, false), Some(430.0));
+        assert_eq!(s.offset(900.0, 400.0, 500.0, true), Some(0.0), "the last column");
+        // a bar beside the content
+        assert_eq!(s.note(900.0, 400.0, 384.0, 500.0), 16.0);
+        assert_eq!(s.offset(900.0, 400.0, 0.0, true), Some(516.0));
+        // narrower than the pane
+        assert_eq!(s.note(399.0, 400.0, 400.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn cells_stand_from_the_side_the_table_is_read_from() {
+        let xs = [0.0, 100.0, 180.0, 300.0];
+        let span = egui::Rangef::new(20.0, 320.0);
+        let y = egui::Rangef::new(0.0, 20.0);
+        for (turned, first, last, run) in [(false, 20.0, 200.0, 20.0), (true, 220.0, 20.0, 140.0)] {
+            let l = Lay { xs: &xs, span, turned };
+            assert_eq!(l.cell(0, y).left(), first);
+            assert_eq!(l.cell(2, y).left(), last);
+            assert_eq!(l.cells(0, 2, y), Rect::from_x_y_ranges(run..=run + 180.0, y));
+            for k in 0..3 {
+                assert_eq!(l.col_at(l.cell(k, y).center().x), Some(k));
+            }
+        }
     }
 
     #[test]

@@ -7,6 +7,8 @@
 
 mod circuits;
 mod commit;
+pub(in crate::ifc) mod cuts;
+pub use cuts::PCut;
 mod fit;
 mod foreign;
 mod gsolid;
@@ -139,6 +141,8 @@ pub struct ImportReport {
     pub kept_local: usize,
     pub conflicts: usize,
     pub removed: usize,
+    /// Re-import: elements new in the file.
+    pub added: usize,
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
@@ -199,6 +203,20 @@ impl ImportReport {
                 "io.w.ifcImpOpenJoints",
                 &[("n", &self.open_joints.to_string()), ("property", ddc_model::OPEN_JOINT)],
             ));
+        }
+        v.extend(self.arrived_and_left());
+        v
+    }
+
+    /// What a re-import added to the project and removed from it; nothing for a first import.
+    pub fn arrived_and_left(&self) -> Vec<String> {
+        let line = |key: &str, n: usize| crate::words::said(key, &[("n", &n.to_string())]);
+        let mut v = vec![];
+        if self.added > 0 && self.updated + self.unchanged > 0 {
+            v.push(line("io.w.ifcImpAdded", self.added));
+        }
+        if self.removed > 0 {
+            v.push(line("io.w.ifcImpRemoved", self.removed));
         }
         v
     }
@@ -649,6 +667,8 @@ pub struct Plan {
     pub solids: Vec<gsolid::PSolid>,
     /// Mass forms of this exporter.
     pub masses: Vec<PMass>,
+    /// Openings of this exporter that stand for a cut by a joined element or void form.
+    pub cuts: Vec<PCut>,
     pub elems: Vec<PElem>,
     /// Types of stairs, railings and curtain walls.
     pub etypes: Vec<PElemType>,
@@ -2044,6 +2064,27 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     crate::ifc::laps::mark("curtains");
     // openings; those voiding a slab or roof are cut once the hosts are read
     let mut slab_voids: Vec<(u32, u32)> = vec![];
+    // cuts by joined elements in hosts that are read further down
+    let mut late_cuts: Vec<(u32, u32, cuts::Read)> = vec![];
+    let mut void_forms: HashSet<String> = HashSet::new();
+    let mut products: Option<HashSet<String>> = None;
+    let mut known = |g: &str| {
+        products
+            .get_or_insert_with(|| f.iter().filter(|(_, t)| !is_resource(t)).map(|(i, _)| guid_of(i)).collect())
+            .contains(g)
+    };
+    let mut take_cut = |pl: &mut Plan, id: u32, hosts: &[(&'static str, usize)], cut: cuts::Read| {
+        if let Some(form) = cut.form.filter(|_| void_forms.insert(cut.by.clone())) {
+            let at = pl.masses.len();
+            link(pl, "mass", at, id, cut.by.clone());
+            if let Some(el) = pl.elems.last_mut() {
+                // the values of the opening are no values of the form
+                el.props.clear();
+            }
+            pl.masses.push(form);
+        }
+        pl.cuts.extend(hosts.iter().map(|h| PCut { host: *h, by: cut.by.clone(), opening: guid_of(id) }));
+    };
     // doors and windows of this exporter that carry the component filling the opening
     let mut filled: Vec<(u32, usize, HashMap<String, String>)> = vec![];
     for (id, ty) in f.iter() {
@@ -2052,6 +2093,23 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
         let Some(e) = f.get(id) else { continue };
         let host = voids.get(&id).copied();
+        match host.and_then(|h| Some((h, cuts::read(&mut rd, &props, &pl.levels, id, e, &mut known)?))) {
+            Some((h, Ok(cut))) => {
+                let at: Vec<_> = wall_ix.get(&h).into_iter().flat_map(|w| &w.0).map(|k| ("wall", *k)).collect();
+                if !at.is_empty() {
+                    take_cut(&mut pl, id, &at, cut);
+                    continue;
+                }
+                if !f.type_of(h).is_some_and(is_wall) {
+                    late_cuts.push((id, h, cut));
+                    continue;
+                }
+            }
+            Some((_, Err(why))) => {
+                pl.report.warnings.push(format!("#{id}: {why}"));
+            }
+            None => {}
+        }
         let Some((wis, _, base_z)) = host.and_then(|h| wall_ix.get(&h)) else {
             let slab_or_roof =
                 |h: &u32| f.type_of(*h).is_some_and(|t| is_slab(t) || t == "IFCROOF");
@@ -2385,6 +2443,22 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         };
         if let Err(why) = r {
             pl.report.skip(ty, why);
+        }
+    }
+    let members: HashMap<String, (&'static str, usize)> = match late_cuts.is_empty() {
+        true => HashMap::new(),
+        false => pl.elems.iter().filter(|e| matches!(e.kind, "col" | "beam")).map(|e| (e.guid.clone(), (e.kind, e.index))).collect(),
+    };
+    for (id, h, cut) in late_cuts {
+        let at = slab_ent.get(&h).map(|k| ("slab", *k)).or_else(|| members.get(&guid_of(h)).copied());
+        if let Some(at) = at {
+            take_cut(&mut pl, id, &[at], cut);
+            continue;
+        }
+        if f.type_of(h).is_some_and(|t| is_slab(t) || t == "IFCROOF") {
+            slab_voids.push((id, h));
+        } else {
+            pl.report.skip(f.type_of(id).unwrap_or_default(), "host is not a wall (not cut)");
         }
     }
     for (id, h) in slab_voids {
@@ -4776,6 +4850,25 @@ fn part_section(rd: &mut Rd, e: &Entity) -> Option<ddc_geom::curtain::Section> {
         "IFCCIRCLEPROFILEDEF" => Some(Section::Circle {
             d: snap(2.0 * Rd::arg(prof, 3).as_f64()? * k),
         }),
+        // a transom of our own curved wall: its plan outline with leaning ends, extruded up
+        "IFCARBITRARYCLOSEDPROFILEDEF" => {
+            let id = Rd::reference(sol, 0).ok()?;
+            let depth = snap(Rd::arg(sol, 3).as_f64()? * k);
+            let turned = rd.axis_placement(Rd::arg(sol, 1)).ok()?.z[2];
+            let dir = rd.direction(Rd::arg(sol, 2)).ok()??[2];
+            let ring = rd.profile_rings(id).ok()?.into_iter().next()?;
+            let [a, b, c, d] = ring[..] else { return None };
+            let level = (a[1] - b[1]).abs() < 1e-9 && (c[1] - d[1]).abs() < 1e-9 && (a[1] + c[1]).abs() < 1e-9;
+            let up = rd.product_frame(e).ok()?.z[2] > 1.0 - 1e-9;
+            // leaning ends and longer than high: a foreign upright mullion with a plain outline is not one
+            let leans = (a[0] - d[0]).abs() > 1e-9 || (b[0] - c[0]).abs() > 1e-9;
+            let flat = turned > 1.0 - 1e-9 && dir > 1.0 - 1e-9 && (b[0] - a[0]).abs() > depth;
+            (level && up && leans && flat).then_some(())?;
+            Some(Section::Rect {
+                w: depth,
+                d: snap((c[1] - a[1]).abs()),
+            })
+        }
         _ => None,
     }
 }
@@ -5217,6 +5310,15 @@ pub fn import_ifc(model: &mut Model, bytes: &[u8]) -> Result<ImportReport, Impor
     import_plan(model, pl, ddc_model::source::Policy::default())
 }
 
+/// The note for a file that brings back elements this project exported and has no link to: they
+/// are added beside the originals. Asked before the commit.
+pub(super) fn own_again(model: &Model, pl: &Plan) -> Result<Option<String>, ImportError> {
+    let elems = pl.elems.iter().map(|e| (e.kind, e.guid.as_str()));
+    let n = crate::ifc::export::own_unlinked(model, elems).map_err(ImportError::Model)?;
+    let lang = report_lang(model);
+    Ok((n > 0).then(|| crate::words::text_with(&lang, "io.w.ifcImpOwnAgain", &[("n", &n.to_string())])))
+}
+
 /// The language of an import's report: the model's, else the caller's.
 pub(in crate::ifc) fn report_lang(model: &Model) -> String {
     crate::words::model_lang(model, &crate::words::saying())
@@ -5229,6 +5331,7 @@ pub fn import_plan(
     pl: Plan,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
+    let again = own_again(model, &pl)?;
     phasing::around(model, &pl, |model| {
         let lang = report_lang(model);
         let sync = crate::words::saying_in(&lang, || {
@@ -5241,6 +5344,7 @@ pub fn import_plan(
         .map_err(|e| ImportError::Model(e.to_string()))?;
         let mut rep = pl.report.clone();
         sync.fill(&mut rep);
+        rep.warnings.extend(again);
         Ok(rep)
     })
 }
@@ -5394,6 +5498,8 @@ mod tests_roof_rt;
 #[cfg(test)]
 #[path = "import/tests_reveal.rs"]
 mod tests_reveal;
+#[cfg(test)]
+mod tests_cuts;
 #[cfg(test)]
 mod tests_storey;
 

@@ -8,6 +8,8 @@
  "area_scheme.draw": "Alan çiz",
  "area_scheme.overlap": "Kontur \"{name}\" alanıyla çakışıyor",
  "area_scheme.auto": "Alan {n}",
+ "area_scheme.delete_ask": "“{name}” silinsin mi? Tüm katlardaki alanları da silinir.",
+ "area_scheme.empty": "Bu katta henüz alan yok. İlkini çizin.",
  "hint.scheme_area.first": "Alan konturunun ilk noktası",
  "hint.scheme_area.pick": "Alanı oluşturmak için kapalı bir duvar çevresinin içine tıklayın",
  "tool.scheme_area": "Şemanın alanı"

@@ -8,7 +8,7 @@
  "match_type.kind.slab": "solaio",
  "match_type.kind.column": "pilastro",
  "match_type.kind.beam": "trave",
- "match_type.refuse.category": "Altra categoria: solo un {cat} può prendere questo tipo",
+ "match_type.refuse.category": "Altra categoria: questo tipo vale solo per la categoria “{cat}”",
  "match_type.refuse.curtain": "Facciata continua: il suo tipo non viene copiato qui",
  "match_type.refuse.pinned": "Bloccato: sbloccalo per cambiare il tipo",
  "match_type.pick_bad": "Scegli un muro, solaio, pilastro o trave come sorgente",

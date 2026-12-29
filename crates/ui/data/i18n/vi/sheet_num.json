@@ -13,5 +13,7 @@
  "sheet_num.gap": "Thiếu giữa {from} và {to}: {n}",
  "sheet_num.off": "{number} không theo mẫu {pattern}",
  "sheet_num.err.pattern": "Mẫu là văn bản của bạn với một dãy dấu # cho bộ đếm, ví dụ {example}",
- "sheet_num.err.range": "Số đầu tiên và bước là số nguyên đến {max}, bước ít nhất là 1"
+ "sheet_num.err.range": "Số đầu tiên và bước là số nguyên đến {max}, bước ít nhất là 1",
+ "cmd.view.sheet_numbers": "Số bản vẽ…",
+ "cmd.view.sheet_numbers.desc": "Đánh số bản vẽ theo một mẫu. Số cũ và số mới được hiển thị trước."
 }

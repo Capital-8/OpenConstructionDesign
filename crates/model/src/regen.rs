@@ -100,6 +100,23 @@ const INERT: &[&str] = &[
     "gap_rule",
     // imported site context: text layers, no geometry of the model
     "site_ctx",
+    // notes, their styles and the types of tags and dimensions: read by drawings only
+    "anno",
+    "anno_text_style",
+    "anno_line_style",
+    "anno_dim_style",
+    "anno_detail_def",
+    "anno_view_scale",
+    "anno_drafting",
+    "anno_legend",
+    "anno_legend_row",
+    "anno_legend_place",
+    "tag_type",
+    // the look of views
+    "view_gfx",
+    "view_filter",
+    "view_template",
+    "object_style",
 ];
 
 /// Derived tables (written only by regeneration), for comparison with a full regeneration.
@@ -1433,6 +1450,10 @@ impl crate::WorkerCopy {
         // rows no element can be built from: the full recompute below reports them
         if let Ok(w) = warm(&m.db) {
             ready(w);
+        }
+        // not in any table: the recompute that lists the change is still to be offered
+        if crate::old_figures::curtains_changed(&m.db)? {
+            return Ok(false);
         }
         for t in DERIVED {
             if m.db.prepare(&format!("SELECT * FROM {t}")).is_ok() {

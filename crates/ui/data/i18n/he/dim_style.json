@@ -5,10 +5,12 @@
  "dim_style.name": "שם",
  "dim_style.selected": "נבחרו",
  "dim_style.users": "בשימוש של",
+ "dim_style.used": "מידות: {n}, מבטים: {m}",
  "dim_style.mixed": "סגנונות שונים",
  "dim_style.unset": "לפי תקן השרטוט",
  "dim_style.new": "סגנון חדש",
  "dim_style.delete": "מחיקת הסגנון",
+ "dim_style.delete_ask": "למחוק את “{name}”? מידות בסגנון זה: {n}. מבטים עם מידות חיצוניות בסגנון זה: {m}. הן יפעלו שוב לפי תקן השרטוט.",
  "dim_style.now": "מידות חדשות",
  "dim_style.now_tip": "הסגנון שמידות חדשות מקבלות. סגנונות נוצרים במאפיינים של מידה שנבחרה.",
  "dim_style.chains": "מידות חיצוניות",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "טקסט {h} מ״מ",
  "dim_style.hint": "שינוי כאן משנה את כל מה שיש לו סגנון זה בפרויקט.",
  "dim_style.hint_unset": "ללא סגנון המידה פועלת לפי תקן השרטוט. Shift+לחיצה בוחרת מידות נוספות.",
- "dim_style.hint_unset_text": "בחרו סגנון או הקלידו גובה: הוא יהיה סגנון של הטקסטים שנבחרו."
+ "dim_style.hint_unset_text": "בחרו סגנון או הקלידו גובה: הוא יהיה סגנון של הטקסטים שנבחרו.",
+ "dim_style.templates": "תבניות תצוגה בסגנון זה: {n}"
 }

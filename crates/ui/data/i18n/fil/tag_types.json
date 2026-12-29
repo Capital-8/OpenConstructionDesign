@@ -7,6 +7,8 @@
  "tagt.usual": "Karaniwang teksto ng tag",
  "tagt.default": "Ito ang magiging uri ng mga bagong tag ng kategorya",
  "tagt.used": "Mga tag ng uring ito: {n}. Lalabas ang pagbabago sa lahat.",
+ "tagt.delete_ask": "Burahin ang “{name}”? Mga tag ng uring ito: {n}. Ipapakita ulit nila ang built-in na teksto.",
+ "tagt.builtin_hint": "Hindi mababago ang built-in na teksto. Gumawa ng bagong uri para sa sarili mong teksto.",
  "tagt.line": "Linya {n}",
  "tagt.add_part": "Magdagdag ng parametro",
  "tagt.prefix": "Unlapi",
@@ -19,5 +21,7 @@
  "tagt.save_first": "I-save muna ang uri",
  "tagt.empty": "Magdagdag ng kahit isang parametro",
  "tagt.given": "Mga tag na nabago: {n}",
- "tagt.failed": "Mga uri ng tag: {e}"
+ "tagt.failed": "Mga uri ng tag: {e}",
+ "cmd.ann.tag_types": "Mga uri ng tag…",
+ "cmd.ann.tag_types.desc": "Itinatakda kung aling parameter ang ipinapakita ng tag at sa ilang linya."
 }

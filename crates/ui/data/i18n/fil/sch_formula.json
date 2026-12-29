@@ -89,7 +89,7 @@
  "sch.group.empty": "(walang laman)",
  "sch.filter.empty": "walang laman",
  "sch.edit.failed": "Hindi nabago: {e}",
- "sch.edit.not_number": "Hindi nabago: ang “{text}” ay hindi numero",
+ "sch.edit.not_number": "ang “{text}” ay hindi numero",
  "sch.edit.no_type": "Hindi nabago: walang uring “{text}”",
  "sch.edit.no_panel_kind": "Hindi nabago: walang uri ng panel na “{text}” (gamitin ang {kinds})",
  "sch.edit.no_phase": "Hindi nabago: walang yugtong “{text}”",

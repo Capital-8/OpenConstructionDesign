@@ -36,6 +36,7 @@
  "project.save_failed.title": "Project not saved",
  "project.save_failed.body": "The file could not be written: {detail}. The previous file is unchanged and your edits are still here. Free up disk space or choose another folder.",
  "project.upgraded": "Project upgraded to the current format. Previous version of the file: {backup}",
+ "project.upgraded_older": "The file itself changes only when you save. After that, version {version} and older can no longer open it.",
  "project.upgraded_ro": "Project upgraded to the current format in the working copy. The file was not changed.",
  "project.read_only_toast": "Opened read-only: Save will ask for a new name",
  "project.filter": "DDC project",

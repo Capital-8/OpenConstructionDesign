@@ -1,0 +1,156 @@
+{
+ "prompt": "Stairs on stringers with railings: straight, L, U and spiral",
+ "calls": [
+  [
+   "create_level",
+   {
+    "title": "Upper",
+    "name": "Upper",
+    "elevation": 3.0
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Stairs",
+    "cat": "stair",
+    "items": [
+     {
+      "origin": [
+       0,
+       0
+      ],
+      "angle": 0,
+      "width": 1.2,
+      "top_level": "Upper",
+      "shape": "straight"
+     },
+     {
+      "origin": [
+       0,
+       5
+      ],
+      "angle": 0,
+      "width": 1.2,
+      "top_level": "Upper",
+      "shape": "l",
+      "left": true
+     },
+     {
+      "origin": [
+       9,
+       0
+      ],
+      "angle": 0,
+      "width": 1.2,
+      "top_level": "Upper",
+      "shape": "u",
+      "left": true,
+      "gap": 0.2,
+      "landing": 1.2
+     },
+     {
+      "origin": [
+       10.5,
+       7
+      ],
+      "angle": 0,
+      "shape": "spiral",
+      "radius": 1.4,
+      "core": 0.15,
+      "turn": 330,
+      "top_level": "Upper"
+     },
+     {
+      "origin": [
+       0,
+       14
+      ],
+      "angle": 0,
+      "width": 1.2,
+      "top_level": "Upper",
+      "shape": "u",
+      "left": true,
+      "gap": 0.06,
+      "landing": 1.2
+     },
+     {
+      "origin": [
+       9,
+       14
+      ],
+      "angle": 0,
+      "width": 1.2,
+      "top_level": "Upper",
+      "shape": "u",
+      "left": true,
+      "gap": 0.0,
+      "landing": 1.2
+     }
+    ]
+   }
+  ],
+  [
+   "update_elements",
+   {
+    "title": "Stringers",
+    "target": {
+     "refs": [
+      "stair:n1",
+      "stair:n2",
+      "stair:n3",
+      "stair:n5",
+      "stair:n6"
+     ]
+    },
+    "set": {
+     "stringer": [
+      0.05,
+      0.3
+     ]
+    }
+   }
+  ],
+  [
+   "create_elements",
+   {
+    "title": "Railings",
+    "cat": "railing",
+    "items": [
+     {
+      "stair": "stair:n1",
+      "side": "left"
+     },
+     {
+      "stair": "stair:n1",
+      "side": "right"
+     },
+     {
+      "stair": "stair:n2",
+      "side": "left"
+     },
+     {
+      "stair": "stair:n2",
+      "side": "right"
+     },
+     {
+      "stair": "stair:n3",
+      "side": "left"
+     },
+     {
+      "stair": "stair:n3",
+      "side": "right"
+     },
+     {
+      "stair": "stair:n4",
+      "side": "right"
+     }
+    ]
+   }
+  ]
+ ],
+ "expect": {
+  "stair": 6,
+  "railing": 7
+ }
+}

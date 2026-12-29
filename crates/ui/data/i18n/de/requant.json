@@ -16,5 +16,7 @@
  "requant.newer": "Dieses Projekt wurde von einer neueren Version berechnet. Die Mengen werden unverändert gezeigt.",
  "requant.continue": "Weiter",
  "requant.recalc": "Neu berechnen",
- "requant.moved": "Verschobene Elemente: {n}"
+ "requant.moved": "Verschobene Elemente: {n}",
+ "requant.old.curtain": "Vorhangfassaden zeigen bereits die neuen Werte; „Neu berechnen“ zeigt, was sich geändert hat.",
+ "requant.totals": "Summen vorher und nachher"
 }

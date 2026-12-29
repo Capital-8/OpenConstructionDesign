@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Own fuzzy scorer for the command palette: prefix > word prefix > word-initial chain >
 //! substring > subsequence; the query is also tried through the other keyboard layout.
-use crate::commands::{cyr_to_latin, latin_to_cyr, Command, Registry};
+use crate::commands::{cyr_to_latin, latin_to_cyr, old_names, Command, Registry};
 use crate::i18n::{Catalog, Lang};
 
 /// Palette ranking with usage and arguments (`frecency`).
@@ -113,7 +113,8 @@ const LIST_MARKS: [char; 4] = [',', '、', '，', '،'];
 
 /// Other names a person may type for command `id` (`whereis.<id>`, comma separated) in the UI
 /// language, English and Russian: the one vocabulary of the palette and "Where is...". The browser
-/// build takes only the catalogs it already holds: a synonym is not worth a download.
+/// build takes only the catalogs it already holds: a synonym is not worth a download. The name the
+/// command had in the UI language before it was renamed comes last.
 pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
     let k = format!("whereis.{id}");
     let mut v: Vec<String> = vec![];
@@ -128,6 +129,7 @@ pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
             }
         }
     }
+    v.extend(old_names().get(cat.lang.code()).and_then(|m| m.get(id)).cloned());
     v
 }
 
@@ -235,6 +237,82 @@ mod tests {
         }
         for w in vocabulary(&Catalog::new(Lang::Ja), "arch.floor") {
             assert!(!w.contains('、'), "{w}");
+        }
+    }
+
+    /// The words of somebody's first day, each with the commands one of which the palette
+    /// shows among its first five rows.
+    #[test]
+    fn a_new_user_finds_commands_by_everyday_words() {
+        #[rustfmt::skip]
+        const ASKED: &[(&[&str], [&str; 4])] = &[
+            (&["file.save"], ["save", "speichern", "сохранить", "حفظ"]),
+            (&["file.open"], ["open", "öffnen", "открыть", "فتح"]),
+            (&["file.new", "ui.start"], ["new project", "neues projekt", "новый проект", "مشروع جديد"]),
+            (&["edit.undo"], ["undo", "rückgängig", "отменить", "تراجع"]),
+            (&["arch.wall"], ["wall", "wand", "стена", "جدار"]),
+            (&["arch.door"], ["door", "tür", "дверь", "باب"]),
+            (&["arch.window"], ["window", "fenster", "окно", "نافذة"]),
+            (&["arch.roof"], ["roof", "dach", "крыша", "سقف"]),
+            (&["arch.stair"], ["stairs", "treppe", "лестница", "درج"]),
+            (&["arch.room"], ["room", "raum", "комната", "غرفة"]),
+            (&["mod.delete"], ["delete", "löschen", "удалить", "حذف"]),
+            (&["mod.copy", "mod.copy_clip", "edit.copy"], ["copy", "kopieren", "копировать", "نسخ"]),
+            (&["mod.measure", "ann.measure_distance", "e3d.measure.distance", "e3d.measure"], ["measure", "messen", "измерить", "قياس"]),
+            (&["ann.dim", "ann.dim_auto", "ann.dim_chain"], ["dimension", "bemaßung", "размер", "أبعاد"]),
+            (&["ann.text"], ["text", "text", "текст", "نص"]),
+            (&["data.export_pdf", "file.publish_pdf"], ["pdf", "pdf", "pdf", "pdf"]),
+            (&["view.print_sheets", "data.export_pdf", "file.publish_pdf"], ["print", "drucken", "печать", "طباعة"]),
+            (&["mgr.units"], ["units", "einheiten", "единицы", "وحدات"]),
+            (&["set.lang"], ["language", "sprache", "язык", "اللغة"]),
+            (&["app.help", "help.reference", "help.tutorial"], ["help", "hilfe", "помощь", "مساعدة"]),
+            (&["ui.layout.settings", "mgr.settings", "set.theme"], ["settings", "einstellungen", "настройки", "الإعدادات"]),
+            (&["ui.theme.dark", "set.theme"], ["dark", "dunkel", "темная тема", "داكن"]),
+            (&["help.sample"], ["example", "beispiel", "пример", "مثال"]),
+        ];
+        let mut lost = vec![];
+        for (ids, words) in ASKED {
+            for (lang, word) in [Lang::En, Lang::De, Lang::Ru, Lang::Ar].into_iter().zip(words) {
+                let top: Vec<String> = rank(lang, word).into_iter().take(5).collect();
+                if !top.iter().any(|c| ids.contains(&c.as_str())) {
+                    lost.push(format!("{lang:?} {word:?} wants {}: {top:?}", ids[0]));
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{lost:#?}");
+    }
+
+    #[test]
+    fn old_names_still_find_the_command() {
+        let reg = Registry::builtin();
+        let mut lost = vec![];
+        for (code, names) in old_names() {
+            let lang = Lang::from_code(code);
+            assert_eq!(lang.code(), code);
+            let cat = Catalog::new(lang);
+            for (id, name) in names {
+                let cmd = reg.get(id).unwrap_or_else(|| panic!("{id}"));
+                let found = search(&reg, &cat, name);
+                let close = crate::frecency::close(cmd, &cat, name);
+                if !close || !found.iter().take(4).any(|c| c.id == *id) {
+                    lost.push(format!("{code} {name:?} -> {id}"));
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{lost:#?}");
+    }
+
+    #[test]
+    fn the_rectangle_of_walls_is_found_by_the_words_wall_and_room() {
+        let reg = Registry::builtin();
+        let tool = reg.get("arch.wall_room").unwrap();
+        for lang in Lang::ALL {
+            let cat = Catalog::new(*lang);
+            for id in ["arch.wall", "arch.room"] {
+                let word = cat.t(&format!("cmd.{id}"));
+                assert!(crate::frecency::close(tool, &cat, &word), "{lang:?} {word}");
+                assert_eq!(search(&reg, &cat, &word)[0].id, id, "{lang:?} {word}");
+            }
         }
     }
 

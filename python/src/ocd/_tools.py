@@ -1723,7 +1723,7 @@ class Tools:
         return self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
-        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
+        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.
 
         Kind: query; read only: True; registry version 2.
 
@@ -2620,8 +2620,15 @@ class Tools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return self._run("ops_dry_run", {"envelope": envelope})
 
@@ -2631,8 +2638,15 @@ class Tools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return self._run("ops_propose", {"envelope": envelope})
 
@@ -2705,7 +2719,8 @@ class Tools:
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
             connect to, optional flow. Host and side are picked (host
-            wall|wall:ID|floor|ceiling forces a face family). snap
+            wall|wall:ID|floor|ceiling forces a face family; roof:ID stands any but a
+            wall or ceiling family on that roof, plumb true upright). snap
             grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID
             + count seats it; along wall:ID + count or spacing_m. An element in the way
             or a point in a wall is refused, a door swing or wall reached into is
@@ -3001,9 +3016,9 @@ class Tools:
 
         Args:
             ref: Element reference such as wall:12
-            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling;
-            joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp;
-            on_grid: wall, grid; constrained_with: wall, grid, level
+            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling,
+            roof; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window,
+            comp; on_grid: wall, grid; constrained_with: wall, grid, level
             limit: Most rows
             offset: Rows to skip: the `next.offset` of the previous page
         """
@@ -4003,9 +4018,12 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value; numbers plain (1.5). Numeric ones also
-            take "+0.5 m", "-10%", "x1.2"; elements that cannot take it are skipped.
-            More: help field_notes
+            set: Field or parameter to new value. Write a length with its unit ("5 m",
+            "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
+            project: inches) for width, height, sill, along, length, thickness, offset
+            and family lengths, metres for other lengths. Numeric ones also take "+0.5
+            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person
@@ -5287,7 +5305,7 @@ class AsyncTools:
         return await self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     async def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
-        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
+        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.
 
         Kind: query; read only: True; registry version 2.
 
@@ -6184,8 +6202,15 @@ class AsyncTools:
         Kind: query; read only: True; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return await self._run("ops_dry_run", {"envelope": envelope})
 
@@ -6195,8 +6220,15 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            envelope: An ops envelope v1: {v, actor, title, why, groups:[{id, title,
-            ops, depends_on}]}
+            envelope: An ops envelope v2: {v, actor, title, why, groups:[{id, title,
+            ops, depends_on}]}. An op is {op: create|set|set_type|delete|transform|...,
+            ...}. A target is {by: refs, refs: [...]} or {by: filter, cat, query};
+            wall:55 is the ref {by: id, cat: wall, id: 55}. Every value is {v, unit}:
+            unit m, cm, mm, ft, in or deg, null for plain text and numbers. journal_read
+            returns whole envelopes to copy. Example:
+            {"v":2,"actor":{"kind":"agent","name":"me"},"title":"Lower a wall base,
+            delete a
+            door","why":null,"groups":[{"id":1,"title":"Edit","ops":[{"op":"set","target":{"by":"refs","refs":[{"by":"id","cat":"wall","id":55}]},"fields":[{"name":"base_offset","value":{"v":-50,"unit":"mm"}}]},{"op":"delete","target":{"by":"refs","refs":[{"by":"id","cat":"door","id":7}]}}],"depends_on":[]}]}
         """
         return await self._run("ops_propose", {"envelope": envelope})
 
@@ -6269,7 +6301,8 @@ class AsyncTools:
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
             connect to, optional flow. Host and side are picked (host
-            wall|wall:ID|floor|ceiling forces a face family). snap
+            wall|wall:ID|floor|ceiling forces a face family; roof:ID stands any but a
+            wall or ceiling family on that roof, plumb true upright). snap
             grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID
             + count seats it; along wall:ID + count or spacing_m. An element in the way
             or a point in a wall is refused, a door swing or wall reached into is
@@ -6565,9 +6598,9 @@ class AsyncTools:
 
         Args:
             ref: Element reference such as wall:12
-            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling;
-            joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp;
-            on_grid: wall, grid; constrained_with: wall, grid, level
+            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling,
+            roof; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window,
+            comp; on_grid: wall, grid; constrained_with: wall, grid, level
             limit: Most rows
             offset: Rows to skip: the `next.offset` of the previous page
         """
@@ -7567,9 +7600,12 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value; numbers plain (1.5). Numeric ones also
-            take "+0.5 m", "-10%", "x1.2"; elements that cannot take it are skipped.
-            More: help field_notes
+            set: Field or parameter to new value. Write a length with its unit ("5 m",
+            "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
+            project: inches) for width, height, sill, along, length, thickness, offset
+            and family lengths, metres for other lengths. Numeric ones also take "+0.5
+            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            field_notes
             target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
             selection, or all: true for every element (an empty filter is refused)
             title: Item title, shown to the person

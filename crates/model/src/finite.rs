@@ -149,6 +149,11 @@ fn shape(db: &Connection, who: &str) -> Result<String, Error> {
 /// keep rows below zero: a later setting gets the same row in a stamped copy and in its source.
 /// `true` if the file was written to.
 pub(crate) fn stamp_writer(db: &Connection) -> Result<bool, Error> {
+    let kept = crate::old_figures::keep_origin(db)?;
+    Ok(put_writer(db)? || kept)
+}
+
+fn put_writer(db: &Connection) -> Result<bool, Error> {
     let n = db.execute(
         "INSERT INTO meta(rowid, key, value) VALUES(-1, ?1, ?2) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value IS NOT excluded.value",
@@ -175,8 +180,9 @@ pub(crate) fn own_project(db: &Connection) -> bool {
 /// Called by a project save on the finished copy: scans once, and only a clean file gets the
 /// seal. A file with an infinite number keeps the writer stamp, by which it opens again.
 pub(crate) fn write_seal(db: &Connection) -> Result<(), Error> {
+    crate::old_figures::keep_origin(db)?;
     db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [WRITER_KEY, SEAL_KEY])?;
-    stamp_writer(db)?;
+    put_writer(db)?;
     if first_non_finite(db)?.is_some() {
         return Ok(());
     }
@@ -754,6 +760,65 @@ mod tests {
             }
             drop(open_copy_of(&p, &work).unwrap_or_else(|e| panic!("after {step}: {e}")));
         }
+        rm(&work);
+        rm(&p);
+    }
+
+    /// Number of committed write transactions, from the header of the file.
+    fn commits(p: &Path) -> u32 {
+        u32::from_be_bytes(std::fs::read(p).unwrap()[24..28].try_into().unwrap())
+    }
+
+    fn has(p: &Path, key: &str) -> bool {
+        super::meta(&Connection::open(p).unwrap(), key).is_some()
+    }
+
+    /// Every commit flushes the disk: the checksum, the writer and the seal go in with one,
+    /// also when a bad number keeps the seal out.
+    #[test]
+    fn a_save_is_stamped_with_one_commit() {
+        for bad in [false, true] {
+            let p = saved("one-commit", 0);
+            as_2_0(&p);
+            if bad {
+                poison(&p);
+            }
+            let before = commits(&p);
+            crate::file::stamp_checksum(&p).unwrap();
+            assert_eq!(commits(&p) - before, 1, "bad number: {bad}");
+            assert!(has(&p, super::WRITER_KEY) && has(&p, crate::file::CHECKSUM_KEY_V2));
+            assert!(!has(&p, crate::file::CHECKSUM_KEY));
+            assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok);
+            assert_eq!(super::sealed(&Connection::open(&p).unwrap()), !bad);
+            assert_eq!(has(&p, super::SEAL_KEY), !bad);
+            rm(&p);
+        }
+    }
+
+    /// The last step fails: no half stamp stays, and a save leaves the target as it was.
+    #[test]
+    fn a_stamp_that_fails_leaves_none_of_it_and_the_target_alone() {
+        let (p, work) = (saved("half", 0), tmp("half-open"));
+        let refuse = format!(
+            "CREATE TRIGGER no_seal BEFORE INSERT ON meta WHEN NEW.key = '{}' BEGIN SELECT RAISE(ABORT, 'no'); END",
+            super::SEAL_KEY
+        );
+        let m = open_copy_of(&p, &work).unwrap();
+        m.sql().execute_batch(&refuse).unwrap();
+        let target = std::fs::read(&p).unwrap();
+        assert!(m.save_project_to(&p, &mut |_, _| Ok(())).is_err());
+        assert!(std::fs::read(&p).unwrap() == target, "the target is untouched");
+        let name = format!("{}.tmp-", p.file_name().unwrap().to_str().unwrap());
+        let left = std::fs::read_dir(p.parent().unwrap()).unwrap().flatten();
+        assert_eq!(left.filter(|e| e.file_name().to_string_lossy().starts_with(&name)).count(), 0);
+        drop(m);
+
+        as_2_0(&p);
+        Connection::open(&p).unwrap().execute_batch(&refuse).unwrap();
+        assert!(crate::file::stamp_checksum(&p).is_err());
+        assert!(!has(&p, super::WRITER_KEY) && !has(&p, crate::file::CHECKSUM_KEY_V2));
+        assert!(has(&p, crate::file::CHECKSUM_KEY), "the old checksum still stands");
+        assert_eq!(crate::file::verify_file(&p).unwrap(), crate::Verified::Ok);
         rm(&work);
         rm(&p);
     }

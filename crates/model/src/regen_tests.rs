@@ -393,6 +393,30 @@ fn unrelated_ops_keep_index() {
 /// A full regeneration writes only the quantities that change: the walls it did not alter keep
 /// their rows out of the change set (the editor reloads by that set).
 #[test]
+fn an_edit_after_notes_and_styles_stays_partial() {
+    use crate::annot_text::{AnnoShape, AnnoView};
+    let (mut m, b) = base();
+    let wall = |y: f64| WallSpec { a: (0.0, y), b: (5.0, y), level: b.lv[0], base_offset: 0.0, height: 3.0, wall_type: b.wt, offset0: None };
+    let w = m.add_wall(&wall(0.0)).unwrap();
+    m.add_wall(&wall(4.0)).unwrap();
+    m.reshape_wall(w, (0.0, 0.5), (5.0, 0.5)).unwrap();
+    set_verify(true);
+    let (i0, f0) = stats();
+    let s = m.add_dim_style(&crate::DimStyle { name: "D".into(), ..Default::default() }, &[], &[]).unwrap();
+    let shape = AnnoShape::Dims { pts: vec![(0.0, 0.0), (5.0, 0.0)], at: (0.0, -1.0) };
+    let a = m.add_anno(AnnoView::Plan(b.lv[0]), &shape, None, None).unwrap();
+    m.set_dim_style(Some(s), &[], &[a]).unwrap();
+    m.add_tag_type(&crate::TagType::starter(crate::TagCat::Door, "T"), &[]).unwrap();
+    m.reshape_wall(w, (0.0, 0.5), (5.0, 0.5)).unwrap();
+    m.undo().unwrap();
+    m.undo().unwrap();
+    let (i1, f1) = stats();
+    set_verify(false);
+    assert_eq!(f1, f0, "a note, a style or a tag type does not recompute the model");
+    assert!(i1 > i0);
+}
+
+#[test]
 fn full_regeneration_leaves_unchanged_quantities_alone() {
     let (mut m, b) = base();
     let w = m.add_wall(&WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level: b.lv[0], base_offset: 0.0, height: 3.0, wall_type: b.wt, offset0: None }).unwrap();

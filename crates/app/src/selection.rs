@@ -68,20 +68,33 @@ fn quad(a: V2, b: V2, half: f64) -> Vec<V2> {
     vec![a + n, b + n, b - n, a - n]
 }
 
-/// An opening as a rectangle within the host's thickness.
+/// An opening as a rectangle within the host's thickness; on an arc wall square to its own chord.
 fn opening_quad(ed: &Editor, id: i64) -> Option<Vec<V2>> {
     let o = ed.opening(id)?;
     let w = ed.walls.iter().find(|w| w.id == o.wall)?;
-    let t = ed
-        .types
-        .iter()
-        .find(|t| t.id == w.wall_type)
-        .map_or(0.2, |t| t.thickness());
-    let d = w.b - w.a;
-    let l = d.len().max(1e-12);
-    let u = v2(d.x / l, d.y / l);
-    let p0 = w.a + u * o.along;
-    Some(quad(p0, p0 + u * o.width, t / 2.0 + 0.02))
+    let h = ed.host(w).flat(o.along, o.width);
+    Some(quad(h.at(o.along, 0.0), h.at(o.along + o.width, 0.0), h.half + 0.02))
+}
+
+/// A selection box may start on `p`: nothing there but unselected areas (rooms, zones,
+/// floors, ceilings, terrain), which fill the plan and are never dragged before they are selected.
+pub fn box_start(ed: &Editor, p: V2, r: f64, visible: impl Fn(Sel) -> bool) -> bool {
+    let zone = crate::editor::structx::code_of("zone");
+    let area = |s: &Sel| {
+        matches!(
+            s,
+            Sel::Room(_) | Sel::Slab(_) | Sel::Body(crate::editor::bodies::BodyKind::Ceiling, _)
+        ) || matches!(s, Sel::Ext(c, _) if *c == crate::scene_ids::EXT_TOPO || Some(*c) == zone)
+    };
+    // point editing of a terrain or a slab takes its own presses
+    ed.topo.tool.is_none()
+        && ed.shape.is_none()
+        && crate::grips::hit(ed, p).is_none()
+        && ed.view_grip_at(p).is_none()
+        && candidates(ed, p, r, visible)
+            .iter()
+            .flatten()
+            .all(|s| area(s) && !ed.selection.contains(s))
 }
 
 /// All elements of the view (order: walls, openings, curtain walls, slabs, rooms, shapes in

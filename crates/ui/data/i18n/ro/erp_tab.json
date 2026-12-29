@@ -112,5 +112,6 @@
  "erp_revs.time.by_hand": "{name}: stabilit manual în ERP; zile lucrătoare: {days}",
  "erp_revs.buy.names": "Pachete de licitație",
  "erp_revs.buy.issued_one": "{name}: deja emis",
- "erp_revs.buy.new": "Pachete de licitație noi: {n}"
+ "erp_revs.buy.new": "Pachete de licitație noi: {n}",
+ "erp_el.pick_one": "Selectați un singur element pentru a vedea lucrările și prețurile lui"
 }

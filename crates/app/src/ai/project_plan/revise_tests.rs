@@ -605,6 +605,88 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
     assert_eq!(shafts(&[9, 10]), shafts(&[10]));
 }
 
+/// A theatre more on one storey of a hospital wing adds air boxes there: a box of another storey
+/// or room does not become one of them, and a person's note on one is not on another.
+#[test]
+fn a_note_on_an_air_box_stays_on_its_storey_when_another_storey_gets_a_room_more() {
+    let mut ed = editor();
+    let level = ed.level;
+    let theatre = json!({"name": "Operating theatre", "kind": "technical", "area": 48, "tags": ["operating"]});
+    let set = |ed: &mut Editor, input: serde_json::Value| -> Vec<(i64, String)> {
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| {
+            compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
+            cx.skips.iter().map(|s| (s.id, s.why.clone())).collect()
+        })
+    };
+    let boxes = |ed: &Editor| -> BTreeMap<i64, i64> {
+        let sql = "SELECT c.id, c.level FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.name LIKE 'VAV %'";
+        let mut st = ed.model.sql().prepare(sql).unwrap();
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap()
+    };
+    // the storey and the room a plan has each stored box for
+    let served = |ed: &Editor, input: &serde_json::Value| -> HashMap<i64, (Option<u32>, Option<String>)> {
+        let b = build(input).unwrap();
+        let p = super::super::gen_arcs::merge(&b.project).0;
+        let (dc, timber) = (ddc_gen::project::dc::design(&b.spec, &p), ddc_gen::project::timber::design(&b.spec, &p));
+        let units = numbered::units(&p, &key_map(&p, 1), numbered::mech_plan(&b.spec, &p).as_ref(), &dc, &timber);
+        let recs = load(&ed.model, "P1").unwrap().recs;
+        units.into_iter().filter_map(|(rel, u)| Some((recs.get(&rel)?.id, (u.floor, u.room)))).collect()
+    };
+    let (first, second) = (
+        json!({"typology": "hospital_wing", "floors": 4}),
+        json!({"typology": "hospital_wing", "floors": 4, "storey_rooms": {"2": [theatre]}}),
+    );
+    set(&mut ed, first.clone());
+    let (was, room_was) = (boxes(&ed), served(&ed, &first));
+    assert!(was.keys().filter(|id| room_was[*id].1.is_some()).count() > 1, "the boxes serve rooms");
+    let storeys: BTreeSet<i64> = was.values().copied().collect();
+    assert!(storeys.len() > 1, "boxes on one storey alone prove nothing");
+    for id in was.keys() {
+        let text = Value::Text(format!("box {id}"));
+        ed.model.set_prop("comp", *id, "Note", Some((text, ""))).unwrap();
+    }
+    let named = set(&mut ed, second.clone());
+    let (now, room_now) = (boxes(&ed), served(&ed, &second));
+    let mut stay = BTreeSet::new();
+    for (id, at) in &was {
+        match now.get(id) {
+            Some(level) => {
+                assert_eq!(level, at, "box {id} is a box of another storey now");
+                assert_eq!(room_now[id], room_was[id], "box {id} is the box of another room now");
+                stay.insert(*at);
+            }
+            None => assert!(named.iter().any(|n| n.0 == *id && n.1.contains(&format!("box {id}"))), "box {id} went unnamed"),
+        }
+    }
+    assert!(stay.len() > 1, "boxes stay on their storeys: {stay:?}");
+}
+
+/// A pinned box the plan has moved is no sign of another numbering: a box deleted by hand is still
+/// known by its number. An unchanged box elsewhere is such a sign.
+#[test]
+fn a_pinned_box_the_plan_moved_leaves_the_numbers_of_the_others_valid() {
+    let mut ed = editor();
+    let input = json!({"typology": "hospital_wing", "floors": 2});
+    let op = PlanOp::Project(ProjectOp { input: input.clone(), level: ed.level, slot0: 0, pid: "P1".into() });
+    compiling(&mut ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    let b = build(&input).unwrap();
+    let p = super::super::gen_arcs::merge(&b.project).0;
+    let (dc, timber) = (ddc_gen::project::dc::design(&b.spec, &p), ddc_gen::project::timber::design(&b.spec, &p));
+    let mut planned = numbered::units(&p, &key_map(&p, 1), numbered::mech_plan(&b.spec, &p).as_ref(), &dc, &timber);
+    let was = load(&ed.model, "P1").unwrap();
+    let mut rels = planned.keys().copied().filter(|rel| was.recs.contains_key(rel));
+    let (pinned, deleted) = (rels.next().unwrap(), rels.next().unwrap());
+    drop(rels);
+    ed.model.delete_component(was.recs[&deleted].id).unwrap();
+    planned.get_mut(&pinned).unwrap().at.0 += 3.0;
+    let known = |ed: &Editor| numbered::stored(&ed.model, &was, &planned).unwrap();
+    assert!(!known(&ed).contains_key(&deleted), "an unchanged box elsewhere: another numbering");
+    ed.model.pin(&[("comp", was.recs[&pinned].id)]).unwrap();
+    let got = known(&ed);
+    assert!(got.contains_key(&pinned) && got.contains_key(&deleted));
+}
+
 /// One item as the draft runs it; its steps.
 fn item(ed: &mut Editor, floors: u32, height: f64) -> Vec<ModelStep> {
     let input = json!({"typology": "house", "floors": floors, "services": true, "floor_height": height});
@@ -862,9 +944,8 @@ fn a_changed_door_leaf_keeps_its_door_and_wall() {
     let id = rec.id;
     let wall: i64 = ed.model.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0)).unwrap();
     let comp = ed.model.opening_component(id).unwrap().unwrap();
-    let mut spec = ed.model.component(comp).unwrap();
-    spec.values.push(("LeafT".into(), ddc_geom::component::Value::Num(0.06)));
-    ed.model.update_component(comp, &spec).unwrap();
+    // a value on the element itself, as files from before the type rule hold it
+    ed.model.sql().execute("UPDATE comp SET vals='LeafT=60mm' WHERE id=?1", [comp]).unwrap();
     assert_eq!(row_hash(&ed.model, "opening", id).unwrap(), Some(rec.row), "only the leaf changed");
     let wall_rel = *prev.iter().find(|(_, r)| r.table == "wall" && r.id == wall).unwrap().0;
     let without = |rel: u32| -> BTreeSet<u32> { prev.keys().copied().filter(|r| *r != rel).collect() };
@@ -1020,7 +1101,7 @@ fn a_door_that_goes_leaves_the_notes_of_the_others_on_their_doors() {
     let stored = Stored { recs, ..Stored::default() };
     let revise = |ed: &mut Editor, doors: &[f64]| {
         let (new, keys) = plan(doors);
-        let got = by_key(&ed.model, &stored, (&plan(&was).1, &keys), &plan(&was).0, &new).unwrap();
+        let got = by_key(&ed.model, &stored, (&plan(&was).1, &keys), &plan(&was).0, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
         let row = |i: usize| got.recs.get(&(slots::OPENINGS + i as u32)).map(|r| r.id);
         let rows: Vec<Option<i64>> = (0..doors.len()).map(row).collect();
         let said = compiling(ed, |cx| {
@@ -1075,7 +1156,7 @@ fn a_deleted_one_takes_no_slot_of_its_neighbours(ed: &mut Editor, mut recs: Recs
         (vec![7.0, 10.0], vec![Some(ids[2]), Some(ids[3])]),
     ] {
         let (new, keys) = plan(&at);
-        let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+        let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
         let rows: Vec<Option<i64>> = (0..at.len() as u32).map(|i| got.recs.get(&(first + i)).map(|r| r.id)).collect();
         assert_eq!(rows, want, "{kind} at {at:?}");
         assert!(got.moved.is_empty(), "{:?}", got.moved);
@@ -1131,9 +1212,8 @@ fn a_door_with_a_changed_leaf_goes_to_no_other_door_of_a_re_laid_wall() {
     }
     ed.model.migrate_openings_to_components().unwrap();
     let comp = ed.model.opening_component(door).unwrap().unwrap();
-    let mut spec = ed.model.component(comp).unwrap();
-    spec.values.push(("LeafT".into(), ddc_geom::component::Value::Num(0.06)));
-    ed.model.update_component(comp, &spec).unwrap();
+    // a value on the element itself, as files from before the type rule hold it
+    ed.model.sql().execute("UPDATE comp SET vals='LeafT=60mm' WHERE id=?1", [comp]).unwrap();
     assert_eq!(row_hash(&ed.model, "opening", door).unwrap(), Some(recs[&d].row), "only the leaf changed");
     let plan = |wall_rel: u32, wall_key: &str, door_rel: u32, door_key: &str, y: f64| {
         let points = vec![(0.0, y), (6.0, y)];
@@ -1146,7 +1226,7 @@ fn a_door_with_a_changed_leaf_goes_to_no_other_door_of_a_re_laid_wall() {
     let (old, had) = plan(w, "s1/a", d, "s1/r/door-1", 0.0);
     let (new, keys) = plan(new_w, "s1/b", new_d, "s1/r/door-2", 3.0);
     let stored = Stored { recs, ..Stored::default() };
-    let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new).unwrap();
+    let got = by_key(&ed.model, &stored, (&had, &keys), &old, &new, (&BTreeMap::new(), &BTreeMap::new())).unwrap();
     assert_eq!(got.recs.get(&new_d).map(|r| r.id), None, "the new door is another one");
     let asked: BTreeSet<u32> = keys.keys().copied().collect();
     let (_, skips) = step(&mut ed, &got.recs, |cx, sy| delete_gone(cx, &mut vec![], sy, &asked).map(drop));

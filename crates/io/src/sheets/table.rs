@@ -75,7 +75,48 @@ fn is_number(s: &str) -> bool {
         .filter(|c| !c.is_whitespace())
         .map(|c| if c == ',' { '.' } else { c })
         .collect();
-    !t.is_empty() && t.parse::<f64>().is_ok()
+    if t.parse::<f64>().is_ok() {
+        return true;
+    }
+    // digits in groups of three: `1,234.5`, `1.234,5`
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let t = t.trim_start_matches(['-', '\u{2212}']);
+    t.rsplit_once('.').is_some_and(|(whole, last)| {
+        let mut groups = whole.split('.');
+        let first = groups.next().unwrap_or_default();
+        digits(last) && digits(first) && first.len() <= 3 && groups.all(|g| digits(g) && g.len() == 3)
+    })
+}
+
+/// Length of the number a cell starts with (`1 234.5 (3 of 4)`, `12 m³`); 0 without one.
+fn figure_end(s: &str) -> usize {
+    let mut end = 0;
+    let stops = s.char_indices().filter(|(_, c)| c.is_whitespace() || matches!(*c, '(' | '\u{ff08}')).map(|(i, _)| i);
+    for i in stops.chain([s.len()]).filter(|i| *i > 0) {
+        // after a blank the number goes on only with a group of three digits: `1 2 3` is a list
+        let next = s[end..i].trim_start_matches([' ', '\u{a0}', '\u{202f}', '\u{2009}']);
+        let group = next.bytes().take_while(u8::is_ascii_digit).count() == 3;
+        if !is_number(&s[..i]) || (end > 0 && !group) {
+            break;
+        }
+        end = i;
+    }
+    end
+}
+
+/// [`wrap`] for a cell: the number it starts with stays on one line, shortened with "…" when even
+/// that is too wide; the flag tells so.
+fn wrap_cell(s: &str, h: f64, w: f64) -> (Vec<String>, bool) {
+    let (num, rest) = s.split_at(figure_end(s));
+    let fits = text_w(num, h) <= w + 1e-6;
+    if num.is_empty() || text_w(s, h) <= w + 1e-6 || (fits && !num.trim().contains(char::is_whitespace)) {
+        return (wrap(s, h, w), false);
+    }
+    let mut lines = vec![super::table_pdf::fit(num.trim(), h, w)];
+    if !rest.trim().is_empty() {
+        lines.extend(wrap(rest.trim(), h, w));
+    }
+    (lines, !fits)
 }
 
 /// A total that covers some of the rows, `12.5 (3 of 4)`: its number without the note.
@@ -195,6 +236,16 @@ fn column_widths(t: &Table, title: &str, h: f64, pad: f64, max_w: f64) -> Vec<f6
             *f = SWATCH_W;
         }
     }
+    // text gives way before a number does, unless the numbers alone are too wide
+    let mut whole = floor.clone();
+    for r in &t.rows {
+        for (f, c) in whole.iter_mut().zip(r) {
+            *f = f.max((text_w(c[..figure_end(c)].trim(), h) + 2.0 * pad).min(MAX_COL_W));
+        }
+    }
+    if whole.iter().sum::<f64>() <= max_w {
+        floor = whole;
+    }
     // the title widens the last column, but not beyond the room on the sheet; beyond that it wraps
     let title_w = if title.is_empty() {
         0.0
@@ -292,8 +343,17 @@ impl Layout {
         let mut cells = Vec::with_capacity(t.rows.len());
         let mut heights = Vec::with_capacity(t.rows.len());
         for r in &t.rows {
-            let mut row = lines_of(r);
             let mut cut = false;
+            let mut row: Vec<Vec<String>> = r
+                .iter()
+                .enumerate()
+                .map(|(j, c)| {
+                    let cw = w.get(j).copied().unwrap_or(MIN_COL_W);
+                    let (lines, short) = wrap_cell(c, h, (cw - 2.0 * pad).max(h));
+                    cut |= short;
+                    lines
+                })
+                .collect();
             for (j, lines) in row.iter_mut().enumerate() {
                 let cw = w.get(j).copied().unwrap_or(MIN_COL_W);
                 cut |= clip_lines(lines, max_lines, h, (cw - 2.0 * pad).max(h));
@@ -962,6 +1022,32 @@ mod tests {
         let (marks, d) = drawn(&t, [310.0, 250.0], 0.0);
         assert_eq!(d.hidden, 0);
         assert!(right_edge(&marks) <= ROOM.right + 1e-6);
+    }
+
+    #[test]
+    fn a_number_stays_on_one_line_or_is_shortened() {
+        for n in ["10,129.75", "10.129,75", "10\u{a0}129,75", "-1 234 567.5", "8.41"] {
+            assert!(is_number(n), "{n}");
+            assert_eq!(figure_end(&format!("{n} (3 of 4)")), n.len(), "{n}");
+        }
+        for n in ["1.2.3", "1,2,3", "A-1", "900x2100", ""] {
+            assert!(!is_number(n), "{n}");
+        }
+        for (s, n) in [("1 2 3", 1), ("100\n200", 3), ("1 234 5", 5), ("12 m³", 2)] {
+            assert_eq!(figure_end(s), n, "{s:?}");
+        }
+        let words = format!("{} ", ru("word_lc")).repeat(20);
+        let row = |n: usize| std::iter::once(words.clone()).chain((0..n).map(|_| "1\u{a0}234\u{a0}567,50".to_string())).collect();
+        let table = |n: usize| Table { header: vec!["A".into(); n + 1], rows: vec![row(n)], ..Default::default() };
+        // the text beside them gives way first
+        let l = Layout::new(&table(2), "", 2.5, 75.0, 200.0);
+        assert!(l.width() <= 75.0 + 1e-6, "{:?}", l.w);
+        assert_eq!(l.cells[0][1], vec!["1\u{a0}234\u{a0}567,50".to_string()]);
+        assert_eq!(l.clipped, 0);
+        // no room even for the numbers
+        let l = Layout::new(&table(6), "", 2.5, 75.0, 200.0);
+        assert!(l.cells[0][1].len() == 1 && l.cells[0][1][0].ends_with('…'), "{:?}", l.cells[0]);
+        assert_eq!(l.clipped, 1, "and the build says so");
     }
 
     #[test]

@@ -155,7 +155,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, f: SaveFail) {
         kit::modal_title(ui, view.title.as_str());
         ui.label(RichText::new(view.body.as_str()).color(th.c("text.secondary")));
         ui.add_space(space::SM);
-        egui::CollapsingHeader::new(c.t("save_fail.save_fail.details"))
+        ddc_ui::widgets::Collapsing::new(c.t("save_fail.save_fail.details"))
             .id_salt("save_fail.save_fail.details")
             .default_open(false)
             .show(ui, |ui| {

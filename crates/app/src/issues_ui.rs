@@ -436,6 +436,7 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
         app.view3d = false;
         return true;
     }
+    app.view.rebase(z);
     let c = &mut app.view.camera;
     c.target = Vec3::new(o.target[0] as f32, o.target[1] as f32, (o.target[2] - z) as f32);
     c.yaw = o.yaw as f32;
@@ -445,7 +446,6 @@ fn restore_camera(app: &mut EditorApp, screen_h: f32, v: &Viewpoint) -> bool {
     c.ortho = o.ortho;
     app.view.nav.anim = None;
     app.view.nav.walk = None;
-    app.view.nav.elevation = Some(z);
     app.view.keep_camera();
     app.show_3d();
     let (cut, oblique) = cut_of(v, z, app.scene.bounds);
@@ -1057,7 +1057,7 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
             heading(ui, th, &c.tf("issues.mark.count", &[("n", &n)]));
             for m in &e.topic.markups {
                 let kind = c.t(&format!("issues.mark.kind.{}", m.kind.word()));
-                let words = m.label(|v| format!("{v:.1}"));
+                let words = crate::markup_tool::label(m, crate::units::active_units());
                 kit::caption(ui, th, &if words.is_empty() { kind } else { format!("{kind}: {words}") });
             }
         }

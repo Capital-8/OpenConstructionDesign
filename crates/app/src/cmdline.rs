@@ -425,7 +425,7 @@ fn bar(app: &mut EditorApp, ui: &mut egui::Ui, th: &ddc_ui::Theme) {
             .hint_text(ddc_ui::rtl::display(&hint).into_owned())
             .desired_width((ui.available_width() - note_w).max(80.0)),
     );
-    let mut go = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let mut go = crate::ui_kit::enter_left(ui, &r);
     if r.has_focus() {
         let m = egui::Modifiers::COMMAND;
         if ui.input_mut(|i| i.consume_key(m, egui::Key::J)) {

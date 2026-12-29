@@ -157,6 +157,7 @@
  "whereis.arch.component": "họ, khối, đối tượng, nội thất, đặt đối tượng, chèn đối tượng",
  "whereis.arch.refplane": "đường dựng, đường dẫn hướng, đường tham chiếu, đường trục",
  "whereis.arch.room": "không gian, diện tích, mặt bằng, nhãn phòng, biên phòng",
+ "whereis.arch.wall_room": "tường hình chữ nhật, bốn bức tường, tường phòng, tường bao quanh phòng, hộp tường",
  "whereis.arch.zone": "căn hộ, đơn vị, nhóm khu vực, khoang cháy",
  "whereis.arch.opening": "lỗ, khoảng rỗng, lỗ khoét, lỗ trên tường",
  "whereis.arch.curtain_wall": "kính, mặt dựng, mặt tiền cửa hàng, tường kính",

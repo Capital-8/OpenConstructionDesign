@@ -8,7 +8,7 @@
 use ddc_geom::arc::ArcAxis;
 use ddc_geom::{v2, Tol};
 use rusqlite::{params, types::Value, Connection, OptionalExtension};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use crate::annot::{parse_ref, refs_text};
 use crate::ops::{Inv, Snapshots};
@@ -152,6 +152,14 @@ fn me<T>(e: ModifyError) -> Result<T, Error> {
     Err(Error::Modify(e))
 }
 
+/// Refuses distances and angles that lead to no place.
+pub(crate) fn finite(v: &[f64]) -> Result<(), Error> {
+    match v.iter().all(|x| x.is_finite()) {
+        true => Ok(()),
+        false => Err(Error::Invalid("the distance or angle is not a finite number".into())),
+    }
+}
+
 /// Orthogonal plane transform: p' = m·p + t (det −1 is a mirror).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Xf {
@@ -162,6 +170,10 @@ pub(crate) struct Xf {
 }
 
 impl Xf {
+    /// Refuses a transform that would carry elements to no place.
+    fn checked(&self) -> Result<(), Error> {
+        finite(&[self.m[0][0], self.m[0][1], self.m[1][0], self.m[1][1], self.t.0, self.t.1])
+    }
     pub(crate) fn translate(v: P) -> Self {
         Xf {
             m: [[1.0, 0.0], [0.0, 1.0]],
@@ -717,12 +729,8 @@ fn ordered(ts: &[Target]) -> Vec<Target> {
         Target::Mass(_) => 2,
         _ => 0,
     };
-    let mut v: Vec<Target> = vec![];
-    for t in ts {
-        if !v.contains(t) {
-            v.push(*t);
-        }
-    }
+    let mut seen = HashSet::new();
+    let mut v: Vec<Target> = ts.iter().copied().filter(|t| seen.insert(*t)).collect();
     v.sort_by_key(rank);
     v
 }
@@ -761,6 +769,7 @@ pub(crate) fn apply(
     xf: Xf,
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
+    xf.checked()?;
     let out = apply_elements(db, s, ts, xf, copy)?;
     if !copy {
         follow_whole(db, s, ts, &xf)?;
@@ -865,6 +874,7 @@ fn apply_elements(
             if crate::edge_host::host_kind(table).is_some() {
                 map.hosts.insert((table, id0), n);
             }
+            carry::copy(db, s, table, id0, n)?;
             match t {
                 Target::Railing(_) => {
                     dup_rows(db, "railing_vertex", "railing", id0, &[("railing", n)])?;
@@ -873,8 +883,10 @@ fn apply_elements(
                     map.walls.insert(id0, n);
                     for (o, no) in dup_rows(db, "opening", "wall", id0, &[("wall", n)])? {
                         map.openings.insert(o, no);
+                        carry::copy(db, s, "opening", o, no)?;
                     }
                     for (o, no) in dup_rows(db, "comp", "host_wall", id0, &[("host_wall", n)])? {
+                        carry::copy(db, s, "comp", o, no)?;
                         hosted_comps.push(("comp", o, no));
                     }
                     // older files may still hold a profile of a wall that went on this id
@@ -887,11 +899,7 @@ fn apply_elements(
                     // linked to the new opening by place when the operation ends
                     if let Some(c) = fill_of(db, id0)? {
                         let nc = dup_rows(db, "comp", "id", c, &[])?[0].1;
-                        db.execute(
-                            "INSERT INTO prop(kind,ref,key,value,unit) \
-                             SELECT kind,?2,key,value,unit FROM prop WHERE kind='comp' AND ref=?1",
-                            params![c, nc],
-                        )?;
+                        carry::copy(db, s, "comp", c, nc)?;
                         map.fills.insert(n, nc);
                         hosted_comps.push(("comp", c, nc));
                     }
@@ -929,7 +937,9 @@ fn apply_elements(
                 Target::Roof(_) => {
                     dup_rows(db, "roof_vertex", "roof", id0, &[("roof", n)])?;
                     dup_rows(db, "skylight", "roof", id0, &[("roof", n)])?;
-                    dup_rows(db, "comp", "host_roof", id0, &[("host_roof", n)])?;
+                    for (c, nc) in dup_rows(db, "comp", "host_roof", id0, &[("host_roof", n)])? {
+                        carry::copy(db, s, "comp", c, nc)?;
+                    }
                 }
                 Target::Shaft(_) => {
                     dup_rows(db, "shaft_vertex", "shaft", id0, &[("shaft", n)])?;
@@ -953,6 +963,7 @@ fn apply_elements(
                     // a room is in one zone only: the copy gets copies of the rooms
                     for r in crate::zones::rooms_of(db, id0)? {
                         let nr = dup_rows(db, "room", "id", r, &[])?[0].1;
+                        carry::copy(db, s, "room", r, nr)?;
                         db.execute(
                             "INSERT INTO zone_room(room,zone) VALUES (?1,?2)",
                             params![nr, n],
@@ -960,20 +971,6 @@ fn apply_elements(
                     }
                 }
                 _ => {}
-            }
-            if matches!(
-                t,
-                Target::Mesh(_)
-                    | Target::Column(_)
-                    | Target::Beam(_)
-                    | Target::MepRun(_)
-                    | Target::Ceiling(_)
-            ) {
-                // imported properties go along with the copy
-                db.execute(
-                    "INSERT INTO prop(kind,ref,key,value,unit) \n                     SELECT kind,?2,key,value,unit FROM prop WHERE kind=?3 AND ref=?1",
-                    params![id0, n, table],
-                )?;
             }
             if hosted {
                 // the copy is placed free, then re-hosted on the copied host
@@ -989,6 +986,7 @@ fn apply_elements(
             id0
         } else {
             save(db, s, t)?;
+            carry::save(db, s, table, id0)?;
             id0
         };
         let nt = match t {
@@ -1034,6 +1032,8 @@ fn apply_elements(
             shifted.push(m);
         } else {
             transform(db, nt, xf, &map)?;
+            let (kind, moved) = table_of(nt);
+            carry::turn(db, &xf, kind, moved)?;
         }
         if let (true, Target::Room(r)) = (copy, nt) {
             crate::rooms::renumber_copy(db, r)?;
@@ -1049,6 +1049,7 @@ fn apply_elements(
         }
     }
     if copy {
+        carry::relink(db, &loaded)?;
         s.watermark(db, "load")?;
         crate::floor_loads::copy(db, &loaded)?;
         crate::mass::bool_link::copied(db, s, &loaded)?;
@@ -1763,6 +1764,17 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
     )? > 0;
     // a form in `ts` puts its walls on its faces itself: dragged as well they would move twice
     let hosted = crate::whole_level::carried(db, ts)?;
+    // read once per move: a query for every pair of walls took minutes on a large level
+    let pairs = |sql: &str| -> Result<HashSet<(i64, i64)>, Error> {
+        let mut st = db.prepare(sql)?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    };
+    let held = if pin_table { pairs("SELECT ref, 0 FROM el_pin WHERE kind='wall'")? } else { HashSet::new() };
+    let off = if join_table { pairs("SELECT wall, end_ FROM wall_join WHERE allowed=0")? } else { HashSet::new() };
+    let stays: HashSet<i64> = moved.iter().copied().collect();
+    let mut levels: HashMap<i64, Ends> = HashMap::new();
+    let mut taken: HashSet<(i64, bool)> = HashSet::new();
     let mut out: Vec<JoinedEnd> = vec![];
     for &h in &moved {
         let (level, a, b, bulge): (i64, P, P, f64) = db.query_row(
@@ -1773,45 +1785,22 @@ fn joined_ends(db: &Connection, ts: &[Target]) -> Result<Vec<JoinedEnd>, Error> 
         if bulge.abs() > 1e-9 || len(sub(b, a)) < 1e-9 {
             continue;
         }
-        let mut q = db.prepare_cached("SELECT id,ax,ay,bx,by FROM wall WHERE level=?1 AND id<>?2 AND abs(bulge)<1e-9")?;
-        let rows: Vec<(i64, P, P)> = q
-            .query_map(params![level, h], |r| Ok((r.get(0)?, (r.get(1)?, r.get(2)?), (r.get(3)?, r.get(4)?))))?
-            .collect::<Result<_, _>>()?;
-        for (n, na, nb) in rows {
-            if moved.contains(&n) || hosted.contains(&("wall".to_string(), n)) {
+        if let std::collections::hash_map::Entry::Vacant(e) = levels.entry(level) {
+            let walls = level_walls(db, level)?;
+            e.insert(Ends::new(walls.into_iter().filter(|w| w.3.abs() < 1e-9 && !stays.contains(&w.0) && !hosted.contains(&("wall".to_string(), w.0)))));
+        }
+        for (n, end_b, p) in levels[&level].on(a, b) {
+            if held.contains(&(n, 0)) || off.contains(&(n, end_b as i64)) || !taken.insert((n, end_b)) {
                 continue;
             }
-            if pin_table {
-                let pinned: i64 = db.query_row("SELECT count(*) FROM el_pin WHERE kind='wall' AND ref=?1", [n], |r| r.get(0))?;
-                if pinned > 0 {
-                    continue;
-                }
-            }
-            for (end_b, p) in [(false, na), (true, nb)] {
-                if out.iter().any(|j| j.wall == n && j.end_b == end_b) || seg_dist(p, a, b) > JOIN_TOL {
-                    continue;
-                }
-                if join_table {
-                    let allowed: Option<i64> = db
-                        .query_row(
-                            "SELECT allowed FROM wall_join WHERE wall=?1 AND end_=?2",
-                            params![n, end_b as i64],
-                            |r| r.get(0),
-                        )
-                        .optional()?;
-                    if allowed == Some(0) {
-                        continue;
-                    }
-                }
-                let corner = if len(sub(p, a)) <= JOIN_TOL {
-                    Some((h, false))
-                } else if len(sub(p, b)) <= JOIN_TOL {
-                    Some((h, true))
-                } else {
-                    None
-                };
-                out.push(JoinedEnd { wall: n, end_b, host: (a, b), corner });
-            }
+            let corner = if len(sub(p, a)) <= JOIN_TOL {
+                Some((h, false))
+            } else if len(sub(p, b)) <= JOIN_TOL {
+                Some((h, true))
+            } else {
+                None
+            };
+            out.push(JoinedEnd { wall: n, end_b, host: (a, b), corner });
         }
     }
     Ok(out)
@@ -1824,6 +1813,31 @@ fn seg_dist(p: P, a: P, b: P) -> f64 {
     let d = sub(b, a);
     let t = (dot(sub(p, a), d) / dot(d, d)).clamp(0.0, 1.0);
     len(sub(p, add(a, scale(d, t))))
+}
+
+/// Wall ends sorted by x: the ones on a segment are found without reading every wall.
+struct Ends(Vec<(P, i64, bool)>);
+
+impl Ends {
+    fn new(walls: impl Iterator<Item = Row>) -> Self {
+        let mut v: Vec<(P, i64, bool)> = walls.flat_map(|(n, a, b, _)| [(a, n, false), (b, n, true)]).collect();
+        v.sort_by(|x, y| x.0 .0.total_cmp(&y.0 .0));
+        Ends(v)
+    }
+
+    /// Ends within `JOIN_TOL` of the segment `a`-`b`, by wall id and then end a before b.
+    fn on(&self, a: P, b: P) -> Vec<(i64, bool, P)> {
+        let (lo, hi) = (a.0.min(b.0) - JOIN_TOL, a.0.max(b.0) + JOIN_TOL);
+        let from = self.0.partition_point(|e| e.0 .0 < lo);
+        let mut out: Vec<(i64, bool, P)> = self.0[from..]
+            .iter()
+            .take_while(|e| e.0 .0 <= hi)
+            .filter(|e| seg_dist(e.0, a, b) <= JOIN_TOL)
+            .map(|e| (e.1, e.2, e.0))
+            .collect();
+        out.sort_unstable_by_key(|e| (e.0, e.1));
+        out
+    }
 }
 
 /// Each joined end goes to where its wall's line meets the moved axis (a collinear one moves
@@ -1973,27 +1987,36 @@ fn left_behind(db: &Connection, new: &[(i64, P, P)]) -> Result<Vec<(i64, Stayed)
     let mut out: Vec<(i64, Stayed)> = vec![];
     for (level, was) in &old {
         let walls = &levels[level];
-        for &(n, na, nb, bulge) in walls.iter().filter(|o| !changed.contains(&o.0)) {
-            for (end_b, p) in [(false, na), (true, nb)] {
-                if out.iter().any(|x| x.0 == n) || !was.iter().any(|&(a, b)| on(p, a, b)) || new.iter().any(|x| on(p, x.1, x.2)) {
-                    continue;
-                }
-                // the two halves of a wall running through a node never move
-                let through = walls.iter().any(|o| {
-                    o.0 != n
-                        && !changed.contains(&o.0)
-                        && (len(sub(o.1, p)) <= JOIN_TOL || len(sub(o.2, p)) <= JOIN_TOL)
-                        && cross(unit(sub(nb, na)), unit(sub(o.2, o.1))).abs() < 1e-6
-                });
-                let spline = crate::wall_spline::refuse_piece(db, n).is_err();
-                if through || (bulge.abs() > 1e-9 && !spline) {
-                    continue;
-                }
-                if pinned(db, "wall", n)? {
-                    out.push((n, Stayed::Pinned));
-                } else if spline || join_off(db, n, end_b)? {
-                    out.push((n, Stayed::JoinOff));
-                }
+        let by_id: HashMap<i64, &Row> = walls.iter().map(|w| (w.0, w)).collect();
+        let ends = Ends::new(walls.iter().copied().filter(|o| !changed.contains(&o.0)));
+        let mut touched: Vec<(i64, bool)> = was
+            .iter()
+            .filter(|&&(a, b)| len(sub(b, a)) > 1e-9)
+            .flat_map(|&(a, b)| ends.on(a, b).into_iter().map(|e| (e.0, e.1)))
+            .collect();
+        touched.sort_unstable();
+        touched.dedup();
+        for (n, end_b) in touched {
+            let &(_, na, nb, bulge) = by_id[&n];
+            let p = if end_b { nb } else { na };
+            if out.iter().any(|x| x.0 == n) || new.iter().any(|x| on(p, x.1, x.2)) {
+                continue;
+            }
+            // the two halves of a wall running through a node never move
+            let through = walls.iter().any(|o| {
+                o.0 != n
+                    && !changed.contains(&o.0)
+                    && (len(sub(o.1, p)) <= JOIN_TOL || len(sub(o.2, p)) <= JOIN_TOL)
+                    && cross(unit(sub(nb, na)), unit(sub(o.2, o.1))).abs() < 1e-6
+            });
+            let spline = crate::wall_spline::refuse_piece(db, n).is_err();
+            if through || (bulge.abs() > 1e-9 && !spline) {
+                continue;
+            }
+            if pinned(db, "wall", n)? {
+                out.push((n, Stayed::Pinned));
+            } else if spline || join_off(db, n, end_b)? {
+                out.push((n, Stayed::JoinOff));
             }
         }
     }
@@ -2208,6 +2231,28 @@ fn neighbour_axes(
     Ok(Ok(plan))
 }
 
+/// How far a pull of the start alone along the wall moves the zero of its positions. A wall
+/// turned to another direction keeps its positions: there is no old place on it to hold.
+fn pulled_start(w: &WallRow, na: P, nb: P) -> Result<f64, Error> {
+    let (old, new) = (sub(w.b, w.a), sub(nb, na));
+    if nb != w.b || na == w.a || len(old) < 1e-9 || len(new) < 1e-9 {
+        return Ok(0.0);
+    }
+    let (u, v, d) = (unit(old), unit(new), sub(na, w.a));
+    // a start put sideways is one half of a move, not a pull
+    if dot(u, v) < PULL_COS || dot(d, u).abs() < cross(d, u).abs() {
+        return Ok(0.0);
+    }
+    if w.bulge == 0.0 {
+        return Ok(dot(d, u));
+    }
+    let t = Target::Wall(0);
+    Ok(axis_len(w, t)? - axis_len(&WallRow { a: na, b: nb, bulge: w.bulge }, t)?)
+}
+
+/// Cosine of 10 degrees: up to here a pulled start lengthens or shortens the wall, beyond it turns it.
+const PULL_COS: f64 = 0.984_807_753;
+
 impl Model {
     /// The ends of a wall put at `a` and `b`, the walls joined to them following (one operation).
     /// Returns the walls that stayed, their corner now open, and why.
@@ -2230,16 +2275,18 @@ impl Model {
             let mut inv = Inv::default();
             let mut ids = vec![];
             for &(wall, na, nb) in &plan.axes {
-                if wall != id {
-                    // openings and hosted elements keep their place on the plan
-                    let w = wall_row(db, wall)?;
-                    let shift = dot(sub(na, w.a), unit(sub(w.b, w.a)));
-                    if shift.abs() > 1e-9 {
-                        inv = inv.restore(db, "opening", "wall", wall)?;
-                        inv = inv.restore(db, "comp", "host_wall", wall)?;
-                        db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
-                        db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
-                    }
+                // openings and hosted elements keep their place on the plan
+                let w = wall_row(db, wall)?;
+                let shift = if wall != id {
+                    dot(sub(na, w.a), unit(sub(w.b, w.a)))
+                } else {
+                    pulled_start(&w, na, nb)?
+                };
+                if shift.abs() > 1e-9 {
+                    inv = inv.restore(db, "opening", "wall", wall)?;
+                    inv = inv.restore(db, "comp", "host_wall", wall)?;
+                    db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
+                    db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
                 }
                 inv = crate::walls::write_axis(db, inv, wall, na, nb)?;
                 ids.push(wall);
@@ -2261,11 +2308,13 @@ impl Model {
         kind: &str,
         f: impl FnOnce(&Connection, &mut Snapshots) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        self.batch_in(kind, &TABLES, |db, s| {
+        let out = self.batch_in(kind, &TABLES, |db, s| {
             let out = f(db, s)?;
             crate::constraints::verify(db)?;
             Ok(out)
-        })
+        });
+        self.let_go += carry::drain(&self.db);
+        out
     }
 
     /// Move by vector `v`. Ends of other walls joined to a moved wall and ends of beams on a
@@ -2290,21 +2339,38 @@ impl Model {
         Ok(())
     }
 
+    /// Move by `v` that lets go of the joins: walls, beams, pipes, ducts and trays outside `ts`
+    /// stay where they are. A device hosted on a moved element goes with it and keeps its runs.
+    pub fn move_disjoined(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
+        let mut hosted = vec![];
+        for &t in ts {
+            hosted.extend(self.hung_on(t)?.into_iter().filter(|c| !ts.contains(&Target::Component(*c))));
+        }
+        self.keep_joined("wall_move", &hosted, |m| {
+            m.modify("wall_move", |db, s| {
+                validate(db, ts)?;
+                apply(db, s, ts, Xf::translate(v), false).map(|_| ())
+            })
+        })
+    }
+
     /// What `move_elements(ts, v)` would do to walls, without writing: the new axis of each
     /// moved straight wall and of each joined wall that follows it. Refused like the move.
     pub fn move_preview(&self, ts: &[Target], v: P) -> Result<Vec<(i64, P, P)>, Error> {
+        Xf::translate(v).checked()?;
         let db = &self.db;
         validate(db, ts)?;
         let joined = joined_ends(db, ts)?;
         let mut axes: HashMap<i64, (P, P)> = HashMap::new();
         let mut order = vec![];
-        let moved = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None });
-        for w in moved.chain(joined.iter().map(|j| j.wall)) {
+        let moved: Vec<i64> = ts.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).collect();
+        let picked: HashSet<i64> = moved.iter().copied().collect();
+        for w in moved.into_iter().chain(joined.iter().map(|j| j.wall)) {
             if axes.contains_key(&w) {
                 continue;
             }
             let r = wall_row(db, w)?;
-            let mv = ts.contains(&Target::Wall(w));
+            let mv = picked.contains(&w);
             axes.insert(w, if mv { (add(r.a, v), add(r.b, v)) } else { (r.a, r.b) });
             order.push(w);
         }
@@ -2382,22 +2448,13 @@ impl Model {
             let Some(&Target::Slab(n)) = new.first() else {
                 return Err(Error::Invalid(format!("slab {slab}: the copy failed")));
             };
-            // the part keeps the slab's own values and imported properties
-            if db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='pparam_val'", [], |r| r.get::<_, i64>(0))? > 0 {
-                s.watermark(db, "pparam_val")?;
-                db.execute(
-                    "INSERT INTO pparam_val(param,kind,ref,value) SELECT param,kind,?2,value FROM pparam_val WHERE kind='slab' AND ref=?1",
-                    params![slab, n],
-                )?;
-            }
-            db.execute(
-                "INSERT INTO prop(kind,ref,key,value,unit) SELECT kind,?2,key,value,unit FROM prop WHERE kind='slab' AND ref=?1",
-                params![slab, n],
-            )?;
             crate::stair_well::follow::slab_split(db, slab, n)?;
             save(db, s, t)?;
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;
+            if let Some((_, outline)) = left.first() {
+                carry::split(db, s, slab, n, outline)?;
+            }
             Ok(n)
         })
     }
@@ -2785,6 +2842,7 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
         s.save(db, "load", "id", id)?;
     }
     let (new, _) = split_in(db, wall, t)?;
+    carry::split_wall(db, s, wall, new, t)?;
     for (d, refs) in dims {
         let mut rs = parse_refs(&refs)?;
         let mut hit = false;
@@ -2966,6 +3024,8 @@ mod pattern;
 mod z;
 #[path = "modify_beams.rs"]
 mod beams;
+#[path = "modify_carry.rs"]
+mod carry;
 pub use line_ops::{Line, LineAt, LINE_KINDS};
 pub use pattern::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,

@@ -6,6 +6,7 @@
 //! the highest id. Anything uncertain returns [`PatchError::Doubt`] with no output kept: the caller
 //! rewrites to a copy instead and says so. A doubt never replaces the source itself.
 
+mod cuts;
 mod graft;
 mod lines;
 mod props;
@@ -26,6 +27,7 @@ use serde_json::Value as J;
 
 use self::lines::{parse_ent, quick_id, single_ref, split_top, Stmts};
 use self::refs::Index;
+use super::export::cuts::one_plan;
 use super::export::sink::{ExportStats, NotExported};
 use super::import::{file_units, Units};
 use super::reader::{StepFile, StreamOptions};
@@ -57,9 +59,9 @@ pub const REASON_LINK: &str = "ifc_patch.reason.link";
 
 /// Kinds whose geometry the exporter and importer carry through one product line, or through a
 /// whole and its aggregated parts (stairs and ramps).
-const GEOM_KINDS: [&str; 12] = [
+const GEOM_KINDS: [&str; 13] = [
     "wall", "opening", "slab", "col", "beam", "mesh", "roof", "ceiling", "room", "stair", "ramp",
-    "railing",
+    "railing", "mass",
 ];
 /// Kinds whose exported shape is local to the product placement, with the columns that move only
 /// that placement. Stairs, railings and MEP runs are exported with world coordinates in the shape,
@@ -129,6 +131,8 @@ pub struct PatchOutput {
     pub retried: Vec<String>,
     /// The model holds nothing the source lacks; false also when an edit cannot be written.
     pub no_changes: bool,
+    /// The openings of ours the output holds ([`SourceRebase::cuts`]); None in a plain copy.
+    pub cuts: Option<Vec<(String, String, String)>>,
     /// None when the output is a plain copy of the source.
     pub expect: Option<Expect>,
 }
@@ -171,6 +175,8 @@ struct Work {
     pub added: Vec<(String, i64)>,
     /// Elements already in the file that lack a link an earlier save could not write.
     pub relink: Vec<PendingLink>,
+    /// Openings for cuts by joined elements.
+    pub cuts: cuts::Sync,
 }
 
 impl Work {
@@ -181,6 +187,7 @@ impl Work {
             && self.types.is_empty()
             && self.added.is_empty()
             && self.relink.is_empty()
+            && self.cuts.is_empty()
     }
 }
 
@@ -386,6 +393,20 @@ fn type_name(model: &Model, table: &str, v: &J) -> Result<Option<String>, PatchE
         .map_err(failed)
 }
 
+/// The type of a door or window hangs on the product that fills the opening.
+fn door_type(model: &Model, source: &str, id: i64, value: &J) -> Result<TypeEdit, PatchError> {
+    let missing = |what: &str| doubt(DOUBT_EDIT, format!("opening {id}: {what} not in the file"));
+    let name = type_name(model, "elem_type", value)?.ok_or_else(|| missing("type"))?;
+    let q = "SELECT guid FROM ext_ref WHERE source=?1 AND kind='opening_fill' AND ref=?2";
+    let guid = model
+        .sql()
+        .query_row(q, (source, id), |r| r.get(0))
+        .optional()
+        .map_err(failed)?
+        .ok_or_else(|| missing("door or window"))?;
+    Ok(TypeEdit { guid, kind: "opening".into(), id, name })
+}
+
 /// The component is the door or window of an opening.
 fn fills_opening(model: &Model, comp: i64) -> Result<bool, PatchError> {
     model
@@ -404,13 +425,19 @@ fn no_element(model: &Model, id: i64) -> Result<bool, PatchError> {
     model.sql().query_row(q, [id], |r| r.get(0)).map_err(failed)
 }
 
+/// (winner, loser) of one join.
+type Join = ((String, i64), (String, i64));
+
 /// The void form cuts an element of this source whose missing cut nothing else names.
-fn cuts_unnamed(model: &Model, source: &str, id: i64) -> Result<bool, PatchError> {
+fn cuts_unnamed(model: &Model, source: &str, id: i64, joins: &mut Option<Vec<Join>>) -> Result<bool, PatchError> {
     if !model.mass(id).map_err(failed)?.void {
         return Ok(false);
     }
     let is = |e: &(String, i64)| e.0 == "mass" && e.1 == id;
-    for (w, l) in model.joins().map_err(failed)? {
+    if joins.is_none() {
+        *joins = Some(model.joins().map_err(failed)?);
+    }
+    for (w, l) in joins.iter().flatten().cloned() {
         let (kind, row) = match (is(&w), is(&l)) {
             (true, _) => l,
             (_, true) => w,
@@ -428,19 +455,60 @@ fn cuts_unnamed(model: &Model, source: &str, id: i64) -> Result<bool, PatchError
     Ok(false)
 }
 
+/// The openings written for a void form carry none of its properties.
+fn name_form_props(model: &Model, o: &mut Out) -> Result<(), PatchError> {
+    let forms: Vec<i64> = o.linked.iter().filter(|l| l.0 == "mass").map(|l| l.1).collect();
+    for id in forms {
+        if !is_void(model, "mass", id)? {
+            continue;
+        }
+        let q = "SELECT key FROM prop WHERE kind='mass' AND ref=?1 ORDER BY key";
+        let mut st = model.sql().prepare(q).map_err(failed)?;
+        let keys: Vec<String> = st.query_map([id], |r| r.get(0)).map_err(failed)?.collect::<Result<_, _>>().map_err(failed)?;
+        for key in keys {
+            let field = format!("p:{key}");
+            if !o.unwritten.contains(&("mass".to_string(), id, field.clone())) {
+                o.deny("mass", id, &field, REASON_PROP);
+            }
+        }
+    }
+    Ok(())
+}
+
+/// A void form: the file holds it only with the openings it makes ([`cuts`]).
+fn is_void(model: &Model, kind: &str, id: i64) -> Result<bool, PatchError> {
+    let q = "SELECT void<>0 FROM mass WHERE id=?1";
+    let void = || model.sql().query_row(q, [id], |r| r.get(0)).optional().map_err(failed);
+    Ok(kind == "mass" && void()?.unwrap_or(false))
+}
+
 fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
     let mut w = Work::default();
+    // read once, and only if a void form asks for them
+    let mut joins = None;
     let parts = model.source_operands(source).map_err(failed)?;
     w.deleted.extend(parts.iter().map(|(guid, ifc, _)| ifc.clone().unwrap_or_else(|| guid.clone())));
     for c in model.local_changes(source, true).map_err(failed)? {
         if c.kind == "mass" && parts.iter().any(|p| p.2 == c.id) {
             continue;
         }
+        // a void form is no element of the file; a solid turned into one is still there as solid
+        let turned = c.change == ChangeKind::Edited && c.fields.iter().any(|f| f.field == "void");
+        if !turned && is_void(model, &c.kind, c.id)? && !(c.change == ChangeKind::AddedLocally && cuts_unnamed(model, source, c.id, &mut joins)?) {
+            // the file holds no element for its properties: they are named as not written
+            for f in &c.fields {
+                if let Some(key) = f.field.strip_prefix("p:") {
+                    let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
+                    w.props.push(PropEdit { guid, kind: c.kind.clone(), id: c.id, key: key.to_string(), value: f.mine.clone() });
+                }
+            }
+            continue;
+        }
         let guid = c.ifc_guid.clone().unwrap_or_else(|| c.guid.clone());
         match c.change {
             // the door or window of its opening, which is listed by itself
             ChangeKind::AddedLocally if c.kind == "comp" && fills_opening(model, c.id)? => {}
-            ChangeKind::AddedLocally if c.kind == "mass" && no_element(model, c.id)? && !cuts_unnamed(model, source, c.id)? => {}
+            ChangeKind::AddedLocally if c.kind == "mass" && no_element(model, c.id)? && !cuts_unnamed(model, source, c.id, &mut joins)? => {}
             ChangeKind::AddedLocally => w.added.push((c.kind, c.id)),
             ChangeKind::DeletedLocally => w.deleted.push(guid),
             ChangeKind::Edited => {
@@ -455,6 +523,9 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
                             key: key.to_string(),
                             value: f.mine.clone(),
                         });
+                    } else if c.kind == "opening" && f.field == "etype" {
+                        // only the type relations move: the door keeps its shape
+                        w.types.push(door_type(model, source, c.id, &f.mine)?);
                     } else if !f.field.starts_with('~') {
                         let table = types::type_table(&f.field)
                             .filter(|_| GEOM_KINDS.contains(&c.kind.as_str()));
@@ -640,7 +711,8 @@ pub fn has_changes_with(
 ) -> Result<bool, PatchError> {
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
-    Ok(!gather(model, source)?.is_empty())
+    // exact cuts take longer than the rest: only when nothing else has changed
+    Ok(!gather(model, source)?.is_empty() || !cuts::sync(model, source, src, ctl)?.is_empty())
 }
 
 /// How the base moves once `p` is in the source's place, read from the model it was written from.
@@ -663,6 +735,7 @@ pub fn base_rebase(
     for l in &mut r.linked {
         l.pending = rels_of(&l.guid);
     }
+    r.cuts = p.cuts.clone();
     for guid in &p.retried {
         r.relinked.push((guid.clone(), rels_of(guid)));
     }
@@ -900,11 +973,24 @@ pub fn patch_file(
     if is_same_file(src, out) {
         return Err(failed("the output file is the source file; choose another name"));
     }
+    one_plan(|| patch_into(model, source, src, out, ctl))
+}
+
+fn patch_into(
+    model: &Model,
+    source: &str,
+    src: &Path,
+    out: &Path,
+    ctl: Option<&Arc<Progress>>,
+) -> Result<PatchOutput, PatchError> {
     check_source(model, source, src, ctl)?;
     check_shared(model, source)?;
     check_repeated(model, source)?;
     let mut work = gather(model, source)?;
-    let cuts = crate::ifc::cuts_left_out(model, Some(source)).map_err(failed)?;
+    work.cuts = cuts::sync(model, source, src, ctl)?;
+    let cuts = std::mem::take(&mut work.cuts.left_out);
+    let mut held = std::mem::take(&mut work.cuts.held);
+    let stuck: Vec<(String, i64, String)> = work.cuts.stuck.iter().map(|id| ("mass".to_string(), *id, String::new())).collect();
     if work.is_empty() {
         let bytes = ddc_model::fs::copy(src, out).map_err(failed)?;
         return Ok(PatchOutput {
@@ -914,6 +1000,7 @@ pub fn patch_file(
                 ..Default::default()
             },
             no_changes: cuts.is_empty(),
+            unwritten: stuck.into_iter().collect(),
             ..Default::default()
         });
     }
@@ -928,6 +1015,7 @@ pub fn patch_file(
         ));
     }
     let mut o = Out::new(&ix);
+    o.unwritten.extend(stuck);
 
     let mut seeds = vec![];
     for g in &work.deleted {
@@ -940,6 +1028,14 @@ pub fn patch_file(
         }
         seeds.push(id);
     }
+    seeds.extend(work.cuts.gone.iter().filter_map(|g| ix.rooted.get(g).copied()));
+    let reshaped: HashSet<u32> = work
+        .cuts
+        .gone
+        .iter()
+        .chain(work.cuts.changed.iter().map(|c| &c.guid))
+        .filter_map(|g| ix.rooted.get(g).copied())
+        .collect();
     let removed_products;
     {
         let guids = ix.guid_by_id();
@@ -981,16 +1077,19 @@ pub fn patch_file(
         && work.added.is_empty()
         && work.props.is_empty()
         && work.relink.is_empty()
+        && work.cuts.is_empty()
     {
         None
     } else {
         Some(units_of(src, ctl)?)
     };
     if let Some(u) = &u {
-        if !work.geom.is_empty() || !work.added.is_empty() || !work.relink.is_empty() {
+        let cut = !work.cuts.fresh.is_empty() || !work.cuts.changed.is_empty();
+        if !work.geom.is_empty() || !work.added.is_empty() || !work.relink.is_empty() || cut {
             graft::run(model, &ix, src, out, u, &mut work, &mut o, ctl)?;
         }
     }
+    refs::sweep_bodies(src, &reshaped, &mut o, ctl)?;
     if !work.types.is_empty() {
         types::apply(&ix, src, &work.types, &mut o, ctl)?;
     }
@@ -1006,6 +1105,7 @@ pub fn patch_file(
             props::apply(model, source, &ix, src, u, &work.props, &mut o, ctl)?;
         }
     }
+    name_form_props(model, &mut o)?;
 
     let mut created = false;
     let bytes = match copy(src, out, &o, ctl, &mut created) {
@@ -1027,6 +1127,7 @@ pub fn patch_file(
         .map(|(g, _)| g.clone())
         .collect();
     guids.extend(o.new_guids.iter().cloned());
+    held.retain(|(_, _, g)| guids.contains(g));
     let mut touched = o.touched.clone();
     touched.sort();
     touched.dedup();
@@ -1061,6 +1162,7 @@ pub fn patch_file(
         pending_links: o.pending_links.clone(),
         retried: o.retried.clone(),
         no_changes: false,
+        cuts: Some(held),
         expect: Some(Expect {
             schema_name: ix.schema_name.clone(),
             guids,

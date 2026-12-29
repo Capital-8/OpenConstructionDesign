@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: fijado a mano en el ERP; días laborables: {days}",
  "erp_revs.buy.names": "Paquetes de licitación",
  "erp_revs.buy.issued_one": "{name}: ya emitido",
- "erp_revs.buy.new": "Nuevos paquetes de licitación: {n}"
+ "erp_revs.buy.new": "Nuevos paquetes de licitación: {n}",
+ "erp_el.pick_one": "Seleccione un solo elemento para ver sus trabajos y precios"
 }

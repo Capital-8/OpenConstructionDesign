@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Strookfundering: klik op een wand (of het eerste punt met Hostkeuze uit) · Esc — annuleren",
  "hint.strip_footing.end": "Strookfundering: kies het eindpunt · Esc — annuleren",
  "hint.raft.first": "Funderingsplaat: kies het eerste omtrekpunt · Esc — annuleren",
- "hint.raft.next": "Funderingsplaat: volgend punt · Enter — afronden · Esc — annuleren",
+ "hint.raft.next": "Funderingsplaat: volgend punt · Enter: afronden · Esc: laatste punt verwijderen; zonder punten: annuleren",
  "hint.brace.first": "Verband: kies het beginpunt (snapt op een kolom/balk) · Esc — annuleren",
  "hint.brace.end": "Verband: kies het eindpunt · Esc — annuleren",
  "hint.truss.first": "Vakwerkligger: kies het begin van de onderregel · Esc — annuleren",

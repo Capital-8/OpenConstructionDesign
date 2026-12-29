@@ -38,6 +38,8 @@ pub struct Create {
     pub pts: Vec<Vec3>,
     /// What the direction aids hold between two moves.
     pub aim: crate::angle_aid::Aim,
+    /// Half sizes of the column section and its height, read once for the preview.
+    pub post: Option<(f32, f32, f32)>,
 }
 
 /// What to do after a click.
@@ -111,6 +113,7 @@ impl Create {
             kind,
             pts: vec![],
             aim: Default::default(),
+            post: None,
         }
     }
 
@@ -174,7 +177,7 @@ impl Create {
                     level,
                     top_level: None,
                     member_type: 0,
-                    structural: true,
+                    structural: false,
                     at: xy(p),
                     base_offset: z,
                     top_offset: z + c.height,
@@ -275,12 +278,16 @@ impl Create {
         })))
     }
 
-    /// Preview: a polyline from the collected points to the cursor.
+    /// Preview: a polyline from the collected points to the cursor; for a column the outline of
+    /// its section at the foot and the top, joined by one edge.
     pub fn preview(&self, cur: Vec3) -> Vec<Vec3> {
-        let mut v = self.pts.clone();
-        if self.kind != Kind::Column {
-            v.push(cur);
+        if self.kind == Kind::Column {
+            let Some((x, y, h)) = self.post else { return vec![] };
+            let ring = [(-x, -y), (x, -y), (x, y), (-x, y), (-x, -y)].map(|(dx, dy)| cur + Vec3::new(dx, dy, 0.0));
+            return ring.into_iter().chain(ring.into_iter().map(|p| p + Vec3::Z * h)).collect();
         }
+        let mut v = self.pts.clone();
+        v.push(cur);
         if self.kind == Kind::Floor && self.pts.len() >= 2 {
             v.push(self.pts[0]);
         }
@@ -298,29 +305,64 @@ pub fn slab_type(m: &mut Model) -> Result<(i64, usize), Error> {
     m.default_slab_type().map(|(id, made)| (id, usize::from(made)))
 }
 
-/// Write to the model; Ok(n) is the number of operations.
-pub fn write(m: &mut Model, n: &New) -> Result<usize, Error> {
+/// Section half sizes and height of the column a click at scene height `z` would make.
+pub fn column_post(ed: &Editor, z: f64) -> (f32, f32, f32) {
+    use crate::tools::{Active, Kind as Plan};
+    let (x, y) = crate::tools::column::extent(&crate::tools::column::section(&Active::new(Plan::Column, ed, crate::ui_lang())));
+    let (level, off) = Ctx::of(ed).on(z);
+    let h = level_above(ed, level)
+        .map(|(_, up, base)| up - base - off)
+        .filter(|h| *h > 1e-3)
+        .unwrap_or(ed.height);
+    (x as f32 / 2.0, y as f32 / 2.0, h as f32)
+}
+
+/// Type name the plan tool of this element starts with, so a raised plane builds the same
+/// element as the level plane; `None` for a wall, whose type is already in the spec.
+fn tool_type(ed: &Editor, n: &New) -> Option<String> {
+    use crate::tools::{Active, Kind as Plan};
+    let kind = match n {
+        New::Wall(_) => return None,
+        New::Slab(_) => Plan::Floor,
+        New::Column(_) => Plan::Column,
+        New::Beam(_) => Plan::Beam,
+    };
+    Some(Active::new(kind, ed, crate::ui_lang()).type_name().to_string()).filter(|n| !n.is_empty())
+}
+
+/// Write to the model; Ok(n) is the number of operations. `ty` names the type of a floor, column
+/// or beam (made if missing); without it the first of the project is taken.
+pub fn write(m: &mut Model, n: &New, ty: Option<&str>) -> Result<usize, Error> {
     // a failed add takes back the type made for it: rollback to the journal mark, not by count
     let mark = m.op_top()?;
     let undo = |m: &mut Model, _k: usize| {
         let _ = m.rollback_to(mark);
     };
     match n {
-        New::Wall(s) => m.add_wall(s).map(|_| 1),
+        New::Wall(s) => m.add_walls_bound(std::slice::from_ref(s), &[]).map(|_| 1),
         New::Slab(s) => {
-            let (st, k) = slab_type(m)?;
+            let (st, k) = match ty {
+                Some(t) => crate::tools::ensure_slab_type(m, t)?,
+                None => slab_type(m)?,
+            };
             let mut s = s.clone();
             s.slab_type = st;
             m.add_drawn_slab(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Column(s) => {
-            let (mt, k) = member_type(m)?;
+            let (mt, k) = match ty {
+                Some(t) => crate::tools::column::ensure_member(m, t)?,
+                None => member_type(m)?,
+            };
             let mut s = s.clone();
             s.member_type = mt;
             m.add_column(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Beam(s) => {
-            let (mt, k) = member_type(m)?;
+            let (mt, k) = match ty {
+                Some(t) => crate::tools::column::ensure_member(m, t)?,
+                None => member_type(m)?,
+            };
             let mut s = s.clone();
             s.member_type = mt;
             m.add_beam(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
@@ -328,10 +370,43 @@ pub fn write(m: &mut Model, n: &New) -> Result<usize, Error> {
     }
 }
 
+/// The level above `level` and its elevation: where the column tool attaches a column's top.
+fn level_above(ed: &Editor, level: i64) -> Option<(i64, f64, f64)> {
+    let ls = ed.levels();
+    let base = ls.iter().find(|l| l.0 == level)?.2;
+    let up = ls.iter().filter(|l| l.2 > base + 1e-6).min_by(|a, b| a.2.total_cmp(&b.2))?;
+    Some((up.0, up.2, base))
+}
+
+/// What the plan tool gives the same element and a click does not say: a wall's location line,
+/// a column's top on the level above, a beam's top face on its axis and its automatic joins.
+fn as_tool(ed: &Editor, n: New) -> New {
+    match n {
+        New::Wall(mut w) => {
+            w.offset0 = ed.current_type().and_then(|t| ed.wall_line.offset0(t.thickness(), ed.wall_offset));
+            New::Wall(w)
+        }
+        New::Column(mut c) => {
+            if let Some((up, ..)) = level_above(ed, c.level).filter(|&(_, z, base)| z > base + c.base_offset + 1e-3) {
+                (c.top_level, c.top_offset) = (Some(up), 0.0);
+            }
+            New::Column(c)
+        }
+        New::Beam(mut b) => {
+            b.zjust = Just::Pos;
+            (b.join_start, b.join_end) = (BeamJoin::Auto, BeamJoin::Auto);
+            New::Beam(b)
+        }
+        n => n,
+    }
+}
+
 /// Element into the model as one editor undo step.
 pub fn commit(ed: &mut Editor, n: New) -> Result<(), Error> {
+    let n = as_tool(ed, n);
+    let ty = tool_type(ed, &n);
     ed.apply_ext(crate::tools::Rec::new("edit3d_create", move |m| {
-        write(m, &n)
+        write(m, &n, ty.as_deref())
     }))
 }
 

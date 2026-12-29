@@ -17,5 +17,7 @@
  "requant.newer": "Proiectul a fost calculat de o versiune mai nouă. Cantitățile se afișează ca atare.",
  "requant.continue": "Continuă",
  "requant.recalc": "Recalculează",
- "requant.moved": "Elemente mutate: {n}"
+ "requant.moved": "Elemente mutate: {n}",
+ "requant.old.curtain": "Pereții cortină arată deja valorile noi; „Recalculează” arată ce s-a schimbat.",
+ "requant.totals": "Totaluri înainte și după"
 }

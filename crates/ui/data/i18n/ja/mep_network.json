@@ -12,7 +12,7 @@
  "tool.disconnect": "接続解除",
  "tool.route": "自動ルート",
  "hint.conduit.first": "電線管: ルートの最初の点 · Esc でキャンセル",
- "hint.conduit.next": "電線管: 次の点 · Enter またはネットワークをクリックで終了 · Esc でキャンセル",
+ "hint.conduit.next": "電線管: 次の点 · Enter またはネットワークをクリックで終了 · Esc: 最後の点を削除、点がなければキャンセル",
  "hint.terminal.place": "空気吹出口: 位置を選択 · Space で回転 · Esc で終了",
  "hint.fixture.place": "衛生器具: 位置を選択 · Space で回転 · Esc で終了",
  "hint.light.place": "照明: 位置を選択 · Esc で終了",

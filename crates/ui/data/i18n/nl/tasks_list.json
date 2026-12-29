@@ -7,5 +7,6 @@
   "other": "# taken meer lopen"
  },
  "sb.tasks.stop": "Annuleren: {name}",
+ "sb.tasks.ended": "Deze taak is al beëindigd.",
  "sb.tasks.title": "Nu actief"
 }

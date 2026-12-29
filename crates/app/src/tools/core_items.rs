@@ -359,13 +359,16 @@ fn name_row(ui: &mut egui::Ui, cat: &Catalog, kind: &str, id: i64, now: &str) ->
     let mut buf = ui
         .data(|d| d.get_temp::<String>(bid))
         .unwrap_or_else(|| now.to_string());
-    let r = ui_kit::kv_widget(ui, &cat.t("core_name.name"), |ui| ui.text_edit_singleline(&mut buf));
+    let r = ui_kit::kv_text(ui, &cat.t("core_name.name"), &mut buf, "", "", "", egui::Align::Min);
     if r.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(bid));
         let name = buf.trim().to_string();
-        return (!name.is_empty() && name != now).then_some(CoreEdit::Name(name));
+        return (!ui_kit::given_up(ui) && !name.is_empty() && name != now).then_some(CoreEdit::Name(name));
     }
-    ui.data_mut(|d| d.insert_temp(bid, buf));
+    // kept only while typed: after undo the row shows the stored name
+    if r.has_focus() {
+        ui.data_mut(|d| d.insert_temp(bid, buf));
+    }
     None
 }
 
@@ -414,13 +417,11 @@ fn zone_rows(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64) -> Option<Zon
     let mut buf = ui
         .data(|d| d.get_temp::<String>(bid))
         .unwrap_or_else(|| z.name.clone());
-    let r = ui_kit::kv_widget(ui, &cat.t("core_tools.zone.name"), |ui| {
-        ui.text_edit_singleline(&mut buf)
-    });
+    let r = ui_kit::kv_text(ui, &cat.t("core_tools.zone.name"), &mut buf, "", "", "", egui::Align::Min);
     if r.lost_focus() {
         ui.data_mut(|d| d.remove::<String>(bid));
         let name = buf.trim().to_string();
-        if name.is_empty() || name == z.name {
+        if ui_kit::given_up(ui) || name.is_empty() || name == z.name {
             return None;
         }
         return Some(ZoneSpec {
@@ -428,7 +429,10 @@ fn zone_rows(ui: &mut egui::Ui, cat: &Catalog, m: &Model, id: i64) -> Option<Zon
             rooms: z.rooms,
         });
     }
-    ui.data_mut(|d| d.insert_temp(bid, buf));
+    // kept only while typed: after undo the row shows the stored name
+    if r.has_focus() {
+        ui.data_mut(|d| d.insert_temp(bid, buf));
+    }
     None
 }
 

@@ -5,10 +5,12 @@
  "dim_style.name": "Név",
  "dim_style.selected": "Kijelölve",
  "dim_style.users": "Használja",
+ "dim_style.used": "Méretek: {n}, nézetek: {m}",
  "dim_style.mixed": "Különböző stílusok",
  "dim_style.unset": "A rajzi szabvány szerint",
  "dim_style.new": "Új stílus",
  "dim_style.delete": "Stílus törlése",
+ "dim_style.delete_ask": "Törli ezt: „{name}”? Ilyen stílusú méretek: {n}. Nézetek ilyen stílusú külső méretekkel: {m}. Ismét a rajzi szabványt követik.",
  "dim_style.now": "Új méretek",
  "dim_style.now_tip": "A stílus, amelyet az új méretek kapnak. Stílus egy kijelölt méret tulajdonságainál hozható létre.",
  "dim_style.chains": "Külső méretek",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Szöveg {h} mm",
  "dim_style.hint": "Az itteni módosítás a projektben mindent megváltoztat, aminek ez a stílusa.",
  "dim_style.hint_unset": "Stílus nélkül a méret a rajzi szabványt követi. Shift+kattintás további méreteket jelöl ki.",
- "dim_style.hint_unset_text": "Válasszon stílust vagy írjon be magasságot: ez a kijelölt szövegek stílusa lesz."
+ "dim_style.hint_unset_text": "Válasszon stílust vagy írjon be magasságot: ez a kijelölt szövegek stílusa lesz.",
+ "dim_style.templates": "Nézetsablonok ezzel a stílussal: {n}"
 }

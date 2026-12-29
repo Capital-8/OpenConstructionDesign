@@ -639,6 +639,24 @@ fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
 }
 
 /// Validates and writes one value; a snapshot of the previous one goes to `inv`.
+/// A classification code held by a parameter replaces the property an import kept it in, so the
+/// element never shows two codes of one system.
+pub(crate) fn drop_shadowed(db: &Connection, name: &str, kind: &str, id: i64, mut inv: Inv) -> Result<Inv, Error> {
+    let old: Option<(Value, Value)> = db
+        .prepare_cached("SELECT value, unit FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
+        .query_row(params![kind, id, name], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    if let Some((value, unit)) = old {
+        db.prepare_cached("DELETE FROM prop WHERE kind=?1 AND ref=?2 AND key=?3")?
+            .execute(params![kind, id, name])?;
+        inv = inv.sql(
+            "INSERT OR REPLACE INTO prop(kind, ref, key, value, unit) VALUES (?1,?2,?3,?4,?5)",
+            vec![Value::Text(kind.into()), Value::Integer(id), Value::Text(name.into()), value, unit],
+        );
+    }
+    Ok(inv)
+}
+
 pub(crate) fn write_value(
     db: &Connection,
     defs: &[ParamDef],
@@ -689,6 +707,9 @@ pub(crate) fn write_value(
             return Err(bad(format!("parameter '{name}' is computed by a formula: its value cannot be typed")))
         }
         None => {}
+    }
+    if !d.spec.per_type && name.starts_with(crate::CLASSIFICATION_PREFIX) {
+        inv = drop_shadowed(db, name, &s.kind, s.id, inv)?;
     }
     let old: Option<(i64, Value)> = db
         .prepare_cached(
@@ -797,7 +818,7 @@ pub(crate) fn issues(db: &Connection) -> Result<Vec<crate::Issue>, Error> {
 impl Model {
     /// All project parameters (by group and name).
     pub fn params(&self) -> Result<Vec<ParamDef>, Error> {
-        load_defs(&self.db)
+        self.read_cached("params", 0, 0, || load_defs(&self.db))
     }
 
     /// Parameters bound to a category (`CATEGORIES`).

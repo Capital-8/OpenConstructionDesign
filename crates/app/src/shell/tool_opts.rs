@@ -509,10 +509,10 @@ fn wall_line(ui: &mut egui::Ui, th: &Theme, ru: bool, ed: &mut Editor) {
 }
 
 /// "More" popover of the wall tool: sideways offset and chain.
-pub(super) fn wall_more(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, ru: bool, ed: &mut Editor) {
-    let tip = tr(ru, "opt.wall_more");
-    let more = widgets::icon_button(ui, icons, th, "context-menu", false, &tip);
-    more.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip.as_str()));
+/// `tip` comes from the bar's catalog: the `ru` flag alone does not name the other languages.
+pub(super) fn wall_more(ui: &mut egui::Ui, th: &Theme, icons: &mut IconCache, ru: bool, tip: &str, ed: &mut Editor) {
+    let more = widgets::icon_button(ui, icons, th, "context-menu", false, tip);
+    more.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
     egui::Popup::menu(&more)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
         .show(|ui| {

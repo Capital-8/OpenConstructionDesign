@@ -739,7 +739,7 @@ fn body(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> Acts {
         let n: Vec<(&str, &str)> = n.iter().map(|(k, v)| (*k, v.as_str())).collect();
         ui.colored_label(a.sh.theme.c("text.secondary"), c.tf("collab_diff.diff.shown", &n));
     }
-    egui::CollapsingHeader::new(c.t("diff.by_table"))
+    ddc_ui::widgets::Collapsing::new(c.t("diff.by_table"))
         .id_salt("ddc.diff.tables")
         .show(ui, |ui| table_grid(ui, c, &s.diff.tables));
     ui.separator();

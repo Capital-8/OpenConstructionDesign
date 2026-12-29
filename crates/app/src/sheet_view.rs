@@ -615,11 +615,13 @@ pub fn printed_cell(v: &schedule::Val, k: schedule::Kind, u: Units) -> String {
 pub(crate) fn sheet_tables(ed: &Editor, sheets: &[i64], lang: Lang) -> std::collections::HashMap<String, io::Table> {
     let mut out = std::collections::HashMap::new();
     for &id in sheets {
+        let _words = ddc_io::words::in_sheet_language(&ed.model, id);
         for (_, p) in ed.model.schedule_places(id).unwrap_or_default() {
             let k = p.schedule.split(['@', '#']).next().unwrap_or_default();
-            if !out.contains_key(k) {
-                if let Some(t) = printed_table_in(ed, k, lang) {
-                    out.insert(k.to_string(), t);
+            let key = ddc_io::words::sheet_table_key(k);
+            if !out.contains_key(&key) {
+                if let Some(t) = printed_table_in(ed, k, crate::doc_lang::of_sheet(lang)) {
+                    out.insert(key, t);
                 }
             }
         }
@@ -671,7 +673,7 @@ pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String>
 /// states none, whatever the interface speaks) and the project's schedules.
 pub fn dwg_words(ed: &Editor, sheets: &[i64]) -> (io::Words, std::collections::HashMap<String, io::Table>) {
     let lang = crate::doc_lang::doc_lang_in(&ed.model, Lang::En);
-    (Box::new(move |k: &str| msg_in(lang, k, &[])), sheet_tables(ed, sheets, lang))
+    (Box::new(move |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[])), sheet_tables(ed, sheets, lang))
 }
 
 fn with_ctx<R>(
@@ -706,8 +708,8 @@ fn with_ctx_in<R>(
     f: impl FnOnce(&Ctx) -> R,
 ) -> R {
     crate::modal_run::refresh_filters(ed);
-    let sched = |k: &str| printed_table_in(ed, k, lang);
-    let text = |k: &str| msg_in(lang, k, &[]);
+    let sched = |k: &str| printed_table_in(ed, k, crate::doc_lang::of_sheet(lang));
+    let text = |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[]);
     let ctx = Ctx {
         units: lu(ed.tool.units),
         schedules: &sched,
@@ -852,8 +854,8 @@ fn composed_live(
         let units = lu(ed.tool.units);
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
-            let sched = |k: &str| tables.get(k).cloned();
-            let text = |k: &str| msg_in(lang, k, &[]);
+            let sched = |k: &str| tables.get(&ddc_io::words::sheet_table_key(k)).cloned();
+            let text = |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[]);
             let c = Ctx {
                 units,
                 schedules: &sched,
@@ -1221,6 +1223,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool) {
 fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut Sheets) {
     let Some(id) = st.active else { return };
     let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
+    crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 0.0, t.viewport);
     let Ok(def) = ed.model.sheet(id) else {
@@ -1636,7 +1639,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             }
         }
     }
-    let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input();
+    let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx());
     if let (true, true, Some((_, pl, def))) = (keys_free, st.ann.has_selection(), &act) {
         st.ann.open_by_key(ui, ed, &|q| to_s(sheet_at(pl, def, q)));
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {
@@ -2677,13 +2680,11 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                 if ddc_ui::widgets::Button::quiet(&number).small().show(ui, &th).clicked() {
                     // the ticked sheets, in project order
                     let ids = sheets.iter().map(|x| x.0).filter(|i| s.members.contains(i)).collect();
-                    let w = NumbersWin::new(ed, ids);
-                    with(|st| st.numbers = Some(w));
+                    open_numbers(ed, ids);
                 }
                 let layers = msg(ru, "dwg_layers.open", &[]);
                 if ddc_ui::widgets::Button::quiet(&layers).small().show(ui, &th).clicked() {
-                    let w = LayersWin::new(ed, ru);
-                    with(|st| st.layers = Some(w));
+                    open_layers(ed, ru);
                 }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);
@@ -3382,6 +3383,31 @@ fn cmd_duplicate_title(app: &mut EditorApp) {
     duplicate_active(app, false);
 }
 
+fn open_numbers(ed: &Editor, ids: Vec<i64>) {
+    let new = NumbersWin::new(ed, ids.clone());
+    with(|st| match &mut st.numbers {
+        Some(w) => w.retake(ids),
+        none => *none = Some(new),
+    });
+}
+
+/// An open window keeps its edits.
+fn open_layers(ed: &Editor, ru: bool) {
+    if with(|st| st.layers.is_none()) {
+        let w = LayersWin::new(ed, ru);
+        with(|st| st.layers = Some(w));
+    }
+}
+
+fn cmd_numbers(app: &mut EditorApp) {
+    let all = app.ed.model.sheets().unwrap_or_default();
+    open_numbers(&app.ed, all.into_iter().map(|s| s.0).collect());
+}
+
+fn cmd_layers(app: &mut EditorApp) {
+    open_layers(&app.ed, app.sh.cat.lang == Lang::Ru);
+}
+
 fn cmd_sets(app: &mut EditorApp) {
     let s = Sets::new(&app.ed, app.sh.cat.lang == Lang::Ru);
     with(|st| st.sets = Some(s));
@@ -3457,6 +3483,8 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.sheet", cmd_new);
     app.register_command("view.place", cmd_place);
     app.register_command("view.sheet_set", cmd_sets);
+    app.register_command("view.sheet_numbers", cmd_numbers);
+    app.register_command("view.dwg_layers", cmd_layers);
     app.register_command("view.sheet_duplicate", cmd_duplicate);
     app.register_command("view.sheet_duplicate_title", cmd_duplicate_title);
     app.register_command("view.sheets_for_levels", levels_dlg::open);

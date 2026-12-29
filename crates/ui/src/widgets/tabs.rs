@@ -94,12 +94,13 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
         .map(|(t, tw)| tw + pad + if t.closable { CLOSE_SLOT } else { 0.0 })
         .collect();
     let shown = visible_tabs(&natural, w, sel);
+    let go = super::field::tab_to_go(ui, base, sel, tabs.len());
     ui.painter().hline(
         bar.x_range(),
         bar.bottom() - stroke::HAIRLINE / 2.0,
         Stroke::new(stroke::HAIRLINE, s.border_subtle),
     );
-    let mut out = TabsOut::default();
+    let mut out = TabsOut { selected: go, ..TabsOut::default() };
     let mut x = bar.left();
     for &i in &shown {
         let t = tabs[i];
@@ -200,26 +201,32 @@ pub fn tab_scroll(ui: &mut Ui, th: &Theme, tabs: &[&str], sel: &mut usize) -> Op
     if need <= ui.available_width() {
         return tab_bar(ui, th, tabs, sel);
     }
+    let turned = super::turned(ui);
     let id = ui.id().with("ddc.tab_scroll");
     egui::ScrollArea::horizontal()
         .id_salt(id)
         .auto_shrink([false, true])
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
-            let out = ui
-                .allocate_ui(Vec2::new(need, control::TAB_H), |ui| {
+            // the strip is wider than the room: laid out from the left whichever way it reads
+            let line = egui::Layout::left_to_right(Align::Min);
+            let out = ui.with_layout(line, |ui| {
+                ui.allocate_ui(Vec2::new(need, control::TAB_H), |ui| {
                     ui.set_width(need);
-                    tab_bar(ui, th, tabs, sel)
+                    bar(ui, th, tabs, &[], sel, turned)
                 })
-                .inner;
+                .inner
+            })
+            .inner;
             let want = out.unwrap_or(*sel);
             let last = ui.data(|d| d.get_temp::<usize>(id));
             if last != Some(want) {
                 ui.data_mut(|d| d.insert_temp(id, want));
-                let x0 = ui.min_rect().left() + natural[..want.min(natural.len())].iter().sum::<f32>();
+                let strip = Rect::from_min_size(ui.min_rect().min, Vec2::new(need, control::TAB_H));
+                let x0 = strip.left() + natural[..want.min(natural.len())].iter().sum::<f32>();
                 let w = natural.get(want).copied().unwrap_or(0.0);
-                let r = Rect::from_min_size(egui::pos2(x0, ui.min_rect().top()), Vec2::new(w, control::TAB_H));
-                ui.scroll_to_rect(r, None);
+                let r = Rect::from_min_size(egui::pos2(x0, strip.top()), Vec2::new(w, control::TAB_H));
+                ui.scroll_to_rect(super::turn(turned, strip, r), None);
             }
             out
         })
@@ -247,10 +254,16 @@ pub fn tab_bar_gated(
     blocked: &[Option<&str>],
     sel: &mut usize,
 ) -> Option<usize> {
+    let turned = super::turned(ui);
+    bar(ui, th, tabs, blocked, sel, turned)
+}
+
+/// The tabs in one line, the first at the right end when `turned`.
+fn bar(ui: &mut Ui, th: &Theme, tabs: &[&str], blocked: &[Option<&str>], sel: &mut usize, turned: bool) -> Option<usize> {
     let s = th.sem();
     let font = th.font(Role::Tab);
     let w = ui.available_width();
-    let (bar, bar_resp) = ui.allocate_exact_size(Vec2::new(w, control::TAB_H), Sense::hover());
+    let (strip, bar_resp) = ui.allocate_exact_size(Vec2::new(w, control::TAB_H), Sense::hover());
     let base = bar_resp.id.with("ddc.tabs");
     let pad = 2.0 * space::MD;
     let natural: Vec<f32> = tabs
@@ -264,15 +277,17 @@ pub fn tab_bar_gated(
         })
         .collect();
     let widths = tab_widths(&natural, w);
+    let go = super::field::tab_to_go(ui, base, *sel, tabs.len());
     ui.painter().hline(
-        bar.x_range(),
-        bar.bottom() - stroke::HAIRLINE / 2.0,
+        strip.x_range(),
+        strip.bottom() - stroke::HAIRLINE / 2.0,
         Stroke::new(stroke::HAIRLINE, s.border_subtle),
     );
-    let mut out = None;
-    let mut x = bar.left();
+    let mut out = go;
+    let mut x = strip.left();
     for (i, t) in tabs.iter().enumerate() {
-        let r = Rect::from_min_size(egui::pos2(x, bar.top()), Vec2::new(widths[i], bar.height()));
+        let r = Rect::from_min_size(egui::pos2(x, strip.top()), Vec2::new(widths[i], strip.height()));
+        let r = super::turn(turned, strip, r);
         x += widths[i];
         let id = base.with(i);
         let why = blocked.get(i).copied().flatten();
@@ -308,6 +323,7 @@ pub fn tab_bar_gated(
                     k.key_pressed(Key::ArrowRight),
                 )
             });
+            let (left, right) = if turned { (right, left) } else { (left, right) };
             let to = if left {
                 next_open(blocked, tabs.len(), i, -1)
             } else if right {

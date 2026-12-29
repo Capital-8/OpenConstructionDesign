@@ -103,18 +103,14 @@ fn invalid<T>(m: String) -> Result<T, Error> {
 }
 
 fn exists(db: &Connection, table: &str, id: i64) -> Result<bool, Error> {
-    Ok(db.query_row(
-        &format!("SELECT count(*) FROM {table} WHERE id=?1"),
-        [id],
-        |r| r.get::<_, i64>(0),
-    )? > 0)
+    let mut st = db.prepare_cached(&format!("SELECT count(*) FROM {table} WHERE id=?1"))?;
+    Ok(st.query_row([id], |r| r.get::<_, i64>(0))? > 0)
 }
 
 fn elevation(db: &Connection, level: i64) -> Result<f64, Error> {
-    db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| {
-        r.get(0)
-    })
-    .map_err(|_| Error::Invalid(format!("no such level {level}")))
+    db.prepare_cached("SELECT elevation FROM level WHERE id=?1")
+        .and_then(|mut st| st.query_row([level], |r| r.get(0)))
+        .map_err(|_| Error::Invalid(format!("no such level {level}")))
 }
 
 pub(crate) fn check_column(db: &Connection, s: &ColumnSpec) -> Result<(), Error> {
@@ -252,54 +248,54 @@ pub(crate) fn insert_column(
     s: &ColumnSpec,
     id: Option<i64>,
 ) -> Result<i64, Error> {
-    db.execute(
+    db.prepare_cached(
         "INSERT OR REPLACE INTO col(id,level,top_level,mtype,structural,x,y,base_offset,top_offset,rotation,tx,ty) \
          VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
-        params![
-            id,
-            s.level,
-            s.top_level,
-            s.member_type,
-            s.structural as i64,
-            s.at.0,
-            s.at.1,
-            s.base_offset,
-            s.top_offset,
-            s.rotation,
-            s.top_at.map(|p| p.0),
-            s.top_at.map(|p| p.1)
-        ],
-    )?;
+    )?
+    .execute(params![
+        id,
+        s.level,
+        s.top_level,
+        s.member_type,
+        s.structural as i64,
+        s.at.0,
+        s.at.1,
+        s.base_offset,
+        s.top_offset,
+        s.rotation,
+        s.top_at.map(|p| p.0),
+        s.top_at.map(|p| p.1)
+    ])?;
     Ok(db.last_insert_rowid())
 }
 
 pub(crate) fn insert_beam(db: &Connection, s: &BeamSpec, id: Option<i64>) -> Result<i64, Error> {
     let top_offset = beam_top_offset(db, s)?;
-    db.execute(
+    db.prepare_cached(
         "INSERT OR REPLACE INTO beam(id,level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,\
          start_ext,end_ext,join_start,join_end,top_level,top_offset) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19)",
-        params![
-            id,
-            s.level,
-            s.member_type,
-            s.a.0,
-            s.a.1,
-            s.a.2,
-            s.b.0,
-            s.b.1,
-            s.b.2,
-            s.bulge,
-            s.yjust.to_i(),
-            s.zjust.to_i(),
-            s.rotation,
-            s.start_ext,
-            s.end_ext,
-            s.join_start.text(),
-            s.join_end.text(),
-            s.top_level,
-            top_offset
-        ],
-    )?;
+    )?
+    .execute(params![
+        id,
+        s.level,
+        s.member_type,
+        s.a.0,
+        s.a.1,
+        s.a.2,
+        s.b.0,
+        s.b.1,
+        s.b.2,
+        s.bulge,
+        s.yjust.to_i(),
+        s.zjust.to_i(),
+        s.rotation,
+        s.start_ext,
+        s.end_ext,
+        s.join_start.text(),
+        s.join_end.text(),
+        s.top_level,
+        top_offset
+    ])?;
     Ok(db.last_insert_rowid())
 }
 
@@ -358,6 +354,7 @@ fn column_member(sh: Shape, s: &ColumnSpec, lv: &HashMap<i64, f64>) -> Member {
         column: true,
         start: None,
         end: None,
+        folds: Default::default(),
     }
 }
 
@@ -385,6 +382,7 @@ fn beam_member(sh: Shape, s: &BeamSpec, lv: &HashMap<i64, f64>) -> Member {
         column: false,
         start: None,
         end: None,
+        folds: Default::default(),
     }
 }
 
@@ -396,6 +394,25 @@ fn ends(m: &Member) -> (V3, V3) {
 
 fn flat(p: V3) -> V2 {
     v2(p.x, p.y)
+}
+
+/// Of the beams that meet in a point (index, direction away from it) the two that run on in one line
+/// and count as one beam: the deepest pair, then the widest, then the first.
+fn through_pair(node: &[(usize, V3)], of: &[Member]) -> Option<(usize, usize)> {
+    let mut best: Option<((f64, f64), (usize, usize))> = None;
+    for (n, a) in node.iter().enumerate() {
+        for b in &node[n + 1..] {
+            if a.1.dot(b.1) > -0.9998 || flat(a.1).len() < 0.34 {
+                continue;
+            }
+            let (s, t) = (of[a.0].shape.size(), of[b.0].shape.size());
+            let size = (s.1.max(t.1), s.0.max(t.0));
+            if best.is_none_or(|x| size > x.0) {
+                best = Some((size, (a.0, b.0)));
+            }
+        }
+    }
+    best.map(|b| b.1)
 }
 
 /// The face of beam `j` on the side of point `body` (the y-face of the extents, or the web if `web`).
@@ -424,6 +441,88 @@ fn side_face(j: &Member, p: V3, body: V3, web: bool) -> Option<(Cap, f64)> {
         Cap { p: f, n: ey },
         half - j.shape.web_flange().map_or(half, |w| w.0 / 2.0),
     ))
+}
+
+/// Outward normal of the column face the axis leaves at `q` along `away`; the whole column lies behind
+/// it. None for a re-entrant section and for an axis that nearly grazes the face.
+fn column_face(ring: &[V2], round: Option<V2>, q: V2, away: V3) -> Option<V3> {
+    let along = |n: V2| n.x * away.x + n.y * away.y;
+    let steep = |n: V2| (along(n) > 0.34).then_some(v3(n.x, n.y, 0.0));
+    if let Some(c) = round {
+        let r = q - c;
+        return if r.len() > 1e-9 { steep(r * (1.0 / r.len())) } else { None };
+    }
+    let k = ring.len();
+    let edge = |i: usize| ring[(i + 1) % k] - ring[i];
+    let turn = |i: usize| edge(i).cross(edge((i + 1) % k));
+    let ccw = (0..k).all(|i| turn(i) >= -1e-12);
+    if !ccw && !(0..k).all(|i| turn(i) <= 1e-12) {
+        return None;
+    }
+    let mut best: Option<V2> = None;
+    for i in 0..k {
+        let (d, r) = (edge(i), q - ring[i]);
+        let len = d.len();
+        if len < 1e-9 || (d.cross(r) / len).abs() > 1e-6 || r.dot(d) < -1e-6 * len || r.dot(d) > (len + 1e-6) * len {
+            continue;
+        }
+        let n = v2(d.y, -d.x) * (if ccw { 1.0 } else { -1.0 } / len);
+        if best.is_none_or(|b| along(n) > along(b)) {
+            best = Some(n);
+        }
+    }
+    best.and_then(steep)
+}
+
+/// Vertical cuts and no turn of the section: the planes of such a joint cross in plan alone.
+fn plumb(m: &Member) -> bool {
+    !m.column && m.rotation.abs() < 1e-12 && m.axis_dir().is_some_and(|d| d.z.abs() < 1e-9)
+}
+
+/// Counter-clockwise turn in plan from `a` to `b`, 0 up to a full turn.
+fn turn(a: V3, b: V3) -> f64 {
+    (a.x * b.y - a.y * b.x).atan2(a.x * b.x + a.y * b.y).rem_euclid(std::f64::consts::TAU)
+}
+
+/// The end of the beam at node `p`, leaving it along `away`, under the cuts `planes` at once: of all
+/// of them the one that takes most counts, each across its own part of the width. Returns the plane
+/// of the leftmost part and the dividing lines; None when one would take half the beam or more.
+fn joint_end(me: &Member, p: V3, away: V3, planes: &[Cap], length: f64) -> Option<(Cap, Vec<(f64, Cap)>)> {
+    let u = me.axis_dir()?;
+    let left = v2(-u.y, u.x);
+    let take = |c: &Cap, y: f64| {
+        let q = v3(p.x + left.x * y, p.y + left.y * y, c.p.z);
+        c.n.dot(c.p - q) / c.n.dot(away)
+    };
+    let (lo, hi) = me.extents();
+    let mut at = vec![lo.x, hi.x];
+    for (i, a) in planes.iter().enumerate() {
+        for b in &planes[i + 1..] {
+            // both distances run straight across the width
+            let (d0, d1) = (take(a, 0.0) - take(b, 0.0), take(a, 1.0) - take(b, 1.0));
+            if (d0 - d1).abs() > 1e-9 {
+                let y = d0 / (d0 - d1);
+                if y > lo.x + 1e-7 && y < hi.x - 1e-7 {
+                    at.push(y);
+                }
+            }
+        }
+    }
+    at.sort_by(f64::total_cmp);
+    let mut parts: Vec<(f64, usize)> = vec![];
+    for w in at.windows(2) {
+        let mid = (w[0] + w[1]) / 2.0;
+        let best = (0..planes.len()).max_by(|&i, &j| take(&planes[i], mid).total_cmp(&take(&planes[j], mid)))?;
+        if w.iter().any(|&y| take(&planes[best], y) > 0.5 * length) {
+            return None;
+        }
+        match parts.last_mut() {
+            Some(last) if last.1 == best => last.0 = w[1],
+            _ => parts.push((w[1], best)),
+        }
+    }
+    let base = parts.pop()?.1;
+    Some((planes[base], parts.into_iter().map(|(y, i)| (y, planes[i])).collect()))
 }
 
 /// A flat cell grid for neighbour search (element extents).
@@ -459,7 +558,7 @@ impl Grid {
 
 /// Beam joints: ends against columns and each other; flange notch deduction.
 fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
-    let cols: Vec<(Vec<V2>, f64, f64)> = built
+    let cols: Vec<(Vec<V2>, f64, f64, Option<V2>)> = built
         .iter()
         .filter(|b| b.kind == "column")
         .filter_map(|b| {
@@ -468,7 +567,8 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                 return None;
             }
             let r = b.m.plan_section((a.z + t.z) / 2.0)?;
-            Some((r, a.z, t.z))
+            let round = matches!(b.m.shape, Shape::Circle { .. } | Shape::Pipe { .. });
+            Some((r, a.z, t.z, round.then(|| flat(a))))
         })
         .collect();
     let mut cgrid = Grid::new(4.0);
@@ -507,6 +607,7 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
         let (a, b) = ends(me);
         let mut cut = 0.0;
         let mut caps: [Option<Cap>; 2] = [None, None];
+        let mut folds: [Vec<(f64, Cap)>; 2] = Default::default();
         for (k, (p, body, mode)) in [(a, b, spec.join_start), (b, a, spec.join_end)]
             .into_iter()
             .enumerate()
@@ -514,17 +615,40 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
             if mode == BeamJoin::None {
                 continue;
             }
+            let fwd = if k == 0 { -u } else { u }; // towards the joint
+            let mates: Vec<(usize, bool, V3)> = at_end
+                .get(&key(p))
+                .into_iter()
+                .flatten()
+                .filter(|(j, _)| *j != i)
+                .filter_map(|&(j, s)| snapshot[j].axis_dir().map(|d| (j, s, if s { d } else { -d })))
+                .collect();
+            let join = |j: usize, s: bool| if s { beams[j].1.join_start } else { beams[j].1.join_end };
+            let mitres = |m: BeamJoin| matches!(m, BeamJoin::Auto | BeamJoin::Miter);
+            // mitre planes against the neighbours at the node, where all of them are plain cuts
+            let away = -fwd;
+            let bisector = |d: V3| Cap { p, n: d - away };
+            let sides: Vec<(f64, V3)> = if plumb(me) && mitres(mode) {
+                mates
+                    .iter()
+                    .filter(|m| plumb(&snapshot[m.0]) && mitres(join(m.0, m.1)))
+                    .map(|m| (turn(away, m.2), m.2))
+                    .filter(|m| m.0 > 0.17 && m.0 < std::f64::consts::TAU - 0.17)
+                    .collect()
+            } else {
+                vec![]
+            };
             // column
             let host = cgrid
                 .near(flat(p))
                 .iter()
                 .map(|&c| &cols[c])
-                .find(|(r, z0, z1)| {
+                .find(|(r, z0, z1, _)| {
                     p.z >= z0 - tol
                         && p.z <= z1 + tol
                         && ddc_geom::predicates::point_in_ring(flat(p), r) >= 0
                 });
-            if let Some((ring, _, _)) = host {
+            if let Some((ring, _, _, round)) = host {
                 let iv = poly::inside_intervals(flat(a), flat(b), std::slice::from_ref(ring));
                 let t = if k == 0 {
                     iv.iter().find(|w| w.0 <= 1e-9).map(|w| w.1)
@@ -533,19 +657,61 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                 };
                 if let Some(t) = t {
                     let q = a + (b - a) * t;
-                    caps[k] = Some(Cap {
-                        p: q,
-                        n: if k == 0 { -u } else { u },
-                    });
+                    let away = if k == 0 { u } else { -u };
+                    let (w, h) = me.shape.size();
+                    let rest = (b - a).len() * if k == 0 { 1.0 - t } else { t };
+                    // a short beam could run out within its slanting end
+                    let face = (rest > 3.0 * w.max(h)).then(|| column_face(ring, *round, flat(q), away)).flatten();
+                    let end = Cap { p: q, n: -face.unwrap_or(away) };
+                    caps[k] = Some(end);
+                    // beams that would still overlap beside the column are mitred there
+                    let near = |a: &&(f64, V3), b: &&(f64, V3)| a.0.total_cmp(&b.0);
+                    let inner = |s: &&(f64, V3)| s.0 < std::f64::consts::PI - 1e-3;
+                    let ccw = sides.iter().filter(inner).min_by(near);
+                    let cw = sides.iter().filter(|s| s.0 > std::f64::consts::PI + 1e-3).max_by(near);
+                    let mut planes = vec![end];
+                    planes.extend(ccw.into_iter().chain(cw).map(|s| bisector(s.1)));
+                    if planes.len() > 1 {
+                        if let Some((base, parts)) = joint_end(me, p, away, &planes, (b - a).len()) {
+                            (caps[k], folds[k]) = (Some(base), parts);
+                        }
+                    }
                     continue;
                 }
             }
             // shared end of another beam
-            let fwd = if k == 0 { -u } else { u }; // towards the joint
-            let other_end = at_end
-                .get(&key(p))
-                .and_then(|v| v.iter().find(|(j, _)| *j != i))
-                .copied();
+            let auto = |j: usize, s: bool| join(j, s) == BeamJoin::Auto;
+            let mut other_end = mates.first().map(|m| (m.0, m.1));
+            if mates.len() > 1 && mode == BeamJoin::Auto && mates.iter().all(|m| auto(m.0, m.1)) {
+                let mut node: Vec<(usize, V3)> = mates.iter().map(|m| (m.0, m.2)).collect();
+                node.push((i, -fwd));
+                node.sort_by_key(|n| n.0);
+                if let Some((g, h)) = through_pair(&node, &snapshot) {
+                    let (dir, own) = (flat(node.iter().find(|n| n.0 == g).map_or(fwd, |n| n.1)), flat(fwd));
+                    if i == g || i == h {
+                        let mate = if i == g { h } else { g };
+                        other_end = mates.iter().find(|m| m.0 == mate).map(|m| (m.0, m.1));
+                    } else if own.len() > 0.34 && dir.cross(own).abs() > 0.34 * dir.len() * own.len() {
+                        // not for a beam that stands or lies along the pair in plan: its side cannot end it
+                        let wide = if snapshot[h].shape.size().0 > snapshot[g].shape.size().0 { h } else { g };
+                        if let Some((cap, _)) = side_face(&snapshot[wide], p, body, false) {
+                            caps[k] = Some(cap);
+                            continue;
+                        }
+                    }
+                } else if sides.len() == mates.len() {
+                    // no two run on in one line: each end is mitred with both its neighbours
+                    let near = |a: &&(f64, V3), b: &&(f64, V3)| a.0.total_cmp(&b.0);
+                    let (ccw, cw) = (sides.iter().min_by(near), sides.iter().max_by(near));
+                    if let (Some(ccw), Some(cw)) = (ccw, cw) {
+                        // section y is left of a→b: the counter-clockwise neighbour at the start only
+                        let (left, right) = if k == 0 { (ccw.1, cw.1) } else { (cw.1, ccw.1) };
+                        caps[k] = Some(bisector(left));
+                        folds[k] = vec![(0.0, bisector(right))];
+                        continue;
+                    }
+                }
+            }
             if let Some((j, at_start)) = other_end {
                 let om = &snapshot[j];
                 let Some(ou) = om.axis_dir() else {
@@ -610,6 +776,7 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
         let bm = &mut built[first_beam + i];
         bm.m.start = caps[0].or(bm.m.start);
         bm.m.end = caps[1].or(bm.m.end);
+        bm.m.folds = folds;
         bm.cut += cut;
     }
 }
@@ -1531,6 +1698,77 @@ mod tests {
             end_ext: 0.0,
             join_start: BeamJoin::Auto,
             join_end: BeamJoin::Auto,
+        }
+    }
+
+    /// Two beams run through a node and a third comes from the side: it ends at their face,
+    /// whatever the order they were drawn in.
+    #[test]
+    fn a_third_beam_ends_at_the_side_of_two_in_line() {
+        let ends = [(4.0, 0.0), (-3.0, 0.0), (0.0, 5.0)];
+        for order in [[0, 1, 2], [0, 2, 1], [2, 0, 1]] {
+            let (mut m, l0, _) = setup();
+            let t = m.add_member_type("R", &Shape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+            for i in order {
+                let (x, y) = ends[i];
+                let id = m.add_beam(&beam(l0, t, (0., 0., 3.), (x, y, 3.))).unwrap();
+                assert!(id > 0);
+            }
+            let all: Vec<i64> = {
+                let mut st = m.sql().prepare("SELECT id FROM beam ORDER BY id").unwrap();
+                let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+                v
+            };
+            for (id, i) in all.into_iter().zip(order) {
+                let l = [4.0, 3.0, 5.0 - 0.15][i];
+                near(m.beam_quantities(id).unwrap().volume, l * 0.15, &format!("beam {i} of {order:?}"));
+            }
+        }
+    }
+
+    /// A main beam split at the node with a secondary beam on each side, also in line: the deeper pair
+    /// runs through, both secondaries end at its side.
+    #[test]
+    fn two_secondary_beams_end_at_the_deeper_main_beam() {
+        let ends = [(4.0, 0.0), (-3.0, 0.0), (0.0, 5.0), (0.0, -2.0)];
+        for order in [[0, 1, 2, 3], [2, 3, 0, 1], [3, 0, 2, 1]] {
+            let (mut m, l0, _) = setup();
+            let main = m.add_member_type("M", &Shape::Rect { b: 0.3, h: 0.6 }, "Concrete").unwrap();
+            let side = m.add_member_type("S", &Shape::Rect { b: 0.2, h: 0.4 }, "Concrete").unwrap();
+            for i in order {
+                let (x, y) = ends[i];
+                let t = if i < 2 { main } else { side };
+                let id = m.add_beam(&beam(l0, t, (0., 0., 3.), (x, y, 3.))).unwrap();
+                let _ = id;
+            }
+            let ids: Vec<i64> = {
+                let mut st = m.sql().prepare("SELECT id FROM beam ORDER BY id").unwrap();
+                let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+                v
+            };
+            for (id, i) in ids.into_iter().zip(order) {
+                let v = [4.0 * 0.18, 3.0 * 0.18, 4.85 * 0.08, 1.85 * 0.08][i];
+                near(m.beam_quantities(id).unwrap().volume, v, &format!("beam {i} of {order:?}"));
+            }
+        }
+    }
+
+    /// A chord split at a truss node with a diagonal and an upright above it: no side of the chord can
+    /// end them, they are mitred and keep a finite body.
+    #[test]
+    fn a_diagonal_over_a_split_chord_keeps_its_body() {
+        for up in [(3.0, 0.0, 6.0), (0.0, 0.0, 6.0)] {
+            let (mut m, l0, _) = setup();
+            let t = m.add_member_type("R", &Shape::Rect { b: 0.1, h: 0.1 }, "Steel").unwrap();
+            for to in [(4.0, 0.0, 3.0), (-3.0, 0.0, 3.0), up] {
+                m.add_beam(&beam(l0, t, (0., 0., 3.), to)).unwrap();
+            }
+            let id: i64 = m.sql().query_row("SELECT max(id) FROM beam", [], |r| r.get(0)).unwrap();
+            let hand = (up.0 * up.0 + 9.0_f64).sqrt() * 0.01;
+            let v = m.beam_quantities(id).unwrap().volume;
+            assert!((v / hand - 1.0).abs() < 0.1, "{up:?}: {v} against {hand}");
+            let b = m.member_mesh("beam", id).unwrap();
+            assert!(b.positions.iter().all(|p| p.len() < 10.0), "{up:?}");
         }
     }
 

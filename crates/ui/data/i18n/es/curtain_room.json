@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Paneles de muro cortina sin espacio",
+ "warn.panel_no_room": "El panel definido en la columna {col}, fila {row} no tiene espacio junto al montante de borde, por eso no se construye ni se cuenta. Se conserva; ensanche el campo para recuperarlo."
+}

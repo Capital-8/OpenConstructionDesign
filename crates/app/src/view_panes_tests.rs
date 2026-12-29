@@ -504,3 +504,47 @@ fn a_read_only_plan_draws_tags_and_dimensions_of_its_level() {
         "the dimension's value is drawn: {added:?}"
     );
 }
+
+/// A level change moves the zero of the scene: a parked 3D view stays where it is in the model
+/// and has the words of the main one.
+#[test]
+fn a_parked_3d_view_keeps_its_place_when_the_level_changes() {
+    let mut p = Panes { on: true, ..Default::default() };
+    let mut view = Viewport::new();
+    view.rebase(0.0);
+    view.camera.target.z = 5.0;
+    let v = p.cam(1, &view);
+    p.cams[1] = Some(v);
+    view.rebase(3.0);
+    assert_eq!(view.camera.target.z, 2.0);
+    let v = p.cam(1, &view);
+    assert_eq!(v.camera.target.z, 2.0, "the parked view jumped by a storey");
+    p.cams[1] = Some(v);
+    p.make_main(&mut view, 1);
+    view.rebase(3.0);
+    assert_eq!(view.camera.target.z, 2.0, "shifted twice");
+}
+
+#[test]
+fn a_parked_3d_view_has_the_words_and_units_of_the_main_one() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.prefs.path = None;
+    a.view3d = true;
+    a.prepare_3d(None, &crate::ui_kit::light());
+    let key = "v3d.cube.tip";
+    let word = a.view.nav.t(key).to_owned();
+    assert_ne!(word, key);
+    let v = a.panes.cam(1, &a.view);
+    assert_eq!(v.nav.t(key), word);
+    assert_eq!(v.nav.units, a.view.nav.units);
+}
+
+/// The home view and a walk are places in the closed project: in the next one they show empty ground.
+#[test]
+fn another_project_drops_the_home_view() {
+    let mut v = Viewport::new();
+    v.nav.home = Some((v.camera.pose(), false));
+    v.nav.toggle_walk(&mut v.camera);
+    v.forget_element_state();
+    assert!(v.nav.home.is_none() && v.nav.walk.is_none());
+}

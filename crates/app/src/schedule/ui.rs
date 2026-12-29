@@ -22,6 +22,8 @@ mod import;
 pub mod preset;
 #[cfg(test)]
 mod import_tests;
+#[cfg(test)]
+mod turned_tests;
 pub(crate) use cols::rgb;
 pub(crate) use cursor::grid_focused;
 
@@ -138,6 +140,10 @@ pub struct View {
     scroll_x: Option<f32>,
     /// Horizontal viewport of the grid last frame: (offset, width).
     hview: (f32, f32),
+    /// The columns of numbers were measured since the rows last changed.
+    widened: bool,
+    /// Set while the table is read from the right.
+    from_right: Option<cols::FromRight>,
     visible: std::ops::Range<usize>,
     pub export_path: String,
     /// Reply of the "Save as" dialog running off the UI thread.
@@ -197,6 +203,8 @@ impl Default for View {
             scroll_to: None,
             scroll_x: None,
             hview: (0.0, f32::MAX),
+            widened: false,
+            from_right: None,
             visible: 0..0,
             export_path: dir.join(crate::tr("sch.ui.file", &[])).to_string_lossy().into_owned(),
             save_rx: None,
@@ -253,6 +261,7 @@ impl View {
             return;
         }
         self.dirty = false;
+        self.widened = false;
         let t = &self.tabs[self.cat.index()];
         let Some(tb) = self.table.as_ref() else {
             (self.ord, self.lines, self.tot) = (vec![], vec![], vec![]);
@@ -519,10 +528,12 @@ impl View {
 
         // tabs, the schedule view and the close button; then the actions
         let row = egui::vec2(ui.available_width(), ddc_ui::theme::control::TAB_H);
+        let turned = self.lang.is_rtl();
+        let (near, far) = sides(turned);
         let new_cat = ui
-            .allocate_ui_with_layout(row, egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            .allocate_ui_with_layout(row, far, |ui| {
                 self.view_bar(ui, th, sel, &mut acts);
-                ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
+                ui.with_layout(near, |ui| {
                     self.tabs_row(ui, th)
                 })
                 .inner
@@ -539,6 +550,9 @@ impl View {
             self.editing = None;
             self.anchor = None;
             self.scroll_to = Some(0.0);
+        }
+        if self.table.as_ref().is_some_and(|t| t.cat == self.cat) {
+            self.widen_numbers(ui, u, &body);
         }
         self.cursor_keys(ui.ctx(), rh, u);
         let Some(tb) = self.table.as_ref().filter(|t| t.cat == self.cat) else {
@@ -579,22 +593,39 @@ impl View {
         let empty = n_lines == 0;
         let area = if empty { egui::ScrollArea::both() } else { egui::ScrollArea::horizontal() };
         let mut hs = area.id_salt("ddc.table.h").auto_shrink(false);
-        if let Some(x) = self.scroll_x.take() {
+        let pane = ui.available_rect_before_wrap().x_range();
+        // the rows' bar stands over the last column's side: that much stays free beside it
+        let gutter = ui.spacing().scroll.allocated_width();
+        // a point less than the pane shows: content as wide as the pane may round to wider
+        let room = self.from_right.map_or(pane.span(), |f| f.room(pane.span())) - 1.0;
+        let wide = match (turned, empty) {
+            (true, _) => (total_w + gutter).max(room),
+            (false, true) => total_w,
+            (false, false) => total_w + gutter,
+        };
+        let (asked, was) = (self.scroll_x.take(), self.hview.0);
+        let to = if turned {
+            let from = self.from_right.unwrap_or_default();
+            from.offset(wide, pane.span(), asked.unwrap_or(was), asked.is_some())
+        } else {
+            asked.or(self.from_right.take().map(|_| was))
+        };
+        if let Some(x) = to {
             hs = hs.horizontal_scroll_offset(x);
         }
         let hout = hs.show(ui, |ui| {
                 ui.spacing_mut().item_spacing.y = 0.0;
-                ui.set_min_width(total_w);
+                ui.set_min_width(wide);
                 // header
-                let (hr, _) = ui.allocate_exact_size(Vec2::new(total_w, rh), Sense::hover());
+                let (hr, _) = ui.allocate_exact_size(Vec2::new(wide, rh), Sense::hover());
+                let start = if turned { hr.right() - total_w } else { hr.left() };
+                let hr = Rect::from_x_y_ranges(start..=start + total_w, hr.y_range());
+                let lay = cols::Lay { xs: &xs, span: hr.x_range(), turned };
                 let p = ui.painter();
                 p.line_segment([hr.left_bottom(), hr.right_bottom()], (1.0, border));
                 for (k, &j) in cols.iter().enumerate() {
                     let c = &tb.cols[j];
-                    let r = Rect::from_x_y_ranges(
-                        hr.left() + xs[k]..=hr.left() + xs[k + 1],
-                        hr.y_range(),
-                    );
+                    let r = lay.cell(k, hr.y_range());
                     let resp = ui.interact(r, ui.id().with(("hdr", j)), Sense::click());
                     if resp.clicked() {
                         resort = Some(j);
@@ -606,7 +637,7 @@ impl View {
                     };
                     let label = format!("{}{arrow}", header(c, u));
                     let col = if c.edit == Edit::No { sec } else { acc };
-                    let cut = cols::paint_cell(
+                    let cut = lay.paint_cell(
                         ui,
                         r,
                         0.0,
@@ -621,7 +652,7 @@ impl View {
                     };
                     let near_edge = ui
                         .input(|i| i.pointer.hover_pos())
-                        .is_some_and(|q| cols::hit_edge(q.x - hr.left(), &xs, cols::SLOP).is_some());
+                        .is_some_and(|q| cols::hit_edge(lay.from_start(q.x), &xs, cols::SLOP).is_some());
                     if !near_edge {
                         resp.on_hover_text(if cut {
                             format!("{}\n{hint}", header(c, u))
@@ -631,18 +662,15 @@ impl View {
                     }
                 }
                 for (k, &j) in cols.iter().enumerate() {
-                    cols::edge_widget(ui, hr, hr.left() + xs[k + 1], j, ws[j], acc, &mut edge);
+                    cols::edge_widget(ui, hr, (lay.at(xs[k + 1]), turned), j, ws[j], acc, &mut edge);
                 }
                 // filters
                 if self.show_filters {
                     let fh = th.d().control;
-                    let (fr, _) = ui.allocate_exact_size(Vec2::new(total_w, fh), Sense::hover());
+                    let (fr, _) = ui.allocate_exact_size(Vec2::new(wide, fh), Sense::hover());
                     let view = ui.clip_rect();
                     for (k, &j) in cols.iter().enumerate() {
-                        let full = Rect::from_x_y_ranges(
-                            fr.left() + xs[k] + 2.0..=fr.left() + xs[k + 1] - 2.0,
-                            fr.top()..=fr.bottom(),
-                        );
+                        let full = lay.cell(k, fr.y_range()).shrink2(Vec2::new(2.0, 0.0));
                         // a field is as wide as the part the sideways scroll shows; one
                         // scrolled out is not drawn unless it is being typed in
                         let fid = ui.id().with(("ddc.sch.filter", j));
@@ -678,10 +706,11 @@ impl View {
                 }
                 // rows: visible only
                 let foot = rh + 2.0;
+                let rows_h = (ui.available_height() - foot).max(rh);
                 let mut sa = egui::ScrollArea::vertical()
                     .id_salt("ddc.table.rows")
                     .auto_shrink(false)
-                    .max_height((ui.available_height() - foot).max(rh));
+                    .max_height(rows_h);
                 if let Some(off) = self.scroll_to.take() {
                     sa = sa.vertical_scroll_offset(off);
                 }
@@ -755,7 +784,22 @@ impl View {
                     self.fields_open = open;
                 }
                 if !empty {
+                    // read from the right the rows area is what the pane shows, not all columns:
+                    // its bar stays at the left edge of the pane
+                    let mut place = egui::UiBuilder::new();
+                    if turned {
+                        let top = ui.cursor().top();
+                        place = place.max_rect(Rect::from_x_y_ranges(pane, top..=top + rows_h));
+                    }
+                    ui.scope_builder(place, |ui| {
+                    let plain = if turned { crate::ui_kit::bar_on_left(ui) } else { ui.spacing().scroll };
                     let grid = sa.show_rows(ui, rh, n_lines, |ui, range| {
+                        ui.spacing_mut().scroll = plain;
+                        if turned && n_lines as f32 * rh > rows_h {
+                            let mut clip = ui.clip_rect();
+                            clip.min.x = clip.min.x.max(pane.min + gutter);
+                            ui.set_clip_rect(clip);
+                        }
                         ui.spacing_mut().item_spacing.y = 0.0;
                         vis = range.clone();
                         for li in range {
@@ -766,12 +810,13 @@ impl View {
                                 Some(l) => {
                                     let key = at.and_then(|s| s.1.as_ref());
                                     let sense = if key.is_some() { Sense::click() } else { Sense::hover() };
-                                    let (rr, resp) = ui.allocate_exact_size(Vec2::new(total_w, rh), sense);
+                                    let (rr, resp) = line(ui, &lay, rh, sense);
                                     let colors = (pri, sec, stripe);
                                     let folded = key.is_some_and(|k| self.folded.contains(k));
-                                    group_line(ui, rr, l, tb, &cols, &xs, &body, colors, u, folded);
+                                    let cut = group_line(ui, rr, l, tb, &cols, &lay, &body, colors, u, folded);
                                     if let Some(k) = key {
                                         let tip = crate::tr(if folded { "sch.group_unfold" } else { "sch.group_fold" }, &[]);
+                                        let tip = cut.map_or(tip.clone(), |s| format!("{s}\n{tip}"));
                                         if resp.on_hover_text(tip).clicked() {
                                             toggled = Some(k.clone());
                                         }
@@ -781,8 +826,7 @@ impl View {
                             };
                             let ri = ord[pos] as usize;
                             let row = &tb.rows[ri];
-                            let (rr, resp) =
-                                ui.allocate_exact_size(Vec2::new(total_w, rh), Sense::click());
+                            let (rr, resp) = line(ui, &lay, rh, Sense::click());
                             let on = on_row(sel_set, local, row);
                             let p = ui.painter();
                             if on {
@@ -793,8 +837,7 @@ impl View {
                             if resp.hovered() && !on {
                                 p.rect_stroke(rr, 0.0, (1.0, border), egui::StrokeKind::Inside);
                             }
-                            let px = resp.interact_pointer_pos().map(|q| q.x - rr.left());
-                            let col_at = px.and_then(|x| (0..cols.len()).find(|&k| x < xs[k + 1]));
+                            let col_at = resp.interact_pointer_pos().and_then(|q| lay.col_at(q.x));
                             if resp.clicked() || resp.double_clicked() {
                                 new_active = col_at.map(|k| (ri, cols[k]));
                             }
@@ -814,10 +857,7 @@ impl View {
                             let fills = if on { vec![] } else { paint::fills(tb, row, &cols, u) };
                             for (k, &j) in cols.iter().enumerate() {
                                 let c = &tb.cols[j];
-                                let r = Rect::from_x_y_ranges(
-                                    rr.left() + xs[k]..=rr.left() + xs[k + 1],
-                                    rr.y_range(),
-                                );
+                                let r = lay.cell(k, rr.y_range());
                                 if let Some(Editing::Text(er, ec, _, _)) = &editing {
                                     if *er == ri && *ec == j {
                                         continue;
@@ -828,7 +868,7 @@ impl View {
                                 if let Some(c) = fill {
                                     ui.painter().rect_filled(r, 0.0, cols::rgb(c));
                                 }
-                                let cut = cols::paint_cell(
+                                let cut = lay.paint_cell(
                                     ui,
                                     r,
                                     0.0,
@@ -844,7 +884,7 @@ impl View {
                             if let (Some(s), true) = (tip, resp.hovered()) {
                                 resp.on_hover_text(s);
                             }
-                            cursor::paint_active(ui, rr, &xs, &cols, active, ri, th);
+                            cursor::paint_active(ui, rr, &lay, &cols, active, ri, th);
                             // cell editor over the row
                             match &editing {
                                 Some(Editing::Text(er, ec, _, first)) if *er == ri => {
@@ -852,13 +892,11 @@ impl View {
                                     if let (Some(k), Some(Editing::Text(_, _, buf, _))) =
                                         (k, self.editing.as_mut())
                                     {
-                                        let r = Rect::from_x_y_ranges(
-                                            rr.left() + xs[k] + 1.0..=rr.left() + xs[k + 1] - 1.0,
-                                            rr.top() + 1.0..=rr.bottom() - 1.0,
-                                        );
+                                        let r = lay.cell(k, rr.y_range()).shrink(1.0);
+                                        let side = if turned { egui::Align::Max } else { egui::Align::Min };
                                         let out = ui.put(
                                             r,
-                                            egui::TextEdit::singleline(buf).desired_width(r.width()),
+                                            egui::TextEdit::singleline(buf).desired_width(r.width()).horizontal_align(side),
                                         );
                                         if *first {
                                             out.request_focus();
@@ -878,9 +916,10 @@ impl View {
                                 }
                                 Some(Editing::Choice(er, ec)) if *er == ri => {
                                     if let Some(k) = cols.iter().position(|j| j == ec) {
-                                        let at = egui::pos2(rr.left() + xs[k], rr.bottom());
+                                        let (corner, at) = lay.under(lay.cell(k, rr.y_range()));
                                         let a = egui::Area::new(ui.id().with("ddc.table.choice"))
                                             .order(egui::Order::Foreground)
+                                            .pivot(corner)
                                             .fixed_pos(at)
                                             .show(ui.ctx(), |ui| {
                                                 egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -913,20 +952,21 @@ impl View {
                     });
                     crate::ui_kit::mark_scroll(ui, &grid);
                     cursor::register(ui, grid.inner_rect);
+                    // read by the layout test: rows that fit wholly
+                    ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ddc.table.whole_rows"), (grid.inner_rect.height() / rh) as usize));
+                    });
                 }
                 if !totals {
                     return;
                 }
                 // totals
-                let (fr, _) = ui.allocate_exact_size(Vec2::new(total_w, foot), Sense::hover());
+                let (fr, _) = ui.allocate_exact_size(Vec2::new(wide, foot), Sense::hover());
+                let fr = Rect::from_x_y_ranges(hr.x_range(), fr.y_range());
                 let p = ui.painter();
                 p.line_segment([fr.left_top(), fr.right_top()], (1.0, border));
                 for (k, &j) in cols.iter().enumerate() {
                     let c = &tb.cols[j];
-                    let mut r = Rect::from_x_y_ranges(
-                        fr.left() + xs[k]..=fr.left() + xs[k + 1],
-                        fr.y_range(),
-                    );
+                    let mut r = lay.cell(k, fr.y_range());
                     let tj = tot.get(j).copied().flatten();
                     let part = parts.get(j).and_then(Option::as_ref);
                     let s = match tj {
@@ -940,20 +980,31 @@ impl View {
                                 .skip(1)
                                 .find(|(_, &j2)| tot.get(j2).copied().flatten().is_some())
                                 .map_or(cols.len(), |(k2, _)| k2);
-                            r.max.x = fr.left() + xs[end.min(xs.len() - 1)];
+                            r = lay.cells(0, end.min(xs.len() - 1), fr.y_range());
                             crate::tr("sch.total", &[("n", &fmt_num(ord.len() as f64, 0))])
                         }
                         None => continue,
                     };
                     let f = egui::FontId::new(body.size, body.family.clone());
                     let right = c.kind.numeric() && tj.is_some();
-                    cols::paint_cell(ui, r, 0.0, &s, f, pri, right);
-                    if let Some(p) = part {
-                        ui.interact(r, ui.id().with(("sch_partial", j)), Sense::hover()).on_hover_text(p.tip());
-                    }
+                    let cut = lay.paint_cell(ui, r, 0.0, &s, f, pri, right);
+                    let tips = cut.then_some(s).into_iter().chain(part.map(|p| p.tip())).collect();
+                    cols::cell_tip(ui, r, ui.id().with(("sch_partial", j)), tips);
                 }
             });
-        self.hview = (hout.state.offset.x, hout.inner_rect.width());
+        let view = hout.inner_rect.width();
+        self.hview = (hout.state.offset.x, view - gutter);
+        if turned {
+            let from = self.from_right.get_or_insert_with(Default::default);
+            let at = from.note(wide, pane.span(), view, hout.state.offset.x);
+            // a bar beside the content showed less than was reckoned with
+            let miss = to.is_some() && at > asked.unwrap_or(was) + 0.5;
+            if miss {
+                self.scroll_x = Some(asked.unwrap_or(was));
+                ui.ctx().request_repaint();
+            }
+            self.hview = (at, view - gutter);
+        }
         crate::ui_kit::mark_hscroll_viewport(ui.ctx(), hout.inner_rect);
         if empty {
             crate::ui_kit::mark_scroll(ui, &hout);
@@ -1151,7 +1202,26 @@ fn display_lines(lines: &[Line], folded: &std::collections::HashSet<String>) -> 
     out
 }
 
-/// A group header or its subtotal.
+/// The layouts of a line of controls: from the side the language reads from, and from the other.
+fn sides(turned: bool) -> (egui::Layout, egui::Layout) {
+    let (l, r) = (
+        egui::Layout::left_to_right(egui::Align::Center),
+        egui::Layout::right_to_left(egui::Align::Center),
+    );
+    if turned { (r, l) } else { (l, r) }
+}
+
+/// Room for one line of the table, and the line as wide as its columns.
+fn line(ui: &mut egui::Ui, lay: &cols::Lay, h: f32, sense: Sense) -> (Rect, egui::Response) {
+    if !lay.turned {
+        return ui.allocate_exact_size(Vec2::new(lay.span.span(), h), sense);
+    }
+    let (id, room) = ui.allocate_space(Vec2::new(ui.available_width(), h));
+    let rr = Rect::from_x_y_ranges(lay.span, room.y_range());
+    (rr, ui.interact(rr, id, sense))
+}
+
+/// A group header or its subtotal. Returns the text of a header that is not shown whole.
 #[allow(clippy::too_many_arguments)]
 fn group_line(
     ui: &egui::Ui,
@@ -1159,30 +1229,37 @@ fn group_line(
     l: &Line,
     tb: &Table,
     cols: &[usize],
-    xs: &[f32],
+    lay: &cols::Lay,
     body: &egui::FontId,
     (pri, sec, fill): (egui::Color32, egui::Color32, egui::Color32),
     u: Units,
     folded: bool,
-) {
+) -> Option<String> {
+    use ddc_ui::widgets::text::paint_shown;
     let p = ui.painter();
     match l {
         Line::Head { depth, text, n } => {
             p.rect_filled(rr, 0.0, fill);
-            let x = rr.left() + 6.0 + *depth as f32 * 14.0;
-            p.with_clip_rect(rr).text(
-                egui::pos2(x, rr.center().y),
-                Align2::LEFT_CENTER,
-                format!("{} {text} · {}", if folded { "▸" } else { "▾" }, fmt_num(*n as f64, 0)),
-                body.clone(),
-                pri,
-            );
+            let indent = 6.0 + *depth as f32 * 14.0;
+            let say = format!("{text} · {}", fmt_num(*n as f64, 0));
+            let mut r = rr;
+            let cut = if lay.turned {
+                let at = egui::pos2(rr.right() - indent, rr.center().y);
+                let mark = if folded { "◂" } else { "▾" };
+                let mark = p.text(at, Align2::RIGHT_CENTER, mark, body.clone(), pri);
+                r.max.x = mark.left() - 4.0;
+                paint_shown(ui, r, &say, body.clone(), pri, egui::Align::Max)
+            } else {
+                r.min.x += indent;
+                let line = format!("{} {say}", if folded { "▸" } else { "▾" });
+                paint_shown(ui, r, &line, body.clone(), pri, egui::Align::Min)
+            };
+            return cut.then_some(say);
         }
         Line::Sub { depth, tot, n, common, agg, part } => {
             for (k, &j) in cols.iter().enumerate() {
                 let c = &tb.cols[j];
-                let r =
-                    Rect::from_x_y_ranges(rr.left() + xs[k]..=rr.left() + xs[k + 1], rr.y_range());
+                let r = lay.cell(k, rr.y_range());
                 let part = part.get(j).and_then(Option::as_ref);
                 let (s, right, indent) = match tot.get(j).copied().flatten() {
                     Some(v) => {
@@ -1199,24 +1276,22 @@ fn group_line(
                 if s.is_empty() {
                     continue;
                 }
-                cols::paint_cell(ui, r, indent, &s, body.clone(), sec, right);
+                let cut = lay.paint_cell(ui, r, indent, &s, body.clone(), sec, right);
+                let mut tips: Vec<String> = cut.then_some(s).into_iter().collect();
                 if let Some(p) = part {
-                    ui.interact(r, ui.id().with(("sch.sub_partial", rr.min.y as i32, j)), Sense::hover()).on_hover_text(p.tip());
-                    continue;
-                }
-                if let Some(a) = agg.get(j).copied().flatten().filter(|a| a.count > 0) {
+                    tips.push(p.tip());
+                } else if let Some(a) = agg.get(j).copied().flatten().filter(|a| a.count > 0) {
                     let at = |x: f64| fmt(&Val::N(x), c.kind, u);
-                    let tip = crate::tr(
+                    tips.push(crate::tr(
                         "sch.agg_tip",
                         &[
                             ("n", &fmt_num(a.count as f64, 0)),
                             ("min", &at(a.min)),
                             ("max", &at(a.max)),
                         ],
-                    );
-                    ui.interact(r, ui.id().with(("sch.agg", rr.min.y as i32, j)), Sense::hover())
-                        .on_hover_text(tip);
+                    ));
                 }
+                cols::cell_tip(ui, r, ui.id().with(("sch.agg", rr.min.y as i32, j)), tips);
             }
             p.line_segment(
                 [rr.left_bottom(), rr.right_bottom()],
@@ -1225,6 +1300,7 @@ fn group_line(
         }
         Line::Row(_) => {}
     }
+    None
 }
 
 fn on_row(sel: &HashSet<Sel>, local: &HashSet<(i64, u32)>, r: &Row) -> bool {

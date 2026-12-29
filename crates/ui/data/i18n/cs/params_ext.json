@@ -26,5 +26,6 @@
  "cls.ifc_class": "Třída IFC",
  "cls.from_family": "Podle rodiny",
  "cls.pick": "Vybrat prvky bez kódu",
- "cls.all_coded": "Každý prvek má kód"
+ "cls.all_coded": "Každý prvek má kód",
+ "cls.own_codes": "Prvky, které si ponechají vlastní, odlišný kód: {n}"
 }

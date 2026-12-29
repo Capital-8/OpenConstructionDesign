@@ -22,5 +22,6 @@
  "report.model.fail": "Modellkopien kunne ikke lages, og ingenting ble lagret: {err}",
  "report.crash.notice": "Forrige økt endte med en krasj.",
  "report.ended.notice": "Forrige økt ble uventet avsluttet.",
- "report.crash.action": "Meld fra om et problem"
+ "report.crash.action": "Meld fra om et problem",
+ "report.no_log": "Det finnes ingen logg ennå."
 }

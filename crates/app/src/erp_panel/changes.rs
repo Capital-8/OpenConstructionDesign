@@ -69,10 +69,22 @@ fn number(field: &str, v: Option<f64>) -> String {
     }
 }
 
+/// "name: old → new", its arrow towards the new value: a line with right-to-left words runs
+/// from the right, one with a Latin name only stays left to right in every language.
+pub fn from_to(c: &Catalog, name: &str, old: &str, new: &str) -> String {
+    let words = [name, old, new];
+    if !(c.lang.is_rtl() && words.iter().any(|w| ddc_ui::rtl::contains_rtl(w))) {
+        return c.tf_iso("erp_tab.from_to", &[("name", name), ("old", old), ("new", new)]);
+    }
+    let [name, old, new] = words.map(ddc_ui::rtl::isolate);
+    let turned = c.t("erp_tab.from_to").replace('→', "←");
+    turned.replace("{name}", &name).replace("{old}", &old).replace("{new}", &new)
+}
+
 /// "Area: 12.50 m² → 14.00 m²"
 pub fn quantity_line(c: &Catalog, field: &str, old: Option<f64>, new: Option<f64>) -> String {
     let (name, old, new) = (c.t(&format!("erp_tab.q.{field}")), number(field, old), number(field, new));
-    c.tf_iso("erp_tab.from_to", &[("name", &name), ("old", &old), ("new", &new)])
+    from_to(c, &name, &old, &new)
 }
 
 pub fn fact_line(c: &Catalog, f: &Fact) -> String {
@@ -80,10 +92,37 @@ pub fn fact_line(c: &Catalog, f: &Fact) -> String {
         Fact::Quantity(field, old, new) => quantity_line(c, field, *old, *new),
         Fact::Text(key, old, new) => {
             let dash = |s: &String| if s.is_empty() { "–".to_string() } else { s.clone() };
-            c.tf_iso("erp_tab.from_to", &[("name", &c.t(key)), ("old", &dash(old)), ("new", &dash(new))])
+            from_to(c, &c.t(key), &dash(old), &dash(new))
         }
         Fact::Shape => c.t("erp_tab.q.shape"),
         Fact::Other => c.t("erp_tab.q.other"),
+    }
+}
+
+#[cfg(test)]
+mod arrow_tests {
+    use super::*;
+    use ddc_ui::i18n::Lang;
+
+    #[test]
+    fn the_arrow_points_to_the_new_value_in_both_directions() {
+        for lang in [Lang::Ar, Lang::He, Lang::Fa, Lang::Ur] {
+            let c = Catalog::new(lang);
+            let own = from_to(&c, &c.t("erp_revs.time.finish"), "2027-06-10", "2027-06-12");
+            assert!(own.contains('←') && !own.contains('→'), "{own}");
+            let latin = from_to(&c, "Masonry blocks", "168.00", "186.40 m2");
+            assert_eq!(latin, "Masonry blocks: 168.00 → 186.40 m2");
+            let total = c.t("erp_revs.cost.total");
+            assert!(total.contains('←') && !total.contains('→'), "{total}");
+        }
+        let ar = Catalog::new(Lang::Ar);
+        for key in ["erp_revs.cost.unpriced", "erp_pick.all", "erp_pick.some"] {
+            let t = ar.tf(key, &[("n", "5"), ("m", "7"), ("k", "2")]);
+            let shown = ddc_ui::rtl::display_for(&t, true).into_owned();
+            assert!(shown.contains("5 :ERP") && !shown.contains('\u{200F}'), "{key}: {shown:?}");
+        }
+        let en = from_to(&Catalog::new(Lang::En), "Finish", "1", "2");
+        assert_eq!(en, "Finish: 1 → 2");
     }
 }
 

@@ -7,6 +7,8 @@
  "tagt.usual": "Szokásos címkeszöveg",
  "tagt.default": "A kategória új címkéi ezt a típust kapják",
  "tagt.used": "Ilyen típusú címkék: {n}. A változás mindegyiken látszik.",
+ "tagt.delete_ask": "Törli ezt: „{name}”? Ilyen típusú címkék: {n}. Ismét a beépített szöveget mutatják.",
+ "tagt.builtin_hint": "A beépített szöveg nem módosítható. Saját szöveghez hozzon létre új típust.",
  "tagt.line": "{n}. sor",
  "tagt.add_part": "Paraméter hozzáadása",
  "tagt.prefix": "Előtag",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Előbb mentse a típust",
  "tagt.empty": "Adjon hozzá legalább egy paramétert",
  "tagt.given": "Módosított címkék: {n}",
- "tagt.failed": "Címketípusok: {e}"
+ "tagt.failed": "Címketípusok: {e}",
+ "cmd.ann.tag_types": "Címketípusok…",
+ "cmd.ann.tag_types.desc": "Megadja, mely paramétereket mutatja a címke és hány sorban."
 }

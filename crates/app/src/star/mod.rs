@@ -202,6 +202,7 @@ enum Act {
     Open,
     Later,
     Never,
+    Tell,
 }
 
 /// Once per frame from `quick::frame`.
@@ -245,6 +246,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     match card(app, ctx, id, area) {
         Act::None => {}
         Act::Later => app.quick.star.up = false,
+        Act::Tell => {
+            app.quick.star.up = false;
+            app.run(crate::shell::feedback_win::COMMAND);
+        }
         act => {
             app.quick.star.up = false;
             app.prefs.star.never = true;
@@ -288,6 +293,7 @@ fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect
     let title = c.t(if again { "star.title_again" } else { "star.title" });
     let body = c.t("star.body");
     let (open, later, never) = (c.t("star.open"), c.t("star.later"), c.t("star.never"));
+    let tell = c.t("star.tell");
     let rtl = c.lang.is_rtl();
     let (pivot, at) = corner(area, rtl);
     let mut act = Act::None;
@@ -319,6 +325,10 @@ fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect
                 });
                 if Button::quiet(&never).small().show(ui, &th).clicked() {
                     act = Act::Never;
+                }
+                let tell = egui::RichText::new(tell).font(th.font(ddc_ui::theme::Role::Caption));
+                if crate::ui_kit::link(ui, tell).clicked() {
+                    act = Act::Tell;
                 }
             });
         });

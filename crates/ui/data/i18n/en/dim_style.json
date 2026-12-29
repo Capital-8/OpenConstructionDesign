@@ -5,10 +5,12 @@
  "dim_style.name": "Name",
  "dim_style.selected": "Selected",
  "dim_style.users": "Used by",
+ "dim_style.used": "Dimensions: {n}, views: {m}",
  "dim_style.mixed": "Different styles",
  "dim_style.unset": "By the drawing standard",
  "dim_style.new": "New style",
  "dim_style.delete": "Delete style",
+ "dim_style.delete_ask": "Delete “{name}”? Dimensions with this style: {n}. Views with outer dimensions in this style: {m}. They follow the drawing standard again.",
  "dim_style.now": "New dimensions",
  "dim_style.now_tip": "The style new dimensions take. Styles are made in the properties of a selected dimension.",
  "dim_style.chains": "Outer dimensions",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Text {h} mm",
  "dim_style.hint": "A change here changes everything in the project that has this style.",
  "dim_style.hint_unset": "Without a style a dimension follows the drawing standard. Shift+click selects more dimensions.",
- "dim_style.hint_unset_text": "Choose a style, or type a height: it becomes a style of the selected texts."
+ "dim_style.hint_unset_text": "Choose a style, or type a height: it becomes a style of the selected texts.",
+ "dim_style.templates": "View templates with this style: {n}"
 }

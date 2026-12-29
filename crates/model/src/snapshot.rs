@@ -17,6 +17,7 @@ impl Model {
         std::fs::metadata(work)?;
         let db = Connection::open_with_flags(work, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         db.busy_timeout(Duration::from_secs(5))?;
+        crate::distrust_schema(&db)?;
         db.execute_batch("BEGIN; SELECT count(*) FROM sqlite_master;")?;
         match schema::stored_version(&db)? {
             Some(v) if v == schema::VERSION => {}
@@ -34,6 +35,7 @@ impl Model {
             tracker: Default::default(),
             struct_cache: Default::default(),
             memo: Default::default(),
+            judged: Default::default(),
             reads: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
@@ -45,8 +47,10 @@ impl Model {
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),
+            let_go: 0,
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
+            curtains_old: Default::default(),
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         })

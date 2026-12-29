@@ -16,5 +16,7 @@
  "requant.newer": "یہ منصوبہ نئے ورژن سے شمار ہوا ہے۔ مقداریں جوں کی توں دکھائی جاتی ہیں۔",
  "requant.continue": "جاری رکھیں",
  "requant.recalc": "Recalculate",
- "requant.moved": "Elements moved: {n}"
+ "requant.moved": "Elements moved: {n}",
+ "requant.old.curtain": "پردہ دیواریں پہلے ہی نئے اعداد دکھا رہی ہیں؛ کیا بدلا، یہ دیکھنے کے لیے “Recalculate” دبائیں۔",
+ "requant.totals": "پہلے اور بعد کے مجموعے"
 }

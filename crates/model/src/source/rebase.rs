@@ -8,7 +8,7 @@ use std::collections::{BTreeMap, HashSet};
 
 use ddc_geom::csg::Body;
 use ddc_geom::V3;
-use rusqlite::params;
+use rusqlite::{params, OptionalExtension};
 use serde_json::{json, Value as J};
 
 use super::{current_fields, fields_text, ident, load_base, props_of, ChangeKind, Shapes, GONE};
@@ -88,7 +88,13 @@ pub struct SourceRebase {
     /// Elements already in the file whose pending links were tried again: guid and what is still
     /// pending (empty clears it).
     pub relinked: Vec<(String, Vec<String>)>,
+    /// All openings of the file that stand for a cut of ours: GlobalId of the element, part key
+    /// ([`CUT_PART`] and what cuts) and GlobalId of the opening. `None`: as before.
+    pub cuts: Option<Vec<(String, String, String)>>,
 }
+
+/// Start of the `ext_part` keys of openings that stand for a cut by a joined element.
+pub const CUT_PART: &str = "cut|";
 
 /// Every field a base of this row holds, as an import would record it.
 fn row_fields(
@@ -186,13 +192,29 @@ impl Model {
             }
             match c.change {
                 ChangeKind::Edited => {
-                    let fields: Vec<_> = c
+                    let mut fields: Vec<_> = c
                         .fields
                         .into_iter()
                         .filter(|f| !f.field.starts_with('~'))
                         .filter(|f| !held_back(unwritten, &c.kind, c.id, &f.field))
                         .map(|f| (f.field, f.mine))
                         .collect();
+                    // the next reading compares the type the file names with this note
+                    if c.kind == "opening" && fields.iter().any(|f| f.0 == "etype") {
+                        let q = "SELECT o.kind||':'||trim(t.name) FROM opening o JOIN elem_type t ON t.id=o.etype WHERE o.id=?1";
+                        let said: Option<String> = self.db.query_row(q, [c.id], |r| r.get(0)).optional()?;
+                        fields.extend(said.map(|s| ("~etype".to_string(), J::String(s))));
+                    }
+                    // the file now holds the joined body: `cuts_behind` compares against it
+                    if c.kind == "mass" && fields.iter().any(|f| !f.0.starts_with("p:")) && !held_back(unwritten, &c.kind, c.id, "form") {
+                        let had = load_base(&self.db, &mut Shapes::new(), source, &c.guid)?
+                            .is_some_and(|b| b.vals.contains_key(CUTS));
+                        if had || crate::mass::has_cutters(&self.db, c.id)? {
+                            if let Ok(b) = self.joined_body("mass", c.id) {
+                                fields.push((CUTS.to_string(), json!(measures(&b, self.level_of_mass(c.id)?))));
+                            }
+                        }
+                    }
                     r.moved.push((c.guid, fields));
                 }
                 ChangeKind::DeletedLocally => {
@@ -212,6 +234,10 @@ impl Model {
             let Some(mut vals) = row_fields(&self.db, table, *id)? else {
                 continue;
             };
+            // no property of a void form is in the file: the base must not claim one
+            if table == "mass" && crate::mass::is_void(&self.db, table, *id)? {
+                vals.retain(|k, _| !k.starts_with("p:"));
+            }
             // without a joined body the write took the whole form
             if table == "mass" && crate::mass::has_cutters(&self.db, *id)? {
                 if let Ok(b) = self.joined_body("mass", *id) {
@@ -401,6 +427,18 @@ impl Model {
                 "UPDATE src_base SET vals=?2 WHERE id=?1",
                 params![base.row, fields_text(&base.vals)],
             )?;
+        }
+        if let Some(cuts) = &r.cuts {
+            tx.execute(
+                "DELETE FROM ext_part WHERE source=?1 AND substr(part, 1, ?2)=?3",
+                params![source, CUT_PART.len() as i64, CUT_PART],
+            )?;
+            for (parent, part, guid) in cuts {
+                tx.execute(
+                    "INSERT OR REPLACE INTO ext_part(source,parent,part,guid) VALUES (?1,?2,?3,?4)",
+                    params![source, parent, part, guid],
+                )?;
+            }
         }
         tx.commit()?;
         Ok(())

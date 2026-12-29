@@ -26,5 +26,6 @@
  "cls.ifc_class": "מחלקת IFC",
  "cls.from_family": "כמו במשפחה",
  "cls.pick": "בחירת רכיבים ללא קוד",
- "cls.all_coded": "לכל רכיב יש קוד"
+ "cls.all_coded": "לכל רכיב יש קוד",
+ "cls.own_codes": "רכיבים ששומרים על קוד משלהם, שונה: {n}"
 }

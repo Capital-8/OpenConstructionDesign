@@ -8,7 +8,7 @@ use crate::editor::{Editor, OpFn, Sel};
 use crate::geom_props::{self, Row, Set, Unit};
 use crate::tr;
 use crate::ui_kit;
-use crate::units::edit_length;
+use crate::units::unit_label;
 use ddc_model::{Error, Model};
 use std::sync::Arc;
 
@@ -221,27 +221,6 @@ fn differs(cur: Option<f64>, v: f64) -> bool {
     cur.map_or(true, |c| (c - v).abs() >= SAME)
 }
 
-/// Number field of a row: the kit field with its unit outside the frame, the value on the
-/// right, «different values» as the hint of an empty field.
-fn num_field(
-    ui: &mut egui::Ui,
-    label: &str,
-    buf: &mut String,
-    unit: &str,
-    hint: &str,
-) -> egui::Response {
-    let th = ddc_ui::theme::of(ui.ctx());
-    let lid = ui.id().with(("lbl", label));
-    ddc_ui::widgets::TextField::new(buf)
-        .labelled_by(lid, label)
-        .unit(unit)
-        .hint(hint)
-        .right_aligned()
-        .width(ui_kit::WIDGET_W)
-        .show(ui, &th)
-        .response
-}
-
 /// One row; the new value when the user commits one that differs from what is shown.
 fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
     let label = tr(r.key, &[]);
@@ -255,52 +234,21 @@ fn edit_row(ui: &mut egui::Ui, ed: &Editor, r: &MRow, sig: u64) -> Option<f64> {
         Cell::Varies => None,
     };
     let u = ed.tool.units;
-    let id = egui::Id::new(("elem.multi", r.key, sig, ed.revision));
-    let stored = ui.data(|d| d.get_temp::<String>(id));
+    let id = egui::Id::new(("elem.multi", r.key, sig));
     match r.unit {
-        Unit::Len => {
-            let mut buf =
-                stored.unwrap_or_else(|| cur.map(|v| edit_length(v, u)).unwrap_or_default());
+        Unit::Len | Unit::Deg | Unit::Pct | Unit::Count => {
+            let (kind, unit) = match r.unit {
+                Unit::Len => (ui_kit::NumKind::Len(u), unit_label(u)),
+                Unit::Deg => (ui_kit::NumKind::DEG, "\u{b0}"),
+                Unit::Pct => (ui_kit::NumKind::PCT, "%"),
+                _ => (ui_kit::NumKind::COUNT, ""),
+            };
+            let deg = r.unit == Unit::Deg;
+            let shown = cur.map(|v| if deg { v.to_degrees() } else { v });
+            let hint = if cur.is_none() { varies.as_str() } else { "" };
             let tip = tr("elem.multi.tip", &[]);
-            let out = ui_kit::kv_length_hint(ui, &label, &mut buf, u, &tip, &varies);
-            ui.data_mut(|d| d.insert_temp(id, buf));
-            out.filter(|v| differs(cur, *v))
-        }
-        Unit::Deg => {
-            let mut buf = stored.unwrap_or_else(|| {
-                cur.map(|v| format!("{:.1}", v.to_degrees()))
-                    .unwrap_or_default()
-            });
-            let mut out = None;
-            ui_kit::kv_widget(ui, &label, |ui| {
-                let e = num_field(ui, &label, &mut buf, "\u{b0}", &varies);
-                if ui_kit::track_field(ui, &e, &mut buf) == ui_kit::FieldEnd::Apply {
-                    out = crate::units::parse_field_number(buf.trim(), crate::units::ui_decimal_mark())
-                        .ok()
-                        .map(f64::to_radians);
-                }
-            });
-            ui.data_mut(|d| d.insert_temp(id, buf));
-            out.filter(|v| differs(cur, *v))
-        }
-        Unit::Pct | Unit::Count => {
-            let count = matches!(r.unit, Unit::Count);
-            let mut buf = stored.unwrap_or_else(|| {
-                cur.map(|v| if count { format!("{v:.0}") } else { format!("{v:.2}") })
-                    .unwrap_or_default()
-            });
-            let mut out = None;
-            ui_kit::kv_widget(ui, &label, |ui| {
-                let e = num_field(ui, &label, &mut buf, if count { "" } else { "%" }, &varies);
-                if ui_kit::track_field(ui, &e, &mut buf) == ui_kit::FieldEnd::Apply {
-                    out = crate::units::parse_field_number(buf.trim(), crate::units::ui_decimal_mark())
-                        .ok()
-                        .map(|v| if count { v.round() } else { v })
-                        .map(|v| v.clamp(r.lo, r.hi));
-                }
-            });
-            ui.data_mut(|d| d.insert_temp(id, buf));
-            out.filter(|v| differs(cur, *v))
+            let out = ui_kit::kv_opt(ui, id, &label, shown, kind, r.lo, r.hi, unit, &tip, hint);
+            out.map(|v| if deg { v.to_radians() } else { v }).filter(|v| differs(cur, *v))
         }
         Unit::Flag => {
             let v = ui_kit::kv_check(ui, &label, cur.map(|c| c >= 0.5)).map(|on| f64::from(u8::from(on)));

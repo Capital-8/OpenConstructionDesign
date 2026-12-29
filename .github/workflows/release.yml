@@ -190,6 +190,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           name="OpenConstructionDesign-$TAG"
           mkdir -p "pkg/$name"
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md packaging/AGENTS.md "pkg/$name/"
@@ -254,6 +255,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           out=target/${{ matrix.target }}/release
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
@@ -261,7 +263,7 @@ jobs:
           codesign --force --sign - --timestamp=none "pkg/$name/ddc-app" "pkg/$name/ddc"
           codesign --verify --strict --verbose=2 "pkg/$name/ddc-app" "pkg/$name/ddc"
           {
-            echo "macOS build is beta: built by CI, not tested on a Mac."
+            echo "macOS build is beta: CI checked the signature and started the command line tool; no window was opened."
             echo "The binaries are ad-hoc signed, not notarized. If macOS blocks them: System Settings >"
             echo "Privacy & Security > Open Anyway, or run in this folder:"
             echo "  xattr -dr com.apple.quarantine ."
@@ -337,6 +339,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md packaging/AGENTS.md target/release/ddc-app target/release/ddc "pkg/$name/"
@@ -440,6 +443,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           # the sources first: no AppImage is offered without them; the other architecture may have been faster
           gh release upload "$TAG" "$SRC" -R "$GITHUB_REPOSITORY" ||
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -qxF "$SRC"
@@ -464,11 +468,12 @@ jobs:
       tag: ${{ inputs.tag || github.ref_name }}
     secrets: inherit
 
-  # last: the record of what the scanned draft holds. Without it the tag publishes nothing.
+  # last: SHA256SUMS.txt, and for a prebuild the record of what the scanned draft holds. Without them
+  # the tag publishes nothing.
   manifest:
     name: record the prebuilt files
     needs: [create, build, build-macos, build-linux-arm64, av-scan]
-    if: ${{ !cancelled() && inputs.sha && needs.av-scan.result == 'success' }}
+    if: ${{ !cancelled() && needs.av-scan.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -478,10 +483,15 @@ jobs:
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ inputs.tag }}
-          SHA: ${{ inputs.sha }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+          SHA: ${{ inputs.sha || github.sha }}
+          PREBUILT: ${{ inputs.sha }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           gh release download "$TAG" -D "$RUNNER_TEMP/draft"
+          # a release that is public already gets its sums only with every file: until then jobs may run again
+          [ -n "$PREBUILT" ] || python3 tools/release_ready.py complete "$RUNNER_TEMP/draft"
           python3 tools/release_ready.py manifest "$TAG" "$SHA" "$RUNNER_TEMP/draft"
           cat "$RUNNER_TEMP/draft/BUILD.json"
-          gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json" --clobber
+          gh release upload "$TAG" "$RUNNER_TEMP/draft/SHA256SUMS.txt" --clobber
+          [ -z "$PREBUILT" ] || gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json" --clobber

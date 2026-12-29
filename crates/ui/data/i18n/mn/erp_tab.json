@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERP-д гараар тохируулсан; ажлын өдөр: {days}",
  "erp_revs.buy.names": "Тендерийн багц",
  "erp_revs.buy.issued_one": "{name}: аль хэдийн гаргасан",
- "erp_revs.buy.new": "Шинэ тендерийн багц: {n}"
+ "erp_revs.buy.new": "Шинэ тендерийн багц: {n}",
+ "erp_el.pick_one": "Ажил ба үнийг харахын тулд нэг элемент сонгоно уу"
 }

@@ -440,7 +440,7 @@ fn seg_geo(a: V3, s: &Seg) -> Result<Geo, String> {
             if !pts.iter().all(|p| fin(*p)) {
                 return Err("non-finite point".into());
             }
-            let cu = Curve::interpolate(&pts, 3).map_err(|e| format!("spline: {e:?}"))?;
+            let cu = Curve::interpolate(&pts, 3).map_err(|e| format!("spline: {e}"))?;
             let (u0, u1) = cu.domain();
             Ok(Geo::Nurbs {
                 cu,

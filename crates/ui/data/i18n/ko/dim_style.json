@@ -5,10 +5,12 @@
  "dim_style.name": "이름",
  "dim_style.selected": "선택됨",
  "dim_style.users": "사용 중",
+ "dim_style.used": "치수: {n}, 뷰: {m}",
  "dim_style.mixed": "서로 다른 스타일",
  "dim_style.unset": "도면 표준에 따름",
  "dim_style.new": "새 스타일",
  "dim_style.delete": "스타일 삭제",
+ "dim_style.delete_ask": "“{name}”을(를) 삭제할까요? 이 스타일의 치수: {n}. 바깥 치수가 이 스타일인 뷰: {m}. 다시 도면 표준을 따릅니다.",
  "dim_style.now": "새 치수",
  "dim_style.now_tip": "새 치수에 적용되는 스타일입니다. 스타일은 선택한 치수의 속성에서 만듭니다.",
  "dim_style.chains": "바깥 치수",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "문자 {h} mm",
  "dim_style.hint": "여기서 바꾸면 프로젝트에서 이 스타일을 쓰는 모든 것이 바뀝니다.",
  "dim_style.hint_unset": "스타일이 없는 치수는 도면 표준을 따릅니다. Shift+클릭으로 치수를 더 선택합니다.",
- "dim_style.hint_unset_text": "스타일을 고르거나 높이를 입력하세요. 선택한 문자의 스타일이 됩니다."
+ "dim_style.hint_unset_text": "스타일을 고르거나 높이를 입력하세요. 선택한 문자의 스타일이 됩니다.",
+ "dim_style.templates": "이 스타일을 쓰는 뷰 템플릿: {n}"
 }

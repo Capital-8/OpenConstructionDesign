@@ -1,0 +1,5 @@
+size 1280x900
+ai-demo empty
+ai-state settings-advanced
+frames 10
+shot ai_advanced.png

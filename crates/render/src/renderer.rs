@@ -89,7 +89,7 @@ pub struct FrameUniforms {
     /// View-projection of the frame before (no jitter), for the reflections of a moving frame
     /// (`POST_LIVE`). Set by `Renderer::prepare`.
     pub prev_vp: [[f32; 4]; 4],
-    /// x: noise seed of a moving frame's reflections. Set by `Renderer::prepare`.
+    /// x: noise seed of a moving frame's reflections, w: size of the model, m. Set by `Renderer::prepare`.
     pub live: [f32; 4],
     /// x: crease edges of unselected chunks, y: silhouette in the composite, w: surface detail
     /// of the realistic style. Set by `Renderer::prepare` from `FrameFx`.
@@ -234,6 +234,14 @@ fn wind_time() -> f32 {
 }
 
 impl FrameUniforms {
+    /// Hash of all fields: two frames asked for with one stamp are the same picture.
+    pub fn stamp(&self) -> u64 {
+        use std::hash::Hasher;
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        h.write(bytemuck::bytes_of(self));
+        h.finish()
+    }
+
     pub fn new(cam: &OrbitCamera, aspect: f32, selected: Option<u32>) -> Self {
         let l = Vec3::new(0.62, 0.3, -0.85).normalize();
         let vp = cam.view_proj(aspect);
@@ -2034,6 +2042,12 @@ impl Renderer {
         self.sel.set(ranges);
     }
 
+    /// Elements of the selection or hover the last frame could not draw: not uploaded yet, over
+    /// the memory budget, or a box far away. The application outlines them instead.
+    pub fn unlit(&self) -> std::sync::Arc<[(u32, u32)]> {
+        self.chunks.unlit.clone()
+    }
+
     /// Budgets of the next frames; applies at once, without touching geometry.
     /// Point cloud points of the next frames (`None`: none); see `points::PointFrame`.
     pub fn set_points(&mut self, f: Option<crate::points::PointFrame>) {
@@ -2810,6 +2824,7 @@ impl Renderer {
         let effects = u.params[1] > 0.5;
         u.params[2] = if effects { fx.ao.code() } else { 0.0 };
         u.params[3] = f32::from(u8::from(effects && fx.shadow_px > 0 && fx.shadows));
+        u.live[3] = self.bounds.map_or(0.0, |b| (b.max - b.min).length());
         // haze is a perspective cue: none in an orthographic view
         if u.style[3] > 0.0 {
             u.sky[1][3] = 0.0;

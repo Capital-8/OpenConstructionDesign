@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Ez nem rétegfájl",
  "dwg_layers.err.version": "Ez a program nem olvassa a rétegfájl {version} verzióját",
  "dwg_layers.err.part": "{row}. sor: nincs {part} nevű rajzrész",
- "dwg_layers.err.value": "{part}: a név, a szín vagy a vastagság nem olvasható"
+ "dwg_layers.err.value": "{part}: a név, a szín vagy a vastagság nem olvasható",
+ "cmd.view.dwg_layers": "DWG-rétegek…",
+ "cmd.view.dwg_layers.desc": "Megadja a réteg nevét és a vonalvastagságot a DWG-rajz minden részéhez."
 }

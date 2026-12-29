@@ -8,7 +8,7 @@
  "match_type.kind.slab": "फ़र्श",
  "match_type.kind.column": "कॉलम",
  "match_type.kind.beam": "बीम",
- "match_type.refuse.category": "दूसरी श्रेणी: यह टाइप केवल {cat} ले सकता है",
+ "match_type.refuse.category": "दूसरी श्रेणी: यह टाइप केवल “{cat}” श्रेणी के लिए है",
  "match_type.refuse.curtain": "कर्टन वॉल: उसका टाइप यहाँ नहीं मिलता",
  "match_type.refuse.pinned": "पिन किया गया: टाइप बदलने के लिए अनपिन करें",
  "match_type.pick_bad": "स्रोत के रूप में दीवार, फ़र्श, कॉलम या बीम चुनें",

@@ -563,7 +563,7 @@ fn csv_preview(
             widgets::scroll_hint::scroll_fade(ui, th, &out);
         }
         ui.horizontal(|ui| {
-            if Button::primary(&cat.t("fe.csv.apply")).show(ui, th).clicked() {
+            if Button::primary(&cat.t("fe.csv.apply")).at_once().show(ui, th).clicked() {
                 act = Some(true);
             }
             if btn(ui, th, &cat.t("fe.csv.cancel")).clicked() {
@@ -1232,7 +1232,7 @@ fn solids(
         let l = (ui.label(RichText::new(lb.clone()).color(muted)).id, lb.as_str());
         model_field(ui, th, ("g11.fe.sb", s.f.s_kind), &mut s.f.s_b, kb, project, nf, l);
     });
-    egui::CollapsingHeader::new(cat.t("profile_sketch.title"))
+    ddc_ui::widgets::Collapsing::new(cat.t("profile_sketch.title"))
         .id_salt("ri7.psk")
         .show(ui, |ui| super::profile_sketch::show(ui, th, cat, s, project));
     hint(ui, th, cat, "fe.solid.profile_help");

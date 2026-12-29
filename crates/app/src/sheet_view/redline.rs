@@ -5,6 +5,7 @@
 //! of the sheet are drawn over it in their own colour.
 
 use super::*;
+use crate::units::Units;
 use ddc_model::{Markup, MarkupKind, MarkupQuery, MarkupSpace};
 
 /// A markup being drawn on the sheet.
@@ -45,19 +46,19 @@ fn auto_count(k: MarkupKind) -> Option<usize> {
     }
 }
 
-/// The value a dimension check states, read from its words with the decimal mark of the UI.
-fn stated(text: &str, ru: bool) -> Option<f64> {
-    let t: String = text.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-')).collect();
-    crate::units::parse_field_number(t.trim_matches(|c| c == '.' || c == ','), crate::units::flag_mark(ru)).ok()
+/// The value a dimension check states, paper mm.
+fn stated(text: &str, u: Units, ru: bool) -> Option<f64> {
+    let m = crate::markup_tool::stated_len(text, u, crate::units::flag_mark(ru))?;
+    Some((m * 1e9).round() / 1e6)
 }
 
 /// The shape of a finished draft on sheet `sheet`, checked; the reason when it cannot be one.
-pub(super) fn shape(ru: bool, sheet: i64, d: &Draft, author: &str) -> Result<Markup, String> {
+pub(super) fn shape(ru: bool, sheet: i64, d: &Draft, author: &str, u: Units) -> Result<Markup, String> {
     let mut m = Markup::new(d.kind, MarkupSpace::Sheet(sheet), d.pts.iter().map(|p| [p[0], p[1], 0.0]).collect());
     m.text = d.text.clone();
     m.author = author.to_string();
     if d.kind == MarkupKind::DimCheck {
-        m.stated = stated(&d.text, ru);
+        m.stated = stated(&d.text, u, ru);
     }
     m.checked().map_err(|_| {
         if matches!(d.kind, MarkupKind::Text | MarkupKind::Stamp) && d.text.trim().is_empty() {
@@ -71,7 +72,7 @@ pub(super) fn shape(ru: bool, sheet: i64, d: &Draft, author: &str) -> Result<Mar
 /// Keeps the shape: on the picked issue, or on a new issue named after it.
 fn finish(ed: &mut Editor, ru: bool, sheet: i64, d: &Draft) -> Result<(), String> {
     let author = crate::issues_ui::author();
-    let m = shape(ru, sheet, d, &author)?;
+    let m = shape(ru, sheet, d, &author, ed.tool.units)?;
     match d.issue.filter(|id| ed.model.topic_exists(*id)) {
         Some(id) => {
             let mut all = ed.model.topic_get(id).map_err(|e| e.to_string())?.markups;
@@ -106,7 +107,7 @@ pub(super) fn canvas(
     ru: bool,
 ) {
     let Some(d) = st.redline.as_mut() else { return };
-    let keys = !ui.ctx().wants_keyboard_input();
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
     if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         st.redline = None;
         ed.status = None;
@@ -128,8 +129,8 @@ pub(super) fn canvas(
     if let Some(h) = resp.hover_pos().filter(|_| !done) {
         preview.pts.push(to_m(h));
     }
-    if let Ok(m) = shape(ru, sheet, &preview, "") {
-        paint(painter, to_s, &m, 1.0);
+    if let Ok(m) = shape(ru, sheet, &preview, "", ed.tool.units) {
+        paint(painter, to_s, &m, 1.0, ed.tool.units);
     }
     if done {
         let d = st.redline.take().unwrap_or_else(|| preview.clone());
@@ -149,13 +150,13 @@ pub(super) fn draw_open(ed: &Editor, sheet: i64, to_s: &dyn Fn([f64; 2]) -> Pos2
     let q = MarkupQuery { space: Some(MarkupSpace::Sheet(sheet)), ..Default::default() };
     for r in ed.model.markup_find(&q).unwrap_or_default() {
         if !matches!(r.status.as_str(), "resolved" | "closed") {
-            paint(painter, to_s, &r.markup, 1.0);
+            paint(painter, to_s, &r.markup, 1.0, ed.tool.units);
         }
     }
 }
 
 /// Paints one markup; `px_per_mm` comes from the transform.
-pub(crate) fn paint(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m: &Markup, width: f32) {
+pub(crate) fn paint(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m: &Markup, width: f32, u: Units) {
     let col = Color32::from_rgb(m.rgb[0], m.rgb[1], m.rgb[2]);
     let px = (to_s([m.size, 0.0]).x - to_s([0.0, 0.0]).x).abs().max(1.0);
     for s in m.strokes() {
@@ -165,7 +166,7 @@ pub(crate) fn paint(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m:
         }
         painter.add(egui::Shape::line(pts, Stroke::new(width.max(px * 0.05), col)));
     }
-    let label = m.label(|v| format!("{v:.1}"));
+    let label = crate::markup_tool::label(m, u);
     if label.is_empty() {
         return;
     }
@@ -248,13 +249,13 @@ mod tests {
 
     #[test]
     fn a_drawn_shape_is_checked_and_says_why_not() {
-        let ok = shape(false, 4, &draft(MarkupKind::Arrow, &[[0.0, 0.0], [10.0, 0.0]], ""), "Ann").unwrap();
+        let ok = shape(false, 4, &draft(MarkupKind::Arrow, &[[0.0, 0.0], [10.0, 0.0]], ""), "Ann", Units::Metric).unwrap();
         assert_eq!((ok.space, ok.author.as_str()), (MarkupSpace::Sheet(4), "Ann"));
-        let few = shape(false, 4, &draft(MarkupKind::Arrow, &[[0.0, 0.0]], ""), "").unwrap_err();
+        let few = shape(false, 4, &draft(MarkupKind::Arrow, &[[0.0, 0.0]], ""), "", Units::Metric).unwrap_err();
         assert_eq!(few, msg(false, "sheets.redline.few", &[]));
-        let bare = shape(false, 4, &draft(MarkupKind::Stamp, &[[1.0, 1.0]], " "), "").unwrap_err();
+        let bare = shape(false, 4, &draft(MarkupKind::Stamp, &[[1.0, 1.0]], " "), "", Units::Metric).unwrap_err();
         assert_eq!(bare, msg(false, "sheets.redline.need_text", &[]));
-        let d = shape(false, 4, &draft(MarkupKind::DimCheck, &[[0.0, 0.0], [30.0, 40.0]], "should be 49.5"), "").unwrap();
+        let d = shape(false, 4, &draft(MarkupKind::DimCheck, &[[0.0, 0.0], [30.0, 40.0]], "should be 49.5"), "", Units::Metric).unwrap();
         assert_eq!((d.measured(), d.stated), (Some(50.0), Some(49.5)));
     }
 

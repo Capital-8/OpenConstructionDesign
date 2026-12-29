@@ -13,5 +13,7 @@
  "sheet_num.gap": "{from} と {to} の間の欠番: {n}",
  "sheet_num.off": "{number} は書式 {pattern} に合いません",
  "sheet_num.err.pattern": "書式は任意の文字と、番号を表す連続した # 1 組です。例: {example}",
- "sheet_num.err.range": "最初の番号と間隔は {max} までの整数、間隔は 1 以上です"
+ "sheet_num.err.range": "最初の番号と間隔は {max} までの整数、間隔は 1 以上です",
+ "cmd.view.sheet_numbers": "シート番号…",
+ "cmd.view.sheet_numbers.desc": "1 つのパターンでシートに番号を付けます。先に新旧の番号を表示します。"
 }

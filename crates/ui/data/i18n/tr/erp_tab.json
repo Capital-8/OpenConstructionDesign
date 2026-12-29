@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERP'de elle ayarlandı; iş günü: {days}",
  "erp_revs.buy.names": "İhale paketleri",
  "erp_revs.buy.issued_one": "{name}: zaten yayımlandı",
- "erp_revs.buy.new": "Yeni ihale paketleri: {n}"
+ "erp_revs.buy.new": "Yeni ihale paketleri: {n}",
+ "erp_el.pick_one": "İşleri ve fiyatları görmek için tek bir öğe seçin"
 }

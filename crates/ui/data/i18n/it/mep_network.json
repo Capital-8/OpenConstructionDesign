@@ -12,7 +12,7 @@
  "tool.disconnect": "Scollega",
  "tool.route": "Percorso automatico",
  "hint.conduit.first": "Tubo guaina: primo punto del percorso · Esc per annullare",
- "hint.conduit.next": "Tubo guaina: punto successivo · Invio o clic su una rete per terminare · Esc per annullare",
+ "hint.conduit.next": "Tubo guaina: punto successivo · Invio o clic su una rete per terminare · Esc: rimuovi l'ultimo punto; senza punti: annulla",
  "hint.terminal.place": "Terminale d'aria: scegli la posizione · Spazio per ruotare · Esc per uscire",
  "hint.fixture.place": "Apparecchio idraulico: scegli la posizione · Spazio per ruotare · Esc per uscire",
  "hint.light.place": "Luce: scegli la posizione · Esc per uscire",

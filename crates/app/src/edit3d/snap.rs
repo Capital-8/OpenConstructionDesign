@@ -303,13 +303,15 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
     let mut near: Vec<(f32, usize)> = hits.iter().map(|h| (h.t, h.body)).collect();
     let indexed = q.index.is_some_and(|ix| ix.matches(scene));
     let cands: Vec<usize> = if indexed {
-        // via the index: bodies at the visible face and at the work-plane point
+        // via the index: bodies at the visible face, at the work-plane point and round the cursor
         let mut at: Vec<Vec3> = hits.first().map(|h| h.point).into_iter().collect();
         at.extend(inp.plane.and_then(|wp| wp.hit(&ray)));
         let mut v = vec![];
         for p in at {
             v.extend(bodies.near(scene, p, cam.m_per_px(p) * inp.radius, &q));
         }
+        // a corner the cursor is just off: the ray passes it and ends far behind
+        v.extend(cover.iter().filter(|c| !c.tris.is_empty()).map(|c| c.body));
         v.sort_unstable();
         v.dedup();
         v

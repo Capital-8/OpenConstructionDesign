@@ -468,6 +468,19 @@ fn left_grip(ctx: &egui::Context, layer: LayerId, window: egui::Rect, size: f32)
     }
 }
 
+/// Sends the bar of the next scroll area to the left, over its content. The style to set back
+/// inside that area and after it.
+pub(crate) fn bar_on_left(ui: &mut egui::Ui) -> egui::style::ScrollStyle {
+    let plain = ui.spacing().scroll;
+    if plain.floating {
+        let room = ui.available_width();
+        let sc = &mut ui.spacing_mut().scroll;
+        sc.floating_allocated_width = 0.0;
+        sc.bar_outer_margin = (room - plain.bar_width - plain.bar_outer_margin).max(0.0);
+    }
+    plain
+}
+
 /// A kit scroll area. Read right to left its bar stands on the left: egui draws it on the right
 /// only, so the bar's outer margin pushes it across and the content keeps a gutter there.
 fn scroll_from_side<R>(
@@ -476,16 +489,12 @@ fn scroll_from_side<R>(
     mirrored: bool,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> egui::scroll_area::ScrollAreaOutput<R> {
-    let plain = ui.spacing().scroll;
-    if !mirrored || !plain.floating {
+    if !mirrored || !ui.spacing().scroll.floating {
         return area.show(ui, add);
     }
     let key = ui.id().with("ddc.scroll.gutter");
     let bar = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
-    let mut turned = plain;
-    turned.floating_allocated_width = 0.0;
-    turned.bar_outer_margin = (ui.available_width() - plain.bar_width - plain.bar_outer_margin).max(0.0);
-    ui.spacing_mut().scroll = turned;
+    let plain = bar_on_left(ui);
     let left = if bar { plain.allocated_width().round() as i8 } else { 0 };
     let out = area.show(ui, |ui| {
         // areas inside this one keep their own bars
@@ -508,6 +517,16 @@ fn scroll_from_side<R>(
     out
 }
 
+/// The buttons of a footer, from its far end. In a mirrored window that row runs left to right,
+/// so it tells the controls in it which side the window reads from.
+fn far_row<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
+    let mut row = egui::UiBuilder::new().layout(super::from_far_end(ui));
+    if ui.layout().prefer_right_to_left() {
+        row = row.ui_stack_info(egui::UiStackInfo::default().with_tag(ddc_ui::widgets::MIRRORED));
+    }
+    ui.scope_builder(row, add)
+}
+
 /// A modal read right to left. It has no width of its own, so it takes the one its body had
 /// last frame (the sizing pass, the first time) and lays the rows out from that right edge.
 fn mirrored_modal<R>(ui: &mut egui::Ui, key: Id, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
@@ -526,6 +545,19 @@ fn mirrored_modal<R>(ui: &mut egui::Ui, key: Id, add: impl FnOnce(&mut egui::Ui)
         ui.ctx().request_repaint();
     }
     out
+}
+
+/// What a drop-down shows, its lines started at the right edge of the width they need. An opened
+/// one is measured anew: another list may be narrower.
+pub(crate) fn mirrored_menu<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let (key, seen) = (ui.id().with("ddc.menu.width"), ui.id().with("ddc.menu.pass"));
+    let pass = ui.ctx().cumulative_pass_nr();
+    if ui.data(|d| d.get_temp::<u64>(seen)).is_none_or(|l| pass > l + 1) {
+        ui.data_mut(|d| d.remove::<f32>(key));
+        ui.ctx().request_discard("a menu read from the right found its width");
+    }
+    ui.data_mut(|d| d.insert_temp(seen, pass));
+    mirrored_modal(ui, key, add)
 }
 
 /// Height a dialog body has left under its cursor before the window reaches the room: a list
@@ -584,7 +616,7 @@ pub fn dialog_header(
             widgets::elided_label(ui, title, font, th.c("text.primary"));
         });
         if closable {
-            ui.with_layout(super::from_far_end(ui), |ui| {
+            far_row(ui, |ui| {
                 let tip = crate::tr("dlg.close", &[]);
                 let ctx = ui.ctx().clone();
                 let b = widgets::with_icons(&ctx, |icons| {
@@ -600,7 +632,7 @@ pub fn dialog_header(
                 }
             });
         } else if let Some(folded) = fold {
-            ui.with_layout(super::from_far_end(ui), |ui| {
+            far_row(ui, |ui| {
                 toggled |= crate::shell::panel_fold::chevron_window(ui, &th, title, folded);
             });
         }
@@ -903,6 +935,22 @@ fn keys_begin(ctx: &egui::Context, id: Id, hud: bool) -> Keys {
     k
 }
 
+/// Whether the question `id` about `what` is open in a panel; `start` opens it. Call it in every
+/// pass that shows the panel: a question not shown in the pass before is over.
+pub fn asking<T: Clone + PartialEq + Send + Sync + 'static>(ctx: &egui::Context, id: Id, what: &T, start: bool) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    let open = start || ctx.data(|d| d.get_temp::<(T, u64)>(id)).is_some_and(|(w, seen)| w == *what && seen + 1 >= pass);
+    if open {
+        ctx.data_mut(|d| d.insert_temp(id, (what.clone(), pass)));
+    }
+    open
+}
+
+/// The question `id` was answered.
+pub fn asked<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, id: Id) {
+    ctx.data_mut(|d| d.remove::<(T, u64)>(id));
+}
+
 fn opened_id() -> Id {
     Id::new("ddc.dialog.opened")
 }
@@ -1012,7 +1060,24 @@ fn enter_pressed(ui: &egui::Ui, leave_field_first: bool) -> bool {
     let ready = k.enter && !k.numeric && !(leave_field_first && k.typing);
     let held = focused_sense(ctx).is_some_and(|s| s.senses_click() && !s.senses_drag());
     let enter = ctx.input(|i| fresh_key(i, Key::Enter));
-    enter_runs_primary(enter, ready, false, held) && ctx.input_mut(|i| take_key(i, Key::Enter))
+    enter_runs_primary(enter, ready, false, held)
+        && ctx.input_mut(|i| take_key(i, Key::Enter))
+        && !(widgets::field::keeps_refused(ui) && widgets::field::waits_for_field(ui))
+}
+
+/// Enter that ended the edit in `r` and does what that one field is for.
+pub fn enter_left(ui: &egui::Ui, r: &egui::Response) -> bool {
+    r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
+}
+
+/// As [`enter_left`] for a kit field.
+pub fn enter_out(ui: &egui::Ui, out: &widgets::field::FieldOutput) -> bool {
+    out.committed && ui.input(|i| i.key_pressed(Key::Enter))
+}
+
+/// Enter in `r` that runs the action of its window or bar: it waits for a refused number there.
+pub fn enter_runs(ui: &egui::Ui, r: &egui::Response) -> bool {
+    enter_left(ui, r) && !widgets::field::waits_for_field(ui)
 }
 
 /// The accent button; at most one per window.
@@ -1107,6 +1172,14 @@ pub fn secondary_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) ->
     Button::secondary(text.text()).show(ui, &th)
 }
 
+/// As [`secondary_button`] for an action that takes the numbers of its window: it waits while a
+/// field there refused its text, as the primary does.
+pub fn apply_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let text: egui::WidgetText = text.into();
+    let th = ddc_ui::theme::of(ui.ctx());
+    Button::secondary(text.text()).waits().show(ui, &th)
+}
+
 /// Destructive action in a window: secondary shape, danger text, never bound to Enter. It goes
 /// to the left of the footer (`dialog_footer_split`) and asks before it acts; the filled
 /// danger button is for that confirmation only (`confirm_danger_button`).
@@ -1142,8 +1215,7 @@ fn danger_with(ui: &mut egui::Ui, text: String, enabled: bool, filled: bool) -> 
 pub fn dialog_footer<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     footer_rule(ui);
     ui.horizontal(|ui| {
-        ui.with_layout(super::from_far_end(ui), add)
-            .inner
+        far_row(ui, add).inner
     })
     .inner
 }
@@ -1174,7 +1246,7 @@ pub fn dialog_footer_split<L, R>(
                     l_out = Some(g.inner);
                 }
             }
-            let g = ui.with_layout(super::from_far_end(ui), right);
+            let g = far_row(ui, right);
             (g.inner, g.response.rect.width())
         })
         .inner;
@@ -1196,23 +1268,104 @@ fn footer_rule(ui: &mut egui::Ui) {
     ui.separator();
 }
 
-/// Body that scrolls above a footer row that never scrolls away. `add(ui, true)` draws the
-/// footer (right-aligned, first widget on the far right); `add(ui, false)` draws the body.
-/// One closure serves both so they can share the caller's state. Use with `Dialog::stable()`.
+/// Body that scrolls above a footer row that never scrolls away. `add(ui, false)` draws the
+/// body, then `add(ui, true)` the footer (right-aligned, first widget on the far right), so Tab
+/// comes to the footer last. One closure serves both so they can share the caller's state. Use
+/// with `Dialog::stable()`.
 pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
     let mirrored = ui.layout().prefer_right_to_left();
     let side = if mirrored { egui::Align::Max } else { egui::Align::Min };
-    ui.with_layout(Layout::bottom_up(side), |ui| {
+    let room = ui.available_rect_before_wrap();
+    let key = ui.id().with("ddc.footer.pinned");
+    let foot = foot_height(ui, key);
+    let body = room.with_max_y((room.bottom() - foot).max(room.top()));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(body).layout(Layout::top_down(side)), |ui| {
+        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
+        super::mark_scroll(ui, &out);
+    });
+    ui.scope_builder(egui::UiBuilder::new().max_rect(room).layout(Layout::bottom_up(side)), |ui| {
         ui.horizontal(|ui| {
-            ui.with_layout(super::from_far_end(ui), |ui| add(ui, true));
+            far_row(ui, |ui| add(ui, true));
         });
         ui.separator();
-        ui.with_layout(Layout::top_down(side), |ui| {
-            let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
-            let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
-            super::mark_scroll(ui, &out);
+        let now = room.bottom() - ui.available_rect_before_wrap().bottom();
+        keep_foot_height(ui, key, foot, now);
+    });
+}
+
+/// As `pinned_footer` for a window as tall as its body: the footer follows the last row, and
+/// the body scrolls only once the window has reached the room.
+pub fn footer_in_sight(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
+    let mirrored = ui.layout().prefer_right_to_left();
+    let key = ui.id().with("ddc.footer.in_sight");
+    let foot = foot_height(ui, key);
+    let most = (room_left(ui) - foot).max(0.0);
+    let area = egui::ScrollArea::vertical()
+        .auto_shrink([false, true])
+        .min_scrolled_height(0.0)
+        .max_height(most);
+    let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
+    super::mark_scroll(ui, &out);
+    // the window follows a grown body by a footer's height a frame: go on while it still moves
+    let (want, got) = (out.content_size.y, out.inner_rect.height());
+    let grown = key.with("grown");
+    let before = ui.data(|d| d.get_temp::<(f32, f32)>(grown));
+    if want > got + 0.5 && got + 0.5 < most && before != Some((want, got)) {
+        ui.ctx().request_repaint();
+    }
+    ui.data_mut(|d| d.insert_temp(grown, (want, got)));
+    // the gap after the body belongs to the footer, or the window is a spacing too tall
+    let top = ui.cursor().top() - ui.spacing().item_spacing.y;
+    dialog_footer(ui, |ui| add(ui, true));
+    let now = ui.min_rect().bottom() - top;
+    keep_foot_height(ui, key, foot, now);
+}
+
+/// Height the footer took last frame; before the first one a row of buttons and its rule.
+fn foot_height(ui: &egui::Ui, key: Id) -> f32 {
+    let guess = ddc_ui::theme::control::HIT_MIN + ddc_ui::theme::space::LG;
+    ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(guess)
+}
+
+fn keep_foot_height(ui: &egui::Ui, key: Id, was: f32, now: f32) {
+    if (now - was).abs() > 0.5 || ui.data(|d| d.get_temp::<f32>(key)).is_none() {
+        ui.data_mut(|d| d.insert_temp(key, now));
+        ui.ctx().request_repaint();
+    }
+}
+
+/// The answer to `ask_unsaved`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsaved {
+    Keep,
+    Save,
+    Discard,
+}
+
+/// Question before a step that would lose edits. Enter, Esc and a click beside it keep editing;
+/// `blocked` says why the edits cannot be saved.
+pub fn ask_unsaved(ctx: &egui::Context, key: &str, title: String, blocked: Option<&str>) -> Option<Unsaved> {
+    let t = |k: &str| crate::tr(k, &[]);
+    let mut pick = None;
+    let m = modal_dialog(key, ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
+        modal_title(ui, title);
+        let th = ddc_ui::theme::of(ui.ctx());
+        ui.label(RichText::new(t("ai.status.tip.unsaved")).color(th.c("text.secondary")));
+        dialog_footer(ui, |ui| {
+            if primary_action(ui, t("profile_sketch.ask.keep"), None) {
+                pick = Some(Unsaved::Keep);
+            }
+            if primary_click(ui, t("dlg.save"), blocked) {
+                pick = Some(Unsaved::Save);
+            }
+            if confirm_danger_button(ui, t("profile_sketch.ask.discard_changes"), true).clicked() {
+                pick = Some(Unsaved::Discard);
+            }
         });
     });
+    pick.or_else(|| m.should_close().then_some(Unsaved::Keep))
 }
 
 /// Title inside a modal, the same style as a window title.
@@ -1238,6 +1391,12 @@ pub fn error_note(ui: &mut egui::Ui, text: &str) {
     let c = ui.visuals().error_fg_color;
     let s = crate::ui_err::humanize(text, ui_ru());
     ui.add(egui::Label::new(RichText::new(s).color(c)).wrap());
+}
+
+/// A quiet line in a window or card body, wrapped; `hint` is the footer of the properties panel.
+pub fn quiet_note(ui: &mut egui::Ui, text: impl Into<String>) {
+    let c = super::weak(ui);
+    ui.add(egui::Label::new(RichText::new(text.into()).color(c)).wrap());
 }
 
 pub fn warn_note(ui: &mut egui::Ui, text: impl Into<String>) {

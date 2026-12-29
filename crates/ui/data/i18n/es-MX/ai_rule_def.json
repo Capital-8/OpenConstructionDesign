@@ -7,7 +7,7 @@
  "ai.check.clash": "Colisión: {a} y {b}",
  "ai.check.opening_no_host": "La abertura no tiene muro",
  "ai.check.comp_no_host": "El componente alojado en el muro no tiene muro",
- "ai.check.opening_outside": "El {0} no cabe dentro de su muro",
+ "ai.check.opening_outside": "El hueco ({0}) no cabe en el muro",
  "ai.check.opening_overlap": "Hay aberturas superpuestas en un mismo muro",
  "ai.check.room_unplaced": "La habitación está fuera de los muros de su nivel",
  "ai.check.room_open": "La habitación no está cerrada por muros",

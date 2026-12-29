@@ -157,6 +157,7 @@
  "whereis.arch.component": "aile, blok, nesne, mobilya, nesne yerleştir, nesne ekle",
  "whereis.arch.refplane": "yapım çizgisi, kılavuz çizgi, referans çizgisi, eksen çizgisi",
  "whereis.arch.room": "mekân, alan, oda etiketi, oda sınırı",
+ "whereis.arch.wall_room": "duvar dikdörtgeni, dört duvar, duvarlar, oda duvarları, odalar için duvar, duvar kutusu",
  "whereis.arch.zone": "daire, ünite, alan grubu, yangın bölmesi",
  "whereis.arch.opening": "delik, boşluk, kesik, duvar açıklığı",
  "whereis.arch.curtain_wall": "camlama, cephe, vitrin, cam duvar",

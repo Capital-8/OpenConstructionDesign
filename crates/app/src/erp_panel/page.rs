@@ -121,10 +121,15 @@ fn send(_: &mut EditorApp) {}
 pub(crate) fn say(ui: &mut egui::Ui, th: &ddc_ui::Theme, role: Role, text: &str, color: Option<egui::Color32>) {
     if !ddc_ui::rtl::contains_rtl(text) {
         let t = th.rich(role, text);
-        ui.label(match color {
+        let t = match color {
             Some(c) => t.color(c),
             None => t,
-        });
+        };
+        if ddc_ui::i18n::rtl() {
+            ui.with_layout(egui::Layout::top_down(ddc_ui::i18n::text_align()), |ui| ui.label(t));
+        } else {
+            ui.label(t);
+        }
         return;
     }
     let (font, w) = (th.font(role), ui.available_width());
@@ -143,7 +148,7 @@ pub(crate) fn running(ui: &mut egui::Ui, a: &EditorApp, v: &crate::jobs::JobView
     let line = format!("{} · {}", crate::shell::tasks_ui::run_info(c, v), crate::jobs::clock(v.elapsed));
     ui.horizontal(|ui| {
         widgets::surface::spinner(ui, th);
-        ui.vertical(|ui| say(ui, th, Role::Body, &line, None));
+        ui_kit::column(ui, |ui| say(ui, th, Role::Body, &line, None));
     });
     crate::shell::tasks_ui::run_bar(ui, th, v);
     v.cancellable && !v.cancelling && ui_kit::secondary_button(ui, c.t("job.cancel")).clicked()

@@ -5,10 +5,12 @@
  "dim_style.name": "Nombre",
  "dim_style.selected": "Seleccionadas",
  "dim_style.users": "Usado por",
+ "dim_style.used": "Cotas: {n}, vistas: {m}",
  "dim_style.mixed": "Estilos distintos",
  "dim_style.unset": "Según la norma de dibujo",
  "dim_style.new": "Nuevo estilo",
  "dim_style.delete": "Eliminar estilo",
+ "dim_style.delete_ask": "¿Eliminar “{name}”? Cotas con este estilo: {n}. Vistas con cotas exteriores en este estilo: {m}. Volverán a seguir la norma de dibujo.",
  "dim_style.now": "Cotas nuevas",
  "dim_style.now_tip": "El estilo que reciben las cotas nuevas. Los estilos se crean en las propiedades de una cota seleccionada.",
  "dim_style.chains": "Cotas exteriores",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Texto {h} mm",
  "dim_style.hint": "Un cambio aquí cambia todo lo que tiene este estilo en el proyecto.",
  "dim_style.hint_unset": "Sin estilo, la cota sigue la norma de dibujo. Mayús+clic selecciona más cotas.",
- "dim_style.hint_unset_text": "Elija un estilo o escriba una altura: será un estilo de los textos seleccionados."
+ "dim_style.hint_unset_text": "Elija un estilo o escriba una altura: será un estilo de los textos seleccionados.",
+ "dim_style.templates": "Plantillas de vista con este estilo: {n}"
 }

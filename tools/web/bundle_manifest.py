@@ -342,8 +342,9 @@ def site(zpath, app):
         Path(f"{p}.br").write_bytes(brotli.compress(raw, quality=11, lgwin=24))
         Path(f"{p}.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
         n += 2
-    (app / ".htaccess").write_bytes(htaccess(doc["version"]).encode())
-    offline(app)
+    build = offline(app)
+    # the year rule names the ?v= the page asks: with an offline copy, the build's stamp
+    (app / ".htaccess").write_bytes(htaccess(build["v"] if build else doc["version"]).encode())
     problems = site_problems(app)
     if problems:
         raise ValueError("; ".join(problems))

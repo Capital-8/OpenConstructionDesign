@@ -13,7 +13,6 @@ authors = [{ name = "Artem Boiko" }]
 maintainers = [{ name = "DataDrivenConstruction UG (haftungsbeschränkt)", email = "info@datadrivenconstruction.io" }]
 keywords = ["bim", "cad", "construction", "mcp", "jupyter"]
 classifiers = [
-  "Development Status :: 4 - Beta",
   "Intended Audience :: Science/Research",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",

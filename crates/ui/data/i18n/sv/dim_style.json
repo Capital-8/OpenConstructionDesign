@@ -5,10 +5,12 @@
  "dim_style.name": "Namn",
  "dim_style.selected": "Valda",
  "dim_style.users": "Används av",
+ "dim_style.used": "Mått: {n}, vyer: {m}",
  "dim_style.mixed": "Olika stilar",
  "dim_style.unset": "Enligt ritningsstandarden",
  "dim_style.new": "Ny stil",
  "dim_style.delete": "Ta bort stil",
+ "dim_style.delete_ask": "Ta bort “{name}”? Mått med denna stil: {n}. Vyer med yttre mått i denna stil: {m}. De följer ritningsstandarden igen.",
  "dim_style.now": "Nya mått",
  "dim_style.now_tip": "Stilen som nya mått får. Stilar skapas i egenskaperna för ett valt mått.",
  "dim_style.chains": "Yttre mått",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "Text {h} mm",
  "dim_style.hint": "En ändring här ändrar allt i projektet med denna stil.",
  "dim_style.hint_unset": "Utan stil följer måttet ritningsstandarden. Skift+klick väljer fler mått.",
- "dim_style.hint_unset_text": "Välj en stil eller skriv en höjd: den blir en stil för de valda texterna."
+ "dim_style.hint_unset_text": "Välj en stil eller skriv en höjd: den blir en stil för de valda texterna.",
+ "dim_style.templates": "Vymallar med den här stilen: {n}"
 }

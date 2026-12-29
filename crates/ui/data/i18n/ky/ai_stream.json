@@ -13,7 +13,7 @@
  "ai.stream.cancelled": "Токтотулду",
  "ai.stream.writing": "Модель жазып жатат, {n} токен",
  "ai.stream.rate": "{n} токен/с",
- "ai.stream.building": "Долбоор бул жерде түзүлүүдө: {done} / {total}",
+ "ai.stream.building": "Черновик бул жерде түзүлүүдө: {done} / {total}",
  "ai.stream.incomplete": "Черновик толук эмес. Моделге эч нерсе колдонулган жок.",
  "ai.stream.made": "{total}: {list}",
  "ai.stream.made.total": {

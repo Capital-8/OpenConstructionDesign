@@ -11,7 +11,7 @@ use std::collections::{BTreeSet, HashMap};
 
 use crate::grid::{bbox_of, BoxGrid};
 use crate::math::{v2, Tol, V2};
-use crate::predicates::{orient2d, point_in_ring};
+use crate::predicates::{orient2d, point_in_ring, COORD_MAX};
 use crate::profile::signed_area;
 
 /// Closed region: outer contour counter-clockwise, holes clockwise.
@@ -28,7 +28,9 @@ pub struct Region {
 impl Region {
     /// Point strictly inside (not on the boundary, not in a hole).
     pub fn contains(&self, p: V2) -> bool {
-        point_in_ring(p, &self.outer) > 0 && self.holes.iter().all(|h| point_in_ring(p, h) < 0)
+        // the exact predicates know no other coordinates
+        let known = p.x.abs() < COORD_MAX && p.y.abs() < COORD_MAX;
+        known && point_in_ring(p, &self.outer) > 0 && self.holes.iter().all(|h| point_in_ring(p, h) < 0)
     }
 }
 
@@ -592,6 +594,7 @@ mod tests {
             assert!(hits > n * n);
             for p in [v2(f64::NAN, 1.0), v2(1e300, -1e300), v2(-50.0, 3.0)] {
                 assert_eq!(finder.first(&rooms, p), scan(p));
+                assert_eq!(finder.first(&rooms, p), None, "{p:?}");
             }
             LOOKED.with(|c| c.set(0));
             for k in 0..n * n {

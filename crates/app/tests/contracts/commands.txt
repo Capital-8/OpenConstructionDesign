@@ -70,6 +70,7 @@ ann.dim_auto | P R C | - | ? | ? | todo |
 ann.text | P R M | - | ? | ? | todo |
 ann.tag | P R M C | - | ? | ? | todo |
 ann.tag_all | P R | - | ? | ? | todo |
+ann.tag_types | P | - | 0 | once | run |
 ann.leader | P R | - | ? | ? | todo |
 ann.detail | P R | - | ? | ? | todo |
 ann.region | P R | - | ? | ? | todo |
@@ -436,6 +437,8 @@ str.analytical_export | P R | - | ? | ? | todo |
 str.modal_run | P | - | 0 | once | run |
 view.range | P R | - | ? | ? | todo |
 view.sheet_set | P R D | - | ? | ? | todo |
+view.dwg_layers | P | - | 0 | once | run |
+view.sheet_numbers | P | - | 0 | once | run |
 view.sheets_for_levels | P R D | - | ? | ? | todo |
 view.print_sheets | P R D | - | ? | ? | todo |
 arch.dormer | P R C | - | ? | ? | todo |
@@ -464,6 +467,7 @@ view.snap_toggle | P | - | 0 | once | todo |
 view.ortho_toggle | P | - | 0 | once | todo |
 help.check_update | P R A | - | 0 | once | todo |
 app.report | P | - | 0 | once | todo |
+app.feedback | P | - | 0 | once | skip | opens the feedback window, driven by shell::feedback_win tests
 app.show_log | P | - | 0 | once | skip | opens the system file manager
 sketch.link_loop | P | - | ? | ? | todo |
 sketch.link_unlink | P | - | ? | ? | todo |
@@ -497,6 +501,7 @@ wall_types.swap | P | - | ? | ? | todo |
 arch.grid_set | P | - | ? | ? | todo |
 ai.next_change | P | - | ? | ? | todo |
 ai.show_draft | P | - | ? | ? | todo |
+ai.family_similar | P | * | 0 | once | run |
 ai.receipt_undo | P | - | ? | ? | todo |
 ai.mode_chat | P | - | ? | ? | todo |
 ai.mode_build | P | - | ? | ? | todo |

@@ -3,6 +3,7 @@
 //! Shell widgets. Each takes `&Theme`/`&Catalog` explicitly; no globals.
 pub mod bars;
 pub mod button;
+mod collapsing;
 pub mod choice;
 pub mod field;
 pub mod form;
@@ -28,6 +29,7 @@ mod kit_tests;
 mod polish_tests;
 
 pub use button::{Button, Variant};
+pub use collapsing::Collapsing;
 pub use choice::{
     checkbox, checkbox_bare, checkbox_error, checkbox_mixed, checkbox_width, radio, radio_group, slider, toggle,
     toggle_bare,
@@ -330,6 +332,61 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
         });
 }
 
+/// A column inside a window: `ui.vertical` that keeps the side its lines start from. egui's own
+/// `vertical` starts them on the left in any layout, so it is not used in the editor.
+pub fn column<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
+    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
+    ui.with_layout(egui::Layout::top_down(side), add)
+}
+
+/// `q` as it stands in the mirror image of `of`.
+pub fn mirrored(q: Rect, of: Rect) -> Rect {
+    let x = of.left() + of.right();
+    Rect::from_min_max(egui::pos2(x - q.right(), q.top()), egui::pos2(x - q.left(), q.bottom()))
+}
+
+/// The keys of a shortcut; a "+" or "-" that is itself the key is kept ("+", "Ctrl++").
+pub fn key_parts(keys: &str) -> impl Iterator<Item = &str> {
+    keys.split(' ').flat_map(|word| {
+        let mut rest = word;
+        std::iter::from_fn(move || {
+            let mut chars = rest.char_indices();
+            chars.next()?;
+            let cut = chars.find(|(_, c)| *c == '+').map_or(rest.len(), |(i, _)| i);
+            let key = &rest[..cut];
+            rest = rest.get(cut + 1..).unwrap_or("");
+            Some(key)
+        })
+    })
+}
+
+/// A widget reads from the right here: the language does, and the lines around it start there.
+pub(crate) fn turned(ui: &Ui) -> bool {
+    crate::i18n::rtl() && ui.layout().prefer_right_to_left()
+}
+
+/// Tag of a row a window read from the right fills from its far end.
+pub const MIRRORED: &str = "ddc.mirrored";
+
+/// The mark of a checkbox, radio or switch stands right of its label here: also in the footer of
+/// such a window, which runs left to right. A table that keeps its columns keeps its marks too.
+pub(crate) fn mark_right(ui: &Ui) -> bool {
+    crate::i18n::rtl() && mark_side(ui)
+}
+
+fn mark_side(ui: &Ui) -> bool {
+    let l = ui.layout();
+    l.prefer_right_to_left() || (l.is_horizontal() && ui.stack().iter().any(|s| s.tags().contains(MIRRORED)))
+}
+
+/// `r` at its place inside `span` when that is read from the right.
+pub(crate) fn turn(turned: bool, span: Rect, r: Rect) -> Rect {
+    match turned {
+        true => Rect::from_x_y_ranges(span.left() + span.right() - r.right()..=span.left() + span.right() - r.left(), r.y_range()),
+        false => r,
+    }
+}
+
 /// Keyboard shortcut chip: each key in its own rounded cap.
 pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     // a key combination is read from the left in every language
@@ -342,7 +399,7 @@ pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     let font = th.font(Role::Keycap);
     ui.spacing_mut().item_spacing.x = space::XS;
     let keys = crate::commands::os_keys(keys);
-    for k in keys.split('+').filter(|k| !k.is_empty()) {
+    for k in key_parts(&keys) {
         let g = ui
             .painter()
             .layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));
@@ -654,6 +711,15 @@ pub fn keyboard_focus(ctx: &egui::Context) -> bool {
     focus_visible(st.key, st.pointer)
 }
 
+/// Focus was moved by a command, not a pointer: the ring shows where it went.
+pub fn note_keyboard_focus(ctx: &egui::Context) {
+    ctx.data_mut(|d| {
+        let st = d.get_temp_mut_or_default::<NavState>(egui::Id::new(NAV_STATE));
+        st.seq += 1;
+        st.key = Some(st.seq);
+    });
+}
+
 /// Replays this frame's input events in order and says whether focus is keyboard-driven now.
 fn track_nav(ctx: &egui::Context) -> bool {
     let mut st: NavState = ctx
@@ -750,7 +816,7 @@ pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &st
     let font = th.font(Role::Keycap);
     let keys = crate::commands::os_keys(keys);
     let mut x = right.x;
-    for k in keys.split(['+', ' ']).filter(|k| !k.is_empty()).rev() {
+    for k in key_parts(&keys).collect::<Vec<_>>().into_iter().rev() {
         let g = p.layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));
         let w = (g.size().x + space::MD).max(control::KEYCAP_H);
         let r = Rect::from_min_size(
@@ -774,8 +840,7 @@ pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &st
 pub fn keycaps_width(p: &egui::Painter, th: &Theme, keys: &str) -> f32 {
     let font = th.font(Role::Keycap);
     let keys = crate::commands::os_keys(keys);
-    let caps = keys.split(['+', ' ']).filter(|k| !k.is_empty());
-    let w: f32 = caps
+    let w: f32 = key_parts(&keys)
         .map(|k| {
             let g = p.layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));
             (g.size().x + space::MD).max(control::KEYCAP_H) + space::XS
@@ -788,6 +853,29 @@ pub fn keycaps_width(p: &egui::Painter, th: &Theme, keys: &str) -> f32 {
 mod tip_tests {
     use super::*;
     use crate::theme::{Density, Mode};
+
+    #[test]
+    fn a_plus_that_is_the_key_keeps_its_cap() {
+        let parts = |k| key_parts(k).collect::<Vec<_>>();
+        assert_eq!(parts("+"), ["+"]);
+        assert_eq!(parts("Alt++"), ["Alt", "+"]);
+        assert_eq!(parts("Ctrl+-"), ["Ctrl", "-"]);
+        assert_eq!(parts("Ctrl+Alt+5"), ["Ctrl", "Alt", "5"]);
+        assert_eq!(parts("W A"), ["W", "A"]);
+        assert!(parts("").is_empty());
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        let ctx = crate::theme::headless_ctx();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                assert!(keycaps_width(ui.painter(), &th, "+") > 0.0);
+                let before = ui.cursor().left();
+                ui.horizontal(|ui| {
+                    keycap(ui, &th, "+");
+                    assert!(ui.min_rect().right() > before, "no cap for the plus key");
+                });
+            });
+        });
+    }
 
     /// Runs frames with the pointer on a button; returns the tooltip area's rect per frame.
     fn run(times: &[f64]) -> (egui::Rect, Vec<Option<egui::Rect>>) {
@@ -922,5 +1010,28 @@ mod tip_tests {
         let r = shown[3].expect("tooltip after the delay");
         assert!(!r.intersects(anchor), "{r:?} covers {anchor:?}");
         assert_eq!(r.top() - anchor.bottom(), crate::ctx_tips::TIP_GAP);
+    }
+}
+
+#[cfg(test)]
+mod mark_tests {
+    use super::{mark_side, MIRRORED};
+    use egui::{Align, Layout, UiBuilder, UiStackInfo};
+
+    #[test]
+    fn a_row_from_the_far_end_of_a_mirrored_window_keeps_its_marks_at_the_right() {
+        let ctx = crate::theme::headless_ctx();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let row = Layout::left_to_right(Align::Center);
+                ui.with_layout(row, |ui| assert!(!mark_side(ui), "a window read from the left"));
+                ui.with_layout(Layout::top_down(Align::Max), |ui| {
+                    assert!(mark_side(ui), "the body");
+                    ui.with_layout(row, |ui| assert!(!mark_side(ui), "a table that keeps its columns"));
+                    let far = UiBuilder::new().layout(row).ui_stack_info(UiStackInfo::default().with_tag(MIRRORED));
+                    ui.scope_builder(far, |ui| assert!(mark_side(ui), "the footer"));
+                });
+            });
+        });
     }
 }

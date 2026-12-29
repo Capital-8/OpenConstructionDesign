@@ -289,6 +289,19 @@ fn fit_plan(a: &mut EditorApp) {
     }
 }
 
+/// No element, no visible linked model, no point cloud; a 2D underlay does not count.
+fn nothing_for_3d(a: &EditorApp) -> bool {
+    let m = &a.ed.model;
+    plan_points(a).is_empty()
+        && a.ed.bodies.is_empty()
+        && !m.links().is_ok_and(|l| l.iter().any(|l| l.visible))
+        && m.pointclouds_json().ok().flatten().is_none_or(|j| j.trim() == "[]")
+}
+
+fn starts_in_3d(a: &EditorApp) -> bool {
+    a.focus().first() == Some(&crate::shell::onboard::Focus::Model)
+}
+
 /// After a project replaced the model (`project_ui::after_swap`): picks and shows the view.
 pub fn on_swap(a: &mut EditorApp) {
     let levels: Vec<i64> = a.ed.levels().iter().map(|l| l.0).collect();
@@ -312,6 +325,8 @@ pub fn on_swap(a: &mut EditorApp) {
                 a.plan.center = v2(v.cx, v.cy);
                 a.plan.scale = v.scale;
             } else {
+                // the kept camera is measured from this level, not from the one shown before
+                a.view.rebase(a.ed.elevation);
                 show_3d(a, v.cam);
             }
         }
@@ -319,6 +334,11 @@ pub fn on_swap(a: &mut EditorApp) {
             a.ed.set_level(l);
             a.view3d = false;
             fit_plan(a);
+        }
+        // nothing drawn yet: the first wall goes on the plan, unless the person starts in 3D
+        First::ThreeD if nothing_for_3d(a) && !starts_in_3d(a) => {
+            a.view3d = false;
+            a.plan.fit(&a.ed);
         }
         First::ThreeD => {
             a.view3d = true;
@@ -471,6 +491,28 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
     }
 
+    /// The project shown before stood on another elevation: the kept camera is not moved by it.
+    #[test]
+    fn a_kept_camera_does_not_follow_the_level_of_the_project_before() {
+        let d = scratch("reopen_level");
+        let p = d.join("a.ddc");
+        let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
+        a.ed.save_project_as(&p).unwrap();
+        a.open.views = store(vec![]);
+        a.view3d = true;
+        a.view.camera.target.z = 6.0;
+        let key = p.to_string_lossy().into_owned();
+        assert!(a.open.views.put(&key, current(&a)));
+        let here = a.ed.elevation;
+        a.view.nav.elevation = Some(here + 9.0);
+        crate::project_ui::after_swap(&mut a);
+        a.prepare_3d(None, &crate::ui_kit::light());
+        assert!(a.view3d);
+        assert_eq!(a.view.camera.target.z, 6.0, "moved by the levels of the other project");
+        drop(a);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn a_model_put_in_by_bytes_opens_fitted_whole() {
         let mut a = EditorApp::new(crate::editor::Editor::start_project().unwrap(), None, "t".into());
@@ -507,6 +549,79 @@ mod tests {
             ..lv(1)
         };
         assert_eq!(decide(Some(bad), &levels, &[]), First::ThreeD);
+    }
+
+    #[test]
+    fn only_a_project_with_nothing_for_3d_opens_on_the_plan() {
+        type Fill = fn(&mut ddc_model::Model);
+        let cases: [(&str, Fill, bool); 6] = [
+            ("empty", |_| {}, false),
+            (
+                "an element",
+                |m| {
+                    let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+                    let slab_type = m.add_slab_type("S", &[layer]).unwrap();
+                    let level = m.level_list().unwrap()[0].0;
+                    let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+                    let slab = ddc_model::SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] };
+                    m.add_slab(&slab).unwrap();
+                },
+                true,
+            ),
+            (
+                "a linked model",
+                |m| {
+                    m.add_link("site.ifc", "site", Default::default()).unwrap();
+                },
+                true,
+            ),
+            (
+                "a hidden linked model",
+                |m| {
+                    let id = m.add_link("site.ifc", "site", Default::default()).unwrap();
+                    m.update_link(id, Default::default(), false).unwrap();
+                },
+                false,
+            ),
+            (
+                "a point cloud",
+                |m| m.set_pointclouds_json(Some("[{\"path\":\"a.las\"}]")).unwrap(),
+                true,
+            ),
+            (
+                "an underlay",
+                |m| {
+                    let level = m.level_list().unwrap()[0].0;
+                    m.set_underlays(&[ddc_model::UnderlayRow {
+                        name: "u".into(),
+                        source: None,
+                        source_hash: None,
+                        level,
+                        unit: 1.0,
+                        offset: (0.0, 0.0),
+                        rot: 0.0,
+                        visible: true,
+                        halftone: false,
+                        on_sheets: false,
+                        print_grey: false,
+                        layers: String::new(),
+                        entities: 1,
+                        geom: vec![1, 2, 3, 4],
+                    }])
+                    .unwrap();
+                },
+                false,
+            ),
+        ];
+        for (name, fill, three_d) in cases {
+            crate::file_pick::script_picks(vec![]);
+            let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+            fill(&mut a.ed.model);
+            a.ed.reload().unwrap();
+            a.view3d = !three_d;
+            on_swap(&mut a);
+            assert_eq!(a.view3d, three_d, "{name}");
+        }
     }
 
     #[test]

@@ -101,6 +101,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     let Some(s) = ed.area_scheme.clone() else { return };
     let id = ui.id().with("area_scheme.legend");
     let size = ui.ctx().data(|d| d.get_temp::<egui::Vec2>(id.with("size"))).unwrap_or(egui::vec2(CARD_W, 240.0));
+    let rect = crate::area_plan_ui::above_row(ui.ctx(), rect);
     let marks = crate::keep_clear::marks(ui.ctx());
     let taken = crate::keep_clear::of(&marks, &[crate::keep_clear::Mark::Row], rect);
     let at = anchor(rect, size, ddc_ui::i18n::rtl(), &taken);
@@ -118,22 +119,66 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     }
 }
 
+/// The question before a scheme goes.
+fn ask_id() -> egui::Id {
+    egui::Id::new("area_scheme.ask_delete")
+}
+
+/// The question of the shown scheme, as its Delete button asks it; for pictures.
+pub(crate) fn ask_shown(ctx: &egui::Context, ed: &Editor) {
+    if let Some(s) = &ed.area_scheme {
+        ui_kit::asking(ctx, ask_id(), &s.scheme, true);
+    }
+}
+
+/// The scheme has an area on some level, or that cannot be read.
+fn holds_areas(m: &Model, scheme: &str) -> bool {
+    let empty = |level: i64| matches!(m.scheme_areas(scheme, level), Ok(a) if a.is_empty());
+    m.level_list().map_or(true, |levels| levels.iter().any(|l| !empty(l.0)))
+}
+
 fn body(ui: &mut egui::Ui, ed: &Editor, s: &crate::editor::area_scheme::Shown, t: &Tokens, act: &mut Option<Act>) {
     let th = ddc_ui::theme::of(ui.ctx());
     let units = ed.tool.units;
     let area = |v: f64| crate::units::fmt_area_in(v, units);
+    let ask = ask_id();
     if let Some(c) = chooser(ui, ed) {
+        ui_kit::asked::<String>(ui.ctx(), ask);
         *act = Some(Act::Choose(c));
     }
+    let mut pressed = false;
     ui.horizontal(|ui| {
         if let Some(n) = text(ui, &s.scheme, &s.scheme, 180.0) {
             *act = Some(Act::Rename(n));
         }
         if Button::quiet(&tr("drafting_view.delete", &[])).small().show(ui, &th).clicked() {
-            *act = Some(Act::DeleteScheme);
+            if holds_areas(&ed.model, &s.scheme) {
+                pressed = true;
+            } else {
+                *act = Some(Act::DeleteScheme);
+            }
         }
     });
+    if ui_kit::asking(ui.ctx(), ask, &s.scheme, pressed) {
+        ui_kit::warn_note(ui, tr("area_scheme.delete_ask", &[("name", s.scheme.as_str())]));
+        let answers = ui.horizontal_wrapped(|ui| {
+            let yes = ui_kit::confirm_danger_button(ui, tr("drafting_view.delete", &[]), true).clicked();
+            let no = Button::quiet(&tr("sheet_tools.keep", &[])).show(ui, &th).clicked();
+            if yes {
+                *act = Some(Act::DeleteScheme);
+            }
+            if yes || no {
+                ui_kit::asked::<String>(ui.ctx(), ask);
+            }
+        });
+        if pressed {
+            answers.response.scroll_to_me(None);
+        }
+    }
     ui.add_space(ddc_ui::sem::space::XS);
+    if s.areas.is_empty() {
+        ui_kit::quiet_note(ui, tr("area_scheme.empty", &[]));
+    }
     for a in &s.areas {
         let picked = ed.scheme_area == Some(a.id);
         let row = ui.horizontal(|ui| {
@@ -219,6 +264,63 @@ mod tests {
                 egui::CentralPanel::default().show(ctx, |ui| legend(ui, ed, ui.max_rect(), &tok));
             });
         }
+    }
+
+    #[test]
+    fn the_question_before_a_scheme_goes_closes_when_the_card_is_left() {
+        let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+        ed.toggle_area_scheme().unwrap();
+        let shown = ed.area_scheme.clone().unwrap();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let tok = crate::shell::tokens(&th);
+        let ask = tr("area_scheme.delete_ask", &[("name", shown.scheme.as_str())]);
+        let mut frame = |ed: &mut Editor| {
+            let o = ctx.run(Default::default(), |ctx| {
+                let _ = th.apply(ctx);
+                egui::CentralPanel::default().show(ctx, |ui| legend(ui, ed, ui.max_rect(), &tok));
+            });
+            o.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == ask))
+        };
+        frame(&mut ed);
+        assert!(!frame(&mut ed));
+        ui_kit::asking(&ctx, ask_id(), &shown.scheme, true);
+        frame(&mut ed);
+        assert!(frame(&mut ed) && frame(&mut ed), "it stays while the card is shown");
+        ed.area_scheme = None;
+        frame(&mut ed);
+        frame(&mut ed);
+        ed.area_scheme = Some(shown);
+        frame(&mut ed);
+        assert!(!frame(&mut ed), "the card opened again asks nothing");
+    }
+
+    #[test]
+    fn an_empty_scheme_says_in_its_card_what_to_do() {
+        let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+        ed.toggle_area_scheme().unwrap();
+        assert!(ed.area_scheme.as_ref().unwrap().areas.is_empty());
+        let ctx = ddc_ui::theme::headless_ctx();
+        let tok = crate::ui_kit::light();
+        let mut seen = false;
+        for _ in 0..3 {
+            let o = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| legend(ui, &mut ed, ui.max_rect(), &tok));
+            });
+            let empty = tr("area_scheme.empty", &[]);
+            seen = o.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == empty));
+        }
+        assert!(seen);
+    }
+
+    #[test]
+    fn only_a_scheme_with_areas_on_some_level_asks_before_it_goes() {
+        let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+        let s = ed.model.add_area_scheme("Rent").unwrap();
+        assert!(!holds_areas(&ed.model, &s));
+        let other = ed.model.add_level("Upper", 3000.0).unwrap();
+        ed.model.add_scheme_area(&s, other, "One", 100.0, vec![vec![(0.0, 0.0), (2.0, 0.0), (2.0, 3.0), (0.0, 3.0)]]).unwrap();
+        assert!(other != ed.level && holds_areas(&ed.model, &s), "the areas of another level count");
     }
 
     #[test]

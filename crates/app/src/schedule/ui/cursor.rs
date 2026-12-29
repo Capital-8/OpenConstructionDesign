@@ -46,6 +46,17 @@ pub enum NavKey {
     Bottom,
 }
 
+impl NavKey {
+    /// The same key in a table read from the right: the next column stands on the left there.
+    fn turned(self, turned: bool) -> Self {
+        match (turned, self) {
+            (true, NavKey::Left) => NavKey::Right,
+            (true, NavKey::Right) => NavKey::Left,
+            (_, k) => k,
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 enum Intent {
     Nav(NavKey),
@@ -194,7 +205,7 @@ fn read_keys(ctx: &egui::Context) -> Option<Intent> {
 pub(super) fn paint_active(
     ui: &egui::Ui,
     rr: Rect,
-    xs: &[f32],
+    lay: &cols::Lay,
     cols: &[usize],
     active: Option<(usize, usize)>,
     ri: usize,
@@ -204,7 +215,7 @@ pub(super) fn paint_active(
     let Some(k) = cols.iter().position(|&c| c == j).filter(|_| r == ri) else {
         return;
     };
-    let cell = Rect::from_x_y_ranges(rr.left() + xs[k]..=rr.left() + xs[k + 1], rr.y_range());
+    let cell = lay.cell(k, rr.y_range());
     ui.painter().rect_stroke(
         cell,
         0.0,
@@ -214,9 +225,11 @@ pub(super) fn paint_active(
     let ctx = ui.ctx();
     let until: Option<f64> = ctx.data(|d| d.get_temp(hint_id()));
     if hint_live(until, ctx.input(|i| i.time)) {
+        let (corner, at) = lay.under(cell);
         egui::Area::new(ui.id().with("ddc.table.cursor.hint"))
             .order(egui::Order::Foreground)
-            .fixed_pos(cell.left_bottom())
+            .pivot(corner)
+            .fixed_pos(at)
             .interactable(false)
             .show(ctx, |ui| {
                 egui::Frame::popup(ui.style()).show(ui, |ui| {
@@ -269,7 +282,7 @@ impl View {
         match read_keys(ctx) {
             Some(Intent::Nav(k)) => {
                 let cur = self.active_pos().zip(self.active).map(|((p, _), (_, j))| (p, j));
-                self.go(cur, k, rh);
+                self.go(cur, k.turned(self.lang.is_rtl()), rh);
             }
             Some(Intent::Edit) => self.begin_edit(ctx, None, u),
             Some(Intent::Type(s)) => self.begin_edit(ctx, Some(s), u),

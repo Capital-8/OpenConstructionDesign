@@ -283,7 +283,11 @@ mod tests {
         assert_eq!(crate::report_shot::saved_view_name(&fa.view), Some(VIEW));
         assert_eq!((fa.size, fa.look.sun, fa.look.sky), (s.size, s.sun, s.sky));
         assert_eq!(fa.look.bg, Some(crate::report_shot::Bg::Rgb([255, 255, 255])));
-        assert_eq!((step_back(1.6, (1920, 1200)), step_back(1.6, (1080, 1350)), step_back(0.0, (1, 1))), (1.0, 2.0, 1.0));
+        // the window's aspect is an f32: rounded to nearest it is off by at most 2^-24 of its value
+        for (window, size, want) in [(1.6, (1920, 1200), 1.0), (1.6, (1080, 1350), 2.0), (0.0, (1, 1), 1.0)] {
+            let got = step_back(window, size);
+            assert!((got / want - 1.0).abs() <= f64::from(f32::EPSILON) / 2.0, "{size:?}: {got}");
+        }
     }
 
     #[test]

@@ -22,5 +22,6 @@
  "report.model.fail": "Không thể tạo bản sao mô hình, chưa lưu gì: {err}",
  "report.crash.notice": "Phiên trước đã kết thúc do sự cố.",
  "report.ended.notice": "Phiên trước đã kết thúc ngoài dự kiến.",
- "report.crash.action": "Báo cáo sự cố"
+ "report.crash.action": "Báo cáo sự cố",
+ "report.no_log": "Chưa có nhật ký."
 }

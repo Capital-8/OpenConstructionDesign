@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Walang puwang para sa mga stringer ng hagdan",
+ "warn.stringer_narrow": "Ang puwang sa pagitan ng mga hagdanan ay {gap}, kaya {got} ang lapad ng mga panloob na stringer sa halip na {set}. Para sa buong lapad, gawing hindi bababa sa {need} ang puwang.",
+ "warn.stringer_out": "Ang puwang sa pagitan ng mga hagdanan ay {gap}: walang lugar para sa mga panloob na stringer kaya hindi isinama ang mga ito. Gawing hindi bababa sa {need} ang puwang."
+}

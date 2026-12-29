@@ -1244,7 +1244,13 @@ fn compile(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>, PlanEr
             let lv = ddc_io::sheets::tag_levels(&cx.ed.model).map_err(|e| e.0)?;
             let prefix = crate::sheet_view::mark_prefix(*lang);
             push(cx, &mut out, ModelStep::DrawingTags(lv, prefix, o.axes))?;
-            let p = crate::sheet_view::plan_drawing_set_in(cx.ed, o, *lang)?;
+            let mut p = crate::sheet_view::plan_drawing_set_in(cx.ed, o, *lang)?;
+            // the asked language stays with the sheets of this set; the project keeps its own
+            if *lang != crate::doc_lang::doc_lang(&cx.ed.model) {
+                for s in &mut p.plan.sheets {
+                    s.def.fields.insert(ddc_io::words::SHEET_LANG.into(), lang.code().into());
+                }
+            }
             push(cx, &mut out, ModelStep::DrawingSet(Box::new(p.plan)))?;
         }
         PlanOp::Modify { target, act } => {
@@ -1717,7 +1723,14 @@ fn compile_assign(
                 } else {
                     // machine text: a lone comma is ambiguous here, not a legacy decimal
                     query::check_tool_numbers(text).map_err(PlanError)?;
-                    Some(ddc_model::parse_value(d.spec.ptype, text)?)
+                    // a length may name its unit; a bare one stays metres, whatever the project units
+                    let text = match d.spec.ptype {
+                        ddc_model::ParamType::Length => {
+                            query::tool_metres("parameter", text, cx.ed.tool.units).unwrap_or_else(|| text.clone())
+                        }
+                        _ => text.clone(),
+                    };
+                    Some(ddc_model::parse_value(d.spec.ptype, &text)?)
                 };
                 (v, None)
             }

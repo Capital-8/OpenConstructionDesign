@@ -284,7 +284,10 @@ impl TagFmt {
     }
 
     fn number(&self, v: f64, decimals: usize) -> String {
-        let s = format!("{v:.decimals$}");
+        // half goes away from zero, also when the binary form lies a hair under it
+        let k = 10f64.powi(decimals as i32);
+        let r = ((v.abs() * k * (1.0 + 1e-12) + 0.5).floor() / k).copysign(v);
+        let s = format!("{r:.decimals$}");
         // "-0.00" is a zero
         let s = match s.strip_prefix('-') {
             Some(z) if z.bytes().all(|b| b == b'0' || b == b'.') => z.to_string(),
@@ -580,7 +583,7 @@ fn sole_default(db: &Connection, t: &TagType, id: i64, mut inv: Inv) -> Result<I
 
 impl Model {
     pub fn tag_types(&self) -> Result<Vec<TagType>, Error> {
-        Ok(all(&self.db)?.into_values().collect())
+        self.read_cached("tag_types", 0, 0, || Ok(all(&self.db)?.into_values().collect()))
     }
 
     /// Ids of the tags of category `cat`, in every view.
@@ -596,11 +599,14 @@ impl Model {
 
     /// How many tags have type `id`, in every view.
     pub fn tag_type_usage(&self, id: i64) -> Result<usize, Error> {
-        if !there(&self.db)? {
-            return Ok(0);
-        }
-        let n: i64 = self.db.query_row("SELECT count(*) FROM dim WHERE annot_type=?1 AND kind='tag'", [id], |r| r.get(0))?;
-        Ok(n as usize)
+        // the window of tag types asks on every frame, and the count walks every tag
+        self.read_cached("tag_type_usage", id, 0, || {
+            if !there(&self.db)? {
+                return Ok(0);
+            }
+            let n: i64 = self.db.query_row("SELECT count(*) FROM dim WHERE annot_type=?1 AND kind='tag'", [id], |r| r.get(0))?;
+            Ok(n as usize)
+        })
     }
 
     /// Creates a tag type and gives it to `tags` of its category in the same step.

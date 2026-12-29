@@ -3,7 +3,7 @@
 //! Virtualized table: sortable headers, row states, numbers right-aligned with muted units,
 //! long cells elided with a tooltip. The body is one Tab stop; arrows report a move and the
 //! caller owns the selection.
-use super::text::paint_in;
+use super::text::paint_shown;
 use crate::theme::{space, stroke, Role, Sem};
 use crate::Theme;
 use egui::{Align, Color32, EventFilter, Id, Key, Rect, Sense, Stroke, Ui, Vec2};
@@ -371,7 +371,7 @@ impl<'a> Table<'a> {
                     false => Rect::from_min_max(inner.min, egui::pos2(inner.right() - arrow_w, inner.bottom())),
                 };
                 let font = th.font(Role::TableHeader);
-                let cut = paint_in(ui, text_rect, c.title, font, col, side(c.align));
+                let cut = paint_shown(ui, text_rect, c.title, font, col, side(c.align));
                 if let Some(q) = active {
                     let name = if q.desc {
                         crate::icons::ctl::SORT_DESC
@@ -556,7 +556,7 @@ impl<'a> Table<'a> {
                         }
                         let font = th.font(Role::TableCell);
                         let al = side(cl.align.unwrap_or(c.align));
-                        let cut = paint_in(ui, text_rect, &cl.text, font, text_col, al);
+                        let cut = paint_shown(ui, text_rect, &cl.text, font, text_col, al);
                         if pointer.is_some_and(|p| cr.contains(p)) {
                             if cut {
                                 resp.clone().on_hover_text(cl.text.clone());

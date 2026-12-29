@@ -133,6 +133,7 @@ pub fn show_in_folder(file: &std::path::Path) {
     if crate::file_pick::refuse_in_browser() {
         return;
     }
+    crate::file_pick::note_os_ask();
     let _ = reveal(file, crate::shot_press::native_blocked());
 }
 

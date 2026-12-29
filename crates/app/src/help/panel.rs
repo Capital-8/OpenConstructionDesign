@@ -270,6 +270,16 @@ pub fn show(
                         acts.push(Act::Open(url));
                     }
                 }
+                let feedback = ChipParts {
+                    icon: "issues".into(),
+                    label: cat.t("feedback.button"),
+                    keys: String::new(),
+                    enabled: true,
+                    reason: String::new(),
+                };
+                if chip(ui, &th, &feedback) {
+                    acts.push(Act::Run(crate::shell::feedback_win::COMMAND.into()));
+                }
             });
             if !ddc_ui::help::has_help(cat.lang) {
                 ui.label(th.rich(Role::Caption, &cat.t("help_nav.help.english_only")));
@@ -277,9 +287,6 @@ pub fn show(
             ui.separator();
             let h = ui.available_height();
             let list_w = layout::PROP_KEY_MAX + layout::PROP_KEY_MIN;
-            // list, two gaps and the divider are fixed; the topic gets the rest
-            let gaps = ui.spacing().item_spacing.x * 2.0 + 1.0;
-            let body_w = (ui.available_width() - list_w - gaps).max(layout::PROP_KEY_MIN);
             ui.horizontal_top(|ui| {
                 crate::ui_kit::column(ui, |ui| {
                     // wide enough for the longest topic title in both languages
@@ -309,7 +316,8 @@ pub fn show(
                 });
                 ui.separator();
                 crate::ui_kit::column(ui, |ui| {
-                    ui.set_width(body_w);
+                    // what the list and the divider left, or the far edge of the topic is cut
+                    ui.set_width(ui.available_width().max(layout::PROP_KEY_MIN));
                     egui::ScrollArea::vertical()
                         .id_salt("ddc.help.body")
                         .max_height(h)
@@ -347,6 +355,11 @@ pub fn body(
     reg: &Registry,
     acts: &mut Vec<Act>,
 ) -> Option<String> {
+    // a topic shown in English reads left to right in a mirrored window too
+    if !ddc_ui::help::has_help(cat.lang) && ui.layout().prefer_right_to_left() {
+        let english = egui::Layout::top_down(egui::Align::Min);
+        return ui.with_layout(english, |ui| body(ui, t, lib, cat, reg, acts)).inner;
+    }
     let mut go = None;
     let th = theme::of(ui.ctx());
     ui.heading(&t.title);
@@ -418,6 +431,58 @@ pub fn body(
     go
 }
 
+/// The pieces a right-to-left line flows as, each with "a space stands before it": every word on
+/// its own, a run of left-to-right words together so they keep their order.
+fn words(t: &str) -> Vec<(bool, String)> {
+    let mut out: Vec<(bool, String)> = Vec::new();
+    let (mut spaced, mut ltr_before) = (false, false);
+    for (i, w) in t.split(' ').enumerate() {
+        spaced |= i > 0;
+        if w.is_empty() {
+            continue;
+        }
+        let ltr = !ddc_ui::rtl::contains_rtl(w);
+        match out.last_mut() {
+            Some(last) if ltr && ltr_before && spaced => {
+                last.1.push(' ');
+                last.1.push_str(w);
+            }
+            _ => out.push((spaced, w.to_string())),
+        }
+        (spaced, ltr_before) = (false, ltr);
+    }
+    out
+}
+
+/// Text and bold runs of a line. Right to left a wrapped label would stand apart from the caps
+/// around it, so the words are laid one by one; `space` carries to what follows.
+fn flow(ui: &mut egui::Ui, t: &str, strong: bool, turned: bool, space: &mut bool) {
+    let rich = |s: String| if strong { RichText::new(s).strong() } else { RichText::new(s) };
+    if !turned {
+        ui.label(rich(t.to_string()));
+        return;
+    }
+    for (before, w) in words(t) {
+        gap(ui, before || *space);
+        *space = false;
+        // shaped before it is measured, or the joined letters leave holes between words; a word
+        // with no right-to-left letter still needs its brackets and full stop on the right side
+        let w = if ddc_ui::rtl::contains_rtl(&w) {
+            ddc_ui::rtl::display_for(&w, true).into_owned()
+        } else {
+            ddc_ui::rtl::reorder_line(&w, true)
+        };
+        ui.add(egui::Label::new(rich(w)).wrap_mode(egui::TextWrapMode::Extend));
+    }
+    *space |= t.ends_with(' ');
+}
+
+fn gap(ui: &mut egui::Ui, wanted: bool) {
+    if wanted && !kit::at_row_start(ui) {
+        ui.add_space(space::XS);
+    }
+}
+
 /// A markup line: text wraps, commands are buttons, topics are links.
 fn spans(
     ui: &mut egui::Ui,
@@ -446,17 +511,14 @@ fn spans(
         if let Some(l) = lead {
             ui.label(RichText::new(format!("{l} ")).strong());
         }
+        let mut spaced = false;
         for x in s {
+            if !matches!(x, Inline::Text(_) | Inline::Bold(_)) {
+                gap(ui, std::mem::take(&mut spaced));
+            }
             match x {
-                Inline::Text(t) => {
-                    let t = os_keys(t);
-                    // brackets around a key have no letter beside them that tells their side
-                    let bare = turned && !t.chars().any(char::is_alphanumeric);
-                    ui.label(if bare { ddc_ui::rtl::reorder_line(&t, true) } else { t });
-                }
-                Inline::Bold(t) => {
-                    ui.label(RichText::new(os_keys(t)).strong());
-                }
+                Inline::Text(t) => flow(ui, &os_keys(t), false, turned, &mut spaced),
+                Inline::Bold(t) => flow(ui, &os_keys(t), true, turned, &mut spaced),
                 Inline::Key(k) => {
                     // the caps sit in a scope of their own, which never wraps
                     let w = widgets::keycaps_width(ui.painter(), &th, k);
@@ -669,6 +731,95 @@ mod tests {
                 assert!(if lang.is_rtl() { mark.left() >= text.right() - 1.0 } else { mark.right() <= text.left() + 1.0 }, "{tag}");
             }
         }
+    }
+
+    /// Words and caps of an Arabic line share its rows in reading order.
+    #[test]
+    fn a_right_to_left_line_flows_around_its_keys() {
+        let ar = "\u{62c}\u{62f}\u{627}\u{631}";
+        let line = [
+            Inline::Text(format!("{} ", vec![ar; 12].join(" "))),
+            Inline::Key("Ctrl".into()),
+            Inline::Text(format!(" {}", vec![ar; 30].join(" "))),
+        ];
+        let (cat, lib, reg) = (Catalog::new(Lang::Ar), Library::builtin(Lang::En), Registry::builtin());
+        let ctx = theme::headless_ctx();
+        let out = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                ui.set_width(320.0);
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    spans(ui, None, &line, &lib, &cat, &reg, &mut vec![]);
+                });
+            });
+        });
+        let texts: Vec<(usize, egui::Rect, String)> = (out.shapes.iter())
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => {
+                    Some((t.galley.rows.len(), t.galley.rect.translate(t.pos.to_vec2()), t.galley.text().to_string()))
+                }
+                _ => None,
+            })
+            .collect();
+        assert!(texts.iter().all(|t| t.0 == 1), "a word wraps inside itself: {texts:?}");
+        let unjoined = |t: &str| t.chars().any(|c| ('\u{621}'..='\u{64a}').contains(&c));
+        assert!(!texts.iter().any(|t| unjoined(&t.2)), "measured before shaping: {texts:?}");
+        let cap = texts.iter().position(|t| t.2 == "Ctrl").expect("the cap");
+        let (before, at) = (&texts[cap - 1].1, &texts[cap].1);
+        assert!((before.center().y - at.center().y).abs() < 6.0, "{before:?} {at:?}");
+        assert!(at.right() <= before.left(), "the cap follows the word before it: {before:?} {at:?}");
+    }
+
+    #[test]
+    fn a_topic_in_english_reads_left_to_right_in_a_mirrored_window() {
+        let (cat, lib, reg) = (Catalog::new(Lang::He), Library::builtin(Lang::He), Registry::builtin());
+        let topic = lib.search("").into_iter().next().expect("a topic");
+        let ctx = theme::headless_ctx();
+        let mut left = 0.0;
+        let out = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                ui.set_width(600.0);
+                left = ui.max_rect().left();
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    body(ui, topic, &lib, &cat, &reg, &mut vec![]);
+                });
+            });
+        });
+        let title = out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.text() == topic.title => Some(t.galley.rect.translate(t.pos.to_vec2())),
+            _ => None,
+        });
+        let title = title.expect("the title");
+        assert!((title.left() - left).abs() < 1.0, "{title:?} from {left}");
+    }
+
+    #[test]
+    fn a_mirrored_help_window_cuts_no_topic_line() {
+        let (cat, lib, reg) = (Catalog::new(Lang::He), Library::builtin(Lang::He), Registry::builtin());
+        let title = lib.get("interface").expect("the default topic").title.clone();
+        let mut p = Panel::default();
+        p.open = true;
+        let ctx = crate::layout_contract::font_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let out = ctx.run(input, |c| show(c, &mut p, &lib, &cat, &reg, &mut vec![]));
+            seen = (out.shapes.iter())
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == title => Some((t.pos.x, s.clip_rect.left())),
+                    _ => None,
+                })
+                .collect();
+        }
+        assert!(!seen.is_empty(), "the topic is drawn");
+        assert!(seen.iter().all(|(text, clip)| text >= clip), "cut at the left: {seen:?}");
+    }
+
+    #[test]
+    fn a_left_to_right_run_stays_one_piece() {
+        let got = words("\u{62c} MCP server, \u{62f} ");
+        let want = [(false, "\u{62c}"), (true, "MCP server,"), (true, "\u{62f}")];
+        assert_eq!(got, want.map(|(b, w)| (b, w.to_string())).to_vec());
     }
 
     #[test]

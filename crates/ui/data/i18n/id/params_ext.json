@@ -26,5 +26,6 @@
  "cls.ifc_class": "Kelas IFC",
  "cls.from_family": "Seperti di keluarga",
  "cls.pick": "Pilih elemen tanpa kode",
- "cls.all_coded": "Setiap elemen punya kode"
+ "cls.all_coded": "Setiap elemen punya kode",
+ "cls.own_codes": "Elemen yang mempertahankan kodenya sendiri yang berbeda: {n}"
 }

@@ -214,6 +214,11 @@ thread_local! {
     static ST: RefCell<State> = RefCell::new(State::default());
 }
 
+/// Points or a finished profile of a solid not made yet.
+pub fn drawn() -> bool {
+    with(|s| s.draft.as_ref().is_some_and(|d| !d.pts.is_empty() || d.stage != Stage::Profile))
+}
+
 /// The points of the solid being drawn (its own chain).
 pub fn chain() -> Option<Vec<V2>> {
     with(|s| s.draft.as_ref().map(|d| d.pts.clone()))
@@ -446,10 +451,13 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event) -> bool {
             d.bulges.truncate(d.pts.len());
         }
         Event::Key(Key::Escape) => {
-            if d.pts.is_empty() && d.stage == Stage::Profile {
+            if d.pts.pop().is_some() {
+                d.bulges.truncate(d.pts.len());
+            } else if d.stage == Stage::Profile {
                 return false;
+            } else {
+                d.reset();
             }
-            d.reset();
             ed.say(Severity::Info, d.hint());
         }
         Event::Key(Key::Enter) | Event::Key(Key::Close) => enter(ed, d),
@@ -1709,14 +1717,15 @@ impl PlanPath for SolidPath {
     }
 }
 
-fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64) {
+fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64, hi: f64) {
+    use crate::units::{active_units, Units};
     ui.label(label);
-    ui.add(
-        egui::DragValue::new(v)
-            .speed(0.01)
-            .range(lo..=1.0e4)
-            .suffix(format!(" {unit}")),
-    );
+    let feet = unit != "°" && active_units() == Units::Imperial;
+    ui.add(if feet {
+        crate::ui_kit::length_drag(v, Units::Imperial, lo, hi)
+    } else {
+        crate::ui_kit::local_drag(egui::DragValue::new(v).speed(0.01).suffix(format!(" {unit}")), lo, hi)
+    });
 }
 
 /// The option bar of the solid being drawn, drawn last in a plan as `tools::options` is.
@@ -1762,19 +1771,18 @@ fn options_row(ui: &mut egui::Ui, d: &mut Draft, t: &Tokens) {
     ui.separator();
     let c = &d.cat;
     let o = &mut d.opts;
-    num(ui, &c.t("solid.base"), &mut o.base, &m, -1.0e4);
+    num(ui, &c.t("solid.base"), &mut o.base, &m, -1.0e4, 1.0e4);
     match d.kind {
         Kind::Extrusion => {
-            num(ui, &c.t("solid.start"), &mut o.start, &m, -1.0e4);
-            num(ui, &c.t("solid.end"), &mut o.end, &m, -1.0e4);
+            num(ui, &c.t("solid.start"), &mut o.start, &m, -1.0e4, 1.0e4);
+            num(ui, &c.t("solid.end"), &mut o.end, &m, -1.0e4, 1.0e4);
         }
-        Kind::Blend => num(ui, &c.t("solid.height"), &mut o.height, &m, 0.001),
+        Kind::Blend => num(ui, &c.t("solid.height"), &mut o.height, &m, 0.001, 1.0e4),
         Kind::Revolve => {
-            num(ui, &c.t("solid.opt.angle"), &mut o.angle_deg, "°", 0.1);
-            o.angle_deg = o.angle_deg.min(360.0);
+            num(ui, &c.t("solid.opt.angle"), &mut o.angle_deg, "°", 0.1, 360.0);
             ui.checkbox(&mut o.upright, c.t("solid.opt.upright"));
         }
-        Kind::Sweep | Kind::SweptBlend => num(ui, &c.t("solid.opt.rise"), &mut o.rise, &m, -1.0e4),
+        Kind::Sweep | Kind::SweptBlend => num(ui, &c.t("solid.opt.rise"), &mut o.rise, &m, -1.0e4, 1.0e4),
     }
     if takes_holes(d.kind) {
         ui.checkbox(&mut o.holes, c.t("solid.opt.holes"));

@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Treppenwangen ohne Platz",
+ "warn.stringer_narrow": "Der Abstand zwischen den Läufen beträgt {gap}, die inneren Wangen sind daher {got} statt {set} breit. Für die volle Breite den Abstand auf mindestens {need} vergrößern.",
+ "warn.stringer_out": "Der Abstand zwischen den Läufen beträgt {gap}: Für die inneren Wangen ist kein Platz, sie entfallen. Den Abstand auf mindestens {need} vergrößern."
+}

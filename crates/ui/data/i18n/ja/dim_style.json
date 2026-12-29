@@ -5,10 +5,12 @@
  "dim_style.name": "名前",
  "dim_style.selected": "選択数",
  "dim_style.users": "使用数",
+ "dim_style.used": "寸法: {n}、ビュー: {m}",
  "dim_style.mixed": "異なるスタイル",
  "dim_style.unset": "製図規格に従う",
  "dim_style.new": "新しいスタイル",
  "dim_style.delete": "スタイルを削除",
+ "dim_style.delete_ask": "「{name}」を削除しますか？このスタイルの寸法: {n}。外側の寸法がこのスタイルのビュー: {m}。再び製図規格に従います。",
  "dim_style.now": "新しい寸法",
  "dim_style.now_tip": "新しい寸法に付くスタイルです。スタイルは選択した寸法のプロパティで作成します。",
  "dim_style.chains": "外側の寸法",
@@ -28,5 +30,6 @@
  "dim_style.text_named": "文字 {h} mm",
  "dim_style.hint": "ここでの変更は、プロジェクト内でこのスタイルを使うすべてに反映されます。",
  "dim_style.hint_unset": "スタイルがない寸法は製図規格に従います。Shift+クリックで寸法を追加選択します。",
- "dim_style.hint_unset_text": "スタイルを選ぶか高さを入力してください。選択した文字のスタイルになります。"
+ "dim_style.hint_unset_text": "スタイルを選ぶか高さを入力してください。選択した文字のスタイルになります。",
+ "dim_style.templates": "このスタイルのビュー テンプレート: {n}"
 }

@@ -8,6 +8,8 @@
  "area_scheme.draw": "Gambar area",
  "area_scheme.overlap": "Garis luar tumpang tindih dengan area \"{name}\"",
  "area_scheme.auto": "Area {n}",
+ "area_scheme.delete_ask": "Hapus “{name}”? Areanya di semua tingkat juga dihapus.",
+ "area_scheme.empty": "Belum ada area di tingkat ini. Gambar yang pertama.",
  "hint.scheme_area.first": "Titik pertama garis luar area",
  "hint.scheme_area.pick": "Klik di dalam keliling dinding tertutup untuk membuat area",
  "tool.scheme_area": "Area skema"

@@ -6,14 +6,16 @@
 //! component follows it when the wall is flipped or takes another type ([`place_fills`]). The
 //! shape of the hole is worked out once, with the walls ([`of_wall`]); body and quantities read it.
 
+use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 
 use ddc_geom::csg::Body;
 pub use ddc_geom::reveal::Laps;
 use ddc_geom::reveal::{cells, delta, reach, Cell, RevealHole};
-use ddc_geom::layered::Opening;
+use ddc_geom::arc::BulgeRing;
+use ddc_geom::layered::{Opening, Strip};
 use ddc_geom::poly::{area, clip_convex};
-use ddc_geom::{v2, V2};
+use ddc_geom::{v2, Tol, V2};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::mass::{Bulk, ElementPart};
@@ -22,6 +24,8 @@ use crate::walls::{PastHole, WallLayer};
 use crate::{Error, Model};
 
 const EPS: f64 = 1e-9;
+/// A wall this near a face stands against it, m.
+const TOUCH: f64 = 1e-3;
 
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "opening", "reveal")? {
@@ -187,6 +191,46 @@ pub(crate) struct Host<'a> {
     /// Its own layers, joined.
     pub layers: &'a [WallLayer],
     pub past: &'a [PastHole],
+    /// Its place in the walls of `around`.
+    pub at: usize,
+    pub around: &'a Around<'a>,
+}
+
+/// The walls of a level as they stand joined, for what leans against the wall of a hole.
+pub(crate) struct Around<'a> {
+    strips: &'a [Strip],
+    /// Plan rings of each wall, all layers, with their box.
+    walls: Vec<(Vec<Vec<V2>>, [f64; 4])>,
+}
+
+impl<'a> Around<'a> {
+    pub fn new(strips: &'a [Strip], rings: &[Vec<Vec<BulgeRing>>]) -> Self {
+        let walls = rings.iter().map(|w| {
+            let r: Vec<Vec<V2>> = w.iter().flatten().map(|g| g.tessellate(ddc_geom::arc::CHORD_SAG)).collect();
+            let b = bounds(r.iter().flatten());
+            (r, b)
+        });
+        Around { strips, walls: walls.collect() }
+    }
+
+    /// A wall across wall `i` touches the plan `quad` somewhere between the heights `z`. One that
+    /// runs along it, such as a lining, takes nothing from the hole.
+    fn meets(&self, i: usize, quad: &[V2; 4], z: (f64, f64)) -> bool {
+        let (d, q) = (self.strips[i].dir(), bounds(quad.iter()));
+        self.strips.iter().zip(&self.walls).enumerate().any(|(j, (s, (rings, b)))| {
+            let e = s.dir();
+            j != i
+                && (d.x * e.y - d.y * e.x).abs() > Tol::default().angle
+                && s.base < z.1 - EPS
+                && s.base + s.height > z.0 + EPS
+                && b[0] <= q[2] && q[0] <= b[2] && b[1] <= q[3] && q[1] <= b[3]
+                && rings.iter().any(|r| area(&clip_convex(r, quad)).abs() > 1e-7)
+        })
+    }
+}
+
+fn bounds<'p>(p: impl Iterator<Item = &'p V2>) -> [f64; 4] {
+    p.fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |m, v| [m[0].min(v.x), m[1].min(v.y), m[2].max(v.x), m[3].max(v.y)])
 }
 
 /// Reveal rows of a wall, by opening.
@@ -239,23 +283,28 @@ fn between(y: f64, lo: f64, hi: f64) -> f64 {
 
 /// Before a recompute: moves the components with a depth rule to where it puts them now.
 pub(crate) fn place_fills(db: &Connection) -> Result<(), Error> {
-    type Row = (i64, String, i64, f64, i64);
+    type Row = (Option<f64>, i64, String, i64, f64, i64);
     let rows: Vec<Row> = db
         .prepare_cached(
-            "SELECT o.wall, o.reveal, c.id, c.y, c.ctype FROM opening o JOIN opening_comp l ON l.opening=o.id \
+            "SELECT w.offset0, w.wtype, o.reveal, c.id, c.y, c.ctype FROM opening o JOIN opening_comp l ON l.opening=o.id \
              JOIN comp c ON c.id=l.comp JOIN wall w ON w.id=o.wall WHERE o.reveal IS NOT NULL ORDER BY o.id",
         )?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?
         .collect::<Result<_, _>>()?;
     let mut frames: HashMap<i64, f64> = HashMap::new();
-    for (wall, text, comp, y, ctype) in rows {
+    let mut types: HashMap<i64, Vec<f64>> = HashMap::new();
+    for (off, wtype, text, comp, y, ctype) in rows {
         let Some(r) = OpeningReveal::parse(&text).filter(|r| r.from.is_some()) else { continue };
-        let (offset0, thick) = wall_frame(db, wall)?;
+        let thick: &[f64] = match types.entry(wtype) {
+            Entry::Occupied(e) => e.into_mut(),
+            Entry::Vacant(e) => e.insert(Model::type_thickness(db, wtype)?),
+        };
+        let offset0 = off.unwrap_or(-thick.iter().sum::<f64>() / 2.0);
         let frame = match frames.get(&ctype) {
             Some(f) => *f,
             None => *frames.entry(ctype).or_insert(frame_depth(db, ctype)?.unwrap_or(0.0)),
         };
-        let to = r.middle(offset0, &thick, frame).map(|to| kept_in(to, offset0, &thick, frame));
+        let to = r.middle(offset0, thick, frame).map(|to| kept_in(to, offset0, thick, frame));
         if let Some(to) = to.filter(|to| (to - y).abs() > EPS) {
             db.execute("UPDATE comp SET y=?2 WHERE id=?1", params![comp, to])?;
         }
@@ -390,6 +439,12 @@ fn solid_around(db: &Connection, h: &Host, thick: &[f64], o: &Opening, r: &[f64;
     let n = v2(-h.dir.y, h.dir.x);
     let at = |u: f64, s: f64| h.a + h.dir * u + n * s;
     if h.layers.len() != thick.len() || h.past.iter().any(|p| p.wall == h.id && meets(&p.ring)) {
+        return Ok(Some(RevealRefusal::Joint));
+    }
+    // a wall that ends at the face leaves the layers whole, yet it stands across the hole
+    let (out, inn) = (h.offset0 - TOUCH, h.offset0 + thick.iter().sum::<f64>() + TOUCH);
+    let foot = h.around.strips[h.at].base;
+    if h.around.meets(h.at, &[at(u0, out), at(u1, out), at(u1, inn), at(u0, inn)], (foot + z0, foot + z1)) {
         return Ok(Some(RevealRefusal::Joint));
     }
     let mut s0 = h.offset0;

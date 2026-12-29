@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC klass",
  "cls.from_family": "Nagu perekonnas",
  "cls.pick": "Vali koodita elemendid",
- "cls.all_coded": "Igal elemendil on kood"
+ "cls.all_coded": "Igal elemendil on kood",
+ "cls.own_codes": "Elemendid, mis säilitavad oma erineva koodi: {n}"
 }

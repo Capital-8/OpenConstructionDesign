@@ -7,6 +7,8 @@
  "tagt.usual": "Sædvanlig mærketekst",
  "tagt.default": "Nye mærker i kategorien får denne type",
  "tagt.used": "Mærker af denne type: {n}. En ændring ses i dem alle.",
+ "tagt.delete_ask": "Slet “{name}”? Mærker af denne type: {n}. De viser igen den indbyggede tekst.",
+ "tagt.builtin_hint": "Den indbyggede tekst kan ikke ændres. Opret en ny type til din egen tekst.",
  "tagt.line": "Linje {n}",
  "tagt.add_part": "Tilføj en parameter",
  "tagt.prefix": "Præfiks",
@@ -19,5 +21,7 @@
  "tagt.save_first": "Gem typen først",
  "tagt.empty": "Tilføj mindst én parameter",
  "tagt.given": "Ændrede mærker: {n}",
- "tagt.failed": "Mærketyper: {e}"
+ "tagt.failed": "Mærketyper: {e}",
+ "cmd.ann.tag_types": "Mærketyper…",
+ "cmd.ann.tag_types.desc": "Angiver, hvilke parametre et mærke viser og på hvor mange linjer."
 }

@@ -298,7 +298,14 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("ui.style.bim", |a| a.set_work_style(Style::Bim, false));
     app.register_command("ui.style.simple3d", |a| a.set_work_style(Style::Simple3d, false));
     app.register_command("ui.style.draft2d", |a| a.set_work_style(Style::Draft2d, false));
-    app.register_command("ui.style.own", |a| a.restore_own_setup());
+    app.register_command("ui.style.own", |a| {
+        let own = a.prefs.work_saved.get(OWN).is_some_and(|t| Bundle::parse(t).is_some());
+        match a.work_style() {
+            None => a.say_outcome("ui.style.own", "off_why.done"),
+            Some(_) if !own => a.say_outcome("ui.style.own", "off_why.empty"),
+            Some(_) => a.restore_own_setup(),
+        }
+    });
     app.register_command("ui.style.reset", |a| {
         let s = a.work_style().unwrap_or(Style::DEFAULT);
         a.set_work_style(s, true);
@@ -495,7 +502,7 @@ fn ai_card(ui: &mut egui::Ui, th: &Theme, c: &ddc_ui::Catalog, pick: &mut Pick, 
                 resp.request_focus();
                 pick.opened = true;
             }
-            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            if crate::ui_kit::enter_left(ui, &resp) {
                 *go = Some(Go::Send);
             }
             ui.add_space(space::SM);
