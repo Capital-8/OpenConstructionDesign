@@ -55,7 +55,7 @@ impl Outside {
                     s.written = file_stamp(tmp);
                     return Ok(());
                 }
-                match set_aside(target, now.as_deref().unwrap_or_default()) {
+                match set_aside(target, now.as_deref().unwrap_or("0")) {
                     Ok(kept) => {
                         s.kept.push(kept);
                         if now.is_none() {
