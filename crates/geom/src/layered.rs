@@ -487,7 +487,7 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
             hosts.query(&bbox_of(&[x], tol.length), &mut cand);
             cand.retain(|&j| j != e.0 && j != f.0);
             let out = solve_node(strips, &cand, &ends_of, x, tol)?;
-            let [pe, pf] = corner_prefs(strips, [*e, *f], [pref(*e), pref(*f)], &out, tol);
+            let [pe, pf] = corner_prefs(strips, [*e, *f], [pref(*e), pref(*f)], &out, x, tol);
             return Ok(corner_override(strips, *e, *f, pe, pf, x, tol, out));
         }
         let node = point(ends[group[0]].0, ends[group[0]].1);
@@ -504,7 +504,7 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
         Ok(match ends_of[..] {
             [e, f] => {
                 let chosen = [pref(e), pref(f)];
-                let [pe, pf] = corner_prefs(strips, [e, f], chosen, &out, tol);
+                let [pe, pf] = corner_prefs(strips, [e, f], chosen, &out, node, tol);
                 step(strips, [e, f], chosen, node, tol, corner_override(strips, e, f, pe, pf, node, tol, out))
             }
             _ => out,
@@ -697,7 +697,7 @@ fn solve_node(
             }
             node + e.n * e.smax // straight continuation: square end along the normal
         } else {
-            intersect(
+            let p = intersect(
                 node + e.n * e.smax,
                 e.t,
                 node + f.n * f.smin,
@@ -707,7 +707,12 @@ fn solve_node(
             .ok_or(JoinError::NearlyParallel {
                 a: e.strip,
                 b: f.strip,
-            })?
+            })?;
+            let limit = MITER_LIMIT * (e.smax - e.smin + f.smax - f.smin);
+            match (p - node).len() > limit {
+                true => flat_meeting(e, f, node, tol).unwrap_or(p),
+                false => p,
+            }
         };
         left.push(p);
     }
@@ -730,6 +735,18 @@ fn solve_node(
         }
     }
     Ok(out)
+}
+
+/// Where the faces of two ends nearly in line meet when their crossing is too far off: on the
+/// line that halves their angle, at the face farther out, so neither wall loses a wedge. `None`
+/// for a sharp or right angle: there the walls do lie in each other up to the crossing.
+fn flat_meeting(e: &End, f: &End, node: V2, tol: Tol) -> Option<V2> {
+    if e.t.dot(f.t) >= 0.0 {
+        return None;
+    }
+    let (x, s) = if e.smax >= -f.smin { (e, e.smax) } else { (f, f.smin) };
+    let w = e.t - f.t;
+    intersect(node + x.n * s, x.t, node, V2 { x: -w.y, y: w.x }, tol.angle)
 }
 
 /// The ends of a node counterclockwise.
@@ -759,12 +776,15 @@ fn corner_node(strips: &[Strip], ends: &[End], node: V2, tol: Tol) -> Result<Nod
 
 /// Settings of the two ends of a corner. With none chosen, a wall that covers the height of the
 /// other and more runs through it: a mitre leaves a notch where only that wall stands. Two walls
-/// of several layers keep the corner their layers turn, see [`step`].
+/// of several layers keep the corner their layers turn, see [`step`]. So do two walls whose ends
+/// would lie farther from the node than a mitre may: nearly in line, a thin wall runs past a
+/// thick one without covering it, or is cut off before it gets there, and leaves a hole.
 fn corner_prefs(
     strips: &[Strip],
     ends: [(usize, bool); 2],
     chosen: [Option<EndPrefs>; 2],
     out: &NodeOut,
+    node: V2,
     tol: Tol,
 ) -> [Option<EndPrefs>; 2] {
     let [s, t] = ends.map(|e| &strips[e.0]);
@@ -773,9 +793,17 @@ fn corner_prefs(
         return chosen;
     }
     let through = Some(EndPrefs { kind: JoinKind::Butt, allowed: true });
+    let frames = ends.map(|e| end_frame(strips, e.0, e.1));
+    let meet = |x: &End, y: &End| {
+        let limit = MITER_LIMIT * (x.smax - x.smin + y.smax - y.smin);
+        [x, y].into_iter().zip(butt_caps(x, y, node)).all(|(e, c)| {
+            let caps = vec![Some(c); strips[e.strip].layers.len()];
+            !overshoots(e, Some(c), node, tol) && caps_ok(strips, e, node, &caps, limit, tol)
+        })
+    };
     match (covers(s, t, tol), covers(t, s, tol)) {
-        (true, false) => [through, None],
-        (false, true) => [None, through],
+        (true, false) if meet(&frames[0], &frames[1]) => [through, None],
+        (false, true) if meet(&frames[1], &frames[0]) => [None, through],
         _ => chosen,
     }
 }
@@ -850,6 +878,19 @@ fn reach(e: &End, c: Option<Cap>, node: V2, tol: Tol) -> f64 {
         .fold(f64::NEG_INFINITY, f64::max)
 }
 
+/// The end runs past the node farther than a join may take it.
+fn overshoots(e: &End, c: Option<Cap>, node: V2, tol: Tol) -> bool {
+    reach(e, c, node, tol) > REACH_K * (e.smax - e.smin) + tol.length
+}
+
+/// Butt ends of a corner: the main wall `e` runs to the far face of `f`, which ends at the near face of `e`.
+fn butt_caps(e: &End, f: &End, node: V2) -> [Cap; 2] {
+    [
+        Cap { p: node + f.n * face_toward(f, -e.t), d: f.t },
+        Cap { p: node + e.n * face_toward(e, f.t), d: e.t },
+    ]
+}
+
 /// The face `of` facing direction `dir` (largest projection of the offset onto `dir`).
 fn face_toward(of: &End, dir: V2) -> f64 {
     if (of.n * of.smax).dot(dir) >= (of.n * of.smin).dot(dir) {
@@ -914,16 +955,7 @@ fn corner_override(
     let n_of = |end: &End| strips[end.strip].layers.len();
     let mut caps: [Vec<Option<Cap>>; 2] = match kind {
         Some(JoinKind::Butt) => {
-            let sf = face_toward(sec, -prim.t);
-            let sp = face_toward(prim, sec.t);
-            let cp = Cap {
-                p: node + sec.n * sf,
-                d: sec.t,
-            };
-            let cs = Cap {
-                p: node + prim.n * sp,
-                d: prim.t,
-            };
+            let [cp, cs] = butt_caps(prim, sec, node);
             [vec![Some(cp); n_of(prim)], vec![Some(cs); n_of(sec)]]
         }
         Some(_) => {
@@ -935,11 +967,7 @@ fn corner_override(
             _ => return out,
         },
     };
-    let over = |end: &End, cs: &[Option<Cap>]| {
-        let t = end.smax - end.smin;
-        cs.iter()
-            .any(|&c| reach(end, c, node, tol) > REACH_K * t + tol.length)
-    };
+    let over = |end: &End, cs: &[Option<Cap>]| cs.iter().any(|&c| overshoots(end, c, node, tol));
     let mut changed = kind.is_some();
     // overshoot of an explicit join is capped at REACH_K·t (the default join is capped by the node solver)
     if kind.is_some() && (over(prim, &caps[0]) || over(sec, &caps[1])) {
@@ -2027,6 +2055,104 @@ mod tests {
             }
         }
         assert_eq!((ok, over), (248, 62));
+    }
+
+    /// Walls from the origin at the angles (degrees), one layer each.
+    fn star(walls: &[(f64, f64)]) -> Vec<Strip> {
+        let to = |deg: f64| v2(deg.to_radians().cos(), deg.to_radians().sin()) * 5.0;
+        walls.iter().map(|&(deg, t)| wall(v2(0.0, 0.0), to(deg), &[t])).collect()
+    }
+
+    /// The outlines of the walls and fillers of a joint, and their area.
+    fn joint_rings(s: &[Strip]) -> (Vec<Vec<V2>>, f64) {
+        let tol = Tol::default();
+        let j = join(s, tol).unwrap();
+        let mut rings = j.fillers.clone();
+        for (i, w) in s.iter().enumerate() {
+            rings.extend(layer_footprints(w, &j.pieces[i], i, tol).unwrap().into_iter().flatten().map(|p| p.outer));
+        }
+        let area = rings.iter().map(|r| crate::profile::signed_area(r).abs()).sum();
+        (rings, area)
+    }
+
+    /// No point of the wall strips near the origin is in two rings, and every one farther from it
+    /// than `from` is in one.
+    fn covered_once(s: &[Strip], rings: &[Vec<V2>], from: f64) {
+        for (i, w) in s.iter().enumerate() {
+            let t: f64 = w.layers.iter().map(|l| l.thickness).sum();
+            let away = if w.a.len() < w.b.len() { w.dir() } else { -w.dir() };
+            for k in 0..120 {
+                for v in [-0.46, -0.31, -0.12, 0.07, 0.28, 0.46] {
+                    let p = away * (0.003 + 0.01037 * k as f64) + w.normal() * (v * t);
+                    let n = rings.iter().filter(|r| crate::predicates::point_in_ring(p, r) > 0).count();
+                    assert!(n == 1 || (n == 0 && p.len() <= from), "{n} at {p:?} of wall {i}: {s:?}");
+                }
+            }
+        }
+    }
+
+    /// Nearly in line, the higher wall would reach the far face of the lower one only a long way past
+    /// the node: ends cut off before that left a hole.
+    #[test]
+    fn a_flat_corner_of_unequal_heights_has_no_hole() {
+        for (low, high, deg, from) in
+            [(0.06, 0.05, 176.0, 0.079), (0.06, 0.05, 184.0, 0.079), (0.2, 0.1, 176.0, 0.1), (0.05, 0.06, 179.0, 0.03)]
+        {
+            let mut s = star(&[(0.0, low), (deg, high)]);
+            (s[0].height, s[1].height) = (2.0, 2.1);
+            let (rings, area) = joint_rings(&s);
+            covered_once(&s, &rings, from);
+            // the joint line runs through the node
+            assert!((area - 5.0 * (low + high)).abs() < 1e-9, "{low} {high} {deg}: {area}");
+        }
+        // at a square corner the higher wall still runs through
+        let mut s = star(&[(0.0, 0.2), (90.0, 0.1)]);
+        (s[0].height, s[1].height) = (2.0, 2.1);
+        let j = join(&s, Tol::default()).unwrap();
+        let high = &layer_footprints(&s[1], &j.pieces[1], 1, Tol::default()).unwrap()[0][0];
+        assert!((high.area() - 5.1 * 0.1).abs() < 1e-9, "{}", high.area());
+    }
+
+    /// Any two thicknesses, either wall higher, drawn either way round, one of them in layers. Only
+    /// the wedge outside the crossing of the outer faces, or outside the limit of a mitre, is empty.
+    #[test]
+    fn flat_corners_of_unequal_heights_are_covered_once() {
+        let all: [f64; 5] = [0.05, 0.08, 0.12, 0.3, 0.5];
+        for (t1, t2) in all.iter().flat_map(|&a| all.map(|b| (a, b))) {
+            for deg in [170.0, 174.0, 177.0, 179.0, 179.9, 180.1, 181.0, 183.0, 186.0, 190.0_f64] {
+                let (sin, cos) = deg.to_radians().sin_cos();
+                let crossing = (t1 * t1 + t2 * t2 + 2.0 * t1 * t2 * cos).max(0.0).sqrt() / 2.0 / sin.abs();
+                let from = crossing.min(MITER_LIMIT * (t1 + t2)).max(t1.max(t2) / 2.0) + 1e-3;
+                for case in 0..8 {
+                    let mut s = star(&[(0.0, t1), (deg, t2)]);
+                    s[case & 1].height = 2.5;
+                    if case & 2 != 0 {
+                        let w = &mut s[0];
+                        w.layers = [0.3, 0.5, 0.2].map(|k| Layer::new(k * t1)).to_vec();
+                        (w.a, w.b) = (w.b, w.a);
+                    }
+                    if case & 4 != 0 {
+                        s.reverse();
+                    }
+                    covered_once(&s, &joint_rings(&s).0, from);
+                }
+            }
+        }
+    }
+
+    /// Two of four walls nearly in line: their faces cross 0.86 m off the node, and one of the two
+    /// was thinned down to there or the other ran on beside it.
+    #[test]
+    fn walls_nearly_in_line_at_a_node_of_four_keep_their_thickness() {
+        for (first, last) in [(0.08, 0.05), (0.05, 0.08)] {
+            for deg in [179.0, 181.0] {
+                let s = star(&[(0.0, first), (60.0, 0.1), (120.0, 0.1), (deg, last)]);
+                let (rings, _) = joint_rings(&s);
+                covered_once(&s, &rings, 0.003);
+                let filler = &join(&s, Tol::default()).unwrap().fillers[0];
+                assert!(filler.iter().all(|p| p.len() < 0.2), "{first} {last} {deg}: {filler:?}");
+            }
+        }
     }
 
     fn corner(deg: f64) -> Vec<Strip> {
