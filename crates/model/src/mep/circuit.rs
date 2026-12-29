@@ -663,9 +663,12 @@ pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
         .prepare_cached("SELECT id FROM elec_circuit WHERE panel NOT IN (SELECT id FROM comp)")?
         .query_map([], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
+    // one note: undo replays in order, a second would leave the first one's mark
+    if let Some(&top) = gone.iter().max() {
+        inv = inv.meta(TOP_KEY, crate::params::note_top(db, TOP_KEY, top)?);
+    }
     for id in gone {
         inv = inv
-            .meta(TOP_KEY, crate::params::note_top(db, TOP_KEY, id)?)
             .restore(db, "elec_circuit", "id", id)?
             .restore(db, "elec_circuit_dev", "circuit", id)?
             .restore(db, "elec_cable", "circuit", id)?;
