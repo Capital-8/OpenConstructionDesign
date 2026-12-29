@@ -171,6 +171,7 @@ mod tests {
             column: true,
             start: None,
             end: None,
+            folds: Default::default(),
         }
     }
 
