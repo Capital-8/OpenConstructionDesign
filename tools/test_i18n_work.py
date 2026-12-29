@@ -17,6 +17,20 @@ class Registry(unittest.TestCase):
         self.assertEqual(codes[:2], ["en", "ru"])
 
 
+class Damage(unittest.TestCase):
+    def test_a_damaged_word_is_found_and_a_genuine_one_is_not(self):
+        damaged = "Ret\u00c3\u00a2ngulo"
+        genuine = "N\u00c3O, Ret\u00e2ngulo, Fu\u00df\u201c, \u00d8200"
+        self.assertEqual(i18n_work.damaged(genuine + "\n" + damaged), [2])
+
+    def test_a_file_holding_another_language_is_found(self):
+        en = {str(i): "en%d" % i for i in range(6)}
+        pt = {str(i): "pt%d" % i for i in range(6)}
+        es = {str(i): "es%d" % i for i in range(6)}
+        self.assertEqual(i18n_work.swapped({"en": en, "es": pt, "pt": pt, "pt-BR": pt}, en), [("es", "pt"), ("es", "pt-BR")])
+        self.assertEqual(i18n_work.swapped({"en": en, "es": es, "pt": pt}, en), [])
+
+
 class Gaps(unittest.TestCase):
     def test_doubled_keys_are_reported_within_and_across_files(self):
         with tempfile.TemporaryDirectory() as d:
