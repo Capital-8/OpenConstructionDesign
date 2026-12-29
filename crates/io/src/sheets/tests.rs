@@ -1281,3 +1281,52 @@ fn a_room_name_of_a_plan_that_starts_near_a_wall_stands_clear_of_it() {
     let x = mc[0] + (left - sc[0]) * k;
     assert!(x > 0.1, "{x}");
 }
+
+/// The plan of `plan_model` with its room tag at `pos` in a room outlined by `ring`.
+fn named_in(pos: (f64, f64), ring: [(f64, f64); 4]) -> SheetDrawing {
+    let (mut v, _) = plan_model();
+    for p in &mut v.prims {
+        if let ViewPrim::RoomTag { pos: at, .. } = p {
+            *at = pos;
+        }
+    }
+    let spec = SheetSpec {
+        paper: "A3".into(),
+        landscape: true,
+        standard: "gost".into(),
+        pens: None,
+        fields: gost_fields(),
+        viewports: vec![Viewport { view: &v, scale: 50.0, rect: None, title: String::new() }],
+        units: LengthUnits::Metric,
+        area_unit: None,
+        logo: None,
+        words: None,
+    };
+    compose_styled(&spec, &[Some(ViewStyle::of_rooms(vec![ring.to_vec()]))]).unwrap()
+}
+
+/// A separator line closes the room at x = 3 with no wall there: the name stays on its side.
+#[test]
+fn a_room_name_stays_inside_the_outline_of_its_room() {
+    let s = named_in((2.8, 2.0), [(0.1, 0.1), (3.0, 0.1), (3.0, 3.9), (0.1, 3.9)]);
+    let (sc, mc, k) = s.transforms[0];
+    let words: Vec<f64> = s
+        .marks
+        .iter()
+        .filter_map(|(v, m)| match m {
+            Mark::Text { pos, h, s, layer: TAGS, .. } if v.is_some() => Some(mc[0] + (pos[0] + text_width(s, *h) - sc[0]) * k),
+            _ => None,
+        })
+        .collect();
+    assert!(!words.is_empty() && words.iter().all(|x| *x <= 3.0), "{words:?}");
+}
+
+/// A room narrower than its number has it outside, tied to the room by a leader.
+#[test]
+fn a_room_too_small_for_its_name_has_a_leader() {
+    let s = named_in((2.95, 2.0), [(2.9, 1.9), (3.0, 1.9), (3.0, 2.1), (2.9, 2.1)]);
+    let (sc, mc, k) = s.transforms[0];
+    let at = [sc[0] + (2.95 - mc[0]) / k, sc[1] + (2.0 - mc[1]) / k];
+    let tied = |m: &Mark| matches!(m, Mark::Line { pts, layer: TAGS, .. } if pts.len() == 2 && (pts[0][0] - at[0]).hypot(pts[0][1] - at[1]) < 1e-6);
+    assert!(s.marks.iter().any(|(_, m)| tied(m)), "no leader");
+}

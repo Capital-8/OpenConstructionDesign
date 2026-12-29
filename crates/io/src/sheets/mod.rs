@@ -1365,7 +1365,36 @@ pub fn compose_stamped(
                     let at = tf(*pos);
                     let mut tag = annot::room_tag(at, &lines, wt.tag, TAGS);
                     let r = tag.rect();
-                    if stairs.iter().chain(&walls).any(|s| declutter::crosses(s, r)) {
+                    if let Some(room) = style.and_then(|s| s.room_at(*pos)) {
+                        // the name stays in its own room: in full, else the number alone, else by a leader
+                        let ring: Vec<Vec<[f64; 2]>> = room.iter().map(|q| q.iter().map(|p| tf(*p)).collect()).collect();
+                        let taken = declutter::box_edges(&blocks);
+                        let soft = [&roomy[..], &taken, &walls].concat();
+                        let hit = [&stairs[..], &taken, &walls].concat();
+                        let one = if number.is_empty() { name.as_str() } else { number.as_str() };
+                        let mut fits = false;
+                        for words in [lines, vec![one]] {
+                            tag = annot::room_tag(at, &words, wt.tag, TAGS);
+                            let r = tag.rect();
+                            let clear = declutter::inside(r, &ring) && !hit.iter().any(|s| declutter::crosses(s, r));
+                            let d = if clear { Some([0.0, 0.0]) } else { declutter::place_inside(r, &ring, &soft) };
+                            dset::go_on()?;
+                            if let Some(d) = d {
+                                for (q, _) in &mut tag.lines {
+                                    *q = [q[0] + d[0], q[1] + d[1]];
+                                }
+                                fits = true;
+                                break;
+                            }
+                        }
+                        if !fits {
+                            let (d, lead) = declutter::name_above(tag.rect(), at, &ring);
+                            for (q, _) in &mut tag.lines {
+                                *q = [q[0] + d[0], q[1] + d[1]];
+                            }
+                            pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
+                        }
+                    } else if stairs.iter().chain(&walls).any(|s| declutter::crosses(s, r)) {
                         let d = declutter::shift_in(r, at, [ROOM_REACH; 2], &[&roomy[..], &declutter::box_edges(&blocks)].concat(), &walls);
                         dset::go_on()?;
                         // never through a wall into the next room
@@ -1400,10 +1429,10 @@ pub fn compose_stamped(
                     if small && tag.cat == TagCat::Room {
                         lines.truncate(1);
                     }
-                    let (hw, hh) = tag_half(tag.cat, &lines, th);
+                    let (mut hw, mut hh) = tag_half(tag.cat, &lines, th);
                     // a turned tag (along its element, upright): frame and text turn about the head
                     let (sn, cs) = tag.angle.sin_cos();
-                    let (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
+                    let (mut bx, mut by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
                     if !tag.hand && tag.elbow.is_none() && matches!(tag.cat, TagCat::Door | TagCat::Window) {
                         let under: Vec<declutter::Seg> = pen.out[first..]
                             .iter()
@@ -1420,7 +1449,33 @@ pub fn compose_stamped(
                     }
                     // a room name moves off a wall, a stair or a run onto the free floor of its room
                     let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
-                    if !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room && stairs.iter().chain(&walls).chain(&declutter::box_edges(&blocks)).any(|s| declutter::crosses(s, r)) {
+                    let named = !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room;
+                    if let Some(room) = style.filter(|_| named).and_then(|s| s.room_at(tag.anchor)) {
+                        let ring: Vec<Vec<[f64; 2]>> = room.iter().map(|q| q.iter().map(|p| tf(*p)).collect()).collect();
+                        let taken = declutter::box_edges(&blocks);
+                        let soft = [&roomy[..], &taken, &walls].concat();
+                        let hit = [&stairs[..], &taken, &walls].concat();
+                        let mut fits = false;
+                        for keep in [lines.len(), 1] {
+                            lines.truncate(keep);
+                            (hw, hh) = tag_half(tag.cat, &lines, th);
+                            (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
+                            let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
+                            let clear = declutter::inside(r, &ring) && !hit.iter().any(|s| declutter::crosses(s, r));
+                            let d = if clear { Some([0.0, 0.0]) } else { declutter::place_inside(r, &ring, &soft) };
+                            dset::go_on()?;
+                            if let Some(d) = d {
+                                c = [c[0] + d[0], c[1] + d[1]];
+                                fits = true;
+                                break;
+                            }
+                        }
+                        if !fits {
+                            let (d, lead) = declutter::name_above([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by], at, &ring);
+                            c = [c[0] + d[0], c[1] + d[1]];
+                            pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
+                        }
+                    } else if named && stairs.iter().chain(&walls).chain(&declutter::box_edges(&blocks)).any(|s| declutter::crosses(s, r)) {
                         let d = declutter::shift_in(r, c, [ROOM_REACH; 2], &[&roomy[..], &declutter::box_edges(&blocks)].concat(), &walls);
                         dset::go_on()?;
                         let way = (c, [c[0] + d[0], c[1] + d[1]]);
