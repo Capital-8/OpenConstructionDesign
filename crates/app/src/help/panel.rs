@@ -347,6 +347,11 @@ pub fn body(
     reg: &Registry,
     acts: &mut Vec<Act>,
 ) -> Option<String> {
+    // a topic shown in English reads left to right in a mirrored window too
+    if !ddc_ui::help::has_help(cat.lang) && ui.layout().prefer_right_to_left() {
+        let english = egui::Layout::top_down(egui::Align::Min);
+        return ui.with_layout(english, |ui| body(ui, t, lib, cat, reg, acts)).inner;
+    }
     let mut go = None;
     let th = theme::of(ui.ctx());
     ui.heading(&t.title);
@@ -452,8 +457,13 @@ fn flow(ui: &mut egui::Ui, t: &str, strong: bool, turned: bool, space: &mut bool
     for (before, w) in words(t) {
         gap(ui, before || *space);
         *space = false;
-        // no right-to-left letter tells the side of its brackets and full stop
-        let w = if ddc_ui::rtl::contains_rtl(&w) { w } else { ddc_ui::rtl::reorder_line(&w, true) };
+        // shaped before it is measured, or the joined letters leave holes between words; a word
+        // with no right-to-left letter still needs its brackets and full stop on the right side
+        let w = if ddc_ui::rtl::contains_rtl(&w) {
+            ddc_ui::rtl::display_for(&w, true).into_owned()
+        } else {
+            ddc_ui::rtl::reorder_line(&w, true)
+        };
         ui.add(egui::Label::new(rich(w)).wrap_mode(egui::TextWrapMode::Extend));
     }
     *space |= t.ends_with(' ');
@@ -743,10 +753,35 @@ mod tests {
             })
             .collect();
         assert!(texts.iter().all(|t| t.0 == 1), "a word wraps inside itself: {texts:?}");
+        let unjoined = |t: &str| t.chars().any(|c| ('\u{621}'..='\u{64a}').contains(&c));
+        assert!(!texts.iter().any(|t| unjoined(&t.2)), "measured before shaping: {texts:?}");
         let cap = texts.iter().position(|t| t.2 == "Ctrl").expect("the cap");
         let (before, at) = (&texts[cap - 1].1, &texts[cap].1);
         assert!((before.center().y - at.center().y).abs() < 6.0, "{before:?} {at:?}");
         assert!(at.right() <= before.left(), "the cap follows the word before it: {before:?} {at:?}");
+    }
+
+    #[test]
+    fn a_topic_in_english_reads_left_to_right_in_a_mirrored_window() {
+        let (cat, lib, reg) = (Catalog::new(Lang::He), Library::builtin(Lang::He), Registry::builtin());
+        let topic = lib.search("").into_iter().next().expect("a topic");
+        let ctx = theme::headless_ctx();
+        let mut left = 0.0;
+        let out = ctx.run(egui::RawInput::default(), |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                ui.set_width(600.0);
+                left = ui.max_rect().left();
+                ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
+                    body(ui, topic, &lib, &cat, &reg, &mut vec![]);
+                });
+            });
+        });
+        let title = out.shapes.iter().find_map(|s| match &s.shape {
+            egui::Shape::Text(t) if t.galley.text() == topic.title => Some(t.galley.rect.translate(t.pos.to_vec2())),
+            _ => None,
+        });
+        let title = title.expect("the title");
+        assert!((title.left() - left).abs() < 1.0, "{title:?} from {left}");
     }
 
     #[test]
