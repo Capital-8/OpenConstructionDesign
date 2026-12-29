@@ -312,7 +312,7 @@ fn three_d(app: &mut EditorApp, fit: bool, section_box: Option<bool>) {
         app.run("view.section_box");
     }
     if fit {
-        app.view.refit();
+        app.view.fit_asked();
     }
 }
 
