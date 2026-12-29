@@ -476,3 +476,17 @@ fn a_column_over_a_raised_plane_is_previewed_before_the_click() {
     r.hover(1.0, 1.0, 0.5);
     assert!(r.lines.iter().filter(|c| **c == preview).count() >= 9, "foot, top and an edge");
 }
+
+#[test]
+fn the_column_preview_follows_a_change_while_the_tool_is_armed() {
+    let mut r = Rig::new("");
+    r.raise(0.5);
+    assert!(r.a.run("e3d.column"));
+    r.settle();
+    let height = |r: &Rig| r.a.view.e3.create.as_ref().and_then(|c| c.post).expect("previewed").2;
+    r.hover(1.0, 1.0, 0.5);
+    let before = height(&r);
+    r.a.ed.height += 1.0;
+    r.hover(1.2, 1.0, 0.5);
+    assert!((height(&r) - before - 1.0).abs() < 1e-4, "{before} -> {}", height(&r));
+}
