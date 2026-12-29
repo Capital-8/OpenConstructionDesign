@@ -314,3 +314,26 @@ fn the_unit_of_a_typed_distance_starts_no_command() {
         assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{:?} {:?}", (s.a, s.b), r.a.ed.status);
     }
 }
+
+/// A plan tool used in 3D reads `300cm` typed one key at a time as 3 m, and starts no command.
+#[test]
+fn a_plan_tool_in_3d_reads_the_unit() {
+    let mut r = Rig::new("arch.wall");
+    r.click(0.0, 0.0);
+    let rect = r.a.view.e3.rect.expect("a frame was drawn");
+    let wp = WorkPlane::level(r.a.ed.level, 0.0);
+    let ad = adapter(&r.a.view.camera, rect, r.a.ed.elevation, &wp);
+    let at = Pos2::from(ad.project(v3(4.0, 0.0, r.a.ed.elevation)).expect("in front of the camera"));
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Event::Text("300".into())]);
+    for (key, t) in [(Key::C, "c"), (Key::M, "m")] {
+        let press = Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        r.run_frame(vec![press, Event::Text(t.into())], true);
+    }
+    assert_eq!(r.a.ed.typed_text(), Some(("300cm", false)));
+    r.key(Key::Enter);
+    r.key(Key::Escape);
+    let w = r.rows(WALLS);
+    assert_eq!(w.len(), 1, "{:?}", r.a.ed.status);
+    r.on_level(&w[0], &[0.0, 0.0, 3.0, 0.0]);
+}
