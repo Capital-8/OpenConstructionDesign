@@ -788,6 +788,30 @@ proptest! {
     }
 }
 
+/// A beam at 60 degrees to a square column of 40 cm ends on its face: nothing of it in the column, no gap.
+#[test]
+fn a_slanting_beam_ends_on_the_face_of_the_column() {
+    let (mut m, l) = model();
+    let [col, beam] = [(0.4, 0.4), (0.2, 0.3)].map(|(b, h)| m.add_member_type(&format!("R{b}"), &MemberShape::Rect { b, h }, "Concrete").unwrap());
+    m.add_column(&ColumnSpec { level: l, top_level: None, member_type: col, structural: true, at: (0.0, 0.0), base_offset: 0.0, top_offset: 3.0, rotation: 0.0, top_at: None }).unwrap();
+    let (sin, cos) = 60f64.to_radians().sin_cos();
+    let far = (4.0 * cos, 4.0 * sin, 3.0);
+    for (a, b) in [((0.0, 0.0, 3.0), far), (far, (0.0, 0.0, 3.0))] {
+        let id = m.add_beam(&BeamSpec {
+            level: l, member_type: beam, a, b, bulge: 0.0, yjust: Just::Center, zjust: Just::Pos, rotation: 0.0, start_ext: 0.0, end_ext: 0.0,
+            join_start: BeamJoin::Auto, join_end: BeamJoin::Auto, top_level: None,
+        }).unwrap();
+        let mesh = m.member_mesh("beam", id).unwrap();
+        let low = mesh.positions.iter().map(|p| p.y).fold(f64::MAX, f64::min);
+        let on_face = mesh.positions.iter().filter(|p| (p.y - 0.2).abs() < 1e-6).count();
+        assert!((low - 0.2).abs() < 1e-6 && on_face >= 4, "lowest {low}, {on_face} points on the face");
+        let hand = (4.0 - 0.2 / sin) * 0.2 * 0.3;
+        near("volume", Body::from_mesh(&mesh, 0).volume(), hand, 1e-6).unwrap();
+        near("schedule", m.beam_quantities(id).unwrap().volume, hand, 1e-6).unwrap();
+        m.delete_beam(id).unwrap();
+    }
+}
+
 fn k_id(m: &Model, roof: i64) -> Result<i64, String> {
     m.skylights(roof).map_err(|e| e.to_string())?.first().copied().ok_or_else(|| "the skylight is gone".into())
 }

@@ -445,6 +445,37 @@ fn side_face(j: &Member, p: V3, body: V3, web: bool) -> Option<(Cap, f64)> {
     ))
 }
 
+/// Outward normal of the column face the axis leaves at `q` along `away`; the whole column lies behind
+/// it. None for a re-entrant section and for an axis that nearly grazes the face.
+fn column_face(ring: &[V2], round: Option<V2>, q: V2, away: V3) -> Option<V3> {
+    let along = |n: V2| n.x * away.x + n.y * away.y;
+    let steep = |n: V2| (along(n) > 0.34).then_some(v3(n.x, n.y, 0.0));
+    if let Some(c) = round {
+        let r = q - c;
+        return if r.len() > 1e-9 { steep(r * (1.0 / r.len())) } else { None };
+    }
+    let k = ring.len();
+    let edge = |i: usize| ring[(i + 1) % k] - ring[i];
+    let turn = |i: usize| edge(i).cross(edge((i + 1) % k));
+    let ccw = (0..k).all(|i| turn(i) >= -1e-12);
+    if !ccw && !(0..k).all(|i| turn(i) <= 1e-12) {
+        return None;
+    }
+    let mut best: Option<V2> = None;
+    for i in 0..k {
+        let (d, r) = (edge(i), q - ring[i]);
+        let len = d.len();
+        if len < 1e-9 || (d.cross(r) / len).abs() > 1e-6 || r.dot(d) < -1e-6 * len || r.dot(d) > (len + 1e-6) * len {
+            continue;
+        }
+        let n = v2(d.y, -d.x) * (if ccw { 1.0 } else { -1.0 } / len);
+        if best.is_none_or(|b| along(n) > along(b)) {
+            best = Some(n);
+        }
+    }
+    best.and_then(steep)
+}
+
 /// A flat cell grid for neighbour search (element extents).
 struct Grid {
     cell: f64,
@@ -478,7 +509,7 @@ impl Grid {
 
 /// Beam joints: ends against columns and each other; flange notch deduction.
 fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
-    let cols: Vec<(Vec<V2>, f64, f64)> = built
+    let cols: Vec<(Vec<V2>, f64, f64, Option<V2>)> = built
         .iter()
         .filter(|b| b.kind == "column")
         .filter_map(|b| {
@@ -487,7 +518,8 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                 return None;
             }
             let r = b.m.plan_section((a.z + t.z) / 2.0)?;
-            Some((r, a.z, t.z))
+            let round = matches!(b.m.shape, Shape::Circle { .. } | Shape::Pipe { .. });
+            Some((r, a.z, t.z, round.then(|| flat(a))))
         })
         .collect();
     let mut cgrid = Grid::new(4.0);
@@ -538,12 +570,12 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                 .near(flat(p))
                 .iter()
                 .map(|&c| &cols[c])
-                .find(|(r, z0, z1)| {
+                .find(|(r, z0, z1, _)| {
                     p.z >= z0 - tol
                         && p.z <= z1 + tol
                         && ddc_geom::predicates::point_in_ring(flat(p), r) >= 0
                 });
-            if let Some((ring, _, _)) = host {
+            if let Some((ring, _, _, round)) = host {
                 let iv = poly::inside_intervals(flat(a), flat(b), std::slice::from_ref(ring));
                 let t = if k == 0 {
                     iv.iter().find(|w| w.0 <= 1e-9).map(|w| w.1)
@@ -552,10 +584,12 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
                 };
                 if let Some(t) = t {
                     let q = a + (b - a) * t;
-                    caps[k] = Some(Cap {
-                        p: q,
-                        n: if k == 0 { -u } else { u },
-                    });
+                    let away = if k == 0 { u } else { -u };
+                    let (w, h) = me.shape.size();
+                    let rest = (b - a).len() * if k == 0 { 1.0 - t } else { t };
+                    // a short beam could run out within its slanting end
+                    let face = (rest > 3.0 * w.max(h)).then(|| column_face(ring, *round, flat(q), away)).flatten();
+                    caps[k] = Some(Cap { p: q, n: -face.unwrap_or(away) });
                     continue;
                 }
             }
