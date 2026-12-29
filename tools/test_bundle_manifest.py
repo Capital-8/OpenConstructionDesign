@@ -292,6 +292,26 @@ class BundleManifest(unittest.TestCase):
         with self.assertRaises(ValueError):
             bm.site(z, app)
 
+    def test_the_year_rule_names_the_stamp_the_page_asks(self):
+        try:
+            import brotli  # noqa: F401
+        except ImportError:
+            self.skipTest("pip install brotli")
+        import shutil
+        self.write()
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        app = Path(tmp.name) / "app"
+        bm.release(self.dist, "v0.0.1", tmp.name)
+        shutil.copytree(self.dist, app / "editor")
+        (app / "index.html").write_text('const V = "0.0.1";', encoding="utf-8")
+        bm.site(Path(tmp.name) / "OpenConstructionDesign-v0.0.1-web.zip", app)
+        v = re.search(r'const V = "([^"]*)"', (app / "index.html").read_text(encoding="utf-8")).group(1)
+        rules = (app / ".htaccess").read_text(encoding="utf-8")
+        query = re.search(r"RewriteCond %\{QUERY_STRING\} (\S+)", rules).group(1)
+        self.assertRegex("v=" + v, query)
+        self.assertNotRegex("v=0.0.1", query)
+
     def test_the_bundle_is_built_with_the_size_profile(self):
         sh = (WEB / "build_bundle.sh").read_text(encoding="utf-8")
         self.assertIn('profile="${BUNDLE_PROFILE:-web}"', sh)
