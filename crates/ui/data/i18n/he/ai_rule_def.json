@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "מגע: {a} ו-{b} (אורך מגע, ללא חפיפה)",
  "ai.check.opening_no_host": "לפתח אין קיר",
  "ai.check.comp_no_host": "לרכיב המשויך לקיר אין קיר",
- "ai.check.opening_outside": "ה-{0} לא נכנס בתוך הקיר שלו",
+ "ai.check.opening_outside": "הפתח ({0}) לא נכנס בקיר",
  "ai.check.opening_overlap": "פתחים חופפים באותו קיר",
  "ai.check.room_unplaced": "החדר נמצא מחוץ לקירות של המפלס שלו",
  "ai.check.room_open": "החדר אינו סגור על ידי קירות",

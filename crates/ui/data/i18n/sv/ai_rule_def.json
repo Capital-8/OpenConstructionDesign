@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Kontakt: {a} och {b} (kontaktlängd, ingen överlappning)",
  "ai.check.opening_no_host": "Öppningen har ingen vägg",
  "ai.check.comp_no_host": "Väggmonterade komponenten har ingen vägg",
- "ai.check.opening_outside": "{0} ryms inte inne i sin vägg",
+ "ai.check.opening_outside": "Öppningen ({0}) ryms inte i väggen",
  "ai.check.opening_overlap": "Öppningar överlappar i en vägg",
  "ai.check.room_unplaced": "Rummet ligger utanför väggarna på sin nivå",
  "ai.check.room_open": "Rummet är inte inneslutet av väggar",

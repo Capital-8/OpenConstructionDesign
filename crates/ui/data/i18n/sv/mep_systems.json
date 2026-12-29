@@ -7,7 +7,7 @@
  "mep.row.no_system": "Systemet finns inte längre. Välj ett annat.",
  "mep.row.no_points": "Ledningen har inga punkter, så den har ingen nivå.",
  "mep.row.system_domain": "System {system} tar inte emot denna ledningstyp ({kind}). Välj ett system av samma nättyp.",
- "mep.row.material_pipes": "Ett material gäller endast rör; denna ledning är en {kind}.",
+ "mep.row.material_pipes": "Ett material gäller endast rör; denna ledning är av typen {kind}.",
  "mep.row.no_catalog": "Materialet har inga katalogdimensioner för denna ledning.",
  "mep.mat.none": "Ej angivet",
  "mep.mat.steel": "Stål",

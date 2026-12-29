@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "স্পর্শ: {a} ও {b} (স্পর্শ দৈর্ঘ্য, কোনো ওভারল্যাপ নেই)",
  "ai.check.opening_no_host": "ওপেনিংয়ের কোনো দেওয়াল নেই",
  "ai.check.comp_no_host": "দেওয়ালে স্থাপিত কম্পোনেন্টের কোনো দেওয়াল নেই",
- "ai.check.opening_outside": "{0} তার দেওয়ালের ভেতরে ধরে না",
+ "ai.check.opening_outside": "ওপেনিং ({0}) দেওয়ালের ভেতরে ধরে না",
  "ai.check.opening_overlap": "একই দেওয়ালে ওপেনিং ওভারল্যাপ করছে",
  "ai.check.room_unplaced": "রুমটি তার লেভেলের দেওয়ালের বাইরে",
  "ai.check.room_open": "রুম দেওয়াল দিয়ে ঘেরা নয়",

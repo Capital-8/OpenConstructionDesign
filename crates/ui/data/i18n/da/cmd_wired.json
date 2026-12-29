@@ -121,7 +121,7 @@
  "why.join_off": "Samling",
  "why.join_off.text": "Samlinger er slået fra ved dens {end}: den stopper før de vægge, den møder der.",
  "why.join_kind": "Samling",
- "why.join_kind.text": "Ved sin {end} møder den næste væg med en {kind} samling.",
+ "why.join_kind.text": "Ved den ene ende ({end}) møder den næste væg; samlingstype: {kind}.",
  "why.join.butt": "stød",
  "why.join.miter": "geringsskåret",
  "why.join.square": "vinkelret afskåret",

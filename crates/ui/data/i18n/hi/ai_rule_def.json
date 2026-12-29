@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "संपर्क: {a} और {b} (संपर्क लंबाई, कोई ओवरलैप नहीं)",
  "ai.check.opening_no_host": "खुलाव की कोई दीवार नहीं है",
  "ai.check.comp_no_host": "दीवार पर लगे घटक की कोई दीवार नहीं है",
- "ai.check.opening_outside": "{0} अपनी दीवार में फ़िट नहीं होता",
+ "ai.check.opening_outside": "ओपनिंग ({0}) दीवार में फ़िट नहीं होती",
  "ai.check.opening_overlap": "एक दीवार में खुलाव ओवरलैप करते हैं",
  "ai.check.room_unplaced": "कमरा अपने स्तर की दीवारों से बाहर है",
  "ai.check.room_open": "कमरा दीवारों से घिरा नहीं है",

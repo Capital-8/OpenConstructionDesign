@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Dotyk: {a} a {b} (délka styku, bez překrytí)",
  "ai.check.opening_no_host": "Otvor nemá stěnu",
  "ai.check.comp_no_host": "Komponenta hostovaná ve stěně nemá stěnu",
- "ai.check.opening_outside": "{0} se do své stěny nevejde",
+ "ai.check.opening_outside": "Otvor ({0}) se do stěny nevejde",
  "ai.check.opening_overlap": "Otvory se překrývají v jedné stěně",
  "ai.check.room_unplaced": "Místnost je mimo stěny svého podlaží",
  "ai.check.room_open": "Místnost není uzavřena stěnami",
