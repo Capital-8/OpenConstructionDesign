@@ -15,7 +15,8 @@ fn scan(dir: &Path, bad: &mut Vec<String>) {
             continue;
         }
         let name = p.to_string_lossy().replace('\\', "/");
-        if !name.ends_with(".rs") || BY_HAND.iter().any(|f| name.ends_with(f)) {
+        // the layout checks draw egui's own blocks on purpose and name them
+        if !name.ends_with(".rs") || name.contains("/layout_contract") || BY_HAND.iter().any(|f| name.ends_with(f)) {
             continue;
         }
         let text = std::fs::read_to_string(&p).expect("a source file");
