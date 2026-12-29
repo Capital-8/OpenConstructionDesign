@@ -2208,6 +2208,27 @@ fn neighbour_axes(
     Ok(Ok(plan))
 }
 
+/// How far a pull of the start alone along the wall moves the zero of its positions. A wall
+/// turned to another direction keeps its positions: there is no old place on it to hold.
+fn pulled_start(w: &WallRow, na: P, nb: P) -> Result<f64, Error> {
+    let (old, new) = (sub(w.b, w.a), sub(nb, na));
+    if nb != w.b || na == w.a || len(old) < 1e-9 || len(new) < 1e-9 {
+        return Ok(0.0);
+    }
+    let (u, v) = (unit(old), unit(new));
+    if dot(u, v) < PULL_COS {
+        return Ok(0.0);
+    }
+    if w.bulge == 0.0 {
+        return Ok(dot(sub(na, w.a), u));
+    }
+    let t = Target::Wall(0);
+    Ok(axis_len(w, t)? - axis_len(&WallRow { a: na, b: nb, bulge: w.bulge }, t)?)
+}
+
+/// Cosine of 10 degrees: up to here a pulled start lengthens or shortens the wall, beyond it turns it.
+const PULL_COS: f64 = 0.984_807_753;
+
 impl Model {
     /// The ends of a wall put at `a` and `b`, the walls joined to them following (one operation).
     /// Returns the walls that stayed, their corner now open, and why.
@@ -2234,12 +2255,8 @@ impl Model {
                 let w = wall_row(db, wall)?;
                 let shift = if wall != id {
                     dot(sub(na, w.a), unit(sub(w.b, w.a)))
-                } else if nb == w.b && na != w.a {
-                    // only the start is pulled: they keep their distance to the end that stands
-                    let t = Target::Wall(wall);
-                    axis_len(&w, t)? - axis_len(&WallRow { a: na, b: nb, bulge: w.bulge }, t)?
                 } else {
-                    0.0
+                    pulled_start(&w, na, nb)?
                 };
                 if shift.abs() > 1e-9 {
                     inv = inv.restore(db, "opening", "wall", wall)?;
