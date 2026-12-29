@@ -2215,12 +2215,13 @@ fn pulled_start(w: &WallRow, na: P, nb: P) -> Result<f64, Error> {
     if nb != w.b || na == w.a || len(old) < 1e-9 || len(new) < 1e-9 {
         return Ok(0.0);
     }
-    let (u, v) = (unit(old), unit(new));
-    if dot(u, v) < PULL_COS {
+    let (u, v, d) = (unit(old), unit(new), sub(na, w.a));
+    // a start put sideways is one half of a move, not a pull
+    if dot(u, v) < PULL_COS || dot(d, u).abs() < cross(d, u).abs() {
         return Ok(0.0);
     }
     if w.bulge == 0.0 {
-        return Ok(dot(sub(na, w.a), u));
+        return Ok(dot(d, u));
     }
     let t = Target::Wall(0);
     Ok(axis_len(w, t)? - axis_len(&WallRow { a: na, b: nb, bulge: w.bulge }, t)?)
