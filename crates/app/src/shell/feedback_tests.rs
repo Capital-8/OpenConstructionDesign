@@ -176,26 +176,27 @@ fn the_palette_and_the_help_panel_name_the_command() {
 
 #[test]
 fn a_copied_report_is_offered_both_forms() {
-    for (label, url) in [("feedback.open_form", community_url(Kind::Bug)), ("", github_url(Kind::Bug))] {
-        let (mut a, ctx) = app();
-        assert!(a.run(super::super::report_win::COMMAND));
-        // the window opens once the picture of the program was taken or given up
-        let find = |a: &mut EditorApp, key: &str| {
-            let word = a.sh.cat.t(key);
-            (0..200).find_map(|_| texts(&pass(a, &ctx, vec![]).1, &word).first().copied())
-        };
-        let title = find(&mut a, "report.title").expect("the report window");
-        let body = title + egui::vec2(0.0, 120.0);
-        super::super::report_win::fill("the wall is gone");
-        settle(&mut a, &ctx);
-        to_end(&mut a, &ctx, body);
-        let copy = find(&mut a, "report.copy").expect("the copy button");
-        let offer = a.sh.cat.t("feedback.open_form");
-        assert!(texts(&settle(&mut a, &ctx), &offer).is_empty(), "no form before the text is copied");
-        assert!(click_at(&mut a, &ctx, copy).is_empty());
-        to_end(&mut a, &ctx, body);
+    let (mut a, ctx) = app();
+    assert!(a.run(super::super::report_win::COMMAND));
+    // the window opens once the picture of the program was taken or given up
+    let find = |a: &mut EditorApp, key: &str| {
+        let word = a.sh.cat.t(key);
+        (0..200).find_map(|_| texts(&pass(a, &ctx, vec![]).1, &word).first().copied())
+    };
+    let title = find(&mut a, "report.title").expect("the report window");
+    let body = title + egui::vec2(0.0, 120.0);
+    super::super::report_win::fill("the wall is gone");
+    settle(&mut a, &ctx);
+    to_end(&mut a, &ctx, body);
+    let copy = find(&mut a, "report.copy").expect("the copy button");
+    let offer = a.sh.cat.t("feedback.open_form");
+    assert!(texts(&settle(&mut a, &ctx), &offer).is_empty(), "no form before the text is copied");
+    assert!(click_at(&mut a, &ctx, copy).is_empty());
+    to_end(&mut a, &ctx, body);
+    // one window, both buttons: it stays open after the first
+    let form = a.sh.cat.t("feedback.open_form");
+    for (word, url) in [(form, community_url(Kind::Bug)), ("GitHub".to_string(), github_url(Kind::Bug))] {
         let shapes = settle(&mut a, &ctx);
-        let word = if label.is_empty() { "GitHub".to_string() } else { a.sh.cat.t(label) };
         let at = *texts(&shapes, &word).first().unwrap_or_else(|| panic!("no {word}"));
         assert_eq!(click_at(&mut a, &ctx, at), [url]);
     }
