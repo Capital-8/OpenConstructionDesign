@@ -305,6 +305,21 @@ fn corner(la: i32, lb: i32, deg: i32, ta: Vec<i32>, tb: Vec<i32>, ha: f64, hb: f
     [Wall { a: (0.0, 0.0), b: polar(la, 0), t: ta, h: ha }, Wall { a: (0.0, 0.0), b: polar(lb, deg), t: tb, h: hb }]
 }
 
+/// Nodes whose filler ran out and back on one line: the body of its owner did not close.
+#[test]
+fn four_walls_with_two_nearly_in_line() {
+    let nodes = [
+        ([318, 250, 250, 250], [0, 42, 115, 181], [vec![5], vec![17], vec![5], vec![2, 7, 11]]),
+        ([250, 381, 412, 573], [0, 46, 98, 170], [vec![18, 6, 18], vec![5, 10], vec![6, 14], vec![3, 2]]),
+    ];
+    for (ls, at, t) in nodes {
+        let walls: Vec<Wall> = (0..4).map(|i| Wall { a: (0.0, 0.0), b: polar(ls[i], at[i]), t: t[i].clone(), h: 2.0 }).collect();
+        let (mut m, l) = model();
+        let ids = build(&mut m, l, &walls).unwrap();
+        joined(&m, &walls, &ids).unwrap();
+    }
+}
+
 proptest! {
     #![proptest_config(cases(150))]
 
