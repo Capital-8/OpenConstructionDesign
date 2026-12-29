@@ -274,3 +274,30 @@ fn three_walls_meet_without_a_line_inside_the_corner() {
         }
     }
 }
+
+/// The piece between three walls goes through the whole wall but belongs to one layer: that layer
+/// stays as thin as it is built, and both sheets of a panel are drawn alike.
+#[test]
+fn the_piece_between_three_walls_does_not_thicken_its_layer() {
+    use crate::{LayerSpec, Model, PlanViewSpec, WallSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let of = |material: &str, thickness: f64| LayerSpec { material: material.into(), thickness };
+    let wall_type = m.add_wall_type("Panel", &[of("Steel", 0.0006), of("Insulation", 0.0988), of("Steel", 0.0006)]).unwrap();
+    let walls = [0.0f64, 120.0, 240.0].map(|a| WallSpec {
+        a: (0.0, 0.0),
+        b: (a.to_radians().cos() * 4.0, a.to_radians().sin() * 4.0),
+        level,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type,
+        offset0: None,
+    });
+    m.add_walls(&walls).unwrap();
+    let view = m.plan_view(&PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+    let rings = view.prims.iter().filter(|p| matches!(p, ViewPrim::Cut { .. })).count();
+    assert_eq!(rings, 10, "nine layers and the piece between them");
+    let rs = read(&view.prims, &|_| 0);
+    let sheets: Vec<&Region> = rs.iter().filter(|r| r.material == "Steel").collect();
+    assert!(sheets.len() == 7 && sheets.iter().all(|r| r.core && (r.wide - 0.0006).abs() < 1e-4), "{:?}", sheets.iter().map(|r| (r.wide, r.core)).collect::<Vec<_>>());
+}
