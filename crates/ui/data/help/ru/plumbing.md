@@ -1,4 +1,4 @@
-# Водопровод и канализация: трубы и приборы
+# Водопровод и канализация
 @tags сантехника, водопровод, канализация, дренаж, труба, прибор, уклон, plumbing, pipe
 @commands mep.fixture mep.pipe mep.fitting mep.connect mep.system mep.route mep.check_system
 @see mep mep_equipment mep_systems clash
