@@ -833,6 +833,17 @@ mod tests {
     }
 
     #[test]
+    fn a_room_name_keeps_off_the_labels_or_says_it_cannot() {
+        let room = vec![vec![[0.0, 0.0], [30.0, 0.0], [30.0, 20.0], [0.0, 20.0]]];
+        let name = [10.0, 8.0, 20.0, 12.0];
+        let (d, clear) = place_inside(name, &room, &box_edges(&[[0.0, 5.0, 30.0, 11.0]]), &[]).unwrap();
+        assert!(clear && (8.0 + d[1] >= 11.0 || 12.0 + d[1] <= 5.0), "{d:?}");
+        // labels at every height: no place is clear, and the caller is told so
+        let full: Vec<Box4> = (0..10).map(|k| [0.0, 2.0 * f64::from(k), 30.0, 2.0 * f64::from(k) + 1.0]).collect();
+        assert!(!place_inside(name, &room, &box_edges(&full), &[]).unwrap().1);
+    }
+
+    #[test]
     fn a_section_line_stops_at_a_note() {
         let mut m = vec![text(10.0, 0.0, 0.0, "17 risers 176, going 277", NOTES)];
         m.push(line([20.0, -20.0], [20.0, 20.0], TAGS));
