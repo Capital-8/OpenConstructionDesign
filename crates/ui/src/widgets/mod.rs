@@ -360,6 +360,19 @@ pub fn key_parts(keys: &str) -> impl Iterator<Item = &str> {
     })
 }
 
+/// A widget reads from the right here: the language does, and the lines around it start there.
+pub(crate) fn turned(ui: &Ui) -> bool {
+    crate::i18n::rtl() && ui.layout().prefer_right_to_left()
+}
+
+/// `r` at its place inside `span` when that is read from the right.
+pub(crate) fn turn(turned: bool, span: Rect, r: Rect) -> Rect {
+    match turned {
+        true => Rect::from_x_y_ranges(span.left() + span.right() - r.right()..=span.left() + span.right() - r.left(), r.y_range()),
+        false => r,
+    }
+}
+
 /// Keyboard shortcut chip: each key in its own rounded cap.
 pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     // a key combination is read from the left in every language
