@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC klasa",
  "cls.from_family": "Kao u obitelji",
  "cls.pick": "Odaberi elemente bez kôda",
- "cls.all_coded": "Svaki element ima kôd"
+ "cls.all_coded": "Svaki element ima kôd",
+ "cls.own_codes": "Elementi koji zadržavaju vlastiti, drukčiji kôd: {n}"
 }
