@@ -6,6 +6,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use ddc_geom::mep::{duct_sizing, fittings, Domain, PipeMaterial, Shape, SystemKind};
+use rusqlite::types::Value;
 
 use super::manual::{accepts, link_port, port_row};
 use super::{edit, invalid, p3, size_label, FittingKind, MepNetwork, RunSpec};
@@ -319,6 +320,16 @@ impl Model {
                         if let Some(row) = port_row(db, *comp, name)?.filter(|r| r.system == Some(cur.system)) {
                             inv = link_port(db, *comp, name, system, row.stub)?.then(inv);
                         }
+                    }
+                    // the cables of a panel run where its trays went
+                    let panels: HashSet<i64> = links.iter().map(|l| l.0).collect();
+                    for panel in panels {
+                        let own = [Value::Integer(panel), Value::Integer(cur.system)];
+                        inv = inv.restore_where(db, "elec_circuit", "panel=?1 AND system=?2", &own)?;
+                        db.execute(
+                            "UPDATE elec_circuit SET system=?3 WHERE panel=?1 AND system=?2",
+                            [panel, cur.system, system],
+                        )?;
                     }
                     Ok(((), id, inv))
                 })?;
