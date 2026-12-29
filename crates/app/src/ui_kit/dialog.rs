@@ -459,22 +459,28 @@ impl<'o> Dialog<'o> {
 }
 
 /// A window whose size follows its content is painted once it has settled: a pass in which it
-/// still changed is laid out again, unless the pointer is dragging something.
+/// still changed, or it was not there before, is laid out again, unless the pointer is dragging
+/// something. A size that goes back and forth never settles and is left alone.
 fn settle(ctx: &egui::Context, id: Id, now: Vec2) {
     let key = id.with("settle");
-    let was = ctx.data_mut(|d| {
-        let was = d.get_temp::<Vec2>(key);
-        d.insert_temp(key, now);
-        was
-    });
-    if was.is_some_and(|w| (w - now).abs().max_elem() > 0.5) && !ctx.input(|i| i.pointer.any_down()) {
-        ctx.options_mut(|o| o.max_passes = o.max_passes.saturating_add(SETTLE_PASSES.saturating_sub(o.max_passes.get())));
+    let pass = ctx.cumulative_pass_nr();
+    let before = ctx.data(|d| d.get_temp::<(u64, Vec2, Option<Vec2>)>(key)).filter(|b| b.0 + 1 >= pass);
+    ctx.data_mut(|d| d.insert_temp(key, (pass, now, before.map(|b| b.1))));
+    let other = |w: Vec2| (w - now).abs().max_elem() > 0.5;
+    let moved = before.is_none_or(|(_, was, older)| other(was) && older.is_none_or(other));
+    if moved && !ctx.input(|i| i.pointer.any_down()) {
+        more_passes(ctx);
         ctx.request_discard("a window found its size");
         ctx.request_repaint();
     }
 }
 
 const SETTLE_PASSES: usize = 4;
+
+/// egui reads the limit when a frame begins, so the shell raises it before the first window.
+fn more_passes(ctx: &egui::Context) {
+    ctx.options_mut(|o| o.max_passes = o.max_passes.saturating_add(SETTLE_PASSES.saturating_sub(o.max_passes.get())));
+}
 
 /// The resize grip in the bottom left corner, egui's three strokes turned over.
 fn left_grip(ctx: &egui::Context, layer: LayerId, window: egui::Rect, size: f32) {
@@ -802,6 +808,7 @@ fn scope(ctx: &egui::Context) -> Keys {
 
 /// Call first thing in the frame; `overlay` is true while the palette or a menu is open.
 pub fn keys_frame_begin(ctx: &egui::Context, overlay: bool) {
+    more_passes(ctx);
     resolve_owner(ctx, overlay);
     MODAL_UP.with(|m| m.set(!stack(ctx).items.is_empty()));
 }
@@ -2127,18 +2134,14 @@ mod tests {
     #[test]
     fn a_window_without_an_open_flag_ignores_esc() {
         let ctx = ddc_ui::theme::headless_ctx();
-        let mut shown = 0;
-        for i in [input(vec![]), input(vec![]), key_input(Key::Escape)] {
+        // one frame may take several passes: the window is there in every one of them
+        for (k, i) in [input(vec![]), input(vec![]), key_input(Key::Escape), input(vec![])].into_iter().enumerate() {
+            let mut shown = vec![];
             let _ = ctx.run(i, |c| {
-                if Dialog::new("t.noesc", "T", DialogSize::Confirm)
-                    .show(c, |_| {})
-                    .is_some()
-                {
-                    shown += 1;
-                }
+                shown.push(Dialog::new("t.noesc", "T", DialogSize::Confirm).show(c, |_| {}).is_some());
             });
+            assert!(!shown.is_empty() && shown.iter().all(|s| *s), "frame {k}: {shown:?}");
         }
-        assert_eq!(shown, 3);
     }
 
     /// Windows go through the scaffold; the floating inspector is a panel, not a dialog.

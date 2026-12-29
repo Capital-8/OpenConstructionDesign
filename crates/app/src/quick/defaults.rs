@@ -20,6 +20,11 @@ pub fn tool_key(ed: &Editor) -> Option<String> {
             crate::opening_tool::Kind::Void => "void".into(),
         });
     }
+    // any armed tool reads as the wall's mode: a text or a leader has no defaults, and it is
+    // `follow` that knows the views it is drawn in
+    if crate::annot_text::armed() {
+        return None;
+    }
     match ed.wall_mode() {
         Mode::Polyline | Mode::Rect => Some("wall".into()),
         // picks lines of the plan's drawing: it has no defaults, but a sheet or section hides it

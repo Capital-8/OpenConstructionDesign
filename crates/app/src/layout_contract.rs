@@ -2265,8 +2265,12 @@ fn probe_tells_a_cut_footer_from_a_scrolled_row() {
             ctx,
             |ui| {
                 if footer {
-                    ui.add_space(ui.available_height()); // design-lint: data (overflow probe)
-                    let _ = ui.button("Save"); // design-lint: widget (probe fixture)
+                    // a child of its own: the window neither grows nor scrolls to hold it
+                    let at = ui.max_rect().left_bottom() - egui::vec2(0.0, 6.0); // design-lint: data (overflow probe)
+                    let under = egui::Rect::from_min_size(at, egui::vec2(120.0, 40.0)); // design-lint: data (overflow probe)
+                    let mut foot = ui.new_child(egui::UiBuilder::new().max_rect(under));
+                    foot.set_clip_rect(ui.ctx().screen_rect());
+                    let _ = foot.button("Save"); // design-lint: widget (probe fixture)
                     return;
                 }
                 egui::ScrollArea::vertical().auto_shrink([false, false]).show(ui, |ui| {
