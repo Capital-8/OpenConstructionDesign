@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Beban pendinginan",
  "room_loads.param.heating_per_area": "Beban pemanasan per luas",
  "room_loads.param.outdoor_air": "Udara luar",
- "room_loads.param.group": "Beban"
+ "room_loads.param.group": "Beban",
+ "room_loads.assumed": "Tidak ada nilai yang diketahui untuk: {fields}. Asumsi program sendiri digunakan, harap periksa; masukkan nilai Anda di Nilai desain."
 }

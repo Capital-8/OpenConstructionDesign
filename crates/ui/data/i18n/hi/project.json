@@ -73,5 +73,6 @@
  "project.kept_review.remove": "चुने हुए हटाएँ",
  "project.kept_review.sure": "चुने हुए संस्करण हमेशा के लिए हटाएँ? चुने हुए: {n}। बटन फिर से दबाएँ।",
  "project.kept_review.empty": "कोई रखा गया संस्करण नहीं है।",
- "project.kept_review.done": "हटाए गए संस्करण: {n}। उपयोग में होने या बदल जाने के कारण बचे: {left}।"
+ "project.kept_review.done": "हटाए गए संस्करण: {n}। उपयोग में होने या बदल जाने के कारण बचे: {left}।",
+ "project.values_withdrawn": "इनके लिए अब कोई मान साथ नहीं दिया जाता: {fields}। कृपया अपने मान \"डिज़ाइन मान\" में दर्ज करें।"
 }

@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Obciążenie chłodnicze",
  "room_loads.param.heating_per_area": "Obciążenie grzewcze na powierzchnię",
  "room_loads.param.outdoor_air": "Powietrze zewnętrzne",
- "room_loads.param.group": "Obciążenia"
+ "room_loads.param.group": "Obciążenia",
+ "room_loads.assumed": "Brak znanej wartości dla: {fields}. Użyto własnego założenia programu, proszę je sprawdzić; własne wartości można wprowadzić w oknie Wartości projektowe."
 }

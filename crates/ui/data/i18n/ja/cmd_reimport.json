@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "保管されたバージョンを確認",
  "cmd.file.review_kept.desc": "保存の前に取り分けられたバージョンを一覧表示し、不要なものを削除します。",
  "cmd.file.show_kept": "保管されたバージョンを表示",
- "cmd.file.show_kept.desc": "別のプログラムが書き込み、保存の前に保管されたバージョンをフォルダで表示します。"
+ "cmd.file.show_kept.desc": "別のプログラムが書き込み、保存の前に保管されたバージョンをフォルダで表示します。",
+ "cmd.file.design_values": "設計値を開く",
+ "cmd.file.design_values.desc": "プロジェクトの設計値を入力するウィンドウを開きます。"
 }

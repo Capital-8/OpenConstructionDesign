@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Eemalda valitud",
  "project.kept_review.sure": "Kas eemaldada valitud versioonid jäädavalt? Valitud: {n}. Vajutage nuppu uuesti.",
  "project.kept_review.empty": "Alles hoitud versioone ei ole.",
- "project.kept_review.done": "Alles hoitud versioone eemaldatud: {n}. Alles, sest kasutusel või muudetud: {left}."
+ "project.kept_review.done": "Alles hoitud versioone eemaldatud: {n}. Alles, sest kasutusel või muudetud: {left}.",
+ "project.values_withdrawn": "Väärtust ei tarnita enam kaasa: {fields}. Palun sisestage oma väärtused aknas Projekteerimisväärtused."
 }

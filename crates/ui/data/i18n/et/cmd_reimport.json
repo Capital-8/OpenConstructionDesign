@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Vaata üle alles hoitud versioonid",
  "cmd.file.review_kept.desc": "Loetle enne salvestamist kõrvale pandud versioonid ja eemalda need, mida enam ei vaja.",
  "cmd.file.show_kept": "Näita alles hoitud versiooni",
- "cmd.file.show_kept.desc": "Näita kaustas versiooni, mille oli kirjutanud teine programm ja mis hoiti enne salvestamist alles."
+ "cmd.file.show_kept.desc": "Näita kaustas versiooni, mille oli kirjutanud teine programm ja mis hoiti enne salvestamist alles.",
+ "cmd.file.design_values": "Ava Projekteerimisväärtused",
+ "cmd.file.design_values.desc": "Avab akna, kus sisestatakse projekti projekteerimisväärtused."
 }

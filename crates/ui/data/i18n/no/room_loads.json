@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Kjølelast",
  "room_loads.param.heating_per_area": "Oppvarmingslast per areal",
  "room_loads.param.outdoor_air": "Uteluft",
- "room_loads.param.group": "Laster"
+ "room_loads.param.group": "Laster",
+ "room_loads.assumed": "Ingen verdi er kjent for: {fields}. Programmets egen antakelse ble brukt, kontroller den; legg inn dine egne i Dimensjonerende verdier."
 }

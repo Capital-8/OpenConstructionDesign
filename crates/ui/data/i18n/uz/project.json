@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Tanlanganlarni o'chirish",
  "project.kept_review.sure": "Tanlangan versiyalar butunlay o'chirilsinmi? Tanlangan: {n}. Tugmani yana bosing.",
  "project.kept_review.empty": "Saqlab qolingan versiyalar yo'q.",
- "project.kept_review.done": "O'chirilgan versiyalar: {n}. Ishlatilayotgani yoki o'zgargani uchun qolgani: {left}."
+ "project.kept_review.done": "O'chirilgan versiyalar: {n}. Ishlatilayotgani yoki o'zgargani uchun qolgani: {left}.",
+ "project.values_withdrawn": "Quyidagilar uchun qiymat endi birga berilmaydi: {fields}. O‘z qiymatlaringizni «Loyihaviy qiymatlar» oynasida kiriting."
 }

@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Vérifier les versions conservées",
  "cmd.file.review_kept.desc": "Lister les versions mises de côté avant les enregistrements et supprimer celles dont vous n'avez plus besoin.",
  "cmd.file.show_kept": "Afficher la version conservée",
- "cmd.file.show_kept.desc": "Afficher dans son dossier la version écrite par un autre programme, conservée avant un enregistrement."
+ "cmd.file.show_kept.desc": "Afficher dans son dossier la version écrite par un autre programme, conservée avant un enregistrement.",
+ "cmd.file.design_values": "Ouvrir Valeurs de calcul",
+ "cmd.file.design_values.desc": "Ouvre la fenêtre où sont saisies les valeurs de calcul du projet."
 }

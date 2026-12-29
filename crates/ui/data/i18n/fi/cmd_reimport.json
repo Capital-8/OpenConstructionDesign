@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Tarkista säilytetyt versiot",
  "cmd.file.review_kept.desc": "Luettele ennen tallennusta sivuun siirretyt versiot ja poista ne, joita et enää tarvitse.",
  "cmd.file.show_kept": "Näytä säilytetty versio",
- "cmd.file.show_kept.desc": "Näytä kansiossaan toisen ohjelman kirjoittama versio, joka säilytettiin ennen tallennusta."
+ "cmd.file.show_kept.desc": "Näytä kansiossaan toisen ohjelman kirjoittama versio, joka säilytettiin ennen tallennusta.",
+ "cmd.file.design_values": "Avaa Suunnitteluarvot",
+ "cmd.file.design_values.desc": "Avaa ikkunan, jossa projektin suunnitteluarvot syötetään."
 }

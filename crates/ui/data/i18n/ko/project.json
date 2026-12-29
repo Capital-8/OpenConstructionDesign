@@ -73,5 +73,6 @@
  "project.kept_review.remove": "선택 항목 제거",
  "project.kept_review.sure": "선택한 버전을 영구적으로 제거할까요? 선택됨: {n}. 버튼을 다시 누르세요.",
  "project.kept_review.empty": "보관된 버전이 없습니다.",
- "project.kept_review.done": "제거한 버전: {n}. 사용 중이거나 변경되어 남아 있는 버전: {left}."
+ "project.kept_review.done": "제거한 버전: {n}. 사용 중이거나 변경되어 남아 있는 버전: {left}.",
+ "project.values_withdrawn": "다음 항목의 값은 더 이상 제공되지 않습니다: {fields}. 설계값에서 값을 입력하세요."
 }

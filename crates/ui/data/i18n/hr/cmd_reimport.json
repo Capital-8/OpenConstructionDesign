@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Pregledaj sačuvane verzije",
  "cmd.file.review_kept.desc": "Prikaži verzije odložene prije spremanja i ukloni one koje više nisu potrebne.",
  "cmd.file.show_kept": "Prikaži sačuvanu verziju",
- "cmd.file.show_kept.desc": "Prikaži u mapi verziju koju je zapisao drugi program, sačuvanu prije spremanja."
+ "cmd.file.show_kept.desc": "Prikaži u mapi verziju koju je zapisao drugi program, sačuvanu prije spremanja.",
+ "cmd.file.design_values": "Otvori Projektne vrijednosti",
+ "cmd.file.design_values.desc": "Otvara prozor u kojem se unose projektne vrijednosti projekta."
 }

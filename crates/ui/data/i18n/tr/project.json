@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Seçilenleri kaldır",
  "project.kept_review.sure": "Seçilen sürümler kalıcı olarak kaldırılsın mı? Seçilen: {n}. Düğmeye yeniden basın.",
  "project.kept_review.empty": "Saklanan sürüm yok.",
- "project.kept_review.done": "Kaldırılan saklanan sürüm: {n}. Kullanımda veya değişmiş olduğu için duran: {left}."
+ "project.kept_review.done": "Kaldırılan saklanan sürüm: {n}. Kullanımda veya değişmiş olduğu için duran: {left}.",
+ "project.values_withdrawn": "Şunlar için artık değer sağlanmıyor: {fields}. Lütfen kendi değerlerinizi Tasarım değerleri penceresinde girin."
 }

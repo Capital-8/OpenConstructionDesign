@@ -73,5 +73,6 @@
  "project.kept_review.remove": "הסרת הנבחרות",
  "project.kept_review.sure": "להסיר לצמיתות את הגרסאות שנבחרו? נבחרו: {n}. יש ללחוץ שוב על הלחצן.",
  "project.kept_review.empty": "אין גרסאות שמורות.",
- "project.kept_review.done": "גרסאות שמורות שהוסרו: {n}. נשארו כי הן בשימוש או השתנו: {left}."
+ "project.kept_review.done": "גרסאות שמורות שהוסרו: {n}. נשארו כי הן בשימוש או השתנו: {left}.",
+ "project.values_withdrawn": "כבר לא מסופק ערך עבור: {fields}. נא להזין ערכים משלך בחלון „ערכי תכנון”."
 }
