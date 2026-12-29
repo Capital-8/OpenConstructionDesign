@@ -765,6 +765,7 @@ pub use phases::{
     put_phase_in_batch, phases_in_batch, Renovation,
 };
 pub use repair::{affected_elements, save_repaired_copy, Affected, Repair};
+pub use schema::LAST_REFUSING;
 pub use project::{
     autosave_file, open_project_copy, probe_project, remove_db_files, replace_file,
     save_project_file, save_project_file_guarded, LockError, LockHolder, OpenedCopy, ProjectError,

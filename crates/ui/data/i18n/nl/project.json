@@ -37,6 +37,7 @@
  "project.save_failed.title": "Project niet opgeslagen",
  "project.save_failed.body": "Het bestand kon niet worden geschreven: {detail}. Het vorige bestand is ongewijzigd en uw wijzigingen zijn er nog. Maak schijfruimte vrij of kies een andere map.",
  "project.upgraded": "Project naar het huidige formaat bijgewerkt. Vorige versie van het bestand: {backup}",
+ "project.upgraded_older": "Het bestand zelf verandert pas wanneer u opslaat. Daarna kunnen versie {version} en ouder het niet meer openen. Maak daarvoor een kopie van de vorige versie van het bestand en geef de kopie een naam die eindigt op .ddc.",
  "project.upgraded_ro": "Project in de werkkopie naar het huidige formaat bijgewerkt. Het bestand is niet gewijzigd.",
  "project.read_only_toast": "Alleen-lezen geopend: Opslaan vraagt om een nieuwe naam",
  "project.filter": "DDC-project",
