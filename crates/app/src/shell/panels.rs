@@ -61,6 +61,9 @@ pub(super) fn file_title_max(bar_w: f32) -> f32 {
     (bar_w * 0.16).clamp(xl * 2.5, xl * 7.5)
 }
 
+/// Bar width from which the Feedback button carries its word.
+const FEEDBACK_WORD_MIN: f32 = 1200.0;
+
 impl EditorApp {
     pub(super) fn title_bar(&mut self, ui: &mut egui::Ui, fire: &mut Vec<String>) {
         let full = ui.max_rect();
@@ -154,7 +157,9 @@ impl EditorApp {
         });
         widgets::vdivider(ui, &self.sh.theme, 24.0);
         // the Help icon takes the bar's right end; the work-mode group ends before it
-        let help_w = self.sh.theme.d().control + 4.0 + ddc_ui::theme::space::XS;
+        let word = full.width() >= FEEDBACK_WORD_MIN;
+        let feedback_w = super::feedback_win::button_width(self, ui, word) + ddc_ui::theme::space::XS;
+        let help_w = self.sh.theme.d().control + 4.0 + ddc_ui::theme::space::XS + feedback_w;
         let mut bar = full;
         bar.max.x -= help_w;
         self.quick_access(ui, bar, fire);
@@ -230,9 +235,14 @@ impl EditorApp {
         let at = egui::UiBuilder::new()
             .max_rect(slot)
             .layout(egui::Layout::left_to_right(egui::Align::Center));
-        if ui.scope_builder(at, |ui| self.icon_cmd(ui, "app.help", false, true)).inner {
-            fire.push("app.help".into());
-        }
+        ui.scope_builder(at, |ui| {
+            if super::feedback_win::button(self, ui, word) {
+                fire.push(super::feedback_win::COMMAND.into());
+            }
+            if self.icon_cmd(ui, "app.help", false, true) {
+                fire.push("app.help".into());
+            }
+        });
     }
 
     /// The browser panel at `width` points, for the layout probe.

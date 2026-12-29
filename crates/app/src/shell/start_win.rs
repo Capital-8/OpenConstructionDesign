@@ -800,30 +800,39 @@ impl EditorApp {
     }
 
     fn start_header(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>) {
-        let s = &mut self.sh;
-        let (th, c) = (&s.theme, &s.cat);
+        let mut feedback = false;
         ui.horizontal(|ui| {
-            crate::brand::design_mark(ui, th, 28.0);
-            ui.label(
-                RichText::new(c.t("start.brand"))
-                    .font(th.font(Role::Heading))
-                    .color(th.c("text.primary")),
-            );
-            ui.label(
-                RichText::new(env!("CARGO_PKG_VERSION"))
-                    .font(th.font(Role::Caption))
-                    .color(th.c("text.secondary")),
-            );
+            self.start_brand(ui);
             ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
-                let tip = c.t("cmd.mgr.settings");
-                if widgets::icon_button(ui, &mut s.icons, th, "settings", false, &tip).clicked() {
+                let s = &mut self.sh;
+                let tip = s.cat.t("cmd.mgr.settings");
+                if widgets::icon_button(ui, &mut s.icons, &s.theme, "settings", false, &tip).clicked() {
                     *act = Some(Act::Run("mgr.settings"));
                 }
-                if crate::ui_kit::link(ui, c.t("start.skip")).on_hover_text("Esc").clicked() {
+                feedback = super::feedback_win::button(self, ui, true);
+                if crate::ui_kit::link(ui, self.sh.cat.t("start.skip")).on_hover_text("Esc").clicked() {
                     *act = Some(Act::Skip);
                 }
             });
         });
+        if feedback {
+            *act = Some(Act::Run(super::feedback_win::COMMAND));
+        }
+    }
+
+    fn start_brand(&mut self, ui: &mut egui::Ui) {
+        let (th, c) = (&self.sh.theme, &self.sh.cat);
+        crate::brand::design_mark(ui, th, 28.0);
+        ui.label(
+            RichText::new(c.t("start.brand"))
+                .font(th.font(Role::Heading))
+                .color(th.c("text.primary")),
+        );
+        ui.label(
+            RichText::new(env!("CARGO_PKG_VERSION"))
+                .font(th.font(Role::Caption))
+                .color(th.c("text.secondary")),
+        );
     }
 
     /// The assistant first: describe the project in words and the AI panel takes it from there.
