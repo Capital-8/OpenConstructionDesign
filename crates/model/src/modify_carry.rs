@@ -95,6 +95,45 @@ pub(super) fn copy(db: &Connection, s: &mut Snapshots, table: &str, old: i64, ne
     Ok(())
 }
 
+/// The second part `new` of wall `wall` cut at `t` is the same wall: values, phase, stacked type,
+/// attachments and the sweeps lying past the cut.
+pub(super) fn split_wall(db: &Connection, s: &mut Snapshots, wall: i64, new: i64, t: f64) -> Result<(), Error> {
+    super::line_ops::copy_sides(db, s, "wall", wall, new)?;
+    for table in ["wall_stack", "wall_attach", "wall_attach_level"] {
+        if has(db, table)? {
+            s.watermark(db, table)?;
+            dup_rows(db, table, "wall", wall, &[("wall", new)])?;
+        }
+    }
+    if !has(db, "wall_sweep")? {
+        return Ok(());
+    }
+    let runs: Vec<(i64, f64, f64)> = db
+        .prepare("SELECT id,s0,s1 FROM wall_sweep WHERE wall=?1 ORDER BY id")?
+        .query_map([wall], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+        .collect::<Result<_, _>>()?;
+    if runs.is_empty() {
+        return Ok(());
+    }
+    s.watermark(db, "wall_sweep")?;
+    s.save(db, "wall_sweep", "wall", wall)?;
+    for (id, s0, s1) in runs {
+        if s1 > t {
+            db.execute(
+                "INSERT INTO wall_sweep(wall,reveal,left_,s0,s1,profile) \
+                 SELECT ?2,reveal,left_,?3,?4,profile FROM wall_sweep WHERE id=?1",
+                params![id, new, (s0 - t).max(0.0), s1 - t],
+            )?;
+        }
+        if s0 < t {
+            db.execute("UPDATE wall_sweep SET s1=?2 WHERE id=?1", params![id, s1.min(t)])?;
+        } else {
+            db.execute("DELETE FROM wall_sweep WHERE id=?1", [id])?;
+        }
+    }
+    Ok(())
+}
+
 /// Copies raised to another height leave behind the attachments that belong to the old one.
 pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Error> {
     let slabs: Vec<i64> = made.iter().filter_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).collect();

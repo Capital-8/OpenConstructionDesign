@@ -875,7 +875,7 @@ fn dup_side(
 }
 
 /// Parameters, phase, design option, joins and cuts of the second part, as of the first.
-fn copy_sides(
+pub(super) fn copy_sides(
     db: &Connection,
     s: &mut Snapshots,
     table: &'static str,

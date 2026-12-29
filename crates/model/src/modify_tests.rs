@@ -1777,3 +1777,30 @@ fn a_copy_keeps_values_and_sweeps_but_not_the_element_key() {
     let n: i64 = f.m.sql().query_row(held, [crate::KEY_PROP], |r| r.get(0)).unwrap();
     assert_eq!(n, 1);
 }
+
+/// A split wall is still one wall in two parts: the new part is not "new construction".
+#[test]
+fn a_split_wall_keeps_phase_values_and_sweeps_on_both_parts() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    f.m.set_prop("wall", w, "Comments", Some((Value::Text("fire wall".into()), ""))).unwrap();
+    let profile = ddc_geom::wall_edit::rect_profile(0.05, 0.1, 0.0, false);
+    f.m.add_wall_sweep(w, &ddc_geom::wall_edit::Sweep { profile, s0: 0.0, s1: 6.0, reveal: false, left: true }).unwrap();
+    let first = crate::phases::first(&f.m.db).unwrap().unwrap();
+    let late = f.m.add_phase("Later", None).unwrap();
+    f.m.set_current_phase(late).unwrap();
+    let before = db_hash(&f.m);
+
+    let n = f.m.split_wall_at(w, (2.0, 0.0)).unwrap();
+    for id in [w, n] {
+        let born = "SELECT COALESCE((SELECT created FROM elem_phase WHERE kind='wall' AND ref=?1), ?2)";
+        let at: i64 = f.m.sql().query_row(born, [id, first], |r| r.get(0)).unwrap();
+        assert_eq!(at, first, "wall {id}");
+        assert_eq!(count(&f.m, "SELECT count(*) FROM prop WHERE kind='wall' AND key='Comments' AND ref=?1", id), 1);
+        let run: (f64, f64) =
+            f.m.sql().query_row("SELECT s0,s1 FROM wall_sweep WHERE wall=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(run, (0.0, if id == w { 2.0 } else { 4.0 }), "wall {id}");
+    }
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
