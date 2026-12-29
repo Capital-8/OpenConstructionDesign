@@ -134,11 +134,14 @@ impl EditorApp {
         let history = ((free / button_w).floor().max(0.0) as usize).min(2);
         self.chrome.history = history;
         let row = |id: &str, key: &str| crate::project_ui::menu_row(self, id, key);
-        let moved: Vec<_> = [("edit.undo", "undo"), ("edit.redo", "redo")]
-            .into_iter()
-            .skip(history)
-            .map(|(id, icon)| (id, icon, row(id, &format!("cmd.{id}"))))
-            .collect();
+        let moved: Vec<_> = [
+            ("edit.undo", "undo", self.ed.can_undo()),
+            ("edit.redo", "redo", self.ed.can_redo()),
+        ]
+        .into_iter()
+        .skip(history)
+        .map(|(id, icon, on)| (id, icon, on, row(id, &format!("cmd.{id}"))))
+        .collect();
         let (r_import, r_settings) = (
             row("file.import", "menu.import"),
             row("mgr.settings", "menu.settings"),
@@ -159,8 +162,9 @@ impl EditorApp {
         egui::Popup::menu(&file_resp).show(|ui| {
             crate::project_ui::file_menu(ui, &th, &file_items, &mut self.project_ui, fire);
             widgets::menu_divider(ui, &th);
-            for (id, icon, r) in &moved {
-                if kit_row(ui, &th, Some(*icon), r).clicked() {
+            for (id, icon, on, r) in &moved {
+                let tone = widgets::MenuTone::Normal;
+                if widgets::menu_item_icon(ui, &th, Some(*icon), &r.0, &r.1, tone, *on).clicked() {
                     fire.push((*id).into());
                     ui.close();
                 }
