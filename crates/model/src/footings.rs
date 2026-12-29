@@ -1283,7 +1283,8 @@ impl Model {
                 .delete("raft_vertex", "raft", id)
                 .restore(db, "raft", "id", id)?
                 .restore(db, "raft_vertex", "raft", id)?;
-            if db.execute("DELETE FROM raft WHERE id=?1", [id])? == 0 {
+            // the row is replaced, not deleted first: `insert_raft` takes its type over
+            if !db.prepare("SELECT 1 FROM raft WHERE id=?1")?.exists([id])? {
                 return invalid(format!("no such raft {id}"));
             }
             insert_raft(db, s, Some(id))?;

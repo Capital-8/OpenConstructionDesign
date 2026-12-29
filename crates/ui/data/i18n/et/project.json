@@ -37,7 +37,7 @@
  "project.save_failed.title": "Projekti ei salvestatud",
  "project.save_failed.body": "Faili ei õnnestunud kirjutada: {detail}. Eelmine fail on muutmata ja sinu muudatused on alles. Vabasta kettaruumi või vali teine kaust.",
  "project.upgraded": "Projekt teisendati praegusele formaadile. Faili eelmine versioon: {backup}",
- "project.upgraded_older": "Fail ise muutub alles salvestamisel. Pärast seda ei saa versioon {version} ega vanemad seda enam avada. Nende jaoks tehke faili eelmisest versioonist koopia ja andke koopiale nimi, mille lõpus on .ddc.",
+ "project.upgraded_older": "Fail ise muutub alles salvestamisel. Pärast seda ei saa versioon {version} ega vanemad seda enam avada.",
  "project.upgraded_ro": "Projekt teisendati praegusele formaadile töökoopias. Faili ei muudetud.",
  "project.read_only_toast": "Avatud kirjutuskaitstult: salvestamisel küsitakse uut nime",
  "project.filter": "DDC-projekt",
