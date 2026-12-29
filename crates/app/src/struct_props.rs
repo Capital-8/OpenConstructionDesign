@@ -5,7 +5,7 @@
 //! Also hosts plan highlighting of the selection and beam-system layout rules for the options.
 
 use crate::editor::structx::of_sel;
-use crate::editor::{Editor, OpFn, Sel};
+use crate::editor::{Editor, OpFn};
 use crate::ui_kit;
 use crate::unit_text::{area, vol};
 use crate::units::{
@@ -377,9 +377,6 @@ fn field(ui: &mut egui::Ui, cat: &Catalog, f: &Field, v: &mut f64, u: Units, id:
     }
 }
 
-/// Edit buffer between frames: the selection and values before commit.
-type Buf = (Sel, Vec<f64>);
-
 /// Quantity rows (catalog key, shown value) in the language of `cat`: parts, length when the
 /// element has one, volume, area, then weight when the density is known.
 fn qty_rows(cat: &Catalog, q: &ddc_model::StructQty, u: Units) -> Vec<(&'static str, String)> {
@@ -398,27 +395,34 @@ fn qty_rows(cat: &Catalog, q: &ddc_model::StructQty, u: Units) -> Vec<(&'static 
 
 /// true when a structural element is selected (the panel is drawn).
 pub fn show(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) -> bool {
-    let Some((sel, (kind, id))) = ed
-        .selection
-        .iter()
-        .find_map(|s| of_sel(*s).map(|k| (*s, k)))
-    else {
+    let Some((kind, id)) = ed.selection.iter().find_map(|s| of_sel(*s)) else {
         return false;
     };
+    rows(ui, cat, ed, kind, id, true)
+}
+
+/// The name, levels and fields of a kind whose header and sizes the element panel drew: a shaft,
+/// a grid line, a reference plane, a room separator.
+pub fn below_header(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, kind: &'static str, id: i64) {
+    if !fields(kind).is_empty() {
+        rows(ui, cat, ed, kind, id, false);
+    }
+}
+
+fn rows(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor, kind: &'static str, id: i64, head: bool) -> bool {
     let Ok(init) = values(&ed.model, kind, id) else {
         return false;
     };
     let q = ed.model.struct_quantities(kind, id).ok();
     let u = ed.tool.units;
-    let bid = egui::Id::new("ddc.g6.struct_props");
-    let mut cur = ui
-        .data(|d| d.get_temp::<Buf>(bid))
-        .filter(|b| b.0 == sel && b.1.len() == init.len())
-        .map_or_else(|| init.clone(), |b| b.1);
+    // a field changes its value only as it commits: nothing is kept that an undo would not reach
+    let mut cur = init.clone();
     let mut commit = false;
     let mut rename = None;
     ui_kit::props(ui, "g6.sel", |ui| {
-        ui_kit::kv(ui, &cat.t(&format!("tool.{kind}")), format!("#{id}"));
+        if head {
+            ui_kit::kv(ui, &cat.t(&format!("tool.{kind}")), format!("#{id}"));
+        }
         if let Some(q) = &q {
             let rows = qty_rows(cat, q, u);
             let (head, weight) = rows.split_at(rows.len() - usize::from(q.weight.is_some()));
@@ -432,7 +436,10 @@ pub fn show(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) -> bool {
                 ui_kit::kv_num(ui, &cat.t(k), v.clone());
             }
         }
-        rename = crate::tools::core_rows(ui, cat, &ed.model, kind, id, u);
+        // the length of a separator is an editable row of the element panel
+        if head || kind != "room_sep" {
+            rename = crate::tools::core_rows(ui, cat, &ed.model, kind, id, u);
+        }
         for (f, v) in fields(kind).iter().zip(cur.iter_mut()) {
             commit |= field(ui, cat, f, v, u, id);
         }
@@ -449,7 +456,6 @@ pub fn show(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) -> bool {
         }
     }
     if commit && cur != init {
-        ui.data_mut(|d| d.remove::<Buf>(bid));
         let vals = cur;
         let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
             apply(m, kind, id, &vals)
@@ -457,8 +463,6 @@ pub fn show(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) -> bool {
         if let Err(e) = r {
             ed.status = Some(format!("{}: {e}", cat.t("tool.err.model")));
         }
-    } else {
-        ui.data_mut(|d| d.insert_temp(bid, (sel, cur)));
     }
     ui_kit::hint(ui, cat.t("sp.hint"));
     true
