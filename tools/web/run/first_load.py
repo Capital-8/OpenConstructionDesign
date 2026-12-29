@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-only
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-"""Run-only: cold start and first 3D switch of the published web zip against a run's bundle, on one machine.
+"""Run-only: cold start and first 3D switch of the deployed web build against a run's bundle, on one machine.
 usage: python first_load.py <release tag> <bundle run id>   (needs gh, GH_TOKEN and the repository's tags)"""
-import json, mimetypes, os, shutil, statistics, subprocess, sys, tempfile, threading, time, zipfile
+import hashlib, json, mimetypes, os, shutil, statistics, subprocess, sys, tempfile, threading, time, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import brotli
@@ -113,8 +113,10 @@ def one(pw, url, which, mbit, i):
     print("ROW", which, mbit, i, json.dumps({k: (round(v, 2) if isinstance(v, float) else v) for k, v in r.items()}), flush=True)
     return r
 
-subprocess.run(["gh", "release", "download", TAG, "-p", f"OpenConstructionDesign-{TAG}-web.zip", "-D", str(WORK)], check=True)
-zipfile.ZipFile(WORK / f"OpenConstructionDesign-{TAG}-web.zip").extractall(WORK / "old")
+# the release carries no web asset: "published" is the build deployed to /app, from this run, checked by hash
+subprocess.run(["gh", "run", "download", "52339145328", "-n", "web-editor-bundle", "-D", str(WORK / "old")], check=True)
+got = hashlib.sha256(next((WORK / "old").rglob("ddc_web_editor_bg.wasm")).read_bytes()).hexdigest()
+assert got == "e433940a76def9c7bd97516deb75917b3f2b1deb39b52f9269c48863da931f07", got
 subprocess.run(["gh", "run", "download", RUN, "-n", "web-editor", "-D", str(WORK / "new")], check=True)
 new_sha = subprocess.run(["gh", "run", "view", RUN, "--json", "headSha", "-q", ".headSha"], capture_output=True, text=True, check=True).stdout.strip()
 urls = {}
