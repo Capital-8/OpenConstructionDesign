@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Own fuzzy scorer for the command palette: prefix > word prefix > word-initial chain >
 //! substring > subsequence; the query is also tried through the other keyboard layout.
-use crate::commands::{cyr_to_latin, latin_to_cyr, Command, Registry};
+use crate::commands::{cyr_to_latin, latin_to_cyr, old_names, Command, Registry};
 use crate::i18n::{Catalog, Lang};
 
 /// Palette ranking with usage and arguments (`frecency`).
@@ -113,7 +113,8 @@ const LIST_MARKS: [char; 4] = [',', '、', '，', '،'];
 
 /// Other names a person may type for command `id` (`whereis.<id>`, comma separated) in the UI
 /// language, English and Russian: the one vocabulary of the palette and "Where is...". The browser
-/// build takes only the catalogs it already holds: a synonym is not worth a download.
+/// build takes only the catalogs it already holds: a synonym is not worth a download. The name the
+/// command had in the UI language before it was renamed comes last.
 pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
     let k = format!("whereis.{id}");
     let mut v: Vec<String> = vec![];
@@ -128,6 +129,7 @@ pub fn vocabulary(cat: &Catalog, id: &str) -> Vec<String> {
             }
         }
     }
+    v.extend(old_names().get(cat.lang.code()).and_then(|m| m.get(id)).cloned());
     v
 }
 
@@ -235,6 +237,40 @@ mod tests {
         }
         for w in vocabulary(&Catalog::new(Lang::Ja), "arch.floor") {
             assert!(!w.contains('、'), "{w}");
+        }
+    }
+
+    #[test]
+    fn old_names_still_find_the_command() {
+        let reg = Registry::builtin();
+        let mut lost = vec![];
+        for (code, names) in old_names() {
+            let lang = Lang::from_code(code);
+            assert_eq!(lang.code(), code);
+            let cat = Catalog::new(lang);
+            for (id, name) in names {
+                let cmd = reg.get(id).unwrap_or_else(|| panic!("{id}"));
+                let found = search(&reg, &cat, name);
+                let close = crate::frecency::close(cmd, &cat, name);
+                if !close || !found.iter().take(4).any(|c| c.id == *id) {
+                    lost.push(format!("{code} {name:?} -> {id}"));
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{lost:#?}");
+    }
+
+    #[test]
+    fn the_rectangle_of_walls_is_found_by_the_words_wall_and_room() {
+        let reg = Registry::builtin();
+        let tool = reg.get("arch.wall_room").unwrap();
+        for lang in Lang::ALL {
+            let cat = Catalog::new(*lang);
+            for id in ["arch.wall", "arch.room"] {
+                let word = cat.t(&format!("cmd.{id}"));
+                assert!(crate::frecency::close(tool, &cat, &word), "{lang:?} {word}");
+                assert_eq!(search(&reg, &cat, &word)[0].id, id, "{lang:?} {word}");
+            }
         }
     }
 

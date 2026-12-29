@@ -157,6 +157,7 @@
  "whereis.arch.component": "oila, blok, ob'ekt, mebel, ob'ekt joylashtirish, ob'ekt qo'shish",
  "whereis.arch.refplane": "qurilish chizig'i, yo'naltiruvchi chiziq, tayanch chiziq, o'q chizig'i",
  "whereis.arch.room": "bo'shliq, maydon, xona belgisi, xona chegarasi",
+ "whereis.arch.wall_room": "devor to'rtburchagi, to'rtta devor, devorlar, xona devorlari, xonalar, devor qutisi",
  "whereis.arch.zone": "xonadon, birlik, maydon guruhi, yong'in bo'limi",
  "whereis.arch.opening": "teshik, bo'shliq, devordagi kesik",
  "whereis.arch.curtain_wall": "oyna, fasad, vitrina, shisha devor",

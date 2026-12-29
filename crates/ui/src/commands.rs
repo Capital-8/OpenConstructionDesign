@@ -483,6 +483,20 @@ pub fn renames() -> &'static BTreeMap<String, String> {
     })
 }
 
+/// Names of commands before they were renamed: locale → command id → earlier name.
+pub fn old_names() -> &'static BTreeMap<String, BTreeMap<String, String>> {
+    #[derive(Deserialize)]
+    struct File {
+        names: BTreeMap<String, BTreeMap<String, String>>,
+    }
+    static N: std::sync::OnceLock<BTreeMap<String, BTreeMap<String, String>>> = std::sync::OnceLock::new();
+    N.get_or_init(|| {
+        serde_json::from_str::<File>(include_str!("../data/command_old_names.json"))
+            .expect("data/command_old_names.json")
+            .names
+    })
+}
+
 /// Current id of a command saved under an older id (follows chains); other ids unchanged.
 pub fn current_id(id: &str) -> &str {
     let mut id = id;

@@ -157,6 +157,7 @@
  "whereis.arch.component": "család, blokk, objektum, bútor, objektum elhelyezése, objektum beillesztése",
  "whereis.arch.refplane": "szerkesztővonal, vezetővonal, vonatkozási vonal, tengelyvonal",
  "whereis.arch.room": "tér, terület, helyiség, helyiségcímke, helyiséghatár",
+ "whereis.arch.wall_room": "fal téglalapként, négy fal, falak helyiséghez, helyiségek falai, szoba falai, faldoboz",
  "whereis.arch.zone": "lakás, egység, területcsoport, tűzszakasz",
  "whereis.arch.opening": "lyuk, üreg, kivágás, falnyílás",
  "whereis.arch.curtain_wall": "üvegezés, homlokzat, üzlethomlokzat, üvegfal",

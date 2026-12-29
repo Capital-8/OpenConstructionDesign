@@ -157,6 +157,7 @@
  "whereis.arch.component": "familj, block, objekt, möbler, placera objekt, infoga objekt",
  "whereis.arch.refplane": "konstruktionslinje, hjälplinje, referenslinje, axellinje",
  "whereis.arch.room": "utrymme, yta, lokal, rumsetikett, rumsgräns",
+ "whereis.arch.wall_room": "vägg som rektangel, fyra väggar, väggar till rum, rummets väggar, låda av väggar",
  "whereis.arch.zone": "lägenhet, enhet, ytgrupp, brandcell",
  "whereis.arch.opening": "hål, tomrum, urtag, väggöppning",
  "whereis.arch.curtain_wall": "glasning, fasad, butiksfront, glasvägg",
