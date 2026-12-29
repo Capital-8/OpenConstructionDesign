@@ -1394,11 +1394,6 @@ impl EditorApp {
         self.project_ui.modal() || self.blocking.is_some() || self.recover.is_some()
     }
 
-    /// An elevation is being typed for the Level tool of a section.
-    pub(crate) fn level_typing(&self) -> bool {
-        self.section.is_some() && self.sview.level_tool && !self.sview.level_text.is_empty()
-    }
-
     /// Two-letter input only while no tool owns plain letters and no window is modal.
     fn seq_ready(&self) -> bool {
         let ed = &self.ed;
@@ -1408,7 +1403,6 @@ impl EditorApp {
             // the shape-edit elevation box takes letters (unit suffixes such as "300 mm")
             && ed.shape.is_none()
             && !self.sh.palette.open
-            && !self.level_typing()
             && !self.modal_up()
             && self.quick.keys_ui.capture.is_none()
     }

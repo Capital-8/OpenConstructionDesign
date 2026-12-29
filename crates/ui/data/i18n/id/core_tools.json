@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Awal garis pemisah",
  "hint.room_sep.end": "Akhir garis; Esc mundur satu langkah",
  "hint.zone.place": "Klik ruang-ruang zona; Enter membuat",
- "hint.level.place": "Klik di potongan untuk menempatkan lantai, atau ketik elevasinya lalu tekan Enter; Esc keluar",
+ "hint.level.place": "Klik di potongan untuk menempatkan lantai; Esc keluar",
  "selcat.ramp": "Ramp",
  "selcat.room_sep": "Pemisah ruang",
  "selcat.zone": "Zona",

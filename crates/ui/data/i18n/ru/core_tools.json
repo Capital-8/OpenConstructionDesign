@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Начало линии разделителя",
  "hint.room_sep.end": "Конец линии; Esc — шаг назад",
  "hint.zone.place": "Клик по помещениям зоны; Enter — создать",
- "hint.level.place": "Клик в разрезе ставит уровень, или наберите отметку и нажмите Enter; Esc выходит",
+ "hint.level.place": "Клик в разрезе ставит уровень; Esc — выход",
  "selcat.ramp": "Пандусы",
  "selcat.room_sep": "Разделители помещений",
  "selcat.zone": "Зоны",

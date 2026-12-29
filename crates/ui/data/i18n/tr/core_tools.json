@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Ayırıcı çizginin başlangıcı",
  "hint.room_sep.end": "Çizginin sonu; Esc bir adım geri alır",
  "hint.zone.place": "Bölgenin odalarına tıklayın; Enter oluşturur",
- "hint.level.place": "Kat yerleştirmek için kesitte tıklayın veya kotunu yazıp Enter tuşuna basın; Esc çıkar",
+ "hint.level.place": "Kat yerleştirmek için kesitte tıklayın; Esc çıkar",
  "selcat.ramp": "Rampalar",
  "selcat.room_sep": "Oda ayırıcıları",
  "selcat.zone": "Bölgeler",

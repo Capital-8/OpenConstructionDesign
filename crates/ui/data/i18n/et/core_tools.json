@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Eraldaja joone algus",
  "hint.room_sep.end": "Joone lõpp; Esc astub tagasi",
  "hint.zone.place": "Klõpsa tsooni ruumid; Enter loob",
- "hint.level.place": "Korruse paigutamiseks klõpsa lõikes või sisesta selle kõrgusmärk ja vajuta Enter; Esc lahkub",
+ "hint.level.place": "Korruse paigutamiseks klõpsa lõikes; Esc lahkub",
  "selcat.ramp": "Rambid",
  "selcat.room_sep": "Ruumi eraldajad",
  "selcat.zone": "Tsoonid",

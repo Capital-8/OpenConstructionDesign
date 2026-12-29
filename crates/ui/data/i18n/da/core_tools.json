@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Start på skillelinjen",
  "hint.room_sep.end": "Enden af linjen; Esc går et skridt tilbage",
  "hint.zone.place": "Klik på zonens rum; Enter opretter",
- "hint.level.place": "Klik i snittet for at placere en etage, eller skriv dens kote og tryk Enter; Esc afslutter",
+ "hint.level.place": "Klik i snittet for at placere en etage; Esc afslutter",
  "selcat.ramp": "Ramper",
  "selcat.room_sep": "Rumskillere",
  "selcat.zone": "Zoner",

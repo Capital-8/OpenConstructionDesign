@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Ajratuvchi chiziq boshlanishi",
  "hint.room_sep.end": "Chiziq oxiri; Esc orqaga qaytaradi",
  "hint.zone.place": "Zona xonalarini bosing; Enter yaratadi",
- "hint.level.place": "Sath joylashtirish uchun kesimni bosing yoki uning balandlik belgisini yozib, Enter bosing; Esc chiqadi",
+ "hint.level.place": "Sath joylashtirish uchun kesimni bosing; Esc chiqadi",
  "selcat.ramp": "Pandus",
  "selcat.room_sep": "Xona ajratgichlari",
  "selcat.zone": "Zonalar",

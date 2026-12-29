@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Start på avskiljarlinjen",
  "hint.room_sep.end": "Linjens slut; Esc går ett steg tillbaka",
  "hint.zone.place": "Klicka på zonens rum; Enter skapar",
- "hint.level.place": "Klicka i sektionen för att placera en nivå, eller skriv dess höjd och tryck Enter; Esc avslutar",
+ "hint.level.place": "Klicka i sektionen för att placera en nivå; Esc avslutar",
  "selcat.ramp": "Ramper",
  "selcat.room_sep": "Rumsavskiljare",
  "selcat.zone": "Zoner",

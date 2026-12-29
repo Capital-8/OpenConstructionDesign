@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Az elválasztóvonal kezdete",
  "hint.room_sep.end": "A vonal vége; az Esc visszalép",
  "hint.zone.place": "Kattintson a zóna helyiségeire; az Enter létrehoz",
- "hint.level.place": "Kattintson a metszetben a szint elhelyezéséhez, vagy írja be a magasságát és nyomjon Entert; az Esc kilép",
+ "hint.level.place": "Kattintson a metszetben a szint elhelyezéséhez; az Esc kilép",
  "selcat.ramp": "Rámpák",
  "selcat.room_sep": "Helyiség-elválasztók",
  "selcat.zone": "Zónák",

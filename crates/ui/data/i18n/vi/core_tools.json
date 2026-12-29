@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Đầu đường phân cách",
  "hint.room_sep.end": "Cuối đường; Esc lùi lại",
  "hint.zone.place": "Nhấp các phòng của vùng; Enter tạo",
- "hint.level.place": "Nhấp trong mặt cắt để đặt cao độ, hoặc gõ cao độ rồi nhấn Enter; Esc thoát",
+ "hint.level.place": "Nhấp trong mặt cắt để đặt cao độ; Esc thoát",
  "selcat.ramp": "Dốc",
  "selcat.room_sep": "Dải phân cách phòng",
  "selcat.zone": "Vùng",

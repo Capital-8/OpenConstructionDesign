@@ -19,7 +19,7 @@
  "hint.room_sep.first": "شروع خط جداکننده",
  "hint.room_sep.end": "انتهای خط؛ Esc به عقب برمی‌گردد",
  "hint.zone.place": "اتاق‌های ناحیه را کلیک کنید؛ Enter می‌سازد",
- "hint.level.place": "در برش کلیک کنید تا تراز قرار گیرد، یا رقوم آن را بنویسید و Enter را بزنید؛ Esc خارج می‌شود",
+ "hint.level.place": "در برش کلیک کنید تا تراز قرار گیرد؛ Esc خارج می‌شود",
  "selcat.ramp": "شیب‌راهه‌ها",
  "selcat.room_sep": "جداکننده‌های اتاق",
  "selcat.zone": "ناحیه‌ها",

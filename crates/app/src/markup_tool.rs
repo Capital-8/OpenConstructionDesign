@@ -75,8 +75,11 @@ pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64>
     let digits = |s: &str| s.chars().filter(char::is_ascii_digit).count();
     let mut best: Option<(usize, f64)> = None;
     let mut done = 0;
+    // a hyphen after feet joins the inches; anywhere else it is a range or a mark, never a minus
+    let dash = |c: char| matches!(c, '-' | '\u{2013}' | '\u{2212}');
+    let feet = |s: &str| s.trim_end().ends_with('\'') || s.trim_end().ends_with("ft");
     for (i, c) in text.char_indices() {
-        let signed = matches!(c, '-' | '+') && text[i + 1..].starts_with(|d: char| d.is_ascii_digit());
+        let signed = c == '+' && text[i + 1..].starts_with(|d: char| d.is_ascii_digit());
         if i < done || !(c.is_ascii_digit() || signed) {
             continue;
         }
@@ -84,10 +87,20 @@ pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64>
         let ends = text[i..].char_indices().map(|(k, d)| i + k + d.len_utf8()).collect::<Vec<_>>();
         let read = ends.iter().rev().find_map(|&j| {
             let piece = text[i..j].trim_end_matches(['.', ',', ' ']);
-            parse_elevation_lang(piece, u, mark).map(|v| (j, digits(piece), v))
+            if piece.char_indices().any(|(k, c)| dash(c) && !feet(&piece[..k])) {
+                return None;
+            }
+            parse_elevation_lang(piece, u, mark).filter(|v| *v > 0.0).map(|v| (j, digits(piece), v))
         });
         if let Some((j, n, v)) = read {
             done = j;
+            // `3000-3200` states no single length; `W1 - 3000` is a mark and its length
+            let second = text[j..].trim_start().strip_prefix(dash).map(str::trim_start);
+            let second = second.filter(|r| r.starts_with(|d: char| d.is_ascii_digit()));
+            if let Some(r) = second.filter(|_| !text[..i].ends_with(char::is_alphabetic) && !feet(&text[..j])) {
+                done = text.len() - r.trim_start_matches(|d: char| d.is_ascii_digit() || ".,'\"".contains(d)).len();
+                continue;
+            }
             if best.is_none_or(|b| n >= b.0) {
                 best = Some((n, v));
             }
@@ -366,5 +379,11 @@ mod stated_tests {
         assert_eq!(at("wall 3000 mm", Units::Metric, point), Some(3.0));
         assert_eq!(at("2,5 m", Units::Metric, comma), Some(2.5));
         assert_eq!(at("check this", Units::Metric, point), None);
+        assert_eq!(at("W-2500", Units::Metric, point), Some(2.5));
+        assert_eq!(at("-2500", Units::Metric, point), Some(2.5));
+        assert_eq!(at("3000-3200", Units::Metric, point), None);
+        assert_eq!(at("3000 mm - 3200 mm", Units::Metric, point), None);
+        assert_eq!(at("axis 1-2: 6000", Units::Metric, point), Some(6.0));
+        assert_eq!(at("W1 - 3000", Units::Metric, point), Some(3.0));
     }
 }

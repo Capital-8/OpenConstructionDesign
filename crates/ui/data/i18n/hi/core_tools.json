@@ -19,7 +19,7 @@
  "hint.room_sep.first": "विभाजक रेखा का आरंभ",
  "hint.room_sep.end": "रेखा का अंत; Esc पीछे ले जाता है",
  "hint.zone.place": "ज़ोन के कमरों पर क्लिक करें; Enter बनाता है",
- "hint.level.place": "स्तर रखने के लिए सेक्शन में क्लिक करें, या उसकी ऊँचाई लिखकर Enter दबाएँ; Esc बाहर निकलता है",
+ "hint.level.place": "स्तर रखने के लिए सेक्शन में क्लिक करें; Esc बाहर निकलता है",
  "selcat.ramp": "रैम्प",
  "selcat.room_sep": "कमरों के विभाजक",
  "selcat.zone": "ज़ोन",

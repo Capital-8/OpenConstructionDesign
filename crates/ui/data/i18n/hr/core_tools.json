@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Početak linije razdjelnika",
  "hint.room_sep.end": "Kraj linije; Esc vraća korak",
  "hint.zone.place": "Kliknite prostorije zone; Enter izrađuje",
- "hint.level.place": "Kliknite u presjeku za postavljanje razine ili upišite njezinu visinsku kotu i pritisnite Enter; Esc izlazi",
+ "hint.level.place": "Kliknite u presjeku za postavljanje razine; Esc izlazi",
  "selcat.ramp": "Rampe",
  "selcat.room_sep": "Razdjelnici prostorija",
  "selcat.zone": "Zone",

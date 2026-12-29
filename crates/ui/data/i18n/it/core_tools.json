@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Inizio della linea di separazione",
  "hint.room_sep.end": "Fine della linea; Esc torna indietro",
  "hint.zone.place": "Fai clic sui locali della zona; Invio crea",
- "hint.level.place": "Fai clic nella sezione per posizionare un livello, oppure digita la sua quota e premi Invio; Esc esce",
+ "hint.level.place": "Fai clic nella sezione per posizionare un livello; Esc esce",
  "selcat.ramp": "Rampe",
  "selcat.room_sep": "Separatori di locali",
  "selcat.zone": "Zone",

@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Début de la ligne de séparation",
  "hint.room_sep.end": "Fin de la ligne ; Échap revient en arrière",
  "hint.zone.place": "Cliquez les pièces de la zone ; Entrée crée",
- "hint.level.place": "Cliquez dans la coupe pour placer un niveau, ou saisissez son altitude et appuyez sur Entrée ; Échap quitte",
+ "hint.level.place": "Cliquez dans la coupe pour placer un niveau ; Échap quitte",
  "selcat.ramp": "Rampes",
  "selcat.room_sep": "Séparateurs de pièces",
  "selcat.zone": "Zones",
