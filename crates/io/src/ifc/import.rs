@@ -139,6 +139,8 @@ pub struct ImportReport {
     pub kept_local: usize,
     pub conflicts: usize,
     pub removed: usize,
+    /// Re-import: elements new in the file.
+    pub added: usize,
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
@@ -199,6 +201,20 @@ impl ImportReport {
                 "io.w.ifcImpOpenJoints",
                 &[("n", &self.open_joints.to_string()), ("property", ddc_model::OPEN_JOINT)],
             ));
+        }
+        v.extend(self.arrived_and_left());
+        v
+    }
+
+    /// What a re-import added to the project and removed from it; nothing for a first import.
+    pub fn arrived_and_left(&self) -> Vec<String> {
+        let line = |key: &str, n: usize| crate::words::said(key, &[("n", &n.to_string())]);
+        let mut v = vec![];
+        if self.added > 0 && self.updated + self.unchanged > 0 {
+            v.push(line("io.w.ifcImpAdded", self.added));
+        }
+        if self.removed > 0 {
+            v.push(line("io.w.ifcImpRemoved", self.removed));
         }
         v
     }
@@ -5217,6 +5233,15 @@ pub fn import_ifc(model: &mut Model, bytes: &[u8]) -> Result<ImportReport, Impor
     import_plan(model, pl, ddc_model::source::Policy::default())
 }
 
+/// The note for a file that brings back elements this project exported and has no link to: they
+/// are added beside the originals. Asked before the commit.
+pub(super) fn own_again(model: &Model, pl: &Plan) -> Result<Option<String>, ImportError> {
+    let elems = pl.elems.iter().map(|e| (e.kind, e.guid.as_str()));
+    let n = crate::ifc::export::own_unlinked(model, elems).map_err(ImportError::Model)?;
+    let lang = report_lang(model);
+    Ok((n > 0).then(|| crate::words::text_with(&lang, "io.w.ifcImpOwnAgain", &[("n", &n.to_string())])))
+}
+
 /// The language of an import's report: the model's, else the caller's.
 pub(in crate::ifc) fn report_lang(model: &Model) -> String {
     crate::words::model_lang(model, &crate::words::saying())
@@ -5229,6 +5254,7 @@ pub fn import_plan(
     pl: Plan,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
+    let again = own_again(model, &pl)?;
     phasing::around(model, &pl, |model| {
         let lang = report_lang(model);
         let sync = crate::words::saying_in(&lang, || {
@@ -5241,6 +5267,7 @@ pub fn import_plan(
         .map_err(|e| ImportError::Model(e.to_string()))?;
         let mut rep = pl.report.clone();
         sync.fill(&mut rep);
+        rep.warnings.extend(again);
         Ok(rep)
     })
 }

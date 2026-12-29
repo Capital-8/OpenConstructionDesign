@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projekt nicht gespeichert",
  "project.save_failed.body": "Die Datei konnte nicht geschrieben werden: {detail}. Die vorherige Datei ist unverändert und Ihre Änderungen sind noch da. Speicherplatz freimachen oder einen anderen Ordner wählen.",
  "project.upgraded": "Projekt auf das aktuelle Format aktualisiert. Vorherige Version der Datei: {backup}",
+ "project.upgraded_older": "Die Datei selbst ändert sich erst beim Speichern. Danach können Version {version} und ältere sie nicht mehr öffnen.",
  "project.upgraded_ro": "Projekt in der Arbeitskopie auf das aktuelle Format aktualisiert. Die Datei wurde nicht verändert.",
  "project.read_only_toast": "Schreibgeschützt geöffnet: Speichern fragt nach einem neuen Namen",
  "project.filter": "DDC-Projekt",

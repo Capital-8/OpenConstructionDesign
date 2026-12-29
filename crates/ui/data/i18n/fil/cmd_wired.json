@@ -157,6 +157,7 @@
  "whereis.arch.component": "family, block, bagay, muwebles, ilagay ang bagay, ipasok ang bagay",
  "whereis.arch.refplane": "linya ng konstruksyon, guide line, linya ng sanggunian, axis line",
  "whereis.arch.room": "space, area, premises, room tag, room boundary, kuwarto",
+ "whereis.arch.wall_room": "pader na parihaba, apat na pader, mga pader ng kuwarto, mga kuwarto, kahon ng mga pader",
  "whereis.arch.zone": "apartment, unit, grupo ng lugar, fire compartment",
  "whereis.arch.opening": "butas, void, cutout, bukana ng pader",
  "whereis.arch.curtain_wall": "glazing, facade, storefront, pader na salamin",

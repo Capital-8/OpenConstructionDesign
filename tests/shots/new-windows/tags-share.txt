@@ -1,0 +1,15 @@
+size 1366x768
+window-demo tags
+quiet
+frames 20
+shot tags.png
+reset
+window-demo tags-ask
+quiet
+frames 20
+shot tags-ask.png
+reset
+window-demo share
+quiet
+frames 20
+shot share.png

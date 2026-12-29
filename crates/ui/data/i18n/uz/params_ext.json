@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC sinfi",
  "cls.from_family": "Oiladagidek",
  "cls.pick": "Kodsiz elementlarni tanlash",
- "cls.all_coded": "Har bir elementning kodi bor"
+ "cls.all_coded": "Har bir elementning kodi bor",
+ "cls.own_codes": "O‘zining boshqa kodini saqlab qoladigan elementlar: {n}"
 }

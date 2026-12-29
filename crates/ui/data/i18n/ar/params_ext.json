@@ -26,5 +26,6 @@
  "cls.ifc_class": "فئة IFC",
  "cls.from_family": "كما في العائلة",
  "cls.pick": "تحديد العناصر بلا رمز",
- "cls.all_coded": "لكل عنصر رمز"
+ "cls.all_coded": "لكل عنصر رمز",
+ "cls.own_codes": "عناصر تحتفظ برمزها الخاص المختلف: {n}"
 }

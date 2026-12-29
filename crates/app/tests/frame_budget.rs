@@ -82,7 +82,14 @@ fn idle(what: &str, n: u64) {
 fn run(k: usize) {
     isolate();
     let ru = ddc_app::ui_is_ru();
-    let mut a = EditorApp::new(seeded(k), None, "test".into());
+    let mut ed = seeded(k);
+    let level = ed.level;
+    ed.model.add_dependent_view(level, "Part A", [0.0, 0.0, 6.0, 6.0]).unwrap();
+    ed.model.add_dependent_view(level, "Part B", [6.0, 0.0, 12.0, 6.0]).unwrap();
+    let style = ddc_model::DimStyle { name: "Own".into(), ..Default::default() };
+    ed.model.add_dim_style(&style, &[], &[]).unwrap();
+    ed.reload().unwrap();
+    let mut a = EditorApp::new(ed, None, "test".into());
     a.prefs.browser_open = true;
     a.prefs.props_open = true;
     a.prefs.ai_panel_open = true;

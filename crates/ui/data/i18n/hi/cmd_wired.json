@@ -157,6 +157,7 @@
  "whereis.arch.component": "family, block, object, फ़र्नीचर, place object, insert object",
  "whereis.arch.refplane": "construction line, guide line, reference line, अक्ष रेखा",
  "whereis.arch.room": "space, area, परिसर, room tag, room boundary",
+ "whereis.arch.wall_room": "दीवार का आयत, चार दीवारें, चारदीवारी, दीवारें, कमरे की दीवारें, कमरा, कक्ष की दीवारें, दीवारों का डिब्बा",
  "whereis.arch.zone": "अपार्टमेंट, यूनिट, area group, fire compartment",
  "whereis.arch.opening": "होल, void, cutout, दीवार छिद्र",
  "whereis.arch.curtain_wall": "ग्लेज़िंग, फ़ेसेड, storefront, कांच की दीवार",

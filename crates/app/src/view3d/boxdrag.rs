@@ -504,15 +504,14 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
     // a section plane draws its own face only
     let plane = super::section_plane::active(v);
     let on_plane = |i: usize| plane.is_none_or(|f| (((i >> f.axis) & 1) == 1) == f.hi);
+    let cam = crate::edit3d::math::Cam::new(&v.camera, rect);
     let mut edges = Vec::new();
     for i in 0..8usize {
         for bit in [1usize, 2, 4] {
             if i & bit != 0 || !on_plane(i) || !on_plane(i | bit) {
                 continue;
             }
-            if let (Some(a), Some(c)) = (v.screen_of(corner(i)), v.screen_of(corner(i | bit))) {
-                edges.push([a, c]);
-            }
+            edges.extend(cam.seg_to_screen(corner(i), corner(i | bit)));
         }
     }
     // a halo under the line: the frame shows on light and on dark surfaces

@@ -48,6 +48,7 @@ pub struct Outcome {
     pub kept_local: usize,
     pub conflicts: usize,
     pub removed: usize,
+    pub added: usize,
     /// Locked parameter values the file would change, kept: (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
     /// IFC classes of component categories the file chose and this project did not take.
@@ -64,6 +65,7 @@ impl Outcome {
         rep.kept_local = self.kept_local;
         rep.conflicts = self.conflicts;
         rep.removed = self.removed;
+        rep.added = self.added;
         rep.locked = self.locked;
         rep.classes_left = self.classes_left;
         rep.warnings.extend(self.warnings);
@@ -547,6 +549,21 @@ impl<'a> Linker<'a> {
             let ty = ddc_model::put_elem_type(db, kind, name)?;
             ddc_model::put_elem_type_of(db, kind, id, Some(ty))?;
         }
+        // no type in the file says nothing: the base keeps the last one the file named, so a type
+        // given here is still seen as a change of this project
+        let silent = ddc_model::elem_types::KINDS.contains(&kind) && !self.etypes.contains_key(&(kind, index));
+        let noted = match silent && !guid.is_empty() {
+            true => self.merge.base_value(db, guid, "etype")?.unwrap_or_default(),
+            false => serde_json::Value::Null,
+        };
+        if silent && self.dead.as_ref().is_some_and(|d| d.0 == guid && d.1 == kind) {
+            let ty = ddc_model::source::dec(&noted).unwrap_or(SqlValue::Null);
+            exec(
+                db,
+                &format!("UPDATE {kind} SET etype=(SELECT id FROM elem_type WHERE kind=?2 AND id=?3) WHERE id=?1"),
+                params![id, kind, ty],
+            )?;
+        }
         // read before the properties are rewritten
         let was = match &self.pending {
             Some((k, pid, _)) if *k == kind && *pid == id => Some(super::phasing::before(db, kind, id)?),
@@ -575,6 +592,9 @@ impl<'a> Linker<'a> {
                     &mine,
                     &theirs,
                 )?;
+                if silent {
+                    self.merge.base_only(guid, kind, id, "etype", noted);
+                }
                 if kind == "railing" && self.merge.policy.delete_removed {
                     let (src, seen) = (&self.source, &self.seen);
                     isrc::keep_host_of_dropped_stair(db, src, seen, id, &mine, &mut ap)?;
@@ -2447,6 +2467,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     super::loads::commit(db, &mut *lk.snaps, &lk.source, &pl.loads, &mut lk.sync.warnings)?;
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
+    lk.sync.added = lk.merge.stats.added;
     lk.sync.kept_local = lk.merge.stats.kept_local;
     lk.sync.conflicts = lk.merge.stats.conflicts;
     lk.sync.locked = std::mem::take(&mut lk.merge.stats.locked);
@@ -2476,7 +2497,8 @@ fn put_footing(db: &Connection, s: &ddc_model::FootingSpec, id: Option<i64>) -> 
     exec(
         db,
         "INSERT OR REPLACE INTO iso_footing(id,level,col,x,y,ex,ey,rotation,round,steps,top_offset,\
-         material,frot,ftop) VALUES (?1,?2,NULL,?3,?4,0,0,?5,?6,?7,?8,?9,?5,?8)",
+         material,frot,ftop,etype) VALUES (?1,?2,NULL,?3,?4,0,0,?5,?6,?7,?8,?9,?5,?8,\
+         (SELECT etype FROM iso_footing WHERE id=?1))",
         params![
             id,
             s.level,
@@ -2508,7 +2530,8 @@ fn put_strip(
     exec(
         db,
         "INSERT OR REPLACE INTO strip_footing(id,level,wall,ax,ay,bx,by,bulge,width,depth,ecc,\
-         top_offset,material,ftop) VALUES (?1,?2,NULL,?3,?4,?5,?6,0,?7,?8,0,?9,?10,?9)",
+         top_offset,material,ftop,etype) VALUES (?1,?2,NULL,?3,?4,?5,?6,0,?7,?8,0,?9,?10,?9,\
+         (SELECT etype FROM strip_footing WHERE id=?1))",
         params![
             id,
             s.level,

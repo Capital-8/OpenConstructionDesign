@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC-luokka",
  "cls.from_family": "Kuten perheessä",
  "cls.pick": "Valitse elementit ilman koodia",
- "cls.all_coded": "Jokaisella elementillä on koodi"
+ "cls.all_coded": "Jokaisella elementillä on koodi",
+ "cls.own_codes": "Elementit, jotka säilyttävät oman, poikkeavan koodinsa: {n}"
 }

@@ -56,6 +56,8 @@ mod hand_accept_tests;
 #[cfg(test)]
 mod hurried_tests;
 #[cfg(test)]
+mod panel_fields_tests;
+#[cfg(test)]
 mod qa_app_layout;
 #[cfg(test)]
 mod qa16d_tests;
@@ -599,6 +601,9 @@ pub fn tr_in(lang: ddc_ui::i18n::Lang, key: &str, args: &[(&str, &str)]) -> Stri
 
 #[cfg(test)]
 mod field_a11y_scan;
+
+#[cfg(test)]
+mod enter_scan;
 
 #[cfg(test)]
 mod lang_guard_tests {

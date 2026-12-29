@@ -29,6 +29,12 @@ def draft(folder, sha=SHA, **built):
     with open(os.path.join(folder, rr.MANIFEST), "w") as f:
         json.dump(made, f)
     write_scan(folder, made["files"])
+    write_sums(folder, made["files"])
+
+
+def write_sums(folder, files):
+    with open(os.path.join(folder, rr.SUMS), "w", encoding="utf-8", newline="\n") as f:
+        f.write(rr.sums(files))
 
 
 def write_scan(folder, files, result="clean", clam="OK"):
@@ -120,6 +126,52 @@ class Publish(unittest.TestCase):
         self.assertEqual(self.world.changes, [])
         os.remove(os.path.join(self.folder, rr.SCAN))
         self.refused("not complete")
+
+    def test_a_draft_without_its_checksum_file_or_with_another(self):
+        os.remove(os.path.join(self.folder, rr.SUMS))
+        self.refused("SHA256SUMS.txt: FileNotFoundError")
+        with open(os.path.join(self.folder, rr.MANIFEST)) as f:
+            files = json.load(f)["files"]
+        write_sums(self.folder, {**files, FILES[0]: "0" * 64})
+        self.refused("SHA256SUMS.txt: differs from BUILD.json")
+        self.assertEqual(self.world.changes, [])
+
+    def test_the_manifest_command_writes_the_checksum_file_of_the_same_sums(self):
+        with mock.patch.object(rr, "inputs", return_value={"sha": SHA}):
+            for _ in range(2):  # a second run does not list what the first wrote
+                self.assertEqual(rr.main(["manifest", TAG, SHA, self.folder]), 0)
+        with open(os.path.join(self.folder, rr.MANIFEST)) as f:
+            files = json.load(f)["files"]
+        self.assertEqual(sorted(files), sorted(FILES))
+        with open(os.path.join(self.folder, rr.SUMS), "rb") as f:
+            self.assertEqual(f.read().decode(), "".join(f"{files[n]}  {n}\n" for n in sorted(FILES)))
+
+    def test_a_public_release_waits_for_every_file_before_its_sums(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for end in rr.EXPECTED_FILES:
+                open(os.path.join(folder, "x" + end), "w").close()
+            self.assertEqual(rr.main(["complete", folder]), 0)
+            os.remove(os.path.join(folder, "x-linux-x64.AppImage"))
+            said = io.StringIO()
+            with contextlib.redirect_stderr(said):
+                self.assertEqual(rr.main(["complete", folder]), 1)
+            self.assertIn("no file ending in -linux-x64.AppImage\n", said.getvalue())
+        # a draft is still published without an AppImage
+        self.assertEqual(rr.missing(["x" + end for end in rr.REQUIRED_FILES]), [])
+
+    def test_every_file_the_workflow_names_is_expected(self):
+        flow = workflow("release.yml")
+        names = [n for n in re.findall(r'\b(?:asset|dmg|img|src)="([^"]+)"', flow) if not n.startswith("$")]
+        self.assertGreaterEqual(len(names), 7)
+        every = {n.replace("${{ matrix.arch }}", a).replace("${{ matrix.suffix }}", s)
+                 for n in names for a in ("arm64", "x64") for s in ("linux-x64", "linux-arm64-beta")}
+        for n in every:
+            self.assertTrue(n.endswith(rr.EXPECTED_FILES), n)
+        for end in rr.EXPECTED_FILES:
+            self.assertTrue(any(n.endswith(end.removesuffix(".sha256")) for n in every) or end == "-setup.exe", end)
+        last = flow.split("\n  manifest:\n")[1]
+        self.assertLess(last.index('[ -n "$PREBUILT" ] || python3 tools/release_ready.py complete'),
+                        last.index("release_ready.py manifest"))
 
     def test_every_missing_package_is_named(self):
         ends = ("-linux-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz")
@@ -389,6 +441,31 @@ class Publish(unittest.TestCase):
             self.assertEqual(world.changes, [])
 
 
+class Guard(unittest.TestCase):
+    def refused(self, draft=False, assets=(rr.SUMS,), error=None):
+        def run(cmd):
+            self.assertEqual(cmd[:4], ["gh", "release", "view", TAG])
+            if error:
+                raise subprocess.CalledProcessError(1, "gh", stderr=error)
+            return json.dumps({"isDraft": draft, "assets": [{"name": n} for n in assets]})
+        try:
+            rr.guard("o/r", TAG, run=run)
+        except rr.Refused as e:
+            return str(e)
+
+    def test_a_published_and_complete_release_keeps_its_files(self):
+        self.assertIn("published and complete", self.refused())
+
+    def test_the_run_that_makes_a_release_still_fills_it(self):
+        self.assertIsNone(self.refused(draft=True))
+        # a tag push without a draft and a preview are published before their files are there
+        self.assertIsNone(self.refused(assets=("x-setup.exe",)))
+        self.assertIsNone(self.refused(error="release not found"))
+
+    def test_no_answer_is_no_permission(self):
+        self.assertIn("not known", self.refused(error="HTTP 502"))
+
+
 def workflow(name):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, ".github", "workflows", name), encoding="utf-8") as f:
@@ -409,12 +486,28 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("git/refs", flow)
         self.assertNotIn("git tag", flow)
 
+    def test_every_step_that_changes_a_release_asks_first(self):
+        guard = 'tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"'
+        steps = [s for s in workflow("release.yml").split("\n      - ") if "gh release upload" in s]
+        self.assertEqual(len(steps), 5)
+        for s in steps:
+            self.assertIn(guard, s)
+            self.assertLess(s.index(guard), s.index("gh release upload"), s[:80])
+        scan = workflow("av-scan.yml")
+        self.assertLess(scan.index(guard), scan.index("av_scan_release.sh \""))
+        self.assertIn("from_release: {type: boolean, default: true}", scan)
+
     def test_only_a_trial_prebuild_is_not_scanned(self):
         jobs = workflow("release.yml")
         scan = jobs.split("\n  av-scan:\n")[1].split("\n  manifest:\n")[0]
         self.assertIn("needs.build-linux-arm64.result != 'failure' && !(inputs.sha && startsWith(inputs.tag, 'v0.0.1-trial.')) }}", scan)
         self.assertEqual(jobs.count("v0.0.1-trial."), 1)
-        self.assertIn("inputs.sha && needs.av-scan.result == 'success'", jobs.split("\n  manifest:\n")[1])
+        last = jobs.split("\n  manifest:\n")[1]
+        # every run that uploaded all files (the scan asks for them) makes the sums; a red leg leaves them off,
+        # so that it can be run again
+        self.assertIn("if: ${{ !cancelled() && needs.av-scan.result == 'success' }}", last)
+        self.assertIn('gh release upload "$TAG" "$RUNNER_TEMP/draft/SHA256SUMS.txt" --clobber\n', last)
+        self.assertIn('[ -z "$PREBUILT" ] || gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json"', last)
 
     def test_the_nightly_preview_grants_what_the_called_release_asks_for(self):
         called = workflow("ci.yml").split("\n  preview-release:\n")[1]

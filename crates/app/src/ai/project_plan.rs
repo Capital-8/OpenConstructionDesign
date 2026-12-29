@@ -33,6 +33,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 mod dc_plan;
 mod nearest;
 mod net;
+mod numbered;
 pub(super) use net::{MOVED, REPLACED};
 mod same;
 mod timber_plan;
@@ -1997,12 +1998,14 @@ fn unsized_name(item: &str) -> impl Iterator<Item = char> + '_ {
 /// all together, as their numbers run on when one goes; then a fixture may also have changed its
 /// size and an opening its wall within the same rooms. Any other goes past all slots, where
 /// `delete_gone` finds it. A row deleted by hand lost its key and takes the one of the stored plan.
+/// Elements numbered through the building go to theirs on the same storey (`numbered`).
 fn by_key(
     m: &Model,
     s: &Stored,
     (had, keys): (&BTreeMap<u32, String>, &BTreeMap<u32, String>),
     old: &BTreeMap<u32, (u32, Place)>,
     new: &BTreeMap<u32, (u32, Place)>,
+    units: (&numbered::Units, &numbered::Units),
 ) -> Result<Rekeyed, PlanError> {
     let at: HashMap<&str, u32> = keys.iter().map(|(rel, k)| (k.as_str(), *rel)).collect();
     // the pieces of a spline wall are stored by slot in the head as well
@@ -2018,7 +2021,7 @@ fn by_key(
     // another storey is another layout: there an element keeps to its number
     let floors = |p: &BTreeMap<u32, (u32, Place)>| p.values().map(|x| x.0).collect::<BTreeSet<u32>>();
     let same_floors = floors(old) == floors(new);
-    let mut grouped = vec![];
+    let (mut grouped, mut counted) = (vec![], vec![]);
     for (&rel, r) in &s.recs {
         if r.table == "mep_run" || splines.contains(&rel) {
             recs.insert(rel, r.clone());
@@ -2026,6 +2029,10 @@ fn by_key(
         }
         let now = row_hash(m, &r.table, r.id)?;
         let deleted = now.is_none();
+        if numbered::holds(rel) {
+            counted.push(Left { rel, rec: r.clone(), key: String::new(), by_hand: now != Some(r.row), deleted });
+            continue;
+        }
         let key = key_of(m, &r.table, r.id).or_else(|| had.get(&rel).filter(|_| deleted).cloned());
         match key {
             None => unkeyed.push((rel, r.clone())),
@@ -2115,6 +2122,29 @@ fn by_key(
         let (hand, free): (Vec<Left>, Vec<Left>) = rest.into_iter().partition(|g| g.by_hand && !g.deleted);
         rest = hand;
         rest.extend(place(&mut recs, free, Alike::Resized));
+    }
+    let moves = storey_moves(&s.recs, &recs, old, new);
+    let pairs = loop {
+        let rows: Vec<u32> = counted.iter().map(|g| g.rel).collect();
+        let pairs = numbered::partners(&rows, units.0, units.1, &moves);
+        // a deleted one holds its own place alone
+        let away = |g: &Left| g.deleted && pairs.get(&g.rel).is_some_and(|x| x.1 > nearest::FAR);
+        let n = counted.len();
+        counted.retain(|g| !away(g));
+        if counted.len() == n {
+            break pairs;
+        }
+    };
+    for g in counted {
+        match pairs.get(&g.rel) {
+            Some(&(to, far)) => {
+                if far > nearest::FAR && !g.by_hand {
+                    moved.push((g.rec.table.clone(), g.rec.id, far));
+                }
+                recs.insert(to, g.rec);
+            }
+            None => rest.push(g),
+        }
     }
     for g in left.into_iter().chain(rest) {
         let to = past(&recs, g.rel);
@@ -3255,23 +3285,35 @@ pub fn compile(
     // circular facade runs become arc walls before any slot is counted
     let (merged, curved) = super::gen_arcs::merge(&b.project);
     let (spec, p) = (&b.spec, &merged);
-    let mech = project::mech::design(spec, p).map(|m| project::mech::model::content(p, &m));
+    let mech = numbered::mech_plan(spec, p);
+    let dc = ddc_gen::project::dc::design(spec, p);
+    let timber = ddc_gen::project::timber::design(spec, p);
     let mut prev = load(&cx.ed.model, &op.pid)?;
     let keys = key_map(p, pid_number(&op.pid).max(1) as u32);
     let mut own_key = BTreeSet::new();
     if !prev.recs.is_empty() {
         // an old brief that no longer builds (its terrain is gone) costs only the reuse by place
-        let (was, had) = match build_on(&cx.ed.model, &prev.head["input"]) {
-            Ok(was) => {
-                let was = super::gen_arcs::merge(&was.project).0;
-                (places(&was), key_map(&was, pid_number(&op.pid).max(1) as u32))
+        let (was, had, units) = match build_on(&cx.ed.model, &prev.head["input"]) {
+            Ok(b) => {
+                let was = super::gen_arcs::merge(&b.project).0;
+                let had = key_map(&was, pid_number(&op.pid).max(1) as u32);
+                let mut units = numbered::Units::new();
+                if prev.recs.keys().any(|rel| numbered::holds(*rel)) {
+                    let dc = ddc_gen::project::dc::design(&b.spec, &was);
+                    let timber = ddc_gen::project::timber::design(&b.spec, &was);
+                    units = numbered::units(&was, &had, numbered::mech_plan(&b.spec, &was).as_ref(), &dc, &timber);
+                }
+                (places(&was), had, units)
             }
             Err(_) => Default::default(),
         };
-        let moved = by_key(&cx.ed.model, &prev, (&had, &keys), &was, &places(p))?;
+        let units = numbered::stored(&cx.ed.model, &prev, &units)?;
+        let now = numbered::units(p, &keys, mech.as_ref(), &dc, &timber);
+        let moved = by_key(&cx.ed.model, &prev, (&had, &keys), &was, &places(p), (&units, &now))?;
         name_moved(cx, &moved.moved)?;
         (prev.recs, own_key) = (moved.recs, moved.own_key);
     }
+    let mech = mech.map(|m| m.content);
     let mut pick = LevelPick::new(&cx.ed.model, &op.pid, op.level, &prev.head)?;
     let params_changed = prev.head["input"]["params"] != op.input["params"];
     let mut sy = Sync {
@@ -3320,10 +3362,8 @@ pub fn compile(
     sy.rearranged = net::rearranged(&cx.ed.model, &sy.prev.recs)?;
     let runs = spline_keys(p, &curved);
     let (kept_splines, absorbed) = drop_splines(cx, out, &mut sy, &runs)?;
-    let dc = ddc_gen::project::dc::design(spec, p);
     let mut asked = asked_slots(p, mech.as_ref());
     dc_plan::asked(&dc, &mut asked);
-    let timber = ddc_gen::project::timber::design(spec, p);
     timber_plan::asked(&timber, p.site.split.is_none(), &mut asked);
     if spec.site.terrain.is_some() {
         asked.insert(slots::TERRAIN);

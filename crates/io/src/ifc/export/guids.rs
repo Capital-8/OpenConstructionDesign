@@ -99,6 +99,61 @@ fn project_tag(model: &Model) -> String {
     if t.is_empty() { t } else { format!("uid:{t}") }
 }
 
+/// How many of `elems` (ext_ref kind, GlobalId) carry the GlobalId this model's own export gives
+/// a row that no file is linked to: elements the project wrote itself and is now reading back.
+pub(crate) fn own_unlinked<'a>(model: &Model, elems: impl Iterator<Item = (&'a str, &'a str)>) -> Result<usize, String> {
+    let e = |e: rusqlite::Error| format!("db: {e}");
+    let sql = model.sql();
+    // without a project tag the ids of two projects are alike
+    if super::post::project_salt(model).is_empty() {
+        return Ok(0);
+    }
+    let mut by_kind: std::collections::BTreeMap<&str, HashSet<&str>> = Default::default();
+    {
+        // once: ext_ref has no index by GlobalId alone
+        let mut st = sql.prepare("SELECT guid FROM ext_ref").map_err(e)?;
+        let linked: HashSet<String> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
+        for (kind, guid) in elems {
+            if !linked.contains(guid) {
+                by_kind.entry(kind).or_default().insert(guid);
+            }
+        }
+    }
+    let mut ids = None;
+    let mut n = 0;
+    for (table, guids) in by_kind {
+        // the name the exporter asks by
+        let Some(asked) = [
+            "wall", "slab", "comp", "space", "curtain", "separator", "ceiling", "roof", "mesh", "mass", "col", "beam",
+            "opening", "mep-run", "stair", "railing", "ramp",
+        ]
+        .into_iter()
+        .find(|k| ext_kind(k) == Some(table)) else {
+            continue;
+        };
+        let mut st = sql
+            .prepare(&format!(
+                "SELECT id FROM \"{table}\" WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{table}')"
+            ))
+            .map_err(e)?;
+        let rows: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
+        // a new project has nothing of its own: the export's ids are not worked out for it
+        if rows.is_empty() {
+            continue;
+        }
+        if ids.is_none() {
+            ids = Some(Guids::load(model)?);
+        }
+        let Some(ids) = ids.as_mut() else { continue };
+        for id in rows {
+            if guids.contains(ids.get(asked, id).trim_matches('\'')) {
+                n += 1;
+            }
+        }
+    }
+    Ok(n)
+}
+
 /// Candidate GlobalId of one `ext_ref` row, with its rank (0 = main project, lower is better).
 fn candidate(source: &str, guid: &str, main: &str) -> Option<(u8, String)> {
     if ifc_source(source) {

@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Seinät kopioitu ilman liitosta kattoon, laattaan tai tasoon, korkeus säilytetty: {n}",
  "modify_ops.op.done": "{op}: valmis",
  "modify_ops.op.failed": "Toimintoa ei sovellettu: {why}",
  "modify_ops.op.select_first": "Valitse ensin elementit",

@@ -26,5 +26,6 @@
  "cls.ifc_class": "Lớp IFC",
  "cls.from_family": "Theo họ",
  "cls.pick": "Chọn cấu kiện chưa có mã",
- "cls.all_coded": "Mọi cấu kiện đều có mã"
+ "cls.all_coded": "Mọi cấu kiện đều có mã",
+ "cls.own_codes": "Cấu kiện giữ mã riêng, khác: {n}"
 }

@@ -157,6 +157,7 @@
  "whereis.arch.component": "obitelj, blok, objekt, namještaj, umetni objekt",
  "whereis.arch.refplane": "konstrukcijska linija, vodilica, referentna linija, osna linija",
  "whereis.arch.room": "prostor, površina, prostorija, oznaka prostorije, granica prostorije",
+ "whereis.arch.wall_room": "zid kao pravokutnik, četiri zida, zidovi prostorije, zidovi prostorija, soba, kutija od zidova",
  "whereis.arch.zone": "stan, jedinica, grupa površina, požarni odjeljak",
  "whereis.arch.opening": "rupa, šupljina, izrez, otvor u zidu",
  "whereis.arch.curtain_wall": "ostakljenje, fasada, izložbeni prozor, staklena stijena",

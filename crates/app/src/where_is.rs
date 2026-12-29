@@ -14,7 +14,7 @@ use std::cell::RefCell;
 
 /// Commands with a vocabulary of other names (`whereis.<id>` in every language).
 pub const VOCAB: &[&str] = &[
-    "arch.floor", "arch.component", "arch.refplane", "arch.room", "arch.zone", "arch.opening",
+    "arch.floor", "arch.component", "arch.refplane", "arch.room", "arch.wall_room", "arch.zone", "arch.opening",
     "arch.curtain_wall", "arch.shaft", "arch.section", "str.rebar", "str.rebar_host", "str.footing", "mep.duct",
     "mep.pipe", "mep.tray", "mod.group", "mod.isolate", "mod.match", "mod.offset", "mod.trim",
     "mod.array", "mod.measure", "mod.align", "mod.pin", "mod.select_similar", "mod.change_type",
@@ -130,7 +130,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, reg: &Registry, cat: &Catalog) -> Op
     if std::mem::take(&mut w.focus) {
         out.response.request_focus();
     }
-    let enter = out.response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let enter = crate::ui_kit::enter_left(ui, &out.response);
     ui.add_space(space::SM);
     let hits = find(reg, cat, &w.query);
     if enter {
@@ -303,7 +303,8 @@ mod tests {
             ("Ansichtsfilter", "view.filters"),
             ("Volumenkörper", "arch.solid_extrusion"),
             ("Oberlicht", "arch.skylight"),
-            ("Luftkanal", "e3d.duct"),
+            ("Luftkanal", "mep.duct"),
+            ("Luftkanal in 3D", "e3d.duct"),
             ("Was ist neu", "help.whats_new"),
             ("Tipps", "app.tips"),
             ("Meldungen", "app.messages"),

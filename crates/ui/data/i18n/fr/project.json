@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projet non enregistré",
  "project.save_failed.body": "Le fichier n'a pas pu être écrit : {detail}. L'ancien fichier est inchangé et vos modifications sont toujours là. Libérez de l'espace disque ou choisissez un autre dossier.",
  "project.upgraded": "Projet mis à niveau vers le format actuel. Version précédente du fichier : {backup}",
+ "project.upgraded_older": "Le fichier lui-même ne change qu’à l’enregistrement. Ensuite, la version {version} et les versions antérieures ne pourront plus l’ouvrir.",
  "project.upgraded_ro": "Projet mis à niveau vers le format actuel dans la copie de travail. Le fichier n'a pas été modifié.",
  "project.read_only_toast": "Ouvert en lecture seule : Enregistrer demandera un nouveau nom",
  "project.filter": "Projet DDC",

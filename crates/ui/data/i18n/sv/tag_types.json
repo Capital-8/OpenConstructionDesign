@@ -7,6 +7,8 @@
  "tagt.usual": "Vanlig etikettext",
  "tagt.default": "Nya etiketter i kategorin får denna typ",
  "tagt.used": "Etiketter av denna typ: {n}. En ändring syns i alla.",
+ "tagt.delete_ask": "Ta bort “{name}”? Etiketter av denna typ: {n}. De visar den inbyggda texten igen.",
+ "tagt.builtin_hint": "Den inbyggda texten kan inte ändras. Skapa en ny typ för din egen text.",
  "tagt.line": "Rad {n}",
  "tagt.add_part": "Lägg till en egenskap",
  "tagt.prefix": "Prefix",

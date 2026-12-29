@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "屋根・床・レベルにアタッチせずにコピーした壁（高さは維持）: {n}",
  "modify_ops.op.done": "{op}: 完了",
  "modify_ops.op.failed": "操作を適用できませんでした: {why}",
  "modify_ops.op.select_first": "先に要素を選択してください",

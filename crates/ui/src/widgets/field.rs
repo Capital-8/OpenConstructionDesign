@@ -6,9 +6,260 @@
 use crate::theme::{control, space, stroke, ControlSize, Role};
 use crate::{Lang, Theme};
 use egui::{
-    Align, Id, Key, Layout, Margin, Modifiers, Rect, Response, RichText, Sense, Shape, Stroke,
+    Align, Id, Key, LayerId, Layout, Margin, Modifiers, Rect, Response, RichText, Sense, Shape, Stroke,
     StrokeKind, TextEdit, Ui, UiBuilder, Vec2,
 };
+
+/// Why a field did not take what was typed into it.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Why {
+    NotNumber,
+    /// The number is outside `lo..=hi`, both as the field would show them.
+    Range { lo: String, hi: String },
+    /// A reason already in words.
+    Text(String),
+}
+
+/// A typed value that was refused; the field shows the stored one again or stays open.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Refusal {
+    pub label: String,
+    pub why: Why,
+    /// The text stays in its field, so there is no old value to speak of.
+    pub open: bool,
+}
+
+fn refusal_id() -> Id {
+    Id::new("ddc.field.refusal")
+}
+
+/// Keeps a refusal for the application, which has the words and the place to say it.
+pub fn note_refusal(ctx: &egui::Context, refusal: Refusal) {
+    ctx.data_mut(|d| d.insert_temp(refusal_id(), refusal));
+    ctx.request_repaint();
+}
+
+/// A refused text the actions of its window wait for. A window keeps it until the field takes a
+/// value, Esc is pressed in it or the window closes, drawn or not.
+#[derive(Clone)]
+struct Held {
+    layer: LayerId,
+    field: Id,
+    /// Names the edit of the field; it opens again under it.
+    key: Id,
+    text: String,
+    /// The stored value the text was typed over, as shown.
+    stored: String,
+    refusal: Refusal,
+    pass: u64,
+    time: f64,
+    span: egui::Rangef,
+    /// The tab strips of the window and the tab each stood on.
+    tabs: Vec<(Id, usize)>,
+    /// An action waits: the field takes the focus when it is drawn next.
+    asked: bool,
+    /// The reason was said; not yet for a text still being typed.
+    told: bool,
+}
+
+/// A tab strip as last drawn: its layer, id, tab and pass.
+#[derive(Clone, Copy)]
+struct Strip {
+    layer: LayerId,
+    id: Id,
+    tab: usize,
+    pass: u64,
+}
+
+/// A press that left a field and its release on a button are one click for this long.
+const ONE_CLICK: f64 = 1.0;
+
+fn held_id() -> Id {
+    Id::new("ddc.field.held")
+}
+
+fn strips_id() -> Id {
+    Id::new("ddc.field.strips")
+}
+
+fn all_held(ctx: &egui::Context) -> Vec<Held> {
+    ctx.data(|d| d.get_temp::<Vec<Held>>(held_id())).unwrap_or_default()
+}
+
+fn keep_held(ctx: &egui::Context, all: Vec<Held>) {
+    ctx.data_mut(|d| d.insert_temp(held_id(), all));
+}
+
+/// The strips of `layer` that are on the screen, in the order they were drawn.
+fn strips(ctx: &egui::Context, layer: LayerId) -> Vec<(Id, usize)> {
+    let pass = ctx.cumulative_pass_nr();
+    let all = ctx.data(|d| d.get_temp::<Vec<Strip>>(strips_id())).unwrap_or_default();
+    all.iter().filter(|s| s.layer == layer && s.pass + 1 >= pass).map(|s| (s.id, s.tab)).collect()
+}
+
+/// A window has an action to wait for: its field keeps a refused text, marked. A row of a panel
+/// writes by itself and shows the stored value again.
+pub fn keeps_refused(ui: &Ui) -> bool {
+    let l = ui.layer_id();
+    l.order == egui::Order::Foreground || crate::z::is_window(ui.ctx(), l.id)
+}
+
+/// Called by a field for a refused `text` over the `stored` one, in every pass it still shows it.
+/// `told`: the reason was said, as the field was left.
+pub fn hold(ui: &Ui, field: Id, key: Id, text: &str, stored: &str, told: bool, refusal: Refusal) {
+    let (ctx, layer) = (ui.ctx(), ui.layer_id());
+    sweep(ctx);
+    let mut all = all_held(ctx);
+    let held = Held {
+        layer,
+        field,
+        key,
+        text: text.to_string(),
+        stored: stored.to_string(),
+        refusal,
+        pass: ctx.cumulative_pass_nr(),
+        time: ui.input(|i| i.time),
+        span: ui.clip_rect().x_range(),
+        tabs: strips(ctx, layer),
+        asked: false,
+        told,
+    };
+    match all.iter_mut().find(|h| h.layer == layer && h.field == field) {
+        Some(h) => *h = held,
+        None => all.push(held),
+    }
+    keep_held(ctx, all);
+}
+
+/// The field took a value or went back to the stored one.
+pub fn let_go(ui: &Ui, field: Id) {
+    let mut all = all_held(ui.ctx());
+    let (n, layer) = (all.len(), ui.layer_id());
+    all.retain(|h| h.layer != layer || h.field != field);
+    if all.len() != n {
+        keep_held(ui.ctx(), all);
+    }
+}
+
+/// Forgets what was refused in a window that is closed and in a panel a click ago, and tells of
+/// a text whose field went out of sight while one typed. Once a frame.
+pub fn sweep(ctx: &egui::Context) {
+    let mut all = all_held(ctx);
+    if all.is_empty() {
+        return;
+    }
+    let (n, now) = (all.len(), ctx.input(|i| i.time));
+    all.retain(|h| if h.refusal.open { ctx.memory(|m| m.areas().is_visible(&h.layer)) } else { now - h.time < ONE_CLICK });
+    let pass = ctx.cumulative_pass_nr();
+    let gone = all.iter_mut().find(|h| !h.told && h.pass + 1 < pass).map(|h| {
+        h.told = true;
+        h.refusal.clone()
+    });
+    let changed = gone.is_some() || all.len() != n;
+    if let Some(r) = gone {
+        note_refusal(ctx, r);
+    }
+    if changed {
+        keep_held(ctx, all);
+    }
+}
+
+/// For the action that takes the numbers of its window, about to run: true when a field there
+/// refused what was typed. The window goes to the tab of the field, the field gets the focus and
+/// its text, the reason is said again, and the action must not run.
+pub fn waits_for_field(ui: &Ui) -> bool {
+    let (ctx, layer, pass) = (ui.ctx(), ui.layer_id(), ui.ctx().cumulative_pass_nr());
+    let (now, own) = (ui.input(|i| i.time), ui.clip_rect().x_range());
+    let mut all = all_held(ctx);
+    let live = |h: &Held| {
+        // panels share a layer: only the one the field stands in
+        let both = own.max.min(h.span.max) - own.min.max(h.span.min);
+        h.layer == layer && (h.refusal.open || now - h.time < ONE_CLICK && both > 0.5 * own.span().min(h.span.span()))
+    };
+    let Some(at) = all.iter().position(live) else { return false };
+    note_refusal(ctx, Refusal { open: true, ..all[at].refusal.clone() });
+    let h = &mut all[at];
+    let away = h.refusal.open && h.pass + 1 < pass;
+    let shown = strips(ctx, layer);
+    if away && (h.asked || h.tabs.iter().all(|t| shown.contains(t))) {
+        // the window no longer has the field: it was named, and the next press is free
+        all.remove(at);
+    } else {
+        h.asked = true;
+    }
+    keep_held(ctx, all);
+    true
+}
+
+/// Called by a tab strip that stands on `tab` of `n`: the tab to go to for a field an action
+/// waits for.
+pub fn tab_to_go(ui: &Ui, id: Id, tab: usize, n: usize) -> Option<usize> {
+    let (ctx, layer, pass) = (ui.ctx(), ui.layer_id(), ui.ctx().cumulative_pass_nr());
+    let want = all_held(ctx)
+        .iter()
+        .find(|h| h.asked && h.layer == layer && h.pass + 1 < pass)
+        .and_then(|h| h.tabs.iter().find(|t| t.0 == id).map(|t| t.1))
+        .filter(|w| *w != tab && *w < n);
+    ctx.data_mut(|d| {
+        let all = d.get_temp_mut_or_default::<Vec<Strip>>(strips_id());
+        all.retain(|s| s.pass + 1 >= pass && (s.layer != layer || s.id != id));
+        all.push(Strip { layer, id, tab, pass });
+    });
+    if want.is_some() {
+        ctx.request_repaint();
+    }
+    want
+}
+
+/// The fields of `layer` with a refused text, for tests that drive a window from outside.
+pub fn held_in(ctx: &egui::Context, layer: LayerId) -> Vec<Id> {
+    all_held(ctx).iter().filter(|h| h.layer == layer && h.refusal.open).map(|h| h.field).collect()
+}
+
+/// The refused text the edit `key` over the `stored` value opens again with: an action waits for
+/// it, or the field was out of sight.
+pub fn reopened(ui: &Ui, key: Id, stored: &str) -> Option<String> {
+    let (ctx, layer, pass) = (ui.ctx(), ui.layer_id(), ui.ctx().cumulative_pass_nr());
+    let mut all = all_held(ctx);
+    let at = all.iter().position(|h| h.layer == layer && h.key == key)?;
+    if all[at].stored != stored {
+        all.remove(at);
+        keep_held(ctx, all);
+        return None;
+    }
+    let asked = std::mem::take(&mut all[at].asked);
+    if !asked && (!all[at].refusal.open || all[at].pass + 1 >= pass) {
+        return None;
+    }
+    let (field, text) = (all[at].field, all[at].text.clone());
+    if all[at].refusal.open {
+        all[at].pass = pass;
+    } else {
+        all.remove(at);
+    }
+    keep_held(ctx, all);
+    if asked {
+        ui.memory_mut(|m| m.request_focus(field));
+        ui.data_mut(|d| d.insert_temp(field.with("come"), true));
+    }
+    Some(text)
+}
+
+/// The refusal no one has told the user yet.
+pub fn take_refusal(ctx: &egui::Context) -> Option<Refusal> {
+    ctx.data_mut(|d| {
+        let r = d.get_temp::<Refusal>(refusal_id());
+        d.remove::<Refusal>(refusal_id());
+        r
+    })
+}
+
+/// `v` inside `lo..=hi`; None outside. `slack` forgives the rounding of a shown limit.
+pub fn within(v: f64, lo: f64, hi: f64, slack: f64) -> Option<f64> {
+    // a small positive minimum must still refuse zero
+    let low = if lo > 0.0 { slack.min(lo / 2.0) } else { slack };
+    (v >= lo - low && v <= hi + slack).then(|| v.clamp(lo, hi))
+}
 
 /// What happened to a field this pass.
 #[derive(Debug, Clone)]
@@ -348,6 +599,10 @@ impl<'a> TextField<'a> {
         if pad_click.clicked() {
             resp.request_focus();
         }
+        if ui.data(|d| d.get_temp::<bool>(id.with("come"))).is_some() {
+            ui.data_mut(|d| d.remove::<bool>(id.with("come")));
+            resp.scroll_to_me(Some(Align::Center));
+        }
         // after the padding, which covers the whole frame: the stepper takes its own presses
         let step = step_area.map_or(0, |a| {
             stepper(ui, th, id, a, enabled, hover_in || resp.has_focus())
@@ -604,6 +859,8 @@ struct NumberEdit {
     text: String,
     at_focus: String,
     pass: u64,
+    /// Refused and left behind without the focus.
+    held: bool,
 }
 
 /// Numeric field: right-aligned, muted unit, locale decimals, Up/Down step (Shift ×10). While
@@ -638,7 +895,7 @@ impl<'a> NumberField<'a> {
         let pass = ui.ctx().cumulative_pass_nr();
         ui.data(|d| d.get_temp::<NumberEdit>(buf_id))
             .filter(|e| e.pass + 1 >= pass)
-            .is_some_and(|e| e.text != e.at_focus && parse_number(&e.text, format).is_none())
+            .is_some_and(|e| e.held || e.text != e.at_focus && parse_number(&e.text, format).is_none())
     }
     /// `salt` names the edited value: include the element id, or an edit in progress lands on
     /// whatever the field shows next.
@@ -722,12 +979,19 @@ impl<'a> NumberField<'a> {
             text: plain.clone(),
             at_focus: plain.clone(),
             pass,
+            held: false,
         };
         let focused = ui.memory(|m| m.has_focus(id));
         // read without focus too: a press on an earlier field moves focus before this one runs
         let pending = ui
             .data(|d| d.get_temp::<NumberEdit>(buf_id))
-            .filter(|e| e.pass + 1 >= pass);
+            .filter(|e| e.pass + 1 >= pass)
+            // a text left behind belongs to the value it was typed for
+            .filter(|e| focused || !e.held || e.at_focus == plain);
+        let pending = match reopened(ui, id, &plain) {
+            Some(text) if pending.is_none() => Some(NumberEdit { text, held: true, ..untouched() }),
+            _ => pending,
+        };
         let edit = match pending {
             Some(e) if e.text != e.at_focus => Some(e),
             Some(_) => Some(untouched()),
@@ -737,7 +1001,10 @@ impl<'a> NumberField<'a> {
         let mut buf = edit
             .as_ref()
             .map_or_else(|| shown.clone(), |e| e.text.clone());
-        let invalid = edit.is_some() && parse_number(&buf, format).is_none();
+        // a number on its way into the range is no error until it was refused
+        let tried_id = id.with("refused");
+        let tried = ui.data(|d| d.get_temp::<String>(tried_id));
+        let invalid = edit.is_some() && (parse_number(&buf, format).is_none() || tried.as_ref() == Some(&buf));
         let mut f = TextField::new(&mut buf)
             .id(id)
             .right_aligned()
@@ -753,7 +1020,25 @@ impl<'a> NumberField<'a> {
         }
         let mut out = f.show(ui, th);
         out.committed = false;
+        let was_held = edit.as_ref().is_some_and(|e| e.held);
+        let edited = edit.is_some();
         let at_focus = edit.map(|e| e.at_focus);
+        let limit = |v: f64| {
+            if v.is_finite() {
+                format!("{}{unit}", format_number(v, decimals, format))
+            } else {
+                String::from(if v < 0.0 { "-\u{221e}" } else { "\u{221e}" })
+            }
+        };
+        let slack = 0.5 * 0.1f64.powi(decimals as i32);
+        let read = |text: &str| {
+            parse_number(text, format)
+                .ok_or(Why::NotNumber)
+                .and_then(|v| within(v, min, max, slack).ok_or_else(|| Why::Range { lo: limit(min), hi: limit(max) }))
+        };
+        let stays = keeps_refused(ui);
+        let refusal = |why: Why, open: bool| Refusal { label: label.to_string(), why, open };
+        let mut holds = false;
         if out.response.has_focus() {
             let mut at_focus = match at_focus {
                 Some(a) => a,
@@ -788,25 +1073,45 @@ impl<'a> NumberField<'a> {
                 buf = format_number(*value, decimals, plain_format);
                 at_focus = buf.clone();
             }
+            if buf != at_focus {
+                if let Err(why) = read(&buf) {
+                    hold(ui, id, id, &buf, &at_focus, false, refusal(why, stays));
+                    holds = true;
+                }
+            }
             let edit = NumberEdit {
                 text: buf,
                 at_focus,
                 pass,
+                held: false,
             };
             ui.data_mut(|d| d.insert_temp(buf_id, edit));
         } else {
             ui.data_mut(|d| d.remove_temp::<NumberEdit>(buf_id));
             if let Some(at_focus) = at_focus {
                 if !out.cancelled && buf != at_focus {
-                    match parse_number(&buf, format) {
-                        Some(v) => {
-                            let v = v.clamp(min, max);
+                    let enter = ui.input(|i| i.key_pressed(Key::Enter));
+                    let read = read(&buf);
+                    if let Err(why) = &read {
+                        let r = refusal(why.clone(), stays || enter);
+                        if !was_held {
+                            note_refusal(ui.ctx(), r.clone());
+                        }
+                        ui.data_mut(|d| d.insert_temp(tried_id, buf.clone()));
+                        if stays || !enter {
+                            hold(ui, id, id, &buf, &at_focus, true, r);
+                            holds = true;
+                        }
+                    }
+                    match read {
+                        Ok(v) => {
                             if v != *value {
                                 *value = v;
                                 out.committed = true;
                             }
                         }
-                        None if ui.input(|i| i.key_pressed(Key::Enter)) => {
+                        // Enter for the window with the focus elsewhere is its action's to judge
+                        Err(_) if enter && !was_held => {
                             // stays open with the error: a dialog must not read this Enter as
                             // its primary action and run with the old value
                             ui.input_mut(|i| i.consume_key(Modifiers::NONE, Key::Enter));
@@ -815,10 +1120,15 @@ impl<'a> NumberField<'a> {
                                 text: buf,
                                 at_focus,
                                 pass,
+                                held: false,
                             };
                             ui.data_mut(|d| d.insert_temp(buf_id, edit));
                         }
-                        None => out.cancelled = true,
+                        Err(_) if stays => {
+                            let edit = NumberEdit { text: buf, at_focus, pass, held: true };
+                            ui.data_mut(|d| d.insert_temp(buf_id, edit));
+                        }
+                        Err(_) => out.cancelled = true,
                     }
                 }
             }
@@ -834,6 +1144,10 @@ impl<'a> NumberField<'a> {
             }
             // the field shows the stepped value, not text typed before the press
             ui.data_mut(|d| d.remove_temp::<NumberEdit>(buf_id));
+            holds = false;
+        }
+        if edited && !holds {
+            let_go(ui, id);
         }
         out
     }

@@ -151,6 +151,28 @@ pub struct Wall {
     pub offset0: Option<f64>,
 }
 
+impl Wall {
+    fn arc(&self) -> Option<ddc_geom::arc::ArcAxis> {
+        if self.bulge == 0.0 {
+            return None;
+        }
+        ddc_geom::arc::ArcAxis::new(self.a, self.b, self.bulge, ddc_geom::Tol::default()).ok()
+    }
+
+    /// The point of the axis nearest to `p`: on the arc of an arc wall, never on its chord.
+    pub fn nearest(&self, p: V2) -> V2 {
+        match self.arc() {
+            Some(ax) => ax.point_at(ax.param_of(p).clamp(0.0, ax.length())),
+            None => closest_on_segment(p, self.a, self.b).0,
+        }
+    }
+
+    /// Length of the axis.
+    pub fn run(&self) -> f64 {
+        self.arc().map_or((self.b - self.a).len(), |ax| ax.length())
+    }
+}
+
 #[derive(Clone, Debug)]
 struct Gesture {
     specs: Vec<WallSpec>,
@@ -1037,7 +1059,7 @@ impl Editor {
         Ok(())
     }
 
-    fn host(&self, w: &Wall) -> HostWall {
+    pub(crate) fn host(&self, w: &Wall) -> HostWall {
         HostWall {
             id: w.id,
             a: w.a,
@@ -1968,7 +1990,7 @@ impl Editor {
                 let half = self
                     .type_by_id(w.wall_type)
                     .map_or(0.05, |t| t.thickness() / 2.0);
-                let d = (closest_on_segment(p, w.a, w.b).0 - p).len() - half;
+                let d = (w.nearest(p) - p).len() - half;
                 (d <= self.tool.radius).then_some((i, w.id, d))
             })
             // a wall outside the view range is not drawn, so it is not picked either
@@ -2279,6 +2301,14 @@ impl Editor {
         self.op_done(before, f, wrote)
     }
 
+    /// Says how many walls the last copy left unattached, if any.
+    pub fn say_let_go(&mut self) {
+        let n = self.model.take_let_go();
+        if n > 0 {
+            self.say(Severity::Warning, crate::tr("modify_ops.let_go", &[("n", &n.to_string())]));
+        }
+    }
+
     /// What [`Editor::run_op`] reads before its operation is written.
     pub fn op_before(&mut self) -> OpBefore {
         let h = self.model.change_head();
@@ -2287,6 +2317,7 @@ impl Editor {
         drop(watch);
         // what an undone or redone step followed is not news
         self.model.take_floor_follow();
+        self.model.take_let_go();
         OpBefore { h, dups }
     }
 
@@ -2339,6 +2370,7 @@ impl Editor {
         if crate::ai::apply_job::away() {
             return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
         }
+        self.model.take_let_go();
         let r = r.apply(&mut self.model)?;
         // the ops are in the model journal: the undo entry goes first, a failed reload keeps it;
         // no model operation (nothing changed): no undo step that would undo an earlier edit
@@ -2944,7 +2976,7 @@ impl Editor {
         };
         // the wall overlaps a frame or returns to it: the body the quantities are taken from is drawn
         let revealed = self.model.reveal_wall_parts(self.level, &mut |wid, key, build| {
-            let i = self.walls.iter().position(|w| w.id == wid).unwrap_or(usize::MAX);
+            let i = wall_index(&self.walls, wid).unwrap_or(usize::MAX);
             self.wall_cuts.revealed(i, &key, build)
         });
         let revealed = revealed.unwrap_or_else(|e| {

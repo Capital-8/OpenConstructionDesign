@@ -336,7 +336,13 @@ fn code_table(ui: &mut egui::Ui, w: &mut Win, ed: &mut Editor, cat: &Catalog) {
         }
     });
     if let Some((c, code)) = write {
-        w.note = set_code(ed, &system, c, &code).err().map(|e| told(cat, &e));
+        w.note = match set_code(ed, &system, c, &code) {
+            Err(e) => Some(told(cat, &e)),
+            Ok(()) => {
+                let n = ed.model.own_codes(&system, c).unwrap_or(0);
+                (n > 0 && !code.trim().is_empty()).then(|| cat.tf("cls.own_codes", &[("n", &n.to_string())]))
+            }
+        };
     }
     kit::section_title(ui, cat.t("cls.no_code"));
     let open: Vec<&Gap> = list.iter().filter(|g| !g.missing.is_empty()).collect();

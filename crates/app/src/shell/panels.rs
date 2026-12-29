@@ -930,7 +930,7 @@ impl EditorApp {
         let spot = self.place(Which::Props).spot;
         let float = spot == Spot::Float;
         let mut moved: Option<dock_place::Moved> = None;
-        let (ed, edit) = (&mut self.ed, &mut self.edit);
+        let ed = &mut self.ed;
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let icons = &mut self.sh.icons;
         let mut export = false;
@@ -1025,7 +1025,7 @@ impl EditorApp {
         }
         // a tool that takes a family: its pictures lead the panel, the view's rows wait
         let picking = self.family_picker(ui, true);
-        let (ed, edit) = (&mut self.ed, &mut self.edit);
+        let ed = &mut self.ed;
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         if crate::dim_style_ui::props(ui, ed, &sel_dims) {
             ui_kit::hint_footer(ui);
@@ -1073,10 +1073,7 @@ impl EditorApp {
             })
             .cloned();
         if let Some(o) = sel_op {
-            let mut cur = match edit {
-                Some((id, v)) if *id == o.id => *v,
-                _ => [o.width, o.height, o.sill],
-            };
+            let mut cur = [o.width, o.height, o.sill];
             let mut commit = false;
             let (icon, kind) = match o.kind {
                 Kind::Door => ("door", c.t("props.door")),
@@ -1111,7 +1108,7 @@ impl EditorApp {
                 self.family_picker(ui, false);
                 crate::fam_swap_ui::row(ui, &mut self.ed, "opening", o.id);
             }
-            let (ed, edit) = (&mut self.ed, &mut self.edit);
+            let ed = &mut self.ed;
             let (th, c) = (&self.sh.theme, &self.sh.cat);
             ui_kit::group_title(ui, &c.t("props.instance"));
             ui_kit::props(ui, "sel", |ui| {
@@ -1150,21 +1147,13 @@ impl EditorApp {
             if flip_facing || flip_hand {
                 crate::grips_opening::flip_selected(ed, flip_hand);
             }
-            *edit = Some((o.id, cur));
             if commit && cur != [o.width, o.height, o.sill] {
                 ed.set_opening_dims(o.id, cur[0], cur[1], cur[2]);
-                *edit = None;
             }
             ui_kit::hint(ui, c.t("props.hint.opening"));
         } else if let Some(w) = sel {
             super::warn::badge(ui, &self.warnings.1, "wall", w.id, self.warn_bg.wake().is_some());
             let len = wall_length(&w);
-            let (lt, ht) = (edit_length(len, u), edit_length(w.height, u));
-            let buf = match self.wedit.take() {
-                Some(b) if b.0 == w.id => b,
-                _ => (w.id, lt.clone(), ht.clone()),
-            };
-            let (mut lbuf, mut hbuf) = (buf.1, buf.2);
             let mut new_type = None;
             let mut edit_type = false;
             let (mut new_len, mut new_h) = (None, None);
@@ -1197,6 +1186,7 @@ impl EditorApp {
                 None,
             );
             let tip = c.t("props.tip_length");
+            let kind = ui_kit::NumKind::Len(u);
             ui_kit::props(ui, "sel", |ui| {
                 let ru = c.lang == Lang::Ru;
                 let rows = type_items::items(&ed.types, u, ru);
@@ -1211,11 +1201,13 @@ impl EditorApp {
                     return;
                 }
                 if straight {
-                    new_len = ui_kit::kv_length(ui, &c.t("props.length"), &mut lbuf, u, &tip);
+                    let id = egui::Id::new(("props.wall.length", w.id));
+                    new_len = ui_kit::kv_opt(ui, id, &c.t("props.length"), Some(len), kind, 0.02, crate::units::MAX_LEN, unit_label(u), &tip, "");
                 } else {
                     ui_kit::kv_num(ui, &c.t("props.axis_length"), display_length(len, u));
                 }
-                new_h = ui_kit::kv_length(ui, &c.t("props.height"), &mut hbuf, u, &tip);
+                let id = egui::Id::new(("props.wall.height", w.id));
+                new_h = ui_kit::kv_opt(ui, id, &c.t("props.height"), Some(w.height), kind, 0.001, crate::units::MAX_LEN, unit_label(u), &tip, "");
             });
             if edit_type {
                 with_type_dialog(ed, type_dialog::Fam::Wall, w.wall_type);
@@ -1233,36 +1225,14 @@ impl EditorApp {
                 crate::wall_ext_ui::show_top(ui, ed, w.id);
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
-            let parse = |s: &str| {
-                parse_edit_length(s, u).ok_or_else(|| {
-                    parse_length(s.trim(), u).err().map_or_else(
-                        || c.t("units.err.invalid"),
-                        |e| crate::expr_field::error_text_in(c, &e, crate::units::UnitField::Value),
-                    )
-                })
-            };
-            let err = |s: &str| parse(s).err();
-            let mut reset = new_type.is_some();
             if let Some(t) = new_type {
                 ed.edit_wall(w.id, None, Some(t), None);
             }
             if let Some(v) = new_len {
                 ed.edit_wall(w.id, Some(v), None, None);
-                reset = true;
             }
             if let Some(v) = new_h {
                 ed.edit_wall(w.id, None, None, Some(v));
-                reset = true;
-            }
-            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
-            for b in [&lbuf, &hbuf] {
-                if let (true, Some(e)) = (enter && new_len.is_none() && new_h.is_none(), err(b)) {
-                    ed.status = Some(c.tf("units.err.kept", &[("reason", e.as_str())]));
-                    reset = true;
-                }
-            }
-            if !reset {
-                self.wedit = Some((w.id, lbuf, hbuf));
             }
             ui_kit::hint(ui, c.t("props.hint.wall"));
         } else if let Some(r) = ed.selection.iter().find_map(|s| match s {
@@ -1354,7 +1324,7 @@ impl EditorApp {
             && !crate::elem::stairs::props(ui, ed)
             && !crate::elem::fitting::props(ui, ed)
             && !crate::elem::show(ui, ed)
-            && !crate::cw_props::show(ui, t, ed, &mut self.cwedit)
+            && !crate::cw_props::show(ui, t, ed)
             && !crate::mep3d::props(ui, ed)
             && !crate::elem::mep::comp_props(ui, ed)
             && !crate::struct_props::show(ui, &self.sh.cat, ed)
@@ -1853,7 +1823,6 @@ impl EditorApp {
         let lane = &mut self.plan.b;
         lane.vis = Default::default();
         (lane.ms, lane.hot_tag, lane.tag_edit, lane.drag) = (None, None, None, None);
-        (self.edit, self.wedit, self.cwedit) = (None, None, None);
         self.view.forget_element_state();
         self.panes.forget_element_state();
         self.mep_browser.forget_element_state();
@@ -2074,7 +2043,7 @@ impl EditorApp {
                             self.view.keep_camera();
                         }
                     }
-                } else if !parts_arrived && !self.view.loading_frame {
+                } else if !parts_arrived && !self.view.loading_frame && self.view.nav.walk.is_none() {
                     // storeys and pages that arrive are framed by the automatic fit, until the camera moves
                     self.view.refit();
                 }
@@ -3096,10 +3065,6 @@ fn props_multi(
             });
             let ct = vals.common_type;
             let ch = vals.common_height.clone();
-            let mut buf = browser::with(|s| match &s.multi_h {
-                Some((k, b)) if *k == ids => b.clone(),
-                _ => ch.clone().unwrap_or_default(),
-            });
             let (mut new_t, mut new_h) = (None, None);
             let mut edit_type = false;
             if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
@@ -3114,7 +3079,10 @@ fn props_multi(
                     edit_type = edit;
                     let hl = crate::tr_str(ru, "type_dialog.panels.height");
                     let hint = if ch.is_none() { various.as_str() } else { "" };
-                    new_h = ui_kit::kv_length_hint(ui, hl, &mut buf, u, tip, hint);
+                    let id = egui::Id::new(("props.multi.height", &ids));
+                    // the common value is of the first wall when all of them show the same
+                    let cur = ch.as_ref().and_then(|_| ed.walls.iter().find(|w| Some(&w.id) == ids.first())).map(|w| w.height);
+                    new_h = ui_kit::kv_opt(ui, id, hl, cur, ui_kit::NumKind::Len(u), 0.001, crate::units::MAX_LEN, unit_label(u), tip, hint);
                     ui_kit::kv_num(
                         ui,
                         crate::tr_str(ru, "type_dialog.panels.length"),
@@ -3134,7 +3102,6 @@ fn props_multi(
                     ui_kit::hint(ui, format!("{}: {s}", c.t("props.length")));
                 }
             }
-            browser::with(|s| s.multi_h = Some((ids.clone(), buf)));
             let rows: Vec<(&str, String)> = vec![
                 (
                     crate::tr_str(ru, "type_dialog.panels.thickness"),
@@ -3155,7 +3122,6 @@ fn props_multi(
             }
             if new_t.is_some() || new_h.is_some() {
                 edit_walls(ed, &ids, new_t, new_h);
-                browser::with(|s| s.multi_h = None);
             }
         }
         "opening" => {
@@ -3169,10 +3135,7 @@ fn props_multi(
                     prop_rows::OpeningVals::build(&*ed, &ids, u)
                 })
             });
-            let mut bufs = browser::with(|s| match &s.multi_o {
-                Some((k, b)) if *k == ids => b.clone(),
-                _ => vals.common.clone().map(Option::unwrap_or_default),
-            });
+            let first = ids.first().and_then(|id| ed.opening(*id)).map(|o| [o.width, o.height, o.sill]);
             let mut new = [None; 3];
             ui_kit::props(ui, "sel.multi_o", |ui| {
                 for k in 0..3 {
@@ -3182,7 +3145,11 @@ fn props_multi(
                     } else {
                         ""
                     };
-                    new[k] = ui_kit::kv_length_hint(ui, names[k], &mut bufs[k], u, tip, hint);
+                    let id = egui::Id::new(("props.multi.opening", &ids, k));
+                    let cur = vals.common[k].as_ref().and(first).map(|v| v[k]);
+                    // only the sill may be zero
+                    let lo = if k == 2 { 0.0 } else { 0.001 };
+                    new[k] = ui_kit::kv_opt(ui, id, names[k], cur, ui_kit::NumKind::Len(u), lo, 50.0, unit_label(u), tip, hint);
                 }
             });
             for k in 0..3 {
@@ -3190,10 +3157,8 @@ fn props_multi(
                     ui_kit::hint(ui, format!("{}: {spread}", names[k]));
                 }
             }
-            browser::with(|s| s.multi_o = Some((ids.clone(), bufs)));
             if new.iter().any(Option::is_some) {
                 edit_openings(ed, &ids, new);
-                browser::with(|s| s.multi_o = None);
             }
         }
         "room" => {}

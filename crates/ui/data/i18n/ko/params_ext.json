@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC 클래스",
  "cls.from_family": "패밀리와 같음",
  "cls.pick": "코드 없는 요소 선택",
- "cls.all_coded": "모든 요소에 코드가 있습니다"
+ "cls.all_coded": "모든 요소에 코드가 있습니다",
+ "cls.own_codes": "자체의 다른 코드를 유지하는 요소: {n}"
 }

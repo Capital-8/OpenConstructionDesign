@@ -160,6 +160,7 @@
  "whereis.arch.component": "family, block, object, furniture, place object, insert object",
  "whereis.arch.refplane": "construction line, guide line, reference line, axis line",
  "whereis.arch.room": "space, area, premises, room tag, room boundary",
+ "whereis.arch.wall_room": "wall rectangle, wall box, four walls, room walls, walls for rooms, box of walls",
  "whereis.arch.zone": "apartment, unit, area group, fire compartment",
  "whereis.arch.opening": "hole, void, cutout, wall opening",
  "whereis.arch.curtain_wall": "glazing, facade, storefront, glass wall",

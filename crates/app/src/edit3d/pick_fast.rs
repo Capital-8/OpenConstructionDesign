@@ -5,12 +5,13 @@
 //! ray hits are reused while nothing that decides them has changed.
 
 use ddc_render::glam::Vec3;
-use ddc_render::pick::{closest_tri, ray_triangle};
+use ddc_render::pick::{closest_tri, ray_triangle, tris_where};
 use ddc_render::{Ray, Scene};
 use egui::Pos2;
 
 use super::math::Cam;
-use super::pick::{Body, Bodies, Key, Query, Src};
+use crate::spatial::beside_box;
+use super::pick::{Body, Bodies, Hit3, Key, Query, Src};
 
 /// Face normal turned towards the ray.
 fn facing(a: Vec3, b: Vec3, c: Vec3, dir: Vec3) -> Vec3 {
@@ -112,6 +113,240 @@ impl HitKey {
             index: q.index.map_or(0, |i| i as *const _ as usize),
             full: q.full,
         }
+    }
+}
+
+/// How far beside a thin element a click still takes it, px.
+pub const THIN_PX: f32 = 5.0;
+/// An element that goes on for this many px behind its edge is not thin: it is hit or missed.
+const THIN_BODY_PX: f32 = 8.0;
+/// Where a body is asked for behind its edge, px: uneven, so that no row of bars keeps step.
+const BODY_PROBES: [f32; 8] = [1.1, 2.3, 3.9, 5.2, 6.8, 8.1, 9.7, 11.2];
+/// Where the faces behind an edge are asked for, px.
+const FACE_PROBES: [f32; 5] = [1.0, 3.0, 6.0, 9.0, 12.0];
+/// Boxes, triangles and rays spent on one pointer position, from near to far.
+const THIN_BOXES: usize = 4_000;
+const THIN_TRIS: usize = 20_000;
+const THIN_RAYS: usize = 160;
+/// Thin elements offered beside one pointer position.
+const THIN_MANY: usize = 4;
+
+/// Work of one [`Bodies::thin_px`]; tests bound it.
+#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ThinCost {
+    pub boxes: usize,
+    pub tris: usize,
+    pub rays: usize,
+}
+
+impl Body {
+    /// Triangles that come closer to the ray than `base + k * depth`, until `f` returns false.
+    fn tris_beside(&self, scene: &Scene, r: &Ray, base: f32, k: f32, f: &mut dyn FnMut([Vec3; 3]) -> bool) {
+        match &self.src {
+            Src::Scene(ms) => {
+                for m in ms.iter().filter_map(|&i| scene.meshes.get(i)) {
+                    let mut on = true;
+                    tris_where(m, &|b| beside_box(r, b, base, k).is_some(), &mut |t| {
+                        on = f(t);
+                        on
+                    });
+                    if !on {
+                        return;
+                    }
+                }
+            }
+            Src::Inst { g, k: n } => {
+                let Some((grp, i)) = scene.instanced.get(*g).and_then(|g| Some((g, g.inst.get(*n)?))) else { return };
+                let inv = i.m.inverse();
+                let lr = Ray { origin: inv.transform_point3(r.origin), dir: inv.transform_vector3(r.dir) };
+                // no direction of the placement is longer in the mesh than this
+                let s = [inv.x_axis, inv.y_axis, inv.z_axis].iter().map(|c| c.truncate().length_squared()).sum::<f32>().sqrt();
+                tris_where(&grp.proto, &|b| beside_box(&lr, b, base * s, k * s).is_some(), &mut |t| f(t.map(|p| i.m.transform_point3(p))));
+            }
+            Src::Own { pos, tris } => {
+                for t in tris {
+                    let p = |i: u32| pos.get(i as usize).copied();
+                    if let (Some(a), Some(b), Some(c)) = (p(t[0]), p(t[1]), p(t[2])) {
+                        if !f([a, b, c]) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+impl Bodies {
+    /// What the pointer offers, the first is taken: the exact hits, and thin elements within
+    /// `THIN_PX`. A thin one before the surface hit wins over it, unless that one is thin too.
+    pub fn pointed(&self, scene: &Scene, cam: &Cam, pos: Pos2, q: &Query) -> Vec<Hit3> {
+        let hits = self.hits_px(scene, cam, pos, q, super::pick::GRID_PX);
+        let thin = self.thin_px(scene, cam, pos, q, &hits).0;
+        self.with_thin(scene, cam, pos, hits, &thin)
+    }
+
+    pub fn with_thin(&self, scene: &Scene, cam: &Cam, pos: Pos2, mut hits: Vec<Hit3>, thin: &[Hit3]) -> Vec<Hit3> {
+        if !thin.is_empty() {
+            let first = hits.first().is_some_and(|h| self.slim(scene, cam, pos, h));
+            let at = usize::from(first);
+            // the far side of an element already offered
+            hits.retain(|h| thin.iter().all(|t| t.target != h.target));
+            hits.splice(at..at, thin.iter().copied());
+        }
+        hits
+    }
+
+    /// `h`, taken by its edge at `at`, on the face that shows most behind the edge: that is the
+    /// face a part dropped there stands on. A face cut away is none.
+    fn with_face(&self, scene: &Scene, cam: &Cam, q: &Query, at: Pos2, inward: egui::Vec2, mut h: Hit3) -> Hit3 {
+        let mut faces: Vec<(f32, Vec3, Vec3)> = vec![];
+        for d in FACE_PROBES {
+            let r = cam.ray(at + inward * d);
+            let Some((t, n)) = self.list[h.body].nearest(scene, &r, &|t| q.keeps(r.at(t))) else { continue };
+            match faces.iter_mut().find(|f| f.1.dot(n) > 0.99) {
+                Some(f) => f.0 += d,
+                None => faces.push((d, n, r.at(t))),
+            }
+        }
+        if let Some((_, n, p)) = faces.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)) {
+            h.normal = n;
+            // the far edge of the top is no point of the front
+            if (h.point - p).dot(n).abs() > 1e-3 {
+                let on = cam.ray(at);
+                (h.point, h.t) = (p, (p - on.origin).dot(on.dir));
+            }
+        }
+        h
+    }
+
+    /// The element's own width in the picture, across its longest direction, is that of a thin one.
+    fn slender(&self, scene: &Scene, cam: &Cam, i: usize) -> bool {
+        let mut pts: Vec<Pos2> = vec![];
+        let b = &self.list[i];
+        if self.tri_count(scene, i) <= 2_000 {
+            let mut all = true;
+            b.for_tris(scene, |t| t.iter().for_each(|p| cam.to_screen(*p).map_or_else(|| all = false, |q| pts.push(q))));
+            if !all {
+                return false;
+            }
+        } else {
+            for c in 0..8 {
+                let pick = |k: usize| if c >> k & 1 == 0 { b.aabb.min[k] } else { b.aabb.max[k] };
+                let Some(q) = cam.to_screen(Vec3::new(pick(0), pick(1), pick(2))) else { return false };
+                pts.push(q);
+            }
+        }
+        let n = pts.len().max(1) as f32;
+        let mid = pts.iter().fold(egui::Vec2::ZERO, |s, p| s + p.to_vec2()) / n;
+        let (mut xx, mut xy, mut yy) = (0.0, 0.0, 0.0);
+        for d in pts.iter().map(|p| p.to_vec2() - mid) {
+            (xx, xy, yy) = (xx + d.x * d.x, xy + d.x * d.y, yy + d.y * d.y);
+        }
+        let along = egui::Vec2::angled(0.5 * f32::atan2(2.0 * xy, xx - yy));
+        let (lo, hi) = pts.iter().map(|p| (p.to_vec2() - mid).dot(along.rot90())).fold((f32::MAX, f32::MIN), |(l, h), w| (l.min(w), h.max(w)));
+        hi - lo < 2.0 * THIN_BODY_PX
+    }
+
+    /// The element hit at `pos` is thin: it ends on both sides and goes on across (a pipe, bent or
+    /// not), or is slender as a whole (an end, a small part). The corner of a wall is neither.
+    fn slim(&self, scene: &Scene, cam: &Cam, pos: Pos2, h: &Hit3) -> bool {
+        let b = &self.list[h.body];
+        b.rank == 0
+            && !super::pick::is_grid(h.target)
+            && {
+                // hit on both sides along each of four lines, 45 degrees apart: line k + 2 runs across line k
+                let at = |k: usize, d: f32| b.nearest(scene, &cam.ray(pos + egui::Vec2::angled(k as f32 * std::f32::consts::FRAC_PI_4) * d), &|_| true).is_some();
+                let on: [[bool; 2]; 4] = std::array::from_fn(|k| [at(k, THIN_BODY_PX), at(k, -THIN_BODY_PX)]);
+                (0..4).any(|k| on[k] == [false; 2] && on[(k + 2) % 4] == [true; 2]) || on.contains(&[false; 2]) && self.slender(scene, cam, h.body)
+            }
+    }
+
+    /// Thin elements within `THIN_PX` of the pointer, the nearest on the screen first: none of
+    /// `exact`, none behind the surface hit, cut away or behind another element.
+    pub fn thin_px(&self, scene: &Scene, cam: &Cam, pos: Pos2, q: &Query, exact: &[Hit3]) -> (Vec<Hit3>, ThinCost) {
+        let ray = cam.ray(pos);
+        // the ray `THIN_PX` aside gives how the tolerance grows with the depth
+        let side = cam.ray(pos + egui::vec2(THIN_PX, 0.0));
+        let (base, k) = ((side.origin - ray.origin).length() * 1.5, (side.dir - ray.dir).length() * 1.5);
+        let real = |h: &&Hit3| self.list[h.body].rank == 0 && !super::pick::is_grid(h.target);
+        let front = exact.iter().filter(real).map(|h| h.t).fold(f32::INFINITY, f32::min);
+        // the surface seen at an angle is some way deeper beside the pointer
+        let max_t = front + 4.0 * (base + k * front);
+        let (ids, boxes) = self.beside(scene, &ray, q, base, k, max_t, THIN_BOXES);
+        let mut cost = ThinCost { boxes, ..Default::default() };
+        let mut found: Vec<(f32, Hit3)> = vec![];
+        for i in ids {
+            let b = &self.list[i];
+            let Some(target) = b.target.filter(|t| b.rank == 0 && !super::pick::is_grid(*t)) else { continue };
+            if !q.clip.may_show(&b.aabb) || exact.iter().any(|h| h.target == target && h.t <= front) {
+                continue;
+            }
+            let mut best: Option<(f32, f32, Vec3, Vec3)> = None;
+            let left = THIN_TRIS - cost.tris;
+            let mut n = 0;
+            b.tris_beside(scene, &ray, base, k, &mut |[u, v, w]| {
+                n += 1;
+                let face = facing(u, v, w, ray.dir);
+                for (s, e) in [(u, v), (v, w), (w, u)] {
+                    let p = super::math::ray_segment(&ray, s, e);
+                    let (px, t) = (cam.px_dist(p, pos), (p - ray.origin).dot(ray.dir));
+                    // two faces share the edge: the one turned to the eye gives the normal
+                    let nearer = |x: (f32, f32, Vec3, Vec3)| match (px - x.0, t - x.1) {
+                        (a, b) if a.abs() < 0.01 && b.abs() < 1e-3 => face.dot(ray.dir) < x.3.dot(ray.dir),
+                        _ => (px, t) < (x.0, x.1),
+                    };
+                    if px <= THIN_PX && t > 0.0 && t < max_t && best.is_none_or(nearer) && q.keeps(p) {
+                        best = Some((px, t, p, face));
+                    }
+                }
+                n < left
+            });
+            cost.tris += n;
+            if let Some((px, t, point, normal)) = best {
+                let hit = Hit3 { body: i, target, t, point, normal };
+                match found.iter_mut().find(|f| f.1.target == target) {
+                    Some(f) if f.0 <= px => {}
+                    Some(f) => *f = (px, hit),
+                    None => found.push((px, hit)),
+                }
+            }
+            if cost.tris >= THIN_TRIS {
+                break;
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.t.total_cmp(&b.1.t)));
+        let mut out = vec![];
+        for (_, h) in found {
+            if out.len() == THIN_MANY || cost.rays + 3 * BODY_PROBES.len() + FACE_PROBES.len() + 1 > THIN_RAYS {
+                break;
+            }
+            let Some(at) = cam.to_screen(h.point) else { continue };
+            cost.rays += 1;
+            let inward = (at - pos).normalized();
+            // a body goes on without a gap: the bars of a railing do not, near or far. Three
+            // directions: beside a corner of a wall the straight one runs along its edge
+            let mut cast = 0;
+            let mut goes_on = |a: f32| {
+                let dir = egui::emath::Rot2::from_angle(a) * inward;
+                BODY_PROBES.into_iter().all(|d| {
+                    cast += 1;
+                    self.list[h.body].nearest(scene, &cam.ray(at + dir * d), &|_| true).is_some()
+                })
+            };
+            let thick = [0.0, 0.5, -0.5].into_iter().any(&mut goes_on) && !self.slender(scene, cam, h.body);
+            cost.rays += cast;
+            if thick {
+                continue;
+            }
+            let on = cam.ray(at);
+            if !self.covered(scene, &on, q, h.body, (h.point - on.origin).dot(on.dir) - 0.05) {
+                cost.rays += FACE_PROBES.len();
+                out.push(self.with_face(scene, cam, q, at, inward, h));
+            }
+        }
+        (out, cost)
     }
 }
 

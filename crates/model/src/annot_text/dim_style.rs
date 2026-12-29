@@ -337,7 +337,7 @@ impl Worn {
 
 impl Model {
     pub fn dim_styles(&self) -> Result<Vec<DimStyle>, Error> {
-        styles_in(&self.db)
+        self.read_cached("dim_styles", 0, 0, || styles_in(&self.db))
     }
 
     /// The style new dimensions take: the one chosen last in the project.
@@ -435,10 +435,18 @@ impl Model {
         })
     }
 
-    /// How many dimensions wear the style.
-    pub fn dim_style_users(&self, id: i64) -> Result<usize, Error> {
+    /// How many placed dimensions wear the style, and how many plans and sections draw their
+    /// outer chains in it (by themselves or by their template).
+    pub fn dim_style_users(&self, id: i64) -> Result<(usize, usize), Error> {
         let (a, b) = wearers(&self.db, id)?;
-        Ok(a.len() + b.len())
+        let mut st = self.db.prepare_cached("SELECT vkind, ref FROM view_gfx WHERE vkind IN ('level','view_def')")?;
+        let rows: Vec<(String, i64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<_, _>>()?;
+        let mut views = 0;
+        for (kind, r) in rows {
+            let v = if kind == "level" { ViewKey::Plan(r) } else { ViewKey::Section(r) };
+            views += usize::from(self.view_gfx(v)?.effective.dim_style == Some(id));
+        }
+        Ok((a.len() + b.len(), views))
     }
 
     /// The styles of these dimensions and chains, each once; `None` is a dimension without one.

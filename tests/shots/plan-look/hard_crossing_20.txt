@@ -1,0 +1,15 @@
+# Four walls that cross at uneven angles and three that meet on the outer wall, at 1:20.
+size 1366x1000
+scale 1
+ai-tool author_scene {"title":"x","levels":[{"name":"Level 1","elevation":0,"height":3},{"name":"Roof","elevation":3,"height":3}],"rooms":[{"name":"One","level":"Level 1","polygon":[[0,0],[6,0],[5,4],[0,3]],"doors":[{"edge":0,"width":0.9}]},{"name":"Two","level":"Level 1","polygon":[[6,0],[10,0],[10,5],[5,4]],"doors":[{"edge":0,"width":0.9}]},{"name":"Three","level":"Level 1","polygon":[[10,5],[10,8],[3,8],[5,4]],"doors":[{"edge":0,"width":0.9}]},{"name":"Four","level":"Level 1","polygon":[[0,3],[5,4],[3,8],[0,8]],"doors":[{"edge":0,"width":0.9}]}],"slabs":[{"level":"Level 1","polygon":[[0,0],[10,0],[10,8],[0,8]]}]}
+quiet
+fit
+frames 6
+drawing-set basic
+wait 3
+ai-tool set_view_props {"title":"x","view":"Level 1","scale":20}
+frames 6
+shot screen.png
+ai-tool edit_sheets {"title":"x","views":["plans"],"scale":20,"paper":"fit"}
+wait 2
+set-pdf crossing_20-{lang}.pdf

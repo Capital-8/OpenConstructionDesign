@@ -666,6 +666,41 @@ fn edit_of_a_vanished_field_is_dropped() {
 }
 
 #[test]
+fn a_number_outside_the_range_is_refused_not_changed_to_the_limit() {
+    use super::field::{take_refusal, Why};
+    let (ctx, th) = ready(Mode::Light, Density::Compact);
+    let mut pass = |v: &mut f64, input: RawInput, focus: bool| {
+        let mut got = None;
+        let _ = ctx.run(input, |c| {
+            egui::CentralPanel::default().show(c, |ui| {
+                let out = NumberField::new("n", &mut *v, NumberFormat::EN).range(1.0, 50.0).show(ui, &th);
+                if focus {
+                    out.response.request_focus();
+                }
+                got = Some(out);
+            });
+        });
+        got.expect("the field was drawn")
+    };
+    for (typed, end) in [("900", Key::Tab), ("900", Key::Enter), ("0", Key::Tab)] {
+        let mut v = 7.0;
+        pass(&mut v, RawInput::default(), true);
+        pass(&mut v, RawInput::default(), false);
+        pass(&mut v, key(Key::Backspace), false);
+        pass(&mut v, text(typed), false);
+        let out = pass(&mut v, key(end), false);
+        assert!(!out.committed, "{typed} {end:?}");
+        assert_eq!(v, 7.0, "{typed} {end:?}");
+        let why = take_refusal(&ctx).expect("a reason").why;
+        assert_eq!(why, Why::Range { lo: "1".into(), hi: "50".into() });
+        assert!(take_refusal(&ctx).is_none(), "told once");
+        pass(&mut v, key(Key::Escape), false);
+        pass(&mut v, RawInput::default(), false);
+        assert_eq!(v, 7.0);
+    }
+}
+
+#[test]
 fn text_field_commits_only_an_edit() {
     let (ctx, th) = ready(Mode::Light, Density::Compact);
     let mut buf = String::from("abc");

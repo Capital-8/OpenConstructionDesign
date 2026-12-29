@@ -86,6 +86,10 @@ pub struct Viewport {
     /// Renderer slot of this view: each 3D pane keeps its own frame targets.
     pub slot: u32,
     fitted: bool,
+    /// The last frame was drawn in walk mode.
+    walked: bool,
+    /// What two fingers move the view by: the pointer, the time and the point seen under it.
+    fingers: Option<(egui::Pos2, f64, Vec3)>,
     /// The box the last automatic fit framed and the camera it left (`cam_key`): until the camera
     /// moves, a scene that grows (other levels, a roof) is framed again.
     auto_fit: Option<(Aabb, [f32; 6])>,
@@ -205,6 +209,8 @@ impl Viewport {
             follow_chrome: false,
             slot: 0,
             fitted: false,
+            walked: false,
+            fingers: None,
             auto_fit: None,
             fit_rebase: false,
             loading_frame: false,
@@ -228,6 +234,7 @@ impl Viewport {
         v.free = self.free;
         v.turn = self.turn;
         v.fitted = self.fitted;
+        v.nav.elevation = self.nav.elevation;
         v.slot = slot;
         v
     }
@@ -256,11 +263,50 @@ impl Viewport {
         self.bg = main.bg;
         self.dark = main.dark;
         self.settings = main.settings.clone();
+        self.nav.share_words(&main.nav);
+        if let Some(e) = main.nav.elevation {
+            self.rebase(e);
+        }
+    }
+
+    /// The scene is measured from elevation `e` now: the camera, the cuts and the home view stay
+    /// in place in the model.
+    pub(crate) fn rebase(&mut self, e: f64) {
+        let dz = self.nav.elevation.replace(e).map_or(0.0, |old| (e - old) as f32);
+        if dz == 0.0 {
+            return;
+        }
+        self.camera.target.z -= dz;
+        if let Some(b) = &mut self.section_box {
+            crate::view3d::boxdrag::lower(b, dz);
+        }
+        if let Some(c) = &mut self.section_plane {
+            c.lower(dz);
+        }
+        if let Some(p) = &mut self.free {
+            p.lower(dz);
+        }
+        if let Some((p, _)) = &mut self.nav.home {
+            p.target.z -= dz;
+        }
+        if let Some(p) = &mut self.nav.flat {
+            p.target.z -= dz;
+        }
+        if let Some(f) = &mut self.nav.focus {
+            f.shift(dz);
+        }
+        self.nav.anim = None;
     }
 
     /// Zoom to fit on the next frame (after a scene change).
     pub fn refit(&mut self) {
         self.fitted = false;
+    }
+
+    /// "Zoom to fit" asked for by a person or a command: the whole model is not seen from a walk.
+    pub fn fit_asked(&mut self) {
+        self.nav.walk = None;
+        self.refit();
     }
 
     /// "Show all" is due on the next frame.
@@ -363,6 +409,55 @@ impl Viewport {
         crate::spatial::pick_where(self.index.as_deref(), scene, ray, &accept).map(|h| h.point)
     }
 
+    /// Moves the target to what is seen in the middle of the view (else as deep as the middle of
+    /// the model); the picture stays.
+    pub(crate) fn aim(&mut self, scene: &Scene) {
+        let ray = self.camera.ray(0.0, 0.0, self.nav.aspect);
+        let middle = || self.shown_box(scene).or(scene.bounds).map(|b| (b.min + b.max) * 0.5);
+        if let Some(p) = self.seen_at(scene, &ray).or_else(middle) {
+            self.camera.aim_at(p);
+        }
+    }
+
+    /// Perspective or parallel, the picture stays: both agree at the target, so it goes to what is
+    /// looked at. A parallel view not moved since gives back the eye it began with.
+    pub(crate) fn set_parallel(&mut self, scene: &Scene, on: bool) {
+        if self.camera.ortho == on {
+            return;
+        }
+        if let Some(a) = self.nav.anim.take() {
+            self.camera.set_pose(&a.to);
+        }
+        if on || self.nav.flat != Some(self.camera.pose()) {
+            self.aim(scene);
+        }
+        self.camera.ortho = on;
+        self.nav.flat = on.then(|| self.camera.pose());
+        if on {
+            // aimed already: from the parallel view the wall at the walker's back is seen first
+            (self.nav.walk, self.walked) = (None, false);
+        }
+    }
+
+    /// Two fingers at `pos` move the view by `d` points: the point first seen there keeps to them.
+    fn finger_pan(&mut self, scene: &Scene, pos: egui::Pos2, now: f64, ray: &ddc_render::Ray, d: Vec2, h: f32) {
+        let held = self.fingers.filter(|(at, t, _)| *at == pos && now - t < 0.3).map(|f| f.2);
+        let p = held.or_else(|| self.seen_at(scene, ray)).unwrap_or_else(|| self.camera.focus_point(ray));
+        self.fingers = Some((pos, now, p));
+        self.camera.pan_at(self.camera.depth_of(p), d.x, d.y, h);
+    }
+
+    /// What "zoom to fit" frames of the shown model `b`: what the view neither hides nor cuts away.
+    fn fit_box(&self, scene: &Scene, b: Aabb) -> Aabb {
+        let hides = self.nav.coverage_table().iter().any(|c| *c <= 0.0);
+        let cut = self.clip();
+        if !hides && cut.bx.is_none() && cut.plane.is_none() {
+            return b;
+        }
+        let seen = if hides { self.shown_box(scene) } else { None };
+        crate::view3d::Nav::extents(seen.or(Some(b)), cut).unwrap_or(b)
+    }
+
     /// Turns the view like a drag of `d` points does.
     fn turn_by(&mut self, scene: &Scene, d: Vec2) {
         if self.nav.walk.is_none() {
@@ -434,6 +529,9 @@ impl Viewport {
         };
         self.nav.centre = scene.focus.or(scene.bounds).map(|b| (b.min + b.max) * 0.5);
         self.nav.begin(ui, &resp, &mut self.camera, aspect);
+        if let Some(b) = &scene.bounds {
+            self.camera.reach(b);
+        }
         if let Some((tl, f)) = self.follow.take() {
             let b = tl.active_box(scene, f);
             self.camera = ddc_render::reveal_export::follow_clear(&b, &self.camera, aspect, self.clip().box_bounds().as_ref()).cam;
@@ -448,9 +546,18 @@ impl Viewport {
         }
         if auto_fit_due(self.fitted, self.auto_fit, &self.camera, shown) && rect.width() > 1.0 {
             if let Some(b) = shown {
-                crate::ai::ui::card::fit_camera(&mut self.camera, &b, aspect, Some(rect));
+                // a walk begun before the model was first framed starts from there, any other ends
+                let start = self.auto_fit.is_none();
+                let walk = self.nav.walk.take().filter(|_| start);
+                (self.nav.anim, self.walked) = (None, false);
+                let to = self.fit_box(scene, b);
+                crate::ai::ui::card::fit_camera(&mut self.camera, &to, aspect, Some(rect));
                 self.fitted = true;
                 self.auto_fit = Some((b, cam_key(&self.camera)));
+                if let Some(w) = walk {
+                    self.nav.toggle_walk(&mut self.camera);
+                    self.nav.walk = Some(w);
+                }
             }
         } else if fit && self.nav.walk.is_none() {
             // F frames the selection; the double middle click shows the whole model
@@ -469,6 +576,10 @@ impl Viewport {
         self.pointer = ui.input(|i| i.pointer.latest_pos());
         self.nav
             .walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref());
+        let walks = self.nav.walk.is_some();
+        if std::mem::replace(&mut self.walked, walks) && !walks && self.nav.anim.is_none() {
+            self.aim(scene);
+        }
         let scheme = crate::nav_scheme::current();
         crate::nav_scheme::apply_lens(&mut self.camera, &mut self.nav.lens_saved, scheme);
         let keys = crate::nav_scheme::Keys::read(ui);
@@ -596,7 +707,12 @@ impl Viewport {
                 self.turn_by(scene, nav.turn);
             }
             if nav.pan != egui::Vec2::ZERO {
-                self.camera.pan(nav.pan.x, nav.pan.y, rect.height());
+                let (x, y) = ndc(pos);
+                let ray = self.camera.ray(x, y, aspect);
+                self.finger_pan(scene, pos, ui.input(|i| i.time), &ray, nav.pan, rect.height());
+            }
+            if nav.turn != Vec2::ZERO || nav.zoom != 1.0 {
+                self.fingers = None;
             }
             if nav.zoom != 1.0 {
                 let (x, y) = ndc(pos);

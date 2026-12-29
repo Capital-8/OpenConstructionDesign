@@ -20,7 +20,7 @@
  "ai_result.changed.tick_all": "Баарын белгилөө",
  "ai_result.changed.tick_all.tip": "Түзүлгөн ар бир элементти калтыруу",
  "ai_result.checks.ask": "AI",
- "ai_result.checks.ask.tip": "AI оңдоонун жобосун түзөт. Аны колдонмоюнча эч нерсе өзгөрбөйт.",
+ "ai_result.checks.ask.tip": "AI оңдоонун черновигин түзөт. Аны колдонмоюнча эч нерсе өзгөрбөйт.",
  "ai_result.checks.ask_busy.tip": "Ишке AI бүтүшүн күтүңүз",
  "ai_result.checks.clean": "Текшерүү бул элементтерде жаңы эч нерсе тапкан жок.",
  "ai_result.checks.fix": "Оңдоо",

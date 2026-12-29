@@ -10,8 +10,7 @@ use crate::plan_view::PlanView;
 use crate::prefs::Prefs;
 use crate::ui_kit::{self, Tokens};
 use crate::units::{
-    display_length, edit_length, parse_edit_length, parse_length, unit_label,
-    Units,
+    display_length, unit_label, Units,
 };
 use crate::view_panes::Src;
 use crate::viewport::Viewport;
@@ -331,11 +330,6 @@ pub struct EditorApp {
     scene_shown: Option<i64>,
     /// Hide/isolate state the 3D scene was built with.
     scene_vis: crate::isolate::VisKey,
-    /// Opening size edit in properties: (id, [width, height, sill]) before commit.
-    edit: Option<(i64, [f64; 3])>,
-    /// Wall edit in properties: (id, length, height) — text held until Enter.
-    wedit: Option<(i64, String, String)>,
-    cwedit: crate::cw_props::Buf,
     bridges: crate::import::Bridges,
     import_open: bool,
     import_path: String,
@@ -705,9 +699,6 @@ impl EditorApp {
             sh,
             backend,
             scene,
-            edit: None,
-            wedit: None,
-            cwedit: None,
             reveal: None,
             reveal_pack: None,
             reveal_boot: None,
@@ -1144,7 +1135,7 @@ impl EditorApp {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
                 self.plan.fit(&self.ed);
-                self.view.refit();
+                self.view.fit_asked();
                 self.sview.refit();
                 crate::sheet_view::refit();
                 crate::drafting_view::refit();
@@ -1641,6 +1632,7 @@ impl EditorApp {
         crate::erp_element::frame(self, ctx);
         crate::erp_panel::frame(self, ctx);
         crate::erp_tab::frame(self, ctx);
+        crate::ui_kit::say_refusals(ctx, &mut self.ed);
         self.status_to_toast();
         let t = tokens(&self.sh.theme);
         let d = self.sh.theme.d();

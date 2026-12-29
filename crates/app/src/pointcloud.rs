@@ -1255,7 +1255,7 @@ fn body(
     );
     let r = ui
         .add_enabled_ui(!busy, |ui| {
-            Button::primary(&add_l).tooltip(&add_tip, "").show(ui, th)
+            Button::primary(&add_l).at_once().tooltip(&add_tip, "").show(ui, th)
         })
         .inner;
     if busy {

@@ -157,6 +157,7 @@
  "whereis.arch.component": "familie, blok, objekt, møbel, placér objekt, indsæt objekt",
  "whereis.arch.refplane": "konstruktionslinje, hjælpelinje, referencelinje, aksellinje",
  "whereis.arch.room": "rum, areal, lokale, rumetiket, rumgrænse",
+ "whereis.arch.wall_room": "væg som rektangel, fire vægge, vægge til rum, rummets vægge, kasse af vægge",
  "whereis.arch.zone": "lejlighed, enhed, områdegruppe, brandcelle",
  "whereis.arch.opening": "hul, tomrum, udskæring, vægåbning",
  "whereis.arch.curtain_wall": "glasning, facade, butiksfacade, glasvæg",

@@ -24,8 +24,22 @@ pub fn conflict_why(e: &Error) -> String {
 pub fn show(ed: &mut crate::editor::Editor, e: &Error) {
     match crate::refusals::constraint_conflict(e) {
         Some(r) => ed.refuse(r),
-        None => ed.status = Some(report(e)),
+        None => ed.status = Some(left_out(&ed.model, e).unwrap_or_else(|| report(e))),
     }
+}
+
+/// Names the door or window an edit would leave outside its wall; None for any other error.
+pub(crate) fn left_out(m: &Model, e: &Error) -> Option<String> {
+    let text = e.to_string();
+    let (head, _) = text.split_once(": outside wall bounds")?;
+    let id: i64 = head.rsplit_once("opening ")?.1.parse().ok()?;
+    let kind: String = m.sql().query_row("SELECT kind FROM opening WHERE id=?1", [id], |r| r.get(0)).ok()?;
+    let name = match kind.as_str() {
+        "door" => "dlg.dw.kind.door",
+        "window" => "dlg.dw.kind.window",
+        _ => "history.kind.opening",
+    };
+    Some(crate::tr("ai.check.opening_outside", &[("0", crate::tr(name, &[]).as_str())]))
 }
 
 pub fn report(e: &Error) -> String {

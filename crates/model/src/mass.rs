@@ -1409,7 +1409,9 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         return if out.is_empty() { invalid(format!("wall {id}: no footprint")) } else { Ok(out) };
     }
     let lw = bulk.level_walls(db, level)?;
-    let reveals: Vec<_> = lw.reveals.iter().filter(|r| r.wall == id && r.cells.is_ok()).collect();
+    let (places, none) = (bulk.places(db, level)?, Places::default());
+    let own = places.get(&id).unwrap_or(&none);
+    let reveals: Vec<_> = own.reveals.iter().map(|&i| &lw.reveals[i]).filter(|r| r.cells.is_ok()).collect();
     let mut k = 0;
     ops.retain(|_| {
         k += 1;
@@ -1422,7 +1424,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
         v3(p.x, p.y, z)
     };
     let mut out = vec![];
-    for (_, k, rings, z0, _, crossed) in lw.layers.iter().filter(|l| l.0 == id) {
+    for (_, k, rings, z0, _, crossed) in own.layers.iter().map(|&i| &lw.layers[i]) {
         let (k, z0) = (*k, *z0);
         let top = match (&core_top, usize::try_from(k).ok().and_then(|k| core.get(k))) {
             (Some(c), Some(true)) => Some(c),
@@ -1493,7 +1495,7 @@ fn wall_parts(db: &Connection, id: i64, bulk: &mut Bulk) -> Result<Vec<ElementPa
             };
             body = body.subtract(&gm::extrude(&r2, z0 + sill, oh), TOL);
         }
-        for h in lw.past.iter().filter(|h| h.wall == id && h.layer == k) {
+        for h in own.past.iter().map(|&i| &lw.past[i]).filter(|h| h.layer == k) {
             body = body.subtract(&gm::extrude(&h.ring, h.z, h.height), TOL);
         }
         let solid = |b: [f64; 6]| {
@@ -1591,6 +1593,7 @@ pub(crate) fn is_void(db: &Connection, kind: &str, id: i64) -> Result<bool, Erro
 #[derive(Default)]
 pub(crate) struct Bulk {
     levels: HashMap<i64, Rc<crate::walls::LevelWalls>>,
+    places: HashMap<i64, Rc<HashMap<i64, Places>>>,
     leaning: HashMap<i64, Rc<HashMap<i64, crate::walls::LeanWall>>>,
     members: Option<HashMap<(String, i64), ddc_geom::mesh::Mesh>>,
     joins: Option<Rc<Vec<JoinRow>>>,
@@ -1602,7 +1605,36 @@ pub(crate) struct Bulk {
 /// Joined pair: winner, loser.
 pub(crate) type JoinRow = ((String, i64), (String, i64));
 
+/// Where one wall stands in the lists of its level (`LevelWalls`), in their order.
+#[derive(Default)]
+struct Places {
+    layers: Vec<usize>,
+    past: Vec<usize>,
+    reveals: Vec<usize>,
+}
+
 impl Bulk {
+    /// [`Places`] of every wall of a level, read off its lists once.
+    fn places(&mut self, db: &Connection, level: i64) -> Result<Rc<HashMap<i64, Places>>, Error> {
+        if let Some(p) = self.places.get(&level) {
+            return Ok(p.clone());
+        }
+        let lw = self.level_walls(db, level)?;
+        let mut out: HashMap<i64, Places> = HashMap::new();
+        for (i, l) in lw.layers.iter().enumerate() {
+            out.entry(l.0).or_default().layers.push(i);
+        }
+        for (i, p) in lw.past.iter().enumerate() {
+            out.entry(p.wall).or_default().past.push(i);
+        }
+        for (i, r) in lw.reveals.iter().enumerate() {
+            out.entry(r.wall).or_default().reveals.push(i);
+        }
+        let out = Rc::new(out);
+        self.places.insert(level, out.clone());
+        Ok(out)
+    }
+
     pub(crate) fn many() -> Bulk {
         Bulk { many: true, ..Bulk::default() }
     }
@@ -1653,7 +1685,7 @@ impl Bulk {
 fn join_rows(db: &Connection) -> Result<Vec<((String, i64), (String, i64))>, Error> {
     let mut st =
         db.prepare("SELECT * FROM (SELECT winner_kind,winner,loser_kind,loser FROM geom_join ORDER BY rowid) \
-                    UNION ALL SELECT 'comp',comp,kind,ref FROM host_cut")?;
+                    UNION ALL SELECT * FROM (SELECT 'comp',comp,kind,ref FROM host_cut ORDER BY comp,kind,ref)")?;
     let r = st.query_map([], |r| Ok(((r.get(0)?, r.get(1)?), (r.get(2)?, r.get(3)?))))?;
     Ok(r.collect::<Result<_, _>>()?)
 }
@@ -2141,11 +2173,16 @@ fn sync_face(
                 "UPDATE roof SET offset=?1 WHERE id=?2",
                 params![face_zmin(f) - e, id],
             )?;
+            // the edges keep their own overhangs while their count stays
+            let mut eaves = crate::roofs::edge_overhangs(db, id)?;
+            if eaves.len() != ring.len() {
+                eaves = vec![None; ring.len()];
+            }
             db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
             for (i, (p, s)) in ring.iter().zip(&slopes).enumerate() {
                 db.execute(
-                    "INSERT INTO roof_vertex(roof, idx, x, y, slope) VALUES (?1,?2,?3,?4,?5)",
-                    params![id, i as i64, p.0, p.1, s],
+                    "INSERT INTO roof_vertex(roof, idx, x, y, slope, overhang) VALUES (?1,?2,?3,?4,?5,?6)",
+                    params![id, i as i64, p.0, p.1, s, eaves[i]],
                 )?;
             }
             Ok((inv, true))
@@ -2497,10 +2534,12 @@ pub(crate) fn revealed_key(db: &Connection, level: i64, id: i64, bulk: &mut Bulk
     let wtype: i64 = db.query_row("SELECT wtype FROM wall WHERE id=?1", [id], |r| r.get(0))?;
     let core = crate::layer_core::wall_core(db, wtype)?;
     let base = crate::cuts::base_profile(db, &mut bulk.shapes, id)?;
-    let layers: Vec<_> = lw.layers.iter().filter(|l| l.0 == id).collect();
+    let (places, none) = (bulk.places(db, level)?, Places::default());
+    let at = places.get(&id).unwrap_or(&none);
+    let layers: Vec<_> = at.layers.iter().map(|&i| &lw.layers[i]).collect();
     let joint = lw.pieces.get(&id).map(|p| (&p.fillers, p.band));
-    let past: Vec<_> = lw.past.iter().filter(|p| p.wall == id).collect();
-    let reveals: Vec<_> = lw.reveals.iter().filter(|r| r.wall == id).collect();
+    let past: Vec<_> = at.past.iter().map(|&i| &lw.past[i]).collect();
+    let reveals: Vec<_> = at.reveals.iter().map(|&i| &lw.reveals[i]).collect();
     s.push_str(&format!("{core:?}|{base:?}|{layers:?}|{joint:?}|{past:?}|{reveals:?}\n"));
     let mut own = db.prepare_cached("SELECT 1 FROM host_cut_reveal WHERE comp=?1 AND wall=?2")?;
     for (k, i) in cutters_in(db, "wall", id, bulk)? {
@@ -2839,6 +2878,7 @@ impl Model {
 
     /// [`Self::move_mass`] of several forms as one operation: a part of two of them moves once.
     pub fn move_masses(&mut self, ids: &[i64], d: (f64, f64, f64)) -> Result<(), Error> {
+        crate::modify::finite(&[d.0, d.1, d.2])?;
         let all = bool_link::movable(&self.db, ids)?;
         let first = ids.first().copied().unwrap_or(0);
         self.op("mass_edit", |db| {
@@ -3702,6 +3742,9 @@ mod tests {
         let w = m.wall_by_face(id, south, wt).unwrap();
         let s = m.slab_by_face(id, top, st).unwrap()[0];
         let r = m.roof_by_face(id, top, st, 2.0).unwrap()[0];
+        let mut own = m.roof_edge_overhangs(r).unwrap();
+        own[1] = Some(0.7);
+        m.set_roof_edge_overhangs(r, &own).unwrap();
         let cw = m
             .curtain_by_face(
                 id,
@@ -3737,6 +3780,7 @@ mod tests {
             .query_row("SELECT offset FROM roof WHERE id=?1", [r], |r| r.get(0))
             .unwrap();
         assert!((roff - 12.0).abs() < 1e-9);
+        assert_eq!(m.roof_edge_overhangs(r).unwrap(), own, "the overhang of an edge stays");
         m.undo().unwrap();
         assert!((h(&m, "wall", w) - 9.0).abs() < 1e-9);
         // the south wall axis keeps the exterior on the face normal side
@@ -4296,6 +4340,22 @@ mod tests {
         }
         m.undo().unwrap();
         assert_eq!(at(&m), was);
+    }
+
+    #[test]
+    fn a_mass_is_not_moved_to_no_place() {
+        let (mut m, lv, _, wt) = setup();
+        let id = m.add_mass(&tower(lv[0])).unwrap();
+        m.wall_by_face(id, ftag(1, 2), wt).unwrap();
+        let n = ops(&m);
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            for d in [(bad, 0.0, 0.0), (0.0, bad, 0.0), (0.0, 0.0, bad)] {
+                let e = m.move_masses(&[id], d).unwrap_err().to_string();
+                assert!(e.contains("not a finite number"), "{d:?}: {e}");
+            }
+        }
+        assert_eq!(ops(&m), n);
+        assert!(matches!(m.mass(id).unwrap().form, Form::Extrude { .. }));
     }
 
     #[test]

@@ -8,6 +8,8 @@
  "area_scheme.draw": "Hudud chizish",
  "area_scheme.overlap": "Kontur “{name}” hududi bilan ustma-ust tushadi",
  "area_scheme.auto": "Hudud {n}",
+ "area_scheme.delete_ask": "“{name}” oʻchirilsinmi? Uning barcha sathlardagi hududlari ham oʻchadi.",
+ "area_scheme.empty": "Bu sathda hali hudud yoʻq. Birinchisini chizing.",
  "hint.scheme_area.first": "Hudud konturining birinchi nuqtasi",
  "hint.scheme_area.pick": "Hudud yaratish uchun yopiq devor konturi ichini bosing",
  "tool.scheme_area": "Sxema hududi"

@@ -819,6 +819,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     if let Some(extra) = f.panel_extra {
         extra(ui, ed, id);
     }
+    crate::struct_props::below_header(ui, &crate::annot_text::cat(), ed, f.table, id);
     true
 }
 

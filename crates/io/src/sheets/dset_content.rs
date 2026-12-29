@@ -329,7 +329,8 @@ fn part_name(table: &str, material: &str, text: &dyn Fn(&str) -> String) -> Stri
 /// floor, the roof and the footing, each with its thickness, mm, where they cover the least, the
 /// names of walls and floors in one left-aligned column; a dimension chain over the wall layers, break lines where the cut runs
 /// out of the crop and the marks of the `levels` (name, elevation) it shows.
-fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String, f64)], c: [f64; 4], units: LengthUnits, scale: f64, text: &dyn Fn(&str) -> String) -> Vec<ViewPrim> {
+#[allow(clippy::too_many_arguments)]
+fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], thick: &dset_draft::Thick, levels: &[(String, f64)], c: [f64; 4], units: LengthUnits, scale: f64, text: &dyn Fn(&str) -> String) -> Vec<ViewPrim> {
     let k = scale / 1000.0;
     // stacked pieces are told apart by their millimetre; the notes read in the sheet's units
     let mm = |v: f64| (v * 1000.0).round() as i64;
@@ -337,7 +338,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let half = |s: &str| note_half(s) * k;
     let (step, edge) = (NOTE_STEP * k, 3.0 * k);
     // the cut pieces in the detail with their box
-    let mut walls: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
+    let mut walls: BTreeMap<i64, ([f64; 4], String, i64)> = BTreeMap::new();
     let mut floors: BTreeMap<i64, ([f64; 4], String)> = BTreeMap::new();
     let mut out = vec![];
     let mut footings = HashSet::new();
@@ -356,9 +357,9 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
         match *table {
             // stacked walls repeat their layers: the upper one is named
             "wall" => {
-                let e = walls.entry(mm(b[0])).or_insert_with(|| (b, material.clone()));
+                let e = walls.entry(mm(b[0])).or_insert_with(|| (b, material.clone(), *element));
                 if b[3] > e.0[3] {
-                    *e = (b, material.clone());
+                    *e = (b, material.clone(), *element);
                 }
             }
             "slab" => {
@@ -373,12 +374,12 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
             _ => {}
         }
     }
-    let wall_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), size(b[2] - b[0]));
+    let wall_text = |b: &[f64; 4], m: &str, wall: i64| format!("{} {}", material_name(m), size(thick.of(wall, m, b[2] - b[0])));
     let floor_text = |b: &[f64; 4], m: &str| format!("{} {}", material_name(m), size(b[3] - b[1]));
     // one column for the wall and floor names, its left edge in line
     let widest = walls
         .values()
-        .map(|(b, m)| wall_text(b, m))
+        .map(|(b, m, e)| wall_text(b, m, *e))
         .chain(floors.values().map(|(b, m)| floor_text(b, m)))
         .map(|s| 2.0 * half(&s))
         .fold(0.0, f64::max);
@@ -438,7 +439,7 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], levels: &[(String
     let name = |s: &String| Name { half: (half(s), step / 2.0) };
     // walls: straight across to the layer where it can be; the lower a floor layer, the further
     // its leader reaches, so no two leaders cross
-    let (texts, names): (Vec<String>, Vec<Name>) = walls.values().map(|(b, m)| wall_text(b, m)).map(|s| (s.clone(), name(&s))).unzip();
+    let (texts, names): (Vec<String>, Vec<Name>) = walls.values().map(|(b, m, e)| wall_text(b, m, *e)).map(|s| (s.clone(), name(&s))).unzip();
     let boxes: Vec<[f64; 4]> = walls.values().map(|w| w.0).collect();
     let stuff: Vec<String> = walls.values().map(|w| w.1.clone()).collect();
     let ways = room.columns(&names, &[col], |i, at, _| {
@@ -943,7 +944,7 @@ pub(super) fn show(
                 d.prims.retain(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Edge { .. }));
                 if let Some(c) = crop {
                     let roof = dset_draft::roof_layers(m, &mut d.prims, c)?;
-                    let notes = detail_notes(&d.prims, &roof, &levels, c, units, scale, text);
+                    let notes = detail_notes(&d.prims, &roof, &dset_draft::Thick::read(m)?, &levels, c, units, scale, text);
                     d.prims.extend(notes);
                 }
             }

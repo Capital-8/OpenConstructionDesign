@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projektet blev ikke gemt",
  "project.save_failed.body": "Filen kunne ikke skrives: {detail}. Den tidligere fil er uændret, og dine redigeringer er stadig her. Frigør diskplads, eller vælg en anden mappe.",
  "project.upgraded": "Projektet er opgraderet til det aktuelle format. Tidligere version af filen: {backup}",
+ "project.upgraded_older": "Selve filen ændres først, når du gemmer. Derefter kan version {version} og ældre ikke længere åbne den.",
  "project.upgraded_ro": "Projektet er opgraderet til det aktuelle format i arbejdskopien. Filen blev ikke ændret.",
  "project.read_only_toast": "Åbnet skrivebeskyttet: Gem beder om et nyt navn",
  "project.filter": "DDC-projekt",

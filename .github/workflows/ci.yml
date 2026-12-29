@@ -104,8 +104,10 @@ jobs:
       - run: python tools/name_lint.py
       - run: python tools/spdx_headers.py
       - run: python tools/readme_paths.py
+      - run: python tools/test_no_format_warning.py
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_archive.py
+      - run: python tools/test_open_time_gate.py
       - run: python tools/test_stack_watch.py
       - run: python tools/test_ci_skip.py
       - run: python tools/test_perf_gate.py
@@ -199,7 +201,8 @@ jobs:
     # a red ddc-cli in the build job must not hide the other tests; a missing archive fails here
     if: ${{ !cancelled() && needs.plan.outputs.done != 'true' }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    # the shard with the open time test also measures the released version, six runs in all
+    timeout-minutes: 55
     strategy:
       fail-fast: false
       matrix:
@@ -237,7 +240,15 @@ jobs:
         run: |
           watch=
           if [ "${{ matrix.group }}" = libs-any ] && [ "$RUNNER_OS" = Linux ]; then watch="python tools/stack_watch.py 1800 --"; fi
-          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast ${{ matrix.only && format('--only {0}', matrix.only) || '' }}
+          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast --budget skip ${{ matrix.only && format('--only {0}', matrix.only) || '' }}
+      # a budget measured beside other tests says nothing: these run after the shard, one at a time, with the CPU named
+      - name: time budgets, alone
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: |
+          watch=
+          if [ "${{ matrix.group }}" = libs-any ] && [ "$RUNNER_OS" = Linux ]; then watch="python tools/stack_watch.py 1800 --"; fi
+          $watch python tools/ci_archive.py run ${{ matrix.group }} ${{ matrix.shard }} --dir ci-archive --tier fast --budget only ${{ matrix.only && format('--only {0}', matrix.only) || '' }}
       - name: commands that hung
         if: always()
         shell: bash

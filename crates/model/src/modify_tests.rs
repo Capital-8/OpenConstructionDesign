@@ -1642,3 +1642,293 @@ fn a_followed_beam_is_never_thrown_along_its_wall() {
     f.m.move_elements(&[Target::Wall(v)], (0.0, 3.0)).unwrap();
     assert_eq!(beam_axis(&f, b), ((1.0, 5.0), (7.0, 8.0)));
 }
+
+#[test]
+fn a_disjoined_move_takes_no_joined_wall_along() {
+    let mut f = fx();
+    let s = f.wall((0.0, 0.0), (8.0, 0.0));
+    let e = f.wall((8.0, 0.0), (8.0, 6.0));
+    let h0 = db_hash(&f.m);
+    f.m.move_disjoined(&[Target::Wall(s)], (0.0, -1.0)).unwrap();
+    closep(f.axis(s).0, (0.0, -1.0));
+    closep(f.axis(e).0, (8.0, 0.0));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), h0);
+}
+
+fn outline(x0: f64, y0: f64, w: f64, h: f64) -> ddc_geom::sketch::Sketch {
+    let c = [(x0, y0), (x0 + w, y0), (x0 + w, y0 + h), (x0, y0 + h)];
+    let curves = (0..4)
+        .map(|k| ddc_geom::sketch::SketchCurve::Line { a: v2(c[k].0, c[k].1), b: v2(c[(k + 1) % 4].0, c[(k + 1) % 4].1) })
+        .collect();
+    ddc_geom::sketch::Sketch { curves }
+}
+
+fn count(m: &Model, sql: &str, id: i64) -> i64 {
+    m.sql().query_row(sql, [id], |r| r.get(0)).unwrap()
+}
+
+/// A slab with a hole cut by its sketch: 6×4 at the origin, the hole 1×1 at (1, 1).
+fn holed_slab(f: &mut Fx) -> i64 {
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let s = f
+        .m
+        .add_slab(&SlabSpec {
+            level: f.lv,
+            slab_type: st,
+            offset: 0.0,
+            outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)],
+            holes: vec![],
+        })
+        .unwrap();
+    f.m.finish_sketch(crate::SketchHost::Slab(s), &outline(0.0, 0.0, 6.0, 4.0)).unwrap();
+    f.m.add_host_opening(crate::OpeningHost::Slab(s), &outline(1.0, 1.0, 1.0, 1.0), false).unwrap();
+    s
+}
+
+/// Least x of the sketch and of each hole of slab `s`.
+fn drawn_at(m: &Model, s: i64) -> (f64, Vec<f64>) {
+    let least = |v: Vec<f64>| v.into_iter().fold(f64::MAX, f64::min);
+    let sk = m.sketch_of(crate::SketchHost::Slab(s)).unwrap().unwrap();
+    let xs = sk
+        .curves
+        .iter()
+        .map(|c| match c {
+            ddc_geom::sketch::SketchCurve::Line { a, b } => a.x.min(b.x),
+            _ => panic!("lines only"),
+        })
+        .collect();
+    let holes = m.host_openings(crate::OpeningHost::Slab(s)).unwrap();
+    (least(xs), holes.into_iter().map(|h| least(h.ring.iter().map(|p| p.0).collect())).collect())
+}
+
+/// A hole cut in a slab and its sketch are drawn in plan coordinates: they go where the slab goes,
+/// a copy has its own, and undo puts all of it back.
+#[test]
+fn a_moved_or_copied_slab_takes_its_hole_and_sketch_along() {
+    let mut f = fx();
+    let s = holed_slab(&mut f);
+    let before = db_hash(&f.m);
+    f.m.move_elements(&[Target::Slab(s)], (10.0, 0.0)).unwrap();
+    assert_eq!(drawn_at(&f.m, s), (10.0, vec![11.0]));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    f.m.mirror_elements(&[Target::Slab(s)], (0.0, 0.0), (0.0, 1.0), false).unwrap();
+    assert_eq!(drawn_at(&f.m, s), (-6.0, vec![-2.0]));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    let made = f.m.copy_elements(&[Target::Slab(s)], &[(20.0, 0.0)]).unwrap();
+    let Target::Slab(n) = made[0] else { panic!("a slab") };
+    assert_eq!(drawn_at(&f.m, n), (20.0, vec![21.0]));
+    assert_eq!(drawn_at(&f.m, s), (0.0, vec![1.0]));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
+
+#[test]
+fn a_split_slab_gives_each_hole_to_its_part() {
+    let mut f = fx();
+    let s = holed_slab(&mut f);
+    let first = crate::phases::first(&f.m.db).unwrap().unwrap();
+    let late = f.m.add_phase("Later", None).unwrap();
+    f.m.set_current_phase(late).unwrap();
+    let was = born(&f.m, "slab", s, first);
+    let before = db_hash(&f.m);
+    let n = f.m.split_slab(s, (3.0, -1.0), (3.0, 5.0)).unwrap();
+    assert_eq!((born(&f.m, "slab", n, first), born(&f.m, "slab", s, first)), (was, was));
+    let holes = |m: &Model, s: i64| m.host_openings(crate::OpeningHost::Slab(s)).unwrap().len();
+    assert_eq!((holes(&f.m, n), holes(&f.m, s)), (1, 0));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
+
+/// Copy, mirror-copy and array are the same copy: what the element carries goes with it.
+#[test]
+fn a_copy_keeps_values_and_sweeps_but_not_the_element_key() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let d = f.door(w, 1.0);
+    let text = |t: &str| Some((Value::Text(t.into()), ""));
+    f.m.set_prop("wall", w, "Comments", text("fire wall")).unwrap();
+    f.m.set_prop("wall", w, crate::KEY_PROP, text("a/1")).unwrap();
+    f.m.set_prop("opening", d, "Rating", text("EI30")).unwrap();
+    let profile = ddc_geom::wall_edit::rect_profile(0.05, 0.1, 0.0, false);
+    f.m.add_wall_sweep(w, &ddc_geom::wall_edit::Sweep { profile, s0: 0.0, s1: 6.0, reveal: false, left: true }).unwrap();
+    let before = db_hash(&f.m);
+
+    let made = f.m.copy_elements(&[Target::Wall(w)], &[(0.0, 5.0)]).unwrap();
+    let Target::Wall(n) = made[0] else { panic!("a wall") };
+    let props = "SELECT count(*) FROM prop WHERE kind='wall' AND ref=?1 AND key=";
+    assert_eq!(count(&f.m, &format!("{props}'Comments'"), n), 1);
+    assert_eq!(count(&f.m, &format!("{props}'{}'", crate::KEY_PROP), n), 0);
+    assert_eq!(count(&f.m, "SELECT count(*) FROM wall_sweep WHERE wall=?1", n), 1);
+    let rated = "SELECT count(*) FROM prop p JOIN opening o ON o.id=p.ref \
+                 WHERE p.kind='opening' AND p.key='Rating' AND o.wall=?1";
+    assert_eq!(count(&f.m, rated, n), 1);
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    // paste: the copy of a live element gets no key, the cut and pasted one keeps it
+    let paste = |dy| crate::PasteOpts { dx: 0.0, dy, level: crate::PlaceLevel::Same };
+    let keyed = format!("SELECT count(*) FROM prop WHERE key='{}' AND ref>?1", crate::KEY_PROP);
+    let clip = f.m.clip_copy(&[("wall", w)]).unwrap();
+    f.m.clip_paste(&clip, &paste(5.0)).unwrap();
+    assert_eq!(count(&f.m, &keyed, 0), 1);
+    let clip = f.m.clip_cut(&[("wall", w)]).unwrap();
+    f.m.clip_paste(&clip, &paste(9.0)).unwrap();
+    let held = "SELECT count(*) FROM prop p JOIN wall w ON w.id=p.ref WHERE p.kind='wall' AND p.key=?1";
+    let n: i64 = f.m.sql().query_row(held, [crate::KEY_PROP], |r| r.get(0)).unwrap();
+    assert_eq!(n, 1);
+}
+
+/// The phase an element was built in; no row means the first one.
+fn born(m: &Model, kind: &str, id: i64, first: i64) -> i64 {
+    let q = "SELECT COALESCE((SELECT created FROM elem_phase WHERE kind=?1 AND ref=?2), ?3)";
+    m.sql().query_row(q, rusqlite::params![kind, id, first], |r| r.get(0)).unwrap()
+}
+
+/// A split wall is still one wall in two parts: the new part is not "new construction".
+#[test]
+fn a_split_wall_keeps_phase_values_and_sweeps_on_both_parts() {
+    let mut f = fx();
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    f.m.set_prop("wall", w, "Comments", Some((Value::Text("fire wall".into()), ""))).unwrap();
+    let profile = ddc_geom::wall_edit::rect_profile(0.05, 0.1, 0.0, false);
+    f.m.add_wall_sweep(w, &ddc_geom::wall_edit::Sweep { profile, s0: 0.0, s1: 6.0, reveal: false, left: true }).unwrap();
+    let first = crate::phases::first(&f.m.db).unwrap().unwrap();
+    let late = f.m.add_phase("Later", None).unwrap();
+    f.m.set_current_phase(late).unwrap();
+    let was = born(&f.m, "wall", w, first);
+    assert_ne!(was, late);
+    let before = db_hash(&f.m);
+
+    let n = f.m.split_wall_at(w, (2.0, 0.0)).unwrap();
+    for id in [w, n] {
+        assert_eq!(born(&f.m, "wall", id, first), was, "wall {id}");
+        assert_eq!(count(&f.m, "SELECT count(*) FROM prop WHERE kind='wall' AND key='Comments' AND ref=?1", id), 1);
+        let run: (f64, f64) =
+            f.m.sql().query_row("SELECT s0,s1 FROM wall_sweep WHERE wall=?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        assert_eq!(run, (0.0, if id == w { 2.0 } else { 4.0 }), "wall {id}");
+    }
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+}
+
+/// Mirroring turns a wall end for end; a copy holds only what was copied with it.
+#[test]
+fn a_mirrored_wall_keeps_its_sweep_at_the_same_end_and_a_copy_leaves_the_original_slab() {
+    let mut f = fx();
+    let slab = holed_slab(&mut f);
+    let w = f.wall((0.0, 0.0), (6.0, 0.0));
+    let profile = ddc_geom::wall_edit::rect_profile(0.05, 0.1, 0.0, false);
+    f.m.add_wall_sweep(w, &ddc_geom::wall_edit::Sweep { profile, s0: 0.0, s1: 2.0, reveal: false, left: true }).unwrap();
+    f.m.sql().execute("INSERT INTO wall_join(wall,end_,kind,allowed) VALUES (?1,0,'butt',0)", [w]).unwrap();
+    f.m.sql().execute("INSERT INTO wall_attach(wall,side,slab) VALUES (?1,'top',?2)", [w, slab]).unwrap();
+    let run = |m: &Model, w: i64| -> (f64, f64, i64) {
+        let s = "SELECT s0,s1,end_ FROM wall_sweep s JOIN wall_join j USING(wall) WHERE wall=?1";
+        m.sql().query_row(s, [w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+    };
+    let held = |m: &Model, w: i64| count(m, "SELECT COALESCE(max(slab),0) FROM wall_attach WHERE wall=?1", w);
+    let before = db_hash(&f.m);
+
+    f.m.mirror_elements(&[Target::Wall(w)], (0.0, 0.0), (0.0, 1.0), false).unwrap();
+    assert_eq!(run(&f.m, w), (4.0, 6.0, 1));
+    f.m.undo().unwrap();
+    assert_eq!(db_hash(&f.m), before);
+
+    let made = f.m.copy_elements(&[Target::Wall(w), Target::Slab(slab)], &[(0.0, 9.0)]).unwrap();
+    let (Target::Wall(n), Target::Slab(m)) = (made[0], made[1]) else { panic!("a wall and a slab") };
+    assert_eq!(held(&f.m, n), m);
+}
+
+/// Copy, array and mirror-copy of an attached wall: on the copied slab or roof when it is copied
+/// too, on the original where that still reaches, else free at the height it was seen with.
+#[test]
+fn a_copied_wall_hangs_on_what_reaches_it_and_says_when_it_does_not() {
+    let mut f = fx();
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 3.2, outer: outer.clone(), holes: vec![] }).unwrap();
+    let kind = crate::RoofKind::Footprint { ring: outer, slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    let roof = f
+        .m
+        .add_roof(&crate::RoofSpec { level: f.lv, slab_type: st, offset: 5.0, overhang: 0.0, fascia: 0.0, kind })
+        .unwrap();
+    let under_slab = f.wall((1.0, 1.0), (5.0, 1.0));
+    f.m.attach_wall_to_slab(under_slab, crate::WallSide::Top, slab).unwrap();
+    let under_roof = f.wall((1.0, 2.0), (5.0, 2.0));
+    f.m.attach_wall_top(under_roof, roof).unwrap();
+    let slab_of = |m: &Model, w: i64| count(m, "SELECT COALESCE(max(slab),0) FROM wall_attach WHERE wall=?1", w);
+    let roof_of = |m: &Model, w: i64| m.wall_top_roof(w).unwrap();
+    let height = |m: &Model, w: i64| -> (f64, f64, Option<String>) {
+        let q = "SELECT base_offset,height,top_profile FROM wall WHERE id=?1";
+        m.sql().query_row(q, [w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+    };
+    let both = [Target::Wall(under_slab), Target::Wall(under_roof)];
+    let ids = |v: &[Target]| -> Vec<i64> {
+        v.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).collect()
+    };
+    f.m.take_let_go();
+    let run = |m: &mut Model, how: usize, ts: &[Target], dy: f64| match how {
+        0 => m.copy_elements(ts, &[(0.0, dy)]).unwrap(),
+        1 => m.array_linear(ts, 2, crate::Spacing::Step((0.0, dy))).unwrap(),
+        _ => m.mirror_elements(ts, (0.0, 1.5 + dy / 2.0), (1.0, 1.5 + dy / 2.0), true).unwrap(),
+    };
+    for how in 0..3 {
+        // still under the same slab and roof
+        let w = ids(&run(&mut f.m, how, &both, 0.5));
+        let mut held: Vec<(i64, Option<i64>)> = w.iter().map(|&w| (slab_of(&f.m, w), roof_of(&f.m, w))).collect();
+        held.sort();
+        assert_eq!(held, [(0, Some(roof)), (slab, None)], "{how}: in reach");
+        assert_eq!(f.m.take_let_go(), 0, "{how}");
+        f.m.undo().unwrap();
+        // out of reach: free, the same height, and counted
+        let w = ids(&run(&mut f.m, how, &both, 30.0));
+        for &n in &w {
+            assert_eq!((slab_of(&f.m, n), roof_of(&f.m, n)), (0, None), "{how}: out of reach");
+        }
+        let mut seen: Vec<(f64, f64)> = w.iter().map(|&w| (height(&f.m, w).0, height(&f.m, w).1)).collect();
+        seen.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let mut was = vec![(height(&f.m, under_slab).0, height(&f.m, under_slab).1), (height(&f.m, under_roof).0, height(&f.m, under_roof).1)];
+        was.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(seen, was, "{how}");
+        assert!(w.iter().all(|&n| height(&f.m, n).2.is_some()), "{how}: the top as it was seen");
+        assert_eq!(f.m.take_let_go(), 2, "{how}");
+        f.m.undo().unwrap();
+        // the slab and the roof go along: the copies hang on the copies
+        let all = [both[0], both[1], Target::Slab(slab), Target::Roof(roof)];
+        let made = run(&mut f.m, how, &all, 30.0);
+        let w = ids(&made);
+        let s = made.iter().find_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).unwrap();
+        let r = made.iter().find_map(|t| if let Target::Roof(i) = t { Some(*i) } else { None }).unwrap();
+        assert!(w.iter().any(|&n| slab_of(&f.m, n) == s), "{how}: on the copied slab");
+        assert!(w.iter().any(|&n| roof_of(&f.m, n) == Some(r)), "{how}: on the copied roof");
+        assert_eq!(f.m.take_let_go(), 0, "{how}");
+        f.m.undo().unwrap();
+    }
+    // another storey
+    f.m.copy_elements_z(&both, &[(0.0, 0.0, 3.0)]).unwrap();
+    assert_eq!(f.m.take_let_go(), 2);
+}
+
+/// Raised to another height without its floor, a wall keeps the bottom it was seen with.
+#[test]
+fn a_wall_raised_off_its_floor_keeps_its_seen_height() {
+    let mut f = fx();
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 0.5, outer, holes: vec![] }).unwrap();
+    let w = f.wall((1.0, 1.0), (5.0, 1.0));
+    f.m.attach_wall_to_slab(w, crate::WallSide::Base, slab).unwrap();
+    let at = |m: &Model, w: i64| -> (f64, f64) {
+        let q = "SELECT base_offset,height FROM wall WHERE id=?1";
+        m.sql().query_row(q, [w], |r| Ok((r.get(0)?, r.get(1)?))).unwrap()
+    };
+    let (base, height) = at(&f.m, w);
+    let made = f.m.copy_elements_z(&[Target::Wall(w)], &[(0.0, 0.0, 3.0)]).unwrap();
+    let Target::Wall(n) = made[0] else { panic!("a wall") };
+    let got = at(&f.m, n);
+    assert!((got.0 - (base + 3.5)).abs() < 1e-9 && (got.1 - (height - 0.5)).abs() < 1e-9, "{got:?}");
+}

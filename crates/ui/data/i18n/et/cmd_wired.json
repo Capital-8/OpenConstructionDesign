@@ -157,6 +157,7 @@
  "whereis.arch.component": "perekond, plokk, objekt, mööbel, paiguta objekt, lisa objekt",
  "whereis.arch.refplane": "konstruktsioonijoon, juhtjoon, viitejoon, teljejoon",
  "whereis.arch.room": "ruum, ala, pind, ruumi silt, ruumi piir",
+ "whereis.arch.wall_room": "sein ristkülikuna, neli seina, seinad ruumile, ruumi seinad, ruumid, seintest kast",
  "whereis.arch.zone": "korter, üksus, alade rühm, tuletõkkesektsioon",
  "whereis.arch.opening": "auk, tühimik, väljalõige, seina ava",
  "whereis.arch.curtain_wall": "klaasistus, fassaad, kauplusefassaad, klaassein",

@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.5
+## 2.1.5 (2026-12-29)
 
 ### What changes in existing projects
 
@@ -32,6 +32,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Change host: move a placed family, door or window to another wall, floor, ceiling or roof, keeping its type, values and marks.
 - Families can stand on a roof. New checks find walls standing in one place, a wall in a door opening, and bolts in a wall without a hole.
 - Ceiling tile grids with whole and cut tiles counted, and your own area schemes with drawn areas and sums by storey.
+- Moving many walls on a large level takes seconds instead of minutes.
 
 ### Levels, views and sheets
 
@@ -50,12 +51,17 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Pipes, ducts and trays: end height, slope and connected parts in the properties; size from flow and allowed speed or pressure loss.
 - Pipes, ducts and cables follow levels, ceilings and slabs that move.
 - Reading a changed IFC file again keeps a changed door or window filling and pipe connection; conduits stay conduits, cable trays are cable carriers and ducts keep their outer size.
+- A wall, slab, column or beam cut by a void form or a joined element is cut in the IFC file too: the cut is an opening with the exact body, and net quantities follow.
+- Saving back into a source IFC file writes changed door and window types and edited mass forms.
+- Automatic services keep room for the power riser and the trays of every cable in buildings with several floors.
 
 ### Assistant and families
 
 - The assistant works with rooms by their windows and doors, can be undone from the chat and reports counts as they are.
 - Changes made by hand stay when the assistant revises a building.
 - Family tools name sizes and outlines, and refuse a change that would turn a body inside out.
+- The family library makes an element from a description: from its window, every type picker and the selection.
+- An assistant's export or save that wrote nothing is reported as an error, and lengths are answered with their unit.
 
 ### ERP link
 
@@ -66,6 +72,9 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - A damaged, emptied or missing project offers its kept versions, and the next start says when the last session ended unexpectedly.
 - Exports of meshes, schedules and BCF and checks of large models run in the background with Cancel.
 - Fixes for crashes in empty tables, narrow 3D views and very long search text, and for half-written files on a full disk.
+- Imports of drawings, models, IFC, BCF and workbooks keep to limits, so a huge or damaged file is refused instead of using up the memory.
+- A background job that fails is said, instead of a loading card that turns for ever.
+- Imports, the realism check, saving and opening large projects with many rooms are faster.
 
 ### Browser, install and interface
 
@@ -77,6 +86,12 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - A 3D tool pressed from the plan opens in 3D, and a drawing tool started over a sheet opens the view it draws in; before, both did nothing you could see.
 - With a duct or pipe run selected, the fitting window button is on the ribbon. A refused group edit keeps its list.
 - The automatic update check asks at most once in 24 hours, failed attempts too; its message stays clear of questions and start cards.
+- Reinforcing bars go into OBJ and GLB files only when asked for.
+- A very large selection in 3D is highlighted instead of outlined, and schedules on small windows still show rows.
+- A drawing set asked in a language keeps it on its own sheets and in the CAD export; the project keeps its language.
+- Browser version: the first view and the demo appear sooner.
+- Linux: --safe-graphics draws in software with OpenGL too.
+- Zoom in and out have their own icons, and their keys show as + and -.
 
 ## 2.1.4 (2026-12-28)
 
@@ -1611,9 +1626,6 @@ Version 2.0 brings a whole project from one description, an AI that can use ever
 - Dependency advisories cleared before release.
 
 ## 0.9.0 - first public release
-
-Pre-1.0: the project file format and the interface can still change between releases. Keep an
-IFC export of every model you care about.
 
 ### Editor
 - Levels, grids, walls, floors, roofs, stairs, openings, doors, windows, structure, MEP

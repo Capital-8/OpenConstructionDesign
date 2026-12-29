@@ -89,7 +89,7 @@ pub struct FrameUniforms {
     /// View-projection of the frame before (no jitter), for the reflections of a moving frame
     /// (`POST_LIVE`). Set by `Renderer::prepare`.
     pub prev_vp: [[f32; 4]; 4],
-    /// x: noise seed of a moving frame's reflections. Set by `Renderer::prepare`.
+    /// x: noise seed of a moving frame's reflections, w: size of the model, m. Set by `Renderer::prepare`.
     pub live: [f32; 4],
     /// x: crease edges of unselected chunks, y: silhouette in the composite, w: surface detail
     /// of the realistic style. Set by `Renderer::prepare` from `FrameFx`.
@@ -2810,6 +2810,7 @@ impl Renderer {
         let effects = u.params[1] > 0.5;
         u.params[2] = if effects { fx.ao.code() } else { 0.0 };
         u.params[3] = f32::from(u8::from(effects && fx.shadow_px > 0 && fx.shadows));
+        u.live[3] = self.bounds.map_or(0.0, |b| (b.max - b.min).length());
         // haze is a perspective cue: none in an orthographic view
         if u.style[3] > 0.0 {
             u.sky[1][3] = 0.0;

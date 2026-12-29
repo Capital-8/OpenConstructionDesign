@@ -475,6 +475,37 @@ fn what_a_merge_leaves_out_is_named() {
     assert_eq!(again.left_out, [("measurements", 1), ("attachments", 1)], "a second look says it again");
 }
 
+/// The issue holds what it held before the merge, also in the saved file, and takes the merge again.
+#[test]
+fn an_undone_merge_of_an_issue_is_saved_and_can_be_done_again() {
+    use crate::{Topic, TopicElem};
+    let d = Dir::new();
+    let on = |walls: &[i64]| walls.iter().map(|w| TopicElem::local("wall", *w)).collect::<Vec<_>>();
+    let (mut mine, theirs, c) = start_with(&d, |m, c| {
+        let hole = m.topic_add(&Topic { elements: on(&c.walls), ..Topic::new("Hole") }).unwrap();
+        m.topic_add(&Topic { elements: on(&c.walls[..1]), ..Topic::new("Both") }).unwrap();
+        m.topic_delete(hole).unwrap();
+    });
+    let id: i64 = theirs.db.query_row("SELECT id FROM issue WHERE title='Both'", [], |r| r.get(0)).unwrap();
+    let mut t = theirs.topic_get(id).unwrap();
+    t.elements = on(&c.walls[1..]);
+    theirs.topic_import(&t).unwrap();
+    drop(theirs);
+    let before = mine.topic_all().unwrap();
+    merge(&mut mine, &d);
+    let merged = mine.topic_all().unwrap();
+    assert_eq!(merged[0].elements.iter().map(|e| e.id).collect::<Vec<_>>(), c.walls[1..]);
+    mine.undo().unwrap();
+    assert_eq!(mine.topic_all().unwrap(), before);
+    drop(mine);
+    let mut mine = open(&d.file("mine.ddc"));
+    assert_eq!(mine.topic_all().unwrap(), before);
+    merge(&mut mine, &d);
+    assert_eq!(mine.topic_all().unwrap(), merged);
+    drop(mine);
+    assert_eq!(open(&d.file("mine.ddc")).topic_all().unwrap(), merged);
+}
+
 #[test]
 fn undo_of_a_merge_puts_the_elements_of_an_issue_back_when_row_numbers_were_free() {
     use crate::{Topic, TopicElem};

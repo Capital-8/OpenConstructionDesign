@@ -30,14 +30,18 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
     let rtl = v.nav.labels_lang.is_some_and(|l| l.is_rtl());
     let nav_id = id.with("v3d_nav");
     let size = ddc_ui::z::on_view_rect(ctx, nav_id).map_or(egui::Vec2::ZERO, |r| r.size());
-    let at = place(rect, super::cube::taken(rect, ddc_ui::theme::of(ctx).d().control), size, rtl);
+    let cube = super::cube::taken(rect, ddc_ui::theme::of(ctx).d().control);
+    // a pane too low for the column under the cube has the buttons in a row along its bottom
+    let column = ctx.data(|d| d.get_temp::<egui::Vec2>(nav_id.with("column")));
+    let row = column.is_some_and(|c| !fits(rect, cube, c, rtl));
+    let at = if row { in_row(rect, cube, size, rtl) } else { place(rect, cube, size, rtl) };
     let (mut asked, mut held, mut down) = (0.0, v.nav.zoom_btn_held, false);
     let mut fit = false;
     let mut hand = v.nav.hand;
     let dark = v.dark;
     let r = ddc_ui::z::on_view(ctx, nav_id, Align2::LEFT_TOP, at, rect, |ui| {
         frame(dark).show(ui, |ui| {
-            ui.vertical(|ui| {
+            let body = |ui: &mut egui::Ui| {
                 let th = ddc_ui::theme::of(ui.ctx());
                 for (h, name, tip) in &rows {
                     match h {
@@ -66,24 +70,54 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
                         }
                     }
                 }
-            });
+            };
+            if row {
+                ui.horizontal(body);
+            } else {
+                ui.vertical(body);
+            }
         });
     });
-    ctx.data_mut(|d| d.insert_temp(egui::Id::new("layout.v3d_nav"), (rect, r)));
+    // placed by the size of the last frame: a new form needs one more
+    let turned = ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::new("layout.v3d_nav"), (rect, r));
+        if !row {
+            d.insert_temp(nav_id.with("column"), r.size());
+        }
+        let was = d.get_temp::<bool>(nav_id.with("row"));
+        d.insert_temp(nav_id.with("row"), row);
+        was != Some(row)
+    });
     v.nav.hand = hand;
     v.nav.zoom_btn += asked;
     v.nav.zoom_btn_held = held && down;
-    if asked != 0.0 {
+    if asked != 0.0 || turned {
         ctx.request_repaint();
     }
     if fit {
-        v.refit();
+        v.fit_asked();
     }
     Some(r)
 }
 
 /// Space between the buttons and the edge of the view, and what stands beside them.
 const GAP: f32 = 8.0;
+
+/// The buttons, one under the other, have room at the edge of the view beside or under the cube.
+fn fits(rect: Rect, cube: Rect, size: egui::Vec2, rtl: bool) -> bool {
+    let r = Rect::from_min_size(place(rect, cube, size, rtl), size);
+    rect.contains_rect(r) && (r.right() >= rect.right() - 2.0 * GAP || r.left() <= rect.left() + 2.0 * GAP)
+}
+
+/// Upper left corner of the buttons in a row: the bottom corner on their side, clear of the cube.
+fn in_row(rect: Rect, cube: Rect, size: egui::Vec2, rtl: bool) -> egui::Pos2 {
+    let x = if rtl { rect.left() + GAP } else { (rect.right() - GAP - size.x).max(rect.left()) };
+    let at = egui::pos2(x, rect.bottom() - GAP - size.y);
+    if Rect::from_min_size(at, size).intersects(cube) {
+        return egui::pos2((cube.left() - GAP - size.x).max(rect.left()), at.y);
+    }
+    at
+}
 
 /// Upper left corner of the buttons (`size`) in the view: at the middle of its edge, in a lower
 /// view under the view cube, and beside the cube where there is no room under it.
@@ -168,4 +202,26 @@ pub(super) fn card(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect: Re
         None => {}
     }
     Some(r)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// One of four panes: the column has no room under the cube, so the buttons lie in a row at the
+    /// bottom and not before the middle of the model; a full view keeps the column.
+    #[test]
+    fn a_low_pane_has_the_buttons_in_a_row_at_its_bottom() {
+        let (column, row) = (egui::vec2(140.0, 104.0), egui::vec2(260.0, 32.0));
+        let pane = Rect::from_min_size(egui::pos2(500.0, 520.0), egui::vec2(490.0, 260.0));
+        let cube = super::super::cube::taken(pane, 28.0);
+        assert!(!fits(pane, cube, column, false), "cube {cube:?}");
+        for rtl in [false, true] {
+            let r = Rect::from_min_size(in_row(pane, cube, row, rtl), row);
+            assert!(pane.contains_rect(r) && !r.intersects(cube), "{r:?} and the cube {cube:?}");
+            assert!(r.top() > pane.center().y + 40.0, "{r:?} is before the model");
+        }
+        let full = Rect::from_min_size(egui::pos2(40.0, 200.0), egui::vec2(1000.0, 620.0));
+        assert!(fits(full, super::super::cube::taken(full, 28.0), column, false));
+    }
 }

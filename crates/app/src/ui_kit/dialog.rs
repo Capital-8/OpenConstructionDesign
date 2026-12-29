@@ -903,6 +903,22 @@ fn keys_begin(ctx: &egui::Context, id: Id, hud: bool) -> Keys {
     k
 }
 
+/// Whether the question `id` about `what` is open in a panel; `start` opens it. Call it in every
+/// pass that shows the panel: a question not shown in the pass before is over.
+pub fn asking<T: Clone + PartialEq + Send + Sync + 'static>(ctx: &egui::Context, id: Id, what: &T, start: bool) -> bool {
+    let pass = ctx.cumulative_pass_nr();
+    let open = start || ctx.data(|d| d.get_temp::<(T, u64)>(id)).is_some_and(|(w, seen)| w == *what && seen + 1 >= pass);
+    if open {
+        ctx.data_mut(|d| d.insert_temp(id, (what.clone(), pass)));
+    }
+    open
+}
+
+/// The question `id` was answered.
+pub fn asked<T: Clone + Send + Sync + 'static>(ctx: &egui::Context, id: Id) {
+    ctx.data_mut(|d| d.remove::<(T, u64)>(id));
+}
+
 fn opened_id() -> Id {
     Id::new("ddc.dialog.opened")
 }
@@ -1012,7 +1028,24 @@ fn enter_pressed(ui: &egui::Ui, leave_field_first: bool) -> bool {
     let ready = k.enter && !k.numeric && !(leave_field_first && k.typing);
     let held = focused_sense(ctx).is_some_and(|s| s.senses_click() && !s.senses_drag());
     let enter = ctx.input(|i| fresh_key(i, Key::Enter));
-    enter_runs_primary(enter, ready, false, held) && ctx.input_mut(|i| take_key(i, Key::Enter))
+    enter_runs_primary(enter, ready, false, held)
+        && ctx.input_mut(|i| take_key(i, Key::Enter))
+        && !(widgets::field::keeps_refused(ui) && widgets::field::waits_for_field(ui))
+}
+
+/// Enter that ended the edit in `r` and does what that one field is for.
+pub fn enter_left(ui: &egui::Ui, r: &egui::Response) -> bool {
+    r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
+}
+
+/// As [`enter_left`] for a kit field.
+pub fn enter_out(ui: &egui::Ui, out: &widgets::field::FieldOutput) -> bool {
+    out.committed && ui.input(|i| i.key_pressed(Key::Enter))
+}
+
+/// Enter in `r` that runs the action of its window or bar: it waits for a refused number there.
+pub fn enter_runs(ui: &egui::Ui, r: &egui::Response) -> bool {
+    enter_left(ui, r) && !widgets::field::waits_for_field(ui)
 }
 
 /// The accent button; at most one per window.
@@ -1105,6 +1138,14 @@ pub fn secondary_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) ->
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
     Button::secondary(text.text()).show(ui, &th)
+}
+
+/// As [`secondary_button`] for an action that takes the numbers of its window: it waits while a
+/// field there refused its text, as the primary does.
+pub fn apply_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let text: egui::WidgetText = text.into();
+    let th = ddc_ui::theme::of(ui.ctx());
+    Button::secondary(text.text()).waits().show(ui, &th)
 }
 
 /// Destructive action in a window: secondary shape, danger text, never bound to Enter. It goes
@@ -1215,6 +1256,39 @@ pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)
     });
 }
 
+/// The answer to `ask_unsaved`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Unsaved {
+    Keep,
+    Save,
+    Discard,
+}
+
+/// Question before a step that would lose edits. Enter, Esc and a click beside it keep editing;
+/// `blocked` says why the edits cannot be saved.
+pub fn ask_unsaved(ctx: &egui::Context, key: &str, title: String, blocked: Option<&str>) -> Option<Unsaved> {
+    let t = |k: &str| crate::tr(k, &[]);
+    let mut pick = None;
+    let m = modal_dialog(key, ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
+        modal_title(ui, title);
+        let th = ddc_ui::theme::of(ui.ctx());
+        ui.label(RichText::new(t("ai.status.tip.unsaved")).color(th.c("text.secondary")));
+        dialog_footer(ui, |ui| {
+            if primary_action(ui, t("profile_sketch.ask.keep"), None) {
+                pick = Some(Unsaved::Keep);
+            }
+            if primary_click(ui, t("dlg.save"), blocked) {
+                pick = Some(Unsaved::Save);
+            }
+            if confirm_danger_button(ui, t("profile_sketch.ask.discard_changes"), true).clicked() {
+                pick = Some(Unsaved::Discard);
+            }
+        });
+    });
+    pick.or_else(|| m.should_close().then_some(Unsaved::Keep))
+}
+
 /// Title inside a modal, the same style as a window title.
 pub fn modal_title(ui: &mut egui::Ui, text: impl Into<String>) {
     ui.label(RichText::new(text.into()).heading());
@@ -1238,6 +1312,12 @@ pub fn error_note(ui: &mut egui::Ui, text: &str) {
     let c = ui.visuals().error_fg_color;
     let s = crate::ui_err::humanize(text, ui_ru());
     ui.add(egui::Label::new(RichText::new(s).color(c)).wrap());
+}
+
+/// A quiet line in a window or card body, wrapped; `hint` is the footer of the properties panel.
+pub fn quiet_note(ui: &mut egui::Ui, text: impl Into<String>) {
+    let c = super::weak(ui);
+    ui.add(egui::Label::new(RichText::new(text.into()).color(c)).wrap());
 }
 
 pub fn warn_note(ui: &mut egui::Ui, text: impl Into<String>) {

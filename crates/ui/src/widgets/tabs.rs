@@ -94,12 +94,13 @@ pub fn tab_strip(ui: &mut Ui, th: &Theme, tabs: &[TabItem<'_>], sel: usize) -> T
         .map(|(t, tw)| tw + pad + if t.closable { CLOSE_SLOT } else { 0.0 })
         .collect();
     let shown = visible_tabs(&natural, w, sel);
+    let go = super::field::tab_to_go(ui, base, sel, tabs.len());
     ui.painter().hline(
         bar.x_range(),
         bar.bottom() - stroke::HAIRLINE / 2.0,
         Stroke::new(stroke::HAIRLINE, s.border_subtle),
     );
-    let mut out = TabsOut::default();
+    let mut out = TabsOut { selected: go, ..TabsOut::default() };
     let mut x = bar.left();
     for &i in &shown {
         let t = tabs[i];
@@ -264,12 +265,13 @@ pub fn tab_bar_gated(
         })
         .collect();
     let widths = tab_widths(&natural, w);
+    let go = super::field::tab_to_go(ui, base, *sel, tabs.len());
     ui.painter().hline(
         bar.x_range(),
         bar.bottom() - stroke::HAIRLINE / 2.0,
         Stroke::new(stroke::HAIRLINE, s.border_subtle),
     );
-    let mut out = None;
+    let mut out = go;
     let mut x = bar.left();
     for (i, t) in tabs.iter().enumerate() {
         let r = Rect::from_min_size(egui::pos2(x, bar.top()), Vec2::new(widths[i], bar.height()));

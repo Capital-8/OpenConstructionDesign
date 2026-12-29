@@ -8,6 +8,8 @@
  "area_scheme.draw": "วาดพื้นที่",
  "area_scheme.overlap": "เส้นขอบทับซ้อนกับพื้นที่ \"{name}\"",
  "area_scheme.auto": "พื้นที่ {n}",
+ "area_scheme.delete_ask": "ลบ “{name}” หรือไม่ พื้นที่ของผังนี้ในทุกชั้นจะถูกลบด้วย",
+ "area_scheme.empty": "ยังไม่มีพื้นที่ในชั้นนี้ วาดพื้นที่แรกได้เลย",
  "hint.scheme_area.first": "จุดแรกของเส้นขอบพื้นที่",
  "hint.scheme_area.pick": "คลิกภายในแนวผนังปิดเพื่อสร้างพื้นที่",
  "tool.scheme_area": "พื้นที่ในผัง"

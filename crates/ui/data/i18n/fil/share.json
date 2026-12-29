@@ -28,6 +28,7 @@
  "share.retry": "Subukan muli",
  "share.copied": "Nakopya",
  "share.failed": "Hindi nagawa ang larawan: {why}",
+ "share.not_ready": "Hindi pa handa ang larawan",
  "share.clipboard_failed": "Hindi nakopya: {why}",
  "cmd.view3d.share": "Ibahagi ang larawan…",
  "cmd.view3d.share.desc": "Iginuguhit ang 3D view sa handang hugis para i-save o kopyahin. Walang ina-upload.",

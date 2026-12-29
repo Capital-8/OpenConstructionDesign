@@ -28,6 +28,7 @@
  "share.retry": "Yeniden dene",
  "share.copied": "Kopyalandı",
  "share.failed": "Görsel oluşturulamadı: {why}",
+ "share.not_ready": "Görsel henüz hazır değil",
  "share.clipboard_failed": "Kopyalanmadı: {why}",
  "cmd.view3d.share": "Görseli paylaş…",
  "cmd.view3d.share.desc": "3B görünümü kaydetmek veya kopyalamak için hazır bir biçimde çizer. Hiçbir şey yüklenmez.",

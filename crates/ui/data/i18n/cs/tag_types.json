@@ -7,6 +7,8 @@
  "tagt.usual": "Obvyklý text štítku",
  "tagt.default": "Nové štítky kategorie dostanou tento typ",
  "tagt.used": "Štítky tohoto typu: {n}. Změna se projeví ve všech.",
+ "tagt.delete_ask": "Smazat „{name}“? Štítky tohoto typu: {n}. Znovu ukážou vestavěný text.",
+ "tagt.builtin_hint": "Vestavěný text nelze změnit. Pro vlastní text vytvořte nový typ.",
  "tagt.line": "Řádek {n}",
  "tagt.add_part": "Přidat parametr",
  "tagt.prefix": "Předpona",

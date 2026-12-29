@@ -8,6 +8,8 @@
  "area_scheme.draw": "رسم مساحة",
  "area_scheme.overlap": "يتداخل المحيط مع المساحة \"{name}\"",
  "area_scheme.auto": "مساحة {n}",
+ "area_scheme.delete_ask": "حذف “{name}”؟ ستُحذف مساحاته في كل المستويات أيضًا.",
+ "area_scheme.empty": "لا توجد مساحات في هذا المستوى بعد. ارسم الأولى.",
  "hint.scheme_area.first": "النقطة الأولى لمحيط المساحة",
  "hint.scheme_area.pick": "انقر داخل محيط جدران مغلق لإنشاء المساحة",
  "tool.scheme_area": "مساحة في المخطط"

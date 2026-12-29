@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projeto não guardado",
  "project.save_failed.body": "Não foi possível escrever o arquivo: {detail}. O arquivo anterior não foi alterado e as suas edições continuam aqui. Libere espaço em disco ou escolha outra pasta.",
  "project.upgraded": "Projeto atualizado para o formato atual. Versão anterior do arquivo: {backup}",
+ "project.upgraded_older": "O arquivo em si só muda quando você salva. Depois disso, a versão {version} e as anteriores não conseguem mais abri-lo.",
  "project.upgraded_ro": "Projeto atualizado para o formato atual na cópia de trabalho. O arquivo não foi alterado.",
  "project.read_only_toast": "Aberto só para leitura: ao salvar será pedido um novo nome",
  "project.filter": "Projeto DDC",

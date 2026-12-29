@@ -670,6 +670,13 @@ fn derived_top(
     Ok(profile_of(db, wall)?.map(|p| span(envelope(&p.outer, true), len)))
 }
 
+/// The one offset of the wall bottom above its base; None where it slopes.
+pub(crate) fn flat_base(db: &Connection, wall: i64) -> Result<Option<f64>, Error> {
+    let p = base_of(db, &mut Shapes::default(), wall)?.unwrap_or_default();
+    let dz = p.first().map_or(0.0, |q| q.1);
+    Ok(p.iter().all(|q| (q.1 - dz).abs() < 1e-9).then_some(dz))
+}
+
 fn base_of(db: &Connection, sh: &mut Shapes, wall: i64) -> Result<Option<Vec<(f64, f64)>>, Error> {
     let Some((a, b, base, _)) = wall_frame(db, wall)? else {
         return Ok(None);

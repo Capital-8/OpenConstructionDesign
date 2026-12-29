@@ -145,13 +145,29 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
     let old: Vec<(i64, &str, i64, bool)> = old.iter().map(|c| (c.0, c.1.as_str(), c.2, c.3)).collect();
     if old != cuts {
         changed = !old.iter().filter(|c| !c.3).eq(cuts.iter().filter(|c| !c.3));
-        db.execute("DELETE FROM host_cut", [])?;
-        for c in &cuts {
-            db.execute("INSERT INTO host_cut VALUES (?1,?2,?3)", params![c.0, c.1, c.2])?;
+        // only the rows that differ: an edit of one window leaves those of the others alone
+        let was: HashSet<(i64, &str, i64)> = old.iter().map(|c| (c.0, c.1, c.2)).collect();
+        let now: HashSet<(i64, &str, i64)> = cuts.iter().map(|c| (c.0, c.1, c.2)).collect();
+        let mut del = db.prepare_cached("DELETE FROM host_cut WHERE comp=?1 AND kind=?2 AND ref=?3")?;
+        for c in old.iter().filter(|c| !now.contains(&(c.0, c.1, c.2))) {
+            del.execute(params![c.0, c.1, c.2])?;
         }
-        db.execute("DELETE FROM host_cut_reveal", [])?;
-        for c in cuts.iter().filter(|c| c.3) {
-            db.execute("INSERT INTO host_cut_reveal VALUES (?1,?2)", params![c.0, c.2])?;
+        let mut put = db.prepare_cached("INSERT INTO host_cut VALUES (?1,?2,?3)")?;
+        for c in cuts.iter().filter(|c| !was.contains(&(c.0, c.1, c.2))) {
+            put.execute(params![c.0, c.1, c.2])?;
+        }
+        let was: HashSet<(i64, i64)> = db
+            .prepare_cached("SELECT comp, wall FROM host_cut_reveal")?
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        let now: HashSet<(i64, i64)> = cuts.iter().filter(|c| c.3).map(|c| (c.0, c.2)).collect();
+        let mut del = db.prepare_cached("DELETE FROM host_cut_reveal WHERE comp=?1")?;
+        for c in was.difference(&now) {
+            del.execute([c.0])?;
+        }
+        let mut put = db.prepare_cached("INSERT INTO host_cut_reveal VALUES (?1,?2)")?;
+        for c in now.difference(&was) {
+            put.execute(params![c.0, c.1])?;
         }
     }
     let old: Vec<(i64, f64)> = db

@@ -107,6 +107,32 @@ fn walls_follow_the_same_roof_after_a_trip() {
     }
 }
 
+/// The lining of the roof stops at the wall cores, in its body too: the file states where, and
+/// without that the body is not the stated roof.
+#[test]
+fn a_roof_with_a_cut_lining_comes_back_as_that_roof() {
+    let (m, _, roof) = house(true);
+    assert!(m.roof_lining(roof).unwrap().is_some(), "the cores stand in the lining");
+    let whole = m.roof_geometry(roof).unwrap().mesh(0.22).volume().abs();
+    let mesh = m.roof_mesh(roof).unwrap();
+    let spike = |t: &&[u32; 3]| t[0] == t[1] || t[1] == t[2] || t[2] == t[0];
+    assert_eq!(mesh.triangles.iter().filter(spike).count(), 0, "a triangle without width");
+    let body = mesh.volume().abs();
+    assert!(whole - body > 1e-3 * whole, "a cut the check of the body sees: {whole} {body}");
+    let roofs = |m: &Model| -> i64 { m.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get(0)).unwrap() };
+    for schema in SCHEMAS {
+        let file = text(&m, schema);
+        let back = read(&file);
+        assert_eq!(roofs(&back), 1, "{schema:?}");
+        let id = back.sql().query_row("SELECT id FROM roof", [], |r| r.get(0)).unwrap();
+        let again = back.roof_mesh(id).unwrap().volume().abs();
+        assert!((again - body).abs() < 1e-6 * body, "{schema:?}: {again} {body}");
+        let silent = file.replace("'Lining'", "'Other'");
+        assert_ne!(silent, file, "{schema:?}: the cores are stated");
+        assert_eq!(roofs(&read(&silent)), 0, "{schema:?}: the body in the file wins");
+    }
+}
+
 #[test]
 fn a_steeper_roof_takes_its_walls_along_after_a_trip() {
     for schema in SCHEMAS {

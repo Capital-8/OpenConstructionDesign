@@ -147,8 +147,6 @@ pub fn show_top(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
     let names: Vec<&str> = pick.options.iter().map(|o| o.1.as_str()).collect();
     let mut at = pick.current.unwrap_or(usize::MAX);
     let u = ed.tool.units;
-    let buf_id = egui::Id::new(("wall_top.offset", wall, offset.map(f64::to_bits)));
-    let mut buf = ui.data(|d| d.get_temp::<String>(buf_id)).unwrap_or_else(|| offset.map(|v| crate::units::edit_length(v, u)).unwrap_or_default());
     let (mut to, mut new_off) = (None, None);
     ui_kit::props(ui, "wall_top", |ui| {
         let label = tr("click.pick.top", &[]);
@@ -160,10 +158,12 @@ pub fn show_top(ui: &mut egui::Ui, ed: &mut Editor, wall: i64) {
             to = pick.options.get(at).map(|o| o.0.clone());
         }
         if offset.is_some() {
-            new_off = ui_kit::kv_length(ui, &tr("wall_top.offset", &[]), &mut buf, u, &tr("wall_top.offset_tip", &[]));
+            // the top may stand on the level itself or under it
+            let (id, max) = (egui::Id::new(("wall_top.offset", wall)), crate::units::MAX_LEN);
+            let (k, tip) = (tr("wall_top.offset", &[]), tr("wall_top.offset_tip", &[]));
+            new_off = ui_kit::kv_opt(ui, id, &k, offset, ui_kit::NumKind::Len(u), -max, max, crate::units::unit_label(u), &tip, "");
         }
     });
-    ui.data_mut(|d| d.insert_temp(buf_id, buf));
     let step = match (to, new_off) {
         (Some(v), _) => Some(("top", v)),
         (None, Some(m)) => Some(("top_offset", m.to_string())),

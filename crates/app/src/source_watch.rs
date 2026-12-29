@@ -662,7 +662,7 @@ fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
                 .and_then(|mut g| g.take())
                 .unwrap_or_default();
             let name = name_of(a, source);
-            a.ed.status = Some(a.sh.cat.tf(
+            let mut done = a.sh.cat.tf(
                 "src.watch.done",
                 &[
                     ("name", &name),
@@ -671,7 +671,15 @@ fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
                     ("conflicts", &r.conflicts.to_string()),
                     ("locked", &r.locked.len().to_string()),
                 ],
-            ));
+            );
+            for line in ddc_io::words::saying_in(crate::ui_lang().code(), || r.arrived_and_left()) {
+                done = format!("{done}; {line}");
+            }
+            a.ed.status = Some(done);
+            // the notes of the reader (what it could not take over) stay readable, as after an import
+            if let Some(path) = a.ed.model.source_info(source).ok().flatten().map(|i| std::path::PathBuf::from(i.path)) {
+                crate::open::summary::show_ifc(a, &path, &r);
+            }
             a.src.watch.items.remove(source);
             a.src.watch.known.remove(source);
             a.src.source = Some(source.to_string());

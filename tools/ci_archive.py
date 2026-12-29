@@ -4,6 +4,7 @@
 
   python tools/ci_archive.py build <group> --out DIR [--tier T] <crate[+features]>...
   python tools/ci_archive.py run   <group> <k>/<n> --dir DIR [--tier T] [--only <binary of OWN>]
+                                [--budget skip|only]
   python tools/ci_archive.py plan  <group> <k>/<n> --dir DIR [--tier T]
   python tools/ci_archive.py matrix <full: true|false>   GitHub outputs builds= and tests= for ci.yml
 
@@ -26,6 +27,7 @@ names it for log readers.
 import json
 import re
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -36,6 +38,7 @@ import zlib
 import ci_shard
 import ci_tiers
 import known_tests
+import open_time_gate
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # measured test minutes of a whole crate on windows-latest (full run 52414074185); unlisted: 1
@@ -152,6 +155,12 @@ def build(group, out, tier, specs):
             failed.append(" ".join(cmd))
             continue
         manifest[crate] = {"pkg": pkg, "exes": exes, "bins": bins, "here": here}
+        if crate == "ddc-io":
+            # the budget step judges the open time against this; without it that step is red
+            try:
+                files.add(rel(open_time_gate.build_ref(ROOT)))
+            except (OSError, ValueError, subprocess.CalledProcessError) as e:
+                failed.append(f"open_time_gate.build_ref: {e}")
         # the rest of what the crate's job built and checked before
         rest = [["cargo", "build", "-p", crate, "--all-targets", "--locked", *fa]] if crate not in ci_shard.WEIGHTS else []
         for c in rest:
@@ -495,7 +504,15 @@ RESULT_LINE = "test result:"
 SEEN = re.compile(r"test (\S+?)(?: - should panic)? \.\.\. ")
 
 
-def run(group, k, n, d, tier, mode, only=None):
+def cpu_name():
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as f:
+            return next(line.split(":", 1)[1].strip() for line in f if line.startswith("model name"))
+    except (OSError, StopIteration):
+        return os.environ.get("PROCESSOR_IDENTIFIER") or platform.processor() or "unknown"
+
+
+def run(group, k, n, d, tier, mode, only=None, budgets=None):
     with open(os.path.join(d, group + ".json"), encoding="utf-8") as f:
         manifest = json.load(f)
     if only:
@@ -516,33 +533,52 @@ def run(group, k, n, d, tier, mode, only=None):
             for exe, args in planned(crate, units, None):
                 print(f"{crate} {exe['path']} {' '.join(args)}")
         return 0
-    print(f"unpacking {group}", flush=True)
-    tar_extract(os.path.join(d, group + ".tar"))
-    print(f"unpacked {group}", flush=True)
+    # the budget step follows the shard step in the same checkout, which unpacked already
+    if budgets != "only":
+        print(f"unpacking {group}", flush=True)
+        tar_extract(os.path.join(d, group + ".tar"))
+        print(f"unpacked {group}", flush=True)
     os.makedirs(os.path.join(ROOT, "target", "tmp"), exist_ok=True)
     unfinished, timing = known_tests.load(known_tests.UNFINISHED), known_tests.load(known_tests.TIMING)
     red, picked, ran, start = False, 0, 0, time.monotonic()
     for crate, units in plan:
         print(f"==== tests of {crate} ====", flush=True)
         o = known_tests.Outcome()
+        before = ran
         for exe, args in planned(crate, units, listed):
             # time-budget tests run after the rest, each in its own process, so no fuzz test shares their
             # cores; one test per process keeps libtest's result line whole, as known_tests reads it
             names = listed(manifest[crate], exe)
             selected = {t for t in names if hits(t, *pos_skip(args))}
-            picked, ran = picked + len(selected), ran + 1
             budget = sorted(t for t in selected if "budget" in t or t in ALONE)
+            if budgets == "only" and not budget:
+                continue
+            picked, ran = picked + len(selected), ran + 1
             skip = [x for t in (["budget"] if any("budget" in t for t in budget) else []) + [t for t in budget if t in ALONE]
                     for x in ("--skip", t)]
-            lines = run_binary(o, manifest[crate], exe, [*args, *skip])
-            for t in budget:
-                lines += run_binary(o, manifest[crate], exe, [t, "--exact"], ALONE.get(t))
+            lines = [] if budgets == "only" else run_binary(o, manifest[crate], exe, [*args, *skip])
+            for t in budget if budgets != "skip" else ():
+                print(f"ci_archive: {t} runs alone on CPU: {cpu_name()}", flush=True)
+                if budgets == "only" and t.endswith(open_time_gate.TEST):
+                    env, cwd = env_for(manifest[crate], exe)
+                    got, rc = open_time_gate.run(os.path.join(ROOT, exe["path"]),
+                                                 os.path.join(ROOT, open_time_gate.BINARY), t, env, cwd)
+                    o.add(got, rc)
+                    lines += got
+                else:
+                    lines += run_binary(o, manifest[crate], exe, [t, "--exact"], ALONE.get(t))
+            if budgets:
+                selected = set(budget) if budgets == "only" else selected - set(budget)
             seen = {m[1] for x in lines for m in SEEN.finditer(x)}
             if selected - seen:
                 gone = sorted(selected - seen)
                 print(f"ci_archive: {len(gone)} selected tests of {exe['name']} gave no result: {' '.join(gone[:20])}", flush=True)
                 o.problems.append(f"{exe['name']}: {len(gone)} selected tests gave no result")
-        red |= bool(known_tests.report(crate, o, unfinished, timing))
+        if budgets != "only" or ran > before:
+            red |= bool(known_tests.report(crate, o, unfinished, timing))
+    if budgets == "only":
+        print(f"ci_archive: {ran} test binaries of shard {k}/{n} have budget tests")
+        return 1 if red else 0
     # nothing run is never green: an empty --list, or parts of a unit that could not be cut
     if not picked:
         print(f"ci_archive: shard {k}/{n} of {group} selected no test", flush=True)
@@ -590,6 +626,9 @@ def main(argv):
     if tier not in ci_tiers.TIERS:
         sys.exit(f"ci_archive: bad tier {tier!r}")
     out, d, only = opt(argv, "--out"), opt(argv, "--dir"), opt(argv, "--only")
+    budgets = opt(argv, "--budget")
+    if budgets not in (None, "skip", "only"):
+        sys.exit(f"ci_archive: bad --budget {budgets!r}")
     if len(argv) == 3 and argv[1] == "matrix":
         builds, tests = matrix(argv[2] == "true")
         print("builds=" + json.dumps(builds))
@@ -601,7 +640,7 @@ def main(argv):
         k, n = (int(x) for x in argv[3].split("/"))
         if not 1 <= k <= n:
             sys.exit(f"ci_archive: bad shard {argv[3]}")
-        return run(argv[2], k, n, d, tier, argv[1], only)
+        return run(argv[2], k, n, d, tier, argv[1], only, budgets)
     sys.exit(__doc__)
 
 

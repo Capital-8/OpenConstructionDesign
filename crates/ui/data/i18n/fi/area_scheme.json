@@ -8,6 +8,8 @@
  "area_scheme.draw": "Piirrä alue",
  "area_scheme.overlap": "Ääriviiva menee alueen ”{name}” päälle",
  "area_scheme.auto": "Alue {n}",
+ "area_scheme.delete_ask": "Poistetaanko “{name}”? Myös sen alueet kaikilla tasoilla poistetaan.",
+ "area_scheme.empty": "Tällä tasolla ei ole vielä alueita. Piirrä ensimmäinen.",
  "hint.scheme_area.first": "Alueen ääriviivan ensimmäinen piste",
  "hint.scheme_area.pick": "Luo alue napsauttamalla suljetun seinäkehän sisällä",
  "tool.scheme_area": "Kaavion alue"

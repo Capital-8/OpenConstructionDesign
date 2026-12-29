@@ -37,6 +37,7 @@
  "project.save_failed.title": "Dự án chưa được lưu",
  "project.save_failed.body": "Không thể ghi tệp: {detail}. Tệp trước đó chưa bị thay đổi và các chỉnh sửa của bạn vẫn còn. Hãy giải phóng dung lượng đĩa hoặc chọn thư mục khác.",
  "project.upgraded": "Dự án đã được nâng cấp lên định dạng hiện tại. Phiên bản trước của tệp: {backup}",
+ "project.upgraded_older": "Bản thân tệp chỉ thay đổi khi bạn lưu. Sau đó, phiên bản {version} trở về trước không thể mở tệp nữa.",
  "project.upgraded_ro": "Dự án đã được nâng cấp lên định dạng hiện tại trong bản sao làm việc. Tệp chưa bị thay đổi.",
  "project.read_only_toast": "Đã mở ở chế độ chỉ đọc: Lưu sẽ hỏi tên mới",
  "project.filter": "Dự án DDC",

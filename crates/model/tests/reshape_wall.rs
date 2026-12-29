@@ -265,6 +265,56 @@ fn read_box(m: &Model, room: i64) -> (f64, f64, f64) {
 }
 
 #[test]
+fn a_pulled_start_leaves_the_door_where_it_stands() {
+    let (mut m, l, t) = setup();
+    let w = wall(&mut m, l, t, (0.0, 0.0), (6.0, 0.0));
+    let d = door(&mut m, w, 3.0);
+    for (start, want) in [((1.0, 0.0), 2.0), ((-2.0, 0.0), 5.0), ((1.0, 0.2), 2.0), ((6.0, -4.0), 3.0)] {
+        m.reshape_wall(w, start, (6.0, 0.0)).unwrap();
+        assert!((along(&m, d) - want).abs() < 1e-9, "start {start:?}: {}", along(&m, d));
+        m.undo().unwrap();
+        assert_eq!((along(&m, d), axis(&m, w)), (3.0, ((0.0, 0.0), (6.0, 0.0))));
+    }
+    m.reshape_wall(w, (0.0, 0.0), (5.0, 0.0)).unwrap();
+    assert_eq!(along(&m, d), 3.0, "the other end");
+    m.undo().unwrap();
+
+    // both ends set one after the other, as the fields of the panel do: a wall moved sideways
+    for off in [0.3, 1.0, 5.0] {
+        for start_first in [true, false] {
+            let (a, b) = ((0.0, off), (6.0, off));
+            if start_first {
+                m.reshape_wall(w, a, (6.0, 0.0)).unwrap();
+            } else {
+                m.reshape_wall(w, (0.0, 0.0), b).unwrap();
+            }
+            m.reshape_wall(w, a, b).unwrap();
+            assert!((along(&m, d) - 3.0).abs() < 1e-9, "{off} m, start first {start_first}: {}", along(&m, d));
+            m.undo().unwrap();
+            m.undo().unwrap();
+        }
+    }
+
+    // neither end goes past the door: refused by name, nothing changes
+    for (a, b) in [((4.5, 0.0), (6.0, 0.0)), ((0.0, 0.0), (2.0, 0.0))] {
+        let e = m.reshape_wall(w, a, b).unwrap_err().to_string();
+        assert!(e.contains("opening"), "{e}");
+        assert_eq!((along(&m, d), axis(&m, w)), (3.0, ((0.0, 0.0), (6.0, 0.0))));
+    }
+}
+
+#[test]
+fn a_pulled_start_of_a_curved_wall_leaves_the_door_at_its_distance_from_the_end() {
+    let (mut m, l, t) = setup();
+    let s = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let w = m.add_arc_wall(&s, 0.3).unwrap();
+    let d = door(&mut m, w, 3.0);
+    let rest = m.wall_length(w).unwrap() - 3.0;
+    m.reshape_wall(w, (-1.0, 0.0), (6.0, 0.0)).unwrap();
+    assert!((m.wall_length(w).unwrap() - along(&m, d) - rest).abs() < 1e-9);
+}
+
+#[test]
 fn room_dimension_and_slab_after_a_pull_are_as_after_moving_the_wall() {
     let (mut pulled, w, room) = furnished();
     let before = read_box(&pulled, room);

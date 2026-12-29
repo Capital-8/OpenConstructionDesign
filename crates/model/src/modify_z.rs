@@ -35,6 +35,7 @@ impl Model {
                 let made = apply(db, s, ts, super::Xf::translate((v.0, v.1)), true)?;
                 if v.2.abs() > SAME {
                     rise(db, s, &made, v.2)?;
+                    super::carry::detach_raised(db, &made, v.2)?;
                 }
                 out.extend(made);
             }

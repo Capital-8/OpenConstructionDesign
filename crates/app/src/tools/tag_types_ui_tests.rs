@@ -122,6 +122,21 @@ fn leaving_an_edited_draft_asks_and_loses_nothing_unasked() {
 }
 
 #[test]
+fn the_question_before_a_delete_belongs_to_the_shown_type() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    open_asking(&mut ed).unwrap();
+    let mut d = ST.with(|s| s.borrow_mut().take()).expect("open");
+    let types = ed.model.tag_types().unwrap();
+    assert!(d.ask_delete && types.len() == 1, "asking deletes nothing");
+    d.leave(Next::Type(None), &types);
+    assert!(!d.ask_delete);
+    d.leave(Next::Type(Some(types[0].id)), &types);
+    d.ask_delete = true;
+    d.leave(Next::New(true), &types);
+    assert!(!d.ask_delete);
+}
+
+#[test]
 fn the_window_opened_again_keeps_an_edited_draft_and_shows_the_question() {
     let mut ed = Editor::new_in_memory().unwrap();
     let (_, t) = room_with_tag(&mut ed);

@@ -37,6 +37,7 @@
  "project.save_failed.title": "Proiectul nu a fost salvat",
  "project.save_failed.body": "Fișierul nu a putut fi scris: {detail}. Fișierul anterior este neschimbat, iar modificările dumneavoastră sunt păstrate. Eliberați spațiu pe disc sau alegeți alt folder.",
  "project.upgraded": "Proiectul a fost actualizat la formatul curent. Versiunea anterioară a fișierului: {backup}",
+ "project.upgraded_older": "Fișierul în sine se modifică abia la salvare. După aceea, versiunea {version} și cele mai vechi nu îl mai pot deschide.",
  "project.upgraded_ro": "Proiectul a fost actualizat la formatul curent în copia de lucru. Fișierul nu a fost modificat.",
  "project.read_only_toast": "Deschis doar pentru citire: Salvează va cere un nume nou",
  "project.filter": "Proiect DDC",

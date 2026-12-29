@@ -460,7 +460,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
             if std::mem::take(&mut p.focus) {
                 r.request_focus();
             }
-            let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = crate::ui_kit::enter_left(ui, &r);
             let esc = ui.input(|i| i.key_pressed(egui::Key::Escape));
             if enter || Button::secondary(&cat.t("profile_sketch.apply")).show(ui, th).clicked() {
                 p.err = match p.commit(&names) {

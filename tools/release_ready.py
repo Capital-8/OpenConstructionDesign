@@ -3,8 +3,10 @@
 """Release files built before the tag, published by the tag (release.yml).
 
   python tools/release_ready.py prepare <owner/repo> <tag> <sha>   before a prebuild: drop its own older draft
-  python tools/release_ready.py manifest <tag> <sha> <dir>         write <dir>/BUILD.json of the built files
+  python tools/release_ready.py manifest <tag> <sha> <dir>         write <dir>/BUILD.json and SHA256SUMS.txt
   python tools/release_ready.py publish <owner/repo> <tag> <sha>   on a tag push
+  python tools/release_ready.py guard <owner/repo> <tag>           ends 1 when the files of the release are final
+  python tools/release_ready.py complete <dir>                     ends 1 when a release lacks one of its files
   python tools/release_ready.py perf <owner/repo> <sha>            ends 1 without a green perf run of the commit
 
 `publish` prints `action=build` when the tag has no release, so that it is built as before, and
@@ -24,9 +26,14 @@ import tempfile
 import ci_skip
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-MANIFEST, SCAN = "BUILD.json", "AV-SCAN.txt"
+MANIFEST, SCAN, SUMS = "BUILD.json", "AV-SCAN.txt", "SHA256SUMS.txt"
 REQUIRED_FILES = ("-windows-x64.zip", "-setup.exe", "-linux-x64.tar.gz", "-linux-arm64-beta.tar.gz",
                   "-macos-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz", "-macos-x64-beta.dmg")
+# A draft may be published without these. A release that is already public waits for them: with its
+# SHA256SUMS.txt it is final, and nothing could be added.
+APPIMAGE_FILES = ("-linux-x64.AppImage", "-linux-x64.AppImage.sha256", "-linux-arm64-beta.AppImage",
+                  "-linux-arm64-beta.AppImage.sha256", "-appimage-runtime-sources.tar.gz")
+EXPECTED_FILES = REQUIRED_FILES + APPIMAGE_FILES
 MARK = re.compile(r"<!-- prebuilt ([0-9a-f]{40}) -->")
 
 
@@ -55,13 +62,18 @@ def inputs(sha, run=sh):
 
 
 def manifest(tag, built_from, folder):
-    files = {n: sha256(os.path.join(folder, n)) for n in sorted(os.listdir(folder)) if n not in (MANIFEST, SCAN)}
+    files = {n: sha256(os.path.join(folder, n)) for n in sorted(os.listdir(folder)) if n not in (MANIFEST, SCAN, SUMS)}
     return {"tag": tag, **built_from, "files": files}
 
 
-def missing(files):
+def sums(files):
+    """SHA256SUMS.txt of the manifest's files, as `sha256sum -c` reads it."""
+    return "".join(f"{h}  {n}\n" for n, h in sorted(files.items()))
+
+
+def missing(files, wanted=REQUIRED_FILES):
     """The packages of a release that `files` lacks: a job can end green or be switched off without its file."""
-    return [end for end in REQUIRED_FILES if not any(n.endswith(end) for n in files)]
+    return [end for end in wanted if not any(n.endswith(end) for n in files)]
 
 
 def problems(folder, tag, expected):
@@ -77,7 +89,7 @@ def problems(folder, tag, expected):
     out = [f"{k}: the draft was built from {made.get(k)!r}, now it is {v!r}"
            for k, v in {"tag": tag, **expected}.items() if made.get(k) != v]
     out += [f"no file ending in {end}" for end in missing(files)]
-    here = set(os.listdir(folder)) - {MANIFEST, SCAN}
+    here = set(os.listdir(folder)) - {MANIFEST, SCAN, SUMS}
     out += [f"{n}: missing" for n in sorted(set(files) - here)]
     out += [f"{n}: not in {MANIFEST}" for n in sorted(here - set(files))]
     out += [f"{n}: checksum differs" for n in sorted(here & set(files)) if sha256(os.path.join(folder, n)) != files[n]]
@@ -86,6 +98,12 @@ def problems(folder, tag, expected):
     for n, h in files.items():
         if not any(x.startswith(f"file: {n} | clamav=OK | sha256={h}") for x in scan):
             out.append(f"{n}: not scanned clean")
+    try:
+        with open(os.path.join(folder, SUMS), encoding="utf-8") as f:
+            if f.read() != sums(files):
+                out.append(f"{SUMS}: differs from {MANIFEST}")
+    except (OSError, ValueError) as e:
+        out.append(f"{SUMS}: {type(e).__name__}: {e}")
     return out
 
 
@@ -112,6 +130,20 @@ def prepare(repo, tag, sha, run=sh):
     if r:
         print(f"dropping the older draft of {tag} at {prebuilt(r)}")
         run(["gh", "release", "delete", tag, "-R", repo, "--yes"])
+
+
+def guard(repo, tag, run=sh):
+    """Refuses to upload or delete once a release is out and complete: published, with its SHA256SUMS.txt,
+    which is the last file a run adds. So the run that makes a release still fills it."""
+    try:
+        r = json.loads(run(["gh", "release", "view", tag, "-R", repo, "--json", "isDraft,assets"]))
+    except subprocess.CalledProcessError as e:
+        if "release not found" in (e.stderr or ""):
+            return
+        raise Refused(f"not known whether {tag} is published: {(e.stderr or str(e)).strip()[:200]}") from e
+    if not r["isDraft"] and any(a["name"] == SUMS for a in r["assets"]):
+        raise Refused(f"{tag} is published and complete: its files are not replaced or removed. "
+                      "Release a new version instead of running a job of this one again.")
 
 
 def api(path, key):
@@ -322,11 +354,20 @@ def main(argv):
     try:
         if cmd == "prepare":
             prepare(*args)
+        elif cmd == "guard":
+            guard(*args)
+        elif cmd == "complete":
+            gone = missing(os.listdir(*args), EXPECTED_FILES)
+            if gone:
+                raise Refused("\n".join(f"no file ending in {end}" for end in gone) +
+                              f"\nSo no {SUMS} yet: run the failed jobs again.")
         elif cmd == "manifest":
             tag, sha, folder = args
             data = manifest(tag, inputs(sha), folder)
             with open(os.path.join(folder, MANIFEST), "w", encoding="utf-8") as f:
                 json.dump(data, f, indent=1)
+            with open(os.path.join(folder, SUMS), "w", encoding="utf-8", newline="\n") as f:
+                f.write(sums(data["files"]))
             for end in missing(data["files"]):
                 print(f"::warning::no file ending in {end}: the tag will not publish this draft")
         elif cmd == "publish":
@@ -337,7 +378,7 @@ def main(argv):
         else:
             raise Refused(f"unknown command {cmd}")
     except Refused as e:
-        print(f"release_ready: nothing published:\n{e}", file=sys.stderr)
+        print(f"release_ready: {'refused' if cmd in ('guard', 'complete') else 'nothing published'}:\n{e}", file=sys.stderr)
         return 1
     return 0
 
