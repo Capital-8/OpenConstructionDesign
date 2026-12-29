@@ -280,7 +280,7 @@ fn a_pulled_start_leaves_the_door_where_it_stands() {
     m.undo().unwrap();
 
     // both ends set one after the other, as the fields of the panel do: a wall moved sideways
-    for off in [0.3, 5.0] {
+    for off in [0.3, 1.0, 5.0] {
         for start_first in [true, false] {
             let (a, b) = ((0.0, off), (6.0, off));
             if start_first {
@@ -289,7 +289,7 @@ fn a_pulled_start_leaves_the_door_where_it_stands() {
                 m.reshape_wall(w, (0.0, 0.0), b).unwrap();
             }
             m.reshape_wall(w, a, b).unwrap();
-            assert!((along(&m, d) - 3.0).abs() < 0.02, "{off} m, start first {start_first}: {}", along(&m, d));
+            assert!((along(&m, d) - 3.0).abs() < 1e-9, "{off} m, start first {start_first}: {}", along(&m, d));
             m.undo().unwrap();
             m.undo().unwrap();
         }
