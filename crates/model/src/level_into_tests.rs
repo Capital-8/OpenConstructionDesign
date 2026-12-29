@@ -213,10 +213,15 @@ fn bodies_and_surfaces_keep_their_height() {
 
 #[test]
 fn a_group_instance_survives_a_merge_of_equal_heights() {
-    let (mut m, lv, _) = base();
+    let (mut m, lv, ground) = base();
     let same = m.add_level("L1b", 3.0).unwrap();
     let w = wall(&mut m, lv);
     let (_, inst) = m.group_create("Bay", &[("wall", w)]).unwrap();
+    assert!(m.groups_lost_into(lv, same).unwrap().is_empty());
+    assert_eq!(m.groups_lost_into(lv, ground).unwrap(), ["Bay"]);
+    m.delete_level_into(lv, ground).unwrap();
+    assert_eq!(m.group_of("wall", w).unwrap(), None);
+    m.undo().unwrap();
     m.delete_level_into(lv, same).unwrap();
     assert_eq!(m.group_of("wall", w).unwrap(), Some(inst));
     m.undo().unwrap();
