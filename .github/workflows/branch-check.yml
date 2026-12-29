@@ -627,7 +627,9 @@ jobs:
             { echo "result: $r"; echo "without: $REF"; echo "without_sha: $branch_sha"; echo "main_sha: $main_sha"; echo "pkgs: $pkgs"; } > meta.txt
           fi
           [ -f conflict.txt ] && cat conflict.txt >> meta.txt
-          { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
+          awk '/^---- .* stdout ----/{n=$2; next} n && /panicked at /{sub(/.*panicked at /,""); at=$0; msg=""; getline msg; print n " | " at " | " substr(msg,1,200); n=""}' check.log > failure_lines.txt || true
+          { echo "red tests ($(wc -l < failures.txt)):"; cat failures.txt; echo; echo "first line of each failure:"; cat failure_lines.txt; }
+          { echo "### branch-check $SIDE $REF"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt)"; echo; head -50 failures.txt; echo; head -50 failure_lines.txt; echo; cat build_errors.txt; echo; echo "failed but listed as unfinished: $(wc -l < unfinished_failed.txt), as timing: $(wc -l < timing_failed.txt)"; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always() && inputs.bless && matrix.side == 'with'
         with:
@@ -688,6 +690,7 @@ jobs:
           for f in failures unfinished_failed timing_failed build_errors; do touch $f.txt; sort -u -o $f.txt $f.txt; done
           sed -nE 's/^test (.+) \.\.\. ok\r?$/\1/p' ../with/check.log | sed -E 's/ - should panic$//' | sort -u > green_with_fix.txt
           comm -12 failures.txt green_with_fix.txt > red_only_without.txt
+          { echo "red without the fix, green with it ($(wc -l < red_only_without.txt)):"; cat red_only_without.txt; }
           { echo "### without the fix"; echo; cat meta.txt; echo; echo "failed tests: $(wc -l < failures.txt), of them green with the fix: $(wc -l < red_only_without.txt)"; echo; head -50 red_only_without.txt; echo; cat build_errors.txt; } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
