@@ -3966,6 +3966,82 @@ mod tests {
         }
     }
 
+    /// What stands on the band, by use: beyond the main tool of its group no rarer command is a
+    /// button, and none is large, where folding it would give a more used group its next button.
+    #[test]
+    fn a_rarer_group_never_takes_the_room_of_a_more_used_one() {
+        let (mut bad, mut table, mut pairs) = (vec![], vec![], 0);
+        // the groups stand in the same order in every language: the list names them in English
+        let mut names: HashMap<String, Vec<String>> = HashMap::new();
+        each_layout_at(Lang::En, &[1366.0], &mut |tab, _, draws, _, _| {
+            names.insert(tab.into(), draws.iter().map(|d| d.title.clone()).collect());
+        });
+        for lang in Lang::ALL.iter().copied() {
+            let m = metrics_in(lang);
+            each_layout_at(lang, &[1024.0, 1280.0, 1366.0, 1600.0, 1920.0], &mut |tab, w, draws, ins, lay| {
+                let free = free_w(w, lay, ins.len(), &m);
+                let part = |i: usize| {
+                    let g = &lay.groups[i];
+                    format!("{} p{} {:?} {}/{}", draws[i].title, ins[i].priority(), g.stage, g.items.len(), ins[i].items.len())
+                };
+                let row = (0..lay.groups.len()).map(part).collect::<Vec<_>>().join(" | ");
+                if lang == Lang::En {
+                    table.push(format!("{tab} @{w}: {row}"));
+                }
+                let order: Vec<usize> = rl::shrink_order(ins).into_iter().filter(|i| *i < lay.groups.len()).collect();
+                for (at, &b) in order.iter().enumerate() {
+                    let (rare, go) = (&ins[b], &lay.groups[b]);
+                    // the daily commands of all groups come first: only the others can give way
+                    let others = || go.items.iter().filter(|p| rare.items[p.item].daily.is_none());
+                    let Some(least) = others().map(|p| (true, rare.items[p.item].priority)).max() else { continue };
+                    // every group keeps its main tool, and a list of one row is none
+                    let keep = rare.items.iter().filter(|it| it.daily.is_some()).count().max(1);
+                    let folds = go.items.len() > keep && keep + rl::MORE_MIN <= rare.items.len();
+                    let large = others().any(|p| p.size == Size::Large) && rare.allows(rl::Stage::NoLarge);
+                    for &a in &order[at + 1..] {
+                        let (used, more) = (&ins[a], &lay.groups[a]);
+                        if used.low_use || used.priority() == rare.priority() {
+                            continue;
+                        }
+                        pairs += 1;
+                        let key = |i: usize| (used.items[i].daily.is_none(), used.items[i].priority);
+                        let waits = more.hidden(used.items.len()).into_iter().map(key).min();
+                        let shrunk = more.items.iter().any(|p| {
+                            p.size < Size::Large && rl::effective(&used.items[p.item], rl::Stage::Full) == Size::Large
+                        });
+                        // by use over all groups: a rare command of the more used group may wait
+                        if !waits.map_or(large && shrunk, |k| folds && k < least) {
+                            continue;
+                        }
+                        // its large buttons give way as medium ones, its other buttons go into the list
+                        let (stage, n) = if waits.is_none() { (rl::Stage::NoLarge, go.items.len().min(keep)) } else { (go.stage, keep) };
+                        let folded = rl::lead_w(rare, stage, n, &m);
+                        let shown = more.items.len();
+                        let next = match (waits, shown) {
+                            (None, _) => rl::next_form(used, more, rl::Stage::Full, &m),
+                            (_, 0) => rl::lead_w(used, rl::Stage::Full, 1, &m),
+                            _ => rl::lead_w(used, more.stage, shown + 1, &m),
+                        };
+                        let need = next - more.w;
+                        // a window dragged by points keeps an arrangement up to 8 points longer
+                        if need + 16.0 <= free + go.w - folded {
+                            let case = format!("{lang:?} {tab} @{w}: {} before {}", names[tab][b], names[tab][a]);
+                            bad.push((case, row.clone()));
+                        }
+                    }
+                }
+            });
+        }
+        println!("{}", table.join("\n"));
+        assert!(pairs > 0, "no narrow band was looked at");
+        let known = include_str!("../../tests/ribbon_order_known.txt");
+        let known: Vec<&str> = known.lines().filter(|l| !l.is_empty() && !l.starts_with('#')).collect();
+        let new: Vec<_> = bad.iter().filter(|(case, _)| !known.contains(&case.as_str())).collect();
+        assert!(new.is_empty(), "{} groups in the wrong order: {new:#?}", new.len());
+        let gone: Vec<_> = known.iter().filter(|k| !bad.iter().any(|(case, _)| case == *k)).collect();
+        assert!(gone.is_empty(), "right by now, take these lines out of ribbon_order_known.txt: {gone:#?}");
+    }
+
     #[test]
     fn narrow_windows_shrink_the_least_important_groups_first() {
         each_layout(Lang::En, &mut |tab, w, _draws, ins, lay| {
@@ -3980,7 +4056,8 @@ mod tests {
                             g.step
                         );
                     }
-                    assert!(g.step >= g.stage, "{tab} @{w}");
+                    let all = lay.groups.iter().zip(ins).map(|(g, i)| (i.priority(), i.low_use, g.step, g.stage, g.items.len()));
+                    assert!(g.step >= g.stage, "{tab} @{w}: group {i} in {:?}", all.collect::<Vec<_>>());
                 }
             }
         });

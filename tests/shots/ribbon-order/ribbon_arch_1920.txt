@@ -1,0 +1,6 @@
+# The arch tab in a window 1920 points wide: which groups shrink first.
+size 1920x900
+sample-demo house
+tab arch
+frames 20
+shot ribbon_arch_1920.png
