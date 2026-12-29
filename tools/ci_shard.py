@@ -214,7 +214,7 @@ def base_key(key):
     return key.partition("#")[0]
 
 
-def assign(pkg, n, tier="all", split=False):
+def assign(pkg, n, tier="all", split=False, leave=()):
     """Shards of n: units largest first onto the least loaded shard. With split, a unit measured
     long is replaced by parts `key#i/p` of equal weight (units run whole otherwise)."""
     crate, w = pkg["name"], WEIGHTS.get(pkg["name"], {})
@@ -231,6 +231,8 @@ def assign(pkg, n, tier="all", split=False):
         return w.get(key, 10 if key == "filtered" else 0.2 if key in ("doc", "examples") or key.startswith("bin:") else default) / div
     todo = []
     for u in tier_units(pkg, tier):
+        if u[0] in leave:  # runs in jobs of its own (tools/ci_archive.py OWN)
+            continue
         p = parts_of(weight(u[0])) if split and u[1] in SPLIT_KINDS and u[0] in measured else 1
         todo += [(f"{u[0]}#{i}/{p}", u[1], u[2]) for i in range(1, p + 1)] if p > 1 else [u]
     shards = [[] for _ in range(n)]

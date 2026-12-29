@@ -244,6 +244,29 @@ LOG = "﻿" + r"""2026-12-05T07:43:31.7077770Z ==== tests of ddc-app ====
 """
 
 
+class Own(unittest.TestCase):
+    NAMES = (["every_command_%d" % i for i in range(4)] + ["drawing_commands_answer_%d" % i for i in range(8)]
+             + ["view_sweep::view_commands_answer_%d" % i for i in range(4)] + ["a_small_check"])
+
+    def test_the_jobs_hold_every_test_exactly_once(self):
+        for n in (1, 4, 6, len(self.NAMES) + 2):
+            parts = a.own_parts(self.NAMES, n, {})
+            self.assertEqual(sorted(t for p in parts for t in p), sorted(self.NAMES))
+        with self.assertRaises(SystemExit):
+            a.own_parts(["a_test", "a_test_more"], 2, {})
+
+    def test_the_binary_runs_in_its_own_jobs_and_in_no_shard(self):
+        builds, tests = a.matrix(True)
+        own = [t for t in tests if t.get("only") == "command_invariants"]
+        self.assertEqual(len(own), 2 * a.OWN["ddc-app"]["command_invariants"])
+        pkg = {"name": "ddc-app", "targets": [{"kind": ["test"], "name": b, "src_path": b + ".rs"}
+                                             for b in ("command_invariants", "web_draft")]}
+        shards, _ = ci_shard.assign(pkg, a.GROUPS["app"][2], "fast", split=True, leave=a.OWN["ddc-app"])
+        keys = [u[0] for s in shards for u in s]
+        self.assertTrue(keys)
+        self.assertFalse([k for k in keys if k.partition("#")[0] == "command_invariants"])
+
+
 class Timing(unittest.TestCase):
     def test_units_are_timed_from_their_start_to_their_result_line(self):
         got = ci_timing.parse(LOG)["ddc-app"]
@@ -308,7 +331,7 @@ class Matrix(unittest.TestCase):
         full, tests = a.matrix(True)
         self.assertEqual((self.crates(full, a.WIN), self.crates(full, a.LINUX)), (self.OLD, self.OLD))
         for b in full:
-            self.assertEqual(sum(t["os"] == b["os"] and t["group"] == b["name"] for t in tests), a.GROUPS[b["name"]][2])
+            self.assertEqual(sum(t["os"] == b["os"] and t["group"] == b["name"] and "only" not in t for t in tests), a.GROUPS[b["name"]][2])
 
 
 class Binary(unittest.TestCase):
