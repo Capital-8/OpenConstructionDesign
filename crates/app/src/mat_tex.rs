@@ -48,6 +48,8 @@ enum Face {
     Plain,
     Layer(u8),
     Rgb([u8; 3]),
+    /// The library look of an unpainted layer without a texture of its own.
+    Look(u8),
 }
 
 impl Layers {
@@ -110,8 +112,9 @@ impl Layers {
 
     /// The faces of a slab, ceiling or roof split by layer: the top face takes the top layer,
     /// the bottom face the bottom layer and, on a flat element, the edge bands their own layers.
-    /// `None` when the type has one layer or no layer has a texture. `tag` is the plain tag of the
-    /// element; the thickest layer keeps serving edges that cannot be banded.
+    /// `None` when the type has one layer or one look for all faces. `tag` is the plain tag of the
+    /// element. Bands show only layers somebody dressed; else the edges of a roof go with its outside
+    /// layer, those of a slab with its thickest, as edges that cannot be banded do.
     pub fn split(
         &self,
         table: &'static str,
@@ -126,21 +129,35 @@ impl Layers {
                 let worn = match face {
                     Face::Plain => tag,
                     // a roof's finish colour is its top layer's: the layers below start from the plain tag
-                    Face::Layer(l) if table == "roof" && tag & ddc_render::TAG_RGB != 0 => {
+                    Face::Layer(l) | Face::Look(l) if table == "roof" && tag & ddc_render::TAG_RGB != 0 => {
                         texture::with_layer(crate::edit3d::scene3d::TAG_ROOF | tag & ddc_render::renderer::CAT_MASK, l)
                     }
-                    Face::Layer(l) => texture::with_layer(tag, l),
+                    Face::Layer(l) | Face::Look(l) => texture::with_layer(tag, l),
                     Face::Rgb(c) => ddc_render::tag_rgb(c, false) | tag & ddc_render::renderer::CAT_MASK,
                 };
                 (t, worn)
             })
             .collect();
-        let thickest = tags
-            .iter()
-            .max_by(|a, b| a.0.total_cmp(&b.0))
-            .map_or(tag, |t| t.1);
-        let out = crate::layer_split::split(m, &tags, thickest);
+        let dressed = st.iter().any(|l| matches!(l.1, Face::Layer(_) | Face::Rgb(_)));
+        let edge = if table == "roof" {
+            tags.first().map_or(tag, |t| t.1)
+        } else if dressed {
+            tags.iter().max_by(|a, b| a.0.total_cmp(&b.0)).map_or(tag, |t| t.1)
+        } else {
+            self.elem(table, id, tag)
+        };
+        let out = crate::layer_split::split(m, &tags, edge, dressed);
         (!out.is_empty()).then_some(out)
+    }
+
+    /// What [`Layers::split`] of this element depends on besides its mesh; `None` when it is not split.
+    pub fn split_key(&self, table: &'static str, id: i64, tag: u32) -> Option<u64> {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        let st = self.stack.get(&(table, id)).filter(|_| !roof_edge(table, tag))?;
+        let mut h = DefaultHasher::new();
+        (table, tag, self.elem(table, id, tag)).hash(&mut h);
+        st.iter().for_each(|(t, f)| (t.to_bits(), f).hash(&mut h));
+        Some(h.finish())
     }
 
     /// The set colour of what an element shows outwards: its top layer's, else its own.
@@ -150,7 +167,7 @@ impl Layers {
         }
         match self.stack.get(&(table, id)).and_then(|s| s.first()) {
             Some(&(_, Face::Rgb(c))) => Some(c),
-            Some(&(_, Face::Layer(l))) => self.paint.get(usize::from(l)).copied().flatten(),
+            Some(&(_, Face::Layer(l) | Face::Look(l))) => self.paint.get(usize::from(l)).copied().flatten(),
             _ => {
                 let worn = self.elem(table, id, tag);
                 self.flat_rgb(worn).filter(|_| worn != tag || tag & ddc_render::TAG_RGB == 0)
@@ -760,9 +777,15 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
     }
     // painted layers of a stack wear their own colour, whichever material the element goes by
     let typed = ed.model.typed_layers().unwrap_or_default();
-    let mut layer_key: HashMap<&str, (String, u32)> = HashMap::new();
-    for (_, _, material, _) in &typed {
-        let Some(&c) = painted.get(material) else { continue };
+    let mut layer_key: HashMap<&str, (String, Option<u32>)> = HashMap::new();
+    for (i, (table, id, material, _)) in typed.iter().enumerate() {
+        let c = painted.get(material).copied();
+        // of the unpainted ones only the outside and the inside layer are seen
+        let same = |j: usize| typed.get(j).is_some_and(|o| (&o.0, o.1) == (table, *id));
+        let first = i == 0 || !same(i - 1);
+        if c.is_none() && (!first && same(i + 1) || by_name.contains_key(material.as_str())) {
+            continue;
+        }
         if let Some((t, k)) = look(material) {
             uses.entry(k.clone()).or_insert((t, 0)).1 += 1;
             layer_key.insert(material.as_str(), (k, c));
@@ -813,22 +836,33 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             out.wall_rgb.insert(at, rgb(c));
         }
     }
-    // a stack splits when a layer has a texture or a colour of its own
+    // a stack splits when a layer has a texture or a colour of its own, or when its outside or its
+    // inside looks different from the material the element goes by
     let mut stacks: HashMap<(&'static str, i64), Vec<(f32, Face)>> = HashMap::new();
     for (table, id, material, thickness) in &typed {
         if let Some(table) = static_table(table) {
+            let stack = stacks.entry((table, *id)).or_default();
+            // the colour of a roof's finish is on its tag already (`roof_tag`)
+            let finish = table == "roof" && stack.is_empty() && out.finish(material).is_some();
             let face = match (by_name.get(material.as_str()), layer_key.get(material.as_str())) {
                 (Some(&l), _) => Face::Layer(l),
-                (None, Some((k, c))) => index.get(k).map_or(Face::Rgb(rgb(*c)), |&l| Face::Layer(l)),
-                (None, None) => Face::Plain,
+                (None, Some((k, Some(c)))) => index.get(k).map_or(Face::Rgb(rgb(*c)), |&l| Face::Layer(l)),
+                (None, Some((k, None))) if !finish => index.get(k).map_or(Face::Plain, |&l| Face::Look(l)),
+                _ => Face::Plain,
             };
-            stacks.entry((table, *id)).or_default().push((*thickness as f32, face));
+            stack.push((*thickness as f32, face));
         }
     }
     // one layer is the plain element texture; plain stacks need no splitting
     out.stack = stacks
         .into_iter()
-        .filter(|(_, v)| v.len() > 1 && v.iter().any(|l| l.1 != Face::Plain))
+        .filter(|(at, v)| {
+            let own = out.elem.get(at).map_or(Face::Plain, |&l| Face::Look(l));
+            let ends = [v.first(), v.last()];
+            v.len() > 1
+                && (v.iter().any(|l| matches!(l.1, Face::Layer(_) | Face::Rgb(_)))
+                    || ends.into_iter().flatten().any(|l| l.1 != own))
+        })
         .collect();
     let out = Rc::new(out);
     let (srcs, all) = (Rc::new(srcs), Rc::new(all));
