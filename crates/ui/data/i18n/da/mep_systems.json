@@ -7,7 +7,7 @@
  "mep.row.no_system": "Systemet findes ikke længere. Vælg et andet.",
  "mep.row.no_points": "Strækningen har ingen punkter, så den har ingen kote.",
  "mep.row.system_domain": "System {system} tager ikke denne strækningstype ({kind}). Vælg et system af samme netværkstype.",
- "mep.row.material_pipes": "Et materiale gælder kun for rør; denne strækning er en {kind}.",
+ "mep.row.material_pipes": "Et materiale gælder kun for rør; denne strækning er af typen {kind}.",
  "mep.row.no_catalog": "Materialet har ingen katalogstørrelser for denne strækning.",
  "mep.mat.none": "Ikke angivet",
  "mep.mat.steel": "Stål",

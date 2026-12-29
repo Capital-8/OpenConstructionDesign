@@ -8,7 +8,7 @@
  "match_type.kind.slab": "plancher",
  "match_type.kind.column": "poteau",
  "match_type.kind.beam": "poutre",
- "match_type.refuse.category": "Autre catégorie : seul un {cat} peut recevoir ce type",
+ "match_type.refuse.category": "Autre catégorie : ce type convient seulement à la catégorie « {cat} »",
  "match_type.refuse.curtain": "Mur-rideau : son type n’est pas reproduit ici",
  "match_type.refuse.pinned": "Épinglé : désépinglez-le pour changer le type",
  "match_type.pick_bad": "Choisissez un mur, un plancher, un poteau ou une poutre comme source",

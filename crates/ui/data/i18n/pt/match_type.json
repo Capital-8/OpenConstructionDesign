@@ -8,7 +8,7 @@
  "match_type.kind.slab": "laje",
  "match_type.kind.column": "pilar",
  "match_type.kind.beam": "viga",
- "match_type.refuse.category": "Outra categoria: apenas um(a) {cat} pode receber este tipo",
+ "match_type.refuse.category": "Outra categoria: este tipo só serve para a categoria “{cat}”",
  "match_type.refuse.curtain": "Parede-cortina: o seu tipo não é aplicado aqui",
  "match_type.refuse.pinned": "Fixado: desafixe-o para alterar o tipo",
  "match_type.pick_bad": "Escolha uma parede, laje, pilar ou viga como origem",

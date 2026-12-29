@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Дотик: {a} і {b} (довжина контакту, без перекриття)",
  "ai.check.opening_no_host": "Отвір не має стіни",
  "ai.check.comp_no_host": "Компонент, закріплений на стіні, не має стіни",
- "ai.check.opening_outside": "{0} не вміщується в свою стіну",
+ "ai.check.opening_outside": "Отвір ({0}) не вміщується в стіну",
  "ai.check.opening_overlap": "Отвори перетинаються в одній стіні",
  "ai.check.room_unplaced": "Приміщення поза стінами свого рівня",
  "ai.check.room_open": "Приміщення не замкнене стінами",

@@ -121,7 +121,7 @@
  "why.join_off": "Sammenkobling",
  "why.join_off.text": "Sammenkoblinger er slått av ved {end}: den stopper før veggene den møter der.",
  "why.join_kind": "Sammenkobling",
- "why.join_kind.text": "Ved {end} møter den neste veggen med en {kind} sammenkobling.",
+ "why.join_kind.text": "Ved den ene enden ({end}) møter den neste vegg; type sammenkobling: {kind}.",
  "why.join.butt": "stumpt",
  "why.join.miter": "gjæring",
  "why.join.square": "rettvinklet avslutning",

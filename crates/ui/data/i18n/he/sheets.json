@@ -17,7 +17,7 @@
  "sheets.err.number_taken": "המספר בשימוש על ידי {number} — {name}",
  "sheets.err.paper": "גודל נייר לא מוכר {paper}",
  "sheets.err.standard": "תקן בלוק כותרת לא מוכר {standard}",
- "sheets.err.no_such": "ה{what} כבר אינו קיים",
+ "sheets.err.no_such": "כבר לא קיים: {what}",
  "sheets.err.what.sheet": "גיליון",
  "sheets.err.what.sheet_set": "סט גיליונות",
  "sheets.err.what.viewport": "חלון תצוגה",

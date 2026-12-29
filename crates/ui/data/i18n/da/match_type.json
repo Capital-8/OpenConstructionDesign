@@ -8,7 +8,7 @@
  "match_type.kind.slab": "gulv",
  "match_type.kind.column": "søjle",
  "match_type.kind.beam": "bjælke",
- "match_type.refuse.category": "Anden kategori: kun en {cat} kan få denne type",
+ "match_type.refuse.category": "Anden kategori: denne type passer kun til kategorien „{cat}“",
  "match_type.refuse.curtain": "Facadevæg: dens type matches ikke her",
  "match_type.refuse.pinned": "Fastgjort: løsn den for at ændre typen",
  "match_type.pick_bad": "Vælg en væg, et gulv, en søjle eller en bjælke som kilde",

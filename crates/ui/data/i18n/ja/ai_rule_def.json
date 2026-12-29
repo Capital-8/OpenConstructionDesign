@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "接触: {a} と {b}（接触長さ、重なりなし）",
  "ai.check.opening_no_host": "開口部に壁がありません",
  "ai.check.comp_no_host": "壁にホストされるコンポーネントに壁がありません",
- "ai.check.opening_outside": "{0} が壁内に収まりません",
+ "ai.check.opening_outside": "開口({0})が壁内に収まりません",
  "ai.check.opening_overlap": "1 つの壁内で開口部が重なっています",
  "ai.check.room_unplaced": "部屋がレベルの壁の外にあります",
  "ai.check.room_open": "部屋が壁で囲まれていません",

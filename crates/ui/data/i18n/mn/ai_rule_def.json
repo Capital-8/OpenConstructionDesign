@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Хүрэлцэл: {a} ба {b} (хүрэлцэх урт, давхцалгүй)",
  "ai.check.opening_no_host": "Нээлхэд хана байхгүй",
  "ai.check.comp_no_host": "Ханын бүрдэлд хана байхгүй",
- "ai.check.opening_outside": "{0} ханандаа багтахгүй байна",
+ "ai.check.opening_outside": "Нүх ({0}) хананд багтахгүй байна",
  "ai.check.opening_overlap": "Нэг ханад нээлхүүд давхцаж байна",
  "ai.check.room_unplaced": "Өрөө түвшнийхээ ханын гадна байна",
  "ai.check.room_open": "Өрөөг ханаар хүрээлээгүй байна",

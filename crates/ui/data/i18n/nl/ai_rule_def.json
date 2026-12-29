@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Contact: {a} en {b} (contactlengte, geen overlap)",
  "ai.check.opening_no_host": "De opening heeft geen wand",
  "ai.check.comp_no_host": "De in de wand geplaatste component heeft geen wand",
- "ai.check.opening_outside": "De {0} past niet binnen zijn wand",
+ "ai.check.opening_outside": "Doorbreking ({0}) past niet in de wand",
  "ai.check.opening_overlap": "Openingen overlappen in één wand",
  "ai.check.room_unplaced": "De ruimte ligt buiten de wanden van zijn verdieping",
  "ai.check.room_open": "De ruimte is niet omsloten door wanden",

@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Kosketus: {a} ja {b} (kosketuspituus, ei päällekkäisyyttä)",
  "ai.check.opening_no_host": "Aukolla ei ole seinää",
  "ai.check.comp_no_host": "Seinään kiinnitetyllä komponentilla ei ole seinää",
- "ai.check.opening_outside": "{0} ei mahdu seinänsä sisään",
+ "ai.check.opening_outside": "Aukko ({0}) ei mahdu seinään",
  "ai.check.opening_overlap": "Aukot menevät päällekkäin yhdessä seinässä",
  "ai.check.room_unplaced": "Huone on tasonsa seinien ulkopuolella",
  "ai.check.room_open": "Huone ei ole seinien sulkema",

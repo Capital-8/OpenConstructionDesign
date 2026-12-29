@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Contatto: {a} e {b} (lunghezza di contatto, senza sovrapposizione)",
  "ai.check.opening_no_host": "L'apertura non ha un muro",
  "ai.check.comp_no_host": "Il componente ospitato dal muro non ha un muro",
- "ai.check.opening_outside": "{0} non entra nel suo muro",
+ "ai.check.opening_outside": "L'apertura ({0}) non entra nel muro",
  "ai.check.opening_overlap": "Aperture sovrapposte nello stesso muro",
  "ai.check.room_unplaced": "Il locale è fuori dai muri del suo livello",
  "ai.check.room_open": "Il locale non è racchiuso da muri",

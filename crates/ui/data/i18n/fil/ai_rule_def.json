@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Dikit: {a} at {b} (haba ng pagdikit, walang patong)",
  "ai.check.opening_no_host": "Walang dingding ang bukas",
  "ai.check.comp_no_host": "Walang dingding ang component na nakakabit sa dingding",
- "ai.check.opening_outside": "Hindi kasya sa dingding nito ang {0}",
+ "ai.check.opening_outside": "Hindi kasya sa dingding ang butas ({0})",
  "ai.check.opening_overlap": "Nagsasapaw ang mga bukas sa iisang dingding",
  "ai.check.room_unplaced": "Nasa labas ng dingding ng level nito ang kuwarto",
  "ai.check.room_open": "Hindi napapaligiran ng dingding ang kuwarto",
