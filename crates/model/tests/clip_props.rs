@@ -2344,7 +2344,7 @@ fn a_pasted_parameter_does_not_take_the_number_of_a_deleted_one() {
     let p = param(&mut from, "Pasted");
     let set = ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text("x".into())) };
     from.set_param_values(&[set]).unwrap();
-    let clip = from.clip_copy(&[Target::Wall(w)]).unwrap();
+    let clip = from.clip_copy(&[("wall", w)]).unwrap();
 
     let (mut m, b) = base();
     let gone = param(&mut m, "Gone");
