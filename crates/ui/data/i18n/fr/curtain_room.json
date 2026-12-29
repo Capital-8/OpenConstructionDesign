@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Panneaux de mur-rideau sans place",
+ "warn.panel_no_room": "Le panneau défini en colonne {col}, rangée {row} n'a pas de place à côté du montant de rive : il n'est ni construit ni compté. Il reste enregistré ; élargissez le champ pour le retrouver."
+}

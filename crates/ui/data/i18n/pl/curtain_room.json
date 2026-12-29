@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Panele ściany osłonowej bez miejsca",
+ "warn.panel_no_room": "Panel ustawiony w kolumnie {col}, wierszu {row} nie ma miejsca obok słupka krawędziowego, więc nie jest budowany ani liczony. Pozostaje zapisany; poszerz pole, aby go odzyskać."
+}

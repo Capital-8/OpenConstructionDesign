@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Painéis de fachada-cortina sem espaço",
+ "warn.panel_no_room": "O painel definido na coluna {col}, linha {row} não tem espaço junto ao montante de bordo, por isso não é construído nem contado. Fica guardado; alargue o campo para o recuperar."
+}
