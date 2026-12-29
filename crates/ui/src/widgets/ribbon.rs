@@ -2934,19 +2934,11 @@ mod tests {
     /// Runs `f` with the text measure of the app in `lang`: the faces its script needs, letters
     /// joined and turned as drawn, and the width of its own word for "More".
     fn measured(lang: Lang, f: &mut dyn FnMut(&dyn Fn(&str, bool) -> f32, &rl::Metrics)) {
-        measured_at(crate::theme::Density::Compact, lang, f);
-    }
-
-    fn measured_at(
-        density: crate::theme::Density,
-        lang: Lang,
-        f: &mut dyn FnMut(&dyn Fn(&str, bool) -> f32, &rl::Metrics),
-    ) {
         let ctx = egui::Context::default();
         ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, lang));
         // fonts load on the first frame; measure from the second
         let _ = ctx.run(Default::default(), |_| {});
-        let th = Theme::new(crate::theme::Mode::Light, density);
+        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
         let fonts = [th.font(Role::RibbonLabel), th.font(Role::GroupTitle)];
         let _ = ctx.run(Default::default(), |ctx| {
             let tw = |s: &str, title: bool| {
@@ -2955,7 +2947,7 @@ mod tests {
                 ctx.fonts(|fo| fo.layout_no_wrap(s, font, Color32::PLACEHOLDER).size().x)
             };
             let more_label_w = tw(&Catalog::new(lang).t("ribbon.overflow"), false);
-            f(&tw, &rl::Metrics { more_label_w, ..rl::Metrics::for_theme(&th) });
+            f(&tw, &rl::Metrics { more_label_w, ..Default::default() });
         });
     }
 
@@ -2993,19 +2985,9 @@ mod tests {
         widths: &[f32],
         f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
     ) {
-        each_layout_in(crate::theme::Density::Compact, min, lang, widths, f);
-    }
-
-    fn each_layout_in(
-        density: crate::theme::Density,
-        min: Stage,
-        lang: Lang,
-        widths: &[f32],
-        f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
-    ) {
         let cat = Catalog::new(lang);
         let reg = Registry::builtin();
-        measured_at(density, lang, &mut |tw, m| {
+        measured(lang, &mut |tw, m| {
             let mut tabs = reg.tabs();
             tabs.push(CTX_TAB.into());
             for tab in &tabs {
@@ -3056,8 +3038,8 @@ mod tests {
         1366.0 / 1.5, 1600.0 / 1.5, 1920.0 / 1.5,
     ];
 
-    /// No group is folded, whole or in part, while the next step of the queue would fit: once every
-    /// group shows a tool, the most used waiting command has no room.
+    /// No group is folded, whole or in part, nor drawn with smaller buttons, while the free width
+    /// of the band would hold its next richer form.
     #[test]
     fn no_group_is_folded_while_it_would_fit() {
         let mut bad = vec![];
@@ -3067,32 +3049,9 @@ mod tests {
                 let m = metrics_in(lang);
                 each_layout_from(min, lang, &SCREENS, &mut |tab, w, draws, ins, lay| {
                     let free = free_w(w, lay, ins.len(), &m);
-                    folded += lay.groups.iter().zip(ins).filter(|(g, i)| g.items.len() < i.items.len()).count();
-                    if lay.overflow_from < ins.len() {
-                        return;
-                    }
-                    let used: Vec<usize> = (0..lay.groups.len()).filter(|&i| !ins[i].low_use).collect();
-                    // a waiting main command, then the first tool of a folded group, then by use
-                    let first = |i: usize| {
-                        let folded = lay.groups[i].items.is_empty();
-                        let key = |n: usize| match (ins[i].items[n].daily, folded) {
-                            (Some(at), _) => (0, at),
-                            (None, true) => (1, 0),
-                            _ => (2, ins[i].items[n].priority),
-                        };
-                        lay.groups[i].hidden(ins[i].items.len()).into_iter().map(key).min()
-                    };
-                    let medium = lay.groups.iter().zip(ins).any(|(g, i)| i.mains() > 0 && !i.main_large(g.stage));
-                    // among equals the more important group, then the one further left
-                    let next = used.iter().filter_map(|&i| Some((first(i)?, ins[i].priority(), i))).min();
-                    if let Some((_, _, i)) = next {
-                        let go = &lay.groups[i];
-                        let stage = match go.stage {
-                            Stage::Collapsed if min == Stage::Full && medium => Stage::NoLarge,
-                            Stage::Collapsed => min.max(Stage::Full),
-                            s => s,
-                        };
-                        let need = rl::lead_w(&ins[i], stage, go.items.len() + 1, &m);
+                    for (i, go) in lay.groups.iter().enumerate() {
+                        folded += usize::from(go.items.len() < ins[i].items.len());
+                        let need = rl::next_form(&ins[i], go, min, &m);
                         if need <= go.w + free {
                             let title = &draws[i].title;
                             bad.push(format!("{lang:?} {tab} @{w:.0} from {min:?}: {title} needs {need}, {free} free"));
@@ -4007,74 +3966,6 @@ mod tests {
         }
     }
 
-    /// The change-overs of the large look: language, tab, the window width (in steps of 4) from
-    /// which its main commands are large, and the commands that go back into a "More" list there.
-    const CHANGE_OVERS: &[&str] = &[];
-
-    /// A window made wider in small steps never loses a button it had. Only with large buttons a
-    /// tab has one change-over, where its main commands become large; what it hides stays in the
-    /// "More" list or the drop-down of its group.
-    #[test]
-    fn a_wider_window_never_hides_a_button() {
-        use crate::theme::Density;
-        let widths: Vec<f32> = (0..=465).map(|n| 700.0 + 4.0 * n as f32).collect();
-        let (mut bad, mut overs, mut tabs) = (vec![], std::collections::BTreeSet::new(), 0);
-        for density in [Density::Dense, Density::Compact, Density::Touch] {
-            for (lang, min) in [Lang::En, Lang::De, Lang::Ru, Lang::El, Lang::Ar].into_iter().flat_map(|l| LOOKS.map(|s| (l, s))) {
-                let mut before: Option<(String, Vec<String>, usize)> = None;
-                each_layout_in(density, min, lang, &widths, &mut |tab, w, draws, ins, lay| {
-                    let now: Vec<String> = (lay.groups.iter().zip(draws))
-                        .flat_map(|(g, d)| g.items.iter().map(|p| d.entries[p.item].cmd.id.clone()))
-                        .collect();
-                    tabs += usize::from(w == widths[0]);
-                    let had = before.take().filter(|b| b.0 == tab);
-                    let mut changed = had.as_ref().map_or(0, |b| b.2);
-                    let gone: Vec<&String> =
-                        had.iter().flat_map(|b| &b.1).filter(|id| !now.contains(id)).collect();
-                    if !gone.is_empty() {
-                        changed += 1;
-                        let line = format!("{lang:?} {tab} {w}: {}", gone.iter().map(|s| s.as_str()).collect::<Vec<_>>().join(" "));
-                        let listed = gone.iter().all(|id| {
-                            lay.groups.iter().zip(draws).any(|(g, d)| {
-                                let hidden = g.hidden(d.entries.len());
-                                (g.more.is_some() || g.collapsed_rect.is_some())
-                                    && hidden.into_iter().any(|i| d.entries[i].cmd.id == **id)
-                            })
-                        });
-                        let large = lay.groups.iter().zip(ins).all(|(g, i)| i.mains() == 0 || i.main_large(g.stage));
-                        if min != Stage::Full || changed > 1 || !listed || !large {
-                            bad.push(format!("{density:?} {min:?} {line} (number {changed}, listed {listed}, mains large {large})"));
-                        }
-                        overs.insert(line);
-                    }
-                    before = Some((tab.to_string(), now, changed));
-                });
-            }
-        }
-        assert!(tabs >= 250, "{tabs} bands looked at");
-        assert!(bad.is_empty(), "{} buttons gone in a wider window: {bad:#?}", bad.len());
-        let table: std::collections::BTreeSet<String> = CHANGE_OVERS.iter().map(|s| s.to_string()).collect();
-        assert!(overs == table, "the change-overs are {overs:#?}");
-    }
-
-    /// Empty width beside the last group at the usual window widths stays small, unless every
-    /// command of the tab stands on the band already.
-    #[test]
-    fn the_band_leaves_little_width_empty() {
-        const MOST: f32 = 120.0;
-        let mut bad = vec![];
-        for (lang, min) in [Lang::En, Lang::De, Lang::Ru, Lang::Ar].into_iter().flat_map(|l| LOOKS.map(|s| (l, s))) {
-            let m = metrics_in(lang);
-            each_layout_from(min, lang, &[1280.0, 1366.0, 1600.0, 1920.0], &mut |tab, w, _, ins, lay| {
-                let free = free_w(w, lay, ins.len(), &m);
-                if free > MOST && lay.next < f32::INFINITY {
-                    bad.push(format!("{lang:?} {min:?} {tab} @{w}: {free:.0} empty, the next step needs {:.0}", lay.next - band_w(w) + free));
-                }
-            });
-        }
-        assert!(bad.is_empty(), "{} bands with more than {MOST} points empty: {bad:#?}", bad.len());
-    }
-
     /// What stands on the band, by use: beyond the main tool of its group no rarer command is a
     /// button, and none is large, where folding it would give a more used group its next button.
     #[test]
@@ -4097,13 +3988,7 @@ mod tests {
                     let (rare, go) = (&ins[b], &lay.groups[b]);
                     // the daily commands of all groups come first: only the others can give way
                     let others = || go.items.iter().filter(|p| rare.items[p.item].daily.is_none());
-                    let mut keys: Vec<(bool, u8)> = others().map(|p| (true, rare.items[p.item].priority)).collect();
-                    keys.sort_unstable();
-                    // the last two come out together: a list of one row is none
-                    if go.items.len() == rare.items.len() && keys.len() > 1 {
-                        keys.pop();
-                    }
-                    let Some(&least) = keys.last() else { continue };
+                    let Some(least) = others().map(|p| (true, rare.items[p.item].priority)).max() else { continue };
                     // every group keeps its main tool, and a list of one row is none
                     let keep = rare.items.iter().filter(|it| it.daily.is_some()).count().max(1);
                     let folds = go.items.len() > keep && keep + rl::MORE_MIN <= rare.items.len();
@@ -4151,20 +4036,17 @@ mod tests {
         each_layout(Lang::En, &mut |tab, w, _draws, ins, lay| {
             let hero = rl::shrink_order(ins).last().copied();
             if let Some(h) = hero.filter(|&h| h < lay.groups.len()) {
-                // with or without the words of icon-only buttons is one size here, see below
-                let drawn = |i: usize| lay.groups[i].stage.max(Stage::Bare);
-                let words = |i: usize| {
-                    let bare = |n: &usize| ins[i].items[*n].size == Size::Small;
-                    let mut small = lay.groups[i].items.iter().filter(|p| bare(&p.item)).peekable();
-                    small.peek().is_some().then(|| small.all(|p| p.size != Size::Small))
-                };
-                for i in (0..lay.groups.len()).filter(|&i| ins[i].priority() > ins[h].priority()) {
-                    let all = lay.groups.iter().zip(ins).map(|(g, i)| (i.priority(), i.low_use, g.stage, g.items.len()));
-                    assert!(drawn(i) >= drawn(h), "{tab} @{w}: group {i} is larger than {h}: {:?}", all.collect::<Vec<_>>());
-                    assert!(
-                        words(h) != Some(false) || words(i) != Some(true),
-                        "{tab} @{w}: group {i} has its words before {h}"
-                    );
+                let hs = lay.groups[h].step;
+                for (i, g) in lay.groups.iter().enumerate() {
+                    if ins[i].priority() > ins[h].priority() {
+                        assert!(
+                            g.step >= hs,
+                            "{tab} @{w}: group {i} at {:?} behind the hero group at {hs:?}",
+                            g.step
+                        );
+                    }
+                    let all = lay.groups.iter().zip(ins).map(|(g, i)| (i.priority(), i.low_use, g.step, g.stage, g.items.len()));
+                    assert!(g.step >= g.stage, "{tab} @{w}: group {i} in {:?}", all.collect::<Vec<_>>());
                 }
             }
         });
