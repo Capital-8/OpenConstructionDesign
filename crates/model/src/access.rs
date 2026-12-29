@@ -315,7 +315,8 @@ const ALWAYS: &[&str] = &["level", "wall", "opening", "grid"];
 /// Columns kept apart from the hash of a row: its owner, and what a row that follows may change.
 fn keys(table: &str) -> Vec<&'static str> {
     match table {
-        "wall" => vec!["ax", "ay", "bx", "by", "bulge"],
+        "wall" => vec!["ax", "ay", "bx", "by", "bulge", "level"],
+        "grid" => vec!["ax", "ay", "bx", "by", "bulge"],
         "opening" => vec!["wall", "along", "width"],
         "comp" => vec!["ctype", "host_wall", "x"],
         "comp_type" => vec!["family"],
@@ -338,7 +339,7 @@ fn keys(table: &str) -> Vec<&'static str> {
 }
 
 /// Key columns of the watch.
-const KEYS: usize = 5;
+const KEYS: usize = 6;
 
 /// One row: the hash of its other columns and its key columns.
 #[derive(Clone, Debug, PartialEq)]
@@ -348,10 +349,10 @@ struct Row {
 }
 
 impl Row {
-    /// From six columns of `r` after `at`; `None`: the row was not there.
+    /// From seven columns of `r` after `at`; `None`: the row was not there.
     fn read(r: &rusqlite::Row<'_>, at: usize) -> rusqlite::Result<Option<Row>> {
         let Some(h) = r.get::<_, Option<i64>>(at)? else { return Ok(None) };
-        let k = [r.get(at + 1)?, r.get(at + 2)?, r.get(at + 3)?, r.get(at + 4)?, r.get(at + 5)?];
+        let k = [r.get(at + 1)?, r.get(at + 2)?, r.get(at + 3)?, r.get(at + 4)?, r.get(at + 5)?, r.get(at + 6)?];
         Ok(Some(Row { h, k }))
     }
 }
@@ -471,7 +472,7 @@ fn schema_version(db: &Connection) -> Result<i64, Error> {
 
 /// The triggers of one table. They write only while a write is watched.
 fn triggers(db: &Connection, table: &str, tab: &Tab) -> Result<String, Error> {
-    const ON: &str = "WHEN EXISTS(SELECT 1 FROM ddc_watch_on) BEGIN INSERT INTO ddc_watch(tbl,rid,h,k1,k2,k3,k4,k5)";
+    const ON: &str = "WHEN EXISTS(SELECT 1 FROM ddc_watch_on) BEGIN INSERT INTO ddc_watch(tbl,rid,h,k1,k2,k3,k4,k5,k6)";
     let old = image(table, tab, "OLD.")?;
     // INSERT OR REPLACE deletes the row it collides with without a DELETE trigger
     let mut same = String::from("rowid=NEW.rowid");
@@ -496,7 +497,7 @@ fn triggers(db: &Connection, table: &str, tab: &Tab) -> Result<String, Error> {
          CREATE TEMP TRIGGER ddc_w_r_{table} BEFORE INSERT ON main.\"{table}\" {ON} \
          SELECT '{table}',rowid,{now} FROM main.\"{table}\" WHERE {same}; END;\
          CREATE TEMP TRIGGER ddc_w_i_{table} AFTER INSERT ON main.\"{table}\" {ON} \
-         VALUES('{table}',NEW.rowid,NULL,NULL,NULL,NULL,NULL,NULL); END;"
+         VALUES('{table}',NEW.rowid,NULL,NULL,NULL,NULL,NULL,NULL,NULL); END;"
     ))
 }
 
@@ -504,7 +505,7 @@ fn triggers(db: &Connection, table: &str, tab: &Tab) -> Result<String, Error> {
 fn watch(db: &Connection, locked: &[Kind]) -> Result<i64, Error> {
     db.execute_batch(
         "CREATE TEMP TABLE IF NOT EXISTS ddc_watch(seq INTEGER PRIMARY KEY, tbl TEXT NOT NULL, rid INTEGER NOT NULL, \
-         h INTEGER, k1, k2, k3, k4, k5);\
+         h INTEGER, k1, k2, k3, k4, k5, k6);\
          CREATE TEMP TABLE IF NOT EXISTS ddc_watch_on(id INTEGER PRIMARY KEY);\
          CREATE TEMP TABLE IF NOT EXISTS ddc_watch_tab(tbl TEXT NOT NULL, col TEXT NOT NULL);\
          CREATE TEMP TABLE IF NOT EXISTS ddc_watch_state(gen INTEGER NOT NULL, sig TEXT NOT NULL, schema INTEGER NOT NULL);",
@@ -676,7 +677,7 @@ impl Look<'_> {
     fn place(&mut self, side: Side, wall: &Value, along: &Value, width: f64) -> Result<Option<[(f64, f64); 2]>, Error> {
         let (Some(wall), Some(s)) = (int(wall), num(along)) else { return Ok(None) };
         let Some(w) = self.row(side, "wall", wall)? else { return Ok(None) };
-        let n: Vec<f64> = w.k.iter().filter_map(num).collect();
+        let n: Vec<f64> = w.k[..5].iter().filter_map(num).collect();
         let [ax, ay, bx, by, bulge] = n[..] else { return Ok(None) };
         if bulge == 0.0 {
             let l = (bx - ax).hypot(by - ay);
@@ -691,7 +692,34 @@ impl Look<'_> {
         Ok(arc.ok().map(|a| [at(&a, s), at(&a, s + width)]))
     }
 
+    /// The same wall, or on the same level one a split made or one that took over a wall that went.
+    fn same_wall(&mut self, was: &Value, now: &Value) -> Result<bool, Error> {
+        let (Some(i), Some(j)) = (int(was), int(now)) else { return Ok(false) };
+        if i == j {
+            return Ok(true);
+        }
+        if !self.born("wall", j) && !self.gone("wall", i)? {
+            return Ok(false);
+        }
+        let (a, b) = (self.row(Side::Was, "wall", i)?, self.row(Side::Now, "wall", j)?);
+        Ok(matches!((a, b), (Some(a), Some(b)) if a.k[5] == b.k[5]))
+    }
+
+    /// Whether `j` is what a split of `i` cut off, or what `i` was merged into.
+    fn successor(&mut self, t: &'static str, i: i64, j: i64) -> Result<bool, Error> {
+        let (born, gone) = (self.born(t, j), self.gone(t, i)?);
+        if t == "opening" {
+            let (Some(a), Some(b)) = (self.row(Side::Was, t, i)?, self.row(Side::Now, t, j)?) else { return Ok(false) };
+            return Ok(born && gone && a.k[2] == b.k[2] && self.stays([&a.k[0], &a.k[1]], [&b.k[0], &b.k[1]], num(&a.k[2]).unwrap_or(0.0))?);
+        }
+        let (Some(a), Some(b)) = (self.row(Side::Was, t, i)?, self.row(Side::Now, t, j)?) else { return Ok(false) };
+        Ok(a.k[5] == b.k[5] && (born && lies_on(&b, &a) || gone && lies_on(&a, &b)))
+    }
+
     fn stays(&mut self, was: [&Value; 2], now: [&Value; 2], width: f64) -> Result<bool, Error> {
+        if !self.same_wall(was[0], now[0])? {
+            return Ok(false);
+        }
         let a = self.place(Side::Was, was[0], was[1], width)?;
         let b = self.place(Side::Now, now[0], now[1], width)?;
         let (Some([a0, a1]), Some([b0, b1])) = (a, b) else { return Ok(false) };
@@ -700,7 +728,7 @@ impl Look<'_> {
     }
 
     /// The same dimension on what a split or a merge of its element left.
-    fn same_refs(&self, was: &str, now: &str) -> Result<bool, Error> {
+    fn same_refs(&mut self, was: &str, now: &str) -> Result<bool, Error> {
         let (Ok(a), Ok(b)) = (crate::modify::parse_refs(was), crate::modify::parse_refs(now)) else {
             return Ok(false);
         };
@@ -709,7 +737,7 @@ impl Look<'_> {
         }
         for (mut x, mut y) in a.into_iter().zip(b) {
             for ((t, i), (u, j)) in named(&mut x).into_iter().zip(named(&mut y)) {
-                if t == u && *i != *j && (self.born(t, *j) || self.gone(t, *i)?) {
+                if t == u && *i != *j && self.successor(t, *i, *j)? {
                     *i = *j;
                 }
             }
@@ -864,6 +892,33 @@ impl Look<'_> {
     }
 }
 
+/// Whether both ends of the axis `part` are on the axis `whole` (rows of walls or grids).
+fn lies_on(part: &Row, whole: &Row) -> bool {
+    let nums = |r: &Row| -> Vec<f64> { r.k[..5].iter().filter_map(num).collect() };
+    let (p, w) = (nums(part), nums(whole));
+    let ([px, py, qx, qy, _], [ax, ay, bx, by, bulge]) = (&p[..], &w[..]) else { return false };
+    let (a, b) = (ddc_geom::v2(*ax, *ay), ddc_geom::v2(*bx, *by));
+    let arc = match *bulge == 0.0 {
+        true => None,
+        false => match ddc_geom::arc::ArcAxis::new(a, b, *bulge, ddc_geom::Tol::default()) {
+            Ok(x) => Some(x),
+            Err(_) => return false,
+        },
+    };
+    [(*px, *py), (*qx, *qy)].into_iter().all(|(x, y)| {
+        let near = match &arc {
+            Some(c) => c.point_at(c.param_of(ddc_geom::v2(x, y)).clamp(0.0, c.length())),
+            None => {
+                let (dx, dy) = (b.x - a.x, b.y - a.y);
+                let l = dx * dx + dy * dy;
+                let s = if l > 0.0 { (((x - a.x) * dx + (y - a.y) * dy) / l).clamp(0.0, 1.0) } else { 0.0 };
+                ddc_geom::v2(a.x + dx * s, a.y + dy * s)
+            }
+        };
+        (near.x - x).hypot(near.y - y) < 1e-6
+    })
+}
+
 /// The elements a dimension point names.
 fn named(r: &mut DimRef) -> Vec<(&'static str, &mut i64)> {
     match r {
@@ -1011,7 +1066,7 @@ impl Before {
             rows: HashMap::new(),
             kinds: HashMap::new(),
         };
-        let mut st = db.prepare_cached("SELECT tbl, rid, h, k1, k2, k3, k4, k5 FROM ddc_watch WHERE seq>?1 ORDER BY seq")?;
+        let mut st = db.prepare_cached("SELECT tbl, rid, h, k1, k2, k3, k4, k5, k6 FROM ddc_watch WHERE seq>?1 ORDER BY seq")?;
         for r in st.query_map([at.mark], |r| Ok((r.get::<_, String>(0)?, r.get::<_, i64>(1)?, Row::read(r, 2)?)))? {
             let (t, rid, row) = r?;
             let Some(t) = names.get(t.as_str()) else { continue };

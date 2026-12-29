@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
 use crate::views::tests::room_6x4;
-use crate::{OpeningSpec, RoomSpec, TagSpec, Target, WallSpec};
+use crate::{DimKind, DimSpec, OpeningSpec, RoomSpec, TagSpec, Target, WallSpec};
 
 fn only(free: &[Kind]) -> Access {
     Kind::ALL.iter().fold(Access::default(), |a, k| a.with(*k, free.contains(k)))
@@ -189,4 +189,74 @@ fn a_check_that_cannot_be_made_lets_nothing_pass() {
     });
     assert!(out.is_err());
     assert_eq!(ids(&m, "SELECT count(*) FROM wall"), n);
+}
+
+/// The same place on the plan is not the same place: a door goes up a storey to another wall.
+#[test]
+fn a_door_is_not_put_into_another_wall_at_the_same_place() {
+    let (mut m, l) = room_6x4(&[("Brick", 0.2)]);
+    let w = ids(&m, "SELECT min(id) FROM wall")[0];
+    let d = ids(&m, "SELECT id FROM opening WHERE kind='door'")[0];
+    let a = without(&[Kind::Openings]);
+    let up = m.add_level("L2", 3.0).unwrap();
+    let same = |m: &Model, level| WallSpec { offset0: Some(0.0), ..wall_like(m, level, (0.0, 0.0), (6.0, 0.0)) };
+    let s = same(&m, up);
+    let above = m.add_wall(&s).unwrap();
+    let no = why(&a, &mut m, |m| m.rehost_opening(d, above, None)).expect("another wall");
+    assert!(no.contains(&format!("opening:{d} [doors_windows]")), "{no}");
+    m.rehost_opening(d, w, None).unwrap();
+    // nor into one the same step makes there
+    assert!(why(&a, &mut m, |m| {
+        let new = m.add_wall(&s)?;
+        m.sql().execute("UPDATE opening SET wall=?1 WHERE id=?2", [new, d])?;
+        Ok(())
+    })
+    .is_some());
+}
+
+/// A split and the merge that takes it back carry doors and dimensions along; a dimension hung
+/// onto some other new wall is a change of the drawings.
+#[test]
+fn a_split_and_a_merge_carry_doors_and_dimensions_along() {
+    let (mut m, l) = room_6x4(&[("Brick", 0.2)]);
+    let s = wall_like(&m, l, (10.0, 0.0), (16.0, 0.0));
+    let w = m.add_wall(&s).unwrap();
+    let d = m.add_opening(w, &door(4.0)).unwrap();
+    let refs = vec![DimRef::AxisEnd { wall: w, end: 0 }, DimRef::AxisEnd { wall: w, end: 1 }];
+    let dim = DimSpec { level: l, kind: DimKind::Linear, refs, dir: (0.0, 0.0), side: 1.0, offset: 1.0, tier: 0, auto: false };
+    let dim = m.add_dim(&dim).unwrap();
+    let a = only(&[Kind::Walls]);
+    let of = |m: &Model| -> (i64, String) {
+        let wall = m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [d], |r| r.get(0)).unwrap();
+        (wall, m.sql().query_row("SELECT refs FROM dim WHERE id=?1", [dim], |r| r.get(0)).unwrap())
+    };
+    let whole = of(&m);
+    let mut new = 0;
+    assert_eq!(why(&a, &mut m, |m| m.split_wall_at(w, (13.0, 0.0)).map(|id| new = id)), None, "split");
+    let parts = of(&m);
+    assert!(parts.0 == new && parts.1 != whole.1, "{parts:?}");
+    let merge = |m: &mut Model| -> Result<(), Error> {
+        let db = m.sql();
+        db.execute("UPDATE wall SET bx=16.0 WHERE id=?1", [w])?;
+        db.execute("UPDATE opening SET wall=?1, along=4.0 WHERE id=?2", [w, d])?;
+        db.execute("UPDATE dim SET refs=?1 WHERE id=?2", rusqlite::params![whole.1, dim])?;
+        db.execute("DELETE FROM wall WHERE id=?1", [new])?;
+        Ok(())
+    };
+    assert_eq!(why(&a, &mut m, merge), None, "merged");
+    assert_eq!(of(&m), whole);
+    let far = WallSpec { a: (30.0, 0.0), b: (36.0, 0.0), ..s };
+    let no = why(&a, &mut m, |m| {
+        let id = m.add_wall(&far)?;
+        let refs = crate::modify::parse_refs(&whole.1)?
+            .into_iter()
+            .map(|r| match r {
+                DimRef::AxisEnd { end, .. } => DimRef::AxisEnd { wall: id, end },
+                r => r,
+            })
+            .collect::<Vec<_>>();
+        m.sql().execute("UPDATE dim SET refs=?1 WHERE id=?2", rusqlite::params![crate::annot::refs_text(&refs), dim])?;
+        Ok(())
+    });
+    assert!(no.is_some_and(|x| x.contains(&format!("dim:{dim} [sheets_annotations]"))));
 }
