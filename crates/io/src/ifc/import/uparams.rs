@@ -176,11 +176,12 @@ impl Target {
             Some(pid) => pid,
             None => {
                 snaps.watermark(db, "pparam")?;
+                let id = ddc_model::free_param_id(db)?;
                 db.execute(
-                    "INSERT INTO pparam(name, ptype, per_type, unit, grp) VALUES (?1,?2,0,?3,'')",
-                    params![self.name, self.ptype, self.unit],
+                    "INSERT INTO pparam(id, name, ptype, per_type, unit, grp) VALUES (?1,?2,?3,0,?4,'')",
+                    params![id, self.name, self.ptype, self.unit],
                 )?;
-                db.last_insert_rowid()
+                id
             }
         };
         let Some(slot) = self.slot(db, pid, kind, id)? else {
