@@ -157,6 +157,7 @@
  "whereis.arch.component": "familie, bloc, obiect, mobilier, plasează obiect, inserează obiect",
  "whereis.arch.refplane": "linie de construcție, linie de ghidaj, linie de referință, linie de axă",
  "whereis.arch.room": "spațiu, suprafață, incintă, etichetă încăpere, contur încăpere",
+ "whereis.arch.wall_room": "perete dreptunghiular, patru pereți, pereții încăperii, pereți pentru încăperi, încăpere din patru pereți, cameră, cutie de pereți",
  "whereis.arch.zone": "apartament, unitate, grup de suprafețe, compartiment de incendiu",
  "whereis.arch.opening": "gaură, gol, decupaj, deschidere în perete",
  "whereis.arch.curtain_wall": "vitraj, fațadă, vitrină, perete de sticlă",

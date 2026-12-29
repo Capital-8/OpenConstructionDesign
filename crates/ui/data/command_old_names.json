@@ -1,0 +1,208 @@
+{
+ "_doc": "Names of commands before they were renamed: locale -> command id -> earlier name. The command search still finds a command by them. Rows are never removed.",
+ "names": {
+  "ar": {
+   "arch.curtain_wall": "واجهة زجاجية",
+   "arch.grid": "شبكة",
+   "arch.wall_room": "جدار حسب مخطط الغرفة",
+   "mgr.grid": "شبكة",
+   "str.at_grids": "عند تقاطعات الشبكة",
+   "view.underlay": "مخطط الطابق الذي تحته"
+  },
+  "bg": {
+   "arch.wall_room": "Стена по контур на помещение"
+  },
+  "bn": {
+   "arch.wall_room": "রুমের আউটলাইন থেকে দেয়াল"
+  },
+  "cs": {
+   "arch.wall_room": "Stěna podle obrysu místnosti"
+  },
+  "da": {
+   "arch.wall_room": "Væg efter rumkontur"
+  },
+  "de": {
+   "arch.wall_room": "Wand nach Raumkontur",
+   "mep.duct": "Leitung (Lüftung)",
+   "view.schedule": "Auszug"
+  },
+  "el": {
+   "arch.wall_room": "Τοίχος από περίγραμμα χώρου"
+  },
+  "en": {
+   "arch.wall_room": "Wall by room outline"
+  },
+  "en-GB": {
+   "arch.wall_room": "Wall by room outline"
+  },
+  "en-US": {
+   "arch.wall_room": "Wall by room outline"
+  },
+  "es": {
+   "arch.grid": "Rejilla",
+   "arch.room": "Local",
+   "arch.room_sep": "Separador de locales",
+   "arch.wall_room": "Muro según contorno del local",
+   "mep.conduit": "Canalización",
+   "mgr.grid": "Rejilla",
+   "str.at_grids": "En intersecciones de rejilla"
+  },
+  "es-CL": {
+   "arch.grid": "Rejilla",
+   "arch.room": "Local",
+   "arch.room_sep": "Separador de locales",
+   "arch.wall_room": "Muro según contorno del local",
+   "mep.conduit": "Canalización",
+   "mgr.grid": "Rejilla",
+   "str.at_grids": "En intersecciones de rejilla"
+  },
+  "es-CO": {
+   "arch.grid": "Rejilla",
+   "arch.room": "Local",
+   "arch.room_sep": "Separador de locales",
+   "arch.wall_room": "Muro según contorno del local",
+   "mep.conduit": "Canalización",
+   "mgr.grid": "Rejilla",
+   "str.at_grids": "En intersecciones de rejilla"
+  },
+  "es-MX": {
+   "arch.grid": "Rejilla",
+   "arch.room": "Local",
+   "arch.room_sep": "Separador de locales",
+   "arch.wall_room": "Muro según contorno del local",
+   "mep.conduit": "Canalización",
+   "mgr.grid": "Rejilla",
+   "str.at_grids": "En intersecciones de rejilla"
+  },
+  "et": {
+   "arch.wall_room": "Sein ruumi kontuuri järgi"
+  },
+  "fa": {
+   "arch.wall_room": "دیوار از روی کنتور اتاق"
+  },
+  "fi": {
+   "arch.wall_room": "Seinä huoneen ääriviivan mukaan"
+  },
+  "fil": {
+   "arch.wall_room": "Pader ayon sa outline ng kuwarto"
+  },
+  "fr": {
+   "ann.tag": "Repère",
+   "arch.wall_room": "Mur d'après le contour de la pièce"
+  },
+  "he": {
+   "arch.wall_room": "קיר לפי קו מתאר חדר"
+  },
+  "hi": {
+   "arch.wall_room": "कक्ष रूपरेखा से दीवार"
+  },
+  "hr": {
+   "arch.wall_room": "Zid po obrisu prostorije"
+  },
+  "hu": {
+   "arch.wall_room": "Fal helyiség körvonala szerint"
+  },
+  "id": {
+   "arch.wall_room": "Dinding dari garis luar ruang"
+  },
+  "it": {
+   "arch.wall_room": "Muro dal contorno del locale"
+  },
+  "ja": {
+   "arch.door": "扉",
+   "arch.wall_room": "部屋の輪郭から壁",
+   "mep.conduit": "配管",
+   "mod.align": "整列",
+   "view.schedule": "一覧表"
+  },
+  "kk": {
+   "arch.wall_room": "Бөлме контуры бойынша қабырға"
+  },
+  "ko": {
+   "arch.wall_room": "실 외곽선으로 벽 만들기"
+  },
+  "ky": {
+   "arch.wall_room": "Бөлмө контуру боюнча дубал"
+  },
+  "mn": {
+   "arch.wall_room": "Өрөөний хүрээгээр хана"
+  },
+  "nl": {
+   "arch.wall_room": "Wand op basis van ruimtecontour"
+  },
+  "no": {
+   "arch.wall_room": "Vegg etter romomriss"
+  },
+  "pl": {
+   "arch.grid": "Siatka",
+   "arch.wall_room": "Ściana wg zarysu pomieszczenia",
+   "mep.conduit": "Rura ochronna",
+   "mgr.grid": "Siatka"
+  },
+  "pt": {
+   "arch.floor": "Piso",
+   "arch.room": "Espaço",
+   "arch.room_sep": "Separador de espaço",
+   "arch.wall_room": "Parede pelo contorno do espaço",
+   "data.export_xlsx": "Exportar para planilha XLSX…",
+   "data.import_xlsx": "Importar de uma planilha…",
+   "mep.conduit": "Eletroduto",
+   "mep.duct": "Duto",
+   "mep.tray": "Eletrocalha",
+   "str.at_grids": "Nas interseções de grelhas"
+  },
+  "pt-BR": {
+   "arch.wall_room": "Parede pelo contorno do espaço"
+  },
+  "ro": {
+   "arch.wall_room": "Perete după conturul încăperii"
+  },
+  "ru": {
+   "arch.curtain_wall": "Навесная стена",
+   "arch.wall_room": "Стена по контуру помещения",
+   "mep.conduit": "Кабель-канал"
+  },
+  "sv": {
+   "arch.wall_room": "Vägg efter rumskontur"
+  },
+  "th": {
+   "arch.wall_room": "ผนังตามขอบห้อง"
+  },
+  "tr": {
+   "arch.grid": "Grid",
+   "arch.level": "Seviye",
+   "arch.wall_room": "Oda sınırından duvar",
+   "mep.conduit": "Kablo kanalı",
+   "mgr.grid": "Grid",
+   "mgr.level": "Yeni seviye…",
+   "mgr.level_delete": "Seviyeyi sil",
+   "mgr.level_rename": "Seviyeyi düzenle…",
+   "str.at_grids": "Grid kesişimlerinde",
+   "view.level_down": "Seviye aşağı",
+   "view.level_up": "Seviye yukarı",
+   "view.schedule": "Tablo",
+   "view.underlay": "Alttaki seviyenin altlığı"
+  },
+  "uk": {
+   "arch.wall_room": "Стіна за контуром приміщення"
+  },
+  "ur": {
+   "arch.wall_room": "کمرے کے خاکے سے دیوار"
+  },
+  "uz": {
+   "arch.wall_room": "Xona konturi bo'yicha devor"
+  },
+  "vi": {
+   "arch.wall_room": "Tường theo đường bao phòng"
+  },
+  "zh": {
+   "arch.level": "楼层",
+   "arch.shaft": "竖井开洞",
+   "arch.wall_room": "按房间轮廓绘制墙",
+   "mep.conduit": "导管",
+   "mgr.level": "新建楼层…",
+   "mgr.level_delete": "删除楼层",
+   "mgr.level_rename": "编辑楼层…"
+  }
+ }
+}

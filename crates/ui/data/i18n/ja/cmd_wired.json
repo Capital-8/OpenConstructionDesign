@@ -159,6 +159,7 @@
  "whereis.arch.component": "ファミリ、ブロック、オブジェクト、家具、オブジェクトを配置、オブジェクトを挿入",
  "whereis.arch.refplane": "作図線、ガイド線、参照線、軸線",
  "whereis.arch.room": "スペース、面積、敷地、部屋タグ、部屋の境界",
+ "whereis.arch.wall_room": "壁の長方形, 四方の壁, 4つの壁, 部屋の壁, 壁の箱",
  "whereis.arch.zone": "住戸、ユニット、エリア グループ、防火区画",
  "whereis.arch.opening": "穴、空隙、切り抜き、壁の開口",
  "whereis.arch.curtain_wall": "グレージング、ファサード、店舗正面、ガラス壁",
