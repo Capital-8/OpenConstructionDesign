@@ -116,7 +116,15 @@ pub fn later_or(name: &str, checks: Vec<FamilyChecks>, then: impl FnOnce(&mut Ed
         let Some(at) = jobs.iter().position(|j| j.runs(&key)) else { return false };
         // a second click on a family already shown as a task does not wait again
         let wait = if jobs[at].watch.elapsed() < wait.as_secs_f64() { wait } else { Duration::ZERO };
-        match jobs[at].rx.recv_timeout(wait) {
+        #[cfg(not(target_arch = "wasm32"))]
+        let got = jobs[at].rx.recv_timeout(wait);
+        // the page has no thread to wait for: an end that is there is taken, none is awaited
+        #[cfg(target_arch = "wasm32")]
+        let got = {
+            let _ = wait;
+            jobs[at].rx.try_recv().map_err(|_| RecvTimeoutError::Timeout)
+        };
+        match got {
             // clicks before this one wait for the same end: they go first
             Ok(Ok(())) if jobs[at].then.is_empty() => {
                 jobs.remove(at);

@@ -364,6 +364,10 @@ fn settle(task: &Task, wait: bool) {
             }
             shared().put(&part, got, None);
         } else if busy {
+            // in the page no other thread reads it, so waiting would never end
+            #[cfg(target_arch = "wasm32")]
+            return;
+            #[cfg(not(target_arch = "wasm32"))]
             std::thread::sleep(Duration::from_millis(5));
         } else {
             return;
