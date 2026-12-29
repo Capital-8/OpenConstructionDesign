@@ -311,7 +311,7 @@ pub fn candidates(bodies: &mut Bodies, scene: &Scene, inp: &Input) -> Vec<Snap> 
             v.extend(bodies.near(scene, p, cam.m_per_px(p) * inp.radius, &q));
         }
         // a corner the cursor is just off: the ray passes it and ends far behind
-        v.extend(cover.iter().map(|c| c.body));
+        v.extend(cover.iter().filter(|c| !c.tris.is_empty()).map(|c| c.body));
         v.sort_unstable();
         v.dedup();
         v
