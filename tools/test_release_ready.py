@@ -414,6 +414,31 @@ class Publish(unittest.TestCase):
             self.assertEqual(world.changes, [])
 
 
+class Guard(unittest.TestCase):
+    def refused(self, draft=False, assets=(rr.SUMS,), error=None):
+        def run(cmd):
+            self.assertEqual(cmd[:4], ["gh", "release", "view", TAG])
+            if error:
+                raise subprocess.CalledProcessError(1, "gh", stderr=error)
+            return json.dumps({"isDraft": draft, "assets": [{"name": n} for n in assets]})
+        try:
+            rr.guard("o/r", TAG, run=run)
+        except rr.Refused as e:
+            return str(e)
+
+    def test_a_published_and_complete_release_keeps_its_files(self):
+        self.assertIn("published and complete", self.refused())
+
+    def test_the_run_that_makes_a_release_still_fills_it(self):
+        self.assertIsNone(self.refused(draft=True))
+        # a tag push without a draft and a preview are published before their files are there
+        self.assertIsNone(self.refused(assets=("x-setup.exe",)))
+        self.assertIsNone(self.refused(error="release not found"))
+
+    def test_no_answer_is_no_permission(self):
+        self.assertIn("not known", self.refused(error="HTTP 502"))
+
+
 def workflow(name):
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     with open(os.path.join(root, ".github", "workflows", name), encoding="utf-8") as f:
@@ -434,15 +459,25 @@ class Wiring(unittest.TestCase):
         self.assertNotIn("git/refs", flow)
         self.assertNotIn("git tag", flow)
 
+    def test_every_step_that_changes_a_release_asks_first(self):
+        guard = 'tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"'
+        steps = [s for s in workflow("release.yml").split("\n      - ") if "gh release upload" in s]
+        self.assertEqual(len(steps), 5)
+        for s in steps:
+            self.assertIn(guard, s)
+            self.assertLess(s.index(guard), s.index("gh release upload"), s[:80])
+        scan = workflow("av-scan.yml")
+        self.assertLess(scan.index(guard), scan.index("av_scan_release.sh \""))
+        self.assertIn("from_release: {type: boolean, default: true}", scan)
+
     def test_only_a_trial_prebuild_is_not_scanned(self):
         jobs = workflow("release.yml")
         scan = jobs.split("\n  av-scan:\n")[1].split("\n  manifest:\n")[0]
         self.assertIn("needs.build-linux-arm64.result != 'failure' && !(inputs.sha && startsWith(inputs.tag, 'v0.0.1-trial.')) }}", scan)
         self.assertEqual(jobs.count("v0.0.1-trial."), 1)
         last = jobs.split("\n  manifest:\n")[1]
-        self.assertIn("inputs.sha && needs.av-scan.result == 'success'", last)
-        # a tag without a draft publishes too: its release gets the checksum file, but no manifest
-        self.assertIn("github.event_name == 'push' && needs.build.result == 'success'", last)
+        # sums are made anew by every run that uploaded files: tag push, rebuild and nightly preview too
+        self.assertIn("needs.build.result == 'success' && (!inputs.sha || needs.av-scan.result == 'success') }}", last)
         self.assertIn('gh release upload "$TAG" "$RUNNER_TEMP/draft/SHA256SUMS.txt" --clobber\n', last)
         self.assertIn('[ -z "$PREBUILT" ] || gh release upload "$TAG" "$RUNNER_TEMP/draft/BUILD.json"', last)
 

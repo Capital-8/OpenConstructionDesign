@@ -5,6 +5,7 @@
   python tools/release_ready.py prepare <owner/repo> <tag> <sha>   before a prebuild: drop its own older draft
   python tools/release_ready.py manifest <tag> <sha> <dir>         write <dir>/BUILD.json and SHA256SUMS.txt
   python tools/release_ready.py publish <owner/repo> <tag> <sha>   on a tag push
+  python tools/release_ready.py guard <owner/repo> <tag>           ends 1 when the files of the release are final
   python tools/release_ready.py perf <owner/repo> <sha>            ends 1 without a green perf run of the commit
 
 `publish` prints `action=build` when the tag has no release, so that it is built as before, and
@@ -123,6 +124,20 @@ def prepare(repo, tag, sha, run=sh):
     if r:
         print(f"dropping the older draft of {tag} at {prebuilt(r)}")
         run(["gh", "release", "delete", tag, "-R", repo, "--yes"])
+
+
+def guard(repo, tag, run=sh):
+    """Refuses to upload or delete once a release is out and complete: published, with its SHA256SUMS.txt,
+    which is the last file a run adds. So the run that makes a release still fills it."""
+    try:
+        r = json.loads(run(["gh", "release", "view", tag, "-R", repo, "--json", "isDraft,assets"]))
+    except subprocess.CalledProcessError as e:
+        if "release not found" in (e.stderr or ""):
+            return
+        raise Refused(f"not known whether {tag} is published: {(e.stderr or str(e)).strip()[:200]}") from e
+    if not r["isDraft"] and any(a["name"] == SUMS for a in r["assets"]):
+        raise Refused(f"{tag} is published and complete: its files are not replaced or removed. "
+                      "Release a new version instead of running a job of this one again.")
 
 
 def api(path, key):
@@ -333,6 +348,8 @@ def main(argv):
     try:
         if cmd == "prepare":
             prepare(*args)
+        elif cmd == "guard":
+            guard(*args)
         elif cmd == "manifest":
             tag, sha, folder = args
             data = manifest(tag, inputs(sha), folder)
@@ -350,7 +367,7 @@ def main(argv):
         else:
             raise Refused(f"unknown command {cmd}")
     except Refused as e:
-        print(f"release_ready: nothing published:\n{e}", file=sys.stderr)
+        print(f"release_ready: {'refused' if cmd == 'guard' else 'nothing published'}:\n{e}", file=sys.stderr)
         return 1
     return 0
 
