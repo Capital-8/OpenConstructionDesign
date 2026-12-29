@@ -272,6 +272,33 @@ fn a_wall_across_the_hole_counts_only_where_it_stands() {
 }
 
 #[test]
+fn a_wall_across_the_hole_counts_as_high_as_it_is_built_there() {
+    // (height, top line from the hole outwards, the hole stays square); the hole begins at 0.9 m
+    let cases = [
+        ("raised above its height", 0.8, [(0.0, 3.0), (5.0, 3.0)], true),
+        ("rises away from the hole", 0.8, [(0.0, 0.8), (5.0, 3.0)], false),
+        ("lowered below the hole", 3.0, [(0.0, 0.8), (5.0, 0.8)], false),
+    ];
+    for (name, height, line, square) in cases {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = wall_type(&mut m, "Clad", &LAYERS);
+        let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+        let s = WallSpec { a: (4.0, 0.0), b: (4.0, 5.0), level: lv, base_offset: 0.0, height, wall_type: wt, offset0: None };
+        let other = m.add_walls_bound(&[s], &[0.0]).unwrap()[0];
+        let o = window(&mut m, w, 3.5);
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+        // the hole follows the other wall, which alone is changed here
+        m.set_wall_top_profile(other, Some(&line)).unwrap();
+        assert_eq!(m.opening_reveal_refusal(o).unwrap(), square.then_some(RevealRefusal::Joint), "{name}");
+        near(&body(&m, w), &rows(&m, w), name);
+        m.set_wall_top_profile(other, None).unwrap();
+        assert_eq!(m.opening_reveal_refusal(o).unwrap(), (height > 0.9).then_some(RevealRefusal::Joint), "{name}: level again");
+        near(&body(&m, w), &rows(&m, w), name);
+    }
+}
+
+#[test]
 fn a_joined_column_does_not_take_the_added_volume() {
     let (mut m, lv, _, w, o) = one();
     let t = m.add_member_type("C300", &Shape::Rect { b: 0.3, h: 0.3 }, "Concrete").unwrap();

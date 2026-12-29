@@ -2307,7 +2307,13 @@ fn build_walls(
     let mut rows = vec![];
     let mut reveals = vec![];
     let revealed = crate::opening_reveal::any(db)?;
-    let around = crate::opening_reveal::Around::new(&strips, if revealed { &joined.rings[..] } else { &[] });
+    let around = match revealed {
+        true => {
+            let lines = walls.iter().map(|w| w.5.as_deref().and_then(parse_top_profile)).collect();
+            crate::opening_reveal::Around::new(&strips, &joined.rings, lines)
+        }
+        false => crate::opening_reveal::Around::new(&strips, &[], vec![]),
+    };
     // wall edits: profiles, structure regions, return, stacked type
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
