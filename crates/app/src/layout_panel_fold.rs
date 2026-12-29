@@ -84,6 +84,16 @@ fn the_command_of_every_panel_collapses_and_expands_it() {
         let mut a = app_in(Lang::En);
         a.prefs.browser_open = true;
         a.prefs.props_open = true;
+        if d.id == "table" {
+            // a workspace without the table says so and keeps the setting
+            let kept = panel_fold::collapsed(&a.prefs, d.id);
+            let seq = a.ed.status_seq;
+            a.run(d.cmd);
+            if a.ed.status_seq == seq || panel_fold::collapsed(&a.prefs, d.id) != kept {
+                bad.push(format!("{}: {} does not say that the panel is not there", d.id, d.cmd));
+            }
+            a.set_layout("data");
+        }
         let before = panel_fold::collapsed(&a.prefs, d.id);
         if !a.run(d.cmd) || panel_fold::collapsed(&a.prefs, d.id) == before {
             bad.push(format!("{}: {} did not change the state", d.id, d.cmd));
