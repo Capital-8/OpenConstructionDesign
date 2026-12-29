@@ -9,6 +9,9 @@ use ddc_geom::{v2, V2};
 use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, OpeningSpec, TagHost};
 use egui::{Event, Key, Modifiers};
 
+#[path = "hurried_edges_tests.rs"]
+mod edges;
+
 impl Rig {
     fn px(&self, x: f64, y: f64) -> egui::Pos2 {
         self.a.plan.screen_of(v2(x, y)).expect("the plan was drawn")

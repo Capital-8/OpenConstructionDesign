@@ -40,13 +40,15 @@ impl Rig {
 
     fn frame_m(&mut self, events: Vec<Event>, modifiers: Modifiers) {
         self.t += 0.05;
-        let input = egui::RawInput {
+        let mut input = egui::RawInput {
             screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, self.size)),
             time: Some(self.t),
             modifiers,
             events,
             ..Default::default()
         };
+        // the window does this before every frame
+        crate::plan_view::tab_guard(&self.a, &self.ctx, &mut input);
         let a = &mut self.a;
         self.out = self.ctx.run(input, |c| a.ui(c, None));
     }
