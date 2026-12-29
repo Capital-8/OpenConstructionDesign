@@ -638,14 +638,16 @@ fn paste_aligned(a: &mut EditorApp) {
         a.ed.status = Some(t("clip.clip_empty"));
         return;
     };
-    // the lowest level copied lands on the floor in view; from another project all keep their levels
-    let here = level_rows(&a.ed.model);
-    let ours = c.levels.iter().all(|l| here.iter().any(|h| h.0 == l.0 && h.1 == l.1));
-    let elsewhere = c.base_level.is_some_and(|b| b != a.ed.level);
+    // what was copied on one floor lands on the floor in view
+    let level = a.ed.level;
+    if a.ed.model.clip_goes_to(&c, level).unwrap_or(false) {
+        commit(&mut a.ed, c, None, vec![level]);
+        return;
+    }
     let o = PasteOpts {
         dx: 0.0,
         dy: 0.0,
-        level: if ours && elsewhere { PlaceLevel::Base(a.ed.level) } else { PlaceLevel::Same },
+        level: PlaceLevel::Same,
     };
     commit(&mut a.ed, c, Some(o), vec![]);
 }
