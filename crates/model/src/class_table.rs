@@ -207,7 +207,7 @@ impl Model {
                 let only = if table == "opening" { " AND t.kind=?3" } else { " AND ?3=?3" };
                 let sql = format!(
                     "SELECT t.id, CAST(p.value AS TEXT) FROM {table} t JOIN prop p ON p.ref=t.id \
-                     WHERE p.kind=?1 AND p.key=?2 AND typeof(p.value)='text'{only}"
+                     WHERE p.kind=?1 AND p.key=?2 AND p.value IS NOT NULL{only}"
                 );
                 let rows: Vec<(i64, String)> = db
                     .prepare(&sql)?
