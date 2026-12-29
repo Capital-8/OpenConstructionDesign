@@ -301,6 +301,17 @@ pub fn step_target(p: Pose, s: Step) -> Pose {
     Pose { yaw, pitch, ..p }
 }
 
+/// Pose `to` moved so that `p` stands in the picture where `cam` shows it.
+fn turned_about(cam: &ddc_render::OrbitCamera, to: Pose, p: Vec3) -> Pose {
+    let mut c = cam.clone();
+    let at = |c: &ddc_render::OrbitCamera| Vec3::new((p - c.target).dot(c.right_axis()), (p - c.target).dot(c.up()), (p - c.target).dot(c.back()));
+    let was = at(cam);
+    c.set_pose(&to);
+    let off = at(&c) - was;
+    let target = c.target + c.right_axis() * off.x + c.up() * off.y + c.back() * off.z;
+    Pose { target, ..to }
+}
+
 /// Rows of the cube's right-click menu.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuAct {
@@ -660,7 +671,11 @@ pub fn show(
         if v.nav.walk.take().is_some() {
             v.aim(scene);
         }
-        let to = step_target(v.camera.pose(), s);
+        let mut to = step_target(v.camera.pose(), s);
+        if crate::nav_scheme::is_pro() {
+            let p = v.orbit_pivot(scene).unwrap_or(v.camera.target);
+            to = turned_about(&v.camera, to, p);
+        }
         v.nav.go(&v.camera, to);
     }
 
