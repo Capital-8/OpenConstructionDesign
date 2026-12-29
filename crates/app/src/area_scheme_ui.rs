@@ -101,6 +101,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     let Some(s) = ed.area_scheme.clone() else { return };
     let id = ui.id().with("area_scheme.legend");
     let size = ui.ctx().data(|d| d.get_temp::<egui::Vec2>(id.with("size"))).unwrap_or(egui::vec2(CARD_W, 240.0));
+    let rect = crate::area_plan_ui::above_row(ui.ctx(), rect);
     let marks = crate::keep_clear::marks(ui.ctx());
     let taken = crate::keep_clear::of(&marks, &[crate::keep_clear::Mark::Row], rect);
     let at = anchor(rect, size, ddc_ui::i18n::rtl(), &taken);
@@ -160,7 +161,7 @@ fn body(ui: &mut egui::Ui, ed: &Editor, s: &crate::editor::area_scheme::Shown, t
     });
     if ui_kit::asking(ui.ctx(), ask, &s.scheme, pressed) {
         ui_kit::warn_note(ui, tr("area_scheme.delete_ask", &[("name", s.scheme.as_str())]));
-        ui.horizontal_wrapped(|ui| {
+        let answers = ui.horizontal_wrapped(|ui| {
             let yes = ui_kit::confirm_danger_button(ui, tr("drafting_view.delete", &[]), true).clicked();
             let no = Button::quiet(&tr("sheet_tools.keep", &[])).show(ui, &th).clicked();
             if yes {
@@ -170,10 +171,13 @@ fn body(ui: &mut egui::Ui, ed: &Editor, s: &crate::editor::area_scheme::Shown, t
                 ui_kit::asked::<String>(ui.ctx(), ask);
             }
         });
+        if pressed {
+            answers.response.scroll_to_me(None);
+        }
     }
     ui.add_space(ddc_ui::sem::space::XS);
     if s.areas.is_empty() {
-        ui_kit::hint(ui, tr("area_scheme.empty", &[]));
+        ui_kit::quiet_note(ui, tr("area_scheme.empty", &[]));
     }
     for a in &s.areas {
         let picked = ed.scheme_area == Some(a.id);
@@ -289,6 +293,24 @@ mod tests {
         ed.area_scheme = Some(shown);
         frame(&mut ed);
         assert!(!frame(&mut ed), "the card opened again asks nothing");
+    }
+
+    #[test]
+    fn an_empty_scheme_says_in_its_card_what_to_do() {
+        let (mut ed, _) = crate::editor::area_plan::tests::boxed();
+        ed.toggle_area_scheme().unwrap();
+        assert!(ed.area_scheme.as_ref().unwrap().areas.is_empty());
+        let ctx = ddc_ui::theme::headless_ctx();
+        let tok = crate::ui_kit::light();
+        let mut seen = false;
+        for _ in 0..3 {
+            let o = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| legend(ui, &mut ed, ui.max_rect(), &tok));
+            });
+            let empty = tr("area_scheme.empty", &[]);
+            seen = o.shapes.iter().any(|s| matches!(&s.shape, egui::Shape::Text(t) if t.galley.text() == empty));
+        }
+        assert!(seen);
     }
 
     #[test]

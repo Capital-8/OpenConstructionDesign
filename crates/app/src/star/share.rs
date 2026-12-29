@@ -279,7 +279,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             egui::ScrollArea::vertical().max_height((screen.height() - 170.0).max(160.0)).show(ui, |ui| {
                 if wide {
                     ui.horizontal_top(|ui| {
-                        let left = ui.available_width() - OPTIONS_W - 16.0;
+                        let left = ui.available_width() - OPTIONS_W - 16.0 - ui.spacing().item_spacing.x;
                         kit::column(ui, |ui| preview(ui, c, &w, egui::vec2(left, 420.0), &mut act));
                         ui.add_space(space::LG);
                         kit::column(ui, |ui| {

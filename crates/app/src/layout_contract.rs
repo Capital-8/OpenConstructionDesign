@@ -7969,7 +7969,7 @@ fn tag_types_on(lang: Lang, screen: (f32, f32)) {
     use crate::modify_tools::tag_types_ui as win;
     let mut app = app_neutral(lang);
     win::open_asking(&mut app.ed).unwrap();
-    let p = probe_on(dialog_id("tag_types"), screen, |ctx| win::show(ctx, &mut app.ed));
+    let p = crate::with_test_locale(lang, || probe_on(dialog_id("tag_types"), screen, |ctx| win::show(ctx, &mut app.ed)));
     win::close();
     let tag = format!("tag_types {lang:?}");
     assert_contract(&tag, &p, false);
@@ -7985,6 +7985,18 @@ fn tag_types(lang: Lang) {
 }
 
 en_ru!(tag_types, tag_types_en, tag_types_ru);
+
+/// The built-in tag text has nothing to edit: the window itself says what to do instead.
+#[test]
+fn tag_types_on_the_built_in_text_say_what_to_do() {
+    use crate::modify_tools::tag_types_ui as win;
+    let mut app = app_neutral(Lang::En);
+    win::open(&app.ed, &[]);
+    let p = crate::with_test_locale(Lang::En, || probe("tag_types", |ctx| win::show(ctx, &mut app.ed)));
+    win::close();
+    let hint = Catalog::new(Lang::En).t("tagt.builtin_hint");
+    assert!(p.text.iter().any(|t| *t == hint), "{:?}", p.text);
+}
 
 /// "Share picture" before there is a picture: the buttons that need one are off.
 fn share_picture_on(lang: Lang, screen: (f32, f32)) {
@@ -8014,7 +8026,7 @@ fn dwg_layers_ask(lang: Lang) {
     assert!(w.close(), "an edited table does not close unasked");
     crate::sheet_view::with(|s| s.layers = Some(w));
     let id = egui::Id::new(("ddc.modal", "dwg_layers.ask"));
-    let p = probe_id(id, |ctx| crate::sheet_view::windows(ctx, &mut app));
+    let p = crate::with_test_locale(lang, || probe_id(id, |ctx| crate::sheet_view::windows(ctx, &mut app)));
     crate::sheet_view::with(|s| s.layers = None);
     let tag = format!("dwg_layers_ask {lang:?}");
     let cat = Catalog::new(lang);
@@ -8031,9 +8043,9 @@ fn new_windows_fit_a_laptop_in_german() {
     const LAPTOP: (f32, f32) = (1366.0, 768.0);
     tag_types_on(Lang::De, LAPTOP);
     share_picture_on(Lang::De, LAPTOP);
-    dwg_layers(Lang::De);
+    crate::with_test_locale(Lang::De, || dwg_layers(Lang::De));
     dwg_layers_ask(Lang::De);
-    sheet_numbers(Lang::De);
+    crate::with_test_locale(Lang::De, || sheet_numbers(Lang::De));
 }
 
 /// Stamp template editor opened from the drawing set dialog: name, size, the cell list, the

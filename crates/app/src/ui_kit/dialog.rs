@@ -1289,6 +1289,12 @@ pub fn error_note(ui: &mut egui::Ui, text: &str) {
     ui.add(egui::Label::new(RichText::new(s).color(c)).wrap());
 }
 
+/// A quiet line in a window or card body, wrapped; `hint` is the footer of the properties panel.
+pub fn quiet_note(ui: &mut egui::Ui, text: impl Into<String>) {
+    let c = super::weak(ui);
+    ui.add(egui::Label::new(RichText::new(text.into()).color(c)).wrap());
+}
+
 pub fn warn_note(ui: &mut egui::Ui, text: impl Into<String>) {
     let c = ui.visuals().warn_fg_color;
     ui.add(egui::Label::new(RichText::new(text.into()).color(c)).wrap());
