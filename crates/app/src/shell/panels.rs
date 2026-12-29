@@ -85,6 +85,11 @@ impl EditorApp {
             }
             widgets::vdivider(ui, th, 24.0);
         }
+        // a phone bar has no room for Undo and Redo beside even a short project name: they give way
+        let button_w = self.sh.theme.d().control + 4.0 + ui.spacing().item_spacing.x;
+        let room = names_end - ui.cursor().left() - ddc_ui::theme::space::XXXL * 2.0;
+        let quick = room >= button_w * 2.0 + ddc_ui::theme::space::XXXL;
+        let room = if quick { room - button_w * 2.0 } else { room };
         // project name + save state + chevron: one control that opens the File menu
         let file_resp = {
             let th = &self.sh.theme;
@@ -105,11 +110,7 @@ impl EditorApp {
                     name: &name,
                     dirty,
                     open,
-                    max_w: {
-                        // the control's own paddings, save dot, chevron and the divider after it
-                        let room = names_end - ui.cursor().left() - ddc_ui::theme::space::XXXL * 1.5;
-                        file_title_max(full.width()).min(room.max(0.0))
-                    },
+                    max_w: file_title_max(full.width()).min(room.max(0.0)),
                     desc: &desc,
                     keys: "Alt+F",
                 };
@@ -170,7 +171,11 @@ impl EditorApp {
             }
         });
         widgets::vdivider(ui, &self.sh.theme, 24.0);
-        self.quick_access(ui, bar, fire);
+        if quick {
+            self.quick_access(ui, bar, fire);
+        } else {
+            self.chrome.qat = None;
+        }
         // search in the middle, work-mode group at the right; the group never covers the search
         let left_end = ui.cursor().left();
         let fit = self.title_fit(ui, &mode, bar, left_end);
