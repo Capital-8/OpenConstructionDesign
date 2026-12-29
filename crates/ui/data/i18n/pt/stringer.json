@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Pernas de escada sem espaço",
+ "warn.stringer_narrow": "O intervalo entre os lanços é de {gap}, por isso as pernas interiores têm {got} de largura em vez de {set}. Para a largura completa, o intervalo deve ser de pelo menos {need}.",
+ "warn.stringer_out": "O intervalo entre os lanços é de {gap}: não há espaço para as pernas interiores e elas são omitidas. O intervalo deve ser de pelo menos {need}."
+}

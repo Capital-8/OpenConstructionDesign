@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Trapbomen zonder ruimte",
+ "warn.stringer_narrow": "De ruimte tussen de trapdelen is {gap}, daarom zijn de binnenste trapbomen {got} breed in plaats van {set}. Maak de ruimte minstens {need} voor de volle breedte.",
+ "warn.stringer_out": "De ruimte tussen de trapdelen is {gap}: er is geen plaats voor de binnenste trapbomen, ze vervallen. Maak de ruimte minstens {need}."
+}

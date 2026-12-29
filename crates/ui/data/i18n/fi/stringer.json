@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Reisilankuille ei ole tilaa",
+ "warn.stringer_narrow": "Syöksyjen väli on {gap}, joten sisemmät reisilankut ovat {got} leveät, kun asetus on {set}. Täyteen leveyteen välin on oltava vähintään {need}.",
+ "warn.stringer_out": "Syöksyjen väli on {gap}: sisemmille reisilankuille ei ole tilaa, joten ne jätetään pois. Välin on oltava vähintään {need}."
+}

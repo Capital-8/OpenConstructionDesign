@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Vanguri fără loc",
+ "warn.stringer_narrow": "Distanța dintre rampe este {gap}, de aceea vangurile interioare au lățimea {got} în loc de {set}. Pentru lățimea întreagă, distanța trebuie să fie de cel puțin {need}.",
+ "warn.stringer_out": "Distanța dintre rampe este {gap}: nu este loc pentru vangurile interioare și acestea sunt omise. Distanța trebuie să fie de cel puțin {need}."
+}

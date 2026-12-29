@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Stair stringers without room",
+ "warn.stringer_narrow": "The gap between the flights is {gap}, so the inner stringers are {got} wide instead of {set}. For the full width make the gap at least {need}.",
+ "warn.stringer_out": "The gap between the flights is {gap}: there is no room for the inner stringers and they are left out. Make the gap at least {need}."
+}

@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Obrazi stubišta bez mjesta",
+ "warn.stringer_narrow": "Razmak između krakova je {gap}, pa su unutarnji obrazi široki {got} umjesto {set}. Za punu širinu razmak mora biti najmanje {need}.",
+ "warn.stringer_out": "Razmak između krakova je {gap}: za unutarnje obraze nema mjesta i izostavljeni su. Razmak mora biti najmanje {need}."
+}

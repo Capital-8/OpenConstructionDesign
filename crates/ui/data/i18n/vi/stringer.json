@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Không đủ chỗ cho cốn thang",
+ "warn.stringer_narrow": "Khe hở giữa các vế thang là {gap}, nên cốn thang phía trong rộng {got} thay vì {set}. Để đủ bề rộng, khe hở phải ít nhất {need}.",
+ "warn.stringer_out": "Khe hở giữa các vế thang là {gap}: không có chỗ cho cốn thang phía trong nên chúng bị bỏ qua. Khe hở phải ít nhất {need}."
+}

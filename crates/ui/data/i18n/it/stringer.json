@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Cosciali senza spazio",
+ "warn.stringer_narrow": "La distanza tra le rampe è {gap}, quindi i cosciali interni sono larghi {got} invece di {set}. Per la larghezza piena la distanza deve essere almeno {need}.",
+ "warn.stringer_out": "La distanza tra le rampe è {gap}: non c'è spazio per i cosciali interni, che vengono omessi. La distanza deve essere almeno {need}."
+}

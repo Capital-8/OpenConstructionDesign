@@ -1477,5 +1477,8 @@
 "library_ai.editor": "b50e6d56",
 "library_ai.ex.plumbing3": "5105d89f",
 "library_ai.job": "10e54755",
-"library_ai.ex.structural3": "4881acfe"
+"library_ai.ex.structural3": "4881acfe",
+"warn.kind.stringer": "10a95dc8",
+"warn.stringer_narrow": "a7e48536",
+"warn.stringer_out": "f57b1d24"
 }
