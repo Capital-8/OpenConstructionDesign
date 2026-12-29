@@ -136,7 +136,7 @@
  "sch.fmt.delete": "اصول حذف کریں",
  "sch.fmt.add": "اصول شامل کریں",
  "sch.fmt.unread": "اصول نہیں: {t}",
- "sch.fmt.between": "کے درمیان",
+ "sch.fmt.between": "اس حد میں",
  "sch.fmt.other": "دوسری شرط",
  "sch.fmt.count": "رنگین قطاریں: {n}",
  "sch.fmt.red": "سرخ",

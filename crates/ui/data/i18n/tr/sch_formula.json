@@ -177,7 +177,7 @@
  "sch.fmt.delete": "Kuralı sil",
  "sch.fmt.add": "Kural ekle",
  "sch.fmt.unread": "Kural değil: {t}",
- "sch.fmt.between": "arasında",
+ "sch.fmt.between": "şu aralıkta",
  "sch.fmt.other": "başka koşul",
  "sch.fmt.count": "Renklendirilen satırlar: {n}",
  "sch.fmt.red": "Kırmızı",
