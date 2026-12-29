@@ -99,7 +99,7 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, o: OtherComputer) {
 
 pub(super) fn run(a: &mut EditorApp, act: Act, mut o: OtherComputer) {
     match act {
-        Act::Close => {}
+        Act::Close => a.project_ui.then = None,
         Act::ReadOnly => start_open(a, o.path, true),
         Act::OwnCopy => shared::ask_copy(a, o.path),
         Act::Ask => {
@@ -113,6 +113,7 @@ pub(super) fn run(a: &mut EditorApp, act: Act, mut o: OtherComputer) {
                 let title = a.sh.cat.t("project.locked.title");
                 let body = a.sh.cat.tf("project.take_over.failed", &[("name", name.as_str())]);
                 a.project_ui.notice = Some(Notice::Plain { title, body });
+                a.project_ui.then = None;
                 return;
             }
             match o.again {

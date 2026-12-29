@@ -595,14 +595,17 @@ impl ProjectLock {
     }
 
     /// Writes the person's name beside the computer's, or takes it out when `name` is empty. A
-    /// new lock never holds one. False when the file could not be written.
+    /// new lock never holds one. False when the file could not be written or is not ours now.
     pub fn name_person(&mut self, name: &str) -> bool {
         let name = clean_host(name);
         let (Some(token), Some(host)) = (self.token.as_ref(), host_name()) else {
             return true;
         };
-        if name == self.person || !self.is_ours() {
+        if name == self.person {
             return true;
+        }
+        if !self.is_ours() {
+            return false;
         }
         // whole or not at all: others read it at any time
         let (to, tmp) = (side(&self.path, ".host"), side(&self.path, ".host.tmp"));

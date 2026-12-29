@@ -147,7 +147,6 @@ pub(super) fn h_bring(a: &mut EditorApp) {
         status(a, "ai.copy.same");
         return;
     }
-    remember(&copy, &shared);
     // unsaved edits are asked about first: only what is in the file can be brought over
     guard(a, Pending::Bring { copy, shared });
 }
@@ -181,6 +180,7 @@ pub(super) fn opened(a: &mut EditorApp, path: &Path, read_only: bool) -> bool {
             true
         }
         Some(Then::Bring { shared, copy }) if shared == path && !read_only => {
+            a.project_ui.brought = Some((copy.clone(), shared));
             crate::collab::merge_with(a, copy);
             false
         }
@@ -192,8 +192,8 @@ pub(super) fn opened(a: &mut EditorApp, path: &Path, read_only: bool) -> bool {
 pub(super) struct Changed {
     target: PathBuf,
     stamp: String,
-    /// The save was the last step of closing the window.
-    closing: bool,
+    /// What waited for the save.
+    after: Option<Pending>,
     sketches: bool,
 }
 
@@ -219,7 +219,11 @@ pub(super) fn asks(a: &mut EditorApp, target: &Path) -> bool {
     a.project_ui.notice = Some(Notice::Changed(Changed {
         target: target.to_path_buf(),
         stamp,
-        closing: matches!(a.project_ui.after_save, Some(Pending::Close)),
+        // the others hold a value that goes back when the save does not start
+        after: a.project_ui.after_save.clone().filter(|p| {
+            use Pending::{Bring, Close, New, Open, Sample};
+            matches!(p, New | Open(_) | Close | Sample | Bring { .. })
+        }),
         sketches: a.project_ui.sketches_after_save,
     }));
     true
@@ -264,9 +268,7 @@ fn run(a: &mut EditorApp, n: Changed, answer: Answer) {
         Answer::Beside => {
             a.project_ui.beside = Some(n.stamp);
             a.project_ui.sketches_after_save = n.sketches;
-            if n.closing {
-                a.project_ui.after_save = Some(Pending::Close);
-            }
+            a.project_ui.after_save = n.after;
             if !start_save(a, Some(n.target)) {
                 a.project_ui.after_save = None;
                 a.project_ui.sketches_after_save = false;
@@ -290,12 +292,25 @@ fn run(a: &mut EditorApp, n: Changed, answer: Answer) {
 /// The merge of `source` was applied, or there was nothing in it to apply: the next save need not
 /// ask about that version again.
 pub(crate) fn merged(a: &mut EditorApp, source: &Path) {
+    // only a file the copy really belongs to is taken without asking the next time
+    if let Some((copy, shared)) = a.project_ui.brought.take_if(|(c, _)| c == source) {
+        remember(&copy, &shared);
+    }
     let Some(m) = a.project_ui.merging.take_if(|m| m.kept == source) else {
         return;
     };
     if a.ed.is_own_file(&m.target) {
         a.ed.project.set_seen(m.stamp);
     }
+}
+
+/// Test seam: the question is up and "beside" is pressed.
+#[cfg(test)]
+pub(super) fn answer_beside(a: &mut EditorApp) {
+    let Some(Notice::Changed(n)) = a.project_ui.notice.take() else {
+        panic!("the question about the other version");
+    };
+    run(a, n, Answer::Beside);
 }
 
 #[cfg(test)]
@@ -435,6 +450,45 @@ mod tests {
         assert!(has(&p, &["mine"]));
         let kept = a.project_ui.kept_version.clone().expect("told");
         assert_eq!(std::fs::read(kept).unwrap(), b"from another machine");
+        drop(a);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The action that waited for the save runs after the answer, not only a close.
+    #[test]
+    fn a_new_project_still_comes_after_the_question() {
+        let (mut a, d) = app("changednew");
+        let p = d.join("house.ddc");
+        assert!(start_save(&mut a, Some(p.clone())));
+        wait_for_job(&mut a);
+        add_level(&mut a, "mine", 9.0);
+        std::fs::write(&p, b"from another machine").unwrap();
+        a.project_ui.after_save = Some(Pending::New);
+        assert!(!start_save(&mut a, None));
+        super::super::forget_pending(&mut a);
+        answer_beside(&mut a);
+        wait_for_job(&mut a);
+        assert!(has(&p, &["mine"]));
+        assert_eq!(a.ed.project.path(), None, "the new project is open");
+        drop(a);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// Nothing is known about a file before its merge, and a refused open leaves no plan behind.
+    #[test]
+    fn a_file_is_remembered_after_its_merge_and_a_failed_open_ends_the_plan() {
+        let (mut a, d) = app("bringfail");
+        let (copy, shared) = (d.join("mine.ddc"), d.join("wrong.ddc"));
+        std::fs::write(&shared, b"no project").unwrap();
+        bring(&mut a, copy.clone(), shared.clone());
+        wait_for_job(&mut a);
+        assert!(!bringing(&a));
+        assert_eq!(shared_of(&copy), None);
+        a.project_ui.brought = Some((copy.clone(), shared.clone()));
+        merged(&mut a, Path::new("other.ddc"));
+        assert_eq!(shared_of(&copy), None);
+        merged(&mut a, &copy);
+        assert_eq!(shared_of(&copy), Some(shared));
         drop(a);
         let _ = std::fs::remove_dir_all(d);
     }

@@ -168,6 +168,8 @@ pub struct State {
     lock_name: lock_name::State,
     /// What happens once the shared file is open.
     then: Option<shared::Then>,
+    /// The own copy whose merge preview is up, and the shared file it goes into.
+    brought: Option<(PathBuf, PathBuf)>,
     /// Stamp of the outside version the next save may set aside without asking.
     beside: Option<String>,
     /// The outside version being merged.
@@ -585,6 +587,7 @@ fn workbook_pending(a: &EditorApp) -> usize {
 /// What was held for a prompted action goes back: that action will not run.
 fn forget_pending(a: &mut EditorApp) {
     a.project_ui.after_save = None;
+    a.project_ui.then = None;
     a.project_ui.after_drafts = None;
     a.project_ui.inplace_asks = false;
     a.project_ui.sketches_after_save = false;
@@ -837,6 +840,7 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         Ok(w) => w,
         Err(e) => {
             let detail = e.to_string();
+            a.project_ui.then = None;
             plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
             return;
         }
@@ -1187,6 +1191,10 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
 
 fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
     let path = j.path.as_path();
+    // a lock may still be taken over, and the plan goes on
+    if !matches!(e, ProjectError::Locked(_)) {
+        a.project_ui.then = None;
+    }
     match e {
         ProjectError::Locked(p) => {
             let other = other_computer::notice(a, &p, None);
@@ -1295,7 +1303,10 @@ fn poll_job(a: &mut EditorApp) {
                 );
                 open_failed(a, e, &j)
             }
-            Poll::Cancelled => status(a, "job.cancelled"),
+            Poll::Cancelled => {
+                a.project_ui.then = None;
+                status(a, "job.cancelled")
+            }
             Poll::Failed(e) => open_failed(a, ProjectError::Model(Error::Invalid(e)), &j),
         },
         Running::Repair(r) => {
@@ -1751,6 +1762,8 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         start_open(a, p, true);
     } else if keep && !resp.should_close() {
         a.project_ui.notice = Some(n);
+    } else if matches!(n, Notice::Locked(_)) {
+        a.project_ui.then = None;
     }
 }
 
