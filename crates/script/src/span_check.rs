@@ -544,7 +544,8 @@ const PER_SET: usize = 4;
 
 /// Sets of spans of a continuous beam (0-based) that are loaded while the others are not: every
 /// second span gives the largest sagging, two neighbours and every second one beyond them the
-/// largest hogging and reaction at the support between. The load on all spans is not among them.
+/// largest hogging and reaction at the support between, the other spans the least reaction there.
+/// The load on all spans is not among them.
 fn loaded_sets(n: usize) -> Vec<Vec<usize>> {
     if n < 2 {
         return vec![];
@@ -553,7 +554,8 @@ fn loaded_sets(n: usize) -> Vec<Vec<usize>> {
     for k in 0..n - 1 {
         let set: Vec<usize> = (0..n).filter(|i| if *i <= k { (k - i) % 2 == 0 } else { (i - k - 1) % 2 == 0 }).collect();
         if set.len() < n {
-            out.push(set);
+            let rest = (0..n).filter(|i| !set.contains(i)).collect();
+            out.extend([set, rest]);
         }
     }
     out
@@ -701,7 +703,7 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             let s = &lads[m.g][groups[m.g].idx];
             let u = utilisation(s, len, &res.end_forces[k], groups[m.g].tension, r);
             util[m.g] = util[m.g].max(u);
-            if u > most * (1.0 + 1e-9) {
+            if u > most * (1.0 + 1e-6) {
                 (most, by[0]) = (u, c);
             }
             let ef = &res.end_forces[k];
@@ -718,7 +720,7 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             for &c in &sags {
                 let x = sol.combos[c].disp[n][2].abs() * crit.limit / own;
                 // of two spans that mirror each other the first is told on every machine
-                if x > defl * (1.0 + 1e-9) {
+                if x > defl * (1.0 + 1e-6) {
                     (at, by[1]) = (Some(i), c);
                 }
                 if x > defl {
@@ -1054,12 +1056,20 @@ mod tests {
         assert!(rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6, "{} vs {}", d.defl, p * l.powi(3) / (3.0 * E * s.iy));
     }
 
-    /// `n` equal spans of `l` in 80 parts each under `q` as imposed load, given span by span.
-    /// An arm at the start keeps the beam from turning about its own axis.
     fn continuous(n: usize, l: f64, q: f64, split: bool) -> Lat {
+        beam_over(&vec![l; n], q, split)
+    }
+
+    /// Spans of the lengths `ls` in 80 parts each under `q` as imposed load, given span by span.
+    /// An arm at the start keeps the beam from turning about its own axis.
+    fn beam_over(ls: &[f64], q: f64, split: bool) -> Lat {
         const PARTS: usize = 80;
-        let h = l / PARTS as f64;
-        let at = |i: usize| V3::new(h * i as f64, 0.0, 0.0);
+        let n = ls.len();
+        let start = |k: usize| ls[..k].iter().sum::<f64>();
+        let at = |i: usize| {
+            let k = (i / PARTS).min(n - 1);
+            V3::new(start(k) + ls[k] * (i - k * PARTS) as f64 / PARTS as f64, 0.0, 0.0)
+        };
         let mut lat = Lat::default();
         for i in 0..n * PARTS {
             lat.member(at(i), at(i + 1), 0, false);
@@ -1071,6 +1081,7 @@ mod tests {
             lat.support(at(k * PARTS), [k == 0, true, true], false);
         }
         for i in 0..n * PARTS {
+            let h = ls[i / PARTS] / PARTS as f64;
             for p in [at(i), at(i + 1)] {
                 lat.load(1, p, [0.0, 0.0, -q * h / 2.0]);
                 if split {
@@ -1159,12 +1170,34 @@ mod tests {
         }
     }
 
+    /// The sets find the largest and the least reaction of every support among all choices of
+    /// loaded spans: the sum of what each span alone adds to it, or takes from it.
+    #[test]
+    fn no_choice_of_loaded_spans_is_worse_for_a_support() {
+        for ls in [vec![10.0; 2], vec![10.0; 3], vec![10.0; 5], vec![10.0, 10.0, 10.0, 20.0]] {
+            let lat = beam_over(&ls, 1000.0, true);
+            let gs = vec![Group::new("beam", Ladder::Beam, false)];
+            let sol = solve(&frame(&lat, &gs, &[ladder(Ladder::Beam)], &Rules::new()), &Options::default()).unwrap();
+            let sets = loaded_sets(ls.len());
+            for k in 0..=ls.len() {
+                let node = lat.find(V3::new(ls[..k].iter().sum(), 0.0, 0.0)).unwrap();
+                let up = |r: &[(usize, [f64; 6])]| r.iter().find(|x| x.0 == node).unwrap().1[2];
+                let alone: Vec<f64> = (0..ls.len()).map(|i| up(&sol.cases[3 + i].reactions)).collect();
+                let most: f64 = alone.iter().map(|x| x.max(0.0)).sum();
+                let least: f64 = alone.iter().map(|x| x.min(0.0)).sum();
+                let told: Vec<f64> = std::iter::once(0).chain((0..sets.len()).map(|i| COMBOS + i * PER_SET)).map(|c| up(&sol.combos[c].reactions)).collect();
+                let (hi, lo) = told.iter().fold((0.0f64, 0.0f64), |a, x| (a.0.max(*x), a.1.min(*x)));
+                assert!((hi - most).abs() < 1e-3 * most && (lo - least).abs() < 1e-3 * most, "{ls:?}, support {k}: {hi} {lo} against {most} {least}");
+            }
+        }
+    }
+
     /// One span has nothing to alternate: the same cases and combinations as ever.
     #[test]
     fn a_single_span_gets_no_further_load_case() {
         assert!(loaded_sets(0).is_empty() && loaded_sets(1).is_empty());
         assert_eq!(loaded_sets(2), [vec![0], vec![1]]);
-        assert_eq!(loaded_sets(4), [vec![0, 2], vec![1, 3], vec![0, 1, 3], vec![1, 2], vec![0, 2, 3]]);
+        assert_eq!(loaded_sets(4), [vec![0, 2], vec![1, 3], vec![0, 1, 3], vec![2], vec![1, 2], vec![0, 3], vec![0, 2, 3], vec![1]]);
         let gs = vec![Group::new("beam", Ladder::Beam, false)];
         let lads = vec![ladder(Ladder::Beam)];
         let fr = |split: bool| frame(&continuous(1, 10.0, 1000.0, split), &gs, &lads, &Rules::new());
