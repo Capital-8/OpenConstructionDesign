@@ -18,7 +18,7 @@ use super::refs::{probe, Index, Probe};
 use super::{
     doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_MASS, REASON_PROP,
 };
-use crate::ifc::import::{si_prefix, MASS_IN_KG};
+use crate::ifc::import::{si_prefix, MASS_IN_KG, PLAIN_SET};
 use crate::ifc::step::{real, text};
 use crate::ifc::schema_spec::IfcSchema;
 use crate::job::Progress;
@@ -222,6 +222,23 @@ fn unit_of(model: &Model, kind: &str, id: i64, key: &str) -> String {
         .unwrap_or_default()
 }
 
+/// The key as the file names it: one without a set name stands in [`PLAIN_SET`], as in a whole
+/// export. `None`: the row has that name as a key of its own, so the file cannot tell them apart.
+fn file_key(model: &Model, e: &PropEdit, named: &HashSet<(&str, i64, &str)>) -> Result<Option<String>, PatchError> {
+    if e.key.contains('.') {
+        return Ok(Some(e.key.clone()));
+    }
+    if e.key.is_empty() || e.key.starts_with("DDC_") {
+        return Ok(None);
+    }
+    let key = format!("{PLAIN_SET}.{}", e.key);
+    let q = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind=?1 AND ref=?2 AND key=?3)";
+    let mut st = model.sql().prepare_cached(q).map_err(failed)?;
+    let own: bool = st.query_row(rusqlite::params![e.kind, e.id, key], |r| r.get(0)).map_err(failed)?;
+    let taken = own || named.contains(&(e.kind.as_str(), e.id, key.as_str()));
+    Ok((!taken).then_some(key))
+}
+
 /// One change inside a set an owner already has: `None` removes the property.
 struct InSet {
     item: u32,
@@ -312,9 +329,16 @@ pub(super) fn apply(
 
     let mut groups: BTreeMap<(u32, u32), Vec<InSet>> = BTreeMap::new();
     let mut fresh: BTreeMap<(u32, String), Vec<NewProp>> = BTreeMap::new();
+    let named = edits.iter().filter(|e| e.key.starts_with(PLAIN_SET)).map(|e| (e.kind.as_str(), e.id, e.key.as_str())).collect();
     for (e, ids) in edits.iter().zip(&owners) {
         let Some(&first) = ids.first() else {
             o.deny(&e.kind, e.id, &format!("p:{}", e.key), REASON_PROP);
+            continue;
+        };
+        let Some(key) = file_key(model, e, &named)? else {
+            if !e.value.is_null() {
+                o.deny(&e.kind, e.id, &format!("p:{}", e.key), REASON_PROP);
+            }
             continue;
         };
         let unit = unit_of(model, &e.kind, e.id, &e.key);
@@ -326,7 +350,7 @@ pub(super) fn apply(
                 };
                 let Some(set) = sets.get(&ps) else { continue };
                 let Some(rest) = name_of(set, 2)
-                    .and_then(|n| e.key.strip_prefix(&format!("{n}.")).map(str::to_string))
+                    .and_then(|n| key.strip_prefix(&format!("{n}.")).map(str::to_string))
                 else {
                     continue;
                 };
@@ -351,12 +375,11 @@ pub(super) fn apply(
         if found || e.value.is_null() {
             continue;
         }
-        let split = e
-            .key
+        let split = key
             .split_once('.')
             .filter(|(a, b)| !a.is_empty() && !b.is_empty());
         match split {
-            Some((set, name)) if !DERIVED.iter().any(|d| e.key.starts_with(d)) => {
+            Some((set, name)) if !DERIVED.iter().any(|d| key.starts_with(d)) => {
                 fresh
                     .entry((first, set.to_string()))
                     .or_default()

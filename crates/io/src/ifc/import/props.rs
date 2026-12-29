@@ -212,6 +212,8 @@ pub const VALUE_TYPES: &str = "IFC.ValueTypes";
 pub const TYPE_GID: &str = "IFC.TypeGlobalId";
 /// `Set.Property` keys (`;`-separated) the element has only from its type object.
 pub const TYPE_SETS: &str = "IFC.TypeSets";
+/// Set an export writes the keys without a set name into (`mark`, `Note`).
+pub const PLAIN_SET: &str = "Properties";
 /// `IFC.TypeValue.<Set.Property>`: the type's value of a property the element overrides.
 pub const TYPE_VALUE: &str = "IFC.TypeValue.";
 

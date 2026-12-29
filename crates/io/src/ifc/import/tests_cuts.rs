@@ -399,7 +399,8 @@ fn a_join_taken_away_after_a_save_does_not_come_back() {
 fn a_cut_fits_its_tag_on_a_turned_site_far_from_the_origin() {
     let text = export_ifc_with_warnings(&house()).unwrap().0;
     let site = text.lines().find(|l| l.contains("=IFCSITE(")).unwrap();
-    let place = site.split(',').find(|a| a.starts_with('#')).unwrap();
+    // the first piece is the number of the line itself
+    let place = site.split(',').skip(1).find(|a| a.starts_with('#')).unwrap();
     let line = text.lines().find(|l| l.starts_with(&format!("{place}=IFCLOCALPLACEMENT("))).unwrap();
     let axis = "#900001=IFCCARTESIANPOINT((451234.567,5412345.678,112.5));\n#900002=IFCDIRECTION((0.,0.,1.));\n\
                 #900003=IFCDIRECTION((0.8660254037844387,0.5,0.));\n#900004=IFCAXIS2PLACEMENT3D(#900001,#900002,#900003);\n";
