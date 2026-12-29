@@ -510,10 +510,15 @@ pub fn free_id(db: &Connection) -> Result<i64, Error> {
 
 /// Notes that parameter `id` is deleted; returns the row as it was, for the inverse command.
 pub(crate) fn note_deleted(db: &Connection, id: i64) -> Result<Option<Value>, Error> {
+    note_top(db, TOP_KEY, id)
+}
+
+/// Raises the highest deleted number under `meta` key `key` to `id`; the value it had.
+pub(crate) fn note_top(db: &Connection, key: &str, id: i64) -> Result<Option<Value>, Error> {
     let was: Option<Value> =
-        db.query_row("SELECT value FROM meta WHERE key=?1", [TOP_KEY], |r| r.get(0)).optional()?;
+        db.query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0)).optional()?;
     let top = was.as_ref().and_then(|v| if let Value::Integer(n) = v { Some(*n) } else { None }).unwrap_or(0);
-    db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![TOP_KEY, top.max(id)])?;
+    db.execute("INSERT OR REPLACE INTO meta(key, value) VALUES (?1, ?2)", params![key, top.max(id)])?;
     Ok(was)
 }
 

@@ -626,7 +626,7 @@ fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
     let mut fed = first.iter().filter(|c| !c.spec.devices.is_empty() && !c.spec.trace.is_empty());
     let (hand, load) = (fed.next().unwrap().clone(), fed.next().unwrap().clone());
     let mut mine = hand.spec.clone();
-    (mine.name, mine.breaker) = ("Mine".into(), hand.spec.breaker + 4.0);
+    (mine.name, mine.breaker, mine.cable) = ("Mine".into(), hand.spec.breaker + 4.0, 10.0);
     ed.model.update_circuit(hand.id, &mine).unwrap();
     let mut loaded = load.spec.clone();
     loaded.devices[0].load = Some(123.0);
@@ -642,7 +642,7 @@ fn a_circuit_with_a_changed_cable_keeps_its_id_and_what_a_person_set() {
         }
         let of = |list: &[ddc_model::Circuit], id: i64| list.iter().find(|c| c.id == id).unwrap().spec.clone();
         let kept = of(&now, hand.id);
-        assert_eq!((kept.name.as_str(), kept.breaker), ("Mine", mine.breaker), "{height}");
+        assert_eq!((kept.name.as_str(), kept.breaker, kept.cable), ("Mine", mine.breaker, 10.0), "{height}");
         assert_ne!(kept.trace, of(&was, hand.id).trace, "{height}: the cable follows the storeys");
         assert!(notes.iter().any(|n| n.0 == hand.id && n.1.contains("by hand")), "{height}: {notes:?}");
         let d = &loaded.devices[0];
@@ -689,6 +689,65 @@ fn revised_circuits_are_paired_by_panel_and_devices() {
     assert_eq!(pair(&old, &[of(1, 4, "b", &[22, 23])]), [None, Some(0)]);
     // another panel or nothing in common is another circuit
     assert_eq!(pair(&old, &[of(2, 1, "a", &[10, 11]), of(1, 1, "z", &[30])]), [None, None]);
+}
+
+/// Circuits a person split or replaced by their own stay so, a deleted number is not given again.
+#[test]
+fn a_revision_keeps_the_circuits_a_person_rearranged() {
+    let mut ed = editor();
+    let level = ed.level;
+    let set = |ed: &mut Editor, height: f64| {
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        compiling(ed, |cx| compile_one(cx, &op).map(|_| ()).map_err(|e| e.0)).unwrap();
+    };
+    set(&mut ed, 3.0);
+    let first = ed.model.circuits(None).unwrap();
+    let mut many = first.iter().filter(|c| c.spec.devices.len() > 3);
+    let (split, gone) = (many.next().unwrap().clone(), many.next().unwrap().clone());
+    let top = first.iter().map(|c| c.id).max().unwrap();
+    // half of one circuit becomes a circuit of the person's own, another is replaced whole
+    let own = |ed: &mut Editor, of: &ddc_model::CircuitSpec, name: &str, devices: &[ddc_model::CircuitDevice]| {
+        let mut s = of.clone();
+        (s.name, s.number, s.devices, s.trace) = (name.into(), 0, devices.to_vec(), vec![]);
+        ed.model.add_circuit(&s).unwrap()
+    };
+    let half = own(&mut ed, &split.spec, "Half", &split.spec.devices[..2]);
+    ed.model.delete_circuit(gone.id).unwrap();
+    let whole = own(&mut ed, &gone.spec, "Whole", &gone.spec.devices);
+    assert!(half > top && whole > half, "{top} {half} {whole}");
+    let devices = |ed: &Editor, id: i64| -> BTreeSet<i64> {
+        let all = ed.model.circuits(None).unwrap();
+        all.iter().find(|c| c.id == id).map(|c| c.spec.devices.iter().map(|d| d.comp).collect()).unwrap_or_default()
+    };
+    let was = [split.id, half, whole].map(|id| devices(&ed, id));
+    ed.model.delete_circuit(whole).unwrap();
+    let again = own(&mut ed, &gone.spec, "Whole", &gone.spec.devices);
+    assert!(again > whole, "a deleted number was given again");
+    for height in [3.3, 3.0] {
+        set(&mut ed, height);
+        assert_eq!(devices(&ed, half), was[1], "{height}");
+        assert_eq!(devices(&ed, again), was[2], "{height}");
+        assert!(devices(&ed, split.id).is_superset(&was[0]), "{height}");
+        assert!(devices(&ed, split.id).is_disjoint(&was[1]), "{height}");
+        assert!(ed.model.circuits(None).unwrap().iter().all(|c| c.id != gone.id), "{height}");
+    }
+}
+
+/// Undo and redo of an applied revision give the same circuits back, ids and all.
+#[test]
+fn undo_and_redo_of_a_revision_keep_the_circuits() {
+    let (mut draft, mut real) = (editor(), editor());
+    let steps = item(&mut draft, 2, 3.0);
+    applied(&mut real, steps);
+    let before = real.model.circuits(None).unwrap();
+    let steps = item(&mut draft, 2, 3.3);
+    applied(&mut real, steps);
+    let after = real.model.circuits(None).unwrap();
+    real.model.undo().unwrap();
+    assert_eq!(real.model.circuits(None).unwrap(), before);
+    real.model.redo().unwrap();
+    assert_eq!(real.model.circuits(None).unwrap(), after);
 }
 
 fn load_circuits(ed: &Editor) -> BTreeSet<i64> {

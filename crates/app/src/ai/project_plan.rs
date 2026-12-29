@@ -242,6 +242,7 @@ pub struct Rec {
     pub intent: u64,
     pub row: u64,
     /// Of a run: hashes of its system and storey, and of the connectors its ends serve.
+    /// Of a circuit: the hash of the devices the project put on it.
     pub what: Option<(u64, Option<u64>)>,
 }
 
