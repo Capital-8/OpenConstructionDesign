@@ -1061,3 +1061,40 @@ fn an_unrelated_file_with_no_key_in_common_is_still_refused() {
     let r = prepare_merge(&mine.merge_lineage().unwrap(), &d.file("theirs.ddc"), &d.file("work"));
     assert!(matches!(r, Err(MergeError::NoCommonBase)), "{r:?}");
 }
+
+#[test]
+fn a_circuit_of_the_other_side_stays_with_its_own_panel_and_level() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let place = |m: &mut Model, level: i64, x: f64| {
+        let f = m.load_library_family("Chair").unwrap();
+        let t = m.comp_types(f).unwrap()[0].0;
+        m.add_component(&crate::CompSpec::at(level, t, x, 10.0)).unwrap()
+    };
+    let new = |m: &mut Model, x: f64| {
+        let level = m.add_level(&format!("At {x}"), x).unwrap();
+        (level, place(m, level, x), place(m, level, x + 0.5))
+    };
+    let a = new(&mut mine, 6.0);
+    let b = new(&mut theirs, 9.0);
+    assert_eq!(a, b, "both sides gave the same numbers");
+    // the links are what is merged here, any component does for a panel
+    let (level, panel, device) = b;
+    theirs
+        .db
+        .execute_batch(&format!(
+            "INSERT INTO elec_circuit(id,panel,number,name,kind,voltage,poles,breaker,cable,max_drop) \
+             VALUES (1,{panel},1,'C','lighting',230,1,10,1.5,3);
+             INSERT INTO elec_circuit_dev(circuit,comp,connector) VALUES (1,{device},'Power');
+             INSERT INTO elec_cable(circuit,level,points) VALUES (1,{level},'0 0 9');"
+        ))
+        .unwrap();
+    drop(theirs);
+    let p = prepare(&mine, &d);
+    let plan = mine.merge_preview(&p).unwrap();
+    mine.merge_apply(&p, &plan, &[]).unwrap();
+    let at = |sql: &str| mine.db.query_row(sql, [], |r| r.get::<_, f64>(0)).unwrap();
+    assert_eq!(at("SELECT c.x FROM elec_circuit e JOIN comp c ON c.id=e.panel"), 9.0);
+    assert_eq!(at("SELECT c.x FROM elec_circuit_dev e JOIN comp c ON c.id=e.comp"), 9.5);
+    assert_eq!(at("SELECT l.elevation FROM elec_cable e JOIN level l ON l.id=e.level"), 9.0);
+}
