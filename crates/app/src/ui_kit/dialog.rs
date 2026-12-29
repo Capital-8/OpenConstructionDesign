@@ -1212,23 +1212,62 @@ fn footer_rule(ui: &mut egui::Ui) {
     ui.separator();
 }
 
-/// Body that scrolls above a footer row that never scrolls away. `add(ui, true)` draws the
-/// footer (right-aligned, first widget on the far right); `add(ui, false)` draws the body.
-/// One closure serves both so they can share the caller's state. Use with `Dialog::stable()`.
+/// Body that scrolls above a footer row that never scrolls away. `add(ui, false)` draws the
+/// body, then `add(ui, true)` the footer (right-aligned, first widget on the far right), so Tab
+/// comes to the footer last. One closure serves both so they can share the caller's state. Use
+/// with `Dialog::stable()`.
 pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
     let mirrored = ui.layout().prefer_right_to_left();
     let side = if mirrored { egui::Align::Max } else { egui::Align::Min };
-    ui.with_layout(Layout::bottom_up(side), |ui| {
+    let room = ui.available_rect_before_wrap();
+    let key = ui.id().with("ddc.footer.pinned");
+    let foot = foot_height(ui, key);
+    let body = room.with_max_y((room.bottom() - foot).max(room.top()));
+    ui.scope_builder(egui::UiBuilder::new().max_rect(body).layout(Layout::top_down(side)), |ui| {
+        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
+        super::mark_scroll(ui, &out);
+    });
+    ui.scope_builder(egui::UiBuilder::new().max_rect(room).layout(Layout::bottom_up(side)), |ui| {
         ui.horizontal(|ui| {
             ui.with_layout(super::from_far_end(ui), |ui| add(ui, true));
         });
         ui.separator();
-        ui.with_layout(Layout::top_down(side), |ui| {
-            let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
-            let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
-            super::mark_scroll(ui, &out);
-        });
+        let now = room.bottom() - ui.available_rect_before_wrap().bottom();
+        keep_foot_height(ui, key, foot, now);
     });
+}
+
+/// As `pinned_footer` for a window as tall as its body: the footer follows the last row, and
+/// the body scrolls only once the window has reached the room.
+pub fn footer_in_sight(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
+    let mirrored = ui.layout().prefer_right_to_left();
+    let key = ui.id().with("ddc.footer.in_sight");
+    let foot = foot_height(ui, key);
+    let area = egui::ScrollArea::vertical()
+        .auto_shrink([false, true])
+        .min_scrolled_height(0.0)
+        .max_height((room_left(ui) - foot).max(0.0));
+    let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
+    super::mark_scroll(ui, &out);
+    // the gap after the body belongs to the footer, or the window is a spacing too tall
+    let top = ui.cursor().top() - ui.spacing().item_spacing.y;
+    dialog_footer(ui, |ui| add(ui, true));
+    let now = ui.min_rect().bottom() - top;
+    keep_foot_height(ui, key, foot, now);
+}
+
+/// Height the footer took last frame; before the first one a row of buttons and its rule.
+fn foot_height(ui: &egui::Ui, key: Id) -> f32 {
+    let guess = ddc_ui::theme::control::HIT_MIN + ddc_ui::theme::space::LG;
+    ui.data(|d| d.get_temp::<f32>(key)).unwrap_or(guess)
+}
+
+fn keep_foot_height(ui: &egui::Ui, key: Id, was: f32, now: f32) {
+    if (now - was).abs() > 0.5 || ui.data(|d| d.get_temp::<f32>(key)).is_none() {
+        ui.data_mut(|d| d.insert_temp(key, now));
+        ui.ctx().request_repaint();
+    }
 }
 
 /// The answer to `ask_unsaved`.
