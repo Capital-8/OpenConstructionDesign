@@ -53,7 +53,7 @@
   <span class="tag" id="t_tag"></span>
   <span id="note" role="note"></span>
   <a id="get" href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest" target="_blank" rel="noopener"></a>
-  <a id="back" href="../"></a>
+  <a id="back" href="../" target="_top"></a>
 </div>
 <canvas id="ddc" tabindex="0" role="application" aria-roledescription="BIM editor" aria-describedby="live"></canvas>
 <div id="live" class="sr" aria-live="polite" aria-atomic="true"></div>
@@ -264,15 +264,7 @@
     for (const e of ["pointerup", "pointercancel", "blur"]) addEventListener(e, () => { down = false; }, true);
     window.ddc.ready = performance.now();
     window.ddc.busy = () => document.hidden || down || performance.now() - key < 5000 || /^(INPUT|TEXTAREA)$/.test(document.activeElement?.tagName);
-    window.ddc.newsSlot = () => $("top");
     window.dispatchEvent?.(new CustomEvent("ddc:ready"));
-    // only our own site has the file; copies hosted elsewhere never ask for it
-    if (/^(www\.)?openconstructiondesign\.com$/.test(location.hostname)) {
-      const news = document.createElement("script");
-      news.src = "/js/news.js";
-      news.defer = true;
-      document.body.append(news);
-    }
   }
 
   // a language's texts and script font, each only when needed; a file that does not arrive leaves English
