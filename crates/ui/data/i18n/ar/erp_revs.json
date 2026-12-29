@@ -46,7 +46,7 @@
  "erp_revs.cost.no_route": "لا يوضح هذا الـ ERP ما تغيّره المراجعة في التقدير.",
  "erp_revs.cost.no_estimate": "لا يوجد للمشروع تقدير في ERP بعد.",
  "erp_revs.cost.total": "التقدير {now} ← {after} ({delta})",
- "erp_revs.cost.unpriced": "بنود بلا سعر في ERP: {n}.",
+ "erp_revs.cost.unpriced": "بنود بلا سعر في ERP‏: {n}.",
  "erp_revs.cost.hint": "الأسعار تأتي من ERP ولا تُحفظ في النموذج.",
  "erp_revs.cost.none": "هذه المراجعة لا تغيّر أي بند في التقدير.",
  "erp_revs.cost.col.position": "البند",

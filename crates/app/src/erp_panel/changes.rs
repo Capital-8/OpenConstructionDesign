@@ -115,6 +115,12 @@ mod arrow_tests {
             let total = c.t("erp_revs.cost.total");
             assert!(total.contains('←') && !total.contains('→'), "{total}");
         }
+        let ar = Catalog::new(Lang::Ar);
+        for key in ["erp_revs.cost.unpriced", "erp_pick.all", "erp_pick.some"] {
+            let t = ar.tf(key, &[("n", "5"), ("m", "7"), ("k", "2")]);
+            let shown = ddc_ui::rtl::display_for(&t, true).into_owned();
+            assert!(shown.contains("5 :ERP") && !shown.contains('\u{200F}'), "{key}: {shown:?}");
+        }
         let en = from_to(&Catalog::new(Lang::En), "Finish", "1", "2");
         assert_eq!(en, "Finish: 1 → 2");
     }
