@@ -16,5 +16,7 @@
  "requant.newer": "Prosjektet er beregnet av en nyere versjon. Mengdene vises slik de er.",
  "requant.continue": "Fortsett",
  "requant.recalc": "Beregn på nytt",
- "requant.moved": "Flyttede elementer: {n}"
+ "requant.moved": "Flyttede elementer: {n}",
+ "requant.old.curtain": "Gardinvegger viser allerede de nye tallene; “Beregn på nytt” viser hva som er endret.",
+ "requant.totals": "Summer før og etter"
 }

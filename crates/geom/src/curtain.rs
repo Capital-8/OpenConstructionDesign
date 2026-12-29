@@ -314,6 +314,16 @@ fn above(f: &[(f64, f64)], z: f64, a: f64, b: f64) -> Vec<(f64, f64)> {
 
 /// General layout: sections per line and segment, polyline top.
 pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layout {
+    layout_by(axis, z0, u, v, g, true)
+}
+
+/// The layout as versions before 2.1.5 had it, to name what became of their figures: a line next to
+/// an end keeps its mullion inside the edge one.
+pub fn layout_grid_before(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layout {
+    layout_by(axis, z0, u, v, g, false)
+}
+
+fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bool) -> Layout {
     let h = v.last().copied().unwrap_or(0.0);
     let sloped = g.top.len() >= 2 && g.top.iter().any(|t| (t.1 - h).abs() > 1e-6);
     let p = |s: f64, z: f64| {
@@ -344,7 +354,7 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
         (0..at.len())
             .map(|k| {
                 let half = widest(vertical, k) / 2.0;
-                k > 0 && k < last && (short(first_w, at[k] - half) || short(last_w, at[last] - at[k] - half))
+                edge_wins && k > 0 && k < last && (short(first_w, at[k] - half) || short(last_w, at[last] - at[k] - half))
             })
             .collect()
     };
@@ -362,6 +372,9 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
         if k == 0 || k == last {
             return w;
         }
+        if !edge_wins {
+            return w / 2.0;
+        }
         let edge = match far {
             false => sec(vertical, 0, seg).width() - at[k],
             true if vertical || !sloped => sec(vertical, last, seg).width() - (at[last] - at[k]),
@@ -373,7 +386,8 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
     // (what a distance from the line is along the chord, run along the chord per unit of normal).
     // A round mullion is the same from every side.
     let face_at = |k: usize, seg: usize, d: V3| -> (f64, f64) {
-        if axis.arc.is_none() || matches!(sec(true, k, seg), Section::Circle { .. }) {
+        // before 2.1.5 every piece of a curve ended square
+        if !edge_wins || axis.arc.is_none() || matches!(sec(true, k, seg), Section::Circle { .. }) {
             return (1.0, 0.0);
         }
         let l = axis.left_at(u[k]);
@@ -390,7 +404,7 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
         let last = u.len() - 1;
         let e = if far { last } else { 0 };
         let m = sec(true, e, seg);
-        if axis.arc.is_none() || k == 0 || k == last || matches!(m, Section::Circle { .. }) {
+        if !edge_wins || axis.arc.is_none() || k == 0 || k == last || matches!(m, Section::Circle { .. }) {
             return flat;
         }
         let l = axis.left_at(u[e]);
@@ -837,6 +851,20 @@ mod tests {
         // the horizontals end at the same faces
         let along: f64 = l.bars.iter().filter(|b| !b.vertical && b.line == 0).map(Bar::length).sum();
         assert!((along - long).abs() < 1e-9, "{along}");
+    }
+
+    #[test]
+    fn a_curve_as_it_was_before_ends_square() {
+        let ax = Axis::new(v2(0.0, 0.0), v2(6.0, 0.0), 0.5).unwrap();
+        let u = spacing_lines(ax.length(), ax.length() / 4.0 + 1e-12);
+        let m = Section::Rect { w: 0.08, d: 0.2 };
+        let g = Grid { su: vec![m; u.len()], sv: vec![m; 2], ..Default::default() };
+        let old = layout_grid_before(&ax, 0.0, &u, &[0.0, 3.0], &g);
+        assert!(old.cells.iter().all(|c| c.skew == [0.0; 2]));
+        for c in &old.cells {
+            let ends = if c.i == 0 || c.i == 3 { 0.12 } else { 0.08 };
+            assert!((c.width - (c.net[1] - c.net[0]).len() - ends).abs() < 1e-9, "{}", c.i);
+        }
     }
 
     /// On a curve the panels and transoms are chords; their ends lie on the faces of the mullions,

@@ -741,6 +741,7 @@ fn solve_node(
     if n >= 3 {
         let area = crate::profile::signed_area(&left);
         if area.abs() > tol.length * tol.length {
+            let left = without_spikes(left, tol);
             out.filler = Some((left, filler_owner(strips, &node_ends)));
         }
     }
@@ -966,6 +967,19 @@ fn without(rings: Vec<Vec<V2>>, convex: &[V2]) -> Vec<Vec<V2>> {
     out
 }
 
+/// The ring less the corners where it turns straight back: a meeting in line with its neighbours may
+/// lie beyond one of them, and a body on such a ring does not close.
+fn without_spikes(mut ring: Vec<V2>, tol: Tol) -> Vec<V2> {
+    let back = |r: &[V2], i: usize| {
+        let (d, e) = (r[i] - r[(i + r.len() - 1) % r.len()], r[(i + 1) % r.len()] - r[i]);
+        d.dot(e) <= 0.0 && d.cross(e).abs() <= tol.length * d.len().max(e.len())
+    };
+    while let Some(i) = (0..ring.len()).find(|&i| ring.len() > 3 && back(&ring, i)) {
+        ring.remove(i);
+    }
+    ring
+}
+
 /// Two edges of the ring cross.
 fn crossed(r: &[V2]) -> bool {
     let n = r.len();
@@ -1038,13 +1052,17 @@ fn corner_prefs(
     }
 }
 
-/// A corner nearly in line of a wall of one layer and a wall of several, one higher: all layers end
-/// at one mitre. Turned layer by layer, the higher wall may lose what only the lower one gets.
+/// A corner nearly in line of walls of unequal height, one or both of several layers, where the
+/// higher one cannot run over the lower one: all layers end at one mitre. Turned layer by layer, the
+/// higher wall may lose what only the lower one gets.
 fn one_line(strips: &[Strip], ends: [(usize, bool); 2], chosen: [Option<EndPrefs>; 2], node: V2, tol: Tol, mut out: NodeOut) -> NodeOut {
     let [s, t] = ends.map(|e| &strips[e.0]);
     let set = chosen.iter().flatten().any(|p| p.kind != JoinKind::Turn);
-    let mixed = (s.layers.len() > 1) != (t.layers.len() > 1);
-    if !out.corner || out.filler.is_some() || set || !mixed || !(covers(s, t, tol) || covers(t, s, tol)) {
+    let layered = s.layers.len() > 1 || t.layers.len() > 1;
+    if !out.corner || out.filler.is_some() || set || !layered || !(covers(s, t, tol) || covers(t, s, tol)) {
+        return out;
+    }
+    if run_over(strips, ends, node, tol).is_some() {
         return out;
     }
     let [e, f] = ends.map(|e| end_frame(strips, e.0, e.1));
@@ -1070,6 +1088,22 @@ pub(crate) fn over(x: &Strip, y: &Strip, tol: Tol) -> bool {
     x.layers.len() > 1 && y.layers.len() > 1 && covers(x, y, tol)
 }
 
+/// The end of the higher of two layered walls at the far face of the lower one, unless that is
+/// farther from the node than a mitre may reach: then both keep one mitre, see [`one_line`].
+fn run_over(strips: &[Strip], ends: [(usize, bool); 2], node: V2, tol: Tol) -> Option<((usize, bool), Cap)> {
+    let [s, t] = ends.map(|e| &strips[e.0]);
+    let (high, low) = match (over(s, t, tol), over(t, s, tol)) {
+        (true, _) => (ends[0], ends[1]),
+        (_, true) => (ends[1], ends[0]),
+        _ => return None,
+    };
+    let (h, l) = (end_frame(strips, high.0, high.1), end_frame(strips, low.0, low.1));
+    let cap = Cap { p: node + l.n * face_toward(&l, -h.t), d: l.t };
+    let limit = MITER_LIMIT * (h.smax - h.smin + l.smax - l.smin);
+    let caps = vec![Some(cap); strips[high.0].layers.len()];
+    caps_ok(strips, &h, node, &caps, limit, tol).then_some((high, cap))
+}
+
 /// A corner of layered walls of unequal height: the higher wall runs to the far face of the lower
 /// one, which keeps its mitre. Over the height both have, `crossing::corner_cuts` gives the
 /// higher wall its mitre back.
@@ -1077,17 +1111,7 @@ fn step(strips: &[Strip], ends: [(usize, bool); 2], chosen: [Option<EndPrefs>; 2
     if !out.corner || out.filler.is_some() || chosen.iter().any(Option::is_some) {
         return out;
     }
-    let [s, t] = ends.map(|e| &strips[e.0]);
-    let (high, low) = match (over(s, t, tol), over(t, s, tol)) {
-        (true, _) => (ends[0], ends[1]),
-        (_, true) => (ends[1], ends[0]),
-        _ => return out,
-    };
-    let (h, l) = (end_frame(strips, high.0, high.1), end_frame(strips, low.0, low.1));
-    let cap = Cap { p: node + l.n * face_toward(&l, -h.t), d: l.t };
-    if reach(&h, Some(cap), node, tol) > REACH_K * (h.smax - h.smin) + tol.length {
-        return out;
-    }
+    let Some((high, cap)) = run_over(strips, ends, node, tol) else { return out };
     for c in out.caps.iter_mut().filter(|c| (c.0, c.1) == high) {
         c.2.iter_mut().for_each(|x| *x = Some(cap));
     }
@@ -2492,6 +2516,25 @@ mod tests {
         rings
     }
 
+    /// The meeting of the two walls nearly in line lies on the line of its neighbours, beyond one of them.
+    #[test]
+    fn a_filler_does_not_run_out_and_back_on_one_line() {
+        let nodes = [
+            [(0.0, 0.05), (42.0, 0.17), (115.0, 0.05), (181.0, 0.2)],
+            [(0.0, 0.42), (46.0, 0.15), (98.0, 0.2), (170.0, 0.05)],
+        ];
+        for walls in nodes {
+            let j = join(&star(&walls), Tol::default()).unwrap();
+            let r = &j.fillers[0];
+            assert_eq!(r.len(), 3, "{r:?}");
+            assert!(crate::profile::signed_area(r) > 1e-3, "{r:?}");
+            for i in 0..3 {
+                let (d, e) = (r[(i + 1) % 3] - r[i], r[(i + 2) % 3] - r[(i + 1) % 3]);
+                assert!(d.cross(e) > 1e-3 * d.len() * e.len(), "{r:?}");
+            }
+        }
+    }
+
     /// Two thin walls between two thick ones: they met behind the line of a thick one, and the
     /// filler crossed itself or ran the other way round.
     #[test]
@@ -2533,6 +2576,48 @@ mod tests {
                     })
                     .sum();
                 assert!((volume - hand).abs() < 1e-6, "{deg} {swap}: {volume}, by hand {hand}");
+            }
+        }
+    }
+
+    /// Two walls of several layers, one higher: it runs to the far face of the lower one, however
+    /// thin it is, or, where that is too far off, both end at one mitre through the node.
+    #[test]
+    fn a_higher_wall_of_layers_has_no_hole_over_a_lower_one() {
+        for (deg, high, low, runs) in [
+            (166.0_f64, [0.01, 0.04], [0.01, 0.04], false),
+            (174.0, [0.2, 0.05], [0.05, 0.24], false),
+            (144.0, [0.02, 0.08], [0.1, 0.4], true),
+            (90.0, [0.01, 0.04], [0.1, 0.4], true),
+        ] {
+            let (t, u): (f64, f64) = (high.iter().sum(), low.iter().sum());
+            for case in 0..4 {
+                let mut s = star(&[(0.0, t), (deg, u)]);
+                (s[0].layers, s[1].layers) = (high.map(Layer::new).to_vec(), low.map(Layer::new).to_vec());
+                (s[0].height, s[1].height) = (3.9, 2.0);
+                if case & 1 != 0 {
+                    let w = &mut s[0];
+                    (w.a, w.b) = (w.b, w.a);
+                }
+                let mut i = 0;
+                if case & 2 != 0 {
+                    s.reverse();
+                    i = 1;
+                }
+                // as the model asks: `join` alone never runs a layered wall over another
+                let j = join_with(&s, &[[None; 2]; 2], Tol::default()).unwrap();
+                let area = |k: usize| -> f64 {
+                    let prints = layer_footprints(&s[k], &j.pieces[k], k, Tol::default()).unwrap();
+                    prints.iter().flatten().map(|p| p.area()).sum()
+                };
+                let past = if runs { u / 2.0 / deg.to_radians().sin() } else { 0.0 };
+                assert!((area(i) - t * (5.0 + past)).abs() < 1e-9, "{deg} {case}: {}", area(i));
+                if !runs {
+                    assert!((area(1 - i) - 5.0 * u).abs() < 1e-9, "{deg} {case}: {}", area(1 - i));
+                    let (sin, cos) = deg.to_radians().sin_cos();
+                    let from = (t * t + u * u + 2.0 * t * u * cos).sqrt() / 2.0 / sin;
+                    covered_once(&s, &joint_rings(&s).0, from + 1e-3);
+                }
             }
         }
     }

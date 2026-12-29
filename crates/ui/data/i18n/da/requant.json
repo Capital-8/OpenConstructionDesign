@@ -16,5 +16,7 @@
  "requant.newer": "Projektet er beregnet af en nyere version. Mængderne vises, som de er.",
  "requant.continue": "Fortsæt",
  "requant.recalc": "Genberegn",
- "requant.moved": "Flyttede elementer: {n}"
+ "requant.moved": "Flyttede elementer: {n}",
+ "requant.old.curtain": "Gardinvægge viser allerede de nye tal; „Genberegn“ viser, hvad der er ændret.",
+ "requant.totals": "Summer før og efter"
 }

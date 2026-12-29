@@ -47,6 +47,7 @@ impl Model {
             floor_follow: Default::default(),
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
+            curtains_old: Default::default(),
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         })

@@ -17,5 +17,7 @@
  "requant.newer": "Projekt je izračunala novija verzija. Količine se prikazuju kakve jesu.",
  "requant.continue": "Nastavi",
  "requant.recalc": "Ponovno izračunaj",
- "requant.moved": "Pomaknuti elementi: {n}"
+ "requant.moved": "Pomaknuti elementi: {n}",
+ "requant.old.curtain": "Zavjesni zidovi već prikazuju nove vrijednosti; „Ponovno izračunaj“ pokazuje što se promijenilo.",
+ "requant.totals": "Zbrojevi prije i poslije"
 }

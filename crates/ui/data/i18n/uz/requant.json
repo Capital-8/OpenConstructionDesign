@@ -16,5 +16,7 @@
  "requant.newer": "Loyiha yangiroq versiyada hisoblangan. Hajmlar boricha ko‘rsatiladi.",
  "requant.continue": "Davom etish",
  "requant.recalc": "Qayta hisoblash",
- "requant.moved": "Siljigan elementlar: {n}"
+ "requant.moved": "Siljigan elementlar: {n}",
+ "requant.old.curtain": "Pardali devorlar yangi qiymatlarni allaqachon ko‘rsatmoqda; “Qayta hisoblash” nima o‘zgarganini ko‘rsatadi.",
+ "requant.totals": "Oldingi va keyingi jami"
 }

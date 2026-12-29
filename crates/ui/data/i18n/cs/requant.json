@@ -17,5 +17,7 @@
  "requant.newer": "Projekt byl spočítán novější verzí. Výměry se zobrazují tak, jak jsou.",
  "requant.continue": "Pokračovat",
  "requant.recalc": "Přepočítat",
- "requant.moved": "Posunuté prvky: {n}"
+ "requant.moved": "Posunuté prvky: {n}",
+ "requant.old.curtain": "Fasádní stěny už ukazují nové hodnoty; „Přepočítat“ ukáže, co se změnilo.",
+ "requant.totals": "Součty před a po"
 }

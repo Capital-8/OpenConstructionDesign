@@ -175,36 +175,139 @@ fn a_2_1_4_project_keeps_what_was_set_in_a_field_without_room() {
     };
     let m = Model::open(old.to_str().unwrap()).unwrap();
     let first = check(&m);
-    // By hand: section times the length of its middle line from the face at y = 0.2. The middle line lies
-    // on the beam line; 15 cm under it, square to the slope of 1 in 4; 10 cm beside it. 2.1.4 had the same
-    // for the first and 0.2331035, 0.2261436 for the others: this release changes them.
-    let sin60 = 60f64.to_radians().sin();
-    let len = 17f64.sqrt();
-    let (up, along) = (1.0 / len, 4.0 / len);
-    near("level beam", first[0], 0.06 * (4.0 - 0.2 / sin60));
-    near("sloping beam", first[1], 0.06 * (len - (0.2 - 0.15 * up * sin60) / (along * sin60)));
-    near("beam set off", first[2], 0.06 * (4.0 - (0.2 - 0.1 * 0.5) / sin60));
+    // stored figures of an earlier version stay as they are until they are recomputed
+    for (v, was) in first.iter().zip([0.2261435935, 0.2331034807, 0.2261435935]) {
+        near("beam as 2.1.4 had it", *v, was);
+    }
     let saved = d.join("saved.ddc");
     m.snapshot_to(&saved).unwrap();
     drop(m);
     assert_eq!(missing_rows(&before, &saved), Vec::<String>::new());
     let mut m = Model::open(saved.to_str().unwrap()).unwrap();
     assert_eq!(check(&m), first);
+    m.recalculate().unwrap();
+    let now = check(&m);
+    // By hand: section times the length of its middle line from the face at y = 0.2. The middle line lies
+    // on the beam line; 15 cm under it, square to the slope of 1 in 4; 10 cm beside it.
+    let sin60 = 60f64.to_radians().sin();
+    let len = 17f64.sqrt();
+    let (up, along) = (1.0 / len, 4.0 / len);
+    near("level beam", now[0], 0.06 * (4.0 - 0.2 / sin60));
+    near("sloping beam", now[1], 0.06 * (len - (0.2 - 0.15 * up * sin60) / (along * sin60)));
+    near("beam set off", now[2], 0.06 * (4.0 - (0.2 - 0.1 * 0.5) / sin60));
     // what the warning promises: a wider field brings all of it back
-    for (id, hand_segments) in [(m.curtain_walls().unwrap()[0], 3), (m.curtain_walls().unwrap()[1], 1)] {
+    // the mullion set by hand is a whole line of 3 m in the first wall, in the second only its lowest row
+    let walls = m.curtain_walls().unwrap();
+    for (id, typed) in [(walls[0], true), (walls[1], false)] {
         let mut s = m.curtain_wall(id).unwrap();
         s.b.0 = 6.5;
         m.set_curtain_wall(id, &s).unwrap();
         let q = m.curtain_quantities(id).unwrap();
         assert_eq!((q.doors, q.panels), (2, 15));
         let l = m.curtain_layout(id).unwrap();
-        let bars = l.layout.bars.iter().filter(|b| b.vertical && b.line == 4 && b.section == hand);
-        assert_eq!(bars.count(), hand_segments);
+        let set: Vec<f64> =
+            l.layout.bars.iter().filter(|b| b.vertical && b.line == 4 && b.section == hand).map(|b| b.length()).collect();
+        assert_eq!(set.len(), 1);
+        assert_eq!((set[0] - 3.0).abs() < 1e-9, typed, "{set:?}");
         let plates = l.panels.iter().filter(|p| p.kind == PanelKind::Solid && p.name == "Plate").count();
-        assert_eq!(plates, usize::from(hand_segments == 3));
+        assert_eq!(plates, usize::from(typed));
     }
     assert!(m.cut_warnings().unwrap().iter().all(|w| PanelWithoutRoom::parse(&w.message).is_none()));
     m.assert_integrity();
+}
+
+/// Opening the 2.1.4 project offers the recompute, which names every small change and the sums.
+#[test]
+fn a_2_1_4_project_is_offered_the_recompute_and_told_its_changes() {
+    use crate::QtyMeasure::{Area, Count, Doors, Length, Volume};
+    let d = dir("offered214");
+    let file = golden(&d, "2.1.4_edges");
+    // by itself from the next version on; 2.1.4 takes its own mark for right
+    let m = Model::open(file.to_str().unwrap()).unwrap();
+    assert_eq!(m.old_figures(), env!("CARGO_PKG_VERSION") != "2.1.4");
+    drop(m);
+    let file = golden(&d, "2.1.4_edges");
+    raw(&file).execute_batch("PRAGMA user_version=0").unwrap();
+    // curtain walls alone: no table holds their figures
+    let alone = d.join("alone.ddc");
+    std::fs::copy(&file, &alone).unwrap();
+    raw(&alone).execute_batch("DELETE FROM member_qty; DELETE FROM beam; DELETE FROM col").unwrap();
+    let not_current = |m: &Model| !m.worker_copy().unwrap().derived_current(&mut || true, &mut |_| {}).unwrap();
+    let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+
+    let mut m = Model::open(file.to_str().unwrap()).unwrap();
+    assert!(m.old_figures() && m.curtains_refigured() && not_current(&m));
+    m.recalculate().unwrap();
+    assert!(!m.old_figures() && !m.curtains_refigured());
+    let said = m.take_refigured().unwrap();
+    // the level beam stays, the sloping one and the one set off grow by 1 and 1.5 %
+    let volumes: Vec<(f64, f64)> =
+        said.changes.iter().filter(|c| c.kind == "beam" && c.measure == Volume).map(|c| (c.old, c.new)).collect();
+    assert_eq!(volumes.len(), 2, "{volumes:?}");
+    assert!(volumes.iter().any(|v| near(v.0, 0.2331034807) && near(v.1, 0.2353534807)), "{volumes:?}");
+    assert!(volumes.iter().any(|v| near(v.0, 0.2261435935) && near(v.1, 0.2296076952)), "{volumes:?}");
+    let walls = m.curtain_walls().unwrap();
+    for (id, area, length) in [(walls[0], [16.156, 16.128], [41.08, 38.04]), (walls[1], [16.237625, 16.19975], [39.645, 36.605])] {
+        for (q, [old, new]) in [(Area, area), (Length, length), (Count, [15.0, 12.0]), (Doors, [2.0, 1.0])] {
+            let c = said.changes.iter().find(|c| c.kind == "curtain_wall" && c.id == id && c.measure == q);
+            let c = c.unwrap_or_else(|| panic!("{id} {q:?}: {said:?}"));
+            assert!(near(c.old, old) && near(c.new, new), "{c:?}");
+        }
+    }
+    let total = |kind: &str, q| said.totals.iter().find(|t| t.kind == kind && t.measure == q).map(|t| (t.old, t.new));
+    let beams = total("beam", Volume).unwrap();
+    assert!(near(beams.0, 0.6853906678) && near(beams.1, 0.6911047695), "{beams:?}");
+    assert_eq!(total("curtain_wall", Doors), Some((4.0, 2.0)));
+    let mullions = total("curtain_wall", Length).unwrap();
+    assert!(near(mullions.0, 80.725) && near(mullions.1, 74.645), "{mullions:?}");
+    m.undo().unwrap();
+    assert!(m.old_figures() && m.curtains_refigured());
+
+    let mut m = Model::open(alone.to_str().unwrap()).unwrap();
+    assert!(m.old_figures() && m.curtains_refigured() && not_current(&m));
+    m.recalculate().unwrap();
+    let said = m.take_refigured().unwrap();
+    assert!(!said.changes.is_empty() && said.changes.iter().all(|c| c.kind == "curtain_wall"), "{said:?}");
+}
+
+#[test]
+fn curtain_walls_stay_named_until_the_recompute_also_over_a_save() {
+    let d = dir("curtains_saved");
+    let file = golden(&d, "2.1.4_edges");
+    // another version than this build, whichever that is; only curtain walls have old figures
+    raw(&file)
+        .execute_batch(
+            "PRAGMA user_version=0; UPDATE meta SET value='ddc 2.1.3' WHERE key='writer_stamp';
+             DELETE FROM member_qty; DELETE FROM beam; DELETE FROM col",
+        )
+        .unwrap();
+    let open = |p: &std::path::Path| Model::open_working(p.to_str().unwrap()).unwrap();
+    let save = |m: &Model, p: &std::path::Path| m.save_project_to(p, &mut |_, _| Ok(())).unwrap();
+    let named = |m: &Model| m.old_figures() && m.curtains_refigured();
+    let origin = |p: &std::path::Path| -> i64 {
+        let sql = "SELECT count(*) FROM meta WHERE key='pref:figures_from' AND value='ddc 2.1.3'";
+        raw(p).query_row(sql, [], |r| r.get(0)).unwrap()
+    };
+    let (once, twice, done) = (d.join("once.ddc"), d.join("twice.ddc"), d.join("done.ddc"));
+    let m = open(&file);
+    assert!(named(&m), "the working copy is stamped by this version at once");
+    save(&m, &once);
+    drop(m);
+    assert_eq!(origin(&once), 1);
+    let m = open(&once);
+    assert!(named(&m));
+    save(&m, &twice);
+    drop(m);
+    let mut m = open(&twice);
+    assert!(named(&m));
+    m.recalculate().unwrap();
+    let said = m.take_refigured().unwrap();
+    assert!(said.totals.iter().any(|t| t.kind == "curtain_wall" && t.old > t.new), "{said:?}");
+    save(&m, &done);
+    drop(m);
+    assert_eq!(origin(&done), 0);
+    let m = open(&done);
+    assert!(!m.old_figures() && !m.curtains_refigured());
 }
 
 #[test]

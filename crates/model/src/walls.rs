@@ -1954,8 +1954,15 @@ fn openings_past_a_joint(
                 })
                 .collect();
             let inside = |ring: &ddc_geom::arc::BulgeRing, r: &[ddc_geom::V2; 4]| area(&clip_convex(&ring.tessellate(CHORD_SAG), r)).abs();
-            let own: f64 = rects.iter().map(|r| rings[i].iter().flatten().map(|g| inside(g, r)).sum::<f64>()).sum();
-            let missing = o.width * (b[s.layers.len()] - b[0]) - own;
+            let outside: Vec<f64> = rects
+                .iter()
+                .enumerate()
+                .map(|(k, r)| {
+                    let own: f64 = rings[i].get(k).into_iter().flatten().map(|g| inside(g, r)).sum();
+                    (o.width * (b[k + 1] - b[k]) - own).max(0.0)
+                })
+                .collect();
+            let missing: f64 = outside.iter().sum();
             let over = |j: usize| crossed.runs_over(walls[i].0, walls[j].0);
             if missing <= NONE && !crossed.runs_over_any(walls[i].0) {
                 continue;
@@ -1989,10 +1996,13 @@ fn openings_past_a_joint(
             }
             // a door that stands in a joint piece too is spared to its own wall there already
             let spared = crossed.spares(i, &o);
-            for (k, j, l, a, high) in found {
-                if let Some(q) = qtys[i].get_mut(k).filter(|q| !spared && !over(j) && q.plan_area > 0.0) {
+            // its full box was taken off: back comes all outside its footprint, in a neighbour or in none
+            if !spared {
+                for (q, a) in qtys[i].iter_mut().zip(&outside).filter(|(q, _)| q.plan_area > 0.0) {
                     q.volume += a * o.height;
                 }
+            }
+            for (k, j, l, a, high) in found {
                 if let Some(q) = qtys[j].get_mut(l).filter(|q| q.plan_area > 0.0) {
                     q.volume -= a * high;
                 }

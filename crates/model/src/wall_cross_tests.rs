@@ -709,6 +709,64 @@ fn a_higher_layered_wall_runs_over_the_lower_one_at_a_corner() {
     }
 }
 
+/// Layers of 1 and 4 cm, 3.9 m over 2 m high, at 166 degrees: the far face of the lower wall is out
+/// of reach, so both end at one mitre and each is its axis by its thickness, over the lower one too.
+#[test]
+fn a_higher_layered_wall_nearly_in_line_with_a_lower_one_is_whole() {
+    let lay = |t: f64| LayerSpec { material: format!("M{t}"), thickness: t };
+    let mut f = fx();
+    let kind = f.m.add_wall_type("Layers", &[lay(0.01), lay(0.04)]).unwrap();
+    let (sin, cos) = 166f64.to_radians().sin_cos();
+    let ids = [((0.0, 0.0), (2.5, 0.0), 0.0, 3.9), ((0.0, 0.0), (2.5 * cos, 2.5 * sin), 0.0, 2.0)].map(|w| f.typed(w, kind));
+    let each = ids.map(|w| f.volume(w));
+    assert!((each[0] - 2.5 * 0.05 * 3.9).abs() < 1e-6 && (each[1] - 2.5 * 0.05 * 2.0).abs() < 1e-6, "{each:?}");
+    f.adds_up(&ids, 2.5 * 0.05 * 5.9);
+}
+
+/// A window near a corner of unequal walls or across it, in either wall, with layers or without:
+/// each wall measures what its body does. 144 degrees and less run over, the flatter ones mitre.
+#[test]
+fn a_window_at_a_corner_is_taken_off_as_often_as_it_is_cut() {
+    let lay = |t: f64| LayerSpec { material: format!("M{t}"), thickness: t };
+    let types: [[&[f64]; 2]; 5] = [
+        [&[0.2, 0.05], &[0.05, 0.24]],
+        [&[0.05, 0.24], &[0.2, 0.05]],
+        [&[0.01, 0.04], &[0.1, 0.3]],
+        [&[0.25], &[0.29]],
+        [&[0.4], &[0.05]],
+    ];
+    let mut wrong = vec![];
+    for deg in [174.0_f64, 166.0, 144.0, 120.0, 90.0] {
+        let (sin, cos) = deg.to_radians().sin_cos();
+        for (n, pair) in types.iter().enumerate() {
+            for low in [2.0, 3.0] {
+                let mut f = fx();
+                let kinds = [0, 1].map(|i| {
+                    let layers: Vec<LayerSpec> = pair[i].iter().map(|&t| lay(t)).collect();
+                    f.m.add_wall_type(&format!("K{i}"), &layers).unwrap()
+                });
+                let ids = [
+                    f.typed(((0.0, 0.0), (5.0, 0.0), 0.0, 3.0), kinds[0]),
+                    f.typed(((0.0, 0.0), (5.0 * cos, 5.0 * sin), 0.0, low), kinds[1]),
+                ];
+                for holder in 0..2 {
+                    for (along, width) in [(0.0, 0.5), (0.1, 0.5), (1.5, 0.5)] {
+                        f.m.add_opening(ids[holder], &hole(along, width, 0.5, 1.0)).unwrap();
+                        for (i, &w) in ids.iter().enumerate() {
+                            let (q, b) = (f.volume(w), f.body(w));
+                            if (q - b).abs() > 1e-6 {
+                                wrong.push(format!("{deg} types {n} low {low}, window of {holder} at {along}: wall {i} measures {q}, its body {b}"));
+                            }
+                        }
+                        f.m.undo().unwrap();
+                    }
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{} wrong: {:#?}", wrong.len(), &wrong[..wrong.len().min(20)]);
+}
+
 /// A corner with a setting of its own and one of equal heights keep the figures of their joint.
 #[test]
 fn a_layered_corner_that_was_set_or_is_level_gives_nothing_up() {
