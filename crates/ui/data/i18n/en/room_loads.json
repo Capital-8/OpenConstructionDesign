@@ -18,6 +18,7 @@
  "room_loads.col.cooling": "Cooling, W",
  "room_loads.unheated": "Not heated",
  "room_loads.more": "{n} more rooms are in the room schedule.",
+ "room_loads.assumed": "No value is known for: {fields}. The program's own assumption was used, please check; enter yours in Design values.",
  "room_loads.err.climate": "The outdoor design temperatures are not known. Choose the country or a weather station in Design values, or enter them there.",
  "room_loads.err.no_rooms": "There is no enclosed room to calculate. Place rooms first.",
  "room_loads.param.heating": "Heating load",
