@@ -283,7 +283,7 @@ impl CurtainLayout {
         };
         for (c, p) in self.layout.cells.iter().zip(&self.panels) {
             q.gross_area += c.area;
-            if p.kind == PanelKind::Empty || (!self.spec.top.is_empty() && c.net_area <= 1e-12) {
+            if p.kind == PanelKind::Empty || c.net_area <= 1e-12 {
                 continue;
             }
             q.panels += 1;
@@ -1305,17 +1305,20 @@ mod tests {
                 assert_eq!(&l.panels[k], p, "panel {i},{j}");
             }
             let line = l.layout.bars.iter().find(|b| b.vertical && b.line == 4).unwrap().section;
-            (line, l.quantities().doors)
+            let q = l.quantities();
+            (line, q.doors, q.panels)
         };
-        assert_eq!(kept(&m), (Section::None, 2));
+        // four fields of three panels; the last field has no width left, so its door is not counted
+        assert_eq!(kept(&m), (Section::None, 1, 12));
         // an edit of the wall that leaves the grid alone carries them over
         let mut e = m.curtain_wall(id).unwrap();
         e.name = "Renamed".into();
         assert!(m.set_curtain_wall(id, &e).unwrap().is_empty());
-        assert_eq!(kept(&m), (Section::None, 2));
+        assert_eq!(kept(&m), (Section::None, 1, 12));
         e.b = (6.5, 0.0);
         m.set_curtain_wall(id, &e).unwrap();
-        assert_eq!(kept(&m), (hand, 2));
+        // the empty one of the last three is none
+        assert_eq!(kept(&m), (hand, 2, 14));
         m.assert_integrity();
     }
 
