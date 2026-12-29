@@ -9,7 +9,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 Opening a project does not rewrite it, but figures, drawings and results listed here can differ from 2.1.4.
 
-- A schedule filtered, grouped or sorted by a column that is not shown now keeps that filter, grouping and order on sheets, in the project schedules window and in its Excel file, so totals on sheets can differ from earlier prints.
+- A schedule filtered, grouped or sorted by a column that is not shown now keeps that filter, grouping and order on sheets, in the project schedules window and in its XLSX file, so totals on sheets can differ from earlier prints.
 - Schedules, estimates and area reports leave out design options that are not chosen; category totals do the same and also give roof, ceiling and stair figures.
 - A parapet under a stair head steps down. A roof lining stops at the wall cores inside it. A thin covering no longer counts as the structure of a roof.
 - Torsion of tubes and rectangular sections in the frame and bridge checks is calculated anew: thick walls are no longer rated too strong. Results made with an older method say so.
