@@ -547,6 +547,21 @@ impl<'a> Linker<'a> {
             let ty = ddc_model::put_elem_type(db, kind, name)?;
             ddc_model::put_elem_type_of(db, kind, id, Some(ty))?;
         }
+        // no type in the file says nothing: the base keeps the last one the file named, so a type
+        // given here is still seen as a change of this project
+        let silent = ddc_model::elem_types::KINDS.contains(&kind) && !self.etypes.contains_key(&(kind, index));
+        let noted = match silent && !guid.is_empty() {
+            true => self.merge.base_value(db, guid, "etype")?.unwrap_or_default(),
+            false => serde_json::Value::Null,
+        };
+        if silent && self.dead.as_ref().is_some_and(|d| d.0 == guid && d.1 == kind) {
+            let ty = ddc_model::source::dec(&noted).unwrap_or(SqlValue::Null);
+            exec(
+                db,
+                &format!("UPDATE {kind} SET etype=(SELECT id FROM elem_type WHERE kind=?2 AND id=?3) WHERE id=?1"),
+                params![id, kind, ty],
+            )?;
+        }
         // read before the properties are rewritten
         let was = match &self.pending {
             Some((k, pid, _)) if *k == kind && *pid == id => Some(super::phasing::before(db, kind, id)?),
@@ -575,6 +590,9 @@ impl<'a> Linker<'a> {
                     &mine,
                     &theirs,
                 )?;
+                if silent {
+                    self.merge.base_only(guid, kind, id, "etype", noted);
+                }
                 if kind == "railing" && self.merge.policy.delete_removed {
                     let (src, seen) = (&self.source, &self.seen);
                     isrc::keep_host_of_dropped_stair(db, src, seen, id, &mine, &mut ap)?;
