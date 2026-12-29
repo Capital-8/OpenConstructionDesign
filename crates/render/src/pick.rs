@@ -133,6 +133,36 @@ pub fn closest_tri_where(
     tri_bvh(m).closest_where(m, r, limit, keep)
 }
 
+/// Hands `f` the triangles whose tree boxes pass `near` (all of a mesh without a tree) until it
+/// returns false.
+pub fn tris_where(m: &Arc<SceneMesh>, near: &dyn Fn(&Aabb) -> bool, f: &mut dyn FnMut([Vec3; 3]) -> bool) {
+    if m.triangles.len() < BVH_MIN_TRIS || tree_building(m) {
+        for tri in &m.triangles {
+            if tri_pts(m, *tri).is_some_and(|p| !f(p)) {
+                return;
+            }
+        }
+        return;
+    }
+    let tree = tri_bvh(m);
+    let mut stack: Vec<u32> = if tree.nodes.is_empty() { vec![] } else { vec![0] };
+    while let Some(i) = stack.pop() {
+        let n = tree.nodes[i as usize];
+        if !near(&n.b) {
+            continue;
+        }
+        if n.n == 0 {
+            stack.extend([n.a, i + 1]);
+            continue;
+        }
+        for &ti in &tree.order[n.a as usize..(n.a + n.n) as usize] {
+            if tri_pts(m, m.triangles[ti as usize]).is_some_and(|p| !f(p)) {
+                return;
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 struct Node {
     b: Aabb,

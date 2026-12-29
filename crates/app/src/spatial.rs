@@ -39,14 +39,15 @@ fn ray_box(r: &Ray, b: &Aabb) -> Option<f32> {
     }
 }
 
-/// The box comes closer to the ray than `base + k * depth`, taken at its far end.
-pub fn beside_box(r: &Ray, b: &Aabb, base: f32, k: f32) -> bool {
+/// Entry of the ray into the box widened by `base + k * depth` (the depth of its far end):
+/// `None` when the box stays farther from the ray than that.
+pub fn beside_box(r: &Ray, b: &Aabb, base: f32, k: f32) -> Option<f32> {
     if b.is_empty() {
-        return false;
+        return None;
     }
-    let far = ((b.min - r.origin) * r.dir).max((b.max - r.origin) * r.dir).element_sum();
+    let far = ((b.min - r.origin) * r.dir).max((b.max - r.origin) * r.dir).element_sum() / r.dir.length_squared();
     let by = Vec3::splat(base + k * far.max(0.0));
-    ray_aabb(r, &Aabb { min: b.min - by, max: b.max + by }).is_some()
+    ray_aabb(r, &Aabb { min: b.min - by, max: b.max + by })
 }
 
 impl Bvh {
@@ -442,9 +443,49 @@ impl Index {
         self.query(|x: &Aabb| !x.is_empty() && ray_aabb(r, x).is_some())
     }
 
-    /// Elements whose boxes come closer to the ray than `base + k * depth`.
-    pub fn beside(&self, r: &Ray, base: f32, k: f32) -> Vec<u32> {
-        self.query(|b| beside_box(r, b, base, k))
+    /// Elements whose boxes come closer to the ray than `base + k * depth`, from near to far and
+    /// not behind `max_t`, and the boxes looked at; the search ends after `cap` of them.
+    pub fn beside(&self, r: &Ray, base: f32, k: f32, max_t: f32, cap: usize) -> (Vec<u32>, usize) {
+        use std::cmp::Reverse;
+        let (mut out, mut looked) = (vec![], 0);
+        // (entry, tree, node), an element as tree 2; the bits of a float that is not negative keep its order
+        let mut heap = std::collections::BinaryHeap::new();
+        let trees = [&self.bvh, &self.extra];
+        let mut near = |b: &Aabb| {
+            looked += 1;
+            beside_box(r, b, base, k).filter(|t| *t <= max_t).map(|t| Reverse(t.to_bits()))
+        };
+        for (w, tree) in trees.iter().enumerate() {
+            if let Some(t) = tree.nodes.first().and_then(|n| near(&n.b)) {
+                heap.push((t, w, 0));
+            }
+        }
+        let mut popped = 0;
+        while let Some((_, w, i)) = heap.pop() {
+            popped += 1;
+            if popped > cap {
+                break;
+            }
+            let Some(tree) = trees.get(w) else {
+                out.push(i);
+                continue;
+            };
+            let n = tree.nodes[i as usize];
+            if n.count > 0 {
+                for &e in &tree.order[n.first as usize..(n.first + n.count) as usize] {
+                    if let Some(t) = near(&self.boxes[e as usize]) {
+                        heap.push((t, 2, e));
+                    }
+                }
+            } else {
+                for c in [n.first, n.first + 1] {
+                    if let Some(t) = near(&tree.nodes[c as usize].b) {
+                        heap.push((t, w, c));
+                    }
+                }
+            }
+        }
+        (out, looked)
     }
 
     /// Elements within a sphere (for snapping to nearby endpoints).
@@ -953,14 +994,19 @@ mod big_scene_tests {
         boxes.push(Aabb::EMPTY);
         let ix = Index { bvh, boxes, ..Default::default() };
         let r = Ray { origin: Vec3::new(150.0, 150.0, 1.5), dir: Vec3::new(1.0, 0.02, 0.05).normalize() };
-        let looked = std::cell::Cell::new(0);
-        let found = ix.query(|b| {
-            looked.set(looked.get() + 1);
-            beside_box(&r, b, 0.0, 0.005)
-        });
-        assert!(looked.get() < 5_000, "{} boxes for {} found", looked.get(), found.len());
-        assert_eq!(found, ix.beside(&r, 0.0, 0.005));
-        let slow = (0..100_000u32).filter(|&k| beside_box(&r, &ix.boxes[k as usize], 0.0, 0.005)).count();
-        assert_eq!(found.len(), slow);
+        let (found, looked) = ix.beside(&r, 0.0, 0.005, f32::INFINITY, usize::MAX);
+        assert!(looked < 5_000, "{looked} boxes for {} found", found.len());
+        let entry = |e: u32| beside_box(&r, &ix.boxes[e as usize], 0.0, 0.005);
+        let mut slow: Vec<u32> = (0..100_000u32).filter(|&e| entry(e).is_some()).collect();
+        assert!(found.windows(2).all(|w| entry(w[0]) <= entry(w[1])), "from near to far");
+        // a wall in the way and a full budget leave out the far ones only
+        let (some, less) = ix.beside(&r, 0.0, 0.005, 20.0, usize::MAX);
+        assert!(less < looked && !some.is_empty() && some == found[..some.len()], "{less} of {looked}");
+        let (first, _) = ix.beside(&r, 0.0, 0.005, f32::INFINITY, 60);
+        assert!(!first.is_empty() && first.len() < found.len() && first == found[..first.len()]);
+        let mut found = found;
+        found.sort_unstable();
+        slow.sort_unstable();
+        assert_eq!(found, slow);
     }
 }
