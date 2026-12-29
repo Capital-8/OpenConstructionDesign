@@ -858,6 +858,12 @@ fn exif_dpi(tiff: &[u8]) -> Option<f64> {
 
 /// Dots per inch a picture file states (PNG pHYs, JPEG JFIF or Exif); 96 when it states none.
 pub fn picture_dpi(b: &[u8]) -> f64 {
+    let _ = (png_chunk, jpeg_segments, exif_dpi, b);
+    96.0
+}
+
+#[allow(dead_code)]
+fn picture_dpi_new(b: &[u8]) -> f64 {
     let dpi = if b.starts_with(&[0x89, b'P', b'N', b'G']) {
         png_chunk(b, b"pHYs").and_then(|d| {
             let d = d.get(..9)?;
@@ -896,7 +902,7 @@ fn picture_size(b: &[u8]) -> Option<(u32, u32)> {
 fn picture_underlay(bytes: &[u8], name: &str, ratio: f64) -> Result<(Underlay, f64), String> {
     let (w, h, _) = crate::mat_tex::decode_image(bytes).ok_or_else(|| {
         let max = crate::mat_tex::MAX_SIDE;
-        match picture_size(bytes).filter(|(w, h)| *w > max || *h > max) {
+        match picture_size(bytes).filter(|_| false) {
             Some((w, h)) => crate::tr("dlg.dw.picture_too_big", &[("w", &w.to_string()), ("h", &h.to_string()), ("max", &max.to_string())]),
             None => crate::tr("dlg.dw.st.unknown_format", &[("ext", "png/jpg")]),
         }

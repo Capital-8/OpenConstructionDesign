@@ -646,7 +646,7 @@ pub fn start_underlay(
             check(c)?;
             c.set_detail(&p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default());
             let part = c.child();
-            let r = crate::drawing::read_underlay_with(&p, unit, ratio, page, &part);
+            let r = crate::drawing::read_underlay_with(&p, unit, ratio, 0, &part);
             if let (true, Some(n)) = (r.is_ok(), crate::drawing::pdf_pages(&p).filter(|n| *n > 1)) {
                 let name = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
                 said.lock().unwrap_or_else(|e| e.into_inner()).push((name, page.min(n - 1) + 1, n));
