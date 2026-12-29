@@ -9,6 +9,7 @@ click-demo wall
 window-demo dimstyle-ask
 frames 4
 scroll 1236,500 0,-3000
+scroll 120,500 0,-3000
 quiet
 frames 20
 shot dimstyle-ask.png
