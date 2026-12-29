@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC वर्ग",
  "cls.from_family": "फ़ैमिली के अनुसार",
  "cls.pick": "बिना कोड वाले तत्व चुनें",
- "cls.all_coded": "हर तत्व का कोड है"
+ "cls.all_coded": "हर तत्व का कोड है",
+ "cls.own_codes": "अपना अलग कोड बनाए रखने वाले तत्व: {n}"
 }
