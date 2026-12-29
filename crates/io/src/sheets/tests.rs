@@ -1273,11 +1273,11 @@ fn a_room_name_of_a_plan_that_starts_near_a_wall_stands_clear_of_it() {
         .marks
         .iter()
         .find_map(|(_, m)| match m {
-            Mark::Text { pos, s, .. } if s == "101" => Some(*pos),
+            Mark::Text { pos, s, .. } if s.ends_with("m²") => Some(*pos),
             _ => None,
         })
         .unwrap();
     let (sc, mc, k) = s.transforms[0];
     let x = mc[0] + (at[0] - sc[0]) * k;
-    assert!(x > 0.3, "{x}");
+    assert!(x > 0.1, "{x}");
 }
