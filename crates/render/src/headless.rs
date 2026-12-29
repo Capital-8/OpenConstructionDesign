@@ -3674,7 +3674,8 @@ mod tests {
     #[test]
     fn an_edge_flush_with_another_body_is_unbroken() {
         let (rgb, size) = ([200, 200, 198], (256_u32, 160_u32));
-        let s = Scene::new(vec![block(1, rgb, [0., 0., -1.5], [3., 1., 1.5]), block(2, rgb, [0., 0., -1.5], [6., 1., 1.5])]);
+        // only the first body has an edge at x = 3; it stands out by less than the tolerance of the plane test
+        let s = Scene::new(vec![block(1, rgb, [0., -5e-5, -1.5], [3., 1., 1.5]), block(2, rgb, [0., 0., -1.5], [6., 1., 1.5])]);
         let mut got = vec![];
         for distance in [8.0_f32, 60.0, 300.0] {
             for yaw in [-0.7_f32, -1.1, -1.4, -2.0, -2.5] {
