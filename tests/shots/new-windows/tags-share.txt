@@ -1,15 +1,15 @@
 size 1366x768
-run view.plan
 window-demo tags
-frames 4
+quiet
+frames 20
 shot tags.png
 reset
-run view.plan
 window-demo tags-ask
-frames 4
+quiet
+frames 20
 shot tags-ask.png
 reset
-run view.plan
 window-demo share
-frames 4
+quiet
+frames 20
 shot share.png

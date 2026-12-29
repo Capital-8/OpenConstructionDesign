@@ -407,7 +407,7 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
             .auto_shrink([false, true])
             .show(ui, |ui| edit(ui, th, ed, d));
     } else {
-        kit::hint(ui, t("tagt.builtin_hint"));
+        kit::quiet_note(ui, t("tagt.builtin_hint"));
     }
     ui.add_space(space::SM);
     // only a type the tags would really show can be given
@@ -475,7 +475,7 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
     widgets::checkbox(ui, th, &mut d.default, &t("tagt.default"));
     if d.id != 0 {
         let n = ed.model.tag_type_usage(d.id).unwrap_or(0);
-        kit::hint(ui, crate::tr("tagt.used", &[("n", &n.to_string())]));
+        kit::quiet_note(ui, crate::tr("tagt.used", &[("n", &n.to_string())]));
     }
     let list = sources(ed, d.cat);
     let mut gone = None;

@@ -39,6 +39,12 @@ pub fn anchor(pane: egui::Rect, size: egui::Vec2, rtl: bool, taken: &[egui::Rect
     egui::pos2(x, y.min(inner.max.y - MIN_H))
 }
 
+/// `pane` without the view's bottom row (view name, scale bar), which must not push the legend down.
+pub(crate) fn above_row(ctx: &egui::Context, pane: egui::Rect) -> egui::Rect {
+    let low = crate::keep_clear::floor(ctx, pane);
+    if low < pane.bottom() { pane.with_max_y(low - 1.0) } else { pane }
+}
+
 /// Least height the legend keeps below the bars; a shorter space scrolls it.
 pub(crate) const MIN_H: f32 = 120.0;
 
@@ -49,6 +55,7 @@ pub fn legend(ui: &egui::Ui, ed: &mut Editor, rect: egui::Rect, t: &Tokens) {
     };
     let id = ui.id().with("area_plan.legend");
     let size = ui.ctx().data(|d| d.get_temp::<egui::Vec2>(id.with("size"))).unwrap_or(egui::vec2(CARD_W, 360.0));
+    let rect = above_row(ui.ctx(), rect);
     let marks = crate::keep_clear::marks(ui.ctx());
     let taken = crate::keep_clear::of(&marks, &[crate::keep_clear::Mark::Row], rect);
     let at = anchor(rect, size, ddc_ui::i18n::rtl(), &taken);
@@ -201,6 +208,26 @@ mod tests {
         assert!(PANE.contains_rect(r), "{r:?}");
         let free = anchor(PANE, size, false, &[]);
         assert!((free.x + CARD_W - (PANE.max.x - EDGE)).abs() < 0.5 && (free.y - EDGE).abs() < 0.5, "{free:?}");
+    }
+
+    #[test]
+    fn the_scale_bar_below_does_not_push_the_legend_down() {
+        use crate::keep_clear::{marks, note, of, Mark};
+        let size = vec2(CARD_W, 300.0);
+        let scale = Rect::from_min_max(pos2(820.0, 660.0), pos2(990.0, 690.0));
+        let bar = Rect::from_min_max(pos2(450.0, 8.0), pos2(900.0, 56.0));
+        let ctx = egui::Context::default();
+        for (above, y) in [(None, EDGE), (Some(bar), bar.bottom() + EDGE)] {
+            let _ = ctx.run(Default::default(), |c| {
+                note(c, Mark::Row, scale);
+                if let Some(b) = above {
+                    note(c, Mark::Row, b);
+                }
+            });
+            let pane = above_row(&ctx, PANE);
+            let at = anchor(pane, size, false, &of(&marks(&ctx), &[Mark::Row], pane));
+            assert!((at.y - y).abs() < 0.5 && pane.bottom() <= scale.top(), "{at:?} in {pane:?}");
+        }
     }
 
     /// A tall legend under a selection bar moves down in its own column, never sideways onto

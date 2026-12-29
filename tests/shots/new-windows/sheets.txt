@@ -1,20 +1,20 @@
 size 1366x768
-run view.plan
 window-demo dwg
-frames 4
+quiet
+frames 20
 shot dwg.png
 reset
-run view.plan
 window-demo dwg-ask
-frames 4
+quiet
+frames 20
 shot dwg-ask.png
 reset
-run view.plan
 window-demo numbers
-frames 4
+quiet
+frames 20
 shot numbers.png
 reset
-run view.plan
 run view.sheets_for_levels
-frames 4
+quiet
+frames 20
 shot levels.png
