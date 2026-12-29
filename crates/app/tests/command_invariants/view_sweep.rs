@@ -2,19 +2,30 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Every command of the views, files, settings, help and assistant, pressed on a plan, in 3D, on
 //! a sheet and on a drafting view in a small window. Per press, on a fresh app and thread:
-//! - the picture changes: a view, a window, a message or a lit control; never nothing;
+//! - something answers: the picture changes (the 3D pass too), a system window is asked for or
+//!   the program's own window is told to change; never nothing;
 //! - a window it opens lies whole on the screen and goes away by Esc.
 //! The lists of exceptions carry a reason each; an entry that is not needed fails.
 use super::*;
+use std::collections::BTreeMap;
 
 /// Id prefixes of the commands pressed here.
 const PRESSED: [&str; 9] = ["view.", "file.", "app.", "help.", "ai.", "ann.", "data.", "set.", "ui."];
 const SMALL: egui::Vec2 = egui::vec2(800.0, 520.0);
 
 /// (id, view or `*`, why the picture stays as it was).
-const STILL: &[(&str, &str, &str)] = &[];
+const STILL: &[(&str, &str, &str)] = &[
+    ("view.zoom_fit", "Sheet", "the sheet just opened is fitted already"),
+    ("view.zoom_fit", "Drafting", "the drafting view just opened is fitted already"),
+];
 /// (id, why its window stays after Esc).
-const KEEPS_WINDOW: &[(&str, &str)] = &[];
+const KEEPS_WINDOW: &[(&str, &str)] = &[
+    ("help.tutorial", "the steps stand beside the drawing, whose tools take Esc"),
+    ("view.vg_3d", "a tool card over the canvas: Esc belongs to the canvas"),
+    ("ui.panel.browser", "a panel, closed by its own command"),
+];
+/// Frames a command may take that first draws the picture its form attaches.
+const LATE: usize = 34;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum On {
@@ -47,8 +58,38 @@ struct Stage {
 
 struct Shot {
     shapes: Vec<egui::epaint::ClippedShape>,
+    /// The 3D passes, by view.
+    passes: BTreeMap<u32, u64>,
+    /// System dialogs and folder windows asked for so far.
+    os: u32,
+    /// What the program's own window was told: full screen, size, title.
+    window: Vec<egui::ViewportCommand>,
     windows: BTreeSet<String>,
     layers: Vec<(egui::LayerId, egui::Rect)>,
+}
+
+/// A paint callback is a new object every frame: it compares by its place, its content by `passes`.
+fn same_shape(a: &egui::Shape, b: &egui::Shape) -> bool {
+    match (a, b) {
+        (egui::Shape::Callback(x), egui::Shape::Callback(y)) => x.rect == y.rect,
+        (egui::Shape::Vec(x), egui::Shape::Vec(y)) => {
+            x.len() == y.len() && x.iter().zip(y).all(|(x, y)| same_shape(x, y))
+        }
+        _ => a == b,
+    }
+}
+
+impl Shot {
+    fn same_picture(&self, o: &Shot) -> bool {
+        self.passes == o.passes
+            && self.shapes.len() == o.shapes.len()
+            && self.shapes.iter().zip(&o.shapes).all(|(a, b)| a.clip_rect == b.clip_rect && same_shape(&a.shape, &b.shape))
+    }
+
+    /// Nothing answered since `was`: no picture, no system window, no order to the window.
+    fn silent(&self, was: &Shot) -> bool {
+        self.same_picture(was) && self.os == was.os && self.window == was.window
+    }
 }
 
 impl Stage {
@@ -65,7 +106,8 @@ impl Stage {
             ..Default::default()
         };
         let a = &mut self.a;
-        let out = self.ctx.run(input, |c| a.ui(c, None));
+        let mut out = self.ctx.run(input, |c| a.ui(c, None));
+        let window = out.viewport_output.remove(&egui::ViewportId::ROOT).map(|v| v.commands).unwrap_or_default();
         let mut windows = BTreeSet::new();
         if let Some(u) = out.platform_output.accesskit_update {
             let root = u.tree.as_ref().map(|tr| tr.root);
@@ -82,7 +124,8 @@ impl Stage {
             let ids = m.areas().visible_layer_ids();
             ids.into_iter().filter_map(|l| m.area_rect(l.id).map(|r| (l, r))).collect()
         });
-        Shot { shapes: out.shapes, windows, layers }
+        let (passes, os) = (ddc_app::viewport::drawn_passes(&self.ctx), ddc_app::file_pick::os_asks());
+        Shot { shapes: out.shapes, passes, os, window, windows, layers }
     }
 
     /// Frames until two in a row draw the same picture.
@@ -90,7 +133,7 @@ impl Stage {
         let mut last = self.frame(vec![]);
         for _ in 0..20 {
             let next = self.frame(vec![]);
-            if next.shapes == last.shapes {
+            if next.same_picture(&last) {
                 return Some(next);
             }
             last = next;
@@ -118,10 +161,16 @@ fn press(id: &str, on: On) -> Vec<String> {
         return vec![format!("{tag}: the view never comes to rest")];
     };
     s.a.run(id);
-    let shots: Vec<Shot> = (0..4).map(|_| s.frame(vec![])).collect();
+    let mut shots: Vec<Shot> = (0..4).map(|_| s.frame(vec![])).collect();
+    let mut still = shots.iter().all(|x| x.silent(&was));
+    while still && shots.len() < LATE {
+        shots.push(s.frame(vec![]));
+        still = shots.last().unwrap().silent(&was);
+        if !still {
+            shots.extend((0..3).map(|_| s.frame(vec![])));
+        }
+    }
     let mut bad = vec![];
-
-    let still = shots.iter().all(|x| x.shapes == was.shapes);
     let listed = STILL.iter().any(|(k, v, _)| *k == id && (*v == "*" || *v == format!("{on:?}")));
     if still && !listed {
         bad.push(format!("{tag}: nothing on the screen changed"));
@@ -211,8 +260,33 @@ fn an_empty_handler_is_caught() {
             s.a.register_command("view.zoom_fit", |_| {});
             let was = s.rest().expect("the view comes to rest");
             s.a.run("view.zoom_fit");
-            (0..4).all(|_| s.frame(vec![]).shapes == was.shapes)
+            (0..LATE).all(|_| s.frame(vec![]).silent(&was))
         });
         assert!(same.join().unwrap(), "{on:?}: the picture moves by itself");
+    }
+}
+
+/// What is not in the shapes is seen too: another camera of the 3D view, a system dialog, an
+/// order to the window.
+#[test]
+fn an_answer_outside_the_shapes_is_seen() {
+    isolate();
+    let seen = on_thread("press.self.seen".into(), || {
+        let mut s = Stage::new(On::D3);
+        let was = s.rest().expect("the view comes to rest");
+        assert!(!was.passes.is_empty(), "the 3D view notes no pass");
+        s.a.view.camera.distance *= 1.5;
+        let turned = s.frame(vec![]);
+        assert_ne!(turned.passes, was.passes, "another camera is the same picture");
+
+        let mut s = Stage::new(On::Plan);
+        let was = s.rest().expect("the view comes to rest");
+        assert!(s.a.run("file.save_as"));
+        assert!(s.frame(vec![]).os > was.os, "the save dialog is not seen");
+        assert!(s.a.run("view.maximize"));
+        assert_ne!(s.frame(vec![]).window, was.window, "full screen is not seen");
+    });
+    if let Err(p) = seen.join() {
+        panic!("{}", panic_text(&*p));
     }
 }

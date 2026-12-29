@@ -159,6 +159,21 @@ pub(crate) fn refused() -> bool {
     REFUSED.with(|r| r.take())
 }
 
+thread_local! {
+    static OS_ASKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// A system dialog or folder window was asked for on this thread, shown or blocked.
+pub(crate) fn note_os_ask() {
+    OS_ASKS.with(|n| n.set(n.get().wrapping_add(1)));
+}
+
+/// How many system windows this thread asked for so far.
+#[doc(hidden)]
+pub fn os_asks() -> u32 {
+    OS_ASKS.with(|n| n.get())
+}
+
 /// Asks for the next frame, from outside the frame loop.
 pub fn wake() {
     if let Some(c) = WAKE.lock().ok().and_then(|w| w.clone()) {
@@ -272,6 +287,7 @@ impl Dlg {
         if let Some(p) = scripted() {
             return p;
         }
+        note_os_ask();
         refuse_in_browser();
         let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
@@ -284,6 +300,7 @@ impl Dlg {
         if scripted().is_some() {
             return None;
         }
+        note_os_ask();
         refuse_in_browser();
         let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
@@ -304,6 +321,7 @@ impl Dlg {
         if !may_leave(&self.exts) {
             return None;
         }
+        note_os_ask();
         let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || match fake_os() {
             Some(r) => r.and_then(|v| v.into_iter().next()),
@@ -315,6 +333,7 @@ impl Dlg {
         if scripted().is_some() {
             return None;
         }
+        note_os_ask();
         refuse_in_browser();
         let Self { inner, blocked, .. } = self;
         crate::shot_press::guarded(blocked, || inner.pick_folder())
@@ -384,6 +403,7 @@ fn later<T: Send + 'static>(
     if let Some(r) = scripted {
         return then(app, r);
     }
+    note_os_ask();
     refuse_in_browser();
     if blocked {
         return then(app, None);
@@ -570,6 +590,7 @@ fn os_box_in_page() -> bool {
 }
 
 fn confirm_gated(blocked: bool, title: impl Into<String>, text: impl Into<String>) -> bool {
+    note_os_ask();
     if blocked {
         return false;
     }
