@@ -212,8 +212,12 @@ fn diffuser(l: i64, sa: i64, x: f64) -> DeviceSpec {
 }
 
 fn joined(m: &Model, comp: i64, run: i64) -> bool {
-    let port = m.component_ports(Some(comp)).unwrap()[0].at;
-    (m.mep_run(run).unwrap().pts()[0] - v3(port.0, port.1, port.2)).len() < PORT_TOL
+    let start = m.mep_run(run).unwrap().pts()[0];
+    m.component_ports(Some(comp)).unwrap().iter().any(|p| (start - v3(p.at.0, p.at.1, p.at.2)).len() < PORT_TOL)
+}
+
+fn duct_port(m: &Model, comp: i64) -> crate::WorldPort {
+    m.component_ports(Some(comp)).unwrap().into_iter().find(|p| p.domain == Domain::Duct).unwrap()
 }
 
 /// An assistant plan applies like this: one step, derived tables recomputed once at its end.
@@ -481,16 +485,16 @@ fn a_wall_edit_takes_the_runs_and_the_level_of_its_devices_along() {
         offset0: None,
     };
     let wall = m.add_wall(&was).unwrap();
-    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
-    let mut d = diffuser(l, sa, 3.0);
-    d.place.host = crate::CompHost::Wall(wall);
-    d.place.at = (3.0, 0.5, 1.5);
-    d.system = None;
-    let comp = m.mep_place(&d).unwrap().comp;
+    let pw = m.add_mep_system("PW", SystemKind::Power).unwrap();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 0.5);
+    (place.host, place.at.2) = (crate::CompHost::Wall(wall), 0.3);
+    let socket = DeviceSpec { family: "Socket Outlet".into(), ty: "Single".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&socket).unwrap().comp;
     let port = m.component_ports(Some(comp)).unwrap()[0].clone();
     let at = v3(port.at.0, port.at.1, port.at.2);
     let end = at + v3(port.dir.0, port.dir.1, port.dir.2) * 1.0;
-    let run = m.add_mep_run(&duct(sa, l, vec![port.at, (end.x, end.y, end.z)])).unwrap();
+    let conduit = Section::new(Domain::Conduit, Shape::Round { d: 0.02 });
+    let run = m.add_mep_run(&RunSpec::new(pw, l, conduit, vec![port.at, (end.x, end.y, end.z)])).unwrap();
     assert!(joined(&m, comp, run));
     let edit = |m: &mut Model, spec: crate::WallSpec| {
         m.apply_edits(&[crate::Edit::Wall { id: wall, spec, bulge: 0.0 }]).unwrap();
@@ -507,13 +511,14 @@ fn a_wall_edit_takes_the_runs_and_the_level_of_its_devices_along() {
     assert!(joined(&m, comp, run), "undo of the level");
 }
 
-/// A diffuser on a host, with a duct on its connector.
+/// An air handling unit on a host, with a duct on one of its duct connectors.
 fn hosted(m: &mut Model, l: i64, host: crate::CompHost) -> (i64, i64) {
     let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
-    let mut d = diffuser(l, sa, 3.0);
-    (d.place.host, d.place.at, d.system) = (host, (3.0, 2.0, 0.0), None);
-    let comp = m.mep_place(&d).unwrap().comp;
-    let port = m.component_ports(Some(comp)).unwrap()[0].clone();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 2.0);
+    place.host = host;
+    let unit = DeviceSpec { family: "Air Handling Unit".into(), ty: "2000x1000".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&unit).unwrap().comp;
+    let port = duct_port(m, comp);
     let at = v3(port.at.0, port.at.1, port.at.2);
     let end = at + v3(port.dir.0, port.dir.1, port.dir.2) * 1.0;
     let run = m.add_mep_run(&duct(sa, l, vec![port.at, (end.x, end.y, end.z)])).unwrap();
