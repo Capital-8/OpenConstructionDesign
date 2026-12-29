@@ -459,9 +459,13 @@ pub fn tr_n(key: &str, n: u64) -> String {
 
 /// As `tr_n`, in an explicit language.
 pub fn tr_n_lang(ru: bool, key: &str, n: u64) -> String {
+    lang_catalog(flag_lang(ru)).plural(key, n)
+}
+
+/// The catalog of `lang`, built once.
+pub(crate) fn lang_catalog(lang: ddc_ui::i18n::Lang) -> &'static ddc_ui::i18n::Catalog {
     use ddc_ui::i18n::{Catalog, Lang};
     static CATS: std::sync::Mutex<Vec<(Lang, &'static Catalog)>> = std::sync::Mutex::new(Vec::new());
-    let lang = flag_lang(ru);
     let mut g = CATS.lock().unwrap_or_else(|e| e.into_inner());
     let c = match g.iter().find(|(l, _)| *l == lang) {
         Some((_, c)) => *c,
@@ -471,8 +475,7 @@ pub fn tr_n_lang(ru: bool, key: &str, n: u64) -> String {
             c
         }
     };
-    drop(g);
-    c.plural(key, n)
+    c
 }
 
 fn catalog() -> &'static ddc_ui::i18n::Catalog {
