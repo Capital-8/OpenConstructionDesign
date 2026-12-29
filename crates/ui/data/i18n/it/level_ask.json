@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Prospetto sud",
  "level_ask.sec.compass.east": "Prospetto est",
  "level_ask.sec.compass.west": "Prospetto ovest",
- "level_ask.grip.no_dim": "Nessuna quota per «{s}»"
+ "level_ask.grip.no_dim": "Nessuna quota per «{s}»",
+ "level_ask.level.groups": "Gruppi che verranno sciolti perché il livello di destinazione è a un’altra quota: {names}. I loro elementi restano."
 }

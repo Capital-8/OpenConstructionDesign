@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Pročelje jug",
  "level_ask.sec.compass.east": "Pročelje istok",
  "level_ask.sec.compass.west": "Pročelje zapad",
- "level_ask.grip.no_dim": "Nema kote za „{s}“"
+ "level_ask.grip.no_dim": "Nema kote za „{s}“",
+ "level_ask.level.groups": "Grupe koje će se raspustiti jer je ciljna razina na drugoj visini: {names}. Njihovi elementi ostaju."
 }

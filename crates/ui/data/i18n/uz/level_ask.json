@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Janub fasadi",
  "level_ask.sec.compass.east": "Sharq fasadi",
  "level_ask.sec.compass.west": "G'arb fasadi",
- "level_ask.grip.no_dim": "“{s}” uchun o'lcham yo'q"
+ "level_ask.grip.no_dim": "“{s}” uchun o'lcham yo'q",
+ "level_ask.level.groups": "Maqsad qavat boshqa balandlikda bo‘lgani uchun tarqatiladigan guruhlar: {names}. Ularning elementlari qoladi."
 }
