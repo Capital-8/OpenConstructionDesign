@@ -28,6 +28,7 @@ use ddc_ui::{Catalog, Density, Lang, Mode, Theme};
 use egui::{self, accesskit};
 
 mod held_fields;
+mod tabs;
 mod turned;
 
 /// Screen of the headless frames; dialogs open centred at their class size.
@@ -242,6 +243,7 @@ pub(crate) fn probe_on(
     for _ in 0..FRAMES {
         seen = pass_on(&ctx, &mut th, id, screen, vec![], &mut frame);
     }
+    tabs::walk(&ctx, &mut th, id, screen, &seen, &mut frame);
     turned::note("", &seen);
     held_fields::drive(&ctx, &mut th, id, screen, &seen, &mut frame);
     seen

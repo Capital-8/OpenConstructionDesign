@@ -21,5 +21,7 @@
  "tagt.save_first": "Önce tipi kaydedin",
  "tagt.empty": "En az bir parametre ekleyin",
  "tagt.given": "Değişen etiketler: {n}",
- "tagt.failed": "Etiket tipleri: {e}"
+ "tagt.failed": "Etiket tipleri: {e}",
+ "cmd.ann.tag_types": "Etiket tipleri…",
+ "cmd.ann.tag_types.desc": "Etiketin hangi parametreleri kaç satırda göstereceğini belirler."
 }

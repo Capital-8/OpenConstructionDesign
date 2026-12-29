@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "זה אינו קובץ שכבות",
  "dwg_layers.err.version": "התוכנה אינה קוראת את גרסה {version} של קובץ השכבות",
  "dwg_layers.err.part": "שורה {row}: אין חלק שרטוט {part}",
- "dwg_layers.err.value": "{part}: לא ניתן לקרוא את השם, הצבע או העובי"
+ "dwg_layers.err.value": "{part}: לא ניתן לקרוא את השם, הצבע או העובי",
+ "cmd.view.dwg_layers": "שכבות DWG…",
+ "cmd.view.dwg_layers.desc": "קובע את שם השכבה ואת עובי הקו לכל חלק בשרטוט DWG."
 }

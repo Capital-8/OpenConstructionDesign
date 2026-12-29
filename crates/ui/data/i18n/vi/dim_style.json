@@ -30,5 +30,6 @@
  "dim_style.text_named": "Chữ {h} mm",
  "dim_style.hint": "Thay đổi ở đây sẽ thay đổi mọi thứ dùng kiểu này trong dự án.",
  "dim_style.hint_unset": "Không có kiểu, kích thước theo tiêu chuẩn bản vẽ. Shift+nhấp để chọn thêm kích thước.",
- "dim_style.hint_unset_text": "Chọn một kiểu hoặc nhập chiều cao: nó trở thành kiểu của các chữ đã chọn."
+ "dim_style.hint_unset_text": "Chọn một kiểu hoặc nhập chiều cao: nó trở thành kiểu của các chữ đã chọn.",
+ "dim_style.templates": "Mẫu khung nhìn có kiểu này: {n}"
 }

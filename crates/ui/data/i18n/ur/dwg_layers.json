@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "یہ لیئر فائل نہیں ہے",
  "dwg_layers.err.version": "یہ پروگرام لیئر فائل کا ورژن {version} نہیں پڑھتا",
  "dwg_layers.err.part": "قطار {row}: ڈرائنگ کا کوئی حصہ {part} نہیں ہے",
- "dwg_layers.err.value": "{part}: نام، رنگ یا موٹائی پڑھی نہیں جا سکتی"
+ "dwg_layers.err.value": "{part}: نام، رنگ یا موٹائی پڑھی نہیں جا سکتی",
+ "cmd.view.dwg_layers": "DWG لیئرز…",
+ "cmd.view.dwg_layers.desc": "DWG ڈرائنگ کے ہر حصے کے لیے لیئر کا نام اور لکیر کی موٹائی مقرر کرتا ہے۔"
 }

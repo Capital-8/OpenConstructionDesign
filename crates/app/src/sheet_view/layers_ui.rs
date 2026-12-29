@@ -151,41 +151,77 @@ fn import(app: &mut EditorApp, ru: bool) {
 fn table_ui(ui: &mut egui::Ui, th: &Theme, ru: bool, t: &mut LayerTable, bad: &[usize]) {
     let fmt = widgets::NumberFormat::for_lang(crate::flag_lang(ru));
     let cols = ["name", "color", "weight"].map(|c| msg(ru, &format!("dwg_layers.col.{c}"), &[]));
-    egui::Grid::new("dwg_layers.grid").striped(true).spacing([space::SM, space::XS]).show_sided(ui, "dwg_layers.grid", |ui| {
-        ui.strong(msg(ru, "dwg_layers.col.part", &[]));
-        for c in &cols {
-            ui.strong(c);
-        }
-        ui.label("");
-        ui.end_row();
+    let head = |ui: &egui::Ui, s: &str| {
+        let bold = egui::WidgetText::from(RichText::new(s).strong());
+        bold.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::TextStyle::Body).size().x
+    };
+    let widths = [NAME_W, CELL_W, CELL_W];
+    let widths: Vec<f32> = cols.iter().zip(widths).map(|(c, w)| w.max(head(ui, c))).collect();
+    let cell = |ui: &mut egui::Ui, k: usize, add: &mut dyn FnMut(&mut egui::Ui)| {
+        let h = ui.spacing().interact_size.y;
+        ui.allocate_ui(Vec2::new(widths[k], h), |ui| {
+            ui.horizontal(|ui| {
+                ui.set_width(widths[k]);
+                add(ui);
+            });
+        });
+    };
+    // a form: from right to left the names stand on the right and the fields follow them
+    egui::Grid::new("dwg_layers.grid").striped(true).spacing([space::SM, space::XS]).show_form(ui, "dwg_layers.grid", |ui| {
+        kit::form_row(ui, |ui, name| {
+            if name {
+                ui.strong(msg(ru, "dwg_layers.col.part", &[]));
+                return;
+            }
+            ui.horizontal(|ui| {
+                for (k, c) in cols.iter().enumerate() {
+                    cell(ui, k, &mut |ui| {
+                        ui.strong(c);
+                    });
+                }
+            });
+        });
         for (i, r) in t.rows.iter_mut().enumerate() {
             let at = part(ru, i);
-            let lid = ui.label(&at).id;
-            widgets::TextField::new(&mut r.name)
-                .id_salt(("dwg_layers.name", i))
-                .labelled_by(lid, &format!("{}, {at}", cols[0]))
-                .width(NAME_W)
-                .error(bad.contains(&i))
-                .show(ui, th);
-            let mut color = f64::from(r.color);
-            widgets::NumberField::new(("dwg_layers.color", i), &mut color, fmt)
-                .labelled_by(lid, &format!("{}, {at}", cols[1]))
-                .range(0.0, 255.0)
-                .width(CELL_W)
-                .show(ui, th);
-            r.color = color.round().clamp(0.0, 255.0) as u8;
-            widgets::NumberField::new(("dwg_layers.weight", i), &mut r.weight, fmt)
-                .labelled_by(lid, &format!("{}, {at}", cols[2]))
-                .decimals(2)
-                .step(0.05)
-                .range(0.0, LAYER_WEIGHT_MAX)
-                .width(CELL_W)
-                .show(ui, th);
-            let (rect, _) = ui.allocate_exact_size(Vec2::splat(control::CHECK), Sense::hover());
-            if let Some([r, g, b]) = ddc_io::drawing_model::aci_rgb(i32::from(r.color)).filter(|_| r.color > 0) {
-                ui.painter().rect_filled(rect, 2.0, Color32::from_rgb(r, g, b));
-            }
-            ui.end_row();
+            let lid = egui::Id::new(("dwg_layers.part", i));
+            kit::form_row(ui, |ui, name| {
+                if name {
+                    ui.label(&at);
+                    return;
+                }
+                ui.horizontal(|ui| {
+                    cell(ui, 0, &mut |ui| {
+                        widgets::TextField::new(&mut r.name)
+                            .id_salt(("dwg_layers.name", i))
+                            .labelled_by(lid, &format!("{}, {at}", cols[0]))
+                            .width(NAME_W)
+                            .error(bad.contains(&i))
+                            .show(ui, th);
+                    });
+                    let mut color = f64::from(r.color);
+                    cell(ui, 1, &mut |ui| {
+                        widgets::NumberField::new(("dwg_layers.color", i), &mut color, fmt)
+                            .labelled_by(lid, &format!("{}, {at}", cols[1]))
+                            .range(0.0, 255.0)
+                            .width(CELL_W)
+                            .show(ui, th);
+                    });
+                    r.color = color.round().clamp(0.0, 255.0) as u8;
+                    cell(ui, 2, &mut |ui| {
+                        widgets::NumberField::new(("dwg_layers.weight", i), &mut r.weight, fmt)
+                            .labelled_by(lid, &format!("{}, {at}", cols[2]))
+                            .decimals(2)
+                            .step(0.05)
+                            .range(0.0, LAYER_WEIGHT_MAX)
+                            .width(CELL_W)
+                            .show(ui, th);
+                    });
+                    let (rect, _) = ui.allocate_exact_size(Vec2::splat(control::CHECK), Sense::hover());
+                    if let Some([r, g, b]) = ddc_io::drawing_model::aci_rgb(i32::from(r.color)).filter(|_| r.color > 0) {
+                        ui.painter().rect_filled(rect, 2.0, Color32::from_rgb(r, g, b));
+                    }
+                });
+            });
         }
     });
 }

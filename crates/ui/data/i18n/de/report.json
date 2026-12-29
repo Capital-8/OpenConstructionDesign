@@ -22,5 +22,6 @@
  "report.model.fail": "Die Kopie des Modells konnte nicht erstellt werden, es wurde nichts gespeichert: {err}",
  "report.crash.notice": "Die vorherige Sitzung wurde durch einen Absturz beendet.",
  "report.ended.notice": "Die vorherige Sitzung wurde unerwartet beendet.",
- "report.crash.action": "Problem melden"
+ "report.crash.action": "Problem melden",
+ "report.no_log": "Es gibt noch kein Protokoll."
 }

@@ -21,5 +21,7 @@
  "tagt.save_first": "יש לשמור תחילה את הסוג",
  "tagt.empty": "יש להוסיף לפחות פרמטר אחד",
  "tagt.given": "תגיות ששונו: {n}",
- "tagt.failed": "סוגי תגיות: {e}"
+ "tagt.failed": "סוגי תגיות: {e}",
+ "cmd.ann.tag_types": "סוגי תגיות…",
+ "cmd.ann.tag_types.desc": "קובע אילו פרמטרים מציגה התגית ובכמה שורות."
 }

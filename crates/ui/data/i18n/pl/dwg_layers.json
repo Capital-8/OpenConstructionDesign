@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "To nie jest plik warstw",
  "dwg_layers.err.version": "Ten program nie odczytuje wersji {version} pliku warstw",
  "dwg_layers.err.part": "Wiersz {row}: nie ma części rysunku {part}",
- "dwg_layers.err.value": "{part}: nie można odczytać nazwy, koloru lub grubości"
+ "dwg_layers.err.value": "{part}: nie można odczytać nazwy, koloru lub grubości",
+ "cmd.view.dwg_layers": "Warstwy DWG…",
+ "cmd.view.dwg_layers.desc": "Ustala nazwę warstwy i grubość linii dla każdej części rysunku DWG."
 }

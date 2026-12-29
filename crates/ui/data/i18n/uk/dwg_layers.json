@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Це не файл шарів",
  "dwg_layers.err.version": "Ця програма не читає версію {version} файла шарів",
  "dwg_layers.err.part": "Рядок {row}: частини креслення {part} немає",
- "dwg_layers.err.value": "{part}: назву, колір або товщину неможливо прочитати"
+ "dwg_layers.err.value": "{part}: назву, колір або товщину неможливо прочитати",
+ "cmd.view.dwg_layers": "Шари DWG…",
+ "cmd.view.dwg_layers.desc": "Задає назву шару й товщину лінії для кожної частини креслення DWG."
 }

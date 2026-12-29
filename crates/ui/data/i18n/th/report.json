@@ -22,5 +22,6 @@
  "report.model.fail": "ไม่สามารถทำสำเนาโมเดลได้ จึงไม่ได้บันทึกอะไร: {err}",
  "report.crash.notice": "เซสชันก่อนหน้าจบลงเพราะการขัดข้อง",
  "report.ended.notice": "เซสชันก่อนหน้าสิ้นสุดลงโดยไม่คาดคิด",
- "report.crash.action": "รายงานปัญหา"
+ "report.crash.action": "รายงานปัญหา",
+ "report.no_log": "ยังไม่มีบันทึก"
 }

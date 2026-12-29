@@ -30,5 +30,6 @@
  "dim_style.text_named": "文字 {h} mm",
  "dim_style.hint": "此处的更改会改变项目中使用该样式的所有对象。",
  "dim_style.hint_unset": "没有样式的标注遵循制图标准。Shift+单击可选择更多标注。",
- "dim_style.hint_unset_text": "选择样式或输入高度：它将成为所选文字的样式。"
+ "dim_style.hint_unset_text": "选择样式或输入高度：它将成为所选文字的样式。",
+ "dim_style.templates": "使用此样式的视图样板：{n}"
 }

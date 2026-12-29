@@ -21,5 +21,7 @@
  "tagt.save_first": "Najprije spremite vrstu",
  "tagt.empty": "Dodajte barem jedan parametar",
  "tagt.given": "Promijenjene oznake: {n}",
- "tagt.failed": "Vrste oznaka: {e}"
+ "tagt.failed": "Vrste oznaka: {e}",
+ "cmd.ann.tag_types": "Vrste oznaka…",
+ "cmd.ann.tag_types.desc": "Određuje koje parametre oznaka prikazuje i u koliko redaka."
 }

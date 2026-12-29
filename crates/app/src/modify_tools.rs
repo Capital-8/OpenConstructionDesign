@@ -3281,6 +3281,7 @@ pub fn register(a: &mut EditorApp) {
         ("ann.dim_auto", h_dim_auto),
         ("ann.tag", h_tag),
         ("ann.tag_all", h_tag_all),
+        ("ann.tag_types", |a| tag_types_ui::open(&a.ed, &[])),
         ("ann.number", h_number),
         ("ann.measure_distance", h_ms_distance),
         ("ann.measure_gap", h_ms_clear),

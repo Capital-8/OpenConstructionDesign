@@ -22,5 +22,6 @@
  "report.model.fail": "Mallin kopiota ei voitu tehdä, mitään ei tallennettu: {err}",
  "report.crash.notice": "Edellinen istunto päättyi kaatumiseen.",
  "report.ended.notice": "Edellinen istunto päättyi odottamatta.",
- "report.crash.action": "Ilmoita ongelmasta"
+ "report.crash.action": "Ilmoita ongelmasta",
+ "report.no_log": "Lokia ei ole vielä."
 }

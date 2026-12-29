@@ -30,5 +30,6 @@
  "dim_style.text_named": "Text {h} mm",
  "dim_style.hint": "Eine Änderung hier ändert alles im Projekt mit diesem Stil.",
  "dim_style.hint_unset": "Ohne Stil folgt das Maß der Zeichnungsnorm. Umschalt+Klick wählt weitere Maße aus.",
- "dim_style.hint_unset_text": "Stil wählen oder Höhe eingeben: Sie wird ein Stil der ausgewählten Texte."
+ "dim_style.hint_unset_text": "Stil wählen oder Höhe eingeben: Sie wird ein Stil der ausgewählten Texte.",
+ "dim_style.templates": "Ansichtsvorlagen mit diesem Stil: {n}"
 }

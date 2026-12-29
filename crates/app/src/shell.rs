@@ -2362,6 +2362,7 @@ pub(crate) fn has_content(ed: &crate::editor::Editor) -> bool {
         || !ed.rooms.is_empty()
         || ed.model.has_solids().unwrap_or(false)
         || model_has_elements(ed)
+        || crate::plan_empty::annotated(ed)
 }
 
 /// Some level holds an element; the editor's lists above hold only the active one.

@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Bu qatlamlar fayli emas",
  "dwg_layers.err.version": "Bu dastur qatlamlar faylining {version} versiyasini o‘qimaydi",
  "dwg_layers.err.part": "{row}-qator: chizmaning {part} qismi yo‘q",
- "dwg_layers.err.value": "{part}: nom, rang yoki qalinlikni o‘qib bo‘lmaydi"
+ "dwg_layers.err.value": "{part}: nom, rang yoki qalinlikni o‘qib bo‘lmaydi",
+ "cmd.view.dwg_layers": "DWG qatlamlari…",
+ "cmd.view.dwg_layers.desc": "DWG chizmasining har bir qismi uchun qatlam nomi va chiziq qalinligini belgilaydi."
 }

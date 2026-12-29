@@ -22,5 +22,6 @@
  "report.model.fail": "La copie du modèle n'a pas pu être créée, rien n'a été enregistré : {err}",
  "report.crash.notice": "La session précédente s'est terminée par un plantage.",
  "report.ended.notice": "La session précédente s'est terminée de façon inattendue.",
- "report.crash.action": "Signaler un problème"
+ "report.crash.action": "Signaler un problème",
+ "report.no_log": "Il n’y a pas encore de journal."
 }

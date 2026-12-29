@@ -21,5 +21,7 @@
  "tagt.save_first": "Hãy lưu loại trước",
  "tagt.empty": "Thêm ít nhất một tham số",
  "tagt.given": "Số nhãn đã đổi: {n}",
- "tagt.failed": "Các loại nhãn: {e}"
+ "tagt.failed": "Các loại nhãn: {e}",
+ "cmd.ann.tag_types": "Các loại nhãn…",
+ "cmd.ann.tag_types.desc": "Đặt các tham số mà nhãn hiển thị và số dòng."
 }

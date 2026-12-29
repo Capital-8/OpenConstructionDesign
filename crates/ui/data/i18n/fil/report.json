@@ -22,5 +22,6 @@
  "report.model.fail": "Hindi nagawa ang kopya ng model, walang nai-save: {err}",
  "report.crash.notice": "Nagtapos sa crash ang nakaraang session.",
  "report.ended.notice": "Hindi inaasahang nagtapos ang nakaraang session.",
- "report.crash.action": "Mag-ulat ng problema"
+ "report.crash.action": "Mag-ulat ng problema",
+ "report.no_log": "Wala pang log."
 }

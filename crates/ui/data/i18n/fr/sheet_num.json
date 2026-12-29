@@ -13,5 +13,7 @@
  "sheet_num.gap": "Manquants entre {from} et {to} : {n}",
  "sheet_num.off": "{number} ne suit pas le modèle {pattern}",
  "sheet_num.err.pattern": "Le modèle est votre propre texte avec une seule suite de signes # pour le compteur, par exemple {example}",
- "sheet_num.err.range": "Le premier numéro et le pas sont des entiers jusqu'à {max}, le pas valant au moins 1"
+ "sheet_num.err.range": "Le premier numéro et le pas sont des entiers jusqu'à {max}, le pas valant au moins 1",
+ "cmd.view.sheet_numbers": "Numéros de feuilles…",
+ "cmd.view.sheet_numbers.desc": "Numérote les feuilles selon un seul modèle. Les anciens et nouveaux numéros sont d’abord affichés."
 }

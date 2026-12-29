@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Este não é um arquivo de camadas",
  "dwg_layers.err.version": "Este programa não lê a versão {version} do arquivo de camadas",
  "dwg_layers.err.part": "Linha {row}: não existe a parte do desenho {part}",
- "dwg_layers.err.value": "{part}: não é possível ler o nome, a cor ou a espessura"
+ "dwg_layers.err.value": "{part}: não é possível ler o nome, a cor ou a espessura",
+ "cmd.view.dwg_layers": "Camadas DWG…",
+ "cmd.view.dwg_layers.desc": "Define o nome da camada e a espessura da linha de cada parte de um desenho DWG."
 }

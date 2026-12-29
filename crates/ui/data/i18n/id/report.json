@@ -22,5 +22,6 @@
  "report.model.fail": "Salinan model tidak dapat dibuat, tidak ada yang disimpan: {err}",
  "report.crash.notice": "Sesi sebelumnya berakhir karena crash.",
  "report.ended.notice": "Sesi sebelumnya berakhir secara tak terduga.",
- "report.crash.action": "Laporkan masalah"
+ "report.crash.action": "Laporkan masalah",
+ "report.no_log": "Belum ada log."
 }

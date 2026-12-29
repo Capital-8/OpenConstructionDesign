@@ -13,5 +13,7 @@
  "sheet_num.gap": "Missing between {from} and {to}: {n}",
  "sheet_num.off": "{number} does not follow the pattern {pattern}",
  "sheet_num.err.pattern": "The pattern is your own text with one row of # signs for the counter, for example {example}",
- "sheet_num.err.range": "The first number and the step are whole numbers up to {max}, the step at least 1"
+ "sheet_num.err.range": "The first number and the step are whole numbers up to {max}, the step at least 1",
+ "cmd.view.sheet_numbers": "Sheet numbers…",
+ "cmd.view.sheet_numbers.desc": "Numbers the sheets by one pattern. Old and new numbers are shown first."
 }

@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Ovo nije datoteka slojeva",
  "dwg_layers.err.version": "Ovaj program ne čita verziju {version} datoteke slojeva",
  "dwg_layers.err.part": "Redak {row}: ne postoji dio crteža {part}",
- "dwg_layers.err.value": "{part}: naziv, boju ili debljinu nije moguće pročitati"
+ "dwg_layers.err.value": "{part}: naziv, boju ili debljinu nije moguće pročitati",
+ "cmd.view.dwg_layers": "DWG slojevi…",
+ "cmd.view.dwg_layers.desc": "Određuje naziv sloja i debljinu linije za svaki dio DWG crteža."
 }

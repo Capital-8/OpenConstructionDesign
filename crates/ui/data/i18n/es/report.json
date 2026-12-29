@@ -22,5 +22,6 @@
  "report.model.fail": "No se pudo crear la copia del modelo; no se guardó nada: {err}",
  "report.crash.notice": "La sesión anterior terminó con un fallo.",
  "report.ended.notice": "La sesión anterior terminó de forma inesperada.",
- "report.crash.action": "Informar de un problema"
+ "report.crash.action": "Informar de un problema",
+ "report.no_log": "Todavía no hay ningún registro."
 }
