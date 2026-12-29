@@ -38,6 +38,7 @@
  "project.save_failed.body": "The file could not be written: {detail}. The previous file is unchanged and your edits are still here. Free up disk space or choose another folder.",
  "project.upgraded": "Project upgraded to the current format. Previous version of the file: {backup}",
  "project.upgraded_ro": "Project upgraded to the current format in the working copy. The file was not changed.",
+ "project.values_withdrawn": "No value is shipped any more for: {fields}. Please enter yours in Design values.",
  "project.read_only_toast": "Opened read-only: Save will ask for a new name",
  "project.filter": "DDC project",
  "project.menu.recent": "Recent projects",
