@@ -44,8 +44,12 @@ pub(super) fn walk(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (f
         let on = |r: &&egui::WidgetRect| r.enabled && r.sense.is_focusable();
         w.layer_ids().flat_map(|l| w.get_layer(l)).filter(on).map(|r| r.id.value()).collect()
     });
-    let own = |c: &&Control| p.inner.is_none_or(|w| w.expand(40.0).contains(c.rect.center()));
-    let want: Vec<&Control> = p.controls.iter().filter(|c| live.contains(&c.id) && !c.clipped_out).filter(own).collect();
+    // what lies under a question belongs to another layer and takes no input
+    let own = |(c, l): &(&Control, &Option<egui::LayerId>)| {
+        p.inner.is_none_or(|w| w.expand(40.0).contains(c.rect.center()) && l.is_none_or(|l| l.id == id))
+    };
+    let all = std::iter::zip(&p.controls, &p.ctl_layer).filter(own).map(|(c, _)| c);
+    let want: Vec<&Control> = all.filter(|c| live.contains(&c.id) && !c.clipped_out).collect();
     // by name as well: a control may get another automatic id once something before it changes
     let mut order: Vec<Control> = vec![];
     if let Some(f) = ctx.memory(|m| m.focused()) {
@@ -162,7 +166,7 @@ fn tab_walks_the_link_question() {
     walked(&[|| drop(crate::link::panel::consent_layout_probe(&mut app_neutral(Lang::En)))]);
 }
 
-/// Cancel and Esc close an unchanged wall type at once and ask about a changed one.
+/// The cross and Esc close an unchanged wall type at once and ask about a changed one.
 #[test]
 fn a_changed_wall_type_is_not_left_without_an_answer() {
     use crate::shell::panels::wall_type_editor as we;
@@ -173,7 +177,7 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
         let id = ed.walls[0].wall_type;
         let was = ed.model.wall_type_layers_full(id).unwrap().len();
         // what leaves it, the answer, whether the window goes, whether the layer is stored
-        let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cancel", "profile_sketch.ask.discard_changes", true, false), ("cancel", "dlg.save", true, true)];
+        let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cross", "profile_sketch.ask.discard_changes", true, false), ("cross", "dlg.save", true, true)];
         for (by, answer, goes, stored) in cases {
             let mut d = we::WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
             if !answer.is_empty() {
@@ -182,7 +186,7 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
             let (ctx, mut th) = driven_ctx();
             let shown = Cell::new(true);
             let mut go = |events: Vec<egui::Event>, id: egui::Id| {
-                pass_on(&ctx, &mut th, id, (1600.0, 1600.0), events, &mut |c| {
+                pass_on(&ctx, &mut th, id, SCREEN, events, &mut |c| {
                     if shown.get() {
                         shown.set(we::window(c, &look, &cat, false, &mut ed, &mut d));
                     }
@@ -195,7 +199,7 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
             if by == "esc" {
                 go(key(egui::Key::Escape), ask);
             } else {
-                click(button(&p, by, &cat.t("wall_type.wt.cancel")).rect.center()).into_iter().for_each(|e| drop(go(e, ask)));
+                click(button(&p, by, "\u{2715}").rect.center()).into_iter().for_each(|e| drop(go(e, ask)));
             }
             assert_eq!(shown.get(), !answer.is_empty(), "{by} {answer}: asks only about changes");
             if !answer.is_empty() {
