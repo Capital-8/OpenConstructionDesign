@@ -157,6 +157,7 @@
  "whereis.arch.component": "族、块、对象、家具、放置对象、插入对象",
  "whereis.arch.refplane": "构造线、参照线、基准线、轴线",
  "whereis.arch.room": "空间、面积、场所、房间标记、房间边界",
+ "whereis.arch.wall_room": "墙矩形, 四面墙, 房间墙, 房间四面墙, 墙体方框, 墙盒",
  "whereis.arch.zone": "公寓、单元、面积组、防火分区",
  "whereis.arch.opening": "洞口、孔洞、开洞、墙洞",
  "whereis.arch.curtain_wall": "玻璃幕、立面、店面、玻璃墙",

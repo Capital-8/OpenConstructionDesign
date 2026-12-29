@@ -157,6 +157,7 @@
  "whereis.arch.component": "rodina, blok, objekt, nábytek, vložit objekt, vložit prvek",
  "whereis.arch.refplane": "konstrukční čára, vodicí čára, referenční čára, osová čára",
  "whereis.arch.room": "prostor, plocha, prostory, štítek místnosti, hranice místnosti",
+ "whereis.arch.wall_room": "stěna jako obdélník, čtyři stěny, stěny místnosti, stěny místností, místnost ze čtyř stěn, krabice ze stěn",
  "whereis.arch.zone": "byt, jednotka, skupina ploch, požární úsek",
  "whereis.arch.opening": "díra, výřez, prostup stěnou, otvor ve stěně",
  "whereis.arch.curtain_wall": "zasklení, fasáda, výkladec, skleněná stěna",

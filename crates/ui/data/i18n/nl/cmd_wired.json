@@ -157,6 +157,7 @@
  "whereis.arch.component": "familie, blok, object, meubilair, object plaatsen, object invoegen",
  "whereis.arch.refplane": "constructielijn, hulplijn, referentielijn, asslijn",
  "whereis.arch.room": "ruimte, oppervlak, vertrek, ruimtelabel, ruimtegrens",
+ "whereis.arch.wall_room": "wand als rechthoek, vier wanden, wanden van de ruimte, wanden voor ruimtes, kamer, doos van wanden",
  "whereis.arch.zone": "appartement, eenheid, gebiedsgroep, brandcompartiment",
  "whereis.arch.opening": "gat, holte, uitsparing, wandopening",
  "whereis.arch.curtain_wall": "beglazing, gevel, winkelfront, glazen wand",

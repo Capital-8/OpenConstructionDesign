@@ -157,6 +157,7 @@
  "whereis.arch.component": "familie, blokk, objekt, møbel, plasser objekt, sett inn objekt",
  "whereis.arch.refplane": "konstruksjonslinje, hjelpelinje, referanselinje, aksellinje",
  "whereis.arch.room": "rom, areal, lokaler, romnavn, romgrense",
+ "whereis.arch.wall_room": "vegg som rektangel, fire vegger, vegger til rom, rommets vegger, boks av vegger",
  "whereis.arch.zone": "leilighet, enhet, områdegruppe, brannseksjon",
  "whereis.arch.opening": "hull, tomrom, utskjæring, veggåpning",
  "whereis.arch.curtain_wall": "glassfasade, fasade, butikkfront, glassvegg",

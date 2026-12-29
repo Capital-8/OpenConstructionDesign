@@ -157,6 +157,7 @@
  "whereis.arch.component": "famille, bloc, objet, mobilier, placer un objet, insérer un objet",
  "whereis.arch.refplane": "ligne de construction, ligne guide, ligne de référence, ligne d'axe",
  "whereis.arch.room": "espace, surface, local, étiquette de pièce, limite de pièce",
+ "whereis.arch.wall_room": "mur rectangulaire, quatre murs, murs de la pièce, murs des pièces, boîte de murs",
  "whereis.arch.zone": "appartement, lot, groupe de surfaces, compartiment coupe-feu",
  "whereis.arch.opening": "trou, vide, découpe, ouverture de mur",
  "whereis.arch.curtain_wall": "vitrage, façade, vitrine, mur de verre",
