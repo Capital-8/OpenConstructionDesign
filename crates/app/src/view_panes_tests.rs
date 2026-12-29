@@ -539,11 +539,12 @@ fn a_parked_3d_view_has_the_words_and_units_of_the_main_one() {
     assert_eq!(v.nav.units, a.view.nav.units);
 }
 
-/// The home view is a place in the closed project: in the next one it would show empty ground.
+/// The home view and a walk are places in the closed project: in the next one they show empty ground.
 #[test]
 fn another_project_drops_the_home_view() {
     let mut v = Viewport::new();
     v.nav.home = Some((v.camera.pose(), false));
+    v.nav.toggle_walk(&mut v.camera);
     v.forget_element_state();
-    assert!(v.nav.home.is_none());
+    assert!(v.nav.home.is_none() && v.nav.walk.is_none());
 }
