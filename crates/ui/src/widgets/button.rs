@@ -192,7 +192,7 @@ pub struct Button<'a> {
     full_width: bool,
     whole: bool,
     menu: bool,
-    waits: bool,
+    waits: Option<bool>,
     desc: &'a str,
     keys: &'a str,
 }
@@ -211,7 +211,7 @@ impl<'a> Button<'a> {
             full_width: false,
             whole: false,
             menu: false,
-            waits: matches!(variant, Variant::Primary | Variant::Danger),
+            waits: None,
             desc: "",
             keys: "",
         }
@@ -254,10 +254,15 @@ impl<'a> Button<'a> {
         self.whole = true;
         self
     }
-    /// Uses what the fields of its window hold: a press waits while one of them refused its text.
-    /// The primary and the filled danger button always do.
+    /// Takes the numbers of its window or panel: a press waits while a field there refused its
+    /// text. The primary button of a window does so by itself.
     pub fn waits(mut self) -> Self {
-        self.waits = true;
+        self.waits = Some(true);
+        self
+    }
+    /// A primary button that takes no number of its window: it works at once.
+    pub fn at_once(mut self) -> Self {
+        self.waits = Some(false);
         self
     }
     /// The button opens a menu: the arrow of a closed list stands after the label.
@@ -375,7 +380,8 @@ impl<'a> Button<'a> {
             });
         let h = lines.as_ref().map_or(h, |g| h.max(g.size().y + 2.0 * space::SM));
         let (rect, mut resp) = ui.allocate_exact_size(Vec2::new(w, h), Sense::click());
-        if self.waits && resp.clicked() && super::field::waits_for_field(ui) {
+        let waits = || self.waits.unwrap_or_else(|| self.variant == Variant::Primary && super::field::keeps_refused(ui));
+        if resp.clicked() && waits() && super::field::waits_for_field(ui) {
             use egui::response::Flags;
             resp.flags.remove(Flags::CLICKED | Flags::FAKE_PRIMARY_CLICKED);
         }

@@ -720,7 +720,7 @@ fn interface(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Vec
         if focus {
             r.response.request_focus();
         }
-        let enter = r.response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let enter = crate::ui_kit::enter_left(ui, &r.response);
         if (ok || enter) && !name.trim().is_empty() {
             out.push(Out::SaveLayout(std::mem::take(name)));
         }

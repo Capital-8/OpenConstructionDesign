@@ -853,7 +853,7 @@ impl EditorApp {
                 .hint(&hint)
                 .width(ui.available_width())
                 .show(ui, th);
-            let enter = out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let enter = crate::ui_kit::enter_out(ui, &out);
             ui.add_space(space::XS);
             let go = c.t("start.ai.go");
             let tip = format!("{}  \u{b7}  Ctrl+J", c.t("cmd.ai.home.desc"));

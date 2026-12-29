@@ -1686,6 +1686,7 @@ fn refused_text(step: &LenStep, kind: NumKind, lo: f64, hi: f64, ru: bool) -> Op
 /// Says the refusals the fields of this window met since the last frame.
 pub fn say_refusals(ctx: &egui::Context, ed: &mut crate::editor::Editor) {
     use ddc_ui::widgets::field::{take_refusal, Why};
+    ddc_ui::widgets::field::sweep(ctx);
     let dragged = drag_refusal(ctx);
     let Some(r) = take_refusal(ctx).or(dragged) else { return };
     let why = match r.why {
@@ -1759,7 +1760,7 @@ fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f6
     let (shown, pass) = (opt_text(cur, kind, ru), ui.ctx().cumulative_pass_nr());
     // a field that vanished lost its text; one left behind belongs to the value it was typed for
     let live = left.pass + 1 >= pass && (!left.held || left.shown == shown);
-    let stored = wf::reopened(ui, id).or(stored.filter(|_| live));
+    let stored = wf::reopened(ui, id, &shown).or(stored.filter(|_| live));
     let edited = stored.is_some();
     // a number on its way into the range is no error until it was refused
     let reason = stored.as_ref().and_then(|s| {
@@ -1800,10 +1801,10 @@ fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f6
     let stays = wf::keeps_refused(ui);
     let field = out.response.id;
     let refusal = |why: String, open: bool| wf::Refusal { label: k.to_string(), why: wf::Why::Text(why), open };
-    if keep && stays {
+    if keep {
         let step = opt_step(&text, cur, kind, lo, hi, ru);
         if let Some(why) = refused_text(&step, kind, lo, hi, ru) {
-            wf::hold(ui, field, id, &text, refusal(why, true));
+            wf::hold(ui, field, id, &text, &shown, false, refusal(why, stays));
             holds = true;
         }
     }
@@ -1819,7 +1820,7 @@ fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f6
             }
             ui.data_mut(|d| d.insert_temp(tried_id, text.clone()));
             if stays || !enter {
-                wf::hold(ui, field, id, &text, r);
+                wf::hold(ui, field, id, &text, &shown, true, r);
                 holds = true;
             }
             if enter {

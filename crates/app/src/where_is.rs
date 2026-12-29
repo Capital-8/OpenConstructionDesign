@@ -130,7 +130,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, reg: &Registry, cat: &Catalog) -> Op
     if std::mem::take(&mut w.focus) {
         out.response.request_focus();
     }
-    let enter = out.response.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let enter = crate::ui_kit::enter_left(ui, &out.response);
     ui.add_space(space::SM);
     let hits = find(reg, cat, &w.query);
     if enter {

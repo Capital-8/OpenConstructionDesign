@@ -353,9 +353,7 @@ fn bar_ui(
                     .right_aligned()
                     .width(control::FIELD_MIN_W + space::XXL)
                     .show(ui, th);
-                enter = out.committed
-                    && !out.cancelled
-                    && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                enter = !out.cancelled && crate::ui_kit::enter_out(ui, &out);
             }
             // read again after this frame's edit: Apply must not take text it cannot read
             reason = reason_for(&ma.val, ma.kind == ArrayKind::Radial, ru, parse);

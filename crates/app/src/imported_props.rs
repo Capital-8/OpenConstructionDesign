@@ -621,7 +621,7 @@ fn row_label(name: &str) -> String {
 }
 
 fn enter(ui: &egui::Ui, r: &egui::Response) -> bool {
-    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+    crate::ui_kit::enter_left(ui, &r)
 }
 
 /// Stored properties of the selected bodies, editable; nothing when no body is selected.

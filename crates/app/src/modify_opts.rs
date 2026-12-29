@@ -317,6 +317,7 @@ pub fn typed_chip(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Response {
 pub fn done_button(ui: &mut egui::Ui, th: &Theme, ru: bool, label: &str) -> bool {
     let tip = crate::tr_lang(ru, "offset_opts.done_tip", &[]);
     Button::primary(label)
+        .waits()
         .small()
         .tooltip(&tip, "Enter")
         .show(ui, th)
