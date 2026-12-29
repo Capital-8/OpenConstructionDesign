@@ -1973,7 +1973,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 // no typed value: Enter drops the grip where it is
                 return handle(ed, Event::Release(a.now));
             };
-            let v = match crate::units::parse_signed_len(&txt, ed.tool.units) {
+            let v = match crate::units::parse_typed_signed(&txt, ed.tool.units, crate::units::ui_decimal_mark()) {
                 Ok(v) => v,
                 Err(e) => {
                     ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
@@ -2067,7 +2067,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         }
         Event::Key(Key::Enter) if ed.grip.typing.is_some() => {
             let (k, s) = ed.grip.typing.take().expect("typing");
-            let v = match crate::units::parse_signed_len(&s, ed.tool.units) {
+            let v = match crate::units::parse_typed_signed(&s, ed.tool.units, crate::units::ui_decimal_mark()) {
                 Ok(v) => v,
                 Err(e) => {
                     ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));

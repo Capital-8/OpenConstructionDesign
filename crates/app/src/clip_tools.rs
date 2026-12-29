@@ -1045,7 +1045,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
         }
         Event::Char(c) if with(|s| matches!(s.armed, Some(Armed::Paste(_)))) => {
             let begun = with(|s| !s.input.is_empty());
-            let known = c.is_ascii_digit() || "-+.,<@".contains(c) || (begun && "=m;".contains(c));
+            let known = c.is_ascii_digit() || "-+.,<@".contains(c) || (begun && "=m;'\"/".contains(c));
             if known {
                 with(|s| {
                     if s.input.len() < 32 {

@@ -272,6 +272,13 @@ pub(crate) fn target(s: Sel) -> Option<Target> {
 /// Shortest reference or target length the scale tool accepts, m.
 const SCALE_EPS: f64 = 1e-6;
 
+/// Clicks nearer than this are one point, m: they give neither a distance nor a direction.
+const SAME_POINT: f64 = 1e-6;
+
+fn same_point() -> Out {
+    Out::Refused(crate::tr("drafting_tools.free.zero", &[]))
+}
+
 /// Factor of the scale tool: new length (base to `c`) over reference length (base to `r`).
 fn scale_factor(o: V2, r: V2, c: V2) -> Option<f64> {
     let (l0, l1) = ((r - o).len(), (c - o).len());
@@ -871,7 +878,9 @@ impl ModTool {
             }
             (true, [o, r1]) => {
                 let (o, total) = (*o, self.sweep(c));
-                let step = total / (n - 1) as f64;
+                // a full circle puts no copy on the original
+                let full = (total - std::f64::consts::TAU).abs() < 1e-9;
+                let step = total / if full { n } else { n - 1 } as f64;
                 for k in 1..n {
                     let a = step * k as f64;
                     v.push(Box::new(move |p| rot(p, o, a)));
@@ -1039,6 +1048,16 @@ impl ModTool {
             if let Some(o) = self.blocked(ed) {
                 return o;
             }
+        }
+        let from = match (self.op, self.pts.as_slice()) {
+            (Op::Move | Op::Copy, [p0, ..]) => Some(*p0),
+            (Op::Array, [p0, ..]) => Some(*p0),
+            // a ray needs a point away from the centre
+            (Op::Rotate, [o, ..]) => Some(*o),
+            _ => None,
+        };
+        if from.is_some_and(|q| (p - q).len() < SAME_POINT) {
+            return same_point();
         }
         let ts: Vec<Target> = self.targets.iter().filter_map(|&s| target(s)).collect();
         match self.op {
@@ -1457,7 +1476,8 @@ impl ModTool {
         let group = ch == ' ' && !self.input.is_empty() && self.op != Op::Rotate;
         // `<` splits a Move or Copy distance from its angle
         let angle = ch == '<' && matches!(self.op, Op::Move | Op::Copy) && !self.input.contains('<');
-        if (ch.is_ascii_digit() || ".,-=+m".contains(ch) || group || angle) && self.input.len() < 32 {
+        let feet = !self.input.is_empty() && "'\"/".contains(ch);
+        if (ch.is_ascii_digit() || ".,-=+m".contains(ch) || group || angle || feet) && self.input.len() < 32 {
             self.input.push(ch);
         }
     }
@@ -1590,6 +1610,8 @@ pub struct Lane {
     pub drag: Option<(Pos2, V2, Pos2, V2)>,
     /// Another picker of the view owns the box drag.
     pub no_box: bool,
+    /// The level the last input was on.
+    level: Option<i64>,
     /// The plan rectangle in the last frame.
     pub rect: Option<egui::Rect>,
     pub filter_open: bool,
@@ -1621,6 +1643,25 @@ impl Lane {
         self.ann = None;
         self.ms = None;
         self.free = Default::default();
+    }
+
+    /// Another level came into view: what was picked on the last one is let go, the tool stays.
+    fn on_level(&mut self, level: i64) {
+        if self.level.replace(level).is_none_or(|l| l == level) {
+            return;
+        }
+        self.drag = None;
+        self.hot_tag = None;
+        if let Some(d) = &mut self.dim {
+            d.refs.clear();
+        }
+        if let Some(d) = &mut self.dist {
+            (d.src, d.rule) = (None, None);
+            d.input.clear();
+        }
+        if let Some(a) = &mut self.ann {
+            a.drag = None;
+        }
     }
 
     /// Modify tools run as the editor's session: one route for the plan, 3D and scripts.
@@ -1840,6 +1881,7 @@ impl Lane {
     ) -> bool {
         let hover = resp.hover_pos();
         self.rect = Some(resp.rect);
+        self.on_level(ed.level);
         if modify::tool(ed).is_some_and(|t| t.free) {
             // started in a drafting view: its targets are not on this plan
             modify::stop(ed);

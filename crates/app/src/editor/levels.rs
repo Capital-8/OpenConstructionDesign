@@ -316,8 +316,14 @@ impl Editor {
             crate::interact::sessions::model_tool::stop(self);
         }
         self.scheme_area = None;
+        // an edit begun on this level is not finished unseen from another one
+        let begun = |t: &crate::modify_tools::ModTool| !t.targets.is_empty() || !t.pts.is_empty() || !t.walls.is_empty();
+        if crate::interact::sessions::modify::tool(self).is_some_and(begun) {
+            crate::interact::sessions::modify::stop(self);
+        }
+        crate::interact::sessions::grip::stop(self);
+        crate::interact::sessions::grip::drop_flags(self);
         crate::roof_edge_tools::reset();
-        self.drag = None;
         self.selection.clear();
         self.level = id;
         if let Err(e) = self.reload() {

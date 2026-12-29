@@ -282,7 +282,7 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
         }
         Event::Key(Key::Enter) if typing().is_some() => {
             let (k, s) = typing().expect("typing");
-            match crate::units::parse_signed_len(&s, ed.tool.units) {
+            match crate::units::parse_typed_signed(&s, ed.tool.units, crate::units::ui_decimal_mark()) {
                 Ok(v) => {
                     set_typing(None);
                     if matches!(ed.selection.as_slice(), [Sel::Opening(_)]) {
