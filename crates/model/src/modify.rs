@@ -152,6 +152,14 @@ fn me<T>(e: ModifyError) -> Result<T, Error> {
     Err(Error::Modify(e))
 }
 
+/// Refuses distances and angles that lead to no place.
+pub(crate) fn finite(v: &[f64]) -> Result<(), Error> {
+    match v.iter().all(|x| x.is_finite()) {
+        true => Ok(()),
+        false => Err(Error::Invalid("the distance or angle is not a finite number".into())),
+    }
+}
+
 /// Orthogonal plane transform: p' = m·p + t (det −1 is a mirror).
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Xf {
@@ -162,6 +170,10 @@ pub(crate) struct Xf {
 }
 
 impl Xf {
+    /// Refuses a transform that would carry elements to no place.
+    fn checked(&self) -> Result<(), Error> {
+        finite(&[self.m[0][0], self.m[0][1], self.m[1][0], self.m[1][1], self.t.0, self.t.1])
+    }
     pub(crate) fn translate(v: P) -> Self {
         Xf {
             m: [[1.0, 0.0], [0.0, 1.0]],
@@ -761,6 +773,7 @@ pub(crate) fn apply(
     xf: Xf,
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
+    xf.checked()?;
     let out = apply_elements(db, s, ts, xf, copy)?;
     if !copy {
         follow_whole(db, s, ts, &xf)?;
@@ -865,6 +878,7 @@ fn apply_elements(
             if crate::edge_host::host_kind(table).is_some() {
                 map.hosts.insert((table, id0), n);
             }
+            carry::copy(db, s, table, id0, n)?;
             match t {
                 Target::Railing(_) => {
                     dup_rows(db, "railing_vertex", "railing", id0, &[("railing", n)])?;
@@ -873,8 +887,10 @@ fn apply_elements(
                     map.walls.insert(id0, n);
                     for (o, no) in dup_rows(db, "opening", "wall", id0, &[("wall", n)])? {
                         map.openings.insert(o, no);
+                        carry::copy(db, s, "opening", o, no)?;
                     }
                     for (o, no) in dup_rows(db, "comp", "host_wall", id0, &[("host_wall", n)])? {
+                        carry::copy(db, s, "comp", o, no)?;
                         hosted_comps.push(("comp", o, no));
                     }
                     // older files may still hold a profile of a wall that went on this id
@@ -887,11 +903,7 @@ fn apply_elements(
                     // linked to the new opening by place when the operation ends
                     if let Some(c) = fill_of(db, id0)? {
                         let nc = dup_rows(db, "comp", "id", c, &[])?[0].1;
-                        db.execute(
-                            "INSERT INTO prop(kind,ref,key,value,unit) \
-                             SELECT kind,?2,key,value,unit FROM prop WHERE kind='comp' AND ref=?1",
-                            params![c, nc],
-                        )?;
+                        carry::copy(db, s, "comp", c, nc)?;
                         map.fills.insert(n, nc);
                         hosted_comps.push(("comp", c, nc));
                     }
@@ -929,7 +941,9 @@ fn apply_elements(
                 Target::Roof(_) => {
                     dup_rows(db, "roof_vertex", "roof", id0, &[("roof", n)])?;
                     dup_rows(db, "skylight", "roof", id0, &[("roof", n)])?;
-                    dup_rows(db, "comp", "host_roof", id0, &[("host_roof", n)])?;
+                    for (c, nc) in dup_rows(db, "comp", "host_roof", id0, &[("host_roof", n)])? {
+                        carry::copy(db, s, "comp", c, nc)?;
+                    }
                 }
                 Target::Shaft(_) => {
                     dup_rows(db, "shaft_vertex", "shaft", id0, &[("shaft", n)])?;
@@ -953,6 +967,7 @@ fn apply_elements(
                     // a room is in one zone only: the copy gets copies of the rooms
                     for r in crate::zones::rooms_of(db, id0)? {
                         let nr = dup_rows(db, "room", "id", r, &[])?[0].1;
+                        carry::copy(db, s, "room", r, nr)?;
                         db.execute(
                             "INSERT INTO zone_room(room,zone) VALUES (?1,?2)",
                             params![nr, n],
@@ -960,20 +975,6 @@ fn apply_elements(
                     }
                 }
                 _ => {}
-            }
-            if matches!(
-                t,
-                Target::Mesh(_)
-                    | Target::Column(_)
-                    | Target::Beam(_)
-                    | Target::MepRun(_)
-                    | Target::Ceiling(_)
-            ) {
-                // imported properties go along with the copy
-                db.execute(
-                    "INSERT INTO prop(kind,ref,key,value,unit) \n                     SELECT kind,?2,key,value,unit FROM prop WHERE kind=?3 AND ref=?1",
-                    params![id0, n, table],
-                )?;
             }
             if hosted {
                 // the copy is placed free, then re-hosted on the copied host
@@ -989,6 +990,7 @@ fn apply_elements(
             id0
         } else {
             save(db, s, t)?;
+            carry::save(db, s, table, id0)?;
             id0
         };
         let nt = match t {
@@ -1034,6 +1036,8 @@ fn apply_elements(
             shifted.push(m);
         } else {
             transform(db, nt, xf, &map)?;
+            let (kind, moved) = table_of(nt);
+            carry::turn(db, &xf, kind, moved)?;
         }
         if let (true, Target::Room(r)) = (copy, nt) {
             crate::rooms::renumber_copy(db, r)?;
@@ -1049,6 +1053,7 @@ fn apply_elements(
         }
     }
     if copy {
+        carry::relink(db, &loaded)?;
         s.watermark(db, "load")?;
         crate::floor_loads::copy(db, &loaded)?;
         crate::mass::bool_link::copied(db, s, &loaded)?;
@@ -2314,14 +2319,9 @@ impl Model {
         Ok(())
     }
 
-    /// Move by `v` that lets go of the joins: walls, beams, pipes, ducts and trays outside `ts`
-    /// stay where they are. A device hosted on a moved element goes with it and keeps its runs.
+    /// Move by `v` that lets go of the joins: walls and beams outside `ts` stay where they are.
     pub fn move_disjoined(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
-        let mut hosted = vec![];
-        for &t in ts {
-            hosted.extend(self.hung_on(t)?.into_iter().filter(|c| !ts.contains(&Target::Component(*c))));
-        }
-        self.keep_joined("wall_move", &hosted, |m| {
+        self.mep_follow("wall_move", ts, false, |m| {
             m.modify("wall_move", |db, s| {
                 validate(db, ts)?;
                 apply(db, s, ts, Xf::translate(v), false).map(|_| ())
@@ -2332,6 +2332,7 @@ impl Model {
     /// What `move_elements(ts, v)` would do to walls, without writing: the new axis of each
     /// moved straight wall and of each joined wall that follows it. Refused like the move.
     pub fn move_preview(&self, ts: &[Target], v: P) -> Result<Vec<(i64, P, P)>, Error> {
+        Xf::translate(v).checked()?;
         let db = &self.db;
         validate(db, ts)?;
         let joined = joined_ends(db, ts)?;
@@ -2421,22 +2422,13 @@ impl Model {
             let Some(&Target::Slab(n)) = new.first() else {
                 return Err(Error::Invalid(format!("slab {slab}: the copy failed")));
             };
-            // the part keeps the slab's own values and imported properties
-            if db.query_row("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='pparam_val'", [], |r| r.get::<_, i64>(0))? > 0 {
-                s.watermark(db, "pparam_val")?;
-                db.execute(
-                    "INSERT INTO pparam_val(param,kind,ref,value) SELECT param,kind,?2,value FROM pparam_val WHERE kind='slab' AND ref=?1",
-                    params![slab, n],
-                )?;
-            }
-            db.execute(
-                "INSERT INTO prop(kind,ref,key,value,unit) SELECT kind,?2,key,value,unit FROM prop WHERE kind='slab' AND ref=?1",
-                params![slab, n],
-            )?;
             crate::stair_well::follow::slab_split(db, slab, n)?;
             save(db, s, t)?;
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;
+            if let Some((_, outline)) = left.first() {
+                carry::split(db, s, slab, n, outline)?;
+            }
             Ok(n)
         })
     }
@@ -2824,6 +2816,7 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
         s.save(db, "load", "id", id)?;
     }
     let (new, _) = split_in(db, wall, t)?;
+    carry::split_wall(db, s, wall, new, t)?;
     for (d, refs) in dims {
         let mut rs = parse_refs(&refs)?;
         let mut hit = false;
@@ -3005,6 +2998,8 @@ mod pattern;
 mod z;
 #[path = "modify_beams.rs"]
 mod beams;
+#[path = "modify_carry.rs"]
+mod carry;
 pub use line_ops::{Line, LineAt, LINE_KINDS};
 pub use pattern::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
