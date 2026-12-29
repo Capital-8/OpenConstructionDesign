@@ -1554,7 +1554,9 @@ mod tests {
             let p = d.param_by_name(&format!("Classification.{sys}")).unwrap().unwrap();
             assert_eq!(d.param_value_of(&p, "wall", dw).unwrap(), Some(PVal::Text(code.into())), "{sys}");
         }
-        assert!(d.props("wall", dw).unwrap().iter().all(|p| !p.0.starts_with("Classification.")), "no second copy");
+        // the built-in Uniclass code of a wall has no parameter here and stays a property
+        let left: Vec<String> = d.props("wall", dw).unwrap().into_iter().map(|p| p.0).filter(|k| k.starts_with("Classification.")).collect();
+        assert_eq!(left, ["Classification.Uniclass 2015"], "no second copy");
         assert_eq!(refs(&export_ifc(&d).unwrap()), r);
         // back into the same project: the code stays the one of the category
         import_ifc(&mut m, t.as_bytes()).unwrap();
@@ -1606,6 +1608,11 @@ mod tests {
         assert!(!export_ifc(&m).unwrap().contains("'FireRating'"));
         let f = TypeFacts { fire: "F 1".into(), sound: "S 1".into(), rsi: Some(1.0), rse: Some(1.0) };
         m.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        // built-in materials have a conductivity from the start
+        for l in m.wall_type_layers_full(ty).unwrap() {
+            let s = ddc_model::MaterialSpec { conductivity: None, ..ddc_model::material_defaults(&l.material) };
+            m.set_material(&l.material, &s).unwrap();
+        }
         let t = export_ifc(&m).unwrap();
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('F 1'),$)"));
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('AcousticRating',$,IFCLABEL('S 1'),$)"));

@@ -2526,7 +2526,7 @@ mod tests {
         let tag = m.tags(lv).unwrap()[0].id;
         m.drag_tags(&[(tag, (1.5, 2.5))]).unwrap();
         m.set_tag_elbow(tag, Some((0.0, 2.5))).unwrap();
-        assert_eq!(m.tag_all_in(ViewKey::Section(sec), &[TagCat::Wall], true).unwrap().len(), 2, "the two cut walls");
+        assert_eq!(m.tag_all_in(ViewKey::Section(sec), &[TagCat::Wall], true).unwrap().len(), 3, "the two cut walls and the one seen behind them");
         let a = m.add_sheet(&SheetDef::new("A-103", "Tags")).unwrap();
         let cut = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
         m.add_viewport(&vp(a, cut, 100.0, (120.0, 150.0))).unwrap();

@@ -46,8 +46,8 @@ fn a_layer_without_a_conductivity_is_named_and_gives_no_number() {
 #[test]
 fn ratings_need_entered_conductivities_and_both_surface_resistances() {
     let mut m = Model::open(":memory:").unwrap();
-    // "concrete" has a typical value for its class: it must not be taken
-    let id = m.add_slab_type("Roof", &[spec("concrete", 0.2), spec("wool x", 0.1)]).unwrap();
+    // not a built-in material: the typical value of its class must not be taken
+    let id = m.add_slab_type("Roof", &[spec("reinforced concrete", 0.2), spec("wool x", 0.1)]).unwrap();
     assert!(m.type_ratings(Layered::Slab).unwrap().is_empty());
     let mut f = TypeFacts { fire: " A 1 ".into(), rsi: Some(0.1), ..Default::default() };
     m.set_type_facts(Layered::Slab, id, &f).unwrap();
@@ -57,7 +57,7 @@ fn ratings_need_entered_conductivities_and_both_surface_resistances() {
     f.rse = Some(0.3);
     m.set_type_facts(Layered::Slab, id, &f).unwrap();
     assert_eq!(get(&m).u, None, "concrete has no conductivity of its own");
-    with_lambda(&mut m, "concrete", 2.0);
+    with_lambda(&mut m, "reinforced concrete", 2.0);
     // 0.1 + 0.2/2 + 0.1/0.04 + 0.3 = 3
     near(get(&m).u.unwrap(), 1.0 / 3.0);
     assert!(m.type_ratings(Layered::Wall).unwrap().is_empty());
@@ -68,20 +68,20 @@ fn ratings_need_entered_conductivities_and_both_surface_resistances() {
 #[test]
 fn a_typical_conductivity_in_the_result_is_named() {
     let mut m = Model::open(":memory:").unwrap();
-    let l = [spec("concrete", 0.2), spec("insulation", 0.1), spec("concrete", 0.15)];
+    let l = [spec("reinforced concrete", 0.2), spec("mineral wool insulation", 0.1), spec("reinforced concrete", 0.15)];
     let id = m.add_slab_type("Roof", &l).unwrap();
     let f = TypeFacts { rsi: Some(0.1), rse: Some(0.2), ..Default::default() };
     m.set_type_facts(Layered::Slab, id, &f).unwrap();
-    with_lambda(&mut m, "concrete", 1.75);
+    with_lambda(&mut m, "reinforced concrete", 1.75);
     assert!(m.type_ratings(Layered::Slab).unwrap().is_empty(), "no result, nothing to note");
-    with_lambda(&mut m, "insulation", 0.05);
+    with_lambda(&mut m, "mineral wool insulation", 0.05);
     let get = |m: &Model| m.type_ratings(Layered::Slab).unwrap()[&id].clone();
     near(get(&m).u.unwrap(), 0.4);
-    assert_eq!(get(&m).typical, ["concrete"], "once, though two layers have it");
-    with_lambda(&mut m, "insulation", 0.04);
-    assert_eq!(get(&m).typical, ["concrete", "insulation"]);
-    with_lambda(&mut m, "concrete", 1.8);
-    with_lambda(&mut m, "insulation", 0.05);
+    assert_eq!(get(&m).typical, ["reinforced concrete"], "once, though two layers have it");
+    with_lambda(&mut m, "mineral wool insulation", 0.04);
+    assert_eq!(get(&m).typical, ["reinforced concrete", "mineral wool insulation"]);
+    with_lambda(&mut m, "reinforced concrete", 1.8);
+    with_lambda(&mut m, "mineral wool insulation", 0.05);
     assert!(get(&m).typical.is_empty());
     assert!(!is_typical_conductivity("zz unknown", 1.0), "no class, no typical value");
 }
