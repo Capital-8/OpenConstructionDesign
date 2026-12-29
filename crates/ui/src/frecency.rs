@@ -51,7 +51,11 @@ pub fn recordable(id: &str) -> bool {
             | "mgr.keymap"
             | "help.shortcuts"
             | "mgr.settings"
+            | "app.feedback"
+            | "app.report"
+            | "app.show_log"
     ) && !id.starts_with("ui.")
+        && !id.starts_with("help.")
         && !id.starts_with('@')
 }
 
