@@ -339,6 +339,27 @@ pub fn column<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResp
     ui.with_layout(egui::Layout::top_down(side), add)
 }
 
+/// `q` as it stands in the mirror image of `of`.
+pub fn mirrored(q: Rect, of: Rect) -> Rect {
+    let x = of.left() + of.right();
+    Rect::from_min_max(egui::pos2(x - q.right(), q.top()), egui::pos2(x - q.left(), q.bottom()))
+}
+
+/// The keys of a shortcut; a "+" or "-" that is itself the key is kept ("+", "Ctrl++").
+pub fn key_parts(keys: &str) -> impl Iterator<Item = &str> {
+    keys.split(' ').flat_map(|word| {
+        let mut rest = word;
+        std::iter::from_fn(move || {
+            let mut chars = rest.char_indices();
+            chars.next()?;
+            let cut = chars.find(|(_, c)| *c == '+').map_or(rest.len(), |(i, _)| i);
+            let key = &rest[..cut];
+            rest = rest.get(cut + 1..).unwrap_or("");
+            Some(key)
+        })
+    })
+}
+
 /// Keyboard shortcut chip: each key in its own rounded cap.
 pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     // a key combination is read from the left in every language
@@ -351,7 +372,7 @@ pub fn keycap(ui: &mut Ui, th: &Theme, keys: &str) {
     let font = th.font(Role::Keycap);
     ui.spacing_mut().item_spacing.x = space::XS;
     let keys = crate::commands::os_keys(keys);
-    for k in keys.split('+').filter(|k| !k.is_empty()) {
+    for k in key_parts(&keys) {
         let g = ui
             .painter()
             .layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));
@@ -759,7 +780,7 @@ pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &st
     let font = th.font(Role::Keycap);
     let keys = crate::commands::os_keys(keys);
     let mut x = right.x;
-    for k in keys.split(['+', ' ']).filter(|k| !k.is_empty()).rev() {
+    for k in key_parts(&keys).collect::<Vec<_>>().into_iter().rev() {
         let g = p.layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));
         let w = (g.size().x + space::MD).max(control::KEYCAP_H);
         let r = Rect::from_min_size(
@@ -783,8 +804,7 @@ pub fn paint_keycaps(p: &egui::Painter, th: &Theme, right: egui::Pos2, keys: &st
 pub fn keycaps_width(p: &egui::Painter, th: &Theme, keys: &str) -> f32 {
     let font = th.font(Role::Keycap);
     let keys = crate::commands::os_keys(keys);
-    let caps = keys.split(['+', ' ']).filter(|k| !k.is_empty());
-    let w: f32 = caps
+    let w: f32 = key_parts(&keys)
         .map(|k| {
             let g = p.layout_no_wrap(k.to_string(), font.clone(), th.c("text.secondary"));
             (g.size().x + space::MD).max(control::KEYCAP_H) + space::XS
@@ -797,6 +817,29 @@ pub fn keycaps_width(p: &egui::Painter, th: &Theme, keys: &str) -> f32 {
 mod tip_tests {
     use super::*;
     use crate::theme::{Density, Mode};
+
+    #[test]
+    fn a_plus_that_is_the_key_keeps_its_cap() {
+        let parts = |k| key_parts(k).collect::<Vec<_>>();
+        assert_eq!(parts("+"), ["+"]);
+        assert_eq!(parts("Alt++"), ["Alt", "+"]);
+        assert_eq!(parts("Ctrl+-"), ["Ctrl", "-"]);
+        assert_eq!(parts("Ctrl+Alt+5"), ["Ctrl", "Alt", "5"]);
+        assert_eq!(parts("W A"), ["W", "A"]);
+        assert!(parts("").is_empty());
+        let th = Theme::new(Mode::Light, Density::Comfortable);
+        let ctx = crate::theme::headless_ctx();
+        let _ = ctx.run(Default::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                assert!(keycaps_width(ui.painter(), &th, "+") > 0.0);
+                let before = ui.cursor().left();
+                ui.horizontal(|ui| {
+                    keycap(ui, &th, "+");
+                    assert!(ui.min_rect().right() > before, "no cap for the plus key");
+                });
+            });
+        });
+    }
 
     /// Runs frames with the pointer on a button; returns the tooltip area's rect per frame.
     fn run(times: &[f64]) -> (egui::Rect, Vec<Option<egui::Rect>>) {
