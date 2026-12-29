@@ -1458,12 +1458,16 @@ impl EditorApp {
         project: Option<&Path>,
         unbound: bool,
     ) -> Result<(), String> {
+        let seen = project.and_then(|p| {
+            let stamp = crate::project::file_stamp(p);
+            stamp.filter(|_| self.project_ui.offered_time().is_some_and(|t| file_time_of(p) == Some(t)))
+        });
         let work = crate::project::WorkFile::create().map_err(|e| e.to_string())?;
         let m = Model::open_snapshot(snap, work.path()).map_err(|e| e.to_string())?;
         self.ed.replace_model(m).map_err(|e| e.to_string())?;
         match project.filter(|_| unbound) {
             Some(damaged) => self.ed.project_recovered_unbound(work, damaged),
-            None => self.ed.project_recovered(work, project),
+            None => self.ed.project_recovered(work, project, seen),
         }
         Ok(())
     }
