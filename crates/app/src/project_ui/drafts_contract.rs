@@ -28,12 +28,13 @@ const REGISTERED: &[(&str, &str)] = &[
     ("data_ui.rs", "crate::data_ui::info_draft"),
     // Staged cells and the definition form of the schedules window.
     ("schedule/multi_ui.rs", "crate::schedule::multi_ui::draft_count"),
-    // The last model check is a result, not an edit; drafts.rs says why it asks nothing.
-    ("ai/ui/checks.rs", "crate::ai::ui::checks::last"),
     // The AI status reads each frame's state and holds no edit; drafts.rs says why it asks nothing.
     ("ai/ui/status.rs", "crate::ai::ui::status::latest"),
     // The units dialog keeps one pick until OK; drafts.rs says why it asks nothing.
     ("shell/units_win.rs", "crate::shell::units_win::is_open"),
+    // The form of a project parameter and the draft of a tag type.
+    ("params_ui.rs", "crate::params_ui::draft_name"),
+    ("tools/tag_types_ui.rs", "crate::modify_tools::tag_types_ui::draft_name"),
 ];
 
 /// Modules whose drafts Discard and Save all reach (`crate::<module>::{discard,save}_drafts`).
@@ -45,6 +46,8 @@ const ACTIONS: &[&str] = &[
     "shell::panels::browser",
     "data_ui",
     "schedule::multi_ui",
+    "params_ui",
+    "modify_tools::tag_types_ui",
 ];
 
 /// Not a project draft; the reason says what ends the state instead.

@@ -4,6 +4,7 @@
 //! The card asks once, at most once more, and sends nothing: its button opens the project's page.
 use std::time::Duration;
 
+use ddc_ui::sem::space;
 use ddc_ui::widgets::Button;
 
 use crate::shell::EditorApp;
@@ -255,6 +256,14 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     }
 }
 
+/// A wrapping row one line high to start with: a centred row laid straight into the card takes all
+/// the height left, and a card that tall has no room on the next frame.
+fn line(ui: &mut egui::Ui, rtl: bool, add: impl FnOnce(&mut egui::Ui)) {
+    let row = if rtl { egui::Layout::right_to_left } else { egui::Layout::left_to_right };
+    let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+    ui.allocate_ui_with_layout(size, row(egui::Align::Center).with_main_wrap(true), add);
+}
+
 /// A solid five-pointed star.
 fn star_mark(ui: &mut egui::Ui, size: f32, color: egui::Color32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
@@ -283,19 +292,18 @@ fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect
     let (pivot, at) = corner(area, rtl);
     let mut act = Act::None;
     egui::Area::new(id).order(ddc_ui::z::Z::Canvas.order()).pivot(pivot).fixed_pos(at).show(ctx, |ui| {
-        egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(14)).show(ui, |ui| {
-            let w = CARD_W.min(area.width() - 2.0 * INSET) - 28.0;
+        egui::Frame::popup(ui.style()).inner_margin(egui::Margin::same(space::MD as i8)).show(ui, |ui| {
+            let w = CARD_W.min(area.width() - 2.0 * INSET) - 2.0 * space::MD;
             ui.set_width(w);
             let start = if rtl { egui::Align::Max } else { egui::Align::Min };
             ui.with_layout(egui::Layout::top_down(start), |ui| {
-                let row = if rtl { egui::Layout::right_to_left } else { egui::Layout::left_to_right };
-                ui.with_layout(row(egui::Align::Center).with_main_wrap(true), |ui| {
-                    star_mark(ui, 20.0, ui.visuals().hyperlink_color);
+                line(ui, rtl, |ui| {
+                    star_mark(ui, 20.0, th.sem().accent);
                     ui.add(egui::Label::new(egui::RichText::new(title).strong()).wrap());
                 });
                 ui.add(egui::Label::new(body).wrap());
-                ui.add_space(8.0);
-                ui.with_layout(row(egui::Align::Center).with_main_wrap(true), |ui| {
+                ui.add_space(space::SM);
+                line(ui, rtl, |ui| {
                     let b = Button::primary(&open).small().show(ui, &th);
                     if b.clicked() {
                         act = Act::Open;

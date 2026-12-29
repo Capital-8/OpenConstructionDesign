@@ -7,7 +7,7 @@ use crate::editor::{Editor, OpFn};
 use crate::phase_ui::sel_ref;
 use crate::shell::{prop_head, prop_rows as lockui};
 use crate::ui_kit as kit;
-use ddc_model::{ParamDef, ParamSpec, ParamType, PARAM_CATEGORIES};
+use ddc_model::{ParamDef, ParamExt, ParamSpec, ParamType, PARAM_CATEGORIES};
 use ddc_ui::theme::{control, space, Role};
 use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table, TextField};
 use ddc_ui::Theme;
@@ -94,6 +94,8 @@ struct WinState {
     form: (Option<i64>, ParamSpec),
     /// The rest of the draft: formula, default value, tooltip.
     ext: ext::Draft,
+    /// The form as loaded or cleared: a difference is a draft nobody saved.
+    base: (ParamSpec, ext::Draft),
     msg: Option<String>,
     /// Success line of the last export with the file it wrote (offers "Open folder").
     exported: Option<(String, std::path::PathBuf)>,
@@ -109,11 +111,17 @@ impl WinState {
     fn edit(&mut self, ed: &Editor, d: &ParamDef, ru: bool) {
         self.form = (Some(d.id), d.spec.clone());
         self.ext = ext::Draft::of(ed, d, ru);
+        self.base = (self.form.1.clone(), self.ext.clone());
     }
 
     fn clear_form(&mut self) {
         self.form = (None, blank());
         self.ext = Default::default();
+        self.base = (blank(), Default::default());
+    }
+
+    fn dirty(&self) -> bool {
+        self.form.1 != self.base.0 || self.ext != self.base.1
     }
 }
 
@@ -123,6 +131,7 @@ impl Default for WinState {
             open: false,
             form: (None, blank()),
             ext: Default::default(),
+            base: (blank(), Default::default()),
             msg: None,
             exported: None,
             armed: None,
@@ -156,6 +165,56 @@ fn seen(tag: &str, r: egui::Rect) {
 
 pub fn open_window() {
     WIN.with(|w| w.borrow_mut().open = true);
+}
+
+/// The typed name of a form that nobody saved, for the unsaved-changes question.
+pub(crate) fn draft_name() -> Option<String> {
+    WIN.with(|w| {
+        let w = w.borrow();
+        w.dirty().then(|| w.form.1.name.trim().to_string())
+    })
+}
+
+pub(crate) fn discard_drafts() {
+    WIN.with(|w| {
+        let mut w = w.borrow_mut();
+        w.clear_form();
+        w.drop = None;
+    });
+}
+
+/// Saves a typed form. False when it is refused or waits for an answer; the window is shown.
+pub(crate) fn save_drafts(ed: &mut Editor, ru: bool) -> bool {
+    WIN.with(|w| {
+        let mut st = w.borrow_mut();
+        if !st.dirty() {
+            return true;
+        }
+        let read = st.ext.read(ed, st.form.0, &st.form.1, ru);
+        match (save_block(&st.form.1, ru), read) {
+            (None, Ok(x)) => save_form(ed, &mut st, x),
+            (why, read) => st.msg = why.map(str::to_string).or(read.err()),
+        }
+        let done = !st.dirty();
+        st.open |= !done;
+        done
+    })
+}
+
+/// The Save of the form: a saved form is cleared, a refused one says why.
+fn save_form(ed: &mut Editor, st: &mut WinState, x: ParamExt) {
+    let mut s = st.form.1.clone();
+    s.name = s.name.trim().to_string();
+    let r = match st.form.0 {
+        Some(id) => drop_confirm::save_edit(ed, &mut st.drop, id, s, x),
+        None => Some(run(ed, move |m| m.save_param(None, &s, &x).map(|_| ()))),
+    };
+    if let Some(r) = r {
+        st.msg = r.err();
+        if st.msg.is_none() {
+            st.clear_form();
+        }
+    }
 }
 
 fn run(
@@ -816,19 +875,7 @@ fn footer_row(ui: &mut egui::Ui, th: &Theme, ed: &mut Editor, st: &mut WinState,
     let draft = st.ext.read(ed, st.form.0, &st.form.1, ru);
     let blocked = save_block(&st.form.1, ru).or(draft.as_ref().err().map(String::as_str));
     if let (true, Ok(x)) = (kit::primary_action(ui, tr("sketch_edit.p_save"), blocked), &draft) {
-        let x = x.clone();
-        let mut s = st.form.1.clone();
-        s.name = s.name.trim().to_string();
-        let r = match st.form.0 {
-            Some(id) => drop_confirm::save_edit(ed, &mut st.drop, id, s, x),
-            None => Some(run(ed, move |m| m.save_param(None, &s, &x).map(|_| ()))),
-        };
-        if let Some(r) = r {
-            st.msg = r.err();
-            if st.msg.is_none() {
-                st.clear_form();
-            }
-        }
+        save_form(ed, st, x.clone());
     }
     #[cfg(test)]
     seen("save", ui.min_rect());
@@ -1290,6 +1337,21 @@ mod tests {
             self.frame(ru, vec![btn(false)]);
             self.settle(ru);
         }
+    }
+
+    #[test]
+    fn a_typed_parameter_form_is_a_draft_until_it_is_saved_or_dropped() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        discard_drafts();
+        assert_eq!(draft_name(), None);
+        WIN.with(|w| w.borrow_mut().form.1.name = "Fire rating".into());
+        assert_eq!(draft_name().as_deref(), Some("Fire rating"));
+        discard_drafts();
+        assert_eq!(draft_name(), None);
+        WIN.with(|w| w.borrow_mut().form.1.name = "Fire rating".into());
+        assert!(save_drafts(&mut ed, false));
+        assert_eq!(draft_name(), None);
+        assert!(ed.model.params().unwrap().iter().any(|p| p.spec.name == "Fire rating"));
     }
 
     fn open_fresh(name: &str) {
