@@ -30,6 +30,7 @@ mod foreign;
 mod freeform;
 mod shell_elem;
 mod guids;
+pub(crate) use guids::own_unlinked;
 mod ifc2x3;
 mod matdef;
 mod mep;

@@ -77,6 +77,7 @@
  "io.w.ifcImpPhasesKept": "vaiheet: {n} elementtiä on muuttunut sekä tiedostossa että täällä viime tuonnin jälkeen; omat muutoksesi säilytettiin",
  "io.w.ifcImpAdded": "Tiedoston uusia elementtejä lisätty: {n}",
  "io.w.ifcImpRemoved": "Elementtejä, joita tiedostossa ei enää ole, poistettu: {n}",
+ "io.w.ifcImpOwnAgain": "Tästä projektista viedyt tiedoston elementit ovat nyt projektissa kahteen kertaan: {n}. Tiedostolla ei ole linkkiä niihin. Kumoa tuonti tai poista toinen sarjoista",
  "io.w.ifcImpKeptHere": "{n} arvoa säilyy sellaisina kuin ne ovat täällä; tiedostossa on muut arvot: {list}",
  "io.w.siteImpNoCrs": "ei koordinaatistoa: koordinaatteja käytetään sellaisinaan",
  "io.w.siteImpConverted": "muunnettu järjestelmästä {from} järjestelmään {to}",

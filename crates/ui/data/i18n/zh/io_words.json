@@ -77,6 +77,7 @@
  "io.w.ifcImpPhasesKept": "阶段：自上次导入以来，有 {n} 个构件在文件和此处都发生了更改；保留您的更改",
  "io.w.ifcImpAdded": "已添加文件中的新图元 {n} 个",
  "io.w.ifcImpRemoved": "已删除文件中不再有的图元 {n} 个",
+ "io.w.ifcImpOwnAgain": "此文件中有 {n} 个图元是从本项目导出的，现在项目中有两份：文件与它们没有链接。请撤销导入，或删除其中一份",
  "io.w.ifcImpKeptHere": "{n} 个值保持此处的设置；文件中为其他值：{list}",
  "io.w.siteImpNoCrs": "没有坐标系：坐标按原样使用",
  "io.w.siteImpConverted": "已从 {from} 转换为 {to}",
