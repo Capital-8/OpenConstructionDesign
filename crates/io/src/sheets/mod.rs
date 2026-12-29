@@ -1353,7 +1353,7 @@ pub fn compose_stamped(
                     let at = tf(*pos);
                     let mut tag = annot::room_tag(at, &lines, wt.tag, TAGS);
                     let r = tag.rect();
-                    if stairs.iter().any(|s| declutter::crosses(s, r)) {
+                    if stairs.iter().chain(&walls).any(|s| declutter::crosses(s, r)) {
                         let d = declutter::shift_in(r, at, [ROOM_REACH; 2], &stairs, &walls);
                         dset::go_on()?;
                         // never through a wall into the next room
@@ -1406,9 +1406,9 @@ pub fn compose_stamped(
                         // the wider frame of a window tag
                         c = declutter::tag_place(c, at, [bx + hh * 0.6, by], &under, &walls, &taken);
                     }
-                    // a room name moves off a stair or a run onto the free floor of its room
+                    // a room name moves off a wall, a stair or a run onto the free floor of its room
                     let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
-                    if !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room && stairs.iter().any(|s| declutter::crosses(s, r)) {
+                    if !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room && stairs.iter().chain(&walls).any(|s| declutter::crosses(s, r)) {
                         let d = declutter::shift_in(r, c, [ROOM_REACH; 2], &stairs, &walls);
                         dset::go_on()?;
                         let way = (c, [c[0] + d[0], c[1] + d[1]]);
