@@ -8,7 +8,7 @@ use std::sync::Arc;
 
 use ddc_model::drawq::{halftone, Band, DrawLook, HALFTONE_K};
 use ddc_model::{
-    is_lib_hatch, material_default_hatch, prim_ref, DetailLevel, ElemPaint, Error, Model, ViewKey,
+    is_lib_hatch, material_default_hatch, prim_ref, DetailLevel, ElemPaint, Error, Model, PhaseShow, ViewKey,
     ViewPaint, ViewPrim, ViewRef, LIB_HATCH_PREFIX,
 };
 
@@ -36,6 +36,8 @@ pub struct ViewStyle {
     denom: f64,
     /// On a drawing of the building: its site elements, drawn with the services as a background.
     site: Option<HashSet<(&'static str, i64)>>,
+    /// Walls the view shows as existing beside new ones.
+    kept: HashSet<i64>,
 }
 
 /// Ink of the background of a building drawing.
@@ -103,12 +105,20 @@ impl ViewStyle {
             .into_iter()
             .map(|x| (x.spec.name, x.spec.hatch))
             .collect();
+        let mut kept = HashSet::new();
+        if !matches!(v, ViewRef::View3d(_)) {
+            let (phase, ix) = (m.view_phase(key)?, m.phase_index()?);
+            let mut st = m.sql().prepare("SELECT id FROM wall")?;
+            let ids = st.query_map([], |r| r.get::<_, i64>(0))?.collect::<Result<Vec<_>, _>>()?;
+            kept.extend(ids.into_iter().filter(|&id| ix.show("wall", id, phase) == PhaseShow::Halftone));
+        }
         Ok(ViewStyle {
             paint: m.view_paint(key)?,
             hatches,
             look: m.drawq_look(key)?,
             denom: 100.0,
             site: None,
+            kept,
         })
     }
 
@@ -141,6 +151,16 @@ impl ViewStyle {
 
     fn denom_u32(&self) -> u32 {
         self.denom.round().clamp(1.0, f64::from(u32::MAX)) as u32
+    }
+
+    /// What tells the element of `p` from its neighbours in this view: its graphics, and whether it stood before.
+    pub(super) fn look_of(&self, p: &ViewPrim) -> u64 {
+        use std::hash::{Hash, Hasher};
+        let Some((t, id)) = prim_ref(p) else { return 0 };
+        let mut h = std::hash::DefaultHasher::new();
+        self.paint.elem(t, id).map(|e| format!("{e:?}")).hash(&mut h);
+        (t == "wall" && self.kept.contains(&id)).hash(&mut h);
+        h.finish()
     }
 
     pub(super) fn paint_of(&self, p: &ViewPrim) -> Option<ElemPaint> {
@@ -412,6 +432,7 @@ mod tests {
             look,
             denom: 100.0,
             site: None,
+            kept: HashSet::new(),
         }
     }
 
