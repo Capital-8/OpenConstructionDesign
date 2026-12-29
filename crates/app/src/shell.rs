@@ -1134,7 +1134,7 @@ impl EditorApp {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
                 self.plan.fit(&self.ed);
-                self.view.refit();
+                self.view.fit_asked();
                 self.sview.refit();
                 crate::sheet_view::refit();
                 crate::drafting_view::refit();
