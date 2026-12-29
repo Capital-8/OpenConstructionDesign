@@ -86,7 +86,11 @@ pub fn box_start(ed: &Editor, p: V2, r: f64, visible: impl Fn(Sel) -> bool) -> b
             Sel::Room(_) | Sel::Slab(_) | Sel::Body(crate::editor::bodies::BodyKind::Ceiling, _)
         ) || matches!(s, Sel::Ext(c, _) if *c == crate::scene_ids::EXT_TOPO || Some(*c) == zone)
     };
-    crate::grips::hit(ed, p).is_none()
+    // point editing of a terrain or a slab takes its own presses
+    ed.topo.tool.is_none()
+        && ed.shape.is_none()
+        && crate::grips::hit(ed, p).is_none()
+        && ed.view_grip_at(p).is_none()
         && candidates(ed, p, r, visible)
             .iter()
             .flatten()
