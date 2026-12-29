@@ -45,6 +45,8 @@ fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
         (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.impostor_max_px) = (0.0, 0.0);
         // a draw per copy is past the default: every draw gets the depth pass, as a group does
         v.r.chunks.cfg.prepass_draws_moving = u64::MAX;
+        // a turning frame keeps the shadow map of an earlier one, whatever was loaded by then
+        v.r.chunks.cfg.shadow_tris = 0;
         v.r.chunks.sync(&v.device, &scene);
         Ok((0..12u32)
             .map(|pass| {
