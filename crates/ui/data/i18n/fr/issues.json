@@ -9,7 +9,7 @@
  "issues.issues.export21": "Exporter BCF 2.1",
  "issues.issues.export30": "Exporter BCF 3.0",
  "issues.issues.empty.title": "Aucun problème pour l'instant",
- "issues.issues.empty.hint": "Sélectionnez des éléments et créez un problème, enregistrez-en un depuis un contrôle ou une détection de collision, ou importez un fichier BCF.",
+ "issues.issues.empty.hint": "Sélectionnez des éléments et créez un problème, enregistrez-en un depuis un contrôle ou une détection de conflits, ou importez un fichier BCF.",
  "issues.issues.none_here": "Aucun problème avec ce statut.",
  "issues.issues.count": "{n} sur {m}",
  "issues.issues.meta": "{n} éléments",

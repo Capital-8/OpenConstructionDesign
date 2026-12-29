@@ -39,6 +39,8 @@ pub fn param_kind(t: ParamType) -> (K, E) {
         ParamType::Area => (K::Area, E::Num),
         ParamType::Volume => (K::Vol, E::Num),
         ParamType::YesNo => (K::Text, E::Choice),
+        ParamType::Angle => (K::Num, E::Num),
+        ParamType::Material | ParamType::Reference => (K::Text, E::Text),
     }
 }
 
@@ -71,10 +73,16 @@ pub fn classification_col(cols: &[super::Col], system: &str) -> Result<String, S
     Err(format!("no classification {system} here; present: {}", have.join(", ")))
 }
 
+/// A longer list of materials is typed, not picked.
+const MATERIAL_CHOICES: usize = 40;
+
 pub fn param_title(d: &ParamDef, ru: impl AsLang) -> String {
     let mut s = d.spec.name.clone();
     if d.spec.ptype == ParamType::Number && !d.spec.unit.trim().is_empty() {
         s += &format!(", {}", d.spec.unit.trim());
+    }
+    if d.spec.ptype == ParamType::Angle {
+        s += ", \u{b0}";
     }
     if d.spec.per_type {
         s += &format!(" ({})", super::tl(ru, "sch.col.per_type"));
@@ -160,6 +168,15 @@ pub fn extend(ed: &Editor, tb: &mut Table, ru: impl AsLang) {
         if d.spec.ptype == ParamType::YesNo {
             c.choices = yes_no(ru).to_vec();
         }
+        if d.spec.ptype == ParamType::Material {
+            let names: Vec<String> = m.materials().unwrap_or_default().into_iter().map(|x| x.spec.name).collect();
+            if (1..=MATERIAL_CHOICES).contains(&names.len()) {
+                (c.edit, c.choices) = (E::Choice, names);
+            }
+        }
+        if m.param_ext(d.id).is_ok_and(|x| x.formula.is_some()) {
+            (c.edit, c.choices) = (E::No, vec![]);
+        }
         // all values of a parameter in one query; for a type parameter, per type
         let vals = m.param_values(d.id).unwrap_or_default();
         for (i, r) in tb.rows.iter_mut().enumerate() {
@@ -173,13 +190,16 @@ pub fn extend(ed: &Editor, tb: &mut Table, ru: impl AsLang) {
         }
         tb.cols.push(c);
     }
-    prop_cols(ed, tb, kind);
+    prop_cols(ed, tb, kind, ru.lang());
 }
 
 /// Properties that read like a parameter but arrive as plain properties (an imported fire
 /// rating, a room's department): one text column each, named as the property is, unless a
 /// project parameter of that name already shows them.
-fn prop_cols(ed: &Editor, tb: &mut Table, kind: &str) {
+fn prop_cols(ed: &Editor, tb: &mut Table, kind: &str, lang: ddc_ui::Lang) {
+    if matches!(tb.cat, Cat::Walls | Cat::Slabs | Cat::Roofs | Cat::Ceilings) {
+        rating_cols(ed, tb, kind, lang);
+    }
     let words: &[&str] = match tb.cat {
         Cat::Walls | Cat::Doors | Cat::Windows => &["firerating", "fireresistance"],
         Cat::Rooms => &["department"],
@@ -220,6 +240,78 @@ fn prop_cols(ed: &Editor, tb: &mut Table, kind: &str) {
             r.vals.push(Val::T(by.get(&r.id).map_or(String::new(), |s| s.to_string())));
         }
         tb.cols.push(col(*w, title, K::Text, E::No));
+    }
+}
+
+/// Fire rating, sound rating and thermal transmittance the types carry: a column each once some
+/// row's type has the value. The element's own property wins over its type's.
+fn rating_cols(ed: &Editor, tb: &mut Table, kind: &str, lang: ddc_ui::Lang) {
+    use ddc_model::type_facts::Layered;
+    let m = &ed.model;
+    let of = m.type_ratings(if kind == "wall" { Layered::Wall } else { Layered::Slab }).unwrap_or_default();
+    if of.is_empty() {
+        return;
+    }
+    let mine: Vec<_> = tb.rows.iter().map(|r| of.get(&m.type_of(kind, r.id).ok().flatten()?.1)).collect();
+    let own = |name: &str| -> std::collections::HashMap<i64, Val> {
+        let sql = "SELECT ref, value FROM prop WHERE kind=?1 \
+                   AND lower(replace(replace(replace(key,' ',''),'_',''),'-','')) LIKE '%'||?2 ORDER BY ref, key DESC";
+        let read = |r: &rusqlite::Row| {
+            let v = match r.get::<_, rusqlite::types::Value>(1)? {
+                rusqlite::types::Value::Real(x) => Val::N(x),
+                rusqlite::types::Value::Integer(i) => Val::N(i as f64),
+                rusqlite::types::Value::Text(t) => Val::T(t),
+                _ => Val::T(String::new()),
+            };
+            Ok((r.get(0)?, v))
+        };
+        let found = m.sql().prepare(sql).and_then(|mut st| st.query_map([kind, name], read)?.collect());
+        found.unwrap_or_default()
+    };
+    let mut cols = vec![];
+    let texts: [(&str, &str, fn(&ddc_model::type_facts::TypeRatings) -> &String); 2] = [
+        ("firerating", "sketch_edit.seed_fire", |t| &t.fire),
+        ("acousticrating", "wall_type.wt.sound", |t| &t.sound),
+    ];
+    for (key, title, get) in texts {
+        if mine.iter().flatten().any(|t| !get(t).is_empty()) {
+            let own = own(key);
+            let cell = |(i, r): (usize, &Row)| match own.get(&r.id) {
+                Some(Val::N(x)) => Val::T(x.to_string()),
+                Some(v) => v.clone(),
+                None => Val::T(mine[i].map_or(String::new(), |t| get(t).clone())),
+            };
+            let vals: Vec<Val> = tb.rows.iter().enumerate().map(cell).collect();
+            cols.push((col(key, super::tl(lang, title), K::Text, E::No), vals));
+        }
+    }
+    if mine.iter().flatten().any(|t| t.u.is_some()) {
+        let own = own("thermaltransmittance");
+        let title = format!("{}, {}", super::tl(lang, "doctext.thermal"), super::tl(lang, "wall_type.wt.unit_u"));
+        let empty = || Val::T(String::new());
+        let cell = |(i, r): (usize, &Row)| {
+            own.get(&r.id).cloned().unwrap_or_else(|| mine[i].and_then(|t| t.u).map_or_else(empty, Val::N))
+        };
+        let vals: Vec<Val> = tb.rows.iter().enumerate().map(cell).collect();
+        cols.push((col("u_value", title, K::Num, E::No), vals));
+        // the number of the type only: an own value is not calculated here
+        let from = |(i, r): (usize, &Row)| match mine[i].filter(|_| !own.contains_key(&r.id)) {
+            Some(t) => t.typical.join(", "),
+            None => String::new(),
+        };
+        let notes: Vec<String> = tb.rows.iter().enumerate().map(from).collect();
+        if notes.iter().any(|n| !n.is_empty()) {
+            let title = super::tl(lang, "wall_type.wt.u_typical_col");
+            cols.push((col("u_typical", title, K::Text, E::No), notes.into_iter().map(Val::T).collect()));
+        }
+    }
+    drop(mine);
+    for (c, vals) in cols {
+        if tb.cols.iter().any(|x| x.title == c.title) {
+            continue; // a project parameter of that name shows it
+        }
+        tb.rows.iter_mut().zip(vals).for_each(|(r, v)| r.vals.push(v));
+        tb.cols.push(c);
     }
 }
 
@@ -306,6 +398,7 @@ pub(crate) fn typed_value(t: ParamType, text: &str, u: Units, mark: DecimalMark)
             num(body).map(PVal::Num)
         }
         ParamType::Number => num(text).map(PVal::Num),
+        ParamType::Angle => num(text.trim().trim_end_matches('\u{b0}')).map(PVal::Num),
         ParamType::Int => num(text)
             .filter(|x| x.fract() == 0.0 && x.abs() <= 9.0e15)
             .map(|x| PVal::Int(x as i64)),
@@ -335,15 +428,19 @@ fn param_set_in(
     else {
         return Err(tr("sch.edit.param_gone", &[]));
     };
+    if ed.model.param_ext(pid).is_ok_and(|x| x.formula.is_some()) {
+        return Err(tr("params_ext.read_only", &[("name", d.spec.name.as_str())]));
+    }
     let value = if text.is_empty() {
         None
     } else {
         match typed_value(d.spec.ptype, text, ed.tool.units, ui_decimal_mark()) {
             Some(v) => Some(v),
             None => {
-                return Err(tr(
-                    "sch.edit.bad_value",
-                    &[("text", text), ("name", d.spec.name.as_str())],
+                return Err(crate::units::named_reason(
+                    crate::ui_is_ru(),
+                    d.spec.name.as_str(),
+                    &tr("sch.edit.not_number", &[("text", text)]),
                 ))
             }
         }
@@ -791,6 +888,52 @@ mod tests {
     }
 
     #[test]
+    fn type_ratings_get_columns_and_the_own_value_wins() {
+        use ddc_model::type_facts::{Layered, TypeFacts};
+        let mut e = ed_with_walls();
+        let has = |t: &Table, k: &str| t.cols.iter().position(|c| c.key == k);
+        let t = build(&e, Cat::Walls);
+        assert!(["firerating", "acousticrating", "u_value"].iter().all(|k| has(&t, k).is_none()));
+        let ty = e.walls[0].wall_type;
+        let f = TypeFacts { fire: "F 1".into(), sound: "S 1".into(), rsi: Some(1.0), rse: Some(1.0) };
+        e.model.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        let mut sum = 2.0;
+        for l in e.model.wall_type_layers_full(ty).unwrap() {
+            let s = ddc_model::MaterialSpec { conductivity: Some(0.5), ..ddc_model::material_defaults(&l.material) };
+            e.model.set_material(&l.material, &s).unwrap();
+            sum += l.thickness / 0.5;
+        }
+        let own = e.walls[1].id;
+        let v = Some((rusqlite::types::Value::Text("own".into()), ""));
+        e.model.set_prop("wall", own, "Pset_WallCommon.FireRating", v).unwrap();
+        let t = build(&e, Cat::Walls);
+        let (fire, sound, heat) = (has(&t, "firerating"), has(&t, "acousticrating"), has(&t, "u_value"));
+        for r in t.rows.iter().filter(|r| e.walls.iter().any(|w| w.id == r.id && w.wall_type == ty)) {
+            let want = if r.id == own { "own" } else { "F 1" };
+            assert!(matches!(&r.vals[fire.unwrap()], Val::T(s) if s == want));
+            assert!(matches!(&r.vals[sound.unwrap()], Val::T(s) if s == "S 1"));
+            assert!(matches!(r.vals[heat.unwrap()], Val::N(x) if (x - 1.0 / sum).abs() < 1e-12));
+        }
+        assert!(t.rows.iter().all(|r| r.vals.len() == t.cols.len()));
+        assert!(has(&t, "u_typical").is_none(), "every conductivity was typed");
+        let first = e.model.wall_type_layers_full(ty).unwrap().remove(0).material;
+        let k = ddc_model::MaterialSpec { conductivity: Some(0.04), ..ddc_model::material_defaults("insulation") };
+        e.model.set_material("insulation", &k).unwrap();
+        let mut l = e.model.wall_type_layers_full(ty).unwrap();
+        l[0].material = "insulation".into();
+        assert_ne!(first, "insulation");
+        e.model.edit_wall_type(ty, "Typical", &l, ddc_model::wall_types::Align::Core).unwrap();
+        let v = Some((rusqlite::types::Value::Real(0.5), ""));
+        e.model.set_prop("wall", own, "Pset_WallCommon.ThermalTransmittance", v).unwrap();
+        let t = build(&e, Cat::Walls);
+        let at = has(&t, "u_typical").unwrap();
+        for r in t.rows.iter().filter(|r| e.walls.iter().any(|w| w.id == r.id && w.wall_type == ty)) {
+            let want = if r.id == own { "" } else { "insulation" };
+            assert!(matches!(&r.vals[at], Val::T(s) if s == want));
+        }
+    }
+
+    #[test]
     fn typed_cells_follow_the_given_ui_mark() {
         use DecimalMark::{Comma as RU, Point as EN};
         let m = Units::Metric;
@@ -912,6 +1055,7 @@ mod tests {
             rows: base.rows.clone(),
             row_phase: vec![], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         };
         for r in tb.rows.iter_mut() {
             r.vals.clear();

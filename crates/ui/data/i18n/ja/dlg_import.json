@@ -34,7 +34,7 @@
  "dlg.dw.level_failed": "{name}: レベルを作成できませんでした",
  "dlg.dw.default_name": "図面",
  "dlg.dw.demo_failure": "Level 03.pdf: このページには配置できるベクター内容がありません。",
- "dlg.dw.summary": "{name}: 線 {lines}、円弧 {arcs}、文字 {texts}、塗りつぶし {fills}、レイヤ {layers}; 単位 {unit} mm",
+ "dlg.dw.summary": "{name}: 線 {lines}、円弧 {arcs}、文字 {texts}、塗りつぶし {fills}、レイヤー {layers}; 単位 {unit} mm",
  "dlg.dw.summary_paper": "; 用紙シート {n} (下敷きには配置されません)",
  "dlg.dw.summary_unknown": "; 引き継がれないもの: {list}",
  "dlg.dw.summary_more": " ほか {n} 種類"

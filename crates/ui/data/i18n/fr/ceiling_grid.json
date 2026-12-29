@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Calepinage",
+ "ceiling_grid.on": "Poser les dalles",
+ "ceiling_grid.centred": "Centré",
+ "ceiling_grid.corner": "Depuis un angle",
+ "ceiling_grid.click": "Depuis le clic",
+ "ceiling_grid.full": "Dalles entières",
+ "ceiling_grid.cut": "Dalles coupées",
+ "ceiling_grid.joints": "Longueur des joints",
+ "ceiling_grid.centre": "Centrer la trame",
+ "ceiling_grid.x": "Départ X",
+ "ceiling_grid.y": "Départ Y"
+}

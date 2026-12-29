@@ -142,6 +142,8 @@ pub struct ImportReport {
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
+    /// IFC classes of component categories the file chose and this project did not take.
+    pub classes_left: ddc_model::ClassTable,
     /// "how the phase was chosen" → count of elements.
     pub phases: BTreeMap<String, usize>,
     /// Class → products the file places in no storey, put on one by their height.
@@ -187,6 +189,10 @@ impl ImportReport {
         }
         for (how, n) in &self.phases {
             v.push(crate::words::said("io.w.ifcImpPhaseLine", &[("n", &n.to_string()), ("how", how)]));
+        }
+        if !self.classes_left.is_empty() {
+            let list: Vec<String> = self.classes_left.iter().map(|(c, i)| format!("{c}: {i}")).collect();
+            v.push(crate::words::said("io.w.ifcImpClassesLeft", &[("list", &list.join(", "))]));
         }
         if self.open_joints > 0 {
             v.push(crate::words::said(
@@ -449,6 +455,8 @@ pub struct POpening {
     pub kind: String,
     /// Door only: (opens to the right of the wall axis, hinge at the far end).
     pub swing: (bool, bool),
+    /// Place in the wall and overlap of the wall on the frame, as this program wrote it.
+    pub reveal: Option<String>,
 }
 
 /// Room separator: segment on a level.
@@ -601,6 +609,8 @@ pub struct Plan {
     /// Source entities and relations the plan has no place for.
     pub foreign: Vec<crate::ifc::foreign::Unit>,
     pub loads: loads::PLoads,
+    /// IFC class the file's project chose for a component category.
+    pub comp_classes: ddc_model::ClassTable,
     /// Materials with a colour or physical values; they become rows only when the name is new.
     pub materials: Vec<PMaterial>,
     pub levels: Vec<PLevel>,
@@ -2113,6 +2123,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
                     height,
                     kind: kind.into(),
                     swing,
+                    reveal: pset(f, &props, id, "DDC_OpeningReveal")
+                        .and_then(|kv| kv.get("Rule").cloned())
+                        .filter(|t| kind != "void" && ddc_model::OpeningReveal::parse(t).is_some()),
                 });
                 link(&mut pl, "opening", n, id, guid_of(id));
                 if let (Some(x), true) = (filler, kind != "void") {
@@ -2543,6 +2556,9 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
             done.insert(id);
             // a component that lies in the building or the site itself, like any other product
             let z = f.get(id).and_then(|e| rd.product_frame(e).ok()).map_or(0.0, |fr| fr.o[2]);
+            if let (Some(cat), Some(class)) = (kv.get("Category"), kv.get("IfcClass")) {
+                pl.comp_classes.entry(cat.clone()).or_insert_with(|| class.clone());
+            }
             let storey = storey_of(id);
             let level = level_for(&mut pl, storey, z);
             match component(&kv, Some(level), &hosts) {
@@ -3132,7 +3148,7 @@ fn layer_set(
             .filter(|s| !s.is_empty())
             .unwrap_or("Material");
         layers.push((name.to_string(), t));
-        roles.push(layer_role(le));
+        roles.push(layer_role(le, None));
     }
     if layers.is_empty() {
         return Err("zero thickness");
@@ -3142,12 +3158,30 @@ fn layer_set(
 
 type LayerSet = (u32, bool, Option<f64>, Vec<(String, f64)>, Vec<Option<ddc_model::LayerFn>>);
 
-/// Function of a layer the file states: IFC4 Category (then Name), else IsVentilated as air.
-fn layer_role(le: &Entity) -> Option<ddc_model::LayerFn> {
+/// Functions by position, for floors, roofs and ceilings: a layer name that only repeats the
+/// material (as our export writes it) states none, so a guess stays a guess.
+fn stated_roles(rd: &Rd, set: u32) -> Vec<Option<ddc_model::LayerFn>> {
+    let Ok(se) = rd.ent(set, &["IFCMATERIALLAYERSET"]) else { return vec![] };
+    let mut out = vec![];
+    for l in Rd::refs(se, 0) {
+        let Ok(le) = rd.ent(l, &["IFCMATERIALLAYER"]) else { return vec![] };
+        // the layers `layer_set` leaves out
+        if Rd::arg(le, 1).as_f64().map(|t| snap(t * rd.scale)) == Some(0.0) {
+            continue;
+        }
+        let material = Rd::arg(le, 0).as_ref().and_then(|m| rd.f.get(m)).and_then(|m| Rd::arg(m, 0).as_str());
+        out.push(layer_role(le, material.as_deref()));
+    }
+    out
+}
+
+/// Function of a layer the file states: IFC4 Category, then Name (unless it is `material`),
+/// else IsVentilated as air.
+fn layer_role(le: &Entity, material: Option<&str>) -> Option<ddc_model::LayerFn> {
     use ddc_model::LayerFn;
     for i in [5usize, 3] {
         let Some(t) = Rd::arg(le, i).as_str().map(|t| t.trim().to_lowercase()) else { continue };
-        if t.is_empty() {
+        if t.is_empty() || (i == 3 && material.is_some_and(|m| m.trim().to_lowercase() == t)) {
             continue;
         }
         if let Some(r) = LayerFn::parse(&t) {
@@ -3798,13 +3832,15 @@ fn slab_type_of(
     thick: f64,
     what: &str,
 ) -> usize {
-    let (set, layers) = match layer_set(rd, ctx.material, ctx.typed, id) {
+    let (set, layers, roles) = match layer_set(rd, ctx.material, ctx.typed, id) {
         Ok((set, neg, _, mut layers, _)) => {
+            let mut roles = stated_roles(rd, set);
             // positive sense: the first layer is at the reference (bottom) side
             if !neg {
                 layers.reverse();
+                roles.reverse();
             }
-            (Some(set), layers)
+            (Some(set), layers, roles)
         }
         Err(_) => (
             None,
@@ -3812,6 +3848,7 @@ fn slab_type_of(
                 ctx.material_name(id).unwrap_or_else(|| "Material".into()),
                 thick,
             )],
+            vec![],
         ),
     };
     let key = set.unwrap_or(0);
@@ -3833,7 +3870,7 @@ fn slab_type_of(
     {
         Some(t) => t,
         None => {
-            pl.slab_types.push(PType { name, layers, roles: vec![] });
+            pl.slab_types.push(PType { name, layers, roles });
             pl.slab_types.len() - 1
         }
     };
@@ -5354,6 +5391,9 @@ impl crate::Importer for IfcImporter {
 mod tests_any;
 #[cfg(test)]
 mod tests_roof_rt;
+#[cfg(test)]
+#[path = "import/tests_reveal.rs"]
+mod tests_reveal;
 #[cfg(test)]
 mod tests_storey;
 

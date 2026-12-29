@@ -22,6 +22,6 @@
  "cmd.ui.ribbon.toggle.short": "Şerit",
  "cmd.ui.bar.options.short": "Seçenek çubuğu",
  "cmd.ui.bar.status.short": "Durum çubuğu",
- "cmd.ui.ai.work.short": "Yapay zeka çalışması",
- "cmd.ui.ai.preview.short": "Yapay zeka önizlemesi"
+ "cmd.ui.ai.work.short": "YZ çalışması",
+ "cmd.ui.ai.preview.short": "YZ önizlemesi"
 }

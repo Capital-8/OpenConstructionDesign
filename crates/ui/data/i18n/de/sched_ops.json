@@ -1,7 +1,7 @@
 {
  "sched_ops.not_positive": "Wert muss größer als null sein",
  "sched_ops.not_number": "keine Zahl",
- "sched_ops.no_host": "keine Trägerwand",
+ "sched_ops.no_host": "keine Basiswand",
  "sched_ops.wall_length": "diese Wandlänge kann so nicht gesetzt werden",
  "sched_ops.no_wall": "keine solche Wand",
  "sched_ops.no_opening": "keine solche Öffnung",

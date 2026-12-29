@@ -28,5 +28,5 @@
  "mep.err.no_targets": "Yönlendirilecek bağlantı yok.",
  "mep.err.system_kind": "Bu adda başka türde bir sistem var.",
  "mep.err.riser_blocked": "Dikey hat yapıya çarpıyor: taşıyın.",
- "mep.err.no_panel_port": "Pano bir kablo kanalı bağlantısına sahip değil."
+ "mep.err.no_panel_port": "Pano bir kablo borusu bağlantısına sahip değil."
 }

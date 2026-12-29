@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Підведення живлення до приладів",
  "ai.tool.tag_elements": "Маркування елементів",
  "ai.tool.trim_lines": "Підготовка обрізання",
+ "ai.tool.erp_read": "Читання даних проєкту в ERP",
  "ai.tool.undo_last": "Скасування останньої зміни",
  "ai.tool.undo_step": "Підготовка скасування",
  "ai.tool.unlock": "Розблокування елементів",

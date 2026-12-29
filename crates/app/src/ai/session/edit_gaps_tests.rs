@@ -783,3 +783,50 @@ fn the_assistant_is_told_of_a_corner_left_open() {
     let want = crate::tr("edit_status.corner.pinned", &[("id", neighbour.to_string().as_str())]);
     assert!(text.contains("corners") && text.contains(&want), "{text}");
 }
+
+#[test]
+fn dimensions_and_texts_take_a_style_from_the_tool_as_from_the_panel() {
+    use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, DimStyle, TextNote, TextStyle};
+    let mut fx = fixture();
+    let (lv, m) = (fx.ed.level, &mut fx.ed.model);
+    let had = m.dims(lv).unwrap().len();
+    let mut dim = |y: f64| {
+        let refs = vec![DimRef::Point((0.0, y)), DimRef::Point((4.0, y))];
+        m.add_dim(&DimSpec { level: lv, kind: DimKind::Linear, refs, dir: (1.0, 0.0), side: 1.0, offset: 1.0, tier: -1, auto: false }).unwrap()
+    };
+    let (a, b) = (dim(50.0), dim(52.0));
+    let note = m.add_anno(AnnoView::Plan(lv), &AnnoShape::Text(TextNote::new((1.0, 50.0), "note")), None, None).unwrap();
+    let chain = m.add_anno(AnnoView::Plan(lv), &AnnoShape::Dims { pts: vec![(0.0, 54.0), (4.0, 54.0)], at: (0.0, 55.0) }, None, None).unwrap();
+    let walls = m.add_dim_style(&DimStyle { name: "Walls".into(), ..Default::default() }, &[], &[]).unwrap();
+    m.set_dim_style(None, &[], &[]).unwrap();
+    let big = m.add_text_style_to(&TextStyle { name: "Big".into(), height_mm: 6.0, ..Default::default() }, &[note]).unwrap();
+    m.set_text_style(None, &[note]).unwrap();
+    fx.ed.reload().unwrap();
+    let worn = |m: &ddc_model::Model| (m.dim_styles_of(&[a], &[]).unwrap(), m.dim_styles_of(&[b], &[chain]).unwrap(), m.text_styles_of(&[note]).unwrap());
+    let set = |v: Option<i64>| std::collections::BTreeSet::from([v]);
+
+    // one dimension by its reference: the other keeps its look
+    let mut r = PureRun::of_editor(&fx.ed, "dim_style_one");
+    set_by_tool(&mut r, format!("dim:{a}"), json!({"dim_style": "walls"}));
+    let got = worn(&r.core.ed.model);
+    assert_eq!(got, (set(Some(walls)), set(None), set(None)));
+    let bad = |r: &mut PureRun, target: J, set: J, word: &str| {
+        let o = r.call("update_elements", &json!({"title": "t", "target": target, "set": set}));
+        assert!(o.is_error && o.text.contains(word), "{word}: {}", o.text);
+    };
+    bad(&mut r, json!({"refs": [format!("dim:{a}")]}), json!({"dim_style": "Walls"}), "already");
+    bad(&mut r, json!({"refs": [format!("dim:{a}")]}), json!({"dim_style": "No such"}), "Walls");
+    bad(&mut r, json!({"refs": [format!("dim:{a}")]}), json!({"offset": 2}), "dim_style");
+    bad(&mut r, json!({"refs": [format!("dim:{a}")]}), json!({"text_style": "Big"}), "text_style");
+    bad(&mut r, json!({"refs": ["dim:999999"]}), json!({"dim_style": "Walls"}), "dim:999999");
+
+    // the whole plan, both styles in one call; Apply is one undo step
+    let mut r = PureRun::of_editor(&fx.ed, "dim_style_plan");
+    set_by_tool(&mut r, format!("level:{lv}"), json!({"dim_style": "Walls", "text_style": big}));
+    let steps = fx.ed.undo_len();
+    r.apply(&mut fx.ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+    assert_eq!(worn(&fx.ed.model), (set(Some(walls)), set(Some(walls)), set(Some(big))));
+    assert_eq!((fx.ed.undo_len(), fx.ed.model.dims(lv).unwrap().len()), (steps + 1, had + 2));
+    fx.ed.undo();
+    assert_eq!(worn(&fx.ed.model), (set(None), set(None), set(None)));
+}

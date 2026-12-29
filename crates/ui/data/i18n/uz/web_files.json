@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} hajmi {size} MB, brauzer ko'pi bilan {max} MB qabul qiladi. Uni ish stoli dasturida oching.",
  "web_files.worker_failed": "Bu fayl uchun brauzer xotirasi yetarli emas. Uni ish stoli dasturida oching.",
  "web_files.ai_off": "AI uchun ish stoli dasturi yoki ulangan xost kerak. Loyihangizni o'sha yerda oching.",
- "web_files.look": "Materiallar va yorug'lik tayyorlanmoqda"
+ "web_files.look": "Materiallar va yorug'lik tayyorlanmoqda",
+ "web_files.original.choose": "Asl faylni tanlash…",
+ "web_files.original.write": "Yangi fayl yozish",
+ "web_files.original.new": "Loyihadan yangi IFC fayl yoziladi. Asl faylda bor, lekin bu loyihada yoʻq narsa unda boʻlmaydi.",
+ "web_files.original.missing": "Sahifada asl {name} fayli yoʻq. Uni tanlang, oʻzgarishlaringiz unga yoziladi.",
+ "web_files.original.other": "{name} bu loyiha ochilgan fayl emas yoki oʻshandan beri oʻzgargan.",
+ "web_files.original.cannot": "Bu oʻzgarishlarni {name} fayliga yozib boʻlmaydi."
 }

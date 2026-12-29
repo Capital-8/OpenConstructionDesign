@@ -44,6 +44,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "sprk3.02-101",
+   "status": "paid",
    "clause": "typical flat programme",
    "verified": false
   },
@@ -94,6 +95,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "sprk3.02-101",
+   "status": "paid",
    "clause": "typical flat programme",
    "verified": false
   },
@@ -155,6 +157,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "sprk3.02-101",
+   "status": "paid",
    "clause": "typical flat programme",
    "verified": false
   },
@@ -222,6 +225,7 @@
    "circulation_max": 0.18,
    "storage_max": 0.05,
    "source": "sprk3.02-101",
+   "status": "paid",
    "clause": "typical flat programme",
    "verified": false
   }

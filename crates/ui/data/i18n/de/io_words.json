@@ -39,7 +39,7 @@
  "io.w.ifcImpRoomOpenOnWalls": "{room}: Umriss liegt auf Wänden, ist aber nicht geschlossen; Fläche 0",
  "io.w.ifcImpRoomOpen": "{room}: Umriss nicht geschlossen; Fläche 0",
  "io.w.ifcImpRoomsClosed": "Durch Trennlinien entlang des Raumumrisses geschlossene Räume: {n}",
- "io.w.ifcImpVoidNotCut": "#{id}: Öffnung nicht aus ihrer Decke oder ihrem Dach ausgeschnitten ({why}); das Wirtsbauteil bleibt ganz",
+ "io.w.ifcImpVoidNotCut": "#{id}: Öffnung nicht aus ihrer Decke oder ihrem Dach ausgeschnitten ({why}); das Basisbauteil bleibt ganz",
  "io.w.ifcImpPortsSkipped": "IfcRelConnectsPorts: übersprungene Verbindungen: {n}, {why} (erste: #{id})",
  "io.w.ifcImpConnectorNoSystem": "Verbinder {connector}: System „{name}“ wurde nicht importiert, Verknüpfung übersprungen",
  "io.w.ifcImpConnectorSkipped": "Verbinder {connector}: Verknüpfung übersprungen: {why}",
@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} Elemente: Längen von Zoll in Meter umgerechnet",
  "io.w.ifcImpFeet": "{n} Elemente: Längen von Fuß in Meter umgerechnet",
  "io.w.ifcImpByHeight": "{n} {class}: in keinem Geschoss der Datei, nach Höhe einem Geschoss zugeordnet",
+ "io.w.ifcImpClassesLeft": "In der Datei gewählte IFC-Klassen wurden nicht übernommen, dieses Projekt hat Bauteile oder eine eigene Wahl: {list}",
  "io.w.ifcImpPhaseLine": "{n} Elemente: {how}",
  "io.w.ifcImpOpenJoints": "{n} Stellen: Rohr- oder Kanalstränge treffen in der Datei ohne Formstück aufeinander, als getrennte Stränge mit offener Verbindung und ohne ergänzten Bogen beibehalten (um zwei zu verbinden, deren Eigenschaft {property} leeren)",
  "io.w.ifcImpStatusIn": "Status {status} in der Datei",
@@ -83,5 +84,6 @@
  "io.w.compImpNoTriangles": "{n} Primitive ohne Dreiecke übersprungen",
  "io.w.compImpNotClosed": "die Netze sind zusammen nicht geschlossen: das Volumen ist 0",
  "io.w.compImpFewCorners": "{n} Flächen mit weniger als 3 Ecken",
- "io.w.compImpNotTessellated": "{n} × {type} nicht tesselliert"
+ "io.w.compImpNotTessellated": "{n} × {type} nicht tesselliert",
+ "io.w.u_typical": "Enthält typische Werte, bitte prüfen: {materials}"
 }

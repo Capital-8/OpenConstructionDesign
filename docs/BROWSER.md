@@ -26,6 +26,12 @@ Left out in the browser, because a web page cannot do them or should not:
 - the converters for closed formats that run as separate programs
 - the system clipboard; copy and paste work inside the editor
 
+Saving an opened IFC puts the edits into the original, as on the desktop, so data the editor does
+not hold stays in the file. The page needs the original for it: the file chosen since the page was
+loaded, up to 1 GB. A reloaded page, an opened `.ddc` or a project from a host has none; the editor
+then asks to choose the original again or to write a new file, before anything is downloaded.
+The commands that name an IFC version always write a new file.
+
 Unsaved work survives a closed tab or a crash: before every save to the ERP, and when the tab is
 hidden, the editor keeps one copy per project in the browser's IndexedDB (at most 32 MiB, 30 days).
 The ERP taking the draft removes the copy. At the next open the editor asks "Restore unsaved
@@ -43,6 +49,22 @@ is closed with edits no copy holds yet, and the editor says when the storage is 
 If the editor stops on an internal error, the page says so over the picture and offers a reload.
 `tools/web/stop_test.py PKG` checks all of this, and that edits past the autosave interval do not
 stop the editor; `tools/web/wasm-lints` lists in CI the calls that would.
+
+The online demo (`/app/`) opens without a network after one visit: `sw.js`, written by
+`bundle_manifest.py site`, keeps the page, the editor and the sample, and languages and fonts once
+used. Online the page always comes from the server; each file is checked against its SHA-256; an
+open tab is told when a newer version is ready and reloads only on a click. With little browser
+storage left no new copy is made: offline then opens the earlier version. When a site is uploaded
+file by file, `index.html` and `sw.js` go last. Deleting `sw.js` from the server does not switch it
+off; deploying this one in its place does:
+
+```js
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil((async () => {
+  for (const k of await caches.keys()) if (k.startsWith("ddc-app:")) await caches.delete(k);
+  await self.registration.unregister();
+})()));
+```
 
 The editor itself (model, drawing, recalculation) runs on the page's one thread, so a long step
 holds the page for its length. What can leave that thread does: the check of a draft package

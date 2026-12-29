@@ -46,7 +46,7 @@
  "sheets.issue.done": "Revision added, sheets: {n}",
  "sheets.project.open": "Project information…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Choose PDF or DXF",
+ "sheets.print.no_format": "Choose PDF or SVG",
  "sheets.print.preview": "Preview",
  "sheets.print.page": "Sheet {n} of {of}",
  "sheets.project.missing": "The project information window is not available",

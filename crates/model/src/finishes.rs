@@ -207,6 +207,8 @@ impl Model {
                 None => None,
             })
         };
+        // the tags of a plan follow the option the plan shows, the schedule the primary ones
+        let off = if roofs { self.not_counted()? } else { Default::default() };
         let mut out = vec![];
         for (level, level_name, _) in self.level_list()? {
             if only.is_some_and(|o| o != level) {
@@ -220,7 +222,7 @@ impl Model {
                 .query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?
                 .collect::<Result<_, _>>()?;
             let under = if roofs { self.room_bodies(level)? } else { Default::default() };
-            for (id, number, name, height) in rows {
+            for (id, number, name, height) in rows.into_iter().filter(|r| !crate::left_out(&off, "room", r.0)) {
                 let Some(q) = self.room_quantities(id)? else { continue };
                 let p = text(&purpose, id)?;
                 let kind = p

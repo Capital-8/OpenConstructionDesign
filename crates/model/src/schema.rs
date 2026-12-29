@@ -118,10 +118,20 @@ use crate::Error;
 /// that holds one raises its `min_reader` to `mass::TURNED_READER`.
 /// 66 - solids with chamfered or rounded edges (`def.kind` "edged"; no new table or column). Such
 /// a solid raises the file's `min_reader` to 66, by trigger: an older build cannot read its form.
+/// Without a number of their own: tag types `tag_type`, `dim.annot_type` and the tags of sections
+/// `dim.annot_view` (additive, nullable, by presence, `annot::tags::tag_types`).
+///
+/// No number: dimension styles `anno_dim_style`, `dim.annot_style`, `anno.dim_style` (additive, nullable;
+/// `annot_text::migrate`, `annot::hand_migrate`): an older build draws such a dimension as the standard says.
 /// 67 (`mesh_body`) belongs to another branch: one number, one meaning.
 /// 68 - components on a roof `comp.host_roof`, `comp.host_plumb`, derived `comp_lean` (additive, nullable,
 /// `roof_host::migrate`). A file that holds such a component, or a family that stands plumb, raises
 /// its `min_reader` to 68.
+/// 69 - depth of a door or window in its wall and the overlap of the wall on its frame
+/// `opening.reveal` (additive, nullable: empty keeps the place and hole of older files, `opening_reveal::migrate`).
+/// 70 - formula, default value and tooltip of project parameters (`pparam.formula`, `dflt`, `tip`) and
+/// the types angle, material, reference (additive, `params::migrate`). A file that uses a formula, a
+/// default or one of these types raises its `min_reader` to [`crate::params::EXT_READER`], by trigger.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
 /// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
@@ -136,7 +146,7 @@ use crate::Error;
 pub(crate) const STEPS: &[i64] = &[
     1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26,
     27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47,
-    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68,
+    48, 49, 50, 51, 52, 53, 54, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 68, 69, 70,
 ];
 pub(crate) const VERSION: i64 = max_step(STEPS);
 /// Oldest format allowed to open files of this build (`meta.min_reader`); see the rules above.
@@ -379,7 +389,7 @@ CREATE TABLE IF NOT EXISTS comp_qty(comp INTEGER PRIMARY KEY, wx REAL NOT NULL, 
     x0 REAL NOT NULL, y0 REAL NOT NULL, z0 REAL NOT NULL, x1 REAL NOT NULL, y1 REAL NOT NULL, z1 REAL NOT NULL);
 ";
 
-fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, name: &str) -> Result<bool, Error> {
     Ok(db.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
         [name],
@@ -537,6 +547,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::joints::migrate(&tx)?;
     crate::elem_types::migrate(&tx)?;
     crate::opening_etype::migrate(&tx)?;
+    crate::opening_reveal::migrate(&tx)?;
     crate::roofs::migrate(&tx)?;
     crate::measure::migrate(&tx)?;
     crate::scope::migrate(&tx)?;
@@ -545,6 +556,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
     crate::view_hand::migrate(&tx)?;
     crate::mass::turned_migrate(&tx)?;
     crate::roof_host::migrate(&tx)?;
+    crate::params::migrate(&tx)?;
     tx.execute(
         // no write when unchanged: a copy opened for a staged Add stays row for row its source
         "INSERT INTO meta(key, value) VALUES ('schema_version', ?1) \
@@ -566,6 +578,7 @@ pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Err
         crate::annot::hand_claim(&tx)?;
         crate::mass::turned_claim(&tx)?;
         crate::roof_host::claim(&tx)?;
+        crate::params::claim(&tx)?;
         // and the one a solid with edged form made
         tx.execute(
             "UPDATE meta SET value=66 WHERE key='min_reader' AND CAST(value AS INTEGER)<66 \

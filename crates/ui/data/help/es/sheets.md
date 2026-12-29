@@ -10,7 +10,7 @@ Una hoja es una página de dibujo de tamaño estándar (A0-A4, ANSI A-E) en la q
 1. Crea una hoja: `SS` ([[cmd:view.sheet]]): la ventana "Nueva hoja": número, nombre, papel y orientación, cajetín (ISO 7200 o GOST R 21.101).
 2. Coloca una vista: `PV` ([[cmd:view.place]]) o el botón "Colocar vista": elige una planta de nivel, una sección, un alzado o una tabla de planificación y haz clic en la posición sobre la hoja.
 3. Selecciona la ventana gráfica: define su escala ("Ajustar" elige una), arrástrala, define el título de la vista, restablece el recorte.
-4. Hojas para todos los niveles a la vez: [[cmd:view.sheets_for_levels]]; agrupa hojas para una emisión: [[cmd:view.sheet_set]].
+4. Hojas para niveles: [[cmd:view.sheets_for_levels]]. Elige los niveles y una escala; un nivel cuya planta ya está en una hoja no se añade otra vez; agrupa hojas para una emisión: [[cmd:view.sheet_set]].
 5. Rellena los campos del cajetín y las revisiones en "Propiedades de la hoja".
 6. Imprimir o exportar: [[topic:printing]].
 

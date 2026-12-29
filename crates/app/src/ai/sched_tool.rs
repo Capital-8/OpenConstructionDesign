@@ -169,7 +169,7 @@ pub fn preset_of(en: &Table, ru: &Table, a: &J) -> Result<Preset, String> {
     let word = a["cat"].as_str().unwrap_or_default();
     let cat = super::ui::consent::schedule_cat(word)
         .ok_or_else(|| super::ui::consent::no_schedule(word))?;
-    Ok(Preset { cat, columns, group, sort, filters, subtotals, scope: Default::default() })
+    Ok(Preset { cat, columns, group, sort, filters, subtotals, scope: Default::default(), format: vec![] })
 }
 
 pub fn create_schedule(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {

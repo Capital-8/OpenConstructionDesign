@@ -35,7 +35,7 @@
  "dlg.dw.default_name": "çizim",
  "dlg.dw.demo_failure": "Level 03.pdf: bu sayfada yerleştirilecek vektör içerik yok.",
  "dlg.dw.summary": "{name}: {lines} çizgi, {arcs} yay, {texts} metin, {fills} dolgu, {layers} katman; birim {unit} mm",
- "dlg.dw.summary_paper": "; kâğıt sayfaları {n} (altlığa yerleştirilmedi)",
+ "dlg.dw.summary_paper": "; kâğıt paftaları {n} (altlığa yerleştirilmedi)",
  "dlg.dw.summary_unknown": "; aktarılmadı: {list}",
  "dlg.dw.summary_more": " ve {n} tür daha"
 }

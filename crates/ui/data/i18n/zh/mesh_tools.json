@@ -25,7 +25,7 @@
  "mesh_tools.kind.column": "柱",
  "mesh_tools.kind.beam": "梁",
  "mesh_tools.kind.extrusion": "拉伸",
- "mesh_tools.note.openings_approx": "开口为近似值",
+ "mesh_tools.note.openings_approx": "洞口为近似值",
  "mesh_tools.note.top_not_flat": "顶面不平",
  "mesh_tools.note.holes_ignored": "未保留孔洞",
  "mesh_tools.note.open_mesh": "网格未闭合",

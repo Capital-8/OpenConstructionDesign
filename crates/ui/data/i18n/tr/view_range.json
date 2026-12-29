@@ -17,5 +17,8 @@
  "view_range.crop.small": "Kırpma bölgesinin her kenarı en az 0,1 m'dir",
  "view_range.far": "Uzak kırpma",
  "view_range.far.hint": "Görünüm derinliğinin ötesinde hiçbir şey çizilmez, paftalarda ve çıktılarda da.",
- "view_range.far.err": "Görünüm derinliği sıfırdan büyük bir uzunluktur"
+ "view_range.far.err": "Görünüm derinliği sıfırdan büyük bir uzunluktur",
+ "view_range.anno": "Kırpma dışındaki açıklamalar",
+ "view_range.anno.hint": "Ölçüler, etiketler, akslar ve notlar kırpma bölgesinin ne kadar dışına çıkabilir, kâğıt üzerinde mm. Boş: onunla biter.",
+ "view_range.anno.err": "0 ile 200 mm arasında girin"
 }

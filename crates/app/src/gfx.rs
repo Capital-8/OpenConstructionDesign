@@ -278,6 +278,21 @@ impl LostFlag {
 }
 
 #[cfg(feature = "gui")]
+/// A graphics call the driver layer refused, once per text: such a frame looks wrong and nothing else tells why.
+fn note_validation(e: &str) {
+    static TOLD: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+    let text: String = e.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(800).collect();
+    {
+        let mut told = TOLD.lock().unwrap_or_else(|p| p.into_inner());
+        if told.len() >= 16 || told.contains(&text) {
+            return;
+        }
+        told.push(text.clone());
+    }
+    StartupLog::append(&format!("graphics call refused: {text}"));
+}
+
+#[cfg(feature = "gui")]
 /// Routes device loss and out-of-memory / internal errors to `flag` instead of a panic.
 /// Validation errors are bugs: they still panic in debug builds and are logged in release.
 pub fn watch_device(device: &wgpu::Device, flag: &LostFlag) {
@@ -291,7 +306,7 @@ pub fn watch_device(device: &wgpu::Device, flag: &LostFlag) {
     let f = flag.clone();
     device.on_uncaptured_error(Box::new(move |e| match e {
         wgpu::Error::Validation { .. } => {
-            eprintln!("[gfx] validation error: {e}");
+            note_validation(&e.to_string());
             debug_assert!(false, "wgpu validation error: {e}");
         }
         other => f.mark(format!("device error: {other}")),
@@ -406,34 +421,97 @@ pub fn data_dir() -> Option<PathBuf> {
     ddc_ai::profile::default_data_dir()
 }
 
-/// Startup log, rewritten on each launch; failures to write are ignored.
+/// Folder of the start logs.
+pub fn logs_dir() -> Option<PathBuf> {
+    data_dir().map(|d| d.join("logs"))
+}
+
+/// Logs of earlier runs kept beside the one of this run.
+const LOGS_KEPT: usize = 7;
+
+/// Log of the last run without a window.
+const ASIDE: &str = "headless.log";
+
+/// The window before this one was closed by the system: a shutdown, a restart, a sign-out.
+pub(crate) fn closed_by_system(dir: &std::path::Path) -> bool {
+    std::fs::read(dir.join(log_name(1))).is_ok_and(|b| crate::last_words::by_system(&String::from_utf8_lossy(&b)))
+}
+
+fn log_name(i: usize) -> String {
+    match i {
+        0 => "startup.log".into(),
+        i => format!("startup.{i}.log"),
+    }
+}
+
+/// Every log moves one name on, the oldest goes; `startup.log` is free after it.
+fn shift_logs(dir: &std::path::Path) {
+    for i in (0..LOGS_KEPT).rev() {
+        let _ = std::fs::rename(dir.join(log_name(i)), dir.join(log_name(i + 1)));
+    }
+}
+
+/// The kept log of the run with the process number `pid`.
+pub(crate) fn log_of(dir: &std::path::Path, pid: &str) -> Option<String> {
+    let head = format!("run {pid},");
+    (0..=LOGS_KEPT)
+        .filter_map(|i| std::fs::read(dir.join(log_name(i))).ok())
+        .map(|b| String::from_utf8_lossy(&b).into_owned())
+        .find(|t| t.lines().any(|l| l.starts_with(&head)))
+}
+
+/// Log of this run, on this computer only; failures to write are ignored.
 pub struct StartupLog {
     file: Option<std::fs::File>,
     pub path: Option<PathBuf>,
 }
 
 impl StartupLog {
+    /// The log of a window; the logs of earlier windows move on.
     pub fn open() -> Self {
-        let path = data_dir().map(|d| d.join("logs").join("startup.log"));
+        Self::open_in(logs_dir(), true)
+    }
+
+    /// The log of a run without a window of its own: those come in dozens and touch no window's log.
+    pub fn open_aside() -> Self {
+        Self::open_in(logs_dir(), false)
+    }
+
+    fn open_in(dir: Option<PathBuf>, window: bool) -> Self {
+        let mut log = Self::start(dir, window);
+        log.line(&format!("run {}, version {}", ddc_model::process_id(), env!("CARGO_PKG_VERSION")));
+        if let Some(p) = &log.path {
+            crate::last_words::arm(p, window);
+        }
+        log
+    }
+
+    fn start(dir: Option<PathBuf>, window: bool) -> Self {
+        let path = dir.map(|d| if window { d.join(log_name(0)) } else { d.join(ASIDE) });
         // a relaunch after a device loss keeps the lost session's lines
         let keep = std::env::var_os("DDC_GFX_RESETS").is_some();
         let file = path.as_ref().and_then(|p| {
             std::fs::create_dir_all(p.parent()?).ok()?;
-            std::fs::OpenOptions::new()
-                .create(true)
-                .write(true)
-                .append(keep)
-                .truncate(!keep)
-                .open(p)
-                .ok()
+            if !keep {
+                if window {
+                    shift_logs(p.parent()?);
+                }
+                std::fs::File::create(p).ok()?;
+            }
+            // always at the end: `last_words` writes to the same file through a handle of its own
+            std::fs::OpenOptions::new().create(true).append(true).open(p).ok()
         });
         Self { file, path }
     }
 
-    /// One line appended to the startup log of this run, from outside the start.
+    /// One line appended to the log of this run, from outside the start; user names and keys are masked.
     pub fn append(s: &str) {
+        let s = &crate::shell::report_win::scrub_line_paths(s);
         eprintln!("[startup] {s}");
-        if let Some(p) = data_dir().map(|d| d.join("logs").join("startup.log")) {
+        if crate::last_words::append(s) {
+            return;
+        }
+        if let Some(p) = logs_dir().map(|d| d.join(log_name(0))) {
             let f = std::fs::OpenOptions::new().append(true).open(p);
             if let Ok(mut f) = f {
                 let _ = writeln!(f, "{s}");
@@ -442,6 +520,7 @@ impl StartupLog {
     }
     pub fn line(&mut self, s: &str) {
         eprintln!("[startup] {s}");
+        let s = crate::shell::report_win::scrub_line_paths(s);
         if let Some(f) = &mut self.file {
             let _ = writeln!(f, "{s}");
         }
@@ -469,6 +548,45 @@ mod tests {
             "a graphics card keeps smooth lines"
         );
         assert!(!single_sample_window(false, p(true), virgl));
+    }
+
+    #[test]
+    fn the_log_of_an_earlier_run_is_kept_and_found_by_its_process() {
+        let d = std::env::temp_dir().join(format!("ddc-logs-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        for run in 1..=LOGS_KEPT + 3 {
+            shift_logs(&d);
+            assert!(!d.join(log_name(0)).exists(), "the new run starts an empty log");
+            std::fs::write(d.join(log_name(0)), format!("run {run}, version 1\nline of {run}\n")).unwrap();
+        }
+        assert_eq!(std::fs::read_dir(&d).unwrap().count(), LOGS_KEPT + 1, "the number of logs is bounded");
+        let last = LOGS_KEPT + 3;
+        assert!(log_of(&d, &(last - 1).to_string()).unwrap().contains(&format!("line of {}", last - 1)));
+        assert!(log_of(&d, "1").is_none(), "the oldest are gone, and 1 is not 10");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn runs_without_a_window_leave_the_windows_logs_and_late_lines_follow_the_earlier() {
+        let d = std::env::temp_dir().join(format!("ddc-logs-aside-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        let mut first = StartupLog::start(Some(d.clone()), true);
+        first.line("one");
+        for _ in 0..LOGS_KEPT + 3 {
+            StartupLog::start(Some(d.clone()), false).line("command");
+        }
+        let mut names: Vec<_> = std::fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name()).collect();
+        names.sort();
+        assert_eq!(names, ["headless.log", "startup.log"]);
+        assert_eq!(std::fs::read_to_string(d.join(ASIDE)).unwrap(), "command\n");
+        // another handle writes in between, as `last_words` does
+        let p = d.join(log_name(0));
+        writeln!(std::fs::OpenOptions::new().append(true).open(&p).unwrap(), "between").unwrap();
+        first.line("two");
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "one\nbetween\ntwo\n");
+        drop(first);
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

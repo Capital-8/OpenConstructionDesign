@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "חזית",
+ "level_props.level.elevation": "גובה המפלס",
  "level_props.level.storey": "גובה קומה",
  "level_props.level.storey_up": "עד {name}. המפלסים שמעליו זזים באותו שיעור.",
  "level_props.level.storey_down": "נמדד מ-{name}, המפלס שמתחת.",
  "level_props.level.storey_none": "אין מפלס אחר למדוד אליו.",
- "level_props.level.storey_bad": "הזן גובה גדול מ-0, לדוגמה {ex}."
+ "level_props.level.storey_bad": "הזן גובה גדול מ-0, לדוגמה {ex}.",
+ "level_props.level.from": "מפלס ייחוס",
+ "level_props.level.zero": "אפס הפרויקט",
+ "level_props.level.from_zero": "{v} מאפס הפרויקט",
+ "level_props.level.storey_under": "נמדד עד {name}, המפלס שמעל.",
+ "level_props.level.plan_sheet": "יצירת גיליון תוכנית",
+ "level_props.level.plan_sheet_tip": "מציב את תוכנית המפלס החדש בגיליון משלה. ביטול אחד מסיר את שניהם.",
+ "level_props.sheets.pick": "יש לבחור מפלס אחד לפחות"
 }

@@ -16,7 +16,7 @@
  "v3d.nav.card_classic": "Linke Taste dreht",
  "v3d.nav.card_back": "Zurück zum alten Schema",
  "settings.nav_scheme": "Maus-Navigation",
- "settings.nav_scheme_desc": "Welche Tasten wählen und welche die Ansicht in 3D, Grundriss, Schnitt und Plan bewegen. Ohne mittlere Taste Leertaste halten und ziehen. Standard (Umschalt + Mitte: um die Auswahl drehen).",
+ "settings.nav_scheme_desc": "Welche Tasten wählen und welche die Ansicht in 3D, Grundriss, Schnitt und Blatt bewegen. Ohne mittlere Taste Leertaste halten und ziehen. Standard (Umschalt + Mitte: um die Auswahl drehen).",
  "settings.nav_scheme.pro": "Standard: links wählt, Mitte schwenkt",
  "settings.nav_scheme.game": "Spiel: rechts dreht, vordere Wände ausgeblendet",
  "settings.nav_scheme.classic": "Alt: linke Taste dreht",

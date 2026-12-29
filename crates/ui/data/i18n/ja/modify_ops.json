@@ -19,7 +19,7 @@
  "modify_ops.line.rule": "拘束 {what} で固定されています。先に拘束を削除してください",
  "modify_ops.line.ramp_landing": "踊り場や曲がりのあるスロープは一本の線ではありません",
  "modify_ops.line.vertical": "平面上の長さがありません",
- "modify_ops.line.curved": "円弧です。整列できるのは直線だけです",
+ "modify_ops.line.curved": "円弧です。位置合わせできるのは直線だけです",
  "modify_ops.line.bool_shared": "この形状の一部は {what} の形も決めています: 両方を選択して一緒に移動してください",
  "modify_ops.line.already": "すでにそこで終わっています",
  "modify_ops.line.no_cross": "選択した線は交わりません",

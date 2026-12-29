@@ -1,6 +1,6 @@
 {
  "cmd.view.drafting_new": "Nova vista de desenho",
- "cmd.view.drafting_new.desc": "Tela 2D vazia para detalhes: desenhe linhas, regiões, textos e componentes de detalhe na sua própria escala. O modelo não é apresentado nesta vista.",
+ "cmd.view.drafting_new.desc": "Ecrã 2D vazia para detalhes: desenhe linhas, regiões, textos e componentes de detalhe na sua própria escala. O modelo não é apresentado nesta vista.",
  "cmd.view.drafting_open": "Vistas de desenho",
  "cmd.view.drafting_open.desc": "Abrir, renomear, reescalar, duplicar ou eliminar vistas de desenho.",
  "drafting_view.default_name": "Vista de desenho",

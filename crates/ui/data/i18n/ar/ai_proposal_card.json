@@ -9,10 +9,10 @@
  "ai.proposal.el.door": "باب",
  "ai.proposal.el.window": "نافذة",
  "ai.proposal.el.opening": "فتحة",
- "ai.proposal.el.curtain_wall": "جدار ستارة",
+ "ai.proposal.el.curtain_wall": "جدار ستائري",
  "ai.proposal.el.slab": "أرضية",
  "ai.proposal.el.roof": "سطح",
- "ai.proposal.el.ceiling": "سقف",
+ "ai.proposal.el.ceiling": "سقف معلّق",
  "ai.proposal.el.column": "عمود",
  "ai.proposal.el.beam": "كمرة",
  "ai.proposal.el.stair": "درج",
@@ -23,6 +23,6 @@
  "ai.proposal.el.shaft": "بئر",
  "ai.proposal.el.mep_run": "مسار MEP",
  "ai.proposal.el.level": "مستوى",
- "ai.proposal.el.grid": "شبكة",
+ "ai.proposal.el.grid": "المحاور",
  "ai.proposal.el.mesh": "شبكة مثلثات"
 }

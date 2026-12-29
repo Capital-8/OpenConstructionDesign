@@ -1,6 +1,6 @@
 {
  "empty.browser_search.title": "Nichts gefunden",
- "empty.browser_search.hint": "Keine Ansicht, Ebene, kein Typ und kein Raum passt zu dieser Suche.",
+ "empty.browser_search.hint": "Keine Ansicht, Geschoss, kein Typ und kein Raum passt zu dieser Suche.",
  "empty.browser_search.action": "Suche zurücksetzen",
  "empty.xl_filtered.title": "Keine Einträge entsprechen den Filtern",
  "empty.xl_filtered.hint": "Aktivieren Sie weitere Arten, wählen Sie ein anderes Blatt oder ändern Sie den Suchtext.",

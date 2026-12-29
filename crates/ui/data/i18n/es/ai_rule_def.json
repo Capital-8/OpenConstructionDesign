@@ -3,7 +3,7 @@
  "ai.check.integrity": "Datos dañados en {0}: {1}",
  "ai.check.wall_warning": "{0}",
  "ai.check.level_top_below_base": "{0}: la parte superior no está por encima de la base",
- "ai.check.level_host_differs": "El componente está en otro nivel que su elemento principal ({0})",
+ "ai.check.level_host_differs": "El componente está en otro nivel que su elemento anfitrión ({0})",
  "ai.check.clash": "Colisión: {a} y {b}",
  "ai.check.clash_touch": "Contacto: {a} y {b} (longitud de contacto, sin solape)",
  "ai.check.opening_no_host": "La abertura no tiene muro",

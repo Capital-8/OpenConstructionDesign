@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Devordagi oʻrni",
+ "opening_reveal.from": "Oʻlchash boshi",
+ "opening_reveal.axis": "Devor oʻqi",
+ "opening_reveal.outer": "Tashqi yuza",
+ "opening_reveal.inner": "Ichki yuza",
+ "opening_reveal.layer": "{n}-qatlamning tashqi tomoni: {name}",
+ "opening_reveal.offset": "Ichkariga siljish",
+ "opening_reveal.over": "Devor rom ustida",
+ "opening_reveal.left": "Chap, tashqaridan qaraganda",
+ "opening_reveal.right": "Oʻng, tashqaridan qaraganda",
+ "opening_reveal.why.wall": "Toʻrtburchak teshik: devor egri, qiya yoki ustma-ust",
+ "opening_reveal.why.family": "Toʻrtburchak teshik: oila rom chuqurligini bermaydi yoki oʻz shaklini kesadi",
+ "opening_reveal.why.joint": "Toʻrtburchak teshik: devor uchi, burchagi yoki tutashuvi juda yaqin",
+ "opening_reveal.why.edge": "Toʻrtburchak teshik: devor cheti yoki boshqa teshik juda yaqin",
+ "opening_reveal.why.size": "Toʻrtburchak teshik: qoplamalar ochiq joy qoldirmaydi"
+}

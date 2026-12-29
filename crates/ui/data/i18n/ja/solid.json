@@ -1,6 +1,6 @@
 {
- "cmd.arch.solid_extrusion": "押出し",
- "cmd.arch.void_extrusion": "空洞押出し",
+ "cmd.arch.solid_extrusion": "押し出し",
+ "cmd.arch.void_extrusion": "空洞押し出し",
  "solid.kind.extrusion": "押し出し",
  "solid.void_kind.extrusion": "ボイド押し出し",
  "cmd.arch.solid_blend": "ブレンド",

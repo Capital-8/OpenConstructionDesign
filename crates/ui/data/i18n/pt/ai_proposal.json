@@ -2,7 +2,7 @@
  "ai.proposal.title": "Proposta do agente",
  "ai.proposal.meta": "{actor} · operações: {ops}",
  "ai.proposal.apply.desc": "Aplica a proposta inteira como uma única etapa; Ctrl+Z a desfaz",
- "ai.proposal.applying": "Aplicando…",
+ "ai.proposal.applying": "A aplicar…",
  "ai.proposal.applied": "A proposta foi aplicada. Ctrl+Z a desfaz.",
  "ai.proposal.applied_resync": "A proposta foi aplicada, mas a vista ainda não foi atualizada. Ela se atualiza sozinha; Ctrl+Z desfaz a etapa.",
  "ai.proposal.stale": "O modelo mudou depois que esta proposta foi visualizada. Peça ao agente para propô-la novamente.",

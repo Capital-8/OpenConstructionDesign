@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Mga numero ng sheet…",
+ "sheet_num.title": "Mga numero ng sheet",
+ "sheet_num.pattern": "Padron",
+ "sheet_num.first": "Unang numero",
+ "sheet_num.step": "Hakbang",
+ "sheet_num.now": "Ngayon",
+ "sheet_num.new": "Bago",
+ "sheet_num.apply": "Lagyan ng bagong numero",
+ "sheet_num.none": "Walang naka-tsek na sheet sa set",
+ "sheet_num.fine": "Walang doble o kulang na numero",
+ "sheet_num.twice": "Dalawang beses ginamit ang numerong {number}: {a}, {b}",
+ "sheet_num.gap": "Kulang sa pagitan ng {from} at {to}: {n}",
+ "sheet_num.off": "Hindi sumusunod ang {number} sa padrong {pattern}",
+ "sheet_num.err.pattern": "Ang padron ay sarili mong teksto na may isang hanay ng tandang # para sa pambilang, halimbawa {example}",
+ "sheet_num.err.range": "Ang unang numero at hakbang ay buong bilang hanggang {max}, ang hakbang ay hindi bababa sa 1"
+}

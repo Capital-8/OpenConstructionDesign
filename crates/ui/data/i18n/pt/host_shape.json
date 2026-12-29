@@ -19,5 +19,5 @@
  "host_shape.status.straight_wall": "é necessária uma parede reta",
  "host_shape.status.roof_extruded": "cobertura por extrusão criada",
  "warn.kind.cut": "Corte ou fixação não criados",
- "host_shape.status.dormer_needs_roof": "uma trapeira precisa de uma cobertura neste piso: desenhe primeiro uma cobertura"
+ "host_shape.status.dormer_needs_roof": "uma trapeira precisa de uma cobertura neste nível: desenhe primeiro uma cobertura"
 }

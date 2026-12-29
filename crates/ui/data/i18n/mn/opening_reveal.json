@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Ханан дахь байрлал",
+ "opening_reveal.from": "Хэмжих эхлэл",
+ "opening_reveal.axis": "Ханын тэнхлэг",
+ "opening_reveal.outer": "Гадна тал",
+ "opening_reveal.inner": "Дотор тал",
+ "opening_reveal.layer": "{n}-р давхаргын гадна тал: {name}",
+ "opening_reveal.offset": "Дотогш шилжилт",
+ "opening_reveal.over": "Хүрээг даран гарсан хана",
+ "opening_reveal.left": "Зүүн, гаднаас харахад",
+ "opening_reveal.right": "Баруун, гаднаас харахад",
+ "opening_reveal.why.wall": "Тэгш өнцөгт нүх: хана муруй, налуу эсвэл давхарласан",
+ "opening_reveal.why.family": "Тэгш өнцөгт нүх: бүл хүрээний гүнийг өгөөгүй эсвэл өөрийн хэлбэрээр огтолдог",
+ "opening_reveal.why.joint": "Тэгш өнцөгт нүх: ханын төгсгөл, булан эсвэл холбоос хэт ойр",
+ "opening_reveal.why.edge": "Тэгш өнцөгт нүх: ханын ирмэг эсвэл өөр нүх хэт ойр",
+ "opening_reveal.why.size": "Тэгш өнцөгт нүх: даралт нээлттэй зай үлдээхгүй байна"
+}

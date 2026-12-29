@@ -18,7 +18,7 @@ use super::stamp_tpl::{is_profile, sheet_template, CellSource, OwnStamp, StampTe
 use super::table::{draw_split, Layout, Room, Table};
 use super::{
     arc_pts, compose_stamped, data, err, num, pdf, text_w, LengthUnits, Mark, Pen, SheetDrawing,
-    SheetError, SheetSpec, ViewStyle, Viewport, LEVELS, SCHED, STAMP, TITLES,
+    SheetError, SheetSpec, ViewStyle, Viewport, DETAIL, DIMS, GRID, LEVELS, NOTES, SCHED, STAMP, TAGS, TITLES,
 };
 
 /// Scale denominator from which sections are filled solid (hatching is indistinguishable on paper).
@@ -118,6 +118,27 @@ pub fn effective_crop(m: &Model, v: &ViewportDef) -> Result<Option<[f64; 4]>, Sh
     })
 }
 
+/// [`effective_crop`] of viewport `id` as `v` has it: one placed from a dependent view of a plan
+/// keeps the region it has on the sheet, the plan's own does not limit it.
+pub fn placed_crop(m: &Model, id: Option<i64>, v: &ViewportDef) -> Result<Option<[f64; 4]>, SheetError> {
+    if let (Some(id), Some(_)) = (id, v.crop) {
+        if m.viewport_dependent(id).map_err(me)?.is_some() {
+            return Ok(v.crop);
+        }
+    }
+    effective_crop(m, v)
+}
+
+/// How far, mm, the annotations of a view reach past its crop on paper.
+pub(super) fn annotation_crop(m: &Model, view: &ViewRef) -> Result<f64, SheetError> {
+    let key = match *view {
+        ViewRef::Plan { level, .. } => ddc_model::ViewKey::Plan(level),
+        ViewRef::View(id) => ddc_model::ViewKey::Section(id),
+        ViewRef::View3d(_) => return Ok(0.0),
+    };
+    Ok(m.annotation_crop(key).map_err(me)?.unwrap_or(0.0))
+}
+
 /// Drawing of a viewport's view in model coordinates.
 pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> {
     // the views of an assembly sheet show the elements it was made for and nothing else
@@ -161,7 +182,7 @@ pub fn view_drawing(m: &Model, v: &ViewportDef) -> Result<PlanView, SheetError> 
                 })
                 .cloned()
                 .collect();
-            let dims = super::assembly::overall_dims(extent(&PlanView { prims: own, bbox: d.bbox }));
+            let dims = super::assembly::overall_dims(extent(&PlanView { prims: own, bbox: d.bbox, dims: None }));
             d.prims.extend(dims);
         }
     }
@@ -280,6 +301,7 @@ pub(super) fn extent_with_pens(d: &PlanView, scale: f64, standard: &str, pens: O
                     h: th,
                     rot: 0.0,
                     s: (*s).to_string(),
+                    rgb: None,
                     layer: LEVELS,
                 })[2])
                 .fold(0.0, f64::max);
@@ -500,8 +522,20 @@ impl SheetDrawing {
     /// Crop of view `k` by a sheet rectangle [x, y, w, h]: lines and fills are clipped, texts
     /// that do not fit the box entirely are dropped; view captions (Titles layer) are left alone.
     pub fn clip(&mut self, k: usize, r: [f64; 4]) {
+        self.clip_view(k, r, 0.0, false);
+    }
+
+    /// [`Self::clip`] where the annotations of the view reach `more` mm past `r`; `areas`: the view
+    /// has the room colours of an area plan, which end with the model.
+    pub(super) fn clip_view(&mut self, k: usize, r: [f64; 4], more: f64, areas: bool) {
+        let wide = [r[0] - more, r[1] - more, r[2] + 2.0 * more, r[3] + 2.0 * more];
         let marks = std::mem::take(&mut self.marks);
-        clip_marks(marks, &mut self.marks, k, r);
+        clip_each(marks, &mut self.marks, k, |m| match m {
+            Mark::Fill { rgb: Some(_), layer: DETAIL, .. } if areas => r,
+            m if [TAGS, DIMS, GRID, LEVELS, DETAIL, NOTES].contains(&super::mask::layer_of(m)) => wide,
+            _ => r,
+        });
+        let r = wide;
         // a mark cut away takes its link with it
         self.links.retain(|l| l.view != Some(k) || (inside([l.rect[0], l.rect[1]], r) && inside([l.rect[0] + l.rect[2], l.rect[1] + l.rect[3]], r)));
     }
@@ -509,11 +543,17 @@ impl SheetDrawing {
 
 /// [`SheetDrawing::clip`] of `marks` into `out`.
 pub(super) fn clip_marks(marks: Vec<(Option<usize>, Mark)>, out: &mut Vec<(Option<usize>, Mark)>, k: usize, r: [f64; 4]) {
+    clip_each(marks, out, k, |_| r);
+}
+
+/// The marks of view `k`, each cut at the rectangle `of` gives for it.
+fn clip_each(marks: Vec<(Option<usize>, Mark)>, out: &mut Vec<(Option<usize>, Mark)>, k: usize, of: impl Fn(&Mark) -> [f64; 4]) {
     for (vp, m) in marks {
         if vp != Some(k) {
             out.push((vp, m));
             continue;
         }
+        let r = of(&m);
         // an arc the crop crosses is cut as the line through its points
         let m = match m {
             Mark::Arc { .. } if !m.stroke_points(0.05).iter().all(|&p| inside(p, r)) => m.flat(0.05),
@@ -796,7 +836,7 @@ fn typical_room_numbers(
         // the numbers need the labels of a floor, not its walls; a view range may add more
         floors.push(match m.plan_range_saved(level).map_err(me)? {
             Some(_) => room_numbers(&view_drawing(m, &f)?),
-            None => room_numbers(&PlanView { prims: m.plan_tags(level).map_err(me)?, bbox: [0.0; 4] }),
+            None => room_numbers(&PlanView { prims: m.plan_tags(level).map_err(me)?, bbox: [0.0; 4], dims: None }),
         });
     }
     let refs: Vec<_> = floors.iter().collect();
@@ -983,8 +1023,8 @@ fn credit_lines(credit: &[String], frame_w: f64, stamp_w: f64) -> (Vec<String>, 
 pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetError> {
     let s = m.sheet(id).map_err(me)?;
     let mut vps = m.viewports(id).map_err(me)?;
-    for (_, v) in &mut vps {
-        v.crop = effective_crop(m, v)?;
+    for (vid, v) in &mut vps {
+        v.crop = placed_crop(m, Some(*vid), v)?;
     }
     let levels = m.level_list().map_err(me)?;
     let own;
@@ -1147,7 +1187,10 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
                 p.clip(&mut dr, k, rects[k]);
                 p.match_lines(&mut dr, k, rects[k], ctx);
             }
-            None if v.crop.is_some() => dr.clip(k, rects[k]),
+            None if v.crop.is_some() => {
+                let areas = d.prims.iter().any(|p| matches!(p, ddc_model::ViewPrim::AreaFill { .. }));
+                dr.clip_view(k, rects[k], annotation_crop(m, &v.view)?, areas);
+            }
             None => {}
         }
         let below = title_rect(&dr.marks, k, rects[k]);
@@ -2024,6 +2067,7 @@ mod tests {
                         h: 2.5,
                         rot: 0.0,
                         s: "out".into(),
+                        rgb: None,
                         layer: 5,
                     },
                 ),
@@ -2034,6 +2078,7 @@ mod tests {
                         h: 2.5,
                         rot: 0.0,
                         s: "frame".into(),
+                        rgb: None,
                         layer: 1,
                     },
                 ),
@@ -2445,6 +2490,151 @@ mod tests {
         for want in [ru("note_word"), ru("detail_on_section"), "±0", ru("grid_b")] {
             assert!(all.iter().any(|t| t.contains(want)), "{want}: {all:?}");
         }
+    }
+
+    /// Lines, prefix, unit and text style of a tag type and the bent leader reach the plan and
+    /// the section on the sheet, the PDF and the DXF.
+    #[test]
+    fn typed_tags_reach_plan_and_section_on_sheet_pdf_and_dxf() {
+        use ddc_model::{TagCat, TagPart, TagSrc, TagType, TagUnit, ViewKey};
+        let (mut m, lv, sec) = house();
+        let big = m.text_styles().unwrap().into_iter().find(|s| s.height_mm == 5.0).unwrap().id;
+        let part = |src, prefix: &str, unit| TagPart { prefix: prefix.into(), unit, symbol: false, ..TagPart::new(src) };
+        let door = TagType {
+            text_style: Some(big),
+            default: true,
+            rows: vec![
+                vec![TagPart::new(TagSrc::Mark)],
+                vec![part(TagSrc::Width, "B=", TagUnit::Mm), part(TagSrc::Height, "x", TagUnit::Mm)],
+            ],
+            ..TagType::starter(TagCat::Door, "Size")
+        };
+        m.add_tag_type(&door, &[]).unwrap();
+        let wall = TagType {
+            default: true,
+            rows: vec![vec![part(TagSrc::Height, "H=", TagUnit::Cm)]],
+            ..TagType::starter(TagCat::Wall, "Wall height")
+        };
+        m.add_tag_type(&wall, &[]).unwrap();
+        let host = m.untagged(lv, &[TagCat::Door]).unwrap()[0];
+        m.set_mark(host, "D7").unwrap();
+        m.tag_element(lv, host, true).unwrap();
+        let tag = m.tags(lv).unwrap()[0].id;
+        m.drag_tags(&[(tag, (1.5, 2.5))]).unwrap();
+        m.set_tag_elbow(tag, Some((0.0, 2.5))).unwrap();
+        assert_eq!(m.tag_all_in(ViewKey::Section(sec), &[TagCat::Wall], true).unwrap().len(), 2, "the two cut walls");
+        let a = m.add_sheet(&SheetDef::new("A-103", "Tags")).unwrap();
+        let cut = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        m.add_viewport(&vp(a, cut, 100.0, (120.0, 150.0))).unwrap();
+        m.add_viewport(&vp(a, ViewRef::View(sec), 100.0, (300.0, 150.0))).unwrap();
+        let f = doors;
+        let c = ctx(&f);
+        let d = compose_sheet(&m, a, &c).unwrap().drawing;
+        let texts: Vec<(&str, f64)> = d
+            .marks
+            .iter()
+            .filter_map(|(_, mk)| match mk {
+                Mark::Text { s, h, layer, .. } if *layer == super::super::TAGS => Some((s.as_str(), *h)),
+                _ => None,
+            })
+            .collect();
+        assert!(texts.contains(&("D7", 5.0)) && texts.contains(&("B=900 x2100", 5.0)), "{texts:?}");
+        let walls = texts.iter().filter(|t| t.0.starts_with("H=300")).count();
+        assert!(walls >= 1, "the section's wall tags: {texts:?}");
+        let bent = d.marks.iter().any(|(_, mk)| matches!(mk, Mark::Line { pts, closed: false, layer, .. } if *layer == super::super::TAGS && pts.len() == 3));
+        assert!(bent, "the leader keeps its elbow");
+        assert!(dxf_on(&d, "Tags") > 4);
+        let pdf = PdfFile::parse(&export_sheets_pdf(&m, &[a], &c).unwrap()).unwrap();
+        let page = pdf.page(0).unwrap();
+        for want in ["D7", "B=900 x2100", "H=300"] {
+            assert!(page.texts.iter().any(|t| t.string.contains(want)), "{want}");
+        }
+    }
+
+    /// The whole house under a mask: PDF and CAD lose its walls, the dimensions stay on top.
+    #[test]
+    fn a_masking_region_hides_the_model_on_paper_and_in_cad() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let cut = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        m.add_viewport(&vp(a, cut, 100.0, (200.0, 150.0))).unwrap();
+        let f = doors;
+        let bare = compose_sheet(&m, a, &ctx(&f)).unwrap().drawing;
+        assert!(dxf_on(&bare, "Cut") > 0);
+        let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 6.0), (-1.0, 6.0)];
+        let mask = AnnoShape::Region { rings: vec![ring], fill: RegionFill::Mask, boundary: false };
+        m.add_anno(AnnoView::Plan(lv), &mask, None, None).unwrap();
+        let d = compose_sheet(&m, a, &ctx(&f)).unwrap().drawing;
+        assert_eq!(dxf_on(&d, "Cut"), 0);
+        assert_eq!(dxf_on(&d, "Dims"), dxf_on(&bare, "Dims"));
+        let at = d.marks.iter().position(|(_, m)| matches!(m, Mark::Fill { gray: 255, layer: super::super::DETAIL, .. })).unwrap();
+        let on = |m: &Mark| super::super::mask::layer_of(m);
+        assert!(d.marks[at..].iter().all(|(_, m)| on(m) != super::super::CUT), "walls lie under the mask");
+        assert!(d.marks[..at].iter().all(|(_, m)| on(m) != super::super::DIMS), "dimensions lie over it");
+    }
+
+    #[test]
+    fn annotations_reach_past_the_crop_by_the_annotation_crop_and_the_model_does_not() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let cut = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        m.add_viewport(&vp(a, cut, 100.0, (200.0, 150.0))).unwrap();
+        m.set_view_crop(ViewKey::Plan(lv), Some([-0.5, -0.5, 3.0, 3.0])).unwrap();
+        // 5 mm right of the region at 1:100
+        let note = AnnoShape::Text(TextNote::new((3.5, 2.0), "x"));
+        m.add_anno(AnnoView::Plan(lv), &note, None, None).unwrap();
+        let f = doors;
+        let notes = |m: &Model| {
+            let d = compose_sheet(m, a, &ctx(&f)).unwrap().drawing;
+            let n = d.marks.iter().filter(|(_, k)| matches!(k, Mark::Text { s, layer: super::super::NOTES, .. } if s == "x")).count();
+            (n, dxf_on(&d, "Cut"))
+        };
+        let (none, model) = notes(&m);
+        assert_eq!(none, 0, "as before: everything ends at the region");
+        m.set_annotation_crop(ViewKey::Plan(lv), Some(30.0)).unwrap();
+        assert_eq!(notes(&m), (1, model), "the note stands, the walls end where they did");
+        m.set_annotation_crop(ViewKey::Plan(lv), Some(1.0)).unwrap();
+        assert_eq!(notes(&m).0, 0, "too far out");
+    }
+
+    #[test]
+    fn a_dependent_view_shows_its_own_region_not_the_one_of_the_plan() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        m.set_view_crop(ViewKey::Plan(lv), Some([0.0, 0.0, 4.0, 5.0])).unwrap();
+        let east = m.add_dependent_view(lv, "East", [3.0, 0.0, 9.0, 5.0]).unwrap();
+        let v = vp(a, ViewRef::Plan { level: lv, cut: DEFAULT_CUT }, 100.0, (200.0, 150.0));
+        let id = m.add_dependent_viewport(east, &v).unwrap();
+        assert_eq!(placed_crop(&m, Some(id), &m.viewport(id).unwrap()).unwrap(), Some([3.0, 0.0, 9.0, 5.0]));
+        assert_eq!(effective_crop(&m, &v).unwrap(), Some([0.0, 0.0, 4.0, 5.0]), "the plan keeps its own");
+        // changed by hand on the sheet
+        let mine = ViewportDef { crop: Some([2.0, 1.0, 9.0, 4.0]), ..m.viewport(id).unwrap() };
+        m.update_viewport(id, &mine).unwrap();
+        assert_eq!(placed_crop(&m, Some(id), &mine).unwrap(), mine.crop);
+        let f = doors;
+        let at = compose_sheet(&m, a, &ctx(&f)).unwrap().placed;
+        assert!(at.iter().any(|p| p.kind == PlacedKind::Viewport(id) && p.model_c == [5.5, 2.5]), "{at:?}");
+    }
+
+    #[test]
+    fn two_plain_viewports_with_the_box_of_a_dependent_one_stay_in_the_region_of_the_plan() {
+        let (mut m, lv, _) = house();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        m.set_view_crop(ViewKey::Plan(lv), Some([0.0, 0.0, 4.0, 5.0])).unwrap();
+        let mut v = vp(a, ViewRef::Plan { level: lv, cut: DEFAULT_CUT }, 100.0, (100.0, 100.0));
+        v.crop = Some([3.0, 0.0, 9.0, 5.0]);
+        let one = m.add_viewport(&v).unwrap();
+        let two = m.add_viewport(&ViewportDef { center: (200.0, 100.0), ..v.clone() }).unwrap();
+        let east = m.add_dependent_view(lv, "East", [3.0, 0.0, 9.0, 5.0]).unwrap();
+        let part = m.add_dependent_viewport(east, &ViewportDef { center: (300.0, 100.0), ..v }).unwrap();
+        let of = |id: i64| placed_crop(&m, Some(id), &m.viewport(id).unwrap()).unwrap();
+        assert_eq!(of(one), Some([3.0, 0.0, 4.0, 5.0]));
+        assert_eq!(of(two), Some([3.0, 0.0, 4.0, 5.0]));
+        assert_eq!(of(part), Some([3.0, 0.0, 9.0, 5.0]));
+        let f = doors;
+        let placed = compose_sheet(&m, a, &ctx(&f)).unwrap().placed;
+        let mid = |id: i64| placed.iter().find(|p| p.kind == PlacedKind::Viewport(id)).map(|p| p.model_c);
+        assert_eq!([mid(one), mid(two), mid(part)], [Some([3.5, 2.5]), Some([3.5, 2.5]), Some([6.0, 2.5])]);
     }
 
     #[test]

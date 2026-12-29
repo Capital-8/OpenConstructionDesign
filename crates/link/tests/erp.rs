@@ -308,7 +308,7 @@ fn impact_tells_the_estimate_change_of_a_revision() {
     assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::Protocol(_))));
     assert!(matches!(c.impact(&mock::uuid(8)), Err(LinkError::NotFound(_))));
     erp.state().no_impact = true;
-    assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::NotFound(_))));
+    assert!(matches!(c.impact(&v1.revision_id), Err(LinkError::NoRoute(_))));
     assert!(c.impact("x/../y").is_err());
     no_contract_errors(&erp);
 }
@@ -382,4 +382,83 @@ fn download_reports_bytes_and_stops_on_cancel() {
     assert_eq!(last.get().0, big.len() as u64);
     let r = c.download_with(&v.revision_id, "sheets/big.pdf", &|d, _| d < 100_000);
     assert!(matches!(r, Err(LinkError::Network(_))), "{r:?}");
+}
+
+/// The dry runs about schedule and purchasing: the route may be missing, the project hidden, the
+/// project without data, and any field left out.
+#[test]
+fn schedule_and_procurement_impact_bear_missing_fields() {
+    use serde_json::json;
+    let erp = MockErp::start();
+    let dir = tmp("effects");
+    let l = linked(&erp, &dir);
+    let (c, id) = (&l.client, mock::uuid(1));
+    assert!(matches!(c.schedule_impact(&id), Err(LinkError::NoRoute(_))));
+    assert!(matches!(c.procurement_impact(&id), Err(LinkError::NoRoute(_))));
+    let put = |end: &str, code: u16, v: serde_json::Value| {
+        erp.state().answers.insert(end.into(), (code, v));
+    };
+    put("/schedule-impact", 404, json!({"detail": "Revision not found"}));
+    assert!(matches!(c.schedule_impact(&id), Err(LinkError::NotFound(_))));
+    put("/schedule-impact", 200, json!({"schema": "ddc-schedule-impact/1", "revision_id": id, "schedule": false}));
+    let s = c.schedule_impact(&id).unwrap();
+    assert!(s.schedule == Some(false) && s.totals.is_none() && s.rows.is_empty());
+    put("/schedule-impact", 200, json!({"schema": "ddc-schedule-impact/1", "schedule": true, "rows": [{"label": 7}, "odd"], "totals": {"delta_days": "2"}}));
+    let s = c.schedule_impact(&id).unwrap();
+    assert_eq!((s.rows.len(), s.rows[0].delta_days, s.totals.unwrap().delta_days), (1, None, Some(2.0)));
+    put("/schedule-impact", 200, json!({"schema": "ddc-schedule-impact/1", "revision_id": mock::uuid(2), "schedule": true}));
+    assert!(matches!(c.schedule_impact(&id), Err(LinkError::Protocol(_))), "another revision");
+    put("/procurement-impact", 200, json!({"schema": "ddc-procurement-impact/1", "revision_id": id, "procurement": true,
+        "rows": [{"label": "door", "current_quantity": null, "new_quantity": "14.0000"}], "totals": {}}));
+    let p = c.procurement_impact(&id).unwrap();
+    assert_eq!((p.rows[0].current_quantity, p.rows[0].new_quantity), (None, Some(14.0)));
+}
+
+/// Another server or a refused link code says nothing about a key: none is given up for it.
+#[test]
+fn a_refused_code_is_no_refused_key() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}", l.local_addr().unwrap());
+    std::thread::spawn(move || {
+        use std::io::{Read, Write};
+        let (mut s, _) = l.accept().unwrap();
+        let _ = s.read(&mut [0u8; 4096]);
+        let _ = s.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+    });
+    let c = ddc_link::Client::new(&ddc_link::ErpUrl::parse(&url).unwrap()).unwrap();
+    let r = c.exchange(&ddc_link::Secret::new("A".repeat(43)), &info());
+    assert!(matches!(r, Err(LinkError::Forbidden(_))), "{r:?}");
+}
+
+/// Many elements: short addresses one after the other, at most 500 keys in all, one joined answer.
+#[test]
+fn many_elements_are_asked_in_parts_and_joined() {
+    use serde_json::json;
+    let erp = MockErp::start();
+    let dir = tmp("many");
+    let l = linked(&erp, &dir);
+    let (c, pid) = (&l.client, l.project_id.clone());
+    let keys: Vec<String> = (0..600).map(|i| format!("wall/{i:040}")).collect();
+    let docs: Vec<_> = (0..50).map(|i| json!({"document_id": format!("d{i}"), "name": "A"})).collect();
+    let answer = json!({"found": 2, "quantities": [{"kind": "area_m2", "value": "1.5000"}, {"kind": "weight_kg", "value": null}],
+        "documents": docs, "remarks": [{"id": "t1", "title": "Check"}]});
+    erp.state().answers.insert("/element-context".into(), (200, answer));
+    let told = std::cell::RefCell::new(vec![]);
+    let x = c.element_context(&pid, &keys, &|d, t| {
+        told.borrow_mut().push((d, t));
+        true
+    });
+    let x = x.unwrap();
+    let asked: Vec<String> = erp.state().requests.iter().filter(|r| r.path.contains("/element-context")).map(|r| r.path.clone()).collect();
+    let n = asked.len() as f64;
+    assert!(asked.len() > 1 && asked.iter().all(|p| p.len() < 8000));
+    assert_eq!(asked.iter().map(|p| p.matches("keys=").count()).sum::<usize>(), 500);
+    assert_eq!(told.borrow().last(), Some(&(500, 500)));
+    assert_eq!((x.found, x.quantities[0].value, x.quantities[1].value), (Some(2.0 * n), Some(1.5 * n), None));
+    assert_eq!((x.documents.len(), x.remarks.len(), x.more), (50, 1, (true, false)), "each document once");
+    // Cancel after the first part ends the reading
+    let r = c.element_context(&pid, &keys, &|_, _| false);
+    assert!(matches!(r, Err(LinkError::Network(_))));
+    let now = erp.state().requests.iter().filter(|r| r.path.contains("/element-context")).count();
+    assert_eq!(now, asked.len() + 1);
 }

@@ -22,7 +22,7 @@
  "annot.menu.orient_level": "Текст горизонтально",
  "annot.menu.orient_along": "Текст вдоль элемента",
  "annot.menu.orient_upright": "Текст вертикально",
- "annot.menu.no_along": "У комнаты нет направления, вдоль которого идёт текст",
+ "annot.menu.no_along": "У помещения нет направления, вдоль которого идёт текст",
  "annot.menu.mark_reset": "Вернуть на автоматическое место",
  "annot.menu.no_mark_shift": "Эта метка стоит там, где её поставила программа"
 }

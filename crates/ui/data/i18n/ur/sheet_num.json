@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "شیٹ نمبر…",
+ "sheet_num.title": "شیٹ نمبر",
+ "sheet_num.pattern": "نمونہ",
+ "sheet_num.first": "پہلا نمبر",
+ "sheet_num.step": "وقفہ",
+ "sheet_num.now": "موجودہ",
+ "sheet_num.new": "نیا",
+ "sheet_num.apply": "دوبارہ نمبر دیں",
+ "sheet_num.none": "سیٹ میں کوئی شیٹ منتخب نہیں",
+ "sheet_num.fine": "کوئی دہرایا یا چھوٹا ہوا نمبر نہیں",
+ "sheet_num.twice": "نمبر {number} دو بار استعمال ہوا ہے: {a}، {b}",
+ "sheet_num.gap": "{from} اور {to} کے درمیان غائب: {n}",
+ "sheet_num.off": "{number} نمونے {pattern} کے مطابق نہیں",
+ "sheet_num.err.pattern": "نمونہ آپ کی اپنی عبارت ہے جس میں کاؤنٹر کے لیے # نشانات کی ایک قطار ہو، مثلاً {example}",
+ "sheet_num.err.range": "پہلا نمبر اور وقفہ {max} تک صحیح عدد ہیں، وقفہ کم از کم 1"
+}

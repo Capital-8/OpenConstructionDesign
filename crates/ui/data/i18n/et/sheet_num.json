@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Lehtede numbrid…",
+ "sheet_num.title": "Lehtede numbrid",
+ "sheet_num.pattern": "Muster",
+ "sheet_num.first": "Esimene number",
+ "sheet_num.step": "Samm",
+ "sheet_num.now": "Praegu",
+ "sheet_num.new": "Uus",
+ "sheet_num.apply": "Nummerda ümber",
+ "sheet_num.none": "Komplektis pole ühtegi lehte märgitud",
+ "sheet_num.fine": "Korduvaid ega puuduvaid numbreid pole",
+ "sheet_num.twice": "Number {number} on kasutusel kaks korda: {a}, {b}",
+ "sheet_num.gap": "Puudu vahemikus {from} kuni {to}: {n}",
+ "sheet_num.off": "{number} ei järgi mustrit {pattern}",
+ "sheet_num.err.pattern": "Muster on teie enda tekst ühe #-märkide reaga loenduri jaoks, näiteks {example}",
+ "sheet_num.err.range": "Esimene number ja samm on täisarvud kuni {max}, samm vähemalt 1"
+}

@@ -24,6 +24,10 @@ use ddc_geom::v2;
 use ddc_render::{headless, OrbitCamera};
 use web_time::Instant;
 
+#[cfg(not(target_arch = "wasm32"))]
+#[global_allocator]
+static MEMORY: ddc_app::last_words::Noted = ddc_app::last_words::Noted;
+
 struct Args {
     grid: (usize, usize),
     frames: u32,
@@ -428,7 +432,7 @@ fn main() -> Result<(), String> {
     }
     match ddc_app::headless_file::parse(&argv) {
         Ok(Some(fa)) => {
-            let mut log = StartupLog::open();
+            let mut log = StartupLog::open_aside();
             let safe = argv.iter().any(|s| s == "--safe-graphics");
             let code = ddc_app::headless_file::run(&fa, &mut |l, fa| {
                 render_loaded(l, fa, safe, &mut log)
@@ -452,10 +456,10 @@ fn main() -> Result<(), String> {
     if let Some(n) = a.synthetic {
         return synthetic(n, &a);
     }
-    let mut log = StartupLog::open();
     let argv1: Vec<String> = std::env::args().collect();
     // scripted runs: no recovery dialog, no session mark, no crash snapshot of their own
     let no_recovery = ddc_app::headless_file::no_recovery(&argv1);
+    let mut log = if no_recovery { StartupLog::open_aside() } else { StartupLog::open() };
     if !no_recovery {
         shell::recover_win::install_crash_handler(ddc_app::prefs::Prefs::load().autosave_folder());
     }
@@ -712,12 +716,23 @@ impl ddc_app::gfx_guard::LossActions for AppLoss<'_> {
     fn save(&mut self) -> Result<(), ddc_app::gfx_guard::SnapFail> {
         let snap = ddc_app::gfx_guard::save_for_loss(self.app);
         ddc_app::quick::save_now(self.app);
-        StartupLog::append(&format!("device lost: snapshot {snap:?}"));
+        // no path: it may name the person and the project
+        let how = match &snap {
+            Ok(Some(_)) => "written",
+            Ok(None) => "not needed",
+            Err(_) => "failed",
+        };
+        StartupLog::append(&format!("device lost: snapshot {how}"));
         snap.map(|_| ())
     }
     fn save_as(&mut self) -> Result<Option<std::path::PathBuf>, String> {
         let r = ddc_app::gfx_guard::save_as_for_loss(self.app);
-        StartupLog::append(&format!("device lost: save as {r:?}"));
+        let how = match &r {
+            Ok(Some(_)) => "written",
+            Ok(None) => "cancelled",
+            Err(_) => "failed",
+        };
+        StartupLog::append(&format!("device lost: save as {how}"));
         r
     }
     fn persist_rung(&mut self, rung: u32) {
@@ -826,6 +841,7 @@ impl eframe::App for Window {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.0.input_frames.apply(ctx, raw);
         ddc_app::plan_view::tab_guard(&self.0, ctx, raw);
+        ddc_app::list_click::guard(ctx, raw);
     }
 
     fn update(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
@@ -1646,7 +1662,7 @@ fn bench_window(
     open_ms: f64,
     a: &Args,
 ) -> Result<(), String> {
-    let mut log = StartupLog::open();
+    let mut log = StartupLog::open_aside();
     let (pick, desc, ..) = pick_backend(a.safe, &mut log)?;
     let tris = scene.triangle_count();
     let mut wb =

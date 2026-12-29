@@ -1716,7 +1716,7 @@ fn type_properties_ru() {
 fn wall_type_library(lang: Lang) {
     use crate::shell::panels::{type_library as tl, wall_type_editor as we};
     let ru = lang == Lang::Ru;
-    for case in [we::Case::Plain, we::Case::Busy] {
+    for case in [we::Case::Plain, we::Case::Busy, we::Case::Floor] {
         let p = we::layout_probe(ru, case);
         let tag = format!("wall type editor {case:?} {lang:?}");
         assert_contract(&tag, &p, false);
@@ -1753,6 +1753,7 @@ fn these_dialogs_do_not_read_the_global_language() {
         ("library_win", include_str!("shell/library_win.rs")),
         ("wall_type_editor", include_str!("shell/wall_type_editor.rs")),
         ("type_library", include_str!("shell/type_library.rs")),
+        ("type_physics", include_str!("shell/type_physics.rs")),
     ];
     for (name, src) in files {
         let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
@@ -4026,6 +4027,34 @@ fn close_job_probe(lang: Lang) {
     assert!(!shown, "{tag}: Esc did not keep the window");
 }
 
+fn web_new_file(lang: Lang) {
+    use crate::save::web::{layout_ask, Why};
+    let cat = Catalog::new(lang);
+    for why in [Why::Missing, Why::Other, Why::Cannot] {
+        let mut app = app_neutral(lang);
+        let mut first = Some(why.clone());
+        let p = probe("save.web_new", |ctx| {
+            layout_ask(&mut app, ctx, first.take());
+        });
+        let tag = format!("save.web_new {lang:?} {why:?}");
+        assert_contract(&tag, &p, false);
+        assert_language(&tag, &p, lang);
+        assert_narrow(&tag, &p);
+        let mut want = vec![cat.t("dlg.cancel"), cat.t("web_files.original.write")];
+        if why != Why::Cannot {
+            want.insert(0, cat.t("web_files.original.choose"));
+        }
+        assert_footer(&tag, &p, &want);
+        for (key, stays) in [(egui::Key::Enter, true), (egui::Key::Escape, false)] {
+            let mut app = app_neutral(lang);
+            let (mut first, mut shown) = (Some(why.clone()), false);
+            pressed(key, |ctx| shown = layout_ask(&mut app, ctx, first.take()));
+            assert_eq!(shown, stays, "{tag}: {key:?}");
+            assert!(!crate::web_files::saving(), "{tag}: {key:?} wrote a file");
+        }
+    }
+}
+
 fn save_failed(lang: Lang, kind: crate::io_kind::IoKind, raw: &str, retry: bool) {
     let cat = Catalog::new(lang);
     let mut app = app_neutral(lang);
@@ -4190,6 +4219,7 @@ en_ru!(template_delete_both, template_delete_en, template_delete_ru);
 en_ru!(unsaved_ask, unsaved_ask_en, unsaved_ask_ru);
 en_ru!(closing_note_probe, closing_note_en, closing_note_ru);
 en_ru!(close_job_probe, close_job_en, close_job_ru);
+en_ru!(web_new_file, web_new_file_en, web_new_file_ru);
 en_ru!(save_failed_all, save_failed_en, save_failed_ru);
 en_ru!(damaged_all, damaged_file_en, damaged_file_ru);
 en_ru!(changed_figures, changed_figures_en, changed_figures_ru);
@@ -7169,6 +7199,23 @@ en_ru!(qa_xlsx_foreign, qa_xlsx_foreign_en, qa_xlsx_foreign_ru);
 en_ru!(qa_settings, qa_settings_en, qa_settings_ru);
 en_ru!(qa_selection_filter, qa_selection_filter_en, qa_selection_filter_ru);
 en_ru!(qa_level, qa_level_en, qa_level_ru);
+
+/// "Sheets for levels": a level to choose and one that is on a sheet already.
+fn qa_sheet_levels(lang: Lang) {
+    let ru = lang == Lang::Ru;
+    for (name, screen) in QA_SCREENS {
+        let mut a = app_neutral(lang);
+        crate::sheet_view::add_level_sheets(&mut a.ed, ru, None).unwrap();
+        a.ed.try_add_level("Upper floor of the main building with a very long name", 3.0).unwrap();
+        a.run("view.sheets_for_levels");
+        let p = probe_on(dialog_id("sheet_levels"), screen, |ctx| crate::sheet_view::windows(ctx, &mut a));
+        crate::sheet_view::with(|s| *s = Default::default());
+        let tag = format!("sheet_levels {name} {lang:?}");
+        assert_card(&tag, &p, lang, Some(&crate::tr_lang(ru, "dlg.create", &[])), None);
+    }
+}
+
+en_ru!(qa_sheet_levels, qa_sheet_levels_en, qa_sheet_levels_ru);
 en_ru!(qa_open_card, qa_open_card_en, qa_open_card_ru);
 en_ru!(qa_save_report, qa_save_report_en, qa_save_report_ru);
 en_ru!(qa_recover, qa_recover_en, qa_recover_ru);
@@ -7881,6 +7928,35 @@ fn pen_sets(lang: Lang) {
 }
 
 en_ru!(pen_sets, pen_sets_en, pen_sets_ru);
+
+/// Sheet numbers and DWG layers, both opened from the sheet sets window.
+fn sheet_numbers(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let id = app.ed.model.add_sheet(&ddc_model::SheetDef::new("7", "1")).unwrap();
+    let w = crate::sheet_view::NumbersWin::new(&app.ed, vec![id]);
+    crate::sheet_view::with(|s| s.numbers = Some(w));
+    let p = probe("sheet_numbers", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.numbers = None);
+    let tag = format!("sheet_numbers {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+}
+
+en_ru!(sheet_numbers, sheet_numbers_en, sheet_numbers_ru);
+
+fn dwg_layers(lang: Lang) {
+    let mut app = app_neutral(lang);
+    let w = crate::sheet_view::LayersWin::new(&app.ed, lang == Lang::Ru);
+    crate::sheet_view::with(|s| s.layers = Some(w));
+    let p = probe("dwg_layers", |ctx| crate::sheet_view::windows(ctx, &mut app));
+    crate::sheet_view::with(|s| s.layers = None);
+    let tag = format!("dwg_layers {lang:?}");
+    assert_contract(&tag, &p, false);
+    let name = Catalog::new(lang).t("dwg_layers.col.name");
+    assert!(p.controls.iter().any(|c| c.label.starts_with(&name)), "{tag}: name fields {:?}", p.controls);
+}
+
+en_ru!(dwg_layers, dwg_layers_en, dwg_layers_ru);
 
 /// Stamp template editor opened from the drawing set dialog: name, size, the cell list, the
 /// footer; nothing clipped, every control labelled, in the probe's language.

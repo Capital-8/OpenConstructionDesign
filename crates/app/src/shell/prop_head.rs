@@ -73,7 +73,12 @@ pub fn value_cell(value: &str, unit: &str) -> (String, String) {
 /// Numbers sit on the right edge of the value column, text on the left.
 pub fn value_align(t: ParamType) -> egui::Align {
     match t {
-        ParamType::Length | ParamType::Area | ParamType::Volume | ParamType::Number | ParamType::Int => {
+        ParamType::Length
+        | ParamType::Area
+        | ParamType::Volume
+        | ParamType::Number
+        | ParamType::Int
+        | ParamType::Angle => {
             egui::Align::Max
         }
         _ => egui::Align::Min,

@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "ٹائل گرڈ",
+ "ceiling_grid.on": "ٹائلیں ترتیب دیں",
+ "ceiling_grid.centred": "درمیان سے",
+ "ceiling_grid.corner": "کونے سے",
+ "ceiling_grid.click": "کلک کی جگہ سے",
+ "ceiling_grid.full": "مکمل ٹائلیں",
+ "ceiling_grid.cut": "کٹی ہوئی ٹائلیں",
+ "ceiling_grid.joints": "جوڑوں کی لمبائی",
+ "ceiling_grid.centre": "گرڈ کو درمیان میں لائیں",
+ "ceiling_grid.x": "آغاز X",
+ "ceiling_grid.y": "آغاز Y"
+}

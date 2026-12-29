@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Pladenet",
+ "ceiling_grid.on": "Læg plader",
+ "ceiling_grid.centred": "Centreret",
+ "ceiling_grid.corner": "Fra et hjørne",
+ "ceiling_grid.click": "Fra klikket",
+ "ceiling_grid.full": "Hele plader",
+ "ceiling_grid.cut": "Skårne plader",
+ "ceiling_grid.joints": "Fugelængde",
+ "ceiling_grid.centre": "Centrer nettet",
+ "ceiling_grid.x": "Start X",
+ "ceiling_grid.y": "Start Y"
+}

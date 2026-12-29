@@ -38,7 +38,7 @@
  "err.geom": "no se pudo construir la geometría: cambie el tamaño o la posición",
  "err.invalid": "valor no válido: {msg}: corrija la entrada",
  "err.referenced": "el elemento lo usan otros elementos ({n}): elimínelos o reasígnelos primero",
- "err.opening_outside": "el hueco quedaría fuera de su elemento principal: muévalo al interior del muro",
+ "err.opening_outside": "el hueco quedaría fuera de su elemento anfitrión: muévalo al interior del muro",
  "err.component_outside": "el componente quedaría fuera del muro: muévalo al interior",
  "err.off_wall": "el punto no está sobre el muro: haga clic sobre el propio muro",
  "err.newer": "el archivo lo guardó un editor más reciente (formato {a}, compatible {b}): actualice el programa",

@@ -711,6 +711,7 @@ fn do_new(a: &mut EditorApp) {
 pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::sheet_view::deactivate();
     crate::drafting_view::deactivate();
+    crate::dependent_ui::close();
     a.plan.drop_annotations();
     a.sview.drop_annotations();
     a.panes.drop_annotations();
@@ -746,6 +747,20 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     show_whole_model(a);
     a.note_session();
     crate::far_note::swapped(a);
+}
+
+/// Caches of the window thread that no window owns: each held a part of the closed project until
+/// the same question was asked about the next one.
+pub(crate) fn forget_shared() {
+    crate::query::forget_rows();
+    crate::ai::rows::forget();
+    crate::ai::qspatial::forget();
+    crate::editor::structx::forget_level_parts();
+    crate::rebar_scene::forget_pick_sets();
+    crate::params_ui::forget_fields();
+    crate::mat_tex::forget_pictures();
+    crate::drawing::pics::forget();
+    crate::drawing::sheets::forget();
 }
 
 /// Plan and 3D views fitted to the model that was just put in: what every way of opening a
@@ -1396,7 +1411,7 @@ pub(crate) fn layout_damaged(
             let of = |i| damaged::Kept {
                 path: kept.with_extension(format!("{i}")),
                 at: at - std::time::Duration::from_secs(3600 * i),
-                bytes: 4096 << i,
+                bytes: 4096u64 << i,
             };
             if on { (0..n).map(of).collect() } else { vec![] }
         };
@@ -1490,7 +1505,10 @@ fn answer(a: &mut EditorApp, p: Pending, act: Act) {
                 if crate::family_editor::asks_overwrite() {
                     // not refused: the family window asks first, `resume_drafts` reads the answer
                     a.project_ui.after_drafts = Some(p);
-                    status(a, "drafts_overwrite.drafts.ow_wait");
+                    // families still checked say so in their own window
+                    if !crate::family_editor::waits_for_checks() {
+                        status(a, "drafts_overwrite.drafts.ow_wait");
+                    }
                 } else if crate::family_inplace::asks_scope() {
                     // not refused either: the bar asks, and the action goes on after the answer
                     a.project_ui.after_drafts = Some(p);

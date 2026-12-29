@@ -44,6 +44,11 @@ mod pens_ui_tests;
 #[cfg(test)]
 mod doc_lang_tests;
 mod issue;
+mod levels_dlg;
+mod layers_ui;
+mod numbers_ui;
+#[cfg(test)]
+mod numbers_ui_tests;
 mod print;
 mod print_job;
 pub(crate) use print_job::write_or_beside;
@@ -61,6 +66,8 @@ pub use dset::{
     audit_drawings, audit_made, audit_tables, check_cancel as dset_check_cancel, check_view as dset_check_view, build_drawing_set, default_scope, finding_words, mark_prefix, marks_to_assign, rooms_to_number, today, words_in, plan_drawing_set, plan_drawing_set_in, preview_cancel as dset_preview_cancel,
     preview_view as dset_preview_view, project_standard, DsetDialog,
 };
+pub use layers_ui::LayersWin;
+pub use numbers_ui::NumbersWin;
 pub use pens_ui::{delete as delete_pen_set, import_text as import_pen_set_text, save as save_pen_set, PenEditor};
 pub use assembly::{make as assembly_make, make_in as assembly_in, plan as assembly_plan, words_of as assembly_words};
 use print::print_window;
@@ -74,6 +81,8 @@ pub use stamp_tpl::{apply_stamp, starter as stamp_starter, TplEditor};
 #[derive(Clone, Debug, PartialEq)]
 pub enum Payload {
     View(ViewRef, String),
+    /// A dependent view of a plan and its name.
+    Dependent(i64, String),
     Schedule(String),
 }
 
@@ -105,6 +114,9 @@ pub struct Sets {
     ask_delete: bool,
 }
 
+/// Sheet, revision, units, document language, state of the linked models it lists.
+type CanvasKey = (i64, (u64, u64), Units, Lang, Option<schedule::linked::Mark>);
+
 /// Sheet state (UI thread).
 #[derive(Default)]
 pub struct Sheets {
@@ -118,7 +130,10 @@ pub struct Sheets {
     /// Key: (sheet, revision, units, document language).
     cache: Option<(i64, (u64, u64), Units, Lang, Rc<Composed>)>,
     /// Canvas picture built off the UI thread: (sheet, revision, units, language).
-    bg: crate::bg_latest::Latest<(i64, (u64, u64), Units, Lang), Composed>,
+    bg: crate::bg_latest::Latest<CanvasKey, Composed>,
+    /// The sheet whose schedules list linked models, and what is known of their files.
+    linked: Option<i64>,
+    seen: schedule::linked::Seen,
     /// View bounds without cropping: (viewport, revision); recomputing a view is expensive for a large model.
     crop_cache: Option<(i64, (u64, u64), [f64; 4])>,
     pub sel: Vec<PlacedKind>,
@@ -131,9 +146,15 @@ pub struct Sheets {
     ann: crate::modify_tools::ann_edit::AnnEdit,
     title_buf: Option<(i64, String)>,
     open_view: Option<ViewRef>,
+    /// The dependent view to open with it.
+    open_dep: Option<i64>,
     pub props: Option<Props>,
     pub place: Option<Place>,
     pub sets: Option<Sets>,
+    /// "Sheets for levels": which levels, at what scale.
+    levels: Option<levels_dlg::LevelsDlg>,
+    pub numbers: Option<numbers_ui::NumbersWin>,
+    pub layers: Option<layers_ui::LayersWin>,
     pub print: Option<Print>,
     stamp: Option<issue::StampEdit>,
     issue: Option<issue::Issue>,
@@ -314,6 +335,11 @@ pub fn active() -> Option<i64> {
     with(|s| s.active)
 }
 
+/// Dimensions selected in the active plan viewport of the open sheet.
+pub(crate) fn selected_dims() -> Vec<i64> {
+    with(|s| s.ann.dims.ids())
+}
+
 /// The print window is open.
 pub(crate) fn printing() -> bool {
     with(|s| s.print.is_some())
@@ -352,6 +378,7 @@ fn open_sheet(st: &mut Sheets, id: i64) {
         st.sel.clear();
         st.active_vp = None;
         st.ann = Default::default();
+        schedule::linked::again();
     }
     st.active = Some(id);
     st.opened = true;
@@ -527,7 +554,8 @@ fn schedule_rows(ed: &Editor, key: &str) -> Option<(io::Table, schedule::Table)>
 
 /// A schedule as it is read on paper: rows numbered from one instead of by the ids the model
 /// keeps, no references that only name such an id, no phase column that says nothing: demolition
-/// shows whenever anything is demolished, and then so does the phase of creation.
+/// shows whenever anything is demolished, and then so does the phase of creation. The rooms of
+/// a door or window print in a schedule view, whose columns are chosen, not here.
 pub(crate) fn on_paper(tb: &mut schedule::Table) {
     for (k, r) in tb.rows.iter_mut().enumerate() {
         for (v, c) in r.vals.iter_mut().zip(&tb.cols) {
@@ -552,7 +580,8 @@ pub(crate) fn on_paper(tb: &mut schedule::Table) {
             let silent = !demolished
                 && (c.key == schedule::extra::PH_DEMOLISHED
                     || c.key == schedule::extra::PH_CREATED && same(j));
-            !(openings && (c.key == "wall" || c.key == "along") || silent)
+            let rooms = schedule::room_cols::KEYS.contains(&c.key.as_str());
+            !(openings && (c.key == "wall" || c.key == "along" || rooms) || silent)
         })
         .collect();
     let mut on = keep.iter();
@@ -698,7 +727,7 @@ pub(crate) fn table_items(ed: &Editor) -> Vec<(String, String)> {
         .into_iter()
         .filter_map(|(p, ..)| match p {
             Payload::Schedule(k) => Some(named(k)),
-            Payload::View(..) => None,
+            Payload::View(..) | Payload::Dependent(..) => None,
         })
         .collect()
 }
@@ -727,11 +756,14 @@ fn composed(st: &mut Sheets, ed: &Editor, id: i64) -> Result<Rc<Composed>, Strin
         }
     }
     st.layouts += 1;
-    let c = with_ctx_in(ed, lang, None, None, None, |ctx| {
-        io::compose_sheet(&ed.model, id, ctx)
-    })
-    .map_err(|e| e.0)?;
-    let c = Rc::new(c);
+    let (c, linked) = schedule::linked::live(|| {
+        with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
+    });
+    let c = Rc::new(c.map_err(|e| e.0)?);
+    if linked {
+        // the rows of linked models change without an edit of this one
+        return Ok(c);
+    }
     st.cache = Some((id, key, ed.tool.units, lang, c.clone()));
     Ok(c)
 }
@@ -764,20 +796,27 @@ fn composed_live(
     repaint: &egui::Context,
 ) -> Result<Option<Arc<Composed>>, String> {
     let lang = doc_lang(&ed.model);
-    let key = (id, st.track.key(ed, id), ed.tool.units, lang);
+    // taken before the tables are made: what arrives meanwhile is another key
+    let mark = st.seen.mark(ed);
+    let mut key = (id, st.track.key(ed, id), ed.tool.units, lang, (st.linked == Some(id)).then(|| mark.clone()));
     st.bg.poll();
     let same_sheet = st.bg.shown().is_some_and(|s| s.key.0 == id && s.key.2 == key.2 && s.key.3 == lang);
     if !same_sheet && !(ed.bg && ed.large_model()) {
         st.layouts += 1;
-        let c = with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
-            .map_err(|e| e.0)?;
-        return Ok(Some(st.bg.put(key, c)));
+        let (c, linked) = schedule::linked::live(|| {
+            with_ctx_in(ed, lang, None, None, None, |ctx| io::compose_sheet(&ed.model, id, ctx))
+        });
+        st.linked = linked.then_some(id);
+        key.4 = linked.then_some(mark);
+        return Ok(Some(st.bg.put(key, c.map_err(|e| e.0)?)));
     }
     if st.bg.wanted() != Some(&key) {
         st.layouts += 1;
         let copy = ed.model.worker_copy().map_err(|e| e.to_string())?;
         // schedules need the editor: their tables are made here, the drawing on the worker
-        let tables = sheet_tables(ed, &[id]);
+        let (tables, linked) = schedule::linked::live(|| sheet_tables(ed, &[id]));
+        st.linked = linked.then_some(id);
+        key.4 = linked.then_some(mark);
         let units = lu(ed.tool.units);
         let ctx = repaint.clone();
         st.bg.request(key, move |_stop| {
@@ -897,6 +936,16 @@ fn framing(ed: &Editor, sheet: &SheetDef, v: &ViewportDef) -> Option<[f64; 4]> {
     with_doc_ctx(ed, |ctx| io::building_crop(&ed.model, sheet, v, ctx)).ok().flatten()
 }
 
+/// The scale chosen for the plan, section or elevation itself: it comes onto the sheet with the view.
+pub(crate) fn own_scale(m: &ddc_model::Model, view: ViewRef) -> Option<f64> {
+    let v = match view {
+        ViewRef::Plan { level, .. } => ddc_model::AnnoView::Plan(level),
+        ViewRef::View(id) => ddc_model::AnnoView::Section(id),
+        ViewRef::View3d(_) => return None,
+    };
+    m.own_scale(v).ok().flatten()
+}
+
 /// Largest standard scale at which the view fits the sheet field.
 pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
     let v = ViewportDef {
@@ -911,6 +960,11 @@ pub fn auto_scale(ed: &Editor, view: ViewRef, paper: (f64, f64)) -> f64 {
         return 100.0;
     };
     let e = framing(ed, &SheetDef::new("", ""), &v).unwrap_or_else(|| io::extent(&d));
+    fit_scale(e, paper)
+}
+
+/// Largest standard scale at which the box `e` fits the sheet field.
+fn fit_scale(e: [f64; 4], paper: (f64, f64)) -> f64 {
     let (w, h) = ((e[2] - e[0]) * 1000.0, (e[3] - e[1]) * 1000.0);
     let (aw, ah) = (paper.0 * 0.62, paper.1 * 0.58);
     SCALES
@@ -933,7 +987,7 @@ pub fn place(
             let scale = if scale > 0.0 {
                 scale
             } else {
-                auto_scale(ed, *view, paper_of(ed, sheet))
+                own_scale(&ed.model, *view).unwrap_or_else(|| auto_scale(ed, *view, paper_of(ed, sheet)))
             };
             let mut v = ViewportDef {
                 sheet,
@@ -945,6 +999,17 @@ pub fn place(
             };
             v.crop = ed.model.sheet(sheet).ok().and_then(|s| framing(ed, &s, &v));
             op(ed, move |m| m.add_viewport(&v).map(|_| ()))
+        }
+        Payload::Dependent(id, title) => {
+            let id = *id;
+            let d = ed.model.dependent_view(id).map_err(|e| e.to_string())?;
+            let view = ViewRef::Plan { level: d.level, cut: DEFAULT_CUT };
+            let scale = match scale > 0.0 {
+                true => scale,
+                false => own_scale(&ed.model, view).unwrap_or_else(|| fit_scale(d.crop, paper_of(ed, sheet))),
+            };
+            let v = ViewportDef { sheet, view, scale, center: at, crop: Some(d.crop), title: title.clone() };
+            op(ed, move |m| m.add_dependent_viewport(id, &v).map(|_| ()))
         }
         Payload::Schedule(key) if schedule::views::is_key(key) => {
             // a view without a number gets one with its placement: one undo step
@@ -977,14 +1042,13 @@ pub fn place(
 /// Everything that can be placed: level plans, sections/elevations, schedules.
 /// What the group header counts: drawing views only, not schedules, sheet lists or legends.
 pub fn placeable_view_count(items: &[(Payload, String, String)]) -> usize {
-    items.iter().filter(|i| matches!(i.0, Payload::View(..))).count()
+    items.iter().filter(|i| matches!(i.0, Payload::View(..) | Payload::Dependent(..))).count()
 }
 
 pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
     let mut out = vec![];
     let sheets = ed.model.sheets().unwrap_or_default();
-    let on = |v: ViewRef| -> String {
-        let p = ed.model.placements(v).unwrap_or_default();
+    let numbers = |p: Vec<(i64, i64)>| -> String {
         p.iter()
             .filter_map(|(_, s)| {
                 sheets
@@ -995,6 +1059,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
             .collect::<Vec<_>>()
             .join(", ")
     };
+    let on = |v: ViewRef| numbers(ed.model.placements(v).unwrap_or_default());
     for (id, name, _) in ed.levels() {
         let v = ViewRef::Plan {
             level: id,
@@ -1002,6 +1067,10 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         };
         let label = format!("{} · {name}", tr(ru, "shv.plan"));
         out.push((Payload::View(v, label.clone()), label, on(v)));
+        for d in ed.model.dependent_views(Some(id)).unwrap_or_default() {
+            let at = numbers(ed.model.dependent_placements(d.id).unwrap_or_default());
+            out.push((Payload::Dependent(d.id, d.name.clone()), d.name, at));
+        }
     }
     for (id, spec) in &ed.views {
         let v = ViewRef::View(*id);
@@ -1034,6 +1103,7 @@ pub fn place_items(ed: &Editor, ru: bool) -> Vec<(Payload, String, String)> {
         )
         .chain(io::LEGENDS.iter().map(|k| k.to_string()))
         .chain(std::iter::once(io::AREA_PLAN.to_string()))
+        .chain(io::scheme_tables(&ed.model).into_iter().map(|t| t.0))
         .chain(io::SET_BLOCKS.iter().map(|k| k.to_string()))
         .chain(std::iter::once(io::OPENING_TYPES.to_string()))
         .chain(io::documents(&ed.model).unwrap_or_default());
@@ -1071,6 +1141,9 @@ pub fn item_title(ed: &Editor, key: &str, ru: bool) -> String {
             Some(s) => format!("{list}: {}", s.1),
             None => list,
         };
+    }
+    if let Some((_, name)) = io::scheme_tables(&ed.model).into_iter().find(|t| t.0 == key) {
+        return format!("{}: {name}", msg(ru, "area_scheme.title", &[]));
     }
     match key {
         io::LEGEND_MATERIALS => msg(ru, "sheets.item.legend_materials", &[]),
@@ -1267,6 +1340,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 h,
                 rot,
                 s,
+                rgb,
                 layer,
             } => {
                 let px = *h as f32 * k;
@@ -1277,11 +1351,8 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
                 if !rect.expand(px * 20.0).contains(p) {
                     continue;
                 }
-                let g = painter.layout_no_wrap(
-                    s.clone(),
-                    egui::FontId::proportional(px),
-                    tone(layer_color(t, *layer)),
-                );
+                let ink = rgb.map_or_else(|| layer_color(t, *layer), |c| Color32::from_rgb(c[0], c[1], c[2]));
+                let g = painter.layout_no_wrap(s.clone(), egui::FontId::proportional(px), tone(ink));
                 let a = -(*rot as f32).to_radians();
                 let asc = px * 0.9;
                 let tl = p + Vec2::new(asc * a.sin(), -asc * a.cos());
@@ -1688,7 +1759,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         ];
         painter.extend(egui::Shape::dashed_line(&pts, s, 6.0, 4.0));
         let name = match &*pl {
-            Payload::View(_, n) => n.clone(),
+            Payload::View(_, n) | Payload::Dependent(_, n) => n.clone(),
             Payload::Schedule(k) => item_title(ed, k, ru),
         };
         painter.text(
@@ -1704,7 +1775,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         match place(ed, id, &pl, (m[0], m[1]), 0.0) {
             Ok(()) => {
                 if let Ok(v) = ed.model.viewports(id) {
-                    if matches!(&*pl, Payload::View(..)) {
+                    if matches!(&*pl, Payload::View(..) | Payload::Dependent(..)) {
                         if let Some(last) = v.iter().map(|x| x.0).max() {
                             st.sel = vec![PlacedKind::Viewport(last)];
                         }
@@ -2230,7 +2301,7 @@ fn bar_item(
             }
         }
         Item::OpenView => {
-            if let Some((_, v)) = cx.sel_vp {
+            if let Some((vid, v)) = cx.sel_vp {
                 let r = widgets::with_icons(&ctx, |icons| {
                     Button::secondary(tr(ru, "shv.open_view"))
                         .small()
@@ -2238,6 +2309,7 @@ fn bar_item(
                 });
                 if bar_tip(r, th, ru, it).clicked() {
                     st.open_view = Some(v.view);
+                    st.open_dep = ed.model.viewport_dependent(*vid).ok().flatten();
                 }
             }
         }
@@ -2563,6 +2635,18 @@ fn sets_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, s: &mut Sets) -> 
                     .clicked()
                 {
                     *s = Sets::blank(ed, ru);
+                }
+                let number = msg(ru, "sheet_num.open", &[]);
+                if ddc_ui::widgets::Button::quiet(&number).small().show(ui, &th).clicked() {
+                    // the ticked sheets, in project order
+                    let ids = sheets.iter().map(|x| x.0).filter(|i| s.members.contains(i)).collect();
+                    let w = NumbersWin::new(ed, ids);
+                    with(|st| st.numbers = Some(w));
+                }
+                let layers = msg(ru, "dwg_layers.open", &[]);
+                if ddc_ui::widgets::Button::quiet(&layers).small().show(ui, &th).clicked() {
+                    let w = LayersWin::new(ed, ru);
+                    with(|st| st.layers = Some(w));
                 }
             });
             ddc_ui::widgets::vdivider(ui, &th, LIST_H);
@@ -2988,12 +3072,19 @@ pub struct LevelSheets {
     pub scale: f64,
     pub center: (f64, f64),
     pub set: String,
+    /// Crop of each level's plan: the building without the site around it, as a placed view has.
+    pub crops: Vec<Option<[f64; 4]>>,
 }
 
 impl LevelSheets {
     /// The model call of the command: one undo step; the new sheets.
     pub fn add(&self, m: &mut ddc_model::Model) -> Result<Vec<i64>, ddc_model::Error> {
-        Ok(m.add_plan_sheets_to_set(&self.set, &self.tpl, &self.levels, self.scale, self.center)?.1)
+        m.atomic("sheet_add_plan_set", |m| self.add_in(m))
+    }
+
+    /// The same settings for the one level `id`.
+    pub(crate) fn for_level(&self, id: i64) -> Self {
+        Self { levels: vec![id], ..self.clone() }
     }
 
     /// The same inside a transaction the caller holds (an assistant plan's Apply).
@@ -3002,56 +3093,98 @@ impl LevelSheets {
         if set.is_empty() {
             return Err(ddc_model::Error::Invalid("sheet set name is empty".into()));
         }
-        Ok(m.plan_sheets_into_set(set, &self.tpl, &self.levels, self.scale, self.center)?.1)
+        let sheets = m.plan_sheets_into_set(set, &self.tpl, &self.levels, self.scale, self.center)?.1;
+        for (sheet, crop) in sheets.iter().zip(&self.crops) {
+            if crop.is_none() {
+                continue;
+            }
+            for (id, mut v) in m.viewports(*sheet)? {
+                v.crop = *crop;
+                m.update_viewport(id, &v)?;
+            }
+        }
+        Ok(sheets)
     }
+}
+
+fn level_plan(level: i64) -> ViewRef {
+    ViewRef::Plan { level, cut: DEFAULT_CUT }
+}
+
+/// The set level sheets go into: the one there already, also when it was named in another
+/// language of the program, so a second run never starts a second set.
+fn levels_set(ed: &Editor, ru: bool) -> String {
+    let names: Vec<String> = Lang::ALL.iter().map(|l| msg_in(*l, "sheets.levels_set", &[])).collect();
+    let sets = ed.model.sheet_sets().unwrap_or_default();
+    let own = msg(ru, "sheets.levels_set", &[]);
+    if sets.iter().any(|s| s.1 == own) {
+        return own;
+    }
+    sets.into_iter().map(|s| s.1).find(|n| names.contains(n)).unwrap_or(own)
+}
+
+/// Title block, paper and first number of new level sheets, modelled on sheet `model`.
+fn levels_tpl(ed: &Editor, ru: bool, model: Option<i64>) -> (SheetDef, (f64, f64)) {
+    let mut tpl = Props::new_with(ed, ru, model).def;
+    tpl.name = tr(ru, "shv.plan").into();
+    let paper = io::paper_size(&tpl.paper, tpl.landscape).unwrap_or((420.0, 297.0));
+    (tpl, paper)
 }
 
 /// The sheets "Sheets per level" would add now; None when every level's plan is on a sheet.
 pub fn level_sheets(ed: &Editor, ru: bool, model: Option<i64>) -> Option<LevelSheets> {
-    let levels: Vec<i64> = ed
-        .levels()
-        .into_iter()
-        .map(|l| l.0)
-        .filter(|l| {
-            ed.model
-                .placements(ViewRef::Plan {
-                    level: *l,
-                    cut: DEFAULT_CUT,
-                })
-                .map(|p| p.is_empty())
-                .unwrap_or(true)
-        })
-        .collect();
+    let levels: Vec<i64> = ed.levels().into_iter().map(|l| l.0).filter(|l| on_no_sheet(ed, *l)).collect();
     if levels.is_empty() {
         return None;
     }
-    let mut tpl = Props::new_with(ed, ru, model).def;
-    tpl.name = tr(ru, "shv.plan").into();
-    let paper = io::paper_size(&tpl.paper, tpl.landscape).unwrap_or((420.0, 297.0));
-    let scale = levels
-        .iter()
-        .map(|l| {
-            auto_scale(
-                ed,
-                ViewRef::Plan {
-                    level: *l,
-                    cut: DEFAULT_CUT,
-                },
-                paper,
-            )
-        })
-        .fold(0.0, f64::max);
+    let (_, paper) = levels_tpl(ed, ru, model);
+    let scale = levels.iter().map(|l| auto_scale(ed, level_plan(*l), paper)).fold(0.0, f64::max);
+    Some(level_sheets_at(ed, ru, model, levels, scale))
+}
+
+fn on_no_sheet(ed: &Editor, level: i64) -> bool {
+    ed.model.placements(level_plan(level)).map_or(true, |p| p.is_empty())
+}
+
+/// Sheets for the given levels at 1:`scale`.
+fn level_sheets_at(ed: &Editor, ru: bool, model: Option<i64>, levels: Vec<i64>, scale: f64) -> LevelSheets {
+    let (tpl, paper) = levels_tpl(ed, ru, model);
     let center = free_center(paper.0, paper.1);
-    let set = msg(ru, "sheets.levels_set", &[]);
-    Some(LevelSheets { levels, tpl, scale, center, set })
+    let crops = levels.iter().map(|l| level_crop(ed, &tpl, *l, scale, center)).collect();
+    LevelSheets { levels, tpl, scale, center, set: levels_set(ed, ru), crops }
+}
+
+fn level_crop(ed: &Editor, tpl: &SheetDef, level: i64, scale: f64, center: (f64, f64)) -> Option<[f64; 4]> {
+    let view = level_plan(level);
+    framing(ed, tpl, &ViewportDef { sheet: 0, view, scale, center, crop: None, title: String::new() })
+}
+
+/// The sheet a level at elevation `z` that does not exist yet will get, see [`LevelSheets::for_level`]: at the scale
+/// of the level plans already on sheets, else the one that fits the current level. Its plan is
+/// still empty, so it is cropped to the building as the nearest level shows it.
+pub(crate) fn new_level_sheet(ed: &Editor, ru: bool, z: f64) -> LevelSheets {
+    let model = active();
+    let last = "SELECT scale FROM viewport WHERE level IS NOT NULL ORDER BY id DESC LIMIT 1";
+    let scale = ed.model.sql().query_row(last, [], |r| r.get::<_, f64>(0)).ok();
+    let scale = scale.unwrap_or_else(|| auto_scale(ed, level_plan(ed.level), levels_tpl(ed, ru, model).1));
+    let mut plan = level_sheets_at(ed, ru, model, vec![], scale);
+    let mut near = ed.levels();
+    near.sort_by(|a, b| (a.2 - z).abs().total_cmp(&(b.2 - z).abs()));
+    plan.crops = vec![near.iter().find_map(|l| level_crop(ed, &plan.tpl, l.0, scale, plan.center))];
+    plan
 }
 
 /// "Sheets per level" modelled on sheet `model`, as one undo step; the new sheets (empty when
 /// every level's plan is on a sheet already).
 pub fn add_level_sheets(ed: &mut Editor, ru: bool, model: Option<i64>) -> Result<Vec<i64>, String> {
-    let Some(plan) = level_sheets(ed, ru, model) else {
-        return Ok(vec![]);
-    };
+    match level_sheets(ed, ru, model) {
+        Some(plan) => add_sheets(ed, ru, plan),
+        None => Ok(vec![]),
+    }
+}
+
+/// The sheets of `plan` as one undo step; their ids.
+fn add_sheets(ed: &mut Editor, ru: bool, plan: LevelSheets) -> Result<Vec<i64>, String> {
     let before: Vec<i64> = ed
         .model
         .sheets()
@@ -3062,30 +3195,6 @@ pub fn add_level_sheets(ed: &mut Editor, ru: bool, model: Option<i64>) -> Result
     op_in(ed, ru, move |m| plan.add(m).map(|_| ()))?;
     let sheets = ed.model.sheets().unwrap_or_default();
     Ok(sheets.into_iter().map(|s| s.0).filter(|i| !before.contains(i)).collect())
-}
-
-/// "Sheets per level": a sheet for each level that has no plan on any sheet, modelled on the open sheet.
-fn sheets_for_levels(app: &mut EditorApp) {
-    let ru = app.sh.cat.lang == Lang::Ru;
-    let scale = level_sheets(&app.ed, ru, active()).map(|p| p.scale);
-    match add_level_sheets(&mut app.ed, ru, active()) {
-        Ok(new) if new.is_empty() => {
-            let m = tr(ru, "shv.every_level_plan_is_already_on_a_s");
-            app.sh.toasts.push(Level::Info, m, None);
-        }
-        Ok(new) => {
-            let first = new[0];
-            with(|st| open_sheet(st, first));
-            let m = format!(
-                "{}: {} · 1:{}",
-                tr(ru, "shv.sheets_created"),
-                new.len(),
-                scale.unwrap_or_default()
-            );
-            app.sh.toasts.push(Level::Success, m, None);
-        }
-        Err(e) => app.sh.toasts.push(Level::Error, e, None),
-    }
 }
 
 fn cmd_new(app: &mut EditorApp) {
@@ -3277,7 +3386,7 @@ pub fn plan_sheets_now(ed: &mut Editor, ui: Lang) -> Result<Vec<i64>, String> {
 }
 
 /// Print or a revision with no sheet to take: a way on instead of a dead end.
-fn offer_sheets(app: &mut EditorApp) {
+pub(crate) fn offer_sheets(app: &mut EditorApp) {
     let c = &app.sh.cat;
     let acts = vec![
         ddc_ui::notify::ToastAction::new(c.t("shv.no_sheets.make_plans"), PLAN_SHEETS_CMD, true),
@@ -3313,7 +3422,7 @@ pub fn register(app: &mut EditorApp) {
     app.register_command("view.sheet_set", cmd_sets);
     app.register_command("view.sheet_duplicate", cmd_duplicate);
     app.register_command("view.sheet_duplicate_title", cmd_duplicate_title);
-    app.register_command("view.sheets_for_levels", sheets_for_levels);
+    app.register_command("view.sheets_for_levels", levels_dlg::open);
     app.register_command("view.drawing_set", dset::cmd_drawing_set);
     app.register_command("view.print_sheets", cmd_print);
     app.register_command("data.export_pdf", cmd_print);
@@ -3326,7 +3435,7 @@ pub fn register(app: &mut EditorApp) {
 /// Sheet windows and deferred navigation; called every frame.
 pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     let ru = app.sh.cat.lang == Lang::Ru;
-    let (opened, open_view) = with(|s| (std::mem::take(&mut s.opened), s.open_view.take()));
+    let (opened, open_view, open_dep) = with(|s| (std::mem::take(&mut s.opened), s.open_view.take(), s.open_dep.take()));
     if opened {
         app.view3d = false;
         app.section = None;
@@ -3335,7 +3444,11 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     match open_view {
         Some(ViewRef::Plan { level, .. }) => {
             deactivate();
+            crate::dependent_ui::close();
             app.ed.set_level(level);
+            if let Some(id) = open_dep {
+                crate::dependent_ui::open(&mut app.ed, id);
+            }
             app.view3d = false;
             app.section = None;
         }
@@ -3369,6 +3482,21 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if let Some(mut s) = with(|s| s.sets.take()) {
         if sets_window(ctx, &mut app.ed, ru, &mut s) {
             with(|st| st.sets = Some(s));
+        }
+    }
+    if let Some(mut d) = with(|s| s.levels.take()) {
+        if levels_dlg::window(ctx, app, ru, &mut d) {
+            with(|s| s.levels = Some(d));
+        }
+    }
+    if let Some(mut w) = with(|s| s.numbers.take()) {
+        if numbers_ui::window(ctx, &mut app.ed, ru, &mut w) {
+            with(|s| s.numbers = Some(w));
+        }
+    }
+    if let Some(mut w) = with(|s| s.layers.take()) {
+        if layers_ui::window(ctx, app, ru, &mut w) {
+            with(|s| s.layers = Some(w));
         }
     }
     if let Some(mut p) = with(|s| s.print.take()) {
@@ -3652,6 +3780,35 @@ mod tests {
         p.range = 3;
         p.set = Some(s);
         assert_eq!(p.ids(&ed), vec![b]);
+    }
+
+    #[test]
+    fn a_view_comes_onto_a_sheet_at_its_own_scale() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let sheet = ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap();
+        let view = ViewRef::Plan { level: ed.level, cut: DEFAULT_CUT };
+        assert_eq!(own_scale(&ed.model, view), None, "nobody chose one yet");
+        ed.model.set_anno_scale(ddc_model::AnnoView::Plan(ed.level), 75.0).unwrap();
+        place(&mut ed, sheet, &Payload::View(view, "Plan".into()), (200.0, 150.0), 0.0).unwrap();
+        place(&mut ed, sheet, &Payload::View(view, "Plan".into()), (300.0, 150.0), 20.0).unwrap();
+        let scales: Vec<f64> = ed.model.viewports(sheet).unwrap().iter().map(|v| v.1.scale).collect();
+        assert_eq!(scales, vec![75.0, 20.0], "a scale named at placement still wins");
+    }
+
+    #[test]
+    fn a_dependent_view_is_placed_with_its_region_at_the_scale_of_the_plan() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let sheet = ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap();
+        let id = ed.model.add_dependent_view(ed.level, "West", [0.0, 0.0, 6.0, 5.0]).unwrap();
+        ed.model.set_anno_scale(ddc_model::AnnoView::Plan(ed.level), 25.0).unwrap();
+        let item = place_items(&ed, false).into_iter().find(|i| matches!(i.0, Payload::Dependent(..))).unwrap();
+        place(&mut ed, sheet, &item.0, (200.0, 150.0), 0.0).unwrap();
+        let (vid, v) = ed.model.viewports(sheet).unwrap().remove(0);
+        assert_eq!((v.crop, v.scale, v.title.as_str()), (Some([0.0, 0.0, 6.0, 5.0]), 25.0, "West"));
+        assert_eq!(ed.model.viewport_dependent(vid).unwrap(), Some(id));
+        let again = place_items(&ed, false).into_iter().find(|i| i.0 == item.0).unwrap();
+        assert_eq!(again.2, "A-101", "the browser names the sheet it stands on");
+        assert_eq!(fit_scale([0.0, 0.0, 6.0, 5.0], (420.0, 297.0)), 50.0);
     }
 
     #[test]
@@ -3943,13 +4100,32 @@ mod tests {
         assert!(bg.drawing == here.drawing && bg.placed == here.placed && bg.warnings == here.warnings);
         // stopped before it is there: the canvas says so instead of showing an empty sheet
         let mut st = Sheets::default();
-        let key = (id, ed.cache_key(), ed.tool.units, doc_lang(&ed.model));
+        let key = (id, ed.cache_key(), ed.tool.units, doc_lang(&ed.model), None);
         st.bg.request(key, |_| {
             std::thread::sleep(std::time::Duration::from_millis(300));
             Err("late".into())
         });
         st.bg.stop("stopped".into());
         assert_eq!(composed_live(&mut st, &ed, id, &ctx).err().as_deref(), Some("stopped"));
+    }
+
+    #[test]
+    fn the_canvas_shows_the_sheet_at_once_and_again_when_a_linked_model_is_read() {
+        use crate::schedule::linked::tests as links;
+        let mut s = links::site("canvas");
+        let id = s.sheet();
+        let ctx = egui::Context::default();
+        let mut st = Sheets::default();
+        links::hold();
+        let first = composed_live(&mut st, &s.ed, id, &ctx).unwrap().unwrap();
+        let again = composed_live(&mut st, &s.ed, id, &ctx).unwrap().unwrap();
+        assert!(Arc::ptr_eq(&first, &again) && st.layouts == 1, "one layout while it is read");
+        links::go();
+        links::settled();
+        let full = composed_live(&mut st, &s.ed, id, &ctx).unwrap().unwrap();
+        assert!(full.placed[0].rect != first.placed[0].rect, "the rows of the link are there");
+        composed_live(&mut st, &s.ed, id, &ctx).unwrap();
+        assert_eq!(st.layouts, 2);
     }
 
     /// A sheet with two views and one placed schedule.

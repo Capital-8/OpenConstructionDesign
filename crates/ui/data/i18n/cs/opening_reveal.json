@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Poloha ve stěně",
+ "opening_reveal.from": "Měřeno od",
+ "opening_reveal.axis": "Osa stěny",
+ "opening_reveal.outer": "Vnější líc",
+ "opening_reveal.inner": "Vnitřní líc",
+ "opening_reveal.layer": "Vnější strana vrstvy {n}: {name}",
+ "opening_reveal.offset": "Odsazení dovnitř",
+ "opening_reveal.over": "Přesah stěny přes rám",
+ "opening_reveal.left": "Vlevo při pohledu zvenku",
+ "opening_reveal.right": "Vpravo při pohledu zvenku",
+ "opening_reveal.why.wall": "Pravoúhlý otvor: stěna je zakřivená, nakloněná nebo skládaná",
+ "opening_reveal.why.family": "Pravoúhlý otvor: rodina neudává hloubku rámu nebo řeže vlastní tvar",
+ "opening_reveal.why.joint": "Pravoúhlý otvor: konec, roh nebo napojení stěny je příliš blízko",
+ "opening_reveal.why.edge": "Pravoúhlý otvor: okraj stěny nebo jiný otvor je příliš blízko",
+ "opening_reveal.why.size": "Pravoúhlý otvor: přesahy nenechávají nic volného"
+}

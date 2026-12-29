@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} on {size} Mt, selain ottaa enintään {max} Mt. Avaa se työpöytäohjelmassa.",
  "web_files.worker_failed": "Selaimen muisti ei riitä tälle tiedostolle. Avaa se työpöytäohjelmassa.",
  "web_files.ai_off": "Tekoäly tarvitsee työpöytäohjelman tai yhdistetyn palvelimen. Avaa projektisi siellä.",
- "web_files.look": "Valmistellaan materiaaleja ja valoa"
+ "web_files.look": "Valmistellaan materiaaleja ja valoa",
+ "web_files.original.choose": "Valitse alkuperäinen…",
+ "web_files.original.write": "Kirjoita uusi tiedosto",
+ "web_files.original.new": "Projektista kirjoitetaan uusi IFC-tiedosto. Siinä ei ole sitä, mitä alkuperäinen sisältää mutta tämä projekti ei.",
+ "web_files.original.missing": "Alkuperäinen {name} ei ole sivun käytettävissä. Valitse se, niin muutokset kirjoitetaan siihen.",
+ "web_files.original.other": "{name} ei ole tiedosto, josta tämä projekti avattiin, tai se on muuttunut sen jälkeen.",
+ "web_files.original.cannot": "Näitä muutoksia ei voi kirjoittaa tiedostoon {name}."
 }

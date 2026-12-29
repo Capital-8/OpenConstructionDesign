@@ -46,6 +46,34 @@ fn the_estimate_takes_the_side_area_under_the_roof() {
     assert!(near(sum, NET), "{sum}, want {NET}");
 }
 
+/// Puts one long wall into an option that is not the primary one of its set.
+fn with_option(m: &mut Model) {
+    let wall: i64 = m.sql().query_row("SELECT id FROM wall ORDER BY id LIMIT 1 OFFSET 2", [], |r| r.get(0)).unwrap();
+    let (set, _) = m.add_option_set("Side", "A").unwrap();
+    let b = m.add_option(set, "B").unwrap();
+    m.add_to_option(b, &[("wall".to_string(), wall)]).unwrap();
+}
+
+#[test]
+fn the_estimate_leaves_out_an_option_that_is_not_chosen() {
+    let mut m = gable_house();
+    with_option(&mut m);
+    let sum: f64 = collect_layers_ro(&m).unwrap().iter().map(|l| l.1.area_net_m2).sum();
+    assert!(near(sum, NET - 30.0), "{sum}, want {}", NET - 30.0);
+}
+
+#[cfg(feature = "link")]
+#[test]
+fn the_elements_table_leaves_out_an_option_that_is_not_chosen() {
+    let mut m = gable_house();
+    with_option(&mut m);
+    let rows = crate::elements_parquet::collect(&mut m, &Default::default()).unwrap().rows;
+    let walls: Vec<_> = rows.iter().filter(|r| r.ifc_class == "IfcWall").collect();
+    assert_eq!(walls.len(), 3);
+    let sum: f64 = walls.iter().filter_map(|r| r.area_m2).sum();
+    assert!(near(sum, NET - 30.0), "{sum}");
+}
+
 #[cfg(feature = "link")]
 #[test]
 fn the_elements_table_takes_the_side_area_under_the_roof() {

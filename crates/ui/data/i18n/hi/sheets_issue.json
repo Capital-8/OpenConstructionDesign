@@ -43,7 +43,7 @@
  "sheets.issue.done": "संशोधन जोड़ा गया, शीटें: {n}",
  "sheets.project.open": "प्रोजेक्ट जानकारी…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "PDF या DXF चुनें",
+ "sheets.print.no_format": "PDF या SVG चुनें",
  "sheets.print.preview": "पूर्वावलोकन",
  "sheets.print.page": "शीट {n} / {of}",
  "sheets.project.missing": "प्रोजेक्ट जानकारी विंडो उपलब्ध नहीं है",

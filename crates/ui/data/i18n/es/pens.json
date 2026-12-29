@@ -1,6 +1,6 @@
 {
  "pens.title": "Juegos de plumas",
- "pens.note": "Grosores de línea en milímetros de papel y alturas de texto para cada rango de escalas. Las hojas que usan este juego dibujan con él en pantalla, en PDF y en DXF.",
+ "pens.note": "Grosores de línea en milímetros de papel y alturas de texto para cada rango de escalas. Las hojas que usan este juego dibujan con él en pantalla, en PDF y en SVG.",
  "pens.name": "Nombre",
  "pens.base": "Basado en",
  "pens.new_name": "Mis plumas",
@@ -21,7 +21,7 @@
  "pens.col.dim": "Cotas",
  "pens.col.dim.tip": "Grosor de las líneas de cota y de referencia, mm en papel",
  "pens.col.tag": "Etiquetas",
- "pens.col.tag.tip": "Altura de las etiquetas de locales, puertas y ventanas, mm en papel",
+ "pens.col.tag.tip": "Altura de las etiquetas de espacios, puertas y ventanas, mm en papel",
  "pens.col.dim_text": "Texto de cotas",
  "pens.col.dim_text.tip": "Altura de los valores de cota, mm en papel",
  "pens.col.grid_text": "Texto de ejes",

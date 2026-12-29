@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Rastr desek",
+ "ceiling_grid.on": "Rozložit desky",
+ "ceiling_grid.centred": "Na střed",
+ "ceiling_grid.corner": "Od rohu",
+ "ceiling_grid.click": "Od místa kliknutí",
+ "ceiling_grid.full": "Celé desky",
+ "ceiling_grid.cut": "Řezané desky",
+ "ceiling_grid.joints": "Délka spár",
+ "ceiling_grid.centre": "Vystředit rastr",
+ "ceiling_grid.x": "Začátek X",
+ "ceiling_grid.y": "Začátek Y"
+}

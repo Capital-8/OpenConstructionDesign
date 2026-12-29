@@ -360,7 +360,24 @@ pub(crate) fn usage(db: &Connection, name: &str) -> Result<Vec<(String, usize)>,
             out.push((t, n as usize));
         }
     }
+    let n: i64 = db.query_row(&format!("SELECT count(*) FROM pparam_val WHERE {IN_PARAM}"), [name], |r| r.get(0))?;
+    let d: i64 = db.query_row(&format!("SELECT count(*) FROM pparam WHERE {AS_DEFAULT}"), [name], |r| r.get(0))?;
+    if n + d > 0 {
+        out.push(("pparam_val".into(), (n + d) as usize));
+    }
     Ok(out)
+}
+
+/// Values and defaults of material parameters that name material `?1`.
+const IN_PARAM: &str = "value=?1 AND param IN (SELECT id FROM pparam WHERE ptype='material')";
+const AS_DEFAULT: &str = "ptype='material' AND dflt=?1";
+
+/// True: the model has or uses a material of this name.
+pub(crate) fn known(db: &Connection, name: &str) -> Result<bool, Error> {
+    if row_id(db, name)?.is_some() {
+        return Ok(true);
+    }
+    Ok(usage(db, name)?.iter().any(|(t, _)| t != "pparam_val"))
 }
 
 /// Replaces the text in all tables; inverse commands restore only the affected rows.
@@ -386,6 +403,10 @@ fn repoint(db: &Connection, from: &str, to: &str) -> Result<Inv, Error> {
             &format!("UPDATE {t} SET material=?1 WHERE material=?2"),
             [to, from],
         )?;
+    }
+    for (t, set, cond) in [("pparam_val", "value", IN_PARAM), ("pparam", "dflt", AS_DEFAULT)] {
+        inv = inv.restore_where(db, t, cond, &[Value::Text(from.to_string())])?;
+        db.execute(&format!("UPDATE {t} SET {set}=?2 WHERE {cond}"), [from, to])?;
     }
     Ok(inv)
 }

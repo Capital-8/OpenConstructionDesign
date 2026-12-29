@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revision tillagd, blad: {n}",
  "sheets.project.open": "Projektinformation…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Välj PDF eller DXF",
+ "sheets.print.no_format": "Välj PDF eller SVG",
  "sheets.print.preview": "Förhandsgranska",
  "sheets.print.page": "Blad {n} av {of}",
  "sheets.project.missing": "Fönstret för projektinformation är inte tillgängligt",

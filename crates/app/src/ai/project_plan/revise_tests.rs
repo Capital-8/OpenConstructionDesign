@@ -1153,3 +1153,14 @@ fn a_door_with_a_changed_leaf_goes_to_no_other_door_of_a_re_laid_wall() {
     let named = format!("opening {door}: changed by hand after Apply: kept although the revision removes it");
     assert!(skips.contains(&named), "{skips:?}");
 }
+
+#[test]
+fn pinning_a_storey_from_the_toast_is_one_undo_step() {
+    let mut ed = editor();
+    let steps = house(&mut editor(), 3.0).0;
+    applied(&mut ed, steps);
+    ed.assert_one_step(
+        |e| crate::ai::pin_toast::pin_part(e, "P1".into(), PinAt::Storey(0)).unwrap(),
+        |e| load(&e.model, "P1").unwrap().head.to_string(),
+    );
+}

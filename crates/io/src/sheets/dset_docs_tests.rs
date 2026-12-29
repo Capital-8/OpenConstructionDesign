@@ -115,7 +115,7 @@ fn room_tags_of_every_sample_stand_off_the_axes_and_section_lines() {
                 .filter(|(a, b)| (b[0] - a[0]).hypot(b[1] - a[1]) > 1e-6)
                 .collect();
             for (_, x) in &c.drawing.marks {
-                let Mark::Text { pos, h, rot, s: t, layer } = x else { continue };
+                let Mark::Text { pos, h, rot, s: t, layer, .. } = x else { continue };
                 // room tags: their lines have words and areas, door and window marks are one word
                 if *layer != TAGS || !t.chars().any(char::is_whitespace) {
                     continue;
@@ -768,12 +768,14 @@ fn totals_are_those_of_the_model() {
         title: "Doors".into(),
         header: ["Mark", "Rating", "Area, m\u{b2}"].map(String::from).to_vec(),
         rows: vec![vec!["D1".into(), String::new(), "1.89".into()]],
-        swatches: vec![],
+        swatches: vec![super::Swatch::Cells(vec![(1, [1; 3]), (2, [2; 3])])],
     };
     let t = with_ctx(&m, |ctx| with_total(&m, "doors", doors, ctx)).unwrap();
     let sum: f64 = m.sql().query_row("SELECT sum(width*height) FROM opening WHERE kind='door'", [], |r| r.get(0)).unwrap();
     assert_eq!(t.header.len(), 2, "{:?}", t.header);
     assert_eq!(t.rows[1][1], format!("{sum:.2}"));
+    // a colour stays with its column, the total line has none
+    assert_eq!(t.swatches, [super::Swatch::Cells(vec![(1, [2; 3])]), super::Swatch::Cells(vec![])]);
 }
 
 /// Columns away from the walls stand on axes; those beside a wall line do not add a second one.
@@ -1690,6 +1692,23 @@ fn ceiling_labels_stay_in_their_rooms() {
         }
     }
     assert!(seen >= 14, "{seen}");
+}
+
+/// The ceiling plan draws the joints of a ceiling laid out in tiles, and only of such a ceiling.
+#[test]
+fn the_ceiling_plan_shows_the_tile_joints() {
+    let mut m = Model::open(":memory:").unwrap();
+    let level = m.add_level("L1", 0.0).unwrap();
+    let slab_type = m.add_slab_type("Tiles", &[LayerSpec { material: "Mineral".into(), thickness: 0.02 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (1.8, 0.0), (1.8, 1.2), (0.0, 1.2)];
+    let id = m.add_ceiling(&ddc_model::CeilingSpec { level, slab_type, height: 2.7, outer, holes: vec![] }).unwrap();
+    let edges = |m: &Model| shown(m, level, &super::Content::Ceiling).count(|p| matches!(p, ViewPrim::Edge { table: "ceiling", .. }));
+    let plain = edges(&m);
+    let g = ddc_model::CeilingGrid { module: (0.6, 0.6), origin: (0.0, 0.0), angle: 0.0 };
+    m.set_ceiling_grid(id, Some(&g)).unwrap();
+    let joints = m.ceiling_tiles(id).unwrap().unwrap().lines.len();
+    assert!(joints >= 3, "two joints across and one along");
+    assert_eq!(edges(&m), plain + joints);
 }
 
 /// The heights of an elevation, the marks of its levels among them, are read apart.

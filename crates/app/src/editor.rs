@@ -27,6 +27,7 @@ thread_local! {
 }
 
 pub mod area_plan;
+pub mod area_scheme;
 pub mod bodies;
 pub mod busy;
 pub mod cw;
@@ -443,6 +444,12 @@ pub struct Editor {
     pub rooms: Vec<RoomItem>,
     /// The current level's plan as a DIN 277 area plan (`area_plan`); None: a floor plan.
     pub area_plan: Option<area_plan::Shown>,
+    /// The own area scheme the current level's plan shows, with its areas there.
+    pub area_scheme: Option<area_scheme::Shown>,
+    /// The scheme area picked in the legend.
+    pub scheme_area: Option<i64>,
+    /// Room labels the shown plan painted: level, then room, box corners (`room_label_pick`).
+    pub room_labels: (i64, Vec<(i64, V2, V2)>),
     /// Tags of the current level (a per-frame cache of `Model::tags`: hit-test and drawing).
     pub tags: Vec<ddc_model::Tag>,
     /// Imported bodies of the current level (plan outline, picking, editing).
@@ -499,6 +506,8 @@ pub struct Editor {
     redo_ids: Vec<u64>,
     /// Names a step carries instead of its kind's label (the assistant's), by entry id.
     step_names: Vec<(u64, String)>,
+    /// (step id, kind of its first journal entry): names a step whose command has none.
+    step_kinds: Vec<(u64, String)>,
     /// Underlay steps undo or redo reached; `Drawings::sync_undo` applies them in order.
     underlay_due: Vec<crate::drawing::history::Step>,
     /// Section box undo or redo reached; `view3d::boxdrag::sync_undo` puts it on the view.
@@ -697,6 +706,9 @@ impl Editor {
             pick_cw: Default::default(),
             rooms: vec![],
             area_plan: None,
+            area_scheme: None,
+            scheme_area: None,
+            room_labels: Default::default(),
             tags: vec![],
             bodies: vec![],
             bodies_through: vec![],
@@ -727,6 +739,7 @@ impl Editor {
             undo_ids: vec![],
             redo_ids: vec![],
             step_names: vec![],
+            step_kinds: vec![],
             underlay_due: vec![],
             box_due: None,
             pushes: 0,
@@ -819,6 +832,7 @@ impl Editor {
         crate::solid_tools::on_model_reset(self);
         crate::annot_text::on_model_reset();
         crate::shell::panels::browser::on_model_reset();
+        crate::family_load::on_model_reset(self);
         crate::data_ui::on_model_reset();
         crate::view_gfx_ui::vv_win::on_model_reset();
         crate::sheet_view::on_model_reset();
@@ -1009,6 +1023,7 @@ impl Editor {
         self.shaped = self.model.shaped_openings()?;
         self.rooms = levels::load_rooms(&self.model, self.level);
         self.area_plan = area_plan::load(&self.model, self.level);
+        self.area_scheme = area_scheme::load(&self.model, self.level);
         self.tags = self.model.tags(self.level).unwrap_or_default();
         self.bodies = self.body_cache.level(&self.model, self.level);
         self.bodies_through = self.body_cache.through(self.level, self.elevation);
@@ -1136,6 +1151,27 @@ impl Editor {
         t.width = width.unwrap_or(t.width);
         t.height = height.unwrap_or(t.height);
         t.sill = sill.unwrap_or(t.sill);
+        if let Some(lib) = crate::fam_pick::held(Some(id)) {
+            crate::family_load::warm(self, &lib.family, &lib.def);
+        }
+    }
+
+    /// Places the opening, one undo step; a library family is checked first.
+    fn place_opening(&mut self, spec: OpSpec) {
+        if let Some(lib) = crate::fam_pick::held(spec.ty.like) {
+            let checks = crate::family_load::new_family(&self.model, &lib.family, &lib.def);
+            let rows = [("wall", spec.wall)];
+            if crate::family_load::later_on(&self.model, &rows, &lib.family, checks, move |ed| ed.place_opening(spec)) {
+                return;
+            }
+        }
+        match self.apply_add_opening(&spec) {
+            Ok(id) => {
+                self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
+                self.push(Cmd::AddOpening(spec, id));
+            }
+            Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
+        }
     }
 
     pub(crate) fn handle_opening(&mut self, e: Event) {
@@ -1153,13 +1189,7 @@ impl Editor {
                     ty: self.otool.ty,
                     flip,
                 };
-                match self.apply_add_opening(&spec) {
-                    Ok(id) => {
-                        self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
-                        self.push(Cmd::AddOpening(spec, id));
-                    }
-                    Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
-                }
+                self.place_opening(spec);
             }
         }
     }
@@ -1178,6 +1208,7 @@ impl Editor {
     fn push(&mut self, c: Cmd) {
         self.pushes += 1;
         let view_only = matches!(c, Cmd::SectionBox(_));
+        self.note_step_kind(self.pushes, &c);
         self.undo.push(c);
         self.undo_ids.push(self.pushes);
         if !view_only {
@@ -1894,7 +1925,10 @@ impl Editor {
     /// What a click at `p` selects, among items `ok` admits. Pure: hover, measure and the
     /// context menu ask the same question without touching the selection.
     pub fn pick_at(&self, p: V2, ok: &dyn Fn(Sel) -> bool) -> Option<Sel> {
-        if let Some(id) = self.opening_at(p).filter(|&id| ok(Sel::Opening(id))) {
+        // a click right on a room's label means the room, not the door or wall next to it
+        let label = self.room_label_pick(p).filter(|&id| ok(Sel::Room(id)));
+        let door = self.opening_at(p).filter(|&id| label.is_none() && ok(Sel::Opening(id)));
+        if let Some(id) = door {
             return Some(Sel::Opening(id));
         }
         let f = |c: Option<(Sel, f64)>| c.filter(|c| ok(c.0));
@@ -1927,6 +1961,7 @@ impl Editor {
             .walls
             .iter()
             .enumerate()
+            .filter(|_| label.is_none())
             // distance first: only the few walls under the cursor reach the (costlier) view
             // and filter predicates, so a hover over a big plan stays cheap
             .filter_map(|(i, w)| {
@@ -1946,7 +1981,7 @@ impl Editor {
             (Some(h), Some((c, d))) if d < h.1 => Some(c),
             (Some(h), _) => Some(Sel::Wall(h.0)),
             (None, Some((c, _))) => Some(c),
-            (None, None) => None,
+            (None, None) => label.map(Sel::Room),
         }
     }
 
@@ -2021,7 +2056,7 @@ impl Editor {
         };
         if let Cmd::Underlay(s) = &c {
             self.underlay_due.push(s.clone());
-            let done = hist::done_text(false, &hist::step_name(&c));
+            let done = hist::done_text(false, &self.step_label(entry, &c));
             self.say(crate::status::Severity::Info, done);
             self.status_cmd = Some("edit.redo");
             self.status_entry = Some(entry);
@@ -2030,7 +2065,7 @@ impl Editor {
         }
         if let Cmd::SectionBox(s) = &c {
             self.box_due = Some(s.0);
-            let done = hist::done_text(false, &hist::step_name(&c));
+            let done = hist::done_text(false, &self.step_label(entry, &c));
             self.say(crate::status::Severity::Info, done);
             self.status_cmd = Some("edit.redo");
             self.status_entry = Some(entry);
@@ -2040,7 +2075,7 @@ impl Editor {
         if let Cmd::Reach(before, _) = &c {
             match crate::ai::ui::connect::switch_reach(&self.model, *before) {
                 Ok(()) => {
-                    let done = hist::done_text(false, &hist::step_name(&c));
+                    let done = hist::done_text(false, &self.step_label(entry, &c));
                     self.say(crate::status::Severity::Info, done);
                     self.status_cmd = Some("edit.redo");
                     self.status_entry = Some(entry);
@@ -2073,7 +2108,7 @@ impl Editor {
                 if let Cmd::Units(before, ..) = &c {
                     self.set_units(*before);
                 }
-                let done = hist::done_text(false, &hist::step_name(&c));
+                let done = hist::done_text(false, &self.step_label(entry, &c));
                 self.say(crate::status::Severity::Info, stage::undo_status(done, &kept));
                 self.status_cmd = Some("edit.redo");
                 self.status_entry = Some(entry);
@@ -2219,7 +2254,7 @@ impl Editor {
                 };
                 let s = match reload_failed {
                     Some(e) => crate::tr("elem.reload_failed", &[("e", &e.to_string())]),
-                    None => hist::done_text(true, &hist::step_name(&done)),
+                    None => hist::done_text(true, &self.step_label(entry, &done)),
                 };
                 // `say` counts as a new status: Ctrl+Y always makes a toast, like Ctrl+Z
                 self.say(sev, stale_join(s, redo_stale.as_deref()));
@@ -2907,6 +2942,15 @@ impl Editor {
         } else {
             vec![]
         };
+        // the wall overlaps a frame or returns to it: the body the quantities are taken from is drawn
+        let revealed = self.model.reveal_wall_parts(self.level, &mut |wid, key, build| {
+            let i = self.walls.iter().position(|w| w.id == wid).unwrap_or(usize::MAX);
+            self.wall_cuts.revealed(i, &key, build)
+        });
+        let revealed = revealed.unwrap_or_else(|e| {
+            issues.push(e.to_string());
+            HashMap::new()
+        });
         let texl = crate::mat_tex::layers(self);
         let mut finishes: HashMap<i64, Vec<Option<[u8; 3]>>> = HashMap::new();
         let mut cores: HashMap<i64, Vec<bool>> = HashMap::new();
@@ -2941,6 +2985,19 @@ impl Editor {
                 let f = finishes.entry(wt).or_insert_with(|| self.wall_finishes(&texl, wt));
                 wall_layer_tag(&texl, wt, l, f)
             };
+            if let Some(parts) = revealed.get(&wid) {
+                match &**parts {
+                    Ok(parts) => {
+                        for (l, body) in parts.iter() {
+                            let mut m = body.to_mesh();
+                            m.positions.iter_mut().for_each(|p| p.z -= self.elevation);
+                            meshes.push(mesh(i as u32, wtag(*l as usize), &m));
+                        }
+                        continue;
+                    }
+                    Err(e) => issues.push(crate::tr("edit_status.diag.cut", &[("id", wid.to_string().as_str()), ("e", e.as_str())])),
+                }
+            }
             // sloped/stepped top: the body's upper vertices sit on the polyline
             let top = self.walls[i].top.as_ref();
             let arc_ax = (bulges[i] != 0.0)
@@ -3742,7 +3799,7 @@ mod tests {
         e.redo();
         let s = e.status.clone().unwrap();
         assert!(!s.contains(&crate::tr("edst.redo_failed", &[("e", "")])), "{s}");
-        let done = hist::done_text(true, &hist::step_name(e.undo.last().unwrap()));
+        let done = hist::done_text(true, &e.step_label(e.top_entry().unwrap(), e.undo.last().unwrap()));
         assert!(s.starts_with(&done), "{s}");
         assert!(s.contains(&crate::tr("edst.view_stale", &[("e", "")])), "{s}");
         assert!(matches!(e.undo.last(), Some(Cmd::Import(..))), "kept on the undo stack");

@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Schéma ploch",
+ "area_scheme.menu": "Vlastní schéma ploch zap/vyp",
+ "area_scheme.new": "Nové schéma ploch",
+ "area_scheme.share": "Započtený podíl",
+ "area_scheme.counted": "Započtená plocha",
+ "area_scheme.drawn": "Nakreslená plocha",
+ "area_scheme.draw": "Kreslit plochu",
+ "area_scheme.overlap": "Obrys se překrývá s plochou „{name}“",
+ "area_scheme.auto": "Plocha {n}",
+ "hint.scheme_area.first": "První bod obrysu plochy",
+ "hint.scheme_area.pick": "Kliknutím dovnitř uzavřeného obrysu stěn vytvoříte plochu",
+ "tool.scheme_area": "Plocha schématu"
+}

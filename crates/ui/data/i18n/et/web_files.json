@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} on {size} MB, brauser võtab vastu kuni {max} MB. Avage see töölauaprogrammis.",
  "web_files.worker_failed": "Brauseril pole selle faili jaoks piisavalt mälu. Avage see töölauaprogrammis.",
  "web_files.ai_off": "Tehisintellekt vajab töölauaprogrammi või ühendatud hosti. Avage projekt seal.",
- "web_files.look": "Materjalide ja valguse ettevalmistamine"
+ "web_files.look": "Materjalide ja valguse ettevalmistamine",
+ "web_files.original.choose": "Vali originaal…",
+ "web_files.original.write": "Kirjuta uus fail",
+ "web_files.original.new": "Projektist kirjutatakse uus IFC-fail. Selles ei ole seda, mis on originaalis, aga mitte selles projektis.",
+ "web_files.original.missing": "Lehel pole originaali {name} käepärast. Valige see ja teie muudatused kirjutatakse sinna.",
+ "web_files.original.other": "{name} ei ole fail, millest see projekt avati, või on see vahepeal muutunud.",
+ "web_files.original.cannot": "Neid muudatusi ei saa faili {name} kirjutada."
 }

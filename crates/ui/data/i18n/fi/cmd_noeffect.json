@@ -3,5 +3,10 @@
  "cmd_noeffect.select": "{name}: mitään ei ole valittu. Valitse elementit ja suorita komento uudelleen.",
  "cmd_noeffect.type": "{name} ei toimi valitulle kohteelle ({what}). Valitse sopivia elementtejä.",
  "cmd_noeffect.hidden": "{name}: mitään ei ole tilapäisesti piilotettu tai eristetty.",
- "cmd_noeffect.none": "{name} ei muuttanut mitään. Tarkista valinta ja aktiivinen kerros."
+ "cmd_noeffect.none": "{name} ei muuttanut mitään. Tarkista valinta ja aktiivinen kerros.",
+ "cmd_noeffect.pinned": "{name} ei muuttanut mitään: valinnassa on kiinnitettyjä elementtejä. Irrota ne ensin.",
+ "cmd_noeffect.cat_hidden": "{name}: tämä luokka on piilotettu näkymässä, joten uudet elementit eivät näy. Ota se käyttöön näkymän näkyvyysasetuksissa.",
+ "cmd_noeffect.isolated": "{name}: näkymässä näkyvät vain eristetyt elementit, joten uudet eivät näy. Palauta ensin tilapäinen piilotus.",
+ "cmd_noeffect.filtered": "Ei valittu: valintasuodatin ohittaa tämän luokan. Muuta suodatinta tilarivillä.",
+ "cmd_noeffect.skip_pinned": "Ei valittu: elementti on kiinnitetty. Salli kiinnitettyjen valinta tilarivillä."
 }

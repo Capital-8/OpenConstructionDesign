@@ -1,5 +1,5 @@
 {
- "curtain_edit.cwe.title": "Навесная стена — фасад",
+ "curtain_edit.cwe.title": "Витраж – фасад",
  "curtain_edit.cwe.props": "Свойства",
  "curtain_edit.cwe.counts": "Панелей: {p}  Импостов: {m}",
  "curtain_edit.cwe.mullion_len": "Длина импостов: {v}",
@@ -15,7 +15,7 @@
  "curtain_edit.cwe.mull.none": "нет",
  "curtain_edit.cwe.err.nothing_selected": "Ничего не выбрано",
  "curtain_edit.cwe.err.not_contiguous": "Выбранные панели не соприкасаются",
- "curtain_edit.cw.title": "Навесная стена",
+ "curtain_edit.cw.title": "Витраж",
  "curtain_edit.cw.length": "Длина по оси",
  "curtain_edit.cw.height": "Высота",
  "curtain_edit.cw.grid_step_u": "Шаг сетки U",

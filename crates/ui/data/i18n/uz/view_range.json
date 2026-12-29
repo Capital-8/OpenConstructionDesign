@@ -17,5 +17,8 @@
  "view_range.crop.small": "Kesish hududining har bir tomoni kamida 0,1 m",
  "view_range.far": "Uzoq kesish",
  "view_range.far.hint": "Ko‘rinish chuqurligidan nariga hech narsa chizilmaydi, varaqlar va chop etishda ham.",
- "view_range.far.err": "Ko‘rinish chuqurligi noldan katta uzunlik"
+ "view_range.far.err": "Ko‘rinish chuqurligi noldan katta uzunlik",
+ "view_range.anno": "Kesishdan tashqaridagi izohlar",
+ "view_range.anno.hint": "O‘lchamlar, belgilar, o‘qlar va eslatmalar kesish hududidan qancha chiqishi mumkin, qog‘ozda mm. Bo‘sh: hudud bilan tugaydi.",
+ "view_range.anno.err": "0 dan 200 mm gacha kiriting"
 }

@@ -47,6 +47,8 @@
  "sched.col.net_area": "Tilan nettoala",
  "sched.col.perimeter": "Ympärysmitta",
  "sched.col.along": "Alkaen seinän alusta",
+ "sched.col.from_room": "Huoneesta",
+ "sched.col.to_room": "Huoneeseen",
  "sched.col.windows": "Ikkunat",
  "sched.col.number": "Numero",
  "sched.col.structural": "Kantava",

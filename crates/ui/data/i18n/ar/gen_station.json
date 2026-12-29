@@ -23,7 +23,7 @@
  "gen.rule.station.floor_slab.title": "بلاطة الأرضية",
  "gen.rule.station.floor_slab.desc": "سماكة بلاطتي البهو والرصيف؛ خيار تصميمي.",
  "gen.rule.station.concourse_height.title": "ارتفاع البهو",
- "gen.rule.station.concourse_height.desc": "من أرضية البهو إلى الوجه السفلي لبلاطة السقف: الارتفاع الحر واللافتات والخدمات فوق السقف المستعار؛ خيار تصميمي.",
+ "gen.rule.station.concourse_height.desc": "من أرضية البهو إلى الوجه السفلي لبلاطة السقف: الارتفاع الحر واللافتات والخدمات فوق السقف المعلّق؛ خيار تصميمي.",
  "gen.rule.station.platform_clear.title": "الارتفاع الصافي فوق الرصيف",
  "gen.rule.station.platform_clear.desc": "أقل ارتفاع صافٍ من الرصيف إلى الوجه السفلي لبلاطة البهو؛ خيار تصميمي.",
  "gen.rule.station.end_zone.title": "منطقة الطرف",

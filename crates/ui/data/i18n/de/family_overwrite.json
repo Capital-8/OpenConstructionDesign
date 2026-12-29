@@ -1,6 +1,6 @@
 {
  "family_overwrite.ow.title": "Projekttypwerte ersetzen?",
- "family_overwrite.ow.body": "Das Laden ersetzt {values} in {types}. Platzierte Instanzen dieser Typen: {instances}.",
+ "family_overwrite.ow.body": "Das Laden ersetzt {values} in {types}. Platzierte Exemplare dieser Typen: {instances}.",
  "family_overwrite.ow.values": {
   "one": "# Wert",
   "other": "# Werte"

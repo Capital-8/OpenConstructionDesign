@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "立面",
+ "level_props.level.elevation": "标高值",
  "level_props.level.storey": "层高",
  "level_props.level.storey_up": "到 {name}。上方标高随之移动相同距离。",
  "level_props.level.storey_down": "从下方标高 {name} 量起。",
  "level_props.level.storey_none": "没有其他标高可供量取。",
- "level_props.level.storey_bad": "请输入大于 0 的高度，例如 {ex}。"
+ "level_props.level.storey_bad": "请输入大于 0 的高度，例如 {ex}。",
+ "level_props.level.from": "参照标高",
+ "level_props.level.zero": "项目零点",
+ "level_props.level.from_zero": "距项目零点 {v}",
+ "level_props.level.storey_under": "量至上方标高 {name}。",
+ "level_props.level.plan_sheet": "创建平面图图纸",
+ "level_props.level.plan_sheet_tip": "将新标高的平面图放到单独的图纸上。撤销一次即可同时移除两者。",
+ "level_props.sheets.pick": "请至少选择一个标高"
 }

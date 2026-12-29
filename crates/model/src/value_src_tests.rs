@@ -332,3 +332,17 @@ fn prompt_summary_is_one_line_and_bounded() {
     assert_eq!(s.chars().count(), PROMPT_MAX);
     assert!(s.ends_with('\u{2026}'));
 }
+
+#[test]
+fn a_default_or_computed_value_is_not_missing() {
+    let (mut m, _, _) = model_at(":memory:");
+    let id = m.param_by_name("Fire").unwrap().unwrap().id;
+    let x = crate::ParamExt { default: Some(PVal::Text("EI30".into())), ..Default::default() };
+    m.save_param(Some(id), &spec("Fire", false), &x).unwrap();
+    assert!(m.find_missing("wall", "Fire").unwrap().ids.is_empty());
+    let marks = |m: &Model| run_all(m, Some(&["type_marks"]), &CheckScope::All, 100).unwrap().len();
+    assert_eq!(marks(&m), 1);
+    let x = crate::ParamExt { default: Some(PVal::Text("W1".into())), ..Default::default() };
+    m.save_param(None, &spec("Type Mark", true), &x).unwrap();
+    assert_eq!(marks(&m), 0);
+}

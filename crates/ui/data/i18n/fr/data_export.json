@@ -41,7 +41,7 @@
  "data_export.purge.done": "Supprimés : {n}",
  "data_export.purge.failed": "Échec de la purge : {error}",
  "data_export.purge.kind.wall_type": "Types de murs",
- "data_export.purge.kind.slab_type": "Types de dalles",
+ "data_export.purge.kind.slab_type": "Types de planchers",
  "data_export.purge.kind.member_type": "Types de profilés",
  "data_export.purge.kind.comp_type": "Types de composants",
  "data_export.purge.kind.comp_family": "Familles",

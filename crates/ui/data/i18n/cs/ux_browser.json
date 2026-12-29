@@ -3,5 +3,8 @@
  "ux_browser.dup_tip": "Vytvoří detailní pohled s poznámkami tohoto půdorysu ve stejném měřítku. Samotný model se nekopíruje. Jeden krok zpět.",
  "ux_browser.dup_done": "Z pohledu půdorysu vytvořeno „{name}“",
  "ux_browser.props": "Vlastnosti",
- "ux_browser.props_tip": "Otevře měřítko, úroveň detailu a rozsah tohoto pohledu v panelu vlastností."
+ "ux_browser.props_tip": "Otevře měřítko, úroveň detailu a rozsah tohoto pohledu v panelu vlastností.",
+ "ux_browser.dep": "Nový závislý pohled",
+ "ux_browser.dep_tip": "Část tohoto půdorysu s vlastní oblastí oříznutí. Měřítko, grafika a popisy zůstávají podle půdorysu.",
+ "ux_browser.dep_part": "Část"
 }

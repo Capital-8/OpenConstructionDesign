@@ -13,7 +13,7 @@
  "depth.project": "Projekttiefe",
  "depth.level.1": "D1 Konzept: Baukörper, Geschosse, Flächen, ein Blatt",
  "depth.level.2": "D2 Skizze: Wände, Räume nach Programm, Öffnungen, Achsen, Grundrisse",
- "depth.level.3": "D3 Entwurf: geschichtete Typen, bemessene Tragstruktur, TGA-Hauptstränge und Endpunkte, Auszüge",
+ "depth.level.3": "D3 Entwurf: geschichtete Typen, bemessene Tragstruktur, TGA-Hauptstränge und Endpunkte, Listen",
  "depth.level.4": "D4 Ausführungsplanung: Anschlussdetails, Beschläge, Oberflächen, Bewehrung, Abzweige",
  "depth.level.5": "D5 Fertigung: Biegelisten, Stahlanschlüsse, Fertigteile, Stückliste",
  "depth.as_project": "Wie Projekt",

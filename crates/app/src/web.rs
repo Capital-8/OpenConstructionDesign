@@ -124,6 +124,7 @@ impl eframe::App for WebApp {
     fn raw_input_hook(&mut self, ctx: &egui::Context, raw: &mut egui::RawInput) {
         self.app.input_frames.apply(ctx, raw);
         crate::plan_view::tab_guard(&self.app, ctx, raw);
+        crate::list_click::guard(ctx, raw);
         let Some(dpr) = web_sys::window().map(|w| w.device_pixel_ratio()) else { return };
         let css = (f64::from(self.canvas.client_width()), f64::from(self.canvas.client_height()));
         let have = (self.canvas.width(), self.canvas.height());
@@ -487,7 +488,7 @@ impl WebEditor {
 
     /// The model as `.ddc` file bytes, for the host to store as a revision.
     pub fn save_model(&self) -> Result<Vec<u8>, JsValue> {
-        self.with(|a| a.ed.model.to_bytes())?.map_err(err)
+        self.with(|a| a.ed.model.to_file_bytes())?.map_err(err)
     }
 
     /// Replaces the model with the generated example (`de` only for now).
@@ -624,6 +625,22 @@ impl WebEditor {
         crate::ai::ui::connect::PAGE_ANSWERS.store(true, std::sync::atomic::Ordering::Relaxed);
         // a frame to post what waits (before `start` there is none to wake)
         let _ = self.with(|_| ());
+    }
+
+    /// What the ERP answers for this project (bridge `open.erp`): the AI gets a tool that reads it.
+    /// Whatever an earlier project left is gone.
+    pub fn set_erp(&self, json: &str) {
+        let v: serde_json::Value = serde_json::from_str(json).unwrap_or_default();
+        crate::ai::erp_read::clear();
+        crate::ai::erp_read::set_caps(&v);
+        ddc_ai::toolset::set_erp_read(crate::ai::erp_read::with(|s| !s.caps.read.is_empty()));
+    }
+
+    /// The ERP's answer to a query (`erp_result`): estimate, rules, revision.
+    pub fn set_erp_state(&self, json: &str) {
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(json) {
+            crate::ai::erp_read::apply(&v);
+        }
     }
 
     /// AI requests posted to the host and not yet taken back with their reply.

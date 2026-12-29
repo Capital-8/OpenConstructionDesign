@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Etikettyp…",
+ "tagt.title": "Etikettyper",
+ "tagt.type": "Etikettyp",
+ "tagt.builtin": "Inbyggd text",
+ "tagt.new_name": "Etikettyp {n}",
+ "tagt.usual": "Vanlig etikettext",
+ "tagt.default": "Nya etiketter i kategorin får denna typ",
+ "tagt.used": "Etiketter av denna typ: {n}. En ändring syns i alla.",
+ "tagt.line": "Rad {n}",
+ "tagt.add_part": "Lägg till en egenskap",
+ "tagt.prefix": "Prefix",
+ "tagt.suffix": "Suffix",
+ "tagt.symbol": "Visa enheten",
+ "tagt.decimals": "Decimaler",
+ "tagt.give_sel": "Ge till de markerade etiketterna: {n}",
+ "tagt.give_all": "Ge till alla etiketter i kategorin",
+ "tagt.no_tags": "Ingen etikett är markerad",
+ "tagt.save_first": "Spara typen först",
+ "tagt.empty": "Lägg till minst en egenskap",
+ "tagt.given": "Ändrade etiketter: {n}",
+ "tagt.failed": "Etikettyper: {e}"
+}

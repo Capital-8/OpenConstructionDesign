@@ -538,12 +538,16 @@ pub fn uparam_slot(
     Ok(crate::params::type_of(db, kind, id)?.map(|(t, tid)| (pid, t.to_string(), tid)))
 }
 
-/// Stored value of a slot ([`uparam_slot`]); Null when the slot has none.
+/// Value of a slot ([`uparam_slot`]): stored, computed or the default; Null when it has none.
 pub fn uparam_value(db: &Connection, slot: &(i64, String, i64)) -> Result<J, Error> {
     let v: Option<Sql> = db
         .prepare_cached("SELECT value FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3")?
         .query_row(params![slot.0, slot.1, slot.2], |r| r.get(0))
         .optional()?;
+    let v = match v {
+        None => crate::params::derived(db, slot.0, &slot.1, slot.2)?,
+        v => v,
+    };
     Ok(v.map_or(J::Null, |v| enc(&v)))
 }
 
@@ -552,8 +556,16 @@ pub fn uparam_locked(db: &Connection, slot: &(i64, String, i64)) -> Result<bool,
     crate::groups::is_locked_param(db, &slot.1, slot.2, slot.0)
 }
 
+/// A formula gives the value of this slot: does it give `v`? None: no formula.
+pub fn uparam_computed(db: &Connection, slot: &(i64, String, i64), v: &Sql) -> Result<Option<bool>, Error> {
+    if !crate::params::has_formula(db, slot.0)? {
+        return Ok(None);
+    }
+    crate::params::settled_sql(db, slot, v)
+}
+
 /// Writes `v` into a slot through `snaps` (Null removes the value): undo puts the old row back
-/// with its rowid. False: the slot is locked and kept as it is.
+/// with its rowid. False: the slot is locked, or a formula gives another value, and is kept.
 pub fn write_uparam(
     db: &Connection,
     snaps: &mut crate::Snapshots,
@@ -569,6 +581,11 @@ pub fn write_uparam(
         )?
         .query_row(params![slot.0, slot.1, slot.2], |r| Ok((r.get(0)?, r.get(1)?)))
         .optional()?;
+    if old.is_none() {
+        if let Some(kept) = crate::params::settled_sql(db, slot, v)? {
+            return Ok(kept);
+        }
+    }
     match (old, v) {
         (None, Sql::Null) => {}
         (Some((_, ov)), _) if ov == *v => {}

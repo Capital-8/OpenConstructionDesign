@@ -280,6 +280,7 @@ fn multiline_text_wraps_and_aligns() {
         line: LineStyle::default(),
         detail: None,
         spot: None,
+        dim: None,
     };
     assert_eq!(
         texts(&strokes(&a, 100.0)),
@@ -342,6 +343,7 @@ fn hatch_density_follows_scale_and_skips_holes() {
         line: LineStyle::default(),
         detail: None,
         spot: None,
+        dim: None,
     };
     let solid = a(vec![square(1.0)]);
     let (n100, n50) = (
@@ -382,6 +384,7 @@ fn layout_hatch_probe() -> usize {
         line: LineStyle::default(),
         detail: None,
         spot: None,
+        dim: None,
     };
     lines(&strokes(&a, 1.0))
 }
@@ -844,6 +847,7 @@ fn cloud_bumps_go_outward_for_both_ring_directions() {
         line: LineStyle::default(),
         detail: None,
         spot: None,
+        dim: None,
     };
     let mut cw = square(10.0);
     cw.reverse();

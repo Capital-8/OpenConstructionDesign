@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "{name} хүртэл. Дээрх түвшнүүд мөн адил хэмжээгээр шилжинэ.",
  "level_props.level.storey_down": "Доорх {name} түвшнээс хэмжсэн.",
  "level_props.level.storey_none": "Хэмжих өөр түвшин алга.",
- "level_props.level.storey_bad": "0-ээс их өндөр оруулна уу, жишээ нь {ex}."
+ "level_props.level.storey_bad": "0-ээс их өндөр оруулна уу, жишээ нь {ex}.",
+ "level_props.level.from": "Жишиг түвшин",
+ "level_props.level.zero": "Төслийн тэг",
+ "level_props.level.from_zero": "төслийн тэгээс {v}",
+ "level_props.level.storey_under": "Дээрх {name} түвшин хүртэл хэмжсэн.",
+ "level_props.level.plan_sheet": "Планы хуудас үүсгэх",
+ "level_props.level.plan_sheet_tip": "Шинэ түвшний планыг тусдаа хуудсанд байрлуулна. Нэг удаа буцаахад хоёулаа арилна.",
+ "level_props.sheets.pick": "Дор хаяж нэг түвшин сонгоно уу"
 }

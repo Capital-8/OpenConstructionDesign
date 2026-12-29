@@ -5,7 +5,7 @@
 //! no host. The cut runs through the join machinery (`mass`): display, plan, quantities, IFC.
 //! For a door or window the void replaces the rectangle of the opening row, which stays for the
 //! schedules. Two derived tables, written before and after the components are regenerated:
-//! `host_cut` (who cuts whom) and `opening_shape` (openings cut by a shape, with its area).
+//! `host_cut` (who cuts whom, also a door or window with a rebate: `opening_reveal`) and `opening_shape` (openings cut by a shape, with its area).
 
 use std::collections::hash_map::DefaultHasher;
 use std::collections::{HashMap, HashSet};
@@ -26,6 +26,9 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
          PRIMARY KEY(comp, kind, ref));\
          CREATE TABLE IF NOT EXISTS opening_shape(opening INTEGER PRIMARY KEY, area REAL NOT NULL);",
     )?;
+    // cuts of `host_cut` that are the hole of `opening_reveal`, measured with the walls. A table of
+    // its own: earlier versions write rows of three values into `host_cut`
+    db.execute_batch("CREATE TABLE IF NOT EXISTS host_cut_reveal(comp INTEGER PRIMARY KEY, wall INTEGER NOT NULL)")?;
     Ok(())
 }
 
@@ -78,11 +81,11 @@ fn under(db: &Connection, level: i64, b: [f64; 4]) -> Result<Vec<(&'static str, 
     Ok(out)
 }
 
-/// Rewrites both tables. True when some instance cuts a host or a cut came or went: the recompute
-/// is then a full one.
+/// Rewrites both tables. True when some instance cuts a host by its own shape or such a cut came
+/// or went: the recompute is then a full one. A reveal couples nothing but its wall.
 pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
     let fams = families(db)?;
-    let mut cuts: Vec<(i64, &'static str, i64)> = vec![];
+    let mut cuts: Vec<(i64, &'static str, i64, bool)> = vec![];
     let mut shaped: Vec<(i64, f64)> = vec![];
     let mut any = false;
     for f in fams {
@@ -108,34 +111,47 @@ pub(crate) fn sync(db: &Connection) -> Result<bool, Error> {
                 (CompHost::Wall(w), Some(o)) => {
                     // a hole that cannot be made keeps the rectangle
                     if let Some(a) = crate::components::host_voids(db, id).ok().and_then(|v| v.area) {
-                        cuts.push((id, "wall", w));
+                        cuts.push((id, "wall", w, false));
                         shaped.push((o, a));
                     }
                 }
-                (CompHost::Wall(w), None) => cuts.push((id, "wall", w)),
-                (CompHost::Floor(s), _) => cuts.push((id, "slab", s)),
-                (CompHost::Roof { id: r, .. }, _) => cuts.push((id, "roof", r)),
+                (CompHost::Wall(w), None) => cuts.push((id, "wall", w, false)),
+                (CompHost::Floor(s), _) => cuts.push((id, "slab", s, false)),
+                (CompHost::Roof { id: r, .. }, _) => cuts.push((id, "roof", r, false)),
                 (CompHost::Ceiling(_), _) => {}
                 (CompHost::None, _) => {
                     if let Some(b) = b {
-                        cuts.extend(under(db, level, b)?.into_iter().map(|(k, r)| (id, k, r)));
+                        cuts.extend(under(db, level, b)?.into_iter().map(|(k, r)| (id, k, r, false)));
                     }
                 }
             }
         }
     }
+    // a wall whose hole is not the rectangle takes the same way; a shape its family draws comes first
+    for (comp, wall) in crate::opening_reveal::cutters(db)? {
+        cuts.push((comp, "wall", wall, true));
+    }
     cuts.sort();
+    cuts.dedup_by_key(|c| (c.0, c.1, c.2));
     shaped.sort_by_key(|s| s.0);
-    let old: Vec<(i64, String, i64)> = db
-        .prepare_cached("SELECT comp, kind, ref FROM host_cut ORDER BY comp, kind, ref")?
-        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+    let old: Vec<(i64, String, i64, bool)> = db
+        .prepare_cached(
+            "SELECT h.comp, h.kind, h.ref, EXISTS(SELECT 1 FROM host_cut_reveal r WHERE r.comp=h.comp AND r.wall=h.ref AND h.kind='wall') \
+             FROM host_cut h ORDER BY h.comp, h.kind, h.ref",
+        )?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
         .collect::<Result<_, _>>()?;
     let mut changed = false;
-    if old.len() != cuts.len() || old.iter().zip(&cuts).any(|(a, b)| (a.0, a.1.as_str(), a.2) != *b) {
-        changed = true;
+    let old: Vec<(i64, &str, i64, bool)> = old.iter().map(|c| (c.0, c.1.as_str(), c.2, c.3)).collect();
+    if old != cuts {
+        changed = !old.iter().filter(|c| !c.3).eq(cuts.iter().filter(|c| !c.3));
         db.execute("DELETE FROM host_cut", [])?;
         for c in &cuts {
             db.execute("INSERT INTO host_cut VALUES (?1,?2,?3)", params![c.0, c.1, c.2])?;
+        }
+        db.execute("DELETE FROM host_cut_reveal", [])?;
+        for c in cuts.iter().filter(|c| c.3) {
+            db.execute("INSERT INTO host_cut_reveal VALUES (?1,?2)", params![c.0, c.2])?;
         }
     }
     let old: Vec<(i64, f64)> = db

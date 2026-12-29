@@ -7,6 +7,7 @@
  "norms.run_again": "دوبارہ چلائیں",
  "norms.never": "ابھی تک معیار کی کوئی جانچ نہیں چلی۔",
  "norms.clean": "{n} اصولوں میں سے کوئی ٹوٹا نہیں ہے۔",
+ "norms.unconfirmed": "غیر تصدیق شدہ عدد والے قواعد (ماخذ سے نہیں ملایا گیا): {n}۔ یہ پاس شمار نہیں ہوتے، براہ کرم جانچیں۔",
  "norms.filter.error": "غلطیاں",
  "norms.filter.warning": "انتباہات",
  "norms.filter.info": "نوٹس",

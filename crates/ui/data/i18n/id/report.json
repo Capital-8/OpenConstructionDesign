@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Laporkan masalah…",
  "cmd.app.report.desc": "Menjelaskan apa yang salah dan menyimpan paket di komputer ini: teks Anda, fakta build dan sistem, gambar jendela, dan catatan crash terakhir. Tidak ada yang dikirim.",
+ "cmd.app.show_log": "Tampilkan log",
+ "cmd.app.show_log.desc": "Menampilkan catatan akhir tak terduga yang terakhir, atau log awal, di foldernya. Catatan ini tetap di komputer ini.",
  "report.title": "Laporkan masalah",
  "report.what": "Apa yang terjadi",
  "report.expected": "Yang Anda harapkan",
@@ -19,5 +21,6 @@
  "report.failed": "Paket tidak dapat disimpan: {err}",
  "report.model.fail": "Salinan model tidak dapat dibuat, tidak ada yang disimpan: {err}",
  "report.crash.notice": "Sesi sebelumnya berakhir karena crash.",
+ "report.ended.notice": "Sesi sebelumnya berakhir secara tak terduga.",
  "report.crash.action": "Laporkan masalah"
 }

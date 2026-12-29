@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "क्षेत्रफल योजना",
+ "area_scheme.menu": "अपनी क्षेत्रफल योजना चालू/बंद",
+ "area_scheme.new": "नई क्षेत्रफल योजना",
+ "area_scheme.share": "गिना जाने वाला भाग",
+ "area_scheme.counted": "गिना गया क्षेत्रफल",
+ "area_scheme.drawn": "खींचा गया क्षेत्रफल",
+ "area_scheme.draw": "क्षेत्र बनाएँ",
+ "area_scheme.overlap": "रूपरेखा क्षेत्र \"{name}\" पर चढ़ती है",
+ "area_scheme.auto": "क्षेत्र {n}",
+ "hint.scheme_area.first": "क्षेत्र की रूपरेखा का पहला बिंदु",
+ "hint.scheme_area.pick": "क्षेत्र बनाने के लिए दीवारों के बंद घेरे के अंदर क्लिक करें",
+ "tool.scheme_area": "योजना का क्षेत्र"
+}

@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Plaats in de wand",
+ "opening_reveal.from": "Gemeten vanaf",
+ "opening_reveal.axis": "Wandas",
+ "opening_reveal.outer": "Buitenvlak",
+ "opening_reveal.inner": "Binnenvlak",
+ "opening_reveal.layer": "Buitenzijde van laag {n}: {name}",
+ "opening_reveal.offset": "Verschuiving naar binnen",
+ "opening_reveal.over": "Wand over het kozijn",
+ "opening_reveal.left": "Links, van buiten gezien",
+ "opening_reveal.right": "Rechts, van buiten gezien",
+ "opening_reveal.why.wall": "Rechthoekig gat: de wand is gebogen, hellend of gestapeld",
+ "opening_reveal.why.family": "Rechthoekig gat: de familie geeft geen kozijndiepte of snijdt een eigen vorm",
+ "opening_reveal.why.joint": "Rechthoekig gat: een wandeinde, hoek of aansluiting is te dichtbij",
+ "opening_reveal.why.edge": "Rechthoekig gat: de wandrand of een andere opening is te dichtbij",
+ "opening_reveal.why.size": "Rechthoekig gat: de overlappingen laten niets open"
+}

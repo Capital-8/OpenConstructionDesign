@@ -15,7 +15,7 @@ use web_time::SystemTime;
 pub const CAP: u64 = 5 << 30;
 
 /// Version of what the IFC reader and the commit produce; bump when an import changes.
-pub const READER_IFC: &str = "ifc1";
+pub const READER_IFC: &str = "ifc1.1";
 /// Same for the `.rvt` mapper (the decoding module's folder name is part of [`rvt_reader`]).
 pub const READER_RVT: &str = "rvt1";
 

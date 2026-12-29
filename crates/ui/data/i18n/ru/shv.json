@@ -2,7 +2,7 @@
  "shv.scope_all": "всё здание",
  "shv.scope": "Охват",
  "shv.plan": "План",
- "shv.schedule": "Ведомость",
+ "shv.schedule": "Спецификация",
  "shv.active_view_drag_the_frame_sides_t": "Активный вид · тяните стороны рамки — подрезка · Esc — выход",
  "shv.landscape": "Альбомная",
  "shv.portrait": "Книжная",
@@ -44,10 +44,10 @@
   "other": "# видов"
  },
  "shv.del.schedules": {
-  "one": "# ведомость",
-  "few": "# ведомости",
-  "many": "# ведомостей",
-  "other": "# ведомостей"
+  "one": "# спецификация",
+  "few": "# спецификации",
+  "many": "# спецификаций",
+  "other": "# спецификации"
  },
  "shv.del.confirm": "Удалить лист",
  "shv.del.cancel": "Отмена",

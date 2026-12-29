@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "{name} तक। ऊपर के लेवल उतनी ही दूरी खिसकते हैं।",
  "level_props.level.storey_down": "नीचे के लेवल {name} से मापी गई।",
  "level_props.level.storey_none": "मापने के लिए कोई और लेवल नहीं है।",
- "level_props.level.storey_bad": "0 से अधिक ऊँचाई दर्ज करें, जैसे {ex}।"
+ "level_props.level.storey_bad": "0 से अधिक ऊँचाई दर्ज करें, जैसे {ex}।",
+ "level_props.level.from": "संदर्भ लेवल",
+ "level_props.level.zero": "प्रोजेक्ट शून्य",
+ "level_props.level.from_zero": "प्रोजेक्ट शून्य से {v}",
+ "level_props.level.storey_under": "ऊपर के लेवल {name} तक मापी गई।",
+ "level_props.level.plan_sheet": "प्लान शीट बनाएँ",
+ "level_props.level.plan_sheet_tip": "नए लेवल का प्लान अलग शीट पर रखता है। एक बार पूर्ववत करने से दोनों हट जाते हैं।",
+ "level_props.sheets.pick": "कम से कम एक लेवल चुनें"
 }

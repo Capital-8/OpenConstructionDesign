@@ -5,7 +5,7 @@
  "hint.match_type.pick": "Typ übertragen: Wand, Decke, Stütze oder Träger wählen · Esc — beenden",
  "hint.match_type.apply": "Typ übertragen: Ziele anklicken oder ein Fenster ziehen · Esc — andere Quelle",
  "match_type.kind.wall": "Wand",
- "match_type.kind.slab": "Decke",
+ "match_type.kind.slab": "Geschossdecke",
  "match_type.kind.column": "Stütze",
  "match_type.kind.beam": "Träger",
  "match_type.refuse.category": "Andere Kategorie: nur eine/n {cat} kann diesen Typ aufnehmen",

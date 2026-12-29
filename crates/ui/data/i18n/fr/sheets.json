@@ -21,7 +21,7 @@
  "sheets.err.what.sheet": "feuille",
  "sheets.err.what.sheet_set": "jeu de feuilles",
  "sheets.err.what.viewport": "fenêtre",
- "sheets.err.what.schedule": "tableau sur la feuille",
+ "sheets.err.what.schedule": "nomenclature sur la feuille",
  "sheets.err.what.level": "niveau",
  "sheets.err.what.view": "vue",
  "sheets.err.scale": "L'échelle 1:{scale} n'est pas autorisée (utilisez une valeur positive jusqu'à 1:100000)",

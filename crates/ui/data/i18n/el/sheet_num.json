@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Αριθμοί φύλλων…",
+ "sheet_num.title": "Αριθμοί φύλλων",
+ "sheet_num.pattern": "Μοτίβο",
+ "sheet_num.first": "Πρώτος αριθμός",
+ "sheet_num.step": "Βήμα",
+ "sheet_num.now": "Τώρα",
+ "sheet_num.new": "Νέος",
+ "sheet_num.apply": "Επαναρίθμηση",
+ "sheet_num.none": "Δεν έχει επιλεγεί κανένα φύλλο στο σύνολο",
+ "sheet_num.fine": "Δεν υπάρχουν διπλοί ή κενοί αριθμοί",
+ "sheet_num.twice": "Ο αριθμός {number} χρησιμοποιείται δύο φορές: {a}, {b}",
+ "sheet_num.gap": "Λείπουν μεταξύ {from} και {to}: {n}",
+ "sheet_num.off": "Το {number} δεν ακολουθεί το μοτίβο {pattern}",
+ "sheet_num.err.pattern": "Το μοτίβο είναι δικό σας κείμενο με μία σειρά σημείων # για τον μετρητή, για παράδειγμα {example}",
+ "sheet_num.err.range": "Ο πρώτος αριθμός και το βήμα είναι ακέραιοι έως {max}, το βήμα τουλάχιστον 1"
+}

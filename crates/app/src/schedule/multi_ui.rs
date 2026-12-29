@@ -6,7 +6,7 @@
 
 use super::multi::{self, ColSpec, Draft, Multi, MultiDef};
 use super::ui::preset::Laid;
-use super::{fmt, header, Cat, Val};
+use super::{fmt, header, linked, Cat, Val};
 use crate::editor::Editor;
 use crate::ui_kit as kit;
 use crate::units::Units;
@@ -36,6 +36,7 @@ struct WinState {
     gen: u64,
     cache: Option<Rc<Cache>>,
     pv: Option<((u64, u64), Rc<multi::Preview>)>,
+    seen: linked::Seen,
     msg: Option<String>,
     /// The book asked for, until the app starts its job.
     export: Option<Book>,
@@ -86,9 +87,13 @@ pub(crate) fn pump_export(a: &mut crate::shell::EditorApp) {
 /// units or the model change.
 struct Cache {
     key: (Option<i64>, MultiDef, ddc_ui::i18n::Lang, Units),
+    /// State of the linked models, when the schedule lists them.
+    links: Option<linked::Mark>,
     gen: u64,
     m: Multi,
     laid: Laid,
+    /// Coloured cells per shown row.
+    fills: Vec<Vec<(usize, [u8; 3])>>,
 }
 
 #[derive(Clone, PartialEq)]
@@ -101,6 +106,8 @@ struct Form {
     filters: String,
     totals: bool,
     levels: Vec<i64>,
+    format: String,
+    links: bool,
 }
 
 thread_local! {
@@ -131,6 +138,8 @@ fn form_of(d: &MultiDef) -> Form {
         filters: multi::filters_text(&d.filters),
         totals: d.totals,
         levels: d.levels.clone(),
+        format: super::paint::text(&d.format),
+        links: d.links,
     }
 }
 
@@ -139,6 +148,11 @@ fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
     let id = match defs.get(sel).map_or(0, |d| d.id) {
         0 => super::views::next_id(defs),
         n => n,
+    };
+    // untouched rules stay as stored: a condition set in the table may hold what the text splits at
+    let format = match defs.get(sel).filter(|d| super::paint::text(&d.format) == f.format) {
+        Some(d) => d.format.clone(),
+        None => super::paint::parse(&f.format),
     };
     MultiDef {
         id,
@@ -155,6 +169,8 @@ fn def_of(f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
         group: multi::parse_keys(&f.group),
         totals: f.totals,
         levels: f.levels.clone(),
+        format,
+        links: f.links,
     }
 }
 
@@ -272,7 +288,8 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         return;
     };
     let levels: Vec<(i64, String)> = ed.levels().into_iter().map(|l| (l.0, l.1)).collect();
-    definition_form(ui, &th, &mut form, &levels, ru);
+    let stored = st.defs.get(st.sel).map_or_else(String::new, |d| super::paint::text(&d.format));
+    definition_form(ui, &th, &mut form, &stored, &levels, ru);
     let dirty = st.defs.get(st.sel).map(form_of).as_ref() != Some(&form);
     st.form = Some(form.clone());
     ui.horizontal(|ui| {
@@ -295,11 +312,37 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     for n in &cache.m.notes {
         ui.label(egui::RichText::new(n).color(th.sem().error));
     }
+    links_row(ui, &th, &cache.m, ru);
     grid(ui, &th, st, &cache, u, ru);
     stage_row(ui, &th, st, &cache.m, ru);
     draft_panel(ui, &th, st, ed, &cache, ru);
     if let Some(msg) = &st.msg {
         kit::hint(ui, msg.clone());
+    }
+}
+
+/// The reading of linked models: stage, tables done, time, Cancel; after a stop, a way back.
+fn links_row(ui: &mut egui::Ui, th: &ddc_ui::Theme, m: &Multi, ru: bool) {
+    if !m.stale.is_empty() {
+        let text = crate::tr_lang(ru, "schm.links.stale", &[("n", &m.stale.join(", "))]);
+        ui.label(egui::RichText::new(text).color(th.sem().warning));
+    }
+    if let Some(v) = linked::view().filter(|_| !m.reading.is_empty()) {
+        let label = format!("{}/{} \u{b7} {}", v.counts.0, v.counts.1, crate::jobs::clock(v.elapsed));
+        kit::hint(ui, crate::tr_lang(ru, "schm.links.reading", &[("n", &m.reading.join(", "))]));
+        ui.horizontal(|ui| {
+            kit::hint(ui, crate::tr_str(ru, v.stage));
+            if Button::quiet(crate::tr_str(ru, "job.cancel")).show(ui, th).clicked() {
+                linked::stop();
+            }
+        });
+        widgets::progress(ui, th, Some(v.fraction), &label);
+    }
+    if !m.reading.is_empty() {
+        ui.ctx().request_repaint_after(std::time::Duration::from_millis(100));
+    }
+    if !m.stopped.is_empty() && Button::secondary(crate::tr_str(ru, "schm.links.again")).show(ui, th).clicked() {
+        linked::again();
     }
 }
 
@@ -310,19 +353,23 @@ fn layout_of(st: &mut WinState, ed: &Editor, def: &MultiDef, ru: bool) -> Rc<Cac
     // `false` is the interface language here, not English: headers and notes as the window
     let lang = crate::flag_lang(ru);
     let key = (ed.model.op_top().ok(), def.clone(), lang, u);
+    let links = def.links.then(|| st.seen.mark(ed));
     if let Some(c) = &st.cache {
-        if c.key == key {
+        if c.key == key && c.links == links {
             return c.clone();
         }
     }
-    let m = multi::build(ed, def, lang);
+    let m = linked::live(|| multi::build(ed, def, lang)).0;
     let laid = multi::lay(&m, u);
+    let fills = laid.ord.iter().map(|&i| super::paint::fills(&m.table, &m.table.rows[i as usize], &laid.cols, u)).collect();
     st.gen += 1;
     let c = Rc::new(Cache {
         key,
+        links,
         gen: st.gen,
         m,
         laid,
+        fills,
     });
     st.cache = Some(c.clone());
     c
@@ -346,7 +393,7 @@ fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
     multi::save(ed, &st.defs).err()
 }
 
-fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, levels: &[(i64, String)], ru: bool) {
+fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, stored_format: &str, levels: &[(i64, String)], ru: bool) {
     let tr = |k: &'static str| crate::tr_str(ru, k);
     kit::labeled_row_id(ui, tr("schm.ui.name"), |ui, lid| {
         TextField::new(&mut f.name)
@@ -405,6 +452,22 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, levels: 
             .show(ui, th);
     });
     widgets::checkbox(ui, th, &mut f.totals, tr("schm.ui.totals"));
+    widgets::checkbox(ui, th, &mut f.links, tr("schm.links.on"));
+    if f.links {
+        kit::hint(ui, tr("schm.links.hint"));
+    }
+    kit::labeled_row_id(ui, tr("sch.fmt.title"), |ui, lid| {
+        TextField::new(&mut f.format)
+            .id_salt("ddc.schm.format")
+            .labelled_by(lid, tr("sch.fmt.title"))
+            .show(ui, th);
+    });
+    kit::hint(ui, tr("sch.fmt.form_hint"));
+    if f.format != stored_format {
+        for t in super::paint::unread(&f.format) {
+            ui.label(egui::RichText::new(crate::tr_in(lang, "sch.fmt.unread", &[("t", &t)])).color(th.sem().error));
+        }
+    }
 }
 
 const GRID_ROWS: f32 = 10.0;
@@ -425,11 +488,13 @@ fn grid(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, c: &Cache, u: 
         .map(|t| Column::text(t).sortable(false))
         .collect();
     let cur = st.row;
+    // a row of a linked model is not an element of this project: nothing selects or edits it
     let ident = |ti: usize| {
         let (p, i) = m.origin[ti];
         let r = &m.parts[p].rows[i];
-        (m.parts[p].cat, r.id, r.sub)
+        m.links[p].is_none().then_some((m.parts[p].cat, r.id, r.sub))
     };
+    let fills = &c.fills;
     let mut sort = None;
     let out = Table::new("ddc.schm.grid", &cols, laid.ord.len())
         .max_height(th.d().row * GRID_ROWS)
@@ -438,7 +503,7 @@ fn grid(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, c: &Cache, u: 
             th,
             &mut sort,
             |r| {
-                if Some(ident(laid.ord[r] as usize)) == cur {
+                if cur.is_some() && ident(laid.ord[r] as usize) == cur {
                     RowState::Selected
                 } else {
                     RowState::Normal
@@ -447,10 +512,15 @@ fn grid(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, c: &Cache, u: 
             |r, c| {
                 let ti = laid.ord[r] as usize;
                 let j = laid.cols[c];
-                let (cat, id, sub) = ident(ti);
                 let (p, _) = m.origin[ti];
-                let staged = m.colmap[p][j]
-                    .and_then(|pj| st.draft.text(cat, id, sub, &m.parts[p].cols[pj].key));
+                let staged = ident(ti)
+                    .zip(m.colmap[p][j])
+                    .and_then(|((cat, id, sub), pj)| st.draft.text(cat, id, sub, &m.parts[p].cols[pj].key));
+                let fill = fills.get(r).and_then(|f| f.iter().find(|x| x.0 == c)).map(|x| (super::ui::rgb(x.1), super::ui::rgb(super::paint::INK)));
+                if let (None, Some(_)) = (staged, fill) {
+                    let text = fmt(&m.table.rows[ti].vals[j], m.table.cols[j].kind, u);
+                    return Cell::text(text).with_fill(fill);
+                }
                 match (staged, &m.table.rows[ti].vals[j]) {
                     (Some(s), _) => Cell::text(s.to_string()).with_tone(th.sem().accent),
                     (None, v @ Val::N(_)) => Cell::text(fmt(v, m.table.cols[j].kind, u)),
@@ -459,7 +529,7 @@ fn grid(ui: &mut egui::Ui, th: &ddc_ui::Theme, st: &mut WinState, c: &Cache, u: 
             },
         );
     if let Some(r) = out.clicked.or(out.double_clicked) {
-        st.row = Some(ident(laid.ord[r] as usize));
+        st.row = ident(laid.ord[r] as usize);
     }
 }
 
@@ -567,7 +637,12 @@ fn draft_panel(
         st.draft = Draft::default();
         st.touch();
     }
-    if export {
+    if export && !(m.reading.is_empty() && m.stopped.is_empty()) {
+        // a book without their rows would pass for the whole schedule
+        let names: Vec<&str> = m.reading.iter().chain(&m.stopped).map(String::as_str).collect();
+        st.msg = Some(crate::tr_lang(ru, "schm.links.reading", &[("n", &names.join(", "))]));
+        linked::again();
+    } else if export {
         let name = format!("{}.xlsx", multi::sheet_name(&m.def));
         let picked = super::ui::save_dialog(&name);
         if let Some(path) = picked.as_ref().filter(|_| ed.bg) {
@@ -637,7 +712,8 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
         let Some(def) = st.defs.get(st.sel).cloned() else {
             return true;
         };
-        let m = multi::build(ed, &def, false);
+        // staged cells are own elements: the linked models need not be read
+        let m = multi::build(ed, &MultiDef { links: false, ..def }, false);
         let o = multi::apply(ed, &m, &st.draft);
         if o.bad > 0 {
             return false;

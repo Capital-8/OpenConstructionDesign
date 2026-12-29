@@ -5,7 +5,7 @@
  "xlsx_confirm.tag_accepted": "تم قبول المطابقة",
  "xlsx_confirm.tag_rejected": "ينشئ عنصرًا جديدًا",
  "xlsx_confirm.kind_room": "غرفة",
- "xlsx_confirm.kind_curtain_wall": "جدار ستاري",
+ "xlsx_confirm.kind_curtain_wall": "جدار ستائري",
  "xlsx_confirm.row_line": "{kind} #{id}، المفتاح “{key}”",
  "xlsx_confirm.accept": "قبول",
  "xlsx_confirm.accept_tip": "تطبيق هذا الصف على العنصر المطابق (خطوة تراجع واحدة مع البقية)",

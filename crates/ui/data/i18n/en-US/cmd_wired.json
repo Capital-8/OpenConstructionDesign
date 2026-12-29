@@ -190,7 +190,7 @@
  "whereis.ann.tag": "label, callout, mark, element tag",
  "whereis.ann.text": "note, annotation text, label text",
  "whereis.ann.cloud": "revision cloud, redline, markup",
- "whereis.ann.region": "hatch, filled region, fill, pattern fill",
+ "whereis.ann.region": "hatch, filled region, fill, pattern fill, mask",
  "whereis.ann.detail_line": "line, polyline, draft line, 2d line",
  "whereis.ann.spot_elev": "level mark, height mark, spot level, elevation mark",
  "whereis.app.history": "undo history, journal, history list"

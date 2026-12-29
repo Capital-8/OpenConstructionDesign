@@ -61,6 +61,7 @@ pub(super) fn draw_anno(
         measure: &measure,
         feet: fmt.feet,
     };
+    let from = pen.out.len();
     for st in item.strokes(&ctx) {
         match st {
             AnnoStroke::Line {
@@ -99,6 +100,9 @@ pub(super) fn draw_anno(
                 s,
             } => pen.text(tf(pos), h_mm, rot_deg, &s, NOTES),
         }
+    }
+    if let Some(c) = item.dim.as_ref().and_then(|s| s.color) {
+        super::ink(&mut pen.out[from..], c);
     }
 }
 

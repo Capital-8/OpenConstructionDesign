@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "{name} деңгээлине чейин. Жогорку деңгээлдер ошол эле өлчөмгө жылат.",
  "level_props.level.storey_down": "Төмөнкү {name} деңгээлинен өлчөнөт.",
  "level_props.level.storey_none": "Өлчөй турган башка деңгээл жок.",
- "level_props.level.storey_bad": "0дөн чоң бийиктик киргизиңиз, мисалы {ex}."
+ "level_props.level.storey_bad": "0дөн чоң бийиктик киргизиңиз, мисалы {ex}.",
+ "level_props.level.from": "Таяныч деңгээл",
+ "level_props.level.zero": "Долбоордун нөлү",
+ "level_props.level.from_zero": "долбоордун нөлүнөн {v}",
+ "level_props.level.storey_under": "Жогорку {name} деңгээлине чейин өлчөнөт.",
+ "level_props.level.plan_sheet": "План барагын түзүү",
+ "level_props.level.plan_sheet_tip": "Жаңы деңгээлдин планын өзүнчө баракка коёт. Бир жолу артка кайтаруу экөөнү тең алып салат.",
+ "level_props.sheets.pick": "Кеминде бир деңгээл тандаңыз"
 }

@@ -47,6 +47,8 @@
  "sched.col.net_area": "Netto ruimteoppervlak",
  "sched.col.perimeter": "Omtrek",
  "sched.col.along": "Vanaf wandbegin",
+ "sched.col.from_room": "Van ruimte",
+ "sched.col.to_room": "Naar ruimte",
  "sched.col.windows": "Ramen",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Dragend",

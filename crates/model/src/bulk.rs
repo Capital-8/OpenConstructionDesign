@@ -433,7 +433,7 @@ impl Model {
                         )
                         .map_err(|e| taken(e, "level", name))?;
                         changed(n, "level", *id)?;
-                        inv = inv.then(crate::constraints::propagate_levels(db, *id)?);
+                        inv = inv.then(crate::constraints::propagate_levels(db, &[*id])?);
                         inv = crate::level_follow::follow(db, &before, inv)?;
                     }
                     Edit::NewLevel { name, elevation } => {

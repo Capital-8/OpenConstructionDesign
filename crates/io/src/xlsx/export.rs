@@ -890,7 +890,7 @@ pub fn export_table_lines(
     lines: &[TableLine],
     totals: Option<&[TableCell]>,
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, false, None, "")
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, false, None, "", &[])
 }
 
 /// [`export_table_lines`] with column A drawn grey: a key column (element Id) not meant for edits.
@@ -903,7 +903,7 @@ pub fn export_keyed_table_lines(
     lines: &[TableLine],
     totals: Option<&[TableCell]>,
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, None, "")
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, None, "", &[])
 }
 
 /// Hidden sheet of a keyed table book: what was exported, so an import can tell a book edit
@@ -922,7 +922,7 @@ pub fn export_keyed_table_lines_with_key(
     totals: Option<&[TableCell]>,
     key: &[Vec<TableCell>],
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, Some(key), "")
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, true, Some(key), "", &[])
 }
 
 /// [`export_table_lines`], or with `key` [`export_keyed_table_lines_with_key`], and `note` in the
@@ -939,7 +939,25 @@ pub fn export_noted_table_lines(
     key: Option<&[Vec<TableCell>]>,
     note: &str,
 ) -> Result<(), String> {
-    table_lines_in(path, sheet, headers, formats, rows, lines, totals, key.is_some(), key, note)
+    export_filled_table_lines(path, sheet, headers, formats, rows, lines, totals, key, note, &[])
+}
+
+/// [`export_noted_table_lines`] with background colours: `fills[k]` lists the (column, colour) of
+/// the filled cells of `rows[k]`; missing rows have none.
+#[allow(clippy::too_many_arguments)]
+pub fn export_filled_table_lines(
+    path: &Path,
+    sheet: &str,
+    headers: &[String],
+    formats: &[&str],
+    rows: &[Vec<TableCell>],
+    lines: &[TableLine],
+    totals: Option<&[TableCell]>,
+    key: Option<&[Vec<TableCell>]>,
+    note: &str,
+    fills: &[Vec<(usize, [u8; 3])>],
+) -> Result<(), String> {
+    table_lines_in(path, sheet, headers, formats, rows, lines, totals, key.is_some(), key, note, fills)
 }
 
 /// Longest text of a column in characters that still fits one line.
@@ -1015,6 +1033,7 @@ fn table_lines_in(
     keyed: bool,
     key: Option<&[Vec<TableCell>]>,
     note: &str,
+    fills: &[Vec<(usize, [u8; 3])>],
 ) -> Result<(), String> {
     let mut wb = Workbook::new();
     let ws = wb.add_worksheet();
@@ -1062,6 +1081,7 @@ fn table_lines_in(
     let put = |ws: &mut rust_xlsxwriter::Worksheet,
                r: u32,
                row: &[TableCell],
+               fill: &[(usize, [u8; 3])],
                bold: bool,
                span: (u32, u32)| {
         for (j, v) in row.iter().enumerate() {
@@ -1072,6 +1092,12 @@ fn table_lines_in(
                 fmt[j].clone().set_bold()
             } else {
                 fmt[j].clone()
+            };
+            let f = match fill.iter().find(|x| x.0 == j) {
+                Some((_, [r, g, b])) => {
+                    f.set_background_color(Color::RGB(u32::from(*r) << 16 | u32::from(*g) << 8 | u32::from(*b)))
+                }
+                None => f,
             };
             match v {
                 TableCell::Num(x) if x.is_finite() => ws.write_number_with_format(r, c, *x, &f),
@@ -1132,7 +1158,7 @@ fn table_lines_in(
     for (i, line) in lines.iter().enumerate() {
         let r = i as u32 + 1;
         match line {
-            TableLine::Row(k) => put(ws, r, &rows[*k], false, (2, n + 1))?,
+            TableLine::Row(k) => put(ws, r, &rows[*k], fills.get(*k).map_or(&[][..], Vec::as_slice), false, (2, n + 1))?,
             TableLine::Head { text } => {
                 ws.write_string_with_format(r, 0, text, &ghead).map_err(err)?;
                 for c in 1..ncols {
@@ -1142,12 +1168,12 @@ fn table_lines_in(
             }
             TableLine::Sub { cells } => {
                 let start = open.pop().unwrap_or(2);
-                put(ws, r, cells, true, (start, r))?;
+                put(ws, r, cells, &[], true, (start, r))?;
             }
         }
     }
     if let Some(t) = totals {
-        put(ws, lines.len() as u32 + 1, t, true, (2, n + 1))?;
+        put(ws, lines.len() as u32 + 1, t, &[], true, (2, n + 1))?;
     }
     ws.set_freeze_panes(1, 0).map_err(err)?;
     // printed: landscape, one page wide, the header row on every page, page numbers at the foot

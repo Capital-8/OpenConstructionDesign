@@ -1,6 +1,6 @@
 {
  "pens.title": "Bộ bút",
- "pens.note": "Độ dày nét tính bằng milimét trên giấy và chiều cao chữ cho từng khoảng tỷ lệ. Các tờ dùng bộ này sẽ vẽ bằng bộ này trên màn hình, trong PDF và trong DXF.",
+ "pens.note": "Độ dày nét tính bằng milimét trên giấy và chiều cao chữ cho từng khoảng tỷ lệ. Các tờ dùng bộ này sẽ vẽ bằng bộ này trên màn hình, trong PDF và trong SVG.",
  "pens.name": "Tên",
  "pens.base": "Dựa trên",
  "pens.new_name": "Bộ bút của tôi",

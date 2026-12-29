@@ -284,6 +284,12 @@ thread_local! {
 
 type Set = (Vec<Src>, Vec<String>);
 
+/// Another project: pictures it brought itself go. The built-in textures stay, every project
+/// uses the same ones and making them again would slow the opening down.
+pub(crate) fn forget_pictures() {
+    IMAGES.with(|c| c.borrow_mut().retain(|_, l| l.as_ref().is_some_and(|l| l.pattern.is_some() && l.maps.is_none() && l.tone.is_none())));
+}
+
 /// Pages of a view file carry the layer numbers of the set they were written under: while they
 /// are on screen the renderer keeps that set, so a material edit cannot give them wrong colours.
 pub(crate) fn hold(on: bool) {

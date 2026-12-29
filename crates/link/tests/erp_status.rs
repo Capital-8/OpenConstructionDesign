@@ -54,7 +54,7 @@ fn an_erp_without_the_route_is_not_found_and_an_empty_project_is_an_empty_book()
     let book = l.client.element_status(&l.project_id).unwrap();
     assert!(book.by_key.is_empty() && book.cost_range().is_none() && book.date_range().is_none());
     erp.state().no_status = true;
-    assert!(matches!(l.client.element_status(&l.project_id), Err(LinkError::NotFound(_))));
+    assert!(matches!(l.client.element_status(&l.project_id), Err(LinkError::NoRoute(_))));
 }
 
 #[test]

@@ -26,6 +26,8 @@ pub enum Fail {
     Generate(String),
     Publish(String),
     Io(String),
+    /// A file could not be written; the old one is whole.
+    Disk(String),
     /// The revision (its number) is a converter model wrapped by the ERP: nothing to open or diff against.
     Imported(u32),
     /// The user pressed Cancel: nothing was kept (no half-written revision or model).
@@ -36,6 +38,10 @@ pub enum Fail {
     Queued(String),
     /// A queued package was built on a revision that is no longer the newest one in the ERP.
     QueueConflict(String),
+    /// The ERP refuses a queued package for good: the file stays, the next send goes on without it.
+    QueueRefused(LinkError),
+    /// The last send may still be on its way into the ERP.
+    Storing,
     /// The ERP already has this state of the project (its answer was lost): nothing was sent.
     Already(Box<RevisionView>),
 }
@@ -44,11 +50,13 @@ impl std::fmt::Display for Fail {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Fail::Link(e) => e.fmt(f),
-            Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) => f.write_str(m),
+            Fail::Generate(m) | Fail::Publish(m) | Fail::Io(m) | Fail::Disk(m) => f.write_str(m),
             Fail::Cancelled => f.write_str("cancelled"),
             Fail::WrongProject => f.write_str("not the project this link was made for"),
             Fail::Imported(n) => write!(f, "revision {n} is an imported model: the editor cannot build on it"),
             Fail::Queued(r) => write!(f, "no connection: revision {r} waits to be sent"),
+            Fail::QueueRefused(e) => write!(f, "the queued revision was refused: {e}"),
+            Fail::Storing => f.write_str("the ERP may still be storing the last revision"),
             Fail::QueueConflict(r) => write!(f, "queued revision {r} was built on an older revision"),
             Fail::Already(v) => write!(f, "revision {} already holds this state", v.number),
         }
@@ -63,6 +71,11 @@ impl From<LinkError> for Fail {
 
 fn io(p: &Path, e: std::io::Error) -> Fail {
     Fail::Io(format!("{}: {e}", p.display()))
+}
+
+/// Writes a file of the work folder; on any failure the old one stays whole.
+fn put(p: &Path, bytes: &[u8]) -> Result<(), Fail> {
+    ddc_io::fsutil::replace_durably_bytes(p, bytes).map_err(|e| Fail::Disk(format!("{}: {e}", p.display())))
 }
 
 /// The work folder of one ERP project.
@@ -121,6 +134,9 @@ impl std::fmt::Debug for Session {
 pub struct Opened {
     pub session: Session,
     pub model: Option<PathBuf>,
+    /// This computer has the revision with changes saved later: the person picks this file or
+    /// [`fetch_again`]; `model` is `None` until then.
+    pub mine: Option<PathBuf>,
     pub action: Action,
 }
 
@@ -133,7 +149,7 @@ impl Session {
         let meta = json!({"schema": "ddc-link-work/1", "project_uid": uid, "erp_url": linked.erp.base, "project_id": linked.project_id,
                           "project_name": ctx.project.name});
         let p = work.join("link.json");
-        std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| io(&p, e))?;
+        put(&p, &serde_json::to_vec_pretty(&meta).unwrap_or_default())?;
         let mut s = Session { linked, ctx, work, keeper: None, held_by: None, generated_from: None, revision: None };
         s.take_lock()?;
         Ok(s)
@@ -295,11 +311,20 @@ pub fn open_read_with(path: &Path, link: &ddc_link::LinkFile, store: &dyn TokenS
     stopped(c)?;
     let mut session = Session::start(linked, base)?;
     stopped(c)?;
+    let mut mine = None;
     let model = match link.action {
         Action::New => None,
         Action::Open => {
             let id = link.revision_id.as_deref().unwrap_or_default();
-            Some(fetch_model(&mut session, id, c)?)
+            let rev = session.linked.client.revision(id)?;
+            mine = own_copy(&session.work, &rev);
+            match mine {
+                Some(_) => {
+                    session.revision = Some(rev);
+                    None
+                }
+                None => Some(fetch_model(&mut session, rev, c)?),
+            }
         }
         Action::Generate => {
             c.phase("erp.step.build", OPEN_CONNECT, 1.0);
@@ -312,7 +337,47 @@ pub fn open_read_with(path: &Path, link: &ddc_link::LinkFile, store: &dyn TokenS
         }
     };
     c.finish();
-    Ok(Opened { session, model, action: link.action })
+    Ok(Opened { session, model, mine, action: link.action })
+}
+
+/// The revision once more, in a file of its own beside the person's version.
+pub fn fetch_again(mut session: Session, c: &Arc<Progress>) -> Result<Opened, Fail> {
+    stopped(c)?;
+    let rev = session.revision.clone().ok_or_else(|| Fail::Io("no revision to fetch".into()))?;
+    let model = Some(fetch_model(&mut session, rev, c)?);
+    c.finish();
+    Ok(Opened { session, model, mine: None, action: Action::Open })
+}
+
+/// Files of revision `n` in the work folder: `R<n>.ddc`, `R<n> (2).ddc`, ...
+fn copies(work: &Path, n: u32) -> Vec<PathBuf> {
+    let stem = format!("R{n}");
+    let is = |p: &Path| {
+        let s = p.file_stem().and_then(|s| s.to_str()).unwrap_or_default();
+        let again = s.strip_prefix(&stem).and_then(|r| r.strip_prefix(" (")).and_then(|r| r.strip_suffix(')'));
+        p.extension().is_some_and(|e| e == ddc_model::PROJECT_EXT) && (s == stem || again.is_some_and(|k| k.parse::<u32>().is_ok()))
+    };
+    let Ok(rd) = std::fs::read_dir(work) else { return vec![] };
+    rd.filter_map(Result::ok).map(|e| e.path()).filter(|p| is(p)).collect()
+}
+
+fn model_hash(rev: &RevisionView) -> Option<&str> {
+    rev.manifest["files"].as_array()?.iter().find(|x| x["path"] == "model.ddc")?["sha256"].as_str()
+}
+
+/// The newest file of this revision that is no longer what the ERP sent. A file that cannot be
+/// read counts as changed: it is never written over.
+fn own_copy(work: &Path, rev: &RevisionView) -> Option<PathBuf> {
+    let sent = model_hash(rev);
+    let changed = |p: &PathBuf| sent.is_none() || publish::file_hash(p).as_deref() != sent;
+    let mut own: Vec<PathBuf> = copies(work, rev.number).into_iter().filter(changed).collect();
+    own.sort_by_key(|p| std::fs::metadata(p).and_then(|m| m.modified()).ok());
+    own.pop()
+}
+
+/// A name in the work folder nobody has yet.
+pub(super) fn free_file(work: &Path, stem: &str) -> PathBuf {
+    crate::open::free_name(work, stem, &|p| p.exists())
 }
 
 /// A project linked before (its `link.json`), with the token from the key store.
@@ -358,7 +423,7 @@ pub fn bind_work(work: &Path, uid: i64) -> Result<(), Fail> {
     let mut meta: Value = serde_json::from_slice(&std::fs::read(&p).map_err(|e| io(&p, e))?)
         .map_err(|e| Fail::Io(format!("{}: {e}", p.display())))?;
     meta["project_uid"] = json!(uid);
-    std::fs::write(&p, serde_json::to_vec_pretty(&meta).unwrap_or_default()).map_err(|e| io(&p, e))
+    put(&p, &serde_json::to_vec_pretty(&meta).unwrap_or_default())
 }
 
 /// The work folder holding `file`, when `file` came from an ERP project.
@@ -367,15 +432,20 @@ pub fn work_of(file: &Path) -> Option<PathBuf> {
     d.join("link.json").is_file().then(|| d.to_path_buf())
 }
 
-/// Downloads `model.ddc` of a revision into the work folder.
-fn fetch_model(s: &mut Session, revision_id: &str, c: &Arc<Progress>) -> Result<PathBuf, Fail> {
-    let rev = s.linked.client.revision(revision_id)?;
+/// Downloads `model.ddc` of a revision into a new file of the work folder; an untouched copy
+/// already there is used as it is.
+fn fetch_model(s: &mut Session, rev: RevisionView, c: &Arc<Progress>) -> Result<PathBuf, Fail> {
     if rev.imported() {
         return Err(Fail::Imported(rev.number));
     }
+    let whole = |p: &PathBuf| publish::file_hash(p).is_some_and(|h| Some(h.as_str()) == model_hash(&rev));
+    if let Some(p) = copies(&s.work, rev.number).into_iter().find(whole) {
+        s.revision = Some(rev);
+        return Ok(p);
+    }
     c.phase("erp.step.download", OPEN_CONNECT, 1.0);
     c.set_bytes(true);
-    let bytes = s.linked.client.download_with(revision_id, "model.ddc", &|d, t| {
+    let bytes = s.linked.client.download_with(&rev.revision_id, "model.ddc", &|d, t| {
         c.set_total(t);
         c.set(d);
         !c.is_cancelled()
@@ -385,12 +455,11 @@ fn fetch_model(s: &mut Session, revision_id: &str, c: &Arc<Progress>) -> Result<
         r => r?,
     };
     stopped(c)?;
-    let listed = rev.manifest["files"].as_array().and_then(|f| f.iter().find(|x| x["path"] == "model.ddc")).and_then(|x| x["sha256"].as_str());
-    if listed != Some(package::sha256(&bytes).as_str()) {
+    if model_hash(&rev) != Some(package::sha256(&bytes).as_str()) {
         return Err(Fail::Link(LinkError::Protocol("model.ddc does not match its manifest hash".into())));
     }
-    let out = s.work.join(format!("R{}.ddc", rev.number));
-    std::fs::write(&out, &bytes).map_err(|e| io(&out, e))?;
+    let out = free_file(&s.work, &format!("R{}", rev.number));
+    put(&out, &bytes)?;
     s.revision = Some(rev);
     Ok(out)
 }
@@ -400,11 +469,9 @@ fn generate(s: &mut Session) -> Result<PathBuf, Fail> {
     let brief = s.ctx.brief.clone().ok_or_else(|| Fail::Generate("the ERP project has no brief yet".into()))?;
     let v = brief["version"].as_i64().unwrap_or(0);
     let bp = s.work.join(format!("brief-v{v}.json"));
-    std::fs::write(&bp, serde_json::to_vec_pretty(&brief).unwrap_or_default()).map_err(|e| io(&bp, e))?;
-    let out = s.work.join(format!("generated-v{v}.ddc"));
-    if out.exists() {
-        std::fs::remove_file(&out).map_err(|e| io(&out, e))?;
-    }
+    put(&bp, &serde_json::to_vec_pretty(&brief).unwrap_or_default())?;
+    // an earlier one may hold the person's own changes
+    let out = free_file(&s.work, &format!("generated-v{v}"));
     gen::generate(&brief, &out).map_err(|e| Fail::Generate(e.to_string()))?;
     s.generated_from = Some(bp);
     Ok(out)
@@ -479,6 +546,7 @@ impl PublishJob {
     pub fn run_with(self, c: &Arc<Progress>, progress: &mut dyn FnMut(&str)) -> Result<RevisionView, Fail> {
         self.check()?;
         // what waited offline goes first, in order, and only onto the revision it was built on
+        super::queue::recover(&self.work, &self.project_id);
         if !super::queue::list(&self.work).is_empty() {
             c.phase("erp.step.upload", 0.0, BUILD_FROM);
             c.set_bytes(true);
@@ -502,6 +570,11 @@ impl PublishJob {
                 super::queue::set_aside(&self.work, &q);
                 return Err(Fail::QueueConflict(q.revision_id));
             }
+            super::queue::Drained::Refused(_, q, e) => {
+                super::queue::set_aside(&self.work, &q);
+                return Err(Fail::QueueRefused(e));
+            }
+            super::queue::Drained::Storing(_) => return Err(Fail::Storing),
             super::queue::Drained::Failed(_, e) => return Err(e.into()),
         }
         c.phase("erp.step.tip", 0.0, BUILD_FROM);
@@ -581,16 +654,18 @@ impl PublishJob {
                         // an ERP this editor cannot talk to: the package stays for a manual hand-over
                         if stop || !e.is_stop() {
                             let _ = std::fs::remove_file(&out);
+                        } else {
+                            super::queue::hold(&self.work, &rid);
                         }
                         return Err(if stop { Fail::Cancelled } else { e.into() });
                     }
                     After::Wait => false,
                     After::Ask => true,
                 };
-                let secs = web_time::SystemTime::now().duration_since(web_time::UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64);
-                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source, unsure };
+                let secs = super::queue::now();
+                let q = super::queue::Queued { revision_id: rid.clone(), parent: tip.as_ref().map(|t| t.revision_id.clone()), queued_at: secs, source, unsure, found: false };
                 return Err(match super::queue::enqueue(&self.work, &out, &q) {
-                    Err(e) => io(&out, e),
+                    Err(e) => Fail::Disk(format!("{}: {e}", out.display())),
                     Ok(_) if stop => Fail::Cancelled,
                     Ok(_) if unsure => e.into(),
                     Ok(_) => Fail::Queued(rid),
@@ -637,7 +712,7 @@ impl PublishJob {
         m["files"] = json!([entry]);
         let entries = vec![("manifest.json".to_string(), serde_json::to_vec(&m).unwrap_or_default()), (path, bytes)];
         let zip = package::zip_bytes(&entries, &|_| false).map_err(Fail::Io)?;
-        std::fs::write(&stub, zip).map_err(|e| io(&stub, e))?;
+        put(&stub, &zip)?;
         Ok(stub)
     }
 }
@@ -682,6 +757,34 @@ pub(super) fn upload_tick(c: &Progress, replied: &std::cell::Cell<bool>, d: u64,
 #[cfg(test)]
 mod step_tests {
     use super::*;
+
+    /// A folder in the place of the side file, and on Linux a full disk: the old file stays whole.
+    #[test]
+    fn a_failed_write_keeps_the_old_work_file() {
+        let d = std::env::temp_dir().join(format!("ddc_erp_put_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let p = d.join("link.json");
+        let old = r#"{"project_uid": 1}"#;
+        std::fs::write(&p, old).unwrap();
+        let part = ddc_io::fsutil::part_path(&p);
+        let refused = || {
+            let e = bind_work(&d, 2);
+            assert!(matches!(&e, Err(Fail::Disk(m)) if m.contains("link.json")), "{e:?}");
+            assert_eq!(std::fs::read_to_string(&p).unwrap(), old);
+        };
+        std::fs::create_dir(&part).unwrap();
+        refused();
+        std::fs::remove_dir(&part).unwrap();
+        #[cfg(target_os = "linux")]
+        {
+            std::os::unix::fs::symlink("/dev/full", &part).unwrap();
+            refused();
+        }
+        bind_work(&d, 2).unwrap();
+        assert_eq!(work_uid(&d), Some(2));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     #[test]
     fn only_a_package_the_erp_may_have_is_asked_about() {

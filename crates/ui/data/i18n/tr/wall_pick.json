@@ -1,6 +1,6 @@
 {
  "cmd.arch.wall_pick": "Çizgiden duvar",
- "cmd.arch.wall_pick.desc": "Mevcut katta seçilen bir çizim çizgisine duvar yerleştirir. F çizgideki eksen ile yüzü değiştirir, Tab bağlı zinciri alır. Her seçim bir geri alma adımıdır. Perde duvarlar için de çalışır.",
+ "cmd.arch.wall_pick.desc": "Mevcut katta seçilen bir çizim çizgisine duvar yerleştirir. F çizgideki eksen ile yüzü değiştirir, Tab bağlı zinciri alır. Her seçim bir geri alma adımıdır. Giydirme cepheler için de çalışır.",
  "hint.wall_pick.center": "Çizgiden duvar: bir çizim çizgisi seçin · çizgi üzerinde eksen · F yüz · Tab zincir · Esc çık",
  "hint.wall_pick.face": "Çizgiden duvar: bir çizim çizgisi seçin · çizgi üzerinde yüz, imleç tarafı · F eksen · Tab zincir · Esc çık",
  "hint.wall_pick.center_chain": "Çizgiden duvar: zincirini almak için bir çizgi seçin · çizgi üzerinde eksen · F yüz · Tab tek çizgi",

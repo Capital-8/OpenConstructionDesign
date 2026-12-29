@@ -17,5 +17,5 @@
  "ifc_patch.fallback.zipped": "Łatka nie użyta: spakowanego pliku źródłowego nie można załatać. Plik przepisano z modelu.",
  "ifc_patch.fallback.source_kept": "Plik źródłowy nie został nadpisany: nie można ufać, że ten zapis go zastąpi. Ten zapis jest kopią obok niego.",
  "ifc_patch.fallback.nested": "Łatka nie użyta: nowy element ma zagnieżdżone części (np. porty), których łatka nie potrafi zapisać. Plik przepisano z modelu.",
- "ifc_patch.fallback.shared_part": "Łatka nie użyta: część edytowanych schodów lub rampy jest też użyta przez inny element lub relację, czego łatka nie uwzględni. Plik przepisano z modelu."
+ "ifc_patch.fallback.shared_part": "Łatka nie użyta: część edytowanych schodów lub pochylni jest też użyta przez inny element lub relację, czego łatka nie uwzględni. Plik przepisano z modelu."
 }

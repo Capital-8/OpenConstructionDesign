@@ -9,7 +9,7 @@
  },
  "faults.none": "Keine Fehler oder Warnungen.",
  "faults.cat.wall": "Wand",
- "faults.cat.slab": "Decke",
+ "faults.cat.slab": "Geschossdecke",
  "faults.cat.opening": "Öffnung",
  "faults.cat.curtain_wall": "Vorhangfassade",
  "faults.cat.ramp": "Rampe",

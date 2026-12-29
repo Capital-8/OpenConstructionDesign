@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Дубалдагы орду",
+ "opening_reveal.from": "Өлчөө башы",
+ "opening_reveal.axis": "Дубал огу",
+ "opening_reveal.outer": "Сырткы бети",
+ "opening_reveal.inner": "Ички бети",
+ "opening_reveal.layer": "{n}-катмардын сырткы жагы: {name}",
+ "opening_reveal.offset": "Ичкери жылдыруу",
+ "opening_reveal.over": "Дубалдын алкакты жабышы",
+ "opening_reveal.left": "Сол жак, сырттан караганда",
+ "opening_reveal.right": "Оң жак, сырттан караганда",
+ "opening_reveal.why.wall": "Тик бурчтуу оюк: дубал ийри, жантык же кабатталган",
+ "opening_reveal.why.family": "Тик бурчтуу оюк: топтом алкактын тереңдигин бербейт же өз формасын кесет",
+ "opening_reveal.why.joint": "Тик бурчтуу оюк: дубалдын учу, бурчу же кошулушу өтө жакын",
+ "opening_reveal.why.edge": "Тик бурчтуу оюк: дубалдын чети же башка оюк өтө жакын",
+ "opening_reveal.why.size": "Тик бурчтуу оюк: жабуулар ачык жер калтырбайт"
+}

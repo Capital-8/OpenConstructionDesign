@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Grelha de placas",
+ "ceiling_grid.on": "Dispor placas",
+ "ceiling_grid.centred": "Centrada",
+ "ceiling_grid.corner": "A partir de um canto",
+ "ceiling_grid.click": "A partir do clique",
+ "ceiling_grid.full": "Placas inteiras",
+ "ceiling_grid.cut": "Placas cortadas",
+ "ceiling_grid.joints": "Comprimento das juntas",
+ "ceiling_grid.centre": "Centrar a grelha",
+ "ceiling_grid.x": "Início X",
+ "ceiling_grid.y": "Início Y"
+}

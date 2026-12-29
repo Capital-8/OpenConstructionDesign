@@ -194,3 +194,34 @@ fn a_floor_family_on_a_level_with_only_a_roof_stands_on_the_roof() {
     let c = by_agent(&mut ed, "create_elements", json!({"title": "t", "cat": "comp", "items": [{"type": "Std", "at": [4, 3]}]}));
     assert_eq!(ed.model.component(c).unwrap().host, CompHost::roof(roof));
 }
+
+#[test]
+fn the_agent_changes_the_host_of_a_placed_element() {
+    let mut ed = editor();
+    let one = |ed: &Editor, sql: &str| ed.model.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
+    let (wall, slab) = (one(&ed, "SELECT id FROM wall"), one(&ed, "SELECT id FROM slab"));
+    let item = json!({"type": "Outlet", "host": format!("wall:{wall}"), "at": [2, 0.2, 0.3]});
+    let c = by_agent(&mut ed, "create_elements", json!({"title": "t", "cat": "comp", "items": [item]}));
+    let set = |ed: &mut Editor, value: String| {
+        let mut r = PureRun::of_editor(ed, "comp_host_set");
+        let o = r.call("elem_set", &json!({"title": "t", "ref": format!("comp:{c}"), "name": "host", "value": value}));
+        if !o.is_error {
+            r.apply(ed, &ValueSrc::new(ddc_model::SrcKind::Ai, 1_700_000_000)).unwrap();
+        }
+        o
+    };
+    let before = ed.model.content_hash().unwrap();
+    let o = set(&mut ed, format!("floor {slab} at 3 2"));
+    assert!(!o.is_error, "{}", o.text);
+    let s = ed.model.component(c).unwrap();
+    assert_eq!((s.host, s.at), (CompHost::Floor(slab), (3.0, 2.0, 0.0)));
+    let row = crate::elem::api::own_value(&ed.model, "comp", c, "host").and_then(|r| r.value).unwrap();
+    assert_eq!(row, format!("floor {slab}"));
+    ed.undo();
+    assert_eq!(ed.model.content_hash().unwrap(), before, "one undo");
+    // words that name no host, and a host that is not there
+    for bad in ["shelf 3".to_string(), "floor 9999".into(), format!("floor {slab} at 3")] {
+        assert!(set(&mut ed, bad.clone()).is_error, "{bad}");
+    }
+    assert_eq!(ed.model.content_hash().unwrap(), before);
+}

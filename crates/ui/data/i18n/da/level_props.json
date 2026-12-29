@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Op til {name}. Etagerne ovenover flyttes lige så meget.",
  "level_props.level.storey_down": "Målt fra {name}, etagen nedenunder.",
  "level_props.level.storey_none": "Der er ingen anden etage at måle til.",
- "level_props.level.storey_bad": "Angiv en højde over 0, for eksempel {ex}."
+ "level_props.level.storey_bad": "Angiv en højde over 0, for eksempel {ex}.",
+ "level_props.level.from": "Referenceetage",
+ "level_props.level.zero": "Projektnul",
+ "level_props.level.from_zero": "{v} fra projektnul",
+ "level_props.level.storey_under": "Målt op til {name}, etagen ovenover.",
+ "level_props.level.plan_sheet": "Opret et planark",
+ "level_props.level.plan_sheet_tip": "Placerer planen for den nye etage på sit eget ark. Én fortrydelse fjerner begge.",
+ "level_props.sheets.pick": "Vælg mindst én etage"
 }

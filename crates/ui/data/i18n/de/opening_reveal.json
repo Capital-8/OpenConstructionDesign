@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Lage in der Wand",
+ "opening_reveal.from": "Gemessen ab",
+ "opening_reveal.axis": "Wandachse",
+ "opening_reveal.outer": "Außenseite",
+ "opening_reveal.inner": "Innenseite",
+ "opening_reveal.layer": "Außenseite der Schicht {n}: {name}",
+ "opening_reveal.offset": "Versatz nach innen",
+ "opening_reveal.over": "Wand vor dem Rahmen",
+ "opening_reveal.left": "Links, von außen gesehen",
+ "opening_reveal.right": "Rechts, von außen gesehen",
+ "opening_reveal.why.wall": "Rechteckige Öffnung: Die Wand ist gebogen, geneigt oder gestapelt",
+ "opening_reveal.why.family": "Rechteckige Öffnung: Die Familie nennt keine Rahmentiefe oder schneidet eine eigene Form",
+ "opening_reveal.why.joint": "Rechteckige Öffnung: Wandende, Ecke oder Anschluss ist zu nah",
+ "opening_reveal.why.edge": "Rechteckige Öffnung: Wandrand oder eine andere Öffnung ist zu nah",
+ "opening_reveal.why.size": "Rechteckige Öffnung: Die Überdeckungen lassen nichts offen"
+}

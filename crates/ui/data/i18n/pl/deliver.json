@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Rysunki i pliki",
- "cmd.file.deliver.desc": "Z opisu albo z modelu w obecnym stanie — komplet rysunków, PDF, DXF, IFC i nowy .rvt w jednym kroku",
+ "cmd.file.deliver.desc": "Z opisu lub z modelu takiego, jaki jest: komplet rysunków, PDF i IFC w jednym kroku",
  "deliver.title": "Rysunki i pliki",
  "deliver.brief": "Opisz budynek",
  "deliver.brief_hint": "Biurowiec 5-kondygnacyjny, 40 × 18 m, dwa trzony klatek schodowych",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Zastąp pliki i utwórz rysunki",
  "deliver.go_files": "Zapisz pliki",
  "deliver.why.nothing": "Włącz komplet rysunków lub co najmniej jeden plik",
- "deliver.why.no_sheets": "PDF i DXF drukują arkusze: włącz komplet rysunków",
+ "deliver.why.no_sheets": "PDF drukuje arkusze: włącz komplet rysunków",
  "deliver.running": "Zapisywanie plików do {dir}",
  "deliver.row.print": "Rysunki",
  "deliver.row.ifc": "Model IFC",

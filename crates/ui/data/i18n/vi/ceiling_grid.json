@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Lưới tấm",
+ "ceiling_grid.on": "Xếp tấm",
+ "ceiling_grid.centred": "Căn giữa",
+ "ceiling_grid.corner": "Từ góc",
+ "ceiling_grid.click": "Từ điểm nhấp",
+ "ceiling_grid.full": "Tấm nguyên",
+ "ceiling_grid.cut": "Tấm cắt",
+ "ceiling_grid.joints": "Chiều dài mạch",
+ "ceiling_grid.centre": "Căn giữa lưới",
+ "ceiling_grid.x": "Điểm đầu X",
+ "ceiling_grid.y": "Điểm đầu Y"
+}

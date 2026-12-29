@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Hely a falban",
+ "opening_reveal.from": "Mérés innen",
+ "opening_reveal.axis": "Faltengely",
+ "opening_reveal.outer": "Külső sík",
+ "opening_reveal.inner": "Belső sík",
+ "opening_reveal.layer": "{n}. réteg külső oldala: {name}",
+ "opening_reveal.offset": "Eltolás befelé",
+ "opening_reveal.over": "Fal a tok előtt",
+ "opening_reveal.left": "Bal, kívülről nézve",
+ "opening_reveal.right": "Jobb, kívülről nézve",
+ "opening_reveal.why.wall": "Szögletes nyílás: a fal íves, dőlt vagy egymásra épített",
+ "opening_reveal.why.family": "Szögletes nyílás: a család nem ad tokmélységet, vagy saját alakot vág",
+ "opening_reveal.why.joint": "Szögletes nyílás: falvég, sarok vagy csatlakozás túl közel van",
+ "opening_reveal.why.edge": "Szögletes nyílás: a fal széle vagy másik nyílás túl közel van",
+ "opening_reveal.why.size": "Szögletes nyílás: az átfedések nem hagynak szabad helyet"
+}

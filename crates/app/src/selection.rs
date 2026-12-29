@@ -329,6 +329,17 @@ pub const CATEGORIES: [&str; 25] = [
     "ref_plane",
 ];
 
+/// Catalog key of a category's name: the filter's own word where it has one (doors and windows have
+/// no other), else the selection's.
+pub fn category_label_key(category: &str) -> String {
+    match category {
+        "wall" | "door" | "window" | "curtain" | "floor" | "room" | "mass" | "mep" | "comp" | "anno" | "structure" => {
+            format!("flt.cat.{category}")
+        }
+        _ => format!("selcat.{category}"),
+    }
+}
+
 /// Selection categories with counts (non-empty only, in `CATEGORIES` order).
 pub fn counts(ed: &Editor, sel: &[Sel]) -> Vec<(&'static str, usize)> {
     CATEGORIES
@@ -542,5 +553,19 @@ mod tests {
         assert_eq!(sim.len(), 2);
         assert_eq!(similar(&ed, s[0], true, |_| true).len(), 2);
         assert_eq!(similar(&ed, s[0], false, |x| x != s[1]).len(), 1);
+    }
+}
+
+#[cfg(test)]
+mod category_name_tests {
+    #[test]
+    fn every_category_has_a_name_in_every_language() {
+        for &lang in ddc_ui::Lang::ALL {
+            let cat = ddc_ui::Catalog::new(lang);
+            for c in super::CATEGORIES {
+                let key = super::category_label_key(c);
+                assert_ne!(cat.t(&key), key, "{lang:?} {c}");
+            }
+        }
     }
 }

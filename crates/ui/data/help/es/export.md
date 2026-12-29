@@ -9,9 +9,9 @@ El modelo se exporta a formatos abiertos: IFC para el intercambio entre herramie
 ## steps
 1. IFC: `IF` ([[cmd:data.export_ifc]]): elige la versión y el alcance (todo el proyecto o la selección).
 2. glTF: `XG` ([[cmd:data.export_gltf]]): todo el modelo, todos los niveles, con identificadores y propiedades de los elementos en los extras de los nodos. Lo que está oculto o cortado en la vista 3D también se exporta.
-   STL: `XS` ([[cmd:data.export_stl]]) y OBJ: `XO` ([[cmd:data.export_obj]]): todo el modelo o la selección, en metros o milímetros. OBJ escribe un archivo `.mtl` a su lado, un grupo por elemento con el nombre de su identificador.
+   STL: `XL` ([[cmd:data.export_stl]]) y OBJ: `XO` ([[cmd:data.export_obj]]): todo el modelo o la selección, en metros o milímetros. OBJ escribe un archivo `.mtl` a su lado, un grupo por elemento con el nombre de su identificador.
 3. Hojas a PDF/SVG: `XP` ([[cmd:data.export_pdf]]): [[topic:printing]].
-4. Hoja de cálculo: menú "Archivo > Exportar a XLSX..." y el menú de la tabla de planificación "Exportar .xlsx": [[topic:xlsx_sync]].
+4. Hoja de cálculo: menú "Archivo > Exportar a hoja de cálculo XLSX…" y el menú de la tabla de planificación "Exportar .xlsx": [[topic:xlsx_sync]].
 5. Elige un nombre de archivo en el cuadro de diálogo de guardado; la línea de estado informa del resultado.
 6. Para verificar, abre el resultado en un visor de terceros o impórtalo de nuevo ([[topic:import_ifc]]).
 

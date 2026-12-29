@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "جایگاه در دیوار",
+ "opening_reveal.from": "اندازه‌گیری از",
+ "opening_reveal.axis": "محور دیوار",
+ "opening_reveal.outer": "وجه بیرونی",
+ "opening_reveal.inner": "وجه درونی",
+ "opening_reveal.layer": "سمت بیرونی لایه {n}: {name}",
+ "opening_reveal.offset": "جابه‌جایی به داخل",
+ "opening_reveal.over": "دیوار روی قاب",
+ "opening_reveal.left": "چپ، از بیرون",
+ "opening_reveal.right": "راست، از بیرون",
+ "opening_reveal.why.wall": "بازشوی مستطیلی: دیوار خمیده، مایل یا چندتکه است",
+ "opening_reveal.why.family": "بازشوی مستطیلی: خانواده عمق قاب را نمی‌دهد یا شکل خودش را می‌برد",
+ "opening_reveal.why.joint": "بازشوی مستطیلی: انتها، گوشه یا اتصال دیوار بیش از حد نزدیک است",
+ "opening_reveal.why.edge": "بازشوی مستطیلی: لبه دیوار یا بازشوی دیگر بیش از حد نزدیک است",
+ "opening_reveal.why.size": "بازشوی مستطیلی: هم‌پوشانی‌ها چیزی باز نمی‌گذارند"
+}

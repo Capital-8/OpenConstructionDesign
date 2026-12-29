@@ -50,6 +50,8 @@ pub struct Outcome {
     pub removed: usize,
     /// Locked parameter values the file would change, kept: (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
+    /// IFC classes of component categories the file chose and this project did not take.
+    pub classes_left: ddc_model::ClassTable,
 }
 
 impl Outcome {
@@ -63,6 +65,7 @@ impl Outcome {
         rep.conflicts = self.conflicts;
         rep.removed = self.removed;
         rep.locked = self.locked;
+        rep.classes_left = self.classes_left;
         rep.warnings.extend(self.warnings);
     }
 }
@@ -1086,6 +1089,8 @@ fn layered_type(
     }
     if table == "wall_type" {
         ddc_model::put_layer_roles(db, snaps, id, &t.roles)?;
+    } else {
+        ddc_model::type_facts::put_slab_layer_roles(db, snaps, id, &t.layers, &t.roles)?;
     }
     Ok(id)
 }
@@ -1618,6 +1623,10 @@ pub(in crate::ifc) fn commit_with_ctl(
                 db.last_insert_rowid()
             }
         };
+        // a file without the rule says nothing of it: the one set here stays
+        if let Some(t) = &o.reveal {
+            exec(db, "UPDATE opening SET reveal=?2 WHERE id=?1", params![id, t])?;
+        }
         opening_ids.insert(i, id);
         lk.opening_done(i, id, &o.kind, wl[o.wall])?;
         lk.drop_type_of_other_kind(i, id)?;
@@ -1804,8 +1813,11 @@ pub(in crate::ifc) fn commit_with_ctl(
         };
         lk.done("room_sep", k, id)?;
     }
+    lk.sync.classes_left = ddc_model::adopt_classes(db, &mut *lk.snaps, &pl.comp_classes)?;
     // model id of each planned roof; before the components that stand on them
     let mut ru: Vec<Option<i64>> = vec![None; pl.roofs.len()];
+    // hosts for components; a kept roof is here only, so the passes over `ru` leave it as it is
+    let mut stands: Vec<Option<i64>> = vec![None; pl.roofs.len()];
     let extras: HashMap<usize, &super::RoofExtras> = pl.roof_extras.iter().map(|e| (e.0, &e.1)).collect();
     let by_source: HashMap<&str, usize> = pl.roof_extras.iter().map(|e| (e.1.source.as_str(), e.0)).collect();
     for (k, r) in pl.roofs.iter().enumerate() {
@@ -1820,6 +1832,9 @@ pub(in crate::ifc) fn commit_with_ctl(
         // converted or merged here from its mesh: stays as edited
         if let Some((t, id)) = lk.kept("roof", k)? {
             lk.done_kept("roof", k, (&t, id))?;
+            if t == "roof" {
+                stands[k] = Some(id);
+            }
             continue;
         }
         if lk.change_kind("roof", k)? {
@@ -1840,7 +1855,7 @@ pub(in crate::ifc) fn commit_with_ctl(
                         super::host_voids::commit_roof_holes(db, &mut *lk.snaps, id, holes)?;
                     }
                 }
-                ru[k] = Some(id);
+                (ru[k], stands[k]) = (Some(id), Some(id));
                 lk.done("roof", k, id)?
             }
             Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRoofSkipped", &[("why", &e.to_string())])),
@@ -1855,7 +1870,7 @@ pub(in crate::ifc) fn commit_with_ctl(
         let (wall, slab, roof) = match c.host {
             PCompHost::Wall(w) => (Some(wl[w]), None, None),
             PCompHost::Slab(s) => (None, Some(sl[s]), None),
-            PCompHost::Roof(r) => (None, None, ru[r]),
+            PCompHost::Roof(r) => (None, None, stands[r]),
             PCompHost::None => (None, None, None),
         };
         // a host that did not come along leaves the element where it stood, as it lay

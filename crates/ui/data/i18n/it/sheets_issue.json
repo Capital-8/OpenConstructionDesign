@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revisione aggiunta, tavole: {n}",
  "sheets.project.open": "Informazioni di progetto…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Scegli PDF o DXF",
+ "sheets.print.no_format": "Scegli PDF o SVG",
  "sheets.print.preview": "Anteprima",
  "sheets.print.page": "Tavola {n} di {of}",
  "sheets.project.missing": "La finestra delle informazioni di progetto non è disponibile",

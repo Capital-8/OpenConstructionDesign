@@ -3,7 +3,7 @@
  "workspace.view.3d": "3D",
  "workspace.view.split": "平面 + 3D",
  "workspace.view.plan.tip": "平面视图",
- "workspace.view.plan.desc": "在当前楼层中绘制和编辑。",
+ "workspace.view.plan.desc": "在当前标高中绘制和编辑。",
  "workspace.view.3d.tip": "3D 视图",
  "workspace.view.3d.desc": "环绕整个模型。平面保持其缩放比例。",
  "workspace.view.split.tip": "平面与 3D 并排",

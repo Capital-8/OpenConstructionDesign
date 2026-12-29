@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "문제 신고…",
  "cmd.app.report.desc": "무엇이 잘못되었는지 설명하고 이 컴퓨터에 번들을 저장합니다. 텍스트, 빌드와 시스템 정보, 창 사진과 마지막 충돌 기록이 포함됩니다. 아무것도 전송되지 않습니다.",
+ "cmd.app.show_log": "로그 표시",
+ "cmd.app.show_log.desc": "마지막 예기치 않은 종료의 기록 또는 시작 로그를 폴더에서 표시합니다. 이 컴퓨터에만 남습니다.",
  "report.title": "문제 신고",
  "report.what": "무슨 일이 있었는지",
  "report.expected": "예상한 결과",
@@ -19,5 +21,6 @@
  "report.failed": "번들을 저장할 수 없습니다: {err}",
  "report.model.fail": "모델 사본을 만들 수 없어 아무것도 저장되지 않았습니다: {err}",
  "report.crash.notice": "이전 세션이 충돌로 종료되었습니다.",
+ "report.ended.notice": "이전 세션이 예기치 않게 종료되었습니다.",
  "report.crash.action": "문제 신고"
 }

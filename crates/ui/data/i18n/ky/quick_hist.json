@@ -150,5 +150,20 @@
  "hist.slab_edit": "Пол өзгөртүлдү",
  "hist.roof_edit": "Чатыр өзгөртүлдү",
  "hist.reach": "Жардамчы режими өзгөртүлдү",
- "quick.hud.all": "Тандоо үчүн бардык буйруктар"
+ "quick.hud.all": "Тандоо үчүн бардык буйруктар",
+ "hist.op_changed": "Өзгөртүлдү: {what}",
+ "hist.op_deleted": "Өчүрүлдү: {what}",
+ "hist.n_attach": "Тиркеме",
+ "hist.n_calc": "Эсептөө жөндөөлөрү",
+ "hist.n_rule": "Текшерүү эрежеси",
+ "hist.n_clash": "Кагылышуу абалы",
+ "hist.n_constraint": "Чектөө",
+ "hist.n_doc": "Документ тексттери",
+ "hist.n_gap_rule": "Жылчык эрежеси",
+ "hist.n_mesh": "Тор",
+ "hist.n_cloud": "Чекиттер булуту",
+ "hist.n_unused": "Колдонулбаган элементтер",
+ "hist.n_recipe": "Үй-бүлө рецепти",
+ "hist.n_steel": "Болот туташуу",
+ "hist.n_tag": "Белги"
 }

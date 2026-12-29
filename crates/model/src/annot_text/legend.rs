@@ -317,7 +317,7 @@ impl Model {
         prims.extend(super::view_prims(self, view)?);
         let n = rows.len() as f64;
         let bbox = [0.0, -(n + 1.0) * ROW_MM * k, 90.0 * k, 0.0];
-        Ok(PlanView { prims, bbox })
+        Ok(PlanView { prims, bbox, dims: None })
     }
 
     pub fn place_legend(&mut self, sheet: i64, legend: i64, pos: (f64, f64)) -> Result<i64, Error> {

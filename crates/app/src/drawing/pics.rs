@@ -63,6 +63,13 @@ pub(crate) fn with<R>(f: impl FnOnce(&mut Cache) -> R) -> R {
     SHARED.with(|c| f(&mut c.borrow_mut()))
 }
 
+/// Another project: the pictures go with their textures, also when no drawing is painted again.
+pub(crate) fn forget() {
+    // dropped outside the borrow: a job's own drop may come back here
+    let old = SHARED.with(|c| std::mem::take(&mut *c.borrow_mut()));
+    drop(old);
+}
+
 /// Pixels for a printed page. Never on the UI thread.
 pub(crate) fn for_print(file: &[u8], side: usize, pale: bool) -> Option<ddc_io::pdf::PdfImage> {
     let (w, h, mut rgba) = decode(file, side, PRINT_SIDE, PRINT_BYTES)?;

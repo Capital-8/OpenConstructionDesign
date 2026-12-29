@@ -477,6 +477,7 @@ mod tests {
         ds.record_import();
         ds.sync_undo(&mut ed);
         assert_eq!((ed.undo_len(), ds.list.len()), (1, 2));
+        assert!(ds.list[1].halftone && !ds.list[0].halftone, "only the new drawing starts pale");
         assert_eq!(ed.history().0, vec!["hist.underlay".to_string()]);
         undo(&mut ed, &mut ds);
         assert_eq!(ds.list.len(), 1, "the imported drawing is gone");

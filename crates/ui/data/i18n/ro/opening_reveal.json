@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Poziția în perete",
+ "opening_reveal.from": "Măsurat de la",
+ "opening_reveal.axis": "Axa peretelui",
+ "opening_reveal.outer": "Fața exterioară",
+ "opening_reveal.inner": "Fața interioară",
+ "opening_reveal.layer": "Partea exterioară a stratului {n}: {name}",
+ "opening_reveal.offset": "Decalaj spre interior",
+ "opening_reveal.over": "Peretele peste toc",
+ "opening_reveal.left": "Stânga, văzut din exterior",
+ "opening_reveal.right": "Dreapta, văzut din exterior",
+ "opening_reveal.why.wall": "Gol dreptunghiular: peretele este curb, înclinat sau suprapus",
+ "opening_reveal.why.family": "Gol dreptunghiular: familia nu dă adâncimea tocului sau taie o formă proprie",
+ "opening_reveal.why.joint": "Gol dreptunghiular: un capăt, un colț sau o îmbinare a peretelui este prea aproape",
+ "opening_reveal.why.edge": "Gol dreptunghiular: marginea peretelui sau alt gol este prea aproape",
+ "opening_reveal.why.size": "Gol dreptunghiular: suprapunerile nu lasă nimic deschis"
+}

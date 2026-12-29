@@ -114,13 +114,13 @@
  "topo.import.decimal_comma": "Dezimalkomma",
  "topo.import.preview": "Erste Zeilen",
  "topo.import.bad": "nicht gelesen",
- "topo.import.layers": "Ebenen mit Gelände",
+ "topo.import.layers": "Layer mit Gelände",
  "topo.import.layer": "{name} — {n} Objekte, {z} mit Höhe",
  "topo.import.keep_flat": "Auch Objekte auf Höhe 0 (Rahmen und Anmerkungen liegen meist dort)",
  "topo.import.inserts": "Einfügepunkte von Blöcken als Vermessungspunkte",
  "topo.import.breaklines": "Höhenlinien und Polylinien als Bruchkanten",
  "topo.import.ok": "Importieren",
  "topo.import.cancel": "Abbrechen",
- "topo.import.no_layers": "keine Ebene gewählt",
+ "topo.import.no_layers": "kein Layer gewählt",
  "topo.info.warnings": "Nicht erstellt:"
 }

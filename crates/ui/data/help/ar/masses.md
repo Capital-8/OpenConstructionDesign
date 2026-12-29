@@ -4,7 +4,7 @@
 @commands mass.extrude mass.revolve mass.sweep mass.blend mass.swept_blend mass.void mass.push_pull mass.fillet mass.chamfer mass.shell mass.offset mass.split_face mass.push_region mass.draft mass.paint
 @see mass_booleans mass_by_face views_3d
 
-تبويب "أشكال" مخصص للتصميم الحجمي المفاهيمي. الشكل مجسم ذو أوجه ثابتة؛ وتبني لاحقًا على أوجهه الجدران والأرضيات والأسقف والجدران الستائرية.
+تبويب "الكتلة" مخصص للتصميم الحجمي المفاهيمي. الشكل مجسم ذو أوجه ثابتة؛ وتبني لاحقًا على أوجهه الجدران والأرضيات والأسقف والجدران الستائرية.
 
 ## steps
 1. نفّذ [[cmd:mass.extrude]] وانقر نقاط المحيط في المخطط؛ يغلق `Enter` المحيط، ثم اكتب الارتفاع. طرق أخرى: [[cmd:mass.revolve]] (المركز، نصف القطر، الارتفاع)، [[cmd:mass.sweep]] (المسار، حجم المقطع)، [[cmd:mass.blend]]، [[cmd:mass.swept_blend]].

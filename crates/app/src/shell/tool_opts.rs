@@ -124,11 +124,14 @@ pub(super) enum Item {
     WallMore,
     /// Door/window type of the loaded families for the next placed opening.
     OpeningType,
+    /// Style of the dimensions placed next.
+    DimStyle,
     Units,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum GroupId {
+    Dims,
     Arc,
     Curtain,
     Opening,
@@ -143,6 +146,11 @@ pub(super) struct Group {
     pub items: Vec<Item>,
 }
 
+/// The options of the dimension tools.
+pub(super) fn dim_group() -> Group {
+    Group { id: GroupId::Dims, items: vec![Item::DimStyle] }
+}
+
 /// What the active tool is, for the options row.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ToolKind {
@@ -153,6 +161,11 @@ pub(super) enum ToolKind {
     /// `sill`: the opening has a sill height (windows and voids, not doors).
     /// `typed`: a door or window, whose fill has a family type (a void has none).
     Opening { sill: bool, typed: bool },
+}
+
+/// Another tool owns the option bar (terrain): the wall type and height must not show in it.
+pub(super) fn other_tool_owns_bar(ed: &crate::editor::Editor) -> bool {
+    crate::topo::command(ed).is_some()
 }
 
 pub(super) fn tool_kind(
@@ -216,7 +229,8 @@ pub(super) fn opt_groups(
         push(GroupId::Opening, items);
     }
     push(GroupId::Level, vec![Item::Level]);
-    if matches!(kind, ToolKind::Wall | ToolKind::Curtain) {
+    // a curtain wall has its own fields: the wall type and height are not its options (Review S3)
+    if kind == ToolKind::Wall {
         push(
             GroupId::Wall,
             vec![Item::WallType, Item::WallLine, Item::WallMore, Item::Num(Field::WallH)],
@@ -422,6 +436,7 @@ pub(super) fn show(
                 // the option bar pins it after its scroll area
                 Item::WallMore => {}
                 Item::OpeningType => opening_type(ui, th, ru, ed),
+                Item::DimStyle => crate::dim_style_ui::now_row(ui, th, ed),
                 Item::Units => units(ui, th, ru, ed),
             }
         }
@@ -614,6 +629,18 @@ mod tests {
         }
     }
 
+    /// Review S3: no wall type or height in the curtain wall or terrain option bar.
+    #[test]
+    fn wall_type_and_height_do_not_leak_into_curtain_or_terrain() {
+        let g = opt_groups(Mode::Polyline, true, None, true);
+        assert!(!ids(&g).contains(&GroupId::Wall));
+        assert!(!all_items(&g).contains(&Item::WallType));
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        assert!(!other_tool_owns_bar(&ed));
+        crate::topo::arm(&mut ed, crate::topo::Tool::Points, ddc_ui::Lang::En);
+        assert!(other_tool_owns_bar(&ed));
+    }
+
     #[test]
     fn curtain_adds_four_spacing_and_mullion_fields() {
         let g = opt_groups(Mode::Polyline, true, None, true);
@@ -623,7 +650,6 @@ mod tests {
                 GroupId::Arc,
                 GroupId::Curtain,
                 GroupId::Level,
-                GroupId::Wall,
                 GroupId::Units
             ]
         );

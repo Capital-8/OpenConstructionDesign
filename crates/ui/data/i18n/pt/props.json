@@ -14,5 +14,5 @@
  "props.multi.clear": "Limpar seleção",
  "props.multi.undo": "Desfazer",
  "props.multi.narrowed": "Seleção: {n} · {name}",
- "props.multi.chip_tip": "{name}: {n}  ·  Clicar mostra as propriedades delas; Ctrl+clique mantém somente estas"
+ "props.multi.chip_tip": "{name}: {n}  ·  Clicar mostra as propriedades delas; Ctrl+clique mantém apenas estas"
 }

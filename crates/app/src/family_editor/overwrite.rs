@@ -47,6 +47,13 @@ pub struct OwAsk {
     pub instances: usize,
 }
 
+impl OwAsk {
+    /// A load that replaces no project value: nothing was asked.
+    pub(super) fn plain(then: Then, first: u64) -> OwAsk {
+        OwAsk { then, first, names: vec![], values: 0, instances: 0 }
+    }
+}
+
 /// Question for the ticked documents among `docs`; `None` when no project value changes.
 pub(super) fn ask<'a>(
     docs: impl IntoIterator<Item = &'a Session>,

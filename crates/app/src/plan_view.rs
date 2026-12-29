@@ -52,6 +52,8 @@ pub struct PlanView {
     pub dims: crate::modify_tools::dims::DimSel,
     /// Selected tags and the drag of their heads or elbow; the menu of the selected annotation.
     pub tag_sel: crate::modify_tools::tag_hand::TagSel,
+    /// Room labels and dots of the last frame, model units: what a click on them takes.
+    room_boxes: Vec<(i64, V2, V2)>,
     ann_menu: Option<(Pos2, V2)>,
     /// Underlay drawings (.dxf) per level, tracing and recognition.
     pub drawings: crate::drawing::Drawings,
@@ -220,6 +222,7 @@ impl Default for PlanView {
             body: Default::default(),
             dims: Default::default(),
             tag_sel: Default::default(),
+            room_boxes: vec![],
             ann_menu: None,
             drawings: crate::drawing::Drawings::new(),
             edges: (None, Default::default()),
@@ -328,6 +331,7 @@ impl PlanView {
     /// The model was replaced: the selected tags and dimension were the old one's.
     pub(crate) fn drop_annotations(&mut self) {
         self.tag_sel = Default::default();
+        crate::modify_tools::tag_types_ui::close();
         self.dims = Default::default();
         self.ann_menu = None;
     }
@@ -419,7 +423,7 @@ impl PlanView {
             return false;
         };
         let mut free = visible_part(rect);
-        if ed.area_plan.is_some() {
+        if ed.area_plan.is_some() || ed.area_scheme.is_some() {
             free = crate::area_plan_ui::beside_legend(free, ddc_ui::i18n::rtl());
         }
         if free.width() < 40.0 || free.height() < 40.0 {
@@ -535,6 +539,7 @@ impl PlanView {
 
     pub fn show(&mut self, ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens) {
         self.units = ed.tool.units;
+        ed.room_labels = (ed.level, std::mem::take(&mut self.room_boxes));
         // typed canvas text is read in the language this view is shown in
         ed.tool.mark = crate::units::flag_mark(crate::ui_is_ru());
         let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { Sense::click_and_drag() };
@@ -546,7 +551,8 @@ impl PlanView {
         let bar_px = (bar_len * self.scale) as f32;
         let bar_text = bar_label(bar_len, self.units);
         let lvl = ed.level_name();
-        let view_name = crate::tr("view_gfx.view.plan", &[("name", lvl.as_str())]);
+        let view_name = crate::dependent_ui::active(ed)
+            .map_or_else(|| crate::tr("view_gfx.view.plan", &[("name", lvl.as_str())]), |d| d.name);
         let denom = ed.model.anno_scale(ddc_model::AnnoView::Plan(ed.level)).unwrap_or(100.0);
         let scale_txt = plan_hud::view_scale_text(denom, self.scale);
         let fit_txt = crate::tr("plan.hud.fit", &[]);
@@ -912,9 +918,13 @@ impl PlanView {
         if let Some(r) = crop {
             self.crop.paint(&full, r, t);
         }
-        let painter = match crop {
-            Some(r) => full.with_clip_rect(r.intersect(rect)),
-            None => full,
+        // dimensions, tags, axes and notes may reach past it by the annotation crop
+        let (painter, notes) = match crop {
+            Some(r) => {
+                let past = self.crop.annotation_rect(ed, ddc_model::ViewKey::Plan(ed.level), r, self.scale);
+                (full.with_clip_rect(r.intersect(rect)), full.with_clip_rect(past.intersect(rect)))
+            }
+            None => (full.clone(), full),
         };
         let ov = t.ov();
         // grid: fine and coarse (×10), X/Y axes through the origin
@@ -1208,7 +1218,7 @@ impl PlanView {
                         .request_repaint_after(std::time::Duration::from_secs_f64(left));
                 } else if let (true, Some(s)) = (self.htip.visible(now, busy), hot) {
                     let cat = crate::selection::category(ed, s);
-                    let key = format!("flt.cat.{cat}");
+                    let key = crate::selection::category_label_key(cat);
                     let name = crate::tr(&key, &[]);
                     let name = if name == key { cat.to_string() } else { name };
                     let text = crate::plan_hovertip::tip_text(
@@ -1319,6 +1329,7 @@ impl PlanView {
             painter.add(egui::Shape::line(pts, under));
         }
         bake_end(ui, &painter, &mut self.body_mesh, body_key, body_from);
+        crate::ceiling_grid_ui::paint_plan(&painter, ed, &to_s, Stroke::new(t.lw[2], ov.selection));
         // an area plan: every room in the colour of its DIN 277 category, under the walls
         if let Some(a) = &ed.area_plan {
             for r in &ed.rooms {
@@ -1330,6 +1341,7 @@ impl PlanView {
                 }
             }
         }
+        crate::area_scheme_ui::paint(&painter, ed, &to_s, Stroke::new(t.lw[2], ov.selection));
         // walls; under the cursor (select mode) a hover outline, selected ones in the selection color, as in 3D
         let hovered = hot.and_then(|s| match s {
             Sel::Wall(id) => Some(id),
@@ -1442,7 +1454,16 @@ impl PlanView {
                 None if gfx.coarse() => overlay::Hatch::None,
                 None => overlay::Hatch::None,
             };
-            for o in outlines {
+            // high detail level: every layer in its own material
+            let layers = gfx.wall_layers.get(&w.wall_type).filter(|_| gfx.fine());
+            for (k, o) in outlines.iter().enumerate() {
+                let name = layers.and_then(|l| Some(l[outline_layer(w, l, k, outlines.len(), o)?].0.as_str()));
+                let (fill, pattern) = name.map_or((fill, pattern), |n| {
+                    let class = crate::section_view::mat_class(n);
+                    let base = gfx.mat_color(n).unwrap_or(if class == other { t.poche } else { t.mat[class] });
+                    let own = ov.state_fill(sel, gfx.fill(Sel::Wall(w.id), base));
+                    (own, crate::view_gfx_ui::hatch_of_key(gfx.mat_hatch(n)))
+                });
                 let pts: Vec<Pos2> = o.iter().map(|&p| to_s(p)).collect();
                 if sel {
                     for i in 0..o.len() {
@@ -1457,6 +1478,11 @@ impl PlanView {
                     Stroke::new(0.75, fill),
                 ));
                 overlay::hatch(&painter, &pts, pattern, hatch_st, rect, &mut hatch_left);
+                // a hatch of the project's own library is not among the overlay's patterns
+                let own = name.map(|n| gfx.mat_hatch(n)).filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX));
+                if let Some(k) = own.filter(|_| hatch_left > 0) {
+                    crate::view_gfx_ui::paint_hatch(&painter, &[pts], k, 0.0, hatch_st);
+                }
             }
         }
         let wall_lines = |i: usize, hot: bool| {
@@ -1737,8 +1763,15 @@ impl PlanView {
         crate::loads_ui::paint_plan(&painter, ed, &self.b.vis, &to_s);
         crate::wp_views::paint_plan(&painter, ed, rect, &to_s, &to_w, t);
         // order: layer elements, then labels, handles and the draft, so a label is never crossed by anything
-        crate::tools::paint_layer(&painter, ed, t, &to_s);
-        room_labels(&painter, ed, t, &to_s, s, &arrows);
+        crate::annot_text::draw_regions(&notes, rect, ed, t, &to_s, ddc_model::AnnoView::Plan(ed.level));
+        crate::tools::paint_layer(&notes, ed, t, &to_s);
+        self.room_boxes = room_labels(&notes, ed, t, &to_s, s, &arrows)
+            .into_iter()
+            .map(|(id, r)| {
+                let (a, b) = (to_w(r.left_top()), to_w(r.right_bottom()));
+                (id, v2(a.x.min(b.x), a.y.min(b.y)), v2(a.x.max(b.x), a.y.max(b.y)))
+            })
+            .collect();
         // while dimensioning, the selection's handles and temporary values only cover the references
         if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
@@ -1892,7 +1925,7 @@ impl PlanView {
         crate::ai::preview::paint_plan(&painter, rect, ed, t, &to_s);
         crate::solid_tools::paint(ui, &painter, rect, ed, t, &to_s);
         let anno_view = ddc_model::AnnoView::Plan(ed.level);
-        crate::annot_text::draw(ui, &painter, rect, ed, t, &to_s, anno_view);
+        crate::annot_text::draw(ui, &notes, rect, ed, t, &to_s, anno_view);
         warn_markers(&painter, ed, &self.warn_walls, to_s, ov);
         for (lo, hi, role) in &self.clash_marks {
             let col = [ov.warning, ov.selection, ov.error][(*role).min(2) as usize];
@@ -1944,9 +1977,10 @@ impl PlanView {
             }
         }
         crate::area_plan_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
+        crate::area_scheme_ui::legend(ui, ed, crate::ai::ui::card::free_part(rect), t);
         self.b.draw(ui, &painter, ed, &to_s, rect, t);
-        crate::modify_tools::dims::draw_selected(&painter, ed, &self.dims, &to_s, t);
-        crate::modify_tools::tag_hand::draw_selected(&painter, ed, &self.tag_sel, &to_s, t);
+        crate::modify_tools::dims::draw_selected(&notes, ed, &self.dims, &to_s, t);
+        crate::modify_tools::tag_hand::draw_selected(&notes, ed, &self.tag_sel, &to_s, t);
         let r = 8.0 / self.scale;
         crate::modify_tools::tag_hand::menu(ui, ed, &mut self.tag_sel, &mut self.dims, &mut self.ann_menu, r);
         crate::tools::options(ui, rect, ed, t);
@@ -2061,7 +2095,7 @@ impl PlanView {
     /// annotation menu's, not the general quick menu's.
     pub fn annotation_under(&self, ed: &Editor, w: V2) -> bool {
         let r = 8.0 / self.scale.max(1e-6);
-        self.tag_sel.hit(ed, w, r).is_some() || crate::modify_tools::dims::hit_in(ed, ed.level, w, r).is_some()
+        self.tag_sel.hit(ed, w, r).is_some() || crate::modify_tools::dims::hit(ed, w, r).is_some()
     }
 
     /// A right click on a tag or a dimension selects it and asks for its menu.
@@ -2075,7 +2109,9 @@ impl PlanView {
             ed.selection.clear();
             self.ann_menu = Some((p, w));
         } else if let Some((id, _)) = crate::modify_tools::dims::hit(ed, w, r) {
-            self.dims.id = Some(id);
+            if !self.dims.ids().contains(&id) {
+                self.dims.pick(id);
+            }
             self.tag_sel.ids.clear();
             ed.selection.clear();
             self.ann_menu = Some((p, w));
@@ -2120,6 +2156,9 @@ impl PlanView {
             if let Some(p) = resp.interact_pointer_pos() {
                 let w = to_w(p);
                 let elem = dims::element_at(ed, w, r, |s| self.b.vis.visible(ed, s));
+                if !elem && resp.ctx.input(|i| i.modifiers.shift) {
+                    return self.dims.toggle(ed, w, r);
+                }
                 return self.dims.click(ed, w, r, elem);
             }
         }
@@ -2178,7 +2217,13 @@ impl PlanView {
                         egui::Key::Backspace => ed.handle(Event::Key(Key::Backspace)),
                         // Delete and nudges act on the selection, never under a running session
                         _ if crate::interact::sessions::owns_selection(ed) => {}
-                        egui::Key::Delete => crate::view_gfx_ui::delete_key(ed),
+                        egui::Key::Delete => {
+                            if crate::shell::slow_step::hold_delete_key(ed) {
+                                ui.ctx().request_repaint();
+                            } else {
+                                crate::view_gfx_ui::delete_key(ed);
+                            }
+                        }
                         egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp
                         | egui::Key::ArrowDown => {
                             let (dx, dy) = match key {
@@ -2215,7 +2260,7 @@ fn room_labels(
     to_s: &impl Fn(V2) -> Pos2,
     s: f64,
     arrows: &[(Pos2, Pos2)],
-) {
+) -> Vec<(i64, egui::Rect)> {
     let tag_font = egui::FontId::new(
         ddc_ui::theme::type_size::LABEL,
         ddc_ui::theme::family(ddc_ui::theme::W_SEMIBOLD),
@@ -2258,6 +2303,7 @@ fn room_labels(
         static LAYOUT: std::cell::RefCell<fit::LayoutCache> = std::cell::RefCell::new(fit::LayoutCache::default());
     }
     let mut hits: Vec<(i64, egui::Rect)> = vec![];
+    let mut dots: Vec<(i64, egui::Rect)> = vec![];
     LAYOUT.with(|cache| {
         let mut cache = cache.borrow_mut();
         let entries = cache.get(key.clone(), || {
@@ -2309,9 +2355,11 @@ fn room_labels(
             let (Some(title), area) = (&e.fit.title, &e.fit.area) else {
                 // too small for text: a quiet dot marks the room
                 painter.circle_filled(p, 2.0, t.text_dim.gamma_multiply(0.6));
+                dots.push((e.id, egui::Rect::from_center_size(p, Vec2::splat(8.0))));
                 continue;
             };
-            let name = painter.layout_no_wrap(title.clone(), tag_font.clone(), t.text);
+            let font = if e.fit.small { &area_font } else { &tag_font };
+            let name = painter.layout_no_wrap(title.clone(), font.clone(), t.text);
             let ar = area
                 .as_ref()
                 .map(|a| painter.layout_no_wrap(a.clone(), area_font.clone(), t.text_dim));
@@ -2346,7 +2394,9 @@ fn room_labels(
             }
         }
     });
+    dots.extend(hits.iter().copied());
     painter.ctx().data_mut(|d| d.insert_temp(egui::Id::new(ROOM_LABEL_HITS), hits));
+    dots
 }
 
 /// Rooms of the level with no area of their own: id, "number name", placed point.
@@ -2526,6 +2576,24 @@ fn ids_print(ids: impl Iterator<Item = i64>) -> u64 {
         h = (h ^ id as u64).wrapping_mul(0x0000_0100_0000_01b3);
     }
     h
+}
+
+/// Layer of outline `k` of `n` of a wall. A straight wall's layers lie side by side across its
+/// axis, however a join cuts them; an arc wall's outlines are only told apart one per layer.
+fn outline_layer(w: &crate::editor::Wall, layers: &[(String, f64)], k: usize, n: usize, o: &[V2]) -> Option<usize> {
+    let axis = w.b - w.a;
+    let len = axis.len();
+    if w.bulge != 0.0 || o.is_empty() || len <= 0.0 {
+        return (n == layers.len()).then_some(k);
+    }
+    let (nx, ny) = (-axis.y / len, axis.x / len);
+    let off = o.iter().map(|p| (p.x - w.a.x) * nx + (p.y - w.a.y) * ny).sum::<f64>() / o.len() as f64;
+    let mut top = ddc_model::wall_offset0_or_centred(w.offset0, layers.iter().map(|l| l.1).sum());
+    layers.iter().position(|l| {
+        let from = top;
+        top += l.1;
+        off > from && off < top
+    })
 }
 
 /// Material class of each wall type: the main (thickest) layer; a type without a material
@@ -2837,6 +2905,34 @@ pub(crate) fn timed_move(ed: &mut Editor, ms: u64, mv: Input) {
 #[cfg(test)]
 mod tests {
     use egui::{self, Pos2};
+
+    #[test]
+    fn a_joined_outline_finds_its_layer_across_the_wall() {
+        use ddc_geom::v2;
+        let mut w = crate::editor::Wall {
+            id: 1,
+            bulge: 0.0,
+            wall_type: 1,
+            a: v2(0.0, 0.0),
+            b: v2(0.0, 4.0),
+            base_offset: 0.0,
+            height: 3.0,
+            plan_area: 0.0,
+            volume: 0.0,
+            top: None,
+            base: None,
+            lean: Default::default(),
+            offset0: None,
+        };
+        let l = [("a".to_string(), 0.1), ("b".to_string(), 0.3)];
+        // up the page: the left normal is -x, total 0.4 centred, so layer 0 is x 0.1..0.2
+        let ring = |x0: f64, x1: f64| [v2(x0, 0.0), v2(x1, 0.5), v2(x1, 4.0), v2(x0, 4.0)];
+        assert_eq!(super::outline_layer(&w, &l, 2, 3, &ring(0.2, 0.1)), Some(0));
+        assert_eq!(super::outline_layer(&w, &l, 0, 3, &ring(0.1, -0.2)), Some(1));
+        w.bulge = 0.5;
+        assert_eq!(super::outline_layer(&w, &l, 1, 3, &ring(0.1, -0.2)), None);
+        assert_eq!(super::outline_layer(&w, &l, 1, 2, &ring(0.1, -0.2)), Some(1));
+    }
 
     /// No line of the "Start modelling" card leaves it, in any language, on wide and narrow plans.
     #[test]

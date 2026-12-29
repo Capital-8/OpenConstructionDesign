@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "در حال اتصال آبرسانی تجهیزات",
  "ai.tool.tag_elements": "در حال برچسب‌زنی عناصر",
  "ai.tool.trim_lines": "در حال آماده‌سازی برش اضافه",
+ "ai.tool.erp_read": "در حال خواندن داده‌های پروژه از ERP",
  "ai.tool.undo_last": "در حال واگرد آخرین تغییر",
  "ai.tool.undo_step": "در حال آماده‌سازی واگرد",
  "ai.tool.unlock": "در حال باز کردن قفل عناصر",

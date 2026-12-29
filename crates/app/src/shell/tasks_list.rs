@@ -39,6 +39,13 @@ pub const QUIET: &[Quiet] = &[
     },
     Quiet {
         source: Source {
+            view: |_| crate::family_load::view(),
+            cancel: |_| crate::family_load::cancel(),
+        },
+        open: |_| {},
+    },
+    Quiet {
+        source: Source {
             view: |a| a.paged.as_ref().and_then(|p| p.view()),
             cancel: |a| {
                 if let Some(p) = &mut a.paged {
@@ -84,6 +91,13 @@ pub const QUIET: &[Quiet] = &[
         source: Source {
             view: |a| a.ed.index_job.view(),
             cancel: |a| a.ed.index_job.cancel(),
+        },
+        open: |_| {},
+    },
+    Quiet {
+        source: Source {
+            view: |_| crate::schedule::linked::view(),
+            cancel: |_| crate::schedule::linked::stop(),
         },
         open: |_| {},
     },

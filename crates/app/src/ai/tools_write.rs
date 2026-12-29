@@ -466,6 +466,9 @@ fn update_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     if let Some(args) = level_update(a) {
         return super::modify_cmds::edit_level(c, &args, cx);
     }
+    if let Some(done) = super::draft_cmds::style_update(c, a, cx) {
+        return done;
+    }
     let target = target_of(c, &a["target"])?;
     let set_arg = a["set"].as_object().ok_or("set must be an object")?;
     if set_arg.is_empty() {
@@ -2593,12 +2596,12 @@ fn plan_group(c: &mut Core, a: &J, key: ddc_model::ClashGroupKey, id: &str, cx: 
     Ok(o.finish().into())
 }
 
-/// Rule storage is not part of the undo journal, so saving waits for the person's confirmation;
-/// the scratch copy gets it now so `run_checks` can try the rule in this conversation.
+/// Saving waits for the person's confirmation; the scratch copy gets the rule now, outside its
+/// journal so a replan keeps it, and `run_checks` can try it in this conversation.
 fn define_rule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
     let agent = cx.actor.starts_with(crate::ai::session::ACTOR_PREFIX);
     if agent && c.group_open(cx.actor) {
-        return Err("a rule is not an undo step, so it cannot be part of a changeset".to_string());
+        return Err("a rule waits for its own card, so it cannot be part of a changeset".to_string());
     }
     let text = a["text"].as_str().ok_or("text must be text")?.to_string();
     let mut raw = a["rule"].clone();
@@ -2616,7 +2619,7 @@ fn define_rule(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
         .into_iter()
         .next()
         .ok_or("no rule")?;
-    c.ed.model.save_rule(&rule).map_err(|e| e.to_string())?;
+    c.ed.model.save_rule_in_copy(&rule).map_err(|e| e.to_string())?;
     let id = rule.id.clone();
     c.audit_as(
         cx.actor,
@@ -3006,7 +3009,7 @@ fn load_requirements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Strin
         Err(Refusal::NoSheet) => return Err("no sheet has the requirement columns".into()),
         Err(Refusal::Read(s)) => return Err(fmt::text(&s)),
     };
-    c.ed.model.save_requirements(&rules).map_err(|e| e.to_string())?;
+    c.ed.model.save_requirements_in_copy(&rules).map_err(|e| e.to_string())?;
     c.audit_as(
         cx.actor,
         "tool_write",
@@ -3322,6 +3325,35 @@ mod tests {
         let o = run.call("define_rule", &rule("error", json!(["window"]), range));
         assert!(!o.is_error, "{}", o.text);
         assert!(o.text.contains("awaiting_confirmation"), "{}", o.text);
+    }
+
+    #[test]
+    fn a_replan_keeps_the_rule_and_the_requirements_of_the_copy() {
+        let ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut run = crate::ai::session::pure_exec::PureRun::of_editor(&ed, "rule_replan");
+        let ok = |o: ddc_ai::ToolOutcome| {
+            assert!(!o.is_error, "{}", o.text);
+            o.text
+        };
+        ok(run.call(
+            "define_rule",
+            &json!({"text": "sill at least 800 mm", "rule": {"id": "sill_min", "title": "Sill",
+                "severity": "error", "scope": {"cats": ["window"]},
+                "check": {"kind": "param_range", "param": "sill", "min": 0.8}}}),
+        ));
+        ok(run.call(
+            "load_requirements",
+            &json!({"rows": [{"category": "window", "parameter": "sill", "required": "yes",
+                "rule": "range", "value": "900..2400", "unit": "mm"}]}),
+        ));
+        ok(run.call(
+            "add_param",
+            &json!({"title": "Note", "why": "test", "name": "Site note", "ptype": "text", "cats": ["window"]}),
+        ));
+        ok(run.call("drop_item", &json!({"item": 1})));
+        assert_eq!(run.items(), 0);
+        assert!(ok(run.call("run_checks", &json!({}))).contains("sill_min"));
+        assert!(!ok(run.call("check_requirements", &json!({}))).contains("no_requirements"));
     }
 
     /// Plot limits are a company rule like any other: the agent drafts them through the same

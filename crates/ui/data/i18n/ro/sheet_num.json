@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Numere de planșe…",
+ "sheet_num.title": "Numere de planșe",
+ "sheet_num.pattern": "Model",
+ "sheet_num.first": "Primul număr",
+ "sheet_num.step": "Pas",
+ "sheet_num.now": "Acum",
+ "sheet_num.new": "Nou",
+ "sheet_num.apply": "Renumerotează",
+ "sheet_num.none": "Nicio planșă nu este bifată în set",
+ "sheet_num.fine": "Niciun număr dublat sau lipsă",
+ "sheet_num.twice": "Numărul {number} este folosit de două ori: {a}, {b}",
+ "sheet_num.gap": "Lipsesc între {from} și {to}: {n}",
+ "sheet_num.off": "{number} nu respectă modelul {pattern}",
+ "sheet_num.err.pattern": "Modelul este textul dvs. cu un singur șir de semne # pentru contor, de exemplu {example}",
+ "sheet_num.err.range": "Primul număr și pasul sunt numere întregi până la {max}, pasul cel puțin 1"
+}

@@ -1,0 +1,23 @@
+{
+ "tagt.menu": "Type d’étiquette…",
+ "tagt.title": "Types d’étiquette",
+ "tagt.type": "Type d’étiquette",
+ "tagt.builtin": "Texte intégré",
+ "tagt.new_name": "Type d’étiquette {n}",
+ "tagt.usual": "Texte d’étiquette habituel",
+ "tagt.default": "Les nouvelles étiquettes de la catégorie prennent ce type",
+ "tagt.used": "Étiquettes de ce type : {n}. Un changement se voit dans toutes.",
+ "tagt.line": "Ligne {n}",
+ "tagt.add_part": "Ajouter un paramètre",
+ "tagt.prefix": "Préfixe",
+ "tagt.suffix": "Suffixe",
+ "tagt.symbol": "Afficher l’unité",
+ "tagt.decimals": "Décimales",
+ "tagt.give_sel": "Donner aux étiquettes sélectionnées : {n}",
+ "tagt.give_all": "Donner à toutes les étiquettes de la catégorie",
+ "tagt.no_tags": "Aucune étiquette sélectionnée",
+ "tagt.save_first": "Enregistrez d’abord le type",
+ "tagt.empty": "Ajoutez au moins un paramètre",
+ "tagt.given": "Étiquettes modifiées : {n}",
+ "tagt.failed": "Types d’étiquette : {e}"
+}

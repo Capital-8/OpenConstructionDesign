@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Laattajako",
+ "ceiling_grid.on": "Lado laatat",
+ "ceiling_grid.centred": "Keskitetty",
+ "ceiling_grid.corner": "Kulmasta",
+ "ceiling_grid.click": "Napsautuskohdasta",
+ "ceiling_grid.full": "Kokonaiset laatat",
+ "ceiling_grid.cut": "Leikatut laatat",
+ "ceiling_grid.joints": "Saumojen pituus",
+ "ceiling_grid.centre": "Keskitä jako",
+ "ceiling_grid.x": "Alku X",
+ "ceiling_grid.y": "Alku Y"
+}

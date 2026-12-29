@@ -43,7 +43,7 @@
  "sheets.issue.done": "נוספה גרסה, גיליונות: {n}",
  "sheets.project.open": "מידע על הפרויקט…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "בחר PDF או DXF",
+ "sheets.print.no_format": "בחר PDF או SVG",
  "sheets.print.preview": "תצוגה מקדימה",
  "sheets.print.page": "גיליון {n} מתוך {of}",
  "sheets.project.missing": "חלון מידע הפרויקט אינו זמין",

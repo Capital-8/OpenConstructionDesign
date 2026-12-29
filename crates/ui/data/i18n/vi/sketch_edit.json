@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "đã xóa nhãn",
  "sketch_edit.tag_all_done": "tất cả cấu kiện đã có nhãn",
  "sketch_edit.tag_all_ok": "nhãn: {n}",
+ "sketch_edit.arranged": "nhãn đã chuyển: {n}",
  "sketch_edit.tag_all_fail": "chưa đặt nhãn: {e}",
  "sketch_edit.dims_ok": "kích thước trong góc nhìn: {after} (trước đó {before})",
  "sketch_edit.dims_fail": "chưa tạo kích thước: {e}",

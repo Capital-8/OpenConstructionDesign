@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Crteži i datoteke",
- "cmd.file.deliver.desc": "Iz zadatka ili modela kakav jest: komplet crteža, PDF, DXF, IFC i novi .rvt u jednom koraku",
+ "cmd.file.deliver.desc": "Iz zadatka ili iz modela kakav jest: komplet nacrta, PDF i IFC u jednom koraku",
  "deliver.title": "Crteži i datoteke",
  "deliver.brief": "Opiši zgradu",
  "deliver.brief_hint": "Uredska zgrada, 5 etaža, 40 × 18 m, dvije jezgre stepeništa",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Zamijeni datoteke i izradi nacrte",
  "deliver.go_files": "Zapiši datoteke",
  "deliver.why.nothing": "Uključi komplet crteža ili barem jednu datoteku",
- "deliver.why.no_sheets": "PDF i DXF ispisuju listove: uključi komplet crteža",
+ "deliver.why.no_sheets": "PDF ispisuje listove: uključite komplet nacrta",
  "deliver.running": "Zapisivanje datoteka u {dir}",
  "deliver.row.print": "Crteži",
  "deliver.row.ifc": "IFC model",

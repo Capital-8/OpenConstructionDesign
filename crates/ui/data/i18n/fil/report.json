@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Mag-ulat ng problema…",
  "cmd.app.report.desc": "Inilalarawan kung ano ang nagkamali at nagse-save ng bundle sa computer na ito: ang teksto mo, mga detalye ng build at system, larawan ng window at ang huling crash record. Walang ipinapadala.",
+ "cmd.app.show_log": "Ipakita ang log",
+ "cmd.app.show_log.desc": "Ipinapakita sa folder nito ang tala ng huling hindi inaasahang pagtatapos, o ang log ng pagsisimula. Nananatili ito sa computer na ito.",
  "report.title": "Mag-ulat ng problema",
  "report.what": "Ano ang nangyari",
  "report.expected": "Ang inaasahan mo",
@@ -19,5 +21,6 @@
  "report.failed": "Hindi nai-save ang bundle: {err}",
  "report.model.fail": "Hindi nagawa ang kopya ng model, walang nai-save: {err}",
  "report.crash.notice": "Nagtapos sa crash ang nakaraang session.",
+ "report.ended.notice": "Hindi inaasahang nagtapos ang nakaraang session.",
  "report.crash.action": "Mag-ulat ng problema"
 }

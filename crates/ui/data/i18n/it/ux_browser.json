@@ -3,5 +3,8 @@
  "ux_browser.dup_tip": "Crea una vista di dettaglio con le annotazioni di questa pianta nella stessa scala. Il modello non viene copiato. Un solo passo di annullamento.",
  "ux_browser.dup_done": "«{name}» creata dalla vista in pianta",
  "ux_browser.props": "Proprietà",
- "ux_browser.props_tip": "Apre scala, livello di dettaglio e intervallo di questa vista nel pannello Proprietà."
+ "ux_browser.props_tip": "Apre scala, livello di dettaglio e intervallo di questa vista nel pannello Proprietà.",
+ "ux_browser.dep": "Nuova vista dipendente",
+ "ux_browser.dep_tip": "Una parte di questa pianta con una propria regione di ritaglio. Scala, grafica e annotazioni restano quelle della pianta.",
+ "ux_browser.dep_part": "Parte"
 }

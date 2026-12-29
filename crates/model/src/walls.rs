@@ -141,49 +141,62 @@ impl Model {
 
     /// A level's name and elevation; one undo.
     pub fn update_level(&mut self, id: i64, name: &str, elevation: f64) -> Result<(), Error> {
-        if name.trim().is_empty() || !elevation.is_finite() {
+        self.update_levels(&[(id, name.to_string(), elevation)])
+    }
+
+    /// Names and elevations of several levels `(id, name, elevation)` at once; one undo. What hangs
+    /// on the levels follows once, from where all stood to where all stand: no storey in between
+    /// is taken for a real one.
+    pub fn update_levels(&mut self, levels: &[(i64, String, f64)]) -> Result<(), Error> {
+        let Some(&(first, ..)) = levels.first() else { return Ok(()) };
+        if levels.iter().any(|(_, name, z)| name.trim().is_empty() || !z.is_finite()) {
             return invalid("level needs a name and a finite elevation");
         }
-        let moves = self.level_elevations()?.get(&id).is_some_and(|z| *z != elevation);
+        let at = self.level_elevations()?;
+        let moves = levels.iter().any(|(id, _, to)| at.get(id).is_some_and(|z| z != to));
         let ports = if moves { crate::level_services::ports(self)? } else { vec![] };
         self.op("level_edit", |db| {
-            if !exists(db, "level", id)? {
-                return invalid("no such level");
-            }
-            // UPDATE, not REPLACE: walls reference the level row
-            let (old_name, old_z): (String, f64) =
-                db.query_row("SELECT name, elevation FROM level WHERE id=?1", [id], |r| {
-                    Ok((r.get(0)?, r.get(1)?))
-                })?;
-            // only a new name is checked: imported models may already hold equal names
-            if old_name != name {
-                let taken: i64 = db.query_row(
-                    "SELECT count(*) FROM level WHERE name=?1 AND id<>?2",
-                    params![name, id],
-                    |r| r.get(0),
-                )?;
-                if taken > 0 {
-                    return invalid("a level with this name already exists");
-                }
-            }
-            let inv = Inv::default().sql(
-                "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
-                vec![
-                    Value::Integer(id),
-                    Value::Text(old_name),
-                    Value::Real(old_z),
-                ],
-            );
             let before = crate::level_follow::elevations(db)?;
-            db.execute(
-                "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
-                params![id, name, elevation],
-            )?;
-            let inv = inv.then(crate::constraints::propagate_levels(db, id)?);
+            let mut inv = Inv::default();
+            for (id, name, elevation) in levels {
+                if !exists(db, "level", *id)? {
+                    return invalid("no such level");
+                }
+                // UPDATE, not REPLACE: walls reference the level row
+                let (old_name, old_z): (String, f64) =
+                    db.query_row("SELECT name, elevation FROM level WHERE id=?1", [id], |r| {
+                        Ok((r.get(0)?, r.get(1)?))
+                    })?;
+                // only a new name is checked: imported models may already hold equal names
+                if old_name != *name {
+                    let taken: i64 = db.query_row(
+                        "SELECT count(*) FROM level WHERE name=?1 AND id<>?2",
+                        params![name, id],
+                        |r| r.get(0),
+                    )?;
+                    if taken > 0 {
+                        return invalid("a level with this name already exists");
+                    }
+                }
+                inv = inv.sql(
+                    "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
+                    vec![
+                        Value::Integer(*id),
+                        Value::Text(old_name),
+                        Value::Real(old_z),
+                    ],
+                );
+                db.execute(
+                    "UPDATE level SET name=?2, elevation=?3 WHERE id=?1",
+                    params![id, name, elevation],
+                )?;
+            }
+            let ids: Vec<i64> = levels.iter().map(|l| l.0).collect();
+            let inv = inv.then(crate::constraints::propagate_levels(db, &ids)?);
             let inv = crate::structure::follow_levels(db, inv)?;
             let inv = crate::level_follow::follow(db, &before, inv)?;
             let inv = crate::level_services::follow(db, &before, &ports, inv)?;
-            Ok(((), id, inv))
+            Ok(((), first, inv))
         })
     }
 
@@ -486,6 +499,7 @@ impl Model {
                 "UPDATE comp SET x=?2-x, y=-y, rotation=rotation+?3 WHERE host_wall=?1",
                 params![id, len, std::f64::consts::PI],
             )?;
+            crate::opening_reveal::mirror_laps(db, "wall=?1", id)?;
             for (rid, r) in crate::constraints::load(db)? {
                 if matches!(
                     r.kind,
@@ -1393,10 +1407,13 @@ pub(crate) struct LevelWalls {
     pub pieces: Pieces,
     /// Openings reaching past a joint, for the neighbour they cut.
     pub past: Vec<PastHole>,
+    /// Openings with a depth or rebate of their own: the shape of their hole.
+    pub reveals: Vec<crate::opening_reveal::WallReveal>,
 }
 
 /// A hole in layer `layer` of wall `wall` made by the opening of its neighbour: plan ring,
 /// absolute bottom and height.
+#[derive(Debug)]
 pub(crate) struct PastHole {
     pub wall: i64,
     pub layer: i64,
@@ -2280,6 +2297,8 @@ fn build_walls(
     }
     let axes = AxisIndex::new(&strips);
     let mut rows = vec![];
+    let mut reveals = vec![];
+    let revealed = crate::opening_reveal::any(db)?;
     // wall edits: profiles, structure regions, return, stacked type
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
@@ -2298,6 +2317,20 @@ fn build_walls(
             s.length()
         };
         let thick: Vec<f64> = s.layers.iter().map(|l| l.thickness).collect();
+        let ops = if revealed { wall_openings(db, walls[i].0)? } else { vec![] };
+        let host = crate::opening_reveal::Host {
+            id: walls[i].0,
+            wtype: walls[i].1,
+            height: s.height,
+            offset0: s.offset0,
+            a: s.a,
+            dir: s.dir(),
+            plain: bulges[i] == 0.0 && leans[i].is_plain(),
+            layers: layers.get(first_layer[i]..first_layer[i] + s.layers.len()).unwrap_or(&[]),
+            past: &past,
+        };
+        let own_reveals = if ops.is_empty() { vec![] } else { crate::opening_reveal::of_wall(db, &host, &ops)? };
+        let reveal_of = |id: i64| own_reveals.iter().find(|r| r.opening == id).map(|r| r.delta(s.layers.len()));
         let q = crate::wall_edit::WallQ {
             id: walls[i].0,
             wtype: walls[i].1,
@@ -2306,6 +2339,7 @@ fn build_walls(
             mats: &mats[i],
             thick: &thick,
             holes: holes_all[i].clone(),
+            reveals: if own_reveals.is_empty() { vec![] } else { ops.iter().map(|o| reveal_of(o.0)).collect() },
             radius: arc.map(|a| Box::new(move |o: f64| a.radius_at(o)) as Box<dyn Fn(f64) -> f64>),
             offset0: s.offset0,
             free_ends,
@@ -2325,6 +2359,7 @@ fn build_walls(
             .collect();
         crate::wall_edit::adjust_rows(db, &mut dressing, &q, &mut own)?;
         rows.append(&mut own);
+        reveals.extend(own_reveals);
     }
     for r in &rows {
         if let Some(p) = pieces.get_mut(&r.0) {
@@ -2347,6 +2382,7 @@ fn build_walls(
         opened,
         pieces,
         past,
+        reveals,
     })
 }
 

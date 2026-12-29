@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "ตำแหน่งในผนัง",
+ "opening_reveal.from": "วัดจาก",
+ "opening_reveal.axis": "แกนผนัง",
+ "opening_reveal.outer": "ผิวด้านนอก",
+ "opening_reveal.inner": "ผิวด้านใน",
+ "opening_reveal.layer": "ด้านนอกของชั้นที่ {n}: {name}",
+ "opening_reveal.offset": "ระยะเยื้องเข้าด้านใน",
+ "opening_reveal.over": "ผนังทับวงกบ",
+ "opening_reveal.left": "ซ้าย มองจากด้านนอก",
+ "opening_reveal.right": "ขวา มองจากด้านนอก",
+ "opening_reveal.why.wall": "ช่องสี่เหลี่ยม: ผนังโค้ง เอียง หรือซ้อนกัน",
+ "opening_reveal.why.family": "ช่องสี่เหลี่ยม: แฟมิลีไม่ระบุความลึกวงกบหรือตัดเป็นรูปทรงของตัวเอง",
+ "opening_reveal.why.joint": "ช่องสี่เหลี่ยม: ปลาย มุม หรือรอยต่อของผนังอยู่ใกล้เกินไป",
+ "opening_reveal.why.edge": "ช่องสี่เหลี่ยม: ขอบผนังหรือช่องเปิดอื่นอยู่ใกล้เกินไป",
+ "opening_reveal.why.size": "ช่องสี่เหลี่ยม: ระยะทับไม่เหลือช่องเปิด"
+}

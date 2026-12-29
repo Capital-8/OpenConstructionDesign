@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "เลขที่แผ่นแบบ…",
+ "sheet_num.title": "เลขที่แผ่นแบบ",
+ "sheet_num.pattern": "รูปแบบ",
+ "sheet_num.first": "เลขแรก",
+ "sheet_num.step": "ช่วงเพิ่ม",
+ "sheet_num.now": "ปัจจุบัน",
+ "sheet_num.new": "ใหม่",
+ "sheet_num.apply": "เรียงเลขใหม่",
+ "sheet_num.none": "ยังไม่ได้เลือกแผ่นแบบใดในชุด",
+ "sheet_num.fine": "ไม่มีเลขซ้ำหรือเลขที่ขาด",
+ "sheet_num.twice": "เลข {number} ถูกใช้สองครั้ง: {a}, {b}",
+ "sheet_num.gap": "ขาดระหว่าง {from} ถึง {to}: {n}",
+ "sheet_num.off": "{number} ไม่ตรงกับรูปแบบ {pattern}",
+ "sheet_num.err.pattern": "รูปแบบคือข้อความของคุณเองที่มีเครื่องหมาย # ต่อกันหนึ่งชุดสำหรับตัวนับ เช่น {example}",
+ "sheet_num.err.range": "เลขแรกและช่วงเพิ่มเป็นจำนวนเต็มไม่เกิน {max} โดยช่วงเพิ่มอย่างน้อย 1"
+}

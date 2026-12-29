@@ -1039,6 +1039,7 @@ fn the_json_schema_lists_what_the_checker_accepts() {
     };
     assert_eq!(strs(&d["source"]["properties"]["licence"]["enum"]), sorted(&LICENCES));
     assert_eq!(strs(&d["pack"]["properties"]["status"]["enum"]), sorted(&STATUSES));
+    assert_eq!(strs(&d["rowStatus"]["enum"]), sorted(&RowStatus::NAMES));
     assert_eq!(strs(&d["pack"]["properties"]["conventions"]["properties"]["area_standard"]["enum"]), sorted(&AREA_STANDARDS));
     assert_eq!(strs(&d["pack"]["properties"]["units"]["properties"]["display"]["enum"]), sorted(&DISPLAY_SYSTEMS));
     let mut applies: Vec<String> = d["applies"]["properties"].as_object().unwrap().keys().cloned().collect();
@@ -1212,7 +1213,7 @@ fn residential_corridor_and_regional_overlay_numbers() {
 #[test]
 fn the_main_packs_carry_design_climate_and_outdoor_air_with_their_documents() {
     let set = PackSet::embedded();
-    for id in ["generic", "ru", "de", "us", "uk", "ae"] {
+    for id in ["generic", "ru", "us", "uk", "ae"] {
         let p = set.resolve(id).unwrap();
         for (k, unit, lo, hi) in [
             ("climate.heating_design_temp", "C", -50.0, 15.0),
@@ -1228,10 +1229,95 @@ fn the_main_packs_carry_design_climate_and_outdoor_air_with_their_documents() {
             assert!(p.dim_cite(k).unwrap().1.contains(&d.clause), "{id}: {k}");
         }
     }
+    // no free official source was read for Germany: no number of its own and no parent's in its place
+    let de = set.resolve("de").unwrap();
+    for k in WITHHELD_DE {
+        assert!(de.dim(k).is_none() && de.na.contains_key(k), "de: {k}");
+    }
     let uk = set.resolve("uk").unwrap();
     assert!(uk.dim("ventilation.oa_per_person").unwrap().verified, "read in its clause");
     assert_eq!(display_value(36.0, "m3/h", "imperial").1, "cfm");
     assert_eq!(display_value(-40.0, "C", "imperial"), (-40.0, "F"));
+}
+
+/// Keys `de` ships no number for; other packs are still measured against them.
+const WITHHELD_DE: [&str; 5] = [
+    "climate.heating_design_temp", "climate.cooling_design_temp", "ventilation.oa_per_person", "ventilation.oa_per_area",
+    "door.height_min",
+];
+
+#[test]
+fn every_shipped_row_states_where_its_number_comes_from() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("data/norms/packs");
+    let read = |p: &std::path::Path| serde_json::from_str::<serde_json::Value>(&std::fs::read_to_string(p).unwrap()).unwrap();
+    let mut licences = std::collections::BTreeMap::new();
+    let mut files = vec![];
+    let mut dirs = vec![root];
+    while let Some(dir) = dirs.pop() {
+        for e in std::fs::read_dir(&dir).unwrap() {
+            let p = e.unwrap().path();
+            if p.is_dir() {
+                dirs.push(p);
+            } else if p.ends_with("sources.json") {
+                for x in read(&p)["sources"].as_array().unwrap() {
+                    licences.insert(x["id"].as_str().unwrap().to_string(), x["licence"].as_str().unwrap().to_string());
+                }
+            } else if p.extension().is_some_and(|x| x == "json") {
+                files.push(p);
+            }
+        }
+    }
+    let (mut rows, mut bad) = (0, vec![]);
+    for p in files {
+        let mut todo = vec![read(&p)];
+        while let Some(v) = todo.pop() {
+            match v {
+                serde_json::Value::Array(a) => todo.extend(a),
+                serde_json::Value::Object(o) => {
+                    let row = o.contains_key("source") && ["value", "check", "verified"].iter().any(|k| o.contains_key(*k));
+                    if row {
+                        rows += 1;
+                        let sid = o["source"].as_str().or_else(|| o["source"]["doc"].as_str()).unwrap_or("");
+                        let own = licences.get(sid).is_some_and(|l| l == "own");
+                        let verified = o.get("verified").and_then(|x| x.as_bool()) == Some(true);
+                        let ok = match o.get("status").and_then(|x| x.as_str()) {
+                            // a paid standard is never "read" or merely "unconfirmed" here
+                            Some("read") | Some("unconfirmed") if ["ibc", "irc", "imc", "icc", "sa-sbc", "za-sans", "nbcs", "din"].iter().any(|p| sid.starts_with(p)) => false,
+                            Some("read") => verified && !own,
+                            Some("own") => own,
+                            Some("unconfirmed") => !verified && !own,
+                            Some("none") => o.get("na") == Some(&serde_json::Value::Bool(true)),
+                            Some("paid") => !own,
+                            _ => false,
+                        };
+                        if !ok {
+                            bad.push(format!("{}: {sid} {:?}", p.display(), o.get("status")));
+                        }
+                    }
+                    todo.extend(o.into_iter().map(|x| x.1));
+                }
+                _ => {}
+            }
+        }
+    }
+    assert!(rows > 1000 && bad.is_empty(), "{rows} rows; {bad:?}");
+}
+
+#[test]
+fn an_open_number_is_marked_and_listed_as_not_passed() {
+    let p = PackSet::embedded().resolve("in").unwrap();
+    let r = p.rule("in.apt.sw").unwrap();
+    assert!(r.verified && r.status == RowStatus::Paid && rests_on_open(r, &p));
+    for id in ["us", "za", "in", "sa", "de"] {
+        let p = PackSet::embedded().resolve(id).unwrap();
+        for r in p.rules.iter().filter(|r| r.status.open()) {
+            assert!(r.status.mark(r.verified).contains("please check"), "{id} {}", r.id);
+        }
+        for d in p.dims.iter().filter(|d| d.status.open()) {
+            let (_, cite) = p.dim_cite(&d.key).unwrap();
+            assert!(cite.ends_with("please check"), "{id} {cite}");
+        }
+    }
 }
 
 /// Countries written against the full key set of `de`, still partial: each lists what it lacks
@@ -1256,6 +1342,13 @@ fn gaps_against_reference(set: &PackSet, de: &NormPack, id: &str) -> Vec<String>
     {
         let p = set.resolve(id).unwrap_or_else(|e| panic!("{id}: {e}"));
         let own = |pack: &str| pack == id || pack.starts_with(&format!("{id}-"));
+        for k in WITHHELD_DE {
+            let stated = p.dim(k).is_some_and(|x| own(&x.pack));
+            let na = p.na.get(k).is_some_and(|why| !why.trim().is_empty());
+            if !stated && !na {
+                gaps.push(k.to_string());
+            }
+        }
         for d in &keys {
             let stated = p.dim(&d.key).is_some_and(|x| own(&x.pack));
             let na = p.na.get(&d.key).is_some_and(|why| !why.trim().is_empty());
@@ -1306,8 +1399,13 @@ fn complete_packs_state_every_key_and_partial_ones_list_their_gaps() {
         } else {
             // partial means a list, and the list is exact: a filled key leaves it, a new gap
             // joins it, an empty list is a complete pack
-            let gaps = gaps_against_reference(&set, &de, id);
-            if gaps.is_empty() || gaps != p.missing() {
+            // compared as sets: the keys `de` withholds have no place in its own order
+            let sorted = |mut v: Vec<String>| {
+                v.sort();
+                v
+            };
+            let gaps = sorted(gaps_against_reference(&set, &de, id));
+            if gaps.is_empty() || gaps != sorted(p.missing()) {
                 bad.push(format!("{id}: missing lists {:?}, gaps are {gaps:?}", p.missing()));
             }
         }
@@ -1399,7 +1497,7 @@ fn every_pack_defines_or_lists_each_stair_ramp_door_key() {
     let set = PackSet::embedded();
     let de = set.resolve("de").unwrap();
     for k in STAIR_RAMP_DOOR_KEYS {
-        assert!(de.dim(k).is_some_and(|d| d.pack == "de"), "reference pack states {k}");
+        assert!(de.dim(k).is_some_and(|d| d.pack == "de") || WITHHELD_DE.contains(&k), "reference pack states {k}");
     }
     let mut bad = vec![];
     for id in set.ids() {
@@ -1545,4 +1643,10 @@ fn spain_states_its_own_occupant_areas() {
     assert_eq!(set.resolve("uk").unwrap().dim("egress.occupant_area.office").unwrap().value, json!(6.0));
     let uses = &g.rule("generic.egress.occupancy").unwrap().raw["check"]["uses"];
     assert_eq!((&uses["office"], &uses["assembly"]), (&json!(["office"]), &json!(["meeting", "staff"])));
+}
+
+#[test]
+fn a_rule_reading_an_open_dim_is_marked_too() {
+    let p = PackSet::embedded().resolve("de").unwrap();
+    assert!(rests_on_open(p.rule("generic.access.door_width").unwrap(), &p));
 }

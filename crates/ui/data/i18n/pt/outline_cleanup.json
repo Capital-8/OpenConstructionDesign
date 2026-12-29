@@ -5,7 +5,7 @@
  "outline_cleanup.intro": "O contorno desta laje volta sobre si mesmo em pontas estreitas: {n}. A limpeza as remove; o restante permanece como está.",
  "outline_cleanup.legend_before": "Linha grossa: o contorno agora",
  "outline_cleanup.legend_after": "Linha fina: o contorno após a limpeza",
- "outline_cleanup.undo": "Você pode desfazer isso em uma etapa.",
+ "outline_cleanup.undo": "Pode desfazer isso numa etapa.",
  "outline_cleanup.apply": "Limpar",
  "outline_cleanup.cancel": "Cancelar",
  "outline_cleanup.done": "Contorno limpo, pontas removidas: {n}",

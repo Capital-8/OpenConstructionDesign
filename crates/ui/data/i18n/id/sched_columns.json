@@ -47,6 +47,8 @@
  "sched.col.net_area": "Luas bersih ruangan",
  "sched.col.perimeter": "Keliling",
  "sched.col.along": "Dari awal dinding",
+ "sched.col.from_room": "Dari ruang",
+ "sched.col.to_room": "Ke ruang",
  "sched.col.windows": "Jendela",
  "sched.col.number": "Nomor",
  "sched.col.structural": "Penopang beban",

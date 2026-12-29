@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "silt kustutatud",
  "sketch_edit.tag_all_done": "kõik elemendid on juba märgistatud",
  "sketch_edit.tag_all_ok": "silte: {n}",
+ "sketch_edit.arranged": "liigutatud silte: {n}",
  "sketch_edit.tag_all_fail": "silte ei paigutatud: {e}",
  "sketch_edit.dims_ok": "vaates mõõtmeid: {after} (oli {before})",
  "sketch_edit.dims_fail": "mõõte ei loodud: {e}",

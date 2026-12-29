@@ -554,7 +554,10 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
         Target::Curtain(i) => s.save(db, "curtain_panel", "cw", i)?,
         Target::Slab(i) => s.save(db, "slab_vertex", "slab", i)?,
         Target::Solid(i) => s.save(db, "solid_host", "solid", i)?,
-        Target::Ceiling(i) => s.save(db, "ceiling_vertex", "ceiling", i)?,
+        Target::Ceiling(i) => {
+            s.save(db, "ceiling_vertex", "ceiling", i)?;
+            s.save(db, "prop", "ref", i)?;
+        }
         Target::Raft(i) => s.save(db, "raft_vertex", "raft", i)?,
         Target::BeamSystem(i) => s.save(db, "beam_system_vertex", "sys", i)?,
         Target::Railing(i) => s.save(db, "railing_vertex", "railing", i)?,
@@ -1152,6 +1155,7 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 "UPDATE comp SET x=?2-x, rotation=-rotation, mirror=1-mirror WHERE host_wall=?1",
                 params![id, l],
             )?;
+            crate::opening_reveal::mirror_laps(db, "wall=?1", id)?;
         }
         Target::Opening(id) => {
             let (wall, along, width): (i64, f64, f64) = db.query_row(
@@ -1216,6 +1220,9 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 "UPDATE opening SET along=?2, swing_hinge=(swing_hinge+?3)%2, swing_side=(swing_side+?4)%2 WHERE id=?1",
                 params![id, na, flip_hinge as i64, flip_side as i64],
             )?;
+            if flip_hinge {
+                crate::opening_reveal::mirror_laps(db, "id=?1", id)?;
+            }
             // the door stays the exact mirror image: along the wall a mirrored body, across the
             // wall axis mirrored and half turned
             let fill = match map.fills.get(&id) {
@@ -1484,6 +1491,7 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
         }
         Target::Solid(id) => crate::solids::transform(db, id, xf.m, xf.t)?,
         Target::Ceiling(id) => {
+            crate::ceiling_grid::transform(db, id, |p| xf.p(p), |v| xf.dir(v))?;
             let rings = crate::shafts::ceiling_rings(db, id)?;
             db.execute("DELETE FROM ceiling_vertex WHERE ceiling=?1", [id])?;
             for (ri, r) in rings.iter().enumerate() {

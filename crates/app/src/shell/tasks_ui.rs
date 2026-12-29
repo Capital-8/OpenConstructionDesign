@@ -179,6 +179,11 @@ pub const SOURCES: &[Source] = &[
         view: crate::erp_progress::view,
         cancel: crate::erp_progress::cancel,
     },
+    #[cfg(feature = "link")]
+    Source {
+        view: crate::erp_element::view,
+        cancel: crate::erp_element::cancel,
+    },
     Source {
         view: crate::erp_panel::view,
         cancel: crate::erp_panel::cancel,
@@ -269,8 +274,12 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         crate::web_files::pump(app);
     }
     app.ed.index_step();
+    crate::family_load::poll(ctx, &mut app.ed);
     if crate::gap_ui::tick(&mut app.ed) {
         ctx.request_repaint_after(crate::gap_ui::ASK);
+    }
+    if crate::schedule::linked::view().is_some() {
+        ctx.request_repaint_after(Duration::from_millis(100));
     }
     let paging = app.paged.as_ref().is_some_and(|p| p.loading());
     let view_file = app.view_write.view().is_some() || app.opening.as_ref().is_some_and(|o| o.view().is_some());

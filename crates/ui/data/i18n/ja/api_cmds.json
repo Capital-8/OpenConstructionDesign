@@ -52,7 +52,7 @@
  "api.cmd.reset_view": "ビューを復元",
  "api.cmd.create_schedule": "集計表をレイアウト",
  "api.cmd.find_missing": "空のパラメータを持つ要素",
- "api.cmd.create_grids": "グリッド線のセットを作成",
+ "api.cmd.create_grids": "通り芯のセットを作成",
  "api.cmd.check_requirements": "情報要件をチェック",
  "api.cmd.check_ids": "IDS でモデルをチェック",
  "api.cmd.export_ids_report": "IDSチェックのレポートを保存",
@@ -111,6 +111,6 @@
  "api.cmd.list_loads": "要素の荷重を一覧表示",
  "api.cmd.site_context": "敷地周辺情報: 隣接建物と地図データ、そこまでの距離、日照・日影時間",
  "api.cmd.convert_coordinates": "座標系間で位置を変換（国の座標系と標高に対応）",
-  "api.cmd.list_clashes": "干渉チェックとグループの一覧",
-  "api.cmd.review_clashes": "干渉の状態・担当者・コメントを設定"
+ "api.cmd.list_clashes": "干渉チェックとグループの一覧",
+ "api.cmd.review_clashes": "干渉の状態・担当者・コメントを設定"
 }

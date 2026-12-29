@@ -224,7 +224,7 @@ fn strip(rings: &[Vec<P>], x0: f64, x1: f64) -> Vec<Vec<Vec<P>>> {
 pub(crate) fn view(spec: &SectionSpec, grids: &[GridAxis], draw: impl Fn(&SectionSpec, &[GridAxis]) -> Result<PlanView, Error>) -> Result<PlanView, Error> {
     let (a, u, n, l) = frame(spec);
     let legs = legs(spec);
-    let mut out = PlanView { prims: vec![], bbox: [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY] };
+    let mut out = PlanView { prims: vec![], bbox: [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], dims: None };
     let mut levels: Vec<(String, f64, P, P)> = vec![];
     let (mut dims, mut heights) = (vec![], None);
     let mut rooms: Vec<(ViewPrim, i64, f64)> = vec![];

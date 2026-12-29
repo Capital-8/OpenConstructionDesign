@@ -83,15 +83,19 @@ impl ElementStatus {
     /// Full URL to open the element in the ERP web app, or `None` when the ERP gave no path or
     /// a path that would leave the ERP (scheme, host, `//`, `..`, `\`, control characters).
     pub fn open_url(&self, erp_base: &str) -> Option<String> {
-        let p = self.url.as_deref()?;
-        let safe = p.starts_with('/')
-            && !p.starts_with("//")
-            && !p.contains("..")
-            && !p.contains('\\')
-            && !p.contains("://")
-            && !p.chars().any(|c| c.is_control() || c.is_whitespace());
-        safe.then(|| format!("{}{p}", erp_base.trim_end_matches('/')))
+        page_url(erp_base, self.url.as_deref()?)
     }
+}
+
+/// `path` on the ERP, or `None` when it would leave the ERP.
+pub fn page_url(erp_base: &str, p: &str) -> Option<String> {
+    let safe = p.starts_with('/')
+        && !p.starts_with("//")
+        && !p.contains("..")
+        && !p.contains('\\')
+        && !p.contains("://")
+        && !p.chars().any(|c| c.is_control() || c.is_whitespace());
+    safe.then(|| format!("{}{p}", erp_base.trim_end_matches('/')))
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq)]

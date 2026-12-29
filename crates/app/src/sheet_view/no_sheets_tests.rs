@@ -19,7 +19,7 @@ fn house(lang: Lang) -> EditorApp {
 fn a_command_without_sheets_offers_plan_sheets_and_a_new_sheet() {
     let mut bad = vec![];
     for lang in [Lang::En, Lang::De, Lang::Ar] {
-        for cmd in ["view.print_sheets", "data.export_pdf", "view.issue_revision"] {
+        for cmd in ["view.print_sheets", "data.export_pdf", "data.export_dwg", "view.issue_revision"] {
             let mut a = house(lang);
             assert!(a.ed.model.sheets().unwrap().is_empty());
             a.run(cmd);

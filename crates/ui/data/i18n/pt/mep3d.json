@@ -1,8 +1,8 @@
 {
  "mep3d.duct": "Conduta",
  "mep3d.pipe": "Tubagem",
- "mep3d.tray": "Caleira de cabos",
- "mep3d.conduit": "Tubo-conduta",
+ "mep3d.tray": "Caminho de cabos",
+ "mep3d.conduit": "Tubo elétrico",
  "mep3d.system": "Sistema",
  "mep3d.diameter": "Diâmetro",
  "mep3d.width": "Largura",

@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Tegninger og filer",
- "cmd.file.deliver.desc": "Fra et oplæg eller modellen som den er: tegningssættet, PDF, DXF, IFC og en ny .rvt i ét trin",
+ "cmd.file.deliver.desc": "Ud fra en beskrivelse eller modellen, som den er: tegningssæt, PDF og IFC i ét trin",
  "deliver.title": "Tegninger og filer",
  "deliver.brief": "Beskriv bygningen",
  "deliver.brief_hint": "5-etagers kontor, 40 × 18 m, to trappekerner",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Erstat filer og lav tegninger",
  "deliver.go_files": "Skriv filer",
  "deliver.why.nothing": "Slå tegningssættet til, eller mindst én fil",
- "deliver.why.no_sheets": "PDF og DXF udskriver ark: slå tegningssættet til",
+ "deliver.why.no_sheets": "PDF udskriver ark: slå tegningssættet til",
  "deliver.running": "Skriver filer til {dir}",
  "deliver.row.print": "Tegninger",
  "deliver.row.ifc": "IFC-model",

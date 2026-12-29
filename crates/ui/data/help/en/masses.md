@@ -4,7 +4,7 @@
 @commands mass.extrude mass.revolve mass.sweep mass.blend mass.swept_blend mass.void mass.push_pull mass.fillet mass.chamfer mass.shell mass.offset mass.split_face mass.push_region mass.draft mass.paint
 @see mass_booleans mass_by_face views_3d
 
-The "Forms" tab is for conceptual volume design. A form is a solid with stable faces; later you build walls, floors, roofs and curtain walls on its faces.
+The "Massing" tab is for conceptual volume design. A form is a solid with stable faces; later you build walls, floors, roofs and curtain walls on its faces.
 
 ## steps
 1. Run [[cmd:mass.extrude]] and click the outline points in plan; `Enter` closes the outline, then type the height. Other ways: [[cmd:mass.revolve]] (centre, radius, height), [[cmd:mass.sweep]] (path, section size), [[cmd:mass.blend]], [[cmd:mass.swept_blend]].

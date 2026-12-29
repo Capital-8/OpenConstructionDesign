@@ -9,7 +9,7 @@
 
 use super::ui::preset::{Laid, Preset};
 use super::xlsx_in::{self, Plan};
-use super::{extra, fmt, formula, header, tl, Cat, Col, Edit, Kind, Row, Table, Val};
+use super::{extra, fmt, formula, header, linked, paint, tl, Cat, Col, Edit, Kind, Row, Table, Val};
 use crate::editor::Editor;
 use crate::doc_lang::AsLang;
 use crate::units::Units;
@@ -46,6 +46,10 @@ pub struct MultiDef {
     pub totals: bool,
     /// Levels the view lists, by id; empty: the whole building.
     pub levels: Vec<i64>,
+    /// Cell colours by condition, the first that fits wins.
+    pub format: Vec<paint::Rule>,
+    /// Lists the elements of linked models too, after the own ones.
+    pub links: bool,
 }
 
 fn cat_of(key: &str) -> Option<Cat> {
@@ -84,6 +88,12 @@ impl MultiDef {
         if !self.levels.is_empty() {
             j["levels"] = json!(self.levels);
         }
+        if !self.format.is_empty() {
+            j["format"] = paint::to_json(&self.format);
+        }
+        if self.links {
+            j["links"] = json!(true);
+        }
         j
     }
 
@@ -93,6 +103,8 @@ impl MultiDef {
             id: j["id"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
             name: text(&j["name"]).unwrap_or_default(),
             levels: j["levels"].as_array().map_or_else(Vec::new, |v| v.iter().filter_map(J::as_i64).collect()),
+            format: paint::from_json(&j["format"])?,
+            links: j["links"].as_bool().unwrap_or(false),
             ..Default::default()
         };
         for k in j["cats"].as_array().ok_or("cats")? {
@@ -252,8 +264,18 @@ pub struct Multi {
     pub def: MultiDef,
     /// All rows of all categories; column 0 is the category.
     pub table: Table,
-    /// The category tables, in the order of `def.cats` (duplicates dropped).
+    /// The category tables, in the order of `def.cats` (duplicates dropped), then those of
+    /// linked models: a search by category finds the own table first.
     pub parts: Vec<Table>,
+    /// Per part: the linked model it comes from. Its rows are read-only, and their numbers may
+    /// equal those of own elements.
+    pub links: Vec<Option<i64>>,
+    /// Linked models a background thread reads now; those also in `stale` show their last rows,
+    /// the others none yet. Always empty outside [`linked::live`].
+    pub reading: Vec<String>,
+    pub stale: Vec<String>,
+    /// Linked models whose reading the person stopped.
+    pub stopped: Vec<String>,
     /// Per row of `table`: (category index, row of that category's table).
     pub origin: Vec<(usize, usize)>,
     /// Per category, per column of `table`: the column of the category's table.
@@ -262,9 +284,10 @@ pub struct Multi {
     pub index: Vec<HashMap<(i64, u32), usize>>,
     /// Problems of the definition: unknown columns, bad formulas.
     pub notes: Vec<String>,
-    /// Columns of `table` the schedule shows. The rest, at the end, only filter, sort or group.
+    /// Columns of `table` the schedule shows. The rest, at the end, only filter, sort, group or colour.
     pub shown: usize,
-    /// One line per filter that could not act: the project has no such column now.
+    /// What the rows lack against the definition: a filter without its column, a linked model
+    /// that is not loaded.
     pub lost: Vec<String>,
 }
 
@@ -362,6 +385,45 @@ pub fn scope_words(ed: &Editor, cats: &[Cat], scope: Option<&super::Scope>, lang
     }
 }
 
+/// The rows of linked models under the own ones, both with the column that names the model.
+/// What is missing goes to `lost`: the window and the paper say so.
+fn join_links(
+    ed: &Editor,
+    cats: &mut Vec<Cat>,
+    parts: &mut Vec<Table>,
+    lang: Lang,
+    scope: Option<&super::Scope>,
+    lost: &mut Vec<String>,
+) -> (Vec<Option<i64>>, linked::Linked) {
+    let own = parts.len();
+    let mut from = vec![None; own];
+    for t in parts.iter_mut() {
+        *t = linked::named(t, "", lang);
+    }
+    // levels are numbered per model: a chosen level says nothing about a linked one
+    if matches!(scope, Some(super::Scope::Levels(_))) {
+        lost.push(tl(lang, "schm.links.levels"));
+        return (from, Default::default());
+    }
+    let mut got = linked::tables(ed, cats, lang);
+    for mut p in std::mem::take(&mut got.parts) {
+        if let Some(h) = parts[..own].iter().find(|t| t.cat == p.table.cat) {
+            linked::match_params(&mut p.table, h);
+        }
+        cats.push(p.table.cat);
+        parts.push(p.table);
+        from.push(Some(p.link));
+    }
+    for (key, names) in [
+        ("schm.links.missing", &got.missing),
+        ("schm.links.unread", &got.unread),
+        ("schm.links.stopped", &got.stopped),
+    ] {
+        lost.extend(names.iter().map(|n| crate::tr_in(lang, key, &[("n", n)])));
+    }
+    (from, got)
+}
+
 /// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::placed`]).
 pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>) -> Multi {
     let u = ed.tool.units;
@@ -371,10 +433,16 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
             cats.push(c);
         }
     }
-    let parts: Vec<Table> = cats
+    let mut parts: Vec<Table> = cats
         .iter()
         .map(|&c| super::build_scope(ed, c, lang, &scope.cloned().unwrap_or_else(|| super::Scope::placed(ed, c))))
         .collect();
+    let own = cats.len();
+    let mut lost: Vec<String> = vec![];
+    let (links, got) = match def.links {
+        true => join_links(ed, &mut cats, &mut parts, lang, scope, &mut lost),
+        false => (vec![None; own], Default::default()),
+    };
     let mut cols = vec![super::col(
         "cat",
         tl(lang, "schm.col.cat"),
@@ -468,14 +536,10 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
         }
     }
     let known = |k: &str| cols.iter().chain(hidden.iter().map(|h| &h.0)).any(|c| c.key == k);
-    let lost: Vec<String> = def
-        .filters
-        .iter()
-        .filter(|f| !f.1.trim().is_empty() && !known(&f.0))
-        .map(|f| crate::tr_in(lang, "schm.filter_lost", &[("k", &f.0)]))
-        .collect();
+    let idle = def.filters.iter().filter(|f| !f.1.trim().is_empty() && !known(&f.0));
+    lost.extend(idle.map(|f| crate::tr_in(lang, "schm.filter_lost", &[("k", &f.0)])));
     notes.extend(lost.iter().cloned());
-    let used = def.group.iter().chain(def.sort.iter().map(|s| &s.0));
+    let used = def.group.iter().chain(def.sort.iter().map(|s| &s.0)).chain(def.format.iter().map(|r| &r.key));
     for k in used {
         if !known(k) {
             notes.push(crate::tr_in(lang, "schm.unknown_col", &[("k", k)]));
@@ -507,7 +571,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
         }
     }
     let n = rows.len();
-    let scope = format!("{}: {}", super::tl(lang, "shv.scope"), scope_words(ed, &cats, scope, lang));
+    let scope = format!("{}: {}", super::tl(lang, "shv.scope"), scope_words(ed, &cats[..own], scope, lang));
     let table = Table {
         cat: cats.first().copied().unwrap_or(Cat::Walls),
         cols,
@@ -516,11 +580,16 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
         levels: Default::default(),
         scope: std::iter::once(&scope).chain(&lost).cloned().collect::<Vec<_>>().join(". "),
         phases: vec![],
+        format: def.format.clone(),
     };
     Multi {
         def: def.clone(),
         table,
         parts,
+        links,
+        reading: got.reading.iter().chain(&got.stale).cloned().collect(),
+        stale: got.stale,
+        stopped: got.stopped,
         origin,
         colmap,
         index,
@@ -530,14 +599,15 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
     }
 }
 
-/// Columns the definition filters, sorts or groups by without showing them, with a value per row.
+/// Columns the definition filters, sorts, groups or colours by without showing them, with a value per row.
 fn hidden_cols(parts: &[Table], origin: &[(usize, usize)], def: &MultiDef) -> Vec<(Col, Vec<Val>)> {
     let keys = def
         .filters
         .iter()
         .map(|f| &f.0)
         .chain(&def.group)
-        .chain(def.sort.iter().map(|s| &s.0));
+        .chain(def.sort.iter().map(|s| &s.0))
+        .chain(def.format.iter().map(|r| &r.key));
     let mut out: Vec<(Col, Vec<Val>)> = vec![];
     for k in keys {
         let shown = k == "cat" || def.columns.iter().any(|c| matches!(c, ColSpec::Param(p) if p == k));
@@ -655,6 +725,7 @@ pub fn preset(m: &Multi) -> Preset {
         filters: m.def.filters.clone(),
         subtotals: m.def.totals,
         scope: Default::default(),
+        format: m.def.format.clone(),
     }
 }
 
@@ -764,7 +835,7 @@ pub fn draft_cells(m: &Multi, cells: &[(usize, usize, String)]) -> Draft {
             .map_or(String::new(), |c| c.title.clone());
         let j = m.colmap[p].get(*c).copied().flatten();
         match j {
-            Some(j) if !is_computed(m, *c) => d.set(DraftCell {
+            Some(j) if !is_computed(m, *c) && m.links[p].is_none() => d.set(DraftCell {
                 cat: m.parts[p].cat,
                 id: row.id,
                 sub: row.sub,
@@ -935,7 +1006,9 @@ pub fn export_xlsx(
         .map(|&i| {
             let (p, _) = m.origin[i as usize];
             let r = &tb.rows[i as usize];
-            let mut row = vec![C::Text(id_text(m.parts[p].cat, r))];
+            // an import reads "category:number" only: a linked row never lands on an own element
+            let id = id_text(m.parts[p].cat, r);
+            let mut row = vec![C::Text(m.links[p].map_or(id.clone(), |l| format!("link{l}:{id}")))];
             for &j in &laid.cols {
                 row.push(match &r.vals[j] {
                     Val::N(x) => cell(*x, tb.cols[j].kind),
@@ -990,7 +1063,13 @@ pub fn export_xlsx(
         lines = (0..data.len()).map(L::Row).collect();
     }
     let key = xlsx_in::key_grid(model, &headers, &data);
-    ddc_io::xlsx::export_noted_table_lines(
+    // the Id column stands before the shown ones
+    let fills: Vec<Vec<(usize, [u8; 3])>> = laid
+        .ord
+        .iter()
+        .map(|&i| paint::fills(tb, &tb.rows[i as usize], &laid.cols, u).into_iter().map(|(k, c)| (k + 1, c)).collect())
+        .collect();
+    ddc_io::xlsx::export_filled_table_lines(
         path,
         &sheet_name(&m.def),
         &headers,
@@ -1000,6 +1079,7 @@ pub fn export_xlsx(
         trow.as_deref(),
         Some(&key),
         &m.table.scope,
+        &fills,
     )
 }
 

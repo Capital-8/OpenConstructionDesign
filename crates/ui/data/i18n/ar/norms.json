@@ -7,6 +7,7 @@
  "norms.run_again": "إعادة التشغيل",
  "norms.never": "لم يُشغَّل فحص المعيار بعد.",
  "norms.clean": "لا توجد مخالفات لأي من القواعد الـ{n}.",
+ "norms.unconfirmed": "قواعد برقم غير مؤكد (لم يُتحقق منه في المصدر): {n}. لا تُعدّ مستوفاة، يرجى التحقق.",
  "norms.filter.error": "أخطاء",
  "norms.filter.warning": "تحذيرات",
  "norms.filter.info": "ملاحظات",

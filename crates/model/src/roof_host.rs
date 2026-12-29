@@ -9,7 +9,7 @@
 use std::collections::HashMap;
 
 use ddc_geom::roof::Roof;
-use ddc_geom::v2;
+use ddc_geom::{v2, V2};
 use rusqlite::{params, Connection};
 
 use crate::components::{matrix_quat, quat_matrix};
@@ -138,6 +138,16 @@ pub(crate) struct Roofs(HashMap<i64, Option<(Roof, f64)>>);
 impl Roofs {
     /// `None`: no such roof, or one that cannot be built.
     pub(crate) fn seat(&mut self, db: &Connection, roof: i64, x: f64, y: f64) -> Option<RoofSeat> {
+        self.shape(db, roof).and_then(|r| RoofSeat::at(r, x, y))
+    }
+
+    /// The faces something can stand on, in plan.
+    pub(crate) fn outlines(&mut self, db: &Connection, roof: i64) -> Vec<Vec<V2>> {
+        let faces = self.shape(db, roof).map_or(&[][..], |r| &r.0.faces);
+        faces.iter().filter(|f| f.sloped).map(|f| f.pts.iter().map(|p| v2(p.x, p.y)).collect()).collect()
+    }
+
+    fn shape(&mut self, db: &Connection, roof: i64) -> Option<&(Roof, f64)> {
         self.0
             .entry(roof)
             .or_insert_with(|| {
@@ -145,7 +155,6 @@ impl Roofs {
                 Some((crate::roof_edge::shape(db, roof, &s).ok()?, crate::roofs::layer_sum(db, s.slab_type).ok()?))
             })
             .as_ref()
-            .and_then(|r| RoofSeat::at(r, x, y))
     }
 }
 

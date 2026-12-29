@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "标记已删除",
  "sketch_edit.tag_all_done": "所有图元均已添加标记",
  "sketch_edit.tag_all_ok": "标记：{n}",
+ "sketch_edit.arranged": "已移动的标注：{n}",
  "sketch_edit.tag_all_fail": "未放置标记：{e}",
  "sketch_edit.dims_ok": "视图中的尺寸标注：{after}（原为 {before}）",
  "sketch_edit.dims_fail": "未创建尺寸标注：{e}",

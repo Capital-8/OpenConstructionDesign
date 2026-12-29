@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "Mặt đứng",
+ "level_props.level.elevation": "Cao độ",
  "level_props.level.storey": "Chiều cao tầng",
  "level_props.level.storey_up": "Đến {name}. Các cao độ phía trên dịch chuyển cùng một khoảng.",
  "level_props.level.storey_down": "Đo từ {name}, cao độ bên dưới.",
  "level_props.level.storey_none": "Không có cao độ nào khác để đo tới.",
- "level_props.level.storey_bad": "Nhập chiều cao lớn hơn 0, ví dụ {ex}."
+ "level_props.level.storey_bad": "Nhập chiều cao lớn hơn 0, ví dụ {ex}.",
+ "level_props.level.from": "Cao độ tham chiếu",
+ "level_props.level.zero": "Cốt 0 dự án",
+ "level_props.level.from_zero": "{v} so với cốt 0 dự án",
+ "level_props.level.storey_under": "Đo đến {name}, cao độ bên trên.",
+ "level_props.level.plan_sheet": "Tạo bản vẽ mặt bằng",
+ "level_props.level.plan_sheet_tip": "Đặt mặt bằng của cao độ mới trên một tờ bản vẽ riêng. Hoàn tác một lần sẽ bỏ cả hai.",
+ "level_props.sheets.pick": "Chọn ít nhất một cao độ"
 }

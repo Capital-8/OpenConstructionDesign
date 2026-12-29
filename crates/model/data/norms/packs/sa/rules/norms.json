@@ -30,6 +30,7 @@
     "paraphrase": "Common stair risers 180 mm maximum, 100 mm minimum.",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.riser"
@@ -64,6 +65,7 @@
     "paraphrase": "Common stair tread depth at least 280 mm.",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.tread"
@@ -97,6 +99,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "In residential apartment buildings (group R2) the main stair and its landing must be at least 1.2 m clear; the landing may not be narrower than the flight."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "sa.sw"
@@ -129,6 +132,7 @@
     "paraphrase": "In villas and inside dwelling units the riser may be up to 200 mm.",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.house.riser"
@@ -161,6 +165,7 @@
     "paraphrase": "In villas and inside dwelling units the tread may be as little as 250 mm.",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.house.tread"
@@ -192,6 +197,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "In villas (group R3) the main stair and landing need only 0.9 m clear."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "sa.house.sw"
@@ -231,6 +237,7 @@
     "paraphrase": "Habitable spaces and corridors need at least 2.3 m ceiling height; kitchens and baths 2.2 m.",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.res.h"
@@ -267,6 +274,7 @@
     "paraphrase": "Occupiable spaces including work rooms need at least 2.3 m ceiling height.",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.off.h"
@@ -301,6 +309,7 @@
     "paraphrase": "Residential travel distance to an exit without sprinklers is about 61 m (76 m with sprinklers).",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ ; table text garbled in extraction, read as 6.1/7.6 with the decimal shifted"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.egr.res"
@@ -334,6 +343,7 @@
     "paraphrase": "Business occupancy without sprinklers about 61 m (about 92 m with sprinklers).",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ ; table text garbled, decimal shifted"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.egr.off"
@@ -369,6 +379,7 @@
     "paraphrase": "Net glazed area for natural light must be at least 8 percent of the floor area of the room.",
     "note": "read 2026-11-14 in an unofficial hosted copy of the 2007 SBC 201 (official 2018/2024 full text on sbc.gov.sa is paid; only contents pages readable); edition may differ"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.day"
@@ -411,6 +422,7 @@
     "paraphrase": "A corridor is at least 1.1 m wide.",
     "note": "read 2026-11-15 in a copy of the 2007 SBC 201 edition; the 2024 edition was not opened, so the number stays unverified"
    },
+   "status": "paid",
    "verified": false,
    "severity": "warning",
    "id": "sa.off.corr"

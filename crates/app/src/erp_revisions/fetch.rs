@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ddc_link::{Client, ErpUrl, Impact, LinkError, RevisionView, TokenStore};
+use ddc_link::{Client, ErpUrl, Impact, LinkError, ProcurementImpact, RevisionView, ScheduleImpact, TokenStore};
 use serde::Deserialize;
 
 use crate::jobs::Progress;
@@ -32,6 +32,28 @@ pub struct Revision {
     pub removed: Option<Vec<String>>,
     /// What the revision does to the estimate in the ERP; `None` until asked.
     pub cost: Option<Cost>,
+    /// What it does to the schedule and to the take-off for purchasing; `None` until asked.
+    pub time: Option<Effect<ScheduleImpact>>,
+    pub buy: Option<Effect<ProcurementImpact>>,
+}
+
+/// One more answer of the ERP about a revision.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Effect<T> {
+    /// The ERP has no such route (an older one).
+    NoRoute,
+    Failed(String),
+    Told(T),
+}
+
+impl<T> Effect<T> {
+    fn of(r: Result<Option<T>, String>) -> Effect<T> {
+        match r {
+            Ok(Some(t)) => Effect::Told(t),
+            Ok(None) => Effect::NoRoute,
+            Err(e) => Effect::Failed(e),
+        }
+    }
 }
 
 /// The answer of the ERP about the estimate of a revision.
@@ -72,6 +94,12 @@ pub trait Source {
     fn diff(&self, revision_id: &str) -> Result<Option<Vec<u8>>, String>;
     /// `ddc-impact/1` of a revision; `None` when the ERP has no such route.
     fn impact(&self, _revision_id: &str) -> Result<Option<Impact>, String> {
+        Ok(None)
+    }
+    fn schedule(&self, _revision_id: &str) -> Result<Option<ScheduleImpact>, String> {
+        Ok(None)
+    }
+    fn procurement(&self, _revision_id: &str) -> Result<Option<ProcurementImpact>, String> {
         Ok(None)
     }
 }
@@ -129,13 +157,28 @@ pub fn with_cost(s: &dyn Source, mut r: Revision) -> Revision {
     r
 }
 
+/// `r` with what it does to the schedule and to purchasing; each may fail on its own.
+pub fn with_effects(s: &dyn Source, mut r: Revision) -> Revision {
+    r.time = Some(Effect::of(s.schedule(&r.revision_id).map(|t| {
+        t.map(|mut t| {
+            let size = |x: &ddc_link::ActivityChange| x.delta_days.unwrap_or(0.0).abs();
+            t.rows.sort_by(|a, b| size(b).total_cmp(&size(a)));
+            t
+        })
+    })));
+    r.buy = Some(Effect::of(s.procurement(&r.revision_id)));
+    r
+}
+
 /// The ERP the model was opened from, with the key kept on this computer.
 pub struct Erp {
     client: Client,
     project: String,
     told: Arc<Progress>,
     url: ErpUrl,
-    /// The last answer was 401.
+    /// What a 404 of the ERP means, for the person.
+    gone: String,
+    /// An answer was 401.
     refused: std::sync::atomic::AtomicBool,
 }
 
@@ -150,13 +193,17 @@ impl Erp {
             project: project.to_string(),
             told: Progress::new(),
             url,
+            gone: String::new(),
             refused: Default::default(),
         }))
     }
 
     fn text(&self, e: LinkError) -> String {
-        let no = e == LinkError::Unauthorized;
-        self.refused.store(no, std::sync::atomic::Ordering::Relaxed);
+        match e {
+            LinkError::Unauthorized => self.refused.store(true, std::sync::atomic::Ordering::Relaxed),
+            LinkError::NotFound(_) if !self.gone.is_empty() => return self.gone.clone(),
+            _ => {}
+        }
         e.to_string()
     }
 
@@ -166,10 +213,25 @@ impl Erp {
             && ddc_link::drop_refused(&LinkError::Unauthorized, &self.url, &self.project, keys)
     }
 
+    /// `gone`: the words for "not there, or no access".
+    pub fn saying(mut self, gone: String) -> Erp {
+        self.gone = gone;
+        self
+    }
+
     /// Steps and counts go to `c`, and its Cancel stops the reading.
     pub fn telling(mut self, c: &Arc<Progress>) -> Erp {
         self.told = c.clone();
         self
+    }
+
+    /// The answer of a route an older ERP may not have.
+    fn optional<T>(&self, r: Result<T, LinkError>) -> Result<Option<T>, String> {
+        match r {
+            Ok(t) => Ok(Some(t)),
+            Err(LinkError::NoRoute(_)) => Ok(None),
+            Err(e) => Err(self.text(e)),
+        }
     }
 
     fn step(&self, key: &'static str, lo: f32, hi: f32, bytes: bool) -> impl Fn(u64, u64) -> bool + '_ {
@@ -184,7 +246,7 @@ impl Erp {
 }
 
 /// Steps of the reading in the task card.
-pub const STAGES: &[&str] = &["erp.step.connect", "erp_revs.step.list", "erp_revs.step.diff", "erp_revs.step.cost"];
+pub const STAGES: &[&str] = &["erp.step.connect", "erp_revs.step.list", "erp_revs.step.diff", "erp_revs.step.cost", "erp_revs.time.title", "erp_revs.buy.title"];
 
 fn revision(v: RevisionView) -> Result<Revision, String> {
     let status = match v.status.as_str() {
@@ -210,6 +272,8 @@ fn revision(v: RevisionView) -> Result<Revision, String> {
         changed: None,
         removed: None,
         cost: None,
+        time: None,
+        buy: None,
     })
 }
 
@@ -231,11 +295,17 @@ impl Source for Erp {
     }
 
     fn impact(&self, revision_id: &str) -> Result<Option<Impact>, String> {
-        let _ = self.step(STAGES[3], 0.7, 1.0, false);
-        match self.client.impact(revision_id) {
-            Ok(i) => Ok(Some(i)),
-            Err(LinkError::NotFound(_)) => Ok(None),
-            Err(e) => Err(self.text(e)),
-        }
+        let _ = self.step(STAGES[3], 0.7, 0.8, false);
+        self.optional(self.client.impact(revision_id))
+    }
+
+    fn schedule(&self, revision_id: &str) -> Result<Option<ScheduleImpact>, String> {
+        let _ = self.step(STAGES[4], 0.8, 0.9, false);
+        self.optional(self.client.schedule_impact(revision_id))
+    }
+
+    fn procurement(&self, revision_id: &str) -> Result<Option<ProcurementImpact>, String> {
+        let _ = self.step(STAGES[5], 0.9, 1.0, false);
+        self.optional(self.client.procurement_impact(revision_id))
     }
 }

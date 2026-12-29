@@ -25,7 +25,7 @@
  "query.status.query_err": "الاستعلام: {e}",
  "query.status.selected": "المحدد: {n}",
  "query.why.computed": "القيمة تُحسب من الهندسة",
- "query.why.curtain": "الواجهات الزجاجية تُعدَّل في خصائصها",
+ "query.why.curtain": "الجدران الستائرية تُعدَّل في خصائصها",
  "query.why.opening_type": "نوع الفتحة يتبع مقاسها: “-> width=… height=…”",
  "query.why.slab_thickness": "سماكة البلاطة يحددها النوع: “-> type=…”",
  "query.why.wall_thickness": "سماكة الجدار يحددها النوع: “-> type=…”",
@@ -45,11 +45,60 @@
  "query.bulk.number": "الرقم",
  "query.bulk.formula": "الصيغة",
  "query.bulk.hint": "صيغة للجميع: width=width+100",
- "query.n.wall": {"zero": "# جدار", "one": "# جدار", "two": "# جداران", "few": "# جدران", "many": "# جداراً", "other": "# جدار"},
- "query.n.door": {"zero": "# باب", "one": "# باب", "two": "# بابان", "few": "# أبواب", "many": "# باباً", "other": "# باب"},
- "query.n.window": {"zero": "# نافذة", "one": "# نافذة", "two": "# نافذتان", "few": "# نوافذ", "many": "# نافذة", "other": "# نافذة"},
- "query.n.opening": {"zero": "# فتحة", "one": "# فتحة", "two": "# فتحتان", "few": "# فتحات", "many": "# فتحة", "other": "# فتحة"},
- "query.n.curtain": {"zero": "# جدار ستائري", "one": "# جدار ستائري", "two": "# جداران ستائريان", "few": "# جدران ستائرية", "many": "# جداراً ستائرياً", "other": "# جدار ستائري"},
- "query.n.floor": {"zero": "# أرضية", "one": "# أرضية", "two": "# أرضيتان", "few": "# أرضيات", "many": "# أرضية", "other": "# أرضية"},
- "query.n.room": {"zero": "# غرفة", "one": "# غرفة", "two": "# غرفتان", "few": "# غرف", "many": "# غرفة", "other": "# غرفة"}
+ "query.n.wall": {
+  "zero": "# جدار",
+  "one": "# جدار",
+  "two": "# جداران",
+  "few": "# جدران",
+  "many": "# جداراً",
+  "other": "# جدار"
+ },
+ "query.n.door": {
+  "zero": "# باب",
+  "one": "# باب",
+  "two": "# بابان",
+  "few": "# أبواب",
+  "many": "# باباً",
+  "other": "# باب"
+ },
+ "query.n.window": {
+  "zero": "# نافذة",
+  "one": "# نافذة",
+  "two": "# نافذتان",
+  "few": "# نوافذ",
+  "many": "# نافذة",
+  "other": "# نافذة"
+ },
+ "query.n.opening": {
+  "zero": "# فتحة",
+  "one": "# فتحة",
+  "two": "# فتحتان",
+  "few": "# فتحات",
+  "many": "# فتحة",
+  "other": "# فتحة"
+ },
+ "query.n.curtain": {
+  "zero": "# جدار ستائري",
+  "one": "# جدار ستائري",
+  "two": "# جداران ستائريان",
+  "few": "# جدران ستائرية",
+  "many": "# جداراً ستائرياً",
+  "other": "# جدار ستائري"
+ },
+ "query.n.floor": {
+  "zero": "# أرضية",
+  "one": "# أرضية",
+  "two": "# أرضيتان",
+  "few": "# أرضيات",
+  "many": "# أرضية",
+  "other": "# أرضية"
+ },
+ "query.n.room": {
+  "zero": "# غرفة",
+  "one": "# غرفة",
+  "two": "# غرفتان",
+  "few": "# غرف",
+  "many": "# غرفة",
+  "other": "# غرفة"
+ }
 }

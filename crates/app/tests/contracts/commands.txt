@@ -431,6 +431,7 @@ str.rebar_schedule | P R | - | ? | ? | todo |
 str.rebar_delete | P R | - | ? | ? | todo |
 str.rebar_toggle | P R | - | ? | ? | todo |
 str.rebar_host | P | - | 0 | once | run |
+mod.change_host | P | - | 0 | once | run |
 str.analytical_export | P R | - | ? | ? | todo |
 str.modal_run | P | - | 0 | once | run |
 view.range | P R | - | ? | ? | todo |
@@ -463,6 +464,7 @@ view.snap_toggle | P | - | 0 | once | todo |
 view.ortho_toggle | P | - | 0 | once | todo |
 help.check_update | P R A | - | 0 | once | todo |
 app.report | P | - | 0 | once | todo |
+app.show_log | P | - | 0 | once | skip | opens the system file manager
 sketch.link_loop | P | - | ? | ? | todo |
 sketch.link_unlink | P | - | ? | ? | todo |
 sketch.link_repick | P | - | ? | ? | todo |

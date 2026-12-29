@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "{name} katına kadar. Üstteki katlar aynı miktarda kayar.",
  "level_props.level.storey_down": "Alttaki {name} katından ölçülür.",
  "level_props.level.storey_none": "Ölçülecek başka kat yok.",
- "level_props.level.storey_bad": "0'dan büyük bir yükseklik girin, örneğin {ex}."
+ "level_props.level.storey_bad": "0'dan büyük bir yükseklik girin, örneğin {ex}.",
+ "level_props.level.from": "Referans kat",
+ "level_props.level.zero": "Proje sıfırı",
+ "level_props.level.from_zero": "proje sıfırından {v}",
+ "level_props.level.storey_under": "Üstteki {name} katına kadar ölçülür.",
+ "level_props.level.plan_sheet": "Plan paftası oluştur",
+ "level_props.level.plan_sheet_tip": "Yeni katın planını kendi paftasına yerleştirir. Tek geri alma ikisini de kaldırır.",
+ "level_props.sheets.pick": "En az bir kat seçin"
 }

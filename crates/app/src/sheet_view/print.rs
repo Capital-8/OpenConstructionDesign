@@ -67,6 +67,8 @@ struct PreviewKey {
     paper: Option<String>,
     landscape: bool,
     ru: bool,
+    /// Changes when a linked model of a schedule is read.
+    links: u64,
 }
 
 /// Page laid out once per `PreviewKey` in paper millimetres (y down from the top-left corner);
@@ -91,6 +93,7 @@ struct PaperText {
     px: f32,
     angle: f32,
     s: String,
+    rgb: Option<[u8; 3]>,
 }
 
 impl Print {
@@ -616,6 +619,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
         paper: p.paper.clone(),
         landscape: p.landscape,
         ru,
+        links: crate::schedule::linked::turn(),
     };
     p.preview.drive(&key, |_| start_build(ed, &key));
     if p.preview.is_running() {
@@ -794,7 +798,8 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         .path()
         .filter(|f| !f.is_empty())
         .map(std::path::PathBuf::from);
-    let schedules = super::sheet_tables(ed, &[key.sheet]);
+    // a preview shows what is there and says what is still being read; the print itself waits
+    let (schedules, _) = crate::schedule::linked::live(|| super::sheet_tables(ed, &[key.sheet]));
     BuildReq {
         file,
         sheet: key.sheet,
@@ -889,7 +894,7 @@ fn build_page(c: Composed) -> PreviewPage {
                     shapes.push(Prim::Fill(mesh));
                 }
             }
-            Mark::Text { pos, h, rot, s, .. } => {
+            Mark::Text { pos, h, rot, s, rgb, .. } => {
                 let px = h as f32 * k;
                 if px < 0.05 {
                     continue;
@@ -897,7 +902,7 @@ fn build_page(c: Composed) -> PreviewPage {
                 let angle = -(rot as f32).to_radians();
                 let asc = px * 0.9;
                 let at = sp(&pos).to_vec2() + Vec2::new(asc * angle.sin(), -asc * angle.cos());
-                texts.push(PaperText { at, px, angle, s });
+                texts.push(PaperText { at, px, angle, s, rgb });
             }
         }
     }
@@ -947,6 +952,7 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
         if px < 2.0 {
             continue;
         }
+        let ink = t.rgb.map_or(ink, |c| Color32::from_rgb(c[0], c[1], c[2]));
         let g = painter.layout_no_wrap(t.s.clone(), egui::FontId::proportional(px), ink);
         let origin = at(Pos2::ZERO + t.at);
         painter.add(egui::epaint::TextShape::new(origin, g, ink).with_angle(t.angle));
@@ -1190,6 +1196,7 @@ mod tests {
             paper: None,
             landscape: true,
             ru: false,
+            links: 0,
         };
         let req = build_request(&ed, &key);
         assert!(req.file.is_none(), "nothing to open on a worker");

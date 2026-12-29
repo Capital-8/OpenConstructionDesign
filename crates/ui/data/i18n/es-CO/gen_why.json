@@ -55,7 +55,7 @@
  "gen.why.e.tree_rows": "{n} árbol(es) en hileras a lo largo de la calle y los caminos, a {gap} m de distancia",
  "gen.why.e.cost_items": "{failed} de {of} partidas no lo cumplen: coste {cost} en el nivel {tier} (peso {weight})",
  "gen.why.e.cost_measured": "medido {m}: coste {cost} en el nivel {tier} (peso {weight})",
- "gen.why.e.wet_stack": "la planta {k} pidió no tener locales húmedos; toma los aseos de la columna de la planta {a} por las mismas bajantes",
+ "gen.why.e.wet_stack": "la planta {k} pidió no tener espacios húmedos; toma los aseos de la columna de la planta {a} por las mismas bajantes",
  "gen.why.e.envelope": "envolvente de {area} m2 dentro de los retranqueos; ocupación del solar {cover}",
  "gen.why.e.coverage": "ocupación {cover}, como máximo {max}",
  "gen.why.e.far": "coeficiente de edificabilidad {far}, como máximo {max}",

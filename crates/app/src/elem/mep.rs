@@ -71,7 +71,7 @@ fn run_system(m: &Model, id: i64) -> Result<f64, Error> {
 /// A run keeps its network kind: a duct system takes no pipe, so the refusal says which kind
 /// the run is and the picker stays as it was.
 fn set_system(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
-    let mut s = m.mep_run(id)?;
+    let s = m.mep_run(id)?;
     let Some(sys) = m.mep_systems()?.into_iter().find(|x| x.id == v as i64) else {
         return refuse(tr("mep.row.no_system", &[]));
     };
@@ -82,8 +82,7 @@ fn set_system(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
             &[("system", sys.name.as_str()), ("kind", kind.as_str())],
         ));
     }
-    s.system = sys.id;
-    m.update_mep_run(id, &s)
+    m.mep_set_run_system(id, sys.id).map(drop).map_err(says)
 }
 
 fn run_elevation(m: &Model, id: i64) -> Result<f64, Error> {
@@ -98,7 +97,7 @@ fn set_elevation(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     };
     let d = v - z0;
     s.points.iter_mut().for_each(|p| p.2 += d);
-    m.mep_edit_run(id, &s).map_err(says)
+    m.mep_set_run(id, &s).map_err(says)
 }
 
 fn run_slope(m: &Model, id: i64) -> Result<f64, Error> {
@@ -116,7 +115,7 @@ fn set_slope(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
         .map(|p| (p.x, p.y, p.z))
         .collect();
     s.slope = v;
-    m.mep_edit_run(id, &s).map_err(says)
+    m.mep_set_run(id, &s).map_err(says)
 }
 
 fn run_length(m: &Model, id: i64) -> Result<f64, Error> {
@@ -136,7 +135,7 @@ fn run_roll(m: &Model, id: i64) -> Result<f64, Error> {
 fn set_roll(m: &mut Model, id: i64, v: f64) -> Result<(), Error> {
     let mut s = m.mep_run(id)?;
     s.roll = Some(v);
-    m.mep_edit_run(id, &s).map_err(says)
+    m.mep_set_run(id, &s).map_err(says)
 }
 
 /// Direction of the last leg in plan; a vertical leg has none.
@@ -330,11 +329,14 @@ pub fn rows() -> Vec<Row> {
     ]
 }
 
+/// Rows the run panel draws itself, with its size fields.
+const IN_HEAD: [&str; 4] = ["mep.row.system", "mep.row.elevation", "mep.row.slope", "mep.row.material"];
+
 /// Rows of a selected run, drawn by the run panel under its size fields. The size fields keep
 /// an edit buffer, so a change made here drops it and the next frame reads the new section.
 pub fn run_rows(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     let rev = ed.revision;
-    crate::geom_props::show(ui, ed, "mep_run", id);
+    crate::geom_props::show_rows(ui, ed, "mep_run", id, |r| !IN_HEAD.contains(&r.key));
     if ed.revision != rev {
         ed.big.edit = None;
     }

@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n}টি উপাদান: দৈর্ঘ্য ইঞ্চি থেকে মিটারে রূপান্তরিত হয়েছে",
  "io.w.ifcImpFeet": "{n}টি উপাদান: দৈর্ঘ্য ফুট থেকে মিটারে রূপান্তরিত হয়েছে",
  "io.w.ifcImpByHeight": "{n}টি {class}: ফাইলের কোনো তলায় নেই, উচ্চতা অনুযায়ী একটি তলায় রাখা হয়েছে",
+ "io.w.ifcImpClassesLeft": "ফাইলে বাছা IFC ক্লাস নেওয়া হয়নি, এই প্রকল্পে উপাদান বা নিজস্ব পছন্দ আছে: {list}",
  "io.w.ifcImpPhaseLine": "{n}টি উপাদান: {how}",
  "io.w.ifcImpOpenJoints": "{n}টি স্থান: ফাইলে কোনো ফিটিং ছাড়াই পাইপ বা ডাক্ট রান মিলিত হয়েছে, কনুই যোগ না করে খোলা জোড়সহ আলাদা রান হিসেবে রাখা হয়েছে (দুটি জুড়তে তাদের {property} প্রপার্টি মুছুন)",
  "io.w.ifcImpStatusIn": "ফাইলে স্ট্যাটাস {status}",
@@ -83,5 +84,6 @@
  "io.w.compImpNoTriangles": "ত্রিভুজবিহীন {n}টি প্রিমিটিভ বাদ দেওয়া হয়েছে",
  "io.w.compImpNotClosed": "মেশগুলো একত্রে বদ্ধ নয়: আয়তন 0",
  "io.w.compImpFewCorners": "3টির কম কোণযুক্ত {n}টি ফেস",
- "io.w.compImpNotTessellated": "{n} × {type} টেসেলেট করা হয়নি"
+ "io.w.compImpNotTessellated": "{n} × {type} টেসেলেট করা হয়নি",
+ "io.w.u_typical": "সাধারণ মান রয়েছে, যাচাই করুন: {materials}"
 }

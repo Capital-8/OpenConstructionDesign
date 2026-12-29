@@ -714,6 +714,7 @@ fn repeated_and_zero_length_edges_are_not_drawn() {
             edge((0.0, 0.0), (0.0, 3.0)),
         ],
         bbox: [0.0, 0.0, 4.0, 3.0],
+        dims: None,
     };
     let s = sheet(&view, "gost", 50.0, gost_fields(), LengthUnits::Metric);
     let n = s
@@ -862,4 +863,241 @@ fn pale_fills_and_hatch_arcs_keep_their_tone_in_dwg_and_a_logo_is_named() {
         }
     }
     assert_eq!(seen, (Some("255".into()), Some(HATCH_ACI)), "7 would print the pale fill black");
+}
+
+#[test]
+fn a_dimension_style_sets_height_colour_and_figure_on_paper_in_pdf_and_in_dxf() {
+    use ddc_model::{DimKind, DimRef, DimSpec};
+    let (_, mut m) = plan_model();
+    let lv = m.level_list().unwrap()[0].0;
+    let dim = |m: &mut Model, y: f64| {
+        m.add_dim(&DimSpec {
+            level: lv,
+            kind: DimKind::Linear,
+            refs: vec![DimRef::Point((0.0, y)), DimRef::Point((4.2368, y))],
+            dir: (1.0, 0.0),
+            side: 1.0,
+            offset: 0.5,
+            tier: -1,
+            auto: false,
+        })
+        .unwrap()
+    };
+    let styled = dim(&mut m, 0.0);
+    dim(&mut m, 2.0);
+    let red = [200, 16, 32];
+    let s = ddc_model::DimStyle {
+        name: "Site".into(),
+        height_mm: 4.0,
+        ends: ddc_model::DimEnds::Dot,
+        units: ddc_model::DimUnits::M,
+        round_mm: 10.0,
+        color: Some(red),
+        ..Default::default()
+    };
+    m.add_dim_style(&s, &[styled], &[]).unwrap();
+    let v = m.plan_view(&PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+    let d = compose(&SheetSpec {
+        paper: "A3".into(),
+        landscape: true,
+        standard: "iso".into(),
+        pens: None,
+        fields: BTreeMap::new(),
+        viewports: vec![Viewport { view: &v, scale: 50.0, rect: Some([20.0, 80.0, 300.0, 200.0]), title: String::new() }],
+        units: LengthUnits::Metric,
+        area_unit: None,
+        logo: None,
+        words: None,
+    })
+    .unwrap();
+    let texts: Vec<(&str, f64, Option<[u8; 3]>)> = d
+        .marks
+        .iter()
+        .filter_map(|(vp, k)| match k {
+            Mark::Text { s, h, rgb, layer, .. } if vp.is_some() && *layer == DIMS => Some((s.as_str(), *h, *rgb)),
+            _ => None,
+        })
+        .collect();
+    let own = texts.iter().find(|t| t.2.is_some()).expect("the styled figure");
+    assert_eq!((own.0.replace(',', "."), own.1, own.2), ("4.24".to_string(), 4.0, Some(red)));
+    assert!(texts.iter().any(|t| t.0 == "4237" && t.2.is_none()), "{texts:?}");
+    let dots = d.marks.iter().filter(|(_, k)| matches!(k, Mark::Fill { rgb: Some(c), layer, .. } if *c == red && *layer == DIMS)).count();
+    assert_eq!(dots, 2);
+    // the colour reaches both files
+    let of = |t: &str| d.to_pdf_sheet().items.into_iter().filter(|i| matches!(i, pdf::Item::Text { string, rgb, .. } if *rgb == red && string.replace(',', ".") == t)).count();
+    assert_eq!(of("4.24"), 1);
+    let dxf = crate::dxf::write_string(&d.to_dxf());
+    let packed = (200 << 16) | (16 << 8) | 32;
+    assert!(dxf.lines().any(|l| l.trim() == packed.to_string()), "true colour in the DXF");
+}
+
+#[test]
+fn the_outer_chains_of_a_view_are_drawn_in_the_style_the_view_names() {
+    let (plain, mut m) = plan_model();
+    let lv = m.level_list().unwrap()[0].0;
+    let red = [200, 16, 32];
+    let s = ddc_model::DimStyle {
+        name: "Outer".into(),
+        height_mm: 9.0,
+        ends: ddc_model::DimEnds::Dot,
+        units: ddc_model::DimUnits::M,
+        round_mm: 10.0,
+        color: Some(red),
+        ..Default::default()
+    };
+    let id = m.add_dim_style(&s, &[], &[]).unwrap();
+    m.edit_view_gfx(ddc_model::ViewKey::Plan(lv), |g| g.dim_style = Some(id)).unwrap();
+    let v = m.plan_view(&PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+    let draw = |v: &PlanView| {
+        compose(&SheetSpec {
+            paper: "A1".into(),
+            landscape: true,
+            standard: "iso".into(),
+            pens: None,
+            fields: BTreeMap::new(),
+            viewports: vec![Viewport { view: v, scale: 50.0, rect: Some([100.0, 100.0, 500.0, 400.0]), title: String::new() }],
+            units: LengthUnits::Metric,
+            area_unit: None,
+            logo: None,
+            words: None,
+        })
+        .unwrap()
+    };
+    let outer: Vec<(Side, u8, f64)> = v
+        .prims
+        .iter()
+        .filter_map(|p| match p {
+            ViewPrim::Dim { side, chain, value, .. } if *chain < ddc_model::INNER_CHAIN => Some((*side, *chain, *value)),
+            _ => None,
+        })
+        .collect();
+    assert!(outer.iter().any(|o| o.1 == 0) && outer.iter().any(|o| o.1 == 1), "{outer:?}");
+    let d = draw(&v);
+    let mut figures: Vec<(String, f64)> = d
+        .marks
+        .iter()
+        .filter_map(|(_, k)| match k {
+            Mark::Text { s, h, rgb: Some(c), layer, .. } if *c == red && *layer == DIMS => Some((s.replace(',', "."), *h)),
+            _ => None,
+        })
+        .collect();
+    let mut want: Vec<(String, f64)> = outer.iter().map(|o| (format!("{:.2}", (o.2 * 100.0).round() / 100.0), 9.0)).collect();
+    figures.sort_by(|a, b| a.0.cmp(&b.0));
+    want.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(figures, want, "every size in metres, 9 mm high");
+    let dots = d.marks.iter().filter(|(_, k)| matches!(k, Mark::Fill { rgb: Some(c), layer, .. } if *c == red && *layer == DIMS)).count();
+    assert_eq!(dots, 2 * outer.len());
+    // the lines of the chains of the south side stand a row of their figures apart
+    let mut rows: Vec<f64> = d
+        .marks
+        .iter()
+        .filter_map(|(_, k)| match k {
+            Mark::Line { pts, rgb: Some(c), layer, .. } if *c == red && *layer == DIMS && pts.len() == 2 && (pts[0][1] - pts[1][1]).abs() < 1e-6 => Some(pts[0][1]),
+            _ => None,
+        })
+        .collect();
+    rows.sort_by(f64::total_cmp);
+    rows.dedup_by(|a, b| (*a - *b).abs() < 1e-6);
+    let row = 9.0 + s.text_gap_mm + 2.0;
+    assert!(rows.windows(2).any(|w| (w[1] - w[0] - row).abs() < 1e-6), "{rows:?}, wanted {row} apart");
+    // without the setting nothing of the sheet differs from before
+    assert!(plain.dims.is_none());
+    assert!(!draw(&plain).marks.iter().any(|(_, k)| matches!(k, Mark::Text { rgb: Some(_), layer, .. } if *layer == DIMS)));
+}
+
+#[test]
+fn the_rows_of_chains_part_only_for_figures_that_need_it() {
+    let dim = serde_json::json!({"first": 10.0, "step": 8.0});
+    let s = |height_mm| ddc_model::DimStyle { height_mm, text_gap_mm: 1.0, ..Default::default() };
+    assert_eq!(chain_rows(&dim, None), (10.0, 8.0));
+    assert_eq!(chain_rows(&dim, Some(&s(2.5))), (10.0, 8.0));
+    assert_eq!(chain_rows(&dim, Some(&s(6.0))), (10.0, 9.0));
+    assert_eq!(chain_rows(&dim, Some(&s(12.0))), (15.0, 15.0));
+}
+
+#[test]
+fn a_dwg_goes_on_the_layers_of_the_office() {
+    let s = a3_gost(&plan());
+    let list = [("1", "Plan", &s)];
+    let plain = super::to_dwg(&list).unwrap().0;
+    let mut t = LayerTable::default();
+    assert_eq!(super::to_dwg_on(&list, Some(&t)).unwrap().0, plain, "the program's own table changes nothing");
+    t.rows[CUT] = LayerRow { name: "Office-Walls".into(), color: 1, weight: 0.7 };
+    t.rows[HATCH] = LayerRow { name: "Office-Fill".into(), color: 3, weight: 0.0 };
+    t.rows[DIMS].name = "Office-Text".into();
+    t.rows[TAGS].name = "Office-Text".into();
+    assert_eq!(LayerTable::from_text(&t.to_text()).unwrap(), t);
+    let doc = crate::dwg::read_bytes(&super::to_dwg_on(&list, Some(&t)).unwrap().0).unwrap();
+    let layer = |n: &str| doc.layers.iter().filter(|l| l.name == n).collect::<Vec<_>>();
+    assert!(layer("Cut").is_empty() && layer("Dims").is_empty());
+    let walls = layer("Office-Walls");
+    assert_eq!((walls.len(), walls[0].color), (1, 1));
+    assert!(walls[0].extra.iter().any(|p| p.code == 370 && p.value.trim() == "70"), "{:?}", walls[0].extra);
+    assert_eq!((layer("Office-Fill")[0].color, layer("Office-Text").len()), (3, 1));
+    let of = |n: &str| -> Vec<crate::dxf::Common> {
+        let all = doc.blocks.iter().flat_map(|b| &b.entities);
+        all.filter_map(|e| match e {
+            crate::dxf::Entity::Line(x) => Some(x.common.clone()),
+            crate::dxf::Entity::LwPolyline(x) => Some(x.common.clone()),
+            _ => None,
+        })
+        .filter(|c| c.layer == n)
+        .collect()
+    };
+    let (cut, fill) = (of("Office-Walls"), of("Office-Fill"));
+    assert!(!cut.is_empty() && !fill.is_empty());
+    assert!(cut.iter().all(|c| c.lineweight.is_none_or(|w| w == -1)), "the layer's weight rules: {:?}", cut[0]);
+    assert!(fill.iter().all(|c| c.color.is_none_or(|i| i == 256)), "the layer's colour rules: {:?}", fill[0]);
+}
+
+#[test]
+fn a_layer_table_lives_in_the_project_and_refuses_faults() {
+    let mut m = Model::open(":memory:").unwrap();
+    let mut t = LayerTable::default();
+    save_dwg_layers(&mut m, &t).unwrap();
+    assert_eq!(dwg_layers(&m).unwrap(), None);
+    t.rows[CUT].name = "W".into();
+    save_dwg_layers(&mut m, &t).unwrap();
+    assert_eq!(dwg_layers(&m).unwrap().as_ref(), Some(&t));
+    let mut bad = t.clone();
+    bad.rows[TAGS] = LayerRow { name: "w".into(), color: 5, weight: 0.0 };
+    assert_eq!(bad.issues(), [LayerIssue::Same(TAGS, CUT)]);
+    bad.rows[TAGS].name = "a|b".into();
+    assert!(save_dwg_layers(&mut m, &bad).is_err());
+    assert_eq!(dwg_layers(&m).unwrap().as_ref(), Some(&t));
+    m.undo().unwrap();
+    assert_eq!(dwg_layers(&m).unwrap(), None);
+    for text in ["{}", "[", r#"{"format":"ocd.dwg_layers","version":2,"rows":[]}"#, r#"{"format":"ocd.dwg_layers","version":1,"rows":[{"part":"x","name":"y"}]}"#] {
+        assert!(LayerTable::from_text(text).is_err(), "{text}");
+    }
+}
+
+#[test]
+fn a_layer_colour_reaches_grey_fills_and_spares_coloured_ones() {
+    let ring = vec![vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]];
+    let fill = |rgb| super::solid_hatch(&ring, rgb, LAYERS[HATCH], &|p| p);
+    let mut doc = a3_gost(&plan()).to_dxf();
+    doc.entities = vec![fill([128; 3]), fill([200, 30, 30])];
+    let mut t = LayerTable::default();
+    t.rows[HATCH].color = 3;
+    t.apply(&mut doc);
+    let own = |e: &crate::dxf::Entity| matches!(e, crate::dxf::Entity::Unknown(r) if r.iter().any(|p| p.code == 420));
+    assert_eq!(doc.entities.iter().map(own).collect::<Vec<_>>(), [false, true]);
+}
+
+#[test]
+fn an_unreadable_layer_table_does_not_stop_the_dwg() {
+    let mut m = plan_model().1;
+    let id = m.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let sheets = vec![(id, m.sheet(id).unwrap())];
+    let plain = model_to_dwg(&m, sheets.clone()).unwrap();
+    let newer = LayerTable::default().to_text().replace("\"version\": 1", "\"version\": 9");
+    m.set_prop("dwg_layers", 0, "table", Some((rusqlite::types::Value::Text(newer), ""))).unwrap();
+    assert_eq!(dwg_layers(&m), Err(LayerFileError::Version("9".into())));
+    let f = model_to_dwg(&m, sheets).unwrap();
+    assert_eq!(f.bytes, plain.bytes, "the program's own layers");
+    assert!(f.notes[0].contains("DWG layers") && f.notes[0].contains("Save"), "{:?}", f.notes);
+    // the way out the note names
+    save_dwg_layers(&mut m, &LayerTable::default()).unwrap();
+    assert_eq!(dwg_layers(&m), Ok(None));
 }

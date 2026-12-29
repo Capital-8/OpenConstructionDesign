@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Розкладка плит",
+ "ceiling_grid.on": "Розкласти плити",
+ "ceiling_grid.centred": "По центру",
+ "ceiling_grid.corner": "Від кута",
+ "ceiling_grid.click": "Від місця клацання",
+ "ceiling_grid.full": "Цілі плити",
+ "ceiling_grid.cut": "Підрізані плити",
+ "ceiling_grid.joints": "Довжина швів",
+ "ceiling_grid.centre": "Вирівняти сітку по центру",
+ "ceiling_grid.x": "Початок X",
+ "ceiling_grid.y": "Початок Y"
+}

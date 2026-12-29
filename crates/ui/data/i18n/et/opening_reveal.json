@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Asukoht seinas",
+ "opening_reveal.from": "Mõõdetud alates",
+ "opening_reveal.axis": "Seina telg",
+ "opening_reveal.outer": "Välispind",
+ "opening_reveal.inner": "Sisepind",
+ "opening_reveal.layer": "Kihi {n} väliskülg: {name}",
+ "opening_reveal.offset": "Nihe sissepoole",
+ "opening_reveal.over": "Sein lengi peal",
+ "opening_reveal.left": "Vasakul, väljast vaadates",
+ "opening_reveal.right": "Paremal, väljast vaadates",
+ "opening_reveal.why.wall": "Ristkülikukujuline ava: sein on kaarjas, kaldus või virnastatud",
+ "opening_reveal.why.family": "Ristkülikukujuline ava: perekond ei anna lengi sügavust või lõikab oma kuju",
+ "opening_reveal.why.joint": "Ristkülikukujuline ava: seina ots, nurk või liitumine on liiga lähedal",
+ "opening_reveal.why.edge": "Ristkülikukujuline ava: seina serv või teine ava on liiga lähedal",
+ "opening_reveal.why.size": "Ristkülikukujuline ava: ülekatted ei jäta midagi avatuks"
+}

@@ -4,8 +4,8 @@
  "view_range.cut": "剖切面",
  "view_range.bottom": "底部",
  "view_range.depth": "视图深度",
- "view_range.cut.hint": "剖切面相对于楼层标高的高度。与之相交的元素将以剖切方式显示。",
- "view_range.bottom.hint": "范围底部，相对于楼层标高。允许为零或负值。",
+ "view_range.cut.hint": "剖切面相对于标高的高度。与之相交的元素将以剖切方式显示。",
+ "view_range.bottom.hint": "范围底部，相对于标高。允许为零或负值。",
  "view_range.depth.hint": "视图向底部以下延伸的距离。零或更大。",
  "view_range.err.number": "请在每个字段中输入长度",
  "view_range.err.not_finite": "请在每个字段中输入长度",
@@ -17,5 +17,8 @@
  "view_range.crop.small": "裁剪区域每边至少 0.1 米",
  "view_range.far": "远裁剪",
  "view_range.far.hint": "视图深度之外不绘制任何内容，图纸和打印中也是如此。",
- "view_range.far.err": "视图深度是大于零的长度"
+ "view_range.far.err": "视图深度是大于零的长度",
+ "view_range.anno": "裁剪区域外的注释",
+ "view_range.anno.hint": "尺寸、标记、轴线和注释可超出裁剪区域的距离,以图纸上的毫米计。留空:与裁剪区域一同结束。",
+ "view_range.anno.err": "请输入 0 到 200 mm"
 }

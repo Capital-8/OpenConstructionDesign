@@ -11,7 +11,7 @@
  "faults.cat.wall": "Duvar",
  "faults.cat.slab": "Döşeme",
  "faults.cat.opening": "Açıklık",
- "faults.cat.curtain_wall": "Cephe perdesi",
+ "faults.cat.curtain_wall": "Giydirme cephe",
  "faults.cat.ramp": "Rampa",
  "faults.cat.zone": "Bölge",
  "faults.cat.model_data": "Dosya verileri",

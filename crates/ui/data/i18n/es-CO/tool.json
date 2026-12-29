@@ -23,7 +23,7 @@
  "hint.ceiling.next": "Techo: punto siguiente · Intro — finalizar · Esc — cancelar",
  "hint.stair.first": "Escalera: indique el inicio del tramo · Esc — salir de la herramienta",
  "hint.stair.end": "Escalera: indique el final del tramo · Esc — eliminar el punto inicial",
- "hint.railing.first": "Barandilla: primer punto del recorrido o una escalera («Seleccionar elemento base») · Esc — cancelar",
+ "hint.railing.first": "Barandilla: primer punto del recorrido o una escalera («Seleccionar elemento anfitrión») · Esc – cancelar",
  "hint.railing.next": "Barandilla: punto siguiente · Intro — finalizar · Esc — cancelar",
  "hint.shaft.first": "Hueco: primer punto del boceto · Esc — cancelar",
  "hint.shaft.next": "Hueco: punto siguiente · Intro — finalizar · Esc — cancelar",
@@ -48,7 +48,7 @@
  "tool.err.open_loop": "Boceto abierto: se necesitan al menos tres puntos",
  "tool.err.pick": "Nada que seleccionar",
  "tool.err.no_region": "No hay un contorno de muros cerrado bajo el cursor",
- "tool.err.no_host": "No hay elemento base bajo el cursor",
+ "tool.err.no_host": "No hay elemento anfitrión bajo el cursor",
  "tool.err.no_grids": "No hay intersecciones de ejes",
  "tool.err.model": "No registrado",
  "opt.type": "Tipo",
@@ -69,7 +69,7 @@
  "opt.just.left": "Izquierda",
  "opt.just.right": "Derecha",
  "opt.auto_rail": "Barandilla automática",
- "opt.pick_host": "Seleccionar elemento base",
+ "opt.pick_host": "Seleccionar elemento anfitrión",
  "opt.slope_pct": "Pendiente",
  "unit.m": "m"
 }

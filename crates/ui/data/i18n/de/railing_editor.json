@@ -4,7 +4,7 @@
  "railing.check.height_tip": "Höhe des Geländers; mindestens {limit}.",
  "railing.check.gap": "Abstand",
  "railing.check.gap_tip": "Lichter Abstand zwischen den Stäben; höchstens {limit}, damit kein Kind hindurchpasst.",
- "railing.follows": "Folgt seiner Treppe: Seite und Ebene werden an der Treppe gesetzt",
+ "railing.follows": "Folgt seiner Treppe: Seite und Geschoss werden an der Treppe gesetzt",
  "railing.select_stair": "Treppe wählen",
- "railing.select_stair_tip": "Die Treppe wählen, der das Geländer folgt ({n}), um Seiten und Ebene zu ändern."
+ "railing.select_stair_tip": "Die Treppe wählen, der das Geländer folgt ({n}), um Seiten und Geschoss zu ändern."
 }

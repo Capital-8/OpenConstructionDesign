@@ -71,7 +71,7 @@
  "gen.rule.steel.hangar.crane.count.title": "クレーン",
  "gen.rule.steel.hangar.crane_headroom.desc": "クレーン走行桁からトラス下弦材までの高さ。クレーン桁とホイストの余地。",
  "gen.rule.steel.hangar.crane_headroom.title": "クレーン頭上高さ",
- "gen.rule.steel.hangar.door_jamb.desc": "扉が重なる格納庫ドアの両側に残す壁。",
+ "gen.rule.steel.hangar.door_jamb.desc": "ドアが重なる格納庫ドアの両側に残す壁。",
  "gen.rule.steel.hangar.door_jamb.title": "ドア脇柱",
  "gen.rule.steel.hangar.door_min.desc": "格納庫ドアの最小の幅と高さ。これより小さいホールは不可です。",
  "gen.rule.steel.hangar.door_min.title": "最小格納庫ドア",

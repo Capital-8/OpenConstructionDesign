@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Pinta-alakaavio",
+ "area_scheme.menu": "Oma pinta-alakaavio päälle/pois",
+ "area_scheme.new": "Uusi pinta-alakaavio",
+ "area_scheme.share": "Laskettava osuus",
+ "area_scheme.counted": "Laskettu ala",
+ "area_scheme.drawn": "Piirretty ala",
+ "area_scheme.draw": "Piirrä alue",
+ "area_scheme.overlap": "Ääriviiva menee alueen ”{name}” päälle",
+ "area_scheme.auto": "Alue {n}",
+ "hint.scheme_area.first": "Alueen ääriviivan ensimmäinen piste",
+ "hint.scheme_area.pick": "Luo alue napsauttamalla suljetun seinäkehän sisällä",
+ "tool.scheme_area": "Kaavion alue"
+}

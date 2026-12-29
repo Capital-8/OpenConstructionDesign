@@ -545,6 +545,17 @@ enum Choice {
 
 static NEXT_SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
+/// A load that waits for the checks of its families.
+#[derive(Debug)]
+pub struct Held {
+    id: u64,
+    q: overwrite::OwAsk,
+    /// Its families had edits when it was asked for.
+    dirty: bool,
+    /// How its own checks ended; `false`: they were stopped.
+    end: Option<bool>,
+}
+
 /// Documents and the active tab (UI thread).
 #[derive(Default)]
 pub struct State {
@@ -562,6 +573,8 @@ pub struct State {
     pub ow: Option<overwrite::OwAsk>,
     /// How the overwrite question raised by the project's Save ended; read by `project_answer`.
     pub resume: Option<overwrite::Resume>,
+    /// Loads whose families are still checked, in the order they were asked for.
+    pub held: Vec<Held>,
     /// Project lists and the model revision they were read at (no SQL on every frame).
     pub project: Project,
     pub project_rev: Option<(u64, u64)>,
@@ -833,8 +846,9 @@ pub fn discard_drafts() {
 
 fn drop_drafts(st: &mut State) {
     st.ask = None;
-    // the dropped edits were what the overwrite question was about
+    // the dropped edits were what the overwrite question or the waiting load was about
     st.ow = None;
+    st.held.clear();
     st.resume = None;
     st.docs.retain(|d| !d.doc.dirty);
     for d in &mut st.docs {
@@ -874,9 +888,84 @@ pub fn save_drafts(ed: &mut Editor, cat: &Catalog) -> bool {
         with(|s| *s = st);
         return false;
     }
+    let q = overwrite::OwAsk::plain(overwrite::Then::Project, 0);
+    if waits(ed, cat, &mut st, &q) {
+        st.open = true;
+        with(|s| *s = st);
+        return false;
+    }
     let ok = load_all(&mut st, &mut |d, w| load_set::load_set(ed, cat, d, w));
     with(|s| *s = st);
     ok
+}
+
+/// The documents the load `q` writes.
+fn docs_of(st: &State, q: &overwrite::OwAsk) -> Vec<usize> {
+    match q.then {
+        overwrite::Then::Load(sn) | overwrite::Then::Close(Ask::Tab(sn)) => pos(st, sn).into_iter().collect(),
+        overwrite::Then::Close(Ask::Window) | overwrite::Then::Project => dirty_ix(st),
+    }
+}
+
+/// The families of the load `q` are still checked: `true`, and the load goes on by itself
+/// (`windows`) once they are. Nothing is written until then.
+fn waits(ed: &Editor, cat: &Catalog, st: &mut State, q: &overwrite::OwAsk) -> bool {
+    // asked for again while it waits: the one that waits loads the text as it is then
+    if st.held.iter().any(|h| h.q.then == q.then) {
+        return true;
+    }
+    let which = docs_of(st, q);
+    let dirty = which.iter().any(|&i| st.docs[i].doc.dirty);
+    let id = NEXT_SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let names: Vec<String> = which.iter().map(|&i| st.docs[i].name()).collect();
+    let checks = load_set::checks(&ed.model, &st.docs, &which);
+    let on = crate::family_load::later_or(&names.join(", "), checks, move |_, whole| {
+        with(|s| {
+            if let Some(h) = s.held.iter_mut().find(|h| h.id == id) {
+                h.end = Some(whole);
+            }
+        });
+    });
+    if on {
+        let text = |n: &str| cat.tf("ux_library.loading", &[("file", n), ("stage", &cat.t("ux_library.stage.check"))]);
+        for &i in &which {
+            st.docs[i].msg = Some((false, text(&st.docs[i].name())));
+        }
+        st.held.push(Held { id, q: q.clone(), dirty, end: None });
+    }
+    on
+}
+
+/// Runs the load `q`, its question answered: at once, or when its families are checked.
+fn go(ed: &mut Editor, cat: &Catalog, st: &mut State, q: overwrite::OwAsk) {
+    if !waits(ed, cat, st, &q) {
+        confirm_overwrite(st, q, true, &mut |d, w| load_set::load_set(ed, cat, d, w));
+    }
+}
+
+/// Loads whose own checks have ended go on, or are dropped with every edit kept; the others wait.
+fn go_held(ed: &mut Editor, cat: &Catalog) {
+    let ended = |s: &mut State| s.held.iter().position(|h| h.end.is_some()).map(|i| s.held.remove(i));
+    while let Some(Held { q, dirty, end, .. }) = with(ended) {
+        let mut st = with(std::mem::take);
+        let which = docs_of(&st, &q);
+        // another load wrote the same edits first: only the closing is left to do
+        let written = dirty && which.iter().all(|&i| !st.docs[i].doc.dirty);
+        // a question that is up stays up
+        let ask = st.ask.take();
+        if !written {
+            for i in which {
+                st.docs[i].msg = None;
+            }
+        }
+        match end == Some(true) {
+            true if written => confirm_overwrite(&mut st, q, true, &mut |_, _| Ok(())),
+            true => go(ed, cat, &mut st, q),
+            false => confirm_overwrite(&mut st, q, false, &mut |_, _| Ok(())),
+        }
+        st.ask = st.ask.take().or(ask);
+        with(|s| *s = st);
+    }
 }
 
 /// The project's Save stopped on the overwrite question, which the family window now shows.
@@ -885,7 +974,12 @@ pub fn asks_overwrite() -> bool {
 }
 
 fn asks_project(st: &State) -> bool {
-    st.ow.as_ref().is_some_and(|q| q.then == overwrite::Then::Project)
+    st.ow.iter().chain(st.held.iter().map(|h| &h.q)).any(|q| q.then == overwrite::Then::Project)
+}
+
+/// The project's Save waits for families that are still checked, not for an answer.
+pub fn waits_for_checks() -> bool {
+    with(|st| st.held.iter().any(|h| h.q.then == overwrite::Then::Project))
 }
 
 /// How that question ended; None while it is still shown. A question gone without an answer
@@ -1205,6 +1299,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     if !offered.is_empty() {
         with(|st| ai_draft::open(st, &app.ed, offered));
     }
+    go_held(&mut app.ed, &app.sh.cat);
     if !with(|s| s.open) {
         return;
     }
@@ -1278,14 +1373,23 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             st.ow = Some(q);
         } else {
             let (ed, cat) = (&mut app.ed, &app.sh.cat);
-            answer(&mut st, c, &mut |d, w| load_set::load_set(ed, cat, d, w));
+            match st.ask {
+                Some(a) if c == Choice::Load => {
+                    st.ask = None;
+                    go(ed, cat, &mut st, overwrite::OwAsk::plain(overwrite::Then::Close(a), 0));
+                }
+                _ => answer(&mut st, c, &mut |d, w| load_set::load_set(ed, cat, d, w)),
+            }
         }
     }
     let yes = st.ow.as_ref().and_then(|q| overwrite::modal(ctx, &app.sh.theme, &app.sh.cat, q));
     if let Some(yes) = yes {
         if let Some(q) = st.ow.take() {
             let (ed, cat) = (&mut app.ed, &app.sh.cat);
-            confirm_overwrite(&mut st, q, yes, &mut |d, w| load_set::load_set(ed, cat, d, w));
+            match yes {
+                true => go(ed, cat, &mut st, q),
+                false => confirm_overwrite(&mut st, q, false, &mut |_, _| Ok(())),
+            }
         }
     }
     name_modal(ctx, &app.sh.theme, &app.sh.cat, &mut st);
@@ -1707,9 +1811,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
             let q = overwrite::ask(one, then, &mut |d| m.type_overwrites(d).unwrap_or_default());
             match q {
                 Some(q) => st.ow = Some(q),
-                None => {
-                    load_doc(ed, cat, &mut st.docs[st.active]);
-                }
+                None => go(ed, cat, st, overwrite::OwAsk::plain(then, sn)),
             }
         }
     }
@@ -1717,6 +1819,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
 
 
 /// Loads a document into the project; true only when the model committed it.
+#[cfg(test)]
 fn load_doc(ed: &mut Editor, cat: &Catalog, s: &mut Session) -> bool {
     load_set::load_set(ed, cat, std::slice::from_mut(s), &[0]).is_ok()
 }
@@ -2168,6 +2271,9 @@ pub(crate) fn answer_overwrite_for_test(ed: &mut Editor, cat: &Catalog, yes: boo
 pub(crate) fn overwrite_text_for_test(cat: &Catalog) -> Option<String> {
     with(|st| st.ow.as_ref().map(|q| overwrite::body(cat, q)))
 }
+
+#[cfg(test)]
+mod held_tests;
 
 /// The editor opens on a choice, and a new family is named before it opens.
 #[cfg(test)]

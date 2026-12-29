@@ -11,7 +11,7 @@
  "ai_after.group.clash": "Kollisionen",
  "ai_after.group.wall_end": "Nicht angeschlossene Wände",
  "ai_after.group.room_door": "Räume ohne Tür",
- "ai_after.group.hosted": "Nicht auf dem Host",
+ "ai_after.group.hosted": "Nicht am Basisbauteil",
  "ai_after.group.sheet_dims": "Blätter ohne Bemaßung",
  "ai.check.wall_free_end": "Wandenden ohne Anschluss an eine andere Wand: {n}",
  "ai.check.room_no_door": "Raum {room} hat keine Tür",

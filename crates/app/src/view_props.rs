@@ -22,6 +22,8 @@ pub struct Props {
     pub range: Option<ViewRange>,
     /// Sections only: far clip and its depth.
     pub section: Option<SectionSpec>,
+    /// Style of the chains the view makes itself.
+    pub dims: Option<i64>,
     pub template: Option<i64>,
     pub locked: Vec<TemplateField>,
 }
@@ -38,6 +40,8 @@ pub struct Patch {
     pub far_depth: Option<f64>,
     /// `Some(None)` unlinks the template.
     pub template: Option<Option<i64>>,
+    /// `Some(None)`: the chains of the view look as the drawing standard says.
+    pub dims: Option<Option<i64>>,
 }
 
 impl Patch {
@@ -66,6 +70,7 @@ pub fn read(m: &Model, v: ViewKey) -> Result<Props, Error> {
         detail: st.effective.detail,
         range: matches!(v, ViewKey::Plan(_)).then_some(st.effective.range),
         section,
+        dims: st.effective.dim_style,
         template: st.template,
         locked: st.locked,
     })
@@ -76,6 +81,7 @@ pub fn check(v: ViewKey, p: &Patch) -> Result<(), String> {
     let range = p.cut.is_some() || p.bottom.is_some() || p.depth.is_some();
     let far = p.far_clip.is_some() || p.far_depth.is_some();
     match v {
+        ViewKey::ThreeD if p.dims.is_some() => Err("a 3D view has no dimension chains".into()),
         ViewKey::ThreeD if p.scale.is_some() => Err("a 3D view has no drawing scale".into()),
         ViewKey::Plan(_) | ViewKey::ThreeD if far => Err("only a section has a far clip".into()),
         ViewKey::Section(_) | ViewKey::ThreeD if range => Err("only a plan has a view range".into()),
@@ -110,6 +116,9 @@ pub fn write(m: &mut Model, v: ViewKey, p: &Patch) -> Result<(), Error> {
             }
             g.range = r;
         })?;
+    }
+    if let Some(s) = p.dims {
+        m.edit_view_gfx(v, |g| g.dim_style = s)?;
     }
     if p.far_clip.is_some() || p.far_depth.is_some() {
         let ViewKey::Section(id) = v else {
@@ -260,6 +269,22 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
                 _ => {
                     let r = ui_kit::kv_widget(ui, &tr("view_props.crop"), |ui| ui.label(tr("view_props.crop_none")));
                     r.on_hover_text(tr("view_props.crop_plan_tip"));
+                }
+            }
+            if v != ViewKey::ThreeD {
+                let items = crate::dim_style_ui::choices(&ed.model.dim_styles().unwrap_or_default());
+                let was = items.iter().position(|i| i.0 == p.dims).unwrap_or(0);
+                let mut at = was;
+                let label = tr("dim_style.chains");
+                if lock(TemplateField::Categories) {
+                    ui_kit::kv(ui, &label, tmpl(items[was].1.clone()));
+                } else {
+                    let words: Vec<&str> = items.iter().map(|i| i.1.as_str()).collect();
+                    let r = ui_kit::kv_dropdown(ui, &label, "view_props.dims", &mut at, &words);
+                    r.on_hover_text(tr("dim_style.chains_tip"));
+                }
+                if at != was {
+                    patch.dims = Some(items[at].0);
                 }
             }
             let templates = ed.model.view_templates().unwrap_or_default();

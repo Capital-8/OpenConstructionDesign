@@ -7,9 +7,11 @@
 
 use super::modify_cmds::{add_op, bad, flag, level_arg, number, pair, point};
 use super::modify_plan::{ToolAct, P2};
-use super::plan::{resolve_change, CompileCx, ElRef, PlanError, PlanOp, Targets};
+use super::plan::{resolve_change, CompileCx, ElRef, IdOrNew, PlanError, PlanOp, Targets};
 use super::session::{Core, Done};
 use super::tools_write::target_of;
+use crate::elem::fields::{dim_styles, style_of, text_styles};
+use ddc_ai::registry::{CmdError, ErrorCode};
 use ddc_ai::CallCx;
 use ddc_geom::v2;
 use ddc_model::{
@@ -17,6 +19,7 @@ use ddc_model::{
     SpotKind, TextAlign, TextNote,
 };
 use serde_json::{json, Value as J};
+use std::collections::BTreeSet;
 
 type Made = super::modify_plan::Made;
 
@@ -39,6 +42,8 @@ pub enum DraftAct {
     Anno { level: i64, shape: AnnoShape },
     Match { sample: ElRef, target: Targets },
     Paste { target: Targets, level: i64, levels: Vec<i64>, by: P2 },
+    /// Styles by name on dimensions, notes and whole plans; `all`: on every one of the project.
+    Style { refs: Vec<ElRef>, all: bool, dim: Option<String>, text: Option<String> },
 }
 
 /// A resolved step: every id fixed on the copy, so Apply replays exactly the preview.
@@ -50,6 +55,17 @@ pub enum DraftStep {
     Anno { level: i64, shape: AnnoShape },
     Match { sample: (&'static str, i64), targets: Vec<(&'static str, i64)> },
     Paste { items: Vec<(String, i64)>, level: i64, levels: Vec<i64>, by: P2 },
+    Style(StyleStep),
+}
+
+/// The styles to give and who takes them; an empty list takes none.
+#[derive(Clone, Debug, Default)]
+pub struct StyleStep {
+    dim_style: Option<i64>,
+    dims: Vec<i64>,
+    chains: Vec<i64>,
+    text_style: Option<i64>,
+    texts: Vec<i64>,
 }
 
 /// A table name as a `'static` word; the set of tables is small and fixed.
@@ -337,7 +353,126 @@ pub fn paste_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Stri
     add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))
 }
 
+/// `update_elements` giving a style to placed dimensions, or to all dimensions and notes of a plan
+/// or of the project; `None`: the call is about something else.
+pub fn style_update(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Option<Result<Done, String>> {
+    let set = a["set"].as_object().filter(|s| !s.is_empty())?;
+    let ours = set.keys().all(|k| k == "dim_style" || k == "text_style");
+    let all = a["target"]["all"].as_bool() == Some(true);
+    let named: Vec<&str> = a["target"]["refs"].as_array().into_iter().flatten().filter_map(J::as_str).map(str::trim).collect();
+    let dims = named.iter().any(|r| r.starts_with("dim:"));
+    if !ours {
+        return dims.then(|| Err(bad("set", "a dimension takes only dim_style: the name of a style, or none")));
+    }
+    if !(all || dims || named.iter().any(|r| r.starts_with("level:"))) {
+        return None;
+    }
+    let word = |k: &str| match set.get(k) {
+        None => Ok(None),
+        Some(J::Null) => Ok(Some("none".to_string())),
+        Some(J::String(s)) => Ok(Some(s.clone())),
+        Some(J::Number(n)) => Ok(Some(n.to_string())),
+        Some(_) => Err(bad(k, "the name of a style, or none")),
+    };
+    let act = || {
+        let mut refs = vec![];
+        for r in &named {
+            refs.extend(ElRef::parse_many(r).map_err(|e| bad("target", &e.0))?);
+        }
+        if let Some(r) = refs.iter().find(|r| !["dim", "anno", "level"].contains(&r.cat.as_str())) {
+            return Err(bad("target", &format!("{} has no such style; give dim:ID, anno:ID or level:ID", r.text())));
+        }
+        Ok(DraftAct::Style { refs, all, dim: word("dim_style")?, text: word("text_style")? })
+    };
+    Some(act().and_then(|act| add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))))
+}
+
 // ---------- compile and run ----------
+
+/// Everything on the plan of `level` that can wear a style: dimensions and notes.
+fn on_plan(m: &Model, level: i64, dims: &mut BTreeSet<i64>, annos: &mut BTreeSet<i64>) -> Result<(), PlanError> {
+    dims.extend(m.dims(level)?.iter().map(|d| d.id));
+    annos.extend(m.annos(AnnoView::Plan(level))?.iter().map(|a| a.id));
+    Ok(())
+}
+
+fn style_step(cx: &mut CompileCx<'_>, refs: &[ElRef], all: bool, dim: Option<&str>, text: Option<&str>) -> Result<StyleStep, PlanError> {
+    let m = &cx.ed.model;
+    let (mut dims, mut annos) = (BTreeSet::new(), BTreeSet::new());
+    let levels: Vec<i64> = m.level_list()?.into_iter().map(|l| l.0).collect();
+    if all {
+        for l in &levels {
+            on_plan(m, *l, &mut dims, &mut annos)?;
+        }
+        for (v, ..) in m.view_defs()? {
+            annos.extend(m.annos(AnnoView::Section(v))?.iter().map(|a| a.id));
+        }
+    }
+    let mut every: Option<BTreeSet<i64>> = None;
+    for r in refs {
+        let id = match r.id {
+            IdOrNew::Id(i) => i,
+            IdOrNew::New(n) => *cx.slots.get(&n).ok_or_else(|| PlanError(format!("no such element: {}", r.text())))?,
+        };
+        let known = match r.cat.as_str() {
+            "level" => levels.contains(&id),
+            "dim" => {
+                if every.is_none() {
+                    let mut e = BTreeSet::new();
+                    for l in &levels {
+                        e.extend(m.dims(*l)?.iter().map(|d| d.id));
+                    }
+                    every = Some(e);
+                }
+                every.as_ref().is_some_and(|e| e.contains(&id))
+            }
+            _ => m.anno(id).is_ok(),
+        };
+        if !known {
+            return Err(PlanError(format!("no such element: {}", r.text())));
+        }
+        let fits = match r.cat.as_str() {
+            "level" => {
+                on_plan(m, id, &mut dims, &mut annos)?;
+                true
+            }
+            "dim" => {
+                dims.insert(id);
+                dim.is_some()
+            }
+            _ => {
+                annos.insert(id);
+                let (texts, chains) = m.annos_with_text(&[id])?;
+                (text.is_some() && !texts.is_empty()) || (dim.is_some() && !chains.is_empty())
+            }
+        };
+        if !fits {
+            return Err(PlanError(format!("{}: dim_style goes on dimensions, text_style on text notes and spots", r.text())));
+        }
+    }
+    let annos: Vec<i64> = annos.into_iter().collect();
+    let (texts, chains) = m.annos_with_text(&annos)?;
+    let mut s = StyleStep::default();
+    if let Some(n) = dim {
+        s.dim_style = style_of(&dim_styles(m)?, n, "dimension style")?;
+        (s.dims, s.chains) = (dims.into_iter().collect(), chains);
+    }
+    if let Some(n) = text {
+        s.text_style = style_of(&text_styles(m)?, n, "text style")?;
+        s.texts = texts;
+    }
+    let differs = |worn: BTreeSet<Option<i64>>, to: Option<i64>| worn.iter().any(|w| *w != to);
+    if !differs(m.dim_styles_of(&s.dims, &s.chains)?, s.dim_style) && !differs(m.text_styles_of(&s.texts)?, s.text_style) {
+        let why = match s.dims.is_empty() && s.chains.is_empty() && s.texts.is_empty() {
+            true => "nothing there takes the style".to_string(),
+            false => "the style is already on all of them".to_string(),
+        };
+        return Err(PlanError(CmdError::wire(ErrorCode::NoEffect, why)));
+    }
+    cx.declared.extend(s.dims.iter().map(|i| ("dim".to_string(), *i)));
+    cx.declared.extend(s.chains.iter().chain(&s.texts).map(|i| ("anno".to_string(), *i)));
+    Ok(s)
+}
 
 fn one(cx: &mut CompileCx<'_>, r: &ElRef, what: &str) -> Result<super::sets::Key, PlanError> {
     let keys = resolve_change(cx, &Targets::Refs(vec![r.clone()]))?;
@@ -448,6 +583,7 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
             let items = cx.ed.model.group_expand(&refs)?;
             DraftStep::Paste { items, level: *level, levels: levels.clone(), by: *by }
         }
+        DraftAct::Style { refs, all, dim, text } => DraftStep::Style(style_step(cx, refs, *all, dim.as_deref(), text.as_deref())?),
     })
 }
 
@@ -476,6 +612,15 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
         DraftStep::Anno { level, shape } => vec![("anno", m.add_anno(AnnoView::Plan(*level), shape, None, None)?)],
         DraftStep::Match { sample, targets } => {
             m.match_properties(*sample, targets)?;
+            vec![]
+        }
+        DraftStep::Style(s) => {
+            if !(s.dims.is_empty() && s.chains.is_empty()) {
+                m.set_dim_style(s.dim_style, &s.dims, &s.chains)?;
+            }
+            if !s.texts.is_empty() {
+                m.set_text_style(s.text_style, &s.texts)?;
+            }
             vec![]
         }
         DraftStep::Paste { items, level, levels, by } => {

@@ -202,7 +202,7 @@
  "whereis.ann.tag": "etikett, hänvisning, markering, elementetikett",
  "whereis.ann.text": "anteckning, annoteringstext, etikettext",
  "whereis.ann.cloud": "revisionsmoln, rödpenna, markering",
- "whereis.ann.region": "skraffering, fylld yta, fyllning, mönsterfyllning",
+ "whereis.ann.region": "skraffering, fylld yta, fyllning, mönsterfyllning, maskering",
  "whereis.ann.detail_line": "linje, polylinje, ritlinje, 2D-linje",
  "whereis.ann.spot_elev": "nivåmärke, höjdmärke, punkthöjd, höjdmärke",
  "whereis.app.history": "ångrahistorik, journal, historiklista",

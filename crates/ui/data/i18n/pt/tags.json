@@ -7,7 +7,7 @@
  "tags.failed": "Etiqueta não alterada: {e}",
  "tags.dup_door": "{mark} também em {n} portas",
  "tags.dup_window": "{mark} também em {n} janelas",
- "tags.dup_room": "{mark} também em {n} ambientes",
+ "tags.dup_room": "{mark} também em {n} compartimentos",
  "tags.hint_mark": "Marca",
- "tags.hint_name": "Nome do ambiente"
+ "tags.hint_name": "Nome do compartimento"
 }

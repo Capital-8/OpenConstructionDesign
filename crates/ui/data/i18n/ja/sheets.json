@@ -16,7 +16,7 @@
  "sheets.print.default_file": "Sheets.pdf",
  "sheets.err.number_taken": "番号 {number} は使用済み — {name}",
  "sheets.err.paper": "不明な用紙サイズ {paper}",
- "sheets.err.standard": "不明なタイトルブロック規格 {standard}",
+ "sheets.err.standard": "不明な表題欄規格 {standard}",
  "sheets.err.no_such": "{what} はもう存在しません",
  "sheets.err.what.sheet": "シート",
  "sheets.err.what.sheet_set": "シートセット",

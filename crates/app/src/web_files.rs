@@ -125,12 +125,13 @@ pub fn ifc(a: &mut EditorApp, schema: ddc_io::ifc::IfcSchema) {
     let name = file_name(a, "ifc");
     let opts = Rc::new(crate::save::job::exchange(schema));
     let draft = Rc::new(RefCell::new(None));
-    let (d1, d2, o1, o2, n2, n3) = (draft.clone(), draft, opts.clone(), opts, name.clone(), name.clone());
+    let (d1, d2, o1, o2) = (draft.clone(), draft, opts.clone(), opts);
+    let (n1, n2, n3) = (name.clone(), name.clone(), name.clone());
     let lost = Rc::new(std::cell::Cell::new(0));
     let lost2 = lost.clone();
     let steps: Vec<Step> = vec![
         Box::new(move |a: &mut EditorApp, _: &crate::jobs::Progress| {
-            *d1.borrow_mut() = Some(ddc_io::ifc::export_ifc_draft(&a.ed.model, &o1)?);
+            *d1.borrow_mut() = Some(ddc_io::ifc::export_ifc_draft(&a.ed.model, &o1)?.named(&n1));
             Ok(true)
         }),
         Box::new(move |_a: &mut EditorApp, _: &crate::jobs::Progress| {
@@ -214,6 +215,18 @@ pub fn saving() -> bool {
     SAVE.with(|s| s.borrow().is_some())
 }
 
+/// Bytes on their way to a download: in the page they stay outside the program's own memory.
+#[cfg(target_arch = "wasm32")]
+pub type Data = js_sys::Uint8Array;
+#[cfg(not(target_arch = "wasm32"))]
+pub type Data = Vec<u8>;
+
+/// As [`download`], for bytes that are there as [`Data`].
+#[cfg(not(target_arch = "wasm32"))]
+pub fn hand(name: &str, data: Data) -> Result<(), String> {
+    download(name, &data)
+}
+
 /// Gives `bytes` to the person as the file `name`.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
@@ -232,20 +245,25 @@ pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
 
 #[cfg(target_arch = "wasm32")]
 pub fn download(name: &str, bytes: &[u8]) -> Result<(), String> {
+    hand(name, Data::from(bytes))
+}
+
+#[cfg(target_arch = "wasm32")]
+pub fn hand(name: &str, data: Data) -> Result<(), String> {
     let ext = std::path::Path::new(name).extension().and_then(|e| e.to_str()).unwrap_or_default();
     if !crate::file_pick::may_leave(&[ext.to_string()]) {
         return Err(crate::tr("requant.old.title", &[]));
     }
-    click(name, bytes).map_err(|e| format!("{name}: {e:?}"))
+    click(name, &data).map_err(|e| format!("{name}: {e:?}"))
 }
 
 #[cfg(target_arch = "wasm32")]
-fn click(name: &str, bytes: &[u8]) -> Result<(), wasm_bindgen::JsValue> {
+fn click(name: &str, data: &Data) -> Result<(), wasm_bindgen::JsValue> {
     use wasm_bindgen::{closure::Closure, JsCast, JsValue};
     let no = || JsValue::from_str("no page");
     let win = web_sys::window().ok_or_else(no)?;
     let doc = win.document().ok_or_else(no)?;
-    let parts = js_sys::Array::of1(&js_sys::Uint8Array::from(bytes));
+    let parts = js_sys::Array::of1(data);
     let blob = web_sys::Blob::new_with_u8_array_sequence(&parts)?;
     let url = web_sys::Url::create_object_url_with_blob(&blob)?;
     let a: web_sys::HtmlAnchorElement = doc.create_element("a")?.unchecked_into();
@@ -531,6 +549,31 @@ mod tests {
             let text = String::from_utf8_lossy(&got[0].1);
             assert!(text.contains(schema), "{id}");
             assert!(text.contains("IFCWALL"), "{id}: the wall is in the file");
+        }
+    }
+
+    /// The page and the desktop save the same IFC of the same model, header included.
+    #[test]
+    fn the_page_writes_the_ifc_the_desktop_writes() {
+        use ddc_io::ifc::IfcSchema;
+        for (id, schema) in [
+            ("data.export_ifc4x3", IfcSchema::Ifc4x3),
+            ("data.export_ifc4", IfcSchema::Ifc4),
+            ("data.export_ifc2x3", IfcSchema::Ifc2x3),
+        ] {
+            let desk = ddc_model::temp_path("ddc-parity", ".ifc", ddc_model::clock_nanos());
+            let got = page(|a| {
+                let name = file_name(a, "ifc");
+                let o = crate::save::job::exchange(schema);
+                ddc_io::ifc::export_ifc_file_with(&a.ed.model, &desk, &name, None, &o).unwrap();
+                assert!(a.run(id));
+            });
+            let want = std::fs::read_to_string(&desk).unwrap();
+            let _ = std::fs::remove_file(&desk);
+            let have = String::from_utf8(got[0].1.clone()).unwrap();
+            let first = want.lines().zip(have.lines()).find(|(w, h)| w != h);
+            assert_eq!(first, None, "{id}: desktop line, page line");
+            assert_eq!(want.len(), have.len(), "{id}");
         }
     }
 

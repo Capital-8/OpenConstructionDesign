@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Ansluter försörjningen till apparater",
  "ai.tool.tag_elements": "Etiketterar element",
  "ai.tool.trim_lines": "Förbereder en trimning",
+ "ai.tool.erp_read": "Läser projektets data i ERP",
  "ai.tool.undo_last": "Ångrar den senaste ändringen",
  "ai.tool.undo_step": "Förbereder ett ångra",
  "ai.tool.unlock": "Låser upp element",

@@ -6,6 +6,8 @@
 
 use std::path::{Path, PathBuf};
 
+use ddc_model::source::file::SourceFile;
+
 use crate::shell::EditorApp;
 
 /// Where a project save goes.
@@ -84,10 +86,14 @@ fn shown(p: &Path) -> String {
     p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
+pub fn too_big_text(a: &EditorApp, path: &Path, size: u64, max: u64) -> String {
+    let mb = |n: u64| (n >> 20).to_string();
+    a.sh.cat.tf("web_files.too_big", &[("name", &shown(path)), ("size", &mb(size)), ("max", &mb(max))])
+}
+
 /// Says that the page cannot hold `path` and what to do.
 pub fn too_big(a: &mut EditorApp, path: &Path, size: u64, max: u64) {
-    let mb = |n: u64| (n >> 20).to_string();
-    let msg = a.sh.cat.tf("web_files.too_big", &[("name", &shown(path)), ("size", &mb(size)), ("max", &mb(max))]);
+    let msg = too_big_text(a, path, size, max);
     a.ed.status = Some(msg.clone());
     a.sh.toasts.push(ddc_ui::notify::Level::Warning, msg, None);
 }
@@ -135,6 +141,10 @@ mod imp {
     }
 
     pub fn let_go(_held: bool) {}
+
+    pub fn original(f: &SourceFile) -> Option<PathBuf> {
+        Some(PathBuf::from(&f.path)).filter(|p| p.is_file())
+    }
 
     pub fn unread(_: &Path) -> bool {
         false

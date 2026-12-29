@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "টাইল গ্রিড",
+ "ceiling_grid.on": "টাইল বিন্যাস করুন",
+ "ceiling_grid.centred": "মাঝখান থেকে",
+ "ceiling_grid.corner": "কোণ থেকে",
+ "ceiling_grid.click": "ক্লিকের স্থান থেকে",
+ "ceiling_grid.full": "পূর্ণ টাইল",
+ "ceiling_grid.cut": "কাটা টাইল",
+ "ceiling_grid.joints": "জোড়ের দৈর্ঘ্য",
+ "ceiling_grid.centre": "গ্রিড মাঝখানে আনুন",
+ "ceiling_grid.x": "শুরু X",
+ "ceiling_grid.y": "শুরু Y"
+}

@@ -44,7 +44,7 @@
  "ix.snap.angle": "angle",
  "ix.snap.grid": "grille",
  "ix.snap.intersection": "intersection",
- "ix.snap.gridaxis": "axe de grille",
+ "ix.snap.gridaxis": "axe de trame",
  "ix.snap.refplane": "plan de référence",
  "ix.snap.workplane": "plan de travail",
  "ix.snap.nearest": "plus proche",

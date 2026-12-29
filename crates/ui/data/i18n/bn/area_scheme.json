@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "ক্ষেত্রফল স্কিম",
+ "area_scheme.menu": "নিজস্ব ক্ষেত্রফল স্কিম চালু/বন্ধ",
+ "area_scheme.new": "নতুন ক্ষেত্রফল স্কিম",
+ "area_scheme.share": "গণনাযোগ্য অংশ",
+ "area_scheme.counted": "গণিত ক্ষেত্রফল",
+ "area_scheme.drawn": "আঁকা ক্ষেত্রফল",
+ "area_scheme.draw": "এলাকা আঁকুন",
+ "area_scheme.overlap": "সীমারেখা \"{name}\" এলাকার ওপর পড়ছে",
+ "area_scheme.auto": "এলাকা {n}",
+ "hint.scheme_area.first": "এলাকার সীমারেখার প্রথম বিন্দু",
+ "hint.scheme_area.pick": "এলাকা তৈরি করতে দেয়ালের বন্ধ ঘেরের ভেতরে ক্লিক করুন",
+ "tool.scheme_area": "স্কিমের এলাকা"
+}

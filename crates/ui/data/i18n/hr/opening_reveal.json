@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Položaj u zidu",
+ "opening_reveal.from": "Mjereno od",
+ "opening_reveal.axis": "Os zida",
+ "opening_reveal.outer": "Vanjsko lice",
+ "opening_reveal.inner": "Unutarnje lice",
+ "opening_reveal.layer": "Vanjska strana sloja {n}: {name}",
+ "opening_reveal.offset": "Pomak prema unutra",
+ "opening_reveal.over": "Zid preko okvira",
+ "opening_reveal.left": "Lijevo, gledano izvana",
+ "opening_reveal.right": "Desno, gledano izvana",
+ "opening_reveal.why.wall": "Pravokutan otvor: zid je zakrivljen, nagnut ili složen po visini",
+ "opening_reveal.why.family": "Pravokutan otvor: obitelj ne daje dubinu okvira ili reže vlastiti oblik",
+ "opening_reveal.why.joint": "Pravokutan otvor: kraj, kut ili spoj zida je preblizu",
+ "opening_reveal.why.edge": "Pravokutan otvor: rub zida ili drugi otvor je preblizu",
+ "opening_reveal.why.size": "Pravokutan otvor: preklopi ne ostavljaju ništa otvoreno"
+}

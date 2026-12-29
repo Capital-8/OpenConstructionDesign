@@ -50,7 +50,7 @@ pub fn start_z(s: &RunSpec) -> f64 {
     s.points.first().map_or(0.0, |p| p.2)
 }
 
-fn baked(s: &RunSpec) -> RunSpec {
+pub(super) fn baked(s: &RunSpec) -> RunSpec {
     RunSpec {
         slope: 0.0,
         ..s.clone()
