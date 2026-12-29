@@ -4347,5 +4347,8 @@
 "view_cmds.not_here": "e886199d",
 "merge.settings_left": "1097be40",
 "merge.settings_taken": "8616e517",
+"warn.kind.stringer": "10a95dc8",
+"warn.stringer_narrow": "a7e48536",
+"warn.stringer_out": "f57b1d24",
 "clip.why.area": "deadf733"
 }

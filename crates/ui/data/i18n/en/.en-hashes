@@ -62,5 +62,8 @@
 "settings.agent_note": "cc0002b7",
 "settings.agent_note_desc": "a115732b",
 "settings.agent_note_on": "5e8749eb",
+"warn.kind.stringer": "10a95dc8",
+"warn.stringer_narrow": "a7e48536",
+"warn.stringer_out": "f57b1d24",
 "star.title_again": "0bc9772c"
 }

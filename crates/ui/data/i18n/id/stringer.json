@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Tidak ada ruang untuk ibu tangga",
+ "warn.stringer_narrow": "Celah antara kedua lajur tangga {gap}, sehingga ibu tangga bagian dalam selebar {got}, bukan {set}. Untuk lebar penuh, celah harus minimal {need}.",
+ "warn.stringer_out": "Celah antara kedua lajur tangga {gap}: tidak ada ruang untuk ibu tangga bagian dalam, sehingga dihilangkan. Celah harus minimal {need}."
+}

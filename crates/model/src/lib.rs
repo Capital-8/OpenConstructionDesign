@@ -809,7 +809,7 @@ pub use solids::{
 };
 pub use panel_system::{PanelLayout, PanelQty, PanelSystemGeom, PanelSystemSpec};
 pub use shell_elem::{LayerQty, ShellElemSpec, ShellKind, ShellLayer, ShellMesh, ShellQty};
-pub use stairs::{put_railing, put_stair, RailingHost, RailingSpec, StairSpec};
+pub use stairs::{put_railing, put_stair, NarrowStringer, RailingHost, RailingSpec, StairSpec};
 pub use stats::{
     category_counts, CategoryTotal, WallFace, LevelTotals, Totals, COUNTED_CATEGORIES, SOLID_CATEGORIES,
     SUMMARY_CATEGORIES,

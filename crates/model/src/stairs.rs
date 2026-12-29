@@ -131,6 +131,43 @@ fn layout(db: &Connection, s: &StairSpec) -> Result<Stair, Error> {
         .map_err(|e| Error::Invalid(format!("stair: {e}")))
 }
 
+/// The inner stringers of a U-shaped stair do not fit between its flights (metres).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct NarrowStringer {
+    pub gap: f64,
+    /// Width built; 0 when they are left out.
+    pub got: f64,
+    pub set: f64,
+}
+
+impl std::fmt::Display for NarrowStringer {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "stringers between the flights: gap {} m, width {} m, set {} m", self.gap, self.got, self.set)
+    }
+}
+
+impl NarrowStringer {
+    pub fn parse(message: &str) -> Option<Self> {
+        let (gap, rest) = message.strip_prefix("stringers between the flights: gap ")?.split_once(" m, width ")?;
+        let (got, set) = rest.strip_suffix(" m")?.split_once(" m, set ")?;
+        Some(Self { gap: gap.parse().ok()?, got: got.parse().ok()?, set: set.parse().ok()? })
+    }
+}
+
+pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::ElementWarning>, Error> {
+    let mut out = vec![];
+    for id in ids(db, "SELECT id FROM stair WHERE kind='u' AND stringer_w IS NOT NULL ORDER BY id")? {
+        // a stair that cannot be built has its own warning
+        let Ok(l) = layout_of(db, id) else { continue };
+        let (Some(got), Some((set, _)), Shape::U { gap, .. }) = (l.narrow_stringer(), l.stringer, l.shape) else {
+            continue;
+        };
+        let message = NarrowStringer { gap, got, set }.to_string();
+        out.push(crate::ElementWarning { table: "stair", id, message });
+    }
+    Ok(out)
+}
+
 /// Layout of a stored stair.
 pub(crate) fn layout_of(db: &Connection, id: i64) -> Result<Stair, Error> {
     layout(db, &load(db, id)?)
@@ -838,6 +875,26 @@ mod tests {
         let a = m.add_level("L1", 0.0).unwrap();
         let b = m.add_level("L2", 3.0).unwrap();
         (m, a, b)
+    }
+
+    #[test]
+    fn stringers_that_do_not_fit_between_the_flights_are_told() {
+        for (gap, got) in [(0.0, Some(0.0)), (0.06, Some(0.03)), (0.1, None), (0.2, None)] {
+            let (mut m, l0, l1) = model();
+            let s = StairSpec {
+                shape: Shape::U { left: true, first: None, gap },
+                stringer: Some((0.05, 0.3)),
+                ..StairSpec::straight(l0, l1, (0.0, 0.0), 0.0)
+            };
+            let id = m.add_stair(&s).unwrap();
+            let told: Vec<_> = m.cut_warnings().unwrap().into_iter().filter(|w| w.table == "stair").collect();
+            let want = got.map(|got| NarrowStringer { gap, got, set: 0.05 });
+            assert_eq!(told.first().and_then(|w| NarrowStringer::parse(&w.message)), want, "gap {gap}: {told:?}");
+            assert_eq!(told.len(), want.is_some() as usize);
+            assert!(told.iter().all(|w| w.id == id));
+            let four = m.stair_layout(id).unwrap().stringers_per_flight() == 2;
+            assert_eq!(four, got != Some(0.0), "gap {gap}");
+        }
     }
 
     #[test]

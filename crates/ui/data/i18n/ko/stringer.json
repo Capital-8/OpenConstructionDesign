@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "계단 옆판 공간 부족",
+ "warn.stringer_narrow": "계단참 사이 두 계단 열의 간격이 {gap}이므로 안쪽 옆판의 폭은 {set} 대신 {got}입니다. 전체 폭을 쓰려면 간격을 {need} 이상으로 하십시오.",
+ "warn.stringer_out": "두 계단 열의 간격이 {gap}입니다. 안쪽 옆판이 들어갈 자리가 없어 생략되었습니다. 간격을 {need} 이상으로 하십시오."
+}
