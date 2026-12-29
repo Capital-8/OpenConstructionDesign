@@ -267,25 +267,19 @@
     } catch { return false; }
   }
 
-  // the editor has no host command for a view: the page clicks its "3D" button, found in the drawn text
+  // the editor has no host command for a view: the page presses its "3D view" shortcut, Ctrl+3,
+  // which holds in every language (drawn right-to-left text is reshaped and cannot be searched)
   async function show3d() {
-    const VIEW3D = ["3D", "۳بعدی", "תלת-ממד", "3D-vy", "3B", "三维", "ثلاثي الأبعاد"];
     try {
-      ed.watch_screen(true);
-      let hit;
-      for (let i = 0; i < 30 && !hit; i++) { await paint(); hit = JSON.parse(ed.screen() || "{}").texts?.find((x) => VIEW3D.includes(x.t)); }
-      if (hit) {
-        const c = $("ddc"), r = c.getBoundingClientRect();
-        const at = { clientX: r.left + hit.x + hit.w / 2, clientY: r.top + hit.y + hit.h / 2, bubbles: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 };
-        for (const [type, buttons] of [["pointermove", 0], ["pointerdown", 1], ["pointerup", 0], ["pointerleave", 0]]) {
-          c.dispatchEvent(new PointerEvent(type, { ...at, buttons }));
-          await paint();
-        }
-        c.dispatchEvent(new MouseEvent("mouseleave", at));
-        for (let i = 0; i < 3; i++) await paint();
-      }
+      const c = $("ddc"), three = { key: "3", code: "Digit3", ctrlKey: true, bubbles: true, cancelable: true };
+      c.focus();
+      c.dispatchEvent(new KeyboardEvent("keydown", three));
+      await paint();
+      c.dispatchEvent(new KeyboardEvent("keyup", three));
+      // the editor keeps the modifiers of the last key it saw: let go of Ctrl
+      c.dispatchEvent(new KeyboardEvent("keyup", { key: "Control", code: "ControlLeft", bubbles: true }));
+      for (let i = 0; i < 3; i++) await paint();
     } catch (e) { console.warn(`3d view: ${e}`); }
-    finally { ed.watch_screen(false); }
   }
 
   // for cards of the site around the editor: when it is ready, and whether the person is busy
