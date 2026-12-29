@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "تماس: {a} و {b} (طول تماس، بدون هم‌پوشانی)",
  "ai.check.opening_no_host": "بازشو دیوار ندارد",
  "ai.check.comp_no_host": "جزء میزبان‌دار دیوار ندارد",
- "ai.check.opening_outside": "{0} داخل دیوارش جا نمی‌شود",
+ "ai.check.opening_outside": "بازشو ({0}) در دیوار جا نمی‌شود",
  "ai.check.opening_overlap": "بازشوها در یک دیوار هم‌پوشانی دارند",
  "ai.check.room_unplaced": "اتاق بیرون از دیوارهای تراز خودش است",
  "ai.check.room_open": "اتاق با دیوارها محصور نیست",

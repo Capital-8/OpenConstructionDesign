@@ -8,7 +8,7 @@
  "match_type.kind.slab": "فرش",
  "match_type.kind.column": "کالم",
  "match_type.kind.beam": "بیم",
- "match_type.refuse.category": "دوسرا زمرہ: اس قسم کو صرف {cat} لے سکتا ہے",
+ "match_type.refuse.category": "دوسرا زمرہ: یہ قسم صرف “{cat}” کے زمرے کے لیے ہے",
  "match_type.refuse.curtain": "پردہ دیوار: اس کی قسم یہاں مماثل نہیں ہوتی",
  "match_type.refuse.pinned": "پن شدہ: قسم بدلنے کے لیے پن ہٹائیں",
  "match_type.pick_bad": "ماخذ کے طور پر دیوار، فرش، کالم یا بیم منتخب کریں",

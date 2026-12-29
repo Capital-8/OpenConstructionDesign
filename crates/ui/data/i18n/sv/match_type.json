@@ -8,7 +8,7 @@
  "match_type.kind.slab": "golv",
  "match_type.kind.column": "pelare",
  "match_type.kind.beam": "balk",
- "match_type.refuse.category": "Annan kategori: endast en {cat} kan ta den här typen",
+ "match_type.refuse.category": "Annan kategori: den här typen passar bara kategorin “{cat}”",
  "match_type.refuse.curtain": "Gardinvägg: dess typ matchas inte här",
  "match_type.refuse.pinned": "Fastlåst: lås upp den för att ändra typen",
  "match_type.pick_bad": "Välj en vägg, ett golv, en pelare eller en balk som källa",

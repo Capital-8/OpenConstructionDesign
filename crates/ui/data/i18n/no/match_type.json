@@ -8,7 +8,7 @@
  "match_type.kind.slab": "gulv",
  "match_type.kind.column": "søyle",
  "match_type.kind.beam": "bjelke",
- "match_type.refuse.category": "Annen kategori: bare en {cat} kan få denne typen",
+ "match_type.refuse.category": "Annen kategori: denne typen passer bare til kategorien “{cat}”",
  "match_type.refuse.curtain": "Fasadevegg: typen overføres ikke hit",
  "match_type.refuse.pinned": "Festet: løsne det for å endre typen",
  "match_type.pick_bad": "Velg en vegg, et gulv, en søyle eller en bjelke som kilde",

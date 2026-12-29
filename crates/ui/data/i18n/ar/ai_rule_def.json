@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "تلامس: {a} و{b} (طول التلامس، دون تداخل)",
  "ai.check.opening_no_host": "الفتحة لا تملك جداراً",
  "ai.check.comp_no_host": "المكوّن المثبت على جدار لا يملك جداراً",
- "ai.check.opening_outside": "{0} لا يتسع داخل جداره",
+ "ai.check.opening_outside": "الفتحة ({0}) لا تتسع داخل الجدار",
  "ai.check.opening_overlap": "الفتحات تتداخل في جدار واحد",
  "ai.check.room_unplaced": "الغرفة خارج جدران مستواها",
  "ai.check.room_open": "الغرفة غير محاطة بجدران",

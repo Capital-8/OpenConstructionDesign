@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Допиране: {a} и {b} (дължина на контакта, без припокриване)",
  "ai.check.opening_no_host": "Отворът няма стена",
  "ai.check.comp_no_host": "Компонентът, закрепен към стена, няма стена",
- "ai.check.opening_outside": "{0} не се побира в стената си",
+ "ai.check.opening_outside": "Отворът ({0}) не се побира в стената",
  "ai.check.opening_overlap": "Отворите се припокриват в една стена",
  "ai.check.room_unplaced": "Помещението е извън стените на нивото си",
  "ai.check.room_open": "Помещението не е ограничено от стени",

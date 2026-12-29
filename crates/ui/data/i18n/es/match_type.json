@@ -8,7 +8,7 @@
  "match_type.kind.slab": "forjado",
  "match_type.kind.column": "pilar",
  "match_type.kind.beam": "viga",
- "match_type.refuse.category": "Otra categoría: solo un {cat} puede recibir este tipo",
+ "match_type.refuse.category": "Otra categoría: este tipo solo sirve para la categoría “{cat}”",
  "match_type.refuse.curtain": "Muro cortina: aquí no se iguala su tipo",
  "match_type.refuse.pinned": "Fijado: desfíjelo para cambiar el tipo",
  "match_type.pick_bad": "Seleccione como origen un muro, forjado, pilar o viga",

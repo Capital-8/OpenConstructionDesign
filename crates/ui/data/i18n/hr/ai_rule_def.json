@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Dodir: {a} i {b} (duljina kontakta, bez preklapanja)",
  "ai.check.opening_no_host": "Otvor nema zid",
  "ai.check.comp_no_host": "Element postavljen na zid nema zid",
- "ai.check.opening_outside": "{0} ne stane u svoj zid",
+ "ai.check.opening_outside": "Otvor ({0}) ne stane u zid",
  "ai.check.opening_overlap": "Otvori se preklapaju u jednom zidu",
  "ai.check.room_unplaced": "Prostorija je izvan zidova svoje razine",
  "ai.check.room_open": "Prostorija nije zatvorena zidovima",
