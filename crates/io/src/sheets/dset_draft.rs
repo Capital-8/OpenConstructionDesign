@@ -651,7 +651,14 @@ pub(super) fn stair_sizes(m: &Model, level: i64, c: [f64; 4], d: &PlanView, dr: 
             .replace("{going}", &len(q.tread));
         let tall = b[3] - b[1] > b[2] - b[0];
         let by = dr.mm(H / 2.0 + 1.5);
-        let walled = |p: P| d.prims.iter().any(|x| matches!(x, ViewPrim::Cut { ring, .. } if super::dset_content::in_ring(p, ring)));
+        let across = dr.mm(H / 2.0);
+        // both edges of the figures, not only their middle line
+        let walled = |p: P| {
+            [-across, 0.0, across].iter().any(|t| {
+                let q = if tall { (p.0 + t, p.1) } else { (p.0, p.1 + t) };
+                d.prims.iter().any(|x| matches!(x, ViewPrim::Cut { ring, .. } if super::dset_content::in_ring(q, ring)))
+            })
+        };
         let fits = |p: P| p.0 - by > c[0] && p.0 + by < c[2] && p.1 - by > c[1] && p.1 + by < c[3];
         // the note and the box a door, window or room tag may take beside it
         let long = dr.mm(text_w(&s, H) / 2.0);

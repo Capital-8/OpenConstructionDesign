@@ -514,6 +514,17 @@ fn the_note_of_a_stair_keeps_off_a_tag() {
     d.prims.push(ViewPrim::Tag { tag });
     let then = note(&d);
     assert!((first.0 - then.0).hypot(first.1 - then.1) > 0.3, "{first:?} {then:?}");
+
+    // a wall face that crosses the edge of the figures but not their middle moves the note too
+    d.prims.retain(|p| !matches!(p, ViewPrim::Tag { .. }));
+    let mut wall = d.prims.iter().find(|p| matches!(p, ViewPrim::Cut { .. })).cloned().expect("a wall");
+    if let ViewPrim::Cut { ring, .. } = &mut wall {
+        let (x, y) = first;
+        *ring = vec![(x + 0.03, y - 0.1), (x + 0.2, y - 0.1), (x + 0.2, y + 0.1), (x + 0.03, y + 0.1)];
+    }
+    d.prims.push(wall);
+    let off = note(&d);
+    assert!((first.0 - off.0).hypot(first.1 - off.1) > 0.02, "{first:?} {off:?}");
 }
 
 /// A section at an angle to a wall shows its layers wider; the note names the layer as it is built.
