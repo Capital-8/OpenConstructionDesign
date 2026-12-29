@@ -754,6 +754,11 @@ fn model_copy(app: &mut EditorApp) -> Result<Vec<u8>, String> {
     r
 }
 
+/// The window is up or its picture of the program is being taken.
+pub(crate) fn is_open() -> bool {
+    ST.with(|s| !matches!(s.borrow().stage, Stage::Idle))
+}
+
 /// What happened, as if typed: the copy and the form need it.
 #[cfg(test)]
 pub(crate) fn fill(text: &str) {
