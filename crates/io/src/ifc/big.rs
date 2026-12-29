@@ -263,7 +263,10 @@ fn commit_policy_ctl(
     policy: ddc_model::source::Policy,
     ctl: Option<&Arc<Progress>>,
 ) -> Result<ImportReport, ImportError> {
-    super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl))
+    let again = super::import::own_again(model, pl)?;
+    let mut rep = super::import::around(model, pl, |model| commit_batch(model, pl, policy, ctl))?;
+    rep.warnings.extend(again);
+    Ok(rep)
 }
 
 fn commit_batch(

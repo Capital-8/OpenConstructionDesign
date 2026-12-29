@@ -5233,6 +5233,15 @@ pub fn import_ifc(model: &mut Model, bytes: &[u8]) -> Result<ImportReport, Impor
     import_plan(model, pl, ddc_model::source::Policy::default())
 }
 
+/// The note for a file that brings back elements this project exported and has no link to: they
+/// are added beside the originals. Asked before the commit.
+pub(super) fn own_again(model: &Model, pl: &Plan) -> Result<Option<String>, ImportError> {
+    let elems = pl.elems.iter().map(|e| (e.kind, e.guid.as_str()));
+    let n = crate::ifc::export::own_unlinked(model, elems).map_err(ImportError::Model)?;
+    let lang = report_lang(model);
+    Ok((n > 0).then(|| crate::words::text_with(&lang, "io.w.ifcImpOwnAgain", &[("n", &n.to_string())])))
+}
+
 /// The language of an import's report: the model's, else the caller's.
 pub(in crate::ifc) fn report_lang(model: &Model) -> String {
     crate::words::model_lang(model, &crate::words::saying())
@@ -5245,6 +5254,7 @@ pub fn import_plan(
     pl: Plan,
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
+    let again = own_again(model, &pl)?;
     phasing::around(model, &pl, |model| {
         let lang = report_lang(model);
         let sync = crate::words::saying_in(&lang, || {
@@ -5257,6 +5267,7 @@ pub fn import_plan(
         .map_err(|e| ImportError::Model(e.to_string()))?;
         let mut rep = pl.report.clone();
         sync.fill(&mut rep);
+        rep.warnings.extend(again);
         Ok(rep)
     })
 }
