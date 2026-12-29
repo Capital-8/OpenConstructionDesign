@@ -190,6 +190,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           name="OpenConstructionDesign-$TAG"
           mkdir -p "pkg/$name"
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md packaging/AGENTS.md "pkg/$name/"
@@ -254,6 +255,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           out=target/${{ matrix.target }}/release
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
@@ -337,6 +339,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           name="OpenConstructionDesign-${TAG//\//-}"
           mkdir -p "pkg/$name"
           cp LICENSE NOTICE README.md THIRD_PARTY_LICENSES.txt DATA_LICENSES.md packaging/AGENTS.md target/release/ddc-app target/release/ddc "pkg/$name/"
@@ -440,6 +443,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           # the sources first: no AppImage is offered without them; the other architecture may have been faster
           gh release upload "$TAG" "$SRC" -R "$GITHUB_REPOSITORY" ||
             gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json assets -q '.assets[].name' | grep -qxF "$SRC"
@@ -469,7 +473,7 @@ jobs:
   manifest:
     name: record the prebuilt files
     needs: [create, build, build-macos, build-linux-arm64, av-scan]
-    if: ${{ !cancelled() && (inputs.sha && needs.av-scan.result == 'success' || github.event_name == 'push' && needs.build.result == 'success') }}
+    if: ${{ !cancelled() && needs.build.result == 'success' && (!inputs.sha || needs.av-scan.result == 'success') }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -483,6 +487,7 @@ jobs:
           SHA: ${{ inputs.sha || github.sha }}
           PREBUILT: ${{ inputs.sha }}
         run: |
+          python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           gh release download "$TAG" -D "$RUNNER_TEMP/draft"
           python3 tools/release_ready.py manifest "$TAG" "$SHA" "$RUNNER_TEMP/draft"
           cat "$RUNNER_TEMP/draft/BUILD.json"

@@ -3,6 +3,8 @@ on:
   workflow_call:
     inputs:
       tag: {type: string, required: true}
+      # empty for a scan by hand, which may renew the report of a release that is out
+      from_release: {type: boolean, default: true}
     secrets:
       VT_API_KEY: {required: false}
   # Scan an existing release by hand (also usable on a branch before it is merged).
@@ -18,7 +20,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tools/av_scan_release.sh
+          sparse-checkout: |
+            tools/av_scan_release.sh
+            tools/release_ready.py
+            tools/ci_skip.py
+          sparse-checkout-cone-mode: false
+      - name: a re-run leaves a finished release as it is
+        if: inputs.from_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
       - name: ClamAV (and VirusTotal when VT_API_KEY is set)
         env:
           GH_TOKEN: ${{ github.token }}
