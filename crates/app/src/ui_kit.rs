@@ -1511,31 +1511,54 @@ pub fn kv_opt(ui: &mut egui::Ui, salt: egui::Id, k: &str, cur: Option<f64>, kind
 }
 
 /// Length field in current units: same format and parsing as in properties and status.
-pub fn length_drag(v: &mut f64, u: Units, max: f64) -> egui::DragValue<'_> {
+pub fn length_drag(v: &mut f64, u: Units, lo: f64, hi: f64) -> egui::DragValue<'_> {
     egui::DragValue::new(v)
         .speed(0.01)
-        .range(0.0..=max)
+        .range(lo..=hi)
         .custom_formatter(move |x, _| edit_length(x, u))
-        // zero and a minus are read; the range of the field decides
-        .custom_parser(move |s| len_commit(s, u, f64::NEG_INFINITY, f64::INFINITY, crate::units::ui_decimal_mark()).ok())
+        .custom_parser(move |s| {
+            let read = len_commit(s, u, f64::NEG_INFINITY, f64::INFINITY, crate::units::ui_decimal_mark());
+            drag_read(read.ok(), lo, hi, 0.0005, |x| crate::units::display_length(x, u))
+        })
+}
+
+thread_local! {
+    /// Why the drag number being typed into does not take its text.
+    static DRAG_WHY: std::cell::RefCell<Option<ddc_ui::widgets::field::Why>> = const { std::cell::RefCell::new(None) };
+}
+
+/// A typed drag number in its range; egui alone would move it to the limit without a word.
+fn drag_read(read: Option<f64>, lo: f64, hi: f64, slack: f64, show: impl Fn(f64) -> String) -> Option<f64> {
+    use ddc_ui::widgets::field::{within, Why};
+    let got = read
+        .ok_or(Why::NotNumber)
+        .and_then(|v| within(v, lo, hi, slack).ok_or_else(|| Why::Range { lo: show(lo), hi: show(hi) }));
+    DRAG_WHY.with(|w| *w.borrow_mut() = got.as_ref().err().cloned());
+    got.ok()
+}
+
+/// The reason a drag number was left with a text it does not take; none while one still types.
+fn drag_refusal(ctx: &egui::Context) -> Option<ddc_ui::widgets::field::Refusal> {
+    let why = DRAG_WHY.with(|w| w.borrow_mut().take())?;
+    let typing = ctx.memory(|m| m.focused()).is_some_and(|f| ctx.data(|d| d.get_temp::<String>(f).is_some()));
+    (!typing).then(|| ddc_ui::widgets::field::Refusal { label: String::new(), why, open: false })
 }
 
 /// A drag number that shows and reads the decimal mark of the interface language.
-pub fn local_drag(d: egui::DragValue<'_>) -> egui::DragValue<'_> {
+pub fn local_drag(d: egui::DragValue<'_>, lo: f64, hi: f64) -> egui::DragValue<'_> {
     let comma = crate::units::ui_decimal_mark() == DecimalMark::Comma;
-    d.custom_formatter(move |v, decimals| {
-        let s = egui::emath::format_with_decimals_in_range(v, decimals);
-        if comma { s.replace('.', ",") } else { s }
-    })
-    .custom_parser(|s| crate::units::parse_field_number(s, crate::units::ui_decimal_mark()).ok())
+    let text = move |s: String| if comma { s.replace('.', ",") } else { s };
+    d.range(lo..=hi)
+        .custom_formatter(move |v, decimals| text(egui::emath::format_with_decimals_in_range(v, decimals)))
+        .custom_parser(move |s| {
+            let read = crate::units::parse_field_number(s, crate::units::ui_decimal_mark());
+            drag_read(read.ok(), lo, hi, 1e-9, |x| text(x.to_string()))
+        })
 }
 
 /// Angle field in degrees, between `-max` and `max`.
 pub fn angle_drag(v: &mut f64, max: f64) -> egui::DragValue<'_> {
-    egui::DragValue::new(v)
-        .suffix("°")
-        .max_decimals(1)
-        .range(-max..=max)
+    local_drag(egui::DragValue::new(v).suffix("°").max_decimals(1), -max, max)
 }
 
 /// What a Properties number row holds: a length in project units (metres in the model) or a
@@ -1663,7 +1686,8 @@ fn refused_text(step: &LenStep, kind: NumKind, lo: f64, hi: f64, ru: bool) -> Op
 /// Says the refusals the fields of this window met since the last frame.
 pub fn say_refusals(ctx: &egui::Context, ed: &mut crate::editor::Editor) {
     use ddc_ui::widgets::field::{take_refusal, Why};
-    let Some(r) = take_refusal(ctx) else { return };
+    let dragged = drag_refusal(ctx);
+    let Some(r) = take_refusal(ctx).or(dragged) else { return };
     let why = match r.why {
         Why::NotNumber => crate::tr("number_input.bad_number", &[]),
         Why::Range { lo, hi } => crate::tr("geom_props.out_of_range", &[("lo", &lo), ("hi", &hi)]),
