@@ -10,8 +10,8 @@ use super::create::Kind;
 use super::plane::WorkPlane;
 use super::Key3;
 use crate::editor::Editor;
-use crate::interact::{Btn, Feat, HostHit, Input, Interaction, Key, Mods, Pointer, Scope, ScopeKind, Target};
-use ddc_geom::V3;
+use crate::interact::{Btn, Feat, HostHit, Input, Interaction, Key, Mods, Pointer, Ray3, Scope, ScopeKind, Target};
+use ddc_geom::{v3, V3};
 use ddc_render::glam::Vec3;
 
 /// Plan tool of a 3D creation kind (hotkey of the ribbon).
@@ -42,6 +42,45 @@ pub fn live(ed: &Editor) -> bool {
 /// takes the 3D pick instead.
 pub fn takes_pointer(ed: &Editor) -> bool {
     live(ed) && !crate::interact::sessions::modify::tool(ed).is_some_and(|t| t.selecting)
+}
+
+/// The running tool takes free points that an object corner may hold. Tools that point at an
+/// element (a wall to trim, a face to stand on, walls of an outline) read what is under the cursor.
+pub fn takes_corners(ed: &Editor) -> bool {
+    if !takes_pointer(ed) || ed.tool.no_snap {
+        return false;
+    }
+    if let Some(a) = crate::interact::sessions::model_tool::get(ed) {
+        if a.opts.walls || a.opts.pick {
+            return false;
+        }
+    }
+    match ed.ix.scope().kind() {
+        ScopeKind::Drafting => true,
+        ScopeKind::Moving => {
+            use crate::modify_tools::Op;
+            let op = crate::interact::sessions::modify::tool(ed).map(|t| t.op);
+            matches!(op, Some(Op::Move | Op::Copy | Op::Rotate | Op::MirrorDraw | Op::Array | Op::Scale))
+        }
+        _ => false,
+    }
+}
+
+/// Every click of the running modify session is on an element, so each one is read at the
+/// height of the face it hits.
+pub fn picks_lines(ed: &Editor) -> bool {
+    crate::interact::sessions::modify::tool(ed).is_some_and(|t| t.op == crate::modify_tools::Op::Trim)
+}
+
+/// The pointer on an object point `at` (model coordinates): the plan tool gets the place of that
+/// point in plan, not of the plane point behind it. A point in the work plane itself stays with
+/// the snaps of the plan.
+pub fn on_corner(mut p: Pointer, at: V3) -> Pointer {
+    let z = p.plane.origin.z;
+    if p.plane.is_horizontal() && ((at.z - z).abs() > 1e-3 || p.plane.origin == at) {
+        p.ray = Ray3 { o: v3(at.x, at.y, z + 1.0), d: v3(0.0, 0.0, -1.0) };
+    }
+    p
 }
 
 /// Work plane a live plan tool points on: the active level, whatever plane 3D tools use. A
