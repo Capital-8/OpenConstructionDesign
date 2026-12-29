@@ -2534,7 +2534,16 @@ impl<'a> Paster<'a> {
             &format!("INSERT INTO {}({}) VALUES ({marks})", d.t, names.join(",")),
             params_from_iter(args.iter()),
         )?;
-        Ok(Some(self.db.last_insert_rowid()))
+        let id = self.db.last_insert_rowid();
+        if d.t == "pparam" {
+            // counted with the row itself in place, the free number is always another one
+            let free = crate::params::free_id(self.db)?;
+            if free > id + 1 {
+                self.db.execute("UPDATE pparam SET id=?2 WHERE id=?1", [id, free])?;
+                return Ok(Some(free));
+            }
+        }
+        Ok(Some(id))
     }
 
     fn copy_children(&mut self, d: &'static Dict, old: i64, new: i64) -> Result<(), Error> {
