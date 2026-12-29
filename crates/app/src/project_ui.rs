@@ -16,7 +16,7 @@ use egui::{self, RichText};
 
 use crate::jobs::{Job, Poll, Progress, CANCELLED};
 use crate::project::outside::Outside;
-use crate::project::{file_stamp, save_thumb, thumb_lines, with_project_ext, Opened, SaveMark, WorkFile};
+use crate::project::{file_stamp, save_thumb, thumb_lines, Opened, SaveMark, WorkFile};
 use crate::shell::recover_win::{release_held, settle_recovery, Recover};
 use crate::shell::EditorApp;
 
@@ -889,13 +889,15 @@ fn check_cancel(c: &Progress) -> Result<(), Error> {
 pub(crate) fn pick_save_path(a: &EditorApp) -> Option<PathBuf> {
     let filter = a.sh.cat.t("project.filter");
     let (name, dir) = save_as_seed(a);
-    let mut d = crate::file_pick::Dlg::new()
-        .add_filter(filter, &[ddc_model::PROJECT_EXT])
-        .set_file_name(name);
-    if let Some(dir) = dir {
-        d = d.set_directory(dir);
-    }
-    d.save_file().map(with_project_ext)
+    crate::project::ask_project_path(|again| {
+        let mut d = crate::file_pick::Dlg::new()
+            .add_filter(filter.clone(), &[ddc_model::PROJECT_EXT])
+            .set_file_name(again.and_then(Path::file_name).map_or_else(|| name.clone(), |n| n.to_string_lossy().into_owned()));
+        if let Some(dir) = again.and_then(Path::parent).or(dir.as_deref()) {
+            d = d.set_directory(dir);
+        }
+        d.save_file()
+    })
 }
 
 /// File name and folder a Save As suggests. A copy restored for a damaged file gets
