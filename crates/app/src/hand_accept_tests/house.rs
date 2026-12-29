@@ -350,9 +350,12 @@ fn house(size: (f32, f32)) {
     // ---- plan sheets
     command(&mut h, "view.plan_sheets");
     h.settle(20);
-    let sheets = h.a.ed.model.sheets().map_or(0, |s| s.len());
-    if sheets != 2 {
-        h.fault(format!("plan sheets for two levels: {sheets} sheets"));
+    // the set opens with its cover (the sheet list), then one plan sheet for each level
+    let plans: Vec<usize> = h.a.ed.model.sheets().unwrap_or_default().iter()
+        .map(|s| h.a.ed.model.viewports(s.0).map_or(0, |v| v.len()))
+        .collect();
+    if plans.len() != 3 || plans[0] != 0 || plans[1..].contains(&0) {
+        h.fault(format!("cover and two plan sheets: views per sheet {plans:?}"));
     }
     finish(h, &format!("house {}x{}", size.0, size.1));
 }
@@ -360,4 +363,42 @@ fn house(size: (f32, f32)) {
 #[test]
 fn hand_house_1920() {
     house((1920.0, 1080.0));
+}
+
+/// A typed move goes from the base point towards the pointer, whatever the side. No Shift and
+/// no orthogonal option here: the direction is free.
+#[test]
+fn hand_move_typed_follows_the_pointer() {
+    let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+    let _s = Scheme;
+    crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+    let mut h = Hand::new((1920.0, 1080.0));
+    h.a.plan.center = v2(5.0, 4.0);
+    h.a.plan.scale = 55.0;
+    h.settle(8);
+    chain(&mut h, 0.2, (0.0, 5.0), &["6000;0"]);
+    for (side, to, end) in [
+        ("right", (4.0, 5.0), (0.5, 5.0)),
+        ("up", (3.0, 6.0), (0.0, 5.5)),
+        ("left", (2.0, 5.0), (-0.5, 5.0)),
+        ("slanted", (4.5, 7.0), (0.3, 5.4)),
+    ] {
+        h.a.ed.set_mode(Mode::Select);
+        click_w(&mut h, 3.0, 5.0);
+        command(&mut h, "mod.move");
+        click_w(&mut h, 3.0, 5.0);
+        hover_w(&mut h, to.0, to.1);
+        let t = crate::interact::sessions::modify::tool(&h.a.ed).map(|t| (t.pts.clone(), t.cursor));
+        enter(&mut h, "500");
+        esc(&mut h);
+        let faults = h.faults.len();
+        wall_ends(&mut h, &[(end, (end.0 + 6.0, end.1))], side);
+        if h.faults.len() != faults {
+            h.fault(format!("{side}: base and pointer before Enter {t:?}"));
+        }
+        h.a.ed.undo();
+        h.settle(6);
+        wall_ends(&mut h, &[((0.0, 5.0), (6.0, 5.0))], "undone");
+    }
+    finish(h, "typed move");
 }
