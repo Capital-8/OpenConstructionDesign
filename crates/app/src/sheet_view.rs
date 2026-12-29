@@ -708,7 +708,7 @@ fn with_ctx_in<R>(
     f: impl FnOnce(&Ctx) -> R,
 ) -> R {
     crate::modal_run::refresh_filters(ed);
-    let sched = |k: &str| printed_table_in(ed, k, lang);
+    let sched = |k: &str| printed_table_in(ed, k, crate::doc_lang::of_sheet(lang));
     let text = |k: &str| msg_in(crate::doc_lang::of_sheet(lang), k, &[]);
     let ctx = Ctx {
         units: lu(ed.tool.units),
