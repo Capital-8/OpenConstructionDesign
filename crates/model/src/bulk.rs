@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use rusqlite::{params, Connection};
+use rusqlite::{OptionalExtension, params, Connection};
 
 use crate::ops::Inv;
 use crate::structure::{check_beam, check_column, insert_beam, insert_column};
@@ -302,6 +302,17 @@ impl Model {
     }
 
     fn apply_edits_with(&mut self, edits: &[Edit], follow: bool) -> Result<(), Error> {
+        // devices on an edited wall move with it: what is joined to them follows
+        let mut hosted = vec![];
+        for e in edits {
+            if let Edit::Wall { id, .. } = e {
+                hosted.extend(self.hung_on(crate::Target::Wall(*id))?);
+            }
+        }
+        self.keep_joined("wall_bulk_edit", &hosted, |m| m.apply_edits_plain(edits, follow))
+    }
+
+    fn apply_edits_plain(&mut self, edits: &[Edit], follow: bool) -> Result<(), Error> {
         let levels = edits.iter().any(|e| matches!(e, Edit::Level { .. }));
         let ports = if levels { crate::level_services::ports(self)? } else { vec![] };
         self.op("wall_bulk_edit", |db| {
@@ -488,6 +499,13 @@ impl Model {
                         check_bulge(w.a, w.b, *bulge)?;
                         crate::wall_spline::refuse_piece_change(db, *id, w, *bulge)?;
                         inv = snap(db, inv, &mut seen, "wall", "id", *id)?;
+                        let level: Option<i64> = db
+                            .query_row("SELECT level FROM wall WHERE id=?1", [*id], |r| r.get(0))
+                            .optional()?;
+                        if level.is_some_and(|l| l != w.level) {
+                            inv = snap(db, inv, &mut seen, "comp", "host_wall", *id)?;
+                            exec(db, "UPDATE comp SET level=?2 WHERE host_wall=?1", params![id, w.level])?;
+                        }
                         // an explicit height or an arc resets the top profile; an axis edit is a translation
                         let top = crate::walls::remapped_top(
                             db,
