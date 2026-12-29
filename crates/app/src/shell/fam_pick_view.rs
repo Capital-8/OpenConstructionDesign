@@ -443,7 +443,7 @@ fn list_ui(
     }
     let fams = families(items, cat, &query, &category, recent, u);
     // Enter in the search field takes the first family it kept
-    if search.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) && !query.is_empty() {
+    if crate::ui_kit::enter_left(ui, &search) && !query.is_empty() {
         out = fams.first().map(|f| Out::Choose(f.pick(items, current, recent)));
     }
     // roof windows and skylights sit on a face, not in a wall: the Component tool has them

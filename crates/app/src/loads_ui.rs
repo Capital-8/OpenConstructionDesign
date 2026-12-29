@@ -444,7 +444,7 @@ fn open_form(f: &mut Form, targets: &[(String, i64)], cases: &[LoadCase], line: 
 fn input(ui: &mut egui::Ui, label: &str, text: &mut String) -> bool {
     let name = ui.label(label);
     let r = ui.add(egui::TextEdit::singleline(text).desired_width(120.0)).labelled_by(name.id);
-    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+    crate::ui_kit::enter_runs(ui, &r)
 }
 
 /// [`input`] as a row of the form.
@@ -458,7 +458,7 @@ fn input_row(ui: &mut egui::Ui, label: &str, text: &mut String) -> bool {
         } else {
             let at = ui.data(|d| d.get_temp(key)).unwrap_or(key);
             let r = ui.add(egui::TextEdit::singleline(text).desired_width(120.0)).labelled_by(at);
-            enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            enter = crate::ui_kit::enter_runs(ui, &r);
         }
     });
     enter

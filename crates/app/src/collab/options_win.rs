@@ -244,7 +244,7 @@ fn set_group(
                 .show(ui, th);
             out.response
                 .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, hint.as_str()));
-            let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
+            let enter = crate::ui_kit::enter_out(ui, &out);
             let ready = !typed.trim().is_empty();
             let label = c.t("options.add");
             let clicked = crate::off_why::gate(ui, ready, "name", |ui| Button::secondary(&label).show(ui, th))
@@ -477,7 +477,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
                 out.response.widget_info(|| {
                     egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, hint.as_str())
                 });
-                let enter = out.committed && ui.input(|i| i.key_pressed(Key::Enter));
+                let enter = crate::ui_kit::enter_out(ui, &out);
                 let ready = !w.new_set.trim().is_empty();
                 let label = c.t("options.add_set");
                 let clicked = crate::off_why::gate(ui, ready, "name", |ui| Button::primary(&label).show(ui, th))
