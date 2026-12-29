@@ -37,7 +37,7 @@
  "project.save_failed.title": "Prosjektet ble ikke lagret",
  "project.save_failed.body": "Filen kunne ikke skrives: {detail}. Den forrige filen er uendret, og redigeringene dine er fortsatt her. Frigjør diskplass eller velg en annen mappe.",
  "project.upgraded": "Prosjektet er oppgradert til gjeldende format. Forrige versjon av filen: {backup}",
- "project.upgraded_older": "Selve filen endres først når du lagrer. Etter det kan versjon {version} og eldre ikke lenger åpne den. For dem lager du en kopi av den forrige versjonen av filen og gir kopien et navn som slutter på .ddc.",
+ "project.upgraded_older": "Selve filen endres først når du lagrer. Etter det kan versjon {version} og eldre ikke lenger åpne den.",
  "project.upgraded_ro": "Prosjektet er oppgradert til gjeldende format i arbeidskopien. Filen ble ikke endret.",
  "project.read_only_toast": "Åpnet skrivebeskyttet: ved lagring spørres det etter nytt navn",
  "project.filter": "DDC-prosjekt",
