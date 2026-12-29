@@ -345,9 +345,29 @@ pub(super) fn sync(
         let new: Vec<(usize, &CircuitSpec)> =
             (0..free_circs.len()).filter(|&i| free_circs[i]).map(|i| (i, &build.circuits[i].1)).collect();
         let of = partners(&old, &new);
+        let comps = |recs: &std::collections::BTreeMap<u32, Rec>| -> HashSet<i64> {
+            recs.values().filter(|r| r.table == "comp").map(|r| r.id).collect()
+        };
+        // the project's devices that stay, and those that were never the project's
+        let (planned, ours) = (comps(&sy.recs), comps(&sy.prev.recs));
+        let stays = |comp: i64| planned.contains(&comp) || !ours.contains(&comp);
+        let fed: HashSet<(i64, String)> = build
+            .circuits
+            .iter()
+            .flat_map(|c| &c.1.devices)
+            .map(|d| (d.comp, d.connector.clone()))
+            .collect();
+        let unfed = |d: &ddc_model::CircuitDevice| stays(d.comp) && !fed.contains(&(d.comp, d.connector.clone()));
         for ((rel, r, by_hand), i) in ways.into_iter().zip(of) {
             let Some(i) = i else {
-                gone.push((rel, r));
+                // a device still there and on no planned circuit keeps the one it has
+                if !by_hand && all[&r.id].spec.devices.iter().any(unfed) {
+                    let why = "the revision plans no circuit for its devices: kept as it was";
+                    skip(cx, &r.table, r.id, why);
+                    sy.recs.insert(rel, r);
+                } else {
+                    gone.push((rel, r));
+                }
                 continue;
             };
             free_circs[i] = false;
@@ -359,6 +379,9 @@ pub(super) fn sync(
                 skip(cx, &r.table, r.id, "changed by hand after Apply: its values are kept, its cable and devices follow the revision");
             }
             plan.number = was.number;
+            // a device a person added stays on its circuit
+            let added: Vec<_> = was.devices.iter().filter(|d| !ours.contains(&d.comp) && unfed(d)).cloned().collect();
+            plan.devices.extend(added);
             // the row a person changed keeps the old hash: it is theirs for the next revision too
             wired.push((i, rel, Rec { intent: circ_intents[i], ..r }, by_hand));
         }
