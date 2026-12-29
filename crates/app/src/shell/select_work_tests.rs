@@ -135,7 +135,7 @@ fn only_drawn_highlighted_elements_count_as_lit() {
     use crate::edit3d::pick::Src;
     use crate::edit3d::sel_outline::is_lit;
     let mut mesh_scene = ddc_render::Scene::default();
-    mesh_scene.meshes.push(ddc_render::SceneMesh { element: 7, ..Default::default() });
+    mesh_scene.meshes.push(std::sync::Arc::new(ddc_render::SceneMesh { element: 7, ..Default::default() }));
     let wall = Src::Scene(vec![0]);
     assert!(is_lit(&wall, &mesh_scene, &[(7, 8)], &[]));
     assert!(!is_lit(&wall, &mesh_scene, &[(8, 9)], &[]), "not highlighted");
