@@ -88,6 +88,8 @@ pub struct Viewport {
     fitted: bool,
     /// The last frame was drawn in walk mode.
     walked: bool,
+    /// What two fingers move the view by: the pointer, the time and the point seen under it.
+    fingers: Option<(egui::Pos2, f64, Vec3)>,
     /// The box the last automatic fit framed and the camera it left (`cam_key`): until the camera
     /// moves, a scene that grows (other levels, a roof) is framed again.
     auto_fit: Option<(Aabb, [f32; 6])>,
@@ -208,6 +210,7 @@ impl Viewport {
             slot: 0,
             fitted: false,
             walked: false,
+            fingers: None,
             auto_fit: None,
             fit_rebase: false,
             loading_frame: false,
@@ -284,6 +287,9 @@ impl Viewport {
             p.lower(dz);
         }
         if let Some((p, _)) = &mut self.nav.home {
+            p.target.z -= dz;
+        }
+        if let Some(p) = &mut self.nav.flat {
             p.target.z -= dz;
         }
         if let Some(f) = &mut self.nav.focus {
@@ -400,13 +406,39 @@ impl Viewport {
     /// Moves the target to what is seen in the middle of the view (else as deep as the middle of
     /// the model); the picture stays.
     pub(crate) fn aim(&mut self, scene: &Scene) {
-        let mut ray = self.camera.ray(0.0, 0.0, self.nav.aspect);
-        // the rays of a parallel view start far behind the eye, before the walls at one's back
-        ray.origin = self.camera.eye();
+        let ray = self.camera.ray(0.0, 0.0, self.nav.aspect);
         let middle = || self.shown_box(scene).or(scene.bounds).map(|b| (b.min + b.max) * 0.5);
         if let Some(p) = self.seen_at(scene, &ray).or_else(middle) {
             self.camera.aim_at(p);
         }
+    }
+
+    /// Perspective or parallel, the picture stays: both agree at the target, so it goes to what is
+    /// looked at. A parallel view not moved since gives back the eye it began with.
+    pub(crate) fn set_parallel(&mut self, scene: &Scene, on: bool) {
+        if self.camera.ortho == on {
+            return;
+        }
+        if let Some(a) = self.nav.anim.take() {
+            self.camera.set_pose(&a.to);
+        }
+        if on || self.nav.flat != Some(self.camera.pose()) {
+            self.aim(scene);
+        }
+        self.camera.ortho = on;
+        self.nav.flat = on.then(|| self.camera.pose());
+        if on {
+            // aimed already: from the parallel view the wall at the walker's back is seen first
+            (self.nav.walk, self.walked) = (None, false);
+        }
+    }
+
+    /// Two fingers at `pos` move the view by `d` points: the point first seen there keeps to them.
+    fn finger_pan(&mut self, scene: &Scene, pos: egui::Pos2, now: f64, ray: &ddc_render::Ray, d: Vec2, h: f32) {
+        let held = self.fingers.filter(|(at, t, _)| *at == pos && now - t < 0.3).map(|f| f.2);
+        let p = held.or_else(|| self.seen_at(scene, ray)).unwrap_or_else(|| self.camera.focus_point(ray));
+        self.fingers = Some((pos, now, p));
+        self.camera.pan_at(self.camera.depth_of(p), d.x, d.y, h);
     }
 
     /// What "zoom to fit" frames of the shown model `b`: what the view neither hides nor cuts away.
@@ -663,7 +695,12 @@ impl Viewport {
                 self.turn_by(scene, nav.turn);
             }
             if nav.pan != egui::Vec2::ZERO {
-                self.camera.pan(nav.pan.x, nav.pan.y, rect.height());
+                let (x, y) = ndc(pos);
+                let ray = self.camera.ray(x, y, aspect);
+                self.finger_pan(scene, pos, ui.input(|i| i.time), &ray, nav.pan, rect.height());
+            }
+            if nav.turn != Vec2::ZERO || nav.zoom != 1.0 {
+                self.fingers = None;
             }
             if nav.zoom != 1.0 {
                 let (x, y) = ndc(pos);

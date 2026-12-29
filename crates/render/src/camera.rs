@@ -153,16 +153,14 @@ impl OrbitCamera {
         (self.eye() - p).dot(self.back())
     }
     /// Puts the target at the depth of `p`, on the middle ray: the picture stays, turns and zooms
-    /// go about what is looked at. Nothing for a point behind the eye, also in a parallel view: a
-    /// perspective after it stands there.
+    /// go about what is looked at. Nothing for a point behind the eye of a perspective.
     pub fn aim_at(&mut self, p: Vec3) {
-        let d = self.depth_of(p);
-        if !d.is_finite() || d < MIN_DISTANCE {
-            return;
-        }
         if self.ortho {
             self.target += self.back() * (p - self.target).dot(self.back());
-        } else {
+            return;
+        }
+        let d = self.depth_of(p);
+        if d.is_finite() && d >= MIN_DISTANCE {
             self.to_first_person(d);
         }
     }
@@ -361,8 +359,10 @@ mod tests {
                 assert!((c.project(*p, 1.5).truncate() - b).length() < 1e-3, "ortho {ortho}");
             }
             let pose = c.pose();
-            c.aim_at(c.eye() + c.back());
-            assert_eq!(c.pose(), pose, "a point behind the eye, ortho {ortho}");
+            if !ortho {
+                c.aim_at(c.eye() + c.back());
+                assert_eq!(c.pose(), pose, "a point behind the eye");
+            }
         }
     }
 
