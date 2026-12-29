@@ -537,6 +537,8 @@ impl EditorApp {
             || self.import_open
             || project_seam::modal(self)
             || crate::update::dialog_open()
+            || super::feedback_win::is_open()
+            || super::report_win::is_open()
             || ctx.memory(|m| m.top_modal_layer().is_some())
     }
 
@@ -639,6 +641,8 @@ impl EditorApp {
         self.recover_window(ctx);
         project_seam::frame(self, ctx);
         crate::update::start_frame(self, ctx);
+        super::report_win::frame(self, ctx);
+        super::feedback_win::frame(self, ctx);
         self.status_to_toast();
         let d = self.sh.theme.d();
         let s = &mut self.sh;
