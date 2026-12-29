@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Erotinviivan alku",
  "hint.room_sep.end": "Viivan loppu; Esc palaa askeleen",
  "hint.zone.place": "Napsauta vyöhykkeen huoneita; Enter luo",
- "hint.level.place": "Napsauta leikkauksessa sijoittaaksesi kerroksen; Esc poistuu",
+ "hint.level.place": "Napsauta leikkauksessa sijoittaaksesi kerroksen; numero, Enter: tarkka korkeus; Esc poistuu",
  "selcat.ramp": "Luiskat",
  "selcat.room_sep": "Huoneiden erottimet",
  "selcat.zone": "Vyöhykkeet",

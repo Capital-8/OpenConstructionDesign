@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Începutul liniei separatoare",
  "hint.room_sep.end": "Sfârșitul liniei; Esc revine un pas",
  "hint.zone.place": "Faceți clic pe încăperile zonei; Enter creează",
- "hint.level.place": "Faceți clic în secțiune pentru a plasa un nivel; Esc iese",
+ "hint.level.place": "Faceți clic în secțiune pentru a plasa un nivel; număr, Enter: cotă exactă; Esc iese",
  "selcat.ramp": "Rampe",
  "selcat.room_sep": "Separatoare de încăperi",
  "selcat.zone": "Zone",

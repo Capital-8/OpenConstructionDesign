@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Inicio de la línea separadora",
  "hint.room_sep.end": "Fin de la línea; Esc retrocede",
  "hint.zone.place": "Haga clic en los espacios de la zona; Intro crea",
- "hint.level.place": "Haga clic en la sección para colocar un nivel; Esc sale",
+ "hint.level.place": "Haga clic en la sección para colocar un nivel; número, Enter: cota exacta; Esc sale",
  "selcat.ramp": "Rampas",
  "selcat.room_sep": "Separadores de espacios",
  "selcat.zone": "Zonas",

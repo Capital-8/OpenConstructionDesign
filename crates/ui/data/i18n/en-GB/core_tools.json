@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Start of the separator line",
  "hint.room_sep.end": "End of the line; Esc steps back",
  "hint.zone.place": "Click the zone rooms; Enter creates",
- "hint.level.place": "Click in the section to place a level; Esc exits",
+ "hint.level.place": "Click in the section to place a level; number, Enter: exact elevation; Esc exits",
  "selcat.ramp": "Ramps",
  "selcat.room_sep": "Room separators",
  "selcat.zone": "Zones",
