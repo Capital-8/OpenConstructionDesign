@@ -505,7 +505,7 @@ impl Inv {
             let mut st = db.prepare_cached(&format!("SELECT rowid, * FROM {table} WHERE rowid=?1"))?;
             // a column added since the image would keep its value without the restore
             if st.column_count() != args.len()
-                || !st.column_names().iter().skip(1).copied().eq(cols.split(',').skip(1))
+                || !st.column_names().skip(1).eq(cols.split(',').skip(1))
             {
                 continue;
             }
