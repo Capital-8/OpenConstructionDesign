@@ -762,8 +762,8 @@ fn an_arrow_of_the_cube_turns_around_the_selection() {
     r.frame(vec![]);
     let c = crate::view3d::cube::center(r.view.e3.rect.unwrap());
     let (yaw, mark) = (r.cam().0, r.screen(1.5, 0.0, 1.5));
-    // the arrows stand around the cube on its axes
-    'found: for d in 20..90 {
+    // the arrows stand on the cube's axes outside its ring; nearer in, its edges turn by an eighth
+    'found: for d in 64..74 {
         for dir in [egui::vec2(1.0, 0.0), egui::vec2(-1.0, 0.0)] {
             click_with(&mut r, c + dir * d as f32, Modifiers::NONE);
             for _ in 0..60 {
