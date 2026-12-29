@@ -580,6 +580,20 @@ fn to_spec(level: i64, slab_type: i64, offset: f64, outer: &[V2], holes: &[Vec<V
     }
 }
 
+/// A pasted room keeps its number unless another room of its level has it.
+pub(crate) fn renumber_if_taken(db: &Connection, id: i64) -> Result<(), Error> {
+    let taken: bool = db.query_row(
+        "SELECT EXISTS(SELECT 1 FROM room a JOIN room b ON b.level=a.level AND b.number=a.number \
+         AND b.id<>a.id WHERE a.id=?1 AND a.number<>'')",
+        [id],
+        |r| r.get(0),
+    )?;
+    if taken {
+        renumber_copy(db, id)?;
+    }
+    Ok(())
+}
+
 /// A copied room takes the next free number of its level; the original keeps its own.
 pub(crate) fn renumber_copy(db: &Connection, id: i64) -> Result<(), Error> {
     let (level, mut number): (i64, String) = db.query_row(
