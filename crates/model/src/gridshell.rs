@@ -901,6 +901,7 @@ fn line_member(sh: &Shape, a: V3, b: V3, up: V3) -> Member {
         column: false,
         start: None,
         end: None,
+        folds: Default::default(),
     }
 }
 

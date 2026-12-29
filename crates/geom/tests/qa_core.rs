@@ -791,6 +791,7 @@ mod member_geometry {
             column: false,
             start: None,
             end: None,
+            folds: Default::default(),
         }
     }
 

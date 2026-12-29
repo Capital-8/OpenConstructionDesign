@@ -38,6 +38,7 @@ pub(crate) fn bar(a: V3, b: V3, shape: Shape, column: bool) -> Member {
         column,
         start: None,
         end: None,
+        folds: Default::default(),
     }
 }
 
