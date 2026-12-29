@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "واجهة جنوبية",
  "level_ask.sec.compass.east": "واجهة شرقية",
  "level_ask.sec.compass.west": "واجهة غربية",
- "level_ask.grip.no_dim": "لا يوجد بُعد لـ «{s}»"
+ "level_ask.grip.no_dim": "لا يوجد بُعد لـ «{s}»",
+ "level_ask.level.groups": "مجموعات ستُفكّ لأن المستوى الهدف على ارتفاع مختلف: {names}. تبقى عناصرها."
 }

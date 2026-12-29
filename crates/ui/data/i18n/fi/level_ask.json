@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Eteläjulkisivu",
  "level_ask.sec.compass.east": "Itäjulkisivu",
  "level_ask.sec.compass.west": "Länsijulkisivu",
- "level_ask.grip.no_dim": "Ei mittaa kohteelle “{s}”"
+ "level_ask.grip.no_dim": "Ei mittaa kohteelle “{s}”",
+ "level_ask.level.groups": "Ryhmät, jotka puretaan, koska kohdetaso on eri korkeudella: {names}. Niiden elementit säilyvät."
 }

@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Όψη νότια",
  "level_ask.sec.compass.east": "Όψη ανατολικά",
  "level_ask.sec.compass.west": "Όψη δυτικά",
- "level_ask.grip.no_dim": "Δεν υπάρχει διάσταση για το «{s}»"
+ "level_ask.grip.no_dim": "Δεν υπάρχει διάσταση για το «{s}»",
+ "level_ask.level.groups": "Ομάδες που θα διαλυθούν, επειδή το επίπεδο προορισμού είναι σε άλλο ύψος: {names}. Τα στοιχεία τους παραμένουν."
 }

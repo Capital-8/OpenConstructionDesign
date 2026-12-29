@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "รูปด้านทิศใต้",
  "level_ask.sec.compass.east": "รูปด้านทิศตะวันออก",
  "level_ask.sec.compass.west": "รูปด้านทิศตะวันตก",
- "level_ask.grip.no_dim": "ไม่มีขนาดสำหรับ “{s}”"
+ "level_ask.grip.no_dim": "ไม่มีขนาดสำหรับ “{s}”",
+ "level_ask.level.groups": "กลุ่มที่จะถูกยุบเพราะระดับปลายทางอยู่คนละความสูง: {names} องค์ประกอบในกลุ่มยังคงอยู่"
 }

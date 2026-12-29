@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Güney cephesi",
  "level_ask.sec.compass.east": "Doğu cephesi",
  "level_ask.sec.compass.west": "Batı cephesi",
- "level_ask.grip.no_dim": "“{s}” için ölçü yok"
+ "level_ask.grip.no_dim": "“{s}” için ölçü yok",
+ "level_ask.level.groups": "Hedef kat başka bir yükseklikte olduğu için dağıtılacak gruplar: {names}. Öğeleri kalır."
 }

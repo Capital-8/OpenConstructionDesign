@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Фасад з півдня",
  "level_ask.sec.compass.east": "Фасад зі сходу",
  "level_ask.sec.compass.west": "Фасад із заходу",
- "level_ask.grip.no_dim": "Немає розміру для «{s}»"
+ "level_ask.grip.no_dim": "Немає розміру для «{s}»",
+ "level_ask.level.groups": "Групи буде розформовано, бо цільовий рівень на іншій висоті: {names}. Їхні елементи залишаться."
 }

@@ -46,5 +46,6 @@
  "level_ask.sec.compass.south": "Оңтүстік фасад",
  "level_ask.sec.compass.east": "Шығыс фасады",
  "level_ask.sec.compass.west": "Батыс фасады",
- "level_ask.grip.no_dim": "“{s}” үшін өлшем жоқ"
+ "level_ask.grip.no_dim": "“{s}” үшін өлшем жоқ",
+ "level_ask.level.groups": "Мақсатты деңгей басқа биіктікте болғандықтан таратылатын топтар: {names}. Олардың элементтері қалады."
 }
