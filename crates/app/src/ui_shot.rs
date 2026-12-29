@@ -1129,7 +1129,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             #[cfg(feature = "link")]
-            "erp-status-demo" => crate::erp_progress::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
+            "erp-status-demo" => crate::erp_demo::run(&mut app, &r.ctx, &s.arg).map_err(|e| err(&e))?,
             "sample-demo" => {
                 let kind = ddc_io::sheets::dset_samples::Sample::parse(&s.arg).ok_or_else(|| err("sample-demo house|block|office|hall|school"))?;
                 ddc_io::sheets::dset_samples::sample_into(&mut app.ed.model, kind).map_err(|e| err(&e.to_string()))?;

@@ -440,6 +440,18 @@ fn about(ui: &mut Ui, a: &EditorApp, x: &ElementContext, picked: usize, acts: &m
     }
 }
 
+/// Pictures only: these answers, as if the ERP had just given them.
+pub(crate) fn demo(a: &mut EditorApp, works: Works, about: (Keys, ElementContext)) {
+    a.erp_element = State {
+        model: a.ed.project_id(),
+        project: a.erp_progress.project.clone(),
+        session: crate::link::panel::linked(a),
+        works: Some(works),
+        about: Some(about),
+        ..State::default()
+    };
+}
+
 pub fn register(a: &mut EditorApp) {
     crate::erp_panel::add_section(a, crate::erp_panel::Section { id: "erp_element", draw: section });
 }
