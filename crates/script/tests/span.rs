@@ -386,6 +386,7 @@ fn numbers(s: &str) -> Vec<f64> {
 /// one inner support, 1.143 q l on the outer ones of three), pier and footing by the formulas above.
 #[test]
 fn piers_and_footings_agree_with_a_second_calculation() {
+    let mut off: Vec<String> = vec![];
     // kind, span, bays, piers, width, deck height, depth of the wind face; vertical and sideways
     // force of the most loaded pier by hand, kN
     for (kind, span, bays, piers, width, z, face, n0, h0) in [
@@ -396,7 +397,7 @@ fn piers_and_footings_agree_with_a_second_calculation() {
     ] {
         let depth = if kind == "truss" { ", depth = 3" } else { "" };
         let r = ok(&format!(
-            "local g, info = bridge{{kind = '{kind}', span = {span}, bays = {bays}, piers = {piers}, width = {width}, deck_z = {z}{depth}}}\n{PROBE}{PARTS}"
+            "local g, info = bridge{{kind = '{kind}', span = {span}, bays = {bays}, piers = {piers}, width = {width}, deck_z = {z}{depth}}}\n{PROBE}{PARTS}{SAID}"
         ));
         let run = span / (piers + 1) as f64;
         // steel, deck 0.2 m and surfacing (6 kN/m2), people 5 kN/m2, on one girder
@@ -445,8 +446,11 @@ fn piers_and_footings_agree_with_a_second_calculation() {
         let least = if kind == "truss" { 0.97 } else { coef * 0.95 };
         assert!(n_most >= least * q * run && n_most <= coef * 1.05 * q * run, "{kind} {piers}: {n_most} kN, q l = {:.0}", q * run);
         assert!(h_most >= 0.9 * wind * run && h_most <= 1.35 * wind * run, "{kind} {piers}: {h_most} kN, w l = {:.0}", wind * run);
-        assert!((n_most / n0 - 1.0).abs() < 0.15 && (h_most / h0 - 1.0).abs() < 0.3, "{kind} {piers}: {n_most}, {h_most} against {n0}, {h0}; steel {} t, {:#?}", num(&r, "mass"), r.log);
+        if (n_most / n0 - 1.0).abs() >= 0.15 || (h_most / h0 - 1.0).abs() >= 0.3 {
+            off.push(format!("{kind} {piers}: {n_most}, {h_most} against {n0}, {h0}; steel {} t, {:#?}", num(&r, "mass"), r.log));
+        }
     }
+    assert!(off.is_empty(), "{}", off.join("\n"));
 }
 
 /// A deck 6 m up at 1:20 has a ramp of 120 m: piers every 10 m down to 1 m height and a last run
