@@ -518,3 +518,41 @@ fn a_second_door_in_a_partition_renews_its_chain() {
         assert!(dims(&mut m, lv).is_empty(), "edited {edit}");
     }
 }
+
+/// SQLite gives the number of a deleted last wall to the next one: what pointed at the deleted
+/// wall does not point at the new one.
+#[test]
+fn a_dimension_and_an_issue_of_a_deleted_wall_do_not_take_the_next_wall_with_its_number() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let wt: i64 = m.sql().query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    let wall = |x: f64| WallSpec {
+        a: (x, 0.0),
+        b: (x + 3.0, 4.0),
+        level: lv,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type: wt,
+        offset0: Some(0.0),
+    };
+    let old = m.add_wall(&wall(10.0)).unwrap();
+    let ends = vec![DimRef::AxisEnd { wall: old, end: 0 }, DimRef::AxisEnd { wall: old, end: 1 }];
+    let dim = m.add_dim(&spec(lv, DimKind::Linear, ends.clone())).unwrap();
+    let about = crate::Topic { elements: vec![crate::TopicElem::local("wall", old)], ..crate::Topic::new("Crack") };
+    let issue = m.topic_add(&about).unwrap();
+    let of = |m: &Model| m.dims(lv).unwrap().into_iter().find(|a| a.id == dim).unwrap();
+    let held = m.topic_get(issue).unwrap().elements;
+
+    m.delete_walls(&[old]).unwrap();
+    assert!(of(&m).orphan);
+    let new = m.add_wall(&wall(20.0)).unwrap();
+    assert_eq!(new, old, "the number is given again: else the test says nothing");
+    assert!(of(&m).orphan, "the dimension took the new wall");
+    let now = m.topic_get(issue).unwrap().elements;
+    assert!(now.iter().all(|e| e.table != "wall" || e.id != new), "the issue took the new wall: {now:?}");
+
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert!(!of(&m).orphan);
+    assert_eq!(of(&m).spec.refs, ends);
+    assert_eq!(m.topic_get(issue).unwrap().elements, held);
+}
