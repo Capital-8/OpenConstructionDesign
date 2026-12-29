@@ -168,7 +168,7 @@ pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], soft: &[Seg]) -> Op
 }
 
 /// Where a name too big for its room stands instead: above the room, with a leader from `at`.
-pub(super) fn outside(r: Box4, at: [f64; 2], rings: &[Vec<[f64; 2]>]) -> ([f64; 2], Seg) {
+pub(super) fn name_above(r: Box4, at: [f64; 2], rings: &[Vec<[f64; 2]>]) -> ([f64; 2], Seg) {
     let top = rings.iter().flatten().map(|p| p[1]).fold(at[1], f64::max) + 1.0;
     let d = [at[0] - (r[0] + r[2]) / 2.0, top - r[1]];
     (d, (at, [at[0], top]))
