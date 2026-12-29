@@ -2279,6 +2279,14 @@ impl Editor {
         self.op_done(before, f, wrote)
     }
 
+    /// Says how many walls the last copy left unattached, if any.
+    pub fn say_let_go(&mut self) {
+        let n = self.model.take_let_go();
+        if n > 0 {
+            self.say(Severity::Warning, crate::tr("modify_ops.let_go", &[("n", &n.to_string())]));
+        }
+    }
+
     /// What [`Editor::run_op`] reads before its operation is written.
     pub fn op_before(&mut self) -> OpBefore {
         let h = self.model.change_head();
@@ -2287,6 +2295,7 @@ impl Editor {
         drop(watch);
         // what an undone or redone step followed is not news
         self.model.take_floor_follow();
+        self.model.take_let_go();
         OpBefore { h, dups }
     }
 
@@ -2339,6 +2348,7 @@ impl Editor {
         if crate::ai::apply_job::away() {
             return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
         }
+        self.model.take_let_go();
         let r = r.apply(&mut self.model)?;
         // the ops are in the model journal: the undo entry goes first, a failed reload keeps it;
         // no model operation (nothing changed): no undo step that would undo an earlier edit

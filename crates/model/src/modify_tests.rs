@@ -1819,11 +1819,77 @@ fn a_mirrored_wall_keeps_its_sweep_at_the_same_end_and_a_copy_leaves_the_origina
     f.m.undo().unwrap();
     assert_eq!(db_hash(&f.m), before);
 
-    let made = f.m.copy_elements(&[Target::Wall(w)], &[(0.0, 9.0)]).unwrap();
-    let Target::Wall(n) = made[0] else { panic!("a wall") };
-    assert_eq!((held(&f.m, n), held(&f.m, w)), (0, slab));
-    f.m.undo().unwrap();
     let made = f.m.copy_elements(&[Target::Wall(w), Target::Slab(slab)], &[(0.0, 9.0)]).unwrap();
     let (Target::Wall(n), Target::Slab(m)) = (made[0], made[1]) else { panic!("a wall and a slab") };
     assert_eq!(held(&f.m, n), m);
+}
+
+/// Copy, array and mirror-copy of an attached wall: on the copied slab or roof when it is copied
+/// too, on the original where that still reaches, else free at the height it was seen with.
+#[test]
+fn a_copied_wall_hangs_on_what_reaches_it_and_says_when_it_does_not() {
+    let mut f = fx();
+    let st = f.m.add_slab_type("S", &[LayerSpec { material: "C".into(), thickness: 0.2 }]).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let slab = f.m.add_slab(&SlabSpec { level: f.lv, slab_type: st, offset: 3.2, outer: outer.clone(), holes: vec![] }).unwrap();
+    let kind = crate::RoofKind::Footprint { ring: outer, slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    let roof = f
+        .m
+        .add_roof(&crate::RoofSpec { level: f.lv, slab_type: st, offset: 5.0, overhang: 0.0, fascia: 0.0, kind })
+        .unwrap();
+    let under_slab = f.wall((1.0, 1.0), (5.0, 1.0));
+    f.m.attach_wall_to_slab(under_slab, crate::WallSide::Top, slab).unwrap();
+    let under_roof = f.wall((1.0, 2.0), (5.0, 2.0));
+    f.m.attach_wall_top(under_roof, roof).unwrap();
+    let slab_of = |m: &Model, w: i64| count(m, "SELECT COALESCE(max(slab),0) FROM wall_attach WHERE wall=?1", w);
+    let roof_of = |m: &Model, w: i64| m.wall_top_roof(w).unwrap();
+    let height = |m: &Model, w: i64| -> (f64, f64, Option<String>) {
+        let q = "SELECT base_offset,height,top_profile FROM wall WHERE id=?1";
+        m.sql().query_row(q, [w], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap()
+    };
+    let both = [Target::Wall(under_slab), Target::Wall(under_roof)];
+    let ids = |v: &[Target]| -> Vec<i64> {
+        v.iter().filter_map(|t| if let Target::Wall(i) = t { Some(*i) } else { None }).collect()
+    };
+    f.m.take_let_go();
+    let run = |m: &mut Model, how: usize, ts: &[Target], dy: f64| match how {
+        0 => m.copy_elements(ts, &[(0.0, dy)]).unwrap(),
+        1 => m.array_linear(ts, 2, crate::Spacing::Step((0.0, dy))).unwrap(),
+        _ => m.mirror_elements(ts, (0.0, 1.5 + dy / 2.0), (1.0, 1.5 + dy / 2.0), true).unwrap(),
+    };
+    for how in 0..3 {
+        // still under the same slab and roof
+        let w = ids(&run(&mut f.m, how, &both, 0.5));
+        let mut held: Vec<(i64, Option<i64>)> = w.iter().map(|&w| (slab_of(&f.m, w), roof_of(&f.m, w))).collect();
+        held.sort();
+        assert_eq!(held, [(0, Some(roof)), (slab, None)], "{how}: in reach");
+        assert_eq!(f.m.take_let_go(), 0, "{how}");
+        f.m.undo().unwrap();
+        // out of reach: free, the same height, and counted
+        let w = ids(&run(&mut f.m, how, &both, 30.0));
+        for &n in &w {
+            assert_eq!((slab_of(&f.m, n), roof_of(&f.m, n)), (0, None), "{how}: out of reach");
+        }
+        let mut seen: Vec<(f64, f64)> = w.iter().map(|&w| (height(&f.m, w).0, height(&f.m, w).1)).collect();
+        seen.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        let mut was = vec![(height(&f.m, under_slab).0, height(&f.m, under_slab).1), (height(&f.m, under_roof).0, height(&f.m, under_roof).1)];
+        was.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        assert_eq!(seen, was, "{how}");
+        assert!(w.iter().all(|&n| height(&f.m, n).2.is_some()), "{how}: the top as it was seen");
+        assert_eq!(f.m.take_let_go(), 2, "{how}");
+        f.m.undo().unwrap();
+        // the slab and the roof go along: the copies hang on the copies
+        let all = [both[0], both[1], Target::Slab(slab), Target::Roof(roof)];
+        let made = run(&mut f.m, how, &all, 30.0);
+        let w = ids(&made);
+        let s = made.iter().find_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).unwrap();
+        let r = made.iter().find_map(|t| if let Target::Roof(i) = t { Some(*i) } else { None }).unwrap();
+        assert!(w.iter().any(|&n| slab_of(&f.m, n) == s), "{how}: on the copied slab");
+        assert!(w.iter().any(|&n| roof_of(&f.m, n) == Some(r)), "{how}: on the copied roof");
+        assert_eq!(f.m.take_let_go(), 0, "{how}");
+        f.m.undo().unwrap();
+    }
+    // another storey
+    f.m.copy_elements_z(&both, &[(0.0, 0.0, 3.0)]).unwrap();
+    assert_eq!(f.m.take_let_go(), 2);
 }

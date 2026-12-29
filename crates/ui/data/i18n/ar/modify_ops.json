@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "جدران نُسخت دون ربطها بسقف أو أرضية أو منسوب، مع الحفاظ على الارتفاع: {n}",
  "modify_ops.op.done": "{op}: تم",
  "modify_ops.op.failed": "لم تُطبَّق العملية: {why}",
  "modify_ops.op.select_first": "حدد العناصر أولاً",

@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Muros copiados sin unión a cubierta, forjado o nivel, con la altura conservada: {n}",
  "modify_ops.op.done": "{op}: hecho",
  "modify_ops.op.failed": "Operación no aplicada: {why}",
  "modify_ops.op.select_first": "Seleccione primero elementos",

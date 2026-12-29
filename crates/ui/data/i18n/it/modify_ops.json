@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Muri copiati senza collegamento a tetto, solaio o livello, altezza mantenuta: {n}",
  "modify_ops.op.done": "{op}: fatto",
  "modify_ops.op.failed": "Operazione non applicata: {why}",
  "modify_ops.op.select_first": "Seleziona prima gli elementi",

@@ -2500,6 +2500,7 @@ impl Edit3d {
                 if !copy {
                     crate::gap_ui::report(ed, &keys);
                 }
+                ed.say_let_go();
             }
         }
         self.grip_cache = None;

@@ -417,6 +417,14 @@ fn wall_top(db: &Connection, wall: i64, roof: &Roof, t: f64) -> Result<Vec<(f64,
     Ok(top)
 }
 
+/// The top `wall` would have attached to `roof`; an error where the roof does not reach it.
+pub(crate) fn top_under(db: &Connection, wall: i64, roof: i64) -> Result<Vec<(f64, f64)>, Error> {
+    let s = load(db, roof)?;
+    let g = crate::roof_edge::shape(db, roof, &s)?;
+    let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
+    wall_top(db, wall, &g, t)
+}
+
 /// How far a wall reaches into its own roof by its construction, m: (roof, wall) -> depth. The top
 /// follows the underside along the axis, so across the slope one face stands above it.
 pub(crate) fn own_wall_depths(db: &Connection) -> Result<HashMap<(i64, i64), f64>, Error> {

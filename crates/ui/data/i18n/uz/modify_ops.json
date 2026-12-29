@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Tom, pol yoki sathga biriktirilmasdan nusxalangan devorlar, balandligi saqlandi: {n}",
  "modify_ops.op.done": "{op}: bajarildi",
  "modify_ops.op.failed": "Amal qo'llanmadi: {why}",
  "modify_ops.op.select_first": "Avval elementlarni tanlang",

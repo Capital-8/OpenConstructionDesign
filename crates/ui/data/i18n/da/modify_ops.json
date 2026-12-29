@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Vægge kopieret uden tilknytning til tag, dæk eller niveau, højden bevaret: {n}",
  "modify_ops.op.done": "{op}: udført",
  "modify_ops.op.failed": "Handlingen blev ikke anvendt: {why}",
  "modify_ops.op.select_first": "Vælg elementer først",

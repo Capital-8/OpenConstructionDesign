@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "ছাদ, মেঝে বা লেভেলে সংযুক্তি ছাড়া কপি করা দেয়াল, উচ্চতা অপরিবর্তিত: {n}",
  "modify_ops.op.done": "{op}: সম্পন্ন",
  "modify_ops.op.failed": "অপারেশন প্রয়োগ হয়নি: {why}",
  "modify_ops.op.select_first": "আগে উপাদান নির্বাচন করুন",
