@@ -117,6 +117,7 @@ fn open(name: &str, src: &str) -> Opened {
 fn open_path(p: &std::path::Path) -> Opened {
     let ctl = Progress::new();
     let mut m = Model::open(":memory:").unwrap();
+    let t = Instant::now();
     laps::start();
     let pl = crate::ifc::plan_file(p, &ctl).unwrap();
     let elems = pl.elems.len();
@@ -128,6 +129,11 @@ fn open_path(p: &std::path::Path) -> Opened {
     laps::mark("views");
     m.mesh_cache_build(&mut |_, _| true).unwrap();
     laps::mark("mesh_cache");
+    // control: the head alone is made a tenth slower
+    if std::env::var_os("DDC_OPEN_TIME_SLOW").is_some() {
+        std::thread::sleep(t.elapsed() / 10);
+        laps::mark("control");
+    }
     let laps = laps::take();
     Opened {
         model: m,

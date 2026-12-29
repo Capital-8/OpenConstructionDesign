@@ -113,6 +113,9 @@ def run(head_exe, ref_exe, name, env, cwd, timeout=900):
     for turn in range(TURNS):
         for side in ("release", "head") if turn % 2 == 0 else ("head", "release"):
             exe, runs = sides[side]
+            env.pop("DDC_OPEN_TIME_SLOW", None)
+            if side == "head":
+                env["DDC_OPEN_TIME_SLOW"] = "1"
             print(f"open_time_gate: {side} run {turn + 1}", flush=True)
             try:
                 p = subprocess.run([exe, name, "--exact", "--nocapture"], cwd=cwd, env=env, timeout=timeout,
