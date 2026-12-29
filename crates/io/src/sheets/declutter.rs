@@ -132,6 +132,48 @@ pub(super) fn box_edges(boxes: &[Box4]) -> Vec<Seg> {
         .collect()
 }
 
+/// Whether the box `r` stands wholly inside the room of `rings` (its outline, then its holes).
+pub(super) fn inside(r: Box4, rings: &[Vec<[f64; 2]>]) -> bool {
+    let edges = || rings.iter().flat_map(|q| (0..q.len()).map(move |i| (q[i], q[(i + 1) % q.len()])));
+    let within = |p: [f64; 2]| {
+        let cuts = edges().filter(|(a, b)| (a[1] > p[1]) != (b[1] > p[1]) && p[0] < a[0] + (p[1] - a[1]) / (b[1] - a[1]) * (b[0] - a[0]));
+        cuts.count() % 2 == 1
+    };
+    [[r[0], r[1]], [r[2], r[1]], [r[2], r[3]], [r[0], r[3]]].into_iter().all(within) && !edges().any(|e| crosses(&e, r))
+}
+
+/// The move that puts the box `r` wholly inside the room with the fewest `soft` lines under it,
+/// then the shortest; None where the box fits nowhere in it.
+pub(super) fn place_inside(r: Box4, rings: &[Vec<[f64; 2]>], soft: &[Seg]) -> Option<[f64; 2]> {
+    let (mut lo, mut hi) = ([f64::INFINITY; 2], [f64::NEG_INFINITY; 2]);
+    for p in rings.first()? {
+        (0..2).for_each(|k| (lo[k], hi[k]) = (lo[k].min(p[k]), hi[k].max(p[k])));
+    }
+    let span = [(hi[0] - lo[0]) - (r[2] - r[0]), (hi[1] - lo[1]) - (r[3] - r[1])];
+    if !(span[0] >= 0.0 && span[1] >= 0.0) {
+        return None;
+    }
+    let near: Vec<&Seg> = soft.iter().filter(|s| (0..2).all(|k| s.0[k].max(s.1[k]) >= lo[k] && s.0[k].min(s.1[k]) <= hi[k])).collect();
+    let step = (span[0].max(span[1]) / 60.0).max(0.5);
+    let along = |k: usize| (0..=(span[k] / step) as usize).map(move |i| lo[k] - r[k] + i as f64 * step);
+    let price = |d: [f64; 2]| {
+        let b = [r[0] + d[0], r[1] + d[1], r[2] + d[0], r[3] + d[1]];
+        inside(b, rings).then(|| (near.iter().filter(|s| crosses(s, b)).count(), d[0].hypot(d[1])))
+    };
+    std::iter::once([0.0, 0.0])
+        .chain(along(0).flat_map(|x| along(1).map(move |y| [x, y])))
+        .filter_map(|d| price(d).map(|p| (p, d)))
+        .min_by(|a, b| a.0 .0.cmp(&b.0 .0).then(a.0 .1.total_cmp(&b.0 .1)))
+        .map(|(_, d)| d)
+}
+
+/// Where a name too big for its room stands instead: above the room, with a leader from `at`.
+pub(super) fn outside(r: Box4, at: [f64; 2], rings: &[Vec<[f64; 2]>]) -> ([f64; 2], Seg) {
+    let top = rings.iter().flatten().map(|p| p[1]).fold(at[1], f64::max) + 1.0;
+    let d = [at[0] - (r[0] + r[2]) / 2.0, top - r[1]];
+    (d, (at, [at[0], top]))
+}
+
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
 /// stand off stairs and slabs the view cuts and beside the doors behind it.
 /// A search stopped halfway has no place: the caller then ends with an error.
