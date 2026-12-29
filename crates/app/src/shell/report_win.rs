@@ -497,6 +497,8 @@ fn show_log(app: &mut EditorApp) {
     let (records, logs) = (app.prefs.autosave_folder(), crate::gfx::logs_dir());
     if let Some(p) = log_to_show(records.as_deref(), logs.as_deref()) {
         super::xlsx_head::show_in_folder(&p);
+    } else {
+        app.say_outcome(LOG_COMMAND, "off_why.empty");
     }
 }
 

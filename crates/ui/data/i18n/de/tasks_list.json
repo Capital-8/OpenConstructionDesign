@@ -4,6 +4,7 @@
  "sb.tasks.title": "Läuft gerade",
  "sb.tasks.desc": "Zeigt alle laufenden Aufgaben. Dort lässt sich jede einzeln abbrechen.",
  "sb.tasks.stop": "Abbrechen: {name}",
+ "sb.tasks.ended": "Diese Aufgabe ist bereits beendet.",
  "sb.tasks.more": {
   "one": "# weitere Aufgabe läuft",
   "other": "# weitere Aufgaben laufen"

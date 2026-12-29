@@ -4,6 +4,7 @@
  "sb.tasks.title": "En curso",
  "sb.tasks.desc": "Muestra todas las tareas en curso. Allí se puede cancelar cada una.",
  "sb.tasks.stop": "Cancelar: {name}",
+ "sb.tasks.ended": "Esta tarea ya ha terminado.",
  "sb.tasks.more": {
   "one": "# tarea más en curso",
   "many": "# de tareas más en curso",

@@ -7,5 +7,6 @@
   "other": "# autres tâches en cours"
  },
  "sb.tasks.stop": "Annuler : {name}",
+ "sb.tasks.ended": "Cette tâche est déjà terminée.",
  "sb.tasks.title": "En cours d'exécution"
 }

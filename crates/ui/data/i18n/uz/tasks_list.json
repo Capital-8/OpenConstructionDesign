@@ -7,5 +7,6 @@
   "other": "yana # ta vazifa bajarilmoqda"
  },
  "sb.tasks.stop": "Bekor qilish: {name}",
+ "sb.tasks.ended": "Bu vazifa allaqachon tugagan.",
  "sb.tasks.title": "Hozir bajarilmoqda"
 }

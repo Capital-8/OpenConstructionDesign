@@ -7,5 +7,6 @@
   "other": "실행 중인 작업 #개 더"
  },
  "sb.tasks.stop": "취소: {name}",
+ "sb.tasks.ended": "이 작업은 이미 종료되었습니다.",
  "sb.tasks.title": "지금 실행 중"
 }

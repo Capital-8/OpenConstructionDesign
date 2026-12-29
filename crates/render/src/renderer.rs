@@ -234,6 +234,14 @@ fn wind_time() -> f32 {
 }
 
 impl FrameUniforms {
+    /// Hash of all fields: two frames asked for with one stamp are the same picture.
+    pub fn stamp(&self) -> u64 {
+        use std::hash::Hasher;
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        h.write(bytemuck::bytes_of(self));
+        h.finish()
+    }
+
     pub fn new(cam: &OrbitCamera, aspect: f32, selected: Option<u32>) -> Self {
         let l = Vec3::new(0.62, 0.3, -0.85).normalize();
         let vp = cam.view_proj(aspect);

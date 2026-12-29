@@ -880,6 +880,15 @@ impl Viewport {
         #[cfg(feature = "gui")]
         let boxes = self.reveal.as_ref().map(|_| (scene.serial(), scene.element_boxes()));
         #[cfg(feature = "gui")]
+        note_pass(ui.ctx(), self.slot, {
+            use std::hash::{Hash, Hasher};
+            let mut h = std::collections::hash_map::DefaultHasher::new();
+            (u.stamp(), px, &self.sel_set[..], scene.serial()).hash(&mut h);
+            (self.reveal.as_ref().map(|r| r.0), points.as_ref().map(|p| p.rev)).hash(&mut h);
+            format!("{fx:?}").hash(&mut h);
+            h.finish()
+        });
+        #[cfg(feature = "gui")]
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(
                 rect,
@@ -1015,6 +1024,24 @@ impl Viewport {
     ) -> bool {
         crate::view3d::cube::show(self, ui, rect, scene, aspect)
     }
+}
+
+fn pass_id() -> egui::Id {
+    egui::Id::new("ddc.viewport.pass")
+}
+
+#[cfg(feature = "gui")]
+fn note_pass(ctx: &egui::Context, slot: u32, stamp: u64) {
+    ctx.data_mut(|d| {
+        let all = d.get_temp_mut_or_default::<std::collections::BTreeMap<u32, u64>>(pass_id());
+        all.insert(slot, stamp);
+    });
+}
+
+/// What the 3D pass of each view last drew, as a hash: its paint callback never compares equal.
+#[doc(hidden)]
+pub fn drawn_passes(ctx: &egui::Context) -> std::collections::BTreeMap<u32, u64> {
+    ctx.data(|d| d.get_temp(pass_id())).unwrap_or_default()
 }
 
 #[cfg(feature = "gui")]

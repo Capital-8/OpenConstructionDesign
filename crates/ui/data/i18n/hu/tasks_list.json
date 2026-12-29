@@ -7,5 +7,6 @@
   "other": "# további feladat fut"
  },
  "sb.tasks.stop": "Megszakítás: {name}",
+ "sb.tasks.ended": "Ez a feladat már véget ért.",
  "sb.tasks.title": "Most fut"
 }

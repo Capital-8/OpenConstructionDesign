@@ -7,5 +7,6 @@
   "other": "# sarcini în plus rulează"
  },
  "sb.tasks.stop": "Anulează: {name}",
+ "sb.tasks.ended": "Această sarcină s-a încheiat deja.",
  "sb.tasks.title": "Rulează acum"
 }

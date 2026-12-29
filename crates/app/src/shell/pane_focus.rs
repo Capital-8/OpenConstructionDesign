@@ -140,6 +140,7 @@ pub fn land(ctx: &egui::Context, pane: Pane, resp: &egui::Response) {
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         } else if i == pane.idx() {
             resp.request_focus();
+            ddc_ui::widgets::note_keyboard_focus(ctx);
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         }
     }
@@ -163,13 +164,26 @@ pub fn anchor(ui: &mut egui::Ui, pane: Pane) -> egui::Response {
 
 /// Landmark over an existing widget (the canvas): same id scheme, no extra strip.
 pub fn land_canvas(ctx: &egui::Context, resp: &egui::Response) {
-    ctx.data_mut(|d| d.insert_temp(egui::Id::new("ddc.pane.canvas"), resp.id));
     canvas_role(ctx, resp);
     land(ctx, Pane::Canvas, resp);
+    // of several canvases on screen the one with the focus is remembered
+    if resp.has_focus() || !canvas_focused(ctx) {
+        ctx.data_mut(|d| d.insert_temp(egui::Id::new("ddc.pane.canvas"), resp.id));
+    }
+}
+
+fn canvas_focused(ctx: &egui::Context) -> bool {
+    let id = Pane::Canvas.focus_id(ctx);
+    ctx.memory(|m| m.has_focus(id))
+}
+
+/// A field or a control has the keys. The focus F6 gave the canvas leaves them to the drawing.
+pub fn keys_taken(ctx: &egui::Context) -> bool {
+    ctx.wants_keyboard_input() && !canvas_focused(ctx)
 }
 
 /// Screen readers (and the layout probe) tell the drawing from the chrome around it.
-pub fn canvas_role(ctx: &egui::Context, resp: &egui::Response) {
+fn canvas_role(ctx: &egui::Context, resp: &egui::Response) {
     ctx.accesskit_node_builder(resp.id, |n| n.set_role(egui::accesskit::Role::Canvas));
 }
 
@@ -278,6 +292,50 @@ mod tests {
             seen.push(current(&ctx).unwrap());
         }
         assert_eq!(seen, [Pane::Browser, Pane::Canvas, Pane::Browser, Pane::Canvas]);
+    }
+
+    /// The pane F6 went to carries the focus ring at once, before any arrow or Tab.
+    #[test]
+    fn f6_shows_where_the_focus_went() {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        frame(&ctx, &mut text, false);
+        assert!(!ddc_ui::widgets::keyboard_focus(&ctx));
+        request(false);
+        apply(&ctx, [true, true, false, false], false);
+        frame(&ctx, &mut text, false);
+        assert!(ddc_ui::widgets::keyboard_focus(&ctx));
+    }
+
+    /// Esc and Delete go on working in the drawing F6 went to, also beside a second canvas.
+    #[test]
+    fn a_canvas_with_the_focus_keeps_its_keys() {
+        let ctx = egui::Context::default();
+        let mut text = String::new();
+        let mut draw = |typing: bool| {
+            let _ = ctx.run(egui::RawInput::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    for _ in 0..2 {
+                        let r = ui.allocate_response(egui::vec2(50.0, 50.0), egui::Sense::click_and_drag());
+                        land_canvas(ctx, &r);
+                    }
+                    let te = ui.text_edit_singleline(&mut text);
+                    if typing {
+                        te.request_focus();
+                    }
+                });
+            });
+        };
+        draw(false);
+        request(false);
+        apply(&ctx, [false, true, false, false], false);
+        draw(false);
+        draw(false);
+        assert!(ctx.wants_keyboard_input(), "no canvas took the focus");
+        assert!(!keys_taken(&ctx));
+        draw(true);
+        draw(false);
+        assert!(keys_taken(&ctx), "a text field has the keys");
     }
 
     #[test]
