@@ -289,6 +289,15 @@ fn fit_plan(a: &mut EditorApp) {
     }
 }
 
+/// No element, no visible linked model, no point cloud; a 2D underlay does not count.
+fn nothing_for_3d(a: &EditorApp) -> bool {
+    let m = &a.ed.model;
+    plan_points(a).is_empty()
+        && a.ed.bodies.is_empty()
+        && !m.links().is_ok_and(|l| l.iter().any(|l| l.visible))
+        && m.pointclouds_json().ok().flatten().is_none_or(|j| j.trim() == "[]")
+}
+
 fn starts_in_3d(a: &EditorApp) -> bool {
     a.focus().first() == Some(&crate::shell::onboard::Focus::Model)
 }
@@ -325,7 +334,7 @@ pub fn on_swap(a: &mut EditorApp) {
             fit_plan(a);
         }
         // nothing drawn yet: the first wall goes on the plan, unless the person starts in 3D
-        First::ThreeD if a.ed.project.path().is_none() && plan_points(a).is_empty() && a.ed.bodies.is_empty() && !starts_in_3d(a) => {
+        First::ThreeD if nothing_for_3d(a) && !starts_in_3d(a) => {
             a.view3d = false;
             a.plan.fit(&a.ed);
         }
@@ -516,6 +525,79 @@ mod tests {
             ..lv(1)
         };
         assert_eq!(decide(Some(bad), &levels, &[]), First::ThreeD);
+    }
+
+    #[test]
+    fn only_a_project_with_nothing_for_3d_opens_on_the_plan() {
+        type Fill = fn(&mut ddc_model::Model);
+        let cases: [(&str, Fill, bool); 6] = [
+            ("empty", |_| {}, false),
+            (
+                "an element",
+                |m| {
+                    let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+                    let slab_type = m.add_slab_type("S", &[layer]).unwrap();
+                    let level = m.level_list().unwrap()[0].0;
+                    let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 6.0), (0.0, 6.0)];
+                    let slab = ddc_model::SlabSpec { level, slab_type, offset: 0.0, outer, holes: vec![] };
+                    m.add_slab(&slab).unwrap();
+                },
+                true,
+            ),
+            (
+                "a linked model",
+                |m| {
+                    m.add_link("site.ifc", "site", Default::default()).unwrap();
+                },
+                true,
+            ),
+            (
+                "a hidden linked model",
+                |m| {
+                    let id = m.add_link("site.ifc", "site", Default::default()).unwrap();
+                    m.update_link(id, Default::default(), false).unwrap();
+                },
+                false,
+            ),
+            (
+                "a point cloud",
+                |m| m.set_pointclouds_json(Some("[{\"path\":\"a.las\"}]")).unwrap(),
+                true,
+            ),
+            (
+                "an underlay",
+                |m| {
+                    let level = m.level_list().unwrap()[0].0;
+                    m.set_underlays(&[ddc_model::UnderlayRow {
+                        name: "u".into(),
+                        source: None,
+                        source_hash: None,
+                        level,
+                        unit: 1.0,
+                        offset: (0.0, 0.0),
+                        rot: 0.0,
+                        visible: true,
+                        halftone: false,
+                        on_sheets: false,
+                        print_grey: false,
+                        layers: String::new(),
+                        entities: 1,
+                        geom: vec![1, 2, 3, 4],
+                    }])
+                    .unwrap();
+                },
+                false,
+            ),
+        ];
+        for (name, fill, three_d) in cases {
+            crate::file_pick::script_picks(vec![]);
+            let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+            fill(&mut a.ed.model);
+            a.ed.reload().unwrap();
+            a.view3d = !three_d;
+            on_swap(&mut a);
+            assert_eq!(a.view3d, three_d, "{name}");
+        }
     }
 
     #[test]
