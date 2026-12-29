@@ -136,7 +136,7 @@
  "sch.fmt.delete": "नियम हटाएँ",
  "sch.fmt.add": "नियम जोड़ें",
  "sch.fmt.unread": "नियम नहीं है: {t}",
- "sch.fmt.between": "के बीच",
+ "sch.fmt.between": "इस सीमा में",
  "sch.fmt.other": "अन्य शर्त",
  "sch.fmt.count": "रंगी गई पंक्तियाँ: {n}",
  "sch.fmt.red": "लाल",

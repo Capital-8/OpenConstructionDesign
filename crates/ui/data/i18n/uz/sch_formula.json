@@ -136,7 +136,7 @@
  "sch.fmt.delete": "Qoidani o'chirish",
  "sch.fmt.add": "Qoida qo'shish",
  "sch.fmt.unread": "Qoida emas: {t}",
- "sch.fmt.between": "oralig‘ida",
+ "sch.fmt.between": "shu oraliqda",
  "sch.fmt.other": "boshqa shart",
  "sch.fmt.count": "Bo‘yalgan qatorlar: {n}",
  "sch.fmt.red": "Qizil",
