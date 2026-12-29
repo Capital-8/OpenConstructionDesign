@@ -741,6 +741,7 @@ fn solve_node(
     if n >= 3 {
         let area = crate::profile::signed_area(&left);
         if area.abs() > tol.length * tol.length {
+            let left = without_spikes(left, tol);
             out.filler = Some((left, filler_owner(strips, &node_ends)));
         }
     }
@@ -964,6 +965,19 @@ fn without(rings: Vec<Vec<V2>>, convex: &[V2]) -> Vec<Vec<V2>> {
         }
     }
     out
+}
+
+/// The ring less the corners where it turns straight back: a meeting in line with its neighbours may
+/// lie beyond one of them, and a body on such a ring does not close.
+fn without_spikes(mut ring: Vec<V2>, tol: Tol) -> Vec<V2> {
+    let back = |r: &[V2], i: usize| {
+        let (d, e) = (r[i] - r[(i + r.len() - 1) % r.len()], r[(i + 1) % r.len()] - r[i]);
+        d.dot(e) <= 0.0 && d.cross(e).abs() <= tol.length * d.len().max(e.len())
+    };
+    while let Some(i) = (0..ring.len()).find(|&i| ring.len() > 3 && back(&ring, i)) {
+        ring.remove(i);
+    }
+    ring
 }
 
 /// Two edges of the ring cross.
@@ -2500,6 +2514,25 @@ mod tests {
             assert!(!crossed(r) && crate::profile::signed_area(r) > 0.0, "{r:?} of {s:?}");
         }
         rings
+    }
+
+    /// The meeting of the two walls nearly in line lies on the line of its neighbours, beyond one of them.
+    #[test]
+    fn a_filler_does_not_run_out_and_back_on_one_line() {
+        let nodes = [
+            [(0.0, 0.05), (42.0, 0.17), (115.0, 0.05), (181.0, 0.2)],
+            [(0.0, 0.42), (46.0, 0.15), (98.0, 0.2), (170.0, 0.05)],
+        ];
+        for walls in nodes {
+            let j = join(&star(&walls), Tol::default()).unwrap();
+            let r = &j.fillers[0];
+            assert_eq!(r.len(), 3, "{r:?}");
+            assert!(crate::profile::signed_area(r) > 1e-3, "{r:?}");
+            for i in 0..3 {
+                let (d, e) = (r[(i + 1) % 3] - r[i], r[(i + 2) % 3] - r[(i + 1) % 3]);
+                assert!(d.cross(e) > 1e-3 * d.len() * e.len(), "{r:?}");
+            }
+        }
     }
 
     /// Two thin walls between two thick ones: they met behind the line of a thick one, and the
