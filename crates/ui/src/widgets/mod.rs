@@ -335,6 +335,20 @@ pub(crate) fn turned(ui: &Ui) -> bool {
     crate::i18n::rtl() && ui.layout().prefer_right_to_left()
 }
 
+/// Tag of a window or menu whose lines start at the right.
+pub const MIRRORED: &str = "ddc.mirrored";
+
+/// The mark of a checkbox, radio or switch stands right of its label here: also in a row such a
+/// window fills from its far end, which runs left to right.
+pub(crate) fn mark_right(ui: &Ui) -> bool {
+    crate::i18n::rtl() && mark_side(ui)
+}
+
+fn mark_side(ui: &Ui) -> bool {
+    let l = ui.layout();
+    l.prefer_right_to_left() || (l.is_horizontal() && ui.stack().iter().any(|s| s.tags().contains(MIRRORED)))
+}
+
 /// `r` at its place inside `span` when that is read from the right.
 pub(crate) fn turn(turned: bool, span: Rect, r: Rect) -> Rect {
     match turned {
@@ -935,5 +949,29 @@ mod tip_tests {
         let r = shown[3].expect("tooltip after the delay");
         assert!(!r.intersects(anchor), "{r:?} covers {anchor:?}");
         assert_eq!(r.top() - anchor.bottom(), crate::ctx_tips::TIP_GAP);
+    }
+}
+
+#[cfg(test)]
+mod mark_tests {
+    use super::{mark_side, MIRRORED};
+    use egui::{Align, Layout, UiBuilder, UiStackInfo};
+
+    #[test]
+    fn a_row_from_the_far_end_of_a_mirrored_window_keeps_its_marks_at_the_right() {
+        let ctx = crate::theme::headless_ctx();
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                let row = Layout::left_to_right(Align::Center);
+                ui.with_layout(row, |ui| assert!(!mark_side(ui), "a window read from the left"));
+                let tag = UiStackInfo::default().with_tag(MIRRORED);
+                let body = UiBuilder::new().layout(Layout::top_down(Align::Max)).ui_stack_info(tag);
+                ui.scope_builder(body, |ui| {
+                    assert!(mark_side(ui), "the body");
+                    ui.with_layout(row, |ui| assert!(mark_side(ui), "the row from the far end"));
+                    ui.with_layout(Layout::top_down(Align::Min), |ui| assert!(!mark_side(ui), "a part kept from the left"));
+                });
+            });
+        });
     }
 }
