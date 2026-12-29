@@ -207,10 +207,19 @@ fn draw(pick: Pick, lang: Lang, width: f32) -> Drawn {
             let _ = app.sh.theme.apply(ctx);
             let t = tokens(&app.sh.theme);
             got = ui_kit::side_panel(ctx, &t, width, |ui| {
-                egui::ScrollArea::vertical()
+                // as the dock does: without the gutter the fading scroll bar changes the key width
+                // every frame, and a new grid's first frame has no columns yet
+                let full = ui.available_width();
+                let scrolled = ui_kit::props_scrolled(ui);
+                let area = egui::ScrollArea::vertical()
                     .id_salt("ddc-props.scroll")
                     .auto_shrink([false, false])
-                    .show(ui, |ui| app.props(ui, &t));
+                    .show(ui, |ui| {
+                        ui_kit::props_gutter(ui, full, scrolled);
+                        app.props(ui, &t);
+                        ui_kit::props_gutter_end(ui);
+                    });
+                ui_kit::set_props_scrolled(ui, area.content_size.y > area.inner_rect.height() + 0.5);
             });
         });
         out.panel = egui::Rect::from_min_max(egui::pos2(SCREEN.0 - got, 0.0), egui::pos2(SCREEN.0, SCREEN.1));
