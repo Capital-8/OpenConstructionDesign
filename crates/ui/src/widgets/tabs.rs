@@ -208,7 +208,7 @@ pub fn tab_scroll(ui: &mut Ui, th: &Theme, tabs: &[&str], sel: &mut usize) -> Op
         .scroll_bar_visibility(egui::scroll_area::ScrollBarVisibility::VisibleWhenNeeded)
         .show(ui, |ui| {
             // the strip is wider than the room: laid out from the left whichever way it reads
-            let line = egui::Layout::left_to_right(Align::Center);
+            let line = egui::Layout::left_to_right(Align::Min);
             let out = ui.with_layout(line, |ui| {
                 ui.allocate_ui(Vec2::new(need, control::TAB_H), |ui| {
                     ui.set_width(need);
