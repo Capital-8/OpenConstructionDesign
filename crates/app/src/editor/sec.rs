@@ -225,23 +225,24 @@ impl Editor {
         true
     }
 
+    /// Mark grip under `p`: every mark answers, selected or not.
+    pub(crate) fn view_grip_at(&self, p: V2) -> Option<(i64, Grip)> {
+        let r = self.tool.radius;
+        self.views
+            .iter()
+            .filter(|(_, s)| self.mark_visible(s))
+            .flat_map(|(id, s)| grips(s, r / 12.0).map(|(g, q)| (*id, g, (q - p).len())))
+            .filter(|x| x.2 <= r)
+            .min_by(|x, y| x.2.total_cmp(&y.2))
+            .map(|x| (x.0, x.1))
+    }
+
     /// Mark grips in select mode: dragging ends and depth, a click on the arrow flips.
     /// Returns true if the event was consumed.
     pub(crate) fn handle_view_grips(&mut self, e: Event) -> bool {
-        let px = self.tool.radius / 12.0;
-        let r = self.tool.radius;
-        let hit = |ed: &Self, p: V2| -> Option<(i64, Grip)> {
-            ed.views
-                .iter()
-                .filter(|(_, s)| ed.mark_visible(s))
-                .flat_map(|(id, s)| grips(s, px).map(|(g, q)| (*id, g, (q - p).len())))
-                .filter(|x| x.2 <= r)
-                .min_by(|x, y| x.2.total_cmp(&y.2))
-                .map(|x| (x.0, x.1))
-        };
         match e {
             Event::Press(p) => {
-                let Some((id, g)) = hit(self, p).filter(|h| h.1 != Grip::Flip) else {
+                let Some((id, g)) = self.view_grip_at(p).filter(|h| h.1 != Grip::Flip) else {
                     return false;
                 };
                 let s = self.view_spec(id).cloned().expect("view");
@@ -290,7 +291,7 @@ impl Editor {
                 }
                 true
             }
-            Event::Click(p) => match hit(self, p) {
+            Event::Click(p) => match self.view_grip_at(p) {
                 Some((id, Grip::Flip)) => {
                     let s = self.view_spec(id).cloned().expect("view").flipped();
                     self.edit_view(id, &s);

@@ -373,15 +373,17 @@ fn line_pts(l: &ddc_model::Line, at: Option<(f64, f64)>) -> Vec<V2> {
 }
 
 /// Where a split puts its cut: at the click, or at the typed distance from the nearer end.
-fn split_point(l: &ddc_model::Line, p: V2, typed: Option<f64>) -> (f64, f64) {
+fn split_point(l: &ddc_model::Line, p: V2, typed: Option<f64>) -> Option<(f64, f64)> {
     let s = l.station((p.x, p.y));
     let s = match typed {
+        // a station past the end of an arc would come round to its start
+        Some(v) if l.arc().is_some() && v >= l.plan_len() => return None,
         Some(v) if s <= l.plan_len() / 2.0 => v,
         Some(v) => l.plan_len() - v,
         None => s,
     };
     let q = l.point(s);
-    (q.0, q.1)
+    Some((q.0, q.1))
 }
 
 fn axis(ed: &Editor, id: i64) -> Option<(V2, V2)> {
@@ -687,7 +689,9 @@ impl ModTool {
             }
             let typed = self.parse(ed);
             self.input.clear();
-            let at = split_point(&l, p, typed);
+            let Some(at) = split_point(&l, p, typed) else {
+                return self.run(ed, op_fn(move |_| Err(ddc_model::Error::Modify(ddc_model::ModifyError::OffWall(id)))), true);
+            };
             return self.run(ed, op_fn(move |m| m.split_line(kind, id, at).map(|_| ())), true);
         };
         if n >= 2 {
@@ -698,7 +702,9 @@ impl ModTool {
         };
         let typed = self.parse(ed);
         self.input.clear();
-        let at = split_point(&l, p, typed);
+        let Some(at) = split_point(&l, p, typed) else {
+            return self.run(ed, op_fn(move |_| Err(ddc_model::Error::Modify(ddc_model::ModifyError::OffWall(w)))), true);
+        };
         self.run(ed, op_fn(move |m| m.split_wall_at(w, at).map(|_| ())), true)
     }
 
@@ -4244,6 +4250,13 @@ pub(crate) mod tests {
         "1000".chars().for_each(|c| t.char(c));
         assert_eq!(t.click(&mut ed, at), Out::Done);
         assert!(near(ends(&ed, id).1, ax.point_at(1.0)));
+        ed.undo();
+        // longer than the wall, and longer than its whole circle
+        for text in ["9000", "16000"] {
+            t.input = text.into();
+            assert!(matches!(t.click(&mut ed, at), Out::Error(_)), "{text}");
+            assert_eq!(ed.walls.len(), 1, "{text}");
+        }
     }
 
     #[test]
