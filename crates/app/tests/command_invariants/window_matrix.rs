@@ -198,6 +198,15 @@ fn raw_keys(o: &Open) -> Vec<String> {
     words.filter(key).map(|s| format!("raw key {s}")).collect()
 }
 
+/// The windows still open that Esc should have closed: a panel belongs to the workspace and stays.
+fn left_open<'a>(o: &'a Open) -> Vec<&'a String> {
+    let panel = |name: &String| {
+        let mut titles = ddc_app::shell::panel_fold::PANELS.iter().filter(|d| !d.name_key.is_empty());
+        titles.any(|d| o.r.a.sh.cat.t(d.name_key) == **name)
+    };
+    o.names.iter().filter(|n| o.r.windows.contains(*n) && !panel(n)).collect()
+}
+
 /// What can be said of an open window before anything in it is pressed.
 fn look_at(st: St, w: &Win, lang: Lang) -> Option<(String, Vec<(Win, Ctl)>, Vec<(Win, Ctl)>, Row)> {
     let mut o = open(st, w, lang)?;
@@ -211,7 +220,7 @@ fn look_at(st: St, w: &Win, lang: Lang) -> Option<(String, Vec<(Win, Ctl)>, Vec<
     if !o.names.is_empty() {
         o.r.esc();
         o.r.rest();
-        let left: Vec<&String> = o.names.iter().filter(|n| o.r.windows.contains(*n)).collect();
+        let left = left_open(&o);
         if !left.is_empty() && !listed(STAYS, &w.cmd, st) {
             row.faults.push(format!("one Esc leaves {left:?} open"));
         }
@@ -278,7 +287,7 @@ fn press_in_window(job: &(Win, Ctl), st: St) -> Option<Row> {
     }
     row.faults.extend(found.faults);
     (row.seen, row.esc, row.undo) = (found.seen, found.esc, found.undo);
-    let left: Vec<&String> = o.names.iter().filter(|n| o.r.windows.contains(*n)).collect();
+    let left = left_open(&o);
     if !left.is_empty() && !listed(STAYS, &w.cmd, st) {
         row.faults.push(format!("{ESC} Esc after the press leave {left:?} open"));
     }
