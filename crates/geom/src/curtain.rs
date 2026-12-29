@@ -421,7 +421,7 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         let edge = m.width() - if far { -gap } else { gap };
         let own = sec(true, k, seg).width() / 2.0;
         let along = d.dot(t);
-        if edge <= own || along < 0.2 {
+        if edge <= own || along < 0.02 {
             return (own * f.0, f.1);
         }
         (edge / along, -v3(-d.y, d.x, 0.0).dot(t) / along)
