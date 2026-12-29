@@ -2234,10 +2234,10 @@ impl Edit3d {
     }
 
     /// Whether a tool of this view holds points not yet written to the model.
+    // not the measure chain: it writes nothing and may stay while the model is undone
     fn has_points(&self) -> bool {
         self.create.as_ref().is_some_and(|c| !c.pts.is_empty())
             || !self.mep.pts.is_empty()
-            || !self.measure.pts.is_empty()
             || !self.pick3.is_empty()
             || self.ma.has_point()
     }

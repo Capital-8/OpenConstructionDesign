@@ -323,3 +323,20 @@ fn join_and_unjoin_work_by_two_clicks() {
         r.key(Key::Escape);
     }
 }
+
+#[test]
+fn undo_with_a_measured_chain_on_screen_undoes_the_model() {
+    let mut r = Rig::new(&BOX);
+    r.a.view.e3.set_tool(Tool::Measure);
+    r.a.view.e3.ms.mode = measure_saved::Mode::Chain;
+    r.settle();
+    r.lone_click([0.0, 1.0, 0.0]);
+    r.lone_click([3.0, 1.0, 0.0]);
+    let n = r.a.view.e3.measure.pts.len();
+    assert_eq!(n, 2);
+    // the key is left to the program's undo: the view takes neither it nor a point
+    r.ctrl_z();
+    assert_eq!(r.a.view.e3.measure.pts.len(), n);
+    r.key(Key::Backspace);
+    assert_eq!(r.a.view.e3.measure.pts.len(), n - 1);
+}

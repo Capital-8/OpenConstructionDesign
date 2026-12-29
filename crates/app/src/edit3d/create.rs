@@ -322,19 +322,28 @@ pub fn write(m: &mut Model, n: &New, ty: Option<&str>) -> Result<usize, Error> {
     match n {
         New::Wall(s) => m.add_wall(s).map(|_| 1),
         New::Slab(s) => {
-            let (st, k) = ty.map_or_else(|| slab_type(m), |t| crate::tools::ensure_slab_type(m, t))?;
+            let (st, k) = match ty {
+                Some(t) => crate::tools::ensure_slab_type(m, t)?,
+                None => slab_type(m)?,
+            };
             let mut s = s.clone();
             s.slab_type = st;
             m.add_drawn_slab(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Column(s) => {
-            let (mt, k) = ty.map_or_else(|| member_type(m), |t| crate::tools::column::ensure_member(m, t))?;
+            let (mt, k) = match ty {
+                Some(t) => crate::tools::column::ensure_member(m, t)?,
+                None => member_type(m)?,
+            };
             let mut s = s.clone();
             s.member_type = mt;
             m.add_column(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Beam(s) => {
-            let (mt, k) = ty.map_or_else(|| member_type(m), |t| crate::tools::column::ensure_member(m, t))?;
+            let (mt, k) = match ty {
+                Some(t) => crate::tools::column::ensure_member(m, t)?,
+                None => member_type(m)?,
+            };
             let mut s = s.clone();
             s.member_type = mt;
             m.add_beam(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
