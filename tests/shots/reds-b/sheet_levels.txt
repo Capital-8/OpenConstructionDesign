@@ -1,0 +1,14 @@
+# Sheets for levels: the scale list.
+size 1280x720
+mode wall
+at 0,0
+at 8,0
+at 8,5
+at 0,5
+at 0,0
+key Escape
+key Escape
+fit
+run view.sheets_for_levels
+frames 8
+shot sheet_levels.png
