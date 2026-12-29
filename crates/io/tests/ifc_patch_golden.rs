@@ -2135,3 +2135,75 @@ fn a_property_without_a_set_does_not_replace_one_of_the_file() {
     let want = [("Note".to_string(), said("mine")), ("Properties.Note".to_string(), said("theirs"))];
     assert_eq!(notes(&f.m, &kind, id), want);
 }
+
+/// Values of keys without a set keep the type the file gives them: through a reading, a whole
+/// export, a reading of that, and the next save over the source.
+#[test]
+fn values_of_keys_without_a_set_keep_their_types() {
+    let (int, real) = (SqlValue::Integer, SqlValue::Real);
+    let all = [
+        ("Area", real(12.5), "m2", None),
+        ("Count", int(7), "", Some("IFCCOUNTMEASURE(7)")),
+        ("Factor", real(0.75), "", Some("IFCPOSITIVERATIOMEASURE(0.75)")),
+        ("Flag", int(1), "", Some("IFCBOOLEAN(.T.)")),
+        ("Width", real(2.5), "m", Some("IFCPOSITIVELENGTHMEASURE(2500.)")),
+    ];
+    let same = |m: &Model, kind: &str, id: i64, set: &str| {
+        let props = m.props(kind, id).unwrap();
+        for (name, value, unit, _) in &all {
+            let key = format!("{set}{name}");
+            let p = props.iter().find(|p| p.0 == key).unwrap_or_else(|| panic!("no {key}: {props:?}"));
+            let equal = match (&p.1, value) {
+                (SqlValue::Real(a), SqlValue::Real(b)) => (a - b).abs() < 1e-9,
+                (a, b) => a == b,
+            };
+            assert!(equal && p.2 == *unit, "{key}: {p:?}");
+        }
+        props
+    };
+
+    let mut f = setup("plain-types", "IFC4");
+    let (kind, id) = f.row(WALL);
+    for (name, value, unit, _) in &all {
+        f.m.set_prop(&kind, id, name, Some((value.clone(), *unit))).unwrap();
+    }
+    assert!(put_over_source(&f).will_not.is_empty());
+    // another program states the types
+    let mut text = fs::read_to_string(&f.src).unwrap();
+    for (name, _, _, typed) in &all {
+        let Some(typed) = typed else { continue };
+        let head = format!("=IFCPROPERTYSINGLEVALUE('{name}',$,");
+        let at = text.find(&head).unwrap_or_else(|| panic!("{name} is not in the file")) + head.len();
+        let end = at + text[at..].find(';').unwrap();
+        text.replace_range(at..end, &format!("{typed},$)"));
+    }
+    fs::write(&f.src, &text).unwrap();
+    import_ifc_file(&mut f.m, &f.src).unwrap();
+    let props = same(&f.m, &kind, id, "");
+    assert!(!props.iter().any(|p| p.0.starts_with("Properties.")), "{props:?}");
+
+    let whole = export_ifc(&f.m).unwrap();
+    for want in [
+        "'Area',$,IFCAREAMEASURE(",
+        "'Count',$,IFCCOUNTMEASURE(7)",
+        "'Factor',$,IFCPOSITIVERATIOMEASURE(0.75)",
+        "'Flag',$,IFCBOOLEAN(.T.)",
+        "'Width',$,IFCPOSITIVELENGTHMEASURE(2.5)",
+    ] {
+        assert!(whole.contains(want), "{want}");
+    }
+    let copy = f.dir.join("whole.ifc");
+    fs::write(&copy, &whole).unwrap();
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc_file(&mut back, &copy).unwrap();
+    let key = back.sources().unwrap().remove(0).source;
+    let (k, i) = back.element_by_guid(&key, WALL).unwrap().unwrap();
+    same(&back, &k, i, "Properties.");
+
+    f.m.set_prop(&kind, id, "Width", Some((real(3.0), "m"))).unwrap();
+    f.m.set_prop(&kind, id, "Flag", Some((int(0), ""))).unwrap();
+    assert!(put_over_source(&f).will_not.is_empty());
+    let saved = fs::read_to_string(&f.src).unwrap();
+    assert!(saved.contains("'Width',$,IFCPOSITIVELENGTHMEASURE(3000.)"));
+    assert!(saved.contains("'Flag',$,IFCBOOLEAN(.F.)"));
+}
