@@ -78,16 +78,20 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
             }
         });
     });
-    ctx.data_mut(|d| {
+    // placed by the size of the last frame: a new form needs one more
+    let turned = ctx.data_mut(|d| {
         d.insert_temp(egui::Id::new("layout.v3d_nav"), (rect, r));
         if !row {
             d.insert_temp(nav_id.with("column"), r.size());
         }
+        let was = d.get_temp::<bool>(nav_id.with("row"));
+        d.insert_temp(nav_id.with("row"), row);
+        was != Some(row)
     });
     v.nav.hand = hand;
     v.nav.zoom_btn += asked;
     v.nav.zoom_btn_held = held && down;
-    if asked != 0.0 {
+    if asked != 0.0 || turned {
         ctx.request_repaint();
     }
     if fit {
