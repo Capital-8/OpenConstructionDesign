@@ -28,7 +28,6 @@ use ddc_ui::{Catalog, Density, Lang, Mode, Theme};
 use egui::{self, accesskit};
 
 mod held_fields;
-mod tabs;
 mod keys_tests;
 mod turned;
 
