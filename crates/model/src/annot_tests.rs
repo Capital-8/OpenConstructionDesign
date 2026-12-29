@@ -580,3 +580,17 @@ fn a_saved_3d_view_does_not_hide_the_next_wall_with_the_number_of_a_hidden_one()
     m.undo().unwrap();
     assert_eq!(m.view3d(view).unwrap().hidden, spec.hidden);
 }
+
+#[test]
+fn an_unreadable_saved_3d_view_does_not_stop_a_deletion() {
+    let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+    let view = m.add_view3d(&crate::View3dSpec { name: "V".into(), ..Default::default() }).unwrap();
+    m.sql().execute("UPDATE prop SET value='{' WHERE kind='view3d' AND ref=?1", [view]).unwrap();
+    let wall: i64 = m.sql().query_row("SELECT id FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    m.delete_walls(&[wall]).unwrap();
+    let kept: String = m
+        .sql()
+        .query_row("SELECT value FROM prop WHERE kind='view3d' AND ref=?1", [view], |r| r.get(0))
+        .unwrap();
+    assert_eq!(kept, "{");
+}
