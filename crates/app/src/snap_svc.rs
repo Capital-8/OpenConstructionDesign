@@ -60,6 +60,11 @@ impl PlanCurve {
 
     /// Exact axis of an arc wall and its faces at `half` on either side.
     pub fn arc_wall(id: i64, a: V2, b: V2, bulge: f64, half: f64) -> Option<Self> {
+        Self::arc_body(id, a, b, bulge, [half, -half])
+    }
+
+    /// Exact axis of an arc wall and its faces, each by its distance left of the axis.
+    pub fn arc_body(id: i64, a: V2, b: V2, bulge: f64, sides: [f64; 2]) -> Option<Self> {
         let ax = ddc_geom::arc::ArcAxis::new(a, b, bulge, ddc_geom::Tol::default()).ok()?;
         let arc = |r: f64| {
             let c = v3(ax.center.x, ax.center.y, 0.0);
@@ -69,9 +74,12 @@ impl PlanCurve {
             Curve::arc(c, v3(1.0, 0.0, 0.0), v3(0.0, y, 0.0), r, a0, a0 + ax.sweep.abs()).ok()
         };
         let axis = arc(ax.radius)?;
-        let faces = [ax.radius + half, ax.radius - half]
+        // left of a counter-clockwise arc is towards its centre
+        let left = if ax.sweep >= 0.0 { -1.0 } else { 1.0 };
+        let faces = sides
             .into_iter()
-            .filter(|r| half > 0.0 && *r > 1e-6)
+            .map(|d| ax.radius + left * d)
+            .filter(|r| sides[0] != sides[1] && *r > 1e-6)
             .filter_map(arc)
             .collect();
         let mut pc = PlanCurve::new(Some(id), axis, SnapKind::WallAxis, Some(ax.center), faces);
@@ -79,12 +87,34 @@ impl PlanCurve {
         Some(pc)
     }
 
-    fn near(&self, p: V2, r: f64) -> bool {
+    pub(crate) fn near(&self, p: V2, r: f64) -> bool {
         p.x >= self.bb[0] - r && p.y >= self.bb[1] - r && p.x <= self.bb[2] + r && p.y <= self.bb[3] + r
     }
 
+    /// Where the line through `p` along the unit vector `d` crosses the arc of a wall or its faces.
+    pub(crate) fn line_crossings(&self, p: V2, d: V2) -> Vec<V2> {
+        let Some(ax) = &self.arc else { return vec![] };
+        let face = self.faces.iter().map(|f| {
+            let q = f.point(f.domain().0);
+            (v2(q.x, q.y) - ax.center).len()
+        });
+        let foot = p + d * (ax.center - p).dot(d);
+        let h = (foot - ax.center).len();
+        let mut out = vec![];
+        for r in std::iter::once(ax.radius).chain(face).filter(|r| *r > h) {
+            let half = (r * r - h * h).sqrt();
+            for q in [foot + d * half, foot - d * half] {
+                let on_axis = ax.center + (q - ax.center) * (ax.radius / r);
+                if ax.contains(on_axis, ddc_geom::Tol::default()).is_some() {
+                    out.push(q);
+                }
+            }
+        }
+        out
+    }
+
     /// Candidates of this curve within `r` of `cursor`.
-    fn snaps(&self, cursor: V2, from: Option<V2>, r: f64, out: &mut Vec<Snap>) {
+    pub(crate) fn snaps(&self, cursor: V2, from: Option<V2>, r: f64, out: &mut Vec<Snap>) {
         let c3 = v3(cursor.x, cursor.y, 0.0);
         let mut push = |p: ddc_geom::V3, kind: SnapKind| {
             let p = v2(p.x, p.y);
@@ -368,13 +398,12 @@ impl Service {
 
 impl Editor {
     fn snap_index(&self) -> Index {
-        let half = |w: &crate::editor::Wall| self.type_by_id(w.wall_type).map_or(0.0, |t| t.thickness() / 2.0);
         // an arc wall's chord is not on the wall: arcs snap as exact curves
         let mut curves: Vec<PlanCurve> = self
             .walls
             .iter()
             .filter(|w| w.bulge != 0.0)
-            .filter_map(|w| PlanCurve::arc_wall(w.id, w.a, w.b, w.bulge, half(w)))
+            .filter_map(|w| self.snap_arc(w))
             .collect();
         let arcs: Vec<i64> = curves.iter().filter_map(|c| c.wall).collect();
         let walls = self

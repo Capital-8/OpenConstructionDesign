@@ -135,6 +135,20 @@ pub enum Typed {
     Pair(f64, f64),
 }
 
+/// Longest text a canvas entry takes, bytes.
+pub const TYPED_MAX: usize = 64;
+
+/// Does a canvas tool take `c` into its typed text `buf`? Only a character a value can begin with
+/// opens the text, so a tool keeps its letter keys and Space; after that every character goes in
+/// and the parser refuses the text with a reason. A dropped character would make another number.
+pub fn typed_char(buf: &str, c: char) -> bool {
+    if c.is_control() || buf.len() + c.len_utf8() > TYPED_MAX {
+        return false;
+    }
+    let opens = |c: char| c.is_ascii_digit() || ".,-+(@<=;".contains(c);
+    !buf.is_empty() || c == '\u{2212}' || ddc_ui::numparse::fold_digits(c.encode_utf8(&mut [0; 4])).chars().all(opens)
+}
+
 /// Separator of the two values of a typed pair (`@1000;500`, `6000;4000`); the same `;` splits
 /// count and step in the array bars. A comma is never a pair separator: it is a decimal mark in
 /// Russian and a thousands group in English.
@@ -979,6 +993,23 @@ pub fn parse_typed_signed(s: &str, u: Units, mark: DecimalMark) -> Result<f64, I
         return Err(InputError::OldPair);
     }
     signed_lang(s, u, &Scope::none(), mark)
+}
+
+/// Length typed where the tool counts in metres (forms, terrain heights): a bare number or sum is
+/// metres, a text with a unit or feet reads as in every other tool.
+pub fn parse_typed_metres(s: &str, u: Units, mark: DecimalMark) -> Result<f64, InputError> {
+    if s.chars().any(|c| c.is_alphabetic() || "'\"\u{2032}\u{2033}\u{2019}\u{201d}".contains(c)) {
+        return parse_typed_signed(s, u, mark);
+    }
+    match parse_locale_number(s.trim(), mark) {
+        Ok(v) => Ok(v),
+        Err(_) => parse_typed_signed(s, Units::Metric, mark).map(|v| v * 1000.0),
+    }
+}
+
+/// Text that still waits for its next character: it is not marked as refused yet.
+pub fn typed_unfinished(s: &str) -> bool {
+    s.trim_end().ends_with(|c: char| "<;@=-+*/(.,\u{2212}".contains(c))
 }
 
 /// Why typed canvas text was refused, in the language `ru`; a comma that cannot be a number

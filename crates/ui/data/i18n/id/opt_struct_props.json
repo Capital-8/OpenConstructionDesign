@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Pondasi menerus: klik dinding (atau titik pertama dengan Pick host nonaktif) · Esc — batal",
  "hint.strip_footing.end": "Pondasi menerus: pilih titik ujung · Esc — batal",
  "hint.raft.first": "Pelat pondasi: pilih titik garis tepi pertama · Esc — batal",
- "hint.raft.next": "Pelat pondasi: titik berikutnya · Enter — selesai · Esc — batal",
+ "hint.raft.next": "Pelat pondasi: titik berikutnya · Enter: selesai · Esc: hapus titik terakhir; tanpa titik: batal",
  "hint.brace.first": "Bresing: pilih titik awal (menempel ke kolom/balok) · Esc — batal",
  "hint.brace.end": "Bresing: pilih titik ujung · Esc — batal",
  "hint.truss.first": "Rangka: pilih awal batang bawah · Esc — batal",

@@ -318,6 +318,8 @@ pub mod status;
 pub mod angle_aid;
 #[cfg(test)]
 mod angle_aid_flow_tests;
+#[cfg(test)]
+mod plan_draw_tests;
 pub mod snap_align;
 pub mod snap_refine;
 pub mod draw_chip;

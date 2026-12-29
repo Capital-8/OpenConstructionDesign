@@ -256,8 +256,8 @@ fn a_roof_is_drawn_in_3d() {
     outline("e3d.roof", "roof", "SELECT x, y FROM roof_vertex");
 }
 
-#[test]
-fn a_typed_minus_distance_moves_the_other_way() {
+/// A wall whose start is being dragged along X in the 3D view.
+fn dragged_wall() -> Rig {
     let mut r = Rig::new("e3d.wall");
     r.click(0.0, 0.0);
     r.click(4.0, 0.0);
@@ -280,8 +280,37 @@ fn a_typed_minus_distance_moves_the_other_way() {
     for k in 1..=4 {
         r.frame(vec![Event::PointerMoved(from + (to - from) * (k as f32 / 4.0))]);
     }
+    r
+}
+
+#[test]
+fn a_typed_minus_distance_moves_the_other_way() {
+    let mut r = dragged_wall();
     r.frame(vec![Event::Text("-2000".into())]);
     r.key(Key::Enter);
     let s = &r.a.ed.walls[0];
     assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{:?} {:?}", (s.a, s.b), r.a.ed.status);
+}
+
+/// `-200cm` over a drag is a value: C and M are its unit, not the command of that name.
+#[test]
+fn the_unit_of_a_typed_distance_starts_no_command() {
+    for one_frame in [false, true] {
+        let mut r = dragged_wall();
+        let mut events = vec![vec![Event::Text("-200".into())]];
+        for (key, t) in [(Key::C, "c"), (Key::M, "m")] {
+            let press = Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            events.push(vec![press, Event::Text(t.into())]);
+        }
+        if one_frame {
+            events = vec![events.concat()];
+        }
+        for e in events {
+            r.run_frame(e, true);
+        }
+        assert_eq!(r.a.view.e3.typing.as_deref(), Some("-200cm"), "one frame: {one_frame}");
+        r.key(Key::Enter);
+        let s = &r.a.ed.walls[0];
+        assert!((s.a.x.min(s.b.x) + 2.0).abs() < 1e-4, "{:?} {:?}", (s.a, s.b), r.a.ed.status);
+    }
 }

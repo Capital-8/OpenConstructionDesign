@@ -1785,6 +1785,20 @@ pub(crate) fn hit(ed: &crate::editor::Editor, p: V2) -> Option<Grip> {
         .map(|x| x.1)
 }
 
+/// The last grip still belongs to what is selected; another selection shows its own distances.
+pub fn last_here(ed: &crate::editor::Editor) -> bool {
+    ed.grip.last.is_some() && ed.grip.last_sel == ed.selection
+}
+
+/// The dimensions of the last grip as painted and clicked.
+fn shown_dims(ed: &crate::editor::Editor) -> Vec<TempDim> {
+    if last_here(ed) {
+        last_dims(ed)
+    } else {
+        vec![]
+    }
+}
+
 /// Current temporary dimensions of the last grip (for click and entry).
 pub fn last_dims(ed: &crate::editor::Editor) -> Vec<TempDim> {
     let Some((k, id, role)) = &ed.grip.last else {
@@ -1953,14 +1967,10 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         // digits during a drag go to the main temporary dimension
         Event::Char(c)
             if ed.grip.active.is_some()
-                && (ed.grip.typing.is_some()
-                    || c.is_ascii_digit()
-                    || c == '.'
-                    || c == ','
-                    || c == '-') =>
+                && (ed.grip.typing.is_some() || crate::units::typed_char("", c)) =>
         {
             let s = ed.grip.typing.get_or_insert((0, String::new()));
-            if s.1.len() < 32 && (c.is_ascii_alphanumeric() || ".,-+'\"/ ".contains(c)) {
+            if crate::units::typed_char(&s.1, c) {
                 s.1.push(c);
             }
             true
@@ -1973,7 +1983,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 // no typed value: Enter drops the grip where it is
                 return handle(ed, Event::Release(a.now));
             };
-            let v = match crate::units::parse_signed_len(&txt, ed.tool.units) {
+            let v = match crate::units::parse_typed_signed(&txt, ed.tool.units, ed.tool.mark) {
                 Ok(v) => v,
                 Err(e) => {
                     ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
@@ -2025,7 +2035,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
             }
             // a click on a temporary dimension label starts exact value entry
             let r = ed.tool.radius;
-            if let Some(k) = last_dims(ed)
+            if let Some(k) = shown_dims(ed)
                 .iter()
                 .position(|d| (mid(d.a, d.b) - p).len() <= r)
             {
@@ -2037,7 +2047,7 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         }
         Event::Char(c) if ed.grip.typing.is_some() => {
             if let Some((_, s)) = &mut ed.grip.typing {
-                if s.len() < 32 && (c.is_ascii_alphanumeric() || ".,-+'\"/ ".contains(c)) {
+                if crate::units::typed_char(s, c) {
                     s.push(c);
                 }
             }
@@ -2059,10 +2069,11 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
         }
         Event::Key(Key::Enter) if ed.grip.typing.is_some() => {
             let (k, s) = ed.grip.typing.take().expect("typing");
-            let v = match crate::units::parse_signed_len(&s, ed.tool.units) {
+            let v = match crate::units::parse_typed_signed(&s, ed.tool.units, ed.tool.mark) {
                 Ok(v) => v,
                 Err(e) => {
                     ed.status = Some(e.in_unit_field(crate::units::UnitField::Value, crate::ui_is_ru()));
+                    ed.grip.typing = Some((k, s));
                     return true;
                 }
             };
@@ -2524,7 +2535,7 @@ pub fn paint(
             overlay::label_at(painter, at, e.clone(), Plate::Error, ov);
         }
     } else {
-        draw_dims(&last_dims(ed), ed.grip.typing.as_ref());
+        draw_dims(&shown_dims(ed), ed.grip.typing.as_ref());
         crate::sel_dims::paint(painter, ed, to_s, t);
     }
     crate::constraints_ui::paint(painter, ed, to_s, t);

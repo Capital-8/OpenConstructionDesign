@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Şerit temel: bir duvara tıklayın (veya Ana eleman kapalıyken ilk nokta) · Esc — iptal",
  "hint.strip_footing.end": "Şerit temel: bitiş noktasını seçin · Esc — iptal",
  "hint.raft.first": "Radye döşeme: ilk dış hat noktası · Esc — iptal",
- "hint.raft.next": "Radye döşeme: sonraki nokta · Enter — bitir · Esc — iptal",
+ "hint.raft.next": "Radye döşeme: sonraki nokta · Enter: bitir · Esc: son noktayı kaldır; nokta yoksa: iptal",
  "hint.brace.first": "Diyagonal: başlangıç noktasını seçin (kolon/kirişe yapışır) · Esc — iptal",
  "hint.brace.end": "Diyagonal: bitiş noktasını seçin · Esc — iptal",
  "hint.truss.first": "Kafes kiriş: alt başlık başlangıcını seçin · Esc — iptal",

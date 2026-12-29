@@ -45,6 +45,60 @@ impl Editor {
         self.tool.snapped_in(self.ix.draft())
     }
 
+    /// The text typed on the canvas and whether it cannot be read as it stands.
+    pub fn typed_text(&self) -> Option<(&str, bool)> {
+        use crate::units::{parse_typed, parse_typed_metres, typed_unfinished};
+        let (u, mark) = (self.tool.units, self.tool.mark);
+        let (s, bad) = if self.opening_mode {
+            (self.otool.input.as_str(), self.otool.typed_bad())
+        } else if let Some(t) = &self.mass {
+            (t.input.as_str(), t.refusal().is_some())
+        } else if self.topo.tool.is_some() {
+            let s = self.topo.input.as_str();
+            (s, parse_typed_metres(s, u, mark).is_err())
+        } else {
+            let s = self.wall_draft().input.as_str();
+            (s, parse_typed(s, u, mark).is_err())
+        };
+        (!s.is_empty()).then(|| (s, bad && !typed_unfinished(s)))
+    }
+
+    /// Does Esc still have something to take back inside the drawing tool: the typed text, the
+    /// held angle, a point, an outline? Only after that it leaves the tool.
+    pub fn esc_steps(&self) -> bool {
+        self.typed_text().is_some()
+            || self.wall_draft().lock_angle.is_some()
+            || self.tool.esc_takes_point(self.wall_draft())
+            || self.model_tool().is_some_and(|t| !t.pts.is_empty() || !t.picked.is_empty())
+            || self.mass.as_ref().is_some_and(|t| !t.pts.is_empty())
+            || (self.topo.tool.is_some() && !self.topo.pts.is_empty())
+            || crate::annot_text::drawn()
+            || crate::solid_tools::drawn()
+    }
+
+    /// A value is being typed: its letters are units, never the start of a command.
+    pub fn typing_value(&self) -> bool {
+        self.typed_text().is_some()
+            || self.grip.typing.as_ref().is_some_and(|t| !t.1.is_empty())
+            || crate::sel_dims::typing_in(self).is_some_and(|t| !t.1.is_empty())
+    }
+
+    /// Would a digit typed now begin a value?
+    pub fn takes_value(&self) -> bool {
+        self.is_busy() || self.grip.active.is_some() || self.grip.typing.is_some() || crate::sel_dims::typing_in(self).is_some()
+    }
+
+    /// A half-typed distance or grip value ends when something else is selected (plan, browser,
+    /// tree, 3D): it was meant for the element it was opened on.
+    pub fn drop_left_values(&mut self) {
+        if crate::sel_dims::typing().is_some() && crate::sel_dims::typing_in(self).is_none() {
+            crate::sel_dims::set_typing(None);
+        }
+        if self.grip.typing.is_some() && self.grip.active.is_none() && self.grip.last.is_some() && !crate::grips::last_here(self) {
+            self.grip.typing = None;
+        }
+    }
+
     /// Input is in progress inside the editor (Enter/Space belong to it, not to quick commands).
     pub fn is_busy(&self) -> bool {
         self.tool_armed()

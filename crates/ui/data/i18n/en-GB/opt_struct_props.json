@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Strip footing: click a wall (or the first point with Pick host off) · Esc — cancel",
  "hint.strip_footing.end": "Strip footing: pick the end point · Esc — cancel",
  "hint.raft.first": "Foundation slab: pick the first outline point · Esc — cancel",
- "hint.raft.next": "Foundation slab: next point · Enter — finish · Esc — cancel",
+ "hint.raft.next": "Foundation slab: next point · Enter: finish · Esc: remove the last point, with no points: cancel",
  "hint.brace.first": "Brace: pick the start point (snaps to a column/beam) · Esc — cancel",
  "hint.brace.end": "Brace: pick the end point · Esc — cancel",
  "hint.truss.first": "Truss: pick the bottom chord start · Esc — cancel",
