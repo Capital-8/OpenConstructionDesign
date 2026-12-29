@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
 use crate::ru_fixtures::ru;
-use ddc_model::{LayerSpec, Model, OpeningSpec, PlanViewSpec, RoomSpec, Swing, ViewPrim, WallSpec};
+use ddc_model::{LayerSpec, LineClass, Model, OpeningSpec, PlanViewSpec, RoomSpec, Swing, ViewPrim, WallSpec};
 
 /// A 6×4 m room by outer faces (200 wall inward), door 900, window 1500 — as in model::views.
 fn plan() -> PlanView {
@@ -1144,4 +1144,44 @@ fn the_frame_of_a_callout_stops_at_a_text() {
         _ => false,
     });
     assert!(!over && s.marks.len() > from + 10);
+}
+
+/// A partition of 100 mm cut by a plan and by a section, with an edge seen behind it: on the sheet
+/// and in its PDF the wall is drawn at the full cut weight, the edge lighter.
+#[test]
+fn a_thin_wall_is_cut_heavier_than_an_edge_at_every_scale() {
+    let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 0.1), (0.0, 0.1)];
+    let plan = ViewPrim::Cut { wall: 1, layer: 0, material: "Gypsum".into(), ring: ring.clone() };
+    let section = ViewPrim::SectionCut { table: "wall", element: 1, material: "Gypsum".into(), rings: ring, holes: vec![] };
+    let seen = ViewPrim::Edge { table: "slab", element: 2, class: LineClass::Projection, a: (0.0, 2.0), b: (6.0, 2.0) };
+    for prim in [plan, section] {
+        let mut v = self::plan();
+        v.prims = vec![prim, seen.clone()];
+        for scale in [50.0, 100.0, 200.0] {
+            let s = compose(&SheetSpec {
+                paper: "A3".into(),
+                landscape: true,
+                standard: "iso".into(),
+                pens: None,
+                fields: Default::default(),
+                viewports: vec![Viewport { view: &v, scale, rect: None, title: String::new() }],
+                units: LengthUnits::Metric,
+                area_unit: None,
+                logo: None,
+                words: None,
+            })
+            .unwrap();
+            let on = |want: usize| -> Vec<f64> {
+                let lines = s.marks.iter().filter_map(|(_, m)| if let Mark::Line { weight, layer, .. } = m { (*layer == want).then_some(*weight) } else { None });
+                lines.collect()
+            };
+            let wt = weights("iso", scale).unwrap();
+            let (cut, edge) = (on(CUT), on(PROJ));
+            assert!(!cut.is_empty() && cut.iter().all(|w| *w == wt.cut), "1:{scale}: {cut:?}");
+            assert!(!edge.is_empty() && edge.iter().all(|w| *w < wt.cut), "1:{scale}: {edge:?}");
+            let pdf = crate::pdf::import::PdfFile::parse(&s.to_pdf().unwrap()).unwrap();
+            let shapes = pdf.page(0).unwrap().shapes;
+            assert!(shapes.iter().any(|x| x.stroke && (x.width_mm - wt.cut).abs() < 1e-3), "1:{scale}: PDF without the cut weight");
+        }
+    }
 }

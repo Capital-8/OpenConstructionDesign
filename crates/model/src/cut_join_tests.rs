@@ -240,3 +240,37 @@ fn a_pier_is_as_thick_as_its_wall_and_what_a_plan_draws_over_walls_stays() {
     assert!(thin.len() == 2 && (thin[0] - thin[1]).abs() < 1e-12, "{thin:?}");
     assert!(j.prims.contains(&over));
 }
+
+/// Three walls of a plan that meet at a point, at several angles: the corner is solid, and every
+/// line near it runs along the face of a wall.
+#[test]
+fn three_walls_meet_without_a_line_inside_the_corner() {
+    use crate::{LayerSpec, Model, PlanViewSpec, WallSpec};
+    for angles in [[180.0, 270.0, 63.4], [0.0, 120.0, 240.0], [0.0, 90.0, 215.0], [20.0, 100.0, 230.0], [0.0, 180.0, 50.0]] {
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Gypsum".into(), thickness: 0.1 }]).unwrap();
+        let along = angles.map(|a: f64| v2(a.to_radians().cos(), a.to_radians().sin()));
+        let walls = along.map(|d| WallSpec { a: (0.0, 0.0), b: (d.x * 4.0, d.y * 4.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None });
+        m.add_walls(&walls).unwrap();
+        let view = m.plan_view(&PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
+        let j = join(&view.prims);
+        let rs = regions(&j);
+        for k in 0..16 {
+            let a = k as f64 * std::f64::consts::TAU / 16.0 + 0.01;
+            let p = v2(a.cos(), a.sin()) * 0.03;
+            assert!(rs.iter().any(|r| r.covers(p)), "{angles:?}: a gap at {p:?}");
+        }
+        for l in j.lines.iter().flatten() {
+            let n = l.pts.len();
+            for i in 0..if l.closed { n } else { n - 1 } {
+                let (p, q) = (v2(l.pts[i].0, l.pts[i].1), v2(l.pts[(i + 1) % n].0, l.pts[(i + 1) % n].1));
+                let len = (q - p).len();
+                if len < 1e-6 || ((p + q) * 0.5).len() > 3.0 {
+                    continue;
+                }
+                assert!(along.iter().any(|d| d.cross(q - p).abs() < 1e-6 * len.max(1.0)), "{angles:?}: a line across the corner, {p:?} to {q:?}");
+            }
+        }
+    }
+}
