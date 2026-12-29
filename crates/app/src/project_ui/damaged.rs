@@ -290,9 +290,13 @@ pub(crate) fn demo(a: &mut EditorApp, which: &str) {
     };
     let (reading, good) = (which == "checking", which == "good");
     let check: Check = Arc::new(move |r, stop| {
+        // the page has no thread to hold the check in "being read"
+        #[cfg(not(target_arch = "wasm32"))]
         while reading && !stop.load(Ordering::Relaxed) {
             std::thread::sleep(std::time::Duration::from_millis(20));
         }
+        #[cfg(target_arch = "wasm32")]
+        let _ = (reading, stop);
         good && r.kept.path.extension().is_some_and(|e| e == "1")
     });
     let mut copies = Copies::of(vec![row(0, false), row(1, false), row(2, false), row(3, true)], check);
