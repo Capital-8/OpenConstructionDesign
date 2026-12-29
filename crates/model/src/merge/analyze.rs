@@ -138,6 +138,7 @@ fn map_table(db: &Connection, t: &Table) -> Result<(), Error> {
         [],
         |r| r.get(0),
     )?;
+    let max = if n == "pparam" { max.max(crate::params::free_id(db)? - 1) } else { max };
     db.execute(
         &format!(
             "INSERT INTO temp.mg_add(tbl,their) SELECT '{n}', t.id FROM their.{nq} t WHERE {fresh}"
