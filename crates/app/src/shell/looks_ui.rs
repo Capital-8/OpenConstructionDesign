@@ -131,26 +131,44 @@ fn seen(app: &EditorApp) -> Seen {
         mode: th.mode,
         density: th.density,
         factors: [th.radius_scale, th.text_scale, th.scale],
-        font: th.font.drawn(),
+        font: th.font.on_screen(),
         icons: app.sh.icons.style(),
         ribbon: (RibbonMode::of(&app.prefs), app.prefs.ribbon_small),
     }
 }
 
+/// What an appearance command found: the look on screen and the settings behind it.
+pub struct Before {
+    id: String,
+    seen: Seen,
+    set: [String; 4],
+}
+
+fn settings(p: &crate::prefs::Prefs) -> [String; 4] {
+    [&p.theme, &p.density, &p.accent, &p.font].map(String::clone)
+}
+
 /// Before an appearance command runs: the look on screen, for [`say_same`].
 pub(super) fn note_before(app: &mut EditorApp, id: &str) {
     if id != "ui.appearance" && COMMANDS.contains(&id) && app.chrome.look_before.is_none() {
-        app.chrome.look_before = Some((id.to_string(), seen(app)));
+        let (seen, set) = (seen(app), settings(&app.prefs));
+        app.chrome.look_before = Some(Before { id: id.to_string(), seen, set });
     }
 }
 
-/// Once the theme took the settings: a command that left the look as it was says so.
+/// Once the theme took the settings: a command that left the look as it was says so, and one
+/// that changed the setting alone (a theme now taken from the system) says what holds from now on.
 pub(super) fn say_same(app: &mut EditorApp, ctx: &egui::Context) {
-    let Some((id, was)) = app.chrome.look_before.take() else { return };
-    if was == seen(app) {
-        app.say_outcome(&id, "off_why.done");
-        ctx.request_repaint();
+    let Some(was) = app.chrome.look_before.take() else { return };
+    if was.seen != seen(app) {
+        return;
     }
+    if was.set == settings(&app.prefs) {
+        app.say_outcome(&was.id, "off_why.done");
+    } else {
+        app.say_outcome(&was.id, &format!("cmd.{}.desc", was.id));
+    }
+    ctx.request_repaint();
 }
 
 /// Palette of the theme a card previews: the look's own theme, else the one on screen.
@@ -412,6 +430,21 @@ mod tests {
             assert!(a.run(id));
             frame(&mut a);
             assert_eq!(a.ed.status_seq > seq, said, "{id}: {:?}", a.ed.status);
+        }
+        // the look stays, the setting does not: the message says what is set, not that it was
+        for (fixed, auto) in [("ui.theme.light", "ui.theme.auto"), ("ui.density.normal", "ui.density.auto")] {
+            a.run(fixed);
+            frame(&mut a);
+            let was = seen(&a);
+            for key in [format!("cmd.{auto}.desc"), "off_why.done".to_string()] {
+                a.run(auto);
+                frame(&mut a);
+                if seen(&a) == was {
+                    let want = a.sh.cat.t(&key);
+                    assert!(a.ed.status.as_deref().is_some_and(|s| s.ends_with(&want)), "{auto}: {:?}", a.ed.status);
+                }
+            }
+            assert!(seen(&a) == was, "{auto} moves the look here: the messages were not checked");
         }
     }
 

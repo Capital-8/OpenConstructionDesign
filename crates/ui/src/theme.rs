@@ -153,10 +153,13 @@ impl UiFont {
     pub fn parse(s: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|f| f.key() == s)
     }
-    /// The face that draws when this one is chosen: DDC Sans while the files of the other are missing.
+    /// The face that draws when this one is chosen: DDC Sans until the files of the other are here.
     pub fn drawn(self) -> Self {
-        match self {
-            Self::Plex if !plex_here() => Self::Sans,
+        if self == Self::Plex && !plex_here() { Self::Sans } else { self }
+    }
+    /// The face on screen, for comparing looks: a computer without the system face draws DDC Sans.
+    pub fn on_screen(self) -> Self {
+        match self.drawn() {
             Self::System if system_faces().is_none() => Self::Sans,
             f => f,
         }

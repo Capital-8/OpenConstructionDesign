@@ -56,7 +56,7 @@ pub struct Chrome {
     /// The floating rail of the Rail interface mode.
     pub rail: super::ui_mode::RailState,
     /// An appearance command of this frame and what was on screen before it.
-    pub(super) look_before: Option<(String, super::looks_ui::Seen)>,
+    pub(super) look_before: Option<super::looks_ui::Before>,
     /// Embedded in a host page that draws the title row itself (browser editor in the ERP).
     pub hosted: bool,
 }

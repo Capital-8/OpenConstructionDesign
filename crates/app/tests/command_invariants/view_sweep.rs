@@ -86,9 +86,11 @@ impl Shot {
             && self.shapes.iter().zip(&o.shapes).all(|(a, b)| a.clip_rect == b.clip_rect && same_shape(&a.shape, &b.shape))
     }
 
-    /// Nothing answered since `was`: no picture, no system window, no order to the window.
+    /// Nothing answered since `was`: no picture, no system window, no new order to the window.
+    /// An order given in `was` and not repeated is no answer.
     fn silent(&self, was: &Shot) -> bool {
-        self.same_picture(was) && self.os == was.os && self.window == was.window
+        let ordered = !self.window.is_empty() && self.window != was.window;
+        self.same_picture(was) && self.os == was.os && !ordered
     }
 }
 
@@ -154,6 +156,20 @@ impl Stage {
     }
 }
 
+/// The frames after a command, and whether all of them were silent.
+fn after(s: &mut Stage, was: &Shot) -> (Vec<Shot>, bool) {
+    let mut shots: Vec<Shot> = (0..4).map(|_| s.frame(vec![])).collect();
+    let mut still = shots.iter().all(|x| x.silent(was));
+    while still && shots.len() < LATE {
+        shots.push(s.frame(vec![]));
+        still = shots.last().unwrap().silent(was);
+        if !still {
+            shots.extend((0..3).map(|_| s.frame(vec![])));
+        }
+    }
+    (shots, still)
+}
+
 fn press(id: &str, on: On) -> Vec<String> {
     let tag = format!("{on:?}[{id}]");
     let mut s = Stage::new(on);
@@ -161,15 +177,7 @@ fn press(id: &str, on: On) -> Vec<String> {
         return vec![format!("{tag}: the view never comes to rest")];
     };
     s.a.run(id);
-    let mut shots: Vec<Shot> = (0..4).map(|_| s.frame(vec![])).collect();
-    let mut still = shots.iter().all(|x| x.silent(&was));
-    while still && shots.len() < LATE {
-        shots.push(s.frame(vec![]));
-        still = shots.last().unwrap().silent(&was);
-        if !still {
-            shots.extend((0..3).map(|_| s.frame(vec![])));
-        }
-    }
+    let (shots, still) = after(&mut s, &was);
     let mut bad = vec![];
     let listed = STILL.iter().any(|(k, v, _)| *k == id && (*v == "*" || *v == format!("{on:?}")));
     if still && !listed {
@@ -260,9 +268,31 @@ fn an_empty_handler_is_caught() {
             s.a.register_command("view.zoom_fit", |_| {});
             let was = s.rest().expect("the view comes to rest");
             s.a.run("view.zoom_fit");
-            (0..LATE).all(|_| s.frame(vec![]).silent(&was))
+            after(&mut s, &was).1
         });
         assert!(same.join().unwrap(), "{on:?}: the picture moves by itself");
+    }
+}
+
+/// The same with a window open, and right after an order to the program's own window: neither
+/// may pass for the answer of a handler that is empty.
+#[test]
+fn an_empty_handler_is_caught_beside_a_window() {
+    isolate();
+    for on in [On::Plan, On::D3, On::Sheet, On::Drafting] {
+        let caught = on_thread(format!("press.self.window.{on:?}"), move || {
+            let mut s = Stage::new(on);
+            s.a.register_command("view.zoom_fit", |_| {});
+            assert!(s.a.run("ui.appearance"));
+            let mut was = s.rest().expect("the view comes to rest");
+            assert!(!was.windows.is_empty(), "no window is open");
+            s.a.run("view.zoom_fit");
+            let beside = after(&mut s, &was).1;
+            was.window = vec![egui::ViewportCommand::Fullscreen(true)];
+            s.a.run("view.zoom_fit");
+            (beside, after(&mut s, &was).1)
+        });
+        assert_eq!(caught.join().unwrap(), (true, true), "{on:?}: an empty handler passes");
     }
 }
 

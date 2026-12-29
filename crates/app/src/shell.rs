@@ -1736,6 +1736,7 @@ impl EditorApp {
         crate::project_ui::frame(self, ctx);
         crate::save::frame(self, ctx);
         crate::file_pick::frame(self, ctx);
+        tasks_ui::esc_left(self, ctx);
 
         // the card of an empty model needs the height in a low plan: the popup may hide the scale
         let low = self.plan.welcome && area.height() < LOW_PLAN && self.update_popup_rect(ctx).is_some();
@@ -1807,6 +1808,11 @@ impl EditorApp {
         match clicked.as_deref() {
             Some(ddc_ui::notify::HISTORY_CMD) => status_bar::open_messages(ctx),
             Some(crate::ai::pin_toast::CMD) => crate::ai::pin_toast::fire(self),
+            Some(c) if c.starts_with(tasks_ui::STOP_CMD) => {
+                if let Ok(at) = c[tasks_ui::STOP_CMD.len()..].parse() {
+                    tasks_list::stop(self, at);
+                }
+            }
             Some(c) if c.starts_with(crate::update::CMD_PREFIX) => {
                 crate::update::fire(self, c);
             }

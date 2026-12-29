@@ -474,6 +474,7 @@ mod tests {
                         .open(&mut open)
                         .show(c, |ui| ui.label("x"));
                 }
+                tasks_ui::esc_left(a, c);
             });
             open
         };
@@ -485,8 +486,44 @@ mod tests {
         for _ in 0..3 {
             pass(&mut b, vec![]);
         }
+        assert!(b.a.sh.toasts.live.is_empty(), "the window took the key: no message");
         pass(&mut b, vec![esc()]);
         assert!(stopped(&b), "with the dialog gone Esc cancels the task");
+    }
+
+    /// Under a window without a close button Esc offers to cancel the running task, or says
+    /// that it runs and in which phase; the task itself goes on.
+    #[test]
+    fn esc_under_a_window_that_stays_names_the_task() {
+        for can_stop in [true, false] {
+            let mut b = Bar::new(Lang::En);
+            if !can_stop {
+                // asked to stop already: nothing is left to offer
+                b.a.import_job.as_ref().unwrap().cancel.store(true, Ordering::Relaxed);
+            }
+            for ev in [vec![], vec![], vec![esc()], vec![], vec![], vec![]] {
+                let a = &mut b.a;
+                pass_on(&b.ctx, &mut b.th, popup_id(), (1280.0, 800.0), ev, &mut |c| {
+                    crate::ui_kit::keys_frame_begin(c, false);
+                    tasks_ui::frame(a, c, false);
+                    crate::ui_kit::Dialog::new("t.stay", "T", crate::ui_kit::DialogSize::Form)
+                        .show(c, |ui| ui.label("x"));
+                    tasks_ui::esc_left(a, c);
+                });
+            }
+            let live = &b.a.sh.toasts.live;
+            assert_eq!(live.len(), 1, "{can_stop}: one message");
+            let stage = b.a.sh.cat.t("job.stage.bridge");
+            assert!(live[0].text.contains(&stage), "{:?}", live[0].text);
+            assert_eq!(live[0].command.is_some(), can_stop);
+            if can_stop {
+                let job = b.a.import_job.as_ref().unwrap();
+                assert!(!job.cancel.load(Ordering::Relaxed), "Esc alone stops nothing");
+                let at: usize = live[0].command.as_deref().unwrap()[tasks_ui::STOP_CMD.len()..].parse().unwrap();
+                stop(&mut b.a, at);
+                assert!(b.a.import_job.as_ref().unwrap().cancel.load(Ordering::Relaxed));
+            }
+        }
     }
 
     #[test]

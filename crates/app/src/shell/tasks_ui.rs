@@ -36,6 +36,8 @@ pub struct TasksUi {
     pub canvas: Option<egui::Rect>,
     since: Option<Instant>,
     pub calm: Calm,
+    /// Esc went to this window while a task ran, in this pass: see [`esc_left`].
+    esc_at: Option<(crate::ui_kit::KeyOwner, u64)>,
 }
 
 /// Keeps the pill steady: a late start, a minimum time on screen and a short hold of the last frame at the end.
@@ -294,9 +296,16 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
             ctx.request_repaint();
         }
     }
-    // an open dialog takes its own Esc: the work it started stops with it
-    let overlay = overlay || super::tasks_list::is_open(ctx) || !crate::ui_kit::canvas_owns_keys(ctx);
+    let overlay = overlay || super::tasks_list::is_open(ctx);
     if !running(app) || overlay || ctx.memory(|m| m.focused().is_some()) {
+        return false;
+    }
+    // an open dialog takes its own Esc: the work it started stops with it
+    let owner = crate::ui_kit::key_owner(ctx);
+    if owner != crate::ui_kit::KeyOwner::Canvas {
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            app.chrome.tasks.esc_at = Some((owner, ctx.cumulative_pass_nr()));
+        }
         return false;
     }
     let esc = ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
@@ -304,6 +313,45 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
         cancel(app);
     }
     esc
+}
+
+/// Command of the toast that offers to cancel the task of source `n`: `<this><n>`.
+pub(super) const STOP_CMD: &str = "job.stop.";
+
+/// After the windows: Esc that no window took, and whose window still stands, does not pass in
+/// silence. A message names the running task and offers to cancel it, or says why it cannot.
+pub(super) fn esc_left(app: &mut EditorApp, ctx: &egui::Context) {
+    let Some((owner, pass)) = app.chrome.tasks.esc_at else { return };
+    let now = ctx.cumulative_pass_nr();
+    let taken = now == pass && !ctx.input(|i| i.key_pressed(egui::Key::Escape));
+    // a window that closed itself by the key is gone from the stack two passes later
+    if !taken && now < pass + 2 {
+        ctx.request_repaint();
+        return;
+    }
+    app.chrome.tasks.esc_at = None;
+    if taken || crate::ui_kit::key_owner(ctx) != owner {
+        return;
+    }
+    let (Some(at), Some(v)) = (super::tasks_list::current_at(app), current(app)) else { return };
+    let text = running_text(&app.sh.cat, &v);
+    if v.cancellable && !v.cancelling {
+        let label = app.sh.cat.t("job.cancel");
+        app.sh.toasts.push_cmd(ddc_ui::notify::Level::Info, text, label, format!("{STOP_CMD}{at}"));
+    } else {
+        app.sh.toasts.push(ddc_ui::notify::Level::Info, text, None);
+    }
+}
+
+/// The task, its phase and how far it is; for one that cannot be stopped, that too.
+fn running_text(c: &Catalog, v: &JobView) -> String {
+    let mut text = format!("{}: {}", c.t(v.title), run_info(c, v));
+    if v.cancelling {
+        text = format!("{text}. {}", c.t("job.cancelling"));
+    } else if !v.cancellable {
+        text = format!("{text}. {}", c.t("job.no_cancel"));
+    }
+    text
 }
 
 pub(super) fn percent(v: &JobView) -> String {
