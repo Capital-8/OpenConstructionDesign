@@ -148,7 +148,7 @@ pub(crate) fn running(ui: &mut egui::Ui, a: &EditorApp, v: &crate::jobs::JobView
     let line = format!("{} · {}", crate::shell::tasks_ui::run_info(c, v), crate::jobs::clock(v.elapsed));
     ui.horizontal(|ui| {
         widgets::surface::spinner(ui, th);
-        ui.vertical(|ui| say(ui, th, Role::Body, &line, None));
+        ui_kit::column(ui, |ui| say(ui, th, Role::Body, &line, None));
     });
     crate::shell::tasks_ui::run_bar(ui, th, v);
     v.cancellable && !v.cancelling && ui_kit::secondary_button(ui, c.t("job.cancel")).clicked()
