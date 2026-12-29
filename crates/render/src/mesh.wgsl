@@ -629,21 +629,6 @@ fn line_depth(i: VOut, px: f32) -> f32 {
     let seen = textureLoad(id_tex, at, 0);
     let d = textureLoad(depth_tex, at, 0).x;
     let id = seen.x;
-    // An edge in the plane of the face seen here lies on that face: it shows, whosever the face
-    // is (two bodies flush with each other share the plane of their joint). The test is in world
-    // space, not depth: both sides are f32 world points and a plane from the same pixel, so the
-    // error is a few ulp of the coordinates (1 mm at 1 km), whatever the distance, slope or depth
-    // format. Anything under a face (a covered bar) is off its plane by its full cover.
-    let o = bitcast<vec2<f32>>(seen.yz);
-    let m = plane_normal(o);
-    let w = bitcast<f32>(seen.w);
-    let on_face = d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(dot(m, i.world) - w) <= tol;
-    if (on_face) {
-        // the whole edge lies in the face, not just the point: an end of a short edge buried under
-        // a face is extrapolated onto it by up to a pixel, while its first end stays under the cover
-        let tol0 = 1e-4 + 1e-6 * max(max(abs(i.start.x), abs(i.start.y)), abs(i.start.z));
-        if (abs(dot(m, i.start) - w) <= tol0) { return min(d * 1.00001, 1.0); }
-    }
     var lo = 2.0;
     var hi = 0.0;
     var under = false;
@@ -670,9 +655,23 @@ fn line_depth(i: VOut, px: f32) -> f32 {
         // an edge on the far side of its own body: its faces hide it
         if (id == i.elem) { return z; }
     }
-    // the point is on the face but the edge is not: an end extrapolated onto it from under the
-    // cover. Its depth equals the face's, so the plain depth return below would pass it
-    if (on_face && hi <= 0.0) { return 0.0; }
+    // An edge in the plane of the face seen here lies on that face: it shows. The test is in world
+    // space, not depth: both sides are f32 world points and a plane from the same pixel, so the
+    // error is a few ulp of the coordinates (1 mm at 1 km), whatever the distance, slope or depth
+    // format. Anything under a face (a covered bar) is off its plane by its full cover.
+    let o = bitcast<vec2<f32>>(seen.yz);
+    let m = plane_normal(o);
+    let off = dot(m, i.world) - bitcast<f32>(seen.w);
+    // the whole edge lies in the face, not just the point: an end of a short edge buried under a
+    // face is extrapolated onto it by up to a pixel, while its first end stays under the cover
+    let tol0 = 1e-4 + 1e-6 * max(max(abs(i.start.x), abs(i.start.y)), abs(i.start.z));
+    let off0 = dot(m, i.start) - bitcast<f32>(seen.w);
+    if (d > z && id != GROUND_ID && abs(o.x) <= 1.0 && abs(off) <= tol) {
+        if (abs(off0) <= tol0) { return min(d * 1.00001, 1.0); }
+        // the point is on the face but the edge is not: an end extrapolated onto it from under
+        // the cover. Its depth equals the face's, so the plain depth return below would pass it
+        if (hi <= 0.0) { return 0.0; }
+    }
     // the line is a pixel wide: one that ends under the outline of another element stays under it
     if (under && (hi <= 0.0 || id != GROUND_ID)) { return 0.0; }
     return min(z * 1.00001, 1.0);
