@@ -836,6 +836,15 @@ fn covered(b: &[[f64; 4]]) -> f64 {
     a
 }
 
+/// The right side of the notch runs out first; then the eaves of 10 and 50 degrees face the same way
+/// side by side and leave a step a few millimetres high. Only the visible part of it is a face.
+#[test]
+fn eaves_side_by_side_leave_a_step() {
+    let plan = [(0.0, 0.0), (9.8, 0.0), (9.8, 6.0), (6.0, 6.0), (6.0, 3.0), (3.0, 3.0), (3.0, 6.0), (0.0, 6.0)];
+    let slopes = [29.0, 21.0, 10.0, 16.0, 50.0, 10.0, 10.0, 10.0].map(Some);
+    roof(&plan, &slopes, 0, &[20]).unwrap();
+}
+
 /// Plans of a rectangle, an L, a T and a U, counter-clockwise.
 fn plan() -> impl Strategy<Value = Vec<P>> {
     (0u8..4, 30i32..80, 30i32..80, 30i32..80, 30i32..80, 30i32..60).prop_map(|(k, a, b, c, d, e)| {

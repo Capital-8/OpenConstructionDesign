@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Fasadpaneler utan plats",
+ "warn.panel_no_room": "Panelen i kolumn {col}, rad {row} har ingen plats bredvid kantposten och varken byggs eller räknas. Den finns kvar sparad; gör fältet bredare för att få tillbaka den."
+}

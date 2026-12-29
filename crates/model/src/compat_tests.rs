@@ -119,6 +119,94 @@ fn a_saved_and_reopened_file_keeps_every_row() {
     assert_eq!(missing_rows(&b, &a), Vec::<String>::new());
 }
 
+/// Written by 2.1.4: two curtain walls whose last field is 1 cm wide, one of them edited in the grid
+/// editor, and three beams at 60 degrees to their columns: level, sloping, set off to one side.
+#[test]
+fn a_2_1_4_project_keeps_what_was_set_in_a_field_without_room() {
+    use crate::{LineSections, PanelKind, PanelSpec, PanelWithoutRoom};
+    use ddc_geom::curtain::Section;
+    use ddc_geom::curtain_edit::PanelType;
+    let near = |what: &str, a: f64, b: f64| assert!((a - b).abs() < 1e-9, "{what}: {a}, by hand {b}");
+    let d = dir("edges214");
+    let old = golden(&d, "2.1.4_edges");
+    let before = d.join("before.ddc");
+    std::fs::copy(&old, &before).unwrap();
+    let hand = Section::Rect { w: 0.06, d: 0.2 };
+    let check = |m: &Model| -> Vec<f64> {
+        let walls = m.curtain_walls().unwrap();
+        let [typed, edited] = walls[..] else { panic!("{walls:?}") };
+        let l = m.curtain_layout(typed).unwrap();
+        assert_eq!(l.spec.lines, LineSections { u: vec![(4, None, hand)], v: vec![] });
+        let at = |i: usize, j: usize| {
+            let k = l.layout.cells.iter().position(|c| (c.i, c.j) == (i, j)).unwrap();
+            l.panels[k].clone()
+        };
+        let set = |kind: PanelKind, name: &str| PanelSpec { kind, name: name.into(), swing_side: true, swing_hinge: true };
+        assert_eq!(at(3, 0), set(PanelKind::Door, "Next to it"));
+        assert_eq!(at(4, 0), set(PanelKind::Door, "Last"));
+        assert_eq!(at(4, 1), set(PanelKind::Solid, "Plate"));
+        let e = m.curtain_edit(edited).unwrap().unwrap();
+        assert_eq!(e.section((true, 4, 0)), hand);
+        let doors = [((3, 0), PanelType::Door), ((4, 0), PanelType::Door)];
+        assert_eq!(e.panel.into_iter().collect::<Vec<_>>(), doors);
+        // the door without room is told, in both walls
+        let told: Vec<(i64, PanelWithoutRoom)> =
+            m.cut_warnings().unwrap().iter().filter_map(|w| Some((w.id, PanelWithoutRoom::parse(&w.message)?))).collect();
+        let lost = |row: usize| PanelWithoutRoom { column: 5, row };
+        assert_eq!(told, [(typed, lost(1)), (typed, lost(2)), (edited, lost(1))]);
+        // By hand: four fields 5.76 wide in all between mullions of 5 cm, three rows 2.8 high in all, five
+        // verticals of 3 m, four horizontals. In the edited wall the sill under the door (1.435) is gone.
+        // 2.1.4 had 15 panels, 16.156 and 16.237625 m2, 41.08 and 39.645 m: this release changes them.
+        for (id, sill) in [(typed, 0.0), (edited, 1.435)] {
+            let q = m.curtain_quantities(id).unwrap();
+            assert_eq!((q.doors, q.panels), (1, 12));
+            near("panel area", q.panel_area, 5.76 * 2.8 + sill * 0.05);
+            near("mullions", q.mullion_length, 5.0 * 3.0 + 4.0 * 5.76 - sill);
+        }
+        let mut st = m.db.prepare("SELECT id FROM beam ORDER BY id").unwrap();
+        let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().map(|r| r.unwrap()).collect();
+        assert_eq!(ids.len(), 3);
+        for id in &ids {
+            // nothing of a beam in its column of 40 cm, whose face lies at y = 0.2
+            let low = m.member_mesh("beam", *id).unwrap().positions.iter().map(|p| p.y).fold(f64::MAX, f64::min);
+            assert!((low - 0.2).abs() < 1e-6, "beam {id}: {low}");
+        }
+        ids.iter().map(|id| m.beam_quantities(*id).unwrap().volume).collect()
+    };
+    let m = Model::open(old.to_str().unwrap()).unwrap();
+    let first = check(&m);
+    // By hand: section times the length of its middle line from the face at y = 0.2. The middle line lies
+    // on the beam line; 15 cm under it, square to the slope of 1 in 4; 10 cm beside it. 2.1.4 had the same
+    // for the first and 0.2331035, 0.2261436 for the others: this release changes them.
+    let sin60 = 60f64.to_radians().sin();
+    let len = 17f64.sqrt();
+    let (up, along) = (1.0 / len, 4.0 / len);
+    near("level beam", first[0], 0.06 * (4.0 - 0.2 / sin60));
+    near("sloping beam", first[1], 0.06 * (len - (0.2 - 0.15 * up * sin60) / (along * sin60)));
+    near("beam set off", first[2], 0.06 * (4.0 - (0.2 - 0.1 * 0.5) / sin60));
+    let saved = d.join("saved.ddc");
+    m.snapshot_to(&saved).unwrap();
+    drop(m);
+    assert_eq!(missing_rows(&before, &saved), Vec::<String>::new());
+    let mut m = Model::open(saved.to_str().unwrap()).unwrap();
+    assert_eq!(check(&m), first);
+    // what the warning promises: a wider field brings all of it back
+    for (id, hand_segments) in [(m.curtain_walls().unwrap()[0], 3), (m.curtain_walls().unwrap()[1], 1)] {
+        let mut s = m.curtain_wall(id).unwrap();
+        s.b.0 = 6.5;
+        m.set_curtain_wall(id, &s).unwrap();
+        let q = m.curtain_quantities(id).unwrap();
+        assert_eq!((q.doors, q.panels), (2, 15));
+        let l = m.curtain_layout(id).unwrap();
+        let bars = l.layout.bars.iter().filter(|b| b.vertical && b.line == 4 && b.section == hand);
+        assert_eq!(bars.count(), hand_segments);
+        let plates = l.panels.iter().filter(|p| p.kind == PanelKind::Solid && p.name == "Plate").count();
+        assert_eq!(plates, usize::from(hand_segments == 3));
+    }
+    assert!(m.cut_warnings().unwrap().iter().all(|w| PanelWithoutRoom::parse(&w.message).is_none()));
+    m.assert_integrity();
+}
+
 #[test]
 fn release_names_pick_the_format_of_the_line() {
     assert_eq!(release("1.6").map(|r| r.schema), Some(57));

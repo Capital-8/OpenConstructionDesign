@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Fassadenfelder ohne Platz",
+ "warn.panel_no_room": "Die Füllung in Spalte {col}, Zeile {row} hat neben dem Randpfosten keinen Platz und wird weder gebaut noch gezählt. Sie bleibt gespeichert; das Feld verbreitern, um sie zurückzuholen."
+}
