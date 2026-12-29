@@ -12,6 +12,7 @@
 use super::*;
 use egui::accesskit::{Node, Role};
 use egui::{pos2, Event, Modifiers, PointerButton, Pos2, Rect};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -285,6 +286,27 @@ impl Rig {
         false
     }
 
+    /// Name and size of every open window.
+    fn sizes(&self) -> BTreeMap<String, egui::Vec2> {
+        let windows = self.nodes.iter().filter(|(_, n)| n.role() == Role::Window);
+        let size = |b: egui::accesskit::Rect| egui::vec2((b.x1 - b.x0) as f32, (b.y1 - b.y0) as f32);
+        windows.filter_map(|(_, n)| Some((n.label()?.to_string(), size(n.bounds()?)))).collect()
+    }
+
+    /// Windows whose size is another one after 60 frames with nobody at the program.
+    fn grown(&mut self) -> Vec<String> {
+        let was = self.sizes();
+        for _ in 0..60 {
+            self.frame(0.05, vec![]);
+        }
+        let now = self.sizes();
+        let other = |(n, a): (&String, &egui::Vec2)| {
+            let b = now.get(n).filter(|b| (**b - *a).abs().max_elem() > 0.5)?;
+            Some(format!("the window {n:?} goes from {a:?} to {b:?} by itself"))
+        };
+        was.iter().filter_map(other).collect()
+    }
+
     fn click(&mut self, pos: Pos2, button: PointerButton) {
         let ev = |pressed| Event::PointerButton { pos, button, pressed, modifiers: Modifiers::NONE };
         self.frame(0.05, vec![Event::PointerMoved(pos)]);
@@ -384,6 +406,9 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
         row.faults.push(format!("asks for the next frame in {:?} with nobody at it", r.next));
     }
     let now = r.look();
+    if !moves && now.windows.iter().any(|w| !was.windows.contains(w)) {
+        row.faults.extend(r.grown());
+    }
     let swapped = now.uid != was.uid;
     let changed = !swapped && now.content != was.content;
     let opened: Vec<String> = now.windows.difference(&was.windows).cloned().collect();

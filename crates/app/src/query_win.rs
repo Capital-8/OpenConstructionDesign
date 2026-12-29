@@ -161,7 +161,7 @@ fn body(
         ui.label(egui::RichText::new(c.t("view_cmds.query.saved_none")).color(s.text_secondary));
     } else {
         let row_h = ui.text_style_height(&egui::TextStyle::Body) + 2.0 * space::XS;
-        let height = (ui.available_height() - space::XXXL - space::LG).max(row_h * 2.0);
+        let height = (ui.available_height() - crate::ui_kit::footer_room(ui)).max(row_h * 2.0);
         egui::ScrollArea::vertical()
             .id_salt("view_cmds.query.saved")
             .auto_shrink([false, true])

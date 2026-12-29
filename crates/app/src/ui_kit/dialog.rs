@@ -1191,9 +1191,27 @@ pub fn dialog_footer_split<L, R>(
     (l, r_out)
 }
 
+/// Space over the rule of a footer, and what the rule itself takes.
+const RULE_GAP: f32 = 4.0;
+const RULE_H: f32 = 6.0;
+
 fn footer_rule(ui: &mut egui::Ui) {
-    ui.add_space(4.0);
-    ui.separator();
+    ui.add_space(RULE_GAP);
+    ui.add(egui::Separator::default().spacing(RULE_H));
+}
+
+/// Height `dialog_footer` takes under a list, gaps included: a list that leaves less makes the
+/// window grow with every frame.
+pub fn footer_room(ui: &egui::Ui) -> f32 {
+    let control = ddc_ui::theme::of(ui.ctx()).d().control.max(ui.spacing().interact_size.y);
+    2.0 * ui.spacing().item_spacing.y + RULE_GAP + RULE_H + control
+}
+
+/// Height a line of `text` takes between a list and the footer, its gap included.
+pub fn note_room(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let g = ui.painter().layout(text.to_owned(), font, egui::Color32::WHITE, ui.available_width());
+    g.size().y + ui.spacing().item_spacing.y
 }
 
 /// Body that scrolls above a footer row that never scrolls away. `add(ui, true)` draws the
