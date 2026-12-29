@@ -185,15 +185,18 @@ fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize)
     };
     ui_kit::warn_note(ui, crate::tr("dim_style.delete_ask", &[("name", &s.name), ("n", &users.0.to_string()), ("m", &users.1.to_string())]));
     let th = ddc_ui::theme::of(ui.ctx());
-    ui.horizontal_wrapped(|ui| {
+    let answers = ui.horizontal_wrapped(|ui| {
         let yes = ui_kit::confirm_danger_button(ui, t("dim_style.delete"), true).clicked();
         let no = ddc_ui::widgets::Button::quiet(&t("sheet_tools.keep")).show(ui, &th).clicked();
         if yes || no {
             ui_kit::asked::<i64>(ui.ctx(), key);
         }
         yes
-    })
-    .inner
+    });
+    if pressed {
+        answers.response.scroll_to_me(None);
+    }
+    answers.inner
 }
 
 fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
