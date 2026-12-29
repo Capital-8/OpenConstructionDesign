@@ -16,5 +16,7 @@
  "requant.newer": "Projekt on arvutatud uuema versiooniga. Kogused näidatakse sellisena, nagu need on.",
  "requant.continue": "Jätka",
  "requant.recalc": "Arvuta uuesti",
- "requant.moved": "Nihutatud elemendid: {n}"
+ "requant.moved": "Nihutatud elemendid: {n}",
+ "requant.old.curtain": "Klaasfassaadid näitavad juba uusi arve; „Arvuta uuesti“ näitab, mis muutus.",
+ "requant.totals": "Kogusummad enne ja pärast"
 }

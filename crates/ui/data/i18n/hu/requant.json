@@ -16,5 +16,7 @@
  "requant.newer": "A projektet újabb verzió számolta. A mennyiségek változatlanul jelennek meg.",
  "requant.continue": "Folytatás",
  "requant.recalc": "Újraszámítás",
- "requant.moved": "Elmozdított elemek: {n}"
+ "requant.moved": "Elmozdított elemek: {n}",
+ "requant.old.curtain": "A függönyfalak már az új értékeket mutatják; az „Újraszámítás” megmutatja, mi változott.",
+ "requant.totals": "Összesítés előtte és utána"
 }

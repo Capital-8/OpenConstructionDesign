@@ -277,13 +277,19 @@ pub struct CurtainLayout {
 
 impl CurtainLayout {
     pub fn quantities(&self) -> CurtainQty {
+        self.quantities_by(true)
+    }
+
+    /// `skip_flat`: a panel without width is not counted; before 2.1.5 only under a sloped top.
+    fn quantities_by(&self, skip_flat: bool) -> CurtainQty {
         let mut q = CurtainQty {
             cells: self.layout.cells.len(),
             ..Default::default()
         };
         for (c, p) in self.layout.cells.iter().zip(&self.panels) {
             q.gross_area += c.area;
-            if p.kind == PanelKind::Empty || c.net_area <= 1e-12 {
+            let skip_flat = skip_flat || !self.spec.top.is_empty();
+            if p.kind == PanelKind::Empty || (skip_flat && c.net_area <= 1e-12) {
                 continue;
             }
             q.panels += 1;
@@ -840,6 +846,12 @@ impl Model {
 
 /// Grid layout (without panels) and bottom elevation.
 fn build_layout(db: &Connection, spec: &CurtainSpec) -> Result<(Layout, f64), Error> {
+    build_layout_by(db, spec, curtain::layout_grid)
+}
+
+type Rule = fn(&Axis, f64, &[f64], &[f64], &curtain::Grid) -> Layout;
+
+fn build_layout_by(db: &Connection, spec: &CurtainSpec, rule: Rule) -> Result<(Layout, f64), Error> {
     let elev: f64 = db.query_row(
         "SELECT elevation FROM level WHERE id=?1",
         [spec.level],
@@ -850,7 +862,7 @@ fn build_layout(db: &Connection, spec: &CurtainSpec) -> Result<(Layout, f64), Er
     let v = spec.v.nodes(spec.height);
     let z0 = elev + spec.base_offset;
     Ok((
-        curtain::layout_grid(
+        rule(
             &ax,
             z0,
             &u,
@@ -879,6 +891,7 @@ fn edited_layout_db(
     db: &Connection,
     spec: CurtainSpec,
     e: &ddc_geom::curtain_edit::CurtainEdit,
+    rule: Rule,
 ) -> Result<CurtainLayout, Error> {
     use ddc_geom::curtain_edit::PanelType;
     let elev: f64 = db.query_row(
@@ -889,7 +902,7 @@ fn edited_layout_db(
     let ax = axis(&spec)?;
     let e = e.fit(ax.length(), spec.height);
     let z0 = elev + spec.base_offset;
-    let layout = e.layout(&ax, z0);
+    let layout = rule(&ax, z0, &e.u, &e.v, &e.grid());
     let kinds = e.cell_kinds();
     let nv = layout.v.len().saturating_sub(1);
     let mut panels = vec![PanelSpec::default(); layout.cells.len()];
@@ -971,11 +984,39 @@ pub(crate) fn warnings(db: &Connection) -> Result<Vec<crate::ElementWarning>, Er
 
 /// Layout with the panels of all cells (with grid edits, if any).
 pub(crate) fn layout_db(db: &Connection, id: i64) -> Result<CurtainLayout, Error> {
+    layout_db_by(db, id, curtain::layout_grid)
+}
+
+/// One curtain wall whose figures 2.1.5 computes differently: area of the panels, length of the
+/// mullions, panels, doors.
+pub(crate) struct Recounted {
+    pub id: i64,
+    pub old: [f64; 4],
+    pub new: [f64; 4],
+}
+
+/// Every curtain wall by the rule before 2.1.5 and by the present one. Their figures are not stored,
+/// so the old ones can only be computed again.
+pub(crate) fn recounted(db: &Connection) -> Result<Vec<Recounted>, Error> {
+    let mut st = db.prepare("SELECT id FROM curtain_wall ORDER BY id")?;
+    let ids: Vec<i64> = st.query_map([], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    let of = |q: CurtainQty| [q.panel_area, q.mullion_length, q.panels as f64, q.doors as f64];
+    let mut out = vec![];
+    for id in ids {
+        // a wall that cannot be laid out has no figures to compare
+        let Ok(new) = layout_db(db, id) else { continue };
+        let old = layout_db_by(db, id, curtain::layout_grid_before)?;
+        out.push(Recounted { id, old: of(old.quantities_by(false)), new: of(new.quantities()) });
+    }
+    Ok(out)
+}
+
+fn layout_db_by(db: &Connection, id: i64, rule: Rule) -> Result<CurtainLayout, Error> {
     let spec = read(db, id)?;
     if let Some(e) = crate::wall_edit::curtain_edit_db(db, id)? {
-        return edited_layout_db(db, spec, &e);
+        return edited_layout_db(db, spec, &e, rule);
     }
-    let (layout, z0) = build_layout(db, &spec)?;
+    let (layout, z0) = build_layout_by(db, &spec, rule)?;
     let v = &layout.v;
     let mut st =
         db.prepare("SELECT i,j,kind,name,swing_side,swing_hinge FROM curtain_panel WHERE cw=?1")?;
