@@ -511,7 +511,8 @@ impl<'a> TextField<'a> {
         let show_clear = self.search.is_some()
             && !self.buf.is_empty()
             && enabled
-            && (hover_in || ui.memory(|m| m.has_focus(id)));
+            // it stays while it holds the keyboard: gone, it would drop the way of Tab
+            && (hover_in || ui.memory(|m| m.has_focus(id) || m.has_focus(id.with("clear"))));
         let clear_side = d.control_sm;
         let clear_rect = Rect::from_center_size(
             egui::pos2(rect.right() - space::XS - clear_side / 2.0, rect.center().y),
@@ -1607,6 +1608,23 @@ mod dropdown_tests {
         });
         let r = sel(&ctx).expect("a cursor");
         assert_eq!((r.primary.index, r.secondary.index), (5, 5), "caret kept");
+    }
+
+    /// Tab leaves a filled search field for its clear button, which stays while it is focused.
+    #[test]
+    fn tab_goes_from_a_filled_search_field_to_its_clear_button() {
+        let th = Theme::new(Mode::Light, Density::Compact);
+        let ctx = egui::Context::default();
+        let mut buf = String::from("wall");
+        ctx.memory_mut(|m| m.request_focus(Id::new("f")));
+        let _ = run_field(&th, &ctx, Default::default(), true, &mut buf);
+        let key = egui::Event::Key { key: Key::Tab, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+        let tab = egui::RawInput { events: vec![key], ..Default::default() };
+        let _ = run_field(&th, &ctx, tab, true, &mut buf);
+        for _ in 0..3 {
+            let _ = run_field(&th, &ctx, Default::default(), true, &mut buf);
+            assert_eq!(ctx.memory(|m| m.focused()), Some(Id::new("f").with("clear")));
+        }
     }
 
     /// Fields sit on the 4 grid and keep their size when focused.
