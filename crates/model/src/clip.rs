@@ -3452,6 +3452,11 @@ fn paste_in(
     p.run(snaps)?;
     p.lift_terrains()?;
     p.paste_mesh_materials()?;
+    let mut rooms: Vec<i64> = p.new_pairs().iter().filter(|x| x.0 == "room").map(|x| x.2).collect();
+    rooms.sort_unstable();
+    for id in rooms {
+        crate::rooms::renumber_if_taken(db, id)?;
+    }
     let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
     crate::groups::paste_instances(db, snaps, clip, &p, o)?;
     crate::gap_rule::pasted(db, snaps, &clip.gaps, &p.new_pairs())?;
