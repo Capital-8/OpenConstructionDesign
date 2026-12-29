@@ -173,6 +173,9 @@ fn total_text(c: &Catalog, q: &QtyTotal) -> String {
     format!("{}, {}", kind_name(c, &q.kind), change_text(c, q.measure, q.old, q.new))
 }
 
+/// Sums the window shows before the list is opened.
+const SUMS: usize = 6;
+
 fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Said) {
     let c = &a.sh.cat;
     let th = &a.sh.theme;
@@ -188,13 +191,25 @@ fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Said) {
         message(ui, th, &c.t("requant.title"), line.trim());
         if !r.done.totals.is_empty() {
             ui.label(c.t("requant.totals"));
-            let h = ui.spacing().interact_size.y;
-            let rows = egui::ScrollArea::vertical().id_salt("totals").max_height(140.0);
-            rows.show_rows(ui, h, r.done.totals.len(), |ui, rows| {
-                for q in &r.done.totals[rows] {
-                    ui.add(egui::Label::new(total_text(c, q)).truncate());
+            let row = |ui: &mut egui::Ui, q: &QtyTotal| ui.add(egui::Label::new(total_text(c, q)).truncate());
+            if r.listed {
+                let h = ui.spacing().interact_size.y;
+                let rows = egui::ScrollArea::vertical().id_salt("totals").max_height(140.0);
+                rows.show_rows(ui, h, r.done.totals.len(), |ui, rows| {
+                    for q in &r.done.totals[rows] {
+                        row(ui, q);
+                    }
+                });
+            } else {
+                // no scrolling here: a scroll bar takes the Tab key before the buttons
+                let some = if r.done.totals.len() > SUMS { SUMS - 1 } else { SUMS };
+                for q in r.done.totals.iter().take(some) {
+                    row(ui, q);
                 }
-            });
+                if some < r.done.totals.len() {
+                    ui.label("…");
+                }
+            }
         }
         if r.listed {
             let h = ui.spacing().interact_size.y;
