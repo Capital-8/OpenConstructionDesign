@@ -12,6 +12,8 @@ use crate::wall_tool::Mode;
 use ddc_geom::{v2, V2};
 use egui::{Event, Key, Modifiers, PointerButton, Pos2};
 
+mod house;
+
 type Snap = Vec<(i64, V2, V2)>;
 
 /// The mouse scheme is process-wide: one session at a time, and the scheme goes back to the default.
