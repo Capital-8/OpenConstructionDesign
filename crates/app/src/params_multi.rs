@@ -248,7 +248,7 @@ mod tests {
         ed.model.save_param(None, &spec("Base", ParamType::Number), &base).unwrap();
         let pid = ed.model.save_param(None, &spec("Twice", ParamType::Number), &twice).unwrap();
         ed.reload().unwrap();
-        let sels: Vec<Sel> = ed.scene().walls.iter().map(|w| Sel::Wall(w.id)).collect();
+        let sels: Vec<Sel> = ed.walls.iter().map(|w| Sel::Wall(w.id)).collect();
         let (cat, tg) = targets(&ed, &sels);
         let rows = rows(&ed, &cat, &tg);
         assert_eq!(rows[0].common, Some(Some(PVal::Num(2.0))));
