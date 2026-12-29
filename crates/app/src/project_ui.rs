@@ -1026,7 +1026,7 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
     if shared::asks(a, &target) {
         return false;
     }
-    let outside = Outside::watch(&target);
+    let outside = Outside::watch(&target).holding(a.ed.merge_held(&target));
     match a.ed.keep_outside_version(&target) {
         Ok(Some(k)) => kept::tell(a, &target, vec![k]),
         Ok(None) => {}
@@ -1279,6 +1279,13 @@ fn poll_job(a: &mut EditorApp) {
                     }
                     forget_pending(a);
                     status(a, "job.cancelled");
+                }
+                // the merge was undone while the save began: the question comes now
+                Poll::Failed(_) if s.outside.undone() => {
+                    if !start_save(a, Some(s.target)) {
+                        a.project_ui.after_save = None;
+                        a.project_ui.sketches_after_save = false;
+                    }
                 }
                 Poll::Failed(e) => match s.outside.take_refused() {
                     Some(e) => save_fail::report_foreign(a, &e, s.target),

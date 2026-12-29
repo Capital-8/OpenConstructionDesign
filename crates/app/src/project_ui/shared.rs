@@ -475,6 +475,17 @@ mod tests {
             assert_eq!(std::fs::read(&p).unwrap(), before);
 
             a.ed.redo();
+            // undone between the start of a save and its copy
+            let go = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+            crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+            assert!(start_save(&mut a, None));
+            a.ed.undo();
+            go.store(true, std::sync::atomic::Ordering::Relaxed);
+            wait_for_job(&mut a);
+            assert!(matches!(a.project_ui.notice.take(), Some(Notice::Changed(_))), "asked, not written");
+            assert_eq!(std::fs::read(&p).unwrap(), before);
+
+            a.ed.redo();
             a.ed.follow_merge();
             assert!(!crate::project::written_since_note(&work, &p));
             assert!(a.flush_autosave().is_some());

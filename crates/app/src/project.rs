@@ -796,7 +796,6 @@ pub(crate) struct SaveMark {
     pub(crate) side: u64,
 }
 
-/// Which file the editor is on. Default: an untitled project with no working file (in memory).
 /// The undo step a merge is; the merge writes it again when it is redone. `None`: no step at all.
 pub(crate) type MergeStep = std::sync::Arc<std::sync::Mutex<Option<ddc_model::OpMark>>>;
 
@@ -814,13 +813,11 @@ impl Contained {
         let Ok(step) = self.step.lock().map(|s| *s) else {
             return false;
         };
-        step.is_none_or(|s| {
-            let now = m.op_mark(s.seq).ok().flatten();
-            now.is_some_and(|n| n.stamp == s.stamp && (n.len > 2 || s.len <= 2))
-        })
+        step.is_none_or(|s| s.stands(m.op_mark(s.seq).ok().flatten()))
     }
 }
 
+/// Which file the editor is on. Default: an untitled project with no working file (in memory).
 #[derive(Default)]
 pub struct ProjectState {
     model: u64,
@@ -1367,6 +1364,13 @@ impl Editor {
                 && self.is_own_file(target)
                 && !merged.is_some_and(|c| c.holds(&self.model))
         })
+    }
+
+    /// The merge the version now at `target` came in with: a save over it must hold it.
+    pub(crate) fn merge_held(&self, target: &Path) -> Option<ddc_model::OpMark> {
+        let c = self.project.contained.as_ref()?;
+        let same = self.is_own_file(target) && file_stamp(target).as_ref() == Some(&c.stamp);
+        same.then(|| c.step.lock().ok().and_then(|s| *s)).flatten()
     }
 
     /// The version `stamp` of the project's file came in with the merge `step`.
