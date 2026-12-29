@@ -4677,5 +4677,8 @@
 "library_ai.like": "17382576",
 "library_ai.plan": "813b65de",
 "library_ai.ex.any2": "eccb500a",
-"library_ai.job": "10e54755"
+"library_ai.job": "10e54755",
+"warn.kind.stringer": "10a95dc8",
+"warn.stringer_narrow": "a7e48536",
+"warn.stringer_out": "f57b1d24"
 }

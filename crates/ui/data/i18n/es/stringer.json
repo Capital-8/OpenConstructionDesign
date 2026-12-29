@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Zancas sin espacio",
+ "warn.stringer_narrow": "La separación entre los tramos es de {gap}, por eso las zancas interiores miden {got} de ancho en lugar de {set}. Para el ancho completo, la separación debe ser de al menos {need}.",
+ "warn.stringer_out": "La separación entre los tramos es de {gap}: no hay espacio para las zancas interiores y se omiten. La separación debe ser de al menos {need}."
+}

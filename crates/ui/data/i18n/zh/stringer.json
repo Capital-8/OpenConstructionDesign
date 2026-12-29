@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "楼梯梯梁空间不足",
+ "warn.stringer_narrow": "两梯段之间的间隙为 {gap}，因此内侧梯梁宽 {got}，而不是 {set}。要达到完整宽度，间隙至少应为 {need}。",
+ "warn.stringer_out": "两梯段之间的间隙为 {gap}：内侧梯梁没有空间，已省略。间隙至少应为 {need}。"
+}

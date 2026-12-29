@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Belki policzkowe bez miejsca",
+ "warn.stringer_narrow": "Odstęp między biegami wynosi {gap}, dlatego wewnętrzne belki policzkowe mają szerokość {got} zamiast {set}. Dla pełnej szerokości odstęp musi wynosić co najmniej {need}.",
+ "warn.stringer_out": "Odstęp między biegami wynosi {gap}: nie ma miejsca na wewnętrzne belki policzkowe i są one pominięte. Odstęp musi wynosić co najmniej {need}."
+}

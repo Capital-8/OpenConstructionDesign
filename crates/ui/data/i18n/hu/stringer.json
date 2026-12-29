@@ -1,0 +1,5 @@
+{
+ "warn.kind.stringer": "Lépcsőpofák hely nélkül",
+ "warn.stringer_narrow": "A karok közötti köz {gap}, ezért a belső pofák szélessége {got} a megadott {set} helyett. A teljes szélességhez a köz legalább {need} legyen.",
+ "warn.stringer_out": "A karok közötti köz {gap}: a belső pofáknak nincs hely, ezért kimaradnak. A köz legalább {need} legyen."
+}

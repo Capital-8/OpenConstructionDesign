@@ -185,6 +185,42 @@ pub(crate) fn overlap(host: &[Vec<V2>], ring: &[V2]) -> f64 {
         .sum()
 }
 
+/// `rings` with a corner taken back by a hair where it only touches the edge of another opening or
+/// of the host: a floor hanging together in one point is no body.
+fn part_corners(rings: &[Vec<V2>], host: &[Vec<V2>]) -> Vec<Vec<V2>> {
+    const HAIR: f64 = 1e-4;
+    let apart = |p: V2, r: &[V2]| {
+        (0..r.len())
+            .map(|i| {
+                let (a, d) = (r[i], r[(i + 1) % r.len()] - r[i]);
+                let s = ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0);
+                (p - a - d * s).len()
+            })
+            .fold(f64::MAX, f64::min)
+    };
+    let part = |(k, r): (usize, &Vec<V2>)| -> Vec<V2> {
+        let others: Vec<&Vec<V2>> =
+            rings.iter().enumerate().filter(|o| o.0 != k).map(|o| o.1).chain(host).collect();
+        let n = r.len();
+        let corner = |i: usize| {
+            let (p, v, q) = (r[(i + n - 1) % n], r[i], r[(i + 1) % n]);
+            let (lp, lq) = ((p - v).len(), (q - v).len());
+            if lp.min(lq) <= 3.0 * HAIR {
+                return vec![v];
+            }
+            let (a, b) = (v + (p - v) * (HAIR / lp), v + (q - v) * (HAIR / lq));
+            let touches = |o: &&Vec<V2>| apart(v, o) <= 1e-7 && apart(a, o) > 1e-6 && apart(b, o) > 1e-6;
+            if others.iter().any(touches) {
+                vec![a, b]
+            } else {
+                vec![v]
+            }
+        };
+        (0..n).flat_map(corner).collect()
+    };
+    rings.iter().enumerate().map(part).collect()
+}
+
 /// Plan of host `kind id` (`host` is [outer, holes…]) minus shafts cutting it
 /// over (z0, z1) and sketch-based openings. A cut that breaks the result is skipped with a warning.
 pub(crate) fn cut_region(
@@ -245,23 +281,26 @@ pub(crate) fn cut_region_but(
         return Ok(out);
     }
     let all: Vec<Vec<V2>> = live.iter().map(|c| c.2.clone()).collect();
-    match poly::subtract(host, &all) {
-        Some(p) if valid_pieces(&p) => {
+    let cut = |rings: &[Vec<V2>]| poly::subtract(host, rings).filter(|p| valid_pieces(p));
+    let parted = part_corners(&all, host);
+    match cut(&all).or_else(|| cut(&parted)) {
+        Some(p) => {
             out.pieces = p;
             out.applied = all;
         }
-        _ => {
+        None => {
             // one at a time: a cut after which the plan cannot be built is skipped
             out.pieces = base;
-            for (t, cid, ring) in live {
-                let mut cur = out.applied.clone();
-                cur.push(ring.clone());
-                match poly::subtract(host, &cur).filter(|p| valid_pieces(p)) {
+            let mut taken: Vec<Vec<V2>> = vec![];
+            for ((t, cid, ring), ready) in live.into_iter().zip(parted) {
+                taken.push(ready);
+                match cut(&taken) {
                     Some(p) => {
                         out.pieces = p;
-                        out.applied = cur;
+                        out.applied.push(ring);
                     }
                     None => {
+                        taken.pop();
                         out.skipped
                             .push((t, cid, format!("cut of {kind} {id} not built, skipped")))
                     }
@@ -1047,6 +1086,7 @@ impl Model {
         out.extend(through);
         out.extend(crate::components::warnings(db)?);
         out.extend(crate::roof_host::warnings(db)?);
+        out.extend(crate::stairs::warnings(db)?);
         out.sort_by_key(|w| (w.table, w.id));
         out.dedup();
         Ok(out)
@@ -1225,6 +1265,29 @@ mod tests {
             assert!((v - 23.0 * 0.2).abs() < 1e-9, "slab {s}: {v}");
             assert_eq!(m.slab_view_rings(s).unwrap().len(), 2);
         }
+    }
+
+    /// Two openings that share one corner, and one with a corner on the edge of the floor: all are cut.
+    #[test]
+    fn openings_that_touch_in_a_corner_are_all_cut() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l = m.add_level("L0", 0.0).unwrap();
+        let ty = m.add_slab_type("S", &[LayerSpec { material: "c".into(), thickness: 0.2 }]).unwrap();
+        let s = m
+            .add_slab(&SlabSpec { level: l, slab_type: ty, offset: 0.0, outer: rect(0., 0., 6., 4.), holes: vec![] })
+            .unwrap();
+        m.add_host_opening(OpeningHost::Slab(s), &square_sketch(1.0, 1.0, 1.0), false).unwrap();
+        m.add_host_opening(OpeningHost::Slab(s), &square_sketch(2.0, 2.0, 0.5), false).unwrap();
+        let p = [v2(5.0, 1.0), v2(6.0, 2.0), v2(5.0, 3.0)];
+        let tip = Sketch { curves: (0..3).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 3] }).collect() };
+        m.add_host_opening(OpeningHost::Slab(s), &tip, false).unwrap();
+        assert_eq!(m.cut_warnings().unwrap(), vec![]);
+        assert_eq!(m.slab_cut_rings(s).unwrap().len(), 3);
+        let hand = (24.0 - 1.0 - 0.25 - 1.0) * 0.2;
+        assert!((m.slab_quantities(s).unwrap()[0].volume - hand).abs() < 1e-6);
+        let b = m.joined_parts("slab", s).unwrap();
+        assert!((b.iter().map(|p| p.1.volume()).sum::<f64>() - hand).abs() < 1e-6);
+        b[0].1.check_closed(ddc_geom::Tol::default()).unwrap();
     }
 
     #[test]
