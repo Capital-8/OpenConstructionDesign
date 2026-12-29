@@ -33,7 +33,7 @@ pub fn chooser(ui: &mut egui::Ui, ed: &Editor) -> Option<Choice> {
     items.extend([din.as_str(), floor.as_str()]);
     let was = now.unwrap_or(schemes.len());
     let mut sel = was;
-    ddc_ui::widgets::field::dropdown(ui, &th, "area_scheme.choose", &mut sel, &items, Some(CARD_W - 2.0 * EDGE));
+    ddc_ui::widgets::field::in_row_named(&tr("area_scheme.title", &[]), || ddc_ui::widgets::field::dropdown(ui, &th, "area_scheme.choose", &mut sel, &items, Some(CARD_W - 2.0 * EDGE)));
     if Button::quiet(&tr("area_scheme.new", &[])).small().show(ui, &th).clicked() {
         return Some(Choice::New);
     }

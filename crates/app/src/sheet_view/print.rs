@@ -311,7 +311,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
             ui.add_space(space::SM);
             let names: Vec<&str> = sets.iter().map(|s| s.1.as_str()).collect();
             let mut at = sets.iter().position(|s| Some(s.0) == p.set).unwrap_or(0);
-            if widgets::dropdown(ui, &th, "sheet.print.set", &mut at, &names, Some(OPTIONS_W))
+            if ddc_ui::widgets::field::in_row_named(tr(ru, "shv.sheet_set"), || widgets::dropdown(ui, &th, "sheet.print.set", &mut at, &names, Some(OPTIONS_W)))
                 .changed()
             {
                 p.set = sets.get(at).map(|s| s.0);
@@ -326,7 +326,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     papers.extend(PAPERS.iter().copied());
     let mut at = paper_index(&p.paper);
     ui.horizontal(|ui| {
-        if widgets::dropdown(ui, &th, "sheet.print.paper", &mut at, &papers, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(tr(ru, "shv.paper_2"), || widgets::dropdown(ui, &th, "sheet.print.paper", &mut at, &papers, None)).changed() {
             p.paper = paper_at(at);
         }
         if p.paper.is_some() {
@@ -348,7 +348,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     ];
     let mut mode = usize::from(p.separate);
     crate::off_why::gate(ui, p.pdf, "option", |ui| {
-        if widgets::dropdown(ui, &th, "sheet.print.mode", &mut mode, &modes, Some(OPTIONS_W))
+        if ddc_ui::widgets::field::in_row_named(tr(ru, "shv.output"), || widgets::dropdown(ui, &th, "sheet.print.mode", &mut mode, &modes, Some(OPTIONS_W)))
             .changed()
         {
             p.separate = mode == 1;

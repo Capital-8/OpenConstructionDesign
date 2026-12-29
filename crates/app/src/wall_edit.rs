@@ -502,7 +502,7 @@ impl WallEdit {
                 .stack_id
                 .and_then(|i| self.stack_types.iter().position(|s| s.0 == i))
                 .map_or(0, |p| p + 1);
-            if widgets::field::dropdown(ui, th, "wall_stack", &mut sel, &names, None).changed() {
+            if ddc_ui::widgets::field::in_row_named(&cap, || widgets::field::dropdown(ui, th, "wall_stack", &mut sel, &names, None)).changed() {
                 self.stack_id = sel.checked_sub(1).map(|p| self.stack_types[p].0);
             }
         });

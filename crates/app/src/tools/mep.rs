@@ -563,7 +563,7 @@ pub fn options(
     let rows = system_items(&systems, &cat.t("mep_units.system.none"), Mark::Dash);
     system_label(ui, cat.t("mep.system"));
     let th = active_theme(ui);
-    system_dropdown(ui, &th, "tool_mep_system", &mut t.system, &rows, paper);
+    ddc_ui::widgets::field::in_row_named(&cat.t("mep.system"), || system_dropdown(ui, &th, "tool_mep_system", &mut t.system, &rows, paper));
 }
 
 /// System picker of the duct, pipe and tray tools: the model's own systems of the right kind;
@@ -583,7 +583,7 @@ pub fn run_system(
     let rows = system_items(&systems, &cat.t("mep_units.system.new"), Mark::Plus);
     system_label(ui, cat.t("mep.system"));
     let th = active_theme(ui);
-    system_dropdown(ui, &th, "tool_run_system", &mut t.system, &rows, paper);
+    ddc_ui::widgets::field::in_row_named(&cat.t("mep.system"), || system_dropdown(ui, &th, "tool_run_system", &mut t.system, &rows, paper));
 }
 
 /// The system label; in a wrapping row it starts a new line together with its fixed-width
@@ -652,7 +652,7 @@ fn size_dropdown(
     let items = size_items(&list, units, cat);
     let refs: Vec<&str> = items.iter().map(String::as_str).collect();
     let mut sel = list.iter().position(|d| d == dn).unwrap_or(0);
-    let changed = bar_dropdown(ui, id, &mut sel, &refs, Some(control::DROPDOWN_W * 0.6));
+    let changed = ddc_ui::widgets::field::in_row_named(&cat.t("mep_units.dn"), || bar_dropdown(ui, id, &mut sel, &refs, Some(control::DROPDOWN_W * 0.6)));
     if changed {
         *dn = list[sel];
     }
@@ -669,7 +669,7 @@ pub fn pipe_options(ui: &mut egui::Ui, cat: &Catalog, o: &mut Opts, units: Units
         .collect();
     let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
     let mut sel = PipeMaterial::ALL.iter().position(|m| *m == cur).unwrap_or(0);
-    let changed = bar_dropdown(ui, "tool_pipe_mat", &mut sel, &refs, None);
+    let changed = ddc_ui::widgets::field::in_row_named(&cat.t("mep.material"), || bar_dropdown(ui, "tool_pipe_mat", &mut sel, &refs, None));
     if changed {
         o.pipe_mat = sel as u8;
         o.dn = ddc_model::nearest_dn(PipeMaterial::ALL[sel], o.dn).unwrap_or(o.dn);

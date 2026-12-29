@@ -271,7 +271,7 @@ fn row(
         );
         side.set_min_height(line);
         side.spacing_mut().interact_size.y = line;
-        add(&mut side);
+        widgets::field::in_row_named(label, || add(&mut side));
         ui.allocate_rect(side.min_rect(), Sense::hover());
     });
     ui.add_space(space::MD);
@@ -422,7 +422,7 @@ fn drop_down(
     items: &[String],
 ) -> bool {
     let v: Vec<&str> = items.iter().map(String::as_str).collect();
-    let r = widgets::dropdown(ui, th, id, sel, &v, None);
+    let r = ddc_ui::widgets::field::in_row_named(name, || widgets::dropdown(ui, th, id, sel, &v, None));
     // the list is named by its row, so a screen reader says what it picks
     ui.ctx().accesskit_node_builder(r.id, |n| n.set_label(name));
     r.changed()

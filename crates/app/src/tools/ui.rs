@@ -799,7 +799,7 @@ fn shape_options(ui: &mut egui::Ui, a: &mut Active) {
     let cur = a.opts.shape;
     let items: Vec<String> = SketchShape::ALL.iter().map(|s| a.cat.t(s.key())).collect();
     let mut sel = SketchShape::ALL.iter().position(|s| *s == cur).unwrap_or(0);
-    let r = opt_field::pick(ui, "sketch_shape", &mut sel, &items, true)
+    let r = ddc_ui::widgets::field::in_row_named(&a.cat.t("geom.stair_shape"), || opt_field::pick(ui, "sketch_shape", &mut sel, &items, true))
         .on_hover_text(a.cat.t("sketch.shape.tip"));
     if r.changed() {
         super::loop_shapes::set_shape(a, SketchShape::ALL[sel]);
@@ -874,7 +874,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
         // built-in «Family : Type» names read in the interface language; the ids stay English
         let lang = a.cat.lang;
         let names: Vec<String> = a.types.iter().map(|n| crate::fam_label::label(lang, n)).collect();
-        opt_field::pick_type(ui, "tool_type", &mut a.opts.ty, &names);
+        ddc_ui::widgets::field::in_row_named(&a.cat.t("opt.type"), || opt_field::pick_type(ui, "tool_type", &mut a.opts.ty, &names));
     }
     let mut grids = false;
     let mut sketch = false;
@@ -939,7 +939,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 opt_field::len(ui, &a.cat.t("props.length"), &mut o.module.0, side, u);
                 opt_field::len(ui, &a.cat.t("props.width"), &mut o.module.1, side, u);
                 let starts: Vec<String> = super::ceiling::STARTS.iter().map(|k| a.cat.t(k)).collect();
-                opt_field::pick(ui, "ceiling_grid_start", &mut o.grid_start, &starts, false);
+                ddc_ui::widgets::field::in_row_named(&a.cat.t("ceiling_grid.title"), || opt_field::pick(ui, "ceiling_grid_start", &mut o.grid_start, &starts, false));
                 opt_field::angle(ui, &a.cat.t("opt.rotation"), &mut o.rot_deg, opt_field::FULL_TURN);
             }
         }
@@ -962,7 +962,7 @@ fn options_row(ui: &mut egui::Ui, ed: &mut Editor, a: &mut Active, paper: egui::
                 .iter()
                 .map(|k| a.cat.t(k))
                 .collect();
-            opt_field::pick_u8(ui, "tool_just", &mut o.just, &js, true);
+            ddc_ui::widgets::field::in_row_named(&a.cat.t("opt.wall_line"), || opt_field::pick_u8(ui, "tool_just", &mut o.just, &js, true));
             opt_field::toggle(ui, &a.cat.t("opt.auto_rail"), &mut o.auto_rail);
         }
         Kind::Railing => {

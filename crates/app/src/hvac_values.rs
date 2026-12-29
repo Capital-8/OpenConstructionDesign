@@ -242,7 +242,7 @@ fn country_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
     let mut sel = ids.iter().position(|(_, id)| *id == d.choice).map_or(0, |k| k + 1);
     cx.text(ui, &cat.t("hvac_values.country_label"), cx.th.sem().text_secondary);
     let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
-    let r = widgets::dropdown(ui, cx.th, "hvac_country", &mut sel, &refs, Some(w));
+    let r = ddc_ui::widgets::field::in_row_named(&cat.t("hvac_values.country_label"), || widgets::dropdown(ui, cx.th, "hvac_country", &mut sel, &refs, Some(w)));
     if r.changed() {
         let id = if sel == 0 { String::new() } else { ids[sel - 1].1.to_string() };
         acts.push(op(move |m| m.set_hvac_country(&id).map(|_| ())));
@@ -262,7 +262,7 @@ fn station_pick(ui: &mut egui::Ui, cx: &Cx, d: &Data, acts: &mut Vec<Act>) {
     let mut sel = list.iter().position(|s| s.name == now).map_or(0, |k| k + 1);
     cx.text(ui, &cx.cat.t("hvac_values.station"), cx.th.sem().text_secondary);
     let w = field::dropdown_want(ui, cx.th, &refs, cx.th.d().row * PICK_W);
-    let r = widgets::dropdown(ui, cx.th, "hvac_station", &mut sel, &refs, Some(w))
+    let r = ddc_ui::widgets::field::in_row_named(&cx.cat.t("hvac_values.station"), || widgets::dropdown(ui, cx.th, "hvac_station", &mut sel, &refs, Some(w)))
         .on_hover_text(cx.cat.t("hvac_values.station_tip"));
     if r.changed() {
         let id = if sel == 0 { String::new() } else { list[sel - 1].id.clone() };

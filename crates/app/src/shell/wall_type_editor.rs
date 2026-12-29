@@ -640,7 +640,7 @@ fn row_ui(
     });
     cell(ui, w[2], |ui| {
         let mut sel = LayerFn::ALL.iter().position(|f| *f == r.function).unwrap_or(0);
-        if widgets::dropdown(ui, th, ("ag3.wt.fn", i), &mut sel, ls.fns, Some(w[2])).changed() {
+        if ddc_ui::widgets::field::in_row_named(crate::tr_str(ru, "wall_type.wt.h_function"), || widgets::dropdown(ui, th, ("ag3.wt.fn", i), &mut sel, ls.fns, Some(w[2]))).changed() {
             let f = LayerFn::ALL[sel];
             // the priority follows the function until it is set by hand
             if r.priority == r.function.priority() {
@@ -668,7 +668,7 @@ fn row_ui(
                 .width(mw)
                 .labelled_by(lbl, crate::tr_str(ru, "wall_type.wt.h_material"))
                 .show(ui, th);
-        } else if widgets::dropdown(ui, th, salt, &mut sel, ls.mats, Some(mw)).changed() {
+        } else if ddc_ui::widgets::field::in_row_named(crate::tr_str(ru, "wall_type.wt.h_material"), || widgets::dropdown(ui, th, salt, &mut sel, ls.mats, Some(mw))).changed() {
             ui.data_mut(|m| m.insert_temp(flag, sel == other_ix));
             if let Some(id) = ids.get(sel) {
                 r.material = id.clone();
@@ -692,7 +692,7 @@ fn row_ui(
         cell(ui, w[5], |ui| {
             let mut sel = usize::from(r.priority.clamp(1, 9) - 1);
             let salt = ("ag3.wt.pr", i);
-            if widgets::dropdown(ui, th, salt, &mut sel, &PRIORITIES, Some(w[5])).changed() {
+            if ddc_ui::widgets::field::in_row_named(crate::tr_str(ru, "wall_type.wt.h_priority"), || widgets::dropdown(ui, th, salt, &mut sel, &PRIORITIES, Some(w[5]))).changed() {
                 r.priority = sel as u8 + 1;
             }
         });

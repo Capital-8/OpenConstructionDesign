@@ -2279,7 +2279,136 @@ mod tests {
         assert_eq!(field_end(false, true, false, true), FieldEnd::Keep);
     }
 
-    /// A dropdown has a name for a screen reader: its row's, or what it shows without a row.
+    /// Functions that pass their label on to the list drawn inside their brackets.
+    const NAMING: [&str; 12] = [
+        "in_row_named", "dropdown_named", "labeled_row", "labeled_row_id", "field_row", "form_row", "row", "row_tip",
+        "row_k", "kv_widget", "kv_widget_w", "drop_down",
+    ];
+    /// Helpers around the shared list: their callers give the label. (file, function)
+    const HELPERS: [(&str, &str); 21] = [
+        ("annot_text.rs", "combo"),
+        ("annot_text/win.rs", "pick"),
+        ("country_values.rs", "pick"),
+        ("country_values.rs", "word_pick"),
+        ("drawing/edit.rs", "layer_dropdown"),
+        ("find_replace.rs", "choice"),
+        ("loads_ui.rs", "category_box"),
+        ("mep3d.rs", "choice"),
+        ("phase_ui.rs", "pick"),
+        ("ai/ui/kit.rs", "dropdown"),
+        ("ai/ui/settings.rs", "pick"),
+        ("family_editor/tabs.rs", "combo"),
+        ("family_editor/tabs.rs", "pick_idx"),
+        ("tools/mep.rs", "bar_dropdown"),
+        ("tools/mep_color.rs", "system_dropdown"),
+        ("tools/mep_color.rs", "system_dropdown_w"),
+        ("tools/mep_color.rs", "system_dropdown_in"),
+        ("tools/opt_field.rs", "pick"),
+        ("tools/opt_field.rs", "pick_type"),
+        ("tools/opt_field.rs", "pick_u8"),
+        ("tools/tag_types_ui.rs", "pick"),
+    ];
+
+    /// `src` with strings, chars and comments blanked, every byte at its place.
+    fn blanked(src: &str) -> String {
+        let b = src.as_bytes();
+        let mut out = b.to_vec();
+        let mut i = 0;
+        while i < b.len() {
+            let raw = b[i] == b'r' && (i == 0 || !(b[i - 1].is_ascii_alphanumeric() || b[i - 1] == b'_'));
+            let hashes = if raw { b[i + 1..].iter().take_while(|c| **c == b'#').count() } else { 0 };
+            let end = if b[i..].starts_with(b"//") {
+                i + b[i..].iter().position(|c| *c == b'\n').unwrap_or(b.len() - i)
+            } else if raw && b.get(i + 1 + hashes) == Some(&b'"') {
+                let close = format!("\"{}", "#".repeat(hashes));
+                let from = i + 2 + hashes;
+                src[from..].find(&close).map_or(b.len(), |k| from + k + close.len())
+            } else if b[i] == b'"' {
+                let mut k = i + 1;
+                while k < b.len() && b[k] != b'"' {
+                    k += if b[k] == b'\\' { 2 } else { 1 };
+                }
+                k + 1
+            } else if b[i] == b'\'' && b.get(i + 1) == Some(&b'\\') {
+                let from = (i + 3).min(b.len());
+                from + b[from..].iter().position(|c| *c == b'\'').unwrap_or(0) + 1
+            } else if b[i] == b'\'' {
+                // a char, not a lifetime: closed right after one letter
+                let len = src[i + 1..].chars().next().map_or(1, char::len_utf8);
+                if b.get(i + 1 + len) == Some(&b'\'') { i + len + 2 } else { i + 1 }
+            } else {
+                i += 1;
+                continue;
+            };
+            for c in &mut out[i..end.min(b.len())] {
+                if *c != b'\n' {
+                    *c = b' ';
+                }
+            }
+            i = end;
+        }
+        String::from_utf8(out).expect("whole characters are blanked")
+    }
+
+    /// Calls of `name` in `code`: where the name starts and where its brackets open.
+    fn calls_of(code: &str, name: &str) -> Vec<(usize, usize)> {
+        let word = |c: char| c.is_alphanumeric() || c == '_';
+        let hits = code.match_indices(&format!("{name}(")).map(|(i, _)| (i, i + name.len())).collect::<Vec<_>>();
+        let whole = |i: usize| !code[..i].ends_with(word) && !code[..i].trim_end().ends_with("fn");
+        hits.into_iter().filter(|(i, _)| whole(*i)).collect()
+    }
+
+    /// Lists of `file` drawn without a label, as `file:line`.
+    fn unlabelled(file: &str, src: &str) -> Vec<String> {
+        let mut code = blanked(src);
+        let tests = code.match_indices("#[cfg(test)]\n").map(|(i, _)| i).find(|i| {
+            let next = code[*i..].lines().nth(1).unwrap_or("");
+            next.contains("mod ") && next.ends_with('{')
+        });
+        code.truncate(tests.unwrap_or(code.len()));
+        let mut named = vec![];
+        for n in NAMING {
+            for (at, open) in calls_of(&code, n) {
+                // that one draws two plain columns and knows no label
+                if n == "form_row" && code[..at].ends_with("ui_kit::") {
+                    continue;
+                }
+                let mut deep = 0;
+                let shut = code[open..].bytes().position(|c| {
+                    deep += i32::from(c == b'(') - i32::from(c == b')');
+                    deep == 0
+                });
+                named.push(open..open + shut.unwrap_or(0));
+            }
+        }
+        let mut lists: Vec<usize> = ["dropdown", "dropdown_h", "dropdown_marked", "dropdown_shown"]
+            .iter()
+            .flat_map(|n| calls_of(&code, n))
+            .map(|(at, _)| at)
+            .collect();
+        for (home, n) in HELPERS.iter().filter(|h| h.1 != "dropdown") {
+            let common = matches!(*n, "pick" | "choice" | "combo");
+            let stem = format!("{}::", home.rsplit('/').next().unwrap_or(home).trim_end_matches(".rs"));
+            for (at, _) in calls_of(&code, n) {
+                let before = &code[..at];
+                if !common || before.ends_with(&stem) || (file == *home && !before.ends_with(['.', ':'])) {
+                    lists.push(at);
+                }
+            }
+        }
+        lists.sort_unstable();
+        lists.dedup();
+        let inside = |at: usize| {
+            let f = code[..at].rfind("fn ").map_or("", |i| &code[i + 3..at]);
+            let f = f.split(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or("");
+            HELPERS.contains(&(file, f))
+        };
+        lists.retain(|at| !inside(*at) && !named.iter().any(|r| r.contains(at)));
+        lists.iter().map(|at| format!("{file}:{}", code[..*at].matches('\n').count() + 1)).collect()
+    }
+
+    /// A list tells a screen reader what it sets and what is set: a name that is only the value
+    /// ("3,000") says neither. Every place that draws one stands in a labelled row or gives the label.
     #[test]
     fn every_dropdown_has_a_name() {
         let (ctx, th) = crate::layout_contract::driven_ctx();
@@ -2291,7 +2420,10 @@ mod tests {
                     props(ui, "t", |ui| {
                         kv_dropdown(ui, "Quality", "a", &mut 1, &items);
                     });
-                    ddc_ui::widgets::field::dropdown(ui, &th, "b", &mut 0, &items, None);
+                    labeled_row(ui, "Level", |ui| {
+                        ddc_ui::widgets::field::dropdown(ui, &th, "b", &mut 0, &items, None);
+                    });
+                    ddc_ui::widgets::field::dropdown_named(ui, &th, "Height", "c", &mut 0, &items, None);
                 });
             });
             let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
@@ -2299,8 +2431,32 @@ mod tests {
             named = lists.map(|(_, n)| (n.label().unwrap_or("").to_string(), n.value().unwrap_or("").to_string())).collect();
             named.sort();
         }
-        let want = [("Low", "Low"), ("Quality", "High")].map(|(a, b)| (a.to_string(), b.to_string()));
+        let want = [("Height", "Low"), ("Level", "Low"), ("Quality", "High")].map(|(a, b)| (a.to_string(), b.to_string()));
         assert_eq!(named, want);
+        assert!(named.iter().all(|(name, value)| name != value));
+
+        let bare = "fn a() { row(ui, |ui| dropdown(ui)); dropdown(ui); } // dropdown(x)";
+        assert_eq!(unlabelled("x.rs", bare), ["x.rs:1"], "the search sees a bare list and only that");
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let (mut dirs, mut left, mut read) = (vec![root.clone()], vec![], 0);
+        while let Some(d) = dirs.pop() {
+            for e in std::fs::read_dir(d).unwrap() {
+                let p = e.unwrap().path();
+                if p.is_dir() {
+                    dirs.push(p);
+                    continue;
+                }
+                let file = p.strip_prefix(&root).unwrap().to_string_lossy().replace('\\', "/");
+                if file.ends_with(".rs") && !file.contains("test") && !file.contains("layout_contract") {
+                    read += 1;
+                    left.extend(unlabelled(&file, &std::fs::read_to_string(&p).unwrap().replace("\r\n", "\n")));
+                }
+            }
+        }
+        left.sort();
+        assert!(read > 100, "the sources are read");
+        assert!(left.is_empty(), "{} lists without a label:\n{}", left.len(), left.join("\n"));
     }
 
     #[test]

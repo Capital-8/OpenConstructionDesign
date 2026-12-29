@@ -252,7 +252,7 @@ fn form_row<R>(
                 },
             )
             .inner;
-        add(ui, lid)
+        ddc_ui::widgets::field::in_row_named(caption, || add(ui, lid))
     })
     .inner
 }
@@ -1028,7 +1028,7 @@ impl BridgeUi {
                             egui::RichText::new(cat.t("mcp.feed.agent"))
                                 .color(th.c("text.secondary")),
                         );
-                        super::ui::kit::dropdown(ui, th, "ddc.mcp.feed_agent", &mut pick, &names, 180.0);
+                        ddc_ui::widgets::field::in_row_named(&cat.t("mcp.feed.agent"), || super::ui::kit::dropdown(ui, th, "ddc.mcp.feed_agent", &mut pick, &names, 180.0));
                     });
                 }
                 if rows.is_empty() {

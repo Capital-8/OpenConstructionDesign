@@ -36,7 +36,6 @@ const STAYS: &[(&str, &str, &str)] = &[
 
 /// What keeps moving after the press because that is what it is for.
 const MOVES: &[(&str, &str, &str)] = &[
-    ("Auto-orbit the model", "*", "the model turns until it is stopped"),
     ("view.orbit_auto", "*", "the model turns until it is stopped"),
 ];
 
@@ -135,6 +134,8 @@ struct Rig {
     sent: bool,
     /// What differed last between two frames of a picture that did not rest.
     moving: String,
+    /// When the program wants its next frame.
+    next: std::time::Duration,
 }
 
 impl Rig {
@@ -156,7 +157,7 @@ impl Rig {
         ddc_app::file_pick::script_picks(vec![]);
         let ctx = new_ctx();
         let (nodes, windows, shapes) = Default::default();
-        let mut r = Rig { a, ctx, t: 1.0, nodes, windows, shapes, sent: false, moving: String::new() };
+        let mut r = Rig { a, ctx, t: 1.0, nodes, windows, shapes, sent: false, moving: String::new(), next: Default::default() };
         r.rest();
         match st {
             St::Empty | St::Project | St::ReadOnly => {}
@@ -226,6 +227,7 @@ impl Rig {
         }
         self.sent |= !out.platform_output.commands.is_empty()
             || out.viewport_output.values().any(|v| !v.commands.is_empty());
+        self.next = out.viewport_output[&egui::ViewportId::ROOT].repaint_delay;
         self.windows.clear();
         if let Some(u) = out.platform_output.accesskit_update {
             let root = u.tree.as_ref().map(|tr| tr.root);
@@ -265,6 +267,20 @@ impl Rig {
                 Some((now, old)) => format!("{} after {}", short(now), short(old)),
                 None => format!("{} shapes after {}", self.shapes.len(), was.len()),
             };
+        }
+        false
+    }
+
+    /// Nobody at the program for 1 s: it asks for no frame within the next second. A notice may
+    /// run out first.
+    fn idle(&mut self) -> bool {
+        let mut calm = 0;
+        for _ in 0..40 {
+            self.frame(0.5, vec![]);
+            calm = if self.next.as_secs_f64() < 1.0 { 0 } else { calm + 1 };
+            if calm == 2 {
+                return true;
+            }
         }
         false
     }
@@ -350,14 +366,22 @@ impl Row {
     }
 }
 
+/// The press is the command `id`, or the button that carries that command's name.
+fn is_command(r: &Rig, id: &str, what: &str) -> bool {
+    what == id || what == r.a.sh.cat.t(&format!("cmd.{id}"))
+}
+
 fn listed(list: &[(&str, &str, &str)], what: &str, st: St) -> bool {
     list.iter().any(|(w, s, _)| *w == what && (*s == "*" || *s == st.name()))
 }
 
 /// What the press left behind, then Esc, then one undo.
 fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue], row: &mut Row) {
-    if !r.rest() && !listed(MOVES, what, st) {
+    let moves = MOVES.iter().any(|(id, ..)| is_command(r, id, what));
+    if !r.rest() && !moves {
         row.faults.push(format!("the picture never comes to rest: {}", r.moving));
+    } else if !moves && !r.idle() {
+        row.faults.push(format!("asks for the next frame in {:?} with nobody at it", r.next));
     }
     let now = r.look();
     let swapped = now.uid != was.uid;
@@ -538,6 +562,9 @@ fn press_control(want: &Target, st: St) -> Option<Row> {
     if want.label.trim().is_empty() {
         row.faults.push("a control without a name".into());
     }
+    if want.role == Role::ComboBox && node.value() == Some(&*want.label) {
+        row.faults.push("a list named by its value alone".into());
+    }
     if node.is_disabled() {
         for _ in 0..4 {
             r.frame(0.5, vec![]);
@@ -638,6 +665,16 @@ fn controls(st: St, tabs: &'static [&'static str]) {
     });
     let jobs = seen.join().unwrap().into_iter().map(|t| (t.name(), t)).collect();
     matrix(st, jobs, press_control);
+}
+
+/// Windows left alone keep their size: a body a few points larger than its window widened it
+/// with every frame.
+#[test]
+fn a_window_left_alone_comes_to_rest() {
+    isolate();
+    let ids = ["app.help", "help.whats_new", "help.licenses"];
+    let jobs = ids.map(|id| (id.to_string(), id.to_string())).to_vec();
+    matrix(St::Project, jobs, |id: &String, st| Some(press_command(id, st)));
 }
 
 macro_rules! presses {

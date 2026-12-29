@@ -2241,14 +2241,14 @@ fn bar_item(
                 let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let mut i = vals.iter().position(|s| *s == v.scale).unwrap_or(0);
                 widgets::form::label(ui, th, tr(ru, "shv.scale"), control::DROPDOWN_W);
-                let r = widgets::dropdown(
+                let r = ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || widgets::dropdown(
                     ui,
                     th,
                     ("sheet.scale", *vid),
                     &mut i,
                     &names,
                     Some(control::BUTTON_MIN_W + space::LG),
-                );
+                ));
                 let changed = r.changed();
                 bar_tip(r, th, ru, it);
                 if changed && vals[i] != v.scale {
@@ -2545,7 +2545,7 @@ fn place_window(ctx: &egui::Context, ed: &mut Editor, ru: bool, sheet: i64, p: &
             let labels: Vec<String> = vals.iter().map(|s| scale_label(*s, ru)).collect();
             let names: Vec<&str> = labels.iter().map(String::as_str).collect();
             let mut i = vals.iter().position(|s| *s == p.scale).unwrap_or(0);
-            let r = ddc_ui::widgets::dropdown(ui, &th, "sheet.place.scale", &mut i, &names, None);
+            let r = ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || ddc_ui::widgets::dropdown(ui, &th, "sheet.place.scale", &mut i, &names, None));
             if r.changed() {
                 p.scale = vals[i];
             }

@@ -216,7 +216,7 @@ pub(super) fn pick_row(ui: &mut egui::Ui, th: &Theme, label: &str, salt: &str, s
     // a narrow panel has no room for a list beside its label: it goes under it, full width
     if w < kit::ROW_LABEL_W + ddc_ui::theme::space::SM + ddc_ui::theme::control::DROPDOWN_W {
         let name = ui.label(egui::RichText::new(label).color(th.sem().text_secondary));
-        return widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, Some(w)).labelled_by(name.id).changed();
+        return ddc_ui::widgets::field::in_row_named(label, || widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, Some(w))).labelled_by(name.id).changed();
     }
     kit::labeled_row_id(ui, label, |ui, _| widgets::dropdown(ui, th, ("topo.pick", salt), sel, &refs, None).changed())
 }

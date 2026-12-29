@@ -2016,8 +2016,7 @@ fn labelled_combo<T: PartialEq + Copy>(
     bar_caption(ui, th, &label);
     let names: Vec<&str> = items.iter().map(|x| x.1.as_str()).collect();
     let mut sel = items.iter().position(|x| x.0 == *cur).unwrap_or(0);
-    let r = widgets::dropdown(ui, th, salt, &mut sel, &names, Some(DD_W));
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
+    let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown(ui, th, salt, &mut sel, &names, Some(DD_W)));
     match items.get(sel) {
         Some(it) if r.changed() && it.0 != *cur => {
             *cur = it.0;
@@ -2188,8 +2187,7 @@ fn draft_opts(
                 bar_caption(ui, th, &label);
                 let names: Vec<&str> = l.revs.iter().map(|x| x.1.as_str()).collect();
                 let mut sel = l.revs.iter().position(|x| x.0 == o.mark).unwrap_or(0);
-                let r = widgets::dropdown(ui, th, "f4_rev", &mut sel, &names, Some(DD_W));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
+                let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown(ui, th, "f4_rev", &mut sel, &names, Some(DD_W)));
                 if r.changed() {
                     o.mark = l.revs[sel].0.clone();
                 }

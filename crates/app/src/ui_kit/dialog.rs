@@ -1201,17 +1201,32 @@ fn footer_rule(ui: &mut egui::Ui) {
 /// One closure serves both so they can share the caller's state. Use with `Dialog::stable()`.
 pub fn pinned_footer(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
     let mirrored = ui.layout().prefer_right_to_left();
+    footer_first(ui, |ui, footer| {
+        if footer {
+            return add(ui, true);
+        }
+        let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
+        let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
+        super::mark_scroll(ui, &out);
+    });
+}
+
+/// `pinned_footer` over a body with a scroll of its own: the body's `available_height` is what
+/// the footer really left, so the window never grows by a guess at the footer's height.
+pub fn footer_first(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool)) {
+    // inside a scroll there is no bottom to start from
+    if !ui.available_height().is_finite() {
+        add(ui, false);
+        return dialog_footer(ui, |ui| add(ui, true));
+    }
+    let mirrored = ui.layout().prefer_right_to_left();
     let side = if mirrored { egui::Align::Max } else { egui::Align::Min };
     ui.with_layout(Layout::bottom_up(side), |ui| {
         ui.horizontal(|ui| {
             ui.with_layout(super::from_far_end(ui), |ui| add(ui, true));
         });
         ui.separator();
-        ui.with_layout(Layout::top_down(side), |ui| {
-            let area = egui::ScrollArea::vertical().auto_shrink([false, false]);
-            let out = scroll_from_side(ui, area, mirrored, |ui| add(ui, false));
-            super::mark_scroll(ui, &out);
-        });
+        ui.with_layout(Layout::top_down(side), |ui| add(ui, false));
     });
 }
 

@@ -520,10 +520,10 @@ fn form(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut FindUi, goto: &mut
         ddc_ui::widgets::checkbox(ui, &th, &mut st.whole_word, &c.t("find_replace.whole_word"));
     });
     labeled_row_id(ui, &c.t("find_replace.category"), |ui, _| {
-        choice(ui, &th, c, "find_replace.cat", &mut st.category, &cats);
+        ddc_ui::widgets::field::in_row_named(&c.t("find_replace.category"), || choice(ui, &th, c, "find_replace.cat", &mut st.category, &cats));
     });
     labeled_row_id(ui, &c.t("find_replace.level"), |ui, _| {
-        choice(ui, &th, c, "find_replace.level", &mut st.level, &levels);
+        ddc_ui::widgets::field::in_row_named(&c.t("find_replace.level"), || choice(ui, &th, c, "find_replace.level", &mut st.level, &levels));
     });
 }
 

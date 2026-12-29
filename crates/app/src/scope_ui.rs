@@ -328,7 +328,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let names: Vec<String> = shown.levels.iter().map(|l| subject_name(ed, l, ru)).collect();
     let names: Vec<&str> = names.iter().map(String::as_str).collect();
     st.level = st.level.min(names.len().saturating_sub(1));
-    widgets::dropdown(ui, &th, "ddc.scope.level", &mut st.level, &names, Some(ui.available_width()));
+    ddc_ui::widgets::field::in_row_named(t("scope.place"), || widgets::dropdown(ui, &th, "ddc.scope.level", &mut st.level, &names, Some(ui.available_width())));
     ui.horizontal_wrapped(|ui| {
         if Button::secondary(t("scope.add")).show(ui, &th).clicked() {
             act = Some(Act::Add);
@@ -360,7 +360,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
         // a number changed by hand is no longer the measured one
         st.drawn &= before == (st.value.clone(), st.unit.clone());
         let moments = Moment::ALL.map(|m| moment_name(m, ru));
-        widgets::dropdown(ui, &th, "ddc.scope.moment", &mut st.moment, &moments, Some(full));
+        ddc_ui::widgets::field::in_row_named(&crate::tr("data_export.info.stage", &[]), || widgets::dropdown(ui, &th, "ddc.scope.moment", &mut st.moment, &moments, Some(full)));
         if !shown.measures.is_empty() {
             let r = Button::quiet(t("scope.use_measure")).show(ui, &th);
             egui::Popup::menu(&r).show(|ui| {

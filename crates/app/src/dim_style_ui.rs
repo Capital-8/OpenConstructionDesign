@@ -136,7 +136,7 @@ pub(crate) fn now_row(ui: &mut egui::Ui, th: &ddc_ui::theme::Theme, ed: &mut Edi
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = ddc_ui::theme::space::XS;
         ddc_ui::widgets::form::label(ui, th, &t("dim_style.now"), f32::INFINITY);
-        ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, None).on_hover_text(t("dim_style.now_tip"));
+        ddc_ui::widgets::field::in_row_named(&t("dim_style.now"), || ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, None)).on_hover_text(t("dim_style.now_tip"));
     });
     if at != was {
         let c = items.get(at).and_then(|i| i.0);

@@ -644,7 +644,7 @@ fn show(app: &mut EditorApp, ctx: &egui::Context, st: &mut State) {
                     .as_ref()
                     .and_then(|c| st.categories.iter().position(|(k, _)| k == c))
                     .map_or(0, |i| i + 1);
-                if widgets::dropdown(ui, th, "g4-cat", &mut sel, &names, None).changed() {
+                if ddc_ui::widgets::field::in_row_named(&tr("mesh_tools.col.category"), || widgets::dropdown(ui, th, "g4-cat", &mut sel, &names, None)).changed() {
                     let next = sel
                         .checked_sub(1)
                         .and_then(|i| st.categories.get(i))
@@ -867,7 +867,7 @@ fn rows_table(ui: &mut egui::Ui, th: &Theme, tr: &dyn Fn(&str) -> String, st: &m
     let names: Vec<&str> = labels.iter().map(String::as_str).collect();
     ui.horizontal(|ui| {
         ui.label(RichText::new(tr("mesh_recognize.kind_for").replace("{name}", &r.name)).color(sec));
-        widgets::dropdown(ui, th, ("g4-kind", r.id), &mut r.pick, &names, None);
+        ddc_ui::widgets::field::in_row_named(&tr("mesh_recognize.kind_for").replace("{name}", &r.name), || widgets::dropdown(ui, th, ("g4-kind", r.id), &mut r.pick, &names, None));
     });
 }
 

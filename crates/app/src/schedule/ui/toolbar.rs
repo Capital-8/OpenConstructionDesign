@@ -501,7 +501,7 @@ impl View {
         let t = &mut self.tabs[self.cat.index()];
         let mut i = opts.iter().position(|m| *m == t.phase).unwrap_or(0);
         let r = crate::off_why::greyed(ui, it.enabled, |ui| {
-                widgets::dropdown(ui, th, "ddc.sch.phase", &mut i, &names, None)
+                ddc_ui::widgets::field::in_row_named(&crate::tr(it.id.label_key(), &[]), || widgets::dropdown(ui, th, "ddc.sch.phase", &mut i, &names, None))
             })
             .inner.why_text(&it.reason_key.map(|k| crate::tr(k, &[])).unwrap_or_default());
         let changed = r.changed();
@@ -620,7 +620,7 @@ impl View {
                     let labels: Vec<String> = CALC_KINDS.iter().map(|k| kind_name(*k)).collect();
                     let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                     let mut i = CALC_KINDS.iter().position(|k| *k == c.kind).unwrap_or(0);
-                    if widgets::dropdown(ui, th, ("ddc.calc.kind", n), &mut i, &names, None)
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("fe.col.kind", &[]), || widgets::dropdown(ui, th, ("ddc.calc.kind", n), &mut i, &names, None))
                         .changed()
                     {
                         c.kind = CALC_KINDS[i];
@@ -687,7 +687,7 @@ impl View {
                         names.push(&r.key);
                     }
                     let mut i = at.unwrap_or(cols.len());
-                    let picked = widgets::dropdown(ui, th, ("ddc.fmt.col", n), &mut i, &names, None).changed();
+                    let picked = ddc_ui::widgets::field::in_row_named(&crate::tr("xlcell.col_col", &[]), || widgets::dropdown(ui, th, ("ddc.fmt.col", n), &mut i, &names, None)).changed();
                     if let (true, Some(c)) = (picked, cols.get(i)) {
                         r.key = c.key.clone();
                     }
@@ -699,7 +699,7 @@ impl View {
                         .width(control::DROPDOWN_W)
                         .show(ui, th);
                     let mut k = Tint::ALL.iter().position(|c| *c == r.tint).unwrap_or(0);
-                    if widgets::dropdown(ui, th, ("ddc.fmt.tint", n), &mut k, &tints, None).changed() {
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("view_gfx.mat.color", &[]), || widgets::dropdown(ui, th, ("ddc.fmt.tint", n), &mut k, &tints, None)).changed() {
                         r.tint = Tint::ALL.get(k).copied().unwrap_or_default();
                     }
                     widgets::checkbox(ui, th, &mut r.row, &crate::tr("sch.fmt.row", &[]));

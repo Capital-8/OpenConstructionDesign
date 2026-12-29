@@ -280,7 +280,7 @@ pub(super) fn body(v: &mut Viewport, ui: &mut egui::Ui, scene: &Scene) {
         let now = v.nav.focus.as_ref().and_then(|b| b.storey);
         let mut at = now.and_then(|id| list.iter().position(|s| s.0 == id)).map_or(0, |i| i + 1);
         let width = th.d().control * 6.0;
-        if ddc_ui::widgets::dropdown(ui, &th, "v3d_focus_storey", &mut at, &items, Some(width)).changed() {
+        if ddc_ui::widgets::field::in_row_named(&crate::tr("find_replace.level", &[]), || ddc_ui::widgets::dropdown(ui, &th, "v3d_focus_storey", &mut at, &items, Some(width))).changed() {
             let model = v.nav.deco.base_bounds.or(scene.bounds);
             set_storey(v, at.checked_sub(1).and_then(|i| list.get(i)).map(|s| s.0), model);
         }

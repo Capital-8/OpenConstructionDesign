@@ -508,7 +508,7 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
         let names: Vec<String> = RULES.iter().map(|r| cat.t(r.0)).collect();
         let refs: Vec<&str> = names.iter().map(String::as_str).collect();
         p.r_kind = p.r_kind.min(RULES.len() - 1);
-        widgets::dropdown(ui, th, "profile_sketch.rule", &mut p.r_kind, &refs, None);
+        ddc_ui::widgets::field::in_row_named(&cat.t("gap_rule.rule"), || widgets::dropdown(ui, th, "profile_sketch.rule", &mut p.r_kind, &refs, None));
         let (_, two, lines) = RULES[p.r_kind];
         let h = if lines { "L" } else { "P" };
         let _ = field(ui, th, "ri7.ra", &mut p.r_a, h, 40.0);

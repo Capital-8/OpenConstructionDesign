@@ -424,7 +424,7 @@ fn list_ui(
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let mut at = categories.iter().position(|c| *c == category).map_or(0, |i| i + 1);
         let width = Some(ui.available_width());
-        if widgets::field::dropdown(ui, th, "fam_pick.category", &mut at, &names, width).changed() {
+        if ddc_ui::widgets::field::in_row_named(&cat.t("complib.categories"), || widgets::field::dropdown(ui, th, "fam_pick.category", &mut at, &names, width)).changed() {
             category = at.checked_sub(1).map_or(String::new(), |i| categories[i].to_string());
             ui.data_mut(|d| d.insert_temp(cat_key, category.clone()));
         }

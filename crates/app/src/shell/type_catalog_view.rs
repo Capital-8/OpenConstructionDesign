@@ -221,7 +221,7 @@ fn row(
                 let pick = tr("type_cat.pick");
                 let items: Vec<&str> = std::iter::once(pick).chain(opts.iter().map(|o| o.name.as_str())).collect();
                 let mut sel = to.and_then(|i| opts.iter().position(|o| o.id == i)).map_or(0, |k| k + 1);
-                widgets::dropdown(ui, th, ("type_cat.to", t.id), &mut sel, &items, None);
+                ddc_ui::widgets::field::in_row_named(tr("type_cat.replace"), || widgets::dropdown(ui, th, ("type_cat.to", t.id), &mut sel, &items, None));
                 *to = sel.checked_sub(1).map(|k| opts[k].id);
                 let ok = to.is_some();
                 if small_btn(ui, th, tr("type_cat.replace"), true, ok).why_off("pick").clicked() {

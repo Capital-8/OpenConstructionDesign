@@ -446,14 +446,14 @@ impl EditorApp {
                                 .position(|l| l.0 == *id)
                                 .unwrap_or(levels.len()),
                         };
-                        let r = widgets::dropdown(
+                        let r = ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.level", &[]), || widgets::dropdown(
                             ui,
                             &th,
                             ("dwg_lv", k),
                             &mut sel,
                             &level_items,
                             Some(DW_LEVEL_W),
-                        );
+                        ));
                         if r.changed() {
                             *lv = levels
                                 .get(sel)
@@ -623,7 +623,7 @@ impl EditorApp {
             let ru = crate::ui_is_ru();
             let item_names: Vec<&str> = names.iter().map(String::as_str).collect();
             let full_w = ui.available_width();
-            widgets::dropdown(ui, &th, "dwg_sel", &mut ds.sel, &item_names, Some(full_w));
+            ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.filter", &[]), || widgets::dropdown(ui, &th, "dwg_sel", &mut ds.sel, &item_names, Some(full_w)));
             let k = ds.sel;
             let heavy = if ds.list[k].on_sheets { ds.too_heavy(k) } else { None };
             let d = &mut ds.list[k];
@@ -644,7 +644,7 @@ impl EditorApp {
                     let looks = [crate::tr("dlg.dw.print_grey", &[]), crate::tr("dlg.dw.print_drawn", &[])];
                     let mut at = usize::from(!d.print_grey);
                     let names = [looks[0].as_str(), looks[1].as_str()];
-                    if widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0)).changed() {
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.on_sheets", &[]), || widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0))).changed() {
                         d.print_grey = at == 0;
                         // a pale drawing would stay pale on paper
                         d.halftone &= d.print_grey;
@@ -659,7 +659,7 @@ impl EditorApp {
                 ui.label(RichText::new(crate::tr("dlg.dw.level", &[])).color(th.sem().text_secondary));
                 let lv_names: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
                 let mut at = levels.iter().position(|l| l.0 == d.level).unwrap_or(0);
-                if widgets::dropdown(ui, &th, "dwg_dlv", &mut at, &lv_names, Some(DW_OPTION_W / 2.0))
+                if ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.level", &[]), || widgets::dropdown(ui, &th, "dwg_dlv", &mut at, &lv_names, Some(DW_OPTION_W / 2.0)))
                     .changed()
                 {
                     d.level = levels[at].0;
@@ -753,7 +753,7 @@ impl EditorApp {
                     let sides: Vec<String> = Side::ALL.iter().map(|s| s.label()).collect();
                     let sides: Vec<&str> = sides.iter().map(String::as_str).collect();
                     let mut at = Side::ALL.iter().position(|s| *s == tr.side).unwrap_or(0);
-                    if widgets::dropdown(ui, &th, "dwg_side", &mut at, &sides, Some(DW_OPTION_W / 2.0))
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("rebar.face.side", &[]), || widgets::dropdown(ui, &th, "dwg_side", &mut at, &sides, Some(DW_OPTION_W / 2.0)))
                         .changed()
                     {
                         tr.side = Side::ALL[at];
@@ -1029,7 +1029,7 @@ impl EditorApp {
                             .width(DW_RULE_TEXT_W)
                             .show(ui, &kth);
                         let mut sel = kinds.iter().position(|x| *x == r.kind).unwrap_or(0);
-                        if widgets::dropdown(ui, &kth, ("dwg_rk", k), &mut sel, &kind_names, Some(DW_RULE_KIND_W))
+                        if ddc_ui::widgets::field::in_row_named(&crate::tr("fe.col.kind", &[]), || widgets::dropdown(ui, &kth, ("dwg_rk", k), &mut sel, &kind_names, Some(DW_RULE_KIND_W)))
                             .changed()
                         {
                             r.kind = kinds[sel];

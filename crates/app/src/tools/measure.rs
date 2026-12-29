@@ -481,7 +481,7 @@ pub fn strip(ctx: &egui::Context, salt: &str, at: Pos2, mode: Mode, modes: &[Mod
                     // the frame and chevron take a few points more than `dropdown_want` counts
                     let w = dropdown_want(ui, &th, &names, MODE_W) + 2.0 * ddc_ui::theme::space::SM;
                     let salted = ("measure_mode", salt);
-                    if dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current)).changed() {
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("cmd.e3d.measure", &[]), || dropdown_shown(ui, &th, salted, &mut sel, &names, Some(w), None, None, Some(&current))).changed() {
                         act = modes.get(sel).map(|&m| StripAct::Mode(m));
                     }
                     if keep && Button::secondary(&crate::tr("measure.keep", &[])).show(ui, &th).clicked() {

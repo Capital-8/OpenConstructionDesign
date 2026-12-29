@@ -376,7 +376,7 @@ fn pick_type(ui: &mut egui::Ui, th: &Theme, ru: bool, tg: &[(i64, String)], to: 
         let mut sel = to
             .and_then(|t| tg.iter().position(|x| x.0 == t))
             .map_or(0, |i| i + 1);
-        if widgets::dropdown(ui, th, "u2.rt.to", &mut sel, &names, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(tr("type_dialog.rt.replace_type"), || widgets::dropdown(ui, th, "u2.rt.to", &mut sel, &names, None)).changed() {
             *to = sel.checked_sub(1).map(|i| tg[i].0);
         }
     }

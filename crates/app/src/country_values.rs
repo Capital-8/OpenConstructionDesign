@@ -317,13 +317,13 @@ fn body(ui: &mut egui::Ui, cx: &Cx, w: &mut CountryValues, acts: &mut Vec<Act>) 
     ui.horizontal_wrapped(|ui| {
         cx.text(ui, &cx.cat.t("hvac_values.country_label"), s.text_secondary);
         let width = cx.th.d().row * PICK_W;
-        if let Some(id) = pick(ui, cx.th, cx.cat, "country_values", &data.country, width) {
+        if let Some(id) = ddc_ui::widgets::field::in_row_named(&cx.cat.t("hvac_values.country_label"), || pick(ui, cx.th, cx.cat, "country_values", &data.country, width)) {
             acts.push(op(move |m| m.set_project_country(&id).map(|_| ())));
         }
         let names = Topic::ALL.map(|t| cx.cat.t(&format!("country.topic.{}", t.name())));
         let names: Vec<&str> = names.iter().map(String::as_str).collect();
         let width = field::dropdown_want(ui, cx.th, &names, cx.th.d().row * PICK_W);
-        if widgets::dropdown(ui, cx.th, "country_topic", &mut w.topic, &names, Some(width)).changed() {
+        if ddc_ui::widgets::field::in_row_named(&cx.cat.t("country.title"), || widgets::dropdown(ui, cx.th, "country_topic", &mut w.topic, &names, Some(width))).changed() {
             w.msg = None;
         }
         let (save, tip) = (cx.cat.t("country.file_save"), cx.cat.t("country.file_save_tip"));
@@ -378,7 +378,7 @@ fn row(
         });
         column(ui, egui::Align::Min, row * VALUE_W, |ui| {
             if let Shape::Word(words) = f.field.shape {
-                word_pick(ui, cx, f, words, acts);
+                ddc_ui::widgets::field::in_row_named(&name, || word_pick(ui, cx, f, words, acts));
                 return;
             }
             let hint = match f.field.shape {

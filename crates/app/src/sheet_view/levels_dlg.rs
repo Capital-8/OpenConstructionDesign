@@ -109,7 +109,7 @@ pub(super) fn window(ctx: &egui::Context, app: &mut EditorApp, ru: bool, d: &mut
                 let labels: Vec<String> = vals.iter().map(|s| label(*s)).collect();
                 let names: Vec<&str> = labels.iter().map(String::as_str).collect();
                 let mut i = vals.iter().position(|s| *s == d.scale).unwrap_or(0);
-                if ddc_ui::widgets::dropdown(ui, &th, "sheet.levels.scale", &mut i, &names, None).changed() {
+                if ddc_ui::widgets::field::in_row_named(tr(ru, "shv.scale"), || ddc_ui::widgets::dropdown(ui, &th, "sheet.levels.scale", &mut i, &names, None)).changed() {
                     d.scale = vals[i];
                 }
             });

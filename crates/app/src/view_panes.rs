@@ -716,7 +716,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
             let w = (inner.width() - glyphs).clamp(th.d().control, 240.0);
             let refs: Vec<&str> = labels.iter().map(|s| s.as_str()).collect();
             let mut sel = srcs.iter().position(|s| *s == cur).unwrap_or(srcs.len());
-            let r = widgets::field::dropdown_shown(
+            let r = ddc_ui::widgets::field::in_row_named(&crate::tr("orient_cube.src.pick", &[]), || widgets::field::dropdown_shown(
                 ui,
                 th,
                 ("orient_cube.src", i),
@@ -726,7 +726,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
                 None,
                 None,
                 Some(closed.as_str()),
-            );
+            ));
             if r.changed() {
                 chosen = srcs.get(sel).copied();
             }
