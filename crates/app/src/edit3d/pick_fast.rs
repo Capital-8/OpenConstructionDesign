@@ -5,11 +5,12 @@
 //! ray hits are reused while nothing that decides them has changed.
 
 use ddc_render::glam::Vec3;
-use ddc_render::pick::{closest_tri, ray_triangle};
+use ddc_render::pick::{closest_tri, ray_triangle, tris_where};
 use ddc_render::{Ray, Scene};
 use egui::Pos2;
 
 use super::math::Cam;
+use crate::spatial::beside_box;
 use super::pick::{Body, Bodies, Hit3, Key, Query, Src};
 
 /// Face normal turned towards the ray.
@@ -119,55 +120,153 @@ impl HitKey {
 pub const THIN_PX: f32 = 5.0;
 /// An element that goes on for this many px behind its edge is not thin: it is hit or missed.
 const THIN_BODY_PX: f32 = 8.0;
-/// Triangles walked, and elements checked for what hides them, for one pointer position.
+/// Boxes, triangles and rays spent on one pointer position, from near to far.
+const THIN_BOXES: usize = 4_000;
 const THIN_TRIS: usize = 20_000;
-const THIN_RAYS: usize = 8;
+const THIN_RAYS: usize = 160;
+/// Thin elements offered beside one pointer position.
+const THIN_MANY: usize = 4;
+
+/// Work of one [`Bodies::thin_px`].
+#[derive(Clone, Copy, Debug, Default)]
+pub struct ThinCost {
+    pub boxes: usize,
+    pub tris: usize,
+    pub rays: usize,
+}
+
+impl Body {
+    /// Triangles that come closer to the ray than `base + k * depth`, until `f` returns false.
+    fn tris_beside(&self, scene: &Scene, r: &Ray, base: f32, k: f32, f: &mut dyn FnMut([Vec3; 3]) -> bool) {
+        match &self.src {
+            Src::Scene(ms) => {
+                for m in ms.iter().filter_map(|&i| scene.meshes.get(i)) {
+                    let mut on = true;
+                    tris_where(m, &|b| beside_box(r, b, base, k).is_some(), &mut |t| {
+                        on = f(t);
+                        on
+                    });
+                    if !on {
+                        return;
+                    }
+                }
+            }
+            Src::Inst { g, k: n } => {
+                let Some((grp, i)) = scene.instanced.get(*g).and_then(|g| Some((g, g.inst.get(*n)?))) else { return };
+                let inv = i.m.inverse();
+                let lr = Ray { origin: inv.transform_point3(r.origin), dir: inv.transform_vector3(r.dir) };
+                // no direction of the placement is longer in the mesh than this
+                let s = [inv.x_axis, inv.y_axis, inv.z_axis].iter().map(|c| c.truncate().length_squared()).sum::<f32>().sqrt();
+                tris_where(&grp.proto, &|b| beside_box(&lr, b, base * s, k * s).is_some(), &mut |t| f(t.map(|p| i.m.transform_point3(p))));
+            }
+            Src::Own { pos, tris } => {
+                for t in tris {
+                    let p = |i: u32| pos.get(i as usize).copied();
+                    if let (Some(a), Some(b), Some(c)) = (p(t[0]), p(t[1]), p(t[2])) {
+                        if !f([a, b, c]) {
+                            return;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 
 impl Bodies {
-    /// Where the pointer is on nothing: the nearest thin element within `THIN_PX` that the view
-    /// shows there, neither cut away nor behind another one.
-    pub fn thin_px(&self, scene: &Scene, cam: &Cam, pos: Pos2, q: &Query) -> Option<Hit3> {
+    /// What the pointer offers, the first is taken: the exact hits, and thin elements within
+    /// `THIN_PX`. A thin one before the surface hit wins over it, unless that one is thin too.
+    pub fn pointed(&self, scene: &Scene, cam: &Cam, pos: Pos2, q: &Query) -> Vec<Hit3> {
+        let hits = self.hits_px(scene, cam, pos, q, super::pick::GRID_PX);
+        let thin = self.thin_px(scene, cam, pos, q, &hits).0;
+        self.with_thin(scene, cam, pos, hits, &thin)
+    }
+
+    pub fn with_thin(&self, scene: &Scene, cam: &Cam, pos: Pos2, mut hits: Vec<Hit3>, thin: &[Hit3]) -> Vec<Hit3> {
+        if !thin.is_empty() {
+            let first = hits.first().is_some_and(|h| self.slim(scene, cam, pos, h));
+            let at = usize::from(first);
+            hits.splice(at..at, thin.iter().copied());
+        }
+        hits
+    }
+
+    /// The element hit at `pos` ends within `THIN_BODY_PX` on both sides.
+    fn slim(&self, scene: &Scene, cam: &Cam, pos: Pos2, h: &Hit3) -> bool {
+        let b = &self.list[h.body];
+        b.rank == 0
+            && !super::pick::is_grid(h.target)
+            && [(1.0, 0.0), (0.0, 1.0), (0.7, 0.7), (0.7, -0.7)].into_iter().any(|(x, y)| {
+                [THIN_BODY_PX, -THIN_BODY_PX].into_iter().all(|d| b.nearest(scene, &cam.ray(pos + egui::vec2(x, y) * d), &|_| true).is_none())
+            })
+    }
+
+    /// Thin elements within `THIN_PX` of the pointer, the nearest on the screen first: none of
+    /// `exact`, none behind the surface hit, cut away or behind another element.
+    pub fn thin_px(&self, scene: &Scene, cam: &Cam, pos: Pos2, q: &Query, exact: &[Hit3]) -> (Vec<Hit3>, ThinCost) {
         let ray = cam.ray(pos);
         // the ray `THIN_PX` aside gives how the tolerance grows with the depth
         let side = cam.ray(pos + egui::vec2(THIN_PX, 0.0));
         let (base, k) = ((side.origin - ray.origin).length() * 1.5, (side.dir - ray.dir).length() * 1.5);
-        let mut walked = 0;
+        let real = |h: &&Hit3| self.list[h.body].rank == 0 && !super::pick::is_grid(h.target);
+        let front = exact.iter().filter(real).map(|h| h.t).fold(f32::INFINITY, f32::min);
+        // the surface seen at an angle is some way deeper beside the pointer
+        let max_t = front + 4.0 * (base + k * front);
+        let (ids, boxes) = self.beside(scene, &ray, q, base, k, max_t, THIN_BOXES);
+        let mut cost = ThinCost { boxes, ..Default::default() };
         let mut found: Vec<(f32, Hit3)> = vec![];
-        for i in self.beside(scene, &ray, q, base, k) {
+        for i in ids {
             let b = &self.list[i];
             let Some(target) = b.target.filter(|t| b.rank == 0 && !super::pick::is_grid(*t)) else { continue };
-            let n = self.tri_count(scene, i);
-            if walked + n > THIN_TRIS || !q.clip.may_show(&b.aabb) {
+            if !q.clip.may_show(&b.aabb) || exact.iter().any(|h| h.target == target) {
                 continue;
             }
-            walked += n;
-            let mut best: Option<(f32, Vec3)> = None;
-            b.for_tris(scene, |[u, v, w]| {
+            let mut best: Option<(f32, f32, Vec3)> = None;
+            let left = THIN_TRIS - cost.tris;
+            let mut n = 0;
+            b.tris_beside(scene, &ray, base, k, &mut |[u, v, w]| {
+                n += 1;
                 for (s, e) in [(u, v), (v, w), (w, u)] {
                     let p = super::math::ray_segment(&ray, s, e);
-                    let px = cam.px_dist(p, pos);
-                    if px <= THIN_PX && best.is_none_or(|x| px < x.0) && (p - ray.origin).dot(ray.dir) > 0.0 && q.keeps(p) {
-                        best = Some((px, p));
+                    let (px, t) = (cam.px_dist(p, pos), (p - ray.origin).dot(ray.dir));
+                    if px <= THIN_PX && t > 0.0 && t < max_t && best.is_none_or(|x| (px, t) < (x.0, x.1)) && q.keeps(p) {
+                        best = Some((px, t, p));
                     }
                 }
+                n < left
             });
-            if let Some((px, point)) = best {
-                let t = (point - ray.origin).dot(ray.dir);
-                found.push((px, Hit3 { body: i, target, t, point, normal: -ray.dir }));
+            cost.tris += n;
+            if let Some((px, t, point)) = best {
+                match found.iter_mut().find(|f| f.1.target == target) {
+                    Some(f) if f.0 <= px => {}
+                    Some(f) => *f = (px, Hit3 { body: i, target, t, point, normal: -ray.dir }),
+                    None => found.push((px, Hit3 { body: i, target, t, point, normal: -ray.dir })),
+                }
+            }
+            if cost.tris >= THIN_TRIS {
+                break;
             }
         }
         found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.t.total_cmp(&b.1.t)));
-        for (_, h) in found.into_iter().take(THIN_RAYS) {
+        let mut out = vec![];
+        for (_, h) in found {
+            if out.len() == THIN_MANY || cost.rays + 3 > THIN_RAYS {
+                break;
+            }
             let Some(at) = cam.to_screen(h.point) else { continue };
+            cost.rays += 3;
+            let inward = (at - pos).normalized();
+            // two probes: the gap between two posts of one railing is no body
+            let goes_on = |d: f32| self.list[h.body].nearest(scene, &cam.ray(at + inward * d), &|_| true).is_some();
+            if goes_on(THIN_BODY_PX) && goes_on(THIN_BODY_PX * 1.4) {
+                continue;
+            }
             let on = cam.ray(at);
-            let t = (h.point - on.origin).dot(on.dir);
-            let inward = (at - pos).normalized() * THIN_BODY_PX;
-            let thick = self.list[h.body].nearest(scene, &cam.ray(at + inward), &|_| true).is_some();
-            if !thick && !self.covered(scene, &on, q, h.body, t - 0.05) {
-                return Some(h);
+            if !self.covered(scene, &on, q, h.body, (h.point - on.origin).dot(on.dir) - 0.05) {
+                out.push(h);
             }
         }
-        None
+        (out, cost)
     }
 }
 
