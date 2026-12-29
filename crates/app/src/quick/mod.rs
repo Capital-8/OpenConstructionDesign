@@ -448,7 +448,8 @@ pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
     let nr = ctx.cumulative_frame_nr();
     if app.quick.typing.0 != Some(nr) {
         // a temporary dimension being typed also takes this frame's Enter
-        let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some();
+        // an elevation typed in a section keeps Space ("6 m") and Enter as well
+        let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some() || app.level_typing();
         app.quick.typing = (Some(nr), ctx.wants_keyboard_input() || dim);
     }
 }

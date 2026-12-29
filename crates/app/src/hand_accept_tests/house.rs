@@ -47,6 +47,9 @@ fn click_w(h: &mut Hand, x: f64, y: f64) {
 
 fn hover_w(h: &mut Hand, x: f64, y: f64) {
     let p = h.sx(v2(x, y));
+    if h.covered(p) {
+        h.fault(format!("a window or panel lies over the hover point ({x}, {y})"));
+    }
     h.frame(vec![Event::PointerMoved(p)]);
     h.settle(2);
 }
@@ -150,8 +153,10 @@ fn set_type(h: &mut Hand, thickness: f64) {
 }
 
 /// A chain from a clicked start, each next point typed from the last.
-fn chain(h: &mut Hand, from: (f64, f64), steps: &[&str]) {
+fn chain(h: &mut Hand, thickness: f64, from: (f64, f64), steps: &[&str]) {
     command(h, "arch.wall");
+    // after the command: arming the tool brings back the type used last
+    set_type(h, thickness);
     click_w(h, from.0, from.1);
     for s in steps {
         enter(h, s);
@@ -191,12 +196,9 @@ fn house(size: (f32, f32)) {
     want_count(&mut h, "grid WHERE name IN ('1','2','3','A','B')", 5, "grid names");
 
     // ---- walls of three types: outside 380, a bearing 200, a partition 100
-    set_type(&mut h, 0.38);
-    chain(&mut h, (0.0, 0.0), &["10000;0", "0;8000", "-10000;0", "0;-8000"]);
-    set_type(&mut h, 0.2);
-    chain(&mut h, (6.0, 0.0), &["0;8000"]);
-    set_type(&mut h, 0.1);
-    chain(&mut h, (0.0, 5.0), &["6000;0"]);
+    chain(&mut h, 0.38, (0.0, 0.0), &["10000;0", "0;8000", "-10000;0", "0;-8000"]);
+    chain(&mut h, 0.2, (6.0, 0.0), &["0;8000"]);
+    chain(&mut h, 0.1, (0.0, 5.0), &["6000;0"]);
     want_count(&mut h, "wall", 6, "walls of the ground floor");
     wall_ends(
         &mut h,
