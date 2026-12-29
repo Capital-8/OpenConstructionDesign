@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "接触：{a} 和 {b}（接触长度，无重叠）",
  "ai.check.opening_no_host": "洞口没有墙体",
  "ai.check.comp_no_host": "依附于墙体的构件没有墙体",
- "ai.check.opening_outside": "{0} 无法放入其墙体内",
+ "ai.check.opening_outside": "洞口（{0}）无法放入墙体内",
  "ai.check.opening_overlap": "同一墙体中的洞口重叠",
  "ai.check.room_unplaced": "房间位于其标高的墙体之外",
  "ai.check.room_open": "房间未被墙体围合",

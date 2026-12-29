@@ -8,7 +8,7 @@
  "mep.row.no_system": "Dieses System existiert nicht mehr. Ein anderes wählen.",
  "mep.row.no_points": "Die Leitung hat keine Punkte und daher keine Höhe.",
  "mep.row.system_domain": "System {system} nimmt diesen Leitungstyp nicht auf ({kind}). Ein System desselben Netztyps wählen.",
- "mep.row.material_pipes": "Ein Material gilt nur für Rohre; diese Leitung ist ein {kind}.",
+ "mep.row.material_pipes": "Ein Material gilt nur für Rohre; Art dieser Leitung: {kind}.",
  "mep.row.no_catalog": "Das Material hat für diese Leitung keine Katalogmaße.",
  "mep.mat.none": "Nicht festgelegt",
  "mep.mat.steel": "Stahl",

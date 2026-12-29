@@ -121,7 +121,7 @@
  "why.join_off": "Verbinding",
  "why.join_off.text": "Verbindingen zijn aan zijn {end} uitgeschakeld: hij stopt voor de wanden die hij daar raakt.",
  "why.join_kind": "Verbinding",
- "why.join_kind.text": "Aan zijn {end} komt hij met een {kind}-verbinding op de volgende wand.",
+ "why.join_kind.text": "Aan zijn {end} komt hij op de volgende wand; type verbinding: {kind}.",
  "why.join.butt": "stomp",
  "why.join.miter": "verstek",
  "why.join.square": "vierkant afsnijden",

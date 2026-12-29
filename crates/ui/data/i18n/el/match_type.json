@@ -8,7 +8,7 @@
  "match_type.kind.slab": "δάπεδο",
  "match_type.kind.column": "κολώνα",
  "match_type.kind.beam": "δοκός",
- "match_type.refuse.category": "Άλλη κατηγορία: μόνο ένας {cat} μπορεί να πάρει αυτόν τον τύπο",
+ "match_type.refuse.category": "Άλλη κατηγορία: αυτός ο τύπος ταιριάζει μόνο στην κατηγορία «{cat}»",
  "match_type.refuse.curtain": "Κουρτίνα: ο τύπος της δεν αντιστοιχίζεται εδώ",
  "match_type.refuse.pinned": "Καρφιτσωμένο: ξεκαρφιτσώστε το για να αλλάξετε τον τύπο",
  "match_type.pick_bad": "Επιλέξτε τοίχο, δάπεδο, κολώνα ή δοκό ως πηγή",

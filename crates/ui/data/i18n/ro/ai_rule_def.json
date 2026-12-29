@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Contact: {a} și {b} (lungime de contact, fără suprapunere)",
  "ai.check.opening_no_host": "Golul nu are perete",
  "ai.check.comp_no_host": "Elementul montat în perete nu are perete",
- "ai.check.opening_outside": "{0} nu încape în peretele său",
+ "ai.check.opening_outside": "Golul ({0}) nu încape în perete",
  "ai.check.opening_overlap": "Goluri suprapuse în același perete",
  "ai.check.room_unplaced": "Încăperea este în afara pereților nivelului său",
  "ai.check.room_open": "Încăperea nu este închisă de pereți",

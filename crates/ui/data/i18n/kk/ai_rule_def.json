@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Жанасу: {a} және {b} (жанасу ұзындығы, қабаттасусыз)",
  "ai.check.opening_no_host": "Ойықта қабырға жоқ",
  "ai.check.comp_no_host": "Қабырғаға бекітілген компонентте қабырға жоқ",
- "ai.check.opening_outside": "{0} қабырғасына сыймайды",
+ "ai.check.opening_outside": "Ойық ({0}) қабырғаға сыймайды",
  "ai.check.opening_overlap": "Ойықтар бір қабырғада қабаттасады",
  "ai.check.room_unplaced": "Бөлме деңгейінің қабырғаларынан тыс орналасқан",
  "ai.check.room_open": "Бөлме қабырғалармен қоршалмаған",

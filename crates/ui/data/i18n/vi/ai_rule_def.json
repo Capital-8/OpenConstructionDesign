@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Tiếp xúc: {a} và {b} (chiều dài tiếp xúc, không chồng lấn)",
  "ai.check.opening_no_host": "Lỗ mở không có tường",
  "ai.check.comp_no_host": "Cấu kiện gắn tường không có tường",
- "ai.check.opening_outside": "{0} không vừa trong tường của nó",
+ "ai.check.opening_outside": "Lỗ mở ({0}) không vừa trong tường",
  "ai.check.opening_overlap": "Các lỗ mở chồng lên nhau trong một tường",
  "ai.check.room_unplaced": "Phòng nằm ngoài tường của cao độ của nó",
  "ai.check.room_open": "Phòng không được tường khép kín",

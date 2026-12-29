@@ -8,7 +8,7 @@
  "match_type.kind.slab": "кабат",
  "match_type.kind.column": "мамыча",
  "match_type.kind.beam": "балка",
- "match_type.refuse.category": "Башка категория: бул түрдү ар дайым {cat} алат",
+ "match_type.refuse.category": "Башка категория: бул түр “{cat}” категориясына гана ылайыктуу",
  "match_type.refuse.curtain": "Айнек дубал: анын түрү бул жерде дал келбейт",
  "match_type.refuse.pinned": "Бекитилген: түрдү өзгөртүү үчүн аны бошотуңуз",
  "match_type.pick_bad": "Булак катары дубалды, кабатты, мамычаны же балканы тандаңыз",

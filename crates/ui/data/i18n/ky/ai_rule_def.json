@@ -8,7 +8,7 @@
  "ai.check.clash_touch": "Тийишүү: {a} жана {b} (тийишүү узундугу, катталышсыз)",
  "ai.check.opening_no_host": "Ачылыштын дубалы жок",
  "ai.check.comp_no_host": "Дубалга таянган компоненттин дубалы жок",
- "ai.check.opening_outside": "{0} дубалына сыйбайт",
+ "ai.check.opening_outside": "Тешик ({0}) дубалга сыйбайт",
  "ai.check.opening_overlap": "Ачылыштар бир дубалда кесилишет",
  "ai.check.room_unplaced": "Бөлмө анын кабатынын дубалдарынын сыртында",
  "ai.check.room_open": "Бөлмө дубалдар менен курчалган эмес",
