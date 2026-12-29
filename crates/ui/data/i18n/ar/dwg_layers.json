@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "هذا ليس ملف طبقات",
  "dwg_layers.err.version": "لا يقرأ هذا البرنامج الإصدار {version} من ملف الطبقات",
  "dwg_layers.err.part": "الصف {row}: لا يوجد جزء رسم باسم {part}",
- "dwg_layers.err.value": "{part}: تعذرت قراءة الاسم أو اللون أو السماكة"
+ "dwg_layers.err.value": "{part}: تعذرت قراءة الاسم أو اللون أو السماكة",
+ "cmd.view.dwg_layers": "طبقات DWG…",
+ "cmd.view.dwg_layers.desc": "يحدد اسم الطبقة وسماكة الخط لكل جزء من رسم DWG."
 }

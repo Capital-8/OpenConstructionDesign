@@ -22,5 +22,6 @@
  "report.model.fail": "ماڈل کی نقل نہیں بن سکی، کچھ محفوظ نہیں ہوا: {err}",
  "report.crash.notice": "پچھلا سیشن کریش ہو کر ختم ہوا۔",
  "report.ended.notice": "پچھلا سیشن غیر متوقع طور پر ختم ہوا۔",
- "report.crash.action": "مسئلہ رپورٹ کریں"
+ "report.crash.action": "مسئلہ رپورٹ کریں",
+ "report.no_log": "ابھی کوئی لاگ نہیں ہے۔"
 }

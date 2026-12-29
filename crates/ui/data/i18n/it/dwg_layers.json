@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Questo non è un file di layer",
  "dwg_layers.err.version": "Questo programma non legge la versione {version} del file dei layer",
  "dwg_layers.err.part": "Riga {row}: la parte del disegno {part} non esiste",
- "dwg_layers.err.value": "{part}: nome, colore o spessore non leggibili"
+ "dwg_layers.err.value": "{part}: nome, colore o spessore non leggibili",
+ "cmd.view.dwg_layers": "Layer DWG…",
+ "cmd.view.dwg_layers.desc": "Imposta il nome del layer e lo spessore di linea per ogni parte di un disegno DWG."
 }

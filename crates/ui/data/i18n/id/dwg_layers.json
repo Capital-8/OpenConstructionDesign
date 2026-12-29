@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Ini bukan file layer",
  "dwg_layers.err.version": "Program ini tidak membaca versi {version} file layer",
  "dwg_layers.err.part": "Baris {row}: tidak ada bagian gambar {part}",
- "dwg_layers.err.value": "{part}: nama, warna, atau tebal tidak dapat dibaca"
+ "dwg_layers.err.value": "{part}: nama, warna, atau tebal tidak dapat dibaca",
+ "cmd.view.dwg_layers": "Layer DWG…",
+ "cmd.view.dwg_layers.desc": "Mengatur nama layer dan tebal garis untuk setiap bagian gambar DWG."
 }

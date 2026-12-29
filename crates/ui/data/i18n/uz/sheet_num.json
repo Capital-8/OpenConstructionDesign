@@ -13,5 +13,7 @@
  "sheet_num.gap": "{from} va {to} orasida yetishmaydi: {n}",
  "sheet_num.off": "{number} {pattern} andozasiga mos emas",
  "sheet_num.err.pattern": "Andoza hisoblagich uchun bitta # belgilari qatori bo‘lgan o‘z matningiz, masalan {example}",
- "sheet_num.err.range": "Birinchi raqam va qadam {max} gacha butun sonlar, qadam kamida 1"
+ "sheet_num.err.range": "Birinchi raqam va qadam {max} gacha butun sonlar, qadam kamida 1",
+ "cmd.view.sheet_numbers": "Varaq raqamlari…",
+ "cmd.view.sheet_numbers.desc": "Varaqlarni bitta andoza bo'yicha raqamlaydi. Avval eski va yangi raqamlar ko'rsatiladi."
 }

@@ -13,5 +13,7 @@
  "sheet_num.gap": "{from} اور {to} کے درمیان غائب: {n}",
  "sheet_num.off": "{number} نمونے {pattern} کے مطابق نہیں",
  "sheet_num.err.pattern": "نمونہ آپ کی اپنی عبارت ہے جس میں کاؤنٹر کے لیے # نشانات کی ایک قطار ہو، مثلاً {example}",
- "sheet_num.err.range": "پہلا نمبر اور وقفہ {max} تک صحیح عدد ہیں، وقفہ کم از کم 1"
+ "sheet_num.err.range": "پہلا نمبر اور وقفہ {max} تک صحیح عدد ہیں، وقفہ کم از کم 1",
+ "cmd.view.sheet_numbers": "شیٹ نمبر…",
+ "cmd.view.sheet_numbers.desc": "شیٹوں کو ایک نمونے سے نمبر دیتا ہے۔ پہلے پرانے اور نئے نمبر دکھائے جاتے ہیں۔"
 }

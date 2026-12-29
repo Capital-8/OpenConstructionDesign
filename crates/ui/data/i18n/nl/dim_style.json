@@ -30,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "Een wijziging hier wijzigt alles in het project met deze stijl.",
  "dim_style.hint_unset": "Zonder stijl volgt de maat de tekennorm. Shift+klik selecteert meer maten.",
- "dim_style.hint_unset_text": "Kies een stijl of typ een hoogte: die wordt een stijl van de geselecteerde teksten."
+ "dim_style.hint_unset_text": "Kies een stijl of typ een hoogte: die wordt een stijl van de geselecteerde teksten.",
+ "dim_style.templates": "Weergavesjablonen met deze stijl: {n}"
 }

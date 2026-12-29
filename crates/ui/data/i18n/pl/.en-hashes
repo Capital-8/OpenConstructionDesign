@@ -5183,5 +5183,13 @@
 "xlw.pl_not_in_book": "0818d513",
 "xlw.pl_removed": "5b39a21a",
 "xlw.pl_skipped": "7a292f80",
-"xlw.pl_values": "1fc18272"
+"xlw.pl_values": "1fc18272",
+"cmd.view.sheet_numbers": "f139cbde",
+"cmd.view.sheet_numbers.desc": "06f3a1f2",
+"cmd.view.dwg_layers": "a9a9034f",
+"cmd.view.dwg_layers.desc": "8dc3afb1",
+"cmd.ann.tag_types": "5688a798",
+"cmd.ann.tag_types.desc": "85beed8e",
+"dim_style.templates": "134b715a",
+"report.no_log": "320c5513"
 }

@@ -22,5 +22,6 @@
  "report.model.fail": "モデルのコピーを作成できず、何も保存されませんでした: {err}",
  "report.crash.notice": "前回のセッションはクラッシュして終了しました。",
  "report.ended.notice": "前回のセッションは予期せず終了しました。",
- "report.crash.action": "問題を報告"
+ "report.crash.action": "問題を報告",
+ "report.no_log": "ログはまだありません。"
 }

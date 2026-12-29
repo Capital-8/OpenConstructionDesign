@@ -22,5 +22,6 @@
  "report.crash.action": "Relatar um problema",
  "cmd.app.show_log": "Mostrar o registo",
  "cmd.app.show_log.desc": "Mostra na pasta o registo do último encerramento inesperado ou o registo de arranque. Permanece neste computador.",
- "report.ended.notice": "A sessão anterior terminou de forma inesperada."
+ "report.ended.notice": "A sessão anterior terminou de forma inesperada.",
+ "report.no_log": "Ainda não há registo."
 }

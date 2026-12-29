@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Бұл қабаттар файлы емес",
  "dwg_layers.err.version": "Бұл бағдарлама қабаттар файлының {version} нұсқасын оқымайды",
  "dwg_layers.err.part": "{row}-жол: сызбаның {part} бөлігі жоқ",
- "dwg_layers.err.value": "{part}: атауын, түсін немесе қалыңдығын оқу мүмкін емес"
+ "dwg_layers.err.value": "{part}: атауын, түсін немесе қалыңдығын оқу мүмкін емес",
+ "cmd.view.dwg_layers": "DWG қабаттары…",
+ "cmd.view.dwg_layers.desc": "DWG сызбасының әр бөлігіне қабат атауын және сызық қалыңдығын береді."
 }

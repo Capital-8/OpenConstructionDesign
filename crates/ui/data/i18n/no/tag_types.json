@@ -21,5 +21,7 @@
  "tagt.save_first": "Lagre typen først",
  "tagt.empty": "Legg til minst én parameter",
  "tagt.given": "Endrede merkelapper: {n}",
- "tagt.failed": "Merkelapptyper: {e}"
+ "tagt.failed": "Merkelapptyper: {e}",
+ "cmd.ann.tag_types": "Merkelapptyper…",
+ "cmd.ann.tag_types.desc": "Angir hvilke parametere en merkelapp viser og på hvor mange linjer."
 }

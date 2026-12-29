@@ -22,5 +22,6 @@
  "report.model.fail": "Model nusxasini yaratib bo'lmadi, hech narsa saqlanmadi: {err}",
  "report.crash.notice": "Oldingi seans nosozlik bilan tugadi.",
  "report.ended.notice": "Oldingi seans kutilmaganda tugadi.",
- "report.crash.action": "Muammo haqida xabar berish"
+ "report.crash.action": "Muammo haqida xabar berish",
+ "report.no_log": "Hozircha jurnal yo'q."
 }

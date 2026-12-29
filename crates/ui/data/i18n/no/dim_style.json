@@ -30,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "En endring her endrer alt i prosjektet med denne stilen.",
  "dim_style.hint_unset": "Uten stil følger målet tegningsstandarden. Shift+klikk velger flere mål.",
- "dim_style.hint_unset_text": "Velg en stil eller skriv en høyde: den blir en stil for de valgte tekstene."
+ "dim_style.hint_unset_text": "Velg en stil eller skriv en høyde: den blir en stil for de valgte tekstene.",
+ "dim_style.templates": "Visningsmaler med denne stilen: {n}"
 }

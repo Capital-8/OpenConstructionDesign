@@ -30,5 +30,6 @@
  "dim_style.text_named": "Teksto {h} mm",
  "dim_style.hint": "Ang pagbabago rito ay nagbabago sa lahat ng may ganitong estilo sa proyekto.",
  "dim_style.hint_unset": "Kung walang estilo, sumusunod ang sukat sa pamantayan ng guhit. Shift+click para pumili pa ng mga sukat.",
- "dim_style.hint_unset_text": "Pumili ng estilo o mag-type ng taas: magiging estilo ito ng mga napiling teksto."
+ "dim_style.hint_unset_text": "Pumili ng estilo o mag-type ng taas: magiging estilo ito ng mga napiling teksto.",
+ "dim_style.templates": "Mga view template na may ganitong estilo: {n}"
 }

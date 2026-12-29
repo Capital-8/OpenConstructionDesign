@@ -504,54 +504,66 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
 
 /// One parameter of a line. True: remove it.
 fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &mut TagPart) -> bool {
-    ui.horizontal_wrapped(|ui| {
-        let now = source_at(list, &p.src);
-        let mut names: Vec<String> = list.iter().map(|s| s.label.clone()).collect();
-        // a source this category does not list stays until another is chosen
-        if now.is_none() {
-            names.push(match &p.src {
-                TagSrc::Param(_, n) | TagSrc::Prop(n) => n.clone(),
-                s => t(built_in(s).0),
+    // the fields wrap in a column of their own, so the cross stands at the end of the first line
+    ui.horizontal_top(|ui| {
+        let w = ui.available_width() - th.d().control_sm - ui.spacing().item_spacing.x;
+        let fields = egui::vec2(w, ui.spacing().interact_size.y);
+        ui.allocate_ui(fields, |ui| {
+            kit::column(ui, |ui| {
+                ui.set_width(w);
+                ui.horizontal_wrapped(|ui| part_fields(ui, th, list, at, p));
             });
-        }
-        let mut k = now.unwrap_or(names.len() - 1);
-        if pick(ui, th, ("tagt.src", at), &mut k, &names, PICK_W) {
-            if let Some(s) = list.get(k) {
-                p.src = s.src.clone();
-            }
-        }
-        for (key, buf) in [("tagt.prefix", &mut p.prefix), ("tagt.suffix", &mut p.suffix)] {
-            let label = t(key);
-            TextField::new(buf)
-                .id_salt((key, at))
-                .hint(&label)
-                .width(AFFIX_W)
-                .labelled_by(egui::Id::new((key, at, "label")), &label)
-                .show(ui, th);
-        }
-        let measure = list.get(k).map_or(Measure::Text, |s| s.measure);
-        if matches!(measure, Measure::Length | Measure::Size) {
-            let units: Vec<TagUnit> =
-                TagUnit::ALL.into_iter().filter(|u| measure == Measure::Length || !matches!(u, TagUnit::Mm | TagUnit::Cm)).collect();
-            let labels: Vec<String> = units.iter().map(|u| unit_label(*u)).collect();
-            let mut u = units.iter().position(|u| *u == p.unit).unwrap_or(0);
-            if pick(ui, th, ("tagt.unit", at), &mut u, &labels, UNIT_W) {
-                p.unit = units[u];
-            }
-            widgets::checkbox(ui, th, &mut p.symbol, &t("tagt.symbol"));
-        }
-        if measure != Measure::Text {
-            caption(ui, th, &t("tagt.decimals"));
-            let mut names = vec![t("dset.dlg.auto")];
-            names.extend((0..=MOST_DECIMALS).map(|n| n.to_string()));
-            let mut n = p.decimals.map_or(0, |n| usize::from(n.min(MOST_DECIMALS)) + 1);
-            if pick(ui, th, ("tagt.dec", at), &mut n, &names, UNIT_W) {
-                p.decimals = n.checked_sub(1).map(|n| n as u8);
-            }
-        }
+        });
         widgets::close_button(ui, &t("annot_text.legend.remove")).clicked()
     })
     .inner
+}
+
+fn part_fields(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &mut TagPart) {
+    let now = source_at(list, &p.src);
+    let mut names: Vec<String> = list.iter().map(|s| s.label.clone()).collect();
+    // a source this category does not list stays until another is chosen
+    if now.is_none() {
+        names.push(match &p.src {
+            TagSrc::Param(_, n) | TagSrc::Prop(n) => n.clone(),
+            s => t(built_in(s).0),
+        });
+    }
+    let mut k = now.unwrap_or(names.len() - 1);
+    if pick(ui, th, ("tagt.src", at), &mut k, &names, PICK_W) {
+        if let Some(s) = list.get(k) {
+            p.src = s.src.clone();
+        }
+    }
+    for (key, buf) in [("tagt.prefix", &mut p.prefix), ("tagt.suffix", &mut p.suffix)] {
+        let label = t(key);
+        TextField::new(buf)
+            .id_salt((key, at))
+            .hint(&label)
+            .width(AFFIX_W)
+            .labelled_by(egui::Id::new((key, at, "label")), &label)
+            .show(ui, th);
+    }
+    let measure = list.get(k).map_or(Measure::Text, |s| s.measure);
+    if matches!(measure, Measure::Length | Measure::Size) {
+        let units: Vec<TagUnit> =
+            TagUnit::ALL.into_iter().filter(|u| measure == Measure::Length || !matches!(u, TagUnit::Mm | TagUnit::Cm)).collect();
+        let labels: Vec<String> = units.iter().map(|u| unit_label(*u)).collect();
+        let mut u = units.iter().position(|u| *u == p.unit).unwrap_or(0);
+        if pick(ui, th, ("tagt.unit", at), &mut u, &labels, UNIT_W) {
+            p.unit = units[u];
+        }
+        widgets::checkbox(ui, th, &mut p.symbol, &t("tagt.symbol"));
+    }
+    if measure != Measure::Text {
+        caption(ui, th, &t("tagt.decimals"));
+        let mut names = vec![t("dset.dlg.auto")];
+        names.extend((0..=MOST_DECIMALS).map(|n| n.to_string()));
+        let mut n = p.decimals.map_or(0, |n| usize::from(n.min(MOST_DECIMALS)) + 1);
+        if pick(ui, th, ("tagt.dec", at), &mut n, &names, UNIT_W) {
+            p.decimals = n.checked_sub(1).map(|n| n as u8);
+        }
+    }
 }
 
 /// The window with a stored type of several lines, at the question before a delete.

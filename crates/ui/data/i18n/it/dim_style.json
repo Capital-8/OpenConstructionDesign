@@ -30,5 +30,6 @@
  "dim_style.text_named": "Testo {h} mm",
  "dim_style.hint": "Una modifica qui cambia tutto ciò che ha questo stile nel progetto.",
  "dim_style.hint_unset": "Senza stile la quota segue la norma del disegno. Maiusc+clic seleziona altre quote.",
- "dim_style.hint_unset_text": "Scegliere uno stile o digitare un’altezza: diventa uno stile dei testi selezionati."
+ "dim_style.hint_unset_text": "Scegliere uno stile o digitare un’altezza: diventa uno stile dei testi selezionati.",
+ "dim_style.templates": "Modelli di vista con questo stile: {n}"
 }

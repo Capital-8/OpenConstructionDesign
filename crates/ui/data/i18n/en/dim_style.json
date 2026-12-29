@@ -30,5 +30,6 @@
  "dim_style.text_named": "Text {h} mm",
  "dim_style.hint": "A change here changes everything in the project that has this style.",
  "dim_style.hint_unset": "Without a style a dimension follows the drawing standard. Shift+click selects more dimensions.",
- "dim_style.hint_unset_text": "Choose a style, or type a height: it becomes a style of the selected texts."
+ "dim_style.hint_unset_text": "Choose a style, or type a height: it becomes a style of the selected texts.",
+ "dim_style.templates": "View templates with this style: {n}"
 }

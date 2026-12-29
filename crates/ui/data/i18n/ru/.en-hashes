@@ -1225,5 +1225,13 @@
 "param_drop.codes": "dea740f6",
 "param_drop.confirm_codes": "487d02fb",
 "param_drop.intro_type": "9c50ca89",
-"param_drop.title_codes": "6075d74f"
+"param_drop.title_codes": "6075d74f",
+"cmd.view.sheet_numbers": "f139cbde",
+"cmd.view.sheet_numbers.desc": "06f3a1f2",
+"cmd.view.dwg_layers": "a9a9034f",
+"cmd.view.dwg_layers.desc": "8dc3afb1",
+"cmd.ann.tag_types": "5688a798",
+"cmd.ann.tag_types.desc": "85beed8e",
+"dim_style.templates": "134b715a",
+"report.no_log": "320c5513"
 }

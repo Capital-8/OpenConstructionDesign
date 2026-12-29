@@ -35,7 +35,8 @@ struct Seen {
     dim_worn: BTreeSet<Option<i64>>,
     text_worn: BTreeSet<Option<i64>>,
     /// Everything in the project that wears the one style shown: dimensions, outer chains of views.
-    dim_users: (usize, usize),
+    /// Dimensions, views, view templates.
+    dim_users: (usize, usize, usize),
     text_users: usize,
 }
 
@@ -53,7 +54,7 @@ fn read(ed: &Editor, dims: &[i64]) -> Result<Seen, ddc_model::Error> {
     let dim_worn = m.dim_styles_of(dims, &chains)?;
     let text_worn = m.text_styles_of(&texts)?;
     Ok(Seen {
-        dim_users: one(&dim_worn).map_or(Ok((0, 0)), |i| m.dim_style_users(i))?,
+        dim_users: one(&dim_worn).map_or(Ok((0, 0, 0)), |i| m.dim_style_users(i))?,
         text_users: one(&text_worn).map_or(Ok(0), |i| m.text_style_users(i))?,
         dims: dims.to_vec(),
         chains,
@@ -178,12 +179,15 @@ pub(crate) fn ask_shown(ctx: &egui::Context, id: i64) {
 }
 
 /// The question before the shown style goes; true when it is to go. `pressed`: the delete button.
-fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize), pressed: bool) -> bool {
+fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize, usize), pressed: bool) -> bool {
     let key = ask_id();
     let Some(s) = shown.filter(|s| ui_kit::asking(ui.ctx(), key, &s.id, pressed)) else {
         return false;
     };
     ui_kit::warn_note(ui, crate::tr("dim_style.delete_ask", &[("name", &s.name), ("n", &users.0.to_string()), ("m", &users.1.to_string())]));
+    if users.2 > 0 {
+        ui_kit::warn_note(ui, crate::tr("dim_style.templates", &[("n", &users.2.to_string())]));
+    }
     let th = ddc_ui::theme::of(ui.ctx());
     let answers = ui.horizontal_wrapped(|ui| {
         let yes = ui_kit::confirm_danger_button(ui, t("dim_style.delete"), true).clicked();
@@ -222,6 +226,9 @@ fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
         let (n, views) = (seen.dim_users.0.to_string(), seen.dim_users.1.to_string());
         ui_kit::quiet_note(ui, t("dim_style.users"));
         ui_kit::quiet_note(ui, crate::tr("dim_style.used", &[("n", &n), ("m", &views)]));
+        if seen.dim_users.2 > 0 {
+            ui_kit::quiet_note(ui, crate::tr("dim_style.templates", &[("n", &seen.dim_users.2.to_string())]));
+        }
     }
     let (new, pressed) = buttons(ui, shown.is_some());
     let del = ask_delete(ui, shown, seen.dim_users, pressed);

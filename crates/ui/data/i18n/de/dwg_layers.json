@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Das ist keine Layerdatei",
  "dwg_layers.err.version": "Dieses Programm liest Version {version} der Layerdatei nicht",
  "dwg_layers.err.part": "Zeile {row}: Es gibt keinen Zeichnungsteil {part}",
- "dwg_layers.err.value": "{part}: Name, Farbe oder Stärke ist nicht lesbar"
+ "dwg_layers.err.value": "{part}: Name, Farbe oder Stärke ist nicht lesbar",
+ "cmd.view.dwg_layers": "DWG-Layer…",
+ "cmd.view.dwg_layers.desc": "Legt Layername und Linienstärke für jeden Teil einer DWG-Zeichnung fest."
 }

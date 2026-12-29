@@ -70,6 +70,7 @@ ann.dim_auto | P R C | - | ? | ? | todo |
 ann.text | P R M | - | ? | ? | todo |
 ann.tag | P R M C | - | ? | ? | todo |
 ann.tag_all | P R | - | ? | ? | todo |
+ann.tag_types | P | - | 0 | once | run |
 ann.leader | P R | - | ? | ? | todo |
 ann.detail | P R | - | ? | ? | todo |
 ann.region | P R | - | ? | ? | todo |
@@ -436,6 +437,8 @@ str.analytical_export | P R | - | ? | ? | todo |
 str.modal_run | P | - | 0 | once | run |
 view.range | P R | - | ? | ? | todo |
 view.sheet_set | P R D | - | ? | ? | todo |
+view.dwg_layers | P | - | 0 | once | run |
+view.sheet_numbers | P | - | 0 | once | run |
 view.sheets_for_levels | P R D | - | ? | ? | todo |
 view.print_sheets | P R D | - | ? | ? | todo |
 arch.dormer | P R C | - | ? | ? | todo |

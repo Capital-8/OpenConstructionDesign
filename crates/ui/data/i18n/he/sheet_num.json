@@ -13,5 +13,7 @@
  "sheet_num.gap": "חסרים בין {from} ל-{to}: {n}",
  "sheet_num.off": "{number} אינו תואם לתבנית {pattern}",
  "sheet_num.err.pattern": "התבנית היא טקסט משלך עם רצף אחד של סימני # עבור המונה, לדוגמה {example}",
- "sheet_num.err.range": "המספר הראשון והצעד הם מספרים שלמים עד {max}, והצעד לפחות 1"
+ "sheet_num.err.range": "המספר הראשון והצעד הם מספרים שלמים עד {max}, והצעד לפחות 1",
+ "cmd.view.sheet_numbers": "מספרי גיליונות…",
+ "cmd.view.sheet_numbers.desc": "ממספר את הגיליונות לפי תבנית אחת. תחילה מוצגים המספרים הישנים והחדשים."
 }

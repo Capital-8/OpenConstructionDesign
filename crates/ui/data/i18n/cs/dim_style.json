@@ -30,5 +30,6 @@
  "dim_style.text_named": "Text {h} mm",
  "dim_style.hint": "Změna zde změní v projektu vše s tímto stylem.",
  "dim_style.hint_unset": "Bez stylu se kóta řídí normou výkresu. Shift+klik vybere další kóty.",
- "dim_style.hint_unset_text": "Vyberte styl nebo zadejte výšku: stane se stylem vybraných textů."
+ "dim_style.hint_unset_text": "Vyberte styl nebo zadejte výšku: stane se stylem vybraných textů.",
+ "dim_style.templates": "Šablony pohledu s tímto stylem: {n}"
 }

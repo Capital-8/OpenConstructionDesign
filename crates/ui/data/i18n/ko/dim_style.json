@@ -30,5 +30,6 @@
  "dim_style.text_named": "문자 {h} mm",
  "dim_style.hint": "여기서 바꾸면 프로젝트에서 이 스타일을 쓰는 모든 것이 바뀝니다.",
  "dim_style.hint_unset": "스타일이 없는 치수는 도면 표준을 따릅니다. Shift+클릭으로 치수를 더 선택합니다.",
- "dim_style.hint_unset_text": "스타일을 고르거나 높이를 입력하세요. 선택한 문자의 스타일이 됩니다."
+ "dim_style.hint_unset_text": "스타일을 고르거나 높이를 입력하세요. 선택한 문자의 스타일이 됩니다.",
+ "dim_style.templates": "이 스타일을 쓰는 뷰 템플릿: {n}"
 }

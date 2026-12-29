@@ -21,5 +21,7 @@
  "tagt.save_first": "Zuerst den Typ speichern",
  "tagt.empty": "Mindestens einen Parameter hinzufügen",
  "tagt.given": "Geänderte Kennzeichnungen: {n}",
- "tagt.failed": "Kennzeichnungstypen: {e}"
+ "tagt.failed": "Kennzeichnungstypen: {e}",
+ "cmd.ann.tag_types": "Kennzeichnungstypen…",
+ "cmd.ann.tag_types.desc": "Legt fest, welche Parameter eine Kennzeichnung zeigt und in wie vielen Zeilen."
 }

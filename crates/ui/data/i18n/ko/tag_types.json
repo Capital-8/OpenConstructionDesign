@@ -21,5 +21,7 @@
  "tagt.save_first": "먼저 유형을 저장하세요",
  "tagt.empty": "매개변수를 하나 이상 추가하세요",
  "tagt.given": "변경된 태그: {n}",
- "tagt.failed": "태그 유형: {e}"
+ "tagt.failed": "태그 유형: {e}",
+ "cmd.ann.tag_types": "태그 유형…",
+ "cmd.ann.tag_types.desc": "태그에 표시할 매개변수와 줄 수를 지정합니다."
 }

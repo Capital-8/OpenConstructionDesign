@@ -21,5 +21,7 @@
  "tagt.save_first": "Save the type first",
  "tagt.empty": "Add at least one parameter",
  "tagt.given": "Tags changed: {n}",
- "tagt.failed": "Tag types: {e}"
+ "tagt.failed": "Tag types: {e}",
+ "cmd.ann.tag_types": "Tag types…",
+ "cmd.ann.tag_types.desc": "Sets which parameters a tag shows and in how many lines."
 }

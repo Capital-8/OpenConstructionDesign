@@ -22,5 +22,6 @@
  "report.model.fail": "মডেলের কপি তৈরি করা যায়নি, কিছু সংরক্ষিত হয়নি: {err}",
  "report.crash.notice": "আগের সেশন ক্র্যাশসহ শেষ হয়েছে।",
  "report.ended.notice": "আগের সেশন অপ্রত্যাশিতভাবে শেষ হয়েছে।",
- "report.crash.action": "সমস্যা জানান"
+ "report.crash.action": "সমস্যা জানান",
+ "report.no_log": "এখনও কোনো লগ নেই।"
 }

@@ -1945,6 +1945,7 @@ impl PlanView {
         plan_hud::paint_bar(&painter, hud.bar, bar_px.min(hud.bar.width()), &bar_text, t);
         // in select mode the shell shows the welcome card instead
         let empty = crate::plan_empty::drawn(ed) == 0
+            && !crate::plan_empty::annotated(ed)
             && !crate::shell::model_has_elements(ed)
             && ed.chain().is_empty()
             && !self.b.vis.any()
@@ -2010,6 +2011,10 @@ impl PlanView {
             phase: !v.phase.hide.is_empty(),
             graphics: !v.gfx.hide.is_empty() || !v.hidden.is_empty(),
         };
+        // what is hidden is still said over dimensions; an empty level is not empty with them
+        if total == 0 && crate::plan_empty::annotated(ed) {
+            return None;
+        }
         let other = if total == 0 {
             crate::bigfile::first_level(&ed.model).filter(|l| *l != ed.level)
         } else {
