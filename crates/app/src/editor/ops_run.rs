@@ -1056,6 +1056,11 @@ mod tests {
         e.tool.handle_in(e.ix.draft_mut(), Event::Click(v2(0.0, 5.0)));
         e.tool.handle_in(e.ix.draft_mut(), Event::Click(v2(3.0, 5.0)));
         assert!(matches!(e.tool.handle_in(e.ix.draft_mut(), Event::Key(Key::Enter)), Outcome::Error(_)));
+        assert_eq!(e.wall_draft().points.len(), 2, "they wait for the third");
+        for left in [1, 0] {
+            e.tool.handle_in(e.ix.draft_mut(), Event::Key(Key::Escape));
+            assert_eq!(e.wall_draft().points.len(), left);
+        }
         let j0 = e.model.journal_len().unwrap();
         e.commit_spline_wall(&pts);
         assert_eq!(e.status, Some(crate::tr("spline.wt.added", &[])));

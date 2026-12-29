@@ -599,6 +599,8 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let mut delete = false;
     let mut undo_drag = false;
     let dragging = e.drag.is_some() || e.body.is_some() || e.has_points();
+    // the value as it will read after this frame's keys: `300cm` may come in one frame
+    let mut buf = e.typing.clone().unwrap_or_default();
     let mut number = e.typing.as_deref().is_some_and(|s| !s.trim().is_empty());
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
@@ -654,6 +656,9 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                     Some(Key3::Tab) if !tab => true,
                     Some(k) if busy || (k == Key3::Tab) => {
                         if *pressed {
+                            if k == Key3::Back {
+                                buf.pop();
+                            }
                             keys.push(k);
                         }
                         false
@@ -683,7 +688,6 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
             egui::Event::Text(t) if text => {
-                let mut buf = e.typing.clone().unwrap_or_default();
                 for c in t.chars() {
                     // a letter belongs to a value once one is being typed (`300cm`)
                     if ";/' ".contains(c) || crate::units::typed_char(&buf, c) {
