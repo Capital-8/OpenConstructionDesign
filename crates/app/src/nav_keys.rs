@@ -187,6 +187,7 @@ fn typing(app: &EditorApp) -> bool {
         || (app.view3d && app.view.e3.reads_keys(&app.ed))
         || app.ed.joint_view.takes_keys()
         || app.ed.is_busy()
+        || app.sview.level_tool
         || (plan_shown && (app.plan.b.active() || app.plan.drawings.grip_held()))
 }
 
