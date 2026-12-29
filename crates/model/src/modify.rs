@@ -2339,9 +2339,14 @@ impl Model {
         Ok(())
     }
 
-    /// Move by `v` that lets go of the joins: walls and beams outside `ts` stay where they are.
+    /// Move by `v` that lets go of the joins: walls, beams, pipes, ducts and trays outside `ts`
+    /// stay where they are. A device hosted on a moved element goes with it and keeps its runs.
     pub fn move_disjoined(&mut self, ts: &[Target], v: P) -> Result<(), Error> {
-        self.mep_follow("wall_move", ts, false, |m| {
+        let mut hosted = vec![];
+        for &t in ts {
+            hosted.extend(self.hung_on(t)?.into_iter().filter(|c| !ts.contains(&Target::Component(*c))));
+        }
+        self.keep_joined("wall_move", &hosted, |m| {
             m.modify("wall_move", |db, s| {
                 validate(db, ts)?;
                 apply(db, s, ts, Xf::translate(v), false).map(|_| ())
