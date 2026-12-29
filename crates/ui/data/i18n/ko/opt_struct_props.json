@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "줄기초: 벽 클릭 (호스트 끄기 시 첫 점) · Esc — 취소",
  "hint.strip_footing.end": "줄기초: 끝점 선택 · Esc — 취소",
  "hint.raft.first": "기초 슬래브: 첫 윤곽점 선택 · Esc — 취소",
- "hint.raft.next": "기초 슬래브: 다음 점 · Enter — 완료 · Esc — 취소",
+ "hint.raft.next": "기초 슬래브: 다음 점 · Enter — 완료 · Esc — 마지막 점 제거, 점이 없으면 취소",
  "hint.brace.first": "가새: 시작점 선택 (기둥/보에 스냅) · Esc — 취소",
  "hint.brace.end": "가새: 끝점 선택 · Esc — 취소",
  "hint.truss.first": "트러스: 하현재 시작점 선택 · Esc — 취소",

@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Trakasti temelj: kliknite zid (ili prvu točku uz isključeno odabiranje domaćina) · Esc — odustani",
  "hint.strip_footing.end": "Trakasti temelj: odaberite krajnju točku · Esc — odustani",
  "hint.raft.first": "Temeljna ploča: odaberite prvu točku obrisa · Esc — odustani",
- "hint.raft.next": "Temeljna ploča: sljedeća točka · Enter — završi · Esc — odustani",
+ "hint.raft.next": "Temeljna ploča: sljedeća točka · Enter — završi · Esc — ukloni zadnju točku; bez točaka — odustani",
  "hint.brace.first": "Dijagonala: odaberite početnu točku (hvata se na stup/gredu) · Esc — odustani",
  "hint.brace.end": "Dijagonala: odaberite krajnju točku · Esc — odustani",
  "hint.truss.first": "Rešetka: odaberite početak donjeg pojasa · Esc — odustani",
