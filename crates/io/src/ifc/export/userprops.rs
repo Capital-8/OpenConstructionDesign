@@ -1558,7 +1558,7 @@ mod tests {
             m.props("wall", id).unwrap().into_iter().map(|p| p.0).filter(|k| k.starts_with("Classification.")).collect()
         };
         // the file's automatic Uniclass code is a system this project lacks: it stays a property
-        assert_eq!(kept(&d, dw), ["Classification.Uniclass"], "no second copy");
+        assert_eq!(kept(&d, dw), ["Classification.Uniclass 2015"], "no second copy");
         assert_eq!(refs(&export_ifc(&d).unwrap()), r);
         // back into the same project: the code stays the one of the category
         import_ifc(&mut m, t.as_bytes()).unwrap();
