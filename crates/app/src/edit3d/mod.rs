@@ -2026,7 +2026,8 @@ impl Edit3d {
                 }
                 if let Some(c) = &mut self.create {
                     if let Some(cur) = target {
-                        if c.kind == create::Kind::Column && c.post.is_none() {
+                        if c.kind == create::Kind::Column {
+                            // every frame: the type, height or level may change while armed
                             c.post = Some(create::column_post(ed, f64::from(cur.z)));
                         }
                         let pv = c.preview(cur);

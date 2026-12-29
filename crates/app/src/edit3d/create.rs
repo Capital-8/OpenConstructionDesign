@@ -38,7 +38,7 @@ pub struct Create {
     pub pts: Vec<Vec3>,
     /// What the direction aids hold between two moves.
     pub aim: crate::angle_aid::Aim,
-    /// Half sizes of the column section and its height, read once for the preview.
+    /// Half sizes of the column section and its height under the cursor, for the preview.
     pub post: Option<(f32, f32, f32)>,
 }
 
