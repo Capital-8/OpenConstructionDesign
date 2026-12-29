@@ -268,6 +268,12 @@ def site_problems(app):
     return out
 
 
+def htaccess(version):
+    """site.htaccess for the build of `version`."""
+    text = (HERE / "site.htaccess").read_bytes().decode()
+    return text.replace("__VERSION__", re.escape(version))
+
+
 def site(zpath, app):
     """Add the packed copies and the .htaccess to a site folder holding the same bundle in `editor/`.
     Copies that were there before are removed, also when the rest fails."""
@@ -292,7 +298,7 @@ def site(zpath, app):
         Path(f"{p}.br").write_bytes(brotli.compress(raw, quality=11, lgwin=24))
         Path(f"{p}.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
         n += 2
-    (app / ".htaccess").write_bytes((HERE / "site.htaccess").read_bytes())
+    (app / ".htaccess").write_bytes(htaccess(doc["version"]).encode())
     problems = site_problems(app)
     if problems:
         raise ValueError("; ".join(problems))

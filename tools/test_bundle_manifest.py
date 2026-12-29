@@ -169,7 +169,7 @@ class BundleManifest(unittest.TestCase):
             self.assertEqual(sorted(kinds), ["ddc", "ttf", "wasm"])
 
     def test_only_a_file_asked_by_an_exact_version_is_kept_for_a_year(self):
-        text = (WEB / "site.htaccess").read_text(encoding="utf-8")
+        text = bm.htaccess("2.1.5")
         query = re.search(r"RewriteCond %\{QUERY_STRING\} (\S+)", text).group(1)
         skip = re.search(r"RewriteCond %\{REQUEST_URI\} !(\S+)", text).group(1)
         rule = re.search(r"RewriteRule (\S+) - \[E=DDC_VER:1\]", text).group(1)
@@ -178,8 +178,10 @@ class BundleManifest(unittest.TestCase):
             return bool(re.search(query, q) and not re.search(skip, "/app/" + path) and re.search(rule, path))
 
         for path in ("editor/ddc_web_editor_bg.wasm", "editor/i18n/de.json", "samples/housing.ddc"):
-            self.assertTrue(year(path, "v=2.1.5") and year(path, "v=2.1.5-web.2"), path)
-            self.assertFalse(year(path, "") or year(path, "v=latest"), path)
+            self.assertTrue(year(path, "v=2.1.5"), path)
+            # the server sends today's file whatever the query asks, so only today's version is kept
+            for other in ("", "v=latest", "v=2.1.4", "v=2.1.50", "v=2.1.5-web.2", "v=2x1.5"):
+                self.assertFalse(year(path, other), path + other)
         for path in ("editor/manifest.json", "index.html", ""):
             self.assertFalse(year(path, "v=2.1.5"), path)
         long = [x.split()[-1] for x in text.splitlines() if "max-age" in x]
@@ -266,6 +268,7 @@ class BundleManifest(unittest.TestCase):
         self.assertEqual(gzip.decompress((app / "editor/ddc_web_editor_bg.wasm.gz").read_bytes()), wasm)
         self.assertEqual(brotli.decompress((app / "samples/a.ddc.br").read_bytes()), b"model" * 100)
         self.assertIn("RewriteRule", (app / ".htaccess").read_text(encoding="utf-8"))
+        self.assertIn(r"^v=0\.0\.1$", (app / ".htaccess").read_text(encoding="utf-8"))
         sample = app / "samples/a.ddc"
         sample.write_bytes(b"a new sample under old copies")
         self.assertEqual(bm.site_problems(app), ["samples/a.ddc.br: does not unpack to its file",
