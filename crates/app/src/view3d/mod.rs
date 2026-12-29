@@ -122,6 +122,7 @@ pub const LABEL_KEYS: &[&str] = &[
     "v3d.home.set",
     "v3d.home.reset",
     "v3d.home.tip",
+    "sb.more.title",
     "cmd.view.orbit_center",
     "cmd.view.orbit_auto",
     "cmd.view.zoom_fit",
