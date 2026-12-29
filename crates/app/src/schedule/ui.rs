@@ -140,6 +140,8 @@ pub struct View {
     scroll_x: Option<f32>,
     /// Horizontal viewport of the grid last frame: (offset, width).
     hview: (f32, f32),
+    /// The columns of numbers were measured since the rows last changed.
+    widened: bool,
     /// Set while the table is read from the right.
     from_right: Option<cols::FromRight>,
     visible: std::ops::Range<usize>,
@@ -201,6 +203,7 @@ impl Default for View {
             scroll_to: None,
             scroll_x: None,
             hview: (0.0, f32::MAX),
+            widened: false,
             from_right: None,
             visible: 0..0,
             export_path: dir.join(crate::tr("sch.ui.file", &[])).to_string_lossy().into_owned(),
@@ -258,6 +261,7 @@ impl View {
             return;
         }
         self.dirty = false;
+        self.widened = false;
         let t = &self.tabs[self.cat.index()];
         let Some(tb) = self.table.as_ref() else {
             (self.ord, self.lines, self.tot) = (vec![], vec![], vec![]);
@@ -547,6 +551,9 @@ impl View {
             self.anchor = None;
             self.scroll_to = Some(0.0);
         }
+        if self.table.as_ref().is_some_and(|t| t.cat == self.cat) {
+            self.widen_numbers(ui, u, &body);
+        }
         self.cursor_keys(ui.ctx(), rh, u);
         let Some(tb) = self.table.as_ref().filter(|t| t.cat == self.cat) else {
             return acts;
@@ -591,7 +598,11 @@ impl View {
         let gutter = ui.spacing().scroll.allocated_width();
         // a point less than the pane shows: content as wide as the pane may round to wider
         let room = self.from_right.map_or(pane.span(), |f| f.room(pane.span())) - 1.0;
-        let wide = if turned { (total_w + gutter).max(room) } else { total_w };
+        let wide = match (turned, empty) {
+            (true, _) => (total_w + gutter).max(room),
+            (false, true) => total_w,
+            (false, false) => total_w + gutter,
+        };
         let (asked, was) = (self.scroll_x.take(), self.hview.0);
         let to = if turned {
             let from = self.from_right.unwrap_or_default();
@@ -802,9 +813,10 @@ impl View {
                                     let (rr, resp) = line(ui, &lay, rh, sense);
                                     let colors = (pri, sec, stripe);
                                     let folded = key.is_some_and(|k| self.folded.contains(k));
-                                    group_line(ui, rr, l, tb, &cols, &lay, &body, colors, u, folded);
+                                    let cut = group_line(ui, rr, l, tb, &cols, &lay, &body, colors, u, folded);
                                     if let Some(k) = key {
                                         let tip = crate::tr(if folded { "sch.group_unfold" } else { "sch.group_fold" }, &[]);
+                                        let tip = cut.map_or(tip.clone(), |s| format!("{s}\n{tip}"));
                                         if resp.on_hover_text(tip).clicked() {
                                             toggled = Some(k.clone());
                                         }
@@ -973,14 +985,13 @@ impl View {
                     };
                     let f = egui::FontId::new(body.size, body.family.clone());
                     let right = c.kind.numeric() && tj.is_some();
-                    lay.paint_cell(ui, r, 0.0, &s, f, pri, right);
-                    if let Some(p) = part {
-                        ui.interact(r, ui.id().with(("sch_partial", j)), Sense::hover()).on_hover_text(p.tip());
-                    }
+                    let cut = lay.paint_cell(ui, r, 0.0, &s, f, pri, right);
+                    let tips = cut.then_some(s).into_iter().chain(part.map(|p| p.tip())).collect();
+                    cols::cell_tip(ui, r, ui.id().with(("sch_partial", j)), tips);
                 }
             });
         let view = hout.inner_rect.width();
-        self.hview = (hout.state.offset.x, view);
+        self.hview = (hout.state.offset.x, view - gutter);
         if turned {
             let from = self.from_right.get_or_insert_with(Default::default);
             let at = from.note(wide, pane.span(), view, hout.state.offset.x);
@@ -1208,7 +1219,7 @@ fn line(ui: &mut egui::Ui, lay: &cols::Lay, h: f32, sense: Sense) -> (Rect, egui
     (rr, ui.interact(rr, id, sense))
 }
 
-/// A group header or its subtotal.
+/// A group header or its subtotal. Returns the text of a header that is not shown whole.
 #[allow(clippy::too_many_arguments)]
 fn group_line(
     ui: &egui::Ui,
@@ -1221,32 +1232,27 @@ fn group_line(
     (pri, sec, fill): (egui::Color32, egui::Color32, egui::Color32),
     u: Units,
     folded: bool,
-) {
+) -> Option<String> {
+    use ddc_ui::widgets::text::paint_shown;
     let p = ui.painter();
     match l {
         Line::Head { depth, text, n } => {
             p.rect_filled(rr, 0.0, fill);
             let indent = 6.0 + *depth as f32 * 14.0;
-            let n = fmt_num(*n as f64, 0);
-            if lay.turned {
-                let p = p.with_clip_rect(rr.intersect(ui.clip_rect()));
+            let say = format!("{text} · {}", fmt_num(*n as f64, 0));
+            let mut r = rr;
+            let cut = if lay.turned {
                 let at = egui::pos2(rr.right() - indent, rr.center().y);
                 let mark = if folded { "◂" } else { "▾" };
                 let mark = p.text(at, Align2::RIGHT_CENTER, mark, body.clone(), pri);
-                let say = format!("{text} · {n}");
-                let say = ddc_ui::rtl::display_for(&say, true);
-                let at = egui::pos2(mark.left() - 4.0, at.y);
-                p.text(at, Align2::RIGHT_CENTER, say, body.clone(), pri);
-                return;
-            }
-            let x = rr.left() + indent;
-            p.with_clip_rect(rr).text(
-                egui::pos2(x, rr.center().y),
-                Align2::LEFT_CENTER,
-                format!("{} {text} · {}", if folded { "▸" } else { "▾" }, n),
-                body.clone(),
-                pri,
-            );
+                r.max.x = mark.left() - 4.0;
+                paint_shown(ui, r, &say, body.clone(), pri, egui::Align::Max)
+            } else {
+                r.min.x += indent;
+                let line = format!("{} {say}", if folded { "▸" } else { "▾" });
+                paint_shown(ui, r, &line, body.clone(), pri, egui::Align::Min)
+            };
+            return cut.then_some(say);
         }
         Line::Sub { depth, tot, n, common, agg, part } => {
             for (k, &j) in cols.iter().enumerate() {
@@ -1268,24 +1274,22 @@ fn group_line(
                 if s.is_empty() {
                     continue;
                 }
-                lay.paint_cell(ui, r, indent, &s, body.clone(), sec, right);
+                let cut = lay.paint_cell(ui, r, indent, &s, body.clone(), sec, right);
+                let mut tips: Vec<String> = cut.then_some(s).into_iter().collect();
                 if let Some(p) = part {
-                    ui.interact(r, ui.id().with(("sch.sub_partial", rr.min.y as i32, j)), Sense::hover()).on_hover_text(p.tip());
-                    continue;
-                }
-                if let Some(a) = agg.get(j).copied().flatten().filter(|a| a.count > 0) {
+                    tips.push(p.tip());
+                } else if let Some(a) = agg.get(j).copied().flatten().filter(|a| a.count > 0) {
                     let at = |x: f64| fmt(&Val::N(x), c.kind, u);
-                    let tip = crate::tr(
+                    tips.push(crate::tr(
                         "sch.agg_tip",
                         &[
                             ("n", &fmt_num(a.count as f64, 0)),
                             ("min", &at(a.min)),
                             ("max", &at(a.max)),
                         ],
-                    );
-                    ui.interact(r, ui.id().with(("sch.agg", rr.min.y as i32, j)), Sense::hover())
-                        .on_hover_text(tip);
+                    ));
                 }
+                cols::cell_tip(ui, r, ui.id().with(("sch.agg", rr.min.y as i32, j)), tips);
             }
             p.line_segment(
                 [rr.left_bottom(), rr.right_bottom()],
@@ -1294,6 +1298,7 @@ fn group_line(
         }
         Line::Row(_) => {}
     }
+    None
 }
 
 fn on_row(sel: &HashSet<Sel>, local: &HashSet<(i64, u32)>, r: &Row) -> bool {
