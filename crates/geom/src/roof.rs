@@ -2207,6 +2207,31 @@ mod tests {
         assert!(e.explain().contains("give another edge a slope"), "{}", e.explain());
     }
 
+    /// A plan found by the generated tests: unequal eaves side by side leave a step inside.
+    #[test]
+    fn upright_triangles_of_a_stepped_roof_do_not_lie_on_each_other() {
+        let ring = [(0.0, 0.0), (9.8, 0.0), (9.8, 6.0), (6.0, 6.0), (6.0, 3.0), (3.0, 3.0), (3.0, 6.0), (0.0, 6.0)].map(|p| v2(p.0, p.1)).to_vec();
+        let slopes = [29.0, 21.0, 10.0, 16.0, 50.0, 10.0, 10.0, 10.0].map(Some).to_vec();
+        let m = Footprint { ring, slopes, base_z: 3.0, overhang: 0.0, mansard: None }.build().unwrap().mesh(0.2);
+        assert!(m.is_watertight());
+        let up: Vec<([V3; 3], V3)> = m
+            .triangles
+            .iter()
+            .map(|t| t.map(|i| m.positions[i as usize]))
+            .map(|p| (p, (p[1] - p[0]).cross(p[2] - p[0])))
+            .filter(|t| t.1.len() > 1e-9 && t.1.z.abs() < 1e-9 * t.1.len())
+            .map(|t| (t.0, t.1.normalized()))
+            .collect();
+        for (i, (a, n)) in up.iter().enumerate() {
+            let mid = (a[0] + a[1] + a[2]) * (1.0 / 3.0);
+            for (j, (b, k)) in up.iter().enumerate() {
+                let same_plane = n.cross(*k).len() < 1e-9 && k.dot(mid - b[0]).abs() < 1e-6;
+                let inside = (0..3).all(|e| k.cross(b[(e + 1) % 3] - b[e]).normalized().dot(mid - b[e]) > 1e-6);
+                assert!(i == j || !(same_plane && inside), "two uprights at {mid:?}");
+            }
+        }
+    }
+
     #[test]
     fn a_seat_gives_the_surface_its_normal_and_whether_the_point_is_over_the_roof() {
         let slopes = vec![Some(30.0), None, None, None];
