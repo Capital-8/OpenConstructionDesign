@@ -89,6 +89,7 @@ fn a_folding_section_opens_on_the_side_its_window_starts_from() {
             _ => r.left() - room.left(),
         };
         assert!(gap(head).abs() < 2.0, "{side:?}: {head:?} in {room:?}");
+        assert!(head.top() - room.top() < 4.0, "{side:?}: the header leaves the top: {head:?} in {room:?}");
         let click = |pressed| egui::Event::PointerButton {
             pos: head.center(),
             button: egui::PointerButton::Primary,
