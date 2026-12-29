@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Tường được sao chép mà không gắn vào mái, sàn hoặc cao độ, giữ nguyên chiều cao: {n}",
  "modify_ops.op.done": "{op}: đã xong",
  "modify_ops.op.failed": "Thao tác chưa được áp dụng: {why}",
  "modify_ops.op.select_first": "Chọn cấu kiện trước",

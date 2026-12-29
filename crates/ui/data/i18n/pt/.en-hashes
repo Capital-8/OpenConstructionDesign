@@ -4669,6 +4669,7 @@
 "modify_ops.con.align": "85d9330a",
 "modify_ops.con.align_grid": "4a241090",
 "modify_ops.con.lock_dist_grid": "5acf101e",
+"modify_ops.let_go": "111da698",
 "modify_ops.line.curtain_edit": "f43f99b4",
 "modify_ops.line.curtain_panel": "cb8638ce",
 "modify_ops.line.follow": "d28d772b",

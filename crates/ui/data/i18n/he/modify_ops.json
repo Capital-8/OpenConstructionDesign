@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "קירות שהועתקו ללא חיבור לגג, לרצפה או למפלס, הגובה נשמר: {n}",
  "modify_ops.op.done": "{op}: בוצע",
  "modify_ops.op.failed": "הפעולה לא הוחלה: {why}",
  "modify_ops.op.select_first": "בחר אלמנטים קודם",

@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "چھت، فرش یا لیول سے منسلک کیے بغیر کاپی ہونے والی دیواریں، اونچائی برقرار: {n}",
  "modify_ops.op.done": "{op}: مکمل",
  "modify_ops.op.failed": "آپریشن لاگو نہیں ہوا: {why}",
  "modify_ops.op.select_first": "پہلے عناصر منتخب کریں",

@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "Дээвэр, шал эсвэл түвшинд бэхлэгдээгүй хуулсан хана, өндөр хэвээр: {n}",
  "modify_ops.op.done": "{op}: дууслаа",
  "modify_ops.op.failed": "Үйлдэл хэрэглэгдсэнгүй: {why}",
  "modify_ops.op.select_first": "Эхлээд элемент сонгоно уу",

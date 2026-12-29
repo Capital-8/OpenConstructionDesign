@@ -1,4 +1,5 @@
 {
+ "modify_ops.let_go": "دیوارهایی که بدون اتصال به بام، کف یا تراز کپی شدند و ارتفاعشان حفظ شد: {n}",
  "modify_ops.op.done": "{op}: انجام شد",
  "modify_ops.op.failed": "عملیات اعمال نشد: {why}",
  "modify_ops.op.select_first": "ابتدا عناصر را انتخاب کنید",
