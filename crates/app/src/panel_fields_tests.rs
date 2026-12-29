@@ -264,6 +264,8 @@ fn a_drag_number_reads_a_decimal_comma_and_a_length_a_minus() {
         let v = typed_into_a_drag(bad, |v| crate::ui_kit::length_drag(v, Units::Metric, 0.0, 50.0));
         assert_eq!(v, 7.0, "{bad}");
     }
+    let feet = typed_into_a_drag("2'", |v| crate::ui_kit::length_drag(v, Units::Imperial, 0.0, 50.0));
+    assert!((feet - 0.6096).abs() < 1e-9, "{feet}");
 }
 
 #[test]
