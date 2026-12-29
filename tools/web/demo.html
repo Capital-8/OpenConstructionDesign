@@ -281,11 +281,12 @@
   }
 
   // the editor has no host command for a view: the page clicks its "3D" button, found in the drawn text
+  const VIEW3D = ["3D", "۳بعدی", "תלת-ממד", "3D-vy", "3B", "三维", "ثلاثي الأبعاد"];
   async function show3d() {
     try {
       ed.watch_screen(true);
       let hit;
-      for (let i = 0; i < 30 && !hit; i++) { await paint(); hit = JSON.parse(ed.screen() || "{}").texts?.find((x) => x.t === "3D"); }
+      for (let i = 0; i < 30 && !hit; i++) { await paint(); hit = JSON.parse(ed.screen() || "{}").texts?.find((x) => VIEW3D.includes(x.t)); }
       if (hit) {
         const c = $("ddc"), r = c.getBoundingClientRect();
         const at = { clientX: r.left + hit.x + hit.w / 2, clientY: r.top + hit.y + hit.h / 2, bubbles: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 };
@@ -296,8 +297,8 @@
         c.dispatchEvent(new MouseEvent("mouseleave", at));
         for (let i = 0; i < 3; i++) await paint();
       }
-      ed.watch_screen(false);
     } catch (e) { console.warn(`3d view: ${e}`); }
+    finally { ed.watch_screen(false); }
   }
 
   // for cards of the site around the editor: when it is ready, and whether the person is busy
