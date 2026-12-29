@@ -34,6 +34,7 @@
  "merge.marks_left": "Hand-placed marks not taken over: {n}.",
  "merge.gaps_left": "Gap rules of the other project not taken over: {n}.",
  "merge.settings_taken": "Schedules and IFC classes to take over: {n}.",
+ "merge.views_taken": "View settings and empty area schemes to take over: {n}.",
  "merge.settings_left": "Settings changed on both sides, kept as they are here: {n}.",
  "merge.done": "Merged: {added} added, {changed} changed, {deleted} deleted, {skipped} skipped. Undo reverts it in one step.",
  "diff.title": "Compare versions",

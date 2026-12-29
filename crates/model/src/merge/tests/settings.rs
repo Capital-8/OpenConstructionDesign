@@ -102,6 +102,104 @@ fn a_schedule_changed_on_both_sides_keeps_the_fields_of_this_side_and_is_counted
     assert_eq!(list(&mine), [with(def(1, "A new"), "totals", json!(true)), b, c]);
 }
 
+fn doors(id: i64, name: &str) -> J {
+    json!({"id": id, "name": name, "cats": ["doors"], "columns": [{"col": "w"}], "filters": [], "sort": null, "group": [], "totals": false})
+}
+
+#[test]
+fn two_new_schedules_on_a_number_given_again_both_stay() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| save(m, &[def(1, "A"), def(2, "B")]));
+    // each side deleted B and gave its number to a schedule of its own
+    let mut rooms = doors(2, "Rooms");
+    rooms["cats"] = json!(["rooms"]);
+    save(&mut mine, &[def(1, "A"), rooms.clone()]);
+    save(&mut theirs, &[def(1, "A"), doors(2, "Doors")]);
+    let sheet = theirs.add_sheet(&SheetDef::new("A-1", "S")).unwrap();
+    theirs.add_schedule_place(&SchedulePlace { sheet, schedule: "sched:2~all".into(), pos: (10.0, 10.0) }).unwrap();
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    assert_eq!((rep.settings, rep.settings_left), (1, 0));
+    assert_eq!(list(&mine), [def(1, "A"), rooms, doors(3, "Doors")]);
+    let key: String = mine.db.query_row("SELECT schedule FROM sheet_schedule", [], |r| r.get(0)).unwrap();
+    assert_eq!(key, "sched:3~all");
+}
+
+#[test]
+fn a_number_given_again_after_a_merge_brings_the_new_schedule_once() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    save(&mut mine, &[def(1, "Mine")]);
+    save(&mut theirs, &[def(1, "Theirs")]);
+    drop(theirs);
+    merge(&mut mine, &d);
+    let mut kept = def(2, "Theirs");
+    kept["totals"] = json!(true);
+    save(&mut mine, &[def(1, "Mine"), kept.clone()]);
+    let maps = |m: &Model| -> Vec<i64> {
+        let mut st = m.db.prepare("SELECT mine FROM merge_map WHERE tbl='schedule_def'").unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect();
+        v
+    };
+    assert_eq!(maps(&mine), [2]);
+    let mut theirs = open(&d.file("theirs.ddc"));
+    save(&mut theirs, &[doors(1, "Doors")]);
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    // the deleted one was changed here: it stays and is counted
+    assert_eq!((rep.settings, rep.settings_left), (1, 1));
+    assert_eq!(list(&mine), [def(1, "Mine"), kept.clone(), doors(3, "Doors")]);
+    assert_eq!(maps(&mine), [3]);
+    mine.undo().unwrap();
+    assert_eq!((list(&mine), maps(&mine)), (vec![def(1, "Mine"), kept.clone()], vec![2]));
+    merge(&mut mine, &d);
+
+    let mut theirs = open(&d.file("theirs.ddc"));
+    let mut edited = doors(1, "Doors");
+    edited["totals"] = json!(true);
+    save(&mut theirs, &[edited]);
+    drop(theirs);
+    merge(&mut mine, &d);
+    let mut here = doors(3, "Doors");
+    here["totals"] = json!(true);
+    assert_eq!(list(&mine), [def(1, "Mine"), kept, here], "the later edit finds its schedule");
+}
+
+#[test]
+fn a_schedule_the_colleague_took_from_here_does_not_come_back_as_a_copy() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    save(&mut mine, &[def(1, "Mine")]);
+    save(&mut theirs, &[doors(1, "Doors")]);
+    mine.snapshot_to(&d.file("sent.ddc")).unwrap();
+    let p = prepare_merge(&theirs.merge_lineage().unwrap(), &d.file("sent.ddc"), &d.file("their_work")).unwrap();
+    let plan = theirs.merge_preview(&p).unwrap();
+    theirs.merge_apply(&p, &plan, &[]).unwrap();
+    assert_eq!(list(&theirs), [doors(1, "Doors"), def(2, "Mine")]);
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    assert_eq!((rep.settings, rep.settings_left), (1, 0));
+    assert_eq!(list(&mine), [def(1, "Mine"), doors(3, "Doors")]);
+    let q = prepare(&mine, &d);
+    let again = mine.merge_preview(&q).unwrap();
+    assert!(again.nothing, "a second merge brings nothing: {again:?}");
+}
+
+#[test]
+fn an_edit_of_a_schedule_whose_number_is_another_here_arrives() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| save(m, &[def(1, "A")]));
+    save(&mut mine, &[doors(1, "Doors")]);
+    let mut a = def(1, "A");
+    a["totals"] = json!(true);
+    save(&mut theirs, &[a.clone()]);
+    drop(theirs);
+    let (_, rep) = merge(&mut mine, &d);
+    assert_eq!((rep.settings, rep.settings_left), (1, 0));
+    a["id"] = json!(2);
+    assert_eq!(list(&mine), [doors(1, "Doors"), a]);
+}
+
 #[test]
 fn a_deleted_schedule_goes_unless_it_changed_or_a_sheet_here_shows_it() {
     let d = Dir::new();
@@ -137,6 +235,73 @@ fn a_class_of_a_category_arrives_and_this_side_keeps_its_own() {
     assert_eq!((t[cats[0]].as_str(), t[cats[1]].as_str(), t[cats[2]].as_str()), ("IfcValve", "IfcLamp", "IfcLamp"));
     mine.undo().unwrap();
     assert_eq!(mine.ifc_class_table().unwrap().len(), 2);
+}
+
+#[test]
+fn an_empty_area_scheme_alone_is_something_to_merge() {
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start_with(&d, |m, _| {
+        m.add_area_scheme("Old").unwrap();
+    });
+    mine.delete_area_scheme("Old").unwrap();
+    theirs.add_area_scheme("Rent").unwrap();
+    drop(theirs);
+    let (plan, rep) = merge(&mut mine, &d);
+    assert_eq!((plan.nothing, plan.views, rep.views), (false, 1, 1));
+    assert_eq!(mine.area_schemes().unwrap(), ["Rent"], "one deleted here stays deleted");
+    let q = prepare(&mine, &d);
+    assert!(mine.merge_preview(&q).unwrap().nothing);
+    mine.undo().unwrap();
+    assert!(mine.area_schemes().unwrap().is_empty());
+}
+
+#[test]
+fn crops_and_scales_of_views_arrive_and_this_side_keeps_its_own() {
+    use crate::{phases::ViewKey, AnnoView};
+    let d = Dir::new();
+    let (mut mine, mut theirs, c) = start(&d);
+    let (a, b) = ([0.0, 0.0, 4.0, 3.0], [1.0, 1.0, 5.0, 5.0]);
+    let (la, lb) = (mine.add_level("Mine", 3.0).unwrap(), theirs.add_level("Theirs", 6.0).unwrap());
+    assert_eq!(la, lb);
+    mine.set_view_crop(ViewKey::Plan(la), Some(a)).unwrap();
+    mine.set_anno_scale(AnnoView::Plan(c.level), 20.0).unwrap();
+    theirs.set_view_crop(ViewKey::Plan(lb), Some(b)).unwrap();
+    theirs.set_view_crop(ViewKey::Plan(c.level), Some(b)).unwrap();
+    theirs.set_anno_scale(AnnoView::Plan(lb), 50.0).unwrap();
+    theirs.set_anno_scale(AnnoView::Plan(c.level), 200.0).unwrap();
+    drop(theirs);
+    let (plan, rep) = merge(&mut mine, &d);
+    assert_eq!((plan.views, plan.settings_left), (3, 1));
+    assert_eq!((rep.views, rep.settings_left), (3, 1));
+    let new: i64 = mine.db.query_row("SELECT id FROM level WHERE name='Theirs'", [], |r| r.get(0)).unwrap();
+    assert_ne!(new, la);
+    let crop = |m: &Model, l: i64| m.view_crop(ViewKey::Plan(l)).unwrap();
+    assert_eq!((crop(&mine, la), crop(&mine, new), crop(&mine, c.level)), (Some(a), Some(b), Some(b)));
+    let scale = |m: &Model, l: i64| m.anno_scale(AnnoView::Plan(l)).unwrap();
+    assert_eq!((scale(&mine, new), scale(&mine, c.level)), (50.0, 20.0));
+    let q = prepare(&mine, &d);
+    assert!(mine.merge_preview(&q).unwrap().nothing);
+    mine.undo().unwrap();
+    assert_eq!((crop(&mine, la), crop(&mine, c.level), scale(&mine, c.level)), (Some(a), None, 20.0));
+    assert_eq!(count(&mine, "anno_view_scale"), 1);
+}
+
+#[test]
+fn a_category_keeps_the_default_tag_type_of_this_side() {
+    use crate::{TagCat, TagType};
+    let d = Dir::new();
+    let (mut mine, mut theirs, _) = start(&d);
+    let ty = |cat, name: &str| TagType { default: true, ..TagType::starter(cat, name) };
+    mine.add_tag_type(&ty(TagCat::Wall, "Mine"), &[]).unwrap();
+    theirs.add_tag_type(&ty(TagCat::Room, "Rooms"), &[]).unwrap();
+    theirs.add_tag_type(&ty(TagCat::Wall, "Theirs"), &[]).unwrap();
+    drop(theirs);
+    merge(&mut mine, &d);
+    let mut got: Vec<(String, bool)> = mine.tag_types().unwrap().into_iter().map(|t| (t.name, t.default)).collect();
+    got.sort();
+    assert_eq!(got, [("Mine".into(), true), ("Rooms".into(), true), ("Theirs".into(), false)]);
+    mine.undo().unwrap();
+    assert_eq!(mine.tag_types().unwrap().len(), 1);
 }
 
 #[test]

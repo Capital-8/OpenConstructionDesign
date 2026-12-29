@@ -424,6 +424,13 @@ fn join_links(
     (from, got)
 }
 
+/// [`build`] for a copy of the project whose own file is `project`: the read copies of its links
+/// lie beside that file.
+pub fn build_beside(ed: &Editor, def: &MultiDef, lang: Lang, project: Option<&std::path::Path>) -> Multi {
+    let _home = linked::home_of(project);
+    build(ed, def, lang)
+}
+
 /// [`build_scoped`], or with `None` each category's own levels ([`super::Scope::placed`]).
 pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::Scope>) -> Multi {
     let u = ed.tool.units;

@@ -32,9 +32,10 @@ const DOC_EDITS: &[(&str, &[&str])] = &[
     ("material", &["name", "color", "hatch", "density", "conductivity", "specific_heat", "calc_values", "note", "roughness", "metallic", "opacity", "ior", "texture", "texture_size", "normal_map", "rough_map", "tone_map", "tone_size"]),
     ("sheet", &["number", "name", "paper", "landscape", "standard", "title_block"]),
     ("viewport", &["scale", "center", "crop", "title", "detail"]),
-    ("plan_view", &["detail", "graphics", "phase", "range"]),
-    ("section_view", &["detail", "graphics", "phase"]),
+    ("plan_view", &["detail", "graphics", "phase", "range", "tags", "annotation_crop", "dependent_views"]),
+    ("section_view", &["detail", "graphics", "phase", "tags", "annotation_crop"]),
     ("view_3d", &["detail", "graphics", "phase", "render"]),
+    ("project", &["text_styles", "params", "category_codes", "ifc_classes", "tag_types", "dim_styles", "new_dim_style", "wall_type_ratings", "slab_type_ratings"]),
 ];
 
 /// One of each: a material, a sheet with a viewport of the plan, a section; ids by table.
@@ -64,7 +65,14 @@ fn doc_fixture() -> (ddc_model::Model, Vec<(&'static str, i64)>) {
             steps: vec![],
         })
         .unwrap();
-    let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0)];
+    m.add_text_style(&ddc_model::TextStyle { name: "Sweep".into(), ..Default::default() }).unwrap();
+    m.add_tag_type(&ddc_model::TagType::starter(ddc_model::TagCat::Door, "Sweep"), &[]).unwrap();
+    m.add_dim_style(&ddc_model::DimStyle { name: "Sweep".into(), ..Default::default() }, &[], &[]).unwrap();
+    let layer = [ddc_model::LayerSpec { material: "Sweep concrete".into(), thickness: 0.2 }];
+    m.add_wall_type("Sweep", &layer).unwrap();
+    m.add_slab_type("Sweep", &layer).unwrap();
+    m.set_category_code("Sweep", "wall", Some("21")).unwrap();
+    let ids = [("material", material), ("sheet", sheet), ("viewport", viewport), ("plan_view", level), ("section_view", section), ("view_3d", 0), ("project", 0)];
     (m, ids.to_vec())
 }
 
@@ -82,9 +90,15 @@ fn doc_prop(m: &mut ddc_model::Model, table: &str, id: i64, prop: &str) -> Resul
         return Err("not in elem_describe".into());
     };
     let v = p.value.clone().filter(|_| p.editable).ok_or("listed read-only or without a value")?;
+    if table == "project" && v == "[]" {
+        return Err("the fixture has no row of the list".into());
+    }
     let head = m.change_head();
     set(m, table, id, prop, &v, &TypeScope::All).map_err(|e| format!("elem_set refuses its own value: {e}"))?;
     if m.change_head() != head {
+        if table == "project" {
+            return Err("the own rows sent back are a change".into());
+        }
         m.undo().map_err(err)?;
     }
     Ok(())
