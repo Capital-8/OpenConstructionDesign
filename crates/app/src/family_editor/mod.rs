@@ -1046,11 +1046,16 @@ fn load_all(st: &mut State, load: &mut Load<'_>) -> bool {
 }
 
 /// A number or constant expression (`600mm`, `30deg`, `2 * 150mm`) in SI.
+#[cfg(test)]
 pub fn parse_num(s: &str) -> Result<f64, String> {
+    parse_quantity(s).map(|q| q.v)
+}
+
+/// [`parse_num`] keeping the dimension: a bare number is still to be read in project units.
+pub(crate) fn parse_quantity(s: &str) -> Result<expr::Q, String> {
     expr::parse(s.trim())
         .map_err(|e| e.to_string())?
         .eval(&|_| None)
-        .map(|q| q.v)
 }
 
 /// Opens the window; with no document open it offers recent families, open and new.
