@@ -16,7 +16,7 @@ mod ext;
 #[cfg(test)]
 mod ext_tests;
 pub use ext::{set_name, FormulaFault, ParamExt, DEFAULT_SET};
-pub(crate) use ext::{claim, Book, Formulas, derived, has_formula, migrate, settled_sql, val_table, EXT_READER};
+pub(crate) use ext::{claim, derived, has_formula, migrate, settled_sql, val_table, values_of, Book, Formulas, Pass, EXT_READER};
 
 /// Binding category -> instance table.
 pub const CATEGORIES: [(&str, &str); 18] = [
@@ -608,10 +608,12 @@ fn edit_def(db: &Connection, id: i64, s: &ParamSpec) -> Result<Inv, Error> {
     Ok(inv.then(crate::groups::rename_locks(db, &old.spec.name, name)?))
 }
 
-/// Validates and writes one value; a snapshot of the previous one goes to `inv`.
+/// Validates and writes one value; a snapshot of the previous one goes to `inv`. `pass` lives as
+/// long as `defs`.
 pub(crate) fn write_value(
     db: &Connection,
     defs: &[ParamDef],
+    pass: &Pass,
     s: &ParamSet,
     mut inv: Inv,
 ) -> Result<Inv, Error> {
@@ -652,7 +654,7 @@ pub(crate) fn write_value(
     let own = db
         .prepare_cached("SELECT 1 FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3")?
         .exists(params![s.param, s.kind, s.id])?;
-    match ext::settled(db, d, &s.kind, s.id, own, s.value.as_ref())? {
+    match ext::settled(db, d, (s.kind.as_str(), s.id), own, s.value.as_ref(), pass)? {
         // the computed or default value written back (an unchanged XLSX round trip)
         Some(true) => return Ok(inv),
         Some(false) => {
@@ -956,11 +958,11 @@ impl Model {
             return Ok(());
         }
         self.op("pparam_set", |db| {
-            let defs = load_defs(db)?;
+            let (defs, pass) = (load_defs(db)?, Pass::default());
             let mut inv = Inv::default();
             // inverse commands in reverse order: a repeated cell rolls back to the original
             for s in sets {
-                inv = write_value(db, &defs, s, Inv::default())?.then(inv);
+                inv = write_value(db, &defs, &pass, s, Inv::default())?.then(inv);
             }
             Ok(((), sets[0].id, inv))
         })

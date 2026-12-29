@@ -8,14 +8,14 @@
 //! angles are in radians inside a formula and in degrees in a parameter. A default is the value
 //! of every bound row without a value of its own; it is not stored on the rows.
 
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::HashMap;
 use std::fmt;
 use std::sync::Arc;
 
 use ddc_geom::component::expr::{self, q, Code, Cx, Dim, Expr, ExprError, Fail, Q};
 use ddc_geom::component::{name, table};
-use rusqlite::{params, types::Value, Connection, OptionalExtension};
+use rusqlite::{params, types::{Value, ValueRef}, Connection, OptionalExtension};
 
 use super::{bad, coerce, exists, from_sql, load_defs, raw_value, type_of, PVal, ParamDef, ParamSpec, ParamType, CATEGORIES, TYPE_OF};
 use crate::ops::Inv;
@@ -286,6 +286,67 @@ impl<'a> Own<'a> {
     }
 }
 
+/// The formulas for a loop that changes no definition, read when the first row asks.
+#[derive(Default)]
+pub(crate) struct Pass(OnceCell<Arc<Book>>);
+
+impl Pass {
+    pub(crate) fn book(&self, db: &Connection) -> Result<Arc<Book>, Error> {
+        if let Some(b) = self.0.get() {
+            return Ok(b.clone());
+        }
+        let b = Book::shared(db)?;
+        Ok(self.0.get_or_init(|| b).clone())
+    }
+}
+
+/// Everything [`Book::load`] reads.
+const SOURCE: [&str; 2] = [
+    "SELECT id, name, ptype, per_type, unit, grp, guid, formula, dflt FROM pparam ORDER BY grp, name",
+    "SELECT param, category, dflt FROM pparam_cat ORDER BY rowid",
+];
+
+type Rows = Vec<Vec<Value>>;
+
+/// A book and the rows it was made of.
+struct Kept {
+    rows: [Rows; 2],
+    book: Arc<Book>,
+}
+
+impl Kept {
+    fn holds(&self, db: &Connection) -> Result<bool, Error> {
+        for (sql, was) in SOURCE.iter().zip(&self.rows) {
+            let mut st = db.prepare_cached(sql)?;
+            let mut rows = st.query([])?;
+            let mut was = was.iter();
+            while let Some(r) = rows.next()? {
+                let Some(w) = was.next() else { return Ok(false) };
+                for (c, v) in w.iter().enumerate() {
+                    if r.get_ref(c)? != ValueRef::from(v) {
+                        return Ok(false);
+                    }
+                }
+            }
+            if was.next().is_some() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+fn source_rows(db: &Connection, sql: &str) -> Result<Rows, Error> {
+    let mut st = db.prepare_cached(sql)?;
+    let n = st.column_count();
+    let rows = st.query_map([], |r| (0..n).map(|c| r.get(c)).collect::<Result<Vec<Value>, _>>())?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
+thread_local! {
+    static LAST: RefCell<Option<Kept>> = const { RefCell::new(None) };
+}
+
 /// The formulas of a model until its next write, or the commit of another connection.
 #[derive(Default)]
 pub(crate) struct Formulas(RefCell<Option<(u64, i64, Arc<Book>)>>);
@@ -310,23 +371,48 @@ impl Model {
 }
 
 impl Book {
+    /// [`Book::load`], or the last book of this thread while the rows it was made of are the same.
     pub(crate) fn shared(db: &Connection) -> Result<Arc<Book>, Error> {
-        Ok(Arc::new(Self::load(db)?))
+        let last = LAST.with(|l| l.borrow().as_ref().map(|k| Ok::<_, Error>(k.holds(db)?.then(|| k.book.clone()))).transpose())?;
+        if let Some(b) = last.flatten() {
+            return Ok(b);
+        }
+        let rows = [source_rows(db, SOURCE[0])?, source_rows(db, SOURCE[1])?];
+        let kept = Kept { rows, book: Arc::new(Self::load(db)?) };
+        let book = kept.book.clone();
+        // another connection may have written between the two reads
+        if kept.holds(db)? {
+            LAST.with(|l| *l.borrow_mut() = Some(kept));
+        }
+        Ok(book)
     }
 
-    /// Stored values of parameter `i` and of all its formula reads, one query for each.
-    fn stored(&self, db: &Connection, i: usize) -> Result<Stored, Error> {
+    /// Stored values of parameter `i` and of all its formula reads, one query for each; `only`:
+    /// the rows wanted, as (table, JSON array of ids).
+    fn stored(&self, db: &Connection, i: usize, only: Option<&[(&str, String)]>) -> Result<Stored, Error> {
         let (mut out, mut todo) = (Stored::new(), vec![i]);
         while let Some(j) = todo.pop() {
             let e = &self.all[j];
             if out.contains_key(&e.def.id) {
                 continue;
             }
-            let mut st = db.prepare_cached("SELECT kind, ref, value FROM pparam_val WHERE param=?1")?;
-            let mut rows = st.query([e.def.id])?;
             let mut of: HashMap<String, HashMap<i64, Value>> = HashMap::new();
-            while let Some(r) = rows.next()? {
-                of.entry(r.get(0)?).or_default().insert(r.get(1)?, r.get(2)?);
+            let mut take = |rows: &mut rusqlite::Rows| -> Result<(), Error> {
+                while let Some(r) = rows.next()? {
+                    of.entry(r.get(0)?).or_default().insert(r.get(1)?, r.get(2)?);
+                }
+                Ok(())
+            };
+            match only {
+                None => take(&mut db.prepare_cached("SELECT kind, ref, value FROM pparam_val WHERE param=?1")?.query([e.def.id])?)?,
+                Some(only) => {
+                    let mut st = db.prepare_cached(
+                        "SELECT kind, ref, value FROM pparam_val WHERE param=?1 AND kind=?2 AND ref IN (SELECT value FROM json_each(?3))",
+                    )?;
+                    for (kind, ids) in only {
+                        take(&mut st.query(params![e.def.id, kind, ids])?)?;
+                    }
+                }
             }
             out.insert(e.def.id, of);
             if let Some((_, Ok(x))) = &e.formula {
@@ -627,15 +713,16 @@ fn row_at<'a>(db: &Connection, kind: &'a str, id: i64) -> Result<At<'a>, Error> 
     Ok(At { kind, id, ty: Some(type_of(db, kind, id)?), cat: super::category_of(db, kind, id)? })
 }
 
-/// [`row_at`] of every row of a table, in one query.
-fn rows_at<'a>(db: &Connection, kind: &'a str) -> Result<Vec<At<'a>>, Error> {
+/// [`row_at`] of the rows `ids` (a JSON array) of a table, or of all, in one query.
+fn rows_at<'a>(db: &Connection, kind: &'a str, ids: Option<&str>) -> Result<Vec<At<'a>>, Error> {
     let on_type = TYPE_OF.iter().any(|t| t.1 == kind);
     let ty = TYPE_OF.iter().find(|t| t.0 == kind).filter(|_| !on_type);
     let opening = kind == "opening";
     let cat = CATEGORIES.iter().find(|c| c.1 == kind).map(|c| c.0).filter(|_| !on_type);
     let col = if opening { "kind" } else { ty.map_or("NULL", |t| t.2) };
-    let mut st = db.prepare_cached(&format!("SELECT id, {col} FROM {kind}"))?;
-    let mut rows = st.query([])?;
+    let only = ids.map_or("", |_| " WHERE id IN (SELECT value FROM json_each(?1))");
+    let mut st = db.prepare_cached(&format!("SELECT id, {col} FROM {kind}{only}"))?;
+    let mut rows = st.query(rusqlite::params_from_iter(ids))?;
     let mut out = vec![];
     while let Some(r) = rows.next()? {
         let of = match ty {
@@ -657,7 +744,7 @@ fn rows_at<'a>(db: &Connection, kind: &'a str) -> Result<Vec<At<'a>>, Error> {
 
 /// Value of parameter `param` on an instance or type row, computed or by default.
 pub(super) fn value(db: &Connection, param: i64, kind: &str, id: i64) -> Result<Got, Error> {
-    value_in(&Book::load(db)?, db, param, kind, id)
+    value_in(&Book::shared(db)?, db, param, kind, id)
 }
 
 pub(super) fn value_in(book: &Book, db: &Connection, param: i64, kind: &str, id: i64) -> Result<Got, Error> {
@@ -667,14 +754,41 @@ pub(super) fn value_in(book: &Book, db: &Connection, param: i64, kind: &str, id:
     book.value(&Own::live(db), i, &row_at(db, kind, id)?, &mut HashMap::new())
 }
 
+/// [`super::value_of`] for the rows `ids` of an instance table; a row without a value is left out.
+pub(crate) fn values_of(book: &Book, db: &Connection, param: i64, kind: &str, ids: &[i64]) -> Result<HashMap<i64, PVal>, Error> {
+    let Some(i) = book.at(param) else {
+        return Ok(HashMap::new());
+    };
+    let json = |ids: &[i64]| serde_json::json!(ids).to_string();
+    let ats = rows_at(db, kind, Some(&json(ids)))?;
+    let mut types: std::collections::BTreeMap<&str, Vec<i64>> = Default::default();
+    for (t, id) in ats.iter().filter_map(|a| a.ty.flatten()) {
+        types.entry(t).or_default().push(id);
+    }
+    let mut refs = vec![(kind, json(ids))];
+    for (t, mut ids) in types {
+        ids.sort_unstable();
+        ids.dedup();
+        refs.push((t, json(&ids)));
+    }
+    let own = Own { db, read: book.stored(db, i, Some(&refs))? };
+    let mut out = HashMap::new();
+    for at in &ats {
+        if let Ok(Some(v)) = book.value(&own, i, at, &mut HashMap::new())? {
+            out.insert(at.id, v);
+        }
+    }
+    Ok(out)
+}
+
 /// (table, id) -> value of every bound row, type rows for a type parameter.
 pub(super) fn values(db: &Connection, param: i64) -> Result<HashMap<(String, i64), PVal>, Error> {
-    let book = Book::load(db)?;
+    let book = Book::shared(db)?;
     let mut out = HashMap::new();
     let Some(i) = book.at(param) else {
         return Ok(out);
     };
-    let own = Own { db, read: book.stored(db, i)? };
+    let own = Own { db, read: book.stored(db, i, None)? };
     let s = &book.all[i].def.spec;
     let mut tables: Vec<&str> = if s.per_type {
         TYPE_OF.iter().filter(|t| s.categories.iter().any(|c| c == t.0)).map(|t| t.1).collect()
@@ -684,7 +798,7 @@ pub(super) fn values(db: &Connection, param: i64) -> Result<HashMap<(String, i64
     tables.sort_unstable();
     tables.dedup();
     for t in tables {
-        for at in rows_at(db, t)? {
+        for at in rows_at(db, t, None)? {
             if let Ok(Some(v)) = book.value(&own, i, &at, &mut HashMap::new())? {
                 out.insert((t.to_string(), at.id), v);
             }
@@ -732,7 +846,14 @@ pub(super) fn same(a: &PVal, b: &PVal) -> bool {
 
 /// `v` written on a row changes nothing (`Some(true)`) or is refused (`Some(false)`) because of
 /// a formula or default; None: it is stored like any value. `own`: the row has a value.
-pub(super) fn settled(db: &Connection, d: &ParamDef, kind: &str, id: i64, own: bool, v: Option<&PVal>) -> Result<Option<bool>, Error> {
+pub(super) fn settled(
+    db: &Connection,
+    d: &ParamDef,
+    (kind, id): (&str, i64),
+    own: bool,
+    v: Option<&PVal>,
+    pass: &Pass,
+) -> Result<Option<bool>, Error> {
     let formula = has_formula(db, d.id)?;
     if !formula && (own || !has(db, d.id)?) {
         return Ok(None);
@@ -741,7 +862,7 @@ pub(super) fn settled(db: &Connection, d: &ParamDef, kind: &str, id: i64, own: b
         return Ok(Some(true));
     };
     let v = from_sql(d.spec.ptype, coerce(d.spec.ptype, v)?);
-    let now = value(db, d.id, kind, id)?.unwrap_or(None);
+    let now = value_in(&pass.book(db)?, db, d.id, kind, id)?.unwrap_or(None);
     let equal = match (&now, &v) {
         (Some(a), Some(b)) => same(a, b),
         (a, b) => a == b,
@@ -769,7 +890,7 @@ pub(crate) fn settled_sql(db: &Connection, slot: &(i64, String, i64), v: &Value)
     }
     let d = super::def_by_id(db, slot.0)?;
     let v = from_sql(d.spec.ptype, v.clone());
-    settled(db, &d, &slot.1, slot.2, false, v.as_ref())
+    settled(db, &d, (slot.1.as_str(), slot.2), false, v.as_ref(), &Pass::default())
 }
 
 /// Checks the formulas that name `names`, and the one of `me`.
