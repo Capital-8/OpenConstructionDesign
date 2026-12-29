@@ -142,6 +142,11 @@ impl Keep {
         std::mem::replace(&mut self.loaded, true) || !self.resumed
     }
 
+    /// A copy is complete or on its way: a reload has something to offer.
+    pub fn will_offer(&self) -> bool {
+        self.kept.is_some() || self.writing.is_some()
+    }
+
     /// There is a copy a reload would offer.
     pub fn any(&self) -> bool {
         self.kept.is_some()

@@ -314,6 +314,17 @@ impl WebEditor {
             });
             w.add_event_listener_with_callback_and_bool("keydown", keep.into_js_value().unchecked_ref(), true)?;
         }
+        // a lost graphics context leaves a black canvas and no error: say so, after a last copy
+        let runner = self.runner.clone();
+        let lost = Closure::<dyn FnMut(web_sys::Event)>::new(move |_: web_sys::Event| {
+            let Some(mut w) = runner.app_mut::<WebApp>() else { return };
+            crate::web_keep::now(&mut w.app);
+            let offered = !w.app.ed.is_dirty() || w.app.web_keep.as_ref().is_some_and(|k| k.will_offer());
+            drop(w);
+            crate::web_stop::copy_kept(offered);
+            crate::web_stop::notice();
+        });
+        canvas.add_event_listener_with_callback("webglcontextlost", lost.into_js_value().unchecked_ref())?;
         crate::start::link_all();
         let backends = if webgpu { wgpu::Backends::BROWSER_WEBGPU } else { wgpu::Backends::GL };
         // the browser canvas is drawn with one sample per pixel
