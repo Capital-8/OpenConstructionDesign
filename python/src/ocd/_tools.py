@@ -706,8 +706,8 @@ class Tools:
         Args:
             count: Instances including the original
             mode: Along a line or around a center
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             angle: radial: total degrees, 360 for a full circle
             center: radial: centre [x, y] in metres
@@ -918,8 +918,8 @@ class Tools:
 
         Args:
             by: level, type, cat, phase, name, mark or any parameter name
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
         """
         return self._run("color_by", {"by": by, "target": target})
 
@@ -1031,8 +1031,8 @@ class Tools:
         Args:
             offsets: One copy per offset [dx, dy] or [dx, dy, dz] in metres from the
             original; dz puts the copy onto the level there
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -1322,8 +1322,8 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -1364,8 +1364,8 @@ class Tools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             phase: Phase id or name the elements are demolished in; the active view's
             phase when left out
@@ -1528,8 +1528,8 @@ class Tools:
             level: place: level:ID or name; the active level when left out
             name: create: the group name; a free Group N when left out
             remove: members: true removes target, false adds it
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             why: One-sentence reason, for the history
         """
         return self._run("edit_groups", {"action": action, "title": title, "angle": angle, "at": at, "group": group, "instance": instance, "level": level, "name": name, "remove": remove, "target": target, "why": why})
@@ -1723,7 +1723,7 @@ class Tools:
         return self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
-        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.
+        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also its possible types, how many share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, counted share) with their sums. elem_set sets them all.
 
         Kind: query; read only: True; registry version 2.
 
@@ -2000,8 +2000,8 @@ class Tools:
             the opening), or start/end of the wall
             opens_into: Where the leaf opens: a room (number, name or room:ID), outside,
             or north/south/east/west
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             why: One-sentence reason, for the history
         """
         return self._run("flip_openings", {"title": title, "each": each, "flip": flip, "hinge": hinge, "opens_into": opens_into, "target": target, "why": why})
@@ -2103,7 +2103,7 @@ class Tools:
         return self._run("get_rule", {"id": id, "project": project})
 
     def history_recent(self, *, limit: int | None = None) -> Any:
-        """The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.
+        """The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, which one undo_step takes back next. Changes nothing.
 
         Kind: query; read only: True; registry version 1.
 
@@ -2149,8 +2149,8 @@ class Tools:
         Kind: view; read only: True; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             mode: isolate (default): only these stay visible; hide: these are hidden
         """
         return self._run("isolate_elements", {"target": target, "mode": mode})
@@ -2163,8 +2163,8 @@ class Tools:
         Args:
             action: join: every overlapping pair not joined yet; unjoin: every joined
             pair; switch: which of each joined pair cuts the other
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -2383,8 +2383,8 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             name: Family name; default a free "Family N"
             why: One-sentence reason, for the history
@@ -2421,8 +2421,8 @@ class Tools:
 
         Args:
             sample: The element whose type and parameters are copied, wall:3
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -2507,8 +2507,8 @@ class Tools:
         Args:
             a: First point [x, y] of the mirror axis in metres
             b: Second point [x, y] of the mirror axis in metres
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             copy: Keep the original and change a copy (default false)
             why: One-sentence reason, for the history
@@ -2531,8 +2531,8 @@ class Tools:
         Kind: edit; read only: False; registry version 3.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             by: Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses
             left: Instead of by, one door or window: metres to its left as seen from
@@ -2600,8 +2600,8 @@ class Tools:
         Args:
             distance: Metres between the axes, above zero
             side: Side of the start-to-end axis
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -2678,8 +2678,8 @@ class Tools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             by: Offset [dx, dy] in metres on the source level; omit both levels and by
             to paste in the same position
@@ -2697,8 +2697,8 @@ class Tools:
 
         Args:
             pinned: true pins, false unpins; a pinned element refuses moves and deletes
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -2916,8 +2916,8 @@ class Tools:
 
         Args:
             color: Color the cloud by distance in 3D (default true)
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             tolerance_mm: Distances up to this count as matching, mm (default 20)
         """
         return self._run("pointcloud_deviation", {"color": color, "target": target, "tolerance_mm": tolerance_mm})
@@ -3150,8 +3150,8 @@ class Tools:
         Args:
             count: Storeys to add, 1..=200
             step: m per storey
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             name: With {n}; default Storey {n}
             why: One-sentence reason, for the history
@@ -3183,8 +3183,8 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             to: Reference of the new type
             why: One-sentence reason, for the history
@@ -3304,8 +3304,8 @@ class Tools:
         Args:
             angle: Degrees, counter-clockwise positive
             center: Centre of rotation [x, y] in metres
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             copy: Keep the original and change a copy (default false)
             why: One-sentence reason, for the history
@@ -3450,8 +3450,8 @@ class Tools:
         Args:
             center: Base point [x, y] in metres that stays in place
             factor: Scale factor above zero: 2 doubles every plan length
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             copy: Keep the original and change a copy (default false)
             why: One-sentence reason, for the history
@@ -3534,8 +3534,8 @@ class Tools:
         Kind: view; read only: True; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             match: type (default): same type, size for doors and windows; category: same
             category
             scope: level: the current level only; project (default): every level
@@ -3593,15 +3593,15 @@ class Tools:
         return self._run("set_georef", {"title": title, "crs": crs, "crs_name": crs_name, "eastings": eastings, "height": height, "northings": northings, "rotation": rotation, "scale": scale, "vertical_datum": vertical_datum, "why": why})
 
     def set_loads(self, *, action: Literal["set", "delete"], target: dict[str, Any], title: str, add_on_top: bool | None = None, assumption: str | None = None, at: float | None = None, case: str | None = None, category: Literal["permanent", "imposed_residential", "imposed_office", "imposed_assembly", "imposed_storage", "imposed_roof", "imposed_shopping", "imposed_traffic", "snow"] | None = None, from_: float | None = None, kind: Literal["area", "line", "point"] | None = None, to: float | None = None, unit: Literal["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"] | None = None, value: float | None = None, why: str | None = None) -> Any:
-        """Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.
+        """Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. No value is filled in: take it from the person, or state yours in assumption for them to confirm.
 
         Kind: edit; read only: False; registry version 1.
 
         Args:
             action: set: put or change the load on every element of target; delete: take
             loads off
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             add_on_top: set: write also where a filter load of the same case already
             acts; only when the person wants both
@@ -3760,8 +3760,8 @@ class Tools:
         Kind: view; read only: True; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
         """
         return self._run("show_elements", {"target": target})
 
@@ -3848,8 +3848,8 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             at: Point [x, y] in metres; the element splits at the nearest point of its
             axis
@@ -4018,14 +4018,13 @@ class Tools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value. Write a length with its unit ("5 m",
-            "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
-            project: inches) for width, height, sill, along, length, thickness, offset
-            and family lengths, metres for other lengths. Numeric ones also take "+0.5
-            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            set: Field or parameter to new value. A length with its unit ("5 m") or a
+            JSON number in metres; unitless text is mm (imperial: inches) for width,
+            height, sill, along, length, thickness, offset, family lengths, else metres.
+            Also "+0.5 m", "-10%", "x1.2"; unfit elements are skipped. More: help
             field_notes
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -4288,8 +4287,8 @@ class AsyncTools:
         Args:
             count: Instances including the original
             mode: Along a line or around a center
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             angle: radial: total degrees, 360 for a full circle
             center: radial: centre [x, y] in metres
@@ -4500,8 +4499,8 @@ class AsyncTools:
 
         Args:
             by: level, type, cat, phase, name, mark or any parameter name
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
         """
         return await self._run("color_by", {"by": by, "target": target})
 
@@ -4613,8 +4612,8 @@ class AsyncTools:
         Args:
             offsets: One copy per offset [dx, dy] or [dx, dy, dz] in metres from the
             original; dz puts the copy onto the level there
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -4904,8 +4903,8 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -4946,8 +4945,8 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             phase: Phase id or name the elements are demolished in; the active view's
             phase when left out
@@ -5110,8 +5109,8 @@ class AsyncTools:
             level: place: level:ID or name; the active level when left out
             name: create: the group name; a free Group N when left out
             remove: members: true removes target, false adds it
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             why: One-sentence reason, for the history
         """
         return await self._run("edit_groups", {"action": action, "title": title, "angle": angle, "at": at, "group": group, "instance": instance, "level": level, "name": name, "remove": remove, "target": target, "why": why})
@@ -5305,7 +5304,7 @@ class AsyncTools:
         return await self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     async def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
-        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.
+        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also its possible types, how many share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, counted share) with their sums. elem_set sets them all.
 
         Kind: query; read only: True; registry version 2.
 
@@ -5582,8 +5581,8 @@ class AsyncTools:
             the opening), or start/end of the wall
             opens_into: Where the leaf opens: a room (number, name or room:ID), outside,
             or north/south/east/west
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             why: One-sentence reason, for the history
         """
         return await self._run("flip_openings", {"title": title, "each": each, "flip": flip, "hinge": hinge, "opens_into": opens_into, "target": target, "why": why})
@@ -5685,7 +5684,7 @@ class AsyncTools:
         return await self._run("get_rule", {"id": id, "project": project})
 
     async def history_recent(self, *, limit: int | None = None) -> Any:
-        """The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.
+        """The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, which one undo_step takes back next. Changes nothing.
 
         Kind: query; read only: True; registry version 1.
 
@@ -5731,8 +5730,8 @@ class AsyncTools:
         Kind: view; read only: True; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             mode: isolate (default): only these stay visible; hide: these are hidden
         """
         return await self._run("isolate_elements", {"target": target, "mode": mode})
@@ -5745,8 +5744,8 @@ class AsyncTools:
         Args:
             action: join: every overlapping pair not joined yet; unjoin: every joined
             pair; switch: which of each joined pair cuts the other
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -5965,8 +5964,8 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             name: Family name; default a free "Family N"
             why: One-sentence reason, for the history
@@ -6003,8 +6002,8 @@ class AsyncTools:
 
         Args:
             sample: The element whose type and parameters are copied, wall:3
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -6089,8 +6088,8 @@ class AsyncTools:
         Args:
             a: First point [x, y] of the mirror axis in metres
             b: Second point [x, y] of the mirror axis in metres
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             copy: Keep the original and change a copy (default false)
             why: One-sentence reason, for the history
@@ -6113,8 +6112,8 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 3.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             by: Offset [dx, dy] or [dx, dy, dz] in metres; dz lifts solids and masses
             left: Instead of by, one door or window: metres to its left as seen from
@@ -6182,8 +6181,8 @@ class AsyncTools:
         Args:
             distance: Metres between the axes, above zero
             side: Side of the start-to-end axis
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -6260,8 +6259,8 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 1.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             by: Offset [dx, dy] in metres on the source level; omit both levels and by
             to paste in the same position
@@ -6279,8 +6278,8 @@ class AsyncTools:
 
         Args:
             pinned: true pins, false unpins; a pinned element refuses moves and deletes
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
@@ -6498,8 +6497,8 @@ class AsyncTools:
 
         Args:
             color: Color the cloud by distance in 3D (default true)
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             tolerance_mm: Distances up to this count as matching, mm (default 20)
         """
         return await self._run("pointcloud_deviation", {"color": color, "target": target, "tolerance_mm": tolerance_mm})
@@ -6732,8 +6731,8 @@ class AsyncTools:
         Args:
             count: Storeys to add, 1..=200
             step: m per storey
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             name: With {n}; default Storey {n}
             why: One-sentence reason, for the history
@@ -6765,8 +6764,8 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             to: Reference of the new type
             why: One-sentence reason, for the history
@@ -6886,8 +6885,8 @@ class AsyncTools:
         Args:
             angle: Degrees, counter-clockwise positive
             center: Centre of rotation [x, y] in metres
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             copy: Keep the original and change a copy (default false)
             why: One-sentence reason, for the history
@@ -7032,8 +7031,8 @@ class AsyncTools:
         Args:
             center: Base point [x, y] in metres that stays in place
             factor: Scale factor above zero: 2 doubles every plan length
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             copy: Keep the original and change a copy (default false)
             why: One-sentence reason, for the history
@@ -7116,8 +7115,8 @@ class AsyncTools:
         Kind: view; read only: True; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             match: type (default): same type, size for doors and windows; category: same
             category
             scope: level: the current level only; project (default): every level
@@ -7175,15 +7174,15 @@ class AsyncTools:
         return await self._run("set_georef", {"title": title, "crs": crs, "crs_name": crs_name, "eastings": eastings, "height": height, "northings": northings, "rotation": rotation, "scale": scale, "vertical_datum": vertical_datum, "why": why})
 
     async def set_loads(self, *, action: Literal["set", "delete"], target: dict[str, Any], title: str, add_on_top: bool | None = None, assumption: str | None = None, at: float | None = None, case: str | None = None, category: Literal["permanent", "imposed_residential", "imposed_office", "imposed_assembly", "imposed_storage", "imposed_roof", "imposed_shopping", "imposed_traffic", "snow"] | None = None, from_: float | None = None, kind: Literal["area", "line", "point"] | None = None, to: float | None = None, unit: Literal["kN/m2", "psf", "kN/m", "plf", "kN", "lbf"] | None = None, value: float | None = None, why: str | None = None) -> Any:
-        """Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.
+        """Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. No value is filled in: take it from the person, or state yours in assumption for them to confirm.
 
         Kind: edit; read only: False; registry version 1.
 
         Args:
             action: set: put or change the load on every element of target; delete: take
             loads off
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             add_on_top: set: write also where a filter load of the same case already
             acts; only when the person wants both
@@ -7342,8 +7341,8 @@ class AsyncTools:
         Kind: view; read only: True; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
         """
         return await self._run("show_elements", {"target": target})
 
@@ -7430,8 +7429,8 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             at: Point [x, y] in metres; the element splits at the nearest point of its
             axis
@@ -7600,14 +7599,13 @@ class AsyncTools:
         Kind: edit; read only: False; registry version 2.
 
         Args:
-            set: Field or parameter to new value. Write a length with its unit ("5 m",
-            "200 mm") or as a JSON number in metres; text without a unit is mm (imperial
-            project: inches) for width, height, sill, along, length, thickness, offset
-            and family lengths, metres for other lengths. Numeric ones also take "+0.5
-            m", "-10%", "x1.2"; elements that cannot take it are skipped. More: help
+            set: Field or parameter to new value. A length with its unit ("5 m") or a
+            JSON number in metres; unitless text is mm (imperial: inches) for width,
+            height, sill, along, length, thickness, offset, family lengths, else metres.
+            Also "+0.5 m", "-10%", "x1.2"; unfit elements are skipped. More: help
             field_notes
-            target: One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the
-            selection, or all: true for every element (an empty filter is refused)
+            target: Filter text, a frozen set (s3), refs (door:55, wall:n7), the
+            selection, or all: true (every element; an empty filter is refused)
             title: Item title, shown to the person
             why: One-sentence reason, for the history
         """
