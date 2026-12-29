@@ -309,6 +309,16 @@ fn above(f: &[(f64, f64)], z: f64, a: f64, b: f64) -> Vec<(f64, f64)> {
 
 /// General layout: sections per line and segment, polyline top.
 pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layout {
+    layout_by(axis, z0, u, v, g, true)
+}
+
+/// The layout as versions before 2.1.5 had it, to name what became of their figures: a line next to
+/// an end keeps its mullion inside the edge one.
+pub fn layout_grid_before(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layout {
+    layout_by(axis, z0, u, v, g, false)
+}
+
+fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bool) -> Layout {
     let h = v.last().copied().unwrap_or(0.0);
     let sloped = g.top.len() >= 2 && g.top.iter().any(|t| (t.1 - h).abs() > 1e-6);
     let p = |s: f64, z: f64| {
@@ -339,7 +349,7 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
         (0..at.len())
             .map(|k| {
                 let half = widest(vertical, k) / 2.0;
-                k > 0 && k < last && (short(first_w, at[k] - half) || short(last_w, at[last] - at[k] - half))
+                edge_wins && k > 0 && k < last && (short(first_w, at[k] - half) || short(last_w, at[last] - at[k] - half))
             })
             .collect()
     };
@@ -356,6 +366,9 @@ pub fn layout_grid(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid) -> Layo
         let w = sec(vertical, k, seg).width();
         if k == 0 || k == last {
             return w;
+        }
+        if !edge_wins {
+            return w / 2.0;
         }
         let edge = match far {
             false => sec(vertical, 0, seg).width() - at[k],

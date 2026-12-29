@@ -16,5 +16,7 @@
  "requant.newer": "Projekti on laskettu uudemmalla versiolla. Määrät näytetään sellaisinaan.",
  "requant.continue": "Jatka",
  "requant.recalc": "Laske uudelleen",
- "requant.moved": "Siirtyneet elementit: {n}"
+ "requant.moved": "Siirtyneet elementit: {n}",
+ "requant.old.curtain": "Verhoseinät näyttävät jo uudet luvut; “Laske uudelleen” näyttää, mikä muuttui.",
+ "requant.totals": "Summat ennen ja jälkeen"
 }

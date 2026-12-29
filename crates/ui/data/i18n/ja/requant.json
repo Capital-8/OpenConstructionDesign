@@ -15,5 +15,7 @@
  "requant.newer": "このプロジェクトは新しいバージョンで計算されています。数量はそのまま表示します。",
  "requant.continue": "続行",
  "requant.recalc": "再計算",
- "requant.moved": "移動した要素: {n}"
+ "requant.moved": "移動した要素: {n}",
+ "requant.old.curtain": "カーテンウォールにはすでに新しい数値が表示されています。変更点は「再計算」で確認できます。",
+ "requant.totals": "変更前後の合計"
 }

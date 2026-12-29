@@ -3077,5 +3077,7 @@
 "cmd.mep.check_system.desc": "73de95d0",
 "deliver.why.no_sheets": "d669f44a",
 "cmd.file.deliver.desc": "04ee3eba",
+"requant.old.curtain": "009a682d",
+"requant.totals": "95d0579d",
 "sheets.print.no_format": "f9d886ba"
 }

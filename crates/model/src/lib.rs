@@ -746,7 +746,7 @@ pub use modify::{
     PatternPreview, SurfaceUp,
 };
 pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
-pub use old_figures::{QtyChange, QtyMeasure, Refigured};
+pub use old_figures::{QtyChange, QtyMeasure, QtyTotal, Refigured};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSet};

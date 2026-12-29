@@ -18,5 +18,7 @@
  "requant.newer": "Projekt obliczyła nowsza wersja. Ilości są pokazywane bez zmian.",
  "requant.continue": "Dalej",
  "requant.recalc": "Przelicz ponownie",
- "requant.moved": "Przesunięte elementy: {n}"
+ "requant.moved": "Przesunięte elementy: {n}",
+ "requant.old.curtain": "Ściany osłonowe pokazują już nowe wartości; „Przelicz ponownie” pokaże, co się zmieniło.",
+ "requant.totals": "Sumy przed i po"
 }
