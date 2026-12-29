@@ -803,13 +803,11 @@ fn two_fingers_move_the_point_under_the_pointer() {
 #[test]
 fn hover_and_click_agree_on_a_thin_wall_before_a_floor() {
     let (mut r, a, _) = two_walls(Scheme::Pro, 400.0);
-    let l = r.ed.level;
-    r.ed.run_op(crate::editor::OpFn(std::sync::Arc::new(move |m| {
-        let t = m.slab_types()?[0].id;
-        let outer = vec![(-90.0, -90.0), (90.0, -90.0), (90.0, 90.0), (-90.0, 90.0)];
-        m.add_slab(&ddc_model::SlabSpec { level: l, slab_type: t, offset: 0.0, outer, holes: vec![] }).map(|_| ())
-    })))
-    .unwrap();
+    let layer = [ddc_model::LayerSpec { material: "c".into(), thickness: 0.2 }];
+    let slab_type = r.ed.model.add_slab_type("S far", &layer).unwrap();
+    let outer = vec![(-90.0, -90.0), (90.0, -90.0), (90.0, 90.0), (-90.0, 90.0)];
+    r.ed.model.add_slab(&ddc_model::SlabSpec { level: r.ed.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    r.ed.reload().unwrap();
     r.with_scene();
     let c = &mut r.view.camera;
     (c.yaw, c.pitch, c.distance) = (-std::f32::consts::FRAC_PI_2, 1.2, 500.0);
