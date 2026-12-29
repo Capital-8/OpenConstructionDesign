@@ -1238,7 +1238,7 @@ pub fn compose_stamped(
                         hatch_section(&mut pen, rs, material, true, &hatch_rules, style, wt.hatch, hatch_k);
                     }
                     for l in joined.iter().flat_map(|j| &j.lines[at]) {
-                        if let Some(w) = line_roles::cut_pen(l, &wt, vp.scale) {
+                        if let Some(w) = line_roles::plan_pen(l, &wt, vp.scale, spec.pens) {
                             pen.line(l.pts.iter().map(|&q| tf(q)).collect(), l.closed, w, CUT);
                         }
                     }
