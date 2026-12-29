@@ -1118,15 +1118,9 @@ fn name_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) {
         if !r.lost_focus() && ui.memory(|m| m.focused().is_none()) {
             r.request_focus();
         }
-<<<<<<< HEAD
-        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-||||||| parent of c9ab0e392 (Name the fields and sliders of four windows; Esc restores them and Tab leaves the family name)
-        let enter = crate::ui_kit::enter_left(ui, &r);
-=======
         let label = cat.t("fe.name.label");
         r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &label));
-        let enter = crate::ui_kit::enter_left(ui, &r);
->>>>>>> c9ab0e392 (Name the fields and sliders of four windows; Esc restores them and Tab leaves the family name)
+        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let empty = blank_named(&name).is_none();
         let why = cat.t("fe.name.empty");
         kit::dialog_footer(ui, |ui| {

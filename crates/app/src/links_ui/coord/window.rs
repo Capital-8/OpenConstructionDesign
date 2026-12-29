@@ -467,16 +467,10 @@ fn models(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>, sh
                     let rest = ui.available_width();
                     let field = egui::TextEdit::singleline(text).hint_text(t("links.coord.discipline")).desired_width(rest);
                     let r = ui.add(field);
-<<<<<<< HEAD
-                    if r.lost_focus() && *text != old.discipline {
-||||||| parent of c9ab0e392 (Name the fields and sliders of four windows; Esc restores them and Tab leaves the family name)
-                    if r.lost_focus() && *text != old.discipline && !crate::ui_kit::given_up(ui) {
-=======
                     let name = t("links.coord.discipline");
                     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, &name));
                     crate::ui_kit::track_field(ui, &r, text);
-                    if r.lost_focus() && *text != old.discipline && !crate::ui_kit::given_up(ui) {
->>>>>>> c9ab0e392 (Name the fields and sliders of four windows; Esc restores them and Tab leaves the family name)
+                    if r.lost_focus() && *text != old.discipline {
                         let source = CoordSource { discipline: text.trim().to_string(), ..old.clone() };
                         cmds.push(Cmd::Source { key: key.clone(), source });
                     } else if !r.has_focus() && *text != old.discipline {
