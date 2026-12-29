@@ -836,6 +836,8 @@ impl Model {
         prims.extend(self.stairs_plan(spec.level, spec.cut_height)?);
         prims.extend(self.stairs_arriving(spec.level, spec.cut_height)?);
         prims.extend(self.ramps_plan(spec.level, spec.cut_height)?);
+        prims.extend(self.ramps_arriving(spec.level)?);
+        prims.extend(self.railings_plan(spec.level, spec.cut_height)?);
         let symbols = self.components_plan(spec.level, crate::view_gfx::plan_lod(db, spec.level)?)?;
         self.drop_filled_symbols(&symbols, &mut prims)?;
         prims.extend(symbols);

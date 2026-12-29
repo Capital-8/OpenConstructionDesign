@@ -115,9 +115,12 @@ pub fn load_layer(
     l: &mut Layer,
     show: &dyn Fn(&str, i64) -> Option<PhaseShow>,
 ) {
-    for id in m.ramps(level).unwrap_or_default() {
+    let arriving = m.ramps_to(level).unwrap_or_default();
+    for id in m.ramps(level).unwrap_or_default().into_iter().chain(arriving.iter().copied()) {
         let Some(sh) = show("ramp", id) else { continue };
-        let Ok(plan) = m.ramp_plan(id, CUT) else {
+        // one that comes up from below is seen whole
+        let cut = if arriving.contains(&id) { 1e6 } else { CUT };
+        let Ok(plan) = m.ramp_plan(id, cut) else {
             let rings = m.ramp_axis_rings(id).unwrap_or_default();
             if let Some(c) = rings.first().and_then(|r| r.first()) {
                 l.labels.push((*c, crate::tr("core_tools.ramp.broken_mark", &[])));
