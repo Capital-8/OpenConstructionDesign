@@ -1711,12 +1711,7 @@ impl PlanPath for SolidPath {
 
 fn num(ui: &mut egui::Ui, label: &str, v: &mut f64, unit: &str, lo: f64) {
     ui.label(label);
-    ui.add(
-        egui::DragValue::new(v)
-            .speed(0.01)
-            .range(lo..=1.0e4)
-            .suffix(format!(" {unit}")),
-    );
+    ui.add(crate::ui_kit::local_drag(egui::DragValue::new(v).speed(0.01).range(lo..=1.0e4).suffix(format!(" {unit}"))));
 }
 
 /// The option bar of the solid being drawn, drawn last in a plan as `tools::options` is.

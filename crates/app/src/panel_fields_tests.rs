@@ -220,3 +220,60 @@ fn an_angle_of_many_is_set_by_tab_and_refused_with_a_reason() {
         assert!(r.said().contains(&label), "{bad}: {:?}", r.said());
     }
 }
+
+/// What a drag number holds after a click into it, `text` typed over it and Enter.
+fn typed_into_a_drag(text: &str, make: fn(&mut f64) -> egui::DragValue<'_>) -> f64 {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let (mut v, mut at) = (7.0, Pos2::ZERO);
+    let key = |key, modifiers| Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers };
+    let press = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+    let mut frame = |events: Vec<Event>| {
+        let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(400.0, 300.0));
+        let _ = ctx.run(egui::RawInput { screen_rect: Some(screen), events, ..Default::default() }, |c| {
+            egui::CentralPanel::default().show(c, |ui| at = ui.add(make(&mut v)).rect.center());
+        });
+        at
+    };
+    frame(vec![]);
+    let pos = frame(vec![]);
+    frame(vec![Event::PointerMoved(pos)]);
+    frame(vec![press(pos, true)]);
+    frame(vec![press(pos, false)]);
+    frame(vec![]);
+    frame(vec![key(Key::A, Modifiers::COMMAND)]);
+    frame(vec![Event::Text(text.into())]);
+    frame(vec![key(Key::Enter, Modifiers::NONE)]);
+    frame(vec![]);
+    v
+}
+
+#[test]
+fn a_drag_number_reads_a_decimal_comma_and_a_length_a_minus() {
+    use crate::units::{set_ui_decimal_mark, ui_decimal_mark, DecimalMark, Units};
+    let back = ui_decimal_mark();
+    set_ui_decimal_mark(DecimalMark::Comma);
+    let comma = typed_into_a_drag("1,5", |v| crate::ui_kit::local_drag(egui::DragValue::new(v)));
+    set_ui_decimal_mark(back);
+    assert_eq!(comma, 1.5);
+    let minus = typed_into_a_drag("-600", |v| crate::ui_kit::length_drag(v, Units::Metric, 50.0).range(-50.0..=50.0));
+    assert!((minus + 0.6).abs() < 1e-9, "{minus}");
+    let zero = typed_into_a_drag("0", |v| crate::ui_kit::length_drag(v, Units::Metric, 50.0));
+    assert_eq!(zero, 0.0);
+}
+
+#[test]
+fn escape_drops_a_typed_grid_name_and_undo_shows_the_old_one() {
+    let fx = fixture();
+    let id = fx.ids["grid"];
+    let was = fx.ed.model.grid(id).unwrap().name;
+    let mut r = Rig::new(fx.ed, vec![crate::clip_tools::sel_of("grid", id).unwrap()]);
+    let label = r.a.sh.cat.t("core_name.name");
+    r.enter(&label, "Q7", Key::Escape);
+    assert_eq!(r.a.ed.model.grid(id).unwrap().name, was);
+    assert_eq!(r.shown(&label), was);
+    r.enter(&label, "Q7", Key::Tab);
+    assert_eq!(r.a.ed.model.grid(id).unwrap().name, "Q7", "{}", r.said());
+    r.a.ed.undo();
+    r.settle(3);
+    assert_eq!(r.shown(&label), was);
+}
