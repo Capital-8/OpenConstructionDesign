@@ -1160,7 +1160,7 @@ mod leader_tests {
             rings: vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])],
             holes: vec![],
         };
-        let (left, right, floor) = ([0.0, 0.0, 0.1, 0.6], [0.3, 0.0, 0.4, 0.6], [0.05, -0.2, 0.9, 0.0]);
+        let (left, right, floor) = ([0.0, 0.0, 0.1, 0.6], [0.3, 0.0, 0.4, 0.6], [0.05, -0.2, 1.1, 0.0]);
         let prims = [cut("wall", 1, "brick", left), cut("wall", 2, "gypsum", right), cut("slab", 3, "concrete", floor)];
         let c = [-0.3, -0.6, 1.1, 0.6];
         let notes = detail_notes(&prims, &[], &dset_draft::Thick::default(), &[], c, LengthUnits::Metric, 5.0, &|k| k.to_string());

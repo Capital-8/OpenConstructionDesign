@@ -1222,6 +1222,15 @@ pub fn compose_stamped(
             })
             .chain(stairs.iter().copied())
             .collect();
+        // a name that leaves a stair or a wall goes onto no axis either
+        let roomy: Vec<declutter::Seg> = prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Grid { a, b, .. } => Some((tf(*a), tf(*b))),
+                _ => None,
+            })
+            .chain(stairs.iter().copied())
+            .collect();
         // the background of a building drawing goes first, so the building covers it
         let back = prims.iter().enumerate().filter(|(_, p)| quiet(p));
         let behind = back.clone().count();
@@ -1229,7 +1238,10 @@ pub fn compose_stamped(
         // tags come last: they stand where the size lines have left room
         let tagged = |p: &ViewPrim| matches!(p, ViewPrim::Tag { .. });
         let ahead = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && !tagged(p));
-        let labels = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && tagged(p));
+        // door and window marks before the room names, which then keep off them
+        let named = |p: &ViewPrim| matches!(p, ViewPrim::Tag { tag } if tag.cat == TagCat::Room);
+        let labels = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && tagged(p) && !named(p));
+        let labels = labels.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p) && named(p)));
         for (nth, (at, p)) in back.chain(ahead).chain(labels).enumerate() {
             dset::go_on()?;
             let first_mark = pen.out.len();
@@ -1354,7 +1366,7 @@ pub fn compose_stamped(
                     let mut tag = annot::room_tag(at, &lines, wt.tag, TAGS);
                     let r = tag.rect();
                     if stairs.iter().chain(&walls).any(|s| declutter::crosses(s, r)) {
-                        let d = declutter::shift_in(r, at, [ROOM_REACH; 2], &stairs, &walls);
+                        let d = declutter::shift_in(r, at, [ROOM_REACH; 2], &[&roomy[..], &declutter::box_edges(&blocks)].concat(), &walls);
                         dset::go_on()?;
                         // never through a wall into the next room
                         let way = (at, [at[0] + d[0], at[1] + d[1]]);
@@ -1408,8 +1420,8 @@ pub fn compose_stamped(
                     }
                     // a room name moves off a wall, a stair or a run onto the free floor of its room
                     let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
-                    if !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room && stairs.iter().chain(&walls).any(|s| declutter::crosses(s, r)) {
-                        let d = declutter::shift_in(r, c, [ROOM_REACH; 2], &stairs, &walls);
+                    if !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room && stairs.iter().chain(&walls).chain(&declutter::box_edges(&blocks)).any(|s| declutter::crosses(s, r)) {
+                        let d = declutter::shift_in(r, c, [ROOM_REACH; 2], &[&roomy[..], &declutter::box_edges(&blocks)].concat(), &walls);
                         dset::go_on()?;
                         let way = (c, [c[0] + d[0], c[1] + d[1]]);
                         if !walls.iter().any(|w| declutter::meet(w, &way)) {
