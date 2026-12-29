@@ -136,6 +136,23 @@ mod tests {
         }
     }
 
+    /// A pipe or duct run is shown with the corner it gets, as on the plan.
+    #[test]
+    fn the_draft_of_a_run_turns_where_the_run_will() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::tools::arm(&mut ed, crate::tools::Kind::Route, ddc_ui::i18n::Lang::En);
+        ed.handle(Event::Move(v2(0.0, 0.0)));
+        ed.handle(Event::Click(v2(0.0, 0.0)));
+        ed.handle(Event::Move(v2(3.0, 4.0)));
+        let p = ed.preview_prims().0;
+        let pts = p.iter().find_map(|p| match p {
+            Prim::Polyline { pts, .. } => Some(pts.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()),
+            _ => None,
+        });
+        assert_eq!(pts, Some(vec![(0.0, 0.0), (3.0, 0.0), (3.0, 4.0)]));
+        assert_eq!(dim(&ed), None, "5 m is no length of this run");
+    }
+
     #[test]
     fn an_arc_wall_draft_is_shown_in_every_view() {
         let mut ed = Editor::new_in_memory().unwrap();
