@@ -120,6 +120,10 @@ impl HitKey {
 pub const THIN_PX: f32 = 5.0;
 /// An element that goes on for this many px behind its edge is not thin: it is hit or missed.
 const THIN_BODY_PX: f32 = 8.0;
+/// Where a body is asked for behind its edge, px: uneven, so that no row of bars keeps step.
+const BODY_PROBES: [f32; 8] = [1.1, 2.3, 3.9, 5.2, 6.8, 8.1, 9.7, 11.2];
+/// Where the faces behind an edge are asked for, px.
+const FACE_PROBES: [f32; 5] = [1.0, 3.0, 6.0, 9.0, 12.0];
 /// Boxes, triangles and rays spent on one pointer position, from near to far.
 const THIN_BOXES: usize = 4_000;
 const THIN_TRIS: usize = 20_000;
@@ -194,6 +198,28 @@ impl Bodies {
         hits
     }
 
+    /// `h`, taken by its edge at `at`, on the face that shows most behind the edge: that is the
+    /// face a part dropped there stands on.
+    fn with_face(&self, scene: &Scene, cam: &Cam, at: Pos2, inward: egui::Vec2, mut h: Hit3) -> Hit3 {
+        let mut faces: Vec<(f32, Vec3, Vec3)> = vec![];
+        for d in FACE_PROBES {
+            let r = cam.ray(at + inward * d);
+            let Some((t, n)) = self.list[h.body].nearest(scene, &r, &|_| true) else { continue };
+            match faces.iter_mut().find(|f| f.1.dot(n) > 0.99) {
+                Some(f) => f.0 += d,
+                None => faces.push((d, n, r.at(t))),
+            }
+        }
+        if let Some((_, n, p)) = faces.into_iter().max_by(|a, b| a.0.total_cmp(&b.0)) {
+            h.normal = n;
+            // the far edge of the top is no point of the front
+            if (h.point - p).dot(n).abs() > 1e-3 {
+                h.point = p;
+            }
+        }
+        h
+    }
+
     /// The element's own width in the picture, across its longest direction, is that of a thin one.
     fn slender(&self, scene: &Scene, cam: &Cam, i: usize) -> bool {
         let mut pts: Vec<Pos2> = vec![];
@@ -261,11 +287,17 @@ impl Bodies {
             let mut n = 0;
             b.tris_beside(scene, &ray, base, k, &mut |[u, v, w]| {
                 n += 1;
+                let face = facing(u, v, w, ray.dir);
                 for (s, e) in [(u, v), (v, w), (w, u)] {
                     let p = super::math::ray_segment(&ray, s, e);
                     let (px, t) = (cam.px_dist(p, pos), (p - ray.origin).dot(ray.dir));
-                    if px <= THIN_PX && t > 0.0 && t < max_t && best.is_none_or(|x| (px, t) < (x.0, x.1)) && q.keeps(p) {
-                        best = Some((px, t, p, facing(u, v, w, ray.dir)));
+                    // two faces share the edge: the one turned to the eye gives the normal
+                    let nearer = |x: (f32, f32, Vec3, Vec3)| match (px - x.0, t - x.1) {
+                        (a, b) if a.abs() < 0.01 && b.abs() < 1e-3 => face.dot(ray.dir) < x.3.dot(ray.dir),
+                        _ => (px, t) < (x.0, x.1),
+                    };
+                    if px <= THIN_PX && t > 0.0 && t < max_t && best.is_none_or(nearer) && q.keeps(p) {
+                        best = Some((px, t, p, face));
                     }
                 }
                 n < left
@@ -286,24 +318,31 @@ impl Bodies {
         found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.t.total_cmp(&b.1.t)));
         let mut out = vec![];
         for (_, h) in found {
-            if out.len() == THIN_MANY || cost.rays + 7 > THIN_RAYS {
+            if out.len() == THIN_MANY || cost.rays + 3 * BODY_PROBES.len() + FACE_PROBES.len() + 1 > THIN_RAYS {
                 break;
             }
             let Some(at) = cam.to_screen(h.point) else { continue };
-            cost.rays += 7;
+            cost.rays += 1;
             let inward = (at - pos).normalized();
-            // two probes: the gap between two posts of one railing is no body; three directions:
-            // beside a corner of a wall the straight one runs along its edge
-            let goes_on = |a: f32| {
+            // a body goes on without a gap: the bars of a railing do not, near or far. Three
+            // directions: beside a corner of a wall the straight one runs along its edge
+            let mut cast = 0;
+            let mut goes_on = |a: f32| {
                 let dir = egui::emath::Rot2::from_angle(a) * inward;
-                [THIN_BODY_PX, THIN_BODY_PX * 1.4].into_iter().all(|d| self.list[h.body].nearest(scene, &cam.ray(at + dir * d), &|_| true).is_some())
+                BODY_PROBES.into_iter().all(|d| {
+                    cast += 1;
+                    self.list[h.body].nearest(scene, &cam.ray(at + dir * d), &|_| true).is_some()
+                })
             };
-            if [0.0, 0.5, -0.5].into_iter().any(goes_on) && !self.slender(scene, cam, h.body) {
+            let thick = [0.0, 0.5, -0.5].into_iter().any(&mut goes_on) && !self.slender(scene, cam, h.body);
+            cost.rays += cast;
+            if thick {
                 continue;
             }
             let on = cam.ray(at);
             if !self.covered(scene, &on, q, h.body, (h.point - on.origin).dot(on.dir) - 0.05) {
-                out.push(h);
+                cost.rays += FACE_PROBES.len();
+                out.push(self.with_face(scene, cam, at, inward, h));
             }
         }
         (out, cost)
