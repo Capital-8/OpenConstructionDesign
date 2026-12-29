@@ -1076,4 +1076,100 @@ mod tests {
             .iter()
             .all(|m| m.is_watertight() && m.volume() > 0.0));
     }
+
+    /// A landing thinner than a riser lies above the last tread: the flight runs on under it, and
+    /// the next flight starts at its underside, so the stair is one piece.
+    #[test]
+    fn flights_and_landings_touch() {
+        for shape in [
+            Shape::L {
+                left: true,
+                first: None,
+            },
+            Shape::U {
+                left: false,
+                first: None,
+                gap: 0.1,
+            },
+        ] {
+            for thickness in [0.1, 0.15, 0.25] {
+                let mut d = def(shape);
+                d.thickness = thickness;
+                let s = d.layout().unwrap();
+                let under = s.landings[0].top - thickness;
+                let f = &s.flights[0];
+                let l = s.tread * f.treads() as f64;
+                let on_edge = |p: &[(f64, f64)], z0: f64, u: f64| {
+                    // height of the profile on the line u, met by the edge of the landing
+                    let z: Vec<f64> = p
+                        .iter()
+                        .filter(|q| (q.0 - u).abs() < 1e-9)
+                        .map(|q| z0 + q.1)
+                        .collect();
+                    (
+                        z.iter().copied().fold(f64::MAX, f64::min),
+                        z.iter().copied().fold(f64::MIN, f64::max),
+                    )
+                };
+                let p = s.flight_profile(f);
+                let lies_under = p
+                    .iter()
+                    .any(|q| q.0 > l + 0.02 && (f.z0 + q.1 - under).abs() < 1e-9);
+                let beside = on_edge(&p, f.z0, l).1 > under + 0.02;
+                assert!(
+                    lies_under || beside,
+                    "{shape:?} {thickness}: flight 1 does not touch the landing"
+                );
+                let g = &s.flights[1];
+                let q = on_edge(&s.flight_profile(g), g.z0, 0.0);
+                assert!(
+                    (q.0 - under).abs() < 1e-9,
+                    "{shape:?} {thickness}: flight 2 starts at {q:?}"
+                );
+                let q = s.quantities();
+                let v: f64 = s.meshes().iter().map(|m| m.volume()).sum();
+                assert!((v - q.volume).abs() < 1e-9 * q.volume);
+                assert!(s.meshes().iter().all(|m| m.is_watertight()));
+            }
+        }
+    }
+
+    fn rails(path: Vec<V3>) -> Railing {
+        Railing {
+            path,
+            height: 0.9,
+            post_spacing: 1.0,
+            baluster_spacing: 0.12,
+            post: 0.05,
+            baluster: 0.02,
+            rail: (0.05, 0.04),
+        }
+    }
+
+    #[test]
+    fn a_closed_railing_has_one_post_where_it_closes() {
+        let r = rails(vec![
+            v3(0.0, 0.0, 0.0),
+            v3(3.0, 0.0, 0.0),
+            v3(3.0, 2.0, 0.0),
+            v3(0.0, 2.0, 0.0),
+            v3(0.0, 0.0, 0.0),
+        ]);
+        assert_eq!(r.quantities().posts, 10);
+    }
+
+    /// Slope 3:4 for 5 m, then a level link at a right angle: the bodies hold what the schedule says.
+    #[test]
+    fn a_handrail_on_a_slope_is_as_big_as_its_schedule() {
+        let r = rails(vec![
+            v3(0.0, 0.0, 0.0),
+            v3(4.0, 0.0, 3.0),
+            v3(4.0, 2.0, 3.0),
+        ]);
+        let q = r.quantities();
+        let m = r.meshes();
+        let v: f64 = m[q.posts + q.balusters..].iter().map(|m| m.volume()).sum();
+        assert!((q.rail_volume - 0.05 * 0.04 * 7.0).abs() < 1e-12);
+        assert!((v - q.rail_volume).abs() < 1e-9, "{v} of {}", q.rail_volume);
+    }
 }
