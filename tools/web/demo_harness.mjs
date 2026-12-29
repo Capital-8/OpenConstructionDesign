@@ -43,10 +43,15 @@ const body = new Uint8Array([123, 125]);
 const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", body))].map((x) => x.toString(16).padStart(2, "0")).join("");
 const manifest = { files: ["i18n/ar.json", "fonts/NotoSansArabic.ttf"].map((path) => ({ path, sha256: sha, load: "on_demand" })) };
 const fetched = [];
+let early = null; // what was asked by the time the manifest answered
 globalThis.fetch = async (url) => {
   const name = String(url).split("?")[0].replace(/^editor\//, "");
   fetched.push(name);
-  if (name === "manifest.json") return { ok: true, json: async () => manifest };
+  if (name === "manifest.json") {
+    await sleep(50);
+    early ??= [...fetched];
+    return { ok: true, json: async () => manifest };
+  }
   if (name.startsWith("fonts/")) await sleep(150); // the slow file
   const chunks = [body];
   return {
@@ -58,5 +63,5 @@ globalThis.fetch = async (url) => {
 };
 await import(`data:text/javascript,${encodeURIComponent(script)}`);
 for (let t = 0; t < 200 && !(log.includes("shown") && log.includes("fonts/NotoSansArabic.ttf")); t++) await sleep(10);
-console.log(JSON.stringify({ log, fetched, view }));
+console.log(JSON.stringify({ log, fetched, view, early }));
 process.exit(0);
