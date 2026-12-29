@@ -663,7 +663,7 @@ fn matrix<T: Clone + Send + 'static>(st: St, jobs: Vec<(String, T)>, press: fn(&
     // straight to the stream: the harness keeps only the output of failed tests
     let _ = std::io::stderr().lock().write_all(out.as_bytes());
     eprintln!("{}: {} pressed, {covered} covered by something", st.name(), jobs.len() - covered);
-    assert!(!jobs.is_empty(), "nothing was pressed");
+    assert!(covered < jobs.len(), "nothing was pressed");
     assert!(bad.is_empty(), "{} faults of {} presses:\n{}", bad.len(), jobs.len(), bad.join("\n"));
 }
 
@@ -700,6 +700,37 @@ fn a_window_left_alone_comes_to_rest() {
     let ids = ["app.help", "help.whats_new", "help.licenses"];
     let jobs = ids.map(|id| (id.to_string(), id.to_string())).to_vec();
     matrix(St::Project, jobs, |id: &String, st| Some(press_command(id, st)));
+}
+
+/// Windows with a footer keep their size in the tightest and the widest density too.
+fn keeps_its_size(density: &'static str) {
+    isolate();
+    let jobs = swept().into_iter().map(|id| (format!("{id} ({density})"), (id, density))).collect();
+    matrix(St::Project, jobs, |(id, density): &(String, &'static str), st| {
+        let mut r = Rig::at(st);
+        r.a.prefs.density = (*density).into();
+        r.rest();
+        let was = r.windows.clone();
+        r.a.run(id);
+        r.frame(0.05, vec![]);
+        r.frame(0.05, vec![]);
+        let opened = r.windows.iter().any(|w| !was.contains(w));
+        if !opened || !ddc_app::ui_kit::footer_drawn(&r.ctx) {
+            return None;
+        }
+        let what = format!("{id} ({density})");
+        Some(Row { state: st.name(), what, seen: vec!["a window with a footer".into()], faults: r.grown(), ..Default::default() })
+    });
+}
+
+#[test]
+fn windows_with_a_footer_keep_their_size_in_compact() {
+    keeps_its_size("compact");
+}
+
+#[test]
+fn windows_with_a_footer_keep_their_size_in_touch() {
+    keeps_its_size("touch");
 }
 
 macro_rules! presses {

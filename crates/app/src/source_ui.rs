@@ -1005,12 +1005,13 @@ fn conflicts(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             })
             .collect();
-        // room for the footer below the table
-        let footer_h = th.d().control_lg + 3.0 * ddc_ui::theme::space::LG;
-        let table_h = ui.available_height() - footer_h;
+        let more = (list.len() > SHOWN).then(|| cat.tf("src.cf.more", &[("n", &(list.len() - SHOWN).to_string())]));
+        // the table bounds its rows only: its head row, the note and the footer come on top
+        let below = th.d().row + more.as_ref().map_or(0.0, |m| kit::note_room(ui, m)) + kit::footer_room(ui);
+        let table_h = ui.available_height() - below;
         source_cf::conflict_table(ui, &th, cat, &rows, picks, table_h);
-        if list.len() > SHOWN {
-            kit::elided_weak(ui, &cat.tf("src.cf.more", &[("n", &(list.len() - SHOWN).to_string())]));
+        if let Some(m) = &more {
+            kit::elided_weak(ui, m);
         }
         let why = source_cf::apply_blocked(picks).map(|k| cat.t(k));
         kit::dialog_footer(ui, |ui| {

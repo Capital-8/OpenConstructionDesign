@@ -1195,7 +1195,24 @@ pub fn dialog_footer_split<L, R>(
 const RULE_GAP: f32 = 4.0;
 const RULE_H: f32 = 6.0;
 
+fn footer_id() -> Id {
+    Id::new("ddc.dialog.footer_drawn")
+}
+
+fn mark_footer(ui: &egui::Ui) {
+    let ctx = ui.ctx();
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(footer_id(), pass));
+}
+
+/// A window drew a footer in the last pass.
+pub fn footer_drawn(ctx: &egui::Context) -> bool {
+    let last = ctx.data(|d| d.get_temp::<u64>(footer_id()));
+    last.is_some_and(|p| p + 1 >= ctx.cumulative_pass_nr())
+}
+
 fn footer_rule(ui: &mut egui::Ui) {
+    mark_footer(ui);
     ui.add_space(RULE_GAP);
     ui.add(egui::Separator::default().spacing(RULE_H));
 }
@@ -1237,6 +1254,7 @@ pub fn footer_first(ui: &mut egui::Ui, mut add: impl FnMut(&mut egui::Ui, bool))
         add(ui, false);
         return dialog_footer(ui, |ui| add(ui, true));
     }
+    mark_footer(ui);
     let mirrored = ui.layout().prefer_right_to_left();
     let side = if mirrored { egui::Align::Max } else { egui::Align::Min };
     ui.with_layout(Layout::bottom_up(side), |ui| {
@@ -1963,6 +1981,35 @@ mod tests {
         }
         assert!(ok);
         assert!(!off);
+    }
+
+    /// A list with a note and a footer under it, in every density: the window stays as it came.
+    #[test]
+    fn a_list_over_a_footer_does_not_grow_its_window() {
+        use ddc_ui::theme::{Density, Mode, Theme};
+        for density in [Density::Dense, Density::Compact, Density::Comfortable, Density::Touch] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            Theme::new(Mode::Light, density).apply(&ctx);
+            let mut sizes = vec![];
+            for _ in 0..60 {
+                let _ = ctx.run(input(vec![]), |ctx| {
+                    Dialog::new("t.room", "T", DialogSize::Tool).show(ctx, |ui| {
+                        let note = "one line of text";
+                        egui::ScrollArea::vertical()
+                            .auto_shrink([false, false])
+                            .max_height(ui.available_height() - note_room(ui, note) - footer_room(ui))
+                            .show(ui, |ui| ui.allocate_space(Vec2::new(10.0, 5000.0)));
+                        ui.label(note);
+                        dialog_footer(ui, |ui| cancel_button(ui, "Close"));
+                    });
+                });
+                let area = egui::AreaState::load(&ctx, Id::new(("ddc.dialog", "t.room"))).unwrap();
+                sizes.push(area.size.unwrap());
+            }
+            assert!(footer_drawn(&ctx));
+            let (first, last) = (sizes[3], sizes[59]);
+            assert!((last - first).abs().max_elem() < 0.5, "{density:?}: {first:?} -> {last:?}");
+        }
     }
 
     fn width_after_frames(key: &str, stable: bool, long: bool) -> f32 {
