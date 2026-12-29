@@ -89,7 +89,7 @@
  "sch.group.empty": "(tom)",
  "sch.filter.empty": "tom",
  "sch.edit.failed": "Ikke endret: {e}",
- "sch.edit.not_number": "Ikke endret: «{text}» er ikke et tall",
+ "sch.edit.not_number": "«{text}» er ikke et tall",
  "sch.edit.no_type": "Ikke endret: ingen type «{text}»",
  "sch.edit.no_panel_kind": "Ikke endret: ingen panelart «{text}» (bruk {kinds})",
  "sch.edit.no_phase": "Ikke endret: ingen fase «{text}»",

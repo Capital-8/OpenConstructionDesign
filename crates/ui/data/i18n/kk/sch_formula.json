@@ -89,7 +89,7 @@
  "sch.group.empty": "(бос)",
  "sch.filter.empty": "бос",
  "sch.edit.failed": "Өзгермеді: {e}",
- "sch.edit.not_number": "Өзгермеді: «{text}» сан емес",
+ "sch.edit.not_number": "«{text}» сан емес",
  "sch.edit.no_type": "Өзгермеді: «{text}» түрі жоқ",
  "sch.edit.no_panel_kind": "Өзгермеді: «{text}» панель түрі жоқ ({kinds} қолданыңыз)",
  "sch.edit.no_phase": "Өзгермеді: «{text}» кезеңі жоқ",

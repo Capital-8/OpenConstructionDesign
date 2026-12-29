@@ -89,7 +89,7 @@
  "sch.group.empty": "(空)",
  "sch.filter.empty": "空",
  "sch.edit.failed": "変更されていません: {e}",
- "sch.edit.not_number": "変更されていません: 「{text}」は数値ではありません",
+ "sch.edit.not_number": "「{text}」は数値ではありません",
  "sch.edit.no_type": "変更されていません: タイプ「{text}」はありません",
  "sch.edit.no_panel_kind": "変更されていません: パネルの種類「{text}」はありません ({kinds} を使用)",
  "sch.edit.no_phase": "変更されていません: フェーズ「{text}」はありません",

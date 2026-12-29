@@ -1870,8 +1870,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
             Err(true) => crate::tr("decimal_input.comma_decimal", &[]),
             _ => crate::tr("sch.edit.not_number", &[("text", text)]),
         };
-        let field = crate::tr(crate::units::UnitField::Value.key(), &[]);
-        ed.status = Some(crate::units::named_reason(crate::ui_is_ru(), &field, &why))
+        ed.status = Some(crate::units::named_reason(crate::ui_is_ru(), &c.title, &why))
     };
     let text = text.trim().to_string();
     match (tb.cat, c.key.as_str()) {
@@ -2215,7 +2214,8 @@ mod tests {
                 apply_edit(&mut e, &tb, 0, len, "7,5");
                 assert_eq!(val(&e), Val::N(7.25), "ambiguous text changes nothing");
                 let why = crate::tr_lang(false, "decimal_input.comma_decimal", &[]);
-                assert_eq!(e.status.as_deref(), Some(why.as_str()));
+                let named = crate::units::named_reason(false, &tb.cols[len].title, &why);
+                assert_eq!(e.status.as_deref(), Some(named.as_str()), "the column is named");
             });
         });
         crate::with_test_lang(true, || {

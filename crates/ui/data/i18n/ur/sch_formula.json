@@ -89,7 +89,7 @@
  "sch.group.empty": "(خالی)",
  "sch.filter.empty": "خالی",
  "sch.edit.failed": "نہیں بدلا: {e}",
- "sch.edit.not_number": "نہیں بدلا: “{text}” نمبر نہیں ہے",
+ "sch.edit.not_number": "“{text}” نمبر نہیں ہے",
  "sch.edit.no_type": "نہیں بدلا: ٹائپ “{text}” موجود نہیں",
  "sch.edit.no_panel_kind": "نہیں بدلا: پینل کی قسم “{text}” موجود نہیں (استعمال کریں {kinds})",
  "sch.edit.no_phase": "نہیں بدلا: فیز “{text}” موجود نہیں",

@@ -89,7 +89,7 @@
  "sch.group.empty": "(κενό)",
  "sch.filter.empty": "κενό",
  "sch.edit.failed": "Δεν άλλαξε: {e}",
- "sch.edit.not_number": "Δεν άλλαξε: το “{text}” δεν είναι αριθμός",
+ "sch.edit.not_number": "το “{text}” δεν είναι αριθμός",
  "sch.edit.no_type": "Δεν άλλαξε: δεν υπάρχει τύπος “{text}”",
  "sch.edit.no_panel_kind": "Δεν άλλαξε: δεν υπάρχει είδος πάνελ “{text}” (χρησιμοποιήστε {kinds})",
  "sch.edit.no_phase": "Δεν άλλαξε: δεν υπάρχει φάση “{text}”",

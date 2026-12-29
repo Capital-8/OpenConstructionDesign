@@ -89,7 +89,7 @@
  "sch.group.empty": "(tühi)",
  "sch.filter.empty": "tühi",
  "sch.edit.failed": "Ei muudetud: {e}",
- "sch.edit.not_number": "Ei muudetud: „{text}“ ei ole arv",
+ "sch.edit.not_number": "„{text}“ ei ole arv",
  "sch.edit.no_type": "Ei muudetud: tüüpi „{text}“ pole",
  "sch.edit.no_panel_kind": "Ei muudetud: paneeli liiki „{text}“ pole (kasuta {kinds})",
  "sch.edit.no_phase": "Ei muudetud: faasi „{text}“ pole",

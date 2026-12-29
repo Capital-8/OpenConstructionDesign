@@ -89,7 +89,7 @@
  "sch.group.empty": "(kosong)",
  "sch.filter.empty": "kosong",
  "sch.edit.failed": "Tidak diubah: {e}",
- "sch.edit.not_number": "Tidak diubah: “{text}” bukan angka",
+ "sch.edit.not_number": "“{text}” bukan angka",
  "sch.edit.no_type": "Tidak diubah: tidak ada tipe “{text}”",
  "sch.edit.no_panel_kind": "Tidak diubah: tidak ada jenis panel “{text}” (gunakan {kinds})",
  "sch.edit.no_phase": "Tidak diubah: tidak ada fase “{text}”",

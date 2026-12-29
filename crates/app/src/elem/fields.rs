@@ -2293,6 +2293,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("comp", "host_slab", HOSTED),
     ("comp", "host_ceiling", HOSTED),
     ("comp", "host_roof", HOSTED),
+    ("comp", "host_plumb", "only a component on a roof has it"),
     ("comp", "vals", "set the family parameters listed here one by one"),
     ("comp", "tilt", "use rotate_elements"),
     ("brace", "start", FOLLOWS),

@@ -89,7 +89,7 @@
  "sch.group.empty": "(üres)",
  "sch.filter.empty": "üres",
  "sch.edit.failed": "Nem módosítva: {e}",
- "sch.edit.not_number": "Nem módosítva: „{text}” nem szám",
+ "sch.edit.not_number": "„{text}” nem szám",
  "sch.edit.no_type": "Nem módosítva: nincs „{text}” típus",
  "sch.edit.no_panel_kind": "Nem módosítva: nincs „{text}” panelfajta (használja: {kinds})",
  "sch.edit.no_phase": "Nem módosítva: nincs „{text}” fázis",

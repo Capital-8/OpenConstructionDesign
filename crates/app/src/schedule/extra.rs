@@ -982,7 +982,7 @@ mod tests {
         // not a number: nothing is written
         super::super::apply_edit(&mut e, &tb, 0, j, "abc");
         let st = e.status.as_deref().unwrap_or("");
-        assert!(st.starts_with("\u{43d}\u{435} \u{438}\u{437}\u{43c}\u{435}\u{43d}\u{435}\u{43d}\u{43e}") || st.starts_with("Not changed"), "{st}");
+        assert!(st.starts_with("Price: ") && st.contains("abc"), "{st}");
     }
 
 
@@ -1014,11 +1014,8 @@ mod tests {
         };
         let gone = param_set_in(&tr, &e, pid + 100, "wall", 1, "1").unwrap_err();
         let bad = param_set_in(&tr, &e, pid, "wall", 1, "abc").unwrap_err();
-        for m in [&gone, &bad] {
-            assert!(m.starts_with("Not changed"), "{m}");
-            assert!(!m.contains("sch.edit."), "{m}");
-        }
-        assert!(bad.contains("abc") && bad.contains("Price"), "{bad}");
+        assert!(gone.starts_with("Not changed") && !gone.contains("sch.edit."), "{gone}");
+        assert_eq!(bad, "Price: \u{201c}abc\u{201d} is not a number");
         assert!(param_set_in(&tr, &e, pid, "wall", 1, "4,5").is_ok());
     }
 

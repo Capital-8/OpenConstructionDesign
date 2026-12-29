@@ -89,7 +89,7 @@
  "sch.group.empty": "(порожньо)",
  "sch.filter.empty": "порожньо",
  "sch.edit.failed": "Не змінено: {e}",
- "sch.edit.not_number": "Не змінено: «{text}» не є числом",
+ "sch.edit.not_number": "«{text}» не є числом",
  "sch.edit.no_type": "Не змінено: немає типу «{text}»",
  "sch.edit.no_panel_kind": "Не змінено: немає виду панелі «{text}» (використайте {kinds})",
  "sch.edit.no_phase": "Не змінено: немає фази «{text}»",

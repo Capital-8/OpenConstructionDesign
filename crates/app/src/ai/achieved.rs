@@ -635,7 +635,7 @@ mod tests {
                     Holes(t, key) => format!("SELECT ring, {key} FROM {t}"),
                 };
                 // a host has no name of its own: its record reads the reference alone
-                let sql = if matches!(at, Ref("wall" | "floor" | "ceiling", ..)) { sql.replace(", t.name", "") } else { sql };
+                let sql = if matches!(at, Ref("wall" | "floor" | "ceiling" | "roof", ..)) { sql.replace(", t.name", "") } else { sql };
                 assert!(m.sql().prepare(&sql).is_ok(), "{w}.{arg}: {sql}");
             }
         }

@@ -89,7 +89,7 @@
  "sch.group.empty": "(prázdné)",
  "sch.filter.empty": "prázdné",
  "sch.edit.failed": "Beze změny: {e}",
- "sch.edit.not_number": "Beze změny: „{text}“ není číslo",
+ "sch.edit.not_number": "„{text}“ není číslo",
  "sch.edit.no_type": "Beze změny: neexistuje typ „{text}“",
  "sch.edit.no_panel_kind": "Beze změny: neexistuje druh panelu „{text}“ (použijte {kinds})",
  "sch.edit.no_phase": "Beze změny: neexistuje fáze „{text}“",

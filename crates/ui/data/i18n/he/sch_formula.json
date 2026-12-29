@@ -89,7 +89,7 @@
  "sch.group.empty": "(ריק)",
  "sch.filter.empty": "ריק",
  "sch.edit.failed": "לא שונה: {e}",
- "sch.edit.not_number": "לא שונה: “{text}” אינו מספר",
+ "sch.edit.not_number": "“{text}” אינו מספר",
  "sch.edit.no_type": "לא שונה: אין סוג “{text}”",
  "sch.edit.no_panel_kind": "לא שונה: אין סוג לוח “{text}” (השתמש ב-{kinds})",
  "sch.edit.no_phase": "לא שונה: אין שלב “{text}”",

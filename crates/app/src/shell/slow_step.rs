@@ -5,7 +5,7 @@
 //! says how long it took. No Cancel: a step is never left half done.
 
 use std::cell::{Cell, RefCell};
-use std::time::Instant;
+use web_time::Instant;
 
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;

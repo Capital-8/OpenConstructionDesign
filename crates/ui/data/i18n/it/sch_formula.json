@@ -89,7 +89,7 @@
  "sch.group.empty": "(vuoto)",
  "sch.filter.empty": "vuoto",
  "sch.edit.failed": "Non modificato: {e}",
- "sch.edit.not_number": "Non modificato: «{text}» non è un numero",
+ "sch.edit.not_number": "«{text}» non è un numero",
  "sch.edit.no_type": "Non modificato: nessun tipo «{text}»",
  "sch.edit.no_panel_kind": "Non modificato: nessun tipo di pannello «{text}» (usa {kinds})",
  "sch.edit.no_phase": "Non modificato: nessuna fase «{text}»",

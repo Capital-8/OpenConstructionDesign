@@ -89,7 +89,7 @@
  "sch.group.empty": "(хоосон)",
  "sch.filter.empty": "хоосон",
  "sch.edit.failed": "Өөрчлөгдөөгүй: {e}",
- "sch.edit.not_number": "Өөрчлөгдөөгүй: “{text}” тоо биш байна",
+ "sch.edit.not_number": "“{text}” тоо биш байна",
  "sch.edit.no_type": "Өөрчлөгдөөгүй: “{text}” төрөл байхгүй",
  "sch.edit.no_panel_kind": "Өөрчлөгдөөгүй: “{text}” хавтангийн төрөл байхгүй (ашиглах: {kinds})",
  "sch.edit.no_phase": "Өөрчлөгдөөгүй: “{text}” үе шат байхгүй",

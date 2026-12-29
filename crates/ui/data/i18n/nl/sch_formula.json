@@ -89,7 +89,7 @@
  "sch.group.empty": "(leeg)",
  "sch.filter.empty": "leeg",
  "sch.edit.failed": "Niet gewijzigd: {e}",
- "sch.edit.not_number": "Niet gewijzigd: “{text}” is geen getal",
+ "sch.edit.not_number": "“{text}” is geen getal",
  "sch.edit.no_type": "Niet gewijzigd: geen type “{text}”",
  "sch.edit.no_panel_kind": "Niet gewijzigd: geen paneelsoort “{text}” (gebruik {kinds})",
  "sch.edit.no_phase": "Niet gewijzigd: geen fase “{text}”",

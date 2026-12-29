@@ -89,7 +89,7 @@
  "sch.group.empty": "(gol)",
  "sch.filter.empty": "gol",
  "sch.edit.failed": "Nemodificat: {e}",
- "sch.edit.not_number": "Nemodificat: „{text}” nu este un număr",
+ "sch.edit.not_number": "„{text}” nu este un număr",
  "sch.edit.no_type": "Nemodificat: nu există tipul „{text}”",
  "sch.edit.no_panel_kind": "Nemodificat: nu există tipul de panou „{text}” (folosiți {kinds})",
  "sch.edit.no_phase": "Nemodificat: nu există faza „{text}”",

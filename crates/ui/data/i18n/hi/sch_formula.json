@@ -89,7 +89,7 @@
  "sch.group.empty": "(खाली)",
  "sch.filter.empty": "खाली",
  "sch.edit.failed": "नहीं बदला: {e}",
- "sch.edit.not_number": "नहीं बदला: “{text}” संख्या नहीं है",
+ "sch.edit.not_number": "“{text}” संख्या नहीं है",
  "sch.edit.no_type": "नहीं बदला: प्रकार “{text}” नहीं है",
  "sch.edit.no_panel_kind": "नहीं बदला: पैनल प्रकार “{text}” नहीं है (उपयोग करें: {kinds})",
  "sch.edit.no_phase": "नहीं बदला: चरण “{text}” नहीं है",
