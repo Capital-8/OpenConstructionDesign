@@ -140,30 +140,86 @@ impl MultiDef {
     }
 }
 
+#[cfg(test)]
 pub fn defs_to_text(defs: &[MultiDef]) -> String {
     json!({ "v": 1, "schedules": defs.iter().map(MultiDef::to_json).collect::<Vec<_>>() })
         .to_string()
 }
 
-pub fn defs_from_text(t: &str) -> Result<Vec<MultiDef>, String> {
+/// One stored schedule; one this build cannot read keeps its text.
+type Item = Result<MultiDef, J>;
+
+fn items_of(t: &str) -> Result<Vec<Item>, String> {
     let j: J = serde_json::from_str(t).map_err(|e| e.to_string())?;
-    j["schedules"]
-        .as_array()
-        .ok_or("schedules")?
-        .iter()
-        .map(MultiDef::from_json)
-        .collect()
+    let all = j["schedules"].as_array().ok_or("schedules")?;
+    Ok(all.iter().map(|d| MultiDef::from_json(d).map_err(|_| d.clone())).collect())
 }
 
-/// The definitions stored in the project; a damaged text reads as none.
+#[cfg(test)]
+pub fn defs_from_text(t: &str) -> Result<Vec<MultiDef>, String> {
+    items_of(t)?.into_iter().map(|d| d.map_err(|j| j.to_string())).collect()
+}
+
+/// The stored schedules in their order. `Err`: the list as a whole cannot be read.
+fn items(ed: &Editor) -> Result<Vec<Item>, String> {
+    match ed.model.schedule_defs().map_err(|e| e.to_string())? {
+        Some(t) => items_of(&t),
+        None => Ok(vec![]),
+    }
+}
+
+/// The definitions stored in the project that this build can read; [`unread`] names the others.
 pub fn load(ed: &Editor) -> Vec<MultiDef> {
-    let t = ed.model.schedule_defs().ok().flatten();
-    t.and_then(|t| defs_from_text(&t).ok()).unwrap_or_default()
+    items(ed).unwrap_or_default().into_iter().flatten().collect()
 }
 
-/// Stores `defs` in the project as one undo step; `Ok(false)`: nothing changed.
+/// A stored schedule this build cannot read.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Unread {
+    /// 0: it has none, or the list as a whole cannot be read.
+    pub id: u32,
+    pub name: String,
+}
+
+impl Unread {
+    /// "Doors (cannot be read, kept unchanged)".
+    pub fn label(&self) -> String {
+        crate::tr("schv.unreadable", &[("name", &self.name)])
+    }
+}
+
+pub fn unread(ed: &Editor) -> Vec<Unread> {
+    let Ok(all) = items(ed) else {
+        return vec![Unread { id: 0, name: crate::tr("schv.browser", &[]) }];
+    };
+    let of = |j: J| Unread {
+        id: j["id"].as_u64().and_then(|n| u32::try_from(n).ok()).unwrap_or(0),
+        name: match j["name"].as_str().map(str::trim) {
+            Some(n) if !n.is_empty() => n.to_string(),
+            _ => crate::tr("schv.default", &[]),
+        },
+    };
+    all.into_iter().filter_map(Result::err).map(of).collect()
+}
+
+/// The text that stores `defs`: what this build cannot read stays in it as it is, in its place.
+pub fn text_with(ed: &Editor, defs: &[MultiDef]) -> Result<String, String> {
+    let Ok(old) = items(ed) else {
+        return Err(unread(ed)[0].label());
+    };
+    let mut list: Vec<J> = defs.iter().map(MultiDef::to_json).collect();
+    for (i, item) in old.into_iter().enumerate() {
+        if let Err(j) = item {
+            list.insert(i.min(list.len()), j);
+        }
+    }
+    Ok(json!({ "v": 1, "schedules": list }).to_string())
+}
+
+/// Stores `defs` in the project as one undo step, beside those this build cannot read;
+/// `Ok(false)`: nothing changed.
 pub fn save(ed: &mut Editor, defs: &[MultiDef]) -> Result<bool, String> {
-    let t = defs_to_text(defs);
+    let t = text_with(ed, defs)?;
     let top = ed.model.op_top().ok();
     let op = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
         m.set_schedule_defs(&t).map(|_| ())

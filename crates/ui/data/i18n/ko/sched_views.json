@@ -21,5 +21,6 @@
  "schv.show_tip": "선택한 행의 요소를 선택하고 확대합니다. 행을 두 번 클릭해도 같습니다",
  "schv.show_none": "먼저 요소가 있는 행을 선택하세요",
  "schv.shown": "일람표: {name}",
- "schv.shown_tip": "이 탭은 저장된 일람표를 표시합니다"
+ "schv.shown_tip": "이 탭은 저장된 일람표를 표시합니다",
+ "schv.unreadable": "{name} (읽을 수 없음, 변경 없이 유지)"
 }

@@ -21,5 +21,6 @@
  "schv.show_tip": "Pilih elemen baris yang ditandai dan perbesar ke sana; klik ganda pada baris melakukan hal yang sama",
  "schv.show_none": "Tandai dulu baris yang memiliki elemen",
  "schv.shown": "Jadwal: {name}",
- "schv.shown_tip": "Tab ini menampilkan jadwal tersimpan"
+ "schv.shown_tip": "Tab ini menampilkan jadwal tersimpan",
+ "schv.unreadable": "{name} (tidak dapat dibaca, disimpan tanpa perubahan)"
 }

@@ -21,5 +21,6 @@
  "schv.show_tip": "Elementen van de gemarkeerde rijen selecteren en erop inzoomen; dubbelklikken op een rij doet hetzelfde",
  "schv.show_none": "Markeer eerst rijen met elementen",
  "schv.shown": "Staat: {name}",
- "schv.shown_tip": "Dit tabblad toont een opgeslagen staat"
+ "schv.shown_tip": "Dit tabblad toont een opgeslagen staat",
+ "schv.unreadable": "{name} (niet leesbaar, blijft ongewijzigd)"
 }

@@ -21,5 +21,6 @@
  "schv.show_tip": "Chọn các phần tử của hàng được đánh dấu và phóng to tới chúng; nhấp đúp vào một hàng cũng vậy",
  "schv.show_none": "Hãy đánh dấu các hàng có phần tử trước",
  "schv.shown": "Bảng thống kê: {name}",
- "schv.shown_tip": "Thẻ này hiển thị một bảng thống kê đã lưu"
+ "schv.shown_tip": "Thẻ này hiển thị một bảng thống kê đã lưu",
+ "schv.unreadable": "{name} (không đọc được, được giữ nguyên)"
 }
