@@ -287,7 +287,7 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         st.row = None;
     }
     for u in &st.lost {
-        kit::hint(ui, u.label());
+        ui.label(u.label());
     }
     let Some(mut form) = st.form.clone() else {
         kit::empty_note(ui, tr("schm.ui.none"), Some(tr("schm.ui.none_hint")));
