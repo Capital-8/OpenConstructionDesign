@@ -44,6 +44,7 @@ pub enum DraftAct {
     Paste { target: Targets, level: i64, levels: Vec<i64>, by: P2 },
     /// Styles by name on dimensions, notes and whole plans; `all`: on every one of the project.
     Style { refs: Vec<ElRef>, all: bool, dim: Option<String>, text: Option<String> },
+    DeleteDims { refs: Vec<ElRef> },
 }
 
 /// A resolved step: every id fixed on the copy, so Apply replays exactly the preview.
@@ -56,6 +57,7 @@ pub enum DraftStep {
     Match { sample: (&'static str, i64), targets: Vec<(&'static str, i64)> },
     Paste { items: Vec<(String, i64)>, level: i64, levels: Vec<i64>, by: P2 },
     Style(StyleStep),
+    DeleteDims(Vec<i64>),
 }
 
 /// The styles to give and who takes them; an empty list takes none.
@@ -387,6 +389,25 @@ pub fn style_update(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Option<Result<Done,
     Some(act().and_then(|act| add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(act)))))
 }
 
+/// Dimensions and tags are rows of their own, not elements a filter or a set can hold.
+pub fn is_dim_ref(r: &str) -> bool {
+    let r = r.trim();
+    r.starts_with("dim:") || r.starts_with("tag:")
+}
+
+/// `delete_elements` of dimensions and tags: the Delete key on them.
+pub fn delete_dims(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let mut refs = vec![];
+    for r in a["target"]["refs"].as_array().into_iter().flatten().filter_map(J::as_str) {
+        if !is_dim_ref(r) {
+            let why = "dimensions and tags are deleted in a call of their own: one delete_elements for them, another for the rest";
+            return Err(bad("target", why));
+        }
+        refs.extend(ElRef::parse_many(r.trim()).map_err(|e| bad("target", &e.0))?);
+    }
+    add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(DraftAct::DeleteDims { refs })))
+}
+
 // ---------- compile and run ----------
 
 /// Everything on the plan of `level` that can wear a style: dimensions and notes.
@@ -584,6 +605,23 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
             DraftStep::Paste { items, level: *level, levels: levels.clone(), by: *by }
         }
         DraftAct::Style { refs, all, dim, text } => DraftStep::Style(style_step(cx, refs, *all, dim.as_deref(), text.as_deref())?),
+        DraftAct::DeleteDims { refs } => {
+            let mut ids = BTreeSet::new();
+            for r in refs {
+                let gone = || PlanError(format!("no such element: {}", r.text()));
+                let id = match r.id {
+                    IdOrNew::Id(i) => i,
+                    IdOrNew::New(n) => *cx.slots.get(&n).ok_or_else(gone)?,
+                };
+                let sql = "SELECT EXISTS(SELECT 1 FROM dim WHERE id=?1 AND (?2 OR kind='tag'))";
+                if !cx.ed.model.sql().query_row(sql, [id, i64::from(r.cat == "dim")], |x| x.get::<_, bool>(0)).unwrap_or(false) {
+                    return Err(gone());
+                }
+                ids.insert(id);
+            }
+            cx.declared.extend(ids.iter().map(|i| ("dim".to_string(), *i)));
+            DraftStep::DeleteDims(ids.into_iter().collect())
+        }
     })
 }
 
@@ -612,6 +650,10 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
         DraftStep::Anno { level, shape } => vec![("anno", m.add_anno(AnnoView::Plan(*level), shape, None, None)?)],
         DraftStep::Match { sample, targets } => {
             m.match_properties(*sample, targets)?;
+            vec![]
+        }
+        DraftStep::DeleteDims(ids) => {
+            m.delete_dims(ids)?;
             vec![]
         }
         DraftStep::Style(s) => {
