@@ -105,7 +105,12 @@ impl EditorApp {
     }
 
     fn set_pref(&mut self, f: impl FnOnce(&mut crate::prefs::Prefs)) {
+        let was = self.prefs.clone();
         f(&mut self.prefs);
+        if self.prefs == was {
+            let msg = self.sh.cat.t("cmd_buttons.look.same");
+            self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+        }
         self.sh.theme.set_scale(self.prefs.ui_scale);
         self.prefs.save();
     }

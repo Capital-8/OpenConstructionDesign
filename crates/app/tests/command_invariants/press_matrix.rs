@@ -20,9 +20,27 @@ const SIZE: egui::Vec2 = egui::vec2(1600.0, 1000.0);
 const ESC: usize = 4;
 
 /// (id or control, state or `*`, why nothing is seen).
-const QUIET: &[(&str, &str, &str)] = &[];
+const QUIET: &[(&str, &str, &str)] = &[
+    ("OpenConstructionERP", "*", "the browser opens"),
+    ("OpenConstructionAcademy", "*", "the browser opens"),
+];
 /// (id or control, state or `*`, why Esc leaves something open).
-const STAYS: &[(&str, &str, &str)] = &[];
+const STAYS: &[(&str, &str, &str)] = &[
+    ("First steps", "*", "the lesson card stays while its tools are tried; Esc is the tool's"),
+    ("First steps: a short guided tutorial", "*", "the same lesson card"),
+    ("help.tutorial", "*", "the same lesson card"),
+    ("Graphics", "*", "a strip of the 3D view beside the tools; Esc is the tool's"),
+    ("view.vg_3d", "*", "the same strip"),
+];
+
+/// The 3D callbacks are new objects in every frame: their place stands in for them.
+fn plain(s: egui::Shape) -> egui::Shape {
+    match s {
+        egui::Shape::Vec(v) => egui::Shape::Vec(v.into_iter().map(plain).collect()),
+        egui::Shape::Callback(c) => egui::Shape::rect_filled(c.rect, 0.0, egui::Color32::BLACK),
+        s => s,
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum St {
@@ -114,6 +132,7 @@ impl Rig {
             app_for(base)
         };
         a.register_command("help.check_update", |a| a.ed.status = Some("not asked in tests".into()));
+        ddc_app::file_pick::script_picks(vec![]);
         let ctx = new_ctx();
         let (nodes, windows, shapes) = Default::default();
         let mut r = Rig { a, ctx, t: 1.0, nodes, windows, shapes, sent: false };
@@ -177,8 +196,13 @@ impl Rig {
             ..Default::default()
         };
         let a = &mut self.a;
+        // a blinking text cursor is no news
+        self.ctx.all_styles_mut(|s| s.visuals.text_cursor.blink = false);
         let out = self.ctx.run(input, |c| a.ui(c, None));
         self.shapes = out.shapes;
+        for s in &mut self.shapes {
+            s.shape = plain(std::mem::replace(&mut s.shape, egui::Shape::Noop));
+        }
         self.sent |= !out.platform_output.commands.is_empty()
             || out.viewport_output.values().any(|v| !v.commands.is_empty());
         self.windows.clear();
@@ -199,9 +223,18 @@ impl Rig {
         }
     }
 
-    /// Frames until two in a row draw the same picture; false when it never rests.
+    /// Frames until two in a row draw the same picture; false when it never rests. A task on its
+    /// worker gets real time, up to a minute.
     fn rest(&mut self) -> bool {
-        for _ in 0..24 {
+        let t = std::time::Instant::now();
+        let mut left = 24;
+        while left > 0 {
+            if ddc_app::shell::tasks_ui::running(&self.a) && t.elapsed().as_secs() < 60 {
+                thread::sleep(std::time::Duration::from_millis(5));
+                self.frame(0.05, vec![]);
+                continue;
+            }
+            left -= 1;
             let was = std::mem::take(&mut self.shapes);
             self.frame(0.5, vec![]);
             if self.shapes == was {
@@ -243,6 +276,8 @@ impl Rig {
             selection: a.ed.selection.clone(),
             view: (a.view3d, a.section, ddc_app::sheet_view::active(), ddc_app::drafting_view::active()),
             said: (a.ed.status_seq, a.sh.toasts.history.len(), a.ed.status.clone()),
+            asked: ddc_app::file_pick::script_asked(),
+            camera: format!("{:?}", a.view.camera),
             shapes: self.shapes.clone(),
         }
     }
@@ -257,6 +292,9 @@ struct Look {
     selection: Vec<Sel>,
     view: (bool, Option<i64>, Option<i64>, Option<i64>),
     said: (u64, usize, Option<String>),
+    /// File dialogs asked for.
+    asked: u32,
+    camera: String,
     shapes: Vec<egui::epaint::ClippedShape>,
 }
 
@@ -311,6 +349,8 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
     see(now.view != was.view, "view".into());
     see(now.selection != was.selection, "selection".into());
     see(now.said != was.said, format!("says {:?}", now.said.2.as_deref().unwrap_or("(notice)")));
+    see(now.asked != was.asked, "asks for a file".into());
+    see(now.camera != was.camera, "3D camera".into());
     see(r.sent, "goes to the system".into());
     see(now.shapes != was.shapes, "picture".into());
     if row.seen.is_empty() && !listed(QUIET, what, st) {
@@ -438,7 +478,8 @@ fn targets(r: &Rig, tab: &str) -> Vec<(u64, Target)> {
         if !rect.is_positive() || !screen.contains(rect.center()) {
             continue;
         }
-        let label = n.label().or(n.value()).unwrap_or("").to_string();
+        // a list without a name of its own goes by what it shows
+        let label = n.label().filter(|s| !s.trim().is_empty()).or(n.value()).unwrap_or("").to_string();
         v.push((*id, Target { tab: tab.into(), role: n.role(), label, rect }));
     }
     v
@@ -449,15 +490,17 @@ fn press_control(want: &Target, st: St) -> Option<Row> {
     let mut row = Row { state: st.name(), what: want.name(), ..Default::default() };
     let disk = (st == St::ReadOnly).then(file_now);
     let mut r = rig_on(st, &want.tab);
-    let same = |t: &Target| t.role == want.role && t.label == want.label && t.rect.center().distance(want.rect.center()) < 2.0;
-    let Some((id, _)) = targets(&r, &want.tab).into_iter().find(|(_, t)| same(t)) else {
+    // the nearest of that name: a menu orders its rows by use
+    let far = |t: &Target| t.rect.center().distance(want.rect.center());
+    let like = targets(&r, &want.tab).into_iter().filter(|(_, t)| t.role == want.role && t.label == want.label);
+    let Some((id, found)) = like.min_by(|a, b| far(&a.1).total_cmp(&far(&b.1))) else {
         row.faults.push("the control is not there on a second look".into());
         return Some(row);
     };
     let node = r.nodes.iter().find(|(k, _)| *k == id).map(|(_, n)| n.clone())?;
     let base = r.a.ed.model.check_integrity().unwrap_or_default();
     let quiet = r.labels();
-    let at = want.rect.center();
+    let at = found.rect.center();
     r.frame(0.05, vec![Event::PointerMoved(at)]);
     r.frame(0.05, vec![]);
     let under = r.ctx.interaction_snapshot(|s| s.contains_pointer.iter().any(|w| w.value() == id));
@@ -486,7 +529,7 @@ fn press_control(want: &Target, st: St) -> Option<Row> {
     r.click(at, PointerButton::Primary);
     // the shown tab, the picked radio: a second press has nothing to do
     let on = node.is_selected() == Some(true)
-        || (want.role == Role::RadioButton && node.toggled() == Some(egui::accesskit::Toggled::True));
+        || (want.role != Role::CheckBox && node.toggled() == Some(egui::accesskit::Toggled::True));
     let mut found = Row::default();
     judge(&mut r, &was, st, &want.label, &base, &mut found);
     if on {
@@ -620,19 +663,25 @@ presses! { controls:
     every_button_on_the_palette St::Palette, AS_IT_CAME;
 }
 
-/// The matrix sees a mute button and a tool that ignores Esc.
+/// The matrix sees a press that does nothing and a tool that Esc does not end.
 #[test]
 fn the_press_matrix_catches_a_dead_command() {
     isolate();
     let h = on_thread("press.self".into(), || {
         let mut r = Rig::at(St::Project);
-        r.a.register_command("view.zoom_fit", |_| {});
+        let base = r.a.ed.model.check_integrity().unwrap_or_default();
         let was = r.look();
-        let mut row = Row::default();
         r.sent = false;
-        r.a.run("view.zoom_fit");
-        judge(&mut r, &was, St::Project, "view.zoom_fit", &[], &mut row);
-        row.faults
+        let mut mute = Row::default();
+        judge(&mut r, &was, St::Project, "mute", &base, &mut mute);
+        // the lesson card is known to stay; under another name nothing excuses it
+        let was = r.look();
+        let mut stuck = Row::default();
+        assert!(r.a.run("help.tutorial"));
+        judge(&mut r, &was, St::Project, "stuck", &base, &mut stuck);
+        (mute.faults, stuck.faults)
     });
-    assert_eq!(h.join().unwrap(), ["nothing to see"]);
+    let (mute, stuck) = h.join().unwrap();
+    assert_eq!(mute, ["nothing to see"]);
+    assert_eq!(stuck, ["4 Esc leave [\"First steps\"] open"]);
 }

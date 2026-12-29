@@ -604,6 +604,7 @@
 "cmd.view3d.share": "8a616a42",
 "cmd.view3d.share.desc": "6cdb5b8f",
 "cmd_buttons.layout.same": "d15e73c0",
+"cmd_buttons.look.same": "4f5f381b",
 "cmd_buttons.level.above_none": "1a4e0ed9",
 "cmd_buttons.level.below_none": "ed2b640e",
 "cmd_buttons.plan.already": "3a84e23d",
