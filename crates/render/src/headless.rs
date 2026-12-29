@@ -3628,6 +3628,47 @@ mod tests {
         assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, above, below):\n{list}");
     }
 
+    /// The hidden edges of a thin body never dot its slanted face: the picture is that of the same
+    /// body with the faces turned away left out.
+    #[test]
+    fn the_hidden_edges_of_a_thin_body_stay_hidden() {
+        let size = (256_u32, 160_u32);
+        let mut bad = vec![];
+        for h in [0.1_f32, 0.15, 0.2] {
+            let whole = block(1, [200, 200, 198], [0., 0., 0.], [6., 3., h]);
+            // of `block`: bottom, top, front, back, left, right; the eye sees top, front and left
+            let keep = [2, 3, 4, 5, 8, 9];
+            let seen = SceneMesh { triangles: keep.map(|k| whole.triangles[k]).to_vec(), ..whole.clone() };
+            let (a, b) = (Scene::new(vec![whole]), Scene::new(vec![seen]));
+            for distance in [8.0_f32, 60.0, 300.0] {
+                for (yaw, pitch) in [(-1.8_f32, 0.1_f32), (-1.8, 0.2), (-2.2, 0.35), (-2.2, 0.6)] {
+                    let cam = eye_at(yaw, pitch, distance);
+                    let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                    let (Ok(x), Ok(y)) = (render_rgba(&a, &cam, size, &Look::default()), render_rgba(&b, &cam, size, &Look::default())) else {
+                        return gpu_skipped(NO_PICTURE);
+                    };
+                    let mut n = 0;
+                    for k in 5..95 {
+                        let t = k as f32 / 100.0;
+                        for p in [Vec3::new(6.0 * t, 3.0, 0.0), Vec3::new(6.0, 3.0 * t, 0.0)] {
+                            let c = vp * p.extend(1.0);
+                            let (u, v) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                            if u < 2.0 || v < 2.0 || u > size.0 as f32 - 3.0 || v > size.1 as f32 - 3.0 {
+                                continue;
+                            }
+                            let (p, q) = (px(&x, u as usize, v as usize), px(&y, u as usize, v as usize));
+                            n += u32::from((0..3).any(|i| p[i].abs_diff(q[i]) > 12));
+                        }
+                    }
+                    if n > 0 {
+                        bad.push(format!("{h} m thick, {distance} m, yaw {yaw}, pitch {pitch}: {n} points"));
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "hidden edges show:\n{}", bad.join("\n"));
+    }
+
     /// An upright edge in the face of another body flush with its own is an unbroken line: its depth
     /// was taken from its own body a pixel aside, behind the slanted face seen, and it came out dashed.
     #[test]
