@@ -280,3 +280,46 @@ fn a_chain_drawn_in_3d_is_the_chain_drawn_in_the_plan() {
     assert_eq!(a.len(), 3, "{}", d3.status());
     assert!(a.len() == b.len() && a.iter().flatten().zip(b.iter().flatten()).all(|(x, y)| near(*x, *y, 0.02)), "{a:?} {b:?}");
 }
+
+fn body_box(r: &Rig, t: Target) -> Aabb {
+    let b = r.a.view.e3.bodies.as_ref().expect("bodies");
+    b.list[b.of(t).expect("a body")].aabb
+}
+
+/// A height typed in the panel shows in the next frame, and one undo brings model and body back.
+#[test]
+fn a_changed_height_shows_at_once_and_undo_brings_it_back() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0))]);
+    let w = Target::new(Cat::Wall, r.walls()[0]);
+    let (h, top) = (r.a.ed.walls[0].height, body_box(&r, w).max.z);
+    let id = w.id;
+    let set = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
+        crate::elem::api::set(m, "wall", id, "height", "4.5", &ddc_model::TypeScope::Auto)
+    }));
+    r.a.ed.run_op(set).unwrap();
+    r.settle();
+    let grown = f64::from(body_box(&r, w).max.z - top);
+    assert!(near(grown, 4.5 - h, 1e-3), "the body grew by {grown}");
+    r.a.ed.undo();
+    r.settle();
+    assert!(near(f64::from(body_box(&r, w).max.z), f64::from(top), 1e-3) && near(r.a.ed.walls[0].height, h, 1e-9));
+}
+
+/// Two walls that cross are joined and parted by two clicks each, one undo step a time.
+#[test]
+fn join_and_unjoin_work_by_two_clicks() {
+    let mut r = Rig::new(&[((0.0, 0.0), (4.0, 0.0)), ((2.0, -2.0), (2.0, 2.0))]);
+    let h = r.a.ed.walls[0].height;
+    let joins = |r: &Rig| r.a.ed.model.joins().unwrap().len();
+    let before = joins(&r);
+    for (tool, more) in [("e3d.join", 1), ("e3d.unjoin", 0)] {
+        assert!(r.a.run(tool));
+        r.settle();
+        let pushes = r.a.ed.pushes;
+        r.lone_click([0.8, 0.0, h]);
+        r.lone_click([2.0, 1.4, h]);
+        assert_eq!((joins(&r), r.a.ed.pushes - pushes), (before + more, 1), "{tool}: {}", r.status());
+        r.key(Key::Escape);
+        r.key(Key::Escape);
+    }
+}
