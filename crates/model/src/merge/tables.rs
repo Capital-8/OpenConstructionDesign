@@ -102,7 +102,7 @@ const EXTRA_REFS: &[(&str, &str, &str)] = &[
     ("boundary_link", "wall", "wall"),
 ];
 
-/// References of annotations. They do not move a table in the order of a file read alone: the
+/// References of annotations and circuits. They do not move a table in the order of a file read alone: the
 /// text hash of older releases walks the tables in that order.
 const NOTE_REFS: &[(&str, &str, &str)] = &[
     ("dim", "annot_type", "tag_type"),
@@ -112,6 +112,12 @@ const NOTE_REFS: &[(&str, &str, &str)] = &[
     ("anno", "dim_style", "anno_dim_style"),
     ("anno", "text_style", "anno_text_style"),
     ("anno", "line_style", "anno_line_style"),
+    ("elec_circuit", "panel", "comp"),
+    ("elec_circuit", "system", "mep_system"),
+    ("elec_circuit_dev", "circuit", "elec_circuit"),
+    ("elec_circuit_dev", "comp", "comp"),
+    ("elec_cable", "circuit", "elec_circuit"),
+    ("elec_cable", "level", "level"),
 ];
 
 /// The view a row is drawn on: (table, kind column, id column, parent by kind).
