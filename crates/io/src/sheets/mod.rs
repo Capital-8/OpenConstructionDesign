@@ -1206,11 +1206,11 @@ pub fn compose_stamped(
         let stairs: Vec<declutter::Seg> = prims
             .iter()
             .filter_map(|p| match p {
-                ViewPrim::Edge { table: "stair", a, b, .. } => Some((tf(*a), tf(*b))),
+                ViewPrim::Edge { table: "stair" | "mep_run", a, b, .. } => Some((tf(*a), tf(*b))),
                 _ => None,
             })
             .collect();
-        // what a size figure keeps off where it can: door swings, frames of openings, stairs
+        // what a size figure keeps off where it can: door swings, frames of openings, stairs, runs
         let faint: Vec<declutter::Seg> = prims
             .iter()
             .flat_map(|p| match p {
@@ -1406,7 +1406,7 @@ pub fn compose_stamped(
                         // the wider frame of a window tag
                         c = declutter::tag_place(c, at, [bx + hh * 0.6, by], &under, &walls, &taken);
                     }
-                    // a room name moves off a stair onto the free floor of its room
+                    // a room name moves off a stair or a run onto the free floor of its room
                     let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
                     if !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room && stairs.iter().any(|s| declutter::crosses(s, r)) {
                         let d = declutter::shift_in(r, c, [ROOM_REACH; 2], &stairs, &walls);
