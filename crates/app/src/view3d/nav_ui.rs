@@ -95,7 +95,7 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
         ctx.request_repaint();
     }
     if fit {
-        v.refit();
+        v.fit_asked();
     }
     Some(r)
 }
