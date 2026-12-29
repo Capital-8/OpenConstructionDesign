@@ -1122,7 +1122,8 @@ pub fn compose_stamped(
         let bb = vp.view.bbox;
         // what a section or a plan cuts is drawn as it meets, each shared line once
         let cuts = vp.view.prims.iter().any(|p| matches!(p, ViewPrim::SectionCut { .. } | ViewPrim::Cut { .. }));
-        let joined = cuts.then(|| ddc_model::perf::timed("sheet.joints", || ddc_model::cut_join::join(&vp.view.prims)));
+        let look = styles.get(k).and_then(|s| s.as_ref());
+        let joined = cuts.then(|| ddc_model::perf::timed("sheet.joints", || ddc_model::cut_join::join_apart(&vp.view.prims, &|p| look.map_or(0, |s| s.look_of(p)))));
         let prims = joined.as_ref().map_or(&vp.view.prims, |j| &j.prims);
         let model_c = [(bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0];
         let sheet_c = [rect[0] + rect[2] / 2.0, rect[1] + rect[3] / 2.0];
