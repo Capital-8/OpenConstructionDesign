@@ -330,11 +330,69 @@ fn every_part_of_a_block_has_an_entry_in_the_verdict() {
     }
 }
 
+/// Reactions of a beam over equal spans of length 1 with the load `w` on each: three-moment
+/// equation, support moments as hogging: M(left) + 4 M + M(right) = (w(left) + w(right)) / 4.
+fn beam_reactions(w: &[f64]) -> Vec<f64> {
+    let n = w.len();
+    let mut m = vec![0.0; n + 1];
+    // so few unknowns settle by going round
+    for _ in 0..200 {
+        for i in 1..n {
+            m[i] = ((w[i - 1] + w[i]) / 4.0 - m[i - 1] - m[i + 1]) / 4.0;
+        }
+    }
+    let mut r = vec![0.0; n + 1];
+    for k in 0..n {
+        r[k] += w[k] / 2.0 + m[k] - m[k + 1];
+        r[k + 1] += w[k] / 2.0 - m[k] + m[k + 1];
+    }
+    r
+}
+
+/// The largest live load on support `k` over all choices of loaded spans, as part of q l.
+fn most_on(spans: usize, k: usize) -> f64 {
+    let sets = (0..1u32 << spans).map(|bits| (0..spans).map(|i| f64::from(bits >> i & 1)).collect::<Vec<_>>());
+    sets.map(|w| beam_reactions(&w)[k]).fold(0.0, f64::max)
+}
+
+/// The live load stands where it does most harm. Deflection against one span of the same girder,
+/// 5/384 q l^4 / EI: with M at the inner support an end span sags by
+/// (x - 2 x^3 + x^4) / 24 - M (x - x^3) / 6. Two spans, one loaded: M = 1/16; three spans, the
+/// outer two loaded: 4 M + M = 1/4, M = 1/20. All spans loaded would give 1/8 and 1/10.
+#[test]
+fn the_live_load_stands_on_the_worst_spans() {
+    let run = |spans: usize| {
+        ok(&format!(
+            "local g, info = bridge{{kind = 'girder', span = {}, bays = {}, piers = {}, width = 4, deck_z = 7, girder = 'I 1000x300'}}\n{PROBE}{PARTS}{SAID}",
+            20 * spans,
+            8 * spans,
+            spans - 1
+        ))
+    };
+    let one = num(&run(1), "defl");
+    for (spans, m, case) in [(2, 1.0 / 16.0, "live load on span 1 only"), (3, 1.0 / 20.0, "live load on spans 1 and 3 only")] {
+        let r = run(spans);
+        let sag = |x: f64| (x - 2.0 * x.powi(3) + x.powi(4)) / 24.0 - m * (x - x.powi(3)) / 6.0;
+        let want = (0..=8).map(|i| sag(f64::from(i) / 8.0)).fold(0.0, f64::max) / (5.0 / 384.0);
+        let got = num(&r, "defl") / one;
+        assert!((got / want - 1.0).abs() < 0.03, "{spans} spans: {got:.3} against {want:.3} of one span");
+        assert!(r.log.iter().any(|l| l.starts_with("W deflection governed by ") && l.ends_with(case)), "{:?}", r.log);
+
+        // permanent load on all spans, live load where the first pier gets most of it
+        let g = 1.35 * (9.81 * num(&r, "mass") / (20 * spans) as f64 / 2.0 + 3.0 * 4.0);
+        let q = 1.5 * 2.5 * 4.0;
+        let n = 20.0 * (g * beam_reactions(&vec![1.0; spans])[1] + q * most_on(spans, 1));
+        let pier = r.log.iter().find(|l| l.starts_with("P pier at x = 20.0 m|")).unwrap();
+        let told = numbers(pier.split('|').nth(2).unwrap())[2];
+        assert!((told / n - 1.0).abs() < 0.02, "{spans} spans: {pier}, by hand {n:.0} kN");
+    }
+}
+
 /// With piers the inner supports take more than the ends, and each pier has a section of its own.
 #[test]
 fn every_pier_is_sized_for_its_own_reaction() {
     let r = ok(&format!(
-        "local g, info = bridge{{kind = 'girder', span = 60, bays = 12, width = 5, piers = 3, deck_z = 7}}\n{PARTS}"
+        "local g, info = bridge{{kind = 'girder', span = 60, bays = 12, width = 5, piers = 3, deck_z = 7}}\n{PROBE}{PARTS}"
     ));
     let piers: Vec<&String> = r.log.iter().filter(|l| l.starts_with("P pier at x = ")).collect();
     assert_eq!(piers.len(), 6, "{:?}", r.log);
@@ -346,8 +404,10 @@ fn every_pier_is_sized_for_its_own_reaction() {
         words.windows(2).filter(|w| w[1] == "kN").map(|w| w[0].parse().unwrap()).collect()
     };
     let (end, mid) = (forces("x = 15.0 m"), forces("x = 30.0 m"));
-    // an even load on four spans: 1.143 q l on the outer piers, 0.929 q l on the middle one
-    assert!((end[0] / mid[0] - 1.143 / 0.929).abs() < 0.08, "{piers:?}");
+    // permanent load on all four spans, live load where it does most for each pier
+    let (g, q) = (1.35 * (9.81 * num(&r, "mass") / 60.0 / 2.0 + 3.0 * 5.0), 1.5 * 2.5 * 5.0);
+    let by_hand = |k: usize| g * beam_reactions(&[1.0; 4])[k] + q * most_on(4, k);
+    assert!((end[0] / mid[0] - by_hand(1) / by_hand(2)).abs() < 0.05, "{piers:?}");
     assert!(end[1] > 0.0 && mid[1] > 0.0, "the wind reaches the piers: {piers:?}");
 }
 
@@ -500,13 +560,11 @@ fn unequal_spans_are_held_against_their_own_length() {
     assert!(r.log.iter().any(|l| l.starts_with("W ") && l.contains(told)), "{:?}", r.log);
 }
 
-/// Equal spans give the limit, deflection and steel they gave when the mean span was used.
+/// Equal spans keep the limit they had when the mean span was used.
 #[test]
-fn equal_spans_are_sized_as_with_the_mean_span() {
+fn equal_spans_have_the_limit_of_the_mean_span() {
     let r = probe("bridge{kind = 'truss', span = 120, bays = 24, piers = 1, width = 4, deck_z = 8, depth = 3}");
-    for (name, before) in [("limit", 150.0), ("defl", 11.810308120392), ("mass", 428.5640520558)] {
-        assert!((num(&r, name) - before).abs() < 1e-6 * before, "{name}: {} instead of {before}", num(&r, name));
-    }
+    assert!((num(&r, "limit") - 150.0).abs() < 1e-6, "{}", num(&r, "limit"));
 }
 
 /// A deck 6 m up at 1:20 has a ramp of 120 m: piers every 10 m down to 1 m height and a last run
@@ -696,4 +754,29 @@ fn rod_joints_have_gusset_plates_and_bolts_sized_by_the_force() {
     assert!(r.log.iter().any(|l| l.starts_with("bridge check:")), "{:?}", r.log);
     let heavy = ok("bridge{kind = 'arch', span = 90, rise = 15, width = 4.5, bays = 30, deck_z = 6, rules = {live_deck = 10}}");
     assert!(role(&heavy, "bolt") >= role(&r, "bolt"), "more load never needs fewer bolts");
+}
+
+#[test]
+fn zz_table_of_bridges() {
+    let mut out = String::new();
+    for call in [
+        "kind='truss',span=36,width=4,depth=3,bays=9,deck_z=4,piers=2,ramp_slope=0.1",
+        "kind='girder',span=60,bays=12,width=5,piers=3,deck_z=7",
+        "kind='girder',span=60,bays=12,width=5,piers=2,deck_z=7",
+        "kind='girder',span=60,bays=12,width=4,piers=1,deck_z=6",
+        "kind='girder',span=50,bays=5,width=4,piers=1,deck_z=7",
+        "kind='truss',span=120,bays=24,width=4,depth=3,piers=1,deck_z=8",
+        "kind='truss',span=120,bays=24,width=4,depth=3,piers=2,deck_z=8",
+        "kind='girder',span=200,bays=40,width=12,piers=3,deck_z=8,deck=0.2,rules={soil=50,live_deck=10}",
+        "kind='truss',span=60,bays=12,width=4,piers=1,deck_z=7",
+        "kind='truss',span=60,bays=12,width=4,piers=2,deck_z=7",
+        "kind='truss',span=60,bays=12,width=4,deck_z=7",
+    ] {
+        let r = ok(&format!("local g, info = bridge{{{call}}}\n{PROBE}{PARTS}{SAID}"));
+        out += &format!("BRIDGE {call}\n");
+        for l in r.log.iter().filter(|l| l.starts_with("K ") || l.starts_with("P pier") || l.starts_with("P main") || (l.starts_with("W ") && l.contains("(ratio"))) {
+            out += &format!("  {l}\n");
+        }
+    }
+    panic!("table\n{out}");
 }
