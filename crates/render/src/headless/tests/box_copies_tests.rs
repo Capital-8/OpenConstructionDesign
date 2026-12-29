@@ -22,7 +22,8 @@ fn layers(apart: bool) -> Scene {
             })
             .collect();
         if apart {
-            groups.extend(inst.into_iter().map(|i| Instanced::new(u64::from(i.element), body.clone(), vec![i])));
+            // an own source: a lone copy would otherwise be merged into the mesh chunks
+            groups.extend(inst.into_iter().map(|i| Instanced::new(u64::from(i.element), body.clone(), vec![i]).with_own()));
         } else {
             groups.push(Instanced::new(u64::from(k) + 1, body, inst));
         }
@@ -67,7 +68,7 @@ fn moving_copies_show_the_picture_and_elements_of_separate_draws() {
                 }
                 let s = v.r.chunks.frame_stats();
                 assert!(s.moving && s.pending == 0, "{s:?}");
-                assert_eq!(s.triangles, 14_400, "{s:?}");
+                assert_eq!((s.triangles, s.draws), (14_400, if apart { 1200 } else { 12 }), "{s:?}");
                 picture
             })
             .collect())
@@ -141,6 +142,8 @@ fn probe_draw_per_copy_difference() {
         said += &format!("STILL grouped/apart: {}\n", diff(&gr, &ar));
         said += &format!("grouped moving/still: {}\n", diff(&g, &gr));
         said += &format!("apart moving/still: {}\n", diff(&a, &ar));
+        said += &format!("grouped prepass on/off: {}\n", diff(&g, &shot(false, false, 30, true)?.0));
+        said += &format!("apart prepass on/off: {}\n", diff(&a, &shot(true, false, 30, true)?.0));
         Ok(())
     };
     let r = run();
