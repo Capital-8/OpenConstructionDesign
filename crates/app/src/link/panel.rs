@@ -127,7 +127,14 @@ impl Closing {
 
     /// Waits for the thread. False: an ERP was not told that its project is free.
     fn join(&mut self) -> bool {
-        self.0.take().is_none_or(|t| !matches!(t.join(), Ok(Some(false))))
+        #[cfg(not(target_arch = "wasm32"))]
+        return self.0.take().is_none_or(|t| !matches!(t.join(), Ok(Some(false))));
+        // the page starts no thread, so there is never a handle to wait for
+        #[cfg(target_arch = "wasm32")]
+        {
+            self.0 = None;
+            true
+        }
     }
 
     /// Once, after the thread ended: the ERP was not told.
