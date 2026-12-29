@@ -234,3 +234,118 @@ fn strip_footing_and_raft_types_are_written_and_strip_types_round_trip() {
     import_ifc(&mut d, text.as_bytes()).unwrap();
     assert_eq!(typed(&d, "strip_footing"), typed(&m, "strip_footing"));
 }
+
+/// One element without a type of each kind that an import can give one.
+fn one_of_each() -> Model {
+    use ddc_model::{FootingSpec, FootingStep, RampSpec, StripFootingSpec};
+    let mut m = Model::open(":memory:").unwrap();
+    let l1 = m.add_level("L1", 0.0).unwrap();
+    let l2 = m.add_level("L2", 3.0).unwrap();
+    let mid = m.add_level("Mid", 0.5).unwrap();
+    let concrete = || "Concrete".to_string();
+    m.add_stair(&StairSpec::straight(l1, l2, (0.0, 0.0), 0.0)).unwrap();
+    m.add_railing(&RailingSpec::new(l1, RailingHost::Path(vec![(0.0, 15.0, 0.0), (4.0, 15.0, 0.0)]))).unwrap();
+    m.add_ramp(&RampSpec::new(l1, Some(mid), vec![(0.0, 20.0), (12.0, 20.0)])).unwrap();
+    m.add_footing(&FootingSpec {
+        level: l1,
+        column: None,
+        at: (30.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![FootingStep { w: 1.2, l: 1.2, h: 0.5 }],
+        top_offset: 0.0,
+        material: concrete(),
+    })
+    .unwrap();
+    m.add_strip_footings(&[StripFootingSpec {
+        level: l1,
+        wall: None,
+        a: (40.0, 5.0),
+        b: (46.0, 5.0),
+        bulge: 0.0,
+        width: 0.6,
+        depth: 0.4,
+        ecc: 0.0,
+        top_offset: 0.0,
+        material: concrete(),
+    }])
+    .unwrap();
+    let sec = MullionSection::Rect { w: 0.05, d: 0.15 };
+    m.add_curtain_wall(&CurtainSpec {
+        level: l1,
+        name: "CW".into(),
+        a: (0.0, 30.0),
+        b: (6.0, 30.0),
+        bulge: 0.0,
+        base_offset: 0.0,
+        height: 3.0,
+        u: GridLines::Spacing(1.5),
+        v: GridLines::Spacing(1.0),
+        interior: sec,
+        border: sec,
+        lines: Default::default(),
+        top: vec![],
+    })
+    .unwrap();
+    m
+}
+
+const EACH: [&str; 6] = ["stair", "railing", "curtain_wall", "ramp", "iso_footing", "strip_footing"];
+
+fn give_all(m: &mut Model, name: &str) {
+    for kind in EACH {
+        let ty = m.elem_type_add(kind, name).unwrap();
+        let id: i64 = m.sql().query_row(&format!("SELECT id FROM {kind}"), [], |r| r.get(0)).unwrap();
+        m.set_elem_type(kind, id, Some(ty)).unwrap();
+    }
+}
+
+/// Type name of the one element of each kind; empty without a type.
+fn type_of_each(m: &Model) -> Vec<String> {
+    let q = |k| format!("SELECT coalesce((SELECT name FROM elem_type t WHERE t.id=e.etype), '') FROM {k} e");
+    EACH.iter().map(|k| m.sql().query_row(&q(k), [], |r| r.get(0)).unwrap()).collect()
+}
+
+fn conflicts(m: &Model) -> Vec<(String, String)> {
+    let mut v: Vec<_> = m.conflicts(None).unwrap().into_iter().map(|c| (c.kind, c.field)).collect();
+    v.sort();
+    v
+}
+
+#[test]
+fn a_type_given_here_meets_the_first_type_of_the_file_as_a_conflict() {
+    let mut p = one_of_each();
+    let bare = export_ifc(&p).unwrap();
+    give_all(&mut p, "A");
+    let named = export_ifc(&p).unwrap();
+    let read = |m: &mut Model, text: &str| drop(import_ifc(m, text.as_bytes()).unwrap());
+
+    let mut m = Model::open(":memory:").unwrap();
+    read(&mut m, &bare);
+    assert_eq!(type_of_each(&m), [""; 6]);
+    give_all(&mut m, "B");
+    for _ in 0..2 {
+        read(&mut m, &bare);
+        assert_eq!((type_of_each(&m), conflicts(&m)), (vec!["B".to_string(); 6], vec![]));
+    }
+    read(&mut m, &named);
+    assert_eq!(type_of_each(&m), ["B"; 6]);
+    let mut all = EACH.map(|k| (k.to_string(), "etype".to_string()));
+    all.sort();
+    assert_eq!(conflicts(&m), all);
+
+    // without a type given here the one of the file comes in
+    let mut m = Model::open(":memory:").unwrap();
+    for text in [&bare, &bare, &named] {
+        read(&mut m, text);
+    }
+    assert_eq!((type_of_each(&m), conflicts(&m)), (vec!["A".to_string(); 6], vec![]));
+    // and stays when the file stops naming it; an element deleted then is no conflict
+    read(&mut m, &bare);
+    assert_eq!((type_of_each(&m), conflicts(&m)), (vec!["A".to_string(); 6], vec![]));
+    let ramp = m.sql().query_row("SELECT id FROM ramp", [], |r| r.get(0)).unwrap();
+    m.delete_ramp(ramp).unwrap();
+    read(&mut m, &bare);
+    let left: i64 = m.sql().query_row("SELECT count(*) FROM ramp", [], |r| r.get(0)).unwrap();
+    assert_eq!((left, conflicts(&m)), (0, vec![]));
+}
