@@ -37,6 +37,7 @@
  "project.save_failed.title": "Projekt nije spremljen",
  "project.save_failed.body": "Datoteka se nije mogla zapisati: {detail}. Prethodna datoteka nije promijenjena, a vaše izmjene su i dalje ovdje. Oslobodite prostor na disku ili odaberite drugu mapu.",
  "project.upgraded": "Projekt je nadograđen na trenutni format. Prethodna verzija datoteke: {backup}",
+ "project.upgraded_older": "Sama datoteka mijenja se tek kada spremite. Nakon toga je verzija {version} i starije više ne mogu otvoriti. Za njih napravite kopiju prethodne verzije datoteke i dajte joj naziv koji završava na .ddc.",
  "project.upgraded_ro": "Projekt je nadograđen na trenutni format u radnoj kopiji. Datoteka nije promijenjena.",
  "project.read_only_toast": "Otvoreno samo za čitanje: Spremi će tražiti novi naziv",
  "project.filter": "DDC projekt",
