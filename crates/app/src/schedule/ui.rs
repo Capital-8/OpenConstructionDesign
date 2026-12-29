@@ -12,6 +12,8 @@ use ddc_ui::Theme;
 use egui::{self, Align2, Rect, Sense, Vec2};
 use std::collections::{HashMap, HashSet};
 
+/// Window height in points from which the rows area never shows under three rows.
+const ROOMY_ROWS_FROM: f32 = 600.0;
 /// Narrowest part of a filter field the sideways scroll may show; less is not drawn.
 const FILTER_MIN_W: f32 = 24.0;
 
@@ -711,6 +713,10 @@ impl View {
                     .id_salt("ddc.table.rows")
                     .auto_shrink(false)
                     .max_height(rows_h);
+                // three rows where the window has the height; egui's own floor is under that
+                if ui.ctx().screen_rect().height() >= ROOMY_ROWS_FROM {
+                    sa = sa.min_scrolled_height(3.0 * rh + 1.0);
+                }
                 if let Some(off) = self.scroll_to.take() {
                     sa = sa.vertical_scroll_offset(off);
                 }

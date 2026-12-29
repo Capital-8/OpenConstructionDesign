@@ -90,9 +90,16 @@ fn outline_lines_waiting(selected: usize, budget: usize, style: ddc_render::Visu
         };
         ctx.run(input, |c| a.ui(c, None)).shapes
     };
-    for _ in 0..4 {
+    let wide_lines = |shapes: Vec<egui::epaint::ClippedShape>| {
+        let lines = shapes.iter().filter(|c| matches!(&c.shape, egui::Shape::LineSegment { stroke, .. } if stroke.width == crate::overlay::OUTLINE_PX));
+        lines.count()
+    };
+    for _ in 0..3 {
         run(&mut a);
     }
+    // lines as wide as an outline that the window draws with nothing selected (the active view
+    // tab's underline) are not outlines
+    let chrome = wide_lines(run(&mut a));
     a.ed.selection = ids[..selected].iter().map(|&w| crate::editor::Sel::Wall(w)).collect();
     for _ in 0..14 {
         run(&mut a);
@@ -100,10 +107,7 @@ fn outline_lines_waiting(selected: usize, budget: usize, style: ddc_render::Visu
     let first: Vec<_> = a.ed.selection.iter().take(waiting).filter_map(|&s| a.ed.element_range(s)).collect();
     assert_eq!(first.len(), waiting);
     a.view.unlit = ddc_render::selset::merge_ranges(first).into();
-    run(&mut a)
-        .iter()
-        .filter(|c| matches!(&c.shape, egui::Shape::LineSegment { stroke, .. } if stroke.width == crate::overlay::OUTLINE_PX))
-        .count()
+    wide_lines(run(&mut a)) - chrome
 }
 
 #[test]
