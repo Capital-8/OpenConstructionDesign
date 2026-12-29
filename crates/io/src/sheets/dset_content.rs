@@ -484,7 +484,8 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], thick: &dset_draf
         // the further down it goes, the further out: past the names between
         let fall = 0.3 * (at[3] - step * (i as f64 + 0.5) - y).abs();
         let out = if r == 0 { 4.0 * k } else { fall.max(4.0 * k) + 4.0 * r as f64 * k };
-        Some(((col - out).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k), y))
+        // never past the end of its layer
+        Some(((col - out).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k).min(b[2] - 6.0 * k), y))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
@@ -1160,7 +1161,7 @@ mod leader_tests {
             rings: vec![(b[0], b[1]), (b[2], b[1]), (b[2], b[3]), (b[0], b[3])],
             holes: vec![],
         };
-        let (left, right, floor) = ([0.0, 0.0, 0.1, 0.6], [0.3, 0.0, 0.4, 0.6], [0.05, -0.2, 1.1, 0.0]);
+        let (left, right, floor) = ([0.0, 0.0, 0.1, 0.6], [0.3, 0.0, 0.4, 0.6], [0.05, -0.2, 0.9, 0.0]);
         let prims = [cut("wall", 1, "brick", left), cut("wall", 2, "gypsum", right), cut("slab", 3, "concrete", floor)];
         let c = [-0.3, -0.6, 1.1, 0.6];
         let notes = detail_notes(&prims, &[], &dset_draft::Thick::default(), &[], c, LengthUnits::Metric, 5.0, &|k| k.to_string());
