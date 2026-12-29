@@ -62,6 +62,20 @@ pub enum ShapeError {
     },
 }
 
+impl std::fmt::Display for ShapeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::NoBoundary => f.write_str("there is no outline"),
+            Self::PointOutside(i) => write!(f, "shape point {} is outside the slab", i + 1),
+            Self::LineOutside(i) => write!(f, "shape line {} is outside the slab", i + 1),
+            Self::NotFinite => f.write_str("a height is not a number"),
+            Self::TooManyPoints => f.write_str("the shape lines meet at angles too sharp to build"),
+            Self::TooDeep { dz, t, .. } => write!(f, "a point is pushed {:.3} m down, more than the slab thickness of {t:.3} m", -dz),
+            Self::Conflict { at, a, b } => write!(f, "two heights, {a:.3} and {b:.3} m, are given at ({:.3}, {:.3})", at.x, at.y),
+        }
+    }
+}
+
 /// Triangulated top: plan, dz, triangles (counter-clockwise).
 #[derive(Clone, Debug, PartialEq)]
 pub struct ShapeMesh {

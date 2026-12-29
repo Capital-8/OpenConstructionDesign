@@ -384,7 +384,7 @@ pub fn check_section(s: &Section) -> Result<(), FormError> {
     }
     if !s.holes.is_empty() {
         let (o, hs) = oriented(s, VIEW_SAG);
-        Profile::new(o, hs, Tol::default()).map_err(|e| FormError::Profile(0, format!("{e:?}")))?;
+        Profile::new(o, hs, Tol::default()).map_err(|e| FormError::Profile(0, e.to_string()))?;
     }
     Ok(())
 }

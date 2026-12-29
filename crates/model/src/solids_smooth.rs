@@ -104,7 +104,7 @@ fn seg_of(v: &Value) -> Result<Seg, Error> {
             let ctrl = arr(g("ctrl"))?.iter().map(p_of).collect::<Result<_, _>>()?;
             let weights = arr(g("weights"))?.iter().map(num).collect::<Result<_, _>>()?;
             let c = Curve::new(degree as usize, knots, ctrl, weights)
-                .map_err(|e| Error::Invalid(format!("smooth: nurbs {e:?}")))?;
+                .map_err(|e| Error::Invalid(format!("smooth: nurbs {e}")))?;
             Seg::Nurbs(c)
         }
         k => return invalid(format!("smooth: unknown segment {k:?}")),
