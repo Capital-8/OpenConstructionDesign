@@ -121,6 +121,17 @@ pub(super) fn seen_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool, 
         .collect()
 }
 
+/// The sides of boxes [x0, y0, x1, y1], as lines to keep off.
+pub(super) fn box_edges(boxes: &[Box4]) -> Vec<Seg> {
+    boxes
+        .iter()
+        .flat_map(|b| {
+            let q = [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]];
+            [(q[0], q[1]), (q[1], q[2]), (q[2], q[3]), (q[3], q[0])]
+        })
+        .collect()
+}
+
 /// How far a room's name (box `r`) moves within the room's cut of size `room` about `at` to
 /// stand off stairs and slabs the view cuts and beside the doors behind it.
 /// A search stopped halfway has no place: the caller then ends with an error.
