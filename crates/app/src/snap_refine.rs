@@ -204,6 +204,8 @@ pub fn ray_crossings(t: &WallTool, from: V2, at: V2) -> Vec<Snap> {
     segs.extend(t.datum_lines().map(|d| (d.0, d.1)));
     segs.iter()
         .filter_map(|&(a, b)| snap::seg_cross(from, end, a, b))
+        .chain(t.arcs.iter().filter(|a| a.1.near(at, t.radius)).flat_map(|a| a.1.line_crossings(from, v * (1.0 / l))))
+        .filter(|x| (*x - from).dot(v) > 0.0)
         .filter(|x| finite(*x) && (*x - from).len() > 1e-6 && (*x - at).len() <= t.radius)
         .map(|p| Snap { p, kind: SnapKind::Intersection })
         .collect()
