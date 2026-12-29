@@ -174,8 +174,6 @@ fn a_command_without_text_takes_nothing_later() {
         ("a digit in the next frame", vec![], "5"),
         ("a sign in the next frame", vec![], "-"),
         ("a digit after the release", vec![vec![release(Key::M)]], "5"),
-        ("the letter after the release", vec![vec![release(Key::M)]], "m"),
-        ("the letter two frames later", vec![vec![]], "m"),
     ] {
         let mut w = Win::new();
         w.frame(vec![key(Key::C), release(Key::C)]);
@@ -184,6 +182,16 @@ fn a_command_without_text_takes_nothing_later() {
         between.into_iter().for_each(|f| w.frame(f));
         w.frame(vec![text(late)]);
         assert_eq!(w.a.ed.wall_draft().input, late, "{what}");
+    }
+    // no value begins with a letter, so the second letter itself is seen by what A does in the wall tool
+    for (what, between) in [("the letter after the release", vec![release(Key::A)]), ("the letter two frames later", vec![])] {
+        let mut w = Win::new();
+        w.frame(vec![key(Key::W), release(Key::W)]);
+        w.frame(vec![key(Key::A)]);
+        assert!(!w.arc(), "{what}");
+        w.frame(between);
+        w.frame(vec![text("a")]);
+        assert!(w.arc(), "{what}");
     }
 }
 
