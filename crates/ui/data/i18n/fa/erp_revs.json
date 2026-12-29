@@ -53,7 +53,7 @@
  "erp_revs.cost.not_here": "عناصر این آیتم در این مدل نیستند.",
  "erp_revs.cost.show_tip": "عناصر آیتم را انتخاب و در دید می‌آورد.",
  "erp_revs.cost.title": "برآورد در ERP",
- "erp_revs.cost.total": "برآورد {now} → {after} ({delta})",
+ "erp_revs.cost.total": "برآورد {now} ← {after} ({delta})",
  "erp_revs.cost.unpriced": "آیتم‌های بدون قیمت در ERP: {n}.",
  "erp_revs.cost.variant": "بازنگری {n}: {after} ({delta} نسبت به این)"
 }
