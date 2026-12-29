@@ -37,7 +37,7 @@
  "project.save_failed.title": "Projektet sparades inte",
  "project.save_failed.body": "Filen kunde inte skrivas: {detail}. Den tidigare filen är oförändrad och dina redigeringar finns kvar. Frigör diskutrymme eller välj en annan mapp.",
  "project.upgraded": "Projektet uppgraderades till det aktuella formatet. Tidigare version av filen: {backup}",
- "project.upgraded_older": "Själva filen ändras först när du sparar. Därefter kan version {version} och äldre inte längre öppna den. För dem gör du en kopia av den tidigare versionen av filen och ger kopian ett namn som slutar på .ddc.",
+ "project.upgraded_older": "Själva filen ändras först när du sparar. Därefter kan version {version} och äldre inte längre öppna den.",
  "project.upgraded_ro": "Projektet uppgraderades till det aktuella formatet i arbetskopian. Filen ändrades inte.",
  "project.read_only_toast": "Öppnad skrivskyddat: Spara frågar efter ett nytt namn",
  "project.filter": "DDC-projekt",

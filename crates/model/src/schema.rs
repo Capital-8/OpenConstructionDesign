@@ -134,13 +134,13 @@ use crate::Error;
 /// default or one of these types raises its `min_reader` to [`crate::params::EXT_READER`], by trigger.
 /// Steps added by parallel branches merge here; each additive migration checks presence rather than `found < N`.
 ///
-/// Forward compatibility: `meta.min_reader` is the oldest format whose build may open and edit
-/// the file, a claim made for the format in `meta.min_reader_for`; a claim for another
-/// `schema_version` than the file's does not count (something changed the version without the
-/// rule). A build opens a newer file when `min_reader` is at most its own [`VERSION`]; it
-/// leaves tables and columns it does not know as they are and never lowers `schema_version`.
-/// A project file is refused all the same (`probe_project`): an edit that writes a whole row anew
-/// would empty the columns this build does not know.
+/// A project file of a newer format is refused (`probe_project`), whatever it claims: an edit that
+/// writes a whole row anew would empty the columns this build does not know.
+/// `meta.min_reader` is the claim kept in the file: the oldest format whose build can read its
+/// tables, made for the format in `meta.min_reader_for`; a claim for another `schema_version`
+/// than the file's does not count (something changed the version without the rule). [`upgrade`]
+/// and snapshots go by it; an upgrade leaves what it does not know as it is and never lowers
+/// `schema_version`.
 /// So an additive step keeps [`MIN_READER`]: new tables, and new columns that are nullable or
 /// have a default. A step that renames, moves or reinterprets data, or adds a NOT NULL column
 /// without a default, raises [`MIN_READER`] to its own number. A newer build must accept rows
