@@ -93,6 +93,36 @@ impl Shot {
         let ordered = !self.window.is_empty() && self.window != was.window;
         self.same_picture(was) && self.os == was.os && !ordered
     }
+
+    /// What is not as it was, for the text of a failure.
+    fn news(&self, was: &Shot) -> String {
+        let mut out = vec![];
+        if self.passes != was.passes {
+            out.push(format!("3D passes {:?} -> {:?}", was.passes, self.passes));
+        }
+        if self.os != was.os {
+            out.push(format!("system windows {} -> {}", was.os, self.os));
+        }
+        if self.window != was.window {
+            out.push(format!("orders to the window {:?} -> {:?}", was.window, self.window));
+        }
+        if self.windows != was.windows {
+            out.push(format!("windows {:?} -> {:?}", was.windows, self.windows));
+        }
+        if self.shapes.len() != was.shapes.len() {
+            out.push(format!("{} -> {} shapes", was.shapes.len(), self.shapes.len()));
+        }
+        let moved = self.shapes.iter().zip(&was.shapes).enumerate();
+        let mut moved = moved.filter(|(_, (a, b))| a.clip_rect != b.clip_rect || !same_shape(&a.shape, &b.shape));
+        if let Some((i, (a, b))) = moved.next() {
+            let text = |s: &egui::Shape| match s {
+                egui::Shape::Text(t) => format!("text {:?} at {:?}", t.galley.text(), t.pos),
+                _ => format!("{:?}", s.visual_bounding_rect()),
+            };
+            out.push(format!("shape {i}: {} -> {}, {} more", text(&b.shape), text(&a.shape), moved.count()));
+        }
+        out.join("; ")
+    }
 }
 
 impl Stage {
@@ -292,12 +322,19 @@ fn an_empty_handler_is_caught_beside_a_window() {
             let mut was = s.rest().expect("the view comes to rest");
             assert!(!was.windows.is_empty(), "no window is open");
             s.a.run("view.zoom_fit");
-            let beside = after(&mut s, &was).1;
+            let told = |(shots, still): (Vec<Shot>, bool), was: &Shot| {
+                let first = shots.iter().enumerate().find(|(_, x)| !x.silent(was));
+                (still, first.map(|(i, x)| format!("frame {i}: {}", x.news(was))).unwrap_or_default())
+            };
+            let beside = told(after(&mut s, &was), &was);
             was.window = vec![egui::ViewportCommand::Fullscreen(true)];
             s.a.run("view.zoom_fit");
-            (beside, after(&mut s, &was).1)
+            let ordered = told(after(&mut s, &was), &was);
+            (beside, ordered)
         });
-        assert_eq!(caught.join().unwrap(), (true, true), "{on:?}: an empty handler passes");
+        let (beside, ordered) = caught.join().unwrap();
+        assert!(beside.0, "{on:?}, beside a window: an empty handler passes, {}", beside.1);
+        assert!(ordered.0, "{on:?}, after an order to the window: an empty handler passes, {}", ordered.1);
     }
 }
 
