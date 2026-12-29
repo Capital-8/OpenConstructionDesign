@@ -1098,7 +1098,7 @@ impl EditorApp {
                 ui,
                 &[
                     (c.t("props.in_wall"), o.wall.to_string()),
-                    (c.t("props.area"), crate::unit_text::area_ui(o.width * o.height)),
+                    (c.t("props.area"), crate::unit_text::area_ui(ed.model.shaped_opening_areas().ok().and_then(|a| a.get(&o.id).copied()).unwrap_or(o.width * o.height))),
                 ],
             );
             if o.kind != Kind::Void {
