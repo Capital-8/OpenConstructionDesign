@@ -7962,7 +7962,7 @@ en_ru!(dwg_layers, dwg_layers_en, dwg_layers_ru);
 fn tag_types_on(lang: Lang, screen: (f32, f32)) {
     use crate::modify_tools::tag_types_ui as win;
     let mut app = app_neutral(lang);
-    win::open_asking(&mut app.ed);
+    win::open_asking(&mut app.ed).unwrap();
     let p = probe_on(dialog_id("tag_types"), screen, |ctx| win::show(ctx, &mut app.ed));
     win::close();
     let tag = format!("tag_types {lang:?}");

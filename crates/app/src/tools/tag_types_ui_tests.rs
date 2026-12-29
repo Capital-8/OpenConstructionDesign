@@ -124,7 +124,7 @@ fn leaving_an_edited_draft_asks_and_loses_nothing_unasked() {
 #[test]
 fn the_question_before_a_delete_belongs_to_the_shown_type() {
     let mut ed = Editor::new_in_memory().unwrap();
-    open_asking(&mut ed);
+    open_asking(&mut ed).unwrap();
     let mut d = ST.with(|s| s.borrow_mut().take()).expect("open");
     let types = ed.model.tag_types().unwrap();
     assert!(d.ask_delete && types.len() == 1, "asking deletes nothing");

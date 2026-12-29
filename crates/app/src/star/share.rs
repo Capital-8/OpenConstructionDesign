@@ -113,7 +113,6 @@ pub fn open(app: &mut EditorApp) {
 }
 
 /// The window without a picture: none is painted.
-#[cfg(test)]
 pub(crate) fn open_empty(app: &mut EditorApp) {
     let w = Window { text: app.sh.cat.t("share.text"), failed: Some(String::new()), ..Window::default() };
     app.quick.star.share = Some(Box::new(w));

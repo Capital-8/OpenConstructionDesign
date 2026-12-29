@@ -1,0 +1,22 @@
+size 1366x768
+run view.plan
+window-demo dimstyle
+fit
+frames 4
+shot dimstyle.png
+reset
+run view.plan
+window-demo dimstyle-ask
+frames 4
+shot dimstyle-ask.png
+reset
+run view.plan
+window-demo scheme
+fit
+frames 4
+shot scheme.png
+reset
+run view.plan
+window-demo scheme-ask
+frames 4
+shot scheme-ask.png

@@ -67,6 +67,8 @@
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
+//!   window-demo NAME  dwg|dwg-ask|tags|tags-ask|share|numbers|dimstyle|dimstyle-ask|scheme|scheme-ask: that window,
+//!                     panel or card on made-up data; `-ask`: at its question before something is lost
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms
 //!   area-sheet [print]  the demo sheet with the DIN 277 schedule on it; `print`: the print window open
@@ -107,6 +109,8 @@ use crate::shell::EditorApp;
 use crate::RenderState;
 use eframe::egui;
 use std::path::{Path, PathBuf};
+
+mod windows_demo;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Step {
@@ -222,6 +226,7 @@ const ACTIONS: &[&str] = &[
     "range-demo",
     "fidelity-demo",
     "area-plan",
+    "window-demo",
     "area-cat",
     "area-sheet",
     "focus",
@@ -1452,6 +1457,7 @@ pub fn run(
                 crate::pointcloud::demo(&mut app, &s.arg).map_err(|e| err(&e))?;
                 app.plan.fit(&app.ed);
             }
+            "window-demo" => windows_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
             "area-plan" => app.ed.toggle_area_plan().map_err(|e| err(&e.to_string()))?,
             "area-cat" => {
                 app.ed.set_area_category(area_cat(&s.arg)?).map_err(|e| err(&e.to_string()))?;
