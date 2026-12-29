@@ -37,6 +37,8 @@ pub(super) fn tell(a: &mut EditorApp, target: &Path, kept: Vec<PathBuf>) {
 
 pub(super) struct Review {
     rows: Vec<(KeptFile, bool)>,
+    /// The list is still being read: a share may take long to answer.
+    listing: Option<Job<Vec<KeptFile>>>,
     /// "Remove" was pressed once: the button now asks for good.
     sure: bool,
     job: Option<Job<usize>>,
@@ -47,18 +49,35 @@ pub(super) fn h_review(a: &mut EditorApp) {
     if a.project_ui.modal() {
         return;
     }
-    let rows: Vec<_> = kept_files().into_iter().map(|k| (k, false)).collect();
-    if rows.is_empty() {
+    let listing = Some(Job::spawn("cmd.file.review_kept", |_| Ok(kept_files())));
+    a.project_ui.notice = Some(Notice::Kept(Review { rows: Vec::new(), listing, sure: false, job: None }));
+}
+
+/// Takes the list once it is read; true when there is nothing to show.
+fn listed(a: &mut EditorApp, r: &mut Review) -> bool {
+    let found = match r.listing.as_mut().map(Job::poll) {
+        None | Some(Poll::Running) => return false,
+        Some(Poll::Done(found)) => found,
+        Some(Poll::Cancelled) => return true,
+        Some(Poll::Failed(e)) => {
+            a.sh.toasts.push(Level::Warning, e, None);
+            return true;
+        }
+    };
+    r.listing = None;
+    r.rows = found.into_iter().map(|k| (k, false)).collect();
+    if r.rows.is_empty() {
         super::status(a, "project.kept_review.empty");
-        return;
     }
-    a.project_ui.notice = Some(Notice::Kept(Review { rows, sure: false, job: None }));
+    r.rows.is_empty()
 }
 
 /// Starts removing the chosen rows off the UI thread: each is read in full first.
 fn start(r: &mut Review) {
     let chosen: Vec<_> = r.rows.iter().filter(|(_, on)| *on).map(|(k, _)| k.clone()).collect();
-    r.job = Some(Job::spawn("cmd.file.review_kept", move |_| Ok(remove_kept(&chosen))));
+    r.job = Some(Job::spawn("cmd.file.review_kept", move |ctl| {
+        Ok(remove_kept(&chosen, &|| ctl.is_cancelled()))
+    }));
 }
 
 /// True once the removal has ended and was reported.
@@ -76,11 +95,11 @@ fn poll(a: &mut EditorApp, r: &mut Review) -> bool {
 }
 
 pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Review) {
-    if poll(a, &mut r) {
+    if listed(a, &mut r) || poll(a, &mut r) {
         return;
     }
     let (c, th) = (&a.sh.cat, &a.sh.theme);
-    let busy = r.job.is_some();
+    let busy = r.job.is_some() || r.listing.is_some();
     let (mut close, mut go) = (false, false);
     let m = kit::modal_dialog("project.kept_review", ctx, |ui| {
         ui.set_width(layout::DIALOG_FORM);
@@ -118,11 +137,17 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Review) {
     if go {
         start(&mut r);
     }
-    if r.job.is_some() {
-        // the removal reports its end here
-        ctx.request_repaint_after(std::time::Duration::from_millis(100));
-    } else if close || m.should_close() {
+    let close = close || m.should_close();
+    if let Some(job) = r.job.as_ref() {
+        // stops before the next file; what is gone by then is still reported here
+        if close {
+            job.cancel();
+        }
+    } else if close {
         return;
+    }
+    if r.job.is_some() || r.listing.is_some() {
+        ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
     a.project_ui.notice = Some(Notice::Kept(r));
 }

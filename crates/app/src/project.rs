@@ -1225,12 +1225,15 @@ impl Editor {
 
     /// Model restored from an autosave snapshot of `project` (`None`: untitled). It is the newest
     /// state but not what the file holds, so it counts as modified.
-    pub(crate) fn project_recovered(&mut self, work: WorkFile, project: Option<&Path>) {
+    /// `seen`: the file's stamp if it is as it was when the snapshot was offered; `None` keeps
+    /// the version that is there before the first Save.
+    pub(crate) fn project_recovered(&mut self, work: WorkFile, project: Option<&Path>, seen: Option<String>) {
         let p = &mut self.project;
         p.work = Some(Owner::new(work));
         p.forced_dirty = true;
         if let Some(path) = project {
-            p.bind(Some(path.to_path_buf()), file_stamp(path));
+            // the note must tell "changed since" from "never looked at"
+            p.bind(Some(path.to_path_buf()), Some(seen.unwrap_or_else(|| "0 0".into())));
             match crate::gfx_guard::acquire_lock(path) {
                 Ok(l) => p.lock = Some(l),
                 Err(_) => p.read_only = true,
@@ -1316,6 +1319,7 @@ impl Editor {
     pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<Option<PathBuf>> {
         let p = &self.project;
         let Some(now) = file_stamp(target) else {
+            // there but without a time: the check right before the rename keeps it
             return Ok(None);
         };
         // no stamp: the file was not there when it was last looked at
@@ -1765,10 +1769,16 @@ mod tests {
         let own = d.join("house.ddc");
         std::fs::write(&own, b"as restored").unwrap();
         let mut ed = crate::editor::Editor::new_in_memory().unwrap();
-        ed.project_recovered(WorkFile::create().unwrap(), Some(&own));
+        ed.project_recovered(WorkFile::create().unwrap(), Some(&own), file_stamp(&own));
+        assert!(ed.keep_outside_version(&own).unwrap().is_none(), "as it was offered");
         std::fs::write(&own, b"from another machine").unwrap();
         let kept = ed.keep_outside_version(&own).unwrap().expect("kept");
         assert_eq!(std::fs::read(kept).unwrap(), b"from another machine");
+        // written between the offer and the answer
+        std::fs::write(&own, b"while the question stood").unwrap();
+        ed.project_recovered(WorkFile::create().unwrap(), Some(&own), None);
+        let kept = ed.keep_outside_version(&own).unwrap().expect("kept");
+        assert_eq!(std::fs::read(kept).unwrap(), b"while the question stood");
         drop(ed);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -1914,7 +1924,8 @@ mod tests {
         let listed: Vec<_> = outside::kept_files().into_iter().filter(here).collect();
         assert_eq!((listed.len(), outside::kept_of(&own)), (3, (3, 27)));
         std::fs::write(&listed[1].path, b"somebody's work now").unwrap();
-        assert_eq!(outside::remove_kept(&listed[..2]), 1);
+        assert_eq!(outside::remove_kept(&listed, &|| true), 0, "stopped before the first");
+        assert_eq!(outside::remove_kept(&listed[..2], &|| false), 1);
         assert!(!listed[0].path.exists() && listed[1].path.exists() && listed[2].path.exists());
         let _ = std::fs::remove_dir_all(&d);
     }
