@@ -95,6 +95,54 @@ pub(super) fn copy(db: &Connection, s: &mut Snapshots, table: &str, old: i64, ne
     Ok(())
 }
 
+/// Profiles along the edges of `host` (and the soffit of a roof, the insulation of a slab),
+/// copied for its copy `new`.
+pub(super) fn edges(db: &Connection, host: &str, old: i64, new: i64) -> Result<(), Error> {
+    let on: Vec<i64> = db
+        .prepare_cached("SELECT id FROM sweep WHERE host_kind=?1 AND hosts=?2 ORDER BY id")?
+        .query_map(params![host, format!("[{old}]")], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in on {
+        edge(db, id, &[new])?;
+    }
+    if host == "roof" {
+        dup_rows(db, "soffit", "roof", old, &[("roof", new)])?;
+    } else {
+        for (taper, copy) in dup_rows(db, "roof_taper", "slab", old, &[("slab", new)])? {
+            dup_rows(db, "roof_drain", "taper", taper, &[("taper", copy)])?;
+        }
+    }
+    Ok(())
+}
+
+/// Mouldings and reveals whose walls were all copied (`walls`: old to new) go to the copies.
+pub(super) fn wall_edges(db: &Connection, walls: &std::collections::HashMap<i64, i64>) -> Result<(), Error> {
+    if walls.is_empty() {
+        return Ok(());
+    }
+    let rows: Vec<(i64, String)> = db
+        .prepare_cached("SELECT id, hosts FROM sweep WHERE host_kind='wall' ORDER BY id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (id, hosts) in rows {
+        let new: Option<Vec<i64>> =
+            serde_json::from_str::<Vec<i64>>(&hosts).ok().and_then(|h| h.iter().map(|w| walls.get(w).copied()).collect());
+        if let Some(new) = new.filter(|n| !n.is_empty()) {
+            edge(db, id, &new)?;
+        }
+    }
+    Ok(())
+}
+
+fn edge(db: &Connection, id: i64, hosts: &[i64]) -> Result<(), Error> {
+    db.execute(
+        "INSERT INTO sweep(kind,level,profile,host_kind,hosts,edges,side,z,dx,dy,material) \
+         SELECT kind,level,profile,host_kind,?2,edges,side,z,dx,dy,material FROM sweep WHERE id=?1",
+        params![id, serde_json::to_string(hosts)?],
+    )?;
+    Ok(())
+}
+
 /// The second part `new` of wall `wall` cut at `t` is the same wall: values, phase, stacked type,
 /// attachments and the sweeps lying past the cut.
 pub(super) fn split_wall(db: &Connection, s: &mut Snapshots, wall: i64, new: i64, t: f64) -> Result<(), Error> {

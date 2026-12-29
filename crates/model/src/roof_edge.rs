@@ -1107,7 +1107,95 @@ fn taper_spec(db: &Connection, id: i64) -> Result<(TaperSpec, Vec<(i64, (f64, f6
 
 fn taper_geom(db: &Connection, id: i64) -> Result<Taper, Error> {
     let (s, d) = taper_spec(db, id)?;
-    taper_of(db, &s, d.iter().map(|x| x.1))
+    // a drain the outline has since left stays stored and takes no part
+    let ring: Vec<V2> = s.ring.iter().map(|p| v2(p.0, p.1)).collect();
+    let inside = |p: &(f64, f64)| ddc_geom::predicates::point_in_ring(v2(p.0, p.1), &ring) >= 0;
+    taper_of(db, &s, d.iter().map(|x| x.1).filter(inside))
+}
+
+/// The slab under a taper as it was before an edit: (taper, level, offset, outline).
+pub(crate) type TaperMark = (i64, i64, f64, Vec<(f64, f64)>);
+
+fn under(db: &Connection, slab: i64) -> Result<Option<(i64, f64, Vec<(f64, f64)>)>, Error> {
+    let row: Option<(i64, f64)> = db
+        .prepare_cached("SELECT level, offset FROM slab WHERE id=?1")?
+        .query_row([slab], |r| Ok((r.get(0)?, r.get(1)?)))
+        .optional()?;
+    let Some((level, offset)) = row else { return Ok(None) };
+    let ring = crate::slabs::rings(db, slab)?.into_iter().next().unwrap_or_default();
+    Ok(Some((level, offset, ring)))
+}
+
+pub(crate) fn taper_marks(db: &Connection) -> Result<Vec<TaperMark>, Error> {
+    let rows: Vec<(i64, i64)> = db
+        .prepare_cached("SELECT id, slab FROM roof_taper WHERE slab IS NOT NULL ORDER BY id")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    let mut out = vec![];
+    for (id, slab) in rows {
+        if let Some((level, offset, ring)) = under(db, slab)? {
+            out.push((id, level, offset, ring));
+        }
+    }
+    Ok(out)
+}
+
+fn close(a: f64, b: f64) -> bool {
+    (a - b).abs() < 1e-6
+}
+
+fn same_corners(a: &[(f64, f64)], b: &[(f64, f64)]) -> bool {
+    a.len() == b.len() && a.iter().all(|p| b.iter().any(|q| close(p.0, q.0) && close(p.1, q.1)))
+}
+
+/// Insulation lies on its slab: a changed height or level lifts it along, and one laid over the
+/// whole slab takes the new outline.
+pub(crate) fn taper_follow(db: &Connection, marks: &[TaperMark], inv: Inv) -> Result<Inv, Error> {
+    let mut mine = Inv::default();
+    for (id, level0, offset0, ring0) in marks {
+        let row: Option<(i64, i64, f64, String)> = db
+            .prepare_cached("SELECT slab, level, offset, ring FROM roof_taper WHERE id=?1")?
+            .query_row([id], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+            .optional()?;
+        let Some((slab, level, offset, text)) = row else { continue };
+        let Some((level1, offset1, ring1)) = under(db, slab)? else { continue };
+        let ring: Vec<(f64, f64)> = serde_json::from_str(&text)?;
+        let level_new = if level1 != *level0 { level1 } else { level };
+        let offset_new = offset + (offset1 - offset0);
+        let redrawn = !same_corners(ring0, &ring1) && same_corners(ring0, &ring);
+        if level_new == level && close(offset_new, offset) && !redrawn {
+            continue;
+        }
+        mine = mine.delete("roof_taper", "id", *id).restore(db, "roof_taper", "id", *id)?;
+        db.execute(
+            "UPDATE roof_taper SET level=?2, offset=?3, ring=?4 WHERE id=?1",
+            params![id, level_new, offset_new, if redrawn { serde_json::to_string(&ring1)? } else { text }],
+        )?;
+    }
+    Ok(mine.then(inv))
+}
+
+/// A slab moved, turned, mirrored or scaled takes its insulation and drains along.
+pub(crate) fn taper_transform(
+    db: &Connection,
+    slab: i64,
+    point: &dyn Fn((f64, f64)) -> (f64, f64),
+    dir: &dyn Fn((f64, f64)) -> (f64, f64),
+) -> Result<(), Error> {
+    for id in ids(db, "SELECT id FROM roof_taper WHERE slab=?1 ORDER BY id", slab)? {
+        let (s, drains) = taper_spec(db, id)?;
+        let ring: Vec<(f64, f64)> = s.ring.iter().map(|&p| point(p)).collect();
+        let axis = dir(s.axis);
+        db.execute(
+            "UPDATE roof_taper SET ring=?2, ax=?3, ay=?4 WHERE id=?1",
+            params![id, serde_json::to_string(&ring)?, axis.0, axis.1],
+        )?;
+        for (d, p) in drains {
+            let q = point(p);
+            db.execute("UPDATE roof_drain SET x=?2, y=?3 WHERE id=?1", params![d, q.0, q.1])?;
+        }
+    }
+    Ok(())
 }
 
 fn taper_of(

@@ -1351,6 +1351,8 @@ impl Model {
 }
 #[cfg(test)]
 mod slab_follow_tests;
+#[cfg(test)]
+mod slab_dress_tests;
 
 #[cfg(test)]
 mod distrust_tests {

@@ -305,7 +305,7 @@ fn intersect(p: P, u: P, q: P, w: P) -> Option<P> {
 }
 
 /// All tables that may change; new rows are undone via the rowid watermark.
-const TABLES: [&str; 46] = [
+const TABLES: [&str; 50] = [
     "wall",
     "opening",
     "curtain_wall",
@@ -330,6 +330,10 @@ const TABLES: [&str; 46] = [
     "roof",
     "roof_vertex",
     "skylight",
+    "sweep",
+    "soffit",
+    "roof_taper",
+    "roof_drain",
     "shaft",
     "shaft_vertex",
     "grid",
@@ -564,7 +568,15 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
             }
         }
         Target::Curtain(i) => s.save(db, "curtain_panel", "cw", i)?,
-        Target::Slab(i) => s.save(db, "slab_vertex", "slab", i)?,
+        Target::Slab(i) => {
+            s.save(db, "slab_vertex", "slab", i)?;
+            s.save(db, "roof_taper", "slab", i)?;
+            let q = "SELECT id FROM roof_taper WHERE slab=?1";
+            let tapers: Vec<i64> = db.prepare_cached(q)?.query_map([i], |r| r.get(0))?.collect::<Result<_, _>>()?;
+            for t in tapers {
+                s.save(db, "roof_drain", "taper", t)?;
+            }
+        }
         Target::Solid(i) => s.save(db, "solid_host", "solid", i)?,
         Target::Ceiling(i) => {
             s.save(db, "ceiling_vertex", "ceiling", i)?;
@@ -915,6 +927,7 @@ fn apply_elements(
                 }
                 Target::Slab(_) => {
                     dup_rows(db, "slab_vertex", "slab", id0, &[("slab", n)])?;
+                    carry::edges(db, "slab", id0, n)?;
                 }
                 Target::Solid(_) => {
                     dup_rows(db, "solid_host", "solid", id0, &[("solid", n)])?;
@@ -937,6 +950,7 @@ fn apply_elements(
                 Target::Roof(_) => {
                     dup_rows(db, "roof_vertex", "roof", id0, &[("roof", n)])?;
                     dup_rows(db, "skylight", "roof", id0, &[("roof", n)])?;
+                    carry::edges(db, "roof", id0, n)?;
                     for (c, nc) in dup_rows(db, "comp", "host_roof", id0, &[("host_roof", n)])? {
                         carry::copy(db, s, "comp", c, nc)?;
                     }
@@ -1091,6 +1105,7 @@ fn apply_elements(
     }
     s.push_first(crate::roof_auto::sync_openings(db, Default::default(), None, left)?);
     if copy {
+        carry::wall_edges(db, &map.walls)?;
         loaded.extend(hosted_comps);
         crate::gap_rule::copied(db, s, &loaded)?;
     }
@@ -1290,6 +1305,7 @@ fn transform(db: &Connection, t: Target, xf: Xf, map: &Remap) -> Result<(), Erro
                 }
             }
             write_rings(db, id, &rings)?;
+            crate::roof_edge::taper_transform(db, id, &|q| xf.p(q), &|q| xf.dir(q))?;
             let slope: Option<String> =
                 db.query_row("SELECT slope FROM slab WHERE id=?1", [id], |r| r.get(0))?;
             if let Some(sl) = slope {
@@ -2453,6 +2469,8 @@ impl Model {
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;
             if let Some((_, outline)) = left.first() {
+                // the copied insulation covers its own part only
+                db.execute("UPDATE roof_taper SET ring=?2 WHERE slab=?1", params![n, serde_json::to_string(outline)?])?;
                 carry::split(db, s, slab, n, outline)?;
             }
             Ok(n)

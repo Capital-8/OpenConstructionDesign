@@ -710,6 +710,7 @@ impl Model {
         crate::phases::begin(&tx)?;
         crate::mep::clash_begin(&tx)?;
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
+        let tapers = crate::roof_edge::taper_marks(&tx)?;
         drop(pre);
         let body = crate::perf::span("model.op.body");
         let (out, element, inv) = f(&tx)?;
@@ -775,6 +776,7 @@ impl Model {
         // and the hosts the passes above moved: a floor linked to walls, a form, a group copy
         let rows = crate::changes::tx_rows(&self.tracker, followed, &crate::edge_host::WATCH);
         let inv = crate::edge_host::after_op(&tx, &rows, derives, inv)?;
+        let inv = crate::roof_edge::taper_follow(&tx, &tapers, inv)?;
         // the wells of stairs and ramps, once everything that stands over them is in place
         let rows = crate::changes::tx_rows(&self.tracker, start, &crate::stair_well::follow::WATCH);
         let (inv, wells) = crate::stair_well::follow::after_op(&tx, &rows, headroom, inv)?;
