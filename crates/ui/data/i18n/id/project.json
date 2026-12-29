@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Hapus yang dipilih",
  "project.kept_review.sure": "Hapus versi yang dipilih secara permanen? Dipilih: {n}. Tekan tombol sekali lagi.",
  "project.kept_review.empty": "Tidak ada versi yang disimpan.",
- "project.kept_review.done": "Versi yang dihapus: {n}. Masih ada karena digunakan atau berubah: {left}."
+ "project.kept_review.done": "Versi yang dihapus: {n}. Masih ada karena digunakan atau berubah: {left}.",
+ "project.values_withdrawn": "Nilai tidak lagi disertakan untuk: {fields}. Harap masukkan nilai Anda di Nilai desain."
 }

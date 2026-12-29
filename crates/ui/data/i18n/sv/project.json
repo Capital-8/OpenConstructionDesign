@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Ta bort valda",
  "project.kept_review.sure": "Ta bort de valda versionerna permanent? Valda: {n}. Tryck på knappen igen.",
  "project.kept_review.empty": "Det finns inga behållna versioner.",
- "project.kept_review.done": "Behållna versioner borttagna: {n}. Finns kvar eftersom de används eller har ändrats: {left}."
+ "project.kept_review.done": "Behållna versioner borttagna: {n}. Finns kvar eftersom de används eller har ändrats: {left}.",
+ "project.values_withdrawn": "Det medföljer inte längre något värde för: {fields}. Ange dina egna i Dimensioneringsvärden."
 }

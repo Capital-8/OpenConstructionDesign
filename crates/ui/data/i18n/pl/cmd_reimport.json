@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Przejrzyj zachowane wersje",
  "cmd.file.review_kept.desc": "Pokaż wersje odłożone przed zapisem i usuń te, które nie są już potrzebne.",
  "cmd.file.show_kept": "Pokaż zachowaną wersję",
- "cmd.file.show_kept.desc": "Pokaż w folderze wersję zapisaną przez inny program i zachowaną przed zapisem."
+ "cmd.file.show_kept.desc": "Pokaż w folderze wersję zapisaną przez inny program i zachowaną przed zapisem.",
+ "cmd.file.design_values": "Otwórz Wartości projektowe",
+ "cmd.file.design_values.desc": "Otwiera okno, w którym wprowadza się wartości projektowe projektu."
 }

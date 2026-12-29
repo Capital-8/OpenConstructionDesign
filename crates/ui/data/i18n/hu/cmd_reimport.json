@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Megőrzött változatok áttekintése",
  "cmd.file.review_kept.desc": "A mentések előtt félretett változatok listázása és a feleslegesek eltávolítása.",
  "cmd.file.show_kept": "A megőrzött változat megjelenítése",
- "cmd.file.show_kept.desc": "A másik program által írt, mentés előtt megőrzött változat megjelenítése a mappájában."
+ "cmd.file.show_kept.desc": "A másik program által írt, mentés előtt megőrzött változat megjelenítése a mappájában.",
+ "cmd.file.design_values": "Tervezési értékek megnyitása",
+ "cmd.file.design_values.desc": "Megnyitja az ablakot, ahol a projekt tervezési értékei megadhatók."
 }

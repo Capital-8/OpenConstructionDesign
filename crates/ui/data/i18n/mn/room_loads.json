@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Хөргөлтийн ачаалал",
  "room_loads.param.heating_per_area": "Талбайн нэгжид халаалтын ачаалал",
  "room_loads.param.outdoor_air": "Гадаа агаар",
- "room_loads.param.group": "Ачаалал"
+ "room_loads.param.group": "Ачаалал",
+ "room_loads.assumed": "Дараахын утга тодорхойгүй: {fields}. Програмын өөрийн таамаглалыг ашигласан тул шалгана уу; өөрийн утгыг «Загварын утгууд» цонхонд оруулна уу."
 }

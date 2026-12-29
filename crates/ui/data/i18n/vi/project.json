@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Xóa mục đã chọn",
  "project.kept_review.sure": "Xóa vĩnh viễn các phiên bản đã chọn? Đã chọn: {n}. Nhấn nút lần nữa.",
  "project.kept_review.empty": "Không có phiên bản nào được giữ lại.",
- "project.kept_review.done": "Số phiên bản đã xóa: {n}. Vẫn còn vì đang được dùng hoặc đã thay đổi: {left}."
+ "project.kept_review.done": "Số phiên bản đã xóa: {n}. Vẫn còn vì đang được dùng hoặc đã thay đổi: {left}.",
+ "project.values_withdrawn": "Không còn cung cấp sẵn giá trị cho: {fields}. Vui lòng nhập giá trị của bạn trong Giá trị thiết kế."
 }

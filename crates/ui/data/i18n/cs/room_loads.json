@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Zatížení chlazením",
  "room_loads.param.heating_per_area": "Zatížení vytápěním na plochu",
  "room_loads.param.outdoor_air": "Venkovní vzduch",
- "room_loads.param.group": "Zatížení"
+ "room_loads.param.group": "Zatížení",
+ "room_loads.assumed": "Není známa hodnota pro: {fields}. Byl použit vlastní předpoklad programu, zkontrolujte jej prosím; své hodnoty zadejte v okně Návrhové hodnoty."
 }

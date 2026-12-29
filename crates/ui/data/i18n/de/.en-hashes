@@ -4439,5 +4439,9 @@
 "xlsx_scope.cat_stairs": "801d7859",
 "xlsx_scope.no_level": "4de39fd8",
 "xlsx_verify.t.level": "dcc324a8",
-"xlsx_verify.t.slab_type": "170b532a"
+"xlsx_verify.t.slab_type": "170b532a",
+"cmd.file.design_values": "ad617ad3",
+"cmd.file.design_values.desc": "8e9bf672",
+"room_loads.assumed": "f26367af",
+"project.values_withdrawn": "bbd709a5"
 }

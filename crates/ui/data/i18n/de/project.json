@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Ausgewählte entfernen",
  "project.kept_review.sure": "Die ausgewählten Versionen endgültig entfernen? Ausgewählt: {n}. Klicken Sie erneut auf die Schaltfläche.",
  "project.kept_review.empty": "Es gibt keine aufbewahrten Versionen.",
- "project.kept_review.done": "Entfernte aufbewahrte Versionen: {n}. Noch vorhanden, weil in Gebrauch oder geändert: {left}."
+ "project.kept_review.done": "Entfernte aufbewahrte Versionen: {n}. Noch vorhanden, weil in Gebrauch oder geändert: {left}.",
+ "project.values_withdrawn": "Für {fields} wird kein Wert mehr mitgeliefert. Bitte eigene Werte unter „Auslegungswerte“ eingeben."
 }

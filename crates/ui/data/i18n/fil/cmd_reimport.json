@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Suriin ang mga itinabing bersyon",
  "cmd.file.review_kept.desc": "Ilista ang mga bersyong itinabi bago mag-save at alisin ang mga hindi na kailangan.",
  "cmd.file.show_kept": "Ipakita ang itinabing bersyon",
- "cmd.file.show_kept.desc": "Ipakita sa folder nito ang bersyong isinulat ng ibang programa, na itinabi bago ang pag-save."
+ "cmd.file.show_kept.desc": "Ipakita sa folder nito ang bersyong isinulat ng ibang programa, na itinabi bago ang pag-save.",
+ "cmd.file.design_values": "Buksan ang Mga design value",
+ "cmd.file.design_values.desc": "Binubuksan ang window kung saan inilalagay ang mga design value ng proyekto."
 }

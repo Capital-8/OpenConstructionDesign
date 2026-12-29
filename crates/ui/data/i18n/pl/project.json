@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Usuń wybrane",
  "project.kept_review.sure": "Trwale usunąć wybrane wersje? Wybrano: {n}. Naciśnij przycisk ponownie.",
  "project.kept_review.empty": "Nie ma zachowanych wersji.",
- "project.kept_review.done": "Usunięte zachowane wersje: {n}. Nadal istnieją, bo są używane lub zmienione: {left}."
+ "project.kept_review.done": "Usunięte zachowane wersje: {n}. Nadal istnieją, bo są używane lub zmienione: {left}.",
+ "project.values_withdrawn": "Program nie dostarcza już wartości dla: {fields}. Proszę wprowadzić własne w oknie Wartości projektowe."
 }

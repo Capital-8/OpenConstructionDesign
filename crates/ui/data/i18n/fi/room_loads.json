@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Jäähdytyskuorma",
  "room_loads.param.heating_per_area": "Lämmityskuorma pinta-alaa kohti",
  "room_loads.param.outdoor_air": "Raitisilma",
- "room_loads.param.group": "Kuormat"
+ "room_loads.param.group": "Kuormat",
+ "room_loads.assumed": "Arvoa ei tunneta: {fields}. Käytettiin ohjelman omaa oletusta, tarkista se; syötä omat arvosi kohdassa Suunnitteluarvot."
 }

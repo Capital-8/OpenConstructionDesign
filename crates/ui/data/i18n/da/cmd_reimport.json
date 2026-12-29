@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Gennemgå gemte versioner",
  "cmd.file.review_kept.desc": "Vis de versioner, der blev lagt til side før lagring, og fjern dem, du ikke længere har brug for.",
  "cmd.file.show_kept": "Vis den gemte version",
- "cmd.file.show_kept.desc": "Vis den version, et andet program havde skrevet, i dens mappe. Den blev gemt før en lagring."
+ "cmd.file.show_kept.desc": "Vis den version, et andet program havde skrevet, i dens mappe. Den blev gemt før en lagring.",
+ "cmd.file.design_values": "Åbn Dimensionerende værdier",
+ "cmd.file.design_values.desc": "Åbner vinduet, hvor projektets dimensionerende værdier indtastes."
 }

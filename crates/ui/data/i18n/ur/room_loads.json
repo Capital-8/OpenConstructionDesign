@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "کولنگ لوڈ",
  "room_loads.param.heating_per_area": "فی رقبہ ہیٹنگ لوڈ",
  "room_loads.param.outdoor_air": "بیرونی ہوا",
- "room_loads.param.group": "لوڈز"
+ "room_loads.param.group": "لوڈز",
+ "room_loads.assumed": "ان کے لیے کوئی قدر معلوم نہیں: {fields}۔ پروگرام کا اپنا مفروضہ استعمال ہوا، براہ کرم جانچ لیں؛ اپنی قدریں \"ڈیزائن قدریں\" میں درج کریں۔"
 }

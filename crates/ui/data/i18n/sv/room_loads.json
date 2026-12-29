@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Kyllast",
  "room_loads.param.heating_per_area": "Värmelast per yta",
  "room_loads.param.outdoor_air": "Uteluft",
- "room_loads.param.group": "Laster"
+ "room_loads.param.group": "Laster",
+ "room_loads.assumed": "Inget värde är känt för: {fields}. Programmets eget antagande användes, kontrollera det; ange dina egna i Dimensioneringsvärden."
 }

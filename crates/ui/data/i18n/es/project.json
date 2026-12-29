@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Eliminar las seleccionadas",
  "project.kept_review.sure": "¿Eliminar definitivamente las versiones seleccionadas? Seleccionadas: {n}. Pulse el botón de nuevo.",
  "project.kept_review.empty": "No hay versiones conservadas.",
- "project.kept_review.done": "Versiones conservadas eliminadas: {n}. Siguen ahí por estar en uso o modificadas: {left}."
+ "project.kept_review.done": "Versiones conservadas eliminadas: {n}. Siguen ahí por estar en uso o modificadas: {left}.",
+ "project.values_withdrawn": "Ya no se incluye ningún valor para: {fields}. Introduzca los suyos en Valores de diseño."
 }

@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Revisar las versiones conservadas",
  "cmd.file.review_kept.desc": "Mostrar la lista de versiones apartadas antes de guardar y eliminar las que ya no necesite.",
  "cmd.file.show_kept": "Mostrar la versión conservada",
- "cmd.file.show_kept.desc": "Mostrar en su carpeta la versión que había escrito otro programa, conservada antes de guardar."
+ "cmd.file.show_kept.desc": "Mostrar en su carpeta la versión que había escrito otro programa, conservada antes de guardar.",
+ "cmd.file.design_values": "Abrir Valores de diseño",
+ "cmd.file.design_values.desc": "Abre la ventana donde se introducen los valores de diseño del proyecto."
 }

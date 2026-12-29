@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Soğutma yükü",
  "room_loads.param.heating_per_area": "Alan başına ısıtma yükü",
  "room_loads.param.outdoor_air": "Dış hava",
- "room_loads.param.group": "Yükler"
+ "room_loads.param.group": "Yükler",
+ "room_loads.assumed": "Şunlar için bilinen bir değer yok: {fields}. Programın kendi varsayımı kullanıldı, lütfen kontrol edin; kendi değerlerinizi Tasarım değerleri penceresinde girin."
 }
