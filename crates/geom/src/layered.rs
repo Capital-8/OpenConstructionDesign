@@ -2571,7 +2571,8 @@ mod tests {
                     s.reverse();
                     i = 1;
                 }
-                let j = join(&s, Tol::default()).unwrap();
+                // as the model asks: `join` alone never runs a layered wall over another
+                let j = join_with(&s, &[[None; 2]; 2], Tol::default()).unwrap();
                 let area = |k: usize| -> f64 {
                     let prints = layer_footprints(&s[k], &j.pieces[k], k, Tol::default()).unwrap();
                     prints.iter().flatten().map(|p| p.area()).sum()
