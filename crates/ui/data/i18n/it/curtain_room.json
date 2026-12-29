@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Pannelli di facciata continua senza spazio",
+ "warn.panel_no_room": "Il pannello impostato nella colonna {col}, riga {row} non ha spazio accanto al montante di bordo, quindi non viene costruito né contato. Resta salvato; allargare il campo per riaverlo."
+}

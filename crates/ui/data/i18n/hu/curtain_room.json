@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Függönyfalpanelek hely nélkül",
+ "warn.panel_no_room": "A(z) {col}. oszlop {row}. sorában beállított panelnek nincs helye a szélső borda mellett, ezért nem épül meg, és nem számít bele a mennyiségekbe. Mentve marad; szélesítse a mezőt, hogy visszakapja."
+}

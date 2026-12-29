@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Curtain wall panels with no space",
+ "warn.panel_no_room": "The panel set in column {col}, row {row} has no space beside the edge mullion, so it is not built or counted. It is kept; make the field wider to get it back."
+}

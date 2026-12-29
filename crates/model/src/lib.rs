@@ -622,7 +622,7 @@ pub use constraints::dist::{
 pub use constraints::{ConstraintKind, ConstraintSpec, Ref as ConstraintRef, LEVEL_STEP};
 pub use curtain::{
     check_curtain, grid as curtain_grid, parse_section, section_text, CurtainLayout, CurtainQty,
-    CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec,
+    CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec, PanelWithoutRoom,
 };
 pub use cuts::{HostOpening, OpeningHost};
 pub use datum::{Grid, GridSpec, Snap};

@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Yeri olmayan giydirme cephe panelleri",
+ "warn.panel_no_room": "{col}. sütun, {row}. sıradaki panel için kenar dikmesinin yanında yer yok; bu yüzden yapılmaz ve sayılmaz. Panel kayıtlı kalır; geri almak için alanı genişletin."
+}
