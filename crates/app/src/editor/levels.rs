@@ -25,6 +25,8 @@ pub(crate) struct AnnMemo {
     key: (u64, u64),
     tags: HashMap<i64, Arc<Vec<Tag>>>,
     dims: HashMap<i64, Arc<Vec<Annot>>>,
+    /// Whether the plan holds notes or detail lines.
+    notes: HashMap<i64, bool>,
     /// Reads of the model so far.
     #[cfg(test)]
     pub(crate) reads: usize,
@@ -36,6 +38,7 @@ impl AnnMemo {
             self.key = key;
             self.tags.clear();
             self.dims.clear();
+            self.notes.clear();
         }
         self
     }
@@ -292,6 +295,14 @@ impl Editor {
         let v = Arc::new(self.model.dims(level)?);
         memo.dims.insert(level, v.clone());
         Ok(v)
+    }
+
+    /// The plan of `level` holds notes or detail lines; read once per cache key.
+    pub fn notes_on(&self, level: i64) -> bool {
+        let key = self.cache_key();
+        let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+        let read = || self.model.annos(ddc_model::AnnoView::Plan(level)).is_ok_and(|v| !v.is_empty());
+        *memo.at(key).notes.entry(level).or_insert_with(read)
     }
 
     pub fn level_name(&self) -> String {
