@@ -324,7 +324,7 @@ pub fn body(ui: &mut egui::Ui, w: &mut Win, e: &Edit3d, ed: &Editor, cat: &Catal
         let id = egui::Id::new("wpw.offset");
         kit::len_field(ui, &th, id, &mut w.offset, ed.tool.units, -1000.0, 1000.0, ru, lid, &off);
     });
-    if kit::secondary_button(ui, cat.t("wpw.set_level")).clicked() {
+    if kit::apply_button(ui, cat.t("wpw.set_level")).clicked() {
         act = Some(Act::Level);
     }
     ui.add_space(space::SM);
