@@ -20,7 +20,7 @@ fn copies(flat: bool, apart: bool) -> Scene {
             .map(|e| {
                 let at = if flat {
                     let n = k * 100 + e;
-                    Vec3::new((n % 40) as f32 * 1.5, (n / 40) as f32 * 1.5, 0.0)
+                    Vec3::new((n % 40) as f32, (n / 40) as f32, 0.0)
                 } else {
                     Vec3::new((e % 10) as f32 * 1.5, (e / 10) as f32 * 1.5, k as f32 * 1.5)
                 };
@@ -39,8 +39,9 @@ fn copies(flat: bool, apart: bool) -> Scene {
 
 /// Turning pictures, one per pass: pass 0 selects nothing, pass n the elements with bit n - 1 set.
 fn turning(flat: bool, apart: bool, passes: u32) -> Result<Vec<Vec<u8>>, String> {
-    let (target, pitch) = if flat { (Vec3::new(29.0, 22.0, 0.0), 1.4) } else { (Vec3::new(7.0, 7.0, 9.0), 0.3) };
-    let cam = |yaw: f32| OrbitCamera { target, yaw, pitch, distance: 80.0, scene_radius: 40.0, ..Default::default() };
+    let (target, pitch) = if flat { (Vec3::new(19.5, 14.5, 0.0), 1.4) } else { (Vec3::new(7.0, 7.0, 9.0), 0.3) };
+    let distance = if flat { 100.0 } else { 80.0 };
+    let cam = |yaw: f32| OrbitCamera { target, yaw, pitch, distance, scene_radius: 40.0, ..Default::default() };
     let scene = copies(flat, apart);
     let mut v = Views::new(&scene, 1, (640, 400))?;
     v.r.redraw_at_rest = true;
