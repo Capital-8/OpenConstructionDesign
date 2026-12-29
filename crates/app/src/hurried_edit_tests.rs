@@ -216,9 +216,32 @@ fn a_paste_lands_on_ends_at_typed_values_on_levels_and_in_another_project() {
     r.a.ed.set_level(first);
     assert_eq!(r.a.ed.walls.len(), 2, "the first level keeps its walls");
 
+    // two floors copied keep their floors, whichever is in view
+    let above = r.a.ed.model.sql().query_row("SELECT id FROM wall WHERE level=?1", [up], |q| q.get::<_, i64>(0)).unwrap();
+    let count = |r: &Rig, level: i64| {
+        r.a.ed.model.sql().query_row("SELECT count(*) FROM wall WHERE level=?1", [level], |q| q.get::<_, i64>(0)).unwrap()
+    };
+    let both = r.a.ed.model.clip_copy(&[("wall", low), ("wall", above)]).unwrap();
+    assert!(!r.a.ed.model.clip_goes_to(&both, up).unwrap() && !r.a.ed.model.clip_goes_to(&both, first).unwrap());
+
+    // cut below, pasted above
+    r.select(&[low]);
+    assert!(r.a.run("edit.cut"));
+    r.a.ed.set_level(up);
+    r.settle(1);
+    assert!(r.a.run("edit.paste_aligned"));
+    assert_eq!((count(&r, first), count(&r, up)), (1, 2));
+    r.a.ed.set_level(first);
+    r.key_m(Key::Z, Modifiers::COMMAND);
+    r.key_m(Key::Z, Modifiers::COMMAND);
+    assert_eq!((count(&r, first), count(&r, up)), (2, 1), "two undos");
+
     // another project
     copy(&mut r);
     let mut other = Rig::new();
+    let clip = r.a.ed.model.clip_copy(&[("wall", low)]).unwrap();
+    let top = other.a.ed.model.add_level("Upper", 3.0).unwrap();
+    assert!(!other.a.ed.model.clip_goes_to(&clip, top).unwrap(), "same level rows, another project");
     let n = other.a.ed.walls.len();
     assert!(other.a.run("edit.paste"));
     other.point(0.0, 0.0);
@@ -361,7 +384,7 @@ fn a_tag_and_a_dimension_follow_a_moved_wall_and_come_back() {
 }
 
 #[test]
-fn a_deleted_wall_takes_its_window_tag_and_dimension_and_one_undo_brings_all_back() {
+fn a_deleted_wall_takes_its_window_and_tag_and_one_undo_brings_all_back() {
     let (mut r, low, _) = annotated();
     let before = notes(&r);
     r.tap(-2.0, -2.0);
@@ -369,7 +392,10 @@ fn a_deleted_wall_takes_its_window_tag_and_dimension_and_one_undo_brings_all_bac
     r.key(Key::Delete);
     r.settle(2);
     assert_eq!((r.a.ed.walls.len(), r.a.ed.openings.len()), (1, 0));
-    assert_eq!(notes(&r), (vec![], vec![]));
+    let left = notes(&r);
+    assert!(left.0.is_empty(), "the tag goes with its window: {:?}", left.0);
+    // a dimension that lost its wall stays with its last figure, marked as such
+    assert!(left.1.len() == 1 && left.1[0].starts_with("true"), "{:?}", left.1);
     r.key_m(Key::Z, Modifiers::COMMAND);
     assert_eq!((r.a.ed.walls.len(), r.a.ed.openings.len()), (2, 1));
     assert_eq!(notes(&r), before);
@@ -432,4 +458,51 @@ fn a_group_moves_as_one_and_a_second_place_gets_its_window() {
     assert!(near(r.middle(win), v2(0.5, -1.5)), "the window went to {:?}", r.middle(win));
     r.key_m(Key::Z, Modifiers::COMMAND);
     assert!(near(r.ends(low).0, v2(-3.0, -2.0)) && near(r.ends(right).1, v2(3.0, 2.0)), "one undo");
+}
+
+#[test]
+fn a_typed_distance_beside_a_window_slides_it() {
+    let (mut r, _, _, win) = scene();
+    r.a.ed.selection = vec![Sel::Opening(win)];
+    r.settle(2);
+    let undo = r.a.ed.undo_len();
+    let gaps = crate::sel_dims::for_opening_selection(&r.a.ed);
+    let left = gaps.iter().min_by(|a, b| a.mid().x.total_cmp(&b.mid().x)).expect("distances of the window").mid();
+    let before = r.middle(win);
+    r.tap(left.x, left.y);
+    assert_eq!(r.a.ed.selection, vec![Sel::Opening(win)], "the click on the figure is no click on the plan");
+    r.write("1000");
+    r.key(Key::Enter);
+    assert_eq!(r.a.ed.undo_len(), undo + 1);
+    assert!(r.middle(win).x < before.x - 1.0, "{before:?} {:?}", r.middle(win));
+    r.key_m(Key::Z, Modifiers::COMMAND);
+    assert!(near(r.middle(win), before), "one undo");
+}
+
+#[test]
+fn trim_and_align_by_two_clicks() {
+    let (mut r, _, right, _) = scene();
+    crate::modify_tools::tests::walls(&mut r.a.ed, &[((-3.0, 0.0), (0.0, 0.0)), ((2.0, 1.0), (2.0, 1.8))]);
+    let last: Vec<i64> = r.a.ed.walls.iter().rev().take(2).map(|w| w.id).collect();
+    let (up, flat) = (last[0], last[1]);
+    r.a.ed.selection.clear();
+    r.settle(2);
+    let old = (r.ends(flat), r.ends(up));
+    assert!(r.a.run("mod.trim"));
+    r.tap(-2.0, 0.0);
+    r.tap(2.0, 1.5);
+    r.escape(4);
+    assert!(near(r.ends(flat).1, v2(2.0, 0.0)) && near(r.ends(up).0, v2(2.0, 0.0)), "{:?} {:?}", r.ends(flat), r.ends(up));
+    r.key_m(Key::Z, Modifiers::COMMAND);
+    assert_eq!((r.ends(flat), r.ends(up)), old, "one undo");
+
+    r.a.ed.selection.clear();
+    assert!(r.a.run("mod.align"));
+    r.tap(2.0, 1.5);
+    r.tap(3.0, 0.5);
+    r.escape(4);
+    let (a, b) = r.ends(right);
+    assert!((a.x - 2.0).abs() < 1e-9 && (b.x - 2.0).abs() < 1e-9, "{a:?} {b:?}");
+    r.key_m(Key::Z, Modifiers::COMMAND);
+    assert!(near(r.ends(right).0, v2(3.0, -2.0)), "one undo");
 }

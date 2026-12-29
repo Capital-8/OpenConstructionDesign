@@ -1666,13 +1666,22 @@ pub(crate) fn snapshot_except(
 }
 
 /// Lowest level among the selection: the paste anchor for other floors.
+/// The lowest floor the copied elements stand on.
 fn base_of(clip: &Clip, items: &[(&str, i64)]) -> Option<i64> {
+    let lowest = |a: &(f64, i64), b: &(f64, i64)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+    let all = clip.levels.iter().map(|l| (l.2, l.0));
+    let own = floors_of(clip, items).into_iter().min_by(lowest);
+    own.or_else(|| all.min_by(|a, b| a.0.total_cmp(&b.0))).map(|b| b.1)
+}
+
+/// (elevation, id) of the floor of each element in `items` that has one of its own.
+fn floors_of(clip: &Clip, items: &[(&str, i64)]) -> Vec<(f64, i64)> {
     let elev: HashMap<i64, f64> = clip.levels.iter().map(|l| (l.0, l.2)).collect();
     let mut chosen: HashMap<&str, HashSet<i64>> = HashMap::new();
     for (k, id) in items {
         chosen.entry(*k).or_default().insert(*id);
     }
-    let mut best: Option<(f64, i64)> = None;
+    let mut out = vec![];
     for (k, ids) in &chosen {
         let Some(s) = spec(k) else { continue };
         let (Some(r), Some(lc)) = (clip.rows(s.t), s.levels.first()) else {
@@ -1690,18 +1699,11 @@ fn base_of(clip: &Clip, items: &[(&str, i64)]) -> Option<i64> {
             .filter(|x| int(&x[ic]).is_some_and(|v| ids.contains(&v)))
         {
             if let Some((l, e)) = int(&row[li]).and_then(|l| elev.get(&l).map(|e| (l, *e))) {
-                if best.map_or(true, |b| e < b.0 || (e == b.0 && l < b.1)) {
-                    best = Some((e, l));
-                }
+                out.push((e, l));
             }
         }
     }
-    best.map(|b| b.1).or_else(|| {
-        clip.levels
-            .iter()
-            .min_by(|a, b| a.2.total_cmp(&b.2))
-            .map(|l| l.0)
-    })
+    out
 }
 
 fn read_dicts(
@@ -3449,6 +3451,14 @@ impl Model {
     /// Pastes a snapshot as one journal entry; an empty paste is an error with no undo step.
     pub fn clip_paste(&mut self, clip: &Clip, o: &PasteOpts) -> Result<PasteReport, Error> {
         self.clip_paste_many(clip, std::slice::from_ref(o), false)
+    }
+
+    /// Whether an aligned paste puts `clip` on `level`: elements of one floor of this project,
+    /// and another floor than `level`. Else they keep their own floors.
+    pub fn clip_goes_to(&self, clip: &Clip, level: i64) -> Result<bool, Error> {
+        let items: Vec<(&str, i64)> = clip.roots.iter().map(|(k, i)| (k.as_str(), *i)).collect();
+        let floors: HashSet<i64> = floors_of(clip, &items).into_iter().map(|f| f.1).collect();
+        Ok(floors.len() == 1 && !floors.contains(&level) && same_project(&self.db, clip)?)
     }
 
     /// Paste onto selected levels: copy a floor onto several floors at once, one undo step.
