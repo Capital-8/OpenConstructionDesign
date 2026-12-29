@@ -28,18 +28,21 @@ jobs:
           R=$GITHUB_REPOSITORY
           pats='-p *-linux-x64.tar.gz -p *-linux-arm64*.tar.gz -p *-macos-arm64*.dmg -p *-macos-x64*.dmg'
           set -f
-          gh release download "$OLD" -R "$R" -D pkg/old $pats
+          gh release download "$OLD" -R "$R" -D pkg/old $pats -p BUILD.json
           gh release download "$TAG" -R "$R" -D pkg/new $pats -p '*-linux-*.AppImage' -p BUILD.json
           set +f
-          gh release view "$TAG" -R "$R" --json assets -q '.assets[] | .name + " " + (.digest // "")' > digests.txt
-          for f in pkg/new/*; do
-            n=${f##*/}; [ "$n" = BUILD.json ] && continue
-            have=$(sha256sum "$f" | cut -d' ' -f1)
-            want=$(jq -r --arg n "$n" '.files[$n] // empty' pkg/new/BUILD.json 2>/dev/null || true)
-            src=BUILD.json
-            [ -n "$want" ] || { want=$(awk -v n="$n" '$1==n{sub("sha256:","",$2); print $2}' digests.txt); src="asset digest"; }
-            [ "$have" = "$want" ] || { echo "FAIL: $n: $have, the $src says '$want'"; exit 1; }
-            echo "$n: same as the $src"
+          for side in old new; do
+            t=$OLD; [ $side = new ] && t=$TAG
+            gh release view "$t" -R "$R" --json assets -q '.assets[] | .name + " " + (.digest // "")' > $side.digests
+            for f in pkg/$side/*; do
+              n=${f##*/}; [ "$n" = BUILD.json ] && continue
+              have=$(sha256sum "$f" | cut -d' ' -f1)
+              want=$(jq -r --arg n "$n" '.files[$n] // empty' pkg/$side/BUILD.json 2>/dev/null || true)
+              src=BUILD.json
+              [ -n "$want" ] || { want=$(awk -v n="$n" '$1==n{sub("sha256:","",$2); print $2}' $side.digests); src="asset digest"; }
+              [ "$have" = "$want" ] || { echo "FAIL: $t $n: $have, the $src says '$want'"; exit 1; }
+              echo "$t $n: same as the $src"
+            done
           done
       - uses: actions/upload-artifact@v4
         id: up

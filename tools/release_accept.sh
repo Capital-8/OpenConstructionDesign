@@ -22,6 +22,15 @@ take() { # <old|new>
 take new || { fail "no $tag file $pat"; exit 1; }
 [ "$kind" = appimage ] || take old || { fail "no $old file $pat"; exit 1; }
 say "file: $(ls "$work/new")"
+# a runner without FUSE tools is no fault of the program: unpack and run, and say so
+if [ "$kind" = appimage ]; then
+  if [ -c /dev/fuse ] && { command -v fusermount3 || command -v fusermount; } >/dev/null; then
+    say "appimage: started mounted (FUSE)"
+  else
+    export APPIMAGE_EXTRACT_AND_RUN=1
+    say "appimage: no FUSE on this runner, started with APPIMAGE_EXTRACT_AND_RUN=1 (mounting not checked)"
+  fi
+fi
 
 install_pkg() { # <dir with the downloaded file>
   if [ "$os" = Darwin ]; then
