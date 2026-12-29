@@ -127,7 +127,8 @@ const THIN_RAYS: usize = 160;
 /// Thin elements offered beside one pointer position.
 const THIN_MANY: usize = 4;
 
-/// Work of one [`Bodies::thin_px`].
+/// Work of one [`Bodies::thin_px`]; tests bound it.
+#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Clone, Copy, Debug, Default)]
 pub struct ThinCost {
     pub boxes: usize,
