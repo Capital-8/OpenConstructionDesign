@@ -284,7 +284,10 @@ impl TagFmt {
     }
 
     fn number(&self, v: f64, decimals: usize) -> String {
-        let s = format!("{v:.decimals$}");
+        // half goes away from zero, also when the binary form lies a hair under it
+        let k = 10f64.powi(decimals as i32);
+        let r = ((v.abs() * k * (1.0 + 1e-12) + 0.5).floor() / k).copysign(v);
+        let s = format!("{r:.decimals$}");
         // "-0.00" is a zero
         let s = match s.strip_prefix('-') {
             Some(z) if z.bytes().all(|b| b == b'0' || b == b'.') => z.to_string(),

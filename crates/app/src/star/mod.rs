@@ -288,14 +288,13 @@ fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect
             ui.set_width(w);
             let start = if rtl { egui::Align::Max } else { egui::Align::Min };
             ui.with_layout(egui::Layout::top_down(start), |ui| {
-                let row = if rtl { egui::Layout::right_to_left } else { egui::Layout::left_to_right };
-                ui.with_layout(row(egui::Align::Center).with_main_wrap(true), |ui| {
+                ui.horizontal_wrapped(|ui| {
                     star_mark(ui, 20.0, ui.visuals().hyperlink_color);
                     ui.add(egui::Label::new(egui::RichText::new(title).strong()).wrap());
                 });
                 ui.add(egui::Label::new(body).wrap());
                 ui.add_space(8.0);
-                ui.with_layout(row(egui::Align::Center).with_main_wrap(true), |ui| {
+                ui.horizontal_wrapped(|ui| {
                     let b = Button::primary(&open).small().show(ui, &th);
                     if b.clicked() {
                         act = Act::Open;

@@ -448,7 +448,7 @@ impl Editor {
         }
         let all = self.levels();
         // levels below the old elevation stay, also when this one is lowered past them
-        let floor = all.iter().find(|l| l.0 == id).map_or(elevation, |l| l.2.max(elevation)) + 0.001;
+        let floor = all.iter().find(|l| l.0 == id).map_or(elevation, |l| l.2) + 0.001;
         let mut above: Vec<(i64, String, f64)> = all.into_iter().filter(|l| l.0 != id && l.2 > floor).collect();
         let Some(next) = above.iter().map(|l| l.2).reduce(f64::min) else {
             return self.try_edit_level(id, &name, elevation);
