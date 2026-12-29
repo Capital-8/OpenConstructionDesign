@@ -524,7 +524,10 @@ impl Model {
             .filter(|p| matches!(p.domain, Domain::Conduit | Domain::CableTray))
             .collect();
         match electric.as_slice() {
-            [one] => Ok(defaults.get(&one.name).map_or(0.0, |d| d.0)),
+            // with the flow set by hand under the new name
+            [one] if one.name != connector && defaults.contains_key(&one.name) => {
+                self.mep_port_flow(comp, &one.name)
+            }
             _ => Ok(0.0),
         }
     }
