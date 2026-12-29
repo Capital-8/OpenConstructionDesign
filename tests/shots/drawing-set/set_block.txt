@@ -1,0 +1,13 @@
+# The construction set of the sample block, every sheet in one PDF.
+size 1366x1000
+scale 1
+sample-demo block
+frames 4
+drawing-set construction
+wait 3
+set-pdf set_block-{lang}.pdf
+frames 4
+open-sheet 3
+wait 2
+frames 6
+shot sheet3.png
