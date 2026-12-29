@@ -93,7 +93,10 @@ fn figure_end(s: &str) -> usize {
     let mut end = 0;
     let stops = s.char_indices().filter(|(_, c)| c.is_whitespace() || matches!(*c, '(' | '\u{ff08}')).map(|(i, _)| i);
     for i in stops.chain([s.len()]).filter(|i| *i > 0) {
-        if !is_number(&s[..i]) {
+        // after a blank the number goes on only with a group of three digits: `1 2 3` is a list
+        let next = s[end..i].trim_start_matches([' ', '\u{a0}', '\u{202f}', '\u{2009}']);
+        let group = next.bytes().take_while(u8::is_ascii_digit).count() == 3;
+        if !is_number(&s[..i]) || (end > 0 && !group) {
             break;
         }
         end = i;
@@ -1029,6 +1032,9 @@ mod tests {
         }
         for n in ["1.2.3", "1,2,3", "A-1", "900x2100", ""] {
             assert!(!is_number(n), "{n}");
+        }
+        for (s, n) in [("1 2 3", 1), ("100\n200", 3), ("1 234 5", 5), ("12 m³", 2)] {
+            assert_eq!(figure_end(s), n, "{s:?}");
         }
         let words = format!("{} ", ru("word_lc")).repeat(20);
         let row = |n: usize| std::iter::once(words.clone()).chain((0..n).map(|_| "1\u{a0}234\u{a0}567,50".to_string())).collect();
