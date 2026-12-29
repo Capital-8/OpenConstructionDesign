@@ -43,22 +43,25 @@ CRATE_MIN = {
     "ddc-io": 30.7, "ddc-model": 28.5, "ddc-script": 5.5, "ddc-geom": 6.6, "ddc-render": 117.0,
     "ddc-cli": 2.4, "ddc-ai": 1.0, "ddc-ui": 3.8, "ddc-view": 1.5, "ddc-fem": 1.3, "ddc-bridge-proto": 1.1,
 }
+# of those, the lib binary alone, for a crate of ci_shard.CUT whose other binaries are worth a shard
+LIB_MIN = {"ddc-io": 19.3, "ddc-model": 20.9}
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
 GROUPS = {
     "app": ("build ddc-app", "ddc-app+test-hooks", 8),
     # ddc-cli builds and tests in its own job beside the app build, which it no longer lengthens
     "cli": ("test ddc-cli", "ddc-cli+link!", 0),
     # a test file behind a feature compiles empty without it: link and test-hooks name those features
-    "libs": ("build libs", "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 7),
+    "libs": ("build libs", "ddc-io+link,test-hooks ddc-render ddc-view ddc-ui ddc-ai ddc-script bigfile-bench", 8),
     # pure logic: the gate runs them on ubuntu only, the full tier on every OS
     # mock-erp runs the link client against the in-process ERP
-    "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 2),
+    "libs-any": ("build os-agnostic libs", "ddc-bridge-proto ddc-model ddc-geom ddc-solver ddc-ops ddc-fem ddc-calc ddc-link+mock-erp", 3),
 }
 WIN, LINUX = "windows-latest", "ubuntu-latest"
 LIB_KINDS = {"lib", "rlib", "cdylib", "staticlib", "dylib", "proc-macro"}
 # a shard whose tests took over OVER times their estimate is red, before it grows into the job's time
 # limit; short shards are noise, so nothing under OVER_FLOOR minutes counts
 OVER, OVER_FLOOR = 2.0, 10.0
+OVER_CAP = 33.0  # red before the test job's 40 minutes cancel it, however long the estimate
 ESTIMATE = {}  # {(k, n): minutes shard_of gave the shard}
 # test binaries too long for a shard: left out of the crate's shards, cut test by test over jobs of
 # their own. {crate: {binary: jobs}}
@@ -69,7 +72,7 @@ OWN_WEIGHTS = (("every_command_", 480), ("view_commands_", 240), ("_commands_ans
 
 
 def overrun(estimate, took):
-    return estimate is not None and took > max(OVER * estimate, OVER_FLOOR)
+    return estimate is not None and took > max(min(OVER * estimate, OVER_CAP), OVER_FLOOR)
 
 
 def tar_create(dest, paths):
@@ -199,7 +202,9 @@ def crate_units(pkg, tier):
         return []
     w, p = CRATE_MIN.get(crate, 1.0), ci_shard.CUT.get(crate)
     if p:
-        return [(crate, f"lib#{i}/{p}", "lib", None, w / p) for i in range(1, p + 1)] + [(crate, "others", "others", None, 0.1)]
+        lib = LIB_MIN.get(crate, w)
+        keys = [f"lib#{i}/{p}" for i in range(1, p + 1)] if p > 1 else ["lib"]
+        return [(crate, k, "lib", None, lib / p) for k in keys] + [(crate, "others", "others", None, max(w - lib, 0.1))]
     return [(crate, crate, "crate", None, w)]
 
 
@@ -538,8 +543,8 @@ def run(group, k, n, d, tier, mode, only=None):
                 print(f"ci_archive: {len(gone)} selected tests of {exe['name']} gave no result: {' '.join(gone[:20])}", flush=True)
                 o.problems.append(f"{exe['name']}: {len(gone)} selected tests gave no result")
         red |= bool(known_tests.report(crate, o, unfinished, timing))
-    # a shard with no call at all is a part of a unit that could not be cut
-    if ran and not picked:
+    # nothing run is never green: an empty --list, or parts of a unit that could not be cut
+    if not picked:
         print(f"ci_archive: shard {k}/{n} of {group} selected no test", flush=True)
         return 1
     took = (time.monotonic() - start) / 60
