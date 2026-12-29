@@ -2323,3 +2323,39 @@ fn a_group_definition_does_not_depend_on_the_file_of_its_model() {
     // two models, two clipboard tokens: the stored definitions are the same text
     assert_eq!(def(), def());
 }
+
+#[test]
+fn a_pasted_parameter_does_not_take_the_number_of_a_deleted_one() {
+    use ddc_model::{PVal, ParamSet, ParamSpec, ParamType};
+    let param = |m: &mut Model, name: &str| {
+        m.add_param(&ParamSpec {
+            name: name.into(),
+            ptype: ParamType::Text,
+            per_type: false,
+            unit: String::new(),
+            group: String::new(),
+            guid: None,
+            categories: vec!["wall".into()],
+        })
+        .unwrap()
+    };
+    let (mut from, b) = base();
+    let w = from.add_wall(&wall(&b, b.l1, (0.0, 0.0), (5.0, 0.0))).unwrap();
+    let p = param(&mut from, "Pasted");
+    let set = ParamSet { param: p, kind: "wall".into(), id: w, value: Some(PVal::Text("x".into())) };
+    from.set_param_values(&[set]).unwrap();
+    let clip = from.clip_copy(&[Target::Wall(w)]).unwrap();
+
+    let (mut m, b) = base();
+    let gone = param(&mut m, "Gone");
+    m.delete_param(gone).unwrap();
+    let before = content_hash(&m);
+    m.clip_paste(&clip, &PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Base(b.l1) }).unwrap();
+    let got = m.params().unwrap();
+    assert_eq!(got[0].spec.name, "Pasted");
+    assert!(got[0].id > gone);
+    let new: i64 = m.sql().query_row("SELECT max(id) FROM wall", [], |r| r.get(0)).unwrap();
+    assert_eq!(m.param_value(got[0].id, "wall", new).unwrap(), Some(PVal::Text("x".into())));
+    m.undo().unwrap();
+    assert_eq!(content_hash(&m), before);
+}
