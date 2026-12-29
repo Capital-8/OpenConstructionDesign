@@ -487,8 +487,8 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
             hosts.query(&bbox_of(&[x], tol.length), &mut cand);
             cand.retain(|&j| j != e.0 && j != f.0);
             let out = solve_node(strips, &cand, &ends_of, x, tol)?;
-            let [pe, pf] = corner_prefs(strips, [*e, *f], [pref(*e), pref(*f)], &out, x, tol);
-            return Ok(corner_override(strips, *e, *f, pe, pf, x, tol, out));
+            let ([pe, pf], met) = corner_prefs(strips, [*e, *f], [pref(*e), pref(*f)], &out, x, tol);
+            return Ok(corner_override(strips, *e, *f, pe, pf, met, x, tol, out));
         }
         let node = point(ends[group[0]].0, ends[group[0]].1);
         hosts.query(&end_boxes[group[0]], &mut cand);
@@ -504,8 +504,8 @@ pub(crate) fn join_all(strips: &[Strip], prefs: &[JoinPrefs], tol: Tol) -> Resul
         Ok(match ends_of[..] {
             [e, f] => {
                 let chosen = [pref(e), pref(f)];
-                let [pe, pf] = corner_prefs(strips, [e, f], chosen, &out, node, tol);
-                step(strips, [e, f], chosen, node, tol, corner_override(strips, e, f, pe, pf, node, tol, out))
+                let ([pe, pf], met) = corner_prefs(strips, [e, f], chosen, &out, node, tol);
+                step(strips, [e, f], chosen, node, tol, corner_override(strips, e, f, pe, pf, met, node, tol, out))
             }
             _ => out,
         })
@@ -779,6 +779,7 @@ fn corner_node(strips: &[Strip], ends: &[End], node: V2, tol: Tol) -> Result<Nod
 /// of several layers keep the corner their layers turn, see [`step`]. So do two walls whose ends
 /// would lie farther from the node than a mitre may: nearly in line, a thin wall runs past a
 /// thick one without covering it, or is cut off before it gets there, and leaves a hole.
+/// Also tells whether the wall was found to run through: its end is then within that limit.
 fn corner_prefs(
     strips: &[Strip],
     ends: [(usize, bool); 2],
@@ -786,11 +787,11 @@ fn corner_prefs(
     out: &NodeOut,
     node: V2,
     tol: Tol,
-) -> [Option<EndPrefs>; 2] {
+) -> ([Option<EndPrefs>; 2], bool) {
     let [s, t] = ends.map(|e| &strips[e.0]);
     let set = chosen.iter().flatten().any(|p| p.kind != JoinKind::Turn);
     if !out.corner || set || (s.layers.len() > 1 && t.layers.len() > 1) {
-        return chosen;
+        return (chosen, false);
     }
     let through = Some(EndPrefs { kind: JoinKind::Butt, allowed: true });
     let frames = ends.map(|e| end_frame(strips, e.0, e.1));
@@ -798,13 +799,13 @@ fn corner_prefs(
         let limit = MITER_LIMIT * (x.smax - x.smin + y.smax - y.smin);
         [x, y].into_iter().zip(butt_caps(x, y, node)).all(|(e, c)| {
             let caps = vec![Some(c); strips[e.strip].layers.len()];
-            !overshoots(e, Some(c), node, tol) && caps_ok(strips, e, node, &caps, limit, tol)
+            caps_ok(strips, e, node, &caps, limit, tol)
         })
     };
     match (covers(s, t, tol), covers(t, s, tol)) {
-        (true, false) if meet(&frames[0], &frames[1]) => [through, None],
-        (false, true) if meet(&frames[1], &frames[0]) => [None, through],
-        _ => chosen,
+        (true, false) if meet(&frames[0], &frames[1]) => ([through, None], true),
+        (false, true) if meet(&frames[1], &frames[0]) => ([None, through], true),
+        _ => (chosen, false),
     }
 }
 
@@ -924,6 +925,7 @@ fn square_caps(e: &End, f: &End, node: V2, tol: Tol) -> [Cap; 2] {
 }
 
 /// Corner override for two walls: join type of the main wall and the overshoot limit at an acute angle.
+/// `met`: `corner_prefs` found the ends to meet, a thin wall may run through a much thicker one.
 #[allow(clippy::too_many_arguments)]
 fn corner_override(
     strips: &[Strip],
@@ -931,6 +933,7 @@ fn corner_override(
     f: (usize, bool),
     pe: Option<EndPrefs>,
     pf: Option<EndPrefs>,
+    met: bool,
     node: V2,
     tol: Tol,
     mut out: NodeOut,
@@ -970,7 +973,7 @@ fn corner_override(
     let over = |end: &End, cs: &[Option<Cap>]| cs.iter().any(|&c| overshoots(end, c, node, tol));
     let mut changed = kind.is_some();
     // overshoot of an explicit join is capped at REACH_K·t (the default join is capped by the node solver)
-    if kind.is_some() && (over(prim, &caps[0]) || over(sec, &caps[1])) {
+    if kind.is_some() && !met && (over(prim, &caps[0]) || over(sec, &caps[1])) {
         let [a, b] = square_caps(prim, sec, node, tol);
         caps = [vec![Some(a); n_of(prim)], vec![Some(b); n_of(sec)]];
         changed = true;
@@ -2111,6 +2114,32 @@ mod tests {
         let j = join(&s, Tol::default()).unwrap();
         let high = &layer_footprints(&s[1], &j.pieces[1], 1, Tol::default()).unwrap()[0][0];
         assert!((high.area() - 5.1 * 0.1).abs() < 1e-9, "{}", high.area());
+    }
+
+    /// A thin wall over a much thicker one runs to its far face, however many of its own thicknesses
+    /// that is; the lower wall ends at the near face.
+    #[test]
+    fn a_thin_higher_wall_runs_through_a_thick_one() {
+        for (high, low) in [(0.05_f64, 0.5_f64), (0.08, 0.8)] {
+            for deg in [60.0_f64, 90.0, 120.0] {
+                for turned in 0..4 {
+                    let mut s = star(&[(0.0, low), (deg, high)]);
+                    (s[0].height, s[1].height) = (2.0, 2.5);
+                    for (i, w) in s.iter_mut().enumerate() {
+                        if turned >> i & 1 == 1 {
+                            (w.a, w.b) = (w.b, w.a);
+                        }
+                    }
+                    let slant = 2.0 * deg.to_radians().sin();
+                    let j = join(&s, Tol::default()).unwrap();
+                    let area = |i: usize| layer_footprints(&s[i], &j.pieces[i], i, Tol::default()).unwrap()[0][0].area();
+                    assert!((area(1) - high * (5.0 + low / slant)).abs() < 1e-9, "{high} {deg}: {}", area(1));
+                    assert!((area(0) - low * (5.0 - high / slant)).abs() < 1e-9, "{low} {deg}: {}", area(0));
+                    // empty is only the corner of the lower wall behind the higher one
+                    covered_once(&s, &joint_rings(&s).0, (low + high) / slant + 1e-3);
+                }
+            }
+        }
     }
 
     /// Any two thicknesses, either wall higher, drawn either way round, one of them in layers. Only
