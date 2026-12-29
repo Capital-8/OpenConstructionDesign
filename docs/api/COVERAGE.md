@@ -25,6 +25,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ai.cancel` | session |  | cancels running AI request |
 | `ai.consent.grant` | session |  | lets the project send to the active AI connection |
 | `ai.explain` | session |  | asks AI to explain selection |
+| `ai.family_similar` | dialog |  | opens the library to describe a family like the selected one |
 | `ai.fix` | session |  | asks AI to propose a fix draft |
 | `ai.home` | session |  | opens the AI home, resolved to ai.ask |
 | `ai.limits.large` | session |  | AI turn limits of the project: large |
@@ -66,6 +67,7 @@ Every interactive command is one row below, with one of these kinds.
 | `ann.tag_types` | dialog |  | opens tag types window |
 | `ann.text` | api | `add_annotation` | text note annotation |
 | `app.ctx_tips` | session |  | toggles contextual tips |
+| `app.feedback` | dialog |  | opens the feedback window |
 | `app.find` | dialog |  | opens find bar |
 | `app.help` | dialog |  | opens help |
 | `app.history` | dialog |  | toggles command history panel |

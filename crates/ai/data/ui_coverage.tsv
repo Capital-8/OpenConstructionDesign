@@ -37,6 +37,7 @@ ann.tag_all	api	annotate_plans	tags all elements by category
 ann.tag_types	dialog	-	opens tag types window
 ann.text	api	add_annotation	text note annotation
 app.ctx_tips	session	-	toggles contextual tips
+app.feedback	dialog	-	opens the feedback window
 app.find	dialog	-	opens find bar
 app.help	dialog	-	opens help
 app.history	dialog	-	toggles command history panel
