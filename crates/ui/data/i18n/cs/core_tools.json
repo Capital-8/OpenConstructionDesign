@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Začátek čáry oddělovače",
  "hint.room_sep.end": "Konec čáry; Esc vrátí krok zpět",
  "hint.zone.place": "Klikněte na místnosti zóny; Enter vytvoří",
- "hint.level.place": "Kliknutím v řezu umístíte podlaží; Esc ukončí",
+ "hint.level.place": "Kliknutím v řezu umístíte podlaží, nebo zadejte jeho výškovou kótu a stiskněte Enter; Esc ukončí",
  "selcat.ramp": "Rampy",
  "selcat.room_sep": "Oddělovače místností",
  "selcat.zone": "Zóny",

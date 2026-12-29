@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Start på skillelinjen",
  "hint.room_sep.end": "Slutt på linjen; Esc går ett steg tilbake",
  "hint.zone.place": "Klikk på rommene i sonen; Enter lager",
- "hint.level.place": "Klikk i snittet for å plassere en etasje; Esc avslutter",
+ "hint.level.place": "Klikk i snittet for å plassere en etasje, eller skriv koten og trykk Enter; Esc avslutter",
  "selcat.ramp": "Rampere",
  "selcat.room_sep": "Romskillere",
  "selcat.zone": "Soner",

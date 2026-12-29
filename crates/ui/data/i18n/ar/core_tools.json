@@ -19,7 +19,7 @@
  "hint.room_sep.first": "بداية خط الفاصل",
  "hint.room_sep.end": "نهاية الخط؛ Esc للرجوع خطوة",
  "hint.zone.place": "انقر على غرف المنطقة؛ Enter للإنشاء",
- "hint.level.place": "انقر في المقطع لوضع مستوى؛ Esc للخروج",
+ "hint.level.place": "انقر في المقطع لوضع مستوى، أو اكتب ارتفاعه واضغط Enter؛ Esc للخروج",
  "selcat.ramp": "المنحدرات",
  "selcat.room_sep": "فواصل الغرف",
  "selcat.zone": "المناطق",

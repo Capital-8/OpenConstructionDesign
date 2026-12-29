@@ -19,7 +19,7 @@
  "hint.room_sep.first": "จุดเริ่มของเส้นแบ่งห้อง",
  "hint.room_sep.end": "จุดสิ้นสุดของเส้น; Esc ย้อนกลับ",
  "hint.zone.place": "คลิกห้องของโซน; Enter สร้าง",
- "hint.level.place": "คลิกในหน้าตัดเพื่อวางระดับ; Esc ออก",
+ "hint.level.place": "คลิกในหน้าตัดเพื่อวางระดับ หรือพิมพ์ค่าระดับแล้วกด Enter; Esc ออก",
  "selcat.ramp": "ทางลาด",
  "selcat.room_sep": "ตัวแบ่งห้อง",
  "selcat.zone": "โซน",

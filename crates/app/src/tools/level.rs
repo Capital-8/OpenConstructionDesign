@@ -4,7 +4,7 @@
 //! auto-name; outside a section the command opens the level dialog. The active level is unchanged.
 
 use crate::editor::Editor;
-use crate::shell::EditorApp;
+use crate::shell::{level_win, EditorApp};
 use crate::ui_kit::Tokens;
 use crate::units::format_length;
 use egui::{self, Pos2, Rect, Stroke};
@@ -22,9 +22,13 @@ fn taken(ed: &Editor, z: f64) -> bool {
     ed.levels().iter().any(|l| (l.2 - z).abs() < TAKEN)
 }
 
-/// New level at an elevation (snapped); None — elevation taken or the model refused.
+/// New level at a clicked elevation (snapped); None: elevation taken or the model refused.
 pub fn place(ed: &mut Editor, z: f64) -> Option<i64> {
-    let z = snap_z(z);
+    place_exact(ed, snap_z(z))
+}
+
+/// The same at exactly `z`: a typed elevation is not snapped.
+fn place_exact(ed: &mut Editor, z: f64) -> Option<i64> {
     if taken(ed, z) {
         ed.status = Some(crate::tr("tool.err.level_taken", &[]));
         return None;
@@ -36,13 +40,49 @@ pub fn place(ed: &mut Editor, z: f64) -> Option<i64> {
     Some(id)
 }
 
-/// Line of the prospective level: name, elevation, distance to the level below.
-pub fn overlay(p: &egui::Painter, rect: Rect, t: &Tokens, ed: &Editor, hover: Option<(Pos2, f64)>) {
-    let Some((h, z)) = hover else { return };
-    let z = snap_z(z);
+/// Keys of a typed elevation: digits start it, units follow, Enter places the level there.
+/// A refused text stays to be corrected.
+pub fn type_keys(events: &[egui::Event], typed: &mut String, ed: &mut Editor) {
+    for e in events {
+        match e {
+            egui::Event::Text(t) => {
+                for c in t.chars() {
+                    let starts = c.is_ascii_digit() || "+-.,\u{b1}".contains(c);
+                    if (starts || !typed.is_empty()) && !c.is_control() && typed.chars().count() < 32 {
+                        typed.push(c);
+                    }
+                }
+            }
+            egui::Event::Key { key: egui::Key::Backspace, pressed: true, .. } => {
+                typed.pop();
+            }
+            egui::Event::Key { key: egui::Key::Enter, pressed: true, .. } if !typed.is_empty() => {
+                match typed_elevation(typed, ed) {
+                    Some(z) => {
+                        if place_exact(ed, z).is_some() {
+                            typed.clear();
+                        }
+                    }
+                    None => ed.status = Some(level_win::elevation_bad(ed.tool.units, crate::ui_is_ru())),
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The typed text as an elevation above project zero, m.
+pub fn typed_elevation(typed: &str, ed: &Editor) -> Option<f64> {
+    level_win::parse_elevation_in(typed, ed.tool.units)
+}
+
+/// Line of the prospective level: name, elevation, distance to the level below. `at` is the
+/// screen height and the elevation; `typed` is the text being typed.
+pub fn overlay(p: &egui::Painter, rect: Rect, t: &Tokens, ed: &Editor, at: Option<(f32, f64)>, typed: &str) {
+    let Some((y, z)) = at else { return };
     let col = if taken(ed, z) { t.text_dim } else { t.accent };
     p.line_segment(
-        [Pos2::new(rect.left(), h.y), Pos2::new(rect.right(), h.y)],
+        [Pos2::new(rect.left(), y), Pos2::new(rect.right(), y)],
         Stroke::new(1.5, col),
     );
     let u = ed.tool.units;
@@ -57,13 +97,23 @@ pub fn overlay(p: &egui::Painter, rect: Rect, t: &Tokens, ed: &Editor, hover: Op
     if below.is_finite() {
         label += &format!("  Δ{}", format_length(z - below, u));
     }
+    if !typed.is_empty() {
+        label = format!("{typed}\u{2502}  {label}");
+    }
     p.text(
-        Pos2::new(rect.left() + 16.0, h.y - 4.0),
+        Pos2::new(rect.left() + 16.0, y - 4.0),
         egui::Align2::LEFT_BOTTOM,
         label,
         ddc_ui::typo::font(ddc_ui::theme::Role::Body),
         col,
     );
+}
+
+/// Where the line stands this frame: at the typed elevation, else at the snapped pointer.
+/// `y_of` gives the screen height of an elevation.
+pub fn line_at(ed: &Editor, typed: &str, hover: Option<f64>, y_of: impl Fn(f64) -> f32) -> Option<(f32, f64)> {
+    let z = typed_elevation(typed, ed).filter(|_| !typed.is_empty()).or_else(|| hover.map(snap_z))?;
+    Some((y_of(z), z))
 }
 
 fn h_level(app: &mut EditorApp) {

@@ -64,7 +64,7 @@ pub mod xlsx_win;
 pub mod xl_diff;
 pub mod xl_issue_list;
 pub mod import_win;
-mod level_win;
+pub(crate) mod level_win;
 pub(crate) mod fam_pick_view;
 mod ribbon_types;
 #[cfg(test)]
@@ -1398,6 +1398,7 @@ impl EditorApp {
             // the shape-edit elevation box takes letters (unit suffixes such as "300 mm")
             && ed.shape.is_none()
             && !self.sh.palette.open
+            && !(self.section.is_some() && self.sview.level_tool && !self.sview.level_text.is_empty())
             && !self.modal_up()
             && self.quick.keys_ui.capture.is_none()
     }

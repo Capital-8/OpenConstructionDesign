@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Simula ng separator line",
  "hint.room_sep.end": "Dulo ng linya; babalik ang Esc",
  "hint.zone.place": "I-click ang mga silid ng zone; Enter para gumawa",
- "hint.level.place": "I-click sa seksyon para maglagay ng level; Esc para lumabas",
+ "hint.level.place": "I-click sa seksyon para maglagay ng level, o i-type ang elevation nito at pindutin ang Enter; Esc para lumabas",
  "selcat.ramp": "Mga ramp",
  "selcat.room_sep": "Mga separator ng silid",
  "selcat.zone": "Mga zone",

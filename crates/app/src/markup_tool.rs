@@ -12,7 +12,9 @@ use egui::{Color32, Pos2, Rect, Stroke};
 
 use crate::editor::Editor;
 use crate::remarks::{self, Cmd};
+use crate::shell::level_win::parse_elevation_lang;
 use crate::status::Severity;
+use crate::units::{format_length, DecimalMark, Units};
 
 /// A markup being drawn outside the sheets.
 #[derive(Clone, Debug, PartialEq)]
@@ -67,20 +69,50 @@ fn auto_count(k: MarkupKind) -> Option<usize> {
     }
 }
 
-/// The value a dimension check states, read from its words with the decimal mark of the UI.
-pub(crate) fn stated(text: &str) -> Option<f64> {
-    let s: String = text.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-')).collect();
-    let mark = ddc_ui::numparse::DecimalMark::for_lang(crate::ui_lang());
-    ddc_ui::numparse::parse(s.trim_matches(|c| c == '.' || c == ','), mark).ok()
+/// The length a dimension check states in its words, m: read as every typed length is (units,
+/// feet and inches, the decimal mark). The reading with the most digits wins (`W1 = 3000`).
+pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64> {
+    let digits = |s: &str| s.chars().filter(char::is_ascii_digit).count();
+    let mut best: Option<(usize, f64)> = None;
+    let mut done = 0;
+    for (i, c) in text.char_indices() {
+        let signed = matches!(c, '-' | '+') && text[i + 1..].starts_with(|d: char| d.is_ascii_digit());
+        if i < done || !(c.is_ascii_digit() || signed) {
+            continue;
+        }
+        // the longest piece from here that reads
+        let ends = text[i..].char_indices().map(|(k, d)| i + k + d.len_utf8()).collect::<Vec<_>>();
+        let read = ends.iter().rev().find_map(|&j| {
+            let piece = text[i..j].trim_end_matches(['.', ',', ' ']);
+            parse_elevation_lang(piece, u, mark).map(|v| (j, digits(piece), v))
+        });
+        if let Some((j, n, v)) = read {
+            done = j;
+            if best.is_none_or(|b| n >= b.0) {
+                best = Some((n, v));
+            }
+        }
+    }
+    best.map(|b| b.1)
+}
+
+/// The words of a markup with its lengths in the project units (a sheet's are paper mm).
+pub(crate) fn label(m: &Markup, u: Units) -> String {
+    let on_sheet = matches!(m.space, MarkupSpace::Sheet(_));
+    m.label(|v| match (on_sheet, u) {
+        (true, Units::Metric) => format!("{v:.1}"),
+        (true, Units::Imperial) => format_length(v / 1000.0, u),
+        (false, _) => format_length(v, u),
+    })
 }
 
 /// The checked shape of a sketch; the reason in words when it cannot be one.
-pub(crate) fn shape(d: &Sketch, space: MarkupSpace, author: &str) -> Result<Markup, String> {
+pub(crate) fn shape(d: &Sketch, space: MarkupSpace, author: &str, u: Units) -> Result<Markup, String> {
     let mut m = Markup::new(d.kind, space, d.pts.clone());
     m.text = d.text.clone();
     m.author = author.to_string();
     if d.kind == MarkupKind::DimCheck {
-        m.stated = stated(&d.text);
+        m.stated = stated_len(&d.text, u, crate::units::ui_decimal_mark());
     }
     m.checked().map_err(|_| {
         if matches!(d.kind, MarkupKind::Text | MarkupKind::Stamp) && d.text.trim().is_empty() {
@@ -129,7 +161,7 @@ pub(crate) fn step(ed: &mut Editor, space: MarkupSpace, p: Option<[f64; 3]>, don
         return true;
     }
     let author = crate::issues_ui::author();
-    let res = shape(&d, space, &author).and_then(|m| keep(ed, m, d.issue));
+    let res = shape(&d, space, &author, ed.tool.units).and_then(|m| keep(ed, m, d.issue));
     match res {
         Ok(_) => {
             ARM.with(|a| a.borrow_mut().take());
@@ -161,8 +193,9 @@ pub fn view_frame(
 ) {
     let Some(space) = space_of(view) else { return };
     let s2 = |p: [f64; 2]| to_s(v2(p[0], p[1]));
+    let u = ed.tool.units;
     for r in open_in(ed, space) {
-        paint2(painter, &s2, &r);
+        paint2(painter, &s2, &r, u);
     }
     if !armed() {
         return;
@@ -182,8 +215,8 @@ pub fn view_frame(
     if click.is_some() || enter || resp.double_clicked() {
         step(ed, space, click.map(to_m), enter || resp.double_clicked());
     }
-    if let Some(m) = preview(space, resp.hover_pos().map(to_m)) {
-        paint2(painter, &s2, &m);
+    if let Some(m) = preview(space, resp.hover_pos().map(to_m), u) {
+        paint2(painter, &s2, &m, u);
     }
 }
 
@@ -197,8 +230,9 @@ pub fn frame3d(
     p: Option<[f64; 3]>,
     to_s: &dyn Fn([f64; 3]) -> Option<Pos2>,
 ) -> bool {
+    let u = ed.tool.units;
     for r in open_in(ed, MarkupSpace::Model) {
-        paint3(painter, to_s, &r);
+        paint3(painter, to_s, &r, u);
     }
     if !armed() {
         return false;
@@ -212,20 +246,20 @@ pub fn frame3d(
     if (click && p.is_some()) || enter {
         step(ed, MarkupSpace::Model, if click { p } else { None }, enter);
     }
-    if let Some(m) = preview(MarkupSpace::Model, p) {
-        paint3(painter, to_s, &m);
+    if let Some(m) = preview(MarkupSpace::Model, p, u) {
+        paint3(painter, to_s, &m, u);
     }
     true
 }
 
 /// The sketch as it would be with `at` as its next point, when it is drawn in `space`.
-fn preview(space: MarkupSpace, at: Option<[f64; 3]>) -> Option<Markup> {
+fn preview(space: MarkupSpace, at: Option<[f64; 3]>, u: Units) -> Option<Markup> {
     let mut d = ARM.with(|a| a.borrow().clone())?;
     if d.space.is_some_and(|s| s != space) {
         return None;
     }
     d.pts.extend(at);
-    shape(&d, space, "").ok()
+    shape(&d, space, "", u).ok()
 }
 
 fn open_in(ed: &Editor, space: MarkupSpace) -> Vec<Markup> {
@@ -249,24 +283,20 @@ fn colour(m: &Markup) -> Color32 {
     Color32::from_rgb(m.rgb[0], m.rgb[1], m.rgb[2])
 }
 
-fn words(m: &Markup) -> String {
-    m.label(|v| format!("{v:.3}"))
-}
-
 /// A 2D markup: strokes and words in the plane of its view.
-fn paint2(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m: &Markup) {
-    crate::sheet_view::redline::paint(painter, to_s, m, 1.5);
+fn paint2(painter: &egui::Painter, to_s: &dyn Fn([f64; 2]) -> Pos2, m: &Markup, u: Units) {
+    crate::sheet_view::redline::paint(painter, to_s, m, 1.5, u);
 }
 
 /// A model markup: its segments and words at the first point.
-fn paint3(painter: &egui::Painter, to_s: &dyn Fn([f64; 3]) -> Option<Pos2>, m: &Markup) {
+fn paint3(painter: &egui::Painter, to_s: &dyn Fn([f64; 3]) -> Option<Pos2>, m: &Markup, u: Units) {
     let col = colour(m);
     for (a, b) in m.lines3d() {
         if let (Some(a), Some(b)) = (to_s(a), to_s(b)) {
             painter.line_segment([a, b], Stroke::new(2.0, col));
         }
     }
-    let w = words(m);
+    let w = label(m, u);
     if let (false, Some(p)) = (w.is_empty(), m.pts.first().and_then(|p| to_s(*p))) {
         let font = egui::FontId::proportional(ddc_ui::theme::type_size::BODY);
         painter.text(p, egui::Align2::LEFT_BOTTOM, w, font, col);
@@ -317,5 +347,24 @@ mod tests {
         assert!(armed(), "refused, ready to start again");
         assert!(ed.model.markup_find(&MarkupQuery::default()).unwrap().is_empty());
         cancel(&mut ed);
+    }
+}
+
+#[cfg(test)]
+mod stated_tests {
+    use super::*;
+
+    /// A check's words state a length in the project units, on a plan and on a sheet alike.
+    #[test]
+    fn a_check_reads_feet_units_and_the_decimal_mark() {
+        let ft = 0.3048;
+        let at = |t: &str, u, mark| stated_len(t, u, mark).map(|v| (v * 1e6).round() / 1e6);
+        let (point, comma) = (DecimalMark::Point, DecimalMark::Comma);
+        assert_eq!(at("12'6\"", Units::Imperial, point), Some((12.5 * ft * 1e6).round() / 1e6));
+        assert_eq!(at("should be 12 ft 6 in.", Units::Imperial, point), Some((12.5 * ft * 1e6).round() / 1e6));
+        assert_eq!(at("W1 = 3000", Units::Metric, point), Some(3.0));
+        assert_eq!(at("wall 3000 mm", Units::Metric, point), Some(3.0));
+        assert_eq!(at("2,5 m", Units::Metric, comma), Some(2.5));
+        assert_eq!(at("check this", Units::Metric, point), None);
     }
 }

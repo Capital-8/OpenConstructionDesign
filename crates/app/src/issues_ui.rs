@@ -1057,7 +1057,7 @@ fn detail(ui: &mut egui::Ui, c: &Catalog, th: &Theme, st: &mut State, acts: &mut
             heading(ui, th, &c.tf("issues.mark.count", &[("n", &n)]));
             for m in &e.topic.markups {
                 let kind = c.t(&format!("issues.mark.kind.{}", m.kind.word()));
-                let words = m.label(|v| format!("{v:.1}"));
+                let words = crate::markup_tool::label(m, crate::units::active_units());
                 kit::caption(ui, th, &if words.is_empty() { kind } else { format!("{kind}: {words}") });
             }
         }

@@ -19,7 +19,7 @@
  "hint.room_sep.first": "区切り線の始点",
  "hint.room_sep.end": "線の終点です。Esc で一つ戻ります",
  "hint.zone.place": "ゾーンに含める部屋をクリックします。Enter で作成します",
- "hint.level.place": "断面内をクリックして階を配置します。Esc で終了します",
+ "hint.level.place": "断面内をクリックして階を配置するか、高さを入力して Enter を押します。Esc で終了します",
  "selcat.ramp": "スロープ",
  "selcat.room_sep": "部屋の区切り",
  "selcat.zone": "ゾーン",

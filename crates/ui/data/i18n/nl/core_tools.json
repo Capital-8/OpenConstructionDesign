@@ -19,7 +19,7 @@
  "hint.room_sep.first": "Begin van de scheidingslijn",
  "hint.room_sep.end": "Einde van de lijn; Esc gaat een stap terug",
  "hint.zone.place": "Klik op de ruimten van de zone; Enter maakt de zone aan",
- "hint.level.place": "Klik in de doorsnede om een verdieping te plaatsen; Esc sluit af",
+ "hint.level.place": "Klik in de doorsnede om een verdieping te plaatsen, of typ het peil en druk op Enter; Esc sluit af",
  "selcat.ramp": "Hellingen",
  "selcat.room_sep": "Ruimtescheiders",
  "selcat.zone": "Gebieden",

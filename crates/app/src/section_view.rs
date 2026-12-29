@@ -43,6 +43,8 @@ pub struct SectionView {
     pub level_tool: bool,
     /// Section the tool is enabled in; it turns off in any other view.
     pub level_tool_at: Option<i64>,
+    /// Elevation being typed for the next level.
+    pub level_text: String,
     /// What an empty card asks of the shell this frame; the shell takes it.
     pub act: Option<crate::section_hud::SvAct>,
     /// Rebuild of the drawing on a worker; the stale drawing shows meanwhile.
@@ -519,7 +521,11 @@ impl SectionView {
                 self.edit.cancel();
             } else if self.frame.take().is_some() {
             } else if self.level_tool {
-                self.level_tool = false;
+                // the first Esc takes back the typed elevation, the second leaves the tool
+                if self.level_text.is_empty() {
+                    self.level_tool = false;
+                }
+                self.level_text.clear();
             } else if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
                 if matches!(m.escape(), crate::tools::measure::MeasureOut::Exit) {
                     *ms = None;
@@ -546,6 +552,11 @@ impl SectionView {
             }
         }
         let level_tool = self.level_tool && self.plan_level.is_none();
+        if !self.level_tool {
+            self.level_text.clear();
+        } else if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            crate::tools::level_type_keys(&ui.input(|i| i.events.clone()), &mut self.level_text, ed);
+        }
         let plan_level = self.plan_level;
         let (cx, cy, s) = (self.center.x, self.center.y, self.scale);
         let to_s = move |p: (f64, f64)| {
@@ -1217,7 +1228,8 @@ impl SectionView {
             crate::section_hud::paint(&painter, h, fit_hot, t);
         }
         if level_tool {
-            crate::tools::level_overlay(&painter, rect, t, ed, hover.map(|h| (h, to_w(h).y)));
+            let at = crate::tools::level_line_at(ed, &self.level_text, hover.map(|h| to_w(h).y), |z| to_s((cx, z)).y);
+            crate::tools::level_overlay(&painter, rect, t, ed, at, &self.level_text);
             if let Some(q) = resp
                 .clicked()
                 .then(|| resp.interact_pointer_pos())
