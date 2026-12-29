@@ -1434,15 +1434,26 @@ impl ModTool {
         Ok(u * l)
     }
 
-    /// Esc: the 1st resets points (the tool stays), the 2nd exits.
-    pub fn escape(&mut self) -> Out {
+    /// Does Esc still have something to take back before it leaves the tool? The centre a
+    /// rotation starts with is none.
+    pub fn esc_takes(&self) -> bool {
         let auto_center = self.op == Op::Rotate && self.pts.len() == 1;
-        if (self.pts.is_empty() || auto_center) && !self.picked() && self.input.is_empty() {
+        !self.input.is_empty() || self.picked() || !(self.pts.is_empty() || auto_center)
+    }
+
+    /// Esc takes back one thing: the typed text, the picked line, the last point; then it exits.
+    pub fn escape(&mut self) -> Out {
+        if !self.esc_takes() {
             return Out::Exit;
         }
-        self.pts.clear();
-        self.drop_picked();
-        self.input.clear();
+        if !self.input.is_empty() {
+            self.input.clear();
+        } else if self.picked() {
+            self.drop_picked();
+            self.pts.clear();
+        } else {
+            self.pts.pop();
+        }
         Out::Nothing
     }
 
