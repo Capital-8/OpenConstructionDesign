@@ -187,13 +187,16 @@ pub(super) fn copy_name(c: &Catalog, of: &Path) -> String {
 
 /// Asks where the copy goes; `None`: the dialog was cancelled.
 pub(super) fn pick(a: &EditorApp, of: &Path) -> Option<PathBuf> {
-    let mut d = crate::file_pick::Dlg::new()
-        .add_filter(a.sh.cat.t("project.filter"), &[ddc_model::PROJECT_EXT])
-        .set_file_name(copy_name(&a.sh.cat, of));
-    if let Some(dir) = of.parent().filter(|d| !d.as_os_str().is_empty()) {
-        d = d.set_directory(dir);
-    }
-    d.save_file().map(crate::project::with_project_ext)
+    let name = copy_name(&a.sh.cat, of);
+    crate::project::ask_project_path(|again| {
+        let mut d = crate::file_pick::Dlg::new()
+            .add_filter(a.sh.cat.t("project.filter"), &[ddc_model::PROJECT_EXT])
+            .set_file_name(again.and_then(Path::file_name).map_or_else(|| name.clone(), |n| n.to_string_lossy().into_owned()));
+        if let Some(dir) = again.unwrap_or(of).parent().filter(|d| !d.as_os_str().is_empty()) {
+            d = d.set_directory(dir);
+        }
+        d.save_file()
+    })
 }
 
 pub(super) fn start(a: &mut EditorApp, src: PathBuf, dst: PathBuf) {
