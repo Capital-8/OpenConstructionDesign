@@ -2934,19 +2934,11 @@ mod tests {
     /// Runs `f` with the text measure of the app in `lang`: the faces its script needs, letters
     /// joined and turned as drawn, and the width of its own word for "More".
     fn measured(lang: Lang, f: &mut dyn FnMut(&dyn Fn(&str, bool) -> f32, &rl::Metrics)) {
-        measured_at(crate::theme::Density::Compact, lang, f);
-    }
-
-    fn measured_at(
-        density: crate::theme::Density,
-        lang: Lang,
-        f: &mut dyn FnMut(&dyn Fn(&str, bool) -> f32, &rl::Metrics),
-    ) {
         let ctx = egui::Context::default();
         ctx.set_fonts(crate::theme::font_definitions_for_lang(crate::theme::UiFont::Sans, lang));
         // fonts load on the first frame; measure from the second
         let _ = ctx.run(Default::default(), |_| {});
-        let th = Theme::new(crate::theme::Mode::Light, density);
+        let th = Theme::new(crate::theme::Mode::Light, crate::theme::Density::Compact);
         let fonts = [th.font(Role::RibbonLabel), th.font(Role::GroupTitle)];
         let _ = ctx.run(Default::default(), |ctx| {
             let tw = |s: &str, title: bool| {
@@ -2955,7 +2947,7 @@ mod tests {
                 ctx.fonts(|fo| fo.layout_no_wrap(s, font, Color32::PLACEHOLDER).size().x)
             };
             let more_label_w = tw(&Catalog::new(lang).t("ribbon.overflow"), false);
-            f(&tw, &rl::Metrics { more_label_w, ..rl::Metrics::for_theme(&th) });
+            f(&tw, &rl::Metrics { more_label_w, ..Default::default() });
         });
     }
 
@@ -2993,19 +2985,9 @@ mod tests {
         widths: &[f32],
         f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
     ) {
-        each_layout_in(crate::theme::Density::Compact, min, lang, widths, f);
-    }
-
-    fn each_layout_in(
-        density: crate::theme::Density,
-        min: Stage,
-        lang: Lang,
-        widths: &[f32],
-        f: &mut dyn FnMut(&str, f32, &[GroupDraw], &[GroupIn], &rl::Layout),
-    ) {
         let cat = Catalog::new(lang);
         let reg = Registry::builtin();
-        measured_at(density, lang, &mut |tw, m| {
+        measured(lang, &mut |tw, m| {
             let mut tabs = reg.tabs();
             tabs.push(CTX_TAB.into());
             for tab in &tabs {
@@ -3982,54 +3964,6 @@ mod tests {
                 assert!(has(&keys), "{lang:?} {id}: keys {keys:?} in {all:?}");
             }
         }
-    }
-
-    /// A window made wider in small steps never loses a button it had, on any tab.
-    #[test]
-    fn a_wider_window_never_hides_a_button() {
-        use crate::theme::Density;
-        let widths: Vec<f32> = (0..=465).map(|n| 700.0 + 4.0 * n as f32).collect();
-        let (mut bad, mut tabs) = (vec![], 0);
-        for density in [Density::Dense, Density::Compact, Density::Touch] {
-            for (lang, min) in [Lang::En, Lang::De, Lang::Ru, Lang::El, Lang::Ar].into_iter().flat_map(|l| LOOKS.map(|s| (l, s))) {
-                let mut before: Option<(String, Vec<(String, Size, bool)>)> = None;
-                each_layout_in(density, min, lang, &widths, &mut |tab, w, draws, ins, lay| {
-                    let now: Vec<(String, Size, bool)> = (lay.groups.iter().zip(draws).zip(ins))
-                        .flat_map(|((g, d), i)| {
-                            g.items.iter().map(|p| (d.entries[p.item].cmd.id.clone(), p.size, i.items[p.item].daily.is_some()))
-                        })
-                        .collect();
-                    tabs += usize::from(w == widths[0]);
-                    let m = rl::Metrics::default();
-                    let rest = ins[lay.overflow_from.min(ins.len())..].iter();
-                    let folded: f32 = rest.map(|g| rl::group_at(g, rl::Stage::Collapsed, &m).0 + m.group_gap).sum();
-                    let room = band_w(w) - lay.width;
-                    // a window dragged by points keeps an arrangement up to 8 points longer
-                    if lay.overflow_from < ins.len() && (folded + 16.0 <= room || w >= 2560.0) {
-                        bad.push(format!("{lang:?} {density:?} {min:?} {tab} @{w}: without a reason: the trailing menu, {room} free"));
-                    }
-                    if let Some((_, had)) = before.as_ref().filter(|b| b.0 == tab) {
-                        let count = |v: &[(String, Size, bool)], large: bool| {
-                            v.iter().filter(|c| c.2 && (!large || c.1 == Size::Large)).count()
-                        };
-                        let gone: Vec<&str> =
-                            had.iter().filter(|c| now.iter().all(|n| n.0 != c.0)).map(|c| c.0.as_str()).collect();
-                        if !gone.is_empty() {
-                            let why = match (count(&now, false) > count(had, false), count(&now, true) > count(had, true)) {
-                                (true, _) => "for more main commands",
-                                (_, true) => "for larger main commands",
-                                _ => "without a reason",
-                            };
-                            bad.push(format!("{lang:?} {density:?} {min:?} {tab} @{w}: {why}: {}", gone.join(" ")));
-                        }
-                    }
-                    before = Some((tab.to_string(), now));
-                });
-            }
-        }
-        assert!(tabs >= 250, "{tabs} bands looked at");
-        let plain = bad.iter().filter(|b| b.contains("without a reason")).count();
-        assert!(bad.is_empty(), "{} buttons gone in a wider window, {plain} without a reason: {bad:#?}", bad.len());
     }
 
     /// What stands on the band, by use: beyond the main tool of its group no rarer command is a

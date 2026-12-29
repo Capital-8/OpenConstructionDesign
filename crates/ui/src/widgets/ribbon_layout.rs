@@ -592,16 +592,7 @@ impl Ladder {
                     (unsteady, take) = (w, false);
                 }
             }
-            // a wider window hides no button, except for more or larger main commands
-            if take && known.hides(now, &plan) && known.mains(&plan) <= known.mains(now) && known.larges(&plan) <= known.larges(now) {
-                plan = if plan.overflow_from > now.overflow_from {
-                    // the room is kept for the groups that wait in the trailing menu
-                    let back = returned(&known, now, plan.overflow_from, at);
-                    back.map_or_else(|| now.clone(), |p| opened(&known, &p, at, min))
-                } else {
-                    opened(&known, now, at, min)
-                };
-            } else if take {
+            if take {
                 held = None;
             } else {
                 held.get_or_insert(at);
@@ -641,21 +632,6 @@ fn calm(known: &Widths, now: &Plan, next: &Plan, left: &[Vec<(Form, f32)>], at: 
         let gain = width(now, i) - width(next, i);
         !back(i) && (due || gain <= 0.0 || used + gain > at + CALM)
     })
-}
-
-/// `now` with the groups before `end` out of the trailing menu, folded; `None` without room.
-fn returned(known: &Widths, now: &Plan, end: usize, avail: f32) -> Option<Plan> {
-    let (groups, m) = (known.groups, known.m);
-    let mut plan = Plan { overflow_from: end, ..now.clone() };
-    for i in now.overflow_from..end {
-        let lead = groups[i].items.len();
-        if lead > 1 {
-            plan.form[i] = Form { stage: Stage::Collapsed, lead };
-        }
-    }
-    let menu = if end < groups.len() { m.overflow_w + m.group_gap } else { 0.0 };
-    let widths: Vec<f32> = (0..end).map(|i| known.get(i, plan.form[i])).collect();
-    known.fits(total(&widths, m) + menu, avail).then_some(plan)
 }
 
 /// `now` with every group opened that fits in `avail` points, nothing folded.
@@ -704,29 +680,6 @@ impl Widths<'_> {
             if f.stage == Stage::Collapsed { 0 } else { n.min(f.lead) }
         };
         self.groups.iter().zip(&plan.form).map(|(g, f)| shown(g, f)).sum()
-    }
-
-    /// Buttons of group `i` on the band in `plan`.
-    fn buttons(&self, plan: &Plan, i: usize) -> usize {
-        let f = plan.form[i];
-        let off = i >= plan.overflow_from || f.stage == Stage::Collapsed;
-        if off { 0 } else { f.lead.min(self.groups[i].items.len()) }
-    }
-
-    /// A command that is a button in `now` is none in `next`.
-    fn hides(&self, now: &Plan, next: &Plan) -> bool {
-        (0..self.groups.len()).any(|i| self.buttons(next, i) < self.buttons(now, i))
-    }
-
-    /// Main commands of the tab that are large buttons in `plan`.
-    fn larges(&self, plan: &Plan) -> usize {
-        let large = |i: usize| {
-            let mut mains: Vec<&ItemIn> = self.groups[i].items.iter().filter(|it| it.daily.is_some()).collect();
-            mains.sort_by_key(|it| it.daily);
-            let shown = mains.into_iter().take(self.buttons(plan, i));
-            shown.filter(|it| effective(it, plan.form[i].stage) == Size::Large).count()
-        };
-        (0..self.groups.len()).map(large).sum()
     }
 
     fn fits(&self, need: f32, avail: f32) -> bool {
