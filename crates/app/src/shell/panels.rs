@@ -160,7 +160,7 @@ impl EditorApp {
             crate::project_ui::file_menu(ui, &th, &file_items, &mut self.project_ui, fire);
             widgets::menu_divider(ui, &th);
             for (id, icon, r) in &moved {
-                if kit_row(ui, &th, Some(icon), r).clicked() {
+                if kit_row(ui, &th, Some(*icon), r).clicked() {
                     fire.push((*id).into());
                     ui.close();
                 }
