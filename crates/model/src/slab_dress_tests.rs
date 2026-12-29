@@ -3,8 +3,10 @@
 //! What stands on a roof or slab besides its own row goes with it: profiles along the edges,
 //! the eaves soffit, tapered insulation with its drains.
 
-use crate::{Edit, LayerSpec, Model, RoofKind, RoofSpec, SlabSpec, SweepHost, SweepSpec, Target};
+use crate::{Edit, LayerSpec, Model, OpeningHost, RoofKind, RoofSpec, SlabSpec, SweepHost, SweepSpec, Target};
+use ddc_geom::sketch::{Sketch, SketchCurve};
 use ddc_geom::sweep::SweepKind;
+use ddc_geom::v2;
 
 fn setup() -> (Model, i64, i64) {
     let mut m = Model::open(":memory:").unwrap();
@@ -118,6 +120,22 @@ fn insulation_follows_the_height_and_outline_of_its_slab() {
     assert!((m.taper_quantities(w).unwrap().area - 24.0).abs() < 1e-6);
     m.undo().unwrap();
     assert!((low(&m) - 3.0).abs() < 1e-9);
+}
+
+#[test]
+fn insulation_stops_at_openings_cut_into_the_slab() {
+    let (mut m, l, t) = setup();
+    let (slab, w) = wedged(&mut m, l, t);
+    let square = |x: f64, y: f64| {
+        let p = [(x, y), (x + 1.0, y), (x + 1.0, y + 1.0), (x, y + 1.0)].map(|p| v2(p.0, p.1));
+        Sketch { curves: (0..4).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect() }
+    };
+    m.add_host_opening(OpeningHost::Slab(slab), &square(3.0, 1.0), false).unwrap();
+    assert!((m.taper_quantities(w).unwrap().area - 23.0).abs() < 1e-6);
+    // over the drain: the drain stays stored and the insulation still builds
+    m.add_host_opening(OpeningHost::Slab(slab), &square(0.5, 1.5), false).unwrap();
+    assert!((m.taper_quantities(w).unwrap().area - 22.0).abs() < 1e-6);
+    assert_eq!(m.taper(w).unwrap().1.len(), 1);
 }
 
 #[test]

@@ -1108,9 +1108,11 @@ fn taper_spec(db: &Connection, id: i64) -> Result<(TaperSpec, Vec<(i64, (f64, f6
 fn taper_geom(db: &Connection, id: i64) -> Result<Taper, Error> {
     let (s, d) = taper_spec(db, id)?;
     // a drain the outline has since left stays stored and takes no part
-    let ring: Vec<V2> = s.ring.iter().map(|p| v2(p.0, p.1)).collect();
-    let inside = |p: &(f64, f64)| ddc_geom::predicates::point_in_ring(v2(p.0, p.1), &ring) >= 0;
-    taper_of(db, &s, d.iter().map(|x| x.1).filter(inside))
+    let mut t = taper_of(db, &s, d.iter().map(|x| x.1))?;
+    let (ring, holes) = (&t.ring, &t.holes);
+    let at = ddc_geom::predicates::point_in_ring;
+    t.drains.retain(|&p| at(p, ring) >= 0 && !holes.iter().any(|h| at(p, h) > 0));
+    Ok(t)
 }
 
 /// The slab under a taper as it was before an edit: (taper, level, offset, outline).
@@ -1204,17 +1206,21 @@ fn taper_of(
     drains: impl Iterator<Item = (f64, f64)>,
 ) -> Result<Taper, Error> {
     // holes of the base slab: no insulation, water goes around
-    let holes = match s.slab {
-        Some(sl) => crate::slabs::rings(db, sl)
-            .unwrap_or_default()
-            .into_iter()
-            .skip(1)
-            .map(|r| r.into_iter().map(|p| v2(p.0, p.1)).collect())
-            .collect(),
-        None => vec![],
-    };
+    let mut ring: Vec<V2> = s.ring.iter().map(|p| v2(p.0, p.1)).collect();
+    let mut holes: Vec<Vec<V2>> = vec![];
+    if let Some(sl) = s.slab {
+        let rings = crate::slabs::rings(db, sl).unwrap_or_default();
+        holes = rings.iter().skip(1).map(|r| r.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+        // openings and shafts cut the insulation of a wholly covered slab as they cut the slab
+        let whole = rings.first().is_some_and(|o| same_corners(o, &s.ring));
+        if let Some(c) = crate::cuts::slab_cut(db, sl)?.filter(|c| whole && !c.applied.is_empty()) {
+            if let [(o, hs)] = c.pieces.as_slice() {
+                (ring, holes) = (o.clone(), hs.clone());
+            }
+        }
+    }
     Ok(Taper {
-        ring: s.ring.iter().map(|p| v2(p.0, p.1)).collect(),
+        ring,
         drains: drains.map(|p| v2(p.0, p.1)).collect(),
         slope: s.slope,
         t_min: s.t_min,
