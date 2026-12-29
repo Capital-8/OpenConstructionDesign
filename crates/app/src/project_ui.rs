@@ -2638,6 +2638,9 @@ mod tests {
         assert!(!a.view3d, "right after New");
         frames(&mut a);
         assert!(!a.view3d, "New ends on the 3D view");
+        a.set_focus(None, &[crate::shell::onboard::Focus::Model]);
+        a.run("file.new");
+        assert!(a.view3d, "a 3D start was chosen: New keeps it");
         let _ = std::fs::remove_dir_all(d);
     }
 
