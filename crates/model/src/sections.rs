@@ -158,8 +158,10 @@ impl Model {
         check(s)?;
         self.op("view_def_add", |db| {
             let id = insert(db, s)?;
+            // a project may still hold the settings of a view deleted earlier under this id
+            let left = crate::view_gfx::drop_view(db, Inv::default(), crate::phases::ViewKey::Section(id))?;
             let steps = crate::section_steps::write(db, id, &s.steps)?;
-            Ok((id, id, Inv::default().delete("view_def", "id", id).then(steps)))
+            Ok((id, id, Inv::default().delete("view_def", "id", id).then(steps).then(left)))
         })
     }
 
@@ -206,6 +208,7 @@ impl Model {
             let inv = crate::annot_text::drop_view(db, inv, crate::AnnoView::Section(id))?;
             let inv = crate::annot::drop_section_tags(db, inv, id)?;
             let inv = crate::drawq::drop_crops(db, inv, crate::phases::ViewKey::Section(id))?;
+            let inv = crate::view_gfx::drop_view(db, inv, crate::phases::ViewKey::Section(id))?;
             let inv = inv.then(crate::section_steps::write(db, id, &[])?);
             // the view's viewports on sheets are removed with it
             let inv = inv.then(crate::sheets::drop_viewports(db, "view_def", id)?);
@@ -254,6 +257,7 @@ impl Model {
             let mut inv = Inv::default();
             for s in &specs {
                 let id = insert(db, s)?;
+                inv = crate::view_gfx::drop_view(db, inv, crate::phases::ViewKey::Section(id))?;
                 inv = inv.then(Inv::default().delete("view_def", "id", id));
                 ids.push(id);
             }

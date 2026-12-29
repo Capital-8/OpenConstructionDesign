@@ -922,6 +922,24 @@ fn read_row(r: &rusqlite::Row) -> rusqlite::Result<Row> {
 
 const COLS: &str = "id,kind,view_kind,view_ref,anchors,label";
 
+/// Measurements of a deleted view go with it, a driving one with its rule; undo restores them.
+pub(crate) fn drop_view(db: &Connection, mut inv: Inv, v: ViewKey) -> Result<Inv, Error> {
+    let (k, r) = v.parts();
+    let ids: Vec<i64> = db
+        .prepare_cached("SELECT id FROM measure WHERE view_kind=?1 AND view_ref=?2 ORDER BY id")?
+        .query_map(params![k, r], |x| x.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in ids {
+        inv = inv.restore(db, "measure", "id", id)?;
+        if let Some((rule, _)) = twin_rule(db, id)? {
+            inv = inv.restore(db, "constraint_rule", "id", rule)?;
+            db.execute("DELETE FROM constraint_rule WHERE id=?1", [rule])?;
+        }
+        db.execute("DELETE FROM measure WHERE id=?1", [id])?;
+    }
+    Ok(inv)
+}
+
 type Memory = (Vec<P3>, Option<f64>);
 
 fn memory(db: &Connection, id: i64) -> Result<Memory, Error> {

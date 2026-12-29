@@ -831,6 +831,18 @@ pub(crate) fn state(db: &Connection, v: ViewKey) -> Result<ViewGfxState, Error> 
     })
 }
 
+/// What is stored under a view's key goes with the view, or the next one given its id would
+/// take it over. Undo restores it.
+pub(crate) fn drop_view(db: &Connection, mut inv: Inv, v: ViewKey) -> Result<Inv, Error> {
+    let (k, r) = v.parts();
+    let key = [Value::Text(k.into()), Value::Integer(r)];
+    for t in ["view_gfx", "view_phase", "view_option", "view_hand"] {
+        inv = inv.restore_where(db, t, "vkind=?1 AND ref=?2", &key)?;
+        db.execute(&format!("DELETE FROM {t} WHERE vkind=?1 AND ref=?2"), params![k, r])?;
+    }
+    crate::measure::drop_view(db, inv, v)
+}
+
 /// Writes a view row; the inverse command restores the previous one.
 pub(crate) fn write_view(
     db: &Connection,
@@ -1349,6 +1361,54 @@ mod tests {
     use super::*;
     use crate::views::tests::room_6x4;
     use crate::{PVal, ParamSet, ParamSpec, ParamType, PlanViewSpec};
+
+    #[test]
+    fn a_new_view_takes_nothing_from_a_deleted_one_with_its_id() {
+        use crate::measure::{Anchor, MeasureKind, MeasureSpec, Pin};
+        use crate::phases::{PhaseFilter, ViewPhase};
+        let (mut m, _) = room_6x4(&[("Brick", 0.2)]);
+        let cut = crate::SectionSpec {
+            kind: crate::ViewKind::Section,
+            name: "A".into(),
+            a: (3.0, -2.0),
+            b: (3.0, 6.0),
+            depth: 8.0,
+            far_clip: true,
+            steps: vec![],
+        };
+        let at = |z: f64| Pin { anchor: Anchor::Point([0.0, 0.0, z]), fallback: [0.0, 0.0, z] };
+        let settle = |m: &mut Model, v: ViewKey| {
+            m.set_view_category_visible(v, "wall", false).unwrap();
+            let phase = m.view_phase(v).unwrap().phase;
+            m.set_view_phase(v, ViewPhase { phase, filter: PhaseFilter::Demolition }).unwrap();
+            let size = MeasureSpec { kind: MeasureKind::Distance, view: v, pins: vec![at(0.0), at(2.0)], label: String::new() };
+            m.add_measure(&size).unwrap();
+        };
+        let held = |m: &Model, v: ViewKey| {
+            (m.view_gfx(v).unwrap(), m.view_phase(v).unwrap(), m.measures_in_view(v).unwrap().len())
+        };
+
+        let id = m.add_view_def(&cut).unwrap();
+        let v = ViewKey::Section(id);
+        let fresh = held(&m, v);
+        settle(&mut m, v);
+        let set = held(&m, v);
+        assert_ne!(set, fresh);
+        m.delete_view_def(id).unwrap();
+        m.undo().unwrap();
+        assert_eq!(held(&m, v), set, "undo brings the deleted view back as it was");
+        m.delete_view_def(id).unwrap();
+        assert_eq!(m.add_view_def(&cut).unwrap(), id, "the id is given out again");
+        assert_eq!(held(&m, v), fresh);
+
+        let lv = m.add_level("L2", 3.0).unwrap();
+        let v = ViewKey::Plan(lv);
+        let fresh = held(&m, v);
+        settle(&mut m, v);
+        m.delete_level(lv).unwrap();
+        assert_eq!(m.add_level("L3", 3.0).unwrap(), lv, "the id is given out again");
+        assert_eq!(held(&m, v), fresh);
+    }
 
     fn rule(param: &str, op: RuleOp, value: &str) -> FilterRule {
         FilterRule {
