@@ -50,14 +50,19 @@ impl Outside {
             for _ in 0..3 {
                 let now = file_stamp(target);
                 // a share that does not answer is no proof that nothing is there
-                target.try_exists()?;
-                if now.is_none() || now == s.stamp {
+                let there = target.try_exists()?;
+                if !there || (now.is_some() && now == s.stamp) {
                     s.written = file_stamp(tmp);
                     return Ok(());
                 }
                 match set_aside(target, now.as_deref().unwrap_or_default()) {
                     Ok(kept) => {
                         s.kept.push(kept);
+                        if now.is_none() {
+                            // no time to compare: the copy just made is all that can be done
+                            s.written = file_stamp(tmp);
+                            return Ok(());
+                        }
                         s.stamp = now;
                     }
                     Err(e) => {
@@ -119,12 +124,19 @@ fn kept_file(path: PathBuf, content: Option<String>) -> Option<KeptFile> {
     Some(KeptFile { path, bytes, content, stamp })
 }
 
-/// Every version this program set aside and that is still there. Reads no file contents.
+/// Every version this program set aside and that is still there. Reads no file contents, but asks
+/// every share one lies on: not for the UI thread.
 pub(crate) fn kept_files() -> Vec<KeptFile> {
+    kept_where(&|_| true)
+}
+
+/// A path that is not `wanted` is never touched: its share may be gone and slow to say so.
+fn kept_where(wanted: &dyn Fn(&Path) -> bool) -> Vec<KeptFile> {
     let recorded = kept_record().map(|r| record_lines(&r)).unwrap_or_default();
-    let mut out: Vec<_> = recorded.into_iter().filter_map(|(c, p)| kept_file(p, Some(c))).collect();
+    let recorded = recorded.into_iter().filter(|(_, p)| wanted(p));
+    let mut out: Vec<_> = recorded.filter_map(|(c, p)| kept_file(p, Some(c))).collect();
     let own = kept_dir().and_then(|d| std::fs::read_dir(d).ok()).into_iter().flatten().flatten();
-    let own = own.map(|e| e.path()).filter(|p| is_kept_version(p));
+    let own = own.map(|e| e.path()).filter(|p| is_kept_version(p) && wanted(p));
     out.extend(own.filter_map(|p| kept_file(p, None)));
     out
 }
@@ -133,17 +145,16 @@ pub(crate) fn kept_files() -> Vec<KeptFile> {
 pub(crate) fn kept_of(target: &Path) -> (usize, u64) {
     let head = format!("{}.kept-", target.file_stem().unwrap_or_default().to_string_lossy());
     let own = kept_dir();
-    let mine = |k: &&KeptFile| {
-        let near = k.path.parent() == target.parent() || k.path.parent() == own.as_deref();
-        near && k.path.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&head))
+    let mine = |p: &Path| {
+        let near = p.parent() == target.parent() || p.parent() == own.as_deref();
+        near && p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&head))
     };
-    let all = kept_files();
-    all.iter().filter(mine).fold((0, 0), |(n, b), k| (n + 1, b + k.bytes))
+    kept_where(&mine).iter().fold((0, 0), |(n, b), k| (n + 1, b + k.bytes))
 }
 
 /// Removes the versions the person chose; how many are gone. One that is open in a window or was
-/// changed since it was listed stays.
-pub(crate) fn remove_kept(chosen: &[KeptFile]) -> usize {
+/// changed since it was listed stays; `stop` is asked before each.
+pub(crate) fn remove_kept(chosen: &[KeptFile], stop: &dyn Fn() -> bool) -> usize {
     let gone = |k: &&KeptFile| {
         let Ok(_lock) = ProjectLock::acquire(&k.path) else {
             return false;
@@ -159,5 +170,5 @@ pub(crate) fn remove_kept(chosen: &[KeptFile]) -> usize {
         }
         true
     };
-    chosen.iter().filter(gone).count()
+    chosen.iter().take_while(|_| !stop()).filter(gone).count()
 }
