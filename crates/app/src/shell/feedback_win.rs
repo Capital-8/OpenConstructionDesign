@@ -130,6 +130,19 @@ fn word_width(app: &EditorApp, ui: &egui::Ui) -> f32 {
     ui.painter().layout_no_wrap(word, font, egui::Color32::PLACEHOLDER).size().x.ceil()
 }
 
+/// A light bulb with rays, one solid shape for "an idea".
+fn bulb(p: &egui::Painter, r: egui::Rect, color: egui::Color32) {
+    let c = r.center() + egui::vec2(0.0, -1.0);
+    p.circle_filled(c, 5.0, color);
+    let neck = egui::Rect::from_min_max(c + egui::vec2(-3.0, 3.0), c + egui::vec2(3.0, 8.0));
+    p.rect_filled(neck, 1.0, color);
+    p.rect_filled(egui::Rect::from_center_size(c + egui::vec2(0.0, 9.5), egui::vec2(4.0, 2.0)), 1.0, color);
+    for deg in [180.0f32, 225.0, 270.0, 315.0, 0.0] {
+        let dir = egui::vec2(deg.to_radians().cos(), deg.to_radians().sin());
+        p.line_segment([c + dir * 7.0, c + dir * 10.0], egui::Stroke::new(1.75, color));
+    }
+}
+
 /// Width the button takes, so the title bar can keep the room free.
 pub(crate) fn button_width(app: &EditorApp, ui: &egui::Ui, word: bool) -> f32 {
     let base = MARK + 2.0 * space::SM;
@@ -223,7 +236,12 @@ fn row(rows: &mut Rows<'_>, ui: &mut egui::Ui, icon: &str, key: &str, desc: &str
         let start = if rtl { egui::Align::Max } else { egui::Align::Min };
         ui.allocate_ui_with_layout(egui::vec2(w - gh_w, 52.0), egui::Layout::top_down(start), |ui| {
             ui.set_width(w - gh_w);
-            let r = shell_kit::action_row(ui, th, rows.icons, icon, &title, &sub, "", false);
+            let icons = &mut *rows.icons;
+            let mark = |ui: &egui::Ui, at: egui::Rect, ink: egui::Color32| match icon {
+                "idea" => bulb(ui.painter(), at, th.c("warning")),
+                name => icons.paint(ui, name, 20, at, ink),
+            };
+            let r = shell_kit::marked_row(ui, th, mark, &title, &sub, "", false, Some(th.c("text.primary")));
             if focus {
                 r.request_focus();
             }
@@ -258,11 +276,10 @@ fn window(app: &mut EditorApp, ctx: &egui::Context, focus: bool) -> Option<Act> 
     let report = if crate::web_files::in_browser() { "feedback.report.desc_web" } else { "feedback.report.desc" };
     kit::Dialog::new("feedback", c.t("feedback.title"), DialogSize::Form)
         .open(&mut open)
-        .scroll_body()
         .show(ctx, |ui| {
             let list = [
                 ("warning", "feedback.report", report, Some(Kind::Bug)),
-                ("light", "feedback.idea", "feedback.idea.desc", Some(Kind::Idea)),
+                ("idea", "feedback.idea", "feedback.idea.desc", Some(Kind::Idea)),
                 ("help", "feedback.ask", "feedback.ask.desc", Some(Kind::Question)),
                 ("globe", "feedback.community", "feedback.community.desc", None),
             ];
