@@ -2075,3 +2075,12 @@ fn a_storey_without_rooms_has_no_minus_zero() {
     assert!(t.rows.iter().any(|r| r.iter().any(|c| c == "0.00")), "{:?}", t.rows);
     assert!(t.rows.iter().flatten().all(|c| c != "-0.00"), "{:?}", t.rows);
 }
+
+/// The gables of a house reach above the roof level: that is no storey to plan.
+#[test]
+fn a_level_that_only_carries_the_roof_has_no_floor_plan() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let roof = m.level_list().unwrap().last().unwrap().clone();
+    assert!(!m.level_is_storey(roof.0).unwrap(), "{}", roof.1);
+    assert!(!super::set_levels(&m).unwrap().contains(&roof.0), "{}", roof.1);
+}
