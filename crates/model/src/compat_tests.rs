@@ -42,7 +42,7 @@ fn count(db: &Connection, t: &str) -> i64 {
 
 /// Rows of `a` missing from `b`, per table of `a`, over the columns `a` has. Derived `*_qty`
 /// tables are recomputed by every build: only their row counts must match. `meta` is compared
-/// without the format keys.
+/// without the format keys and the name of the program that saved last.
 fn missing_rows(a: &Path, b: &Path) -> Vec<String> {
     let db = raw(a);
     db.execute("ATTACH DATABASE ?1 AS other", [b.to_str().unwrap()]).unwrap();
@@ -67,7 +67,7 @@ fn missing_rows(a: &Path, b: &Path) -> Vec<String> {
         }
         let list = cols.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(",");
         let only = if t == "meta" {
-            " WHERE key NOT IN ('schema_version','min_reader','min_reader_for')"
+            " WHERE key NOT IN ('schema_version','min_reader','min_reader_for','writer_stamp')"
         } else {
             ""
         };
@@ -183,6 +183,13 @@ fn a_2_1_4_project_keeps_what_was_set_in_a_field_without_room() {
     m.snapshot_to(&saved).unwrap();
     drop(m);
     assert_eq!(missing_rows(&before, &saved), Vec::<String>::new());
+    // the save signs the file as its own and keeps the name of the version its figures are from
+    let named = |p: &Path, key: &str| -> Option<String> {
+        raw(p).query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0)).ok()
+    };
+    assert_eq!(named(&before, "writer_stamp").as_deref(), Some("ddc 2.1.4"));
+    assert_eq!(named(&saved, "writer_stamp"), Some(crate::finite::writer()));
+    assert_eq!(named(&saved, "pref:figures_from").as_deref(), Some("ddc 2.1.4"));
     let mut m = Model::open(saved.to_str().unwrap()).unwrap();
     assert_eq!(check(&m), first);
     m.recalculate().unwrap();
