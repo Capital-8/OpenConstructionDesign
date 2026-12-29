@@ -2844,7 +2844,7 @@
 "cmd.arch.room": "d4b8368f",
 "cmd.arch.room_auto.short": "6db80963",
 "cmd.arch.room_sep": "0e8e0aaf",
-"cmd.arch.wall_room": "eb631774",
+"cmd.arch.wall_room": "20a029a5",
 "cmd.data.export_xlsx.desc": "e72d87f9",
 "cmd.data.import_xlsx.desc": "d3bb01de",
 "cmd.data.src_delta.short": "0128415a",
@@ -3088,7 +3088,6 @@
 "deliver.why.no_sheets": "d669f44a",
 "cmd.file.deliver.desc": "04ee3eba",
 "sheets.print.no_format": "f9d886ba",
-"cmd.arch.wall_room": "20a029a5",
 "tut.rooms.1": "025e96a1",
 "cmd.mgr.level.desc": "c3de27a2",
 "cmd.arch.level.desc": "113746a7",
@@ -3207,5 +3206,8 @@
 "cmd.help.sample.desc": "e3b7afbf",
 "cmd.help.whats_new.desc": "8a0d8fd5",
 "cmd.help.check_update.desc": "43ccae79",
-"cmd.sel.invert.desc": "846c98f4"
+"cmd.sel.invert.desc": "846c98f4",
+"ux_browser.dep": "c43587a4",
+"ux_browser.dep_part": "c55d9d80",
+"ux_browser.dep_tip": "b13fd77d"
 }

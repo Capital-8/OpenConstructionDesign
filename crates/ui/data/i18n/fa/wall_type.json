@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "مقاومت سطحی باید صفر یا بیشتر باشد",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "ضریب انتقال حرارت U",
  "wall_type.lib.title": "کتابخانهٔ انواع دیوار",
  "wall_type.lib.import": "کپی از پروژه…",
  "wall_type.lib.purge": "پاکسازی استفادهٔ‌نشده…",

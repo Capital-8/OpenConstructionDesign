@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Plošni otpor mora biti nula ili veći",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-vrijednost",
  "wall_type.lib.title": "Biblioteka tipova zidova",
  "wall_type.lib.import": "Kopiraj iz projekta…",
  "wall_type.lib.purge": "Ukloni neiskorištene…",

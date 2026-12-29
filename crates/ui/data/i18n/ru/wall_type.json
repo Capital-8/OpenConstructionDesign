@@ -66,6 +66,7 @@
  "wall_type.wt.bad_surface": "Сопротивление поверхности должно быть не меньше нуля",
  "wall_type.wt.unit_u": "Вт/(м²·К)",
  "wall_type.wt.unit_r": "м²·К/Вт",
+ "wall_type.wt.u": "Коэффициент U",
  "wall_type.lib.title": "Библиотека типов стен",
  "wall_type.lib.import": "Копировать из проекта…",
  "wall_type.lib.purge": "Убрать неиспользуемые…",

@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "পৃষ্ঠ রোধ শূন্য বা তার বেশি হতে হবে",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-মান",
  "wall_type.lib.title": "দেওয়াল টাইপ লাইব্রেরি",
  "wall_type.lib.import": "প্রকল্প থেকে কপি করুন…",
  "wall_type.lib.purge": "অব্যবহৃত মুছুন…",

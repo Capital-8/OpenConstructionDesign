@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Опір поверхні має бути не меншим за нуль",
  "wall_type.wt.unit_u": "Вт/(м²·К)",
  "wall_type.wt.unit_r": "м²·К/Вт",
+ "wall_type.wt.u": "Коефіцієнт U",
  "wall_type.lib.title": "Бібліотека типів стін",
  "wall_type.lib.import": "Копіювати з проєкту…",
  "wall_type.lib.purge": "Очистити невикористані…",

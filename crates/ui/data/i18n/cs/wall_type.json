@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Odpor povrchu musí být nula nebo více",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Hodnota U",
  "wall_type.lib.title": "Knihovna typů stěn",
  "wall_type.lib.import": "Kopírovat z projektu…",
  "wall_type.lib.purge": "Vyčistit nepoužité…",
