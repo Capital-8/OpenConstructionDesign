@@ -149,10 +149,18 @@ Check 'the removal leaves no program folder' (-not (Test-Path $app)) ((Get-Child
 
 # --- every window a person sees from the double click to the removal, one picture each
 function Walk($file, $name, $first) {
-    Start-Process $file
+    $log = "$out\$name.log"
+    Start-Process $file -ArgumentList "/LOG=$log"
     for ($i = 1; $i -le 12; $i++) {
         $w = Wait-SetupWindow -Tries 40
         if (-not $w) { return }
+        # no key while files are copied or removed: Enter would press Cancel
+        $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
+        if ($text -match 'Starting the (un)?installation process' -and $text -notmatch 'nstallation process succeeded') {
+            Save-Screen "$name-$i-working"
+            for ($j = 0; $j -lt 150 -and (Get-Content $log -Raw) -notmatch 'nstallation process succeeded'; $j++) { Start-Sleep 2 }
+            Start-Sleep 3
+        }
         Save-Screen "$name-$i"
         Write-Host "$name-$i '$($w.MainWindowTitle)'"
         # the confirmation of a removal has No preselected
@@ -161,7 +169,7 @@ function Walk($file, $name, $first) {
     }
 }
 Walk $Setup 'wizard' '{ENTER}'
-Check 'the wizard installs with Enter alone' (Test-Path "$app\ddc-app.exe")
+Check 'the wizard installs with Enter alone' ((Test-Path "$app\ddc-app.exe") -and (Test-Path $key))
 Get-Process ddc-app -ErrorAction SilentlyContinue | Stop-Process -Force
 Stop-Setup
 Walk "$app\unins000.exe" 'wizard-remove' 'y'
