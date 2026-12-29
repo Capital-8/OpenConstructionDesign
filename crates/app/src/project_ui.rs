@@ -183,6 +183,11 @@ impl State {
         self.web_saving || matches!(self.job, Some(Running::Save(_)))
     }
 
+    /// Time of the project file when the parked recovery was offered.
+    pub(crate) fn offered_time(&self) -> Option<web_time::SystemTime> {
+        self.parked.as_ref()?.file_time
+    }
+
     /// A prompt or message is up: canvas shortcuts wait.
     pub fn modal(&self) -> bool {
         self.prompt.is_some() || self.notice.is_some()
