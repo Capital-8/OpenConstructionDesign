@@ -1,0 +1,6 @@
+size 1600x900
+frames 6
+shot bar.png
+run app.feedback
+frames 6
+shot window.png
