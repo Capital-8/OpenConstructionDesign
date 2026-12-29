@@ -215,10 +215,14 @@ fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
         choice = pick(ui, "sel.dim_style.pick", &seen.dim_worn, &items);
         if let Some(s) = &mut edit {
             style_rows(ui, s);
-            let (n, views) = (seen.dim_users.0.to_string(), seen.dim_users.1.to_string());
-            ui_kit::kv(ui, &t("dim_style.users"), crate::tr("dim_style.used", &[("n", &n), ("m", &views)]));
         }
     });
+    if shown.is_some() {
+        // two counts are wider than a value cell, which would cut the second one
+        let (n, views) = (seen.dim_users.0.to_string(), seen.dim_users.1.to_string());
+        ui_kit::quiet_note(ui, t("dim_style.users"));
+        ui_kit::quiet_note(ui, crate::tr("dim_style.used", &[("n", &n), ("m", &views)]));
+    }
     let (new, pressed) = buttons(ui, shown.is_some());
     let del = ask_delete(ui, shown, seen.dim_users, pressed);
     let (dims, chains) = (seen.dims.clone(), seen.chains.clone());
