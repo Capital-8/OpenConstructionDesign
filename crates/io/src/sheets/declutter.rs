@@ -506,14 +506,45 @@ pub(super) fn facade_edges(prims: &[ViewPrim], quiet: &dyn Fn(&ViewPrim) -> bool
     if prims.iter().any(cut) || !prims.iter().any(|p| matches!(p, ViewPrim::Level { .. })) {
         return vec![];
     }
-    prims
+    let mut body: Vec<((f64, f64), (f64, f64))> = prims
         .iter()
         .filter(|p| !quiet(p))
         .filter_map(|p| match p {
-            ViewPrim::Edge { table: "wall" | "curtain_wall" | "slab" | "roof" | "mass" | "solid", class: LineClass::Projection, a, b, .. } => Some((tf(*a), tf(*b))),
+            ViewPrim::Edge { table: "wall" | "curtain_wall" | "slab" | "roof" | "mass" | "solid", class: LineClass::Projection, a, b, .. } => Some((*a, *b)),
             _ => None,
         })
-        .collect()
+        .collect();
+    // the ground line stands for the foot of the walls, which have no edge of their own there
+    if let Some(z) = facade(prims, quiet).ground.map(|g| g[0].1) {
+        let foot = body.iter().flat_map(|s| [s.0, s.1]).filter(|p| (p.1 - z).abs() < 5e-3);
+        let (l, h) = foot.fold((f64::INFINITY, f64::NEG_INFINITY), |(l, h), p| (l.min(p.0), h.max(p.0)));
+        if l < h {
+            body.push(((l, z), (h, z)));
+        }
+    }
+    body.into_iter().map(|(a, b)| (tf(a), tf(b))).collect()
+}
+
+#[cfg(test)]
+mod facade_foot_tests {
+    use super::*;
+
+    /// A storey whose walls have no bottom edge still is inside the contour, windows and all.
+    #[test]
+    fn the_contour_runs_along_the_ground_and_not_round_a_ground_floor_window() {
+        let edge = |a, b| ViewPrim::Edge { table: "wall", element: 1, class: LineClass::Projection, a, b };
+        let mut v = vec![ViewPrim::Level { name: "L1".into(), elevation: 0.0, a: (-1.0, 0.0), b: (7.0, 0.0) }];
+        for (a, b) in [((0.0, 0.0), (0.0, 6.0)), ((6.0, 0.0), (6.0, 6.0)), ((0.0, 6.0), (6.0, 6.0)), ((0.0, 3.0), (6.0, 3.0))] {
+            v.push(edge(a, b));
+        }
+        for (a, b) in [((2.0, 0.9), (3.0, 0.9)), ((2.0, 2.4), (3.0, 2.4)), ((2.0, 0.9), (2.0, 2.4)), ((3.0, 0.9), (3.0, 2.4))] {
+            v.push(edge(a, b));
+        }
+        let segs = facade_edges(&v, &|_| false, &|p| [p.0 * 10.0, p.1 * 10.0]);
+        let rings = contours(&segs);
+        assert_eq!(rings.len(), 1, "{rings:?}");
+        assert!(rings[0].iter().all(|p| p[1] < 1e-6 || p[1] > 60.0 - 1e-6 || p[0] < 1e-6 || p[0] > 60.0 - 1e-6), "{rings:?}");
+    }
 }
 
 /// A height an elevation writes on the building itself: where its mark stands, in the view.

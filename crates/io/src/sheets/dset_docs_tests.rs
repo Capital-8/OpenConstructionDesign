@@ -514,6 +514,17 @@ fn the_note_of_a_stair_keeps_off_a_tag() {
     d.prims.push(ViewPrim::Tag { tag });
     let then = note(&d);
     assert!((first.0 - then.0).hypot(first.1 - then.1) > 0.3, "{first:?} {then:?}");
+
+    // a wall face that crosses the edge of the figures but not their middle moves the note too
+    d.prims.retain(|p| !matches!(p, ViewPrim::Tag { .. }));
+    let mut wall = d.prims.iter().find(|p| matches!(p, ViewPrim::Cut { .. })).cloned().expect("a wall");
+    if let ViewPrim::Cut { ring, .. } = &mut wall {
+        let (x, y) = first;
+        *ring = vec![(x + 0.03, y - 0.1), (x + 0.2, y - 0.1), (x + 0.2, y + 0.1), (x + 0.03, y + 0.1)];
+    }
+    d.prims.push(wall);
+    let off = note(&d);
+    assert!((first.0 - off.0).hypot(first.1 - off.1) > 0.02, "{first:?} {off:?}");
 }
 
 /// A section at an angle to a wall shows its layers wider; the note names the layer as it is built.
@@ -2052,4 +2063,13 @@ fn the_building_height_ends_at_the_built_walls() {
     let all = description(&Facts::new(&m, &given, super::LengthUnits::Metric, &text)).unwrap();
     let row = all.iter().flat_map(|s| &s.1).find(|r| r.id == "building.height").expect("height row");
     assert!(matches!(&row.fact, Fact::Known(v) if v.starts_with("5.8")), "{:?}", row.fact);
+}
+
+/// The gables of a house reach above the roof level: that is no storey to plan.
+#[test]
+fn a_level_that_only_carries_the_roof_has_no_floor_plan() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let roof = m.level_list().unwrap().last().unwrap().clone();
+    assert!(!m.level_is_storey(roof.0).unwrap(), "{}", roof.1);
+    assert!(!super::set_levels(&m).unwrap().contains(&roof.0), "{}", roof.1);
 }
