@@ -219,17 +219,18 @@ fn a_slow_card_is_left_out_for_four_times_what_it_cost() {
 /// The IFC export of an agent answers with what the file lacks.
 #[test]
 fn an_ifc_export_names_what_the_file_lacks() {
-    use ddc_model::{Form, LayerSpec, MassSpec, WallSpec};
+    use ddc_model::{Form, LayerSpec, MassSpec};
     let mut ed = crate::editor::Editor::new_in_memory().unwrap();
     let m = &mut ed.model;
     let level = m.add_level("Cut", 0.0).unwrap();
-    let wall_type = m.add_wall_type("Cut", &[LayerSpec { material: "concrete".into(), thickness: 0.3 }]).unwrap();
-    let w = m
-        .add_wall(&WallSpec { a: (0.0, 3.0), b: (10.0, 3.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
-        .unwrap();
-    let form = Form::Cuboid { lo: (2.0, 2.0, -1.0), hi: (3.0, 4.0, 2.0) };
+    let slab_type = m.add_slab_type("Cut", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (0.0, 6.0)];
+    // a cut of a wall goes to the file as an opening; a cut of a roof is the one the file still lacks
+    let kind = ddc_model::RoofKind::Footprint { ring, slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    let r = m.add_roof(&ddc_model::RoofSpec { level, slab_type, offset: 3.0, overhang: 0.3, fascia: 0.0, kind }).unwrap();
+    let form = Form::Cuboid { lo: (2.0, 2.0, -1.0), hi: (3.0, 4.0, 9.0) };
     let h = m.add_mass(&MassSpec { level, name: "Hole".into(), void: true, inplace: false, form }).unwrap();
-    m.join_geometry(("mass", h), ("wall", w)).unwrap();
+    m.join_geometry(("mass", h), ("roof", r)).unwrap();
 
     let dir = std::env::temp_dir().join(format!("ddc-agent-ifc-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
@@ -283,8 +284,10 @@ fn a_written_length_is_answered_with_its_unit_in_both_unit_systems() {
         c.ed.tool.units = units;
         wall(c, 0);
         agent(c, "add_param", json!({"title": "P", "name": "Clear", "ptype": "length", "cats": ["wall"]}));
-        let set = |c: &mut Core, set: J| {
-            agent(c, "update_elements", json!({"title": "S", "target": {"refs": ["wall:1"]}, "set": set}))
+        // a write is answered as the queued draft; the tool's own reply is its "result"
+        let set = |c: &mut Core, set: J| -> J {
+            let queued = agent(c, "update_elements", json!({"title": "S", "target": {"refs": ["wall:1"]}, "set": set}));
+            serde_json::from_str(queued["result"].as_str().unwrap_or_default()).expect("the tool's reply")
         };
         let out = set(c, json!({"height": "5"}));
         assert_eq!(out["lengths"]["height"], read, "{out}");
