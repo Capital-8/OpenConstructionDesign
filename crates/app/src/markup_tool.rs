@@ -83,10 +83,10 @@ pub(crate) fn stated(text: &str, u: crate::units::Units) -> Option<f64> {
             continue;
         }
         let s = &text[from..];
-        let ends = s.char_indices().map(|(i, _)| i).skip(1).chain([s.len()]);
+        let ends: Vec<usize> = s.char_indices().map(|(i, _)| i).skip(1).chain([s.len()]).collect();
         // a reading ends with a word: `3 may` is not three metres
         let whole = |i: usize| !s[..i].ends_with(char::is_alphanumeric) || !s[i..].starts_with(char::is_alphanumeric);
-        let read = ends.rev().filter(|&i| whole(i)).find_map(|i| Some((i, crate::units::parse_typed_signed(&s[..i], u, mark).ok()?)));
+        let read = ends.into_iter().rev().filter(|&i| whole(i)).find_map(|i| Some((i, crate::units::parse_typed_signed(&s[..i], u, mark).ok()?)));
         match read {
             Some((i, v)) => {
                 let unit = s[..i].trim_end().ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"');
