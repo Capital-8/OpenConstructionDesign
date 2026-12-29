@@ -26,6 +26,19 @@ pub(crate) const TABLE: &str = "CREATE TABLE IF NOT EXISTS gid_gen(tbl TEXT NOT 
 /// Tables of linked elements the row journal (`phases::TRACKED`) does not cover.
 pub(crate) const UNTRACKED: [&str; 7] = ["mesh", "grid", "room_sep", "zone", "mep_system", "solid", "mass"];
 
+impl crate::Model {
+    /// Which element holds the number `id` of `table` now: a kept reference compares it, so it
+    /// does not pass to the element that took the number of a deleted one. -1: none holds it.
+    pub fn id_generation(&self, table: &str, id: i64) -> Result<i64, Error> {
+        let gen = self
+            .db
+            .prepare_cached("SELECT gen FROM gid_gen WHERE tbl=?1 AND id=?2")?
+            .query_row(params![table, id], |r| r.get(0))
+            .optional()?;
+        Ok(gen.unwrap_or(0))
+    }
+}
+
 /// Whether a source link of this kind is released when its id passes to another element. A kind
 /// that is not goes into `phases::TRACKED` or [`UNTRACKED`] before anything links it.
 pub fn link_kind_watched(kind: &str) -> bool {

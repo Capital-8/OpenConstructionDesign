@@ -131,6 +131,8 @@ struct State {
     pending: bool,
     /// An instance is being edited: members added and removed before it is finished.
     editing: Option<(i64, Items, Items)>,
+    /// Which element each of those numbers meant when it was added or removed.
+    picked: Vec<((String, i64), i64)>,
     focus: Focus,
     /// Table rectangle from the last frame.
     table_rect: Option<egui::Rect>,
@@ -854,7 +856,7 @@ fn group_edit(a: &mut EditorApp) {
         return;
     };
     let inst = *inst;
-    with(|s| s.editing = Some((inst, vec![], vec![])));
+    with(|s| (s.editing, s.picked) = (Some((inst, vec![], vec![])), vec![]));
     let members = a.ed.model.group_members(inst).unwrap_or_default();
     a.ed.selection = members.iter().filter_map(|x| sel_of(&x.0, x.1)).collect();
     a.ed.revision += 1;
@@ -871,7 +873,13 @@ fn group_add_member(a: &mut EditorApp, add: bool) {
         a.ed.status = Some(t("clip.nothing_selected"));
         return;
     }
+    let meant: Vec<_> = list
+        .iter()
+        .map(|x| (x.clone(), a.ed.model.id_generation(&x.0, x.1).unwrap_or(-1)))
+        .collect();
     with(|s| {
+        s.picked.retain(|p| !list.contains(&p.0));
+        s.picked.extend(meant);
         if let Some((_, adds, removes)) = &mut s.editing {
             for x in list {
                 let (to, from) = if add {
@@ -894,10 +902,18 @@ fn group_add_member(a: &mut EditorApp, add: bool) {
 }
 
 fn group_finish(a: &mut EditorApp) {
-    let Some((inst, adds, removes)) = with(|s| s.editing.clone()) else {
+    let Some((inst, mut adds, mut removes)) = with(|s| s.editing.clone()) else {
         a.ed.status = Some(t("clip.not_editing"));
         return;
     };
+    // a deleted pick is dropped; its number may already be another element's
+    let picked = with(|s| s.picked.clone());
+    let same = |x: &(String, i64)| {
+        let now = a.ed.model.id_generation(&x.0, x.1).unwrap_or(-1);
+        picked.iter().any(|p| p.0 == *x && p.1 == now)
+    };
+    adds.retain(same);
+    removes.retain(same);
     // a refused edit stays open with its list
     if run(&mut a.ed, "clip.group_updated", move |m| {
         m.group_finish_edit(inst, &refs(&adds), &refs(&removes)).map(|_| ())
@@ -1742,6 +1758,38 @@ mod tests {
         assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
         assert!(crate::tr_str(true, "lnp.match_from").contains("{id}"));
         assert!(crate::tr_str(false, "lnp.match_from").contains("{n}"));
+    }
+}
+
+#[cfg(test)]
+mod group_pick_tests {
+    use super::*;
+
+    #[test]
+    fn a_deleted_group_pick_does_not_bring_in_the_next_wall_with_its_number() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        let lay = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wt = a.ed.model.add_wall_type("Pick wall", &[lay]).unwrap();
+        let level = a.ed.level;
+        let wall = |y: f64| ddc_model::WallSpec {
+            a: (0.0, y),
+            b: (5.0, y),
+            level,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type: wt,
+            offset0: Some(0.0),
+        };
+        let first = a.ed.model.add_wall(&wall(0.0)).unwrap();
+        let (_, inst) = a.ed.model.group_create("G", &[("wall", first)]).unwrap();
+        with(|s| (s.editing, s.picked) = (Some((inst, vec![], vec![])), vec![]));
+        let picked = a.ed.model.add_wall(&wall(3.0)).unwrap();
+        a.ed.selection = [Sel::Wall(picked)].into_iter().collect();
+        group_add_member(&mut a, true);
+        a.ed.model.delete_walls(&[picked]).unwrap();
+        assert_eq!(a.ed.model.add_wall(&wall(6.0)).unwrap(), picked, "else the test says nothing");
+        group_finish(&mut a);
+        assert_eq!(a.ed.model.group_members(inst).unwrap().len(), 1);
     }
 }
 
