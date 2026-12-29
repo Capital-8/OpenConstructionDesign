@@ -473,28 +473,108 @@ impl Stair {
         }
     }
 
-    /// Stringer profiles (u, z measured from the flight bottom), counter-clockwise.
-    fn stringer_profile(&self, f: &Flight, sh: f64) -> Vec<(f64, f64)> {
+    /// Stringer profile (u, z measured from the flight bottom), counter-clockwise; it ends `cut`
+    /// before the flight. One that starts at a landing reaches down beside the landing, so the two meet.
+    fn stringer_profile(&self, f: &Flight, (sw, sh): (f64, f64), cut: f64) -> Vec<(f64, f64)> {
         let s = self.slope();
-        let l = self.tread * f.treads() as f64;
+        let l = self.tread * f.treads() as f64 - cut;
         let hv = sh * (1.0 + s * s).sqrt();
         let (r, top_end) = (self.riser, self.riser + s * l);
-        if r - hv >= 0.0 {
-            vec![(0.0, r - hv), (l, top_end - hv), (l, top_end), (0.0, r)]
-        } else {
-            let ub = (hv - r) / s;
+        let from_landing = self.at_landings(f).0;
+        let floor = if from_landing { -sh } else { 0.0 };
+        let under = |u: f64| r - hv + s * u;
+        let mut p = if under(0.0) < floor {
+            let ub = (floor - under(0.0)) / s;
             if ub >= l {
-                vec![(0.0, 0.0), (l, 0.0), (l, top_end), (0.0, r)]
+                vec![(0.0, floor), (l, floor)]
             } else {
-                vec![
-                    (0.0, 0.0),
-                    (ub, 0.0),
-                    (l, top_end - hv),
-                    (l, top_end),
-                    (0.0, r),
-                ]
+                vec![(0.0, floor), (ub, floor), (l, under(l))]
             }
+        } else if from_landing && under(0.0) > -sh / 2.0 && sw < l {
+            // shallower than a riser: a foot as wide as the stringer goes down to the landing
+            vec![(0.0, floor), (sw, floor), (sw, under(sw)), (l, under(l))]
+        } else {
+            vec![(0.0, under(0.0)), (l, under(l))]
+        };
+        p.extend([(l, top_end), (0.0, r)]);
+        p
+    }
+
+    /// Side of the flights (0 left, 1 right) that turns round the landing; the other is the well.
+    fn outer_side(&self) -> Option<usize> {
+        match self.shape {
+            Shape::L { left, .. } | Shape::U { left, .. } => Some(left as usize),
+            _ => None,
         }
+    }
+
+    /// Stringers of a flight: profile, distance of the near face from the left edge, width.
+    /// Those in the well of a U share its gap; in an L the lower one stops against the upper one.
+    fn stringers(&self, f: &Flight) -> Vec<(Vec<(f64, f64)>, f64, f64)> {
+        let Some((sw, sh)) = self.stringer else {
+            return vec![];
+        };
+        let mut out = vec![];
+        for side in 0..2 {
+            let well = self.outer_side().is_some_and(|o| o != side);
+            let (mut w, mut cut) = (sw, 0.0);
+            match self.shape {
+                Shape::U { gap, .. } if well => w = sw.min(gap / 2.0),
+                Shape::L { .. } if well && self.at_landings(f).1 => cut = sw,
+                _ => {}
+            }
+            if w < 1e-3 {
+                continue;
+            }
+            let at = if side == 0 { -w } else { f.width };
+            out.push((self.stringer_profile(f, (w, sh), cut), at, w));
+        }
+        out
+    }
+
+    /// Stringers of one flight, the same for each.
+    pub fn stringers_per_flight(&self) -> usize {
+        self.flights.first().map_or(0, |f| self.stringers(f).len())
+    }
+
+    /// Stringers round the landing, from the end of one flight to the start of the next: plan
+    /// ring and top; each is as deep as the stringer section.
+    pub fn landing_stringers(&self) -> Vec<(Vec<V2>, f64)> {
+        let (Some((sw, _)), Some(outer), Some(f), Some(land)) = (
+            self.stringer,
+            self.outer_side(),
+            self.flights.first(),
+            self.landings.first(),
+        ) else {
+            return vec![];
+        };
+        // the landing in (u from the flight's end, v from its left edge)
+        let (o, d, r) = (
+            f.start + f.dir * (self.tread * f.treads() as f64),
+            f.dir,
+            f.right(),
+        );
+        let (mut deep, mut v0, mut v1) = (0f64, f64::MAX, f64::MIN);
+        for p in &land.ring {
+            let q = *p - o;
+            deep = deep.max(q.dot(d));
+            v0 = v0.min(q.dot(r));
+            v1 = v1.max(q.dot(r));
+        }
+        let rect = |u: (f64, f64), v: (f64, f64)| -> Vec<V2> {
+            let at = |u: f64, v: f64| o + d * u + r * v;
+            vec![at(u.0, v.0), at(u.0, v.1), at(u.1, v.1), at(u.1, v.0)].pipe_ccw()
+        };
+        let mut rings = vec![];
+        let both = matches!(self.shape, Shape::U { .. });
+        if both || outer == 0 {
+            rings.push(rect((0.0, deep + sw), (v0 - sw, v0)));
+        }
+        rings.push(rect((deep, deep + sw), (v0, v1)));
+        if both || outer == 1 {
+            rings.push(rect((0.0, deep + sw), (v1, v1 + sw)));
+        }
+        rings.into_iter().map(|ring| (ring, land.top)).collect()
     }
 
     pub fn quantities(&self) -> StairQty {
@@ -504,9 +584,11 @@ impl Stair {
         let mut walk = 0.0;
         for f in &self.flights {
             fv += shoelace(&self.flight_profile(f)) * f.width;
-            if let Some((sw, sh)) = self.stringer {
-                sv += 2.0 * shoelace(&self.stringer_profile(f, sh)) * sw;
-            }
+            sv += self
+                .stringers(f)
+                .iter()
+                .map(|(p, _, w)| shoelace(p) * w)
+                .sum::<f64>();
             let l = self.tread * f.treads() as f64;
             run += l;
             walk += l * f.width;
@@ -519,6 +601,13 @@ impl Stair {
             .map(|l| poly::area(&l.ring))
             .sum();
         let lv = la * self.thickness;
+        if let Some((_, sh)) = self.stringer {
+            sv += self
+                .landing_stringers()
+                .iter()
+                .map(|(ring, _)| poly::area(ring) * sh)
+                .sum::<f64>();
+        }
         // a spiral's newel carries its treads as stringers carry a flight
         if let Some((r, z0, z1)) = self.spiral_newel() {
             sv += poly::area(&r) * (z1 - z0);
@@ -538,7 +627,8 @@ impl Stair {
         }
     }
 
-    /// Bodies: flights, landings, stringers, winders, one mesh each; a spiral's post is the last.
+    /// Bodies, one mesh each: every flight with its stringers, landings, winders, stringers round
+    /// the landing; a spiral's post is the last.
     pub fn meshes(&self) -> Vec<Mesh> {
         let tol = Tol::default();
         let mut out = vec![];
@@ -563,11 +653,8 @@ impl Stair {
                 f.z0,
                 f.width,
             ));
-            if let Some((sw, sh)) = self.stringer {
-                let sp = self.stringer_profile(f, sh);
-                let r = f.right();
-                out.extend(sweep(&sp, f.start - r * sw, f.dir, f.z0, sw));
-                out.extend(sweep(&sp, f.start + r * f.width, f.dir, f.z0, sw));
+            for (p, at, w) in self.stringers(f) {
+                out.extend(sweep(&p, f.start + f.right() * at, f.dir, f.z0, w));
             }
         }
         for l in self.landings.iter().chain(&self.winders) {
@@ -577,6 +664,18 @@ impl Stair {
                     .triangulate()
                 {
                     out.push(m);
+                }
+            }
+        }
+        if let Some((_, sh)) = self.stringer {
+            for (ring, top) in self.landing_stringers() {
+                if let Ok(p) = Profile::new(ring, vec![], tol) {
+                    out.extend(
+                        Solid::extrude(&p, sh, tol)
+                            .translated_z(top - sh)
+                            .triangulate()
+                            .ok(),
+                    );
                 }
             }
         }
@@ -952,89 +1051,316 @@ impl Railing {
         out
     }
 
-    /// One body per link of the handrail, mitred with the next one in plan. The section stands
-    /// square to the link, so a link is as big as section by length on any slope.
+    /// One body per link of the handrail. The section stands square to the link, so a link is as big
+    /// as section by length on any slope. Links that meet share one end face; where the path steps
+    /// straight up, a vertical piece stands between them.
     fn rail_links(&self, out: &mut Vec<Mesh>) {
         let (hw, hh) = (self.rail.0 / 2.0, self.rail.1 / 2.0);
-        let axis = self.height - hh;
-        let links: Vec<(V3, V3)> = self
+        let up = v3(0.0, 0.0, self.height - hh);
+        let links: Vec<Link> = self
             .path
             .windows(2)
-            .map(|w| (w[0], w[1]))
-            .filter(|(a, b)| (*b - *a).len() > 1e-12)
+            .filter(|w| (w[1] - w[0]).len() > 1e-12)
+            .map(|w| Link::new(w[0] + up, w[1] + up))
             .collect();
-        let flat = |k: usize| -> Option<(V2, f64)> {
-            let (a, b) = links[k];
-            let d = v2(b.x - a.x, b.y - a.y);
-            (!upright(a, b)).then(|| (d * (1.0 / d.len()), d.len()))
-        };
-        let back = match (links.first(), links.last()) {
-            (Some(a), Some(b)) => links.len() > 2 && (a.0 - b.1).len() < 1e-6,
-            _ => false,
-        };
-        // how far the left face of link `k` runs on past its end (its right face stays as far behind)
-        let mitre = |k: usize, next: usize| -> f64 {
-            let (Some((d, l)), Some((e, m))) = (flat(k), flat(next)) else {
-                return 0.0;
-            };
-            let run = -hw * d.cross(e) / (1.0 + d.dot(e)).max(1e-9);
-            // a hairpin or a link shorter than its mitre ends square
-            if d.dot(e) < -0.5 || run.abs() * 2.0 > l.min(m) {
-                0.0
+        let n = links.len();
+        let closed = n > 2 && (links[0].a - links[n - 1].b).len() < 1e-6;
+        let next = |k: usize| {
+            if k + 1 < n {
+                Some(k + 1)
             } else {
-                run
+                closed.then_some(0)
             }
         };
-        let n = links.len();
-        for (k, &(a, b)) in links.iter().enumerate() {
-            let Some((d, l)) = flat(k) else {
-                let side = (0..k)
-                    .rev()
-                    .chain(k + 1..n)
-                    .find_map(flat)
-                    .map_or(v2(1.0, 0.0), |f| f.0);
-                let (u, v) = (side * hh, v2(-side.y, side.x) * hw);
-                let c = v2(a.x, a.y);
-                let z = a.z.min(b.z) + axis;
-                out.push(box_mesh(
-                    &[c - u - v, c + u - v, c + u + v, c - u + v],
-                    &[z; 4],
-                    (b.z - a.z).abs(),
-                ));
+        // sections of each link, from its start to its end
+        let mut first: Vec<Vec<Section>> =
+            links.iter().map(|l| vec![l.section(0.0, hw, hh)]).collect();
+        let mut last: Vec<Vec<Section>> =
+            links.iter().map(|l| vec![l.section(l.l, hw, hh)]).collect();
+        let mut twisted = vec![false; n];
+        for k in 0..n {
+            let Some(j) = next(k) else { continue };
+            let (a, b) = (&links[k], &links[j]);
+            if a.upright || b.upright {
                 continue;
-            };
-            let end = if k + 1 < n {
-                mitre(k, k + 1)
-            } else if back {
-                mitre(k, 0)
+            }
+            if let Some(m) = Meeting::new(a, b, hw, hh) {
+                last[k] = m.before.into_iter().chain([m.face]).collect();
+                first[j] = [m.face].into_iter().chain(m.after).collect();
+                if m.twisted {
+                    twisted[k] = true;
+                    twisted[j] = true;
+                }
+            }
+        }
+        for k in 0..n {
+            if !links[k].upright {
+                continue;
+            }
+            let before = if k > 0 {
+                Some(k - 1)
             } else {
-                0.0
-            };
-            let start = if k > 0 {
-                mitre(k - 1, k)
-            } else if back {
-                mitre(n - 1, 0)
-            } else {
-                0.0
-            };
-            let s = (b.z - a.z) / l;
-            let tall = self.rail.1 * (1.0 + s * s).sqrt();
-            let nl = v2(-d.y, d.x) * hw;
-            let at = |u: f64, side: f64| {
-                (
-                    v2(a.x, a.y) + d * u + nl * side,
-                    a.z + axis + s * u - tall / 2.0,
-                )
-            };
-            let c = [
-                at(start, -1.0),
-                at(l - end, -1.0),
-                at(l + end, 1.0),
-                at(-start, 1.0),
+                closed.then_some(n - 1)
+            }
+            .filter(|&i| !links[i].upright);
+            let after = next(k).filter(|&i| !links[i].upright);
+            let (ring, half) = post_ring(
+                &links[k],
+                before.map(|i| links[i].d),
+                after.map(|i| links[i].d),
+                hw,
+            );
+            let mut z = vec![
+                links[k].a.z - hh,
+                links[k].a.z + hh,
+                links[k].b.z - hh,
+                links[k].b.z + hh,
             ];
-            out.push(box_mesh(&c.map(|c| c.0), &c.map(|c| c.1), tall));
+            if let Some(i) = before {
+                let l = &links[i];
+                last[i] = vec![l.section(l.l - half.min(l.l / 2.0), hw, hh)];
+                z.extend(last[i][0].map(|p| p.z));
+            }
+            if let Some(i) = after {
+                let l = &links[i];
+                first[i] = vec![l.section(half.min(l.l / 2.0), hw, hh)];
+                z.extend(first[i][0].map(|p| p.z));
+            }
+            let (lo, hi) = z
+                .iter()
+                .fold((f64::MAX, f64::MIN), |(lo, hi), z| (lo.min(*z), hi.max(*z)));
+            out.push(prism_mesh(&ring, lo, hi));
+        }
+        for (k, l) in links.iter().enumerate() {
+            if !l.upright {
+                let all: Vec<Section> = first[k].iter().chain(&last[k]).copied().collect();
+                out.push(loft(&all, twisted[k]));
+            }
         }
     }
+}
+
+/// Corners of a handrail section: right bottom, left bottom, left top, right top.
+type Section = [V3; 4];
+
+/// A straight piece of the handrail axis; `d` its direction in plan, `l` its length in plan,
+/// `s` its slope.
+struct Link {
+    a: V3,
+    b: V3,
+    d: V2,
+    l: f64,
+    s: f64,
+    upright: bool,
+}
+
+impl Link {
+    fn new(a: V3, b: V3) -> Link {
+        let p = v2(b.x - a.x, b.y - a.y);
+        let l = p.len();
+        if upright(a, b) {
+            return Link {
+                a,
+                b,
+                d: v2(1.0, 0.0),
+                l: 0.0,
+                s: 0.0,
+                upright: true,
+            };
+        }
+        Link {
+            a,
+            b,
+            d: p * (1.0 / l),
+            l,
+            s: (b.z - a.z) / l,
+            upright: false,
+        }
+    }
+
+    fn point(&self, u: f64, left: f64, z: f64) -> V3 {
+        let q = v2(self.a.x, self.a.y) + self.d * u + v2(-self.d.y, self.d.x) * left;
+        v3(q.x, q.y, z)
+    }
+
+    /// Half the height of the section on a vertical line.
+    fn tall(&self, hh: f64) -> f64 {
+        hh * (1.0 + self.s * self.s).sqrt()
+    }
+
+    /// The section cut by a vertical plane square to the link at `u` from its start.
+    fn section(&self, u: f64, hw: f64, hh: f64) -> Section {
+        let (z, t) = (self.a.z + self.s * u, self.tall(hh));
+        [(-hw, -t), (hw, -t), (hw, t), (-hw, t)].map(|(side, t)| self.point(u, side, z + t))
+    }
+}
+
+/// The face that two links share, and the sections next to it where one runs over into the other.
+struct Meeting {
+    before: Vec<Section>,
+    face: Section,
+    after: Vec<Section>,
+    twisted: bool,
+}
+
+impl Meeting {
+    /// `None`: a hairpin, or a link shorter than its mitre; both end square.
+    fn new(a: &Link, b: &Link, hw: f64, hh: f64) -> Option<Meeting> {
+        let (cross, dot) = (a.d.cross(b.d), a.d.dot(b.d));
+        if dot < -0.5 {
+            return None;
+        }
+        let short = a.l.min(b.l);
+        if cross.abs() < 1e-9 {
+            // one line in plan: the mitre plane halves the angle between the slopes
+            let n = |l: &Link| v2(-l.s, 1.0) * (1.0 / (1.0 + l.s * l.s).sqrt());
+            let (p, q) = (n(a), n(b));
+            let m = (p + q) * (hh / (1.0 + p.dot(q)));
+            if m.x.abs() * 2.0 > short {
+                return None;
+            }
+            let face = [(-hw, -1.0), (hw, -1.0), (hw, 1.0), (-hw, 1.0)]
+                .map(|(side, t)| a.point(a.l + m.x * t, side, a.b.z + m.y * t));
+            return Some(Meeting {
+                before: vec![],
+                face,
+                after: vec![],
+                twisted: false,
+            });
+        }
+        // a turn: the upright plane halves the angle in plan
+        let run = -hw * cross / (1.0 + dot);
+        if run.abs() * 2.0 > short {
+            return None;
+        }
+        let t = (a.tall(hh) + b.tall(hh)) / 2.0;
+        let face = [(-1.0, -t), (1.0, -t), (1.0, t), (-1.0, t)].map(|(side, t)| {
+            let u = run * side;
+            a.point(a.l + u, side * hw, a.b.z + (a.s - b.s) * u / 2.0 + t)
+        });
+        // two slopes run over into each other within a hand's breadth, as a wreath does
+        let twisted = a.s != b.s || a.s.abs() > 1e-9;
+        let wreath = run.abs() + 2.0 * hw;
+        let room = |l: &Link| twisted && wreath * 2.0 < l.l;
+        Some(Meeting {
+            before: if room(a) {
+                vec![a.section(a.l - wreath, hw, hh)]
+            } else {
+                vec![]
+            },
+            face,
+            after: if room(b) {
+                vec![b.section(wreath, hw, hh)]
+            } else {
+                vec![]
+            },
+            twisted,
+        })
+    }
+}
+
+/// Plan ring of the vertical piece between two links, and how far from its axis the links end.
+fn post_ring(at: &Link, before: Option<V2>, after: Option<V2>, hw: f64) -> (Vec<V2>, f64) {
+    let c = v2(at.a.x, at.a.y);
+    let left = |d: V2| v2(-d.y, d.x);
+    let d = before.or(after).unwrap_or(v2(1.0, 0.0));
+    let e = after.unwrap_or(d);
+    let (cross, dot) = (d.cross(e), d.dot(e));
+    if dot < -0.85 || cross.abs() < 1e-9 {
+        let (u, v) = (d * hw, left(d) * hw);
+        return (vec![c - u - v, c + u - v, c + u + v, c - u + v], hw);
+    }
+    let run = hw * cross.abs() / (1.0 + dot);
+    let half = hw.max(run);
+    let outside = left(d) * (-hw * cross.signum()) + d * run;
+    let pts = vec![
+        c - d * half + left(d) * hw,
+        c - d * half - left(d) * hw,
+        c + e * half + left(e) * hw,
+        c + e * half - left(e) * hw,
+        c + outside,
+    ];
+    (hull(pts), half)
+}
+
+/// Convex hull, counter-clockwise, without points on its sides.
+fn hull(mut p: Vec<V2>) -> Vec<V2> {
+    p.sort_by(|a, b| a.x.total_cmp(&b.x).then(a.y.total_cmp(&b.y)));
+    let half = |it: &mut dyn Iterator<Item = V2>| {
+        let mut h: Vec<V2> = vec![];
+        for q in it {
+            while h.len() > 1 && (h[h.len() - 1] - h[h.len() - 2]).cross(q - h[h.len() - 1]) < 1e-9
+            {
+                h.pop();
+            }
+            if h.last().is_none_or(|l| (q - *l).len() > 1e-7) {
+                h.push(q);
+            }
+        }
+        h.pop();
+        h
+    };
+    let mut lower = half(&mut p.iter().copied());
+    lower.extend(half(&mut p.iter().rev().copied()));
+    lower
+}
+
+/// Upright prism over a convex counter-clockwise ring.
+fn prism_mesh(ring: &[V2], z0: f64, z1: f64) -> Mesh {
+    let n = ring.len() as u32;
+    let mut m = Mesh::default();
+    for z in [z0, z1] {
+        m.positions.extend(ring.iter().map(|p| v3(p.x, p.y, z)));
+    }
+    let mut add = |t: [u32; 3], face: u32| {
+        m.triangles.push(t);
+        m.face_of.push(face);
+    };
+    for i in 1..n - 1 {
+        add([0, i + 1, i], 0);
+        add([n, n + i, n + i + 1], 1);
+    }
+    for i in 0..n {
+        let j = (i + 1) % n;
+        add([i, j, n + j], 2 + i);
+        add([i, n + j, n + i], 2 + i);
+    }
+    m
+}
+
+/// Body through sections one after another. `twisted`: its faces need not be plane, so each is
+/// parted at its middle and leans to neither side.
+fn loft(all: &[Section], twisted: bool) -> Mesh {
+    let mut m = Mesh::default();
+    m.positions.extend(all.iter().flatten());
+    let mut face = 0;
+    let mut quad = |m: &mut Mesh, q: [u32; 4], mid: bool| {
+        let t: Vec<[u32; 3]> = if mid {
+            let c = q
+                .iter()
+                .fold(v3(0.0, 0.0, 0.0), |s, i| s + m.positions[*i as usize])
+                * 0.25;
+            let k = m.positions.len() as u32;
+            m.positions.push(c);
+            (0..4).map(|i| [q[i], q[(i + 1) % 4], k]).collect()
+        } else {
+            vec![[q[0], q[1], q[2]], [q[0], q[2], q[3]]]
+        };
+        m.face_of.extend(t.iter().map(|_| face));
+        m.triangles.extend(t);
+        face += 1;
+    };
+    let e = 4 * (all.len() as u32 - 1);
+    quad(&mut m, [0, 3, 2, 1], false);
+    quad(&mut m, [e, e + 1, e + 2, e + 3], false);
+    for k in 0..all.len() as u32 - 1 {
+        let (a, b) = (4 * k, 4 * k + 4);
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            quad(&mut m, [a + i, a + j, b + j, b + i], twisted);
+        }
+    }
+    m
 }
 
 /// A step straight up or down.
@@ -1381,5 +1707,195 @@ mod tests {
         let v: f64 = m[q.posts + q.balusters..].iter().map(|m| m.volume()).sum();
         assert!((q.rail_volume - 0.05 * 0.04 * 7.0).abs() < 1e-12);
         assert!((v - q.rail_volume).abs() < 1e-9, "{v} of {}", q.rail_volume);
+    }
+
+    /// Every stringer body has a face on the landing or on the stringer before it, and no two
+    /// bodies of the stair share any room.
+    #[test]
+    fn stringers_reach_the_landing() {
+        let l = |left| Shape::L { left, first: None };
+        let u = |left, gap| Shape::U {
+            left,
+            first: None,
+            gap,
+        };
+        for shape in [
+            l(true),
+            l(false),
+            u(true, 0.2),
+            u(false, 0.2),
+            u(true, 0.06),
+            u(false, 0.0),
+        ] {
+            for sh in [0.1, 0.2, 0.3] {
+                let mut d = def(shape);
+                d.stringer = Some((0.05, sh));
+                let s = d.layout().unwrap();
+                let what = format!("{shape:?} {sh}");
+                let all = s.meshes();
+                assert!(
+                    all.iter().all(|m| m.is_watertight() && m.volume() > 0.0),
+                    "{what}"
+                );
+                let v: f64 = all.iter().map(|m| m.volume()).sum();
+                let q = s.quantities();
+                assert!(
+                    (v - q.volume).abs() < 1e-9 * q.volume,
+                    "{what}: {v} of {}",
+                    q.volume
+                );
+                let per = 1 + s.stringers_per_flight();
+                assert_eq!(
+                    all.len(),
+                    2 * per + 1 + s.landing_stringers().len(),
+                    "{what}"
+                );
+                let bodies: Vec<crate::csg::Body> = all
+                    .iter()
+                    .map(|m| crate::csg::Body::from_mesh(m, 0))
+                    .collect();
+                let zl = s.landings[0].top;
+                // just inside each stringer where it leaves the landing, 1 mm either side of the joint
+                for f in &s.flights {
+                    let end = s.tread * f.treads() as f64;
+                    let upper = f.z0 > 0.0;
+                    for (_, at, w) in s.stringers(f) {
+                        let well = s.outer_side() != Some((at > 0.0) as usize);
+                        let in_l = well && matches!(shape, Shape::L { .. });
+                        if in_l && upper {
+                            continue;
+                        }
+                        // in the well of an L the lower one stops against the side of the upper one
+                        let end = if in_l { end - w } else { end };
+                        let joint = f.start
+                            + f.right() * (at + w / 2.0)
+                            + f.dir * if upper { 0.0 } else { end };
+                        let meets = (1..100).any(|k| {
+                            let z = zl - sh * k as f64 / 100.0;
+                            [-1e-3, 1e-3].iter().all(|e| {
+                                let q = joint + f.dir * *e;
+                                bodies.iter().any(|b| b.contains(v3(q.x, q.y, z)))
+                            })
+                        });
+                        assert!(meets, "{what}: gap at {joint:?}, upper flight {upper}");
+                    }
+                }
+                let (mut lo, mut hi) = (v2(f64::MAX, f64::MAX), v2(f64::MIN, f64::MIN));
+                for p in all.iter().flat_map(|m| &m.positions) {
+                    lo = v2(lo.x.min(p.x), lo.y.min(p.y));
+                    hi = v2(hi.x.max(p.x), hi.y.max(p.y));
+                }
+                for i in 0..24_000usize {
+                    let at = |k: usize, n: usize| ((k % n) as f64 + 0.4137) / n as f64;
+                    let q = v3(
+                        lo.x + (hi.x - lo.x) * at(i, 40),
+                        lo.y + (hi.y - lo.y) * at(i / 40, 40),
+                        3.0 * at(i / 1600, 15),
+                    );
+                    assert!(
+                        bodies.iter().filter(|b| b.contains(q)).count() < 2,
+                        "{what}: two bodies at {q:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Each link of a handrail ends on the very corners the next one starts with, or on a vertical piece.
+    #[test]
+    fn a_handrail_has_no_step_where_slopes_meet() {
+        let straight = vec![v3(0.0, 0.0, 0.0), v3(3.0, 0.0, 2.0), v3(5.0, 0.0, 2.0)];
+        let turned = vec![
+            v3(0.0, 0.0, 0.0),
+            v3(3.0, 0.0, 2.0),
+            v3(3.0, 2.0, 2.0),
+            v3(5.0, 2.0, 0.5),
+        ];
+        for path in [straight, turned] {
+            let r = rails(path);
+            let q = r.quantities();
+            let rail = &r.meshes()[q.posts + q.balusters..];
+            assert_eq!(rail.len(), r.path.len() - 1);
+            for w in rail.windows(2) {
+                let same = w[0]
+                    .positions
+                    .iter()
+                    .filter(|p| w[1].positions.iter().any(|o| (**p - *o).len() < 1e-9));
+                assert_eq!(same.count(), 4);
+            }
+            assert!(rail.iter().all(|m| m.is_watertight() && m.volume() > 0.0));
+            let v: f64 = rail.iter().map(|m| m.volume()).sum();
+            assert!(
+                (v / q.rail_volume - 1.0).abs() < 1e-9,
+                "{v} of {}",
+                q.rail_volume
+            );
+        }
+    }
+
+    /// Both railings of L and U stairs: the step up from the landing is one upright piece that the
+    /// links on both sides end on.
+    #[test]
+    fn a_stair_handrail_steps_up_in_one_vertical_piece() {
+        for shape in [
+            Shape::L {
+                left: true,
+                first: None,
+            },
+            Shape::L {
+                left: false,
+                first: None,
+            },
+            Shape::U {
+                left: true,
+                first: None,
+                gap: 0.2,
+            },
+        ] {
+            let s = def(shape).layout().unwrap();
+            for path in s.edge_paths() {
+                let r = rails(path);
+                let q = r.quantities();
+                let rail: Vec<Mesh> = r.meshes().split_off(q.posts + q.balusters);
+                let steps = r.path.windows(2).filter(|w| upright(w[0], w[1])).count();
+                assert_eq!(steps, 1);
+                assert!(rail.iter().all(|m| m.is_watertight() && m.volume() > 0.0));
+                let post = crate::csg::Body::from_mesh(&rail[0], 0);
+                let ends = rail[1..]
+                    .iter()
+                    .filter(|m| {
+                        let on = |e: f64| {
+                            let k = r.path.windows(2).position(|w| upright(w[0], w[1])).unwrap();
+                            let c = r.path[k];
+                            m.positions
+                                .iter()
+                                .filter(|p| {
+                                    let mid = v3(c.x, c.y, p.z);
+                                    let q = mid + (**p - mid) * e;
+                                    let inner = if p.z
+                                        > (post_top(&rail[0]) + post_bottom(&rail[0])) / 2.0
+                                    {
+                                        -1e-4
+                                    } else {
+                                        1e-4
+                                    };
+                                    post.contains(v3(q.x, q.y, p.z + inner))
+                                })
+                                .count()
+                        };
+                        on(0.98) >= 4
+                    })
+                    .count();
+                assert_eq!(ends, 2, "{shape:?}");
+            }
+        }
+    }
+
+    fn post_top(m: &Mesh) -> f64 {
+        m.positions.iter().map(|p| p.z).fold(f64::MIN, f64::max)
+    }
+
+    fn post_bottom(m: &Mesh) -> f64 {
+        m.positions.iter().map(|p| p.z).fold(f64::MAX, f64::min)
     }
 }
