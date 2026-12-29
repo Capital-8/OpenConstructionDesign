@@ -72,7 +72,7 @@ impl Tool {
         }
     }
 
-    /// Controls on the right edge of the bar: file actions.
+    /// Controls at the far end of the bar: file actions.
     pub fn trailing(self) -> bool {
         matches!(self, Tool::Copy | Tool::Import | Tool::Export)
     }
@@ -90,7 +90,7 @@ impl Tool {
     ];
 }
 
-/// The bar left to right: view controls, then file actions (the last three sit on the right).
+/// The bar in reading order: view controls, then file actions (the last three sit at the far end).
 /// Phase appears only when the model has phases. A control that needs a table is disabled without
 /// one; Import waits for a running file dialog, Export for a running save dialog.
 pub fn toolbar_items(
@@ -258,7 +258,7 @@ pub(crate) fn scope_menu(
         true => button.show(ui, &th),
         false => button.tooltip(hover, "").show(ui, &th),
     };
-    egui::Popup::menu(&r).show(|ui| {
+    drop_menu(&r, lang.is_rtl(), false, |ui| {
         let all = tl(lang, "shv.scope_all");
         if ddc_ui::widgets::radio(ui, &th, *scope == Scope::Building, &all).clicked() {
             new = Some(Scope::Building);
@@ -282,8 +282,20 @@ pub(crate) fn scope_menu(
     new
 }
 
-fn keep_open_menu(resp: &egui::Response) -> egui::Popup<'_> {
-    egui::Popup::menu(resp).close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+/// The menu under a button of a bar: from the button's right edge, its lines too, when the
+/// language `turned` reads from there.
+fn drop_menu<R>(
+    resp: &egui::Response,
+    turned: bool,
+    keep_open: bool,
+    add: impl FnOnce(&mut egui::Ui) -> R,
+) -> Option<R> {
+    let mut menu = egui::Popup::menu(resp).align(widgets::ribbon::popup_align(turned));
+    if keep_open {
+        menu = menu.close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
+    }
+    let shown = menu.show(|ui| if turned { crate::ui_kit::mirrored_menu(ui, add) } else { add(ui) });
+    shown.map(|r| r.inner)
 }
 
 impl View {
@@ -302,7 +314,7 @@ impl View {
             .filter(|c| *c != self.cat)
     }
 
-    /// Right end of the tab row, right to left: close, show in the view, the schedule view.
+    /// Far end of the tab row, from the edge inwards: close, show in the view, the schedule view.
     pub(super) fn view_bar(&mut self, ui: &mut egui::Ui, th: &Theme, sel: &[Sel], acts: &mut Vec<Action>) {
         let rows: Vec<Sel> = match self.table.as_ref().filter(|t| t.cat == self.cat) {
             Some(tb) => tb
@@ -366,7 +378,9 @@ impl View {
         );
         let ti = self.cat.index();
         let mut rebuild = false;
-        ui.horizontal(|ui| {
+        let (near, far) = sides(self.lang.is_rtl());
+        let row = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        ui.allocate_ui_with_layout(row, near, |ui| {
             for it in items.iter().filter(|i| !i.id.trailing()) {
                 let title = crate::tr(it.id.label_key(), &[]);
                 match it.id {
@@ -406,7 +420,7 @@ impl View {
                 }
             }
             self.shown_chip(ui, th);
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+            ui.with_layout(far, |ui| {
                 for it in items.iter().rev().filter(|i| i.id.trailing()) {
                     let title = crate::tr(it.id.label_key(), &[]);
                     let r = icon_tool(ui, th, it, false, &title);
@@ -514,9 +528,10 @@ impl View {
     }
 
     fn columns_menu(&mut self, resp: &egui::Response, th: &Theme, cols: &[Col], u: Units) {
+        let turned = self.lang.is_rtl();
         let ti = self.cat.index();
         let t = &mut self.tabs[ti];
-        keep_open_menu(resp).show(|ui| {
+        drop_menu(resp, turned, true, |ui| {
             ui.set_min_width(control::DROPDOWN_W);
             for (j, c) in cols.iter().enumerate() {
                 let mut on = !t.hidden[j];
@@ -528,12 +543,13 @@ impl View {
     }
 
     fn groups_menu(&mut self, resp: &egui::Response, th: &Theme, cols: &[Col], u: Units) {
+        let turned = self.lang.is_rtl();
         let ti = self.cat.index();
         let t = &mut self.tabs[ti];
         let mut regroup = false;
         let systems = crate::schedule::extra::classification_cols(cols);
         let mut by_class: Option<String> = None;
-        keep_open_menu(resp).show(|ui| {
+        drop_menu(resp, turned, true, |ui| {
             ui.set_min_width(control::DROPDOWN_W);
             if !systems.is_empty() {
                 ui.label(th.rich(ddc_ui::theme::Role::Section, &crate::tr("sch.ui.group_by_class", &[])));
@@ -591,11 +607,12 @@ impl View {
 
     /// Calculated columns editor; `true` when the table has to be rebuilt.
     fn formulas_menu(&mut self, resp: &egui::Response, th: &Theme) -> bool {
+        let turned = self.lang.is_rtl();
         let ti = self.cat.index();
         let t = &mut self.tabs[ti];
         let errs = &self.calc_errs;
         let mut rebuild = false;
-        keep_open_menu(resp).show(|ui| {
+        drop_menu(resp, turned, true, |ui| {
             ui.label(th.rich(
                 ddc_ui::theme::Role::Body,
                 &crate::tr("sch.ui.formula_help", &[]),
@@ -668,6 +685,7 @@ impl View {
 
     /// Cell colours by condition. Acts as it is typed.
     fn format_menu(&mut self, resp: &egui::Response, th: &Theme, cols: &[Col], u: Units) {
+        let turned = self.lang.is_rtl();
         use crate::schedule::rules_ui;
         use std::hash::{DefaultHasher, Hash, Hasher};
         let ti = self.cat.index();
@@ -677,7 +695,7 @@ impl View {
         let hidden = &self.tabs[ti].hidden;
         let shown: Vec<usize> = (0..cols.len()).filter(|j| !hidden.get(*j).copied().unwrap_or(false)).collect();
         let ord = &self.ord;
-        keep_open_menu(resp).show(|ui| {
+        drop_menu(resp, turned, true, |ui| {
             let mut h = DefaultHasher::new();
             (self.key.map(|k| k.0), ti, ord, &shown).hash(&mut h);
             let src = rules_ui::Source {
@@ -700,7 +718,7 @@ impl View {
     fn export_menu(&mut self, resp: &egui::Response, th: &Theme, acts: &mut Vec<Action>) {
         let idle = self.save_rx.is_none();
         let mut save_as = false;
-        egui::Popup::menu(resp).show(|ui| {
+        drop_menu(resp, self.lang.is_rtl(), false, |ui| {
             ui.set_min_width(2.0 * control::DROPDOWN_W);
             if widgets::menu_item(
                 ui,
