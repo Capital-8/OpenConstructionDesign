@@ -1,0 +1,7 @@
+# The arch tab in a window 1600 points wide: which groups shrink first.
+size 1600x900
+sample-demo house
+run ui.ribbon.full
+tab arch
+frames 20
+shot ribbon_large_arch_1600.png
