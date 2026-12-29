@@ -179,12 +179,12 @@ pub fn show_bridge(a: &mut EditorApp, input: &std::path::Path, r: &ddc_io::bridg
 }
 
 /// An IFC import into the current project finished.
-#[allow(dead_code)]
 pub fn show_ifc(a: &mut EditorApp, input: &std::path::Path, r: &ddc_io::ifc::ImportReport) {
     let name = input
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    put(a, Kind::Done(ImportSummary::from_ifc(&name, r)));
+    let summary = ddc_io::words::saying_in(crate::ui_lang().code(), || ImportSummary::from_ifc(&name, r));
+    put(a, Kind::Done(summary));
 }
 
 pub fn show_failed(a: &mut EditorApp, input: &std::path::Path, message: String) {

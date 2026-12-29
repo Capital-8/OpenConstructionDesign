@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementos: comprimentos convertidos de polegadas para metros",
  "io.w.ifcImpFeet": "{n} elementos: comprimentos convertidos de pés para metros",
  "io.w.ifcImpByHeight": "{n} {class}: em nenhum piso do ficheiro, colocados num piso pela altura",
+ "io.w.ifcImpClassesLeft": "As classes IFC escolhidas no ficheiro não foram assumidas, este projeto tem componentes ou uma escolha própria: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementos: {how}",
  "io.w.ifcImpOpenJoints": "{n} locais: trechos de tubulação ou conduta se encontram sem conexão no ficheiro, mantidos como trechos separados com uma junta aberta e sem adicionar cotovelo (para unir dois, limpe a propriedade {property} deles)",
  "io.w.ifcImpStatusIn": "status {status} no ficheiro",
@@ -74,6 +75,8 @@
  "io.w.ifcImpNoStatusTaken": "sem estado no ficheiro, considerado {phase}",
  "io.w.ifcImpPhaseUnknown": "a fase {phase} do ficheiro não está neste projeto: seus elementos seguem o próprio estado",
  "io.w.ifcImpPhasesKept": "fases: {n} elementos alterados tanto no ficheiro quanto aqui desde a última importação; os seus foram mantidos",
+ "io.w.ifcImpAdded": "{n} elementos novos do ficheiro foram adicionados",
+ "io.w.ifcImpRemoved": "{n} elementos que o ficheiro já não contém foram removidos",
  "io.w.ifcImpKeptHere": "{n} valores permanecem como estão aqui; o ficheiro indica outros: {list}",
  "io.w.siteImpNoCrs": "sem sistema de coordenadas: as coordenadas são usadas como estão",
  "io.w.siteImpConverted": "convertido de {from} para {to}",
@@ -84,6 +87,5 @@
  "io.w.compImpNotClosed": "as malhas não são fechadas em conjunto: o volume é 0",
  "io.w.compImpFewCorners": "{n} faces com menos de 3 cantos",
  "io.w.compImpNotTessellated": "{n} × {type} sem tesselação",
- "io.w.u_typical": "Contém valores típicos, verifique: {materials}",
- "io.w.ifcImpClassesLeft": "As classes IFC escolhidas no ficheiro não foram assumidas, este projeto tem componentes ou uma escolha própria: {list}"
+ "io.w.u_typical": "Contém valores típicos, verifique: {materials}"
 }
