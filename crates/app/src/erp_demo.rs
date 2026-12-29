@@ -142,7 +142,7 @@ fn effects(a: &mut EditorApp) -> Result<(), String> {
     Ok(())
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "gui"))]
 mod tests {
     use super::*;
     use ddc_ui::i18n::Lang;
@@ -214,7 +214,7 @@ mod tests {
                 "linked" => vec![c.t("erp.revision.none"), c.t("erp.lock.mine")],
                 "sent" => vec![c.tf("erp.published", &[("n", "4")]), c.t("erp.lock.mine")],
                 "element" => vec!["Masonry wall, 24 cm".into(), "Wall details A-201.pdf".into()],
-                "elements" => vec!["Wall details A-201.pdf".into(), c.tf("erp_el.lacking", &[("name", &c.t("erp_tab.q.volume_m3")), ("n", "2")])],
+                "elements" => vec![c.t("erp_el.pick_one"), "Wall details A-201.pdf".into(), c.tf("erp_el.lacking", &[("name", &c.t("erp_tab.q.volume_m3")), ("n", "2")])],
                 _ => vec!["Site fees: Not a site activity.".into(), c.tf("erp_revs.buy.issued_one", &[("name", "Shell works")])],
             };
             for t in wanted {

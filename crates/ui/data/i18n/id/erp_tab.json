@@ -108,5 +108,6 @@
  "erp_revs.time.by_hand": "{name}: diatur manual di ERP; hari kerja: {days}",
  "erp_revs.buy.names": "Paket tender",
  "erp_revs.buy.issued_one": "{name}: sudah diterbitkan",
- "erp_revs.buy.new": "Paket tender baru: {n}"
+ "erp_revs.buy.new": "Paket tender baru: {n}",
+ "erp_el.pick_one": "Pilih satu elemen untuk melihat pekerjaan dan harganya"
 }

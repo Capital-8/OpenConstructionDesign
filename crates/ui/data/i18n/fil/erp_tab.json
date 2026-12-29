@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: manwal na itinakda sa ERP; araw ng trabaho: {days}",
  "erp_revs.buy.names": "Mga pakete ng bidding",
  "erp_revs.buy.issued_one": "{name}: nailabas na",
- "erp_revs.buy.new": "Mga bagong pakete ng bidding: {n}"
+ "erp_revs.buy.new": "Mga bagong pakete ng bidding: {n}",
+ "erp_el.pick_one": "Pumili ng isang elemento para makita ang mga gawain at presyo nito"
 }

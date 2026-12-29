@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: set by hand in the ERP; working days: {days}",
  "erp_revs.buy.names": "Tender packages",
  "erp_revs.buy.issued_one": "{name}: already issued",
- "erp_revs.buy.new": "New tender packages: {n}"
+ "erp_revs.buy.new": "New tender packages: {n}",
+ "erp_el.pick_one": "Select a single element to see its works and prices"
 }

@@ -112,5 +112,6 @@
  "erp_revs.time.by_hand": "{name}: ustawione ręcznie w ERP; dni robocze: {days}",
  "erp_revs.buy.names": "Pakiety przetargowe",
  "erp_revs.buy.issued_one": "{name}: już wydany",
- "erp_revs.buy.new": "Nowe pakiety przetargowe: {n}"
+ "erp_revs.buy.new": "Nowe pakiety przetargowe: {n}",
+ "erp_el.pick_one": "Zaznacz jeden element, aby zobaczyć jego roboty i ceny"
 }

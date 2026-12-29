@@ -108,5 +108,6 @@
  "erp_revs.time.by_hand": "{name}: đặt thủ công trong ERP; ngày làm việc: {days}",
  "erp_revs.buy.names": "Gói thầu",
  "erp_revs.buy.issued_one": "{name}: đã phát hành",
- "erp_revs.buy.new": "Gói thầu mới: {n}"
+ "erp_revs.buy.new": "Gói thầu mới: {n}",
+ "erp_el.pick_one": "Chọn một phần tử để xem công việc và giá của nó"
 }

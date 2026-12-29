@@ -6576,5 +6576,6 @@
 "library_ai.create_tip": "d6467587",
 "library_ai.ex.door3": "b1a846e7",
 "library_ai.ex.any1": "9a6e41b7",
-"library_ai.job": "10e54755"
+"library_ai.job": "10e54755",
+"erp_el.pick_one": "49690e2a"
 }

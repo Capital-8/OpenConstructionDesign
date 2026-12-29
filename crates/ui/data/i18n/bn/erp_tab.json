@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERP-তে হাতে নির্ধারিত; কর্মদিবস: {days}",
  "erp_revs.buy.names": "দরপত্র প্যাকেজ",
  "erp_revs.buy.issued_one": "{name}: ইতিমধ্যে জারি",
- "erp_revs.buy.new": "নতুন দরপত্র প্যাকেজ: {n}"
+ "erp_revs.buy.new": "নতুন দরপত্র প্যাকেজ: {n}",
+ "erp_el.pick_one": "কাজ ও দাম দেখতে একটি উপাদান নির্বাচন করুন"
 }
