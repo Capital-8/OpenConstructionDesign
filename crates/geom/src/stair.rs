@@ -1689,7 +1689,7 @@ mod tests {
         assert_eq!(q.balusters, 30);
         assert!((q.length - 4.2).abs() < 1e-12);
         assert!((q.rail_volume - 0.05 * 0.04 * 4.2).abs() < 1e-15);
-        assert_eq!(r.meshes().len(), 6 + 30 + 1);
+        assert_eq!(r.meshes().len(), 6 + 30 + 5 + 1); // posts, balusters, bottom rail, handrail
         assert!(r
             .meshes()
             .iter()

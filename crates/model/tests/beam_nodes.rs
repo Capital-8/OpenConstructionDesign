@@ -100,7 +100,7 @@ fn beams_beside_a_thin_column_are_mitred_there() {
         }
         once(&all, 0.0);
         // beside the column the mitre leaves nothing out: the node side of the 20 degree line
-        let q: V3 = v3(0.2, 0.2 * t - 0.004, 2.85);
+        let q: V3 = v3(0.12, 0.12 * t - 0.004, 2.85);
         assert_eq!(all.iter().filter(|b| b.contains(q)).count(), 1, "gap at {q:?}");
     }
 }
