@@ -2,7 +2,7 @@
  {
   "id": "app.feedback",
   "dialog": true,
-  "icon": "issues",
+  "icon": "",
   "mnemonic": null,
   "shortcuts": [],
   "tab": null,
