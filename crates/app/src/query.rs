@@ -1305,8 +1305,11 @@ impl<'a> Filter<'a> {
 fn builtin_type_names(cat: &str) -> &'static [String] {
     static N: std::sync::OnceLock<[Vec<String>; 2]> = std::sync::OnceLock::new();
     let n = N.get_or_init(|| {
-        ["unit_fmt.q.name.curtain", "unit_fmt.q.name.room"]
-            .map(|k| vec![crate::tr_lang(true, k, &[]), crate::tr_lang(false, k, &[])])
+        let mut n = ["unit_fmt.q.name.curtain", "unit_fmt.q.name.room"]
+            .map(|k| vec![crate::tr_lang(true, k, &[]), crate::tr_lang(false, k, &[])]);
+        // the Russian name curtain walls had before: filters saved with it keep matching
+        n[0].push("\u{41d}\u{430}\u{432}\u{435}\u{441}\u{43d}\u{430}\u{44f} \u{441}\u{442}\u{435}\u{43d}\u{430}".into());
+        n
     });
     match cat {
         "curtain" => &n[0],

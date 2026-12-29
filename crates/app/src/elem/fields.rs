@@ -1211,7 +1211,7 @@ fn comp_host_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     };
     let to = match to {
         [] if !w.contains(&"at") => None,
-        [x, y] => Some((x.parse::<f64>().map_err(|_| wrong())?, y.parse::<f64>().map_err(|_| wrong())?)),
+        [x, y] => Some((ddc_model::parse_invariant(x).ok_or_else(wrong)?, ddc_model::parse_invariant(y).ok_or_else(wrong)?)),
         _ => return Err(wrong()),
     };
     if to.is_some_and(|p| !(p.0.is_finite() && p.1.is_finite())) {
@@ -2293,6 +2293,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("comp", "host_slab", HOSTED),
     ("comp", "host_ceiling", HOSTED),
     ("comp", "host_roof", HOSTED),
+    ("comp", "host_plumb", "only a component on a roof has it: set host to a roof, then plumb"),
     ("comp", "vals", "set the family parameters listed here one by one"),
     ("comp", "tilt", "use rotate_elements"),
     ("brace", "start", FOLLOWS),

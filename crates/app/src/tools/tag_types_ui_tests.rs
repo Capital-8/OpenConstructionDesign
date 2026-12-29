@@ -141,3 +141,26 @@ fn the_window_opened_again_keeps_an_edited_draft_and_shows_the_question() {
     });
     close();
 }
+
+#[test]
+fn an_unsaved_type_is_asked_about_and_saved_or_dropped() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let (_, t) = room_with_tag(&mut ed);
+    let hold = |ed: &Editor| {
+        let mut d = dlg(ed, t);
+        d.start(&[], false);
+        ST.with(|s| *s.borrow_mut() = Some(d));
+    };
+    hold(&ed);
+    assert_eq!(draft_name(), None, "nothing typed yet on a new type that is as started");
+    ST.with(|s| s.borrow_mut().as_mut().unwrap().draft.as_mut().unwrap().name = "Mine".into());
+    assert_eq!(draft_name().as_deref(), Some("Mine"));
+    discard_drafts();
+    assert_eq!(draft_name(), None);
+    hold(&ed);
+    ST.with(|s| s.borrow_mut().as_mut().unwrap().draft.as_mut().unwrap().name = "Mine".into());
+    assert!(save_drafts(&mut ed));
+    assert_eq!(draft_name(), None);
+    assert!(ed.model.tag_types().unwrap().iter().any(|t| t.name == "Mine"));
+    close();
+}

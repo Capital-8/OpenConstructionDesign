@@ -493,7 +493,8 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut d: Damaged) {
                 } else if *act == Act::Close {
                     kit::cancel_button(ui, text).clicked()
                 } else {
-                    ui.add_enabled_ui(wait.is_none(), |ui| kit::secondary_button(ui, text).clicked()).inner
+                    let why = || wait.clone().unwrap_or_default();
+                    crate::off_why::gate_text(ui, wait.is_none(), why, |ui| kit::secondary_button(ui, text).clicked()).inner
                 };
                 if hit {
                     pick = Some(*act);

@@ -143,7 +143,7 @@ const OPENS_A_WINDOW: &[&str] = &[
     "mgr.family_new", "mgr.keymap", "mgr.level", "mgr.level_rename", "mgr.library", "mgr.load", "mgr.materials", "mgr.pointcloud",
     "mgr.object_styles", "mgr.params", "mgr.phases", "mgr.project_info", "mgr.project_params", "mgr.purge",
     "mgr.schedules", "mgr.scope", "mgr.scripts", "mgr.types", "mgr.workplane", "view.drawing_set", "view.filters",
-    "view.goto", "view.range", "view.sheet", "view.sheet_set", "view.template", "view.perf_stats",
+    "view.goto", "view.range", "view.sheet", "view.sheet_set", "view.sheets_for_levels", "view.template", "view.perf_stats",
 ];
 
 /// Commands that flip a setting or the camera: the control that shows it is the answer.

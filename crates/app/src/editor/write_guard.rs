@@ -67,7 +67,7 @@ const ALLOWED: &[&str] = &[
     "open/build.rs from_cache",
     "open/build.rs tidy",
     "shell/replace_type.rs two_levels",
-    "view3d/picture.rs paint",
+    "view3d/picture.rs painted",
     // only the screenshot run places the documents on sheets
     "doc_export.rs place_on_sheets",
 ];

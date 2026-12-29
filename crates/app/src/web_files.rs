@@ -26,7 +26,8 @@ pub fn ai_links(ui: &mut egui::Ui, cat: &ddc_ui::Catalog) {
 }
 
 /// Commands that write or read a file by its path and have no in-memory form.
-const OFF: [&str; 5] = ["data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf", "view3d.share"];
+// the ERP link waits for a file from a system dialog and works on threads
+const OFF: [&str; 6] = ["data.sync_xlsx", "data.merge_file", "data.export_gbxml", "data.export_idf", "view3d.share", "erp.connect"];
 
 #[cfg(test)]
 thread_local! {

@@ -377,32 +377,40 @@ fn an_unclear_answer_and_a_second_send_make_one_revision() {
     }
 }
 
+/// A published revision with the person's version of it in the work folder, asked for again from a
+/// new project: the question between the two is open. With the app, the file, its bytes and the
+/// project that was open before the link file.
+pub(crate) fn asked(name: &str) -> (MockErp, EditorApp, std::path::PathBuf, Vec<u8>, u64) {
+    let (erp, mut a) = foldered(name);
+    panel::send(&mut a);
+    wait(&mut a);
+    let (work, id) = {
+        let s = a.erp.session.as_ref().unwrap();
+        (s.work.clone(), s.revision.as_ref().unwrap().revision_id.clone())
+    };
+    let mine = work.join("R1.ddc");
+    a.ed.save_project_as(&mine).unwrap();
+    a.ed.try_add_level("Roof", 19.5).unwrap();
+    a.ed.save_project().unwrap();
+    let saved = std::fs::read(&mine).unwrap();
+    // the window goes to a new project, the link file asks for revision 1
+    a.ed.new_project().unwrap();
+    wait(&mut a);
+    let before = a.ed.project_id();
+    let f = work.join("open.ddclink");
+    std::fs::write(&f, erp.link_file("open", Some(&id))).unwrap();
+    opened(&mut a, &f);
+    ask::answer(&mut a, true);
+    wait(&mut a);
+    (erp, a, mine, saved, before)
+}
+
 /// The person's version of a revision or a fresh copy: each button opens its own file, and
 /// Cancel leaves the open project as it is.
 #[test]
 fn the_person_picks_the_own_version_or_a_fresh_one() {
     for pick in [Some(panel::Pick::Mine), Some(panel::Pick::Again), None] {
-        let (erp, mut a) = foldered(&format!("own{pick:?}"));
-        panel::send(&mut a);
-        wait(&mut a);
-        let (work, id) = {
-            let s = a.erp.session.as_ref().unwrap();
-            (s.work.clone(), s.revision.as_ref().unwrap().revision_id.clone())
-        };
-        let mine = work.join("R1.ddc");
-        a.ed.save_project_as(&mine).unwrap();
-        a.ed.try_add_level("Roof", 19.5).unwrap();
-        a.ed.save_project().unwrap();
-        let saved = std::fs::read(&mine).unwrap();
-        // the window goes to a new project, the link file asks for revision 1
-        a.ed.new_project().unwrap();
-        wait(&mut a);
-        let before = a.ed.project_id();
-        let f = work.join("open.ddclink");
-        std::fs::write(&f, erp.link_file("open", Some(&id))).unwrap();
-        opened(&mut a, &f);
-        ask::answer(&mut a, true);
-        wait(&mut a);
+        let (_erp, mut a, mine, saved, before) = asked(&format!("own{pick:?}"));
         assert!(panel::choosing(&a) && !panel::linked(&a), "{pick:?}: the person is asked");
         assert_eq!(a.ed.project_id(), before, "nothing opened yet");
         panel::choose(&mut a, pick);

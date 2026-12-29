@@ -9266,3 +9266,46 @@ fn a_right_to_left_grid_grows_when_its_content_does() {
     }
     assert!(width > 150.0, "the cell stayed {width} wide");
 }
+
+/// The tag type window, and its question about an edited type.
+fn qa_tag_types(lang: Lang) {
+    use crate::modify_tools::tag_types_ui as tt;
+    for (name, screen) in QA_SCREENS {
+        let mut a = app_neutral(lang);
+        tt::open(&a.ed, &[]);
+        let p = probe_on(dialog_id("tag_types"), screen, |ctx| tt::show(ctx, &mut a.ed));
+        assert_card(&format!("tag_types {name} {lang:?}"), &p, lang, None, None);
+        tt::probe_edit(&a.ed);
+        tt::open(&a.ed, &[]);
+        let p = probe_on(egui::Id::new(("ddc.modal", "tag_types.ask")), screen, |ctx| tt::show(ctx, &mut a.ed));
+        assert_card(&format!("tag_types.ask {name} {lang:?}"), &p, lang, None, None);
+        tt::close();
+    }
+}
+
+/// The picture to share, while it is painted and after.
+fn qa_share_picture(lang: Lang) {
+    for (name, screen) in QA_SCREENS {
+        let mut a = app_neutral(lang);
+        crate::star::share::open(&mut a);
+        let close = a.sh.cat.t("share.close");
+        let p = probe_on(dialog_id("share_picture"), screen, |ctx| crate::star::share::frame(&mut a, ctx));
+        assert_card(&format!("share_picture {name} {lang:?}"), &p, lang, Some(&close), None);
+    }
+}
+
+/// The question between the person's version of a revision and the one in the ERP.
+fn qa_erp_choice(lang: Lang) {
+    for (name, screen) in QA_SCREENS {
+        let (_erp, mut a, ..) = crate::link::ask_tests::asked(&format!("qa{name}{lang:?}"));
+        a.sh.cat = Catalog::new(lang);
+        let mine = a.sh.cat.t("erp_tab.own.mine");
+        let id = egui::Id::new(("ddc.modal", "erp.choice"));
+        let p = probe_on(id, screen, |ctx| crate::link::panel::frame(&mut a, ctx));
+        assert_card(&format!("erp.choice {name} {lang:?}"), &p, lang, Some(&mine), None);
+    }
+}
+
+en_ru!(qa_tag_types, qa_tag_types_en, qa_tag_types_ru);
+en_ru!(qa_share_picture, qa_share_picture_en, qa_share_picture_ru);
+en_ru!(qa_erp_choice, qa_erp_choice_en, qa_erp_choice_ru);
