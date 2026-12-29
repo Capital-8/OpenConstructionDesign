@@ -24,6 +24,7 @@
  "selcat.room_sep": "房间分隔线",
  "selcat.zone": "分区",
  "tool.err.zone_taken": "该房间已属于某个分区",
+ "tool.err.has_railing": "该处已有栏杆",
  "tool.err.level_taken": "该高程处已存在标高",
  "core_tools.mode.contour": "点击绘制轮廓",
  "core_tools.mode.pick": "墙体闭合环内",

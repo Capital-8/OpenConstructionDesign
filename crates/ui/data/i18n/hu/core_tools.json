@@ -24,6 +24,7 @@
  "selcat.room_sep": "Helyiség-elválasztók",
  "selcat.zone": "Zónák",
  "tool.err.zone_taken": "A helyiség már egy zónában van",
+ "tool.err.has_railing": "Ott már van korlát",
  "tool.err.level_taken": "Ezen a magasságon már van szint",
  "core_tools.mode.contour": "Körvonal kattintásokkal",
  "core_tools.mode.pick": "Falkörön belül",

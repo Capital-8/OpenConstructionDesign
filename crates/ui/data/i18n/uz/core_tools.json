@@ -24,6 +24,7 @@
  "selcat.room_sep": "Xona ajratgichlari",
  "selcat.zone": "Zonalar",
  "tool.err.zone_taken": "Bu xona allaqachon zonada",
+ "tool.err.has_railing": "U yerda panjara allaqachon bor",
  "tool.err.level_taken": "Bu balandlikda sath allaqachon mavjud",
  "core_tools.mode.contour": "Bosishlar bilan kontur",
  "core_tools.mode.pick": "Devor halqasi ichida",

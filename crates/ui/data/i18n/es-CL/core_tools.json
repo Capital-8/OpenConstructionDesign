@@ -24,6 +24,7 @@
  "selcat.room_sep": "Separadores de espacios",
  "selcat.zone": "Zonas",
  "tool.err.zone_taken": "El espacio ya pertenece a una zona",
+ "tool.err.has_railing": "Ahí ya hay una baranda",
  "tool.err.level_taken": "Ya existe un nivel a esta cota",
  "core_tools.mode.contour": "Contorno por clics",
  "core_tools.mode.pick": "Dentro de un lazo de muros",

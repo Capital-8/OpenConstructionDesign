@@ -247,7 +247,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         railing_info(ui, ed, id);
     }
     geom_props::show(ui, ed, kind, id);
-    let typed = kind == "stair" && ed.model.stair(id).is_ok_and(|s| s.tread.is_some());
+    let typed = kind == "stair"
+        && ed.model.stair(id).is_ok_and(|s| s.tread.is_some() && !matches!(s.shape, ddc_model::StairShape::Spiral { .. }));
     if typed
         && ui
             .button(tr("stair.tread_auto", &[]))
