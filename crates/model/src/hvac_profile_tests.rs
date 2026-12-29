@@ -232,3 +232,22 @@ fn duct_sizes_are_the_rounded_r10_numbers() {
         assert!((f64::from(*mm) / exact - 1.0).abs() < 0.02, "{mm} {exact}");
     }
 }
+
+#[test]
+fn a_german_project_names_the_missing_values_and_keeps_entered_ones() {
+    let mut m = crate::Model::open(":memory:").unwrap();
+    assert!(m.withdrawn_values().unwrap().is_empty(), "no country, nothing to tell");
+    m.set_project_country("de").unwrap();
+    let all = m.withdrawn_values().unwrap();
+    for key in ["vent.per_person", "vent.per_area", "door.height_min"] {
+        assert!(all.contains(&key), "{all:?}");
+    }
+    m.set_hvac_value("vent.per_person", Some(41.0)).unwrap();
+    m.set_country_value("door.height_min", Some(crate::country_profile::Val::Num(2.07))).unwrap();
+    let left = m.withdrawn_values().unwrap();
+    assert!(!left.contains(&"vent.per_person") && !left.contains(&"door.height_min"), "{left:?}");
+    assert_eq!(m.hvac_value("vent.per_person").unwrap().unwrap().value, 41.0);
+    m.set_hvac_value("outdoor.heating_temp", Some(-11.0)).unwrap();
+    m.set_hvac_value("outdoor.cooling_temp", Some(31.0)).unwrap();
+    assert_eq!(m.load_basis().unwrap().assumed, ["vent.per_area"], "the result says what it assumed");
+}

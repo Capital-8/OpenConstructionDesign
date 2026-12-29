@@ -95,7 +95,17 @@ pub fn summary(w: &LoadsWritten, lang: Lang) -> String {
         s.push(' ');
         s.push_str(&crate::tr("room_loads.locked", &[("n", &w.locked.len().to_string())]));
     }
+    if let Some(note) = assumed_note(&w.basis.assumed) {
+        s.push(' ');
+        s.push_str(&note);
+    }
     s
+}
+
+/// Which values the run had to assume, and where to enter them.
+pub fn assumed_note(assumed: &[&str]) -> Option<String> {
+    let names: Vec<String> = assumed.iter().map(|k| crate::tr(&format!("hvac_values.f.{k}"), &[])).collect();
+    (!names.is_empty()).then(|| crate::tr("room_loads.assumed", &[("fields", &names.join(", "))]))
 }
 
 /// The Design values window's section: the button, then the last result.
@@ -263,6 +273,9 @@ fn basis_lines(ui: &mut egui::Ui, cx: &crate::hvac_values::Cx, w: &LoadsWritten)
         &[("hout", &deg(b.heat_out)), ("hin", &deg(b.heat_in)), ("cout", &deg(b.cool_out)), ("cin", &deg(b.cool_in))],
     );
     cx.text(ui, &line, cx.th.sem().text_secondary);
+    if let Some(note) = assumed_note(&b.assumed) {
+        crate::ui_kit::warn_note(ui, note);
+    }
     let u = |x: &ddc_model::room_loads::Basis| {
         let from = if x.rule == "default" { cat.t("room_loads.from_default") } else { x.rule.clone() };
         format!("{} ({from})", fmt_num_lang(x.value, 2, cat.lang))

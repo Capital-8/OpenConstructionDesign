@@ -618,6 +618,12 @@ pub fn room_loads(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     };
     let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::RoomLoads { rooms }))?;
     done.reply.text = super::review_reply::with_field(&done.reply.text, &super::review_reply::fresh());
+    // a run that cannot start says why itself; this one is about what it assumed
+    if let Some(note) = c.ed.model.load_basis().ok().and_then(|b| crate::room_loads::assumed_note(&b.assumed)) {
+        if let Some(head) = done.reply.text.trim_end().strip_suffix('}') {
+            done.reply.text = format!("{head},\"assumed_values\":{}}}", J::from(note));
+        }
+    }
     Ok(done)
 }
 
