@@ -21,5 +21,6 @@
  "schv.show_tip": "选择所选行的构件并缩放到它们；双击行效果相同",
  "schv.show_none": "请先选择带构件的行",
  "schv.shown": "明细表：{name}",
- "schv.shown_tip": "此标签显示已保存的明细表"
+ "schv.shown_tip": "此标签显示已保存的明细表",
+ "schv.unreadable": "{name}（无法读取，保持不变）"
 }

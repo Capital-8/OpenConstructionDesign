@@ -21,5 +21,6 @@
  "schv.show_tip": "Selectează elementele rândurilor marcate și apropie-le; dublu clic pe un rând face la fel",
  "schv.show_none": "Marcați mai întâi rânduri cu elemente",
  "schv.shown": "Extras: {name}",
- "schv.shown_tip": "Această filă arată un extras salvat"
+ "schv.shown_tip": "Această filă arată un extras salvat",
+ "schv.unreadable": "{name} (nu poate fi citit, rămâne neschimbat)"
 }

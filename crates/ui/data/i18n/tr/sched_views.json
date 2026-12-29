@@ -21,5 +21,6 @@
  "schv.show_tip": "İşaretli satırların elemanlarını seç ve yakınlaştır; bir satıra çift tıklamak da aynısını yapar",
  "schv.show_none": "Önce elemanı olan satırları işaretleyin",
  "schv.shown": "Çizelge: {name}",
- "schv.shown_tip": "Bu sekme kaydedilmiş bir çizelge gösteriyor"
+ "schv.shown_tip": "Bu sekme kaydedilmiş bir çizelge gösteriyor",
+ "schv.unreadable": "{name} (okunamıyor, değiştirilmeden korunuyor)"
 }

@@ -21,5 +21,6 @@
  "schv.show_tip": "Sélectionner les éléments des lignes marquées et zoomer dessus ; un double clic sur une ligne fait de même",
  "schv.show_none": "Marquez d’abord des lignes avec des éléments",
  "schv.shown": "Nomenclature : {name}",
- "schv.shown_tip": "Cet onglet affiche une nomenclature enregistrée"
+ "schv.shown_tip": "Cet onglet affiche une nomenclature enregistrée",
+ "schv.unreadable": "{name} (illisible, conservé sans modification)"
 }
