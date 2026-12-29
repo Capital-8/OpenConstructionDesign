@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Panely závěsné stěny bez místa",
+ "warn.panel_no_room": "Panel ve sloupci {col}, řádku {row} nemá místo vedle krajního sloupku, proto se nestaví ani nepočítá. Zůstává uložen; rozšiřte pole, aby se vrátil."
+}

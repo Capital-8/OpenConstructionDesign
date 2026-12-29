@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Panouri de perete cortină fără loc",
+ "warn.panel_no_room": "Panoul setat în coloana {col}, rândul {row} nu are loc lângă montantul de margine, deci nu este construit și nici numărat. Rămâne salvat; lățiți câmpul pentru a-l readuce."
+}

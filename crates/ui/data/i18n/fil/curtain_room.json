@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Mga panel ng curtain wall na walang espasyo",
+ "warn.panel_no_room": "Walang espasyo ang panel sa column {col}, hanay {row} sa tabi ng gilid na mullion, kaya hindi ito itinatayo o binibilang. Naka-save pa rin ito; palaparin ang puwang para maibalik."
+}
