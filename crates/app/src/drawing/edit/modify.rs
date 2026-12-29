@@ -1193,12 +1193,11 @@ impl Drawings {
         }
         crate::off_why::gate(ui, n > 0 && self.edit.draw.is_none(), "pick", |ui| {
             ui.horizontal(|ui| {
-                ui.add(
-                    egui::DragValue::new(&mut self.edit.modify.dist)
-                        .speed(0.01)
-                        .range(0.0..=1.0e6)
-                        .suffix(crate::tr("dlg.dw.m", &[])),
-                )
+                let dist = egui::DragValue::new(&mut self.edit.modify.dist)
+                    .speed(0.01)
+                    .range(0.0..=1.0e6)
+                    .suffix(crate::tr("dlg.dw.m", &[]));
+                ui.add(crate::ui_kit::local_drag(dist))
                 .on_hover_text(tr("dwg_modify.dist_tip"));
                 let armed = self.edit.modify.armed;
                 let label = if armed {

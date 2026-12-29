@@ -467,7 +467,7 @@ fn models(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>, sh
                     let rest = ui.available_width();
                     let field = egui::TextEdit::singleline(text).hint_text(t("links.coord.discipline")).desired_width(rest);
                     let r = ui.add(field);
-                    if r.lost_focus() && *text != old.discipline {
+                    if r.lost_focus() && *text != old.discipline && !crate::ui_kit::given_up(ui) {
                         let source = CoordSource { discipline: text.trim().to_string(), ..old.clone() };
                         cmds.push(Cmd::Source { key: key.clone(), source });
                     } else if !r.has_focus() && *text != old.discipline {

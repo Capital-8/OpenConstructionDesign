@@ -701,8 +701,11 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                                     egui::WidgetInfo::labeled(egui::WidgetType::TextEdit, true, cat.t("struct_loads.name"))
                                 });
                                 // only an edited name is written: a new category may already stand in `changed`
-                                if r.lost_focus() && *name != c.name {
-                                    changed.get_or_insert_with(|| c.clone()).name = name.trim().to_string();
+                                if !r.has_focus() && *name != c.name {
+                                    let typed = std::mem::replace(name, c.name.clone()).trim().to_string();
+                                    if r.lost_focus() && !typed.is_empty() && typed != c.name && !ui_kit::given_up(ui) {
+                                        changed.get_or_insert_with(|| c.clone()).name = typed;
+                                    }
                                 }
                             }
                             1 => {
