@@ -589,15 +589,22 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             }
         }
     }
-    let sub_span = span / (kp.len() + 1) as f64;
+    // each span between supports: its first and last bay line
+    let ends: Vec<usize> = std::iter::once(0).chain(kp.iter().copied()).chain([bays]).collect();
+    let runs: Vec<(usize, usize)> = ends.windows(2).map(|w| (w[0], w[1])).collect();
+    let run_len = |(a, b): (usize, usize)| span * (b - a) as f64 / bays as f64;
+    let run_of = |i: usize| runs.iter().copied().find(|x| i < x.1).unwrap_or((0, bays));
+    let clear = runs.iter().map(|x| run_len(*x)).fold(0.0, f64::max);
     let defl_rule = "defl_bridge";
+    // two nodes at every inner bay line, in the order of `crit_nodes`
+    let own: Vec<f64> = (1..bays).flat_map(|i| [run_len(run_of(i)) / r.get(defl_rule); 2]).collect();
     let crit = Crit {
         nodes: crit_nodes,
-        limit: sub_span / r.get(defl_rule),
+        limit: clear / r.get(defl_rule),
         total: false,
         stiff: vec![B_GIRDER, B_CHORD, B_ARCH, B_STAY, B_PYLON],
         f_min: if footbridge { r.get("f_min") } else { 0.0 },
-        own: vec![],
+        own,
         sag: vec![],
     };
     let des = run_design(lua, &lat, &mut groups, &crit, &r, size)?;
@@ -868,9 +875,6 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let (g, info) = em.finish(&name)?;
 
     // ---- report
-    // the depth serves the longest span between supports, not the whole length
-    let ends: Vec<usize> = std::iter::once(0).chain(kp.iter().copied()).chain([bays]).collect();
-    let clear = ends.windows(2).map(|w| xs[w[1]] - xs[w[0]]).fold(0.0, f64::max);
     let (ratio, typ) = match kind.as_str() {
         "arch" => (span / rise, Typical { lo: 4.0, hi: 10.0, what: "a tied arch (span/rise)" }),
         "cable_stayed" => (span / pylon_h, Typical { lo: 2.0, hi: 5.0, what: "a cable-stayed span (span/pylon height above deck)" }),
@@ -912,6 +916,12 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         g.fixed = user[i].is_some();
     }
     let mut list = framed("main span", &BRIDGE_FRAME, &des, &all, &r);
+    if let Some(k) = des.as_ref().filter(|d| d.failed.is_none() && !kp.is_empty()).and_then(|d| d.at) {
+        let (a, b) = run_of(k / 2 + 1);
+        let told = format!("deflection governed by the span x = {:.1} to {:.1} m, against its own length", xs[a], xs[b]);
+        list[0].why.push_str(&format!("; {told}"));
+        extra.push(told);
+    }
     if ramp.is_some() {
         list.push(match &rdes {
             Some(rd) => sv::frame("approach ramps", &["girder", "cross_beam"], rd, &r),

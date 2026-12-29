@@ -505,6 +505,8 @@ pub(crate) struct Design {
     pub torsion: f64,
     pub defl: f64,
     pub limit: f64,
+    /// Node of the governing deflection, as a place in `Crit::nodes`.
+    pub at: Option<usize>,
     pub f1: f64,
     pub mass: f64,
     pub solves: usize,
@@ -584,6 +586,8 @@ struct Result_ {
     defl: f64,
     /// The limit where it occurs, m.
     limit: f64,
+    /// Where it occurs, as a place in `Crit::nodes`.
+    at: Option<usize>,
     f1: f64,
     react: Vec<(usize, [f64; 4])>,
     sag: Option<(f64, f64)>,
@@ -618,12 +622,16 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
         }
     }
     let pick = if crit.total { &sol.combos[4] } else { &sol.combos[0] };
-    let (mut defl, mut limit) = (0.0f64, crit.limit);
+    let (mut defl, mut limit, mut at) = (0.0f64, crit.limit, None);
     let mut dead = 0.0f64;
     for (i, p) in crit.nodes.iter().enumerate() {
         if let Some(n) = lat.find(*p) {
             let own = crit.own.get(i).copied().unwrap_or(crit.limit);
             let x = pick.disp[n][2].abs() * crit.limit / own;
+            // of two spans that mirror each other the first is told on every machine
+            if x > defl * (1.0 + 1e-9) {
+                at = Some(i);
+            }
             if x > defl {
                 (defl, limit) = (x, own);
             }
@@ -658,7 +666,7 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             sag = Some((s, l));
         }
     }
-    Ok(Result_ { util, torsion, nmax, defl, limit, f1, react, sag })
+    Ok(Result_ { util, torsion, nmax, defl, limit, at, f1, react, sag })
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -869,7 +877,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         last = Some(cur);
     }
-    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], torsion: 0.0, nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, f1: 0.0, react: vec![], sag: None });
+    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], torsion: 0.0, nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, at: None, f1: 0.0, react: vec![], sag: None });
     d.util_max = x.util.iter().cloned().fold(0.0, f64::max);
     d.ok = d.util_max <= umax + 1e-9 && x.defl <= crit.limit && d.unchecked.is_empty();
     d.vib_ok = crit.f_min <= 0.0 || x.f1 >= crit.f_min;
@@ -894,6 +902,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     }
     d.defl = x.defl * x.limit / crit.limit;
     d.limit = x.limit;
+    d.at = x.at;
     d.f1 = x.f1;
     d.react = x.react;
     d.sag = x.sag;

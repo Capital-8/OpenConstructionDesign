@@ -457,6 +457,28 @@ fn span_to_depth_is_that_of_the_longest_span_between_supports() {
     }
 }
 
+/// Spans of 20 and 30 m: the long one governs, against 30 m / 400 and not against the mean.
+#[test]
+fn unequal_spans_are_held_against_their_own_length() {
+    let r = ok(&format!(
+        "local g, info = bridge{{kind = 'girder', span = 50, bays = 5, width = 4, piers = 1, deck_z = 7}}\n{PROBE}{PARTS}{SAID}"
+    ));
+    assert!((num(&r, "limit") - 75.0).abs() < 1e-6, "{}", num(&r, "limit"));
+    assert!(num(&r, "defl") <= 75.0 && num(&r, "util") <= 0.95 + 1e-9, "{:?}", r.log);
+    let told = "deflection governed by the span x = 20.0 to 50.0 m";
+    assert!(r.log.iter().any(|l| l.starts_with("P main span|passes|") && l.contains(told)), "{:?}", r.log);
+    assert!(r.log.iter().any(|l| l.starts_with("W ") && l.contains(told)), "{:?}", r.log);
+}
+
+/// Equal spans give the limit, deflection and steel they gave when the mean span was used.
+#[test]
+fn equal_spans_are_sized_as_with_the_mean_span() {
+    let r = probe("bridge{kind = 'truss', span = 120, bays = 24, piers = 1, width = 4, deck_z = 8, depth = 3}");
+    for (name, before) in [("limit", 150.0), ("defl", 11.810308120392), ("mass", 428.5640520558)] {
+        assert!((num(&r, name) - before).abs() < 1e-6 * before, "{name}: {} instead of {before}", num(&r, name));
+    }
+}
+
 /// A deck 6 m up at 1:20 has a ramp of 120 m: piers every 10 m down to 1 m height and a last run
 /// of 20 m. With 40 m there the pier before it would be lifted by about 680 kN.
 #[test]
