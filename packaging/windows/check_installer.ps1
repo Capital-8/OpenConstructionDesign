@@ -49,7 +49,8 @@ function Wait-SetupWindow($Tries = 120) {
     }
 }
 function Stop-Setup {
-    Get-Process | Where-Object { $_.Name -like '*setup*' -or $_.Name -like '_iu*' } | Stop-Process -Force
+    # an uninstaller left at its message keeps unins000.exe open: the next removal then fails
+    Get-Process | Where-Object { $_.Name -like '*setup*' -or $_.Name -like '_iu*' -or $_.Name -like '_unins*' -or $_.Name -like 'unins*' } | Stop-Process -Force
     Start-Sleep 2
 }
 function Run-Setup($log, [string[]]$more = @()) {
@@ -144,6 +145,7 @@ $start = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs'
 $links = @(Get-ChildItem $start -Filter '*OpenConstructionDesign*.lnk' | ForEach-Object Name)
 Check 'German install, one translated uninstall entry' ($code -eq 0 -and $links.Count -eq 2 -and $links -notcontains 'Uninstall OpenConstructionDesign.lnk') ($links -join ', ')
 $null = Run-Uninstall 'uninstall-german'
+Check 'the removal leaves no program folder' (-not (Test-Path $app)) ((Get-ChildItem $app -Force -ErrorAction SilentlyContinue).Name -join ', ')
 
 # --- every window a person sees from the double click to the removal, one picture each
 function Walk($file, $name, $first) {
