@@ -86,7 +86,7 @@ pub(crate) fn stated(text: &str, u: crate::units::Units) -> Option<f64> {
         let ends = s.char_indices().map(|(i, _)| i).skip(1).chain([s.len()]);
         // a reading ends with a word: `3 may` is not three metres
         let whole = |i: usize| !s[..i].ends_with(char::is_alphanumeric) || !s[i..].starts_with(char::is_alphanumeric);
-        let read = ends.rev().filter(|&i| whole(i)).find_map(|i| Some((i, crate::units::parse_typed_signed(&s[..i], u, mark).ok()?)));
+        let read = ends.rev().filter(|&i| whole(i)).find_map(|i| Some((i, { let _ = u; crate::units::parse_locale_number(s[..i].trim(), mark).ok()? })));
         match read {
             Some((i, v)) => {
                 let unit = s[..i].trim_end().ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"');

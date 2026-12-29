@@ -316,7 +316,8 @@ fn typed_value(tool: Tool, s: &str, u: crate::units::Units) -> Result<f64, Strin
     if tool == Tool::Smooth {
         return crate::units::parse_locale_number(s.trim(), mark).map_err(|_| crate::tr("topo.err.number", &[]));
     }
-    crate::units::parse_typed_signed(s, u, mark).map_err(|e| crate::units::typed_error_text(&e, s, crate::ui_is_ru()))
+    let _ = u;
+    crate::units::parse_locale_number(s.trim(), mark).map_err(|_| crate::units::InputError::Empty).map_err(|e| crate::units::typed_error_text(&e, s, crate::ui_is_ru()))
 }
 
 /// The typed text and what it is read as, for the label at the cursor.

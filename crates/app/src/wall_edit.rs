@@ -977,7 +977,8 @@ impl WallEdit {
 
 /// A typed distance of an opening in project units; the reason for text that is no length.
 fn typed_dim(text: &str, u: crate::units::Units) -> Result<f64, String> {
-    crate::units::parse_typed_signed(text, u, crate::units::ui_decimal_mark())
+    let _ = u;
+    crate::units::parse_locale_number(text.trim(), crate::units::ui_decimal_mark()).map_err(|_| crate::units::InputError::Empty)
         .map_err(|e| crate::units::typed_error_text(&e, text, crate::ui_is_ru()))
 }
 

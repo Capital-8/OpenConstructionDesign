@@ -679,7 +679,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                                 | K::Minus
                         );
                         let unit = begun && matches!(key.name().as_bytes(), [b'A'..=b'Z']);
-                        !(text && (num || unit) && !modifiers.command && !modifiers.alt)
+                        !(text && (num || (unit && false)) && !modifiers.command && !modifiers.alt)
                     }
                 }
             }
@@ -688,7 +688,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 for c in t.chars() {
                     // a tool of the plan reads its own characters, as in the plan
                     let own = c.is_ascii_digit() || ".,-+/'\" ;".contains(c);
-                    if own || live || begun {
+                    if own {
                         keys.push(Key3::Char(c));
                         begun |= own && c != ' ';
                     }

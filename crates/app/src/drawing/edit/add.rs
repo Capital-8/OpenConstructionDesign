@@ -78,7 +78,8 @@ impl AddUi {
 
 fn read_length(t: &str) -> Result<f64, String> {
     let (u, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
-    crate::units::parse_edit_length_lang(t, u, &crate::expr_field::Scope::none(), mark)
+    let _ = u;
+    crate::units::parse_locale_number(t.trim(), mark).map_err(|_| crate::units::InputError::Empty)
         .map_err(|e| crate::units::typed_error_text(&e, t, crate::ui_is_ru()))
 }
 

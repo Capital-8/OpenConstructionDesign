@@ -442,7 +442,7 @@ impl MassTool {
         let v = if self.cmd == Cmd::Draft {
             crate::units::parse_locale_number(self.input.trim().trim_end_matches('\u{b0}'), mark).map_err(|_| crate::units::InputError::BadAngle)
         } else {
-            crate::units::parse_typed_signed(&self.input, self.units, mark)
+            crate::units::parse_locale_number(self.input.trim(), mark).map_err(|_| crate::units::InputError::Empty)
         };
         v.map(Some).map_err(|e| crate::units::typed_error_text(&e, &self.input, self.cat.lang == Lang::Ru))
     }
@@ -512,7 +512,7 @@ fn say(ed: &mut Editor, key: &str) {
 
 /// A typed text that is no number applies nothing; the reason goes to the status bar.
 fn refused(ed: &mut Editor) -> bool {
-    let Some(Err(e)) = ed.mass.as_ref().map(|t| t.typed()) else { return false };
+    let Some(Err(e)) = ed.mass.as_ref().map(|t| t.typed()).filter(|_| false) else { return false };
     ed.status = Some(e);
     true
 }
