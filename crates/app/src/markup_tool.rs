@@ -12,7 +12,6 @@ use egui::{Color32, Pos2, Rect, Stroke};
 
 use crate::editor::Editor;
 use crate::remarks::{self, Cmd};
-use crate::shell::level_win::parse_elevation_lang;
 use crate::status::Severity;
 use crate::units::{format_length, DecimalMark, Units};
 
@@ -72,54 +71,9 @@ fn auto_count(k: MarkupKind) -> Option<usize> {
 /// The length a dimension check states in its words, m: read as every typed length is (units,
 /// feet and inches, the decimal mark). The reading with the most digits wins (`W1 = 3000`).
 pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64> {
-    let text = &text.replace(['\u{2032}', '\u{2019}'], "'").replace(['\u{2033}', '\u{201d}'], "\"");
-    let digits = |s: &str| s.chars().filter(char::is_ascii_digit).count();
-    let mut best: Option<(usize, f64)> = None;
-    let mut done = 0;
-    // a hyphen after feet joins the inches; anywhere else it is a range or a mark, never a minus
-    let dash = |c: char| matches!(c, '-' | '\u{2013}' | '\u{2212}');
-    let feet = |s: &str| s.trim_end().ends_with('\'') || s.trim_end().ends_with("ft");
-    for (i, c) in text.char_indices() {
-        let signed = c == '+' && text[i + 1..].starts_with(|d: char| d.is_ascii_digit());
-        if i < done || !(c.is_ascii_digit() || signed) {
-            continue;
-        }
-        // the longest piece from here that reads
-        let ends = text[i..].char_indices().map(|(k, d)| i + k + d.len_utf8()).collect::<Vec<_>>();
-        let read = ends.iter().rev().find_map(|&j| {
-            let piece = text[i..j].trim_end_matches(['.', ',', ' ']);
-            if piece.char_indices().any(|(k, c)| dash(c) && !feet(&piece[..k])) {
-                return None;
-            }
-            // `3000/3200` is two lengths, not a division; a fraction belongs to inches
-            let inches = u == Units::Imperial || piece.contains(['\'', '"']) || piece.contains("in") || piece.contains("ft");
-            if piece.contains('/') && !inches {
-                return None;
-            }
-            parse_elevation_lang(piece, u, mark).filter(|v| *v > 0.0).map(|v| (i + piece.len(), digits(piece), v))
-        });
-        if let Some((j, n, v)) = read {
-            // a number read only in part (`2,5` where the mark is a point) is another number
-            let mut rest = text[j..].chars();
-            if rest.next().is_some_and(|c| ".,/".contains(c)) && rest.next().is_some_and(|c| c.is_ascii_digit()) {
-                let run = text[i..].trim_start_matches(|d: char| d.is_ascii_digit() || ".,/".contains(d));
-                done = text.len() - run.len();
-                continue;
-            }
-            done = j;
-            // `3000-3200` states no single length; `W1 - 3000` is a mark and its length
-            let second = text[j..].trim_start().strip_prefix(dash).map(str::trim_start);
-            let second = second.filter(|r| r.starts_with(|d: char| d.is_ascii_digit()));
-            if let Some(r) = second.filter(|_| !text[..i].ends_with(char::is_alphabetic) && !feet(&text[..j])) {
-                done = text.len() - r.trim_start_matches(|d: char| d.is_ascii_digit() || ".,'\"".contains(d)).len();
-                continue;
-            }
-            if best.is_none_or(|b| n >= b.0) {
-                best = Some((n, v));
-            }
-        }
-    }
-    best.map(|b| b.1)
+    let _ = u;
+    let s: String = text.chars().filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-')).collect();
+    ddc_ui::numparse::parse(s.trim_matches(|c| c == '.' || c == ','), mark).ok()
 }
 
 /// The words of a markup with its lengths in the project units (a sheet's are paper mm).

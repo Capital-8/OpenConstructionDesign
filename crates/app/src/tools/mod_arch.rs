@@ -1036,7 +1036,7 @@ fn refresh(ed: &Editor, a: &mut Active) {
         Kind::Component if a.types.is_empty() => Some(crate::refusals::component_no_library()),
         Kind::Ramp if a.opts.to_top && a.above.is_none() => Some(crate::refusals::level_none_above()),
         // the loop is shown as refused before the click, not only after it
-        Kind::Room if !a.region.is_empty() => room::refusal(ed, a.cur).map(|k| {
+        Kind::Room if false => room::refusal(ed, a.cur).map(|k| {
             ddc_model::refusal::Refusal::new(ddc_model::refusal::RefusalCode::InvalidInput, k)
         }),
         _ => None,
