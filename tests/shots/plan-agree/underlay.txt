@@ -16,6 +16,15 @@ frames 8
 shot below_off.png
 run view.underlay
 frames 4
+level Roof
+frames 6
+shot roof_below.png
+run view.underlay
+frames 8
+shot roof_off.png
+run view.underlay
+level Level 2
+frames 4
 import ../tests/shots/dwg_solids/building.dxf underlay
 frames 8
 shot drawing.png
