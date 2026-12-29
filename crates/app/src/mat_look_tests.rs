@@ -243,3 +243,104 @@ fn a_see_through_body_stays_clear_with_a_texture_and_by_its_opacity() {
         assert_eq!(texture::layer_of(tag).is_some(), slot && !clear, "{material}: {tag:#x}");
     }
 }
+
+/// Looks (texture names) of the up, down and upright faces of the one element with a layered type.
+fn worn(ed: &mut Editor, c: &mut scene3d::Cache, cat: crate::edit3d::pick::Cat, id: i64) -> [Vec<String>; 3] {
+    let (sc, ts) = scene3d::compose_with(ed, c);
+    let slab = crate::edit3d::pick::Target::new(cat, id);
+    let n = ts.iter().position(|t| *t == slab).map(|k| crate::scene_ids::EXT_BASE + k as u32);
+    let mut out: [Vec<String>; 3] = Default::default();
+    for m in sc.meshes.iter().filter(|m| Some(m.element) == n) {
+        // gutters and copings carry a colour of their own
+        let Some(l) = texture::layer_of(m.tag) else { continue };
+        let key = CACHE.with(|c| c.borrow().as_ref().map(|c| c.all_keys[l as usize].clone())).unwrap();
+        let look = key.split('|').nth(1).unwrap_or_default().to_string();
+        for t in &m.triangles {
+            let [a, b, c] = t.map(|i| ddc_render::glam::Vec3::from(m.positions[i as usize]));
+            let z = (b - a).cross(c - a).normalize_or_zero().z;
+            let side = if z > 0.5 { 0 } else if z < -0.5 { 1 } else { 2 };
+            if !out[side].contains(&look) {
+                out[side].push(look.clone());
+            }
+        }
+    }
+    out
+}
+
+/// The whole roof wore the look of its thickest layer, the insulation: the outside layer decides
+/// what is seen from outside, the inside layer what is seen from below.
+#[test]
+fn a_roof_wears_its_outside_layer_above_and_its_inside_layer_below() {
+    use ddc_model::{LayerSpec, RoofKind, RoofSpec};
+    for slope in [35.0, 2.0] {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layers = [("tile", 0.02), ("insulation", 0.2), ("wood", 0.02)].map(|(m, t)| LayerSpec { material: m.into(), thickness: t });
+        let slab_type = ed.model.add_slab_type("R", &layers).unwrap();
+        let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+        let kind = RoofKind::Footprint { ring, slopes: vec![Some(slope), None, Some(slope), None], mansard: None };
+        let id = ed.model.add_roof(&RoofSpec { level: ed.level, slab_type, offset: 3.0, overhang: 0.3, fascia: 0.0, kind }).unwrap();
+        ed.reload().unwrap();
+        let mut c = scene3d::Cache::default();
+        let [up, down, side] = worn(&mut ed, &mut c, crate::edit3d::pick::Cat::Roof, id);
+        assert_eq!((up, down), (vec!["tile".to_string()], vec!["wood".to_string()]), "slope {slope}");
+        assert!(!side.contains(&"insulation".to_string()), "slope {slope}: the edges show {side:?}");
+    }
+}
+
+/// The pieces of an unchanged element stay the same meshes: the renderer uploads by pointer.
+#[test]
+fn the_pieces_of_a_layered_roof_are_kept_between_builds() {
+    use ddc_model::{LayerSpec, RoofKind, RoofSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layers = [("tile", 0.02), ("insulation", 0.2), ("wood", 0.02)].map(|(m, t)| LayerSpec { material: m.into(), thickness: t });
+    let slab_type = ed.model.add_slab_type("R", &layers).unwrap();
+    let ring = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let kind = RoofKind::Footprint { ring, slopes: vec![Some(30.0), None, Some(30.0), None], mansard: None };
+    ed.model.add_roof(&RoofSpec { level: ed.level, slab_type, offset: 3.0, overhang: 0.3, fascia: 0.0, kind }).unwrap();
+    ed.reload().unwrap();
+    let mut c = scene3d::Cache::default();
+    let mut dressed = || -> Vec<usize> {
+        let (sc, _) = scene3d::compose_with(&mut ed, &mut c);
+        sc.meshes.iter().filter(|m| texture::layer_of(m.tag).is_some()).map(|m| std::sync::Arc::as_ptr(m) as usize).collect()
+    };
+    let first = dressed();
+    assert!(first.len() >= 2, "{first:?}");
+    assert_eq!(first, dressed());
+}
+
+/// The top of a floor shows its covering, its underside the lining, whatever is thickest.
+#[test]
+fn a_slab_wears_its_covering_above_and_its_lining_below() {
+    use ddc_model::{LayerSpec, SlabSpec};
+    let mut ed = Editor::new_in_memory().unwrap();
+    let layers = [("oak", 0.02), ("concrete", 0.2), ("gypsum", 0.02)].map(|(m, t)| LayerSpec { material: m.into(), thickness: t });
+    let slab_type = ed.model.add_slab_type("F", &layers).unwrap();
+    let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)];
+    let id = ed.model.add_slab(&SlabSpec { level: ed.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    ed.reload().unwrap();
+    let texl = super::layers(&ed);
+    let flat = |z: f32| [[0.0, 0.0, z], [6.0, 0.0, z], [6.0, 4.0, z], [0.0, 4.0, z]];
+    let m = ddc_render::SceneMesh {
+        element: 1,
+        tag: ddc_render::TAG_SLAB,
+        positions: [flat(0.0), flat(0.24)].concat(),
+        triangles: vec![[4, 5, 6], [4, 6, 7], [0, 2, 1], [0, 3, 2], [0, 1, 5], [0, 5, 4]],
+    };
+    let parts = texl.split("slab", id, &m, m.tag).expect("the faces look different");
+    let look = |z: f32| {
+        let p = parts.iter().find(|p| p.triangles.iter().any(|t| t.iter().all(|&i| p.positions[i as usize][2] == z))).unwrap();
+        let l = texture::layer_of(p.tag).unwrap() as usize;
+        CACHE.with(|c| c.borrow().as_ref().map(|c| c.all_keys[l].clone())).unwrap()
+    };
+    assert!(look(0.24).starts_with("look|wood|"), "{}", look(0.24));
+    assert!(look(0.0).starts_with("look|plaster|"), "{}", look(0.0));
+    let side = texl.elem("slab", id, m.tag);
+    assert!(parts.iter().any(|p| p.tag == side), "the edge keeps the thickest layer");
+    // two layers of one look need no splitting
+    let same = [("screed", 0.06), ("insulation", 0.04), ("concrete", 0.19)].map(|(m, t)| LayerSpec { material: m.into(), thickness: t });
+    let slab_type = ed.model.add_slab_type("G", &same).unwrap();
+    let outer = vec![(0.0, 9.0), (6.0, 9.0), (6.0, 12.0), (0.0, 12.0)];
+    let id = ed.model.add_slab(&SlabSpec { level: ed.level, slab_type, offset: 0.0, outer, holes: vec![] }).unwrap();
+    ed.reload().unwrap();
+    assert!(super::layers(&ed).split("slab", id, &m, m.tag).is_none());
+}

@@ -3628,6 +3628,49 @@ mod tests {
         assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, above, below):\n{list}");
     }
 
+    /// An upright edge in the face of another body flush with its own is an unbroken line: its depth
+    /// was taken from its own body a pixel aside, behind the slanted face seen, and it came out dashed.
+    #[test]
+    fn an_edge_flush_with_another_body_is_unbroken() {
+        let (rgb, size) = ([200, 200, 198], (256_u32, 160_u32));
+        let s = Scene::new(vec![block(1, rgb, [0., 0., -1.5], [3., 1., 1.5]), block(2, rgb, [0., 0., -1.5], [6., 1., 1.5])]);
+        let mut got = vec![];
+        for distance in [8.0_f32, 60.0, 300.0] {
+            for yaw in [-0.7_f32, -1.1, -1.4, -2.0, -2.5] {
+                for pitch in [0.02_f32, 0.3] {
+                    let cam = eye_at(yaw, pitch, distance);
+                    let vp = cam.view_proj(size.0 as f32 / size.1 as f32);
+                    let Ok(img) = render_rgba(&s, &cam, size, &Look::default()) else {
+                        return gpu_skipped(NO_PICTURE);
+                    };
+                    let sum = |x: usize, y: usize| px(&img, x, y).iter().map(|&v| i32::from(v)).sum::<i32>();
+                    let (mut seen, mut all, mut gap) = (0, 0, vec![]);
+                    for k in 8..92 {
+                        let c = vp * Vec3::new(3.0, 0.0, -1.5 + 3.0 * k as f32 / 100.0).extend(1.0);
+                        let (x, y) = ((c.x / c.w * 0.5 + 0.5) * size.0 as f32, (0.5 - c.y / c.w * 0.5) * size.1 as f32);
+                        if x < 7.0 || y < 2.0 || x > size.0 as f32 - 8.0 || y > size.1 as f32 - 3.0 {
+                            continue;
+                        }
+                        let (x, y) = (x as usize, y as usize);
+                        let line = (x - 1..=x + 1).map(|x| sum(x, y)).min().unwrap();
+                        let face = sum(x - 5, y).min(sum(x + 5, y));
+                        all += 1;
+                        if line + 8 < face {
+                            seen += 1;
+                        } else {
+                            gap.push((x, y, line, face));
+                        }
+                    }
+                    assert!(all > 40, "the edge is in the picture: {all}");
+                    gap.truncate(3);
+                    got.push((seen * 100 >= all * 95, format!("{distance} m, yaw {yaw}, pitch {pitch}: {seen} of {all}, gaps {gap:?}")));
+                }
+            }
+        }
+        let list = got.iter().map(|g| g.1.as_str()).collect::<Vec<_>>().join("\n");
+        assert!(got.iter().all(|g| g.0), "edge broken (x, y, line, face):\n{list}");
+    }
+
     /// Presets light a wall facing the evening sun by the time of day: evening warmer than
     /// noon, overcast not warmer than noon.
     #[test]

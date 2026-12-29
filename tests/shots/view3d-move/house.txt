@@ -44,3 +44,8 @@ shot walk.png
 run view.projection
 frames 10
 shot walk_parallel.png
+run view.projection
+run view.zoom_fit
+run view.style_realistic
+frames 30
+shot realistic.png
