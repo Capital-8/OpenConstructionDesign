@@ -250,6 +250,7 @@ fn graphics_set(m: &mut Model, v: ViewKey, t: &str) -> Result<(), Error> {
         g.grids_3d = new.grids_3d;
         g.show_loads = new.show_loads;
         g.show_marks = new.show_marks;
+        g.dim_style = new.dim_style;
         g.filters = new.filters;
         g.range = new.range;
         Ok(())

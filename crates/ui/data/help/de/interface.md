@@ -13,7 +13,7 @@ Ansichten öffnen sich in Registerkarten über der Zeichenfläche. [[cmd:view.go
 ## steps
 1. Der Projektbrowser zeigt den Baum aus Geschossen, Schnitten, Ansichten, Planblättern und Listen. Ein Doppelklick öffnet eine Ansicht in einer Registerkarte.
    In der Zeile einer Ansicht oder eines Geschosses öffnet `Enter` sie, `F2` benennt sie um und `Del` löscht sie (ein Rückgängig-Schritt); dieselben Befehle stehen im Kontextmenü der Zeile und in der Palette.
-2. In der Multifunktionsleiste eine Registerkarte ("Architektur", "Tragwerk", "Formen", "Daten", ...) und ein Werkzeug wählen. Die Auswahl eines Elements zeigt die Registerkarte "Ändern | Kategorie".
+2. In der Multifunktionsleiste eine Registerkarte ("Architektur", "Tragwerk", "Volumenmodell", "Daten", ...) und ein Werkzeug wählen. Die Auswahl eines Elements zeigt die Registerkarte "Ändern | Kategorie".
 3. Der Eigenschaftenbereich zeigt die Parameter und den Typ der Auswahl.
 4. Die Statusleiste zeigt den Hinweis zum aktiven Werkzeug (Schritte und Tasten); eingegebene Zahlen erscheinen neben dem Cursor.
 5. Die Statusleiste zeigt außerdem den Autosave-Status und den Warnungszähler.

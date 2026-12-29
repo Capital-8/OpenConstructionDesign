@@ -283,7 +283,7 @@ impl EditorApp {
             return;
         }
         let first = self.warnings.0 == (u64::MAX, 0);
-        let before = self.warn_seen;
+        let before = self.warn_seen.saturating_sub(self.roof_pass.shown);
         let Some(found) = self.check_model(key) else {
             return;
         };
@@ -306,6 +306,7 @@ impl EditorApp {
             ws.iter().rposition(|w| !old.contains(&(w.table, w.id, &w.message)))
         };
         self.warnings = (key, ws);
+        self.roof_pass.redo();
         self.warn_uniq = dedupe_pairs(&self.warnings.1);
         self.level_totals = found.totals;
         self.plan.warn_walls = self
@@ -516,7 +517,8 @@ impl EditorApp {
         let th = &self.sh.theme;
         let uniq = &self.warn_uniq;
         let n = uniq.len();
-        let stale = self.warnings_stale();
+        let stale = self.warnings_stale() || self.roof_pass.pending();
+        let roofs_off = self.roof_pass.off;
         let (mut errors, mut rest): (Vec<_>, Vec<_>) =
             uniq.iter().partition(|w| super::faults::tone_of(w) == super::faults::Tone::Error);
         // the fault list knows each element's level; the current level comes first
@@ -537,6 +539,9 @@ impl EditorApp {
         .open(&mut open)
         .show(ctx, |ui| {
             act = super::model_state::section(ui, th, c, &state);
+            if roofs_off {
+                ui.label(RichText::new(c.t("warn.roof_later")).weak());
+            }
             // no warnings: the empty note says it once; the count line would repeat it
             if n == 0 {
                 kit::empty_note(ui, c.t(if stale { "gen.checking" } else { "faults.none" }), None);

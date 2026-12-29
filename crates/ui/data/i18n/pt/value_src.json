@@ -5,7 +5,7 @@
  "value_src.ai_fill_note": "Preenchido por IA. Não comprova a conformidade com o código; verifique com os dados do projeto.",
  "value_src.src.user": "um utilizador",
  "value_src.src.ai": "o assistente de IA",
- "value_src.src.spreadsheet": "importação de uma planilha",
+ "value_src.src.spreadsheet": "importação de uma folha de cálculo",
  "value_src.src.ifc": "importação IFC",
  "value_src.src.generator": "um gerador de IA",
  "value_src.src.rule_fix": "uma correção de verificação por IA",

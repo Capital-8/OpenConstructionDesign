@@ -13,7 +13,7 @@
  "io.w.est_priced_pct": "已计价体积，%",
  "io.w.est_part_unpriced": "{of} 个层中有 {n} 个无单价",
  "io.w.fixed_point": "固定点",
- "io.w.ifcImpStoreysFlat": "楼层：放置均位于同一平面，标高取自 Elevation 属性",
+ "io.w.ifcImpStoreysFlat": "标高：放置均位于同一平面，标高取自 Elevation 属性",
  "io.w.ifcImpStoreysDisagree": "楼层：放置与 Elevation 不一致，采用放置",
  "io.w.ifcImpComponentUnread": "{type} #{id}：构件未读取：{why}",
  "io.w.ifcImpOpeningOutside": "洞口{who}：位于其墙体之外，已跳过",
@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} 个构件：长度已从英寸换算为米",
  "io.w.ifcImpFeet": "{n} 个构件：长度已从英尺换算为米",
  "io.w.ifcImpByHeight": "{n} 个 {class}：不在文件的任何楼层中，已按高度归入楼层",
+ "io.w.ifcImpClassesLeft": "未采用文件中选择的 IFC 类，本项目已有构件或自己的选择：{list}",
  "io.w.ifcImpPhaseLine": "{n} 个构件：{how}",
  "io.w.ifcImpOpenJoints": "{n} 处：管道或风管管段在文件中相接但没有管件，保留为带开放接口的独立管段，未添加弯头（如需连接两段，请清除它们的 {property} 属性）",
  "io.w.ifcImpStatusIn": "文件中的状态为 {status}",
@@ -83,5 +84,6 @@
  "io.w.compImpNoTriangles": "已跳过 {n} 个没有三角形的图元",
  "io.w.compImpNotClosed": "这些网格合起来并未闭合：体积为 0",
  "io.w.compImpFewCorners": "有 {n} 个面的顶点少于 3 个",
- "io.w.compImpNotTessellated": "{n} × {type} 未进行三角剖分"
+ "io.w.compImpNotTessellated": "{n} × {type} 未进行三角剖分",
+ "io.w.u_typical": "包含典型值，请核对：{materials}"
 }

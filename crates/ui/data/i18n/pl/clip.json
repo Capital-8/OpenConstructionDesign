@@ -1,5 +1,5 @@
 {
- "cmd.edit.paste_levels": "Wklej do zaznaczonych kondygnacji…",
+ "cmd.edit.paste_levels": "Wklej do zaznaczonych poziomów…",
  "cmd.mod.unjoin": "Rozłącz geometrię",
  "cmd.mod.switch_join": "Zamień kolejność łączenia",
  "cmd.mod.group_select": "Zaznacz całą grupę",
@@ -15,8 +15,8 @@
  "clip.materials_differ": "{n} materiałów różni się od tych o tych samych nazwach; zachowano istniejące",
  "clip.clip_empty": "Schowek jest pusty: najpierw skopiuj elementy",
  "clip.paste_hint": "Kliknij punkt wstawienia. Enter wkleja w kursorze, Esc anuluje",
- "clip.levels_prompt": "Wklej do których kondygnacji",
- "clip.levels_none": "Nie zaznaczono kondygnacji",
+ "clip.levels_prompt": "Na które poziomy wkleić",
+ "clip.levels_none": "Nie zaznaczono poziomu",
  "clip.paste_action": "Wklej",
  "clip.match_need_sample": "Zaznacz próbkę, potem rozpocznij Dopasuj właściwości",
  "clip.match_hint": "Klikaj elementy tej samej kategorii. Esc kończy",

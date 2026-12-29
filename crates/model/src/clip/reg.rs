@@ -50,6 +50,7 @@ pub(super) const LANE_SPECS: &[Spec] = &[
         dicts: &[
             ("text_style", "anno_text_style"),
             ("line_style", "anno_line_style"),
+            ("dim_style", "anno_dim_style"),
         ],
         tx: &[("data", Tx::AnnoJson)],
         ..B
@@ -117,7 +118,21 @@ pub(super) const LANE_DICTS: &[Dict] = &[
         create: true,
     },
     Dict {
+        t: "tag_type",
+        key: &["name"],
+        fks: &[("text_style", "anno_text_style")],
+        children: &[],
+        create: true,
+    },
+    Dict {
         t: "anno_line_style",
+        key: &["name"],
+        fks: &[],
+        children: &[],
+        create: true,
+    },
+    Dict {
+        t: "anno_dim_style",
         key: &["name"],
         fks: &[],
         children: &[],
@@ -176,6 +191,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("shaft_cut", "derived"),
     ("solid_cut", "derived"),
     ("host_cut", "derived: which component cuts which host"),
+    ("host_cut_reveal", "derived: which of these cuts are only the overlap around an opening"),
     ("opening_shape", "derived: openings cut by the shape of their family"),
     ("solid_base", "derived: quantities before voids"),
     ("comp_thumb", "derived"),
@@ -240,6 +256,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("sheet_set", "project level"),
     ("sheet_set_item", "project level"),
     ("viewport", "project level"),
+    ("dependent_view", "project level"),
     ("view_phase", "project level"),
     ("param", "project level"),
     ("site_info", "project level"),

@@ -5,7 +5,7 @@
  "import_queue.import_again": "Importar novamente",
  "import_queue.kept": "A importação concluída é mantida",
  "import_queue.open_it": "Abrir",
- "import_queue.sum.head": "importação: {editable} editáveis (paredes {walls}, aberturas {open}, lajes {slabs}, divisões {rooms}, outros {other}), {meshes} como malha",
+ "import_queue.sum.head": "importação: {editable} editáveis (paredes {walls}, aberturas {open}, lajes {slabs}, compartimentos {rooms}, outros {other}), {meshes} como malha",
  "import_queue.sum.unchanged": ", sem alterações {n}",
  "import_queue.sum.updated": ", atualizados {n}",
  "import_queue.sum.missing": ", não existem na origem {n} (mantidos)",

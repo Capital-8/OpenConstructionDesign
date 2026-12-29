@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Siatka płyt",
+ "ceiling_grid.on": "Rozłóż płyty",
+ "ceiling_grid.centred": "Wyśrodkowana",
+ "ceiling_grid.corner": "Od narożnika",
+ "ceiling_grid.click": "Od miejsca kliknięcia",
+ "ceiling_grid.full": "Całe płyty",
+ "ceiling_grid.cut": "Docinane płyty",
+ "ceiling_grid.joints": "Długość spoin",
+ "ceiling_grid.centre": "Wyśrodkuj siatkę",
+ "ceiling_grid.x": "Początek X",
+ "ceiling_grid.y": "Początek Y"
+}

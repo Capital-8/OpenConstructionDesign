@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "দেয়ালে অবস্থান",
+ "opening_reveal.from": "যেখান থেকে মাপা",
+ "opening_reveal.axis": "দেয়ালের অক্ষ",
+ "opening_reveal.outer": "বাইরের পৃষ্ঠ",
+ "opening_reveal.inner": "ভিতরের পৃষ্ঠ",
+ "opening_reveal.layer": "স্তর {n}-এর বাইরের দিক: {name}",
+ "opening_reveal.offset": "ভিতরের দিকে সরণ",
+ "opening_reveal.over": "ফ্রেমের উপর দেয়াল",
+ "opening_reveal.left": "বাম, বাইরে থেকে দেখা",
+ "opening_reveal.right": "ডান, বাইরে থেকে দেখা",
+ "opening_reveal.why.wall": "আয়তাকার ফাঁক: দেয়াল বাঁকা, হেলানো বা স্তূপীকৃত",
+ "opening_reveal.why.family": "আয়তাকার ফাঁক: ফ্যামিলি ফ্রেমের গভীরতা দেয় না বা নিজস্ব আকৃতি কাটে",
+ "opening_reveal.why.joint": "আয়তাকার ফাঁক: দেয়ালের প্রান্ত, কোণ বা সংযোগ খুব কাছে",
+ "opening_reveal.why.edge": "আয়তাকার ফাঁক: দেয়ালের কিনারা বা অন্য ফাঁক খুব কাছে",
+ "opening_reveal.why.size": "আয়তাকার ফাঁক: ওভারল্যাপের পরে কিছুই খোলা থাকে না"
+}

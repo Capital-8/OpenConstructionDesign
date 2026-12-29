@@ -202,7 +202,7 @@
  "whereis.ann.tag": "etiket, billedtekst, markering, elementmærke",
  "whereis.ann.text": "note, annoteringstekst, etiketttekst",
  "whereis.ann.cloud": "revisionssky, rødstreg, markering",
- "whereis.ann.region": "skraffering, udfyldt område, udfyldning, mønsterudfyldning",
+ "whereis.ann.region": "skraffering, udfyldt område, udfyldning, mønsterudfyldning, maske",
  "whereis.ann.detail_line": "linje, polylinje, tegnelinje, 2D-linje",
  "whereis.ann.spot_elev": "kotemærke, højdemærke, punktkote, kotemærke",
  "whereis.app.history": "fortrydelseshistorik, journal, historikliste",

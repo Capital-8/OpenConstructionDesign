@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} عنصرًا: حُوّلت الأطوال من البوصة إلى المتر",
  "io.w.ifcImpFeet": "{n} عنصرًا: حُوّلت الأطوال من القدم إلى المتر",
  "io.w.ifcImpByHeight": "{n} {class}: غير موجودة في أي طابق في الملف، ووُضعت في طابق حسب الارتفاع",
+ "io.w.ifcImpClassesLeft": "لم تؤخذ فئات IFC المختارة في الملف، ففي هذا المشروع مكونات أو اختيار خاص به: {list}",
  "io.w.ifcImpPhaseLine": "{n} عنصرًا: {how}",
  "io.w.ifcImpOpenJoints": "{n} موضعًا: تلتقي مسارات الأنابيب أو مجاري الهواء دون وصلة في الملف، فأُبقيت مسارات منفصلة بوصلة مفتوحة دون إضافة كوع (لربط مسارين، امسح خاصية {property} منهما)",
  "io.w.ifcImpStatusIn": "الحالة {status} في الملف",
@@ -83,5 +84,6 @@
  "io.w.compImpNoTriangles": "تم تخطي {n} من العناصر الأولية الخالية من المثلثات",
  "io.w.compImpNotClosed": "الشبكات غير مغلقة معًا: الحجم 0",
  "io.w.compImpFewCorners": "{n} أوجه تحتوي على أقل من 3 أركان",
- "io.w.compImpNotTessellated": "{n} × {type} لم تُقسَّم إلى مثلثات"
+ "io.w.compImpNotTessellated": "{n} × {type} لم تُقسَّم إلى مثلثات",
+ "io.w.u_typical": "يحتوي على قيم نموذجية، يرجى التحقق منها: {materials}"
 }

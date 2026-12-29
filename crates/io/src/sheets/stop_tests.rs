@@ -38,7 +38,7 @@ fn crowded_room() -> PlanView {
         cut: Some((12.0, 10.0)),
     };
     let cut = ViewPrim::SectionCut { table: "slab", element: 1, material: "concrete".into(), rings: comb, holes: vec![] };
-    PlanView { prims: vec![cut, tag], bbox: [-6.0, -5.0, 6.0, 5.0] }
+    PlanView { prims: vec![cut, tag], bbox: [-6.0, -5.0, 6.0, 5.0], dims: None }
 }
 
 /// The name search stopped halfway gives no place: the view is an error, never a sheet with the

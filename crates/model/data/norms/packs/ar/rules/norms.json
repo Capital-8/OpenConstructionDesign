@@ -29,6 +29,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Main stair riser between 0.15 and 0.18 m (0.16 m max for accessible stairs in mass-use buildings); 2R+G must be 0.60-0.63 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.riser"
@@ -62,6 +63,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Main stair tread (going) between 0.26 and 0.30 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.tread"
@@ -95,6 +97,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "General minimum clear width of a main stair is 1.20 m (1.10 m on narrow lots up to 8.66 m wide)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.sw"
@@ -126,6 +129,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "No separate house value found; the main-stair riser range of 0.15-0.18 m applies."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.house.riser"
@@ -157,6 +161,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "No separate house value found; the main-stair going range of 0.26-0.30 m applies."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.house.tread"
@@ -188,6 +193,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "A stair serving a single dwelling, or a multi-dwelling plot with four or fewer units, needs only 1.00 m clear width."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.house.sw"
@@ -226,6 +232,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "First-class (permanent habitation or work) rooms need clear height of 2.60 m regardless of area; service rooms 2.10-2.30 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.res.h"
@@ -261,6 +268,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Permanent work rooms are first class at 2.60 m; third-class rooms for commerce and trade need 2.40 m up to 16 m2, 2.60 to 50 m2, 2.80 above."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.off.h"
@@ -297,6 +305,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Horizontal corridors need a minimum side of 1.20 m with 1.50 m widenings every 20 m; exterior routes 1.50 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.acc.corr"
@@ -330,6 +339,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "On upper floors no point may be farther than 30 m from a protected exit stair, halved in basements."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.egr.res"
@@ -362,6 +372,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "The same 30 m limit to a protected exit stair applies to office floors; no separate office value exists."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.egr.off"
@@ -396,6 +407,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Permanent-use rooms need daylight opening area of floor area divided by 15 for a side opening free of cover (divided by 12 under a covered part)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "ar.day"

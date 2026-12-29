@@ -3,7 +3,7 @@
  "gen.rule.detail.door.double_from.title": "両開きにする幅",
  "gen.rule.detail.door.double_from.desc": "この幅以上のドアは両開きで描画されます。",
  "gen.rule.detail.door.glazed_from.title": "ガラス入口にする幅",
- "gen.rule.detail.door.glazed_from.desc": "この幅以上のドアには、ガラス入り枠付き扉と引き手が付きます。",
+ "gen.rule.detail.door.glazed_from.desc": "この幅以上のドアには、ガラス入り枠付きドアと引き手が付きます。",
  "gen.rule.detail.door.handle_z.title": "ドアハンドル高さ",
  "gen.rule.detail.door.handle_z.desc": "仕上げ床からレバーハンドルまでの高さ。",
  "gen.rule.detail.window.pane.title": "ガラスフィールド幅",

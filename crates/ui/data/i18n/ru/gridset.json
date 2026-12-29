@@ -1,8 +1,8 @@
 {
  "ai.issue.skipped": "{0} {1} пропущен: {2}",
  "ai.issue.skipped_more": "Ещё пропущено элементов: {0}",
- "ai.schedule.rows": "Ведомость: {cat}, строк: {n}",
- "ai.schedule.open": "Открыть ведомость",
+ "ai.schedule.rows": "Спецификация: {cat}, строк: {n}",
+ "ai.schedule.open": "Открыть спецификацию",
  "cmd.arch.grid_set": "Набор осей",
  "cmd.arch.grid_set.desc": "Создаёт сразу два семейства осей: число, шаг, первая марка (1, 2, 3 или А, Б, В), угол и начало. Один шаг отмены.",
  "gridset.title": "Набор осей",

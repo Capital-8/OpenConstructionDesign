@@ -187,6 +187,9 @@ fn deleting_the_roof_takes_its_elements_and_one_undo_brings_all_back() {
     let t = family(&mut s.m, "Hatch", "none", false, Some(0.15));
     let (a, b) = (s.put(t, 3.0, 4.0), s.put(t, 7.0, 4.0));
     let (at, body) = (s.matrix(a), s.body());
+    let tag = s.m.tag_element(s.level, crate::TagHost::Comp(a), false).unwrap();
+    let lost = s.m.annotations_of_deleted(&[("roof", s.roof)]).unwrap();
+    assert_eq!(lost.iter().map(|l| (l.id, l.owner.1)).collect::<Vec<_>>(), vec![(tag, s.roof)]);
     s.m.delete_roof(s.roof).unwrap();
     assert!(s.m.components(None).unwrap().is_empty());
     s.m.undo().unwrap();

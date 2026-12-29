@@ -21,7 +21,7 @@
  "off_why.no_undo": "Nichts rückgängig zu machen",
  "off_why.no_redo": "Nichts wiederherzustellen",
  "off_why.no_other": "Kein anderer Typ als Ersatz vorhanden",
- "off_why.no_level_above": "Darüber gibt es keine Ebene",
+ "off_why.no_level_above": "Darüber gibt es kein Geschoss",
  "off_why.no_value": "Dieser Operator hat keinen Wert",
  "off_why.in_use": "Wird verwendet",
  "off_why.unsaved": "Zuerst speichern",

@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Place in the wall",
+ "opening_reveal.from": "Measured from",
+ "opening_reveal.axis": "Wall axis",
+ "opening_reveal.outer": "Outer face",
+ "opening_reveal.inner": "Inner face",
+ "opening_reveal.layer": "Outer side of layer {n}: {name}",
+ "opening_reveal.offset": "Offset inwards",
+ "opening_reveal.over": "Wall over the frame",
+ "opening_reveal.left": "Left, seen from outside",
+ "opening_reveal.right": "Right, seen from outside",
+ "opening_reveal.why.wall": "Square hole: the wall is curved, leaning or stacked",
+ "opening_reveal.why.family": "Square hole: the family gives no frame depth or cuts a shape of its own",
+ "opening_reveal.why.joint": "Square hole: a wall end, corner or junction is too near",
+ "opening_reveal.why.edge": "Square hole: the wall edge or another opening is too near",
+ "opening_reveal.why.size": "Square hole: the overlaps leave nothing open"
+}

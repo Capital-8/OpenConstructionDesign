@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Up to {name}. The levels above move by the same amount.",
  "level_props.level.storey_down": "Measured from {name}, the level below.",
  "level_props.level.storey_none": "No other level to measure to.",
- "level_props.level.storey_bad": "Enter a height above 0, for example {ex}."
+ "level_props.level.storey_bad": "Enter a height above 0, for example {ex}.",
+ "level_props.level.from": "Reference level",
+ "level_props.level.zero": "Project zero",
+ "level_props.level.from_zero": "{v} from project zero",
+ "level_props.level.storey_under": "Measured up to {name}, the level above.",
+ "level_props.level.plan_sheet": "Create a plan sheet",
+ "level_props.level.plan_sheet_tip": "Puts the plan of the new level on its own sheet. One undo removes both.",
+ "level_props.sheets.pick": "Choose at least one level"
 }

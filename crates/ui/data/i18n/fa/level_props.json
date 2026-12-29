@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "تا {name}. ترازهای بالاتر به همان اندازه جابه‌جا می‌شوند.",
  "level_props.level.storey_down": "از {name}، تراز پایین‌تر، اندازه‌گیری می‌شود.",
  "level_props.level.storey_none": "تراز دیگری برای اندازه‌گیری وجود ندارد.",
- "level_props.level.storey_bad": "ارتفاعی بیشتر از 0 وارد کنید، برای نمونه {ex}."
+ "level_props.level.storey_bad": "ارتفاعی بیشتر از 0 وارد کنید، برای نمونه {ex}.",
+ "level_props.level.from": "تراز مرجع",
+ "level_props.level.zero": "صفر پروژه",
+ "level_props.level.from_zero": "{v} از صفر پروژه",
+ "level_props.level.storey_under": "تا {name}، تراز بالاتر، اندازه‌گیری می‌شود.",
+ "level_props.level.plan_sheet": "ایجاد شیت پلان",
+ "level_props.level.plan_sheet_tip": "پلان تراز جدید را در شیت جداگانه می‌گذارد. یک واگرد هر دو را حذف می‌کند.",
+ "level_props.sheets.pick": "دست‌کم یک تراز انتخاب کنید"
 }

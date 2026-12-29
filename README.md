@@ -12,6 +12,8 @@
 <!-- The links touch each other on purpose: the gaps are part of the pictures. -->
 <p align="center"><a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-windows-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-windows-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-windows-dark.svg"><img src="docs/images/readme/btn-windows-light.svg" alt="Download for Windows"></picture></a><a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-macos-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-macos-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-macos-dark.svg"><img src="docs/images/readme/btn-macos-light.svg" alt="Download for macOS (beta)"></picture></a><a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-linux-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-linux-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-linux-dark.svg"><img src="docs/images/readme/btn-linux-light.svg" alt="Download for Linux"></picture></a><br><a href="https://openconstructiondesign.com/demo/"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-browser-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-browser-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-browser-dark.svg"><img src="docs/images/readme/btn-browser-light.svg" alt="Try it in the browser"></picture></a><a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/btn-video-dark-phone.svg"><source media="(max-width: 700px)" srcset="docs/images/readme/btn-video-light-phone.svg"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/btn-video-dark.svg"><img src="docs/images/readme/btn-video-light.svg" alt="Watch the film"></picture></a></p>
 
+<p align="center">If OpenConstructionDesign is useful to you, a star helps other engineers and architects find it.</p>
+
 <p align="center">
   <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/latest"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?label=release&style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/github/v/release/datadrivenconstruction/OpenConstructionDesign?label=release&style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Latest release"></picture></a>
   <a href="https://github.com/datadrivenconstruction/OpenConstructionDesign/releases"><picture><source media="(prefers-color-scheme: dark)" srcset="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?label=downloads&style=flat-square&labelColor=22272E&color=2F353D"><img src="https://img.shields.io/github/downloads/datadrivenconstruction/OpenConstructionDesign/total?label=downloads&style=flat-square&labelColor=F0F0ED&color=E2E2DE" alt="Downloads"></picture></a>
@@ -65,7 +67,7 @@ Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assista
 Any client that speaks MCP over HTTP can connect. It gets the same catalog as the built-in
 assistant, plus 16 for drafts, plans and exports: 241 tools in version 2.1.3.
 
-**With the editor open.** Turn on **MCP server** in the AI settings, copy the setup it shows and
+**With the editor open.** In the AI settings open the **AI agents** tab, turn on **Let AI agents connect**, press **Copy AI agent config** and
 paste it into your client:
 
 ```json
@@ -428,8 +430,7 @@ Short silent clips of walls, openings and properties are on the
 Contributions are welcome; read [CONTRIBUTING.md](CONTRIBUTING.md). Every contributor signs the
 [Contributor License Agreement](CLA.md) and signs off each commit (`git commit -s`). Follow the
 [Code of Conduct](CODE_OF_CONDUCT.md). Questions and ideas go to
-[issues](https://github.com/datadrivenconstruction/OpenConstructionDesign/issues). If the project
-is useful to you, a star helps others find it.
+[issues](https://github.com/datadrivenconstruction/OpenConstructionDesign/issues).
 
 ## Security
 

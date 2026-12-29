@@ -44,7 +44,7 @@
  "ix.snap.angle": "ángulo",
  "ix.snap.grid": "rejilla",
  "ix.snap.intersection": "intersección",
- "ix.snap.gridaxis": "eje de rejilla",
+ "ix.snap.gridaxis": "eje",
  "ix.snap.refplane": "plano de referencia",
  "ix.snap.workplane": "plano de trabajo",
  "ix.snap.nearest": "más cercano",

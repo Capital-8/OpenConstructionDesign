@@ -466,6 +466,8 @@ const WINDOWS_6: &[Window] = &[
     ("qa_save_report", || qa_save_report(AR)),
     ("wall_profile_win", || wall_profile_win(AR)),
     ("pen_sets", || pen_sets(AR)),
+    ("sheet_numbers", || sheet_numbers(AR)),
+    ("dwg_layers", || dwg_layers(AR)),
     ("versions_window", || versions_window(AR)),
 ];
 

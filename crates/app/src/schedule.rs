@@ -7,9 +7,12 @@ pub mod cats;
 pub mod extra;
 pub mod formula;
 pub mod group;
+pub mod linked;
 pub mod multi;
 pub mod multi_ui;
+pub mod paint;
 pub mod recipes;
+pub mod room_cols;
 pub mod rules;
 pub mod ui;
 pub mod views;
@@ -342,6 +345,8 @@ pub struct Table {
     pub levels: std::collections::HashMap<i64, i64>,
     /// The scope in words for a title or note; empty for a table of the editor's level.
     pub scope: String,
+    /// Cell colours by condition, set by the view that shows the table.
+    pub format: Vec<paint::Rule>,
 }
 
 pub fn wall_length(w: &crate::editor::Wall) -> f64 {
@@ -378,8 +383,27 @@ fn t(s: impl Into<String>) -> Val {
     Val::T(s.into())
 }
 
+/// The table a row of `cat` is an element of, for its membership in a design option.
+fn option_table(cat: Cat) -> Option<&'static str> {
+    match cat {
+        Cat::Panels => Some("curtain_wall"),
+        // their rows are sums over other elements
+        Cat::Zones | Cat::Rebar => None,
+        c => c.table(),
+    }
+}
+
+/// Whether rows of `cat` may belong to an option that is not counted ([`ddc_model::Model::not_counted`]).
+fn options_apply(ed: &Editor, cat: Cat) -> bool {
+    let off = ed.model.not_counted().unwrap_or_default();
+    option_table(cat).is_some_and(|t| off.contains_key(t))
+}
+
 /// Row count of a category without building the table (tab counters).
 pub fn count(ed: &Editor, cat: Cat) -> usize {
+    if options_apply(ed, cat) {
+        return build_level(ed, cat, Lang::En, ed.level).rows.len();
+    }
     match cat {
         Cat::Walls => ed.walls.len(),
         Cat::Doors => ed
@@ -503,6 +527,7 @@ impl Scope {
         let listed = match (cat, table) {
             (Cat::Components, _) => false,
             (Cat::Rebar | Cat::Zones, _) => cats::count_on(ed, cat, level) > 0,
+            _ if options_apply(ed, cat) => count_on(ed, cat, level) > 0,
             (_, Some(t)) => {
                 let q = format!("SELECT EXISTS(SELECT 1 FROM {t} WHERE level=?1 AND {})", ddc_model::counted_rows(t));
                 ed.model.sql().query_row(&q, [level], |r| r.get(0)).unwrap_or(false)
@@ -598,6 +623,9 @@ pub fn build_scope(ed: &Editor, cat: Cat, lang: Lang, scope: &Scope) -> Table {
 fn count_on(ed: &Editor, cat: Cat, level: i64) -> usize {
     if level == ed.level {
         return count(ed, cat);
+    }
+    if options_apply(ed, cat) {
+        return build_level(ed, cat, Lang::En, level).rows.len();
     }
     let sql = match cat {
         Cat::Walls => "SELECT COUNT(*) FROM wall WHERE level=?1",
@@ -753,6 +781,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
     let slabs = other.as_ref().map_or(ed.slabs.as_slice(), |l| l.slabs.as_slice());
     use Edit as E;
     use Kind as K;
+    let off = ed.model.not_counted().unwrap_or_default();
     let mut cols;
     let mut rows = vec![];
     match cat {
@@ -768,7 +797,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                 by_type.entry(ty.id).or_insert(ty); // the first of equal ids, as `find` took it
             }
             let mut ops_of: std::collections::HashMap<i64, usize> = std::collections::HashMap::new();
-            for o in openings.iter().map(visit) {
+            for o in openings.iter().map(visit).filter(|o| !ddc_model::left_out(&off, "opening", o.id)) {
                 *ops_of.entry(o.wall).or_insert(0) += 1;
             }
             for w in walls.iter() {
@@ -958,14 +987,19 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
         }
         c => (cols, rows) = cats::build(ed, c, lang, level),
     }
+    if let Some(table) = option_table(cat) {
+        rows.retain(|r: &Row| !ddc_model::left_out(&off, table, r.id));
+    }
     let mut tb = Table {
         cat,
         cols,
         rows,
         row_phase: vec![], levels: Default::default(), scope: Default::default(),
         phases: vec![],
+        format: vec![],
     };
     extra::extend(ed, &mut tb, lang);
+    room_cols::extend(ed, &mut tb, lang, level);
     tb
 }
 
@@ -1581,6 +1615,7 @@ pub fn pdf_bytes(
     let data = |i: u32| PdfLine {
         cells: cols.iter().map(|&j| shown(&tb.rows[i as usize].vals[j], j)).collect(),
         kind: LineKind::Body,
+        fills: paint::fills(tb, &tb.rows[i as usize], cols, u),
     };
     let sums = |tot: &[Option<f64>], part: &[Option<Partial>], common: &[group::Common], label: String| PdfLine {
         cells: cols
@@ -1593,6 +1628,7 @@ pub fn pdf_bytes(
             })
             .collect(),
         kind: LineKind::Sum,
+        fills: vec![],
     };
     let mut out: Vec<PdfLine> = vec![];
     if lines.is_empty() {
@@ -1608,6 +1644,7 @@ pub fn pdf_bytes(
             group::Line::Head { depth, text, n } => out.push(PdfLine {
                 cells: vec![format!("{}{text} \u{b7} {n}", "  ".repeat(*depth as usize))],
                 kind: LineKind::Head,
+                fills: vec![],
             }),
             group::Line::Sub { depth, tot, n, common, part, .. } => {
                 let lab = tl(lang, "sch.group_total").replace("{n}", &n.to_string());
@@ -1773,6 +1810,8 @@ fn export_book(
             },
         })
         .collect();
+    let mut fills: Vec<Vec<(usize, [u8; 3])>> =
+        rows.iter().map(|&i| paint::fills(tb, &tb.rows[i as usize], cols, u)).collect();
     let (mut headers, mut formats, mut data, mut trow) = (headers, formats, data, trow);
     if let Some(model) = keyed {
         // leading element Id: the import matches rows by it. Total and subtotal lines leave it
@@ -1783,6 +1822,7 @@ fn export_book(
             let r = &tb.rows[i as usize];
             row.insert(0, xlsx_in::id_cell(tb.cat, r.id, r.sub));
         }
+        fills.iter_mut().flatten().for_each(|f| f.0 += 1);
         trow.insert(0, C::Text(String::new()));
         for l in &mut out {
             if let L::Sub { cells } = l {
@@ -1793,14 +1833,14 @@ fn export_book(
             out = (0..data.len()).map(L::Row).collect();
         }
         let key = xlsx_in::key_grid(model, &headers, &data);
-        return ddc_io::xlsx::export_noted_table_lines(
-            path, &sheet, &headers, &formats, &data, &out, Some(&trow), Some(&key), &tb.scope,
+        return ddc_io::xlsx::export_filled_table_lines(
+            path, &sheet, &headers, &formats, &data, &out, Some(&trow), Some(&key), &tb.scope, &fills,
         );
     }
     if lines.is_empty() {
         out = (0..data.len()).map(L::Row).collect();
     }
-    ddc_io::xlsx::export_noted_table_lines(path, &sheet, &headers, &formats, &data, &out, Some(&trow), None, &tb.scope)
+    ddc_io::xlsx::export_filled_table_lines(path, &sheet, &headers, &formats, &data, &out, Some(&trow), None, &tb.scope, &fills)
 }
 
 /// Apply a cell edit via an editor command (a single undoable operation).
@@ -1813,7 +1853,7 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
         let (here, selected) = (ed.level, ed.selection.clone());
         ed.set_level(level);
         if ed.level == level {
-            let near = Table { cat: tb.cat, cols: vec![c.clone()], rows: vec![r.clone()], row_phase: vec![], phases: tb.phases.clone(), levels: Default::default(), scope: String::new() };
+            let near = Table { cat: tb.cat, cols: vec![c.clone()], rows: vec![r.clone()], row_phase: vec![], phases: tb.phases.clone(), levels: Default::default(), scope: String::new(), format: vec![] };
             apply_edit(ed, &near, 0, 0, text);
             ed.set_level(here);
             ed.selection = selected;
@@ -1826,10 +1866,12 @@ pub fn apply_edit(ed: &mut Editor, tb: &Table, row: usize, col: usize, text: &st
     let (u, mark) = (ed.tool.units, ui_decimal_mark());
     let num = || cell_num(text, c.kind, u, mark).ok();
     let bad = |ed: &mut Editor| {
-        ed.status = Some(match cell_num(text, c.kind, u, mark) {
+        let why = match cell_num(text, c.kind, u, mark) {
             Err(true) => crate::tr("decimal_input.comma_decimal", &[]),
             _ => crate::tr("sch.edit.not_number", &[("text", text)]),
-        })
+        };
+        let field = crate::tr(crate::units::UnitField::Value.key(), &[]);
+        ed.status = Some(crate::units::named_reason(crate::ui_is_ru(), &field, &why))
     };
     let text = text.trim().to_string();
     match (tb.cat, c.key.as_str()) {
@@ -1951,6 +1993,50 @@ mod tests {
         assert!(matches!(&row.vals[kind], Val::T(k) if k == "office"), "{:?}", row.vals);
         let area = tb.cols.iter().find(|c| c.key == "area").unwrap();
         assert!(area.title.to_lowercase().contains("net"), "{}", area.title);
+    }
+
+    #[test]
+    fn elements_of_an_option_not_chosen_are_in_no_table_and_no_count() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        let walls: Vec<i64> = e.walls.iter().map(|w| w.id).collect();
+        let (main, a, b) = (walls[0], walls[1], walls[2]);
+        let (set, oa) = e.model.add_option_set("Entrance", "A").unwrap();
+        let ob = e.model.add_option(set, "B").unwrap();
+        e.model.add_to_option(oa, &[("wall".into(), a)]).unwrap();
+        e.model.add_to_option(ob, &[("wall".into(), b)]).unwrap();
+        let door = ddc_model::OpeningSpec { along: 2.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let doors: Vec<i64> = [main, a, b].iter().map(|w| e.model.add_opening(*w, &door).unwrap()).collect();
+        e.reload().unwrap();
+        let ids = |e: &Editor, cat: Cat, s: &Scope| build_scope(e, cat, Lang::En, s).rows.iter().map(|r| r.id).collect::<Vec<_>>();
+        for scope in [Scope::Building, Scope::Levels(vec![e.level])] {
+            let got = ids(&e, Cat::Walls, &scope);
+            assert!(got.contains(&main) && got.contains(&a) && !got.contains(&b), "{got:?}");
+            assert_eq!(ids(&e, Cat::Doors, &scope), vec![doors[0], doors[1]]);
+            assert_eq!(count_scope(&e, Cat::Walls, &scope), walls.len() - 1);
+            assert_eq!(count_scope(&e, Cat::Doors, &scope), 2);
+        }
+        e.model.set_primary_option(ob).unwrap();
+        e.reload().unwrap();
+        assert_eq!(ids(&e, Cat::Doors, &Scope::Building), vec![doors[0], doors[2]]);
+    }
+
+    #[test]
+    fn a_zone_does_not_sum_the_rooms_of_an_option_not_chosen() {
+        let mut e = Editor::new_in_memory().unwrap();
+        room(&mut e);
+        let spec = |number: &str, x: f64| ddc_model::RoomSpec { level: e.level, name: "R".into(), number: number.into(), point: (x, 2.0), height: 3.0 };
+        let (one, two) = (spec("1", 2.0), spec("2", 20.0));
+        let (r1, r2) = (e.model.add_room(&one).unwrap(), e.model.add_room(&two).unwrap());
+        e.model.add_zone(&ddc_model::ZoneSpec { name: "Z".into(), rooms: vec![r1, r2] }).unwrap();
+        let (set, _) = e.model.add_option_set("Plan", "A").unwrap();
+        let ob = e.model.add_option(set, "B").unwrap();
+        e.model.add_to_option(ob, &[("room".into(), r2)]).unwrap();
+        e.reload().unwrap();
+        let tb = build_scope(&e, Cat::Zones, Lang::En, &Scope::Building);
+        let rooms = tb.cols.iter().position(|c| c.key == "rooms").unwrap();
+        assert_eq!(tb.rows[0].vals[rooms], Val::N(1.0));
+        assert_eq!(count_scope(&e, Cat::Rooms, &Scope::Building), 1);
     }
 
     #[test]
@@ -2322,7 +2408,7 @@ mod tests {
                 vals: vec![Val::T((*t).into()), Val::N(*l)],
             })
             .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(), phases: vec![] };
+        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 5], levels: Default::default(), scope: Default::default(), phases: vec![], format: vec![] };
         let mut ord: Vec<u32> = (0..5).collect();
         let by: &[usize] = if grouped { &[0] } else { &[] };
         group::sort(&tb, &mut ord, by);
@@ -2371,7 +2457,7 @@ mod tests {
                 vals: vec![Val::T((*t).into()), Val::N(*l)],
             })
             .collect();
-        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(), phases: vec![] };
+        let tb = Table { cat: Cat::Walls, cols, rows, row_phase: vec![None; 4], levels: Default::default(), scope: Default::default(), phases: vec![], format: vec![] };
         let mut ord: Vec<u32> = (0..4).collect();
         group::sort(&tb, &mut ord, &[0]);
         let lines = group::lines(&tb, &ord, &[0], true, Units::Metric);
@@ -2566,6 +2652,7 @@ mod tests {
             rows: vec![],
             row_phase: vec![None; 3], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         };
         for (i, (l, k)) in [(2.0, 1.0), (5.0, 4.0), (3.0, 2.0)].into_iter().enumerate() {
             t.rows.push(Row {

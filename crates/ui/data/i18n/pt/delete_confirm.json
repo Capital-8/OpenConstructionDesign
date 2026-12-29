@@ -1,59 +1,59 @@
 {
  "del.k.door": {
-  "one": "# door",
-  "other": "# doors"
+  "one": "# porta",
+  "other": "# portas"
  },
  "del.k.window": {
-  "one": "# window",
-  "other": "# windows"
+  "one": "# janela",
+  "other": "# janelas"
  },
  "del.k.opening": {
-  "one": "# opening",
-  "other": "# openings"
+  "one": "# abertura",
+  "other": "# aberturas"
  },
  "del.k.comp": {
-  "one": "# hosted component",
-  "other": "# hosted components"
+  "one": "# componente alojado",
+  "other": "# componentes alojados"
  },
  "del.k.rebar": {
-  "one": "# rebar set",
-  "other": "# rebar sets"
+  "one": "# conjunto de armaduras",
+  "other": "# conjuntos de armaduras"
  },
  "del.k.port": {
-  "one": "# hosted MEP port",
-  "other": "# hosted MEP ports"
+  "one": "# ponto de ligação MEP",
+  "other": "# pontos de ligação MEP"
  },
  "del.k.joist": {
-  "one": "# framing beam",
-  "other": "# framing beams"
+  "one": "# viga do vigamento",
+  "other": "# vigas do vigamento"
  },
  "del.k.railing": {
-  "one": "# railing",
-  "other": "# railings"
+  "one": "# guarda-corpo",
+  "other": "# guarda-corpos"
  },
  "del.k.tag": {
-  "one": "# tag",
-  "other": "# tags"
+  "one": "# etiqueta",
+  "other": "# etiquetas"
  },
  "del.k.dim": {
-  "one": "# dimension (detached)",
-  "other": "# dimensions (detached)"
+  "one": "# cota (desassociada)",
+  "other": "# cotas (desassociadas)"
  },
- "del.also": "Also affected: {list}",
+ "del.also": "Também afetados: {list}",
  "del.rooms": {
-  "one": "# room loses a boundary wall",
-  "other": "# rooms lose a boundary wall"
+  "one": "# compartimento perde uma parede de limite",
+  "other": "# compartimentos perdem uma parede de limite"
  },
- "del.cancelled": "Delete cancelled, nothing changed",
- "del.confirm.title": "Delete with dependents",
+ "del.cancelled": "Eliminação cancelada, nada foi alterado",
+ "del.confirm.title": "Eliminar com dependentes",
  "del.confirm.lead": {
   "one": "# elemento selecionado leva consigo estes:",
   "other": "# elementos selecionados levam consigo estes:"
  },
  "del.confirm.levels": {
-  "one": "# of them is on another level",
-  "other": "# of them are on other levels"
+  "one": "# deles está noutro nível",
+  "other": "# deles estão noutros níveis"
  },
- "del.confirm.all": "Delete all",
- "del.confirm.cancel": "Cancel"
+ "del.confirm.all": "Eliminar tudo",
+ "del.confirm.cancel": "Cancelar"
 }

@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Rastru de plăci",
+ "ceiling_grid.on": "Așază plăcile",
+ "ceiling_grid.centred": "Centrat",
+ "ceiling_grid.corner": "De la un colț",
+ "ceiling_grid.click": "De la clic",
+ "ceiling_grid.full": "Plăci întregi",
+ "ceiling_grid.cut": "Plăci tăiate",
+ "ceiling_grid.joints": "Lungimea rosturilor",
+ "ceiling_grid.centre": "Centrează rastrul",
+ "ceiling_grid.x": "Început X",
+ "ceiling_grid.y": "Început Y"
+}

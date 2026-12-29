@@ -42,6 +42,7 @@ mod dset_country_tests;
 mod dset_rooms;
 mod dset_tags;
 mod doc_packs;
+mod dwg_layers;
 mod dwg_model;
 #[doc(hidden)]
 pub mod dset_fixture;
@@ -94,6 +95,7 @@ mod tests_output;
 #[cfg(test)]
 mod tests_area_plan;
 mod mark_room;
+mod mask;
 mod view_level;
 mod view_part;
 #[cfg(test)]
@@ -102,7 +104,7 @@ mod view_style;
 
 pub use anno::{anno_fmt, view_anno_fmt, AnnoFmt};
 pub use annot::text_width;
-pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, table_on, table_size, view_foot, view_zero, Page};
+pub use arrange::{area_of, arrange, arrange_level, fits, free_spot, placed_foot, table_on, table_size, view_foot, view_zero, Page};
 pub use view_level::Zero;
 pub use dset::building_crop;
 pub use dset::{
@@ -124,7 +126,8 @@ pub use draw_std::{
     dash_for, dash_runs, profile_of_country, profiles as graphic_standards, screen_width, title_standard, DashRun, DrawStd, HATCH_GREY,
     STD_PREFIX,
 };
-pub use dset_area::{din277 as din277_table, AREA_PLAN};
+pub use dset_area::{din277 as din277_table, scheme as scheme_table, scheme_tables, AREA_PLAN};
+pub use dwg_layers::{dwg_layers, save_dwg_layers, LayerFileError, LayerIssue, LayerRow, LayerTable, LAYER_FILE_MAX, LAYER_NAME_MAX, LAYER_WEIGHT_MAX};
 pub use dwg_model::{drawings_left_out, model_to_dwg, model_to_dwg_in, DwgBuild, DwgFile, Words, INCOMPLETE, NO_SHEET};
 pub use dset_check::{check_set, DsetReport};
 pub use output::{
@@ -139,7 +142,7 @@ pub use pens::{
     TEXT_MM as PEN_TEXT_MM, TEMPLATE_MAX_BYTES as PEN_TEMPLATE_MAX_BYTES, WEIGHT_COLS as PEN_WEIGHT_COLS, WEIGHT_MM as PEN_WEIGHT_MM,
 };
 pub use set::{
-    compose_sheet, effective_crop, export_sheets_pdf, extent, file_name, markup_overlay, print_composed, print_page,
+    compose_sheet, effective_crop, export_sheets_pdf, extent, file_name, markup_overlay, placed_crop, print_composed, print_page,
     print_sheet, sheet_size, to_pdf, MarkupOverlay, MARKUP_LAYER,
     unique_name, view_drawing, Composed, Ctx, Placed, PlacedKind, PlanMarks, SheetRefs,
     POCHE_FROM,
@@ -493,6 +496,8 @@ pub enum Mark {
         h: f64,
         rot: f64,
         s: String,
+        /// Colour from a dimension style; None: black.
+        rgb: Option<[u8; 3]>,
         layer: usize,
     },
     /// A circular arc, counter-clockwise from `a0` to `a1` degrees (`a1 > a0`).
@@ -597,6 +602,13 @@ fn outer_chains(prims: &[ViewPrim], tf: &impl Fn((f64, f64)) -> [f64; 2], first:
     out
 }
 
+/// How far out the first implicit chain stands and the step to the next one, mm: as the standard
+/// says, wider for the figures of `style` that need it.
+pub(super) fn chain_rows(dim: &Value, style: Option<&ddc_model::DimStyle>) -> (f64, f64) {
+    let need = style.map_or(0.0, |s| s.height_mm + s.text_gap_mm + 2.0);
+    (num(dim, "first").max(need), num(dim, "step").max(need))
+}
+
 /// End `p` of an axis running from `q`, moved on along the axis until it is `gap` outside the
 /// chains of the side it points to; an axis askew to them, or a side without chains, keeps its end.
 fn past_chains(p: [f64; 2], q: [f64; 2], chains: &[Option<([f64; 2], f64)>; 4], gap: f64) -> [f64; 2] {
@@ -676,6 +688,15 @@ fn solid_hatch(
     dxf::Entity::Unknown(out)
 }
 
+/// Gives the marks one colour.
+fn ink(marks: &mut [(Option<usize>, Mark)], c: [u8; 3]) {
+    for (_, m) in marks {
+        match m {
+            Mark::Line { rgb, .. } | Mark::Arc { rgb, .. } | Mark::Fill { rgb, .. } | Mark::Text { rgb, .. } => *rgb = Some(c),
+        }
+    }
+}
+
 fn true_color(c: [u8; 3]) -> i32 {
     (i32::from(c[0]) << 16) | (i32::from(c[1]) << 8) | i32::from(c[2])
 }
@@ -735,6 +756,7 @@ impl Pen<'_> {
                 h,
                 rot,
                 s: s.to_string(),
+                rgb: None,
                 layer,
             },
         ));
@@ -779,7 +801,11 @@ fn text_w(s: &str, h: f64) -> f64 {
 /// Lines of a tag as a sheet shows it: a room's number and name over its area; a door or
 /// window mark ("?" when it has none).
 /// Lines of a tag; a room's floor finish only when `finish` (the scale allows it).
+/// A tag with a type shows the lines of its type at every scale.
 pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: bool) -> Vec<String> {
+    if let Some(l) = tag.text.typed_lines(&ddc_model::TagFmt::of_area_unit(unit, sep)) {
+        return l;
+    }
     let mark = if tag.text.mark.trim().is_empty() {
         "?"
     } else {
@@ -798,6 +824,11 @@ pub(super) fn tag_lines(tag: &ddc_model::Tag, unit: &str, sep: &str, finish: boo
         lines.push(mark.to_string());
     }
     lines
+}
+
+/// Text height of a tag on paper: its type's text style, else that of the sheet's standard.
+pub(super) fn tag_th(tag: &ddc_model::Tag, th: f64) -> f64 {
+    tag.text.height_mm.filter(|h| *h > 0.0).unwrap_or(th)
 }
 
 /// Half width and half height of a tag's frame about its head, mm; a window frame reaches
@@ -1142,7 +1173,9 @@ pub fn compose_stamped(
                 level_at.insert(e.0, y);
             }
         }
-        let chains = outer_chains(prims, &tf, num(&dim, "first"), num(&dim, "step"));
+        let chain_style = vp.view.dims.as_deref();
+        let (row0, row) = chain_rows(&dim, chain_style);
+        let chains = outer_chains(prims, &tf, row0, row);
         // the middle of every chain along it: a figure too wide for its size stands on the outer side
         let mut middle: BTreeMap<(Side, u8), ([f64; 2], f64)> = BTreeMap::new();
         for p in prims {
@@ -1153,7 +1186,7 @@ pub fn compose_stamped(
             }
         }
         // the figures of a chain stand on its line
-        let past = num(&dim, "gap") + num(&dim, "text_gap") + wt.dim_text;
+        let past = num(&dim, "gap") + chain_style.map_or(num(&dim, "text_gap") + wt.dim_text, |s| s.text_gap_mm + s.height_mm);
         let mut inner = vec![];
         // an edge twice in the view (two bodies share it) or without length draws once, or not at all
         let mut seen_edges = std::collections::HashSet::new();
@@ -1276,8 +1309,8 @@ pub fn compose_stamped(
                     }
                     pending.push(annot::room_tag(tf(*pos), &lines, wt.tag, TAGS));
                 }
-                ViewPrim::Annot { tier, geom, .. } => {
-                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom));
+                ViewPrim::Annot { tier, geom, style, .. } => {
+                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom, style.as_deref()));
                 }
                 ViewPrim::Measure { a, b, value, unit, reason, follows, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
@@ -1291,7 +1324,7 @@ pub fn compose_stamped(
                 }
                 ViewPrim::Tag { tag } => {
                     let show = st["tag_finish_max_scale"].as_f64().is_some_and(|m| vp.scale <= m);
-                    let th = wt.tag;
+                    let th = tag_th(tag, wt.tag);
                     let (c, at) = (tf(tag.head), tf(tag.anchor));
                     let (lines, _) = declutter::tag_words(tag, &unit, &sep, show, th, c, &walls);
                     let (hw, hh) = tag_half(tag.cat, &lines, th);
@@ -1536,6 +1569,12 @@ pub fn compose_stamped(
                 } if *chain >= ddc_model::INNER_CHAIN => {
                     inner.extend(actx.inner(*side, tf(*a), tf(*b), *value, *chain == ddc_model::RADIUS_CHAIN));
                 }
+                ViewPrim::Dim { side, chain, a, b, value } if chain_style.is_some() => {
+                    let (sum, n) = middle.get(&(*side, *chain)).copied().unwrap_or_default();
+                    let mid = [sum[0] / n.max(1.0), sum[1] / n.max(1.0)];
+                    let off = row0 + *chain as f64 * row;
+                    chain_texts.extend(chain_style.and_then(|s| actx.outer(&mut pen, *side, [tf(*a), tf(*b)], off, *value, s, mid)));
+                }
                 ViewPrim::Dim {
                     side,
                     chain,
@@ -1545,7 +1584,7 @@ pub fn compose_stamped(
                 } => {
                     let (pa, pb) = (tf(*a), tf(*b));
                     let n = facing(*side, pa, pb);
-                    let o = num(&dim, "first") + *chain as f64 * num(&dim, "step");
+                    let o = row0 + *chain as f64 * row;
                     let (gap, over, ext) = (
                         num(&dim, "gap"),
                         num(&dim, "overshoot"),
@@ -1632,7 +1671,7 @@ pub fn compose_stamped(
                         }
                         moves = [out, -out].map(|f| [d[0] * f, d[1] * f]).into_iter().chain(moves).collect();
                     }
-                    let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves };
+                    let mut figure = annot::Pending { lines: vec![(at, s)], h: th, rot, layer: DIMS, moves, rgb: None };
                     if !tight {
                         // off the outline of a cut piece it would stand on, within its size
                         let r = figure.rect();
@@ -1695,6 +1734,7 @@ pub fn compose_stamped(
                 pen.text(at, th, 0.0, &s, LEVELS);
             }
         }
+        mask::order(&mut pen.out[first..], prims);
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
         actx.flush_inner(&mut pen, annot::said_once(inner), &walls, &blocks);
@@ -1747,13 +1787,14 @@ impl SheetDrawing {
                     h,
                     rot,
                     s,
+                    rgb,
                     layer,
                 } => pdf::Item::Text {
                     pos: *pos,
                     height_mm: *h,
                     rotation: *rot,
                     string: s.clone(),
-                    rgb: [0, 0, 0],
+                    rgb: rgb.unwrap_or([0, 0, 0]),
                     layer: *layer,
                 },
                 Mark::Arc { c, r, a0, a1, weight, rgb, layer } => pdf::Item::Arc {
@@ -1807,6 +1848,7 @@ impl SheetDrawing {
     /// space 1:1, m (inverse view transform; annotations in model metres). The DWG export
     /// writes it; the DXF text of it is for tests only.
     pub fn to_dxf(&self) -> dxf::DxfDocument {
+        let marks = mask::cut(&self.marks);
         let lw = |w: f64| {
             const OK: [i32; 24] = [
                 0, 5, 9, 13, 15, 18, 20, 25, 30, 35, 40, 50, 53, 60, 70, 80, 90, 100, 106, 120,
@@ -1823,7 +1865,7 @@ impl SheetDrawing {
                 layer,
             } = m
             {
-                // a white mask on a dark CAD background would look like a white blot
+                // what lies under a mask is cut already; a white fill would be a blot on a dark background
                 if *gray == 255 && rgb.is_none() {
                     return vec![];
                 }
@@ -1877,11 +1919,14 @@ impl SheetDrawing {
                     h,
                     rot,
                     s,
+                    rgb,
                     layer,
                 } => {
                     let q = f(*pos);
+                    let mut common = dxf::Common::on_layer(LAYERS[*layer]);
+                    common.true_color = rgb.map(true_color);
                     dxf::Entity::Text(dxf::Text {
-                        common: dxf::Common::on_layer(LAYERS[*layer]),
+                        common,
                         pos: [r6(q[0]), r6(q[1]), 0.0],
                         height: r6(h * k),
                         text: s.clone(),
@@ -1910,10 +1955,10 @@ impl SheetDrawing {
             }]
         };
         // a dashed line is one entity with its linetype, as CAD draws and edits it
-        let runs = draw_std::dash_runs(&self.marks);
+        let runs = draw_std::dash_runs(&marks);
         let run_at: std::collections::HashMap<usize, &draw_std::DashRun> = runs.iter().map(|r| (r.start, r)).collect();
         let joined = |r: &draw_std::DashRun, f: &dyn Fn([f64; 2]) -> [f64; 2], k: f64| -> Vec<dxf::Entity> {
-            let (Mark::Line { pts: p0, weight, rgb, layer, .. }, Mark::Line { pts: p1, .. }) = (&self.marks[r.start].1, &self.marks[r.end - 1].1) else {
+            let (Mark::Line { pts: p0, weight, rgb, layer, .. }, Mark::Line { pts: p1, .. }) = (&marks[r.start].1, &marks[r.end - 1].1) else {
                 return vec![];
             };
             let mut common = dxf::Common::on_layer(LAYERS[*layer]);
@@ -1930,8 +1975,8 @@ impl SheetDrawing {
         let walk = |of_view: bool| -> Vec<dxf::Entity> {
             let mut out = vec![];
             let mut i = 0;
-            while i < self.marks.len() {
-                let (vp, m) = &self.marks[i];
+            while i < marks.len() {
+                let (vp, m) = &marks[i];
                 type Tf = Box<dyn Fn([f64; 2]) -> [f64; 2]>;
                 let tf: Option<(Tf, f64)> = match (of_view, vp) {
                     (false, _) => {
@@ -2052,6 +2097,14 @@ pub fn layout_name(number: &str, name: &str, taken: &[String]) -> String {
 pub fn to_dwg(
     sheets: &[(&str, &str, &SheetDrawing)],
 ) -> Result<(Vec<u8>, crate::dwg::DwgWriteReport, Vec<String>), String> {
+    to_dwg_on(sheets, None)
+}
+
+/// [`to_dwg`] on the layers of `layers`.
+pub fn to_dwg_on(
+    sheets: &[(&str, &str, &SheetDrawing)],
+    layers: Option<&LayerTable>,
+) -> Result<(Vec<u8>, crate::dwg::DwgWriteReport, Vec<String>), String> {
     let Some(((n0, m0, first), rest)) = sheets.split_first() else {
         return Err("no sheet to export".into());
     };
@@ -2077,6 +2130,9 @@ pub fn to_dwg(
         ));
     }
     let pairs: Vec<(&str, &str)> = blocks.iter().map(|b| b.as_str()).zip(names.iter().map(|n| n.as_str())).collect();
+    if let Some(t) = layers {
+        t.apply(&mut doc);
+    }
     let (bytes, rep) = crate::dwg::write_bytes_named(&doc, &pairs).map_err(|e| e.to_string())?;
     log.extend(rep.log());
     let logos = sheets.iter().filter(|s| s.2.logo.is_some()).count();

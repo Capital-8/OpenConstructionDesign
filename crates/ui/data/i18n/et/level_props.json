@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Kuni tasemeni {name}. Kõrgemad tasemed nihkuvad sama palju.",
  "level_props.level.storey_down": "Mõõdetud alumisest tasemest {name}.",
  "level_props.level.storey_none": "Pole teist taset, milleni mõõta.",
- "level_props.level.storey_bad": "Sisestage nullist suurem kõrgus, näiteks {ex}."
+ "level_props.level.storey_bad": "Sisestage nullist suurem kõrgus, näiteks {ex}.",
+ "level_props.level.from": "Lähtetase",
+ "level_props.level.zero": "Projekti null",
+ "level_props.level.from_zero": "{v} projekti nullist",
+ "level_props.level.storey_under": "Mõõdetud ülemise tasemeni {name}.",
+ "level_props.level.plan_sheet": "Loo plaani leht",
+ "level_props.level.plan_sheet_tip": "Paneb uue korruse plaani eraldi lehele. Üks tagasivõtmine eemaldab mõlemad.",
+ "level_props.sheets.pick": "Valige vähemalt üks korrus"
 }

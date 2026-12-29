@@ -4,6 +4,6 @@
  "rebar_list.remove": "Kaldır",
  "rebar_list.zone_remove_last": "Bölgede en az bir oda olmalı: son odayı kaldırmak için bölgeyi silin",
  "rebar_list.rebar_empty_title": "Bu modelde donatı yok",
- "rebar_list.rebar_empty_hint": "Donatıyı bir ana öğeye yerleştirin; burada planlanacak.",
+ "rebar_list.rebar_empty_hint": "Donatıyı bir ana öğeye yerleştirin; bu listede görünecek.",
  "rebar_list.rebar_empty_action": "Donatı yerleştir"
 }

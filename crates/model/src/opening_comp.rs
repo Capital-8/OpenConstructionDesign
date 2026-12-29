@@ -11,7 +11,7 @@ use ddc_geom::component::{Category, Family, Hosting, Value};
 use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::components::{
-    check_instances, checked, family_in, family_into, insert, type_into, type_of, CompHost, CompSpec,
+    check_instances, checked, family_in, family_into, family_known, insert, type_into, type_of, CompHost, CompSpec,
 };
 use crate::ops::Inv;
 use crate::walls::{OpeningSpec, Swing};
@@ -106,33 +106,40 @@ fn fill_family(db: &Connection, kind: &str, like: Option<i64>) -> Result<i64, Er
             }
         }
     }
-    let def = if kind == "door" { door(DoorKind::Single) } else { window(WindowKind::Fixed) };
-    family_into(db, &def)
+    family_into(db, &plain_def(kind))
+}
+
+fn plain_def(kind: &str) -> String {
+    if kind == "door" { door(DoorKind::Single) } else { window(WindowKind::Fixed) }
+}
+
+/// Frame depth of the type [`fill_of_opening`] will give a plain opening, from the types the
+/// project has now; nothing is written.
+pub(crate) fn plain_frame(db: &Connection, o: &OpeningSpec) -> Result<Option<f64>, Error> {
+    let def = plain_def(&o.kind);
+    let (f, vals) = match family_known(db, &def)? {
+        Some(fam) => match find_sized(db, fam, None, o.width, o.height, o.sill)? {
+            Ok(t) => {
+                let (_, f, v) = type_of(db, t)?;
+                (f, v)
+            }
+            Err(new) => new,
+        },
+        None => {
+            let f = Family::parse(&def).map_err(|e| Error::Invalid(e.to_string()))?;
+            let v = f.types.first().map(|t| t.values.clone()).unwrap_or_default();
+            (f, v)
+        }
+    };
+    Ok(f.resolve(&vals, &[]).ok().and_then(|r| r.num("FrameD")))
 }
 
 /// The type of `family` with these sizes: `base` first, then any other type whose sizes match;
 /// else a new one from `base`'s values (or the family's first type) with the sizes set.
 fn sized_type(db: &Connection, family: i64, base: Option<i64>, w: f64, h: f64, sill: f64) -> Result<i64, Error> {
-    let ids: Vec<i64> = {
-        let mut st = db.prepare("SELECT id FROM comp_type WHERE family=?1 ORDER BY id=?2 DESC, id")?;
-        let it = st.query_map(params![family, base.unwrap_or(-1)], |r| r.get(0))?;
-        it.collect::<Result<_, _>>()?
-    };
-    let same = |a: f64, b: f64| (a - b).abs() < 1e-6;
-    for &id in &ids {
-        // a type that cannot resolve is no match; the new type below is checked as it is built
-        if let Ok((_, _, tw, th, ts)) = type_sizes(db, id) {
-            if same(tw, w) && same(th, h) && ts.is_none_or(|s| same(s, sill)) {
-                return Ok(id);
-            }
-        }
-    }
-    let (f, mut vals) = match ids.first() {
-        Some(&id) => {
-            let (_, f, v) = type_of(db, id)?;
-            (f, v)
-        }
-        None => (family_in(db, family)?, vec![]),
+    let (f, mut vals) = match find_sized(db, family, base, w, h, sill)? {
+        Ok(id) => return Ok(id),
+        Err(new) => new,
     };
     let mut set = |k: &str, v: f64| match vals.iter_mut().find(|(n, _)| n == k) {
         Some(e) => e.1 = Value::Num(v),
@@ -148,6 +155,39 @@ fn sized_type(db: &Connection, family: i64, base: Option<i64>, w: f64, h: f64, s
     let name = format!("{:.0} x {:.0}", w * 1000.0, h * 1000.0);
     let name = if typed_sill && sill > 0.0 { format!("{name} / {:.0}", sill * 1000.0) } else { name };
     type_into(db, family, &name, &f.assignments_text(&vals))
+}
+
+/// The type [`sized_type`] takes, or the family and values it makes a new one from.
+#[allow(clippy::type_complexity)]
+fn find_sized(
+    db: &Connection,
+    family: i64,
+    base: Option<i64>,
+    w: f64,
+    h: f64,
+    sill: f64,
+) -> Result<Result<i64, (Family, Vec<(String, Value)>)>, Error> {
+    let ids: Vec<i64> = {
+        let mut st = db.prepare("SELECT id FROM comp_type WHERE family=?1 ORDER BY id=?2 DESC, id")?;
+        let it = st.query_map(params![family, base.unwrap_or(-1)], |r| r.get(0))?;
+        it.collect::<Result<_, _>>()?
+    };
+    let same = |a: f64, b: f64| (a - b).abs() < 1e-6;
+    for &id in &ids {
+        // a type that cannot resolve is no match; the new type below is checked as it is built
+        if let Ok((_, _, tw, th, ts)) = type_sizes(db, id) {
+            if same(tw, w) && same(th, h) && ts.is_none_or(|s| same(s, sill)) {
+                return Ok(Ok(id));
+            }
+        }
+    }
+    Ok(Err(match ids.first() {
+        Some(&id) => {
+            let (_, f, v) = type_of(db, id)?;
+            (f, v)
+        }
+        None => (family_in(db, family)?, vec![]),
+    }))
 }
 
 /// Highest rowids of the family and type tables: undo drops what an operation added above them.
@@ -251,6 +291,41 @@ fn fill_spec(level: i64, ctype: i64, wall: i64, o: &OpeningSpec) -> CompSpec {
     spec.at.2 = o.sill;
     spec.host = CompHost::Wall(wall);
     spec
+}
+
+/// The component of a door or window; a plain one gets the generated family of its kind.
+/// Returns it with the inverse that takes a new one away.
+pub(crate) fn fill_of_opening(db: &Connection, opening: i64) -> Result<(i64, Inv), Error> {
+    let comp = "SELECT c.id FROM opening_comp l JOIN comp c ON c.id=l.comp WHERE l.opening=?1";
+    if let Some(c) = db.query_row(comp, [opening], |r| r.get(0)).optional()? {
+        return Ok((c, Inv::default()));
+    }
+    let (wall, o, side, hinge): (i64, OpeningSpec, bool, bool) = db.query_row(
+        "SELECT wall, along, width, sill, height, kind, swing_side, swing_hinge FROM opening WHERE id=?1",
+        [opening],
+        |r| {
+            let o = OpeningSpec {
+                along: r.get(1)?,
+                width: r.get(2)?,
+                sill: r.get(3)?,
+                height: r.get(4)?,
+                kind: r.get(5)?,
+            };
+            Ok((r.get(0)?, o, r.get(6)?, r.get(7)?))
+        },
+    )?;
+    let level = db.query_row("SELECT level FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+    let m0 = marks(db)?;
+    let fam = fill_family(db, &o.kind, None)?;
+    let ct = sized_type(db, fam, None, o.width, o.height, o.sill)?;
+    let spec = fill_spec(level, ct, wall, &o);
+    let (level, vals) = checked(db, &spec)?;
+    let cid = insert(db, &spec, level, &vals)?;
+    turn_fill(db, cid, hinge, side)?;
+    db.execute("INSERT OR REPLACE INTO opening_comp(opening, comp) VALUES (?1,?2)", params![opening, cid])?;
+    let ty = crate::opening_etype::link_comp_type(db, opening, ct)?;
+    let inv = Inv::default().delete("opening_comp", "opening", opening).delete("comp", "id", cid).then(ty);
+    Ok((cid, drop_new(inv, m0)))
 }
 
 /// Keeps the component of a filled opening on it after the opening row changed to `o` (inside

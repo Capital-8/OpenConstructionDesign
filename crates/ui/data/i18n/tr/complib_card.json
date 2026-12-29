@@ -4,7 +4,7 @@
  "complib.card.download_tip": "Aile tanımını (.ddcf) dosyaya kaydet",
  "complib.card.download_tip_3d": "Aile tanımını (.ddcf) veya 3B gövdesini kaydet: dosya adını .glb veya .step ile bitirin",
  "complib.card.draft": "Taslak",
- "complib.card.fact_host": "Taşıyıcı eleman",
+ "complib.card.fact_host": "Ana öğe",
  "complib.card.fact_ifc": "IFC sınıfı",
  "complib.card.fact_size": "Boyut",
  "complib.card.file_name": "Dosya",

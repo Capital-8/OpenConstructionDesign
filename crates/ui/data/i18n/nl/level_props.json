@@ -1,8 +1,15 @@
 {
- "level_props.level.elevation": "Hoogte",
+ "level_props.level.elevation": "Peil",
  "level_props.level.storey": "Verdiepingshoogte",
  "level_props.level.storey_up": "Tot {name}. De verdiepingen erboven verschuiven evenveel.",
  "level_props.level.storey_down": "Gemeten vanaf {name}, de verdieping eronder.",
  "level_props.level.storey_none": "Er is geen andere verdieping om naartoe te meten.",
- "level_props.level.storey_bad": "Voer een hoogte boven 0 in, bijvoorbeeld {ex}."
+ "level_props.level.storey_bad": "Voer een hoogte boven 0 in, bijvoorbeeld {ex}.",
+ "level_props.level.from": "Referentieverdieping",
+ "level_props.level.zero": "Projectnulpunt",
+ "level_props.level.from_zero": "{v} vanaf het projectnulpunt",
+ "level_props.level.storey_under": "Gemeten tot {name}, de verdieping erboven.",
+ "level_props.level.plan_sheet": "Plattegrondblad maken",
+ "level_props.level.plan_sheet_tip": "Zet de plattegrond van de nieuwe verdieping op een eigen blad. Eén keer ongedaan maken verwijdert beide.",
+ "level_props.sheets.pick": "Kies minstens één verdieping"
 }

@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Numery arkuszy…",
+ "sheet_num.title": "Numery arkuszy",
+ "sheet_num.pattern": "Wzorzec",
+ "sheet_num.first": "Pierwszy numer",
+ "sheet_num.step": "Krok",
+ "sheet_num.now": "Teraz",
+ "sheet_num.new": "Nowy",
+ "sheet_num.apply": "Przenumeruj",
+ "sheet_num.none": "W zestawie nie zaznaczono żadnego arkusza",
+ "sheet_num.fine": "Brak numerów powtórzonych i brakujących",
+ "sheet_num.twice": "Numer {number} jest użyty dwa razy: {a}, {b}",
+ "sheet_num.gap": "Brakuje między {from} a {to}: {n}",
+ "sheet_num.off": "{number} nie pasuje do wzorca {pattern}",
+ "sheet_num.err.pattern": "Wzorzec to własny tekst z jednym ciągiem znaków # na licznik, na przykład {example}",
+ "sheet_num.err.range": "Pierwszy numer i krok to liczby całkowite do {max}, krok co najmniej 1"
+}

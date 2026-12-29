@@ -78,7 +78,7 @@
  "props.none": "何も選択されていません",
  "props.model": "モデル",
  "rgroup.opening": "開口",
- "rgroup.datum": "レベルと通芯",
+ "rgroup.datum": "レベルと通り芯",
  "rgroup.struct": "構造",
  "rgroup.grids": "通り芯",
  "rgroup.found": "基礎",
@@ -193,5 +193,6 @@
   "other": "# 件の警告"
  },
  "hint.section.next": "断面: 線の終点を指定、ビューは線の左側を向く · Space ビューを反転 · Esc 点を破棄",
- "palette.did_you_mean": "もしかして…"
+ "palette.did_you_mean": "もしかして…",
+ "warn.roof_later": "屋根を突き抜ける壁はモデルチェックで確認されます"
 }

@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} tem {size} MB, o navegador aceita no máximo {max} MB. Abra-o no programa de secretária.",
  "web_files.worker_failed": "O navegador não tem memória suficiente para este ficheiro. Abra-o no programa de secretária.",
  "web_files.ai_off": "A IA precisa do programa de secretária ou de um servidor ligado. Abra lá o seu projeto.",
- "web_files.look": "A preparar materiais e luz"
+ "web_files.look": "A preparar materiais e luz",
+ "web_files.original.choose": "Escolher o original…",
+ "web_files.original.write": "Escrever um ficheiro novo",
+ "web_files.original.new": "É escrito um novo ficheiro IFC a partir do projeto. O que o original contém e este projeto não, não estará nele.",
+ "web_files.original.missing": "A página não tem o original {name} à mão. Escolha-o e as suas alterações são escritas nele.",
+ "web_files.original.other": "{name} não é o ficheiro a partir do qual este projeto foi aberto, ou mudou desde então.",
+ "web_files.original.cannot": "Estas alterações não podem ser escritas em {name}."
 }

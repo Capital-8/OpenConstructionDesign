@@ -1,6 +1,6 @@
 {
  "pens.title": "Kynäsarjat",
- "pens.note": "Viivanpaksuudet millimetreinä paperilla ja tekstin korkeudet kullekin mittakaava-alueelle. Tätä sarjaa käyttävät arkit piirtyvät sillä näytöllä, PDF:ssä ja DXF:ssä.",
+ "pens.note": "Viivanpaksuudet millimetreinä paperilla ja tekstin korkeudet kullekin mittakaava-alueelle. Tätä sarjaa käyttävät arkit piirtyvät sillä näytöllä, PDF:ssä ja SVG:ssä.",
  "pens.name": "Nimi",
  "pens.base": "Pohja",
  "pens.new_name": "Omat kynäni",

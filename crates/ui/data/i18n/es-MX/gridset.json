@@ -1,8 +1,8 @@
 {
  "ai.issue.skipped": "{0} {1} omitido: {2}",
  "ai.issue.skipped_more": "{0} elementos más omitidos",
- "ai.schedule.rows": "Cuadro de {cat}: {n} filas",
- "ai.schedule.open": "Abrir cuadro",
+ "ai.schedule.rows": "Planilla de {cat}: {n} filas",
+ "ai.schedule.open": "Abrir planilla",
  "cmd.arch.grid_set": "Conjunto de ejes",
  "cmd.arch.grid_set.desc": "Crea a la vez dos familias de líneas de ejes: número, separación, primera etiqueta (1, 2, 3 o A, B, C), ángulo y origen. Un solo paso de deshacer.",
  "gridset.title": "Conjunto de ejes",

@@ -25,6 +25,7 @@
     "doc": "cte-db-sua",
     "clause": "SUA 1 table 4.1 (stairs of general use, dwellings: riser 13 to 18.5 cm)"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "es.res.riser"
@@ -54,6 +55,7 @@
     "doc": "cte-db-sua",
     "clause": "SUA 1 table 4.1 (tread from 28 cm)"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "es.res.tread"
@@ -85,6 +87,7 @@
     "url": "https://www.codigotecnico.org/pdf/Documentos/SUA/DBSUA.pdf",
     "edition": 2022
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.res.sw"
@@ -114,6 +117,7 @@
     "url": "https://www.codigotecnico.org/pdf/Documentos/SUA/DBSUA.pdf",
     "edition": 2022
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.off.riser"
@@ -141,6 +145,7 @@
     "doc": "cte-db-sua",
     "clause": "SUA 1 table 4.1 (tread from 28 cm)"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "es.off.tread"
@@ -170,6 +175,7 @@
     "url": "https://www.codigotecnico.org/pdf/Documentos/SUA/DBSUA.pdf",
     "edition": 2022
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.off.sw"
@@ -197,6 +203,7 @@
     "doc": "cte-db-sua",
     "clause": "SUA 1 par. 4.2.1 (54 cm <= 2 risers + tread <= 70 cm)"
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "es.step"
@@ -230,6 +237,7 @@
     "clause": "regional habitability decrees (differ by region)",
     "note": "regional habitability decrees; no single official national value found"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "es.res.corr"
@@ -262,6 +270,7 @@
     "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
     "edition": 2025
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.off.corr"
@@ -296,6 +305,7 @@
     "url": "https://www.codigotecnico.org/pdf/Documentos/SUA/DBSUA.pdf",
     "edition": 2022
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.acc.corr"
@@ -331,6 +341,7 @@
     "clause": "regional habitability decrees (differ by region)",
     "note": "regional habitability decrees; no single official national value found"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "es.res.h"
@@ -364,6 +375,7 @@
     "url": "https://www.boe.es/buscar/act.php?id=BOE-A-1997-8669",
     "edition": 1997
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.off.h"
@@ -395,6 +407,7 @@
     "clause": "annex I (2 m2 free area and 10 m3 per worker; guide value for gross area)",
     "note": "official text gives 2 m2 free and 10 m3 per worker, not a 10 m2 area; value is a guide"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "es.off.a"
@@ -428,6 +441,7 @@
     "clause": "regional habitability decrees (single bedroom)",
     "note": "regional habitability decrees; no single official national value found"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "es.bed.a"
@@ -461,6 +475,7 @@
     "clause": "regional habitability decrees",
     "note": "regional habitability decrees; no single official national value found"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "es.liv.a"
@@ -493,6 +508,7 @@
     "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
     "edition": 2025
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.egr.res"
@@ -523,6 +539,7 @@
     "url": "https://www.codigotecnico.org/pdf/Documentos/SI/DBSI.pdf",
     "edition": 2025
    },
+   "status": "read",
    "verified": true,
    "severity": "warning",
    "id": "es.egr.off"
@@ -624,6 +641,7 @@
     "accessed": "2026-11-15",
     "note": "same clause as dim daylight.window_floor_ratio, read 2026-11-14; regional habitability codes may differ"
    },
+   "status": "unconfirmed",
    "verified": false,
    "severity": "warning",
    "id": "es.day"

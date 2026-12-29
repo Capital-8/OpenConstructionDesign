@@ -67,6 +67,7 @@ impl Draft {
                 line: LineStyle { weight_mm, dash, ..Default::default() },
                 detail: None,
                 spot: None,
+                dim: None,
             },
         });
     }

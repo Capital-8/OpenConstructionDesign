@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementi: pikkused teisendatud tollidest meetriteks",
  "io.w.ifcImpFeet": "{n} elementi: pikkused teisendatud jalgadest meetriteks",
  "io.w.ifcImpByHeight": "{n} {class}: pole faili ühelgi korrusel, paigutatud korrusele kõrguse järgi",
+ "io.w.ifcImpClassesLeft": "Failis valitud IFC klasse ei võetud üle, projektis on komponente või oma valik: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementi: {how}",
  "io.w.ifcImpOpenJoints": "{n} kohta: toru- või õhukanalilõigud kohtuvad failis ilma liitmikuta, jäetud eraldi lõikudeks avatud ühendusega ja põlve lisamata (kahe ühendamiseks tühjendage nende omadus {property})",
  "io.w.ifcImpStatusIn": "olek failis: {status}",
@@ -83,5 +84,6 @@
  "io.w.compImpNoTriangles": "{n} kolmnurkadeta primitiivi jäeti vahele",
  "io.w.compImpNotClosed": "võrgud pole koos suletud: ruumala on 0",
  "io.w.compImpFewCorners": "{n} tahku vähem kui 3 nurgaga",
- "io.w.compImpNotTessellated": "{n} × {type} tesselleerimata"
+ "io.w.compImpNotTessellated": "{n} × {type} tesselleerimata",
+ "io.w.u_typical": "Sisaldab tüüpilisi väärtusi, palun kontrollige: {materials}"
 }

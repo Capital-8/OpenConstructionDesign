@@ -64,7 +64,7 @@
  "options.first_name": "オプション 1",
  "options.to_main": "選択をメインモデルへ移動",
  "options.to_main_hint": "選択した要素はどのオプションにも属さなくなります",
- "options.limit": "数量、部屋、一覧表はすべてのオプションを対象にします。",
+ "options.limit": "数量、部屋、集計表はすべてのオプションを対象にします。",
  "options.accept_title": "オプションを承認",
  "options.accept_text": "「{name}」がメインモデルの一部になります。このセットの他のオプションとその要素 {n} 件は削除されます。元に戻すで取り消せます。",
  "options.delete_title": "オプションを削除",

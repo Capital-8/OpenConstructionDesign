@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Місце в стіні",
+ "opening_reveal.from": "Відлік від",
+ "opening_reveal.axis": "Вісь стіни",
+ "opening_reveal.outer": "Зовнішня грань",
+ "opening_reveal.inner": "Внутрішня грань",
+ "opening_reveal.layer": "Зовнішній бік шару {n}: {name}",
+ "opening_reveal.offset": "Зміщення всередину",
+ "opening_reveal.over": "Чверть: стіна поверх рами",
+ "opening_reveal.left": "Ліворуч, якщо дивитися ззовні",
+ "opening_reveal.right": "Праворуч, якщо дивитися ззовні",
+ "opening_reveal.why.wall": "Прямокутний отвір: стіна вигнута, похила або складена за висотою",
+ "opening_reveal.why.family": "Прямокутний отвір: сімейство не задає глибину рами або вирізає власну форму",
+ "opening_reveal.why.joint": "Прямокутний отвір: надто близько кінець, кут або примикання стіни",
+ "opening_reveal.why.edge": "Прямокутний отвір: надто близько край стіни або інший отвір",
+ "opening_reveal.why.size": "Прямокутний отвір: чверті не залишають просвіту"
+}

@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "מספרי גיליונות…",
+ "sheet_num.title": "מספרי גיליונות",
+ "sheet_num.pattern": "תבנית",
+ "sheet_num.first": "מספר ראשון",
+ "sheet_num.step": "צעד",
+ "sheet_num.now": "כעת",
+ "sheet_num.new": "חדש",
+ "sheet_num.apply": "מספר מחדש",
+ "sheet_num.none": "לא סומן אף גיליון בסט",
+ "sheet_num.fine": "אין מספרים כפולים או חסרים",
+ "sheet_num.twice": "המספר {number} מופיע פעמיים: {a}, {b}",
+ "sheet_num.gap": "חסרים בין {from} ל-{to}: {n}",
+ "sheet_num.off": "{number} אינו תואם לתבנית {pattern}",
+ "sheet_num.err.pattern": "התבנית היא טקסט משלך עם רצף אחד של סימני # עבור המונה, לדוגמה {example}",
+ "sheet_num.err.range": "המספר הראשון והצעד הם מספרים שלמים עד {max}, והצעד לפחות 1"
+}

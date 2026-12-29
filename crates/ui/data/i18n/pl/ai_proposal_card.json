@@ -17,12 +17,12 @@
  "ai.proposal.el.beam": "Belka",
  "ai.proposal.el.stair": "Schody",
  "ai.proposal.el.railing": "Balustrada",
- "ai.proposal.el.ramp": "Rampa",
+ "ai.proposal.el.ramp": "Pochylnia",
  "ai.proposal.el.component": "Komponent",
  "ai.proposal.el.room": "Pomieszczenie",
  "ai.proposal.el.shaft": "Szyb",
  "ai.proposal.el.mep_run": "Trasa MEP",
  "ai.proposal.el.level": "Poziom",
- "ai.proposal.el.grid": "Siatka osi",
+ "ai.proposal.el.grid": "Osie konstrukcyjne",
  "ai.proposal.el.mesh": "Siatka"
 }

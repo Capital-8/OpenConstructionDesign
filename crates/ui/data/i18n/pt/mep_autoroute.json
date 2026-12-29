@@ -13,7 +13,7 @@
  "mep.sched.laying": "Instalação",
  "mep.sched.ambient": "Ambiente, °C",
  "mep.sched.grouped": "No grupo",
- "mep.sched.x0_estimated": "x0 estimado: não há valor padrão para esta seção",
+ "mep.sched.x0_estimated": "x0 estimado: não há valor padrão para esta secção",
  "mep.sched.issues": "Achados",
  "mep.sched.kind.power": "Força",
  "mep.sched.kind.lighting": "Iluminação",
@@ -28,5 +28,5 @@
  "mep.err.no_targets": "Não há conectores para rotear.",
  "mep.err.system_kind": "Já existe um sistema com esse nome de outro tipo.",
  "mep.err.riser_blocked": "A prumada atravessa a estrutura: mova-a.",
- "mep.err.no_panel_port": "O quadro não tem conector de eletroduto."
+ "mep.err.no_panel_port": "O quadro não tem conector de tubo elétrico."
 }

@@ -34,7 +34,7 @@ pub mod fold;
 pub mod panel_fold;
 pub mod qat;
 mod cmd_effect;
-mod slow_step;
+pub(crate) mod slow_step;
 pub mod pane_focus;
 pub mod drawing_kit;
 pub mod drawing_win;
@@ -101,6 +101,7 @@ pub(crate) mod faults;
 mod model_state;
 pub(crate) mod warn;
 pub(crate) mod warn_bg;
+mod roof_pass;
 #[cfg(test)]
 mod i18n_lint;
 #[cfg(test)]
@@ -183,6 +184,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::source_ui::register,
     crate::links_ui::register,
     crate::rebar_ui::register,
+    crate::comp_host_ui::register,
     crate::project_ui::register,
     crate::open::register,
     crate::save::register,
@@ -205,6 +207,8 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::erp_revisions::register,
     #[cfg(feature = "link")]
     crate::erp_progress::register,
+    #[cfg(feature = "link")]
+    crate::erp_element::register,
     crate::update::register,
     crate::boundary_link_ui::register,
     crate::wall_pick::register,
@@ -362,6 +366,7 @@ pub struct EditorApp {
     warn_labels: warn::Labels,
     /// The check of a large model on a worker, and the model the shown warnings belong to.
     warn_bg: warn_bg::Bg,
+    roof_pass: roof_pass::Pass,
     warn_serial: u64,
     /// Number of warnings last found, for the toast about new ones.
     warn_seen: usize,
@@ -476,6 +481,8 @@ pub struct EditorApp {
     /// Work status and cost from the ERP, a part of that page.
     #[cfg(feature = "link")]
     pub erp_progress: crate::erp_progress::State,
+    #[cfg(feature = "link")]
+    pub erp_element: crate::erp_element::State,
     /// ERP link: session, lock, "Publish to ERP" (feature `link`, off until the user turns it on).
     #[cfg(feature = "link")]
     pub erp: crate::link::panel::State,
@@ -666,6 +673,8 @@ impl EditorApp {
             #[cfg(feature = "link")]
             erp_progress: Default::default(),
             #[cfg(feature = "link")]
+            erp_element: Default::default(),
+            #[cfg(feature = "link")]
             erp: Default::default(),
             // the first scene was built before providers were registered: the frame will rebuild it
             scene_rev: u64::MAX,
@@ -732,6 +741,7 @@ impl EditorApp {
             warn_uniq: vec![],
             warn_labels: Default::default(),
             warn_bg: Default::default(),
+            roof_pass: Default::default(),
             warn_serial: 0,
             warn_seen: 0,
             warn_file: false,
@@ -820,7 +830,7 @@ impl EditorApp {
             return Some(("opening", "place"));
         }
         if let Some(t) = ed.model_tool() {
-            return Some((t.kind.key(), t.step()));
+            return Some(t.hint_of());
         }
         if let Some(s) = crate::annot_text::armed_step() {
             return Some(("annot_text", s));
@@ -959,6 +969,7 @@ impl EditorApp {
         self.reveal_tool_tab(id);
         if ok {
             self.explain_no_effect(id, before.as_ref(), was_active);
+            self.warn_unseen(id, was_active);
         }
         // the entry this command wrote while running; its toast may offer Undo for it alone
         if let Some(e) = self.ed.entry_since(pushes) {
@@ -1567,9 +1578,11 @@ impl EditorApp {
         }
         crate::roof_edge_ui::ui(self, ctx);
         crate::rebar_ui::ui(self, ctx);
+        crate::comp_host_ui::ui(self, ctx);
         crate::level_ask::ui(self, ctx);
         self.watch_finite(ctx);
         self.refresh_warnings();
+        roof_pass::step(self, ctx);
         if let Some(d) = self.warn_bg.wake() {
             ctx.request_repaint_after(d);
         }
@@ -1605,6 +1618,8 @@ impl EditorApp {
         crate::erp_revisions::frame(self, ctx);
         #[cfg(feature = "link")]
         crate::erp_progress::frame(self, ctx);
+        #[cfg(feature = "link")]
+        crate::erp_element::frame(self, ctx);
         crate::erp_panel::frame(self, ctx);
         crate::erp_tab::frame(self, ctx);
         self.status_to_toast();

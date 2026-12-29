@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Brojevi listova…",
+ "sheet_num.title": "Brojevi listova",
+ "sheet_num.pattern": "Uzorak",
+ "sheet_num.first": "Prvi broj",
+ "sheet_num.step": "Korak",
+ "sheet_num.now": "Sada",
+ "sheet_num.new": "Novi",
+ "sheet_num.apply": "Prenumeriraj",
+ "sheet_num.none": "U skupu nije označen nijedan list",
+ "sheet_num.fine": "Nema dvostrukih ni nedostajućih brojeva",
+ "sheet_num.twice": "Broj {number} upotrijebljen je dvaput: {a}, {b}",
+ "sheet_num.gap": "Nedostaje između {from} i {to}: {n}",
+ "sheet_num.off": "{number} ne slijedi uzorak {pattern}",
+ "sheet_num.err.pattern": "Uzorak je vaš vlastiti tekst s jednim nizom znakova # za brojač, na primjer {example}",
+ "sheet_num.err.range": "Prvi broj i korak su cijeli brojevi do {max}, korak najmanje 1"
+}

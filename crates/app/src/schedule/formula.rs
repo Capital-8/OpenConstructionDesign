@@ -54,7 +54,7 @@ fn is_symbol(c: char) -> bool {
     !(c.is_alphanumeric() || "_.[(),;+-*/=<>".contains(c))
 }
 
-fn parse_msg(e: &expr::ExprError) -> String {
+pub(crate) fn parse_msg(e: &expr::ExprError) -> String {
     let max = |n: usize| n.to_string();
     match &e.code {
         Code::TooLong => crate::tr("sch.f.too_long", &[("max", &max(MAX_LEN))]),
@@ -154,7 +154,7 @@ fn name_dim(d: Dim) -> String {
 }
 
 /// The wording of an evaluation error in the interface language.
-fn fail_msg(f: Fail) -> String {
+pub(crate) fn fail_msg(f: Fail) -> String {
     match f.code {
         Code::DivZero => crate::tr("sch.f.div0", &[]),
         Code::NotFinite => crate::tr("sch.f.not_finite", &[]),
@@ -393,6 +393,7 @@ mod tests {
             rows: vec![row(vec![Val::N(2.0), Val::N(3.0), Val::T(String::new())])],
             row_phase: vec![None], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         };
         let calcs = vec![
             Calc {
@@ -601,6 +602,7 @@ mod tests {
             rows: vec![row(vec![Val::N(2.0), Val::N(0.0), Val::T(String::new())])],
             row_phase: vec![None], levels: Default::default(), scope: Default::default(),
             phases: vec![],
+            format: vec![],
         };
         let calcs = vec![
             Calc {

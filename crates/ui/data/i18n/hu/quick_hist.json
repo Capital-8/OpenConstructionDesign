@@ -150,5 +150,20 @@
  "hist.slab_edit": "Födém módosítva",
  "hist.roof_edit": "Tető módosítva",
  "hist.reach": "Az asszisztens módja módosítva",
- "quick.hud.all": "A kijelölés összes parancsa"
+ "quick.hud.all": "A kijelölés összes parancsa",
+ "hist.op_changed": "Módosítva: {what}",
+ "hist.op_deleted": "Törölve: {what}",
+ "hist.n_attach": "Melléklet",
+ "hist.n_calc": "Számítási beállítások",
+ "hist.n_rule": "Ellenőrzési szabály",
+ "hist.n_clash": "Ütközés állapota",
+ "hist.n_constraint": "Kényszer",
+ "hist.n_doc": "Dokumentumszövegek",
+ "hist.n_gap_rule": "Hézagszabály",
+ "hist.n_mesh": "Háló",
+ "hist.n_cloud": "Pontfelhő",
+ "hist.n_unused": "Nem használt elemek",
+ "hist.n_recipe": "Családrecept",
+ "hist.n_steel": "Acélkapcsolat",
+ "hist.n_tag": "Címke"
 }

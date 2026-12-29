@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "벽 안의 위치",
+ "opening_reveal.from": "측정 기준",
+ "opening_reveal.axis": "벽 축",
+ "opening_reveal.outer": "외부 면",
+ "opening_reveal.inner": "내부 면",
+ "opening_reveal.layer": "{n}번 레이어 바깥쪽: {name}",
+ "opening_reveal.offset": "안쪽 간격띄우기",
+ "opening_reveal.over": "프레임을 덮는 벽",
+ "opening_reveal.left": "왼쪽(밖에서 볼 때)",
+ "opening_reveal.right": "오른쪽(밖에서 볼 때)",
+ "opening_reveal.why.wall": "직사각형 구멍: 벽이 곡선이거나 기울었거나 적층 벽입니다",
+ "opening_reveal.why.family": "직사각형 구멍: 패밀리에 프레임 깊이가 없거나 자체 형상으로 잘라냅니다",
+ "opening_reveal.why.joint": "직사각형 구멍: 벽 끝, 모서리 또는 접합부가 너무 가깝습니다",
+ "opening_reveal.why.edge": "직사각형 구멍: 벽 가장자리나 다른 개구부가 너무 가깝습니다",
+ "opening_reveal.why.size": "직사각형 구멍: 겹침 때문에 열린 부분이 남지 않습니다"
+}

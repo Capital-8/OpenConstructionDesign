@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Piirustukset ja tiedostot",
- "cmd.file.deliver.desc": "Lähtötiedoista tai mallista sellaisenaan: piirustussarja, PDF, DXF, IFC ja uusi .rvt yhdellä kertaa",
+ "cmd.file.deliver.desc": "Toimeksiannosta tai mallista sellaisenaan: piirustussarja, PDF ja IFC yhdellä kertaa",
  "deliver.title": "Piirustukset ja tiedostot",
  "deliver.brief": "Kuvaile rakennus",
  "deliver.brief_hint": "5-kerroksinen toimistorakennus, 40 × 18 m, kaksi porrashuonetta",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Korvaa tiedostot ja tee piirustukset",
  "deliver.go_files": "Kirjoita tiedostot",
  "deliver.why.nothing": "Kytke piirustussarja tai vähintään yksi tiedosto päälle",
- "deliver.why.no_sheets": "PDF- ja DXF-arkit tulostuvat: kytke piirustussarja päälle",
+ "deliver.why.no_sheets": "PDF tulostaa arkkeja: ota piirustussarja käyttöön",
  "deliver.running": "Kirjoitetaan tiedostoja kansioon {dir}",
  "deliver.row.print": "Piirustukset",
  "deliver.row.ifc": "IFC-malli",

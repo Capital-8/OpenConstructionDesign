@@ -7,5 +7,5 @@
  "draw_quality.unsaved.both_body": "Übernehmen oder verwerfen?",
  "draw_quality.halftone": "{category} Halbton",
  "draw_quality.styles.name": "Linienstile",
- "draw_quality.styles.other_level": "Nicht gespeicherte Stiländerungen der Ebene {level}: Übernehmen oder verwerfen, um diese Ebene zu bearbeiten."
+ "draw_quality.styles.other_level": "Nicht gespeicherte Stiländerungen des Geschosses {level}: Übernehmen oder verwerfen, um dieses Geschoss zu bearbeiten."
 }

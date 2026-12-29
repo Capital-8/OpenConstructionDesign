@@ -1,8 +1,8 @@
 {
- "ai.stream.waiting": "Aguardando o modelo",
- "ai.stream.reading": "Lendo o modelo",
- "ai.stream.working": "Trabalhando",
- "ai.stream.answering": "Escrevendo a resposta",
+ "ai.stream.waiting": "A aguardar o modelo",
+ "ai.stream.reading": "A ler o modelo",
+ "ai.stream.working": "A trabalhar",
+ "ai.stream.answering": "A escrever a resposta",
  "ai.stream.tools_one": "1 ferramenta",
  "ai.stream.tools_many": "{n} ferramentas",
  "ai.stream.secs": "{n} s",
@@ -29,8 +29,8 @@
   "other": "# aberturas"
  },
  "ai.stream.made.curtain_wall": {
-  "one": "# parede cortina",
-  "other": "# paredes cortina"
+  "one": "# parede-cortina",
+  "other": "# paredes-cortina"
  },
  "ai.stream.made.slab": {
   "one": "# laje",

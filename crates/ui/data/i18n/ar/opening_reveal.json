@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "الموضع في الجدار",
+ "opening_reveal.from": "القياس من",
+ "opening_reveal.axis": "محور الجدار",
+ "opening_reveal.outer": "الوجه الخارجي",
+ "opening_reveal.inner": "الوجه الداخلي",
+ "opening_reveal.layer": "الجانب الخارجي للطبقة {n}: {name}",
+ "opening_reveal.offset": "الإزاحة إلى الداخل",
+ "opening_reveal.over": "تراكب الجدار على الإطار",
+ "opening_reveal.left": "اليسار من الخارج",
+ "opening_reveal.right": "اليمين من الخارج",
+ "opening_reveal.why.wall": "فتحة مستطيلة: الجدار منحنٍ أو مائل أو مركّب رأسيًا",
+ "opening_reveal.why.family": "فتحة مستطيلة: العائلة لا تحدد عمق الإطار أو تقطع شكلها الخاص",
+ "opening_reveal.why.joint": "فتحة مستطيلة: نهاية الجدار أو زاويته أو تقاطعه قريب جدًا",
+ "opening_reveal.why.edge": "فتحة مستطيلة: حافة الجدار أو فتحة أخرى قريبة جدًا",
+ "opening_reveal.why.size": "فتحة مستطيلة: التراكبات لا تترك فراغًا"
+}

@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Iskema ng sukat",
+ "area_scheme.menu": "Sariling iskema ng sukat bukas/sara",
+ "area_scheme.new": "Bagong iskema ng sukat",
+ "area_scheme.share": "Bahaging binibilang",
+ "area_scheme.counted": "Sukat na binilang",
+ "area_scheme.drawn": "Sukat na iginuhit",
+ "area_scheme.draw": "Gumuhit ng lugar",
+ "area_scheme.overlap": "Pumapatong ang balangkas sa lugar na \"{name}\"",
+ "area_scheme.auto": "Lugar {n}",
+ "hint.scheme_area.first": "Unang punto ng balangkas ng lugar",
+ "hint.scheme_area.pick": "Mag-click sa loob ng saradong paligid ng pader para gawin ang lugar",
+ "tool.scheme_area": "Lugar ng iskema"
+}

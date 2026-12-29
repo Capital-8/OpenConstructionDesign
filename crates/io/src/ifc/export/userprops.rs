@@ -364,6 +364,7 @@ pub(super) fn write(
     let mut cache = Cache::new();
     // project parameter values, in the set their group names (DDC_Parameters without one)
     let mut pvals = params(c, model, base, &mut cache)?;
+    ratings(c, model, base, &mut cache, &mut pvals)?;
     // Elements in key order, each wall's computed flag joined to its sets only when its turn
     // comes: the sets of every wall together are hundreds of megabytes on a large model.
     let walls: Vec<(i64, bool)> = wall_ext
@@ -448,6 +449,14 @@ pub(super) fn write(
             );
         }
     }
+    // the parameter wins over a stored code; the parts of the file's reference stay for a code
+    // that is still the same
+    for (at, by) in param_codes(c, model)? {
+        let el = classes.entry(at).or_default();
+        for (sys, code) in by {
+            el.entry(sys).or_default().0 = Some(code);
+        }
+    }
     classify(c, &classes);
     for ((k, id, set), ps) in pvals {
         let ent = target(c, &k, id);
@@ -457,6 +466,60 @@ pub(super) fn write(
         c.rel("IFCRELDEFINESBYPROPERTIES", &format!("{gk}-rel"), id, &[list(&[ent]), r(s)]);
     }
     depth(c, model)
+}
+
+/// Ratings and thermal transmittance an element has from its layered type, in the standard set
+/// of its class; its own property or a project parameter of the name wins.
+fn ratings(
+    c: &mut Ctx,
+    model: &ddc_model::Model,
+    base: [u32; 4],
+    cache: &mut Cache,
+    pvals: &mut PVals,
+) -> Result<(), String> {
+    use ddc_model::type_facts::Layered;
+    const HEAT: &str = "ThermalTransmittance";
+    let lang = crate::words::model_lang(model, "en");
+    let err = |e: ddc_model::Error| e.to_string();
+    let (walls, slabs) = (model.type_ratings(Layered::Wall).map_err(err)?, model.type_ratings(Layered::Slab).map_err(err)?);
+    for (kind, set, sql, of) in [
+        ("wall", WALL_COMMON, "SELECT id, wtype FROM wall ORDER BY id", &walls),
+        ("slab", "Pset_SlabCommon", "SELECT id, stype FROM slab ORDER BY id", &slabs),
+        ("roof", "Pset_RoofCommon", "SELECT id, stype FROM roof ORDER BY id", &slabs),
+        ("ceiling", "Pset_CoveringCommon", "SELECT id, stype FROM ceiling ORDER BY id", &slabs),
+    ] {
+        if of.is_empty() {
+            continue;
+        }
+        let mut st = model.sql().prepare(sql).or_else(db)?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?))).or_else(db)?;
+        let elems: Vec<(i64, Option<i64>)> = rows.collect::<Result<_, _>>().or_else(db)?;
+        let mut st = model.sql().prepare("SELECT ref, key FROM prop WHERE kind=?1 AND key LIKE ?2||'.%'").or_else(db)?;
+        let rows = st.query_map([kind, set], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))).or_else(db)?;
+        let own: BTreeSet<(i64, String)> = rows.collect::<Result<_, _>>().or_else(db)?;
+        for (id, ty) in elems {
+            let Some(t) = ty.and_then(|t| of.get(&t)).filter(|_| c.prod.contains_key(&(kind.to_string(), id))) else {
+                continue;
+            };
+            let word = |s: &String| Some(Value::Text(s.clone())).filter(|_| !s.is_empty());
+            let found = [("FireRating", word(&t.fire)), ("AcousticRating", word(&t.sound)), (HEAT, t.u.map(Value::Real))];
+            let at = (kind.to_string(), id, set.to_string());
+            for (name, v) in found {
+                let param = pvals.get(&at).is_some_and(|p| p.iter().any(|x| x.0.eq_ignore_ascii_case(name)));
+                let Some(v) = v.filter(|_| !param && !own.contains(&(id, format!("{set}.{name}")))) else { continue };
+                let ids = match t.u.filter(|_| name == HEAT && !t.typical.is_empty()) {
+                    Some(u) => {
+                        let note = crate::words::text_with(&lang, "io.w.u_typical", &[("materials", t.typical.join(", ").as_str())]);
+                        let u = format!("IFCTHERMALTRANSMITTANCEMEASURE({})", real(u));
+                        vec![c.s.add("IFCPROPERTYSINGLEVALUE", &[text(name), text(&note), u, s(NONE)])]
+                    }
+                    None => values(c, cache, base, set, &[(name.to_string(), v, String::new())], None),
+                };
+                pvals.entry(at.clone()).or_default().extend(ids.into_iter().map(|e| (name.to_string(), e)));
+            }
+        }
+    }
+    Ok(())
 }
 
 /// One Pset_WallCommon per wall: IsExternal is merged into it, replacing a stored value.
@@ -618,8 +681,10 @@ fn classify(c: &mut Ctx, classes: &BTreeMap<(String, i64), Classes>) {
             } else {
                 // the shown form is `<code> <name>`: the first word is the identification
                 match code.split_once(char::is_whitespace) {
-                    Some((id, name)) => vec![[Some(id.to_string()), Some(name.trim().to_string()), None]],
-                    None => vec![[Some(code.to_string()), None, None]],
+                    Some((id, name)) if format!("{id} {name}") == code && name == name.trim() => {
+                        vec![[Some(id.to_string()), Some(name.to_string()), None]]
+                    }
+                    _ => vec![[Some(code.to_string()), None, None]],
                 }
             };
             // Source is required in IFC2X3; the system name is all we know of a publisher
@@ -678,10 +743,7 @@ fn as_type(ty: &str, v: &Value, unit: &str) -> Option<String> {
 }
 
 /// The set of the project parameters that name no group of their own.
-const PARAM_SET: &str = "DDC_Parameters";
-
-/// Longest property set name written (the IfcLabel limit).
-const MAX_SET_NAME: usize = 255;
+const PARAM_SET: &str = ddc_model::PARAM_SET;
 
 /// A quantity set read from a file, written back as one: the kind of each quantity follows its
 /// unit label (values are stored in metres, kilograms and seconds).
@@ -785,7 +847,8 @@ fn pvalue(
         c.s.add("IFCPROPERTYSINGLEVALUE", &[text(n), s(NONE), val, s(NONE)])
     };
     match (d.spec.ptype, v) {
-        (T::Text, PVal::Text(t)) if !t.is_empty() => Some(single(c, format!("IFCLABEL({})", text(t)))),
+        (T::Text | T::Material, PVal::Text(t)) if !t.is_empty() => Some(single(c, format!("IFCLABEL({})", text(t)))),
+        (T::Reference, PVal::Text(t)) if !t.is_empty() => Some(single(c, format!("IFCURIREFERENCE({})", text(t)))),
         (T::YesNo, PVal::Bool(b)) => Some(single(c, format!("IFCBOOLEAN({})", if *b { ".T." } else { ".F." }))),
         (T::Int, v) => {
             let i = match v {
@@ -795,12 +858,13 @@ fn pvalue(
             };
             Some(single(c, format!("IFCINTEGER({i})")))
         }
-        (t @ (T::Number | T::Length | T::Area | T::Volume), v) => {
+        (t @ (T::Number | T::Length | T::Area | T::Volume | T::Angle), v) => {
             let x = v.as_f64().filter(|x| x.is_finite())?;
             let unit = match t {
                 T::Length => "m",
                 T::Area => "m2",
                 T::Volume => "m3",
+                T::Angle => "deg",
                 _ => d.spec.unit.as_str(),
             };
             one(c, cache, base, n, &Value::Real(x), unit)
@@ -815,57 +879,82 @@ fn pvalue(
 /// Empty values are not written.
 type PVals = BTreeMap<(String, i64, String), Vec<(String, u32)>>;
 
+/// Classification system a text parameter `Classification.<system>` holds the codes of.
+fn system_of(d: &ddc_model::ParamDef) -> Option<&str> {
+    let s = d.spec.name.strip_prefix(ddc_model::CLASSIFICATION_PREFIX).map(str::trim);
+    s.filter(|s| !s.is_empty() && d.spec.ptype == ddc_model::ParamType::Text)
+}
+
+/// Codes of the classification parameters by written element: system -> code.
+pub(super) fn param_codes(c: &Ctx, model: &ddc_model::Model) -> Result<BTreeMap<Key, BTreeMap<String, String>>, String> {
+    let mut out: BTreeMap<Key, BTreeMap<String, String>> = BTreeMap::new();
+    for d in &model.params().map_err(|e| format!("params: {e}"))? {
+        let Some(sys) = system_of(d) else { continue };
+        for (at, v) in placed(c, model, d)? {
+            let code = v.text().trim().to_string();
+            if !code.is_empty() {
+                out.entry(at).or_default().insert(sys.to_string(), code);
+            }
+        }
+    }
+    Ok(out)
+}
+
+/// Values of a parameter on the elements this export writes; a type value on each of its elements.
+fn placed(c: &Ctx, model: &ddc_model::Model, d: &ddc_model::ParamDef) -> Result<Vec<(Key, ddc_model::PVal)>, String> {
+    let e = |e: ddc_model::Error| format!("params: {e}");
+    let vals = model.param_values(d.id).map_err(e)?;
+    if vals.is_empty() {
+        return Ok(vec![]);
+    }
+    let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
+    if d.spec.per_type {
+        let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
+            .iter()
+            .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
+            .map(|x| x.1)
+            .collect();
+        for (k, id) in c.prod.keys() {
+            if !tables.contains(&k.as_str()) {
+                continue;
+            }
+            if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
+                if let Some(v) = vals.get(&(tt.to_string(), tid)) {
+                    got.push(((k.clone(), *id), v.clone()));
+                }
+            }
+        }
+        if tables.contains(&"comp") {
+            for (comp, opening) in &c.fill_of {
+                let on = ("opening".to_string(), *opening);
+                let ty = model.type_of("comp", *comp).map_err(e)?;
+                let v = ty.and_then(|(tt, tid)| vals.get(&(tt.to_string(), tid)));
+                if let Some(v) = v.filter(|_| !got.iter().any(|g| g.0 == on)) {
+                    got.push((on, v.clone()));
+                }
+            }
+        }
+    } else {
+        for (key, v) in &vals {
+            let on = carrier(c, key.0.clone(), key.1);
+            if c.prod.contains_key(&on) && (on == *key || !vals.contains_key(&on)) {
+                got.push((on, v.clone()));
+            }
+        }
+        // param_values is a HashMap: without this the entity numbering differs per export
+        got.sort_by(|a, b| a.0.cmp(&b.0));
+    }
+    Ok(got)
+}
+
 fn params(c: &mut Ctx, model: &ddc_model::Model, base: [u32; 4], cache: &mut Cache) -> Result<PVals, String> {
     let e = |e: ddc_model::Error| format!("params: {e}");
     let defs = model.params().map_err(e)?;
     let mut by = PVals::new();
-    for d in &defs {
-        // an IfcLabel holds at most 255 characters: a longer group falls back to the default set
-        let set = match d.spec.group.trim() {
-            g if g.is_empty() || g.chars().count() > MAX_SET_NAME => PARAM_SET.to_string(),
-            g => g.to_string(),
-        };
-        let vals = model.param_values(d.id).map_err(e)?;
-        if vals.is_empty() {
-            continue;
-        }
-        let mut got: Vec<((String, i64), ddc_model::PVal)> = vec![];
-        if d.spec.per_type {
-            let tables: Vec<&str> = ddc_model::PARAM_CATEGORIES
-                .iter()
-                .filter(|x| d.spec.categories.iter().any(|k| k == x.0))
-                .map(|x| x.1)
-                .collect();
-            for (k, id) in c.prod.keys() {
-                if !tables.contains(&k.as_str()) {
-                    continue;
-                }
-                if let Some((tt, tid)) = model.type_of(k, *id).map_err(e)? {
-                    if let Some(v) = vals.get(&(tt.to_string(), tid)) {
-                        got.push(((k.clone(), *id), v.clone()));
-                    }
-                }
-            }
-            if tables.contains(&"comp") {
-                for (comp, opening) in &c.fill_of {
-                    let on = ("opening".to_string(), *opening);
-                    let ty = model.type_of("comp", *comp).map_err(e)?;
-                    let v = ty.and_then(|(tt, tid)| vals.get(&(tt.to_string(), tid)));
-                    if let Some(v) = v.filter(|_| !got.iter().any(|g| g.0 == on)) {
-                        got.push((on, v.clone()));
-                    }
-                }
-            }
-        } else {
-            for (key, v) in &vals {
-                let on = carrier(c, key.0.clone(), key.1);
-                if c.prod.contains_key(&on) && (on == *key || !vals.contains_key(&on)) {
-                    got.push((on, v.clone()));
-                }
-            }
-            // param_values is a HashMap: without this the entity numbering differs per export
-            got.sort_by(|a, b| a.0.cmp(&b.0));
-        }
+    // a classification code goes out as a reference (`param_codes`)
+    for d in defs.iter().filter(|d| system_of(d).is_none()) {
+        let set = model.param_set_name(d).map_err(e)?;
+        let got = placed(c, model, d)?;
         for ((k, id), v) in got {
             if let Some(p) = pvalue(c, cache, base, d, &v) {
                 by.entry((k, id, set.clone())).or_default().push((d.spec.name.clone(), p));
@@ -1347,6 +1436,138 @@ mod tests {
     }
 
     #[test]
+    fn ifc_roundtrip_of_new_types_formula_and_default_returns_the_same_values() {
+        use ddc_model::ParamExt;
+        let fill = |m: &mut Model, w: Option<i64>| {
+            let add = |m: &mut Model, n: &str, t: ParamType, x: ParamExt| m.save_param(None, &spec(n, t, false), &x).unwrap();
+            let tilt = add(m, "Tilt", ParamType::Angle, ParamExt::default());
+            let core = add(m, "Core", ParamType::Material, ParamExt::default());
+            let link = add(m, "Sheet", ParamType::Reference, ParamExt::default());
+            let half = ParamExt { formula: Some("Tilt / 2".into()), ..Default::default() };
+            add(m, "Half", ParamType::Angle, half);
+            let dflt = ParamExt { default: Some(PVal::Text("plain".into())), ..Default::default() };
+            add(m, "Finish", ParamType::Text, dflt);
+            if let Some(w) = w {
+                put(m, tilt, "wall", w, PVal::Num(37.5));
+                put(m, core, "wall", w, PVal::Text("brick".into()));
+                put(m, link, "wall", w, PVal::Text("https://example.org/a.pdf".into()));
+            }
+        };
+        let all = |m: &Model| -> Vec<(String, String)> {
+            let (w, _) = wall_ids(m);
+            let mut v: Vec<(String, String)> = m
+                .params()
+                .unwrap()
+                .iter()
+                .map(|d| (d.spec.name.clone(), m.param_value(d.id, "wall", w).unwrap().expect("a value").text()))
+                .collect();
+            v.sort();
+            v
+        };
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        fill(&mut m, Some(w));
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('Sheet',$,IFCURIREFERENCE('https://example.org/a.pdf'),$)"));
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('Core',$,IFCLABEL('brick'),$)"));
+        // into an empty model, and into one that already has the parameters
+        for ready in [false, true] {
+            let mut d = Model::open(":memory:").unwrap();
+            if ready {
+                fill(&mut d, None);
+            }
+            import_ifc(&mut d, t.as_bytes()).unwrap();
+            assert_eq!(all(&d), all(&m), "ready: {ready}");
+            let half = d.param_by_name("Half").unwrap().unwrap();
+            assert_eq!(half.spec.ptype, ParamType::Angle);
+            assert_eq!(d.param_ext(half.id).unwrap().formula.is_some(), ready);
+            // the same file once more changes nothing
+            import_ifc(&mut d, t.as_bytes()).unwrap();
+            assert_eq!(all(&d), all(&m), "again, ready: {ready}");
+        }
+    }
+
+    #[test]
+    fn ifc_roundtrip_of_a_group_sent_to_a_chosen_set_returns_the_same_values() {
+        use ddc_model::ParamExt;
+        let grouped = |n: &str, t| ParamSpec { group: "Fire".into(), ..spec(n, t, false) };
+        let fill = |m: &mut Model| {
+            let rate = m.add_param(&grouped("Rating", ParamType::Text)).unwrap();
+            let gap = m.add_param(&grouped("Gap", ParamType::Length)).unwrap();
+            let to = ParamExt { pset: Some("Site.Fire data".into()), ..Default::default() };
+            m.save_param(Some(rate), &grouped("Rating", ParamType::Text), &to).unwrap();
+            (rate, gap)
+        };
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        let (rate, gap) = fill(&mut m);
+        put(&mut m, rate, "wall", w, PVal::Text("R90".into()));
+        put(&mut m, gap, "wall", w, PVal::Num(0.0125));
+        let t = export_ifc(&m).unwrap();
+        assert_eq!(set_names(&t).iter().filter(|n| *n == "'Site.Fire data'").count(), 1);
+        assert!(!set_names(&t).iter().any(|n| n == "'Fire'" || n == "'DDC_Parameters'"));
+        let mut d = Model::open(":memory:").unwrap();
+        let (rate, gap) = fill(&mut d);
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        assert_eq!(d.param_value(rate, "wall", dw).unwrap(), Some(PVal::Text("R90".into())));
+        assert_eq!(d.param_value(gap, "wall", dw).unwrap(), Some(PVal::Num(0.0125)));
+        assert!(d.props("wall", dw).unwrap().iter().all(|p| !p.0.starts_with("Site.")), "no second copy");
+        // a model that does not know the parameters keeps the values as properties of that set
+        let mut e = Model::open(":memory:").unwrap();
+        import_ifc(&mut e, t.as_bytes()).unwrap();
+        let (ew, _) = wall_ids(&e);
+        let keys: Vec<String> = e.props("wall", ew).unwrap().into_iter().map(|p| p.0).collect();
+        assert!(keys.iter().any(|k| k == "Site.Fire data.Rating") && keys.iter().any(|k| k == "Site.Fire data.Gap"));
+    }
+
+    #[test]
+    fn ifc_roundtrip_of_a_category_code_is_one_reference_and_returns_the_same_code() {
+        let mut m = wall_model(&[]);
+        let (w, _) = wall_ids(&m);
+        for (sys, code) in [("Site", "21.10 Outer walls"), ("DIN 276", "331"), ("Gap", "A  B")] {
+            m.set_category_code(sys, "wall", Some(code)).unwrap();
+        }
+        let refs = |t: &str| {
+            let mut v: Vec<String> = t
+                .lines()
+                .filter(|l| l.contains("=IFCCLASSIFICATIONREFERENCE("))
+                .map(|l| l.split_once('(').unwrap().1.splitn(4, ',').take(3).collect::<Vec<_>>().join(","))
+                .collect();
+            v.sort();
+            v
+        };
+        let t = export_ifc(&m).unwrap();
+        let r = refs(&t);
+        assert_eq!(r.iter().filter(|x| *x == "$,'21.10','Outer walls'").count(), 1, "{r:?}");
+        assert_eq!(r.iter().filter(|x| *x == "$,'331',$").count(), 1, "{r:?}");
+        assert_eq!(r.iter().filter(|x| *x == "$,'A  B',$").count(), 1, "{r:?}");
+        assert!(!t.contains("IFCPROPERTYSINGLEVALUE('Classification."), "a code is not a property too");
+        // into a project with the systems: the parameter holds the code
+        let mut d = Model::open(":memory:").unwrap();
+        for sys in ["Site", "DIN 276", "Gap"] {
+            d.set_category_code(sys, "wall", Some("other")).unwrap();
+        }
+        import_ifc(&mut d, t.as_bytes()).unwrap();
+        let (dw, _) = wall_ids(&d);
+        for (sys, code) in [("Site", "21.10 Outer walls"), ("DIN 276", "331"), ("Gap", "A  B")] {
+            let p = d.param_by_name(&format!("Classification.{sys}")).unwrap().unwrap();
+            assert_eq!(d.param_value_of(&p, "wall", dw).unwrap(), Some(PVal::Text(code.into())), "{sys}");
+        }
+        assert!(d.props("wall", dw).unwrap().iter().all(|p| !p.0.starts_with("Classification.")), "no second copy");
+        assert_eq!(refs(&export_ifc(&d).unwrap()), r);
+        // back into the same project: the code stays the one of the category
+        import_ifc(&mut m, t.as_bytes()).unwrap();
+        m.set_category_code("Site", "wall", Some("22")).unwrap();
+        let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+        assert_eq!(m.param_value_of(&p, "wall", w).unwrap(), Some(PVal::Text("22".into())));
+        // without the system the code stays a property and goes out again the same
+        let mut e = Model::open(":memory:").unwrap();
+        import_ifc(&mut e, t.as_bytes()).unwrap();
+        assert_eq!(refs(&export_ifc(&e).unwrap()), r);
+    }
+
+    #[test]
     fn ifc_export_carries_depth_as_property_and_import_reads_it_back() {
         use ddc_model::{Discipline, ElemDepth};
         let mut m = wall_model(&[]);
@@ -1375,6 +1596,60 @@ mod tests {
         // an element without a depth writes no set
         let plain = export_ifc(&wall_model(&[])).unwrap();
         assert!(!plain.contains("'DDC_Depth'"));
+    }
+
+    #[test]
+    fn type_ratings_reach_the_walls_and_an_own_value_wins() {
+        use ddc_model::type_facts::{Layered, TypeFacts};
+        let mut m = wall_model(&[]);
+        let (w, ty) = wall_ids(&m);
+        assert!(!export_ifc(&m).unwrap().contains("'FireRating'"));
+        let f = TypeFacts { fire: "F 1".into(), sound: "S 1".into(), rsi: Some(1.0), rse: Some(1.0) };
+        m.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('F 1'),$)"));
+        assert!(t.contains("IFCPROPERTYSINGLEVALUE('AcousticRating',$,IFCLABEL('S 1'),$)"));
+        assert!(!t.contains("'ThermalTransmittance'"), "a conductivity is missing");
+        for l in m.wall_type_layers_full(ty).unwrap() {
+            // each layer gives exactly 1 m2K/W
+            let s = ddc_model::MaterialSpec { conductivity: Some(l.thickness), ..ddc_model::material_defaults(&l.material) };
+            m.set_material(&l.material, &s).unwrap();
+        }
+        let n = m.wall_type_layers_full(ty).unwrap().len() as f64;
+        m.set_prop("wall", w, "Pset_WallCommon.FireRating", Some((Value::Text("own".into()), ""))).unwrap();
+        let t = export_ifc(&m).unwrap();
+        let u = format!("('ThermalTransmittance',$,IFCTHERMALTRANSMITTANCEMEASURE({}),$)", super::real(1.0 / (2.0 + n)));
+        assert!(t.contains(&u), "{u}");
+        assert!(t.contains("IFCLABEL('own')") && !t.contains("IFCLABEL('F 1')"));
+    }
+
+    #[test]
+    fn a_transmittance_with_a_typical_conductivity_says_so() {
+        use ddc_model::type_facts::{Layered, TypeFacts};
+        let mut m = wall_model(&[]);
+        let (_, ty) = wall_ids(&m);
+        let f = TypeFacts { rsi: Some(1.0), rse: Some(1.0), ..Default::default() };
+        m.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        for l in m.wall_type_layers_full(ty).unwrap() {
+            let s = ddc_model::material_defaults(&l.material);
+            assert!(s.conductivity.is_some(), "{} has a class value", l.material);
+            m.set_material(&l.material, &s).unwrap();
+        }
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("('ThermalTransmittance','Contains typical values, please check: brick"), "{t}");
+    }
+
+    #[test]
+    fn a_chosen_layer_function_is_the_category_of_the_layer() {
+        let mut m = wall_model(&[]);
+        let (_, ty) = wall_ids(&m);
+        let name: String = m.sql().query_row("SELECT name FROM wall_type WHERE id=?1", [ty], |r| r.get(0)).unwrap();
+        let of = |t: &str, c: &str| t.lines().any(|x| x.contains("IFCMATERIALLAYER(") && x.contains(c));
+        assert!(of(&export_ifc(&m).unwrap(), ",'brick',$,$,$)"), "a guess is not written");
+        let mut l = m.wall_type_layers_full(ty).unwrap();
+        l.iter_mut().for_each(|l| (l.function, l.guessed) = (ddc_model::wall_types::LayerFn::Structure, false));
+        m.edit_wall_type(ty, &name, &l, ddc_model::wall_types::Align::Core).unwrap();
+        assert!(of(&export_ifc(&m).unwrap(), ",'brick',$,'LoadBearing',$)"));
     }
 
     #[test]

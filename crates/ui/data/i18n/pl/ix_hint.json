@@ -44,7 +44,7 @@
  "ix.snap.angle": "kąt",
  "ix.snap.grid": "siatka",
  "ix.snap.intersection": "przecięcie",
- "ix.snap.gridaxis": "oś siatki",
+ "ix.snap.gridaxis": "Oś konstrukcyjna",
  "ix.snap.refplane": "płaszczyzna odniesienia",
  "ix.snap.workplane": "płaszczyzna robocza",
  "ix.snap.nearest": "najbliższy",

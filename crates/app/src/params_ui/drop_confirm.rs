@@ -6,13 +6,14 @@
 use super::{category_name, plural, run};
 use crate::editor::Editor;
 use crate::ui_kit as kit;
-use ddc_model::ParamSpec;
+use ddc_model::{ParamExt, ParamSpec};
 
 /// An edit whose Save waits for the answer: (category, values lost) in the parameter's order.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Pending {
     pub id: i64,
     pub spec: ParamSpec,
+    pub ext: ParamExt,
     pub drops: Vec<(String, usize)>,
 }
 
@@ -29,12 +30,13 @@ pub(super) fn save_edit(
     pending: &mut Option<Pending>,
     id: i64,
     spec: ParamSpec,
+    ext: ParamExt,
 ) -> Option<Result<(), String>> {
     match ed.model.dropped_values(id, &spec.categories) {
         Err(e) => Some(Err(e.to_string())),
-        Ok(drops) if drops.is_empty() => Some(run(ed, move |m| m.edit_param(id, &spec))),
+        Ok(drops) if drops.is_empty() => Some(run(ed, move |m| m.save_param(Some(id), &spec, &ext).map(|_| ()))),
         Ok(drops) => {
-            *pending = Some(Pending { id, spec, drops });
+            *pending = Some(Pending { id, spec, ext, drops });
             None
         }
     }
@@ -46,10 +48,10 @@ pub(super) fn answer(
     pending: &mut Option<Pending>,
     ask: Ask,
 ) -> Option<Result<(), String>> {
-    let Pending { id, spec, .. } = pending.take()?;
+    let Pending { id, spec, ext, .. } = pending.take()?;
     match ask {
         Ask::Cancel => None,
-        Ask::Confirm => Some(run(ed, move |m| m.edit_param(id, &spec))),
+        Ask::Confirm => Some(run(ed, move |m| m.save_param(Some(id), &spec, &ext).map(|_| ()))),
     }
 }
 
@@ -231,7 +233,7 @@ mod tests {
     fn untick_with_values_asks_with_the_count_and_changes_nothing() {
         let mut f = fixture();
         let mut pending = None;
-        let r = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]));
+        let r = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]), ParamExt::default());
         assert!(r.is_none(), "Save must wait for the confirm");
         let p = pending.clone().expect("confirm shown");
         assert_eq!(p.drops, vec![("door".to_string(), 3)]);
@@ -249,7 +251,7 @@ mod tests {
     fn cancel_keeps_values_and_categories() {
         let mut f = fixture();
         let mut pending = None;
-        let _ = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall"]));
+        let _ = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall"]), ParamExt::default());
         assert_eq!(
             pending.as_ref().unwrap().drops,
             vec![("door".to_string(), 3), ("window".to_string(), 1)]
@@ -264,7 +266,7 @@ mod tests {
     fn confirm_removes_in_one_undo_step_and_spares_other_categories() {
         let mut f = fixture();
         let mut pending = None;
-        let _ = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]));
+        let _ = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]), ParamExt::default());
         answer(&mut f.ed, &mut pending, Ask::Confirm).unwrap().unwrap();
         assert!(pending.is_none());
         let left = f.ed.model.param_values(f.pid).unwrap();
@@ -297,7 +299,7 @@ mod tests {
             .collect();
         f.ed.model.set_param_values(&sets).unwrap();
         let mut pending = None;
-        let r = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]));
+        let r = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]), ParamExt::default());
         assert!(pending.is_none());
         r.expect("saved at once").unwrap();
         assert_eq!(f.ed.model.params().unwrap()[0].spec.categories.len(), 2);
@@ -310,7 +312,7 @@ mod tests {
         for ru in [false, true] {
             let ctx = font_ctx();
             let mut pending = None;
-            let _ = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]));
+            let _ = save_edit(&mut f.ed, &mut pending, f.pid, spec(&["wall", "window"]), ParamExt::default());
             for _ in 0..3 {
                 let _ = ctx.run(enter(), |c| {
                     assert!(show(c, &mut f.ed, &mut pending, ru).is_none());

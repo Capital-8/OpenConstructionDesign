@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Số bản vẽ…",
+ "sheet_num.title": "Số bản vẽ",
+ "sheet_num.pattern": "Mẫu",
+ "sheet_num.first": "Số đầu tiên",
+ "sheet_num.step": "Bước",
+ "sheet_num.now": "Hiện tại",
+ "sheet_num.new": "Mới",
+ "sheet_num.apply": "Đánh số lại",
+ "sheet_num.none": "Chưa đánh dấu tờ nào trong bộ",
+ "sheet_num.fine": "Không có số trùng hoặc thiếu",
+ "sheet_num.twice": "Số {number} được dùng hai lần: {a}, {b}",
+ "sheet_num.gap": "Thiếu giữa {from} và {to}: {n}",
+ "sheet_num.off": "{number} không theo mẫu {pattern}",
+ "sheet_num.err.pattern": "Mẫu là văn bản của bạn với một dãy dấu # cho bộ đếm, ví dụ {example}",
+ "sheet_num.err.range": "Số đầu tiên và bước là số nguyên đến {max}, bước ít nhất là 1"
+}

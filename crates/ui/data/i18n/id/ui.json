@@ -193,5 +193,6 @@
   "other": "# peringatan"
  },
  "hint.section.next": "Potongan: pilih akhir garis, tampilan menghadap ke kirinya · Spasi balik tampilan · Esc buang titik",
- "palette.did_you_mean": "Maksud Anda…"
+ "palette.did_you_mean": "Maksud Anda…",
+ "warn.roof_later": "Dinding yang menembus atap diperiksa dalam pemeriksaan model"
 }

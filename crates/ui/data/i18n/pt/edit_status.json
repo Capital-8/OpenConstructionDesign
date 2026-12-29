@@ -31,7 +31,7 @@
  "edit_status.ed.redone": "Refeito",
  "edit_status.ed.redo_failed": "Falha ao refazer: {e}",
  "edit_status.ed.no_changes": "Sem alterações",
- "edit_status.ed.spreadsheet_failed": "Falha na importação de uma planilha: {e}",
+ "edit_status.ed.spreadsheet_failed": "Falha na importação de uma folha de cálculo: {e}",
  "edit_status.ed.import_failed": "Falha na importação: {e}",
  "edit_status.diag.cutter": "Cortador ignorado: {e}",
  "edit_status.diag.arc": "Arco {id}: {e}",

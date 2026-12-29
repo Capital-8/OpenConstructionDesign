@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "Griglia di pannelli",
+ "ceiling_grid.on": "Posa i pannelli",
+ "ceiling_grid.centred": "Centrata",
+ "ceiling_grid.corner": "Da un angolo",
+ "ceiling_grid.click": "Dal clic",
+ "ceiling_grid.full": "Pannelli interi",
+ "ceiling_grid.cut": "Pannelli tagliati",
+ "ceiling_grid.joints": "Lunghezza dei giunti",
+ "ceiling_grid.centre": "Centra la griglia",
+ "ceiling_grid.x": "Inizio X",
+ "ceiling_grid.y": "Inizio Y"
+}

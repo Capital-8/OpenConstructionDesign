@@ -30,6 +30,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Maximum riser is 18 cm for general occupancies (23 cm for restricted-access industrial and storage use)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.riser"
@@ -64,6 +65,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Minimum tread depth is 25 cm between the vertical projections of two adjacent nosings."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.tread"
@@ -98,6 +100,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Clear stair width is 0.9 m for up to 50 users, 1.1 m for 51 to 2000 users, more above that."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.sw"
@@ -136,6 +139,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Every listed dwelling room needs a clear height of at least 2.3 m."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.res.h"
@@ -171,6 +175,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Offices also need 2.3 m minimum clear height, with 6 m2 per employee plus 15 percent for circulation."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.off.h"
@@ -207,6 +212,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Horizontal circulation on accessible routes is at least 1.2 m wide, with a 0.9 m exception inside dwellings that widens to 1.2 m at turns."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.acc.corr"
@@ -240,6 +246,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "In vertical multi-family housing the longest run to an exit is 50 m without sprinklers and 100 m with them."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.egr.res"
@@ -272,6 +279,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Professional and financial service buildings (offices) allow 60 m to an exit without sprinklers and 90 m with them."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.egr.off"
@@ -306,6 +314,7 @@
     "accessed": "2026-11-14",
     "paraphrase": "Window area for daylight must be at least 17.5 percent of the room area (15 percent for ancillary rooms)."
    },
+   "status": "read",
    "verified": true,
    "severity": "error",
    "id": "mx.day"

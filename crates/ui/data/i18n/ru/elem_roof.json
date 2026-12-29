@@ -5,7 +5,7 @@
  "elem.roof.geometry": "Геометрия крыши",
  "elem.roof.not_built": "Не построена: {e}",
  "elem.roof.plan_area": "Площадь в плане",
- "elem.roof.area": "Площадь кровли",
+ "elem.roof.area": "Площадь крыши",
  "elem.roof.volume": "Объём слоёв",
  "elem.roof.thickness": "Толщина",
  "elem.roof.height": "Высота конька",
@@ -28,6 +28,6 @@
  "elem.roof.depth": "Глубина",
  "elem.roof.rise": "Подъём",
  "elem.roof.edit_footprint": "Изменить контур",
- "elem.roof.edit_footprint_tip": "Изменить контур этой кровли: каждое ребро сохраняет уклон и свес. «Готово» применяет его одним шагом отмены.",
- "elem.roof.edit_footprint_off": "У кровли выдавливанием нет контура: измените её профиль"
+ "elem.roof.edit_footprint_tip": "Изменить контур этой крыши: каждое ребро сохраняет уклон и свес. «Готово» применяет его одним шагом отмены.",
+ "elem.roof.edit_footprint_off": "У крыши выдавливанием нет контура: измените её профиль"
 }

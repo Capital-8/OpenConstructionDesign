@@ -36,6 +36,7 @@ fn english(key: &str) -> String {
         [
             include_str!("../../../ui/data/i18n/en/sheets_issue.json"),
             include_str!("../../../ui/data/i18n/en/dset.json"),
+            include_str!("../../../ui/data/i18n/en/dwg_layers.json"),
         ]
         .iter()
         .filter_map(|t| serde_json::from_str(t).ok())
@@ -68,6 +69,9 @@ pub struct DwgBuild {
     done: Vec<(SheetDef, SheetDrawing)>,
     notes: Vec<String>,
     units: LengthUnits,
+    layers: Option<super::LayerTable>,
+    /// The project's layer table cannot be read: the program's own layers are used.
+    layers_lost: bool,
 }
 
 impl DwgBuild {
@@ -77,7 +81,8 @@ impl DwgBuild {
             return Err(NO_SHEET.into());
         }
         let refs = SheetRefs::load(m).map_err(|e| e.to_string())?;
-        Ok(DwgBuild { words: None, tables: HashMap::new(), sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric })
+        let layers = super::dwg_layers(m);
+        Ok(DwgBuild { words: None, tables: HashMap::new(), sheets, refs, done: vec![], notes: drawings_left_out(m).into_iter().collect(), units: LengthUnits::Metric, layers_lost: layers.is_err(), layers: layers.ok().flatten() })
     }
 
     /// Dimension captions and level marks in these units (default metric).
@@ -137,8 +142,14 @@ impl DwgBuild {
             return Err("the sheets are not all composed".into());
         }
         let list: Vec<_> = self.done.iter().map(|(d, s)| (d.number.as_str(), d.name.as_str(), s)).collect();
-        let (bytes, report, log) = super::to_dwg(&list)?;
-        let mut notes = self.notes;
+        let (bytes, report, log) = super::to_dwg_on(&list, self.layers.as_ref())?;
+        let mut notes = vec![];
+        if self.layers_lost {
+            let k = "dwg_layers.unreadable";
+            // first: the window shows the first note
+            notes.push(self.words.as_ref().map(|w| w(k)).filter(|t| t != k).unwrap_or_else(|| english(k)));
+        }
+        notes.extend(self.notes);
         notes.extend(log);
         Ok(DwgFile { bytes, report, sheets: self.done.len(), notes })
     }

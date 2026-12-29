@@ -310,5 +310,6 @@
  "gen.rule.mep.hvac.dedicated_oa.title": "Ar externo dedicado",
  "gen.rule.mep.hvac.dedicated_oa.desc": "Ambientes com estas etiquetas (salas cirúrgicas, salas de isolamento) recebem uma unidade própria de 100 % de ar externo, com poço, dutos e dampers corta-fogo próprios; a unidade geral atende o restante. Quando o forro ou a cobertura não comportam o segundo sistema, uma unidade atende tudo.",
  "gen.rule.mep.hvac.dedicated_min_face.title": "Menor face de terminal dedicado",
- "gen.rule.mep.hvac.dedicated_min_face.desc": "Menor face de terminal acima do piso de que o sistema de ar externo dedicado pode precisar; abaixo dela os ambientes permanecem na unidade geral."
+ "gen.rule.mep.hvac.dedicated_min_face.desc": "Menor face de terminal acima do piso de que o sistema de ar externo dedicado pode precisar; abaixo dela os ambientes permanecem na unidade geral.",
+ "gen.rule.mep.hvac.u_floor.title": "Valor U do piso térreo"
 }

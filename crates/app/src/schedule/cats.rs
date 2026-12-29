@@ -555,6 +555,18 @@ fn weight(ed: &Editor, cat: Cat, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Ro
     cols.push(col("kg", tl(lang, "sched.col.weight"), K::Mass, E::No));
 }
 
+/// Whole and cut tiles of the ceilings laid out in a grid.
+fn tiles(ed: &Editor, lang: Lang, cols: &mut Vec<Col>, rows: &mut [Row]) {
+    for r in rows.iter_mut() {
+        let t = ed.model.ceiling_tiles(r.id).ok().flatten();
+        let cell = |n: Option<usize>| n.map_or(Val::T(String::new()), |n| Val::N(n as f64));
+        r.vals.push(cell(t.as_ref().map(|t| t.full)));
+        r.vals.push(cell(t.as_ref().map(|t| t.cut)));
+    }
+    cols.push(col("tiles", tl(lang, "ceiling_grid.full"), K::Int, E::No));
+    cols.push(col("tiles_cut", tl(lang, "ceiling_grid.cut"), K::Int, E::No));
+}
+
 pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Row>) {
     if cat == Cat::Rebar {
         return rebar(ed, lang, level);
@@ -566,10 +578,18 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Ro
     if sql.is_empty() {
         return (cols, vec![]);
     }
+    let mut sql = std::borrow::Cow::Borrowed(sql);
+    if cat == Cat::Zones {
+        let off = ed.model.not_counted().unwrap_or_default();
+        if let Some(rooms) = off.get("room") {
+            let ids: Vec<String> = rooms.iter().map(i64::to_string).collect();
+            sql = sql.replace("zr.zone=z.id", &format!("zr.zone=z.id AND zr.room NOT IN ({})", ids.join(","))).into();
+        }
+    }
     let kinds: Vec<K> = cols.iter().map(|c| c.kind).collect();
     let coded: Vec<bool> = cols.iter().map(|c| CODED.contains(&c.key.as_str())).collect();
     let n = cols.len();
-    let got = ed.model.sql().prepare(sql).and_then(|mut st| {
+    let got = ed.model.sql().prepare(&sql).and_then(|mut st| {
         st.query_map([level], |r| {
             (0..n)
                 .map(|i| r.get::<_, Value>(i))
@@ -607,6 +627,9 @@ pub fn build(ed: &Editor, cat: Cat, lang: Lang, level: i64) -> (Vec<Col>, Vec<Ro
         Cat::Columns | Cat::Beams | Cat::Footings | Cat::StripFootings | Cat::Rafts | Cat::Braces | Cat::Trusses | Cat::BeamSystems
     ) {
         weight(ed, cat, lang, &mut cols, &mut rows);
+    }
+    if cat == Cat::Ceilings {
+        tiles(ed, lang, &mut cols, &mut rows);
     }
     if cat == Cat::Components {
         if let Some(d) = cols.iter().position(|c| c.key == IFC_COL) {

@@ -47,6 +47,8 @@
  "sched.col.net_area": "Netong lawak ng silid",
  "sched.col.perimeter": "Perimetro",
  "sched.col.along": "Mula sa simula ng pader",
+ "sched.col.from_room": "Mula sa silid",
+ "sched.col.to_room": "Patungo sa silid",
  "sched.col.windows": "Bintana",
  "sched.col.number": "Numero",
  "sched.col.structural": "Nagdadala ng bigat",

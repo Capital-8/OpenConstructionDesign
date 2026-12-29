@@ -17,7 +17,7 @@
  "gen.rule.detail.rail.guard_height.title": "ارتفاع الحاجز",
  "gen.rule.detail.rail.guard_height.desc": "ارتفاع حاجز جديد عند حافة حرة: شرفة أو مبسط أو سقف.",
  "gen.rule.detail.rail.handrail_height.title": "ارتفاع الدرابزين اليدوي",
- "gen.rule.detail.rail.handrail_height.desc": "ارتفاع الدرابزين اليدوي الجديد للسلم فوق خط الميل.",
+ "gen.rule.detail.rail.handrail_height.desc": "ارتفاع الدرابزين اليدوي الجديد للدرج فوق خط الميل.",
  "gen.rule.detail.rail.baluster_gap.title": "الفراغ بين القوائم",
  "gen.rule.detail.rail.baluster_gap.desc": "أكبر فراغ صافٍ بين قوائم درابزين جديد.",
  "gen.rule.detail.rail.post_spacing.title": "تباعد الأعمدة",

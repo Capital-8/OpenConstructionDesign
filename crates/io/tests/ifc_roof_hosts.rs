@@ -76,6 +76,26 @@ fn a_roof_and_what_stands_on_it_come_back_the_same() {
     assert!(back.check_integrity().unwrap().is_empty());
 }
 
+/// A component the file now states on a roof that stays as edited here keeps that roof as its host.
+#[test]
+fn a_component_on_a_roof_kept_as_edited_keeps_its_host() {
+    let mut b = built();
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, export_ifc(&b.m).unwrap().as_bytes()).unwrap();
+    let roof: i64 = back.sql().query_row("SELECT id FROM roof", [], |r| r.get(0)).unwrap();
+    let key = ddc_model::CONVERTED_FROM;
+    let mark = format!("INSERT INTO prop(kind, ref, key, value, unit) VALUES ('roof', {roof}, '{key}', '1', '')");
+    back.sql().execute(&mark, []).unwrap();
+    let kept = back.roof(roof).unwrap();
+    let mut s = CompSpec::at(b.level, b.ctype, 3.0, 4.0);
+    s.host = CompHost::Roof { id: b.roof, plumb: None };
+    b.m.add_component(&s).unwrap();
+    import_ifc(&mut back, export_ifc(&b.m).unwrap().as_bytes()).unwrap();
+    let hosts: Vec<CompHost> = back.components(None).unwrap().iter().map(|c| back.component(*c).unwrap().host).collect();
+    assert_eq!(hosts, [CompHost::Roof { id: roof, plumb: None }]);
+    assert_eq!(back.roof(roof).unwrap(), kept);
+}
+
 #[test]
 fn a_file_without_roof_hosts_says_nothing_new() {
     let mut b = built();

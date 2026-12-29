@@ -5,5 +5,6 @@
  "tut.spreadsheet.title": "Ida e volta com o XLSX",
  "tut.spreadsheet.1": "Pressione Exportar para o planilha XLSX abaixo: escolha o que incluir e salve a planilha.",
  "tut.spreadsheet.2": "Abra a planilha no planilha XLSX, altere uma célula e salve. A prévia aqui mostra a alteração.",
- "tut.spreadsheet.3": "Confira a prévia e pressione Aplicar ao modelo. Ctrl+Z desfaz."
+ "tut.spreadsheet.3": "Confira a prévia e pressione Aplicar ao modelo. Ctrl+Z desfaz.",
+ "tut.house.1": "Ative Parede pelo contorno da divisão. Desenha quatro paredes de uma vez."
 }

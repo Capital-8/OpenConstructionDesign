@@ -51,7 +51,7 @@
  "clip.clip_bad": "Pano içeriği bozuk ya da daha yeni bir sürümden",
  "clip.clip_too_big": "Bu kopya pano için çok büyük: kopyalandığı pencerede yapıştırın",
  "clip.copied_partial": "Kopyalanan: {n}. Kopyalanmayan: {skipped}",
- "clip.cut_panel": "Panel kesilemez: tüm perde duvarı seçin",
+ "clip.cut_panel": "Panel kesilemez: giydirme cephenin tamamını seçin",
  "clip.pin_none": "Bu öğeler sabitlenemez",
  "clip.pinned_partial": "Sabitlendi. Sabitlenemedi: {skipped}",
  "clip.group_deleted": "Grup tanımı silindi",

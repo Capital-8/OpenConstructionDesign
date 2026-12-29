@@ -1,5 +1,5 @@
 {
- "view_cmds.row.none": "请先在项目浏览器中点击一个视图或楼层",
+ "view_cmds.row.none": "请先在项目浏览器中点击一个视图或标高",
  "view_cmds.tabs.on": "视图标签：始终显示",
  "view_cmds.tabs.off": "视图标签：随打开的视图显示",
  "view_cmds.tile.on": "视图并排显示",

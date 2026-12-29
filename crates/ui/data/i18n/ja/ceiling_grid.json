@@ -1,0 +1,13 @@
+{
+ "ceiling_grid.title": "パネル割付",
+ "ceiling_grid.on": "パネルを割り付ける",
+ "ceiling_grid.centred": "中央",
+ "ceiling_grid.corner": "角から",
+ "ceiling_grid.click": "クリック位置から",
+ "ceiling_grid.full": "全寸パネル",
+ "ceiling_grid.cut": "切断パネル",
+ "ceiling_grid.joints": "目地の長さ",
+ "ceiling_grid.centre": "割付を中央にする",
+ "ceiling_grid.x": "開始点 X",
+ "ceiling_grid.y": "開始点 Y"
+}

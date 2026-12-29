@@ -150,5 +150,20 @@
  "hist.slab_edit": "মেঝে পরিবর্তিত হয়েছে",
  "hist.roof_edit": "ছাদ পরিবর্তিত হয়েছে",
  "hist.reach": "সহকারীর মোড পরিবর্তিত হয়েছে",
- "quick.hud.all": "নির্বাচনের সব কমান্ড"
+ "quick.hud.all": "নির্বাচনের সব কমান্ড",
+ "hist.op_changed": "পরিবর্তন: {what}",
+ "hist.op_deleted": "মুছে ফেলা: {what}",
+ "hist.n_attach": "সংযুক্তি",
+ "hist.n_calc": "হিসাবের সেটিংস",
+ "hist.n_rule": "যাচাই নিয়ম",
+ "hist.n_clash": "সংঘর্ষের অবস্থা",
+ "hist.n_constraint": "সীমাবদ্ধতা",
+ "hist.n_doc": "নথির লেখা",
+ "hist.n_gap_rule": "ফাঁকের নিয়ম",
+ "hist.n_mesh": "মেশ",
+ "hist.n_cloud": "পয়েন্ট ক্লাউড",
+ "hist.n_unused": "অব্যবহৃত আইটেম",
+ "hist.n_recipe": "ফ্যামিলি রেসিপি",
+ "hist.n_steel": "ইস্পাত সংযোগ",
+ "hist.n_tag": "ট্যাগ"
 }

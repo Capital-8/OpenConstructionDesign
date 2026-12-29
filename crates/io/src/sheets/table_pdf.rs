@@ -20,6 +20,8 @@ pub enum LineKind {
 pub struct PdfLine {
     pub cells: Vec<String>,
     pub kind: LineKind,
+    /// Filled cells: column and colour.
+    pub fills: Vec<(usize, [u8; 3])>,
 }
 
 const MARGIN: f64 = 12.0;
@@ -156,6 +158,9 @@ pub fn schedule_pdf(
                         items.push(rect(x0, y - row_h, x1 - x0, row_h, SHADE));
                         items.push(rule(x0, x1, y));
                     }
+                    for (j, rgb) in l.fills.iter().filter(|f| f.0 < w.len()) {
+                        items.push(rect(xs[*j], y - row_h, w[*j], row_h, *rgb));
+                    }
                     for (j, c) in l.cells.iter().enumerate().take(header.len()) {
                         if c.is_empty() {
                             continue;
@@ -189,7 +194,7 @@ mod tests {
     use super::*;
 
     fn lines(n: usize) -> Vec<PdfLine> {
-        (0..n).map(|i| PdfLine { cells: vec![format!("W{i}"), format!("{}", i * 10)], kind: LineKind::Body }).collect()
+        (0..n).map(|i| PdfLine { cells: vec![format!("W{i}"), format!("{}", i * 10)], kind: LineKind::Body, fills: vec![] }).collect()
     }
 
     #[test]
@@ -205,7 +210,7 @@ mod tests {
     #[test]
     fn a_wide_schedule_goes_landscape_or_smaller_and_an_empty_one_still_has_a_page() {
         let head: Vec<String> = (0..14).map(|i| format!("Column number {i}")).collect();
-        let row = PdfLine { cells: (0..14).map(|i| format!("value {i}")).collect(), kind: LineKind::Body };
+        let row = PdfLine { cells: (0..14).map(|i| format!("value {i}")).collect(), kind: LineKind::Body, fills: vec![] };
         let (_, pages) = schedule_pdf("Wide", &head, &[], &[row]).unwrap();
         assert_eq!(pages, 1);
         let (b, p) = schedule_pdf("", &head[..2], &[], &[]).unwrap();

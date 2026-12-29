@@ -43,7 +43,7 @@
  "sheets.issue.done": "Revisie toegevoegd, bladen: {n}",
  "sheets.project.open": "Projectgegevens…",
  "sheets.print.pdf": "PDF",
- "sheets.print.no_format": "Kies PDF of DXF",
+ "sheets.print.no_format": "Kies PDF of SVG",
  "sheets.print.preview": "Voorbeeld",
  "sheets.print.page": "Blad {n} van {of}",
  "sheets.project.missing": "Het venster met projectgegevens is niet beschikbaar",

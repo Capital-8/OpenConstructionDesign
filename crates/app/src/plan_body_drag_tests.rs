@@ -437,6 +437,30 @@ fn a_room_label_drags_to_a_place_that_is_kept() {
 }
 
 #[test]
+fn a_click_on_a_room_label_takes_the_room_and_not_the_door_beside_it() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    let id = closed_room(&mut r);
+    let b = crate::plan_view::room_label_rect(&r.ctx, id).expect("the room label");
+    let wall = r.ed.walls.last().unwrap().id;
+    let (p, reach) = (ddc_geom::v2(3.8, 1.0), r.ed.tool.radius);
+    // beside the wall at x = 4, within reach of the click but off the wall itself
+    r.ed.tool.radius = 0.3;
+    r.ed.room_labels = (r.ed.level, vec![]);
+    let every = |_: Sel| true;
+    assert_eq!(r.ed.pick_at(p, &every), Some(Sel::Wall(wall)), "without a label the wall is in reach");
+    r.ed.room_labels.1 = vec![(id, ddc_geom::v2(3.0, 0.9), ddc_geom::v2(4.2, 1.1))];
+    assert_eq!(r.ed.pick_at(p, &every), Some(Sel::Room(id)));
+    // a label over the wall itself leaves the wall to the click
+    assert_eq!(r.ed.pick_at(ddc_geom::v2(4.0, 1.0), &every), Some(Sel::Wall(wall)));
+    r.ed.tool.radius = reach;
+    // the real label, by real events
+    r.move_to(b.center());
+    r.button(b.center(), true);
+    r.release(b.center());
+    assert_eq!(r.ed.selection, vec![Sel::Room(id)]);
+}
+
+#[test]
 fn a_room_no_walls_close_says_so_on_plan_and_in_the_schedule() {
     let mut r = Rig::new(Scheme::Pro, 0);
     let id = closed_room(&mut r);

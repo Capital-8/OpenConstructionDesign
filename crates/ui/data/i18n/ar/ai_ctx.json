@@ -8,7 +8,7 @@
  "ai.ctx.more": "+{n} أخرى",
  "ai.ctx.cat.wall": "الجدران",
  "ai.ctx.cat.opening": "الفتحات",
- "ai.ctx.cat.curtain_wall": "الواجهات الزجاجية",
+ "ai.ctx.cat.curtain_wall": "الجدران الستائرية",
  "ai.ctx.cat.slab": "البلاطات",
  "ai.ctx.cat.room": "الغرف",
  "ai.ctx.cat.mep_run": "خطوط MEP",
@@ -19,6 +19,6 @@
  "ai.ctx.cat.mesh": "الشبكات",
  "ai.ctx.cat.railing": "الدرابزينات",
  "ai.ctx.cat.roof": "الأسطح",
- "ai.ctx.cat.stair": "السلالم",
+ "ai.ctx.cat.stair": "الأدراج",
  "ai.ctx.cat.other": "أخرى"
 }

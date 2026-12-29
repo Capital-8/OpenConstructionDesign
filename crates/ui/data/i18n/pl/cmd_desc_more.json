@@ -45,7 +45,7 @@
  "cmd.view.section_box_fit.desc": "Włącza pudło przekroju wokół zaznaczonych elementów. Przeciągaj ściany pudła, aby je przesuwać.",
  "cmd.view.section_plane.desc": "Przecina widok 3D płaszczyzną zwróconą do kamery przez zaznaczenie lub model. Przeciągnij strzałkę, aby ją przesunąć; uruchom ponownie, aby wyłączyć.",
  "cmd.view.section_caps.desc": "Włącza lub wyłącza wypełnienie przekroju na ścianach pudła przekroju.",
- "cmd.view.level_3d.desc": "Otwiera widok 3D bieżącej kondygnacji z pudłem przekroju na jej wysokości.",
+ "cmd.view.level_3d.desc": "Otwiera widok 3D bieżącego poziomu z pudłem przekroju na jego wysokości.",
  "cmd.view.save_3d.desc": "Zapisuje bieżący widok 3D wraz z kamerą, pudłem przekroju i stylem. Wpisz nazwę widoku.",
  "cmd.view.hide_cat_3d.desc": "Tymczasowo ukrywa kategorię zaznaczonego elementu w 3D. Widok nie zmienia się.",
  "cmd.view.isolate_cat_3d.desc": "Tymczasowo pokazuje w 3D tylko kategorię zaznaczonego elementu.",

@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "{name} sathigacha. Yuqoridagi sathlar xuddi shu miqdorga suriladi.",
  "level_props.level.storey_down": "Pastdagi {name} sathidan o'lchanadi.",
  "level_props.level.storey_none": "O'lchash uchun boshqa sath yo'q.",
- "level_props.level.storey_bad": "0 dan katta balandlik kiriting, masalan {ex}."
+ "level_props.level.storey_bad": "0 dan katta balandlik kiriting, masalan {ex}.",
+ "level_props.level.from": "Tayanch sath",
+ "level_props.level.zero": "Loyiha noli",
+ "level_props.level.from_zero": "loyiha nolidan {v}",
+ "level_props.level.storey_under": "Yuqoridagi {name} sathigacha o'lchanadi.",
+ "level_props.level.plan_sheet": "Reja varag'ini yaratish",
+ "level_props.level.plan_sheet_tip": "Yangi qavat rejasini alohida varaqqa joylaydi. Bir marta bekor qilish ikkalasini ham olib tashlaydi.",
+ "level_props.sheets.pick": "Kamida bitta qavatni tanlang"
 }

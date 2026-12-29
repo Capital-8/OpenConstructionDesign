@@ -162,7 +162,9 @@ mod calc_store;
 mod calc_weight;
 mod floor_loads;
 mod load_entry;
+mod ceiling_grid;
 mod changes;
+mod class_table;
 pub mod checks;
 mod clip;
 mod compare;
@@ -171,6 +173,7 @@ pub mod compat;
 mod reveal_order;
 mod compare_keys;
 mod comp_export;
+mod comp_rehost;
 mod comp_seen;
 mod components;
 mod concrete;
@@ -183,6 +186,7 @@ pub mod section_steps;
 pub mod view_parts;
 mod cuts;
 mod datum;
+mod dependent;
 mod datum_view;
 pub mod discipline;
 pub mod drawq;
@@ -204,6 +208,7 @@ mod family_names;
 #[cfg(test)]
 mod family_names_tests;
 mod family_edit;
+mod family_proof;
 mod family_motion;
 #[cfg(test)]
 mod family_motion_tests;
@@ -379,6 +384,7 @@ pub mod views_axes;
 mod views_inner;
 mod views_kept;
 mod area_std;
+mod area_scheme;
 pub mod din277;
 mod finishes;
 #[cfg(test)]
@@ -468,6 +474,8 @@ pub mod joints;
 pub mod elem_types;
 pub use elem_types::{put_elem_type, put_elem_type_of, ElemType};
 mod opening_etype;
+mod opening_reveal;
+pub use opening_reveal::{DepthFrom, FramePlace, Laps, OpeningReveal, RevealBoxes, RevealParts, RevealRefusal};
 pub use opening_etype::{
     default_mark_prefix, put_door_window_type, put_door_window_type_of, DoorWindowType, DoorWindowTypeSpec,
 };
@@ -500,6 +508,7 @@ mod qa_misc_tests;
 mod topic_clip;
 mod topics;
 pub mod markup;
+pub mod type_facts;
 pub mod wall_types;
 pub mod wtime;
 pub mod versions;
@@ -538,6 +547,7 @@ pub use opt_metrics::{
 pub use ai_option::{materialize_options, Lower, OptionCopy, OptionMode, OptionRec, OptionStatus, OptionStore, RecipeStore, Replay};
 pub use stage::{clean_stale_stages, stage_copy, stage_path, StageMarks};
 pub use names::free_name;
+pub use dependent::DependentView;
 pub use ai_plan::{
     fnv1a, fnv1a_more, is_memory_copy, unname_cell, CellDiff, CopyStore, DiffScan, MaterialQty, MemCopies, ModelDiff,
     PlanCopies, Rescued, RowDiff, RowKind, FNV1A_SEED, PLAN_IGNORED, RESCUED_PREFIX,
@@ -552,12 +562,12 @@ pub use measure::{
     Reason as MeasureReason, Value as MeasureValue,
 };
 pub use annot::{
-    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagAlign, TagCat, TagOrient, TagHost,
-    TagSpec, TagText,
+    next_mark, tag_size, Annot, AnnotLoss, DimGeom, DimKind, DimRef, DimSpec, Tag, TagAlign, TagCat, TagCell, TagFmt, TagHost,
+    TagOrient, TagPart, TagSpec, TagSrc, TagText, TagType, TagUnit, TagVal,
 };
 pub use annot_text::{
     dash_segments, feet_inches, level_in_feet, stroke_hit, strokes_bbox, Anno, AnnoCtx, AnnoShape, AnnoStroke, AnnoView,
-    AnnoXf, DetailDef, DetailFit, DetailStroke, DraftingDef, Leader, LeaderHead, LegendDef,
+    AnnoXf, DetailDef, DimEnds, DimStyle, DimUnits, DetailFit, DetailStroke, DraftingDef, Leader, LeaderHead, LegendDef,
     LegendPlace, LegendRow, LegendSwatch, LineStyle, RegionFill, SpotKind, SpotValue, TextAlign,
     TextNote, TextStyle,
 };
@@ -574,7 +584,7 @@ pub use bulk::{new_level_ref, Edit};
 pub use find_text::{
     find_spans, replace_report, replaced_text, FindField, FindHit, FindOpts, HitKey, ReplaceReport,
 };
-pub use changes::{with_row_progress, Changes, ContentMark, EditState};
+pub use changes::{with_row_progress, Changes, ContentMark, EditState, RowWatch};
 pub use clip::{
     clip_tables, Clip, ClipHost, ClipInst, ClipRows, ClipText, PasteOpts, PasteReport, PlaceLevel,
     CLIP_TEXT_MAX, JOIN_PAIRS_MAX, NOTHING_PLACED, SAME_LEVEL, SKIP_HEIGHT, SKIP_NO_LEVEL, SKIP_ROOMS,
@@ -603,7 +613,7 @@ pub use constraints::dist::{
     fit_count as dist_fit_count, layout as dist_layout, DistMode, DistRule, Distribution,
     Member as DistMember, Slot as DistSlot, SlotConflict,
 };
-pub use constraints::{ConstraintKind, ConstraintSpec, Ref as ConstraintRef};
+pub use constraints::{ConstraintKind, ConstraintSpec, Ref as ConstraintRef, LEVEL_STEP};
 pub use curtain::{
     check_curtain, grid as curtain_grid, parse_section, section_text, CurtainLayout, CurtainQty,
     CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec,
@@ -635,6 +645,7 @@ pub use ddc_geom::stair::{
     RailingLayout, RailingQty, Shape as StairShape, Stair, StairPlan, StairQty,
 };
 pub use drawing::{Entity, Style, Vertex};
+pub use family_proof::{check_family_def, family_box, family_builds_made, FamilyChecks, FamilyWrite};
 pub use family_edit::{CatalogLoad, DocSave, FamilyLoad, TypeOverwrite};
 pub use fastload::{with_bulk, Cached};
 pub use file::{
@@ -704,6 +715,7 @@ pub use mep::{
 };
 pub use mep::{run_axis_length, NewSize as MepNewSize};
 pub use mep::{MepLimit, MepSize};
+pub use mep::{with_end_z as with_run_end_z, with_size as with_run_size, JointAt, RunJoint, RunLimit, SizePlan, SizeTry};
 pub use mep::{MepBlocks, MepExit, MepStand};
 pub use mep::{
     cable_mesh, wire_bow, Built as MepBuilt, CABLE_DRAWN_R, CableTrace, Circuit, CircuitDevice, CircuitWire, CircuitIssue, CircuitKind, CircuitReport,
@@ -712,6 +724,7 @@ pub use mep::{
 };
 pub use mep3d::{segments as mep_segments, MepBody, MepPart, RunInfo};
 pub use mep_fit::{fitting_key, FittingRef};
+pub use ceiling_grid::{CeilingGrid, GridStart, Tiles as CeilingTiles, CEILING_GRID, MODULE as CEILING_MODULE};
 pub use mesh_edit::{
     recognize_mesh_data, ConvertReport, Converted, MeshInfo, MeshPlan, MeshPlanCache, MeshRow,
     CONVERTED_FROM, MERGED_FROM,
@@ -731,11 +744,12 @@ pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
 pub use old_figures::{QtyChange, QtyMeasure, Refigured};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
-pub use options::{AcceptReport, DesignOption, HiddenByOption, OptionSet};
+pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSet};
 pub use num_text::{parse_invariant, parse_stored};
+pub use class_table::{adopt_classes, class_categories, ifc_of, ClassTable, IFC_CLASSES};
 pub use params::{
-    new_guid, parse_shared, parse_value, shared_text, PVal, ParamDef, ParamSet, ParamSpec,
-    ParamType, CATEGORIES as PARAM_CATEGORIES, SHARED_HEADER, TYPE_OF as PARAM_TYPE_OF,
+    new_guid, parse_shared, parse_value, set_name as param_set_name, shared_text, FormulaFault, PVal, ParamDef, ParamExt, ParamSet,
+    ParamSpec, ParamType, CATEGORIES as PARAM_CATEGORIES, DEFAULT_SET as PARAM_SET, SHARED_HEADER, TYPE_OF as PARAM_TYPE_OF,
 };
 pub use journal_walk::{JournalWalk, WalkStep};
 pub use phase_dates::{parse_dates, Date, DATES_KEY};
@@ -764,7 +778,7 @@ pub use rebar::{
 };
 pub use roof_edge::{Body as EdgeBody, SkylightSpec, SweepHost, SweepSpec, TaperSpec};
 pub use roofs::{RoofKind, RoofQuantities, RoofSpec, EAVE_MAX};
-pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, HAND_SIDES};
+pub use opening_hand::{HandSite, OpeningFrame, OpeningHand, RoomPair, HAND_SIDES};
 pub use rooms::{region_holder, room_closers, room_gaps, Boundary, GapSearch, RoomQty, RoomSpec, SepSpec};
 pub use sections::{compass_elevations_around, SectionSpec, ViewKind, COMPASS};
 pub use shafts::{CeilingSpec, ShaftCut, ShaftSpec};
@@ -772,7 +786,7 @@ pub use field_err::FieldErr;
 pub use stage_err::StageErr;
 pub use assembly::PartQty;
 pub use sheets::{
-    increment_number, ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
+    increment_number, number_issues, number_key, NumberIssue, NumberPattern, NUMBER_MAX, ASSEMBLY_FIELD, DsetApplied, DsetPlan, DsetRef, DsetSchedule, DsetSheet, DsetViewport,
     DSET_CONTENT, DSET_FIELD, DSET_LEVELS, DSET_SCOPE, DSET_SET, MarkPrefix, PENS_FIELD, Revision, SchedulePlace, ScheduleSplit,
     SheetDef, SheetErr,
     SheetKind,
@@ -826,6 +840,7 @@ pub use view_render::{Ground, RenderPreset, SunSetting, ViewRender};
 pub use views::{GridAxis, LineClass, PlanView, PlanViewSpec, Side, ViewPrim};
 pub use views_inner::{INNER_CHAIN, RADIUS_CHAIN};
 pub use area_std::{AreaMethod, AreaReport, RoomArea, StoreyArea, UseArea};
+pub use area_scheme::{SchemeArea, SchemeLevel};
 pub use din277::{AreaLevel, AreaPlanReport, AreaRoom, Din277};
 pub use finishes::{FinishSource, RoomFinish, FINISH_PARAMS};
 pub use views3d::{CategoryRule, View3dCamera, View3dCut, View3dSpec};
@@ -1163,6 +1178,15 @@ impl Model {
         let mut db = self.worker_copy()?.0;
         // the browser saves these bytes: marked as ours they open again whatever numbers they hold
         finite::stamp_writer(&db)?;
+        Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
+    }
+
+    /// The bytes of a project file someone keeps: `to_bytes` with the checksum and the seal a save
+    /// to disk writes. Without them the file still carries the sum of an earlier save and
+    /// [`verify_file`] calls it changed.
+    pub fn to_file_bytes(&self) -> Result<Vec<u8>, Error> {
+        let mut db = self.worker_copy()?.0;
+        file::stamp_checksum_db(&db)?;
         Ok(db.serialize(rusqlite::MAIN_DB)?.to_vec())
     }
 

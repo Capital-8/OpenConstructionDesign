@@ -10,8 +10,8 @@
   "other": "# elementos alterados"
  },
  "ai.outcome.deleted": {
-  "one": "# elemento excluído",
-  "other": "# elementos excluídos"
+  "one": "# elemento eliminado",
+  "other": "# elementos eliminados"
  },
  "ai.outcome.total": {
   "one": "# elemento afetado",

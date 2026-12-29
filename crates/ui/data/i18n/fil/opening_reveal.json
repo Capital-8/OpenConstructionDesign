@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Puwesto sa pader",
+ "opening_reveal.from": "Sinukat mula sa",
+ "opening_reveal.axis": "Aksis ng pader",
+ "opening_reveal.outer": "Panlabas na mukha",
+ "opening_reveal.inner": "Panloob na mukha",
+ "opening_reveal.layer": "Labas na gilid ng layer {n}: {name}",
+ "opening_reveal.offset": "Urong papasok",
+ "opening_reveal.over": "Pader sa ibabaw ng frame",
+ "opening_reveal.left": "Kaliwa, mula sa labas",
+ "opening_reveal.right": "Kanan, mula sa labas",
+ "opening_reveal.why.wall": "Parihabang butas: kurbado, nakahilig o patong-patong ang pader",
+ "opening_reveal.why.family": "Parihabang butas: walang lalim ng frame ang family o sariling hugis ang hinihiwa nito",
+ "opening_reveal.why.joint": "Parihabang butas: masyadong malapit ang dulo, kanto o dugtungan ng pader",
+ "opening_reveal.why.edge": "Parihabang butas: masyadong malapit ang gilid ng pader o ibang bukasan",
+ "opening_reveal.why.size": "Parihabang butas: walang natitirang bukas sa mga patong"
+}

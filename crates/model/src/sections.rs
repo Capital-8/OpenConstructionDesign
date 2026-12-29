@@ -204,6 +204,7 @@ impl Model {
             }
             let inv = crate::datum_view::drop_for_view(db, inv, &format!("section:{id}"))?;
             let inv = crate::annot_text::drop_view(db, inv, crate::AnnoView::Section(id))?;
+            let inv = crate::annot::drop_section_tags(db, inv, id)?;
             let inv = inv.then(crate::section_steps::write(db, id, &[])?);
             // the view's viewports on sheets are removed with it
             let inv = inv.then(crate::sheets::drop_viewports(db, "view_def", id)?);
@@ -715,11 +716,20 @@ impl Model {
         let lod = self.view_lod(crate::phases::ViewKey::Section(id))?;
         let mut v = self.section_view_only_at(&self.view_def(id)?, grids, only, lod)?;
         self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
+        v.dims = self.chain_style(crate::phases::ViewKey::Section(id))?;
         Ok(v)
     }
 
     /// The view of a saved section/elevation.
     pub fn draw_view_def(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
+        let mut v = self.section_view_annotated(id, grids)?;
+        self.add_section_tags(id, &mut v.prims)?;
+        self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
+        Ok(v)
+    }
+
+    /// The drawing of a saved section with its annotations, before its tags and hides.
+    pub(crate) fn section_view_annotated(&self, id: i64, grids: &[GridAxis]) -> Result<PlanView, Error> {
         let lod = self.view_lod(crate::phases::ViewKey::Section(id))?;
         let mut v = self.section_view_at(&self.view_def(id)?, grids, lod)?;
         let annos = crate::annot_text::view_prims(self, crate::AnnoView::Section(id))?;
@@ -729,7 +739,7 @@ impl Model {
             v.prims.retain(|p| !matches!(p, ViewPrim::Dim { side: Side::West, .. }));
         }
         v.prims.extend(annos);
-        self.hide_in_drawing(crate::phases::ViewKey::Section(id), &mut v.prims)?;
+        v.dims = self.chain_style(crate::phases::ViewKey::Section(id))?;
         Ok(v)
     }
 
@@ -738,20 +748,24 @@ impl Model {
     /// levels with elevations, axes crossing the view line, the storey-height chain, and room
     /// tags on the section line. Components at the detail level of the saved view of that name.
     pub fn section_view(&self, spec: &SectionSpec, grids: &[GridAxis]) -> Result<PlanView, Error> {
-        self.section_view_at(spec, grids, self.lod_of(spec)?)
+        let saved = self.saved_view(spec)?;
+        let mut v = self.section_view_at(spec, grids, self.lod_of(saved)?)?;
+        v.dims = saved.map_or(Ok(None), |s| self.chain_style(s))?;
+        Ok(v)
     }
 
-    /// The detail level of the saved view of that kind and name.
-    fn lod_of(&self, spec: &SectionSpec) -> Result<crate::Lod, Error> {
+    /// The saved view of that kind and name.
+    fn saved_view(&self, spec: &SectionSpec) -> Result<Option<crate::phases::ViewKey>, Error> {
         let saved: Option<i64> = self
             .db
             .prepare_cached("SELECT id FROM view_def WHERE kind=?1 AND name=?2 ORDER BY id LIMIT 1")?
             .query_row(params![spec.kind.as_str(), spec.name], |r| r.get(0))
             .optional()?;
-        match saved {
-            Some(id) => self.view_lod(crate::phases::ViewKey::Section(id)),
-            None => Ok(crate::Lod::Medium),
-        }
+        Ok(saved.map(crate::phases::ViewKey::Section))
+    }
+
+    fn lod_of(&self, saved: Option<crate::phases::ViewKey>) -> Result<crate::Lod, Error> {
+        saved.map_or(Ok(crate::Lod::Medium), |v| self.view_lod(v))
     }
 
     fn section_view_at(&self, spec: &SectionSpec, grids: &[GridAxis], lod: crate::Lod) -> Result<PlanView, Error> {
@@ -791,7 +805,10 @@ impl Model {
     /// [`Self::section_view`] built anew from only the elements in `only`: the others neither
     /// show nor hide anything, so what the chosen ones hide of each other is right.
     pub fn section_view_only(&self, spec: &SectionSpec, grids: &[GridAxis], only: &std::collections::BTreeSet<crate::ElKey>) -> Result<PlanView, Error> {
-        self.section_view_only_at(spec, grids, only, self.lod_of(spec)?)
+        let saved = self.saved_view(spec)?;
+        let mut v = self.section_view_only_at(spec, grids, only, self.lod_of(saved)?)?;
+        v.dims = saved.map_or(Ok(None), |s| self.chain_style(s))?;
+        Ok(v)
     }
 
     fn section_view_only_at(&self, spec: &SectionSpec, grids: &[GridAxis], only: &std::collections::BTreeSet<crate::ElKey>, lod: crate::Lod) -> Result<PlanView, Error> {
@@ -1032,6 +1049,7 @@ impl Model {
             return Ok(PlanView {
                 prims,
                 bbox: [0.0; 4],
+                dims: None,
             });
         }
         // the level lines and the storey chain span the building, not the site about it
@@ -1097,7 +1115,7 @@ impl Model {
                 bubbles: (false, true),
             });
         }
-        Ok(PlanView { prims, bbox: bb })
+        Ok(PlanView { prims, bbox: bb, dims: None })
     }
 }
 

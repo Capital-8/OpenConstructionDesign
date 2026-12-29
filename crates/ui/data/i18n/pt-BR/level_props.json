@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Até {name}. Os níveis acima se deslocam na mesma medida.",
  "level_props.level.storey_down": "Medida a partir de {name}, o nível abaixo.",
  "level_props.level.storey_none": "Não há outro nível até o qual medir.",
- "level_props.level.storey_bad": "Digite uma altura maior que 0, por exemplo {ex}."
+ "level_props.level.storey_bad": "Digite uma altura maior que 0, por exemplo {ex}.",
+ "level_props.level.from": "Nível de referência",
+ "level_props.level.zero": "Zero do projeto",
+ "level_props.level.from_zero": "{v} a partir do zero do projeto",
+ "level_props.level.storey_under": "Medida até {name}, o nível acima.",
+ "level_props.level.plan_sheet": "Criar uma folha de planta",
+ "level_props.level.plan_sheet_tip": "Coloca a planta do novo nível em uma folha própria. Desfazer uma vez remove as duas.",
+ "level_props.sheets.pick": "Escolha pelo menos um nível"
 }

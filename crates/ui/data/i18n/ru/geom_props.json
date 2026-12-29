@@ -18,7 +18,7 @@
  "geom_props.kind.col": "Колонны",
  "geom_props.kind.beam": "Балки",
  "geom_props.kind.ceiling": "Потолки",
- "geom_props.kind.curtain_wall": "Навесные стены",
+ "geom_props.kind.curtain_wall": "Витражи",
  "geom_props.kind.stair": "Лестницы",
  "geom_props.kind.railing": "Ограждения",
  "geom_props.kind.mep_run": "Участки сетей",

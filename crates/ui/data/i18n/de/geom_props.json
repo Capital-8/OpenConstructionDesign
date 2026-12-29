@@ -13,7 +13,7 @@
  "geom_props.pinned_note": "{n} fixiert: Änderungen an dieser Auswahl werden abgelehnt, bis sie gelöst sind",
  "geom_props.kind.wall": "Wände",
  "geom_props.kind.opening": "Türen und Fenster",
- "geom_props.kind.slab": "Decken",
+ "geom_props.kind.slab": "Geschossdecken",
  "geom_props.kind.roof": "Dächer",
  "geom_props.kind.col": "Stützen",
  "geom_props.kind.beam": "Träger",

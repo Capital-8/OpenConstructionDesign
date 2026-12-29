@@ -38,6 +38,8 @@ pub(crate) mod type_dialog;
 pub(crate) mod type_items;
 #[path = "type_library.rs"]
 pub(crate) mod type_library;
+#[path = "type_physics.rs"]
+mod type_physics;
 #[path = "wall_type_editor.rs"]
 pub(crate) mod wall_type_editor;
 use ddc_ui::widgets::type_pick::{Pick, TypePick};
@@ -262,8 +264,11 @@ impl EditorApp {
         let th = &s.theme;
         let mut go3d = None;
         let mut open: Option<i64> = None;
+        let mut open_under: Option<usize> = None;
         let mut act: Option<(i64, u8)> = None;
         let mut lact: Option<(i64, LevelAct)> = None;
+        // dependent view: 0 open, 1 rename, 2 delete
+        let mut dact: Option<(Target, u8)> = None;
         let (views, active) = (self.ed.views.clone(), self.section);
         let levels = self.ed.levels();
         let cur_level = self.ed.level;
@@ -353,22 +358,72 @@ impl EditorApp {
                             .filter(|(_, l)| tree_ux::matches(&q, l))
                             .collect();
                         let show3d = tree_ux::matches(&q, &view3d_label);
-                        hits += plans.len() + usize::from(show3d);
+                        // under its plan; found by search, also where the plan's own name does not match
+                        let deps: Vec<ddc_model::DependentView> = self
+                            .ed
+                            .model
+                            .dependent_views(None)
+                            .unwrap_or_default()
+                            .into_iter()
+                            .filter(|d| tree_ux::matches(&q, &d.name))
+                            .collect();
+                        hits += plans.len() + deps.len() + usize::from(show3d);
                         let views_t = s.cat.t("browser.views");
-                        let views_n = plans.len() + usize::from(show3d);
-                        if (!plans.is_empty() || show3d)
+                        let views_n = plans.len() + deps.len() + usize::from(show3d);
+                        if (!plans.is_empty() || !deps.is_empty() || show3d)
                             && browser_sec::section(ui, th, &views_t, &views_t, Some(views_n), None)
                                 .open
                         {
-                            for (id, label) in &plans {
-                                let on = plan_on && *id == cur_level;
-                                // as in authoring tools: one click picks the row, a double click opens the view
-                                let r = row(ui, "plan-view", label, "", on).on_hover_text(s.cat.t("browser.open_tip"));
-                                note_row(&r, None, &mut cur_row);
-                                if r.double_clicked() {
-                                    lact = Some((*id, LevelAct::Open));
+                            let dep_on = crate::dependent_ui::active_id(&self.ed).filter(|_| plan_on);
+                            // each plan, then its dependent views; last those whose plan is filtered out
+                            let mut rows: Vec<Result<&(i64, String), &ddc_model::DependentView>> = vec![];
+                            for p in &plans {
+                                rows.push(Ok(p));
+                                rows.extend(deps.iter().filter(|d| d.level == p.0).map(Err));
+                            }
+                            rows.extend(deps.iter().filter(|d| !plans.iter().any(|p| p.0 == d.level)).map(Err));
+                            for item in rows {
+                                let d = match item {
+                                    Ok((id, label)) => {
+                                        let on = plan_on && *id == cur_level && dep_on.is_none();
+                                        // as in authoring tools: one click picks the row, a double click opens the view
+                                        let r = row(ui, "plan-view", label, "", on).on_hover_text(s.cat.t("browser.open_tip"));
+                                        note_row(&r, None, &mut cur_row);
+                                        if r.double_clicked() {
+                                            lact = Some((*id, LevelAct::Open));
+                                        }
+                                        level_menu(&r, *id, &mut lact, &s.cat, th, true);
+                                        continue;
+                                    }
+                                    Err(d) => d,
+                                };
+                                let t = Target::Dependent(d.id);
+                                if self.chrome.tree.active(t) {
+                                    if let Some(st) = self.chrome.tree.rename.as_mut() {
+                                        if let tree_ux::Edit::Done(n) = tree_ux::rename_row(ui, st) {
+                                            renamed = Some((st.target, n));
+                                        }
+                                    }
+                                    continue;
                                 }
-                                level_menu(&r, *id, &mut lact, &s.cat, th, true);
+                                let r = ui
+                                    .horizontal(|ui| {
+                                        ui.add_space(ddc_ui::theme::space::LG);
+                                        row(ui, "plan-view", &d.name, "", dep_on == Some(d.id))
+                                    })
+                                    .inner
+                                    .on_hover_text(s.cat.t("browser.open_tip"));
+                                note_row(&r, Some(t), &mut cur_row);
+                                if let Some(k) = take_key(ui, &r) {
+                                    row_key = Some((t, k));
+                                }
+                                if r.double_clicked() {
+                                    dact = Some((t, 0));
+                                }
+                                if f2 && (r.hovered() || r.has_focus()) {
+                                    dact = Some((t, 1));
+                                }
+                                dependent_menu(&r, t, &mut dact, &s.cat, th);
                             }
                             if show3d {
                                 let r = row(ui, "3d-view", &view3d_label, "", self.view3d)
@@ -472,6 +527,16 @@ impl EditorApp {
                             th,
                             &mut row,
                         );
+                        let (n, under) = super::drawing_win::browser_rows(
+                            ui,
+                            &mut self.plan.drawings,
+                            &levels,
+                            &|n: &str| tree_ux::matches(&q, n),
+                            th,
+                            &mut row,
+                        );
+                        hits += n;
+                        open_under = under.or(open_under);
                         let found: Vec<&(i64, String, f64)> = levels
                             .iter()
                             .rev()
@@ -631,8 +696,19 @@ impl EditorApp {
                         self.ed.edit_view(id, &v);
                     }
                 }
+                (Target::Dependent(id), Some(n)) => {
+                    crate::dependent_ui::rename(&mut self.ed, id, n);
+                }
                 _ => {}
             }
+        }
+        if let Some(d) = open_under.and_then(|k| self.plan.drawings.list.get(k)) {
+            crate::sheet_view::deactivate();
+            self.ed.set_level(d.level);
+            self.view3d = false;
+            self.section = None;
+            self.plan.drawings.sel = open_under.unwrap_or(0);
+            self.plan.drawings.layers_open = true;
         }
         if let Some(v) = go3d {
             if v {
@@ -641,6 +717,12 @@ impl EditorApp {
             } else {
                 self.show_plan();
             }
+        }
+        match dact {
+            Some((t, 0)) => self.row_open(t),
+            Some((t, 1)) => self.row_rename(t),
+            Some((t, _)) => self.row_delete(t),
+            None => {}
         }
         if let Some((id, act)) = lact {
             self.level_act(ctx, id, act);
@@ -707,14 +789,18 @@ impl EditorApp {
         let wall_opts = self.ed.model_tool().is_none()
             && !crate::interact::sessions::modify::running(&self.ed)
             && self.plan.b.dim.is_none()
-            && !crate::annot_text::armed();
+            && !crate::annot_text::armed()
+            && !tool_opts::other_tool_owns_bar(&self.ed);
         let opening = self.ed.opening_mode.then_some(self.ed.otool.ty.kind);
-        let groups = tool_opts::opt_groups(
+        let mut groups = tool_opts::opt_groups(
             self.ed.wall_mode(),
             self.ed.tool.curtain,
             opening,
             wall_opts,
         );
+        if self.plan.b.dim.is_some() {
+            groups.insert(0, tool_opts::dim_group());
+        }
         let mut mods = if kind == opt_ctx::Bar::Selected {
             let keys2 = &self.keys2;
             opt_ctx::modify_buttons(&self.sh.reg, &self.sh.cat, &self.sh.ribbon, |id| {
@@ -811,6 +897,19 @@ impl EditorApp {
         fire.extend(run);
     }
 
+    /// The selected dimensions of the view that is shown; a 3D view shows none.
+    pub(crate) fn shown_dims(&self) -> Vec<i64> {
+        if crate::sheet_view::active().is_some() {
+            crate::sheet_view::selected_dims()
+        } else if self.view3d {
+            vec![]
+        } else if self.section.is_some() {
+            self.sview.selected_dims()
+        } else {
+            self.plan.dims.ids()
+        }
+    }
+
     pub(super) fn props(&mut self, ui: &mut egui::Ui, t: &Tokens) {
         self.ed.big.lang = Some(self.sh.cat.lang);
         let fold_keys = self.fold_keys(fold::CMD_PROPS);
@@ -825,6 +924,7 @@ impl EditorApp {
             },
             section_box: self.view.section_box.is_some(),
         };
+        let sel_dims = self.shown_dims();
         let mut view_act = None;
         let mut view_below = false;
         let spot = self.place(Which::Props).spot;
@@ -927,6 +1027,10 @@ impl EditorApp {
         let picking = self.family_picker(ui, true);
         let (ed, edit) = (&mut self.ed, &mut self.edit);
         let (th, c) = (&self.sh.theme, &self.sh.cat);
+        if crate::dim_style_ui::props(ui, ed, &sel_dims) {
+            ui_kit::hint_footer(ui);
+            return;
+        }
         // nothing selected: the active view's own properties come first
         if ed.selection.is_empty() && !picking {
             match crate::sheet_view::active().and_then(|id| ed.model.sheet(id).ok()) {
@@ -1029,6 +1133,9 @@ impl EditorApp {
                 }
             });
             crate::geom_props::show(ui, ed, "opening", o.id);
+            if o.kind != Kind::Void {
+                crate::opening_reveal_ui::show(ui, ed, o.id);
+            }
             let (mut flip_facing, mut flip_hand) = (false, false);
             if o.kind != Kind::Void {
                 ui.horizontal(|ui| {
@@ -1130,7 +1237,7 @@ impl EditorApp {
                 parse_edit_length(s, u).ok_or_else(|| {
                     parse_length(s.trim(), u).err().map_or_else(
                         || c.t("units.err.invalid"),
-                        |e| crate::expr_field::error_text(c, &e),
+                        |e| crate::expr_field::error_text_in(c, &e, crate::units::UnitField::Value),
                     )
                 })
             };
@@ -1237,6 +1344,9 @@ impl EditorApp {
                     K::Mesh => crate::geom_props::mesh_block(ui, ed, &b),
                     _ => crate::geom_props::show(ui, ed, b.kind.table(), b.id),
                 }
+                if b.kind == K::Ceiling {
+                    crate::ceiling_grid_ui::show(ui, ed, b.id);
+                }
                 crate::imported_props::show(ui, th, ed);
             }
             ui_kit::hint(ui, c.t("props.hint.body"));
@@ -1271,6 +1381,7 @@ impl EditorApp {
         if !matches!(self.ed.selection.as_slice(), [Sel::Opening(_)]) {
             self.family_picker(ui, false);
         }
+        crate::comp_host_ui::props(ui, &self.ed);
         let ru = self.sh.cat.lang == Lang::Ru;
         crate::keynote_ui::props(ui, &mut self.ed, ru);
         crate::phase_ui::props(ui, &mut self.ed, ru);
@@ -1721,9 +1832,19 @@ impl EditorApp {
             parked,
         );
         #[cfg(not(target_arch = "wasm32"))]
-        let _ = crate::jobs::spawn_or_later("drop-old-project", move || drop(old), |_| {});
+        let _ = crate::jobs::spawn_or_later(
+            "drop-old-project",
+            move || {
+                drop(old);
+                ddc_render::pick::drop_dead_trees();
+            },
+            |_| {},
+        );
         #[cfg(target_arch = "wasm32")]
-        drop(old);
+        {
+            drop(old);
+            ddc_render::pick::drop_dead_trees();
+        }
     }
 
     /// Another project: hidden and isolated ids, section cuts, buffers of the property panel and
@@ -2143,6 +2264,7 @@ impl EditorApp {
                 if !v.is_positive() {
                     return;
                 }
+                crate::list_click::note_view(ui.ctx(), v);
                 ui.scope_builder(egui::UiBuilder::new().max_rect(v), |ui| {
                     ui.set_clip_rect(v);
                     match preview {
@@ -2161,6 +2283,7 @@ impl EditorApp {
                 });
                 return;
             }
+            crate::list_click::note_view(ui.ctx(), r);
             ui.scope_builder(egui::UiBuilder::new().max_rect(r), |ui| {
                 ui.set_clip_rect(r);
                 if panes_on {
@@ -2214,6 +2337,8 @@ impl EditorApp {
                     plan_rect = r;
                     plan.show(ui, ed, t);
                 }
+                plan.b.tag_all_window(ui, ed);
+                crate::modify_tools::tag_types_ui::show(ui.ctx(), ed);
             });
         });
         if act.is_none() {
@@ -2671,6 +2796,7 @@ fn level_menu(
         if plan {
             match crate::browser_ux::plan_menu_rows(ui, th) {
                 Some(crate::browser_ux::PlanAct::Duplicate) => *act = Some((id, LevelAct::Duplicate)),
+                Some(crate::browser_ux::PlanAct::Dependent) => *act = Some((id, LevelAct::Dependent)),
                 Some(crate::browser_ux::PlanAct::Properties) => *act = Some((id, LevelAct::Props)),
                 None => {}
             }
@@ -2683,10 +2809,27 @@ fn level_menu(
     });
 }
 
+/// Context menu of a dependent view.
+fn dependent_menu(r: &egui::Response, t: Target, act: &mut Option<(Target, u8)>, c: &ddc_ui::Catalog, th: &ddc_ui::Theme) {
+    use crate::ctx_menu;
+    r.context_menu(|ui| {
+        for (k, icon, key, cmd) in [
+            (0, Some("open"), "browser.level.open", ctx_menu::OPEN),
+            (1, None, "browser.rename", ctx_menu::RENAME),
+            (2, Some("delete"), "browser.delete", ctx_menu::DELETE),
+        ] {
+            if ctx_menu::item_icon(ui, th, icon, &c.t(key), cmd).clicked() {
+                *act = Some((t, k));
+                ui.close();
+            }
+        }
+    });
+}
+
 /// Open the type dialog for `id`.
 pub(crate) fn with_type_dialog(ed: &Editor, fam: type_dialog::Fam, id: i64) {
-    if fam == type_dialog::Fam::Wall {
-        wall_type_editor::open(&ed.model, id, ed.tool.units);
+    if let Some(kind) = fam.layered_kind() {
+        wall_type_editor::open_of(&ed.model, kind, id, ed.tool.units);
         return;
     }
     let mut d = type_dialog::TypeDraft::load(&ed.model, fam, id, ed.tool.units);

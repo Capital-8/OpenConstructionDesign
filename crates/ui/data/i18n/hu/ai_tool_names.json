@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Berendezési tárgyak bekötése",
  "ai.tool.tag_elements": "Elemek címkézése",
  "ai.tool.trim_lines": "Levágás előkészítése",
+ "ai.tool.erp_read": "A projekt adatainak olvasása az ERP-ből",
  "ai.tool.undo_last": "Utolsó módosítás visszavonása",
  "ai.tool.undo_step": "Visszavonás előkészítése",
  "ai.tool.unlock": "Elemek zárolásának feloldása",

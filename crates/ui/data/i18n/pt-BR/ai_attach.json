@@ -50,5 +50,7 @@
  "ai.att.fix_corners": "{n} pontas de parede movidas para seus cantos",
  "ai.att.fix_dims": "{n} paredes movidas para as cotas {axis} impressas",
  "ai.att.fix_openings": "{n} aberturas movidas para suas paredes",
- "ai.att.fix_scale": "Escala da folha 1:{scale} lida das cotas: {n} números conferem"
+ "ai.att.fix_scale": "Escala da folha 1:{scale} lida das cotas: {n} números conferem",
+ "ai.att.plan_tip": "Leia este ficheiro como planta de piso: paredes, portas, janelas e divisões chegam como rascunho que verifica antes de Aplicar. Um desenho é lido neste computador; uma imagem é enviada ao modelo num único pedido.",
+ "ai.att.plan_done": "Lido da planta: {walls} paredes, {doors} portas, {windows} janelas, {rooms} divisões. Verifique o rascunho e depois prima Aplicar."
 }

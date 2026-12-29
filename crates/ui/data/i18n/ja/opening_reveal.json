@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "壁内の位置",
+ "opening_reveal.from": "基準",
+ "opening_reveal.axis": "壁芯",
+ "opening_reveal.outer": "外面",
+ "opening_reveal.inner": "内面",
+ "opening_reveal.layer": "レイヤー{n}の外側: {name}",
+ "opening_reveal.offset": "内側へのオフセット",
+ "opening_reveal.over": "枠にかぶる壁",
+ "opening_reveal.left": "左(外から見て)",
+ "opening_reveal.right": "右(外から見て)",
+ "opening_reveal.why.wall": "矩形の開口: 壁が曲面、傾斜、または積層壁です",
+ "opening_reveal.why.family": "矩形の開口: ファミリに枠の見込みがないか、独自の形で切り抜いています",
+ "opening_reveal.why.joint": "矩形の開口: 壁の端、角、または取り合いが近すぎます",
+ "opening_reveal.why.edge": "矩形の開口: 壁の縁または別の開口が近すぎます",
+ "opening_reveal.why.size": "矩形の開口: かぶりで開口が残りません"
+}

@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Placering i væggen",
+ "opening_reveal.from": "Målt fra",
+ "opening_reveal.axis": "Vægakse",
+ "opening_reveal.outer": "Yderside",
+ "opening_reveal.inner": "Inderside",
+ "opening_reveal.layer": "Yderside af lag {n}: {name}",
+ "opening_reveal.offset": "Forskydning indad",
+ "opening_reveal.over": "Væg over karmen",
+ "opening_reveal.left": "Venstre, set udefra",
+ "opening_reveal.right": "Højre, set udefra",
+ "opening_reveal.why.wall": "Retvinklet hul: væggen er buet, hældende eller stablet",
+ "opening_reveal.why.family": "Retvinklet hul: familien angiver ingen karmdybde eller skærer sin egen form",
+ "opening_reveal.why.joint": "Retvinklet hul: en vægende, et hjørne eller en samling er for tæt på",
+ "opening_reveal.why.edge": "Retvinklet hul: vægkanten eller en anden åbning er for tæt på",
+ "opening_reveal.why.size": "Retvinklet hul: overlappene efterlader ingen åbning"
+}

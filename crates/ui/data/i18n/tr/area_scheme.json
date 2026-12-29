@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Alan şeması",
+ "area_scheme.menu": "Kendi alan şeması aç/kapat",
+ "area_scheme.new": "Yeni alan şeması",
+ "area_scheme.share": "Hesaba katılan oran",
+ "area_scheme.counted": "Hesaba katılan alan",
+ "area_scheme.drawn": "Çizilen alan",
+ "area_scheme.draw": "Alan çiz",
+ "area_scheme.overlap": "Kontur \"{name}\" alanıyla çakışıyor",
+ "area_scheme.auto": "Alan {n}",
+ "hint.scheme_area.first": "Alan konturunun ilk noktası",
+ "hint.scheme_area.pick": "Alanı oluşturmak için kapalı bir duvar çevresinin içine tıklayın",
+ "tool.scheme_area": "Şemanın alanı"
+}

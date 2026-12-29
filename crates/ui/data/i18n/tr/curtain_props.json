@@ -1,6 +1,6 @@
 {
  "curtain_props.cw.panel": "Panel",
- "curtain_props.cw.panel_cell": "Hücre {i}×{j} · perde duvar #{id}",
+ "curtain_props.cw.panel_cell": "Hücre {i}×{j} · giydirme cephe #{id}",
  "curtain_props.cw.kind": "Tip",
  "curtain_props.cw.kind.glazed": "Cam",
  "curtain_props.cw.kind.solid": "Dolu",
@@ -18,5 +18,5 @@
  "curtain_props.cw.wall": "Duvarı seçin",
  "curtain_props.cw.panel_hint": "Esc — seçim · Ctrl+Z — geri al",
  "curtain_props.cw.status.panel": "Panel {i}×{j} → {kind}",
- "e3d.err.cw_height": "perde duvar yüksekliği 100 mm'den büyük olmalı"
+ "e3d.err.cw_height": "giydirme cephe yüksekliği 100 mm'den büyük olmalı"
 }

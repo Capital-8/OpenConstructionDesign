@@ -8,6 +8,6 @@
  "hint.ceiling.made": "Utworzono: Sufit · kliknij, aby utworzyć następny",
  "hint.roof.made": "Utworzono: Dach · kliknij, aby utworzyć następny",
  "hint.ceiling.pick": "Sufit: kliknij wewnątrz pętli ścian · aby szkicować obrys, wyłącz „Automatycznie ze ścian”",
- "cmd.arch.floor.gloss": "płyta na kondygnacji",
+ "cmd.arch.floor.gloss": "płyta na poziomie",
  "cmd.arch.ceiling.gloss": "podwieszany, pod stropem"
 }

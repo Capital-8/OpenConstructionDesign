@@ -21,7 +21,7 @@
  "view_cmds.query.label": "クエリ",
  "view_cmds.query.hint": "壁 height>3000 -> height=3200",
  "view_cmds.query.empty": "クエリを入力",
- "view_cmds.query.empty_hint": "カテゴリと条件の例: 扉 width>900、窓または扉 L2。結果を変更するには -> field=value を追加します。",
+ "view_cmds.query.empty_hint": "カテゴリと条件の例: ドア width>900、窓またはドア L2。結果を変更するには -> field=value を追加します。",
  "view_cmds.query.none": "一致するものがありません",
  "view_cmds.query.none_hint": "条件を緩めるか、カテゴリの単語を確認してください。",
  "view_cmds.query.found": "{n} 件見つかりました: {what}",

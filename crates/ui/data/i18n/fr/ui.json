@@ -183,7 +183,7 @@
  "warn.kind.overlap": "Murs qui se chevauchent",
  "warn.kind.system": "Système non raccordé",
  "warn.kind.dim_ref": "Cote vers une référence supprimée",
- "warn.kind.duplicate": "Instances en double",
+ "warn.kind.duplicate": "Occurrences en double",
  "warn.kind.stair_level": "L'escalier n'atteint pas le niveau",
  "warn.kind.sketch": "Esquisse invalide",
  "warn.kind.other": "Autre",
@@ -193,5 +193,6 @@
   "other": "# avertissements"
  },
  "hint.section.next": "Coupe : choisissez la fin de la ligne, la vue regarde à sa gauche · Espace inverser la vue · Échap abandonner le point",
- "palette.did_you_mean": "Vouliez-vous dire…"
+ "palette.did_you_mean": "Vouliez-vous dire…",
+ "warn.roof_later": "Les murs traversant un toit sont contrôlés par la vérification du modèle"
 }

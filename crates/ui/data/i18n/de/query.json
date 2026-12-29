@@ -36,7 +36,7 @@
  "query.pal.levels_short": "Ebn.",
  "query.pal.query": "Abfrage",
  "query.pal.plan": "Grundriss",
- "query.pal.level": "Ebene",
+ "query.pal.level": "Geschoss",
  "query.pal.view": "Ansicht",
  "query.pal.save_filter": "Abfrage als Projektfilter speichern",
  "query.pal.head": "Elemente, Ansichten, Filter",
@@ -45,11 +45,32 @@
  "query.bulk.number": "Nummer",
  "query.bulk.formula": "Formel",
  "query.bulk.hint": "Formel für alle: width=width+100",
- "query.n.wall": {"one": "# Wand", "other": "# Wände"},
- "query.n.door": {"one": "# Tür", "other": "# Türen"},
- "query.n.window": {"one": "# Fenster", "other": "# Fenster"},
- "query.n.opening": {"one": "# Öffnung", "other": "# Öffnungen"},
- "query.n.curtain": {"one": "# Vorhangfassade", "other": "# Vorhangfassaden"},
- "query.n.floor": {"one": "# Decke", "other": "# Decken"},
- "query.n.room": {"one": "# Raum", "other": "# Räume"}
+ "query.n.wall": {
+  "one": "# Wand",
+  "other": "# Wände"
+ },
+ "query.n.door": {
+  "one": "# Tür",
+  "other": "# Türen"
+ },
+ "query.n.window": {
+  "one": "# Fenster",
+  "other": "# Fenster"
+ },
+ "query.n.opening": {
+  "one": "# Öffnung",
+  "other": "# Öffnungen"
+ },
+ "query.n.curtain": {
+  "one": "# Vorhangfassade",
+  "other": "# Vorhangfassaden"
+ },
+ "query.n.floor": {
+  "one": "# Decke",
+  "other": "# Decken"
+ },
+ "query.n.room": {
+  "one": "# Raum",
+  "other": "# Räume"
+ }
 }

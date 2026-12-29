@@ -104,6 +104,12 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
 /// a pile (a round pad footing seen as a long member). They are not offered for picking yet.
 pub const EXTRA_HOSTS: [(&str, &str); 2] = [("strip_footing", "strip_footing"), ("pile", "iso_footing")];
 
+/// Whether the bar's set and host are in the main model or a primary option (`Model::not_counted`).
+fn counted(off: &crate::HiddenByOption, x: &RebarBar) -> bool {
+    let host = host_table(x.host_kind).map_or(x.host_kind, |h| h.1);
+    !crate::left_out(off, "rebar_set", x.set) && !crate::left_out(off, host, x.host)
+}
+
 fn host_table(kind: &str) -> Option<(&'static str, &'static str)> {
     REBAR_HOSTS.into_iter().chain(EXTRA_HOSTS).find(|h| h.0 == kind)
 }
@@ -2262,8 +2268,9 @@ impl Model {
     /// outer dimensions to mm, hooks); a custom mark on different bars gives several rows.
     pub fn rebar_schedule(&self, level: Option<i64>) -> Result<Vec<RebarRow>, Error> {
         let b = self.rebar_built()?;
+        let off = self.not_counted()?;
         let mut by: BTreeMap<(String, String), RebarRow> = BTreeMap::new();
-        for x in b.bars.iter().filter(|x| level.is_none_or(|l| x.level == l)) {
+        for x in b.bars.iter().filter(|x| level.is_none_or(|l| x.level == l) && counted(&off, x)) {
             let names = ["A", "B", "C", "D", "E"];
             let key = (x.mark.clone(), mark_key(x));
             let r = by.entry(key).or_insert_with(|| RebarRow {
@@ -2302,8 +2309,9 @@ impl Model {
     /// with the bar count, total length and mass of its bars.
     pub fn rebar_set_schedule(&self, level: Option<i64>) -> Result<Vec<RebarSetRow>, Error> {
         let b = self.rebar_built()?;
+        let off = self.not_counted()?;
         let mut by: BTreeMap<(&'static str, i64, i64), RebarSetRow> = BTreeMap::new();
-        for x in b.bars.iter().filter(|x| level.is_none_or(|l| x.level == l)) {
+        for x in b.bars.iter().filter(|x| level.is_none_or(|l| x.level == l) && counted(&off, x)) {
             let r = by
                 .entry((x.host_kind, x.host, x.set))
                 .or_insert_with(|| RebarSetRow {

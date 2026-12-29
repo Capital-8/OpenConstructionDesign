@@ -1,6 +1,6 @@
 {
  "cmd.file.deliver": "Dessins et fichiers",
- "cmd.file.deliver.desc": "À partir d'un programme ou du modèle tel quel : jeu de plans, PDF, DXF, IFC et nouveau .rvt en une seule étape",
+ "cmd.file.deliver.desc": "À partir d'un programme ou du modèle tel quel : jeu de plans, PDF et IFC en une étape",
  "deliver.title": "Dessins et fichiers",
  "deliver.brief": "Décrivez le bâtiment",
  "deliver.brief_hint": "Bureaux sur 5 niveaux, 40 × 18 m, deux noyaux d'escalier",
@@ -22,7 +22,7 @@
  "deliver.replace_go": "Remplacer les fichiers et créer les plans",
  "deliver.go_files": "Écrire les fichiers",
  "deliver.why.nothing": "Activez le jeu de plans ou au moins un fichier",
- "deliver.why.no_sheets": "Le PDF et le DXF impriment les feuilles : activez le jeu de plans",
+ "deliver.why.no_sheets": "Le PDF imprime des feuilles : activez le jeu de plans",
  "deliver.running": "Écriture des fichiers dans {dir}",
  "deliver.row.print": "Plans",
  "deliver.row.ifc": "Modèle IFC",

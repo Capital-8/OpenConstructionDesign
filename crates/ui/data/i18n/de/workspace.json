@@ -3,7 +3,7 @@
  "workspace.view.3d": "3D",
  "workspace.view.split": "Plan + 3D",
  "workspace.view.plan.tip": "Planansicht",
- "workspace.view.plan.desc": "Auf der aktuellen Ebene zeichnen und bearbeiten.",
+ "workspace.view.plan.desc": "Im aktuellen Geschoss zeichnen und bearbeiten.",
  "workspace.view.3d.tip": "3D-Ansicht",
  "workspace.view.3d.desc": "Das ganze Modell umkreisen. Der Plan behält seinen Zoom.",
  "workspace.view.split.tip": "Plan und 3D nebeneinander",

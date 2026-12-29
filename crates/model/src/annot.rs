@@ -247,6 +247,8 @@ pub struct Annot {
     pub orphan: bool,
     /// Edited by hand: a re-run of auto-dimensioning keeps it.
     pub hand: bool,
+    /// Its dimension style; `None`: the look of the drawing standard.
+    pub style: Option<std::sync::Arc<crate::DimStyle>>,
 }
 
 pub(crate) fn ref_text(r: &DimRef) -> String {
@@ -650,9 +652,10 @@ fn read_spec(r: &rusqlite::Row) -> rusqlite::Result<(i64, Option<DimSpec>)> {
 const COLS: &str = "id,level,kind,refs,dx,dy,side,offset,tier,auto";
 
 fn insert(db: &Connection, s: &DimSpec) -> Result<i64, Error> {
+    let style = crate::annot_text::dim_style_now(db)?;
     db.execute(
-        "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9)",
-        params![s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64],
+        "INSERT INTO dim(level,kind,refs,dx,dy,side,offset,tier,auto,annot_style) VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)",
+        params![s.level, s.kind.code(), refs_text(&s.refs), s.dir.0, s.dir.1, s.side, s.offset, s.tier, s.auto as i64, style],
     )?;
     Ok(db.last_insert_rowid())
 }
@@ -788,21 +791,37 @@ impl Model {
         })
     }
 
+    /// Deletes several dimensions, one operation.
+    pub fn delete_dims(&mut self, ids: &[i64]) -> Result<(), Error> {
+        self.op("dim_delete", |db| {
+            let mut inv = Inv::default();
+            for id in ids {
+                inv = inv.restore(db, "dim", "id", *id)?;
+                if db.execute("DELETE FROM dim WHERE id=?1", [id])? == 0 {
+                    return Err(Error::Invalid(format!("no such dimension {id}")));
+                }
+            }
+            Ok(((), ids.first().copied().unwrap_or(0), inv))
+        })
+    }
+
     /// Level dimensions in ascending id order (rows with unrecognised references are skipped).
     pub fn dims(&self, level: i64) -> Result<Vec<Annot>, Error> {
-        let mut st = self.db.prepare(
+        let mut st = self.db.prepare(&format!(
             "SELECT d.id,d.level,d.kind,d.refs,d.dx,d.dy,d.side,d.offset,d.tier,d.auto,g.orphan,g.geom,
-                    COALESCE(d.annot_hand,0),d.annot_ex,d.annot_ey
+                    COALESCE(d.annot_hand,0),d.annot_ex,d.annot_ey,{}
              FROM dim d JOIN dim_geo g ON g.dim=d.id WHERE d.level=?1 ORDER BY d.id",
-        )?;
+            crate::annot_text::style_col(&self.db, "dim", "annot_style")?
+        ))?;
         let rows = st.query_map([level], |r| {
             let (id, s) = read_spec(r)?;
             let text = r.get::<_, Option<f64>>(13)?.zip(r.get::<_, Option<f64>>(14)?);
-            Ok((id, s, r.get::<_, i64>(10)? != 0, r.get::<_, String>(11)?, r.get::<_, i64>(12)? & 1 != 0, text))
+            Ok((id, s, r.get::<_, i64>(10)? != 0, r.get::<_, String>(11)?, r.get::<_, i64>(12)? & 1 != 0, text, r.get::<_, Option<i64>>(15)?))
         })?;
+        let styles = crate::annot_text::shared_dim_styles(&self.db)?;
         let mut out = vec![];
         for row in rows {
-            let (id, s, orphan, g, hand, text) = row?;
+            let (id, s, orphan, g, hand, text, style) = row?;
             if let (Some(spec), Some(mut geom)) = (s, DimGeom::parse(&g)) {
                 if let (DimGeom::Linear(l), Some(t)) = (&mut geom, text) {
                     l.text = v2(t.0, t.1);
@@ -813,6 +832,7 @@ impl Model {
                     geom,
                     orphan,
                     hand,
+                    style: style.and_then(|i| styles.get(&i).cloned()),
                 });
             }
         }
@@ -839,10 +859,12 @@ impl Model {
                     .collect::<Result<_, _>>()?;
                 v
             };
+            let worn = crate::annot_text::WornStyles::of(db, &old)?;
             let mut inv = Inv::default();
             let mut ids = vec![];
             for s in &specs {
                 let id = insert(db, s)?;
+                worn.put(db, id, &refs_text(&s.refs))?;
                 inv = inv.then(Inv::default().delete("dim", "id", id));
                 ids.push(id);
             }
@@ -1186,8 +1208,11 @@ fn auto_specs(db: &Connection, level: i64) -> Result<Vec<DimSpec>, Error> {
 mod chain;
 #[path = "annot_tags.rs"]
 mod tags;
-pub(crate) use tags::{cascade, dealt_with, hand_claim, hand_migrate, issues as tag_issues, note_source};
-pub use tags::{next_mark, tag_size, AnnotLoss, Tag, TagAlign, TagCat, TagOrient, TagHost, TagSpec, TagText};
+pub(crate) use tags::{cascade, dealt_with, hand_claim, hand_migrate, issues as tag_issues, drop_section_tags, note_source};
+pub use tags::{
+    next_mark, tag_size, AnnotLoss, Tag, TagAlign, TagCat, TagCell, TagFmt, TagHost, TagOrient, TagPart, TagSpec, TagSrc, TagText, TagType,
+    TagUnit, TagVal,
+};
 
 #[cfg(test)]
 #[path = "annot_tests.rs"]

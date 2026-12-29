@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "label verwijderd",
  "sketch_edit.tag_all_done": "alle elementen zijn al gelabeld",
  "sketch_edit.tag_all_ok": "labels: {n}",
+ "sketch_edit.arranged": "verplaatste labels: {n}",
  "sketch_edit.tag_all_fail": "labels niet geplaatst: {e}",
  "sketch_edit.dims_ok": "maten in weergave: {after} (was {before})",
  "sketch_edit.dims_fail": "maten niet aangemaakt: {e}",

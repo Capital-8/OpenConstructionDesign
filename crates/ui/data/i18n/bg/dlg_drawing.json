@@ -158,5 +158,6 @@
  "dlg.dw.class.windows": "Прозорци",
  "dlg.dw.class.rooms": "Помещения",
  "dlg.dw.class.grids": "Оси",
- "dlg.dw.class.columns": "Колони"
+ "dlg.dw.class.columns": "Колони",
+ "dlg.dw.browser": "Подложки"
 }

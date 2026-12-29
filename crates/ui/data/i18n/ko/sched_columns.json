@@ -47,6 +47,8 @@
  "sched.col.net_area": "실 순면적",
  "sched.col.perimeter": "둘레",
  "sched.col.along": "벽 시작점부터",
+ "sched.col.from_room": "시작 실",
+ "sched.col.to_room": "도착 실",
  "sched.col.windows": "창",
  "sched.col.number": "번호",
  "sched.col.structural": "내력",

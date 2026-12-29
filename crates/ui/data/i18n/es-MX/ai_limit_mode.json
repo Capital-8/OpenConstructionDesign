@@ -9,7 +9,7 @@
  "ai.limit.continue": "Continuar desde aquí",
  "ai.limit.raise_continue": "Subir el límite y continuar",
  "ai.limit.auto": "Continuar solo tras una parada por límite",
- "ai.limit.auto_hint": "Varios turnos seguidos y luego espera tu respuesta. Un tope de gasto aún lo detiene.",
+ "ai.limit.auto_hint": "Varios turnos seguidos y luego espera su respuesta. Un tope de gasto aún lo detiene.",
  "ai.limit.continued": "Se continúa desde donde se detuvo el último turno.",
  "ai.limit.name_steps": "el límite de pasos",
  "ai.limit.name_calls": "el límite de llamadas a herramientas",

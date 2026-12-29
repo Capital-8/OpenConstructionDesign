@@ -44,6 +44,7 @@ impl AnnEdit {
         self.tags.level = Some(level);
         self.tags.scale = scale;
         self.dims.level = Some(level);
+        self.dims.scale = Some(scale).filter(|s| *s > 0.0);
     }
 
     /// Tags and dimensions that are gone, or an element selected elsewhere, end the selection.
@@ -83,6 +84,9 @@ impl AnnEdit {
             self.dims.id = None;
             return true;
         }
+        if shift {
+            return self.dims.toggle(ed, p, r);
+        }
         self.dims.click(ed, p, r, false)
     }
 
@@ -95,8 +99,10 @@ impl AnnEdit {
             self.dims.id = None;
             ed.selection.clear();
             self.menu = Some((at, p));
-        } else if let Some((id, _)) = dims::hit_in(ed, level, p, r) {
-            self.dims.id = Some(id);
+        } else if let Some((id, _)) = dims::hit_in(ed, level, p, r, self.dims.scale) {
+            if !self.dims.ids().contains(&id) {
+                self.dims.pick(id);
+            }
             self.tags.ids.clear();
             ed.selection.clear();
             self.menu = Some((at, p));
@@ -199,6 +205,13 @@ impl AnnEdit {
     pub fn draw(&self, ed: &Editor, p: &egui::Painter, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
         tag_hand::draw_selected(p, ed, &self.tags, to_s, t);
         let Some(a) = self.dims.current(ed) else { return };
+        let on = ed.dims_on(a.spec.level).unwrap_or_default();
+        for o in on.iter().filter(|o| self.dims.more.contains(&o.id)) {
+            if let DimGeom::Linear(l) = &o.geom {
+                let (s0, s1) = l.line(0.0);
+                p.line_segment([to_s(s0), to_s(s1)], Stroke::new(2.0, t.ov().hover));
+            }
+        }
         let geom = dims::shown(&a, &self.dims);
         let DimGeom::Linear(l) = &geom else { return };
         let col = t.ov().hover;

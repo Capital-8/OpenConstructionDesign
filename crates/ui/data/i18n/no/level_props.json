@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Opp til {name}. Etasjene over flyttes like mye.",
  "level_props.level.storey_down": "Målt fra {name}, etasjen under.",
  "level_props.level.storey_none": "Det finnes ingen annen etasje å måle til.",
- "level_props.level.storey_bad": "Angi en høyde over 0, for eksempel {ex}."
+ "level_props.level.storey_bad": "Angi en høyde over 0, for eksempel {ex}.",
+ "level_props.level.from": "Referanseetasje",
+ "level_props.level.zero": "Prosjektets nullpunkt",
+ "level_props.level.from_zero": "{v} fra prosjektets nullpunkt",
+ "level_props.level.storey_under": "Målt opp til {name}, etasjen over.",
+ "level_props.level.plan_sheet": "Opprett planark",
+ "level_props.level.plan_sheet_tip": "Plasserer planen for den nye etasjen på et eget ark. Én angring fjerner begge.",
+ "level_props.sheets.pick": "Velg minst én etasje"
 }

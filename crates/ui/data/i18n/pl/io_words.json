@@ -32,7 +32,7 @@
  "io.w.ifcImpStripFootingSkipped": "pominięto ławę fundamentową: {why}",
  "io.w.ifcImpStairSkipped": "pominięto schody: {why}",
  "io.w.ifcImpRailingSkipped": "pominięto balustradę: {why}",
- "io.w.ifcImpRampSkipped": "pominięto rampę: {why}",
+ "io.w.ifcImpRampSkipped": "pominięto pochylnię: {why}",
  "io.w.ifcImpSolidSkipped": "pominięto bryłę: {why}",
  "io.w.ifcImpRailingNoStair": "pominięto balustradę: jej schody nie zostały zaimportowane",
  "io.w.ifcImpRoomName": "pomieszczenie {number} „{name}”",
@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementów: długości przeliczone z cali na metry",
  "io.w.ifcImpFeet": "{n} elementów: długości przeliczone ze stóp na metry",
  "io.w.ifcImpByHeight": "{n} {class}: nie należą do żadnej kondygnacji w pliku, przypisano do kondygnacji według wysokości",
+ "io.w.ifcImpClassesLeft": "Klasy IFC wybrane w pliku nie zostały przejęte, ten projekt ma komponenty lub własny wybór: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementów: {how}",
  "io.w.ifcImpOpenJoints": "{n} miejsc: odcinki rur lub kanałów stykają się w pliku bez kształtki, pozostawiono je jako osobne odcinki z otwartym połączeniem i bez dodanego kolanka (aby połączyć dwa, wyczyść ich właściwość {property})",
  "io.w.ifcImpStatusIn": "status {status} w pliku",
@@ -83,5 +84,6 @@
  "io.w.compImpNoTriangles": "pominięto {n} prymitywów bez trójkątów",
  "io.w.compImpNotClosed": "siatki razem nie są zamknięte: objętość wynosi 0",
  "io.w.compImpFewCorners": "{n} ścian z mniej niż 3 narożnikami",
- "io.w.compImpNotTessellated": "{n} × {type} bez teselacji"
+ "io.w.compImpNotTessellated": "{n} × {type} bez teselacji",
+ "io.w.u_typical": "Zawiera wartości typowe, sprawdź: {materials}"
 }

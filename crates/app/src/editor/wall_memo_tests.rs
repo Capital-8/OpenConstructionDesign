@@ -144,6 +144,32 @@ fn an_edit_builds_only_the_walls_it_changes() {
     assert_eq!(ed.wall_cuts.take_read(), vec![dressed, cut.0, cut.1]);
 }
 
+#[test]
+fn an_edit_builds_only_the_walls_with_an_overlap_it_changes() {
+    let Site { mut ed, walls, .. } = site(10);
+    let all: Vec<i64> = ed.model.sql().prepare("SELECT id FROM opening ORDER BY id").unwrap()
+        .query_map([], |r| r.get(0)).unwrap().map(|x| x.unwrap()).collect();
+    let rule = |v: f64| ddc_model::OpeningReveal {
+        from: Some(ddc_model::DepthFrom::Layer(1)),
+        offset: 0.05,
+        laps: ddc_model::Laps { start: v, end: v, top: v, bottom: v },
+    };
+    let every = all.clone();
+    assert!(run(&mut ed, move |m| every.iter().try_for_each(|&o| m.set_opening_reveal(o, Some(&rule(0.01))))));
+    let shown = ed.model.walls_with_reveal(ed.level).unwrap();
+    assert!(shown.len() >= 20, "{shown:?}");
+    built(&ed);
+    assert_eq!(built(&ed), Vec::<i64>::new(), "nothing changed");
+    let (o, w) = ed.model.sql()
+        .query_row("SELECT id, wall FROM opening WHERE wall=?1 ORDER BY id LIMIT 1", [shown[7]], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)))
+        .unwrap();
+    assert!(walls.contains(&w));
+    assert!(run(&mut ed, move |m| m.set_opening_reveal(o, Some(&rule(0.005)))));
+    assert_eq!(built(&ed), vec![w], "one overlap changed: its wall");
+    ed.undo();
+    assert_eq!(built(&ed), Vec::<i64>::new(), "taken back: the body is still known");
+}
+
 fn rail() -> Sweep {
     Sweep { profile: rect_profile(0.05, 0.1, 1.0, false), s0: 0.5, s1: 4.0, reveal: false, left: true }
 }

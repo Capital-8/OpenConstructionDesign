@@ -2497,7 +2497,7 @@ fn number_sheets(
 /// Hash of a plan drawing: every primitive with its geometry to the millimetre and its words,
 /// without element ids, which differ from floor to floor, in any order. Room numbers are left
 /// out (they carry the floor); room names and areas, opening marks and tag places stay in.
-fn plan_signature(d: &PlanView) -> u64 {
+pub(super) fn plan_signature(d: &PlanView) -> u64 {
     use std::collections::hash_map::DefaultHasher;
     use std::hash::{Hash, Hasher};
     use std::mem::discriminant;
@@ -2566,6 +2566,9 @@ fn plan_signature(d: &PlanView) -> u64 {
                         t.mark.hash(h);
                     }
                     (tag.cat, &t.name, t.area.map(mm), &t.finish, tag.spec.leader).hash(h);
+                    if t.rows.is_some() {
+                        format!("{:?} {:?}", t.rows, t.height_mm).hash(h);
+                    }
                     (pt(tag.head), pt(tag.anchor)).hash(h);
                 }
                 ViewPrim::SectionCut {
@@ -2594,7 +2597,7 @@ fn plan_signature(d: &PlanView) -> u64 {
         .collect();
     each.sort_unstable();
     let mut h = DefaultHasher::new();
-    (each, d.bbox.map(mm)).hash(&mut h);
+    (each, d.bbox.map(mm), format!("{:?}", d.dims)).hash(&mut h);
     h.finish()
 }
 

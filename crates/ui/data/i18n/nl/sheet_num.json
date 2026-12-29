@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Bladnummers…",
+ "sheet_num.title": "Bladnummers",
+ "sheet_num.pattern": "Patroon",
+ "sheet_num.first": "Eerste nummer",
+ "sheet_num.step": "Stap",
+ "sheet_num.now": "Nu",
+ "sheet_num.new": "Nieuw",
+ "sheet_num.apply": "Hernummeren",
+ "sheet_num.none": "Geen blad aangevinkt in de set",
+ "sheet_num.fine": "Geen dubbele of ontbrekende nummers",
+ "sheet_num.twice": "Nummer {number} komt twee keer voor: {a}, {b}",
+ "sheet_num.gap": "Ontbrekend tussen {from} en {to}: {n}",
+ "sheet_num.off": "{number} volgt het patroon {pattern} niet",
+ "sheet_num.err.pattern": "Het patroon is uw eigen tekst met één reeks #-tekens voor de teller, bijvoorbeeld {example}",
+ "sheet_num.err.range": "Het eerste nummer en de stap zijn gehele getallen tot {max}, de stap minstens 1"
+}

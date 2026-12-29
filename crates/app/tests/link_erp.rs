@@ -408,6 +408,45 @@ fn dir_link(erp: &MockErp, dir: &Path, revision_id: &str) -> PathBuf {
     f
 }
 
+/// Changes saved into the file of a revision and never sent stay, whichever way the person goes on.
+#[test]
+fn opening_a_revision_again_never_writes_over_saved_changes() {
+    let base = tmp("own");
+    let erp = MockErp::start();
+    let store = MemoryTokens::new();
+    let (s, model) = generated(&base, &erp, &store);
+    let r1 = s.publish_job(&model, None).unwrap().run(&mut |_| {}).expect("publish");
+    drop(s);
+    let open = || erp::open_link(&dir_link(&erp, &base, &r1.revision_id), &store, &base).expect("open");
+    let first = open();
+    let mine = first.model.clone().expect("fetched");
+    drop(first);
+    // untouched: the same file again, nothing to ask
+    let o = open();
+    assert_eq!((o.model.as_ref(), o.mine.as_ref()), (Some(&mine), None));
+    drop(o);
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.open_project(&mine).unwrap();
+    ed.try_add_level("Roof", 19.5).unwrap();
+    ed.save_project().unwrap();
+    drop(ed);
+    let saved = std::fs::read(&mine).unwrap();
+    let o = open();
+    assert_eq!((o.model.as_ref(), o.mine.as_ref()), (None, Some(&mine)), "the person is asked");
+    let again = erp::fetch_again(o.session, &ddc_io::job::Progress::new()).expect("fetch again");
+    let fresh = again.model.clone().expect("a file of its own");
+    assert_ne!(fresh, mine);
+    assert!(fresh.is_file());
+    drop(again);
+    assert!(std::fs::read(&mine).unwrap() == saved, "the saved changes are whole");
+    // asked again, and an untouched second copy is not fetched a third time
+    let o = open();
+    assert_eq!(o.mine.as_ref(), Some(&mine));
+    let third = erp::fetch_again(o.session, &ddc_io::job::Progress::new()).unwrap();
+    assert_eq!(third.model.as_ref(), Some(&fresh));
+    no_contract_errors(&erp);
+}
+
 /// One project sent twice to an ERP set up by `set`; the paths of each package as uploaded.
 fn sent_files(name: &str, set: impl Fn(&MockErp)) -> Vec<Vec<String>> {
     let base = tmp(name);

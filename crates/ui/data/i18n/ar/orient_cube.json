@@ -55,7 +55,7 @@
  "orient_cube.wp.face": "مستوى العمل",
  "orient_cube.wp.level": "{level} {offset}",
  "orient_cube.wp.level_plane": "المستوى {level}",
- "orient_cube.wp.grid": "الشبكة {name}",
+ "orient_cube.wp.grid": "المحور {name}",
  "orient_cube.wp.now_named": "المستوى المسمى \"{name}\"",
  "snap.work_plane": "مستوى العمل"
 }

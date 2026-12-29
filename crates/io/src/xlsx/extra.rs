@@ -1249,7 +1249,7 @@ fn cell_val(d: &Data, t: ParamType, k: f64) -> Result<Option<PVal>, String> {
     let num = match d {
         Data::Bool(b) => Some(f64::from(u8::from(*b))),
         // text numbers: grouping and both decimal marks; `1,250` is refused, never 1.25
-        Data::String(_) if !matches!(t, ParamType::Text | ParamType::YesNo) => {
+        Data::String(_) if !t.textual() && t != ParamType::YesNo => {
             match units::len_value(&s, 1.0) {
                 Err(e @ units::NumErr::Ambiguous { .. }) => {
                     return Err(units::num_reason(e, &s, String::new()))
@@ -1268,7 +1268,7 @@ fn cell_val(d: &Data, t: ParamType, k: f64) -> Result<Option<PVal>, String> {
     }
     let parsed = |t: ParamType| ddc_model::parse_value(t, &s).map_err(invalid);
     Ok(Some(match t {
-        ParamType::Text => match d {
+        ParamType::Text | ParamType::Material | ParamType::Reference => match d {
             // a number typed into a text cell reads `102`, never `102.0` or float noise
             Data::Float(_) | Data::Int(_) => PVal::Text(num.map_or(s.clone(), units::num_cell_text)),
             _ => PVal::Text(s.clone()),
@@ -1283,7 +1283,7 @@ fn cell_val(d: &Data, t: ParamType, k: f64) -> Result<Option<PVal>, String> {
                 }
             },
         },
-        ParamType::Number | ParamType::Area | ParamType::Volume => match num {
+        ParamType::Number | ParamType::Area | ParamType::Volume | ParamType::Angle => match num {
             Some(x) => PVal::Num(x * k),
             None => match parsed(t)? {
                 PVal::Num(x) => PVal::Num(x * k),

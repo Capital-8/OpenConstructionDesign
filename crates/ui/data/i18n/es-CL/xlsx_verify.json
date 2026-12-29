@@ -11,7 +11,7 @@
  "xlsx_verify.take_back_failed": "No se pudo deshacer el paso ({e}): use Deshacer.",
  "xlsx_verify.t.wall": "Muro",
  "xlsx_verify.t.opening": "Hueco",
- "xlsx_verify.t.room": "Local",
+ "xlsx_verify.t.room": "Espacio",
  "xlsx_verify.t.slab": "Forjado",
  "xlsx_verify.t.level": "Nivel",
  "xlsx_verify.t.wall_type": "Tipo de muro",

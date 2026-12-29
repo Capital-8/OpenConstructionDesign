@@ -633,3 +633,32 @@ fn stairs_arrayed_along_a_line_take_their_openings_off_the_floor() {
     m.undo().unwrap();
     assert!((area(&m, slab) - was).abs() < 1e-9);
 }
+
+/// Storeys of 3.0 and 3.0 m become 3.9 and 3.5 m at once: 22 risers (3.9 / 0.18 = 21.7) and 20
+/// (19.4), each well anew under its own floor, all in one undo step.
+#[test]
+fn stairs_through_three_levels_follow_one_move_of_the_levels() {
+    let (mut m, l1, l2, floor2) = building(3.0);
+    let l3 = m.add_level("L3", 6.0).unwrap();
+    let st = m.add_slab_type("S200 over L3", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+    let ring = vec![(-1.0, -1.0), (9.0, -1.0), (9.0, 9.0), (-1.0, 9.0)];
+    let floor3 = m.add_slab(&SlabSpec { level: l3, slab_type: st, offset: 0.0, outer: ring, holes: vec![] }).unwrap();
+    let low = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    let high = m.add_stair(&StairSpec::straight(l2, l3, (1.0, 5.0), 0.0)).unwrap();
+    for s in [low, high] {
+        assert_eq!(m.cut_stair_well(s, 0.0).unwrap().len(), 1);
+    }
+    let was = (area(&m, floor2), area(&m, floor3));
+    m.update_levels(&[(l2, "L2".into(), 3.9), (l3, "L3".into(), 7.4)]).unwrap();
+    for (s, floor, risers, rise) in [(low, floor2, 22, 3.9), (high, floor3, 20, 3.5)] {
+        let q = m.stair_quantities(s).unwrap();
+        assert_eq!(q.risers, risers);
+        assert!((q.riser * risers as f64 - rise).abs() < 1e-9, "{} x {risers}", q.riser);
+        let want = 100.0 - hole(&m, s, rise - 0.2);
+        assert!((area(&m, floor) - want).abs() < 1e-6, "{} not {want}", area(&m, floor));
+    }
+    assert_eq!(m.shaft_ids().unwrap().len(), 2);
+    m.undo().unwrap();
+    assert!((area(&m, floor2) - was.0).abs() < 1e-9 && (area(&m, floor3) - was.1).abs() < 1e-9);
+    assert_eq!(m.stair_quantities(low).unwrap().risers, 17, "3.0 / 0.18 = 16.7");
+}

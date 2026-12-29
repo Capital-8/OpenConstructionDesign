@@ -21,6 +21,7 @@ mod demo;
 mod drawing_loop;
 #[path = "floor.rs"]
 mod floor;
+pub mod scheme_area;
 #[path = "grid.rs"]
 mod grid;
 mod grid_bubble;
@@ -380,6 +381,11 @@ pub struct Opts {
     pub gap: f64,
     /// Pick mode: ceiling — click inside a wall loop; railing — along a stair.
     pub pick: bool,
+    /// Ceiling: tile grid, its module, m, and start (index into `ceiling::STARTS`); the
+    /// rotation is `rot_deg`.
+    pub grid: bool,
+    pub module: (f64, f64),
+    pub grid_start: usize,
     /// Truss: panel count, web pattern (0 diagonal, 1 reverse, 2 triangular), gabled chord.
     pub panels: usize,
     pub web: u8,
@@ -399,6 +405,10 @@ pub struct Opts {
     pub thick: f64,
     /// Zone: name; empty — auto-name.
     pub name: String,
+    /// Floor: the outline is an area of this own area scheme, not a slab; `name` names it and
+    /// `share` is the percent of it that counts.
+    pub scheme: Option<String>,
+    pub share: f64,
     /// Loop tools: sketch shape, polygon side count and inscribed/circumscribed.
     pub shape: loop_shapes::SketchShape,
     pub sides: usize,
@@ -431,6 +441,9 @@ impl Opts {
             stair_shape: 0,
             gap: 0.1,
             pick: false,
+            grid: false,
+            module: (0.6, 0.6),
+            grid_start: 0,
             panels: 6,
             web: 0,
             pitched: false,
@@ -443,6 +456,8 @@ impl Opts {
             max_run: 9.0,
             thick: 0.2,
             name: String::new(),
+            scheme: None,
+            share: 100.0,
             shape: Default::default(),
             sides: 6,
             circum: false,
@@ -610,7 +625,7 @@ impl Active {
     /// Step for the hint `hint.<tool>.<step>`.
     pub fn step(&self) -> &'static str {
         let slab_like = matches!(self.kind, Kind::Floor | Kind::StructSlab | Kind::Ceiling | Kind::Roof);
-        if self.made && slab_like && self.pts.is_empty() && self.picked.is_empty() {
+        if self.made && slab_like && self.opts.scheme.is_none() && self.pts.is_empty() && self.picked.is_empty() {
             return "made";
         }
         if self.opts.walls {
@@ -629,8 +644,21 @@ impl Active {
         }
     }
 
+    /// Tool name key after `tool.`: an area of a scheme is drawn by the floor tool.
+    pub fn title(&self) -> &'static str {
+        if self.opts.scheme.is_some() { "scheme_area" } else { self.kind.key() }
+    }
+
+    /// Tool and step of the hint: only the first click of an area has words of its own.
+    pub fn hint_of(&self) -> (&'static str, &'static str) {
+        let step = self.step();
+        let own = matches!(step, "first" | "pick");
+        (if own { self.title() } else { self.kind.key() }, step)
+    }
+
     pub fn hint(&self) -> String {
-        let h = self.t(&crate::shell::hint_key(self.kind.key(), self.step()));
+        let (tool, step) = self.hint_of();
+        let h = self.t(&crate::shell::hint_key(tool, step));
         if self.over_loop && self.step() == "first" {
             let offer = self.t("tool.hint.loop_offer").replace("{mode}", &self.t("core_tools.mode.pick"));
             return format!("{h} \u{b7} {offer}");
@@ -1079,6 +1107,9 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
             if a.kind.is_mep_point() {
                 return mep::click_point(ed, a, q);
             }
+            if a.kind == Kind::Component && component::click_waits(ed, a, q) {
+                return;
+            }
             let r = match a.kind {
                 Kind::Component => component::rec(ed, a, q),
                 Kind::Footing => structx::footing(ed, a, q),
@@ -1260,7 +1291,7 @@ fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {
         Ok(()) => {
             ed.status = Some(a.cat.tf(
                 "tool.done",
-                &[("what", &a.t(&format!("tool.{}", a.kind.key())))],
+                &[("what", &a.t(&format!("tool.{}", a.title())))],
             ));
             ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
             true

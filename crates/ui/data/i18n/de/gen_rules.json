@@ -170,7 +170,7 @@
  "gen.rule.massing.form.desc": "Gesamtform des Grundrisses: Riegel, L, U, Innenhof oder Turm auf Sockel; verändert, wie die Geschosse das Grundstück umschließen.",
  "gen.rule.massing.form.title": "Form des Baukörpers",
  "gen.rule.massing.level_offset.desc": "Seitliche Verschiebung einzelner Geschosse aus der Liste der Ebenen; erzeugt gestapelte, versetzte Volumen.",
- "gen.rule.massing.level_offset.title": "Versatz der Ebenen",
+ "gen.rule.massing.level_offset.title": "Versatz der Geschosse",
  "gen.rule.massing.level_setback.desc": "Rücksprung einzelner Geschosse aus der Liste der Ebenen; erzeugt gestufte Baukörper und Terrassen.",
  "gen.rule.massing.level_setback.title": "Rücksprung je Ebene",
  "gen.rule.massing.roof_overhang.desc": "Dachüberstand über die Fassade hinaus in Metern; längere Überstände beschatten Fenster und vergrößern das Dach.",

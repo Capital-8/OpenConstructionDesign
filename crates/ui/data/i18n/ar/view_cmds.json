@@ -17,7 +17,7 @@
  "view_cmds.goto.kind.section": "مقطع",
  "view_cmds.goto.kind.elevation": "واجهة",
  "view_cmds.goto.kind.drafting": "عرض الرسم",
- "view_cmds.goto.kind.sheet": "لوحة",
+ "view_cmds.goto.kind.sheet": "ورقة",
  "view_cmds.query.label": "استعلام",
  "view_cmds.query.hint": "الجدران الارتفاع>3000 -> الارتفاع=3200",
  "view_cmds.query.empty": "اكتب استعلامًا",

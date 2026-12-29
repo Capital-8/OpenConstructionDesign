@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "תוכנית שטחים",
+ "area_scheme.menu": "תוכנית שטחים אישית הפעלה/כיבוי",
+ "area_scheme.new": "תוכנית שטחים חדשה",
+ "area_scheme.share": "חלק נספר",
+ "area_scheme.counted": "שטח נספר",
+ "area_scheme.drawn": "שטח משורטט",
+ "area_scheme.draw": "שרטוט שטח",
+ "area_scheme.overlap": "קו המתאר חופף לשטח \"{name}\"",
+ "area_scheme.auto": "שטח {n}",
+ "hint.scheme_area.first": "הנקודה הראשונה של מתאר השטח",
+ "hint.scheme_area.pick": "לחצו בתוך היקף קירות סגור כדי ליצור את השטח",
+ "tool.scheme_area": "שטח בתוכנית"
+}

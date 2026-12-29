@@ -810,6 +810,7 @@ fn clear_rooms(m: &Model, scale: f64, d: &mut PlanView) -> Result<(), SheetError
         let TagHost::Room(room) = tag.spec.host else { continue };
         tag.text.finish = None;
         let Some(q) = m.room_quantities(room).map_err(me)? else { continue };
+        let th = super::tag_th(tag, th);
         let words = super::tag_lines(tag, "m\u{b2}", ".", false);
         let (w, h) = super::tag_half(TagCat::Room, &words, th);
         let mut half = ((w + 0.5) * mm, (h + 0.5) * mm);
@@ -882,6 +883,7 @@ fn ceiling_plan(m: &Model, level: i64, scale: f64, d: &mut PlanView, text: &dyn 
             };
         }
     }
+    let grids: Vec<i64> = hung.iter().map(|c| c.0).collect();
     for (id, _, rings) in hung {
         for r in rings {
             for i in 0..r.len() {
@@ -902,6 +904,12 @@ fn ceiling_plan(m: &Model, level: i64, scale: f64, d: &mut PlanView, text: &dyn 
         let Some(q) = m.room_quantities(*room).map_err(me)? else { continue };
         if let Some((at, _)) = free.one(half, Room::inside(&q.rings, half, (pos.0, pos.1 - up), 2.0 * mm)) {
             *pos = (at.0, at.1 + up);
+        }
+    }
+    // the tile joints come last: a label keeps the place it has without them
+    for id in grids {
+        for (a, b) in m.ceiling_tiles(id).map_err(me)?.unwrap_or_default().lines {
+            d.prims.push(ViewPrim::Edge { table: "ceiling", element: id, class: LineClass::Projection, a, b });
         }
     }
     Ok(())

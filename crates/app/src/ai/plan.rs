@@ -1342,7 +1342,7 @@ fn auto_host(
 const OFF_ROOF: f64 = 0.3;
 
 /// The roof as host of a piece at `at`, whose z is above the level: 0 is the surface itself.
-fn on_roof(m: &Model, id: i64, ctype: i64, at: (f64, f64, f64), plumb: Option<bool>) -> Option<(CompHost, (f64, f64, f64))> {
+fn on_roof(m: &ddc_model::Model, id: i64, ctype: i64, at: (f64, f64, f64), plumb: Option<bool>) -> Option<(CompHost, (f64, f64, f64))> {
     let host = CompHost::Roof { id, plumb };
     if at.2.abs() < 1e-9 {
         return Some((host, at));
@@ -1712,10 +1712,7 @@ fn compile_assign(
             query::Val::Lit(text) => {
                 let v = if text.trim().is_empty() {
                     None
-                } else if matches!(
-                    d.spec.ptype,
-                    ddc_model::ParamType::Text | ddc_model::ParamType::YesNo
-                ) {
+                } else if !d.spec.ptype.numeric() {
                     Some(ddc_model::parse_value(d.spec.ptype, text)?)
                 } else {
                     // machine text: a lone comma is ambiguous here, not a legacy decimal

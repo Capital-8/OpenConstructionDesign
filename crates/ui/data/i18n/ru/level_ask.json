@@ -38,7 +38,7 @@
  "level_ask.kind.stair": "Лестница",
  "level_ask.kind.ramp": "Пандус",
  "level_ask.kind.railing": "Ограждение",
- "level_ask.kind.grid": "Сетка",
+ "level_ask.kind.grid": "Ось",
  "level_ask.kind.shaft": "Шахта",
  "level_ask.kind.solid": "Тело",
  "level_ask.kind.sweep": "Профиль по траектории",

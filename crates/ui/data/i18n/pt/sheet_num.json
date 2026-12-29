@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Números das folhas…",
+ "sheet_num.title": "Números das folhas",
+ "sheet_num.pattern": "Padrão",
+ "sheet_num.first": "Primeiro número",
+ "sheet_num.step": "Passo",
+ "sheet_num.now": "Atual",
+ "sheet_num.new": "Novo",
+ "sheet_num.apply": "Renumerar",
+ "sheet_num.none": "Nenhuma folha está marcada no conjunto",
+ "sheet_num.fine": "Não há números repetidos nem em falta",
+ "sheet_num.twice": "O número {number} é usado duas vezes: {a}, {b}",
+ "sheet_num.gap": "Em falta entre {from} e {to}: {n}",
+ "sheet_num.off": "{number} não segue o padrão {pattern}",
+ "sheet_num.err.pattern": "O padrão é um texto seu com uma única sequência de sinais # para o contador, por exemplo {example}",
+ "sheet_num.err.range": "O primeiro número e o passo são números inteiros até {max}, o passo no mínimo 1"
+}

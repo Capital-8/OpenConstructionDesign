@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Хуудасны дугаар…",
+ "sheet_num.title": "Хуудасны дугаар",
+ "sheet_num.pattern": "Загвар",
+ "sheet_num.first": "Эхний дугаар",
+ "sheet_num.step": "Алхам",
+ "sheet_num.now": "Одоо",
+ "sheet_num.new": "Шинэ",
+ "sheet_num.apply": "Дахин дугаарлах",
+ "sheet_num.none": "Багцад нэг ч хуудас тэмдэглээгүй",
+ "sheet_num.fine": "Давхардсан болон дутуу дугаар алга",
+ "sheet_num.twice": "{number} дугаарыг хоёр удаа хэрэглэсэн: {a}, {b}",
+ "sheet_num.gap": "{from} ба {to} хооронд дутуу: {n}",
+ "sheet_num.off": "{number} нь {pattern} загварт тохирохгүй",
+ "sheet_num.err.pattern": "Загвар нь тоолуурт зориулсан # тэмдгийн нэг цуваатай таны өөрийн бичвэр, жишээ нь {example}",
+ "sheet_num.err.range": "Эхний дугаар ба алхам нь {max} хүртэлх бүхэл тоо, алхам дор хаяж 1"
+}

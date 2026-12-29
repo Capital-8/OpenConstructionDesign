@@ -102,6 +102,8 @@ pub enum ViewPrim {
         tier: i32,
         orphan: bool,
         geom: crate::DimGeom,
+        /// Its dimension style; `None`: the look of the drawing standard.
+        style: Option<std::sync::Arc<crate::DimStyle>>,
     },
     /// Saved measurement (`Model::measures_in_view`): a line `a`-`b` (equal points when it has
     /// no span) and its number; `value` None says why in `reason` (never a zero).
@@ -158,6 +160,8 @@ pub struct PlanView {
     pub prims: Vec<ViewPrim>,
     /// [xmin, ymin, xmax, ymax] of wall sections (without dimensions), m.
     pub bbox: [f64; 4],
+    /// Style of the outer chains in `prims`; `None`: as the drawing standard says.
+    pub dims: Option<std::sync::Arc<crate::DimStyle>>,
 }
 
 impl PlanView {
@@ -518,6 +522,11 @@ impl Model {
                     prims.push(ViewPrim::AreaFill { room: r.room, rgb: c.rgb(), rings: r.rings });
                 }
             }
+        } else if let Some(s) = self.shown_area_scheme(spec.level)? {
+            // an own area scheme: its drawn areas, which belong to no room
+            for a in self.scheme_areas(&s, spec.level)? {
+                prims.push(ViewPrim::AreaFill { room: 0, rgb: a.rgb, rings: a.rings });
+            }
         }
         let mut ops_all: Vec<(usize, OpRow)> = vec![];
         let mut op_st = db.prepare(
@@ -795,6 +804,7 @@ impl Model {
             tier: a.spec.tier,
             orphan: a.orphan,
             geom: a.geom,
+            style: a.style,
         }));
         for i in self.measures_in_view(crate::phases::ViewKey::Plan(spec.level))? {
             let (v, _, reason) = i.value.parts();
@@ -865,7 +875,7 @@ impl Model {
         }
         self.hide_in_drawing(crate::phases::ViewKey::Plan(spec.level), &mut prims)?;
         ddc_geom::cancel::check().map_err(|_| Error::Cancelled)?;
-        Ok(PlanView { prims, bbox })
+        Ok(PlanView { prims, bbox, dims: self.chain_style(crate::phases::ViewKey::Plan(spec.level))? })
     }
 }
 

@@ -104,6 +104,7 @@ fn already(pack: &NormPack, r: &PackRule) -> bool {
             && a.height_min.is_none()
             && a.height_max.is_none();
         p.verified
+            && !p.status.open()
             && open
             && b == bare
             && (same(min, lo) || same(max, hi))
@@ -149,6 +150,7 @@ fn pack_rule(r: &CountryRule) -> Option<PackRule> {
         example: false,
         // read in its source, or the user's own
         verified: true,
+        status: crate::checks::norm_pack::RowStatus::Read,
         depth: 2,
         discipline: "arch".into(),
         raw,

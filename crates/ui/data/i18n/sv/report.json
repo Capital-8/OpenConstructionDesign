@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Rapportera ett problem…",
  "cmd.app.report.desc": "Beskriver vad som gick fel och sparar ett paket på den här datorn: din text, byggfakta och systemfakta, en bild av fönstret och den senaste kraschloggen. Ingenting skickas.",
+ "cmd.app.show_log": "Visa loggen",
+ "cmd.app.show_log.desc": "Visar posten om det senaste oväntade avslutet eller startloggen i dess mapp. Den stannar på den här datorn.",
  "report.title": "Rapportera ett problem",
  "report.what": "Vad som hände",
  "report.expected": "Vad du förväntade dig",
@@ -19,5 +21,6 @@
  "report.failed": "Paketet kunde inte sparas: {err}",
  "report.model.fail": "Kopian av modellen kunde inte göras, ingenting sparades: {err}",
  "report.crash.notice": "Föregående session avslutades med en krasch.",
+ "report.ended.notice": "Föregående session avslutades oväntat.",
  "report.crash.action": "Rapportera ett problem"
 }

@@ -6,6 +6,7 @@
    "u_value": 0.32,
    "region": "Moscow",
    "source": "sp50.13330",
+   "status": "unconfirmed",
    "verified": false
   },
   {
@@ -14,6 +15,7 @@
    "u_value": 0.21,
    "region": "Moscow",
    "source": "sp50.13330",
+   "status": "unconfirmed",
    "verified": false
   },
   {
@@ -22,6 +24,7 @@
    "u_value": 1.67,
    "region": "Moscow",
    "source": "sp50.13330",
+   "status": "unconfirmed",
    "verified": false
   }
  ]

@@ -65,7 +65,7 @@
  "dset.col.volume": "体積",
  "dset.col.mass": "質量",
  "dset.openings.count": "{n}か所",
- "dset.openings.sill": "窓台高 {v}",
+ "dset.openings.sill": "腰高 {v}",
  "dset.rooms_numbered": "室番号を付けた部屋: {n}",
  "dset.axes_added": "追加した通り芯: {n}",
  "dset.axes_will": "通り芯がないため主要な壁に追加します",

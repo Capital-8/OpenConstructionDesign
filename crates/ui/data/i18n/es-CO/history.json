@@ -14,7 +14,7 @@
  "history.kind.opening": "hueco",
  "history.kind.curtain_wall": "muro cortina",
  "history.kind.slab": "forjado",
- "history.kind.room": "local",
+ "history.kind.room": "espacio",
  "history.kind.col": "pilar",
  "history.kind.beam": "viga",
  "history.kind.roof": "cubierta",
@@ -31,6 +31,6 @@
  "history.kind.mass": "masa",
  "history.kind.wall_type": "tipo de muro",
  "history.kind.material": "material",
- "history.kind.sheet": "lámina",
+ "history.kind.sheet": "hoja",
  "history.kind.other": "elemento"
 }

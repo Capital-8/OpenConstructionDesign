@@ -60,5 +60,5 @@
  "ai.att.fix_corners": "{n} duvar ucu köşelerine taşındı",
  "ai.att.fix_dims": "{n} duvar basılı {axis} ölçülerine taşındı",
  "ai.att.fix_openings": "{n} açıklık duvarlarına taşındı",
- "ai.att.fix_scale": "Sayfa ölçeği 1:{scale} ölçülerden okundu: {n} sayı uyuşuyor"
+ "ai.att.fix_scale": "Pafta ölçeği 1:{scale} ölçülerden okundu: {n} sayı uyuşuyor"
 }

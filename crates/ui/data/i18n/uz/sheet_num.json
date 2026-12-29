@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Varaq raqamlari…",
+ "sheet_num.title": "Varaq raqamlari",
+ "sheet_num.pattern": "Andoza",
+ "sheet_num.first": "Birinchi raqam",
+ "sheet_num.step": "Qadam",
+ "sheet_num.now": "Hozir",
+ "sheet_num.new": "Yangi",
+ "sheet_num.apply": "Qayta raqamlash",
+ "sheet_num.none": "To‘plamda birorta varaq belgilanmagan",
+ "sheet_num.fine": "Takrorlangan yoki yetishmayotgan raqam yo‘q",
+ "sheet_num.twice": "{number} raqami ikki marta ishlatilgan: {a}, {b}",
+ "sheet_num.gap": "{from} va {to} orasida yetishmaydi: {n}",
+ "sheet_num.off": "{number} {pattern} andozasiga mos emas",
+ "sheet_num.err.pattern": "Andoza hisoblagich uchun bitta # belgilari qatori bo‘lgan o‘z matningiz, masalan {example}",
+ "sheet_num.err.range": "Birinchi raqam va qadam {max} gacha butun sonlar, qadam kamida 1"
+}

@@ -98,6 +98,11 @@ pub struct State {
     pub lose_reply: bool,
     /// the next accepted upload is kept, but a page of a proxy with this status is the answer
     pub proxy_reply: Option<u16>,
+    /// End of the path (with its query) → HTTP code and body, for the routes this ERP has by the
+    /// test alone: `lines?part=1`, `element-context`, `schedule-impact`, `procurement-impact`
+    pub answers: HashMap<String, (u16, Value)>,
+    /// the lock is not given back: 503
+    pub keep_lock: bool,
     /// every token is refused with 401
     pub refuse_tokens: bool,
 }
@@ -444,8 +449,10 @@ fn serve(mut conn: TcpStream, st: &Mutex<State>, pid: &str) {
         204 => "No Content",
         _ => "Error",
     };
+    // a path without a route is answered by the ERP itself, not by the Design module
+    let link = if resp.status == 404 && resp.body == br#"{"detail":"Not Found"}"# { "" } else { "X-DDC-Link: 1\r\n" };
     let head = format!(
-        "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\nX-DDC-Link: 1\r\nConnection: close\r\n\r\n",
+        "HTTP/1.1 {} {reason}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{link}Connection: close\r\n\r\n",
         resp.status,
         resp.ctype,
         resp.body.len()
@@ -498,7 +505,12 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
     if s.refuse_tokens || !s.tokens.iter().any(|t| t == token) {
         return detail(401, json!("Link token invalid or expired"));
     }
+    let told = |end: &String| req.path.ends_with(end.as_str()) || path.ends_with(end.as_str());
+    if let Some((code, body)) = s.answers.iter().find(|(end, _)| m == "GET" && told(end)).map(|(_, a)| a.clone()) {
+        return j(code, body);
+    }
     match (m, seg.as_slice()) {
+        ("DELETE", ["projects", _, "lock"]) if s.keep_lock => detail(503, json!("Busy")),
         ("GET", ["projects", p, "context"]) if *p == pid => context(s, pid),
         ("POST", ["projects", p, "lock"]) if *p == pid => take_lock(s),
         ("POST", ["projects", p, "lock", "heartbeat"]) if *p == pid => heartbeat(s),
@@ -531,7 +543,7 @@ fn route(req: &Req, s: &mut State, pid: &str) -> Resp {
                 None => detail(404, json!("File not in this revision")),
             }
         }
-        ("GET" | "POST" | "DELETE", ["projects", ..]) => detail(404, json!("Project not found")),
+        ("GET" | "POST" | "DELETE", ["projects", p, ..]) if *p != pid => detail(404, json!("Project not found")),
         _ => detail(404, json!("Not Found")),
     }
 }

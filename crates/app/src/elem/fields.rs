@@ -1185,6 +1185,53 @@ fn railing_path_get(m: &Model, id: i64) -> Result<String, Error> {
     }
 }
 
+const COMP_HOST: &str = "wall <id>, floor <id>, ceiling <id>, roof <id> or none; 'at x y' after it names the plan point, \
+    else it keeps its own or takes the nearest one of that host";
+
+fn comp_host_get(m: &Model, id: i64) -> Result<String, Error> {
+    Ok(match m.component(id)?.host {
+        CompHost::None => "none".into(),
+        CompHost::Wall(h) => format!("wall {h}"),
+        CompHost::Floor(h) => format!("floor {h}"),
+        CompHost::Ceiling(h) => format!("ceiling {h}"),
+        CompHost::Roof { id, .. } => format!("roof {id}"),
+    })
+}
+
+fn comp_host_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    let t = t.trim().to_lowercase();
+    if t == comp_host_get(m, id)? {
+        return Ok(());
+    }
+    let w: Vec<&str> = t.split(|c: char| c.is_whitespace() || c == ':' || c == ',').filter(|w| !w.is_empty()).collect();
+    let wrong = || Error::Invalid(format!("'{t}' is not a host: {COMP_HOST}"));
+    let (host, to) = match w.iter().position(|x| *x == "at") {
+        Some(i) => (&w[..i], &w[i + 1..]),
+        None => (&w[..], &w[..0]),
+    };
+    let to = match to {
+        [] if !w.contains(&"at") => None,
+        [x, y] => Some((x.parse::<f64>().map_err(|_| wrong())?, y.parse::<f64>().map_err(|_| wrong())?)),
+        _ => return Err(wrong()),
+    };
+    if to.is_some_and(|p| !(p.0.is_finite() && p.1.is_finite())) {
+        return Err(wrong());
+    }
+    let num = |t: &str| t.parse::<i64>().map_err(|_| wrong());
+    let host = match host {
+        ["none"] => CompHost::None,
+        ["wall", n] => CompHost::Wall(num(n)?),
+        ["floor" | "slab", n] => CompHost::Floor(num(n)?),
+        ["ceiling", n] => CompHost::Ceiling(num(n)?),
+        ["roof", n] => CompHost::roof(num(n)?),
+        _ => return Err(wrong()),
+    };
+    m.rehost_component(id, host, to).map_err(|e| match e {
+        e @ Error::Field(_) => e,
+        e => Error::Invalid(super::mep::explain(&e)),
+    })
+}
+
 const RAILING_HOST: &str = "stair <id> left or right, ramp <id> left or right, slab <id> edge or slab <id> hole <n> (0 the first) \
     to follow that edge, or path to keep it where it stands as a sketch";
 
@@ -1428,7 +1475,7 @@ fn comp_free(m: &Model, id: i64) -> Result<ddc_model::CompSpec, Error> {
     let s = m.component(id)?;
     match s.host {
         CompHost::None => Ok(s),
-        _ => none("at: a hosted component stays on its host; use move_elements"),
+        _ => none("at: a hosted component stays on its host; use move_elements, or set host"),
     }
 }
 
@@ -1545,7 +1592,7 @@ fn anno_texty(m: &Model, id: i64) -> Result<bool, Error> {
 }
 
 /// A style by name in any case or by id; `none` is the project's default style.
-fn style_of(all: &[(i64, String)], t: &str, what: &str) -> Result<Option<i64>, Error> {
+pub(crate) fn style_of(all: &[(i64, String)], t: &str, what: &str) -> Result<Option<i64>, Error> {
     let t = t.trim();
     if t.is_empty() || t == "none" {
         return Ok(None);
@@ -1561,7 +1608,11 @@ fn style_name(all: &[(i64, String)], id: Option<i64>) -> String {
     id.and_then(|id| all.iter().find(|s| s.0 == id)).map_or_else(|| "none".into(), |s| s.1.clone())
 }
 
-fn text_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
+pub(crate) fn dim_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
+    Ok(m.dim_styles()?.into_iter().map(|s| (s.id, s.name)).collect())
+}
+
+pub(crate) fn text_styles(m: &Model) -> Result<Vec<(i64, String)>, Error> {
     Ok(m.text_styles()?.into_iter().map(|s| (s.id, s.name)).collect())
 }
 
@@ -1583,6 +1634,22 @@ fn anno_ts_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
     let ts = style_of(&text_styles(m)?, t, "text style")?;
     let ls = m.anno(id)?.line_style;
     m.set_anno_styles(id, ts, ls)
+}
+
+fn anno_ds_get(m: &Model, id: i64) -> Result<String, Error> {
+    let a = m.anno(id)?;
+    if !matches!(a.shape, AnnoShape::Dims { .. }) {
+        return none("only a dimension chain has it");
+    }
+    Ok(a.dim.map_or_else(|| "none".into(), |s| s.name.clone()))
+}
+
+fn anno_ds_set(m: &mut Model, id: i64, t: &str) -> Result<(), Error> {
+    if !matches!(m.anno(id)?.shape, AnnoShape::Dims { .. }) {
+        return none("only a dimension chain has it");
+    }
+    let s = style_of(&dim_styles(m)?, t, "dimension style")?;
+    m.set_dim_style(s, &[], &[id]).map(|_| ())
 }
 
 fn anno_ls_get(m: &Model, id: i64) -> Result<String, Error> {
@@ -1618,7 +1685,8 @@ mod steps;
 
 /// The property by its name, when element `id` has it.
 pub fn find(m: &Model, table: &str, id: i64, name: &str) -> Option<&'static Field> {
-    of(table).find(|f| f.name == name && (f.get)(m, id).is_ok())
+    let level = area::LEVEL.iter().filter(|f| f.table == table);
+    of(table).chain(level).find(|f| f.name == name && (f.get)(m, id).is_ok())
 }
 
 /// Why a stored value of `table` is not set on its own, and what to do instead.
@@ -1660,6 +1728,7 @@ pub static FIELDS: &[Field] = &[
     plain!("ceiling", "outer", "ring", "m", ["outer"], ceiling_spec, ceiling_w, outer),
     plain!("ceiling", "holes", "rings", "m", ["holes"], ceiling_spec, ceiling_w, holes),
     field!("ceiling", "openings", "list", host_cut::OPENINGS, [], |m, id| host_cut::get(m, "ceiling", id), |m, id, t| host_cut::set(m, "ceiling", id, t)),
+    field!("ceiling", "grid", "list", area::GRID, [], area::grid_get, area::grid_set),
     level!("roof", Model::roof, Model::update_roof),
     plain!("roof", "fascia", "length", "m", ["fascia"], Model::roof, Model::update_roof, fascia),
     field!("roof", "slope", "angle", "deg", [], roof_slope_text, roof_slope_put),
@@ -1758,6 +1827,13 @@ pub static FIELDS: &[Field] = &[
     field!("opening", "mark", "text", "door or window number as the numbering tool writes it; empty clears", [],
         |m, id| m.mark(ddc_model::TagHost::Opening(id)),
         |m, id, t| m.set_mark(ddc_model::TagHost::Opening(id), t)),
+    field!("opening", "wall", "int", "id of the wall it is in; another one takes it at the nearest place", ["wall"],
+        |m, id| Ok(m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get::<_, i64>(0))?.to_string()),
+        |m, id, t| {
+            let to: i64 = read(t)?;
+            let now: i64 = m.sql().query_row("SELECT wall FROM opening WHERE id=?1", [id], |r| r.get(0))?;
+            if to == now { Ok(()) } else { m.rehost_opening(id, to, None) }
+        }),
     field!("opening", "swing_side", "yesno", "yes: right of the wall direction", ["swing_side"],
         |m, id| Ok(door_swing(m, id)?.side.text()),
         |m, id, t| {
@@ -1771,6 +1847,17 @@ pub static FIELDS: &[Field] = &[
             let mut s = door_swing(m, id)?;
             s.hinge = read(t)?;
             m.set_opening_swing(id, s)
+        }),
+    field!("opening", "reveal", "text",
+        "place in the wall and overlap of the wall on the frame: axis, outer, layerN or - (as it stands), then offset inwards, \
+         overlap at the start, the end, above and below, m; none for the middle of the wall", ["reveal"],
+        |m, id| Ok(m.opening_reveal(id)?.map_or("none".into(), |r| r.text())),
+        |m, id, t| match t.trim() {
+            "none" | "" => m.set_opening_reveal(id, None),
+            t => match ddc_model::OpeningReveal::parse(t) {
+                Some(r) => m.set_opening_reveal(id, Some(&r)),
+                None => bad(format!("not a reveal: {t}")),
+            },
         }),
     level!("col", Model::column, Model::update_column),
     opt_level!("col", "top_level", top_level, Model::column, Model::update_column),
@@ -2048,6 +2135,7 @@ pub static FIELDS: &[Field] = &[
             *plumb = Some(read(t)?);
             comp_w(m, id, &s)
         }),
+    field!("comp", "host", "text", COMP_HOST, [], comp_host_get, comp_host_set),
     // the joints panel's actions: add, delete, limits, drive; one per call, one undo step each
     field!("comp", "joints", "list", "JSON list of the joints of the component, angles in degrees, slides in m", [], steps::joints_get, steps::joints_set),
     field!("comp", "ports", "list", dev_port::PORTS, [], dev_port::get, dev_port::set),
@@ -2140,6 +2228,7 @@ pub static FIELDS: &[Field] = &[
     field!("anno", "boundary", "yesno", "", [], anno_boundary_get, anno_boundary_set),
     field!("anno", "text_style", "text", "style name or none", ["text_style"], anno_ts_get, anno_ts_set),
     field!("anno", "line_style", "text", "style name or none", ["line_style"], anno_ls_get, anno_ls_set),
+    field!("anno", "dim_style", "text", "style name or none", ["dim_style"], anno_ds_get, anno_ds_set),
 ];
 
 /// Stored columns shown under another name.
@@ -2161,7 +2250,7 @@ pub const COVERED: &[(&str, &[&str], &str)] = &[
     ("beam", &["top_offset"], "b"),
 ];
 
-const HOSTED: &str = "a component stays on its host: use move_elements, or place it on the other host";
+const HOSTED: &str = "a component stays on its host: use move_elements to move it there, or set host";
 const FOLLOWS: &str = "the end follows its member: move that member";
 const IMPORTED: &str = "imported geometry: make it editable first";
 const LONG: &str = "only a set of long bars has it";
@@ -2178,7 +2267,6 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("wall", "top_auto", "computed: says whether the top follows the roof; set top_roof, or top_profile to shape it by hand"),
     ("wall", "top_core", "computed from top_profile"),
     ("curtain_wall", "top_auto", "computed: says whether the top follows the roof; set top to shape it by hand"),
-    ("opening", "wall", "an opening stays on its wall: set along, or delete it and place it on the other wall"),
     ("opening", "kind", "a door stays a door: delete it and place the other kind"),
     ("opening", "etype", "the door or window type follows the fill: change the type with set_type"),
     ("opening", "swing_side", "only a door has a leaf"),
@@ -2253,6 +2341,7 @@ pub const DERIVED: &[(&str, &str, &str)] = &[
     ("anno", "kind", "a note keeps its kind: draw the other one"),
     ("anno", "text_style", "only a text note or a spot has it: set line_style"),
     ("anno", "line_style", "a text note or a spot has a text style: set text_style"),
+    ("anno", "dim_style", "only a dimension chain has it"),
     ("anno", "data", "set text, align, mark, boundary, points or closed, or edit the note on the plan"),
 ];
 
@@ -2263,6 +2352,9 @@ pub fn points_text(pts: &[(f64, f64)]) -> String {
 
 #[path = "fields_wall.rs"]
 mod wall;
+
+#[path = "fields_area.rs"]
+pub mod area;
 
 #[path = "fields_host.rs"]
 mod host_cut;
@@ -2292,6 +2384,10 @@ mod railing_tests;
 #[cfg(test)]
 #[path = "fields_stair_tests.rs"]
 mod stair_tests;
+
+#[cfg(test)]
+#[path = "fields_area_tests.rs"]
+mod area_tests;
 
 #[cfg(test)]
 #[path = "fields_tests.rs"]

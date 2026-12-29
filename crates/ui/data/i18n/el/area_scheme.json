@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Σχήμα εμβαδών",
+ "area_scheme.menu": "Δικό μου σχήμα εμβαδών ναι/όχι",
+ "area_scheme.new": "Νέο σχήμα εμβαδών",
+ "area_scheme.share": "Ποσοστό που μετράει",
+ "area_scheme.counted": "Εμβαδόν που μετράει",
+ "area_scheme.drawn": "Σχεδιασμένο εμβαδόν",
+ "area_scheme.draw": "Σχεδίαση περιοχής",
+ "area_scheme.overlap": "Το περίγραμμα επικαλύπτει την περιοχή «{name}»",
+ "area_scheme.auto": "Περιοχή {n}",
+ "hint.scheme_area.first": "Πρώτο σημείο του περιγράμματος της περιοχής",
+ "hint.scheme_area.pick": "Κάντε κλικ μέσα σε κλειστό περίγραμμα τοίχων για να δημιουργηθεί η περιοχή",
+ "tool.scheme_area": "Περιοχή του σχήματος"
+}

@@ -53,6 +53,8 @@ pub struct GfxLayer {
     pub mats: HashMap<String, (Option<Color32>, String)>,
     /// Wall-type hatch comes from the thickest layer; no entry — no hatch.
     wall_hatch: HashMap<i64, String>,
+    /// Wall type → its layers (material, thickness), in the order of the plan outlines.
+    pub wall_layers: HashMap<i64, Vec<(String, f64)>>,
     /// 3D coverage categories (meshes of other levels without an element id).
     pub nav_hidden: Vec<String>,
     /// Halftone lines (view range and drawing quality styles), by (table, id).
@@ -163,6 +165,7 @@ impl GfxLayer {
             .map(|x| (x.spec.name, (x.spec.color.map(color_of), x.spec.hatch)))
             .collect();
         let mut wall_hatch = HashMap::new();
+        let mut wall_layers = HashMap::new();
         for ty in &ed.types {
             let names = m.wall_type_materials(ty.id).unwrap_or_default();
             // with equal thicknesses — the first layer, as in the plan overview
@@ -185,6 +188,9 @@ impl GfxLayer {
             if hatch != "none" {
                 wall_hatch.insert(ty.id, hatch.to_string());
             }
+            if names.len() == ty.layers.len() {
+                wall_layers.insert(ty.id, names.into_iter().zip(ty.layers.iter().copied()).collect());
+            }
         }
         let nav_hidden = paint
             .hidden_cats
@@ -200,6 +206,7 @@ impl GfxLayer {
             hide_parts,
             mats,
             wall_hatch,
+            wall_layers,
             nav_hidden,
             half: HashSet::new(),
         }

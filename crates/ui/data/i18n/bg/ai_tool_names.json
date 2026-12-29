@@ -158,6 +158,7 @@
  "ai.tool.supply_fixtures": "Свързване на захранването на приборите",
  "ai.tool.tag_elements": "Етикетиране на елементи",
  "ai.tool.trim_lines": "Подготовка на подрязване",
+ "ai.tool.erp_read": "Четене на данните за проекта от ERP",
  "ai.tool.undo_last": "Отмяна на последната промяна",
  "ai.tool.undo_step": "Подготовка за отмяна",
  "ai.tool.unlock": "Отключване на елементи",

@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elem: a hosszak hüvelykről méterre átszámítva",
  "io.w.ifcImpFeet": "{n} elem: a hosszak lábról méterre átszámítva",
  "io.w.ifcImpByHeight": "{n} {class}: a fájl egyik szintjén sincs, magasság alapján szintre helyezve",
+ "io.w.ifcImpClassesLeft": "A fájlban választott IFC osztályok nem lettek átvéve, a projektben vannak komponensek vagy saját választás: {list}",
  "io.w.ifcImpPhaseLine": "{n} elem: {how}",
  "io.w.ifcImpOpenJoints": "{n} hely: cső- vagy légcsatornaszakaszok idom nélkül találkoznak a fájlban, külön szakaszként maradtak nyitott csatlakozással, könyök hozzáadása nélkül (kettő összekötéséhez törölje a {property} tulajdonságukat)",
  "io.w.ifcImpStatusIn": "állapot a fájlban: {status}",
@@ -83,5 +84,6 @@
  "io.w.compImpNoTriangles": "{n} háromszög nélküli primitív kihagyva",
  "io.w.compImpNotClosed": "a hálók együtt sem zártak: a térfogat 0",
  "io.w.compImpFewCorners": "{n} lapnak 3-nál kevesebb sarka van",
- "io.w.compImpNotTessellated": "{n} × {type} nincs tesszellálva"
+ "io.w.compImpNotTessellated": "{n} × {type} nincs tesszellálva",
+ "io.w.u_typical": "Jellemző értékeket tartalmaz, kérjük, ellenőrizze: {materials}"
 }

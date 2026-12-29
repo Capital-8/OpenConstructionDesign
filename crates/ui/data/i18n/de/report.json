@@ -1,6 +1,8 @@
 {
  "cmd.app.report": "Problem melden…",
  "cmd.app.report.desc": "Beschreibt, was schiefgelaufen ist, und speichert ein Paket auf diesem Computer: Ihren Text, Build- und Systeminformationen, ein Fensterbild und den letzten Absturzbericht. Es wird nichts gesendet.",
+ "cmd.app.show_log": "Protokoll anzeigen",
+ "cmd.app.show_log.desc": "Zeigt den Eintrag zum letzten unerwarteten Ende oder das Startprotokoll in seinem Ordner. Es bleibt auf diesem Computer.",
  "report.title": "Problem melden",
  "report.what": "Was passiert ist",
  "report.expected": "Was Sie erwartet haben",
@@ -19,5 +21,6 @@
  "report.failed": "Das Paket konnte nicht gespeichert werden: {err}",
  "report.model.fail": "Die Kopie des Modells konnte nicht erstellt werden, es wurde nichts gespeichert: {err}",
  "report.crash.notice": "Die vorherige Sitzung wurde durch einen Absturz beendet.",
+ "report.ended.notice": "Die vorherige Sitzung wurde unerwartet beendet.",
  "report.crash.action": "Problem melden"
 }

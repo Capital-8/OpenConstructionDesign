@@ -10,7 +10,7 @@
  "job.kind.stair": "階段と手すり",
  "job.kind.curtain_wall": "カーテンウォール",
  "job.kind.room": "部屋",
- "job.kind.grid": "グリッド",
+ "job.kind.grid": "通り芯",
  "job.kind.mep": "設備",
  "job.kind.comp": "コンポーネント",
  "job.kind.mesh": "3D形状",

@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Аянт схемасы",
+ "area_scheme.menu": "Өз аянт схемасы күйгүзүү/өчүрүү",
+ "area_scheme.new": "Жаңы аянт схемасы",
+ "area_scheme.share": "Эсепке алынган үлүш",
+ "area_scheme.counted": "Эсепке алынган аянт",
+ "area_scheme.drawn": "Чийилген аянт",
+ "area_scheme.draw": "Аймак чийүү",
+ "area_scheme.overlap": "Контур «{name}» аймагын кесип өтөт",
+ "area_scheme.auto": "Аймак {n}",
+ "hint.scheme_area.first": "Аймак контурунун биринчи чекити",
+ "hint.scheme_area.pick": "Аймак түзүү үчүн туюк дубал контурунун ичин басыңыз",
+ "tool.scheme_area": "Схеманын аймагы"
+}

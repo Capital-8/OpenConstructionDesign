@@ -7,7 +7,7 @@
 //! Every fact comes from the model, nothing is guessed. The project's roof rules follow as a
 //! separate block, folded until opened.
 
-use crate::editor::{Editor, Sel};
+use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 use ddc_geom::wall_edit::JoinKind;
@@ -267,12 +267,21 @@ fn rules_section(ui: &mut egui::Ui, ed: &mut Editor, cat: &Catalog) {
             v = r.default;
         }
         if reset || (committed && (v - was).abs() > 1e-12) {
-            if ed.model.set_roof_rule(r.key, v).is_ok() {
-                let _ = ed.reload();
-            }
+            set_rule(ed, r.key, v, &cat.t("why.rt_head"));
         }
         ui.add(egui::Label::new(cat.t(&format!("why.rt_{}.text", r.key))).wrap());
         ui.add_space(space::XS);
+    }
+}
+
+/// One edit of a roof rule as one undo step called `step`.
+fn set_rule(ed: &mut Editor, key: &'static str, v: f64, step: &str) {
+    let pushes = ed.pushes;
+    let f = OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| m.set_roof_rule(key, v)));
+    match ed.run_op(f) {
+        Ok(()) if ed.pushes > pushes => ed.name_top_step(step.to_string()),
+        Ok(()) => {}
+        Err(e) => ed.status = Some(e.to_string()),
     }
 }
 
@@ -480,6 +489,13 @@ mod tests {
         let t = draw(&mut ed, &mut w);
         let r = at(&t, &rule).expect("opened rules show their names");
         assert!(r > at(&t, &cat.t("why.what")).unwrap());
+    }
+
+    #[test]
+    fn a_roof_rule_edit_is_one_undo_step() {
+        let (mut ed, _) = room();
+        let key = ddc_model::ROOF_RULES[1].key;
+        ed.assert_one_step(|e| set_rule(e, key, 1.5, "rules"), |e| e.model.roof_rule(key));
     }
 
     #[test]

@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "Θέση στον τοίχο",
+ "opening_reveal.from": "Μέτρηση από",
+ "opening_reveal.axis": "Άξονας τοίχου",
+ "opening_reveal.outer": "Εξωτερική όψη",
+ "opening_reveal.inner": "Εσωτερική όψη",
+ "opening_reveal.layer": "Εξωτερική πλευρά στρώσης {n}: {name}",
+ "opening_reveal.offset": "Μετατόπιση προς τα μέσα",
+ "opening_reveal.over": "Τοίχος πάνω από το πλαίσιο",
+ "opening_reveal.left": "Αριστερά, από έξω",
+ "opening_reveal.right": "Δεξιά, από έξω",
+ "opening_reveal.why.wall": "Ορθογώνιο άνοιγμα: ο τοίχος είναι καμπύλος, κεκλιμένος ή στοιβαγμένος",
+ "opening_reveal.why.family": "Ορθογώνιο άνοιγμα: η οικογένεια δεν δίνει βάθος πλαισίου ή κόβει δικό της σχήμα",
+ "opening_reveal.why.joint": "Ορθογώνιο άνοιγμα: άκρο, γωνία ή σύνδεση τοίχου είναι πολύ κοντά",
+ "opening_reveal.why.edge": "Ορθογώνιο άνοιγμα: το όριο του τοίχου ή άλλο άνοιγμα είναι πολύ κοντά",
+ "opening_reveal.why.size": "Ορθογώνιο άνοιγμα: οι επικαλύψεις δεν αφήνουν τίποτα ανοιχτό"
+}

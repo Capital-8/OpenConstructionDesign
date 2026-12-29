@@ -112,3 +112,24 @@ fn zoom_is_100_percent_at_paper_size() {
     assert_eq!(zoom_pct(100.0, 1.22 * paper), 122);
     assert_eq!(zoom_pct(50.0, paper), 50);
 }
+
+#[test]
+fn the_outer_chains_of_a_view_take_a_style_in_one_step() {
+    let mut e = ed();
+    let v = ViewKey::Plan(e.level);
+    let s = e.model.add_dim_style(&ddc_model::DimStyle { name: "Outer".into(), ..Default::default() }, &[], &[]).unwrap();
+    let undo = e.undo_len();
+    assert!(apply(&mut e, v, Patch { dims: Some(Some(s)), ..Default::default() }));
+    assert_eq!((e.undo_len(), read(&e.model, v).unwrap().dims), (undo + 1, Some(s)));
+    assert_eq!(e.model.chain_style(v).unwrap().map(|d| d.name.clone()).as_deref(), Some("Outer"));
+    assert!(apply(&mut e, v, Patch { dims: Some(None), ..Default::default() }));
+    assert_eq!(read(&e.model, v).unwrap().dims, None);
+    e.undo();
+    assert_eq!(read(&e.model, v).unwrap().dims, Some(s));
+    assert!(!apply(&mut e, ViewKey::ThreeD, Patch { dims: Some(Some(s)), ..Default::default() }), "3D has no chains");
+    // a template that holds the look of the view holds this too
+    let t = e.model.add_view_template("T", &[TemplateField::Categories], &ViewGfx::default()).unwrap();
+    assert!(apply(&mut e, v, Patch { template: Some(Some(t)), ..Default::default() }));
+    assert_eq!(read(&e.model, v).unwrap().dims, None);
+    assert!(!apply(&mut e, v, Patch { dims: Some(Some(s)), ..Default::default() }), "locked");
+}

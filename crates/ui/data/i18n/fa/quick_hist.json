@@ -150,5 +150,20 @@
  "hist.slab_edit": "کف تغییر کرد",
  "hist.roof_edit": "سقف تغییر کرد",
  "hist.reach": "حالت دستیار تغییر کرد",
- "quick.hud.all": "همه‌ی فرمان‌های انتخاب"
+ "quick.hud.all": "همه‌ی فرمان‌های انتخاب",
+ "hist.op_changed": "تغییر: {what}",
+ "hist.op_deleted": "حذف: {what}",
+ "hist.n_attach": "پیوست",
+ "hist.n_calc": "تنظیمات محاسبه",
+ "hist.n_rule": "قاعده بررسی",
+ "hist.n_clash": "وضعیت تداخل",
+ "hist.n_constraint": "قید",
+ "hist.n_doc": "متن‌های اسناد",
+ "hist.n_gap_rule": "قاعده درز",
+ "hist.n_mesh": "مش",
+ "hist.n_cloud": "ابر نقاط",
+ "hist.n_unused": "موارد استفاده‌نشده",
+ "hist.n_recipe": "دستور ساخت خانواده",
+ "hist.n_steel": "اتصال فولادی",
+ "hist.n_tag": "برچسب"
 }

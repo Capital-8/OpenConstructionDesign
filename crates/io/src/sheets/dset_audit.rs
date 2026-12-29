@@ -470,6 +470,7 @@ pub fn audit_set(m: &Model, ids: &[i64], ctx: &Ctx, progress: &mut dyn FnMut(usi
                 super::dset_area::AREAS => Some(super::dset_area::areas(m, ctx.text, ctx.units)?),
                 super::dset_area::FINISHES => Some(super::dset_area::finishes(m, ctx.text, ctx.units)?),
                 super::dset_area::AREA_PLAN => Some(super::dset_area::din277(m, ctx.text, ctx.units)?),
+                k if k.starts_with(super::dset_area::SCHEME) => super::dset_area::scheme(m, k, ctx.text, ctx.units)?,
                 _ => (ctx.schedules)(base).map(|t| super::dset_blocks::without_total(t, ctx)),
             };
             t.map_or((0, base.to_string()), |t| (t.rows.len(), t.title))

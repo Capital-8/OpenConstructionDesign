@@ -1,0 +1,17 @@
+{
+ "sheet_num.open": "Sheet numbers…",
+ "sheet_num.title": "Sheet numbers",
+ "sheet_num.pattern": "Pattern",
+ "sheet_num.first": "First number",
+ "sheet_num.step": "Step",
+ "sheet_num.now": "Now",
+ "sheet_num.new": "New",
+ "sheet_num.apply": "Renumber",
+ "sheet_num.none": "No sheet is ticked in the set",
+ "sheet_num.fine": "No duplicate or missing numbers",
+ "sheet_num.twice": "Number {number} is used twice: {a}, {b}",
+ "sheet_num.gap": "Missing between {from} and {to}: {n}",
+ "sheet_num.off": "{number} does not follow the pattern {pattern}",
+ "sheet_num.err.pattern": "The pattern is your own text with one row of # signs for the counter, for example {example}",
+ "sheet_num.err.range": "The first number and the step are whole numbers up to {max}, the step at least 1"
+}

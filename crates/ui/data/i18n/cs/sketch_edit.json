@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "značka smazána",
  "sketch_edit.tag_all_done": "všechny prvky už jsou označeny",
  "sketch_edit.tag_all_ok": "značky: {n}",
+ "sketch_edit.arranged": "přesunuté popisky: {n}",
  "sketch_edit.tag_all_fail": "značky nebyly umístěny: {e}",
  "sketch_edit.dims_ok": "kóty v pohledu: {after} (bylo {before})",
  "sketch_edit.dims_fail": "kóty nevytvořeny: {e}",

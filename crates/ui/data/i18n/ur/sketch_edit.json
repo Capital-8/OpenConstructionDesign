@@ -51,6 +51,7 @@
  "sketch_edit.tag_deleted": "ٹیگ حذف ہو گیا",
  "sketch_edit.tag_all_done": "تمام عناصر پہلے ہی ٹیگ ہیں",
  "sketch_edit.tag_all_ok": "ٹیگز: {n}",
+ "sketch_edit.arranged": "منتقل کیے گئے لیبل: {n}",
  "sketch_edit.tag_all_fail": "ٹیگ نہیں لگے: {e}",
  "sketch_edit.dims_ok": "ویو میں ڈائمنشنز: {after} (پہلے {before})",
  "sketch_edit.dims_fail": "ڈائمنشنز نہیں بنیں: {e}",

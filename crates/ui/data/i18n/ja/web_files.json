@@ -5,5 +5,11 @@
  "web_files.too_big": "{name} は {size} MB です。ブラウザーの上限は {max} MB です。デスクトップ版で開いてください。",
  "web_files.worker_failed": "このファイルにはブラウザーのメモリが足りません。デスクトップ版で開いてください。",
  "web_files.ai_off": "AI にはデスクトップ版または接続済みホストが必要です。そちらでプロジェクトを開いてください。",
- "web_files.look": "マテリアルと光を準備しています"
+ "web_files.look": "マテリアルと光を準備しています",
+ "web_files.original.choose": "元のファイルを選択…",
+ "web_files.original.write": "新しいファイルを書き出す",
+ "web_files.original.new": "プロジェクトから新しい IFC ファイルを書き出します。元のファイルにあってこのプロジェクトにないものは含まれません。",
+ "web_files.original.missing": "元のファイル {name} がこのページにありません。選択すると、変更はそのファイルの内容に書き込まれます。",
+ "web_files.original.other": "{name} はこのプロジェクトを開いたファイルではないか、その後変更されています。",
+ "web_files.original.cannot": "これらの変更は {name} に書き込めません。"
 }

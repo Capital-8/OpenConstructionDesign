@@ -544,6 +544,7 @@ impl Model {
             if matches!(table, "wall" | "curtain_wall" | "opening" | "slab" | "room" | "col" | "beam" | "solid") {
                 continue;
             }
+            let hidden = |id: &str| hidden_sql(&format!("'{table}'"), id);
             let n: i64 = db
                 .query_row(
                     &format!(

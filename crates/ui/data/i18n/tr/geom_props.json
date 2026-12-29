@@ -18,7 +18,7 @@
  "geom_props.kind.col": "Kolonlar",
  "geom_props.kind.beam": "Kirişler",
  "geom_props.kind.ceiling": "Tavanlar",
- "geom_props.kind.curtain_wall": "Perde duvarlar",
+ "geom_props.kind.curtain_wall": "Giydirme cepheler",
  "geom_props.kind.stair": "Merdivenler",
  "geom_props.kind.railing": "Korkuluklar",
  "geom_props.kind.mep_run": "MEP hatları",

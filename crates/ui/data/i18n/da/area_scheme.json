@@ -1,0 +1,14 @@
+{
+ "area_scheme.title": "Arealskema",
+ "area_scheme.menu": "Eget arealskema til/fra",
+ "area_scheme.new": "Nyt arealskema",
+ "area_scheme.share": "Medregnet andel",
+ "area_scheme.counted": "Medregnet areal",
+ "area_scheme.drawn": "Tegnet areal",
+ "area_scheme.draw": "Tegn areal",
+ "area_scheme.overlap": "Omridset overlapper arealet \"{name}\"",
+ "area_scheme.auto": "Areal {n}",
+ "hint.scheme_area.first": "Første punkt i arealets omrids",
+ "hint.scheme_area.pick": "Klik inden for et lukket vægomrids for at oprette arealet",
+ "tool.scheme_area": "Areal i skemaet"
+}

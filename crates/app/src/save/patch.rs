@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use ddc_io::ifc::patch::{
     base_rebase, check_patched, current_hash, has_changes_with, patch_file, PatchError,
-    DOUBT_STRUCTURE,
+    PatchOutput, DOUBT_STRUCTURE,
 };
 use ddc_io::ifc::{verify_ifc_over_source, ExportStats};
 use ddc_model::source::file::hash_file;
@@ -79,18 +79,7 @@ impl Patch {
         out: &Path,
         c: &Arc<Progress>,
     ) -> Result<(ExportStats, Vec<NotWritten>, Option<SourceRebase>), PatchError> {
-        let mut p = patch_file(snap, &self.source.key, &self.source.path, out, Some(c))?;
-        if let Some(e) = &p.expect {
-            if let Err(why) = check_patched(out, e, Some(c)) {
-                if c.is_cancelled() {
-                    return Err(PatchError::Failed(CANCELLED.into()));
-                }
-                return Err(PatchError::Doubt {
-                    key: DOUBT_STRUCTURE,
-                    detail: format!("read-back: {why}"),
-                });
-            }
-        }
+        let mut p = patch_checked(snap, &self.source.key, &self.source.path, out, c)?;
         let mut rebase = None;
         if self.over_source {
             // without the move the edits only stay pending, and the next save writes them again
@@ -99,10 +88,38 @@ impl Patch {
                 Err(e) => p.stats.warnings.push(format!("source base not moved: {e}")),
             }
         }
-        let rows = p.will_not.into_iter().enumerate();
-        let rows = rows.map(|(i, (kind, reason))| NotWritten { kind, id: p.rows.get(&i).copied(), reason });
-        Ok((p.stats, rows.collect(), rebase))
+        let rows = denied(&mut p);
+        Ok((p.stats, rows, rebase))
     }
+}
+
+/// The patched file at `out`, read back and checked.
+pub(super) fn patch_checked(
+    snap: &Model,
+    key: &str,
+    src: &Path,
+    out: &Path,
+    c: &Arc<Progress>,
+) -> Result<PatchOutput, PatchError> {
+    let p = patch_file(snap, key, src, out, Some(c))?;
+    if let Some(e) = &p.expect {
+        if let Err(why) = check_patched(out, e, Some(c)) {
+            if c.is_cancelled() {
+                return Err(PatchError::Failed(CANCELLED.into()));
+            }
+            return Err(PatchError::Doubt {
+                key: DOUBT_STRUCTURE,
+                detail: format!("read-back: {why}"),
+            });
+        }
+    }
+    Ok(p)
+}
+
+/// Takes the edits the file cannot hold out of `p`, as rows of the report.
+pub(super) fn denied(p: &mut PatchOutput) -> Vec<NotWritten> {
+    let rows = std::mem::take(&mut p.will_not).into_iter().enumerate();
+    rows.map(|(i, (kind, reason))| NotWritten { kind, id: p.rows.get(&i).copied(), reason }).collect()
 }
 
 impl Backend for Patch {

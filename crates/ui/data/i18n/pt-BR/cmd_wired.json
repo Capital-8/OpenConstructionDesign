@@ -199,7 +199,7 @@
  "whereis.ann.tag": "etiqueta, chamada, marca, identificação do elemento",
  "whereis.ann.text": "nota, texto de anotação, texto de etiqueta",
  "whereis.ann.cloud": "nuvem de revisão, marcação, anotação de revisão",
- "whereis.ann.region": "hachura, região preenchida, preenchimento, padrão",
+ "whereis.ann.region": "hachura, região preenchida, preenchimento, padrão, máscara",
  "whereis.ann.detail_line": "linha, polilinha, linha de desenho, linha 2D",
  "whereis.ann.spot_elev": "marca de nível, marca de altura, cota pontual, marca de elevação",
  "whereis.app.history": "histórico de desfazer, diário, lista de histórico"

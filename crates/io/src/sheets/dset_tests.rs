@@ -960,7 +960,7 @@ fn text_rects(c: &super::set::Composed, layers: &[usize]) -> Vec<([f64; 4], Stri
         .marks
         .iter()
         .filter_map(|(_, m)| match m {
-            super::Mark::Text { pos, h, rot, s, layer } if layers.contains(layer) => {
+            super::Mark::Text { pos, h, rot, s, layer, .. } if layers.contains(layer) => {
                 Some((super::annot::text_rect(*pos, *h, *rot, s), s.clone()))
             }
             _ => None,
@@ -1367,7 +1367,7 @@ fn plan_tags_are_the_labels_of_the_plan() {
     let (m, _) = building(2).unwrap();
     for (level, ..) in m.level_list().unwrap() {
         let whole = m.plan_view(&ddc_model::PlanViewSpec { level, cut_height: 1.2, grids: vec![] }).unwrap();
-        let labels = ddc_model::PlanView { prims: m.plan_tags(level).unwrap(), bbox: [0.0; 4] };
+        let labels = ddc_model::PlanView { prims: m.plan_tags(level).unwrap(), bbox: [0.0; 4], dims: None };
         let of = super::dset_rooms::room_numbers;
         assert_eq!(format!("{:?}", of(&labels)), format!("{:?}", of(&whole)));
     }
@@ -1618,7 +1618,7 @@ fn no_line_runs_through_a_tag_or_a_figure() {
     for &id in &r.ids {
         let c = compose_sheet(&r.m, id, &ctx).unwrap();
         for (vp, t) in &c.drawing.marks {
-            let super::Mark::Text { pos, h, rot, s, layer } = t else { continue };
+            let super::Mark::Text { pos, h, rot, s, layer, .. } = t else { continue };
             if vp.is_none() || ![super::TAGS, super::DIMS].contains(layer) || *rot != 0.0 || s.trim().is_empty() {
                 continue;
             }
@@ -1705,4 +1705,14 @@ fn elevations_have_a_heavy_contour() {
         views += 1;
     }
     assert!(views > 0);
+}
+
+#[test]
+fn floors_whose_chains_differ_in_style_do_not_share_a_plan() {
+    let v = |dims| ddc_model::PlanView { prims: vec![], bbox: [0.0; 4], dims };
+    let s = |height_mm| Some(std::sync::Arc::new(ddc_model::DimStyle { height_mm, ..Default::default() }));
+    let sign = |v: &ddc_model::PlanView| super::dset::plan_signature(v);
+    assert_eq!(sign(&v(s(3.5))), sign(&v(s(3.5))));
+    assert_ne!(sign(&v(s(3.5))), sign(&v(None)));
+    assert_ne!(sign(&v(s(3.5))), sign(&v(s(5.0))));
 }

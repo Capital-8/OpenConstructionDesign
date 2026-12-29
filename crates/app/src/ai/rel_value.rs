@@ -62,7 +62,12 @@ pub fn parse(raw: &str) -> Option<Val> {
 pub fn numeric(t: ParamType) -> bool {
     matches!(
         t,
-        ParamType::Int | ParamType::Number | ParamType::Length | ParamType::Area | ParamType::Volume
+        ParamType::Int
+            | ParamType::Number
+            | ParamType::Length
+            | ParamType::Area
+            | ParamType::Volume
+            | ParamType::Angle
     )
 }
 
@@ -88,7 +93,7 @@ pub fn param_value(
     if !x.is_finite() {
         return Err("result is not a number".to_string());
     }
-    if t != ParamType::Number && x < 0.0 {
+    if !matches!(t, ParamType::Number | ParamType::Angle) && x < 0.0 {
         return Err("result would be negative".to_string());
     }
     if t == ParamType::Int {

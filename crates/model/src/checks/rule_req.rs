@@ -539,19 +539,32 @@ impl Model {
 
     /// Replaces the whole requirements pack; an empty list clears it. Every rule must be a
     /// value requirement: the pack never carries other company rules.
-    pub fn save_requirements(&self, rules: &[RuleDef]) -> Result<(), Error> {
-        if rules.iter().any(|r| !matches!(r.check, RuleCheck::Value { .. })) {
-            return bad("requirements hold value rules only");
+    pub fn save_requirements(&mut self, rules: &[RuleDef]) -> Result<(), Error> {
+        let text = requirements_text(rules)?;
+        if rules.is_empty() && self.ai_policy(REQ_PACK)?.is_none() {
+            return Ok(());
         }
-        let mut ids = HashSet::new();
-        if rules.iter().any(|r| r.id.is_empty() || !ids.insert(r.id.as_str())) {
-            return bad("requirement ids must be unique and not empty");
-        }
-        let text = J::Array(rules.iter().map(rule_json).collect()).to_string();
-        // the text must read back before it replaces what is stored
-        load_pack(&text)?;
-        self.set_ai_policy(REQ_PACK, &text)
+        self.policy_op("requirements", REQ_PACK, &text)
     }
+
+    /// The same with no journal entry, for a scratch copy that rolls its journal back on a replan.
+    pub fn save_requirements_in_copy(&self, rules: &[RuleDef]) -> Result<(), Error> {
+        self.set_ai_policy(REQ_PACK, &requirements_text(rules)?)
+    }
+}
+
+fn requirements_text(rules: &[RuleDef]) -> Result<String, Error> {
+    if rules.iter().any(|r| !matches!(r.check, RuleCheck::Value { .. })) {
+        return bad("requirements hold value rules only");
+    }
+    let mut ids = HashSet::new();
+    if rules.iter().any(|r| r.id.is_empty() || !ids.insert(r.id.as_str())) {
+        return bad("requirement ids must be unique and not empty");
+    }
+    let text = J::Array(rules.iter().map(rule_json).collect()).to_string();
+    // the text must read back before it replaces what is stored
+    load_pack(&text)?;
+    Ok(text)
 }
 
 /// How a parameter's values are measured, for the range and unit rules.
@@ -563,11 +576,12 @@ enum Dim {
 
 fn dim_of(src: &Source, param: &str) -> Dim {
     match src {
-        Source::Project(d) => match d.spec.ptype {
+        Source::Project(d, _) => match d.spec.ptype {
             ParamType::Length => Dim::Qty(1),
             ParamType::Area => Dim::Qty(2),
             ParamType::Volume => Dim::Qty(3),
             ParamType::Number | ParamType::Int => Dim::Number(d.spec.unit.clone()),
+            ParamType::Angle => Dim::Number("deg".into()),
             _ => Dim::Text,
         },
         Source::Builtin(_) => match param.trim().to_lowercase().as_str() {
@@ -682,7 +696,7 @@ pub(super) fn eval(m: &Model, r: &RuleDef, cat: &Cat, w: &Within) -> Result<Opti
             continue;
         }
         let fix = match (rule, &src) {
-            (ValueRule::OneOf(list), Source::Project(d))
+            (ValueRule::OneOf(list), Source::Project(d, _))
                 if list.len() == 1 && d.spec.ptype == ParamType::Text =>
             {
                 rule_def::value_edit(d, cat, m, id, PVal::Text(list[0].clone()))?

@@ -5,5 +5,11 @@
  "web_files.too_big": "{size} MB ang {name}, hanggang {max} MB lang ang kaya ng browser. Buksan ito sa desktop program.",
  "web_files.worker_failed": "Kulang ang memorya ng browser para sa file na ito. Buksan ito sa desktop program.",
  "web_files.ai_off": "Kailangan ng AI ang desktop program o nakakonektang host. Doon buksan ang iyong proyekto.",
- "web_files.look": "Inihahanda ang mga materyales at ilaw"
+ "web_files.look": "Inihahanda ang mga materyales at ilaw",
+ "web_files.original.choose": "Piliin ang orihinal…",
+ "web_files.original.write": "Sumulat ng bagong file",
+ "web_files.original.new": "Isang bagong IFC file ang isinusulat mula sa proyekto. Wala rito ang mga nasa orihinal na wala sa proyektong ito.",
+ "web_files.original.missing": "Wala sa page ang orihinal na {name}. Piliin ito at doon isusulat ang mga pagbabago mo.",
+ "web_files.original.other": "Hindi {name} ang file na pinagbuksan ng proyektong ito, o nagbago na ito mula noon.",
+ "web_files.original.cannot": "Hindi maisusulat ang mga pagbabagong ito sa {name}."
 }

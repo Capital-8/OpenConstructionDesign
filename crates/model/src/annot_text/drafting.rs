@@ -169,8 +169,8 @@ impl Model {
             )?;
             let new = db.last_insert_rowid();
             db.execute(
-                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data)
-                 SELECT view_kind,?2,kind,text_style,line_style,data FROM anno
+                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data,dim_style)
+                 SELECT view_kind,?2,kind,text_style,line_style,data,dim_style FROM anno
                  WHERE view_kind='drafting' AND view_id=?1 ORDER BY id",
                 params![id, new],
             )?;
@@ -209,8 +209,8 @@ impl Model {
             db.execute("INSERT INTO anno_drafting(name,scale) VALUES (?1,?2)", params![name, scale])?;
             let new = db.last_insert_rowid();
             db.execute(
-                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data)
-                 SELECT 'drafting',?2,kind,text_style,line_style,data FROM anno
+                "INSERT INTO anno(view_kind,view_id,kind,text_style,line_style,data,dim_style)
+                 SELECT 'drafting',?2,kind,text_style,line_style,data,dim_style FROM anno
                  WHERE view_kind='plan' AND view_id=?1 ORDER BY id",
                 params![level, new],
             )?;

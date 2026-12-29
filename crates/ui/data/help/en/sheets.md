@@ -10,7 +10,7 @@ A sheet is a drawing page of a standard size (A0-A4, ANSI A-E) on which views ar
 1. Create a sheet: `SS` ([[cmd:view.sheet]]) - the "New sheet" window: number, name, paper and orientation, title block (ISO 7200 or GOST R 21.101).
 2. Place a view: `PV` ([[cmd:view.place]]) or the "Place view" button - pick a level plan, a section, an elevation or a schedule and click the position on the sheet.
 3. Select the viewport: set its scale ("Fit" picks one), drag it, set the view title, reset the crop.
-4. Sheets for all levels at once - [[cmd:view.sheets_for_levels]]; group sheets for an issue - [[cmd:view.sheet_set]].
+4. Sheets for levels - [[cmd:view.sheets_for_levels]]: choose the levels and one scale; a level whose plan is on a sheet already is not added again; group sheets for an issue - [[cmd:view.sheet_set]].
 5. Fill in the title block fields and revisions in "Sheet properties".
 6. Print or export: [[topic:printing]].
 

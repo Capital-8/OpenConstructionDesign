@@ -318,7 +318,7 @@ fn build(
         let _ = std::fs::remove_file(&part);
         return fail("internal", format!("the written package does not match its manifest: {e}"));
     }
-    std::fs::rename(&part, &a.out).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", a.out.display()), details: None })?;
+    ddc_io::fsutil::commit_part(&part, &a.out).map_err(|e| PubError { kind: "output", msg: format!("{}: {e}", a.out.display()), details: None })?;
     step("zip", t, steps, progress)?;
 
     let left_out = notes.iter().filter(|n| n["left_out"] == true).count();
@@ -444,7 +444,7 @@ fn assemble(
             }
             (hash, std::fs::read(&copy).map_err(|e| internal(format!("model copy: {e}")))?)
         }
-        None => (None, ed.model.to_bytes().map_err(|e| internal(format!("model: {e}")))?),
+        None => (None, ed.model.to_file_bytes().map_err(|e| internal(format!("model: {e}")))?),
     };
     step("model", t, steps, progress)?;
     let no_work = || PubError { kind: "input", msg: "sheets and IFC need a work folder (not in the browser)".into(), details: None };

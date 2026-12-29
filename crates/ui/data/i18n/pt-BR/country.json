@@ -1,0 +1,16 @@
+{
+ "country.applies.habitable": "divisões habitáveis",
+ "country.applies.large_floor_both_sides": "grande área de pavimento, divisões dos dois lados",
+ "country.applies.low_part": "parte baixa de uma divisão",
+ "country.applies.other_room": "outras divisões",
+ "country.applies.room_door": "porta de divisão",
+ "country.applies.school_both_sides": "escola, divisões dos dois lados",
+ "country.field.cable.iz.al.2.b1": "Corrente do cabo de alumínio em conduta, 2 condutores carregados, por mm²",
+ "country.field.cable.iz.al.3.b1": "Corrente do cabo de alumínio em conduta, 3 condutores carregados, por mm²",
+ "country.field.cable.iz.cu.2.b1": "Corrente do cabo de cobre em conduta, 2 condutores carregados, por mm²",
+ "country.field.cable.iz.cu.3.b1": "Corrente do cabo de cobre em conduta, 3 condutores carregados, por mm²",
+ "country.field.room.area_min": "Área da divisão, no mínimo",
+ "country.field.room.height_min": "Altura da divisão, no mínimo",
+ "country.field.room.label": "Designação da divisão",
+ "country.field.room.width_min": "Largura da divisão, no mínimo"
+}

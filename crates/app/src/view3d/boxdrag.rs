@@ -532,7 +532,7 @@ pub fn paint(v: &Viewport, ui: &egui::Ui, rect: Rect, aspect: f32, scene: &Scene
                 let moved = pulled_by(&start, b, face.axis);
                 crate::units::format_length(moved as f64, v.nav.units)
             } else {
-                format!("{}_", v.boxed.typed)
+                typed_chip(&v.boxed.typed, v.nav.units, crate::ui_is_ru())
             };
             chip(&p, rect, h.screen + Vec2::new(0.0, -32.0), text, ov);
         }
@@ -569,6 +569,14 @@ fn typed_distance(v: &mut Viewport, ui: &mut egui::Ui) -> bool {
         })
     });
     enter
+}
+
+/// The chip while a length is typed; a refused one says why, under the field's name.
+fn typed_chip(typed: &str, units: crate::units::Units, ru: bool) -> String {
+    match crate::units::parse_length(typed, units) {
+        Ok(_) => format!("{typed}_"),
+        Err(e) => format!("{typed}_  {}", e.in_unit_field(crate::units::UnitField::Distance, ru)),
+    }
 }
 
 /// Union of the selected elements' bounds.
@@ -1138,5 +1146,17 @@ mod tests {
         e.begin(FACES[1], unit_box(), 0.0);
         assert!(e.is_hot(FACES[1]));
         assert!(!e.is_hot(FACES[0]));
+    }
+}
+
+#[cfg(test)]
+mod typed_chip_tests {
+    #[test]
+    fn a_refused_box_length_names_its_field() {
+        use crate::units::{UnitField, Units};
+        assert_eq!(super::typed_chip("250", Units::Metric, false), "250_");
+        let bad = super::typed_chip("2q", Units::Metric, false);
+        let field = crate::tr_lang(false, UnitField::Distance.key(), &[]);
+        assert!(bad.starts_with("2q_  ") && bad.contains(&field), "{bad}");
     }
 }

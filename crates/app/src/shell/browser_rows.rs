@@ -21,15 +21,18 @@ pub(super) enum LevelAct {
     Duplicate,
     Props,
     AreaPlan,
+    AreaScheme,
+    Dependent,
 }
 
 /// Rows of a level's context menu: action, icon, label key, command of the shortcut shown.
-pub(super) const LEVEL_ROWS: [(LevelAct, Option<&str>, &str, &str); 5] = [
+pub(super) const LEVEL_ROWS: [(LevelAct, Option<&str>, &str, &str); 6] = [
     (LevelAct::Open, Some("open"), "browser.level.open", crate::ctx_menu::OPEN),
     (LevelAct::Rename, None, "browser.rename", crate::ctx_menu::RENAME),
     (LevelAct::Edit, Some("level-edit"), "browser.level.edit", ""),
     (LevelAct::New, Some("level"), "browser.level.new", ""),
     (LevelAct::AreaPlan, None, "area_plan.menu", ""),
+    (LevelAct::AreaScheme, None, "area_scheme.menu", ""),
 ];
 
 impl EditorApp {
@@ -60,10 +63,22 @@ impl EditorApp {
                     self.ed.status = Some(e.to_string());
                 }
             }
+            LevelAct::Dependent => {
+                if crate::dependent_ui::create(&mut self.ed, id).is_some() {
+                    self.show_plan();
+                }
+            }
+            LevelAct::AreaScheme => {
+                self.open_level_plan(id);
+                if let Err(e) = self.ed.toggle_area_scheme() {
+                    self.ed.status = Some(e.to_string());
+                }
+            }
         }
     }
 
     fn open_level_plan(&mut self, id: i64) {
+        crate::dependent_ui::close();
         self.ed.set_level(id);
         self.show_plan();
     }
@@ -78,6 +93,7 @@ impl EditorApp {
                 .any(|l| l.0 == id)
                 .then_some(Target::Level(id)),
             Target::View(id) => self.ed.view_spec(id).map(|_| Target::View(id)),
+            Target::Dependent(id) => self.ed.model.dependent_view(id).ok().map(|_| Target::Dependent(id)),
         }
     }
 
@@ -86,6 +102,13 @@ impl EditorApp {
         match t {
             Target::Level(id) => self.open_level_plan(id),
             Target::View(id) => self.open_view(id),
+            Target::Dependent(id) => {
+                crate::sheet_view::deactivate();
+                crate::drafting_view::deactivate();
+                crate::dependent_ui::open(&mut self.ed, id);
+                self.view3d = false;
+                self.section = None;
+            }
         }
         self.chrome.tree.row = Some(t);
     }
@@ -96,6 +119,7 @@ impl EditorApp {
         let old = match t {
             Target::Level(id) => self.ed.levels().into_iter().find(|l| l.0 == id).map(|l| l.1),
             Target::View(id) => self.ed.view_spec(id).map(crate::editor::sec::display_name),
+            Target::Dependent(id) => self.ed.model.dependent_view(id).ok().map(|d| d.name),
         };
         let Some(old) = old else { return };
         if !self.prefs.browser_open {
@@ -116,6 +140,9 @@ impl EditorApp {
             Target::View(id) => {
                 self.close_view(id);
                 self.ed.delete_view(id);
+            }
+            Target::Dependent(id) => {
+                crate::dependent_ui::delete(&mut self.ed, id);
             }
         }
         if self.browser_row().is_none() {
@@ -237,6 +264,15 @@ mod tests {
             assert_eq!((a.ed.level, a.ed.model.is_area_plan(l2).unwrap()), (l2, on));
         }
         assert!(a.ed.model.draftings().unwrap().is_empty(), "no copy of the plan is made");
+    }
+
+    #[test]
+    fn every_row_of_the_level_menu_has_an_action_of_its_own() {
+        let mut acts: Vec<LevelAct> = LEVEL_ROWS.iter().map(|r| r.0).collect();
+        acts.extend([LevelAct::Duplicate, LevelAct::Dependent, LevelAct::Props, LevelAct::Delete]);
+        for (i, a) in acts.iter().enumerate() {
+            assert!(!acts[i + 1..].contains(a), "two rows share an action: {a:?}");
+        }
     }
 
     #[test]

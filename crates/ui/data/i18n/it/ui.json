@@ -193,5 +193,6 @@
   "other": "# avvisi"
  },
  "hint.section.next": "Sezione: scegli la fine della linea, la vista guarda alla sua sinistra · Spazio ribalta vista · Esc scarta il punto",
- "palette.did_you_mean": "Forse cercavi…"
+ "palette.did_you_mean": "Forse cercavi…",
+ "warn.roof_later": "I muri che attraversano un tetto sono controllati dalla verifica del modello"
 }

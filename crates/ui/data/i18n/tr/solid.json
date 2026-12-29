@@ -20,7 +20,7 @@
  "solid.kind.swept_blend": "Süpürülmüş geçiş",
  "solid.void_kind.swept_blend": "Boşluk süpürülmüş geçişi",
  "rgroup.gmodel": "Genel model",
- "hint.solid.profile": "Profili seviye düzleminde çizin: noktalara tıklayın, son kenarda A — yay, kapatmak için ilk noktaya ya da Enter'a tıklayın",
+ "hint.solid.profile": "Profili kat düzleminde çizin: noktalara tıklayın, son kenarda A – yay, kapatmak için ilk noktaya ya da Enter'a tıklayın",
  "hint.solid.top": "Üst profili çizin, sonra kapatın",
  "hint.solid.axis": "Dönüş ekseninin iki noktasını seçin",
  "hint.solid.path": "Yol noktalarını seçin (A — yay), bitirmek için Enter",

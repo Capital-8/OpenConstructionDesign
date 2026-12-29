@@ -1,5 +1,5 @@
 {
- "cmd.data.export_step.desc": "Speichert das ganze Modell oder die Auswahl als STEP AP214 oder AP242: Volumenkörper mit exakten ebenen, zylindrischen, kegeligen, kugeligen, torusförmigen und B-Spline-Flächen, andere Elemente als ebene Flächen, Farben, ein Baugruppenknoten je Geschoss.",
+ "cmd.data.export_step.desc": "Speichert das ganze Modell oder die Auswahl als STEP AP214 oder AP242: Volumenkörper mit exakten Geschosse, zylindrischen, kegeligen, kugeligen, torusförmigen und B-Spline-Flächen, andere Elemente als Geschoss Flächen, Farben, ein Baugruppenknoten je Geschoss.",
  "cmd.data.export_3mf.desc": "Speichert das ganze Modell oder die Auswahl als 3MF zum Drucken: ein Objekt je Element, Farben, Einheiten und eine Prüfung, dass jeder Körper wasserdicht ist.",
  "fmenu.export.step": "STEP exakte Körper (.step)",
  "fmenu.export.3mf": "3MF zum Drucken (.3mf)",

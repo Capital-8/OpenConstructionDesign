@@ -17,6 +17,6 @@
  "empty.plan_level.hint": "Otros niveles de este modelo tienen elementos.",
  "empty.plan_level.action": "Ir al nivel con elementos",
  "empty.plan_above.action": "Mostrar en 3D",
- "empty.plan_above.hint": "La planta los muestra como contornos finos. Abre 3D para verlos, seleccionarlos o editarlos.",
+ "empty.plan_above.hint": "La planta los muestra como contornos finos. Abra 3D para verlos, seleccionarlos o editarlos.",
  "empty.plan_above.title": "Cuerpos sobre el plano de corte de este nivel: {n}"
 }

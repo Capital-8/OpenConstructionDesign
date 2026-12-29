@@ -38,5 +38,13 @@
  "query.pal.plan": "Planta",
  "query.pal.level": "nível",
  "query.pal.view": "vista",
- "query.pal.save_filter": "Salvar consulta como filtro do projeto"
+ "query.pal.save_filter": "Salvar consulta como filtro do projeto",
+ "query.n.curtain": {
+  "one": "# fachada-cortina",
+  "other": "# fachadas-cortina"
+ },
+ "query.n.room": {
+  "one": "# divisão",
+  "other": "# divisões"
+ }
 }

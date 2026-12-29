@@ -23,8 +23,10 @@ const TOP: u8 = 8;
 pub struct CropUi {
     /// The edges held and the region as dragged so far.
     drag: Option<(u8, [f64; 4])>,
-    /// `Editor::cache_key` and view the stored region was read under.
-    cache: Option<((u64, u64), ViewKey, Option<[f64; 4]>)>,
+    /// `Editor::cache_key`, open dependent view and view the stored region was read under.
+    cache: Option<((u64, u64), Option<i64>, ViewKey, Option<[f64; 4]>)>,
+    /// The annotation crop, mm on paper, read under the same key.
+    past: Option<((u64, u64), ViewKey, f64)>,
 }
 
 /// The region in screen points, `to_s` mapping model to screen (y up becomes y down).
@@ -81,15 +83,36 @@ impl CropUi {
         if let Some((_, c)) = self.drag {
             return Some(c);
         }
-        let key = ed.cache_key();
+        let (key, dep) = (ed.cache_key(), crate::dependent_ui::active_id(ed));
         match self.cache {
-            Some((k, w, c)) if k == key && w == v => c,
+            Some((k, d, w, c)) if k == key && d == dep && w == v => c,
             _ => {
-                let c = ed.model.view_crop(v).unwrap_or(None);
-                self.cache = Some((key, v, c));
+                let c = crate::dependent_ui::crop(ed, v);
+                self.cache = Some((key, dep, v, c));
                 c
             }
         }
+    }
+
+    /// Where the annotations of view `v` end: the region `r` on screen grown by the annotation crop
+    /// at the view's scale, as on the sheet. `px_per_m` is the zoom.
+    pub fn annotation_rect(&mut self, ed: &Editor, v: ViewKey, r: Rect, px_per_m: f64) -> Rect {
+        let key = ed.cache_key();
+        let mm = match self.past {
+            Some((k, w, mm)) if k == key && w == v => mm,
+            _ => {
+                let mm = ed.model.annotation_crop(v).ok().flatten().unwrap_or(0.0);
+                self.past = Some((key, v, mm));
+                mm
+            }
+        };
+        let anno = match v {
+            ViewKey::Plan(l) => ddc_model::AnnoView::Plan(l),
+            ViewKey::Section(id) => ddc_model::AnnoView::Section(id),
+            ViewKey::ThreeD => return r,
+        };
+        let denom = ed.model.anno_scale(anno).unwrap_or(100.0);
+        r.expand((mm * denom / 1000.0 * px_per_m) as f32)
     }
 
     /// Press, drag and release on the frame's edges; true while it holds the pointer.
@@ -128,8 +151,8 @@ impl CropUi {
         }
         if resp.drag_stopped_by(primary) || !ui.input(|i| i.pointer.primary_down()) {
             let (_, done) = self.drag.take().unwrap_or((edges, held));
-            if Some(done) != ed.model.view_crop(v).unwrap_or(None) {
-                crate::view_gfx_ui::run(ed, move |m| m.set_view_crop(v, Some(done)));
+            if Some(done) != crate::dependent_ui::crop(ed, v) {
+                crate::dependent_ui::set_crop(ed, v, Some(done));
             }
         }
         true
@@ -170,6 +193,18 @@ fn cursor(edges: u8) -> egui::CursorIcon {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn annotations_end_where_they_do_on_the_sheet() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let v = ViewKey::Plan(ed.level);
+        let r = Rect::from_min_max(Pos2::new(100.0, 100.0), Pos2::new(300.0, 200.0));
+        assert_eq!(CropUi::default().annotation_rect(&ed, v, r, 40.0), r, "off: at the region");
+        ed.model.set_annotation_crop(v, Some(10.0)).unwrap();
+        ed.model.set_anno_scale(ddc_model::AnnoView::Plan(ed.level), 50.0).unwrap();
+        // 10 mm at 1:50 are 0.5 m, 20 px at 40 px a metre
+        assert_eq!(CropUi::default().annotation_rect(&ed, v, r, 40.0), r.expand(20.0));
+    }
 
     #[test]
     fn an_edge_or_corner_is_grabbed_near_the_frame_and_moves_without_inverting() {

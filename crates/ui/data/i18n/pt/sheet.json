@@ -1,6 +1,6 @@
 {
  "cmd.help.shortcuts": "Referência de atalhos",
- "cmd.help.shortcuts.desc": "Mostra todos os atalhos como estão agora, por contexto. Pressione ? em qualquer lugar fora de um campo de texto.",
+ "cmd.help.shortcuts.desc": "Mostra todos os atalhos como estão agora, por contexto. Prima ? em qualquer lugar fora de um campo de texto.",
  "sheet.title": "Atalhos de teclado",
  "sheet.filter": "Filtrar por comando ou tecla",
  "sheet.filter_label": "Filtrar atalhos",

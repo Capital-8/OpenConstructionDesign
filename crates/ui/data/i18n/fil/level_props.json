@@ -4,5 +4,12 @@
  "level_props.level.storey_up": "Hanggang {name}. Gagalaw nang parehong sukat ang mga level sa itaas.",
  "level_props.level.storey_down": "Sinukat mula sa {name}, ang level sa ibaba.",
  "level_props.level.storey_none": "Walang ibang level na masusukatan.",
- "level_props.level.storey_bad": "Maglagay ng taas na higit sa 0, halimbawa {ex}."
+ "level_props.level.storey_bad": "Maglagay ng taas na higit sa 0, halimbawa {ex}.",
+ "level_props.level.from": "Sangguniang level",
+ "level_props.level.zero": "Zero ng proyekto",
+ "level_props.level.from_zero": "{v} mula sa zero ng proyekto",
+ "level_props.level.storey_under": "Sinukat hanggang {name}, ang level sa itaas.",
+ "level_props.level.plan_sheet": "Gumawa ng sheet ng plano",
+ "level_props.level.plan_sheet_tip": "Inilalagay ang plano ng bagong level sa sarili nitong sheet. Isang undo ang nag-aalis sa dalawa.",
+ "level_props.sheets.pick": "Pumili ng kahit isang level"
 }

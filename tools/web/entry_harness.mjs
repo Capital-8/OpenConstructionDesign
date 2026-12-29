@@ -40,6 +40,8 @@ export class WebEditor {
   on_change(cb) { this.change = cb; }
   on_select(cb) { this.select = cb; }
   set_ai_host(cb) { this.ai = cb; }
+  set_erp(j) { this.#c("set_erp", j); }
+  set_erp_state(j) { this.#c("set_erp_state", j); }
   on_assets(cb) { this.assets = cb; }
   add_asset(p, b) { this.#c("add_asset", p, b.length); }
   asset_failed(p) { this.#c("asset_failed", p); }
@@ -148,7 +150,7 @@ function plain(m) {
 
 async function run(mount, name, width, script, times = {}) {
   page(width);
-  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS", "__DDC_PARTING_MAX", "__DDC_LEAVE_MAX", "__DDC_QUICK_BYTES", "__DDC_BIG_BYTES"]) globalThis[k] = times[k];
+  for (const k of ["__DDC_REPLY_MS", "__DDC_RETRY_MS", "__DDC_LONGEST_MS", "__DDC_BUSY_MS", "__DDC_WORKER_MIN", "__DDC_WORKER_SLICE", "__DDC_LONGPRESS_MS", "__DDC_NOTE_MS", "__DDC_PARTING_MAX", "__DDC_LEAVE_MAX", "__DDC_QUICK_BYTES", "__DDC_BIG_BYTES", "__DDC_ERP_GAP_MS"]) globalThis[k] = times[k];
   globalThis.Worker = times.noWorker ? undefined : FakeWorker;
   globalThis.__ddc = { calls: [] };
   globalThis.__rows = new Map();
@@ -302,7 +304,6 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
   await sleep(5);
   ed.select('[{"element_key":"b1/s01/wall","ifc_class":"IfcWall","type_key":"wall/brick"},{"element_key":"x/slab/0f"}]');
   h.post({ bridge: 1, type: "select", elements: [{ element_key: "b1/s02/wall" }] });
-  h.post({ bridge: 1, type: "settings", locale: "ru", theme: "dark" });
   const user = [{ role: "user", parts: [{ type: "text", text: "Fuenf Geschosse, Mauerwerk" }] }];
   const tools = [{ name: "generate_project" }, { name: "revise_project" }];
   const pending = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: user, tools }));
@@ -315,6 +316,8 @@ out.push(await run(mount, "edit", 1400, async ({ h, ed, posted, last }) => {
     { role: "assistant", parts: [{ type: "tool_call", id: call?.id, name: call?.name, args: call?.args }] },
     { role: "tool", parts: [{ type: "tool_result", id: call?.id, content: "{\"item\": 1}", is_error: false }] }] })));
   const asks = posted.filter((m) => m.type === "ai_request").length;
+  // the replies above speak the language of the open message; the page then switches
+  h.post({ bridge: 1, type: "settings", locale: "ru", theme: "dark" });
   window.innerWidth = 683;
   for (const f of listeners) f();
   const narrowView = ed.view;
@@ -360,6 +363,16 @@ out.push(await run(mount, "assets", 1400, async ({ h, ed }) => {
   await sleep(20);
   h.unmount();
   return {};
+}));
+
+// the refusal note speaks the page language the host set
+out.push(await run(mount, "refused_de", 1400, async ({ h, el }) => {
+  h.post({ bridge: 1, type: "settings", locale: "de-DE", theme: "light" });
+  h.post({ bridge: 1, type: "refused", supported: [2] });
+  await sleep(5);
+  const note = el.children.find((c) => c.attrs.role === "alert")?.textContent ?? null;
+  h.unmount();
+  return { note };
 }));
 
 out.push(await run(mount, "refused", 1400, async ({ h, posted }) => {
@@ -1380,6 +1393,57 @@ out.push(await run(mount, "erp_chat", 1400, async ({ h, ed, last }) => {
   const chatReply = JSON.parse(await chat);
   h.unmount();
   return { modelsReply, chatReply };
+}));
+
+// an ERP that answers erp_query: asked at open, then after a save once the chat is in use
+out.push(await run(mount, "erp_data", 1400, async ({ h, ed, posted, last }) => {
+  h.post({ ...open("edit", true, true), ai: { available: true, chat: true }, erp: { read: ["estimate", "rules", "other"], create_revision: true } });
+  await answerFiles(h, posted, 0);
+  await sleep(50);
+  const queries = () => posted.filter((m) => m.type === "erp_query");
+  const answer = (q, total, extra = {}) => h.post({ bridge: 1, type: "erp_result", request_id: q?.request_id, ok: true, estimate: { currency: "EUR", total, positions: [] }, rules: [], ...extra });
+  const saved = async (rev) => {
+    const n = posted.filter((m) => m.type === "save").length;
+    ed.rev = rev; ed.change(rev);
+    for (let t = 0; t < 200 && posted.filter((m) => m.type === "save").length === n; t++) await sleep(50);
+    h.post({ bridge: 1, type: "save_result", request_id: last("save")?.request_id, ok: true, draft: { revision_id: DRAFT, updated_at: "2026-11-15T10:42:00Z", element_count: 3 } });
+    await sleep(50);
+  };
+  const first = queries()[0];
+  answer(first, 1000);
+  await saved(2);
+  const beforeChat = queries().length;
+  const pending = ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [{ role: "user", parts: [{ type: "text", text: "Hallo" }] }], tools: [] }));
+  await sleep(5);
+  h.post({ bridge: 1, type: "ai_result", request_id: last("ai_request")?.request_id, status: "confirmed", reply: { bridge: "ddc-web-bridge/1", text: "ok", tool_calls: [], finish: "stop" } });
+  await pending;
+  await saved(3);
+  const afterChat = queries().length;
+  await saved(4); // the query before it is still open: this one waits for its answer
+  const whileOpen = queries().length;
+  answer(queries().at(-1), 1300);
+  await sleep(50);
+  h.post({ bridge: 1, type: "erp_result", request_id: queries().at(-1)?.request_id, ok: false, error: { code: "server", message: "x" } });
+  await saved(5);
+  // the answer comes when another project is open: it tells nothing
+  const late = queries().at(-1);
+  h.post({ ...open("view", false), project: { id: "00000000-0000-4000-8000-000000000001", name: "Other" } });
+  answer(late, 9999);
+  await sleep(20);
+  h.unmount();
+  return { first, beforeChat, afterChat, whileOpen, all: queries().length };
+}, { __DDC_ERP_GAP_MS: 0 }));
+
+// opened again in another language over unsaved edits: the page's own replies follow
+out.push(await run(mount, "keep_edits_lang", 1400, async ({ h, ed, posted }) => {
+  h.post(open("edit", false));
+  await answerFiles(h, posted, 0);
+  ed.rev = 2; ed.change(2);
+  h.post({ ...open("edit", false, false, "es"), ai: { available: false } });
+  await sleep(20);
+  const said = JSON.parse(await ed.ai(JSON.stringify({ bridge: "ddc-web-bridge/1", op: "chat", messages: [], tools: [] })));
+  h.unmount();
+  return { said };
 }));
 
 // the ERP's 409 draft_changed: shown once, never retried over the newer draft

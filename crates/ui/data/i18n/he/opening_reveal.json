@@ -1,0 +1,17 @@
+{
+ "opening_reveal.title": "מיקום בקיר",
+ "opening_reveal.from": "נמדד מ",
+ "opening_reveal.axis": "ציר הקיר",
+ "opening_reveal.outer": "פן חיצוני",
+ "opening_reveal.inner": "פן פנימי",
+ "opening_reveal.layer": "הצד החיצוני של שכבה {n}: {name}",
+ "opening_reveal.offset": "היסט פנימה",
+ "opening_reveal.over": "הקיר מעל המסגרת",
+ "opening_reveal.left": "שמאל, במבט מבחוץ",
+ "opening_reveal.right": "ימין, במבט מבחוץ",
+ "opening_reveal.why.wall": "פתח מלבני: הקיר מעוקל, נטוי או מורכב לגובה",
+ "opening_reveal.why.family": "פתח מלבני: המשפחה אינה נותנת עומק מסגרת או חותכת צורה משלה",
+ "opening_reveal.why.joint": "פתח מלבני: קצה, פינה או חיבור של הקיר קרובים מדי",
+ "opening_reveal.why.edge": "פתח מלבני: שפת הקיר או פתח אחר קרובים מדי",
+ "opening_reveal.why.size": "פתח מלבני: החפיפות אינן משאירות דבר פתוח"
+}
