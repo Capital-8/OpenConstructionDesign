@@ -144,6 +144,10 @@ fn a_level_with_nothing_but_dimensions_is_no_empty_plan() {
     assert!(crate::shell::has_content(&ed), "no start card over them");
     ed.add_level("Upper", 3.0).unwrap();
     assert!(!crate::plan_empty::annotated(&ed));
+    let note = AnnoShape::Text(TextNote::new((1.0, 1.0), "note"));
+    ed.model.add_anno(AnnoView::Plan(ed.level), &note, None, None).unwrap();
+    ed.reload().unwrap();
+    assert!(crate::plan_empty::annotated(&ed), "a note counts too");
 }
 
 #[test]
