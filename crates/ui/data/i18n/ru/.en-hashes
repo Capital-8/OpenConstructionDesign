@@ -1482,5 +1482,7 @@
 "warn.stringer_narrow": "a7e48536",
 "warn.stringer_out": "f57b1d24",
 "warn.kind.panel_room": "1d47ad1b",
-"warn.panel_no_room": "bb3aae76"
+"warn.panel_no_room": "bb3aae76",
+"requant.old.curtain": "009a682d",
+"requant.totals": "95d0579d"
 }

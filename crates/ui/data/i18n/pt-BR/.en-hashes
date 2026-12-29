@@ -3321,5 +3321,7 @@
 "ux_browser.dep": "c43587a4",
 "ux_browser.dep_part": "c55d9d80",
 "ux_browser.dep_tip": "b13fd77d",
-"wall_type.wt.u": "a5e49d0a"
+"wall_type.wt.u": "a5e49d0a",
+"requant.old.curtain": "009a682d",
+"requant.totals": "95d0579d"
 }

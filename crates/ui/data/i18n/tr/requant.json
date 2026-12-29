@@ -16,5 +16,7 @@
  "requant.newer": "Proje daha yeni bir sürümle hesaplanmış. Miktarlar olduğu gibi gösterilir.",
  "requant.continue": "Devam",
  "requant.recalc": "Yeniden hesapla",
- "requant.moved": "Taşınan öğeler: {n}"
+ "requant.moved": "Taşınan öğeler: {n}",
+ "requant.old.curtain": "Giydirme cepheler yeni değerleri zaten gösteriyor; “Yeniden hesapla” neyin değiştiğini gösterir.",
+ "requant.totals": "Önceki ve sonraki toplamlar"
 }

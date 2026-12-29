@@ -16,5 +16,7 @@
  "requant.newer": "Kinalkula ang proyekto ng mas bagong bersiyon. Ipinapakita ang mga dami kung ano ang mga ito.",
  "requant.continue": "Magpatuloy",
  "requant.recalc": "Recalculate",
- "requant.moved": "Elements moved: {n}"
+ "requant.moved": "Elements moved: {n}",
+ "requant.old.curtain": "Ipinapakita na ng mga kurtinang pader ang mga bagong numero; pindutin ang “Recalculate” para makita ang nagbago.",
+ "requant.totals": "Mga kabuuan bago at pagkatapos"
 }

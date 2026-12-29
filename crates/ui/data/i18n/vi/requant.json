@@ -15,5 +15,7 @@
  "requant.newer": "Dự án được tính bằng phiên bản mới hơn. Khối lượng được hiển thị nguyên trạng.",
  "requant.continue": "Tiếp tục",
  "requant.recalc": "Tính lại",
- "requant.moved": "Cấu kiện đã dịch chuyển: {n}"
+ "requant.moved": "Cấu kiện đã dịch chuyển: {n}",
+ "requant.old.curtain": "Tường rèm đã hiển thị số liệu mới; “Tính lại” cho biết điều gì đã thay đổi.",
+ "requant.totals": "Tổng trước và sau"
 }
