@@ -25,6 +25,7 @@ pub enum QtyMeasure {
     Surface,
     Perimeter,
     Count,
+    Doors,
 }
 
 /// One quantity of one element that is not what the file had.
@@ -37,15 +38,26 @@ pub struct QtyChange {
     pub new: f64,
 }
 
-/// What the recompute that replaced old figures changed.
+/// One quantity summed over all elements of a kind, before and after.
+#[derive(Clone, Debug, PartialEq)]
+pub struct QtyTotal {
+    pub kind: String,
+    pub measure: QtyMeasure,
+    pub old: f64,
+    pub new: f64,
+}
+
+/// What the recompute that replaced old figures changed. Every difference, however small: what is
+/// worth naming depends on the units and decimals shown.
 #[derive(Clone, Debug, Default)]
 pub struct Refigured {
     pub changes: Vec<QtyChange>,
+    pub totals: Vec<QtyTotal>,
     /// Authored elements (table, row) it moved.
     pub moved: Vec<(String, i64)>,
 }
 
-use QtyMeasure::{Area, Count, Length, Perimeter, Surface, Volume};
+use QtyMeasure::{Area, Count, Doors, Length, Perimeter, Surface, Volume};
 
 /// (table, query of kind, id and the values, what the values are). A layered element has one row
 /// per layer: volumes add up, the face of the element does not.
@@ -99,8 +111,25 @@ fn followers(db: &Connection) -> Result<Rows, Error> {
     Ok(out)
 }
 
-/// Under this a change does not show in any schedule.
-const SEEN: f64 = 0.005;
+/// Under this a difference is rounding of the computation.
+const NOISE: f64 = 1e-6;
+
+fn differ(a: f64, b: f64) -> bool {
+    (a - b).abs() > NOISE.max(1e-9 * a.abs().max(b.abs()))
+}
+
+fn sums(old: &Totals, new: &Totals) -> Vec<QtyTotal> {
+    let mut all: BTreeMap<(usize, &str, QtyMeasure, usize), [f64; 2]> = BTreeMap::new();
+    for (side, t) in [old, new].into_iter().enumerate() {
+        for (k, v) in t {
+            all.entry((k.0, k.1.as_str(), k.3, k.4)).or_default()[side] += v;
+        }
+    }
+    all.into_iter()
+        .filter(|(_, [a, b])| differ(*a, *b))
+        .map(|(k, [old, new])| QtyTotal { kind: k.1.to_string(), measure: k.2, old, new })
+        .collect()
+}
 
 fn changes(old: &Totals, new: &Totals) -> Vec<QtyChange> {
     let keys: std::collections::BTreeSet<_> = old.keys().chain(new.keys()).collect();
@@ -109,7 +138,7 @@ fn changes(old: &Totals, new: &Totals) -> Vec<QtyChange> {
         .filter_map(|k| {
             let (a, b) = (old.get(k).copied().unwrap_or(0.0), new.get(k).copied().unwrap_or(0.0));
             let change = QtyChange { kind: k.1.clone(), id: k.2, measure: k.3, old: a, new: b };
-            ((a - b).abs() >= SEEN).then_some(change)
+            differ(a, b).then_some(change)
         })
         .collect();
     out.sort_by(|a, b| (b.new - b.old).abs().total_cmp(&(a.new - a.old).abs()));
@@ -119,11 +148,23 @@ fn changes(old: &Totals, new: &Totals) -> Vec<QtyChange> {
 /// The figures and followers as they are before a recompute, for the list of what it changed.
 pub(crate) struct Before {
     totals: Totals,
+    /// Of curtain walls in a file older than their present rule, whose figures no table holds.
+    curtains: Vec<crate::curtain::Recounted>,
     followers: Rows,
 }
 
 pub(crate) fn before(db: &Connection) -> Result<Before, Error> {
-    Ok(Before { totals: totals(db)?, followers: followers(db)? })
+    let curtains = if older(db, CURTAIN_RULE)? { crate::curtain::recounted(db)? } else { vec![] };
+    Ok(Before { totals: totals(db)?, curtains, followers: followers(db)? })
+}
+
+/// The version that counts curtain walls anew at the ends of their grid.
+const CURTAIN_RULE: [u32; 3] = [2, 1, 5];
+
+/// Whether curtain walls of the file show other figures than the version that saved it did.
+pub(crate) fn curtains_changed(db: &Connection) -> Result<bool, Error> {
+    Ok(older(db, CURTAIN_RULE)?
+        && crate::curtain::recounted(db)?.iter().any(|c| c.old.iter().zip(&c.new).any(|(a, b)| differ(*a, *b))))
 }
 
 pub(crate) fn after(db: &Connection, b: Before) -> Result<Refigured, Error> {
@@ -134,7 +175,15 @@ pub(crate) fn after(db: &Connection, b: Before) -> Result<Refigured, Error> {
         .filter(|(k, v)| now.get(k).is_some_and(|n| n != *v))
         .map(|((t, id), _)| (t.to_string(), *id))
         .collect();
-    Ok(Refigured { changes: changes(&b.totals, &totals(db)?), moved })
+    let (mut old, mut new) = (b.totals, totals(db)?);
+    for c in b.curtains {
+        for (i, m) in [Area, Length, Count, Doors].into_iter().enumerate() {
+            let key = (QUERIES.len(), "curtain_wall".to_string(), c.id, m, i);
+            old.insert(key.clone(), c.old[i]);
+            new.insert(key, c.new[i]);
+        }
+    }
+    Ok(Refigured { changes: changes(&old, &new), totals: sums(&old, &new), moved })
 }
 
 /// Every table of the model by rowid: (name, columns, rows).
@@ -279,27 +328,40 @@ pub(crate) fn has_figures(db: &Connection) -> Result<bool, Error> {
             return Ok(true);
         }
     }
-    Ok(false)
+    curtains_changed(db)
 }
 
 /// Whether a later version than this one saved the file.
 pub(crate) fn newer(db: &Connection) -> Result<bool, Error> {
+    Ok(saved_by(db)?.is_some_and(|v| v > ver(env!("CARGO_PKG_VERSION"))))
+}
+
+/// Whether a version before `rule` saved the file (2.1.0 and older left no name).
+fn older(db: &Connection, rule: [u32; 3]) -> Result<bool, Error> {
+    Ok(saved_by(db)?.is_none_or(|v| v < rule.to_vec()))
+}
+
+fn ver(s: &str) -> Vec<u32> {
+    s.split(['.', '-', '+']).take(3).filter_map(|p| p.parse().ok()).collect()
+}
+
+fn saved_by(db: &Connection) -> Result<Option<Vec<u32>>, Error> {
     let who: Option<String> = db
         .query_row("SELECT value FROM meta WHERE key=?1", [crate::finite::WRITER_KEY], |r| r.get(0))
         .optional()?;
-    let ver = |s: &str| -> Vec<u32> {
-        s.split(['.', '-', '+']).take(3).filter_map(|p| p.parse().ok()).collect()
-    };
-    Ok(who
-        .as_deref()
-        .and_then(|w| w.strip_prefix("ddc "))
-        .is_some_and(|v| ver(v) > ver(env!("CARGO_PKG_VERSION"))))
+    Ok(who.as_deref().and_then(|w| w.strip_prefix("ddc ")).map(ver))
 }
 
 impl Model {
     /// The stored figures are of an earlier version and nothing has replaced them.
     pub fn old_figures(&self) -> bool {
         self.regen.stale
+    }
+
+    /// While [`Self::old_figures`]: curtain walls, whose figures are not stored, show new ones already.
+    pub fn curtains_refigured(&self) -> bool {
+        self.old_figures()
+            && self.read_cached("curtains_refigured", 0, 0, || curtains_changed(&self.db)).unwrap_or(false)
     }
 
     /// A later version of the program saved this file.

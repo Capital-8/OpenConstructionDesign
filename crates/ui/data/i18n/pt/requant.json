@@ -16,5 +16,7 @@
  "requant.newer": "Este projeto foi calculado por uma versão mais nova. As quantidades são mostradas como estão.",
  "requant.continue": "Continuar",
  "requant.recalc": "Recalcular",
- "requant.moved": "Elementos movidos: {n}"
+ "requant.moved": "Elementos movidos: {n}",
+ "requant.old.curtain": "As paredes-cortina já mostram os valores novos; “Recalcular” mostra o que mudou.",
+ "requant.totals": "Totais antes e depois"
 }

@@ -16,5 +16,7 @@
  "requant.newer": "Projektet har räknats av en nyare version. Mängderna visas som de är.",
  "requant.continue": "Fortsätt",
  "requant.recalc": "Räkna om",
- "requant.moved": "Flyttade element: {n}"
+ "requant.moved": "Flyttade element: {n}",
+ "requant.old.curtain": "Gardinväggar visar redan de nya värdena; “Räkna om” visar vad som har ändrats.",
+ "requant.totals": "Summor före och efter"
 }
