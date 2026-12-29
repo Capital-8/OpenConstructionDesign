@@ -475,6 +475,25 @@ jobs:
           if [ "$rc" != 0 ]; then
             { grep -E '^error(\[E[0-9]+\])?:' check_app.log | head -20 || true; echo "[check app] exit $rc"; } >> build_errors.txt
           fi
+      # a run over changed crates runs no app test without app_filter or crates: the result has to say so
+      - name: not tested
+        if: ${{ !cancelled() && matrix.side == 'with' }}
+        shell: bash
+        env:
+          CRATES: ${{ inputs.crates }}
+          FILTER: ${{ inputs.app_filter }}
+        run: |
+          left=
+          for p in ddc-app ddc-cli ddc-web-editor; do
+            case " $pkgs " in *" $p "*) [ -z "$CRATES" ] || continue; left="$left $p" ;; esac
+          done
+          case "$left " in *" ddc-app "*) ;; *) [ -n "$app_filter" ] || left="$left ddc-app" ;; esac
+          if [ -n "$app_filter" ]; then note="ddc-app: only the tests matching '$app_filter' were run, NOT the whole suite"; left=${left/ ddc-app/}
+          else note=; fi
+          [ -z "$left" ] || note="NOT TESTED in this run:$left. A green result says nothing about their tests. ${note}"
+          [ -n "$note" ] || exit 0
+          echo "::warning title=not all tested::$note"
+          { echo "### not all tested"; echo; echo "$note"; } >> "$GITHUB_STEP_SUMMARY"
       - name: compile cache stats
         if: always()
         shell: bash
