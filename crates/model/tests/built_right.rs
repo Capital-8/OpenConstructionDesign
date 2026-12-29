@@ -765,33 +765,42 @@ proptest! {
 
     #[test]
     fn curtain_wall_of_any_grid(l in 100i32..1200, h in 100i32..600, su in 30i32..300, sv in 30i32..300, mw in 2i32..15, md in 3i32..25, bulge in -8i32..9) {
-        told((|| {
-            let (mut m, lv) = model();
-            let sec = MullionSection::Rect { w: mw as f64 / 100.0, d: md as f64 / 100.0 };
-            let (l, h) = (l as f64 / 100.0, h as f64 / 100.0);
-            let s = CurtainSpec {
-                level: lv, name: "C".into(), a: (0.0, 0.0), b: (l, 0.0), bulge: bulge as f64 / 10.0, base_offset: 0.0, height: h,
-                u: GridLines::Spacing(su as f64 / 100.0), v: GridLines::Spacing(sv as f64 / 100.0), interior: sec, border: sec,
-                lines: Default::default(), top: vec![],
-            };
-            let id = m.add_curtain_wall(&s).map_err(|e| e.to_string())?;
-            let q = m.curtain_quantities(id).map_err(|e| e.to_string())?;
-            if bulge == 0 {
-                near("gross area", q.gross_area, l * h, 1e-6)?;
-            }
-            if q.panel_area < 0.0 || q.panel_area > q.gross_area {
-                return Err(format!("panels {} of {}", q.panel_area, q.gross_area));
-            }
-            if bulge == 0 {
-                return bodies(&m, "curtain_wall", id).map(|_| ());
-            }
-            // on a curve the flat pieces end on the mullion faces, like the straight ones
-            for (_, b) in m.joined_parts("curtain_wall", id).map_err(|e| e.to_string())? {
-                sound_but("curved curtain wall", &b, true, SKIN)?;
-            }
-            Ok(())
-        })())?;
+        told(curtain_grid(l, h, su, sv, mw, md, bulge))?;
     }
+}
+
+fn curtain_grid(l: i32, h: i32, su: i32, sv: i32, mw: i32, md: i32, bulge: i32) -> Check {
+    let (mut m, lv) = model();
+    let sec = MullionSection::Rect { w: mw as f64 / 100.0, d: md as f64 / 100.0 };
+    let (l, h) = (l as f64 / 100.0, h as f64 / 100.0);
+    let s = CurtainSpec {
+        level: lv, name: "C".into(), a: (0.0, 0.0), b: (l, 0.0), bulge: bulge as f64 / 10.0, base_offset: 0.0, height: h,
+        u: GridLines::Spacing(su as f64 / 100.0), v: GridLines::Spacing(sv as f64 / 100.0), interior: sec, border: sec,
+        lines: Default::default(), top: vec![],
+    };
+    let id = m.add_curtain_wall(&s).map_err(|e| e.to_string())?;
+    let q = m.curtain_quantities(id).map_err(|e| e.to_string())?;
+    if bulge == 0 {
+        near("gross area", q.gross_area, l * h, 1e-6)?;
+    }
+    if q.panel_area < 0.0 || q.panel_area > q.gross_area {
+        return Err(format!("panels {} of {}", q.panel_area, q.gross_area));
+    }
+    if bulge == 0 {
+        return bodies(&m, "curtain_wall", id).map(|_| ());
+    }
+    // on a curve the flat pieces end on the mullion faces, like the straight ones
+    for (_, b) in m.joined_parts("curtain_wall", id).map_err(|e| e.to_string())? {
+        sound_but("curved curtain wall", &b, true, SKIN)?;
+    }
+    Ok(())
+}
+
+/// Found by the generated grids: the last inner line lies under the edge mullion by 2 mm, and the
+/// pieces that ended at that line turned into the mullion's face.
+#[test]
+fn a_curve_whose_covered_line_lies_at_the_edge_mullion_face() {
+    curtain_grid(856, 100, 70, 30, 12, 19, 5).unwrap();
 }
 
 /// A beam at 60 degrees to a square column of 40 cm ends on its face: nothing of it in the column, no gap.
