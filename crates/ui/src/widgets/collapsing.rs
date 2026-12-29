@@ -54,7 +54,9 @@ impl Collapsing {
         let openness = state.openness(ui.ctx());
         let indent = ui.spacing().indent;
         let name = self.title.text().to_owned();
-        let row = ui.with_layout(Layout::right_to_left(egui::Align::Center), |ui| {
+        // a row of its own height: `with_layout` would centre the header in all the room left
+        let size = egui::vec2(ui.available_width(), ui.spacing().interact_size.y);
+        let row = ui.allocate_ui_with_layout(size, Layout::right_to_left(egui::Align::Center), |ui| {
             let (arrow, _) = ui.allocate_exact_size(egui::vec2(indent, ui.spacing().interact_size.y), Sense::hover());
             ui.add(egui::Label::new(self.title).selectable(false));
             arrow
