@@ -592,7 +592,10 @@ impl Ladder {
                     (unsteady, take) = (w, false);
                 }
             }
-            if take {
+            // a wider window hides no button, except for more or larger main commands
+            if take && known.hides(now, &plan) && known.mains(&plan) <= known.mains(now) && known.larges(&plan) <= known.larges(now) {
+                plan = opened(&known, now, at, min);
+            } else if take {
                 held = None;
             } else {
                 held.get_or_insert(at);
@@ -680,6 +683,29 @@ impl Widths<'_> {
             if f.stage == Stage::Collapsed { 0 } else { n.min(f.lead) }
         };
         self.groups.iter().zip(&plan.form).map(|(g, f)| shown(g, f)).sum()
+    }
+
+    /// Buttons of group `i` on the band in `plan`.
+    fn buttons(&self, plan: &Plan, i: usize) -> usize {
+        let f = plan.form[i];
+        let off = i >= plan.overflow_from || f.stage == Stage::Collapsed;
+        if off { 0 } else { f.lead.min(self.groups[i].items.len()) }
+    }
+
+    /// A command that is a button in `now` is none in `next`.
+    fn hides(&self, now: &Plan, next: &Plan) -> bool {
+        (0..self.groups.len()).any(|i| self.buttons(next, i) < self.buttons(now, i))
+    }
+
+    /// Main commands of the tab that are large buttons in `plan`.
+    fn larges(&self, plan: &Plan) -> usize {
+        let large = |i: usize| {
+            let mut mains: Vec<&ItemIn> = self.groups[i].items.iter().filter(|it| it.daily.is_some()).collect();
+            mains.sort_by_key(|it| it.daily);
+            let shown = mains.into_iter().take(self.buttons(plan, i));
+            shown.filter(|it| effective(it, plan.form[i].stage) == Size::Large).count()
+        };
+        (0..self.groups.len()).map(large).sum()
     }
 
     fn fits(&self, need: f32, avail: f32) -> bool {
