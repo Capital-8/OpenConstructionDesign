@@ -37,7 +37,7 @@
  "project.save_failed.title": "A projekt nincs elmentve",
  "project.save_failed.body": "A fájlt nem lehetett írni: {detail}. Az előző fájl változatlan, a szerkesztései itt maradtak. Szabadítson fel lemezterületet, vagy válasszon másik mappát.",
  "project.upgraded": "A projekt az aktuális formátumra lett frissítve. A fájl korábbi verziója: {backup}",
- "project.upgraded_older": "Maga a fájl csak mentéskor változik meg. Ezután a {version} és a régebbi verziók már nem tudják megnyitni. Ezekhez készítsen másolatot a fájl korábbi verziójáról, és adjon neki .ddc végű nevet.",
+ "project.upgraded_older": "Maga a fájl csak mentéskor változik meg. Ezután a {version} és a régebbi verziók már nem tudják megnyitni.",
  "project.upgraded_ro": "A projekt az aktuális formátumra lett frissítve a munkamásolatban. A fájl nem változott.",
  "project.read_only_toast": "Csak olvasásra megnyitva: a Mentés új nevet fog kérni",
  "project.filter": "DDC-projekt",
