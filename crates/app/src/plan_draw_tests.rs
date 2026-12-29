@@ -704,3 +704,27 @@ fn the_letters_of_a_move_or_a_level_start_no_command() {
     press(&mut app, true);
     assert!(app.sview.level_tool && app.ed.wall_mode() == Mode::Select, "also in one frame");
 }
+
+/// Esc in Move, Copy and a turn: the typed number, then each point, then the tool, as in the wall.
+#[test]
+fn esc_in_move_and_copy_takes_back_one_thing() {
+    use crate::interact::sessions::modify;
+    for (id, pts) in [("mod.move", 1), ("mod.copy", 1), ("mod.scale", 2)] {
+        let mut app = crate::shell::EditorApp::new(editor(&[((0.0, 0.0), (5.0, 0.0))]), None, "test".into());
+        app.ed.selection = vec![crate::editor::Sel::Wall(app.ed.walls[0].id)];
+        assert!(app.run(id));
+        for k in 0..pts {
+            click(&mut app.ed, 2.0 * f64::from(k), 3.0);
+        }
+        text(&mut app.ed, "300");
+        let state = |app: &crate::shell::EditorApp| modify::tool(&app.ed).map(|t| (t.input.clone(), t.pts.len()));
+        assert_eq!(state(&app), Some(("300".into(), pts as usize)), "{id}");
+        for left in (0..=pts as usize).rev() {
+            esc(&mut app.ed);
+            assert_eq!(state(&app), Some((String::new(), left)), "{id}");
+        }
+        esc(&mut app.ed);
+        assert!(!modify::running(&app.ed), "{id}: the last Esc leaves the tool");
+        assert_eq!(app.ed.walls.len(), 1);
+    }
+}
