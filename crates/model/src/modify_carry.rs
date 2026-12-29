@@ -307,15 +307,20 @@ pub(super) fn detach_raised(db: &Connection, made: &[Target], rise: f64) -> Resu
     Ok(())
 }
 
+/// The walls [`let_go`] noted in the operation just written; the notes go with it.
+pub(super) fn drain(db: &Connection) -> usize {
+    let count = "SELECT count(*) FROM temp.ddc_let_go";
+    let n = db.query_row(count, [], |r| r.get::<_, i64>(0)).unwrap_or(0);
+    if n > 0 {
+        let _ = db.execute("DELETE FROM temp.ddc_let_go", []);
+    }
+    n as usize
+}
+
 impl crate::Model {
     /// How many copied walls came without an attachment of their original since the last call.
     pub fn take_let_go(&mut self) -> usize {
-        let count = "SELECT count(*) FROM temp.ddc_let_go";
-        let n: usize = self.db.query_row(count, [], |r| r.get::<_, i64>(0)).unwrap_or(0) as usize;
-        if n > 0 {
-            let _ = self.db.execute("DELETE FROM temp.ddc_let_go", []);
-        }
-        n
+        std::mem::take(&mut self.let_go)
     }
 }
 

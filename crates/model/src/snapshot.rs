@@ -45,6 +45,7 @@ impl Model {
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),
+            let_go: 0,
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
             swing_seen: Default::default(),
