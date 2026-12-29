@@ -1040,7 +1040,20 @@ impl StreamGpu {
         let n = crate::box_faces::CORNER_INDICES as u32;
         pass.set_index_buffer(lists.slice(..), wgpu::IndexFormat::Uint16);
         self.bind(pass, s, table);
-        pass.draw_indexed(u32::from(corner) * n..(u32::from(corner) + 1) * n, 0, inst);
+        // probe: 1 the three other faces after these, 2 before them
+        let part = |c: u32| c * n..(c + 1) * n;
+        let (near, rest) = (u32::from(corner), 7 - u32::from(corner));
+        match PROBE.with(std::cell::Cell::get) {
+            1 => {
+                pass.draw_indexed(part(near), 0, inst.clone());
+                pass.draw_indexed(part(rest), 0, inst);
+            }
+            2 => {
+                pass.draw_indexed(part(rest), 0, inst.clone());
+                pass.draw_indexed(part(near), 0, inst);
+            }
+            _ => pass.draw_indexed(part(near), 0, inst),
+        }
         1
     }
 
@@ -1766,3 +1779,5 @@ mod tests {
         assert!(short_edges(&l[..8]).is_empty(), "a body of four edges keeps them all");
     }
 }
+
+thread_local!(pub(crate) static PROBE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) });
