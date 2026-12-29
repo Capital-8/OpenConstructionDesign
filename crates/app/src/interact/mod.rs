@@ -263,14 +263,14 @@ impl Interaction {
             ed.tool.tick(ms);
         }
         let esc = matches!(i, Input::Key(Key::Escape, _));
-        if esc {
+        // an Esc that takes back a text, a held angle or a point is not part of a reset run
+        let stepping = esc && ed.esc_steps();
+        if esc && !stepping {
             ed.ix.esc_run = ed.ix.esc_run.saturating_add(1);
         } else if !matches!(i, Input::Move(_) | Input::Tick(_) | Input::Mods(_)) {
             ed.ix.esc_run = 0;
         }
         let run = ed.ix.esc_run;
-        // an Esc that takes back a text, a held angle or a point is not part of a reset run
-        let stepping = esc && ed.esc_steps();
         // arming begins the bridge (`refresh`); this catches flags written outside a command
         sessions::special::adopt(ed);
         sessions::arch::adopt(ed);
