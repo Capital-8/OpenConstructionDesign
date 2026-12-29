@@ -1631,6 +1631,19 @@ mod tests {
     }
 
     #[test]
+    fn a_code_stored_as_a_number_is_the_elements_own_code_too() {
+        for (stored, own) in [(Value::Integer(331), "331"), (Value::Text("007".into()), "007")] {
+            let mut m = wall_model(&[("Classification.Site", stored, "")]);
+            let (w, _) = wall_ids(&m);
+            m.set_category_code("Site", "wall", Some("22")).unwrap();
+            assert!(m.props("wall", w).unwrap().iter().all(|p| p.0 != "Classification.Site"), "two codes");
+            let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+            assert_eq!(m.param_value_of(&p, "wall", w).unwrap(), Some(ddc_model::PVal::Text(own.into())));
+            assert!(export_ifc(&m).unwrap().contains(&format!("$,'{own}',$")));
+        }
+    }
+
+    #[test]
     fn ifc_export_carries_depth_as_property_and_import_reads_it_back() {
         use ddc_model::{Discipline, ElemDepth};
         let mut m = wall_model(&[]);
