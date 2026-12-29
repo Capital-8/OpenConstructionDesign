@@ -1,8 +1,9 @@
 AddType application/wasm .wasm
-# A file asked by an exact version never changes: keep it for a year. The page and the manifest are asked again every time.
+# A file asked by the version that is served (written in by `site`) is kept for a year; an older
+# tab asks for an older one and gets today's file, which is not kept. Page and manifest are always asked.
 <IfModule mod_rewrite.c>
 RewriteEngine On
-RewriteCond %{QUERY_STRING} ^v=[0-9]+\.[0-9]+\.[0-9]+(-web\.[0-9]+)?$
+RewriteCond %{QUERY_STRING} ^v=__VERSION__$
 RewriteCond %{REQUEST_URI} !/manifest\.json$
 RewriteRule ^(editor|samples)/ - [E=DDC_VER:1]
 </IfModule>

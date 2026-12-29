@@ -278,6 +278,12 @@ def site_problems(app):
     return out
 
 
+def htaccess(version):
+    """site.htaccess for the build of `version`."""
+    text = (HERE / "site.htaccess").read_bytes().decode()
+    return text.replace("__VERSION__", re.escape(version))
+
+
 def offline(app):
     """Write sw.js and offline.js into the site folder and give the page a ?v= of its own build, so a
     second deploy of the same version is another build too. No index.html: no demo, nothing to do."""
@@ -336,7 +342,7 @@ def site(zpath, app):
         Path(f"{p}.br").write_bytes(brotli.compress(raw, quality=11, lgwin=24))
         Path(f"{p}.gz").write_bytes(gzip.compress(raw, 9, mtime=0))
         n += 2
-    (app / ".htaccess").write_bytes((HERE / "site.htaccess").read_bytes())
+    (app / ".htaccess").write_bytes(htaccess(doc["version"]).encode())
     offline(app)
     problems = site_problems(app)
     if problems:
