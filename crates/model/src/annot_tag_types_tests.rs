@@ -231,3 +231,110 @@ fn a_file_without_types_opens_with_its_tags_unchanged() {
     let back = Model::from_bytes(&old.to_bytes().unwrap()).unwrap();
     assert_eq!(back.tags(lv).unwrap()[0].text.kind, Some(ty));
 }
+
+/// `n` walls with a door each, the parameters the default types of both read, and the hosts.
+fn many_typed(n: usize) -> (Model, Vec<TagHost>) {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let wt = ids(&m, "SELECT id FROM wall_type")[0];
+    let f = fire(&mut m);
+    let spec = |name: &str, cat: &str, per_type: bool| ParamSpec {
+        name: name.into(),
+        ptype: ParamType::Length,
+        per_type,
+        unit: String::new(),
+        group: String::new(),
+        guid: None,
+        categories: vec![cat.into()],
+    };
+    let depth = m.add_param(&spec("Depth", "door", false)).unwrap();
+    let twice = crate::ParamExt { formula: Some("Depth * 2".into()), ..Default::default() };
+    let twice = m.save_param(None, &spec("Twice", "door", false), &twice).unwrap();
+    let clear = m.add_param(&spec("Clear", "wall", true)).unwrap();
+    let mut sets = vec![ParamSet { param: clear, kind: "wall_type".into(), id: wt, value: Some(PVal::Num(0.3)) }];
+    for i in 0..n {
+        let y = 20.0 + 5.0 * i as f64;
+        let w = crate::WallSpec { a: (0.0, y), b: (5.0, y), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&w).unwrap();
+        let o = crate::OpeningSpec { kind: "door".into(), along: 1.0, width: 0.8 + 0.01 * i as f64, sill: 0.0, height: 2.0 };
+        let o = m.add_opening(w, &o).unwrap();
+        // the first door has no value: its cells are left out
+        if i > 0 {
+            sets.push(ParamSet { param: f, kind: "opening".into(), id: o, value: Some(PVal::Text(format!("EI{i}"))) });
+            sets.push(ParamSet { param: depth, kind: "opening".into(), id: o, value: Some(PVal::Num(i as f64)) });
+            m.set_mark(TagHost::Opening(o), &format!("D{i}")).unwrap();
+        }
+    }
+    m.set_param_values(&sets).unwrap();
+    let p = TagPart::new;
+    let door = TagType {
+        default: true,
+        rows: vec![
+            vec![p(TagSrc::Mark), p(TagSrc::Type), p(TagSrc::Level)],
+            vec![p(TagSrc::Width), p(TagSrc::Height), p(TagSrc::Sill)],
+            vec![p(TagSrc::Param(f, "Fire".into())), p(TagSrc::Param(twice, "Twice".into())), p(TagSrc::Prop("mark".into()))],
+        ],
+        ..TagType::starter(TagCat::Door, "Door")
+    };
+    let wall = TagType {
+        default: true,
+        rows: vec![vec![p(TagSrc::Type), p(TagSrc::Level), p(TagSrc::Height), p(TagSrc::Param(clear, "Clear".into()))]],
+        ..TagType::starter(TagCat::Wall, "Wall")
+    };
+    m.add_tag_type(&door, &[]).unwrap();
+    m.add_tag_type(&wall, &[]).unwrap();
+    let mut hosts: Vec<TagHost> = ids(&m, "SELECT id FROM opening").into_iter().map(TagHost::Opening).collect();
+    hosts.extend(ids(&m, "SELECT id FROM wall").into_iter().map(TagHost::Wall));
+    (m, hosts)
+}
+
+/// The cells of every host; `infos` are read before, since only the types are looked at.
+fn cells(m: &Model, types: &tag_types::Types, infos: Vec<(TagHost, HostInfo)>) -> Vec<Option<Vec<Vec<TagCell>>>> {
+    let mut cx = Ctx { db: &m.db, walls: BTreeMap::new() };
+    let mut out = vec![];
+    for (h, mut i) in infos {
+        types.fill(&mut cx, h, types.default_of(i.cat), &mut i).unwrap();
+        out.push(i.text.rows);
+    }
+    out
+}
+
+fn infos(m: &Model, hosts: &[TagHost]) -> Vec<(TagHost, HostInfo)> {
+    let mut cx = Ctx { db: &m.db, walls: BTreeMap::new() };
+    hosts.iter().map(|h| (*h, host_info(&mut cx, *h).unwrap().unwrap())).collect()
+}
+
+#[test]
+fn tags_read_together_say_what_each_says_alone() {
+    let (m, hosts) = many_typed(4);
+    let alone = cells(&m, &tag_types::Types::load(&m.db).unwrap(), infos(&m, &hosts));
+    let mut types = tag_types::Types::load(&m.db).unwrap();
+    types.expect([], &hosts);
+    assert_eq!(cells(&m, &types, infos(&m, &hosts)), alone);
+    // half of the hosts named: the others are read alone
+    let mut types = tag_types::Types::load(&m.db).unwrap();
+    types.expect([], &hosts[..hosts.len() / 2]);
+    assert_eq!(cells(&m, &types, infos(&m, &hosts)), alone);
+    let all: Vec<TagCell> = alone.into_iter().flatten().flatten().flatten().collect();
+    let has = |v: TagVal| all.iter().any(|c| c.val == v);
+    assert!(has(TagVal::Text("EI3".into())) && has(TagVal::Metres(6.0)) && has(TagVal::Text("D2".into())));
+    assert!(has(TagVal::Metres(0.3)) && has(TagVal::Text("L1".into())) && has(TagVal::Metres(0.81)));
+}
+
+#[cfg(feature = "sql-count")]
+#[test]
+fn a_type_takes_the_same_statements_however_many_tags() {
+    let taken = |n: usize| {
+        let (mut m, hosts) = many_typed(n);
+        cells(&m, &tag_types::Types::load(&m.db).unwrap(), infos(&m, &hosts));
+        m.count_sql().unwrap();
+        let mut types = tag_types::Types::load(&m.db).unwrap();
+        types.expect([], &hosts);
+        let i = infos(&m, &hosts);
+        crate::sql_count::take();
+        cells(&m, &types, i);
+        crate::sql_count::take().statements
+    };
+    let few = taken(2);
+    assert!(few > 0);
+    assert_eq!(taken(12), few);
+}
