@@ -1641,7 +1641,11 @@ pub(crate) mod tests {
             assert_eq!(take(vec![rod.clone()], THIN_PX + 3.0, &ALL), None, "ortho {ortho}: too far");
             // 10 m nearer to the eye, its edges many px away
             let wall = cube(Target::new(Cat::Wall, 9), oc.back() * 10.0 - Vec3::Z, 2.0);
-            assert_eq!(take(vec![rod.clone(), wall], 3.0, &ALL).map(|t| t.cat), Some(Cat::Wall), "ortho {ortho}: hidden");
+            let b = Bodies::from_list(vec![rod.clone(), wall]);
+            for x in [-3.0, 3.0] {
+                // all that Tab goes through
+                assert_eq!(ids(&b, &cam, at(x)), [(Cat::Wall, 9)], "ortho {ortho}: hidden");
+            }
             let away = ddc_render::Clip { bx: Some(Aabb { min: Vec3::splat(9.0), max: Vec3::splat(10.0) }), ..Default::default() };
             assert_eq!(take(vec![rod.clone()], 3.0, &Query { clip: away, ..ALL }), None, "ortho {ortho}: cut away");
             let mut b = Bodies::from_list(vec![rod.clone()]);
@@ -1697,6 +1701,38 @@ pub(crate) mod tests {
         let b = Bodies::from_list(vec![wall, pipe(5, 1.0, -1.0)]);
         assert_eq!(ids(&b, &cam, px(on(-1.0), 3.0)), [w]);
         assert_eq!(ids(&b, &cam, on(-1.0))[0], w);
+    }
+
+    /// The corner of a wall is no thin element: a pipe before it wins there too, and right beside
+    /// the corner the wall is not offered.
+    #[test]
+    fn a_pipe_before_the_corner_of_a_wall_wins() {
+        let (cam, wall) = before_a_wall();
+        let corner = cam.to_screen(Vec3::new(6.0, 0.0, 4.0)).unwrap();
+        let mid = cam.to_screen(Vec3::new(0.0, 0.0, 2.0)).unwrap();
+        let into = egui::vec2((mid.x - corner.x).signum(), (mid.y - corner.y).signum());
+        let (pos, tris) = bar(Vec3::new(5.93, 0.3, 0.5), Vec3::new(5.93, 0.3, 4.5), 0.02, 0.02, Vec3::X);
+        let pipe = Body::own(Target::new(Cat::Mep, 5), pos, tris, 0);
+        let b = Bodies::from_list(vec![wall.clone(), pipe]);
+        for d in [2.0, 3.0] {
+            assert_eq!(ids(&b, &cam, corner + into * d), [(Cat::Mep, 5), (Cat::Wall, 1)], "{d} px inside the corner");
+        }
+        let b = Bodies::from_list(vec![wall]);
+        for out in [egui::vec2(-into.x, 0.3 * into.y), egui::vec2(0.3 * into.x, -into.y), -into] {
+            assert!(ids(&b, &cam, corner + out * 3.0).is_empty(), "{out:?}");
+        }
+    }
+
+    /// An element whose far part lies under the pointer behind the wall is still taken by its thin
+    /// part before the wall, and given once.
+    #[test]
+    fn the_part_behind_the_wall_does_not_hide_the_part_before_it() {
+        let (cam, wall) = before_a_wall();
+        let near = pipe(5, 1.0, 0.3);
+        let far = cube(Target::new(Cat::Mep, 5), Vec3::new(1.0, -3.0, 1.0), 2.0);
+        let b = Bodies::from_list(vec![wall, near, far]);
+        let at = cam.to_screen(Vec3::new(1.0, 0.3, 2.0)).unwrap() + egui::vec2(3.0, 0.0);
+        assert_eq!(ids(&b, &cam, at), [(Cat::Mep, 5), (Cat::Wall, 1)]);
     }
 
     /// Of two pipes close together the one hit wins, between them the nearer on the screen; the
@@ -1786,7 +1822,8 @@ pub(crate) mod tests {
             (boxes, tris, rays) = (boxes.max(c.boxes), tris.max(c.tris), rays.max(c.rays));
         }
         let n = n as f64;
-        eprintln!("100k pick: exact {:.4} ms, with thin {:.4} ms per move; most boxes {boxes}, triangles {tris}, rays {rays}", exact_ms / n, all_ms / n);
+        // straight to the stream: the log of a passing test shows it too
+        let _ = std::io::Write::write_all(&mut std::io::stderr(), format!("100k pick: exact {:.4} ms, with thin {:.4} ms per move; most boxes {boxes}, triangles {tris}, rays {rays}\n", exact_ms / n, all_ms / n).as_bytes());
         assert!(boxes < 6_000 && tris < 3_000 && rays < 200, "{boxes} boxes, {tris} triangles, {rays} rays");
     }
 

@@ -1151,12 +1151,10 @@ impl Edit3d {
         let hits = if pulling { vec![] } else { hits };
         let hit = crate::pick_rules::choose(&hits, self.cycle);
         self.hover = hit.as_ref().map(|h| h.target);
-        // a point is asked of the surface under the pointer, not of a thin element beside it
-        let under = if hits.is_empty() { None } else { crate::pick_rules::filter3(ed, ray_hits.clone()).first().copied() };
-        self.cursor_pt = under
+        self.cursor_pt = hit
             .map(|h| h.point)
             .or_else(|| ray.as_ref().and_then(|r| self.plane.hit(r)));
-        self.drop_component(ui, ed, pointer, under.as_ref(), z0);
+        self.drop_component(ui, ed, pointer, hit.as_ref(), z0);
         view.hovered = hit.as_ref().and_then(|h| match &bodies.list[h.body].src {
             Src::Scene(ms) => ms.first().map(|&i| scene.meshes[i].element),
             Src::Inst { g, k } => scene
@@ -1720,7 +1718,7 @@ impl Edit3d {
         let labels = measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning, selected);
         // an armed markup takes the click: the surface under the pointer, else the level plane
         let level_pt = ray.as_ref().and_then(|r| ray_plane(r, Vec3::new(0.0, 0.0, z0 as f32), Vec3::Z)).map(|x| x.1);
-        let mk_p = under.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
+        let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
         let to3 = |p: [f64; 3]| cam.to_screen(Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32));
         if crate::markup_tool::frame3d(ui, &painter, ed, click, mk_p, &to3) {
             return;

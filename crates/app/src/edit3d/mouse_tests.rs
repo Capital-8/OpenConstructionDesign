@@ -779,6 +779,71 @@ fn an_arrow_of_the_cube_turns_around_the_selection() {
     assert!(now.distance(mark) < 2.0, "the wall ran from {mark:?} to {now:?}");
 }
 
+/// 200 small orbits there and back, after zoom and pan and with a section box: the centre of the
+/// turn stands still on the screen (half a pixel) and the camera ends where it was (1 cm, 0.001 rad).
+#[test]
+fn orbits_there_and_back_leave_the_camera_where_it_was() {
+    for (ortho, picked) in [(false, true), (true, true), (false, false), (true, false)] {
+        let (mut r, a, _) = two_walls(Scheme::Pro, 8.0);
+        r.view.camera.ortho = ortho;
+        if picked {
+            r.ed.selection = vec![Sel::Wall(a)];
+        } else {
+            // the point under the pointer is the centre
+            r.view.nav.center_orbit = Some(false);
+        }
+        r.frame(vec![]);
+        wheel(&mut r, Unit::Line, egui::vec2(0.0, 2.0));
+        let mid = r.screen(1.5, 0.0, 1.0);
+        middle(&mut r, mid, STEP, |_| ());
+        r.view.section_box = Some(ddc_render::Aabb { min: Vec3::new(-1.0, -1.0, -1.0), max: Vec3::new(2.0, 9.0, 2.0) });
+        idle(&mut r);
+        let at = r.screen(0.4, 0.0, 0.7);
+        r.frame(vec![Event::PointerMoved(at)]);
+        r.frame(vec![]);
+        let (eye, yaw, pitch) = (r.view.camera.eye(), r.view.camera.yaw, r.view.camera.pitch);
+        r.mods = Modifiers::SHIFT;
+        let px = |r: &Rig, p: Vec3| r.screen(f64::from(p.x), f64::from(p.y), f64::from(p.z) - r.ed.elevation);
+        let (mut centre, mut turned) = (None, 0.0f32);
+        for k in 0..200 {
+            let d = egui::Vec2::angled(k as f32) * 12.0;
+            r.frame(vec![Rig::btn(at, PointerButton::Middle, true, r.mods)]);
+            for to in [at + d, at] {
+                r.frame(vec![Event::PointerMoved(to)]);
+                let p = r.view.nav.pivot.expect("an orbit");
+                let (p0, s0) = *centre.get_or_insert((p, px(&r, p)));
+                assert!(p.distance(p0) < 0.02, "drag {k}: the centre went from {p0} to {p}");
+                assert!(px(&r, p0).distance(s0) < 0.5, "drag {k}: {s0:?} to {:?}", px(&r, p0));
+                turned = turned.max((r.view.camera.yaw - yaw).abs());
+            }
+            r.frame(vec![Rig::btn(at, PointerButton::Middle, false, r.mods)]);
+        }
+        let c = &r.view.camera;
+        assert!(turned > 0.01, "nothing turned");
+        assert!(c.eye().distance(eye) < 0.01, "ortho {ortho}, picked {picked}: {eye} to {}", c.eye());
+        assert!((c.yaw - yaw).abs() < 1e-3 && (c.pitch - pitch).abs() < 1e-3);
+    }
+}
+
+/// Tab takes the point of the pointer along with the highlight: paste and markup follow it.
+#[test]
+fn the_point_under_the_pointer_follows_tab() {
+    let (mut r, a, b) = two_walls(Scheme::Pro, 8.0);
+    let c = &mut r.view.camera;
+    (c.yaw, c.pitch, c.distance, c.target) = (-std::f32::consts::FRAC_PI_2, 0.0, 25.0, Vec3::new(1.5, 0.0, 1.5));
+    r.frame(vec![]);
+    let at = r.screen(1.5, 0.0, 1.5);
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![]);
+    let seen = |r: &Rig| (r.view.e3.hover.and_then(|t| t.sel()), r.view.e3.cursor_pt.expect("a point").y);
+    let (s, y) = seen(&r);
+    assert!(s == Some(Sel::Wall(a)) && y.abs() < 1.0, "{s:?} {y}");
+    r.frame(vec![Rig::key(egui::Key::Tab, true, Modifiers::NONE)]);
+    r.frame(vec![]);
+    let (s, y) = seen(&r);
+    assert!(s == Some(Sel::Wall(b)) && (y - 8.0).abs() < 1.0, "{s:?} {y}");
+}
+
 /// Two fingers move the point under the pointer with them, however far the target is.
 #[test]
 fn two_fingers_move_the_point_under_the_pointer() {
