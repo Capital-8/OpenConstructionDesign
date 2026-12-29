@@ -1090,7 +1090,7 @@ fn vg_panel(v: &mut Viewport, ui: &mut egui::Ui) {
                     let slider = egui::Slider::new(&mut t, 0..=90).show_value(false);
                     let s = ui.add_enabled(r.visible, slider).labelled_by(shown.id);
                     s.widget_info(|| egui::WidgetInfo::slider(r.visible, f64::from(t), &name));
-                    let number = egui::DragValue::new(&mut t).range(0..=90).suffix(" %").update_while_editing(false);
+                    let number = egui::DragValue::new(&mut t).range(0..=90).suffix(" %").update_while_editing(false); // design-lint: widget
                     let n = ui.add_enabled(r.visible, number).labelled_by(shown.id);
                     n.widget_info(|| {
                         let mut info = egui::WidgetInfo::drag_value(r.visible, f64::from(t));
