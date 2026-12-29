@@ -53,7 +53,7 @@
  "erp_revs.cost.not_here": "האלמנטים של סעיף זה אינם במודל זה.",
  "erp_revs.cost.show_tip": "בוחר את אלמנטי הסעיף ומביא אותם לתצוגה.",
  "erp_revs.cost.title": "אומדן ב-ERP",
- "erp_revs.cost.total": "אומדן {now} → {after} ({delta})",
+ "erp_revs.cost.total": "אומדן {now} ← {after} ({delta})",
  "erp_revs.cost.unpriced": "סעיפים ללא מחיר ב-ERP: {n}.",
  "erp_revs.cost.variant": "רוויזיה {n}: {after} ({delta} לעומת זו)"
 }
