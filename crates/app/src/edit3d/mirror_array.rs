@@ -114,10 +114,11 @@ impl State {
 
     /// Esc: forget the first point or the typed text; false when there was nothing.
     pub fn clear_points(&mut self) -> bool {
-        let had = !self.pts.is_empty() || !self.val.is_empty();
-        self.pts.clear();
-        self.val.clear();
-        had
+        if !self.val.is_empty() {
+            self.val.clear();
+            return true;
+        }
+        self.pts.pop().is_some()
     }
 
     fn refresh(&mut self, m: &Model, sel: &[Target], mirror: bool, rev: u64) -> Arc<Plan> {

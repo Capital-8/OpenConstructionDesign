@@ -949,6 +949,13 @@ impl WallTool {
         Outcome::Nothing
     }
 
+    /// An arc or a curve too short to be a wall: Esc takes back its last point. A chain of
+    /// straight walls ends instead, and what is drawn stays.
+    pub fn esc_takes_point(&self, dr: &WallDraft) -> bool {
+        let n = dr.points.len();
+        self.mode == Mode::Polyline && ((self.spline && n == 2) || (self.arc && !self.spline && n > 1))
+    }
+
     fn key_in(&mut self, dr: &mut WallDraft, k: Key) -> Outcome {
         match k {
             Key::Tab => {
@@ -972,6 +979,13 @@ impl WallTool {
             Key::Escape => {
                 if !dr.input.is_empty() {
                     dr.input.clear();
+                    Outcome::Nothing
+                } else if dr.lock_angle.take().is_some() {
+                    self.track_in(dr, self.cursor);
+                    Outcome::Nothing
+                } else if self.esc_takes_point(dr) {
+                    dr.points.pop();
+                    self.track_in(dr, self.cursor);
                     Outcome::Nothing
                 } else if self.mode == Mode::Polyline && self.spline {
                     self.finish_spline_in(dr)

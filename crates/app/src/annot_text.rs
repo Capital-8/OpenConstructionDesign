@@ -812,6 +812,11 @@ pub fn busy() -> bool {
     with(|s| s.draft.is_some() || s.drag.is_some() || s.edit.is_some())
 }
 
+/// Points or outlines of a drawing not finished yet.
+pub fn drawn() -> bool {
+    with(|s| s.draft.as_ref().is_some_and(|d| !d.pts.is_empty() || !d.rings.is_empty()))
+}
+
 /// A placement tool is armed: clicks belong to it, not to underlay tracing.
 pub fn armed() -> bool {
     with(|s| s.draft.is_some())
@@ -1009,6 +1014,7 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
         }
         Event::Key(Key::Backspace) => {
             if ed.wall_draft_mut().input.pop().is_none() {
+                ed.wall_draft_mut().lock_angle = None;
                 d.pts.pop();
             }
         }
@@ -1016,10 +1022,14 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
         Event::Key(Key::Enter) if !ed.wall_draft().input.is_empty() => return typed_click(ed, d, vw),
         Event::Key(Key::Escape) if ed.wall_draft().lock_angle.is_some() => ed.wall_draft_mut().lock_angle = None,
         Event::Key(Key::Escape) => {
-            if d.pts.is_empty() && d.rings.is_empty() {
+            // one point back, then a whole outline, then the tool
+            if d.pts.pop().is_none() && d.rings.pop().is_none() {
                 return false;
             }
-            d.reset();
+            if vw.snap {
+                let p = ed.tool.cursor;
+                d.cur = track(ed, d, p, vw);
+            }
         }
         Event::Key(Key::Enter) => finish(ed, d, vw, false),
         Event::Key(Key::Close) => finish(ed, d, vw, true),
@@ -1231,6 +1241,7 @@ fn wall_at(ed: &Editor, p: V2, r: f64) -> Option<i64> {
 }
 
 fn finish(ed: &mut Editor, d: &mut Draft, vw: Vw, close: bool) {
+    ed.wall_draft_mut().lock_angle = None;
     let o = with(|s| s.opts.clone());
     let pts = ring_of(&d.pts);
     let shape = match d.kind {

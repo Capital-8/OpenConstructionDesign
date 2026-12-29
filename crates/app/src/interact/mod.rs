@@ -246,11 +246,11 @@ impl Interaction {
         // view's context menu and never reaches the tools
         let i = match i {
             Input::Click(_, Btn::Right) if !ed.chain().is_empty() => Input::Key(Key::Enter, Mods::NONE),
-            // Space with nothing typed ends the chain too; typed lengths keep their spaces, and a
+            // Space with nothing typed ends the chain too; typed values keep their spaces, and a
             // tool that flips or marks edges with Space keeps it
             Input::Char(' ')
                 if !ed.chain().is_empty()
-                    && ed.wall_draft().input.is_empty()
+                    && ed.typed_text().is_none()
                     && !ed.model_tool().is_some_and(crate::tools::space_is_own) =>
             {
                 Input::Key(Key::Enter, Mods::NONE)
@@ -269,8 +269,8 @@ impl Interaction {
             ed.ix.esc_run = 0;
         }
         let run = ed.ix.esc_run;
-        // an Esc that steps a model tool back one point is not part of a reset run
-        let stepping = esc && ed.model_tool().is_some_and(|t| !t.pts.is_empty());
+        // an Esc that takes back a text, a held angle or a point is not part of a reset run
+        let stepping = esc && ed.esc_steps();
         // arming begins the bridge (`refresh`); this catches flags written outside a command
         sessions::special::adopt(ed);
         sessions::arch::adopt(ed);

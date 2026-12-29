@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Pásová základ: klikněte na stěnu (nebo na první bod, je-li Výběr hostitele vypnut) · Esc — zrušit",
  "hint.strip_footing.end": "Pásová základ: zvolte koncový bod · Esc — zrušit",
  "hint.raft.first": "Základová deska: zvolte první bod obrysu · Esc — zrušit",
- "hint.raft.next": "Základová deska: další bod · Enter — dokončit · Esc — odebrat poslední bod, bez bodů — zrušit",
+ "hint.raft.next": "Základová deska: další bod · Enter: dokončit · Esc: odebrat poslední bod, bez bodů: zrušit",
  "hint.brace.first": "Ztužidlo: zvolte počáteční bod (uchytí se na sloup/trám) · Esc — zrušit",
  "hint.brace.end": "Ztužidlo: zvolte koncový bod · Esc — zrušit",
  "hint.truss.first": "Vazník: zvolte začátek dolní pásnice · Esc — zrušit",

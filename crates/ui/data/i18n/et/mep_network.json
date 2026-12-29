@@ -12,7 +12,7 @@
  "tool.disconnect": "Katkesta ühendus",
  "tool.route": "Automaatne trass",
  "hint.conduit.first": "Kaitsetoru: trassi esimene punkt · Esc tühistab",
- "hint.conduit.next": "Kaitsetoru: järgmine punkt · Enter või klõps võrgule lõpetab · Esc — eemalda viimane punkt; punktideta — tühista",
+ "hint.conduit.next": "Kaitsetoru: järgmine punkt · Enter või klõps võrgule lõpetab · Esc: eemalda viimane punkt; punktideta: tühista",
  "hint.terminal.place": "Õhuterminal: vali asukoht · tühik pöörab · Esc lahkub",
  "hint.fixture.place": "Santehnikaseade: vali asukoht · tühik pöörab · Esc lahkub",
  "hint.light.place": "Valgusti: vali asukoht · Esc lahkub",
