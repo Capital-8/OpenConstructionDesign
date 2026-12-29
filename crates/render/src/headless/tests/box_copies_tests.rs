@@ -8,10 +8,8 @@ use crate::scene::{tag_rgb, Aabb};
 use crate::test_env::gpu_skipped;
 use glam::{Mat4, Vec3};
 
-/// Two views of one submission, both moving: with shared draws and with a draw per group the
-/// pictures are the same, but for a few edge pixels where the last bit of a corner differs.
-#[test]
-fn shared_draws_of_moving_copies_show_the_same_picture() {
+/// Twelve layers of 100 boxes in three colours.
+fn layers() -> Scene {
     let colours = [[200, 60, 60], [60, 160, 60], [60, 60, 200]];
     let groups = (0..12u32)
         .map(|k| {
@@ -26,7 +24,14 @@ fn shared_draws_of_moving_copies_show_the_same_picture() {
             Instanced::new(u64::from(k) + 1, std::sync::Arc::new(body), inst)
         })
         .collect();
-    let scene = Scene::new(vec![]).with_instanced(groups);
+    Scene::new(vec![]).with_instanced(groups)
+}
+
+/// Two views of one submission, both moving: with shared draws and with a draw per group the
+/// pictures are the same, but for a few edge pixels where the last bit of a corner differs.
+#[test]
+fn shared_draws_of_moving_copies_show_the_same_picture() {
+    let scene = layers();
     let Ok(mut v) = Views::new(&scene, 2, (640, 400)) else { return gpu_skipped("no picture") };
     v.r.redraw_at_rest = true;
     v.together = true;
@@ -59,4 +64,50 @@ fn shared_draws_of_moving_copies_show_the_same_picture() {
         assert!(drawn > 2000, "view {n}: {drawn} px of the bodies");
         assert!(far <= 20, "view {n}: {far} px differ");
     }
+}
+
+/// Turning under a triangle limit far too small: every group is there, in a draw per colour, and
+/// the still picture that follows is that of a view which never turned.
+#[test]
+fn a_tight_turn_keeps_shared_draws_and_loses_nothing() {
+    let scene = layers();
+    let cam = |yaw: f32| OrbitCamera { target: Vec3::new(7.0, 7.0, 9.0), yaw, pitch: 0.3, distance: 250.0, scene_radius: 40.0, ..Default::default() };
+    let still = |turn: bool| -> Result<_, String> {
+        let mut v = Views::new(&scene, 1, (640, 400))?;
+        v.r.redraw_at_rest = true;
+        v.clear = wgpu::Color::WHITE;
+        v.r.chunks.cfg.big_tris = 0;
+        v.r.chunks.cfg.sync_tris = u64::MAX;
+        v.r.chunks.sync(&v.device, &scene);
+        v.r.chunks.build_all(&v.device);
+        if turn {
+            (v.r.chunks.cfg.tris_moving, v.r.chunks.cfg.tris_moving_least) = (4_000, 4_000);
+            for k in 0..30 {
+                v.frame(&[cam(0.3 + k as f32 * 0.01)]);
+                let s = v.r.chunks.frame_stats();
+                assert!(s.moving, "frame {k}: {s:?}");
+                assert_eq!(s.drawn + s.boxes, s.chunks - s.culled - s.lod_skipped, "frame {k}: a group is missing");
+                assert!(s.draws <= 3, "frame {k}: {s:?}");
+            }
+            let s = v.r.chunks.frame_stats();
+            assert!(s.boxes > 0 || s.triangles > 4_000, "the limit never acted: {s:?}");
+        }
+        let mut picture = vec![];
+        for k in 0..400 {
+            picture = v.frame(&[cam(0.7)]).remove(0);
+            let s = v.r.chunks.frame_stats();
+            if k > 40 && !s.moving && s.pending == 0 {
+                return Ok((picture, s));
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        Err(format!("still loading: {} bytes", picture.len()))
+    };
+    let (turned, fresh) = match (still(true), still(false)) {
+        (Ok(a), Ok(b)) => (a, b),
+        (Err(e), _) | (_, Err(e)) => return gpu_skipped(&e),
+    };
+    assert_eq!((turned.1.drawn, turned.1.boxes, turned.1.dropped), (fresh.1.drawn, 0, 0), "{:?}", turned.1);
+    assert_eq!(turned.1.triangles, fresh.1.triangles);
+    assert_eq!(shadow_tests::pixels_off(&turned.0, &fresh.0), 0, "the still picture lost something");
 }

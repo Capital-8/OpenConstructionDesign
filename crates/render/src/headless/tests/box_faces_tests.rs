@@ -33,6 +33,8 @@ fn turning_boxes_look_the_same_with_half_their_triangles() {
     // a big model: only its moving frames leave anything out
     v.r.chunks.cfg.big_tris = 0;
     v.r.chunks.cfg.sync_tris = u64::MAX;
+    // faces are left out of a group's own draw; the shared draw of small copies has whole boxes
+    v.r.chunks.cfg.max_box_copies = 0;
     v.r.set_scene(&v.device, &posts());
     v.r.chunks.build_all(&v.device);
     let cam = |k: u32, step: f32| OrbitCamera {

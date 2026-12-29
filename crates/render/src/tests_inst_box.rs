@@ -226,6 +226,8 @@ fn a_box_is_counted_as_it_is_drawn() {
         let mut c = Chunks::default();
         c.cfg.big_tris = 0;
         c.cfg.sync_tris = u64::MAX;
+        // a draw of its own: copies in the shared draw carry all 12 triangles
+        c.cfg.max_box_copies = 0;
         c.enable_placement_cull(&rig.device, card.then(wgpu::DownlevelFlags::all));
         if card && c.cull_engine().is_none() {
             return crate::reveal_export::gpu_skipped("no culling on the card");
