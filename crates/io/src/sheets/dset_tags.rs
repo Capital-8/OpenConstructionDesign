@@ -290,7 +290,8 @@ fn in_room(
 
 /// A place for an opening's tag near its host, on the side `from` first, off every line.
 /// Looks `near` rings far: past them a longer leader is worse than a line under the tag.
-fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f64, usize), at_c: &dyn Fn([f64; 2]) -> Box4) -> Option<[f64; 2]> {
+/// Its leader never runs through a wall; `soft`: the tag may stand on a door swing or an axis.
+fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f64, usize), soft: bool, at_c: &dyn Fn([f64; 2]) -> Box4) -> Option<[f64; 2]> {
     (2..=2 * near).find_map(|r| {
         (0..PER_RING).find_map(|j| {
             let k = ((j + 1) / 2) as f64 * if j % 2 == 1 { 1.0 } else { -1.0 };
@@ -298,7 +299,8 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
             let d = r as f64 * step / 2.0;
             let c = [at[0] + d * a.cos(), at[1] + d * a.sin()];
             let b = at_c(c);
-            (sh.free(b, placed) && !sh.soft.iter().chain(&sh.axes).any(|s| crosses(s, b))).then_some(c)
+            let on_line = || !soft && sh.soft.iter().chain(&sh.axes).any(|s| crosses(s, b));
+            (sh.free(b, placed) && !on_line() && !sh.walls.iter().any(|w| seg_cross(*w, (at, c)))).then_some(c)
         })
     })
 }
@@ -423,7 +425,10 @@ pub(super) fn settle_tags(
         let near = if ring.is_some() { RINGS } else { 5 };
         let best = from
             .or(ring.map(|_| 0.0))
-            .and_then(|f| beside(&sh, &placed, at, f, (step, near), &at_c))
+            .and_then(|f| {
+                let look = |near: usize, soft: bool| beside(&sh, &placed, at, f, (step, near), soft, &at_c);
+                look(near, false).or_else(|| hosted.then(|| look(near, true).or_else(|| look(2 * near, false))).flatten())
+            })
             .or_else(|| seek.place(&sh, &placed, head, at_c));
         let Some(c) = best else {
             placed.push(at_c(head));
@@ -517,6 +522,22 @@ mod tests {
         }
         let (sh, ring) = empty(5.0, 5.0);
         assert!(in_room(&sh, &[], &ring, [2.5, 2.5], 2.5, &words).is_none());
+    }
+
+    #[test]
+    fn the_leader_of_an_opening_tag_stays_in_its_room() {
+        // a window in the wall x = 0; the room is 12 mm wide with its far wall at x = -12
+        let wall = |x: f64| ([x, -50.0], [x, 50.0]);
+        let mut sh = Sheet { boxes: vec![[-11.0, -8.0, -1.0, 8.0], [1.0, -60.0, 60.0, 60.0]], lines: vec![wall(-12.0)], walls: vec![wall(-12.0)], soft: vec![], axes: vec![], bound: [-60.0, -60.0, 60.0, 60.0] };
+        let at_c = |c: [f64; 2]| [c[0] - 3.0, c[1] - 2.0, c[0] + 3.0, c[1] + 2.0];
+        let c = beside(&sh, &[], [0.0, 0.0], 0.0, (3.6, 5), false, &at_c).unwrap();
+        assert!(c[0] > -9.0 && c[1].abs() > 10.0, "{c:?}");
+        // an axis through the only free places: the tag stands on it rather than next door
+        sh.axes = [-5.0, -9.0].map(|x| ([x, -50.0], [x, 50.0])).to_vec();
+        sh.boxes[0] = [-1.0, -60.0, 0.9, 60.0];
+        assert_eq!(beside(&sh, &[], [0.0, 0.0], 0.0, (3.6, 5), false, &at_c), None);
+        let c = beside(&sh, &[], [0.0, 0.0], 0.0, (3.6, 5), true, &at_c).unwrap();
+        assert!(c[0] > -9.0 && c[0] < -4.0, "{c:?}");
     }
 
     #[test]
