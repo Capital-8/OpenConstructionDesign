@@ -897,6 +897,21 @@ mod tests {
         assert!(l.bars.iter().any(|b| !b.vertical));
     }
 
+    /// On a half circle a line by one end is as far along the other end's tangent as from its own
+    /// end: the pieces there must not run across to that other mullion.
+    #[test]
+    fn on_a_half_circle_only_the_mullion_beside_a_line_takes_it() {
+        let ax = Axis::new(v2(0.0, 0.0), v2(6.31656, 0.0), 1.0).unwrap();
+        let u = spacing_lines(ax.length(), 0.7);
+        assert!((ax.length() - u[u.len() - 2] - 0.122).abs() < 1e-3, "{u:?}");
+        let m = Section::Rect { w: 0.12, d: 0.19 };
+        let l = layout(&ax, 0.0, &u, &[0.0, 1.0], m, m);
+        for c in &l.cells[..u.len() - 2] {
+            let w = (c.net[1] - c.net[0]).len();
+            assert!(w > 0.4 && w < c.width, "cell {}: {w} of {}", c.i, c.width);
+        }
+    }
+
     #[test]
     fn a_curve_as_it_was_before_ends_square() {
         let ax = Axis::new(v2(0.0, 0.0), v2(6.0, 0.0), 0.5).unwrap();
