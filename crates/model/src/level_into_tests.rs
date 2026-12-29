@@ -227,3 +227,26 @@ fn a_group_instance_survives_a_merge_of_equal_heights() {
     m.undo().unwrap();
     assert_eq!(m.group_of("wall", w).unwrap(), Some(inst));
 }
+
+#[test]
+fn a_new_level_takes_no_view_settings_from_a_deleted_one() {
+    use crate::{PhaseFilter, ViewKey, ViewRange};
+    let (mut m, _, _) = base();
+    let top = m.add_level("L2", 6.0).unwrap();
+    let v = ViewKey::Plan(top);
+    let low = ViewRange { cut: 0.9, bottom: -0.2, depth: 0.4, top: None };
+    m.set_view_range(v, low).unwrap();
+    let mut vp = m.view_phase(v).unwrap();
+    vp.filter = PhaseFilter::Existing;
+    m.set_view_phase(v, vp).unwrap();
+    let before = (rows(&m, "view_gfx"), rows(&m, "view_phase"));
+    m.delete_level(top).unwrap();
+    let again = m.add_level("L3", 9.0).unwrap();
+    assert_eq!(again, top, "the freed id is taken again");
+    assert_eq!(m.plan_view_range(again), ViewRange::default());
+    assert!(m.view_phase(ViewKey::Plan(again)).unwrap().filter != PhaseFilter::Existing);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!((rows(&m, "view_gfx"), rows(&m, "view_phase")), before);
+    assert_eq!(m.plan_view_range(top), low);
+}

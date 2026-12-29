@@ -108,6 +108,23 @@ pub(crate) fn drop_dims(db: &Connection, inv: Inv, level: i64) -> Result<Inv, Er
     Ok(inv)
 }
 
+/// View range, graphics, phase, option and hand-placed marks of a deleted plan go with it: a later
+/// level may take its id.
+pub(crate) fn drop_view_settings(db: &Connection, mut inv: Inv, level: i64) -> Result<Inv, Error> {
+    for t in ["view_gfx", "view_phase", "view_option", "view_hand"] {
+        if !has_table(db, t)? {
+            continue;
+        }
+        let mut st = db.prepare(&format!("SELECT rowid FROM {t} WHERE vkind='level' AND ref=?1"))?;
+        let rows: Vec<i64> = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        for r in rows {
+            inv = inv.restore(db, t, "rowid", r)?;
+            db.execute(&format!("DELETE FROM {t} WHERE rowid=?1"), [r])?;
+        }
+    }
+    Ok(inv)
+}
+
 #[cfg(test)]
 #[path = "level_into_tests.rs"]
 mod tests;
