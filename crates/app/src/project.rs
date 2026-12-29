@@ -748,6 +748,20 @@ pub fn with_project_ext(path: PathBuf) -> PathBuf {
     PathBuf::from(s)
 }
 
+/// The name for a new project file from the dialog `ask`, extension added. A dialog that left
+/// it off never asked about the file the full name lands on: it is asked again with that name.
+pub(crate) fn ask_project_path(mut ask: impl FnMut(Option<&Path>) -> Option<PathBuf>) -> Option<PathBuf> {
+    let mut seed: Option<PathBuf> = None;
+    loop {
+        let picked = ask(seed.as_deref())?;
+        let full = with_project_ext(picked.clone());
+        if full == picked || !full.exists() {
+            return Some(full);
+        }
+        seed = Some(full);
+    }
+}
+
 pub fn same_path(a: &Path, b: &Path) -> bool {
     match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
         (Ok(x), Ok(y)) => x == y,
@@ -1712,6 +1726,25 @@ mod tests {
             px.chunks(4).any(|p| p[3] == 0),
             "background stays transparent"
         );
+    }
+
+    #[test]
+    fn a_name_without_the_extension_never_lands_on_a_file_unasked() {
+        let dir = ddc_model::temp_dir().join(format!("ddc-ask-ext-{}", ddc_model::process_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let taken = dir.join("house.ddc");
+        std::fs::write(&taken, b"another project").unwrap();
+        let mut seen = vec![];
+        let got = ask_project_path(|seed| {
+            seen.push(seed.map(Path::to_path_buf));
+            seed.is_none().then(|| dir.join("house"))
+        });
+        assert_eq!(got, None, "cancelling the second question saves nowhere");
+        assert_eq!(seen, [None, Some(taken.clone())]);
+        let got = ask_project_path(|seed| Some(seed.map_or_else(|| dir.join("house"), Path::to_path_buf)));
+        assert_eq!(got, Some(taken));
+        assert_eq!(ask_project_path(|_| Some(dir.join("shed"))), Some(dir.join("shed.ddc")));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
