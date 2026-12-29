@@ -172,6 +172,11 @@ fn ask_id() -> egui::Id {
     egui::Id::new("props.dim_style.ask_delete")
 }
 
+/// The question of style `id`, as its Delete button asks it; for pictures.
+pub(crate) fn ask_shown(ctx: &egui::Context, id: i64) {
+    ui_kit::asking(ctx, ask_id(), &id, true);
+}
+
 /// The question before the shown style goes; true when it is to go. `pressed`: the delete button.
 fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize), pressed: bool) -> bool {
     let key = ask_id();
