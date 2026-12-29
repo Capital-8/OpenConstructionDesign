@@ -104,6 +104,7 @@ jobs:
       - run: python tools/name_lint.py
       - run: python tools/spdx_headers.py
       - run: python tools/readme_paths.py
+      - run: python tools/test_no_format_warning.py
       - run: python tools/test_known_tests.py
       - run: python tools/test_ci_archive.py
       - run: python tools/test_stack_watch.py
