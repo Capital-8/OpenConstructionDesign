@@ -1079,12 +1079,14 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
     kit::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
         ui.vertical_centered(|ui| {
-            widgets::text::state_label(ui, &cat.t("ai.state.no_profile"), th.font(Role::BodyStrong), th.c("text.primary"));
+            let title = if crate::web_files::in_browser() { "ai.panel.title" } else { "ai.state.no_profile" };
+            widgets::text::state_label(ui, &cat.t(title), th.font(Role::BodyStrong), th.c("text.primary"));
             ui.add_space(space::XS);
             if crate::web_files::in_browser() {
                 // keys never go into a page: there is nothing to set up here
                 widgets::text::state_label(ui, &cat.t("web_files.ai_off"), th.font(Role::Body), th.c("text.secondary"));
-                crate::web_files::ai_links(ui, cat);
+                ui.add_space(space::MD);
+                crate::web_files::ai_links(ui, th, cat);
                 return;
             }
             widgets::text::state_label(ui, &cat.t("ai.state.no_profile.hint"), th.font(Role::Body), th.c("text.secondary"));
@@ -1098,7 +1100,7 @@ fn connect_card(ui: &mut Ui, cx: &Cx<'_>, under_draft: bool, acts: &mut Vec<Acti
             go = button.show(ui, th).clicked();
         });
     });
-    if under_draft {
+    if under_draft || super::connect::off_in_page() {
         return go;
     }
     ui.add_space(space::LG);

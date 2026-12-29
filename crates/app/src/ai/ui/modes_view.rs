@@ -335,7 +335,7 @@ fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             let page = crate::web_files::in_browser();
             ui.add(
                 egui::Label::new(
-                    RichText::new(cat.t(if page { "ai.state.no_profile" } else { "ai_modes.setup.title" }))
+                    RichText::new(cat.t(if page { "ai.panel.title" } else { "ai_modes.setup.title" }))
                         .font(th.font(Role::Title))
                         .color(th.c("text.primary")),
                 )
@@ -344,7 +344,8 @@ fn setup(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
             ui.add_space(space::XS);
             if page {
                 body_text(ui, th, &cat.t("web_files.ai_off"));
-                crate::web_files::ai_links(ui, cat);
+                ui.add_space(space::MD);
+                crate::web_files::ai_links(ui, th, cat);
             } else {
                 setup_ways(ui, cx, acts);
             }

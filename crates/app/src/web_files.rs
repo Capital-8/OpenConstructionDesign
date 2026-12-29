@@ -8,20 +8,15 @@ use crate::shell::EditorApp;
 /// Text key: the command needs the desktop program.
 pub const DESKTOP: &str = "data_export.web.desktop";
 
-/// Where the desktop program comes from, and the official pages that hand out an AI key.
+/// Where the desktop program comes from.
 pub const DESKTOP_PAGE: &str = "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases/";
-pub const KEY_PAGES: [(&str, &str); 2] =
-    [("OpenRouter", "https://openrouter.ai/keys"), ("Anthropic", "https://platform.claude.com/keys/api-keys")];
 
-/// Under the "AI is off in the page" text: links to the desktop program and to the key pages.
-pub fn ai_links(ui: &mut egui::Ui, cat: &ddc_ui::Catalog) {
-    // a new tab: the page holds the person's model, leaving it would drop it
-    let link = |ui: &mut egui::Ui, text: String, url: &str| {
-        crate::ui_kit::hyperlink_new_tab(ui, text, url).on_hover_text(url);
-    };
-    link(ui, cat.tf("update_check.up.download", &[("v", "OpenConstructionDesign")]), DESKTOP_PAGE);
-    for (name, url) in KEY_PAGES {
-        link(ui, format!("{} · {name}", cat.t("ai.simple.get_key")), url);
+/// Under the "AI is off in the page" text: the way to the desktop program.
+pub fn ai_links(ui: &mut egui::Ui, th: &ddc_ui::Theme, cat: &ddc_ui::Catalog) {
+    let label = cat.t("web_files.get_desktop");
+    if ddc_ui::widgets::Button::primary(&label).show(ui, th).on_hover_text(DESKTOP_PAGE).clicked() {
+        // a new tab: the page holds the person's model, leaving it would drop it
+        ui.ctx().open_url(egui::OpenUrl::new_tab(DESKTOP_PAGE));
     }
 }
 
@@ -286,11 +281,7 @@ mod tests {
     use ddc_geom::v2;
 
     #[test]
-    fn the_key_links_are_the_pages_the_ai_settings_use() {
-        let pages: Vec<&str> = crate::ai::ui::simple::VENDORS.iter().map(|v| v.key_page).collect();
-        for (name, url) in KEY_PAGES {
-            assert!(pages.contains(&url), "{name}: {url} is not a vendor key page");
-        }
+    fn the_desktop_link_is_our_releases_page() {
         assert!(DESKTOP_PAGE.starts_with("https://github.com/datadrivenconstruction/"));
     }
 
