@@ -239,6 +239,9 @@
     const until = performance.now() + ASSET_WAIT_MS;
     for (let quiet = 0; quiet < 3 && performance.now() < until && !stopped; quiet = pending.size ? 0 : quiet + 1) await paint();
     if (stopped) throw new Error("stopped");
+    // the first view is 3D; a phone and a browser without a graphics card keep the plan, their 3D takes long
+    const view = q.get("view");
+    if (view === "3d" || (view !== "plan" && matchMedia("(min-width: 900px) and (any-pointer: fine)").matches && hasGpu())) await show3d();
     within = 1; step = 5; clearInterval(tick); show();
     const keep = () => { try { localStorage.setItem(KEY, ed.locale()); } catch { /* private window */ } };
     addEventListener("pagehide", keep);
@@ -253,6 +256,34 @@
       console.error(e);
       halt(t.fail);
     }
+  }
+
+  function hasGpu() {
+    try {
+      const gl = document.createElement("canvas").getContext("webgl2"), info = gl.getExtension("WEBGL_debug_renderer_info");
+      const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      gl.getExtension("WEBGL_lose_context")?.loseContext();
+      return !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name);
+    } catch { return false; }
+  }
+
+  // the editor has no host command for a view: the page clicks its "3D" button, found in the drawn text
+  async function show3d() {
+    try {
+      ed.watch_screen(true);
+      let hit;
+      for (let i = 0; i < 30 && !hit; i++) { await paint(); hit = JSON.parse(ed.screen() || "{}").texts?.find((x) => x.t === "3D"); }
+      if (hit) {
+        const c = $("ddc"), r = c.getBoundingClientRect();
+        const at = { clientX: r.left + hit.x + hit.w / 2, clientY: r.top + hit.y + hit.h / 2, bubbles: true, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0 };
+        for (const [type, buttons] of [["pointermove", 0], ["pointerdown", 1], ["pointerup", 0], ["pointerleave", 0]]) {
+          c.dispatchEvent(new PointerEvent(type, { ...at, buttons }));
+          await paint();
+        }
+        for (let i = 0; i < 3; i++) await paint();
+      }
+      ed.watch_screen(false);
+    } catch (e) { console.warn(`3d view: ${e}`); }
   }
 
   // for cards of the site around the editor: when it is ready, and whether the person is busy
