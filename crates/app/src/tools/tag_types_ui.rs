@@ -594,16 +594,16 @@ fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &
 }
 
 /// The window with a stored type of several lines, at the question before a delete.
-#[cfg(test)]
-pub(crate) fn open_asking(ed: &mut Editor) {
+pub(crate) fn open_asking(ed: &mut Editor) -> Result<(), String> {
     let mut d = Dlg::new(ed, &[]);
     d.start(&[], false);
     if let Some(t) = &mut d.draft {
         t.rows.extend(TagSrc::of(d.cat).iter().map(|s| vec![TagPart::new(s.clone())]));
     }
-    d.save(ed).expect("a new type is saved");
+    d.save(ed)?;
     d.ask_delete = true;
     ST.with(|s| *s.borrow_mut() = Some(d));
+    Ok(())
 }
 
 #[cfg(test)]

@@ -123,6 +123,13 @@ fn ask_id() -> egui::Id {
     egui::Id::new("area_scheme.ask_delete")
 }
 
+/// The question of the shown scheme, as its Delete button asks it; for pictures.
+pub(crate) fn ask_shown(ctx: &egui::Context, ed: &Editor) {
+    if let Some(s) = &ed.area_scheme {
+        ui_kit::asking(ctx, ask_id(), &s.scheme, true);
+    }
+}
+
 /// The scheme has an area on some level, or that cannot be read.
 fn holds_areas(m: &Model, scheme: &str) -> bool {
     let empty = |level: i64| matches!(m.scheme_areas(scheme, level), Ok(a) if a.is_empty());
