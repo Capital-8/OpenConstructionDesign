@@ -802,15 +802,8 @@ fn move_value(s: &str, rotate: bool, ed: &Editor) -> Option<f32> {
 
 /// The click target while the scene index is still building: exact hits, the same filter
 /// and Tab position as hover.
-fn exact_target(
-    ed: &Editor,
-    bodies: &Bodies,
-    scene: &Scene,
-    ray: Option<&Ray>,
-    q: &pick::Query,
-    cycle: usize,
-) -> Option<Target> {
-    let hits = ray.map_or_else(Vec::new, |r| bodies.hits_in(scene, r, q));
+fn exact_target(ed: &Editor, bodies: &Bodies, scene: &Scene, cam: &Cam, at: Option<Pos2>, q: &pick::Query, cycle: usize) -> Option<Target> {
+    let hits = at.map_or_else(Vec::new, |p| bodies.pointed(scene, cam, p, q));
     crate::pick_rules::choose(&crate::pick_rules::filter3(ed, hits), cycle).map(|h| h.target)
 }
 
@@ -1119,43 +1112,51 @@ impl Edit3d {
             }
             None => vec![],
         };
-        // on nothing: a thin element some pixels away, while no tool wants the point itself
-        let picks = matches!(self.tool, Tool::Select) && !pending && !plan_route::takes_pointer(ed);
-        if let (true, Some(p)) = (picks && ray_hits.is_empty(), pointer) {
-            let key = pick_fast::HitKey::new(bodies, scene, &cam, p, &q);
-            ray_hits = match &self.thin_memo {
-                Some((k, v)) if *k == key => v.clone(),
-                _ => {
-                    let v: Vec<_> = bodies.thin_px(scene, &cam, p, &q).into_iter().collect();
-                    self.thin_memo = Some((key, v.clone()));
-                    v
+        // what a click takes: thin elements some pixels away too, while no tool wants the point itself
+        let picks = matches!(self.tool, Tool::Select | Tool::Box | Tool::Host(_)) && !plan_route::takes_pointer(ed);
+        let mut offered = match pointer.filter(|_| picks) {
+            Some(p) => {
+                let key = pick_fast::HitKey::new(bodies, scene, &cam, p, &q);
+                match &self.thin_memo {
+                    Some((k, v)) if *k == key => v.clone(),
+                    _ => {
+                        let thin = bodies.thin_px(scene, &cam, p, &q, &ray_hits).0;
+                        let v = bodies.with_thin(scene, &cam, p, ray_hits.clone(), &thin);
+                        self.thin_memo = Some((key, v.clone()));
+                        v
+                    }
                 }
-            };
-        }
+            }
+            None => ray_hits.clone(),
+        };
         let old = bodies.out_of_date(ed, scene);
         ray_hits.retain(|h| !old.contains(&h.body));
+        offered.retain(|h| !old.contains(&h.body));
         // behind a part shown moved nothing is hovered or picked; what is in front of it is
         if let (Some(p), Some(look)) = (pointer, view.ray_at(rect.center())) {
             ray_hits.retain(|h| !ed.joint_view.hides(p, h.point.dot(look.dir)));
+            offered.retain(|h| !ed.joint_view.hides(p, h.point.dot(look.dir)));
         }
         // hover, Tab and click share one list: the status bar filter and pins apply to all
         // on a handle of the section and while it is pulled nothing under the pointer is offered
         let pulling = view.section_hover || view.boxed.active().is_some() || view.boxed.hold;
         let hits = match &self.drag {
-            None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, ray_hits.clone()),
+            None | Some(Drag3::Box { .. }) => crate::pick_rules::filter3(ed, offered),
             // a body not yet moved is still a click: it needs what it was released over
             Some(Drag3::Gizmo { .. }) if self.body.is_some_and(|b| !b.live) => {
-                crate::pick_rules::filter3(ed, ray_hits.clone())
+                crate::pick_rules::filter3(ed, offered)
             }
             _ => vec![],
         };
         let hits = if pulling { vec![] } else { hits };
         let hit = crate::pick_rules::choose(&hits, self.cycle);
         self.hover = hit.as_ref().map(|h| h.target);
-        self.cursor_pt = hit
+        // a point is asked of the surface under the pointer, not of a thin element beside it
+        let under = if hits.is_empty() { None } else { crate::pick_rules::filter3(ed, ray_hits.clone()).first().copied() };
+        self.cursor_pt = under
             .map(|h| h.point)
             .or_else(|| ray.as_ref().and_then(|r| self.plane.hit(r)));
-        self.drop_component(ui, ed, pointer, hit.as_ref(), z0);
+        self.drop_component(ui, ed, pointer, under.as_ref(), z0);
         view.hovered = hit.as_ref().and_then(|h| match &bodies.list[h.body].src {
             Src::Scene(ms) => ms.first().map(|&i| scene.meshes[i].element),
             Src::Inst { g, k } => scene
@@ -1645,7 +1646,7 @@ impl Edit3d {
             After::Click => {
                 self.drag = None;
                 let t = if pending {
-                    exact_target(ed, bodies, scene, ray.as_ref(), &exact, self.cycle)
+                    exact_target(ed, bodies, scene, &cam, pointer, &exact, self.cycle)
                 } else {
                     hit.as_ref().map(|h| h.target)
                 };
@@ -1719,7 +1720,7 @@ impl Edit3d {
         let labels = measure_saved::draw3d(&painter, &cam, ed, fg, bg, ov.warning, selected);
         // an armed markup takes the click: the surface under the pointer, else the level plane
         let level_pt = ray.as_ref().and_then(|r| ray_plane(r, Vec3::new(0.0, 0.0, z0 as f32), Vec3::Z)).map(|x| x.1);
-        let mk_p = hit.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
+        let mk_p = under.as_ref().map(|h| h.point).or(level_pt).map(|v| [f64::from(v.x), f64::from(v.y), f64::from(v.z)]);
         let to3 = |p: [f64; 3]| cam.to_screen(Vec3::new(p[0] as f32, p[1] as f32, p[2] as f32));
         if crate::markup_tool::frame3d(ui, &painter, ed, click, mk_p, &to3) {
             return;
@@ -1730,7 +1731,7 @@ impl Edit3d {
         match self.tool {
             Tool::Select if click && !routed => {
                 let t = if pending {
-                    exact_target(ed, bodies, scene, ray.as_ref(), &exact, self.cycle)
+                    exact_target(ed, bodies, scene, &cam, pointer, &exact, self.cycle)
                 } else {
                     hit.as_ref().map(|h| h.target)
                 };
@@ -2059,7 +2060,7 @@ impl Edit3d {
             }
             Tool::Host(op) => {
                 let t = if click && pending {
-                    exact_target(ed, bodies, scene, ray.as_ref(), &exact, self.cycle)
+                    exact_target(ed, bodies, scene, &cam, pointer, &exact, self.cycle)
                 } else {
                     hit.as_ref().map(|h| h.target)
                 };
@@ -2309,7 +2310,10 @@ impl Edit3d {
                 let seen = bodies.hits_at(scene, &r, &full, at);
                 crate::pick_rules::choose(&crate::pick_rules::filter3(ed, seen), 0).map(|h| h.target)
             })
-            .or_else(|| exact_target(ed, bodies, scene, Some(&r), &full, 0));
+            .or_else(|| {
+                let seen = bodies.hits_in(scene, &r, &full);
+                crate::pick_rules::choose(&crate::pick_rules::filter3(ed, seen), 0).map(|h| h.target)
+            });
         if t.is_some() {
             self.click_select(ed, t, SelMods::Replace);
         }
