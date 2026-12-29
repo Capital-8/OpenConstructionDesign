@@ -48,6 +48,7 @@ pub struct Outcome {
     pub kept_local: usize,
     pub conflicts: usize,
     pub removed: usize,
+    pub added: usize,
     /// Locked parameter values the file would change, kept: (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
     /// IFC classes of component categories the file chose and this project did not take.
@@ -64,6 +65,7 @@ impl Outcome {
         rep.kept_local = self.kept_local;
         rep.conflicts = self.conflicts;
         rep.removed = self.removed;
+        rep.added = self.added;
         rep.locked = self.locked;
         rep.classes_left = self.classes_left;
         rep.warnings.extend(self.warnings);
@@ -2447,6 +2449,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     super::loads::commit(db, &mut *lk.snaps, &lk.source, &pl.loads, &mut lk.sync.warnings)?;
     lk.sync.missing = lk.linked.keys().filter(|g| !lk.seen.contains(*g)).count();
     lk.sync.removed = isrc::finish(db, &mut *lk.snaps, &mut lk.merge, &lk.seen, pl)?;
+    lk.sync.added = lk.merge.stats.added;
     lk.sync.kept_local = lk.merge.stats.kept_local;
     lk.sync.conflicts = lk.merge.stats.conflicts;
     lk.sync.locked = std::mem::take(&mut lk.merge.stats.locked);

@@ -4,7 +4,8 @@
 //! and the system and flow of a connected port.
 
 use ddc_geom::component::gen::{window, WindowKind};
-use ddc_io::ifc::{export_ifc, import_ifc};
+use ddc_io::ifc::{commit_plan_with, export_ifc, import_ifc, plan_bytes};
+use ddc_model::source::Policy;
 use ddc_model::{
     CompHost, CompSpec, LayerSpec, Model, PipeMaterial, RunSpec, Swing, SystemKind, WallSpec,
 };
@@ -111,4 +112,34 @@ fn a_port_moved_or_disconnected_here_stays_so() {
     m.sql().execute("UPDATE mep_port SET system=NULL", []).unwrap();
     read(&mut m, &export_ifc(&p).unwrap());
     assert_eq!(port(&m), (None, Some(1.2)), "disconnected here");
+}
+
+#[test]
+fn an_updated_file_says_what_it_added_and_removed() {
+    let mut p = Model::open(":memory:").unwrap();
+    let level = p.add_level("L1", 0.0).unwrap();
+    let wall_type = p.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = |p: &mut Model, y: f64| {
+        p.add_wall(&WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+            .unwrap()
+    };
+    wall(&mut p, 0.0);
+    wall(&mut p, 4.0);
+    let gone = wall(&mut p, 8.0);
+    let first = export_ifc(&p).unwrap();
+    p.sql().execute("DELETE FROM wall WHERE id=?1", [gone]).unwrap();
+    wall(&mut p, 12.0);
+    wall(&mut p, 16.0);
+    let second = export_ifc(&p).unwrap();
+
+    let mut m = Model::open(":memory:").unwrap();
+    let r = import_ifc(&mut m, first.as_bytes()).unwrap();
+    assert!(!r.changes().iter().any(|l| l.contains("in the file were added")), "{:?}", r.changes());
+    let plan = plan_bytes(second.as_bytes()).unwrap();
+    let r = commit_plan_with(&mut m, &plan, Policy { delete_removed: true, allow_mass_change: false }).unwrap();
+    assert_eq!(one::<i64>(&m, "SELECT COUNT(*) FROM wall"), 4);
+    let said = r.changes();
+    for line in ["2 elements new in the file were added", "1 elements the file no longer has were removed"] {
+        assert!(said.iter().any(|l| l == line), "{line}: {said:?}");
+    }
 }
