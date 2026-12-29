@@ -998,7 +998,8 @@ impl ModTool {
     pub fn click(&mut self, ed: &mut Editor, p: V2) -> Out {
         if self.selecting {
             // the same element a Select click takes, by the same filter
-            if let Some(s) = crate::pick_rules::target_at(ed, p) {
+            let note = crate::annot_text::hits(ed, p, self.r).into_iter().map(Sel::Anno).find(|s| ed.pick_filter.allows(ed, *s));
+            if let Some(s) = note.or_else(|| crate::pick_rules::target_at(ed, p)) {
                 if let Some(i) = self.targets.iter().position(|x| *x == s) {
                     self.targets.remove(i);
                 } else {
