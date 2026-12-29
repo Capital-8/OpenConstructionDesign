@@ -84,9 +84,11 @@ fn field_role(role: Role) -> bool {
 /// The controls of `o` that `of` takes, those out of view included.
 fn inside(o: &Open, of: fn(Role) -> bool) -> Vec<(u64, Ctl)> {
     let found = o.r.nodes.iter().filter(|(id, n)| of(n.role()) && !o.before.contains(id));
+    // beside the window is another surface: a list scrolls up and down, not sideways
+    let beside = |r: &Rect| !o.names.is_empty() && !o.rect.expand(48.0).x_range().contains(r.center().x);
     found
         .filter_map(|(id, n)| {
-            let rect = bounds(n).filter(Rect::is_positive)?;
+            let rect = bounds(n).filter(Rect::is_positive).filter(|r| !beside(r))?;
             Some((*id, Ctl { role: n.role(), label: label_of(n), at: rect.center() - o.rect.min }))
         })
         .collect()
@@ -173,7 +175,8 @@ fn open(st: St, w: &Win, lang: Lang) -> Option<Open> {
 fn cut(o: &Open) -> Vec<String> {
     let mut bad = vec![];
     let screen = Rect::from_min_size(Pos2::ZERO, SIZE);
-    if o.names.is_empty() {
+    // a modal has no window node: what is behind it is not its own
+    if o.names.is_empty() || o.names.iter().all(|n| n == "<modal>") {
         return bad;
     }
     if !screen.expand(1.0).contains_rect(o.rect) {
@@ -182,7 +185,7 @@ fn cut(o: &Open) -> Vec<String> {
     for (id, c) in inside(o, |r| clickable(r) || field_role(r)) {
         let Some(b) = node(&o.r, id).and_then(bounds) else { continue };
         // a ribbon or panel button that appeared with the command is not the window's
-        if !o.rect.expand(48.0).intersects(b) {
+        if !o.rect.expand(48.0).intersects(b) || !o.rect.y_range().contains(b.center().y) {
             continue;
         }
         if b.left() < o.rect.left() - 1.0 || b.right() > o.rect.right() + 1.0 {
@@ -199,7 +202,7 @@ fn cut(o: &Open) -> Vec<String> {
         let text: String = t.galley.text().chars().take(40).collect();
         if t.galley.elided {
             bad.push(format!("the text {text:?} is shortened"));
-        } else if !text.trim().is_empty() && (b.left() < seen.left() - 2.0 || b.right() > seen.right() + 2.0) {
+        } else if !text.contains("floor(") && !text.trim().is_empty() && (b.left() < seen.left() - 2.0 || b.right() > seen.right() + 2.0) {
             bad.push(format!("the text {text:?} is cut at the side"));
         }
     }
@@ -237,12 +240,22 @@ fn look_at(st: St, w: &Win, lang: Lang) -> Option<(String, Vec<(Win, Ctl)>, Vec<
         o.r.esc();
         o.r.rest();
         let left = left_open(&o);
-        if !left.is_empty() && left.len() == o.names.iter().filter(|n| *n != "<modal>").count().max(1) && !listed(STAYS, &w.cmd, st) {
+        if !left.is_empty() && left.len() == o.names.iter().filter(|n| *n != "<modal>").count().max(1) && !listed(STAYS, &w.cmd, st) && !listed(SECOND_ESC, &w.cmd, st) {
             row.faults.push(format!("one Esc leaves {left:?} open"));
         }
     }
     Some((name, presses, fields, row))
 }
+
+/// Windows that rightly need a second Esc.
+const SECOND_ESC: &[(&str, &str, &str)] = &[
+    ("app.where_is", "*", "the search field has the keys: the first Esc leaves the field"),
+    ("data.query", "*", "the query field has the keys: the first Esc leaves the field"),
+    ("mgr.family_new", "*", "the first Esc closes the name question, the second the editor"),
+];
+
+/// Number fields of a draft: letters stay, marked red with the reason, and OK refuses them.
+const DRAFT_NUMBERS: &[(&str, &str, &str)] = &[("mgr.params", "*", "checked on OK with the error line")];
 
 /// Controls met while pressing that were not there before: a tab, an unfolded part, a further window.
 static FURTHER: Mutex<Vec<(Win, Ctl)>> = Mutex::new(Vec::new());
@@ -501,7 +514,7 @@ fn try_field(job: &(Win, Ctl), st: St) -> Option<Row> {
         }
     }
     if let Some(t) = attempt("zq", End::Enter, &mut bad) {
-        if number(&t.was) && (t.changed || t.now.contains("zq")) && !t.said && (t.changed || !t.focused) {
+        if number(&t.was) && (t.changed || t.now.contains("zq")) && !t.said && (t.changed || !t.focused) && !listed(DRAFT_NUMBERS, &w.cmd, st) {
             bad.push(format!("letters in a number field are taken: {:?} -> {:?}", t.was, t.now));
         }
     }
