@@ -2084,3 +2084,54 @@ fn a_fresh_export_declares_kilograms_and_is_read_back_in_them() {
         assert!((kg - 2.0).abs() < 1e-9, "{key}: {kg}");
     }
 }
+
+fn notes(m: &Model, kind: &str, id: i64) -> Vec<(String, SqlValue)> {
+    let all = m.props(kind, id).unwrap().into_iter();
+    all.filter(|p| p.0.ends_with("Note")).map(|p| (p.0, p.1)).collect()
+}
+
+/// A property without a set name goes into the source and is the same property after a reading.
+#[test]
+fn a_property_without_a_set_is_written_and_read_back_under_its_key() {
+    let value = |t: &str| SqlValue::Text(t.into());
+    for s in SCHEMAS {
+        let mut f = setup("plain", s);
+        let (kind, id) = f.row(WALL);
+        for said in [Some("checked"), Some("again"), None] {
+            f.m.set_prop(&kind, id, "Note", said.map(|t| (value(t), ""))).unwrap();
+            let p = put_over_source(&f);
+            assert!(p.will_not.is_empty(), "{s} {said:?}: {:?}", p.will_not);
+            assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(false), "{s} {said:?}: after the save");
+            let text = fs::read_to_string(&f.src).unwrap();
+            let lines = text.matches("=IFCPROPERTYSINGLEVALUE('Note'").count();
+            assert_eq!(lines, usize::from(said.is_some()), "{s} {said:?}");
+            fs::write(&f.src, format!("{text}\n")).unwrap();
+            import_ifc_file(&mut f.m, &f.src).unwrap();
+            let want: Vec<_> = said.map(|t| ("Note".to_string(), value(t))).into_iter().collect();
+            assert_eq!(notes(&f.m, &kind, id), want, "{s} {said:?}: read again");
+            assert!(f.m.conflicts(None).unwrap().is_empty(), "{s} {said:?}");
+            assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(false), "{s} {said:?}: after the reading");
+        }
+    }
+}
+
+/// The file has `Properties.Note` of its own: a `Note` made here is not written over it.
+#[test]
+fn a_property_without_a_set_does_not_replace_one_of_the_file() {
+    let own = "IFCPROPERTYSET('0000000000000000000130',#4,'Properties',$,(#130))";
+    let lines = format!(
+        "#130=IFCPROPERTYSINGLEVALUE('Note',$,IFCTEXT('theirs'),$);\n#131={own};\n\
+         #132=IFCRELDEFINESBYPROPERTIES('0000000000000000000132',#4,$,$,(#41),#131);\n{SKIPPED}"
+    );
+    let mut f = setup_text("plain-own", "IFC4", &fixture("IFC4").replace(SKIPPED, &lines));
+    let (kind, id) = f.row(WALL);
+    f.m.set_prop(&kind, id, "Note", Some((SqlValue::Text("mine".into()), ""))).unwrap();
+    f.m.set_source_prop(&kind, id, "Own.Fire", SqlValue::Text("EI 90".into()), "").unwrap();
+    let p = put_over_source(&f);
+    assert_eq!(p.will_not, [(kind.clone(), REASON_PROP.to_string())]);
+    assert!(fs::read_to_string(&f.src).unwrap().contains("IFCTEXT('theirs')"));
+    import_ifc_file(&mut f.m, &f.src).unwrap();
+    let said = |t: &str| SqlValue::Text(t.into());
+    let want = [("Note".to_string(), said("mine")), ("Properties.Note".to_string(), said("theirs"))];
+    assert_eq!(notes(&f.m, &kind, id), want);
+}
