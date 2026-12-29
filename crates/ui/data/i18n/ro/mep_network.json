@@ -12,7 +12,7 @@
  "tool.disconnect": "Deconectează",
  "tool.route": "Traseu automat",
  "hint.conduit.first": "Tub: primul punct al traseului · Esc pentru anulare",
- "hint.conduit.next": "Tub: următorul punct · Enter sau clic pe o rețea pentru a termina · Esc pentru anulare",
+ "hint.conduit.next": "Tub: următorul punct · Enter sau clic pe o rețea pentru a termina · Esc — elimină ultimul punct; fără puncte — anulează",
  "hint.terminal.place": "Terminal de aer: alegeți locul · Spațiu pentru rotire · Esc pentru ieșire",
  "hint.fixture.place": "Obiect sanitar: alegeți locul · Spațiu pentru rotire · Esc pentru ieșire",
  "hint.light.place": "Corp de iluminat: alegeți locul · Esc pentru ieșire",

@@ -12,7 +12,7 @@
  "tool.disconnect": "Lepas koneksi",
  "tool.route": "Rute otomatis",
  "hint.conduit.first": "Conduit: titik pertama rute · Esc untuk batal",
- "hint.conduit.next": "Conduit: titik berikutnya · Enter atau klik jaringan untuk selesai · Esc untuk batal",
+ "hint.conduit.next": "Conduit: titik berikutnya · Enter atau klik jaringan untuk selesai · Esc — hapus titik terakhir; tanpa titik — batal",
  "hint.terminal.place": "Terminal udara: pilih lokasi · Spasi untuk memutar · Esc untuk keluar",
  "hint.fixture.place": "Perlengkapan sanitasi: pilih lokasi · Spasi untuk memutar · Esc untuk keluar",
  "hint.light.place": "Lampu: pilih lokasi · Esc untuk keluar",

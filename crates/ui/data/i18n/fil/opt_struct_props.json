@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Strip footing: i-click ang pader (o unang punto kung naka-off ang Pick host) · Esc — kanselahin",
  "hint.strip_footing.end": "Strip footing: piliin ang dulong punto · Esc — kanselahin",
  "hint.raft.first": "Foundation slab: piliin ang unang punto ng outline · Esc — kanselahin",
- "hint.raft.next": "Foundation slab: susunod na punto · Enter — tapusin · Esc — kanselahin",
+ "hint.raft.next": "Foundation slab: susunod na punto · Enter — tapusin · Esc — alisin ang huling point; kung wala nang point, kanselahin",
  "hint.brace.first": "Brace: piliin ang simulang punto (dumidikit sa column/beam) · Esc — kanselahin",
  "hint.brace.end": "Brace: piliin ang dulong punto · Esc — kanselahin",
  "hint.truss.first": "Truss: piliin ang simula ng bottom chord · Esc — kanselahin",

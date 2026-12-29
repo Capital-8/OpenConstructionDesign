@@ -12,7 +12,7 @@
  "tool.disconnect": "Disconnect",
  "tool.route": "Auto route",
  "hint.conduit.first": "Conduit: first point of the route · Esc to cancel",
- "hint.conduit.next": "Conduit: next point · Enter or click a network to finish · Esc to cancel",
+ "hint.conduit.next": "Conduit: next point · Enter or click a network to finish · Esc — remove the last point, with no points — cancel",
  "hint.terminal.place": "Air terminal: pick the location · Space to rotate · Esc to exit",
  "hint.fixture.place": "Plumbing fixture: pick the location · Space to rotate · Esc to exit",
  "hint.light.place": "Light: pick the location · Esc to exit",

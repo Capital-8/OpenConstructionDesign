@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Fundație continuă: faceți clic pe un perete (sau pe primul punct, cu gazda dezactivată) · Esc — anulare",
  "hint.strip_footing.end": "Fundație continuă: alegeți punctul final · Esc — anulare",
  "hint.raft.first": "Placă de fundare: alegeți primul punct al conturului · Esc — anulare",
- "hint.raft.next": "Placă de fundare: următorul punct · Enter — finalizare · Esc — anulare",
+ "hint.raft.next": "Placă de fundare: următorul punct · Enter — finalizare · Esc — elimină ultimul punct; fără puncte — anulează",
  "hint.brace.first": "Diagonală: alegeți punctul de start (se fixează pe un stâlp sau o grindă) · Esc — anulare",
  "hint.brace.end": "Diagonală: alegeți punctul final · Esc — anulare",
  "hint.truss.first": "Fermă: alegeți începutul tălpii inferioare · Esc — anulare",

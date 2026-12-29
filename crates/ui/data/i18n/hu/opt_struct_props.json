@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Sávalap: kattintson egy falra (vagy az első pontra, ha a befogadó kiválasztása ki van kapcsolva) · Esc — megszakítás",
  "hint.strip_footing.end": "Sávalap: jelölje ki a végpontot · Esc — megszakítás",
  "hint.raft.first": "Alaplemez: jelölje ki az első körvonalpontot · Esc — megszakítás",
- "hint.raft.next": "Alaplemez: következő pont · Enter — befejezés · Esc — megszakítás",
+ "hint.raft.next": "Alaplemez: következő pont · Enter — befejezés · Esc — az utolsó pont törlése, pontok nélkül — mégse",
  "hint.brace.first": "Merevítés: jelölje ki a kezdőpontot (pillérhez/gerendához illeszkedik) · Esc — megszakítás",
  "hint.brace.end": "Merevítés: jelölje ki a végpontot · Esc — megszakítás",
  "hint.truss.first": "Rácsos tartó: jelölje ki az alsó öv kezdőpontját · Esc — megszakítás",

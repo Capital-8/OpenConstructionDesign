@@ -12,7 +12,7 @@
  "tool.disconnect": "断开",
  "tool.route": "自动布线",
  "hint.conduit.first": "线管:路径起点 · Esc 取消",
- "hint.conduit.next": "线管:下一点 · Enter 或点击网络以完成 · Esc 取消",
+ "hint.conduit.next": "线管:下一点 · Enter 或点击网络以完成 · Esc — 无点时取消，有点时删除最后一点",
  "hint.terminal.place": "风口:选择位置 · 空格键旋转 · Esc 退出",
  "hint.fixture.place": "卫生洁具:选择位置 · 空格键旋转 · Esc 退出",
  "hint.light.place": "灯具:选择位置 · Esc 退出",

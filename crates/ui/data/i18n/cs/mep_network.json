@@ -12,7 +12,7 @@
  "tool.disconnect": "Odpojit",
  "tool.route": "Automatická trasa",
  "hint.conduit.first": "Chránička: první bod trasy · Esc zruší",
- "hint.conduit.next": "Chránička: další bod · Enter nebo klik na síť dokončí · Esc zruší",
+ "hint.conduit.next": "Chránička: další bod · Enter nebo klik na síť dokončí · Esc — odebrat poslední bod, bez bodů — zrušit",
  "hint.terminal.place": "Vzduchový terminál: vyberte místo · Mezerník otočí · Esc ukončí",
  "hint.fixture.place": "Instalační předmět: vyberte místo · Mezerník otočí · Esc ukončí",
  "hint.light.place": "Světlo: vyberte místo · Esc ukončí",

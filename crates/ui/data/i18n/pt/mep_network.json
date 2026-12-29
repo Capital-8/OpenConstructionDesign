@@ -12,7 +12,7 @@
  "tool.disconnect": "Desligar",
  "tool.route": "Percurso automático",
  "hint.conduit.first": "Tubo elétrico: primeiro ponto do percurso · Esc para cancelar",
- "hint.conduit.next": "Tubo elétrico: próximo ponto · Enter ou clique numa rede para terminar · Esc para cancelar",
+ "hint.conduit.next": "Tubo elétrico: próximo ponto · Enter ou clique numa rede para terminar · Esc — remove o último ponto; sem pontos — cancela",
  "hint.terminal.place": "Terminal de ar: escolha a posição · Espaço para rodar · Esc para sair",
  "hint.fixture.place": "Aparelho sanitário: escolha a posição · Espaço para rodar · Esc para sair",
  "hint.light.place": "Luminária: escolha a posição · Esc para sair",
