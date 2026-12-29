@@ -891,7 +891,7 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
         Event::Press(_) | Event::Release(_) => {}
         Event::Char(' ') => space(a),
         Event::Char(c) => {
-            if (c.is_ascii_digit() || ".,-+<@=*/()m;".contains(c)) && ed.wall_draft().input.len() < 64 {
+            if (c.is_ascii_digit() || ".,-+<@=*/()m".contains(c)) && ed.wall_draft().input.len() < 64 {
                 ed.wall_draft_mut().input.push(c);
             }
         }
