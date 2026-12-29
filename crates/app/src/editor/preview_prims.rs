@@ -5,8 +5,8 @@
 //! show the rubber band the plan shows.
 use super::Editor;
 use crate::interact::{Glyph, Interaction, Preview, Prim, Style};
-use crate::tools::{loop_shapes, Active, Shape};
-use ddc_geom::{v3, V2};
+use crate::tools::{loop_shapes, Active, Kind, Shape};
+use ddc_geom::{v2, v3, V2};
 
 impl Editor {
     pub fn preview_prims(&self) -> Preview {
@@ -73,6 +73,9 @@ impl Editor {
             if loop_shapes::active(a) {
                 let ring = loop_shapes::ring(a, to).unwrap_or_else(|_| vec![a.pts[0], to]);
                 out.0.push(self.draft_line(&ring, ring.len() > 2));
+            } else if a.kind == Kind::Route {
+                // a run goes along x, then along y: the straight distance is no length of it
+                out.0.push(self.draft_line(&[last, v2(to.x, last.y), to], false));
             } else {
                 let mut pts = a.pts.clone();
                 pts.push(to);
@@ -134,6 +137,23 @@ mod tests {
             "2500".chars().for_each(|c| ed.handle(Event::Char(c)));
             assert_eq!(dim(&ed), Some(2.5), "{kind:?}: the typed length");
         }
+    }
+
+    /// A pipe or duct run is shown with the corner it gets, as on the plan.
+    #[test]
+    fn the_draft_of_a_run_turns_where_the_run_will() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::tools::arm(&mut ed, crate::tools::Kind::Route, ddc_ui::i18n::Lang::En);
+        ed.handle(Event::Move(v2(0.0, 0.0)));
+        ed.handle(Event::Click(v2(0.0, 0.0)));
+        ed.handle(Event::Move(v2(3.0, 4.0)));
+        let p = ed.preview_prims().0;
+        let pts = p.iter().find_map(|p| match p {
+            Prim::Polyline { pts, .. } => Some(pts.iter().map(|p| (p.x, p.y)).collect::<Vec<_>>()),
+            _ => None,
+        });
+        assert_eq!(pts, Some(vec![(0.0, 0.0), (3.0, 0.0), (3.0, 4.0)]));
+        assert_eq!(dim(&ed), None, "5 m is no length of this run");
     }
 
     #[test]
