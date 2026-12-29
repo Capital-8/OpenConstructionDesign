@@ -165,6 +165,18 @@ pub fn offer(app: &EditorApp) {
     }
 }
 
+fn rect_id() -> egui::Id {
+    egui::Id::new("ddc.help.first_card.rect")
+}
+
+/// Where the card stood this frame or the last one; what shares its corner stays clear of it.
+pub fn shown(ctx: &egui::Context) -> Option<egui::Rect> {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data(|d| d.get_temp::<(u64, egui::Rect)>(rect_id()))
+        .filter(|(p, _)| *p + 1 >= pass)
+        .map(|(_, r)| r)
+}
+
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     let mut card = CARD.with(|c| c.borrow().clone());
     if !card.active {
@@ -226,7 +238,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 right
             };
         }
-        egui::Area::new(egui::Id::new("ddc.help.first_card"))
+        let area = egui::Area::new(egui::Id::new("ddc.help.first_card"))
             .order(ddc_ui::z::Z::Canvas.order())
             .pivot(egui::Align2::LEFT_BOTTOM)
             .fixed_pos(pos)
@@ -280,6 +292,8 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                         });
                     });
             });
+        let at = (ctx.cumulative_pass_nr(), area.response.rect);
+        ctx.data_mut(|d| d.insert_temp(rect_id(), at));
     }
     if toggled {
         ctx.data_mut(|d| d.insert_temp(open_id, !open));
