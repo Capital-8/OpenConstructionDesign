@@ -111,7 +111,25 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: open time (release)
         if: ${{ inputs.open_time }}
-        run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/rel" "$RUNNER_TEMP/pub"
+          gh release download v2.1.4 --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP/rel" --pattern '*-linux-x64.tar.gz' --pattern SHA256SUMS.txt
+          (cd "$RUNNER_TEMP/rel" && sha256sum --check --ignore-missing SHA256SUMS.txt)
+          tar -C "$RUNNER_TEMP/pub" -xzf "$RUNNER_TEMP"/rel/*-linux-x64.tar.gz
+          ddc=$(find "$RUNNER_TEMP/pub" -type f -name ddc | head -1)
+          "$ddc" --version
+          python3 tools/old_values.py "$ddc" old_values
+      - name: the project written
+        if: ${{ inputs.open_time }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: old-values
+          path: |
+            old_values/house_2.1.4_values.ddc.z
+            old_values/said.json
+          if-no-files-found: error
       - name: family rebuild time (release)
         if: ${{ inputs.family }}
         timeout-minutes: 45
