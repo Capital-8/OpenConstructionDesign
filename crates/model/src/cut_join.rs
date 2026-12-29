@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! How the parts a section cuts meet on the drawing. The bodies of a model overlap where walls,
+//! How the parts a section or a plan cuts meet on the drawing. The bodies of a model overlap where walls,
 //! floors and roofs meet; a drawing shows each point once. Where two cut parts overlap the one
 //! that carries more keeps the place, one material reads as one body, the layers of an element
 //! are parted by a thin line, and nothing behind the plane shows through a cut face.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use ddc_geom::poly::{area, subtract};
 use ddc_geom::predicates::point_in_ring;
@@ -118,6 +118,8 @@ struct Region {
     wide: f64,
     body: f64,
     fabric: bool,
+    /// A wall layer of a plan: what is drawn over it stays, it lies above the cut or is a symbol.
+    plan: bool,
     lo: V2,
     hi: V2,
 }
@@ -252,18 +254,37 @@ fn settle(mut ts: Vec<f64>, l: f64) -> Vec<f64> {
 
 fn read(prims: &[ViewPrim]) -> Vec<Region> {
     let mut out: Vec<Region> = vec![];
+    let mut of = vec![];
+    let mut layers = HashMap::new();
     for (prim, p) in prims.iter().enumerate() {
-        let ViewPrim::SectionCut { table, element, material, rings, holes } = p else { continue };
         let pts = |r: &[P]| r.iter().map(|&(x, y)| v2(x, y)).collect::<Vec<_>>();
-        let rings = (pts(rings), holes.iter().map(|h| pts(h)).collect::<Vec<_>>());
+        let (table, element, material, rings, layer) = match p {
+            ViewPrim::SectionCut { table, element, material, rings, holes } => {
+                (*table, *element, material, (pts(rings), holes.iter().map(|h| pts(h)).collect::<Vec<_>>()), None)
+            }
+            ViewPrim::Cut { wall, layer, material, ring } => ("wall", *wall, material, (pts(ring), vec![]), Some(*layer)),
+            _ => continue,
+        };
         if rings.0.len() < 3 {
             continue;
         }
         let (lo, hi) = bounds(&rings.0);
         let place = fabric(table);
-        let rank = (if *table == "toposolid" { 0 } else { strength(material) }, place.unwrap_or(0));
+        let rank = (if table == "toposolid" { 0 } else { strength(material) }, place.unwrap_or(0));
         let wide = width(&rings);
-        out.push(Region { wide, body: wide, prim, table, element: *element, material: material.clone(), rings, rank, core: true, fabric: place.is_some(), lo, hi });
+        if let Some(l) = layer {
+            // a short pier beside an opening is as thick as the wall it belongs to
+            let w = layers.entry((element, l)).or_insert(wide);
+            *w = w.max(wide);
+        }
+        of.push(layer.map(|l| (element, l)));
+        out.push(Region { wide, body: wide, prim, table, element, material: material.clone(), rings, rank, core: true, fabric: place.is_some(), plan: layer.is_some(), lo, hi });
+    }
+    for (r, l) in out.iter_mut().zip(&of) {
+        if let Some(w) = l.and_then(|l| layers.get(&l)) {
+            r.wide = *w;
+            r.body = *w;
+        }
     }
     // a screed is concrete too, yet the floor stands on the thick layer: of the layers of one
     // element in its strongest class, those thinner than half the thickest only cover it
@@ -272,7 +293,7 @@ fn read(prims: &[ViewPrim]) -> Vec<Region> {
     let groups: Vec<Vec<usize>> = order.chunk_by(|&a, &b| out[a].same(&out[b])).map(<[usize]>::to_vec).collect();
     for group in &groups {
         let top = group.iter().map(|&i| out[i].rank.0).max().unwrap_or(0);
-        let w: Vec<f64> = group.iter().map(|&i| width(&out[i].rings)).collect();
+        let w: Vec<f64> = group.iter().map(|&i| out[i].wide).collect();
         let most = group.iter().zip(&w).filter(|(&i, _)| out[i].rank.0 == top).map(|(_, w)| *w).fold(0.0, f64::max);
         let body = w.iter().copied().fold(0.0, f64::max);
         for (&i, w) in group.iter().zip(&w) {
@@ -429,6 +450,22 @@ pub fn join(prims: &[ViewPrim]) -> Joined {
                     out.core.push(r.fabric && r.core && r.table != "toposolid");
                 }
             }
+            ViewPrim::Cut { wall, layer, material, ring } if ring.len() >= 3 => {
+                while let Some((r, lines)) = next.next_if(|(r, _)| r.prim == i) {
+                    let pts = |v: &[V2]| v.iter().map(|q| (q.x, q.y)).collect::<Vec<P>>();
+                    // a column inside a wall leaves a hole in it: the wall goes round it in parts
+                    let mut lines = Some(lines);
+                    let mut whole = r.solid_rings();
+                    if whole.is_empty() {
+                        whole.push(r.rings.0.clone());
+                    }
+                    for ring in whole {
+                        out.prims.push(ViewPrim::Cut { wall: *wall, layer: *layer, material: material.clone(), ring: pts(&ring) });
+                        out.lines.push(lines.take().unwrap_or_default());
+                        out.core.push(r.core);
+                    }
+                }
+            }
             // a break line is drawn over the cut it ends
             ViewPrim::Edge { table, element, class, a, b } if *table != "break" => {
                 for (a, b) in shades.leaves(v2(a.0, a.1), v2(b.0, b.1)) {
@@ -461,7 +498,7 @@ impl<'a> Shades<'a> {
         let n = rs.len().clamp(1, 512);
         let step = ((x1 - x0) / n as f64).max(1e-3);
         let mut s = Shades { rs, x0, step, cols: vec![vec![]; n] };
-        for (i, r) in rs.iter().enumerate() {
+        for (i, r) in rs.iter().enumerate().filter(|(_, r)| !r.plan) {
             for c in s.span(r.lo.x - ON, r.hi.x + ON) {
                 s.cols[c].push(i);
             }

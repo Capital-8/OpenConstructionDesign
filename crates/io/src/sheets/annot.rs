@@ -222,6 +222,10 @@ const APART: f64 = 2.0;
 /// A dimension line ends on a wall when it is this close to it, mm.
 const ON_WALL: f64 = 0.35;
 
+/// An end further than this from the point it measures gets a line to it, which runs this far past, mm.
+const LED_FROM: f64 = 1.0;
+const LED_PAST: f64 = 1.0;
+
 /// Whether two lines run along each other closer than `APART`, so that they read as one.
 fn beside(a: &super::declutter::Seg, b: &super::declutter::Seg) -> bool {
     let d = [a.1[0] - a.0[0], a.1[1] - a.0[1]];
@@ -348,6 +352,15 @@ impl Ctx<'_> {
             placed.push(r);
             lines.push((da, db));
             pen.line(vec![da, db], false, self.wt.dim, DIMS);
+            // an end that stands off the wall it measures is led back to its point
+            for (p, q) in [(it.pa, da), (it.pb, db)].into_iter().filter(|(_, q)| !it.fixed && !walls.iter().any(|s| near_seg(*q, s))) {
+                let d = [q[0] - p[0], q[1] - p[1]];
+                let l = d[0].hypot(d[1]);
+                if l > LED_FROM {
+                    let at = |t: f64| [p[0] + d[0] / l * t, p[1] + d[1] / l * t];
+                    pen.line(vec![at(num(self.dim, "gap").min(l / 3.0)), at(l + LED_PAST)], false, self.wt.dim, DIMS);
+                }
+            }
             self.tick(pen, da, it.u, it.n, None);
             self.tick(pen, db, [-it.u[0], -it.u[1]], it.n, None);
             for (q, t) in &text.lines {
