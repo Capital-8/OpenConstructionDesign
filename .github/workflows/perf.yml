@@ -111,7 +111,14 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: open time (release)
         if: ${{ inputs.open_time }}
-        run: cargo test -q --release -p ddc-io --lib open_time_of_big_files_per_stage -- --nocapture 2>&1 | grep -E "OPEN-TIME|test result|panicked|error"; test ${PIPESTATUS[0]} -eq 0
+        run: cargo test --locked -p ddc-model --test old_project -- --nocapture 2>&1 | grep -E "OLD-PROJECT|test result|panicked|^error" -A8; test ${PIPESTATUS[0]} -eq 0
+      - name: the project written
+        if: ${{ inputs.open_time }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: old-project
+          path: target/old_project.ddc.z
+          if-no-files-found: error
       - name: family rebuild time (release)
         if: ${{ inputs.family }}
         timeout-minutes: 45
