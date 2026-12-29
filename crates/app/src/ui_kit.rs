@@ -1238,7 +1238,7 @@ pub fn kv_widget_w<R>(
     );
     // a bare combo box fills the column too, like the kit dropdowns given WIDGET_W
     child.spacing_mut().combo_width = w;
-    let out = add(&mut child, w);
+    let out = ddc_ui::widgets::field::in_row_named(k, || add(&mut child, w));
     #[cfg(test)]
     probe(ui, k, child.min_rect());
     ui.label("");
@@ -2277,6 +2277,30 @@ mod tests {
         assert_eq!(field_end(true, false, false, false), FieldEnd::Keep);
         assert_eq!(field_end(true, true, false, false), FieldEnd::Apply);
         assert_eq!(field_end(false, true, false, true), FieldEnd::Keep);
+    }
+
+    /// A dropdown has a name for a screen reader: its row's, or what it shows without a row.
+    #[test]
+    fn every_dropdown_has_a_name() {
+        let (ctx, th) = crate::layout_contract::driven_ctx();
+        let mut named = vec![];
+        for _ in 0..2 {
+            let out = ctx.run(egui::RawInput::default(), |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let items = ["Low", "High"];
+                    props(ui, "t", |ui| {
+                        kv_dropdown(ui, "Quality", "a", &mut 1, &items);
+                    });
+                    ddc_ui::widgets::field::dropdown(ui, &th, "b", &mut 0, &items, None);
+                });
+            });
+            let nodes = out.platform_output.accesskit_update.map(|u| u.nodes).unwrap_or_default();
+            let lists = nodes.iter().filter(|(_, n)| n.role() == egui::accesskit::Role::ComboBox);
+            named = lists.map(|(_, n)| (n.label().unwrap_or("").to_string(), n.value().unwrap_or("").to_string())).collect();
+            named.sort();
+        }
+        let want = [("Low", "Low"), ("Quality", "High")].map(|(a, b)| (a.to_string(), b.to_string()));
+        assert_eq!(named, want);
     }
 
     #[test]
