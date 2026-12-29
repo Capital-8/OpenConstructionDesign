@@ -854,6 +854,14 @@ pub(super) fn tag_line_at(c: [f64; 2], th: f64, w: f64, i: usize, n: usize, angl
     turn_pt(c, angle, [c[0] - w / 2.0, y])
 }
 
+/// The boxes of the words of the view drawn from mark `first` on.
+fn words_of<'a>(pen: &'a Pen, first: usize) -> impl Iterator<Item = [f64; 4]> + 'a {
+    pen.out[first..].iter().filter_map(|(_, m)| match m {
+        Mark::Text { pos, h, rot, s, .. } => Some(annot::text_rect(*pos, *h, *rot, s)),
+        _ => None,
+    })
+}
+
 pub(super) fn tag_half(cat: TagCat, lines: &[String], th: f64) -> (f64, f64) {
     let tw = lines.iter().map(|l| text_w(l, th)).fold(0.0, f64::max);
     if cat == TagCat::Room {
@@ -1152,6 +1160,8 @@ pub fn compose_stamped(
             sep: &sep,
         };
         let mut pending = vec![];
+        // names that fit nowhere in their rooms: placed when every other word of the view stands
+        let mut led: Vec<([f64; 2], annot::Pending)> = vec![];
         // chain figures go first: they stay on their lines, tags have room to move
         let mut chain_texts: Vec<annot::Pending> = vec![];
         let mut bubbles_at: Vec<[f64; 4]> = vec![];
@@ -1374,7 +1384,9 @@ pub fn compose_stamped(
                         let ring: Vec<Vec<[f64; 2]>> = room.iter().map(|q| q.iter().map(|p| tf(*p)).collect()).collect();
                         let taken = declutter::box_edges(&blocks);
                         let hard = [&taken[..], &walls].concat();
-                        let one = if number.is_empty() { name.as_str() } else { number.as_str() };
+                        // a ceiling plan says the finish where a plan says the number
+                        let short = !number.is_empty() && (name.is_empty() || number.chars().count() <= 8);
+                        let one = if short { number.as_str() } else { name.as_str() };
                         let mut fits = false;
                         for words in [lines, vec![one]] {
                             tag = annot::room_tag(at, &words, wt.tag, TAGS);
@@ -1395,11 +1407,8 @@ pub fn compose_stamped(
                             }
                         }
                         if !fits {
-                            let (d, lead) = declutter::name_above(tag.rect(), at, &ring);
-                            for (q, _) in &mut tag.lines {
-                                *q = [q[0] + d[0], q[1] + d[1]];
-                            }
-                            pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
+                            led.push((at, tag));
+                            continue;
                         }
                     } else if stairs.iter().chain(&walls).chain(&declutter::box_edges(&blocks)).any(|s| declutter::crosses(s, r)) {
                         let d = declutter::shift_in(r, at, [ROOM_REACH; 2], &[&roomy[..], &declutter::box_edges(&blocks)].concat(), &walls);
@@ -1477,9 +1486,11 @@ pub fn compose_stamped(
                             }
                         }
                         if !fits {
-                            let (d, lead) = declutter::name_above([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by], at, &ring);
-                            c = [c[0] + d[0], c[1] + d[1]];
-                            pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
+                            let taken: Vec<[f64; 4]> = words_of(&pen, first).chain(blocks.iter().copied()).collect();
+                            if let Some((b, lead)) = declutter::free_spot([2.0 * bx, 2.0 * by], at, &taken, &walls) {
+                                c = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+                                pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
+                            }
                         }
                     } else if named && stairs.iter().chain(&walls).chain(&declutter::box_edges(&blocks)).any(|s| declutter::crosses(s, r)) {
                         let d = declutter::shift_in(r, c, [ROOM_REACH; 2], &[&roomy[..], &declutter::box_edges(&blocks)].concat(), &walls);
@@ -1897,6 +1908,20 @@ pub fn compose_stamped(
         mask::order(&mut pen.out[first..], prims);
         chain_texts.extend(pending);
         annot::flush(&mut pen, chain_texts, &bubbles_at);
+        for (at, mut tag) in led {
+            let r = tag.rect();
+            let taken: Vec<[f64; 4]> = words_of(&pen, first).chain(blocks.iter().copied()).chain(bubbles_at.iter().copied()).collect();
+            if let Some((b, lead)) = declutter::free_spot([r[2] - r[0], r[3] - r[1]], at, &taken, &walls) {
+                for (q, _) in &mut tag.lines {
+                    *q = [q[0] + b[0] - r[0], q[1] + b[1] - r[1]];
+                }
+                pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
+            }
+            // with no free place the name stands where its room is
+            for (q, t) in &tag.lines {
+                pen.text(*q, tag.h, tag.rot, t, tag.layer);
+            }
+        }
         let inner = if small { vec![] } else { annot::said_once(inner) };
         actx.flush_inner(&mut pen, inner, &walls, &faint, &blocks);
         ddc_model::perf::timed("sheet.gaps", || declutter::break_lines(pen.out, k, first));
