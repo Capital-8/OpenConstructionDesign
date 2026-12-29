@@ -104,19 +104,8 @@ pub fn from_modify(t: ddc_model::Target) -> Option<Target> {
         T::Mass(i) => Target::new(Cat::Ext(crate::scene_ids::EXT_MASS), i),
         T::Topo(i) => Target::new(Cat::Ext(crate::scene_ids::EXT_TOPO), i),
         T::Roof(i) => Target::new(Cat::Roof, i),
-        T::Stair(i) => Target::new(Cat::Stair, i),
-        T::Railing(i) => Target::new(Cat::Railing, i),
         _ => return None,
     })
-}
-
-/// Stairs and railings move in 3D by their own values; their copies are the plan operation's.
-fn datum(t: &Target) -> Option<ddc_model::Target> {
-    match t.cat {
-        Cat::Stair => Some(ddc_model::Target::Stair(t.id)),
-        Cat::Railing => Some(ddc_model::Target::Railing(t.id)),
-        _ => None,
-    }
 }
 
 /// Transform targets; `copy` copies (supported for plan edits, columns, beams,
@@ -352,14 +341,11 @@ fn run(
                     .filter(|t| t.cat == Cat::Roof)
                     .map(|t| ddc_model::Target::Roof(t.id)),
             );
-            if copy {
-                mv.extend(ts.iter().filter_map(datum));
-            }
             if !mv.is_empty() && (flat || copy) {
                 if copy {
                     let new = m.copy_elements(&mv, &[(dx, dy)])?;
                     *n += 1;
-                    zs.retain(|t| t.modify().is_none() && t.cat != Cat::Roof && datum(t).is_none());
+                    zs.retain(|t| t.modify().is_none() && t.cat != Cat::Roof);
                     zs.extend(new.into_iter().filter_map(from_modify));
                 } else {
                     m.move_elements(&mv, (dx, dy))?;
@@ -510,23 +496,7 @@ fn run(
                         m.move_mesh(id, (dx, dy, dz))?;
                         *n += 1;
                     }
-                    // a copy is in place in plan already; only its height is left
-                    Cat::Stair if lift => {
-                        let mut s = m.stair(id)?;
-                        s.base_offset += dz;
-                        s.top_offset += dz;
-                        m.update_stair(id, &s)?;
-                        *n += 1;
-                    }
-                    Cat::Railing if lift => {
-                        let p = m.railing_path(id)?;
-                        if !p.is_empty() && m.railing_follows(id)?.is_none() {
-                            let p: Vec<_> = p.iter().map(|q| (q.0, q.1, q.2 + dz)).collect();
-                            m.set_railing_path(id, &p)?;
-                            *n += 1;
-                        }
-                    }
-                    Cat::Mesh if copy => return Err(bad("e3d.err.copy")),
+                    Cat::Stair | Cat::Railing | Cat::Mesh => return Err(bad("e3d.err.copy")),
                     _ => {}
                 }
             }
@@ -564,9 +534,6 @@ fn run(
                     write_run(m, ts, t.id, &r)?;
                     *n += 1;
                 }
-            }
-            if copy {
-                plan_ts.extend(ts.iter().filter_map(datum));
             }
             if !plan_ts.is_empty() {
                 m.rotate_elements(&plan_ts, c, a, copy)?;
@@ -673,6 +640,7 @@ fn run(
                         }
                         *n += 1;
                     }
+                    Cat::Stair | Cat::Railing => return Err(bad("e3d.err.copy")),
                     Cat::Mesh => return Err(bad("e3d.err.unsupported")),
                     _ => {}
                 }
