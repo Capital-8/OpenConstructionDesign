@@ -149,8 +149,9 @@ fn a_save_during_a_deletion_finds_all_of_it_or_none() {
         Ok(n)
     };
     h.m.sql().create_scalar_function("saved_now", 0, FunctionFlags::SQLITE_UTF8, look).unwrap();
+    // of this connection only: a trigger in the file may not call a function of the program
     for t in ["anno", "wall", "slab", "room"] {
-        h.m.sql().execute_batch(&format!("CREATE TRIGGER look_{t} AFTER DELETE ON {t} BEGIN SELECT saved_now(); END")).unwrap();
+        h.m.sql().execute_batch(&format!("CREATE TEMP TRIGGER look_{t} AFTER DELETE ON main.{t} BEGIN SELECT saved_now(); END")).unwrap();
     }
     delete_mixed(&mut h, line);
     let seen = seen.lock().unwrap().clone();
