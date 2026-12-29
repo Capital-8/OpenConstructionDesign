@@ -277,6 +277,7 @@ fn the_railing_drawn_stands_where_its_body_stands() {
         ("corner", vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0), v3(4.0, 3.0, 0.0)]),
         ("closed", vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0), v3(4.0, 3.0, 0.0), v3(0.0, 0.0, 0.0)]),
         ("sharp", vec![v3(0.0, 0.0, 0.0), v3(4.0, 0.0, 0.0), v3(0.5, 0.6, 0.0)]),
+        ("steep switchback", vec![v3(0.0, 0.0, 0.0), v3(2.0, 0.0, 1.4), v3(0.05, 0.35, 2.8)]),
     ];
     let shapes = [
         ("stair", StairShape::Straight),
@@ -317,6 +318,28 @@ fn the_railing_drawn_stands_where_its_body_stands() {
             for end in [lay.rail[0], lay.rail[lay.rail.len() - 1]] {
                 let d = hand.iter().flat_map(|h| &h.0).map(|p| (*p - end).len()).fold(f64::MAX, f64::min);
                 assert!(d <= half + 1e-6, "{what}: the handrail ends {d} from {end:?}");
+            }
+            // whole in the middle of every link: neither twisted nor pinched
+            for w in lay.rail.windows(2) {
+                let (d, mid) = (w[1] - w[0], (w[0] + w[1]) * 0.5);
+                if v2(d.x, d.y).len() < 0.05 {
+                    continue;
+                }
+                let level = v3(-d.y, d.x, 0.0).normalized();
+                let mut across = vec![];
+                for t in hand.iter().flat_map(|h| h.0.chunks(3)) {
+                    for (a, b) in [(t[0], t[1]), (t[1], t[2]), (t[2], t[0])] {
+                        let (s, e) = ((a - mid).dot(d), (b - mid).dot(d));
+                        if s * e < 0.0 {
+                            let q = a + (b - a) * (s / (s - e));
+                            if (q - mid).len() <= half + 1e-6 {
+                                across.push(q);
+                            }
+                        }
+                    }
+                }
+                let s = span(&across, |q| (*q - mid).dot(level));
+                assert!(s.1 - s.0 > rail.0 * 0.9, "{what}: {} wide in the middle of {w:?}", s.1 - s.0);
             }
             let part = hand.iter().map(|h| h.1).sum::<f64>() / q.rail_volume;
             assert!((0.6..0.85).contains(&part), "{what}: {part} of the volume of the body");

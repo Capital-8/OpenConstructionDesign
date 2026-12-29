@@ -1373,7 +1373,7 @@ fn loft(all: &[Section], twisted: bool) -> Mesh {
 }
 
 /// A step straight up or down.
-fn upright(a: V3, b: V3) -> bool {
+pub(crate) fn upright(a: V3, b: V3) -> bool {
     v2(b.x - a.x, b.y - a.y).len() < 1e-9
 }
 
