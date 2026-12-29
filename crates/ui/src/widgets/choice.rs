@@ -34,6 +34,7 @@ fn full_width(ui: &Ui, th: &Theme, mark_w: f32, label: &str) -> f32 {
     mark_w + space::SM + g.size().x
 }
 
+/// The place of the mark, that of the label beside it, the response and whether it is enabled.
 fn allocate(ui: &mut Ui, th: &Theme, mark_w: f32, label: &str) -> (Rect, Rect, Response, bool) {
     let gap = if label.is_empty() { 0.0 } else { space::SM };
     let w = full_width(ui, th, mark_w, label).min(ui.available_width().max(mark_w));
@@ -42,8 +43,10 @@ fn allocate(ui: &mut Ui, th: &Theme, mark_w: f32, label: &str) -> (Rect, Rect, R
         egui::pos2((rect.left() + mark_w + gap).min(rect.right()), rect.top()),
         rect.max,
     );
+    let mark = Rect::from_min_size(rect.min, Vec2::new(mark_w, rect.height()));
+    let turned = super::turned(ui);
     let enabled = ui.is_enabled();
-    (rect, text, resp, enabled)
+    (super::turn(turned, rect, mark), super::turn(turned, rect, text), resp, enabled)
 }
 
 fn paint_label(ui: &Ui, th: &Theme, rect: Rect, label: &str, enabled: bool) -> bool {
@@ -55,7 +58,8 @@ fn paint_label(ui: &Ui, th: &Theme, rect: Rect, label: &str, enabled: bool) -> b
     } else {
         th.sem().text_disabled
     };
-    paint_in(ui, rect, label, th.font(Role::Body), col, Align::Min)
+    let side = if super::turned(ui) { Align::Max } else { Align::Min };
+    paint_in(ui, rect, label, th.font(Role::Body), col, side)
 }
 
 /// Checkbox. Response is `changed()` when flipped.
@@ -104,7 +108,7 @@ fn check_named(
     label: &str,
     name: &str,
 ) -> Response {
-    let (rect, text, mut resp, enabled) = allocate(ui, th, control::CHECK, label);
+    let (mark, text, mut resp, enabled) = allocate(ui, th, control::CHECK, label);
     if resp.clicked() {
         *value = if mixed { true } else { !*value };
         resp.mark_changed();
@@ -113,7 +117,7 @@ fn check_named(
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Checkbox, enabled, on, name));
     let s = th.sem();
     let b = Rect::from_center_size(
-        egui::pos2(rect.left() + control::CHECK / 2.0, rect.center().y),
+        mark.center(),
         Vec2::splat(control::CHECK),
     );
     let filled = (on || mixed) && enabled;
@@ -193,7 +197,7 @@ pub fn toggle_bare(ui: &mut Ui, th: &Theme, on: &mut bool, name: &str) -> Respon
 }
 
 fn toggle_shown(ui: &mut Ui, th: &Theme, on: &mut bool, label: &str, name: &str) -> Response {
-    let (rect, text, mut resp, enabled) = allocate(ui, th, TOGGLE_W, label);
+    let (mark, text, mut resp, enabled) = allocate(ui, th, TOGGLE_W, label);
     if resp.clicked() {
         *on = !*on;
         resp.mark_changed();
@@ -205,7 +209,7 @@ fn toggle_shown(ui: &mut Ui, th: &Theme, on: &mut bool, label: &str, name: &str)
         .ctx()
         .animate_bool_with_time(resp.id, v, ui.style().animation_time);
     let track = Rect::from_center_size(
-        egui::pos2(rect.left() + TOGGLE_W / 2.0, rect.center().y),
+        mark.center(),
         Vec2::new(TOGGLE_W, TOGGLE_H),
     );
     let (off_c, on_c) = if enabled {
@@ -243,12 +247,12 @@ fn toggle_shown(ui: &mut Ui, th: &Theme, on: &mut bool, label: &str, name: &str)
 /// Radio button: 16 circle, 6 dot. Response is `clicked()` when chosen; the caller owns the
 /// selection. Use `radio_group` for a column of options.
 pub fn radio(ui: &mut Ui, th: &Theme, selected: bool, label: &str) -> Response {
-    let (rect, text, resp, enabled) = allocate(ui, th, control::CHECK, label);
+    let (mark, text, resp, enabled) = allocate(ui, th, control::CHECK, label);
     resp.widget_info(|| {
         egui::WidgetInfo::selected(egui::WidgetType::RadioButton, enabled, selected, label)
     });
     let s = th.sem();
-    let c = egui::pos2(rect.left() + control::CHECK / 2.0, rect.center().y);
+    let c = mark.center();
     let (fill, line) = if !enabled {
         (s.bg_sunken, s.border_subtle)
     } else if selected {
