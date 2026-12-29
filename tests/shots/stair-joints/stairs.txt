@@ -1,0 +1,49 @@
+# Straight, L, U and spiral stairs with railings, the first three on stringers: from the side, from above and close at the landings
+size 1600x1000
+ai-demo file:tests/shots/stair-joints/stairs.json
+ai-apply
+run ai.panel
+fold right=0,left=0
+quiet
+key Escape
+run view.3d
+wait 4
+cam 2.2,-7,2 2.2,0,1.8
+frames 30
+shot straight_side.png
+cam 2.2,-0.05,9 2.2,0,0
+frames 30
+shot straight_top.png
+cam 1.7,-1.5,2.4 1.7,5,1.8
+frames 30
+shot l_side.png
+cam 1.7,5.9,10 1.7,6,0
+frames 30
+shot l_top.png
+cam -0.2,8.6,3.6 2.2,5.6,1.7
+frames 30
+shot l_well.png
+cam 5.2,2.6,2.6 2.9,5,1.6
+frames 30
+shot l_landing.png
+cam 10.7,-6.5,2.4 10.7,0,1.8
+frames 30
+shot u_side.png
+cam 10.7,0.65,9 10.7,0.7,0
+frames 30
+shot u_top.png
+cam 15,-1.8,3 12,0.7,1.6
+frames 30
+shot u_landing.png
+cam 7.5,0.8,3.6 11.2,0.7,2.2
+frames 30
+shot u_well.png
+cam 14.5,-1.5,0.3 11.6,0.7,1.5
+frames 30
+shot u_under.png
+cam 10.5,0.5,2.4 10.5,7,1.8
+frames 30
+shot spiral_side.png
+cam 10.5,6.95,9 10.5,7,0
+frames 30
+shot spiral_top.png

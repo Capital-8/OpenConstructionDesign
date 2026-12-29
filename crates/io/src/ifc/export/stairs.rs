@@ -115,10 +115,12 @@ pub(super) fn stairs(
         let o = c.point3(0.0, 0.0, 0.0);
         let ax = c.axis3(o, None);
         let pl = c.placement(Some(g.storey_pl), ax);
-        // meshes come per flight (then its two stringers), then the landings, winders and the post
-        let per = if l.stringer.is_some() { 3 } else { 1 };
+        // meshes come per flight (then its stringers), then the landings, winders, the stringers
+        // round the landing and the post
+        let per = 1 + l.stringers_per_flight();
+        let round = l.landing_stringers().len();
         let flights = l.flights.len();
-        let split = parts.len() == flights * per + l.landings.len() + l.winders.len() + l.has_post() as usize;
+        let split = parts.len() == flights * per + l.landings.len() + l.winders.len() + round + l.has_post() as usize;
         let own = if split {
             s(NONE)
         } else {
@@ -175,6 +177,13 @@ pub(super) fn stairs(
                             "stair-landing",
                             format!("Landing {}", k - flights * per + 1),
                             vec![s(".LANDING.")],
+                        )
+                    } else if round > 0 && k + round >= parts.len() {
+                        (
+                            "IFCMEMBER",
+                            "stair-stringer",
+                            format!("Landing stringer {}", k + round + 1 - parts.len()),
+                            vec![s(".STRINGER.")],
                         )
                     } else if l.has_post() && k + 1 == parts.len() {
                         ("IFCMEMBER", "stair-post", "Post".to_string(), vec![s(".POST.")])
