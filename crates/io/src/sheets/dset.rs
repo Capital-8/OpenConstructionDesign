@@ -1677,8 +1677,9 @@ async fn level_plans(m: &Model, site: &Site, keep_empty: bool) -> Result<(Vec<Le
         let d = view_drawing(m, &vp)?;
         count::step();
         let own = d.prims.iter().any(|p| shows_building(p, site));
-        // walls of the storey below that reach up under a roof make no storey
-        let own = own && m.level_is_storey(lv).map_err(me)?;
+        // walls of the storey below that reach up under a roof make no storey of a roof level
+        let roof_only = !m.level_is_storey(lv).map_err(me)? && m.level_has_elements(lv).map_err(me)?;
+        let own = own && !roof_only;
         if !own && !(keep_empty && d.prims.iter().any(draws_element)) {
             continue;
         }
