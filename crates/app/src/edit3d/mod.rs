@@ -521,10 +521,9 @@ impl Edit3d {
             self.ix_last = crate::interact::Scope::Idle;
             return;
         }
-        // the frame (or the press of a click) that picks for a modify session still collecting
-        // its selection belongs to that session: the view's own one would replace it
-        let collecting = crate::interact::sessions::modify::tool(ed).is_some_and(|t| t.selecting);
-        if collecting && self.tool == Tool::Select && matches!(self.drag, Some(Drag3::Box { .. })) {
+        // the frame (or the press of a click) that picks for a modify session belongs to that
+        // session, also when Enter ends the picking under it: the view's own one would replace it
+        if crate::interact::sessions::modify::running(ed) && self.tool == Tool::Select && matches!(self.drag, Some(Drag3::Box { .. })) {
             self.ix_last = crate::interact::Scope::Idle;
             return;
         }
