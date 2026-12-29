@@ -563,3 +563,45 @@ fn a_drag_on_a_selected_wall_moves_it_and_draws_no_box_in_a_room() {
     assert!((r.starts()[0].1 - y).abs() > 0.3, "the wall stayed");
     assert_eq!(r.ed.selection, vec![Sel::Wall(id)]);
 }
+
+#[test]
+fn a_section_mark_in_a_room_is_dragged_by_its_end_and_draws_no_box() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    closed_room(&mut r);
+    let spec = ddc_model::SectionSpec {
+        kind: ddc_model::ViewKind::Section,
+        name: "S".into(),
+        a: (1.0, 0.6),
+        b: (3.0, 0.6),
+        depth: 4.0,
+        far_clip: false,
+        steps: vec![],
+    };
+    let id = r.ed.add_view(&spec).unwrap();
+    r.ed.selection.clear();
+    r.frame(vec![]);
+    r.drag((3.0, 0.6), (3.0, 1.4));
+    let b = r.ed.view_spec(id).unwrap().b;
+    assert!(near(b.1, 1.4), "the end of the section stayed at {b:?}");
+}
+
+#[test]
+fn a_terrain_point_is_dragged_while_the_terrain_is_not_selected() {
+    let mut r = Rig::new(Scheme::Pro, 0);
+    let topo = ddc_model::TopoSpec {
+        name: "Ground".into(),
+        thickness: 1.0,
+        material: "Earth".into(),
+        points: vec![(-1.0, -1.0, 0.0), (5.0, -1.0, 0.0), (5.0, 3.0, 0.0), (-1.0, 3.0, 0.0), (2.0, 1.0, 0.2)],
+        breaklines: vec![],
+        boundary: vec![],
+    };
+    let id = r.ed.model.add_toposolid(&topo).unwrap();
+    r.ed.reload().unwrap();
+    crate::topo::arm(&mut r.ed, crate::topo::Tool::Edit, ddc_ui::i18n::Lang::En);
+    r.ed.selection.clear();
+    r.frame(vec![]);
+    r.drag((2.0, 1.0), (3.0, 1.0));
+    let pts = crate::topo::points_of(&r.ed, id);
+    assert!(pts.iter().any(|p| near(p.1 .0, 3.0) && near(p.1 .1, 1.0)), "{pts:?}");
+}
