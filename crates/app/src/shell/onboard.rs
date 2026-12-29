@@ -725,6 +725,10 @@ impl EditorApp {
         let rad = th.radius("md");
         p.rect_filled(r, rad, th.c("bg.app"));
         p.rect_stroke(r, rad, Stroke::new(1.0, th.c("border.subtle")), StrokeKind::Inside);
+        // the preview reads from the side the window does
+        let flip = ui.layout().prefer_right_to_left();
+        let at = |q: Rect| if flip { ddc_ui::widgets::mirrored(q, r) } else { q };
+        let lead = |q: Rect, w: f32| if flip { at(q).max.x - space::SM - w } else { q.min.x + space::SM };
         let look = looks_ui::ribbon_now(&self.prefs);
         let mut y = r.min.y + space::SM;
         let x0 = r.min.x + space::SM;
@@ -740,9 +744,9 @@ impl EditorApp {
             }
             let tr = Rect::from_min_size(Pos2::new(x, y), Vec2::new(tw, tab_h));
             let ink = if i == 0 { th.c("text.primary") } else { th.c("text.secondary") };
-            p.galley(Pos2::new(x + space::SM, tr.center().y - g.size().y / 2.0), g, ink);
+            p.galley(Pos2::new(lead(tr, g.size().x), tr.center().y - g.size().y / 2.0), g, ink);
             if i == 0 {
-                p.rect_filled(Rect::from_min_max(Pos2::new(tr.min.x + 4.0, tr.max.y - 2.0), Pos2::new(tr.max.x - 4.0, tr.max.y)), 1.0, th.c("accent"));
+                p.rect_filled(at(Rect::from_min_max(Pos2::new(tr.min.x + 4.0, tr.max.y - 2.0), Pos2::new(tr.max.x - 4.0, tr.max.y))), 1.0, th.c("accent"));
             }
             x += tw;
         }
@@ -761,9 +765,10 @@ impl EditorApp {
                     }
                     let ir = Rect::from_center_size(Pos2::new(bx + bw / 2.0, b.min.y + 22.0), Vec2::splat(32.0));
                     let ink = if k == 0 { th.c("accent") } else { th.c("text.primary") };
-                    icons.paint(ui, icon, 32, ir, ink);
+                    icons.paint(ui, icon, 32, at(ir), ink);
                     let g = text_line(ui, th, Role::RibbonLabel, &c.t(label), bw, "text.primary");
-                    p.galley(Pos2::new(bx + (bw - g.size().x) / 2.0, b.min.y + 44.0), g, th.c("text.primary"));
+                    let slot = at(Rect::from_min_size(Pos2::new(bx, b.min.y + 44.0), Vec2::new(bw, g.size().y)));
+                    p.galley(Pos2::new(slot.center().x - g.size().x / 2.0, slot.min.y), g, th.c("text.primary"));
                     bx += bw + space::XS;
                 }
                 y = b.max.y;
@@ -776,7 +781,7 @@ impl EditorApp {
                     if ir.max.x > b.max.x - space::SM {
                         break;
                     }
-                    icons.paint(ui, icon, 16, ir, th.c("text.primary"));
+                    icons.paint(ui, icon, 16, at(ir), th.c("text.primary"));
                 }
                 y = b.max.y;
             }
@@ -797,7 +802,7 @@ impl EditorApp {
                 p.rect_filled(rr, th.radius("sm"), th.c("accent.subtle"));
             }
             let g = text_line(ui, th, Role::Body, &c.t(n), rr.width() - space::SM * 2.0, "text.primary");
-            p.galley(Pos2::new(rr.min.x + space::SM, rr.center().y - g.size().y / 2.0), g, th.c("text.primary"));
+            p.galley(Pos2::new(lead(rr, g.size().x), rr.center().y - g.size().y / 2.0), g, th.c("text.primary"));
             y += row_h;
         }
     }
@@ -1120,7 +1125,9 @@ fn workspace_map(ui: &egui::Ui, th: &Theme, c: &ddc_ui::Catalog, r: Rect, primar
         _ => "onb.map.plan",
     };
     boxes.push((body, c.t(view), true));
+    let flip = ui.layout().prefer_right_to_left();
     for (b, name, strong) in boxes {
+        let b = if flip { ddc_ui::widgets::mirrored(b, r) } else { b };
         let fill = if strong { th.c("accent.subtle") } else { th.c("bg.panel") };
         p.rect_filled(b, th.radius("sm"), fill);
         p.rect_stroke(b, th.radius("sm"), Stroke::new(1.0, th.c("border.subtle")), StrokeKind::Inside);
