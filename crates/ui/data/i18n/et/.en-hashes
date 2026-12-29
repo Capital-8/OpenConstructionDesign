@@ -5174,5 +5174,10 @@
 "cmd.ann.tag_types": "5688a798",
 "cmd.ann.tag_types.desc": "85beed8e",
 "dim_style.templates": "134b715a",
-"report.no_log": "320c5513"
+"report.no_log": "320c5513",
+"whereis.file.new": "4829cc73",
+"whereis.arch.stair": "3aa001f4",
+"whereis.app.help": "9e2b6de8",
+"whereis.ui.theme.dark": "4ec9cd34",
+"whereis.help.sample": "817aafaa"
 }
