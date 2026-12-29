@@ -400,7 +400,9 @@ impl Viewport {
     /// Moves the target to what is seen in the middle of the view (else as deep as the middle of
     /// the model); the picture stays.
     pub(crate) fn aim(&mut self, scene: &Scene) {
-        let ray = self.camera.ray(0.0, 0.0, self.nav.aspect);
+        let mut ray = self.camera.ray(0.0, 0.0, self.nav.aspect);
+        // the rays of a parallel view start far behind the eye, before the walls at one's back
+        ray.origin = self.camera.eye();
         let middle = || self.shown_box(scene).or(scene.bounds).map(|b| (b.min + b.max) * 0.5);
         if let Some(p) = self.seen_at(scene, &ray).or_else(middle) {
             self.camera.aim_at(p);
