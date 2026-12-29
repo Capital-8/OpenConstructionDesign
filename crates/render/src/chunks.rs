@@ -2353,9 +2353,8 @@ impl Chunks {
                     if !lean && perf::is_coarse(p.errors[0], per_m, &cfg) {
                         coarse.insert(*group);
                     }
-                    let detail = if is_hot {
-                        Detail::Level(0)
-                    } else if *whole {
+                    // what the group would be drawn as with nothing in it selected or hovered
+                    let natural = if *whole {
                         perf::mesh_detail(size, c.glass, lean, moving, &cfg)
                     } else if !p.screen.is_empty() {
                         Detail::Level(perf::screen_level(&p.screen, per_m * p.diag))
@@ -2364,6 +2363,7 @@ impl Chunks {
                     } else {
                         perf::inst_detail(per_m, p.diag, &p.errors, c.glass, lean, moving, &cfg)
                     };
+                    let detail = if is_hot { Detail::Level(0) } else { natural };
                     let want = match detail {
                         Detail::Skip => {
                             lod += 1;
@@ -2415,7 +2415,9 @@ impl Chunks {
                                 self.residency.touch(p.keys[l]);
                                 self.residency.set_rank(c.key, size);
                                 self.residency.set_rank(p.keys[l], size);
-                                let prepass = !c.glass && l != p.box_level && pre < pre_limit;
+                                // a group drawn exact only for a selected copy gets no contour on the others
+                                let boxed = is_hot && matches!(natural, Detail::Box | Detail::Skip);
+                                let prepass = !c.glass && l != p.box_level && !boxed && pre < pre_limit;
                                 pre += u64::from(prepass);
                                 // `c.bounds` gives the nearest placement, so none wider is missed
                                 let short = edge_px > 0.0
