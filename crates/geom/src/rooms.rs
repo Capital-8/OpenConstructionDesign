@@ -592,6 +592,7 @@ mod tests {
             assert!(hits > n * n);
             for p in [v2(f64::NAN, 1.0), v2(1e300, -1e300), v2(-50.0, 3.0)] {
                 assert_eq!(finder.first(&rooms, p), scan(p));
+                assert_eq!(finder.first(&rooms, p), None, "{p:?}");
             }
             LOOKED.with(|c| c.set(0));
             for k in 0..n * n {
