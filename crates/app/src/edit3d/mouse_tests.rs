@@ -685,9 +685,17 @@ fn a_walk_begun_before_the_first_picture_goes_on() {
     assert!(r.view.nav.walk.is_some(), "the first fit ended the walk");
     let c = &r.view.camera;
     assert!(c.distance <= 1.0 && c.eye().distance(Vec3::new(1.5, 0.0, 1.5)) < 40.0, "{} m, eye {}", c.distance, c.eye());
-    r.view.refit();
+    r.view.fit_asked();
     r.frame(vec![]);
     assert!(r.view.nav.walk.is_none() && r.view.camera.distance > 1.0);
+    // also where the camera was a remembered one
+    r.view.keep_camera();
+    r.view.nav.toggle_walk(&mut r.view.camera);
+    r.frame(vec![]);
+    assert!(r.view.nav.walk.is_some());
+    r.view.fit_asked();
+    r.frame(vec![]);
+    assert!(r.view.nav.walk.is_none() && r.view.camera.distance > 1.0, "a remembered camera");
 }
 
 /// After a walk the target is what one looks at: a pan, a turn and the wheel are in its scale.

@@ -518,3 +518,14 @@ fn the_mouse_hint_is_timed_only_while_it_is_on_screen() {
     second(&mut a, 12);
     assert!(a.view.nav.hint_used, "the hint stayed past its time");
 }
+
+/// The command "zoom to fit" ends a walk, also over a camera that was remembered.
+#[test]
+fn zoom_to_fit_ends_a_walk() {
+    let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+    a.prefs.path = None;
+    a.view.keep_camera();
+    a.view.nav.toggle_walk(&mut a.view.camera);
+    a.run("view.zoom_fit");
+    assert!(a.view.nav.walk.is_none() && a.view.needs_fit());
+}
