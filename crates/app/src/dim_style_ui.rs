@@ -34,8 +34,8 @@ struct Seen {
     text_styles: Vec<TextStyle>,
     dim_worn: BTreeSet<Option<i64>>,
     text_worn: BTreeSet<Option<i64>>,
-    /// Everything in the project that wears the one style shown.
-    dim_users: usize,
+    /// Everything in the project that wears the one style shown: dimensions, outer chains of views.
+    dim_users: (usize, usize),
     text_users: usize,
 }
 
@@ -53,7 +53,7 @@ fn read(ed: &Editor, dims: &[i64]) -> Result<Seen, ddc_model::Error> {
     let dim_worn = m.dim_styles_of(dims, &chains)?;
     let text_worn = m.text_styles_of(&texts)?;
     Ok(Seen {
-        dim_users: one(&dim_worn).map_or(Ok(0), |i| m.dim_style_users(i))?,
+        dim_users: one(&dim_worn).map_or(Ok((0, 0)), |i| m.dim_style_users(i))?,
         text_users: one(&text_worn).map_or(Ok(0), |i| m.text_style_users(i))?,
         dims: dims.to_vec(),
         chains,
@@ -168,21 +168,23 @@ fn buttons(ui: &mut egui::Ui, has: bool) -> (bool, bool) {
     .inner
 }
 
+fn ask_id() -> egui::Id {
+    egui::Id::new("props.dim_style.ask_delete")
+}
+
 /// The question before the shown style goes; true when it is to go. `pressed`: the delete button.
-fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: usize, pressed: bool) -> bool {
-    let key = egui::Id::new("props.dim_style.ask_delete");
-    let Some(s) = shown.filter(|s| pressed || ui.data(|d| d.get_temp::<i64>(key)) == Some(s.id)) else {
-        ui.data_mut(|d| d.remove::<i64>(key));
+fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize), pressed: bool) -> bool {
+    let key = ask_id();
+    let Some(s) = shown.filter(|s| ui_kit::asking(ui.ctx(), key, &s.id, pressed)) else {
         return false;
     };
-    ui.data_mut(|d| d.insert_temp(key, s.id));
-    ui_kit::warn_note(ui, crate::tr("dim_style.delete_ask", &[("name", &s.name), ("n", &users.to_string())]));
+    ui_kit::warn_note(ui, crate::tr("dim_style.delete_ask", &[("name", &s.name), ("n", &users.0.to_string()), ("m", &users.1.to_string())]));
     let th = ddc_ui::theme::of(ui.ctx());
     ui.horizontal_wrapped(|ui| {
         let yes = ui_kit::confirm_danger_button(ui, t("dim_style.delete"), true).clicked();
         let no = ddc_ui::widgets::Button::quiet(&t("sheet_tools.keep")).show(ui, &th).clicked();
         if yes || no {
-            ui.data_mut(|d| d.remove::<i64>(key));
+            ui_kit::asked::<i64>(ui.ctx(), key);
         }
         yes
     })
@@ -205,7 +207,8 @@ fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
         choice = pick(ui, "sel.dim_style.pick", &seen.dim_worn, &items);
         if let Some(s) = &mut edit {
             style_rows(ui, s);
-            ui_kit::kv(ui, &t("dim_style.users"), seen.dim_users.to_string());
+            let (n, views) = (seen.dim_users.0.to_string(), seen.dim_users.1.to_string());
+            ui_kit::kv(ui, &t("dim_style.users"), crate::tr("dim_style.used", &[("n", &n), ("m", &views)]));
         }
     });
     let (new, pressed) = buttons(ui, shown.is_some());
