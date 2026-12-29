@@ -1,37 +1,48 @@
+# Probe, never joins: the same pictures from 2.1.4 and the branch on one machine.
 name: mcp-bench
-run-name: mcp-bench ${{ github.ref_name }}
-# Offline: listing tokens and task reach of the MCP tool profiles. No model, no secrets.
 on:
-  push:
-    branches: ['fix/mcp-core-*']
-    paths: ['crates/ai/src/mcp/**', 'crates/ai/src/bin/ddc-mcp-bench.rs', 'crates/ai/data/evals/mcp/**', '.github/workflows/mcp-bench.yml']
   workflow_dispatch:
 permissions:
   contents: read
 env:
   CARGO_TERM_COLOR: never
-  RUST_TOOLCHAIN: "1.95.0"
+  CARGO_INCREMENTAL: "0"
+  DDC_REQUIRE_GPU: "1"
 jobs:
-  bench:
-    name: MCP profiles bench
+  pictures:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
-      - name: toolchain
-        shell: bash
+      - name: system libraries
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-      - uses: Swatinem/rust-cache@v2
-        with:
-          save-if: false
-      - name: bench
-        shell: bash
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1-dev mesa-vulkan-drivers
+      - name: pictures
         run: |
-          mkdir -p out
-          cargo run -q -p ddc-ai --bin ddc-mcp-bench -- --ledger out/mcp_ledger.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
+          rustup toolchain install 1.95.0 --profile minimal && rustup default 1.95.0
+          export CARGO_TARGET_DIR="$PWD/target"
+          old=05596b3a14afa1454d1836f97d7fbf04897e7464
+          git fetch -q --depth 1 origin $old
+          git worktree add -q --detach ../old $old
+          t=crates/render/src/headless/tests/probe_dump_tests.rs
+          cp $t ../old/$t
+          sed -i 's/^    mod edges_tests;/    mod probe_dump_tests;\n&/' ../old/crates/render/src/headless.rs
+          for side in old new; do
+            mkdir -p "$PWD/out/$side"
+            dir=.; [ $side = old ] && dir=../old
+            (cd $dir && DDC_DUMP="$GITHUB_WORKSPACE/out/$side" cargo test --locked -p ddc-render --lib probe_dump -- --nocapture)
+          done
+          python3 - <<'P'
+          from pathlib import Path
+          old, new = Path("out/old"), Path("out/new")
+          def diff(a, b):
+              return sum(a[i:i+4] != b[i:i+4] for i in range(0, len(a), 4))
+          for f in sorted(old.glob("*.raw")):
+              print(f.name, "2.1.4 against branch:", diff(f.read_bytes(), (new / f.name).read_bytes()), "px")
+          P
       - uses: actions/upload-artifact@v4
         with:
-          name: mcp-ledger
-          path: out/mcp_ledger.jsonl
+          name: pictures
+          path: out
+          retention-days: 3
