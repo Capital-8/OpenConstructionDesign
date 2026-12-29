@@ -83,7 +83,9 @@ fn turning(flat: bool, apart: bool, passes: u32) -> Result<Vec<Vec<u8>>, String>
             }
             let s = v.r.chunks.frame_stats();
             assert!(s.moving && s.pending == 0, "{s:?}");
-            assert_eq!((s.triangles, s.draws), (14_400, if apart { 1200 } else { 12 }), "{s:?}");
+            // side by side a group spans several cells and takes a draw in each
+            let draws = if apart { 1200 } else if flat { 48 } else { 12 };
+            assert_eq!((s.triangles, s.draws), (14_400, draws), "{s:?}");
             picture
         })
         .collect())
