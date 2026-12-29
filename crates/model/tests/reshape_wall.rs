@@ -269,7 +269,7 @@ fn a_pulled_start_leaves_the_door_where_it_stands() {
     let (mut m, l, t) = setup();
     let w = wall(&mut m, l, t, (0.0, 0.0), (6.0, 0.0));
     let d = door(&mut m, w, 3.0);
-    for (start, want) in [((1.0, 0.0), 2.0), ((-2.0, 0.0), 5.0), ((6.0, -4.0), 1.0)] {
+    for (start, want) in [((1.0, 0.0), 2.0), ((-2.0, 0.0), 5.0), ((1.0, 0.2), 2.0), ((6.0, -4.0), 3.0)] {
         m.reshape_wall(w, start, (6.0, 0.0)).unwrap();
         assert!((along(&m, d) - want).abs() < 1e-9, "start {start:?}: {}", along(&m, d));
         m.undo().unwrap();
@@ -277,6 +277,42 @@ fn a_pulled_start_leaves_the_door_where_it_stands() {
     }
     m.reshape_wall(w, (0.0, 0.0), (5.0, 0.0)).unwrap();
     assert_eq!(along(&m, d), 3.0, "the other end");
+    m.undo().unwrap();
+
+    // both ends set one after the other, as the fields of the panel do: a wall moved sideways
+    for off in [0.3, 5.0] {
+        for start_first in [true, false] {
+            let (a, b) = ((0.0, off), (6.0, off));
+            if start_first {
+                m.reshape_wall(w, a, (6.0, 0.0)).unwrap();
+            } else {
+                m.reshape_wall(w, (0.0, 0.0), b).unwrap();
+            }
+            m.reshape_wall(w, a, b).unwrap();
+            assert!((along(&m, d) - 3.0).abs() < 0.02, "{off} m, start first {start_first}: {}", along(&m, d));
+            m.undo().unwrap();
+            m.undo().unwrap();
+        }
+    }
+
+    // a start pulled past the door: it stands outside and is named so, as past the other end
+    let spec = |along| OpeningSpec { along, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+    m.reshape_wall(w, (4.5, 0.0), (6.0, 0.0)).unwrap();
+    assert!((along(&m, d) + 1.5).abs() < 1e-9, "{}", along(&m, d));
+    assert!(m.opening_fit_rejection(w, &spec(along(&m, d))).unwrap().is_some());
+    m.undo().unwrap();
+    assert_eq!(along(&m, d), 3.0);
+}
+
+#[test]
+fn a_pulled_start_of_a_curved_wall_leaves_the_door_at_its_distance_from_the_end() {
+    let (mut m, l, t) = setup();
+    let s = WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: l, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
+    let w = m.add_arc_wall(&s, 0.3).unwrap();
+    let d = door(&mut m, w, 3.0);
+    let rest = m.wall_length(w).unwrap() - 3.0;
+    m.reshape_wall(w, (-1.0, 0.0), (6.0, 0.0)).unwrap();
+    assert!((m.wall_length(w).unwrap() - along(&m, d) - rest).abs() < 1e-9);
 }
 
 #[test]
