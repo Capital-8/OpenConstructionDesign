@@ -137,7 +137,7 @@ pub struct State {
     refused: Option<String>,
     bridges: Option<crate::import::Bridges>,
     /// `model_link` rows at revision `rev`.
-    list: Vec<Link>,
+    pub(crate) list: Vec<Link>,
     rev: Option<u64>,
     loaded: HashMap<i64, Loaded>,
     jobs: HashMap<i64, load::LoadJob>,

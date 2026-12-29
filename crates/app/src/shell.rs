@@ -1536,7 +1536,9 @@ impl EditorApp {
         }
         crate::nav_keys::frame(self, ctx);
         crate::edit3d::pre_input(self, ctx);
-        if let Some(cmd) = crate::edit_here::take(ctx) {
+        // a double click on a stair with its properties open has nothing to add and nothing to say
+        let shown = |c: &&str| *c == crate::edit_here::PROPS_SHOW && self.props_expanded();
+        if let Some(cmd) = crate::edit_here::take(ctx).filter(|c| !shown(c)) {
             // this command is a toggle: the third click of a quick run must not close the panel
             if !(cmd == "mod.curtain_edit" && self.curtain_edit.is_some()) {
                 self.run(cmd);

@@ -3481,9 +3481,12 @@ pub(crate) fn idle_reason(a: &EditorApp, id: &str) -> Option<&'static str> {
         }
         "ai.consent.grant" => with(|st| {
             st.init(a);
-            let remote = st.active().filter(|p| !connect::is_local(p));
-            let Some(host) = remote.and_then(|p| ddc_ai::consent_key(&p.base_url).ok()) else {
+            let Some(p) = st.active() else {
                 return Some("ai.settings.no_profiles");
+            };
+            // a model on this computer needs no consent
+            let Some(host) = Some(p).filter(|p| !connect::is_local(p)).and_then(|p| ddc_ai::consent_key(&p.base_url).ok()) else {
+                return Some("off_why.done");
             };
             let given = a.ed.model.ai_policy(&logic::consent_policy(&host)).ok().flatten();
             (given.as_deref() == Some("1") && st.consent.is_none()).then_some("off_why.done")

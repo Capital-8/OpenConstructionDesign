@@ -66,7 +66,6 @@ const IDLE: &[&str] = &[
     "ai.cancel",
     "ai.next_change",
     "ai.show_draft",
-    "ai.receipt_undo",
     "elem.panel_select_wall",
     "file.import_again",
     "file.open_kept",
@@ -95,7 +94,7 @@ impl EditorApp {
             "ui.panel.props_show" => none(self.props_expanded(), "off_why.done"),
             "ui.style.own" => none(!self.has_own_setup(), "cmd_buttons.look.same"),
             "view.reveal_3d" => none(!crate::view3d::any_hidden(self), "off_why.done"),
-            // these two and the consent read the disk or the project: asked at the press only
+            // these two, the consent and the receipt read the disk or the project: asked at the press only
             "app.show_log" => none(!super::report_win::has_log(self), "cmd_buttons.file.none"),
             "file.ifc_replace_original" => none(!crate::save::has_original(&self.ed.model), "src.status.none"),
             _ => crate::ai::ui::idle_reason(self, id),

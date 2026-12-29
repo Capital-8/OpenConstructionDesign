@@ -473,7 +473,9 @@ fn judge(r: &mut Rig, was: &Look, st: St, what: &str, base: &[ddc_model::Issue],
         .filter(|d| !d.name_key.is_empty())
         .map(|d| r.a.sh.cat.t(d.name_key))
         .collect();
-    let (panels, windows): (Vec<&String>, Vec<&String>) = opened.iter().partition(|w| titles.contains(*w));
+    // a dialog that carries the name of a panel is still a dialog
+    let dialog = opened.iter().any(|w| w == "<modal>");
+    let (panels, windows): (Vec<&String>, Vec<&String>) = opened.iter().partition(|w| !dialog && titles.contains(*w));
     if let Some(p) = panels.iter().find(|p| !after.windows.contains(**p)) {
         row.faults.push(format!("Esc closes the panel {p:?}"));
     }
