@@ -75,6 +75,8 @@
  "io.w.ifcImpNoStatusTaken": "sin estado en el archivo, se toma como {phase}",
  "io.w.ifcImpPhaseUnknown": "la fase {phase} del archivo no está en este proyecto: sus elementos siguen su estado",
  "io.w.ifcImpPhasesKept": "fases: {n} elementos cambiaron tanto en el archivo como aquí desde la última importación; se conservan los suyos",
+ "io.w.ifcImpAdded": "Se añadieron {n} elementos nuevos del archivo",
+ "io.w.ifcImpRemoved": "Se eliminaron {n} elementos que el archivo ya no contiene",
  "io.w.ifcImpKeptHere": "{n} valores se conservan como están aquí; el archivo indica otros: {list}",
  "io.w.siteImpNoCrs": "sin sistema de coordenadas: las coordenadas se usan tal como están",
  "io.w.siteImpConverted": "convertido de {from} a {to}",

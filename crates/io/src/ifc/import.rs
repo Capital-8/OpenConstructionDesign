@@ -139,6 +139,8 @@ pub struct ImportReport {
     pub kept_local: usize,
     pub conflicts: usize,
     pub removed: usize,
+    /// Re-import: elements new in the file.
+    pub added: usize,
     /// Re-import: locked parameter values the file would change, kept as they are
     /// (table, id, parameter).
     pub locked: Vec<(String, i64, String)>,
@@ -199,6 +201,20 @@ impl ImportReport {
                 "io.w.ifcImpOpenJoints",
                 &[("n", &self.open_joints.to_string()), ("property", ddc_model::OPEN_JOINT)],
             ));
+        }
+        v.extend(self.arrived_and_left());
+        v
+    }
+
+    /// What a re-import added to the project and removed from it; nothing for a first import.
+    pub fn arrived_and_left(&self) -> Vec<String> {
+        let line = |key: &str, n: usize| crate::words::said(key, &[("n", &n.to_string())]);
+        let mut v = vec![];
+        if self.added > 0 && self.updated + self.unchanged > 0 {
+            v.push(line("io.w.ifcImpAdded", self.added));
+        }
+        if self.removed > 0 {
+            v.push(line("io.w.ifcImpRemoved", self.removed));
         }
         v
     }
