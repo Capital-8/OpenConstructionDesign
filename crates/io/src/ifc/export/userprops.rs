@@ -1569,30 +1569,65 @@ mod tests {
         let mut e = Model::open(":memory:").unwrap();
         import_ifc(&mut e, t.as_bytes()).unwrap();
         assert_eq!(refs(&export_ifc(&e).unwrap()), r);
-        // a code chosen later replaces the imported one everywhere; other systems stay
-        let (ew, _) = wall_ids(&e);
-        let all = kept(&e, ew);
+    }
+
+    #[test]
+    fn a_category_code_keeps_the_own_codes_an_import_brought() {
+        let mut m = wall_model(&[]);
+        let (a, wall_type) = wall_ids(&m);
+        let level: i64 = m.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+        let mut add = |y: f64| {
+            let s = WallSpec { a: (0.0, y), b: (6.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+            m.add_wall(&s).unwrap()
+        };
+        let (b, c) = (add(20.0), add(40.0));
+        m.set_category_code("Site", "wall", Some("10")).unwrap();
+        let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+        for (id, code) in [(a, "21"), (b, "22"), (c, "23")] {
+            let value = Some(PVal::Text(code.into()));
+            m.set_param_values(&[ddc_model::ParamSet { param: p.id, kind: "wall".into(), id, value }]).unwrap();
+        }
+        let mut e = Model::open(":memory:").unwrap();
+        import_ifc(&mut e, export_ifc(&m).unwrap().as_bytes()).unwrap();
+        let ids = |m: &Model| -> Vec<i64> {
+            let mut st = m.sql().prepare("SELECT id FROM wall ORDER BY id").unwrap();
+            st.query_map([], |r| r.get(0)).unwrap().map(Result::unwrap).collect()
+        };
+        let walls = ids(&e);
+        let props = |m: &Model| -> Vec<Option<String>> {
+            walls
+                .iter()
+                .map(|&w| {
+                    let p = m.props("wall", w).unwrap().into_iter().find(|p| p.0 == "Classification.Site");
+                    p.map(|p| format!("{:?}", p.1))
+                })
+                .collect()
+        };
+        let imported = props(&e);
+        assert!(imported.iter().all(Option::is_some), "{imported:?}");
+        // "22" is what one wall already has; the other two differ
         e.set_category_code("Site", "wall", Some("22")).unwrap();
-        assert_eq!(kept(&e, ew).len(), all.len() - 1);
-        assert!(!kept(&e, ew).contains(&"Classification.Site".to_string()), "two codes of one system");
-        let site = e.param_by_name("Classification.Site").unwrap().unwrap();
-        assert_eq!(e.param_value_of(&site, "wall", ew).unwrap(), Some(PVal::Text("22".into())));
-        e.set_param_values(&[ddc_model::ParamSet {
-            param: site.id,
-            kind: "wall".into(),
-            id: ew,
-            value: Some(PVal::Text("23".into())),
-        }])
-        .unwrap();
-        let t2 = export_ifc(&e).unwrap();
-        assert!(refs(&t2).iter().any(|x| x == "$,'23',$"), "{:?}", refs(&t2));
-        assert!(!t2.contains("'21.10'"), "the replaced code is still written");
+        assert_eq!(props(&e), [None, None, None], "a second place for the code");
+        assert_eq!(e.own_codes("Site", "wall").unwrap(), 2);
+        // properties and schedules read the parameter
+        let codes = |m: &Model| -> Vec<String> {
+            let p = m.param_by_name("Classification.Site").unwrap().unwrap();
+            let mut v: Vec<String> =
+                ids(m).iter().map(|&w| m.param_value_of(&p, "wall", w).unwrap().map_or_else(String::new, |v| v.text())).collect();
+            v.sort();
+            v
+        };
+        assert_eq!(codes(&e), ["21", "22", "23"]);
+        let t = export_ifc(&e).unwrap();
+        for code in ["21", "22", "23"] {
+            assert_eq!(t.matches(&format!("$,'{code}',$")).count(), 1, "{code}");
+        }
         let mut g = Model::open(":memory:").unwrap();
-        import_ifc(&mut g, t2.as_bytes()).unwrap();
-        assert_eq!(refs(&export_ifc(&g).unwrap()), refs(&t2));
+        g.set_category_code("Site", "wall", Some("22")).unwrap();
+        import_ifc(&mut g, t.as_bytes()).unwrap();
+        assert_eq!(codes(&g), ["21", "22", "23"]);
         e.undo().unwrap();
-        e.undo().unwrap();
-        assert_eq!(kept(&e, ew), all, "undo brings the imported code back");
+        assert_eq!(props(&e), imported, "undo brings the imported codes back");
     }
 
     #[test]

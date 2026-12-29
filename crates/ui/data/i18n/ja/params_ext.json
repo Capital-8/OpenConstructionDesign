@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFCクラス",
  "cls.from_family": "ファミリのとおり",
  "cls.pick": "コードのない要素を選択",
- "cls.all_coded": "すべての要素にコードがあります"
+ "cls.all_coded": "すべての要素にコードがあります",
+ "cls.own_codes": "固有の異なるコードを維持する要素: {n}"
 }

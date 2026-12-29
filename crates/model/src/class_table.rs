@@ -150,6 +150,19 @@ impl Model {
         Ok(rows.collect::<Result<_, _>>()?)
     }
 
+    /// Elements of a category whose own code of `system` differs from the category's.
+    pub fn own_codes(&self, system: &str, cat: &str) -> Result<usize, Error> {
+        let Some(&(_, table)) = CATEGORIES.iter().find(|c| c.0 == cat) else { return Ok(0) };
+        let only = if table == "opening" { " AND t.kind=?2" } else { " AND ?2=?2" };
+        let sql = format!(
+            "SELECT count(*) FROM {table} t JOIN pparam_val v ON v.ref=t.id AND v.kind='{table}' \
+             JOIN pparam p ON p.id=v.param JOIN pparam_cat c ON c.param=p.id AND c.category=?2 \
+             WHERE p.name=?1 AND trim(v.value)<>'' AND v.value IS NOT c.dflt AND c.dflt IS NOT NULL{only}"
+        );
+        let name = format!("{CLASSIFICATION_PREFIX}{}", system.trim());
+        Ok(self.db.query_row(&sql, params![name, cat], |r| r.get::<_, i64>(0))? as usize)
+    }
+
     /// Sets the code of `system` for a category (None or blank clears it); creates the system or
     /// binds it to the category. Components take the codes of their families instead.
     pub fn set_category_code(&mut self, system: &str, cat: &str, code: Option<&str>) -> Result<(), Error> {
@@ -187,18 +200,34 @@ impl Model {
             }
             db.execute("UPDATE pparam_cat SET dflt=?3 WHERE param=?1 AND category=?2", params![id, cat, code])?;
             if code.is_some() {
+                // an imported code of one element stays its own value; one equal to the category's goes
+                let per_type: bool = db.query_row("SELECT per_type FROM pparam WHERE id=?1", [id], |r| r.get(0))?;
                 let table = CATEGORIES.iter().find(|c| c.0 == cat).map_or(cat, |c| c.1);
                 // doors and windows share a table
                 let only = if table == "opening" { " AND t.kind=?3" } else { " AND ?3=?3" };
                 let sql = format!(
-                    "SELECT t.id FROM {table} t JOIN prop p ON p.ref=t.id WHERE p.kind=?1 AND p.key=?2{only}"
+                    "SELECT t.id, CAST(p.value AS TEXT) FROM {table} t JOIN prop p ON p.ref=t.id \
+                     WHERE p.kind=?1 AND p.key=?2 AND typeof(p.value)='text'{only}"
                 );
-                let ids: Vec<i64> = db
+                let rows: Vec<(i64, String)> = db
                     .prepare(&sql)?
-                    .query_map(params![table, name, cat], |r| r.get(0))?
+                    .query_map(params![table, name, cat], |r| Ok((r.get(0)?, r.get(1)?)))?
                     .collect::<Result<_, _>>()?;
-                for row in ids {
-                    inv = drop_shadowed(db, &name, table, row, inv)?;
+                for (row, was) in rows.into_iter().filter(|_| !per_type) {
+                    let mut step = drop_shadowed(db, &name, table, row, Inv::default())?;
+                    let was = was.trim();
+                    if !was.is_empty() && Some(was) != code.as_deref() {
+                        let added = db.execute(
+                            "INSERT INTO pparam_val(param, kind, ref, value) SELECT ?1,?2,?3,?4 \
+                             WHERE NOT EXISTS(SELECT 1 FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3)",
+                            params![id, table, row, was],
+                        )?;
+                        if added > 0 {
+                            let args = vec![Value::Integer(id), Value::Text(table.into()), Value::Integer(row)];
+                            step = step.sql("DELETE FROM pparam_val WHERE param=?1 AND kind=?2 AND ref=?3", args);
+                        }
+                    }
+                    inv = step.then(inv);
                 }
             }
             Ok(((), id, inv))

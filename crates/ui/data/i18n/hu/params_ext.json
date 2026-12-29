@@ -26,5 +26,6 @@
  "cls.ifc_class": "IFC osztály",
  "cls.from_family": "Mint a családban",
  "cls.pick": "Kód nélküli elemek kijelölése",
- "cls.all_coded": "Minden elemnek van kódja"
+ "cls.all_coded": "Minden elemnek van kódja",
+ "cls.own_codes": "Saját, eltérő kódjukat megtartó elemek: {n}"
 }
