@@ -135,11 +135,14 @@ fn size(r: &Rings) -> f64 {
     area(&r.0).abs() - r.1.iter().map(|h| area(h).abs()).sum::<f64>()
 }
 
+fn round(r: &Rings) -> f64 {
+    let n = r.0.len();
+    (0..n).map(|i| (r.0[(i + 1) % n] - r.0[i]).len()).sum()
+}
+
 /// Mean width of a long part.
 fn width(r: &Rings) -> f64 {
-    let n = r.0.len();
-    let round: f64 = (0..n).map(|i| (r.0[(i + 1) % n] - r.0[i]).len()).sum();
-    2.0 * size(r) / round.max(1e-9)
+    2.0 * size(r) / round(r).max(1e-9)
 }
 
 fn from_edge(p: V2, ring: &[V2]) -> f64 {
@@ -275,15 +278,18 @@ fn read(prims: &[ViewPrim], look: &dyn Fn(&ViewPrim) -> u64) -> Vec<Region> {
         let rank = (if table == "toposolid" { 0 } else { strength(material) }, place.unwrap_or(0));
         let wide = width(&rings);
         if let Some(l) = layer {
-            // a short pier beside an opening is as thick as the wall it belongs to
-            let w = layers.entry((element, l)).or_insert(wide);
-            *w = w.max(wide);
+            // a pier and the piece between three walls are as thick as the longest part of their layer
+            let long = round(&rings);
+            let w = layers.entry((element, l)).or_insert((long, wide));
+            if long > w.0 {
+                *w = (long, wide);
+            }
         }
         of.push(layer.map(|l| (element, l)));
         out.push(Region { wide, body: wide, prim, table, element, material: material.clone(), rings, rank, core: true, fabric: place.is_some(), look: look(p), plan: layer.is_some(), lo, hi });
     }
     for (r, l) in out.iter_mut().zip(&of) {
-        if let Some(w) = l.and_then(|l| layers.get(&l)) {
+        if let Some((_, w)) = l.and_then(|l| layers.get(&l)) {
             r.wide = *w;
             r.body = *w;
         }
