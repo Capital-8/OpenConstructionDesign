@@ -250,9 +250,11 @@ pub fn centroid(ring: &[[f64; 2]]) -> [f64; 2] {
     if n == 0 {
         return [0.0, 0.0];
     }
+    let o = ring[0];
+    let at = |i: usize| [ring[i % n][0] - o[0], ring[i % n][1] - o[1]];
     let (mut a2, mut cx, mut cy) = (0.0, 0.0, 0.0);
     for i in 0..n {
-        let (p, q) = (ring[i], ring[(i + 1) % n]);
+        let (p, q) = (at(i), at(i + 1));
         let w = p[0] * q[1] - q[0] * p[1];
         a2 += w;
         cx += (p[0] + q[0]) * w;
@@ -265,7 +267,7 @@ pub fn centroid(ring: &[[f64; 2]]) -> [f64; 2] {
             ring.iter().map(|p| p[1]).sum::<f64>() / k,
         ];
     }
-    [cx / (3.0 * a2), cy / (3.0 * a2)]
+    [o[0] + cx / (3.0 * a2), o[1] + cy / (3.0 * a2)]
 }
 
 /// What the poses need from the model, read in one pass over its tables.
