@@ -39,6 +39,16 @@ fn ray_box(r: &Ray, b: &Aabb) -> Option<f32> {
     }
 }
 
+/// The box comes closer to the ray than `base + k * depth`, taken at its far end.
+pub fn beside_box(r: &Ray, b: &Aabb, base: f32, k: f32) -> bool {
+    if b.is_empty() {
+        return false;
+    }
+    let far = ((b.min - r.origin) * r.dir).max((b.max - r.origin) * r.dir).element_sum();
+    let by = Vec3::splat(base + k * far.max(0.0));
+    ray_aabb(r, &Aabb { min: b.min - by, max: b.max + by }).is_some()
+}
+
 impl Bvh {
     pub fn build(boxes: &[Aabb]) -> Self {
         Self::build_from(boxes, (0..boxes.len() as u32).collect())
@@ -430,6 +440,11 @@ impl Index {
     /// picking all hits along the ray.
     pub fn along(&self, r: &Ray) -> Vec<u32> {
         self.query(|x: &Aabb| !x.is_empty() && ray_aabb(r, x).is_some())
+    }
+
+    /// Elements whose boxes come closer to the ray than `base + k * depth`.
+    pub fn beside(&self, r: &Ray, base: f32, k: f32) -> Vec<u32> {
+        self.query(|b| beside_box(r, b, base, k))
     }
 
     /// Elements within a sphere (for snapping to nearby endpoints).
@@ -923,5 +938,29 @@ mod big_scene_tests {
         let big = scene(BIG_SCENE);
         let ix = Index::build(&big);
         assert_eq!(pick(Some(&ix), &big, &down()).map(|h| h.element), Some(1));
+    }
+
+    /// The search beside the ray looks at few of 100 000 boxes, those behind the eye included.
+    #[test]
+    fn a_search_beside_the_ray_does_not_walk_a_big_scene() {
+        let mut boxes: Vec<Aabb> = (0..100_000u32)
+            .map(|i| {
+                let p = Vec3::new((i % 100) as f32, (i / 100 % 100) as f32, (i / 10_000) as f32) * 3.0;
+                Aabb { min: p, max: p + Vec3::splat(0.1) }
+            })
+            .collect();
+        let bvh = Bvh::build(&boxes);
+        boxes.push(Aabb::EMPTY);
+        let ix = Index { bvh, boxes, ..Default::default() };
+        let r = Ray { origin: Vec3::new(150.0, 150.0, 1.5), dir: Vec3::new(1.0, 0.02, 0.05).normalize() };
+        let looked = std::cell::Cell::new(0);
+        let found = ix.query(|b| {
+            looked.set(looked.get() + 1);
+            beside_box(&r, b, 0.0, 0.005)
+        });
+        assert!(looked.get() < 5_000, "{} boxes for {} found", looked.get(), found.len());
+        assert_eq!(found, ix.beside(&r, 0.0, 0.005));
+        let slow = (0..100_000u32).filter(|&k| beside_box(&r, &ix.boxes[k as usize], 0.0, 0.005)).count();
+        assert_eq!(found.len(), slow);
     }
 }

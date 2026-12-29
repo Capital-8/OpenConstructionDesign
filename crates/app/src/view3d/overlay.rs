@@ -36,17 +36,7 @@ pub struct BarItem {
 
 /// The one projection switch (view bar and the cube's menu): orthographic ends a walk.
 pub fn set_ortho(v: &mut crate::viewport::Viewport, scene: &Scene, on: bool) {
-    if v.camera.ortho != on {
-        // both projections agree at the target: it goes to what is looked at
-        if let Some(a) = v.nav.anim.take() {
-            v.camera.set_pose(&a.to);
-        }
-        v.aim(scene);
-    }
-    v.camera.ortho = on;
-    if on {
-        v.nav.walk = None;
-    }
+    v.set_parallel(scene, on);
 }
 
 /// Projection toggle, saved-views dropdown and graphics toggle, in bar order.

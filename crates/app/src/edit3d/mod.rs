@@ -303,6 +303,8 @@ pub struct Edit3d {
     pub link_click: Option<Option<Vec3>>,
     /// Ray hits of the last frame under their key: an idle cursor and camera cost no pick.
     hit_memo: pick_fast::HitMemo,
+    /// The same for the thin element beside the pointer.
+    thin_memo: pick_fast::HitMemo,
 }
 
 /// Screen distance (px) below which a press and its release are a click and not a drag.
@@ -1117,6 +1119,19 @@ impl Edit3d {
             }
             None => vec![],
         };
+        // on nothing: a thin element some pixels away, while no tool wants the point itself
+        let picks = matches!(self.tool, Tool::Select) && !pending && !plan_route::takes_pointer(ed);
+        if let (true, Some(p)) = (picks && ray_hits.is_empty(), pointer) {
+            let key = pick_fast::HitKey::new(bodies, scene, &cam, p, &q);
+            ray_hits = match &self.thin_memo {
+                Some((k, v)) if *k == key => v.clone(),
+                _ => {
+                    let v: Vec<_> = bodies.thin_px(scene, &cam, p, &q).into_iter().collect();
+                    self.thin_memo = Some((key, v.clone()));
+                    v
+                }
+            };
+        }
         let old = bodies.out_of_date(ed, scene);
         ray_hits.retain(|h| !old.contains(&h.body));
         // behind a part shown moved nothing is hovered or picked; what is in front of it is

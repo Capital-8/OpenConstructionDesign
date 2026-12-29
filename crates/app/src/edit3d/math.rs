@@ -63,6 +63,29 @@ impl Cam {
         })
     }
 
+    /// The part of a segment in the picture (and a little around it): an edge that runs past the
+    /// viewer ends at the border instead of missing.
+    pub fn seg_to_screen(&self, a: Vec3, b: Vec3) -> Option<[Pos2; 2]> {
+        let (ca, cb) = (self.vp * a.extend(1.0), self.vp * b.extend(1.0));
+        let (mut lo, mut hi) = (0.0f32, 1.0f32);
+        let sides = |c: ddc_render::glam::Vec4| {
+            let w = c.w * 1.2;
+            [c.w - c.z, c.z, w - c.x, w + c.x, w - c.y, w + c.y]
+        };
+        for (x, y) in sides(ca).into_iter().zip(sides(cb)) {
+            match (x > 0.0, y > 0.0) {
+                (true, true) => {}
+                (false, false) => return None,
+                (true, false) => hi = hi.min(x / (x - y)),
+                (false, true) => lo = lo.max(x / (x - y)),
+            }
+        }
+        // a hair inside the near plane, so that both ends project
+        let (lo, hi) = (if lo > 0.0 { lo + (hi - lo) * 1e-3 } else { lo }, if hi < 1.0 { hi - (hi - lo) * 1e-3 } else { hi });
+        (lo < hi).then_some(())?;
+        Some([self.to_screen(a.lerp(b, lo))?, self.to_screen(a.lerp(b, hi))?])
+    }
+
     /// Meters per screen pixel at point `p` (across the view ray).
     pub fn m_per_px(&self, p: Vec3) -> f32 {
         let view = (p - self.eye).normalize_or(Vec3::NEG_Z);
@@ -245,6 +268,29 @@ mod tests {
             origin: o,
             dir: d.normalize(),
         }
+    }
+
+    #[test]
+    fn an_edge_past_the_viewer_ends_at_the_border_of_the_picture() {
+        let mut oc = OrbitCamera { target: Vec3::ZERO, pitch: 0.2, yaw: 0.0, distance: 10.0, ..Default::default() };
+        let rect = Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0));
+        for ortho in [false, true] {
+            oc.ortho = ortho;
+            let cam = Cam::new(&oc, rect);
+            let (near, far) = (Vec3::new(500.0, 1.0, -1.0), Vec3::new(-5.0, 1.0, -1.0));
+            let [a, b] = cam.seg_to_screen(near, far).expect("the far end is in the picture");
+            assert!(b.distance(cam.to_screen(far).unwrap()) < 0.1, "ortho {ortho}");
+            assert!(!rect.contains(a) && rect.expand(200.0).contains(a), "ortho {ortho}: {a:?}");
+            let [b2, a2] = cam.seg_to_screen(far, near).unwrap();
+            assert!(a.distance(a2) < 1.0 && b.distance(b2) < 0.1, "ortho {ortho}: the other way round");
+            let (p, q) = (Vec3::new(0.0, -1.0, 0.0), Vec3::new(0.0, 1.0, 0.5));
+            let [p2, q2] = cam.seg_to_screen(p, q).unwrap();
+            assert!(p2.distance(cam.to_screen(p).unwrap()) < 0.1 && q2.distance(cam.to_screen(q).unwrap()) < 0.1);
+        }
+        oc.ortho = false;
+        let cam = Cam::new(&oc, rect);
+        assert!(cam.to_screen(Vec3::new(500.0, 1.0, -1.0)).is_none(), "behind the eye");
+        assert!(cam.seg_to_screen(Vec3::new(500.0, 1.0, 0.0), Vec3::new(400.0, 1.0, 0.0)).is_none());
     }
 
     #[test]

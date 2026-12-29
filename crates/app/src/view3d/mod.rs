@@ -314,6 +314,8 @@ pub struct Nav {
     pub anim: Option<Transition>,
     /// Home view (pose, ortho); `None` — the default angle and "zoom to fit".
     pub home: Option<(Pose, bool)>,
+    /// The pose a parallel view began with: while it holds, its eye is that of the perspective.
+    pub flat: Option<Pose>,
     /// Pivot of the current orbit (selection or the point under the cursor at press time).
     pub pivot: Option<Vec3>,
     /// Box of what the 3D editor has selected, set before each frame: `Viewport::e3` is away then.
@@ -425,6 +427,7 @@ impl Default for Nav {
             level_view: None,
             labels: Labels::default(),
             labels_lang: None,
+            flat: None,
             units: Default::default(),
             north_deg: 0.0,
             north_rev: u64::MAX,
