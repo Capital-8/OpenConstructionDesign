@@ -1,0 +1,14 @@
+# the schedule panel in a narrow window: no number is cut by the pane's edge, whole or with "…",
+# also when the table is scrolled sideways by part of a column, either way
+size 1000x800
+sample-demo house
+sched-demo colours
+quiet
+frames 8
+shot narrow_table.png
+scroll 500,600 -47,0
+frames 8
+shot narrow_left.png
+scroll 500,600 94,0
+frames 8
+shot narrow_right.png

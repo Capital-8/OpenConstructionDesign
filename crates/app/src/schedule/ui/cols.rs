@@ -124,7 +124,8 @@ impl Lay<'_> {
         }
     }
 
-    /// One line of text in a cell (`indent` extra at its start), elided when it does not fit.
+    /// One line of text in a cell (`indent` extra at its start), elided when it does not fit the
+    /// cell or the part of it the pane shows.
     /// Numbers stand at the right whichever way the table reads, so their digits line up.
     /// Returns true when it was cut, so the caller can offer the full text in a tooltip.
     #[allow(clippy::too_many_arguments)]
@@ -141,17 +142,18 @@ impl Lay<'_> {
         let mut inner = cell.shrink2(Vec2::new(PAD.min(cell.width() / 2.0), 0.0));
         if self.turned {
             inner.max.x = (inner.max.x - indent).max(inner.min.x);
-            // cut by the pane's edge a number would lose its first digits and read as another one:
-            // it is shortened with an ellipsis instead
-            inner.min.x = inner.min.x.max(ui.clip_rect().left());
-            if inner.width() < 1.0 {
-                return false;
-            }
         } else {
             inner.min.x = (inner.min.x + indent).min(inner.max.x);
         }
         let al = if right || self.turned { egui::Align::Max } else { egui::Align::Min };
-        ddc_ui::widgets::text::paint_in(ui, inner, text, font, color, al)
+        ddc_ui::widgets::text::paint_shown(ui, inner, text, font, color, al)
+    }
+}
+
+/// Tooltip of the cell `r`: its text when that is cut, then what else there is to say.
+pub(super) fn cell_tip(ui: &egui::Ui, r: Rect, id: egui::Id, lines: Vec<String>) {
+    if !lines.is_empty() {
+        ui.interact(r, id, Sense::hover()).on_hover_text(lines.join("\n"));
     }
 }
 
@@ -283,7 +285,8 @@ impl View {
             .insert(key, clamp_width(w));
     }
 
-    /// Width that shows the header and the first `FIT_ROWS` shown values of column `j` whole.
+    /// Width that shows whole the header, the first `FIT_ROWS` values of column `j` and, of
+    /// numbers, the largest, the smallest and the total.
     pub(super) fn fit_width(&self, ui: &egui::Ui, j: usize, u: Units, font: &egui::FontId) -> f32 {
         let Some(tb) = self.table.as_ref() else {
             return MIN_W;
@@ -296,13 +299,48 @@ impl View {
         };
         let c = &tb.cols[j];
         let mut ws = vec![measure(format!("{} ▲", header(c, u)))];
-        ws.extend(
-            self.ord
-                .iter()
-                .take(FIT_ROWS)
-                .map(|&i| measure(fmt(&tb.rows[i as usize].vals[j], c.kind, u))),
-        );
+        let shown = self.ord.iter().take(FIT_ROWS).map(|&i| fmt(&tb.rows[i as usize].vals[j], c.kind, u));
+        if !c.kind.numeric() {
+            ws.extend(shown.map(measure));
+            return autofit(&ws, MIN_W, MAX_W);
+        }
+        let mut texts: Vec<String> = shown.collect();
+        let nums = self.ord.iter().filter_map(|&i| match &tb.rows[i as usize].vals[j] {
+            Val::N(x) if x.is_finite() => Some(*x),
+            _ => None,
+        });
+        let ends = nums.fold(None, |e: Option<(f64, f64)>, x| Some(e.map_or((x, x), |(a, b)| (a.min(x), b.max(x)))));
+        let tot = self.tot.get(j).copied().flatten();
+        for x in [ends.map(|e| e.0), ends.map(|e| e.1), tot].into_iter().flatten() {
+            texts.push(fmt(&Val::N(x), c.kind, u));
+        }
+        if let (Some(p), Some(s)) = (self.part.get(j).and_then(Option::as_ref), texts.last()) {
+            let s = p.label(s);
+            texts.push(s);
+        }
+        // numbers of one form are measured once, in the widest digit
+        let digit = ('0'..='9').max_by(|a, b| measure(a.to_string()).total_cmp(&measure(b.to_string()))).unwrap_or('0');
+        let forms: HashSet<String> =
+            texts.iter().map(|s| s.chars().map(|c| if c.is_ascii_digit() { digit } else { c }).collect()).collect();
+        ws.extend(forms.into_iter().map(|s| measure(s).ceil()));
         autofit(&ws, MIN_W, MAX_W)
+    }
+
+    /// Widens the columns of numbers nobody has set a width for, so that a schedule opens with its
+    /// numbers whole.
+    pub(super) fn widen_numbers(&mut self, ui: &egui::Ui, u: Units, font: &egui::FontId) {
+        if std::mem::replace(&mut self.widened, true) {
+            return;
+        }
+        let stored = &self.tabs[self.cat.index()].widths;
+        let need: Vec<(usize, f32)> = self.table.iter().flat_map(|tb| tb.cols.iter().enumerate())
+            .filter(|(_, c)| c.kind.numeric() && !stored.contains_key(&c.key))
+            .map(|(j, _)| (j, self.fit_width(ui, j, u, font)))
+            .collect();
+        let Some(tb) = self.table.as_mut() else { return };
+        for (j, w) in need {
+            tb.cols[j].width = tb.cols[j].width.max(w);
+        }
     }
 
     /// Keep the active column inside the horizontal viewport (uses the current widths).
