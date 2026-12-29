@@ -59,7 +59,7 @@ fn one_run_is_sized_by_its_flow_and_the_answer_names_both_sizes() {
     let o = call(&fx.ed, r#"{"flow": 1000, "speed": 6}"#);
     assert!(!o.is_error, "{}", o.text);
     let v: J = serde_json::from_str(&o.text).unwrap();
-    assert_eq!((v["sized"]["from"]["size"].as_str(), v["sized"]["to"]["size"].as_str()), (Some("Ã˜200"), Some("Ã˜250")), "{v}");
+    assert_eq!((v["sized"]["from"]["size"].as_str(), v["sized"]["to"]["size"].as_str()), (Some("Ø200"), Some("Ø250")), "{v}");
     let speed = |k: &str| v["sized"][k]["speed_m_s"].as_f64().unwrap();
     assert!((speed("from") - 8.842).abs() < 0.01 && (speed("to") - 5.659).abs() < 0.01, "{v}");
     assert_eq!((v["sized"]["flow_unit"].as_str(), v["sized"]["flow_from"].as_str()), (Some("m3/h"), Some("the call")), "{v}");
@@ -73,13 +73,13 @@ fn one_run_is_sized_by_its_flow_and_the_answer_names_both_sizes() {
         (r#"{"flow": 1000}"#, "one limit"),
         (r#"{"flow": 1000, "speed": 6, "loss": 1}"#, "one limit"),
         (r#"{"speed": 6}"#, "give flow"),
-        (r#"{"size": "Ã˜315"}"#, "only read"),
+        (r#"{"size": "Ø315"}"#, "only read"),
     ] {
         let o = call(&fx.ed, value);
         assert!(o.is_error && o.text.contains(why) && !o.text.contains("mep.err."), "{value}: {}", o.text);
     }
     let head = fx.ed.model.change_head();
-    crate::elem::api::set(&mut fx.ed.model, "mep_run", run, "size_by_flow", r#"{"size": "Ã˜200"}"#, &ddc_model::TypeScope::All).unwrap();
+    crate::elem::api::set(&mut fx.ed.model, "mep_run", run, "size_by_flow", r#"{"size": "Ø200"}"#, &ddc_model::TypeScope::All).unwrap();
     assert_eq!(fx.ed.model.change_head(), head, "the own text is no change");
 }
 
