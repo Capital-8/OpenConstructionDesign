@@ -34,7 +34,15 @@ pub fn paint_thumbnail(ui: &Ui, th: &Theme, ws: &Workspace, r: Rect) {
     );
     let s = (r.width() / THUMB_SCREEN.x).min(r.height() / THUMB_SCREEN.y);
     let o = r.center() - THUMB_SCREEN * s / 2.0;
-    let map = |q: Rect| Rect::from_min_max(o + q.min.to_vec2() * s, o + q.max.to_vec2() * s);
+    let flip = ui.layout().prefer_right_to_left();
+    let map = |q: Rect| {
+        let m = Rect::from_min_max(o + q.min.to_vec2() * s, o + q.max.to_vec2() * s);
+        if flip {
+            super::mirrored(m, r)
+        } else {
+            m
+        }
+    };
     // one detail unit: 8 pt on a settings card, proportionally less on a popover row
     let u = space::SM * (r.height() / THUMB_REF_H).clamp(0.35, 1.0);
     let p = ui.painter().with_clip_rect(r);
@@ -115,8 +123,9 @@ pub fn card(
     name: &str,
     hotkey: &str,
     selected: bool,
+    under: f32,
 ) -> egui::Response {
-    let (r, resp) = ui.allocate_exact_size(CARD, Sense::click());
+    let (r, resp) = ui.allocate_exact_size(vec2(CARD.x, CARD.y + under), Sense::click());
     let p = ui.painter();
     let hov = resp.hovered();
     p.rect(
@@ -141,7 +150,7 @@ pub fn card(
     );
     let thumb = Rect::from_min_max(
         r.min + Vec2::splat(space::SM),
-        pos2(r.max.x - space::SM, r.max.y - 34.0),
+        pos2(r.max.x - space::SM, r.max.y - 34.0 - under),
     );
     paint_thumbnail(ui, th, ws, thumb);
     let y = r.max.y - 17.0;
@@ -150,9 +159,29 @@ pub fn card(
     let nx = r.left() + 10.0;
     let ink = th.c(if selected { "accent" } else { "text.primary" });
     let role = if selected { Role::BodyStrong } else { Role::Body };
-    let g = elide(ui, name, th.font(role), ink, (kx - space::SM - nx).max(1.0));
-    p.galley(pos2(nx, y - g.size().y / 2.0), g, ink);
+    let beside = (kx - space::SM - nx).max(1.0);
+    if under > 0.0 && text_w(ui, name, th.font(role)) > beside {
+        // too long for the row of the keys: the whole width above them
+        let g = elide(ui, name, th.font(role), ink, r.right() - space::SM - nx);
+        p.galley(pos2(nx, y - under - g.size().y / 2.0), g, ink);
+    } else {
+        let g = elide(ui, name, th.font(role), ink, beside);
+        p.galley(pos2(nx, y - g.size().y / 2.0), g, ink);
+    }
     resp.on_hover_cursor(egui::CursorIcon::PointingHand)
+}
+
+fn text_w(ui: &Ui, text: &str, font: egui::FontId) -> f32 {
+    let text = crate::rtl::display(text).into_owned();
+    ui.painter().layout_no_wrap(text, font, Color32::PLACEHOLDER).size().x
+}
+
+fn hotkey(n: usize) -> String {
+    if n <= 5 {
+        format!("Ctrl+Alt+{n}")
+    } else {
+        String::new()
+    }
 }
 
 /// Grid of cards; returns the clicked workspace id. `name_of` gives the display name.
@@ -169,16 +198,18 @@ pub fn grid(
     let gap = ui.spacing().item_spacing.x;
     let fit = ((ui.available_width() + gap) / (CARD.x + gap)).floor().max(1.0) as usize;
     let cols = cols.max(1).min(fit);
+    // one long name makes every card a line taller, so the rows stay even
+    let long = list.iter().enumerate().any(|(i, ws)| {
+        let kw = super::keycaps_width(ui.painter(), th, &hotkey(i + 1));
+        let beside = CARD.x - space::SM - kw - space::SM - 10.0;
+        text_w(ui, &name_of(ws), th.font(Role::BodyStrong)) > beside
+    });
+    let under = if long { space::LG + space::XS } else { 0.0 };
     for row in list.chunks(cols).enumerate() {
         ui.horizontal(|ui| {
             for (j, ws) in row.1.iter().enumerate() {
                 let n = row.0 * cols + j + 1;
-                let keys = if n <= 5 {
-                    format!("Ctrl+Alt+{n}")
-                } else {
-                    String::new()
-                };
-                if card(ui, th, ws, &name_of(ws), &keys, ws.id == active).clicked() {
+                if card(ui, th, ws, &name_of(ws), &hotkey(n), ws.id == active, under).clicked() {
                     out = Some(ws.id.clone());
                 }
             }
@@ -820,6 +851,36 @@ mod tests {
 
     fn names() -> Box<dyn Fn(&Workspace) -> String> {
         Box::new(|w: &Workspace| w.id.clone())
+    }
+
+    #[test]
+    fn a_long_layout_name_is_shown_whole() {
+        let ctx = egui::Context::default();
+        let mut th = Theme::new(Mode::Light, Density::Compact);
+        let list = presets();
+        let name_of = |_: &Workspace| "Klassisches Menüband und mehr".to_string();
+        let mut shapes = vec![];
+        for _ in 0..3 {
+            let out = ctx.run(egui::RawInput::default(), |c| {
+                if th.apply(c) {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        grid(ui, &th, &list, &list[0].id, 3, &name_of);
+                    });
+                }
+            });
+            shapes = out.shapes;
+        }
+        let names: Vec<_> = shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) if t.galley.job.text.starts_with("Klassisches") => Some(&t.galley),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(names.len(), list.len());
+        for g in names {
+            assert!(!g.elided, "{:?} is cut", g.job.text);
+        }
     }
 
     /// Every preset paints without panics; nothing is picked without a click.
