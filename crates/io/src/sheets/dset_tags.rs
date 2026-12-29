@@ -299,8 +299,10 @@ fn beside(sh: &Sheet, placed: &[Box4], at: [f64; 2], from: f64, (step, near): (f
             let d = r as f64 * step / 2.0;
             let c = [at[0] + d * a.cos(), at[1] + d * a.sin()];
             let b = at_c(c);
+            // never on its own opening
+            let own = b[0] < at[0] && at[0] < b[2] && b[1] < at[1] && at[1] < b[3];
             let on_line = || !soft && sh.soft.iter().chain(&sh.axes).any(|s| crosses(s, b));
-            (sh.free(b, placed) && !on_line() && !sh.walls.iter().any(|w| seg_cross(*w, (at, c)))).then_some(c)
+            (!own && sh.free(b, placed) && !on_line() && !sh.walls.iter().any(|w| seg_cross(*w, (at, c)))).then_some(c)
         })
     })
 }
@@ -427,7 +429,7 @@ pub(super) fn settle_tags(
             .or(ring.map(|_| 0.0))
             .and_then(|f| {
                 let look = |near: usize, soft: bool| beside(&sh, &placed, at, f, (step, near), soft, &at_c);
-                look(near, false).or_else(|| hosted.then(|| look(near, true).or_else(|| look(2 * near, false))).flatten())
+                look(near, false).or_else(|| hosted.then(|| look(2 * near, false).or_else(|| look(near, true))).flatten())
             })
             .or_else(|| seek.place(&sh, &placed, head, at_c));
         let Some(c) = best else {

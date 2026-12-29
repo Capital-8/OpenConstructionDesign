@@ -270,7 +270,7 @@ fn a_plan_says_what_has_no_tag_and_tags_it_in_one_step() {
     assert!(o.is_error && o.text.contains("already"), "{}", o.text);
 
     // many tags: the counts are whole, the first tags are named
-    let wall_type = fx.ed.model.sql().query_row("SELECT wall_type FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    let wall_type = fx.ed.model.sql().query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
     let wall = |i: u32| {
         let y = 200.0 + 3.0 * f64::from(i);
         ddc_model::WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }

@@ -1373,11 +1373,14 @@ pub fn compose_stamped(
                         let hit = [&stairs[..], &taken, &walls].concat();
                         let one = if number.is_empty() { name.as_str() } else { number.as_str() };
                         let mut fits = false;
-                        for words in [lines, vec![one]] {
-                            tag = annot::room_tag(at, &words, wt.tag, TAGS);
+                        // off every label first, in full or short; a crowded room lets it touch one
+                        let none: &[[f64; 4]] = &[];
+                        let forms = [lines, vec![one]];
+                        for (words, labels) in forms.iter().map(|w| (w, &blocks[..])).chain(forms.iter().map(|w| (w, none))) {
+                            tag = annot::room_tag(at, words, wt.tag, TAGS);
                             let r = tag.rect();
                             let clear = declutter::inside(r, &ring) && !hit.iter().any(|s| declutter::crosses(s, r));
-                            let d = if clear { Some([0.0, 0.0]) } else { declutter::place_inside(r, &ring, &soft) };
+                            let d = if clear { Some([0.0, 0.0]) } else { declutter::place_inside(r, &ring, &soft, labels) };
                             dset::go_on()?;
                             if let Some(d) = d {
                                 for (q, _) in &mut tag.lines {
@@ -1456,13 +1459,15 @@ pub fn compose_stamped(
                         let soft = [&roomy[..], &taken, &walls].concat();
                         let hit = [&stairs[..], &taken, &walls].concat();
                         let mut fits = false;
-                        for keep in [lines.len(), 1] {
-                            lines.truncate(keep);
+                        let none: &[[f64; 4]] = &[];
+                        let whole = lines.clone();
+                        for (keep, labels) in [(whole.len(), &blocks[..]), (1, &blocks[..]), (whole.len(), none), (1, none)] {
+                            lines = whole[..keep.min(whole.len())].to_vec();
                             (hw, hh) = tag_half(tag.cat, &lines, th);
                             (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
                             let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
                             let clear = declutter::inside(r, &ring) && !hit.iter().any(|s| declutter::crosses(s, r));
-                            let d = if clear { Some([0.0, 0.0]) } else { declutter::place_inside(r, &ring, &soft) };
+                            let d = if clear { Some([0.0, 0.0]) } else { declutter::place_inside(r, &ring, &soft, labels) };
                             dset::go_on()?;
                             if let Some(d) = d {
                                 c = [c[0] + d[0], c[1] + d[1]];
