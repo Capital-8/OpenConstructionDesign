@@ -10,7 +10,7 @@ use ddc_render::{Ray, Scene};
 use egui::Pos2;
 
 use super::math::Cam;
-use super::pick::{Body, Bodies, Key, Query, Src};
+use super::pick::{Body, Bodies, Hit3, Key, Query, Src};
 
 /// Face normal turned towards the ray.
 fn facing(a: Vec3, b: Vec3, c: Vec3, dir: Vec3) -> Vec3 {
@@ -112,6 +112,62 @@ impl HitKey {
             index: q.index.map_or(0, |i| i as *const _ as usize),
             full: q.full,
         }
+    }
+}
+
+/// How far beside a thin element a click still takes it, px.
+pub const THIN_PX: f32 = 5.0;
+/// An element that goes on for this many px behind its edge is not thin: it is hit or missed.
+const THIN_BODY_PX: f32 = 8.0;
+/// Triangles walked, and elements checked for what hides them, for one pointer position.
+const THIN_TRIS: usize = 20_000;
+const THIN_RAYS: usize = 8;
+
+impl Bodies {
+    /// Where the pointer is on nothing: the nearest thin element within `THIN_PX` that the view
+    /// shows there, neither cut away nor behind another one.
+    pub fn thin_px(&self, scene: &Scene, cam: &Cam, pos: Pos2, q: &Query) -> Option<Hit3> {
+        let ray = cam.ray(pos);
+        // the ray `THIN_PX` aside gives how the tolerance grows with the depth
+        let side = cam.ray(pos + egui::vec2(THIN_PX, 0.0));
+        let (base, k) = ((side.origin - ray.origin).length() * 1.5, (side.dir - ray.dir).length() * 1.5);
+        let mut walked = 0;
+        let mut found: Vec<(f32, Hit3)> = vec![];
+        for i in self.beside(scene, &ray, q, base, k) {
+            let b = &self.list[i];
+            let Some(target) = b.target.filter(|t| b.rank == 0 && !super::pick::is_grid(*t)) else { continue };
+            let n = self.tri_count(scene, i);
+            if walked + n > THIN_TRIS || !q.clip.may_show(&b.aabb) {
+                continue;
+            }
+            walked += n;
+            let mut best: Option<(f32, Vec3)> = None;
+            b.for_tris(scene, |[u, v, w]| {
+                for (s, e) in [(u, v), (v, w), (w, u)] {
+                    let p = super::math::ray_segment(&ray, s, e);
+                    let px = cam.px_dist(p, pos);
+                    if px <= THIN_PX && best.is_none_or(|x| px < x.0) && (p - ray.origin).dot(ray.dir) > 0.0 && q.keeps(p) {
+                        best = Some((px, p));
+                    }
+                }
+            });
+            if let Some((px, point)) = best {
+                let t = (point - ray.origin).dot(ray.dir);
+                found.push((px, Hit3 { body: i, target, t, point, normal: -ray.dir }));
+            }
+        }
+        found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.t.total_cmp(&b.1.t)));
+        for (_, h) in found.into_iter().take(THIN_RAYS) {
+            let Some(at) = cam.to_screen(h.point) else { continue };
+            let on = cam.ray(at);
+            let t = (h.point - on.origin).dot(on.dir);
+            let inward = (at - pos).normalized() * THIN_BODY_PX;
+            let thick = self.list[h.body].nearest(scene, &cam.ray(at + inward), &|_| true).is_some();
+            if !thick && !self.covered(scene, &on, q, h.body, t - 0.05) {
+                return Some(h);
+            }
+        }
+        None
     }
 }
 

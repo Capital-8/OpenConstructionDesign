@@ -15,14 +15,14 @@ use crate::overlay::{self, Grip, Palette, SnapGlyph};
 const MAX_EDGES: usize = 30_000;
 
 pub fn seg(p: &Painter, cam: &Cam, a: Vec3, b: Vec3, s: Stroke) {
-    if let (Some(a), Some(b)) = (cam.to_screen(a), cam.to_screen(b)) {
-        p.line_segment([a, b], s);
+    if let Some(ab) = cam.seg_to_screen(a, b) {
+        p.line_segment(ab, s);
     }
 }
 
 pub fn dashed(p: &Painter, cam: &Cam, a: Vec3, b: Vec3, s: Stroke) {
-    if let (Some(a), Some(b)) = (cam.to_screen(a), cam.to_screen(b)) {
-        p.extend(Shape::dashed_line(&[a, b], s, 6.0, 4.0));
+    if let Some(ab) = cam.seg_to_screen(a, b) {
+        p.extend(Shape::dashed_line(&ab, s, 6.0, 4.0));
     }
 }
 

@@ -691,6 +691,25 @@ impl Bodies {
         out
     }
 
+    /// Shown bodies that come closer to the ray than `base + k * depth`. A big scene waits for its index, as for the exact hit.
+    pub(super) fn beside(&self, scene: &Scene, r: &Ray, q: &Query, base: f32, k: f32) -> Vec<usize> {
+        let mut v = self.cands(scene, q, |ix| ix.beside(r, base, k));
+        v.retain(|&i| crate::spatial::beside_box(r, &self.list[i].aabb, base, k));
+        v
+    }
+
+    /// Another element than `own` hides what lies `t` along the ray.
+    pub(super) fn covered(&self, scene: &Scene, r: &Ray, q: &Query, own: usize, t: f32) -> bool {
+        self.cands(scene, q, |ix| ix.along(r)).into_iter().any(|i| {
+            let b = &self.list[i];
+            i != own
+                && b.rank == 0
+                && !b.target.is_some_and(is_grid)
+                && ray_aabb(r, &b.aabb).is_some_and(|x| x < t)
+                && b.nearest(scene, r, &|x| q.keeps(r.at(x))).is_some_and(|x| x.0 < t)
+        })
+    }
+
     /// Distance along `r` to the nearest triangle of any body except grids, pickable or not.
     fn first_surface(&self, scene: &Scene, r: &Ray, q: &Query) -> f32 {
         let mut best = f32::INFINITY;
@@ -1589,6 +1608,51 @@ pub(crate) mod tests {
         assert_eq!(open.first().map(|h| h.target), Some(t), "a free axis is picked");
         let hidden = b(Some(wall)).hits_px(&s, &cam, on, &ALL, GRID_PX);
         assert!(hidden.is_empty(), "the axis behind the wall is not hit: {hidden:?}");
+    }
+
+    /// A rod of 1 cm, 60 m away: far thinner than a pixel.
+    #[test]
+    fn a_thin_rod_is_taken_beside_the_pointer_unless_hidden_or_cut_away() {
+        use crate::edit3d::pick_fast::THIN_PX;
+        let mut oc = ddc_render::OrbitCamera::default();
+        (oc.target, oc.distance, oc.pitch) = (Vec3::ZERO, 60.0, 0.4);
+        let s = Scene::default();
+        let t = Target::new(Cat::Mep, 5);
+        let (pos, tris) = bar(Vec3::Z * -4.0, Vec3::Z * 4.0, 0.01, 0.01, Vec3::X);
+        let rod = Body::own(t, pos, tris, 0);
+        for ortho in [false, true] {
+            oc.ortho = ortho;
+            let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+            let on = cam.to_screen(Vec3::ZERO).unwrap();
+            let at = |x: f32| on + egui::vec2(x, 0.0);
+            let take = |list: Vec<Body>, x: f32, q: &Query| Bodies::from_list(list).thin_px(&s, &cam, at(x), q).map(|h| h.target);
+            assert_eq!(take(vec![rod.clone()], 3.0, &ALL), Some(t), "ortho {ortho}");
+            assert_eq!(take(vec![rod.clone()], -3.0, &ALL), Some(t), "ortho {ortho}");
+            assert_eq!(take(vec![rod.clone()], THIN_PX + 3.0, &ALL), None, "ortho {ortho}: too far");
+            // 10 m nearer to the eye, its edges many px away
+            let wall = cube(Target::new(Cat::Wall, 9), oc.back() * 10.0 - Vec3::Z, 2.0);
+            assert_eq!(take(vec![rod.clone(), wall], 3.0, &ALL), None, "ortho {ortho}: hidden");
+            let away = ddc_render::Clip { bx: Some(Aabb { min: Vec3::splat(9.0), max: Vec3::splat(10.0) }), ..Default::default() };
+            assert_eq!(take(vec![rod.clone()], 3.0, &Query { clip: away, ..ALL }), None, "ortho {ortho}: cut away");
+            let mut b = Bodies::from_list(vec![rod.clone()]);
+            b.mark_unseen(vec![true]);
+            assert!(b.thin_px(&s, &cam, at(3.0), &ALL).is_none(), "ortho {ortho}: not shown");
+        }
+    }
+
+    /// A thick element is hit or missed: a click on the ground beside a wall stays a click beside it.
+    #[test]
+    fn nothing_thick_is_taken_beside_the_pointer() {
+        let oc = ddc_render::OrbitCamera { target: Vec3::ZERO, pitch: 0.0, yaw: 0.0, distance: 20.0, ..Default::default() };
+        let cam = Cam::new(&oc, Rect::from_min_size(pos2(0.0, 0.0), egui::vec2(800.0, 600.0)));
+        let b = Bodies::from_list(vec![cube(Target::new(Cat::Wall, 9), Vec3::ZERO, 4.0)]);
+        let s = Scene::default();
+        let (mut x, y) = (400.0, cam.to_screen(Vec3::new(0.0, 0.0, 2.0)).unwrap().y);
+        while !b.hits(&s, &cam.ray(pos2(x, y))).is_empty() {
+            x += 1.0;
+        }
+        assert!(x > 420.0 && x < 700.0, "the side of the cube: {x}");
+        assert!(b.thin_px(&s, &cam, pos2(x + 2.0, y), &ALL).is_none());
     }
 
     fn down(x: f32, y: f32) -> Ray {
