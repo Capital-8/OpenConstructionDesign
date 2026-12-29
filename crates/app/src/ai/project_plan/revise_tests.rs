@@ -605,6 +605,32 @@ fn a_block_with_a_storey_more_has_the_shafts_of_one_built_so() {
     assert_eq!(shafts(&[9, 10]), shafts(&[10]));
 }
 
+#[test]
+fn probe_circuits_over_storey_heights() {
+    let mut ed = editor();
+    let level = ed.level;
+    let mut out = String::new();
+    for height in [3.0, 3.3, 3.4] {
+        let input = json!({"typology": "house", "floors": 2, "services": {"traces": true}, "floor_height": height});
+        let op = PlanOp::Project(ProjectOp { input, level, slot0: 0, pid: "P1".into() });
+        let notes: Vec<String> = compiling(&mut ed, |cx| {
+            compile_one(cx, &op).map(|_| ()).map_err(|e| e.0).unwrap();
+            cx.skips.iter().map(|s| format!("{} {} {}", s.cat, s.id, s.why)).collect()
+        });
+        out += &format!("== {height}\n");
+        for c in ed.model.circuits(None).unwrap() {
+            let s = c.spec;
+            let dev: Vec<i64> = s.devices.iter().map(|d| d.comp).collect();
+            let cable: usize = s.trace.iter().map(|t| t.points.len()).sum();
+            out += &format!("{} {}/{} {} '{}' br {} mm {} '{}' dev {dev:?} pts {cable}\n", c.id, s.panel, s.number, s.kind.name(), s.name, s.breaker, s.cable, s.load_type);
+        }
+        for n in notes.iter().filter(|n| n.starts_with("elec") || n.starts_with("panel") || n.starts_with("comp")).take(20) {
+            out += &format!("note {n}\n");
+        }
+    }
+    panic!("{out}");
+}
+
 /// One item as the draft runs it; its steps.
 fn item(ed: &mut Editor, floors: u32, height: f64) -> Vec<ModelStep> {
     let input = json!({"typology": "house", "floors": floors, "services": true, "floor_height": height});
