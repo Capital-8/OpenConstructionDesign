@@ -7,7 +7,8 @@ use super::prim::{block, chamfered, ngon, prism, rod, sweep, tube, X, Y, Z};
 use super::rules::DetailRules;
 use super::{round_sides, Detail, Lod, Mat};
 use crate::math::{v2, v3, V2, V3};
-use crate::stair::Railing;
+use crate::mesh::Mesh;
+use crate::stair::{upright, Railing};
 
 /// Bottom rail above the path, plate size and thickness under a post.
 const BOTTOM_RAIL: f64 = 0.1;
@@ -29,26 +30,38 @@ pub fn sizes(r: &DetailRules, stair: bool) -> (f64, f64, f64, f64, f64, f64) {
     )
 }
 
-/// The path cut where it turns back sharply: a mitre there would run far past the corner, so both
-/// sides end square as in the body of the railing.
+/// The path in pieces that end square, as in the body of the railing: a step straight up is its own
+/// piece, and a sharp turn back in plan is not mitred, the mitre would run far past the corner.
 fn runs(path: &[V3]) -> Vec<Vec<V3>> {
-    let mut out: Vec<Vec<V3>> = vec![vec![]];
-    for &p in path {
-        let run = out.last_mut().unwrap();
-        let n = run.len();
-        if n > 0 && (p - run[n - 1]).len() < 1e-6 {
-            continue;
-        }
-        if n > 1 {
-            let q = run[n - 1];
-            if (q - run[n - 2]).normalized().dot((p - q).normalized()) < -0.5 {
-                out.push(vec![q, p]);
+    let mut out: Vec<Vec<V3>> = vec![];
+    for w in path.windows(2).filter(|w| (w[1] - w[0]).len() > 1e-6) {
+        if let Some(run) = out.last_mut() {
+            let n = run.len();
+            let (p, q) = (run[n - 1] - run[n - 2], w[1] - w[0]);
+            let (d, e) = (v2(p.x, p.y), v2(q.x, q.y));
+            let step = upright(run[n - 2], run[n - 1]) || upright(w[0], w[1]);
+            if !step && d.dot(e) >= -0.5 * d.len() * e.len() {
+                run.push(w[1]);
                 continue;
             }
         }
-        run.push(p);
+        out.push(w.to_vec());
     }
     out
+}
+
+/// A rail along `path`, `ring` its section; a step straight up is a round post reaching over the
+/// rails that end at it.
+fn along(m: &mut Mesh, path: &[V3], ring: &[V2], (hw, hh): (f64, f64)) {
+    for run in runs(path) {
+        let (a, b) = (run[0], run[1]);
+        if upright(a, b) {
+            let over = Z * (hh * (b.z - a.z).signum());
+            tube(m, &[a - over, b + over], hw, ring.len());
+        } else {
+            sweep(m, &run, ring, true);
+        }
+    }
 }
 
 pub fn build(rl: &Railing, lod: Lod) -> Detail {
@@ -63,9 +76,7 @@ pub fn build(rl: &Railing, lod: Lod) -> Detail {
     let up = |p: V3, z: f64| p + Z * z;
     let m = d.part(Mat::Metal);
     let ring: Vec<V2> = ngon(1.0, round_sides(lod, false)).iter().map(|q| v2(q.x * hw, q.y * hh)).collect();
-    for run in runs(&l.rail) {
-        sweep(m, &run, &ring, true);
-    }
+    along(m, &l.rail, &ring, (hw, hh));
     let post = rl.post.max(0.02);
     for p in &l.posts {
         let sec = if lod == Lod::Coarse {
@@ -83,9 +94,8 @@ pub fn build(rl: &Railing, lod: Lod) -> Detail {
         return d;
     }
     let br: Vec<V3> = rl.path.iter().map(|p| up(*p, BOTTOM_RAIL)).collect();
-    for run in runs(&br) {
-        tube(m, &run, (rl.baluster * 0.8).max(0.008), round_sides(lod, true));
-    }
+    let r = (rl.baluster * 0.8).max(0.008);
+    along(m, &br, &ngon(r, round_sides(lod, true)), (r, r));
     let n = round_sides(lod, true);
     for b in &l.balusters {
         rod(m, up(*b, BOTTOM_RAIL), up(*b, under), rl.baluster / 2.0, n);
