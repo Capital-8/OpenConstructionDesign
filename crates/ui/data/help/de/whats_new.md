@@ -1,5 +1,18 @@
 # Neuigkeiten
 
+## 2.1.5
+- Maße, Beschriftungen und Notizen: Benannte Maßstile und Beschriftungstypen. Beschriftungen können mehrere Parameter zeigen, und „Beschriftungen anordnen“ schiebt überlappende auseinander.
+- Wände, Türen und Fenster: Einbautiefe für Türen und Fenster, ein Typeditor mit Schnittbild und U-Wert, und „Bauteil wechseln“ versetzt ein Element auf eine andere Wand, Decke, Unterdecke oder ein anderes Dach.
+- Ebenen, Ansichten und Pläne: Ebenen mit Grundrissplänen in einem Schritt, abhängige Ansichten, Beschriftungszuschnitt und ein eigenes Muster für Plannummern.
+- Listen: Filter, Gruppierung oder Sortierung nach einer ausgeblendeten Spalte bleiben jetzt auf Plänen und in der XLSX-Datei erhalten, und nicht gewählte Entwurfsvarianten fehlen in den Listen. Summen können von 2.1.4 abweichen.
+- IFC: Aussparungen in Wänden, Decken, Stützen und Trägern werden nach IFC geschrieben, mit Nettomengen.
+- ERP-Verbindung: Ein eigener Reiter zeigt vor dem Senden, was sich geändert hat.
+- Wiederherstellung: Ein beschädigtes, geleertes oder fehlendes Projekt bietet seine aufbewahrten Stände an.
+- Berechnungen: Die Torsion von Rohren und Rechteckquerschnitten wird neu berechnet, dicke Wandungen gelten nicht mehr als zu tragfähig.
+- Deutsche Regeln: Außentemperaturen, Außenluftraten und die Mindesttürhöhe werden nicht mehr mitgeliefert. Tragen Sie eigene Werte ein.
+- Tempo: Das Verschieben vieler Wände, Importe und das Öffnen oder Speichern großer Projekte sind schneller, lange Exporte und Prüfungen lassen sich abbrechen.
+- Browser und Installation: Die Browserversion öffnet und speichert Dateien in jedem Fenster, und es gibt ein Windows-Installationsprogramm.
+
 ## 2.1.4
 - 3D-Bild: Die 3D-Ansicht lässt sich als PNG speichern, mit Breite, Höhe und Auflösung aus den Ansichtseigenschaften.
 - Verknüpfte Modelle: Ein Klick in 3D wählt ein Element eines verknüpften Modells, nur lesend; Ausblenden und Isolieren wirken darauf.
