@@ -993,7 +993,8 @@ mod big_scene_tests {
         let bvh = Bvh::build(&boxes);
         boxes.push(Aabb::EMPTY);
         let ix = Index { bvh, boxes, ..Default::default() };
-        let r = Ray { origin: Vec3::new(150.0, 150.0, 1.5), dir: Vec3::new(1.0, 0.02, 0.05).normalize() };
+        // along a row, 2 cm off it at first and 30 cm at its end
+        let r = Ray { origin: Vec3::new(150.0, 150.12, 0.05), dir: Vec3::new(1.0, 0.002, 0.001).normalize() };
         let (found, looked) = ix.beside(&r, 0.0, 0.005, f32::INFINITY, usize::MAX);
         assert!(looked < 5_000, "{looked} boxes for {} found", found.len());
         let entry = |e: u32| beside_box(&r, &ix.boxes[e as usize], 0.0, 0.005);
@@ -1001,8 +1002,9 @@ mod big_scene_tests {
         assert!(found.windows(2).all(|w| entry(w[0]) <= entry(w[1])), "from near to far");
         // a wall in the way and a full budget leave out the far ones only
         let (some, less) = ix.beside(&r, 0.0, 0.005, 20.0, usize::MAX);
+        assert!(found.len() > 20, "{found:?}");
         assert!(less < looked && !some.is_empty() && some == found[..some.len()], "{less} of {looked}");
-        let (first, _) = ix.beside(&r, 0.0, 0.005, f32::INFINITY, 60);
+        let (first, _) = ix.beside(&r, 0.0, 0.005, f32::INFINITY, 40);
         assert!(!first.is_empty() && first.len() < found.len() && first == found[..first.len()]);
         let mut found = found;
         found.sort_unstable();
