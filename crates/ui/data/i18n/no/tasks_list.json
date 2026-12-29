@@ -7,5 +7,6 @@
   "other": "# oppgaver til kjører"
  },
  "sb.tasks.stop": "Avbryt: {name}",
+ "sb.tasks.ended": "Denne oppgaven er allerede avsluttet.",
  "sb.tasks.title": "Kjører nå"
 }

@@ -928,6 +928,12 @@ fn cancel_closing(a: &mut EditorApp) {
 }
 
 /// "Use the original from now on" pressed on the strip.
+/// The project came from no IFC file, so there is none to replace.
+pub(crate) fn no_ifc_original(a: &EditorApp) -> bool {
+    let over = a.ed.model.save_target(FORMAT).ok().flatten().is_some_and(|r| r.over_source);
+    !over && !source_of(&a.ed.model).is_some_and(|s| s.is_ifc)
+}
+
 pub(crate) fn ask_use_original(a: &mut EditorApp) {
     if let Some(s) = source_of(&a.ed.model).filter(|s| s.is_ifc) {
         a.save.confirm = Some(s);

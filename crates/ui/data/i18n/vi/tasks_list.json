@@ -7,5 +7,6 @@
   "other": "# tác vụ khác đang chạy"
  },
  "sb.tasks.stop": "Hủy: {name}",
+ "sb.tasks.ended": "Tác vụ này đã kết thúc.",
  "sb.tasks.title": "Đang chạy"
 }

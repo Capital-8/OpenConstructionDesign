@@ -4,6 +4,7 @@
  "sb.tasks.title": "Running now",
  "sb.tasks.desc": "Shows every running task. Each one can be cancelled there.",
  "sb.tasks.stop": "Cancel: {name}",
+ "sb.tasks.ended": "This task has already ended.",
  "sb.tasks.more": {
   "one": "# more task is running",
   "other": "# more tasks are running"

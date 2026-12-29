@@ -7,5 +7,6 @@
   "other": "আরও #টি কাজ চলছে"
  },
  "sb.tasks.stop": "বাতিল: {name}",
+ "sb.tasks.ended": "এই কাজটি ইতিমধ্যে শেষ হয়েছে।",
  "sb.tasks.title": "এখন চলছে"
 }
