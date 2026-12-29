@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-License-Identifier: AGPL-3.0-only
+
 # Calls that compile for wasm32 but stop the editor in the page (process id, temp folder, sleep).
 # ci.yml and branch-check.yml both run this from the root of the checkout they check.
 export CC_wasm32_unknown_unknown=clang AR_wasm32_unknown_unknown=llvm-ar
