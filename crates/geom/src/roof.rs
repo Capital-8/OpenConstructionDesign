@@ -1825,6 +1825,10 @@ impl Roof {
                     (m.positions.len() - 1) as u32
                 })
             });
+            // corners welded into one: a wall without width, a spike to who reads the body
+            if t[0] == t[1] || t[1] == t[2] || t[2] == t[0] {
+                return;
+            }
             m.triangles.push(t);
             m.face_of.push(face);
         };

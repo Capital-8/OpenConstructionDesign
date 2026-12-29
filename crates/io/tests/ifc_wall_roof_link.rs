@@ -114,7 +114,10 @@ fn a_roof_with_a_cut_lining_comes_back_as_that_roof() {
     let (m, _, roof) = house(true);
     assert!(m.roof_lining(roof).unwrap().is_some(), "the cores stand in the lining");
     let whole = m.roof_geometry(roof).unwrap().mesh(0.22).volume().abs();
-    let body = m.roof_mesh(roof).unwrap().volume().abs();
+    let mesh = m.roof_mesh(roof).unwrap();
+    let spike = |t: &&[u32; 3]| t[0] == t[1] || t[1] == t[2] || t[2] == t[0];
+    assert_eq!(mesh.triangles.iter().filter(spike).count(), 0, "a triangle without width");
+    let body = mesh.volume().abs();
     assert!(whole - body > 1e-3 * whole, "a cut the check of the body sees: {whole} {body}");
     let roofs = |m: &Model| -> i64 { m.sql().query_row("SELECT count(*) FROM roof", [], |r| r.get(0)).unwrap() };
     for schema in SCHEMAS {
