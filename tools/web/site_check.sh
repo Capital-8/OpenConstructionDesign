@@ -44,5 +44,14 @@ for e in "br, gzip|br|brotli -dc" "gzip|gzip|gzip -dc" "identity||cat"; do
   get editor/i18n/de.json "$accept" "" application/json cat
   get samples/a.ddc "$accept" "$enc" "" "$unpack"
 done
+# www goes to the one address, path and query kept; the address itself is served as above
+for p in "" "editor/ddc_web_editor_bg.wasm?v=1" "samples/a.ddc"; do
+  got=$(curl -sS -o /dev/null -w '%{http_code} %{redirect_url}' -H 'Host: www.openconstructiondesign.com' "http://127.0.0.1:8099/app/$p")
+  if [ "$got" = "301 https://openconstructiondesign.com/app/$p" ]; then r=ok; else r=WRONG; bad=1; fi
+  echo "$r www /app/$p: $got"
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: openconstructiondesign.com' "http://127.0.0.1:8099/app/$p")
+  case "$p:$code" in :403|:200|?*:200) r=ok ;; *) r=WRONG; bad=1 ;; esac
+  echo "$r apex /app/$p: $code"
+done
 python3 "$WEB/bundle_manifest.py" site-check "$W/www/app" --url http://127.0.0.1:8099/app --version 1 || bad=1
 exit $bad

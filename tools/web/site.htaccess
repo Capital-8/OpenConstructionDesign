@@ -3,6 +3,9 @@ AddType application/wasm .wasm
 # tab asks for an older one and gets today's file, which is not kept. Page and manifest are always asked.
 <IfModule mod_rewrite.c>
 RewriteEngine On
+# one address for the app: what the browser keeps (saved work, language) belongs to the host name
+RewriteCond %{HTTP_HOST} ^www\.openconstructiondesign\.com(:\d+)?$ [NC]
+RewriteRule ^(.*)$ https://openconstructiondesign.com/app/$1 [R=301,L]
 RewriteCond %{QUERY_STRING} ^v=__VERSION__$
 RewriteCond %{REQUEST_URI} !/manifest\.json$
 RewriteRule ^(editor|samples)/ - [E=DDC_VER:1]
