@@ -116,6 +116,17 @@ pub fn paint_in(
     cut
 }
 
+/// As [`paint_in`], in the part of `rect` that shows: a number cut by the edge of a scrolled pane
+/// reads as another number, so it is shortened there. Returns true if the text is not whole.
+pub fn paint_shown(ui: &Ui, rect: Rect, text: &str, font: FontId, color: Color32, align: Align) -> bool {
+    let shows = ui.clip_rect().x_range().shrink(ui.visuals().clip_rect_margin);
+    let (min, max) = (rect.left().max(shows.min), rect.right().min(shows.max));
+    if max - min < 1.0 {
+        return !text.is_empty();
+    }
+    paint_in(ui, Rect::from_x_y_ranges(min..=max, rect.y_range()), text, font, color, align)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

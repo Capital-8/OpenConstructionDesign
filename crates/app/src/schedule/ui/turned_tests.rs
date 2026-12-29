@@ -165,25 +165,69 @@ fn a_menu_opens_from_the_right_edge_of_its_button() {
     }
 }
 
-/// A number in a column the pane's edge cuts never shows its last digits alone.
+/// A number in a column the pane's edge cuts, at either side, never shows some of its digits alone.
 #[test]
 fn a_number_at_the_edge_is_shortened_not_cut() {
-    crate::with_test_locale(Lang::Ar, || {
-        let (_e, mut d) = Desk::new(Lang::Ar);
-        let ctx = d.ctx.clone();
-        let mut cut = None;
-        pass_on(&ctx, &mut d.th, egui::Id::new("none"), SCREEN, vec![], &mut |c| {
-            egui::CentralPanel::default().show(c, |ui| {
-                let y = egui::Rangef::new(100.0, 124.0);
-                let lay = cols::Lay { xs: &[0.0, 120.0], span: egui::Rangef::new(200.0, 320.0), turned: true };
-                let font = egui::TextStyle::Body.resolve(ui.style());
-                let mut paint = |edge: f32| {
-                    ui.set_clip_rect(Rect::from_x_y_ranges(edge..=800.0, 0.0..=400.0));
-                    lay.paint_cell(ui, lay.cell(0, y), 0.0, "10,129.75", font.clone(), egui::Color32::WHITE, true)
-                };
-                cut = Some((paint(150.0), paint(290.0)));
-            });
+    let (ctx, mut th) = driven_ctx();
+    let mut cut = vec![];
+    pass_on(&ctx, &mut th, egui::Id::new("none"), SCREEN, vec![], &mut |c| {
+        cut.clear();
+        egui::CentralPanel::default().show(c, |ui| {
+            let y = egui::Rangef::new(100.0, 124.0);
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            for turned in [false, true] {
+                let lay = cols::Lay { xs: &[0.0, 120.0], span: egui::Rangef::new(200.0, 320.0), turned };
+                for pane in [150.0..=800.0, 290.0..=800.0, 150.0..=230.0] {
+                    ui.set_clip_rect(Rect::from_x_y_ranges(pane, 0.0..=400.0));
+                    let c = lay.paint_cell(ui, lay.cell(0, y), 0.0, "10,129.75", font.clone(), egui::Color32::WHITE, true);
+                    cut.push(c);
+                }
+            }
         });
-        assert_eq!(cut, Some((false, true)), "whole in the pane, shortened at its edge");
     });
+    assert_eq!(cut, [false, true, true, false, true, true], "whole in the pane, shortened at both edges");
+}
+
+/// A schedule opens wide enough for its numbers; in a column made narrow the number of a row, of a
+/// group and of the total is shortened and its tooltip has the whole of it.
+#[test]
+fn numbers_open_whole_and_a_shortened_one_has_its_tooltip() {
+    for lang in [Lang::En, Lang::Ar] {
+        crate::with_test_locale(lang, || {
+            let (mut e, mut d) = Desk::new(lang);
+            let price = d.names.iter().position(|n| n == "Price").unwrap();
+            let j = d.cols[price];
+            d.click_cell(price);
+            d.v.paste(&mut e, "10129756789");
+            let (own, other) = (d.v.lang, d.cols[1 - price]);
+            d.v.sync(&e);
+            let tb = d.v.table.as_ref().unwrap();
+            let (kind, by) = (tb.cols[j].kind, tb.cols[other].key.clone());
+            let full = fmt(&Val::N(10129756789.0), kind, Units::Metric);
+            let t = &mut d.v.tabs[d.v.cat.index()];
+            (t.group, t.subtotals) = (vec![by], true);
+            d.v.dirty = true;
+            d.v.reorder(Units::Metric);
+            d.pass(vec![]);
+            let p = d.pass(vec![]);
+            assert!(p.text.iter().any(|s| s.contains(&full)), "{own:?}: {full} in {:?}", p.text);
+            assert!(!p.elided.iter().any(|s| s.contains(&full)), "{own:?}: {:?}", p.elided);
+
+            d.v.set_col_width(j, cols::MIN_W);
+            let seen = |p: &Probe| p.spans.iter().filter(|s| s.0.contains(&full)).map(|s| s.1).collect::<Vec<_>>();
+            d.pass(vec![]);
+            let p = d.pass(vec![]);
+            let at = seen(&p);
+            assert!(at.len() >= 3, "{own:?}: a row, its group and the total: {at:?}");
+            assert_eq!(p.elided.iter().filter(|s| s.contains(&full)).count(), at.len(), "{own:?}: each is shortened");
+            for r in &at {
+                d.pass(vec![Event::PointerMoved(r.center())]);
+                // a second of frames: longer than a tooltip waits
+                let most = (0..60).map(|_| seen(&d.pass(vec![])).len()).max().unwrap_or(0);
+                assert!(most > at.len(), "{own:?}: no tooltip with {full} at {r:?}");
+                d.pass(vec![Event::PointerMoved(Pos2::new(5.0, 5.0))]);
+                d.pass(vec![]);
+            }
+        });
+    }
 }

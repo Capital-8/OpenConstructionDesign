@@ -46,7 +46,7 @@ fn text(x: f64, y: f64, h: f64, s: &str, rgb: [u8; 3]) -> Item {
 }
 
 /// `s` cut with an ellipsis to fit `w` mm.
-fn fit(s: &str, h: f64, w: f64) -> String {
+pub(super) fn fit(s: &str, h: f64, w: f64) -> String {
     // the width was built from this very measure: rounding must not cut the widest text
     if text_width(s, h) <= w + 1e-6 {
         return s.to_string();
@@ -59,22 +59,29 @@ fn fit(s: &str, h: f64, w: f64) -> String {
 }
 
 /// Column widths for text height `h` within `avail`: the widest text of each column, capped,
-/// then all narrowed alike if they still do not fit.
-fn widths(header: &[String], lines: &[PdfLine], h: f64, avail: f64) -> (Vec<f64>, f64) {
+/// then all narrowed alike if they still do not fit, numbers only when text cannot give the room.
+fn widths(header: &[String], numeric: &[bool], lines: &[PdfLine], h: f64, avail: f64) -> (Vec<f64>, f64) {
     let n = header.len();
-    let mut w: Vec<f64> = (0..n).map(|j| text_width(&header[j], h)).collect();
+    let mut cells = vec![0.0f64; n];
     for l in lines.iter().filter(|l| l.kind != LineKind::Head) {
         for (j, c) in l.cells.iter().enumerate().take(n) {
-            w[j] = w[j].max(text_width(c, h));
+            cells[j] = cells[j].max(text_width(c, h));
         }
     }
-    let mut w: Vec<f64> = w.into_iter().map(|x| (x + 2.0 * PAD).clamp(MIN_COL, MAX_COL)).collect();
+    let room = |x: f64| (x + 2.0 * PAD).clamp(MIN_COL, MAX_COL);
+    let mut w: Vec<f64> = (0..n).map(|j| room(cells[j].max(text_width(&header[j], h)))).collect();
     let sum: f64 = w.iter().sum();
     let natural = sum;
     if sum > avail {
-        let k = (avail - MIN_COL * n as f64).max(0.0) / (sum - MIN_COL * n as f64).max(1e-9);
-        for x in &mut w {
-            *x = MIN_COL + (*x - MIN_COL) * k.min(1.0);
+        let number = |j: usize| numeric.get(j).copied().unwrap_or(false);
+        let mut floor: Vec<f64> = (0..n).map(|j| if number(j) { room(cells[j]) } else { MIN_COL }).collect();
+        if floor.iter().sum::<f64>() > avail {
+            floor = vec![MIN_COL; n];
+        }
+        let least: f64 = floor.iter().sum();
+        let k = (avail - least).max(0.0) / (sum - least).max(1e-9);
+        for (x, f) in w.iter_mut().zip(floor) {
+            *x = f + (*x - f) * k.min(1.0);
         }
     }
     (w, natural)
@@ -96,7 +103,7 @@ pub fn schedule_pdf(
     let tries = [(210.0, 297.0, 3.0), (297.0, 210.0, 3.0), (297.0, 210.0, 2.6), (297.0, 210.0, 2.2), (297.0, 210.0, 1.9)];
     let mut chosen = None;
     for &(pw, ph, h) in &tries {
-        let (w, natural) = widths(header, lines, h, pw - 2.0 * MARGIN);
+        let (w, natural) = widths(header, numeric, lines, h, pw - 2.0 * MARGIN);
         if natural <= pw - 2.0 * MARGIN + 1e-6 {
             chosen = Some((pw, ph, h, w));
             break;
@@ -104,7 +111,7 @@ pub fn schedule_pdf(
     }
     let (pw, ph, h, w) = chosen.unwrap_or_else(|| {
         let (pw, ph, h) = tries[tries.len() - 1];
-        (pw, ph, h, widths(header, lines, h, pw - 2.0 * MARGIN).0)
+        (pw, ph, h, widths(header, numeric, lines, h, pw - 2.0 * MARGIN).0)
     });
     let row_h = h * 1.8;
     let title_h = if title.trim().is_empty() { 0.0 } else { h * 3.4 };
@@ -216,6 +223,16 @@ mod tests {
         let (b, p) = schedule_pdf("", &head[..2], &[], &[]).unwrap();
         assert_eq!((p, b.starts_with(b"%PDF")), (1, true));
         assert!(schedule_pdf("x", &[], &[], &[]).is_err());
+    }
+
+    #[test]
+    fn a_number_keeps_its_width_while_text_gives_way() {
+        let head: Vec<String> = (0..12).map(|i| format!("Column number {i}")).collect();
+        let cells = (0..12).map(|i| if i % 2 == 0 { "a long description of a wall".into() } else { "1,234,567.50".into() }).collect();
+        let numeric: Vec<bool> = (0..12).map(|i| i % 2 == 1).collect();
+        let (w, natural) = widths(&head, &numeric, &[PdfLine { cells, kind: LineKind::Body, fills: vec![] }], 3.0, 273.0);
+        assert!(natural > 273.0 && w.iter().sum::<f64>() <= 273.0 + 1e-6, "{natural} {w:?}");
+        assert!((0..6).all(|i| fit("1,234,567.50", 3.0, w[2 * i + 1] - 2.0 * PAD) == "1,234,567.50"), "{w:?}");
     }
 
     #[test]
