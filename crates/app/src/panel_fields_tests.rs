@@ -252,13 +252,18 @@ fn a_drag_number_reads_a_decimal_comma_and_a_length_a_minus() {
     use crate::units::{set_ui_decimal_mark, ui_decimal_mark, DecimalMark, Units};
     let back = ui_decimal_mark();
     set_ui_decimal_mark(DecimalMark::Comma);
-    let comma = typed_into_a_drag("1,5", |v| crate::ui_kit::local_drag(egui::DragValue::new(v)));
+    let comma = typed_into_a_drag("1,5", |v| crate::ui_kit::local_drag(egui::DragValue::new(v), 0.0, 100.0));
     set_ui_decimal_mark(back);
     assert_eq!(comma, 1.5);
-    let minus = typed_into_a_drag("-600", |v| crate::ui_kit::length_drag(v, Units::Metric, 50.0).range(-50.0..=50.0));
+    let minus = typed_into_a_drag("-600", |v| crate::ui_kit::length_drag(v, Units::Metric, -50.0, 50.0));
     assert!((minus + 0.6).abs() < 1e-9, "{minus}");
-    let zero = typed_into_a_drag("0", |v| crate::ui_kit::length_drag(v, Units::Metric, 50.0));
+    let zero = typed_into_a_drag("0", |v| crate::ui_kit::length_drag(v, Units::Metric, 0.0, 50.0));
     assert_eq!(zero, 0.0);
+    // past the limit and no number: the old value stays, it does not go to the limit
+    for bad in ["99999999", "-5", "abc"] {
+        let v = typed_into_a_drag(bad, |v| crate::ui_kit::length_drag(v, Units::Metric, 0.0, 50.0));
+        assert_eq!(v, 7.0, "{bad}");
+    }
 }
 
 #[test]

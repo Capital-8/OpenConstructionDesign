@@ -1195,9 +1195,8 @@ impl Drawings {
             ui.horizontal(|ui| {
                 let dist = egui::DragValue::new(&mut self.edit.modify.dist)
                     .speed(0.01)
-                    .range(0.0..=1.0e6)
                     .suffix(crate::tr("dlg.dw.m", &[]));
-                ui.add(crate::ui_kit::local_drag(dist))
+                ui.add(crate::ui_kit::local_drag(dist, 0.0, 1.0e6))
                 .on_hover_text(tr("dwg_modify.dist_tip"));
                 let armed = self.edit.modify.armed;
                 let label = if armed {
