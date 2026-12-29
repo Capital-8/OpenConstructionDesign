@@ -81,6 +81,14 @@ fn a_tight_turn_keeps_shared_draws_and_loses_nothing() {
         v.r.chunks.sync(&v.device, &scene);
         v.r.chunks.build_all(&v.device);
         if turn {
+            // the box levels are loaded by moving frames; until then a group keeps its own draw
+            for k in 0..200 {
+                v.frame(&[cam(0.1 + k as f32 * 0.001)]);
+                if k > 4 && v.r.chunks.frame_stats().pending == 0 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
             (v.r.chunks.cfg.tris_moving, v.r.chunks.cfg.tris_moving_least) = (4_000, 4_000);
             for k in 0..30 {
                 v.frame(&[cam(0.3 + k as f32 * 0.01)]);

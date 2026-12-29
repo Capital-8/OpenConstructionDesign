@@ -65,7 +65,9 @@ fn turning_boxes_look_the_same_with_half_their_triangles() {
         let ((a, whole), (b, three)) = (shot(true), shot(false));
         assert!(whole.moving && three.moving);
         assert_eq!((whole.drawn, whole.dropped), (three.drawn, three.dropped), "camera {k}");
-        assert_eq!(shadow_tests::pixels_off(&a, &b), 0, "camera {k}: another picture");
+        // where and what differs tells a hole from a tie of two faces
+        let off: Vec<_> = a.chunks(4).zip(b.chunks(4)).enumerate().filter(|(_, (p, q))| p != q).map(|(i, (p, q))| (i % 160, i / 160, p, q)).take(8).collect();
+        assert_eq!(shadow_tests::pixels_off(&a, &b), 0, "camera {k}: another picture, (x, y, whole, faces) {off:?}");
         assert!(three.triangles <= whole.triangles);
         halved += usize::from(three.triangles * 10 < whole.triangles * 6);
     }
