@@ -13,8 +13,8 @@
  "ai.stream.cancelled": "Тоқтатылды",
  "ai.stream.writing": "Модель жазып жатыр, {n} токен",
  "ai.stream.rate": "{n} токен/с",
- "ai.stream.building": "Жоба осында құрылуда: {done} / {total}",
- "ai.stream.incomplete": "Жоба толық емес. Модельге ештеңе қолданылған жоқ.",
+ "ai.stream.building": "Нобай осында құрылуда: {done} / {total}",
+ "ai.stream.incomplete": "Нобай толық емес. Модельге ештеңе қолданылған жоқ.",
  "ai.stream.made": "{total}: {list}",
  "ai.stream.made.total": {
   "one": "# элемент",
