@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! F6 / Shift+F6: keyboard focus cycles over the visible panes (browser, canvas, properties,
 //! chat). Each pane draws one focusable landmark; the request lands on it and the shared focus
-//! ring (`widgets::focus_ring`) shows where the focus is.
+//! ring (`widgets::focus_ring`) shows where the focus is. The canvas gets the ring alone: its keys
+//! work while no widget has the focus, as after a click on it.
 
 use std::cell::Cell;
 
@@ -139,8 +140,18 @@ pub fn land(ctx: &egui::Context, pane: Pane, resp: &egui::Response) {
         if ctx.cumulative_pass_nr() > pass + 3 {
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         } else if i == pane.idx() {
-            resp.request_focus();
-            ddc_ui::widgets::note_keyboard_focus(ctx);
+            if pane == Pane::Canvas {
+                ctx.memory_mut(|m| {
+                    if let Some(id) = m.focused() {
+                        m.surrender_focus(id);
+                    }
+                });
+                ddc_ui::widgets::ring_on(ctx, resp.id);
+                ctx.data_mut(|d| d.insert_temp(egui::Id::new(LAST), pane.idx()));
+            } else {
+                resp.request_focus();
+                ddc_ui::widgets::note_keyboard_focus(ctx);
+            }
             ctx.data_mut(|d| d.remove_temp::<(usize, u64)>(req_id));
         }
     }
@@ -164,22 +175,15 @@ pub fn anchor(ui: &mut egui::Ui, pane: Pane) -> egui::Response {
 
 /// Landmark over an existing widget (the canvas): same id scheme, no extra strip.
 pub fn land_canvas(ctx: &egui::Context, resp: &egui::Response) {
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new("ddc.pane.canvas"), resp.id));
     canvas_role(ctx, resp);
     land(ctx, Pane::Canvas, resp);
-    // of several canvases on screen the one with the focus is remembered
-    if resp.has_focus() || !canvas_focused(ctx) {
-        ctx.data_mut(|d| d.insert_temp(egui::Id::new("ddc.pane.canvas"), resp.id));
-    }
 }
 
-fn canvas_focused(ctx: &egui::Context) -> bool {
-    let id = Pane::Canvas.focus_id(ctx);
-    ctx.memory(|m| m.has_focus(id))
-}
-
-/// A field or a control has the keys. The focus F6 gave the canvas leaves them to the drawing.
-pub fn keys_taken(ctx: &egui::Context) -> bool {
-    ctx.wants_keyboard_input() && !canvas_focused(ctx)
+/// F6 went to the canvas and nothing was clicked or focused since.
+#[cfg(test)]
+pub(crate) fn on_canvas(ctx: &egui::Context) -> bool {
+    ddc_ui::widgets::ring_is_on(ctx, Pane::Canvas.focus_id(ctx))
 }
 
 /// Screen readers (and the layout probe) tell the drawing from the chrome around it.
@@ -307,7 +311,7 @@ mod tests {
         assert!(ddc_ui::widgets::keyboard_focus(&ctx));
     }
 
-    /// Esc and Delete go on working in the drawing F6 went to, also beside a second canvas.
+    /// The drawing F6 went to has the ring and all keys; a field then takes both from it.
     #[test]
     fn a_canvas_with_the_focus_keeps_its_keys() {
         let ctx = egui::Context::default();
@@ -315,10 +319,8 @@ mod tests {
         let mut draw = |typing: bool| {
             let _ = ctx.run(egui::RawInput::default(), |ctx| {
                 egui::CentralPanel::default().show(ctx, |ui| {
-                    for _ in 0..2 {
-                        let r = ui.allocate_response(egui::vec2(50.0, 50.0), egui::Sense::click_and_drag());
-                        land_canvas(ctx, &r);
-                    }
+                    let r = ui.allocate_response(egui::vec2(50.0, 50.0), egui::Sense::click_and_drag());
+                    land_canvas(ctx, &r);
                     let te = ui.text_edit_singleline(&mut text);
                     if typing {
                         te.request_focus();
@@ -331,11 +333,12 @@ mod tests {
         apply(&ctx, [false, true, false, false], false);
         draw(false);
         draw(false);
-        assert!(ctx.wants_keyboard_input(), "no canvas took the focus");
-        assert!(!keys_taken(&ctx));
+        assert!(on_canvas(&ctx) && ddc_ui::widgets::keyboard_focus(&ctx), "no ring on the canvas");
+        assert!(!ctx.wants_keyboard_input(), "the canvas keeps its keys from the drawing");
+        assert_eq!(current(&ctx), Some(Pane::Canvas), "the next F6 starts elsewhere");
         draw(true);
         draw(false);
-        assert!(keys_taken(&ctx), "a text field has the keys");
+        assert!(ctx.wants_keyboard_input() && !on_canvas(&ctx), "a text field has the keys");
     }
 
     #[test]

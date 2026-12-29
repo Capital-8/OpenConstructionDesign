@@ -421,6 +421,82 @@ fn hurried_shortcuts_typed_into_a_field_leave_the_model_alone() {
     assert!(!r.a.view3d);
 }
 
+/// F6 until the drawing has the ring, then a pause: letters right after a chord are not a command.
+fn f6_to_canvas(r: &mut Rig) {
+    for _ in 0..4 {
+        r.key(Key::F6);
+        if crate::shell::pane_focus::on_canvas(&r.ctx) {
+            return r.settle(40);
+        }
+    }
+    panic!("F6 never came to the drawing");
+}
+
+/// After F6 the drawing has the same keys as after a click on it, on the plan and in 3D.
+#[test]
+fn hurried_keys_after_f6_reach_the_drawing() {
+    for view in ["view.plan", "view.3d"] {
+        let mut r = Rig::new();
+        assert!(r.a.run(view));
+        r.settle(4);
+        f6_to_canvas(&mut r);
+        r.key(Key::W);
+        r.key(Key::A);
+        assert_eq!(r.a.active_command(), Some("arch.wall"), "{view}: W A");
+        r.escape(4);
+        assert_eq!(r.a.active_command(), None, "{view}: Esc");
+
+        let n = r.a.ed.walls.len();
+        r.a.ed.selection = r.a.ed.walls.iter().take(1).map(|w| Sel::Wall(w.id)).collect();
+        r.settle(3);
+        f6_to_canvas(&mut r);
+        r.key(Key::Delete);
+        r.settle(3);
+        assert_eq!(r.a.ed.walls.len(), n - 1, "{view}: Delete");
+        assert_eq!(r.broken(), Vec::<String>::new(), "{view}");
+    }
+}
+
+/// F6, W A and two clicks draw a wall; an arrow moves the selected one.
+#[test]
+fn hurried_wall_and_arrows_after_f6_on_the_plan() {
+    let mut r = Rig::new();
+    let n = r.a.ed.walls.len();
+    f6_to_canvas(&mut r);
+    r.key(Key::W);
+    r.key(Key::A);
+    r.click(WALK[0]);
+    r.click(WALK[1]);
+    r.escape(4);
+    assert_eq!(r.a.ed.walls.len(), n + 1, "no wall drawn");
+    let id = r.a.ed.walls[0].id;
+    r.a.ed.selection = vec![Sel::Wall(id)];
+    r.settle(3);
+    f6_to_canvas(&mut r);
+    let x = |r: &Rig| r.a.ed.walls.iter().find(|w| w.id == id).map(|w| w.a.x);
+    let was = x(&r);
+    r.key(Key::ArrowRight);
+    r.settle(3);
+    assert_ne!(x(&r), was, "the arrow did not move the wall");
+    assert!(!r.ctx.wants_keyboard_input(), "the arrow moved the focus instead");
+}
+
+/// The same keys and F6 in a text field stay in the field.
+#[test]
+fn hurried_f6_and_letters_in_a_field_do_not_reach_the_drawing() {
+    let mut r = Rig::new();
+    focus_height_field(&mut r);
+    let (undo, selected) = (r.a.ed.undo_len(), r.a.ed.selection.clone());
+    r.key(Key::F6);
+    r.settle(40);
+    assert!(r.ctx.wants_keyboard_input(), "F6 took the field's focus");
+    for k in [Key::W, Key::A, Key::Delete, Key::ArrowRight] {
+        r.key(k);
+    }
+    assert_eq!(r.a.active_command(), None);
+    assert_eq!((r.a.ed.undo_len(), &r.a.ed.selection), (undo, &selected));
+}
+
 /// The panel with the focused field goes away: the keys return to the drawing.
 #[test]
 fn hurried_panel_gone_while_typing_gives_the_keys_back() {

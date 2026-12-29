@@ -604,7 +604,12 @@ pub fn focus_ring(ctx: &egui::Context, th: &Theme) {
     let own: Vec<egui::Id> = ctx
         .data_mut(|d| d.remove_temp(egui::Id::new(OWN_FOCUS)))
         .unwrap_or_default();
-    let Some(id) = ctx.memory(|m| m.focused()) else {
+    let focused = ctx.memory(|m| m.focused());
+    let ring_at = egui::Id::new(RING_AT);
+    if focused.is_some() || !visible {
+        ctx.data_mut(|d| d.remove_temp::<egui::Id>(ring_at));
+    }
+    let Some(id) = focused.or_else(|| ctx.data(|d| d.get_temp(ring_at))) else {
         return;
     };
     if !visible || own.contains(&id) {
@@ -628,6 +633,19 @@ pub fn focus_ring(ctx: &egui::Context, th: &Theme) {
 
 const OWN_FOCUS: &str = "ddc.focus.own";
 const NAV_STATE: &str = "ddc.focus.nav";
+const RING_AT: &str = "ddc.focus.ring_at";
+
+/// The ring on a widget that does not take the focus: a drawing reads its keys only while
+/// nothing has it. It stays until a widget takes the focus or the pointer is pressed.
+pub fn ring_on(ctx: &egui::Context, id: egui::Id) {
+    note_keyboard_focus(ctx);
+    ctx.data_mut(|d| d.insert_temp(egui::Id::new(RING_AT), id));
+}
+
+pub fn ring_is_on(ctx: &egui::Context, id: egui::Id) -> bool {
+    let at: Option<egui::Id> = ctx.data(|d| d.get_temp(egui::Id::new(RING_AT)));
+    at == Some(id) && ctx.memory(|m| m.focused().is_none())
+}
 
 /// A widget that paints its own focus mark tells the global ring to stay away (valid for this frame).
 pub fn own_focus(ctx: &egui::Context, id: egui::Id) {

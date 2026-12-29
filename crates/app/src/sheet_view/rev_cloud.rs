@@ -88,7 +88,7 @@ pub(super) fn canvas(
     ru: bool,
 ) {
     let Some(pts) = st.cloud.as_mut() else { return };
-    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
+    let keys = !ui.ctx().wants_keyboard_input();
     if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         st.cloud = None;
         ed.status = None;

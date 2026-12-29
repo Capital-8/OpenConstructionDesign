@@ -1608,7 +1608,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
             }
         }
     }
-    let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx());
+    let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input();
     if let (true, true, Some((_, pl, def))) = (keys_free, st.ann.has_selection(), &act) {
         st.ann.open_by_key(ui, ed, &|q| to_s(sheet_at(pl, def, q)));
         if ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Delete)) {
@@ -1626,7 +1626,7 @@ fn canvas(ui: &mut egui::Ui, ed: &mut Editor, t: &Tokens, ru: bool, st: &mut She
         }
         st.crop = None;
     }
-    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || resp.has_focus()) {
+    if keys_free && act.is_none() && !st.sel.is_empty() && (hover.is_some() || ddc_ui::widgets::ring_is_on(ui.ctx(), resp.id)) {
         if ui.input(|i| i.key_pressed(egui::Key::Delete)) {
             let (mut vs, mut ss, mut legs) = (vec![], vec![], vec![]);
             for kind in std::mem::take(&mut st.sel) {

@@ -857,7 +857,7 @@ pub fn show(
     if !busy
         && ui.input(|i| i.key_pressed(egui::Key::Escape))
         && crate::ui_kit::canvas_owns_keys(ui.ctx())
-        && !crate::shell::pane_focus::keys_taken(ui.ctx())
+        && !ui.ctx().wants_keyboard_input()
     {
         ed.selection.clear();
     }

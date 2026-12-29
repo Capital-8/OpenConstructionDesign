@@ -513,7 +513,7 @@ impl SectionView {
         let c0 = rect.center();
         if ui.input(|i| i.key_pressed(egui::Key::Escape))
             && crate::ui_kit::canvas_owns_keys(ui.ctx())
-            && !crate::shell::pane_focus::keys_taken(ui.ctx())
+            && !ui.ctx().wants_keyboard_input()
         {
             if self.edit.dragging() {
                 self.edit.cancel();
@@ -529,7 +529,7 @@ impl SectionView {
             }
         }
         if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
+            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
                 for e in ui.input(|i| i.events.clone()) {
                     match e {
                         egui::Event::Copy => {

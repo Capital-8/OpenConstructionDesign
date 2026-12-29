@@ -82,6 +82,40 @@ fn press_delete(rig: &mut Rig, ed: &mut Editor) {
     rig.frame(vec![key(false)], |ui| show(ui, ed, &t, false));
 }
 
+/// F6 to the sheet: Delete takes the selected viewport with the pointer elsewhere, but not while
+/// a text field has the keys.
+#[test]
+fn delete_after_f6_works_on_the_sheet_and_not_from_a_text_field() {
+    use crate::shell::pane_focus;
+    let (mut ed, _, _, vps, mut rig) = two_viewports();
+    with(|st| {
+        st.active_vp = None;
+        st.sel = vec![PlacedKind::Viewport(vps[0])];
+    });
+    let t = crate::ui_kit::light();
+    pane_focus::request(false);
+    pane_focus::apply(&rig.ctx, [false, true, false, false], false);
+    rig.frame(vec![], |ui| show(ui, &mut ed, &t, false));
+    assert!(pane_focus::on_canvas(&rig.ctx), "F6 did not reach the sheet");
+    let steps = ed.undo_len();
+    let mut text = String::from("12");
+    let id = egui::Id::new("a field");
+    let del = egui::Event::Key { key: egui::Key::Delete, physical_key: None, pressed: true, repeat: false, modifiers: Default::default() };
+    for events in [vec![], vec![del]] {
+        rig.frame(events, |ui| {
+            ui.add(egui::TextEdit::singleline(&mut text).id(id)).request_focus();
+            show(ui, &mut ed, &t, false);
+        });
+    }
+    assert_eq!(ed.undo_len(), steps, "Delete typed in the field reached the sheet");
+    rig.ctx.memory_mut(|m| m.surrender_focus(id));
+    pane_focus::request(false);
+    pane_focus::apply(&rig.ctx, [false, true, false, false], false);
+    rig.frame(vec![], |ui| show(ui, &mut ed, &t, false));
+    press_delete(&mut rig, &mut ed);
+    assert_eq!(ed.undo_len(), steps + 1, "Delete after F6 did nothing");
+}
+
 #[test]
 fn delete_after_a_change_of_the_viewport_takes_no_tag_of_the_one_before() {
     let (mut ed, tag, _, vps, mut rig) = two_viewports();
