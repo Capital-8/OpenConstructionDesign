@@ -48,6 +48,18 @@ pub(crate) fn set_scene(rs: &RenderState, scene: &Scene) {
     }
 }
 
+/// The model is gone: its geometry leaves the renderer, or the scene kept for it.
+pub(crate) fn release(rs: &RenderState, gone: &Scene) {
+    let res = &mut rs.renderer.write().callback_resources;
+    if let Some(r) = res.get_mut::<Renderer>() {
+        if r.holds_model() {
+            r.release_model(&rs.device);
+        }
+    } else if let Some(h) = res.get_mut::<Held>() {
+        h.0 = gone.clone();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -61,6 +73,9 @@ mod tests {
         assert!(rs.renderer.read().callback_resources.get::<Renderer>().is_none());
         set_scene(&rs, &Scene::new(vec![Default::default()]));
         assert_eq!(held(), Some(1));
+        release(&rs, &Scene::default());
+        assert_eq!(held(), Some(0));
+        set_scene(&rs, &Scene::new(vec![Default::default()]));
         poll(&rs);
         assert!(held().is_none() && rs.renderer.read().callback_resources.get::<Renderer>().is_some());
     }
