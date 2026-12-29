@@ -686,7 +686,7 @@ impl EditorApp {
                         chosen = self.bar_grip(ui, bp, bounds);
                         match bp.mode {
                             super::bar_place::BarMode::Full => {
-                                ui.vertical(|ui| self.click_bar_body(ui, &cat_key, &mut out));
+                                crate::ui_kit::column(ui, |ui| self.click_bar_body(ui, &cat_key, &mut out));
                             }
                             super::bar_place::BarMode::Slim => self.click_bar_slim(ui, &cat_key, &mut out),
                             super::bar_place::BarMode::Hidden => {}

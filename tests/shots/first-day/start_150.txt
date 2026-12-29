@@ -1,0 +1,11 @@
+size 1920x1080
+scale 1.5
+frames 8
+shot welcome.png
+run ui.start
+frames 8
+shot start.png
+key escape
+onboard 0
+frames 8
+shot first_card.png

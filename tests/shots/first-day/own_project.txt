@@ -1,0 +1,18 @@
+size 1280x720
+run arch.wall
+at 0,0
+at 6,0
+at 6,4
+key escape
+key escape
+frames 6
+shot drawn.png
+close
+shot close_unsaved.png
+key escape
+save first-day.ddc
+frames 4
+shot saved.png
+run file.new
+frames 8
+shot new_after_save.png

@@ -549,7 +549,7 @@ fn row(
         hot,
         acts,
         |ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 ui.horizontal_wrapped(|ui| {
                     kit::badge(ui, th, &cat.t(key), tone);
                     if r.example {

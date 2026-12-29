@@ -380,7 +380,7 @@ pub fn comp_props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         ui_kit::kv_num(ui, &tr("props.volume", &[]), volume);
     }
     if note.is_some_and(|n| n.no_arrows) {
-        egui::CollapsingHeader::new(tr("fe.adjust.short", &[])).id_salt("comp_dims_why").show(ui, |ui| {
+        ddc_ui::widgets::Collapsing::new(tr("fe.adjust.short", &[])).id_salt("comp_dims_why").show(ui, |ui| {
             ui.label(tr("fe.adjust.why", &[]));
         });
     }

@@ -168,7 +168,7 @@ fn field(ui: &mut Ui, text: &mut String, hint: &str, width: f32) {
 }
 
 pub fn section(ui: &mut Ui, st: &mut EditState, source: Option<&str>, (th, cat): (&Theme, &Catalog), acts: &mut Vec<Action>) {
-    let head = egui::CollapsingHeader::new(cat.t("ids.edit.title")).id_salt("ids_edit");
+    let head = ddc_ui::widgets::Collapsing::new(cat.t("ids.edit.title")).id_salt("ids_edit");
     let head = if st.shown { head.open(Some(true)) } else { head };
     head.show(ui, |ui| {
         ui.horizontal(|ui| {

@@ -240,6 +240,48 @@ mod tests {
         }
     }
 
+    /// The words of somebody's first day, each with the commands one of which the palette
+    /// shows among its first five rows.
+    #[test]
+    fn a_new_user_finds_commands_by_everyday_words() {
+        #[rustfmt::skip]
+        const ASKED: &[(&[&str], [&str; 4])] = &[
+            (&["file.save"], ["save", "speichern", "сохранить", "حفظ"]),
+            (&["file.open"], ["open", "öffnen", "открыть", "فتح"]),
+            (&["file.new", "ui.start"], ["new project", "neues projekt", "новый проект", "مشروع جديد"]),
+            (&["edit.undo"], ["undo", "rückgängig", "отменить", "تراجع"]),
+            (&["arch.wall"], ["wall", "wand", "стена", "جدار"]),
+            (&["arch.door"], ["door", "tür", "дверь", "باب"]),
+            (&["arch.window"], ["window", "fenster", "окно", "نافذة"]),
+            (&["arch.roof"], ["roof", "dach", "крыша", "سقف"]),
+            (&["arch.stair"], ["stairs", "treppe", "лестница", "درج"]),
+            (&["arch.room"], ["room", "raum", "комната", "غرفة"]),
+            (&["mod.delete"], ["delete", "löschen", "удалить", "حذف"]),
+            (&["mod.copy", "mod.copy_clip", "edit.copy"], ["copy", "kopieren", "копировать", "نسخ"]),
+            (&["mod.measure", "ann.measure_distance", "e3d.measure.distance", "e3d.measure"], ["measure", "messen", "измерить", "قياس"]),
+            (&["ann.dim", "ann.dim_auto", "ann.dim_chain"], ["dimension", "bemaßung", "размер", "أبعاد"]),
+            (&["ann.text"], ["text", "text", "текст", "نص"]),
+            (&["data.export_pdf", "file.publish_pdf"], ["pdf", "pdf", "пдф", "pdf"]),
+            (&["view.print_sheets", "data.export_pdf", "file.publish_pdf"], ["print", "drucken", "печать", "طباعة"]),
+            (&["mgr.units"], ["units", "einheiten", "единицы", "وحدات"]),
+            (&["set.lang"], ["language", "sprache", "язык", "اللغة"]),
+            (&["app.help", "help.reference", "help.tutorial"], ["help", "hilfe", "помощь", "مساعدة"]),
+            (&["ui.layout.settings", "mgr.settings", "set.theme"], ["settings", "einstellungen", "настройки", "الإعدادات"]),
+            (&["ui.theme.dark", "set.theme"], ["dark", "dunkel", "темная тема", "داكن"]),
+            (&["help.sample"], ["example", "beispiel", "пример", "مثال"]),
+        ];
+        let mut lost = vec![];
+        for (ids, words) in ASKED {
+            for (lang, word) in [Lang::En, Lang::De, Lang::Ru, Lang::Ar].into_iter().zip(words) {
+                let top: Vec<String> = rank(lang, word).into_iter().take(5).collect();
+                if !top.iter().any(|c| ids.contains(&c.as_str())) {
+                    lost.push(format!("{lang:?} {word:?} wants {}: {top:?}", ids[0]));
+                }
+            }
+        }
+        assert!(lost.is_empty(), "{lost:#?}");
+    }
+
     #[test]
     fn old_names_still_find_the_command() {
         let reg = Registry::builtin();
