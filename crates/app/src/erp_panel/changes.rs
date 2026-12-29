@@ -77,8 +77,11 @@ pub fn from_to(c: &Catalog, name: &str, old: &str, new: &str) -> String {
         return c.tf_iso("erp_tab.from_to", &[("name", name), ("old", old), ("new", new)]);
     }
     let [name, old, new] = words.map(ddc_ui::rtl::isolate);
-    let turned = c.t("erp_tab.from_to").replace('→', "←");
-    turned.replace("{name}", &name).replace("{old}", &old).replace("{new}", &new)
+    c.t("erp_tab.from_to")
+        .replace('→', "←")
+        .replace("{name}", &name)
+        .replace("{old}", &old)
+        .replace("{new}", &new)
 }
 
 /// "Area: 12.50 m² → 14.00 m²"
