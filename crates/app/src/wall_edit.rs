@@ -862,7 +862,7 @@ impl WallEdit {
             let resp = ui.put(at, egui::TextEdit::singleline(text).desired_width(110.0));
             resp.request_focus();
             if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                let v = crate::units::parse_locale_number(text.trim(), crate::units::ui_decimal_mark());
+                let v = crate::units::parse_typed_metres(text, crate::units::active_units(), crate::units::ui_decimal_mark());
                 done = Some((*k, *which, v));
             } else if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 done = Some((*k, *which, Ok(f64::NAN)));
