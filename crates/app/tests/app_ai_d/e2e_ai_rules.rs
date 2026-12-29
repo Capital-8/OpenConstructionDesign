@@ -271,6 +271,13 @@ fn a_revised_project_keeps_the_norm_values_it_was_generated_with() {
     let mut s = start(&mut ed, cfg(provider.clone()));
     for ask in ["make it", "higher"] {
         turn(&mut s, &mut ed, ask, Mode::Propose);
+        // the taller storeys replace more than may be deleted unasked: confirmed as on the card
+        if ask == "higher" {
+            let plan = plan_of(&s);
+            assert!(plan.issues.iter().any(|i| i.text_key == "ai.issue.mass_delete"), "{:?}", plan.issues);
+            s.allow_large(true);
+            assert!(s.wait_idle(&mut ed, WAIT));
+        }
         apply_and_check(&mut s, &mut ed);
         assert_eq!(stored_input(&ed)["norms"], norms, "{ask}");
     }
