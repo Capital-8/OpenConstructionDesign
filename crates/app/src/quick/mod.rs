@@ -194,7 +194,6 @@ pub fn keys_text(app: &EditorApp, id: &str) -> String {
 /// key recording: only then do Space/Enter/right click belong to the quick commands.
 pub fn idle(app: &EditorApp) -> bool {
     !app.ed.is_busy()
-        && !app.sview.level_tool
         && !app.plan.b.active()
         && !app.sh.palette.open
         && app.recover.is_none()
@@ -463,6 +462,10 @@ pub fn takes_typing(app: &EditorApp) -> bool {
 fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     // the field that took this Enter has already let go of the focus
     if app.quick.typing.1 || ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
+        return;
+    }
+    // Enter and Space belong to the elevation typed for a new level
+    if app.sview.level_tool {
         return;
     }
     let (space, enter) = ctx.input(|i| {
@@ -938,6 +941,23 @@ mod tests {
         track_project(&mut a);
         assert_eq!(a.quick.sets.list.len(), 1);
         assert_eq!(a.quick.sets.list[0].level, a.ed.level);
+    }
+
+    /// While a level is placed in a section Enter ends its typed elevation; the right click menu
+    /// stays.
+    #[test]
+    fn the_level_tool_keeps_enter_and_leaves_the_menu() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Select);
+        for on in [false, true] {
+            a.sview.level_tool = on;
+            let enter = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let mut fire = vec![];
+            let ctx = egui::Context::default();
+            let _ = ctx.run(egui::RawInput { events: vec![enter], ..Default::default() }, |c| keys(&mut a, c, &mut fire));
+            assert_eq!(fire.is_empty(), on, "{fire:?}");
+            assert!(idle(&a), "the menu opens");
+        }
     }
 
     #[test]
