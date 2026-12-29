@@ -265,6 +265,21 @@ fn read_box(m: &Model, room: i64) -> (f64, f64, f64) {
 }
 
 #[test]
+fn a_pulled_start_leaves_the_door_where_it_stands() {
+    let (mut m, l, t) = setup();
+    let w = wall(&mut m, l, t, (0.0, 0.0), (6.0, 0.0));
+    let d = door(&mut m, w, 3.0);
+    for (start, want) in [((1.0, 0.0), 2.0), ((-2.0, 0.0), 5.0), ((6.0, -4.0), 1.0)] {
+        m.reshape_wall(w, start, (6.0, 0.0)).unwrap();
+        assert!((along(&m, d) - want).abs() < 1e-9, "start {start:?}: {}", along(&m, d));
+        m.undo().unwrap();
+        assert_eq!((along(&m, d), axis(&m, w)), (3.0, ((0.0, 0.0), (6.0, 0.0))));
+    }
+    m.reshape_wall(w, (0.0, 0.0), (5.0, 0.0)).unwrap();
+    assert_eq!(along(&m, d), 3.0, "the other end");
+}
+
+#[test]
 fn room_dimension_and_slab_after_a_pull_are_as_after_moving_the_wall() {
     let (mut pulled, w, room) = furnished();
     let before = read_box(&pulled, room);
