@@ -563,11 +563,7 @@ fn upload(rs: Option<&RenderState>, _: &Scene) {
 #[cfg(feature = "gui")]
 pub(crate) fn release_gone(rs: Option<&RenderState>, scene: &Scene) {
     let Some(rs) = rs.filter(|_| scene.serial() == 0) else { return };
-    if let Some(r) = rs.renderer.write().callback_resources.get_mut::<Renderer>() {
-        if r.holds_model() {
-            r.release_model(&rs.device);
-        }
-    }
+    crate::later_renderer::release(rs, scene);
 }
 
 #[cfg(not(feature = "gui"))]
