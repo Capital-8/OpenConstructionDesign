@@ -54,6 +54,8 @@ fn turning(flat: bool, apart: bool, passes: u32) -> Result<Vec<Vec<u8>>, String>
     v.r.chunks.cfg.big_tris = 0;
     v.r.chunks.cfg.sync_tris = u64::MAX;
     (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.impostor_max_px) = (0.0, 0.0);
+    // no copy is too small to draw: a lone one would be skipped where its group is not
+    (v.r.chunks.cfg.cull_px, v.r.chunks.cfg.inst_skip_px) = (0.0, 0.0);
     // a draw per copy is past the default: every draw gets the depth pass, as a group does
     v.r.chunks.cfg.prepass_draws_moving = u64::MAX;
     // a turning frame keeps the shadow map of an earlier one, whatever was loaded by then
