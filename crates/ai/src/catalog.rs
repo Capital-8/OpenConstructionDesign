@@ -116,7 +116,7 @@ fn why() -> Schema {
 /// Sets are how bulk edits reach 100k elements without listing ids in the context.
 fn target() -> Schema {
     desc(
-        "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+        "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
         one_of(vec![
             obj(vec![("filter", str_())]),
             obj(vec![("set", str_())]),
@@ -520,7 +520,7 @@ fn update_elements() -> Schema {
         ("title", title()),
         ("why", why()),
         ("target", target()),
-        ("set", desc("Field or parameter to new value. Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres; text without a unit is mm (imperial project: inches) for width, height, sill, along, length, thickness, offset and family lengths, metres for other lengths. Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes", map())),
+        ("set", desc("Field or parameter to new value. A length with its unit (\"5 m\") or a JSON number in metres; unitless text is mm (imperial: inches) for width, height, sill, along, length, thickness, offset, family lengths, else metres. Also \"+0.5 m\", \"-10%\", \"x1.2\"; unfit elements are skipped. More: help field_notes", map())),
     ])
 }
 
@@ -1905,7 +1905,7 @@ fn add_param() -> Schema {
 pub const ELEM_DESCRIBE: &str = "elem_describe";
 pub const ELEM_SET: &str = "elem_set";
 pub const ELEM_SET_TYPE: &str = "elem_set_type";
-const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.";
+const ELEM_DESCRIBE_HELP: &str = "Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also its possible types, how many share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, counted share) with their sums. elem_set sets them all.";
 const ELEM_SET_HELP: &str = "Plan: set one parameter of one element of any kind, by its name from elem_describe, to a value in the listed unit. A type value that other elements share needs the person's choice: scope all changes every element of the type, scope new_type with new_type_name moves only this element to a copy of its type first. A formula or column value is refused. A family part size is named by solid, clause and 0-based argument (Top z[1]); its questions go to the person: scope and driven. A nested part (nest:Handle in nested_parts) takes another Family or Family:Type on this element only; empty undoes it. A roof's form is a preset with optional numbers: hip 35 (slope), mansard 70 25 1.5 (slope, upper slope, break height). A list of project:0 is changed by its rows: with id changes that one, without id adds, what is left out stays. The answer names the value before and after with its unit.";
 const MATE_CONNECTORS_HELP: &str = "Plan: join two components at their connectors. Component b moves and turns so its connector meets a's with the axes opposed (a pump's Discharge to a valve's Inlet), and a rigid assembly joint ties them. Connector kind, system and size must match; a size mismatch is refused with the types of b's family that fit.";
 const ELEM_SET_TYPE_HELP: &str = "Plan: another type of its kind for one element (type: name or id from elem_describe; a family name, loaded or from the library, swaps a component or door to that family in place), or new_type_name: a copy of its type for this element only. Kinds without types refuse.";
@@ -3537,7 +3537,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("copy_types_from", "Plan: copy wall types and the materials they use from another project file, with a rule for names already in use. The file is only read.", copy_types_from),
     propose("drop_item", "Plan: remove an item from the plan.", drop_item).as_kind(Kind::Session),
     propose("replan_items", "Plan: take conflicted items and their dependents off the plan; the reply gives each one's conflict and intent. The next items you add take their places in order.", replan_items).as_kind(Kind::Session),
-    read("history_recent", "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.", history_recent),
+    read("history_recent", "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, which one undo_step takes back next. Changes nothing.", history_recent),
     propose("undo_step", "Plan: take back the newest step of the undo log. By default only a step the assistant applied; a step the person made by hand is refused and named unless person_step is true, and the reply says whose step it was. An external agent's undo waits in its draft for the person's Apply.", undo_step).with_effect(Effect::Overwrites),
     propose("redo_step", "Plan: bring back the step the last undo_step took back, while nothing else was done since. An external agent's redo waits in its draft for the person's Apply; a run on a file has no redo.", redo_step).with_effect(Effect::Overwrites),
     // view tools: the screen changes, the model does not; reset_view brings the view back
@@ -3605,7 +3605,7 @@ static CATALOG: &[ToolSpec] = &[
     propose("create_room", CREATE_ROOM_HELP, create_room).plan_item().at_version(4),
     propose("annotate_plans", "Plan: dimension and tag floor plans: chains along the outer walls with openings, axes and overall sizes (a rerun replaces them), and a tag on every untagged room, door and window, clear of walls and other tags, with a leader when moved. Nothing new: no_effect. Printed sheets: create_drawing_set.", annotate_plans).plan_item().at_version(3),
     propose("room_loads", "Plan: heating and cooling load of every room (or the listed ones) from walls, windows, roof, ground, outdoor air and people at the design temperatures; written as room parameters Heating load, Cooling load, Heating load per area, Outdoor air. Missing outdoor temperatures: no_effect.", room_loads).plan_item(),
-    propose("set_loads", "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.", set_loads).plan_item().with_effect(Effect::Overwrites),
+    propose("set_loads", "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. No value is filled in: take it from the person, or state yours in assumption for them to confirm.", set_loads).plan_item().with_effect(Effect::Overwrites),
     propose("place_footings", "Plan: a concrete pad footing 1.2 x 1.2 x 0.5 m under every column of a level that has none. None free: no_effect.", place_footings).plan_item().at_version(2),
     propose("place_foundation", "Plan: strip footings under the walls of a level (all, exterior or listed; each with width and depth in metres) or a raft over an outline, as the foundation tools make them. Walls that have a strip footing are left out; none left: no_effect. Read the concrete volume with quantities.", place_foundation).plan_item(),
     propose("size_members", "Plan: a section for every column and beam from its span and load: floors and roofs are taken down to the beams, columns and walls under them, members of one type, level and span get one size of their own material. Members that pass stay. The reply names old and new sections, what governs and every assumption: repeat them, it is a preliminary sizing, not a code verification. All pass: no_effect.", size_members).plan_item().with_effect(Effect::Overwrites).at_version(2),

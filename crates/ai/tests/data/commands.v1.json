@@ -1439,7 +1439,7 @@
           }
         ]
       },
-      "summary": "Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.",
+      "summary": "Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also its possible types, how many share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, counted share) with their sums. elem_set sets them all.",
       "surface": "all",
       "text": "api.cmd.elem_describe",
       "version": 2
@@ -5389,11 +5389,11 @@
         "additionalProperties": false,
         "properties": {
           "set": {
-            "description": "Field or parameter to new value. Write a length with its unit (\"5 m\", \"200 mm\") or as a JSON number in metres; text without a unit is mm (imperial project: inches) for width, height, sill, along, length, thickness, offset and family lengths, metres for other lengths. Numeric ones also take \"+0.5 m\", \"-10%\", \"x1.2\"; elements that cannot take it are skipped. More: help field_notes",
+            "description": "Field or parameter to new value. A length with its unit (\"5 m\") or a JSON number in metres; unitless text is mm (imperial: inches) for width, height, sill, along, length, thickness, offset, family lengths, else metres. Also \"+0.5 m\", \"-10%\", \"x1.2\"; unfit elements are skipped. More: help field_notes",
             "type": "object"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -5587,7 +5587,7 @@
         "additionalProperties": false,
         "properties": {
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -6600,7 +6600,7 @@
         "additionalProperties": false,
         "properties": {
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11313,7 +11313,7 @@
           }
         ]
       },
-      "summary": "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, and which one undo_step may take back next. The model is not changed.",
+      "summary": "The newest steps of the undo log, newest first: step number, who made it (assistant or person), what it was, which one undo_step takes back next. Changes nothing.",
       "surface": "all",
       "text": "api.cmd.history_recent",
       "version": 1
@@ -11476,7 +11476,7 @@
         "additionalProperties": false,
         "properties": {
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11634,7 +11634,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11784,7 +11784,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -11931,7 +11931,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -12987,7 +12987,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -13716,7 +13716,7 @@
             "type": "number"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -13921,7 +13921,7 @@
             "type": "array"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -14131,7 +14131,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -14346,7 +14346,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -14557,7 +14557,7 @@
             "type": "number"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -14790,7 +14790,7 @@
             "type": "array"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -14997,7 +14997,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -15206,7 +15206,7 @@
             "type": "integer"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -16432,7 +16432,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -16648,7 +16648,7 @@
             "type": "array"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -16845,7 +16845,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -17044,7 +17044,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -17297,7 +17297,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -17498,7 +17498,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -17707,7 +17707,7 @@
             "type": "number"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -20858,7 +20858,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -21060,7 +21060,7 @@
           }
         ]
       },
-      "summary": "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. The program fills in no value: take it from the person, or state your own in assumption for them to confirm.",
+      "summary": "Plan: set, change or delete characteristic gravity loads on every element of a target (slab area, wall or beam line, beam point), one undo step, all or nothing. No value is filled in: take it from the person, or state yours in assumption for them to confirm.",
       "surface": "all",
       "text": "api.cmd.set_loads",
       "version": 1
@@ -24513,7 +24513,7 @@
             "type": "boolean"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
@@ -27225,7 +27225,7 @@
             "type": "string"
           },
           "target": {
-            "description": "One of: filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true for every element (an empty filter is refused)",
+            "description": "Filter text, a frozen set (s3), refs (door:55, wall:n7), the selection, or all: true (every element; an empty filter is refused)",
             "oneOf": [
               {
                 "additionalProperties": false,
