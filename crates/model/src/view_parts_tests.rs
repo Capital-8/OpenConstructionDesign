@@ -44,7 +44,7 @@ fn past_the_view_a_part_grows_only_where_it_has_no_neighbour() {
     let q = p.past(1.0);
     assert_eq!((q.own, q.crop), ([-1.0, -1.0, 10.0, 9.0], [-1.0, -1.0, 10.5, 9.0]));
     assert_eq!(p.past(0.0), p);
-    let note = |at: P| PlanView { prims: vec![room(1, at)], bbox: ALL };
+    let note = |at: P| PlanView { prims: vec![room(1, at)], bbox: ALL, dims: None };
     assert!(show(&note((-0.5, 4.0)), &p).prims.is_empty());
     assert_eq!(show(&note((-0.5, 4.0)), &q).prims.len(), 1);
     assert!(show(&note((10.2, 4.0)), &q).prims.is_empty(), "past the match line it is the neighbour's");
