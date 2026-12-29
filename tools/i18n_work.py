@@ -15,7 +15,7 @@ Missing keys fall back to the base language and then English at run time, so par
 
 Stale = the English text changed since the key was last applied (hashes in <loc>/.en-hashes).
 """
-import argparse, hashlib, json, re, sys
+import subprocess, argparse, hashlib, json, re, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -224,9 +224,54 @@ def untranslated():
     return set(UNTRANSLATED.read_text(encoding="utf-8").split()) if UNTRANSLATED.exists() else set()
 
 
+# UTF-8 read as cp1252: a lead byte followed by what a continuation byte turns into
+_CONT = re.escape("".join(bytes([b]).decode("cp1252", "ignore") or chr(b) for b in range(0x80, 0xC0))
+                  + "".join(map(chr, range(0x80, 0xA0))))
+DAMAGED = re.compile("[\u00c2\u00c3\u00ce\u00cf\u00d0\u00d1\u00d8\u00d9][%s]|\u00e2[%s]{2}|\u00f0[%s]{3}|\ufffd" % (_CONT, _CONT, _CONT))
+
+
+def damaged(text):
+    """Line numbers of `text` that hold wrongly decoded characters."""
+    return [n for n, line in enumerate(text.split("\n"), 1) if DAMAGED.search(line)]
+
+
+def swapped(by_locale, en):
+    """Pairs of different languages whose own (non-English) texts of one file are all but equal (Danish and Norwegian reach 0.9)."""
+    pairs = []
+    locs = sorted(l for l in by_locale if l.split("-")[0] != "en")
+    for i, a in enumerate(locs):
+        for b in locs[i + 1:]:
+            if a.split("-")[0] == b.split("-")[0]:
+                continue
+            x, y = by_locale[a], by_locale[b]
+            own = [k for k in x if k in y and x[k] != en.get(k)]
+            if len(own) >= 5 and sum(x[k] == y[k] for k in own) >= 0.95 * len(own):
+                pairs.append((a, b))
+    return pairs
+
+
+def check_texts():
+    errs = 0
+    listed = subprocess.run(["git", "ls-files", "-z", "*.rs", "*.md", "crates/ui/data/i18n/*"],
+                            cwd=ROOT, capture_output=True, check=True).stdout.decode()
+    for name in filter(None, listed.split("\0")):
+        path = ROOT / name
+        if path.is_file():
+            for n in damaged(path.read_text(encoding="utf-8", errors="replace")):
+                print(f"{name}:{n}: wrongly decoded characters"); errs += 1
+    files = {}
+    for d in (p for p in DATA.iterdir() if p.is_dir()):
+        for f in d.glob("*.json"):
+            files.setdefault(f.name, {})[d.name] = read(f)
+    for name, by_locale in sorted(files.items()):
+        for a, b in swapped(by_locale, by_locale.get("en", {})):
+            print(f"{name}: {a} and {b} read the same: one holds the other's language"); errs += 1
+    return errs
+
+
 def cmd_check(a):
     en, _ = load_en()
-    errs = 0
+    errs = check_texts()
     known = set(locales())
     for d in sorted(p for p in DATA.iterdir() if p.is_dir()):
         if d.name not in known:
