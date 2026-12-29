@@ -228,6 +228,8 @@ def own_calls(entry, binary, k, n, tier, lister):
     if lister is None:
         return [(exes[0], [f"<part {k}/{n}>"])]
     names = [t for t in lister(entry, exes[0]) if hits(t, [], pos_skip(cut)[1])]
+    if not names:
+        sys.exit(f"ci_archive: {binary} lists no test")
     part = own_parts(names, n, ci_shard.test_timing(entry["pkg"]["name"]))[k - 1]
     return [(exes[0], [*part, *cut])] if part else []
 
