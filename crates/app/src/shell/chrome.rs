@@ -44,6 +44,8 @@ pub struct Chrome {
     pub title: Option<TitleGeom>,
     /// Quick access toolbar of the last frame: where it starts and ends in the title bar.
     pub qat: Option<(f32, f32)>,
+    /// How many of Undo and Redo the last title bar drew; the others are in its File menu.
+    pub history: usize,
     /// Full-screen wanted (F11) and what was last sent to the window.
     pub full: bool,
     pub full_sent: bool,
@@ -968,6 +970,8 @@ mod tests {
                 assert!(g.left_end <= g.fit.group.left(), "{tag}: names end {} buttons {:?}", g.left_end, g.fit.group);
                 assert!(g.fit.group.right() <= w, "{tag}");
                 assert!(g.fit.group.expand(1.0).contains_rect(g.button), "{tag}: {:?}", g.button);
+                // a phone has no Ctrl+Z
+                assert_eq!(a.chrome.history, 2, "{tag}: Undo and Redo stay in the bar");
                 if let Some(s) = g.fit.search {
                     assert!(s.left() >= g.left_end && s.right() <= g.fit.group.left(), "{tag}: {s:?}");
                 }
