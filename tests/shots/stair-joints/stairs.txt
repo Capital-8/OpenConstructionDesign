@@ -1,4 +1,4 @@
-# Straight, L, U and spiral stairs with railings, the first three on stringers: from the side, from above and close at the landings
+# Straight, L, U and spiral stairs with railings, the first three on stringers, and two U stairs without room for the inner ones: from the side, from above and close at the landings
 size 1600x1000
 ai-demo file:tests/shots/stair-joints/stairs.json
 ai-apply
@@ -47,3 +47,15 @@ shot spiral_side.png
 cam 10.5,6.95,9 10.5,7,0
 frames 30
 shot spiral_top.png
+cam 1.7,14.65,9 1.7,14.7,0
+frames 30
+shot u_narrow_top.png
+cam 10.7,14.65,9 10.7,14.7,0
+frames 30
+shot u_no_gap_top.png
+cam -2.2,14.9,3.4 2.2,14.7,1.6
+frames 30
+shot u_narrow_well.png
+run view.warnings
+frames 8
+shot stringer_warnings.png
