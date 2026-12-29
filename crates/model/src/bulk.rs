@@ -302,12 +302,16 @@ impl Model {
     }
 
     fn apply_edits_with(&mut self, edits: &[Edit], follow: bool) -> Result<(), Error> {
-        // devices on an edited wall move with it: what is joined to them follows
+        // devices on an edited wall, slab or roof move with it: what is joined to them follows
         let mut hosted = vec![];
         for e in edits {
-            if let Edit::Wall { id, .. } | Edit::WallShape { id, .. } = e {
-                hosted.extend(self.hung_on(crate::Target::Wall(*id))?);
-            }
+            let host = match e {
+                Edit::Wall { id, .. } | Edit::WallShape { id, .. } => crate::Target::Wall(*id),
+                Edit::Slab { id, .. } => crate::Target::Slab(*id),
+                Edit::Roof { id, .. } => crate::Target::Roof(*id),
+                _ => continue,
+            };
+            hosted.extend(self.hung_on(host)?);
         }
         self.keep_joined("wall_bulk_edit", &hosted, |m| m.apply_edits_plain(edits, follow))
     }
@@ -727,6 +731,13 @@ impl Model {
                         changed(n, "curtain wall", *id)?;
                     }
                     Edit::Slab { id, level, slab_type, offset } => {
+                        let was: Option<i64> = db
+                            .query_row("SELECT level FROM slab WHERE id=?1", [*id], |r| r.get(0))
+                            .optional()?;
+                        if was.is_some_and(|l| l != *level) {
+                            inv = snap(db, inv, &mut seen, "comp", "host_slab", *id)?;
+                            exec(db, "UPDATE comp SET level=?2 WHERE host_slab=?1", params![id, level])?;
+                        }
                         let moves = if follow {
                             crate::floor_follow::plan(db, *id, *level, *offset, &busy, &mut note)?
                         } else {
