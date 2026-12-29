@@ -27,6 +27,7 @@ mod drafts_contract;
 mod drafts_overwrite_tests;
 pub(crate) mod damaged;
 mod kept;
+pub(crate) mod lock_name;
 mod other_computer;
 mod repair;
 pub(crate) use repair::offer as offer_repair;
@@ -163,6 +164,8 @@ pub struct State {
     sketches_after_save: bool,
     /// The version from outside the last Save kept.
     kept_version: Option<PathBuf>,
+    /// The question about the person's name in the lock, with its field and timing.
+    lock_name: lock_name::State,
     /// What happens once the shared file is open.
     then: Option<shared::Then>,
     /// Stamp of the outside version the next save may set aside without asking.
@@ -440,6 +443,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     prompt_window(a, ctx);
     notice_window(a, ctx);
     job_close_window(a, ctx);
+    lock_name::frame(a, ctx);
     old_figures::frame(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {
@@ -1115,6 +1119,7 @@ fn finish_save(
         a.autosave.mark_saved(mark.rev, mark.side);
         crate::drawing::store::saved(a);
         a.note_session();
+        lock_name::consider(a);
     }
     let name = file_name(target);
     if !crate::save::announce_ddc_saved(a, target, &name) {
@@ -1170,6 +1175,7 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         };
         a.sh.toasts.push(Level::Info, msg, None);
     }
+    lock_name::consider(a);
     if shared::opened(a, &path, read_only) {
         return;
     }

@@ -304,6 +304,7 @@ const NAV_SCHEME: K = K("settings.nav_scheme", "settings.nav_scheme_desc");
 const TOUCHPAD: K = K("settings.nav_touchpad", "settings.nav_touchpad_desc");
 const START: K = K("settings.start_screen", "settings.start_screen_desc");
 const NOTE: K = K("settings.agent_note", "settings.agent_note_desc");
+const LOCK_NAME: K = K("settings.lock_name", "settings.lock_name_desc");
 const RESET_PANELS: K = K("settings.reset_panels", "settings.reset_panels_desc");
 const SNAP: K = K("snap_refine.settings.snap_px", "snap_refine.settings.snap_px_desc");
 const ANGLE: K = K("snap_refine.settings.angle_step", "snap_refine.settings.angle_step_desc");
@@ -367,6 +368,7 @@ const ALL_ROWS: &[K] = &[
     TOUCHPAD,
     START,
     NOTE,
+    LOCK_NAME,
     RESET_PANELS,
     SNAP,
     ANGLE,
@@ -634,6 +636,20 @@ fn appearance(app: &mut EditorApp, ui: &mut egui::Ui, f: &mut Form, out: &mut Ve
     });
     row_k(ui, th, c, f, NOTE, |ui| {
         widgets::toggle_bare(ui, th, &mut p.star.agent_note, &c.t("settings.agent_note_on"));
+    });
+    row_k(ui, th, c, f, LOCK_NAME, |ui| {
+        let mut on = p.lock_name_show == Some(true);
+        if widgets::toggle_bare(ui, th, &mut on, &c.t("settings.lock_name_on")).changed() {
+            crate::project_ui::lock_name::choose(p, on);
+        }
+        if on {
+            let id = egui::Id::new(LOCK_NAME.0);
+            ddc_ui::widgets::field::TextField::new(&mut p.lock_name)
+                .id(id)
+                .labelled_by(id.with("lbl"), &c.t("lock_name.field"))
+                .width(FIELD_W)
+                .show(ui, th);
+        }
     });
     #[cfg(feature = "link")]
     row_k(ui, th, c, f, K("erp.settings", "erp.settings_desc"), |ui| {

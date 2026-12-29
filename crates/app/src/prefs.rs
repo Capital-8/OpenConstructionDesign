@@ -84,6 +84,9 @@ pub struct Prefs {
     pub autosave_edits: u32,
     pub autosave_keep: usize,
     pub autosave_dir: String,
+    /// The person's name in the lock of an open project: `None` until they answered.
+    pub lock_name_show: Option<bool>,
+    pub lock_name: String,
     pub remind_min: u32,
     /// Remembered layout: browser width, folded docks, table height (0 — by layout), ribbon.
     pub browser_width: f32,
@@ -268,6 +271,8 @@ impl Default for Prefs {
             autosave_edits: 100,
             autosave_keep: 5,
             autosave_dir: String::new(),
+            lock_name_show: None,
+            lock_name: String::new(),
             remind_min: 30,
             browser_width: crate::shell::dock_ui::BROWSER_W,
             browser_open: true,
@@ -480,6 +485,8 @@ impl Prefs {
                 "autosave.edits" => p.autosave_edits = v.parse().unwrap_or(p.autosave_edits),
                 "autosave.keep" => p.autosave_keep = v.parse().unwrap_or(p.autosave_keep),
                 "autosave.dir" => p.autosave_dir = v.into(),
+                "lock_name.show" => p.lock_name_show = Some(v == "1"),
+                "lock_name" => p.lock_name = v.into(),
                 "autosave.remind" => p.remind_min = v.parse().unwrap_or(p.remind_min),
                 "recent" => {
                     p.recent = v
@@ -581,6 +588,14 @@ impl Prefs {
             self.autosave_dir.replace('\n', " "),
             self.remind_min
         );
+        // no line at all until the person answered
+        let auto = match self.lock_name_show {
+            Some(on) => {
+                let name = self.lock_name.replace(['\n', '\r'], " ");
+                format!("{auto}lock_name.show={}\nlock_name={name}\n", u8::from(on))
+            }
+            None => auto,
+        };
         let shell = format!(
             "panel.browser_place={}\npanel.props_place={}\nui.ctx_bar={}\n",
             self.browser_place.replace('\n', " "),
@@ -809,6 +824,8 @@ fn prefs_round_trip_and_clamp() {
         autosave_edits: 0,
         autosave_keep: 7,
         autosave_dir: "D:/snaps".into(),
+        lock_name_show: Some(true),
+        lock_name: "Anna".into(),
         remind_min: 0,
         browser_width: 310.0,
         browser_open: false,

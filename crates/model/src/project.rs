@@ -503,7 +503,7 @@ pub enum LockError {
 pub struct LockHolder {
     pub pid: String,
     pub host: String,
-    /// Account name of the person there; empty when that program did not tell.
+    /// The person there, as they chose to be named; empty when they did not.
     pub user: String,
     token: String,
 }
@@ -528,6 +528,8 @@ pub struct ProjectLock {
     path: PathBuf,
     /// Mark in the `.host` file; `None`: a lock without a computer name.
     token: Option<String>,
+    /// The person's name in the `.host` file; empty: none.
+    person: String,
 }
 
 impl ProjectLock {
@@ -581,14 +583,36 @@ impl ProjectLock {
         // older programs read the pid files whole, so the computer has a file of its own
         let token = host_name().filter(|_| shared).and_then(|host| {
             let token = new_token();
-            let text = format!("{}\n{host}\n{token}\n{}", crate::process_id(), user_name());
+            let text = host_text(host, &token, "");
             fs::write(side(&path, ".host"), text).ok().map(|()| token)
         });
         Ok(Self {
             file: Some(file),
             path,
             token,
+            person: String::new(),
         })
+    }
+
+    /// Writes the person's name beside the computer's, or takes it out when `name` is empty. A
+    /// new lock never holds one. False when the file could not be written.
+    pub fn name_person(&mut self, name: &str) -> bool {
+        let name = clean_host(name);
+        let (Some(token), Some(host)) = (self.token.as_ref(), host_name()) else {
+            return true;
+        };
+        if name == self.person || !self.is_ours() {
+            return true;
+        }
+        // whole or not at all: others read it at any time
+        let (to, tmp) = (side(&self.path, ".host"), side(&self.path, ".host.tmp"));
+        let done = fs::write(&tmp, host_text(host, token, &name)).and_then(|()| fs::rename(&tmp, &to));
+        if done.is_err() {
+            let _ = fs::remove_file(&tmp);
+            return false;
+        }
+        self.person = name;
+        true
     }
 
     /// Removes the lock the person was shown as `shown` and takes it. `Busy` when somebody else
@@ -678,9 +702,14 @@ fn host_name() -> Option<&'static str> {
         .as_deref()
 }
 
-fn user_name() -> String {
-    let name = std::env::var("USERNAME").or_else(|_| std::env::var("USER"));
-    clean_host(&name.unwrap_or_default())
+/// Content of the `.host` file; the person's line is there only with a name.
+fn host_text(host: &str, token: &str, person: &str) -> String {
+    let text = format!("{}\n{host}\n{token}", crate::process_id());
+    if person.is_empty() {
+        text
+    } else {
+        format!("{text}\n{person}")
+    }
 }
 
 /// One short line: the name comes from a file others write and is shown in a window.
@@ -1402,6 +1431,26 @@ mod tests {
         assert_eq!(ProjectLock::other_computer(&p).unwrap().who(), "FAR-AWAY");
         fs::write(side(&p, ".lock.host"), "999999\nFAR-AWAY\nmark\nAnna").unwrap();
         assert_eq!(ProjectLock::other_computer(&p).unwrap().who(), "Anna, FAR-AWAY");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_lock_holds_a_persons_name_only_between_being_given_and_taken_back() {
+        let d = dir("lockname");
+        let p = d.join("house.ddc");
+        let mut lock = ProjectLock::acquire(&p).unwrap();
+        let lines = || -> Vec<String> {
+            let t = fs::read_to_string(side(&p, ".lock.host")).unwrap();
+            t.lines().map(str::to_string).collect()
+        };
+        assert_eq!(lines().len(), 3, "process, computer and mark only");
+        assert!(lock.name_person(" Anna\n"));
+        assert_eq!(lines()[3], "Anna");
+        assert!(lock.is_ours());
+        assert!(lock.name_person(""));
+        assert_eq!(lines().len(), 3);
+        drop(lock);
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 0);
         let _ = fs::remove_dir_all(d);
     }
 

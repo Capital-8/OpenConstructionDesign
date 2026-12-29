@@ -90,7 +90,7 @@ pub(super) fn h_own_copy(a: &mut EditorApp) {
 pub(super) fn ask_copy(a: &mut EditorApp, shared: PathBuf) {
     let mut d = crate::file_pick::Dlg::new()
         .add_filter(a.sh.cat.t("project.filter"), &[ddc_model::PROJECT_EXT])
-        .set_file_name(copy_name(&shared, &crate::collab::versions_win::author()));
+        .set_file_name(copy_name(&shared, &super::lock_name::given(&a.prefs)));
     if let Some(dir) = shared.parent().filter(|d| !d.as_os_str().is_empty()) {
         d = d.set_directory(dir);
     }

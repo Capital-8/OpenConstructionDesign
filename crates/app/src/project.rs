@@ -866,6 +866,11 @@ impl ProjectState {
         self.write_note();
     }
 
+    /// The person's name in the lock of the open project, see [`ProjectLock::name_person`].
+    pub(crate) fn name_person(&mut self, name: &str) -> bool {
+        self.lock.as_mut().is_none_or(|l| l.name_person(name))
+    }
+
     /// The note beside the working file: which project it is and how the file was left.
     pub(crate) fn write_note(&self) {
         if let Some(w) = self.work_path() {
