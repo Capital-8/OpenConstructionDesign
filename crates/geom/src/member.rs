@@ -1003,9 +1003,29 @@ impl Member {
         Some((a + ey * off.x + ez * off.y, u, ey, ez))
     }
 
-    /// End planes of a straight member (start, end), outward normals.
+    /// End planes of a straight member (start, end), outward normals. A folded end has two planes:
+    /// what joins there takes the square plane where the whole section is still there.
     pub fn end_caps(&self) -> Option<(Cap, Cap)> {
-        self.caps().map(|(s, e, ..)| (s, e))
+        let (s, e, u, ey, ez) = self.caps()?;
+        if !self.folded() {
+            return Some((s, e));
+        }
+        let (a, _, _) = self.line()?;
+        let off = self.offset();
+        let corners: Vec<V2> = self.split_rings(&self.splits()).concat();
+        let square = |end: usize, base: &Cap, sign: f64| {
+            if self.folds[end].is_empty() {
+                return *base;
+            }
+            let along = corners.iter().flat_map(|&p| {
+                let q = Self::at(a, ey, ez, off, p);
+                // a corner on a dividing line belongs to both sides of it
+                [-1e-9, 1e-9].map(|d| sign * plane_hit(q, u, self.cap_at(end, base, p.x + off.x + d)))
+            });
+            let t = sign * along.fold(f64::MIN, f64::max);
+            Cap { p: a + u * t, n: u * -sign }
+        };
+        Some((square(0, &s, 1.0), square(1, &e, -1.0)))
     }
 
     /// z extent of the body (for height intersections).
@@ -1061,6 +1081,16 @@ mod tests {
             end: None,
             folds: Default::default(),
         }
+    }
+
+    #[test]
+    fn what_joins_a_folded_end_stands_where_the_whole_section_is() {
+        let mut m = beam(Shape::Rect { b: 0.2, h: 0.3 }, v3(0.0, 0.0, 0.0), v3(3.0, 0.0, 0.0));
+        m.folds[0] = vec![(0.0, Cap { p: v3(0.3, 0.0, 0.0), n: v3(-1.0, 0.0, 0.0) })];
+        let bar = crate::steel::Bar::new(&m).unwrap();
+        let (_, e) = m.end_caps().unwrap();
+        assert!((bar.at(bar.t0, 0.0, 0.0).x - 0.3).abs() < 1e-9, "{}", bar.t0);
+        assert!((bar.at(bar.t1, 0.0, 0.0).x - 3.0).abs() < 1e-9 && e.n.x > 0.0, "{}", bar.t1);
     }
 
     #[test]
