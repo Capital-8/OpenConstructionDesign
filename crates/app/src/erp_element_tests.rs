@@ -212,6 +212,10 @@ fn elements_without_a_price_are_counted_and_selected() {
         assert!(seen.contains(&t), "{t}: {seen}");
     }
     assert!(!seen.contains(&c.t("erp_el.all_priced")));
+    let flat = seen.replace('\n', " ");
+    let at = |t: &str| flat.find(t).unwrap_or_else(|| panic!("{t}: {flat}"));
+    let title = at(&c.t("erp_revs.cost.title"));
+    assert!(at(&c.t("erp_el.pick")) < title && title < at(&c.tf("erp_el.no_price", &[("n", "2")])), "{seen}");
     let said = c.tf("erp_pick.some", &[("n", "1"), ("m", "2"), ("k", "1")]);
     let keys = a.erp_element.works.as_ref().unwrap().no_price.clone();
     show(&mut a, &keys);
