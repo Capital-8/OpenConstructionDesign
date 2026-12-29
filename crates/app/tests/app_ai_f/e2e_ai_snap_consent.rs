@@ -228,7 +228,8 @@ fn snap_consent_taken_back_while_an_agents_call_waits_holds_its_picture() {
             if let Ok(o) = rx.try_recv() {
                 break o;
             }
-            assert!(Instant::now() < until, "no answer from the worker");
+            // a worker that failed to open says so in an event
+            assert!(Instant::now() < until, "{case}: no answer from the worker: {:?}", s.drain_events());
         };
         assert!(!o.is_error, "{case}: {}", o.text);
         assert_eq!(!o.images.is_empty(), case == "kept", "{case}: {}", o.text);
