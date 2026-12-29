@@ -1239,3 +1239,23 @@ fn a_room_name_of_a_plan_stands_off_the_stair() {
     let x = mc[0] + (at[0] - sc[0]) * k;
     assert!(!(2.6..=3.4).contains(&x), "{x}");
 }
+
+#[test]
+fn a_room_name_of_a_plan_stands_off_a_duct_along_the_room() {
+    let (mut v, _) = plan_model();
+    for y in [1.9, 2.1] {
+        v.prims.push(ViewPrim::Edge { table: "mep_run", element: 1, class: LineClass::Projection, a: (0.5, y), b: (5.5, y) });
+    }
+    let s = plan_at(&v, 50.0);
+    let at = s
+        .marks
+        .iter()
+        .find_map(|(_, m)| match m {
+            Mark::Text { pos, s, .. } if s == "101" => Some(*pos),
+            _ => None,
+        })
+        .unwrap();
+    let (sc, mc, k) = s.transforms[0];
+    let y = mc[1] + (at[1] - sc[1]) * k;
+    assert!(!(1.9..=2.1).contains(&y), "{y}");
+}
