@@ -603,6 +603,9 @@ pub fn tr_in(lang: ddc_ui::i18n::Lang, key: &str, args: &[(&str, &str)]) -> Stri
 mod field_a11y_scan;
 
 #[cfg(test)]
+mod enter_scan;
+
+#[cfg(test)]
 mod lang_guard_tests {
     use ddc_ui::i18n::Lang;
 

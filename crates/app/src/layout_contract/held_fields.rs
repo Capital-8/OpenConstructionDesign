@@ -12,6 +12,9 @@ use std::sync::{Arc, Mutex, PoisonError};
 /// Most fields tried in one window: a table repeats the same field in every row.
 const MOST: usize = 12;
 
+/// Windows whose primary button takes no number: it works at once.
+const AT_ONCE: [&str; 3] = ["annot.legend", "mep.browser", "mgr.pointcloud"];
+
 #[derive(Default)]
 struct Driven {
     seen: std::collections::HashSet<egui::Id>,
@@ -56,7 +59,7 @@ pub(super) fn drive(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (
         go(vec![Event::Text("abc".into())]);
         go(vec![key(Key::Tab, true, Modifiers::NONE), key(Key::Tab, false, Modifiers::NONE)]);
         let now = go(vec![]);
-        let held = |ctx: &egui::Context| held_in(ctx, layer).is_some_and(|h| h.value() == field);
+        let held = |ctx: &egui::Context| held_in(ctx, layer).iter().any(|h| h.value() == field);
         if !held(ctx) {
             continue; // a name or a search takes letters
         }
@@ -70,7 +73,8 @@ pub(super) fn drive(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (
                 && now.ctl_layer[*i] == Some(layer)
                 && fills.iter().any(|f| (f.min - c.rect.min).length() < 1.5 && (f.max - c.rect.max).length() < 1.5)
         });
-        if let Some((_, b)) = button {
+        let at_once = AT_ONCE.iter().any(|k| egui::Id::new(("ddc.dialog", *k)) == id);
+        if let Some((_, b)) = button.filter(|_| !at_once) {
             into.presses += 1;
             let (name, at) = (b.label.clone(), b.rect.center());
             go(vec![Event::PointerMoved(at)]);
@@ -84,6 +88,21 @@ pub(super) fn drive(ctx: &egui::Context, th: &mut Theme, id: egui::Id, screen: (
             }
             if !shown {
                 return;
+            }
+            // Enter in the field, and with the focus nowhere, is an action of the window too
+            for leave in [false, true] {
+                if leave {
+                    if let Some(f) = ctx.memory(|m| m.focused()) {
+                        ctx.memory_mut(|m| m.surrender_focus(f));
+                    }
+                    go(vec![]);
+                }
+                go(vec![key(Key::Enter, true, Modifiers::NONE), key(Key::Enter, false, Modifiers::NONE)]);
+                go(vec![]);
+                if !ctx.memory(|m| m.areas().is_visible(&layer)) || !held(ctx) {
+                    into.faults.push(format!("Enter ran over a refused {label:?}, left {leave}"));
+                    return;
+                }
             }
         }
         // Esc takes the field back; the click makes sure it is the one with the focus
@@ -108,6 +127,7 @@ fn check(lists: &[&[Window]]) {
         let seen = Arc::new(Mutex::new(Driven::default()));
         let into = seen.clone();
         let work = move || {
+            crate::file_pick::script_picks(vec![]);
             DRIVEN.with(|d| *d.borrow_mut() = Some(into));
             crate::with_test_locale(Lang::Ar, open);
         };

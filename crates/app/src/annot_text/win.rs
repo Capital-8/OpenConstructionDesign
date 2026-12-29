@@ -364,13 +364,13 @@ fn body(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut LegendUi, acts: &m
             .show(ui, th);
         let label = c.t("annot_text.legend.create");
         let made = ui
-            .add_enabled_ui(reason.is_none(), |ui| Button::primary(&label).show(ui, th))
+            .add_enabled_ui(reason.is_none(), |ui| Button::primary(&label).at_once().show(ui, th))
             .inner;
         let make = match &reason {
             Some(r) => made.why_hover(r).clicked(),
             None => made.clicked(),
         };
-        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let enter = crate::ui_kit::enter_out(ui, &name);
         if reason.is_none() && creates(make, name.committed, enter, &st.new_name) {
             let n = if st.new_name.trim().is_empty() {
                 default_name.clone()

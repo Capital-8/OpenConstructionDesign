@@ -1117,7 +1117,7 @@ fn name_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) {
         if !r.has_focus() && !r.lost_focus() {
             r.request_focus();
         }
-        let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        let enter = crate::ui_kit::enter_left(ui, &r);
         let empty = blank_named(&name).is_none();
         let why = cat.t("fe.name.empty");
         kit::dialog_footer(ui, |ui| {
