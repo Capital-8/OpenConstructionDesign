@@ -281,15 +281,46 @@ fn stored(db: &Connection, id: i64) -> Vec<Vec<V2>> {
 }
 
 /// Body of roof `id` of shape `g`: down to the finish, and only to the structure over the cores.
-pub(crate) fn body(db: &Connection, id: i64, g: Roof, (structure, total): (f64, f64)) -> Result<Mesh, Error> {
-    let holes = stored(db, id);
+pub(crate) fn body(db: &Connection, id: i64, g: Roof, depth: (f64, f64)) -> Result<Mesh, Error> {
+    Ok(body_with(g, &stored(db, id), depth))
+}
+
+fn body_with(g: Roof, holes: &[Vec<V2>], (structure, total): (f64, f64)) -> Mesh {
     // a mitred roof keeps its whole body: the quantities alone are cut
     if holes.is_empty() || g.mitres(total) || g.mitres(structure) {
-        return Ok(g.mesh(total));
+        return g.mesh(total);
     }
-    let (mut faces, inside) = split(&g, &holes);
+    let (mut faces, inside) = split(&g, holes);
     let lined = faces.len();
     faces.extend(inside);
     ddc_geom::roof_shape::weld(&mut faces, 1e-7);
-    Ok(Roof { faces, ..g }.mesh_by(|i| if i < lined { total } else { structure }))
+    Roof { faces, ..g }.mesh_by(|i| if i < lined { total } else { structure })
+}
+
+impl crate::Model {
+    /// Where the lining of roof `id` stops at wall cores: the depth down to the structure's
+    /// underside and the plan outlines of the cores; `None` when the lining is whole.
+    #[allow(clippy::type_complexity)]
+    pub fn roof_lining(&self, id: i64) -> Result<Option<(f64, Vec<Vec<(f64, f64)>>)>, Error> {
+        let holes = stored(&self.db, id);
+        if holes.is_empty() {
+            return Ok(None);
+        }
+        let structure = crate::layer_core::roof_structure_depth(&self.db, self.roof(id)?.slab_type)?;
+        let rings = holes.iter().map(|h| h.iter().map(|p| (p.x, p.y)).collect()).collect();
+        Ok(Some((structure, rings)))
+    }
+
+    /// Body of roof `id` with its lining cut by stated cores, as `roof_lining` gives them: a file
+    /// states them where the walls themselves are not in this project.
+    pub fn roof_mesh_lined(&self, id: i64, structure: f64, cores: &[Vec<(f64, f64)>]) -> Result<Mesh, Error> {
+        // from the type itself: a roof just put in has no quantities yet
+        let total: f64 = self.db.query_row(
+            "SELECT coalesce(sum(l.thickness), 0) FROM slab_type_layer l JOIN roof r ON r.stype=l.stype WHERE r.id=?1",
+            [id],
+            |r| r.get(0),
+        )?;
+        let holes: Vec<Vec<V2>> = cores.iter().map(|h| h.iter().map(|p| v2(p.0, p.1)).collect()).collect();
+        Ok(body_with(self.roof_geometry(id)?, &holes, (structure, total)))
+    }
 }
