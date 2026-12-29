@@ -417,6 +417,33 @@ fn wall_top(db: &Connection, wall: i64, roof: &Roof, t: f64) -> Result<Vec<(f64,
     Ok(top)
 }
 
+/// Walls attached by hand that stand elsewhere now take their tops from the roof again; one
+/// that left its roof keeps the top it had.
+pub(crate) fn reattach_walls(db: &Connection, walls: &[i64], mut inv: Inv) -> Result<Inv, Error> {
+    let mut shapes: HashMap<i64, Option<(Roof, f64)>> = HashMap::new();
+    for &w in walls {
+        let sql = "SELECT top_roof FROM wall WHERE id=?1 AND top_roof IS NOT NULL AND top_auto<>1";
+        let Some(id) = db.prepare_cached(sql)?.query_map([w], |r| r.get::<_, i64>(0))?.next().transpose()? else {
+            continue;
+        };
+        if !shapes.contains_key(&id) {
+            let shape = match load(db, id) {
+                Ok(s) => {
+                    let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
+                    crate::roof_edge::shape(db, id, &s).ok().map(|g| (g, t))
+                }
+                Err(_) => None,
+            };
+            shapes.insert(id, shape);
+        }
+        let Some(Some((roof, t))) = shapes.get(&id) else { continue };
+        let Ok(top) = wall_top(db, w, roof, *t) else { continue };
+        inv = inv.restore(db, "wall", "id", w)?;
+        db.execute("UPDATE wall SET top_profile=?2 WHERE id=?1", params![w, crate::top_profile_text(&top)])?;
+    }
+    Ok(inv)
+}
+
 /// How far a wall reaches into its own roof by its construction, m: (roof, wall) -> depth. The top
 /// follows the underside along the axis, so across the slope one face stands above it.
 pub(crate) fn own_wall_depths(db: &Connection) -> Result<HashMap<(i64, i64), f64>, Error> {
@@ -1316,6 +1343,12 @@ mod tests {
             6.0 - dz,
             "undo restores wall",
         );
+        // one metre along the slope: the ridge stands one metre further along the wall
+        m.move_elements(&[crate::Target::Wall(w)], (0.0, 1.0)).unwrap();
+        let moved = m.wall_top_profile(w).unwrap().unwrap();
+        near(moved[1].0, 2.0, "ridge u of the moved wall");
+        m.undo().unwrap();
+        near(m.wall_top_profile(w).unwrap().unwrap()[1].0, 3.0, "undo of the move");
         m.delete_roof(r).unwrap();
         assert_eq!(m.wall_top_roof(w).unwrap(), None);
         m.assert_integrity();

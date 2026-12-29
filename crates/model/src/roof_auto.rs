@@ -2430,7 +2430,8 @@ pub(crate) fn retrim_after_xf(db: &Connection, snaps: &mut crate::Snapshots, wal
     }
     ids.sort_unstable();
     ids.dedup();
-    let inv = sync_after(db, Inv::default(), Some(&ids), walls, new, roofs, &[])?;
+    let inv = crate::roofs::reattach_walls(db, walls, Inv::default())?;
+    let inv = sync_after(db, inv, Some(&ids), walls, new, roofs, &[])?;
     snaps.push_first(inv);
     Ok(())
 }

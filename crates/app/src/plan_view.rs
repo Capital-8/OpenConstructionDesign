@@ -175,9 +175,14 @@ pub fn idle_tab(ui: &egui::Ui) -> Option<bool> {
     })
 }
 
+/// An edit or annotation tool or a paste waits for clicks on the plan.
+fn takes_points(b: &crate::modify_tools::Lane, ed: &Editor) -> bool {
+    b.busy(ed) || crate::clip_tools::armed_command(ed).is_some()
+}
+
 pub fn tab_guard_on(a: &crate::shell::EditorApp, ctx: &egui::Context) -> bool {
     !a.view3d
-        && (a.ed.tool_armed() || a.ed.opening_mode)
+        && (a.ed.tool_armed() || a.ed.opening_mode || takes_points(&a.plan.b, &a.ed))
         && crate::ui_kit::canvas_owns_keys(ctx)
         && !ctx.wants_keyboard_input()
 }
@@ -732,6 +737,8 @@ impl PlanView {
             }
         }
         self.b.no_box = self.drawings.pick_mode;
+        // asked before the click acts: the last point of a tool ends it in this frame
+        let in_tool = takes_points(&self.b, ed);
         let consumed = crop_took || (!key_pan && self.b.input(ui, &resp, ed, &to_w, 8.0 / self.scale));
         if dim_took {
             // the press was on a dimension: no rubber band, no editor press/release
@@ -815,6 +822,7 @@ impl PlanView {
         }) && ui.rect_contains_pointer(resp.rect);
         ed.mark_double = dbl;
         if dbl
+            && !in_tool
             && !self.drawings.pick_mode
             && !ed.tool_armed()
             && !ed.opening_mode
