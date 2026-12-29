@@ -97,23 +97,24 @@ by_family = {r.get("name"): r.get("id") for r in rows(
     "SELECT f.name name, max(c.id) id FROM comp c JOIN comp_type t ON t.id=c.ctype JOIN comp_family f ON f.id=t.family GROUP BY f.id")}
 shelf = by_family.get("Marked Shelf")
 run("tool", "elem_describe", json.dumps({"ref": f"comp:{shelf}"}), "--project", str(project))
-marked = write("elem_set", {"ref": f"comp:{shelf}", "name": "mark", "value": "P7"}) \
-    or write("update_elements", {"target": {"refs": [f"comp:{shelf}"]}, "set": {"mark": "P7"}})
-need(marked, "mark of the shelf")
+# a component has no number of its own in this release: its mark is a project parameter
+need(write("add_param", {"name": "mark", "ptype": "text", "cats": ["comp"]}), "parameter mark")
+need(write("elem_set", {"ref": f"comp:{shelf}", "name": "mark", "value": "P7"}), "mark of the shelf")
 
 # a drawn door whose leaf is made thicker for it alone
 need(write("create_elements", {"cat": "door", "items": [{"wall": f"wall:{wall}", "along": 4, "width": 0.9, "height": 2.1}]}), "drawn door")
 drawn = rows("SELECT max(id) id FROM opening")[0].get("id")
 run("tool", "elem_describe", json.dumps({"ref": f"opening:{drawn}"}), "--project", str(project))
-thick = write("elem_set", {"ref": f"opening:{drawn}", "name": "LeafT", "value": "0.055", "scope": "new_type", "new_type_name": "Thick leaf"})
-print("OLD-VALUES leaf of the drawn door set:", thick)
-write("elem_set", {"ref": f"opening:{drawn}", "name": "mark", "value": "D9"})
+need(write("elem_set_type", {"ref": f"opening:{drawn}", "type": "Std"}), "type of the drawn door")
+run("tool", "elem_describe", json.dumps({"ref": f"opening:{drawn}"}), "--project", str(project))
+need(write("elem_set", {"ref": f"opening:{drawn}", "name": "LeafT", "value": "0.055"}), "leaf of the drawn door")
+need(write("elem_set", {"ref": f"opening:{drawn}", "name": "mark", "value": "D9"}), "mark of the drawn door")
 
 for ref in [f"comp:{r['id']}" for r in rows("SELECT id FROM comp ORDER BY id") if "id" in r] + [f"opening:{drawn}", f"wall:{wall}"]:
     said[ref] = {t: run("tool", t, json.dumps({"ref": ref}), "--project", str(project)).stdout for t in ("elem_describe", "get_element")}
 said["quantities"] = run("tool", "quantities", json.dumps({"group_by": "type"}), "--project", str(project)).stdout
 for q in ("SELECT * FROM meta", "SELECT * FROM comp", "SELECT * FROM comp_type", "SELECT * FROM comp_qty", "SELECT * FROM prop",
-          "SELECT * FROM opening", "SELECT * FROM opening_comp", "SELECT id, name, host_name FROM comp_family", "SELECT id, name, def FROM comp_family",
+          "SELECT * FROM opening", "SELECT * FROM opening_comp", "SELECT * FROM pparam", "SELECT * FROM pparam_value", "SELECT * FROM wall_qty", "SELECT * FROM roof_qty", "SELECT id, name, def FROM comp_family",
           "SELECT * FROM roof", "SELECT name FROM sqlite_master WHERE type='table'"):
     said[q] = rows(q)
     print("OLD-VALUES", q, json.dumps(said[q], default=str)[:3000])
