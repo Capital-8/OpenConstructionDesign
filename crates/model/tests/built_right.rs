@@ -45,11 +45,12 @@ fn near(what: &str, got: f64, hand: f64, rel: f64) -> Check {
 
 /// Closed, outward, without faces that cross or lie on each other.
 fn sound(what: &str, b: &Body) -> Check {
-    sound_but(what, b, false)
+    sound_but(what, b, false, SKIN)
 }
 
-/// `touching`: the body is made of pieces laid against each other, so their faces may lie on each other.
-fn sound_but(what: &str, b: &Body, touching: bool) -> Check {
+/// `touching`: the body is made of pieces laid against each other, so their faces may lie on each other;
+/// `skin`: how deep they may stand in each other.
+fn sound_but(what: &str, b: &Body, touching: bool, skin: f64) -> Check {
     b.check_closed(Tol::default()).map_err(|e| format!("{what}: {e}"))?;
     if b.volume() <= 0.0 {
         return Err(format!("{what}: volume {}", b.volume()));
@@ -67,7 +68,7 @@ fn sound_but(what: &str, b: &Body, touching: bool) -> Check {
                 continue;
             }
             let (s, t) = (&tris[i], &tris[j]);
-            if pierces(s, t) || pierces(t, s) {
+            if pierces(s, t, skin) || pierces(t, s, skin) {
                 return Err(format!("{what}: faces cross: {s:?} and {t:?}"));
             }
             if !touching && (lies_on(s, t) || lies_on(t, s)) {
@@ -91,28 +92,28 @@ fn apart(a: &[V3; 2], b: &[V3; 2]) -> bool {
 
 const SKIN: f64 = 1e-4;
 
-/// `q`, a point of the plane of `t`, is inside `t` and more than [`SKIN`] from its edges.
-fn within(t: &[V3; 3], n: V3, q: V3) -> bool {
+/// `q`, a point of the plane of `t`, is inside `t` and more than `skin` from its edges.
+fn within(t: &[V3; 3], n: V3, q: V3, skin: f64) -> bool {
     (0..3).all(|k| {
         let (a, b) = (t[k], t[(k + 1) % 3]);
-        n.cross(b - a).dot(q - a) / (b - a).len() > SKIN
+        n.cross(b - a).dot(q - a) / (b - a).len() > skin
     })
 }
 
 /// An edge of `s` runs through the inside of `t`.
-fn pierces(s: &[V3; 3], t: &[V3; 3]) -> bool {
+fn pierces(s: &[V3; 3], t: &[V3; 3], skin: f64) -> bool {
     let n = (t[1] - t[0]).cross(t[2] - t[0]).normalized();
     let d = [0, 1, 2].map(|k| n.dot(s[k] - t[0]));
     (0..3).any(|k| {
         let (da, db) = (d[k], d[(k + 1) % 3]);
-        da.abs() > SKIN && db.abs() > SKIN && da * db < 0.0 && within(t, n, s[k] + (s[(k + 1) % 3] - s[k]) * (da / (da - db)))
+        da.abs() > skin && db.abs() > skin && da * db < 0.0 && within(t, n, s[k] + (s[(k + 1) % 3] - s[k]) * (da / (da - db)), skin)
     })
 }
 
 /// The middle of `s` lies in the inside of the coplanar `t`.
 fn lies_on(s: &[V3; 3], t: &[V3; 3]) -> bool {
     let n = (t[1] - t[0]).cross(t[2] - t[0]).normalized();
-    s.iter().all(|p| n.dot(*p - t[0]).abs() < 1e-6) && within(t, n, (s[0] + s[1] + s[2]) * (1.0 / 3.0))
+    s.iter().all(|p| n.dot(*p - t[0]).abs() < 1e-6) && within(t, n, (s[0] + s[1] + s[2]) * (1.0 / 3.0), SKIN)
 }
 
 fn bodies(m: &Model, kind: &str, id: i64) -> Result<Vec<Body>, String> {
@@ -122,7 +123,7 @@ fn bodies(m: &Model, kind: &str, id: i64) -> Result<Vec<Body>, String> {
 fn bodies_but(m: &Model, kind: &str, id: i64, touching: bool) -> Result<Vec<Body>, String> {
     let parts = m.joined_parts(kind, id).map_err(|e| format!("{kind} {id}: {e}"))?;
     for (k, b) in &parts {
-        sound_but(&format!("{kind} {id} layer {k}"), b, touching)?;
+        sound_but(&format!("{kind} {id} layer {k}"), b, touching, SKIN)?;
     }
     Ok(parts.into_iter().map(|p| p.1).collect())
 }
@@ -249,7 +250,10 @@ fn at_a_node(walls: &[Wall], i: usize, q: V3) -> bool {
         // a wall that runs through the node meets the other on both sides
         let through = o.a != (0.0, 0.0) || walls[i].a != (0.0, 0.0);
         let cos = if through { d.dot(e).abs() } else { d.dot(e) };
-        v2(q.x, q.y).len() <= corner_reach(walls[i].thick() / 2.0, o.thick() / 2.0, d.cross(e), cos) + 1e-3
+        let reach = corner_reach(walls[i].thick() / 2.0, o.thick() / 2.0, d.cross(e), cos);
+        // a flat angle is never mitred farther than this; a sharp one is a bevel open up to `reach`
+        let limit = if cos < 0.0 { 2.0 * (walls[i].thick() + o.thick()) } else { f64::MAX };
+        v2(q.x, q.y).len() <= reach.min(limit) + 1e-3
     })
 }
 
@@ -723,10 +727,12 @@ proptest! {
             let (sin, cos) = (deg as f64).to_radians().sin_cos();
             let corner = corner_reach(b as f64 / 200.0, bx as f64 / 200.0, sin, cos.abs());
             let judged = !column || corner < c as f64 / 200.0;
-            for i in 0..if judged { 4096usize } else { 0 } {
+            let inside = c as f64 / 200.0 - 1e-3;
+            for i in 0..4096usize {
                 let at = |k: usize| ((k % 16) as f64 + 0.417) / 16.0;
                 let q = v3(at(i) - 0.5, at(i / 16) - 0.5, 3.0 - at(i / 256) * 0.6);
-                if holding(&all, q) > 1 && !at_a_face(&all, q) {
+                let seen = judged || (q.x.abs() < inside && q.y.abs() < inside);
+                if seen && holding(&all, q) > 1 && !at_a_face(&all, q) {
                     return Err(format!("two members at {q:?}"));
                 }
             }
@@ -766,9 +772,12 @@ proptest! {
             if bulge == 0 {
                 return bodies(&m, "curtain_wall", id).map(|_| ());
             }
-            // on a curve the flat panels stand in the mullions by a hair: closed pieces, not one body
+            // on a curve a flat piece ends square at a mullion turned by half the angle of one panel:
+            // its corner may stand in by half the depth on that slope
+            let turn = 2.0 * (bulge as f64 / 10.0).abs().atan() * (su as f64 / 100.0 / l).min(1.0);
+            let skin = 0.002 + (md as f64 / 200.0).max(0.0125) * turn.min(1.2).tan();
             for (_, b) in m.joined_parts("curtain_wall", id).map_err(|e| e.to_string())? {
-                b.check_closed(Tol::default()).map_err(|e| format!("curved: {e}"))?;
+                sound_but("curved curtain wall", &b, true, skin)?;
             }
             Ok(())
         })())?;
@@ -845,7 +854,7 @@ fn roof(plan: &[P], slopes: &[Option<f64>], over: i32, t: &[i32]) -> Result<(Mod
         return Err(format!("plan of the roof {}, from {} to {hand}", g.plan_area, area(plan)));
     }
     // a gable inside a roof of unequal slopes is a step: the two sides lie on each other there
-    let b = bodies_but(&m, "roof", id, !equal)?;
+    let b = bodies_but(&m, "roof", id, !equal && slopes.contains(&None))?;
     let v = volume(&b);
     let q = sum(&m, "SELECT SUM(volume) FROM roof_qty WHERE roof=?1", id);
     if equal {
