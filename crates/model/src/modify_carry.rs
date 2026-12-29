@@ -155,29 +155,81 @@ fn same_phase(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i6
     Ok(())
 }
 
-/// Copies raised to another height leave behind the attachments that belong to the old one.
-pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Error> {
-    let slabs: Vec<i64> = made.iter().filter_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).collect();
-    for t in made {
-        let Target::Wall(w) = t else { continue };
-        if has(db, "wall_attach_level")? {
-            db.execute("DELETE FROM wall_attach_level WHERE wall=?1", [w])?;
-        }
-        if has(db, "wall_attach")? {
-            let held: Vec<i64> = db
-                .prepare_cached("SELECT slab FROM wall_attach WHERE wall=?1")?
-                .query_map([w], |r| r.get(0))?
+/// A copy holds on to the copies made with it, never to the originals left elsewhere.
+pub(super) fn relink(db: &Connection, copies: &[(&str, i64, i64)]) -> Result<(), Error> {
+    let twin = |table: &str, old: i64| copies.iter().find(|c| c.0 == table && c.1 == old).map(|c| c.2);
+    for &(table, _, new) in copies {
+        if table == "wall" && has(db, "wall_attach")? {
+            let held: Vec<(String, i64)> = db
+                .prepare_cached("SELECT side,slab FROM wall_attach WHERE wall=?1")?
+                .query_map([new], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<Result<_, _>>()?;
-            for slab in held.into_iter().filter(|x| !slabs.contains(x)) {
-                db.execute("DELETE FROM wall_attach WHERE wall=?1 AND slab=?2", [*w, slab])?;
+            for (side, slab) in held {
+                match twin("slab", slab) {
+                    Some(n) => db.execute("UPDATE wall_attach SET slab=?3 WHERE wall=?1 AND side=?2", params![new, side, n])?,
+                    None => db.execute("DELETE FROM wall_attach WHERE wall=?1 AND side=?2", params![new, side])?,
+                };
+            }
+        }
+        if table == "roof" && has(db, "roof_ext")? {
+            let target: Option<i64> = db
+                .query_row("SELECT join_roof FROM roof_ext WHERE roof=?1", [new], |r| r.get(0))
+                .optional()?
+                .flatten();
+            if let Some(t) = target {
+                db.execute("UPDATE roof_ext SET join_roof=?2 WHERE roof=?1", params![new, twin("roof", t)])?;
             }
         }
     }
     Ok(())
 }
 
+/// Copies raised to another height leave behind the level they were attached to.
+pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Error> {
+    if !has(db, "wall_attach_level")? {
+        return Ok(());
+    }
+    for t in made {
+        if let Target::Wall(w) = t {
+            db.execute("DELETE FROM wall_attach_level WHERE wall=?1", [w])?;
+        }
+    }
+    Ok(())
+}
+
+/// A mirrored wall runs the other way: what is measured from its start is measured from the other end.
+fn flip(db: &Connection, wall: i64) -> Result<(), Error> {
+    if has(db, "wall_join")? {
+        db.execute("UPDATE wall_join SET end_=-1-end_ WHERE wall=?1", [wall])?;
+        db.execute("UPDATE wall_join SET end_=end_+2 WHERE wall=?1", [wall])?;
+    }
+    if has(db, "wall_sweep")? {
+        let (ax, ay, bx, by, bulge): (f64, f64, f64, f64, f64) = db.query_row(
+            "SELECT ax,ay,bx,by,bulge FROM wall WHERE id=?1",
+            [wall],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
+        )?;
+        // arc length of a bulge = tan(sweep / 4) over the chord
+        let chord = (bx - ax).hypot(by - ay);
+        let half = 2.0 * bulge.abs().atan();
+        let len = if bulge == 0.0 { chord } else { chord * half / half.sin() };
+        db.execute(
+            "UPDATE wall_sweep SET s0=max(?2-s1,0.0), s1=?2-s0 WHERE wall=?1 AND s0<?2",
+            params![wall, len],
+        )?;
+    }
+    Ok(())
+}
+
 /// Snapshot of what [`turn`] rewrites.
 pub(super) fn save(db: &Connection, s: &mut Snapshots, table: &str, id: i64) -> Result<(), Error> {
+    if table == "wall" {
+        for t in ["wall_sweep", "wall_join"] {
+            if has(db, t)? {
+                s.save(db, t, "wall", id)?;
+            }
+        }
+    }
     if !DRAWN.contains(&table) {
         return Ok(());
     }
@@ -279,6 +331,9 @@ fn turn_shape(db: &Connection, xf: &Xf, slab: i64) -> Result<(), Error> {
 
 /// The sketch, cut openings and shape of a host that has just been moved, turned or mirrored.
 pub(super) fn turn(db: &Connection, xf: &Xf, table: &str, id: i64) -> Result<(), Error> {
+    if table == "wall" && xf.mirrored() {
+        flip(db, id)?;
+    }
     if !DRAWN.contains(&table) {
         return Ok(());
     }

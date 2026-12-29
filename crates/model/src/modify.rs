@@ -1053,6 +1053,7 @@ fn apply_elements(
         }
     }
     if copy {
+        carry::relink(db, &loaded)?;
         s.watermark(db, "load")?;
         crate::floor_loads::copy(db, &loaded)?;
         crate::mass::bool_link::copied(db, s, &loaded)?;
