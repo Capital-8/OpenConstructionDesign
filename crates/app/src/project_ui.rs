@@ -446,6 +446,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     notice_window(a, ctx);
     job_close_window(a, ctx);
     lock_name::frame(a, ctx);
+    a.ed.follow_merge();
     old_figures::frame(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {

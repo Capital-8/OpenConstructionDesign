@@ -14,7 +14,7 @@ use super::{
     bound_target, file_name, guard, h_save_as, kept, plain, right_to_left, save_fail, start_open,
     start_save, status, Notice, Pending,
 };
-use crate::project::{file_stamp, outside, same_path};
+use crate::project::{file_stamp, outside, same_path, MergeStep};
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
@@ -290,8 +290,8 @@ fn run(a: &mut EditorApp, n: Changed, answer: Answer) {
 }
 
 /// The merge of `source` was applied, or there was nothing in it to apply: the next save need not
-/// ask about that version again.
-pub(crate) fn merged(a: &mut EditorApp, source: &Path) {
+/// ask about that version again while `step` is not undone.
+pub(crate) fn merged(a: &mut EditorApp, source: &Path, step: MergeStep) {
     // only a file the copy really belongs to is taken without asking the next time
     if let Some((copy, shared)) = a.project_ui.brought.take_if(|(c, _)| c == source) {
         remember(&copy, &shared);
@@ -300,7 +300,7 @@ pub(crate) fn merged(a: &mut EditorApp, source: &Path) {
         return;
     };
     if a.ed.is_own_file(&m.target) {
-        a.ed.project.set_seen(m.stamp);
+        a.ed.merged_version(m.stamp, step);
     }
 }
 
@@ -430,6 +430,65 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// An undone merge took their version out again: every way of saving asks, until the redo.
+    #[test]
+    fn an_undone_merge_asks_again_and_a_redone_one_does_not() {
+        for closing in [false, true] {
+            let (mut a, d) = app(if closing { "mergeundoclose" } else { "mergeundo" });
+            let (p, other) = (d.join("house.ddc"), d.join("other.ddc"));
+            assert!(start_save(&mut a, Some(p.clone())));
+            wait_for_job(&mut a);
+            std::fs::copy(&p, &other).unwrap();
+            let mut theirs = Model::open_working(other.to_str().unwrap()).unwrap();
+            theirs.add_level("theirs", 50.0).unwrap();
+            theirs.save_project_to(&p, &mut |_, _| Ok(())).unwrap();
+            drop(theirs);
+            add_level(&mut a, "mine", 60.0);
+            let before = std::fs::read(&p).unwrap();
+            assert!(!start_save(&mut a, None));
+            let Some(Notice::Changed(n)) = a.project_ui.notice.take() else {
+                panic!("the question");
+            };
+            run(&mut a, n, Answer::Merge);
+            preview(&mut a);
+            assert!(press_merge_apply(&mut a));
+            let work = a.ed.project.work_path().unwrap().to_path_buf();
+            assert!(!crate::project::written_since_note(&work, &p));
+
+            a.ed.undo();
+            a.ed.follow_merge();
+            assert!(crate::project::written_since_note(&work, &p), "the note after a crash knows it too");
+            a.prefs.autosave = true;
+            a.prefs.autosave_dir = d.join("auto").display().to_string();
+            assert!(a.flush_autosave().is_some());
+            assert_eq!(std::fs::read(&p).unwrap(), before, "autosave leaves the shared file alone");
+            if closing {
+                super::super::save_then_close(&mut a, p.clone());
+                assert!(!a.project_ui.close_now);
+            } else {
+                assert!(!start_save(&mut a, None));
+            }
+            assert!(matches!(a.project_ui.notice.take(), Some(Notice::Changed(_))), "asked again");
+            assert_eq!(std::fs::read(&p).unwrap(), before);
+
+            a.ed.redo();
+            a.ed.follow_merge();
+            assert!(!crate::project::written_since_note(&work, &p));
+            assert!(a.flush_autosave().is_some());
+            if closing {
+                super::super::save_then_close(&mut a, p.clone());
+            } else {
+                assert!(start_save(&mut a, None), "not asked");
+            }
+            wait_for_job(&mut a);
+            assert!(a.project_ui.notice.is_none());
+            assert_eq!(a.project_ui.close_now, closing);
+            assert!(has(&p, &["mine", "theirs"]), "{:?}", levels(&p));
+            drop(a);
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+
     #[test]
     fn mine_is_saved_and_theirs_stays_beside_only_when_chosen() {
         let (mut a, d) = app("changedbeside");
@@ -485,9 +544,9 @@ mod tests {
         assert!(!bringing(&a));
         assert_eq!(shared_of(&copy), None);
         a.project_ui.brought = Some((copy.clone(), shared.clone()));
-        merged(&mut a, Path::new("other.ddc"));
+        merged(&mut a, Path::new("other.ddc"), MergeStep::default());
         assert_eq!(shared_of(&copy), None);
-        merged(&mut a, &copy);
+        merged(&mut a, &copy, MergeStep::default());
         assert_eq!(shared_of(&copy), Some(shared));
         drop(a);
         let _ = std::fs::remove_dir_all(d);

@@ -22,6 +22,7 @@ use egui::{self, RichText};
 use super::job::{working_body, Cancel, Job, Polled};
 use super::{elided, file_label, kind_label, num, pick_project, select, work_dir};
 use crate::editor::OpFn;
+use crate::project::MergeStep;
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
 
@@ -351,7 +352,7 @@ fn conflicts(ui: &mut egui::Ui, a: &EditorApp, r: &mut Review, out: &mut Vec<Row
         });
 }
 
-fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
+fn apply(a: &mut EditorApp, r: &Review) -> Result<(MergeReport, MergeStep), String> {
     let p = r.prepared.clone();
     let plan = r.plan.clone();
     let picks: Vec<(String, i64, Pick)> = r
@@ -361,8 +362,14 @@ fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
         .collect();
     let out: Arc<Mutex<Option<MergeReport>>> = Arc::default();
     let slot = out.clone();
+    let step = MergeStep::default();
+    let written = step.clone();
+    // runs again on redo: the step has another mark then
     let f = OpFn(Arc::new(move |m: &mut ddc_model::Model| {
         let rep = m.merge_apply(&p, &plan, &picks)?;
+        if let Ok(mut s) = written.lock() {
+            *s = m.op_mark_at(0)?;
+        }
         if let Ok(mut g) = slot.lock() {
             *g = Some(rep);
         }
@@ -370,11 +377,8 @@ fn apply(a: &mut EditorApp, r: &Review) -> Result<MergeReport, String> {
     }));
     a.ed.run_op(f).map_err(|e| e.to_string())?;
     crate::far_note::arrived(a);
-    Ok(out
-        .lock()
-        .ok()
-        .and_then(|mut g| g.take())
-        .unwrap_or_default())
+    let rep = out.lock().ok().and_then(|mut g| g.take()).unwrap_or_default();
+    Ok((rep, step))
 }
 
 /// Same file by name or, when the spellings differ (8.3 short names, `\?\` prefix), by canonical path.
@@ -504,7 +508,10 @@ pub fn frame(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
     if close {
         if let Stage::Review(r) = &w.stage {
             if r.plan.nothing {
-                crate::project_ui::merged(a, &r.prepared.source);
+                // all of it is here already: true as long as the newest step stands
+                if let Ok(top) = a.ed.model.op_mark_at(0) {
+                    crate::project_ui::merged(a, &r.prepared.source, Arc::new(Mutex::new(top)));
+                }
             }
         }
         w.stage = Stage::Closed;
@@ -517,7 +524,7 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
         return false;
     };
     match apply(a, r) {
-        Ok(rep) => {
+        Ok((rep, step)) => {
             let msg = a.sh.cat.tf(
                 "merge.done",
                 &[
@@ -557,7 +564,7 @@ pub(super) fn press_apply(w: &mut MergeWin, a: &mut EditorApp) -> bool {
                 msg
             };
             a.sh.toasts.push(Level::Info, msg, None);
-            crate::project_ui::merged(a, &r.prepared.source);
+            crate::project_ui::merged(a, &r.prepared.source, step);
             w.stage = Stage::Closed;
             true
         }
