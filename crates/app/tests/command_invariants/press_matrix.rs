@@ -300,11 +300,15 @@ impl Rig {
             self.frame(0.05, vec![]);
         }
         let now = self.sizes();
+        // a window without a size would pass unseen; `<menu>` and `<modal>` are no windows
+        let blind = self.windows.iter().filter(|w| !w.starts_with('<') && !was.contains_key(*w));
+        let mut bad: Vec<String> = blind.map(|w| format!("the size of the window {w:?} is not known")).collect();
         let other = |(n, a): (&String, &egui::Vec2)| {
             let b = now.get(n).filter(|b| (**b - *a).abs().max_elem() > 0.5)?;
             Some(format!("the window {n:?} goes from {a:?} to {b:?} by itself"))
         };
-        was.iter().filter_map(other).collect()
+        bad.extend(was.iter().filter_map(other));
+        bad
     }
 
     fn click(&mut self, pos: Pos2, button: PointerButton) {
@@ -702,7 +706,8 @@ fn a_window_left_alone_comes_to_rest() {
     matrix(St::Project, jobs, |id: &String, st| Some(press_command(id, st)));
 }
 
-/// Windows with a footer keep their size in the tightest and the widest density too.
+/// Windows with a footer keep their size from their second frame on, in three densities: one that
+/// grows fast is at its limit before `judge` looks.
 fn keeps_its_size(density: &'static str) {
     isolate();
     let jobs = swept().into_iter().map(|id| (format!("{id} ({density})"), (id, density))).collect();
@@ -726,6 +731,11 @@ fn keeps_its_size(density: &'static str) {
 #[test]
 fn windows_with_a_footer_keep_their_size_in_compact() {
     keeps_its_size("compact");
+}
+
+#[test]
+fn windows_with_a_footer_keep_their_size_in_normal() {
+    keeps_its_size("normal");
 }
 
 #[test]
