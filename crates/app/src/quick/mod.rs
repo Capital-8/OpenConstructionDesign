@@ -939,6 +939,23 @@ mod tests {
         assert_eq!(a.quick.sets.list[0].level, a.ed.level);
     }
 
+    /// While a level is placed in a section Enter ends its typed elevation; the right click menu
+    /// stays.
+    #[test]
+    fn the_level_tool_keeps_enter_and_leaves_the_menu() {
+        let mut a = app();
+        a.ed.set_mode(Mode::Select);
+        for on in [false, true] {
+            a.sview.level_tool = on;
+            let enter = egui::Event::Key { key: egui::Key::Enter, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+            let mut fire = vec![];
+            let ctx = egui::Context::default();
+            let _ = ctx.run(egui::RawInput { events: vec![enter], ..Default::default() }, |c| keys(&mut a, c, &mut fire));
+            assert_eq!(fire.is_empty(), on, "{fire:?}");
+            assert!(idle(&a), "the menu opens");
+        }
+    }
+
     #[test]
     fn busy_editor_owns_space_and_enter() {
         let mut a = app();
