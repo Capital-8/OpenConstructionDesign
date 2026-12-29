@@ -3,6 +3,9 @@ name: web-bundle
 on:
   workflow_dispatch:
     inputs:
+      aipage:
+        description: ref of demo.html; drive its AI chat on the deployed build
+        required: false
       measure:
         description: bundle run id; only time it against the published web zip
         required: false
@@ -28,7 +31,7 @@ env:
 jobs:
   # the draft the page autosaves and undo after it; the tests need the `link` feature, which the default build lacks
   draft:
-    if: ${{ !inputs.measure }}
+    if: ${{ !inputs.measure && !inputs.aipage }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -44,7 +47,7 @@ jobs:
       - name: draft tests
         run: cargo test --locked -p ddc-app --no-default-features --features link --test web_draft --test web_draft_undo
   bundle:
-    if: ${{ !inputs.measure }}
+    if: ${{ !inputs.measure && !inputs.aipage }}
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
@@ -140,4 +143,31 @@ jobs:
           path: |
             shots
             first_load.log
+          retention-days: 7
+  aidemo:
+    if: ${{ inputs.aipage }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: the AI chat of the page, by mouse
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AIPAGE: ${{ inputs.aipage }}
+        run: |
+          python3 -m pip install -q playwright brotli
+          python3 -m playwright install --with-deps chromium > /dev/null
+          python3 tools/web/run/ai_demo.py "$AIPAGE" | tee ai_demo.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ai-demo
+          path: |
+            shots
+            ai_demo.log
           retention-days: 7
