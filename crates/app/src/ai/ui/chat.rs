@@ -1472,7 +1472,7 @@ fn errors(ui: &mut Ui, st: &PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let hit = kit::error_state(ui, th, &cat.t(logic::err_key(kind)), &detail, &labels);
     let tech = st.error.as_ref().map(logic::error_detail).unwrap_or_default();
     if !tech.is_empty() {
-        egui::CollapsingHeader::new(
+        ddc_ui::widgets::Collapsing::new(
             RichText::new(cat.t("ai.err.details"))
                 .font(th.font(Role::Caption))
                 .color(th.c("text.secondary")),
@@ -2470,7 +2470,7 @@ fn elided_caption(ui: &mut Ui, th: &ddc_ui::Theme, text: &str, room: f32, color:
 /// The step feed of the last request: a line per model step, the totals, and the export.
 fn step_feed(ui: &mut Ui, j: &ddc_ai::TaskJournal, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat) = (cx.th, cx.cat);
-    ui.vertical(|ui| {
+    crate::ui_kit::column(ui, |ui| {
         let top = super::cost_view::costliest(&j.steps);
         for (i, s) in j.steps.iter().enumerate() {
             let line = logic::step_line(cat, s);

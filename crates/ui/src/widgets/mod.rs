@@ -3,6 +3,7 @@
 //! Shell widgets. Each takes `&Theme`/`&Catalog` explicitly; no globals.
 pub mod bars;
 pub mod button;
+mod collapsing;
 pub mod choice;
 pub mod field;
 pub mod form;
@@ -28,6 +29,7 @@ mod kit_tests;
 mod polish_tests;
 
 pub use button::{Button, Variant};
+pub use collapsing::Collapsing;
 pub use choice::{
     checkbox, checkbox_bare, checkbox_error, checkbox_mixed, checkbox_width, radio, radio_group, slider, toggle,
     toggle_bare,
@@ -328,6 +330,13 @@ fn show_tip(resp: &egui::Response, th: &Theme, body: impl FnOnce(&mut Ui)) {
             ui.set_opacity(t);
             egui::Frame::popup(ui.style()).show(ui, body);
         });
+}
+
+/// A column inside a window: `ui.vertical` that keeps the side its lines start from. egui's own
+/// `vertical` starts them on the left in any layout, so it is not used in the editor.
+pub fn column<R>(ui: &mut Ui, add: impl FnOnce(&mut Ui) -> R) -> egui::InnerResponse<R> {
+    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
+    ui.with_layout(egui::Layout::top_down(side), add)
 }
 
 /// Keyboard shortcut chip: each key in its own rounded cap.

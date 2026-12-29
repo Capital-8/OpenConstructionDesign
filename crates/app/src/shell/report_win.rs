@@ -797,7 +797,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
             caption(ui, th, &c.t("update_check.rep.keys.note"));
 
             ui.add_space(space::SM);
-            egui::CollapsingHeader::new(c.t("update_check.rep.preview"))
+            ddc_ui::widgets::Collapsing::new(c.t("update_check.rep.preview"))
                 .id_salt("update_check.rep.preview")
                 .show(ui, |ui| {
                     egui::ScrollArea::vertical()

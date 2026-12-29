@@ -393,8 +393,7 @@ pub fn grid_order<const N: usize>(ui: &egui::Ui) -> [usize; N] {
 
 /// A column inside a window: `ui.vertical` that keeps the side its lines start from.
 pub fn column<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> egui::InnerResponse<R> {
-    let side = if ui.layout().prefer_right_to_left() { egui::Align::Max } else { egui::Align::Min };
-    ui.with_layout(egui::Layout::top_down(side), add)
+    ddc_ui::widgets::column(ui, add)
 }
 
 /// `Grid::show` for every window: egui hands a grid the direction of its lines, and laid out

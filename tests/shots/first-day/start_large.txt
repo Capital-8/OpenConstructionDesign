@@ -1,0 +1,10 @@
+size 1920x1080
+frames 8
+shot welcome.png
+run ui.start
+frames 8
+shot start.png
+key escape
+run mgr.units
+frames 8
+shot units.png

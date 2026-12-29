@@ -37,7 +37,7 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
     let dark = v.dark;
     let r = ddc_ui::z::on_view(ctx, nav_id, Align2::LEFT_TOP, at, rect, |ui| {
         frame(dark).show(ui, |ui| {
-            ui.vertical(|ui| {
+            crate::ui_kit::column(ui, |ui| {
                 let th = ddc_ui::theme::of(ui.ctx());
                 for (h, name, tip) in &rows {
                     match h {

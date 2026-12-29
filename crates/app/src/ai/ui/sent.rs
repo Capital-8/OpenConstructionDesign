@@ -386,7 +386,7 @@ pub fn window(ctx: &egui::Context, st: &mut PanelUi, cx: &Cx<'_>) {
             let last = sent.len() - 1;
             for &i in hits.iter().rev() {
                 let k = &sent.items[i];
-                egui::CollapsingHeader::new(
+                ddc_ui::widgets::Collapsing::new(
                     RichText::new(header_text(cat, &k.e)).font(th.font(Role::Label)),
                 )
                 .id_salt(("ddc.ai.sent", k.serial))
@@ -407,7 +407,7 @@ fn body(ui: &mut Ui, th: &Theme, cat: &Catalog, k: &Kept) {
     });
     mono(ui, th, cat, &k.view.project);
     if let Some(ins) = &k.view.instructions {
-        egui::CollapsingHeader::new(cat.t("ai_sent.instructions"))
+        ddc_ui::widgets::Collapsing::new(cat.t("ai_sent.instructions"))
             .id_salt(("ddc.ai.sent.ins", k.serial))
             .default_open(false)
             .show(ui, |ui| mono(ui, th, cat, ins));

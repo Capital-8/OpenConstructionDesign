@@ -574,7 +574,7 @@ impl EditorApp {
                         ui.label(RichText::new(format!("{} · {}", c.t(tone_key), list.len())).color(th.c(color)).strong());
                         for (k, items) in grouped(list.iter().copied()) {
                             let head = format!("{} · {}", c.t(&format!("warn.kind.{k}")), items.len());
-                            egui::CollapsingHeader::new(RichText::new(head).strong())
+                            ddc_ui::widgets::Collapsing::new(RichText::new(head).strong())
                                 .id_salt(("warn.kind", tone_key, k))
                                 .default_open(true)
                                 .show(ui, |ui| {

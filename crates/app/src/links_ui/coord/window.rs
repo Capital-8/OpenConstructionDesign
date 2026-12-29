@@ -440,7 +440,7 @@ fn models(ui: &mut egui::Ui, a: &EditorApp, w: &mut Win, cmds: &mut Vec<Cmd>, sh
     let t = |k: &str| a.sh.cat.t(k);
     let stored = a.ed.model.coord_sources().unwrap_or_default();
     let links = a.ed.model.links().unwrap_or_default();
-    egui::CollapsingHeader::new(format!("{} {}", t("links.coord.models"), links.len() + 1)).id_salt("coord.models").default_open(true).show(
+    ddc_ui::widgets::Collapsing::new(format!("{} {}", t("links.coord.models"), links.len() + 1)).id_salt("coord.models").default_open(true).show(
         ui,
         |ui| {
             ui.weak(t("links.readonly"));
