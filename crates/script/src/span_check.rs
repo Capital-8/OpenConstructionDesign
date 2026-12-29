@@ -408,6 +408,8 @@ pub(crate) struct Lat {
     loads: [Vec<(usize, [f64; 3])>; 3],
     /// The imposed loads once more, by span of a continuous beam; empty: a single span.
     spans: Vec<Vec<(usize, [f64; 3])>>,
+    /// Where a continuous beam along x rests, its ends included; empty: a single span.
+    pub rests: Vec<f64>,
 }
 
 impl Lat {
@@ -470,6 +472,34 @@ impl Lat {
         }
         let held: HashSet<usize> = self.sup.iter().map(|s| s.0).collect();
         (0..self.nodes.len()).filter(|n| deg[*n] == 1 && !held.contains(n)).count()
+    }
+
+    /// Mass at every node, kg: the members, half to either end, and the permanent load.
+    fn masses(&self, groups: &[Group], lads: &[Vec<Sec>]) -> Vec<f64> {
+        let mut out = vec![0.0; self.nodes.len()];
+        for m in &self.mems {
+            let half = lads[m.g][groups[m.g].idx].a * DENSITY * self.nodes[m.a].sub(self.nodes[m.b]).len() / 2.0;
+            out[m.a] += half;
+            out[m.b] += half;
+        }
+        for (n, f) in &self.loads[0] {
+            out[*n] -= f[2] / GRAV;
+        }
+        out
+    }
+
+    /// The weight of a continuous beam turned up in every second span, as neighbouring spans
+    /// swing. Longer spans swing further: each counts with the square of its length.
+    fn swing(&self, mass: &[f64]) -> Vec<(usize, f64)> {
+        let lens: Vec<f64> = self.rests.windows(2).map(|w| w[1] - w[0]).collect();
+        let most = lens.iter().fold(0.0f64, |a, x| a.max(*x));
+        let of = |(n, m): (usize, &f64)| {
+            let x = self.nodes[n].x;
+            let k = self.rests[1..].iter().position(|r| x < *r).unwrap_or(lens.len() - 1);
+            let sign = if k % 2 == 0 { -1.0 } else { 1.0 };
+            (n, sign * m * GRAV * (lens[k] / most).powi(2))
+        };
+        mass.iter().enumerate().map(of).collect()
     }
 
     /// Members of group `g`.
@@ -618,6 +648,11 @@ fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
             combos.push(combo(&format!("{name} set {}", i + 1), &f));
         }
     }
+    if lat.rests.len() > 2 {
+        let up = lat.swing(&lat.masses(groups, lads));
+        let loads = up.iter().map(|(n, f)| Load::Node { node: *n, f: [0.0, 0.0, *f, 0.0, 0.0, 0.0] }).collect();
+        cases.push(LoadCase { name: "swing".into(), loads });
+    }
     Frame {
         nodes: lat.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(),
         materials: vec![Material { e: E, g: G, density: DENSITY }],
@@ -728,7 +763,18 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             dead = dead.max(-sol.cases[0].disp[n][2]);
         }
     }
-    let f1 = if dead > 1e-9 { 0.18 * (GRAV / dead).sqrt() } else { f64::INFINITY };
+    let f1 = if lat.rests.len() > 2 {
+        // the shape under that load is close to the lowest mode: Rayleigh's quotient of it
+        let mass = lat.masses(groups, lads);
+        let u = &sol.cases[fr.cases.len() - 1].disp;
+        let up: f64 = lat.swing(&mass).iter().map(|(n, f)| f * u[*n][2]).sum();
+        let moved: f64 = mass.iter().zip(u).map(|(m, d)| m * (d[0] * d[0] + d[1] * d[1] + d[2] * d[2])).sum();
+        if moved > 0.0 { (up / moved).max(0.0).sqrt() / (2.0 * PI) } else { f64::INFINITY }
+    } else if dead > 1e-9 {
+        0.18 * (GRAV / dead).sqrt()
+    } else {
+        f64::INFINITY
+    };
     let mut react: Vec<(usize, [f64; 4])> = vec![];
     let mut low_by: Vec<usize> = vec![];
     for &c in &strength {
@@ -1054,12 +1100,20 @@ mod tests {
         assert!(rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6, "{} vs {}", d.defl, p * l.powi(3) / (3.0 * E * s.iy));
     }
 
-    /// `n` equal spans of `l` in 80 parts each under `q` as imposed load, given span by span.
-    /// An arm at the start keeps the beam from turning about its own axis.
     fn continuous(n: usize, l: f64, q: f64, split: bool) -> Lat {
+        beam_over(&vec![l; n], q, split)
+    }
+
+    /// Spans of the lengths `ls` in 80 parts each under `q` as imposed load, given span by span.
+    /// An arm at the start keeps the beam from turning about its own axis.
+    fn beam_over(ls: &[f64], q: f64, split: bool) -> Lat {
         const PARTS: usize = 80;
-        let h = l / PARTS as f64;
-        let at = |i: usize| V3::new(h * i as f64, 0.0, 0.0);
+        let n = ls.len();
+        let start = |k: usize| ls[..k].iter().sum::<f64>();
+        let at = |i: usize| {
+            let k = (i / PARTS).min(n - 1);
+            V3::new(start(k) + ls[k] * (i - k * PARTS) as f64 / PARTS as f64, 0.0, 0.0)
+        };
         let mut lat = Lat::default();
         for i in 0..n * PARTS {
             lat.member(at(i), at(i + 1), 0, false);
@@ -1070,7 +1124,11 @@ mod tests {
         for k in 0..=n {
             lat.support(at(k * PARTS), [k == 0, true, true], false);
         }
+        if split && n > 1 {
+            lat.rests = (0..=n).map(start).collect();
+        }
         for i in 0..n * PARTS {
+            let h = ls[i / PARTS] / PARTS as f64;
             for p in [at(i), at(i + 1)] {
                 lat.load(1, p, [0.0, 0.0, -q * h / 2.0]);
                 if split {
@@ -1156,6 +1214,31 @@ mod tests {
             // the ends are pulled up most where the span beside them is empty
             let first = d.react.iter().position(|x| Some(x.0) == lat.find(V3::new(0.0, 0.0, 0.0))).unwrap();
             assert!(!case_text(d.low_by[first], n).contains("span 1") && !case_text(d.low_by[first], n).contains("spans 1"));
+        }
+    }
+
+    /// Equal spans swing against each other: the moment over the support between them is nil, so
+    /// each moves as one simple span, f = pi / 2 sqrt(E I / m l^4). Unequal spans are held
+    /// against the modes of the solver.
+    #[test]
+    fn the_frequency_of_a_continuous_beam_is_that_of_its_lowest_mode() {
+        let sec = ladder(Ladder::Beam)[0].clone();
+        for ls in [vec![10.0, 10.0], vec![10.0; 3], vec![10.0, 15.0], vec![10.0, 20.0, 10.0]] {
+            let lat = beam_over(&ls, 1000.0, true);
+            let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
+            gs[0].fixed = true;
+            let fr = frame(&lat, &gs, &[ladder(Ladder::Beam)], &Rules::new());
+            let mo = ddc_fem::ModalOptions { modes: 8, mass: ddc_fem::MassModel::Lumped, ..Default::default() };
+            let res = ddc_fem::modal(&fr, &Options::default(), &mo).unwrap();
+            let upright = |m: &&ddc_fem::Mode| m.shape.iter().zip(&m.mass_shape).map(|(s, p)| s[2] * p[2]).sum::<f64>() > 0.5;
+            let mode = res.modes.iter().find(upright).expect("a mode that moves up and down").freq;
+            let crit = Crit { nodes: vec![V3::new(5.0, 0.0, 0.0)], limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![], sag: vec![] };
+            let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
+            assert!(rel(d.f1, mode) < 5e-3, "{ls:?}: {} against {mode}", d.f1);
+            if ls.iter().all(|l| *l == ls[0]) {
+                let hand = PI / 2.0 * (E * sec.iy / (sec.a * DENSITY * ls[0].powi(4))).sqrt();
+                assert!(rel(d.f1, hand) < 5e-3, "{ls:?}: {} by hand {hand}", d.f1);
+            }
         }
     }
 
