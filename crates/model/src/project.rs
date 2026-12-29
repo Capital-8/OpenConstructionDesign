@@ -592,23 +592,36 @@ impl ProjectLock {
 
     /// False once another computer or an older program took this lock over.
     pub fn is_ours(&self) -> bool {
-        let Some(token) = self.token.as_ref().filter(|_| cfg!(not(windows))) else {
-            // the open handle is the lock
+        if self.token.is_none() {
+            return true;
+        }
+        // on Windows a held lock file cannot be read: one that can has lost its handle, as after
+        // a sleep or a dropped connection
+        match fs::read_to_string(&self.path) {
+            Ok(pid) if pid.trim() != crate::process_id().to_string() => false,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => false,
+            _ => self.names_us(),
+        }
+    }
+
+    /// The files beside the lock are still the ones written here.
+    fn names_us(&self) -> bool {
+        let Some(token) = self.token.as_ref() else {
             return true;
         };
-        match fs::read_to_string(&self.path) {
-            Ok(pid) if pid.trim() != crate::process_id().to_string() => return false,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return false,
-            _ => {}
-        }
-        fs::read_to_string(side(&self.path, ".host"))
-            .map_or(true, |t| t.lines().nth(2) == Some(token.as_str()))
+        let pid = fs::read_to_string(side(&self.path, ".pid"));
+        // an older program that took the lock wrote only its pid
+        pid.map_or(true, |p| p.trim() == crate::process_id().to_string())
+            && fs::read_to_string(side(&self.path, ".host"))
+                .map_or(true, |t| t.lines().nth(2) == Some(token.as_str()))
     }
 }
 
 impl Drop for ProjectLock {
     fn drop(&mut self) {
-        if !self.is_ours() {
+        // a lock whose handle was lost is still cleared away here, unless somebody has it now
+        let ours = if cfg!(windows) { self.names_us() } else { self.is_ours() };
+        if !ours {
             return;
         }
         // the side files go while the lock is held: later they could be the next holder's
@@ -699,16 +712,17 @@ fn open_exclusive(path: &Path, create: bool) -> Result<File, LockError> {
         })
 }
 
-/// An open handle proves a live holder on Windows only: a pid inside the file is the lock of a
-/// computer of another kind, which holds no handle.
+/// A free handle does not prove that another computer is gone: a sleep or a dropped connection
+/// loses it, and a computer of another kind holds none. Its name beside the lock counts.
 #[cfg(windows)]
 fn take_lock(path: &Path, shared: bool) -> Result<File, LockError> {
     use std::io::Read;
     let mut f = open_exclusive(path, true)?;
     let mut pid = String::new();
     let _ = f.read_to_string(&mut pid);
-    if shared && !pid.trim().is_empty() && foreign_holder(path).is_some_and(|h| h.pid == pid.trim())
-    {
+    let pid = pid.trim();
+    // the pid inside, when there is one, tells whether the name belongs to this lock
+    if shared && foreign_holder(path).is_some_and(|h| pid.is_empty() || h.pid == pid) {
         return Err(LockError::Busy);
     }
     let _ = f.set_len(0);
@@ -785,8 +799,12 @@ fn clear_lock(path: &Path, shown: &LockHolder) -> Result<(), LockError> {
     let named = fs::read_to_string(side(path, ".host"))
         .is_ok_and(|t| t.lines().nth(2) == Some(shown.token.as_str()));
     if !named || !(pid.trim().is_empty() || pid.trim() == shown.pid) {
-        let _ = fs::hard_link(&off, path);
-        let _ = fs::remove_file(&off);
+        // many shares know no hard links; a lock that is there again by now is somebody's
+        if fs::hard_link(&off, path).is_ok() || path.exists() {
+            let _ = fs::remove_file(&off);
+        } else {
+            let _ = fs::rename(&off, path);
+        }
         return Err(LockError::Busy);
     }
     let _ = fs::remove_file(side(path, ".host"));
@@ -1353,6 +1371,37 @@ mod tests {
         assert!(matches!(ProjectLock::acquire(&p), Err(LockError::Busy)));
         drop(mine);
         assert_eq!(fs::read_dir(&d).unwrap().count(), 0, "nothing is left beside the project");
+        let _ = fs::remove_dir_all(d);
+    }
+
+    /// The lock file of a Windows computer is empty, and its handle may be lost while it lives.
+    #[test]
+    fn an_empty_lock_of_another_computer_is_not_taken_silently() {
+        let d = dir("lockempty");
+        let p = d.join("house.ddc");
+        lock_of(&p, "999999", "FAR-AWAY", false);
+        assert_eq!(ProjectLock::holder_pid(&p), None);
+        assert!(matches!(ProjectLock::acquire(&p), Err(LockError::Busy)));
+        let shown = ProjectLock::other_computer(&p).expect("nothing was removed");
+        assert_eq!(shown.host, "FAR-AWAY");
+        drop(ProjectLock::take_over(&p, &shown).unwrap());
+        assert_eq!(fs::read_dir(&d).unwrap().count(), 0);
+        let _ = fs::remove_dir_all(d);
+    }
+
+    /// Another computer took the lock after the handle was lost: its names stay.
+    #[cfg(windows)]
+    #[test]
+    fn a_lost_handle_does_not_remove_the_names_of_the_next_holder() {
+        let d = dir("lockhandle");
+        let p = d.join("house.ddc");
+        let lock = ProjectLock::acquire(&p).unwrap();
+        assert!(lock.is_ours());
+        fs::write(side(&p, ".lock.pid"), "999999").unwrap();
+        fs::write(side(&p, ".lock.host"), "999999\nFAR-AWAY\nmark").unwrap();
+        assert!(!lock.is_ours());
+        drop(lock);
+        assert_eq!(ProjectLock::other_computer(&p).unwrap().host, "FAR-AWAY");
         let _ = fs::remove_dir_all(d);
     }
 
