@@ -10,7 +10,7 @@ use crate::chunks::{Inst, Instanced};
 use glam::{Mat4, Vec3};
 
 /// Small groups of two categories each, turning: one category hidden or half transparent, the group
-/// small enough for a box or over the draw limit. Every element that shows has its own pixels.
+/// small enough for a box or over the draw limit. What shows has its own pixels, what is hidden has none.
 #[test]
 fn a_turn_under_view_rules_keeps_every_visible_element() {
     let at = |k: u32| Vec3::new((k / 2) as f32 * 48.0 + 2.0 + (k % 2) as f32 * 4.0, 2.0, 0.0);
@@ -43,7 +43,7 @@ fn a_turn_under_view_rules_keeps_every_visible_element() {
             let picture = v.frame(&[cam(-1.57)]).remove(0);
             let stats = v.r.chunks.frame_stats();
             assert!(stats.moving, "{stats:?}");
-            for k in (0..8u32).filter(|k| k % 2 == 0 || second > 0.0) {
+            for k in 0..8u32 {
                 let p = cam(-1.57).project(at(k) + Vec3::splat(1.0), size.0 as f32 / size.1 as f32);
                 let (x, y) = (((p.x + 1.0) * 0.5 * size.0 as f32) as usize, ((1.0 - p.y) * 0.5 * size.1 as f32) as usize);
                 let red = (y - 2..=y + 2).any(|y| {
@@ -52,7 +52,8 @@ fn a_turn_under_view_rules_keeps_every_visible_element() {
                         u16::from(q[0]) > u16::from(q[1]) + 30
                     })
                 });
-                assert!(red, "coverage {second}, over the limit {over_limit}: element {} is missing, {stats:?}", k + 1);
+                let shown = k % 2 == 0 || second > 0.0;
+                assert_eq!(red, shown, "coverage {second}, over the limit {over_limit}: element {}, {stats:?}", k + 1);
             }
         }
     }
@@ -83,6 +84,8 @@ fn a_turn_over_the_limit_keeps_every_large_group() {
     v.clear = wgpu::Color::WHITE;
     v.r.chunks.cfg.big_tris = 0;
     v.r.chunks.cfg.sync_tris = u64::MAX;
+    // no group counts as small enough for a box
+    v.r.chunks.cfg.impostor_max_px = 0.0;
     (v.r.chunks.cfg.impostor_px, v.r.chunks.cfg.draws_moving, v.r.chunks.cfg.max_box_copies) = (0.0, 1, 0);
     v.r.set_scene(&v.device, &scene);
     v.r.chunks.build_all(&v.device);
