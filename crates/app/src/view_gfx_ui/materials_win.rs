@@ -599,7 +599,7 @@ fn list_ui(ui: &mut egui::Ui, ed: &mut Editor, st: &mut Win) {
         if out.changed {
             st.add_error = None;
         }
-        go |= out.committed && ui.input(|i| i.key_pressed(egui::Key::Enter));
+        go |= crate::ui_kit::enter_out(ui, &out);
     });
     if go {
         add_named(ed, st);

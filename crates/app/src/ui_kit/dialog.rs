@@ -1030,7 +1030,22 @@ fn enter_pressed(ui: &egui::Ui, leave_field_first: bool) -> bool {
     let enter = ctx.input(|i| fresh_key(i, Key::Enter));
     enter_runs_primary(enter, ready, false, held)
         && ctx.input_mut(|i| take_key(i, Key::Enter))
-        && !widgets::field::waits_for_field(ui)
+        && !(widgets::field::keeps_refused(ui) && widgets::field::waits_for_field(ui))
+}
+
+/// Enter that ended the edit in `r` and does what that one field is for.
+pub fn enter_left(ui: &egui::Ui, r: &egui::Response) -> bool {
+    r.lost_focus() && ui.input(|i| i.key_pressed(Key::Enter))
+}
+
+/// As [`enter_left`] for a kit field.
+pub fn enter_out(ui: &egui::Ui, out: &widgets::field::FieldOutput) -> bool {
+    out.committed && ui.input(|i| i.key_pressed(Key::Enter))
+}
+
+/// Enter in `r` that runs the action of its window or bar: it waits for a refused number there.
+pub fn enter_runs(ui: &egui::Ui, r: &egui::Response) -> bool {
+    enter_left(ui, r) && !widgets::field::waits_for_field(ui)
 }
 
 /// The accent button; at most one per window.

@@ -121,7 +121,7 @@ fn edit(ui: &mut Ui, cx: &Cx<'_>, cap: Option<f64>, id: egui::Id, acts: &mut Vec
         })
         .inner;
     let b = if value.is_none() { b.why_hover(reason) } else { b };
-    let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+    let enter = crate::ui_kit::enter_runs(ui, &r);
     if let Some(v) = value.filter(|_| b.clicked() || enter) {
         acts.push(Action::SetCostCap(v));
         ui.data_mut(|d| d.remove::<String>(id));

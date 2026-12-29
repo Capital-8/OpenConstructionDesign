@@ -485,7 +485,7 @@ fn form(ui: &mut egui::Ui, c: &Catalog, ed: &Editor, st: &mut FindUi, goto: &mut
             r.request_focus();
         }
         // Enter in the field steps to the next hit and the focus stays
-        if r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+        if crate::ui_kit::enter_left(ui, &r) {
             st.refresh(ed);
             let next = st
                 .sel

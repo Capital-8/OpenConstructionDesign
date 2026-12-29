@@ -591,11 +591,13 @@ fn brief_send(
     let has = !st.modes.brief.trim().is_empty();
     let clicked = centered(ui, |ui| {
         Button::primary(&cat.t("ai_modes.build.generate"))
+            .waits()
             .enabled(ready && has)
             .tooltip(&cat.t("ai_modes.build.generate_tip"), "Ctrl+Enter")
             .show(ui, th).why_off(if has { "busy" } else { "name" })
             .clicked()
     });
+    let by_key = by_key && ready && has && !ddc_ui::widgets::field::waits_for_field(ui);
     if (by_key || clicked) && ready && has {
         let spec = st.modes.form.spec_line();
         let text = cat.tf(

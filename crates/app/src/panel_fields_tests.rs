@@ -399,3 +399,214 @@ fn ok_waits_for_a_refused_number_and_cancel_does_not() {
         }
     }
 }
+
+/// A window (or a panel) with a number in a list on the first of two tabs, and every kind of
+/// button beside it. Each press is counted by name.
+struct Bench {
+    ctx: egui::Context,
+    t: f64,
+    docked: bool,
+    open: bool,
+    tab: usize,
+    v: f64,
+    ran: Vec<&'static str>,
+    at: std::collections::HashMap<&'static str, egui::Rect>,
+    /// The number stands in the part of the list on the screen.
+    seen: bool,
+}
+
+const BUTTONS: [&str; 7] = ["Tab 2", "Close", "Help", "Tool", "Add", "Delete", "OK"];
+
+impl Bench {
+    fn new(docked: bool) -> Bench {
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut b = Bench { ctx, t: 1.0, docked, open: true, tab: 0, v: 3.0, ran: vec![], at: Default::default(), seen: false };
+        b.settle();
+        b
+    }
+
+    fn settle(&mut self) {
+        for _ in 0..5 {
+            self.frame(vec![]);
+        }
+    }
+
+    fn body(&mut self, ui: &mut egui::Ui) {
+        use crate::ui_kit as kit;
+        use ddc_ui::widgets::{tabs::tab_bar, Button};
+        let th = ddc_ui::theme::of(ui.ctx());
+        let top = ui.cursor().min;
+        tab_bar(ui, &th, &["One", "Two"], &mut self.tab);
+        self.at.insert("Tab 2", egui::Rect::from_center_size(Pos2::new(top.x + 80.0, top.y + 12.0), egui::vec2(2.0, 2.0)));
+        self.seen = false;
+        egui::ScrollArea::vertical().id_salt("t.bench").max_height(120.0).show(ui, |ui| {
+            if self.tab == 0 {
+                kit::props(ui, "t.bench", |ui| {
+                    kit::kv_field_lang(ui, egui::Id::new("t.bench.v"), "Number", &mut self.v, kit::NumKind::COUNT, 1.0, 50.0, "", false);
+                });
+                let r = kit::probed(ui.ctx(), "Number").expect("the field was drawn");
+                self.seen = ui.clip_rect().contains(r.center());
+                self.at.insert("Number", r);
+            }
+            for i in 0..40 {
+                ui.label(format!("Row {i}"));
+            }
+        });
+        for name in &BUTTONS[1..] {
+            let b = match *name {
+                "OK" if self.docked => Button::primary(name).waits(),
+                "OK" => Button::primary(name),
+                "Add" => Button::primary(name).at_once(),
+                "Delete" => Button::danger(name),
+                "Close" => Button::quiet(name),
+                _ => Button::secondary(name),
+            };
+            let r = b.show(ui, &th);
+            self.at.insert(*name, r.rect);
+            if r.clicked() {
+                self.ran.push(*name);
+            }
+        }
+        if !self.docked {
+            kit::dialog_footer(ui, |ui| {
+                if kit::primary_action(ui, "Run", None) {
+                    self.ran.push("Run");
+                }
+            });
+        }
+    }
+
+    fn frame(&mut self, events: Vec<Event>) {
+        self.t += 0.05;
+        let screen = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 900.0));
+        let input = egui::RawInput { screen_rect: Some(screen), time: Some(self.t), events, ..Default::default() };
+        let ctx = self.ctx.clone();
+        let _ = ctx.run(input, |c| {
+            ddc_ui::widgets::field::sweep(c);
+            if self.docked {
+                egui::SidePanel::left("t.bench.panel").exact_width(400.0).show(c, |ui| self.body(ui));
+            } else if self.open {
+                crate::ui_kit::Dialog::new("t.bench", "Title", crate::ui_kit::DialogSize::Form).show(c, |ui| self.body(ui));
+            }
+        });
+    }
+
+    fn press(&mut self, name: &str) {
+        let pos = self.at[name].center();
+        let pos = if name == "Number" { Pos2::new(self.at[name].left() + 20.0, pos.y) } else { pos };
+        self.frame(vec![Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            self.frame(vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+        }
+        for _ in 0..4 {
+            self.frame(vec![]);
+        }
+    }
+
+    fn key(&mut self, key: Key, modifiers: Modifiers) {
+        for pressed in [true, false] {
+            self.frame(vec![Event::Key { key, physical_key: None, pressed, repeat: false, modifiers }]);
+        }
+    }
+
+    fn refuse(&mut self) {
+        self.press("Number");
+        self.key(Key::A, Modifiers::COMMAND);
+        self.frame(vec![Event::Text("abc".into())]);
+    }
+
+    fn typing(&self) -> bool {
+        self.ctx.memory(|m| m.focused()).is_some_and(|f| egui::TextEdit::load_state(&self.ctx, f).is_some())
+    }
+
+    fn reason(&self) -> bool {
+        ddc_ui::widgets::field::take_refusal(&self.ctx).is_some()
+    }
+}
+
+#[test]
+fn only_the_action_that_takes_the_number_waits() {
+    for docked in [false, true] {
+        for name in ["Close", "Help", "Tool", "Add", "Delete"] {
+            let mut b = Bench::new(docked);
+            b.refuse();
+            b.press(name);
+            assert_eq!(b.ran, [name], "docked {docked}: {name} works at once");
+            assert_eq!(b.v, 3.0, "docked {docked}: {name}");
+            assert!(b.reason(), "docked {docked}: {name}: the refused text is told");
+        }
+        let mut b = Bench::new(docked);
+        b.refuse();
+        b.press("Tab 2");
+        assert_eq!((b.tab, b.v), (1, 3.0), "docked {docked}: another tab opens");
+        assert!(b.reason(), "docked {docked}: told on the way to the tab");
+        let mut b = Bench::new(docked);
+        b.refuse();
+        b.press("OK");
+        assert_eq!((b.ran.len(), b.v), (0, 3.0), "docked {docked}: OK waits");
+        assert!(b.typing() && b.reason(), "docked {docked}: the field is open and the reason told");
+        b.key(Key::A, Modifiers::COMMAND);
+        b.frame(vec![Event::Text("4".into())]);
+        b.press("OK");
+        assert_eq!((b.ran.as_slice(), b.v), (&["OK"][..], 4.0), "docked {docked}: a right number runs");
+    }
+}
+
+#[test]
+fn an_action_goes_to_a_refused_number_out_of_sight() {
+    for enter in [false, true] {
+        // on another tab
+        let mut b = Bench::new(false);
+        b.refuse();
+        b.press("Tab 2");
+        assert_eq!(b.tab, 1);
+        b.reason();
+        let run = |b: &mut Bench| {
+            if enter {
+                if let Some(f) = b.ctx.memory(|m| m.focused()) {
+                    b.ctx.memory_mut(|m| m.surrender_focus(f));
+                }
+                b.frame(vec![]);
+                b.key(Key::Enter, Modifiers::NONE);
+                b.settle();
+            } else {
+                b.press("OK");
+            }
+        };
+        run(&mut b);
+        assert!(b.ran.is_empty(), "enter {enter}: ran with the old value: {:?}", b.ran);
+        assert_eq!((b.tab, b.v), (0, 3.0), "enter {enter}: back on the tab of the field");
+        assert!(b.typing() && b.seen && b.reason(), "enter {enter}: the field is open and the reason told");
+        // scrolled out of the list
+        b.press("Help");
+        b.ran.clear();
+        b.frame(vec![Event::PointerMoved(b.at["Number"].center())]);
+        for _ in 0..3 {
+            b.frame(vec![Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta: egui::vec2(0.0, -400.0), modifiers: Modifiers::NONE }]);
+        }
+        for _ in 0..20 {
+            b.frame(vec![]);
+        }
+        assert!(!b.seen, "enter {enter}: the number is scrolled away");
+        run(&mut b);
+        for _ in 0..20 {
+            b.frame(vec![]);
+        }
+        assert!(b.ran.is_empty() && b.seen && b.typing(), "enter {enter}: {:?}, seen {}, typing {}", b.ran, b.seen, b.typing());
+        // Esc in the field ends it
+        b.key(Key::Escape, Modifiers::NONE);
+        b.press("OK");
+        assert_eq!((b.ran.as_slice(), b.v), (&["OK"][..], 3.0), "enter {enter}: free after Esc");
+    }
+    // a closed window forgets
+    let mut b = Bench::new(false);
+    b.refuse();
+    b.press("Help");
+    b.ran.clear();
+    b.open = false;
+    b.settle();
+    b.open = true;
+    b.settle();
+    b.press("OK");
+    assert_eq!(b.ran, ["OK"], "opened anew");
+}
