@@ -540,12 +540,18 @@ impl Viewport {
         }
         if auto_fit_due(self.fitted, self.auto_fit, &self.camera, shown) && rect.width() > 1.0 {
             if let Some(b) = shown {
-                (self.nav.walk, self.nav.anim) = (None, None);
-                self.walked = false;
+                // a walk begun before the model was first framed starts from there, any other ends
+                let start = self.auto_fit.is_none();
+                let walk = self.nav.walk.take().filter(|_| start);
+                (self.nav.anim, self.walked) = (None, false);
                 let to = self.fit_box(scene, b);
                 crate::ai::ui::card::fit_camera(&mut self.camera, &to, aspect, Some(rect));
                 self.fitted = true;
                 self.auto_fit = Some((b, cam_key(&self.camera)));
+                if let Some(w) = walk {
+                    self.nav.toggle_walk(&mut self.camera);
+                    self.nav.walk = Some(w);
+                }
             }
         } else if fit && self.nav.walk.is_none() {
             // F frames the selection; the double middle click shows the whole model
