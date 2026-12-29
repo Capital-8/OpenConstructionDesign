@@ -1287,3 +1287,11 @@ fn a_ceiling_drags_the_branches_of_its_devices() {
     assert!(stub_end_at_port(&m, comp, stub), "lifted");
     assert_ne!(m.mep_run(stub).unwrap(), before);
 }
+
+#[test]
+fn a_circuit_keeps_its_load_when_the_one_electric_connector_is_renamed() {
+    let (mut m, l) = model();
+    let p = m.mep_place(&device("Ceiling Light", "Round 600", l, (2.0, 2.0, 2.7), None)).unwrap();
+    // the name a circuit kept from before the family renamed its connector
+    assert!(close(m.mep_port_flow(p.comp, "Supply").unwrap(), 36.0, 1e-9));
+}

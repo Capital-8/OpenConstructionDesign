@@ -513,10 +513,20 @@ impl Model {
         if let Some(f) = port_row(&self.db, comp, connector)?.and_then(|r| r.flow) {
             return Ok(f);
         }
-        Ok(self
-            .port_defaults(comp)?
-            .get(connector)
-            .map_or(0.0, |d| d.0))
+        let defaults = self.port_defaults(comp)?;
+        if let Some(d) = defaults.get(connector) {
+            return Ok(d.0);
+        }
+        // a renamed connector: unambiguous only when the device has one electric connector
+        let electric: Vec<_> = self
+            .component_ports(Some(comp))?
+            .into_iter()
+            .filter(|p| matches!(p.domain, Domain::Conduit | Domain::CableTray))
+            .collect();
+        match electric.as_slice() {
+            [one] => Ok(defaults.get(&one.name).map_or(0.0, |d| d.0)),
+            _ => Ok(0.0),
+        }
     }
 
     /// Connection flow overriding the family value (None means from the family again).
