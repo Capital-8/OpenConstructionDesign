@@ -2330,6 +2330,8 @@ impl Chunks {
             let mut impostor = false;
             // under view rules a box of a mixed chunk would lie, so the chunk is drawn itself
             let own_only = self.cat_rules && c.mixed;
+            // too large for a box: over the limit of a turning frame it is drawn all the same
+            let must = lean && !box_ok;
             match &c.src {
                 Src::Meshes(_) => match perf::mesh_detail(size, c.glass, lean, moving, &cfg) {
                     Detail::Skip => lod += 1,
@@ -2344,7 +2346,7 @@ impl Chunks {
                                 wanted.push(Want::Chunk(i));
                                 self.want_rank.insert(c.key, size);
                             }
-                            if spend.take(1, c.triangles as u64) || is_hot || own_only {
+                            if spend.take(1, c.triangles as u64) || is_hot || own_only || must {
                                 self.residency.touch(c.key);
                                 self.residency.set_rank(c.key, size);
                                 let prepass = !c.glass && pre < pre_limit;
@@ -2452,7 +2454,9 @@ impl Chunks {
                                     }
                                 }
                             }
-                            if let Some(l) = fit.or(is_hot.then_some(l)) {
+                            // forced: the coarsest mesh that is loaded, the real shape at the least cost
+                            let forced = || (l..p.box_level).rev().find(|&k| p.gpu[k].is_some()).unwrap_or(l);
+                            if let Some(l) = fit.or(is_hot.then_some(l)).or_else(|| must.then(forced)) {
                                 self.residency.touch(c.key);
                                 self.residency.touch(p.keys[l]);
                                 self.residency.set_rank(c.key, size);
