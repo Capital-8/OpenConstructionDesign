@@ -81,7 +81,7 @@ pub struct ModeText {
 }
 
 impl ModeText {
-    fn segs(&self) -> [lc::Seg<'_>; 3] {
+    pub(super) fn segs(&self) -> [lc::Seg<'_>; 3] {
         let icons = ["plan-view", "3d-view", "layout-split"];
         std::array::from_fn(|i| lc::Seg {
             icon: icons[i],
