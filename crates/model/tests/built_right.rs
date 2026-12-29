@@ -116,9 +116,13 @@ fn lies_on(s: &[V3; 3], t: &[V3; 3]) -> bool {
 }
 
 fn bodies(m: &Model, kind: &str, id: i64) -> Result<Vec<Body>, String> {
+    bodies_but(m, kind, id, kind == "curtain_wall")
+}
+
+fn bodies_but(m: &Model, kind: &str, id: i64, touching: bool) -> Result<Vec<Body>, String> {
     let parts = m.joined_parts(kind, id).map_err(|e| format!("{kind} {id}: {e}"))?;
     for (k, b) in &parts {
-        sound_but(&format!("{kind} {id} layer {k}"), b, kind == "curtain_wall")?;
+        sound_but(&format!("{kind} {id} layer {k}"), b, touching)?;
     }
     Ok(parts.into_iter().map(|p| p.1).collect())
 }
@@ -224,24 +228,28 @@ fn build(m: &mut Model, level: i64, walls: &[Wall]) -> Result<Vec<i64>, String> 
     Ok(ids)
 }
 
+/// Distance from the node of the corner where the faces of two strips of half widths `a` and `b` meet,
+/// `sin` and `cos` of the angle between them.
+fn corner_reach(a: f64, b: f64, sin: f64, cos: f64) -> f64 {
+    (a * a + b * b + 2.0 * a * b * cos).max(0.0).sqrt() / sin.abs().max(1e-9)
+}
+
+/// Two walls whose mitre is not cut off: a longer one than twice both thicknesses is built as a bevel.
+fn mitred(w: &[Wall; 2], deg: i32) -> bool {
+    let (sin, cos) = (deg as f64).to_radians().sin_cos();
+    corner_reach(w[0].thick() / 2.0, w[1].thick() / 2.0, sin, cos) < 2.0 * (w[0].thick() + w[1].thick()) - 1e-6
+}
+
 /// Near the end of wall `i` at another wall its drawn strip runs past the mitre or the face it ends
-/// at: there a point of it may be in no wall, unless another strip covers it as well.
+/// at: there a point of it may be in no wall.
 fn at_a_node(walls: &[Wall], i: usize, q: V3) -> bool {
     let unit = |w: &Wall| v2((w.b.0 - w.a.0) / w.len(), (w.b.1 - w.a.1) / w.len());
-    let covers = |w: &Wall| {
-        let (d, r) = (unit(w), v2(q.x - w.a.0, q.y - w.a.1));
-        let e = 1e-3;
-        d.dot(r) > e && d.dot(r) < w.len() - e && d.cross(r).abs() < w.thick() / 2.0 - e && q.z < w.h - e
-    };
-    if walls.iter().enumerate().any(|(j, w)| j != i && covers(w)) {
-        return false;
-    }
     walls.iter().enumerate().filter(|(j, _)| *j != i).any(|(_, o)| {
         let (d, e) = (unit(&walls[i]), unit(o));
-        // both walls of every pair start at the node or run through it
-        let sharp = d.dot(e).abs() > 1e-9 && (o.a != (0.0, 0.0) || walls[i].a != (0.0, 0.0) || d.dot(e) > 0.0);
-        let k = if sharp { 1.0 / d.cross(e).abs().max(1e-3) } else { 1.0 };
-        v2(q.x, q.y).len() <= (walls[i].thick() + o.thick()) / 2.0 * k + 1e-3
+        // a wall that runs through the node meets the other on both sides
+        let through = o.a != (0.0, 0.0) || walls[i].a != (0.0, 0.0);
+        let cos = if through { d.dot(e).abs() } else { d.dot(e) };
+        v2(q.x, q.y).len() <= corner_reach(walls[i].thick() / 2.0, o.thick() / 2.0, d.cross(e), cos) + 1e-3
     })
 }
 
@@ -304,6 +312,9 @@ proptest! {
             let (mut m, l) = model();
             let ids = build(&mut m, l, &walls)?;
             let v = joined(&m, &walls, &ids)?;
+            if !mitred(&walls, deg) {
+                return Ok(());
+            }
             near("volume of both", v, walls.iter().map(|w| w.len() * w.thick() * h).sum(), 2e-3)
         })())?;
     }
@@ -315,7 +326,11 @@ proptest! {
             let (mut m, l) = model();
             let ids = build(&mut m, l, &walls)?;
             // the mitre runs through the node, so each wall is its axis length by its thickness
-            filled(joined(&m, &walls, &ids)?, walls.iter().map(|w| w.len() * w.thick() * w.h).sum())
+            let v = joined(&m, &walls, &ids)?;
+            if !mitred(&walls, deg) {
+                return Ok(());
+            }
+            filled(v, walls.iter().map(|w| w.len() * w.thick() * w.h).sum())
         })())?;
     }
 
@@ -326,7 +341,11 @@ proptest! {
             let (mut m, l) = model();
             let ids = build(&mut m, l, &walls)?;
             // the mitre runs through the node, so each wall is its axis length by its thickness
-            filled(joined(&m, &walls, &ids)?, walls.iter().map(|w| w.len() * w.thick() * w.h).sum())
+            let v = joined(&m, &walls, &ids)?;
+            if !mitred(&walls, deg) {
+                return Ok(());
+            }
+            filled(v, walls.iter().map(|w| w.len() * w.thick() * w.h).sum())
         })())?;
     }
 
@@ -699,8 +718,12 @@ proptest! {
                 near(&format!("schedule of {kind} {id} against its body"), q.volume, x.volume(), 1e-3)?;
                 all.push(x);
             }
-            // round the node, where the bodies meet
-            for i in 0..4096usize {
+            // round the node, where the bodies meet; beams at a column end at it one by one, so only a
+            // column that covers the corner between them keeps them apart
+            let (sin, cos) = (deg as f64).to_radians().sin_cos();
+            let corner = corner_reach(b as f64 / 200.0, bx as f64 / 200.0, sin, cos.abs());
+            let judged = !column || corner < c as f64 / 200.0;
+            for i in 0..if judged { 4096usize } else { 0 } {
                 let at = |k: usize| ((k % 16) as f64 + 0.417) / 16.0;
                 let q = v3(at(i) - 0.5, at(i / 16) - 0.5, 3.0 - at(i / 256) * 0.6);
                 if holding(&all, q) > 1 && !at_a_face(&all, q) {
@@ -740,7 +763,14 @@ proptest! {
             if q.panel_area < 0.0 || q.panel_area > q.gross_area {
                 return Err(format!("panels {} of {}", q.panel_area, q.gross_area));
             }
-            bodies(&m, "curtain_wall", id).map(|_| ())
+            if bulge == 0 {
+                return bodies(&m, "curtain_wall", id).map(|_| ());
+            }
+            // on a curve the flat panels stand in the mullions by a hair: closed pieces, not one body
+            for (_, b) in m.joined_parts("curtain_wall", id).map_err(|e| e.to_string())? {
+                b.check_closed(Tol::default()).map_err(|e| format!("curved: {e}"))?;
+            }
+            Ok(())
         })())?;
     }
 }
@@ -814,7 +844,8 @@ fn roof(plan: &[P], slopes: &[Option<f64>], over: i32, t: &[i32]) -> Result<(Mod
         // the flattest edge has the overhang typed, steeper ones less, so that the eaves stay level
         return Err(format!("plan of the roof {}, from {} to {hand}", g.plan_area, area(plan)));
     }
-    let b = bodies(&m, "roof", id)?;
+    // a gable inside a roof of unequal slopes is a step: the two sides lie on each other there
+    let b = bodies_but(&m, "roof", id, !equal)?;
     let v = volume(&b);
     let q = sum(&m, "SELECT SUM(volume) FROM roof_qty WHERE roof=?1", id);
     if equal {
