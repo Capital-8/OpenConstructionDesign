@@ -2173,11 +2173,16 @@ fn sync_face(
                 "UPDATE roof SET offset=?1 WHERE id=?2",
                 params![face_zmin(f) - e, id],
             )?;
+            // the edges keep their own overhangs while their count stays
+            let mut eaves = crate::roofs::edge_overhangs(db, id)?;
+            if eaves.len() != ring.len() {
+                eaves = vec![None; ring.len()];
+            }
             db.execute("DELETE FROM roof_vertex WHERE roof=?1", [id])?;
             for (i, (p, s)) in ring.iter().zip(&slopes).enumerate() {
                 db.execute(
-                    "INSERT INTO roof_vertex(roof, idx, x, y, slope) VALUES (?1,?2,?3,?4,?5)",
-                    params![id, i as i64, p.0, p.1, s],
+                    "INSERT INTO roof_vertex(roof, idx, x, y, slope, overhang) VALUES (?1,?2,?3,?4,?5,?6)",
+                    params![id, i as i64, p.0, p.1, s, eaves[i]],
                 )?;
             }
             Ok((inv, true))
@@ -3737,6 +3742,9 @@ mod tests {
         let w = m.wall_by_face(id, south, wt).unwrap();
         let s = m.slab_by_face(id, top, st).unwrap()[0];
         let r = m.roof_by_face(id, top, st, 2.0).unwrap()[0];
+        let mut own = m.roof_edge_overhangs(r).unwrap();
+        own[1] = Some(0.7);
+        m.set_roof_edge_overhangs(r, &own).unwrap();
         let cw = m
             .curtain_by_face(
                 id,
@@ -3772,6 +3780,7 @@ mod tests {
             .query_row("SELECT offset FROM roof WHERE id=?1", [r], |r| r.get(0))
             .unwrap();
         assert!((roff - 12.0).abs() < 1e-9);
+        assert_eq!(m.roof_edge_overhangs(r).unwrap(), own, "the overhang of an edge stays");
         m.undo().unwrap();
         assert!((h(&m, "wall", w) - 9.0).abs() < 1e-9);
         // the south wall axis keeps the exterior on the face normal side
