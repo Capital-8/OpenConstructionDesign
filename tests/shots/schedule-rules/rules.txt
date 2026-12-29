@@ -1,11 +1,17 @@
-# the colour rules of a schedule: in the project schedules window, then the table they colour
+# the colour rules of a schedule: the table they colour, then their rows in the project schedules
+# window, scrolled down in two steps
 size 1500x950
 sample-demo house
-sched-demo colours-form
-frames 8
-shot colours_form.png
-reset
-sample-demo house
 sched-demo colours
+quiet
 frames 8
 shot colours_table.png
+sched-demo colours-form
+quiet
+frames 8
+scroll 750,500 0,-420
+frames 8
+shot colours_form.png
+scroll 750,500 0,-420
+frames 8
+shot colours_form_below.png
