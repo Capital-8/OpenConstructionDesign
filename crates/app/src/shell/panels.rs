@@ -77,26 +77,31 @@ impl EditorApp {
         bar.max.x -= help_w;
         let mode = self.mode_text();
         // where the narrowest view buttons begin: a narrow bar gives them the names' room
-        let names_end = {
+        let group_left = {
             let w = ddc_ui::widgets::layout_cards::group_widths(ui, &self.sh.theme, &mode.segs());
-            bar.right() - w[2] - ddc_ui::theme::space::LG
+            bar.right() - w[2]
         };
-        {
+        let names_end = group_left - ddc_ui::theme::space::LG;
+        let button_w = self.sh.theme.d().control + 4.0 + ui.spacing().item_spacing.x;
+        // a phone bar: the names give way first, then the mark, so that Undo and Redo stay
+        let tight = {
+            let mark_and_menu = 22.0 + ddc_ui::theme::space::XXXL + ddc_ui::theme::space::LG * 2.0;
+            full.left() + mark_and_menu + button_w * 2.0 > group_left
+        };
+        if !tight {
             let th = &self.sh.theme;
             crate::brand::design_mark(ui, th, 22.0);
             let font = th.font(Role::WindowTitle);
-            let product = ui.painter().layout_no_wrap(crate::brand::PRODUCT.into(), font, th.c("text.primary"));
+            let product =
+                ui.painter()
+                    .layout_no_wrap(crate::brand::PRODUCT.into(), font, th.c("text.primary"));
             // the product name stays only while a readable project name still fits after it
             if ui.cursor().left() + product.size().x + ddc_ui::theme::space::XXXL * 4.0 <= names_end {
                 ui.label(th.rich(Role::WindowTitle, crate::brand::PRODUCT));
             }
             widgets::vdivider(ui, th, 24.0);
         }
-        // a phone bar has no room for Undo and Redo beside even a short project name: they give way
-        let button_w = self.sh.theme.d().control + 4.0 + ui.spacing().item_spacing.x;
-        let room = names_end - ui.cursor().left() - ddc_ui::theme::space::XXXL * 2.0;
-        let quick = room >= button_w * 2.0 + ddc_ui::theme::space::XXXL;
-        let room = if quick { room - button_w * 2.0 } else { room };
+        let room = names_end - ui.cursor().left() - ddc_ui::theme::space::XXXL * 2.0 - button_w * 2.0;
         // project name + save state + chevron: one control that opens the File menu
         let file_resp = {
             let th = &self.sh.theme;
@@ -130,7 +135,17 @@ impl EditorApp {
         {
             egui::Popup::toggle_id(ui.ctx(), file_resp.id.with("popup"));
         }
+        // how many of Undo and Redo the bar still holds; the others are rows of this menu
+        let divider = if tight { 0.0 } else { ddc_ui::theme::space::LG };
+        let free = group_left - file_resp.rect.right() - divider - ui.spacing().item_spacing.x;
+        let history = ((free / button_w).floor().max(0.0) as usize).min(2);
+        self.chrome.history = history;
         let row = |id: &str, key: &str| crate::project_ui::menu_row(self, id, key);
+        let moved: Vec<_> = [("edit.undo", "undo"), ("edit.redo", "redo")]
+            .into_iter()
+            .skip(history)
+            .map(|(id, icon)| (id, icon, row(id, &format!("cmd.{id}"))))
+            .collect();
         let (r_import, r_settings) = (
             row("file.import", "menu.import"),
             row("mgr.settings", "menu.settings"),
@@ -151,6 +166,12 @@ impl EditorApp {
         egui::Popup::menu(&file_resp).show(|ui| {
             crate::project_ui::file_menu(ui, &th, &file_items, &mut self.project_ui, fire);
             widgets::menu_divider(ui, &th);
+            for (id, icon, r) in &moved {
+                if kit_row(ui, &th, Some(icon), r).clicked() {
+                    fire.push((*id).into());
+                    ui.close();
+                }
+            }
             for (id, icon, r, desc) in &xlsx_rows {
                 let off = crate::web_files::off(id);
                 let tone = widgets::MenuTone::Normal;
@@ -177,12 +198,10 @@ impl EditorApp {
                 ui.close();
             }
         });
-        widgets::vdivider(ui, &self.sh.theme, 24.0);
-        if quick {
-            self.quick_access(ui, bar, fire);
-        } else {
-            self.chrome.qat = None;
+        if !tight {
+            widgets::vdivider(ui, &self.sh.theme, 24.0);
         }
+        self.quick_access(ui, bar, (tight || history < 2).then_some(history), fire);
         // search in the middle, work-mode group at the right; the group never covers the search
         let left_end = ui.cursor().left();
         let fit = self.title_fit(ui, &mode, bar, left_end);
