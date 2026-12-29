@@ -354,7 +354,7 @@ impl Ctx<'_> {
                         let on = |v: &[super::declutter::Seg]| v.iter().any(|w| super::declutter::crosses(w, r));
                         // slid past its line's end, but not through a wall
                         let through = s != 0.0 && walls.iter().any(|w| super::declutter::meet(w, &(mid, c)));
-                        if placed.iter().any(|p| hit(&r, p)) || strict > 0 && (on(walls) || through) || strict > 1 && on(faint) {
+                        if placed.iter().any(|p| hit(&r, p)) || through || strict > 0 && on(walls) || strict > 1 && on(faint) {
                             continue;
                         }
                         found = Some((da, db, text, r));
@@ -792,6 +792,27 @@ mod tests {
         ]);
         let at: Vec<f64> = left.iter().map(|d| d.pa[0]).collect();
         assert_eq!(at, [10.0, 10.0, 20.0, 140.0, 10.0, 30.0]);
+    }
+
+    #[test]
+    fn a_size_never_steps_through_a_wall_into_the_next_room() {
+        let d = super::super::data();
+        let mut dim = d["standards"]["iso"]["dim"].clone();
+        dim["inner_gap"] = serde_json::json!(2.0);
+        dim["inner_min"] = serde_json::json!(5.0);
+        let wt = super::super::pen_weights(None, "iso", 100.0).unwrap();
+        let ctx = Ctx { dim: &dim, wt: &wt, scale: 100.0, units: LengthUnits::Metric, sep: "." };
+        // a room 6 mm deep whose floor a table fills; the far wall has a door in the middle
+        let side = [([0.0, 0.0], [40.0, 0.0]), ([0.0, 0.0], [0.0, 60.0]), ([40.0, 0.0], [40.0, 60.0])];
+        let far = [([0.0, 6.0], [12.0, 6.0]), ([28.0, 6.0], [40.0, 6.0])];
+        let drawn = |walls: &[super::super::declutter::Seg]| {
+            let mut marks = vec![];
+            let mut pen = Pen { out: &mut marks, vp: Some(0) };
+            let it = InnerDim { pa: [0.0, 0.0], pb: [40.0, 0.0], u: [1.0, 0.0], n: [0.0, 1.0], up: [0.0, 1.0], s: "4000".into(), value: 4.0, fixed: false };
+            ctx.flush_inner(&mut pen, vec![it], walls, &[], &[[0.0, -20.0, 40.0, 6.5]])
+        };
+        assert_eq!(drawn(&side), 1, "one room: the line steps clear of the table");
+        assert_eq!(drawn(&[&side[..], &far[..]].concat()), 0);
     }
 
     #[test]

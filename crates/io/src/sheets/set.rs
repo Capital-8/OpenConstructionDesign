@@ -1744,14 +1744,7 @@ impl MarkupOverlay {
         page.layers.push(pdf::SheetLayer { name: MARKUP_LAYER.into(), visible: true });
         for it in &self.0 {
             let mut it = it.clone();
-            match &mut it {
-                pdf::Item::Polyline { layer, .. }
-                | pdf::Item::Arc { layer, .. }
-                | pdf::Item::Text { layer, .. }
-                | pdf::Item::Fill { layer, .. }
-                | pdf::Item::Image { layer, .. }
-                | pdf::Item::Picture { layer, .. } => *layer = li,
-            }
+            *it.layer_mut() = li;
             page.items.push(it);
         }
     }

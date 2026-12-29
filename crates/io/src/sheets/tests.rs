@@ -1150,6 +1150,29 @@ fn the_frame_of_a_callout_stops_at_a_text() {
     assert!(!over && s.marks.len() > from + 10);
 }
 
+/// Texts at all eight places next to the corners of a frame: its bubble goes further off.
+#[test]
+fn the_bubble_of_a_callout_goes_to_a_free_place() {
+    let mut s = a3_gost(&plan());
+    s.marks.clear();
+    let (sc, mc, k) = s.transforms[0];
+    let at = |p: [f64; 2]| [mc[0] + (p[0] - sc[0]) * k, mc[1] + (p[1] - sc[1]) * k];
+    let (a, b) = ([150.0, 130.0], [250.0, 180.0]);
+    for x in [a[0] - 6.0, a[0] + 4.0, b[0] - 6.0, b[0] + 4.0] {
+        for y in [a[1] - 6.0, a[1] + 4.0, b[1] - 6.0, b[1] + 4.0] {
+            s.marks.push((Some(0), Mark::Text { pos: [x, y], h: 2.5, rot: 0.0, s: "1".into(), rgb: None, layer: TAGS }));
+        }
+    }
+    let texts: Vec<[f64; 4]> = s.marks.iter().map(|(_, m)| dset::mark_box(m)).collect();
+    let view = ddc_model::ViewRef::Plan { level: 1, cut: 1.2 };
+    let on = ddc_model::ViewportDef { sheet: 1, view, scale: 50.0, center: (0.0, 0.0), crop: None, title: String::new() };
+    let (p, q) = (at(a), at(b));
+    let part = Callout { view, crop: [p[0], p[1], q[0], q[1]], detail: "1".into(), sheet: 2, viewport: 7, sheet_number: "A-2".into() };
+    dset_callout::draw(&mut s, 0, 1, &on, &[1], &[part], [0.0, 0.0, 420.0, 297.0]);
+    let r = s.links.last().unwrap().rect;
+    assert!(texts.iter().all(|t| t[2] <= r[0] || r[0] + r[2] <= t[0] || t[3] <= r[1] || r[1] + r[3] <= t[1]), "{r:?}");
+}
+
 /// A partition of 100 mm cut by a plan and by a section, with an edge seen behind it: on the sheet
 /// and in its PDF the wall is drawn at the full cut weight, the edge lighter.
 #[test]
