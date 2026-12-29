@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERP میں ہاتھ سے مقرر؛ کام کے دن: {days}",
  "erp_revs.buy.names": "ٹینڈر پیکج",
  "erp_revs.buy.issued_one": "{name}: پہلے سے جاری",
- "erp_revs.buy.new": "نئے ٹینڈر پیکج: {n}"
+ "erp_revs.buy.new": "نئے ٹینڈر پیکج: {n}",
+ "erp_el.pick_one": "کام اور قیمتیں دیکھنے کے لیے صرف ایک عنصر منتخب کریں"
 }

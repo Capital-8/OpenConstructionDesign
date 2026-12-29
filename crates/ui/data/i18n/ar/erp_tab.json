@@ -118,5 +118,6 @@
  "erp_revs.time.by_hand": "{name}: حُدد يدويًا في ERP؛ أيام العمل: {days}",
  "erp_revs.buy.names": "حزم المناقصات",
  "erp_revs.buy.issued_one": "{name}: صدرت بالفعل",
- "erp_revs.buy.new": "حزم مناقصات جديدة: {n}"
+ "erp_revs.buy.new": "حزم مناقصات جديدة: {n}",
+ "erp_el.pick_one": "اختر عنصرًا واحدًا لترى أعماله وأسعاره"
 }

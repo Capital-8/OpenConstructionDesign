@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: asetettu käsin ERP:ssä; työpäiviä: {days}",
  "erp_revs.buy.names": "Tarjouspaketit",
  "erp_revs.buy.issued_one": "{name}: jo lähetetty",
- "erp_revs.buy.new": "Uudet tarjouspaketit: {n}"
+ "erp_revs.buy.new": "Uudet tarjouspaketit: {n}",
+ "erp_el.pick_one": "Valitse yksi elementti nähdäksesi sen työt ja hinnat"
 }

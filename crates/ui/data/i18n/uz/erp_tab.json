@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERPda qo'lda belgilangan; ish kunlari: {days}",
  "erp_revs.buy.names": "Tender paketlari",
  "erp_revs.buy.issued_one": "{name}: allaqachon chiqarilgan",
- "erp_revs.buy.new": "Yangi tender paketlari: {n}"
+ "erp_revs.buy.new": "Yangi tender paketlari: {n}",
+ "erp_el.pick_one": "Ishlari va narxlarini ko'rish uchun bitta elementni tanlang"
 }

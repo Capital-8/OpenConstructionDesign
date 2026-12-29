@@ -207,8 +207,29 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     let id = section_id(state_key);
     let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
     let f = ddc_ui::typo::font(ddc_ui::theme::Role::Section);
-    let (r, resp) =
-        ui.allocate_exact_size(egui::vec2(ui.available_width(), 20.0), egui::Sense::click());
+    // joined letters must touch, so right-to-left text gets no extra spacing
+    let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
+    let caps = text.to_uppercase();
+    let laid = |ui: &egui::Ui, shown: &str, wrap: f32| {
+        let format = egui::TextFormat { font_id: f.clone(), color: Color32::PLACEHOLDER, extra_letter_spacing: spacing, ..Default::default() };
+        let mut job = egui::text::LayoutJob::single_section(shown.to_owned(), format);
+        job.wrap.max_width = wrap;
+        ui.fonts(|fo| fo.layout_job(job))
+    };
+    let mut g = laid(ui, &ddc_ui::rtl::display(&caps), f32::INFINITY);
+    let room = (ui.available_width() - 14.0).max(1.0);
+    let mut high = 20.0;
+    // a title wider than the panel takes a second line: cut, it would lose its count too
+    if g.size().x > room {
+        g = if ddc_ui::rtl::contains_rtl(text) {
+            let lines = ddc_ui::rtl::display_wrapped(&caps, ddc_ui::i18n::rtl(), room, |t| laid(ui, t, f32::INFINITY).size().x);
+            laid(ui, &lines, f32::INFINITY)
+        } else {
+            laid(ui, &caps, room)
+        };
+        high = (g.size().y + 6.0).max(high);
+    }
+    let (r, resp) = ui.allocate_exact_size(egui::vec2(ui.available_width(), high), egui::Sense::click());
     let col = if resp.hovered() {
         ui.visuals().widgets.hovered.fg_stroke.color
     } else {
@@ -225,24 +246,10 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         vec![rot(-3.5, -1.75), rot(0.0, 1.75), rot(3.5, -1.75)],
         Stroke::new(1.25, col),
     ));
-    let mut job = egui::text::LayoutJob::default();
-    // joined letters must touch, so right-to-left text gets no extra spacing
-    let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
-    job.append(
-        &ddc_ui::rtl::display(&text.to_uppercase()),
-        0.0,
-        egui::TextFormat {
-            font_id: f,
-            color: col,
-            extra_letter_spacing: spacing,
-            ..Default::default()
-        },
-    );
-    let g = ui.fonts(|fo| fo.layout_job(job));
     // the letters' middle on the row's middle, level with the chevron: centring the line box
     // of the small section font sets the caps 1.5 px off
     ui.painter().galley(
-        egui::pos2(r.left() + 14.0, r.center().y - x_mid(&g)),
+        egui::pos2(r.left() + 14.0, if high > 20.0 { r.center().y - g.size().y / 2.0 } else { r.center().y - x_mid(&g) }),
         g,
         col,
     );
@@ -1915,6 +1922,29 @@ fn kv_field_body(ui: &mut egui::Ui, th: &ddc_ui::Theme, salt: egui::Id, v: &mut 
 mod tests {
     use super::*;
     use ddc_ui::widgets::field::NumberFormat;
+
+    /// A long section title wraps inside the panel and keeps its count.
+    #[test]
+    fn a_long_heading_stays_inside_the_panel_with_its_count() {
+        let ctx = crate::layout_contract::font_ctx();
+        let (title, mut right) = ("Arbeiten außerhalb des Terminplans", 0.0);
+        let size = egui::vec2(PROPS_W, 400.0);
+        let raw = || egui::RawInput { screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size)), ..Default::default() };
+        let mut out = None;
+        for _ in 0..3 {
+            out = Some(ctx.run(raw(), |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    ui.set_max_width(220.0);
+                    right = ui.max_rect().right();
+                    heading_keyed(ui, "long", title, Some(12));
+                });
+            }));
+        }
+        let texts: Vec<_> = out.unwrap().shapes.into_iter().filter_map(|s| if let egui::Shape::Text(t) = s.shape { Some(t) } else { None }).collect();
+        let t = texts.iter().find(|t| t.galley.text().ends_with("12")).expect("the title with its count");
+        assert!(t.galley.rows.len() > 1, "the title is too wide for one line");
+        assert!(t.visual_bounding_rect().right() <= right + 0.5, "{:?} beyond {right}", t.visual_bounding_rect());
+    }
 
     /// Audit 6: in a tall panel the hint gets its own strip under the scrolling body, so it
     /// never lies over a row; a low panel drops it and gives the rows all the room.

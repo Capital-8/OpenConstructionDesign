@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: sat manuelt i ERP; arbejdsdage: {days}",
  "erp_revs.buy.names": "Udbudspakker",
  "erp_revs.buy.issued_one": "{name}: allerede udsendt",
- "erp_revs.buy.new": "Nye udbudspakker: {n}"
+ "erp_revs.buy.new": "Nye udbudspakker: {n}",
+ "erp_el.pick_one": "Vælg ét element for at se dets arbejder og priser"
 }
