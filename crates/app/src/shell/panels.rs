@@ -371,10 +371,9 @@ impl EditorApp {
                             .collect();
                         let show3d = tree_ux::matches(&q, &view3d_label);
                         // under its plan; found by search, also where the plan's own name does not match
-                        let deps: Vec<ddc_model::DependentView> = self
-                            .ed
-                            .model
-                            .dependent_views(None)
+                        let m = &self.ed.model;
+                        let deps: Vec<ddc_model::DependentView> = m
+                            .read_cached("browser.dependent_views", 0, 0, || m.dependent_views(None))
                             .unwrap_or_default()
                             .into_iter()
                             .filter(|d| tree_ux::matches(&q, &d.name))
@@ -901,7 +900,8 @@ impl EditorApp {
         crate::ui_kit::mark_hscroll_viewport(ui.ctx(), bar_out.inner_rect);
         if more {
             let ru = self.sh.cat.lang == Lang::Ru;
-            tool_opts::wall_more(ui, &self.sh.theme, &mut self.sh.icons, ru, &mut self.ed);
+            let tip = self.sh.cat.t("opt.wall_more");
+            tool_opts::wall_more(ui, &self.sh.theme, &mut self.sh.icons, ru, &tip, &mut self.ed);
         }
         if isolate {
             fire.push("mod.isolate".into());

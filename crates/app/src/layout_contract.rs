@@ -1766,7 +1766,8 @@ fn these_dialogs_do_not_read_the_global_language() {
         ("type_physics", include_str!("shell/type_physics.rs")),
     ];
     for (name, src) in files {
-        let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap()];
+        // a file without tests of its own is read whole
+        let code = &src[..src.find("#[cfg(test)]\nmod tests").unwrap_or(src.len())];
         for global in ["ui_is_ru", "ui_lang_now", "crate::tr(", "tr_n(", "view_gfx_ui::t", "{run, t}"] {
             assert!(!code.contains(global), "{name} reads the global language: {global}");
         }
