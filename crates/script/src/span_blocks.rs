@@ -599,6 +599,18 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         }
     }
     let run_of = |i: usize| runs.iter().copied().find(|x| i < x.1).unwrap_or((0, bays));
+    // the imposed load span by span: a bay line over a pier carries half a bay of either side
+    if runs.len() > 1 {
+        for b in 0..bays {
+            let k = runs.iter().position(|x| b < x.1).unwrap_or(0);
+            let half = (xs[b + 1] - xs[b]) / 2.0;
+            for i in [b, b + 1] {
+                for s in [-1.0, 1.0] {
+                    lat.span_load(k, d(i, s), [0.0, 0.0, -q_live * half * w2]);
+                }
+            }
+        }
+    }
     let defl_rule = "defl_bridge";
     // two nodes at every inner bay line, in the order of `crit_nodes`
     let own: Vec<f64> = (1..bays).flat_map(|i| [run_len(run_of(i)) / r.get(defl_rule); 2]).collect();
@@ -920,11 +932,30 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         g.fixed = user[i].is_some();
     }
     let mut list = framed("main span", &BRIDGE_FRAME, &des, &all, &r);
-    if let Some(k) = des.as_ref().filter(|d| d.failed.is_none() && !kp.is_empty()).and_then(|d| d.at) {
-        let (a, b) = run_of(k / 2 + 1);
-        let told = format!("deflection governed by the span x = {:.1} to {:.1} m, against its own length", xs[a], xs[b]);
-        list[0].why.push_str(&format!("; {told}"));
-        extra.push(told);
+    if let Some(ds) = des.as_ref().filter(|d| d.failed.is_none() && !kp.is_empty()) {
+        let case = |c: usize| sc::case_text(c, runs.len());
+        let mut told = vec![format!("strength governed by {}", case(ds.by[0]))];
+        if let Some(k) = ds.at {
+            let (a, b) = run_of(k / 2 + 1);
+            told.push(format!(
+                "deflection governed by the span x = {:.1} to {:.1} m, against its own length, {}",
+                xs[a],
+                xs[b],
+                case(ds.by[1])
+            ));
+        }
+        for i in std::iter::once(0).chain(runs.iter().map(|x| x.1)) {
+            let low = [-1.0, 1.0].iter().filter_map(|s| {
+                let n = lat.find(d(i, *s))?;
+                let k = ds.react.iter().position(|x| x.0 == n)?;
+                Some((ds.react[k].1[3], ds.low_by[k]))
+            });
+            if let Some((f, c)) = low.min_by(|a, b| a.0.total_cmp(&b.0)).filter(|x| x.0 < -1e3) {
+                told.push(format!("the support at x = {:.1} m is pulled up by {:.0} kN, {}", xs[i], -f / 1e3, case(c)));
+            }
+        }
+        list[0].why.push_str(&format!("; {}", told.join("; ")));
+        extra.extend(told);
     }
     if ramp.is_some() {
         list.push(match &rdes {

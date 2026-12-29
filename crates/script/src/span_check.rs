@@ -406,6 +406,8 @@ pub(crate) struct Lat {
     sup: Vec<(usize, [bool; 6])>,
     /// Nodal loads, N, global axes: permanent, imposed, wind.
     loads: [Vec<(usize, [f64; 3])>; 3],
+    /// The imposed loads once more, by span of a continuous beam; empty: a single span.
+    spans: Vec<Vec<(usize, [f64; 3])>>,
 }
 
 impl Lat {
@@ -442,6 +444,16 @@ impl Lat {
     pub fn load(&mut self, case: usize, p: V3, f: [f64; 3]) {
         let n = self.node(p);
         self.loads[case].push((n, f));
+    }
+
+    /// The share of an imposed load that lies on span `k` of a continuous beam. The whole load
+    /// is given with `load` too.
+    pub fn span_load(&mut self, k: usize, p: V3, f: [f64; 3]) {
+        let n = self.node(p);
+        if self.spans.len() <= k {
+            self.spans.resize(k + 1, vec![]);
+        }
+        self.spans[k].push((n, f));
     }
 
     pub fn members(&self) -> usize {
@@ -507,6 +519,10 @@ pub(crate) struct Design {
     pub limit: f64,
     /// Node of the governing deflection, as a place in `Crit::nodes`.
     pub at: Option<usize>,
+    /// Combinations (`case_text`) of the largest member ratio and of the deflection.
+    pub by: [usize; 2],
+    /// Combination of the least vertical reaction, in the order of `react`.
+    pub low_by: Vec<usize>,
     pub f1: f64,
     pub mass: f64,
     pub solves: usize,
@@ -522,6 +538,46 @@ pub(crate) struct Design {
     pub sag: Option<(f64, f64)>,
 }
 
+/// Combinations made for every beam, and for each set of loaded spans on top of them.
+const COMBOS: usize = 5;
+const PER_SET: usize = 4;
+
+/// Sets of spans of a continuous beam (0-based) that are loaded while the others are not: every
+/// second span gives the largest sagging, two neighbours and every second one beyond them the
+/// largest hogging and reaction at the support between. The load on all spans is not among them.
+fn loaded_sets(n: usize) -> Vec<Vec<usize>> {
+    if n < 2 {
+        return vec![];
+    }
+    let mut out: Vec<Vec<usize>> = vec![(0..n).step_by(2).collect(), (1..n).step_by(2).collect()];
+    for k in 0..n - 1 {
+        let set: Vec<usize> = (0..n).filter(|i| if *i <= k { (k - i) % 2 == 0 } else { (i - k - 1) % 2 == 0 }).collect();
+        if set.len() < n {
+            out.push(set);
+        }
+    }
+    out
+}
+
+/// Combination `c` in words, for a beam of `n` spans.
+pub(crate) fn case_text(c: usize, n: usize) -> String {
+    let Some(k) = c.checked_sub(COMBOS) else {
+        return match c {
+            2 => "wind with live load on all spans".into(),
+            3 => "wind without live load".into(),
+            _ => "live load on all spans".into(),
+        };
+    };
+    let sets = loaded_sets(n);
+    let names: Vec<String> = sets[k / PER_SET].iter().map(|i| (i + 1).to_string()).collect();
+    let wind = if k % PER_SET == 3 { "wind with " } else { "" };
+    match names.split_last() {
+        Some((last, [])) => format!("{wind}live load on span {last} only"),
+        Some((last, rest)) => format!("{wind}live load on spans {} and {last} only", rest.join(", ")),
+        None => String::new(),
+    }
+}
+
 fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
     let mut cases = vec![LoadCase::default(), LoadCase::default(), LoadCase::default()];
     cases[0].name = "permanent".into();
@@ -535,6 +591,33 @@ fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
     }
     let (gd, gl, gw, psi) = (r.get("gamma_dead"), r.get("gamma_live"), r.get("gamma_wind"), r.get("psi"));
     let combo = |name: &str, f: &[(usize, f64)]| Combo { name: name.into(), factors: f.to_vec() };
+    let mut combos = vec![
+        combo("imposed", &[(1, 1.0)]),
+        combo("uls1", &[(0, gd), (1, gl)]),
+        combo("uls2", &[(0, gd), (2, gw), (1, gl * psi)]),
+        combo("uls3", &[(0, 1.0), (2, gw)]),
+        combo("total", &[(0, 1.0), (1, 1.0)]),
+    ];
+    let sets = loaded_sets(lat.spans.len());
+    if !sets.is_empty() {
+        for (k, ls) in lat.spans.iter().enumerate() {
+            let loads = ls.iter().map(|(n, f)| Load::Node { node: *n, f: [f[0], f[1], f[2], 0.0, 0.0, 0.0] }).collect();
+            cases.push(LoadCase { name: format!("imposed on span {}", k + 1), loads });
+        }
+    }
+    for (i, set) in sets.iter().enumerate() {
+        // permanent load helps against uplift: once with its full factor, once with 1
+        for (name, rest, live) in [
+            ("imposed", vec![], 1.0),
+            ("uls1", vec![(0, gd)], gl),
+            ("uls1 least", vec![(0, 1.0)], gl),
+            ("uls2", vec![(0, gd), (2, gw)], gl * psi),
+        ] {
+            let mut f: Vec<(usize, f64)> = rest;
+            f.extend(set.iter().map(|k| (3 + k, live)));
+            combos.push(combo(&format!("{name} set {}", i + 1), &f));
+        }
+    }
     Frame {
         nodes: lat.nodes.iter().map(|p| [p.x, p.y, p.z]).collect(),
         materials: vec![Material { e: E, g: G, density: DENSITY }],
@@ -566,13 +649,7 @@ fn frame(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], r: &Rules) -> Frame {
             })
             .collect(),
         cases,
-        combos: vec![
-            combo("imposed", &[(1, 1.0)]),
-            combo("uls1", &[(0, gd), (1, gl)]),
-            combo("uls2", &[(0, gd), (2, gw), (1, gl * psi)]),
-            combo("uls3", &[(0, 1.0), (2, gw)]),
-            combo("total", &[(0, 1.0), (1, 1.0)]),
-        ],
+        combos,
         envelopes: vec![],
     }
 }
@@ -588,8 +665,12 @@ struct Result_ {
     limit: f64,
     /// Where it occurs, as a place in `Crit::nodes`.
     at: Option<usize>,
+    /// Combinations of the largest member ratio and of the deflection.
+    by: [usize; 2],
     f1: f64,
     react: Vec<(usize, [f64; 4])>,
+    /// Combination of the least vertical reaction, in the order of `react`.
+    low_by: Vec<usize>,
     sag: Option<(f64, f64)>,
 }
 
@@ -609,51 +690,66 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
     let mut nmax = vec![0.0f64; groups.len()];
     let mut torsion = 0.0f64;
     let shear = r.get("fy") * 1e6 / 3f64.sqrt();
-    for c in 1..=3 {
+    let sets = loaded_sets(lat.spans.len()).len();
+    let of_set = |i: usize| COMBOS + i * PER_SET;
+    let strength: Vec<usize> = (1..=3).chain((0..sets).flat_map(|i| of_set(i) + 1..of_set(i) + PER_SET)).collect();
+    let (mut most, mut by) = (0.0f64, [1, 0]);
+    for &c in &strength {
         let res = &sol.combos[c];
         for (k, m) in lat.mems.iter().enumerate() {
             let len = lat.nodes[m.a].sub(lat.nodes[m.b]).len();
             let s = &lads[m.g][groups[m.g].idx];
             let u = utilisation(s, len, &res.end_forces[k], groups[m.g].tension, r);
             util[m.g] = util[m.g].max(u);
+            if u > most * (1.0 + 1e-9) {
+                (most, by[0]) = (u, c);
+            }
             let ef = &res.end_forces[k];
             torsion = torsion.max(ef[0][3].abs().max(ef[1][3].abs()) / (s.wt * shear));
             nmax[m.g] = nmax[m.g].max(ef[0][0].abs().max(ef[1][0].abs()));
         }
     }
-    let pick = if crit.total { &sol.combos[4] } else { &sol.combos[0] };
+    let sags: Vec<usize> = if crit.total { vec![4] } else { std::iter::once(0).chain((0..sets).map(of_set)).collect() };
     let (mut defl, mut limit, mut at) = (0.0f64, crit.limit, None);
     let mut dead = 0.0f64;
     for (i, p) in crit.nodes.iter().enumerate() {
         if let Some(n) = lat.find(*p) {
             let own = crit.own.get(i).copied().unwrap_or(crit.limit);
-            let x = pick.disp[n][2].abs() * crit.limit / own;
-            // of two spans that mirror each other the first is told on every machine
-            if x > defl * (1.0 + 1e-9) {
-                at = Some(i);
-            }
-            if x > defl {
-                (defl, limit) = (x, own);
+            for &c in &sags {
+                let x = sol.combos[c].disp[n][2].abs() * crit.limit / own;
+                // of two spans that mirror each other the first is told on every machine
+                if x > defl * (1.0 + 1e-9) {
+                    (at, by[1]) = (Some(i), c);
+                }
+                if x > defl {
+                    (defl, limit) = (x, own);
+                }
             }
             dead = dead.max(-sol.cases[0].disp[n][2]);
         }
     }
     let f1 = if dead > 1e-9 { 0.18 * (GRAV / dead).sqrt() } else { f64::INFINITY };
     let mut react: Vec<(usize, [f64; 4])> = vec![];
-    for c in 1..=3 {
+    let mut low_by: Vec<usize> = vec![];
+    for &c in &strength {
         for (n, f) in &sol.combos[c].reactions {
             let v = [f[0], f[1], f[2], f[2]];
-            match react.iter_mut().find(|x| x.0 == *n) {
-                Some(x) => {
+            match react.iter_mut().enumerate().find(|(_, x)| x.0 == *n) {
+                Some((k, x)) => {
                     if v[2].abs() > x.1[2].abs() {
                         x.1[2] = v[2];
                     }
                     if v[0].hypot(v[1]) > x.1[0].hypot(x.1[1]) {
                         (x.1[0], x.1[1]) = (v[0], v[1]);
                     }
-                    x.1[3] = x.1[3].min(v[2]);
+                    if v[2] < x.1[3] {
+                        (x.1[3], low_by[k]) = (v[2], c);
+                    }
                 }
-                None => react.push((*n, v)),
+                None => {
+                    react.push((*n, v));
+                    low_by.push(c);
+                }
             }
         }
     }
@@ -666,7 +762,7 @@ fn analyse(lat: &Lat, groups: &[Group], lads: &[Vec<Sec>], crit: &Crit, r: &Rule
             sag = Some((s, l));
         }
     }
-    Ok(Result_ { util, torsion, nmax, defl, limit, at, f1, react, sag })
+    Ok(Result_ { util, torsion, nmax, defl, limit, at, by, f1, react, low_by, sag })
 }
 
 fn used(lat: &Lat, g: usize) -> bool {
@@ -877,7 +973,7 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
         }
         last = Some(cur);
     }
-    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], torsion: 0.0, nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, at: None, f1: 0.0, react: vec![], sag: None });
+    let x = last.unwrap_or_else(|| Result_ { util: vec![0.0; groups.len()], torsion: 0.0, nmax: vec![0.0; groups.len()], defl: 0.0, limit: crit.limit, at: None, by: [1, 0], f1: 0.0, react: vec![], low_by: vec![], sag: None });
     d.util_max = x.util.iter().cloned().fold(0.0, f64::max);
     d.ok = d.util_max <= umax + 1e-9 && x.defl <= crit.limit && d.unchecked.is_empty();
     d.vib_ok = crit.f_min <= 0.0 || x.f1 >= crit.f_min;
@@ -903,6 +999,8 @@ pub(crate) fn design(lat: &Lat, groups: &mut [Group], crit: &Crit, r: &Rules, bu
     d.defl = x.defl * x.limit / crit.limit;
     d.limit = x.limit;
     d.at = x.at;
+    d.by = x.by;
+    d.low_by = x.low_by;
     d.f1 = x.f1;
     d.react = x.react;
     d.sag = x.sag;
@@ -954,6 +1052,124 @@ mod tests {
         let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
         assert!(d.failed.is_none(), "{:?}", d.failed);
         assert!(rel(d.defl, p * l.powi(3) / (3.0 * E * s.iy)) < 1e-6, "{} vs {}", d.defl, p * l.powi(3) / (3.0 * E * s.iy));
+    }
+
+    /// `n` equal spans of `l` in 80 parts each under `q` as imposed load, given span by span.
+    /// An arm at the start keeps the beam from turning about its own axis.
+    fn continuous(n: usize, l: f64, q: f64, split: bool) -> Lat {
+        const PARTS: usize = 80;
+        let h = l / PARTS as f64;
+        let at = |i: usize| V3::new(h * i as f64, 0.0, 0.0);
+        let mut lat = Lat::default();
+        for i in 0..n * PARTS {
+            lat.member(at(i), at(i + 1), 0, false);
+        }
+        let arm = V3::new(0.0, 1.0, 0.0);
+        lat.member(at(0), arm, 0, false);
+        lat.support(arm, [false, false, true], false);
+        for k in 0..=n {
+            lat.support(at(k * PARTS), [k == 0, true, true], false);
+        }
+        for i in 0..n * PARTS {
+            for p in [at(i), at(i + 1)] {
+                lat.load(1, p, [0.0, 0.0, -q * h / 2.0]);
+                if split {
+                    lat.span_load(i / PARTS, p, [0.0, 0.0, -q * h / 2.0]);
+                }
+            }
+        }
+        lat
+    }
+
+    /// Two and three equal spans under a uniform load q, any spans loaded.
+    /// Three-moment equation over an inner support, support moments M as hogging:
+    /// M(left) + 4 M + M(right) = (q(left) + q(right)) l^2 / 4.
+    /// Two spans: M = (q1 + q2) l^2 / 16, so both loaded 1/8, one loaded 1/16.
+    ///   One loaded: end reaction 1/2 - 1/16 = 7/16, sagging (7/16)^2 / 2 = 49/512, far end -1/16.
+    ///   Both loaded: shear 1/2 + 1/8 = 5/8, inner reaction 5/4.
+    /// Three spans: outer two loaded M = 1/20 at both supports: end reaction 9/20, sagging 81/800.
+    ///   Middle one loaded: M = 1/20, so the ends are pulled up by 1/20.
+    ///   First two loaded: 4 M1 + M2 = 1/2, M1 + 4 M2 = 1/4, so M1 = 7/60, M2 = 1/30: shear
+    ///   1/2 + 7/60 = 37/60, inner reaction 37/60 + 1/2 + 7/60 - 1/30 = 6/5.
+    /// Deflection of an end span with M at its inner support, x from the end as part of l:
+    /// (x - 2 x^3 + x^4) / 24 - M (x - x^3) / 6, times q l^4 / EI.
+    #[test]
+    fn every_set_of_loaded_spans_is_in_the_envelope() {
+        let (l, q) = (10.0, 1000.0);
+        for (n, sagging, hogging, shear, inner, end, up, m, case) in [
+            (2, 49.0 / 512.0, 1.0 / 8.0, 5.0 / 8.0, 5.0 / 4.0, 7.0 / 16.0, 1.0 / 16.0, 1.0 / 16.0, "live load on span 1 only"),
+            (3, 81.0 / 800.0, 7.0 / 60.0, 37.0 / 60.0, 6.0 / 5.0, 9.0 / 20.0, 1.0 / 20.0, 1.0 / 20.0, "live load on spans 1 and 3 only"),
+        ] {
+            let lat = continuous(n, l, q, true);
+            let mut gs = vec![Group::new("beam", Ladder::Beam, false)];
+            gs[0].fixed = true;
+            let lads = vec![ladder(Ladder::Beam)];
+            let sol = solve(&frame(&lat, &gs, &lads, &Rules::new()), &Options { stations: 2, ..Options::default() }).unwrap();
+            let sets = loaded_sets(n);
+            let all: Vec<usize> = (0..n).collect();
+            // largest sagging, hogging, shear, inner and end reaction, uplift
+            let mut got = [0.0f64; 6];
+            for (c, set) in std::iter::once((0, &all)).chain(sets.iter().enumerate().map(|(i, s)| (COMBOS + i * PER_SET, s))) {
+                let r: Vec<f64> = (0..=n)
+                    .map(|k| {
+                        let node = lat.find(V3::new(l * k as f64, 0.0, 0.0)).unwrap();
+                        sol.combos[c].reactions.iter().find(|x| x.0 == node).unwrap().1[2] / (q * l)
+                    })
+                    .collect();
+                assert!(rel(r.iter().sum(), set.len() as f64) < 1e-9, "{n} spans, {set:?}: {r:?}");
+                got[4] = got[4].max(r[0]).max(r[n]);
+                got[5] = got[5].max(-r[0]).max(-r[n]);
+                got[3] = r[1..n].iter().fold(got[3], |a, x| a.max(*x));
+                for i in 0..=80 * n {
+                    // x in spans; the moment and the shear left and right of it, by statics
+                    let x = i as f64 / 80.0;
+                    let load = |a: f64| set.iter().map(|k| (a - *k as f64).clamp(0.0, 1.0)).sum::<f64>();
+                    let arm = |k: &usize| {
+                        let on = (x - *k as f64).clamp(0.0, 1.0);
+                        on * (x - *k as f64 - on / 2.0)
+                    };
+                    let moment = r.iter().enumerate().map(|(k, f)| f * (x - k as f64).max(0.0)).sum::<f64>() - set.iter().map(arm).sum::<f64>();
+                    got[0] = got[0].max(moment);
+                    got[1] = got[1].max(-moment);
+                    for near in [x - 1e-9, x + 1e-9] {
+                        let v = r.iter().enumerate().filter(|(k, _)| (*k as f64) < near).map(|x| x.1).sum::<f64>() - load(near);
+                        if near > 0.0 && near < n as f64 {
+                            got[2] = got[2].max(v.abs());
+                        }
+                    }
+                }
+            }
+            let want = [sagging, hogging, shear, inner, end, up];
+            for (g, w) in got.iter().zip(want) {
+                assert!(rel(*g, w) < 2e-3, "{n} spans: {got:?} against {want:?}");
+            }
+
+            let at: Vec<V3> = (1..80 * n).map(|i| V3::new(l / 80.0 * i as f64, 0.0, 0.0)).collect();
+            let crit = Crit { nodes: at, limit: 1.0, total: false, stiff: vec![], f_min: 0.0, own: vec![], sag: vec![] };
+            let d = design(&lat, &mut gs, &crit, &Rules::new(), BUDGET);
+            assert!(d.failed.is_none(), "{:?}", d.failed);
+            let sag = |x: f64| (x - 2.0 * x.powi(3) + x.powi(4)) / 24.0 - m * (x - x.powi(3)) / 6.0;
+            let most = (0..=80).map(|i| sag(i as f64 / 80.0)).fold(0.0, f64::max);
+            let ei = E * ladder(Ladder::Beam)[gs[0].idx].iy;
+            assert!(rel(d.defl, most * q * l.powi(4) / ei) < 2e-3, "{n} spans: {} against {}", d.defl, most * q * l.powi(4) / ei);
+            assert_eq!(case_text(d.by[1], n), case);
+            // the ends are pulled up most where the span beside them is empty
+            let first = d.react.iter().position(|x| Some(x.0) == lat.find(V3::new(0.0, 0.0, 0.0))).unwrap();
+            assert!(!case_text(d.low_by[first], n).contains("span 1") && !case_text(d.low_by[first], n).contains("spans 1"));
+        }
+    }
+
+    /// One span has nothing to alternate: the same cases and combinations as ever.
+    #[test]
+    fn a_single_span_gets_no_further_load_case() {
+        assert!(loaded_sets(0).is_empty() && loaded_sets(1).is_empty());
+        assert_eq!(loaded_sets(2), [vec![0], vec![1]]);
+        assert_eq!(loaded_sets(4), [vec![0, 2], vec![1, 3], vec![0, 1, 3], vec![1, 2], vec![0, 2, 3]]);
+        let gs = vec![Group::new("beam", Ladder::Beam, false)];
+        let lads = vec![ladder(Ladder::Beam)];
+        let fr = |split: bool| frame(&continuous(1, 10.0, 1000.0, split), &gs, &lads, &Rules::new());
+        assert_eq!((fr(true).cases.len(), fr(true).combos.len()), (3, COMBOS));
+        assert_eq!(fr(true), fr(false));
     }
 
     /// J of rectangles and tubes against a finite-difference solution of the torsion problem
