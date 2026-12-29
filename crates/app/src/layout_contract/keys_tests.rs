@@ -166,7 +166,7 @@ fn tab_walks_the_link_question() {
     walked(&[|| drop(crate::link::panel::consent_layout_probe(&mut app_neutral(Lang::En)))]);
 }
 
-/// The cross and Esc close an unchanged wall type at once and ask about a changed one.
+/// The cross, Cancel and Esc close an unchanged wall type at once and ask about a changed one.
 #[test]
 fn a_changed_wall_type_is_not_left_without_an_answer() {
     use crate::shell::panels::wall_type_editor as we;
@@ -177,7 +177,7 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
         let id = ed.walls[0].wall_type;
         let was = ed.model.wall_type_layers_full(id).unwrap().len();
         // what leaves it, the answer, whether the window goes, whether the layer is stored
-        let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cross", "profile_sketch.ask.discard_changes", true, false), ("cross", "dlg.save", true, true)];
+        let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cross", "profile_sketch.ask.discard_changes", true, false), ("cross", "dlg.save", true, true), ("cancel", "profile_sketch.ask.keep", false, false), ("cancel", "", true, false)];
         for (by, answer, goes, stored) in cases {
             let mut d = we::WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
             if !answer.is_empty() {
@@ -199,7 +199,8 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
             if by == "esc" {
                 go(key(egui::Key::Escape), ask);
             } else {
-                click(button(&p, by, "\u{2715}").rect.center()).into_iter().for_each(|e| drop(go(e, ask)));
+                let name = if by == "cancel" { cat.t("wall_type.wt.cancel").to_string() } else { "\u{2715}".into() };
+                click(button(&p, by, &name).rect.center()).into_iter().for_each(|e| drop(go(e, ask)));
             }
             assert_eq!(shown.get(), !answer.is_empty(), "{by} {answer}: asks only about changes");
             if !answer.is_empty() {

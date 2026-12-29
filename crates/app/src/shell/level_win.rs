@@ -418,7 +418,8 @@ fn from_row(ui: &mut egui::Ui, st: &LevelEdit, levels: &[(i64, String, f64)], lo
     let names: Vec<&str> = std::iter::once(zero.as_str()).chain(others.iter().map(|l| l.1.as_str())).collect();
     let mut i = others.iter().position(|l| Some(l.0) == st.from).map_or(0, |i| i + 1);
     kit::labeled_row_id(ui, &label, |ui, _| {
-        ddc_ui::widgets::dropdown(ui, &th, "level_props.level.from", &mut i, &names, None);
+        let r = ddc_ui::widgets::dropdown(ui, &th, "level_props.level.from", &mut i, &names, None);
+        r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
     });
     i.checked_sub(1).and_then(|i| others.get(i)).map(|l| l.0)
 }
