@@ -519,6 +519,12 @@ pub(super) fn all(
         if !openings.is_empty() {
             fields.push(("Openings", ftext(&openings.join("|"))));
         }
+        // the body stops at these wall cores: the reader builds the same body to compare
+        if let Some((structure, cores)) = model.roof_lining(id).map_err(e)? {
+            let ring = |r: &Vec<(f64, f64)>| r.iter().map(|p| format!("{} {}", num(p.0), num(p.1))).collect::<Vec<_>>().join(" ");
+            let v: Vec<String> = std::iter::once(num(structure)).chain(cores.iter().map(ring)).collect();
+            fields.push(("Lining", ftext(&v.join("|"))));
+        }
         let mut lanterns = vec![];
         for k in model.skylights(id).map_err(e)? {
             let k = model.skylight(k).map_err(e)?;
