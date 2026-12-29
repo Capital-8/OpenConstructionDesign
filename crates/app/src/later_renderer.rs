@@ -4,7 +4,7 @@
 //! once and the renderer comes a few frames later (`ddc_render::prelink`).
 
 use ddc_render::{Renderer, Scene};
-use egui_wgpu::RenderState;
+use crate::RenderState;
 
 /// The scene of the renderer still to come.
 struct Held(Scene);
