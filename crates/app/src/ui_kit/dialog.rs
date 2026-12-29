@@ -468,6 +468,19 @@ fn left_grip(ctx: &egui::Context, layer: LayerId, window: egui::Rect, size: f32)
     }
 }
 
+/// Sends the bar of the next scroll area to the left, over its content. The style to set back
+/// inside that area and after it.
+pub(crate) fn bar_on_left(ui: &mut egui::Ui) -> egui::style::ScrollStyle {
+    let plain = ui.spacing().scroll;
+    if plain.floating {
+        let room = ui.available_width();
+        let sc = &mut ui.spacing_mut().scroll;
+        sc.floating_allocated_width = 0.0;
+        sc.bar_outer_margin = (room - plain.bar_width - plain.bar_outer_margin).max(0.0);
+    }
+    plain
+}
+
 /// A kit scroll area. Read right to left its bar stands on the left: egui draws it on the right
 /// only, so the bar's outer margin pushes it across and the content keeps a gutter there.
 fn scroll_from_side<R>(
@@ -476,16 +489,12 @@ fn scroll_from_side<R>(
     mirrored: bool,
     add: impl FnOnce(&mut egui::Ui) -> R,
 ) -> egui::scroll_area::ScrollAreaOutput<R> {
-    let plain = ui.spacing().scroll;
-    if !mirrored || !plain.floating {
+    if !mirrored || !ui.spacing().scroll.floating {
         return area.show(ui, add);
     }
     let key = ui.id().with("ddc.scroll.gutter");
     let bar = ui.data(|d| d.get_temp::<bool>(key)).unwrap_or(false);
-    let mut turned = plain;
-    turned.floating_allocated_width = 0.0;
-    turned.bar_outer_margin = (ui.available_width() - plain.bar_width - plain.bar_outer_margin).max(0.0);
-    ui.spacing_mut().scroll = turned;
+    let plain = bar_on_left(ui);
     let left = if bar { plain.allocated_width().round() as i8 } else { 0 };
     let out = area.show(ui, |ui| {
         // areas inside this one keep their own bars
@@ -526,6 +535,19 @@ fn mirrored_modal<R>(ui: &mut egui::Ui, key: Id, add: impl FnOnce(&mut egui::Ui)
         ui.ctx().request_repaint();
     }
     out
+}
+
+/// What a drop-down shows, its lines started at the right edge of the width they need. An opened
+/// one is measured anew: another list may be narrower.
+pub(crate) fn mirrored_menu<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    let (key, seen) = (ui.id().with("ddc.menu.width"), ui.id().with("ddc.menu.pass"));
+    let pass = ui.ctx().cumulative_pass_nr();
+    if ui.data(|d| d.get_temp::<u64>(seen)).is_none_or(|l| pass > l + 1) {
+        ui.data_mut(|d| d.remove::<f32>(key));
+        ui.ctx().request_discard("a menu read from the right found its width");
+    }
+    ui.data_mut(|d| d.insert_temp(seen, pass));
+    mirrored_modal(ui, key, add)
 }
 
 /// Height a dialog body has left under its cursor before the window reaches the room: a list

@@ -206,6 +206,12 @@ pub(crate) fn note_table(rect: egui::Rect) {
     with(|s| s.table_rect = Some(rect));
 }
 
+/// Test only: the last press was in the table.
+#[cfg(test)]
+pub(crate) fn focus_table() {
+    with(|s| s.focus = Focus::Table);
+}
+
 /// Clears everything waiting for a click: another command cancels paste and match, but not a group edit.
 pub fn reset() {
     with(|s| s.arm(None));
