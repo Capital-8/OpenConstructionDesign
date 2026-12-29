@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Det här är inte en lagerfil",
  "dwg_layers.err.version": "Det här programmet läser inte version {version} av lagerfilen",
  "dwg_layers.err.part": "Rad {row}: det finns ingen ritningsdel {part}",
- "dwg_layers.err.value": "{part}: namnet, färgen eller linjetjockleken kan inte läsas"
+ "dwg_layers.err.value": "{part}: namnet, färgen eller linjetjockleken kan inte läsas",
+ "cmd.view.dwg_layers": "DWG-lager…",
+ "cmd.view.dwg_layers.desc": "Anger lagernamn och linjetjocklek för varje del av en DWG-ritning."
 }

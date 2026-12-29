@@ -52,12 +52,15 @@ pub fn marks(ctx: &egui::Context) -> Vec<(Mark, Rect)> {
     v
 }
 
+/// Least height below which a row counts as the bottom one; a fifth of a low pane is less than the row.
+const BOTTOM_ROW: f32 = 48.0;
+
 /// The top of the lowest row the views drew near the bottom of `area` (view name, scale): a
 /// floating bar stays above it.
 pub fn floor(ctx: &egui::Context, area: Rect) -> f32 {
     let bid = bar_id(ctx);
     let bar = ctx.data(|d| d.get_temp::<(u64, Rect)>(bid)).map(|b| b.1);
-    let low = area.bottom() - area.height() * 0.2;
+    let low = area.bottom() - (area.height() * 0.2).max(BOTTOM_ROW);
     marks(ctx)
         .into_iter()
         .filter(|(m, r)| *m == Mark::Row && Some(*r) != bar && r.top() > low && r.intersects(area))
@@ -142,6 +145,17 @@ mod tests {
         let inner = r(0.0, 0.0, 320.0, 60.0);
         assert_eq!(spot(pos2(0.0, 0.0), SIZE, inner, &[r(0.0, 20.0, 320.0, 20.0)]), None);
         assert_eq!(spot(pos2(0.0, 0.0), vec2(400.0, 34.0), inner, &[]), None);
+    }
+
+    /// In a pane as low as this a fifth of its height is less than the scale bar.
+    #[test]
+    fn the_scale_bar_is_the_bottom_row_of_a_very_low_pane_too() {
+        for h in [120.0, 600.0] {
+            let ctx = egui::Context::default();
+            let bar = r(820.0, h - 40.0, 170.0, 30.0);
+            let _ = ctx.run(Default::default(), |c| note(c, Mark::Row, bar));
+            assert_eq!(floor(&ctx, r(0.0, 0.0, 1000.0, h)), bar.top(), "pane {h}");
+        }
     }
 
     #[test]

@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Бул катмарлар файлы эмес",
  "dwg_layers.err.version": "Бул программа катмарлар файлынын {version} версиясын окубайт",
  "dwg_layers.err.part": "{row}-сап: чийменин {part} бөлүгү жок",
- "dwg_layers.err.value": "{part}: аталышын, түсүн же калыңдыгын окуу мүмкүн эмес"
+ "dwg_layers.err.value": "{part}: аталышын, түсүн же калыңдыгын окуу мүмкүн эмес",
+ "cmd.view.dwg_layers": "DWG катмарлары…",
+ "cmd.view.dwg_layers.desc": "DWG чиймесинин ар бир бөлүгүнө катмардын атын жана сызыктын жоондугун берет."
 }

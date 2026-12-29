@@ -22,5 +22,6 @@
  "report.model.fail": "모델 사본을 만들 수 없어 아무것도 저장되지 않았습니다: {err}",
  "report.crash.notice": "이전 세션이 충돌로 종료되었습니다.",
  "report.ended.notice": "이전 세션이 예기치 않게 종료되었습니다.",
- "report.crash.action": "문제 신고"
+ "report.crash.action": "문제 신고",
+ "report.no_log": "아직 로그가 없습니다."
 }

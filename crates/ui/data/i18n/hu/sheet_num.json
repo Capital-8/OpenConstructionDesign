@@ -13,5 +13,7 @@
  "sheet_num.gap": "Hiányzik {from} és {to} között: {n}",
  "sheet_num.off": "A(z) {number} nem követi a(z) {pattern} mintát",
  "sheet_num.err.pattern": "A minta a saját szövege egyetlen # jelsorral a számlálónak, például {example}",
- "sheet_num.err.range": "Az első szám és a lépés egész szám legfeljebb {max}, a lépés legalább 1"
+ "sheet_num.err.range": "Az első szám és a lépés egész szám legfeljebb {max}, a lépés legalább 1",
+ "cmd.view.sheet_numbers": "Lapszámok…",
+ "cmd.view.sheet_numbers.desc": "Egy minta szerint számozza a lapokat. Előbb a régi és az új számok láthatók."
 }

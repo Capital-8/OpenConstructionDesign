@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Това не е файл със слоеве",
  "dwg_layers.err.version": "Тази програма не чете версия {version} на файла със слоеве",
  "dwg_layers.err.part": "Ред {row}: няма част от чертежа {part}",
- "dwg_layers.err.value": "{part}: името, цветът или дебелината не могат да се прочетат"
+ "dwg_layers.err.value": "{part}: името, цветът или дебелината не могат да се прочетат",
+ "cmd.view.dwg_layers": "DWG слоеве…",
+ "cmd.view.dwg_layers.desc": "Задава името на слоя и дебелината на линиите за всяка част от DWG чертежа."
 }

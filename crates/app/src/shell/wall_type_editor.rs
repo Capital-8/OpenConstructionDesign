@@ -50,6 +50,8 @@ pub struct WallTypeDraft {
     pub physics: Physics,
     /// Why the last OK failed.
     pub error: Option<String>,
+    /// The window was left with edits: the question is open.
+    ask: bool,
     stored_name: String,
     stored: Vec<TypeLayer>,
     conn: usize,
@@ -110,6 +112,7 @@ impl WallTypeDraft {
             walls: placed,
             physics: Physics::load(m, kind, id).map_err(e)?,
             error: None,
+            ask: false,
             stored_name: name,
             stored,
             conn: conn_of(m),
@@ -894,6 +897,16 @@ pub fn window(
                 cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
             });
         });
+    if d.ask {
+        // the window under the question takes no input, Esc included
+        let answer = kit::ask_unsaved(ctx, "wall_type_editor.ask", tr(title).to_string(), blocked.as_deref());
+        d.ask = answer.is_none();
+        return match answer {
+            Some(kit::Unsaved::Discard) => false,
+            Some(kit::Unsaved::Save) => blocked.is_some() || !apply(ed, d, ru),
+            _ => true,
+        };
+    }
     if dup {
         match duplicate_type(ed, d, ru) {
             Ok(nid) => {
@@ -914,7 +927,8 @@ pub fn window(
     if ok && blocked.is_none() {
         return !apply(ed, d, ru);
     }
-    open && !cancel
+    d.ask = (cancel || !open) && d.dirty();
+    d.ask || (open && !cancel)
 }
 
 /// What the layout probe opens the editor on.

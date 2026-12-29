@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "This is not a layer file",
  "dwg_layers.err.version": "This program does not read version {version} of the layer file",
  "dwg_layers.err.part": "Row {row}: there is no drawing part {part}",
- "dwg_layers.err.value": "{part}: the name, colour or weight cannot be read"
+ "dwg_layers.err.value": "{part}: the name, colour or weight cannot be read",
+ "cmd.view.dwg_layers": "DWG layers…",
+ "cmd.view.dwg_layers.desc": "Sets the layer name and line weight for each part of a DWG drawing."
 }

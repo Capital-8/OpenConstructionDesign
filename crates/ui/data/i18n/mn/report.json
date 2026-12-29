@@ -22,5 +22,6 @@
  "report.model.fail": "Загварын хуулбарыг хийж чадсангүй, юу ч хадгалагдаагүй: {err}",
  "report.crash.notice": "Өмнөх сессэд завсарлага гарсан.",
  "report.ended.notice": "Өмнөх сесс гэнэт дууссан.",
- "report.crash.action": "Асуудлыг мэдээлэх"
+ "report.crash.action": "Асуудлыг мэдээлэх",
+ "report.no_log": "Бүртгэл хараахан алга."
 }

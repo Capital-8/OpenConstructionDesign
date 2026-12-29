@@ -22,5 +22,6 @@
  "report.model.fail": "Kopija modela nije izrađena, ništa nije spremljeno: {err}",
  "report.crash.notice": "Prethodna sesija završila je padom.",
  "report.ended.notice": "Prethodna sesija neočekivano je završila.",
- "report.crash.action": "Prijavi problem"
+ "report.crash.action": "Prijavi problem",
+ "report.no_log": "Još nema zapisnika."
 }

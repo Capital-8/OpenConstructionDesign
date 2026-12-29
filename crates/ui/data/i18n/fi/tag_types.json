@@ -21,5 +21,7 @@
  "tagt.save_first": "Tallenna ensin tyyppi",
  "tagt.empty": "Lisää vähintään yksi parametri",
  "tagt.given": "Muutettuja tunnisteita: {n}",
- "tagt.failed": "Tunnistetyypit: {e}"
+ "tagt.failed": "Tunnistetyypit: {e}",
+ "cmd.ann.tag_types": "Tunnistetyypit…",
+ "cmd.ann.tag_types.desc": "Määrittää, mitkä parametrit tunniste näyttää ja kuinka monella rivillä."
 }

@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Acesta nu este un fișier de straturi",
  "dwg_layers.err.version": "Acest program nu citește versiunea {version} a fișierului de straturi",
  "dwg_layers.err.part": "Rândul {row}: nu există partea de desen {part}",
- "dwg_layers.err.value": "{part}: numele, culoarea sau grosimea nu pot fi citite"
+ "dwg_layers.err.value": "{part}: numele, culoarea sau grosimea nu pot fi citite",
+ "cmd.view.dwg_layers": "Straturi DWG…",
+ "cmd.view.dwg_layers.desc": "Stabilește numele stratului și grosimea liniei pentru fiecare parte a unui desen DWG."
 }

@@ -22,5 +22,6 @@
  "report.model.fail": "Kopien af modellen kunne ikke laves, intet blev gemt: {err}",
  "report.crash.notice": "Den forrige session endte med et nedbrud.",
  "report.ended.notice": "Den forrige session sluttede uventet.",
- "report.crash.action": "Rapportér et problem"
+ "report.crash.action": "Rapportér et problem",
+ "report.no_log": "Der er ingen log endnu."
 }

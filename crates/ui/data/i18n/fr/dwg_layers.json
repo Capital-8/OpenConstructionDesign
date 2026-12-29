@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "Ce n'est pas un fichier de calques",
  "dwg_layers.err.version": "Ce programme ne lit pas la version {version} du fichier de calques",
  "dwg_layers.err.part": "Ligne {row} : la partie de dessin {part} n'existe pas",
- "dwg_layers.err.value": "{part} : le nom, la couleur ou l'épaisseur est illisible"
+ "dwg_layers.err.value": "{part} : le nom, la couleur ou l'épaisseur est illisible",
+ "cmd.view.dwg_layers": "Calques DWG…",
+ "cmd.view.dwg_layers.desc": "Définit le nom de calque et l’épaisseur de ligne de chaque partie d’un dessin DWG."
 }

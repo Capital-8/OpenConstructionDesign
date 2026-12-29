@@ -34,5 +34,7 @@
  "dwg_layers.err.format": "এটি কোনো লেয়ার ফাইল নয়",
  "dwg_layers.err.version": "এই প্রোগ্রাম লেয়ার ফাইলের সংস্করণ {version} পড়তে পারে না",
  "dwg_layers.err.part": "সারি {row}: ড্রয়িংয়ের {part} নামে কোনো অংশ নেই",
- "dwg_layers.err.value": "{part}: নাম, রং বা পুরুত্ব পড়া যাচ্ছে না"
+ "dwg_layers.err.value": "{part}: নাম, রং বা পুরুত্ব পড়া যাচ্ছে না",
+ "cmd.view.dwg_layers": "DWG লেয়ার…",
+ "cmd.view.dwg_layers.desc": "DWG অঙ্কনের প্রতিটি অংশের লেয়ারের নাম ও রেখার পুরুত্ব ঠিক করে।"
 }

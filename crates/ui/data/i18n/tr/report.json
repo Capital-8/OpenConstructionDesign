@@ -22,5 +22,6 @@
  "report.model.fail": "Model kopyası oluşturulamadı, hiçbir şey kaydedilmedi: {err}",
  "report.crash.notice": "Önceki oturum bir çökmeyle sonlandı.",
  "report.ended.notice": "Önceki oturum beklenmedik şekilde sona erdi.",
- "report.crash.action": "Sorun bildir"
+ "report.crash.action": "Sorun bildir",
+ "report.no_log": "Henüz günlük yok."
 }

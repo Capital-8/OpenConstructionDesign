@@ -22,5 +22,6 @@
  "report.model.fail": "无法创建模型副本，未保存任何内容：{err}",
  "report.crash.notice": "上一次会话因崩溃而结束。",
  "report.ended.notice": "上一次会话意外结束。",
- "report.crash.action": "报告问题"
+ "report.crash.action": "报告问题",
+ "report.no_log": "还没有日志。"
 }

@@ -22,5 +22,6 @@
  "report.model.fail": "Impossibile creare la copia del modello, nulla è stato salvato: {err}",
  "report.crash.notice": "La sessione precedente si è chiusa con un arresto anomalo.",
  "report.ended.notice": "La sessione precedente si è chiusa in modo imprevisto.",
- "report.crash.action": "Segnala un problema"
+ "report.crash.action": "Segnala un problema",
+ "report.no_log": "Non c’è ancora alcun registro."
 }

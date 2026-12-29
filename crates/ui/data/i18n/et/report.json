@@ -22,5 +22,6 @@
  "report.model.fail": "Mudeli koopiat ei õnnestunud teha, midagi ei salvestatud: {err}",
  "report.crash.notice": "Eelmine seanss lõppes krahhiga.",
  "report.ended.notice": "Eelmine seanss lõppes ootamatult.",
- "report.crash.action": "Teata probleemist"
+ "report.crash.action": "Teata probleemist",
+ "report.no_log": "Logi veel ei ole."
 }

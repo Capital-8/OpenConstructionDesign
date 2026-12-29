@@ -21,5 +21,7 @@
  "tagt.save_first": "Sla eerst het type op",
  "tagt.empty": "Voeg minstens één parameter toe",
  "tagt.given": "Gewijzigde labels: {n}",
- "tagt.failed": "Labeltypen: {e}"
+ "tagt.failed": "Labeltypen: {e}",
+ "cmd.ann.tag_types": "Labeltypen…",
+ "cmd.ann.tag_types.desc": "Bepaalt welke parameters een label toont en op hoeveel regels."
 }

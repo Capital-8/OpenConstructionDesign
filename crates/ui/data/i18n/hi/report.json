@@ -22,5 +22,6 @@
  "report.model.fail": "मॉडल की प्रति नहीं बन सकी, कुछ सहेजा नहीं गया: {err}",
  "report.crash.notice": "पिछला सत्र क्रैश होकर समाप्त हुआ।",
  "report.ended.notice": "पिछला सत्र अप्रत्याशित रूप से समाप्त हुआ।",
- "report.crash.action": "समस्या की रिपोर्ट करें"
+ "report.crash.action": "समस्या की रिपोर्ट करें",
+ "report.no_log": "अभी कोई लॉग नहीं है।"
 }

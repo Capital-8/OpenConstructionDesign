@@ -30,5 +30,6 @@
  "dim_style.text_named": "Tekst {h} mm",
  "dim_style.hint": "Zmiana tutaj zmienia w projekcie wszystko, co ma ten styl.",
  "dim_style.hint_unset": "Bez stylu wymiar stosuje normę rysunku. Shift+klik wybiera kolejne wymiary.",
- "dim_style.hint_unset_text": "Wybierz styl lub wpisz wysokość: stanie się stylem wybranych tekstów."
+ "dim_style.hint_unset_text": "Wybierz styl lub wpisz wysokość: stanie się stylem wybranych tekstów.",
+ "dim_style.templates": "Szablony widoku z tym stylem: {n}"
 }

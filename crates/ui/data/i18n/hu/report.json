@@ -22,5 +22,6 @@
  "report.model.fail": "A modell másolatát nem sikerült elkészíteni, semmi sem lett mentve: {err}",
  "report.crash.notice": "Az előző munkamenet összeomlással ért véget.",
  "report.ended.notice": "Az előző munkamenet váratlanul ért véget.",
- "report.crash.action": "Hiba jelentése"
+ "report.crash.action": "Hiba jelentése",
+ "report.no_log": "Még nincs napló."
 }
