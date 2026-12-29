@@ -9273,11 +9273,12 @@ fn qa_tag_types(lang: Lang) {
     for (name, screen) in QA_SCREENS {
         let mut a = app_neutral(lang);
         tt::open(&a.ed, &[]);
-        let p = probe_on(dialog_id("tag_types"), screen, |ctx| tt::show(ctx, &mut a.ed));
+        let ru = lang == Lang::Ru;
+        let p = crate::with_test_lang(ru, || probe_on(dialog_id("tag_types"), screen, |ctx| tt::show(ctx, &mut a.ed)));
         assert_card(&format!("tag_types {name} {lang:?}"), &p, lang, None, None);
         tt::probe_edit(&a.ed);
         tt::open(&a.ed, &[]);
-        let p = probe_on(egui::Id::new(("ddc.modal", "tag_types.ask")), screen, |ctx| tt::show(ctx, &mut a.ed));
+        let p = crate::with_test_lang(ru, || probe_on(egui::Id::new(("ddc.modal", "tag_types.ask")), screen, |ctx| tt::show(ctx, &mut a.ed)));
         assert_card(&format!("tag_types.ask {name} {lang:?}"), &p, lang, None, None);
         tt::close();
     }

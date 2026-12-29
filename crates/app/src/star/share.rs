@@ -362,6 +362,8 @@ fn preview(ui: &mut egui::Ui, c: &ddc_ui::Catalog, w: &Window, room: egui::Vec2,
     }
     ui.painter().rect_filled(at, 6.0, ui.visuals().extreme_bg_color);
     let mut inner = ui.new_child(egui::UiBuilder::new().max_rect(at.shrink(12.0)).layout(egui::Layout::top_down(egui::Align::Center)));
+    // the progress texts stay inside their frame and are no caption of the options beside it
+    inner.set_clip_rect(at.intersect(inner.clip_rect()));
     inner.add_space((at.height() / 2.0 - 40.0).max(0.0));
     if let Some(job) = &w.job {
         let stage = job.stage();

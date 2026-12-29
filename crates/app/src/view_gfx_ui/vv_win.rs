@@ -424,8 +424,9 @@ fn anno_text(mm: Option<f64>) -> String {
 
 /// The typed annotation crop set on the view, one undo step; an empty field switches it off.
 fn apply_anno(ed: &mut Editor, st: &mut Win, v: ViewKey) -> bool {
-    let s = st.anno_text.trim().replace(',', ".");
-    let mm = match s.parse::<f64>() {
+    let s = st.anno_text.trim();
+    // a paper size: comma and point both read as the decimal mark, in every language
+    let mm = match ddc_ui::numparse::parse(s, ddc_ui::numparse::DecimalMark::Comma) {
         _ if s.is_empty() => None,
         Ok(x) if (0.0..=ddc_model::drawq::MAX_ANNO_CROP).contains(&x) => Some(x),
         _ => {

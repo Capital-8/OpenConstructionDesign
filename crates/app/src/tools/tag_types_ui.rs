@@ -328,9 +328,9 @@ fn caption(ui: &mut egui::Ui, th: &Theme, text: &str) -> egui::Id {
     ui.label(egui::RichText::new(text).font(th.font(Role::TableHeader)).color(th.sem().text_secondary)).id
 }
 
-fn pick(ui: &mut egui::Ui, th: &Theme, salt: impl std::hash::Hash, at: &mut usize, items: &[String], w: f32) -> bool {
+fn pick(ui: &mut egui::Ui, th: &Theme, salt: impl std::hash::Hash, name: egui::Id, at: &mut usize, items: &[String], w: f32) -> bool {
     let caps: Vec<&str> = items.iter().map(String::as_str).collect();
-    widgets::dropdown(ui, th, salt, at, &caps, Some(w)).changed()
+    widgets::dropdown(ui, th, salt, at, &caps, Some(w)).labelled_by(name).changed()
 }
 
 fn unit_label(u: TagUnit) -> String {
@@ -425,13 +425,13 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
     let th = &*th;
     let mut act = None;
     ui.horizontal_wrapped(|ui| {
-        caption(ui, th, &t("draw_quality.styles.category"));
+        let name = caption(ui, th, &t("draw_quality.styles.category"));
         let cats: Vec<String> = TagCat::ALL.iter().map(|c| t(super::tags::cat_key(*c))).collect();
         let mut at = TagCat::ALL.iter().position(|c| *c == dlg.cat).unwrap_or(0);
-        if pick(ui, th, "tagt.cat", &mut at, &cats, PICK_W) && TagCat::ALL[at] != dlg.cat {
+        if pick(ui, th, "tagt.cat", name, &mut at, &cats, PICK_W) && TagCat::ALL[at] != dlg.cat {
             act = Some(Act::Leave(Next::Cat(TagCat::ALL[at])));
         }
-        caption(ui, th, &t("tagt.type"));
+        let name = caption(ui, th, &t("tagt.type"));
         let mine: Vec<&TagType> = types.iter().filter(|t| t.cat == dlg.cat).collect();
         let mut names = vec![t("tagt.builtin")];
         names.extend(mine.iter().map(|t| t.name.clone()));
@@ -443,7 +443,7 @@ fn body(ui: &mut egui::Ui, ed: &Editor, dlg: &mut Dlg, types: &[TagType]) -> Opt
                 names.len() - 1
             }
         };
-        if pick(ui, th, "tagt.type", &mut at, &names, PICK_W) && at <= mine.len() {
+        if pick(ui, th, "tagt.type", name, &mut at, &names, PICK_W) && at <= mine.len() {
             act = Some(Act::Leave(Next::Type(at.checked_sub(1).map(|i| mine[i].id))));
         }
         if Button::secondary(&t("wall_type.swap.to")).show(ui, th).clicked() {
@@ -499,12 +499,12 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
         let label = t("props.name");
         let id = caption(ui, th, &label);
         TextField::new(&mut d.name).id_salt("tagt.name").width(PICK_W).labelled_by(id, &label).show(ui, th);
-        caption(ui, th, &t("text_style.lbl.text_style"));
+        let name = caption(ui, th, &t("text_style.lbl.text_style"));
         let styles = ed.model.text_styles().unwrap_or_default();
         let mut names = vec![t("tagt.usual")];
         names.extend(styles.iter().map(|s| crate::annot_text::text_style_name(&s.name)));
         let mut at = d.text_style.and_then(|id| styles.iter().position(|s| s.id == id)).map_or(0, |i| i + 1);
-        if pick(ui, th, "tagt.style", &mut at, &names, PICK_W) {
+        if pick(ui, th, "tagt.style", name, &mut at, &names, PICK_W) {
             d.text_style = at.checked_sub(1).and_then(|i| styles.get(i)).map(|s| s.id);
         }
     });
@@ -517,9 +517,9 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
     let mut gone = None;
     for (i, row) in d.rows.iter_mut().enumerate() {
         ui.add_space(space::XS);
-        caption(ui, th, &crate::tr("tagt.line", &[("n", &(i + 1).to_string())]));
+        let line = caption(ui, th, &crate::tr("tagt.line", &[("n", &(i + 1).to_string())]));
         for (j, p) in row.iter_mut().enumerate() {
-            if part(ui, th, &list, (i, j), p) {
+            if part(ui, th, &list, line, (i, j), p) {
                 gone = Some((i, j));
             }
         }
@@ -539,7 +539,7 @@ fn edit(ui: &mut egui::Ui, th: &Theme, ed: &Editor, d: &mut TagType) {
 }
 
 /// One parameter of a line. True: remove it.
-fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &mut TagPart) -> bool {
+fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], line: egui::Id, at: (usize, usize), p: &mut TagPart) -> bool {
     ui.horizontal_wrapped(|ui| {
         let now = source_at(list, &p.src);
         let mut names: Vec<String> = list.iter().map(|s| s.label.clone()).collect();
@@ -551,7 +551,7 @@ fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &
             });
         }
         let mut k = now.unwrap_or(names.len() - 1);
-        if pick(ui, th, ("tagt.src", at), &mut k, &names, PICK_W) {
+        if pick(ui, th, ("tagt.src", at), line, &mut k, &names, PICK_W) {
             if let Some(s) = list.get(k) {
                 p.src = s.src.clone();
             }
@@ -571,17 +571,17 @@ fn part(ui: &mut egui::Ui, th: &Theme, list: &[Source], at: (usize, usize), p: &
                 TagUnit::ALL.into_iter().filter(|u| measure == Measure::Length || !matches!(u, TagUnit::Mm | TagUnit::Cm)).collect();
             let labels: Vec<String> = units.iter().map(|u| unit_label(*u)).collect();
             let mut u = units.iter().position(|u| *u == p.unit).unwrap_or(0);
-            if pick(ui, th, ("tagt.unit", at), &mut u, &labels, UNIT_W) {
+            if pick(ui, th, ("tagt.unit", at), line, &mut u, &labels, UNIT_W) {
                 p.unit = units[u];
             }
             widgets::checkbox(ui, th, &mut p.symbol, &t("tagt.symbol"));
         }
         if measure != Measure::Text {
-            caption(ui, th, &t("tagt.decimals"));
+            let name = caption(ui, th, &t("tagt.decimals"));
             let mut names = vec![t("dset.dlg.auto")];
             names.extend((0..=MOST_DECIMALS).map(|n| n.to_string()));
             let mut n = p.decimals.map_or(0, |n| usize::from(n.min(MOST_DECIMALS)) + 1);
-            if pick(ui, th, ("tagt.dec", at), &mut n, &names, UNIT_W) {
+            if pick(ui, th, ("tagt.dec", at), name, &mut n, &names, UNIT_W) {
                 p.decimals = n.checked_sub(1).map(|n| n as u8);
             }
         }
