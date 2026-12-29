@@ -291,9 +291,10 @@ impl View {
         let Some(tb) = self.table.as_ref() else {
             return MIN_W;
         };
+        // as painted: shaped letters are not as wide as the written ones
         let measure = |s: String| {
             ui.painter()
-                .layout_no_wrap(s, font.clone(), egui::Color32::PLACEHOLDER)
+                .layout_no_wrap(ddc_ui::rtl::display(&s).into_owned(), font.clone(), egui::Color32::PLACEHOLDER)
                 .size()
                 .x
         };
