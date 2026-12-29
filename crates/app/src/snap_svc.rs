@@ -91,6 +91,28 @@ impl PlanCurve {
         p.x >= self.bb[0] - r && p.y >= self.bb[1] - r && p.x <= self.bb[2] + r && p.y <= self.bb[3] + r
     }
 
+    /// Where the line through `p` along the unit vector `d` crosses the arc of a wall or its faces.
+    pub(crate) fn line_crossings(&self, p: V2, d: V2) -> Vec<V2> {
+        let Some(ax) = &self.arc else { return vec![] };
+        let face = self.faces.iter().map(|f| {
+            let q = f.point(f.domain().0);
+            (v2(q.x, q.y) - ax.center).len()
+        });
+        let foot = p + d * (ax.center - p).dot(d);
+        let h = (foot - ax.center).len();
+        let mut out = vec![];
+        for r in std::iter::once(ax.radius).chain(face).filter(|r| *r > h) {
+            let half = (r * r - h * h).sqrt();
+            for q in [foot + d * half, foot - d * half] {
+                let on_axis = ax.center + (q - ax.center) * (ax.radius / r);
+                if ax.contains(on_axis, ddc_geom::Tol::default()).is_some() {
+                    out.push(q);
+                }
+            }
+        }
+        out
+    }
+
     /// Candidates of this curve within `r` of `cursor`.
     pub(crate) fn snaps(&self, cursor: V2, from: Option<V2>, r: f64, out: &mut Vec<Snap>) {
         let c3 = v3(cursor.x, cursor.y, 0.0);
