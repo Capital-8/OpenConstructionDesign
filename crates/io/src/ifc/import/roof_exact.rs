@@ -67,6 +67,27 @@ pub(super) fn extras(kv: &HashMap<String, String>) -> Result<RoofExtras, Why> {
     Ok(x)
 }
 
+/// Depth down to the structure and the outlines of the wall cores where the lining stops.
+type Lining = (f64, Vec<Vec<(f64, f64)>>);
+
+fn lining(kv: &HashMap<String, String>) -> Result<Option<Lining>, Why> {
+    let Some(t) = kv.get("Lining") else { return Ok(None) };
+    let mut parts = t.split('|');
+    let &[depth] = &numbers(parts.next().unwrap_or(""))?[..] else { return Err(BAD) };
+    let mut cores = vec![];
+    for p in parts {
+        let v = numbers(p)?;
+        if v.len() < 6 || v.len() % 2 != 0 {
+            return Err(BAD);
+        }
+        cores.push(v.chunks(2).map(|p| (p[0], p[1])).collect());
+    }
+    if depth <= 0.0 || cores.is_empty() {
+        return Err(BAD);
+    }
+    Ok(Some((depth, cores)))
+}
+
 type P = [f64; 3];
 
 fn volume(points: &[P], triangles: &[[u32; 3]]) -> f64 {
@@ -218,7 +239,8 @@ impl Checker<'_> {
         id: u32,
         depth: u32,
     ) -> Result<Option<Why>, Why> {
-        let x = extras(self.roofs.get(&id).ok_or(BAD)?)?;
+        let kv = self.roofs.get(&id).ok_or(BAD)?;
+        let (x, lining) = (extras(kv)?, lining(kv)?);
         if let Some(t) = self.target(&x)? {
             // a join chain that comes back to itself
             if depth > 32 {
@@ -236,7 +258,12 @@ impl Checker<'_> {
         };
         let roof = self.build(rd, pl, id)?;
         let m = self.scratch.as_ref().ok_or(NOT_BUILT)?;
-        let own = m.roof_mesh(roof).map_err(|_| NOT_BUILT)?;
+        // the walls are not in the scratch model, so the cores come from the file
+        let own = match &lining {
+            Some((structure, cores)) => m.roof_mesh_lined(roof, *structure, cores),
+            None => m.roof_mesh(roof),
+        }
+        .map_err(|_| NOT_BUILT)?;
         let points: Vec<P> = own.positions.iter().map(|p| [p.x, p.y, p.z]).collect();
         let (a, b) = (
             (&points[..], &own.triangles[..]),
