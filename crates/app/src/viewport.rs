@@ -303,6 +303,12 @@ impl Viewport {
         self.fitted = false;
     }
 
+    /// "Zoom to fit" asked for by a person or a command: the whole model is not seen from a walk.
+    pub fn fit_asked(&mut self) {
+        self.nav.walk = None;
+        self.refit();
+    }
+
     /// "Show all" is due on the next frame.
     pub fn needs_fit(&self) -> bool {
         !self.fitted
