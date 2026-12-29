@@ -1866,10 +1866,7 @@ impl Roof {
             return m;
         }
         let mut m = Mesh::default();
-        let key = |p: V3| {
-            let k = |v: f64| (v * 1e7).round() as i64;
-            (k(p.x), k(p.y), k(p.z))
-        };
+        let key = weld_key;
         // shared vertices by coordinates: the mesh is welded
         let mut ids: HashMap<(i64, i64, i64), u32> = HashMap::new();
         let mut push = |m: &mut Mesh, tri: [V3; 3], face: u32| {
@@ -2074,8 +2071,7 @@ impl Roof {
         let mut ids: HashMap<(i64, i64, i64), u32> = HashMap::new();
         let mut push = |m: &mut Mesh, tri: [V3; 3], face: usize| {
             let t = tri.map(|p| {
-                let k = |v: f64| (v * 1e6).round() as i64;
-                *ids.entry((k(p.x), k(p.y), k(p.z))).or_insert_with(|| {
+                *ids.entry(weld_key(p)).or_insert_with(|| {
                     m.positions.push(p);
                     (m.positions.len() - 1) as u32
                 })
@@ -2159,6 +2155,12 @@ impl Roof {
     }
 }
 
+/// Corners of a roof body this close are one, in every way of building it.
+fn weld_key(p: V3) -> (i64, i64, i64) {
+    let k = |v: f64| (v * 1e6).round() as i64;
+    (k(p.x), k(p.y), k(p.z))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2169,6 +2171,19 @@ mod tests {
 
     fn near(a: f64, b: f64, what: &str) {
         assert!((a - b).abs() < 1e-9, "{what}: {a} vs {b}");
+    }
+
+    #[test]
+    fn corners_a_hair_apart_leave_no_slit_in_the_body() {
+        let pts = [(0.0, 0.0), (3e-7, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)].map(|p| v3(p.0, p.1, 0.0)).to_vec();
+        let r = Roof { faces: vec![RoofFace { pts, sloped: true, edge: 0, phase: 0 }], lines: vec![], eave_z: 0.0 };
+        let m = r.mesh(0.2);
+        let short = m.triangles.iter().filter(|t| {
+            let p = t.map(|i| m.positions[i as usize]);
+            (0..3).any(|i| (p[(i + 1) % 3] - p[i]).len() < 1e-6)
+        });
+        assert_eq!(short.count(), 0);
+        assert!(m.is_watertight());
     }
 
     /// Two faces that cross in height along one line of the plan: of their upright sides only what
