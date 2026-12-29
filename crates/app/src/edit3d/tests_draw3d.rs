@@ -320,20 +320,48 @@ fn the_unit_of_a_typed_distance_starts_no_command() {
 fn a_plan_tool_in_3d_reads_the_unit() {
     let mut r = Rig::new("arch.wall");
     r.click(0.0, 0.0);
-    let rect = r.a.view.e3.rect.expect("a frame was drawn");
-    let wp = WorkPlane::level(r.a.ed.level, 0.0);
-    let ad = adapter(&r.a.view.camera, rect, r.a.ed.elevation, &wp);
-    let at = Pos2::from(ad.project(v3(4.0, 0.0, r.a.ed.elevation)).expect("in front of the camera"));
-    r.frame(vec![Event::PointerMoved(at)]);
-    r.frame(vec![Event::Text("300".into())]);
-    for (key, t) in [(Key::C, "c"), (Key::M, "m")] {
-        let press = Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
-        r.run_frame(vec![press, Event::Text(t.into())], true);
-    }
+    type_300cm(&mut r, 4.0, 0.0);
     assert_eq!(r.a.ed.typed_text(), Some(("300cm", false)));
     r.key(Key::Enter);
     r.key(Key::Escape);
     let w = r.rows(WALLS);
     assert_eq!(w.len(), 1, "{:?}", r.a.ed.status);
     r.on_level(&w[0], &[0.0, 0.0, 3.0, 0.0]);
+}
+
+/// The pointer goes to plan point (x, y), then `300cm` is typed one key a frame.
+fn type_300cm(r: &mut Rig, x: f64, y: f64) {
+    let rect = r.a.view.e3.rect.expect("a frame was drawn");
+    let wp = WorkPlane::level(r.a.ed.level, 0.0);
+    let ad = adapter(&r.a.view.camera, rect, r.a.ed.elevation, &wp);
+    let at = Pos2::from(ad.project(v3(x, y, r.a.ed.elevation)).expect("in front of the camera"));
+    r.frame(vec![Event::PointerMoved(at)]);
+    r.frame(vec![Event::Text("300".into())]);
+    for (key, t) in [(Key::C, "c"), (Key::M, "m")] {
+        let press = Event::Key { key, physical_key: Some(key), pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        r.run_frame(vec![press, Event::Text(t.into())], true);
+    }
+}
+
+/// Move in 3D reads the unit too: `300cm` is 3 m.
+#[test]
+fn a_move_in_3d_reads_the_unit() {
+    let mut r = Rig::new("e3d.wall");
+    r.click(0.0, 0.0);
+    r.click(4.0, 0.0);
+    r.key(Key::Escape);
+    r.leave();
+    let mut e = std::mem::take(&mut r.a.view.e3);
+    e.set_sel(&mut r.a.ed, vec![Target::new(Cat::Wall, r.a.ed.walls[0].id)]);
+    r.a.view.e3 = e;
+    r.settle();
+    r.a.ed.selection = vec![crate::editor::Sel::Wall(r.a.ed.walls[0].id)];
+    assert!(r.a.run("mod.move"));
+    r.settle();
+    r.click(0.0, 0.0);
+    type_300cm(&mut r, 0.0, 2.0);
+    r.key(Key::Enter);
+    let w = r.rows(WALLS);
+    assert_eq!(w.len(), 1, "{:?}", r.a.ed.status);
+    r.on_level(&w[0], &[0.0, 3.0, 4.0, 3.0]);
 }

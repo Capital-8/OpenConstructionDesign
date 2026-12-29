@@ -76,9 +76,15 @@ impl Editor {
             || crate::solid_tools::drawn()
     }
 
+    /// The text a running tool holds: a drawing tool's or that of Move, Copy, Rotate and the like.
+    pub fn value_text(&self) -> Option<&str> {
+        let modify = || crate::interact::sessions::modify::tool(self).map(|t| t.input.as_str());
+        self.typed_text().map(|t| t.0).or_else(modify).filter(|s| !s.is_empty())
+    }
+
     /// A value is being typed: its letters are units, never the start of a command.
     pub fn typing_value(&self) -> bool {
-        self.typed_text().is_some()
+        self.value_text().is_some()
             || self.grip.typing.as_ref().is_some_and(|t| !t.1.is_empty())
             || crate::sel_dims::typing_in(self).is_some_and(|t| !t.1.is_empty())
     }
