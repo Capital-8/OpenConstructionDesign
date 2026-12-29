@@ -100,17 +100,7 @@ fn outline_lines_waiting(selected: usize, budget: usize, style: ddc_render::Visu
     let first: Vec<_> = a.ed.selection.iter().take(waiting).filter_map(|&s| a.ed.element_range(s)).collect();
     assert_eq!(first.len(), waiting);
     a.view.unlit = ddc_render::selset::merge_ranges(first).into();
-    let shapes = run(&mut a);
-    if selected == 1 {
-        for c in &shapes {
-            if let egui::Shape::LineSegment { stroke, points } = &c.shape {
-                if stroke.width == crate::overlay::OUTLINE_PX {
-                    eprintln!("PROBE line {points:?} {:?} clip {:?}", stroke.color, c.clip_rect);
-                }
-            }
-        }
-    }
-    shapes
+    run(&mut a)
         .iter()
         .filter(|c| matches!(&c.shape, egui::Shape::LineSegment { stroke, .. } if stroke.width == crate::overlay::OUTLINE_PX))
         .count()
