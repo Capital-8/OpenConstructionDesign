@@ -489,6 +489,8 @@ jobs:
         run: |
           python3 tools/release_ready.py guard "$GITHUB_REPOSITORY" "$TAG"
           gh release download "$TAG" -D "$RUNNER_TEMP/draft"
+          # a release that is public already gets its sums only with every file: until then jobs may run again
+          [ -n "$PREBUILT" ] || python3 tools/release_ready.py complete "$RUNNER_TEMP/draft"
           python3 tools/release_ready.py manifest "$TAG" "$SHA" "$RUNNER_TEMP/draft"
           cat "$RUNNER_TEMP/draft/BUILD.json"
           gh release upload "$TAG" "$RUNNER_TEMP/draft/SHA256SUMS.txt" --clobber
