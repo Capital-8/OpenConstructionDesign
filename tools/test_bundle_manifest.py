@@ -169,11 +169,51 @@ class BundleManifest(unittest.TestCase):
 
     def test_the_site_does_not_rewrite_text_to_its_packed_copy(self):
         rules = [x for x in (WEB / "site.htaccess").read_text(encoding="utf-8").splitlines()
-                 if x.startswith("RewriteRule")]
+                 if x.startswith("RewriteRule") and x.split()[2] != "-"]
         self.assertEqual(len(rules), 2)
         for rule in rules:
             kinds = re.search(r"\(\?:([a-z|]+)\)", rule).group(1).split("|")
             self.assertEqual(sorted(kinds), ["ddc", "ttf", "wasm"])
+
+    def test_only_a_file_asked_by_an_exact_version_is_kept_for_a_year(self):
+        text = (WEB / "site.htaccess").read_text(encoding="utf-8")
+        query = re.search(r"RewriteCond %\{QUERY_STRING\} (\S+)", text).group(1)
+        skip = re.search(r"RewriteCond %\{REQUEST_URI\} !(\S+)", text).group(1)
+        rule = re.search(r"RewriteRule (\S+) - \[E=DDC_VER:1\]", text).group(1)
+
+        def year(path, q):
+            return bool(re.search(query, q) and not re.search(skip, "/app/" + path) and re.search(rule, path))
+
+        for path in ("editor/ddc_web_editor_bg.wasm", "editor/i18n/de.json", "samples/housing.ddc"):
+            self.assertTrue(year(path, "v=2.1.5") and year(path, "v=2.1.5-web.2"), path)
+            self.assertFalse(year(path, "") or year(path, "v=latest"), path)
+        for path in ("editor/manifest.json", "index.html", ""):
+            self.assertFalse(year(path, "v=2.1.5"), path)
+        long = [x.split()[-1] for x in text.splitlines() if "max-age" in x]
+        self.assertEqual(long, ["env=DDC_VER", "env=REDIRECT_DDC_VER"])
+        self.assertRegex(text, r'<Files "manifest\.json">\s*Header set Cache-Control "no-cache"')
+        self.assertRegex(text, r'<FilesMatch "\\\.html\$">\s*Header set Cache-Control "no-cache"')
+
+    def test_other_content_under_a_served_version_is_refused(self):
+        import hashlib, subprocess
+        app = self.dist / "site"
+        for name in ("editor/a.js", "editor/manifest.json", "samples/a.ddc", "index.html"):
+            (app / name).parent.mkdir(parents=True, exist_ok=True)
+            (app / name).write_bytes(b"new " + name.encode())
+        line = lambda name, data: f"{hashlib.sha256(data).hexdigest()}  {name}"
+        same = [line("editor/a.js", b"new editor/a.js"), line("./samples/a.ddc", b"new samples/a.ddc"),
+                line("editor/manifest.json", b"old"), line("index.html", b"old"), line("editor/gone.js", b"old")]
+
+        def run(listing):
+            return subprocess.run([sys.executable, str(WEB / "bundle_manifest.py"), "same-version", str(app)],
+                                  input="\n".join(listing), capture_output=True, encoding="utf-8", timeout=60)
+
+        self.assertEqual(run(same).returncode, 0)
+        self.assertEqual(run([]).returncode, 0)
+        bad = run(same + [line("editor/a.js", b"old"), line("samples/a.ddc", b"old")])
+        self.assertEqual(bad.returncode, 1)
+        for word in ("editor/a.js", "samples/a.ddc", "-web.N"):
+            self.assertIn(word, bad.stderr)
 
     def test_site_check_finds_js_and_json_packed_twice(self):
         import gzip, threading
