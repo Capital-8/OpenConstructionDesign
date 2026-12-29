@@ -1723,7 +1723,7 @@ class Tools:
         return self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
-        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
+        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.
 
         Kind: query; read only: True; registry version 2.
 
@@ -2719,7 +2719,8 @@ class Tools:
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
             connect to, optional flow. Host and side are picked (host
-            wall|wall:ID|floor|ceiling forces a face family). snap
+            wall|wall:ID|floor|ceiling forces a face family; roof:ID stands any but a
+            wall or ceiling family on that roof, plumb true upright). snap
             grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID
             + count seats it; along wall:ID + count or spacing_m. An element in the way
             or a point in a wall is refused, a door swing or wall reached into is
@@ -3015,9 +3016,9 @@ class Tools:
 
         Args:
             ref: Element reference such as wall:12
-            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling;
-            joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp;
-            on_grid: wall, grid; constrained_with: wall, grid, level
+            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling,
+            roof; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window,
+            comp; on_grid: wall, grid; constrained_with: wall, grid, level
             limit: Most rows
             offset: Rows to skip: the `next.offset` of the previous page
         """
@@ -5304,7 +5305,7 @@ class AsyncTools:
         return await self._run("edit_zones", {"action": action, "title": title, "kind": kind, "name": name, "rooms": rooms, "why": why, "zone": zone})
 
     async def elem_describe(self, *, ref: str, name: str | None = None, offset: int | None = None) -> Any:
-        """Every parameter of one element of any kind: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column) and the value as text. Lengths in metres, areas in m2, volumes in m3; native angles in degrees, family angles in radians. Also the types it may take, how many elements share its type, and whether its family opens by parts. A material, sheet, viewport or view is described the same way: material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0; elem_set sets its values as its window does. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums, set by elem_set too.
+        """Every parameter of one element: name, kind, unit, instance or type value, editable, formula, origin (type, native, family, project, column), value as text. Metres, m2, m3; native angles in degrees, family ones in radians. Also the types it may take, how many elements share its type, whether its family opens by parts. The same for material:ID, sheet:ID, viewport:ID, plan_view:LEVEL_ID, section_view:ID, view_3d:0. A ceiling lists its tile grid; level:ID its area_plan and own area_schemes (drawn areas, the share that counts) with their sums. elem_set sets them all.
 
         Kind: query; read only: True; registry version 2.
 
@@ -6300,7 +6301,8 @@ class AsyncTools:
             items: Library family and type, at [x, y] or [x, y, z] in metres (z above
             the level, default 0), rotation_deg, optional system ref mep_system:3 to
             connect to, optional flow. Host and side are picked (host
-            wall|wall:ID|floor|ceiling forces a face family). snap
+            wall|wall:ID|floor|ceiling forces a face family; roof:ID stands any but a
+            wall or ceiling family on that roof, plumb true upright). snap
             grid|wall|room_center; face wall|door|center|comp:ID|[x, y]; around comp:ID
             + count seats it; along wall:ID + count or spacing_m. An element in the way
             or a point in a wall is refused, a door swing or wall reached into is
@@ -6596,9 +6598,9 @@ class AsyncTools:
 
         Args:
             ref: Element reference such as wall:12
-            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling;
-            joined_to: wall; bounds_room: wall, room; in_room: wall, door, window, comp;
-            on_grid: wall, grid; constrained_with: wall, grid, level
+            rel: Required. hosted_by: door, window, comp; hosts: wall, floor, ceiling,
+            roof; joined_to: wall; bounds_room: wall, room; in_room: wall, door, window,
+            comp; on_grid: wall, grid; constrained_with: wall, grid, level
             limit: Most rows
             offset: Rows to skip: the `next.offset` of the previous page
         """
