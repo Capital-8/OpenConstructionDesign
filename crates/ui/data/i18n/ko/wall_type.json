@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "표면 열저항은 0 이상이어야 합니다",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U값",
  "wall_type.lib.title": "벽 유형 라이브러리",
  "wall_type.lib.import": "프로젝트에서 복사…",
  "wall_type.lib.purge": "미사용 정리…",

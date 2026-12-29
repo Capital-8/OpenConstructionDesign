@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Resistansi permukaan harus nol atau lebih",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Nilai U",
  "wall_type.lib.title": "Pustaka tipe dinding",
  "wall_type.lib.import": "Salin dari proyek…",
  "wall_type.lib.purge": "Bersihkan yang tidak dipakai…",

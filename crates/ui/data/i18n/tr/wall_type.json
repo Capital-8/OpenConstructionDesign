@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Yüzey direnci sıfır veya daha büyük olmalı",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U değeri",
  "wall_type.lib.title": "Duvar tipi kütüphanesi",
  "wall_type.lib.import": "Projeden kopyala…",
  "wall_type.lib.purge": "Kullanılmayanları temizle…",

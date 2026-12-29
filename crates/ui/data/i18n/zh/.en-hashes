@@ -6477,5 +6477,7 @@
 "xl.ptype.reference": "700c6232",
 "view_cmds.not_here": "e886199d",
 "merge.settings_left": "1097be40",
-"merge.settings_taken": "8616e517"
+"merge.settings_taken": "8616e517",
+"wall_type.wt.u": "a5e49d0a",
+"warn.toast": "e1936fc2"
 }

@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Coupe : choisissez la fin de la ligne, la vue regarde à sa gauche · Espace inverser la vue · Échap abandonner le point",
  "palette.did_you_mean": "Vouliez-vous dire…",
- "warn.roof_later": "Les murs traversant un toit sont contrôlés par la vérification du modèle"
+ "warn.roof_later": "Les murs traversant un toit sont contrôlés par la vérification du modèle",
+ "warn.toast": "⚠ {n}: {text}"
 }

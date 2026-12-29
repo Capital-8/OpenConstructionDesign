@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "سطحی مزاحمت صفر یا زیادہ ہونی چاہیے",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U قدر",
  "wall_type.lib.title": "دیوار کی قسموں کی لائبریری",
  "wall_type.lib.import": "پروجیکٹ سے نقل کریں…",
  "wall_type.lib.purge": "غیر استعمال شدہ ہٹائیں…",

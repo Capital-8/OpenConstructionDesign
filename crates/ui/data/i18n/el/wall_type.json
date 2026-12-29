@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Η επιφανειακή αντίσταση πρέπει να είναι μηδέν ή μεγαλύτερη",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Τιμή U",
  "wall_type.lib.title": "Βιβλιοθήκη τύπων τοίχων",
  "wall_type.lib.import": "Αντιγραφή από έργο…",
  "wall_type.lib.purge": "Καθαρισμός αχρησιμοποίητων…",

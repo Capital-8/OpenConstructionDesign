@@ -194,5 +194,6 @@
  },
  "palette.did_you_mean": "Meinten Sie…",
  "hint.section.next": "Schnitt: Ende der Linie wählen, die Ansicht blickt nach links · Leertaste Ansicht wenden · Esc Punkt verwerfen",
- "warn.roof_later": "Wände, die durch ein Dach ragen, prüft die Modellprüfung"
+ "warn.roof_later": "Wände, die durch ein Dach ragen, prüft die Modellprüfung",
+ "warn.toast": "⚠ {n}: {text}"
 }

@@ -19,7 +19,7 @@ def connect(g):
 @glyph("erp-disconnect")
 def disconnect(g):
     many(g, "ink", [box(2, 5, 10, 19), box(10, 7, 14, 10), box(10, 14, 14, 17)])
-    g.poly([(20, 3), (30, 3), (30, 21), (20, 21)], "faded")
+    g.poly([(20, 3), (30, 3), (30, 21), (20, 21)], "body")
     g.badge("cross")
 
 
@@ -59,7 +59,7 @@ def progress(g):
 
 @glyph("erp-element")
 def element(g):
-    free(g, [(11, 8), (20, 13), (11, 18), (2, 13)], "faded")
+    free(g, [(11, 8), (20, 13), (11, 18), (2, 13)], "body")
     free(g, [(2, 13), (11, 18), (11, 30), (2, 25)], "ink")
     free(g, [(20, 13), (20, 25), (11, 30), (11, 18)], "joined")
     free(g, _spin(arrow((0, 0), (1, 0), 6, 6, 2.2, 13), (30, 2)), "act")

@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Leikkaus: valitse viivan loppu, näkymä katsoo sen vasemmalle puolelle · Välilyönti käännä näkymä · Esc hylkää piste",
  "palette.did_you_mean": "Tarkoititko…",
- "warn.roof_later": "Katon läpi ulottuvat seinät tarkistetaan mallin tarkistuksessa"
+ "warn.roof_later": "Katon läpi ulottuvat seinät tarkistetaan mallin tarkistuksessa",
+ "warn.toast": "⚠ {n}: {text}"
 }

@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Snit: vælg linjens slut, visningen ser til venstre for den · Mellemrum vend visning · Esc drop punktet",
  "palette.did_you_mean": "Mente du…",
- "warn.roof_later": "Vægge gennem et tag kontrolleres ved modelkontrollen"
+ "warn.roof_later": "Vægge gennem et tag kontrolleres ved modelkontrollen",
+ "warn.toast": "⚠ {n}: {text}"
 }

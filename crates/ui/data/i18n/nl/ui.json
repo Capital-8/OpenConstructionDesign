@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Doorsnede: kies het einde van de lijn, de weergave kijkt naar links · Spatie weergave spiegelen · Esc punt verwerpen",
  "palette.did_you_mean": "Bedoelde u…",
- "warn.roof_later": "Wanden door een dak worden met de modelcontrole gecontroleerd"
+ "warn.roof_later": "Wanden door een dak worden met de modelcontrole gecontroleerd",
+ "warn.toast": "⚠ {n}: {text}"
 }

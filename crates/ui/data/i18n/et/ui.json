@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Lõige: vali joone lõpp, vaade vaatab sellest vasakule · Tühik pööra vaadet · Esc loobu punktist",
  "palette.did_you_mean": "Kas mõtlesite…",
- "warn.roof_later": "Katust läbivaid seinu kontrollitakse mudeli kontrolliga"
+ "warn.roof_later": "Katust läbivaid seinu kontrollitakse mudeli kontrolliga",
+ "warn.toast": "⚠ {n}: {text}"
 }

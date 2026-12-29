@@ -197,5 +197,6 @@
  },
  "hint.section.next": "Řez: vyberte konec čáry, pohled se dívá vlevo od ní · Mezerník otočit pohled · Esc zahodit bod",
  "palette.did_you_mean": "Měli jste na mysli…",
- "warn.roof_later": "Stěny procházející střechou se kontrolují při kontrole modelu"
+ "warn.roof_later": "Stěny procházející střechou se kontrolují při kontrole modelu",
+ "warn.toast": "⚠ {n}: {text}"
 }
