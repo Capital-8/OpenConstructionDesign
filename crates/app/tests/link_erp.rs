@@ -427,7 +427,7 @@ fn opening_a_revision_again_never_writes_over_saved_changes() {
     drop(o);
     let mut ed = Editor::new_in_memory().unwrap();
     ed.open_project(&mine).unwrap();
-    ed.try_add_level("Roof", 19.5).unwrap();
+    ed.try_add_level("Own level", 19.5).unwrap();
     ed.save_project().unwrap();
     drop(ed);
     let saved = std::fs::read(&mine).unwrap();

@@ -89,7 +89,7 @@
  "sch.group.empty": "(бош)",
  "sch.filter.empty": "бош",
  "sch.edit.failed": "Өзгөргөн жок: {e}",
- "sch.edit.not_number": "Өзгөргөн жок: «{text}» сан эмес",
+ "sch.edit.not_number": "«{text}» сан эмес",
  "sch.edit.no_type": "Өзгөргөн жок: «{text}» түрү жок",
  "sch.edit.no_panel_kind": "Өзгөргөн жок: «{text}» панел түрү жок (колдонуңуз: {kinds})",
  "sch.edit.no_phase": "Өзгөргөн жок: «{text}» курулуш этабы жок",

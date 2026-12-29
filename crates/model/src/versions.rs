@@ -179,6 +179,28 @@ pub fn list(project: &Path) -> Result<Vec<Version>, Error> {
     Ok(out)
 }
 
+/// Files with a version's name whose time cannot be one (path, bytes). No list shows them and
+/// thinning leaves them alone; a rescue offers them.
+pub fn undated(project: &Path) -> Vec<(PathBuf, u64)> {
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let hash = |h: &str| h.len() == 16 && h.bytes().all(|b| b.is_ascii_hexdigit());
+    let named = |n: &str| {
+        n.strip_suffix(".ddc").is_some_and(|s| s.split_once('-').map_or(digits(s), |(ms, h)| digits(ms) && hash(h)))
+    };
+    let mut out: Vec<(PathBuf, u64)> = fs::read_dir(versions_dir(project))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|e| {
+            let name = e.file_name().to_string_lossy().into_owned();
+            named(&name) && parse(&name).is_none()
+        })
+        .filter_map(|e| e.metadata().ok().filter(fs::Metadata::is_file).map(|m| (e.path(), m.len())))
+        .collect();
+    out.sort();
+    out
+}
+
 /// Content hash of a project file on disk, read only.
 pub fn file_hash(path: &Path) -> Result<u64, Error> {
     let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;

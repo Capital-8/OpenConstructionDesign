@@ -427,7 +427,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let bays = o.int("bays", 12, 2, 400)? as usize;
     let depth = o.len_in("depth", span / 12.0, 0.5, 60.0)?;
     let rise = o.len_in("rise", span / 5.0, 1.0, 300.0)?;
-    let pylon_h = o.len_in("pylon_h", span * 0.4, 3.0, 400.0)?;
+    let pylon_h = o.len_in("pylon_h", (span * 0.4).max(3.0), 3.0, 400.0)?;
     let pylon_at = o.num("pylon_at", 0.35, 0.1, 0.9)?;
     let angle = o.ang("angle", 0.0)?;
     let piers = o.int("piers", 0, 0, 8)? as usize;

@@ -1560,6 +1560,11 @@ mod tests {
         // the file's automatic Uniclass code is a system this project lacks: it stays a property
         assert_eq!(kept(&d, dw), ["Classification.Uniclass 2015"], "no second copy");
         assert_eq!(refs(&export_ifc(&d).unwrap()), r);
+        // a code chosen for that system later goes out instead of the imported one
+        d.set_category_code("Uniclass 2015", "wall", Some("Ss_99")).unwrap();
+        let later = refs(&export_ifc(&d).unwrap());
+        assert_eq!(later.iter().filter(|x| *x == "$,'Ss_99',$").count(), 1, "{later:?}");
+        assert!(!later.iter().any(|x| x.contains("'Ss_25'")), "{later:?}");
         // back into the same project: the code stays the one of the category
         import_ifc(&mut m, t.as_bytes()).unwrap();
         m.set_category_code("Site", "wall", Some("22")).unwrap();
@@ -1682,6 +1687,11 @@ mod tests {
         assert!(!export_ifc(&m).unwrap().contains("'FireRating'"));
         let f = TypeFacts { fire: "F 1".into(), sound: "S 1".into(), rsi: Some(1.0), rse: Some(1.0) };
         m.set_type_facts(Layered::Wall, ty, &f).unwrap();
+        // built-in materials have a conductivity from the start
+        for l in m.wall_type_layers_full(ty).unwrap() {
+            let s = ddc_model::MaterialSpec { conductivity: None, ..ddc_model::material_defaults(&l.material) };
+            m.set_material(&l.material, &s).unwrap();
+        }
         let t = export_ifc(&m).unwrap();
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('FireRating',$,IFCLABEL('F 1'),$)"));
         assert!(t.contains("IFCPROPERTYSINGLEVALUE('AcousticRating',$,IFCLABEL('S 1'),$)"));

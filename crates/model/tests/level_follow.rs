@@ -213,7 +213,8 @@ fn a_wall_left_without_height_refuses_all_the_levels() {
     let c = m.add_level("C", 6.0).unwrap();
     let t = m.add_wall_type("w", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
     let w = WallSpec { a: (0.0, 0.0), b: (4.0, 0.0), level: a, base_offset: 0.0, height: 3.0, wall_type: t, offset0: None };
-    let w = m.add_wall(&w).unwrap();
+    // held by the levels on both ends
+    let w = m.add_arc_wall_bound(&w, 0.0).unwrap();
     let was = m.level_list().unwrap();
     for low in [3.5, 3.0] {
         let e = m.update_levels(&[(a, "A1".into(), 3.5), (b, "B1".into(), low), (c, "C1".into(), 9.0)]).unwrap_err();

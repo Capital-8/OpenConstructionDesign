@@ -122,8 +122,8 @@ pub fn recover(work: &Path, project_id: &str) {
         if m["revision_id"] != id.as_str() || m["project_ref"]["erp_project_id"] != project_id {
             continue;
         }
-        let at = std::fs::metadata(&p).and_then(|m| m.modified()).ok();
-        let secs = at.and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_secs() as i64);
+        let at = std::fs::metadata(&p).and_then(|m| ddc_model::wtime::modified(&m)).ok();
+        let secs = at.and_then(|t| t.duration_since(web_time::UNIX_EPOCH).ok()).map_or(0, |t| t.as_secs() as i64);
         let model = m["files"].as_array().and_then(|f| f.iter().find(|x| x["path"] == "model.ddc"));
         let q = Queued {
             revision_id: id,

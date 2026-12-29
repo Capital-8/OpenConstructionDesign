@@ -89,7 +89,7 @@
  "sch.group.empty": "(비어 있음)",
  "sch.filter.empty": "비어 있음",
  "sch.edit.failed": "변경되지 않음: {e}",
- "sch.edit.not_number": "변경되지 않음: “{text}”은(는) 숫자가 아닙니다",
+ "sch.edit.not_number": "“{text}”은(는) 숫자가 아닙니다",
  "sch.edit.no_type": "변경되지 않음: 유형 “{text}”이(가) 없습니다",
  "sch.edit.no_panel_kind": "변경되지 않음: 패널 종류 “{text}”이(가) 없습니다 (사용 가능: {kinds})",
  "sch.edit.no_phase": "변경되지 않음: 단계 “{text}”이(가) 없습니다",

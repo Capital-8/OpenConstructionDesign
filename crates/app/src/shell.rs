@@ -2852,7 +2852,15 @@ mod tests {
         for _ in 0..5 {
             step(&mut a, vec![]);
         }
-        let (from, to) = (egui::pos2(600.0, 400.0), egui::pos2(680.0, 440.0));
+        // an empty model has its card in the middle of the view: the drag begins beside it
+        let area = a.chrome.fold.canvas.expect("the view is drawn");
+        let bare = |p: egui::Pos2| ctx.layer_id_at(p).is_none_or(|l| l.order == egui::Order::Background);
+        assert!(!bare(area.center()), "the card of an empty model");
+        let from = (0..40)
+            .map(|k| egui::pos2(area.left() + 20.0 + 10.0 * k as f32, area.center().y))
+            .find(|p| bare(*p))
+            .expect("a bare place of the view");
+        let to = from + egui::vec2(80.0, 40.0);
         let press = egui::Event::PointerButton {
             pos: from,
             button: egui::PointerButton::Primary,
