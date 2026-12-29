@@ -2290,11 +2290,13 @@ impl Model {
         kind: &str,
         f: impl FnOnce(&Connection, &mut Snapshots) -> Result<T, Error>,
     ) -> Result<T, Error> {
-        self.batch_in(kind, &TABLES, |db, s| {
+        let out = self.batch_in(kind, &TABLES, |db, s| {
             let out = f(db, s)?;
             crate::constraints::verify(db)?;
             Ok(out)
-        })
+        });
+        self.let_go += carry::drain(&self.db);
+        out
     }
 
     /// Move by vector `v`. Ends of other walls joined to a moved wall and ends of beams on a

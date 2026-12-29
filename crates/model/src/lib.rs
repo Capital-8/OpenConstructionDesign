@@ -1033,6 +1033,8 @@ pub struct Model {
     /// The state of the model they were resolved for.
     pub(crate) load_filters_at: std::cell::Cell<Option<changes::ContentMark>>,
     floor_follow: FloorFollow,
+    /// Walls the copies of late came without an attachment, see `take_let_go`.
+    let_go: usize,
     /// Process-wide identity of this open document (`trial::next_serial`).
     pub(crate) serial: u64,
     /// Which parts the path check has cleared, and at which state of the model.
@@ -1277,6 +1279,7 @@ impl Model {
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),
+            let_go: 0,
             serial: trial::next_serial(),
             finite_bg: Default::default(),
             swing_seen: Default::default(),
