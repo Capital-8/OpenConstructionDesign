@@ -92,6 +92,38 @@ fn model_tools_obey_alt_and_the_snap_switch() {
     assert!(close(cur(&ed), v2(3.03, 5.1)), "snaps off: {:?}", cur(&ed));
 }
 
+/// A structural column keeps going to grid lines and to reference planes.
+#[test]
+fn a_structural_column_snaps_to_a_reference_plane() {
+    let mut ed = editor(&[]);
+    arm(&mut ed, Kind::RefPlane, Lang::En);
+    click(&mut ed, 0.0, 5.0);
+    click(&mut ed, 10.0, 5.0);
+    ed.set_mode(Mode::Select);
+    arm(&mut ed, Kind::StructColumn, Lang::En);
+    hover(&mut ed, 3.03, 5.1);
+    assert!((ed.model_tool().unwrap().cur.y - 5.0).abs() < 1e-9);
+}
+
+/// The held axis stops on the axis of an arc wall: a half circle of radius 2 round (2, 0).
+#[test]
+fn the_lock_stops_on_an_arc_wall() {
+    let mut ed = editor(&[]);
+    ed.commit_arc_wall(v2(0.0, 0.0), v2(4.0, 0.0), 1.0);
+    ed.set_mode(Mode::Polyline);
+    ed.tool.ortho = true;
+    let hits = [1.0, -1.0]
+        .into_iter()
+        .filter(|y| {
+            let on = v2(2.0 + 3f64.sqrt(), *y);
+            ed.wall_draft_mut().points = vec![v2(8.0, *y)];
+            hover(&mut ed, on.x + 0.01, on.y);
+            close(ed.wall_snapped(), on)
+        })
+        .count();
+    assert_eq!(hits, 1);
+}
+
 /// Under the orthogonal lock a segment stops where its axis crosses a wall, on both of them.
 #[test]
 fn the_lock_stops_on_the_crossing_with_an_oblique_wall() {

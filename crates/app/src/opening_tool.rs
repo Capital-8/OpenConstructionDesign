@@ -826,7 +826,7 @@ mod tests {
             o => panic!("{o:?}"),
         }
         assert!(t.input.is_empty());
-        for c in "abc".chars() {
+        for c in "1abc".chars() {
             t.handle(Event::Char(c));
         }
         assert!(matches!(
