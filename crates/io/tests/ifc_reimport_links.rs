@@ -123,9 +123,10 @@ fn an_updated_file_says_what_it_added_and_removed() {
         p.add_wall(&WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
             .unwrap()
     };
-    wall(&mut p, 0.0);
+    // not the last row: a new one would take its id and, written here by SQL alone, its GlobalId
+    let gone = wall(&mut p, 0.0);
     wall(&mut p, 4.0);
-    let gone = wall(&mut p, 8.0);
+    wall(&mut p, 8.0);
     let first = export_ifc(&p).unwrap();
     p.sql().execute("DELETE FROM wall WHERE id=?1", [gone]).unwrap();
     wall(&mut p, 12.0);
