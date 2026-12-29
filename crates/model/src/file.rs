@@ -53,15 +53,15 @@ pub(crate) fn stamp_checksum_db(db: &Connection) -> Result<(), Error> {
     )?;
     let (hand, n) = crate::compare::hand_hash_db(db)?;
     if n > 0 {
-        tx.execute(
+        db.execute(
             "INSERT OR REPLACE INTO meta(key, value) VALUES(?1, ?2)",
             rusqlite::params![HAND_KEY, format!("{}|{h:016x}|{hand:016x}", crate::finite::writer())],
         )?;
     } else {
-        tx.execute("DELETE FROM meta WHERE key = ?1", [HAND_KEY])?;
+        db.execute("DELETE FROM meta WHERE key = ?1", [HAND_KEY])?;
     }
     // the old checksum would no longer match the data's other hash and is not rewritten
-    tx.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
+    db.execute("DELETE FROM meta WHERE key = ?1", [CHECKSUM_KEY])?;
     // after the checksum: the seal binds to it
     crate::finite::write_seal(db)?;
     Ok(())
