@@ -5176,5 +5176,9 @@
 "xlw.pl_not_in_book": "0818d513",
 "xlw.pl_removed": "5b39a21a",
 "xlw.pl_skipped": "7a292f80",
-"xlw.pl_values": "1fc18272"
+"xlw.pl_values": "1fc18272",
+"cmd.file.design_values": "ad617ad3",
+"cmd.file.design_values.desc": "8e9bf672",
+"room_loads.assumed": "f26367af",
+"project.values_withdrawn": "bbd709a5"
 }

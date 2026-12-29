@@ -60,5 +60,6 @@
  "project.repair.also": "Samen daarmee verwijderd: {list}.",
  "project.repair.checking": "Beschadigde getallen zoeken…",
  "project.repair.unchecked": "Getallen in JSON- of tekstvelden en lege optionele velden worden niet gecontroleerd.",
- "project.outside_kept": "Een ander programma heeft het projectbestand gewijzigd. Die versie is bewaard als {name}."
+ "project.outside_kept": "Een ander programma heeft het projectbestand gewijzigd. Die versie is bewaard als {name}.",
+ "project.values_withdrawn": "Er wordt geen waarde meer meegeleverd voor: {fields}. Voer uw eigen waarden in bij Ontwerpwaarden."
 }

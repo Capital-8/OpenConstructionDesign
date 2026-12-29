@@ -4899,5 +4899,9 @@
 "xl.ptype.angle": "040de644",
 "xl.ptype.material": "8d04754d",
 "xl.ptype.reference": "700c6232",
-"clip.why.area": "deadf733"
+"clip.why.area": "deadf733",
+"cmd.file.design_values": "ad617ad3",
+"cmd.file.design_values.desc": "8e9bf672",
+"room_loads.assumed": "f26367af",
+"project.values_withdrawn": "bbd709a5"
 }

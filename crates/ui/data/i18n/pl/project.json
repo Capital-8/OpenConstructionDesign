@@ -60,5 +60,6 @@
  "project.repair.also": "Usunięto razem z nimi: {list}.",
  "project.repair.checking": "Wyszukiwanie uszkodzonych liczb…",
  "project.repair.unchecked": "Liczby w polach JSON i tekstowych oraz puste pola opcjonalne nie są sprawdzane.",
- "project.outside_kept": "Inny program zmienił plik projektu. Tamta wersja została zachowana jako {name}."
+ "project.outside_kept": "Inny program zmienił plik projektu. Tamta wersja została zachowana jako {name}.",
+ "project.values_withdrawn": "Program nie dostarcza już wartości dla: {fields}. Proszę wprowadzić własne w oknie Wartości projektowe."
 }

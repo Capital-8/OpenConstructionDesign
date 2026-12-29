@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "保持した取り込みを開く",
  "cmd.file.open_kept.desc": "未保存の変更の確認でキャンセルされたときに保持された、完了済みの取り込みを開きます。",
  "cmd.file.show_kept": "保管されたバージョンを表示",
- "cmd.file.show_kept.desc": "別のプログラムが書き込み、保存の前に保管されたバージョンをフォルダで表示します。"
+ "cmd.file.show_kept.desc": "別のプログラムが書き込み、保存の前に保管されたバージョンをフォルダで表示します。",
+ "cmd.file.design_values": "設計値を開く",
+ "cmd.file.design_values.desc": "プロジェクトの設計値を入力するウィンドウを開きます。"
 }

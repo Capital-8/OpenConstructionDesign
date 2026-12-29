@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Buksan ang itinagong import",
  "cmd.file.open_kept.desc": "Buksan ang natapos na import na itinago nang kanselahin ang prompt ng hindi pa nasasave na pagbabago.",
  "cmd.file.show_kept": "Ipakita ang itinabing bersyon",
- "cmd.file.show_kept.desc": "Ipakita sa folder nito ang bersyong isinulat ng ibang programa, na itinabi bago ang pag-save."
+ "cmd.file.show_kept.desc": "Ipakita sa folder nito ang bersyong isinulat ng ibang programa, na itinabi bago ang pag-save.",
+ "cmd.file.design_values": "Buksan ang Mga design value",
+ "cmd.file.design_values.desc": "Binubuksan ang window kung saan inilalagay ang mga design value ng proyekto."
 }

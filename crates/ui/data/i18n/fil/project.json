@@ -60,5 +60,6 @@
  "project.repair.also": "Inalis kasama ng mga ito: {list}.",
  "project.repair.checking": "Hinahanap ang mga sirang numero…",
  "project.repair.unchecked": "Hindi sinusuri ang mga numero sa loob ng JSON o text na field at ang mga bakanteng opsyonal na field.",
- "project.outside_kept": "Binago ng ibang programa ang project file. Itinabi ang bersyong iyon bilang {name}."
+ "project.outside_kept": "Binago ng ibang programa ang project file. Itinabi ang bersyong iyon bilang {name}.",
+ "project.values_withdrawn": "Wala nang kasamang value para sa: {fields}. Pakilagay ang sa iyo sa Mga design value."
 }

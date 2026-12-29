@@ -60,5 +60,6 @@
  "project.repair.also": "הוסרו יחד איתם: {list}.",
  "project.repair.checking": "מחפש מספרים פגומים…",
  "project.repair.unchecked": "מספרים בתוך שדות JSON או טקסט ושדות רשות ריקים אינם נבדקים.",
- "project.outside_kept": "תוכנה אחרת שינתה את קובץ הפרויקט. הגרסה ההיא נשמרה בשם {name}."
+ "project.outside_kept": "תוכנה אחרת שינתה את קובץ הפרויקט. הגרסה ההיא נשמרה בשם {name}.",
+ "project.values_withdrawn": "כבר לא מסופק ערך עבור: {fields}. נא להזין ערכים משלך בחלון „ערכי תכנון”."
 }

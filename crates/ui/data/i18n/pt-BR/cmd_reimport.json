@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Abrir importação mantida",
  "cmd.file.open_kept.desc": "Abrir a importação concluída que foi mantida quando o aviso de alterações não salvas foi cancelado.",
  "cmd.file.show_kept": "Mostrar a versão mantida",
- "cmd.file.show_kept.desc": "Mostrar na respectiva pasta a versão escrita por outro programa, mantida antes de salvar."
+ "cmd.file.show_kept.desc": "Mostrar na respectiva pasta a versão escrita por outro programa, mantida antes de salvar.",
+ "cmd.file.design_values": "Abrir Valores de projeto",
+ "cmd.file.design_values.desc": "Abre a janela onde os valores de projeto são inseridos."
 }

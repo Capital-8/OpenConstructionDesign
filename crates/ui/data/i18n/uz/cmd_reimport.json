@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Saqlangan importni ochish",
  "cmd.file.open_kept.desc": "Saqlanmagan o'zgarishlar so'rovi bekor qilinganda saqlab qolingan tugallangan importni ochish.",
  "cmd.file.show_kept": "Saqlab qolingan versiyani ko'rsatish",
- "cmd.file.show_kept.desc": "Boshqa dastur yozgan va saqlashdan oldin saqlab qolingan versiyani o'z papkasida ko'rsatish."
+ "cmd.file.show_kept.desc": "Boshqa dastur yozgan va saqlashdan oldin saqlab qolingan versiyani o'z papkasida ko'rsatish.",
+ "cmd.file.design_values": "Loyihaviy qiymatlarni ochish",
+ "cmd.file.design_values.desc": "Loyihaning loyihaviy qiymatlari kiritiladigan oynani ochadi."
 }

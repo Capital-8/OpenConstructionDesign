@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Öppna sparad import",
  "cmd.file.open_kept.desc": "Öppna den färdiga importen som sparades när dialogen om osparade ändringar avbröts.",
  "cmd.file.show_kept": "Visa den behållna versionen",
- "cmd.file.show_kept.desc": "Visa i dess mapp versionen som ett annat program hade skrivit, behållen före en sparning."
+ "cmd.file.show_kept.desc": "Visa i dess mapp versionen som ett annat program hade skrivit, behållen före en sparning.",
+ "cmd.file.design_values": "Öppna Dimensioneringsvärden",
+ "cmd.file.design_values.desc": "Öppnar fönstret där projektets dimensioneringsvärden anges."
 }

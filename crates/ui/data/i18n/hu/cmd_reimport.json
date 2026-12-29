@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Megőrzött import megnyitása",
  "cmd.file.open_kept.desc": "Megnyitja a kész importot, amely a nem mentett változásokra figyelmeztető párbeszéd megszakításakor megmaradt.",
  "cmd.file.show_kept": "A megőrzött változat megjelenítése",
- "cmd.file.show_kept.desc": "A másik program által írt, mentés előtt megőrzött változat megjelenítése a mappájában."
+ "cmd.file.show_kept.desc": "A másik program által írt, mentés előtt megőrzött változat megjelenítése a mappájában.",
+ "cmd.file.design_values": "Tervezési értékek megnyitása",
+ "cmd.file.design_values.desc": "Megnyitja az ablakot, ahol a projekt tervezési értékei megadhatók."
 }

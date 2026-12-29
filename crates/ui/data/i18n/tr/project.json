@@ -60,5 +60,6 @@
  "project.repair.also": "Bunlarla birlikte kaldırıldı: {list}.",
  "project.repair.checking": "Bozuk sayılar aranıyor…",
  "project.repair.unchecked": "JSON veya metin alanlarının içindeki sayılar ve boş isteğe bağlı alanlar denetlenmez.",
- "project.outside_kept": "Başka bir program proje dosyasını değiştirdi. O sürüm {name} olarak saklandı."
+ "project.outside_kept": "Başka bir program proje dosyasını değiştirdi. O sürüm {name} olarak saklandı.",
+ "project.values_withdrawn": "Şunlar için artık değer sağlanmıyor: {fields}. Lütfen kendi değerlerinizi Tasarım değerleri penceresinde girin."
 }

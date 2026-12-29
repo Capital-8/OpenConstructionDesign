@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Avaa säilytetty tuonti",
  "cmd.file.open_kept.desc": "Avaa valmis tuonti, joka säilytettiin, kun tallentamattomien muutosten kysely peruutettiin.",
  "cmd.file.show_kept": "Näytä säilytetty versio",
- "cmd.file.show_kept.desc": "Näytä kansiossaan toisen ohjelman kirjoittama versio, joka säilytettiin ennen tallennusta."
+ "cmd.file.show_kept.desc": "Näytä kansiossaan toisen ohjelman kirjoittama versio, joka säilytettiin ennen tallennusta.",
+ "cmd.file.design_values": "Avaa Suunnitteluarvot",
+ "cmd.file.design_values.desc": "Avaa ikkunan, jossa projektin suunnitteluarvot syötetään."
 }

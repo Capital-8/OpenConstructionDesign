@@ -60,5 +60,6 @@
  "project.repair.also": "Velük együtt eltávolítva: {list}.",
  "project.repair.checking": "Sérült számok keresése…",
  "project.repair.unchecked": "A JSON- és szövegmezőkben lévő számokat és az üres nem kötelező mezőket a program nem ellenőrzi.",
- "project.outside_kept": "Egy másik program módosította a projektfájlt. Az a változat {name} néven megmaradt."
+ "project.outside_kept": "Egy másik program módosította a projektfájlt. Az a változat {name} néven megmaradt.",
+ "project.values_withdrawn": "A program már nem ad értéket ehhez: {fields}. Kérjük, adja meg a saját értékeit a Tervezési értékek ablakban."
 }

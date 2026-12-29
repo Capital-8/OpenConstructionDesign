@@ -60,5 +60,6 @@
  "project.repair.also": "一并删除：{list}。",
  "project.repair.checking": "正在查找损坏的数值…",
  "project.repair.unchecked": "不检查 JSON 或文本字段中的数值以及空的可选字段。",
- "project.outside_kept": "另一个程序更改了项目文件。该版本已保留为 {name}。"
+ "project.outside_kept": "另一个程序更改了项目文件。该版本已保留为 {name}。",
+ "project.values_withdrawn": "以下项目不再附带数值：{fields}。请在“设计值”中输入您的数值。"
 }

@@ -60,5 +60,6 @@
  "project.repair.also": "Spolu s nimi odstraněno: {list}.",
  "project.repair.checking": "Hledání poškozených čísel…",
  "project.repair.unchecked": "Čísla uvnitř polí JSON a textových polí ani prázdná nepovinná pole se nekontrolují.",
- "project.outside_kept": "Jiný program změnil soubor projektu. Tato verze je uchována jako {name}."
+ "project.outside_kept": "Jiný program změnil soubor projektu. Tato verze je uchována jako {name}.",
+ "project.values_withdrawn": "Program už nedodává hodnotu pro: {fields}. Zadejte prosím své hodnoty v okně Návrhové hodnoty."
 }

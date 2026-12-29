@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Ava alles jäetud import",
  "cmd.file.open_kept.desc": "Avab valmis impordi, mis jäeti alles, kui salvestamata muudatuste küsimus tühistati.",
  "cmd.file.show_kept": "Näita alles hoitud versiooni",
- "cmd.file.show_kept.desc": "Näita kaustas versiooni, mille oli kirjutanud teine programm ja mis hoiti enne salvestamist alles."
+ "cmd.file.show_kept.desc": "Näita kaustas versiooni, mille oli kirjutanud teine programm ja mis hoiti enne salvestamist alles.",
+ "cmd.file.design_values": "Ava Projekteerimisväärtused",
+ "cmd.file.design_values.desc": "Avab akna, kus sisestatakse projekti projekteerimisväärtused."
 }

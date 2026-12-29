@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Deschide importul păstrat",
  "cmd.file.open_kept.desc": "Deschide importul finalizat, păstrat când solicitarea de modificări nesalvate a fost anulată.",
  "cmd.file.show_kept": "Arată versiunea păstrată",
- "cmd.file.show_kept.desc": "Arată în dosarul ei versiunea scrisă de alt program, păstrată înaintea unei salvări."
+ "cmd.file.show_kept.desc": "Arată în dosarul ei versiunea scrisă de alt program, păstrată înaintea unei salvări.",
+ "cmd.file.design_values": "Deschide Valori de proiectare",
+ "cmd.file.design_values.desc": "Deschide fereastra în care se introduc valorile de proiectare ale proiectului."
 }

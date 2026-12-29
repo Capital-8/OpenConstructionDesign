@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Kühllast",
  "room_loads.param.heating_per_area": "Heizlast je Fläche",
  "room_loads.param.outdoor_air": "Außenluft",
- "room_loads.param.group": "Lasten"
+ "room_loads.param.group": "Lasten",
+ "room_loads.assumed": "Kein Wert bekannt für: {fields}. Es wurde eine eigene Annahme des Programms verwendet, bitte prüfen; eigene Werte unter „Auslegungswerte“ eingeben."
 }

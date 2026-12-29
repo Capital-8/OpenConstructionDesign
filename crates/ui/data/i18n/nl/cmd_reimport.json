@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Bewaarde import openen",
  "cmd.file.open_kept.desc": "Opent de voltooide import die is bewaard toen de melding over niet-opgeslagen wijzigingen is geannuleerd.",
  "cmd.file.show_kept": "De bewaarde versie tonen",
- "cmd.file.show_kept.desc": "Toon in de map de versie die een ander programma had geschreven en die vóór het opslaan is bewaard."
+ "cmd.file.show_kept.desc": "Toon in de map de versie die een ander programma had geschreven en die vóór het opslaan is bewaard.",
+ "cmd.file.design_values": "Ontwerpwaarden openen",
+ "cmd.file.design_values.desc": "Opent het venster waarin de ontwerpwaarden van het project worden ingevoerd."
 }

@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Otevřít ponechaný import",
  "cmd.file.open_kept.desc": "Otevře dokončený import, který byl ponechán, když byla výzva k neuloženým změnám zrušena.",
  "cmd.file.show_kept": "Zobrazit uchovanou verzi",
- "cmd.file.show_kept.desc": "Zobrazit ve složce verzi zapsanou jiným programem a uchovanou před uložením."
+ "cmd.file.show_kept.desc": "Zobrazit ve složce verzi zapsanou jiným programem a uchovanou před uložením.",
+ "cmd.file.design_values": "Otevřít Návrhové hodnoty",
+ "cmd.file.design_values.desc": "Otevře okno, kde se zadávají návrhové hodnoty projektu."
 }

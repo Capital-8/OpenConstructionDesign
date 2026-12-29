@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Åpne lagret import",
  "cmd.file.open_kept.desc": "Åpner den ferdige importen som ble beholdt da dialogen for ulagrede endringer ble avbrutt.",
  "cmd.file.show_kept": "Vis den beholdte versjonen",
- "cmd.file.show_kept.desc": "Vis i mappen versjonen et annet program hadde skrevet, beholdt før en lagring."
+ "cmd.file.show_kept.desc": "Vis i mappen versjonen et annet program hadde skrevet, beholdt før en lagring.",
+ "cmd.file.design_values": "Åpne Dimensjonerende verdier",
+ "cmd.file.design_values.desc": "Åpner vinduet der prosjektets dimensjonerende verdier legges inn."
 }

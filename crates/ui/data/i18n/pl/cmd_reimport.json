@@ -4,5 +4,7 @@
  "cmd.file.open_kept": "Otwórz zachowany import",
  "cmd.file.open_kept.desc": "Otwiera gotowy import, który został zachowany, gdy anulowano monit o niezapisane zmiany.",
  "cmd.file.show_kept": "Pokaż zachowaną wersję",
- "cmd.file.show_kept.desc": "Pokaż w folderze wersję zapisaną przez inny program i zachowaną przed zapisem."
+ "cmd.file.show_kept.desc": "Pokaż w folderze wersję zapisaną przez inny program i zachowaną przed zapisem.",
+ "cmd.file.design_values": "Otwórz Wartości projektowe",
+ "cmd.file.design_values.desc": "Otwiera okno, w którym wprowadza się wartości projektowe projektu."
 }
