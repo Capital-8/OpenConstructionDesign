@@ -531,7 +531,7 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_else(|| s.path.clone());
                 // this header takes no eliding text and its width reaches the window
-                egui::CollapsingHeader::new(
+                ddc_ui::widgets::Collapsing::new(
                     RichText::new(kit::shorten(&title, TITLE_CHARS)).strong(),
                 )
                 .id_salt(("src", &s.source))
@@ -586,9 +586,7 @@ fn panel(a: &mut EditorApp, ctx: &egui::Context) {
                     });
                     let views = a.ed.model.source_views(&s.source).unwrap_or_default();
                     if !views.is_empty() {
-                        ui.collapsing(
-                            cat.tf("src.panel.views", &[("n", &views.len().to_string())]),
-                            |ui| {
+                        ddc_ui::widgets::Collapsing::new(cat.tf("src.panel.views", &[("n", &views.len().to_string())])).show(ui, |ui| {
                                 egui::ScrollArea::vertical()
                                     .max_height(160.0)
                                     .show(ui, |ui| {
@@ -721,9 +719,7 @@ fn element(
             });
             if p.edited {
                 let d = m.element_diff(kind, id).unwrap_or_default();
-                ui.collapsing(
-                    cat.tf("src.el.diff", &[("n", &d.len().to_string())]),
-                    |ui| {
+                ddc_ui::widgets::Collapsing::new(cat.tf("src.el.diff", &[("n", &d.len().to_string())])).show(ui, |ui| {
                         egui::Grid::new("src_diff")
                             .num_columns(3)
                             .striped(true)
@@ -771,7 +767,7 @@ fn element(
                 } else {
                     g.to_string()
                 };
-                egui::CollapsingHeader::new(title)
+                ddc_ui::widgets::Collapsing::new(title)
                     .id_salt(("src_g", g))
                     .default_open(true)
                     .show(ui, |ui| {

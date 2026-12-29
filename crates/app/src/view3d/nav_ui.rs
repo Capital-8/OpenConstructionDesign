@@ -74,7 +74,7 @@ pub(super) fn controls(ctx: &egui::Context, id: egui::Id, v: &mut Viewport, rect
             if row {
                 ui.horizontal(body);
             } else {
-                ui.vertical(body);
+                crate::ui_kit::column(ui, body);
             }
         });
     });

@@ -726,7 +726,7 @@ fn row(
     if let Some(err) = &s.err {
         ui.horizontal(|ui| {
             ui.add_space(pad);
-            egui::CollapsingHeader::new(
+            ddc_ui::widgets::Collapsing::new(
                 RichText::new(cat.t("ai.step.details"))
                     .font(th.font(Role::Caption))
                     .color(th.c("text.disabled")),

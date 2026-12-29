@@ -353,7 +353,7 @@ pub fn card(
         }
         kit::caption(ui, th, &parts.join("  \u{b7}  "));
         if !r.ids.is_empty() {
-            egui::CollapsingHeader::new(
+            ddc_ui::widgets::Collapsing::new(
                 RichText::new(ddc_ui::rtl::display(&cat.t("ai.receipt.list")))
                     .font(th.font(Role::Caption))
                     .color(th.c("text.secondary")),

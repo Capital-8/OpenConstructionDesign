@@ -258,11 +258,6 @@ fn dwg_export() {
 /// No window makes a column with egui alone: it starts on the left whatever the row does.
 #[test]
 fn windows_make_their_columns_with_the_kit() {
-    // drawn over the plan or as a page of their own, never inside a mirrored window
-    const FREE: [&str; 7] = [
-        "ai/ui/chat.rs", "ai/ui/norms.rs", "shell/browser.rs", "shell/click_bar.rs",
-        "shell/start_win.rs", "shell/ui_mode.rs", "view3d/nav_ui.rs",
-    ];
     let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     let (mut open, mut bad) = (vec![src.clone()], vec![]);
     while let Some(dir) = open.pop() {
@@ -273,7 +268,7 @@ fn windows_make_their_columns_with_the_kit() {
                 continue;
             }
             let name = path.strip_prefix(&src).unwrap().to_string_lossy().replace('\\', "/");
-            if !name.ends_with(".rs") || name.contains("layout_contract") || FREE.contains(&name.as_str()) {
+            if !name.ends_with(".rs") || name.contains("layout_contract") {
                 continue;
             }
             let text = std::fs::read_to_string(&path).unwrap();
