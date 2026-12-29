@@ -1237,13 +1237,13 @@ pub fn compose_stamped(
         let mut front = first;
         // tags come last: they stand where the size lines have left room
         let tagged = |p: &ViewPrim| matches!(p, ViewPrim::Tag { .. });
-        let ahead = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && !tagged(p) && !named(p));
         // door and window marks before the room names, which then keep off them
         let named = |p: &ViewPrim| match p {
             ViewPrim::Tag { tag } => tag.cat == TagCat::Room,
             ViewPrim::RoomTag { cut, .. } => cut.is_none(),
             _ => false,
         };
+        let ahead = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && !tagged(p) && !named(p));
         let labels = prims.iter().enumerate().filter(|(_, p)| !quiet(p) && tagged(p) && !named(p));
         let labels = labels.chain(prims.iter().enumerate().filter(|(_, p)| !quiet(p) && named(p)));
         for (nth, (at, p)) in back.chain(ahead).chain(labels).enumerate() {
@@ -1373,17 +1373,17 @@ pub fn compose_stamped(
                         // the name stays in its own room: in full, else the number alone, else by a leader
                         let ring: Vec<Vec<[f64; 2]>> = room.iter().map(|q| q.iter().map(|p| tf(*p)).collect()).collect();
                         let taken = declutter::box_edges(&blocks);
-                        let hit = [&stairs[..], &taken, &walls].concat();
+                        let hard = [&taken[..], &walls].concat();
                         let one = if number.is_empty() { name.as_str() } else { number.as_str() };
                         let mut fits = false;
-                        for (form, words) in [lines, vec![one]].into_iter().enumerate() {
+                        for words in [lines, vec![one]] {
                             tag = annot::room_tag(at, &words, wt.tag, TAGS);
                             let r = tag.rect();
-                            let clear = declutter::inside(r, &ring) && !hit.iter().any(|s| declutter::crosses(s, r));
-                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hit, &roomy) };
+                            let clear = declutter::inside(r, &ring) && !hard.iter().chain(&stairs).any(|s| declutter::crosses(s, r));
+                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hard, &roomy) };
                             dset::go_on()?;
-                            // the full name only where it is clear; the number where it fits
-                            if let Some((d, _)) = d.filter(|d| d.1 || form == 1) {
+                            // never under a mark: a stair or a run is kept off where it can be
+                            if let Some((d, _)) = d.filter(|d| d.1) {
                                 for (q, _) in &mut tag.lines {
                                     *q = [q[0] + d[0], q[1] + d[1]];
                                 }
@@ -1460,17 +1460,17 @@ pub fn compose_stamped(
                     if let Some(room) = style.filter(|_| named).and_then(|s| s.room_at(tag.anchor)) {
                         let ring: Vec<Vec<[f64; 2]>> = room.iter().map(|q| q.iter().map(|p| tf(*p)).collect()).collect();
                         let taken = declutter::box_edges(&blocks);
-                        let hit = [&stairs[..], &taken, &walls].concat();
+                        let hard = [&taken[..], &walls].concat();
                         let mut fits = false;
-                        for (form, keep) in [lines.len(), 1].into_iter().enumerate() {
+                        for keep in [lines.len(), 1] {
                             lines.truncate(keep);
                             (hw, hh) = tag_half(tag.cat, &lines, th);
                             (bx, by) = (hw * cs.abs() + hh * sn.abs(), hw * sn.abs() + hh * cs.abs());
                             let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
-                            let clear = declutter::inside(r, &ring) && !hit.iter().any(|s| declutter::crosses(s, r));
-                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hit, &roomy) };
+                            let clear = declutter::inside(r, &ring) && !hard.iter().chain(&stairs).any(|s| declutter::crosses(s, r));
+                            let d = if clear { Some(([0.0, 0.0], true)) } else { declutter::place_inside(r, &ring, &hard, &roomy) };
                             dset::go_on()?;
-                            if let Some((d, _)) = d.filter(|d| d.1 || form == 1) {
+                            if let Some((d, _)) = d.filter(|d| d.1) {
                                 c = [c[0] + d[0], c[1] + d[1]];
                                 fits = true;
                                 break;
