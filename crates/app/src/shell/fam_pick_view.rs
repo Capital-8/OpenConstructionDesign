@@ -474,7 +474,18 @@ fn list_ui(
         let wrap = Some(egui::TextWrapMode::Wrap);
         egui::WidgetText::from(ddc_ui::rtl::display(t).into_owned()).into_galley(ui, wrap, w, egui::FontSelection::Default).size().y + gap
     });
-    let under = roof_h + 2.0 * (th.control_h(ddc_ui::theme::ControlSize::Medium) + gap) + space::MD;
+    // the two ways on share a line where they fit: the list keeps the room for its families
+    let whole = cat.t("fam_pick.whole");
+    let make = cat.t(if current.is_some() { "library_ai.similar" } else { "library_ai.card" });
+    let wide: f32 = [&whole, &make]
+        .iter()
+        .map(|t| {
+            let text = egui::WidgetText::from(ddc_ui::rtl::display(t).into_owned());
+            text.into_galley(ui, Some(egui::TextWrapMode::Extend), f32::INFINITY, egui::FontSelection::Default).size().x
+        })
+        .sum();
+    let lines = if wide + ui.spacing().item_spacing.x <= ui.available_width() { 1.0 } else { 2.0 };
+    let under = roof_h + lines * (ui.spacing().interact_size.y + gap) + space::MD;
     let height = ui.clip_rect().bottom() - ui.cursor().top() - under;
     // the scroll bar floats over the rows: they end where the search field does, scrolled or not
     let bar = ui.spacing().scroll;
@@ -534,15 +545,16 @@ fn list_ui(
             out = Some(Out::Roof);
         }
     }
-    if crate::ui_kit::secondary_button(ui, cat.t("fam_pick.whole")).clicked() {
-        out = Some(Out::Library);
-    }
-    let make = cat.t(if current.is_some() { "library_ai.similar" } else { "library_ai.card" });
-    let make = crate::ui_kit::secondary_button(ui, make);
-    note(ui, "create", make.rect);
-    if make.on_hover_text(cat.t("library_ai.create_tip")).clicked() {
-        out = Some(Out::Create(query.clone()));
-    }
+    ui.horizontal_wrapped(|ui| {
+        if crate::ui_kit::link_named(ui, &ddc_ui::rtl::display(&whole), &whole).clicked() {
+            out = Some(Out::Library);
+        }
+        let link = crate::ui_kit::link_named(ui, &ddc_ui::rtl::display(&make), &make);
+        note(ui, "create", link.rect);
+        if link.on_hover_text(cat.t("library_ai.create_tip")).clicked() {
+            out = Some(Out::Create(query.clone()));
+        }
+    });
     out
 }
 
