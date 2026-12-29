@@ -146,6 +146,33 @@ class Publish(unittest.TestCase):
         with open(os.path.join(self.folder, rr.SUMS), "rb") as f:
             self.assertEqual(f.read().decode(), "".join(f"{files[n]}  {n}\n" for n in sorted(FILES)))
 
+    def test_a_public_release_waits_for_every_file_before_its_sums(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for end in rr.EXPECTED_FILES:
+                open(os.path.join(folder, "x" + end), "w").close()
+            self.assertEqual(rr.main(["complete", folder]), 0)
+            os.remove(os.path.join(folder, "x-linux-x64.AppImage"))
+            said = io.StringIO()
+            with contextlib.redirect_stderr(said):
+                self.assertEqual(rr.main(["complete", folder]), 1)
+            self.assertIn("no file ending in -linux-x64.AppImage\n", said.getvalue())
+        # a draft is still published without an AppImage
+        self.assertEqual(rr.missing(["x" + end for end in rr.REQUIRED_FILES]), [])
+
+    def test_every_file_the_workflow_names_is_expected(self):
+        flow = workflow("release.yml")
+        names = [n for n in re.findall(r'\b(?:asset|dmg|img|src)="([^"]+)"', flow) if not n.startswith("$")]
+        self.assertGreaterEqual(len(names), 7)
+        every = {n.replace("${{ matrix.arch }}", a).replace("${{ matrix.suffix }}", s)
+                 for n in names for a in ("arm64", "x64") for s in ("linux-x64", "linux-arm64-beta")}
+        for n in every:
+            self.assertTrue(n.endswith(rr.EXPECTED_FILES), n)
+        for end in rr.EXPECTED_FILES:
+            self.assertTrue(any(n.endswith(end.removesuffix(".sha256")) for n in every) or end == "-setup.exe", end)
+        last = flow.split("\n  manifest:\n")[1]
+        self.assertLess(last.index('[ -n "$PREBUILT" ] || python3 tools/release_ready.py complete'),
+                        last.index("release_ready.py manifest"))
+
     def test_every_missing_package_is_named(self):
         ends = ("-linux-arm64-beta.tar.gz", "-macos-arm64-beta.dmg", "-macos-x64-beta.tar.gz")
         for end in ends:
