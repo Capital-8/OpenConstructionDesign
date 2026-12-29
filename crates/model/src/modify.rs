@@ -1602,7 +1602,7 @@ fn scale_wall(db: &Connection, id: i64, w: &WallRow, (a, b): (P, P), k: f64) -> 
     Ok(())
 }
 
-fn parse_refs(s: &str) -> Result<Vec<DimRef>, Error> {
+pub(crate) fn parse_refs(s: &str) -> Result<Vec<DimRef>, Error> {
     s.split(';')
         .filter(|x| !x.is_empty())
         .map(|x| parse_ref(x).ok_or_else(|| Error::Invalid(format!("bad dim ref {x}"))))

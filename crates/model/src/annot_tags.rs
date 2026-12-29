@@ -48,7 +48,7 @@ impl TagHost {
         };
         format!("H {k} {}", self.id())
     }
-    fn parse(s: &str) -> Option<Self> {
+    pub(crate) fn parse(s: &str) -> Option<Self> {
         let v: Vec<&str> = s.split(' ').collect();
         let [h, k, id] = v[..] else { return None };
         if h != "H" {

@@ -258,14 +258,16 @@ pub fn undo_in_editor(ed: &mut Editor, ask: &Ask) -> Result<(Vec<String>, Option
             "the editor's newest undo step is not a model change; nothing was undone".into(),
         ));
     }
-    let access = access::before(&ed.model).map_err(db)?;
     let before = ed.model.op_top().map_err(db)?;
+    let access = access::before(&ed.model).map_err(db)?;
     ed.undo();
+    let kinds = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string()));
+    access.end(&ed.model);
     let after = ed.model.op_top().map_err(db)?;
     if after >= before {
         return Err(refuse(ErrorCode::Failed, "the editor did not take the step back".into()));
     }
-    if let Some(why) = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string())) {
+    if let Some(why) = kinds {
         ed.redo();
         return Err(why);
     }
@@ -284,7 +286,9 @@ pub fn redo_in_editor(ed: &mut Editor, entry: Option<u64>) -> Result<Vec<String>
     }
     let access = access::before(&ed.model).map_err(db)?;
     ed.redo();
-    if let Some(why) = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string())) {
+    let kinds = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string()));
+    access.end(&ed.model);
+    if let Some(why) = kinds {
         ed.undo();
         return Err(why);
     }

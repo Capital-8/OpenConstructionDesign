@@ -124,6 +124,7 @@ pub mod sql_count {
     }
 }
 
+pub mod access;
 mod ai_audit;
 mod gid_gen;
 pub use gid_gen::link_kind_watched;
@@ -1234,6 +1235,7 @@ impl Model {
             |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
         )?;
         clock::install(&db, clock::Clock::default_for(path))?;
+        access::install(&db)?;
         #[cfg(feature = "test-hooks")]
         db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
         materials::COPY_OPEN.with(|c| c.set(!check));

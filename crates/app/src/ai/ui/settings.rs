@@ -7,7 +7,7 @@ use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use super::kit::{self, space, Button, Dialog, DialogSize};
 use super::{connect, keys, logic, simple, Action, Cx, PanelUi};
-use crate::ai::access::{Access, Kind};
+use crate::ai::access::{self, Kind};
 use crate::ai::{validate, AiError};
 use ddc_ai::gateway::ModelInfo;
 use ddc_ai::{
@@ -1747,10 +1747,10 @@ fn access(ui: &mut Ui, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     let (th, cat, m) = (cx.th, cx.cat, &cx.ed.model);
     kit::section_title(ui, th, &cat.t("ai.access.title"));
     kit::caption(ui, th, &cat.t("ai.access.hint"));
-    let now = Access::shown(m);
+    let now = access::shown(m);
     for k in Kind::ALL {
         let mut on = now.allows(k);
-        if kit::checkbox(ui, th, &mut on, &k.name(&|t| cat.t(t))).changed() {
+        if kit::checkbox(ui, th, &mut on, &access::name(k, &|t| cat.t(t))).changed() {
             acts.push(Action::Access(k, on));
         }
     }

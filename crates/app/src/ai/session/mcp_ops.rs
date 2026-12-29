@@ -367,8 +367,11 @@ pub(super) type Freeze<'a> = Option<(Units, &'a Sets)>;
 /// The dry run, refused when it changes a kind the project keeps from agents.
 fn judged(runner: &dyn EnvelopeRunner, scratch: &mut Model, env: &Envelope) -> Result<DryRun, String> {
     let access = crate::ai::access::before(scratch).map_err(|e| e.to_string())?;
-    let mut d = runner.dry_run(scratch, env)?;
-    if let Some(why) = access.refusal(scratch).map_err(|e| e.to_string())? {
+    let dry = runner.dry_run(scratch, env);
+    let kinds = access.refusal(scratch);
+    access.end(scratch);
+    let mut d = dry?;
+    if let Some(why) = kinds.map_err(|e| e.to_string())? {
         let code = ddc_ai::registry::ErrorCode::NotAllowed.as_str();
         let text = why.strip_prefix(code).map_or(why.as_str(), |t| t.trim_start_matches(": "));
         d.rejections.push(Rejection::new("", code, text));

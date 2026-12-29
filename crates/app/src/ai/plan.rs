@@ -1095,13 +1095,13 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         _ => None,
     };
     let locked = super::storey_lock::before(&cx.ed.model, own)?;
-    let access = super::access::before(&cx.ed.model)?;
     let mut held = locked.runs();
     let rebuilt = match own {
         Some(pid) => super::project_plan::own_runs(&cx.ed.model, pid)?,
         None => vec![],
     };
     held.extend(&rebuilt);
+    let access = super::access::before(&cx.ed.model)?;
     // derived tables once per item, as the Apply recomputes them once (`exec::exec_all`)
     cx.ed.model.hold_derived();
     // a plan moves a device and its run in separate steps: nothing is judged in between
@@ -1111,7 +1111,10 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
     let settled = cx.ed.model.settle_derived();
     let res = match run {
         Ok(r) => r.and_then(|steps| settled.map(|()| steps).map_err(PlanError::from)),
-        Err(panic) => std::panic::resume_unwind(panic),
+        Err(panic) => {
+            access.end(&cx.ed.model);
+            std::panic::resume_unwind(panic)
+        }
     };
     let refused = |m: &Model| match locked.refusal(m)? {
         None => access.refusal(m),
@@ -1123,6 +1126,7 @@ pub fn compile_one(cx: &mut CompileCx<'_>, op: &PlanOp) -> Result<Vec<ModelStep>
         None if ddc_geom::cancel::met() => Err(ddc_model::Error::Cancelled.into()),
         None => Ok(steps),
     });
+    access.end(&cx.ed.model);
     // the Apply holds the same runs around the same steps (`exec::exec_held`)
     let res = res.map(|mut steps| {
         if !rebuilt.is_empty() && !steps.is_empty() {

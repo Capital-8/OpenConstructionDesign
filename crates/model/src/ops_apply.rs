@@ -236,6 +236,25 @@ impl Model {
         }
     }
 
+    /// [`Model::apply_envelope_then`] for a program that writes by itself: a kind `access` forbids
+    /// takes the whole step back, and so does a check that cannot be made.
+    pub fn apply_envelope_kept<T>(
+        &mut self,
+        access: &crate::access::Access,
+        env: &Envelope,
+        progress: &mut dyn FnMut(usize, usize),
+        then: impl FnOnce(&mut Model, &Receipt) -> Result<T, Error>,
+    ) -> Result<(Receipt, T), Rejection> {
+        let was = access.before(self).map_err(|e| model_rejection(&e))?;
+        let out = self.apply_envelope_then(env, progress, |m, r| {
+            let t = then(m, r)?;
+            was.allow(m)?;
+            Ok(t)
+        });
+        was.end(self);
+        out
+    }
+
     /// A plan step's envelope: its own undo step on a scratch copy (no transaction open), inside
     /// the Apply transaction otherwise.
     pub fn apply_envelope_step(&mut self, env: &Envelope) -> Result<Receipt, Rejection> {

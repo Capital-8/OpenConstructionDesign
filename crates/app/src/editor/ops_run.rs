@@ -25,9 +25,20 @@ use std::sync::{Arc, OnceLock};
 /// `loss` and `journal_seq`).
 pub type OpsReceipt = ddc_model::Receipt;
 
+/// Asked once the envelope is written; its error takes the write back.
+pub type Check<'a> = &'a mut dyn FnMut(&Model) -> Result<(), ddc_model::Error>;
+
 /// The seam to the model's envelope lowering.
 pub trait EnvelopeExec: Send + Sync {
     fn apply(&self, m: &mut Model, env: &Envelope) -> Result<OpsReceipt, ddc_model::Error>;
+
+    /// [`Self::apply`] with `check` before the write counts; the editor takes back what an
+    /// executor without a transaction of its own leaves behind an error.
+    fn apply_if(&self, m: &mut Model, env: &Envelope, check: Check<'_>) -> Result<OpsReceipt, ddc_model::Error> {
+        let r = self.apply(m, env)?;
+        check(&*m)?;
+        Ok(r)
+    }
 }
 
 /// Default until the model lowering is linked: refuses, the model stays as it is.
@@ -82,11 +93,17 @@ impl Editor {
     /// Apply an envelope as one undo step; redo replays the same envelope.
     /// On error the model, the undo and the redo stacks are unchanged.
     pub fn run_ops(&mut self, env: Envelope) -> Result<OpsReceipt, ddc_model::Error> {
+        self.run_ops_if(env, &mut |_| Ok(()))
+    }
+
+    /// [`Self::run_ops`] with a last word of `check` on what was written: its error leaves the
+    /// model, both stacks and a running script recording as they were.
+    pub fn run_ops_if(&mut self, env: Envelope, check: Check<'_>) -> Result<OpsReceipt, ddc_model::Error> {
         let env = Arc::new(self.frozen(env)?);
         let dups = crate::room_watch::snapshot(&self.model);
         ddc_model::take_loose_railings();
         ddc_model::take_left_open();
-        let (receipt, n) = self.exec_ops(&env)?;
+        let (receipt, n) = exec_on(&mut self.model, &env, check)?;
         if n == 0 {
             // nothing written: an undo step here would undo an earlier edit
             self.status = Some(crate::tr("edst.no_changes", &[]));
@@ -113,7 +130,7 @@ impl Editor {
         let mut scratch = Scratch::of(&self.model)?;
         let m = scratch.model();
         let shead = m.change_head();
-        let (receipt, _) = exec_on(m, &env)?;
+        let (receipt, _) = exec_on(m, &env, &mut |_| Ok(()))?;
         let ch = m.changes_since(shead);
         let mut touched: BTreeSet<String> = ch.rows.keys().cloned().collect();
         if ch.all {
@@ -145,7 +162,7 @@ impl Editor {
 
     /// Redo of `Cmd::Ops`: the same envelope on the same base.
     pub(super) fn replay_ops(&mut self, env: &Arc<Envelope>) -> Result<Cmd, ddc_model::Error> {
-        let (_, n) = self.exec_ops(env)?;
+        let (_, n) = exec_on(&mut self.model, env, &mut |_| Ok(()))?;
         self.reload()?;
         Ok(Cmd::Ops(env.clone(), n))
     }
@@ -158,11 +175,6 @@ impl Editor {
         }
         crate::ai::freeze::freeze(self, None, &env)
             .map_err(|r| ddc_model::Error::Invalid(r.to_string()))
-    }
-
-    /// Run the executor and count its journal entries; an error leaves no entry behind.
-    fn exec_ops(&mut self, env: &Envelope) -> Result<(OpsReceipt, u32), ddc_model::Error> {
-        exec_on(&mut self.model, env)
     }
 
     /// Envelope of the wall tool for straight segments of the current type, level and height.
@@ -284,9 +296,10 @@ impl Editor {
     }
 }
 
-fn exec_on(m: &mut Model, env: &Envelope) -> Result<(OpsReceipt, u32), ddc_model::Error> {
+/// Runs the executor and counts its journal entries; an error leaves no entry behind.
+fn exec_on(m: &mut Model, env: &Envelope, check: Check<'_>) -> Result<(OpsReceipt, u32), ddc_model::Error> {
     let top = m.op_top()?;
-    match exec().apply(m, env) {
+    match exec().apply_if(m, env, check) {
         Ok(r) => {
             let n = m.journal_len_since(top)?;
             Ok((r, n))

@@ -3741,17 +3741,26 @@ impl UiSession {
         let pushes = ed.pushes;
         let locked = super::storey_lock::before(&ed.model, None)?;
         let access = super::access::before(&ed.model)?;
-        let run = ddc_model::with_held_runs(locked.runs(), || ed.run_ops(env));
+        // inside the write: what is refused, or cannot be checked, never becomes a step
+        let mut refused = None;
+        let run = ddc_model::with_held_runs(locked.runs(), || {
+            ed.run_ops_if(env, &mut |m| {
+                let why = match locked.refusal(m)? {
+                    None => access.refusal(m)?,
+                    why => why,
+                };
+                refused.clone_from(&why);
+                why.map_or(Ok(()), |w| Err(ddc_model::Error::Invalid(w)))
+            })
+        });
+        access.end(&ed.model);
+        if let Some(why) = refused {
+            return Err(AiError::Model(why));
+        }
         if ed.pushes == pushes {
             // no undo step: the executor wrote nothing or rolled its write back
             run?;
             return Err(AiError::EmptyPlan);
-        }
-        // the step is written: a check that cannot be made takes it back like a refusal
-        let kinds = access.refusal(&ed.model).unwrap_or_else(|e| Some(e.to_string()));
-        if let Some(why) = locked.refusal(&ed.model)?.or(kinds) {
-            ed.drop_last_step();
-            return Err(AiError::Model(why));
         }
         let mut reload_error = run.err().map(|e| e.to_string());
         let seq = match ed.model.op_top() {

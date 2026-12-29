@@ -2,9 +2,11 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 use super::*;
 use crate::ai::plan::{CompiledPlan, ModelStep};
+use crate::ai::session::{ProposalState, Proposals};
 use crate::ai::{exec, history};
 use crate::editor::Editor;
-use ddc_model::{OpeningSpec, WallSpec};
+use ddc_ai::registry::{CmdError, ErrorCode};
+use ddc_model::{Error, OpeningSpec, WallSpec};
 use std::sync::Arc;
 
 fn wall_at(ed: &Editor, x: f64) -> WallSpec {
@@ -45,46 +47,14 @@ fn refused(m: &Model, kinds: &[Kind], sql: &str) -> bool {
     out
 }
 
-/// A new table belongs to a kind or is named as free, so no element is left out by oversight.
-#[test]
-fn every_table_of_the_model_is_decided() {
-    let m = Model::open(":memory:").unwrap();
-    let list = |sql: &str| -> Vec<String> {
-        let mut st = m.sql().prepare(sql).unwrap();
-        let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
-        v
-    };
-    let tables = list("SELECT name FROM main.sqlite_master WHERE type='table' ORDER BY name");
-    assert!(tables.len() > 100, "{}", tables.len());
-    let held = |t: &str| {
-        FIXED.iter().any(|f| f.0 == t)
-            || VARIED.contains(&t)
-            || PARTS.iter().any(|p| p.0 == t)
-            || KEYED.iter().any(|k| k.0 == t)
-    };
-    let free = |t: &str| FREE.contains(&t) || t.ends_with("_qty") || FREE_PREFIX.iter().any(|p| t.starts_with(p));
-    let open: Vec<_> = tables.iter().filter(|t| held(t) == free(t)).collect();
-    assert!(open.is_empty(), "in no list, or in two: {open:?}");
-    let named = PARTS.iter().map(|p| (p.0, p.1)).chain(KEYED.iter().flat_map(|k| [(k.0, k.1), (k.0, k.2)]));
-    for (t, c) in named.filter(|(t, _)| tables.iter().any(|x| x == t)) {
-        let cols = list(&format!("SELECT name FROM pragma_table_info('{t}')"));
-        assert!(cols.iter().any(|x| x == c), "{t}.{c}: {cols:?}");
-    }
-    for (_, _, of) in PARTS {
-        assert!(FIXED.iter().any(|f| f.0 == *of) || VARIED.contains(of), "{of}");
-    }
-    // every kind can be read
-    let all = Kind::ALL.iter().fold(Access::default(), |a, k| a.with(*k, false));
-    assert_eq!(all.before(&m).unwrap().refusal(&m).unwrap(), None);
-}
-
 #[test]
 fn a_project_without_a_choice_allows_everything_and_reads_nothing() {
     let (mut ed, w, _) = house();
     let a = Access::of(&ed.model).unwrap();
     assert!(a.all() && Kind::ALL.iter().all(|k| a.allows(*k)));
     let was = before(&ed.model).unwrap();
-    assert!(was.rows.is_empty());
+    let made: i64 = ed.model.sql().query_row("SELECT count(*) FROM temp.sqlite_master WHERE name GLOB 'ddc_w*'", [], |r| r.get(0)).unwrap();
+    assert_eq!(made, 0, "no watch is made");
     ed.model.sql().execute("UPDATE wall SET height=9.0 WHERE id=?1", [w]).unwrap();
     assert_eq!(was.refusal(&ed.model).unwrap(), None);
     let out = a.held(&mut ed.model, |m| m.add_level("Top", 9.0));
@@ -124,18 +94,6 @@ fn a_wall_is_not_deleted_with_a_forbidden_door_in_it() {
     ed.model.delete_wall(w).unwrap();
     let why = was.refusal(&ed.model).unwrap().expect("refused");
     assert!(why.contains(&format!("opening:{d} [doors_windows]")), "{why}");
-}
-
-#[test]
-fn a_component_is_of_the_kind_its_category_says() {
-    assert_eq!(of_family("door", "?"), Kind::Openings);
-    assert_eq!(of_family("window", "?"), Kind::Openings);
-    assert_eq!(of_family("no such category", "?"), Kind::Components);
-    assert_eq!(of_word("IfcBeam"), Kind::Structure);
-    assert_eq!(of_word("IfcDoor"), Kind::Openings);
-    assert_eq!(of_word("IfcWallStandardCase"), Kind::Walls);
-    assert_eq!(of_word("IfcSlab"), Kind::Floors);
-    assert_eq!(of_word(""), Kind::Forms);
 }
 
 fn add_a_wall(ed: &mut Editor, x: f64) -> Result<(), crate::ai::AiError> {
@@ -220,7 +178,7 @@ fn the_refusal_names_the_kind_and_the_setting() {
         let t = |k: &str| crate::tr_in(l, k, &[]);
         let said = crate::with_test_locale(l, || said(&format!("model: {why}"))).expect("a refusal of this module");
         assert!(said.contains(&format!("wall:{w}")), "{said}");
-        assert!(said.contains(&Kind::Walls.name(&t)) && said.contains(&t("ai.access.title")), "{said}");
+        assert!(said.contains(&name(Kind::Walls, &t)) && said.contains(&t("ai.access.title")), "{said}");
     }
     assert_eq!(said("not_allowed: another refusal"), None);
 }
@@ -228,7 +186,34 @@ fn the_refusal_names_the_kind_and_the_setting() {
 #[test]
 fn every_kind_has_a_name_in_the_catalog() {
     let c = ddc_ui::Catalog::new(ddc_ui::Lang::En);
-    for k in Kind::ALL.iter().flat_map(|k| k.name_keys()).chain(&["ai.access.title", "ai.access.hint", "ai.access.refused"]) {
+    for k in Kind::ALL.iter().flat_map(|k| name_keys(*k)).chain(&["ai.access.title", "ai.access.hint", "ai.access.refused"]) {
         assert_ne!(c.t(k), *k);
     }
+}
+
+/// A refused card, and one whose check cannot be made, leave what the person can redo.
+#[test]
+fn a_refused_card_keeps_the_redo_and_writes_nothing() {
+    use crate::editor::ops_run::set_thread_exec;
+    set_thread_exec(Some(Arc::new(crate::ops_exec::ModelExec)));
+    let (mut ed, _, _) = house();
+    add_a_wall(&mut ed, 20.0).unwrap();
+    ed.undo();
+    forbid(&ed.model, &[Kind::Walls]);
+    let env = ed.wall_envelope(&[(ddc_geom::v2(0.0, 9.0), ddc_geom::v2(5.0, 9.0))]).unwrap();
+    let state = |ed: &Editor| (walls(ed), ed.model.op_top().unwrap(), ed.can_undo(), ed.redo_entry_top());
+    let was = state(&ed);
+    assert!(was.3.is_some());
+    let mut cards = Proposals::default();
+    let id = cards.add("a", env.clone(), Default::default(), ed.model.change_head());
+    let why = crate::ops_exec::apply_proposal(&mut ed, &mut cards, id).unwrap_err();
+    assert!(why.contains("[walls]"), "{why}");
+    assert_eq!(cards.get(id).unwrap().state, ProposalState::Waiting);
+    assert_eq!(state(&ed), was);
+    let broken = ed.run_ops_if(env, &mut |_| Err(Error::Invalid("the check broke".into())));
+    assert!(broken.unwrap_err().to_string().contains("the check broke"));
+    assert_eq!(state(&ed), was);
+    ed.redo();
+    assert_eq!(walls(&ed), 2, "the person's redo still goes");
+    set_thread_exec(None);
 }
