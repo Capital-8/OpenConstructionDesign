@@ -300,8 +300,10 @@ fn a_refusal_says_what_to_do() {
     let m = &mut fx.ed.model;
     let e = set(m, "wall", wall, "top_auto", "1").unwrap_err().to_string();
     assert!(e.contains("top_profile"), "{e}");
-    let e = set(m, "opening", open, "wall", "2").unwrap_err().to_string();
-    assert!(e.contains("along"), "{e}");
+    let e = set(m, "opening", open, "wall", "north").unwrap_err().to_string();
+    assert!(e.contains("give a whole number"), "{e}");
+    let e = set(m, "opening", open, "wall", "999999").unwrap_err().to_string();
+    assert!(e.contains("no host wall 999999"), "{e}");
     let e = set(m, "wall", wall, "level", "attic").unwrap_err().to_string();
     assert!(e.contains("E1 top"), "{e}");
     let e = set(m, "roof", roof, "ring", "big").unwrap_err().to_string();

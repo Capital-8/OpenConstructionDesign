@@ -1162,8 +1162,8 @@ mod tests {
     #[test]
     fn a_hatch_alone_does_not_store_the_typical_conductivity() {
         let mut m = Model::open(":memory:").unwrap();
-        physics::write_materials(&mut m, &[("concrete".into(), None, Some("dots".into()))]).unwrap();
-        let s = m.material_rows().unwrap().remove(0).spec;
+        physics::write_materials(&mut m, &[("reinforced concrete".into(), None, Some("dots".into()))]).unwrap();
+        let s = m.material_rows().unwrap().into_iter().find(|r| r.spec.name == "reinforced concrete").unwrap().spec;
         assert_eq!((s.hatch.as_str(), s.conductivity), ("dots", None));
     }
 

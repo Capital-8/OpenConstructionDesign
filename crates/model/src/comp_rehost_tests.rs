@@ -2,6 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! "Change host" against places and volumes worked out by hand.
 
+use rusqlite::types::Value;
+
 use crate::modify::Target;
 use crate::{
     CeilingSpec, CompHost, CompSpec, Error, FieldErr, LayerSpec, Model, RoofKind, RoofSpec, SlabSpec, Swing, TagHost, WallSpec,
@@ -125,7 +127,7 @@ fn one_element_goes_through_every_kind_of_host_and_stays_the_same() {
     let mut s = house(":memory:");
     let t = boxed(&mut s.m, "Plug", "face", false);
     let c = s.put(t, (2.0, 0.1, 1.0), CompHost::Wall(s.a));
-    s.m.set_mark(TagHost::Comp(c), "P7").unwrap();
+    s.m.set_prop("comp", c, "mark", Some((Value::Text("P7".into()), ""))).unwrap();
     s.stands(c, (2.0, 0.1, 1.0), "on the left face of a");
     let faces = |s: &House| (s.matrix(c)[1], s.matrix(c)[5]);
     let front = faces(&s);
@@ -161,7 +163,8 @@ fn one_element_goes_through_every_kind_of_host_and_stays_the_same() {
     assert_eq!(s.m.components(None).unwrap(), vec![c]);
     let end = s.m.component(c).unwrap();
     assert_eq!((end.ctype, end.values), (spec.ctype, spec.values));
-    assert_eq!(s.m.mark(TagHost::Comp(c)).unwrap(), "P7");
+    let mark = s.m.props("comp", c).unwrap().into_iter().find(|p| p.0 == "mark").map(|p| p.1);
+    assert_eq!(mark, Some(Value::Text("P7".into())));
     assert!(s.m.check_integrity().unwrap().is_empty());
 }
 
