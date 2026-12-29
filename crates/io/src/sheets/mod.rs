@@ -1466,6 +1466,7 @@ pub fn compose_stamped(
                     // a room name moves off a wall, a stair or a run onto the free floor of its room
                     let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
                     let named = !tag.hand && tag.elbow.is_none() && tag.cat == TagCat::Room;
+                    let mut by_leader = false;
                     if let Some(room) = style.filter(|_| named).and_then(|s| s.room_at(tag.anchor)) {
                         let ring: Vec<Vec<[f64; 2]>> = room.iter().map(|q| q.iter().map(|p| tf(*p)).collect()).collect();
                         let taken = declutter::box_edges(&blocks);
@@ -1489,6 +1490,7 @@ pub fn compose_stamped(
                             let taken: Vec<[f64; 4]> = words_of(&pen, first).chain(blocks.iter().copied()).chain(bubbles_at.iter().copied()).chain(chain_texts.iter().map(|t| t.rect())).collect();
                             if let Some((b, lead)) = declutter::free_spot([2.0 * bx, 2.0 * by], at, &taken, &walls) {
                                 c = [(b[0] + b[2]) / 2.0, (b[1] + b[3]) / 2.0];
+                                by_leader = true;
                                 pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
                             }
                         }
@@ -1501,13 +1503,8 @@ pub fn compose_stamped(
                         }
                     }
                     // a room name at the edge of a cropped view stands whole inside it
-                    if !tag.hand && tag.cat == TagCat::Room {
-                        for (k, half) in [bx, by].into_iter().enumerate() {
-                            let (lo, hi) = (rect[k] + half, rect[k] + rect[k + 2] - half);
-                            if lo < hi && c[k] > rect[k] && c[k] < rect[k] + rect[k + 2] {
-                                c[k] = c[k].clamp(lo, hi);
-                            }
-                        }
+                    if !tag.hand && tag.cat == TagCat::Room && !by_leader {
+                        c = declutter::hold_in(c, [bx, by], rect, &walls, &blocks);
                     }
                     let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);
                     blocks.push([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by]);

@@ -90,9 +90,14 @@ pub(super) fn meet(a: &Seg, b: &Seg) -> bool {
 /// unless a size line, a stair, a cut wall or another label runs under it; then the nearest free
 /// place square to its opening, on either side, else about it, never on the opening itself. It
 /// keeps off the `faint` lines (frames, door swings) as well where it can. With no free place it
-/// runs over a size line rather than over a label or a wall, and else stays.
+/// runs over a size line rather than over a label or a wall, and else stays. Its leader runs
+/// through no cut line unless every one does: in a wall closed at the cut, in a cut family.
 pub(super) fn tag_place(c: [f64; 2], at: [f64; 2], h: [f64; 2], [under, walls, faint]: [&[Seg]; 3], taken: &[Box4]) -> [f64; 2] {
     let boxed = |p: [f64; 2]| [p[0] - h[0], p[1] - h[1], p[0] + h[0], p[1] + h[1]];
+    let reach = (c[0] - at[0]).hypot(c[1] - at[1]).max(h[0].max(h[1])) + 10.0 + h[0] + h[1];
+    let all = [at[0] - reach, at[1] - reach, at[0] + reach, at[1] + reach];
+    let near = |v: &[Seg]| -> Vec<Seg> { v.iter().filter(|s| crosses(s, all)).copied().collect() };
+    let (under, walls, faint) = (near(under), near(walls), near(faint));
     let off = |p: &[f64; 2]| {
         let b = boxed(*p);
         !over([at[0] - 0.1, at[1] - 0.1, at[0] + 0.1, at[1] + 0.1], b) && !walls.iter().any(|s| crosses(s, b)) && !taken.iter().any(|t| over(*t, b))
@@ -116,15 +121,45 @@ pub(super) fn tag_place(c: [f64; 2], at: [f64; 2], h: [f64; 2], [under, walls, f
             [at[0] + (r + more) * cs, at[1] + (r + more) * sn]
         })
     });
-    // its leader runs through no wall
-    let own = |p: &[f64; 2]| off(p) && !walls.iter().any(|w| meet(w, &(at, *p)));
-    let all: Vec<[f64; 2]> = std::iter::once(c).chain(square).chain(about).filter(own).collect();
+    let mut all: Vec<[f64; 2]> = std::iter::once(c).chain(square).chain(about).filter(off).collect();
+    let own = |p: &[f64; 2]| !walls.iter().any(|w| meet(w, &(at, *p)));
+    if all.iter().any(own) {
+        all.retain(own);
+    }
     let mut places: Vec<[f64; 2]> = all.iter().copied().filter(free).collect();
     if places.is_empty() {
         places = all;
     }
     let clear = places.iter().find(|p| !faint.iter().any(|s| crosses(s, boxed(**p))));
     clear.or(places.first()).copied().unwrap_or(c)
+}
+
+/// Where the name of half size `h` at `c` stands whole in the crop `rect` [x, y, w, h] of its view:
+/// at the edge, or beside it where a wall or another label is in the way.
+pub(super) fn hold_in(c: [f64; 2], h: [f64; 2], rect: Box4, walls: &[Seg], taken: &[Box4]) -> [f64; 2] {
+    let far = [rect[0] + rect[2], rect[1] + rect[3]];
+    let mut to = c;
+    for k in 0..2 {
+        if !(rect[k] < c[k] && c[k] < far[k] && 2.0 * h[k] < far[k] - rect[k]) {
+            return c;
+        }
+        to[k] = c[k].clamp(rect[k] + h[k], far[k] - h[k]);
+    }
+    if to == c {
+        return c;
+    }
+    let r = [to[0] - h[0], to[1] - h[1], to[0] + h[0], to[1] + h[1]];
+    let hard = [walls, &box_edges(taken)].concat();
+    if !hard.iter().any(|s| crosses(s, r)) {
+        return to;
+    }
+    let ring = vec![[rect[0], rect[1]], [far[0], rect[1]], far, [rect[0], far[1]]];
+    // a hair inside: a box on the very edge counts as crossing it
+    let r = [0, 1, 2, 3].map(|k| r[k] + if k < 2 { 0.01 } else { -0.01 });
+    match place_inside(r, &[ring], &hard, &[]) {
+        Some((d, true)) if !walls.iter().any(|w| meet(w, &(c, [to[0] + d[0], to[1] + d[1]]))) => [to[0] + d[0], to[1] + d[1]],
+        _ => to,
+    }
 }
 
 /// Body edges a view shows beyond its cut, on paper; a text stands beside them where it can.
@@ -830,6 +865,29 @@ mod tests {
         // a tag never covers its own opening
         let c = tag_place([0.0, 1.0], [0.0, 0.0], [3.0, 2.0], [&[], &[], &[]], &[]);
         assert!(c[1].abs() >= 2.0, "{c:?}");
+    }
+
+    #[test]
+    fn a_tag_of_a_closed_wall_or_a_cut_family_still_leaves_the_size_line() {
+        let chain: Seg = ([-60.0, 20.0], [60.0, 20.0]);
+        // the cut misses the window: both faces of its wall run on
+        let closed: Vec<Seg> = vec![([-60.0, 1.0], [60.0, 1.0]), ([-60.0, -1.0], [60.0, -1.0])];
+        // the glass of a family round the middle of the opening
+        let glass = box_edges(&[[-20.0, -0.3, 20.0, 0.3]]);
+        for cut in [closed, glass] {
+            let c = tag_place([0.0, 20.0], [0.0, 0.0], [5.0, 3.0], [&[chain], &cut, &[]], &[]);
+            assert!(c[1] + 3.0 < 20.0 && c[1] - 3.0 > 0.0, "{c:?}");
+        }
+    }
+
+    #[test]
+    fn a_name_at_the_edge_of_the_crop_stands_whole_and_off_a_label() {
+        let rect = [0.0, 0.0, 100.0, 80.0];
+        assert_eq!(hold_in([50.0, 40.0], [10.0, 3.0], rect, &[], &[]), [50.0, 40.0]);
+        assert_eq!(hold_in([4.0, 40.0], [10.0, 3.0], rect, &[], &[]), [10.0, 40.0]);
+        let label = [12.0, 36.0, 24.0, 44.0];
+        let c = hold_in([4.0, 40.0], [10.0, 3.0], rect, &[], &[label]);
+        assert!(c[0] >= 10.0 && (c[1] + 3.0 <= 36.0 || c[1] - 3.0 >= 44.0 || c[0] - 10.0 >= 24.0), "{c:?}");
     }
 
     #[test]

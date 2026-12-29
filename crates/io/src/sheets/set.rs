@@ -530,7 +530,7 @@ impl SheetDrawing {
     pub(super) fn clip_view(&mut self, k: usize, r: [f64; 4], more: f64, areas: bool) {
         let wide = [r[0] - more, r[1] - more, r[2] + 2.0 * more, r[3] + 2.0 * more];
         let mut marks = std::mem::take(&mut self.marks);
-        // the frame of a tag the edge cuts goes whole, with its words and its leader's end
+        // the frame of a tag the edge cuts goes whole, with its words and the leader drawn after it
         let cut: Vec<[f64; 4]> = marks
             .iter()
             .filter_map(|(v, m)| match m {
@@ -540,8 +540,18 @@ impl SheetDrawing {
             .filter(|(b, pts)| b[2] - b[0] < 30.0 && b[3] - b[1] < 30.0 && pts.iter().any(|&p| inside(p, wide)) && !pts.iter().all(|&p| inside(p, wide)))
             .map(|(b, _)| b)
             .collect();
+        let mut framed: Option<[f64; 4]> = None;
         marks.retain(|(v, m)| {
             let b = super::dset::mark_box(m);
+            let held = framed.take();
+            if let (true, Mark::Line { pts, closed: false, layer: TAGS, .. }, Some(f)) = (*v == Some(k), m, held) {
+                if [pts.first(), pts.last()].into_iter().flatten().any(|p| f[0] - 0.05 <= p[0] && p[0] <= f[2] + 0.05 && f[1] - 0.05 <= p[1] && p[1] <= f[3] + 0.05) {
+                    return false;
+                }
+            }
+            if matches!(m, Mark::Line { closed: true, layer: TAGS, .. }) && *v == Some(k) {
+                framed = cut.iter().find(|c| **c == b).copied();
+            }
             let on = |c: &[f64; 4]| c[0] - 0.01 <= b[0] && c[1] - 0.01 <= b[1] && b[2] <= c[2] + 0.01 && b[3] <= c[3] + 0.01;
             *v != Some(k) || super::mask::layer_of(m) != TAGS || !cut.iter().any(on)
         });
@@ -2090,10 +2100,11 @@ mod tests {
         for x in [5.0, 50.0] {
             let pts = vec![[x, 40.0], [x + 10.0, 40.0], [x + 10.0, 45.0], [x, 45.0]];
             d.marks.push((Some(0), Mark::Line { pts, closed: true, weight: 0.18, rgb: None, layer: TAGS }));
+            d.marks.push((Some(0), Mark::Line { pts: vec![[x + 10.0, 42.0], [x + 20.0, 42.0]], closed: false, weight: 0.18, rgb: None, layer: TAGS }));
             d.marks.push((Some(0), Mark::Text { pos: [x + 6.0, 41.0], h: 2.5, rot: 0.0, s: "W".into(), rgb: None, layer: TAGS }));
         }
         d.clip(0, [10.0, 10.0, 80.0, 80.0]);
-        assert_eq!(d.marks.len(), 2, "{:?}", d.marks);
+        assert_eq!(d.marks.len(), 3, "{:?}", d.marks);
     }
 
     #[test]
