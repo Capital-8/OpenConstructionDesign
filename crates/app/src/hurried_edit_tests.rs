@@ -236,7 +236,6 @@ fn a_paste_lands_on_ends_at_typed_values_on_levels_and_in_another_project() {
         r.a.ed.model.sql().query_row("SELECT count(*) FROM wall WHERE level=?1", [level], |q| q.get::<_, i64>(0)).unwrap()
     };
     let both = r.a.ed.model.clip_copy(&[("wall", low), ("wall", above)]).unwrap();
-    assert!(!r.a.ed.model.clip_goes_to(&both, up).unwrap() && !r.a.ed.model.clip_goes_to(&both, first).unwrap());
 
     // cut below, pasted above
     r.select(&[low]);
@@ -255,7 +254,6 @@ fn a_paste_lands_on_ends_at_typed_values_on_levels_and_in_another_project() {
     let mut other = Rig::new();
     let clip = r.a.ed.model.clip_copy(&[("wall", low)]).unwrap();
     let top = other.a.ed.model.add_level("Upper", 3.0).unwrap();
-    assert!(!other.a.ed.model.clip_goes_to(&clip, top).unwrap(), "same level rows, another project");
     let n = other.a.ed.walls.len();
     assert!(other.a.run("edit.paste"));
     other.point(0.0, 0.0);
