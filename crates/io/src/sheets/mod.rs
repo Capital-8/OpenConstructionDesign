@@ -1388,7 +1388,7 @@ pub fn compose_stamped(
                             }
                         }
                         if !fits {
-                            let (d, lead) = declutter::outside(tag.rect(), at, &ring);
+                            let (d, lead) = declutter::name_above(tag.rect(), at, &ring);
                             for (q, _) in &mut tag.lines {
                                 *q = [q[0] + d[0], q[1] + d[1]];
                             }
@@ -1471,7 +1471,7 @@ pub fn compose_stamped(
                             }
                         }
                         if !fits {
-                            let (d, lead) = declutter::outside([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by], at, &ring);
+                            let (d, lead) = declutter::name_above([c[0] - bx, c[1] - by, c[0] + bx, c[1] + by], at, &ring);
                             c = [c[0] + d[0], c[1] + d[1]];
                             pen.line(vec![lead.0, lead.1], false, wt.thin, TAGS);
                         }
