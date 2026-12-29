@@ -420,9 +420,18 @@ fn a_refused_code_is_no_refused_key() {
     let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let url = format!("http://{}", l.local_addr().unwrap());
     std::thread::spawn(move || {
-        use std::io::{Read, Write};
+        use std::io::{BufRead, Read, Write};
         let (mut s, _) = l.accept().unwrap();
-        let _ = s.read(&mut [0u8; 4096]);
+        // closing with a part of the request unread resets the connection on Windows
+        let mut r = std::io::BufReader::new(s.try_clone().unwrap());
+        let (mut line, mut len) = (String::new(), 0);
+        while r.read_line(&mut line).is_ok_and(|n| n > 0) && !line.trim().is_empty() {
+            if let Some((k, v)) = line.split_once(':').filter(|(k, _)| k.eq_ignore_ascii_case("content-length")) {
+                len = v.trim().parse().unwrap_or_else(|e| panic!("{k}: {e}"));
+            }
+            line.clear();
+        }
+        let _ = r.read_exact(&mut vec![0u8; len]);
         let _ = s.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
     });
     let c = ddc_link::Client::new(&ddc_link::ErpUrl::parse(&url).unwrap()).unwrap();
