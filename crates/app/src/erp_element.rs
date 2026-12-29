@@ -276,6 +276,9 @@ fn lacks(ui: &mut Ui, a: &EditorApp, w: &Works, acts: &mut Vec<Act>) {
     if w.book.by_key.is_empty() {
         return;
     }
+    // under a title of its own: these counts are not about the selection
+    ui.add_space(space::SM);
+    say(ui, th, Role::BodyStrong, &c.t("erp_revs.cost.title"), None);
     if w.no_price.is_empty() {
         note(ui, a, &c.t("erp_el.all_priced"));
     }
@@ -314,19 +317,17 @@ fn draw(ui: &mut Ui, a: &EditorApp, keys: &Keys, acts: &mut Vec<Act>) {
             note(ui, a, &c.t(text));
         }
     }
-    if let Some(w) = &s.works {
-        lacks(ui, a, w, acts);
-    }
-    if keys.is_empty() {
-        return note(ui, a, &c.t("erp_el.pick"));
-    }
     match (&s.works, keys.as_slice()) {
+        (_, []) => note(ui, a, &c.t("erp_el.pick")),
         (Some(w), [key]) => works(ui, a, w, key),
         (Some(_), _) => note(ui, a, &c.t("erp_el.pick_one")),
         _ => {}
     }
-    if let Some((_, x)) = s.about.as_ref().filter(|(k, _)| k == keys) {
+    if let Some((_, x)) = s.about.as_ref().filter(|(k, _)| k == keys && !k.is_empty()) {
         about(ui, a, x, keys.len(), acts);
+    }
+    if let Some(w) = &s.works {
+        lacks(ui, a, w, acts);
     }
 }
 
