@@ -269,6 +269,7 @@ impl Truss {
             column: false,
             start: s,
             end: e,
+            folds: Default::default(),
         };
         let mut out = vec![];
         for (role, segs) in [(Role::Bottom, &bots), (Role::Top, &tops)] {
