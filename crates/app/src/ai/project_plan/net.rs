@@ -6,7 +6,7 @@
 
 use super::same::{self, One, P3};
 use super::*;
-use ddc_model::{Circuit, CircuitSpec, MepBuild, RunSpec, SysRef};
+use ddc_model::{Circuit, CircuitDevice, CircuitSpec, MepBuild, RunSpec, SysRef};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::ops::Range;
 
@@ -269,6 +269,12 @@ pub(super) fn partners(old: &[(&CircuitSpec, bool)], new: &[(usize, &CircuitSpec
     out
 }
 
+/// Which devices a circuit feeds, whatever their order or loads.
+fn devices_hash(d: &[CircuitDevice]) -> u64 {
+    let all: BTreeSet<(i64, &str)> = d.iter().map(|d| (d.comp, d.connector.as_str())).collect();
+    fnv(&format!("{all:?}"))
+}
+
 pub(super) fn sync(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -320,27 +326,40 @@ pub(super) fn sync(
         }
     }
     let mut free_circs = vec![true; circ_intents.len()];
-    // stored circuits the plan changed: by row, whether a person changed the row since Apply
+    // stored circuits the plan changed, and whether a person changed them since Apply
     let mut ways: Vec<(u32, Rec, bool)> = vec![];
-    for (rel, r) in stored(&*sy, &circuits) {
-        let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else { continue };
-        match (0..circ_intents.len()).find(|&i| free_circs[i] && circ_intents[i] == r.intent) {
-            Some(i) => {
-                free_circs[i] = false;
-                sy.recs.insert(rel, r);
-            }
-            None => {
-                let by_hand = now != r.row;
-                ways.push((rel, r, by_hand));
-            }
-        }
-    }
     // a revised circuit is written over and keeps its id, way and all that hangs on it: the plan
     // gives its devices and cable, and its values too unless a person changed them
     let mut wired: Vec<(usize, u32, Rec, bool)> = vec![];
     if !circuits.is_empty() {
         let all: HashMap<i64, Circuit> = cx.ed.model.circuits(None)?.into_iter().map(|c| (c.id, c)).collect();
-        ways.retain(|w| all.contains_key(&w.1.id));
+        let records = stored(&*sy, &circuits);
+        // devices moved by hand: the record says which ones the project put there
+        let moved = |r: &Rec| {
+            r.what.zip(all.get(&r.id)).is_some_and(|(w, c)| w.0 != devices_hash(&c.spec.devices))
+        };
+        let mine: HashSet<i64> = records.iter().map(|x| x.1.id).collect();
+        let edited: HashSet<i64> = records.iter().filter(|x| moved(&x.1)).map(|x| x.1.id).collect();
+        // the devices of a person's own circuits and of those they rearranged are theirs to place
+        let held: HashSet<(i64, String)> = all
+            .values()
+            .filter(|c| !mine.contains(&c.id) || edited.contains(&c.id))
+            .flat_map(|c| &c.spec.devices)
+            .map(|d| (d.comp, d.connector.clone()))
+            .collect();
+        for (rel, r) in records {
+            let Some(now) = row_hash(&cx.ed.model, &r.table, r.id)? else { continue };
+            match (0..circ_intents.len()).find(|&i| free_circs[i] && circ_intents[i] == r.intent) {
+                Some(i) => {
+                    free_circs[i] = false;
+                    sy.recs.insert(rel, r);
+                }
+                None => {
+                    let by_hand = now != r.row || edited.contains(&r.id);
+                    ways.push((rel, r, by_hand));
+                }
+            }
+        }
         let old: Vec<(&CircuitSpec, bool)> = ways.iter().map(|w| (&all[&w.1.id].spec, w.2)).collect();
         let new: Vec<(usize, &CircuitSpec)> =
             (0..free_circs.len()).filter(|&i| free_circs[i]).map(|i| (i, &build.circuits[i].1)).collect();
@@ -351,19 +370,45 @@ pub(super) fn sync(
         // the project's devices that stay, and those that were never the project's
         let (planned, ours) = (comps(&sy.recs), comps(&sy.prev.recs));
         let stays = |comp: i64| planned.contains(&comp) || !ours.contains(&comp);
+        let partnered: HashSet<usize> = of.iter().flatten().copied().collect();
+        for (i, c) in build.circuits.iter_mut().enumerate() {
+            let had = !c.1.devices.is_empty();
+            // a rearranged circuit still takes the devices this revision adds to the model
+            c.1.devices.retain(|d| !held.contains(&(d.comp, d.connector.clone())));
+            if had && c.1.devices.is_empty() && !partnered.contains(&i) {
+                free_circs[i] = false;
+            }
+        }
+        for ((_, r, _), i) in ways.iter().zip(&of) {
+            let (Some(i), was) = (*i, &all[&r.id].spec) else { continue };
+            let plan = &mut build.circuits[i].1;
+            if edited.contains(&r.id) {
+                plan.devices.retain(|d| !ours.contains(&d.comp));
+                plan.devices.extend(was.devices.iter().filter(|d| stays(d.comp)).cloned());
+            } else {
+                // a device a person added stays on its circuit
+                let kept = was.devices.iter().filter(|d| !ours.contains(&d.comp));
+                let added: Vec<_> = kept.filter(|d| !plan.devices.iter().any(|p| p.comp == d.comp && p.connector == d.connector)).cloned().collect();
+                plan.devices.extend(added);
+            }
+        }
         let fed: HashSet<(i64, String)> = build
             .circuits
             .iter()
             .flat_map(|c| &c.1.devices)
             .map(|d| (d.comp, d.connector.clone()))
             .collect();
-        let unfed = |d: &ddc_model::CircuitDevice| stays(d.comp) && !fed.contains(&(d.comp, d.connector.clone()));
+        let unfed = |d: &CircuitDevice| stays(d.comp) && !fed.contains(&(d.comp, d.connector.clone()));
         for ((rel, r, by_hand), i) in ways.into_iter().zip(of) {
+            let was = &all[&r.id].spec;
             let Some(i) = i else {
                 // a device still there and on no planned circuit keeps the one it has
-                if !by_hand && all[&r.id].spec.devices.iter().any(unfed) {
-                    let why = "the revision plans no circuit for its devices: kept as it was";
-                    skip(cx, &r.table, r.id, why);
+                if was.devices.iter().any(unfed) {
+                    let why = format!(
+                        "circuit \"{}\", way {}: the revised plan has no circuit for its devices, it is kept as it was with its old cable",
+                        was.name, was.number
+                    );
+                    skip(cx, &r.table, r.id, &why);
                     sy.recs.insert(rel, r);
                 } else {
                     gone.push((rel, r));
@@ -371,19 +416,18 @@ pub(super) fn sync(
                 continue;
             };
             free_circs[i] = false;
-            let was = &all[&r.id].spec;
             let plan = &mut build.circuits[i].1;
+            let mut what = r.what;
             if by_hand {
                 let (devices, trace) = (std::mem::take(&mut plan.devices), std::mem::take(&mut plan.trace));
                 *plan = CircuitSpec { devices, trace, ..was.clone() };
                 skip(cx, &r.table, r.id, "changed by hand after Apply: its values are kept, its cable and devices follow the revision");
+            } else {
+                what = Some((devices_hash(&plan.devices), None));
             }
             plan.number = was.number;
-            // a device a person added stays on its circuit
-            let added: Vec<_> = was.devices.iter().filter(|d| !ours.contains(&d.comp) && unfed(d)).cloned().collect();
-            plan.devices.extend(added);
             // the row a person changed keeps the old hash: it is theirs for the next revision too
-            wired.push((i, rel, Rec { intent: circ_intents[i], ..r }, by_hand));
+            wired.push((i, rel, Rec { intent: circ_intents[i], what, ..r }, by_hand));
         }
         // a load a person gave a device stays with the device, whatever circuit it is on now
         let mut loads: HashMap<(i64, &str), f64> = HashMap::new();
@@ -617,7 +661,7 @@ pub(super) fn sync(
             if run {
                 sy.given.insert(id);
             }
-            let what = if run { whats[i] } else { None };
+            let what = if run { whats[i] } else { Some((devices_hash(&build.circuits[i].1.devices), None)) };
             sy.recs.insert(rel, Rec { table: table.to_string(), id, intent, row: 0, what });
             sy.fresh.insert(rel);
         }
