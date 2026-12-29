@@ -119,7 +119,7 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     let (err, text) = s.text("export_ifc", json!({"file": "../out.ifc"}));
     assert!(err && text.contains("plain file name") && !d.join("out.ifc").exists(), "{text}");
     // nothing sends a client to a command line
-    for (name, args) in [("create_elements", json!({"nonsense": 1})), ("render_sheet", json!({})), ("export_dwg", json!({}))] {
+    for (name, args) in [("create_elements", json!({"nonsense": 1})), ("render_sheet", json!({})), ("export_dwg", json!({})), ("export_schedule", json!({})), ("family_export", json!({}))] {
         let (err, text) = s.text(name, args);
         assert!(err && !text.contains("ddc "), "{name}: {text}");
     }
