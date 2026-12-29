@@ -484,7 +484,8 @@ fn detail_notes(prims: &[ViewPrim], roof: &[dset_draft::Band], thick: &dset_draf
         // the further down it goes, the further out: past the names between
         let fall = 0.3 * (at[3] - step * (i as f64 + 0.5) - y).abs();
         let out = if r == 0 { 4.0 * k } else { fall.max(4.0 * k) + 4.0 * r as f64 * k };
-        Some(((col - out).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k), y))
+        // never past the end of its layer
+        Some(((col - out).max(from[i] + (2.0 + 4.0 * (n - 1 - r) as f64) * k).min(b[2] - 6.0 * k), y))
     });
     for (s, (head, at)) in texts.into_iter().zip(room.place(&names, ways).unwrap_or_default()) {
         out.push(note(at, head, s));
