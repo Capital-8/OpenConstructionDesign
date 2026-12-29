@@ -224,10 +224,18 @@ fn build(m: &mut Model, level: i64, walls: &[Wall]) -> Result<Vec<i64>, String> 
     Ok(ids)
 }
 
-/// How far from the end of wall `i` at another wall the drawn strips may run past the mitre or the
-/// face they end at: there a point of a strip may be in no wall.
+/// Near the end of wall `i` at another wall its drawn strip runs past the mitre or the face it ends
+/// at: there a point of it may be in no wall, unless another strip covers it as well.
 fn at_a_node(walls: &[Wall], i: usize, q: V3) -> bool {
     let unit = |w: &Wall| v2((w.b.0 - w.a.0) / w.len(), (w.b.1 - w.a.1) / w.len());
+    let covers = |w: &Wall| {
+        let (d, r) = (unit(w), v2(q.x - w.a.0, q.y - w.a.1));
+        let e = 1e-3;
+        d.dot(r) > e && d.dot(r) < w.len() - e && d.cross(r).abs() < w.thick() / 2.0 - e && q.z < w.h - e
+    };
+    if walls.iter().enumerate().any(|(j, w)| j != i && covers(w)) {
+        return false;
+    }
     walls.iter().enumerate().filter(|(j, _)| *j != i).any(|(_, o)| {
         let (d, e) = (unit(&walls[i]), unit(o));
         // both walls of every pair start at the node or run through it
@@ -254,6 +262,14 @@ fn joined(m: &Model, walls: &[Wall], ids: &[i64]) -> Result<f64, String> {
         }
     }
     Ok(volume(&all))
+}
+
+/// The walls fill at least `hand`: no wedge is missing at the joint.
+fn filled(got: f64, hand: f64) -> Check {
+    match got >= hand * 0.998 {
+        true => Ok(()),
+        false => Err(format!("walls of {got:.6}, by hand at least {hand:.6}")),
+    }
 }
 
 fn polar(l: i32, deg: i32) -> P {
@@ -298,7 +314,8 @@ proptest! {
             let walls = corner(la, lb, deg, vec![ta], vec![tb], h, h);
             let (mut m, l) = model();
             let ids = build(&mut m, l, &walls)?;
-            joined(&m, &walls, &ids).map(|_| ())
+            // the mitre runs through the node, so each wall is its axis length by its thickness
+            filled(joined(&m, &walls, &ids)?, walls.iter().map(|w| w.len() * w.thick() * w.h).sum())
         })())?;
     }
 
@@ -308,7 +325,8 @@ proptest! {
             let walls = corner(la, lb, deg, ta, tb, ha, hb);
             let (mut m, l) = model();
             let ids = build(&mut m, l, &walls)?;
-            joined(&m, &walls, &ids).map(|_| ())
+            // the mitre runs through the node, so each wall is its axis length by its thickness
+            filled(joined(&m, &walls, &ids)?, walls.iter().map(|w| w.len() * w.thick() * w.h).sum())
         })())?;
     }
 
@@ -337,7 +355,9 @@ proptest! {
             ];
             let (mut m, l) = model();
             let ids = build(&mut m, l, &walls)?;
-            joined(&m, &walls, &ids).map(|_| ())
+            let stem = walls[1].len() - walls[0].thick() / 2.0 / (deg as f64).to_radians().sin();
+            let hand = walls[0].len() * walls[0].thick() * h + stem * walls[1].thick() * hs;
+            filled(joined(&m, &walls, &ids)?, hand)
         })())?;
     }
 
