@@ -1669,17 +1669,23 @@ fn material_row(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, kw: f32
             Err(_) => return,
         },
     };
-    let mut done = false;
+    let (mut done, mut left) = (false, false);
     ui_kit::props_at(ui, &format!("geom.{kind}.{id}.material"), kw, |ui| {
         ui_kit::kv_widget(ui, &tr("sp.material", &[]), |ui| {
             let r = ui.add(egui::TextEdit::singleline(&mut text).id(key.with("edit")));
-            done = r.lost_focus() && !ui.input(|i| i.key_pressed(egui::Key::Escape));
+            left = r.lost_focus();
+            done = left && !ui.input(|i| i.key_pressed(egui::Key::Escape));
         });
     });
     if done && (f.get)(&ed.model, id).is_ok_and(|now| now != text.trim()) {
         commit_text(ed, f, id, text.clone());
     }
-    ui.data_mut(|d| d.insert_temp(key, (rk, text)));
+    // a left field shows the model again: Esc and a refusal both drop the typed text
+    if left {
+        ui.data_mut(|d| d.remove::<((u64, u64), String)>(key));
+    } else {
+        ui.data_mut(|d| d.insert_temp(key, (rk, text)));
+    }
 }
 
 pub(crate) fn commit_text(ed: &mut Editor, f: &'static crate::elem::fields::Field, id: i64, text: String) {
