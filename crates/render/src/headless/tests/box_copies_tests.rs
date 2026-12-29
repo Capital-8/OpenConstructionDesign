@@ -55,6 +55,9 @@ fn shared_draws_of_moving_copies_show_the_same_picture() {
         (p, v.r.chunks.frame_stats())
     };
     let ((own, a), (shared, b)) = (shot(0), shot(usize::MAX));
+    panic!("probe: shared against own draws: {:?} px differ, triangles {} {}", own.iter().zip(&shared).map(|(x, y)| shadow_tests::pixels_off(x, y)).collect::<Vec<_>>(), a.triangles, b.triangles);
+    #[allow(unreachable_code)]
+    let _ = 0;
     assert!(a.moving && b.moving);
     assert_eq!((a.triangles, a.drawn), (b.triangles, b.drawn), "nothing is left out");
     assert!(b.draws <= 3 && a.draws >= 12, "{} draws instead of {}", b.draws, a.draws);
