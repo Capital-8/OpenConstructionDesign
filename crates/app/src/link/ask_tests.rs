@@ -426,7 +426,7 @@ fn the_person_picks_the_own_version_or_a_fresh_one() {
         let open = a.ed.project.path().map(Path::to_path_buf);
         match pick {
             Some(panel::Pick::Mine) => assert_eq!(open.as_deref(), Some(mine.as_path())),
-            Some(panel::Pick::Again) => assert_eq!(open, Some(work.join("R1 (2).ddc"))),
+            Some(panel::Pick::Again) => assert_eq!(open, Some(mine.with_file_name("R1 (2).ddc"))),
             None => assert_eq!(a.ed.project_id(), before),
         }
         assert_eq!(panel::linked(&a), pick.is_some());
