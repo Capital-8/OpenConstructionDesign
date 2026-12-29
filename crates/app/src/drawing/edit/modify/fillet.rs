@@ -234,8 +234,8 @@ impl Drawings {
         crate::off_why::gate(ui, enabled, "step", |ui| {
             ui.horizontal(|ui| {
                 ui.label(tr("dwgfillet.radius"));
-                let radius = egui::DragValue::new(&mut self.edit.fillet.radius).speed(0.01).range(0.0..=1000.0);
-                ui.add(crate::ui_kit::local_drag(radius))
+                let radius = egui::DragValue::new(&mut self.edit.fillet.radius).speed(0.01);
+                ui.add(crate::ui_kit::local_drag(radius, 0.0, 1000.0))
                 .on_hover_text(tr("dwgfillet.radius_tip"));
                 let label = tr(if on {
                     "dwgfillet.cancel"
