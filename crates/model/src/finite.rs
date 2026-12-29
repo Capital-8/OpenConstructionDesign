@@ -149,6 +149,11 @@ fn shape(db: &Connection, who: &str) -> Result<String, Error> {
 /// keep rows below zero: a later setting gets the same row in a stamped copy and in its source.
 /// `true` if the file was written to.
 pub(crate) fn stamp_writer(db: &Connection) -> Result<bool, Error> {
+    let kept = crate::old_figures::keep_origin(db)?;
+    Ok(put_writer(db)? || kept)
+}
+
+fn put_writer(db: &Connection) -> Result<bool, Error> {
     let n = db.execute(
         "INSERT INTO meta(rowid, key, value) VALUES(-1, ?1, ?2) \
          ON CONFLICT(key) DO UPDATE SET value = excluded.value WHERE value IS NOT excluded.value",
@@ -175,8 +180,9 @@ pub(crate) fn own_project(db: &Connection) -> bool {
 /// Called by a project save on the finished copy: scans once, and only a clean file gets the
 /// seal. A file with an infinite number keeps the writer stamp, by which it opens again.
 pub(crate) fn write_seal(db: &Connection) -> Result<(), Error> {
+    crate::old_figures::keep_origin(db)?;
     db.execute("DELETE FROM meta WHERE key IN (?1, ?2)", [WRITER_KEY, SEAL_KEY])?;
-    stamp_writer(db)?;
+    put_writer(db)?;
     if first_non_finite(db)?.is_some() {
         return Ok(());
     }
