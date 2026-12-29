@@ -536,9 +536,28 @@ impl SheetDrawing {
             _ => r,
         });
         let r = wide;
+        // a figure whose line the crop took away measures nothing
+        let gone: Vec<usize> = (0..self.marks.len()).filter(|&i| self.marks[i].0 == Some(k) && lone_figure(&self.marks, i, r)).collect();
+        for i in gone.into_iter().rev() {
+            self.marks.remove(i);
+        }
         // a mark cut away takes its link with it
         self.links.retain(|l| l.view != Some(k) || (inside([l.rect[0], l.rect[1]], r) && inside([l.rect[0] + l.rect[2], l.rect[1] + l.rect[3]], r)));
     }
+}
+
+/// Whether mark `i` is the figure of a size at the edge of the crop `r` with no size line left by it.
+fn lone_figure(marks: &[(Option<usize>, Mark)], i: usize, r: [f64; 4]) -> bool {
+    let (vp, Mark::Text { pos, h, rot, s, layer: DIMS, .. }) = &marks[i] else { return false };
+    let b = super::annot::text_rect(*pos, *h, *rot, s);
+    let b = [b[0] - h, b[1] - h, b[2] + h, b[3] + h];
+    if b[0] > r[0] && b[1] > r[1] && b[2] < r[0] + r[2] && b[3] < r[1] + r[3] {
+        return false;
+    }
+    !marks.iter().any(|(v, m)| {
+        let Mark::Line { pts, layer: DIMS, .. } = m else { return false };
+        v == vp && pts.windows(2).any(|w| super::declutter::crosses(&(w[0], w[1]), b))
+    })
 }
 
 /// [`SheetDrawing::clip`] of `marks` into `out`.
@@ -2054,6 +2073,18 @@ mod tests {
             let [(_, Mark::Line { pts, closed: false, .. })] = &out[..] else { panic!("{first}: {out:?}") };
             assert_eq!(pts[..], [[100.0, 60.0], [40.0, 60.0], [40.0, 40.0], [100.0, 40.0]], "begun at {first}");
         }
+    }
+
+    #[test]
+    fn a_figure_goes_with_the_size_line_the_crop_cuts_away() {
+        let mut d = SheetDrawing { width: 100.0, height: 100.0, marks: vec![], transforms: vec![], logo: None, links: vec![] };
+        for y in [9.0, 50.0] {
+            d.marks.push((Some(0), Mark::Line { pts: vec![[0.0, y], [100.0, y]], closed: false, weight: 0.18, rgb: None, layer: DIMS }));
+            d.marks.push((Some(0), Mark::Text { pos: [40.0, y + 1.2], h: 2.5, rot: 0.0, s: format!("{y}"), rgb: None, layer: DIMS }));
+        }
+        d.clip(0, [10.0, 10.0, 80.0, 80.0]);
+        let left: Vec<&str> = d.marks.iter().filter_map(|m| if let Mark::Text { s, .. } = &m.1 { Some(s.as_str()) } else { None }).collect();
+        assert_eq!(left, ["50"]);
     }
 
     #[test]

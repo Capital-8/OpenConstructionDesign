@@ -294,6 +294,8 @@ pub struct Demolition {
 pub struct PhaseIndex {
     pub phases: Vec<Phase>,
     rows: HashMap<&'static str, HashMap<i64, ElemPhase>>,
+    /// The wall of each opening, where walls have phases of their own.
+    hosts: HashMap<i64, i64>,
 }
 
 impl PhaseIndex {
@@ -321,7 +323,15 @@ impl PhaseIndex {
                 );
             }
         }
-        Ok(Self { phases, rows })
+        let mut hosts = HashMap::new();
+        if rows.contains_key("wall") {
+            let mut st = db.prepare_cached("SELECT id, wall FROM opening")?;
+            for x in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+                let (o, w) = x?;
+                hosts.insert(o, w);
+            }
+        }
+        Ok(Self { phases, rows, hosts })
     }
 
     pub(crate) fn rows(&self) -> impl Iterator<Item = (&'static str, &HashMap<i64, ElemPhase>)> {
@@ -355,7 +365,22 @@ impl PhaseIndex {
             })
     }
 
+    /// A door or a window is never there without its wall, whichever of them holds the phase.
     pub fn status(&self, kind: &str, id: i64, view_phase: i64) -> PhaseStatus {
+        use PhaseStatus as S;
+        let own = self.own_status(kind, id, view_phase);
+        let wall = match self.hosts.get(&id) {
+            Some(w) if kind == "opening" => self.own_status("wall", *w, view_phase),
+            _ => return own,
+        };
+        match (own, wall) {
+            (S::Future | S::Gone, _) => own,
+            (_, S::Future | S::Gone | S::Demolished) => wall,
+            _ => own,
+        }
+    }
+
+    fn own_status(&self, kind: &str, id: i64, view_phase: i64) -> PhaseStatus {
         let e = self.get(kind, id);
         let (Some(p), Some(c)) = (self.pos(view_phase), self.pos(e.created)) else {
             return PhaseStatus::Existing;
@@ -1786,6 +1811,13 @@ mod tests {
         assert!(before.0 == 1 && before.1 > 0, "{before:?}");
         m.demolish(&[("wall", w)], demo).unwrap();
         assert_eq!(count(&m), (0, 0));
+        m.undo().unwrap();
+        assert_eq!(count(&m), before);
+        // the phase set on the wall alone, as the properties do
+        m.set_element_phases(&[("wall", w)], None, Some(Some(demo))).unwrap();
+        assert_eq!(count(&m), (0, 0));
+        let shown = m.phase_index().unwrap();
+        assert_eq!((shown.status("opening", o, demo), shown.status("opening", o, new)), (PhaseStatus::Demolished, PhaseStatus::Gone));
     }
 
     #[test]

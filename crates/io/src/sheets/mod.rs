@@ -1416,7 +1416,7 @@ pub fn compose_stamped(
                             .collect();
                         let taken: Vec<[f64; 4]> = blocks.iter().copied().chain(chain_texts.iter().map(|t| t.rect())).collect();
                         // the wider frame of a window tag
-                        c = declutter::tag_place(c, at, [bx + hh * 0.6, by], &under, &walls, &taken);
+                        c = declutter::tag_place(c, at, [bx + hh * 0.6, by], [&under, &walls, &faint], &taken);
                     }
                     // a room name moves off a wall, a stair or a run onto the free floor of its room
                     let r = [c[0] - bx, c[1] - by, c[0] + bx, c[1] + by];
@@ -1426,6 +1426,15 @@ pub fn compose_stamped(
                         let way = (c, [c[0] + d[0], c[1] + d[1]]);
                         if !walls.iter().any(|w| declutter::meet(w, &way)) {
                             c = way.1;
+                        }
+                    }
+                    // a room name at the edge of a cropped view stands whole inside it
+                    if !tag.hand && tag.cat == TagCat::Room {
+                        for (k, half) in [bx, by].into_iter().enumerate() {
+                            let (lo, hi) = (rect[k] + half, rect[k] + rect[k + 2] - half);
+                            if lo < hi && c[k] > rect[k] && c[k] < rect[k] + rect[k + 2] {
+                                c[k] = c[k].clamp(lo, hi);
+                            }
                         }
                     }
                     let turn = |q: [f64; 2]| turn_pt(c, tag.angle, q);

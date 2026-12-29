@@ -296,6 +296,16 @@ impl Ctx<'_> {
             .take(if it.fixed { 1 } else { ASIDE.len() })
             .map(|a| (at(it.pa, first + a), at(it.pb, first + a)))
             .filter(|(da, db)| (!ends.0 || on(*da)) && (!ends.1 || on(*db)))
+            // never through a wall into the next room, a door in that wall or not
+            .filter(|(da, _)| {
+                let p = at(it.pa, first);
+                let v = [da[0] - p[0], da[1] - p[1]];
+                !(1..10).any(|k| {
+                    let t = len * f64::from(k) / 10.0;
+                    let q = [p[0] + it.u[0] * t, p[1] + it.u[1] * t];
+                    walls.iter().any(|w| super::declutter::meet(w, &(q, [q[0] + v[0], q[1] + v[1]])))
+                })
+            })
             .map(|(da, db)| (da, db, slides.clone()))
             .collect()
     }
@@ -342,7 +352,9 @@ impl Ctx<'_> {
                         let text = along(it.s.clone(), c, it.u, it.up, self.wt.dim_text, num(self.dim, "text_gap"));
                         let r = grow(text.rect());
                         let on = |v: &[super::declutter::Seg]| v.iter().any(|w| super::declutter::crosses(w, r));
-                        if placed.iter().any(|p| hit(&r, p)) || strict > 0 && on(walls) || strict > 1 && on(faint) {
+                        // slid past its line's end, but not through a wall
+                        let through = s != 0.0 && walls.iter().any(|w| super::declutter::meet(w, &(mid, c)));
+                        if placed.iter().any(|p| hit(&r, p)) || strict > 0 && (on(walls) || through) || strict > 1 && on(faint) {
                             continue;
                         }
                         found = Some((da, db, text, r));

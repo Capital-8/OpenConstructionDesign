@@ -87,26 +87,33 @@ pub(super) fn meet(a: &Seg, b: &Seg) -> bool {
 }
 
 /// Where the door or window tag of half size `h`, set at `c` for the opening at `at`, stands: there,
-/// unless a size line or a stair runs under it; then the first place about its opening that is free
-/// of those, of the cut `walls` and of the `taken` boxes, and `c` when there is none.
-pub(super) fn tag_place(c: [f64; 2], at: [f64; 2], h: [f64; 2], under: &[Seg], walls: &[Seg], taken: &[Box4]) -> [f64; 2] {
+/// unless a size line, a stair, a cut wall or another label runs under it; then the nearest free
+/// place square to its opening, on either side, else about it, and `c` when there is none. It
+/// keeps off the `faint` lines (frames, door swings) as well where it can.
+pub(super) fn tag_place(c: [f64; 2], at: [f64; 2], h: [f64; 2], [under, walls, faint]: [&[Seg]; 3], taken: &[Box4]) -> [f64; 2] {
     let boxed = |p: [f64; 2]| [p[0] - h[0], p[1] - h[1], p[0] + h[0], p[1] + h[1]];
-    if !under.iter().any(|s| crosses(s, boxed(c))) {
-        return c;
-    }
     let free = |p: &[f64; 2]| {
         let b = boxed(*p);
         !under.iter().chain(walls).any(|s| crosses(s, b)) && !taken.iter().any(|t| t[2].min(b[2]) > t[0].max(b[0]) && t[3].min(b[3]) > t[1].max(b[1]))
     };
+    if free(&c) {
+        return c;
+    }
     let d = [c[0] - at[0], c[1] - at[1]];
-    let r = d[0].hypot(d[1]).max(h[0].max(h[1]));
+    let far = d[0].hypot(d[1]);
+    let r = far.max(h[0].max(h[1]));
+    let n = if far > 1e-9 { [d[0] / far, d[1] / far] } else { [0.0, 1.0] };
+    let near = (h[0] * n[0].abs() + h[1] * n[1].abs()).ceil() as i64;
+    let square = (near..=(r + 6.0).ceil() as i64).flat_map(|k| [k as f64, -(k as f64)]).map(|k| [at[0] + n[0] * k, at[1] + n[1] * k]);
     let about = [0.0, 3.0, 6.0].into_iter().flat_map(|more| {
         (0..8).map(move |k| {
             let (sn, cs) = (f64::from(k) * std::f64::consts::FRAC_PI_4).sin_cos();
             [at[0] + (r + more) * cs, at[1] + (r + more) * sn]
         })
     });
-    std::iter::once([at[0] - d[0], at[1] - d[1]]).chain(about).find(free).unwrap_or(c)
+    let places: Vec<[f64; 2]> = square.chain(about).filter(free).collect();
+    let clear = places.iter().find(|p| !faint.iter().any(|s| crosses(s, boxed(**p))));
+    clear.or(places.first()).copied().unwrap_or(c)
 }
 
 /// Body edges a view shows beyond its cut, on paper; a text stands beside them where it can.
@@ -723,12 +730,16 @@ mod tests {
     }
 
     #[test]
-    fn a_tag_leaves_a_size_line_for_the_other_side_of_its_opening() {
+    fn a_tag_leaves_a_size_line_for_the_nearest_free_place_at_its_opening() {
         let chain: Seg = ([0.0, 20.0], [100.0, 20.0]);
         let wall: Seg = ([0.0, 1.0], [30.0, 1.0]);
-        let got = tag_place([50.0, 20.0], [50.0, 0.0], [5.0, 3.0], &[chain], &[wall], &[]);
-        assert_eq!(got, [50.0, -20.0]);
-        assert_eq!(tag_place([50.0, 30.0], [50.0, 0.0], [5.0, 3.0], &[chain], &[wall], &[]), [50.0, 30.0]);
+        let frame: [Seg; 2] = [([30.0, 1.0], [70.0, 1.0]), ([30.0, -1.0], [70.0, -1.0])];
+        let place = |c: f64, taken: &[Box4]| tag_place([50.0, c], [50.0, 0.0], [5.0, 3.0], [&[chain], &[wall], &frame], taken);
+        assert_eq!(place(20.0, &[]), [50.0, 5.0], "close to the window, not as far off as it was");
+        assert_eq!(place(30.0, &[]), [50.0, 30.0], "a free one stays");
+        let name = [40.0, 3.0, 60.0, 12.0];
+        assert_eq!(place(20.0, &[name]), [50.0, -5.0], "the other side");
+        assert_eq!(place(8.0, &[name]), [50.0, -5.0], "off another label too");
     }
 
     #[test]
