@@ -270,6 +270,16 @@ pub fn show(
                         acts.push(Act::Open(url));
                     }
                 }
+                let feedback = ChipParts {
+                    icon: "issues".into(),
+                    label: cat.t("feedback.button"),
+                    keys: String::new(),
+                    enabled: true,
+                    reason: String::new(),
+                };
+                if chip(ui, &th, &feedback) {
+                    acts.push(Act::Run(crate::shell::feedback_win::COMMAND.into()));
+                }
             });
             if !ddc_ui::help::has_help(cat.lang) {
                 ui.label(th.rich(Role::Caption, &cat.t("help_nav.help.english_only")));

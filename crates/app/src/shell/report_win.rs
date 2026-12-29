@@ -8,6 +8,7 @@
 use crate::off_why::Why as _;
 use crate::shell::form_pic::{Pic, WAIT_FRAMES};
 use crate::shell::EditorApp;
+use crate::shell::feedback_win as feedback;
 use crate::ui_kit::{self as kit, DialogSize};
 use crate::ai::ui::kit::Button;
 use ddc_ui::notify::Level;
@@ -558,6 +559,8 @@ struct State {
     tried: bool,
     /// Size of the project file on disk, when it has one.
     model_size: Option<u64>,
+    /// The bundle was saved or the text copied: the window offers the form.
+    sent: bool,
 }
 
 const PREVIEW_MAX_H: f32 = 140.0;
@@ -628,6 +631,8 @@ fn take_shot(ctx: &egui::Context) -> Option<Vec<u8>> {
 enum Act {
     Save,
     Copy,
+    Form,
+    GitHub,
     Close,
 }
 
@@ -661,7 +666,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                     ..Form::default()
                 };
                 st.error = None;
-                st.tried = false;
+                (st.tried, st.sent) = (false, false);
                 st.model_size = app
                     .ed
                     .model
@@ -686,6 +691,15 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 ctx.copy_text(text);
                 let msg = app.sh.cat.t("report.copied");
                 app.sh.toasts.push(Level::Info, msg, None);
+                st.sent = true;
+            }
+            Some(Act::Form) => {
+                let url = feedback::community_url(feedback::Kind::Bug);
+                ctx.open_url(egui::OpenUrl::new_tab(url));
+            }
+            Some(Act::GitHub) => {
+                let url = feedback::github_url(feedback::Kind::Bug);
+                ctx.open_url(egui::OpenUrl::new_tab(url));
             }
             Some(Act::Save) => save(app, &mut st),
             None => {}
@@ -727,7 +741,7 @@ fn save(app: &mut EditorApp, st: &mut State) {
             let p = dir.display().to_string();
             let msg = app.sh.cat.tf("report.saved", &[("path", p.as_str())]);
             app.sh.toasts.push(Level::Info, msg, None);
-            st.stage = Stage::Idle;
+            (st.error, st.sent) = (None, true);
         }
         Err(e) => st.error = Some(app.sh.cat.tf("report.failed", &[("err", e.as_str())])),
     }
@@ -775,6 +789,7 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
         tried,
         model_size,
         crash,
+        sent,
         ..
     } = st;
     kit::Dialog::new(FORM_KEY, c.t("report.title"), DialogSize::Form)
@@ -823,6 +838,18 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
             if let Some(e) = error.as_deref() {
                 kit::error_note(ui, e);
             }
+            if *sent {
+                ui.add_space(space::SM);
+                caption(ui, th, &c.t("feedback.after"));
+                ui.horizontal_wrapped(|ui| {
+                    if Button::secondary(&c.t("feedback.open_form")).show(ui, th).clicked() {
+                        act = Some(Act::Form);
+                    }
+                    if Button::secondary("GitHub").show(ui, th).clicked() {
+                        act = Some(Act::GitHub);
+                    }
+                });
+            }
             kit::dialog_footer(ui, |ui| {
                 if Button::primary(&c.t("report.save")).show(ui, th).clicked() {
                     if form.ready() {
@@ -838,7 +865,8 @@ fn window(app: &EditorApp, ctx: &egui::Context, st: &mut State) -> Option<Act> {
                 if copy.clicked() {
                     act = Some(Act::Copy);
                 }
-                if kit::cancel_button(ui, c.t("report.cancel")).clicked() {
+                let close = if *sent { "feedback.close" } else { "report.cancel" };
+                if kit::cancel_button(ui, c.t(close)).clicked() {
                     act = Some(Act::Close);
                 }
             });

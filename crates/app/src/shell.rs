@@ -78,6 +78,7 @@ mod tab_strip;
 pub(crate) mod prop_rows;
 pub mod recover_rows;
 pub mod recover_win;
+pub mod feedback_win;
 pub mod report_win;
 pub(crate) mod form_pic;
 pub mod licenses_win;
@@ -172,6 +173,7 @@ pub const REGISTER: &[fn(&mut EditorApp)] = &[
     crate::roof_edge_tools::register,
     crate::help::register,
     report_win::register,
+    feedback_win::register,
     licenses_win::register,
     crate::edit3d::register,
     crate::solid_tools::register,
@@ -1741,6 +1743,7 @@ impl EditorApp {
         crate::help::frame(self, ctx);
         crate::ix_card::frame(self, ctx);
         crate::update::frame(self, ctx);
+        feedback_win::frame(self, ctx);
         report_win::frame(self, ctx);
         crate::issues_ui::frame(self, ctx);
         licenses_win::frame(self, ctx);
