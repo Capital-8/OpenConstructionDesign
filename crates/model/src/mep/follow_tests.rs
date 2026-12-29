@@ -446,3 +446,20 @@ fn device_steps_of_a_plan_wait_for_one_recompute_and_give_the_same_model() {
         assert_eq!(one_by_one.len(), planned.len());
     }
 }
+
+#[test]
+fn a_disjoined_move_of_a_run_or_a_device_leaves_the_joined_runs() {
+    let (mut m, l) = model();
+    let cw = m.add_mep_system("CW", SystemKind::ColdWater).unwrap();
+    let main = m.add_mep_run(&pipe(cw, l, vec![(0.0, 0.0, 1.0), (4.0, 0.0, 1.0)])).unwrap();
+    let branch = m.add_mep_run(&pipe(cw, l, vec![(2.0, 0.0, 1.0), (2.0, 2.0, 1.0)])).unwrap();
+    let was = m.mep_run(branch).unwrap();
+    m.move_disjoined(&[crate::Target::MepRun(main)], (0.0, -1.0)).unwrap();
+    assert_eq!(m.mep_run(branch).unwrap(), was);
+    assert_eq!(m.mep_run(main).unwrap().points[0], (0.0, -1.0, 1.0));
+    let (mut m, _, _, comp, stub) = diffuser_on_main();
+    let was = m.mep_run(stub).unwrap();
+    m.move_disjoined(&[crate::Target::Component(comp)], (1.0, 0.0)).unwrap();
+    assert_eq!(m.mep_run(stub).unwrap(), was);
+    assert_eq!(m.component(comp).unwrap().at.0, 4.0);
+}
