@@ -432,7 +432,7 @@ fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, c: &Cach
     ui.label(egui::RichText::new(tr("schm.ui.cats")).strong());
     ui.horizontal_wrapped(|ui| {
         for (c, on) in Cat::ALL.iter().zip(f.cats.iter_mut()) {
-            widgets::checkbox(ui, th, on, &c.title_in(ru));
+            widgets::checkbox(ui, th, on, &c.title_in(crate::flag_lang(ru)));
         }
     });
     let lang = crate::flag_lang(ru);
@@ -645,7 +645,7 @@ fn draft_panel(
             ru,
             "schm.ui.change",
             &[
-                ("cat", &c.cat.title_in(ru)),
+                ("cat", &c.cat.title_in(crate::flag_lang(ru))),
                 ("id", &c.id.to_string()),
                 ("col", &c.column),
                 ("before", &c.before),
@@ -852,6 +852,9 @@ mod tests {
                 let (ctx, mut th) = driven_ctx();
                 let id = egui::Id::new(("ddc.dialog", "schedules_multi"));
                 let mut pass = |ev: Vec<egui::Event>| pass_on(&ctx, &mut th, id, (1600.0, 1400.0), ev, &mut |c| window(c, &mut e, false));
+                pass(vec![]);
+                let walls = Cat::Walls.title_in(lang);
+                assert!(pass(vec![]).controls.iter().any(|c| c.label == walls), "the categories speak {lang:?}: {walls}");
                 for label in [add, save] {
                     let mut at = None;
                     for _ in 0..40 {
