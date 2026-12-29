@@ -302,8 +302,9 @@ impl Ctx<'_> {
 
     /// Draws the internal dimensions whose figure has a place clear of every text and tag already
     /// on the view, of the cut `walls`, of the whole blocks of the `tags` and of the dimensions
-    /// drawn before it; the rest are left out. Returns how many were drawn.
-    pub fn flush_inner(&self, pen: &mut Pen, items: Vec<InnerDim>, walls: &[super::declutter::Seg], tags: &[Rect]) -> usize {
+    /// drawn before it; the rest are left out. A figure keeps off the `faint` lines (door swings,
+    /// frames of openings, stairs) where it can. Returns how many were drawn.
+    pub fn flush_inner(&self, pen: &mut Pen, items: Vec<InnerDim>, walls: &[super::declutter::Seg], faint: &[super::declutter::Seg], tags: &[Rect]) -> usize {
         const CLEAR: f64 = 0.3;
         let grow = |r: Rect| [r[0] - CLEAR, r[1] - CLEAR, r[2] + CLEAR, r[3] + CLEAR];
         let hit = |a: &Rect, b: &Rect| a[2].min(b[2]) > a[0].max(b[0]) && a[3].min(b[3]) > a[1].max(b[1]);
@@ -329,10 +330,10 @@ impl Ctx<'_> {
             // off the walls; where that leaves the figure no place at all it may stand on one, as
             // a size read with effort is worth more than none
             let mut found = None;
-            'find: for strict in [2, 1, 0] {
+            'find: for strict in [3, 2, 1, 0] {
                 for (da, db, slides) in self.inner_lines(&it, walls) {
                     let own = (da, db);
-                    if strict == 2 && (tags.iter().any(|t| super::declutter::crosses(&own, *t)) || lines.iter().any(|l| beside(&own, l))) {
+                    if strict == 3 && (tags.iter().any(|t| super::declutter::crosses(&own, *t)) || lines.iter().any(|l| beside(&own, l))) {
                         continue;
                     }
                     let mid = [(da[0] + db[0]) / 2.0, (da[1] + db[1]) / 2.0];
@@ -340,7 +341,8 @@ impl Ctx<'_> {
                         let c = [mid[0] + it.u[0] * s, mid[1] + it.u[1] * s];
                         let text = along(it.s.clone(), c, it.u, it.up, self.wt.dim_text, num(self.dim, "text_gap"));
                         let r = grow(text.rect());
-                        if placed.iter().any(|p| hit(&r, p)) || strict > 0 && walls.iter().any(|w| super::declutter::crosses(w, r)) {
+                        let on = |v: &[super::declutter::Seg]| v.iter().any(|w| super::declutter::crosses(w, r));
+                        if placed.iter().any(|p| hit(&r, p)) || strict > 0 && on(walls) || strict > 1 && on(faint) {
                             continue;
                         }
                         found = Some((da, db, text, r));
