@@ -1450,7 +1450,7 @@ pub struct Chunks {
     cpu_rows: HashMap<(u32, u64), CpuRows>,
     cull_view: u32,
     /// The adapter was still at work when this frame began (`perf::Pace::begin`).
-    pub(crate) busy: bool,
+    pub(crate) adapter_busy: bool,
     /// Nothing opens, moves or shows through the solids of this frame, so faces turned away stay hidden.
     pub(crate) closed: bool,
     #[cfg(test)]
@@ -1512,7 +1512,7 @@ impl Default for Chunks {
             cpu_cull: false,
             cpu_rows: HashMap::new(),
             cull_view: 0,
-            busy: false,
+            adapter_busy: false,
             closed: false,
             #[cfg(test)]
             whole_boxes: false,
@@ -2248,7 +2248,7 @@ impl Chunks {
         let big = self.big;
         let moving = big && self.motion.moving();
         let lean = big && !self.motion.settled();
-        self.motion.pace.begin(web_time::Instant::now(), moving, self.busy, &cfg);
+        self.motion.pace.begin(web_time::Instant::now(), moving, self.adapter_busy, &cfg);
         let k = if moving { cfg.moving_scale } else { 1.0 };
         let min_px = if lean { cfg.cull_px * k } else { 0.0 };
         let (mut culled, mut lod, mut occluded) = (0usize, 0usize, 0usize);
