@@ -412,6 +412,13 @@ struct Ramp {
     zs: Vec<f64>,
 }
 
+/// The spans of a bridge between its supports, each by its first and last bay line.
+fn runs_between(bays: usize, piers: usize) -> Vec<(usize, usize)> {
+    let mut at: Vec<usize> = (0..=piers + 1).map(|j| bays * j / (piers + 1)).collect();
+    at.dedup();
+    at.windows(2).map(|w| (w[0], w[1])).collect()
+}
+
 /// A bridge. Kinds: girder (two deep plate girders), truss (Pratt side trusses), arch
 /// (tied arch with hangers), cable_stayed (pylon and fan stays). Common: deck, cross beams,
 /// wind bracing in the deck plane, bearings on abutments (and on `piers` interior piers),
@@ -425,12 +432,15 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let width = o.len_in("width", 4.0, 1.5, 40.0)?;
     let deck_z = o.len_in("deck_z", 6.0, 0.5, 200.0)?;
     let bays = o.int("bays", 12, 2, 400)? as usize;
-    let depth = o.len_in("depth", span / 12.0, 0.5, 60.0)?;
+    let piers = o.int("piers", 0, 0, 8)? as usize;
+    let runs = runs_between(bays, piers);
+    let run_len = |(a, b): (usize, usize)| span * ((b - a) as f64 / bays as f64);
+    let clear = runs.iter().map(|x| run_len(*x)).fold(0.0, f64::max);
+    let depth = o.len_in("depth", (clear / 12.0).max(0.5), 0.5, 60.0)?;
     let rise = o.len_in("rise", span / 5.0, 1.0, 300.0)?;
     let pylon_h = o.len_in("pylon_h", span * 0.4, 3.0, 400.0)?;
     let pylon_at = o.num("pylon_at", 0.35, 0.1, 0.9)?;
     let angle = o.ang("angle", 0.0)?;
-    let piers = o.int("piers", 0, 0, 8)? as usize;
     let slope = o.num("ramp_slope", 0.0, 0.0, 0.12)?;
     let ramp_bay = o.len_in("ramp_bay", 10.0, 3.0, 30.0)?;
     let deck_t = o.len_in("deck", 0.2, 0.05, 1.0)?;
@@ -471,8 +481,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let xs: Vec<f64> = (0..=bays).map(|i| span * i as f64 / bays as f64).collect();
     let d = |i: usize, s: f64| v(xs[i], s * w2, deck_z);
     let lw = |p: V3| turn(v(org.x + p.x, org.y + p.y, org.z + p.z), org, angle);
-    let mut kp: Vec<usize> = (1..=piers).map(|j| bays * j / (piers + 1)).filter(|k| *k > 0 && *k < bays).collect();
-    kp.dedup();
+    let kp: Vec<usize> = runs[1..].iter().map(|x| x.0).collect();
     let pyl: Option<usize> = (kind == "cable_stayed").then(|| ((pylon_at * bays as f64).round() as usize).clamp(1, bays - 1));
     let off = w2 + 0.8;
     let leg = |s: f64, z: f64| v(xs[pyl.unwrap_or(1)], s * off, z);
@@ -589,12 +598,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
             }
         }
     }
-    // each span between supports: its first and last bay line
-    let ends: Vec<usize> = std::iter::once(0).chain(kp.iter().copied()).chain([bays]).collect();
-    let runs: Vec<(usize, usize)> = ends.windows(2).map(|w| (w[0], w[1])).collect();
-    let run_len = |(a, b): (usize, usize)| span * (b - a) as f64 / bays as f64;
     let run_of = |i: usize| runs.iter().copied().find(|x| i < x.1).unwrap_or((0, bays));
-    let clear = runs.iter().map(|x| run_len(*x)).fold(0.0, f64::max);
     let defl_rule = "defl_bridge";
     // two nodes at every inner bay line, in the order of `crit_nodes`
     let own: Vec<f64> = (1..bays).flat_map(|i| [run_len(run_of(i)) / r.get(defl_rule); 2]).collect();

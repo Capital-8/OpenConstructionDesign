@@ -457,6 +457,21 @@ fn span_to_depth_is_that_of_the_longest_span_between_supports() {
     }
 }
 
+/// A truss without a given depth gets one that suits its spans; a given depth stays.
+#[test]
+fn the_default_depth_of_a_truss_follows_its_longest_span() {
+    for piers in 0..=2 {
+        for (depth, ratio) in [("", 12.0), (", depth = 5", 60.0 / (piers + 1) as f64 / 5.0)] {
+            let r = ok(&format!(
+                "local g, info = bridge{{kind = 'truss', span = 60, bays = 12, piers = {piers}, size = false{depth}}}\nprint('K ratio ' .. info.check.span_depth)\n{SAID}"
+            ));
+            assert!((num(&r, "ratio") - ratio).abs() < 1e-6, "{piers} piers{depth}: {}", num(&r, "ratio"));
+            let warned = r.log.iter().any(|l| l.starts_with("N span/depth "));
+            assert!(!warned || !depth.is_empty(), "{piers} piers: it warns about its own default: {:?}", r.log);
+        }
+    }
+}
+
 /// Spans of 20 and 30 m: the long one governs, against 30 m / 400 and not against the mean.
 #[test]
 fn unequal_spans_are_held_against_their_own_length() {

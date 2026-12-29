@@ -260,6 +260,42 @@ fn a_saved_project_does_not_change_on_opening() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// A bridge stored by a release whose default depth was 1/12 of the whole length keeps that
+/// depth, though its script would give another one today.
+#[test]
+fn a_saved_bridge_keeps_its_depth_on_opening_and_recalculation() {
+    let dir = std::env::temp_dir().join(format!("ddc_script_bridge_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("bridge.ddc");
+    let script = |depth: &str| format!("bridge{{kind = 'truss', span = 60, bays = 12, piers = 1, size = false{depth}}}");
+    let top = |q: &[SolidQty]| q.iter().map(|x| x.bbox[5]).fold(f64::MIN, f64::max);
+    let (want, id) = {
+        let mut m = Model::open(path.to_str().unwrap()).unwrap();
+        let l = m.add_level("L1", 0.0).unwrap();
+        apply(&mut m, l, &script(", depth = 5"));
+        let stored = ddc_model::Recipe {
+            id: 0,
+            name: "bridge".into(),
+            script: script(""),
+            params_json: "{}".into(),
+            hash: "of the run then".into(),
+            version: 1,
+        };
+        let id = m.recipe_add(&stored, &[]).unwrap();
+        (solids(&m), id)
+    };
+    assert!(top(&want) > 11.0 && top(&solids(&build(&script("")))) < 9.5, "today's default is another");
+    for _ in 0..2 {
+        let mut m = Model::open(path.to_str().unwrap()).unwrap();
+        assert_eq!(solids(&m), want, "after opening");
+        m.recalculate().unwrap();
+        assert_eq!(solids(&m), want, "after a recalculation");
+        assert_eq!(m.recipe(id).unwrap().unwrap().hash, "of the run then");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn turned_bodies_undo_and_export_to_step() {
     let mut m = Model::open(":memory:").unwrap();
