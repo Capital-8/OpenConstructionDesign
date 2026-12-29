@@ -1,0 +1,11 @@
+# The view template window over a plan.
+size 1800x1300
+scale 1
+sample-demo house
+mode select
+quiet
+fit
+frames 6
+run view.template
+frames 8
+shot window.png
