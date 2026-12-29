@@ -2237,6 +2237,28 @@ mod tests {
         (Scene::new(m), cam)
     }
 
+    /// The colours of a model do not fade when the point looked at comes close to the eye (a walk,
+    /// a detail before the building): the haze lies behind the model, not on it.
+    #[test]
+    fn a_near_target_does_not_put_haze_on_the_model() {
+        let (s, far) = box_on_plate();
+        let mut near = far.clone();
+        near.to_first_person(0.5);
+        let shot = |cam: &OrbitCamera| {
+            let mut v = Views::new(&s, 1, (160, 100)).ok()?;
+            v.sky = Some(crate::style::SkyPreset::Noon);
+            Some(v.frame(std::slice::from_ref(cam)).remove(0))
+        };
+        let (Some(a), Some(b)) = (shot(&far), shot(&near)) else { return gpu_skipped(NO_PICTURE) };
+        // the plate beside the box and the box
+        for p in [Vec3::new(2.0, 2.0, 0.0), Vec3::new(2.5, -2.0, 0.0), Vec3::new(0.0, 0.0, 2.0)] {
+            let c = far.project(p, 1.6);
+            let (x, y) = (((c.x * 0.5 + 0.5) * 160.0) as usize, ((0.5 - c.y * 0.5) * 100.0) as usize);
+            let i = (y * 160 + x) * 4;
+            assert!(diff(&a[i..i + 3], &b[i..i + 3]) <= 8, "{p}: {:?} to {:?}", &a[i..i + 3], &b[i..i + 3]);
+        }
+    }
+
     /// A wall folded by 24 degrees is shaded smooth across the fold. Seen at a grazing angle from
     /// its lit side, the smooth normal near the fold leans past the eye; the face still shows its
     /// lit side (the side is the triangle's, not the bent normal's), not a dark patch.
