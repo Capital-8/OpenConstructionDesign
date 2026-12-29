@@ -47,7 +47,8 @@ class BundleManifest(unittest.TestCase):
     def test_assets_merge_locale_fragments_and_are_marked_on_demand(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        ui = Path(tmp.name)
+        ui = Path(tmp.name) / "crates/ui"  # the terms are read two levels up: stay inside tmp
+        ui.mkdir(parents=True)
         for code, frags in {"en": {"a.json": {"k": "en"}}, "ru": {"a.json": {"k": "ru"}},
                             "de": {"a.json": {"k": "a", "x": "1"}, "b.json": {"k": "b"}}, "fr": {}}.items():
             (ui / "data/i18n" / code).mkdir(parents=True)
