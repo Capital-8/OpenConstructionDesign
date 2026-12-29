@@ -595,7 +595,7 @@ pub fn build_def(ed: &Editor, def: &MultiDef, lang: Lang, scope: Option<&super::
     let idle = def.filters.iter().filter(|f| !f.1.trim().is_empty() && !known(&f.0));
     lost.extend(idle.map(|f| crate::tr_in(lang, "schm.filter_lost", &[("k", &f.0)])));
     notes.extend(lost.iter().cloned());
-    let used = def.group.iter().chain(def.sort.iter().map(|s| &s.0)).chain(def.format.iter().map(|r| &r.key));
+    let used = def.group.iter().chain(def.sort.iter().map(|s| &s.0)).chain(def.format.iter().map(|r| &r.key).filter(|k| !k.is_empty()));
     for k in used {
         if !known(k) {
             notes.push(crate::tr_in(lang, "schm.unknown_col", &[("k", k)]));
@@ -663,7 +663,7 @@ fn hidden_cols(parts: &[Table], origin: &[(usize, usize)], def: &MultiDef) -> Ve
         .map(|f| &f.0)
         .chain(&def.group)
         .chain(def.sort.iter().map(|s| &s.0))
-        .chain(def.format.iter().map(|r| &r.key));
+        .chain(def.format.iter().map(|r| &r.key).filter(|k| !k.is_empty()));
     let mut out: Vec<(Col, Vec<Val>)> = vec![];
     for k in keys {
         let shown = k == "cat" || def.columns.iter().any(|c| matches!(c, ColSpec::Param(p) if p == k));
