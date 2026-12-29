@@ -542,10 +542,31 @@ fn resolve_joins(built: &mut [Built], beams: &[(i64, BeamSpec)]) {
             }
             // shared end of another beam
             let fwd = if k == 0 { -u } else { u }; // towards the joint
-            let other_end = at_end
+            let mates: Vec<(usize, bool, V3)> = at_end
                 .get(&key(p))
-                .and_then(|v| v.iter().find(|(j, _)| *j != i))
-                .copied();
+                .into_iter()
+                .flatten()
+                .filter(|(j, _)| *j != i)
+                .filter_map(|&(j, s)| snapshot[j].axis_dir().map(|d| (j, s, if s { d } else { -d })))
+                .collect();
+            // of three or more, two that run on in one line are one beam and the others end at its side
+            let in_line = |a: V3, b: V3| a.dot(b) < -0.9998;
+            let auto = |j: usize, s: bool| {
+                (if s { beams[j].1.join_start } else { beams[j].1.join_end }) == BeamJoin::Auto
+            };
+            let mut other_end = mates.first().map(|m| (m.0, m.1));
+            if mates.len() > 1 && mode == BeamJoin::Auto && mates.iter().all(|m| auto(m.0, m.1)) {
+                let through = mates
+                    .iter()
+                    .filter(|m| mates.iter().any(|o| in_line(m.2, o.2)) && m.2.dot(fwd).abs() < 0.94)
+                    .max_by(|a, b| snapshot[a.0].shape.size().0.total_cmp(&snapshot[b.0].shape.size().0));
+                if let Some(m) = mates.iter().find(|m| in_line(m.2, -fwd)) {
+                    other_end = Some((m.0, m.1));
+                } else if let Some((cap, _)) = through.and_then(|m| side_face(&snapshot[m.0], p, body, false)) {
+                    caps[k] = Some(cap);
+                    continue;
+                }
+            }
             if let Some((j, at_start)) = other_end {
                 let om = &snapshot[j];
                 let Some(ou) = om.axis_dir() else {
@@ -1531,6 +1552,31 @@ mod tests {
             end_ext: 0.0,
             join_start: BeamJoin::Auto,
             join_end: BeamJoin::Auto,
+        }
+    }
+
+    /// Two beams run through a node and a third comes from the side: it ends at their face,
+    /// whatever the order they were drawn in.
+    #[test]
+    fn a_third_beam_ends_at_the_side_of_two_in_line() {
+        let ends = [(4.0, 0.0), (-3.0, 0.0), (0.0, 5.0)];
+        for order in [[0, 1, 2], [0, 2, 1], [2, 0, 1]] {
+            let (mut m, l0, _) = setup();
+            let t = m.add_member_type("R", &Shape::Rect { b: 0.3, h: 0.5 }, "Concrete").unwrap();
+            for i in order {
+                let (x, y) = ends[i];
+                let id = m.add_beam(&beam(l0, t, (0., 0., 3.), (x, y, 3.))).unwrap();
+                assert!(id > 0);
+            }
+            let all: Vec<i64> = {
+                let mut st = m.sql().prepare("SELECT id FROM beam ORDER BY id").unwrap();
+                let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+                v
+            };
+            for (id, i) in all.into_iter().zip(order) {
+                let l = [4.0, 3.0, 5.0 - 0.15][i];
+                near(m.beam_quantities(id).unwrap().volume, l * 0.15, &format!("beam {i} of {order:?}"));
+            }
         }
     }
 
