@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Kesit: çizgi bitişini seçin, görünüm çizginin soluna bakar · Boşluk görünümü çevir · Esc noktayı bırak",
  "palette.did_you_mean": "Bunu mu demek istediniz…",
- "warn.roof_later": "Çatıdan geçen duvarlar model denetimiyle kontrol edilir"
+ "warn.roof_later": "Çatıdan geçen duvarlar model denetimiyle kontrol edilir",
+ "warn.toast": "⚠ {n}: {text}"
 }

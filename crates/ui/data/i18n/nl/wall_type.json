@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Overgangsweerstand moet nul of meer zijn",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-waarde",
  "wall_type.lib.title": "Bibliotheek wandtypen",
  "wall_type.lib.import": "Kopiëren uit project…",
  "wall_type.lib.purge": "Ongebruikte opschonen…",

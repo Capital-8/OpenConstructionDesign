@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "La résistance superficielle doit être supérieure ou égale à zéro",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Coefficient U",
  "wall_type.lib.title": "Bibliothèque des types de mur",
  "wall_type.lib.import": "Copier depuis le projet…",
  "wall_type.lib.purge": "Purger les types inutilisés…",

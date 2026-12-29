@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Rezistența superficială trebuie să fie zero sau mai mare",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Coeficient U",
  "wall_type.lib.title": "Biblioteca tipurilor de pereți",
  "wall_type.lib.import": "Copiază din proiect…",
  "wall_type.lib.purge": "Curăță neutilizate…",

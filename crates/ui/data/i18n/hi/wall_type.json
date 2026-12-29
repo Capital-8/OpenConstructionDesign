@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "सतह प्रतिरोध शून्य या अधिक होना चाहिए",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-मान",
  "wall_type.lib.title": "दीवार प्रकार लाइब्रेरी",
  "wall_type.lib.import": "प्रोजेक्ट से कॉपी करें…",
  "wall_type.lib.purge": "अप्रयुक्त हटाएँ…",

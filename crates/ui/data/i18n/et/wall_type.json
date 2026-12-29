@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Pinnatakistus peab olema null või suurem",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-väärtus",
  "wall_type.lib.title": "Seinatüüpide raamatukogu",
  "wall_type.lib.import": "Kopeeri projektist…",
  "wall_type.lib.purge": "Puhasta kasutamata…",

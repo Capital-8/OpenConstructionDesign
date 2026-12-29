@@ -197,5 +197,6 @@
  },
  "hint.section.next": "Presjek: odaberite kraj linije, pogled gleda lijevo od nje · Space preokreni pogled · Esc odbaci točku",
  "palette.did_you_mean": "Jeste li mislili na…",
- "warn.roof_later": "Zidovi koji probijaju krov provjeravaju se provjerom modela"
+ "warn.roof_later": "Zidovi koji probijaju krov provjeravaju se provjerom modela",
+ "warn.toast": "⚠ {n}: {text}"
 }

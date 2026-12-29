@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Бет каршылыгы нөл же андан чоң болушу керек",
  "wall_type.wt.unit_u": "Вт/(м²·К)",
  "wall_type.wt.unit_r": "м²·К/Вт",
+ "wall_type.wt.u": "U мааниси",
  "wall_type.lib.title": "Дубал түрлөрүнүн китепканасы",
  "wall_type.lib.import": "Долбоордон көчүрүү…",
  "wall_type.lib.purge": "Колдонулбагандарды тазалоо…",

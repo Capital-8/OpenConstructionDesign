@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Ang resistensya ng ibabaw ay dapat zero o higit pa",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-value",
  "wall_type.lib.title": "Library ng uri ng dingding",
  "wall_type.lib.import": "Kopyahin mula sa proyekto…",
  "wall_type.lib.purge": "Linisin ang hindi ginagamit…",

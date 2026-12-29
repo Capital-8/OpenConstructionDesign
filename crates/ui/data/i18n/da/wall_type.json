@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Overgangsisolansen skal være nul eller mere",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-værdi",
  "wall_type.lib.title": "Vægtypebibliotek",
  "wall_type.lib.import": "Kopiér fra projekt…",
  "wall_type.lib.purge": "Ryd ubrugte…",

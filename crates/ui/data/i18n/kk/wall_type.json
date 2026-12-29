@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Бет кедергісі нөл немесе одан үлкен болуы керек",
  "wall_type.wt.unit_u": "Вт/(м²·К)",
  "wall_type.wt.unit_r": "м²·К/Вт",
+ "wall_type.wt.u": "U мәні",
  "wall_type.lib.title": "Қабырға түрлері кітапханасы",
  "wall_type.lib.import": "Жобадан көшіру…",
  "wall_type.lib.purge": "Пайдаланылмағандарды тазалау…",

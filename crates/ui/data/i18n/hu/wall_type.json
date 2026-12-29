@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "A felületi ellenállás nulla vagy nagyobb lehet",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "U-érték",
  "wall_type.lib.title": "Faltípus-könyvtár",
  "wall_type.lib.import": "Másolás projektből…",
  "wall_type.lib.purge": "Nem használtak archiválása…",

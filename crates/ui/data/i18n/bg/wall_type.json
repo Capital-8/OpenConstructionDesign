@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "Повърхностното съпротивление трябва да е нула или повече",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "Коефициент U",
  "wall_type.lib.title": "Библиотека с типове стени",
  "wall_type.lib.import": "Копиране от проект…",
  "wall_type.lib.purge": "Изчистване на неизползваните…",

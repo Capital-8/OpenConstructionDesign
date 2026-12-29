@@ -70,6 +70,7 @@
  "wall_type.wt.bad_surface": "התנגדות פני השטח חייבת להיות אפס או יותר",
  "wall_type.wt.unit_u": "W/(m²·K)",
  "wall_type.wt.unit_r": "m²·K/W",
+ "wall_type.wt.u": "ערך U",
  "wall_type.lib.title": "ספריית סוגי קירות",
  "wall_type.lib.import": "העתק מהפרויקט…",
  "wall_type.lib.purge": "נקה סוגים לא בשימוש…",

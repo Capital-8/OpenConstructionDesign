@@ -194,5 +194,6 @@
  },
  "hint.section.next": "Kesim: chiziq oxirini tanlang, ko'rinish uning chap tomoniga qaraydi · Space ko'rinishni ag'darish · Esc nuqtani tashlash",
  "palette.did_you_mean": "Balki shuni nazarda tutgandirsiz…",
- "warn.roof_later": "Tomdan o‘tib chiqqan devorlar modelni tekshirishda aniqlanadi"
+ "warn.roof_later": "Tomdan o‘tib chiqqan devorlar modelni tekshirishda aniqlanadi",
+ "warn.toast": "⚠ {n}: {text}"
 }
