@@ -3966,8 +3966,8 @@ mod tests {
         }
     }
 
-    /// What stands on the band, by use: no rarer command is a button, and no rarer group keeps its
-    /// large buttons, where folding that group would give a more used one its next richer form.
+    /// What stands on the band, by use: beyond the main tool of its group no rarer command is a
+    /// button, and none is large, where folding it would give a more used group its next button.
     #[test]
     fn a_rarer_group_never_takes_the_room_of_a_more_used_one() {
         let (mut bad, mut table, mut pairs) = (vec![], vec![], 0);
@@ -3989,12 +3989,13 @@ mod tests {
                     // the daily commands of all groups come first: only the others can give way
                     let others = || go.items.iter().filter(|p| rare.items[p.item].daily.is_none());
                     let Some(least) = others().map(|p| (true, rare.items[p.item].priority)).max() else { continue };
-                    // a lone button never folds
-                    if rare.items.len() < 2 {
+                    // every group keeps its main tool, and a list of one row is none
+                    let keep = rare.items.iter().filter(|it| it.daily.is_some()).count().max(1);
+                    if go.items.len() <= keep || keep + rl::MORE_MIN > rare.items.len() {
                         continue;
                     }
                     let large = others().any(|p| p.size == Size::Large);
-                    let folded = rl::mains_only(rare, rare.main_large(go.stage), &m);
+                    let folded = rl::lead_w(rare, go.stage, keep, &m);
                     for &a in &order[at + 1..] {
                         let (used, more) = (&ins[a], &lay.groups[a]);
                         if used.low_use || used.priority() == rare.priority() {
@@ -4010,7 +4011,13 @@ mod tests {
                         if !waits.map_or(large && shrunk, |k| k < least) {
                             continue;
                         }
-                        let need = rl::next_form(used, more, rl::Stage::Full, &m) - more.w;
+                        let shown = more.items.len();
+                        let next = match (waits, shown) {
+                            (None, _) => rl::next_form(used, more, rl::Stage::Full, &m),
+                            (_, 0) => rl::lead_w(used, rl::Stage::Full, 1, &m),
+                            _ => rl::lead_w(used, more.stage, shown + 1, &m),
+                        };
+                        let need = next - more.w;
                         // a window dragged by points keeps an arrangement up to 8 points longer
                         if need + 16.0 <= free + go.w - folded {
                             bad.push(format!("{lang:?} {tab} @{w}: {} before {} in {row}", draws[b].title, draws[a].title));
