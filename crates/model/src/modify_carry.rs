@@ -73,6 +73,13 @@ fn values(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -
 /// Everything element `old` of `table` keeps beside its row, copied for its copy `new`.
 pub(super) fn copy(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -> Result<(), Error> {
     values(db, s, table, old, new)?;
+    for (kind, of) in crate::rebar::REBAR_HOSTS.into_iter().chain(crate::rebar::EXTRA_HOSTS) {
+        if of == table && has(db, "rebar_set")? {
+            for t in ["rebar_set", "rebar_cover"] {
+                super::line_ops::dup_side(db, s, t, ("host_kind", "host"), (kind, old, new))?;
+            }
+        }
+    }
     for &(of, t, col) in ROWS {
         if of == table && has(db, t)? {
             s.watermark(db, t)?;

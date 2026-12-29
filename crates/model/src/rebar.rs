@@ -3217,6 +3217,28 @@ mod tests {
     }
 
     #[test]
+    fn the_copy_tool_takes_the_bars_and_covers_along() {
+        let (mut m, l0, _) = setup();
+        let (beam, _) = self::beam(&mut m, l0, (0.3, 0.5, 6.0));
+        let t = rtype(&m, 8);
+        let ties = RebarLayout::Stirrup { rule: PathLayout::MaxSpacing(0.2), hook: Hook::H135 };
+        m.add_rebar_sets(&[set("beam", beam, t.id, ties)]).unwrap();
+        m.set_rebar_covers(&[("beam".into(), beam)], &[("side".into(), 0.04)]).unwrap();
+        let one = m.rebar_bars(None).unwrap().len();
+        let out = m.copy_elements(&[crate::Target::Beam(beam)], &[(0.0, 5.0), (0.0, 10.0)]).unwrap();
+        for t in out {
+            let crate::Target::Beam(n) = t else { panic!("{t:?}") };
+            assert_eq!(m.rebar_sets_of("beam", Some(n)).unwrap().len(), 1);
+            assert_eq!(m.rebar_covers("beam", n).unwrap(), m.rebar_covers("beam", beam).unwrap());
+        }
+        assert_eq!(m.rebar_bars(None).unwrap().len(), 3 * one);
+        assert_eq!(m.rebar_schedule(None).unwrap().len(), 1, "the same bar, the same mark");
+        m.undo().unwrap();
+        assert_eq!(m.rebar_sets_of("beam", None).unwrap().len(), 1, "one undo step");
+        assert_eq!(m.rebar_bars(None).unwrap().len(), one);
+    }
+
+    #[test]
     fn copy_raft_carries_rebar() {
         let (mut m, l0, _) = setup();
         let (rid, _) = raft_with_mat(&mut m, l0);
