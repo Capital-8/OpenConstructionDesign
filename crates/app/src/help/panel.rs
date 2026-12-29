@@ -277,9 +277,6 @@ pub fn show(
             ui.separator();
             let h = ui.available_height();
             let list_w = layout::PROP_KEY_MAX + layout::PROP_KEY_MIN;
-            // list, two gaps and the divider are fixed; the topic gets the rest
-            let gaps = ui.spacing().item_spacing.x * 2.0 + 1.0;
-            let body_w = (ui.available_width() - list_w - gaps).max(layout::PROP_KEY_MIN);
             ui.horizontal_top(|ui| {
                 crate::ui_kit::column(ui, |ui| {
                     // wide enough for the longest topic title in both languages
@@ -309,7 +306,8 @@ pub fn show(
                 });
                 ui.separator();
                 crate::ui_kit::column(ui, |ui| {
-                    ui.set_width(body_w);
+                    // what the list and the divider left, or the far edge of the topic is cut
+                    ui.set_width(ui.available_width().max(layout::PROP_KEY_MIN));
                     egui::ScrollArea::vertical()
                         .id_salt("ddc.help.body")
                         .max_height(h)
@@ -782,6 +780,29 @@ mod tests {
         });
         let title = title.expect("the title");
         assert!((title.left() - left).abs() < 1.0, "{title:?} from {left}");
+    }
+
+    #[test]
+    fn a_mirrored_help_window_cuts_no_topic_line() {
+        let (cat, lib, reg) = (Catalog::new(Lang::He), Library::builtin(Lang::He), Registry::builtin());
+        let title = lib.get("interface").expect("the default topic").title.clone();
+        let mut p = Panel::default();
+        p.open = true;
+        let ctx = crate::layout_contract::font_ctx();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let out = ctx.run(input, |c| show(c, &mut p, &lib, &cat, &reg, &mut vec![]));
+            seen = (out.shapes.iter())
+                .filter_map(|s| match &s.shape {
+                    egui::Shape::Text(t) if t.galley.text() == title => Some((t.pos.x, s.clip_rect.left())),
+                    _ => None,
+                })
+                .collect();
+        }
+        assert!(!seen.is_empty(), "the topic is drawn");
+        assert!(seen.iter().all(|(text, clip)| text >= clip), "cut at the left: {seen:?}");
     }
 
     #[test]
