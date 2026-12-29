@@ -346,13 +346,7 @@ jobs:
       # the C parts of SQLite and zstd are compiled for wasm32 by the runner's clang
       # also finds calls that compile but stop the editor in the page (process id, temp folder, sleep)
       - name: compile and list calls that panic in the browser
-        env:
-          CC_wasm32_unknown_unknown: clang
-          AR_wasm32_unknown_unknown: llvm-ar
-          CLIPPY_CONF_DIR: ${{ github.workspace }}/tools/web/wasm-lints
-        run: |
-          cargo clippy --locked -p ddc-web-editor --target wasm32-unknown-unknown --color never --message-format=short -- -A clippy::all -W clippy::disallowed_methods 2>&1 \
-            | python3 tools/web/wasm-lints/check.py
+        run: bash tools/web/wasm-lints/run.sh
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
