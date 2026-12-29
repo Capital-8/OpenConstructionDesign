@@ -1882,7 +1882,7 @@ pub(crate) mod tests {
         let (mut exact_ms, mut all_ms) = (0.0, 0.0);
         for i in 0..n {
             let p = pos2(200.0 + 6.0 * i as f32, 150.0 + 3.5 * i as f32);
-            let t0 = std::time::Instant::now();
+            let t0 = web_time::Instant::now();
             let hits = b.hits_px(&s, &cam, p, &q, GRID_PX);
             exact_ms += t0.elapsed().as_secs_f64() * 1e3;
             let (_, c) = b.thin_px(&s, &cam, p, &q, &hits);
