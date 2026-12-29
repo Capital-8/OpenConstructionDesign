@@ -434,6 +434,10 @@ fn spec_of(r: &rusqlite::Row) -> rusqlite::Result<(i64, CircuitSpec)> {
     ))
 }
 
+/// `meta` key of the highest number a deleted circuit had: tags, schedules and issues name a
+/// circuit by it, so it is not given again.
+const TOP_KEY: &str = "elec_circuit_top";
+
 const COLS: &str =
     "id,panel,number,name,kind,system,voltage,poles,breaker,cable,max_drop,cos_phi,laying,\
      ambient_c,grouped,conductor,load_type,rcd,cable_type";
@@ -533,8 +537,10 @@ fn insert_checked(db: &Connection, s: &CircuitSpec) -> Result<(i64, Inv), Error>
     };
     db.execute(
         "INSERT INTO elec_circuit(panel,number,name,kind,system,voltage,poles,breaker,cable,\
-         max_drop,cos_phi,laying,ambient_c,grouped,conductor,load_type,rcd,cable_type) \
-         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18)",
+         max_drop,cos_phi,laying,ambient_c,grouped,conductor,load_type,rcd,cable_type,id) \
+         VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,\
+         1+max((SELECT COALESCE(max(id),0) FROM elec_circuit), \
+         COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key=?19),0)))",
         params![
             s.panel,
             number,
@@ -553,7 +559,8 @@ fn insert_checked(db: &Connection, s: &CircuitSpec) -> Result<(i64, Inv), Error>
             s.conductor.name(),
             s.load_type,
             s.rcd,
-            s.cable_type
+            s.cable_type,
+            TOP_KEY
         ],
     )?;
     let id = db.last_insert_rowid();
@@ -658,6 +665,7 @@ pub(crate) fn prune(db: &Connection) -> Result<Inv, Error> {
         .collect::<Result<_, _>>()?;
     for id in gone {
         inv = inv
+            .meta(TOP_KEY, crate::params::note_top(db, TOP_KEY, id)?)
             .restore(db, "elec_circuit", "id", id)?
             .restore(db, "elec_circuit_dev", "circuit", id)?
             .restore(db, "elec_cable", "circuit", id)?;
@@ -835,6 +843,7 @@ impl Model {
     pub fn delete_circuit(&mut self, id: i64) -> Result<(), Error> {
         self.op("elec_circuit_delete", |db| {
             let inv = Inv::default()
+                .meta(TOP_KEY, crate::params::note_top(db, TOP_KEY, id)?)
                 .restore(db, "elec_circuit", "id", id)?
                 .restore(db, "elec_circuit_dev", "circuit", id)?
                 .restore(db, "elec_cable", "circuit", id)?;
