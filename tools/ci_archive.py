@@ -30,6 +30,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import time
 import zlib
 
 import ci_shard
@@ -37,10 +38,10 @@ import ci_tiers
 import known_tests
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-# measured test minutes of a whole crate on windows-latest (gate run 47305044370); unlisted: 1
+# measured test minutes of a whole crate on windows-latest (full run 52414074185); unlisted: 1
 CRATE_MIN = {
-    "ddc-io": 12.5, "ddc-model": 10.4, "ddc-script": 6.6, "ddc-geom": 4.3, "ddc-render": 117.0,
-    "ddc-cli": 2.4, "ddc-ai": 1.4, "ddc-fem": 1.3, "ddc-ui": 1.2, "ddc-bridge-proto": 1.1,
+    "ddc-io": 30.7, "ddc-model": 28.5, "ddc-script": 5.5, "ddc-geom": 6.6, "ddc-render": 117.0,
+    "ddc-cli": 2.4, "ddc-ai": 1.0, "ddc-ui": 3.8, "ddc-view": 1.5, "ddc-fem": 1.3, "ddc-bridge-proto": 1.1,
 }
 # group: (build job title, crates for `build`, shards); `<crate>!` runs in the build job
 GROUPS = {
@@ -55,6 +56,14 @@ GROUPS = {
 }
 WIN, LINUX = "windows-latest", "ubuntu-latest"
 LIB_KINDS = {"lib", "rlib", "cdylib", "staticlib", "dylib", "proc-macro"}
+# a shard whose tests took over OVER times their estimate is red, before it grows into the job's time
+# limit; short shards are noise, so nothing under OVER_FLOOR minutes counts
+OVER, OVER_FLOOR = 2.0, 10.0
+ESTIMATE = {}  # {(k, n): minutes shard_of gave the shard}
+
+
+def overrun(estimate, took):
+    return estimate is not None and took > max(OVER * estimate, OVER_FLOOR)
 
 
 def tar_create(dest, paths):
@@ -200,6 +209,7 @@ def shard_of(manifest, k, n, tier):
         ci_shard.check(pkg, n)
         shards, load = ci_shard.assign(pkg, n, tier, split=True)
         units = [u for u in shards[k - 1] if u[1] not in ("doc", "examples")]
+        ESTIMATE[k, n] = load[k - 1]
         print(f"shard {k}/{n} of {crate}, about {load[k - 1]:.0f} min: " + " ".join(u[0] for u in units))
         return [(crate, units)]
     shards, load = [[] for _ in range(n)], [0.0] * n
@@ -213,6 +223,7 @@ def shard_of(manifest, k, n, tier):
         i = min(range(free or n), key=lambda j: (load[j], j))
         shards[i].append(u)
         load[i] += u[4]
+    ESTIMATE[k, n] = load[k - 1]
     print(f"shard {k}/{n}, about {load[k - 1]:.0f} min: " + " ".join(u[0] for u in shards[k - 1]))
     return [(u[0], [(u[1], u[2], u[3])]) for u in shards[k - 1]]
 
@@ -456,7 +467,7 @@ def run(group, k, n, d, tier, mode):
     print(f"unpacked {group}", flush=True)
     os.makedirs(os.path.join(ROOT, "target", "tmp"), exist_ok=True)
     unfinished, timing = known_tests.load(known_tests.UNFINISHED), known_tests.load(known_tests.TIMING)
-    red, picked, ran = False, 0, 0
+    red, picked, ran, start = False, 0, 0, time.monotonic()
     for crate, units in plan:
         print(f"==== tests of {crate} ====", flush=True)
         o = known_tests.Outcome()
@@ -481,6 +492,11 @@ def run(group, k, n, d, tier, mode):
     # a shard with no call at all is a part of a unit that could not be cut
     if ran and not picked:
         print(f"ci_archive: shard {k}/{n} of {group} selected no test", flush=True)
+        return 1
+    took = (time.monotonic() - start) / 60
+    if overrun(ESTIMATE.get((k, n)), took):
+        print(f"::error::ci_archive: shard {k}/{n} of {group} took {took:.0f} min, estimated {ESTIMATE[k, n]:.0f}: "
+              "refresh tools/ci_timing.json (python tools/ci_timing.py)", flush=True)
         return 1
     return 1 if red else 0
 
