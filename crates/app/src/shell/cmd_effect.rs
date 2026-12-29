@@ -79,9 +79,19 @@ pub(super) fn idle(a: &EditorApp, id: &str) -> Option<String> {
             }
             return Some(a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label(id).as_str())]));
         }
+        _ if id == super::status_bar::style_cmd(a.view.nav.style) && style_in_sight(a) => "off_why.done",
         _ => crate::ai::ui::idle_why(a, id)?,
     };
     Some(why(a, id, key))
+}
+
+/// The active view is the main 3D view and draws in the style picked for it.
+fn style_in_sight(a: &EditorApp) -> bool {
+    use crate::view_panes::Src;
+    let covered = a.section.is_some() || crate::sheet_view::active().is_some() || crate::drafting_view::active().is_some();
+    let (p, style) = (&a.panes, a.view.nav.style);
+    let pane = !p.on || (p.active_src() == Src::D3(p.main) && p.main_pane().is_some_and(|i| p.panes[i].style == style));
+    a.view3d && !covered && a.view.nav.focus.is_none() && pane
 }
 
 fn why(a: &EditorApp, id: &str, key: &str) -> String {
@@ -271,6 +281,29 @@ mod tests {
         assert!(super::idle(&a, "view.gfx_auto").is_none(), "another level is in force");
         a.view.nav.set_view_hidden([Sel::Wall(1)].into_iter().collect());
         assert!(super::idle(&a, "view.reveal_3d").is_none(), "an element is hidden");
+    }
+
+    /// The style in force and the fills of a view that nothing cuts have nothing to change.
+    #[test]
+    fn a_3d_command_with_nothing_to_change_says_why() {
+        let mut a = app();
+        a.view3d = true;
+        let id = crate::shell::status_bar::style_cmd(a.view.nav.style);
+        assert!(a.run(id));
+        let want = format!("{}: {}", a.label(id), a.sh.cat.t("off_why.done"));
+        assert_eq!(a.ed.status.as_deref(), Some(want.as_str()));
+        assert!(super::idle(&a, "view.style_xray").is_none(), "another style is in force");
+        a.view3d = false;
+        assert!(super::idle(&a, id).is_none(), "the plan is in sight: the press opens the 3D view");
+
+        let caps = a.view.nav.caps;
+        assert!(a.run("view.section_caps"));
+        assert_eq!(a.ed.status, Some(a.sh.cat.t("v3d.msg.no_plane")));
+        assert!(a.view3d && a.view.nav.caps == caps);
+        let (min, max) = (ddc_render::glam::Vec3::ZERO, ddc_render::glam::Vec3::ONE);
+        a.view.section_box = Some(ddc_render::Aabb { min, max });
+        assert!(a.run("view.section_caps"));
+        assert_ne!(a.view.nav.caps, caps);
     }
 
     /// Reveal after hide and isolate changes the view: no refusal. With nothing hidden it says

@@ -15,6 +15,7 @@ const SMALL: egui::Vec2 = egui::vec2(800.0, 520.0);
 
 /// (id, view or `*`, why the picture stays as it was).
 const STILL: &[(&str, &str, &str)] = &[
+    ("view.zoom_fit", "D3", "the 3D view just opened is fitted already"),
     ("view.zoom_fit", "Sheet", "the sheet just opened is fitted already"),
     ("view.zoom_fit", "Drafting", "the drafting view just opened is fitted already"),
 ];
@@ -284,6 +285,10 @@ fn an_empty_handler_is_caught_beside_a_window() {
             let mut s = Stage::new(on);
             s.a.register_command("view.zoom_fit", |_| {});
             assert!(s.a.run("ui.appearance"));
+            // the caret of the window's search field would blink from frame to frame
+            s.frame(vec![]);
+            s.frame(vec![]);
+            s.ctx.memory_mut(|m| m.focused().into_iter().for_each(|id| m.surrender_focus(id)));
             let mut was = s.rest().expect("the view comes to rest");
             assert!(!was.windows.is_empty(), "no window is open");
             s.a.run("view.zoom_fit");
@@ -308,6 +313,9 @@ fn an_answer_outside_the_shapes_is_seen() {
         s.a.view.camera.distance *= 1.5;
         let turned = s.frame(vec![]);
         assert_ne!(turned.passes, was.passes, "another camera is the same picture");
+        assert!(s.a.run("view.zoom_fit"));
+        let back = s.rest().expect("the view comes to rest");
+        assert_eq!(back.passes, was.passes, "the fit does not bring the opened view back");
 
         let mut s = Stage::new(On::Plan);
         let was = s.rest().expect("the view comes to rest");

@@ -1132,8 +1132,12 @@ fn h_section_face(a: &mut EditorApp) {
     a.show_3d();
 }
 fn h_caps(a: &mut EditorApp) {
-    a.view.nav.caps = !a.view.nav.caps;
     a.show_3d();
+    let cut = a.view.clip();
+    if cut.bx.is_none() && cut.plane.is_none() {
+        return msg(a, "v3d.msg.no_plane");
+    }
+    a.view.nav.caps = !a.view.nav.caps;
 }
 /// Box of a level's 3D view: the whole model in plan, in height from just below the level up to the cut.
 pub fn level_box(bounds: Aabb, cut: f64) -> Aabb {

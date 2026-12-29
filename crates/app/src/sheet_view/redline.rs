@@ -106,7 +106,7 @@ pub(super) fn canvas(
     ru: bool,
 ) {
     let Some(d) = st.redline.as_mut() else { return };
-    let keys = !ui.ctx().wants_keyboard_input();
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
     if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         st.redline = None;
         ed.status = None;
