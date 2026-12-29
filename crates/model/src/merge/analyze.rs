@@ -445,6 +445,30 @@ pub(crate) fn canon_text(
             }
             if moved { v.to_string() } else { text.to_string() }
         }
+        ("view_template", "spec") => {
+            let Ok(mut v) = serde_json::from_str::<J>(text) else {
+                return Ok(text.to_string());
+            };
+            let mut moved = false;
+            let mut put = |at: &mut J, tbl: &str| -> Result<(), Error> {
+                let Some(id) = at.as_i64() else { return Ok(()) };
+                let here = map(tbl, id)?;
+                if here != id {
+                    *at = J::from(here);
+                    moved = true;
+                }
+                Ok(())
+            };
+            if let Some(s) = v.get_mut("dim_style") {
+                put(s, "anno_dim_style")?;
+            }
+            for f in v.get_mut("filters").and_then(J::as_array_mut).into_iter().flatten() {
+                if let Some(id) = f.get_mut("filter") {
+                    put(id, "view_filter")?;
+                }
+            }
+            if moved { v.to_string() } else { text.to_string() }
+        }
         ("sheet_schedule", "schedule") => settings::placed_key(text, map)?,
         _ => text.to_string(),
     })
@@ -457,6 +481,7 @@ pub(crate) fn text_ref(table: &str) -> Option<(&'static str, Option<&'static str
         "constraint_rule" => Some(("walls", Some("kind"))),
         "sweep" => Some(("hosts", Some("host_kind"))),
         "tag_type" => Some(("data", None)),
+        "view_template" => Some(("spec", None)),
         "sheet_schedule" => Some(("schedule", None)),
         _ => None,
     }
