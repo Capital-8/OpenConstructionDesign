@@ -16,3 +16,6 @@ wait 3
 set-pdf office_b-{lang}.pdf
 set-dxf office_b-{lang}
 save office-{lang}.ddc
+
+frames 4
+shot done.png

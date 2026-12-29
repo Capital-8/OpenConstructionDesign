@@ -16,3 +16,6 @@ wait 3
 set-pdf school_b-{lang}.pdf
 set-dxf school_b-{lang}
 save school-{lang}.ddc
+
+frames 4
+shot done.png
