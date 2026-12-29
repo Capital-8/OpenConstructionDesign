@@ -1002,7 +1002,13 @@ fn track(ed: &mut Editor, a: &mut Active, p: V2) {
 
 /// Temporary dimensions and validity of the current preview.
 fn refresh(ed: &Editor, a: &mut Active) {
-    let refs = datum_lines(ed);
+    // a grid is spaced from the grids: a wall beside it must not take the dimension
+    let refs: Vec<(V2, V2)> = match a.kind {
+        Kind::Grid if !ed.tool.layer.grids.is_empty() => {
+            ed.tool.layer.grids.iter().map(|g| (g.1, g.2)).collect()
+        }
+        _ => datum_lines(ed),
+    };
     a.dims = match (a.kind.shape(), a.pts.last()) {
         _ if matches!(a.kind, Kind::Zone | Kind::Room) || a.opts.walls => vec![],
         (Shape::Point, _) | (_, None) => temp_dims::for_point(a.cur, &refs),
@@ -1046,10 +1052,8 @@ fn refresh(ed: &Editor, a: &mut Active) {
 /// Point from a typed value: open dimension, length/angle from the last point, or `dx;dy`.
 fn typed_point(ed: &Editor, a: &Active) -> Option<V2> {
     let t = parse_typed(&ed.wall_draft().input, ed.tool.units, ed.tool.mark).ok()?;
-    let dim = a.edit.or(match a.kind.shape() {
-        Shape::Point => Some(0),
-        _ => None,
-    });
+    // the first point has no length to type: the number is the dimension shown as edited
+    let dim = a.edit.or((a.pts.is_empty() || matches!(a.kind.shape(), Shape::Point)).then_some(0));
     if let (Some(i), Typed::Polar(Some(l), None)) = (dim, &t) {
         return a.dims.get(i).map(|d| d.retarget(*l));
     }
