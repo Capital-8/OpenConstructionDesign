@@ -438,7 +438,7 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let clear = runs.iter().map(|x| run_len(*x)).fold(0.0, f64::max);
     let depth = o.len_in("depth", (clear / 12.0).max(0.5), 0.5, 60.0)?;
     let rise = o.len_in("rise", span / 5.0, 1.0, 300.0)?;
-    let pylon_h = o.len_in("pylon_h", span * 0.4, 3.0, 400.0)?;
+    let pylon_h = o.len_in("pylon_h", (span * 0.4).max(3.0), 3.0, 400.0)?;
     let pylon_at = o.num("pylon_at", 0.35, 0.1, 0.9)?;
     let angle = o.ang("angle", 0.0)?;
     let slope = o.num("ramp_slope", 0.0, 0.0, 0.12)?;
