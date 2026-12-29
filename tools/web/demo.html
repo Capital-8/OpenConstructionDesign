@@ -273,6 +273,9 @@
     try {
       const c = $("ddc"), three = { key: "3", code: "Digit3", ctrlKey: true, bubbles: true, cancelable: true };
       c.focus();
+      // a window without focus gets no focus event: a drawn frame tells the editor the canvas has it
+      ed.revision();
+      await paint(); await paint();
       c.dispatchEvent(new KeyboardEvent("keydown", three));
       await paint();
       c.dispatchEvent(new KeyboardEvent("keyup", three));
