@@ -801,10 +801,11 @@ impl Drawings {
                 (esc, enter, back, t)
             });
             let typed = &mut self.edit.grip.typed;
-            typed.extend(
-                text.chars()
-                    .filter(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | ' ' | '\'' | '"' | '/')),
-            );
+            for c in text.chars() {
+                if crate::units::typed_char(typed, c) {
+                    typed.push(c);
+                }
+            }
             if back {
                 typed.pop();
             }

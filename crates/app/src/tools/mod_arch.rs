@@ -287,15 +287,7 @@ impl Kind {
 
     /// Esc removes the last point; for the others — the whole set.
     fn steps_back(self) -> bool {
-        matches!(
-            self,
-            Kind::Floor
-                | Kind::StructSlab
-                | Kind::Ramp
-                | Kind::RoomSep
-                | Kind::Zone
-                | Kind::Stair
-        )
+        matches!(self.shape(), Shape::Path | Shape::Loop) || matches!(self, Kind::RoomSep | Kind::Zone | Kind::Stair)
     }
 
     pub fn shape(self) -> Shape {
@@ -894,6 +886,7 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
                 refresh(ed, a);
             }
             click(ed, a, q);
+            ed.wall_draft_mut().lock_angle = None;
             ed.tool.point_placed();
         }
         Event::Press(_) | Event::Release(_) => {}
@@ -920,6 +913,7 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
         }
         Event::Key(Key::Backspace) => {
             if ed.wall_draft_mut().input.pop().is_none() {
+                ed.wall_draft_mut().lock_angle = None;
                 a.pts.pop();
                 a.slopes.truncate(a.pts.len());
                 a.mep.drop_last();
@@ -932,16 +926,29 @@ fn step(ed: &mut Editor, a: &mut Active, e: Event) -> bool {
             if !typing && a.pts.is_empty() && a.picked.is_empty() {
                 return false;
             }
+            // Esc goes back one step: the typed text, the held angle, the last point
+            if !typing && held_angle(ed, a).is_some() {
+                ed.wall_draft_mut().lock_angle = None;
+                let p = ed.tool.cursor;
+                track(ed, a, p);
+                return true;
+            }
             ed.wall_draft_mut().input.clear();
-            if !(a.kind.steps_back() || (a.kind == Kind::Roof && a.opts.walls)) {
+            if typing {
+                // the points stay
+            } else if !(a.kind.steps_back() || (a.kind == Kind::Roof && a.opts.walls)) {
                 a.pts.clear();
-            } else if !typing {
+            } else {
                 a.pts.pop();
                 a.picked.pop();
             }
             a.slopes.truncate(a.pts.len());
             a.edit = None;
-            a.mep.clear_path();
+            if a.pts.is_empty() {
+                a.mep.clear_path();
+            } else if !typing {
+                a.mep.drop_last();
+            }
             refresh(ed, a);
         }
         Event::Key(Key::Enter) | Event::Key(Key::Close) => enter(ed, a),
@@ -963,14 +970,23 @@ fn datum_lines(ed: &Editor) -> Vec<(V2, V2)> {
     ed.tool.datum_lines().map(|l| (l.0, l.1)).chain(walls).collect()
 }
 
+/// Does the tool draw straight segments from its last point (the direction aids and `<angle`)?
+fn straight(a: &Active) -> bool {
+    // a second corner or a radius point stays put; a route turns corners on its way
+    let corners = matches!(a.kind, Kind::Gridshell | Kind::Route) || loop_shapes::active(a);
+    !corners && !matches!(a.kind.shape(), Shape::Point) && !a.opts.walls
+}
+
+/// The angle typed as `<30`, while a segment is being drawn.
+fn held_angle(ed: &Editor, a: &Active) -> Option<f64> {
+    ed.wall_draft().lock_angle.filter(|_| straight(a) && !a.pts.is_empty())
+}
+
 fn track(ed: &mut Editor, a: &mut Active, p: V2) {
     ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
     let z = ed.tool.snap_state.z;
-    // the direction aids draw a straight segment: a second corner or a radius point stays put
-    // a route turns corners on its way: its second point is taken where it is clicked
-    let corners = matches!(a.kind, Kind::Gridshell | Kind::Route) || loop_shapes::active(a);
-    let straight = !corners && !matches!(a.kind.shape(), Shape::Point);
-    ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight));
+    let held = held_angle(ed, a);
+    ed.tool.track_chain(p, crate::wall_tool::Chain::of(&a.pts, z, false).aimed(straight(a)).held(held));
     a.cur = ed.wall_snapped();
     a.seen = true;
     mep::snap(ed, a, p);
@@ -1026,6 +1042,9 @@ fn typed_point(ed: &Editor, a: &Active) -> Option<V2> {
     if let (Some(i), Typed::Polar(Some(l), None)) = (dim, &t) {
         return a.dims.get(i).map(|d| d.retarget(*l));
     }
+    if let (Typed::Polar(Some(l), None), Some(deg), Some(p)) = (&t, held_angle(ed, a), a.pts.last()) {
+        return Some(*p + crate::wall_tool::dir_deg(deg) * *l);
+    }
     if let (Typed::Polar(Some(l), None), Some(sn)) = (&t, ed.tool.snap()) {
         let acq = ed.tool.snap_state.acquired_points();
         if let Some(q) = crate::snap_core::point_along_guide(&acq, &sn, a.cur, *l) {
@@ -1046,6 +1065,14 @@ pub fn shown(ed: &Editor, a: &Active) -> V2 {
 
 fn enter(ed: &mut Editor, a: &mut Active) {
     if !ed.wall_draft().input.is_empty() {
+        let typed = parse_typed(&ed.wall_draft().input, ed.tool.units, ed.tool.mark);
+        if let (Ok(Typed::Polar(None, Some(deg))), true, false) = (typed, straight(a), a.pts.is_empty()) {
+            let d = ed.wall_draft_mut();
+            d.lock_angle = Some(deg);
+            d.input.clear();
+            let p = ed.tool.cursor;
+            return track(ed, a, p);
+        }
         match typed_point(ed, a) {
             Some(q) => {
                 ed.wall_draft_mut().input.clear();
@@ -1053,6 +1080,8 @@ fn enter(ed: &mut Editor, a: &mut Active) {
                 a.cur = q;
                 refresh(ed, a);
                 click(ed, a, q);
+                ed.wall_draft_mut().lock_angle = None;
+                ed.tool.point_placed();
             }
             None => {
                 // the parser's reason when there is one: a refused comma says what to type
@@ -1169,9 +1198,12 @@ fn click(ed: &mut Editor, a: &mut Active, q: V2) {
                 Kind::RoomSep => room_sep::rec(a, p0, q),
                 _ => stair::rec(a, p0, q),
             };
-            let ok = commit(ed, a, r);
+            // a refused element keeps its start point for another end
+            if !commit(ed, a, r) {
+                return;
+            }
             a.pts.clear();
-            if ok && a.opts.chain {
+            if a.opts.chain {
                 a.pts.push(q);
             }
         }

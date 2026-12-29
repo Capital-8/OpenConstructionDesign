@@ -358,7 +358,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
         Event::Key(Key::Close) if tool.is_loop() => commit_loop(ed, tool),
         Event::Key(_) => {}
         Event::Char(c) => {
-            if c.is_ascii_digit() || matches!(c, '.' | ',' | '-' | '+') {
+            if crate::units::typed_char(&ed.topo.input, c) {
                 ed.topo.input.push(c);
             }
         }
@@ -466,14 +466,25 @@ fn release(ed: &mut Editor, p: V2) {
 }
 
 fn enter(ed: &mut Editor, tool: Tool) {
-    let s = std::mem::take(&mut ed.topo.input);
+    let s = ed.topo.input.clone();
     if !s.trim().is_empty() {
-        match parse_num(&s) {
-            Some(v) => apply_value(ed, tool, v),
-            None => say(ed, "topo.err.number"),
+        let v = if tool == Tool::Smooth {
+            parse_num(&s).ok_or_else(|| ed.topo.t("topo.err.number"))
+        } else {
+            let mark = ed.tool.mark;
+            crate::units::parse_typed_metres(&s, ed.tool.units, mark)
+                .map_err(|e| crate::units::typed_error_text(&e, &s, crate::ui_is_ru()))
+        };
+        match v {
+            Ok(v) => {
+                ed.topo.input.clear();
+                apply_value(ed, tool, v);
+            }
+            Err(m) => ed.status = Some(m),
         }
         return;
     }
+    ed.topo.input.clear();
     match tool {
         Tool::Points => commit_points(ed),
         Tool::Edit => {}

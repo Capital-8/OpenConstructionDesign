@@ -404,6 +404,8 @@ pub struct MassTool {
     /// Camera ray of the last 3D click (scene coordinates).
     pub ray: Option<([f32; 3], [f32; 3])>,
     pub cat: Catalog,
+    pub units: crate::units::Units,
+    pub mark: crate::units::DecimalMark,
 }
 
 impl MassTool {
@@ -422,11 +424,32 @@ impl MassTool {
             pts3: vec![],
             ray: None,
             cat: Catalog::new(lang),
+            units: Default::default(),
+            mark: crate::units::ui_decimal_mark(),
         }
     }
 
+    /// The typed value: degrees for a draft, metres for the rest.
+    fn read(&self) -> Result<f64, String> {
+        if self.cmd == Cmd::Draft {
+            let t = self.input.trim().trim_end_matches('\u{b0}');
+            return crate::units::parse_locale_number(t, self.mark)
+                .map_err(|_| crate::tr("modify_ops.op.not_angle", &[("text", self.input.as_str())]));
+        }
+        crate::units::parse_typed_metres(&self.input, self.units, self.mark)
+            .map_err(|e| crate::units::typed_error_text(&e, &self.input, crate::ui_is_ru()))
+    }
+
     fn value(&self, default: f64) -> f64 {
-        metres(&self.input).unwrap_or(default)
+        self.read().unwrap_or(default)
+    }
+
+    /// Why the typed text cannot be read; nothing typed is no refusal.
+    pub fn refusal(&self) -> Option<String> {
+        if self.input.trim().is_empty() {
+            return None;
+        }
+        self.read().err()
     }
 
     pub fn t(&self, key: &str) -> String {
@@ -474,9 +497,14 @@ fn say(ed: &mut Editor, key: &str) {
     ed.status = Some(tr(ed, key));
 }
 
-/// The typed number, meters (a comma is the decimal mark).
-fn metres(s: &str) -> Option<f64> {
-    crate::units::parse_locale_number(s.trim(), crate::units::ui_decimal_mark()).ok()
+/// A text that cannot be read never makes a form of another size: it stays, with the reason.
+fn refused(ed: &mut Editor) -> bool {
+    let why = ed.mass.as_ref().and_then(|t| t.refusal());
+    let stop = why.is_some();
+    if stop {
+        ed.status = why;
+    }
+    stop
 }
 
 /// Turn on a mass command (the step hint goes to the status bar via `tool_hint`).
@@ -486,7 +514,9 @@ pub fn arm(ed: &mut Editor, cmd: Cmd, lang: Lang) {
     if cmd.in_plan() {
         ed.selection.clear();
     }
-    ed.mass = Some(Box::new(MassTool::new(cmd, lang)));
+    let mut t = MassTool::new(cmd, lang);
+    (t.units, t.mark) = (ed.tool.units, ed.tool.mark);
+    ed.mass = Some(Box::new(t));
     ed.status = None;
     crate::interact::Interaction::refresh(ed);
 }
@@ -871,6 +901,9 @@ fn finish_plan(ed: &mut Editor) {
 
 /// A plan event for a mass command; false means no command or it works in 3D.
 pub fn handle(ed: &mut Editor, e: Event) -> bool {
+    if matches!(e, Event::Click(_) | Event::Key(Key::Enter | Key::Close)) && refused(ed) {
+        return true;
+    }
     let Some(t) = ed.mass.as_mut() else {
         return false;
     };
@@ -886,7 +919,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             }
         }
         Event::Press(_) | Event::Release(_) | Event::Key(Key::Tab) | Event::Key(Key::Arc) => {}
-        Event::Char(c) if c.is_ascii_digit() || ".,-".contains(c) => t.input.push(c),
+        Event::Char(c) if crate::units::typed_char(&t.input, c) => t.input.push(c),
         Event::Char(_) => {}
         Event::Key(Key::Backspace) => {
             if t.input.pop().is_none() {
@@ -902,7 +935,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
 /// Push-pull offset from the typed number (empty or not a number is 0) and a new preview.
 fn typed(ed: &mut Editor) {
     let Some(t) = ed.mass.as_mut() else { return };
-    let d = metres(&t.input).unwrap_or(0.0);
+    let d = t.value(0.0);
     if let Some(pp) = t.pp.as_mut() {
         pp.d = d;
     }
@@ -916,7 +949,7 @@ fn keys(ed: &mut Editor, e: Event) -> bool {
         return false;
     };
     match e {
-        Event::Char(c) if c.is_ascii_digit() || ".,-".contains(c) => {
+        Event::Char(c) if crate::units::typed_char(&t.input, c) => {
             t.input.push(c);
             typed(ed);
         }
@@ -1246,6 +1279,9 @@ pub fn overlay_3d(ui: &egui::Ui, ed: &Editor, view: &crate::viewport::Viewport) 
 
 /// A 3D click with an active mass command; false means no command (normal picking).
 pub fn click_3d(ed: &mut Editor, el: Option<u32>) -> bool {
+    if ed.mass.as_ref().is_some_and(|t| !t.cmd.in_plan()) && refused(ed) {
+        return true;
+    }
     let Some(t) = ed.mass.as_ref() else {
         return false;
     };
@@ -1581,6 +1617,9 @@ pub fn drive_3d(ed: &mut Editor, view: &mut crate::viewport::Viewport) {
             if d.is_finite() && (pp.d - d).abs() > 1e-9 {
                 pp.d = d;
                 t.input = format!("{d:.2}");
+                if t.mark == crate::units::DecimalMark::Comma {
+                    t.input = t.input.replace('.', ",");
+                }
                 preview(ed);
             }
         }

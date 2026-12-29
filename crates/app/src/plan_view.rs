@@ -1864,13 +1864,9 @@ impl PlanView {
             if ed.tool_armed() {
                 painter.circle_filled(to_s(ed.wall_snapped()), 2.5, t.text);
             }
-            let input = if ed.opening_mode {
-                &ed.otool.input
-            } else {
-                &ed.wall_draft().input
-            };
-            if !input.is_empty() {
-                cursor_labels.push(Prio::Input, Style::Dim(Plate::Editing), format!("{input}▏"));
+            if let Some((input, bad)) = ed.typed_text() {
+                let plate = if bad { Plate::Error } else { Plate::Editing };
+                cursor_labels.push(Prio::Input, Style::Dim(plate), format!("{input}▏"));
             }
             let anchor = if ed.tool_armed() {
                 to_s(ed.wall_snapped())

@@ -676,8 +676,11 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                 }
             }
             egui::Event::Text(t) if text => {
+                let mut buf = e.typing.clone().unwrap_or_default();
                 for c in t.chars() {
-                    if c.is_ascii_digit() || ".,-+/'\" ;".contains(c) {
+                    // a letter belongs to a value once one is being typed (`300cm`)
+                    if ";/' ".contains(c) || crate::units::typed_char(&buf, c) {
+                        buf.push(c);
                         keys.push(Key3::Char(c));
                     }
                 }
@@ -782,7 +785,7 @@ pub(crate) fn wall_pick_pointer(ed: &Editor, mut p: crate::interact::Pointer) ->
 
 fn parse_value(s: &str, angle: bool, ed: &Editor) -> Option<f32> {
     if angle {
-        crate::units::parse_locale_number(s.trim(), crate::units::ui_decimal_mark())
+        crate::units::parse_locale_number(s.trim().trim_end_matches('\u{b0}'), crate::units::ui_decimal_mark())
             .ok()
             .map(|v| v as f32)
     } else {

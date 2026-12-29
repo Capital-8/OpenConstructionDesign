@@ -45,6 +45,24 @@ impl Editor {
         self.tool.snapped_in(self.ix.draft())
     }
 
+    /// The text typed on the canvas and whether it cannot be read as it stands.
+    pub fn typed_text(&self) -> Option<(&str, bool)> {
+        use crate::units::{parse_typed, parse_typed_metres, typed_unfinished};
+        let (u, mark) = (self.tool.units, self.tool.mark);
+        let (s, bad) = if self.opening_mode {
+            (self.otool.input.as_str(), self.otool.typed_bad())
+        } else if let Some(t) = &self.mass {
+            (t.input.as_str(), t.refusal().is_some())
+        } else if self.topo.tool.is_some() {
+            let s = self.topo.input.as_str();
+            (s, parse_typed_metres(s, u, mark).is_err())
+        } else {
+            let s = self.wall_draft().input.as_str();
+            (s, parse_typed(s, u, mark).is_err())
+        };
+        (!s.is_empty()).then(|| (s, bad && !typed_unfinished(s)))
+    }
+
     /// Input is in progress inside the editor (Enter/Space belong to it, not to quick commands).
     pub fn is_busy(&self) -> bool {
         self.tool_armed()

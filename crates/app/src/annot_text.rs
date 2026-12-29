@@ -967,11 +967,18 @@ fn dispatch(ed: &mut Editor, e: Event, vw: Vw) -> bool {
     select_event(ed, e, vw)
 }
 
-fn track(ed: &mut Editor, p: V2, vw: Vw) -> V2 {
+/// Kinds drawn as straight segments from point to point.
+fn linear(k: Kind) -> bool {
+    matches!(k, Kind::DetailLine | Kind::Region)
+}
+
+fn track(ed: &mut Editor, d: &Draft, p: V2, vw: Vw) -> V2 {
     if vw.snap {
         // a text's anchor is a one-point chain of its own, not the wall draft
         let z = ed.tool.snap_state.z;
-        ed.tool.track_chain(p, crate::wall_tool::Chain::of(&[], z, true));
+        let pts: &[V2] = if linear(d.kind) { &d.pts } else { &[] };
+        let held = ed.wall_draft().lock_angle;
+        ed.tool.track_chain(p, crate::wall_tool::Chain::of(pts, z, true).aimed(linear(d.kind)).held(held));
         ed.wall_snapped()
     } else {
         p
@@ -980,10 +987,13 @@ fn track(ed: &mut Editor, p: V2, vw: Vw) -> V2 {
 
 fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
     match e {
-        Event::Move(p) => d.cur = track(ed, p, vw),
+        Event::Move(p) => d.cur = track(ed, d, p, vw),
         Event::Click(p) => {
-            d.cur = track(ed, p, vw);
-            return click(ed, d, vw);
+            d.cur = track(ed, d, p, vw);
+            if let Some(q) = typed_target(ed, d) {
+                d.cur = q;
+            }
+            return place_point(ed, d, vw);
         }
         Event::Char(c) => {
             if crate::units::typed_char(&ed.wall_draft().input, c) {
@@ -1004,6 +1014,7 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
         }
         Event::Key(Key::Escape) if !ed.wall_draft().input.is_empty() => ed.wall_draft_mut().input.clear(),
         Event::Key(Key::Enter) if !ed.wall_draft().input.is_empty() => return typed_click(ed, d, vw),
+        Event::Key(Key::Escape) if ed.wall_draft().lock_angle.is_some() => ed.wall_draft_mut().lock_angle = None,
         Event::Key(Key::Escape) => {
             if d.pts.is_empty() && d.rings.is_empty() {
                 return false;
@@ -1016,16 +1027,40 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
     true
 }
 
+/// The point the typed value names from the last one, along the held angle if there is one.
+fn typed_target(ed: &Editor, d: &Draft) -> Option<V2> {
+    let t = crate::units::parse_typed(&ed.wall_draft().input, ed.tool.units, ed.tool.mark).ok()?;
+    let last = *d.pts.last()?;
+    let to = ed.wall_draft().lock_angle.map_or(d.cur, |a| last + crate::wall_tool::dir_deg(a));
+    crate::wall_tool::typed_target(t, last, to)
+}
+
+/// Place the shown point; the next one starts without a typed text and a held angle.
+fn place_point(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
+    let w = ed.wall_draft_mut();
+    w.input.clear();
+    w.lock_angle = None;
+    let on = click(ed, d, vw);
+    ed.tool.point_placed();
+    on
+}
+
 /// Enter on a typed value: the point it names from the last one becomes the next click.
 fn typed_click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
     let (u, mark) = (ed.tool.units, ed.tool.mark);
-    let input = std::mem::take(&mut ed.wall_draft_mut().input);
+    let input = ed.wall_draft().input.clone();
     let parsed = crate::units::parse_typed(&input, u, mark);
-    if let (Ok(t), Some(&last)) = (&parsed, d.pts.last()) {
-        if let Some(q) = crate::wall_tool::typed_target(t.clone(), last, d.cur) {
-            d.cur = q;
-            return click(ed, d, vw);
-        }
+    if let (Ok(crate::units::Typed::Polar(None, Some(deg))), true, false) = (&parsed, linear(d.kind), d.pts.is_empty()) {
+        let w = ed.wall_draft_mut();
+        w.lock_angle = Some(*deg);
+        w.input.clear();
+        let p = ed.tool.cursor;
+        d.cur = track(ed, d, p, vw);
+        return true;
+    }
+    if let Some(q) = typed_target(ed, d) {
+        d.cur = q;
+        return place_point(ed, d, vw);
     }
     let ru = mark == crate::units::DecimalMark::Comma;
     let head = crate::tr("tool.err.input", &[]);
