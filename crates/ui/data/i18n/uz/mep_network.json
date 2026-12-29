@@ -12,7 +12,7 @@
  "tool.disconnect": "Uzish",
  "tool.route": "Avtomatik yo'nalish",
  "hint.conduit.first": "Quvur (kabel): yo'nalishning birinchi nuqtasi · Esc bekor qiladi",
- "hint.conduit.next": "Quvur (kabel): keyingi nuqta · tugatish uchun Enter yoki tarmoqni bosing · Esc — oxirgi nuqtani olib tashlash, nuqta qolmasa — bekor qilish",
+ "hint.conduit.next": "Quvur (kabel): keyingi nuqta · tugatish uchun Enter yoki tarmoqni bosing · Esc: oxirgi nuqtani olib tashlash, nuqta qolmasa: bekor qilish",
  "hint.terminal.place": "Havo terminali: joyni tanlang · Aylantirish uchun Space · Esc chiqadi",
  "hint.fixture.place": "Santexnika jihozi: joyni tanlang · Aylantirish uchun Space · Esc chiqadi",
  "hint.light.place": "Yorug'lik: joyni tanlang · Esc chiqadi",

@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Remsgrund: klicka på en vägg (eller första punkten med Pick host av) · Esc — avbryt",
  "hint.strip_footing.end": "Remsgrund: välj slutpunkten · Esc — avbryt",
  "hint.raft.first": "Grundplatta: välj första konturpunkten · Esc — avbryt",
- "hint.raft.next": "Grundplatta: nästa punkt · Enter — avsluta · Esc — ta bort sista punkten, utan punkter — avbryt",
+ "hint.raft.next": "Grundplatta: nästa punkt · Enter: avsluta · Esc: ta bort sista punkten, utan punkter: avbryt",
  "hint.brace.first": "Stag: välj startpunkten (fångas till pelare/balk) · Esc — avbryt",
  "hint.brace.end": "Stag: välj slutpunkten · Esc — avbryt",
  "hint.truss.first": "Fackverk: välj startpunkten på undre bågen · Esc — avbryt",

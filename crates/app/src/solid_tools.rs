@@ -214,6 +214,11 @@ thread_local! {
     static ST: RefCell<State> = RefCell::new(State::default());
 }
 
+/// Points or a finished profile of a solid not made yet.
+pub fn drawn() -> bool {
+    with(|s| s.draft.as_ref().is_some_and(|d| !d.pts.is_empty() || d.stage != Stage::Profile))
+}
+
 /// The points of the solid being drawn (its own chain).
 pub fn chain() -> Option<Vec<V2>> {
     with(|s| s.draft.as_ref().map(|d| d.pts.clone()))
@@ -446,10 +451,13 @@ fn step(ed: &mut Editor, d: &mut Draft, e: Event) -> bool {
             d.bulges.truncate(d.pts.len());
         }
         Event::Key(Key::Escape) => {
-            if d.pts.is_empty() && d.stage == Stage::Profile {
+            if d.pts.pop().is_some() {
+                d.bulges.truncate(d.pts.len());
+            } else if d.stage == Stage::Profile {
                 return false;
+            } else {
+                d.reset();
             }
-            d.reset();
             ed.say(Severity::Info, d.hint());
         }
         Event::Key(Key::Enter) | Event::Key(Key::Close) => enter(ed, d),

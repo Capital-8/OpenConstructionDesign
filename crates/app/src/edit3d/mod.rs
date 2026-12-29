@@ -599,6 +599,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let mut delete = false;
     let mut undo_drag = false;
     let dragging = e.drag.is_some() || e.body.is_some() || e.has_points();
+    let mut number = e.typing.as_deref().is_some_and(|s| !s.trim().is_empty());
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
             egui::Event::Copy if measure_picked => {
@@ -674,7 +675,10 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                                 | K::Comma
                                 | K::Minus
                         );
-                        !(text && num && !modifiers.command && !modifiers.alt)
+                        // the letters and spaces of a value (`300 mm`) start no command
+                        let name = key.name();
+                        let unit = *key == K::Space || (name.len() == 1 && name.as_bytes()[0].is_ascii_alphabetic());
+                        !(text && (num || number && unit) && !modifiers.command && !modifiers.alt)
                     }
                 }
             }
@@ -684,6 +688,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                     // a letter belongs to a value once one is being typed (`300cm`)
                     if ";/' ".contains(c) || crate::units::typed_char(&buf, c) {
                         buf.push(c);
+                        number |= c.is_ascii_digit();
                         keys.push(Key3::Char(c));
                     }
                 }
@@ -2268,8 +2273,7 @@ impl Edit3d {
             return;
         }
         if let Some(c) = &mut self.create {
-            if !c.pts.is_empty() {
-                c.pts.clear();
+            if c.pts.pop().is_some() {
                 return;
             }
         }
@@ -2285,8 +2289,10 @@ impl Edit3d {
             self.pick3.clear();
             return;
         }
-        if !self.mep.pts.is_empty() {
-            self.mep.clear();
+        if self.mep.pts.pop().is_some() {
+            if self.mep.pts.is_empty() {
+                self.mep.clear();
+            }
             return;
         }
         if self.ma.clear_points() || self.host.clear() {

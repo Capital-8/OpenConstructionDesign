@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Nauhaperustus: napsauta seinää (tai ensimmäistä pistettä, kun isäntä on pois päältä) · Esc — peruuta",
  "hint.strip_footing.end": "Nauhaperustus: valitse loppupiste · Esc — peruuta",
  "hint.raft.first": "Anturalaatta: valitse ääriviivan ensimmäinen piste · Esc — peruuta",
- "hint.raft.next": "Anturalaatta: seuraava piste · Enter — valmis · Esc — poista viimeinen piste, ilman pisteitä — peruuta",
+ "hint.raft.next": "Anturalaatta: seuraava piste · Enter: valmis · Esc: poista viimeinen piste, ilman pisteitä: peruuta",
  "hint.brace.first": "Vinotuki: valitse alkupiste (tarttuu pilariin tai palkkiin) · Esc — peruuta",
  "hint.brace.end": "Vinotuki: valitse loppupiste · Esc — peruuta",
  "hint.truss.first": "Ristikko: valitse alajoustin alkupiste · Esc — peruuta",

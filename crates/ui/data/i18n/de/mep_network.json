@@ -12,7 +12,7 @@
  "tool.disconnect": "Trennen",
  "tool.route": "Automatische Verlegung",
  "hint.conduit.first": "Leerrohr: erster Punkt der Trasse · Esc zum Abbrechen",
- "hint.conduit.next": "Leerrohr: nächster Punkt · Enter oder Klick auf ein Netz beendet · Esc — letzten Punkt entfernen; ohne Punkte abbrechen",
+ "hint.conduit.next": "Leerrohr: nächster Punkt · Enter oder Klick auf ein Netz beendet · Esc: letzten Punkt entfernen; ohne Punkte abbrechen",
  "hint.terminal.place": "Luftauslass: Ort wählen · Leertaste zum Drehen · Esc zum Beenden",
  "hint.fixture.place": "Sanitärausstattung: Ort wählen · Leertaste zum Drehen · Esc zum Beenden",
  "hint.light.place": "Leuchte: Ort wählen · Esc zum Beenden",

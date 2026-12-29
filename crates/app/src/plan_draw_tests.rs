@@ -460,3 +460,164 @@ fn a_curved_wall_keeps_its_two_points() {
     assert_eq!(ed.chain().len(), 2);
     assert!(ed.status.is_some());
 }
+
+fn esc(ed: &mut Editor) {
+    ed.handle(Event::Key(Key::Escape));
+}
+
+/// Each Esc takes back one thing: the text, the held angle, one point at a time, then the tool.
+#[test]
+fn each_esc_takes_back_one_thing() {
+    use crate::annot_text::{arm as annotate, armed, drawn, Kind as Note};
+    for kind in [Kind::Floor, Kind::Railing] {
+        let mut ed = editor(&[]);
+        arm(&mut ed, kind, Lang::En);
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0)] {
+            click(&mut ed, x, y);
+        }
+        text(&mut ed, "<30");
+        enter(&mut ed);
+        text(&mut ed, "25");
+        esc(&mut ed);
+        assert!(ed.typed_text().is_none() && ed.wall_draft().lock_angle.is_some(), "{kind:?}");
+        esc(&mut ed);
+        assert!(ed.wall_draft().lock_angle.is_none() && ed.chain().len() == 3, "{kind:?}");
+        for left in [2, 1, 0] {
+            esc(&mut ed);
+            assert_eq!(ed.chain().len(), left, "{kind:?}");
+        }
+        assert!(ed.model_tool().is_some(), "{kind:?}: the tool is left last");
+        esc(&mut ed);
+        assert!(ed.model_tool().is_none(), "{kind:?}");
+    }
+    for note in [Note::DetailLine, Note::Region] {
+        let mut ed = editor(&[]);
+        annotate(&mut ed, note, Lang::En);
+        for (x, y) in [(0.0, 0.0), (6.0, 0.0), (6.0, 4.0)] {
+            click(&mut ed, x, y);
+        }
+        text(&mut ed, "<30");
+        enter(&mut ed);
+        text(&mut ed, "25");
+        esc(&mut ed);
+        assert!(ed.typed_text().is_none() && ed.wall_draft().lock_angle.is_some(), "{note:?}");
+        esc(&mut ed);
+        assert!(ed.wall_draft().lock_angle.is_none() && drawn(), "{note:?}");
+        for left in [2, 1, 0] {
+            esc(&mut ed);
+            assert_eq!(drawn(), left > 0, "{note:?}: {left} left");
+        }
+        assert!(armed(), "{note:?}: the tool is left last");
+        esc(&mut ed);
+        assert!(!armed(), "{note:?}");
+    }
+    // a wall: the text, the angle, then the chain ends and its walls stay
+    let mut ed = editor(&[]);
+    ed.set_mode(Mode::Polyline);
+    click(&mut ed, 0.0, 0.0);
+    click(&mut ed, 5.0, 0.0);
+    text(&mut ed, "<90");
+    enter(&mut ed);
+    text(&mut ed, "25");
+    esc(&mut ed);
+    assert!(ed.typed_text().is_none() && ed.wall_draft().lock_angle.is_some());
+    esc(&mut ed);
+    assert!(ed.wall_draft().lock_angle.is_none() && ed.chain().len() == 2);
+    esc(&mut ed);
+    assert_eq!(ed.walls.len(), 1);
+}
+
+/// A form and a terrain outline keep their points while a text is taken back.
+#[test]
+fn esc_keeps_the_outline_of_forms_and_terrain() {
+    let mut ed = editor(&[]);
+    crate::mass_tools::arm(&mut ed, crate::mass_tools::Cmd::Extrude, Lang::En);
+    for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0)] {
+        click(&mut ed, x, y);
+    }
+    text(&mut ed, "12qq");
+    for left in [3, 2, 1, 0] {
+        esc(&mut ed);
+        assert!(ed.typed_text().is_none() && ed.mass.is_some());
+        assert_eq!(ed.chain().len(), left);
+    }
+    esc(&mut ed);
+    assert!(ed.mass.is_none());
+
+    crate::topo::arm(&mut ed, crate::topo::Tool::Points, Lang::En);
+    for (x, y) in [(0.0, 0.0), (9.0, 0.0), (9.0, 9.0)] {
+        click(&mut ed, x, y);
+    }
+    text(&mut ed, "2.5");
+    for left in [3, 2, 1, 0] {
+        esc(&mut ed);
+        assert!(ed.typed_text().is_none() && ed.topo.tool.is_some());
+        assert_eq!(ed.topo.pts.len(), left);
+    }
+    esc(&mut ed);
+    assert!(ed.topo.tool.is_none());
+}
+
+/// The space of `10' 6"` and `3 m` belongs to the value; it does not finish a form.
+#[test]
+fn a_space_stays_inside_a_typed_value() {
+    for (s, u, want) in [("10' 6\"", Units::Imperial, 3.2004), ("3 m", Units::Metric, 3.0)] {
+        let mut ed = editor(&[]);
+        ed.tool.units = u;
+        crate::mass_tools::arm(&mut ed, crate::mass_tools::Cmd::Extrude, Lang::En);
+        for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)] {
+            click(&mut ed, x, y);
+        }
+        text(&mut ed, s);
+        assert_eq!(ed.typed_text(), Some((s, false)), "{:?}", ed.status);
+        enter(&mut ed);
+        let ids = ed.model.masses().unwrap();
+        assert_eq!(ids.len(), 1, "{s}: {:?}", ed.status);
+        let v = ed.model.mass_body(ids[0]).unwrap().volume();
+        assert!((v - 2.0 * want).abs() < 1e-9, "{s}: {v}");
+    }
+}
+
+/// The held angle ends with the outline it was typed for.
+#[test]
+fn a_held_angle_ends_with_its_outline() {
+    let mut ed = editor(&[]);
+    crate::annot_text::arm(&mut ed, crate::annot_text::Kind::DetailLine, Lang::En);
+    click(&mut ed, 0.0, 0.0);
+    click(&mut ed, 4.0, 0.0);
+    text(&mut ed, "<30");
+    enter(&mut ed);
+    assert!(ed.wall_draft().lock_angle.is_some());
+    enter(&mut ed);
+    assert!(!crate::annot_text::drawn() && ed.wall_draft().lock_angle.is_none());
+}
+
+/// Letters typed in a value start no command, also when they come in one frame with the digits.
+#[test]
+fn the_letters_of_a_value_start_no_command() {
+    let press = |app: &mut crate::shell::EditorApp, digit: bool| {
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: Some(key),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let mut events = vec![key(egui::Key::W), key(egui::Key::A)];
+        if digit {
+            events.insert(0, egui::Event::Text("3".into()));
+        }
+        let ctx = egui::Context::default();
+        let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| app.shortcuts(c));
+    };
+    let mut app = crate::shell::EditorApp::new(editor(&[]), None, "test".into());
+    press(&mut app, false);
+    assert_eq!(app.ed.wall_mode(), Mode::Polyline, "with no value the letters are the command");
+    for typed in ["300", ""] {
+        crate::mass_tools::arm(&mut app.ed, crate::mass_tools::Cmd::Extrude, Lang::En);
+        text(&mut app.ed, typed);
+        press(&mut app, typed.is_empty());
+        let id = format!("{:?}", app.ed.ix.session_id());
+        assert!(app.ed.mass.is_some() && !id.contains("arch.wall"), "typed {typed:?}: {id}");
+    }
+}

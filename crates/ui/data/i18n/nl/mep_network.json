@@ -12,7 +12,7 @@
  "tool.disconnect": "Loskoppelen",
  "tool.route": "Automatische route",
  "hint.conduit.first": "Kabelbuis: eerste punt van het tracé · Esc om te annuleren",
- "hint.conduit.next": "Kabelbuis: volgend punt · Enter of klik op een net om af te ronden · Esc — laatste punt verwijderen; zonder punten — annuleren",
+ "hint.conduit.next": "Kabelbuis: volgend punt · Enter of klik op een net om af te ronden · Esc: laatste punt verwijderen; zonder punten: annuleren",
  "hint.terminal.place": "Luchtdiffusor: kies de locatie · Spatie om te draaien · Esc om te verlaten",
  "hint.fixture.place": "Sanitair toestel: kies de locatie · Spatie om te draaien · Esc om te verlaten",
  "hint.light.place": "Armatuur: kies de locatie · Esc om te verlaten",
