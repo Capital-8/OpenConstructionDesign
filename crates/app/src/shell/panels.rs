@@ -69,12 +69,27 @@ const FEEDBACK_WORD_MIN: f32 = 1200.0;
 impl EditorApp {
     pub(super) fn title_bar(&mut self, ui: &mut egui::Ui, fire: &mut Vec<String>) {
         let full = ui.max_rect();
+        // the Help icon takes the bar's right end; the work-mode group ends before it
+        let word = full.width() >= FEEDBACK_WORD_MIN;
+        let feedback_w = super::feedback_win::button_width(self, ui, word) + ddc_ui::theme::space::XS;
+        let help_w = self.sh.theme.d().control + 4.0 + ddc_ui::theme::space::XS + feedback_w;
+        let mut bar = full;
+        bar.max.x -= help_w;
+        let mode = self.mode_text();
+        // where the narrowest view buttons begin: a narrow bar gives them the names' room
+        let names_end = {
+            let w = ddc_ui::widgets::layout_cards::group_widths(ui, &self.sh.theme, &mode.segs());
+            bar.right() - w[2] - ddc_ui::theme::space::LG
+        };
         {
             let th = &self.sh.theme;
             crate::brand::design_mark(ui, th, 22.0);
-            ui.label(
-                th.rich(Role::WindowTitle, crate::brand::PRODUCT),
-            );
+            let font = th.font(Role::WindowTitle);
+            let product = ui.painter().layout_no_wrap(crate::brand::PRODUCT.into(), font, th.c("text.primary"));
+            // the product name stays only while a readable project name still fits after it
+            if ui.cursor().left() + product.size().x + ddc_ui::theme::space::XXXL * 4.0 <= names_end {
+                ui.label(th.rich(Role::WindowTitle, crate::brand::PRODUCT));
+            }
             widgets::vdivider(ui, th, 24.0);
         }
         // project name + save state + chevron: one control that opens the File menu
@@ -97,7 +112,11 @@ impl EditorApp {
                     name: &name,
                     dirty,
                     open,
-                    max_w: file_title_max(full.width()),
+                    max_w: {
+                        // the control's own paddings, save dot, chevron and the divider after it
+                        let room = names_end - ui.cursor().left() - ddc_ui::theme::space::XXXL * 1.5;
+                        file_title_max(full.width()).min(room.max(0.0))
+                    },
                     desc: &desc,
                     keys: "Alt+F",
                 };
@@ -158,16 +177,9 @@ impl EditorApp {
             }
         });
         widgets::vdivider(ui, &self.sh.theme, 24.0);
-        // the Help icon takes the bar's right end; the work-mode group ends before it
-        let word = full.width() >= FEEDBACK_WORD_MIN;
-        let feedback_w = super::feedback_win::button_width(self, ui, word) + ddc_ui::theme::space::XS;
-        let help_w = self.sh.theme.d().control + 4.0 + ddc_ui::theme::space::XS + feedback_w;
-        let mut bar = full;
-        bar.max.x -= help_w;
         self.quick_access(ui, bar, fire);
         // search in the middle, work-mode group at the right; the group never covers the search
         let left_end = ui.cursor().left();
-        let mode = self.mode_text();
         let fit = self.title_fit(ui, &mode, bar, left_end);
         self.sh.ribbon.host_search = fit.search.is_some();
         let th = &self.sh.theme;
