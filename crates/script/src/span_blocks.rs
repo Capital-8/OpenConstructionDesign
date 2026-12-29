@@ -926,6 +926,9 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
         list[0].why.push_str(&format!("; {told}"));
         extra.push(told);
     }
+    if kind == "truss" && depth < 2.6 {
+        list.push(Part::open("sideways buckling of the top chord", &["top_chord"]));
+    }
     if ramp.is_some() {
         list.push(match &rdes {
             Some(rd) => sv::frame("approach ramps", &["girder", "cross_beam"], rd, &r),

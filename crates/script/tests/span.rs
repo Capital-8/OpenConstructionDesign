@@ -481,6 +481,9 @@ fn a_truss_of_the_default_depth_is_sized_and_holds() {
         ));
         assert!(num(&r, "ok") == 1.0 && num(&r, "strength") == 1.0, "{piers} piers: {:?}", r.log);
         assert!(num(&r, "util") <= 0.95 + 1e-9 && num(&r, "defl") <= num(&r, "limit"), "{piers} piers: {:?}", r.log);
+        // less than 2.6 m deep it has no bracing between the top chords
+        let open = r.log.iter().any(|l| l.starts_with("P sideways buckling of the top chord|not_checked|"));
+        assert_eq!(open, piers > 0, "{piers} piers: {:?}", r.log);
     }
 }
 
