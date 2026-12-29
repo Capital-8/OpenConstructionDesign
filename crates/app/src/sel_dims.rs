@@ -46,6 +46,8 @@ impl SelDim {
 thread_local! {
     /// (dimension index, typed text) while an exact distance is being typed.
     static TYPING: RefCell<Option<(usize, String)>> = const { RefCell::new(None) };
+    /// The selection the distance was opened for; another one ends the typing.
+    static OPENED: RefCell<Option<Vec<Sel>>> = const { RefCell::new(None) };
 }
 
 pub fn typing() -> Option<(usize, String)> {
@@ -53,6 +55,17 @@ pub fn typing() -> Option<(usize, String)> {
 }
 pub(crate) fn set_typing(v: Option<(usize, String)>) {
     TYPING.with(|t| *t.borrow_mut() = v);
+    OPENED.with(|o| *o.borrow_mut() = None);
+}
+
+fn open(ed: &Editor, k: usize) {
+    set_typing(Some((k, String::new())));
+    OPENED.with(|o| *o.borrow_mut() = Some(ed.selection.clone()));
+}
+
+/// The open distance, while what it was opened for is still selected.
+pub fn typing_in(ed: &Editor) -> Option<(usize, String)> {
+    typing().filter(|_| OPENED.with(|o| o.borrow().as_ref().is_none_or(|s| *s == ed.selection)))
 }
 
 /// Dimensions for the current selection: exactly one straight wall, no grip in use.
@@ -238,13 +251,14 @@ fn len_text(ed: &Editor, v: f64) -> String {
 
 /// Plan input routed before the grips: lock and value clicks, typing keys. True when used.
 pub fn handle(ed: &mut Editor, e: &Event) -> bool {
+    ed.drop_left_values();
     match e {
         Event::Click(p) => {
             let ds = for_selection(ed);
             let r = ed.tool.radius;
             let near = |q: V2| (q - *p).len() <= r;
             if let Some(k) = for_opening_selection(ed).iter().position(|d| near(d.mid())) {
-                set_typing(Some((k, String::new())));
+                open(ed, k);
                 return true;
             }
             if let Some(k) = ds.iter().position(|d| d.other != GRID && near(d.lock_pos())) {
@@ -252,7 +266,7 @@ pub fn handle(ed: &mut Editor, e: &Event) -> bool {
                 return lock(ed, k);
             }
             if let Some(k) = ds.iter().position(|d| near(d.mid())) {
-                set_typing(Some((k, String::new())));
+                open(ed, k);
                 return true;
             }
             set_typing(None);
@@ -312,7 +326,7 @@ pub fn paint(
     use ddc_ui::theme::icon_size;
     use egui::{pos2, Rect, Shape, Stroke};
     let ov = t.ov();
-    let typed = typing();
+    let typed = typing_in(ed);
     for (k, d) in for_selection(ed).iter().enumerate() {
         let (a, b) = (to_s(d.a), to_s(d.b));
         painter.extend(Shape::dashed_line(&[a, b], Stroke::new(overlay::THIN_PX, t.text_dim), 4.0, 3.0));
