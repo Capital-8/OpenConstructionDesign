@@ -1,5 +1,18 @@
 # What's new
 
+## 2.1.5
+- Dimensions, tags and notes: Named dimension styles and tag types. Tags can show several parameters, and Arrange labels moves overlapping tags apart.
+- Walls, doors and windows: A depth for doors and windows in the wall, a type editor with a section picture and U-value, and Change host to move an element to another wall, floor, ceiling or roof.
+- Levels, views and sheets: Levels with plan sheets in one step, dependent views, annotation crop and your own sheet number pattern.
+- Schedules: A filter, grouping or order by a hidden column now stays on sheets and in the XLSX file, and design options that are not chosen are left out. Totals can differ from 2.1.4.
+- IFC: Voids cut into walls, slabs, columns and beams are written to IFC, with net quantities.
+- ERP link: A tab of its own shows what changed before sending.
+- Recovery: A damaged, emptied or missing project offers its kept versions.
+- Calculations: Torsion of tubes and rectangular sections is calculated anew, so thick walls are no longer rated too strong.
+- German rules: Outdoor design temperatures, outdoor air rates and the minimum door height are no longer shipped. Enter your own values.
+- Speed: Moving many walls, imports and opening or saving large projects are faster, and long exports and checks can be cancelled.
+- Browser and install: The browser version opens and saves files in every window, and there is a Windows installer.
+
 ## 2.1.4
 - 3D picture: The 3D view can be saved as a PNG with the width, height and resolution set in the view properties.
 - Linked models: A click in 3D picks an element of a linked model, read only; Hide and Isolate work on it.
