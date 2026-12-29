@@ -443,6 +443,24 @@ pub enum SketchIssue {
     },
 }
 
+impl std::fmt::Display for SketchIssue {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Empty => f.write_str("the sketch is empty"),
+            Self::Degenerate { curve } => write!(f, "curve {} has no length", curve + 1),
+            Self::OpenEnd { at, .. } => write!(f, "the outline is open at ({:.3}, {:.3})", at.x, at.y),
+            Self::Branch { at, .. } => write!(f, "more than two curves meet at ({:.3}, {:.3})", at.x, at.y),
+            Self::Intersect { at, .. } => write!(f, "two curves cross at ({:.3}, {:.3})", at.x, at.y),
+            Self::Nested { .. } => f.write_str("a loop inside a hole is not possible"),
+        }
+    }
+}
+
+/// Everything wrong with a sketch, as one sentence.
+pub fn told(issues: &[SketchIssue]) -> String {
+    issues.iter().map(SketchIssue::to_string).collect::<Vec<_>>().join("; ")
+}
+
 impl SketchIssue {
     /// Curves to highlight.
     pub fn curves(&self) -> Vec<usize> {

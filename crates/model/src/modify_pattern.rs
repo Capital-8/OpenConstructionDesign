@@ -132,7 +132,7 @@ fn segments(path: &[(P, f64)], closed: bool) -> Result<Vec<Seg>, Error> {
                 u: scale(d, 1.0 / l),
                 len: l,
             }),
-            Err(e) => return Err(Error::Invalid(format!("path arc is invalid: {e:?}"))),
+            Err(e) => return Err(Error::Invalid(format!("path arc is invalid: {e}"))),
         }
     }
     Ok(out)
