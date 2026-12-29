@@ -1670,7 +1670,8 @@ pub fn say_refusals(ctx: &egui::Context, ed: &mut crate::editor::Editor) {
         Why::Text(t) => t,
     };
     let why = if r.label.is_empty() { why } else { crate::units::named_reason(crate::ui_is_ru(), &r.label, &why) };
-    ed.say(crate::status::Severity::Refusal, crate::tr("units.err.kept", &[("reason", &why)]));
+    let text = if r.open { why } else { crate::tr("units.err.kept", &[("reason", &why)]) };
+    ed.say(crate::status::Severity::Refusal, text);
 }
 
 /// Typed length to metres, clamped to `lo..=hi`; refused text gives the reason and no value.
@@ -1715,12 +1716,27 @@ fn len_field_w(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, v: &mut f64,
     }
 }
 
+/// When and over which shown value the text of an [`opt_field`] was last drawn.
+#[derive(Clone, Default)]
+struct LeftText {
+    shown: String,
+    pass: u64,
+    /// Refused and left behind without the focus.
+    held: bool,
+}
+
 /// The one typed-number field behind [`len_field`] and [`kv_opt`].
 #[allow(clippy::too_many_arguments)]
 fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, ru: bool, label_id: egui::Id, k: &str, w: f32, hint: &str, tip: &str) -> Option<f64> {
-    let buf_id = id.with("buf");
-    let tried_id = id.with("refused");
+    use ddc_ui::widgets::field as wf;
+    let (buf_id, tried_id, left_id) = (id.with("buf"), id.with("refused"), id.with("left"));
     let (stored, tried) = ui.data(|d| (d.get_temp::<String>(buf_id), d.get_temp::<String>(tried_id)));
+    let left = ui.data(|d| d.get_temp::<LeftText>(left_id)).unwrap_or_default();
+    let (shown, pass) = (opt_text(cur, kind, ru), ui.ctx().cumulative_pass_nr());
+    // a field that vanished lost its text; one left behind belongs to the value it was typed for
+    let live = left.pass + 1 >= pass && (!left.held || left.shown == shown);
+    let stored = wf::reopened(ui, id).or(stored.filter(|_| live));
+    let edited = stored.is_some();
     // a number on its way into the range is no error until it was refused
     let reason = stored.as_ref().and_then(|s| {
         let step = opt_step(s, cur, kind, lo, hi, ru);
@@ -1729,7 +1745,7 @@ fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f6
         }
         refused_text(&step, kind, lo, hi, ru)
     });
-    let mut text = stored.unwrap_or_else(|| opt_text(cur, kind, ru));
+    let mut text = stored.unwrap_or_else(|| shown.clone());
     let spoken = reason.as_ref().map(|why| crate::units::named_reason(ru, k, why)).unwrap_or_default();
     let out = ddc_ui::widgets::field::TextField::new(&mut text)
         .id_salt(id)
@@ -1749,29 +1765,58 @@ fn opt_field(ui: &mut egui::Ui, th: &ddc_ui::Theme, id: egui::Id, cur: Option<f6
         // 10 mm a press, Shift ×10, as the Up/Down keys of the other number fields
         let fast = if ui.input(|i| i.modifiers.shift) { 10.0 } else { 1.0 };
         ui.data_mut(|d| d.remove_temp::<String>(buf_id));
+        wf::let_go(ui, out.response.id);
         return cur
             .map(|v| (v + f64::from(out.step) * kind.step() * fast).clamp(lo, hi))
             .filter(|n| Some(*n) != cur);
     }
     let mut keep = out.response.has_focus();
     let mut done = None;
-    if out.committed && !out.cancelled {
+    let (mut holds, mut held) = (false, false);
+    let stays = wf::keeps_refused(ui);
+    let field = out.response.id;
+    let refusal = |why: String, open: bool| wf::Refusal { label: k.to_string(), why: wf::Why::Text(why), open };
+    if keep && stays {
         let step = opt_step(&text, cur, kind, lo, hi, ru);
         if let Some(why) = refused_text(&step, kind, lo, hi, ru) {
-            ddc_ui::widgets::field::note_refusal(ui.ctx(), k, ddc_ui::widgets::field::Why::Text(why));
-            if ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+            wf::hold(ui, field, id, &text, refusal(why, true));
+            holds = true;
+        }
+    }
+    let gone = out.committed || (edited && !keep && text != shown);
+    if gone && !out.cancelled {
+        let step = opt_step(&text, cur, kind, lo, hi, ru);
+        if let Some(why) = refused_text(&step, kind, lo, hi, ru) {
+            // Enter for the window with the focus elsewhere is its action's to judge
+            let enter = !left.held && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            let r = refusal(why, stays || enter);
+            if !left.held {
+                wf::note_refusal(ui.ctx(), r.clone());
+            }
+            ui.data_mut(|d| d.insert_temp(tried_id, text.clone()));
+            if stays || !enter {
+                wf::hold(ui, field, id, &text, r);
+                holds = true;
+            }
+            if enter {
                 // stays open with the error: a dialog must not read this Enter as its action
                 ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Enter));
                 out.response.request_focus();
-                ui.data_mut(|d| d.insert_temp(tried_id, text.clone()));
-                keep = true;
             }
+            held = stays && !enter;
+            keep = stays || enter;
         } else if let LenStep::Set(n) = step {
             done = Some(n);
         }
     }
+    if edited && !holds {
+        wf::let_go(ui, field);
+    }
     if keep {
-        ui.data_mut(|d| d.insert_temp(buf_id, text));
+        ui.data_mut(|d| {
+            d.insert_temp(buf_id, text);
+            d.insert_temp(left_id, LeftText { shown, pass, held });
+        });
     } else {
         ui.data_mut(|d| d.remove_temp::<String>(buf_id));
     }

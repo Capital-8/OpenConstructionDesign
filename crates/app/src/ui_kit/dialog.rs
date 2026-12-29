@@ -1028,7 +1028,9 @@ fn enter_pressed(ui: &egui::Ui, leave_field_first: bool) -> bool {
     let ready = k.enter && !k.numeric && !(leave_field_first && k.typing);
     let held = focused_sense(ctx).is_some_and(|s| s.senses_click() && !s.senses_drag());
     let enter = ctx.input(|i| fresh_key(i, Key::Enter));
-    enter_runs_primary(enter, ready, false, held) && ctx.input_mut(|i| take_key(i, Key::Enter))
+    enter_runs_primary(enter, ready, false, held)
+        && ctx.input_mut(|i| take_key(i, Key::Enter))
+        && !widgets::field::waits_for_field(ui)
 }
 
 /// The accent button; at most one per window.
@@ -1121,6 +1123,14 @@ pub fn secondary_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) ->
     let text: egui::WidgetText = text.into();
     let th = ddc_ui::theme::of(ui.ctx());
     Button::secondary(text.text()).show(ui, &th)
+}
+
+/// As [`secondary_button`] for an action that takes the numbers of its window: it waits while a
+/// field there refused its text, as the primary does.
+pub fn apply_button(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>) -> egui::Response {
+    let text: egui::WidgetText = text.into();
+    let th = ddc_ui::theme::of(ui.ctx());
+    Button::secondary(text.text()).waits().show(ui, &th)
 }
 
 /// Destructive action in a window: secondary shape, danger text, never bound to Enter. It goes

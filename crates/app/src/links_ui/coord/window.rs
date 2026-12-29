@@ -329,7 +329,7 @@ fn rules_editor(
         );
         let ok = !d.name.trim().is_empty();
         ui.horizontal(|ui| {
-            if crate::off_why::gate(ui, ok, "name", |ui| kit::secondary_button(ui, t("clash.save")))
+            if crate::off_why::gate(ui, ok, "name", |ui| kit::apply_button(ui, t("clash.save")))
                 .inner
                 .clicked()
             {

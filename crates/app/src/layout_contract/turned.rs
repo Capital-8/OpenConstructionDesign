@@ -6,7 +6,7 @@ use super::*;
 
 const AR: Lang = Lang::Ar;
 
-type Window = (&'static str, fn());
+pub(super) type Window = (&'static str, fn());
 
 /// Overlap of two texts beside or under each other that the eye takes for one line on another.
 const TOUCH: f32 = 3.0;
@@ -288,7 +288,7 @@ fn windows_make_their_columns_with_the_kit() {
 }
 
 #[rustfmt::skip]
-const WINDOWS_1: &[Window] = &[
+pub(super) const WINDOWS_1: &[Window] = &[
     ("links_lists", || { for n in [0, 1, 8] { links_list(AR, n); } }),
     ("warning_list", || { warning_list(AR, 0); warning_list(AR, 10); warning_list(AR, 12); }),
     ("param_editor", || param_editor(AR)),
@@ -327,7 +327,7 @@ fn turned_windows_1() {
 }
 
 #[rustfmt::skip]
-const WINDOWS_2: &[Window] = &[
+pub(super) const WINDOWS_2: &[Window] = &[
     ("issues_list", || issues(AR, false)),
     ("autosave", || autosave(AR)),
     ("cmd1_windows", || cmd1_windows(AR)),
@@ -357,7 +357,7 @@ fn turned_windows_2() {
 }
 
 #[rustfmt::skip]
-const WINDOWS_3: &[Window] = &[
+pub(super) const WINDOWS_3: &[Window] = &[
     ("issues_form", || issues(AR, true)),
     ("issues_form_short", || issues_form_short(AR)),
     ("data.export_dwg", dwg_export),
@@ -389,7 +389,7 @@ fn turned_windows_3() {
 }
 
 #[rustfmt::skip]
-const WINDOWS_4: &[Window] = &[
+pub(super) const WINDOWS_4: &[Window] = &[
     ("history_list", || history_list(AR)),
     ("history_revert_all", || history_revert_all(AR)),
     ("replace_type", || replace_type(AR)),
@@ -418,7 +418,7 @@ fn turned_windows_4() {
 }
 
 #[rustfmt::skip]
-const WINDOWS_5: &[Window] = &[
+pub(super) const WINDOWS_5: &[Window] = &[
     ("shortcuts", || shortcuts(AR)),
     ("measure_list_and_style_screen", || measure_list_and_style_screen(AR)),
     ("component_library", || component_library(AR)),
@@ -447,7 +447,7 @@ fn turned_windows_5() {
 }
 
 #[rustfmt::skip]
-const WINDOWS_6: &[Window] = &[
+pub(super) const WINDOWS_6: &[Window] = &[
     ("view_graphics_windows", || view_graphics_windows(AR)),
     ("type_properties", || type_properties(AR)),
     ("ai_settings_held", || ai_settings_held(AR)),
