@@ -66,7 +66,10 @@ mod tests {
 
     #[test]
     fn a_renderer_still_linking_takes_the_newest_scene_and_comes_on_a_later_frame() {
-        let Ok(rs) = crate::ai::render_off::gpu() else { return eprintln!("skipped: no adapter") };
+        let Ok(rs) = crate::ai::render_off::gpu() else {
+            assert!(std::env::var_os("DDC_REQUIRE_GPU").is_none(), "no adapter");
+            return eprintln!("skipped: no adapter");
+        };
         let _one = crate::ai::render_off::one_picture();
         keep(&rs, &Scene::new(vec![]));
         let held = || rs.renderer.read().callback_resources.get::<Held>().map(|h| h.0.meshes.len());
