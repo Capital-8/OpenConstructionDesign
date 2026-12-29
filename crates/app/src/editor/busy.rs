@@ -63,6 +63,31 @@ impl Editor {
         (!s.is_empty()).then(|| (s, bad && !typed_unfinished(s)))
     }
 
+    /// Does Esc still have something to take back inside the drawing tool: the typed text, the
+    /// held angle, a point, an outline? Only after that it leaves the tool.
+    pub fn esc_steps(&self) -> bool {
+        self.typed_text().is_some()
+            || self.wall_draft().lock_angle.is_some()
+            || self.tool.esc_takes_point(self.wall_draft())
+            || self.model_tool().is_some_and(|t| !t.pts.is_empty())
+            || self.mass.as_ref().is_some_and(|t| !t.pts.is_empty())
+            || (self.topo.tool.is_some() && !self.topo.pts.is_empty())
+            || crate::annot_text::drawn()
+            || crate::solid_tools::drawn()
+    }
+
+    /// A value is being typed: its letters are units, never the start of a command.
+    pub fn typing_value(&self) -> bool {
+        self.typed_text().is_some()
+            || self.grip.typing.as_ref().is_some_and(|t| !t.1.is_empty())
+            || crate::sel_dims::typing().is_some_and(|t| !t.1.is_empty())
+    }
+
+    /// Would a digit typed now begin a value?
+    pub fn takes_value(&self) -> bool {
+        self.is_busy() || self.grip.active.is_some() || self.grip.typing.is_some() || crate::sel_dims::typing().is_some()
+    }
+
     /// Input is in progress inside the editor (Enter/Space belong to it, not to quick commands).
     pub fn is_busy(&self) -> bool {
         self.tool_armed()

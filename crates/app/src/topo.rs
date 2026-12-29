@@ -337,8 +337,7 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             if !s.input.is_empty() {
                 s.input.clear();
             } else if s.drag.take().is_some() {
-            } else if !s.pts.is_empty() {
-                s.pts.clear();
+            } else if s.pts.pop().is_some() {
             } else if !s.picked.is_empty() {
                 s.picked.clear();
             } else {

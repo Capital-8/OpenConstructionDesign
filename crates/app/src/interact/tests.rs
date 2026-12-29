@@ -179,6 +179,13 @@ fn two_esc_reach_idle_from_any_scope() {
             seen.insert(ed.ix.scope().kind());
         }
         let depth = ed.undo_entries().1.len();
+        // a typed text, a held angle and each point are taken back one by one first
+        let mut steps = 0;
+        while ed.esc_steps() {
+            Interaction::update(&mut ed, esc());
+            steps += 1;
+            assert!(steps < 12, "sequence {n}: Esc takes nothing back");
+        }
         Interaction::update(&mut ed, esc());
         Interaction::update(&mut ed, esc());
         assert_eq!(*ed.ix.scope(), Scope::Idle, "sequence {n}");

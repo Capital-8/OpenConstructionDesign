@@ -11,7 +11,7 @@
  "hint.strip_footing.first": "Strimmelfundament: klik på en væg (eller første punkt med Vælg vært fra) · Esc — annuller",
  "hint.strip_footing.end": "Strimmelfundament: vælg slutpunktet · Esc — annuller",
  "hint.raft.first": "Fundamentplade: vælg første omridspunkt · Esc — annuller",
- "hint.raft.next": "Fundamentplade: næste punkt · Enter — afslut · Esc — fjern sidste punkt; uden punkter — annullér",
+ "hint.raft.next": "Fundamentplade: næste punkt · Enter: afslut · Esc: fjern sidste punkt; uden punkter: annullér",
  "hint.brace.first": "Stiver: vælg startpunktet (fastgøres til søjle/bjælke) · Esc — annuller",
  "hint.brace.end": "Stiver: vælg slutpunktet · Esc — annuller",
  "hint.truss.first": "Fagværk: vælg startpunktet for underkorden · Esc — annuller",

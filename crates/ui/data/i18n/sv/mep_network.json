@@ -12,7 +12,7 @@
  "tool.disconnect": "Koppla från",
  "tool.route": "Automatisk dragning",
  "hint.conduit.first": "Elrör: första punkten på sträckan · Esc för att avbryta",
- "hint.conduit.next": "Elrör: nästa punkt · Enter eller klicka på ett nät för att avsluta · Esc — ta bort sista punkten, utan punkter — avbryt",
+ "hint.conduit.next": "Elrör: nästa punkt · Enter eller klicka på ett nät för att avsluta · Esc: ta bort sista punkten, utan punkter: avbryt",
  "hint.terminal.place": "Luftdon: välj placering · Mellanslag för att rotera · Esc för att avsluta",
  "hint.fixture.place": "Sanitetsarmatur: välj placering · Mellanslag för att rotera · Esc för att avsluta",
  "hint.light.place": "Armatur: välj placering · Esc för att avsluta",
