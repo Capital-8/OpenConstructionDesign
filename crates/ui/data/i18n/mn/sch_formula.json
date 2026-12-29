@@ -136,7 +136,7 @@
  "sch.fmt.delete": "Дүрэм устгах",
  "sch.fmt.add": "Дүрэм нэмэх",
  "sch.fmt.unread": "Дүрэм биш: {t}",
- "sch.fmt.between": "хооронд",
+ "sch.fmt.between": "энэ хязгаарт",
  "sch.fmt.other": "өөр нөхцөл",
  "sch.fmt.count": "Будсан мөр: {n}",
  "sch.fmt.red": "Улаан",
