@@ -1059,9 +1059,9 @@ impl PanelUi {
 
     /// A profile counts once it names an address and a model.
     pub fn active_ready(&self) -> bool {
-        self.active()
-            .is_some_and(|p| !p.base_url.trim().is_empty() && !p.model.trim().is_empty())
-            || connect::default_profile().is_some()
+        !connect::off_in_page()
+            && (self.active().is_some_and(|p| !p.base_url.trim().is_empty() && !p.model.trim().is_empty())
+                || connect::default_profile().is_some())
     }
 
     /// Apply of the plan waits while a limit-cut plan is not accepted.
@@ -3209,6 +3209,10 @@ pub fn ask(app: &mut EditorApp, text: &str) {
         st.watch_project(app);
         st.set_open(app, true);
         st.tab = 0;
+        // no question waits for a connection that cannot be made here
+        if connect::off_in_page() {
+            return;
+        }
         st.use_selection |= sel;
         let mode = palette_rows::ask_mode(sel, st.propose);
         st.submit(app, text.to_string(), mode, false);
