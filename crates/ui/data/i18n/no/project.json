@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Fjern valgte",
  "project.kept_review.sure": "Fjerne de valgte versjonene for godt? Valgt: {n}. Trykk på knappen igjen.",
  "project.kept_review.empty": "Det finnes ingen beholdte versjoner.",
- "project.kept_review.done": "Beholdte versjoner fjernet: {n}. Finnes fortsatt fordi de er i bruk eller endret: {left}."
+ "project.kept_review.done": "Beholdte versjoner fjernet: {n}. Finnes fortsatt fordi de er i bruk eller endret: {left}.",
+ "project.values_withdrawn": "Det følger ikke lenger med en verdi for: {fields}. Legg inn dine egne i Dimensjonerende verdier."
 }

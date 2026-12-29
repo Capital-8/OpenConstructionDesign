@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Odebrat vybrané",
  "project.kept_review.sure": "Trvale odebrat vybrané verze? Vybráno: {n}. Stiskněte tlačítko znovu.",
  "project.kept_review.empty": "Nejsou žádné uchované verze.",
- "project.kept_review.done": "Odebrané uchované verze: {n}. Zůstaly, protože se používají nebo se změnily: {left}."
+ "project.kept_review.done": "Odebrané uchované verze: {n}. Zůstaly, protože se používají nebo se změnily: {left}.",
+ "project.values_withdrawn": "Program už nedodává hodnotu pro: {fields}. Zadejte prosím své hodnoty v okně Návrhové hodnoty."
 }

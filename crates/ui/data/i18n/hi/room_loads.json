@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "कूलिंग लोड",
  "room_loads.param.heating_per_area": "क्षेत्रफल के अनुसार हीटिंग लोड",
  "room_loads.param.outdoor_air": "बाहरी हवा",
- "room_loads.param.group": "लोड"
+ "room_loads.param.group": "लोड",
+ "room_loads.assumed": "इनके लिए कोई मान ज्ञात नहीं है: {fields}। प्रोग्राम का अपना अनुमान उपयोग किया गया, कृपया जाँचें; अपने मान \"डिज़ाइन मान\" में दर्ज करें।"
 }

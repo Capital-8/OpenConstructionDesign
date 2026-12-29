@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Fjern valgte",
  "project.kept_review.sure": "Fjern de valgte versioner permanent? Valgt: {n}. Tryk på knappen igen.",
  "project.kept_review.empty": "Der er ingen gemte versioner.",
- "project.kept_review.done": "Gemte versioner fjernet: {n}. Findes stadig, fordi de er i brug eller ændret: {left}."
+ "project.kept_review.done": "Gemte versioner fjernet: {n}. Findes stadig, fordi de er i brug eller ændret: {left}.",
+ "project.values_withdrawn": "Der leveres ikke længere en værdi for: {fields}. Indtast venligst dine egne i Dimensionerende værdier."
 }

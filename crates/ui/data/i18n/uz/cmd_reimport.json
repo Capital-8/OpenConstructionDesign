@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Saqlab qolingan versiyalarni ko'rib chiqish",
  "cmd.file.review_kept.desc": "Saqlashdan oldin alohida qo'yilgan versiyalarni ko'rsatish va keraksizlarini o'chirish.",
  "cmd.file.show_kept": "Saqlab qolingan versiyani ko'rsatish",
- "cmd.file.show_kept.desc": "Boshqa dastur yozgan va saqlashdan oldin saqlab qolingan versiyani o'z papkasida ko'rsatish."
+ "cmd.file.show_kept.desc": "Boshqa dastur yozgan va saqlashdan oldin saqlab qolingan versiyani o'z papkasida ko'rsatish.",
+ "cmd.file.design_values": "Loyihaviy qiymatlarni ochish",
+ "cmd.file.design_values.desc": "Loyihaning loyihaviy qiymatlari kiritiladigan oynani ochadi."
 }

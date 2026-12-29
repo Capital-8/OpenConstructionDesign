@@ -73,5 +73,6 @@
  "project.kept_review.remove": "Alisin ang napili",
  "project.kept_review.sure": "Permanenteng alisin ang mga napiling bersyon? Napili: {n}. Pindutin muli ang button.",
  "project.kept_review.empty": "Walang itinabing bersyon.",
- "project.kept_review.done": "Mga naalis na bersyon: {n}. Naroon pa dahil ginagamit o nabago: {left}."
+ "project.kept_review.done": "Mga naalis na bersyon: {n}. Naroon pa dahil ginagamit o nabago: {left}.",
+ "project.values_withdrawn": "Wala nang kasamang value para sa: {fields}. Pakilagay ang sa iyo sa Mga design value."
 }

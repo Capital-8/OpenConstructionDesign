@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Granska behållna versioner",
  "cmd.file.review_kept.desc": "Visa versionerna som lades undan före sparning och ta bort dem du inte längre behöver.",
  "cmd.file.show_kept": "Visa den behållna versionen",
- "cmd.file.show_kept.desc": "Visa i dess mapp versionen som ett annat program hade skrivit, behållen före en sparning."
+ "cmd.file.show_kept.desc": "Visa i dess mapp versionen som ett annat program hade skrivit, behållen före en sparning.",
+ "cmd.file.design_values": "Öppna Dimensioneringsvärden",
+ "cmd.file.design_values.desc": "Öppnar fönstret där projektets dimensioneringsvärden anges."
 }

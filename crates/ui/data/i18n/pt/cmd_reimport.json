@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Rever as versões mantidas",
  "cmd.file.review_kept.desc": "Listar as versões postas de lado antes de guardar e remover as que já não são necessárias.",
  "cmd.file.show_kept": "Mostrar a versão mantida",
- "cmd.file.show_kept.desc": "Mostrar na respectiva pasta a versão escrita por outro programa, mantida antes de salvar."
+ "cmd.file.show_kept.desc": "Mostrar na respectiva pasta a versão escrita por outro programa, mantida antes de salvar.",
+ "cmd.file.design_values": "Abrir Valores de projeto",
+ "cmd.file.design_values.desc": "Abre a janela onde se introduzem os valores de projeto."
 }

@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "Verifică versiunile păstrate",
  "cmd.file.review_kept.desc": "Afișează versiunile puse deoparte înainte de salvări și elimină-le pe cele de care nu mai ai nevoie.",
  "cmd.file.show_kept": "Arată versiunea păstrată",
- "cmd.file.show_kept.desc": "Arată în dosarul ei versiunea scrisă de alt program, păstrată înaintea unei salvări."
+ "cmd.file.show_kept.desc": "Arată în dosarul ei versiunea scrisă de alt program, păstrată înaintea unei salvări.",
+ "cmd.file.design_values": "Deschide Valori de proiectare",
+ "cmd.file.design_values.desc": "Deschide fereastra în care se introduc valorile de proiectare ale proiectului."
 }

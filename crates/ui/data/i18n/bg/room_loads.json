@@ -24,5 +24,6 @@
  "room_loads.param.cooling": "Натоварване за охлаждане",
  "room_loads.param.heating_per_area": "Натоварване за отопление на площ",
  "room_loads.param.outdoor_air": "Външен въздух",
- "room_loads.param.group": "Натоварвания"
+ "room_loads.param.group": "Натоварвания",
+ "room_loads.assumed": "Няма известна стойност за: {fields}. Използвано е собствено допускане на програмата, моля, проверете; въведете своите в „Проектни стойности“."
 }

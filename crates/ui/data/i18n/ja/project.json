@@ -73,5 +73,6 @@
  "project.kept_review.remove": "選択したものを削除",
  "project.kept_review.sure": "選択したバージョンを完全に削除しますか? 選択数: {n}。もう一度ボタンを押してください。",
  "project.kept_review.empty": "保管されたバージョンはありません。",
- "project.kept_review.done": "削除したバージョン: {n}。使用中または変更されたため残っているもの: {left}。"
+ "project.kept_review.done": "削除したバージョン: {n}。使用中または変更されたため残っているもの: {left}。",
+ "project.values_withdrawn": "次の値は付属しなくなりました: {fields}。「設計値」で値を入力してください。"
 }

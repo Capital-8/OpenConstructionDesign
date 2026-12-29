@@ -73,5 +73,6 @@
  "project.kept_review.remove": "删除所选",
  "project.kept_review.sure": "要永久删除所选版本吗？已选：{n}。请再次按下按钮。",
  "project.kept_review.empty": "没有保留的版本。",
- "project.kept_review.done": "已删除的保留版本：{n}。因正在使用或已更改而仍存在：{left}。"
+ "project.kept_review.done": "已删除的保留版本：{n}。因正在使用或已更改而仍存在：{left}。",
+ "project.values_withdrawn": "以下项目不再附带数值：{fields}。请在“设计值”中输入您的数值。"
 }

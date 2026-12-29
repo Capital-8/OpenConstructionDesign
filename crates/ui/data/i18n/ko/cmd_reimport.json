@@ -6,5 +6,7 @@
  "cmd.file.review_kept": "보관된 버전 검토",
  "cmd.file.review_kept.desc": "저장 전에 따로 보관한 버전을 나열하고 더 이상 필요 없는 버전을 제거합니다.",
  "cmd.file.show_kept": "보관된 버전 표시",
- "cmd.file.show_kept.desc": "다른 프로그램이 기록했으며 저장 전에 보관해 둔 버전을 해당 폴더에서 표시합니다."
+ "cmd.file.show_kept.desc": "다른 프로그램이 기록했으며 저장 전에 보관해 둔 버전을 해당 폴더에서 표시합니다.",
+ "cmd.file.design_values": "설계값 열기",
+ "cmd.file.design_values.desc": "프로젝트의 설계값을 입력하는 창을 엽니다."
 }
