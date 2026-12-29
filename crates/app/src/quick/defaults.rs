@@ -57,7 +57,11 @@ fn behind_a_view(app: &EditorApp, cmd: &str) -> bool {
     if app.view3d {
         return app.plan.b.active();
     }
-    app.section.is_some() && cmd != "arch.level" && !cmd.starts_with("ann.measure_")
+    // texts, leaders, detail lines, regions and spots are drawn on the section or saved plan itself
+    // (a dimension chain only on a plan)
+    let drawn_here = crate::annot_text::armed_command() == Some(cmd)
+        && (cmd != "ann.dim_chain" || app.sview.plan_level.is_some());
+    app.section.is_some() && cmd != "arch.level" && !cmd.starts_with("ann.measure_") && !drawn_here
 }
 
 /// Once per frame: a tool that starts behind a view brings the plan forward; a view opened over a

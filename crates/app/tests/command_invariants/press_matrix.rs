@@ -909,6 +909,7 @@ fn a_tool_behind_a_view_comes_forward_and_esc_reaches_it() {
         for (st, tool) in [
             (St::Section, "mod.align"),
             (St::Section, "ann.dim"),
+            (St::Section, "ann.dim_chain"),
             (St::Sheet, "mod.move"),
             (St::Sheet, "ann.measure_gap"),
             (St::D3, "ann.tag"),
@@ -929,6 +930,14 @@ fn a_tool_behind_a_view_comes_forward_and_esc_reaches_it() {
         assert!(r.a.run("ann.measure_gap"));
         r.rest();
         assert!(r.a.section.is_some(), "the section measures");
+        for tool in ["ann.text", "ann.leader", "ann.detail_line", "ann.region", "ann.spot_elev"] {
+            let mut r = Rig::at(St::Section);
+            assert!(r.a.run(tool));
+            r.rest();
+            assert_eq!((r.a.section.is_some(), r.a.active_command()), (true, Some(tool)), "the section takes {tool}");
+            r.esc();
+            assert_eq!((r.a.section.is_some(), r.a.active_command()), (true, None), "Esc ends {tool}, the section stays");
+        }
         let mut r = Rig::at(St::D3);
         assert!(r.a.run("mod.move"));
         r.rest();
