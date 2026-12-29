@@ -147,6 +147,8 @@ fn seen(c: &Catalog, m: QtyMeasure, old: f64, new: f64) -> bool {
 fn worth(c: &Catalog, mut d: Refigured) -> Option<Refigured> {
     d.changes.retain(|q| seen(c, q.measure, q.old, q.new));
     d.totals.retain(|q| seen(c, q.measure, q.old, q.new));
+    // these changed at opening already: they are among the sums shown at once
+    d.totals.sort_by_key(|q| q.kind != "curtain_wall");
     (!d.changes.is_empty() || !d.totals.is_empty() || !d.moved.is_empty()).then_some(d)
 }
 
@@ -207,7 +209,7 @@ fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Said) {
                     row(ui, q);
                 }
                 if some < r.done.totals.len() {
-                    ui.label("…");
+                    ui.label(format!("… +{}", r.done.totals.len() - some));
                 }
             }
         }
