@@ -223,6 +223,7 @@ pub fn register(a: &mut EditorApp) {
         ("file.open_kept", h_open_kept),
         ("file.show_kept", h_show_kept),
         ("file.review_kept", kept::h_review),
+        ("file.design_values", h_design_values),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
@@ -233,6 +234,10 @@ fn h_show_kept(a: &mut EditorApp) {
     if let Some(p) = a.project_ui.kept_version.as_deref() {
         crate::shell::xlsx_head::show_in_folder(p);
     }
+}
+
+fn h_design_values(a: &mut EditorApp) {
+    a.hvac_values.open = true;
 }
 
 fn h_open(a: &mut EditorApp) {
@@ -1152,6 +1157,31 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         let msg = a.sh.cat.t("project.read_only_toast");
         a.sh.toasts.push(Level::Info, msg, None);
     }
+    tell_withdrawn(a, &path.display().to_string());
+}
+
+/// Once per project: which values are no longer shipped, with the way to the window for them.
+fn tell_withdrawn(a: &mut EditorApp, path: &str) {
+    let key = path.replace('|', "_");
+    if a.prefs.told_values.contains(&key) {
+        return;
+    }
+    let fields = a.ed.model.withdrawn_values().unwrap_or_default();
+    if fields.is_empty() {
+        return;
+    }
+    let names: Vec<String> = fields
+        .iter()
+        .map(|k| match *k {
+            "door.height_min" => a.sh.cat.t("country.field.door.height_min"),
+            k => a.sh.cat.t(&format!("hvac_values.f.{k}")),
+        })
+        .collect();
+    let text = a.sh.cat.tf("project.values_withdrawn", &[("fields", &names.join(", "))]);
+    let action = a.sh.cat.t("cmd.file.design_values");
+    a.sh.toasts.push_cmd(Level::Warning, text, action, "file.design_values");
+    a.prefs.told_values.push(key);
+    a.prefs.save();
 }
 
 fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
@@ -2920,6 +2950,31 @@ mod tests {
         wait_for_job(&mut a);
         assert_eq!(ctl.trail(), STAGES_OPEN.to_vec());
         assert!((ctl.fraction() - 1.0).abs() < 1e-6);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_german_project_is_told_once_which_values_it_has_to_enter() {
+        let (mut a, d) = app("withdrawn");
+        let f: OpFn = OpFn(Arc::new(|m: &mut ddc_model::Model| {
+            m.set_project_country("de")?;
+            m.set_hvac_value("vent.per_person", Some(41.0)).map(|_| ())
+        }));
+        a.ed.run_op(f).unwrap();
+        let p = saved_project(&mut a, &d, "a.ddc");
+        let label = a.sh.cat.t("cmd.file.design_values");
+        let told = |a: &EditorApp| a.sh.toasts.live.iter().filter(|t| t.action.as_deref() == Some(label.as_str())).map(|t| t.text.clone()).collect::<Vec<_>>();
+        start_open(&mut a, p.clone(), false);
+        wait_for_job(&mut a);
+        let first = told(&a);
+        assert_eq!(first.len(), 1);
+        assert!(first[0].contains(&a.sh.cat.t("country.field.door.height_min")), "{first:?}");
+        assert!(!first[0].contains(&a.sh.cat.t("hvac_values.f.vent.per_person")), "entered by the user: {first:?}");
+        assert_eq!(a.ed.model.hvac_value("vent.per_person").unwrap().unwrap().value, 41.0);
+        a.sh.toasts.live.clear();
+        start_open(&mut a, p, false);
+        wait_for_job(&mut a);
+        assert!(told(&a).is_empty(), "once per project");
         let _ = std::fs::remove_dir_all(d);
     }
 

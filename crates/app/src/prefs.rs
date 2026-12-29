@@ -58,6 +58,8 @@ pub struct Prefs {
     pub recent: Vec<String>,
     /// Recent projects (newest first): imports do not push them out.
     pub recent_projects: Vec<String>,
+    /// Projects already told which values are no longer shipped.
+    pub told_values: Vec<String>,
     /// Family types placed last, "Family : Type", newest first (`fam_pick`).
     pub recent_families: Vec<String>,
     /// The family picker of the Properties panel is folded.
@@ -249,6 +251,7 @@ impl Default for Prefs {
             hint_card: true,
             recent: Vec::new(),
             recent_projects: Vec::new(),
+            told_values: Vec::new(),
             recent_families: Vec::new(),
             fam_pick_closed: false,
             quick_pins: Vec::new(),
@@ -506,6 +509,7 @@ impl Prefs {
                         .map(String::from)
                         .collect()
                 }
+                "values.told" => p.told_values = v.split('|').filter(|s| !s.is_empty()).map(String::from).collect(),
                 "quick.pins" => {
                     p.quick_pins = Vec::new();
                     for id in v.split('|').filter(|s| !s.is_empty()) {
@@ -599,6 +603,7 @@ impl Prefs {
             u8::from(self.start_screen)
         );
         let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"))
+            + &format!("values.told={}\n", self.told_values.join("|"))
             + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed));
         auto + &projects + &shell + &format!(
             "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nlength_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
@@ -794,6 +799,7 @@ fn prefs_round_trip_and_clamp() {
         hint_card: false,
         recent: vec!["C:/a.ifc".into(), "D:/b.dwg".into()],
         recent_projects: vec!["C:/a.ddc".into(), "D:/b.ddc".into()],
+        told_values: vec!["C:/a.ddc".into()],
         recent_families: vec!["Desk : Standard".into()],
         fam_pick_closed: true,
         quick_pins: vec!["wall.tool".into(), "view.3d".into()],

@@ -67,6 +67,8 @@ pub struct LoadBasis {
     /// Angle from plan +Y to true north, counter-clockwise, degrees.
     pub north_deg: f64,
     pub south_hemisphere: bool,
+    /// Design values nobody states for this place, taken from the program's own assumption.
+    pub assumed: Vec<&'static str>,
 }
 
 /// A value and its origin: `rule` is the norm key or `"default"`.
@@ -282,7 +284,14 @@ impl Model {
                 .map_or(Basis { value: d, rule: "default".into() }, |(value, rule)| Basis { value, rule })
         };
         let site = self.site().unwrap_or_default();
+        let mut assumed = vec![];
+        for key in ["vent.per_person", "vent.per_area"] {
+            if self.hvac_value(key)?.is_none() {
+                assumed.push(key);
+            }
+        }
         Ok(LoadBasis {
+            assumed,
             heat_out: need("outdoor.heating_temp")?,
             heat_in: or("indoor.heating_temp", 20.0)?,
             cool_out: need("outdoor.cooling_temp")?,
