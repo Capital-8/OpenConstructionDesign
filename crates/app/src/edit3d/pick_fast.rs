@@ -199,12 +199,12 @@ impl Bodies {
     }
 
     /// `h`, taken by its edge at `at`, on the face that shows most behind the edge: that is the
-    /// face a part dropped there stands on.
-    fn with_face(&self, scene: &Scene, cam: &Cam, at: Pos2, inward: egui::Vec2, mut h: Hit3) -> Hit3 {
+    /// face a part dropped there stands on. A face cut away is none.
+    fn with_face(&self, scene: &Scene, cam: &Cam, q: &Query, at: Pos2, inward: egui::Vec2, mut h: Hit3) -> Hit3 {
         let mut faces: Vec<(f32, Vec3, Vec3)> = vec![];
         for d in FACE_PROBES {
             let r = cam.ray(at + inward * d);
-            let Some((t, n)) = self.list[h.body].nearest(scene, &r, &|_| true) else { continue };
+            let Some((t, n)) = self.list[h.body].nearest(scene, &r, &|t| q.keeps(r.at(t))) else { continue };
             match faces.iter_mut().find(|f| f.1.dot(n) > 0.99) {
                 Some(f) => f.0 += d,
                 None => faces.push((d, n, r.at(t))),
@@ -214,7 +214,8 @@ impl Bodies {
             h.normal = n;
             // the far edge of the top is no point of the front
             if (h.point - p).dot(n).abs() > 1e-3 {
-                h.point = p;
+                let on = cam.ray(at);
+                (h.point, h.t) = (p, (p - on.origin).dot(on.dir));
             }
         }
         h
@@ -342,7 +343,7 @@ impl Bodies {
             let on = cam.ray(at);
             if !self.covered(scene, &on, q, h.body, (h.point - on.origin).dot(on.dir) - 0.05) {
                 cost.rays += FACE_PROBES.len();
-                out.push(self.with_face(scene, cam, at, inward, h));
+                out.push(self.with_face(scene, cam, q, at, inward, h));
             }
         }
         (out, cost)

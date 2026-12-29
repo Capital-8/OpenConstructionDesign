@@ -1732,6 +1732,11 @@ pub(crate) mod tests {
         }
         let top = b.pointed(&Scene::default(), &cam, cam.to_screen(Vec3::new(0.3, 0.0, 0.1)).unwrap(), &ALL);
         assert!(top[0].normal.z > 0.99, "{top:?}");
+        // the front half cut away: the point stays on what is left
+        let back = ddc_render::Clip { bx: Some(Aabb { min: Vec3::new(-9.0, -9.0, -9.0), max: Vec3::new(9.0, 0.0, 9.0) }), ..Default::default() };
+        let q = Query { clip: back, ..ALL };
+        let h = b.pointed(&Scene::default(), &cam, far - egui::vec2(0.0, 3.0), &q);
+        assert!(h.len() == 1 && q.keeps(h[0].point), "{h:?}");
     }
 
     /// A bar of a railing is taken by a click on it from 4 m to 400 m, before a wall and over
