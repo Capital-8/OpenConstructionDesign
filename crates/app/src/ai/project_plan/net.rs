@@ -275,6 +275,17 @@ fn devices_hash(d: &[CircuitDevice]) -> u64 {
     fnv(&format!("{all:?}"))
 }
 
+/// The circuits that feed other devices than the ones their record says the project put there.
+pub(super) fn rearranged(m: &Model, recs: &std::collections::BTreeMap<u32, Rec>) -> Result<HashSet<i64>, PlanError> {
+    let mine: HashMap<i64, u64> =
+        recs.values().filter(|r| r.table == "elec_circuit").filter_map(|r| Some((r.id, r.what?.0))).collect();
+    if mine.is_empty() {
+        return Ok(HashSet::new());
+    }
+    let all = m.circuits(None)?;
+    Ok(all.iter().filter(|c| mine.get(&c.id).is_some_and(|&was| was != devices_hash(&c.spec.devices))).map(|c| c.id).collect())
+}
+
 pub(super) fn sync(
     cx: &mut CompileCx<'_>,
     out: &mut Vec<ModelStep>,
@@ -334,12 +345,8 @@ pub(super) fn sync(
     if !circuits.is_empty() {
         let all: HashMap<i64, Circuit> = cx.ed.model.circuits(None)?.into_iter().map(|c| (c.id, c)).collect();
         let records = stored(&*sy, &circuits);
-        // devices moved by hand: the record says which ones the project put there
-        let moved = |r: &Rec| {
-            r.what.zip(all.get(&r.id)).is_some_and(|(w, c)| w.0 != devices_hash(&c.spec.devices))
-        };
         let mine: HashSet<i64> = records.iter().map(|x| x.1.id).collect();
-        let edited: HashSet<i64> = records.iter().filter(|x| moved(&x.1)).map(|x| x.1.id).collect();
+        let edited: HashSet<i64> = records.iter().map(|x| x.1.id).filter(|id| sy.rearranged.contains(id)).collect();
         // the devices of a person's own circuits and of those they rearranged are theirs to place
         let held: HashSet<(i64, String)> = all
             .values()
@@ -403,7 +410,8 @@ pub(super) fn sync(
             let was = &all[&r.id].spec;
             let Some(i) = i else {
                 // a device still there and on no planned circuit keeps the one it has
-                if was.devices.iter().any(unfed) {
+                // a plan without circuits takes the electrics out
+                if !build.circuits.is_empty() && was.devices.iter().any(unfed) {
                     let why = format!(
                         "circuit \"{}\", way {}: the revised plan has no circuit for its devices, it is kept as it was with its old cable",
                         was.name, was.number
