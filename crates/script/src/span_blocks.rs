@@ -868,11 +868,14 @@ fn bridge(lua: &Lua, t: Option<Table>) -> Out {
     let (g, info) = em.finish(&name)?;
 
     // ---- report
+    // the depth serves the longest span between supports, not the whole length
+    let ends: Vec<usize> = std::iter::once(0).chain(kp.iter().copied()).chain([bays]).collect();
+    let clear = ends.windows(2).map(|w| xs[w[1]] - xs[w[0]]).fold(0.0, f64::max);
     let (ratio, typ) = match kind.as_str() {
         "arch" => (span / rise, Typical { lo: 4.0, hi: 10.0, what: "a tied arch (span/rise)" }),
         "cable_stayed" => (span / pylon_h, Typical { lo: 2.0, hi: 5.0, what: "a cable-stayed span (span/pylon height above deck)" }),
-        "girder" => (span / (2.0 * hh), Typical { lo: 15.0, hi: 30.0, what: "a plate girder bridge" }),
-        _ => (span / depth, Typical { lo: 8.0, hi: 16.0, what: "a truss bridge" }),
+        "girder" => (clear / (2.0 * hh), Typical { lo: 15.0, hi: 30.0, what: "a plate girder bridge" }),
+        _ => (clear / depth, Typical { lo: 8.0, hi: 16.0, what: "a truss bridge" }),
     };
     let mut extra: Vec<String> = joint_lines;
     extra.push(format!(
