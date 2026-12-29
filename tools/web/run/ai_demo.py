@@ -41,7 +41,7 @@ DESK = dict(viewport={"width": 1440, "height": 900})
 PHONE = dict(viewport={"width": 360, "height": 740}, has_touch=True, is_mobile=True, device_scale_factor=2)
 
 class Run:
-    def __init__(self, pw, name, lang="en", context=DESK):
+    def __init__(self, pw, name, lang="en", context=DESK, query=""):
         shutil.rmtree(WORK / name, ignore_errors=True)
         self.name, self.bad, self.away = name, [], []
         self.ctx = pw.chromium.launch_persistent_context(str(WORK / name), channel="chromium", headless=True, args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"], **context)
@@ -50,7 +50,7 @@ class Run:
         g.on("console", lambda m: self.bad.append(f"console: {m.text} {m.location.get('url', '')}"[:250]) if m.type == "error" else None)
         g.on("request", lambda r: None if r.url.startswith(URL.split("/app/")[0]) or r.url.startswith(("data:", "blob:")) else self.away.append(r.url[:120]))
         t = time.time()
-        g.goto(URL + "?lang=" + lang, timeout=600000)
+        g.goto(URL + "?lang=" + lang + query, timeout=600000)
         g.wait_for_function("window.ddc?.started", timeout=600000)
         print("LOADED", name, round(time.time() - t, 2), flush=True)
         p.ev("window.ddc.ed.watch_screen(true)")
@@ -119,18 +119,7 @@ with sync_playwright() as pw:
         elif r.press("Chat"):
             r.seen("chat_tab")
         r.close()
-    for name, context in (("desk", DESK), ("phone", PHONE)):
-        for how in ("wt", "tab", "synth"):
-            if how == "tab" and context is PHONE: continue
-            r = Run(pw, f"view_{how}_{name}", "en", context)
-            r.settle(time.time())
-            t = time.time()
-            if how == "wt":
-                r.p.g.keyboard.press("w"); r.p.g.keyboard.press("t")
-            elif how == "tab":
-                r.press("3D")
-            else:
-                r.p.ev("(() => { const c = document.getElementById('ddc'); c.focus(); for (const k of ['w', 't']) for (const type of ['keydown', 'keyup']) c.dispatchEvent(new KeyboardEvent(type, { key: k, code: 'Key' + k.toUpperCase(), bubbles: true })); })()")
-            print("VIEW", r.name, "seconds", r.settle(t), flush=True)
-            r.seen("view", 1000)
-            r.close()
+    for name, query in (("first_default", ""), ("first_3d", "&view=3d")):
+        r = Run(pw, name, "en", DESK, query)
+        r.seen("view", 3000)
+        r.close()
