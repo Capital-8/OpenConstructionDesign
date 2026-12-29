@@ -536,6 +536,26 @@ fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             db.execute("UPDATE dim SET refs=?1 WHERE id=?2", params![refs.join(";"), id])?;
         }
     }
+    // what a saved 3D view hides
+    let views: Vec<i64> = db
+        .prepare_cached("SELECT id FROM view_def WHERE kind=?1")?
+        .query_map([crate::views3d::VIEW3D_KIND], |r| r.get(0))?
+        .collect::<Result<_, _>>()?;
+    for view in views {
+        let Some(mut spec) = crate::views3d::read_spec(db, view)? else { continue };
+        let before = spec.hidden.len();
+        let mut kept = Vec::with_capacity(before);
+        for (table, id) in std::mem::take(&mut spec.hidden) {
+            if id <= 0 || !crate::topics::is_element_table(&table) || there(&table, id)? {
+                kept.push((table, id));
+            }
+        }
+        if kept.len() != before {
+            spec.hidden = kept;
+            inv = inv.then(crate::views3d::spec_inv(db, view)?);
+            crate::views3d::write_spec(db, view, &spec)?;
+        }
+    }
     let listed = "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?1";
     if !db.prepare_cached(listed)?.exists(["issue_elem"])? {
         return Ok(inv);
