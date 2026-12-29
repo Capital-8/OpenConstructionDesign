@@ -162,6 +162,8 @@ pub struct Transition {
     pub to: Pose,
     pub t: f32,
     pub dur: f32,
+    /// The point that keeps its place in the picture on the way.
+    pub about: Option<Vec3>,
 }
 
 /// Default transition duration, s.
@@ -174,7 +176,12 @@ impl Transition {
             to,
             t: 0.0,
             dur: dur.max(1e-3),
+            about: None,
         }
+    }
+    /// A turn around `p`, which stands still in the picture from the first frame to the last.
+    pub fn turn(from: Pose, to: Pose, p: Vec3, dur: f32) -> Self {
+        Self { about: Some(p), ..Self::new(from, turned_about(&from, to, p), dur) }
     }
     /// Pose after step `dt`; `true` — the transition is finished.
     pub fn step(&mut self, dt: f32) -> (Pose, bool) {
@@ -184,10 +191,22 @@ impl Transition {
         let p = if done {
             self.to
         } else {
-            lerp_pose(&self.from, &self.to, s * s * (3.0 - 2.0 * s))
+            let p = lerp_pose(&self.from, &self.to, s * s * (3.0 - 2.0 * s));
+            self.about.map_or(p, |a| turned_about(&self.from, p, a))
         };
         (p, done)
     }
+}
+
+/// Pose `to` moved so that `p` stands in the picture where `from` shows it.
+pub fn turned_about(from: &Pose, to: Pose, p: Vec3) -> Pose {
+    let mut c = OrbitCamera::default();
+    let axes = |c: &OrbitCamera| [c.right_axis(), c.up(), c.back()];
+    c.set_pose(from);
+    let was = axes(&c).map(|a| (p - from.target).dot(a));
+    c.set_pose(&to);
+    let target = axes(&c).into_iter().zip(was).fold(p, |t, (a, w)| t - a * w);
+    Pose { target, ..to }
 }
 
 /// Angle `a` normalised to (−π, π].
@@ -407,6 +426,27 @@ mod tests {
         OrbitCamera {
             target: Vec3::new(3.0, -2.0, 1.0),
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_turn_keeps_its_centre_on_the_screen_all_the_way() {
+        for ortho in [false, true] {
+            let mut c = OrbitCamera { target: Vec3::new(3.0, 2.0, 1.0), yaw: 0.4, pitch: 0.3, distance: 25.0, ortho, ..Default::default() };
+            let p = Vec3::new(-4.0, 5.0, 2.0);
+            let was = c.project(p, 1.6).truncate();
+            let (yaw, pitch) = step_pose(c.yaw, c.pitch, Step::Left);
+            let mut t = Transition::turn(c.pose(), Pose { yaw, pitch, ..c.pose() }, p, 0.35);
+            loop {
+                let (pose, done) = t.step(0.02);
+                c.set_pose(&pose);
+                let off = (c.project(p, 1.6).truncate() - was).length();
+                assert!(off < 1e-3, "ortho {ortho}, at {}: {off}", t.t);
+                if done {
+                    break;
+                }
+            }
+            assert!((c.yaw - yaw).abs() < 1e-5);
         }
     }
 
