@@ -27,9 +27,9 @@ const GHOST_PAINT: usize = 4_000;
 
 /// Process snapshot: shared by all projects of this app instance.
 static CLIP: Mutex<Option<Arc<Clip>>> = Mutex::new(None);
-/// Text for the system clipboard from the background thread: (copy number, text).
-static OUTBOX: Mutex<Option<(u64, String)>> = Mutex::new(None);
-/// Number of the latest copy: late text from an older copy is discarded.
+/// Text for the system clipboard from the background thread of one copy.
+type Outbox = Arc<Mutex<Option<String>>>;
+/// Number of the latest copy, for its mark.
 static GEN: AtomicU64 = AtomicU64::new(0);
 
 type Items = Vec<(String, i64)>;
@@ -121,7 +121,8 @@ struct State {
     cursor: Option<V2>,
     dialog: Option<Dialog>,
     /// The system clipboard text is still being prepared: paste uses the process snapshot, not the stale text.
-    pending: bool,
+    /// A newer copy waits on a box of its own: the text of an older one is dropped with its box.
+    pending: Option<Outbox>,
     /// An instance is being edited: members added and removed before it is finished.
     editing: Option<(i64, Items, Items)>,
     focus: Focus,
@@ -157,7 +158,9 @@ fn set_clip(c: Clip) -> Arc<Clip> {
 /// Serializing a 20k-element snapshot must not hold up the frame.
 fn publish(c: Arc<Clip>) {
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    with(|s| s.pending = true);
+    let out = Outbox::default();
+    with(|s| s.pending = Some(out.clone()));
+    let lost = out.clone();
     // serializes a snapshot copy; the clipboard of the app itself is untouched
     let _ = crate::jobs::spawn_guarded(
         "clip-publish",
@@ -168,18 +171,14 @@ fn publish(c: Arc<Clip>) {
             } else {
                 text
             };
-            if GEN.load(Ordering::SeqCst) == gen {
-                if let Ok(mut g) = OUTBOX.lock() {
-                    *g = Some((gen, text));
-                }
+            if let Ok(mut g) = out.lock() {
+                *g = Some(text);
             }
         },
         // the same marker as for an oversized snapshot: pending is cleared, nothing is lost
         move |_| {
-            if GEN.load(Ordering::SeqCst) == gen {
-                if let Ok(mut g) = OUTBOX.lock() {
-                    *g = Some((gen, Clip::marker(&format!("{}{gen}", own_tag()))));
-                }
+            if let Ok(mut g) = lost.lock() {
+                *g = Some(Clip::marker(&format!("{}{gen}", own_tag())));
             }
         },
     );
@@ -1115,14 +1114,12 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             }
         }
     }
-    let out = OUTBOX.lock().ok().and_then(|mut g| g.take());
-    if let Some((gen, text)) = out {
-        if gen == GEN.load(Ordering::SeqCst) {
-            ctx.copy_text(text);
-            with(|s| s.pending = false);
-        }
+    let out = with(|s| s.pending.clone());
+    if let Some(text) = out.and_then(|o| o.lock().ok().and_then(|mut g| g.take())) {
+        ctx.copy_text(text);
+        with(|s| s.pending = None);
     }
-    if with(|s| s.pending) {
+    if with(|s| s.pending.is_some()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
     }
     let armed = with(|s| matches!(s.armed, Some(Armed::Paste(_)) | Some(Armed::Place(..))));
@@ -1194,7 +1191,7 @@ fn over_window(ctx: &egui::Context) -> bool {
 /// Paste from the system clipboard. Foreign or corrupt text does not activate the old snapshot.
 fn os_paste(a: &mut EditorApp, text: &str, shift: bool) {
     // our own text has not reached the system clipboard yet: it still holds the previous content
-    if !with(|s| s.pending) {
+    if with(|s| s.pending.is_none()) {
         match incoming(text, &own_tag()) {
             Incoming::Use(c) => {
                 set_clip(*c);

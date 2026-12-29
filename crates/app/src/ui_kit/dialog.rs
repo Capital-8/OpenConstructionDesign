@@ -430,6 +430,9 @@ impl<'o> Dialog<'o> {
                 }
             }
         }
+        if let Some(r) = &resp {
+            settle(ctx, id, r.response.rect.size());
+        }
         let esc_now =
             esc && open.is_some() && keys.esc && ctx.input_mut(|i| take_key(i, Key::Escape));
         if let Some(o) = open {
@@ -454,6 +457,24 @@ impl<'o> Dialog<'o> {
         resp.map(|r| egui::InnerResponse::new(r.inner.flatten(), r.response))
     }
 }
+
+/// A window whose size follows its content is painted once it has settled: a pass in which it
+/// still changed is laid out again, unless the pointer is dragging something.
+fn settle(ctx: &egui::Context, id: Id, now: Vec2) {
+    let key = id.with("settle");
+    let was = ctx.data_mut(|d| {
+        let was = d.get_temp::<Vec2>(key);
+        d.insert_temp(key, now);
+        was
+    });
+    if was.is_some_and(|w| (w - now).abs().max_elem() > 0.5) && !ctx.input(|i| i.pointer.any_down()) {
+        ctx.options_mut(|o| o.max_passes = o.max_passes.saturating_add(SETTLE_PASSES.saturating_sub(o.max_passes.get())));
+        ctx.request_discard("a window found its size");
+        ctx.request_repaint();
+    }
+}
+
+const SETTLE_PASSES: usize = 4;
 
 /// The resize grip in the bottom left corner, egui's three strokes turned over.
 fn left_grip(ctx: &egui::Context, layer: LayerId, window: egui::Rect, size: f32) {
@@ -1281,7 +1302,13 @@ pub fn section_title(ui: &mut egui::Ui, text: impl Into<String>) {
 /// Empty list: what is missing and, when known, what to do.
 pub fn empty_note(ui: &mut egui::Ui, title: impl Into<String>, hint: Option<&str>) {
     let th = ddc_ui::theme::of(ui.ctx());
-    widgets::empty_state(ui, &th, None, &title.into(), hint.unwrap_or(""), None);
+    // the note stands at a share of the height it is given: with the footer's part in it the
+    // window would grow by that share every frame
+    let h = (ui.available_height() - footer_room(ui)).max(0.0);
+    ui.scope(|ui| {
+        ui.set_max_height(h);
+        widgets::empty_state(ui, &th, None, &title.into(), hint.unwrap_or(""), None);
+    });
 }
 
 /// Error line in plain words: internal texts pass through `ui_err::humanize`.
@@ -1981,6 +2008,33 @@ mod tests {
         }
         assert!(ok);
         assert!(!off);
+    }
+
+    /// An empty note over a footer keeps the window, and content that grows shows it at once in
+    /// its new size: no frame is painted on the way.
+    #[test]
+    fn a_window_is_painted_in_its_settled_size() {
+        use ddc_ui::theme::{Density, Mode, Theme};
+        for density in [Density::Compact, Density::Touch] {
+            let ctx = ddc_ui::theme::headless_ctx();
+            Theme::new(Mode::Light, density).apply(&ctx);
+            let mut sizes = vec![];
+            for k in 0..40 {
+                let _ = ctx.run(input(vec![]), |ctx| {
+                    Dialog::new("t.settle", "T", DialogSize::Tool).show(ctx, |ui| {
+                        ui.allocate_space(Vec2::new(10.0, if k < 20 { 250.0 } else { 330.0 }));
+                        empty_note(ui, "Nothing here", Some("one line of text"));
+                        dialog_footer(ui, |ui| cancel_button(ui, "Close"));
+                    });
+                });
+                let area = egui::AreaState::load(&ctx, Id::new(("ddc.dialog", "t.settle"))).unwrap();
+                sizes.push(area.size.unwrap());
+            }
+            for (from, to) in [(2, 19), (20, 39)] {
+                let (a, b) = (sizes[from], sizes[to]);
+                assert!((a - b).abs().max_elem() < 0.5, "{density:?}: frame {from} {a:?}, frame {to} {b:?}");
+            }
+        }
     }
 
     /// A list with a note and a footer under it, in every density: the window stays as it came.

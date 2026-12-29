@@ -943,6 +943,28 @@ fn a_tool_behind_a_view_comes_forward_and_esc_reaches_it() {
     h.join().unwrap();
 }
 
+/// Two programs' copies in one process: a later copy in one does not leave the other waiting.
+#[test]
+fn a_copy_comes_to_rest_whoever_copies_next() {
+    isolate();
+    let both = std::sync::Arc::new(std::sync::Barrier::new(2));
+    let run = |name: &str| {
+        let both = both.clone();
+        on_thread(name.into(), move || {
+            let mut r = Rig::at(St::Project);
+            let wall = ec::ids(&r.a.ed.model, "wall")[0];
+            r.a.ed.selection = vec![sel_of("wall", wall)];
+            both.wait();
+            assert!(r.a.run("edit.copy"));
+            both.wait();
+            assert!(r.idle(), "the copy is done and asks for no more frames");
+        })
+    };
+    let (a, b) = (run("press.copy.a"), run("press.copy.b"));
+    a.join().unwrap();
+    b.join().unwrap();
+}
+
 /// Presses with nothing left to do say so: no message to list, a view that fits already.
 #[test]
 fn a_press_with_nothing_to_do_says_so() {
