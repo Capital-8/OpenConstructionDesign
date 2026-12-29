@@ -112,5 +112,6 @@
  "erp_revs.time.by_hand": "{name}: nastaveno ručně v ERP; pracovní dny: {days}",
  "erp_revs.buy.names": "Soutěžní balíčky",
  "erp_revs.buy.issued_one": "{name}: již vydáno",
- "erp_revs.buy.new": "Nové soutěžní balíčky: {n}"
+ "erp_revs.buy.new": "Nové soutěžní balíčky: {n}",
+ "erp_el.pick_one": "Vyberte jeden prvek, aby se zobrazily jeho práce a ceny"
 }

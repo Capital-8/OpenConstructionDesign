@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: دستی در ERP تعیین شده؛ روزهای کاری: {days}",
  "erp_revs.buy.names": "بسته‌های مناقصه",
  "erp_revs.buy.issued_one": "{name}: قبلاً صادر شده",
- "erp_revs.buy.new": "بسته‌های مناقصهٔ جدید: {n}"
+ "erp_revs.buy.new": "بسته‌های مناقصهٔ جدید: {n}",
+ "erp_el.pick_one": "یک عنصر را انتخاب کنید تا کارها و قیمت‌های آن را ببینید"
 }

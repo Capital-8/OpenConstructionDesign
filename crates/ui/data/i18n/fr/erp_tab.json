@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name} : fixé à la main dans l'ERP ; jours ouvrés : {days}",
  "erp_revs.buy.names": "Lots d'appel d'offres",
  "erp_revs.buy.issued_one": "{name} : déjà lancé",
- "erp_revs.buy.new": "Nouveaux lots : {n}"
+ "erp_revs.buy.new": "Nouveaux lots : {n}",
+ "erp_el.pick_one": "Sélectionnez un seul élément pour voir ses travaux et ses prix"
 }

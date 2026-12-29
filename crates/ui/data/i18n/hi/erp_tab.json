@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERP में हाथ से तय; कार्य दिवस: {days}",
  "erp_revs.buy.names": "निविदा पैकेज",
  "erp_revs.buy.issued_one": "{name}: पहले से जारी",
- "erp_revs.buy.new": "नए निविदा पैकेज: {n}"
+ "erp_revs.buy.new": "नए निविदा पैकेज: {n}",
+ "erp_el.pick_one": "कार्य और कीमतें देखने के लिए एक तत्व चुनें"
 }

@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: met de hand ingesteld in het ERP; werkdagen: {days}",
  "erp_revs.buy.names": "Aanbestedingspakketten",
  "erp_revs.buy.issued_one": "{name}: al uitgegeven",
- "erp_revs.buy.new": "Nieuwe aanbestedingspakketten: {n}"
+ "erp_revs.buy.new": "Nieuwe aanbestedingspakketten: {n}",
+ "erp_el.pick_one": "Selecteer één element om de werken en prijzen ervan te zien"
 }

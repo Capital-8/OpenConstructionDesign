@@ -110,5 +110,6 @@
  "erp_revs.time.by_hand": "{name}: ERP жүйесінде қолмен қойылған; жұмыс күндері: {days}",
  "erp_revs.buy.names": "Тендер пакеттері",
  "erp_revs.buy.issued_one": "{name}: шығарылып қойған",
- "erp_revs.buy.new": "Жаңа тендер пакеттері: {n}"
+ "erp_revs.buy.new": "Жаңа тендер пакеттері: {n}",
+ "erp_el.pick_one": "Жұмыстары мен бағаларын көру үшін бір элементті таңдаңыз"
 }
