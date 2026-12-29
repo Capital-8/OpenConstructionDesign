@@ -455,7 +455,7 @@ fn a_property_of_a_void_form_is_not_called_saved() {
     let mut f = Fx::new("form-prop", &export_ifc_with_warnings(&house()).unwrap().0);
     let (tool, _) = join(&mut f.m, "mass", "wall");
     f.save();
-    f.m.set_prop("mass", tool.1, "Note", Some((serde_json::json!("keep"), ""))).unwrap();
+    f.m.set_prop("mass", tool.1, "Note", Some((rusqlite::types::Value::Text("keep".into()), ""))).unwrap();
     assert!(has_changes(&f.m, &f.key, &f.src).unwrap(), "the note is not seen");
     let p = patch_file(&f.m, &f.key, &f.src, &f.dir.join("out.ifc"), None).unwrap();
     assert_eq!(p.will_not.iter().map(|w| w.0.as_str()).collect::<Vec<_>>(), ["mass"], "{:?}", p.stats.said());
@@ -477,7 +477,7 @@ fn save_without_the_note(f: &mut Fx, form: i64) {
 }
 
 fn note(f: &mut Fx, form: i64) {
-    f.m.set_prop("mass", form, "Note", Some((serde_json::json!("keep"), ""))).unwrap();
+    f.m.set_prop("mass", form, "Note", Some((rusqlite::types::Value::Text("keep".into()), ""))).unwrap();
 }
 
 #[test]

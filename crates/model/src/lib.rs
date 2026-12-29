@@ -1324,6 +1324,13 @@ impl Model {
         Ok(())
     }
 
+    /// Hands every statement of this model to `f`; `None` stops it. Tests only.
+    #[cfg(feature = "sql-count")]
+    pub fn trace_sql(&mut self, f: Option<fn(rusqlite::trace::TraceEvent<'_>)>) -> Result<(), Error> {
+        self.db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, f)?;
+        Ok(())
+    }
+
     /// Connection for arbitrary SQL queries over the data (write through model methods, otherwise there is no undo).
     pub fn sql(&self) -> &Connection {
         &self.db
