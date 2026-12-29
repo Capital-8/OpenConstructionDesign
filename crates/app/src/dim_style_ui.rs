@@ -106,7 +106,7 @@ fn pick(ui: &mut egui::Ui, salt: &str, worn: &BTreeSet<Option<i64>>, items: &[(O
     let words: Vec<&str> = items.iter().map(|i| i.1.as_str()).collect();
     let several = t("dim_style.mixed");
     let mut at = if mixed { usize::MAX } else { was };
-    ui_kit::kv_dropdown_shown(ui, &t("dim_style.style"), salt, &mut at, &words, mixed.then_some(several.as_str()));
+    ui_kit::kv_dropdown_whole(ui, &t("dim_style.style"), salt, &mut at, &words, mixed.then_some(several.as_str()));
     let got = items.get(at)?.0;
     (mixed || at != was).then_some(got)
 }
@@ -137,7 +137,10 @@ pub(crate) fn now_row(ui: &mut egui::Ui, th: &ddc_ui::theme::Theme, ed: &mut Edi
     ui.scope(|ui| {
         ui.spacing_mut().item_spacing.x = ddc_ui::theme::space::XS;
         ddc_ui::widgets::form::label(ui, th, &t("dim_style.now"), f32::INFINITY);
-        ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, None).on_hover_text(t("dim_style.now_tip"));
+        // the bar scrolls sideways, so the closed list takes the width its text needs
+        let shown = words.get(was).copied().unwrap_or("");
+        let w = ddc_ui::widgets::field::dropdown_want(ui, th, &[shown], ddc_ui::sem::control::DROPDOWN_W);
+        ddc_ui::widgets::field::dropdown(ui, th, "opt.dim_style", &mut at, &words, Some(w)).on_hover_text(t("dim_style.now_tip"));
     });
     if at != was {
         let c = items.get(at).and_then(|i| i.0);
