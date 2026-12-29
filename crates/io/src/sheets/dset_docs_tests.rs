@@ -516,6 +516,19 @@ fn the_note_of_a_stair_keeps_off_a_tag() {
     assert!((first.0 - then.0).hypot(first.1 - then.1) > 0.3, "{first:?} {then:?}");
 }
 
+/// A section at an angle to a wall shows its layers wider; the note names the layer as it is built.
+#[test]
+fn a_note_says_the_thickness_of_the_layer_not_of_its_slanting_cut() {
+    let (m, _, _) = sample(Sample::House, Stage::Construction);
+    let (wall, material, t): (i64, String, f64) = m
+        .sql()
+        .query_row("SELECT w.id, l.material, l.thickness FROM wall w JOIN wall_type_layer l ON l.wtype=w.wtype ORDER BY l.thickness DESC, w.id LIMIT 1", [], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))
+        .unwrap();
+    let thick = super::dset_draft::Thick::read(&m).unwrap();
+    assert_eq!(thick.of(wall, &material, t * 4.3), t);
+    assert_eq!(thick.of(-1, &material, 0.43), 0.43, "a wall of no type is as wide as it is seen");
+}
+
 /// What keeps sheet `id` off `small`: its views at 1:`scale` (None: their own), its tables or its
 /// opening types with the room they need and the room there is; None: it would fit.
 fn off_small(m: &Model, id: i64, small: &str, scale: Option<f64>) -> Option<String> {

@@ -677,6 +677,29 @@ pub(super) fn stair_sizes(m: &Model, level: i64, c: [f64; 4], d: &PlanView, dr: 
 
 // ---------- junctions ----------
 
+/// The layer thicknesses of the walls: a section that meets a wall at an angle shows its layers wider.
+#[derive(Default)]
+pub(super) struct Thick(BTreeMap<(i64, String), Vec<f64>>);
+
+impl Thick {
+    pub fn read(m: &Model) -> Result<Thick, SheetError> {
+        let all = rows(m, "SELECT w.id, l.material, l.thickness FROM wall w JOIN wall_type_layer l ON l.wtype=w.wtype", [], |r| {
+            Ok(((r.get::<_, i64>(0)?, r.get::<_, String>(1)?), r.get::<_, f64>(2)?))
+        })?;
+        let mut out = Thick::default();
+        for (key, t) in all {
+            out.0.entry(key).or_default().push(t);
+        }
+        Ok(out)
+    }
+
+    /// Thickness of the layer of `material` in `wall` that a section shows `seen` wide.
+    pub fn of(&self, wall: i64, material: &str, seen: f64) -> f64 {
+        let own = self.0.get(&(wall, material.to_string())).into_iter().flatten().copied();
+        own.min_by(|a, b| (a - seen).abs().total_cmp(&(b - seen).abs())).unwrap_or(seen)
+    }
+}
+
 /// A layer of a cut roof inside a junction.
 pub(super) struct Band {
     pub material: String,
