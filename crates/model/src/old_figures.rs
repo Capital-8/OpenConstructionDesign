@@ -331,25 +331,48 @@ pub(crate) fn has_figures(db: &Connection) -> Result<bool, Error> {
     curtains_changed(db)
 }
 
-/// Whether a later version than this one saved the file.
-pub(crate) fn newer(db: &Connection) -> Result<bool, Error> {
-    Ok(saved_by(db)?.is_some_and(|v| v > ver(env!("CARGO_PKG_VERSION"))))
+/// Meta key: who computed the figures of a file that was saved again without a recompute.
+const ORIGIN_KEY: &str = "pref:figures_from";
+
+/// Before the writer stamp is renewed: a file with curtain walls whose figures are still old keeps
+/// the name of their version, and loses it once they are recomputed. `true` if it wrote.
+pub(crate) fn keep_origin(db: &Connection) -> Result<bool, Error> {
+    if crate::regen::is_sealed(db).unwrap_or(false) {
+        return Ok(db.execute("DELETE FROM meta WHERE key=?1", [ORIGIN_KEY])? > 0);
+    }
+    let who = text(db, crate::finite::WRITER_KEY)?.unwrap_or_default();
+    let walls = db.query_row("SELECT EXISTS(SELECT 1 FROM curtain_wall)", [], |r| r.get(0)).unwrap_or(false);
+    if !walls || who == crate::finite::writer() {
+        return Ok(false);
+    }
+    let sql = "INSERT INTO meta(rowid, key, value) VALUES(-3, ?1, ?2) ON CONFLICT(key) DO NOTHING";
+    Ok(db.execute(sql, [ORIGIN_KEY, who.as_str()])? > 0)
 }
 
-/// Whether a version before `rule` saved the file (2.1.0 and older left no name).
+/// Whether a later version than this one saved the file.
+pub(crate) fn newer(db: &Connection) -> Result<bool, Error> {
+    Ok(saved_by(text(db, crate::finite::WRITER_KEY)?).is_some_and(|v| v > ver(env!("CARGO_PKG_VERSION"))))
+}
+
+/// Whether a version before `rule` computed the figures (2.1.0 and older left no name).
 fn older(db: &Connection, rule: [u32; 3]) -> Result<bool, Error> {
-    Ok(saved_by(db)?.is_none_or(|v| v < rule.to_vec()))
+    let who = match text(db, ORIGIN_KEY)? {
+        Some(who) => Some(who),
+        None => text(db, crate::finite::WRITER_KEY)?,
+    };
+    Ok(saved_by(who).is_none_or(|v| v < rule.to_vec()))
 }
 
 fn ver(s: &str) -> Vec<u32> {
     s.split(['.', '-', '+']).take(3).filter_map(|p| p.parse().ok()).collect()
 }
 
-fn saved_by(db: &Connection) -> Result<Option<Vec<u32>>, Error> {
-    let who: Option<String> = db
-        .query_row("SELECT value FROM meta WHERE key=?1", [crate::finite::WRITER_KEY], |r| r.get(0))
-        .optional()?;
-    Ok(who.as_deref().and_then(|w| w.strip_prefix("ddc ")).map(ver))
+fn text(db: &Connection, key: &str) -> Result<Option<String>, Error> {
+    Ok(db.query_row("SELECT CAST(value AS TEXT) FROM meta WHERE key=?1", [key], |r| r.get(0)).optional()?)
+}
+
+fn saved_by(who: Option<String>) -> Option<Vec<u32>> {
+    who.as_deref().and_then(|w| w.strip_prefix("ddc ")).map(ver)
 }
 
 impl Model {

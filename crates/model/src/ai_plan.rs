@@ -1176,7 +1176,7 @@ const DERIVED: &[&str] = &[
 ];
 
 /// What a written copy says about its file, not about the model: checksums, writer stamp, seal.
-const FILE_KEYS: &str = "'content_checksum','content_checksum_v2','writer_stamp','finite_seal'";
+const FILE_KEYS: &str = "'content_checksum','content_checksum_v2','writer_stamp','finite_seal','pref:figures_from'";
 
 fn same_attached(db: &Connection) -> Result<bool, Error> {
     let tables = |schema: &str| -> Result<BTreeSet<String>, Error> {
