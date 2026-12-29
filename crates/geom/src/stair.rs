@@ -1032,7 +1032,9 @@ impl Railing {
         let l = p.len();
         let (d, slope) = (p * (1.0 / l), (s.b.z - s.a.z) / l);
         let low = self.bottom_rail().map_or(0.0, |half| BOTTOM_RAIL + half * (1.0 + slope * slope).sqrt());
-        let at = (1..=s.balusters).map(|j| s.a + (s.b - s.a) * (j as f64 / (s.balusters + 1) as f64)).collect();
+        // no height between the bottom rail and the handrail: no baluster, drawn, counted or built
+        let n = if self.height - self.rail.1 - low > 1e-9 { s.balusters } else { 0 };
+        let at = (1..=n).map(|j| s.a + (s.b - s.a) * (j as f64 / (s.balusters + 1) as f64)).collect();
         (at, low, d, slope)
     }
 
@@ -1085,7 +1087,10 @@ impl Railing {
         let baluster_volume: f64 = self
             .spans()
             .iter()
-            .map(|s| square * (below - self.feet(s).1).max(0.0) * s.balusters as f64)
+            .map(|s| {
+                let (at, low, ..) = self.feet(s);
+                square * (below - low) * at.len() as f64
+            })
             .sum();
         let bottom_volume: f64 = self
             .bottom_links()
@@ -1114,9 +1119,6 @@ impl Railing {
         let mut out: Vec<Mesh> = l.posts.iter().map(|p| box_mesh(&square(*p, self.post), &[p.z; 4], below)).collect();
         for s in self.spans() {
             let (at, low, d, slope) = self.feet(&s);
-            if below - low <= 0.0 {
-                continue;
-            }
             for p in at {
                 let ring = square(p, self.baluster);
                 let foot = ring.map(|q| p.z + low + slope * (q - v2(p.x, p.y)).dot(d));
@@ -1670,6 +1672,23 @@ mod tests {
         assert_eq!(p.above.len(), 11);
         assert!(p.cut.is_some() && p.head.is_some());
         assert_eq!(p.arrow.len(), 2);
+    }
+
+    #[test]
+    fn a_low_steep_railing_counts_the_balusters_it_has() {
+        let r = Railing {
+            path: vec![v3(0.0, 0.0, 0.0), v3(1.0, 0.0, 2.0)],
+            height: 0.17,
+            post_spacing: 3.0,
+            baluster_spacing: 0.12,
+            post: 0.05,
+            baluster: 0.02,
+            rail: (0.05, 0.04),
+        };
+        let q = r.quantities();
+        assert_eq!((q.posts, q.balusters, q.baluster_volume), (2, 0, 0.0));
+        assert!(r.bottom_rail().is_some() && q.bottom_volume > 0.0);
+        assert_eq!(r.meshes().len(), 2 + 1 + 1);
     }
 
     #[test]
