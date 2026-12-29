@@ -38,6 +38,7 @@ import zlib
 import ci_shard
 import ci_tiers
 import known_tests
+import open_time_gate
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # measured test minutes of a whole crate on windows-latest (full run 52414074185); unlisted: 1
@@ -154,6 +155,12 @@ def build(group, out, tier, specs):
             failed.append(" ".join(cmd))
             continue
         manifest[crate] = {"pkg": pkg, "exes": exes, "bins": bins, "here": here}
+        if crate == "ddc-io":
+            # the budget step judges the open time against this; without it that step is red
+            try:
+                files.add(rel(open_time_gate.build_ref(ROOT)))
+            except (OSError, ValueError, subprocess.CalledProcessError) as e:
+                failed.append(f"open_time_gate.build_ref: {e}")
         # the rest of what the crate's job built and checked before
         rest = [["cargo", "build", "-p", crate, "--all-targets", "--locked", *fa]] if crate not in ci_shard.WEIGHTS else []
         for c in rest:
@@ -552,7 +559,14 @@ def run(group, k, n, d, tier, mode, only=None, budgets=None):
             lines = [] if budgets == "only" else run_binary(o, manifest[crate], exe, [*args, *skip])
             for t in budget if budgets != "skip" else ():
                 print(f"ci_archive: {t} runs alone on CPU: {cpu_name()}", flush=True)
-                lines += run_binary(o, manifest[crate], exe, [t, "--exact"], ALONE.get(t))
+                if budgets == "only" and t.endswith(open_time_gate.TEST):
+                    env, cwd = env_for(manifest[crate], exe)
+                    got, rc = open_time_gate.run(os.path.join(ROOT, exe["path"]),
+                                                 os.path.join(ROOT, open_time_gate.BINARY), t, env, cwd)
+                    o.add(got, rc)
+                    lines += got
+                else:
+                    lines += run_binary(o, manifest[crate], exe, [t, "--exact"], ALONE.get(t))
             if budgets:
                 selected = set(budget) if budgets == "only" else selected - set(budget)
             seen = {m[1] for x in lines for m in SEEN.finditer(x)}
