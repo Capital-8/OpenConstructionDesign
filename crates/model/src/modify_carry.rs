@@ -223,9 +223,7 @@ fn relink_slabs(db: &Connection, old: i64, new: i64, twin: &dyn Fn(&str, i64) ->
             db.execute("UPDATE wall_attach SET slab=?3 WHERE wall=?1 AND side=?2", params![new, side, n])?;
         } else if !slab_reaches(db, slab, new)? {
             if side == "base" {
-                // the bottom is not stored in the wall row: a level offset moves into it
-                let dz = crate::cuts::flat_base(db, old)?;
-                db.execute("UPDATE wall SET base_offset=base_offset+?2, height=height-?2 WHERE id=?1", params![new, dz])?;
+                keep_bottom(db, new, crate::cuts::flat_base(db, old)?.unwrap_or(0.0))?;
             }
             db.execute("DELETE FROM wall_attach WHERE wall=?1 AND side=?2", params![new, side])?;
             let_go(db, new)?;
@@ -259,8 +257,22 @@ fn relink_roof(db: &Connection, new: i64, twin: &dyn Fn(&str, i64) -> Option<i64
     Ok(())
 }
 
+/// The bottom of an attached wall is not stored in its row: a wall let go of its floor takes the
+/// level offset `dz` into its base, and its top, measured from there, stays where it was.
+fn keep_bottom(db: &Connection, wall: i64, dz: f64) -> Result<(), Error> {
+    let top: Option<String> = db.query_row("SELECT top_profile FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+    let top = top.as_deref().and_then(crate::walls::parse_top_profile).map(|p| {
+        crate::walls::top_profile_text(&p.iter().map(|q| (q.0, q.1 - dz)).collect::<Vec<_>>())
+    });
+    db.execute(
+        "UPDATE wall SET base_offset=base_offset+?2, height=height-?2, top_profile=?3 WHERE id=?1",
+        params![wall, dz, top],
+    )?;
+    Ok(())
+}
+
 /// Copies raised to another height hold on only to what was raised with them.
-pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Error> {
+pub(super) fn detach_raised(db: &Connection, made: &[Target], rise: f64) -> Result<(), Error> {
     let slabs: Vec<i64> = made.iter().filter_map(|t| if let Target::Slab(i) = t { Some(*i) } else { None }).collect();
     let roofs: Vec<i64> = made.iter().filter_map(|t| if let Target::Roof(i) = t { Some(*i) } else { None }).collect();
     for t in made {
@@ -270,11 +282,17 @@ pub(super) fn detach_raised(db: &Connection, made: &[Target]) -> Result<(), Erro
             lost += db.execute("DELETE FROM wall_attach_level WHERE wall=?1", [w])?;
         }
         if has(db, "wall_attach")? {
-            let held: Vec<i64> = db
-                .prepare_cached("SELECT slab FROM wall_attach WHERE wall=?1")?
-                .query_map([w], |r| r.get(0))?
+            let held: Vec<(String, i64)> = db
+                .prepare_cached("SELECT side,slab FROM wall_attach WHERE wall=?1")?
+                .query_map([w], |r| Ok((r.get(0)?, r.get(1)?)))?
                 .collect::<Result<_, _>>()?;
-            for slab in held.into_iter().filter(|x| !slabs.contains(x)) {
+            for (side, slab) in held.into_iter().filter(|x| !slabs.contains(&x.1)) {
+                // the floor stayed below: its offset from the raised base, less the rise
+                if side == "base" {
+                    if let Some(dz) = crate::cuts::flat_base(db, *w)? {
+                        keep_bottom(db, *w, dz + rise)?;
+                    }
+                }
                 lost += db.execute("DELETE FROM wall_attach WHERE wall=?1 AND slab=?2", [*w, slab])?;
             }
         }
