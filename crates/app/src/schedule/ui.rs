@@ -952,7 +952,6 @@ impl View {
                     });
                     crate::ui_kit::mark_scroll(ui, &grid);
                     cursor::register(ui, grid.inner_rect);
-                    eprintln!("PROBE grid {:?} rh {rh} total_w {total_w} wide {wide} pane {pane:?}", grid.inner_rect);
                     // read by the layout test: rows that fit wholly
                     ui.ctx().data_mut(|d| d.insert_temp(egui::Id::new("ddc.table.whole_rows"), (grid.inner_rect.height() / rh) as usize));
                     });
