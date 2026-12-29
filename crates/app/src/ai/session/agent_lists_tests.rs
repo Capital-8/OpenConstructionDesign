@@ -270,7 +270,7 @@ fn a_plan_says_what_has_no_tag_and_tags_it_in_one_step() {
     assert!(o.is_error && o.text.contains("already"), "{}", o.text);
 
     // many tags: the counts are whole, the first tags are named
-    let wall_type = fx.ed.model.sql().query_row("SELECT wall_type FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
+    let wall_type = fx.ed.model.sql().query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0)).unwrap();
     let wall = |i: u32| {
         let y = 200.0 + 3.0 * f64::from(i);
         ddc_model::WallSpec { a: (0.0, y), b: (8.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }
@@ -535,7 +535,7 @@ fn a_reveal_the_wall_cannot_build_says_why_in_the_answer() {
     let w = wall((0.0, 0.0), (8.0, 0.0));
     wall((0.0, 0.0), (0.0, 5.0));
     let hole = |along: f64| ddc_model::OpeningSpec { along, width: 1.0, sill: 0.9, height: 1.5, kind: "window".into() };
-    let (near, far) = (m.add_opening(w, &hole(0.17)).unwrap(), m.add_opening(w, &hole(4.0)).unwrap());
+    let (near, far) = (m.add_opening(w, &hole(0.05)).unwrap(), m.add_opening(w, &hole(4.0)).unwrap());
     let mut r = PureRun::of_editor(&fx.ed, "reveal");
     let mut set = |id: i64, v: &str| r.call("elem_set", &json!({"title": "t", "ref": format!("opening:{id}"), "name": "reveal", "value": v}));
     let o = set(far, "outer 0.1 0.03 0.03 0.03 0.03");

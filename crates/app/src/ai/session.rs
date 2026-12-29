@@ -1172,6 +1172,7 @@ impl Core {
         let head = self.ed.model.change_head();
         let top = self.ed.model.op_top().map_err(|e| e.to_string())?;
         let slots = self.plan.slots.clone();
+        let meta = self.ed.model.meta_values().map_err(|e| e.to_string())?;
         let runs = plan::runs_of(&self.ed, &op);
         let mut cx = CompileCx {
             ed: &mut self.ed,
@@ -1207,7 +1208,9 @@ impl Core {
         };
         let touched = self.ed.model.changes_since(head);
         // a valid call that writes nothing is reported, never kept as an empty item
-        if touched.is_empty() && !matches!(op, PlanOp::Tool(super::modify_plan::ToolAct::Picture(_))) {
+        // a setting of the project is kept in `meta`, which the changed rows leave out
+        let no_settings = self.ed.model.meta_values().is_ok_and(|now| now == meta);
+        if touched.is_empty() && no_settings && !matches!(op, PlanOp::Tool(super::modify_plan::ToolAct::Picture(_))) {
             self.plan.slots = slots;
             self.plan.slot_owner.retain(|_, owner| *owner != id);
             self.audit_as(

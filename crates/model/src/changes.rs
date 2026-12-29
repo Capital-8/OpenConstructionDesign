@@ -627,6 +627,12 @@ impl crate::Model {
         self.tracker.lock().map_or(0, |t| t.head())
     }
 
+    /// The user keys of `meta` by value: a step that writes only settings shows in no row of
+    /// [`Model::changes_since`].
+    pub fn meta_values(&self) -> Result<Vec<(String, rusqlite::types::Value)>, crate::Error> {
+        user_meta(&self.db, "main")
+    }
+
     /// Whether `meta` settings were written after `since`: `changes_since` does not show them.
     pub fn meta_written_since(&self, since: u64) -> bool {
         let Ok(t) = self.tracker.lock() else {
