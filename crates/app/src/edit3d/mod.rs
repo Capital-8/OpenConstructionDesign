@@ -598,8 +598,10 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
     let mut undo_drag = false;
     let dragging = e.drag.is_some() || e.body.is_some();
     // the value as it will read after this frame's keys: `300cm` may come in one frame
-    let mut buf = e.typing.clone().unwrap_or_default();
-    let mut number = e.typing.as_deref().is_some_and(|s| !s.trim().is_empty());
+    // (a plan tool used in 3D keeps its text in the editor)
+    let hosted = (live || e.plan_tool.is_some()).then(|| a.ed.typed_text().map(|t| t.0.to_owned())).flatten();
+    let mut buf = e.typing.clone().or(hosted).unwrap_or_default();
+    let mut number = !buf.trim().is_empty();
     ctx.input_mut(|i| {
         i.events.retain(|ev| match ev {
             egui::Event::Copy if measure_picked => {
@@ -653,8 +655,15 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
                     Some(Key3::Tab) if !tab => true,
                     Some(k) if busy || (k == Key3::Tab) => {
                         if *pressed {
-                            if k == Key3::Back {
-                                buf.pop();
+                            match k {
+                                Key3::Back => {
+                                    buf.pop();
+                                }
+                                Key3::Enter | Key3::Esc => {
+                                    buf.clear();
+                                    number = false;
+                                }
+                                _ => {}
                             }
                             keys.push(k);
                         }
