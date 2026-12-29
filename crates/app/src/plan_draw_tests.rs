@@ -54,6 +54,18 @@ fn grid_line(ed: &mut Editor, a: (f64, f64), b: (f64, f64)) {
     ed.set_mode(Mode::Select);
 }
 
+#[test]
+fn the_first_point_of_a_grid_takes_a_typed_spacing_from_the_nearest_grid() {
+    let mut ed = editor(&[((5.0, 3.0), (5.0, 12.0))]);
+    grid_line(&mut ed, (0.0, 0.0), (0.0, 10.0));
+    arm(&mut ed, Kind::Grid, Lang::En);
+    hover(&mut ed, 5.7, 1.3);
+    text(&mut ed, "6000");
+    enter(&mut ed);
+    let pts = ed.model_tool().unwrap().pts.clone();
+    assert!(pts.len() == 1 && close(pts[0], v2(6.0, 1.3)), "{pts:?}");
+}
+
 /// No typed character is dropped on the way: what is left out would make another number.
 #[test]
 fn model_tools_take_pairs_units_and_feet() {
