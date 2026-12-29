@@ -490,7 +490,7 @@ pub(super) fn line_weight(shape: &MemberShape, material: &str) -> f64 {
         Stuff::Concrete => 25.0,
         Stuff::Timber => 5.0,
     };
-    shape.area() * rho
+    shape.area() * ddc_geom::steel::rolled::fillet_factor(shape) * rho
 }
 
 fn sections(m: &Model) -> HashMap<i64, Section> {
