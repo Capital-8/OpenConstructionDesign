@@ -47,6 +47,10 @@ fn ifc_gives_the_arc_back() {
     assert!((p.spec.bulge - q.spec.bulge).abs() < 1e-6, "{} {}", p.spec.bulge, q.spec.bulge);
     assert_eq!(p.panels.len(), q.panels.len());
     assert!((p.quantities().glass_area - q.quantities().glass_area).abs() < 1e-6);
+    let sizes = |l: &ddc_model::CurtainLayout| l.layout.bars.iter().map(|b| (b.section.width(), b.length())).collect::<Vec<_>>();
+    for (a, b) in sizes(&p).iter().zip(sizes(&q)) {
+        assert!((a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6, "{a:?} {b:?}");
+    }
 }
 
 #[test]
@@ -74,7 +78,7 @@ fn ifc_panels_of_an_arc_end_like_the_models() {
     let (m, id) = arc();
     let (t, _) = export_ifc_with_warnings(&m).unwrap();
     let line = |r: &str| t.lines().find_map(|l| l.strip_prefix(r)?.strip_prefix('=')).unwrap();
-    let refs = |l: &str| l.split(['(', ',', ')']).filter(|p| p.starts_with('#')).map(str::to_string).collect::<Vec<_>>();
+    let refs = |l: &str| l.split(['(', ',', ')']).skip(1).filter(|p| p.starts_with('#')).map(str::to_string).collect::<Vec<_>>();
     let xy = |r: &str| -> Vec<f64> { line(r).split(['(', ',', ')']).filter_map(|v| v.parse().ok()).collect() };
     // the two long sides of every four cornered outline
     let sides: Vec<[f64; 2]> = t
