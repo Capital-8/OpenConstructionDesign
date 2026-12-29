@@ -6693,7 +6693,9 @@
 "xl.ptype.material": "8d04754d",
 "xl.ptype.reference": "700c6232",
 "view_cmds.not_here": "e886199d",
+"warn.kind.panel_room": "1d47ad1b",
 "warn.kind.stringer": "10a95dc8",
+"warn.panel_no_room": "bb3aae76",
 "warn.stringer_narrow": "a7e48536",
 "warn.stringer_out": "f57b1d24",
 "clip.why.area": "deadf733"

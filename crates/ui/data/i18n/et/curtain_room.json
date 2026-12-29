@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Rippfassaadi paneelidele pole ruumi",
+ "warn.panel_no_room": "Veeru {col} rea {row} paneelile pole äärmise posti kõrval ruumi, seega seda ei ehitata ega loendata. See on alles; tehke väli laiemaks, et see tagasi saada."
+}

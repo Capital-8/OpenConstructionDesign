@@ -1,0 +1,4 @@
+{
+ "warn.kind.panel_room": "Vliesgevelpanelen zonder ruimte",
+ "warn.panel_no_room": "Het paneel in kolom {col}, rij {row} heeft geen ruimte naast de randstijl en wordt niet gebouwd of geteld. Het blijft bewaard; maak het veld breder om het terug te krijgen."
+}

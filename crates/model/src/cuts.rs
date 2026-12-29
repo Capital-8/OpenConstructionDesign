@@ -1080,6 +1080,7 @@ impl Model {
         out.extend(crate::components::warnings(db)?);
         out.extend(crate::roof_host::warnings(db)?);
         out.extend(crate::stairs::warnings(db)?);
+        out.extend(crate::curtain::warnings(db)?);
         out.sort_by_key(|w| (w.table, w.id));
         out.dedup();
         Ok(out)
