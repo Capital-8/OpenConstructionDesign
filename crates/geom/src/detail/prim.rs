@@ -205,6 +205,14 @@ fn miter(a: V2, b: V2) -> V2 {
 
 /// Round tube of radius `r` along a 3D polyline, mitred at the vertices, ends closed.
 pub fn tube(m: &mut Mesh, path: &[V3], r: f64, sides: usize) {
+    if r > 0.0 {
+        sweep(m, path, &ngon(r, sides), false);
+    }
+}
+
+/// `ring` (x across, y up) swept along `path`, mitred at its corners; `level` keeps x horizontal on
+/// every segment, for sections that are not round.
+pub fn sweep(m: &mut Mesh, path: &[V3], ring: &[V2], level: bool) {
     let path: Vec<V3> = {
         let mut v: Vec<V3> = Vec::with_capacity(path.len());
         for p in path {
@@ -215,15 +223,18 @@ pub fn tube(m: &mut Mesh, path: &[V3], r: f64, sides: usize) {
         v
     };
     let n = path.len();
-    if n < 2 || r <= 0.0 {
+    if n < 2 || ring.len() < 3 {
         return;
     }
-    let ring = ngon(r, sides);
     let dirs: Vec<V3> = path.windows(2).map(|w| (w[1] - w[0]).normalized()).collect();
     // frames carried along the segments (no twist from one to the next)
     let mut us = Vec::with_capacity(dirs.len());
     let (mut u, _) = across(dirs[0]);
     for d in &dirs {
+        let flat = v3(-d.y, d.x, 0.0);
+        if level && flat.len() > 1e-6 {
+            u = flat;
+        }
         let w = u - *d * u.dot(*d);
         u = if w.len() < 1e-6 { across(*d).0 } else { w.normalized() };
         us.push(u);
@@ -257,7 +268,7 @@ pub fn tube(m: &mut Mesh, path: &[V3], r: f64, sides: usize) {
         rows,
         closed: false,
     }
-    .emit(m, &ring);
+    .emit(m, ring);
 }
 
 /// Rectangle with its corners cut by `c` (a chamfered bar or a bead), CCW.
