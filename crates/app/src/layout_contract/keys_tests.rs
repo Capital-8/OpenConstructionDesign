@@ -198,10 +198,11 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
         let ask = egui::Id::new(("ddc.modal", "wall_type_editor.ask"));
         let mut ed = we::test_editor();
         let id = ed.walls[0].wall_type;
-        let was = ed.model.wall_type_layers_full(id).unwrap().len();
         // what leaves it, the answer, whether the window goes, whether the layer is stored
         let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cross", "profile_sketch.ask.discard_changes", true, false), ("cross", "dlg.save", true, true), ("cancel", "profile_sketch.ask.keep", false, false), ("cancel", "", true, false)];
         for (by, answer, goes, stored) in cases {
+            // counted per case: a saving case before this one left its layer stored
+            let was = ed.model.wall_type_layers_full(id).unwrap().len();
             let mut d = we::WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
             if !answer.is_empty() {
                 assert!(d.add(None));

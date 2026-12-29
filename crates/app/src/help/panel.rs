@@ -479,6 +479,14 @@ fn flow(ui: &mut egui::Ui, t: &str, strong: bool, turned: bool, space: &mut bool
 
 fn gap(ui: &mut egui::Ui, wanted: bool) {
     if wanted && !kit::at_row_start(ui) {
+        space_in_row(ui);
+    }
+}
+
+/// A space only where the row has room for it: egui widens the column by what does not fit, and
+/// every later row runs that much further past the window's edge.
+fn space_in_row(ui: &mut egui::Ui) {
+    if ui.available_rect_before_wrap().width() > space::XS {
         ui.add_space(space::XS);
     }
 }
@@ -528,11 +536,11 @@ fn spans(
                     ui.scope(|ui| widgets::keycap(ui, &th, k));
                 }
                 Inline::Cmd(id) => {
-                    ui.add_space(space::XS);
+                    space_in_row(ui);
                     if chip(ui, &th, &chip_parts(cat, reg, id)) {
                         acts.push(Act::Run(id.clone()));
                     }
-                    ui.add_space(space::XS);
+                    space_in_row(ui);
                 }
                 Inline::Topic(id) => {
                     let title = lib.get(id).map_or(id.as_str(), |t| t.title.as_str());
