@@ -194,6 +194,7 @@ pub fn keys_text(app: &EditorApp, id: &str) -> String {
 /// key recording: only then do Space/Enter/right click belong to the quick commands.
 pub fn idle(app: &EditorApp) -> bool {
     !app.ed.is_busy()
+        && !app.sview.level_tool
         && !app.plan.b.active()
         && !app.sh.palette.open
         && app.recover.is_none()
