@@ -55,8 +55,9 @@ WEIGHTS = {
         "link_erp_revisions": 0.1,
     },
 }
-# crates whose lib tests are one long binary: ci_archive.py cuts it by test module over jobs of their own
-CUT = {"ddc-render": 5}
+# crates whose lib tests are one long binary: ci_archive.py gives it jobs of its own, cut by test module
+# when more than one; the crate's other test binaries go to the other shards
+CUT = {"ddc-render": 5, "ddc-io": 1, "ddc-model": 1}
 DEFAULT_MIN = {"ddc-gen": 3.0, "ddc-app": 1.5}
 
 # Measured seconds and test counts per unit of the last green gate (tools/ci_timing.py writes it);

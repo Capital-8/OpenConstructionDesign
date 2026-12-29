@@ -83,8 +83,10 @@ class Shards(unittest.TestCase):
         seen = []
         for k in (1, 2, 3):
             with contextlib.redirect_stdout(io.StringIO()):
-                seen += [c for c, _ in a.shard_of(man, k, 3, "fast")]
-        self.assertEqual(sorted(seen), sorted(n for n in names if n != "ddc-cli"))
+                seen += [(c, u[0][0]) for c, u in a.shard_of(man, k, 3, "fast")]
+        # every unit once; a crate of CUT is its lib binary and its other binaries
+        want = [(n, key) for n in names if n != "ddc-cli" for key in (("lib", "others") if n in ci_shard.CUT else (n,))]
+        self.assertEqual(sorted(seen), sorted(want))
 
     def test_a_whole_crate_runs_every_binary_with_the_tier_cut(self):
         entry = {"pkg": {"name": "ddc-io"}, "exes": EXES[:3]}
@@ -286,9 +288,10 @@ class Cut(unittest.TestCase):
 
     def test_the_parts_have_their_own_shards_and_run_every_test_once(self):
         pk = lambda n: {"name": n, "version": "1.0.0", "manifest_path": f"/x/{n}/Cargo.toml", "targets": []}
-        exes = {"ddc-render": [{"kind": "lib", "name": "ddc_render", "path": "render"},
+        exes = {"ddc-io": [{"kind": "lib", "name": "ddc_io", "path": "io"},
+                           {"kind": "test", "name": "ifc", "path": "ifc"}],
+                "ddc-render": [{"kind": "lib", "name": "ddc_render", "path": "render"},
                                {"kind": "test", "name": "later", "path": "later"}],
-                "ddc-io": [{"kind": "lib", "name": "ddc_io", "path": "io"}],
                 "ddc-ui": [{"kind": "lib", "name": "ddc_ui", "path": "ui"}]}
         man = {c: {"pkg": pk(c), "exes": e, "bins": {}} for c, e in exes.items()}
         names = [f"headless::tests::t{i}" for i in range(60)] + [f"city::tests::t{i}" for i in range(9)] + ["a::b", "a::b_more"]
@@ -299,10 +302,13 @@ class Cut(unittest.TestCase):
                 plan = a.shard_of(man, k, n, "fast")
             if k > n - p:
                 self.assertEqual([c for c, _ in plan], ["ddc-render"], k)
+            elif k == n - p:
+                self.assertEqual([(c, u[0][0]) for c, u in plan], [("ddc-io", "lib")])
             for c, units in plan:
                 for exe, args in a.calls(man[c], units, c, "fast", lambda entry, e: names):
                     runs.setdefault(exe["path"], []).append(libtest(names, args))
-        self.assertEqual(set(runs), {"render", "later", "io", "ui"})
+        self.assertEqual(set(runs), {"render", "later", "io", "ifc", "ui"})
+        self.assertEqual((len(runs["io"]), len(runs["ifc"])), (1, 1))
         want = libtest(names, a.ci_tiers.skips("ddc-render", "fast"))
         self.assertEqual(len(runs["render"]), p)
         self.assertEqual(sorted(x for s in runs["render"] for x in s), sorted(want))
@@ -311,7 +317,9 @@ class Cut(unittest.TestCase):
     def test_the_matrix_names_the_jobs_of_the_cut_crate(self):
         _, tests = a.matrix(False)
         libs = [(t["crate"], t["shard"]) for t in tests if t["group"] == "libs"]
-        self.assertEqual(libs, [("libs", "1/7"), ("libs", "2/7"), *(("ddc-render", f"{k}/7") for k in range(3, 8))])
+        self.assertEqual(libs, [("libs", "1/8"), ("libs", "2/8"), ("ddc-io", "3/8"), *(("ddc-render", f"{k}/8") for k in range(4, 9))])
+        any_ = [(t["crate"], t["shard"]) for t in tests if t["group"] == "libs-any"]
+        self.assertEqual(any_, [("libs-any", "1/3"), ("libs-any", "2/3"), ("ddc-model", "3/3")])
 
 
 class Matrix(unittest.TestCase):
@@ -386,6 +394,20 @@ class Binary(unittest.TestCase):
         self.assertFalse(a.overrun(1, 9))  # under the floor
         self.assertTrue(a.overrun(1, 11))
         self.assertFalse(a.overrun(None, 90))
+        # twice a long estimate is past the job's limit: the cap is red first
+        self.assertFalse(a.overrun(20, 33))
+        self.assertTrue(a.overrun(20, 34))
+        self.assertTrue(a.overrun(23.4, 34))
+
+    def test_a_job_that_runs_no_test_is_red(self):
+        with tempfile.TemporaryDirectory() as d:
+            with open(os.path.join(d, "g.json"), "w", encoding="utf-8") as f:
+                json.dump({"ddc-x": {"pkg": {"name": "ddc-x"}, "exes": [], "bins": {}}}, f)
+            out = io.StringIO()
+            with mock.patch.object(a, "tar_extract"), mock.patch.object(a, "ROOT", d), \
+                    mock.patch.object(a.known_tests, "report", return_value=0), contextlib.redirect_stdout(out):
+                self.assertEqual(a.run("g", 1, 1, d, "fast", "run"), 1)
+            self.assertIn("selected no test", out.getvalue())
 
     def test_cargo_environment(self):
         code = ("import os,sys;e=os.environ;ok=(e['CARGO_PKG_VERSION_PRE']=='beta.1' and e['CARGO_PKG_NAME']=='ddc-x'"
