@@ -268,7 +268,7 @@ jobs:
   generator:
     name: generator ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (non-blocking)
     # after the blocking builds, so that it takes no machine from them; a red build does not stop it
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, python-api]
     # nightly, a full manual run, or a pull request with the label `gen`
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && inputs.leave_out_generator_and_timing != true && (needs.plan.outputs.full == 'true' || contains(github.event.pull_request.labels.*.name, 'gen')) }}
     continue-on-error: true
@@ -302,7 +302,7 @@ jobs:
   # Timing measurements and heavy matrices: they run and report, and block nothing.
   heavy:
     name: timing and heavy ${{ matrix.unit.crate }}${{ matrix.unit.shard && format(' {0}', matrix.unit.shard) || '' }} (${{ matrix.os }}, non-blocking)
-    needs: [plan, build, clippy, wasm, release-budgets]
+    needs: [plan, build, clippy, wasm, release-budgets, python-api]
     if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.done != 'true' && needs.plan.outputs.full == 'true' && inputs.leave_out_generator_and_timing != true }}
     continue-on-error: true
     runs-on: ${{ matrix.os }}
