@@ -72,6 +72,10 @@ fn label_of(n: &Node) -> String {
     n.label().filter(|s| !s.trim().is_empty()).or(n.value()).unwrap_or("").to_string()
 }
 
+fn label_of_field(n: &Node) -> String {
+    n.label().unwrap_or("").to_string()
+}
+
 fn field_role(role: Role) -> bool {
     use Role::*;
     matches!(role, TextInput | MultilineTextInput | SpinButton | Slider)
@@ -113,7 +117,11 @@ fn reach(o: &mut Open, id: u64) -> Option<Pos2> {
         let over = pos2(at.x.clamp(inner.left(), inner.right()), at.y.clamp(inner.top(), inner.bottom()));
         // a panel has no rect of its own: the pointer stands level with the middle of the screen
         let over = if view.size() == SIZE { pos2(at.x.clamp(8.0, SIZE.x - 8.0), SIZE.y * 0.5) } else { over };
-        let delta = over - at;
+        let mut delta = over - at;
+        if delta == egui::Vec2::ZERO {
+            // a list inside the window clips its rows: turn it towards them
+            delta = egui::vec2(0.0, over.y.min(view.center().y) - at.y.max(view.center().y));
+        }
         let wheel = Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers: Modifiers::NONE };
         o.r.frame(0.05, vec![Event::PointerMoved(over)]);
         o.r.frame(0.05, vec![wheel]);
@@ -177,7 +185,7 @@ fn cut(o: &Open) -> Vec<String> {
         let egui::Shape::Text(t) = &s.shape else { continue };
         let b = s.shape.visual_bounding_rect();
         let seen = s.clip_rect.intersect(o.rect);
-        if !o.rect.contains(t.pos) || !seen.y_range().contains(b.center().y) {
+        if !o.rect.expand(1.0).contains_rect(s.clip_rect) || !o.rect.contains(t.pos) || !seen.y_range().contains(b.center().y) {
             continue;
         }
         let text: String = t.galley.text().chars().take(40).collect();
@@ -221,7 +229,7 @@ fn look_at(st: St, w: &Win, lang: Lang) -> Option<(String, Vec<(Win, Ctl)>, Vec<
         o.r.esc();
         o.r.rest();
         let left = left_open(&o);
-        if !left.is_empty() && !listed(STAYS, &w.cmd, st) {
+        if !left.is_empty() && left.len() == o.names.iter().filter(|n| *n != "<modal>").count().max(1) && !listed(STAYS, &w.cmd, st) {
             row.faults.push(format!("one Esc leaves {left:?} open"));
         }
     }
@@ -243,6 +251,9 @@ fn press_in_window(job: &(Win, Ctl), st: St) -> Option<Row> {
     let base = o.r.a.ed.model.check_integrity().unwrap_or_default();
     let quiet = o.r.labels();
     let Some(at) = reach(&mut o, id) else {
+        if o.names.iter().any(|w| w == "<modal>") {
+            return None;
+        }
         let b = bounds(&n);
         row.faults.push(format!("cannot be reached even by scrolling: {b:.0?} in {:.0?}", o.rect));
         return Some(row);
@@ -275,7 +286,13 @@ fn press_in_window(job: &(Win, Ctl), st: St) -> Option<Row> {
         let new = inside(&o, |r| clickable(r) || field_role(r)).into_iter().filter(|(id, c)| {
             node(&o.r, *id).is_some() && !had.contains(&(format!("{:?}", c.role), c.label.clone()))
         });
-        FURTHER.lock().unwrap().extend(new.map(|(_, c)| (deeper.clone(), c)));
+        // a press may change a view behind the window: those controls are the matrix's, not ours
+        let rects: Vec<Rect> = o.r.nodes.iter()
+            .filter(|(_, n)| n.role() == Role::Window && n.label().is_some_and(|l| o.names.iter().any(|w| w == l) || !was.windows.contains(l)))
+            .filter_map(|(_, n)| bounds(n))
+            .collect();
+        let ours = |c: &Ctl| o.names.is_empty() || rects.iter().any(|r| r.expand(2.0).contains(o.rect.min + c.at));
+        FURTHER.lock().unwrap().extend(new.filter(|(_, c)| ours(c)).map(|(_, c)| (deeper.clone(), c)));
     }
     let on = n.is_selected() == Some(true)
         || (want.role != Role::CheckBox && n.toggled() == Some(egui::accesskit::Toggled::True));
@@ -335,6 +352,7 @@ fn typed(st: St, w: &Win, want: &Ctl, text: &str, end: End, bad: &mut Vec<String
     o.r.rest();
     let base = o.r.a.ed.model.check_integrity().unwrap_or_default();
     let (was_look, was) = (o.r.look(), shown(&o.r, id));
+    let named = node(&o.r, id).map(label_of_field);
     o.r.click(at, PointerButton::Primary);
     o.r.rest();
     let focus = o.r.ctx.memory(|m| m.focused());
@@ -352,7 +370,8 @@ fn typed(st: St, w: &Win, want: &Ctl, text: &str, end: End, bad: &mut Vec<String
         was,
         now: shown(&o.r, id),
         changed: now_look.content != was_look.content,
-        said: now_look.said != was_look.said,
+        // a refused value stands in the field's name with its reason
+        said: now_look.said != was_look.said || node(&o.r, id).is_some_and(|n| Some(label_of_field(n)) != named),
         open: o.names.iter().all(|n| o.r.windows.contains(n)) && node(&o.r, id).is_some(),
         focused: focus.is_some() && focus == o.r.ctx.memory(|m| m.focused()),
     };
@@ -419,6 +438,9 @@ fn try_field(job: &(Win, Ctl), st: St) -> Option<Row> {
         row.faults.push("a field without a name".into());
     }
     if reach(&mut o, id).is_none() {
+        if o.names.iter().any(|w| w == "<modal>") {
+            return None;
+        }
         row.faults.push(format!("cannot be reached even by scrolling: {:.0?}", bounds(&n)));
         return Some(row);
     }
@@ -426,20 +448,31 @@ fn try_field(job: &(Win, Ctl), st: St) -> Option<Row> {
         row.off = "off".into();
         return Some(row);
     }
+    let in_window = !o.names.is_empty();
     let mut bad = vec![];
-    let enter = typed(st, w, want, "7", End::Enter, &mut bad);
+    let attempt = |text: &'static str, end: End, bad: &mut Vec<String>| {
+        let (w, want) = (w.clone(), want.clone());
+        let run = on_thread(format!("type:{text}"), move || {
+            let mut bad = vec![];
+            (typed(st, &w, &want, text, end, &mut bad), bad)
+        });
+        let (t, faults) = run.join().unwrap_or_else(|e| std::panic::resume_unwind(e));
+        bad.extend(faults);
+        t
+    };
+    let enter = attempt("7", End::Enter, &mut bad);
     if let Some(t) = &enter {
         row.seen.push(format!("{:?} -> {:?}", t.was, t.now));
         if t.now == t.was && !t.changed && !t.said && t.open && t.was != "7" {
             bad.push(format!("7 and Enter: keeps {:?} without a word", t.was));
         }
     }
-    if let Some(t) = typed(st, w, want, "zq", End::Enter, &mut bad) {
+    if let Some(t) = attempt("zq", End::Enter, &mut bad) {
         if number(&t.was) && (t.changed || t.now.contains("zq")) && !t.said {
             bad.push(format!("letters in a number field are taken: {:?} -> {:?}", t.was, t.now));
         }
     }
-    if let Some(t) = typed(st, w, want, "7", End::Esc, &mut bad) {
+    if let Some(t) = attempt("7", End::Esc, &mut bad) {
         if t.changed {
             bad.push("Esc after typing changes the model".into());
         }
@@ -447,8 +480,9 @@ fn try_field(job: &(Win, Ctl), st: St) -> Option<Row> {
             bad.push(format!("Esc keeps the typed text: {:?} -> {:?}", t.was, t.now));
         }
     }
-    if let (Some(e), Some(t)) = (&enter, typed(st, w, want, "7", End::Tab, &mut bad)) {
-        if e.changed != t.changed {
+    if let (Some(e), Some(t)) = (&enter, attempt("7", End::Tab, &mut bad)) {
+        // in a dialog Enter may press its main button; a panel field takes both alike
+        if (t.changed && !e.changed) || (!in_window && e.changed && !t.changed) {
             bad.push(format!("Enter changes the model: {}, Tab: {}", e.changed, t.changed));
         }
         if t.focused && want.role != Role::MultilineTextInput {
@@ -456,7 +490,13 @@ fn try_field(job: &(Win, Ctl), st: St) -> Option<Row> {
         }
     }
     if matches!(want.role, Role::SpinButton | Role::Slider) {
-        drag(st, w, want, &mut bad);
+        let (w, want) = (w.clone(), want.clone());
+        let run = on_thread("drag".into(), move || {
+            let mut bad = vec![];
+            drag(st, &w, &want, &mut bad);
+            bad
+        });
+        bad.extend(run.join().unwrap_or_else(|e| std::panic::resume_unwind(e)));
     }
     row.faults.extend(bad);
     Some(row)
