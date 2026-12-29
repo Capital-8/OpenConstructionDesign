@@ -1,0 +1,11 @@
+# the colour rules of a schedule: in the project schedules window, then the table they colour
+size 1500x950
+sample-demo house
+sched-demo colours-form
+frames 8
+shot colours_form.png
+reset
+sample-demo house
+sched-demo colours
+frames 8
+shot colours_table.png
