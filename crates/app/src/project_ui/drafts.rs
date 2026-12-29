@@ -2,9 +2,9 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Draft editors whose edits stay outside the model until applied: family tabs, the open line
 //! pattern or hatch entry, the view range line styles, the view graphics window (view, filter,
-//! object styles), the material card, the type dialog, the parameter editor and the project
-//! information window. Close, New and Open ask about them through the one unsaved-changes
-//! question.
+//! object styles), the material card, the type dialog, the parameter editor, the project
+//! information window, the project parameter form and the tag type window. Close, New and Open
+//! ask about them through the one unsaved-changes question.
 //!
 //! The last model check (`crate::ai::ui::checks::last`) is kept per thread too, but it is a
 //! result the checks can make again, not an edit: Close, New and Open ask nothing about it.
@@ -38,6 +38,8 @@ pub enum Draft {
     Params(String),
     /// Project information window with typed values.
     ProjectInfo,
+    /// Form of the project parameters window, by the typed name; may be empty.
+    ProjectParam(String),
     /// Schedules window: staged cells and the unsaved definition form, counted.
     Schedules(usize),
 }
@@ -74,6 +76,8 @@ fn collect(ru: bool, (ty, params): (Option<String>, Option<String>), info: bool)
     if info {
         v.push(Draft::ProjectInfo);
     }
+    v.extend(crate::modify_tools::tag_types_ui::draft_name().map(Draft::Type));
+    v.extend(crate::params_ui::draft_name().map(Draft::ProjectParam));
     let sched = crate::schedule::multi_ui::draft_count();
     if sched > 0 {
         v.push(Draft::Schedules(sched));
@@ -103,6 +107,8 @@ pub fn label(c: &Catalog, d: &Draft) -> String {
         Draft::Type(n) => named("drafts.draft.type", n),
         Draft::Params(n) => named("drafts.draft.params", n),
         Draft::ProjectInfo => c.t("drafts.draft.info"),
+        Draft::ProjectParam(n) if n.is_empty() => c.t("sketch_edit.p_project_parameters"),
+        Draft::ProjectParam(n) => format!("{}: {n}", c.t("sketch_edit.p_project_parameters")),
         Draft::Schedules(n) => c.tf("schm.ui.draft_item", &[("n", &n.to_string())]),
     }
 }
@@ -132,6 +138,8 @@ pub fn discard_all() {
     crate::shell::panels::browser::discard_drafts();
     crate::data_ui::discard_drafts();
     crate::schedule::multi_ui::discard_drafts();
+    crate::modify_tools::tag_types_ui::discard_drafts();
+    crate::params_ui::discard_drafts();
 }
 
 /// After Save all wrote the project (or had nothing to write): drops what cannot be stored.
@@ -154,4 +162,6 @@ pub fn save_all(a: &mut EditorApp) -> bool {
         && crate::shell::panels::browser::save_drafts(ed, cat)
         && crate::data_ui::save_drafts(ed)
         && crate::schedule::multi_ui::save_drafts(ed)
+        && crate::modify_tools::tag_types_ui::save_drafts(ed)
+        && crate::params_ui::save_drafts(ed, cat.lang == Lang::Ru)
 }

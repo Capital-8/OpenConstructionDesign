@@ -22,15 +22,16 @@ pub fn start(ed: &mut Editor, scheme: &str) {
 pub(super) fn rec(a: &Active, scheme: &str, outer: Vec<V2>, holes: Vec<Vec<V2>>) -> Rec {
     let rings: Vec<Vec<(f64, f64)>> = std::iter::once(&outer).chain(&holes).map(|r| r.iter().map(|p| tup(*p)).collect()).collect();
     let (level, share, scheme) = (a.level, a.opts.share, scheme.to_string());
-    let (name, auto, clash) = (a.opts.name.trim().to_string(), a.t("area_scheme.auto"), a.t("area_scheme.overlap"));
+    let (name, lang) = (a.opts.name.trim().to_string(), a.cat.lang);
     Rec::new("scheme_area", move |m| {
         if let Some(n) = m.scheme_overlap(&scheme, level, &rings, None)? {
-            return Err(Error::Invalid(clash.replace("{name}", &n)));
+            return Err(Error::Invalid(crate::tr_in(lang, "area_scheme.overlap", &[("name", &n)])));
         }
         let name = if name.is_empty() {
             let used: Vec<String> = m.scheme_report(&scheme)?.into_iter().flat_map(|l| l.areas).map(|a| a.name).collect();
-            let free = (1..=used.len() + 1).map(|n| auto.replace("{n}", &n.to_string())).find(|n| !used.contains(n));
-            free.unwrap_or_else(|| auto.clone())
+            let auto = |n: usize| crate::tr_in(lang, "area_scheme.auto", &[("n", &n.to_string())]);
+            // one of these is free: there are more of them than names taken
+            (1..=used.len() + 1).map(auto).find(|n| !used.contains(n)).unwrap_or_default()
         } else {
             name.clone()
         };
