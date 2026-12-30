@@ -2944,7 +2944,7 @@ mod tests {
     }
 
     /// One frame of the browser groups; the middle of every painted text.
-    fn tree_pass(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+    fn tree_texts(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
         let mut th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
         let mut icons = ddc_ui::icons::IconCache::default();
         let raw = egui::RawInput {
@@ -2990,7 +2990,7 @@ mod tests {
         let c = Catalog::new(Lang::En);
         let mut seen = vec![];
         for _ in 0..3 {
-            seen = tree_pass(&ctx, &c, &mut ed, vec![]);
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
         }
         let at = seen.iter().find(|t| t.0 == "7 Kitchen").unwrap_or_else(|| panic!("{seen:?}")).1;
         let press = |pressed| egui::Event::PointerButton {
@@ -2999,9 +2999,9 @@ mod tests {
             pressed,
             modifiers: egui::Modifiers::NONE,
         };
-        tree_pass(&ctx, &c, &mut ed, vec![egui::Event::PointerMoved(at)]);
-        tree_pass(&ctx, &c, &mut ed, vec![press(true)]);
-        tree_pass(&ctx, &c, &mut ed, vec![press(false)]);
+        tree_texts(&ctx, &c, &mut ed, vec![egui::Event::PointerMoved(at)]);
+        tree_texts(&ctx, &c, &mut ed, vec![press(true)]);
+        tree_texts(&ctx, &c, &mut ed, vec![press(false)]);
         assert_eq!(ed.selection, vec![Sel::Room(room)]);
         with(|s| *s = LaneC::default());
     }

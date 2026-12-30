@@ -14,8 +14,8 @@ use egui::Color32;
 
 use crate::editor::{Editor, Sel};
 use crate::reveal::Frame;
-use crate::shell::browser::Act;
-use crate::shell::type_dialog::Fam;
+use crate::shell::panels::browser::Act;
+use crate::shell::panels::type_dialog::Fam;
 
 /// What the rest of the model keeps of itself, and how far it goes to the background colour.
 const REST_ALPHA: f32 = 0.5;
