@@ -25,7 +25,7 @@
  "render_pro.date": "Дата",
  "render_pro.date_tip": "Рік-місяць-день, наприклад 2026-06-21.",
  "render_pro.hour": "Час доби",
- "render_pro.azimuth": "Напрямок сонця",
+ "render_pro.azimuth": "Напрямок сонця від істинної півночі",
  "render_pro.altitude": "Висота сонця",
  "render_pro.sun_strength": "Сила сонця",
  "render_pro.sky_strength": "Сила неба",

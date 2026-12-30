@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.6
+
+### What changes in existing projects
+
+- In a project with a true-north angle the 3D sun and its shadows (views, pictures, video, glTF) now follow true north, as the shadow-hours analysis already did, so they differ from earlier versions. A sun direction typed by hand is measured from true north.
+
 ## 2.1.5 (2026-12-29)
 
 ### What changes in existing projects

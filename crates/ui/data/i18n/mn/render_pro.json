@@ -25,7 +25,7 @@
  "render_pro.date": "Огноо",
  "render_pro.date_tip": "Он-сар-өдөр, жишээ нь 2026-06-21.",
  "render_pro.hour": "Өдрийн цаг",
- "render_pro.azimuth": "Нарны чиглэл",
+ "render_pro.azimuth": "Нарны чиглэл (жинхэнэ хойд зүгээс)",
  "render_pro.altitude": "Нарны өндөр",
  "render_pro.sun_strength": "Нарны хүч",
  "render_pro.sky_strength": "Тэнгэрийн хүч",

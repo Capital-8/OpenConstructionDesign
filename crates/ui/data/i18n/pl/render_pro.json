@@ -25,7 +25,7 @@
  "render_pro.date": "Data",
  "render_pro.date_tip": "Rok-miesiąc-dzień, na przykład 2026-06-21.",
  "render_pro.hour": "Pora dnia",
- "render_pro.azimuth": "Kierunek słońca",
+ "render_pro.azimuth": "Kierunek słońca od północy geograficznej",
  "render_pro.altitude": "Wysokość słońca",
  "render_pro.sun_strength": "Moc słońca",
  "render_pro.sky_strength": "Moc nieba",
