@@ -89,7 +89,11 @@ fn mat_color(th: &Theme, m: &str) -> egui::Color32 {
 /// Layer bands to scale for layered types, one block for a member, a neutral block else.
 fn thumbnail(ui: &mut egui::Ui, th: &Theme, bands: &[(String, f64)]) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(44.0, 26.0), egui::Sense::hover());
-    let p = ui.painter();
+    paint_bands(ui.painter(), th, r, bands);
+}
+
+/// The picture of [`thumbnail`] in `r`.
+pub(super) fn paint_bands(p: &egui::Painter, th: &Theme, r: egui::Rect, bands: &[(String, f64)]) {
     p.rect_filled(r, th.radius("sm"), th.c("canvas.paper"));
     let tot: f64 = bands.iter().map(|b| b.1.max(0.0)).sum();
     if tot <= 0.0 {
