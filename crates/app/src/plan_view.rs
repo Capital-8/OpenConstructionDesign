@@ -2759,14 +2759,17 @@ fn empty_hint(ui: &egui::Ui, painter: &egui::Painter, rect: egui::Rect, t: &Toke
         t.accent,
     );
     let (bw, bh) = (label.size().x + 24.0, label.size().y + 12.0);
-    let b = if !select && rect.height() < LOW_TOOL_CANVAS {
+    // a low plan keeps the first lines that leave room for the button, or the button alone
+    let fits = |n: &usize| hint_card_rect(rect, &hint_rows(painter, rect, t, &texts[..*n], rtl), bh + 8.0).bottom() <= rect.bottom();
+    let lines = (1..=texts.len()).rev().find(fits).unwrap_or(0);
+    let b = if lines == 0 || !select && rect.height() < LOW_TOOL_CANVAS {
         // the tool's card says what to do; only the button stays, out of its way
         let b = egui::Rect::from_min_size(egui::pos2(rect.right() - 16.0 - bw, rect.top() + 12.0), Vec2::new(bw, bh));
         note_start_card(ui.ctx(), b);
         painter.rect_filled(b, t.radius as f32, t.panel);
         b
     } else {
-        let card = hint_card_with(painter, rect, t, &texts, rtl, bh + 8.0);
+        let card = hint_card_with(painter, rect, t, &texts[..lines], rtl, bh + 8.0);
         note_start_card(ui.ctx(), card);
         // with a tool on, its hint card stands bottom left: the button keeps to the right
         let x = if rtl || !select { card.right() - 16.0 - bw } else { card.left() + 16.0 };
@@ -2833,12 +2836,13 @@ fn hint_card(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[Str
     hint_card_with(painter, rect, t, texts, rtl, 0.0)
 }
 
-/// `hint_card` with `extra` height kept free at the bottom of the card for a button.
-fn hint_card_with(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[String], rtl: bool, extra: f32) -> egui::Rect {
+const HINT_PAD: f32 = 16.0;
+
+/// The laid-out lines of the hint card, the title first.
+fn hint_rows(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[String], rtl: bool) -> Vec<Arc<egui::Galley>> {
     use ddc_ui::theme::type_size;
-    const PAD: f32 = 16.0;
-    let room = (rect.width() - 32.0 - 2.0 * PAD).max(1.0);
-    let rows: Vec<_> = texts
+    let room = (rect.width() - 32.0 - 2.0 * HINT_PAD).max(1.0);
+    texts
         .iter()
         .enumerate()
         .map(|(i, s)| {
@@ -2849,16 +2853,25 @@ fn hint_card_with(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: 
             let shown = if ddc_ui::rtl::contains_rtl(s) { shown } else { s.clone() };
             painter.layout(shown, font.clone(), color, room)
         })
-        .collect();
+        .collect()
+}
+
+/// Height line `i` of the hint card takes.
+fn hint_step(i: usize, g: &egui::Galley) -> f32 {
+    (g.size().y + 4.0).max(if i == 0 { 28.0 } else { 20.0 })
+}
+
+fn hint_card_rect(rect: egui::Rect, rows: &[Arc<egui::Galley>], extra: f32) -> egui::Rect {
     let widest = rows.iter().map(|g| g.size().x).fold(0.0, f32::max);
-    let gap = |i: usize| if i == 0 { 28.0 } else { 20.0 };
-    let step = |i: usize, g: &egui::Galley| (g.size().y + 4.0).max(gap(i));
-    let h: f32 = rows.iter().enumerate().map(|(i, g)| step(i, g)).sum();
-    let w = (widest + 2.0 * PAD).max(520.0f32.min(rect.width() - 32.0));
-    let card = egui::Rect::from_min_size(
-        egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0),
-        Vec2::new(w, h + 20.0 + extra),
-    );
+    let h: f32 = rows.iter().enumerate().map(|(i, g)| hint_step(i, g)).sum();
+    let w = (widest + 2.0 * HINT_PAD).max(520.0f32.min(rect.width() - 32.0));
+    egui::Rect::from_min_size(egui::pos2(rect.center().x - w / 2.0, rect.top() + 24.0), Vec2::new(w, h + 20.0 + extra))
+}
+
+/// `hint_card` with `extra` height kept free at the bottom of the card for a button.
+fn hint_card_with(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: &[String], rtl: bool, extra: f32) -> egui::Rect {
+    let rows = hint_rows(painter, rect, t, texts, rtl);
+    let card = hint_card_rect(rect, &rows, extra);
     painter.rect(
         card,
         t.radius as f32 * 2.0,
@@ -2868,8 +2881,8 @@ fn hint_card_with(painter: &egui::Painter, rect: egui::Rect, t: &Tokens, texts: 
     );
     let mut y = card.top() + 12.0;
     for (i, g) in rows.into_iter().enumerate() {
-        let x = if rtl { card.right() - PAD - g.size().x } else { card.left() + PAD };
-        let dy = step(i, &g);
+        let x = if rtl { card.right() - HINT_PAD - g.size().x } else { card.left() + HINT_PAD };
+        let dy = hint_step(i, &g);
         painter.galley(egui::pos2(x, y), g, t.text);
         y += dy;
     }
