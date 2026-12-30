@@ -1383,6 +1383,19 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
     });
 }
 
+/// For pictures (`--ui-shot`): the server on with a token that lives in memory, nothing saved.
+pub(crate) fn demo_on() -> Result<(), String> {
+    UI.with(|st| {
+        let mut st = st.borrow_mut();
+        st.load();
+        st.path = None;
+        st.settings.enabled = true;
+        let store = Arc::new(ddc_ai::secret::MemoryStore::default());
+        st.bridge = Some(McpBridge::start(st.settings.port, store)?);
+        Ok(())
+    })
+}
+
 /// What the token field shows until a person presses Show: a fixed string, so it leaks neither
 /// characters nor length.
 pub fn mask_token() -> &'static str {
