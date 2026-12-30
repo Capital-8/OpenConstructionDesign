@@ -5,9 +5,9 @@
 
 use crate::fault::Said as _;
 use crate::off_why::Why as _;
-use ddc_geom::component::doc::{deg, mm, RefAt};
+use ddc_geom::component::doc::{deg, mm, FamDoc, RefAt};
 use ddc_geom::component::kernel::{BulgeProfile, Own, SolidOp};
-use ddc_geom::component::{catalog, flex, Axis, Family, Kind, Value};
+use ddc_geom::component::{catalog, flex, Axis, Family, FamilyError, Kind, Resolved, Value};
 use ddc_geom::gsolid::{Form, Frame};
 use ddc_geom::{v2, v3};
 use ddc_ui::theme::space;
@@ -605,17 +605,17 @@ fn refs_table(
     f: &Family,
     project: &Project,
 ) {
-    // (name, axis, position, free)
-    let rows: Vec<(String, Axis, f64, bool)> = f
+    // (name, axis, position when known, free); a free plane also has a stored guess to show
+    let rows: Vec<(String, Axis, Option<f64>, bool)> = f
         .refs
         .iter()
         .map(|p| {
             let at = s.eval.resolved.as_ref().and_then(|r| r.num(&p.name));
-            (p.name.clone(), p.axis, at.unwrap_or(0.0), false)
+            (p.name.clone(), p.axis, at, false)
         })
         .chain(f.ext.free_refs.iter().map(|p| {
             let at = s.eval.resolved.as_ref().and_then(|r| r.num(&p.name));
-            (p.name.clone(), p.axis, at.unwrap_or(p.guess), true)
+            (p.name.clone(), p.axis, at.or(Some(p.guess)), true)
         }))
         .collect();
     if rows.is_empty() {
@@ -650,10 +650,13 @@ fn refs_table(
                 match c {
                     0 => Cell::text(name.clone()),
                     1 => Cell::text(axis_text(cat, *axis)),
-                    2 => {
-                        let (t, u) = num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
-                        Cell::num(t, u)
-                    }
+                    2 => match at {
+                        Some(at) => {
+                            let (t, u) = num_parts(Kind::Length, &Value::Num(*at), project.imperial, nf);
+                            Cell::num(t, u)
+                        }
+                        None => Cell::text("?".to_string()),
+                    },
                     _ => Cell::text(cat.t(if *free { "fe.mode.free" } else { "fe.mode.fixed" })),
                 }
             },
@@ -673,7 +676,7 @@ fn refs_table(
         }
         None => sel,
     };
-    let Some((name, _, at, free)) = sel.and_then(|n| rows.iter().find(|r| r.0 == n)) else {
+    let Some((name, _, _, free)) = sel.and_then(|n| rows.iter().find(|r| r.0 == n)) else {
         return;
     };
     ui.horizontal(|ui| {
@@ -688,8 +691,13 @@ fn refs_table(
         .clicked();
         hint_text(ui, th, &cat.tf("fe.ref.selected", &[("name", name.as_str())]));
         if clicked {
-            let r = s.doc.set_ref_free(name, !*free, *at);
-            s.apply(cat, r);
+            match plane_at(s.eval.resolved.as_ref(), name) {
+                Ok(at) => {
+                    let r = s.doc.set_ref_free(name, !*free, at);
+                    s.apply(cat, r);
+                }
+                Err(e) => s.msg = Some((true, e.text(cat))),
+            }
         }
     });
 }
@@ -912,23 +920,58 @@ fn constraints(
             s.apply(cat, r);
         }
         if btn(ui, th, &cat.t("fe.unlock")).clicked() {
-            let (so, cl, k, rf) = (
-                s.f.k_solid.clone(),
-                s.f.k_clause.trim().to_string(),
-                s.f.k_arg,
-                s.f.k_ref.clone(),
-            );
-            let v = s
-                .eval
-                .resolved
-                .as_ref()
-                .and_then(|r| r.num(&rf))
-                .unwrap_or(0.0);
-            let r = s.doc.set_solid_arg(&so, &cl, k, &mm(v));
-            s.apply(cat, r);
+            let (so, cl, k) = (s.f.k_solid.clone(), s.f.k_clause.trim().to_string(), s.f.k_arg);
+            match unlock(&mut s.doc, f, s.eval.resolved.as_ref(), &so, &cl, k) {
+                Ok(r) => s.apply(cat, r),
+                Err(e) => s.msg = Some((true, e.text(cat))),
+            }
         }
     });
     hint(ui, th, cat, "fe.locks.help");
+}
+
+/// Why a pin or an unlock writes nothing.
+#[derive(Debug, PartialEq)]
+enum NoPlace {
+    /// The plane has no position: the family does not build as it is.
+    Unknown(String),
+    /// The argument is not a bare plane name.
+    NotLocked,
+}
+
+impl NoPlace {
+    fn text(&self, cat: &Catalog) -> String {
+        match self {
+            NoPlace::Unknown(name) => cat.tf("fe.ref.unresolved", &[("name", name)]),
+            NoPlace::NotLocked => cat.t("fe.lock.not_locked"),
+        }
+    }
+}
+
+fn plane_at(res: Option<&Resolved>, name: &str) -> Result<f64, NoPlace> {
+    res.and_then(|r| r.num(name)).ok_or_else(|| NoPlace::Unknown(name.to_string()))
+}
+
+/// Replaces the plane an argument is locked to by where that plane stands.
+fn unlock(
+    doc: &mut FamDoc,
+    f: &Family,
+    res: Option<&Resolved>,
+    solid: &str,
+    clause: &str,
+    arg: usize,
+) -> Result<Result<(), FamilyError>, NoPlace> {
+    let cur = match doc.solid_arg(solid, clause, arg) {
+        Ok(c) => c,
+        Err(e) => return Ok(Err(e)),
+    };
+    let name = cur.trim();
+    let is_plane = f.refs.iter().map(|r| &r.name).chain(f.ext.free_refs.iter().map(|r| &r.name)).any(|r| r.as_str() == name);
+    if !is_plane {
+        return Err(NoPlace::NotLocked);
+    }
+    let at = plane_at(res, name)?;
+    Ok(doc.set_solid_arg(solid, clause, arg, &mm(at)))
 }
 
 fn or0(s: &str) -> &str {
@@ -1961,6 +2004,39 @@ fn gated_button(
     match why {
         Some(k) => r.why_hover(cat.t(k)).clicked(),
         None => r.clicked(),
+    }
+}
+
+#[cfg(test)]
+mod unlock_tests {
+    use super::*;
+
+    const DEF: &str = "family Board\ncategory furniture\nparam Width length type 800mm\n\
+        ref Left x = 100mm\nref Right x = Left + Width\n\
+        extrude Plate rect(Left, 0, Right, 20mm) z(0, 20mm)\ntype \"T1\" Width=800mm\n";
+
+    fn fx() -> (FamDoc, Family, Resolved) {
+        let f = Family::parse(DEF).unwrap();
+        let r = f.resolve(&[], &[]).unwrap();
+        (FamDoc::new(DEF.to_string()), f, r)
+    }
+
+    #[test]
+    fn unlock_puts_the_locked_plane_where_it_stands() {
+        let (mut doc, f, r) = fx();
+        unlock(&mut doc, &f, Some(&r), "Plate", "rect", 2).unwrap().unwrap();
+        let now = doc.solid_arg("Plate", "rect", 2).unwrap();
+        assert_eq!(now, mm(0.9), "Right, not the first plane");
+    }
+
+    #[test]
+    fn unlock_never_writes_a_made_up_zero() {
+        let (mut doc, f, r) = fx();
+        let before = doc.text().to_string();
+        assert_eq!(unlock(&mut doc, &f, None, "Plate", "rect", 2).unwrap_err(), NoPlace::Unknown("Right".into()));
+        assert_eq!(unlock(&mut doc, &f, Some(&r), "Plate", "rect", 1).unwrap_err(), NoPlace::NotLocked);
+        assert_eq!(doc.text(), before);
+        assert_eq!(plane_at(None, "Left"), Err(NoPlace::Unknown("Left".into())));
     }
 }
 
