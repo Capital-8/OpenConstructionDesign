@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Tworzy nową rodzinę: wpisz jej nazwę.",
  "cmd.mgr.family_flex.desc": "Otwiera edytor rodzin na stronie do testowania wartości parametrów.",
  "cmd.props.verify_ai.desc": "Oznacza wartości wpisane przez AI w zaznaczonych elementach jako sprawdzone przez ciebie.",
- "cmd.ai.mcp_settings.desc": "Otwiera dostęp agentów AI: pozwól innym programom AI połączyć się z tym modelem i skopiuj ich konfigurację.",
+ "cmd.ai.mcp_settings.desc": "Otwiera Połącz agenta AI: pozwól innym programom AI połączyć się z tym modelem i skopiuj ich konfigurację.",
  "cmd.ai.receipt_undo.desc": "Cofa ostatnio zastosowany plan AI w jednym kroku.",
  "cmd.data.merge_file.desc": "Wskaż kopię projektu od współpracownika, aby scalić jego zmiany ze swoimi.",
  "cmd.data.compare_version.desc": "Wskaż inną wersję projektu, aby zobaczyć, co dodano, zmieniono i usunięto.",

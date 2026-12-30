@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Yeni aile oluşturur: adını yazın.",
  "cmd.mgr.family_flex.desc": "Aile düzenleyiciyi parametre değerlerini denemek için olan sayfada açar.",
  "cmd.props.verify_ai.desc": "Seçili elemanlarda yapay zekanın doldurduğu değerleri sizin kontrol ettiğiniz olarak işaretler.",
- "cmd.ai.mcp_settings.desc": "Yapay zeka ajan erişimini açar: başka yapay zeka programlarının bu modele bağlanmasına izin verin ve kurulumlarını kopyalayın.",
+ "cmd.ai.mcp_settings.desc": "Yapay zeka ajanı bağlani açar: başka yapay zeka programlarının bu modele bağlanmasına izin verin ve kurulumlarını kopyalayın.",
  "cmd.ai.receipt_undo.desc": "Son uygulanan yapay zeka planını tek adımda geri alır.",
  "cmd.data.merge_file.desc": "Bir iş arkadaşınızın proje kopyasını seçip değişikliklerini sizinkiyle birleştirin.",
  "cmd.data.compare_version.desc": "Nelerin eklendiğini, değiştiğini ve kaldırıldığını görmek için projenin başka bir sürümünü seçin.",
