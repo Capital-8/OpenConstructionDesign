@@ -14,6 +14,9 @@ use crate::{Error, Model};
 pub const KEY_PROP: &str = "DDC_Identity.ElementKey";
 /// Property key of the key minted for an element that had none.
 pub const MINTED_PROP: &str = "DDC_Identity.MintedKey";
+/// Property key on openings and skylights an import made without a link of their own. A copy is
+/// the user's: it never carries it.
+pub const IMPORT_MADE_PROP: &str = "ifc.roof_void";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeySource {
