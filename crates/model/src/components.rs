@@ -738,6 +738,16 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
         // no roof under it: not built, like any other dangling host
         out.retain(|r| r.seat.is_some() || !matches!(r.host, CompHost::Roof { .. }));
     }
+    // a floor with a shaped top: the height under each instance
+    let mut shapes = HashMap::new();
+    for r in &mut out {
+        if let CompHost::Floor(slab) = r.host {
+            let shape = shapes.entry(slab).or_insert_with(|| crate::sketch::shape_mesh(db, slab).ok().flatten());
+            if let Some(dz) = shape.as_ref().and_then(|m| m.dz_at(v2(r.x, r.y))) {
+                r.face_z = r.face_z.map(|z| z + dz);
+            }
+        }
+    }
     Ok(out)
 }
 

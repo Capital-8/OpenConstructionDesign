@@ -601,3 +601,26 @@ fn a_device_on_a_sloped_slab_stands_on_its_top() {
     m.undo().unwrap();
     assert!((port(&m).at.2 - was.at.2).abs() < 1e-9);
 }
+
+/// A device on a floor with raised points stands on the shaped top under it.
+#[test]
+fn a_device_on_a_shaped_slab_stands_on_its_top() {
+    use ddc_geom::shape_edit::{SlabShape, Thickness};
+    let (mut m, l) = model();
+    let layer = crate::LayerSpec { material: "Concrete".into(), thickness: 0.3 };
+    let stype = m.add_slab_type("S", &[layer]).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: stype, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 2.0);
+    place.host = crate::CompHost::Floor(slab);
+    let unit = DeviceSpec { family: "Air Handling Unit".into(), ty: "2000x1000".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&unit).unwrap().comp;
+    let z = |m: &Model| m.component_ports(Some(comp)).unwrap()[0].at.2;
+    let was = z(&m);
+    // the edge at x = 10 raised 20 cm: 6 cm at x = 3
+    let shape = SlabShape { ring_dz: vec![vec![0.0, 0.2, 0.2, 0.0]], points: vec![], lines: vec![], mode: Thickness::Constant };
+    m.set_slab_shape(slab, Some(&shape)).unwrap();
+    assert!((z(&m) - was - 0.06).abs() < 1e-6, "{was} {}", z(&m));
+    m.undo().unwrap();
+    assert!((z(&m) - was).abs() < 1e-9);
+}

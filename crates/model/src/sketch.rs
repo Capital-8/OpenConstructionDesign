@@ -570,7 +570,9 @@ impl Model {
                 shape_text(s),
             )
         });
-        self.op("slab_shape", |db| {
+        // what is joined to the devices on the slab follows them
+        let hung = self.hung_on(crate::Target::Slab(id))?;
+        self.keep_joined("slab_shape", &hung, |m| m.op("slab_shape", |db| {
             if !exists(db, "slab", id)? {
                 return invalid(format!("no such slab {id}"));
             }
@@ -588,7 +590,7 @@ impl Model {
                 )?;
             }
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn slab_shape(&self, id: i64) -> Result<Option<SlabShape>, Error> {
