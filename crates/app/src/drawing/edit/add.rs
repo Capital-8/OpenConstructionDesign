@@ -493,6 +493,70 @@ mod tests {
         assert_eq!(ds.list[0].u.arcs.len(), n_arcs + 1);
     }
 
+    /// The field is clicked and typed in; the length it makes stands beside it before the click.
+    #[test]
+    fn a_length_and_a_radius_are_typed_in_the_units_of_the_project() {
+        use crate::units::{set_active_units, typed_result, Units};
+        use egui::{Event, Modifiers, PointerButton, Pos2, Rect};
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        for (shape, hint) in [(Shape::Line, "dwg_add.length_hint"), (Shape::Circle, "dwg_add.radius_hint")] {
+            for (u, text, want) in [
+                (Units::Metric, "1500", Some(1.5)),
+                (Units::Metric, "1.5 m", Some(1.5)),
+                (Units::Imperial, "60", Some(1.524)),
+                (Units::Imperial, "5' 6\"", Some(1.6764)),
+                (Units::Metric, "3", None),
+            ] {
+                let (ed, mut ds) = setup();
+                set_active_units(u);
+                draw_on_new_layer(&mut ds, "A-LEN");
+                ds.edit.draw = Some(vec![]);
+                ds.edit.add.shape = shape;
+                if shape == Shape::Line {
+                    assert!(ds.draw_click(ed.level, v2(50.0, 60.0), 0.0));
+                }
+                let ctx = ddc_ui::theme::headless_ctx();
+                let frame = |ds: &mut Drawings, events: Vec<Event>| {
+                    let input = egui::RawInput {
+                        screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(900.0, 600.0))),
+                        events,
+                        ..Default::default()
+                    };
+                    ctx.run(input, |c| {
+                        egui::CentralPanel::default().show(c, |ui| _ = ds.add_ui(ui));
+                    })
+                    .shapes
+                };
+                let at = |shapes: &[egui::epaint::ClippedShape], what: &str| {
+                    shapes.iter().find_map(|s| match &s.shape {
+                        egui::Shape::Text(x) if x.galley.text() == what => Some(x.visual_bounding_rect().center()),
+                        _ => None,
+                    })
+                };
+                _ = frame(&mut ds, vec![]);
+                let pos = at(&frame(&mut ds, vec![]), &tr(hint)).expect("the empty field");
+                _ = frame(&mut ds, vec![Event::PointerMoved(pos)]);
+                for pressed in [true, false] {
+                    _ = frame(&mut ds, vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
+                }
+                _ = frame(&mut ds, vec![Event::Text(text.into())]);
+                assert!(at(&frame(&mut ds, vec![]), &typed_result(text, u)).is_some(), "{shape:?} {text}: the length it makes");
+                let arcs = ds.list[0].u.arcs.len();
+                assert!(ds.draw_click(ed.level, v2(58.0, 60.0), 0.0));
+                let got = match shape {
+                    Shape::Line => ds.edit.draw.as_ref().unwrap().get(1).map(|p| p.x - 50.0),
+                    _ => ds.list[0].u.arcs.get(arcs).map(|a| a.r),
+                };
+                assert_eq!(got.is_some(), want.is_some(), "{shape:?} {text}: {:?}", ds.edit.add.note);
+                match (got, want) {
+                    (Some(g), Some(w)) => assert!(near(g, w), "{shape:?} {text}: {g}"),
+                    _ => assert!(ds.edit.add.note.is_some(), "{shape:?} {text}: the reason is said"),
+                }
+            }
+        }
+        set_active_units(Units::Metric);
+    }
+
     #[test]
     fn add_arc_three_points_ccw_and_cw() {
         let (mut ed, mut ds) = setup();
