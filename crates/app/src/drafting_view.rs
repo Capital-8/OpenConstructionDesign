@@ -36,6 +36,8 @@ struct State {
     /// Pixels per metre.
     px: f64,
     fitted: Option<i64>,
+    /// Pane size and editor revision of the last fit, until the person works in the view.
+    fit_at: Option<(egui::Vec2, u64)>,
     /// (view, editor revision, has annotations) for the empty-state hint.
     filled: Option<(i64, u64, bool)>,
     list_open: bool,
@@ -806,10 +808,15 @@ pub fn show(
 ) {
     let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
     crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
-    let (mut c, mut px, fitted) = with(|s| (s.center, s.px, s.fitted));
-    if fitted != Some(id) || px <= 0.0 {
+    let (mut c, mut px, fitted, mut fit_at) = with(|s| (s.center, s.px, s.fitted, s.fit_at));
+    let now = (rect.size(), ed.revision);
+    // panels may still take their place after the first frame: an untouched view is fitted to the pane it ends in
+    let moved = fit_at.is_some_and(|(size, rev)| rev == now.1 && size != now.0);
+    if fitted != Some(id) || px <= 0.0 || moved {
         (c, px) = fit(ed, id, rect.size());
+        fit_at = Some(now);
     }
+    let before = (c, px);
     // navigation: middle or left drag on empty paper pans, the wheel zooms at the cursor
     let old_left = resp.dragged_by(egui::PointerButton::Primary)
         && !resp.drag_started_by(egui::PointerButton::Primary)
@@ -818,12 +825,17 @@ pub fn show(
     let c0 = rect.center();
     let nav = crate::nav_cursor::nav_2d(&resp, ui, old_left, crate::nav_cursor::scroll_zoom(0.0025));
     (c, px) = nav.apply(c, px, c0, (PX_MIN, PX_MAX));
+    if (c, px) != before || resp.is_pointer_button_down_on() || fit_at.is_some_and(|f| f.1 != now.1) {
+        fit_at = None;
+    }
     if resp.double_clicked_by(egui::PointerButton::Middle) {
         (c, px) = fit(ed, id, rect.size());
+        fit_at = Some(now);
     }
     with(|s| {
         s.center = c;
         s.px = px;
+        s.fit_at = fit_at;
         s.fitted = Some(id);
     });
     let (cx, cy) = (c.x, c.y);
@@ -910,7 +922,11 @@ mod tests {
     }
 
     fn nav_frame(ctx: &egui::Context, e: &mut Editor, id: i64, events: Vec<egui::Event>) {
-        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        sized_frame(ctx, e, id, egui::vec2(800.0, 600.0), events);
+    }
+
+    fn sized_frame(ctx: &egui::Context, e: &mut Editor, id: i64, size: egui::Vec2, events: Vec<egui::Event>) {
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
         let raw = egui::RawInput { screen_rect: Some(rect), events, ..Default::default() };
         let (t, mut lane) = (crate::ui_kit::light(), crate::modify_tools::Lane::default());
         let _ = ctx.run(raw, |ctx| {
@@ -972,6 +988,35 @@ mod tests {
         }
         nav_frame(&ctx, &mut e, id, vec![]);
         assert!((with(|s| s.center) - fitted).len() < 1e-6, "a double middle click did not fit");
+    }
+
+    /// A panel that takes its place after the first frame leaves the view fitted; a view the
+    /// person has panned stays as it is.
+    #[test]
+    fn an_untouched_view_is_fitted_to_the_pane_it_ends_in() {
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let mut e = editor();
+        let id = create(&mut e).unwrap();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let now = || with(|s| (s.center, s.px));
+        let (wide, narrow) = (egui::vec2(800.0, 600.0), egui::vec2(500.0, 600.0));
+        sized_frame(&ctx, &mut e, id, wide, vec![]);
+        let first = now();
+        for _ in 0..2 {
+            sized_frame(&ctx, &mut e, id, narrow, vec![]);
+        }
+        let shown = now();
+        assert_ne!(shown.1, first.1, "the view kept the scale of the first frame");
+        refit();
+        sized_frame(&ctx, &mut e, id, narrow, vec![]);
+        assert_eq!(now(), shown, "Zoom to fit moved a view just opened");
+
+        nav_drag(&ctx, &mut e, id, egui::PointerButton::Middle, false);
+        let panned = now();
+        for size in [narrow, wide] {
+            sized_frame(&ctx, &mut e, id, size, vec![]);
+            assert_eq!(now(), panned, "a panned view was fitted again");
+        }
     }
 
     #[test]
