@@ -1,4 +1,9 @@
 {
+"sched.col.walls_net": "bb3c53af",
+"sched.col.walls_openings": "37ecb13e",
+"sched.col.walls_gross": "8acd763b",
+"dset.finish.col.wall_net": "6e37f9b4",
+"dset.finish.col.openings": "bb1c8c6e",
 "cls.own_codes": "0e426568",
 "io.w.ifcImpAdded": "a84289c7",
 "io.w.ifcImpOwnAgain": "f145c38c",
@@ -1606,7 +1611,7 @@
 "dset.finish.col.name": "d4b8368f",
 "dset.finish.col.number": "3be8f51f",
 "dset.finish.col.storey": "28a2f081",
-"dset.finish.col.wall_area": "8dd1f828",
+"dset.finish.col.wall_area": "5d8a2a9a",
 "dset.finish.col.walls": "c45694e7",
 "dset.finish.concrete_sealed": "71442511",
 "dset.finish.laminate": "81a0f095",

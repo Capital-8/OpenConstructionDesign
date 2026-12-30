@@ -1041,6 +1041,35 @@ mod tests {
     }
 
     #[test]
+    fn a_finish_row_takes_the_openings_off_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, walls) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
+        room(&mut m, lv, (3.0, 2.0));
+        let opening = |along, width, sill, height, kind: &str| crate::OpeningSpec { along, width, sill, height, kind: kind.into() };
+        m.add_opening(walls[0], &opening(1.0, 0.9, 0.0, 2.1, "door")).unwrap();
+        m.add_opening(walls[1], &opening(1.0, 1.5, 0.9, 1.5, "window")).unwrap();
+        let (name, shape, material) = crate::standard_member_type();
+        let ty = m.add_member_type(name, &shape, material).unwrap();
+        m.add_room_columns(&[crate::ColumnSpec {
+            level: lv,
+            top_level: None,
+            member_type: ty,
+            structural: true,
+            at: (1.5, 1.0),
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        }])
+        .unwrap();
+        let f = m.project_room_finishes(lv).unwrap().remove(0);
+        // 5.8 x 3.8 x 3 m, a 0.4 m column, a 0.9 x 2.1 door and a 1.5 x 1.5 window
+        assert!((f.floor_area - 21.88).abs() < 1e-6, "{}", f.floor_area);
+        assert!((f.wall_area - 62.4).abs() < 1e-6, "{}", f.wall_area);
+        assert!((f.openings_area - 4.14).abs() < 1e-6, "{}", f.openings_area);
+    }
+
+    #[test]
     fn a_column_takes_its_section_off_the_room_when_its_switch_is_on() {
         let mut m = Model::open(":memory:").unwrap();
         let (lv, _) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);

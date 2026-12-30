@@ -1,4 +1,10 @@
 {
+"sched.col.walls_net": "bb3c53af",
+"sched.col.walls_openings": "37ecb13e",
+"sched.col.walls_gross": "8acd763b",
+"dset.finish.col.wall_net": "6e37f9b4",
+"dset.finish.col.openings": "bb1c8c6e",
+"dset.finish.col.wall_area": "5d8a2a9a",
 "ai.tool.plan_rooms": "bd3156a9",
 "api.cmd.plan_rooms": "3775afd5",
 "cmd_noeffect.hidden": "40992de2",

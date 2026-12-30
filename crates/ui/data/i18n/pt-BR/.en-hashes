@@ -1,4 +1,7 @@
 {
+"sched.col.walls_net": "bb3c53af",
+"sched.col.walls_openings": "37ecb13e",
+"sched.col.walls_gross": "8acd763b",
 "io.w.ifcImpAdded": "a84289c7",
 "io.w.ifcImpOwnAgain": "f145c38c",
 "io.w.ifcImpNorthNotTaken": "63e4d8fb",
