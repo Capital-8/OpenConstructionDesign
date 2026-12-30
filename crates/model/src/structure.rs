@@ -1327,9 +1327,11 @@ pub(crate) fn apply(
                 .execute(params![b.kind, b.id])?;
         }
         let q = b.m.quantities();
+        // the outline has no root fillets, the steel does
+        let gross = q.volume * ddc_geom::steel::rolled::fillet_factor(&b.m.shape);
         // overlapping slabs or columns deduct the same stretch twice: never more than the member has
-        let cut = b.cut.min(q.volume.max(0.0));
-        ins.execute(params![b.kind, b.id, q.length, q.volume - cut, q.surface, cut])?;
+        let cut = if b.cut >= q.volume { gross.max(0.0) } else { b.cut };
+        ins.execute(params![b.kind, b.id, q.length, gross - cut, q.surface, cut])?;
     }
     Ok(taken)
 }
@@ -1701,6 +1703,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn rolled_members_weigh_what_their_table_says_less_what_is_cut_off() {
+        let (mut m, l0, l1) = setup();
+        let ipe = m.add_catalog_member_type("IPE 300").unwrap();
+        let c = m.add_member_type("C", &Shape::Rect { b: 0.4, h: 0.4 }, "Concrete").unwrap();
+        let p = ddc_geom::steel::rolled::find("IPE 300").unwrap().props;
+        let free = m.add_beam(&beam(l0, ipe, (0.0, 5.0, 3.0), (6.0, 5.0, 3.0))).unwrap();
+        let q = m.beam_quantities(free).unwrap();
+        near(q.volume, p.area * 6.0, "volume with fillets");
+        near(m.member_weight("beam", free).unwrap().unwrap(), p.mass * 6.0, "kg");
+        m.add_column(&col(l0, l1, c, (0.0, 0.0))).unwrap();
+        m.add_column(&col(l0, l1, c, (6.0, 0.0))).unwrap();
+        let held = m.add_beam(&beam(l0, ipe, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0))).unwrap();
+        near(m.beam_quantities(held).unwrap().volume, p.area * 5.6, "cut back at the columns");
+    }
+
     /// Two beams run through a node and a third comes from the side: it ends at their face,
     /// whatever the order they were drawn in.
     #[test]
@@ -1909,7 +1927,7 @@ mod tests {
         let q = m.beam_quantities(butt).unwrap();
         near(q.length, 4.0 - 0.00355, "cope to web");
         // cut: (0.075 - 0.00355) x (IPE 200 area outside the clearance 0.3 - 2*0.0107 of the main beam)
-        let a200 = 2.0 * 0.1 * 0.0085 + (0.2 - 0.017) * 0.0056;
+        let a200 = ddc_geom::steel::rolled::find("IPE 200").unwrap().props.area;
         // IPE 200 top at 3.0, main beam clearance: 2.7107...2.9893, so outside: the top 0.0107 of the flange
         let out = 0.1 * 0.0085 + 0.0056 * (0.0107 - 0.0085);
         near(q.cut, (0.075 - 0.00355) * out, "cope cut");
