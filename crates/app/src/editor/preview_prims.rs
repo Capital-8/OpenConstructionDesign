@@ -11,7 +11,8 @@ use ddc_geom::{v2, v3, V2};
 impl Editor {
     pub fn preview_prims(&self) -> Preview {
         let mut out = Interaction::preview(self);
-        if !out.0.is_empty() {
+        // outlines of an unsaved type lie over the tool's own draft, they do not replace it
+        if out.0.len() > crate::shell::panels::layer_draft::len() {
             return out;
         }
         if let Some(a) = self.model_tool() {

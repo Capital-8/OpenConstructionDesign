@@ -47,6 +47,10 @@ pub(crate) fn prims() -> Vec<Prim> {
     SHOWN.with(|s| s.borrow().iter().flat_map(|x| x.prims.iter().cloned()).collect())
 }
 
+pub(crate) fn len() -> usize {
+    SHOWN.with(|s| s.borrow().iter().map(|x| x.prims.len()).sum())
+}
+
 pub(crate) fn clear(slot: Slot) -> bool {
     SHOWN.with(|s| {
         let old = std::mem::take(&mut s.borrow_mut()[slot as usize]);
@@ -146,7 +150,7 @@ pub(crate) fn slabs(ed: &Editor, slot: Slot, stype: i64, thick: &[f64]) -> bool 
 
 /// What the window says while it holds unsaved layers.
 pub(crate) fn note(ui: &mut egui::Ui, th: &ddc_ui::Theme, ru: bool, slot: Slot) {
-    if !SHOWN.with(|s| s.borrow()[slot as usize].key.is_some()) {
+    if !SHOWN.with(|s| s.borrow()[slot as usize].of > 0) {
         return;
     }
     let small = |ui: &mut egui::Ui, text: String| {
