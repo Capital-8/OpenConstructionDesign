@@ -1056,25 +1056,17 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
 /// A storey planned in two steps: the connection of the board carries the cables of both.
 #[test]
 fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
-    // the widest carrier after the first step alone, untold and told
+    // the widest carrier after the first step alone, by what it was told of the second
     let mut widest = vec![];
-    let mut worst_of = vec![];
-    for told in [false, true] {
-        let (mut m, l, panel, mut sockets) = office();
-        // more sockets, a circuit each
-        for k in 1..10 {
-            sockets.push(place(&mut m, "Socket Outlet", "Single", l, (2.0 * k as f64, 9.9, 0.3), PI));
-        }
-        for x in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0] {
-            sockets.push(place(&mut m, "Socket Outlet", "Single", l, (x, 0.1, 0.3), 0.0));
-        }
+    for told in [0, 1, 2] {
+        let (mut m, l, panel, sockets) = office();
         let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
         // a circuit each
         for (c, port) in &devs {
             m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
         }
-        // each part fits the smallest tray, both together do not
-        let (first, second) = devs.split_at(18);
+        let (first, second) = devs.split_at(2);
+        let later = second.repeat(told);
         let part = |later: &[(i64, String)]| LayoutPart {
             layer: 2.7,
             ceiling: 3.0,
@@ -1085,8 +1077,7 @@ fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
             ..LayoutPart::default()
         };
         let at = (8.0, 1.0);
-        let steps = [(first, if told { second } else { &[] }, true), (second, &[][..], false)];
-        for (d, later, hang) in steps {
+        for (d, later, hang) in [(first, &later[..], true), (second, &[][..], false)] {
             let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part(later)), Some(("Power", at, hang))).unwrap();
             assert!(plan.metrics.failed.is_empty(), "told {told}: {:?}", plan.metrics.failed);
             m.mep_build(&plan.build).unwrap();
@@ -1098,17 +1089,34 @@ fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
                 widest.push(m.mep_runs(None).unwrap().into_iter().map(area).fold(0.0, f64::max));
             }
         }
-        let fill = m.mep_cable_fill().unwrap().runs;
-        let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
-        // every circuit of both steps reaches the board
+        // every circuit of both steps reaches the board and is counted in what leaves it
         let rows = m.panel_schedule(panel).unwrap().rows;
         let cut = rows.iter().filter(|r| r.length <= 0.0).count();
         assert_eq!((rows.len(), cut), (devs.len(), 0), "told {told}");
-        worst_of.push(*worst);
+        let fill = m.mep_cable_fill().unwrap().runs;
+        assert_eq!(fill.iter().map(|f| f.cables).max(), Some(devs.len()), "told {told}");
+        let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
+        assert!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, "told {told}: {worst:?}");
     }
-    let fits: Vec<bool> = worst_of.iter().map(|w| w.fill <= crate::mep::cable_fill_limit() + 1e-6).collect();
-    assert_eq!(fits, [false, true], "untold and told: {worst_of:?}");
-    assert!(widest[1] > widest[0], "room is kept for the circuits still to come: {widest:?}");
+    // the circuits of this room fit the smallest tray, twice as many of the second step do not
+    assert!(widest[2] > widest[0], "room is kept for the circuits still to come: {widest:?}");
+}
+
+/// A carrier too small for its cables, as one resized by hand is, is told by the cable fill.
+#[test]
+fn a_conduit_made_too_small_by_hand_is_told_overfilled() {
+    let (mut m, l, panel, sockets) = office();
+    let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+    let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
+    m.mep_build(&plan.build).unwrap();
+    let conduit = |m: &Model, id: i64| m.mep_run(id).unwrap().section.domain == Domain::Conduit;
+    let shared = m.mep_cable_fill().unwrap().runs.into_iter().find(|f| f.cables >= 2 && conduit(&m, f.run)).unwrap();
+    let mut run = m.mep_run(shared.run).unwrap();
+    run.section = Section::new(Domain::Conduit, Shape::Round { d: 0.02 });
+    m.update_mep_run(shared.run, &run).unwrap();
+    let now = m.mep_cable_fill().unwrap().runs.into_iter().find(|f| f.run == shared.run).unwrap();
+    // two cables of 10 mm or more in a 16.9 mm bore
+    assert!(now.fill > crate::mep::cable_fill_limit() + 0.2, "{now:?}");
 }
 
 /// A board whose load no feeder carries is named; the runs of the rest are still counted.
