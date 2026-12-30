@@ -1474,7 +1474,7 @@ impl PlanView {
                 painter.add(ring_fill(o, &to_s, fill, Stroke::new(0.75, fill)));
                 overlay::hatch(&painter, &pts, pattern, hatch_st, rect, &mut hatch_left);
                 // a hatch of the project's own library is not among the overlay's patterns
-                let own = name.map(|n| gfx.mat_hatch(n)).filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX));
+                let own = gfx.lib_hatch_of_wall(name, w.wall_type);
                 if let Some(k) = own.filter(|_| hatch_left > 0) {
                     crate::view_gfx_ui::paint_hatch(&painter, &[pts], k, 0.0, hatch_st);
                 }
