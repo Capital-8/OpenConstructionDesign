@@ -16,6 +16,7 @@ const CONNECT_TIMEOUT: Duration = crate::limits::MCP_CONNECT_TIMEOUT.dur();
 const KEY_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
 /// Outside the range the protocol reserves: errors of this bridge, not of the editor.
 const BRIDGE_ERROR: i64 = -31000;
+const NO_ANSWER: &str = "the editor took the call but no answer came back: it may still be running or have done its work. Look with draft_status before sending it again";
 
 pub struct StdioConfig {
     pub port: u16,
@@ -82,6 +83,8 @@ enum Sent {
     Reply(u16, Option<J>),
     /// Nothing answered: the editor is not running, or not on this port.
     Down,
+    /// The request left and no answer came back: the editor may have run it.
+    Lost,
 }
 
 fn bearer_of(token: Option<&Secret>) -> String {
@@ -152,6 +155,7 @@ impl Bridge {
                 Sent::Reply(status, reply)
             }
             Err(ureq::Error::Status(code, resp)) => Sent::Reply(code, read_reply(resp)),
+            Err(ureq::Error::Transport(t)) if t.kind() != ureq::ErrorKind::ConnectionFailed => Sent::Lost,
             Err(_) => Sent::Down,
         }
     }
@@ -265,7 +269,8 @@ impl Bridge {
             }
         }
         match sent {
-            Sent::Down => self.offline(msg, id, method),
+            Sent::Lost if method == Some("tools/call") => id.map(|i| bridge_error(Some(i), NO_ANSWER)),
+            Sent::Down | Sent::Lost => self.offline(msg, id, method),
             Sent::Reply(status, reply) => {
                 if (200..300).contains(&status) {
                     return match (id, reply) {

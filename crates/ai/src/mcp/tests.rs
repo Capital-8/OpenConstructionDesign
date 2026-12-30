@@ -1652,6 +1652,22 @@ fn the_stdio_bridge_hands_the_handshake_to_an_editor_that_comes_up_later() {
 }
 
 #[test]
+fn a_call_the_editor_took_and_did_not_answer_is_not_called_unreachable() {
+    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = l.local_addr().unwrap().port();
+    let taker = std::thread::spawn(move || {
+        let (mut s, _) = l.accept().unwrap();
+        let _ = std::io::Read::read(&mut s, &mut [0u8; 4096]);
+    });
+    let mut b = super::stdio::Bridge::new(port, Some(Secret::new(TOKEN)), false, false);
+    let call = json!({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "create_elements", "arguments": {}}});
+    let out = b.forward(&call, None).unwrap();
+    taker.join().unwrap();
+    let said = out["error"]["message"].as_str().unwrap();
+    assert!(said.contains("draft_status") && !said.contains("not reachable"), "{out}");
+}
+
+#[test]
 fn a_renewed_token_needs_no_change_in_the_client() {
     let (_h, c, _) = start();
     let asked = std::cell::Cell::new(0);
