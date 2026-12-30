@@ -114,6 +114,10 @@ fn dump(
 /// The join and arcs of a roof as they stand here.
 const EXT_HERE: &str = "SELECT group_concat(bulges || ' ' || w0 || ' ' || ifnull(join_roof, '')) FROM roof_ext WHERE roof=?1";
 
+/// The openings of a roof as they stand here.
+const OPENINGS_NOW: &str = "SELECT group_concat(v, ';') FROM (SELECT o.dormer || s.data AS v FROM host_opening o \
+     JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id WHERE o.host_kind='roof' AND o.host=?1 ORDER BY v)";
+
 struct Linker<'a> {
     db: &'a Connection,
     snaps: &'a mut Snapshots,
@@ -1908,7 +1912,13 @@ pub(in crate::ifc) fn commit_with_ctl(
                     }
                 }
                 (ru[k], stands[k]) = (Some(id), Some(id));
-                lk.done("roof", k, id)?
+                lk.done("roof", k, id)?;
+                // roofs with extras note theirs in `stated_part`
+                let guid = lk.elems.get(&("roof", k)).map(|e| e.0).filter(|g| !g.is_empty() && !extras.contains_key(&k));
+                let cut: Option<String> = db.query_row(OPENINGS_NOW, [id], |r| r.get(0))?;
+                if let (Some(guid), Some(cut)) = (guid, cut) {
+                    lk.merge.base_only(guid, "roof", id, ddc_model::source::OPENINGS_HERE, serde_json::Value::String(cut));
+                }
             }
             Err(e) => lk.sync.warnings.push(crate::words::said("io.w.ifcImpRoofSkipped", &[("why", &e.to_string())])),
         }
@@ -2239,9 +2249,7 @@ pub(in crate::ifc) fn commit_with_ctl(
             "~openings",
             format!("{:?}", x.openings),
             pinned,
-            "SELECT group_concat(v, ';') FROM (SELECT o.dormer || s.data AS v FROM host_opening o \
-             JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id \
-             WHERE o.host_kind='roof' AND o.host=?1 ORDER BY v)",
+            OPENINGS_NOW,
             |db, snaps| super::host_voids::commit_roof_holes(db, snaps, id, holes.into_iter()),
         )?;
         lk.stated_part(

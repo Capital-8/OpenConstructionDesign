@@ -57,6 +57,8 @@ pub const REASON_MASS: &str = "ifc_patch.reason.mass";
 pub const REASON_EXPORT: &str = "ifc_patch.reason.no_export";
 /// The kind goes into an exported IFC, not into the source.
 pub const REASON_KIND: &str = "ifc_patch.reason.new_kind";
+/// Openings or skylights of an element of the source were moved, resized or deleted.
+pub const REASON_HOLES: &str = "ifc_patch.reason.openings";
 pub const REASON_LINK: &str = "ifc_patch.reason.link";
 
 /// Kinds whose geometry the exporter and importer carry through one product line, or through a
@@ -179,6 +181,8 @@ struct Work {
     pub props: Vec<PropEdit>,
     pub types: Vec<TypeEdit>,
     pub added: Vec<(String, i64)>,
+    /// Roofs and slabs of the file whose openings changed here, and nothing else of their shape.
+    pub holes: Vec<(String, i64)>,
     /// Elements already in the file that lack a link an earlier save could not write.
     pub relink: Vec<PendingLink>,
     /// Openings for cuts by joined elements.
@@ -192,6 +196,7 @@ impl Work {
             && self.props.is_empty()
             && self.types.is_empty()
             && self.added.is_empty()
+            && self.holes.is_empty()
             && self.relink.is_empty()
             && self.cuts.is_empty()
     }
@@ -593,6 +598,9 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         .filter(|(_, kind, host)| with_host(kind, *host))
         .map(|o| o.0)
         .collect();
+    let mut holes = model.hosts_with_changed_openings(source).map_err(failed)?;
+    holes.retain(|(kind, host)| !with_host(kind, *host));
+    w.holes = holes;
     w.added.extend(new.into_iter().filter(|(t, id)| t != "host_opening" || !taken.contains(id)));
     Ok(w)
 }
@@ -1140,6 +1148,9 @@ fn patch_into(
     }
     let mut o = Out::new(&ix);
     o.unwritten.extend(stuck);
+    for (kind, id) in &work.holes {
+        o.deny(kind, *id, "~openings", REASON_HOLES);
+    }
 
     let mut seeds = vec![];
     for g in &work.deleted {

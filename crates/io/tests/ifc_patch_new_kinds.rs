@@ -10,11 +10,11 @@ use ddc_geom::nurbs::{self, Trim};
 use ddc_geom::sketch::{Sketch, SketchCurve};
 use ddc_geom::wall_edit::Sweep;
 use ddc_geom::{v2, v3};
-use ddc_io::ifc::patch::{has_changes, patch_file};
+use ddc_io::ifc::patch::{has_changes, patch_file, REASON_HOLES};
 use ddc_io::ifc::{export_ifc, import_ifc, import_ifc_file};
 use ddc_model::{
-    BeamLayout, BeamSystemSpec, BraceSpec, FootingSpec, FootingStep, FreeformSpec, Just, LayerSpec, Model, OpeningHost, PasteOpts, PlaceLevel, RaftSpec,
-    RoofKind, RoofSpec, RoomSpec, ShaftSpec, ShellKind, ShellLayer, ShellSide, SkylightSpec, SolidForm, SolidFrame, SolidSection,
+    BeamLayout, BeamSystemSpec, BraceSpec, FootingSpec, FootingStep, FreeformSpec, Just, LayerSpec, Model, OpeningHost, OpeningSpec, PasteOpts, PlaceLevel, RaftSpec,
+    RoofKind, RoofSpec, RoomSpec, ShaftSpec, ShellKind, ShellLayer, ShellSide, SkylightSpec, SlabSpec, SolidForm, SolidFrame, SolidSection,
     SolidSpec, StripFootingSpec, SystemKind, TaperSpec, TopoSpec, TrussChord, TrussSpec, TrussWeb, WallSpec,
     ZoneSpec,
 };
@@ -63,10 +63,14 @@ fn vault(m: &mut Model) -> i64 {
     .unwrap()
 }
 
+fn square(x: f64, side: f64) -> Sketch {
+    let p = [v2(x, 0.5), v2(x + side, 0.5), v2(x + side, 0.5 + side), v2(x, 0.5 + side)];
+    Sketch { curves: (0..4).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect() }
+}
+
 /// A square opening in the first roof.
 fn opening(m: &mut Model, x: f64) {
-    let p = [v2(x, 0.5), v2(x + 1.0, 0.5), v2(x + 1.0, 1.5), v2(x, 1.5)];
-    let sk = Sketch { curves: (0..4).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect() };
+    let sk = square(x, 1.0);
     let roof = one(m, "SELECT MIN(id) FROM roof");
     m.add_host_opening(OpeningHost::Roof(roof), &sk, false).unwrap();
 }
@@ -368,5 +372,142 @@ fn an_opening_saved_with_its_new_roof_is_not_named_later() {
     let new = one(&m, "SELECT MAX(id) FROM host_opening");
     let roof = one(&m, "SELECT id FROM roof");
     assert_eq!(m.openings_not_in_source(&key).unwrap(), [(new, "roof".to_string(), roof)]);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+/// What a save over the source did after `edit` on a project read from a file with `more` in it:
+/// something changed, the rows named for their openings, the file read back.
+fn saved(tag: &str, more: Build, edit: Build) -> (bool, Vec<(String, i64)>, Model) {
+    let dir = std::env::temp_dir().join(format!("ddc-new-kind-cut-{tag}-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let mut base = Model::open(":memory:").unwrap();
+    base.add_level("L1", 0.0).unwrap();
+    base.add_level("L2", 3.0).unwrap();
+    more(&mut base);
+    fs::write(&src, export_ifc(&base).unwrap()).unwrap();
+    let mut m = Model::open(dir.join("w.ddc").to_str().unwrap()).unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let key = m.sources().unwrap().remove(0).source;
+    assert!(!has_changes(&m, &key, &src).unwrap(), "{tag}: a fresh import has nothing to save");
+    edit(&mut m);
+    let changed = has_changes(&m, &key, &src).unwrap();
+    let p = patch_file(&m, &key, &src, &out, None).unwrap();
+    let named = p.will_not.iter().enumerate().filter(|(_, w)| w.1 == REASON_HOLES);
+    let named = named.map(|(i, w)| (w.0.clone(), p.rows[&i])).collect();
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, &fs::read(&out).unwrap()).unwrap();
+    let _ = fs::remove_dir_all(&dir);
+    (changed && !p.no_changes, named, back)
+}
+
+fn window(along: f64, width: f64) -> OpeningSpec {
+    OpeningSpec { along, width, sill: 0.9, height: 1.2, kind: "window".into() }
+}
+
+fn slab(m: &mut Model, holes: Vec<Vec<(f64, f64)>>) -> i64 {
+    let slab_type = m.add_slab_type("Floor", &[LayerSpec { material: "concrete".into(), thickness: 0.2 }]).unwrap();
+    let level = level(m);
+    m.add_slab(&SlabSpec { level, slab_type, offset: 0.0, outer: ring(0.0, 0.0, 10.0, 6.0), holes }).unwrap()
+}
+
+#[test]
+fn an_opening_of_an_imported_roof_deleted_moved_or_resized_is_named() {
+    const ID: &str = "SELECT id FROM host_opening";
+    let edits: [(&str, Build); 3] = [
+        ("delete", |m| m.delete_host_opening(one(m, ID)).unwrap()),
+        ("move", |m| m.update_host_opening(one(m, ID), &square(5.0, 1.0)).unwrap()),
+        ("resize", |m| m.update_host_opening(one(m, ID), &square(2.0, 0.8)).unwrap()),
+    ];
+    let with: Build = |m| {
+        roof(m, 0.0);
+        opening(m, 2.0);
+    };
+    for (what, edit) in edits {
+        let (changed, named, _) = saved(&format!("roof-{what}"), with, edit);
+        assert!(changed && named.len() == 1 && named[0].0 == "roof", "{what}: {changed} {named:?}");
+    }
+    let with: Build = |m| {
+        roof(m, 0.0);
+        skylight(m);
+    };
+    let (changed, named, _) = saved("roof-skylight", with, |m| m.delete_skylight(one(m, "SELECT id FROM skylight")).unwrap());
+    assert!(changed && named.len() == 1 && named[0].0 == "roof", "skylight: {changed} {named:?}");
+}
+
+#[test]
+fn an_opening_of_an_imported_wall_or_slab_deleted_moved_or_resized_is_in_the_source() {
+    const ID: &str = "SELECT id FROM opening";
+    let walls: [(&str, Build, Option<(f64, f64)>); 3] = [
+        ("delete", |m| m.delete_opening(one(m, ID)).unwrap(), None),
+        ("move", |m| m.update_opening(one(m, ID), &window(2.5, 0.8)).unwrap(), Some((2.5, 0.8))),
+        ("resize", |m| m.update_opening(one(m, ID), &window(1.0, 1.2)).unwrap(), Some((1.0, 1.2))),
+    ];
+    let with: Build = |m| {
+        wall(m, 0.0);
+        m.add_opening(one(m, "SELECT id FROM wall"), &window(1.0, 0.8)).unwrap();
+    };
+    for (what, edit, want) in walls {
+        let (changed, named, back) = saved(&format!("wall-{what}"), with, edit);
+        let mut st = back.sql().prepare("SELECT along, width FROM opening").unwrap();
+        let got: Vec<(f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+        let same = got.len() == want.iter().len() && got.iter().zip(&want).all(|(a, b)| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6);
+        assert!(changed && named.is_empty() && same, "wall {what}: {changed} {named:?} {got:?}");
+    }
+
+    fn cut(m: &mut Model, holes: &[Vec<(f64, f64)>]) {
+        let id = one(m, "SELECT id FROM slab");
+        m.set_slab_boundary(id, &ring(0.0, 0.0, 10.0, 6.0), holes).unwrap();
+    }
+    let slabs: [(&str, Build, f64); 3] = [
+        ("delete", |m| cut(m, &[]), 0.0),
+        ("move", |m| cut(m, &[ring(5.0, 1.0, 1.0, 1.0)]), 5.0),
+        ("resize", |m| cut(m, &[ring(2.0, 1.0, 1.5, 1.5)]), 2.0),
+    ];
+    let with: Build = |m| {
+        slab(m, vec![ring(2.0, 1.0, 1.0, 1.0)]);
+    };
+    for (what, edit, x) in slabs {
+        let (changed, named, back) = saved(&format!("slab-{what}"), with, edit);
+        let q = "SELECT COALESCE(MIN(x), 0.0), COALESCE(MAX(x) - MIN(x), 0.0) FROM slab_vertex WHERE ring=1";
+        let got: (f64, f64) = back.sql().query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+        let wide = [("delete", 0.0), ("move", 1.0), ("resize", 1.5)].iter().find(|w| w.0 == what).unwrap().1;
+        let same = (got.0 - x).abs() < 1e-6 && (got.1 - wide).abs() < 1e-6;
+        assert!(changed && named.is_empty() && same, "slab {what}: {changed} {named:?} {got:?}");
+    }
+}
+
+#[test]
+fn an_opening_saved_with_its_slab_is_named_once_deleted_moved_or_resized() {
+    let dir = std::env::temp_dir().join(format!("ddc-new-kind-slab-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let mut base = Model::open(":memory:").unwrap();
+    base.add_level("L1", 0.0).unwrap();
+    wall(&mut base, 0.0);
+    fs::write(&src, export_ifc(&base).unwrap()).unwrap();
+    let mut m = Model::open(dir.join("w.ddc").to_str().unwrap()).unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let key = m.sources().unwrap().remove(0).source;
+    let host = slab(&mut m, vec![]);
+    let cut = m.add_host_opening(OpeningHost::Slab(host), &square(2.0, 1.0), false).unwrap();
+    let p = patch_file(&m, &key, &src, &out, None).unwrap();
+    let plan = m.plan_source_rebase(&key, &p.unwritten, &p.linked).unwrap();
+    m.apply_source_rebase(&key, &plan).unwrap();
+    assert!(m.openings_not_in_source(&key).unwrap().is_empty());
+    assert!(m.hosts_with_changed_openings(&key).unwrap().is_empty());
+
+    let named = [("slab".to_string(), host)];
+    m.update_host_opening(cut, &square(5.0, 1.0)).unwrap();
+    assert_eq!(m.hosts_with_changed_openings(&key).unwrap(), named);
+    m.update_host_opening(cut, &square(2.0, 0.8)).unwrap();
+    assert_eq!(m.hosts_with_changed_openings(&key).unwrap(), named);
+    m.update_host_opening(cut, &square(2.0, 1.0)).unwrap();
+    assert!(m.hosts_with_changed_openings(&key).unwrap().is_empty());
+    m.delete_host_opening(cut).unwrap();
+    assert_eq!(m.hosts_with_changed_openings(&key).unwrap(), named);
+    assert!(has_changes(&m, &key, &src).unwrap());
     let _ = fs::remove_dir_all(&dir);
 }
