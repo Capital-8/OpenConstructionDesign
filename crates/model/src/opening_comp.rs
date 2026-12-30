@@ -13,6 +13,7 @@ use rusqlite::{params, Connection, OptionalExtension};
 use crate::components::{
     check_instances, checked, family_in, family_into, family_known, insert, type_into, type_of, CompHost, CompSpec,
 };
+use crate::modify::{openings_clear, opening_overlaps, ModifyError, Target};
 use crate::ops::Inv;
 use crate::walls::{OpeningSpec, Swing};
 use ddc_geom::v2;
@@ -76,7 +77,7 @@ fn kind_of(f: &Family) -> Option<&'static str> {
     }
 }
 
-type Sizes = (i64, &'static str, f64, f64, Option<f64>);
+pub(crate) type Sizes = (i64, &'static str, f64, f64, Option<f64>);
 
 /// (family id, kind, width, height, sill) of a door/window type.
 pub(crate) fn type_sizes(db: &Connection, ctype: i64) -> Result<Sizes, Error> {
@@ -326,6 +327,63 @@ pub(crate) fn fill_of_opening(db: &Connection, opening: i64) -> Result<(i64, Inv
     let ty = crate::opening_etype::link_comp_type(db, opening, ct)?;
     let inv = Inv::default().delete("opening_comp", "opening", opening).delete("comp", "id", cid).then(ty);
     Ok((cid, drop_new(inv, m0)))
+}
+
+/// Door and window types of `family` that fill an opening, with their sizes as they stand.
+pub(crate) fn fill_sizes(db: &Connection, family: i64) -> Result<Vec<(i64, Sizes)>, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT DISTINCT c.ctype FROM opening_comp l JOIN comp c ON c.id=l.comp \
+         JOIN comp_type t ON t.id=c.ctype WHERE t.family=?1 ORDER BY c.ctype",
+    )?;
+    let ids: Vec<i64> = st.query_map([family], |r| r.get(0))?.collect::<Result<_, _>>()?;
+    Ok(ids.into_iter().filter_map(|t| Some((t, type_sizes(db, t).ok()?))).collect())
+}
+
+/// After the types in `was` changed (inside the same operation): each opening that had its
+/// type's size takes the new one about the same centre; its sill moves only with the type's. An
+/// opening of another size keeps it. One that leaves its wall or meets a neighbour refuses all.
+/// The inverse runs before older ones.
+pub(crate) fn follow_types(db: &Connection, was: &[(i64, Sizes)]) -> Result<Inv, Error> {
+    let mut moves: Vec<(i64, i64, i64, OpeningSpec)> = vec![];
+    for &(ctype, (_, _, w0, h0, s0)) in was {
+        let Ok((_, _, w, h, s)) = type_sizes(db, ctype) else { continue };
+        if (w - w0).abs() < 1e-9 && (h - h0).abs() < 1e-9 && s == s0 {
+            continue;
+        }
+        let mut st = db.prepare_cached(
+            "SELECT o.id, c.id, o.wall, o.along, o.width, o.sill, o.height, o.kind FROM opening_comp l \
+             JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening WHERE c.ctype=?1 ORDER BY o.id",
+        )?;
+        let mut rows = st.query([ctype])?;
+        while let Some(r) = rows.next()? {
+            let (along, width, sill, height): (f64, f64, f64, f64) = (r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?);
+            if (width - w0).abs() > SAME_PLACE || (height - h0).abs() > SAME_PLACE {
+                continue;
+            }
+            let sill = match (s0, s) {
+                (Some(a), Some(b)) if a != b && (sill - a).abs() <= SAME_PLACE => b,
+                _ => sill,
+            };
+            let o = OpeningSpec { along: along + (width - w) / 2.0, width: w, sill, height: h, kind: r.get(7)? };
+            moves.push((r.get(0)?, r.get(1)?, r.get(2)?, o));
+        }
+    }
+    let targets: Vec<Target> = moves.iter().map(|m| Target::Opening(m.0)).collect();
+    let before = opening_overlaps(db, &targets)?;
+    let mut inv = Inv::default();
+    for (opening, comp, wall, o) in &moves {
+        fits(db, *wall, o).map_err(|_| Error::Modify(ModifyError::OpeningOutside(*opening)))?;
+        inv = inv.restore(db, "opening", "id", *opening)?.then(Inv::default().restore(db, "comp", "id", *comp)?);
+        let left = crate::roof_auto::opening_leaves(db, *opening)?;
+        db.execute(
+            "UPDATE opening SET along=?2, width=?3, sill=?4, height=?5 WHERE id=?1",
+            params![opening, o.along, o.width, o.sill, o.height],
+        )?;
+        db.execute("UPDATE comp SET z=?2 WHERE id=?1", params![comp, o.sill])?;
+        inv = crate::roof_auto::sync_openings(db, inv, None, left)?;
+    }
+    openings_clear(db, &targets, &before)?;
+    Ok(inv)
 }
 
 /// Keeps the component of a filled opening on it after the opening row changed to `o` (inside
@@ -867,6 +925,50 @@ mod tests {
         // outside the wall: nothing written
         assert!(m.add_opening_component(w, t, 7.9, Swing::default()).is_err());
         assert_eq!(m.components(None).unwrap().len(), 0);
+    }
+
+    #[test]
+    fn openings_follow_an_edit_of_their_type() {
+        let (mut m, w) = model();
+        let f = m.load_family(&window(WindowKind::Casement)).unwrap();
+        let t = m.comp_type_id(f, "1200 x 1400").unwrap().unwrap();
+        let (o, c) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        let wide = |m: &Model, width: f64| {
+            let mut v = m.comp_type_values(t).unwrap();
+            v.retain(|x| x.0 != "Width");
+            v.push(("Width".into(), crate::ParamValue::Num(width)));
+            v
+        };
+        let v = wide(&m, 1.5);
+        m.set_comp_type_values(t, &v).unwrap();
+        let (along, width, ..) = opening(&m, o);
+        assert!((along - 2.25).abs() < 1e-12 && (width - 1.5).abs() < 1e-12, "{along} {width}");
+        assert!((m.component(c).unwrap().at.0 - 3.0).abs() < 1e-12);
+        m.undo().unwrap();
+        assert!((opening(&m, o).1 - 1.2).abs() < 1e-12);
+        let v = wide(&m, 20.0);
+        assert!(m.set_comp_type_values(t, &v).is_err(), "it does not fit the wall");
+        assert!((opening(&m, o).1 - 1.2).abs() < 1e-12);
+        let v = wide(&m, 1.8);
+        m.set_comp_types(f, &[("1200 x 1400".into(), v)]).unwrap();
+        assert!((opening(&m, o).1 - 1.8).abs() < 1e-12);
+        m.undo().unwrap();
+        // a second copy follows in the same undo step, and neighbours that would meet refuse all
+        let (o2, _) = m.add_opening_component(w, t, 5.0, Swing::default()).unwrap();
+        let v = wide(&m, 1.5);
+        m.set_comp_type_values(t, &v).unwrap();
+        assert!((opening(&m, o).1 - 1.5).abs() < 1e-12 && (opening(&m, o2).1 - 1.5).abs() < 1e-12);
+        m.undo().unwrap();
+        assert!((opening(&m, o).1 - 1.2).abs() < 1e-12 && (opening(&m, o2).1 - 1.2).abs() < 1e-12);
+        let v = wide(&m, 2.5);
+        let e = m.set_comp_type_values(t, &v).unwrap_err();
+        assert!(matches!(e, Error::Modify(crate::modify::ModifyError::OpeningOverlap(..))), "{e}");
+        assert!((opening(&m, o).1 - 1.2).abs() < 1e-12 && (opening(&m, o2).1 - 1.2).abs() < 1e-12);
+        // an opening that already differs from its type keeps its own size
+        m.sql().execute("UPDATE opening SET width=1.0 WHERE id=?1", [o2]).unwrap();
+        let v = wide(&m, 1.5);
+        m.set_comp_type_values(t, &v).unwrap();
+        assert!((opening(&m, o).1 - 1.5).abs() < 1e-12 && (opening(&m, o2).1 - 1.0).abs() < 1e-12);
     }
 
     #[test]

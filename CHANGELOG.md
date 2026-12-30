@@ -48,6 +48,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Walls, doors, windows and types
 
+- A changed width, height or sill of a door or window type now moves the openings that had the type's size, all in one undo step; an opening of another size keeps it, and a change that leaves a wall or meets another opening is refused. Projects are not changed on opening.
 - Doors and windows can stand at a chosen depth in the wall, and the wall can overlap the frame. Quantities, 3D, sections and IFC follow.
 - Type editor for walls, floors, roofs and ceilings: layers with material, thickness, function and hatch, reordered by drag, with a live section picture; fire and sound ratings, and a U-value calculated from your conductivities and surface resistances.
 - Change host: move a placed family, door or window to another wall, floor, ceiling or roof, keeping its type, values and marks.

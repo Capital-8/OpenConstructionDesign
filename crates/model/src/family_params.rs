@@ -13,7 +13,7 @@ use ddc_geom::component::ext::Cons;
 use ddc_geom::component::{name, Axis, Family, Kind, Resolved, Value};
 use rusqlite::{params, OptionalExtension};
 
-use crate::components::reload_into;
+use crate::components::reload_over;
 use crate::ops::Inv;
 use crate::{Error, Model};
 
@@ -341,6 +341,7 @@ impl Model {
         let comps = self.family_comps(fid)?;
         self.keep_joined(kind, &comps, |m| m.op(kind, |db| {
             let mut first = Inv::default().restore(db, "comp_type", "family", fid)?;
+            let was = crate::opening_comp::fill_sizes(db, fid)?;
             for (id, vals) in &types {
                 db.execute("UPDATE comp_type SET vals=?2 WHERE id=?1", params![id, vals])?;
             }
@@ -348,7 +349,7 @@ impl Model {
                 first = first.restore(db, "comp", "id", *id)?;
                 db.execute("UPDATE comp SET vals=?2 WHERE id=?1", params![id, vals])?;
             }
-            let (inv, _) = reload_into(db, fid, &f, &p.text, false)?;
+            let (inv, _) = reload_over(db, fid, &f, &p.text, false, &was)?;
             // undo runs in order: the reload's snapshot holds the new values, ours the old ones
             Ok(((), fid, inv.then(first)))
         }))
