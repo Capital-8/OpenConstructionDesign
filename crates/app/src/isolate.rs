@@ -501,8 +501,7 @@ impl Vis {
         let gone: Vec<Sel> = crate::selection::all(ed)
             .into_iter()
             // what a phase, a category or the view range hides is theirs, not the person's
-            .filter(|&s| !self.visible_hosted(ed, s, &|id| hosts.get(&id).copied()) && !self.phase.hide.contains(&s))
-            .filter(|&s| !self.gfx.hide.contains(&s) && !self.range_hides(s))
+            .filter(|&s| !self.visible_hosted(ed, s, &|id| hosts.get(&id).copied()) && !self.by_view(ed, s))
             .collect();
         self.hidden.extend(gone);
         // hidden elements without `Sel` become permanent; isolation does not list them
@@ -513,6 +512,18 @@ impl Vis {
         self.parts.clear();
         self.links = Default::default();
         self.temp = Temp::Off;
+    }
+
+    /// Hidden by the view's own settings; a door or window also with its host wall.
+    fn by_view(&self, ed: &Editor, s: Sel) -> bool {
+        if self.phase.hide.contains(&s) || self.gfx.hide.contains(&s) || self.range_hides(s) {
+            return true;
+        }
+        match s {
+            Sel::Opening(id) => ed.opening(id).is_some_and(|o| self.by_view(ed, Sel::Wall(o.wall))),
+            Sel::Comp(id) => ed.fills.get(&id).is_some_and(|&o| self.by_view(ed, Sel::Opening(o))),
+            _ => false,
+        }
     }
 
     /// Removes hidden elements from the editor lists for the frame (drawing and picking do not
@@ -744,6 +755,56 @@ mod tests {
         v.keep_in_view(&mut ed, plan);
         v.show_all(&mut ed, plan);
         assert!(ed.model.view_hidden(plan).unwrap().is_empty());
+    }
+
+    /// Two walls with a door each, the first wall hidden by `by`: "Apply to view" of a
+    /// temporary hide of the second stores that one, not the first wall's door.
+    fn apply_beside(by: impl Fn(&mut Vis, Sel)) {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
+        let (a, b) = (ed.walls[0].id, ed.walls[1].id);
+        let door = ddc_model::OpeningSpec {
+            along: 1.0,
+            width: 0.9,
+            sill: 0.0,
+            height: 2.1,
+            kind: "door".into(),
+        };
+        let under = ed.model.add_opening(a, &door).unwrap();
+        let by_hand = ed.model.add_opening(b, &door).unwrap();
+        ed.reload().unwrap();
+        let mut v = Vis::default();
+        by(&mut v, Sel::Wall(a));
+        v.hide(&[Sel::Opening(by_hand)]);
+        v.apply(&ed);
+        assert!(!v.hidden.contains(&Sel::Opening(under)) && !v.hidden.contains(&Sel::Wall(a)));
+        assert!(v.hidden.contains(&Sel::Opening(by_hand)));
+    }
+
+    #[test]
+    fn apply_to_view_leaves_a_door_of_a_wall_the_phase_hides() {
+        apply_beside(|v, wall| {
+            v.phase.hide.insert(wall);
+        });
+    }
+
+    #[test]
+    fn apply_to_view_leaves_a_door_of_a_wall_a_graphics_filter_hides() {
+        apply_beside(|v, wall| {
+            Arc::make_mut(&mut v.gfx).hide.insert(wall);
+        });
+    }
+
+    #[test]
+    fn apply_to_view_leaves_a_door_of_a_wall_outside_the_view_range() {
+        apply_beside(|v, wall| {
+            let mut r = crate::range_layer::RangeLayer::default();
+            r.hide.insert(wall);
+            v.range = Some(Arc::new(r));
+        });
     }
 
     #[test]
