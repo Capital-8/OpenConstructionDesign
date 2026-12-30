@@ -58,6 +58,7 @@
  "ai.consent.stays": "Ano ang mananatili",
  "ai.consent.stays_list": "Ang buong project file, mesh, path, at datos sa labas ng mga kahilingan.",
  "ai.consent.title": "Ipadala ang datos sa address na ito?",
+ "ai.consent.again": "Ang pahintulot na magpadala ay nasa computer na ito na, hindi sa file ng proyekto, kaya muli itong itinatanong.",
  "ai.ctx.drop_selection": "Huwag isama ang pagpili",
  "ai.ctx.selected": "{n} ang napili",
  "ai.ctx.use_selection": "Isama ang pagpili",

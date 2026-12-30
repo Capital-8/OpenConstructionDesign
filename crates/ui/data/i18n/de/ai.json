@@ -59,6 +59,7 @@
  "ai.consent.stays": "Was lokal bleibt",
  "ai.consent.stays_list": "Die gesamte Projektdatei, Netze, Pfade, Daten außerhalb der Anfragen.",
  "ai.consent.title": "Daten an diese Adresse senden?",
+ "ai.consent.again": "Die Erlaubnis zum Senden wird jetzt auf diesem Computer gespeichert, nicht in der Projektdatei, und wird daher noch einmal erfragt.",
  "ai.ctx.drop_selection": "Auswahl weglassen",
  "ai.ctx.selected": "{n} ausgewählt",
  "ai.ctx.use_selection": "Auswahl einbeziehen",

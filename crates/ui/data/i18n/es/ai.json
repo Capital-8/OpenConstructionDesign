@@ -59,6 +59,7 @@
  "ai.consent.stays": "Qué no sale",
  "ai.consent.stays_list": "El archivo completo del proyecto, las mallas, las rutas y los datos fuera de las solicitudes.",
  "ai.consent.title": "¿Enviar datos a esta dirección?",
+ "ai.consent.again": "El permiso de envío ahora se guarda en este equipo y no en el archivo del proyecto, por eso se pide una vez más.",
  "ai.ctx.drop_selection": "Quitar la selección",
  "ai.ctx.selected": "{n} seleccionados",
  "ai.ctx.use_selection": "Incluir la selección",

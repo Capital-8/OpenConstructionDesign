@@ -24,6 +24,7 @@ pub mod checks;
 pub mod compare;
 pub mod compare_logic;
 pub mod connect;
+mod local_consent;
 pub mod consent;
 pub mod dock_fold;
 pub mod ctx_chips;
@@ -2386,8 +2387,7 @@ impl PanelUi {
             Action::ConsentProject { snapshots } => {
                 if let Some(host) = self.consent.take() {
                     let m = &app.ed.model;
-                    let saved = m
-                        .set_ai_policy(&logic::consent_policy(&host), "1")
+                    let saved = local_consent::grant(m, &host)
                         .and_then(|()| {
                             m.set_ai_policy("egress.snapshots", if snapshots { "1" } else { "0" })
                         });
@@ -2409,7 +2409,7 @@ impl PanelUi {
                     .filter(|p| !connect::is_local(p))
                     .and_then(|p| ddc_ai::consent_key(&p.base_url).ok());
                 if let Some(host) = host {
-                    if app.ed.model.set_ai_policy(&logic::consent_policy(&host), "1").is_ok() {
+                    if local_consent::grant(&app.ed.model, &host).is_ok() {
                         audit(app, "consent", &host);
                         if self.consent.as_deref() == Some(host.as_str()) {
                             self.consent = None;

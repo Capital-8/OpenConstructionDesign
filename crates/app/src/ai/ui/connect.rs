@@ -615,7 +615,8 @@ fn gate_on(m: &Model, p: Option<&Profile>, once: Option<&str>, on_web: bool) -> 
     if policy_flag(m, "egress.local_only", false) {
         return Gate::LocalBlocked;
     }
-    if once == Some(host.as_str()) || policy_flag(m, &logic::consent_policy(&host), false) {
+    let kept = policy_flag(m, &logic::consent_policy(&host), false) && super::local_consent::given_here(m, &host);
+    if once == Some(host.as_str()) || kept {
         return Gate::Ready { host: Some(host) };
     }
     Gate::NeedConsent { host }
@@ -859,6 +860,11 @@ mod tests {
             "once is the caller's memory"
         );
         m.set_ai_policy(&logic::consent_policy(&host), "1").unwrap();
+        assert!(
+            matches!(gate(&m, Some(&cloud()), None), Gate::NeedConsent { .. }),
+            "the file alone permits nothing"
+        );
+        super::super::local_consent::grant(&m, &host).unwrap();
         assert_eq!(
             gate(&m, Some(&cloud()), None),
             Gate::Ready { host: Some(host) }
@@ -870,6 +876,16 @@ mod tests {
             ),
             "another project asks again"
         );
+    }
+
+    #[test]
+    fn a_withdrawn_permission_stays_withdrawn() {
+        let m = model();
+        let host = consent_key(&cloud().base_url).unwrap();
+        super::super::local_consent::grant(&m, &host).unwrap();
+        super::super::local_consent::revoke(&m, &host).unwrap();
+        m.set_ai_policy(&logic::consent_policy(&host), "1").unwrap();
+        assert!(matches!(gate(&m, Some(&cloud()), None), Gate::NeedConsent { .. }));
     }
 
     #[test]

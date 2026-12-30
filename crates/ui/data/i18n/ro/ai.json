@@ -58,6 +58,7 @@
  "ai.consent.stays": "Ce rămâne",
  "ai.consent.stays_list": "Întregul fișier de proiect, plasele, traseele, datele din afara cererilor.",
  "ai.consent.title": "Trimiți date la această adresă?",
+ "ai.consent.again": "Permisiunea de trimitere se păstrează acum pe acest computer, nu în fișierul proiectului, așa că este cerută încă o dată.",
  "ai.ctx.drop_selection": "Lasă selecția afară",
  "ai.ctx.selected": "{n} selectate",
  "ai.ctx.use_selection": "Include selecția",

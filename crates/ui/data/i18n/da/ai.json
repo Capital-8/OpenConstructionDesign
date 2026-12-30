@@ -58,6 +58,7 @@
  "ai.consent.stays": "Hvad bliver",
  "ai.consent.stays_list": "Hele projektfilen, mesh-geometri, stier og data uden for anmodningerne.",
  "ai.consent.title": "Send data til denne adresse?",
+ "ai.consent.again": "Tilladelsen til at sende gemmes nu på denne computer og ikke i projektfilen, så der spørges igen.",
  "ai.ctx.drop_selection": "Fravælg markeringen",
  "ai.ctx.selected": "{n} valgt",
  "ai.ctx.use_selection": "Medtag markeringen",

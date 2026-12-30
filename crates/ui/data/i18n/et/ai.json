@@ -58,6 +58,7 @@
  "ai.consent.stays": "Mis jääb alles",
  "ai.consent.stays_list": "Terve projektifail, võrgud, teed ja andmed väljaspool päringuid.",
  "ai.consent.title": "Kas saata andmed sellele aadressile?",
+ "ai.consent.again": "Saatmisluba hoitakse nüüd selles arvutis, mitte projektifailis, seepärast küsitakse seda veel kord.",
  "ai.ctx.drop_selection": "Jäta valik välja",
  "ai.ctx.selected": "{n} valitud",
  "ai.ctx.use_selection": "Lisa valik",

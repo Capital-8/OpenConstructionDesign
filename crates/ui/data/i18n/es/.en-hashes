@@ -22,6 +22,7 @@
 "ai.check.stair_no_arrival": "63a09ccf",
 "ai.check.wall_across_opening": "def3b915",
 "ai.check.wall_in_opening": "89fad9e7",
+"ai.consent.again": "360814fc",
 "ai.err.key_limit": "ed043dcb",
 "ai.err.key_limit.hint": "eadd20cb",
 "ai.err.limit_cost": "ee8f95ec",

@@ -58,6 +58,7 @@
  "ai.consent.stays": "保留在本地的内容",
  "ai.consent.stays_list": "整个项目文件、网格、路径，以及请求之外的数据。",
  "ai.consent.title": "将数据发送到此地址？",
+ "ai.consent.again": "发送许可现在保存在本机而不是项目文件中，因此需要再确认一次。",
  "ai.ctx.drop_selection": "不包含所选元素",
  "ai.ctx.selected": "已选择 {n} 项",
  "ai.ctx.use_selection": "包含所选元素",

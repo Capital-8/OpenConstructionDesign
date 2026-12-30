@@ -58,6 +58,7 @@
  "ai.consent.stays": "남는 내용",
  "ai.consent.stays_list": "프로젝트 파일 전체, 메시, 경로, 요청 밖의 데이터.",
  "ai.consent.title": "이 주소로 데이터를 보낼까요?",
+ "ai.consent.again": "전송 권한은 이제 프로젝트 파일이 아니라 이 컴퓨터에 저장되므로 한 번 더 묻습니다.",
  "ai.ctx.drop_selection": "선택 항목 제외",
  "ai.ctx.selected": "{n}개 선택됨",
  "ai.ctx.use_selection": "선택 항목 포함",

@@ -58,6 +58,7 @@
  "ai.consent.stays": "Yerelde kalanlar",
  "ai.consent.stays_list": "Tüm proje dosyası, ağ yüzeyleri, yollar; istekler dışındaki veriler.",
  "ai.consent.title": "Veriler bu adrese gönderilsin mi?",
+ "ai.consent.again": "Gönderme izni artık proje dosyasında değil bu bilgisayarda tutuluyor, bu yüzden bir kez daha soruluyor.",
  "ai.ctx.drop_selection": "Seçimi dışarıda bırak",
  "ai.ctx.selected": "{n} seçili",
  "ai.ctx.use_selection": "Seçimi dahil et",

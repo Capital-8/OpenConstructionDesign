@@ -58,6 +58,7 @@
  "ai.consent.stays": "Nima qoladi",
  "ai.consent.stays_list": "Butun loyiha fayli, mesh'lar, yo'llar, so'rovlardan tashqaridagi ma'lumotlar.",
  "ai.consent.title": "Ma'lumot bu manzilga yuborilsinmi?",
+ "ai.consent.again": "Yuborish ruxsati endi loyiha faylida emas, shu kompyuterda saqlanadi, shuning uchun yana bir bor so‘raladi.",
  "ai.ctx.drop_selection": "Tanlovni chiqarib tashlash",
  "ai.ctx.selected": "{n} ta tanlangan",
  "ai.ctx.use_selection": "Tanlovni qo'shish",

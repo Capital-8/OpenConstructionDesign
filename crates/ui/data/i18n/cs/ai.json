@@ -58,6 +58,7 @@
  "ai.consent.stays": "Co zůstává",
  "ai.consent.stays_list": "Celý soubor projektu, sítě, trasy, data mimo požadavky.",
  "ai.consent.title": "Odeslat data na tuto adresu?",
+ "ai.consent.again": "Povolení k odesílání se nyní ukládá v tomto počítači, ne v souboru projektu, proto se ptáme ještě jednou.",
  "ai.ctx.drop_selection": "Vynechat výběr",
  "ai.ctx.selected": "vybráno: {n}",
  "ai.ctx.use_selection": "Zahrnout výběr",

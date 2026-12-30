@@ -59,6 +59,7 @@
  "ai.consent.stays": "What stays",
  "ai.consent.stays_list": "The whole project file, meshes, paths, data outside the requests.",
  "ai.consent.title": "Send data to this address?",
+ "ai.consent.again": "Permission to send is now kept on this computer, not in the project file, so it is asked once more.",
  "ai.ctx.drop_selection": "Leave the selection out",
  "ai.ctx.selected": "{n} selected",
  "ai.ctx.use_selection": "Include the selection",

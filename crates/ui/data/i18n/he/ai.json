@@ -58,6 +58,7 @@
  "ai.consent.stays": "מה נשאר",
  "ai.consent.stays_list": "כל קובץ הפרויקט, רשתות, מסלולים ונתונים מחוץ לבקשות.",
  "ai.consent.title": "לשלוח נתונים לכתובת הזו?",
+ "ai.consent.again": "ההרשאה לשליחה נשמרת כעת במחשב הזה ולא בקובץ הפרויקט, ולכן היא מתבקשת פעם נוספת.",
  "ai.ctx.drop_selection": "השאר את הבחירה בחוץ",
  "ai.ctx.selected": "נבחרו {n}",
  "ai.ctx.use_selection": "כלול את הבחירה",

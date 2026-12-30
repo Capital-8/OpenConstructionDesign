@@ -58,6 +58,7 @@
  "ai.consent.stays": "Što ostaje",
  "ai.consent.stays_list": "Cijela datoteka projekta, mreže, putanje, podaci izvan zahtjeva.",
  "ai.consent.title": "Poslati podatke na ovu adresu?",
+ "ai.consent.again": "Dopuštenje za slanje sada se čuva na ovom računalu, a ne u datoteci projekta, pa se traži još jednom.",
  "ai.ctx.drop_selection": "Izostavi odabir",
  "ai.ctx.selected": "{n} odabrano",
  "ai.ctx.use_selection": "Uključi odabir",

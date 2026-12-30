@@ -58,6 +58,7 @@
  "ai.consent.stays": "Mikä jää",
  "ai.consent.stays_list": "Koko projektitiedosto, verkot, polut ja pyyntöjen ulkopuoliset tiedot.",
  "ai.consent.title": "Lähetetäänkö tiedot tähän osoitteeseen?",
+ "ai.consent.again": "Lähetyslupa säilytetään nyt tällä tietokoneella eikä projektitiedostossa, joten se kysytään vielä kerran.",
  "ai.ctx.drop_selection": "Jätä valinta pois",
  "ai.ctx.selected": "{n} valittu",
  "ai.ctx.use_selection": "Sisällytä valinta",

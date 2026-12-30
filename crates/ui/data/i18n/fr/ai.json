@@ -58,6 +58,7 @@
  "ai.consent.stays": "Ce qui reste",
  "ai.consent.stays_list": "Le fichier de projet complet, les maillages, les tracés, les données hors requêtes.",
  "ai.consent.title": "Envoyer les données à cette adresse ?",
+ "ai.consent.again": "L’autorisation d’envoi est désormais conservée sur cet ordinateur et non dans le fichier du projet ; elle est donc redemandée.",
  "ai.ctx.drop_selection": "Exclure la sélection",
  "ai.ctx.selected": "{n} sélectionné(s)",
  "ai.ctx.use_selection": "Inclure la sélection",

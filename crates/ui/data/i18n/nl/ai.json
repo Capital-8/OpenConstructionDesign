@@ -58,6 +58,7 @@
  "ai.consent.stays": "Wat blijft",
  "ai.consent.stays_list": "Het hele projectbestand, meshes, paden, gegevens buiten de verzoeken.",
  "ai.consent.title": "Gegevens naar dit adres verzenden?",
+ "ai.consent.again": "Toestemming om te verzenden wordt nu op deze computer bewaard en niet in het projectbestand, dus wordt er nog een keer gevraagd.",
  "ai.ctx.drop_selection": "Selectie weglaten",
  "ai.ctx.selected": "{n} geselecteerd",
  "ai.ctx.use_selection": "Selectie opnemen",

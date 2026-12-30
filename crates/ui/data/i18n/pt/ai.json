@@ -58,6 +58,7 @@
  "ai.consent.stays": "O que fica",
  "ai.consent.stays_list": "Todo o ficheiro do projeto, malhas, caminhos e dados fora dos pedidos.",
  "ai.consent.title": "Enviar dados para este endereço?",
+ "ai.consent.again": "A autorização de envio passa a ser guardada neste computador e não no ficheiro do projeto, por isso é pedida mais uma vez.",
  "ai.ctx.drop_selection": "Retirar a seleção",
  "ai.ctx.selected": "{n} selecionados",
  "ai.ctx.use_selection": "Incluir a seleção",

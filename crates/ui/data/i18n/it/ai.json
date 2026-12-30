@@ -58,6 +58,7 @@
  "ai.consent.stays": "Cosa resta",
  "ai.consent.stays_list": "L'intero file di progetto, mesh, percorsi, dati fuori dalle richieste.",
  "ai.consent.title": "Inviare dati a questo indirizzo?",
+ "ai.consent.again": "L’autorizzazione all’invio ora è conservata su questo computer e non nel file di progetto, perciò viene richiesta di nuovo.",
  "ai.ctx.drop_selection": "Escludi la selezione",
  "ai.ctx.selected": "{n} selezionati",
  "ai.ctx.use_selection": "Includi la selezione",

@@ -58,6 +58,7 @@
  "ai.consent.stays": "Hva som blir værende",
  "ai.consent.stays_list": "Hele prosjektfilen, nett, baner, data utenfor forespørslene.",
  "ai.consent.title": "Sende data til denne adressen?",
+ "ai.consent.again": "Tillatelsen til å sende lagres nå på denne datamaskinen, ikke i prosjektfilen, så det spørres en gang til.",
  "ai.ctx.drop_selection": "Ta utvalget ut",
  "ai.ctx.selected": "{n} valgt",
  "ai.ctx.use_selection": "Ta med utvalget",

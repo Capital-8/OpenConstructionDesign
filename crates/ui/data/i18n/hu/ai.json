@@ -58,6 +58,7 @@
  "ai.consent.stays": "Ami marad",
  "ai.consent.stays_list": "Az egész projektfájl, a hálók, az útvonalak, a kéréseken kívüli adatok.",
  "ai.consent.title": "Küldjön adatot ennek a címnek?",
+ "ai.consent.again": "A küldési engedély mostantól ezen a számítógépen tárolódik, nem a projektfájlban, ezért még egyszer megkérdezzük.",
  "ai.ctx.drop_selection": "A kijelölés kihagyása",
  "ai.ctx.selected": "{n} kijelölve",
  "ai.ctx.use_selection": "A kijelölés bevonása",

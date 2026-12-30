@@ -58,6 +58,7 @@
  "ai.consent.stays": "Dữ liệu ở lại",
  "ai.consent.stays_list": "Toàn bộ tệp dự án, lưới, đường dẫn, dữ liệu ngoài các yêu cầu.",
  "ai.consent.title": "Gửi dữ liệu tới địa chỉ này?",
+ "ai.consent.again": "Quyền gửi nay được lưu trên máy tính này, không nằm trong tệp dự án, nên được hỏi lại một lần.",
  "ai.ctx.drop_selection": "Bỏ vùng chọn",
  "ai.ctx.selected": "đã chọn {n}",
  "ai.ctx.use_selection": "Đưa vùng chọn vào",

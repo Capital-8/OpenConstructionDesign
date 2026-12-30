@@ -38,6 +38,10 @@ pub fn card(ui: &mut Ui, st: &mut PanelUi, cx: &Cx<'_>, acts: &mut Vec<Action>) 
             .selectable(true)
             .wrap(),
         );
+        // the project names a permission this computer's user has not given
+        if super::connect::policy_flag(&cx.ed.model, &super::logic::consent_policy(&host), false) {
+            ui.label(RichText::new(cat.t("ai.consent.again")).color(th.c("text.primary")));
+        }
         ui.add_space(space::XS);
         kit::section_title(ui, th, &cat.t("ai.consent.goes"));
         ui.add(

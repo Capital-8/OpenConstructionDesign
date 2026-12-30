@@ -65,6 +65,7 @@
 "ai.check.wall_across_opening": "def3b915",
 "ai.check.wall_free_end": "290046e8",
 "ai.check.wall_in_opening": "89fad9e7",
+"ai.consent.again": "360814fc",
 "ai.cost.chat_total": "63e47e62",
 "ai.cost.estimated": "2f6b499a",
 "ai.cost.no_price": "0908ff33",

@@ -58,6 +58,7 @@
  "ai.consent.stays": "Co zostaje u Ciebie",
  "ai.consent.stays_list": "Cały plik projektu, siatki, ścieżki, dane poza zapytaniami.",
  "ai.consent.title": "Wysłać dane na ten adres?",
+ "ai.consent.again": "Zgoda na wysyłanie jest teraz przechowywana na tym komputerze, a nie w pliku projektu, dlatego pytamy jeszcze raz.",
  "ai.ctx.drop_selection": "Pomiń zaznaczenie",
  "ai.ctx.selected": "zaznaczono: {n}",
  "ai.ctx.use_selection": "Uwzględnij zaznaczenie",

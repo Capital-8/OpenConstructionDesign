@@ -58,6 +58,7 @@
  "ai.consent.stays": "Yang tetap",
  "ai.consent.stays_list": "Seluruh file proyek, mesh, jalur, data di luar permintaan.",
  "ai.consent.title": "Kirim data ke alamat ini?",
+ "ai.consent.again": "Izin pengiriman kini disimpan di komputer ini, bukan di file proyek, sehingga ditanyakan sekali lagi.",
  "ai.ctx.drop_selection": "Keluarkan pilihan",
  "ai.ctx.selected": "{n} dipilih",
  "ai.ctx.use_selection": "Sertakan pilihan",

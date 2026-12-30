@@ -302,6 +302,7 @@ fn consents_of(m: &Model) -> Vec<String> {
         .unwrap_or_default()
         .into_iter()
         .filter_map(|k| k.strip_prefix(PREFIX).map(str::to_string))
+        .filter(|h| super::local_consent::given_here(m, h))
         .collect()
 }
 
@@ -1855,7 +1856,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
     if let Some(host) = ahead {
         let label = cat.tf("ai.settings.consent_grant", &[("host", &host)]);
         if Button::secondary(&label).small().show(ui, th).clicked() {
-            if m.set_ai_policy(&logic::consent_policy(&host), "1").is_ok() {
+            if super::local_consent::grant(m, &host).is_ok() {
                 s.consents = consents_of(m);
             }
             acts.push(Action::GrantConsent);
@@ -1875,7 +1876,7 @@ fn project(ui: &mut Ui, s: &mut Settings, cx: &Cx<'_>, acts: &mut Vec<Action>) {
         });
     }
     if let Some(host) = revoke {
-        if m.set_ai_policy(&logic::consent_policy(&host), "0").is_ok() {
+        if super::local_consent::revoke(m, &host).is_ok() {
             s.consents = consents_of(m);
             acts.push(Action::RestartSession);
         }
@@ -2560,7 +2561,9 @@ mod tests {
     #[test]
     fn consents_list_only_what_is_granted() {
         let m = Model::open(":memory:").unwrap();
-        m.set_ai_policy("egress.consent.https://a.test", "1")
+        super::super::local_consent::grant(&m, "https://a.test").unwrap();
+        // named by the file only: not listed
+        m.set_ai_policy("egress.consent.https://c.test", "1")
             .unwrap();
         m.set_ai_policy("egress.consent.https://b.test", "0")
             .unwrap();

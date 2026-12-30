@@ -58,6 +58,7 @@
  "ai.consent.stays": "Vad som stannar kvar",
  "ai.consent.stays_list": "Hela projektfilen, nät, sökvägar, data utanför begärandena.",
  "ai.consent.title": "Skicka data till den här adressen?",
+ "ai.consent.again": "Tillståndet att skicka sparas nu på den här datorn och inte i projektfilen, så frågan ställs en gång till.",
  "ai.ctx.drop_selection": "Lämna markeringen utanför",
  "ai.ctx.selected": "{n} markerade",
  "ai.ctx.use_selection": "Ta med markeringen",

@@ -59,6 +59,7 @@
  "ai.consent.stays": "送信されない内容",
  "ai.consent.stays_list": "プロジェクトファイル全体、メッシュ、パス、リクエスト以外のデータ。",
  "ai.consent.title": "このアドレスにデータを送信しますか?",
+ "ai.consent.again": "送信の許可はプロジェクトファイルではなくこのコンピューターに保存されるようになったため、もう一度確認します。",
  "ai.ctx.drop_selection": "選択を除外",
  "ai.ctx.selected": "{n} 件選択中",
  "ai.ctx.use_selection": "選択を含める",
