@@ -347,47 +347,68 @@ fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
+/// The fields follow the project (undo, redo, another command). While a field is being typed in,
+/// what is there stays; it is read again once the typing ends.
+pub(super) fn sync_fields(ed: &mut Editor, typing: bool) {
+    let act = super::active(ed);
+    let other = ed.topo.props_buf.as_ref().map(|p| p.id) != act;
+    let held = typing && ed.topo.site_buf.is_some() && !other;
+    let stale = ed.topo.read_at != Some(ed.revision);
+    if held || !(stale || other || ed.topo.site_buf.is_none()) {
+        return;
+    }
+    let site = read_site(ed);
+    if ed.topo.site_buf.is_none() || ed.topo.site_read.as_ref() != Some(&site) {
+        ed.topo.site_buf = Some(site.clone());
+    }
+    ed.topo.site_read = Some(site);
+    let props = act.and_then(|id| {
+        ed.model.toposolid(id).ok().map(|s| PropsBuf {
+            id,
+            name: s.name,
+            thickness: s.thickness,
+            material: s.material,
+        })
+    });
+    if other || ed.topo.props_read != props {
+        ed.topo.props_buf = props.clone();
+    }
+    ed.topo.props_read = props;
+    ed.topo.read_at = Some(ed.revision);
+}
+
+fn read_site(ed: &Editor) -> SiteBuf {
+    match ed.model.site().ok() {
+        Some(s) => SiteBuf {
+            name: s.name,
+            north: s.north_deg,
+            base: [s.base.0, s.base.1, s.base.2],
+            lat: s.latitude,
+            lon: s.longitude,
+            crs_code: s.crs_code,
+            crs_name: s.crs_name,
+            crs_vertical: s.crs_vertical,
+        },
+        None => SiteBuf {
+            name: String::new(),
+            north: 0.0,
+            base: [0.0; 3],
+            lat: 0.0,
+            lon: 0.0,
+            crs_code: String::new(),
+            crs_name: String::new(),
+            crs_vertical: String::new(),
+        },
+    }
+}
+
 fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     super::refresh(&mut app.ed);
     let cat = &app.sh.cat;
     let ed = &mut app.ed;
-    if ed.topo.site_buf.is_none() {
-        let s = ed.model.site().ok();
-        ed.topo.site_buf = Some(match s {
-            Some(s) => SiteBuf {
-                name: s.name,
-                north: s.north_deg,
-                base: [s.base.0, s.base.1, s.base.2],
-                lat: s.latitude,
-                lon: s.longitude,
-                crs_code: s.crs_code,
-                crs_name: s.crs_name,
-                crs_vertical: s.crs_vertical,
-            },
-            None => SiteBuf {
-                name: String::new(),
-                north: 0.0,
-                base: [0.0; 3],
-                lat: 0.0,
-                lon: 0.0,
-                crs_code: String::new(),
-                crs_name: String::new(),
-                crs_vertical: String::new(),
-            },
-        });
-    }
+    sync_fields(ed, ctx.wants_keyboard_input());
     let act = super::active(ed);
     let list = ed.model.toposolids().unwrap_or_default();
-    if ed.topo.props_buf.as_ref().map(|p| Some(p.id)) != Some(act) {
-        ed.topo.props_buf = act.and_then(|id| {
-            ed.model.toposolid(id).ok().map(|s| PropsBuf {
-                id,
-                name: s.name,
-                thickness: s.thickness,
-                material: s.material,
-            })
-        });
-    }
     let th = ddc_ui::theme::of(ctx);
     let lu = LenUnit::of(ed.tool.units);
     let deg = cat.t("topo.unit.deg");
@@ -640,7 +661,10 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
         ed.topo.active = Some(id);
         ed.topo.props_buf = None;
     }
-    if site_apply {
+    // an unchanged window writes no undo step
+    if site_apply && ed.topo.site_buf == ed.topo.site_read {
+        super::say(ed, "topo.done.site");
+    } else if site_apply {
         if let Some(b) = ed.topo.site_buf.clone() {
             let r = ed.run_op(super::op(move |m| {
                 // the scale has no field here: it stays, the rest goes through `edit_georef`

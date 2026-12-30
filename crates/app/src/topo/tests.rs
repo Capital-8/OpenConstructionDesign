@@ -372,3 +372,23 @@ fn contours_toggle_says_what_happened() {
     toggle_contours(&mut e);
     assert!(!e.topo.hide_contours);
 }
+
+#[test]
+fn the_site_window_follows_undo_and_keeps_what_is_being_typed() {
+    let mut e = ed();
+    let north = |e: &Editor| e.topo.site_buf.as_ref().unwrap().north;
+    window::sync_fields(&mut e, false);
+    let turn = ddc_model::GeoEdit { north_deg: Some(30.0), ..Default::default() };
+    e.run_op(op(move |m| m.edit_georef(&turn).map(|_| ()))).unwrap();
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 30.0);
+    e.undo();
+    window::sync_fields(&mut e, true);
+    assert_eq!(north(&e), 30.0, "a field being typed in is left alone");
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 0.0, "Apply must not bring the undone value back");
+    // typed and not applied: nothing in the project changed, so it stays
+    e.topo.site_buf.as_mut().unwrap().north = 12.0;
+    window::sync_fields(&mut e, false);
+    assert_eq!(north(&e), 12.0);
+}
