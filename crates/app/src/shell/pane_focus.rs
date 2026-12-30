@@ -149,6 +149,12 @@ pub fn land(ctx: &egui::Context, pane: Pane, resp: &egui::Response) {
     }
 }
 
+/// Tab leaves the landmark of `pane` forward in this frame; ask before [`anchor`] is drawn.
+pub fn tabbed_in(ctx: &egui::Context, pane: Pane) -> bool {
+    let id = pane.focus_id(ctx);
+    ctx.memory(|m| m.has_focus(id)) && ctx.input(|i| i.key_pressed(egui::Key::Tab) && !i.modifiers.shift)
+}
+
 /// Thin focusable strip at the top of a side pane (the pane's first tab stop).
 pub fn anchor(ui: &mut egui::Ui, pane: Pane) -> egui::Response {
     let w = ui.available_width();
@@ -205,6 +211,38 @@ mod tests {
     use super::*;
 
     const ALL: [bool; 4] = [true; 4];
+
+    #[test]
+    fn tab_goes_from_the_top_of_properties_into_the_search() {
+        use crate::ui_kit::find;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let cat = ddc_ui::Catalog::new(ddc_ui::i18n::Lang::En);
+        let row = std::cell::Cell::new(egui::Id::NULL);
+        let frame = |tab: bool| {
+            let key = |pressed| egui::Event::Key { key: egui::Key::Tab, physical_key: None, pressed, repeat: false, modifiers: Default::default() };
+            let events = if tab { vec![key(true), key(false)] } else { vec![] };
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let first = tabbed_in(ui.ctx(), Pane::Props);
+                    anchor(ui, Pane::Props);
+                    find::want_slot(ui.ctx(), first);
+                    find::finding(ui, |ui| {
+                        // the head of the panel
+                        let _ = (ui.button("ERP"), ui.button("Hide"));
+                        find::slot(ui, &cat);
+                        row.set(ui.button("first row").id);
+                    });
+                });
+            });
+            ctx.memory(|m| m.focused())
+        };
+        frame(false);
+        ctx.memory_mut(|m| m.request_focus(Pane::Props.id()));
+        assert_eq!(frame(false), Some(Pane::Props.id()));
+        assert_eq!(frame(true), Some(find::find_id()));
+        assert_eq!(frame(true), Some(row.get()), "the rows follow the search");
+    }
 
     #[test]
     fn f6_cycles_visible_panes_in_order() {

@@ -1066,7 +1066,7 @@ impl EditorApp {
                 }
             });
         }
-        crate::ui_kit::find::slot(ui);
+        crate::ui_kit::find::slot(ui, c);
         fold |= hit.double_clicked() && !float;
         if let Some(m) = moved {
             self.move_panel(Which::Props, m);

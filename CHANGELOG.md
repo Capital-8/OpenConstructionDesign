@@ -11,6 +11,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Replace type shows both types side by side with the differences marked, and the button says how many elements change.
 - Project browser: every family and type of the project can be dragged onto a view or placed from its menu; the rows show a picture, the size and the number in the project.
 - The project browser lists the wall, floor and section types no element uses, under one row after the families.
+- Properties: Tab from the top of the panel goes into "Find property".
 - Properties: "Find property" above the rows marks the found names, also in closed sections; Enter goes to the next.
 - Properties in a narrow panel: every name stands above its value, and lists take the whole row.
 - Library: the cards take the whole width until one is picked; its details then open beside them.
