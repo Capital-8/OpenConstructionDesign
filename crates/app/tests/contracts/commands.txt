@@ -235,6 +235,8 @@ ai.mcp_confirm | P P | - | ? | ? | todo |
 ai.mcp_revoke | P P | - | ? | ? | todo |
 ai.mcp_settings | P P | - | ? | ? | todo |
 file.save_copy | P P | - | ? | ? | todo |
+file.own_copy | P P | - | ? | ? | todo |
+file.bring_changes | P P | - | ? | ? | todo |
 mod.apply_hide | P C M | * | 0 | once | run |
 mod.select_similar_project | P C M | - | 0 | once | run |
 view.perf_stats | P R | - | ? | ? | todo |

@@ -27,10 +27,13 @@ mod drafts_contract;
 mod drafts_overwrite_tests;
 pub(crate) mod damaged;
 mod kept;
+pub(crate) mod lock_name;
 mod other_computer;
 mod repair;
 pub(crate) use repair::offer as offer_repair;
 mod save_fail;
+mod shared;
+pub(crate) use shared::merged;
 mod web_save;
 mod old_figures;
 pub(crate) use old_figures::is_recalc;
@@ -95,6 +98,8 @@ enum Pending {
     AdoptBuilt,
     /// A model file becomes a new project: asked now, before the long build.
     BuildFirst(PathBuf),
+    /// The person's own copy goes into the shared file: that one opens, then the merge preview.
+    Bring { copy: PathBuf, shared: PathBuf },
 }
 
 struct SaveJob {
@@ -130,6 +135,8 @@ enum Notice {
     OtherComputer(other_computer::OtherComputer),
     /// Versions set aside before saves, for the person to remove.
     Kept(kept::Review),
+    /// Somebody wrote the project's file since it was opened: merge, another name, or both.
+    Changed(shared::Changed),
     Plain {
         title: String,
         body: String,
@@ -157,6 +164,16 @@ pub struct State {
     sketches_after_save: bool,
     /// The version from outside the last Save kept.
     kept_version: Option<PathBuf>,
+    /// The question about the person's name in the lock, with its field and timing.
+    lock_name: lock_name::State,
+    /// What happens once the shared file is open.
+    then: Option<shared::Then>,
+    /// The own copy whose merge preview is up, and the shared file it goes into.
+    brought: Option<(PathBuf, PathBuf)>,
+    /// Stamp of the outside version the next save may set aside without asking.
+    beside: Option<String>,
+    /// The outside version being merged.
+    merging: Option<shared::Merging>,
     /// Finished Open waiting for the answer about edits made meanwhile.
     opened: Option<Opened>,
     /// Finished import build waiting for the unsaved-work answer.
@@ -224,6 +241,8 @@ pub fn register(a: &mut EditorApp) {
         ("file.show_kept", h_show_kept),
         ("file.review_kept", kept::h_review),
         ("file.design_values", h_design_values),
+        ("file.own_copy", shared::h_own_copy),
+        ("file.bring_changes", shared::h_bring),
     ];
     for (id, h) in list {
         a.register_command(id, *h);
@@ -447,6 +466,8 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     prompt_window(a, ctx);
     notice_window(a, ctx);
     job_close_window(a, ctx);
+    lock_name::frame(a, ctx);
+    a.ed.follow_merge();
     old_figures::frame(a, ctx);
     update_title(a, ctx);
     if a.project_ui.close_now {
@@ -604,6 +625,10 @@ fn workbook_pending(a: &EditorApp) -> usize {
 /// What was held for a prompted action goes back: that action will not run.
 fn forget_pending(a: &mut EditorApp) {
     a.project_ui.after_save = None;
+    // an open still running goes on, and what comes after it too
+    if !matches!(a.project_ui.job, Some(Running::Open(_))) {
+        a.project_ui.then = None;
+    }
     a.project_ui.after_drafts = None;
     a.project_ui.inplace_asks = false;
     a.project_ui.sketches_after_save = false;
@@ -696,7 +721,11 @@ fn guard(a: &mut EditorApp, p: Pending) -> bool {
 fn proceed(a: &mut EditorApp, p: Pending) {
     match p {
         Pending::New => do_new(a),
-        Pending::Open(path) => start_open(a, path, false),
+        Pending::Open(path) => {
+            a.project_ui.then = None;
+            start_open(a, path, false)
+        }
+        Pending::Bring { copy, shared } => shared::bring(a, copy, shared),
         Pending::Close => a.project_ui.close_now = true,
         Pending::Sample => crate::help::load_sample(a),
         Pending::Restore { snap, project, unbound } => {
@@ -835,6 +864,7 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         web_save::open(a, path);
         return;
     }
+    shared::opening(a, &path, read_only);
     let (lock, read_only) = if read_only {
         (None, true)
     } else {
@@ -853,6 +883,7 @@ fn start_open(a: &mut EditorApp, path: PathBuf, read_only: bool) {
         Ok(w) => w,
         Err(e) => {
             let detail = e.to_string();
+            a.project_ui.then = None;
             plain(a, "project.open_failed.title", "project.open_failed.body", &detail);
             return;
         }
@@ -1034,7 +1065,10 @@ fn start_save(a: &mut EditorApp, target: Option<PathBuf>) -> bool {
             return false;
         }
     };
-    let outside = Outside::watch(&target);
+    if shared::asks(a, &target) {
+        return false;
+    }
+    let outside = Outside::watch(&target).holding(a.ed.merge_held(&target));
     match a.ed.keep_outside_version(&target) {
         Ok(Some(k)) => kept::tell(a, &target, vec![k]),
         Ok(None) => {}
@@ -1135,6 +1169,7 @@ fn finish_save(
         a.autosave.mark_saved(mark.rev, mark.side);
         crate::drawing::store::saved(a);
         a.note_session();
+        lock_name::consider(a);
     }
     let name = file_name(target);
     if !crate::save::announce_ddc_saved(a, target, &name) {
@@ -1189,6 +1224,10 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         };
         a.sh.toasts.push(Level::Info, msg, None);
     }
+    lock_name::consider(a);
+    if shared::opened(a, &path, read_only) {
+        return;
+    }
     if read_only {
         let msg = a.sh.cat.t("project.read_only_toast");
         a.sh.toasts.push(Level::Info, msg, None);
@@ -1229,6 +1268,10 @@ fn tell_withdrawn(a: &mut EditorApp, path: &str) {
 
 fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
     let path = j.path.as_path();
+    // a lock may still be taken over, and the plan goes on
+    if !matches!(e, ProjectError::Locked(_)) {
+        a.project_ui.then = None;
+    }
     match e {
         ProjectError::Locked(p) => {
             let other = other_computer::notice(a, &p, None);
@@ -1310,6 +1353,12 @@ fn poll_job(a: &mut EditorApp) {
                     forget_pending(a);
                     status(a, "job.cancelled");
                 }
+                // the merge was undone while the save began: the question comes now
+                Poll::Failed(_) if s.outside.undone() => {
+                    if !start_save(a, Some(s.target)) {
+                        forget_pending(a);
+                    }
+                }
                 Poll::Failed(e) => match s.outside.take_refused() {
                     Some(e) => save_fail::report_foreign(a, &e, s.target),
                     None => save_failed(a, &e, Again::Save(Some(s.target))),
@@ -1337,7 +1386,10 @@ fn poll_job(a: &mut EditorApp) {
                 );
                 open_failed(a, e, &j)
             }
-            Poll::Cancelled => status(a, "job.cancelled"),
+            Poll::Cancelled => {
+                a.project_ui.then = None;
+                status(a, "job.cancelled")
+            }
             Poll::Failed(e) => open_failed(a, ProjectError::Model(Error::Invalid(e)), &j),
         },
         Running::Repair(r) => {
@@ -1746,6 +1798,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         Some(Notice::Damaged(d)) => return damaged::window(a, ctx, d),
         Some(Notice::OtherComputer(o)) => return other_computer::window(a, ctx, o),
         Some(Notice::Kept(r)) => return kept::window(a, ctx, r),
+        Some(Notice::Changed(n)) => return shared::window(a, ctx, n),
         Some(n) => n,
     };
     let c = &a.sh.cat;
@@ -1753,12 +1806,17 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
     let mut keep = true;
     let mut read_only = None;
     let mut switch = None;
+    let mut own_copy = None;
+    let may_copy = !shared::bringing(a);
     let enter = crate::ui_kit::free_enter(ctx);
     let resp = egui::Modal::new(egui::Id::new("f1.notice")).show(ctx, |ui| match &n {
         Notice::Locked(path) => {
             let name = file_name(path);
             let body = c.tf("project.locked.body", &[("name", name.as_str())]);
             message(ui, th, &c.t("project.locked.title"), &body);
+            if may_copy && shared::offer(ui, c, th) {
+                own_copy = Some(path.clone());
+            }
             right_to_left(ui, |ui| {
                 if primary(ui, th, c.t("project.btn.read_only")).clicked() || enter {
                     read_only = Some(path.clone());
@@ -1785,17 +1843,22 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         Notice::SaveFailed(_)
         | Notice::Damaged(_)
         | Notice::OtherComputer(_)
-        | Notice::Kept(_) => {}
+        | Notice::Kept(_)
+        | Notice::Changed(_) => {}
     });
     if let Some(pid) = switch {
         // the other window is the answer: nothing else to do here
         if !crate::open::window::raise(pid) {
             note_no_window(a);
         }
+    } else if let Some(p) = own_copy {
+        shared::ask_copy(a, p);
     } else if let Some(p) = read_only {
         start_open(a, p, true);
     } else if keep && !resp.should_close() {
         a.project_ui.notice = Some(n);
+    } else if matches!(n, Notice::Locked(_)) {
+        a.project_ui.then = None;
     }
 }
 
@@ -2394,7 +2457,7 @@ mod tests {
         (a, d)
     }
 
-    fn add_level(a: &mut EditorApp, name: &str, z: f64) {
+    pub(super) fn add_level(a: &mut EditorApp, name: &str, z: f64) {
         let name = name.to_string();
         let op = OpFn(Arc::new(move |m: &mut Model| {
             m.add_level(&name, z).map(|_| ())

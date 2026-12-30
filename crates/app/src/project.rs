@@ -170,7 +170,7 @@ pub(crate) fn file_stamp(p: &Path) -> Option<String> {
 
 /// Someone else wrote the project file after this working copy last did: its edits are older
 /// than the file and must not be offered as the file's recovery.
-fn written_since_note(work: &Path, project: &Path) -> bool {
+pub(crate) fn written_since_note(work: &Path, project: &Path) -> bool {
     let text = std::fs::read_to_string(beside(work, ".note")).unwrap_or_default();
     match (text.lines().nth(1), file_stamp(project)) {
         (Some(then), Some(now)) => then != now,
@@ -810,6 +810,27 @@ pub(crate) struct SaveMark {
     pub(crate) side: u64,
 }
 
+/// The undo step a merge is; the merge writes it again when it is redone. `None`: no step at all.
+pub(crate) type MergeStep = std::sync::Arc<std::sync::Mutex<Option<ddc_model::OpMark>>>;
+
+/// A version of the project's file that a merge brought into this model.
+struct Contained {
+    stamp: String,
+    step: MergeStep,
+    /// Journal head and answer the note beside the working file was last written for.
+    noted: (u64, bool),
+}
+
+impl Contained {
+    /// The merge is not undone, nor taken back on its own (that empties its inverse).
+    fn holds(&self, m: &Model) -> bool {
+        let Ok(step) = self.step.lock().map(|s| *s) else {
+            return false;
+        };
+        step.is_none_or(|s| s.stands(m.op_mark(s.seq).ok().flatten()))
+    }
+}
+
 /// Which file the editor is on. Default: an untitled project with no working file (in memory).
 #[derive(Default)]
 pub struct ProjectState {
@@ -821,6 +842,8 @@ pub struct ProjectState {
     path: Option<PathBuf>,
     /// [`file_stamp`] of the file at `path` when it was last read or saved here.
     stamp: Option<String>,
+    /// A version from outside that is in the model as long as its merge stands.
+    contained: Option<Contained>,
     /// Name the page around the browser editor gives the project (no file there).
     host_name: Option<String>,
     read_only: bool,
@@ -845,6 +868,7 @@ impl ProjectState {
     /// or written here, so a version that arrived since is told apart.
     fn bind(&mut self, path: Option<PathBuf>, stamp: Option<String>) {
         self.stamp = stamp;
+        self.contained = None;
         if let Some((record, p)) = kept_record().zip(path.as_deref()) {
             forget_kept(&record, p);
         }
@@ -874,10 +898,17 @@ impl ProjectState {
         self.read_only = true;
     }
 
+    /// The person's name in the lock of the open project, see [`ProjectLock::name_person`].
+    pub(crate) fn name_person(&mut self, name: &str) -> bool {
+        self.lock.as_mut().is_none_or(|l| l.name_person(name))
+    }
+
     /// The note beside the working file: which project it is and how the file was left.
     pub(crate) fn write_note(&self) {
         if let Some(w) = self.work_path() {
-            write_note_as(w, self.path().filter(|_| !self.read_only), self.stamp.as_deref());
+            let merged = self.contained.as_ref().filter(|c| c.noted.1).map(|c| &c.stamp);
+            let stamp = merged.or(self.stamp.as_ref());
+            write_note_as(w, self.path().filter(|_| !self.read_only), stamp.map(String::as_str));
         }
     }
 
@@ -1331,16 +1362,49 @@ impl Editor {
     /// Another program or window wrote the project file since it was read or saved here: before
     /// a Save goes over it, that version is kept beside it.
     pub(crate) fn keep_outside_version(&self, target: &Path) -> std::io::Result<Option<PathBuf>> {
-        let p = &self.project;
-        let Some(now) = file_stamp(target) else {
-            // there but without a time: the check right before the rename keeps it
-            return Ok(None);
-        };
-        // no stamp: the file was not there when it was last looked at
-        if p.stamp.as_ref() == Some(&now) || !self.is_own_file(target) {
-            return Ok(None);
+        // there but without a time: the check right before the rename keeps it
+        match self.outside_stamp(target) {
+            None => Ok(None),
+            Some(now) => outside::set_aside(target, &now).map(Some),
         }
-        outside::set_aside(target, &now).map(Some)
+    }
+
+    /// Stamp of the version of the project's own file that was not written or read here.
+    pub(crate) fn outside_stamp(&self, target: &Path) -> Option<String> {
+        // no stamp in the project: the file was not there when it was last looked at
+        file_stamp(target).filter(|now| {
+            let merged = self.project.contained.as_ref().filter(|c| c.stamp == *now);
+            self.project.stamp.as_ref() != Some(now)
+                && self.is_own_file(target)
+                && !merged.is_some_and(|c| c.holds(&self.model))
+        })
+    }
+
+    /// The merge the version now at `target` came in with: a save over it must hold it. None once
+    /// it is undone: the person was asked then.
+    pub(crate) fn merge_held(&self, target: &Path) -> Option<ddc_model::OpMark> {
+        let c = self.project.contained.as_ref().filter(|c| c.holds(&self.model))?;
+        let same = self.is_own_file(target) && file_stamp(target).as_ref() == Some(&c.stamp);
+        same.then(|| c.step.lock().ok().and_then(|s| *s)).flatten()
+    }
+
+    /// The version `stamp` of the project's file came in with the merge `step`.
+    pub(crate) fn merged_version(&mut self, stamp: String, step: MergeStep) {
+        self.project.contained = Some(Contained { stamp, step, noted: (u64::MAX, false) });
+        self.follow_merge();
+    }
+
+    /// Per frame: the note for the start after a crash follows an undo and a redo of the merge.
+    pub(crate) fn follow_merge(&mut self) {
+        let head = self.model.change_head();
+        let Some(c) = self.project.contained.as_mut().filter(|c| c.noted.0 != head) else {
+            return;
+        };
+        let now = (head, c.holds(&self.model));
+        let was = std::mem::replace(&mut c.noted, now);
+        if was.1 != now.1 {
+            self.project.write_note();
+        }
     }
 
     /// To be taken when a save or an open begins.
