@@ -367,16 +367,8 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             app.run(c);
         }
     }
-    if let Some(mut d) = with(|s| s.params.take()) {
-        match param_editor::window(ctx, &app.sh.theme, u, &mut d) {
-            None => with(|s| s.params = Some(d)),
-            Some(param_editor::Outcome::Ok) => {
-                if !save_params(&mut app.ed, &d, &app.sh.cat) {
-                    with(|s| s.params = Some(d));
-                }
-            }
-            Some(param_editor::Outcome::Cancel) => {}
-        }
+    if let Some(d) = with(|s| s.params.take()) {
+        params_window(ctx, &mut app.ed, &app.sh.theme, &app.sh.cat, u, d);
     }
 }
 
@@ -575,6 +567,53 @@ pub fn load_family(ed: &mut crate::editor::Editor, name: &str, c: &Catalog) -> b
 
 /// What the parameter editor changed: parameter lines, and per type the cells that differ.
 #[derive(Default)]
+fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Catalog, u: Units, mut d: Draft) {
+    let st = params_status(&ed.model, &d, cat);
+    let keep = match param_editor::window(ctx, theme, u, &mut d, &st) {
+        None => Some(d),
+        Some(param_editor::Outcome::Ok) => {
+            let saved = save_params(ed, &d, cat);
+            (!saved).then(|| {
+                d.fault = ed.status.clone();
+                d
+            })
+        }
+        Some(param_editor::Outcome::Load) => {
+            d.fault = (!load_family(ed, &d.family, cat)).then(|| ed.status.clone().unwrap_or_default());
+            Some(d)
+        }
+        Some(param_editor::Outcome::Switch(name)) => {
+            let fid = ed.model.family_id(&name).ok().flatten();
+            Some(fid.and_then(|id| stored_family(&ed.model, id).ok()).map_or(d, |f| Draft::from_family(&f)))
+        }
+        Some(param_editor::Outcome::Cancel) => None,
+    };
+    with(|s| s.params = keep);
+}
+
+fn params_status(m: &Model, d: &Draft, c: &Catalog) -> param_editor::Status {
+    let families = m.families().map(|v| v.into_iter().map(|f| f.1).collect()).unwrap_or_default();
+    let fid = m.family_id(&d.family).ok().flatten();
+    let dirty = params_dirty(m, d);
+    let elements = fid
+        .filter(|_| dirty)
+        .and_then(|id| {
+            let plan = save_plan(&stored_family(m, id).ok()?, d, c).ok()?;
+            if !plan.params.is_empty() {
+                return m.family_comp_count(id).ok();
+            }
+            plan.types.iter().try_fold(0, |n, t| {
+                let of = match m.comp_type_id(id, &t.0).ok()? {
+                    Some(t) => m.comp_type_levels(t).ok()?.iter().map(|l| l.1).sum(),
+                    None => 0u64,
+                };
+                Some(n + of)
+            })
+        })
+        .unwrap_or(0);
+    param_editor::Status { in_project: fid.is_some(), dirty, elements, families }
+}
+
 struct ParamSave {
     params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
     /// Type name, the parameters whose cell changed, their new values (none: the default again).
@@ -2871,6 +2910,56 @@ mod tests {
         e.restore_revision(rev);
         assert_eq!(drafts_at(&e), (None, None), "the swap closed the dialog");
         assert_eq!(crate::project_ui::drafts::count(&e), 0);
+    }
+
+    #[test]
+    fn the_parameter_window_counts_asks_and_applies_by_its_buttons() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let t = e.model.comp_types(fid).unwrap()[0].0;
+        for i in 0..3 {
+            e.model.add_component(&ddc_model::CompSpec::at(e.level, t, i as f64 * 3.0, 0.0)).unwrap();
+        }
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        assert!(!params_status(&e.model, &d, &c).dirty);
+        d.types.push(("Zz T".into(), vec![String::new(); d.rows.len()]));
+        let st = params_status(&e.model, &d, &c);
+        assert_eq!((st.dirty, st.elements), (true, 0), "a new type has no elements");
+
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut out = None;
+        let mut frame = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let st = param_editor::Status { in_project: true, dirty: true, elements: 3, families: vec![] };
+            let id = egui::Id::new("param_hand");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(o) = param_editor::window(ctx, &theme, ddc_geom::Units::Metric, d, &st) {
+                    *out = Some(o);
+                }
+            })
+        };
+        let mut click = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, label: &str| {
+            for _ in 0..4 {
+                frame(d, out, vec![]);
+            }
+            let p = frame(d, out, vec![]);
+            let found = p.controls.iter().find(|c| c.label == label && !c.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(d, out, vec![Event::PointerMoved(pos)]);
+            frame(d, out, vec![btn(true)]);
+            frame(d, out, vec![btn(false)]);
+        };
+        click(&mut d, &mut out, "Cancel");
+        assert!(out.is_none() && d.asking, "changes are not dropped without asking");
+        click(&mut d, &mut out, "Keep editing");
+        assert!(!d.asking);
+        click(&mut d, &mut out, "Apply to 3 elements");
+        assert!(matches!(out, Some(param_editor::Outcome::Ok)));
     }
 
     #[test]

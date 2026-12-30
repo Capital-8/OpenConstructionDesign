@@ -37,6 +37,21 @@ pub struct Draft {
     pub tab: usize,
     /// Size tables the formulas read.
     pub tables: Vec<std::sync::Arc<Table>>,
+    /// The window asks whether to drop the changes.
+    pub asking: bool,
+    /// Why the last Apply was refused.
+    pub fault: Option<String>,
+}
+
+/// What the window needs to know about the project.
+#[derive(Clone, Debug, Default)]
+pub struct Status {
+    pub in_project: bool,
+    pub dirty: bool,
+    /// Elements Apply would change.
+    pub elements: u64,
+    /// Project families to choose from.
+    pub families: Vec<String>,
 }
 
 const KINDS: [Kind; 9] = [
@@ -242,6 +257,8 @@ impl Draft {
             types,
             tab: 0,
             tables: f.tables.clone(),
+            asking: false,
+            fault: None,
         }
     }
 }
@@ -554,6 +571,10 @@ fn check_value_l(ru: bool, kind: Kind, text: &str) -> Check {
 pub enum Outcome {
     Ok,
     Cancel,
+    /// Bring the library family into the project, keeping the draft.
+    Load,
+    /// Show another project family.
+    Switch(String),
 }
 
 fn t(key: &'static str) -> &'static str {
@@ -566,6 +587,7 @@ pub fn window(
     th: &Theme,
     u: Units,
     d: &mut Draft,
+    st: &Status,
 ) -> Option<Outcome> {
     let ev = evaluate(d, u);
     let mut out = None;
@@ -580,6 +602,14 @@ pub fn window(
         .min_size([820.0, 300.0])
         .open(&mut open)
         .show(ctx, |ui| {
+            // another family only while nothing would be lost
+            if st.families.len() > 1 && !st.dirty {
+                let names: Vec<&str> = st.families.iter().map(String::as_str).collect();
+                let mut at = st.families.iter().position(|f| *f == d.family).unwrap_or(0);
+                if ddc_ui::widgets::field::dropdown(ui, th, "pe.family", &mut at, &names, 260.0) {
+                    out = st.families.get(at).cloned().map(Outcome::Switch);
+                }
+            }
             if let Some(i) = widgets::segmented(
                 ui,
                 th,
@@ -593,7 +623,7 @@ pub fn window(
             }
             ui.add_space(6.0);
             egui::ScrollArea::vertical()
-                .max_height(ui.available_height() - 64.0)
+                .max_height(ui.available_height() - 112.0)
                 .kit_show(ui, |ui| {
                     if d.tab == 0 {
                         params_table(ui, th, d, &ev);
@@ -618,13 +648,50 @@ pub fn window(
                     .any(|(v, r)| check_value(r.kind, v).is_err())
             });
             let blocked = ev.blocked() || bad_sizes;
+            if let Some(why) = &d.fault {
+                ui.label(RichText::new(why).color(th.c("error")));
+            }
+            let note = if !st.in_project {
+                t("pe.not_loaded")
+            } else if st.elements == 0 && st.dirty {
+                t("pe.no_elements")
+            } else {
+                t("pe.saved_where")
+            };
+            ui.horizontal_wrapped(|ui| {
+                if st.dirty {
+                    ui.label(RichText::new(t("pe.unsaved")).color(th.c("text.primary")).strong());
+                }
+                ui.label(RichText::new(note).color(th.c("text.secondary")));
+            });
             kit::dialog_footer(ui, |ui| {
                 let why = t("pe.fix_formula_errors_first");
-                if kit::primary_action_table(ui, "OK", blocked.then_some(why)) {
-                    out = Some(Outcome::Ok);
+                if d.asking {
+                    ui.label(t("pe.discard_q"));
+                    if kit::cancel_button(ui, t("pe.discard")).clicked() {
+                        out = Some(Outcome::Cancel);
+                    }
+                    if kit::cancel_button(ui, t("pe.keep")).clicked() {
+                        d.asking = false;
+                    }
+                    return;
+                }
+                let label = if !st.in_project {
+                    t("pe.load_first").to_string()
+                } else if st.elements > 0 && st.dirty {
+                    crate::tr_lang(crate::ui_lang_now(), "pe.apply_n", &[("n", &st.elements.to_string())])
+                } else {
+                    t("pe.apply").to_string()
+                };
+                if kit::primary_action_table(ui, &label, blocked.then_some(why)) {
+                    out = Some(if st.in_project { Outcome::Ok } else { Outcome::Load });
                 }
                 if kit::cancel_button(ui, t("pe.cancel")).clicked() {
-                    out = Some(Outcome::Cancel);
+                    if st.dirty {
+                        d.asking = true;
+                    } else {
+                        out = Some(Outcome::Cancel);
+                    }
                 }
                 if ui.button(t("pe.parameter")).clicked() {
                     let k = d.rows.len() + 1;
@@ -647,7 +714,11 @@ pub fn window(
             });
         });
     if !open {
-        out = Some(Outcome::Cancel);
+        if st.dirty && !d.asking {
+            d.asking = true;
+        } else {
+            out = Some(Outcome::Cancel);
+        }
     }
     out
 }
@@ -812,9 +883,12 @@ pub(crate) fn layout_probe(tab: usize) -> crate::layout_contract::Probe {
         types: vec![("D90".into(), cells("900mm", "2100mm")), ("D100".into(), cells("1m", ""))],
         tab,
         tables: vec![],
+        asking: false,
+        fault: None,
     };
+    let st = Status { in_project: true, dirty: true, elements: 12, families: vec![] };
     crate::layout_contract::probe("param_editor", |ctx| {
-        let _ = window(ctx, &th, Units::Metric, &mut d);
+        let _ = window(ctx, &th, Units::Metric, &mut d, &st);
     })
 }
 
