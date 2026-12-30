@@ -24,23 +24,53 @@ impl Win {
         let level = a.ed.level;
         let m = &mut a.ed.model;
         let wall = m
-            .add_wall(&ddc_model::WallSpec { a: (0.0, 0.0), b: (8.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (8.0, 0.0),
+                level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
             .unwrap();
         let opening = m
-            .add_opening(wall, &ddc_model::OpeningSpec { along: 2.0, width: 1.2, sill: 0.9, height: 1.4, kind: "window".into() })
+            .add_opening(
+                wall,
+                &ddc_model::OpeningSpec {
+                    along: 2.0,
+                    width: 1.2,
+                    sill: 0.9,
+                    height: 1.4,
+                    kind: "window".into(),
+                },
+            )
             .unwrap();
         m.migrate_openings_to_components().unwrap();
         let comp = m.opening_component(opening).unwrap().unwrap();
         let fid = crate::fam_params_ui::family_of(m, comp).unwrap();
         a.ed.selection = vec![Sel::Opening(opening)];
         let (ctx, th) = driven_ctx();
-        Win { a, ctx, th, opening, fid }
+        Win {
+            a,
+            ctx,
+            th,
+            opening,
+            fid,
+        }
     }
 
     fn frame(&mut self, events: Vec<Event>) -> Probe {
         let id = egui::Id::new(("ddc.dialog", "param_editor"));
         let a = &mut self.a;
-        pass_on(&self.ctx, &mut self.th, id, (1600.0, 1000.0), events, &mut |c: &egui::Context| windows(c, a))
+        pass_on(
+            &self.ctx,
+            &mut self.th,
+            id,
+            (1600.0, 1000.0),
+            events,
+            &mut |c: &egui::Context| windows(c, a),
+        )
     }
 
     fn ok(&mut self) {
@@ -55,7 +85,12 @@ impl Win {
             .unwrap_or_else(|| panic!("no OK: {:?}", p.text))
             .rect
             .center();
-        let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        let btn = |pressed| Event::PointerButton {
+            pos,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
         self.frame(vec![Event::PointerMoved(pos)]);
         self.frame(vec![btn(true)]);
         self.frame(vec![btn(false)]);
@@ -72,8 +107,17 @@ impl Win {
     /// The type of the selected window: the family also carries sizes nobody is placed with.
     fn placed(&self, d: &Draft) -> (i64, usize) {
         let m = &self.a.ed.model;
-        let t = m.component(m.opening_component(self.opening).unwrap().unwrap()).unwrap().ctype;
-        let name = m.comp_types(self.fid).unwrap().into_iter().find(|x| x.0 == t).unwrap().1;
+        let t = m
+            .component(m.opening_component(self.opening).unwrap().unwrap())
+            .unwrap()
+            .ctype;
+        let name = m
+            .comp_types(self.fid)
+            .unwrap()
+            .into_iter()
+            .find(|x| x.0 == t)
+            .unwrap()
+            .1;
         (t, d.types.iter().position(|x| x.0 == name).unwrap())
     }
 
@@ -114,7 +158,10 @@ fn a_default_a_formula_and_a_new_parameter_are_saved_and_undone() {
     assert_eq!(row(&mut w.reopened(), "Gap").formula, "");
     w.a.ed.undo();
     w.a.ed.undo();
-    assert!(!w.reopened().rows.iter().any(|r| r.name == "Gap"), "one step each");
+    assert!(
+        !w.reopened().rows.iter().any(|r| r.name == "Gap"),
+        "one step each"
+    );
 }
 
 #[test]
@@ -126,7 +173,13 @@ fn a_type_size_moves_the_hole_and_is_shown_again() {
     assert!(w.save(|d| d.types[row_of_t].1[at] = "1500mm".into()));
     assert!((w.width() - 1.5).abs() < 1e-9, "{}", w.width());
     assert_eq!(w.reopened().types[row_of_t].1[at], "1500mm");
-    assert!(w.a.ed.model.comp_type_values(t).unwrap().contains(&("Width".into(), Value::Num(1.5))));
+    assert!(w
+        .a
+        .ed
+        .model
+        .comp_type_values(t)
+        .unwrap()
+        .contains(&("Width".into(), Value::Num(1.5))));
     w.a.ed.undo();
     assert!((w.width() - 1.2).abs() < 1e-9);
 }
@@ -150,7 +203,11 @@ fn a_rename_and_a_broken_formula_save_nothing_and_keep_the_window() {
         d.types[row_of_t].1[at] = "1500mm".into();
         row(d, "Gap").name = "G2".into();
     }));
-    assert!(w.a.ed.status.as_deref().is_some_and(|s| s.contains("Gap")), "{:?}", w.a.ed.status);
+    assert!(
+        w.a.ed.status.as_deref().is_some_and(|s| s.contains("Gap")),
+        "{:?}",
+        w.a.ed.status
+    );
     assert!((w.width() - 1.2).abs() < 1e-9, "nothing half saved");
     with(|s| s.params = None);
     assert!(!w.save(|d| {
