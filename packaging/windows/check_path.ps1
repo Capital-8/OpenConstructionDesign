@@ -51,6 +51,30 @@ function Where-Ddc {
     "$(where.exe ddc 2>$null | Select-Object -First 1)"
 }
 
+# walks the wizard with Enter to its last page, takes its picture and removes the installation
+function Save-Finish($name, $lang, $mode = '/CURRENTUSER', $dir = $app) {
+    $log = "$out\$name.log"
+    Start-Process $Setup -ArgumentList $mode, "/LANG=$lang", "/LOG=$log"
+    for ($i = 0; $i -lt 8; $i++) {
+        Start-Sleep 3
+        $w = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.Name -like '*setup*' -or $_.Name -like '*.tmp') } | Select-Object -First 1
+        if (-not $w) { break }
+        [Win]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
+        if ((Get-Content $log -Raw) -match 'Installation process succeeded') { break }
+        [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
+    }
+    Start-Sleep 3
+    Check "$name reached" ((Get-Content $log -Raw) -match 'Installation process succeeded')
+    $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+    $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+    $bmp.Save((Join-Path $out "$name.png")); $g.Dispose(); $bmp.Dispose()
+    Get-Process | Where-Object { $_.Name -like '*setup*' -or $_.Name -like '*.tmp' } | Stop-Process -Force
+    Start-Sleep 2
+    Uninstall $dir
+}
+
 $original = Get-UserPath
 $processPath = $env:Path
 $base = 'C:\tools\one;%USERPROFILE%\two words;C:\tools\three'
@@ -120,7 +144,7 @@ try {
     $before = Get-UserPath
     $other = Join-Path $env:LOCALAPPDATA 'Programs\OCD other'
     Install 'folder-a'
-    Install 'folder-b' @("/DIR=$other")
+    Install 'folder-b' @("/DIR=`"$other`"")
     Check 'the old folder leaves PATH, the new one is there' ((Ours) -eq 0 -and (Ours $other) -eq 1) (Short (Get-UserPath))
     Uninstall $other
     Uninstall
@@ -149,25 +173,15 @@ try {
     Add-Type -AssemblyName System.Drawing, System.Windows.Forms
     Add-Type 'using System; using System.Runtime.InteropServices; public static class Win { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool SetProcessDPIAware(); }'
     [Win]::SetProcessDPIAware() | Out-Null
-    foreach ($lang in 'en', 'de', 'fr', 'ja', 'ar') {
-        Start-Process $Setup -ArgumentList '/CURRENTUSER', "/LANG=$lang", "/LOG=$out\page-$lang.log"
-        for ($i = 0; $i -lt 8; $i++) {
-            Start-Sleep 3
-            $w = Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and ($_.Name -like '*setup*' -or $_.Name -like '*.tmp') } | Select-Object -First 1
-            if (-not $w) { break }
-            [Win]::SetForegroundWindow($w.MainWindowHandle) | Out-Null
-            if ((Get-Content "$out\page-$lang.log" -Raw) -match 'Installation process succeeded') { break }
-            [System.Windows.Forms.SendKeys]::SendWait('{ENTER}')
-        }
-        Start-Sleep 3
-        $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
-        $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
-        $g = [System.Drawing.Graphics]::FromImage($bmp)
-        $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-        $bmp.Save((Join-Path $out "finish-$lang.png")); $g.Dispose(); $bmp.Dispose()
-        Get-Process | Where-Object { $_.Name -like '*setup*' -or $_.Name -like '*.tmp' } | Stop-Process -Force
-        Start-Sleep 2
-        Uninstall
+    Set-UserPath $base
+    foreach ($lang in 'en', 'de', 'fr', 'ja', 'ar') { Save-Finish "finish-$lang" $lang }
+    foreach ($lang in 'en', 'de') {
+        Set-UserPath $foreign
+        Save-Finish "finish-other-ddc-$lang" $lang
+        Set-UserPath ('C:\x;' + 'y' * 32740)
+        Save-Finish "finish-too-long-$lang" $lang
+        Set-UserPath $base
+        Save-Finish "finish-all-users-$lang" $lang '/ALLUSERS' (Join-Path $env:ProgramFiles 'OpenConstructionDesign')
     }
 }
 finally {
