@@ -192,7 +192,6 @@ impl Model {
         self.finish_rows(pack, only, true)
     }
 
-    /// Without `roofs` the wall areas are those of full-height rooms: a plan tag shows none.
     /// m2 cut out of the room's sides up to `height` by the outlines of its walls.
     fn void_face_area(&self, level: i64, rings: &[Vec<(f64, f64)>], height: f64) -> Result<f64, Error> {
         let mut st = self.db.prepare_cached(
@@ -240,6 +239,7 @@ impl Model {
         Ok(sum)
     }
 
+    /// Without `roofs` the wall areas are those of full-height rooms: a plan tag shows none.
     fn finish_rows(&self, pack: &NormPack, only: Option<i64>, roofs: bool) -> Result<Vec<RoomFinish>, Error> {
         let defs: Vec<_> = FINISH_PARAMS
             .iter()
@@ -301,7 +301,7 @@ impl Model {
                             side_area(b, &q.rings) * q.perimeter / outline_length(&q.rings).max(1e-300)
                         }
                         Some(_) => 0.0,
-                    } - self.void_face_area(level, &q.rings, under.get(&id).map_or(height, |_| f64::MAX / 4.0))?)
+                    } - self.void_face_area(level, &q.rings, under.get(&id).map_or(height, |_| 1e4))?)
                     .max(0.0),
                     source,
                 });
