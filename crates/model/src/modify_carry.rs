@@ -48,8 +48,8 @@ fn values(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -
     s.watermark(db, "prop")?;
     db.execute(
         "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) SELECT kind,?3,key,value,unit FROM prop \
-         WHERE kind=?1 AND ref=?2 AND key NOT IN (?4,?5) AND NOT (kind='opening' AND key='mark')",
-        params![table, old, new, crate::keys::KEY_PROP, crate::keys::MINTED_PROP],
+         WHERE kind=?1 AND ref=?2 AND key NOT IN (?4,?5,?6) AND NOT (kind='opening' AND key='mark')",
+        params![table, old, new, crate::keys::KEY_PROP, crate::keys::MINTED_PROP, crate::keys::IMPORT_MADE_PROP],
     )?;
     if has(db, "pparam_val")? {
         s.watermark(db, "pparam_val")?;

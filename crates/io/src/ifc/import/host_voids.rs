@@ -216,7 +216,7 @@ pub(super) fn ring_sketch(ring: &[(f64, f64)]) -> ddc_geom::sketch::Sketch {
 
 /// Marker (`prop`, kind `host_opening`) on openings this import made: a re-import may replace
 /// them, while openings drawn by hand stay.
-pub(in crate::ifc) const MADE_KEY: &str = "ifc.roof_void";
+pub(in crate::ifc) const MADE_KEY: &str = ddc_model::IMPORT_MADE_PROP;
 
 /// Writes the host openings of roof row `roof` inside the import batch (undo removes them and
 /// restores replaced ones). A re-import keeps an opening the roof already has and drops the

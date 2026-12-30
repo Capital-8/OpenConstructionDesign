@@ -20,7 +20,7 @@ use super::lines::{
 use super::refs::{probe, Index};
 use super::{
     doubt, failed, GeomEdit, Out, PatchError, Units, Work, DOUBT_BUILDING, DOUBT_EDIT,
-    DOUBT_NESTED, DOUBT_STRUCTURE, REASON_EXPORT, REASON_NEW, REASON_SCHEMA,
+    DOUBT_NESTED, DOUBT_STRUCTURE, REASON_EXPORT, REASON_KIND, REASON_NEW, REASON_SCHEMA,
 };
 use crate::ifc::export::sink::export_rows;
 use crate::ifc::schema_spec::IfcSchema;
@@ -49,6 +49,12 @@ const PART_AT: &str = "^";
 const NO_ADD: [&str; 2] = ["grid", "curtain_wall"];
 /// Groups: the patch writes no membership, and a group without its members says nothing.
 const GROUPS: [&str; 2] = ["zone", "mep_system"];
+/// Kinds a patch has no entity for although an exported IFC holds them.
+const EXPORT_ONLY: [&str; 23] = [
+    "iso_footing", "strip_footing", "raft", "brace", "truss", "beam_system", "toposolid", "topo_pad", "sweep", "skylight",
+    "soffit", "roof_taper", "roof_drain", "host_opening", "shaft", "rebar_set", "solid", "freeform", "gridshell",
+    "panel_system", "shell_elem", "zone", "mep_system",
+];
 const STOREY: &str = "IFCBUILDINGSTOREY";
 /// Kind of an edit of an opening that stands for a cut by a joined element.
 const CUT: &str = "cut";
@@ -1263,6 +1269,13 @@ pub(super) fn run(
     done
 }
 
+/// Why new row `id` of `table` is not in the source; no export holds an opening in a ceiling.
+fn left_out(model: &Model, table: &str, id: i64) -> Result<&'static str, PatchError> {
+    let q = "SELECT EXISTS(SELECT 1 FROM host_opening WHERE id=?1 AND host_kind='ceiling')";
+    let nowhere = table == "host_opening" && model.sql().query_row(q, [id], |r| r.get::<_, bool>(0)).map_err(failed)?;
+    Ok(if EXPORT_ONLY.contains(&table) && !nowhere { REASON_KIND } else { REASON_EXPORT })
+}
+
 #[allow(clippy::too_many_arguments)]
 fn graft(
     model: &Model,
@@ -1294,7 +1307,7 @@ fn graft(
             continue;
         }
         if GROUPS.contains(&table.as_str()) {
-            o.deny(&table, id, "", REASON_EXPORT);
+            o.deny(&table, id, "", left_out(model, &table, id)?);
             continue;
         }
         if NO_ADD.contains(&table.as_str()) {
@@ -1327,7 +1340,7 @@ fn graft(
             }
         }
         if !any {
-            o.deny(&table, id, "", REASON_EXPORT);
+            o.deny(&table, id, "", left_out(model, &table, id)?);
         }
     }
 

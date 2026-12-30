@@ -7,11 +7,13 @@ use std::f64::consts::FRAC_PI_2;
 use std::fs;
 
 use ddc_geom::nurbs::{self, Trim};
-use ddc_geom::v3;
+use ddc_geom::sketch::{Sketch, SketchCurve};
+use ddc_geom::wall_edit::Sweep;
+use ddc_geom::{v2, v3};
 use ddc_io::ifc::patch::{has_changes, patch_file};
 use ddc_io::ifc::{export_ifc, import_ifc, import_ifc_file};
 use ddc_model::{
-    BeamLayout, BeamSystemSpec, BraceSpec, FootingSpec, FootingStep, FreeformSpec, Just, LayerSpec, Model, RaftSpec,
+    BeamLayout, BeamSystemSpec, BraceSpec, FootingSpec, FootingStep, FreeformSpec, Just, LayerSpec, Model, OpeningHost, PasteOpts, PlaceLevel, RaftSpec,
     RoofKind, RoofSpec, RoomSpec, ShaftSpec, ShellKind, ShellLayer, ShellSide, SkylightSpec, SolidForm, SolidFrame, SolidSection,
     SolidSpec, StripFootingSpec, SystemKind, TaperSpec, TopoSpec, TrussChord, TrussSpec, TrussWeb, WallSpec,
     ZoneSpec,
@@ -59,6 +61,22 @@ fn vault(m: &mut Model) -> i64 {
         origin: "preset".into(),
     })
     .unwrap()
+}
+
+/// A square opening in the first roof.
+fn opening(m: &mut Model, x: f64) {
+    let p = [v2(x, 0.5), v2(x + 1.0, 0.5), v2(x + 1.0, 1.5), v2(x, 1.5)];
+    let sk = Sketch { curves: (0..4).map(|i| SketchCurve::Line { a: p[i], b: p[(i + 1) % 4] }).collect() };
+    let roof = one(m, "SELECT MIN(id) FROM roof");
+    m.add_host_opening(OpeningHost::Roof(roof), &sk, false).unwrap();
+}
+
+fn drained(m: &mut Model) {
+    let level = level(m);
+    let (ring, axis) = (ring(0.0, 0.0, 6.0, 4.0), (1.0, 0.0));
+    let t = TaperSpec { level, slab: None, ring, offset: 0.0, slope: 0.02, t_min: 0.05, axis, material: None };
+    let t = m.add_taper(&t).unwrap();
+    m.add_drain(t, (3.0, 2.0)).unwrap();
 }
 
 type Build = fn(&mut Model);
@@ -198,7 +216,7 @@ const NAMED: &[(&str, Build)] = &[
             ifc: None,
             frame: SolidFrame::default(),
             form: SolidForm::Extrusion {
-                profile: SolidSection::polygon(vec![(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)]),
+                profile: SolidSection::polygon(vec![v2(0.0, 0.0), v2(1.0, 0.0), v2(1.0, 1.0), v2(0.0, 1.0)]),
                 start: 0.0,
                 end: 0.5,
             },
@@ -214,6 +232,13 @@ const NAMED: &[(&str, Build)] = &[
         let s = m.shell_on_host(host, ShellKind::Slab, layers, ShellSide::Reverse, vec![], "Shell").unwrap();
         m.add_shell_elem(&s).unwrap();
     }),
+    ("host_opening", |m| opening(m, 2.0)),
+    ("wall_sweep", |m| {
+        let wall = one(m, "SELECT MIN(id) FROM wall");
+        let profile = vec![v2(0.0, 0.0), v2(0.05, 0.0), v2(0.05, 0.1), v2(0.0, 0.1)];
+        m.add_wall_sweep(wall, &Sweep { profile, s0: 0.0, s1: 4.0, reveal: false, left: true }).unwrap();
+    }),
+    ("roof_drain", drained),
     ("mep_system", |m| {
         m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
     }),
@@ -234,6 +259,11 @@ enum Fate {
 }
 
 fn fate(table: &str, build: Build) -> Fate {
+    fate_on(table, |_| {}, build)
+}
+
+/// The same with `more` in the file the project came from.
+fn fate_on(table: &str, more: Build, build: Build) -> Fate {
     let dir = std::env::temp_dir().join(format!("ddc-new-kind-{table}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -243,6 +273,7 @@ fn fate(table: &str, build: Build) -> Fate {
     base.add_level("L2", 3.0).unwrap();
     wall(&mut base, 0.0);
     roof(&mut base, 0.0);
+    more(&mut base);
     fs::write(&src, export_ifc(&base).unwrap()).unwrap();
 
     let mut m = Model::open(dir.join("w.ddc").to_str().unwrap()).unwrap();
@@ -250,7 +281,9 @@ fn fate(table: &str, build: Build) -> Fate {
     let key = m.sources().unwrap().remove(0).source;
     assert!(!has_changes(&m, &key, &src).unwrap(), "{table}: a fresh import has nothing to save");
     let rows = format!("SELECT count(*) FROM {table}");
-    let before = one(&m, &rows);
+    // the table of wall sweeps comes with the first of them
+    let known = one(&m, &format!("SELECT count(*) FROM sqlite_master WHERE name='{table}'")) > 0;
+    let before = if known { one(&m, &rows) } else { 0 };
     build(&mut m);
     assert_eq!(one(&m, &rows), before + 1, "{table}: the fixture adds one row");
     let id = one(&m, &format!("SELECT MAX(id) FROM {table}"));
@@ -287,4 +320,53 @@ fn a_new_element_of_any_kind_is_in_the_source_or_named_as_not_written() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+fn skylight(m: &mut Model) {
+    let roof = one(m, "SELECT MIN(id) FROM roof");
+    m.add_skylight(&SkylightSpec { roof, center: (3.0, 1.0), width: 1.0, length: 1.2, curb: 0.15 }).unwrap();
+}
+
+fn copied(m: &mut Model, table: &str) {
+    let id = one(m, &format!("SELECT MIN(id) FROM {table}"));
+    let clip = m.clip_copy(&[(table, id)]).unwrap();
+    let r = m.clip_paste(&clip, &PasteOpts { dx: 3.0, dy: 0.0, level: PlaceLevel::Same }).unwrap();
+    assert!(r.skipped.is_empty(), "{:?}", r.skipped);
+}
+
+#[test]
+fn a_pasted_copy_of_an_imported_skylight_is_named() {
+    assert_eq!(fate_on("skylight", skylight, |m| copied(m, "skylight")), Fate::Named);
+}
+
+#[test]
+fn an_opening_saved_with_its_new_roof_is_not_named_later() {
+    let dir = std::env::temp_dir().join(format!("ddc-new-kind-held-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let (src, out) = (dir.join("a.ifc"), dir.join("out.ifc"));
+    let mut base = Model::open(":memory:").unwrap();
+    base.add_level("L1", 0.0).unwrap();
+    wall(&mut base, 0.0);
+    fs::write(&src, export_ifc(&base).unwrap()).unwrap();
+    let mut m = Model::open(dir.join("w.ddc").to_str().unwrap()).unwrap();
+    import_ifc_file(&mut m, &src).unwrap();
+    let key = m.sources().unwrap().remove(0).source;
+    roof(&mut m, 0.0);
+    opening(&mut m, 2.0);
+
+    let p = patch_file(&m, &key, &src, &out, None).unwrap();
+    assert!(!p.will_not.iter().any(|w| w.0 == "host_opening"), "{:?}", p.will_not);
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, &fs::read(&out).unwrap()).unwrap();
+    assert_eq!(one(&back, "SELECT count(*) FROM host_opening"), 1);
+    let plan = m.plan_source_rebase(&key, &p.unwritten, &p.linked).unwrap();
+    m.apply_source_rebase(&key, &plan).unwrap();
+    assert!(m.openings_not_in_source(&key).unwrap().is_empty());
+
+    opening(&mut m, 5.0);
+    let new = one(&m, "SELECT MAX(id) FROM host_opening");
+    let roof = one(&m, "SELECT id FROM roof");
+    assert_eq!(m.openings_not_in_source(&key).unwrap(), [(new, "roof".to_string(), roof)]);
+    let _ = fs::remove_dir_all(&dir);
 }
