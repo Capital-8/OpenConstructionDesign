@@ -730,15 +730,17 @@ fn body(
                 }
                 if open {
                     for &i in &g.items {
-                        ui.horizontal(|ui| {
-                            ui.add_space(ui.spacing().indent);
-                            let text = row_text(a, w.fed.as_ref(), &w.all[i]);
-                            if ui
-                                .add(egui::Button::selectable(w.sel == Some(i), text).wrap())
-                                .clicked()
-                            {
-                                ask.show = Some(i);
-                            }
+                        crate::ui_kit::lazy_row(ui, egui::Id::new(("coord.row", i)), |ui| {
+                            ui.horizontal(|ui| {
+                                ui.add_space(ui.spacing().indent);
+                                let text = row_text(a, w.fed.as_ref(), &w.all[i]);
+                                if ui
+                                    .add(egui::Button::selectable(w.sel == Some(i), text).wrap())
+                                    .clicked()
+                                {
+                                    ask.show = Some(i);
+                                }
+                            });
                         });
                     }
                 }
