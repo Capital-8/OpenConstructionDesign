@@ -511,7 +511,7 @@ mod tests {
         clear();
         set(&a.ed, "Wall".into(), vec![Act::Type(Fam::Wall, wtype)]);
         assert!(!esc_is_taken(&a, &ctx));
-        a.plan.b.ms = Some(crate::tools::measure::MeasureTool::new(crate::tools::measure::Mode::Clear));
+        a.plan.b.ms = Some(crate::tools::measure::MeasureTool::new(crate::edit3d::measure_saved::Mode::Clear));
         let esc = || egui::RawInput {
             events: vec![egui::Event::Key {
                 key: egui::Key::Escape,
