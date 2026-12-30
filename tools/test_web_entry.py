@@ -609,6 +609,52 @@ console.log(JSON.stringify(said));"""
         out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
         self.assertEqual(json.loads(out), {k: bool(v[4]) for k, v in cases.items()})
 
+    def test_two_fingers_on_a_standalone_page_move_the_view_and_press_nothing(self):
+        # the order a browser gives: pointer event, then touch event, per finger and step
+        script = f"""import {{ attachTouch }} from {json.dumps((WEB / "device.js").as_uri())};
+class E {{ constructor(type, init) {{ this.type = type; Object.assign(this, init); }} }}
+globalThis.PointerEvent = globalThis.MouseEvent = globalThis.WheelEvent = E;
+const on = {{}}, got = [], seen = [];
+const canvas = {{ dispatchEvent: (e) => got.push(e) }};
+const target = {{ addEventListener: (t, f) => (on[t] ||= []).push(f), removeEventListener() {{}} }};
+attachTouch(target, canvas, {{ hold: true }});
+const send = (type, id, x, y) => {{
+  const e = {{ type, target: canvas, pointerId: id, pointerType: "touch", clientX: x, clientY: y, preventDefault() {{}},
+    stopImmediatePropagation() {{ this.taken = true; }} }};
+  for (const f of on[type] || []) f(e);
+  if (!e.taken) seen.push(type);
+}};
+const finger = (pointer, touch, id, x, y) => {{ send(pointer, id, x, y); send(touch, id, x, y); }};
+const take = () => got.splice(0).map((e) => [e.type, e.pointerType || "", e.clientX, e.clientY, Math.round(e.deltaX || 0), Math.round(e.deltaY || 0), !!e.ctrlKey]);
+const wait = () => new Promise((r) => setTimeout(r, 250));
+finger("pointerdown", "touchstart", 1, 100, 200);
+finger("pointerdown", "touchstart", 2, 200, 200);
+await wait();
+finger("pointermove", "touchmove", 2, 300, 200);
+const pinch = take();
+finger("pointerup", "touchend", 2, 300, 200);
+finger("pointerup", "touchend", 1, 100, 200);
+const end = take();
+finger("pointerdown", "touchstart", 3, 10, 10);
+finger("pointerup", "touchend", 3, 10, 10);
+const tap = take();
+finger("pointerdown", "touchstart", 4, 10, 10);
+finger("pointermove", "touchmove", 4, 60, 10);
+finger("pointerdown", "touchstart", 5, 200, 10);
+finger("pointerup", "touchend", 5, 200, 10);
+finger("pointerup", "touchend", 4, 60, 10);
+console.log(JSON.stringify({{ pinch, end, tap, drag: take(), seen }}));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        run = json.loads(out)
+        # fingers 100 -> 200 apart, their middle 50 to the right: nothing pressed, a pan and a zoom of two
+        self.assertEqual(run["pinch"], [["mousemove", "mouse", 200, 200, 0, 0, False], ["wheel", "", 200, 200, -50, 0, False],
+                                        ["wheel", "", 200, 200, 0, -69, True]])
+        self.assertEqual([e[0] for e in run["end"]], ["mouseleave"])
+        self.assertEqual([e[:2] for e in run["tap"]], [["pointerdown", "mouse"], ["pointerup", "mouse"], ["mouseleave", "mouse"]])
+        # one finger draws; a second one that comes late neither gestures nor presses
+        self.assertEqual([e[0] for e in run["drag"]], ["pointerdown", "mousemove", "pointerup", "mouseleave"])
+        self.assertEqual(run["seen"], [])
+
     def test_every_page_asks_the_one_rule(self):
         for page in ("index.html", "site.html", "demo.html", "entry.js"):
             text = (WEB / page).read_text(encoding="utf-8")

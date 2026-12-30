@@ -225,7 +225,8 @@
     await paint();
     ed.set_project_name(t.name);
     // a bundle of another version may lack the file: the editor starts all the same
-    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await device;
+    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {}, attachTouch = () => {} } = await device;
+    attachTouch(document.body, $("ddc"), { hold: true });
     const small = lookOnly();
     ed.set_view_only(small);
     // the canvas has no text for screen readers: the page reads the project, the level and the selection aloud
