@@ -22,6 +22,7 @@
 
 <p align="center">
   <a href="https://www.opensourcealternatives.to"><img src="https://www.opensourcealternatives.to/badge-osa.svg" alt="As seen on Open Source Alternatives"></a>
+  <a href="https://mcpservers.org/servers/datadrivenconstruction/openconstructiondesign"><img src="https://mcpservers.org/badge.svg" alt="Listed on mcpservers.org"></a>
 </p>
 
 <p align="center">
