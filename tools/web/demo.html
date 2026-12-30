@@ -214,9 +214,12 @@
     enter(2); await paint();
     ed = new WebEditor();
     ed.on_assets((json) => JSON.parse(json).forEach((path) => asset(path)));
+    // a bundle of another version may lack the file: the editor starts all the same
+    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await device;
+    const small = lookOnly();
     // the chat is in view at the start, saying AI is off here; a phone keeps the drawing and shows the tab only
     try {
-      if (matchMedia("(min-width: 900px) and (any-pointer: fine)").matches && localStorage.getItem("ddc.prefs") === null) localStorage.setItem("ddc.prefs", "ai_panel_open=1\n");
+      if (!small && matchMedia("(min-width: 900px)").matches && localStorage.getItem("ddc.prefs") === null) localStorage.setItem("ddc.prefs", "ai_panel_open=1\n");
     } catch { /* private window */ }
     await ed.start("ddc", false, false);
     ed.set_locale(lang);
@@ -226,9 +229,6 @@
     ed.show_model();
     await paint();
     ed.set_project_name(t.name);
-    // a bundle of another version may lack the file: the editor starts all the same
-    const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await device;
-    const small = lookOnly();
     ed.set_view_only(small);
     // the canvas has no text for screen readers: the page reads the project, the level and the selection aloud
     const live = $("live");
@@ -252,7 +252,7 @@
     if (stopped) throw new Error("stopped");
     // the first view is 3D; a phone and a browser without a graphics card keep the plan, their 3D takes long
     const view = q.get("view");
-    if (view === "3d" || (view !== "plan" && matchMedia("(min-width: 900px) and (any-pointer: fine)").matches && hasGpu())) await show3d();
+    if (view === "3d" || (view !== "plan" && !small && matchMedia("(min-width: 900px)").matches && hasGpu())) await show3d();
     within = 1; step = 5; clearInterval(tick); show();
     const keep = () => { try { localStorage.setItem(KEY, ed.locale()); } catch { /* private window */ } };
     addEventListener("pagehide", keep);
@@ -287,7 +287,7 @@
       const c = $("ddc"), three = { key: "3", code: "Digit3", ctrlKey: true, bubbles: true, cancelable: true };
       c.focus();
       // a window without focus gets no focus event: a drawn frame tells the editor the canvas has it
-      ed.revision();
+      ed.levels();
       await paint(); await paint();
       c.dispatchEvent(new KeyboardEvent("keydown", three));
       await paint();
