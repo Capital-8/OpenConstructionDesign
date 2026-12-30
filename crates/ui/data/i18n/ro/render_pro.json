@@ -25,6 +25,8 @@
  "render_pro.date": "Data",
  "render_pro.date_tip": "An-lună-zi, de exemplu 2026-06-21.",
  "render_pro.hour": "Ora din zi",
+ "render_pro.time_zone": "Fus orar (ore față de UTC)",
+ "render_pro.summer_time": "Ora de vară",
  "render_pro.azimuth": "Direcția soarelui de la nordul geografic",
  "render_pro.altitude": "Înălțimea soarelui",
  "render_pro.sun_strength": "Intensitatea soarelui",

@@ -25,6 +25,8 @@
  "render_pro.date": "วันที่",
  "render_pro.date_tip": "ปี-เดือน-วัน เช่น 2026-06-21",
  "render_pro.hour": "เวลาของวัน",
+ "render_pro.time_zone": "เขตเวลา (ชั่วโมงจาก UTC)",
+ "render_pro.summer_time": "เวลาออมแสง",
  "render_pro.azimuth": "ทิศทางดวงอาทิตย์จากทิศเหนือจริง",
  "render_pro.altitude": "ความสูงดวงอาทิตย์",
  "render_pro.sun_strength": "ความแรงของดวงอาทิตย์",

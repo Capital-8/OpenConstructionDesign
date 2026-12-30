@@ -50,6 +50,14 @@ pub fn turn_sun(mut u: FrameUniforms, north_deg: f64) -> FrameUniforms {
     u
 }
 
+/// Towards the sun (east, north, up) at a place by its clock.
+pub fn place_sun(lat: f64, lon: f64, date: &str, hour: f64, tz: f64, dst: bool) -> Vec3 {
+    let day = u32::from(day_of_year(date).unwrap_or(172));
+    let year = date.get(..4).and_then(|y| y.parse().ok()).unwrap_or(ddc_io::site::sun::REF_YEAR);
+    let d = ddc_io::site::sun::sun_at_place(lat, lon, year, day, hour, tz, dst).dir();
+    Vec3::new(d[0] as f32, d[1] as f32, d[2] as f32)
+}
+
 /// The frame of the realistic style with the settings `r`; `sky` is the one of the view bar.
 /// The default settings give the frame as it was.
 pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameUniforms {
@@ -57,10 +65,7 @@ pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameU
     let own_sun = r.sun != SunSetting::Sky;
     let mut u = match &r.sun {
         SunSetting::Sky => u,
-        SunSetting::Place { lat, date, hour, .. } => {
-            let day = day_of_year(date).unwrap_or(172);
-            u.with_sun(ddc_render::sun::SunAt { latitude: *lat as f32, day, hour: *hour as f32 })
-        }
+        SunSetting::Place { lat, lon, date, hour, tz, dst } => u.with_sun_dir(place_sun(*lat, *lon, date, *hour, *tz, *dst)),
         SunSetting::Angle { azimuth, altitude } => u.with_sun_dir(sun_dir(*azimuth, *altitude)),
     };
     if own_sun || r.turbidity.is_some() || r.shadow_softness != d.shadow_softness {

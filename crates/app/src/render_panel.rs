@@ -85,16 +85,21 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
     ui_kit::kv_dropdown(ui, &tr("sun"), "render_pro.sun", &mut s, &refs);
     if s != was {
         r.sun = match s {
-            1 => SunSetting::Place { lat: 48.0, lon: 11.0, date: "2026-06-21".into(), hour: 15.0 },
+            1 => SunSetting::Place { lat: 48.0, lon: 11.0, date: "2026-06-21".into(), hour: 15.0, tz: 1.0, dst: false },
             2 => SunSetting::Angle { azimuth: 200.0, altitude: 35.0 },
             _ => SunSetting::Sky,
         };
         changed = true;
     }
     match &mut r.sun {
-        SunSetting::Place { lat, lon, date, hour } => {
+        SunSetting::Place { lat, lon, date, hour, tz, dst } => {
             changed |= num(ui, "latitude", lat, -90.0, 90.0, 2, 1.0, "°");
+            let was = *lon;
             changed |= num(ui, "longitude", lon, -180.0, 180.0, 2, 1.0, "°");
+            // a zone nobody typed follows the longitude
+            if *lon != was && *tz == SunSetting::zone_of(was) {
+                *tz = SunSetting::zone_of(*lon);
+            }
             // the typed text lives until it is applied; a wrong date is not taken
             let id = egui::Id::new("render_pro.date");
             let mut buf = ui.data_mut(|m| m.get_temp::<String>(id)).unwrap_or_else(|| date.clone());
@@ -109,6 +114,11 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
                 None => ui.data_mut(|m| m.insert_temp(id, buf)),
             }
             changed |= num(ui, "hour", hour, 0.0, 24.0, 2, 0.25, "h");
+            changed |= num(ui, "time_zone", tz, -12.0, 14.0, 2, 1.0, "h");
+            if let Some(on) = ui_kit::kv_check(ui, &tr("summer_time"), Some(*dst)) {
+                *dst = on;
+                changed = true;
+            }
         }
         SunSetting::Angle { azimuth, altitude } => {
             changed |= num(ui, "azimuth", azimuth, 0.0, 360.0, 1, 5.0, "°");
@@ -190,8 +200,9 @@ fn at_project_place(place: (f64, f64), was: &SunSetting, next: &mut SunSetting) 
     if matches!(was, SunSetting::Place { .. }) || place == (0.0, 0.0) {
         return;
     }
-    if let SunSetting::Place { lat, lon, .. } = next {
+    if let SunSetting::Place { lat, lon, tz, .. } = next {
         (*lat, *lon) = place;
+        *tz = SunSetting::zone_of(place.1);
     }
 }
 
@@ -236,7 +247,7 @@ mod tests {
 
     #[test]
     fn a_sun_by_place_starts_where_the_project_stands() {
-        let place = |lat, lon| SunSetting::Place { lat, lon, date: "2026-06-21".into(), hour: 15.0 };
+        let place = |lat, lon| SunSetting::Place { lat, lon, date: "2026-06-21".into(), hour: 15.0, tz: SunSetting::zone_of(lon), dst: false };
         let mut next = place(48.0, 11.0);
         at_project_place((-33.9, 151.2), &SunSetting::Sky, &mut next);
         assert_eq!(next, place(-33.9, 151.2));

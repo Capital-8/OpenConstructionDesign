@@ -1360,10 +1360,9 @@ fn view_sun(v: &crate::viewport::Viewport, north_deg: f64) -> Option<[f32; 3]> {
     };
     if v.nav.style == ddc_render::VisualStyle::Realistic {
         match &v.settings.sun {
-            SunSetting::Place { lat, date, hour, .. } => {
-                let day = crate::render_look::day_of_year(date).unwrap_or(172);
-                let at = ddc_render::sun::SunAt { latitude: *lat as f32, day, hour: *hour as f32 };
-                return at.to_sun().map(|d| plan(d.to_array()));
+            SunSetting::Place { lat, lon, date, hour, tz, dst } => {
+                let d = crate::render_look::place_sun(*lat, *lon, date, *hour, *tz, *dst);
+                return (d.z > 0.0).then(|| plan(d.to_array()));
             }
             SunSetting::Angle { azimuth, altitude } => {
                 let d = crate::render_look::sun_dir(*azimuth, *altitude);

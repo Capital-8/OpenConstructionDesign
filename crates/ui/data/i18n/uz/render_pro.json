@@ -25,6 +25,8 @@
  "render_pro.date": "Sana",
  "render_pro.date_tip": "Yil-oy-kun, masalan 2026-06-21.",
  "render_pro.hour": "Kun vaqti",
+ "render_pro.time_zone": "Vaqt mintaqasi (UTC dan soat)",
+ "render_pro.summer_time": "Yozgi vaqt",
  "render_pro.azimuth": "Haqiqiy shimoldan quyosh yo'nalishi",
  "render_pro.altitude": "Quyosh balandligi",
  "render_pro.sun_strength": "Quyosh kuchi",
