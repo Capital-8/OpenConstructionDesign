@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.6
+
+- A dimension picked along a slanted wall measures the wall itself; before, it gave the horizontal or vertical projection.
+
 ## 2.1.5 (2026-12-29)
 
 ### What changes in existing projects

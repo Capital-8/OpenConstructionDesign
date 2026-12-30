@@ -36,6 +36,8 @@ pub struct DimTool {
     pub r: f64,
     /// Face mode takes the face away from the cursor (Tab: near face, axis, far face).
     pub far: bool,
+    /// Direction of the wall each picked reference lies on.
+    slants: Vec<(DimRef, V2)>,
 }
 
 pub enum DimOut {
@@ -88,6 +90,7 @@ impl DimTool {
             mode,
             attach: Attach::Face,
             refs: vec![],
+            slants: vec![],
             cursor: v2(0.0, 0.0),
             r: 0.15,
             far: false,
@@ -137,8 +140,26 @@ impl DimTool {
         }
     }
 
-    /// Chain direction: along the larger spread of references.
+    /// Along the walls, when every reference lies on one slanted line of walls running that way.
+    fn aligned(&self) -> Option<V2> {
+        let o = self.refs.first()?.1;
+        let far = self.refs.iter().map(|r| r.1 - o).max_by(|a, b| a.len().total_cmp(&b.len()))?;
+        let t = far * (1.0 / far.len().max(1e-12));
+        if t.x.abs() < 0.02 || t.y.abs() < 0.02 {
+            return None;
+        }
+        let along = |r: &(DimRef, V2)| {
+            (r.1 - o).cross(t).abs() < 1e-3
+                && self.slants.iter().any(|s| s.0 == r.0 && s.1.cross(t).abs() < 1e-3)
+        };
+        self.refs.iter().all(along).then_some(if t.x > 0.0 { t } else { t * -1.0 })
+    }
+
+    /// Chain direction: along slanted walls, else along the larger spread of references.
     pub fn dir(&self) -> V2 {
+        if let Some(t) = self.aligned() {
+            return t;
+        }
         let xs = self.refs.iter().map(|r| r.1.x);
         let ys = self.refs.iter().map(|r| r.1.y);
         let span = |it: &mut dyn Iterator<Item = f64>| {
@@ -181,9 +202,10 @@ impl DimTool {
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> DimOut {
         match self.mode {
             DimMode::Linear => {
-                if let Some(rf) = self.pick_ref(ed, p, r) {
-                    if !self.refs.iter().any(|x| x.0 == rf.0) {
-                        self.refs.push(rf);
+                if let Some((dim_ref, at, (a, b))) = self.pick(ed, p, r) {
+                    if !self.refs.iter().any(|x| x.0 == dim_ref) {
+                        self.slants.push((dim_ref, (b - a) * (1.0 / (b - a).len().max(1e-12))));
+                        self.refs.push((dim_ref, at));
                     }
                     return DimOut::Nothing;
                 }
@@ -1195,6 +1217,20 @@ mod tests {
         assert!(matches!(t.click(&mut ed, top, 0.15), DimOut::Done(1)), "the arc is picked at its middle");
         let mut t = DimTool::new(DimMode::Radial);
         assert!(matches!(t.click(&mut ed, mid, 0.15), DimOut::Done(1)), "the chord centre picks the arc wall too");
+    }
+
+    /// A wall at a slant reads its own length, not its shadow on an axis.
+    #[test]
+    fn a_slanted_wall_is_measured_along_itself() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (3.0, 4.0))]);
+        let mut t = DimTool::new(DimMode::Linear);
+        for p in [v2(0.0, 0.0), v2(3.0, 4.0)] {
+            assert!(matches!(t.click(&mut ed, p, 0.15), DimOut::Nothing));
+        }
+        assert!(matches!(t.click(&mut ed, v2(0.0, 4.0), 0.15), DimOut::Done(1)));
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        assert!((d.geom.value() - 5.0).abs() < 1e-6, "{}", d.geom.value());
     }
 
     #[test]
