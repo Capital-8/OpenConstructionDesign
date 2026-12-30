@@ -58,7 +58,7 @@ impl Files<'_> {
                     return Err(format!("{}: {e}", out.display()));
                 }
             }
-            _ => live.save_copy(out)?,
+            _ => live.save_unconfirmed(out)?,
         }
         *self.saved = Saved { stamp: stamp(out), current: true };
         Ok(())
@@ -89,7 +89,7 @@ fn snapshot(live: &LiveProject, input: Option<&Path>) -> Result<Snapshot, String
     if let Some(p) = input.filter(|_| live.queued() == 0) {
         return Ok(Snapshot { path: p.to_path_buf(), made: false });
     }
-    let path = std::env::temp_dir().join(format!("ddc_served_{}.ddc", std::process::id()));
+    let path = ddc_app::ai::headless::scratch_file("ddc_served");
     let _ = std::fs::remove_file(&path);
     live.save_copy(&path)?;
     Ok(Snapshot { path, made: true })

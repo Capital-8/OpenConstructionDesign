@@ -394,7 +394,11 @@ pub fn bridge(port: u16, a: &McpArgs) -> io::Result<bool> {
     let mut local: Option<Local> = None;
     let mut open = |args: &Value| -> Result<Opened, String> {
         let path = args["path"].as_str().filter(|p| !p.trim().is_empty()).ok_or("open_project_file needs a path")?;
-        let (project, out, before) = choose(Path::new(path), args["overwrite"].as_bool().unwrap_or(false))?;
+        let overwrite = args["overwrite"].as_bool().unwrap_or(false);
+        if overwrite && !a.allow_overwrite && Path::new(path).exists() {
+            return Err("saving back into an existing file needs your user: they add --allow-overwrite to the server's arguments. Without overwrite the changes go to a new file beside it".into());
+        }
+        let (project, out, before) = choose(Path::new(path), overwrite)?;
         let mut text = note(project.as_deref(), &out);
         if let Some(b) = &before {
             text += &format!(" The file as it was is kept in {}.", b.display());

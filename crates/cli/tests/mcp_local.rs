@@ -296,7 +296,12 @@ fn a_project_open_in_the_editor_is_not_overwritten() {
     let before = std::fs::read(&house).unwrap();
     let claim = ddc_model::ProjectLock::acquire(&house).unwrap();
     let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port().to_string();
-    let mut a = Client::start(&["--port", &port], &d);
+    let mut plain = Client::start(&["--port", &port], &d);
+    plain.open();
+    let (err, text) = plain.call("open_project_file", json!({"path": house.to_string_lossy(), "overwrite": true}));
+    assert!(err && text.contains("--allow-overwrite"), "{text}");
+    plain.close();
+    let mut a = Client::start(&["--port", &port, "--allow-overwrite"], &d);
     a.open();
     a.id += 1;
     let open = json!({"jsonrpc": "2.0", "id": a.id, "method": "tools/call", "params": {"name": "open_project_file", "arguments": {"path": house.to_string_lossy(), "overwrite": true}}});

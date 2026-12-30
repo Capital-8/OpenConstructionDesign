@@ -207,7 +207,7 @@ const HELP_TAIL: &str = "\n  ddc tool <name> [<json>|@file.json] [--project <in.
       (build with --features ai) Checks the connection of an AI client to the running editor step
       by step (server on, the editor's own, token, handshake, tool list, a call through the
       window) and says what is wrong and what to do. Exit 0 connected, 1 not.
-  ddc mcp stdio [--port N] [--core | --compact]
+  ddc mcp stdio [--port N] [--core | --compact] [--allow-overwrite]
       (build with --features ai) The editor's MCP server over stdin and stdout for an AI client
       that starts a program: reads the current token itself and answers at once, also while the
       editor is closed.

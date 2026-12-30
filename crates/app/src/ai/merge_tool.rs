@@ -108,6 +108,15 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
     Ok(o.finish().into())
 }
 
+/// A source path as the project holds it. A network one is not read on the file's word alone:
+/// the project may come from somebody else.
+fn stored_source(path: &str) -> Result<std::path::PathBuf, String> {
+    if path.starts_with(r"\\") || path.starts_with("//") {
+        return Err(format!("{}: the stored source is on a network; ask your user to re-import it from the Origin panel", fmt::text(path)));
+    }
+    Ok(std::path::PathBuf::from(path))
+}
+
 /// `source_reimport`: an imported source read again from its file and merged as Re-import in the
 /// Origin panel does: IFC natively, other formats through their reader module; one undo step.
 pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
@@ -125,7 +134,7 @@ pub fn source_reimport(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, Str
     };
     let path = match a["path"].as_str() {
         Some(p) => super::tools_write::local_file_arg(p, c.project_file().as_deref())?,
-        None => std::path::PathBuf::from(&info.path),
+        None => stored_source(&info.path)?,
     };
     if !crate::source_watch::is_ifc(&path) && !has_reader(&path) {
         let ext = path.extension().map_or_else(String::new, |e| e.to_string_lossy().to_ascii_lowercase());
@@ -226,5 +235,16 @@ mod tests {
         assert_eq!(element_arg("wall:x"), None);
         assert_eq!(pick_arg(&json!("theirs"), "pick"), Ok(Pick::Theirs));
         assert!(pick_arg(&json!("both"), "pick").is_err());
+    }
+}
+
+#[cfg(test)]
+mod stored_source_tests {
+    #[test]
+    fn a_stored_network_path_is_left_to_the_user() {
+        for p in [r"\\host\share\a.ifc", "//host/share/a.ifc"] {
+            assert!(super::stored_source(p).unwrap_err().contains("network"), "{p}");
+        }
+        assert!(super::stored_source(r"C:\models\a.ifc").is_ok());
     }
 }

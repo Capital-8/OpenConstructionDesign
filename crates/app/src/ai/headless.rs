@@ -639,7 +639,7 @@ fn tool_run(project: Option<&Path>, attach: &[std::path::PathBuf]) -> Result<(Ed
 /// A tool session on a snapshot of `ed` with `files` attached; the file is the session's copy, removed by the caller.
 fn session_on(ed: &Editor, files: Vec<Arc<crate::ai::attach::AttachData>>) -> Result<(crate::ai::session::pure_exec::PureRun, std::path::PathBuf), String> {
     use crate::ai::session::pure_exec::PureRun;
-    let base = ddc_model::temp_dir().join(format!("ddc_tool_{}.ddc", ddc_model::process_id()));
+    let base = scratch_file("ddc_tool");
     let _ = std::fs::remove_file(&base);
     ed.model.snapshot_to(&base).map_err(|e| format!("snapshot: {e}"))?;
     let cfg = SessionCfg {
@@ -768,7 +768,7 @@ fn apply_guarded(
 fn before_apply(ed: &Editor) -> Result<std::path::PathBuf, String> {
     static COPIES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let was = ddc_model::temp_dir().join(format!("ddc_was_{}_{n}.ddc", ddc_model::process_id()));
+    let was = scratch_file(&format!("ddc_was_{n}"));
     let _ = std::fs::remove_file(&was);
     ed.model.snapshot_to(&was).map_err(|e| format!("snapshot: {e}"))?;
     Ok(was)
@@ -855,7 +855,7 @@ impl LiveProject {
             return Err("apply: the project changed under the queued work".to_string());
         }
         let n = COPIES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        let copy = ddc_model::temp_dir().join(format!("ddc_serve_{}_{n}.ddc", ddc_model::process_id()));
+        let copy = scratch_file(&format!("ddc_serve_{n}"));
         let _ = std::fs::remove_file(&copy);
         let done = self
             .ed
@@ -952,6 +952,14 @@ pub fn calls_attached(project: Option<&Path>, out: Option<&Path>, attach: &[std:
     drop(run);
     let _ = std::fs::remove_file(&base);
     rep
+}
+
+/// A file name in the temp folder that nobody else can tell in advance.
+pub fn scratch_file(stem: &str) -> std::path::PathBuf {
+    use std::hash::{BuildHasher, Hasher};
+    // seeded from the system's random source, anew for every call
+    let r = std::collections::hash_map::RandomState::new().build_hasher().finish();
+    ddc_model::temp_dir().join(format!("{stem}_{}_{r:016x}.ddc", ddc_model::process_id()))
 }
 
 #[cfg(test)]

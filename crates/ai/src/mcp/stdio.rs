@@ -193,7 +193,7 @@ impl Bridge {
                         "description": "Works without the editor window: opens or creates a project file at this path and switches to the editor's full tool list (also callable by name at once). An existing file is left as it is and the changes go to a new file beside it, unless overwrite is true.",
                         "inputSchema": {"type": "object", "required": ["path"], "properties": {
                             "path": {"type": "string", "description": "a .ddc project file; a new one is created"},
-                            "overwrite": {"type": "boolean", "description": "true: save back into an existing file (a copy of it is kept beside it)"},
+                            "overwrite": {"type": "boolean", "description": "true: save back into an existing file (a copy of it is kept beside it); only where the user started the server with --allow-overwrite"},
                         }},
                     }));
                 }

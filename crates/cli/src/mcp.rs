@@ -12,7 +12,7 @@ use ddc_ai::mcp::check::{self, local_token, stored_settings};
 use crate::{EXIT_FAILED, EXIT_OK, EXIT_PARTIAL};
 
 pub const USAGE: &str = "ddc mcp check [--port N] [--wait S] [--json]
-ddc mcp stdio [--port N] [--core | --compact]
+ddc mcp stdio [--port N] [--core | --compact] [--allow-overwrite]
 ddc mcp stdio (--project <in.ddc> | --out <new.ddc>) [--compact | --core]   (--compact recommended)
 
 check  Does what an AI client does when it connects to the editor, step by step: is something
@@ -52,6 +52,8 @@ pub struct McpArgs {
     /// Either of these: no editor, the catalog works on the file in this process.
     pub project: Option<PathBuf>,
     pub out: Option<PathBuf>,
+    /// The user lets `open_project_file` save back into an existing file when asked to.
+    pub allow_overwrite: bool,
 }
 
 /// `rest` is what follows `mcp`; gives the arguments, `--json` and `--quiet`.
@@ -62,7 +64,7 @@ pub fn parse(rest: &[OsString]) -> Result<(McpArgs, bool, bool), String> {
         Some("stdio") => Action::Stdio,
         _ => return Err("mcp: say what to do: ddc mcp check, or ddc mcp stdio (ddc mcp --help)".into()),
     };
-    let mut a = McpArgs { action, port: None, wait: 15, compact: false, core: false, project: None, out: None };
+    let mut a = McpArgs { action, port: None, wait: 15, compact: false, core: false, project: None, out: None, allow_overwrite: false };
     let (mut json, mut quiet) = (false, false);
     while let Some(w) = words.next() {
         match w.as_str() {
@@ -70,6 +72,7 @@ pub fn parse(rest: &[OsString]) -> Result<(McpArgs, bool, bool), String> {
             "--quiet" | "-q" => quiet = true,
             "--compact" if action == Action::Stdio => a.compact = true,
             "--core" if action == Action::Stdio => a.core = true,
+            "--allow-overwrite" if action == Action::Stdio => a.allow_overwrite = true,
             "--project" if action == Action::Stdio => a.project = Some(words.next().ok_or("mcp: --project needs a file")?.into()),
             "--out" | "-o" if action == Action::Stdio => a.out = Some(words.next().ok_or("mcp: --out needs a file")?.into()),
             "--port" => {
