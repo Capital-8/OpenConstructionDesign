@@ -272,6 +272,10 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
                 let shown = m.is_some_and(|m| a.ed.replace_model(m).is_ok());
                 if shown {
                     crate::project_ui::after_swap(a);
+                    // the swap drops the file's name: a later Save would suggest another one
+                    if let Some(n) = &k.offers[0].name {
+                        a.ed.set_host_name(n);
+                    }
                     a.ed.mark_unsaved();
                     k.opened = Some(own(&k.offers[0]));
                     k.offers.clear();
@@ -507,6 +511,17 @@ mod tests {
             frame(&mut a, vec![]);
             assert_eq!(a.web_keep.as_ref().unwrap().offers.is_empty(), edited);
         }
+    }
+
+    #[test]
+    fn opened_work_keeps_its_file_name() {
+        let (mut a, log) = app(vec![Head { name: Some("House.ddc".into()), ..head("old", 1.0) }]);
+        let bytes = crate::editor::Editor::start_project().unwrap().model.to_bytes().unwrap();
+        frame(&mut a, vec![]);
+        a.web_keep.as_mut().unwrap().opening = true;
+        log.borrow_mut().events.push(Event::Opened(Some(bytes)));
+        frame(&mut a, vec![]);
+        assert_eq!(a.ed.project_name().as_deref(), Some("House.ddc"));
     }
 
     #[test]
