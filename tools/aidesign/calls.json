@@ -1,0 +1,12 @@
+{"jsonrpc": "2.0", "method": "initialize", "id": 1, "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "claude-agent", "version": "1"}}}
+{"jsonrpc": "2.0", "method": "notifications/initialized"}
+{"jsonrpc": "2.0", "method": "tools/list", "id": 2, "params": {}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 10, "params": {"name": "get_context", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 11, "params": {"name": "list_levels", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 12, "params": {"name": "list_types", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 13, "params": {"name": "model_summary", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 14, "params": {"name": "describe_category", "arguments": {"cat": "wall"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 15, "params": {"name": "describe_category", "arguments": {"cat": "opening"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 16, "params": {"name": "describe_category", "arguments": {"cat": "room"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 17, "params": {"name": "describe_category", "arguments": {"cat": "slab"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 18, "params": {"name": "describe_category", "arguments": {"cat": "roof"}}}

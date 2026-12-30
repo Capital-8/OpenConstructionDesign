@@ -1,0 +1,38 @@
+name: aidesign-run
+on:
+  push:
+    branches: [check/aidesign-216]
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: released v2.1.4, verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          a=OpenConstructionDesign-v2.1.4-linux-x64.tar.gz
+          gh release download v2.1.4 -p "$a" -p SHA256SUMS.txt -D "$RUNNER_TEMP/dl"
+          cd "$RUNNER_TEMP/dl"
+          grep " .\?$a\$" SHA256SUMS.txt | sha256sum -c -
+          mkdir app && tar -xzf "$a" -C app
+      - name: run the calls
+        run: |
+          ddc=$(find "$RUNNER_TEMP/dl/app" -type f -name ddc | head -1)
+          mkdir -p out
+          { . /etc/os-release; echo "runner: $PRETTY_NAME $(uname -m)"; "$ddc" --version; } > out/info.txt
+          python3 tools/aidesign/feed.py "$ddc" tools/aidesign/calls.json "$PWD/out"
+          sed -i "s#$GITHUB_WORKSPACE#<workdir>#g; s#$RUNNER_TEMP#<tmp>#g; s#$HOME#<home>#g" out/*.log out/*.jsonl out/*.txt
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aidesign
+          path: |
+            out/results.jsonl
+            out/stderr.log
+            out/info.txt
+            out/work/**
+          if-no-files-found: ignore
