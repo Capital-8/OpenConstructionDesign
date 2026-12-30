@@ -21,7 +21,7 @@ pub(crate) const PINNED_MSG: &str = "element is pinned";
 /// Element position: when these columns change, a pinned element rejects the edit.
 /// Heights that regeneration or a host may adjust are left out; heights only a hand edits are held.
 /// `frot` is the real turn of a footing.
-const PIN_TABLES: &[(&str, &[&str])] = &[
+pub(crate) const PIN_TABLES: &[(&str, &[&str])] = &[
     ("wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
     ("curtain_wall", &["ax", "ay", "bx", "by", "bulge", "base_offset", "level"]),
     ("room_sep", &["ax", "ay", "bx", "by", "level"]),
@@ -74,7 +74,7 @@ const PIN_FOLLOWS: &[(&str, &str, &str)] = &[
 /// trigger holds the place too. Not for runs: the merge of an import decides about their place.
 const PIN_FREE_REWRITE: &str = "mep_run";
 /// Contours: (vertices, parent column, parent table).
-const PIN_VERTICES: &[(&str, &str, &str)] = &[
+pub(crate) const PIN_VERTICES: &[(&str, &str, &str)] = &[
     ("slab_vertex", "slab", "slab"),
     ("ceiling_vertex", "ceiling", "ceiling"),
     ("roof_vertex", "roof", "roof"),
@@ -137,7 +137,7 @@ pub(crate) fn migrate_locks(db: &Connection) -> Result<(), Error> {
     Ok(())
 }
 
-fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
+pub(crate) fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
     let n: i64 = db.query_row(
         "SELECT count(*) FROM sqlite_master WHERE type='table' AND name=?1",
         [t],
@@ -146,7 +146,7 @@ fn has_table(db: &Connection, t: &str) -> Result<bool, Error> {
     Ok(n > 0)
 }
 
-fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
+pub(crate) fn table_cols(db: &Connection, t: &str) -> Result<Vec<String>, Error> {
     let mut st = db.prepare(&format!("PRAGMA table_info({t})"))?;
     let v = st
         .query_map([], |r| r.get::<_, String>(1))?

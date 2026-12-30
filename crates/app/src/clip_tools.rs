@@ -906,6 +906,7 @@ fn group_edit(a: &mut EditorApp) {
     };
     let inst = *inst;
     with(|s| (s.editing, s.picked) = (Some((inst, vec![], vec![])), vec![]));
+    a.ed.model.edit_group(Some(inst));
     let members = a.ed.model.group_members(inst).unwrap_or_default();
     a.ed.selection = members.iter().filter_map(|x| sel_of(&x.0, x.1)).collect();
     a.ed.revision += 1;
@@ -968,6 +969,7 @@ fn group_finish(a: &mut EditorApp) {
         m.group_finish_edit(inst, &refs(&adds), &refs(&removes)).map(|_| ())
     }) {
         with(|s| s.editing = None);
+        a.ed.model.edit_group(None);
     }
 }
 
@@ -977,6 +979,7 @@ fn group_cancel(a: &mut EditorApp) {
         a.ed.status = Some(t("clip.not_editing"));
         return;
     }
+    a.ed.model.edit_group(None);
     a.ed.status = Some(t("clip.group_cancelled"));
 }
 

@@ -424,7 +424,12 @@ impl EditorApp {
         self.ed.settle_status();
         self.drop_stale_steps();
         let offered = crate::elem::panel_rule::take_offer();
-        let lone = crate::clip_tools::take_edit_offer();
+        let early = crate::clip_tools::take_edit_offer();
+        let held = self.ed.status.as_ref().is_some_and(|m| m.contains(ddc_model::GROUP_MEMBER_MSG));
+        if held {
+            self.ed.status = Some(crate::tr("clip.lone_member", &[]));
+        }
+        let lone = early || held;
         let fresh = self.ed.status_seq != self.chrome.seen_seq;
         self.chrome.seen_seq = self.ed.status_seq;
         let head = self.ed.model.change_head();
