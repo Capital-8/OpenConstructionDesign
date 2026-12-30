@@ -131,6 +131,32 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     let _ = std::fs::remove_dir_all(&d);
 }
 
+#[test]
+fn work_that_needs_a_person_is_kept_in_the_spare_copy() {
+    let d = tmp("spare");
+    let (base, full, out) = (d.join("base.ddc"), d.join("full.ddc"), d.join("emptied.ddc"));
+    let ddc = |args: &[&str]| {
+        let o = Command::new(env!("CARGO_BIN_EXE_ddc")).args(args).output().unwrap();
+        assert!(o.status.success(), "{o:?}");
+    };
+    ddc(&["new", &base.to_string_lossy()]);
+    // more walls than any mass-deletion floor
+    let items: Vec<Value> = (0..60).map(|i| json!({"a": [0, i], "b": [4, i]})).collect();
+    let args = json!({"title": "Walls", "cat": "wall", "items": items}).to_string();
+    ddc(&["tool", "create_elements", &args, "--project", &base.to_string_lossy(), "--out", &full.to_string_lossy()]);
+    let s = Server::start(&["--project", &full.to_string_lossy(), "--out", &out.to_string_lossy()]);
+    let (err, text) = s.text("delete_elements", json!({"title": "Delete walls", "target": {"filter": "category=wall"}}));
+    assert!(!err, "{text}");
+    let (code, last) = s.stop();
+    let done: Value = serde_json::from_str(last.lines().last().unwrap()).unwrap();
+    assert_ne!(code, 0, "{last}");
+    assert_eq!(done["saved"], false, "{last}");
+    let spare = done["recovery"].as_str().unwrap_or_else(|| panic!("no spare copy: {last}"));
+    assert!(std::path::Path::new(spare).is_file(), "{last}");
+    assert!(!out.exists());
+    let _ = std::fs::remove_dir_all(&d);
+}
+
 /// The results of `calls` over `ddc mcp stdio`.
 fn over_stdio(args: &[&str], calls: &[(&str, Value)]) -> Vec<Value> {
     let mut child = Command::new(env!("CARGO_BIN_EXE_ddc"))

@@ -366,9 +366,10 @@ pub fn run(a: &McpArgs) -> i32 {
 /// Where `open_project_file` works: the file to copy, the file to save into and the copy kept.
 type Chosen = (Option<PathBuf>, PathBuf, Option<PathBuf>);
 
-fn choose(path: &Path, overwrite: bool) -> Result<Chosen, String> {
+fn choose(path: &Path, overwrite: bool, allowed: bool) -> Result<Chosen, String> {
     let text = path.to_string_lossy();
-    if text.starts_with(r"\\") || text.starts_with("//") {
+    // Windows reads any two leading separators as a network or device path
+    if text.chars().take(2).filter(|c| matches!(c, '\\' | '/')).count() == 2 {
         return Err(format!("{text}: give a path on this computer's drives, not a network or device path"));
     }
     if !path.extension().is_some_and(|e| e.eq_ignore_ascii_case("ddc")) {
@@ -376,6 +377,9 @@ fn choose(path: &Path, overwrite: bool) -> Result<Chosen, String> {
     }
     if !path.exists() {
         return Ok((None, path.to_path_buf(), None));
+    }
+    if overwrite && !allowed {
+        return Err("saving back into an existing file needs your user: they add --allow-overwrite to the server's arguments. Without overwrite the changes go to a new file beside it".into());
     }
     let project = Some(path.to_path_buf());
     if !overwrite {
@@ -395,10 +399,7 @@ pub fn bridge(port: u16, a: &McpArgs) -> io::Result<bool> {
     let mut open = |args: &Value| -> Result<Opened, String> {
         let path = args["path"].as_str().filter(|p| !p.trim().is_empty()).ok_or("open_project_file needs a path")?;
         let overwrite = args["overwrite"].as_bool().unwrap_or(false);
-        if overwrite && !a.allow_overwrite && Path::new(path).exists() {
-            return Err("saving back into an existing file needs your user: they add --allow-overwrite to the server's arguments. Without overwrite the changes go to a new file beside it".into());
-        }
-        let (project, out, before) = choose(Path::new(path), overwrite)?;
+        let (project, out, before) = choose(Path::new(path), overwrite, a.allow_overwrite)?;
         let mut text = note(project.as_deref(), &out);
         if let Some(b) = &before {
             text += &format!(" The file as it was is kept in {}.", b.display());

@@ -144,12 +144,13 @@ impl Spare {
     }
 
     fn keep(&mut self, live: &LiveProject) -> Result<(), String> {
-        if live.save_unconfirmed(&self.path).is_ok() {
+        // the spare copy touches nobody's file: it takes the work as it is, deletions included
+        if live.save_copy(&self.path).is_ok() {
             self.written = true;
             return Ok(());
         }
         let other = unsaved_name(&user_dir(), &self.out);
-        live.save_unconfirmed(&other)?;
+        live.save_copy(&other)?;
         eprintln!("ddc tool serve: cannot write {}; the unsaved work is kept in {}", self.path.display(), other.display());
         self.path = other;
         self.written = true;

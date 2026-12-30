@@ -111,7 +111,7 @@ pub fn merge_copy(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> 
 /// A source path as the project holds it. A network one is not read on the file's word alone:
 /// the project may come from somebody else.
 fn stored_source(path: &str) -> Result<std::path::PathBuf, String> {
-    if path.starts_with(r"\\") || path.starts_with("//") {
+    if path.chars().take(2).filter(|c| matches!(c, '\\' | '/')).count() == 2 {
         return Err(format!("{}: the stored source is on a network; ask your user to re-import it from the Origin panel", fmt::text(path)));
     }
     Ok(std::path::PathBuf::from(path))
@@ -242,7 +242,7 @@ mod tests {
 mod stored_source_tests {
     #[test]
     fn a_stored_network_path_is_left_to_the_user() {
-        for p in [r"\\host\share\a.ifc", "//host/share/a.ifc"] {
+        for p in [r"\\host\share\a.ifc", "//host/share/a.ifc", r"\/host\share", r"/\host\share"] {
             assert!(super::stored_source(p).unwrap_err().contains("network"), "{p}");
         }
         assert!(super::stored_source(r"C:\models\a.ifc").is_ok());
