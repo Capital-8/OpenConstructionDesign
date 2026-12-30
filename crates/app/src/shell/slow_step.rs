@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
-//! Undo, redo and delete write the model, which lives on the window thread. On a large model
+//! Undo, redo, delete, cut and paste in place write the model, which lives on the window thread. On a large model
 //! the card with the step's name is painted first, then the step runs whole; the status line
 //! says how long it took. No Cancel: a step is never left half done.
 
@@ -59,7 +59,7 @@ impl EditorApp {
     /// True when `id` was put off until its card is on screen.
     pub(super) fn defer_step(&mut self, id: &str) -> bool {
         let id = self.sh.reg.resolve(id).to_string();
-        if !self.ed.bg || !matches!(id.as_str(), "edit.undo" | "edit.redo" | "mod.delete") {
+        if !self.ed.bg || !matches!(id.as_str(), "edit.undo" | "edit.redo" | "mod.delete" | "edit.cut" | "edit.paste_aligned") {
             return false;
         }
         // a second press while the first waits would act on a model not yet changed
@@ -139,6 +139,19 @@ mod tests {
         run(&mut a);
         assert!(a.ed.walls.is_empty());
         assert!(a.slow.pending.is_none());
+    }
+
+    #[test]
+    fn cutting_on_a_slow_model_waits_for_its_card() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        a.ed.bg = true;
+        WAS_SLOW.set(true);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        a.run("edit.cut");
+        assert_eq!(a.ed.walls.len(), 1, "nothing changes before the card is on screen");
+        run(&mut a);
+        assert!(a.ed.walls.is_empty());
     }
 
     #[test]
