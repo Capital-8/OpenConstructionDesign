@@ -410,7 +410,7 @@ fn layout_by(axis: &Axis, z0: f64, u: &[f64], v: &[f64], g: &Grid, edge_wins: bo
         let (c, end) = (axis.point_at(u[k]), axis.point_at(u[e]));
         let gap = (c.x - end.x) * le.y - (c.y - end.y) * le.x;
         let clear = gap.abs() - w;
-        clear > -1e-9 && clear < d / 2.0 * (l.x * le.y - l.y * le.x).abs()
+        (c.x - end.x).hypot(c.y - end.y) < w + d && clear > -1e-9 && clear < d / 2.0 * (l.x * le.y - l.y * le.x).abs()
     };
     // as `inset` turned into run along the chord `d`, with the skew of that end. The face of the
     // edge mullion covering a line stands square to the curve at its own line, not at this one.
