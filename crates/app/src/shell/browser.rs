@@ -1213,6 +1213,8 @@ struct Group {
     bands: Vec<(Act, Vec<(String, f64)>)>,
     /// Component types whose elements differ by values of their own: how many sets of them.
     versions: HashMap<i64, u32>,
+    /// The rows whose elements are marked in the views, for that stamp of the highlight.
+    lit: (Option<u64>, Vec<u32>),
 }
 
 /// Key of library row `i` in [`Group::items`]: never a type id.
@@ -1221,6 +1223,17 @@ fn lib_key(i: usize) -> i64 {
 }
 
 impl Group {
+    /// Finds the marked rows again once the highlight has changed; rows made anew start without.
+    fn relight(&mut self) {
+        let now = crate::shell::highlight::stamp();
+        if self.lit.0 == now {
+            return;
+        }
+        let is = |at: &u32| matches!(marked(&self.rows, *at as usize), Some(Do::Highlight(_, acts)) if crate::shell::highlight::shows(&acts));
+        let rows = if now.is_some() { (0..self.rows.len() as u32).filter(is).collect() } else { vec![] };
+        self.lit = (now, rows);
+    }
+
     fn item(&self, at: usize) -> Option<&crate::fam_pick::Item> {
         match self.rows[at].act {
             Act::Comp(_, t) if t > 0 => self.items.get(&t),
@@ -1476,6 +1489,7 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
                 },
                 bands,
                 versions: if title == "browser.group.families" { std::mem::take(&mut versions) } else { HashMap::new() },
+                lit: (None, vec![]),
             }
         })
         .collect()
@@ -1849,8 +1863,7 @@ fn draw_rows(
             }
         }
         // the row whose elements are marked in the views, and the types of what is selected
-        let lit = crate::shell::highlight::active()
-            && matches!(marked(&g.rows, at as usize), Some(Do::Highlight(_, acts)) if crate::shell::highlight::shows(&acts));
+        let lit = g.lit.1.contains(&at);
         let of_sel = type_of_row(f.act).is_some_and(|t| nav.types.1.contains(&t));
         let mut fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, lit || is_selected(f.act, sel));
         if lit {
@@ -2173,6 +2186,7 @@ pub fn lane_c(
             let sec = super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip.as_deref());
             import |= sec.add;
             if sec.open {
+                g.relight();
                 let toggled = draw_rows(ui, th, icons, c, g, &open, force, &sel, &mut nav, &mut out);
                 if let Some(k) = toggled {
                     if !open.remove(&k) {
@@ -3370,6 +3384,27 @@ mod tests {
         with(|s| *s = LaneC::default());
         let want = c.tf("browser.n_versions", &[("n", "2")]);
         assert!(seen.iter().any(|x| x.0.contains(&want)), "{seen:?}");
+    }
+
+    #[test]
+    fn the_marked_rows_are_found_once_per_highlight() {
+        let c = Catalog::new(Lang::En);
+        let ed = used_project();
+        crate::shell::highlight::clear();
+        let mut g = build_groups(&ed, &c, "").into_iter().find(|g| g.icon == "types").unwrap();
+        g.relight();
+        assert_eq!(g.lit, (None, vec![]), "nothing marked, nothing looked for");
+        let at = g.rows.iter().position(|r| r.span == 1 && matches!(r.act, Act::Type(Fam::Wall, _))).unwrap();
+        let act = g.rows[at].act;
+        crate::shell::highlight::set(&ed, "x".into(), vec![act]);
+        g.relight();
+        assert!(g.lit.0.is_some() && g.lit.1.contains(&(at as u32)));
+        g.lit.1.clear();
+        g.relight();
+        assert!(g.lit.1.is_empty(), "the same highlight is not looked for again");
+        crate::shell::highlight::clear();
+        g.relight();
+        assert_eq!(g.lit, (None, vec![]));
     }
 
     #[test]

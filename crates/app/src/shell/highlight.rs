@@ -71,6 +71,11 @@ pub fn active() -> bool {
     with(|s| !s.items.is_empty())
 }
 
+/// Changes with the marked set; none while nothing is marked.
+pub fn stamp() -> Option<u64> {
+    with(|s| (!s.items.is_empty()).then_some(s.stamp))
+}
+
 /// The marked elements are those of the rows `acts`.
 pub fn shows(acts: &[Act]) -> bool {
     with(|s| !s.items.is_empty() && s.acts == acts)

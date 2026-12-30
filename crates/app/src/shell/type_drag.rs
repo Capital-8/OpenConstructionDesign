@@ -60,30 +60,40 @@ fn put(ed: &mut Editor, d: TypeDrag, p: V2) {
     }
 }
 
-/// One frame of the plan under a drag; `on`: the tool of the dragged thing runs for its preview.
-pub(crate) fn over_plan(ed: &mut Editor, resp: &egui::Response, on: &mut bool, to_w: impl Fn(egui::Pos2) -> V2) {
+/// One frame of the plan under a drag. `preview`: the tool of the dragged thing runs to show it,
+/// with the selection from before. A tool the person works with stays until the release.
+pub(crate) fn over_plan(
+    ed: &mut Editor,
+    resp: &egui::Response,
+    preview: &mut Option<Vec<crate::editor::Sel>>,
+    to_w: impl Fn(egui::Pos2) -> V2,
+) {
     let (pick, ty) = (resp.dnd_hover_payload::<Pick>(), resp.dnd_hover_payload::<TypeDrag>());
     let at = resp.ctx.pointer_latest_pos().map(to_w);
     let (Some(p), true) = (at, pick.is_some() || ty.is_some()) else {
-        if std::mem::take(on) {
+        if let Some(selection) = preview.take() {
             ed.set_mode(Mode::Select);
+            ed.selection = selection;
         }
         return;
     };
     resp.ctx.set_cursor_icon(egui::CursorIcon::Copy);
-    if !std::mem::replace(on, true) {
+    if preview.is_none() && !ed.is_busy() {
+        *preview = Some(ed.selection.clone());
         match (&pick, &ty) {
             (Some(k), _) => component::arm_with(ed, k, crate::ui_lang()),
             (_, Some(t)) => arm(ed, **t, crate::ui_lang()),
             _ => {}
         }
     }
-    ed.handle(Event::Move(p));
+    if preview.is_some() {
+        ed.handle(Event::Move(p));
+    }
     resp.ctx.request_repaint();
     if !resp.ctx.input(|i| i.pointer.any_released()) {
         return;
     }
-    *on = false;
+    let shown = preview.take().is_some();
     DragAndDrop::clear_payload(&resp.ctx);
     if let Some(k) = pick {
         ed.set_mode(Mode::Select);
@@ -91,6 +101,9 @@ pub(crate) fn over_plan(ed: &mut Editor, resp: &egui::Response, on: &mut bool, t
             ed.status = Some(e);
         }
     } else if let Some(t) = ty {
+        if !shown {
+            arm(ed, *t, crate::ui_lang());
+        }
         put(ed, *t, p);
     }
 }
@@ -120,25 +133,16 @@ mod tests {
     use super::*;
     use egui::{Event as Ev, Pos2};
 
+    fn btn(pos: Pos2, pressed: bool) -> Ev {
+        Ev::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE }
+    }
+
     /// Drags `load` from a strip at the left onto the middle of the plan, as a mouse does.
     fn drag<T: Clone + Send + Sync + 'static>(ed: &mut Editor, load: T, release: bool) {
-        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
-        let tok = crate::ui_kit::from_theme(&th);
-        let ctx = ddc_ui::theme::headless_ctx();
-        let mut view = crate::plan_view::PlanView::default();
-        let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1000.0, 640.0));
-        let mut frame = |ed: &mut Editor, events: Vec<Ev>| {
-            let raw = egui::RawInput { screen_rect: Some(area), events, ..Default::default() };
-            let _ = ctx.run(raw, |ctx| {
-                let _ = th.apply(ctx);
-                egui::SidePanel::left("tree").exact_width(100.0).show(ctx, |ui| {
-                    let r = ui.allocate_response(egui::vec2(80.0, 200.0), egui::Sense::click_and_drag());
-                    r.dnd_set_drag_payload(load.clone());
-                });
-                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| view.show(ui, ed, &tok));
-            });
-        };
-        let btn = |pos, pressed| Ev::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        play(ed, load, |frame| drag_in(frame, release));
+    }
+
+    fn drag_in(frame: &mut dyn FnMut(Vec<Ev>), release: bool) {
         let (from, to) = (Pos2::new(40.0, 80.0), Pos2::new(560.0, 330.0));
         for events in [
             vec![],
@@ -149,14 +153,36 @@ mod tests {
             vec![Ev::PointerMoved(to)],
             vec![],
         ] {
-            frame(ed, events);
+            frame(events);
         }
         if release {
-            frame(ed, vec![btn(to, false)]);
+            frame(vec![btn(to, false)]);
         } else {
-            frame(ed, vec![Ev::PointerMoved(from)]);
+            frame(vec![Ev::PointerMoved(from)]);
+            frame(vec![btn(from, false)]);
         }
-        frame(ed, vec![]);
+        frame(vec![]);
+    }
+
+    /// A strip that carries `load` beside the plan; `steps` sends the input frame by frame.
+    fn play<T: Clone + Send + Sync + 'static>(ed: &mut Editor, load: T, steps: impl FnOnce(&mut dyn FnMut(Vec<Ev>))) {
+        let mut th = ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Comfortable);
+        let tok = crate::ui_kit::from_theme(&th);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut view = crate::plan_view::PlanView::default();
+        let area = egui::Rect::from_min_size(Pos2::ZERO, egui::vec2(1000.0, 640.0));
+        let mut frame = |events: Vec<Ev>| {
+            let raw = egui::RawInput { screen_rect: Some(area), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                egui::SidePanel::left("tree").exact_width(100.0).show(ctx, |ui| {
+                    let r = ui.allocate_response(egui::vec2(80.0, 200.0), egui::Sense::click_and_drag());
+                    r.dnd_set_drag_payload(load.clone());
+                });
+                egui::CentralPanel::default().frame(egui::Frame::NONE).show(ctx, |ui| view.show(ui, ed, &tok));
+            });
+        };
+        steps(&mut frame);
     }
 
     fn count(ed: &Editor, table: &str) -> i64 {
@@ -190,6 +216,47 @@ mod tests {
         ed.handle(Event::Move(ddc_geom::v2(9.0, 7.0)));
         ed.handle(Event::Click(ddc_geom::v2(9.0, 7.0)));
         assert_eq!(count(&ed, "wall"), 1, "the release was its first point");
+    }
+
+    #[test]
+    fn a_wall_chain_goes_on_after_a_type_was_dragged_over_the_plan_and_back() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let shape = ddc_model::MemberShape::Rect { b: 0.25, h: 0.7 };
+        let id = ed.model.add_member_type("Own section", &shape, "Concrete").unwrap();
+        ed.set_mode(Mode::Polyline);
+        let click = |frame: &mut dyn FnMut(Vec<Ev>), at: Pos2| {
+            for events in [vec![Ev::PointerMoved(at)], vec![], vec![btn(at, true)], vec![btn(at, false)], vec![]] {
+                frame(events);
+            }
+        };
+        let load = TypeDrag { fam: Fam::Member, id };
+        play(&mut ed, load, |frame| {
+            frame(vec![]);
+            click(frame, Pos2::new(300.0, 200.0));
+            drag_in(frame, false);
+        });
+        assert_eq!(ed.wall_mode(), Mode::Polyline, "the wall tool stays");
+        assert_eq!(ed.wall_draft().points.len(), 1, "with its first point");
+        play(&mut ed, load, |frame| {
+            frame(vec![]);
+            click(frame, Pos2::new(700.0, 450.0));
+        });
+        assert_eq!((count(&ed, "wall"), count(&ed, "col")), (1, 0), "the next click ends the wall");
+        drag(&mut ed, load, true);
+        assert_eq!((count(&ed, "wall"), count(&ed, "col")), (1, 1), "a real drop places the column");
+    }
+
+    #[test]
+    fn a_drag_taken_back_keeps_the_selection() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wall: i64 = ed.model.sql().query_row("SELECT id FROM wall", [], |r| r.get(0)).unwrap();
+        ed.set_mode(Mode::Select);
+        ed.selection = vec![crate::editor::Sel::Wall(wall)];
+        let id = ed.types[0].id;
+        drag(&mut ed, TypeDrag { fam: Fam::Wall, id }, false);
+        assert_eq!(ed.selection, vec![crate::editor::Sel::Wall(wall)]);
+        assert!(!ed.tool_armed());
     }
 
     #[test]
