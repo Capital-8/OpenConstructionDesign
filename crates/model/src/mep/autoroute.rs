@@ -22,7 +22,7 @@ use super::build::{MepBuild, SysRef};
 use super::duct_sizing;
 use super::circuit::{CircuitDevice, CircuitKind, CircuitSpec};
 use super::std_rules::{StdRule, DRAIN_SLOPE, DRAIN_TURN};
-use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, Join, Stack};
+use super::riser_join::{foot_of, join_riser, reach_span, stack_of, with_foot, with_standing, Join, Stack};
 use super::{arc_len, arc_points, invalid, read_run, RunSpec, WorldPort};
 use crate::{Error, Model, OpeningSpec};
 
@@ -2088,6 +2088,10 @@ impl Model {
                     let known = match part {
                         Some(p) if !p.lowest && !gravity => {
                             with_foot(&site.stacks, &site.feet, &req.name, v2(*x, *y), near, layer)
+                        }
+                        // a part that does not hang its board branches off the riser the board is on
+                        Some(_) if !gravity && req.cabling.as_ref().is_some_and(|c| c.of.iter().all(Option::is_some)) => {
+                            with_standing(&site.stacks, &site.feet, &req.name, v2(*x, *y), near, layer)
                         }
                         _ => site.stacks.clone(),
                     };
