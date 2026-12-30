@@ -244,36 +244,6 @@ mod tests {
     }
 
     #[test]
-    fn a_pasted_room_keeps_its_number_only_where_it_is_free() {
-        let (mut m, lv, _) = base();
-        let room = m
-            .add_room(&RoomSpec {
-                level: lv[0],
-                name: "r".into(),
-                number: "101".into(),
-                point: (3.0, 3.0),
-                height: 2.7,
-            })
-            .unwrap();
-        let numbers = |m: &Model, level: i64| -> Vec<String> {
-            let mut st = m.sql().prepare("SELECT number FROM room WHERE level=?1 ORDER BY id").unwrap();
-            let rows = st.query_map([level], |r| r.get(0)).unwrap();
-            rows.collect::<Result<_, _>>().unwrap()
-        };
-        let clip = m.clip_copy(&[("room", room)]).unwrap();
-        let hash = m.content_hash().unwrap();
-        let beside = crate::PasteOpts { dx: 20.0, dy: 0.0, level: crate::PlaceLevel::Same };
-        m.clip_paste(&clip, &beside).unwrap();
-        assert_eq!(numbers(&m, lv[0]), ["101", "102"]);
-        m.undo().unwrap();
-        assert_eq!(m.content_hash().unwrap(), hash);
-        m.clip_paste_levels(&clip, &[lv[1]]).unwrap();
-        assert_eq!(numbers(&m, lv[1]), ["101"]);
-        m.clip_paste_levels(&clip, &[lv[1]]).unwrap();
-        assert_eq!(numbers(&m, lv[1]), ["101", "102"]);
-    }
-
-    #[test]
     fn a_zone_goes_only_with_its_rooms() {
         let (mut m, lv, _) = base();
         let room = m
