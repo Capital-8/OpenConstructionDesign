@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "Ryhmässä {name}: osan omat arvot muuttuvat vain tässä ryhmän kopiossa.",
  "fam_params.pinned": "Kiinnitettyjä tämän tyypin osia: {n}. Muutetaanko nekin?",
  "fam_params.pinned_all": "Muuta nekin",
  "fam_params.pinned_skip": "Ilman kiinnitettyjä",

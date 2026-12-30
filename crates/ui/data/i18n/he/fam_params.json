@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "בקבוצה {name}: ערכים של האלמנט עצמו משתנים רק בעותק הזה של הקבוצה.",
  "fam_params.pinned": "אלמנטים נעוצים מסוג זה: {n}. לשנות גם אותם?",
  "fam_params.pinned_all": "לשנות גם אותם",
  "fam_params.pinned_skip": "בלי הנעוצים",

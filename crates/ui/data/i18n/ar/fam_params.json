@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "ضمن المجموعة {name}: قيم العنصر الخاصة تتغير في هذه النسخة من المجموعة فقط.",
  "fam_params.pinned": "عناصر مثبتة من هذا النوع: {n}. هل تغيرها أيضًا؟",
  "fam_params.pinned_all": "تغييرها أيضًا",
  "fam_params.pinned_skip": "بدون المثبتة",

@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "Ve skupině {name}: vlastní hodnoty prvku se změní jen v této kopii skupiny.",
  "fam_params.pinned": "Připíchnuté prvky tohoto typu: {n}. Změnit je také?",
  "fam_params.pinned_all": "Změnit i je",
  "fam_params.pinned_skip": "Bez připíchnutých",

@@ -141,3 +141,12 @@ fn cancel_puts_the_field_back() {
     assert!(p.text.iter().any(|t| t == "800mm") && !p.text.iter().any(|t| t == "900mm"), "{:?}", p.text);
     assert!((h.width(0) - 0.8).abs() < 1e-9);
 }
+
+#[test]
+fn a_group_member_is_named_as_one() {
+    let mut h = Hand::new();
+    h.ed.model.group_create("Bay", &[("comp", h.ids[0])]).unwrap();
+    let p = h.frame(vec![]);
+    let p = if p.text.iter().any(|t| t.contains("Bay")) { p } else { h.frame(vec![]) };
+    assert!(p.text.iter().any(|t| t.contains("Bay")), "{:?}", p.text);
+}
