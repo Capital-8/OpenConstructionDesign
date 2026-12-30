@@ -316,6 +316,7 @@ pub mod review;
 mod saved_filters;
 mod schedule_defs;
 mod doc_texts;
+mod own_schema;
 mod schema;
 mod sections;
 mod shafts;
@@ -1185,21 +1186,17 @@ impl Model {
         path: Option<&str>,
         check: bool,
     ) -> Result<Self, Error> {
-        // the bundled SQLite has no math functions; the check queries use sqrt
-        db.create_scalar_function(
-            "sqrt",
-            1,
-            rusqlite::functions::FunctionFlags::SQLITE_UTF8
-                | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
-            |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
-        )?;
+        add_sqrt(&db)?;
         clock::install(&db, clock::Clock::default_for(path))?;
         #[cfg(feature = "test-hooks")]
         db.trace_v2(rusqlite::trace::TraceEventCodes::SQLITE_TRACE_STMT, Some(query_count::on_trace))?;
         materials::COPY_OPEN.with(|c| c.set(!check));
+        // before anything is written, so that nothing foreign runs on a write
+        let back = own_schema::check(&db)?;
         let up = schema::upgrade(&mut db, path);
         materials::COPY_OPEN.with(|c| c.set(false));
         up?;
+        own_schema::restore(&db, &back)?;
         let read_only = db.is_readonly(rusqlite::MAIN_DB)?;
         if check && !read_only {
             mesh_edit::drop_merged_quantities(&db)?;
@@ -1281,3 +1278,14 @@ impl Model {
 }
 #[cfg(test)]
 mod slab_follow_tests;
+
+/// The bundled SQLite has no math functions; the check queries use sqrt.
+pub(crate) fn add_sqrt(db: &rusqlite::Connection) -> Result<(), Error> {
+    db.create_scalar_function(
+        "sqrt",
+        1,
+        rusqlite::functions::FunctionFlags::SQLITE_UTF8 | rusqlite::functions::FunctionFlags::SQLITE_DETERMINISTIC,
+        |ctx| Ok(ctx.get::<Option<f64>>(0)?.filter(|x| *x >= 0.0).map(f64::sqrt)),
+    )?;
+    Ok(())
+}

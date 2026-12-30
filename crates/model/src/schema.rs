@@ -445,6 +445,11 @@ pub(crate) fn detect(db: &Connection) -> Result<i64, Error> {
 
 /// Open: newer than supported is rejected without changing the file; older is migrated in one transaction.
 /// `path` is the file on disk: before migrating from an old version, `<path>.bak-v<old>` is written.
+/// [`upgrade`] takes this file: not newer than this build can read.
+pub(crate) fn reads(db: &Connection) -> Result<bool, Error> {
+    Ok(detect(db)? <= VERSION || newer_but_readable(db)?)
+}
+
 pub(crate) fn upgrade(db: &mut Connection, path: Option<&str>) -> Result<(), Error> {
     let found = detect(db)?;
     if found > VERSION && !newer_but_readable(db)? {

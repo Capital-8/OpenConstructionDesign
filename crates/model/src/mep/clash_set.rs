@@ -660,6 +660,11 @@ fn gone_trigger() -> String {
     )
 }
 
+/// The table of pairs and the triggers that keep it, as stored in a file.
+pub(crate) fn clash_schema() -> String {
+    format!("{DDL};{}", cascade_ddl())
+}
+
 /// Temporary per-connection table of snapshots of deleted pairs. `clash_item` itself appears on
 /// first use, at which point the trigger installs `clash_table`.
 pub(crate) fn clash_track(db: &Connection) -> Result<(), Error> {
