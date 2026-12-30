@@ -24,6 +24,8 @@ pub(crate) mod library_ai;
 pub(crate) mod library_card;
 #[path = "library_win.rs"]
 pub(crate) mod library_win;
+#[path = "live_preview.rs"]
+pub(crate) mod live_preview;
 #[path = "opt_ctx.rs"]
 pub(super) mod opt_ctx;
 #[path = "param_editor.rs"]

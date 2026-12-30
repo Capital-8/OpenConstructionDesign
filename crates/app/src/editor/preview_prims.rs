@@ -51,6 +51,26 @@ impl Editor {
         out
     }
 
+    /// Outlines of the walls of type `wtype` at `width`, on the level the editor shows.
+    pub(crate) fn wall_type_ghost(&self, wtype: i64, width: f64) -> Vec<Prim> {
+        let most = crate::shell::panels::live_preview::MOST;
+        let walls = self.walls.iter().filter(|w| w.wall_type == wtype).take(most);
+        walls
+            .filter_map(|w| {
+                let s = self.strip_of(wtype, w.a, w.b, w.base_offset, w.height, w.offset0);
+                let old: f64 = s.layers.iter().map(|l| l.thickness).sum();
+                let z = self.elevation + s.base;
+                (old > 0.0).then(|| Prim::Band {
+                    axis: [v3(w.a.x, w.a.y, z), v3(w.b.x, w.b.y, z)],
+                    bulge: w.bulge,
+                    width,
+                    height: s.height,
+                    justify: (s.offset0 + old / 2.0) / old,
+                })
+            })
+            .collect()
+    }
+
     fn draft_line(&self, pts: &[V2], closed: bool) -> Prim {
         let pts = pts.iter().map(|p| v3(p.x, p.y, self.elevation)).collect();
         Prim::Polyline { pts, closed, style: Style::Line }
