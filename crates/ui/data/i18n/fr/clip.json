@@ -57,5 +57,6 @@
  "clip.group_deleted": "Définition de groupe supprimée",
  "clip.group_cancelled": "Modification du groupe annulée",
  "clip.group_delete_prompt": "Quelle définition supprimer ? Un groupe ayant des occurrences n'est pas supprimé",
- "src.stat.pinned": "épinglés et ignorés"
+ "src.stat.pinned": "épinglés et ignorés",
+ "clip.lone_member": "Cet élément appartient à un groupe : modifiez le groupe ou sélectionnez d'abord le groupe entier"
 }

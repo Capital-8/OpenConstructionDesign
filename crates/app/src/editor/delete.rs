@@ -88,6 +88,10 @@ pub(super) fn remap(items: &mut [Item], table: &str, map: impl Fn(&mut i64)) {
 
 impl Editor {
     pub fn delete_selection(&mut self) {
+        if let Some(why) = crate::clip_tools::lone_selected(self, &self.selection) {
+            self.say(crate::status::Severity::Refusal, why);
+            return;
+        }
         if crate::elem::fitting::refuse_delete(self) {
             return;
         }

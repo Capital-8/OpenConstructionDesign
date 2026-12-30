@@ -57,5 +57,6 @@
  "clip.group_deleted": "组定义已删除",
  "clip.group_cancelled": "已取消组编辑",
  "clip.group_delete_prompt": "删除哪个定义?含有实例的组不会被删除",
- "src.stat.pinned": "已固定并跳过"
+ "src.stat.pinned": "已固定并跳过",
+ "clip.lone_member": "该图元属于一个组：请编辑组，或先选择整个组"
 }

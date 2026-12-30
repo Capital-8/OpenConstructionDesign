@@ -843,6 +843,41 @@ fn instances(a: &EditorApp) -> Vec<i64> {
     out
 }
 
+thread_local! {
+    static EDIT_OFFER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// True once per refusal; the shell turns the status into a toast with "Edit group".
+pub(crate) fn take_edit_offer() -> bool {
+    EDIT_OFFER.with(|c| c.replace(false))
+}
+
+/// A member moved or deleted alone outside group editing would leave its instance unlike the
+/// others: the sentence to refuse with.
+pub(crate) fn lone_member(ed: &Editor, picked: &[(String, i64)]) -> Option<String> {
+    if with(|s| s.editing.is_some()) {
+        return None;
+    }
+    for (kind, id) in picked {
+        let Ok(Some(inst)) = ed.model.group_of(kind, *id) else {
+            continue;
+        };
+        let members = ed.model.group_members(inst).unwrap_or_default();
+        // a member nothing can select must not block the whole group
+        let left = |m: &(String, i64)| sel_of(&m.0, m.1).is_some() && !picked.contains(m);
+        if members.iter().any(left) {
+            EDIT_OFFER.with(|c| c.set(true));
+            return Some(t("clip.lone_member"));
+        }
+    }
+    None
+}
+
+pub(crate) fn lone_selected(ed: &Editor, sel: &[Sel]) -> Option<String> {
+    let picked: Items = sel.iter().filter_map(|&s| sel_item(s)).collect();
+    lone_member(ed, &picked)
+}
+
 fn ungroup(a: &mut EditorApp) {
     let list = instances(a);
     if list.is_empty() {
@@ -1603,6 +1638,30 @@ mod tests {
         };
         assert_eq!(commit_n(&mut ed, clip, Some(o), vec![]), Some((1, 0)));
         assert_eq!(walls(&ed), 2);
+    }
+
+    #[test]
+    fn a_lone_group_member_is_not_deleted_and_the_whole_group_is() {
+        let (mut ed, w) = editor();
+        let clip = ed.model.clip_copy(&[("wall", w)]).unwrap();
+        let o = PasteOpts {
+            dx: 0.0,
+            dy: 4.0,
+            level: PlaceLevel::Base(ed.level),
+        };
+        assert!(commit(&mut ed, Arc::new(clip), Some(o), vec![]));
+        let Sel::Wall(second) = ed.selection[0] else {
+            panic!("a wall was pasted")
+        };
+        ed.model.group_create("G", &[("wall", w), ("wall", second)]).unwrap();
+        ed.selection = vec![Sel::Wall(w)];
+        ed.delete_selection();
+        assert_eq!(walls(&ed), 2);
+        assert!(take_edit_offer());
+        ed.selection = vec![Sel::Wall(w), Sel::Wall(second)];
+        ed.delete_selection();
+        assert_eq!(walls(&ed), 0);
+        assert!(!take_edit_offer());
     }
 
     #[test]

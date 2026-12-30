@@ -57,5 +57,6 @@
  "clip.group_deleted": "Rühma definitsioon kustutatud",
  "clip.group_cancelled": "Rühma muutmine tühistati",
  "clip.group_delete_prompt": "Mis definitsioon kustutada? Eksemplaridega rühma ei kustutata",
- "src.stat.pinned": "kinnitatud ja vahele jäetud"
+ "src.stat.pinned": "kinnitatud ja vahele jäetud",
+ "clip.lone_member": "Element kuulub gruppi: muutke gruppi või valige esmalt kogu grupp"
 }

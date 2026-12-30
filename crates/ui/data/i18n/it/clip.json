@@ -57,5 +57,6 @@
  "clip.group_deleted": "Definizione del gruppo eliminata",
  "clip.group_cancelled": "Modifica del gruppo annullata",
  "clip.group_delete_prompt": "Quale definizione eliminare? Un gruppo con istanze non viene eliminato",
- "src.stat.pinned": "bloccati e saltati"
+ "src.stat.pinned": "bloccati e saltati",
+ "clip.lone_member": "L'elemento appartiene a un gruppo: modificare il gruppo o selezionare prima l'intero gruppo"
 }

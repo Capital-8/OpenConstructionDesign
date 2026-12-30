@@ -57,5 +57,6 @@
  "clip.group_deleted": "Đã xóa định nghĩa nhóm",
  "clip.group_cancelled": "Đã hủy sửa nhóm",
  "clip.group_delete_prompt": "Xóa định nghĩa nào? Nhóm có thể hiện sẽ không bị xóa",
- "src.stat.pinned": "đã ghim và bỏ qua"
+ "src.stat.pinned": "đã ghim và bỏ qua",
+ "clip.lone_member": "Cấu kiện này thuộc một nhóm: hãy sửa nhóm hoặc chọn cả nhóm trước"
 }

@@ -57,5 +57,6 @@
  "clip.group_deleted": "Guruh ta'rifi o'chirildi",
  "clip.group_cancelled": "Guruhni tahrirlash bekor qilindi",
  "clip.group_delete_prompt": "Qaysi ta'rifni o'chirish kerak? Nusxalari bor guruh o'chirilmaydi",
- "src.stat.pinned": "mahkamlangan va o'tkazib yuborilgan"
+ "src.stat.pinned": "mahkamlangan va o'tkazib yuborilgan",
+ "clip.lone_member": "Element guruhga kiradi: guruhni tahrirlang yoki avval butun guruhni tanlang"
 }

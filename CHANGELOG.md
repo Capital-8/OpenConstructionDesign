@@ -10,6 +10,16 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - In a project with a true-north angle the 3D sun and its shadows (views, pictures, video, glTF) now follow true north, as the shadow-hours analysis already did, so they differ from earlier versions. A sun direction typed by hand is measured from true north.
 - Sun by place and time: the time typed is clock time; longitude, time zone and summer time count. A view saved before takes the time zone of its longitude, so its shadows can move by up to about an hour. The sun's height is also more exact now (to 0.01 degree; it was off by up to 0.4), for pictures and shadow hours alike.
 
+### Groups, copies and pasted elements
+
+- Pasted elements and floor copies no longer repeat door and room numbers that are already in use.
+  A copied floor comes without door numbers: number the doors there again.
+- Pasted elements are built in the phase of the current view and are not marked demolished.
+- A copy of an element of a design option stays in that option; Copy of a whole group makes a new
+  instance of the group.
+- Finishing a group edit leaves the numbers and phases of every instance as they were.
+- One element of a group is no longer moved or deleted alone: the message offers "Edit group".
+
 ## 2.1.5 (2026-12-30)
 
 ### What changes in existing projects

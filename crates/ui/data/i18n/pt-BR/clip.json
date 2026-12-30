@@ -57,5 +57,6 @@
  "clip.group_deleted": "Definição do grupo eliminada",
  "clip.group_cancelled": "Edição do grupo cancelada",
  "clip.group_delete_prompt": "Que definição excluir? Um grupo com instâncias não é eliminado",
- "src.stat.pinned": "fixos e ignorados"
+ "src.stat.pinned": "fixos e ignorados",
+ "clip.lone_member": "O elemento pertence a um grupo: edite o grupo ou selecione antes o grupo inteiro"
 }

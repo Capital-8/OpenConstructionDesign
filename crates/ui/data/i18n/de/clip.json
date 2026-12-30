@@ -57,5 +57,6 @@
  "clip.group_deleted": "Gruppendefinition gelöscht",
  "clip.group_cancelled": "Gruppenbearbeitung abgebrochen",
  "clip.group_delete_prompt": "Welche Definition löschen? Eine Gruppe mit Exemplaren wird nicht gelöscht",
- "src.stat.pinned": "fixiert und übersprungen"
+ "src.stat.pinned": "fixiert und übersprungen",
+ "clip.lone_member": "Das Element gehört zu einer Gruppe: die Gruppe bearbeiten oder zuerst die ganze Gruppe wählen"
 }

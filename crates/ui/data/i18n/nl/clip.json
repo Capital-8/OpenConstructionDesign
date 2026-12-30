@@ -57,5 +57,6 @@
  "clip.group_deleted": "Groepsdefinitie verwijderd",
  "clip.group_cancelled": "Groepsbewerking geannuleerd",
  "clip.group_delete_prompt": "Welke definitie verwijderen? Een groep met instanties wordt niet verwijderd",
- "src.stat.pinned": "vastgezet en overgeslagen"
+ "src.stat.pinned": "vastgezet en overgeslagen",
+ "clip.lone_member": "Dit element hoort bij een groep: bewerk de groep of selecteer eerst de hele groep"
 }
