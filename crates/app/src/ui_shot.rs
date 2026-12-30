@@ -1677,7 +1677,7 @@ fn compare(kind: &str, got: usize, want: &str) -> Result<(), String> {
 fn book_demo(app: &mut EditorApp) -> Result<(), String> {
     use ddc_io::xlsx;
     let id = app.ed.walls.first().ok_or("no wall")?.id;
-    let path = ddc_model::temp_dir().join(format!("ddc_ui_shot_book_{}.xlsx", std::process::id()));
+    let path = ddc_model::temp_dir().join(format!("ddc_ui_shot_book_{}.xlsx", ddc_model::process_id()));
     xlsx::export_xlsx_units(&app.ed.model, &path, xlsx::Units::Metric).map_err(|e| e.to_string())?;
     // the window watches the file, so it stays in the temp folder
     let mut pv = crate::shell::xlsx_win::XlsxPreview::load(&mut app.ed.model, &path, true)?;
