@@ -734,10 +734,12 @@ fn plan_tags_without(
         db,
         walls: BTreeMap::new(),
     };
-    let types = tag_types::Types::load(db)?;
+    let mut types = tag_types::Types::load(db)?;
+    let rows = tag_rows(db, Some(level))?;
+    types.expect(rows.iter().map(|(id, s)| (*id, s.host)), new);
     let mut again: BTreeMap<TagHost, i64> = BTreeMap::new();
     let mut obs = bins::Obstacles::new(wall_segs(&mut cx, level)?);
-    for (id, s) in tag_rows(db, Some(level))? {
+    for (id, s) in rows {
         if skip.contains(&id) {
             again.insert(s.host, id);
             continue;
@@ -1001,8 +1003,10 @@ impl Model {
         };
         let mut out = vec![];
         let extra = hand::extras(&self.db, level)?;
-        let types = tag_types::Types::load(&self.db)?;
-        for (id, spec) in tag_rows(&self.db, Some(level))? {
+        let mut types = tag_types::Types::load(&self.db)?;
+        let rows = tag_rows(&self.db, Some(level))?;
+        types.expect(rows.iter().map(|(id, s)| (*id, s.host)), &[]);
+        for (id, spec) in rows {
             // a host moved to another level does not drag along a tag belonging to another view
             if let Some(mut i) = host_info(&mut cx, spec.host)?.filter(|i| i.level == level) {
                 types.fill(&mut cx, spec.host, types.of_tag(id), &mut i)?;
