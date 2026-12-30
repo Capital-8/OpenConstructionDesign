@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Nem mentve: ellenőrizze a(z) {name} paramétert. A neve és fajtája nem változik, az új paraméternek pedig saját név kell.",
  "pe.family_parameters": "Család-paraméterek",
  "pe.parameters": "Paraméterek",
  "pe.types": "Típusok",

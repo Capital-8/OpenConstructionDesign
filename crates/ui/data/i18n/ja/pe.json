@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "保存されていません：パラメーター {name} を確認してください。名前と種類は変更できません。新しいパラメーターには固有の名前が必要です。",
  "pe.family_parameters": "ファミリパラメータ",
  "pe.parameters": "パラメータ",
  "pe.types": "タイプ",

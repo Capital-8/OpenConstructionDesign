@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Ikke lagret: kontroller parameteren {name}. Navn og art forblir uendret, og en ny parameter trenger sitt eget navn.",
  "pe.family_parameters": "Familieparametere",
  "pe.parameters": "Parametere",
  "pe.types": "Typer",

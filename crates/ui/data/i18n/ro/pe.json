@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Nesalvat: verificați parametrul {name}. Numele și felul lui rămân neschimbate, iar un parametru nou are nevoie de un nume propriu.",
  "pe.family_parameters": "Parametri de familie",
  "pe.parameters": "Parametri",
  "pe.types": "Tipuri",

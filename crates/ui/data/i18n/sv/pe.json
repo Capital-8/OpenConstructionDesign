@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Inte sparat: kontrollera parametern {name}. Namn och slag förblir oförändrade, och en ny parameter behöver ett eget namn.",
  "pe.family_parameters": "Familjeparametrar",
  "pe.parameters": "Parametrar",
  "pe.types": "Typer",
