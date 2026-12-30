@@ -202,7 +202,32 @@ impl DimTool {
             .map(|(wall, q)| (DimRef::GridAt { grid, wall }, q, (a, b)))
     }
 
-    /// Chain direction: along the larger spread of references.
+    /// Takes a reference, noting which way its line runs: the tool's click and the assistant.
+    pub fn add_ref(&mut self, model: &ddc_model::Model, dim_ref: DimRef, at: V2) {
+        let ends = |a: DimRef, b: DimRef| {
+            let (a, b) = (model.dim_ref_point(&a).ok()??, model.dim_ref_point(&b).ok()??);
+            Some((a, b))
+        };
+        let line = match dim_ref {
+            DimRef::WallEnd { wall, face, .. } => {
+                ends(DimRef::WallEnd { wall, face, end: 0 }, DimRef::WallEnd { wall, face, end: 1 })
+            }
+            DimRef::AxisEnd { wall, .. } => ends(DimRef::AxisEnd { wall, end: 0 }, DimRef::AxisEnd { wall, end: 1 }),
+            // a chain across grid crossings runs along the grid line
+            DimRef::GridAt { grid, .. } => model
+                .grids()
+                .ok()
+                .and_then(|g| g.into_iter().find(|g| g.id == grid))
+                .map(|g| (g.spec.a, g.spec.b)),
+            _ => None,
+        };
+        if let Some((a, b)) = line {
+            let d = v2(b.0 - a.0, b.1 - a.1);
+            self.slants.push((dim_ref, d * (1.0 / d.len().max(1e-12))));
+        }
+        self.refs.push((dim_ref, at));
+    }
+
     /// Along the walls, when every reference lies on one slanted line of walls running that way.
     fn aligned(&self) -> Option<V2> {
         let o = self.refs.first()?.1;
@@ -265,10 +290,9 @@ impl DimTool {
     pub fn click(&mut self, ed: &mut Editor, p: V2, r: f64) -> DimOut {
         match self.mode {
             DimMode::Linear => {
-                if let Some((dim_ref, at, (a, b))) = self.pick(ed, p, r) {
+                if let Some((dim_ref, at)) = self.pick_ref(ed, p, r) {
                     if !self.refs.iter().any(|x| x.0 == dim_ref) {
-                        self.slants.push((dim_ref, (b - a) * (1.0 / (b - a).len().max(1e-12))));
-                        self.refs.push((dim_ref, at));
+                        self.add_ref(&ed.model, dim_ref, at);
                     }
                     return DimOut::Nothing;
                 }

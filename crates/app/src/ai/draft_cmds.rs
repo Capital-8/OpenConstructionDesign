@@ -569,7 +569,7 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
                     .model
                     .dim_ref_point(&dim_ref)?
                     .ok_or_else(|| PlanError("refs: the wall has no such end".into()))?;
-                tool.refs.push((dim_ref, v2(p.0, p.1)));
+                tool.add_ref(&cx.ed.model, dim_ref, v2(p.0, p.1));
             }
             let specs = tool.chain(*level, v2(at.0, at.1));
             if specs.is_empty() {
