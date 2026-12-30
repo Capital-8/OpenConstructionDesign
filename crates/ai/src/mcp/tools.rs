@@ -155,10 +155,10 @@ static ONLY_HERE: [ToolSpec; 16] = [
     session(CHANGESET_BEGIN, "Start a group of writes in your draft. Pass the returned handle to each following call. A failed write answers op_failed with its own error and leaves nothing; earlier writes stay. Pass atomic: true to take the whole group out on any failure.", begin).at_version(2),
     // a commit may carry a deletion
     session(CHANGESET_COMMIT, "Close the group: its writes stay queued in your draft until the person presses Apply. Answers queued with the draft number and pending_user.", commit).with_effect(Effect::Overwrites),
-    session(CHANGESET_ABORT, "Drop the group from your draft: nothing reaches the model.", abort).with_effect(Effect::Nothing),
+    session(CHANGESET_ABORT, "Drop the group from your draft: nothing reaches the model.", abort).with_effect(Effect::Overwrites),
     session(DRAFT_STATUS, "Your draft of this connection: number, pending operations with element counts, stale when the model changed since, and whether the person applied or discarded it. Writes never reach the model before the person's Apply.", status).with_effect(Effect::Nothing),
-    session(DISCARD_DRAFT, "Reject your draft: drop every pending operation. Nothing reaches the model.", status).with_effect(Effect::Nothing),
-    session(REQUEST_APPLY, "Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).", status).with_effect(Effect::Nothing),
+    session(DISCARD_DRAFT, "Reject your draft: drop every pending operation. Nothing reaches the model.", status).with_effect(Effect::Overwrites),
+    session(REQUEST_APPLY, "Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).", status),
     session(PLAN_STATUS, "State of the batches waiting for the person: waiting, applied, rejected or stale.", status).with_effect(Effect::Nothing),
     propose(OPS_DRY_RUN, "Run an ops envelope on a throwaway copy of the project and answer the diff, rejections with JSON paths, findings and a preview. Nothing reaches the model, whatever the policy.", envelope).as_kind(Kind::Query).with_effect(Effect::Nothing),
     propose(OPS_PROPOSE, "Dry-run an ops envelope and leave it on a plan card for the person. It is applied only when the person presses Apply; this tool never writes. Follow it with plan_status.", envelope),
@@ -247,11 +247,9 @@ fn headless_entry(tool: &J) -> J {
     t
 }
 
-/// Whether `read_tool` runs this name. Dropping or handing over a draft leaves the model as it
-/// is, yet is not a read.
+/// Whether `read_tool` runs this name.
 pub fn reads(name: &str) -> bool {
-    name == crate::toolset::HELP
-        || find(name).is_some_and(|s| s.read_only() && ![DISCARD_DRAFT, CHANGESET_ABORT, REQUEST_APPLY].contains(&name))
+    name == crate::toolset::HELP || find(name).is_some_and(|s| s.read_only())
 }
 
 /// The display name a client shows: the words of the tool name.
@@ -829,7 +827,9 @@ mod tests {
         assert_eq!(hints("discard_option"), (false, true));
         assert_eq!(hints(CHANGESET_COMMIT), (false, true));
         assert_eq!(hints(DRAFT_STATUS), (true, false));
-        assert_eq!(hints(DISCARD_DRAFT), (true, false), "the model is never touched");
+        assert_eq!(hints(DISCARD_DRAFT), (false, true), "the draft is lost");
+        assert_eq!(hints(CHANGESET_ABORT), (false, true));
+        assert_eq!(hints(REQUEST_APPLY), (false, false));
         for t in list_json().as_array().unwrap() {
             let name = t["name"].as_str().unwrap();
             let (read_only, destructive) = hints(name);
