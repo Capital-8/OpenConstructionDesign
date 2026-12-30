@@ -21,6 +21,7 @@
  "browser.level.new": "ระดับใหม่…",
  "browser.reset_search": "ล้างการค้นหา",
  "props.title": "คุณสมบัติ",
+ "props.find": "ค้นหาคุณสมบัติ",
  "props.instance": "อินสแตนซ์",
  "props.type": "ประเภท",
  "props.wall": "ผนัง",

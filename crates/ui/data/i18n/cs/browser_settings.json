@@ -21,6 +21,7 @@
  "browser.level.new": "Nové podlaží…",
  "browser.reset_search": "Vymazat hledání",
  "props.title": "Vlastnosti",
+ "props.find": "Najít vlastnost",
  "props.instance": "Instance",
  "props.type": "Typ",
  "props.wall": "Stěna",

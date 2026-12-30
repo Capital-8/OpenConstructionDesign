@@ -15,6 +15,7 @@ pub mod banner;
 pub mod card;
 pub mod dialog;
 pub mod element;
+pub mod find;
 pub mod free_spot;
 pub mod size;
 pub use autosave::{autosave_section, int_field, AutosaveOut};
@@ -205,7 +206,8 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
     };
     ui.add_space(ddc_ui::theme::space::SM);
     let id = section_id(state_key);
-    let mut open = ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
+    // a search looks into closed sections too and leaves their state alone
+    let mut open = find::active() || ui.data_mut(|d| *d.get_persisted_mut_or(id, true));
     let f = ddc_ui::typo::font(ddc_ui::theme::Role::Section);
     // joined letters must touch, so right-to-left text gets no extra spacing
     let spacing = if ddc_ui::rtl::contains_rtl(text) { 0.0 } else { 0.4 };
@@ -253,7 +255,7 @@ pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Opti
         g,
         col,
     );
-    if resp.clicked() {
+    if resp.clicked() && !find::active() {
         open = !open;
         ui.data_mut(|d| d.insert_persisted(id, open));
     }
@@ -674,6 +676,7 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
             ui.ctx().data_mut(|d| {
                 d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, rows, elided))
             });
+            find::mark(ui, k, r);
             ui.painter().galley(r.min, g, c);
             if elided {
                 resp.on_hover_text(k)

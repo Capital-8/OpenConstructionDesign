@@ -21,6 +21,7 @@
  "browser.level.new": "Ny våning…",
  "browser.reset_search": "Rensa sökning",
  "props.title": "Egenskaper",
+ "props.find": "Sök egenskap",
  "props.instance": "Instans",
  "props.type": "Typ",
  "props.wall": "Vägg",

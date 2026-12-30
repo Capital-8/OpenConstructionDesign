@@ -22,6 +22,7 @@
  "browser.level.new": "Neues Geschoss…",
  "browser.reset_search": "Suche leeren",
  "props.title": "Eigenschaften",
+ "props.find": "Eigenschaft suchen",
  "props.instance": "Exemplar",
  "props.type": "Typ",
  "props.wall": "Wand",

@@ -21,6 +21,7 @@
  "browser.level.new": "Új szint…",
  "browser.reset_search": "Keresés törlése",
  "props.title": "Tulajdonságok",
+ "props.find": "Tulajdonság keresése",
  "props.instance": "Példány",
  "props.type": "Típus",
  "props.wall": "Fal",

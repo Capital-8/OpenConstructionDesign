@@ -270,6 +270,7 @@ impl EditorApp {
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Props);
                 ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.properties");
                 ui_kit::with_hint_strip(ui, |ui| {
+                    let searched = !self.erp_page.shown && !self.ed.selection.is_empty();
                     let full = ui.available_width();
                     let scrolled = ui_kit::props_scrolled(ui);
                     let out = egui::ScrollArea::vertical()
@@ -277,7 +278,13 @@ impl EditorApp {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui_kit::props_gutter(ui, full, scrolled);
-                            self.props_or_erp(ui, t);
+                            if searched {
+                                ui_kit::find::want_slot(ui.ctx());
+                                ui_kit::find::finding(ui, |ui| self.props_or_erp(ui, t));
+                                ui_kit::find::bar_in_slot(ui, &self.sh.cat);
+                            } else {
+                                self.props_or_erp(ui, t);
+                            }
                             ui_kit::props_gutter_end(ui);
                         });
                     ui_kit::mark_scroll(ui, &out);
