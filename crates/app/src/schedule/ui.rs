@@ -306,6 +306,24 @@ impl View {
         Ok(())
     }
 
+    /// The cell still being typed, taken out of its editor when it differs from the row.
+    pub(crate) fn take_typed(&mut self, u: Units) -> Option<(usize, usize, String)> {
+        let Some(Editing::Text(ri, j, text, _)) = &self.editing else {
+            return None;
+        };
+        let (ri, j, text) = (*ri, *j, text.clone());
+        self.editing = None;
+        let tb = self.table.as_ref()?;
+        let was = edit_text(&tb.rows.get(ri)?.vals[j], tb.cols.get(j)?.kind, u);
+        (was != text).then_some((ri, j, text))
+    }
+
+    /// `text` typed into a cell and not yet accepted.
+    #[cfg(test)]
+    pub(crate) fn type_cell(&mut self, ri: usize, j: usize, text: &str) {
+        self.editing = Some(Editing::Text(ri, j, text.into(), false));
+    }
+
     pub fn visible_cols(&self) -> Vec<usize> {
         let t = &self.tabs[self.cat.index()];
         let n = self.table.as_ref().map_or(0, |tb| tb.cols.len());
