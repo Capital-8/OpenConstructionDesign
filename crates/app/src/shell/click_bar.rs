@@ -122,7 +122,7 @@ impl Bar {
         for (i, s) in self.edges.iter().flatten().enumerate() {
             let k = format!("edge.{i}");
             if keep.as_deref() != Some(k.as_str()) {
-                self.bufs.insert(k, s.map(|d| crate::units::fmt_num(d, if d.fract() == 0.0 { 0 } else { 1 })).unwrap_or_default());
+                self.bufs.insert(k, s.map(slope_text).unwrap_or_default());
             }
         }
         for (i, o) in self.eaves.iter().flat_map(|e| e.0.iter()).enumerate() {
@@ -145,6 +145,10 @@ fn steps_for(app: &EditorApp, bar: &Bar, f: &Field, text: &str) -> Result<Vec<cr
         return Err(tr("click.err.number", &[]));
     }
     Ok(ce::set_steps(&app.ed.model, &bar.items, f.name, &v))
+}
+
+fn slope_text(d: f64) -> String {
+    crate::units::fmt_num(d, if d.fract() == 0.0 { 0 } else { 1 })
 }
 
 /// The roof's slopes with edge `i` typed as `text`: empty makes a gable.
@@ -252,7 +256,10 @@ impl EditorApp {
         }
         if out.committed {
             bar.editing = None;
-            let steps = if mixed && buf.trim().is_empty() { None } else { Some(steps_for(self, bar, f, &buf)) };
+            // Enter over the shown (rounded) value writes nothing
+            let untouched = bar.live.as_ref().is_none_or(|l| l.field != key)
+                && f.value.as_deref().is_some_and(|v| buf.trim() == ce::shown(f.kind, v, self.ed.tool.units));
+            let steps = if untouched || (mixed && buf.trim().is_empty()) { None } else { Some(steps_for(self, bar, f, &buf)) };
             bar.bufs.insert(key.clone(), buf);
             self.click_commit(bar, &key, steps);
             return;
@@ -370,9 +377,15 @@ impl EditorApp {
             }
             if out.committed {
                 bar.editing = None;
-                let s = steps(bar, &buf);
+                let was = if eave {
+                    bar.eaves.as_ref().and_then(|e| e.0.get(i).copied().flatten()).map(|v| crate::units::edit_length(v, u))
+                } else {
+                    edges.get(i).copied().flatten().map(slope_text)
+                };
+                let untouched = bar.live.as_ref().is_none_or(|l| l.field != key) && buf.trim() == was.unwrap_or_default();
+                let s = (!untouched).then(|| steps(bar, &buf));
                 bar.bufs.insert(key.clone(), buf);
-                self.click_commit(bar, &key, Some(s));
+                self.click_commit(bar, &key, s);
                 continue;
             }
             bar.bufs.insert(key, buf);

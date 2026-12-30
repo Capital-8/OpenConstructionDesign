@@ -260,6 +260,8 @@ struct Form {
     span: Option<(f64, f64)>,
     /// Where the edited load was.
     was: Option<LoadPlace>,
+    /// Its stored value.
+    was_value: Option<f64>,
     error: Option<String>,
     /// Elements a filter load already loads: (count, the write to repeat on top).
     held: Option<(usize, LoadSet)>,
@@ -271,13 +273,25 @@ fn build(f: &Form, targets: &[(String, i64)], u: Units) -> Result<LoadSet, &'sta
     if f.case.trim().is_empty() {
         return Err("struct_loads.err_case");
     }
-    let value = parse_number(&f.value).filter(|v| *v > 0.0).ok_or("struct_loads.err_number")? * unit(kind, u).1;
+    let si = unit(kind, u).1;
+    let value = match crate::units::kept(&f.value, f.was_value, |v| number(v / si, 3)) {
+        Some(v) => v,
+        None => parse_number(&f.value).filter(|v| *v > 0.0).ok_or("struct_loads.err_number")? * si,
+    };
     let place = match kind {
         "area" => LoadPlace::Area,
         "line" => LoadPlace::Line { span: f.span },
         _ => {
-            let x = parse_number(&f.at).filter(|x| *x >= 0.0).ok_or("struct_loads.err_position")?;
-            LoadPlace::Point { x: x * length_unit(u).1 }
+            let m = length_unit(u).1;
+            let was = f.was.and_then(|p| match p {
+                LoadPlace::Point { x } => Some(x),
+                _ => None,
+            });
+            let x = match crate::units::kept(&f.at, was, |x| number(x / m, 3)) {
+                Some(x) => x,
+                None => parse_number(&f.at).filter(|x| *x >= 0.0).ok_or("struct_loads.err_position")? * m,
+            };
+            LoadPlace::Point { x }
         }
     };
     Ok(LoadSet {
@@ -430,6 +444,7 @@ fn open_form(f: &mut Form, targets: &[(String, i64)], cases: &[LoadCase], line: 
         f.editing = true;
         f.was = l.place;
         f.kind = KINDS.iter().position(|k| *k == l.kind).unwrap_or(first);
+        f.was_value = l.value;
         if let Some(v) = l.value {
             f.value = number(v / unit(&l.kind, u).1, 3);
         }
