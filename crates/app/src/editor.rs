@@ -841,6 +841,9 @@ impl Editor {
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);
         self.index_job = Default::default();
+        // a heavy edit still running read the old model: its result must not land in this one
+        self.cancel_heavy();
+        self.heavy = None;
         crate::ai::mcp_bridge::on_model_replaced();
         crate::roof_edge_tools::reset();
         self.undo.clear();

@@ -307,3 +307,17 @@ fn bg_ops_frames_run_while_a_boolean_computes_and_esc_cancels_it() {
     }
     assert_eq!(snap(&a.ed), before, "cancelled: model byte-identical");
 }
+
+#[test]
+fn bg_ops_a_replaced_model_drops_the_running_edit() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    ed.bg = true;
+    let (r, warm) = prepare(&mut ed, Kind::Loft, 411.0);
+    assert!(commit_heavy(&mut ed, r, warm, |_| {}));
+    let other = Editor::new_in_memory().unwrap().model.to_bytes().unwrap();
+    ed.replace_model(ddc_model::Model::from_bytes(&other).unwrap()).unwrap();
+    let before = snap(&ed);
+    assert!(ed.heavy.is_none(), "the job of the old model is gone");
+    assert_eq!(ed.pump_heavy(), None);
+    assert_eq!(snap(&ed), before, "the new model is untouched");
+}
