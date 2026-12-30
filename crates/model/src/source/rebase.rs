@@ -68,7 +68,7 @@ fn holes(db: &rusqlite::Connection, kind: &str, host: i64) -> Result<serde_json:
 /// Whether something of `then` (sorted, joined by `;`) is not among `now` any more.
 fn lost(then: Option<&J>, mut now: Vec<String>) -> bool {
     let Some(then) = then.and_then(J::as_str) else { return false };
-    now.retain(|n| then.contains(n.as_str()));
+    now.retain(|n| then.split(';').any(|t| t == n));
     now.sort();
     now.join(";") != then
 }
@@ -228,6 +228,12 @@ impl Model {
     /// Roofs and slabs of `source` with an opening or skylight of the file moved, resized or
     /// deleted here.
     pub fn hosts_with_changed_openings(&self, source: &str) -> Result<Vec<(String, i64)>, Error> {
+        Ok(self.changed_openings(source)?.into_iter().map(|(kind, id, _)| (kind, id)).collect())
+    }
+
+    /// The same, with whether a skylight is among them: it is an element of its own in the file, so
+    /// writing the roof again does not carry it.
+    pub fn changed_openings(&self, source: &str) -> Result<Vec<(String, i64, bool)>, Error> {
         let mut st = self.db.prepare(
             "SELECT e.kind, e.ref, b.vals FROM ext_ref e JOIN src_base b ON b.source=e.source AND b.guid=e.guid \
              WHERE e.source=?1 AND b.kind=e.kind \
@@ -244,17 +250,18 @@ impl Model {
                 continue;
             }
             let now = holes(&self.db, &kind, id)?;
-            let mut changed = match vals.get(HOLES).and_then(J::as_object) {
+            let changed = match vals.get(HOLES).and_then(J::as_object) {
                 Some(then) => then.iter().any(|(k, v)| now.get(k) != Some(v)),
                 None => lost(vals.get(OPENINGS_HERE), now.values().filter_map(J::as_str).map(String::from).collect()),
             };
-            if kind == "roof" && !changed {
+            let mut lantern = false;
+            if kind == "roof" {
                 let q = "SELECT x || ' ' || y || ' ' || width || ' ' || length || ' ' || curb FROM skylight WHERE roof=?1";
                 let lanterns = self.db.prepare_cached(q)?.query_map([id], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?;
-                changed = lost(vals.get(LANTERNS_HERE), lanterns);
+                lantern = lost(vals.get(LANTERNS_HERE), lanterns);
             }
-            if changed {
-                out.push((kind, id));
+            if changed || lantern {
+                out.push((kind, id, lantern));
             }
         }
         Ok(out)
