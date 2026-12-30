@@ -1338,15 +1338,18 @@ fn undo_of_a_deleted_system_gives_its_circuits_their_network_back() {
 fn probe_board_two_steps() {
     // plain: no later list; lay: as lay.rs plans a storey in parts (later given, hang first only);
     // both: both parts hang the board; port: no riser, from the board connector
-    for case in ["plain", "lay", "both", "port"] {
+    for case in ["plain", "lay", "both", "port", "lay-2storeys"] {
         let (mut m, l, panel, sockets) = office();
+        if case == "lay-2storeys" {
+            m.add_level("L2", 3.2).unwrap();
+        }
         let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
         for (c, port) in &devs {
             m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
         }
         let (first, second) = devs.split_at(2);
         for (step, d) in [(1, first), (2, second)] {
-            let later = if case == "lay" && step == 1 { second.to_vec() } else { vec![] };
+            let later = if case.starts_with("lay") && step == 1 { second.to_vec() } else { vec![] };
             let part = LayoutPart { layer: 2.7, ceiling: 3.0, soffit: 3.0, riser: (0.0, 1_000.0, 2), lowest: true, later, ..LayoutPart::default() };
             let hang = step == 1 || case == "both";
             let feeder = (case != "port").then_some(("Power", (8.0, 1.0), hang));
