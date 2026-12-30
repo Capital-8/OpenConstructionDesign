@@ -74,7 +74,7 @@ pub struct PlanView {
     /// Circuit wiring of the level (`wire_plan`).
     wires: crate::wire_plan::WireCache,
     /// The tool of a family or type dragged over the plan runs for its preview.
-    dragged_in: bool,
+    dragged_in: Option<Vec<crate::editor::Sel>>,
     /// The level plan's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
 }
@@ -234,7 +234,7 @@ impl Default for PlanView {
             wall_mesh: None,
             slab_mesh: None,
             wires: Default::default(),
-            dragged_in: false,
+            dragged_in: None,
             crop: Default::default(),
             body_mesh: None,
             bake: true,
