@@ -12,7 +12,8 @@
 //! - GlobalIds: `export/guids.rs` gained two accessors; the exporter rewrites that file, keep both.
 //! - Back ends: `backend_for` picks Patch for an IFC source, else Rewrite; `Backend` may be replaced.
 
-pub mod guard;
+pub mod chosen;
+mod guard;
 pub mod job;
 pub mod patch;
 pub mod pill;
@@ -23,6 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use web_time::{SystemTime, UNIX_EPOCH};
 
+use ddc_model::source::file::is_network_path;
 use ddc_model::source::target::SaveTarget;
 use ddc_model::{remove_db_files, Model, RENAME_WAIT};
 use ddc_ui::notify::Level;
@@ -121,15 +123,8 @@ fn export_ifc_as(a: &mut EditorApp, schema: IfcSchema) {
         status(a, "job.busy");
         return;
     }
-    let mut d = crate::file_pick::Dlg::new().add_filter("IFC", &[FORMAT]);
-    if let Some(p) = resolve(a) {
-        if let Some(n) = p.target.file_name().and_then(|n| n.to_str()) {
-            d = d.set_file_name(n);
-        }
-        if let Some(dir) = p.target.parent() {
-            d = d.set_directory(dir);
-        }
-    }
+    let plan = resolve(a);
+    let d = seeded(a, plan.as_ref().map(|p| p.target.as_path()));
     d.save_file_then(a, move |a, path| {
         let Some(path) = path else { return };
         a.save.export_schema = Some(schema);
@@ -179,6 +174,17 @@ fn remembered(row: &SaveTarget, project: Option<&Path>) -> PathBuf {
     }
 }
 
+/// `same_path` for two paths a project file carries: those on another computer are compared
+/// as written.
+fn same_stored(a: &Path, b: &Path) -> bool {
+    let far = |p: &Path| is_network_path(&p.to_string_lossy());
+    if far(a) || far(b) {
+        a == b
+    } else {
+        same_path(a, b)
+    }
+}
+
 /// Where a save goes, given what the project remembers. This is the rule that keeps the source
 /// safe: only a stored over-source flag on an IFC source may name it.
 pub fn resolve_target(
@@ -193,13 +199,13 @@ pub fn resolve_target(
         // elsewhere the target is that file and Ctrl+S keeps writing there
         Some(r)
             if r.over_source
-                && source.is_some_and(|s| s.is_ifc && same_path(&s.path, Path::new(&r.path))) =>
+                && source.is_some_and(|s| s.is_ifc && same_stored(&s.path, Path::new(&r.path))) =>
         {
             (src_path?.to_path_buf(), true)
         }
         Some(r) => {
             let p = remembered(r, project);
-            if src_path.is_some_and(|s| same_path(s, &p)) {
+            if src_path.is_some_and(|s| same_stored(s, &p)) {
                 (default()?, false)
             } else {
                 (p, false)
@@ -255,12 +261,12 @@ pub(crate) fn save_ifc(a: &mut EditorApp) {
     }
     match resolve(a) {
         // written onto the original without a dialog: asked here
-        Some(p) => {
+        Some(p) if chosen::silent(a, &p.target) => {
             if crate::file_pick::old_figures_ok() {
                 start(a, p);
             }
         }
-        None => save_ifc_as(a),
+        _ => save_ifc_as(a),
     }
 }
 
@@ -285,6 +291,20 @@ fn save_ifc_as(a: &mut EditorApp) {
     ask_path(a, save_ifc_as_to);
 }
 
+/// The IFC dialog, offering `target`'s name; its folder too only where a save needs no asking.
+fn seeded(a: &EditorApp, target: Option<&Path>) -> crate::file_pick::Dlg {
+    let mut d = crate::file_pick::Dlg::new().add_filter("IFC", &[FORMAT]);
+    if let Some(t) = target {
+        if let Some(n) = t.file_name().and_then(|n| n.to_str()) {
+            d = d.set_file_name(n);
+        }
+        if let Some(dir) = t.parent().filter(|_| chosen::silent(a, t)) {
+            d = d.set_directory(dir);
+        }
+    }
+    d
+}
+
 /// Asks for an IFC file without blocking the frame; `then` gets the path in a later frame.
 fn ask_path(a: &mut EditorApp, then: impl FnOnce(&mut EditorApp, PathBuf) + Send + 'static) {
     if a.save.running.is_some() {
@@ -292,15 +312,7 @@ fn ask_path(a: &mut EditorApp, then: impl FnOnce(&mut EditorApp, PathBuf) + Send
         return;
     }
     let plan = resolve(a);
-    let mut d = crate::file_pick::Dlg::new().add_filter("IFC", &[FORMAT]);
-    if let Some(t) = plan.as_ref().map(|p| &p.target) {
-        if let Some(n) = t.file_name().and_then(|n| n.to_str()) {
-            d = d.set_file_name(n);
-        }
-        if let Some(dir) = t.parent() {
-            d = d.set_directory(dir);
-        }
-    }
+    let d = seeded(a, plan.as_ref().map(|p| p.target.as_path()));
     d.save_file_then(a, move |a, p| {
         if let Some(p) = p {
             then(a, with_ifc_ext(p));
@@ -330,15 +342,7 @@ fn export_ifc_copy(a: &mut EditorApp) {
         return;
     }
     let plan = resolve(a);
-    let mut d = crate::file_pick::Dlg::new().add_filter("IFC", &[FORMAT]);
-    if let Some(t) = plan.as_ref().map(|p| &p.target) {
-        if let Some(n) = t.file_name().and_then(|n| n.to_str()) {
-            d = d.set_file_name(n);
-        }
-        if let Some(dir) = t.parent() {
-            d = d.set_directory(dir);
-        }
-    }
+    let d = seeded(a, plan.as_ref().map(|p| p.target.as_path()));
     d.save_file_then(a, |a, path| {
         if let Some(path) = path {
             export_copy(a, path);
@@ -570,6 +574,7 @@ fn record(a: &mut EditorApp, r: &Running, o: &Outcome) {
         a.sh.toasts.push(Level::Warning, text, None);
         return;
     }
+    chosen::remember(&a.ed.model, &r.target);
     a.save.saved_mark = Some(r.mark);
     a.save.target_unsaved = true;
     if r.plan.over_source {
@@ -927,7 +932,9 @@ fn use_original(m: &Model, s: &SourceRef) -> Result<(), ddc_model::Error> {
     row.source = Some(s.key.clone());
     row.path = s.path.display().to_string();
     row.over_source = true;
-    m.put_save_target(&row)
+    m.put_save_target(&row)?;
+    chosen::remember(m, &s.path);
+    Ok(())
 }
 
 /// The project setting: replace the imported file (with backups). On goes through the
@@ -1246,6 +1253,34 @@ mod tests {
             assert!(!temp.exists(), "{} stayed", temp.display());
         }
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_new_target_is_asked_for_once() {
+        let (mut a, d) = app("named");
+        add_content(&mut a);
+        a.ed.save_project_as(&d.join("house.ddc")).unwrap();
+        let far = dir("named-far").join("x.ifc");
+        let row = SaveTarget {
+            format: FORMAT.into(),
+            path: far.display().to_string(),
+            ..Default::default()
+        };
+        a.ed.model.put_save_target(&row).unwrap();
+        crate::file_pick::script_picks(vec![]);
+        save_ifc(&mut a);
+        assert!(a.save.running.is_none() && !far.exists(), "a dialog comes first");
+        // chosen by the person once: silent from then on
+        save_ifc_as_to(&mut a, far.clone());
+        wait(&mut a);
+        assert!(far.is_file());
+        save_ifc(&mut a);
+        assert!(a.save.running.is_some());
+        wait(&mut a);
+        // beside the project file needs no choice
+        assert!(chosen::silent(&a, &d.join("other.ifc")));
+        assert!(!chosen::silent(&a, &d.join("notes.txt")));
+        assert!(!chosen::silent(&a, Path::new(r"\\host.invalid\s\x.ifc")));
     }
 
     #[test]
