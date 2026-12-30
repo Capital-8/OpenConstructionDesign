@@ -275,7 +275,10 @@ fn copying_gives_the_sentence_and_the_link_and_leaves_the_card() {
         }
     }
     assert_eq!(copied, [format!("{}\n{REPO_URL}", a.sh.cat.t("tell.post"))]);
-    assert!(a.quick.star.up, "the star can still be given");
+    let shapes = pass(&mut a, &ctx, vec![]).1;
+    for k in ["share.copied", "star.open"] {
+        text_at(&shapes, &a.sh.cat.t(k));
+    }
 }
 
 #[test]

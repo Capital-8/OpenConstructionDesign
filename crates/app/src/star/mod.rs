@@ -106,6 +106,8 @@ pub struct State {
     pub(crate) since: Option<web_time::Instant>,
     /// The card is up, or steps aside for a moment.
     pub(crate) up: bool,
+    /// The text for others was copied from the card.
+    pub(crate) copied: bool,
     /// Shown in this run: not a second time.
     pub(crate) done: bool,
     /// Project id of the open sample: its files do not count.
@@ -256,8 +258,11 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     match card(app, ctx, id, area) {
         Act::None => {}
         Act::Later => app.quick.star.up = false,
-        // the text is copied: the card is still there for the star
-        Act::Tell(tell::Tell::Copy) => tell::run(app, ctx, tell::Tell::Copy),
+        // said on the card itself: it gives way to a message, and the star can still be given
+        Act::Tell(tell::Tell::Copy) => {
+            tell::copy(app, ctx);
+            app.quick.star.copied = true;
+        }
         Act::Tell(what) => {
             app.quick.star.up = false;
             tell::run(app, ctx, what);
@@ -315,7 +320,8 @@ fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect
     let title = c.t(if again { "star.title_again" } else { "star.title" });
     let body = c.t("star.body");
     let (open, later, never) = (c.t("star.open"), c.t("star.later"), c.t("star.never"));
-    let (thanks, others, write) = (c.t("star.thanks"), c.t("tell.button"), c.t("star.tell"));
+    let others = c.t(if app.quick.star.copied { "share.copied" } else { "tell.button" });
+    let (thanks, write) = (c.t("star.thanks"), c.t("star.tell"));
     let picture = tell::has_picture(app);
     let rtl = c.lang.is_rtl();
     let (pivot, at) = corner(area, rtl);

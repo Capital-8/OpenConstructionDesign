@@ -437,10 +437,15 @@ impl<'a> Button<'a> {
             super::field::down_chevron(ui.painter(), at, ink);
         }
         if let Some(g) = lines {
-            let at = egui::pos2(rect.left() + pad + icon_w, rect.center().y - g.size().y / 2.0);
+            let left = rect.left() + pad;
+            let (icon_x, label_x) = match mirrored {
+                true => (rect.right() - pad - arrow_w - icon_size::SM, left),
+                false => (left, left + icon_w),
+            };
+            let at = egui::pos2(label_x, rect.center().y - g.size().y / 2.0);
             if let Some(mark) = icon {
                 let ic = Rect::from_min_size(
-                    egui::pos2(rect.left() + pad, rect.center().y - icon_size::SM / 2.0),
+                    egui::pos2(icon_x, rect.center().y - icon_size::SM / 2.0),
                     Vec2::splat(icon_size::SM),
                 );
                 mark(ui, ic, c.text);

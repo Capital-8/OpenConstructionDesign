@@ -75,12 +75,16 @@ pub(crate) fn menu(r: &egui::Response, th: &Theme, c: &Catalog, picture: bool) -
     pick
 }
 
+pub(crate) fn copy(app: &EditorApp, ctx: &egui::Context) {
+    ctx.copy_text(format!("{}\n{REPO_URL}", app.sh.cat.t("tell.post")));
+}
+
 pub(crate) fn run(app: &mut EditorApp, ctx: &egui::Context, what: Tell) {
     let post = app.sh.cat.t("tell.post");
     match what {
         Tell::Picture => super::share::open(app),
         Tell::Copy => {
-            ctx.copy_text(format!("{post}\n{REPO_URL}"));
+            copy(app, ctx);
             let said = app.sh.cat.t("share.copied");
             app.sh.toasts.push(ddc_ui::notify::Level::Info, said, None);
         }

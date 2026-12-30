@@ -4714,13 +4714,19 @@
 "feedback.idea": "c0ba4c5d",
 "feedback.idea.desc": "845cc56f",
 "feedback.issues": "beaa36e1",
-"feedback.note": "d6f90976",
-"feedback.nothing": "7032e0f1",
 "feedback.open_form": "bda9c935",
 "feedback.report": "bbbbb87d",
 "feedback.report.desc": "ca6ee84a",
 "feedback.report.desc_web": "18b616a9",
 "feedback.star": "cc421c34",
 "feedback.title": "9537d057",
-"star.tell": "7f96818f"
+"star.tell": "7f96818f",
+"star.thanks": "1a951424",
+"tell.button": "b9dfef3a",
+"tell.picture": "fc929704",
+"tell.copy": "309fbb21",
+"tell.post": "86bd50a1",
+"feedback.facts": "ca5e95af",
+"feedback.tip.community": "f0a60e1b",
+"feedback.tip.github": "9cc2d6ea"
 }
