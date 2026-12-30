@@ -1333,3 +1333,61 @@ fn undo_of_a_deleted_system_gives_its_circuits_their_network_back() {
     m.undo().unwrap();
     assert_eq!(m.circuits(None).unwrap()[0].spec.system, Some(sys));
 }
+
+#[test]
+fn probe_board_two_steps() {
+    // plain: no later list; lay: as lay.rs plans a storey in parts (later given, hang first only);
+    // both: both parts hang the board; port: no riser, from the board connector
+    for case in ["plain", "lay", "both", "port"] {
+        let (mut m, l, panel, sockets) = office();
+        let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+        for (c, port) in &devs {
+            m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
+        }
+        let (first, second) = devs.split_at(2);
+        for (step, d) in [(1, first), (2, second)] {
+            let later = if case == "lay" && step == 1 { second.to_vec() } else { vec![] };
+            let part = LayoutPart { layer: 2.7, ceiling: 3.0, soffit: 3.0, riser: (0.0, 1_000.0, 2), lowest: true, later, ..LayoutPart::default() };
+            let hang = step == 1 || case == "both";
+            let feeder = (case != "port").then_some(("Power", (8.0, 1.0), hang));
+            let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part), feeder).unwrap();
+            let planned: Vec<(f64, usize)> = plan.build.circuits.iter().map(|c| (c.1.cable, c.1.devices.len())).collect();
+            eprintln!("PROBE {case} step {step} failed {} runs {} circuits {planned:?}", plan.metrics.failed.len(), plan.build.runs.len());
+            m.mep_build(&plan.build).unwrap();
+            for s in m.mep_systems().unwrap() {
+                let net = m.mep_network(Some(s.id)).unwrap();
+                let mut group: Vec<usize> = (0..net.nodes.len()).collect();
+                for _ in 0..net.nodes.len() {
+                    for &(_, a, b) in &net.edges {
+                        let g = group[a].min(group[b]);
+                        (group[a], group[b]) = (g, g);
+                    }
+                }
+                let parts: std::collections::BTreeSet<usize> = group.iter().copied().collect();
+                let board = net.nodes.iter().position(|n| n.port.as_ref().is_some_and(|p| p.0 == panel));
+                let reached = board.map_or(0, |b| {
+                    net.nodes.iter().enumerate().filter(|(i, n)| group[*i] == group[b] && n.port.as_ref().is_some_and(|p| p.0 != panel)).count()
+                });
+                eprintln!("PROBE {case} step {step} net {} nodes {} parts {} board {} reached {reached}", s.name, net.nodes.len(), parts.len(), board.is_some());
+            }
+            let near: Vec<(i64, Vec<(f64, f64, f64)>)> = m
+                .mep_runs(None)
+                .unwrap()
+                .into_iter()
+                .map(|id| (id, m.mep_run(id).unwrap().points))
+                .filter(|(_, p)| p.iter().any(|q| (q.0 - 8.0).abs() < 0.5 && (q.1 - 1.0).abs() < 0.5))
+                .collect();
+            eprintln!("PROBE {case} step {step} riser {near:?}");
+            let fill = m.mep_cable_fill().unwrap().runs;
+            let mut most: Vec<(usize, i64, f64)> = fill.iter().map(|f| (f.cables, f.run, f.fill)).collect();
+            most.sort_by(|a, b| b.0.cmp(&a.0));
+            let sizes: Vec<String> = most.iter().take(4).map(|x| format!("run {} cables {} fill {:.3} {:?}", x.1, x.0, x.2, m.mep_run(x.1).unwrap().section.envelope())).collect();
+            eprintln!("PROBE {case} step {step} runs-with-cables {} most {sizes:?}", fill.len());
+            let rows = m.panel_schedule(panel).unwrap().rows;
+            let odd: Vec<_> = rows.iter().filter(|r| !r.issues.is_empty()).take(3).map(|r| (r.length, r.issues.clone())).collect();
+            let lengths: Vec<i64> = rows.iter().map(|r| r.length.round() as i64).collect();
+            eprintln!("PROBE {case} step {step} schedule rows {} lengths {lengths:?} issues {odd:?}", rows.len());
+        }
+    }
+    panic!("probe");
+}
