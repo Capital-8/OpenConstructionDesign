@@ -424,8 +424,8 @@ fn anno_text(mm: Option<f64>) -> String {
 
 /// The typed annotation crop set on the view, one undo step; an empty field switches it off.
 fn apply_anno(ed: &mut Editor, st: &mut Win, v: ViewKey) -> bool {
-    let s = st.anno_text.trim().replace(',', ".");
-    let mm = match s.parse::<f64>() {
+    let s = st.anno_text.trim();
+    let mm = match crate::units::parse_locale_number(s, crate::units::ui_decimal_mark()) {
         _ if s.is_empty() => None,
         Ok(x) if (0.0..=ddc_model::drawq::MAX_ANNO_CROP).contains(&x) => Some(x),
         _ => {
@@ -1535,6 +1535,13 @@ mod tests {
         let v = ViewKey::Plan(ed.level);
         let mut st = Win { view: Some(v), ..Win::default() };
         assert!(!apply_anno(&mut ed, &mut st, v), "empty and off already");
+        // a comma English does not write as a thousands group is refused, "1,000" is a thousand
+        crate::units::set_ui_decimal_mark(crate::units::DecimalMark::Point);
+        for bad in ["12,5", "1,000"] {
+            st.anno_text = bad.into();
+            assert!(!apply_anno(&mut ed, &mut st, v) && st.crop_err.is_some(), "{bad}");
+        }
+        crate::units::set_ui_decimal_mark(crate::units::DecimalMark::Comma);
         st.anno_text = "12,5".into();
         assert!(apply_anno(&mut ed, &mut st, v));
         assert_eq!(ed.model.annotation_crop(v).unwrap(), Some(12.5));
