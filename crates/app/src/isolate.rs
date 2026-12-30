@@ -42,6 +42,7 @@ pub type VisKey = (Temp, HashSet<Sel>, HashSet<Part>, HashSet<Part>, u64, Arc<Ha
 pub fn row_of(s: Sel) -> Option<(String, i64)> {
     match s {
         Sel::Panel(..) => crate::view3d::saved::sel_key(s),
+        Sel::Anno(id) => Some(("anno".to_string(), id)),
         Sel::Ext(c, id) => match crate::phase_ui::sel_ref(s) {
             Some((t, id)) => Some((t.to_string(), id)),
             None => crate::editor::structx::kind_of(c).map(|k| (k.to_string(), id)),
@@ -54,6 +55,8 @@ pub fn row_of(s: Sel) -> Option<(String, i64)> {
 pub fn sel_of_row(table: &str, id: i64) -> Option<Sel> {
     if table.starts_with("panel.") {
         crate::view3d::saved::sel_from_key(table, id)
+    } else if table == "anno" {
+        Some(Sel::Anno(id))
     } else {
         crate::section_view::sel_of(table, id)
     }
@@ -419,7 +422,7 @@ impl Vis {
     }
 
     /// "Apply to view" in the view `view`: what the temporary mode hides is saved with it in the
-    /// project, one undo step. Linked elements and annotations have no row and stay for the session.
+    /// project, one undo step. Linked elements have no row and stay for the session.
     pub fn keep_in_view(&mut self, ed: &mut Editor, view: ViewKey) {
         // the temporary set names elements of other levels, which the list of this one lacks
         let named = match &self.temp {
