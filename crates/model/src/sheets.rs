@@ -682,6 +682,9 @@ impl Model {
             k += 1;
         }
         def.name = name;
+        if def.fields.contains_key(DSET_FIELD) {
+            def.fields.insert(dset::DSET_COPY.into(), "1".into());
+        }
         self.op("sheet_duplicate", |db| {
             check_sheet(db, &def, None)?;
             let id = insert_sheet(db, &def)?;
