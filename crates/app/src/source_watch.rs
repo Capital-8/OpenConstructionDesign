@@ -723,7 +723,7 @@ mod tests {
 
     #[test]
     fn a_source_on_another_computer_waits_for_the_person() {
-        for p in [r"\\host.invalid\s\a.ifc", "//host.invalid/s/a.ifc", r"\/host.invalid\s\a.ifc", r"/\host.invalid\s\a.ifc", r"\\?\UNC\host.invalid\s\a.ifc", r"\??\UNC\host.invalid\s\a.ifc", "//?/C:/../UNC/host.invalid/s/a.ifc", r"\\?/C:/../UNC/host.invalid/s/a.ifc", r"\\?\C:\x\..\..\UNC\host.invalid\s\a.ifc", "//?/UNC/.../C:/a.ifc"] {
+        for p in [r"\\host.invalid\s\a.ifc", "//host.invalid/s/a.ifc", r"\/host.invalid\s\a.ifc", r"/\host.invalid\s\a.ifc", r"\\?\UNC\host.invalid\s\a.ifc", r"\??\UNC\host.invalid\s\a.ifc", "//?/C:/../UNC/host.invalid/s/a.ifc", r"\\?/C:/../UNC/host.invalid/s/a.ifc", r"\\?\C:\x\..\..\UNC\host.invalid\s\a.ifc", "//?/UNC/.../C:/a.ifc", r"\\?\UNC\h\s\..\..\..\C:\a.ifc", "//?/UNC/h/s/../../../C:/a.ifc"] {
             assert!(is_network_path(p), "{p}");
             let f = SourceFile { source: "ifc:A".into(), path: p.into(), ..Default::default() };
             assert!(check_one(&f, None, None, &|| false).is_none(), "{p}");

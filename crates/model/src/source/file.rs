@@ -405,6 +405,11 @@ pub fn is_network_path(p: &str) -> bool {
     let Some(rest) = rest.strip_prefix(r"?\").or_else(|| rest.strip_prefix(r".\")) else {
         return true;
     };
+    let drive = |d: &str| matches!(d.as_bytes(), [c, b':'] if c.is_ascii_alphabetic());
+    // written `\\?\` it goes to the system unresolved: the drive must be there before and after
+    if !rest.split('\\').next().is_some_and(drive) {
+        return true;
+    }
     let mut named: Vec<&str> = Vec::new();
     for part in rest.split('\\') {
         match part {
@@ -417,7 +422,7 @@ pub fn is_network_path(p: &str) -> bool {
             x => named.push(x),
         }
     }
-    !named.first().is_some_and(|d| matches!(d.as_bytes(), [c, b':'] if c.is_ascii_alphabetic()))
+    !named.first().is_some_and(|d| drive(d))
 }
 
 /// `locate` for a check nobody asked for: a stored network path is not touched at all.

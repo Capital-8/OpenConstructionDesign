@@ -142,7 +142,7 @@ pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>)
             continue;
         }
         if !super::may_read(&l.path) {
-            out.failed.push((label, "on another computer: load it in the Links window first".into()));
+            out.failed.push((label, "on another computer: load it in the Links window first, or copy the file to this computer".into()));
             continue;
         }
         (reads.step)(&label);
