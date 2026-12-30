@@ -8,6 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A changed width, height or sill of a door or window type now moves the openings that had the type's size, all in one undo step; an opening of another size keeps it, and a change that leaves a wall or meets another opening is refused. Projects are not changed on opening.
 - The model check finds a door or window whose size differs from its type and applies the type; the properties say so too.
 - The library search takes a category by its name on screen.
+- The project browser lists the wall, floor and section types no element uses, under one row after the families.
 - Properties: "Find property" above the rows marks the found names, also in closed sections; Enter goes to the next.
 - Properties in a narrow panel: every name stands above its value, and lists take the whole row.
 - Library: the cards take the whole width until one is picked; its details then open beside them.

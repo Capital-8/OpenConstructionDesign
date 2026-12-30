@@ -739,12 +739,10 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
             .collect();
         (!kids.is_empty()).then(|| node(fam.label(ru), "", Act::None, kids))
     };
-    // a member type is used by columns, beams, braces, joists and truss chords and webs
-    let member_use = "SELECT (SELECT count(*) FROM col WHERE mtype=?1) + (SELECT count(*) FROM beam WHERE mtype=?1)          + (SELECT count(*) FROM brace WHERE mtype=?1) + (SELECT count(*) FROM beam_system WHERE mtype=?1)          + (SELECT count(*) FROM truss WHERE chord_type=?1 OR web_type=?1)";
     let mut out: Vec<Node> = [
-        sys(Fam::Wall, "SELECT count(*) FROM wall WHERE wtype=?1"),
-        sys(Fam::Slab, "SELECT count(*) FROM slab WHERE stype=?1"),
-        sys(Fam::Member, member_use),
+        sys(Fam::Wall, USES[0].1),
+        sys(Fam::Slab, USES[1].1),
+        sys(Fam::Member, USES[2].1),
     ]
     .into_iter()
     .flatten()
@@ -1270,12 +1268,45 @@ fn rooms(ed: &Editor, c: &Catalog) -> Vec<Node> {
     out.into_iter().map(|l| l.1).collect()
 }
 
+/// Elements of a type, by kind of type. A member type is used by columns, beams, braces, joists
+/// and truss chords and webs.
+const USES: [(Fam, &str); 3] = [
+    (Fam::Wall, "SELECT count(*) FROM wall WHERE wtype=?1"),
+    (Fam::Slab, "SELECT count(*) FROM slab WHERE stype=?1"),
+    (Fam::Member, "SELECT (SELECT count(*) FROM col WHERE mtype=?1) + (SELECT count(*) FROM beam WHERE mtype=?1)          + (SELECT count(*) FROM brace WHERE mtype=?1) + (SELECT count(*) FROM beam_system WHERE mtype=?1)          + (SELECT count(*) FROM truss WHERE chord_type=?1 OR web_type=?1)"),
+];
+
+/// [`families`] and after them the types no element has; a project without families stays empty.
+fn all_types(m: &Model, c: &Catalog) -> Vec<Node> {
+    let mut out = families(m, c);
+    if out.is_empty() {
+        return out;
+    }
+    let mut n = 0;
+    let mut kinds = vec![];
+    for (fam, q) in USES {
+        let free: Vec<Node> = type_dialog::types_by_name(m, fam)
+            .into_iter()
+            .filter(|(id, _)| count(m, q, *id) == 0)
+            .map(|(id, name)| node(name, "", Act::Type(fam, id), vec![]))
+            .collect();
+        if !free.is_empty() {
+            n += free.len();
+            kinds.push(node(fam.label(c.lang == Lang::Ru), free.len().to_string(), Act::None, free));
+        }
+    }
+    if n > 0 {
+        out.push(node(c.t("browser.unused"), n.to_string(), Act::None, kinds));
+    }
+    out
+}
+
 fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
     let m = &ed.model;
     let lists: [(&str, &'static str, Vec<Node>); 5] = [
         ("browser.group.datums", "grid", datums(ed, c)),
         ("browser.group.systems", "system", systems(m, c)),
-        ("browser.group.families", "types", families(m, c)),
+        ("browser.group.families", "types", all_types(m, c)),
         ("browser.group.rooms", "room", rooms(ed, c)),
         ("browser.group.core", "room", core_elements(ed)),
     ];
@@ -1737,7 +1768,9 @@ pub fn lane_c(
                 continue;
             }
             any = true;
-            let n = g.rows.iter().filter(|f| f.depth == 0).count();
+            // rooms are counted themselves, not the levels they stand under
+            let rooms = g.rows.iter().filter(|f| matches!(f.act, Act::Select(Sel::Room(_), _))).count();
+            let n = if rooms > 0 { rooms } else { g.rows.iter().filter(|f| f.depth == 0).count() };
             let tip = (g.icon == "types").then(|| c.t("browser.import_types"));
             let sec = super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip.as_deref());
             import |= sec.add;
@@ -2684,6 +2717,23 @@ mod tests {
         tree_pass(&ctx, &c, &mut ed, vec![press(false)]);
         assert_eq!(ed.selection, vec![Sel::Room(room)]);
         with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn types_without_elements_stand_under_one_row() {
+        let c = Catalog::new(Lang::En);
+        let bare = Editor::new_in_memory().unwrap();
+        assert!(all_types(&bare.model, &c).is_empty(), "a new project keeps its hint");
+        let mut ed = used_project();
+        let lay = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let id = ed.model.add_wall_type("Spare", &[lay]).unwrap();
+        let all = all_types(&ed.model, &c);
+        let last = all.last().unwrap();
+        assert_eq!(last.label, c.t("browser.unused"));
+        let spare = last.kids.iter().flat_map(|k| &k.kids).find(|n| n.label == "Spare").unwrap();
+        assert_eq!((spare.act, spare.right.as_str()), (Act::Type(Fam::Wall, id), ""));
+        let used: Vec<Act> = all[..all.len() - 1].iter().flat_map(|k| &k.kids).map(|n| n.act).collect();
+        assert!(last.kids.iter().flat_map(|k| &k.kids).all(|n| !used.contains(&n.act)));
     }
 
     #[test]

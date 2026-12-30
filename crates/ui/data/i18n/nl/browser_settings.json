@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Systeemeigenschappen",
  "browser.selected": "geselecteerd: {what}",
  "browser.search_hint": "Project doorzoeken…",
+ "browser.unused": "Niet gebruikt",
  "browser.import_types": "Typen importeren uit een ander project",
  "job.no_cancel": "Deze fase kan niet worden gestopt: wacht tot hij klaar is",
  "recover.later": "Straks",

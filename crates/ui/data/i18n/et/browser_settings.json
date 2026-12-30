@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Süsteemi omadused",
  "browser.selected": "valitud: {what}",
  "browser.search_hint": "Otsi projektist…",
+ "browser.unused": "Kasutamata",
  "browser.import_types": "Impordi tüübid teisest projektist",
  "job.no_cancel": "Seda etappi ei saa peatada: oota, kuni see lõpeb",
  "recover.later": "Hiljem",

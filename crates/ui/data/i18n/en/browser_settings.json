@@ -182,6 +182,7 @@
  "browser.menu.system_props": "System properties",
  "browser.selected": "selected: {what}",
  "browser.search_hint": "Search project…",
+ "browser.unused": "Not used",
  "browser.import_types": "Import types from another project",
  "job.no_cancel": "This stage can't be stopped: wait for it to finish",
  "recover.later": "Later",

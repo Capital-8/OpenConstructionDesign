@@ -180,6 +180,7 @@
  "browser.menu.system_props": "คุณสมบัติของระบบ",
  "browser.selected": "เลือกแล้ว: {what}",
  "browser.search_hint": "ค้นหาในโครงการ…",
+ "browser.unused": "ไม่ได้ใช้",
  "browser.import_types": "นำเข้าประเภทจากโครงการอื่น",
  "job.no_cancel": "ขั้นตอนนี้หยุดไม่ได้ รอให้เสร็จก่อน",
  "recover.later": "ภายหลัง",

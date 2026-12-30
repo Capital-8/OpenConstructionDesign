@@ -181,6 +181,7 @@
  "browser.menu.system_props": "Proprietățile sistemului",
  "browser.selected": "selectat: {what}",
  "browser.search_hint": "Caută în proiect…",
+ "browser.unused": "Nefolosite",
  "browser.import_types": "Importă tipuri din alt proiect",
  "job.no_cancel": "Această etapă nu poate fi oprită: așteaptă să se termine",
  "recover.later": "Mai târziu",

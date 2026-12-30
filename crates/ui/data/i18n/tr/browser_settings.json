@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Sistem özellikleri",
  "browser.selected": "seçili: {what}",
  "browser.search_hint": "Projede ara…",
+ "browser.unused": "Kullanılmayanlar",
  "browser.import_types": "Başka bir projeden türleri içe aktar",
  "job.no_cancel": "Bu aşama durdurulamaz: bitmesini bekleyin",
  "recover.later": "Daha sonra",

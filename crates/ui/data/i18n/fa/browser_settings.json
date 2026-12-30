@@ -180,6 +180,7 @@
  "browser.menu.system_props": "ویژگی‌های سیستم",
  "browser.selected": "انتخاب‌شده: {what}",
  "browser.search_hint": "جستجو در پروژه…",
+ "browser.unused": "استفاده‌نشده",
  "browser.import_types": "وارد کردن انواع از پروژه دیگر",
  "job.no_cancel": "این مرحله را نمی‌توان متوقف کرد: منتظر پایان آن بمانید",
  "recover.later": "بعداً",

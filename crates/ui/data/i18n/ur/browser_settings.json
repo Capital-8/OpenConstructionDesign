@@ -180,6 +180,7 @@
  "browser.menu.system_props": "نظام کی خصوصیات",
  "browser.selected": "منتخب: {what}",
  "browser.search_hint": "پروجیکٹ تلاش کریں…",
+ "browser.unused": "غیر استعمال شدہ",
  "browser.import_types": "کسی دوسرے پروجیکٹ سے اقسام درآمد کریں",
  "job.no_cancel": "یہ مرحلہ روکا نہیں جا سکتا: ختم ہونے کا انتظار کریں",
  "recover.later": "بعد میں",

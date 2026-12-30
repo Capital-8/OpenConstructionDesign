@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Системийн шинж чанарууд",
  "browser.selected": "сонгосон: {what}",
  "browser.search_hint": "Төслөөс хайх…",
+ "browser.unused": "Ашиглаагүй",
  "browser.import_types": "Өөр төслөөс төрлүүдийг импортлох",
  "job.no_cancel": "Энэ алхмыг зогсоох боломжгүй: дуустал хүлээнэ үү",
  "recover.later": "Дараа",

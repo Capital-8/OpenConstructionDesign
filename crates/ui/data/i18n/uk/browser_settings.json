@@ -182,6 +182,7 @@
  "browser.menu.system_props": "Властивості системи",
  "browser.selected": "вибрано: {what}",
  "browser.search_hint": "Пошук у проєкті…",
+ "browser.unused": "Не використовуються",
  "browser.import_types": "Імпорт типів з іншого проєкту",
  "job.no_cancel": "Цей етап не можна зупинити: дочекайтеся завершення",
  "recover.later": "Пізніше",

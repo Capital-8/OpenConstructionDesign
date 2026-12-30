@@ -186,6 +186,7 @@
  "browser.menu.system_props": "خصائص النظام",
  "browser.selected": "المحدد: {what}",
  "browser.search_hint": "بحث في المشروع…",
+ "browser.unused": "غير مستخدمة",
  "browser.import_types": "استيراد الأنواع من مشروع آخر",
  "job.no_cancel": "لا يمكن إيقاف هذه المرحلة: انتظر حتى تنتهي",
  "recover.later": "لاحقاً",
