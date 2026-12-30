@@ -99,7 +99,7 @@ pub fn pick(ed: &Editor, a: &Active, p: V2) -> Result<Rec, String> {
             .map_err(|e| a.t(e.key()))?,
     };
     let r = super::drawing_loop::tidy(r).map_err(|e| a.t(e.key()))?;
-    let r = if a.opts.grid { off_columns(ed, a, p, r) } else { r };
+    let r = off_columns(ed, a, p, r);
     let ring = |v: &Vec<V2>| v.iter().map(|q| tup(*q)).collect::<Vec<_>>();
     Ok(rec_rings(
         a,
