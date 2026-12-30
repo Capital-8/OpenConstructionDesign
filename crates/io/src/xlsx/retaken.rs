@@ -61,10 +61,8 @@ pub(crate) fn why(table: &str, id: i64, note: Option<&BVal>, now: &Gens) -> Opti
                 format!("{table} {id} is not the element this row was exported from (its number went to a new one); row ignored")
             })
         }
-        // ids written into the book after the export carry no note
-        Some(_) => None,
         // a book of an older version: it cannot tell which holder of the number it means
-        None => (cur > 0).then(|| {
+        _ => (cur > 0).then(|| {
             format!("{table} {id}: this number has been given to more than one element and the workbook cannot tell which; export again")
         }),
     }
@@ -86,7 +84,7 @@ mod tests {
     use ddc_model::{LayerSpec, Model, WallSpec};
 
     use super::super::tests::{col, edit, set, tmp};
-    use super::super::{export_xlsx, import_xlsx_with, ImportOptions, BASELINE, WALLS};
+    use super::super::{export_xlsx, import_xlsx_with, ImportOptions, BASELINE, LAYERS, MATERIALS, WALLS};
 
     fn spec(m: &Model, y: f64) -> WallSpec {
         let one = |sql: &str| m.sql().query_row(sql, [], |r| r.get::<_, i64>(0)).unwrap();
@@ -180,5 +178,52 @@ mod tests {
         let delete = ImportOptions { delete_missing: true, ..APPLY };
         import_xlsx_with(&mut m, &q, delete).unwrap();
         assert_eq!(walls(&m), 2);
+    }
+
+    /// Layer sheets name their type by number; materials have no generation, only a name.
+    #[test]
+    fn a_layer_row_is_not_written_into_the_type_that_took_its_number() {
+        let (mut m, _) = model();
+        let thin = [LayerSpec { material: "brick".into(), thickness: 0.1 }];
+        let spare = m.add_wall_type("spare", &thin).unwrap();
+        let (p, q) = (tmp("retaken_layer_a"), tmp("retaken_layer_b"));
+        export_xlsx(&m, &p).unwrap();
+        edit(&p, &q, |sheet, g| {
+            if sheet == LAYERS {
+                let c = col(g, "type_id");
+                let row = g.iter().position(|r| super::cell_id(&r[c]) == Some(spare)).unwrap();
+                set(g, row, "thickness [m]", Data::Float(0.5));
+            }
+        });
+        m.delete_wall_type(spare).unwrap();
+        assert_eq!(m.add_wall_type("other", &thin).unwrap(), spare, "the number is given out again");
+        let rep = import_xlsx_with(&mut m, &q, APPLY).unwrap();
+        let sql = "SELECT thickness FROM wall_type_layer WHERE wtype=?1";
+        let now: f64 = m.sql().query_row(sql, [spare], |r| r.get(0)).unwrap();
+        assert!((now - 0.1).abs() < 1e-9, "{now}");
+        assert!(rep.ignored.iter().any(|i| i.sheet == LAYERS && i.reason.contains("number")), "{:?}", rep.ignored);
+    }
+
+    #[test]
+    fn a_material_row_whose_name_changed_asks_before_it_writes() {
+        let mut m = Model::open(":memory:").unwrap();
+        let spec = ddc_model::material_defaults("alpha");
+        let id = m.add_material(&spec).unwrap();
+        let (p, q) = (tmp("retaken_mat_a"), tmp("retaken_mat_b"));
+        export_xlsx(&m, &p).unwrap();
+        edit(&p, &q, |sheet, g| {
+            if sheet == MATERIALS {
+                let c = col(g, "id");
+                let row = g.iter().position(|r| super::cell_id(&r[c]) == Some(id)).unwrap();
+                set(g, row, "density [kg/m3]", Data::Float(999.0));
+            }
+        });
+        m.delete_material("alpha").unwrap();
+        let other = ddc_model::MaterialSpec { name: "beta".into(), ..spec.clone() };
+        assert_eq!(m.add_material(&other).unwrap(), id, "the number is given out again");
+        let rep = import_xlsx_with(&mut m, &q, APPLY).unwrap();
+        let now = m.material_rows().unwrap().into_iter().find(|r| r.id == id).unwrap().spec;
+        assert_eq!(now.density, spec.density);
+        assert!(rep.conflicts.iter().any(|c| c.sheet == MATERIALS), "{:?}", rep.conflicts);
     }
 }

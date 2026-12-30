@@ -591,7 +591,8 @@ pub(crate) fn read<RS: Read + Seek>(wb: &mut Xlsx<RS>) -> Option<Base> {
                     .collect();
                 // an id-only block of a sheet already read: ids written into the book in place
                 // after the export (`id_write`); its rows join the sheet, their values unknown
-                let joins = keys == [ID_ONLY] && base.sheets.contains_key(&name);
+                let only_ids = keys == [ID_ONLY] || keys == [ID_ONLY, retaken::KEY];
+                let joins = only_ids && base.sheets.contains_key(&name);
                 if !joins {
                     base.sheets.insert(
                         name.clone(),
