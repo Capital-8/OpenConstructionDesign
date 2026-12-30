@@ -103,8 +103,9 @@ impl Model {
         Ok(out)
     }
 
-    /// The rows of the sheet's revision table: its own revisions, then each revision of the list
-    /// clouded on the sheet that the sheet does not list yet.
+    /// The rows of the sheet's revision table: its own revisions and each revision of the list
+    /// clouded on the sheet that it does not list yet. The last row is the sheet's current one, so
+    /// an older clouded mark stands before the newer ones.
     pub fn sheet_revision_rows(&self, sheet: i64) -> Result<Vec<Revision>, Error> {
         let mut rows = self.revisions(sheet)?;
         let clouded = self.clouded_marks(sheet)?;
@@ -113,11 +114,27 @@ impl Model {
         }
         for r in self.revision_list()? {
             if clouded.contains(&r.mark) && !rows.iter().any(|x| x.mark == r.mark) {
-                rows.push(r);
+                let at = rows.iter().position(|x| later(&x.mark, &r.mark)).unwrap_or(rows.len());
+                rows.insert(at, r);
             }
         }
         Ok(rows)
     }
+}
+
+/// Whether `a` comes after `b` in one series of marks: 1, 2…; A, B… AA; P01, P02…
+fn later(a: &str, b: &str) -> bool {
+    fn parts(s: &str) -> (&str, &str) {
+        let s = s.trim();
+        s.split_at(s.len() - s.bytes().rev().take_while(u8::is_ascii_digit).count())
+    }
+    let ((pa, na), (pb, nb)) = (parts(a), parts(b));
+    if na.is_empty() && nb.is_empty() {
+        let letters = |p: &str| p.len() <= 2 && p.bytes().all(|c| c.is_ascii_alphabetic());
+        return letters(pa) && letters(pb) && (pa.len(), pa.to_ascii_uppercase()) > (pb.len(), pb.to_ascii_uppercase());
+    }
+    let value = |n: &str| (n.trim_start_matches('0').len(), n.trim_start_matches('0').to_string());
+    !na.is_empty() && !nb.is_empty() && pa == pb && value(na) > value(nb)
 }
 
 #[cfg(test)]
@@ -132,6 +149,30 @@ mod tests {
             description: desc.into(),
             author: "AB".into(),
         }
+    }
+
+    #[test]
+    fn an_older_clouded_revision_does_not_become_the_sheets_current_one() {
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let a = m.add_sheet(&SheetDef::new("A-101", "Plan")).unwrap();
+        let b = m.add_sheet(&SheetDef::new("A-401", "Part")).unwrap();
+        m.set_revisions(b, &[rev("1", "Door moved")]).unwrap();
+        m.set_revisions(a, &[rev("2", "Stair moved")]).unwrap();
+        m.add_viewport(&ViewportDef {
+            sheet: a,
+            view: ViewRef::Plan { level: lv, cut: crate::DEFAULT_CUT },
+            scale: 100.0,
+            center: (150.0, 150.0),
+            crop: None,
+            title: "Plan".into(),
+        })
+        .unwrap();
+        m.add_revision_cloud(AnnoView::Plan(lv), &[(0.0, 0.0), (2.0, 0.0), (2.0, 1.0)], "1", None).unwrap();
+        let rows: Vec<String> = m.sheet_revision_rows(a).unwrap().into_iter().map(|r| r.mark).collect();
+        assert_eq!(rows, ["1", "2"]);
+        assert!(later("B", "A") && later("AA", "Z") && later("10", "9") && later("P02", "P01"));
+        assert!(!later("A", "B") && !later("C01", "P01") && !later("A", "1"));
     }
 
     #[test]
