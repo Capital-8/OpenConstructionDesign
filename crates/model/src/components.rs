@@ -1104,11 +1104,8 @@ pub fn family_into(db: &Connection, def: &str) -> Result<i64, Error> {
     let mut name = f.name.clone();
     for k in 2.. {
         let same: Option<(i64, String)> = db
-            .query_row(
-                "SELECT id, def FROM comp_family WHERE name=?1",
-                [&name],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .prepare_cached("SELECT id, def FROM comp_family WHERE name=?1")?
+            .query_row([&name], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
         match same {
             Some((id, d)) if d == def => return Ok(id),
@@ -1210,11 +1207,8 @@ pub fn type_into(db: &Connection, family: i64, name: &str, vals: &str) -> Result
     let mut n = name.to_string();
     for k in 2.. {
         let same: Option<(i64, String)> = db
-            .query_row(
-                "SELECT id, vals FROM comp_type WHERE family=?1 AND name=?2",
-                params![family, n],
-                |r| Ok((r.get(0)?, r.get(1)?)),
-            )
+            .prepare_cached("SELECT id, vals FROM comp_type WHERE family=?1 AND name=?2")?
+            .query_row(params![family, n], |r| Ok((r.get(0)?, r.get(1)?)))
             .optional()?;
         match same {
             Some((id, v)) if v == vals => return Ok(id),

@@ -158,7 +158,7 @@ def build(group, out, tier, specs):
         if crate == "ddc-io":
             # the budget step judges the open time against this; without it that step is red
             try:
-                files.add(rel(open_time_gate.build_ref(ROOT)))
+                files.add(rel(open_time_gate.build_ref(ROOT, fa)))
             except (OSError, ValueError, subprocess.CalledProcessError) as e:
                 failed.append(f"open_time_gate.build_ref: {e}")
         # the rest of what the crate's job built and checked before

@@ -850,14 +850,13 @@ impl<'a> Linker<'a> {
 
     /// A door the file made a window (or the reverse) keeps no type of its old kind.
     fn drop_type_of_other_kind(&mut self, index: usize, id: i64) -> Result<(), Error> {
-        let old: Option<(String, String, String)> = self
-            .db
-            .query_row(
-                "SELECT t.name, t.kind, o.kind FROM opening o JOIN elem_type t ON t.id=o.etype WHERE o.id=?1 AND t.kind<>o.kind",
-                [id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .optional()?;
+        let old: Option<(String, String, String)> = one(
+            self.db,
+            "SELECT t.name, t.kind, o.kind FROM opening o JOIN elem_type t ON t.id=o.etype WHERE o.id=?1 AND t.kind<>o.kind",
+            [id],
+            |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
+        )
+        .optional()?;
         let Some((name, was, now)) = old else { return Ok(()) };
         exec(self.db, "UPDATE opening SET etype=NULL WHERE id=?1", [id])?;
         let guid = self.guid("opening", index).unwrap_or_default();
@@ -1966,7 +1965,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             None => Some(true),
         };
         if let Some(opening) = c.fills.and_then(|o| opening_ids.get(&o)) {
-            let other: bool = db.query_row(
+            let other: bool = one(
+                db,
                 "SELECT EXISTS(SELECT 1 FROM opening_comp WHERE (opening=?1 AND comp<>?2) OR (comp=?2 AND opening<>?1))",
                 params![opening, id],
                 |r| r.get(0),

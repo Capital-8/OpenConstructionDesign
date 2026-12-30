@@ -38,8 +38,9 @@ _LINE = re.compile(r"OPEN-TIME (\S+): .*\| model ([\d.]+) \|.*\| total ([\d.]+) 
 _STAGES = re.compile(r"OPEN-TIME (\S+) stages: (.*)")
 
 
-def build_ref(root):
-    """The test binary of REF, put at BINARY under `root`; raises when it cannot be built."""
+def build_ref(root, features):
+    """The test binary of REF with the head's cargo arguments `features`, put at BINARY under `root`;
+    raises when it cannot be built. test-hooks traces every statement: on one side only it reads as slower."""
     # the same paths on every run, or the compile cache never hits
     work = os.path.join(root, os.path.dirname(BINARY))
     tree = os.path.join(work, "tree")
@@ -47,7 +48,8 @@ def build_ref(root):
     subprocess.run(["git", "worktree", "add", "-q", "--force", "--detach", tree, REF], cwd=root, check=True)
     try:
         shutil.copyfile(os.path.join(root, SOURCE), os.path.join(tree, SOURCE))
-        cmd = ["cargo", "test", "-p", "ddc-io", "--lib", "--locked", "--no-run", "--message-format=json-render-diagnostics"]
+        cmd = ["cargo", "test", "-p", "ddc-io", "--lib", "--locked", "--no-run", "--message-format=json-render-diagnostics",
+               *features]
         print(f"+ {' '.join(cmd)}  (of {REF[:9]})", flush=True)
         out = subprocess.run(cmd, cwd=tree, check=True, stdout=subprocess.PIPE,
                              env=dict(os.environ, CARGO_TARGET_DIR=os.path.join(work, "build"))).stdout
