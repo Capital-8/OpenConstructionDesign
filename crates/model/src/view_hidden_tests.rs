@@ -93,3 +93,37 @@ fn a_hidden_annotation_leaves_its_view_and_its_row_goes_with_it() {
     m.undo().unwrap();
     assert_eq!(m.view_hidden(key).unwrap().len(), 1);
 }
+
+#[test]
+fn a_hidden_curtain_panel_is_not_in_the_drawing_of_its_elevation() {
+    use ddc_geom::curtain::Section;
+    let (mut m, level, _) = room();
+    // one cell and no mullions: the outline of the panel is the only line that is its own
+    let bar = Section::None;
+    let cw = m
+        .add_curtain_wall(&crate::CurtainSpec {
+            level,
+            name: "Front".into(),
+            a: (0.0, -1.0),
+            b: (6.0, -1.0),
+            bulge: 0.0,
+            base_offset: 0.0,
+            height: 3.0,
+            u: crate::GridLines::Spacing(6.0),
+            v: crate::GridLines::Spacing(3.0),
+            interior: bar,
+            border: bar,
+            lines: Default::default(),
+            top: vec![],
+        })
+        .unwrap();
+    let mut spec = section();
+    (spec.kind, spec.a, spec.b) = (crate::ViewKind::Elevation, (0.0, -4.0), (6.0, -4.0));
+    let id = m.add_view_def(&spec).unwrap();
+    let drawn = |m: &Model| format!("{:?}", m.draw_view_def(id, &[]).unwrap().prims);
+    let whole = drawn(&m);
+    m.hide_in_view(ViewKey::Section(id), &[("panel.0".to_string(), cw)]).unwrap();
+    assert_ne!(drawn(&m), whole);
+    m.undo().unwrap();
+    assert_eq!(drawn(&m), whole);
+}
