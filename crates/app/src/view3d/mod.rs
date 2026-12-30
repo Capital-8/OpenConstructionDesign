@@ -305,6 +305,8 @@ pub struct Nav {
     /// A model job or the 3D build runs: `Some(percent)`, `Some(None)` when no amount is known.
     pub loading: Option<Option<u8>>,
     pub walk: Option<Walk>,
+    /// The orthographic camera a walk was entered from, given back when it is left.
+    before_walk: Option<OrbitCamera>,
     /// Orbit drags turn around the model centre, not the point under the cursor. `None`: as the
     /// mouse scheme has it (`orbits_centre`).
     pub center_orbit: Option<bool>,
@@ -390,6 +392,7 @@ pub struct Nav {
 impl Default for Nav {
     fn default() -> Self {
         Self {
+            before_walk: None,
             hint_used: false,
             hint_waits: false,
             strip: None,
@@ -757,8 +760,12 @@ impl Nav {
     pub fn toggle_walk(&mut self, cam: &mut OrbitCamera) {
         self.anim = None;
         self.walk = match self.walk {
-            Some(_) => None,
+            Some(_) => {
+                self.leave_walk(cam);
+                None
+            }
             None => {
+                self.before_walk = cam.ortho.then(|| cam.clone());
                 cam.ortho = false;
                 cam.to_first_person(1.0);
                 // scene z is measured from the current level
@@ -769,6 +776,12 @@ impl Nav {
                 })
             }
         };
+    }
+
+    fn leave_walk(&mut self, cam: &mut OrbitCamera) {
+        if let Some(c) = self.before_walk.take() {
+            *cam = c;
+        }
     }
 
     /// Walk mode: WASD/arrows — move, E/Q — up/down, Shift — ×4, [ ] — speed,
@@ -823,6 +836,7 @@ impl Nav {
             ui.ctx()
                 .input_mut(|i| i.consume_key(egui::Modifiers::NONE, Key::Escape));
             self.walk = None;
+            self.leave_walk(cam);
             resp.surrender_focus();
             return;
         }
@@ -1276,5 +1290,26 @@ pub fn register(a: &mut EditorApp) {
     ];
     for (id, h) in list {
         a.register_command(id, *h);
+    }
+}
+
+#[cfg(test)]
+mod walk_back_tests {
+    use super::*;
+
+    #[test]
+    fn leaving_a_walk_gives_the_orthographic_view_back() {
+        let (mut nav, mut cam) = (Nav::default(), OrbitCamera { ortho: true, ..OrbitCamera::default() });
+        let was = format!("{cam:?}");
+        nav.toggle_walk(&mut cam);
+        assert!(!cam.ortho);
+        nav.toggle_walk(&mut cam);
+        assert_eq!(format!("{cam:?}"), was);
+        // a walk from a perspective view leaves the camera where it ended
+        cam.ortho = false;
+        nav.toggle_walk(&mut cam);
+        let walking = format!("{cam:?}");
+        nav.toggle_walk(&mut cam);
+        assert_eq!(format!("{cam:?}"), walking);
     }
 }
