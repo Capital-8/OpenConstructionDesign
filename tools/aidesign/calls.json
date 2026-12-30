@@ -10,7 +10,6 @@
 {"jsonrpc": "2.0", "method": "tools/call", "id": 30, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Furniture and sanitary ware", "level": 1, "furnish": {}}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 31, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Kitchen", "level": 1, "furnish": {"rooms": ["Living room with kitchen"], "set": "kitchen"}}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 35, "params": {"name": "use_tool", "arguments": {"name": "create_drawing_set", "arguments": {"title": "Drawing set", "language": "en"}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 50, "params": {"name": "query_elements", "arguments": {"cat": "comp", "limit": 60}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 51, "params": {"name": "find_tools", "arguments": {"query": "place a shower tray family in the bathroom at a point"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 52, "params": {"name": "find_tools", "arguments": {"query": "delete placed furniture elements"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 53, "params": {"name": "find_tools", "arguments": {"query": "dimension windows on a plan, title block project name"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 60, "params": {"name": "query_elements", "arguments": {"filter": "comp:*", "limit": 60}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 61, "params": {"name": "describe_tool", "arguments": {"name": "place_fixtures"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 62, "params": {"name": "describe_tool", "arguments": {"name": "delete_elements"}}}
