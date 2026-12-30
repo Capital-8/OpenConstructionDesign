@@ -52,6 +52,7 @@
  "sched.col.windows": "Ramen",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Dragend",
+ "sched.col.limits_rooms": "Afgetrokken van ruimten",
  "sched.col.category": "Categorie",
  "sched.col.ifc_class": "IFC-klasse",
  "sched.col.mullion_len": "Roedelengte",

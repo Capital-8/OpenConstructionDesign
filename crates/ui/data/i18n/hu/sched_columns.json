@@ -52,6 +52,7 @@
  "sched.col.windows": "Ablakok",
  "sched.col.number": "Szám",
  "sched.col.structural": "Teherhordó",
+ "sched.col.limits_rooms": "Helyiségekből levonva",
  "sched.col.category": "Kategória",
  "sched.col.ifc_class": "IFC osztály",
  "sched.col.mullion_len": "Osztó hossza",

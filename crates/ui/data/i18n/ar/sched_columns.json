@@ -52,6 +52,7 @@
  "sched.col.windows": "النوافذ",
  "sched.col.number": "العدد",
  "sched.col.structural": "حامل",
+ "sched.col.limits_rooms": "يُطرح من الغرف",
  "sched.col.category": "الفئة",
  "sched.col.ifc_class": "فئة IFC",
  "sched.col.mullion_len": "طول القائم",

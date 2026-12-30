@@ -52,6 +52,7 @@
  "sched.col.windows": "Fenster",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Tragend",
+ "sched.col.limits_rooms": "Von Räumen abgezogen",
  "sched.col.category": "Kategorie",
  "sched.col.ifc_class": "IFC-Klasse",
  "sched.col.mullion_len": "Pfostenlänge",

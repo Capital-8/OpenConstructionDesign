@@ -52,6 +52,7 @@
  "sched.col.windows": "Pencereler",
  "sched.col.number": "Numara",
  "sched.col.structural": "Taşıyıcı",
+ "sched.col.limits_rooms": "Odalardan düşülür",
  "sched.col.category": "Kategori",
  "sched.col.ifc_class": "IFC sınıfı",
  "sched.col.mullion_len": "Dikme uzunluğu",

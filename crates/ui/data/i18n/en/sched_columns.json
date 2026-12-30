@@ -52,6 +52,7 @@
  "sched.col.windows": "Windows",
  "sched.col.number": "Number",
  "sched.col.structural": "Load-bearing",
+ "sched.col.limits_rooms": "Taken off rooms",
  "sched.col.category": "Category",
  "sched.col.ifc_class": "IFC class",
  "sched.col.mullion_len": "Mullion length",

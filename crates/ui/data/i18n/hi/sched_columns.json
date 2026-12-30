@@ -52,6 +52,7 @@
  "sched.col.windows": "खिड़कियाँ",
  "sched.col.number": "संख्या",
  "sched.col.structural": "भार-वहन",
+ "sched.col.limits_rooms": "कमरों से घटाया जाता है",
  "sched.col.category": "श्रेणी",
  "sched.col.ifc_class": "IFC वर्ग",
  "sched.col.mullion_len": "मुलियन लंबाई",

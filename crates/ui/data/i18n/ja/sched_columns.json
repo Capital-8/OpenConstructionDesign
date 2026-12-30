@@ -52,6 +52,7 @@
  "sched.col.windows": "窓",
  "sched.col.number": "番号",
  "sched.col.structural": "耐力壁",
+ "sched.col.limits_rooms": "部屋の面積から控除",
  "sched.col.category": "カテゴリ",
  "sched.col.ifc_class": "IFC クラス",
  "sched.col.mullion_len": "マリオン長さ",

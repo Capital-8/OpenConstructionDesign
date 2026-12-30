@@ -104,6 +104,7 @@ pub const ELSEWHERE: &[(&str, &str, &str)] = &[
     ("col", "level", "formula bar"),
     ("col", "top_level", "formula bar"),
     ("col", "structural", "classification, not geometry"),
+    ("col", "limits_rooms", "checkbox under the column's rows"),
     ("col", "top_at", "end grip of a slanted column"),
     ("beam", "level", "formula bar"),
     ("beam", "top_level", "formula bar"),
@@ -1672,9 +1673,32 @@ pub fn show_rows(ui: &mut egui::Ui, ed: &mut Editor, kind: &str, id: i64, keep: 
             crate::shell::panels::with_type_dialog(ed, crate::shell::panels::type_dialog::Fam::Slab, t);
         }
     }
+    if kind == "col" {
+        limits_rooms_row(ui, ed, id, kw);
+    }
     // the kinds whose own panel has no material field
     if matches!(kind, "stair" | "railing") {
         material_row(ui, ed, kind, id, kw);
+    }
+}
+
+/// Whether the column takes its section off the rooms it stands in.
+fn limits_rooms_row(ui: &mut egui::Ui, ed: &mut Editor, id: i64, kw: f32) {
+    let Ok(was) = ed.model.column_limits_rooms(id) else {
+        return;
+    };
+    let mut on = was;
+    ui_kit::props_at(ui, &format!("geom.col.{id}.limits_rooms"), kw, |ui| {
+        ui_kit::kv_widget(ui, &tr("sched.col.limits_rooms", &[]), |ui| {
+            ui.checkbox(&mut on, tr(if was { "sch.val.yes" } else { "sch.val.no" }, &[]));
+        });
+    });
+    if on != was {
+        let op = OpFn(Arc::new(move |m: &mut Model| m.set_column_limits_rooms(id, on)));
+        ed.status = Some(match ed.run_op(op) {
+            Ok(()) => tr("geom.changed", &[]),
+            Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        });
     }
 }
 

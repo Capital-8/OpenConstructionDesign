@@ -52,6 +52,7 @@
  "sched.col.windows": "Fenêtres",
  "sched.col.number": "Numéro",
  "sched.col.structural": "Porteur",
+ "sched.col.limits_rooms": "Déduit des pièces",
  "sched.col.category": "Catégorie",
  "sched.col.ifc_class": "Classe IFC",
  "sched.col.mullion_len": "Longueur des meneaux",

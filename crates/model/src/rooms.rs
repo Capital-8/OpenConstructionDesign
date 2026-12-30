@@ -153,7 +153,12 @@ pub(crate) fn regenerate(
         // leaning walls bound rooms by their section at the room cut height; read after the
         // room check, since it scans every wall of the level
         let cut = crate::walls::leaning_section(db, *level, *elev)?;
-        let polys = cut.as_ref().unwrap_or(base_polys);
+        let walls = cut.as_ref().unwrap_or(base_polys);
+        let cols = crate::structure::room_columns(db, *elev + crate::walls::ROOM_CUT)?;
+        let polys: std::borrow::Cow<[Vec<V2>]> = match cols.is_empty() {
+            true => walls.as_slice().into(),
+            false => [walls.as_slice(), cols.as_slice()].concat().into(),
+        };
         let lines = level_lines(db, *level)?;
         let boxes: Vec<Bbox> = polys
             .iter()
@@ -210,7 +215,10 @@ pub(crate) fn regenerate(
                 let finder = RegionFinder::new(&rooms);
                 (rooms, finder)
             });
-            let Some(gi) = finder.first(regions, v2(x, y)) else {
+            let at = finder.first(regions, v2(x, y)).or_else(|| {
+                beside_column(&cols, v2(x, y)).into_iter().find_map(|q| finder.first(regions, q))
+            });
+            let Some(gi) = at else {
                 open_rooms.push((id, h));
                 continue;
             };
@@ -239,6 +247,15 @@ pub(crate) fn regenerate(
         }
     }
     Ok(())
+}
+
+/// Points just outside the column that covers `p`: the room label may stand where a column was set.
+fn beside_column(cols: &[Vec<V2>], p: V2) -> Vec<V2> {
+    let Some(ring) = cols.iter().find(|r| ddc_geom::predicates::point_in_ring(p, r) >= 0) else {
+        return vec![];
+    };
+    let c = ring.iter().fold(v2(0.0, 0.0), |a, &b| a + b) * (1.0 / ring.len() as f64);
+    ring.iter().map(|&q| q + (q - c) * (0.01 / (q - c).len().max(1e-9))).collect()
 }
 
 /// Room not closed by walls: quantities from its imported outline, if any.
@@ -1021,6 +1038,77 @@ mod tests {
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-9, "{a} != {b}");
+    }
+
+    #[test]
+    fn rooms_of_group_instances_have_their_own_numbers() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, walls) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
+        let r = room(&mut m, lv, (3.0, 2.0));
+        let mut items: Vec<(&str, i64)> = walls.iter().map(|&w| ("wall", w)).collect();
+        items.push(("room", r));
+        let (group, inst) = m.group_create("unit", &items).unwrap();
+        m.group_place(group, lv, 20.0, 2.0).unwrap();
+        let numbers = |m: &Model| -> Vec<String> {
+            let mut st = m.sql().prepare("SELECT number FROM room ORDER BY id").unwrap();
+            let rows = st.query_map([], |x| x.get(0)).unwrap();
+            rows.collect::<Result<_, _>>().unwrap()
+        };
+        let placed = numbers(&m);
+        assert_eq!(placed.len(), 2);
+        assert_ne!(placed[1], first);
+        // an edit of the group keeps each instance's number
+        m.group_finish_edit(inst, &[], &[]).unwrap();
+        assert_eq!(numbers(&m), placed);
+    }
+
+    #[test]
+    fn a_column_takes_its_section_off_the_room_when_its_switch_is_on() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
+        let r = room(&mut m, lv, (3.0, 2.0));
+        let (name, shape, material) = crate::standard_member_type();
+        let ty = m.add_member_type(name, &shape, material).unwrap();
+        let at = |at: (f64, f64)| crate::ColumnSpec {
+            level: lv,
+            top_level: None,
+            member_type: ty,
+            structural: true,
+            at,
+            base_offset: 0.0,
+            top_offset: 3.0,
+            rotation: 0.0,
+            top_at: None,
+        };
+        let qty = |m: &Model, area: f64, perimeter: f64| {
+            let q = m.room_quantities(r).unwrap().unwrap();
+            assert!((q.area - area).abs() < 1e-6, "area {} != {area}", q.area);
+            assert!((q.perimeter - perimeter).abs() < 1e-6, "perimeter {} != {perimeter}", q.perimeter);
+            assert!((q.volume - area * 3.0).abs() < 1e-6, "volume {}", q.volume);
+        };
+        // inner faces: 5.8 x 3.8
+        let (a, p) = (22.04, 19.2);
+        // without the switch the figures of earlier releases stay
+        let old = m.add_column(&at((3.0, 2.0))).unwrap();
+        qty(&m, a, p);
+        m.set_column_limits_rooms(old, true).unwrap();
+        // on the room's label point: the room stays
+        qty(&m, a - 0.16, p + 1.6);
+        m.undo().unwrap();
+        qty(&m, a, p);
+        m.delete_column(old).unwrap();
+        let c = m.add_room_columns(&[at((1.5, 1.0))]).unwrap()[0];
+        assert!(m.column_limits_rooms(c).unwrap());
+        qty(&m, a - 0.16, p + 1.6);
+        // flush against the wall face, half in the wall, on the wall axis
+        for (x, da, dp) in [(0.3, 0.16, 0.8), (0.2, 0.12, 0.6), (0.0, 0.04, 0.2)] {
+            m.update_column(c, &at((x, 2.0))).unwrap();
+            qty(&m, a - da, p + dp);
+        }
+        m.delete_column(c).unwrap();
+        qty(&m, a, p);
+        m.undo().unwrap();
+        qty(&m, a - 0.04, p + 0.2);
     }
 
     /// Walls along the axis polygon `p` (+ extra segments), thickness `th`, height 3.

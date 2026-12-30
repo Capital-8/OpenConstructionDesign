@@ -52,6 +52,7 @@
  "sched.col.windows": "Ventanas",
  "sched.col.number": "Número",
  "sched.col.structural": "Portante",
+ "sched.col.limits_rooms": "Se descuenta de las habitaciones",
  "sched.col.category": "Categoría",
  "sched.col.ifc_class": "Clase IFC",
  "sched.col.mullion_len": "Longitud del montante",

@@ -52,6 +52,7 @@
  "sched.col.windows": "חלונות",
  "sched.col.number": "מספר",
  "sched.col.structural": "נושא עומס",
+ "sched.col.limits_rooms": "מופחת מהחדרים",
  "sched.col.category": "קטגוריה",
  "sched.col.ifc_class": "סוג IFC",
  "sched.col.mullion_len": "אורך משגוף",

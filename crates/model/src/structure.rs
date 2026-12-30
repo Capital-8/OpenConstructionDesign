@@ -218,6 +218,45 @@ fn col_row(r: &rusqlite::Row) -> rusqlite::Result<(i64, ColumnSpec)> {
     ))
 }
 
+/// Column property: 1 takes the column's section off the rooms it stands in. Absent means no,
+/// so the figures of earlier projects stay; columns placed by hand or by the assistant get 1.
+pub const LIMITS_ROOMS: &str = "DDC_Column.LimitsRooms";
+
+/// Plan sections at height `z` of the columns that limit rooms.
+pub(crate) fn room_columns(db: &Connection, z: f64) -> Result<Vec<Vec<V2>>, Error> {
+    let mut st = db.prepare_cached(&format!(
+        "{COL_SEL} WHERE id IN (SELECT ref FROM prop WHERE kind='col' AND key=?1 AND value=1) ORDER BY id"
+    ))?;
+    let cols: Vec<(i64, ColumnSpec)> = st.query_map([LIMITS_ROOMS], col_row)?.collect::<Result<_, _>>()?;
+    if cols.is_empty() {
+        return Ok(vec![]);
+    }
+    let (ty, lv) = (types(db)?, levels(db)?);
+    Ok(cols
+        .iter()
+        .filter_map(|(_, s)| column_member(ty.get(&s.member_type)?.0.clone(), s, &lv).plan_section(z))
+        .collect())
+}
+
+/// Whether a change of column `id` can change a room: it has the switch, or it is gone.
+pub(crate) fn column_touches_rooms(db: &Connection, id: i64) -> Result<bool, Error> {
+    Ok(db
+        .prepare_cached(
+            "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='col' AND ref=?1 AND key=?2) \
+             OR NOT EXISTS(SELECT 1 FROM col WHERE id=?1)",
+        )?
+        .query_row(params![id, LIMITS_ROOMS], |r| r.get(0))?)
+}
+
+fn put_limits_rooms(db: &Connection, id: i64, on: bool) -> Result<(), Error> {
+    db.execute("DELETE FROM prop WHERE kind='col' AND ref=?1 AND key=?2", params![id, LIMITS_ROOMS])?;
+    db.execute(
+        "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('col',?1,?2,?3,'')",
+        params![id, LIMITS_ROOMS, i64::from(on)],
+    )?;
+    Ok(())
+}
+
 const COL_SEL: &str =
     "SELECT id,level,top_level,mtype,structural,x,y,base_offset,top_offset,rotation,tx,ty FROM col";
 const BEAM_SEL: &str = "SELECT id,level,mtype,ax,ay,az,bx,by,bz,bulge,yjust,zjust,rotation,start_ext,end_ext,join_start,join_end,top_level FROM beam";
@@ -1508,6 +1547,50 @@ impl Model {
             }
             let first = ids.first().copied().unwrap_or(0);
             Ok((ids, first, inv))
+        })
+    }
+
+    /// [`Self::add_columns`] for columns a user places: each takes its section off its rooms.
+    pub fn add_room_columns(&mut self, ss: &[ColumnSpec]) -> Result<Vec<i64>, Error> {
+        for s in ss {
+            check_column(&self.db, s)?;
+        }
+        self.op("col_add", |db| {
+            let mut ids = vec![];
+            let mut inv = Inv::default();
+            for s in ss {
+                let id = insert_column(db, s, None)?;
+                // a number used before may still carry the switch of the deleted column
+                let old = crate::imported::prop_restore(db, "col", id, LIMITS_ROOMS)?;
+                put_limits_rooms(db, id, true)?;
+                inv = inv.delete("col", "id", id).then(old);
+                ids.push(id);
+            }
+            let first = ids.first().copied().unwrap_or(0);
+            Ok((ids, first, inv))
+        })
+    }
+
+    pub fn column_limits_rooms(&self, id: i64) -> Result<bool, Error> {
+        Ok(self.db.query_row(
+            "SELECT EXISTS(SELECT 1 FROM prop WHERE kind='col' AND ref=?1 AND key=?2 AND value=1)",
+            params![id, LIMITS_ROOMS],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub fn set_column_limits_rooms(&mut self, id: i64, on: bool) -> Result<(), Error> {
+        self.op("col_edit", |db| {
+            if !exists(db, "col", id)? {
+                return invalid(format!("no such column {id}"));
+            }
+            // the column row is written too: the recompute looks at it, not at properties
+            let inv = Inv::default()
+                .restore(db, "col", "id", id)?
+                .then(crate::imported::prop_restore(db, "col", id, LIMITS_ROOMS)?);
+            put_limits_rooms(db, id, on)?;
+            db.execute("UPDATE col SET id=id WHERE id=?1", [id])?;
+            Ok(((), id, inv))
         })
     }
 

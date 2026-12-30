@@ -52,6 +52,7 @@
  "sched.col.windows": "Aknad",
  "sched.col.number": "Nr",
  "sched.col.structural": "Kandev",
+ "sched.col.limits_rooms": "Lahutatakse ruumidest",
  "sched.col.category": "Kategooria",
  "sched.col.ifc_class": "IFC-klass",
  "sched.col.mullion_len": "Vahepostu pikkus",
