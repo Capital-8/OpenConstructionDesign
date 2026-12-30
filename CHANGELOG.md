@@ -8,6 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A changed width, height or sill of a door or window type now moves the openings that had the type's size, all in one undo step; an opening of another size keeps it, and a change that leaves a wall or meets another opening is refused. Projects are not changed on opening.
 - The model check finds a door or window whose size differs from its type and applies the type; the properties say so too.
 - The library search takes a category by its name on screen.
+- The project browser lists the rooms of all levels, by level and number, with their areas.
 - Ramps and shafts in the project browser name their level and size.
 - Library: a star on a card keeps the family among the favourites; favourites and recently used families stand over the sources.
 - The type window of walls, floors, roofs and ceilings lists all types beside the layers, with a search, a picture of the layers and the number of uses. Changing the type with unsaved edits asks first.
