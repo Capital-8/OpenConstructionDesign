@@ -361,8 +361,8 @@ fn params(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, f: &Fam
             s.apply(cat, r);
         }
         if gated_button(ui, th, cat, "fe.remove", param_edit_why(exists)) {
-            if let Some(st) = old.as_deref().and_then(|id| s.doc.find("param", id)) {
-                let r = s.doc.remove_stmt(&st);
+            if let Some(id) = old.as_deref() {
+                let r = s.doc.remove_param(id);
                 s.apply(cat, r);
             }
         }
