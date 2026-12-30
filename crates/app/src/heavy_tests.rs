@@ -320,4 +320,5 @@ fn bg_ops_a_replaced_model_drops_the_running_edit() {
     assert!(ed.heavy.is_none(), "the job of the old model is gone");
     assert_eq!(ed.pump_heavy(), None);
     assert_eq!(snap(&ed), before, "the new model is untouched");
+    assert_eq!(ed.status, Some(crate::tr("job.stale", &[])), "the person is told");
 }
