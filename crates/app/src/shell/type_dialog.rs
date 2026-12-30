@@ -142,7 +142,7 @@ fn mep_groups(m: &Model, sys: i64) -> Vec<(String, String, f64, f64, i64)> {
 }
 
 /// Route size text in project units: "Ø200" or "300×200".
-fn size_text(shape: &str, w: f64, h: f64, u: Units) -> String {
+pub(super) fn size_text(shape: &str, w: f64, h: f64, u: Units) -> String {
     if shape == "round" {
         format!("Ø{}", edit_length(w, u))
     } else {

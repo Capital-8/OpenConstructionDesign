@@ -35,6 +35,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The searches of the project browser and of the library take several words in any order; in the browser a word may stand on the group ("walls 200"). While you search, the library shows how many families each source holds.
 - A click on a room in the project browser selects it.
 - Types are listed by name with their numbers in order: 100, 200, 1000.
+- Duct and pipe sizes in the project browser follow the units of the project.
 
 ### What changes in existing projects
 

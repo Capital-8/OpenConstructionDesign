@@ -1015,11 +1015,7 @@ pub fn systems(m: &Model, c: &Catalog) -> Vec<Node> {
             .unwrap_or_default()
             .into_iter()
             .map(|(d, sh, w, h, n)| {
-                let size = if sh == "round" {
-                    format!("Ø{:.0}", w * 1000.0)
-                } else {
-                    format!("{:.0}×{:.0}", w * 1000.0, h * 1000.0)
-                };
+                let size = type_dialog::size_text(&sh, w, h, crate::units::active_units());
                 let what = c.t(match d.as_str() {
                     "duct" => "browser.run.duct",
                     "cable_tray" => "browser.run.tray",
@@ -1323,7 +1319,7 @@ fn library_nodes(ed: &Editor, c: &Catalog) -> (Vec<Node>, Vec<Pick>) {
 }
 
 /// The last two: the precision the listed sizes are written with.
-type TreeKey = (u64, i64, usize, Lang, usize, usize);
+type TreeKey = (u64, i64, usize, Lang, Units, usize, usize);
 
 /// Frame tree: SQL and filtering run only when the model or the query changes.
 struct Tree {
@@ -1775,7 +1771,7 @@ pub fn lane_c(
     });
     let force = expand || !q.trim().is_empty();
     let (dec, den) = (crate::units::length_decimals(), crate::units::frac_denominator());
-    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, dec, den);
+    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, crate::units::active_units(), dec, den);
     let mut tree = match tree {
         Some(t) if t.key == key && t.query == q => t,
         _ => Tree {
