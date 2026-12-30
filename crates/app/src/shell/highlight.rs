@@ -93,19 +93,34 @@ pub fn set(ed: &Editor, label: String, acts: Vec<Act>) {
     });
 }
 
-/// The elements of the rows, each once, in the order met.
+/// The elements of the rows, each once. Every table is read once, however many types the rows
+/// name.
 pub fn members(m: &Model, acts: &[Act]) -> Vec<Item> {
+    let (mut walls, mut slabs, mut mtypes) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let (mut families, mut ctypes, mut systems) = (HashSet::new(), HashSet::new(), HashSet::new());
+    let mut sizes = HashSet::new();
+    for &act in acts {
+        match act {
+            Act::Type(Fam::Wall, t) => walls.insert(t),
+            Act::Type(Fam::Slab, t) => slabs.insert(t),
+            Act::Type(Fam::Member, t) => mtypes.insert(t),
+            Act::Comp(family, 0) => families.insert(family),
+            Act::Comp(_, t) => ctypes.insert(t),
+            Act::System(id) => systems.insert(id),
+            Act::Size(door, w, h) => sizes.insert((door == 1, w, h)),
+            _ => false,
+        };
+    }
     let mut seen = HashSet::new();
     let mut out = vec![];
-    let mut add = |table: &str, sql: &str, args: &[i64]| {
+    // the rows of `sql` (id, level, then what `keep` looks at)
+    let mut scan = |table: &str, sql: &str, keep: &dyn Fn(&rusqlite::Row) -> rusqlite::Result<bool>| {
         let Ok(mut st) = m.sql().prepare_cached(sql) else { return };
-        let rows = st
-            .query_map(rusqlite::params_from_iter(args.iter()), |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, Option<i64>>(1)?))
-            })
-            .map(|it| it.flatten().collect::<Vec<_>>())
-            .unwrap_or_default();
-        for (id, level) in rows {
+        let Ok(mut rows) = st.query([]) else { return };
+        while let Ok(Some(r)) = rows.next() {
+            let (Ok(id), Ok(level), Ok(true)) = (r.get::<_, i64>(0), r.get::<_, Option<i64>>(1), keep(r)) else {
+                continue;
+            };
             if let Some(sel) = sel_of(table, id) {
                 if seen.insert(sel) {
                     out.push(Item { sel, level });
@@ -113,35 +128,39 @@ pub fn members(m: &Model, acts: &[Act]) -> Vec<Item> {
             }
         }
     };
-    for &act in acts {
-        match act {
-            Act::Type(Fam::Wall, t) => add("wall", "SELECT id, level FROM wall WHERE wtype=?1 ORDER BY id", &[t]),
-            Act::Type(Fam::Slab, t) => add("slab", "SELECT id, level FROM slab WHERE stype=?1 ORDER BY id", &[t]),
-            Act::Type(Fam::Member, t) => {
-                for table in ["col", "beam", "brace", "beam_system"] {
-                    add(table, &format!("SELECT id, level FROM {table} WHERE mtype=?1 ORDER BY id"), &[t]);
-                }
-                add("truss", "SELECT id, level FROM truss WHERE chord_type=?1 OR web_type=?1 ORDER BY id", &[t]);
-            }
-            Act::Comp(family, 0) => add(
-                "comp",
-                "SELECT c.id, c.level FROM comp c JOIN comp_type t ON c.ctype=t.id WHERE t.family=?1 ORDER BY c.id",
-                &[family],
-            ),
-            Act::Comp(_, t) => add("comp", "SELECT id, level FROM comp WHERE ctype=?1 ORDER BY id", &[t]),
-            Act::System(id) => add("mep_run", "SELECT id, level FROM mep_run WHERE system=?1 ORDER BY id", &[id]),
-            Act::Size(door, w, h) => add(
-                "opening",
-                &format!(
-                    "SELECT o.id, w.level FROM opening o JOIN wall w ON w.id=o.wall WHERE o.kind='{}' \
-                     AND CAST(round(o.width*1000) AS INTEGER)=?1 AND CAST(round(o.height*1000) AS INTEGER)=?2 \
-                     ORDER BY o.id",
-                    if door == 1 { "door" } else { "window" }
-                ),
-                &[w, h],
-            ),
-            _ => {}
+    if !walls.is_empty() {
+        scan("wall", "SELECT id, level, wtype FROM wall ORDER BY id", &|r| Ok(walls.contains(&r.get(2)?)));
+    }
+    if !slabs.is_empty() {
+        scan("slab", "SELECT id, level, stype FROM slab ORDER BY id", &|r| Ok(slabs.contains(&r.get(2)?)));
+    }
+    if !mtypes.is_empty() {
+        for table in ["col", "beam", "brace", "beam_system"] {
+            let sql = format!("SELECT id, level, mtype FROM {table} ORDER BY id");
+            scan(table, &sql, &|r| Ok(mtypes.contains(&r.get(2)?)));
         }
+        scan("truss", "SELECT id, level, chord_type, web_type FROM truss ORDER BY id", &|r| {
+            Ok(mtypes.contains(&r.get(2)?) || mtypes.contains(&r.get(3)?))
+        });
+    }
+    if !families.is_empty() || !ctypes.is_empty() {
+        let sql = "SELECT c.id, c.level, c.ctype, t.family FROM comp c JOIN comp_type t ON c.ctype=t.id ORDER BY c.id";
+        scan("comp", sql, &|r| Ok(ctypes.contains(&r.get(2)?) || families.contains(&r.get(3)?)));
+    }
+    if !systems.is_empty() {
+        scan("mep_run", "SELECT id, level, system FROM mep_run ORDER BY id", &|r| Ok(systems.contains(&r.get(2)?)));
+    }
+    if !sizes.is_empty() {
+        let sql = "SELECT o.id, w.level, o.kind, CAST(round(o.width*1000) AS INTEGER), \
+                   CAST(round(o.height*1000) AS INTEGER) FROM opening o JOIN wall w ON w.id=o.wall ORDER BY o.id";
+        scan("opening", sql, &|r| {
+            let door = match r.get::<_, String>(2)?.as_str() {
+                "door" => true,
+                "window" => false,
+                _ => return Ok(false),
+            };
+            Ok(sizes.contains(&(door, r.get(3)?, r.get(4)?)))
+        });
     }
     out
 }
@@ -204,16 +223,29 @@ fn marks(ed: &Editor, items: &[Item]) -> Vec<Mark> {
     let openings: HashMap<i64, (i64, f64, f64)> =
         ed.openings.iter().map(|o| (o.id, (o.wall, o.along, o.width))).collect();
     let slabs: HashMap<i64, &Vec<Vec<V2>>> = ed.slabs.iter().map(|s| (s.id, &s.rings)).collect();
-    let points = |sql: &str, id: i64| -> Vec<V2> {
-        let Ok(mut st) = ed.model.sql().prepare_cached(sql) else { return vec![] };
-        st.query_map([id], |r| Ok(v2(r.get(0)?, r.get(1)?)))
-            .map(|it| it.flatten().collect())
-            .unwrap_or_default()
-    };
-    let ends = |table: &str, id: i64| {
-        let mut p = points(&format!("SELECT ax, ay FROM {table} WHERE id=?1"), id);
-        p.extend(points(&format!("SELECT bx, by FROM {table} WHERE id=?1"), id));
-        p
+    // each table is read once, when the first of its elements is met
+    let mut read: HashMap<&str, HashMap<i64, Vec<V2>>> = HashMap::new();
+    let mut points = |table: &'static str, id: i64| -> Vec<V2> {
+        let of = read.entry(table).or_insert_with(|| {
+            let (sql, ends) = match table {
+                "comp" | "col" => (format!("SELECT id, x, y FROM {table}"), false),
+                "beam_system_vertex" => (format!("SELECT sys, x, y FROM {table} ORDER BY sys, idx"), false),
+                _ => (format!("SELECT id, ax, ay, bx, by FROM {table}"), true),
+            };
+            let mut of: HashMap<i64, Vec<V2>> = HashMap::new();
+            let Ok(mut st) = ed.model.sql().prepare_cached(&sql) else { return of };
+            let Ok(mut rows) = st.query([]) else { return of };
+            while let Ok(Some(r)) = rows.next() {
+                let (Ok(id), Ok(x), Ok(y)) = (r.get::<_, i64>(0), r.get(1), r.get(2)) else { continue };
+                let pts = of.entry(id).or_default();
+                pts.push(v2(x, y));
+                if let (true, Ok(x), Ok(y)) = (ends, r.get(3), r.get(4)) {
+                    pts.push(v2(x, y));
+                }
+            }
+            of
+        });
+        of.get(&id).cloned().unwrap_or_default()
     };
     let mut out = vec![];
     let line = |pts| Mark { pts, closed: false };
@@ -228,17 +260,14 @@ fn marks(ed: &Editor, items: &[Item]) -> Vec<Mark> {
             Sel::Slab(id) => out.extend(
                 slabs.get(&id).into_iter().flat_map(|r| r.iter()).map(|r| Mark { pts: r.clone(), closed: true }),
             ),
-            Sel::Comp(id) => out.push(line(points("SELECT x, y FROM comp WHERE id=?1", id))),
+            Sel::Comp(id) => out.push(line(points("comp", id))),
             Sel::Mep(id) => out.extend(
                 ed.model.mep_run(id).ok().map(|r| line(r.points.iter().map(|p| v2(p.0, p.1)).collect())),
             ),
             Sel::Ext(code, id) => {
                 let pts = match crate::editor::structx::kind_of(code) {
-                    Some("col") => points("SELECT x, y FROM col WHERE id=?1", id),
-                    Some(t @ ("beam" | "brace" | "truss")) => ends(t, id),
-                    Some("beam_system") => {
-                        points("SELECT x, y FROM beam_system_vertex WHERE sys=?1 ORDER BY idx", id)
-                    }
+                    Some(t @ ("col" | "beam" | "brace" | "truss")) => points(t, id),
+                    Some("beam_system") => points("beam_system_vertex", id),
                     _ => vec![],
                 };
                 out.push(Mark { closed: pts.len() > 2, pts });
@@ -366,7 +395,7 @@ pub(crate) fn bar(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
         .and_then(|p| ctx.layer_id_at(p))
         .is_some_and(|l| l.order != egui::Order::Background);
     let beside = beside && !over_window;
-    let escaped = !a.ed.tool_armed() && !ctx.wants_keyboard_input() && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
+    let escaped = !esc_is_taken(a, ctx) && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape));
     if press.is_none() && (escaped || a.ed.selection != selection || (beside && a.ed.selection.is_empty())) {
         clear();
         return;
@@ -400,6 +429,22 @@ pub(crate) fn bar(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
     }
     with(|s| s.selection = a.ed.selection.clone());
     ctx.request_repaint();
+}
+
+/// A menu, a dialog or a running tool gets Esc first.
+fn esc_is_taken(a: &crate::shell::EditorApp, ctx: &egui::Context) -> bool {
+    let tools = &a.plan.b;
+    a.ed.tool_armed()
+        || crate::interact::sessions::owns_selection(&a.ed)
+        || tools.dim.is_some()
+        || tools.dist.is_some()
+        || tools.mt.is_some()
+        || tools.ann.is_some()
+        || tools.ms.is_some()
+        || ctx.wants_keyboard_input()
+        || egui::Popup::is_any_open(ctx)
+        || ctx.memory(|m| m.top_modal_layer().is_some())
+        || ddc_ui::z::top_window(ctx).is_some()
 }
 
 /// Frames the marked elements; the selection stays as it was.
@@ -454,6 +499,33 @@ mod tests {
         assert_eq!(alpha, [REST_ALPHA, 1.0, REST_ALPHA, 1.0]);
         assert_eq!((f.tint[0].k, f.tint[1].k), (REST_FADE, CHOSEN_TINT));
         clear();
+        assert!(!active());
+    }
+
+    #[test]
+    fn escape_goes_to_a_running_tool_first() {
+        let (ctx, _) = crate::layout_contract::driven_ctx();
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        walls(&mut a.ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wtype: i64 = a.ed.model.sql().query_row("SELECT wtype FROM wall", [], |r| r.get(0)).unwrap();
+        clear();
+        set(&a.ed, "Wall".into(), vec![Act::Type(Fam::Wall, wtype)]);
+        assert!(!esc_is_taken(&a, &ctx));
+        a.plan.b.ms = Some(crate::tools::measure::MeasureTool::new(crate::tools::measure::Mode::Clear));
+        let esc = || egui::RawInput {
+            events: vec![egui::Event::Key {
+                key: egui::Key::Escape,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers: egui::Modifiers::NONE,
+            }],
+            ..Default::default()
+        };
+        let _ = ctx.run(esc(), |cx| bar(&mut a, cx));
+        assert!(active(), "the tool takes the first Esc");
+        a.plan.b.ms = None;
+        let _ = ctx.run(esc(), |cx| bar(&mut a, cx));
         assert!(!active());
     }
 
