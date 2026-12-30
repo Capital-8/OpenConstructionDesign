@@ -179,3 +179,13 @@ fn inner_faces_of_the_body_beside_a_wall_are_no_walls() {
     let got = side_area(&body, &[outer, hole]);
     assert!((got - 48.0 * 3.0).abs() < 1e-3, "beside a hole: {got}");
 }
+
+/// A niche through the end of a wall is off the room's side, as far as the room reaches along it.
+#[test]
+fn a_niche_in_a_wall_is_not_lined() {
+    let mut m = house(3.0, None);
+    let w: i64 = m.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 1.0), (9.0, 1.0), (9.0, 2.0), (10.0, 2.0), (10.0, 6.0), (0.0, 6.0)];
+    m.set_wall_profile(w, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+    check(&m, (9.8 + 7.8) * 2.0 * 3.0 - 0.9);
+}

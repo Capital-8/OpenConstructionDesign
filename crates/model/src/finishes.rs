@@ -47,7 +47,8 @@ pub struct RoomFinish {
     pub ceiling: String,
     /// m2: the room's net area.
     pub floor_area: f64,
-    /// m2: the room's sides up to its height or the roof, openings not deducted.
+    /// m2: the room's sides up to its height or the roof, openings not deducted; niches and holes
+    /// drawn in a wall's outline are.
     pub wall_area: f64,
     pub source: FinishSource,
 }
@@ -192,6 +193,53 @@ impl Model {
     }
 
     /// Without `roofs` the wall areas are those of full-height rooms: a plan tag shows none.
+    /// m2 cut out of the room's sides up to `height` by the outlines of its walls.
+    fn void_face_area(&self, level: i64, rings: &[Vec<(f64, f64)>], height: f64) -> Result<f64, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.offset0, w.base_offset, \
+             (SELECT total(thickness) FROM wall_type_layer t WHERE t.wtype = w.wtype) \
+             FROM wall w JOIN wall_profile p ON p.wall = w.id WHERE w.level = ?1",
+        )?;
+        type Row = (i64, f64, f64, f64, f64, Option<f64>, f64, f64);
+        let walls: Vec<Row> = st
+            .query_map([level], |r| {
+                Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?))
+            })?
+            .collect::<Result<_, _>>()?;
+        let mut sum = 0.0;
+        for (id, ax, ay, bx, by, off, base, t) in walls {
+            let voids = self.wall_voids(id)?.0;
+            let (a, run) = (v2(ax, ay), v2(bx - ax, by - ay));
+            let len = run.len();
+            if voids.is_empty() || len < 1e-9 {
+                continue;
+            }
+            let (dir, off) = (run * (1.0 / len), off.unwrap_or(-t / 2.0));
+            let n = v2(-dir.y, dir.x);
+            for ring in rings {
+                for i in 0..ring.len() {
+                    let (p, q) = (ring[i], ring[(i + 1) % ring.len()]);
+                    let (p, q) = (v2(p.0, p.1) - a, v2(q.0, q.1) - a);
+                    // a side of the room on this wall: along it, within its thickness
+                    let y = p.dot(n);
+                    if (q.dot(n) - y).abs() > 1e-4 || y < off - 1e-4 || y > off + t + 1e-4 {
+                        continue;
+                    }
+                    let (u0, u1) = (p.dot(dir).min(q.dot(dir)).max(0.0), p.dot(dir).max(q.dot(dir)).min(len));
+                    if u1 - u0 < 1e-9 {
+                        continue;
+                    }
+                    let side = [v2(u0, -base), v2(u1, -base), v2(u1, height - base), v2(u0, height - base)];
+                    for void in &voids {
+                        let void: Vec<_> = void.iter().map(|q| v2(q.0, q.1)).collect();
+                        sum += ddc_geom::poly::area(&ddc_geom::poly::clip_convex(&void, &side)).abs();
+                    }
+                }
+            }
+        }
+        Ok(sum)
+    }
+
     fn finish_rows(&self, pack: &NormPack, only: Option<i64>, roofs: bool) -> Result<Vec<RoomFinish>, Error> {
         let defs: Vec<_> = FINISH_PARAMS
             .iter()
@@ -246,14 +294,15 @@ impl Model {
                     walls: mw.unwrap_or(w),
                     ceiling: mc.unwrap_or(c),
                     floor_area: q.area,
-                    wall_area: match under.get(&id) {
+                    wall_area: (match under.get(&id) {
                         None => q.perimeter * height,
                         // by the room's own perimeter: true arcs, and none for a second room of the region
                         Some(Some(b)) if q.perimeter > 0.0 => {
                             side_area(b, &q.rings) * q.perimeter / outline_length(&q.rings).max(1e-300)
                         }
                         Some(_) => 0.0,
-                    },
+                    } - self.void_face_area(level, &q.rings, under.get(&id).map_or(height, |_| f64::MAX / 4.0))?)
+                    .max(0.0),
                     source,
                 });
             }
