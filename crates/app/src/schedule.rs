@@ -832,6 +832,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
             let door = cat == Cat::Doors;
             // the number as the tag and the drawing set show it ("" when none), read once
             let marks = ed.model.opening_marks().unwrap_or_default();
+            let shaped = ed.model.shaped_opening_areas().unwrap_or_default();
             for o in openings
                 .iter()
                 .filter(|o| o.kind == if door { OpKind::Door } else { OpKind::Window })
@@ -847,7 +848,7 @@ fn build_level_with(ed: &Editor, cat: Cat, lang: Lang, level: i64, every: Option
                         n(o.width),
                         n(o.height),
                         n(o.sill),
-                        n(o.width * o.height),
+                        n(shaped.get(&o.id).copied().unwrap_or(o.width * o.height)),
                         n(o.along),
                     ],
                 });
@@ -2043,6 +2044,28 @@ mod tests {
         let rooms = tb.cols.iter().position(|c| c.key == "rooms").unwrap();
         assert_eq!(tb.rows[0].vals[rooms], Val::N(1.0));
         assert_eq!(count_scope(&e, Cat::Rooms, &Scope::Building), 1);
+    }
+
+    #[test]
+    fn a_shaped_window_is_scheduled_and_totalled_with_the_area_of_its_hole() {
+        let mut e = Editor::new_in_memory().unwrap();
+        test_room(&mut e);
+        let wall = e.walls[0].id;
+        let spec = ddc_model::OpeningSpec { kind: "window".into(), along: 1.0, sill: 0.9, width: 1.0, height: 1.0 };
+        let id = e.model.add_opening(wall, &spec).unwrap();
+        e.reload().unwrap();
+        // as the recompute of a round window records its hole
+        let round = std::f64::consts::PI * 0.25;
+        e.model.sql().execute("INSERT INTO opening_shape VALUES (?1,?2)", rusqlite::params![id, round]).unwrap();
+        assert_eq!(e.model.shaped_opening_areas().unwrap().get(&id), Some(&round));
+        let tb = build(&e, Cat::Windows);
+        let j = tb.cols.iter().position(|c| c.key == "area").unwrap();
+        let row = tb.rows.iter().find(|r| r.id == id).unwrap();
+        assert_eq!(row.vals[j], Val::N(round));
+        let level = e.level;
+        let totals = e.model.level_totals().unwrap();
+        let of = totals.iter().find(|t| t.level == level).unwrap();
+        assert!((of.window_area - round).abs() < 1e-9, "{}", of.window_area);
     }
 
     #[test]

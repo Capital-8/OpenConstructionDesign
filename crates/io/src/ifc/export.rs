@@ -774,6 +774,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
     let any_roof: bool = sql.query_row("SELECT EXISTS(SELECT 1 FROM roof)", [], |x| x.get(0)).or_else(db)?;
     let faces = model.wall_face_areas().map_err(|e| e.to_string())?;
     let built_gross = model.built_wall_gross().map_err(|e| e.to_string())?;
+    let shaped_areas = model.shaped_opening_areas().map_err(|e| e.to_string())?;
     for (lid, lname, elev) in &levels {
         lap.to("ifc.lvl.head");
         c.s.alive()?;
@@ -1515,6 +1516,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                         door,
                         width,
                         height: oh,
+                        area: shaped_areas.get(&oid).copied().unwrap_or(width * oh),
                         swing: (side, hinge),
                         cut: open,
                         placement: fpl,

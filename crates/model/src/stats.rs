@@ -446,7 +446,7 @@ impl Model {
             )?;
             (t.doors, t.windows) = (d as usize, w as usize);
             let (_, da, wa) = one(
-                &format!("SELECT 0, coalesce(sum(CASE WHEN o.kind='door' THEN o.width*o.height END),0),                  coalesce(sum(CASE WHEN o.kind='window' THEN o.width*o.height END),0), 0                  FROM opening o JOIN wall w ON w.id=o.wall                  WHERE w.level=?1 AND NOT {hw} AND NOT {ho}"),
+                &format!("SELECT 0, coalesce(sum(CASE WHEN o.kind='door' THEN COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height) END),0),                  coalesce(sum(CASE WHEN o.kind='window' THEN COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height) END),0), 0                  FROM opening o JOIN wall w ON w.id=o.wall                  WHERE w.level=?1 AND NOT {hw} AND NOT {ho}"),
                 level,
             )?;
             (t.door_area, t.window_area) = (da, wa);
