@@ -543,6 +543,9 @@ fn set_line(db: &Connection, t: Target, l: &Line) -> Result<(), Error> {
         if l.pts.len() != 2 || (l.bulge != 0.0 && !arc) {
             return me(ModifyError::Degenerate(t));
         }
+        if table == "wall" {
+            crate::cuts::refuse_bend(db, id, l.bulge)?;
+        }
         db.execute(
             &format!("UPDATE {table} SET ax=?2,ay=?3,bx=?4,by=?5 WHERE id=?1"),
             params![id, a.0, a.1, b.0, b.1],

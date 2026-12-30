@@ -314,6 +314,7 @@ impl Model {
         crate::wall_spline::refuse_piece(&self.db, id)?;
         let (a, b) = wall_ends(&self.db, id)?;
         check_bulge(a, b, bulge)?;
+        crate::cuts::refuse_bend(&self.db, id, bulge)?;
         let same = self.wall_bulge(id)? == bulge;
         self.op("wall_bulge", |db| {
             let inv = Inv::default().restore(db, "wall", "id", id)?;

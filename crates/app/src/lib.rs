@@ -569,6 +569,14 @@ pub(crate) fn said(e: &ddc_model::Error) -> String {
     }
 }
 
+/// A refusal the window shows with its own text, in the window language.
+pub(crate) fn told(e: ddc_model::Error) -> ddc_model::Error {
+    match e {
+        e @ ddc_model::Error::Field(ddc_model::FieldErr::CurvedNiche) => ddc_model::Error::Invalid(said(&e)),
+        e => e,
+    }
+}
+
 /// As `tr`, for a locale code; unknown codes and missing keys fall back to English.
 pub fn tr_locale(code: &str, key: &str, args: &[(&str, &str)]) -> String {
     let lang = ddc_ui::i18n::Lang::from_code(code);

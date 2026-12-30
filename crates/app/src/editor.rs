@@ -2302,6 +2302,10 @@ impl Editor {
 
     /// An edit operation as one undo step; if it fails the model is unchanged and no step is recorded.
     pub fn run_op(&mut self, f: OpFn) -> Result<(), ddc_model::Error> {
+        self.run_op_untold(f).map_err(crate::told)
+    }
+
+    fn run_op_untold(&mut self, f: OpFn) -> Result<(), ddc_model::Error> {
         if crate::ai::apply_job::away() {
             return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
         }
@@ -2378,6 +2382,10 @@ impl Editor {
 
     /// Model tool record: apply, re-read, one undo step.
     pub fn apply_ext(&mut self, r: crate::tools::Rec) -> Result<(), ddc_model::Error> {
+        self.apply_ext_untold(r).map_err(crate::told)
+    }
+
+    fn apply_ext_untold(&mut self, r: crate::tools::Rec) -> Result<(), ddc_model::Error> {
         if crate::ai::apply_job::away() {
             return Err(ddc_model::Error::Invalid(crate::tr("ai.apply.busy", &[])));
         }
