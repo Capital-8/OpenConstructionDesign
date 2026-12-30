@@ -425,8 +425,8 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
             ('\u{b2}', sum("SELECT COALESCE(sum(q.area),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 2),
             ('\u{b3}', sum("SELECT COALESCE(sum(q.volume),0) FROM room_qty q JOIN room r ON r.id=q.room")?, 3),
         ],
-        "doors" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='door'")?, 2)],
-        "windows" => vec![('\u{b2}', sum("SELECT COALESCE(sum(width*height),0) FROM opening WHERE kind='window'")?, 2)],
+        "doors" => vec![('\u{b2}', sum("SELECT COALESCE(sum(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.kind='door'")?, 2)],
+        "windows" => vec![('\u{b2}', sum("SELECT COALESCE(sum(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)),0) FROM opening o WHERE o.kind='window'")?, 2)],
         _ => vec![],
     };
     for (unit, v, dim) in sums {

@@ -62,7 +62,7 @@ const SUMMARY_SQL: &str = "SELECT 'slab', t.name, lv.name, COUNT(*), SUM(y.a), S
            FROM room r JOIN level lv ON lv.id=r.level LEFT JOIN room_qty q ON q.room=r.id \
            GROUP BY r.level \
          UNION ALL \
-         SELECT 'opening', o.kind, lv.name, COUNT(*), SUM(o.width*o.height), NULL \
+         SELECT 'opening', o.kind, lv.name, COUNT(*), SUM(COALESCE((SELECT s.area FROM opening_shape s WHERE s.opening=o.id), o.width*o.height)), NULL \
            FROM opening o JOIN wall w ON w.id=o.wall JOIN level lv ON lv.id=w.level \
            GROUP BY o.kind, w.level \
          UNION ALL          SELECT 'solid', s.material, COALESCE(lv.name,''), COUNT(*), SUM(q.area), SUM(q.net_volume)            FROM solid s LEFT JOIN level lv ON lv.id=s.level            LEFT JOIN solid_qty q ON q.solid=s.id AND q.error IS NULL WHERE s.void=0            GROUP BY s.material, s.level          UNION ALL          SELECT 'mesh', m.category, COALESCE(lv.name,''), COUNT(*),            SUM(mesh_area(m.positions,m.indices)), SUM(mesh_volume(m.positions,m.indices))            FROM mesh m LEFT JOIN level lv ON lv.id=m.level GROUP BY m.category, m.level          ORDER BY 1,2,3";
