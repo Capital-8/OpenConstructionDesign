@@ -199,6 +199,15 @@ fn shown_hidden(a: &EditorApp) -> Vec<Sel> {
                 .copied()
                 .filter(|s| !v.contains(s)),
         )
+        .chain(
+            a.ed
+                .model
+                .view_hidden(ddc_model::ViewKey::ThreeD)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(t, id)| crate::isolate::sel_of_row(&t, id))
+                .filter(|s| !v.contains(s)),
+        )
         .collect()
 }
 

@@ -1996,7 +1996,9 @@ impl PlanView {
         }
         let v = &self.b.vis;
         let hides = crate::plan_empty::Hides {
-            temporary: v.temp_on() || v.kept_hidden(),
+            temporary: v.temp_on()
+                || v.kept_hidden()
+                || ed.model.view_hidden(ddc_model::ViewKey::Plan(ed.level)).is_ok_and(|h| !h.is_empty()),
             phase: !v.phase.hide.is_empty(),
             graphics: !v.gfx.hide.is_empty(),
         };
@@ -2016,7 +2018,10 @@ impl PlanView {
     fn empty_act(&mut self, ed: &mut Editor, kind: crate::plan_empty::Kind) {
         use crate::plan_empty::Kind;
         match kind {
-            Kind::Hidden => self.b.vis.reveal(),
+            Kind::Hidden => {
+                let view = ddc_model::ViewKey::Plan(ed.level);
+                self.b.vis.show_all(ed, view);
+            }
             Kind::Graphics => crate::view_gfx_ui::open_vv(),
             Kind::Phase => crate::phase_ui::open_window(),
             Kind::Level => {

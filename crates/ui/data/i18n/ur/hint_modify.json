@@ -49,6 +49,8 @@
  "iso.isolate": "عارضی الگ کرنا",
  "iso.hide": "عارضی طور پر چھپا ہوا",
  "iso.apply": "منظر پر لاگو کریں",
+ "iso.hidden_count": "اس منظر میں پوشیدہ: {n}",
+ "iso.show_all": "سب دکھائیں",
  "flt.title": "فلٹر",
  "flt.only": "صرف یہی",
  "flt.all": "سب",

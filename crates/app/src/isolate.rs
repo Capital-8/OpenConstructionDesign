@@ -4,7 +4,8 @@
 //! visibility in plan, sections/elevations and 3D; "Apply to view" turns the temporary set into permanently hidden ones.
 //! An opening is visible only together with its host; isolating a wall keeps its openings.
 
-use crate::editor::{Editor, Sel};
+use crate::editor::{Editor, OpFn, Sel};
+use ddc_model::ViewKey;
 use std::sync::Arc;
 use std::collections::HashSet;
 
@@ -36,6 +37,55 @@ impl PartialEq for LinkKey {
 
 /// The visibility key the 3D scene was built with.
 pub type VisKey = (Temp, HashSet<Sel>, HashSet<Part>, HashSet<Part>, u64, Arc<HashSet<LinkEl>>, Arc<HashSet<LinkEl>>);
+
+/// The stored name of a hidden element: its table and id; a curtain panel by `panel.N`.
+pub fn row_of(s: Sel) -> Option<(String, i64)> {
+    match s {
+        Sel::Panel(..) => crate::view3d::saved::sel_key(s),
+        Sel::Ext(c, id) => match crate::phase_ui::sel_ref(s) {
+            Some((t, id)) => Some((t.to_string(), id)),
+            None => crate::editor::structx::kind_of(c).map(|k| (k.to_string(), id)),
+        },
+        s => crate::phase_ui::sel_ref(s).map(|(t, id)| (t.to_string(), id)),
+    }
+}
+
+/// The element a stored name stands for, the reverse of [`row_of`].
+pub fn sel_of_row(table: &str, id: i64) -> Option<Sel> {
+    if table.starts_with("panel.") {
+        crate::view3d::saved::sel_from_key(table, id)
+    } else {
+        crate::section_view::sel_of(table, id)
+    }
+}
+
+/// A mark over the view while something is hidden in it for good, with the way back.
+pub fn hidden_mark(ctx: &egui::Context, rect: egui::Rect, ed: &mut Editor, vis: &mut Vis, view: ViewKey) {
+    // the temporary mode has its own banner in the same corner
+    let n = ed.model.view_hidden(view).map_or(0, |h| h.len());
+    if n == 0 || vis.temp_on() {
+        return;
+    }
+    let th = ddc_ui::theme::of(ctx);
+    let gap = ddc_ui::theme::space::MD;
+    let mut show = false;
+    egui::Area::new(egui::Id::new("ddc.hidden_in_view"))
+        .pivot(egui::Align2::LEFT_BOTTOM)
+        .fixed_pos(rect.left_bottom() + egui::vec2(gap, -gap))
+        .order(ddc_ui::z::Z::Canvas.order())
+        .show(ctx, |ui| {
+            crate::modify_opts::bar_frame(&th).show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    crate::modify_opts::row_style(ui, &th);
+                    ui.label(crate::tr("iso.hidden_count", &[("n", &n.to_string())]));
+                    show = crate::ui_kit::secondary_button(ui, crate::tr("iso.show_all", &[])).clicked();
+                });
+            });
+        });
+    if show {
+        vis.show_all(ed, view);
+    }
+}
 
 #[derive(Clone, Debug, Default)]
 pub struct Vis {
@@ -368,11 +418,65 @@ impl Vis {
         self.hidden_links = Default::default();
     }
 
+    /// "Apply to view" in the view `view`: what the temporary mode hides is saved with it in the
+    /// project, one undo step. Linked elements and annotations have no row and stay for the session.
+    pub fn keep_in_view(&mut self, ed: &mut Editor, view: ViewKey) {
+        // the temporary set names elements of other levels, which the list of this one lacks
+        let named = match &self.temp {
+            Temp::Hide(h) => h.clone(),
+            _ => HashSet::new(),
+        };
+        let (was, was_parts) = (self.hidden.clone(), self.hidden_parts.clone());
+        self.apply(ed);
+        let new: HashSet<Sel> = self.hidden.difference(&was).copied().chain(named).collect();
+        let new_parts: Vec<Part> = self.hidden_parts.difference(&was_parts).copied().collect();
+        (self.hidden, self.hidden_parts) = (was, was_parts);
+        let mut rows = vec![];
+        for s in new {
+            match row_of(s) {
+                Some(r) => rows.push(r),
+                None => {
+                    self.hidden.insert(s);
+                }
+            }
+        }
+        for p in new_parts {
+            match crate::view_gfx_ui::kind_table(p.0) {
+                Some(t) => rows.push((t.to_string(), p.1)),
+                None => {
+                    self.hidden_parts.insert(p);
+                }
+            }
+        }
+        if rows.is_empty() {
+            return;
+        }
+        let f = move |m: &mut ddc_model::Model| m.hide_in_view(view, &rows).map(|_| ());
+        if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
+            ed.status = Some(e.to_string());
+        }
+    }
+
+    /// "Reveal hidden": ends the temporary mode; without one, shows everything hidden in `view`.
+    pub fn show_all(&mut self, ed: &mut Editor, view: ViewKey) {
+        let temporary = self.temp_on();
+        self.reveal();
+        if temporary || ed.model.view_hidden(view).map_or(true, |h| h.is_empty()) {
+            return;
+        }
+        let f = move |m: &mut ddc_model::Model| m.show_in_view(view).map(|_| ());
+        if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
+            ed.status = Some(e.to_string());
+        }
+    }
+
     /// "Apply to view": everything now hidden temporarily becomes permanently hidden.
     pub fn apply(&mut self, ed: &Editor) {
         let gone: Vec<Sel> = crate::selection::all(ed)
             .into_iter()
+            // what a phase, a category or the view range hides is theirs, not the person's
             .filter(|&s| !self.visible(ed, s) && !self.phase.hide.contains(&s))
+            .filter(|&s| !self.gfx.hide.contains(&s) && !self.range_hides(s))
             .collect();
         self.hidden.extend(gone);
         // hidden elements without `Sel` become permanent; isolation does not list them
@@ -581,6 +685,50 @@ mod tests {
         v.hide(&[b]);
         v.apply(&ed);
         assert!(!v.temp_on() && !v.visible(&ed, b) && v.visible(&ed, a));
+    }
+
+    #[test]
+    fn what_apply_to_view_hides_is_saved_for_that_view_alone() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(
+            &mut ed,
+            &[((0.0, 0.0), (4.0, 0.0)), ((0.0, 2.0), (4.0, 2.0))],
+        );
+        let (a, b) = (ed.walls[0].id, ed.walls[1].id);
+        let plan = ViewKey::Plan(ed.level);
+        let mut v = Vis::default();
+        v.hide(&[Sel::Wall(b)]);
+        v.keep_in_view(&mut ed, plan);
+        assert!(!v.temp_on() && v.hidden.is_empty());
+        assert_eq!(ed.model.view_hidden(plan).unwrap(), [("wall".to_string(), b)]);
+        assert!(ed.model.view_hidden(ViewKey::ThreeD).unwrap().is_empty());
+        let layer = crate::view_gfx_ui::layer(&ed, plan);
+        assert!(layer.hide.contains(&Sel::Wall(b)) && !layer.hide.contains(&Sel::Wall(a)));
+        assert!(!crate::view_gfx_ui::layer(&ed, ViewKey::ThreeD).hide.contains(&Sel::Wall(b)));
+        ed.undo();
+        assert!(ed.model.view_hidden(plan).unwrap().is_empty());
+        v.hide(&[Sel::Wall(a)]);
+        v.keep_in_view(&mut ed, plan);
+        v.show_all(&mut ed, plan);
+        assert!(ed.model.view_hidden(plan).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_stored_name_gives_back_its_element() {
+        for s in [
+            Sel::Wall(1),
+            Sel::Opening(2),
+            Sel::Curtain(3),
+            Sel::Panel(3, 4),
+            Sel::Slab(5),
+            Sel::Room(6),
+            Sel::Mep(7),
+            Sel::Comp(8),
+            Sel::Mass(9),
+        ] {
+            let (t, id) = row_of(s).unwrap();
+            assert_eq!(sel_of_row(&t, id), Some(s), "{t}");
+        }
     }
 
     #[test]

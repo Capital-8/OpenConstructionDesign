@@ -49,6 +49,8 @@
  "iso.isolate": "临时隔离",
  "iso.hide": "临时隐藏",
  "iso.apply": "应用到视图",
+ "iso.hidden_count": "此视图中已隐藏：{n}",
+ "iso.show_all": "全部显示",
  "flt.title": "筛选",
  "flt.only": "仅此项",
  "flt.all": "全部",
