@@ -262,6 +262,25 @@ fn a_spiral_stair_goes_out_as_treads_and_its_post() {
     }
 }
 
+/// The volumes of the parts add up to the volume the schedule shows: flights, landing, stringers.
+#[test]
+fn the_part_volumes_of_a_stair_add_up_to_its_volume() {
+    let mut m = Model::open(":memory:").unwrap();
+    let a = m.add_level("L1", 0.0).unwrap();
+    let b = m.add_level("L2", 3.0).unwrap();
+    let mut l = StairSpec::straight(a, b, (1.0, 1.0), 0.0);
+    l.shape = Shape::L { left: true, first: Some(8) };
+    let id = m.add_stair(&l).unwrap();
+    let t = export_ifc(&m).unwrap();
+    let sum: f64 = t
+        .lines()
+        .filter(|l| l.contains("=IFCQUANTITYVOLUME('NetVolume'"))
+        .map(|l| l.rsplit(',').nth(1).unwrap().parse::<f64>().unwrap())
+        .sum();
+    let want = m.stair_quantities(id).unwrap().volume;
+    assert!((sum - want).abs() < 1e-4, "{sum} {want}");
+}
+
 /// A railing on a floor edge goes out on the edge as it is after the floor was reshaped.
 #[test]
 fn a_hosted_railing_is_written_where_its_host_is_now() {

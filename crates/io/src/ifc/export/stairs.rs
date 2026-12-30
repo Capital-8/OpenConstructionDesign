@@ -199,12 +199,15 @@ pub(super) fn stairs(
                 let mut args = vec![s(NONE), r(ppl), pds, s(NONE)];
                 args.extend(rest);
                 let kid = c.rooted(class, &format!("{kind}/{k}"), id, &label, &args);
-                if class == "IFCSTAIRFLIGHT" {
-                    let vol = part.volume().abs();
-                    let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
-                    let key = format!("{kind}-qto{k}");
-                    super::qto(c, g, &key, id, "Qto_StairFlightBaseQuantities", kid, &q);
-                }
+                // every part carries its volume, so their sum is the stair's in the schedule
+                let set = match class {
+                    "IFCSTAIRFLIGHT" => "Qto_StairFlightBaseQuantities",
+                    "IFCSLAB" => "Qto_SlabBaseQuantities",
+                    _ => "Qto_MemberBaseQuantities",
+                };
+                let vol = part.volume().abs();
+                let q = [("GrossVolume", 2, vol), ("NetVolume", 2, vol)];
+                super::qto(c, g, &format!("{kind}-qto{k}"), id, set, kid, &q);
                 if kind == "stair-flight" {
                     flight_ents.push((kid, l.flights[k / per].risers));
                 }
