@@ -112,11 +112,48 @@ pub fn credited(obj: String, credit: &str) -> String {
     format!("# {}\n{obj}", credit.replace(['\n', '\r'], " "))
 }
 
-/// Writes `path`, with the `credit` of its open data, and the MTL next to it ([`mtl_name`]).
+/// The name `mtllib` gives in the head of the OBJ at `path`, if there is such a file.
+fn mtllib_of(path: &Path) -> Option<String> {
+    use std::io::Read as _;
+    let mut head = Vec::new();
+    std::fs::File::open(path).ok()?.take(4096).read_to_end(&mut head).ok()?;
+    String::from_utf8_lossy(&head).lines().find_map(|l| l.strip_prefix("mtllib ")).map(|n| n.trim().to_string())
+}
+
+/// The MTL to write beside `obj`: the one the OBJ being replaced names, else the first name no
+/// file has, so that another OBJ keeps its materials.
+pub fn free_mtl_name(obj: &Path) -> String {
+    let stem = obj.file_stem().map_or_else(|| "materials".into(), |n| n.to_string_lossy().into_owned());
+    let t = token(&stem);
+    let ours = |n: &str| {
+        let numbered = n.strip_prefix(t.as_str()).and_then(|r| r.strip_prefix('_')).and_then(|r| r.strip_suffix(".mtl"));
+        n == mtl_name(&stem) || numbered.is_some_and(|k| k.parse::<u32>().is_ok())
+    };
+    if let Some(old) = mtllib_of(obj).filter(|n| ours(n)) {
+        // `my_house.obj` beside `my house.obj` may name the same MTL
+        let shared = t != stem && mtllib_of(&obj.with_file_name(format!("{t}.obj"))).is_some_and(|n| n.eq_ignore_ascii_case(&old));
+        if !shared {
+            return old;
+        }
+    }
+    let mut name = mtl_name(&stem);
+    let mut k = 1;
+    while obj.with_file_name(&name).exists() {
+        k += 1;
+        name = format!("{t}_{k}.mtl");
+    }
+    name
+}
+
+/// Writes `path`, with the `credit` of its open data, and the MTL next to it ([`free_mtl_name`]).
 pub fn write_file(set: &MeshSet, path: &Path, o: ObjOptions, credit: &str) -> Result<(), String> {
-    let mtl_name = mtl_name(&path.file_stem().map_or_else(|| "materials".into(), |n| n.to_string_lossy().into_owned()));
-    let mtl_path = path.with_file_name(&mtl_name);
-    let (obj, mtl) = write(set, &mtl_name, o)?;
+    write_named(set, path, &free_mtl_name(path), o, credit)
+}
+
+/// [`write_file`] with the MTL name settled beforehand: `path` may be a scratch copy of the destination.
+pub fn write_named(set: &MeshSet, path: &Path, mtl_name: &str, o: ObjOptions, credit: &str) -> Result<(), String> {
+    let mtl_path = path.with_file_name(mtl_name);
+    let (obj, mtl) = write(set, mtl_name, o)?;
     crate::fsutil::replace_durably_bytes(path, credited(obj, credit).as_ref()).map_err(|e| format!("{}: {e}", path.display()))?;
     crate::fsutil::replace_durably_bytes(&mtl_path, mtl.as_ref()).map_err(|e| format!("{}: {e}", mtl_path.display()))
 }
@@ -458,6 +495,33 @@ mod tests {
         let d = std::env::temp_dir().join(format!("ddc-obj-{}-{name}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    #[test]
+    fn two_names_alike_keep_their_materials_and_an_export_again_adds_no_file() {
+        for spaced_first in [true, false] {
+            let dir = scratch(if spaced_first { "alike-a" } else { "alike-b" });
+            let _ = std::fs::remove_dir_all(&dir);
+            std::fs::create_dir_all(&dir).unwrap();
+            let (a, b) = (dir.join("my house.obj"), dir.join("my_house.obj"));
+            let (first, second) = if spaced_first { (&a, &b) } else { (&b, &a) };
+            let red = two_cubes();
+            let mut green = two_cubes();
+            for m in &mut green.materials {
+                m.rgba = [0.0, 1.0, 0.0, 1.0];
+            }
+            for _ in 0..3 {
+                write_file(&red, first, ObjOptions::default(), "").unwrap();
+                write_file(&green, second, ObjOptions::default(), "").unwrap();
+            }
+            for (p, rgba) in [(first, [1.0, 0.0, 0.0, 1.0]), (second, [0.0, 1.0, 0.0, 1.0])] {
+                let (back, w) = read_file(p, ObjOptions::default(), None).unwrap();
+                assert!(w.is_empty(), "{w:?}");
+                assert_eq!(back.materials[back.parts[0].material.unwrap()].rgba, rgba, "{p:?}");
+            }
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 4, "two OBJ and two MTL");
+            let _ = std::fs::remove_dir_all(&dir);
+        }
     }
 
     #[test]

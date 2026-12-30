@@ -355,7 +355,9 @@ pub fn write_from(
             }
             Format::Obj(u) | Format::ObjRebar(u) => {
                 let (set, warns) = MeshSet::from_model_with(m, matches!(fmt, Format::ObjRebar(_)))?;
-                let mtl_name = mtl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                // with --force too, the MTL of another OBJ is left alone
+                let mtl_name = ddc_io::obj::free_mtl_name(out);
+                let mtl = out.with_file_name(&mtl_name);
                 let o = ddc_io::obj::ObjOptions { units: u, y_up: true };
                 let (obj_text, mtl_text) = ddc_io::obj::write(&set, &mtl_name, o)?;
                 std::fs::write(&tmp, ddc_io::obj::credited(obj_text, &credit)).map_err(|e| e.to_string())?;

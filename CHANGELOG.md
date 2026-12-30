@@ -14,6 +14,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - STL and OBJ files written here are read back in the units they state.
 - A picture underlay takes the dpi the file states; a picture over the size limit is refused with a message.
 - A PDF of several pages: the page to place can be chosen, and the one placed is named.
+- Exporting an OBJ no longer replaces the materials file of another OBJ; a free name is taken.
 
 ### What changes in existing projects
 

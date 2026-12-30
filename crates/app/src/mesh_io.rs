@@ -169,6 +169,8 @@ pub fn write_ctl(
             None => "nothing to export: the model has no 3D body".into(),
         });
     }
+    // chosen at the destination: the write below goes to an empty scratch folder
+    let mtl = ddc_io::obj::free_mtl_name(path);
     // a Cancel during the write keeps what stood at `path`
     crate::export_job::write_beside(path, ctl, |path| {
         match fmt {
@@ -178,7 +180,7 @@ pub fn write_ctl(
             }
             Fmt::Obj => {
                 let o = ddc_io::obj::ObjOptions { units, y_up: true };
-                ddc_io::obj::write_file(&set, path, o, &credit)?
+                ddc_io::obj::write_named(&set, path, &mtl, o, &credit)?
             }
             #[cfg(feature = "dxf-export")]
             Fmt::Dxf => {

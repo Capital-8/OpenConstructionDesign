@@ -106,10 +106,15 @@ fn an_obj_with_a_space_in_its_name_names_the_mtl_that_is_written() {
     let o = ddc(&["open", s(&p), "--export", "obj", s(&out)]);
     assert_eq!(o.status.code(), Some(2), "{}", text(&o));
     assert_eq!(std::fs::read_to_string(d.join("my_house.mtl")).unwrap(), "precious");
-    let o = ddc(&["open", s(&p), "--export", "obj", s(&out), "--force"]);
-    assert_eq!(o.status.code(), Some(0), "{}", text(&o));
-    let obj = std::fs::read_to_string(&out).unwrap();
-    let named = obj.lines().find_map(|l| l.strip_prefix("mtllib ")).unwrap().to_string();
-    assert_eq!(named, "my_house.mtl");
-    assert!(std::fs::read_to_string(d.join(named)).unwrap().contains("newmtl"));
+    // --force replaces the OBJ; an MTL the old OBJ did not name stays, also the second time
+    for _ in 0..2 {
+        let o = ddc(&["open", s(&p), "--export", "obj", s(&out), "--force"]);
+        assert_eq!(o.status.code(), Some(0), "{}", text(&o));
+        let obj = std::fs::read_to_string(&out).unwrap();
+        let named = obj.lines().find_map(|l| l.strip_prefix("mtllib ")).unwrap().to_string();
+        assert_eq!(named, "my_house_2.mtl");
+        assert!(std::fs::read_to_string(d.join(named)).unwrap().contains("newmtl"));
+        assert_eq!(std::fs::read_to_string(d.join("my_house.mtl")).unwrap(), "precious");
+    }
+    assert!(!d.join("my_house_3.mtl").exists());
 }
