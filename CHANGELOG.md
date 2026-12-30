@@ -59,6 +59,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Levels, views and sheets
 
+- A copy of a sheet made by a drawing set, or a new sheet made from one, stays when the drawing set runs again.
 - Level window with a reference level, storey heights and plan sheets in the same step; several levels move as one operation and walls, rooms and stairs follow once.
 - Dependent views: parts of one plan with a region of their own that share its scale and annotations. Annotation crop lets notes and dimensions stand past the crop region.
 - Masking regions lie under dimensions and tags. Sections, elevations and plans come onto a sheet at their own scale. Imported drawings start pale and are listed as underlays.
@@ -73,6 +74,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### MEP and IFC
 
+- Footings and piles read from an IFC file keep their GlobalId, name, tag and property sets when exported again.
 - Pipes, ducts and trays: end height, slope and connected parts in the properties; size from flow and allowed speed or pressure loss.
 - Pipes, ducts and cables follow levels, ceilings and slabs that move.
 - Reading a changed IFC file again keeps a changed door or window filling and pipe connection; conduits stay conduits, cable trays are cable carriers and ducts keep their outer size.
@@ -105,6 +107,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Browser, install and interface
 
+- Browser version: a kept copy of your work is removed only if it is damaged; one saved by a newer version stays.
 - Column headers of a schedule are no longer cut short by the edge of the window, and open whole.
 - Browser version: files open and save in every window, saved projects and IFC match the desktop, and the online demo opens offline after one visit.
 - Windows installer (unsigned, per user) with icon and languages that asks to close a running program; disk images for Mac (beta); Linux AppImage for x86_64 and aarch64.
