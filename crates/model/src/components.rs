@@ -1493,6 +1493,16 @@ impl Model {
         Ok(r.collect::<Result<_, _>>()?)
     }
 
+    /// The name of the group the element is a member of.
+    pub fn group_name_of(&self, kind: &str, id: i64) -> Result<Option<String>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT g.name FROM group_member m JOIN group_inst i ON i.id=m.inst JOIN el_group g ON g.id=i.grp \
+             WHERE m.kind=?1 AND m.ref=?2",
+        )?;
+        let mut rows = st.query_map(rusqlite::params![kind, id], |r| r.get(0))?;
+        Ok(rows.next().transpose()?)
+    }
+
     /// Instances of a component type per level, lowest first.
     pub fn comp_type_levels(&self, ctype: i64) -> Result<Vec<(String, u64)>, Error> {
         let mut st = self.db.prepare_cached(

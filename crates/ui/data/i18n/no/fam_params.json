@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "I gruppen {name}: elementets egne verdier endres bare i denne kopien av gruppen.",
  "fam_params.pinned": "Festede elementer av denne typen: {n}. Endre dem også?",
  "fam_params.pinned_all": "Endre dem også",
  "fam_params.pinned_skip": "Uten festede",

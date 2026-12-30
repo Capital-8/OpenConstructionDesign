@@ -34,6 +34,8 @@ struct View {
     plumb: Option<bool>,
     /// How many instances of this type each level holds, lowest first.
     levels: Vec<(String, u64)>,
+    /// The group the element belongs to, by itself or through its opening.
+    group: Option<String>,
     /// Instances of this type that stay put, and the rest.
     pinned: u64,
     loose: Vec<Picked>,
@@ -53,7 +55,14 @@ fn read(m: &Model, id: i64) -> Option<View> {
     let s = m.component(id).ok()?;
     let fid = family_of(m, id)?;
     let of_type = m.comp_type_instances(s.ctype).ok()?;
+    let mut group = m.group_name_of("comp", id).ok()?;
+    if group.is_none() {
+        if let Some(o) = of_type.iter().find(|i| i.0 == id).and_then(|i| i.1) {
+            group = m.group_name_of("opening", o).ok()?;
+        }
+    }
     Some(View {
+        group,
         pinned: of_type.iter().filter(|i| i.2).count() as u64,
         loose: of_type.iter().filter(|i| !i.2).map(|i| (i.0, i.1)).collect(),
         fid,
@@ -468,6 +477,9 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, picked: &[Picked], rk: (
     let f = &v.family;
     let id = picked[0].0;
     let own = f.params.iter().any(|p| !p.instance) && scope(ui, v, picked, ru);
+    if let Some(g) = &v.group {
+        ui.weak(crate::tr_lang(ru, "fam_params.in_group", &[("name", g)]));
+    }
     let mut todo: Option<(String, String)> = None;
     ui_kit::props(ui, "fam_params.list", |ui| {
         for p in &f.params {

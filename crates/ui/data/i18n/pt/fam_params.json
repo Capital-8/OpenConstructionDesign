@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "No grupo {name}: os valores próprios do elemento mudam apenas nesta cópia do grupo.",
  "fam_params.pinned": "Elementos fixados deste tipo: {n}. Alterá-los também?",
  "fam_params.pinned_all": "Alterar também",
  "fam_params.pinned_skip": "Sem os fixados",

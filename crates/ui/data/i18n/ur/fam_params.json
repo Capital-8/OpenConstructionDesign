@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "گروپ {name} میں: عنصر کی اپنی قدریں صرف گروپ کی اسی نقل میں بدلتی ہیں۔",
  "fam_params.pinned": "اس قسم کے پن شدہ عناصر: {n}۔ کیا انہیں بھی بدلیں؟",
  "fam_params.pinned_all": "انہیں بھی بدلیں",
  "fam_params.pinned_skip": "پن شدہ کے بغیر",
