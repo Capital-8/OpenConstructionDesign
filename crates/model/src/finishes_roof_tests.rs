@@ -183,9 +183,19 @@ fn inner_faces_of_the_body_beside_a_wall_are_no_walls() {
 /// A niche through the end of a wall is off the room's side, as far as the room reaches along it.
 #[test]
 fn a_niche_in_a_wall_is_not_lined() {
-    let mut m = house(3.0, None);
+    let (c, k) = eave(35.0);
+    let under = 2.0 * 9.8 * (c + 0.1 * k) + 2.0 * 7.8 * (c + 2.05 * k);
+    for (mut m, whole) in [
+        (house(3.0, None), (9.8 + 7.8) * 2.0 * 3.0),
+        (house(6.0, Some((10.0, 3.0, gable()))), under),
+    ] {
+        niche_off(&mut m, whole);
+    }
+}
+
+fn niche_off(m: &mut Model, whole: f64) {
     let w: i64 = m.sql().query_row("SELECT min(id) FROM wall", [], |r| r.get(0)).unwrap();
     let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 1.0), (9.0, 1.0), (9.0, 2.0), (10.0, 2.0), (10.0, 6.0), (0.0, 6.0)];
     m.set_wall_profile(w, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
-    check(&m, (9.8 + 7.8) * 2.0 * 3.0 - 0.9);
+    check(m, whole - 0.9);
 }
