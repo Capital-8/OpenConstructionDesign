@@ -1503,6 +1503,16 @@ impl Model {
         Ok(rows.next().transpose()?)
     }
 
+    /// Component types whose instances differ by values of their own: (type, how many different sets,
+    /// "none" being one of them). Types with a single set are left out.
+    pub fn type_versions(&self) -> Result<Vec<(i64, u32)>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT ctype, COUNT(DISTINCT vals) FROM comp GROUP BY ctype HAVING COUNT(DISTINCT vals) > 1 ORDER BY ctype",
+        )?;
+        let r = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(r.collect::<Result<_, _>>()?)
+    }
+
     /// Instances of a component type per level, lowest first.
     pub fn comp_type_levels(&self, ctype: i64) -> Result<Vec<(String, u64)>, Error> {
         let mut st = self.db.prepare_cached(
@@ -2858,5 +2868,24 @@ mod build_tests {
         let (jobs, workers) = LAST_BUILD.get();
         assert_eq!(jobs, 12);
         assert!(workers >= 1 && workers <= cores, "{workers} workers on {cores} cores");
+    }
+}
+
+#[cfg(test)]
+mod type_versions_tests {
+    use crate::{CompSpec, Model};
+
+    #[test]
+    fn only_types_with_differing_instances_are_counted() {
+        let mut m = Model::new_in_memory().unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let def = "family Board\ncategory furniture\nparam Width length type 800mm\nparam Lift length instance 0mm\n\
+                   extrude Plate rect(0, 0, Width, 20mm) z(Lift, Lift + 20mm)\ntype A Width=800mm\n";
+        let fid = m.load_family(def).unwrap();
+        let t = m.comp_type_id(fid, "A").unwrap().unwrap();
+        let ids: Vec<i64> = (0..3).map(|i| m.add_component(&CompSpec::at(level, t, i as f64, 0.0)).unwrap()).collect();
+        assert!(m.type_versions().unwrap().is_empty());
+        m.mep_update_device(ids[0], &[("Lift".into(), "100mm".into())]).unwrap();
+        assert_eq!(m.type_versions().unwrap(), vec![(t, 2)]);
     }
 }
