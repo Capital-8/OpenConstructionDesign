@@ -985,7 +985,7 @@ impl EditorApp {
         let ed = &mut self.ed;
         let (th, c) = (&self.sh.theme, &self.sh.cat);
         let icons = &mut self.sh.icons;
-        let mut export = false;
+        let (mut export, mut offered) = (false, false);
         let mut fold = false;
         let mut erp = false;
         // no room left in the head for the whole word (larger text): it takes a row below
@@ -1090,7 +1090,11 @@ impl EditorApp {
                 // on an empty model the start action comes first: under the view rows it falls below the panel
                 None if !props_empty_has_model_ui(ui, ed) => view_below = true,
                 None => {
-                    view_act = crate::view_props::panel(ui, ed, view_key, &shown);
+                    let label = crate::tr("empty.props_model.action", &[]);
+                    view_act = crate::view_props::panel_with(ui, ed, view_key, &shown, |ui| {
+                        offered = true;
+                        export = ddc_ui::widgets::Button::secondary(&label).small().show(ui, th).clicked();
+                    });
                     crate::render_panel::panel(ui, ed, view_key);
                 }
             }
@@ -1384,7 +1388,9 @@ impl EditorApp {
             && !crate::geom_props::show_focus(ui, ed)
         {
             if props_empty_has_model_ui(ui, ed) {
-                if ui_kit::empty_state_action(ui, "props_model", "empty.props_model.action") {
+                if offered {
+                    ui_kit::empty_state_told(ui, "props_model");
+                } else if ui_kit::empty_state_action(ui, "props_model", "empty.props_model.action") {
                     export = true;
                 }
             } else if ui_kit::empty_state(ui, "props") {
