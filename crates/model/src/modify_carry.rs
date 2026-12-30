@@ -59,6 +59,15 @@ fn values(db: &Connection, s: &mut Snapshots, table: &str, old: i64, new: i64) -
             params![table, old, new],
         )?;
     }
+    // a copy of a variant element stays in its variant: else it would be counted in the main model
+    if has(db, "option_member")? {
+        s.watermark(db, "option_member")?;
+        db.execute(
+            "INSERT OR REPLACE INTO option_member(kind,ref,option_id) \
+             SELECT kind,?3,option_id FROM option_member WHERE kind=?1 AND ref=?2",
+            params![table, old, new],
+        )?;
+    }
     if has(db, "sketch")? {
         s.watermark(db, "sketch")?;
         db.execute(
