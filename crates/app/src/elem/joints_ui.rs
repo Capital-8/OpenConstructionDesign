@@ -161,9 +161,8 @@ fn temp<T: Clone + Send + Sync + 'static>(ui: &egui::Ui, key: egui::Id, rev: u64
 }
 
 pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
-    if !ui_kit::heading_keyed(ui, "features.joints", &tr("features.joints", &[]), None) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section_keyed(ui, "features.joints", &tr("features.joints", &[]), None) else { return };
+    let ui = rows_ui.ui();
     let s = seen(ui, ed, id);
     let (u, rev) = (ed.tool.units, ed.revision);
     let mut todo = None;

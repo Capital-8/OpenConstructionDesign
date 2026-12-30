@@ -281,7 +281,14 @@ impl EditorApp {
                             ui_kit::props_gutter(ui, full, scrolled);
                             if searched {
                                 ui_kit::find::want_slot(ui.ctx(), first);
-                                ui_kit::find::finding(ui, |ui| self.props_or_erp(ui, t));
+                                let pins = self.prefs.props_pins.clone();
+                                let new = ui_kit::pins::pinning(ui, &pins, |ui| {
+                                    ui_kit::find::finding(ui, |ui| self.props_or_erp(ui, t));
+                                });
+                                if let Some(pins) = new {
+                                    self.prefs.props_pins = pins;
+                                    self.prefs.save();
+                                }
                             } else {
                                 self.props_or_erp(ui, t);
                             }

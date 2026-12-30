@@ -267,9 +267,8 @@ fn buf(ui: &egui::Ui, key: egui::Id, rev: u64, init: &str) -> String {
 }
 
 fn params(ui: &mut egui::Ui, ed: &Editor, id: i64, t: &Timeline, todo: &mut Option<TlEdit>) {
-    if !ui_kit::heading_keyed(ui, "features.params", &tr("features.params", &[]), Some(t.params.len())) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section_keyed(ui, "features.params", &tr("features.params", &[]), Some(t.params.len())) else { return };
+    let ui = rows_ui.ui();
     let (u, rev) = (ed.tool.units, ed.revision);
     let th = ddc_ui::theme::of(ui.ctx());
     ui_kit::props(ui, &format!("param1.params.{id}"), |ui| {
@@ -277,6 +276,7 @@ fn params(ui: &mut egui::Ui, ed: &Editor, id: i64, t: &Timeline, todo: &mut Opti
             let key = egui::Id::new(("param1.param", id, p.name.as_str()));
             let mut b = buf(ui, key, rev, &p.expr);
             let check = param_check(t, &p.name, &b, u);
+            ui_kit::pins::own_name(&p.name);
             ui_kit::kv_widget(ui, &p.name, |ui| {
                 ui.horizontal(|ui| {
                     let r = formula(ui, &th, key, &mut b, CELL_W, &check);
@@ -358,9 +358,8 @@ fn features(
     state: &[(NodeId, Status)],
     todo: &mut Option<TlEdit>,
 ) {
-    if !ui_kit::heading_keyed(ui, "features.features", &tr("features.features", &[]), Some(t.nodes.len())) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section_keyed(ui, "features.features", &tr("features.features", &[]), Some(t.nodes.len())) else { return };
+    let ui = rows_ui.ui();
     let rev = ed.revision;
     let th = ddc_ui::theme::of(ui.ctx());
     let marker = t.marker_index();

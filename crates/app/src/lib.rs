@@ -584,17 +584,34 @@ pub fn tr_str(ru: bool, key: &'static str) -> &'static str {
     use ddc_ui::i18n::Lang;
     let c = catalog();
     let own = flag_lang(ru);
-    c.table(own)
+    let s = c.table(own)
         .get(key)
         .or_else(|| c.table(Lang::En).get(key))
         .and_then(|v| v.as_str())
-        .unwrap_or(key)
+        .unwrap_or(key);
+    ddc_ui::i18n::note_text(key, s);
+    s
+}
+
+/// Catalog key of a text shown now: the one it was read by, else the first with that text.
+pub(crate) fn key_of_text(text: &str) -> Option<String> {
+    if text.is_empty() {
+        return None;
+    }
+    let first = || {
+        let own = flag_lang(ui_lang_now());
+        let key = |l| catalog().table(l).iter().find(|(_, v)| v.as_str() == Some(text)).map(|(k, _)| k.clone());
+        own.chain().find_map(key)
+    };
+    ddc_ui::i18n::noted_key(text).or_else(first)
 }
 
 /// As `tr_str`, for any language; a key missing there falls back to English, then to the key.
 pub fn tr_str_in(lang: ddc_ui::i18n::Lang, key: &'static str) -> &'static str {
     let c = catalog();
-    c.table(lang).get(key).or_else(|| c.table(ddc_ui::i18n::Lang::En).get(key)).and_then(|v| v.as_str()).unwrap_or(key)
+    let s = c.table(lang).get(key).or_else(|| c.table(ddc_ui::i18n::Lang::En).get(key)).and_then(|v| v.as_str()).unwrap_or(key);
+    ddc_ui::i18n::note_text(key, s);
+    s
 }
 
 /// Same as `tr` for an explicit language; a key missing there falls back to English.

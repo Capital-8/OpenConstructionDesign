@@ -6733,5 +6733,8 @@
 "type_dialog.rt.same": "49cda1ea",
 "browser.n_in_project": "e213e3cf",
 "browser.type_unused": "ecfc4216",
-"browser.n_versions": "e7ad1216"
+"browser.n_versions": "e7ad1216",
+"props.pins.title": "4d1e6d40",
+"props.pins.pin": "a8b69d04",
+"props.pins.unpin": "9f2d369d"
 }

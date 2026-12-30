@@ -260,7 +260,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
         return;
     };
     rule_notes(ui, ed, id);
-    if ui_kit::heading(ui, tr_str(ru, "fam_params.title")) {
+    if let Some(mut rows_ui) = ui_kit::section(ui, tr_str(ru, "fam_params.title")) {
+        let ui = rows_ui.ui();
         params(ui, ed, &v, id, rk, ru);
         if let Some(mut on) = v.plumb {
             let th = ddc_ui::theme::of(ui.ctx());
@@ -275,7 +276,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
             }
         }
     }
-    if ui_kit::heading(ui, tr_str(ru, "fam_params.types")) {
+    if let Some(mut rows_ui) = ui_kit::section(ui, tr_str(ru, "fam_params.types")) {
+        let ui = rows_ui.ui();
         types(ui, ed, &v, ru);
     }
 }
@@ -289,6 +291,7 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64),
             let (bid, mut b) = buf(ui, (id, rk, &p.name), || was.clone());
             let tip = tr_str(ru, if p.instance { "fam_params.tip_instance" } else { "fam_params.tip_type" });
             // Enter or leaving an untouched field writes nothing
+            ui_kit::pins::own_name(&p.name);
             if let Some(t) = ui_kit::kv_edit(ui, f.label(&p.name), &mut b, "", tip).filter(|t| t.trim() != was.trim()) {
                 todo = Some((p.name.clone(), t));
             }
