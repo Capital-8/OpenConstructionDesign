@@ -14,6 +14,7 @@ import argparse
 import http.server
 import io
 import json
+import math
 import os
 import pathlib
 import re
@@ -33,6 +34,18 @@ ROOT = WEB.parent.parent
 VIEW = {"width": 1400, "height": 900}
 # from 1500 points on, a new profile starts with the project tree open; below, folded to a rail
 WIDE = {"width": 1600, "height": 900}
+
+
+REAL = re.compile(r"(-?\d+\.\d*(?:E-?\d+)?)")
+
+
+def same_line(a, b):
+    """Two STEP lines that differ at most in the last bits of their reals (the math library of the
+    browser is not that of the desktop); every other character is the same."""
+    if a == b:
+        return True
+    x, y = REAL.split(a), REAL.split(b)
+    return len(x) == len(y) and x[::2] == y[::2] and all(math.isclose(float(m), float(n), rel_tol=1e-12, abs_tol=1e-9) for m, n in zip(x[1::2], y[1::2]))
 
 
 class Server(http.server.SimpleHTTPRequestHandler):
@@ -223,7 +236,9 @@ class T:
         site.mkdir(exist_ok=True)
         version = json.loads((self.pkg / "manifest.json").read_text(encoding="utf-8"))["version"]
         (site / "index.html").write_text((WEB / page).read_text(encoding="utf-8").replace("__VERSION__", str(version)), encoding="utf-8")
-        return serve({"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path})[1]
+        routes = {"/": site, "/editor/": self.pkg, "/samples/housing.ddc": path}
+        routes |= {f"/{n}": WEB / n for n in ("offline.js", "sw.js")}  # the deployed folder has them
+        return serve(routes)[1]
 
     # ---- the checks
     def web_0_a_picture_held_back_by_the_adapter_is_waited_for(self):
@@ -364,37 +379,32 @@ class T:
         assert cur == levels["Level 3"], f"level {cur} is shown, wanted {levels['Level 3']}\\n{n.dump(s8)}"
 
     def web_4_ai_panel_without_a_key_has_links_to_the_app_and_to_keys(self):
+        """No page answers AI here: the panel says it is off and why, offers the desktop app and nothing to set up."""
         p = self.demo()
         asked, reqs = len(self.ext), []
         p.g.on("request", lambda r: reqs.append(r.url))
+        off = "The AI assistant is off in this browser demo"
+        is_off = lambda s: any(t["t"].startswith(off) for t in s["texts"])
         s = p.act(lambda: p.click_text("Ask AI"))
         texts = [t["t"] for t in s["texts"]]
-        for want in ("AI assistant", "AI assistant not connected", "AI needs the desktop program or a connected host. Open your project there to use it."):
-            assert want in texts, f"the AI panel lacks {want!r}\n{p.dump(s)}"
-        self.shot(p, "ai_panel_not_connected")
-        # a ready question must not go anywhere
-        s2 = p.act(lambda: p.click_text("How many doors are on each level?"))
-        assert "AI assistant not connected" in [t["t"] for t in s2["texts"]]
+        assert "AI assistant" in texts and is_off(s), f"the AI panel does not say it is off\n{p.dump(s)}"
+        self.shot(p, "ai_panel_off")
+        # no key is asked for and no ready question is offered: nothing here can leave the page
+        assert not [t for t in texts if t.startswith(("Get a key", "How many doors"))], p.dump(s)
         assert p.ev("window.ddc.ed.ai_open()") == 0, "an AI request is waiting for a host"
         assert reqs == [] and self.ext[asked:] == [], f"the page made requests: {reqs} {self.ext[asked:]}"
-        # links to the desktop program and to the official key pages, each opening its own page
-        links = {"Download OpenConstructionDesign": "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases",
-                 "Get a key · OpenRouter": "https://openrouter.ai/keys",
-                 "Get a key · Anthropic": "https://platform.claude.com/keys/api-keys"}
-        for text in links:
-            assert p.find(p.screen(), text), f"the AI panel lacks the link {text!r}\n{p.dump(p.screen())}"
-        self.shot(p, "ai_panel_links")
-        for text, url in links.items():
-            n = len(self.ext)
-            p.click_text(text)
-            end = time.time() + 20
-            while time.time() < end and len(self.ext) == n:
-                p.g.wait_for_timeout(200)
-            assert len(self.ext) == n + 1 and self.ext[n].startswith(url), f"{text!r} went to {self.ext[n:]}, wanted {url}"
-            p.g.bring_to_front()
+        link, url = "Download the desktop app", "https://github.com/datadrivenconstruction/OpenConstructionDesign/releases"
+        assert p.find(s, link), f"the AI panel lacks the link {link!r}\n{p.dump(s)}"
+        n = len(self.ext)
+        p.click_text(link)
+        end = time.time() + 20
+        while time.time() < end and len(self.ext) == n:
+            p.g.wait_for_timeout(200)
+        assert len(self.ext) == n + 1 and self.ext[n].startswith(url), f"{link!r} went to {self.ext[n:]}, wanted {url}"
+        p.g.bring_to_front()
         # Ctrl+J closes the panel again
         s3 = p.act(lambda: p.key("Control+j"))
-        assert "AI assistant not connected" not in [t["t"] for t in s3["texts"]], p.dump(s3)
+        assert not is_off(s3), p.dump(s3)
 
     def web_5_big_file_asks_about_memory_before_it_reads(self):
         p = self.demo()
@@ -789,7 +799,7 @@ class T:
             native("open", path, "--export", schema, desk)
             # the header line with the file name and the time of writing is the only one that may differ
             a, b = ([x for x in f.read_text(encoding="utf-8").splitlines() if not x.startswith("FILE_NAME(")] for f in (page, desk))
-            off = [(x, y) for x, y in zip(a, b) if x != y]
+            off = [(x, y) for x, y in zip(a, b) if not same_line(x, y)]
             assert any(x.startswith("FILE_SCHEMA(('" + schema.upper()) for x in a), (schema, a[:8])
             assert a and len(a) == len(b) and not off, f"{schema}: {len(a)} lines in the browser, {len(b)} on the desktop, {len(off)} differ: {off[:5]}"
             print(f"{schema}: {len(a)} lines, the same in the browser and on the desktop", flush=True)
