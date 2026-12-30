@@ -551,6 +551,36 @@ mod tests {
         assert_eq!(cy.label(), Some((1, 2)));
     }
 
+    /// Prints the time of one pick among 4 000 walls with 400 doors (the number to compare
+    /// with a run of this test on the earlier code).
+    #[test]
+    fn timing_of_a_pick_among_four_thousand_walls() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ty = ed.current_type().unwrap().id;
+        let level = ed.level;
+        let specs: Vec<ddc_model::WallSpec> = (0..4000)
+            .map(|i| {
+                let (x, y) = ((i % 50) as f64 * 3.0, (i / 50) as f64 * 4.0);
+                ddc_model::WallSpec { a: (x, y), b: (x + 3.0, y), level, base_offset: 0.0, height: 3.0, wall_type: ty, offset0: None }
+            })
+            .collect();
+        let ids = ed.model.add_walls(&specs).unwrap();
+        for &w in ids.iter().step_by(10) {
+            let door = ddc_model::OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+            ed.model.add_opening(w, &door).unwrap();
+        }
+        ed.reload().unwrap();
+        let p = v2(76.5, 160.0);
+        let started = std::time::Instant::now();
+        let mut found = vec![];
+        for _ in 0..5 {
+            found = candidates(&ed, p, 0.1, |_| true);
+        }
+        let ms = started.elapsed().as_secs_f64() * 1000.0 / 5.0;
+        eprintln!("TIMING pick among 4000 walls, 400 doors: {ms:.2} ms");
+        assert!(found.contains(&vec![Sel::Wall(ids[2025])]));
+    }
+
     #[test]
     fn filter_and_similar() {
         let mut ed = Editor::new_in_memory().unwrap();
