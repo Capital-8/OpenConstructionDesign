@@ -370,3 +370,61 @@ fn window_tags_of_a_basement_stand_outside_for_either_wall_direction() {
         }
     }
 }
+
+/// `n` rows of a wall with a door, far apart, and one wall across their ends.
+fn doors_in_rows(n: usize) -> (Model, i64, Vec<i64>) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let wt = m.add_wall_type("Brick", &[crate::LayerSpec { material: "Brick".into(), thickness: 0.2 }]).unwrap();
+    let wall = |m: &mut Model, a: P, b: P| {
+        let w = crate::WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        m.add_wall(&w).unwrap()
+    };
+    let mut walls = vec![];
+    for i in 0..n {
+        let y = 5.0 * i as f64;
+        let w = wall(&mut m, (0.0, y), (5.0, y));
+        let door = crate::OpeningSpec { kind: "door".into(), along: 1.0, width: 0.9, sill: 0.0, height: 2.0 };
+        m.add_opening(w, &door).unwrap();
+        walls.push(w);
+    }
+    walls.push(wall(&mut m, (8.0, -1.0), (8.0, 5.0 * n as f64)));
+    (m, lv, walls)
+}
+
+#[test]
+fn walls_asked_together_face_outside_as_each_does_alone() {
+    let (m, lv, walls) = doors_in_rows(4);
+    let mut cx = Ctx { db: &m.db, walls: BTreeMap::new() };
+    let mut fronts = Fronts::default();
+    let mut seen = BTreeSet::new();
+    // twice: the second answer is the remembered one
+    for &w in walls.iter().chain(&walls) {
+        let alone = exterior_face_of(&mut Ctx { db: &m.db, walls: BTreeMap::new() }, &mut Fronts::default(), lv, w).unwrap();
+        assert_eq!(exterior_face_of(&mut cx, &mut fronts, lv, w).unwrap(), alone, "wall {w}");
+        seen.insert(alone);
+    }
+    // the two outer rows, and the rows between them with no free face
+    assert!(seen.contains(&None) && seen.len() > 1, "{seen:?}");
+}
+
+/// Twice the doors: twice the rows read, both to show their tags and to place them.
+#[cfg(feature = "sql-count")]
+#[test]
+fn rows_read_for_tags_grow_with_the_tags_only() {
+    let read = |n: usize| {
+        let (mut m, lv, _) = doors_in_rows(n);
+        let doors: Vec<TagHost> = ids(&m, "SELECT id FROM opening ORDER BY id").into_iter().map(TagHost::Opening).collect();
+        m.count_sql().unwrap();
+        crate::sql_count::take();
+        assert_eq!(plan_tags(&m.db, lv, &doors, false).unwrap().len(), n);
+        let place = crate::sql_count::take().rows;
+        m.tag_all(lv, &[TagCat::Door], false).unwrap();
+        crate::sql_count::take();
+        assert_eq!(m.tags(lv).unwrap().len(), n);
+        (place, crate::sql_count::take().rows)
+    };
+    let (a, b, c) = (read(4), read(8), read(16));
+    assert_eq!(c.0 - b.0, 2 * (b.0 - a.0), "placing: {a:?} {b:?} {c:?}");
+    assert_eq!(c.1 - b.1, 2 * (b.1 - a.1), "showing: {a:?} {b:?} {c:?}");
+}
