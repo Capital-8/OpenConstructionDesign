@@ -70,6 +70,17 @@ pub fn filter<'a>(all: &'a [TypeEntry], query: &str) -> Vec<&'a TypeEntry> {
         .collect()
 }
 
+/// Field of the name being typed.
+fn name_id() -> egui::Id {
+    egui::Id::new("type_cat.name")
+}
+
+/// The name field; true when Enter was pressed in it.
+fn name_field(ui: &mut egui::Ui, buf: &mut String) -> bool {
+    let r = ui.add(egui::TextEdit::singleline(buf).id(name_id()));
+    r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter))
+}
+
 fn mat_color(th: &Theme, m: &str) -> egui::Color32 {
     let k = crate::section_view::mat_class(m);
     th.c(&format!("canvas.mat.{}", crate::ui_kit::MAT_CLASSES[k]))
@@ -133,6 +144,9 @@ pub fn view(
             .desired_width(f32::INFINITY),
     );
     ui.add_space(space::SM);
+    if st.edit.is_some() && ui.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        st.edit = None;
+    }
     let mut all = ed.model.type_catalog(st.kind).unwrap_or_default();
     all.sort_by(|a, b| {
         let by = crate::schedule::natural;
@@ -176,10 +190,12 @@ fn row(
         widgets::badge(ui, th, &uses, if t.uses == 0 { Tone::Neutral } else { Tone::Accent });
         if widgets::Button::quiet(tr("type_cat.rename")).small().show(ui, th).clicked() {
             st.edit = Some(Edit::Rename(t.id, t.name.clone()));
+            ui.memory_mut(|m| m.request_focus(name_id()));
         }
         if widgets::Button::quiet(tr("type_cat.duplicate")).small().show(ui, th).clicked() {
             let copy = format!("{}{}", t.name, tr("type_cat.copy_suffix"));
             st.edit = Some(Edit::Duplicate(t.id, copy));
+            ui.memory_mut(|m| m.request_focus(name_id()));
         }
         let can = t.uses > 0 && all.iter().filter(|o| same_group(o, t)).count() > 1;
         let b = small_btn(ui, th, tr("type_cat.replace"), false, can).why_off(if t.uses == 0 { "empty" } else { "no_other" });
@@ -192,9 +208,10 @@ fn row(
     match &mut st.edit {
         Some(Edit::Rename(id, buf)) if *id == t.id => {
             ui.horizontal(|ui| {
-                ui.text_edit_singleline(buf);
+                let enter = name_field(ui, buf);
                 let ok = !buf.trim().is_empty() && buf.trim() != t.name;
-                if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off(if buf.trim().is_empty() { "name" } else { "unchanged" }).clicked() {
+                let b = small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off(if buf.trim().is_empty() { "name" } else { "unchanged" });
+                if b.clicked() || (enter && ok) {
                     ask = Some(Ask::Rename(kind, *id, buf.clone()));
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
@@ -204,9 +221,10 @@ fn row(
         }
         Some(Edit::Duplicate(id, buf)) if *id == t.id => {
             ui.horizontal(|ui| {
-                ui.text_edit_singleline(buf);
+                let enter = name_field(ui, buf);
                 let ok = !buf.trim().is_empty();
-                if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off("name").clicked() {
+                let b = small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off("name");
+                if b.clicked() || (enter && ok) {
                     ask = Some(Ask::Duplicate(kind, *id, buf.clone()));
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
@@ -314,6 +332,34 @@ mod tests {
         assert!(matches!(&st.edit, Some(Edit::Rename(1, n)) if n == "typed"));
         st.answered(true);
         assert!(st.edit.is_none());
+    }
+
+    #[test]
+    fn enter_takes_a_typed_name_and_escape_drops_it() {
+        let ed = test_editor();
+        let id = ed.model.type_catalog(TypeKind::Wall).unwrap()[0].id;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let key = |key| egui::Event::Key { key, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+        let mut run = |last: egui::Event| {
+            let mut st = CatState { edit: Some(Edit::Rename(id, "New name".into())), ..Default::default() };
+            let mut got = None;
+            ctx.memory_mut(|m| m.request_focus(name_id()));
+            for events in [vec![], vec![], vec![last], vec![]] {
+                let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0));
+                let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+                let _ = ctx.run(raw, |ctx| {
+                    let _ = th.apply(ctx);
+                    egui::CentralPanel::default().show(ctx, |ui| {
+                        got = got.take().or(view(ui, &th, false, &ed, &mut st));
+                    });
+                });
+            }
+            (got, st.edit)
+        };
+        assert_eq!(run(key(egui::Key::Enter)), (Some(Ask::Rename(TypeKind::Wall, id, "New name".into())), None));
+        assert_eq!(run(key(egui::Key::Escape)), (None, None));
     }
 
     #[test]

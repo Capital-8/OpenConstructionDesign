@@ -36,6 +36,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A click on a room in the project browser selects it.
 - Types are listed by name with their numbers in order: 100, 200, 1000.
 - Duct and pipe sizes in the project browser follow the units of the project.
+- "All types": Enter takes the typed name, Esc drops it.
 
 ### What changes in existing projects
 
