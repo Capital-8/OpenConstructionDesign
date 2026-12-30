@@ -4,41 +4,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 env:
   RUST_TOOLCHAIN: "1.95.0"
   CARGO_INCREMENTAL: "0"
   CARGO_TERM_COLOR: never
 jobs:
-  build:
-    name: build ${{ matrix.tree.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        tree:
-          - {name: v214, ref: v2.1.4}
-          - {name: main598, ref: 598d7361c}
-          - {name: cand112, ref: 112c640713e478a384f5fa6a1cf4498853f63b64}
-    runs-on: ubuntu-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@v4
-        with: {fetch-depth: 0}
-      - run: git checkout -q "${{ matrix.tree.ref }}" && git log -1 --format='%H %s'
-      - run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
-      - name: build the scale test (release)
-        run: |
-          cargo test -q --release --locked -p ddc-app --lib --no-run --message-format=json \
-            | python3 -c 'import sys,json,shutil; [shutil.copy(m["executable"], "scale-${{ matrix.tree.name }}") for m in map(json.loads, sys.stdin) if m.get("reason")=="compiler-artifact" and m.get("executable") and m["profile"]["test"]]'
-          ls -l scale-*
-      - uses: actions/upload-artifact@v4
-        with: {name: "scale-${{ matrix.tree.name }}", path: "scale-${{ matrix.tree.name }}", retention-days: 2}
   measure:
     name: ${{ matrix.size }} runner ${{ matrix.n }}
-    needs: build
     strategy:
       fail-fast: false
       matrix:
@@ -51,7 +24,7 @@ jobs:
     timeout-minutes: 150
     steps:
       - uses: actions/download-artifact@v4
-        with: {pattern: "scale-*", merge-multiple: true}
+        with: {pattern: "scale-*", merge-multiple: true, run-id: 52794996289, github-token: "${{ github.token }}"}
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1 mesa-vulkan-drivers
@@ -68,6 +41,6 @@ jobs:
             for k in 0 1 2; do
               t=${trees[$(( (r + FIRST + k) % 3 ))]}
               line=$(DDC_SCALE_N=$N DDC_SCALE_REPS=3 ./scale-$t --ignored --nocapture --exact elem::scale_budget::scale_budget_line 2>&1 | grep "^SCALE-LINE" || true)
-              echo "PAIR $N $t round $r $(echo "${line#SCALE-LINE }" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["plan_regen_ms"], d["calib_secs"], d["elements"])')"
+              echo "PAIR $N $t round $r $(echo "${line#SCALE-LINE }" | python3 -c 'import sys,json; d=json.load(sys.stdin); print(d["plan_regen_ms"], d["build_ms"], d["calib_secs"], d["elements"])')"
             done
           done
