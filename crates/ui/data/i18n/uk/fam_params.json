@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Закріплених елементів цього типу: {n}. Змінити і їх?",
+ "fam_params.pinned_all": "Змінити і їх",
+ "fam_params.pinned_skip": "Без закріплених",
  "fam_params.all_type": "Усі цього типу: {n}",
  "fam_params.only_one": "Лише цей",
  "fam_params.only_these": "Лише ці: {n}",

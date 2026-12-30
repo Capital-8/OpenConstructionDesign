@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "องค์ประกอบชนิดนี้ที่ปักหมุดไว้: {n} เปลี่ยนด้วยหรือไม่",
+ "fam_params.pinned_all": "เปลี่ยนด้วย",
+ "fam_params.pinned_skip": "ยกเว้นที่ปักหมุด",
  "fam_params.all_type": "ทั้งหมดของชนิดนี้: {n}",
  "fam_params.only_one": "เฉพาะชิ้นนี้",
  "fam_params.only_these": "เฉพาะ {n} ชิ้นนี้",

@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Pinned elements of this type: {n}. Change them too?",
+ "fam_params.pinned_all": "Change them too",
+ "fam_params.pinned_skip": "Without pinned",
  "fam_params.all_type": "All {n} of this type",
  "fam_params.only_one": "Only this one",
  "fam_params.only_these": "Only these {n}",

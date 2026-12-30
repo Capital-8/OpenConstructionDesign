@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "このタイプのピン固定された要素：{n}。それらも変更しますか？",
+ "fam_params.pinned_all": "それらも変更",
+ "fam_params.pinned_skip": "ピン固定を除く",
  "fam_params.all_type": "このタイプすべて：{n}",
  "fam_params.only_one": "これだけ",
  "fam_params.only_these": "選択した {n} 個だけ",

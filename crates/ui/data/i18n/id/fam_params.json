@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Elemen tersemat dengan tipe ini: {n}. Ubah juga?",
+ "fam_params.pinned_all": "Ubah juga",
+ "fam_params.pinned_skip": "Tanpa yang tersemat",
  "fam_params.all_type": "Semua dengan tipe ini: {n}",
  "fam_params.only_one": "Hanya ini",
  "fam_params.only_these": "Hanya ini: {n}",

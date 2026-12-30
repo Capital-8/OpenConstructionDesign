@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "এই টাইপের পিন করা উপাদান: {n}। সেগুলোও বদলাবেন?",
+ "fam_params.pinned_all": "সেগুলোও বদলান",
+ "fam_params.pinned_skip": "পিন করাগুলো বাদে",
  "fam_params.all_type": "এই টাইপের সবগুলো: {n}",
  "fam_params.only_one": "শুধু এটি",
  "fam_params.only_these": "শুধু এগুলো: {n}",

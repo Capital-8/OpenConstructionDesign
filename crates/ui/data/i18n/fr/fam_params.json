@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Éléments épinglés de ce type : {n}. Les modifier aussi ?",
+ "fam_params.pinned_all": "Les modifier aussi",
+ "fam_params.pinned_skip": "Sans les épinglés",
  "fam_params.all_type": "Tous ceux de ce type : {n}",
  "fam_params.only_one": "Seulement celui-ci",
  "fam_params.only_these": "Seulement ces {n}",

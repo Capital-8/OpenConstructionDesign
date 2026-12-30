@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Seda tüüpi kinnitatud elemente: {n}. Kas muuta ka need?",
+ "fam_params.pinned_all": "Muuda ka need",
+ "fam_params.pinned_skip": "Kinnitatuteta",
  "fam_params.all_type": "Kõik seda tüüpi: {n}",
  "fam_params.only_one": "Ainult see",
  "fam_params.only_these": "Ainult need: {n}",

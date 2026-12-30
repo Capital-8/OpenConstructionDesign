@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Připíchnuté prvky tohoto typu: {n}. Změnit je také?",
+ "fam_params.pinned_all": "Změnit i je",
+ "fam_params.pinned_skip": "Bez připíchnutých",
  "fam_params.all_type": "Všechny tohoto typu: {n}",
  "fam_params.only_one": "Jen tento",
  "fam_params.only_these": "Jen tyto: {n}",

@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Καρφιτσωμένα στοιχεία αυτού του τύπου: {n}. Να αλλάξουν κι αυτά;",
+ "fam_params.pinned_all": "Αλλαγή και σε αυτά",
+ "fam_params.pinned_skip": "Χωρίς τα καρφιτσωμένα",
  "fam_params.all_type": "Όλα αυτού του τύπου: {n}",
  "fam_params.only_one": "Μόνο αυτό",
  "fam_params.only_these": "Μόνο αυτά: {n}",

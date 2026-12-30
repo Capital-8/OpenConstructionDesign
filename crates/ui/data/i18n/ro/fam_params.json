@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Elemente fixate de acest tip: {n}. Le modificați și pe ele?",
+ "fam_params.pinned_all": "Modifică și pe ele",
+ "fam_params.pinned_skip": "Fără cele fixate",
  "fam_params.all_type": "Toate de acest tip: {n}",
  "fam_params.only_one": "Doar acesta",
  "fam_params.only_these": "Doar acestea: {n}",
