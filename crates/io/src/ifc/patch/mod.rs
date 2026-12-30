@@ -29,7 +29,7 @@ use self::lines::{parse_ent, quick_id, single_ref, split_top, Stmts};
 use self::refs::Index;
 use super::export::cuts::one_plan;
 use super::export::sink::{ExportStats, NotExported};
-use super::import::{file_units, Units};
+use super::import::{file_units, Units, MADE_KEY};
 use super::reader::{StepFile, StreamOptions};
 use super::step::{compress_guid, hash128};
 use crate::job::{Progress, CANCELLED};
@@ -67,9 +67,12 @@ const GEOM_KINDS: [&str; 13] = [
 /// that placement. Stairs, railings and MEP runs are exported with world coordinates in the shape,
 /// so a move of theirs changes the representation and stays a full edit.
 const PLACE_FIELDS: [(&str, &[&str]); 1] = [("comp", &["x", "y", "z", "rotation", "level"])];
-/// Model tables that can gain rows but are not in the journal of local additions.
-const OTHER_TABLES: [&str; 8] = [
-    "comp", "roof", "mep_run", "room_sep", "level", "stair", "railing", "ramp",
+/// Model tables that can gain rows but are not in the journal of local additions. A new row of a
+/// kind the patch cannot write is named in the report.
+const OTHER_TABLES: [&str; 29] = [
+    "comp", "roof", "mep_run", "room_sep", "level", "stair", "railing", "ramp", "iso_footing", "strip_footing",
+    "raft", "brace", "truss", "beam_system", "toposolid", "topo_pad", "sweep", "skylight", "soffit", "roof_taper",
+    "shaft", "rebar_set", "freeform", "gridshell", "panel_system", "shell_elem", "steel_conn", "zone", "mep_system",
 ];
 const SPATIAL: [&str; 4] = ["IFCPROJECT", "IFCSITE", "IFCBUILDING", "IFCBUILDINGSTOREY"];
 
@@ -577,23 +580,35 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         }
     }
     w.relink = model.pending_links(source).map_err(failed)?;
+    w.added.extend(new_rows(model)?);
+    Ok(w)
+}
+
+/// Rows of [`OTHER_TABLES`] that no import made.
+fn new_rows(model: &Model) -> Result<Vec<(String, i64)>, PatchError> {
+    let mut out = vec![];
     for t in OTHER_TABLES {
         // added rows of deletable kinds already came from `local_changes`: listing them twice
         // would append the element twice
         if ddc_model::source::DELETABLE.contains(&t) || !table_exists(model, t)? {
             continue;
         }
-        let q = format!("SELECT id FROM {t} WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{t}') ORDER BY id");
+        // the importer makes these without a link of their own
+        let made = match t {
+            "skylight" => format!("AND id NOT IN (SELECT ref FROM prop WHERE kind='skylight' AND key='{MADE_KEY}')"),
+            "mep_system" => "AND id NOT IN (SELECT r.system FROM mep_run r JOIN ext_ref e ON e.kind='mep_run' AND e.ref=r.id)".into(),
+            _ => String::new(),
+        };
+        let q = format!("SELECT id FROM {t} WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{t}') {made} ORDER BY id");
         let mut st = model.sql().prepare(&q).map_err(failed)?;
         let ids: Vec<i64> = st
             .query_map([], |r| r.get(0))
             .map_err(failed)?
             .collect::<Result<_, _>>()
             .map_err(failed)?;
-        w.added
-            .extend(ids.into_iter().map(|id| (t.to_string(), id)));
+        out.extend(ids.into_iter().map(|id| (t.to_string(), id)));
     }
-    Ok(w)
+    Ok(out)
 }
 
 /// The file on disk is the one the model was imported from, or our own last write over it.
@@ -941,6 +956,84 @@ fn check_repeated(model: &Model, source: &str) -> Result<(), PatchError> {
         return Err(doubt(DOUBT_STRUCTURE, "repeated GlobalId"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod new_kind_tests {
+    use super::*;
+    use ddc_model::source::DELETABLE;
+
+    /// Tables with an `id` whose new rows a save over the source does not name, by reason.
+    const NOT_ELEMENTS: [(&str, &str); 9] = [
+        ("drawing, no body in the model", "anno anno_detail_def anno_dim_style anno_drafting anno_legend \
+          anno_legend_place anno_legend_row anno_line_style anno_text_style d_arc d_attdef d_attr d_block d_insert \
+          d_layer d_line d_ltype d_polyline d_text d_vertex datum_extent dim ref_plane site_ctx underlay"),
+        ("view or sheet", "dependent_view sheet sheet_rev sheet_schedule sheet_set sheet_set_item tag_type view_def \
+          view_filter view_template viewport"),
+        ("type, material or library, written with its elements", "comp_family comp_type elem_type fam_doc material \
+          member_type mesh_material mesh_proto rebar_cover rebar_mark rebar_type slab_type stack_type \
+          sweep_profile wall_type wall_type_archive"),
+        ("part of an element that has its own row", "asm_joint host_opening mep_port roof_drain topo_region wall_spline wall_sweep"),
+        ("circuit: the importer leaves no mark on those it made", "elec_cable elec_circuit elec_circuit_dev"),
+        ("analysis input", "analytical_adj calc_run load load_case load_combo"),
+        ("group or option: its members have rows of their own", "ai_option design_option design_option_set el_group group_inst"),
+        ("project data", "an_override attachment constraint_rule element gap_rule issue issue_comment measure \
+          model_link phase pparam recipe scope_fact scope_intent scope_place site_info"),
+        ("record of sources and merges", "merge_peer src_base src_batch src_conflict src_file src_param src_shape src_target src_view"),
+    ];
+
+    /// A row of `t` with something in every column that needs a value.
+    fn put_row(m: &Model, t: &str) -> i64 {
+        let q = "SELECT name, type FROM pragma_table_info(?1) WHERE \"notnull\"=1 AND dflt_value IS NULL AND pk=0";
+        let mut st = m.sql().prepare(q).unwrap();
+        let cols: Vec<(String, String)> =
+            st.query_map([t], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().collect::<Result<_, _>>().unwrap();
+        let names: Vec<String> = cols.iter().map(|c| format!("\"{}\"", c.0)).collect();
+        let values: Vec<&str> = cols.iter().map(|c| if c.1 == "TEXT" { "'x'" } else { "1" }).collect();
+        let q = format!("INSERT INTO \"{t}\"({}) VALUES ({})", names.join(","), values.join(","));
+        m.sql().execute(&q, []).unwrap_or_else(|e| panic!("{t}: {e}"));
+        m.sql().last_insert_rowid()
+    }
+
+    #[test]
+    fn every_table_of_the_model_is_looked_at_for_new_rows_or_left_out_with_a_reason() {
+        let m = Model::open(":memory:").unwrap();
+        let q = "SELECT t.name FROM sqlite_master t WHERE t.type='table' AND EXISTS \
+                 (SELECT 1 FROM pragma_table_info(t.name) c WHERE c.name='id' AND c.pk=1) ORDER BY t.name";
+        let mut st = m.sql().prepare(q).unwrap();
+        let mut tables: Vec<String> = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+        tables.extend(ddc_model::PHASED.iter().map(|t| t.to_string()));
+        let seen = |t: &str| OTHER_TABLES.contains(&t) || DELETABLE.contains(&t);
+        let left_out = |t: &str| NOT_ELEMENTS.iter().any(|(_, l)| l.split_whitespace().any(|x| x == t));
+        let unknown: Vec<&String> = tables.iter().filter(|t| !seen(t) && !left_out(t)).collect();
+        assert!(unknown.is_empty(), "a new row of these is lost without a word when saving over the source: {unknown:?}");
+    }
+
+    #[test]
+    fn a_new_row_counts_as_a_change_and_an_imported_one_does_not() {
+        for t in OTHER_TABLES.iter().filter(|t| !DELETABLE.contains(t)) {
+            let m = Model::open(":memory:").unwrap();
+            let id = put_row(&m, t);
+            let new = vec![(t.to_string(), id)];
+            assert_eq!(new_rows(&m).unwrap().into_iter().filter(|r| r.0 == *t).collect::<Vec<_>>(), new, "{t}");
+            let q = "INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','g',?1,?2)";
+            m.sql().execute(q, (t, id)).unwrap();
+            assert!(!new_rows(&m).unwrap().contains(&new[0]), "{t}");
+        }
+    }
+
+    #[test]
+    fn what_the_importer_makes_without_a_link_is_not_new() {
+        let m = Model::open(":memory:").unwrap();
+        let (sky, run) = (put_row(&m, "skylight"), put_row(&m, "mep_run"));
+        let system = put_row(&m, "mep_system");
+        m.sql().execute("UPDATE mep_run SET system=?1 WHERE id=?2", (system, run)).unwrap();
+        assert_eq!(new_rows(&m).unwrap().len(), 3);
+        let q = "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('skylight',?1,?2,1,'')";
+        m.sql().execute(q, (sky, MADE_KEY)).unwrap();
+        m.sql().execute("INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','g','mep_run',?1)", [run]).unwrap();
+        assert!(new_rows(&m).unwrap().is_empty());
+    }
 }
 
 #[cfg(test)]
