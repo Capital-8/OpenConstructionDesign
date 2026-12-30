@@ -108,6 +108,8 @@ pub enum ErrKind {
     NoTools,
     Blocked,
     Network,
+    /// The answer began and broke off.
+    CutOff,
     Server,
     Protocol,
     Stale,
@@ -163,6 +165,8 @@ pub fn classify(e: &AiError) -> ErrKind {
                 ErrKind::NoTools
             } else if p("request blocked") {
                 ErrKind::Blocked
+            } else if p("network error") && t.contains("stream ended early") {
+                ErrKind::CutOff
             } else if p("network error") {
                 ErrKind::Network
             } else if p("http status") {
@@ -259,6 +263,7 @@ pub const fn err_key(k: ErrKind) -> &'static str {
         ErrKind::NoTools => "ai.err.no_tools",
         ErrKind::Blocked => "ai.err.blocked",
         ErrKind::Network => "ai.err.network",
+        ErrKind::CutOff => "ai.err.cut",
         ErrKind::Server => "ai.err.server",
         ErrKind::Protocol => "ai.err.protocol",
         ErrKind::Stale => "ai.err.stale",
@@ -338,6 +343,7 @@ pub const fn can_retry(k: ErrKind) -> bool {
         k,
         ErrKind::RateLimit
             | ErrKind::Network
+            | ErrKind::CutOff
             | ErrKind::Server
             | ErrKind::Protocol
             | ErrKind::Model
@@ -1293,6 +1299,7 @@ mod tests {
             classify(&AiError::Provider("network error: reset".into())),
             ErrKind::Network
         );
+        assert_eq!(classify(&AiError::Provider("network error: stream ended early".into())), ErrKind::CutOff);
         assert_eq!(
             classify(&AiError::Provider("http status 500: x".into())),
             ErrKind::Server

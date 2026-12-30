@@ -630,6 +630,8 @@ pub struct PanelUi {
     pub limit: Option<&'static str>,
     /// The last turn was not sent: the project's money limit left no room for it.
     cost_stop: Option<crate::ai::cost_guard::Stop>,
+    /// The turn ran a tool a resend would run again.
+    ran_command: bool,
     /// A turn stopped by a limit left a plan that is not whole.
     pub plan_cut: bool,
     /// The person accepted that incomplete plan as it is.
@@ -1200,6 +1202,9 @@ impl PanelUi {
         let now = web_time::Instant::now();
         for e in events {
             use stream_status::{push, Ev};
+            if let UiEvent::Tool { name, ok: Some(true), .. } = &e {
+                self.ran_command |= retry::changes_something(name);
+            }
             match &e {
                 UiEvent::Text(t) if t.is_empty() => push(&mut self.stream, Ev::Heartbeat(now)),
                 UiEvent::Text(t) => {
@@ -1625,6 +1630,7 @@ impl PanelUi {
         self.error = None;
         self.cost_stop = None;
         self.limit = None;
+        self.ran_command = false;
         self.plan_cut = false;
         self.plan_cut_ok = false;
         self.auto_runs = 0;
@@ -1684,7 +1690,7 @@ impl PanelUi {
         let kind = self.error.as_ref().map(retry::auto_kind);
         let after = self.error.as_ref().and_then(|e| logic::error_detail(e).retry_after_s);
         let now = ctx.input(|i| i.time);
-        if self.retry.step(kind, after, has_draft, now) == retry::Step::Fire {
+        if self.retry.step(kind, after, has_draft || self.ran_command, now) == retry::Step::Fire {
             self.resend(app);
         }
         if self.retry.remaining(now).is_some() {
