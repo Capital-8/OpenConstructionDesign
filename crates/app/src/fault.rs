@@ -72,6 +72,14 @@ pub(crate) trait Said {
 impl<E: std::fmt::Display + 'static> Said for E {
     fn in_words(&self) -> String {
         let any = self as &dyn std::any::Any;
+        // these write themselves in the person's language already
+        if any.is::<crate::query::QErr>()
+            || any.is::<crate::opening_tool::PlaceError>()
+            || any.is::<Box<crate::opening_tool::PlaceError>>()
+            || any.is::<crate::units::InputError>()
+        {
+            return self.to_string();
+        }
         if let Some(e) = any.downcast_ref::<Error>() {
             model(e)
         } else if let Some(e) = any.downcast_ref::<std::io::Error>() {
@@ -90,10 +98,11 @@ impl<E: std::fmt::Display + 'static> Said for E {
 
 impl Said for str {
     fn in_words(&self) -> String {
-        if for_a_person(self) {
-            self.to_string()
-        } else {
+        // only the engine starts with a small latin letter; a number or a quote is the app's
+        if self.starts_with(|c: char| c.is_ascii_lowercase()) {
             other(&self)
+        } else {
+            self.to_string()
         }
     }
 }
@@ -131,6 +140,18 @@ mod tests {
         assert_eq!(raw.in_words(), super::other(&raw));
         let said = Error::Invalid("thickness must be positive".into()).in_words();
         assert_eq!((&said.in_words(), (&Error::NothingToUndo).in_words()), (&said, crate::tr("fault.undo", &[])));
+    }
+
+    #[test]
+    fn a_text_already_in_the_persons_language_is_not_wrapped() {
+        use crate::opening_tool::PlaceError;
+        let query = crate::query::QErr { key: "query.err.filter_not_saved", args: vec![] };
+        assert_eq!(query.in_words(), query.to_string());
+        let place = Box::new(PlaceError::NoWall);
+        assert_eq!((place.in_words(), PlaceError::NoWall.in_words()), (place.to_string(), place.to_string()));
+        for own in ["12 rooms were skipped", "\"A-101\" is taken"] {
+            assert_eq!(own.in_words(), own);
+        }
     }
 
     /// Lines that put a raw text somewhere a person does not read it, each with the reason.
