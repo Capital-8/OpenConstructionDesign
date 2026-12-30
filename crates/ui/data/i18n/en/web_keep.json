@@ -6,5 +6,6 @@
  "web_keep.full": "No room in the browser for a copy of your work. Save the file.",
  "web_keep.refused": "This browser keeps no copy of your work (private window or blocked storage). Save the file.",
  "web_keep.damaged": "The kept copy could not be opened.",
- "web_keep.newer": "This copy was written by a newer version. It is kept. Reload the page to open it."
+ "web_keep.newer": "This copy was written by a newer version. It is kept. Reload the page to open it.",
+ "web_keep.raw": "The copy of {time} is damaged. Download it if you want to keep it."
 }

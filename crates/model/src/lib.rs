@@ -1175,7 +1175,6 @@ impl Model {
         self.finite_bg.wait(limit)
     }
 
-    /// A model held in memory from the bytes of a `.ddc` file (browser build: no file system).
     /// [`Model::from_bytes`] for a project to be edited: like [`probe_project`], it refuses a newer
     /// format whatever the file claims.
     pub fn project_from_bytes(bytes: &[u8]) -> Result<Self, Error> {
@@ -1187,6 +1186,7 @@ impl Model {
         Ok(m)
     }
 
+    /// A model held in memory from the bytes of a `.ddc` file (browser build: no file system).
     /// Same checks as `open`; the model is not tied to a path.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let corrupt = |e: Error| match e {

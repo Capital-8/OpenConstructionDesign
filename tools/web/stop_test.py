@@ -209,6 +209,26 @@ def work_survives_a_reload(p):
     return ok and p.alive(), [f"walls {all_}, 3 cut, after reload {fresh}, opened {again}", f"copies {n}, then {len(own)}", f"asked {asked}", *p.errs]
 
 
+PUT_NEWER = """() => new Promise((yes, no) => { const r = indexedDB.open("ddc-editor-work"); r.onerror = no;
+    r.onsuccess = () => { const d = r.result, t = d.transaction(["heads", "parts"], "readwrite");
+        t.objectStore("heads").put(JSON.stringify({ v: 2, session: "next", at: 1 }), "next/1");
+        t.objectStore("parts").put(new Uint8Array(3).fill(7), "next/1/000000");
+        t.objectStore("parts").put(new Uint8Array(3).fill(7), "cut/1/000000");
+        t.oncomplete = () => { d.close(); yes(); }; }; })"""
+PART_KEYS = """() => new Promise((yes) => { const r = indexedDB.open("ddc-editor-work");
+    r.onsuccess = () => { const d = r.result, q = d.transaction("parts").objectStore("parts").getAllKeys();
+        q.onsuccess = () => { d.close(); yes(q.result); }; }; })"""
+
+
+def a_copy_of_a_newer_page_stays(p):
+    p.g.evaluate(PUT_NEWER)
+    p.g.reload()
+    p.started()
+    p.g.wait_for_timeout(3000)
+    heads, parts = [h["session"] for h in p.g.evaluate(KEPT)], p.g.evaluate(PART_KEYS)
+    return heads == ["next"] and parts == ["next/1/000000"] and p.alive(), [f"heads {heads}, parts {parts}", *p.errs]
+
+
 def a_late_sample_does_not_replace_the_work(p):
     sample = "ED.load_model(window.SAMPLE)"
     all_ = walls(p)
@@ -354,7 +374,7 @@ def a_lost_graphics_context_is_said(p):
 
 CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
-    an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop,
+    an_untouched_page_keeps_nothing, a_copy_of_a_newer_page_stays, work_survives_a_reload, work_survives_a_stop,
     a_late_sample_does_not_replace_the_work, another_open_tab_keeps_its_copies, without_locks_work_survives_a_reload, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
     a_copy_is_enough_without_persistent_storage,
     undo_under_another_alphabet,

@@ -15,7 +15,7 @@ use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{IdbDatabase, IdbKeyRange, IdbObjectStore, IdbTransactionMode as Mode};
 
-use super::{Event, Head, Store, Why, GENERATIONS, MAX_AGE_MS, VERSION};
+use super::{headless, readable, Event, Head, Store, Why, GENERATIONS, MAX_AGE_MS, VERSION};
 
 const DB: &str = "ddc-editor-work";
 const HEADS: &str = "heads";
@@ -30,6 +30,17 @@ const LIVE_MS: f64 = 180_000.0;
 const DAY_MS: f64 = 86_400_000.0;
 
 type Js<T> = Result<T, JsValue>;
+
+/// What the storage holds of pages that are gone.
+#[derive(Default)]
+struct Earlier {
+    /// Complete copies, newest first.
+    found: Vec<Head>,
+    /// There is a copy only a newer page can read.
+    newer: bool,
+    /// Time until a page that may have crashed counts as gone.
+    later: Option<f64>,
+}
 
 struct Inner {
     session: String,
@@ -64,16 +75,22 @@ impl Store for Idb {
                 pause(3000.0).await;
                 r = earlier(&s.session).await;
             }
-            let (found, later) = r.unwrap_or_else(|e| {
+            let e = r.unwrap_or_else(|e| {
                 web_sys::console::warn_2(&"earlier work was not looked up, it stays stored:".into(), &e);
                 Default::default()
             });
-            s.say(Event::Found(found));
+            s.say(Event::Found(e.found));
+            if e.newer {
+                s.say(Event::Newer);
+            }
             // a browser that crashed a moment ago left a fresh stamp: look again once it is old
-            if let Some(ms) = later {
+            if let Some(ms) = e.later {
                 pause(ms).await;
-                if let Ok((found, _)) = earlier(&s.session).await {
-                    s.say(Event::Found(found));
+                if let Ok(e) = earlier(&s.session).await {
+                    s.say(Event::Found(e.found));
+                    if e.newer {
+                        s.say(Event::Newer);
+                    }
                 }
             }
         });
@@ -239,7 +256,7 @@ async fn write(h: &Head, parts: &[Uint8Array], keep: usize) -> Js<()> {
 
 /// Drops the copies of `session` beyond the newest `keep`.
 async fn prune(session: &str, keep: usize) -> Js<()> {
-    let mut own: Vec<Head> = heads().await?.into_iter().filter(|h| h.session == session).collect();
+    let mut own: Vec<Head> = heads().await?.0.into_iter().filter(|h| h.session == session).collect();
     own.sort_by(|a, b| b.at.total_cmp(&a.at));
     for h in own.iter().skip(keep) {
         drop_keys(&h.key()).await?;
@@ -247,26 +264,24 @@ async fn prune(session: &str, keep: usize) -> Js<()> {
     Ok(())
 }
 
-async fn heads() -> Js<Vec<Head>> {
+/// The copies this page can read, and the sessions of those only a newer page can.
+async fn heads() -> Js<(Vec<Head>, Vec<String>)> {
     let db = open().await?;
     let all = get(&db, HEADS, IdbObjectStore::get_all).await;
     db.close();
-    Ok(Array::from(&all?)
-        .iter()
-        .filter_map(|v| serde_json::from_str::<Head>(&v.as_string()?).ok())
-        .filter(|h| h.v == VERSION)
-        .collect())
+    let texts: Vec<String> = Array::from(&all?).iter().map(|v| v.as_string().unwrap_or_default()).collect();
+    Ok(readable(texts.iter().map(String::as_str)))
 }
 
-/// Complete copies of pages that are gone, newest first; what is too old or was cut short goes.
-/// The second value: the time until a page that may have crashed counts as gone.
-async fn earlier(own: &str) -> Js<(Vec<Head>, Option<f64>)> {
+/// Looks through the copies of other pages; what is too old or was cut short goes.
+async fn earlier(own: &str) -> Js<Earlier> {
     let held = live().await;
     let held = held.as_deref();
     let now = js_sys::Date::now();
     let (mut out, mut later) = (vec![], None::<f64>);
     old_stamps();
-    let all = heads().await?;
+    let (all, others) = heads().await?;
+    let newer = others.iter().any(|s| !is_live(s, held));
     for h in &all {
         if h.session == own {
             continue;
@@ -286,20 +301,18 @@ async fn earlier(own: &str) -> Js<(Vec<Head>, Option<f64>)> {
     }
     // parts whose copy never got its head: the page was closed while writing
     let db = open().await?;
-    let keys = get(&db, PARTS, IdbObjectStore::get_all_keys).await;
+    let parts = get(&db, PARTS, IdbObjectStore::get_all_keys).await;
+    let with_head = get(&db, HEADS, IdbObjectStore::get_all_keys).await;
     db.close();
-    let mut cut: Vec<String> = Array::from(&keys?)
-        .iter()
-        .filter_map(|k| Some(k.as_string()?.rsplit_once('/')?.0.to_owned()))
-        .filter(|k| !all.iter().any(|h| h.key() == *k))
-        .filter(|k| session_of(k) != own && may_drop(session_of(k), held))
-        .collect();
-    cut.dedup();
-    for k in cut {
-        drop_keys(&k).await?;
+    let list = |keys: JsValue| -> Vec<String> { Array::from(&keys).iter().filter_map(|k| k.as_string()).collect() };
+    let (parts, with_head) = (list(parts?), list(with_head?));
+    for k in headless(parts.iter().map(String::as_str), &with_head) {
+        if session_of(&k) != own && may_drop(session_of(&k), held) {
+            drop_keys(&k).await?;
+        }
     }
     out.sort_by(|a, b| b.at.total_cmp(&a.at));
-    Ok((out, later))
+    Ok(Earlier { found: out, newer, later })
 }
 
 async fn read(h: &Head) -> Js<Option<Vec<u8>>> {

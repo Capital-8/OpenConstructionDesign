@@ -39,7 +39,43 @@ pub struct Head {
     pub name: Option<String>,
 }
 
+/// Never raise it: pages of 2.1.4 and 2.1.5 may still be open or cached, and they delete a copy
+/// whose head has another number. A new optional field does not need it, they skip what they do not know.
 pub const VERSION: u32 = 1;
+
+/// The copies this page can read among the heads `texts`, and the sessions of those it cannot,
+/// written by a newer page: they stay stored and the person is told.
+pub fn readable<'a>(texts: impl IntoIterator<Item = &'a str>) -> (Vec<Head>, Vec<String>) {
+    #[derive(Default, serde::Deserialize)]
+    #[serde(default)]
+    struct Any {
+        v: Option<u32>,
+        session: String,
+    }
+    let (mut own, mut newer) = (vec![], vec![]);
+    for t in texts {
+        let any: Any = serde_json::from_str(t).unwrap_or_default();
+        match serde_json::from_str::<Head>(t) {
+            Ok(h) if h.v == VERSION => own.push(h),
+            _ if any.v.is_none_or(|v| v > VERSION) => newer.push(any.session),
+            _ => {}
+        }
+    }
+    (own, newer)
+}
+
+/// Copies among the part keys `parts` that have no head among `heads` (every key there is, also of
+/// copies this page cannot read): they were cut short.
+pub fn headless<'a>(parts: impl IntoIterator<Item = &'a str>, heads: &[String]) -> Vec<String> {
+    let of = |p: &str, h: &str| p.strip_prefix(h).is_some_and(|rest| rest.starts_with('/'));
+    let mut cut: Vec<String> = parts
+        .into_iter()
+        .filter(|p| !heads.iter().any(|h| of(p, h)))
+        .filter_map(|p| Some(p.rsplit_once('/')?.0.to_owned()))
+        .collect();
+    cut.dedup();
+    cut
+}
 
 impl Head {
     /// Key of this copy; its parts are `<key>/<n>`.
@@ -64,6 +100,8 @@ pub enum Why {
 pub enum Event {
     /// Copies of pages that are gone, newest first; may come a second time.
     Found(Vec<Head>),
+    /// The storage holds a copy only a newer page can read.
+    Newer,
     /// The copy of revision `.0` is complete, or why not.
     Kept(u64, Result<String, Why>),
     /// The copy that was asked for; `None`: it cannot be read.
@@ -97,6 +135,9 @@ pub struct Keep {
     opened: Option<String>,
     /// Sessions with a copy this page could not open, though it is not damaged: that copy stays.
     refused: Vec<String>,
+    /// A damaged copy as it was stored, until the person has answered.
+    damaged: Option<(Head, Vec<u8>)>,
+    newer_told: bool,
     /// The revision being written.
     writing: Option<u64>,
     /// The revision of the last complete copy and its time.
@@ -123,6 +164,8 @@ impl Keep {
             opening: false,
             opened: None,
             refused: vec![],
+            damaged: None,
+            newer_told: false,
             writing: None,
             kept: None,
             trouble: None,
@@ -167,7 +210,7 @@ impl Keep {
 
     /// Time until a copy is due; `None`: nothing to copy now.
     fn wait(&self, rev: u64, now: Instant) -> Option<Duration> {
-        if !self.ready || !self.offers.is_empty() || self.writing.is_some() || self.tried == Some(rev) {
+        if !self.ready || !self.offers.is_empty() || self.damaged.is_some() || self.writing.is_some() || self.tried == Some(rev) {
             return None;
         }
         let left = |from: Instant, d: Duration| d.saturating_sub(now.saturating_duration_since(from));
@@ -253,6 +296,12 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
                     k.offers = v;
                 }
             }
+            Event::Newer => {
+                if !std::mem::replace(&mut k.newer_told, true) {
+                    let text = a.sh.cat.t("web_keep.newer");
+                    a.sh.toasts.push(ddc_ui::notify::Level::Warning, text, None);
+                }
+            }
             Event::Kept(rev, r) => {
                 k.writing = None;
                 match r {
@@ -275,7 +324,7 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
             Event::Opened(_) if k.offers.is_empty() => k.opening = false,
             Event::Opened(bytes) => {
                 k.opening = false;
-                let read = bytes.map(|b| ddc_model::Model::project_from_bytes(&b));
+                let read = bytes.as_deref().map(ddc_model::Model::project_from_bytes);
                 let damaged = matches!(read, Some(Err(ddc_model::Error::Corrupt(_))));
                 let newer = matches!(read, Some(Err(ddc_model::Error::NewerVersion { .. })));
                 let shown = read.and_then(Result::ok).is_some_and(|m| a.ed.replace_model(m).is_ok());
@@ -290,14 +339,14 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
                     k.opened = (!k.refused.contains(&h.session)).then(|| own(h));
                     k.offers.clear();
                 } else {
-                    // the copy before it may be whole; only one that is damaged goes, a newer version
-                    // of the page or a later visit can open any other
+                    // the copy before it may be whole; a damaged one may go, but only the person says
+                    // so, and a newer version of the page or a later visit can open any other
                     let bad = k.offers.remove(0);
-                    if damaged {
-                        k.store.forget(Some(&bad.key()));
-                    } else {
-                        k.refused.push(bad.session);
+                    if let Some(raw) = bytes.filter(|_| damaged) {
+                        k.damaged = Some((bad, raw));
+                        continue;
                     }
+                    k.refused.push(bad.session);
                     let text = a.sh.cat.t(if newer { "web_keep.newer" } else { "web_keep.damaged" });
                     a.sh.toasts.push(ddc_ui::notify::Level::Error, text, None);
                 }
@@ -308,6 +357,21 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
 
 /// "Your work of 14:32 is here": Open or Discard; nothing is written before the answer.
 fn offer(a: &mut EditorApp, k: &mut Keep, ctx: &egui::Context) {
+    if let Some((h, raw)) = k.damaged.take() {
+        match ask_damaged(&a.sh.cat, &h, ctx) {
+            // nobody can tell whether the file arrived: the stored copy stays as well
+            Some(true) => match crate::web_files::download(&raw_name(&h), &raw) {
+                Ok(()) => k.refused.push(h.session),
+                Err(e) => {
+                    a.sh.toasts.push(ddc_ui::notify::Level::Error, e, None);
+                    k.damaged = Some((h, raw));
+                }
+            },
+            Some(false) => k.store.forget(Some(&h.key())),
+            None => k.damaged = Some((h, raw)),
+        }
+        return;
+    }
     let Some(h) = k.offers.first().cloned() else { return };
     // a view-only page could not go on with it
     if k.opening || a.ed.model.query_only() {
@@ -349,6 +413,30 @@ pub(crate) fn ask(c: &Catalog, h: &Head, ctx: &egui::Context) -> Option<bool> {
         });
     });
     (open || discard).then_some(open)
+}
+
+/// File name for the damaged copy `h`; not the project's own, which may lie in the same folder.
+fn raw_name(h: &Head) -> String {
+    let stem = h.name.as_deref().map_or("project", |n| n.strip_suffix(".ddc").unwrap_or(n));
+    format!("{stem}-damaged.ddc")
+}
+
+/// The copy `h` is damaged: `true` downloads it as it is, `false` discards it.
+pub(crate) fn ask_damaged(c: &Catalog, h: &Head, ctx: &egui::Context) -> Option<bool> {
+    let (mut get, mut discard) = (false, false);
+    kit::modal_dialog("web_keep_damaged", ctx, |ui| {
+        ui.set_width(ddc_ui::theme::layout::DIALOG_TOOL);
+        kit::modal_title(ui, c.t("web_keep.damaged"));
+        ui.label(c.tf("web_keep.raw", &[("time", &h.when)]));
+        if let Some(n) = &h.name {
+            ui.label(egui::RichText::new(n).strong());
+        }
+        kit::dialog_footer(ui, |ui| {
+            get = kit::primary_action(ui, c.t("complib.card.download"), None);
+            discard = kit::confirm_danger_button(ui, c.t("web_keep.discard"), true).clicked();
+        });
+    });
+    (get || discard).then_some(get)
 }
 
 #[cfg(test)]
@@ -429,6 +517,41 @@ mod tests {
     fn answer(log: &Rc<RefCell<Log>>, r: Result<String, Why>) {
         let rev = log.borrow().kept.last().unwrap().0;
         log.borrow_mut().events.push(Event::Kept(rev, r));
+    }
+
+    fn texts(s: &egui::Shape, out: &mut Vec<(String, egui::Rect)>) {
+        match s {
+            egui::Shape::Vec(v) => v.iter().for_each(|s| texts(s, out)),
+            egui::Shape::Text(t) => out.push((t.galley.text().to_string(), t.visual_bounding_rect())),
+            _ => {}
+        }
+    }
+
+    /// The person clicks the button with the text `key`.
+    fn click(a: &mut EditorApp, key: &str) {
+        let (ctx, label) = (egui::Context::default(), a.sh.cat.t(key));
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut go = |events: Vec<egui::Event>| {
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1200.0, 800.0)));
+            let out = ctx.run(egui::RawInput { screen_rect, events, ..Default::default() }, |c| tick(a, c));
+            let mut all = vec![];
+            out.shapes.iter().for_each(|s| texts(&s.shape, &mut all));
+            all
+        };
+        for _ in 0..3 {
+            go(vec![]);
+        }
+        let shown = go(vec![]);
+        let at = shown.iter().find(|t| t.0 == label).unwrap_or_else(|| panic!("no {label}: {shown:?}")).1.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        go(vec![egui::Event::PointerMoved(at)]);
+        go(vec![press(true)]);
+        go(vec![press(false)]);
     }
 
     fn head(session: &str, at: f64) -> Head {
@@ -564,6 +687,8 @@ mod tests {
         assert_eq!((k.admits_load(), k.admits_load()), (false, true), "the page's own sample comes too late");
         log.borrow_mut().events.push(Event::Opened(Some(b"cut".to_vec())));
         frame(&mut a, vec![]);
+        assert!(log.borrow().forgot.is_empty(), "a broken copy goes only when the person says so");
+        click(&mut a, "web_keep.discard");
         assert_eq!(log.borrow().forgot, [Some(head("old", 2.0).key())], "a broken copy goes, the one before stays");
         assert_eq!(a.web_keep.as_ref().unwrap().offers.len(), 1);
         a.web_keep.as_mut().unwrap().opening = true;
@@ -614,5 +739,56 @@ mod tests {
         frame(&mut a, vec![]);
         assert!(a.web_keep.as_ref().unwrap().any(), "this page has its own copy");
         assert!(log.borrow().forgot.is_empty(), "the refused copy goes with nobody else's");
+    }
+
+    /// The bytes may be all that is left of the work: they are handed over before anything goes.
+    #[test]
+    fn a_damaged_copy_can_be_downloaded_and_stays() {
+        let (mut a, log) = app(vec![Head { name: Some("House.ddc".into()), ..head("old", 2.0) }, head("old", 1.0)]);
+        frame(&mut a, vec![]);
+        a.web_keep.as_mut().unwrap().opening = true;
+        log.borrow_mut().events.push(Event::Opened(Some(b"cut".to_vec())));
+        crate::web_files::play(true);
+        crate::web_files::downloaded();
+        click(&mut a, "complib.card.download");
+        let got = crate::web_files::downloaded();
+        crate::web_files::play(false);
+        assert_eq!(got, [("House-damaged.ddc".to_string(), b"cut".to_vec())], "byte for byte, once");
+        assert!(log.borrow().forgot.is_empty(), "the stored copy stays");
+        let k = a.web_keep.as_ref().unwrap();
+        assert!(k.damaged.is_none(), "asked once");
+        assert_eq!(k.offers, [head("old", 1.0)], "the one before is offered");
+        click(&mut a, "web_keep.discard");
+        assert_eq!(log.borrow().forgot, [Some(head("old", 1.0).key())], "only the one that was asked about");
+    }
+
+    #[test]
+    fn a_head_of_a_newer_page_is_kept_and_said() {
+        let own = serde_json::to_string(&head("mine", 1.0)).unwrap();
+        let newer = r#"{"v":2,"session":"next","shape":"other"}"#;
+        let (heads, left) = readable([own.as_str(), newer, "no json"]);
+        assert_eq!(heads, [head("mine", 1.0)]);
+        assert_eq!(left, ["next", ""]);
+        let keys = [head("mine", 1.0).key(), "next/7".to_string()];
+        let mine = format!("{}/000000", keys[0]);
+        let parts = [mine.as_str(), "next/7/000000", "next/7/more/000000", "cut/5/000000", "cut/5/000001", "next/70/000000"];
+        assert_eq!(headless(parts, &keys), ["cut/5", "next/70"], "only what has no head at all");
+
+        let (mut a, log) = app(vec![]);
+        for _ in 0..2 {
+            log.borrow_mut().events.push(Event::Newer);
+            frame(&mut a, vec![]);
+        }
+        let want = a.sh.cat.t("web_keep.newer");
+        assert_eq!(a.sh.toasts.live.iter().filter(|t| t.text == want).count(), 1, "said once");
+    }
+
+    #[test]
+    fn the_version_of_a_head_is_not_raised() {
+        assert_eq!(
+            VERSION, 1,
+            "pages of 2.1.4 and 2.1.5 delete copies whose head has another number: unsaved work would \
+             be lost in an older tab or a cached page. Add an optional field to Head instead"
+        );
     }
 }

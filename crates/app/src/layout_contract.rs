@@ -4334,6 +4334,25 @@ fn kept_work_ask(lang: Lang) {
 
 en_ru!(kept_work_ask, kept_work_ask_en, kept_work_ask_ru);
 
+/// A damaged copy: Enter downloads it, Esc decides nothing.
+fn damaged_work_ask(lang: Lang) {
+    let cat = Catalog::new(lang);
+    let head = crate::web_keep::Head { name: Some("Office building".into()), ..crate::web_keep::sample() };
+    let p = probe_id(modal_id("web_keep_damaged"), |ctx| {
+        crate::web_keep::ask_damaged(&cat, &head, ctx);
+    });
+    let tag = format!("web_keep_damaged {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_footer(&tag, &p, &[cat.t("complib.card.download"), cat.t("web_keep.discard")]);
+    for (key, want) in [(egui::Key::Enter, Some(true)), (egui::Key::Escape, None)] {
+        let mut got = None;
+        pressed(key, |ctx| got = got.or(crate::web_keep::ask_damaged(&cat, &head, ctx)));
+        assert_eq!(got, want, "{tag}: {key:?}");
+    }
+}
+
+en_ru!(damaged_work_ask, damaged_work_ask_en, damaged_work_ask_ru);
+
 /// Default window sizes of the main screen; the Properties panel is about 300 points wide.
 const MAIN_SCREENS: [(f32, f32); 2] = [(1280.0, 720.0), (1600.0, 900.0)];
 const PROPS_WIDTHS: [f32; 2] = [280.0, 300.0];
