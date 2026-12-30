@@ -1652,14 +1652,14 @@ mod tests {
         for (t, id) in drawn {
             let s = sel_of(t, id).unwrap_or_else(|| panic!("{t} cannot be selected in a section"));
             ed.selection = vec![s];
-            assert!(selected(&ed, t, id), "{t}: the selected element is not marked");
+            assert!(Picked::new(&ed.selection).has(t, id), "{t}: the selected element is not marked");
             let f = crate::elem::of_sel(s).map(|f| f.table);
             assert_eq!(f, Some(if t == "footing" { "iso_footing" } else { t }), "{t}");
             ed.selection.clear();
-            assert!(!selected(&ed, t, id), "{t}");
+            assert!(!Picked::new(&ed.selection).has(t, id), "{t}");
         }
         ed.selection = vec![Sel::Panel(5, 0)];
-        assert!(selected(&ed, "curtain_wall", 5) && !selected(&ed, "curtain_wall", 6));
+        assert!(Picked::new(&ed.selection).has("curtain_wall", 5) && !Picked::new(&ed.selection).has("curtain_wall", 6));
     }
 
     /// One frame of the view with these events.
