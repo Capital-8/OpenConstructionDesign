@@ -32,6 +32,8 @@ struct View {
     types: TypesTable,
     /// On a roof: whether it stands upright there.
     plumb: Option<bool>,
+    /// How many instances of this type each level holds, lowest first.
+    levels: Vec<(String, u64)>,
 }
 
 /// The family of a component instance.
@@ -65,6 +67,7 @@ fn read(m: &Model, id: i64) -> Option<View> {
         inst_vals: s.values,
         planes: m.comp_planes(id).unwrap_or_default(),
         types: m.family_types_table(fid).ok()?,
+        levels: m.comp_type_levels(s.ctype).ok()?,
     })
 }
 
@@ -194,9 +197,22 @@ pub fn types_tsv(t: &TypesTable) -> String {
 }
 
 fn run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) {
+    // the reason is in the status line
+    let _ = try_run(ed, f);
+}
+
+/// As `run`, with the reason of a refusal for the field that asked.
+fn try_run(ed: &mut Editor, f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) -> Result<(), String> {
     match ed.run_op(OpFn(Arc::new(f))) {
-        Ok(()) => ed.revision += 1,
-        Err(e) => ed.status = Some(crate::said(&e)),
+        Ok(()) => {
+            ed.revision += 1;
+            Ok(())
+        }
+        Err(e) => {
+            let why = crate::said(&e);
+            ed.status = Some(why.clone());
+            Err(why)
+        }
     }
 }
 
@@ -239,7 +255,7 @@ fn rule_notes(ui: &mut egui::Ui, ed: &Editor, id: i64) {
 }
 
 pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
-    let Some(Sel::Comp(id)) = ed.selection.first().copied() else {
+    let Some((id, picked)) = picked(ui, ed) else {
         return;
     };
     // the model's change key: undo and edits from any panel refresh the section
@@ -261,7 +277,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     };
     rule_notes(ui, ed, id);
     if ui_kit::heading(ui, tr_str(ru, "fam_params.title")) {
-        params(ui, ed, &v, id, rk, ru);
+        params(ui, ed, &v, &picked, rk, ru);
         if let Some(mut on) = v.plumb {
             let th = ddc_ui::theme::of(ui.ctx());
             if ddc_ui::widgets::checkbox(ui, &th, &mut on, tr_str(ru, "fe.host.plumb")).changed() {
@@ -280,8 +296,160 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     }
 }
 
-fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64), ru: bool) {
+/// A selected component and its opening, when it fills one.
+type Picked = (i64, Option<i64>);
+
+fn component_of(m: &Model, sel: Sel) -> Option<Picked> {
+    match sel {
+        Sel::Comp(i) => Some((i, None)),
+        Sel::Opening(o) => m.opening_component(o).ok().flatten().map(|c| (c, Some(o))),
+        _ => None,
+    }
+}
+
+/// The first selected component (a door or window through its opening) and every selected one of
+/// its type.
+fn picked(ui: &egui::Ui, ed: &Editor) -> Option<(i64, Vec<Picked>)> {
+    let key = egui::Id::new("ddc.fam_params.picked");
+    let rk = ed.cache_key();
+    let hit = ui
+        .data(|d| d.get_temp::<((u64, u64), Vec<Sel>, Vec<Picked>)>(key))
+        .filter(|c| c.0 == rk && c.1 == ed.selection);
+    let all = match hit {
+        Some(c) => c.2,
+        None => {
+            let first = component_of(&ed.model, *ed.selection.first()?)?;
+            let ctype = ed.model.component(first.0).ok()?.ctype;
+            let all: Vec<Picked> = ed
+                .selection
+                .iter()
+                .filter_map(|s| component_of(&ed.model, *s))
+                .filter(|p| ed.model.component(p.0).is_ok_and(|c| c.ctype == ctype))
+                .collect();
+            ui.data_mut(|d| d.insert_temp(key, (rk, ed.selection.clone(), all.clone())));
+            all
+        }
+    };
+    all.first().map(|p| (p.0, all.clone()))
+}
+
+/// Which elements a type value changes, said before the change. True: only the selected ones.
+fn scope(ui: &mut egui::Ui, v: &View, picked: &[Picked], ru: bool) -> bool {
+    let total: u64 = v.levels.iter().map(|l| l.1).sum();
+    let mine = picked.len() as u64;
+    let all = crate::tr_lang(ru, "fam_params.all_type", &[("n", &total.to_string())]);
+    let id = egui::Id::new(("ddc.fam_params.own", v.ctype, picked.first().map(|p| p.0)));
+    let mut own = ui.data(|d| d.get_temp::<bool>(id)).unwrap_or(false) && total > mine;
+    if total > mine {
+        let only = if mine > 1 {
+            crate::tr_lang(ru, "fam_params.only_these", &[("n", &mine.to_string())])
+        } else {
+            tr_str(ru, "fam_params.only_one").to_string()
+        };
+        ui.horizontal_wrapped(|ui| {
+            ui.radio_value(&mut own, false, all);
+            ui.radio_value(&mut own, true, only);
+        });
+        ui.data_mut(|d| d.insert_temp(id, own));
+    } else {
+        ui.weak(all);
+    }
+    if !own && v.levels.len() > 1 {
+        let by: Vec<String> = v.levels.iter().map(|(l, n)| format!("{l}: {n}")).collect();
+        ui.weak(by.join(", "));
+    }
+    own
+}
+
+/// "+200" in a length field adds to what it shows.
+fn relative(kind: Kind, was: &str, text: &str) -> String {
+    let add = text.trim().strip_prefix('+').filter(|_| kind == Kind::Length);
+    let now = was.strip_suffix("mm").and_then(|x| x.parse::<f64>().ok());
+    match (add, now) {
+        (Some(add), Some(now)) => crate::units::parse_length(add.trim(), crate::units::active_units())
+            .map_or_else(|_| text.to_string(), |a| format!("{}m", ((now / 1000.0 + a) * 1e6).round() / 1e6)),
+        _ => text.to_string(),
+    }
+}
+
+/// `name` with the size it states brought up to date: "900 x 2100" after Width 900 -> 1000 mm.
+fn renamed(name: &str, param: &str, old: f64, new: f64) -> Option<String> {
+    let (old, new) = (format!("{}", (old * 1000.0).round()), format!("{}", (new * 1000.0).round()));
+    let digit = |c: char| c.is_ascii_digit();
+    let mut runs = vec![];
+    let mut from = 0;
+    while let Some(a) = name[from..].find(digit).map(|i| i + from) {
+        let b = name[a..].find(|c: char| !digit(c)).map_or(name.len(), |i| i + a);
+        if name[a..b] == old {
+            runs.push((a, b));
+        }
+        from = b;
+    }
+    // "900 x 900": the first number is the width, the last the height
+    let (a, b) = *if param == "Width" { runs.first() } else { runs.last() }?;
+    (old != new).then(|| format!("{}{new}{}", &name[..a], &name[b..]))
+}
+
+fn value_of(m: &Model, ctype: i64, f: &Family, name: &str) -> Option<f64> {
+    let vals = m.comp_type_values(ctype).ok()?;
+    match vals.iter().find(|x| x.0 == name).map(|x| &x.1).or_else(|| f.param(name).map(|p| &p.default))? {
+        Value::Num(x) => Some(*x),
+        Value::Text(_) => None,
+    }
+}
+
+/// The type value for `picked` alone: they move to a copy of their type that holds it.
+fn commit_own(m: &mut Model, v_fid: i64, ctype: i64, picked: &[Picked], name: &str, text: &str) -> Result<(), ddc_model::Error> {
+    let f = m.family(v_fid)?;
+    let p = f.param(name).ok_or_else(|| ddc_model::Error::Invalid(format!("no parameter {name}")))?;
+    let src = value_src(p.kind, text.trim()).map_err(ddc_model::Error::Invalid)?;
+    let new = f
+        .assignments(&format!("{name}={src}"))
+        .map_err(ddc_model::Error::Invalid)?
+        .pop()
+        .ok_or_else(|| ddc_model::Error::Invalid(format!("{name}: no value")))?;
+    let types = m.comp_types(v_fid)?;
+    let was = types.iter().find(|t| t.0 == ctype).map_or("", |t| t.1.as_str()).to_string();
+    let free = |n: &str| !types.iter().any(|t| t.1 == n);
+    let sized = match (value_of(m, ctype, &f, name), &new.1) {
+        (Some(old), Value::Num(x)) if p.kind == Kind::Length => renamed(&was, name, old, *x),
+        _ => None,
+    };
+    let title = sized
+        .filter(|n| free(n))
+        .or_else(|| (2..).map(|i| format!("{was} ({i})")).find(|n| free(n)))
+        .unwrap_or_default();
+    let mut vals = m.comp_type_values(ctype)?;
+    vals.retain(|x| x.0 != name);
+    vals.push(new);
+    let t = m.add_comp_type(v_fid, &title, &vals)?;
+    for &(comp, opening) in picked {
+        match opening {
+            Some(o) => m.set_opening_component_type(o, t)?,
+            None => m.swap_comp_to_type(comp, t)?,
+        }
+    }
+    Ok(())
+}
+
+/// A rename offered after a size changed: taking it redoes that step with the new name in it.
+#[derive(Clone)]
+struct Rename {
+    entry: u64,
+    ctype: i64,
+    name: String,
+    change: (i64, i64, String, String),
+}
+
+fn say_changed(ed: &mut Editor, entry: u64, n: u64, ru: bool) {
+    ed.say(crate::status::Severity::Info, crate::tr_lang(ru, "fam_params.changed", &[("n", &n.to_string())]));
+    ed.undo_offer = Some(entry);
+}
+
+fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, picked: &[Picked], rk: (u64, u64), ru: bool) {
     let f = &v.family;
+    let id = picked[0].0;
+    let own = f.params.iter().any(|p| !p.instance) && scope(ui, v, picked, ru);
     let mut todo: Option<(String, String)> = None;
     ui_kit::props(ui, "fam_params.list", |ui| {
         for p in &f.params {
@@ -290,7 +458,7 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64),
             let tip = tr_str(ru, if p.instance { "fam_params.tip_instance" } else { "fam_params.tip_type" });
             // Enter or leaving an untouched field writes nothing
             if let Some(t) = ui_kit::kv_edit(ui, f.label(&p.name), &mut b, "", tip).filter(|t| t.trim() != was.trim()) {
-                todo = Some((p.name.clone(), t));
+                todo = Some((p.name.clone(), relative(p.kind, &was, &t)));
             }
             if let Some(s) = f.source_of(&p.name, v.type_name.as_deref()) {
                 crate::value_src_ui::cite_marker(ui, s, ru);
@@ -298,12 +466,87 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64),
             ui.data_mut(|d| d.insert_temp(bid, b));
         }
     });
+    // a refusal stands under the fields until something else is written
+    let fault = egui::Id::new(("ddc.fam_params.fault", id));
     if let Some((name, text)) = todo {
         let fid = v.fid;
-        run(ed, move |m| commit_param(m, id, fid, &name, &text));
+        let ctype = v.ctype;
+        let p = f.param(&name);
+        let of_type = p.is_some_and(|p| !p.instance);
+        let formula = text.trim().starts_with('=')
+            || p.is_some_and(|p| p.formula.is_some())
+            || f.ext.has_text_formula(&name);
+        let total: u64 = v.levels.iter().map(|l| l.1).sum();
+        let alone = own && of_type;
+        let old = value_of(&ed.model, ctype, f, &name);
+        let pushes = ed.pushes;
+        let r = if alone && formula {
+            Err(tr_str(ru, "fam_params.formula_all").to_string())
+        } else if alone {
+            let (list, n, t) = (picked.to_vec(), name.clone(), text.clone());
+            try_run(ed, move |m| commit_own(m, fid, ctype, &list, &n, &t))
+        } else {
+            let (n, t) = (name.clone(), text.clone());
+            try_run(ed, move |m| commit_param(m, id, fid, &n, &t))
+        };
+        match r {
+            Err(why) => ui.data_mut(|d| d.insert_temp(fault, (rk, format!("{}: {why}", f.label(&name))))),
+            Ok(()) => {
+                let Some(entry) = ed.entry_since(pushes).filter(|_| of_type) else {
+                    return;
+                };
+                let n = if alone {
+                    picked.len() as u64
+                } else if formula {
+                    ed.model.family_comp_count(fid).unwrap_or(total)
+                } else {
+                    total
+                };
+                say_changed(ed, entry, n, ru);
+                let now = value_of(&ed.model, ctype, f, &name);
+                if let (false, false, Some(a), Some(b), Some(was)) = (alone, formula, old, now, v.type_name.as_deref()) {
+                    if let Some(new) = renamed(was, &name, a, b) {
+                        let offer = Rename { entry, ctype, name: new, change: (id, fid, name, text) };
+                        ui.data_mut(|d| d.insert_temp(egui::Id::new("ddc.fam_params.rename"), offer));
+                    }
+                }
+            }
+        }
     }
+    if let Some((_, why)) = ui.data(|d| d.get_temp::<((u64, u64), String)>(fault)).filter(|x| x.0 == rk) {
+        let th = ddc_ui::theme::of(ui.ctx());
+        ui.label(egui::RichText::new(why).color(th.c("error")));
+    }
+    offer_rename(ui, ed, v, ru);
     show_if(ui, ed, v, ru);
     dim_to_param(ui, ed, v, id, ru);
+}
+
+fn offer_rename(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
+    let key = egui::Id::new("ddc.fam_params.rename");
+    let Some(o) = ui.data(|d| d.get_temp::<Rename>(key)) else {
+        return;
+    };
+    let taken = v.types.rows.iter().any(|r| r.name == o.name);
+    if o.ctype != v.ctype || taken || ed.top_entry() != Some(o.entry) {
+        return;
+    }
+    let th = ddc_ui::theme::of(ui.ctx());
+    let label = crate::tr_lang(ru, "fam_params.rename", &[("name", &o.name)]);
+    if !Button::secondary(&label).show(ui, &th).clicked() || !ed.undo_entry(o.entry) {
+        return;
+    }
+    ui.data_mut(|d| d.remove::<Rename>(key));
+    let total: u64 = v.levels.iter().map(|l| l.1).sum();
+    let pushes = ed.pushes;
+    let done = try_run(ed, move |m| {
+        let (inst, fid, name, text) = &o.change;
+        commit_param(m, *inst, *fid, name, text)?;
+        m.rename_type(ddc_model::TypeRef::new(ddc_model::TypeKind::Comp, o.ctype), &o.name)
+    });
+    if let (Ok(()), Some(entry)) = (done, ed.entry_since(pushes)) {
+        say_changed(ed, entry, total, ru);
+    }
 }
 
 fn show_if(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
@@ -425,6 +668,10 @@ fn types(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {
     }
     ui.data_mut(|d| d.insert_temp(pid, paste));
 }
+
+#[cfg(test)]
+#[path = "fam_params_ui_tests.rs"]
+mod scope_tests;
 
 #[cfg(test)]
 mod tests {

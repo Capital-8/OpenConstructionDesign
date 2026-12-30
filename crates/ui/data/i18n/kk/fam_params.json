@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Осы түрдің барлығы: {n}",
+ "fam_params.only_one": "Тек осы",
+ "fam_params.only_these": "Тек осылар: {n}",
+ "fam_params.changed": "Өзгертілген элементтер: {n}",
+ "fam_params.rename": "Атын {name} деп өзгерту",
+ "fam_params.formula_all": "Формула бүкіл тұқымдасқа ортақ: осы түрдің барлығын таңдаңыз.",
  "fam_params.body": "Дене",
  "fam_params.condition": "Шарт",
  "fam_params.copy": "Кестені көшіру",

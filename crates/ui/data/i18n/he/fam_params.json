@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "כל האלמנטים מסוג זה: {n}",
+ "fam_params.only_one": "רק זה",
+ "fam_params.only_these": "רק אלה: {n}",
+ "fam_params.changed": "אלמנטים ששונו: {n}",
+ "fam_params.rename": "שינוי השם ל-{name}",
+ "fam_params.formula_all": "נוסחה שייכת לכל המשפחה: בחרו את כל האלמנטים מסוג זה.",
  "fam_params.body": "גוף",
  "fam_params.condition": "תנאי",
  "fam_params.copy": "העתק טבלה",

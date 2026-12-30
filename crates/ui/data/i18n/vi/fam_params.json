@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Tất cả thuộc loại này: {n}",
+ "fam_params.only_one": "Chỉ cái này",
+ "fam_params.only_these": "Chỉ {n} cái này",
+ "fam_params.changed": "Số phần tử đã đổi: {n}",
+ "fam_params.rename": "Đổi tên thành {name}",
+ "fam_params.formula_all": "Công thức thuộc về cả family: hãy chọn tất cả thuộc loại này.",
  "fam_params.body": "Thân",
  "fam_params.condition": "Điều kiện",
  "fam_params.copy": "Sao chép bảng",

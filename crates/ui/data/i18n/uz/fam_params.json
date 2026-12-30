@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Bu turdagi barchasi: {n}",
+ "fam_params.only_one": "Faqat shu",
+ "fam_params.only_these": "Faqat shular: {n}",
+ "fam_params.changed": "O‘zgargan elementlar: {n}",
+ "fam_params.rename": "Nomini {name} qilish",
+ "fam_params.formula_all": "Formula butun oilaga tegishli: bu turdagi barchasini tanlang.",
  "fam_params.body": "Qism",
  "fam_params.condition": "Shart",
  "fam_params.copy": "Jadvalni nusxalash",

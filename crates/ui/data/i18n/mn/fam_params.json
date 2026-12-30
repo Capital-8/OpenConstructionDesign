@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Энэ төрлийн бүгд: {n}",
+ "fam_params.only_one": "Зөвхөн энэ",
+ "fam_params.only_these": "Зөвхөн эдгээр: {n}",
+ "fam_params.changed": "Өөрчлөгдсөн элемент: {n}",
+ "fam_params.rename": "Нэрийг {name} болгох",
+ "fam_params.formula_all": "Томьёо бүх гэр бүлд хамаарна: энэ төрлийн бүгдийг сонгоно уу.",
  "fam_params.body": "Бие",
  "fam_params.condition": "Нөхцөл",
  "fam_params.copy": "Хүснэгт хуулах",

@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Все этого типа: {n}",
+ "fam_params.only_one": "Только этот",
+ "fam_params.only_these": "Только эти: {n}",
+ "fam_params.changed": "Изменено элементов: {n}",
+ "fam_params.rename": "Переименовать в {name}",
+ "fam_params.formula_all": "Формула принадлежит всему семейству: выберите «все этого типа».",
  "fam_params.title": "Параметры семейства",
  "fam_params.types": "Типы",
  "fam_params.tip_type": "Параметр типа: меняются все экземпляры этого типа. Формула начинается с =, например = Ширина / 2 - 50 мм",

@@ -5,6 +5,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.6 (2026-12-31)
 
+- A type value changed in the properties now says how many elements it changes, offers "only the selected ones" (they move to a copy of the type), reports the count with Undo, and offers to rename a type whose name states the old size. Doors and windows show these values too.
 - On sheets and exports a dimension whose element was deleted keeps its last value, now marked with (?); before, it printed like a measured one.
 - Edit type and other forms no longer rewrite a field left as shown from its rounded text: renaming a type in feet and inches keeps its layer thicknesses and sizes exact.
 - Background work that writes into the model (solid operations, site map download) is dropped when the project is replaced, with a message; before, its result could land in the other project.

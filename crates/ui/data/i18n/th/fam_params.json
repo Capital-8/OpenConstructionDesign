@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "ทั้งหมดของชนิดนี้: {n}",
+ "fam_params.only_one": "เฉพาะชิ้นนี้",
+ "fam_params.only_these": "เฉพาะ {n} ชิ้นนี้",
+ "fam_params.changed": "องค์ประกอบที่เปลี่ยน: {n}",
+ "fam_params.rename": "เปลี่ยนชื่อเป็น {name}",
+ "fam_params.formula_all": "สูตรเป็นของทั้งแฟมิลี: โปรดเลือกทั้งหมดของชนิดนี้",
  "fam_params.body": "ตัวชิ้นส่วน",
  "fam_params.condition": "เงื่อนไข",
  "fam_params.copy": "คัดลอกตาราง",

@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "此类型全部：{n}",
+ "fam_params.only_one": "仅此一个",
+ "fam_params.only_these": "仅这 {n} 个",
+ "fam_params.changed": "已更改的元素：{n}",
+ "fam_params.rename": "重命名为 {name}",
+ "fam_params.formula_all": "公式属于整个族：请选择此类型全部。",
  "fam_params.body": "主体",
  "fam_params.condition": "条件",
  "fam_params.copy": "复制表格",

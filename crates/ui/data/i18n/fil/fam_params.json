@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Lahat ng ganitong type: {n}",
+ "fam_params.only_one": "Ito lang",
+ "fam_params.only_these": "Ang mga ito lang: {n}",
+ "fam_params.changed": "Nabagong elemento: {n}",
+ "fam_params.rename": "Palitan ang pangalan ng {name}",
+ "fam_params.formula_all": "Sa buong family ang formula: piliin ang lahat ng ganitong type.",
  "fam_params.body": "Body",
  "fam_params.condition": "Kondisyon",
  "fam_params.copy": "Kopyahin ang table",

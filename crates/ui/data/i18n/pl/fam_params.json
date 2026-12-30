@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Wszystkie tego typu: {n}",
+ "fam_params.only_one": "Tylko ten",
+ "fam_params.only_these": "Tylko te: {n}",
+ "fam_params.changed": "Zmienione elementy: {n}",
+ "fam_params.rename": "Zmień nazwę na {name}",
+ "fam_params.formula_all": "Wzór dotyczy całej rodziny: wybierz wszystkie tego typu.",
  "fam_params.body": "Treść",
  "fam_params.condition": "Warunek",
  "fam_params.copy": "Kopiuj tabelę",

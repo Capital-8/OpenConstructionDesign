@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Tutti di questo tipo: {n}",
+ "fam_params.only_one": "Solo questo",
+ "fam_params.only_these": "Solo questi: {n}",
+ "fam_params.changed": "Elementi modificati: {n}",
+ "fam_params.rename": "Rinomina in {name}",
+ "fam_params.formula_all": "Una formula vale per tutta la famiglia: scegliere tutti di questo tipo.",
  "fam_params.body": "Corpo",
  "fam_params.condition": "Condizione",
  "fam_params.copy": "Copia tabella",
