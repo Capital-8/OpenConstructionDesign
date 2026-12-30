@@ -52,6 +52,7 @@
  "sched.col.windows": "জানালা",
  "sched.col.number": "নম্বর",
  "sched.col.structural": "লোড-বহনকারী",
+ "sched.col.limits_rooms": "কক্ষ থেকে বাদ যায়",
  "sched.col.category": "শ্রেণি",
  "sched.col.ifc_class": "IFC শ্রেণি",
  "sched.col.mullion_len": "মুলিয়নের দৈর্ঘ্য",

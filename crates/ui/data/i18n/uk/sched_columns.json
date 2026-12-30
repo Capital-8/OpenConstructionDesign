@@ -52,6 +52,7 @@
  "sched.col.windows": "Вікна",
  "sched.col.number": "Номер",
  "sched.col.structural": "Несучий",
+ "sched.col.limits_rooms": "Віднімається з приміщень",
  "sched.col.category": "Категорія",
  "sched.col.ifc_class": "Клас IFC",
  "sched.col.mullion_len": "Довжина імпоста",

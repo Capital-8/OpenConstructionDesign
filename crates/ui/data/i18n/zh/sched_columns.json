@@ -52,6 +52,7 @@
  "sched.col.windows": "窗",
  "sched.col.number": "数量",
  "sched.col.structural": "承重",
+ "sched.col.limits_rooms": "从房间面积中扣除",
  "sched.col.category": "类别",
  "sched.col.ifc_class": "IFC 类",
  "sched.col.mullion_len": "竖梃长度",

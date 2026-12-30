@@ -52,6 +52,7 @@
  "sched.col.windows": "Ikkunat",
  "sched.col.number": "Numero",
  "sched.col.structural": "Kantava",
+ "sched.col.limits_rooms": "Vähennetään huoneista",
  "sched.col.category": "Luokka",
  "sched.col.ifc_class": "IFC-luokka",
  "sched.col.mullion_len": "Puitteen pituus",

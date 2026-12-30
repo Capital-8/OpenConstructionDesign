@@ -52,6 +52,7 @@
  "sched.col.windows": "Prozori",
  "sched.col.number": "Broj",
  "sched.col.structural": "Nosivo",
+ "sched.col.limits_rooms": "Oduzima se od prostorija",
  "sched.col.category": "Kategorija",
  "sched.col.ifc_class": "IFC klasa",
  "sched.col.mullion_len": "Duljina profila",

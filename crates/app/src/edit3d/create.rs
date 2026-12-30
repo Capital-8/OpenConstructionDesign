@@ -356,7 +356,7 @@ pub fn write(m: &mut Model, n: &New, ty: Option<&str>) -> Result<usize, Error> {
             };
             let mut s = s.clone();
             s.member_type = mt;
-            m.add_column(&s).map(|_| k + 1).inspect_err(|_| undo(m, k))
+            m.add_room_columns(&[s]).map(|_| k + 1).inspect_err(|_| undo(m, k))
         }
         New::Beam(s) => {
             let (mt, k) = match ty {

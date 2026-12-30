@@ -52,6 +52,7 @@
  "sched.col.windows": "Jendela",
  "sched.col.number": "Nomor",
  "sched.col.structural": "Penopang beban",
+ "sched.col.limits_rooms": "Dikurangkan dari ruang",
  "sched.col.category": "Kategori",
  "sched.col.ifc_class": "Kelas IFC",
  "sched.col.mullion_len": "Panjang pembagi",

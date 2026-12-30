@@ -52,6 +52,7 @@
  "sched.col.windows": "Derazalar",
  "sched.col.number": "Raqami",
  "sched.col.structural": "Tashuvchi",
+ "sched.col.limits_rooms": "Xonalardan ayiriladi",
  "sched.col.category": "Kategoriya",
  "sched.col.ifc_class": "IFC sinfi",
  "sched.col.mullion_len": "Ustun uzunligi",

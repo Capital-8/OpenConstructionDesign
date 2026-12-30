@@ -52,6 +52,7 @@
  "sched.col.windows": "Cửa sổ",
  "sched.col.number": "Số",
  "sched.col.structural": "Chịu lực",
+ "sched.col.limits_rooms": "Trừ khỏi phòng",
  "sched.col.category": "Hạng mục",
  "sched.col.ifc_class": "Lớp IFC",
  "sched.col.mullion_len": "Chiều dài thanh đố",

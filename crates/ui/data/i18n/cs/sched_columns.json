@@ -52,6 +52,7 @@
  "sched.col.windows": "Okna",
  "sched.col.number": "Číslo",
  "sched.col.structural": "Nosný",
+ "sched.col.limits_rooms": "Odečítá se od místností",
  "sched.col.category": "Kategorie",
  "sched.col.ifc_class": "Třída IFC",
  "sched.col.mullion_len": "Délka poutek",

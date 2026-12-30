@@ -487,7 +487,7 @@ fn run(m: &mut Model, s: &ModelStep) -> Result<Vec<i64>, Error> {
         ModelStep::Walls { specs, .. } => m.add_walls_bound(specs, &[])?,
         ModelStep::ArcWalls { specs, bulges, .. } => m.add_walls_bound(specs, bulges)?,
         ModelStep::Slabs { specs, .. } => m.add_slabs(specs)?,
-        ModelStep::Columns { specs, .. } => m.add_columns(specs)?,
+        ModelStep::Columns { specs, .. } => m.add_room_columns(specs)?,
         ModelStep::Beams { specs, .. } => m.add_beams(specs)?,
         ModelStep::Comps { specs, .. } => {
             let ids = m.add_components(specs)?;

@@ -52,6 +52,7 @@
  "sched.col.windows": "پنجره‌ها",
  "sched.col.number": "شماره",
  "sched.col.structural": "باربر",
+ "sched.col.limits_rooms": "از اتاق‌ها کسر می‌شود",
  "sched.col.category": "دسته",
  "sched.col.ifc_class": "کلاس IFC",
  "sched.col.mullion_len": "طول میانبند",

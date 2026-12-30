@@ -52,6 +52,7 @@
  "sched.col.windows": "หน้าต่าง",
  "sched.col.number": "หมายเลข",
  "sched.col.structural": "รับน้ำหนัก",
+ "sched.col.limits_rooms": "หักออกจากห้อง",
  "sched.col.category": "หมวดหมู่",
  "sched.col.ifc_class": "คลาส IFC",
  "sched.col.mullion_len": "ความยาวมัลเลียน",
