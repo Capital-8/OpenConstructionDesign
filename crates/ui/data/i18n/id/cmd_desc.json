@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Membuat family baru: ketik namanya.",
  "cmd.mgr.family_flex.desc": "Membuka editor family pada halaman untuk mencoba nilai parameter.",
  "cmd.props.verify_ai.desc": "Menandai nilai yang diisi AI pada elemen terpilih sebagai sudah Anda periksa.",
- "cmd.ai.mcp_settings.desc": "Membuka Hubungkan agen AI: izinkan program AI lain tersambung ke model ini dan salin pengaturannya.",
+ "cmd.ai.mcp_settings.desc": "Membuka “Hubungkan agen AI”: izinkan program AI lain terhubung ke model ini dan salin pengaturannya.",
  "cmd.ai.receipt_undo.desc": "Mengurungkan rencana AI terakhir yang diterapkan dalam satu langkah.",
  "cmd.data.merge_file.desc": "Pilih salinan proyek milik rekan untuk menggabungkan perubahannya ke proyek Anda.",
  "cmd.data.compare_version.desc": "Pilih versi lain proyek untuk melihat apa yang ditambahkan, diubah, dan dihapus.",

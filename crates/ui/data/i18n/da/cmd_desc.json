@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Opretter en ny familie: skriv dens navn.",
  "cmd.mgr.family_flex.desc": "Åbner familieeditoren på siden til afprøvning af parameterværdier.",
  "cmd.props.verify_ai.desc": "Markerer de værdier, som AI har udfyldt på de valgte elementer, som kontrolleret af dig.",
- "cmd.ai.mcp_settings.desc": "Åbner adgang for AI-agenter: lad andre AI-programmer forbinde til denne model, og kopiér deres opsætning.",
+ "cmd.ai.mcp_settings.desc": "Åbner “Tilslut AI-agent”: lad andre AI-programmer forbinde til denne model, og kopiér deres opsætning.",
  "cmd.ai.receipt_undo.desc": "Fortryder den sidst udførte AI-plan i ét trin.",
  "cmd.data.merge_file.desc": "Vælg en kollegas kopi af projektet for at flette kollegaens ændringer ind i dine.",
  "cmd.data.compare_version.desc": "Vælg en anden version af projektet for at se, hvad der er tilføjet, ændret og fjernet.",
