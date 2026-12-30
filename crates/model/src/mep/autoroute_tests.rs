@@ -1109,6 +1109,11 @@ fn a_conduit_made_too_small_by_hand_is_told_overfilled() {
     let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
     let plan = m.mep_plan_power(panel, &devs, l, 0).unwrap();
     m.mep_build(&plan.build).unwrap();
+    let flagged = |m: &Model| {
+        let rows = m.panel_schedule(panel).unwrap().rows;
+        rows.iter().filter(|r| r.issues.iter().any(|i| matches!(i, CircuitIssue::Crowded { .. }))).count()
+    };
+    assert_eq!(flagged(&m), 0, "as planned");
     let conduit = |m: &Model, id: i64| m.mep_run(id).unwrap().section.domain == Domain::Conduit;
     let shared = m.mep_cable_fill().unwrap().runs.into_iter().find(|f| f.cables >= 2 && conduit(&m, f.run)).unwrap();
     let mut run = m.mep_run(shared.run).unwrap();
@@ -1117,6 +1122,8 @@ fn a_conduit_made_too_small_by_hand_is_told_overfilled() {
     let now = m.mep_cable_fill().unwrap().runs.into_iter().find(|f| f.run == shared.run).unwrap();
     // two cables of 10 mm or more in a 16.9 mm bore
     assert!(now.fill > crate::mep::cable_fill_limit() + 0.2, "{now:?}");
+    // the panel schedule names it on each circuit that runs there
+    assert_eq!(flagged(&m), shared.cables);
 }
 
 /// A board whose load no feeder carries is named; the runs of the rest are still counted.
