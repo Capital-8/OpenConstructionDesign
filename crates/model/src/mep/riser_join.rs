@@ -57,6 +57,20 @@ pub(super) fn with_foot(stacks: &[Stack], feet: &[Stack], system: &str, at: V2, 
     out
 }
 
+/// The stacks with the riser of the lowest storey that reaches `layer` at `at`: it crosses no
+/// level, and a later part of that storey has to branch off it, not stand a second one beside it.
+pub(super) fn with_standing(stacks: &[Stack], feet: &[Stack], system: &str, at: V2, reach: f64, layer: f64) -> Vec<Stack> {
+    let near = |s: &&Stack| {
+        s.system == system && (s.at - at).len() <= reach + EPS && s.z0 <= layer + EPS && s.z1 >= layer - EPS
+    };
+    let mut out = stacks.to_vec();
+    if !stacks.iter().any(|s| near(&s)) {
+        let d = |s: &Stack| (s.at - at).len();
+        out.extend(feet.iter().filter(near).min_by(|a, b| d(a).total_cmp(&d(b))).cloned());
+    }
+    out
+}
+
 /// How the riser asked at a plan point meets the stacks of its system.
 #[derive(Clone, Debug, PartialEq)]
 pub(super) enum Join {
