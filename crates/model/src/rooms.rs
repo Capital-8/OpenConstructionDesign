@@ -1105,6 +1105,42 @@ mod tests {
     }
 
     #[test]
+    fn a_window_in_a_curved_wall_is_taken_off_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &[], &[((0.0, 0.0), (6.0, 0.0))], 0.2);
+        let wall_type: i64 = m.db.query_row("SELECT id FROM wall_type", [], |r| r.get(0)).unwrap();
+        let arc = WallSpec { a: (6.0, 0.0), b: (0.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        let curved = m.add_arc_wall(&arc, 1.0).unwrap();
+        room(&mut m, lv, (3.0, 1.5));
+        let window = crate::OpeningSpec { along: 4.0, width: 1.5, sill: 0.9, height: 1.5, kind: "window".into() };
+        m.add_opening(curved, &window).unwrap();
+        let f = m.project_room_finishes(lv).unwrap().remove(0);
+        // the hole has parallel sides: it takes this much of the inner face, radius 2.9
+        let want = 2.0 * 2.9 * (0.75f64 / 2.9).asin() * 1.5;
+        assert!((f.openings_area - want).abs() < 0.02, "{} != {want}", f.openings_area);
+    }
+
+    #[test]
+    fn an_opening_of_a_wall_from_the_level_below_counts_as_far_as_it_is_in_the_room() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, walls) = plan(&mut m, &R64, &[], 0.2);
+        let up = second_level(&mut m);
+        // the upper south wall gives way to the lower one, raised to two storeys
+        let south: i64 =
+            m.db.query_row("SELECT min(id) FROM wall WHERE level=?1", [up], |r| r.get(0)).unwrap();
+        m.delete_wall(south).unwrap();
+        m.db.execute("UPDATE wall SET height=6 WHERE id=?1", [walls[0]]).unwrap();
+        m.add_room_sep(&SepSpec { level: up, a: (0.0, 0.1), b: (6.0, 0.1) }).unwrap();
+        room(&mut m, up, (3.0, 2.0));
+        // 0.5 m of the window is below the upper floor
+        let window = crate::OpeningSpec { along: 1.0, width: 1.5, sill: 2.5, height: 1.5, kind: "window".into() };
+        m.add_opening(walls[0], &window).unwrap();
+        let f = m.project_room_finishes(up).unwrap().remove(0);
+        assert!((f.openings_area - 1.5).abs() < 1e-6, "{}", f.openings_area);
+        assert!(m.project_room_finishes(lv).unwrap().is_empty());
+    }
+
+    #[test]
     fn a_column_takes_its_section_off_the_room_when_its_switch_is_on() {
         let mut m = Model::open(":memory:").unwrap();
         let (lv, _) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
