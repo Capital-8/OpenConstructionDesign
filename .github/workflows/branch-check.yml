@@ -7,6 +7,7 @@ on:
       branch: {description: full sha, required: true}
       package: {description: crate, required: true}
       filters: {description: test name filters, required: true}
+      target: {description: cargo target selector, default: "--lib"}
 permissions:
   contents: read
 env:
@@ -30,9 +31,10 @@ jobs:
         env:
           P: ${{ inputs.package }}
           F: ${{ inputs.filters }}
+          T: ${{ inputs.target }}
         run: |
           set -o pipefail
-          cargo test -p "$P" --lib --locked --no-fail-fast -- $F 2>&1 | tee check.log
+          cargo test -p "$P" $T --locked --no-fail-fast -- $F 2>&1 | tee check.log
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
