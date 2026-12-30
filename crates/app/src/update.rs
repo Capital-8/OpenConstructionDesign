@@ -839,6 +839,17 @@ pub fn is_popup(t: &Toast) -> bool {
     t.actions.iter().any(|a| a.command == CMD_DOWNLOAD)
 }
 
+#[cfg(test)]
+thread_local!(pub(crate) static OPENED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) });
+
+/// Tests start no browser: the address is noted.
+#[cfg(test)]
+pub fn open_url(url: &str) -> std::io::Result<()> {
+    OPENED.with(|o| o.borrow_mut().push(url.to_string()));
+    Ok(())
+}
+
+#[cfg(not(test))]
 pub fn open_url(url: &str) -> std::io::Result<()> {
     let tool = if cfg!(windows) {
         "explorer"

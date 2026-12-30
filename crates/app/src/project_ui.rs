@@ -27,6 +27,7 @@ mod drafts_contract;
 mod drafts_overwrite_tests;
 pub(crate) mod damaged;
 mod kept;
+mod newer;
 mod other_computer;
 mod repair;
 pub(crate) use repair::offer as offer_repair;
@@ -134,6 +135,8 @@ enum Notice {
         title: String,
         body: String,
     },
+    /// The file is of a newer version: the way to the download page.
+    Newer(newer::Newer),
     /// A save did not happen: cause, Save as, Retry.
     SaveFailed(SaveFail),
     /// The file cannot be read: its kept copies and snapshots are offered.
@@ -1235,14 +1238,7 @@ fn open_failed(a: &mut EditorApp, e: ProjectError, j: &OpenJob) {
             a.project_ui.notice = Some(other.unwrap_or(Notice::Locked(p)));
         }
         ProjectError::Newer { found, supported } => {
-            let (found, supported) = (found.to_string(), supported.to_string());
-            let c = &a.sh.cat;
-            let title = c.t("project.newer.title");
-            let body = c.tf(
-                "project.newer.body",
-                &[("found", found.as_str()), ("supported", supported.as_str())],
-            );
-            a.project_ui.notice = Some(Notice::Plain { title, body });
+            a.project_ui.notice = Some(newer::notice(&a.sh.cat, found, supported));
         }
         ProjectError::Damaged(d) => {
             let dm = find_copies(a, d, j);
@@ -1746,6 +1742,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         Some(Notice::Damaged(d)) => return damaged::window(a, ctx, d),
         Some(Notice::OtherComputer(o)) => return other_computer::window(a, ctx, o),
         Some(Notice::Kept(r)) => return kept::window(a, ctx, r),
+        Some(Notice::Newer(n)) => return newer::window(a, ctx, n),
         Some(n) => n,
     };
     let c = &a.sh.cat;
@@ -1785,6 +1782,7 @@ fn notice_window(a: &mut EditorApp, ctx: &egui::Context) {
         Notice::SaveFailed(_)
         | Notice::Damaged(_)
         | Notice::OtherComputer(_)
+        | Notice::Newer(_)
         | Notice::Kept(_) => {}
     });
     if let Some(pid) = switch {
@@ -4013,6 +4011,7 @@ mod tests {
                 "project.locked_save.body",
                 "project.newer.title",
                 "project.newer.body",
+                "project.newer.page",
                 "project.damaged.title",
                 "project.damaged.body",
                 "project.not_project.title",

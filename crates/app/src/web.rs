@@ -522,13 +522,13 @@ impl WebEditor {
 
     /// Replaces the model with a `.ddc` file (bytes from the host); history and selection reset.
     pub fn load_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
-        let m = Model::from_bytes(bytes).map_err(err)?;
+        let m = Model::project_from_bytes(bytes).map_err(err)?;
         self.adopt(m)
     }
 
     /// `load_model` in two calls, so the page answers between reading the file and showing it.
     pub fn read_model(&self, bytes: &[u8]) -> Result<(), JsValue> {
-        *self.read.borrow_mut() = Some(Model::from_bytes(bytes).map_err(err)?);
+        *self.read.borrow_mut() = Some(Model::project_from_bytes(bytes).map_err(err)?);
         Ok(())
     }
 

@@ -275,7 +275,7 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
             Event::Opened(_) if k.offers.is_empty() => k.opening = false,
             Event::Opened(bytes) => {
                 k.opening = false;
-                let read = bytes.map(|b| ddc_model::Model::from_bytes(&b));
+                let read = bytes.map(|b| ddc_model::Model::project_from_bytes(&b));
                 let damaged = matches!(read, Some(Err(ddc_model::Error::Corrupt(_))));
                 let newer = matches!(read, Some(Err(ddc_model::Error::NewerVersion { .. })));
                 let shown = read.and_then(Result::ok).is_some_and(|m| a.ed.replace_model(m).is_ok());
@@ -581,16 +581,22 @@ mod tests {
     /// Going back to an older page, or a kept old one, must not cost the work of a newer one.
     #[test]
     fn a_copy_of_a_newer_version_is_refused_and_stays() {
+        let next = ddc_model::SCHEMA_VERSION + 1;
+        // the second one says this version may read it: an edit here could still empty what it holds
+        for reader in [next, ddc_model::SCHEMA_VERSION] {
+            newer_copy(next, reader);
+        }
+    }
+
+    fn newer_copy(next: i64, reader: i64) {
         let (mut a, log) = app(vec![head("old", 2.0), head("old", 1.0)]);
         let mut ed = crate::editor::Editor::start_project().unwrap();
         let whole = ed.model.with_file_bytes(<[u8]>::to_vec).unwrap();
-        let next = ddc_model::SCHEMA_VERSION + 1;
         let claim = format!(
-            "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', {next}), ('min_reader', {next}), ('min_reader_for', {next})"
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', {next}), ('min_reader', {reader}), ('min_reader_for', {next})"
         );
         ed.model.sql().execute_batch(&claim).unwrap();
         let newer = ed.model.with_file_bytes(<[u8]>::to_vec).unwrap();
-        assert!(matches!(ddc_model::Model::from_bytes(&newer).err(), Some(ddc_model::Error::NewerVersion { .. })));
         frame(&mut a, vec![]);
         a.web_keep.as_mut().unwrap().opening = true;
         log.borrow_mut().events.push(Event::Opened(Some(newer)));

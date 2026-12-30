@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” مفتوح في نافذة أخرى من OpenConstructionDesign، لذا لا يمكن الكتابة إليه. أغلقه هناك أو اختر اسمًا آخر.",
  "project.newer.title": "ملف من إصدار أحدث",
  "project.newer.body": "حُفظ هذا المشروع بإصدار أحدث من OpenConstructionDesign (التنسيق {found}، وهذا الإصدار يقرأ حتى {supported}). حدّث البرنامج لفتحه. لم يتغيّر الملف.",
+ "project.newer.page": "حُفظ هذا الملف بإصدار أحدث. أعد تحميل الصفحة لفتحه. لم يتغيّر الملف.",
  "project.damaged.title": "الملف تالف",
  "project.damaged.body": "تعذّرت قراءة المشروع: {detail}. لم يتغيّر الملف.",
  "project.damaged.prev": "النسخة السابقة: {name}، حُفظت في {date}. تُفتح للقراءة فقط، وسيطلب الحفظ اسمًا جديدًا.",

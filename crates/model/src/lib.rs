@@ -1176,6 +1176,17 @@ impl Model {
     }
 
     /// A model held in memory from the bytes of a `.ddc` file (browser build: no file system).
+    /// [`Model::from_bytes`] for a project to be edited: like [`probe_project`], it refuses a newer
+    /// format whatever the file claims.
+    pub fn project_from_bytes(bytes: &[u8]) -> Result<Self, Error> {
+        let m = Self::from_bytes(bytes)?;
+        let found = m.schema_version()?;
+        if found > schema::VERSION {
+            return Err(Error::NewerVersion { found, supported: schema::VERSION });
+        }
+        Ok(m)
+    }
+
     /// Same checks as `open`; the model is not tied to a path.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let corrupt = |e: Error| match e {

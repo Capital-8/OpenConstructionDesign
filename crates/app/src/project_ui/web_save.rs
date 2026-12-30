@@ -98,10 +98,18 @@ pub(super) fn open(a: &mut EditorApp, path: PathBuf) {
     let (shown, opened) = (name.clone(), name.clone());
     let read = Rc::new(RefCell::new(None));
     let (got, p) = (read.clone(), path.clone());
+    let newer = Rc::new(std::cell::Cell::new(None));
+    let seen = newer.clone();
     let steps: Vec<crate::web_files::Step> = vec![
         Box::new(move |_, _| {
             let b = ddc_model::fs::read(&p).map_err(|e| e.to_string())?;
-            *read.borrow_mut() = Some(ddc_model::Model::from_bytes(&b).map_err(|e| e.to_string())?);
+            let m = ddc_model::Model::project_from_bytes(&b).map_err(|e| {
+                if let ddc_model::Error::NewerVersion { found, supported } = e {
+                    seen.set(Some((found, supported)));
+                }
+                e.to_string()
+            })?;
+            *read.borrow_mut() = Some(m);
             Ok(true)
         }),
         Box::new(move |a, _| {
@@ -128,6 +136,10 @@ pub(super) fn open(a: &mut EditorApp, path: PathBuf) {
                 let c = &a.sh.cat;
                 let (title, body) = (c.t("project.not_project.title"), c.t("project.not_project.body"));
                 a.project_ui.notice = Some(Notice::Plain { title, body });
+            }
+            Err(_) if newer.get().is_some() => {
+                let (found, supported) = newer.get().unwrap_or_default();
+                a.project_ui.notice = Some(newer::notice(&a.sh.cat, found, supported));
             }
             Err(e) => plain(a, "project.open_failed.title", "project.open_failed.body", &e),
         }
@@ -258,6 +270,27 @@ mod tests {
         });
         let _ = std::fs::remove_file(&file);
         let _ = std::fs::remove_dir(&dir);
+    }
+
+    /// Also when the file says this version may read it: an edit could empty what only the newer one knows.
+    #[test]
+    fn a_file_of_a_newer_version_is_not_opened_in_the_page() {
+        let file = ddc_model::temp_path("ddc-web-newer", ".ddc", ddc_model::clock_nanos());
+        page(|a| {
+            let hash = a.ed.model.content_hash().unwrap();
+            let mut other = crate::editor::Editor::start_project().unwrap();
+            super::super::newer::tests::claim_newer(&other.model);
+            let bytes = other.model.with_file_bytes(<[u8]>::to_vec).unwrap();
+            std::fs::write(&file, &bytes).unwrap();
+            a.ed.draft_saved(a.ed.save_mark());
+            request_open(a, file.clone());
+            settle(a);
+            let Some(Notice::Plain { body, .. }) = &a.project_ui.notice else { panic!("no message") };
+            assert_eq!(*body, a.sh.cat.t("project.newer.page"));
+            assert_eq!(a.ed.model.content_hash().unwrap(), hash, "the open project stays");
+            assert_eq!(std::fs::read(&file).unwrap(), bytes);
+        });
+        let _ = std::fs::remove_file(&file);
     }
 
     #[test]
