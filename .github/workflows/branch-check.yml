@@ -68,6 +68,7 @@ env:
   # the same values as in ci.yml: rust-cache hashes them, other values never find the cache of main
   CARGO_TERM_COLOR: always
   CARGO_INCREMENTAL: "0"
+  DDC_PROP_CASES: "5000"
   RUST_TOOLCHAIN: "1.95.0"
 
 jobs:
