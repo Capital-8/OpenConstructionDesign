@@ -528,25 +528,44 @@ begin
   if Other <> '' then Log('another ddc comes first: ' + Other);
 end;
 
+// The path stands in its own box: a label cannot break a long folder name and would cut it off.
+// The box can be selected and copied.
 procedure CurPageChanged(CurPageID: Integer);
 var
-  Note, Other: String;
-  Bottom: Integer;
+  Note, Shown, Other: String;
+  Bottom, Below: Integer;
+  Box: TNewMemo;
 begin
   if CurPageID <> wpFinished then exit;
   Note := '';
-  if IsAdminInstallMode then Note := FmtMessage(CustomMessage('PathAllUsers'), [ExpandConstant('{app}\ddc.exe')])
-  else if PathFailed then Note := FmtMessage(CustomMessage('PathFailed'), [ExpandConstant('{app}\ddc.exe')])
-  else if WizardIsTaskSelected('addpath') then begin
+  Shown := '';
+  if IsAdminInstallMode or PathFailed then begin
+    if IsAdminInstallMode then Note := FmtMessage(CustomMessage('PathAllUsers'), [''])
+    else Note := FmtMessage(CustomMessage('PathFailed'), ['']);
+    Shown := ExpandConstant('{app}\ddc.exe');
+  end else if WizardIsTaskSelected('addpath') then begin
     Note := CustomMessage('PathRestart');
     Other := OtherDdc(ExpandConstant('{app}'));
-    if Other <> '' then Note := Note + #13#10 + FmtMessage(CustomMessage('PathOther'), [Other]);
+    if Other <> '' then begin
+      Note := Note + #13#10 + FmtMessage(CustomMessage('PathOther'), ['']);
+      Shown := Other;
+    end;
   end;
   if Note = '' then exit;
-  WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + Note;
+  WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + Trim(Note);
   WizardForm.FinishedLabel.AdjustHeight;
+  Below := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height;
+  if Shown <> '' then begin
+    Box := TNewMemo.Create(WizardForm);
+    Box.Parent := WizardForm.FinishedLabel.Parent;
+    Box.SetBounds(WizardForm.FinishedLabel.Left, Below + ScaleY(4), WizardForm.FinishedLabel.Width, ScaleY(46));
+    Box.ReadOnly := True;
+    Box.WantReturns := False;
+    Box.Text := Shown;
+    Below := Box.Top + Box.Height;
+  end;
   Bottom := WizardForm.RunList.Top + WizardForm.RunList.Height;
-  WizardForm.RunList.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
+  WizardForm.RunList.Top := Below + ScaleY(10);
   WizardForm.RunList.Height := Bottom - WizardForm.RunList.Top;
 end;
 
