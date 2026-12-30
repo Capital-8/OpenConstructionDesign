@@ -41,6 +41,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Library: a star on a card keeps the family among the favourites; favourites and recently used families stand over the sources.
 - Ramps and shafts in the project browser name their level and size.
 - The project browser lists the rooms of all levels, by level and number, with their areas.
+- Library: the cards take the whole width until one is picked; its details then open beside them.
 
 ### What changes in existing projects
 
