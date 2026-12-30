@@ -17,6 +17,8 @@ thread_local! {
     static SHOWN: Cell<bool> = const { Cell::new(false) };
     static HOST_KEEPS: Cell<bool> = const { Cell::new(false) };
     static COPY: Cell<bool> = const { Cell::new(false) };
+    /// What `navigator.storage` said: `false` once the browser may drop the copies.
+    static STORED: Cell<bool> = const { Cell::new(true) };
 }
 
 /// The editor has shown a frame: its language is the chosen one, before that it is the browser's.
@@ -31,7 +33,30 @@ pub fn host_keeps_work() {
 
 /// This browser holds a copy a reload would offer, or none any more.
 pub fn copy_kept(yes: bool) {
-    COPY.with(|k| k.set(yes));
+    // asked with the first copy, not on load: some browsers put the question to the person
+    if !COPY.with(|k| k.replace(yes)) && yes {
+        ask_storage(true);
+    }
+}
+
+/// Whether the browser keeps what is stored; a browser that cannot say counts as keeping it.
+pub fn storage_kept() -> bool {
+    STORED.with(Cell::get)
+}
+
+/// Reads `navigator.storage.persisted()`, or with `ask` requests that the storage be kept.
+pub fn ask_storage(ask: bool) {
+    let Some(storage) = web_sys::window().map(|w| w.navigator().storage()) else { return };
+    // no `navigator.storage` in a page without a secure context
+    if storage.is_undefined() {
+        return;
+    }
+    let Ok(said) = (if ask { storage.persist() } else { storage.persisted() }) else { return };
+    wasm_bindgen_futures::spawn_local(async move {
+        if let Ok(v) = wasm_bindgen_futures::JsFuture::from(said).await {
+            STORED.with(|s| s.set(v.as_bool() != Some(false)));
+        }
+    });
 }
 
 /// After a panic nothing is drawn any more: says so over the frozen picture, once per page.

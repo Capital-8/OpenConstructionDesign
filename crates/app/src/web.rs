@@ -363,9 +363,11 @@ impl WebEditor {
             runner.app_mut::<WebApp>().is_some_and(|mut w| {
                 crate::web_keep::now(&mut w.app);
                 let (ed, kept) = (&w.app.ed, &w.app.web_keep);
-                ed.is_dirty() && !kept.as_ref().is_some_and(|k| k.holds(ed.revision))
+                let held = kept.as_ref().is_some_and(|k| k.holds(ed.revision));
+                crate::web_keep::must_ask(ed.is_dirty(), held, crate::web_stop::storage_kept())
             })
         })?;
+        crate::web_stop::ask_storage(false);
         let runner = self.runner.clone();
         crate::web_stop::when_hidden(move || {
             if let Some(mut w) = runner.app_mut::<WebApp>() {

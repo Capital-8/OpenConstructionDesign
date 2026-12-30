@@ -333,6 +333,11 @@ pub(crate) fn ask(c: &Catalog, h: &Head, ctx: &egui::Context) -> Option<bool> {
     (open || discard).then_some(open)
 }
 
+/// Leaving is quiet only with the work safe: saved to a file, or in a copy the browser keeps.
+pub fn must_ask(unsaved: bool, copy_held: bool, storage_kept: bool) -> bool {
+    unsaved && !(copy_held && storage_kept)
+}
+
 #[cfg(test)]
 pub(crate) fn sample() -> Head {
     Head { v: VERSION, session: "old".into(), at: 1.0, parts: 1, bytes: 1, when: "14:32".into(), name: None }
@@ -341,6 +346,14 @@ pub(crate) fn sample() -> Head {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn leaving_asks_only_when_the_work_could_be_lost() {
+        assert!(!must_ask(false, false, false));
+        assert!(!must_ask(true, true, true));
+        assert!(must_ask(true, false, true));
+        assert!(must_ask(true, true, false));
+    }
     use ddc_geom::v2;
     use std::cell::RefCell;
     use std::rc::Rc;

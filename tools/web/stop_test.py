@@ -24,6 +24,7 @@ await init(); const ed = new WebEditor(); await ed.start("ddc", true, false); ed
 window.ED = ed;
 </script>"""
 NOTICE = "#ddc-editor-stopped"
+STORAGE = "Object.assign(navigator.storage, {{ persisted: async () => {0}, persist: async () => {0} }});"
 MINUTES = 60_000
 
 
@@ -49,6 +50,8 @@ class Page:
     def __init__(self, browser, url, check=None, shots=None, ctx=None):
         self.errs, self.asked, self.name, self.shots = [], [], getattr(check, "__name__", "page"), shots
         self.g = ctx.new_page() if ctx else browser.new_context(viewport={"width": 1400, "height": 900}).new_page()
+        # headless browsers do not keep storage: the checks say what the browser says
+        self.g.add_init_script(STORAGE.format("true"))
         if hasattr(check, "script"):
             self.g.add_init_script(check.script)
         self.g.on("pageerror", lambda e: self.errs.append(str(e)[:120]))
@@ -300,6 +303,19 @@ def no_storage(p):
     return ok and p.asked == ["beforeunload"] and p.alive(), [f"asked {p.asked}", *p.errs]
 
 
+def a_storage_the_browser_may_drop_asks_before_leaving(p):
+    p.g.mouse.click(700, 860)
+    p.edit()
+    p.later(MINUTES)
+    n = len(copies(p, lambda g: g))
+    p.g.reload()
+    p.started()
+    return n > 0 and p.asked == ["beforeunload"] and p.alive(), [f"copies {n}", f"asked {p.asked}", *p.errs]
+
+
+a_storage_the_browser_may_drop_asks_before_leaving.script = STORAGE.format("false")
+
+
 def a_full_storage_asks_before_leaving(p):
     return no_storage(p)
 
@@ -343,6 +359,7 @@ CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
     an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop,
     a_late_sample_does_not_replace_the_work, another_open_tab_keeps_its_copies, without_locks_work_survives_a_reload, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
+    a_storage_the_browser_may_drop_asks_before_leaving,
     undo_under_another_alphabet,
     a_lost_graphics_context_is_said,
 )
