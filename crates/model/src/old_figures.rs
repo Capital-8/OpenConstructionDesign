@@ -387,6 +387,8 @@ impl Model {
         }
         let due = older(&self.db, ROLLED_RULE).unwrap_or(false)
             && !self.db.is_readonly(rusqlite::MAIN_DB).unwrap_or(true)
+            // a view-only window: nothing may be written, not even this
+            && !self.query_only()
             && self.member_types().is_ok_and(|all| {
                 all.iter().any(|t| ddc_geom::steel::rolled::fillet_factor(&t.2) != 1.0)
             });
