@@ -31,6 +31,8 @@ pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     if !crate::schema::has_col(db, "opening", "reveal")? {
         db.execute_batch("ALTER TABLE opening ADD COLUMN reveal TEXT")?;
     }
+    // every edit asks whether any opening has a rule; partial: empty in a file without one
+    db.execute_batch("CREATE INDEX IF NOT EXISTS opening_reveal ON opening(id) WHERE reveal IS NOT NULL")?;
     Ok(())
 }
 
