@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Görüntüleme birimlerini ayarla: metrik veya İngiliz (fit-inç)",
  "api.cmd.insert_mep_fitting": "Hatta bağlantı parçası ekle: başka bir ölçüye geçiş veya uç kapağı",
  "api.cmd.edit_circuit": "Devreyi düzenle: kutuplar, yük türü, sigorta, kablo, yükler",
+ "api.cmd.list_hidden": "Bir görünümde elle gizlenenleri listele",
+ "api.cmd.set_view_hidden": "Öğeleri tek görünümde gizle veya yeniden göster",
  "api.cmd.set_view_visibility": "Bir görünümde kategoriyi göster veya gizle",
  "api.cmd.set_view_crop": "Bir görünümün kırpma bölgesini ayarla veya kaldır",
  "api.cmd.save_view3d": "Adlandırılmış bir 3B görünümü kamera, stil ve kesit kutusuyla kaydet veya sil",

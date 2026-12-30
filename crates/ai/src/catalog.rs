@@ -1628,6 +1628,20 @@ fn set_view_visibility() -> Schema {
     ])
 }
 
+fn list_hidden() -> Schema {
+    obj(vec![("view", desc("A view as set_view_visibility takes it", str_max(120)))])
+}
+
+fn set_view_hidden() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("view", desc("A view as set_view_visibility takes it", str_max(120))),
+        ("target", opt(target())),
+        ("show_all", opt(desc("true shows everything hidden by hand in the view again; give it instead of target", bool_()))),
+    ])
+}
+
 fn save_view3d() -> Schema {
     obj(vec![
         ("title", title()),
@@ -3623,6 +3637,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_project_units", "Plan: set the length unit of the project: the unit its IFC files are written in (m, mm, cm, ft, in). Lengths in the model stay in metres. Already so: no_effect.", set_project_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_display_units", "Plan: set the display units of the project, metric or imperial (feet-inches). The editor, the drawing sheets, PDF/DWG/SVG prints and schedules follow it; the model stays in metres. Not the IFC unit: that is set_project_units. Already so: no_effect.", set_display_units).plan_item().with_effect(Effect::Overwrites),
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
+    read("list_hidden", "What is hidden by hand in one view (Apply to view): the elements as category:ID and annotations as anno:ID.", list_hidden),
+    propose("set_view_hidden", "Plan: hide elements in one view only, or show everything hidden in it again; the view keeps it and its sheets and prints follow, schedules do not. One undo step.", set_view_hidden).plan_item().with_effect(Effect::Overwrites),
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
     read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
     propose("edit_boundary_links", "Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.", edit_boundary_links).plan_item().with_effect(Effect::Overwrites),
@@ -4215,6 +4231,7 @@ mod tests {
             "set_project_units",
             "set_display_units",
             "set_view_visibility",
+            "set_view_hidden",
             "edit_boundary_links",
             "tag_elements",
             "replace_text",
@@ -4505,6 +4522,7 @@ mod tests {
         "write_documents",
         "set_view_crop",
         "set_view_visibility",
+        "set_view_hidden",
         "save_view3d",
         "edit_groups",
         "edit_boundary_links",
@@ -4689,6 +4707,9 @@ mod tests {
         bad("edit_circuit", json!({ "title": "Kitchen", "panel": "comp:3" }));
         ok("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run", "visible": false }));
         bad("set_view_visibility", json!({ "title": "No ducts", "view": "L1", "category": "mep_run" }));
+        ok("list_hidden", json!({ "view": "L1" }));
+        ok("set_view_hidden", json!({ "title": "Show", "view": "L1", "show_all": true }));
+        bad("set_view_hidden", json!({ "title": "Show", "show_all": true }));
         ok("set_view_crop", json!({ "title": "Core", "view": "level:1", "crop": [0.0, 0.0, 6.0, 6.0] }));
         ok("set_view_crop", json!({ "title": "Whole", "view": "L1", "clear": true }));
         ok("set_view_crop", json!({ "title": "Near", "view": "view:3", "far": 4.5 }));

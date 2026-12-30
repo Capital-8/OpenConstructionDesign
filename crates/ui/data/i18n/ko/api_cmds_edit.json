@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "표시 단위 설정: 미터법 또는 야드파운드법(피트-인치)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "뷰에서 직접 숨긴 항목 나열",
+ "api.cmd.set_view_hidden": "한 뷰에서 요소를 숨기거나 다시 표시",
  "api.cmd.set_view_visibility": "뷰에서 범주 표시 또는 숨기기",
  "api.cmd.set_view_crop": "뷰의 자르기 영역 설정 또는 해제",
  "api.cmd.save_view3d": "카메라, 스타일, 단면 상자를 포함한 이름 있는 3D 뷰를 저장하거나 삭제",

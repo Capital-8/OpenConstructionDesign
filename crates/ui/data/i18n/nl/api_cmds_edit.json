@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "De weergave-eenheden instellen: metrisch of Engels (voet en inch)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "Lijst van wat handmatig in een aanzicht is verborgen",
+ "api.cmd.set_view_hidden": "Elementen in één aanzicht verbergen of weer tonen",
  "api.cmd.set_view_visibility": "Een categorie in een weergave tonen of verbergen",
  "api.cmd.set_view_crop": "Het bijsnijdgebied van een weergave instellen of wissen",
  "api.cmd.save_view3d": "Een benoemde 3D-weergave met camera, stijl en snijbox opslaan of verwijderen",

@@ -1583,6 +1583,36 @@
   "writes": true
  },
  {
+  "id": "list_hidden",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "list_hidden",
+    "args": {
+     "view": "3d"
+    }
+   }
+  ],
+  "writes": false
+ },
+ {
+  "id": "set_view_hidden",
+  "base": "house",
+  "calls": [
+   {
+    "tool": "set_view_hidden",
+    "args": {
+     "title": "No walls here",
+     "view": "3d",
+     "target": {
+      "filter": "wall"
+     }
+    }
+   }
+  ],
+  "writes": true
+ },
+ {
   "id": "save_view3d",
   "base": "house",
   "calls": [
