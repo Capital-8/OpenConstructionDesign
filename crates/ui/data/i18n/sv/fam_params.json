@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Alla av denna typ: {n}",
+ "fam_params.only_one": "Bara denna",
+ "fam_params.only_these": "Bara dessa: {n}",
+ "fam_params.changed": "Ändrade element: {n}",
+ "fam_params.rename": "Byt namn till {name}",
+ "fam_params.formula_all": "En formel gäller hela familjen: välj alla av denna typ.",
  "fam_params.body": "Kropp",
  "fam_params.condition": "Villkor",
  "fam_params.copy": "Kopiera tabell",

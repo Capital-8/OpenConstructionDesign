@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Semua dengan tipe ini: {n}",
+ "fam_params.only_one": "Hanya ini",
+ "fam_params.only_these": "Hanya ini: {n}",
+ "fam_params.changed": "Elemen diubah: {n}",
+ "fam_params.rename": "Ubah nama menjadi {name}",
+ "fam_params.formula_all": "Rumus berlaku untuk seluruh keluarga: pilih semua dengan tipe ini.",
  "fam_params.body": "Badan",
  "fam_params.condition": "Kondisi",
  "fam_params.copy": "Salin tabel",

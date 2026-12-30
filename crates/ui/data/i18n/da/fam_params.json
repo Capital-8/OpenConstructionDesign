@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Alle af denne type: {n}",
+ "fam_params.only_one": "Kun denne",
+ "fam_params.only_these": "Kun disse: {n}",
+ "fam_params.changed": "Ændrede elementer: {n}",
+ "fam_params.rename": "Omdøb til {name}",
+ "fam_params.formula_all": "En formel gælder hele familien: vælg alle af denne type.",
  "fam_params.body": "Krop",
  "fam_params.condition": "Betingelse",
  "fam_params.copy": "Kopiér tabel",

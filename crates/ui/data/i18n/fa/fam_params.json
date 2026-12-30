@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "همه موارد این نوع: {n}",
+ "fam_params.only_one": "فقط همین",
+ "fam_params.only_these": "فقط این‌ها: {n}",
+ "fam_params.changed": "عناصر تغییریافته: {n}",
+ "fam_params.rename": "تغییر نام به {name}",
+ "fam_params.formula_all": "فرمول به کل خانواده تعلق دارد: همه موارد این نوع را انتخاب کنید.",
  "fam_params.body": "بدنه",
  "fam_params.condition": "شرط",
  "fam_params.copy": "کپی جدول",

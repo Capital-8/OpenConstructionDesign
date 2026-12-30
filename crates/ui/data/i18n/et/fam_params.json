@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Kõik seda tüüpi: {n}",
+ "fam_params.only_one": "Ainult see",
+ "fam_params.only_these": "Ainult need: {n}",
+ "fam_params.changed": "Muudetud elemente: {n}",
+ "fam_params.rename": "Nimeta ümber: {name}",
+ "fam_params.formula_all": "Valem kuulub kogu perekonnale: valige kõik seda tüüpi.",
  "fam_params.body": "Sisu",
  "fam_params.condition": "Tingimus",
  "fam_params.copy": "Kopeeri tabel",

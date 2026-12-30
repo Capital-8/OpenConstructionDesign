@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "اس قسم کے سب: {n}",
+ "fam_params.only_one": "صرف یہ",
+ "fam_params.only_these": "صرف یہ {n}",
+ "fam_params.changed": "تبدیل شدہ عناصر: {n}",
+ "fam_params.rename": "نام بدل کر {name} رکھیں",
+ "fam_params.formula_all": "فارمولا پوری فیملی کا ہے: اس قسم کے سب منتخب کریں۔",
  "fam_params.body": "باڈی",
  "fam_params.condition": "شرط",
  "fam_params.copy": "ٹیبل کاپی کریں",

@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Svi ovog tipa: {n}",
+ "fam_params.only_one": "Samo ovaj",
+ "fam_params.only_these": "Samo ovi: {n}",
+ "fam_params.changed": "Promijenjenih elemenata: {n}",
+ "fam_params.rename": "Preimenuj u {name}",
+ "fam_params.formula_all": "Formula pripada cijeloj obitelji: odaberite sve ovog tipa.",
  "fam_params.body": "Tijelo",
  "fam_params.condition": "Uvjet",
  "fam_params.copy": "Kopiraj tablicu",

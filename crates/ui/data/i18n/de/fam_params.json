@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Alle dieses Typs: {n}",
+ "fam_params.only_one": "Nur dieses",
+ "fam_params.only_these": "Nur diese: {n}",
+ "fam_params.changed": "Geänderte Elemente: {n}",
+ "fam_params.rename": "In {name} umbenennen",
+ "fam_params.formula_all": "Eine Formel gehört zur ganzen Familie: Wählen Sie alle dieses Typs.",
  "fam_params.title": "Familienparameter",
  "fam_params.types": "Typen",
  "fam_params.tip_type": "Typparameter: Jedes Exemplar dieses Typs folgt. Mit = beginnen für eine Formel, z. B. = Breite / 2 - 50 mm",

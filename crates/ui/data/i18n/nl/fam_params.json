@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Alle van dit type: {n}",
+ "fam_params.only_one": "Alleen deze",
+ "fam_params.only_these": "Alleen deze {n}",
+ "fam_params.changed": "Gewijzigde elementen: {n}",
+ "fam_params.rename": "Hernoemen naar {name}",
+ "fam_params.formula_all": "Een formule geldt voor de hele familie: kies alle van dit type.",
  "fam_params.body": "Lichaam",
  "fam_params.condition": "Voorwaarde",
  "fam_params.copy": "Tabel kopiëren",
