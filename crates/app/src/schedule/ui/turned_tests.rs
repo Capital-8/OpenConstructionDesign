@@ -188,6 +188,53 @@ fn a_number_at_the_edge_is_shortened_not_cut() {
     assert_eq!(cut, [false, true, true, false, true, true], "whole in the pane, shortened at both edges");
 }
 
+/// The pane's edge covers a header without shortening it; a narrow column shortens it, and both
+/// ask for the tooltip.
+#[test]
+fn a_header_at_the_edge_is_covered_not_shortened() {
+    let (ctx, mut th) = driven_ctx();
+    for turned in [false, true] {
+        for (width, pane, tip, short) in [
+            (160.0, 150.0..=800.0, false, false),
+            (160.0, 330.0..=800.0, true, false),
+            (160.0, 150.0..=230.0, true, false),
+            (48.0, 150.0..=800.0, true, true),
+        ] {
+            let mut cut = false;
+            let p = pass_on(&ctx, &mut th, egui::Id::new("none"), SCREEN, vec![], &mut |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let font = egui::TextStyle::Body.resolve(ui.style());
+                    let xs = [0.0, width];
+                    let lay = cols::Lay { xs: &xs, span: egui::Rangef::new(200.0, 200.0 + width), turned };
+                    ui.set_clip_rect(Rect::from_x_y_ranges(pane.clone(), 0.0..=400.0));
+                    let r = lay.cell(0, egui::Rangef::new(100.0, 124.0));
+                    cut = lay.paint_head(ui, r, "Phase created", font, egui::Color32::WHITE, false);
+                });
+            });
+            assert_eq!((cut, !p.elided.is_empty()), (tip, short), "{turned} {width} {pane:?}: {:?}", p.elided);
+        }
+    }
+}
+
+/// A column nobody has set a width for opens as wide as its header, of text too.
+#[test]
+fn a_column_opens_no_narrower_than_its_header() {
+    for lang in [Lang::En, Lang::Ar] {
+        crate::with_test_locale(lang, || {
+            let (_e, mut d) = Desk::new(lang);
+            let title = "W".repeat(24);
+            for &j in &d.cols {
+                d.v.table.as_mut().unwrap().cols[j].title = title.clone();
+            }
+            d.v.widened = false;
+            d.pass(vec![]);
+            let p = d.pass(vec![]);
+            assert!(p.text.iter().any(|s| s.contains(&title)), "{lang:?}: {:?}", p.text);
+            assert!(!p.elided.iter().any(|s| s.contains("WW")), "{lang:?}: {:?}", p.elided);
+        });
+    }
+}
+
 /// A schedule opens wide enough for its numbers; in a column made narrow the number of a row, of a
 /// group and of the total is shortened and its tooltip has the whole of it.
 #[test]

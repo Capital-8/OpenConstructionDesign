@@ -127,6 +127,13 @@ pub fn paint_shown(ui: &Ui, rect: Rect, text: &str, font: FontId, color: Color32
     paint_in(ui, Rect::from_x_y_ranges(min..=max, rect.y_range()), text, font, color, align)
 }
 
+/// As [`paint_in`], for a column header: the edge of a scrolled pane covers it as it stands, only a
+/// narrow column shortens it. Returns true if the text is not whole or not all in sight.
+pub fn paint_head(ui: &Ui, rect: Rect, text: &str, font: FontId, color: Color32, align: Align) -> bool {
+    let shows = ui.clip_rect().x_range().shrink(ui.visuals().clip_rect_margin);
+    paint_in(ui, rect, text, font, color, align) || rect.left() < shows.min || rect.right() > shows.max
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

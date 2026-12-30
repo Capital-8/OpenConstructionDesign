@@ -139,14 +139,35 @@ impl Lay<'_> {
         color: egui::Color32,
         right: bool,
     ) -> bool {
-        let mut inner = cell.shrink2(Vec2::new(PAD.min(cell.width() / 2.0), 0.0));
+        let mut inner = Self::inner(cell);
         if self.turned {
             inner.max.x = (inner.max.x - indent).max(inner.min.x);
         } else {
             inner.min.x = (inner.min.x + indent).min(inner.max.x);
         }
-        let al = if right || self.turned { egui::Align::Max } else { egui::Align::Min };
-        ddc_ui::widgets::text::paint_shown(ui, inner, text, font, color, al)
+        ddc_ui::widgets::text::paint_shown(ui, inner, text, font, color, self.side(right))
+    }
+
+    /// The header over a column of cells: the pane's edge covers it, only a narrow column
+    /// shortens it.
+    pub fn paint_head(
+        &self,
+        ui: &egui::Ui,
+        cell: Rect,
+        text: &str,
+        font: egui::FontId,
+        color: egui::Color32,
+        right: bool,
+    ) -> bool {
+        ddc_ui::widgets::text::paint_head(ui, Self::inner(cell), text, font, color, self.side(right))
+    }
+
+    fn inner(cell: Rect) -> Rect {
+        cell.shrink2(Vec2::new(PAD.min(cell.width() / 2.0), 0.0))
+    }
+
+    fn side(&self, right: bool) -> egui::Align {
+        if right || self.turned { egui::Align::Max } else { egui::Align::Min }
     }
 }
 
@@ -257,6 +278,17 @@ pub(super) fn edge_widget(
     }
 }
 
+/// Width of `s` as painted: shaped letters are not as wide as the written ones.
+fn text_width(ui: &egui::Ui, s: &str, font: &egui::FontId) -> f32 {
+    let shown = ddc_ui::rtl::display(s).into_owned();
+    ui.painter().layout_no_wrap(shown, font.clone(), egui::Color32::PLACEHOLDER).size().x
+}
+
+/// Width of a column that shows its header whole, with the mark of the sorted column.
+fn head_width(ui: &egui::Ui, c: &Col, u: Units, font: &egui::FontId) -> f32 {
+    autofit(&[text_width(ui, &format!("{} ▲", header(c, u)), font).ceil()], MIN_W, MAX_W)
+}
+
 impl View {
     /// Widths of all table columns on the current tab.
     pub(super) fn col_widths(&self) -> Vec<f32> {
@@ -291,15 +323,9 @@ impl View {
         let Some(tb) = self.table.as_ref() else {
             return MIN_W;
         };
-        // as painted: shaped letters are not as wide as the written ones
-        let measure = |s: String| {
-            ui.painter()
-                .layout_no_wrap(ddc_ui::rtl::display(&s).into_owned(), font.clone(), egui::Color32::PLACEHOLDER)
-                .size()
-                .x
-        };
+        let measure = |s: String| text_width(ui, &s, font);
         let c = &tb.cols[j];
-        let mut ws = vec![measure(format!("{} ▲", header(c, u)))];
+        let mut ws = vec![head_width(ui, c, u, font) - 2.0 * PAD];
         let shown = self.ord.iter().take(FIT_ROWS).map(|&i| fmt(&tb.rows[i as usize].vals[j], c.kind, u));
         if !c.kind.numeric() {
             ws.extend(shown.map(measure));
@@ -327,16 +353,16 @@ impl View {
         autofit(&ws, MIN_W, MAX_W)
     }
 
-    /// Widens the columns of numbers nobody has set a width for, so that a schedule opens with its
-    /// numbers whole.
-    pub(super) fn widen_numbers(&mut self, ui: &egui::Ui, u: Units, font: &egui::FontId) {
+    /// Widens the columns nobody has set a width for, so that a schedule opens with its headers
+    /// and its numbers whole.
+    pub(super) fn widen_cols(&mut self, ui: &egui::Ui, u: Units, font: &egui::FontId) {
         if std::mem::replace(&mut self.widened, true) {
             return;
         }
         let stored = &self.tabs[self.cat.index()].widths;
         let need: Vec<(usize, f32)> = self.table.iter().flat_map(|tb| tb.cols.iter().enumerate())
-            .filter(|(_, c)| c.kind.numeric() && !stored.contains_key(&c.key))
-            .map(|(j, _)| (j, self.fit_width(ui, j, u, font)))
+            .filter(|(_, c)| !stored.contains_key(&c.key))
+            .map(|(j, c)| (j, if c.kind.numeric() { self.fit_width(ui, j, u, font) } else { head_width(ui, c, u, font) }))
             .collect();
         let Some(tb) = self.table.as_mut() else { return };
         for (j, w) in need {
