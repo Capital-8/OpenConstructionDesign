@@ -10,7 +10,7 @@ use ddc_geom::nurbs::{self, Trim};
 use ddc_geom::sketch::{Sketch, SketchCurve};
 use ddc_geom::wall_edit::Sweep;
 use ddc_geom::{v2, v3};
-use ddc_io::ifc::patch::{has_changes, patch_file, REASON_HOLES};
+use ddc_io::ifc::patch::{has_changes, patch_file, PatchError, REASON_HOLES};
 use ddc_io::ifc::{export_ifc, import_ifc, import_ifc_file};
 use ddc_model::{
     BeamLayout, BeamSystemSpec, BraceSpec, FootingSpec, FootingStep, FreeformSpec, Just, LayerSpec, Model, OpeningHost, OpeningSpec, PasteOpts, PlaceLevel, RaftSpec,
@@ -81,6 +81,18 @@ fn drained(m: &mut Model) {
     let t = TaperSpec { level, slab: None, ring, offset: 0.0, slope: 0.02, t_min: 0.05, axis, material: None };
     let t = m.add_taper(&t).unwrap();
     m.add_drain(t, (3.0, 2.0)).unwrap();
+}
+
+/// A room of its own four walls.
+fn room(m: &mut Model) {
+    let wall_type = one(m, "SELECT MIN(id) FROM wall_type");
+    let level = level(m);
+    let p = ring(40.0, 0.0, 5.0, 4.0);
+    for k in 0..4 {
+        let (a, b) = (p[k], p[(k + 1) % 4]);
+        m.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+    }
+    m.add_room(&RoomSpec { level, name: "R".into(), number: "1".into(), point: (42.0, 2.0), height: 2.7 }).unwrap();
 }
 
 type Build = fn(&mut Model);
@@ -246,12 +258,6 @@ const NAMED: &[(&str, Build)] = &[
     ("mep_system", |m| {
         m.add_mep_system("SA-1", SystemKind::SupplyAir).unwrap();
     }),
-    ("zone", |m| {
-        let level = level(m);
-        let room = RoomSpec { level, name: "R".into(), number: "1".into(), point: (1.0, 1.0), height: 2.7 };
-        let room = m.add_room(&room).unwrap();
-        m.add_zone(&ZoneSpec { name: "Fire 1".into(), rooms: vec![room] }).unwrap();
-    }),
 ];
 
 /// What a save over the source did with row `id` of `table`.
@@ -259,6 +265,8 @@ const NAMED: &[(&str, Build)] = &[
 enum Fate {
     Written,
     Named,
+    /// The source is left alone and the project is written whole beside it.
+    Refused,
     Silent,
 }
 
@@ -293,7 +301,10 @@ fn fate_on(table: &str, more: Build, build: Build) -> Fate {
     let id = one(&m, &format!("SELECT MAX(id) FROM {table}"));
 
     let changed = has_changes(&m, &key, &src).unwrap();
-    let p = patch_file(&m, &key, &src, &out, None).unwrap();
+    let p = match patch_file(&m, &key, &src, &out, None) {
+        Err(PatchError::Doubt { .. }) if changed => return Fate::Refused,
+        p => p.unwrap(),
+    };
     let named = p.will_not.iter().enumerate().any(|(i, w)| w.0 == table && p.rows.get(&i) == Some(&id));
     let linked = p.linked.iter().any(|l| l.0 == table && l.1 == id);
     let mut back = Model::open(":memory:").unwrap();
@@ -323,6 +334,18 @@ fn a_new_element_of_any_kind_is_in_the_source_or_named_as_not_written() {
             wrong.push(format!("{table}: {f:?}, not named"));
         }
     }
+    // of a room the file has; a new room is a part of its storey, which the patch does not touch
+    let zone = fate_on("zone", room, |m| {
+        let room = one(m, "SELECT id FROM room");
+        m.add_zone(&ZoneSpec { name: "Fire 1".into(), rooms: vec![room] }).unwrap();
+    });
+    if zone != Fate::Named {
+        wrong.push(format!("zone: {zone:?}, not named"));
+    }
+    let new_room = fate("room", room);
+    if new_room != Fate::Refused {
+        wrong.push(format!("room: {new_room:?}, not refused"));
+    }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
@@ -331,10 +354,11 @@ fn skylight(m: &mut Model) {
     m.add_skylight(&SkylightSpec { roof, center: (3.0, 1.0), width: 1.0, length: 1.2, curb: 0.15 }).unwrap();
 }
 
+/// Pasted in place: alone, a skylight stays on the roof it was copied from.
 fn copied(m: &mut Model, table: &str) {
     let id = one(m, &format!("SELECT MIN(id) FROM {table}"));
     let clip = m.clip_copy(&[(table, id)]).unwrap();
-    let r = m.clip_paste(&clip, &PasteOpts { dx: 3.0, dy: 0.0, level: PlaceLevel::Same }).unwrap();
+    let r = m.clip_paste(&clip, &PasteOpts { dx: 0.0, dy: 0.0, level: PlaceLevel::Same }).unwrap();
     assert!(r.skipped.is_empty(), "{:?}", r.skipped);
 }
 
