@@ -75,7 +75,7 @@ pub(super) fn sag_mm(stuff: Stuff, s: &MemberShape, d: &Demand) -> Option<f64> {
     let e = match stuff {
         Stuff::Steel => E_STEEL,
         Stuff::Timber => E_TIMBER,
-        Stuff::Concrete => return None,
+        Stuff::Concrete | Stuff::Other => return None,
     };
     Some(5.0 / 48.0 * d.mk * d.bend * d.l * d.l / (e * of_shape(s).iy.max(1e-12)) * 1000.0)
 }
@@ -132,6 +132,7 @@ pub(super) fn use_of(stuff: Stuff, s: &MemberShape, d: &Demand) -> (f64, &'stati
             let eff = (h - 0.05).max(0.05);
             vec![(d.m / (b * eff * eff * MU_C), "bending"), (d.v / (b * eff * TAU_C), "shear"), (d.l / h / 18.0, "depth")]
         }
+        (Stuff::Other, _) => vec![(f64::INFINITY, "unknown material")],
     };
     all.into_iter().fold((0.0, "nothing"), |a, x| if x.0 > a.0 { x } else { a })
 }
@@ -204,6 +205,7 @@ fn series(stuff: Stuff, column: bool, like: &MemberShape) -> Vec<Section> {
                 rect("Glulam", b, h, "Timber")
             })
             .collect(),
+        (Stuff::Other, ..) => vec![],
     }
 }
 
@@ -425,9 +427,14 @@ pub(super) fn peak_factor(len: f64, loads: &[(f64, f64)]) -> f64 {
 
 /// Width and depth of a strip for `n` kN per metre under a wall `t` thick.
 pub(super) fn strip(n: f64, soil: f64, t: f64) -> (f64, f64) {
+    strip_under(n, soil, t, t)
+}
+
+/// The same under a layered wall `t` thick of which `core` carries: the strip reaches out from it.
+pub(super) fn strip_under(n: f64, soil: f64, t: f64, core: f64) -> (f64, f64) {
     let w = to(1.1 * n / soil, 0.1).max(to(t + 0.2, 0.1)).max(0.5);
     // shear along a line at the effective depth from the wall: q (out - d) <= TAU_LINE d
-    let (q, out) = (factored(n) / w, (w - t) / 2.0);
+    let (q, out) = (factored(n) / w, (w - core) / 2.0);
     let shear = q * out / (TAU_LINE + q) + UNDER_D;
     (w, to(out.max(0.4).max(shear), 0.05))
 }

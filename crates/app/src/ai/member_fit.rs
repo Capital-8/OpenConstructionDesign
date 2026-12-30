@@ -8,7 +8,7 @@
 use super::exec::{ModelStep, NewResolved};
 use super::plan::{CompileCx, ElRef, IdOrNew, NewElem, PlanError};
 use super::rows;
-use ddc_model::{MemberShape, Model};
+use ddc_model::{MatKind, MemberShape, Model};
 use std::collections::HashMap;
 
 pub(super) type P = (f64, f64, f64);
@@ -378,23 +378,23 @@ pub(super) enum Stuff {
     Steel,
     Concrete,
     Timber,
+    /// Masonry and what is not recognised: no rules here size it.
+    Other,
 }
 
-pub(super) fn stuff(material: &str) -> Stuff {
-    let m = material.to_lowercase();
-    if ["concrete", "beton", "béton", "hormig"].iter().any(|w| m.contains(w)) {
-        Stuff::Concrete
-    } else if ["timber", "wood", "glulam", "holz", "madera", "c24", "gl2"].iter().any(|w| m.contains(w)) {
-        Stuff::Timber
-    } else {
-        Stuff::Steel
+pub(super) fn stuff_of(kind: MatKind) -> Stuff {
+    match kind {
+        MatKind::Concrete => Stuff::Concrete,
+        MatKind::Steel => Stuff::Steel,
+        MatKind::Timber => Stuff::Timber,
+        MatKind::Masonry | MatKind::Insulation | MatKind::Unknown => Stuff::Other,
     }
 }
 
 /// A section fit for a member of `length`: no solid steel bar, slenderness within reach.
-fn sane(column: bool, length: f64, shape: &MemberShape, material: &str) -> bool {
+fn sane(column: bool, length: f64, shape: &MemberShape, kind: Stuff) -> bool {
     let solid = matches!(shape, MemberShape::Rect { .. } | MemberShape::Circle { .. });
-    if solid && stuff(material) == Stuff::Steel && shape.area() > 0.01 {
+    if solid && kind == Stuff::Steel && shape.area() > 0.01 {
         return false;
     }
     let (b, h) = shape.size();
@@ -443,8 +443,8 @@ fn pick(column: bool, length: f64, kind: Stuff) -> (String, MemberShape, String)
             let h = up((length / 17.0).max(0.16), 0.04).min(1.6);
             rect("Glulam", if h <= 0.48 { 0.14 } else { 0.2 }, h, "Timber")
         }
-        (Stuff::Steel, true) => steel(rolled("HEB", &HEB, (length / 25.0).max(0.16))),
-        (Stuff::Steel, false) => {
+        (Stuff::Steel | Stuff::Other, true) => steel(rolled("HEB", &HEB, (length / 25.0).max(0.16))),
+        (Stuff::Steel | Stuff::Other, false) => {
             // the deepest IPE serves up to a little past its depth before a deep HEA is taken
             let d = (length / 25.0).max(0.12);
             steel(if d > 0.65 { rolled("HEA", &HEA_DEEP, d) } else { rolled("IPE", &IPE, d.min(0.6)) })
@@ -502,10 +502,17 @@ fn sized_type(cx: &mut CompileCx<'_>, out: &mut Vec<ModelStep>, column: bool, le
     let last = last.and_then(|id| types.iter().find(|t| t.0 == id));
     // like the last member of its kind, else (none yet) the model's first type, when it fits
     let like = if last.is_some() { last } else { types.first() };
-    if let Some(t) = like.filter(|t| fits(column, length, &t.2, &t.3)) {
+    // steel only in a model without types; a material no rule here sizes keeps its own section
+    let kind = match like {
+        Some(t) => {
+            let kinds = cx.ed.model.material_kinds([t.3.as_str()])?;
+            stuff_of(kinds.get(&t.3).copied().unwrap_or(MatKind::Unknown))
+        }
+        None => Stuff::Steel,
+    };
+    if let Some(t) = like.filter(|t| kind == Stuff::Other || fits(column, length, &t.2, kind)) {
         return Ok(t.0);
     }
-    let kind = like.map_or(Stuff::Steel, |t| stuff(&t.3));
     let (name, shape, material) = pick(column, length, kind);
     if let Some(t) = types.iter().find(|t| t.1 == name) {
         return Ok(t.0);
@@ -524,9 +531,9 @@ fn depth(column: bool, s: &MemberShape) -> f64 {
 }
 
 /// An existing section serves a member that names no type: sane, and near the sized depth.
-fn fits(column: bool, length: f64, shape: &MemberShape, material: &str) -> bool {
-    let want = depth(column, &pick(column, length, stuff(material)).1);
-    sane(column, length, shape, material) && (0.75..=1.75).contains(&(depth(column, shape) / want.max(1e-3)))
+fn fits(column: bool, length: f64, shape: &MemberShape, kind: Stuff) -> bool {
+    let want = depth(column, &pick(column, length, kind).1);
+    sane(column, length, shape, kind) && (0.75..=1.75).contains(&(depth(column, shape) / want.max(1e-3)))
 }
 
 #[cfg(test)]
@@ -543,16 +550,16 @@ mod tests {
         assert_eq!(pick(false, 7.2, Stuff::Concrete).0, "Concrete 300x600");
         assert_eq!(pick(false, 8.0, Stuff::Timber).0, "Glulam 140x480");
         for (column, l, k) in [(false, 6.0, Stuff::Steel), (true, 8.0, Stuff::Steel), (false, 7.2, Stuff::Concrete)] {
-            let (_, s, m) = pick(column, l, k);
-            assert!(sane(column, l, &s, &m), "{column} {l} {k:?}");
+            let (_, s, _) = pick(column, l, k);
+            assert!(sane(column, l, &s, k), "{column} {l} {k:?}");
         }
-        assert!(!sane(false, 6.0, &MemberShape::Rect { b: 0.4, h: 0.4 }, "Steel"), "a solid steel bar");
-        assert!(!sane(false, 30.0, &MemberShape::Rect { b: 0.3, h: 0.5 }, "Concrete"), "too slender");
+        assert!(!sane(false, 6.0, &MemberShape::Rect { b: 0.4, h: 0.4 }, Stuff::Steel), "a solid steel bar");
+        assert!(!sane(false, 30.0, &MemberShape::Rect { b: 0.3, h: 0.5 }, Stuff::Concrete), "too slender");
         assert_eq!(pick(false, 15.07, Stuff::Steel).0, "IPE 600", "a portal rafter");
-        let (_, heb, m) = pick(true, 8.0, Stuff::Steel);
-        assert!(!fits(false, 6.0, &steel("IPE 600".into()).1, &m), "a purlin is no rafter");
-        assert!(fits(false, 6.0, &steel("IPE 270".into()).1, &m));
-        assert!(fits(true, 8.0, &heb, &m));
+        let (_, heb, _) = pick(true, 8.0, Stuff::Steel);
+        assert!(!fits(false, 6.0, &steel("IPE 600".into()).1, Stuff::Steel), "a purlin is no rafter");
+        assert!(fits(false, 6.0, &steel("IPE 270".into()).1, Stuff::Steel));
+        assert!(fits(true, 8.0, &heb, Stuff::Steel));
     }
 
     #[test]
