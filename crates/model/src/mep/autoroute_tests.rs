@@ -1056,44 +1056,56 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
 /// A storey planned in two steps: the connection of the board carries the cables of both.
 #[test]
 fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
-    // the widest carrier after the first step alone, untold and told
-    let mut widest = vec![];
-    for told in [false, true] {
+    let part = |later: &[(i64, String)]| LayoutPart {
+        layer: 2.7,
+        ceiling: 3.0,
+        soffit: 3.0,
+        riser: (0.0, 1_000.0, 2),
+        lowest: true,
+        later: later.to_vec(),
+        ..LayoutPart::default()
+    };
+    // a circuit each
+    let loaded = || {
         let (mut m, l, panel, sockets) = office();
         let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
-        // a circuit each
         for (c, port) in &devs {
             m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
         }
+        (m, l, panel, devs)
+    };
+    let step = |m: &mut Model, l: i64, panel: i64, d: &[(i64, String)], later: &[(i64, String)], hang: bool| {
+        let power = Some(("Power", (8.0, 1.0), hang));
+        let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part(later)), power).unwrap();
+        assert!(plan.metrics.failed.is_empty(), "{:?}", plan.metrics.failed);
+        m.mep_build(&plan.build).unwrap();
+    };
+    for told in [false, true] {
+        let (mut m, l, panel, devs) = loaded();
         let (first, second) = devs.split_at(2);
-        let part = |later: &[(i64, String)]| LayoutPart {
-            layer: 2.7,
-            ceiling: 3.0,
-            soffit: 3.0,
-            riser: (0.0, 1_000.0, 2),
-            lowest: true,
-            later: later.to_vec(),
-            ..LayoutPart::default()
-        };
-        let at = (8.0, 1.0);
-        let steps = [(first, if told { second } else { &[] }, true), (second, &[][..], false)];
-        for (d, later, hang) in steps {
-            let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part(later)), Some(("Power", at, hang))).unwrap();
-            assert!(plan.metrics.failed.is_empty(), "told {told}: {:?}", plan.metrics.failed);
-            m.mep_build(&plan.build).unwrap();
-            if hang {
-                let area = |id: i64| match m.mep_run(id).unwrap().section.envelope() {
-                    Shape::Round { d } => std::f64::consts::PI * d * d / 4.0,
-                    Shape::Rect { w, h } | Shape::Oval { w, h } => w * h,
-                };
-                widest.push(m.mep_runs(None).unwrap().into_iter().map(area).fold(0.0, f64::max));
-            }
-        }
+        step(&mut m, l, panel, first, if told { second } else { &[] }, true);
+        step(&mut m, l, panel, second, &[], false);
         let fill = m.mep_cable_fill().unwrap().runs;
         let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
-        assert_eq!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, told, "told {told}: {worst:?}");
+        assert!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, "told {told}: {worst:?}");
     }
-    assert!(widest[1] > widest[0], "room is kept for the circuits still to come: {widest:?}");
+    // the widest carrier after the first step alone: circuits still to come, more than the
+    // smallest tray holds, widen it
+    let widest = [0, 3].map(|times| {
+        let (mut m, l, panel, devs) = loaded();
+        let (first, second) = devs.split_at(2);
+        step(&mut m, l, panel, first, &second.repeat(times), true);
+        let area = |id: i64| match m.mep_run(id).unwrap().section.envelope() {
+            Shape::Round { d } => PI * d * d / 4.0,
+            Shape::Rect { w, h } | Shape::Oval { w, h } => w * h,
+        };
+        m.mep_runs(None).unwrap().into_iter().map(area).fold(0.0, f64::max)
+    });
+    // three times eighteen circuits of at least a 10 mm cable each would overfill the carrier of
+    // a step that was not told of them
+    let need = 54.0 * PI * 0.01 * 0.01 / 4.0;
+    let room = widest.map(|a| a * crate::mep::cable_fill_limit());
+    assert!(room[0] < need && need <= room[1], "need {need}, room {room:?}");
 }
 
 /// A board whose load no feeder carries is named; the runs of the rest are still counted.
