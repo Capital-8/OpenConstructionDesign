@@ -3463,6 +3463,22 @@ impl<'a> Paster<'a> {
     }
 }
 
+/// A copy of a variant element stays in its variant: else it would be counted in the main model.
+fn keep_variants(db: &Connection, snaps: &mut Snapshots, pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
+    if !has_table(db, "option_member")? {
+        return Ok(());
+    }
+    snaps.watermark(db, "option_member")?;
+    let mut st = db.prepare_cached(
+        "INSERT OR IGNORE INTO option_member(kind,ref,option_id) \
+         SELECT kind,?3,option_id FROM option_member WHERE kind=?1 AND ref=?2",
+    )?;
+    for (table, old, new) in pairs {
+        st.execute(rusqlite::params![table, old, new])?;
+    }
+    Ok(())
+}
+
 /// Whether another room of its level has the number of room `id`.
 fn number_taken(db: &Connection, id: i64) -> Result<bool, Error> {
     let sql = "SELECT 1 FROM room a JOIN room b ON b.level=a.level AND b.number=a.number AND b.id<>a.id \
@@ -3491,6 +3507,10 @@ fn paste_in(
     let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
     crate::groups::paste_instances(db, snaps, clip, &p, o)?;
     crate::gap_rule::pasted(db, snaps, &clip.gaps, &p.new_pairs())?;
+    // a group definition has no live originals; another project has no such variants
+    if clip.project != THIS_MODEL && same_project(db, clip)? {
+        keep_variants(db, snaps, &p.new_pairs())?;
+    }
     p.report.skipped.extend(left);
     if by_level {
         let left = crate::area_scheme::paste(db, snaps, &clip.areas, |l| p.level_of(l))?;
