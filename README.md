@@ -85,6 +85,12 @@ ddc tool serve --project house.ddc --out house2.ddc --port 47622 --token-file to
 `ddc mcp check` tests the connection to the editor and says what to do next. A client that starts a
 program instead of opening an address gets the command `ddc mcp stdio`.
 
+The Windows installer for one person puts `ddc` on the user PATH (restart an assistant that is
+already open). With the portable ZIP or an installation for all users, give the full path of
+`ddc.exe`. On Linux, link it with `ln -s "$PWD/ddc" ~/.local/bin/ddc` from the unpacked folder; on macOS
+the tool is `OpenConstructionDesign.app/Contents/Resources/ddc`; an AppImage runs it as
+`<file>.AppImage ddc`.
+
 With the editor open, the work arrives as a draft for **Apply**. Without a window it is saved to
 `--out` when the server's standard input closes: in a Windows terminal press **Ctrl+Z**, then
 **Enter**; from a script, close the pipe. Finish this way to keep the work. Your input file is not
