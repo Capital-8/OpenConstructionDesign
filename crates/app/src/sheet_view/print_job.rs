@@ -32,6 +32,8 @@ pub(super) struct OutItem {
     id: i64,
     pos: usize,
     of: usize,
+    /// The paper it is split over at 100 %; `None`: one page.
+    tiles: Option<(f64, f64)>,
     label: String,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
@@ -66,6 +68,7 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
     let mut items = Vec::with_capacity(ids.len());
     let mut failures = vec![];
     let all = ed.model.sheets().unwrap_or_default();
+    let tiles = p.tiles.then_some(p.paper.as_deref()).flatten().and_then(|s| io::paper_size(s, p.landscape).ok());
     for (k, id) in ids.iter().enumerate() {
         let def = match ed.model.sheet(*id) {
             Ok(d) => d,
@@ -83,6 +86,7 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
             id: *id,
             pos,
             of,
+            tiles,
             label: format!("{} {}", def.number, def.name),
             pdf: (p.pdf && p.separate).then(|| path("pdf")),
             svg: p.svg.then(|| path("svg")),
@@ -231,6 +235,7 @@ struct Work {
     label: String,
     drawing: io::SheetDrawing,
     under: Vec<crate::drawing::sheets::Placed>,
+    tiles: Option<(f64, f64)>,
     /// Open markups of the sheet, on their own layer of the page.
     marks: io::MarkupOverlay,
     pdf: Option<PathBuf>,
@@ -352,15 +357,27 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
                 Err(e) => fail(e),
             }
         }
+        let cut = w.tiles.map(|(pw, ph)| ddc_io::pdf::tiles(&page, pw, ph));
         if let Some(path) = &w.pdf {
-            match io::to_pdf(std::slice::from_ref(&page)) {
+            match io::to_pdf(cut.as_deref().unwrap_or(std::slice::from_ref(&page))) {
                 Ok(b) => put(path, &b),
                 Err(e) => fail(e.0),
             }
         }
         let mut broken = false;
         if let Some(b) = book.as_mut() {
-            if let Err(e) = b.index.add_page(&mut b.pdf, w.id, &page, &w.drawing.links) {
+            // a link's rectangle is of the whole sheet: tiled pages carry none
+            let added = match &cut {
+                None => b.index.add_page(&mut b.pdf, w.id, &page, &w.drawing.links),
+                Some(c) => c.iter().enumerate().try_for_each(|(k, t)| {
+                    if k == 0 {
+                        b.index.add_page(&mut b.pdf, w.id, t, &[])
+                    } else {
+                        b.pdf.add_page(t)
+                    }
+                }),
+            };
+            if let Err(e) = added {
                 fail(e.to_string());
                 broken = b.pdf.is_broken();
             }
@@ -767,7 +784,8 @@ impl PrintJob {
                 .map(|r| (ed.revision, r));
         }
         let refs = self.refs.as_ref().map(|r| &r.1);
-        let paper = self.paper.as_deref().map(|s| (s, self.landscape));
+        // a tiled sheet is composed at its own size
+        let paper = self.paper.as_deref().filter(|_| item.tiles.is_none()).map(|s| (s, self.landscape));
         let index = Some((item.pos, item.of));
         let lang = crate::doc_lang::doc_lang(&ed.model);
         let composed = with_ctx_in(ed, lang, index, paper, refs, |ctx| {
@@ -792,6 +810,7 @@ impl PrintJob {
                 self.pending = Some(ToWorker::Sheet(Box::new(Work {
                     id: item.id,
                     label: item.label.clone(),
+                    tiles: item.tiles,
                     under: crate::drawing::sheets::place(&win, &self.under.list),
                     drawing: c.drawing,
                     marks,

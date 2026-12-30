@@ -25,6 +25,8 @@ pub struct Print {
     /// None means each sheet's own format.
     pub paper: Option<String>,
     pub landscape: bool,
+    /// Other paper than the sheet's: keep 100 % over several pages instead of fitting.
+    pub tiles: bool,
     pub separate: bool,
     pub pattern: String,
     pub pdf: bool,
@@ -104,6 +106,7 @@ impl Print {
             set: None,
             paper: None,
             landscape: true,
+            tiles: false,
             separate: false,
             pattern: "{number} - {name}".into(),
             pdf: true,
@@ -168,6 +171,60 @@ impl Print {
                 .map(|s| s.2.clone())
                 .unwrap_or_default(),
         }
+    }
+}
+
+/// How much larger or smaller than drawn the sheets `ids` come out when fitted to the paper:
+/// the factor farthest from 1; `None` when every one of them stays to scale.
+fn fitted_factor(p: &Print, sheets: &[(i64, SheetDef)], ids: &[i64]) -> Option<f64> {
+    let (w, h) = io::paper_size(p.paper.as_deref()?, p.landscape).ok()?;
+    ids.iter()
+        .filter_map(|i| sheets.iter().find(|s| s.0 == *i))
+        .filter_map(|s| io::paper_size(&s.1.paper, s.1.landscape).ok())
+        .map(|(sw, sh)| (w / sw).min(h / sh))
+        .filter(|f| (f - 1.0).abs() > 0.005)
+        .max_by(|a, b| a.ln().abs().total_cmp(&b.ln().abs()))
+}
+
+/// Says that a fitted print is not to scale, and offers 100 % or the sheet's own paper.
+fn scale_notice(ui: &mut egui::Ui, ru: bool, p: &mut Print, sheets: &[(i64, SheetDef)], ids: &[i64]) {
+    let Some(f) = fitted_factor(p, sheets, ids) else {
+        return;
+    };
+    let th = ddc_ui::theme::of(ui.ctx());
+    let paper = p.paper.clone().unwrap_or_default();
+    let n = if p.tiles {
+        let (w, h) = io::paper_size(&paper, p.landscape).unwrap_or((1.0, 1.0));
+        ids.iter()
+            .filter_map(|i| sheets.iter().find(|s| s.0 == *i))
+            .filter_map(|s| io::paper_size(&s.1.paper, s.1.landscape).ok())
+            .map(|(sw, sh)| ddc_io::pdf::tile_origins(sw, sh, w, h).len())
+            .sum::<usize>()
+    } else {
+        0
+    };
+    let notice = if p.tiles {
+        let (n, mm) = (n.to_string(), format!("{:.0}", ddc_io::pdf::TILE_OVERLAP_MM));
+        Notice {
+            tone: Tone::Neutral,
+            title: String::new(),
+            lines: vec![msg(ru, "sheets.print.tiled", &[("n", &n), ("paper", &paper), ("mm", &mm)])],
+        }
+    } else {
+        let pct = format!("{:.0}", f * 100.0);
+        Notice {
+            tone: Tone::Warn,
+            title: msg(ru, "sheets.print.not_to_scale", &[]),
+            lines: vec![msg(ru, "sheets.print.fitted", &[("paper", &paper), ("pct", &pct)])],
+        }
+    };
+    ui.add_space(space::SM);
+    callout(ui, &th, &notice);
+    ui.add_space(space::XS);
+    widgets::checkbox(ui, &th, &mut p.tiles, &msg(ru, "sheets.print.tiles", &[]));
+    if Button::secondary(&msg(ru, "sheets.print.own_paper", &[])).show(ui, &th).clicked() {
+        p.paper = None;
+        p.tiles = false;
     }
 }
 
@@ -354,6 +411,7 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
             }
         }
     });
+    scale_notice(ui, ru, p, sheets, ids);
     ui.add_space(space::LG);
     field_label(ui, &th, tr(ru, "shv.output"));
     widgets::checkbox(ui, &th, &mut p.pdf, &msg(ru, "sheets.print.pdf", &[]));
@@ -627,6 +685,8 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, lists: &Prin
         return;
     };
     let (at, of) = stamp_index(p.range, &lists.sheets, ids, p.page);
+    // tiled: the sheet as drawn, with the pages it is cut into
+    let tiles = p.tiles.then_some(p.paper.as_deref()).flatten().and_then(|s| io::paper_size(s, p.landscape).ok());
     let key = PreviewKey {
         sheet,
         page: at - 1,
@@ -634,7 +694,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, lists: &Prin
         revision: ed.revision,
         underlays: ed.underlays.version,
         units: ed.tool.units,
-        paper: p.paper.clone(),
+        paper: p.paper.clone().filter(|_| tiles.is_none()),
         landscape: p.landscape,
         ru,
         links: crate::schedule::linked::turn(),
@@ -680,7 +740,17 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, lists: &Prin
             let at = preview_fit(page.size, area, p.zoom, p.pan);
             p.pan = at.center().to_vec2() - area / 2.0;
             let painter = ui.painter_at(rect);
-            paint_page(&painter, &th, at.translate(rect.min.to_vec2()), page);
+            let on_screen = at.translate(rect.min.to_vec2());
+            paint_page(&painter, &th, on_screen, page);
+            if let Some((w, h)) = tiles {
+                let k = on_screen.width() / page.size.x.max(1e-3);
+                let line = Stroke::new(ddc_ui::theme::stroke::HAIRLINE, Tone::Warn.foreground(s));
+                for [x, y] in ddc_io::pdf::tile_origins(page.size.x.into(), page.size.y.into(), w, h) {
+                    let min = on_screen.min + Vec2::new(x as f32, page.size.y - (y + h) as f32) * k;
+                    let part = Rect::from_min_size(min, Vec2::new(w as f32, h as f32) * k);
+                    painter.rect_stroke(part, 0.0, line, egui::StrokeKind::Inside);
+                }
+            }
             note = notice(ru, None, &page.warnings);
         }
         Shown::Failed(e) => {
@@ -1163,6 +1233,20 @@ mod tests {
             })
             .collect();
         assert_eq!(cols, [Color32::from_rgb(200, 40, 30), Color32::from_gray(200)]);
+    }
+
+    #[test]
+    fn a_fitted_print_is_told_apart_from_one_to_scale() {
+        let mut d = SheetDef::new("S-1", "sheet");
+        (d.paper, d.landscape) = ("A1".into(), true);
+        let sheets = vec![(1, d)];
+        let mut p = Print::new(None);
+        assert_eq!(fitted_factor(&p, &sheets, &[1]), None, "as on sheet");
+        p.paper = Some("A1".into());
+        assert_eq!(fitted_factor(&p, &sheets, &[1]), None);
+        p.paper = Some("A3".into());
+        let f = fitted_factor(&p, &sheets, &[1]).unwrap();
+        assert!((f - 0.5).abs() < 0.01, "{f}");
     }
 
     #[test]

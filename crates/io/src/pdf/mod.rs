@@ -10,9 +10,11 @@ mod font;
 pub mod import;
 mod rtl;
 mod shape;
+mod tile;
 mod writer;
 
 pub use bitmap::picture;
+pub use tile::{tile_origins, tiles, TILE_OVERLAP_MM};
 pub use book::{PdfBook, Place, PRODUCER};
 pub(crate) use embedded::SCRIPTS;
 pub(crate) use rtl::{first_strong_is_rtl, in_rtl};
