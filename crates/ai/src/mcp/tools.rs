@@ -247,6 +247,36 @@ fn headless_entry(tool: &J) -> J {
     t
 }
 
+/// Whether `read_tool` runs this name. Dropping or handing over a draft leaves the model as it
+/// is, yet is not a read.
+pub fn reads(name: &str) -> bool {
+    name == crate::toolset::HELP
+        || find(name).is_some_and(|s| s.read_only() && ![DISCARD_DRAFT, CHANGESET_ABORT, REQUEST_APPLY].contains(&name))
+}
+
+/// The display name a client shows: the words of the tool name.
+fn title(name: &str) -> String {
+    let words: Vec<String> = name
+        .split('_')
+        .enumerate()
+        .map(|(i, w)| match w {
+            "ifc" | "pdf" | "xlsx" | "dxf" | "dwg" | "mep" | "bcf" | "ids" | "3d" => w.to_uppercase(),
+            _ if i == 0 => w.get(..1).map_or_else(String::new, |c| c.to_uppercase() + &w[1..]),
+            _ => w.to_string(),
+        })
+        .collect();
+    words.join(" ")
+}
+
+fn titled(mut tools: Vec<J>) -> J {
+    for t in &mut tools {
+        let name = title(t["name"].as_str().unwrap_or_default());
+        t["annotations"]["title"] = J::String(name.clone());
+        t["title"] = J::String(name);
+    }
+    J::Array(tools)
+}
+
 /// Stable order, so that clients can keep it in a prompt cache.
 /// The compact list (`?tools=compact` on the endpoint): the chat's core tools, the tools that
 /// exist only here, and three that find, describe and call every other one by name.
@@ -254,6 +284,9 @@ pub const FIND_TOOLS: &str = "find_tools";
 pub const DESCRIBE_TOOL: &str = "describe_tool";
 pub const USE_TOOL: &str = "use_tool";
 pub const USE_TOOLS: &str = "use_tools";
+/// The reading twins: no one meta tool both reads and changes.
+pub const READ_TOOL: &str = "read_tool";
+pub const READ_TOOLS: &str = "read_tools";
 pub const BATCH_MAX: usize = crate::limits::MCP_BATCH.us();
 const FIND_MAX: usize = crate::limits::MCP_FIND.us();
 
@@ -272,23 +305,39 @@ pub fn compact_list_json() -> &'static J {
             .collect();
         let read = json!({"readOnlyHint": true, "destructiveHint": false, "idempotentHint": true, "openWorldHint": false});
         tools.push(json!({"name": FIND_TOOLS,
-            "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. Then describe_tool for the inputs and use_tool to run it."),
+            "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. Then describe_tool for the inputs, and read_tool or use_tool to run it."),
             "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
             "annotations": read}));
         tools.push(json!({"name": DESCRIBE_TOOL,
             "description": "The full description, input schema and hints of one editor tool by name.",
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}}, "required": ["name"], "additionalProperties": false},
             "annotations": read}));
+        tools.push(read_tool_entry());
         tools.push(json!({"name": USE_TOOL,
-            "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
+            "description": "Run one editor tool that changes the draft, a view or a file, by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals. Tools that only read go through read_tool.",
             "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
+        tools.push(json!({"name": READ_TOOLS,
+            "description": format!("Run up to {BATCH_MAX} editor tools that only read, in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Pictures follow the results as image blocks, each after a line with the index of its call."),
+            "inputSchema": batch_schema(),
+            "annotations": read}));
         tools.push(json!({"name": USE_TOOLS,
-            "description": format!("Run up to {BATCH_MAX} independent editor tools in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Pictures follow the results as image blocks, each after a line with the index of its call. Use it for many small edits or reads."),
-            "inputSchema": {"type": "object", "properties": {"calls": {"type": "array", "maxItems": BATCH_MAX, "items": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}}, "required": ["calls"], "additionalProperties": false},
+            "description": format!("Run up to {BATCH_MAX} independent editor tools that change something in one request, in the order given. Each entry of results is that tool's own reply; one failure stops no other call. Pictures follow the results as image blocks, each after a line with the index of its call. Use it for many small edits."),
+            "inputSchema": batch_schema(),
             "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}}));
-        J::Array(tools)
+        titled(tools)
     })
+}
+
+fn batch_schema() -> J {
+    json!({"type": "object", "properties": {"calls": {"type": "array", "maxItems": BATCH_MAX, "items": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false}}}, "required": ["calls"], "additionalProperties": false})
+}
+
+fn read_tool_entry() -> J {
+    json!({"name": READ_TOOL,
+        "description": "Run one editor tool that only reads, by name with its arguments, exactly as if it were listed. Tools that change something go through use_tool.",
+        "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
+        "annotations": read_hints()})
 }
 
 /// The tool list an endpoint asks for: `?tools=core`, `?tools=compact`, otherwise the full list.
@@ -340,25 +389,25 @@ impl Profile {
 pub const DOCS_LOOKUP: &str = "docs_lookup";
 /// The write path of the core profile. A ChangeSet tool, once it exists, takes this slot.
 pub const CORE_APPLY: &str = OPS_PROPOSE;
-/// The core profile: query, read, script, apply, export, look, list views, docs, then
-/// find_tools and use_tool reach the full catalog.
-pub const CORE: [&str; 7] = ["query_elements", "get_element", "run_script", CORE_APPLY, EXPORT_IFC, catalog::VIEW_SNAPSHOT, "build_state"];
+/// The core profile: query, read, script, apply, export, look, docs, then find_tools with
+/// read_tool and use_tool reach the full catalog.
+pub const CORE: [&str; 6] = ["query_elements", "get_element", "run_script", CORE_APPLY, EXPORT_IFC, catalog::VIEW_SNAPSHOT];
 const DOCS_MAX: usize = crate::limits::MCP_DOCS.us();
 
 pub fn is_meta(name: &str) -> bool {
-    [FIND_TOOLS, DESCRIBE_TOOL, USE_TOOL, USE_TOOLS, DOCS_LOOKUP].contains(&name)
+    [FIND_TOOLS, DESCRIBE_TOOL, READ_TOOL, READ_TOOLS, USE_TOOL, USE_TOOLS, DOCS_LOOKUP].contains(&name)
 }
 
 fn find_tools_entry() -> J {
     json!({"name": FIND_TOOLS,
-        "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. The exact name of a tool answers its full description and input schema. Then use_tool runs it."),
+        "description": format!("Find editor tools by words of the task (wall, door width, schedule, IFC); at most {FIND_MAX} names with a summary each. Without words: the tool groups. The exact name of a tool answers its full description and input schema. Then read_tool or use_tool runs it."),
         "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
         "annotations": read_hints()})
 }
 
 fn use_tool_entry() -> J {
     json!({"name": USE_TOOL,
-        "description": "Run one editor tool by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals.",
+        "description": "Run one editor tool that changes the draft, a view or a file, by name with its arguments, exactly as if it were listed: the same checks, drafts and refusals. Tools that only read go through read_tool.",
         "inputSchema": {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}, "arguments": {"type": "object"}}, "required": ["name"], "additionalProperties": false},
         "annotations": {"readOnlyHint": false, "destructiveHint": true, "idempotentHint": false, "openWorldHint": false}})
 }
@@ -376,8 +425,9 @@ pub fn core_list_json() -> &'static J {
             "inputSchema": {"type": "object", "properties": {"query": {"type": "string", "maxLength": 200}}, "additionalProperties": false},
             "annotations": read_hints()}));
         tools.push(find_tools_entry());
+        tools.push(read_tool_entry());
         tools.push(use_tool_entry());
-        J::Array(tools)
+        titled(tools)
     })
 }
 
@@ -636,7 +686,7 @@ pub fn list_json() -> &'static J {
         };
         let mut tools: Vec<J> = catalog::catalog().iter().map(|s| tool(s, with_handle((s.input)().to_json()))).collect();
         tools.extend(ONLY_HERE.iter().map(|s| tool(s, (s.input)().to_json())));
-        J::Array(tools)
+        titled(tools)
     })
 }
 
@@ -746,6 +796,21 @@ mod tests {
             a["readOnlyHint"].as_bool().unwrap(),
             a["destructiveHint"].as_bool().unwrap(),
         )
+    }
+
+    #[test]
+    fn every_listed_tool_has_a_title_and_no_meta_tool_both_reads_and_changes() {
+        for list in [list_json(), compact_list_json(), core_list_json()] {
+            for t in list.as_array().unwrap() {
+                assert!(t["title"].as_str().is_some_and(|s| !s.is_empty()), "{}", t["name"]);
+                assert_eq!(t["annotations"]["title"], t["title"], "{}", t["name"]);
+            }
+        }
+        assert_eq!(title("export_ifc"), "Export IFC");
+        assert!(reads("get_context") && reads(crate::toolset::HELP) && reads(DRAFT_STATUS));
+        for n in ["create_elements", "delete_elements", DISCARD_DRAFT, CHANGESET_ABORT, REQUEST_APPLY] {
+            assert!(!reads(n), "{n}");
+        }
     }
 
     #[test]

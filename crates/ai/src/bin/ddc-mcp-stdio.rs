@@ -3,8 +3,8 @@
 //! Lets an agent that speaks only stdio talk to the running editor.
 //! Port: `--port N`, `DDC_MCP_PORT`, otherwise the one the editor stored. Token: `DDC_MCP_TOKEN`,
 //! otherwise the OS key store, read again whenever the editor refuses it.
-//! `--compact`: list only the core tools and find_tools, describe_tool, use_tool.
-//! `--core`: the core profile, ten tools; find_tools and use_tool reach every other one.
+//! `--compact`: list only the core tools and find_tools, describe_tool, read_tool, use_tool.
+//! `--core`: the core profile, ten tools; find_tools, read_tool and use_tool reach every other one.
 
 use ddc_ai::mcp::check::{local_token, stored_settings};
 use ddc_ai::mcp::stdio::run_following;

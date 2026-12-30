@@ -241,11 +241,15 @@ impl Bridge {
                 let mut tools = vec![json!({
                     "name": STATUS_TOOL,
                     "description": "Checks the connection to the OpenConstructionDesign editor and says what is wrong and what to do next. Takes no arguments.",
+                    "title": "Connection status",
                     "inputSchema": {"type": "object", "properties": {}},
+                    "annotations": {"title": "Connection status", "readOnlyHint": true, "destructiveHint": false, "openWorldHint": false},
                 })];
                 if self.offer {
                     tools.push(json!({
                         "name": OPEN_TOOL,
+                        "title": "Open project file",
+                        "annotations": {"title": "Open project file", "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false},
                         "description": "Works without the editor window: opens or creates a project file at this path and switches to the editor's full tool list (also callable by name at once). An existing file is left as it is and the changes go to a new file beside it, unless overwrite is true.",
                         "inputSchema": {"type": "object", "required": ["path"], "properties": {
                             "path": {"type": "string", "description": "a .ddc project file; a new one is created"},
