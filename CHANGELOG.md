@@ -44,6 +44,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Library: the cards take the whole width until one is picked; its details then open beside them.
 - Properties in a narrow panel: every name stands above its value, and lists take the whole row.
 - Properties: "Find property" above the rows marks the found names, also in closed sections; Enter goes to the next.
+- The project browser lists the wall, floor and section types no element uses, under one row after the families.
 
 ### What changes in existing projects
 

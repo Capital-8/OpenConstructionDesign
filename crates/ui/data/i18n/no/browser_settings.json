@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Systemegenskaper",
  "browser.selected": "valgt: {what}",
  "browser.search_hint": "Søk i prosjekt…",
+ "browser.unused": "Ikke brukt",
  "browser.import_types": "Importer typer fra et annet prosjekt",
  "job.no_cancel": "Dette trinnet kan ikke stoppes: vent til det er ferdig",
  "recover.later": "Senere",

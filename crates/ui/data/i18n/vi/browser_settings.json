@@ -180,6 +180,7 @@
  "browser.menu.system_props": "Thuộc tính hệ thống",
  "browser.selected": "đã chọn: {what}",
  "browser.search_hint": "Tìm trong dự án…",
+ "browser.unused": "Không dùng",
  "browser.import_types": "Nhập kiểu từ dự án khác",
  "job.no_cancel": "Bước này không thể dừng: hãy đợi cho đến khi hoàn tất",
  "recover.later": "Để sau",
