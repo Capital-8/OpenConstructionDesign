@@ -133,7 +133,11 @@ pub fn view(
             .desired_width(f32::INFINITY),
     );
     ui.add_space(space::SM);
-    let all = ed.model.type_catalog(st.kind).unwrap_or_default();
+    let mut all = ed.model.type_catalog(st.kind).unwrap_or_default();
+    all.sort_by(|a, b| {
+        let by = crate::schedule::natural;
+        by(&a.family, &b.family).then_with(|| by(&a.name, &b.name)).then(a.id.cmp(&b.id))
+    });
     let shown = filter(&all, &st.query);
     if shown.is_empty() {
         widgets::empty_state_compact(ui, th, tr("type_cat.empty"), tr("type_cat.empty_hint"));

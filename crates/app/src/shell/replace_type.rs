@@ -91,7 +91,7 @@ pub fn type_name(m: &Model, act: Act) -> String {
 pub fn targets(m: &Model, act: Act) -> Vec<(i64, String)> {
     match act {
         Act::Type(Fam::Mep, _) => vec![],
-        Act::Type(f, id) => type_dialog::types_of(m, f)
+        Act::Type(f, id) => type_dialog::types_by_name(m, f)
             .into_iter()
             .filter(|t| t.0 != id)
             .collect(),
@@ -119,7 +119,8 @@ pub fn targets(m: &Model, act: Act) -> Vec<(i64, String)> {
                     .map(|it| it.flatten().collect())
                     .unwrap_or_default()
             };
-            fams.into_iter()
+            let mut out: Vec<(i64, String)> = fams
+                .into_iter()
                 .flat_map(|(f, fname)| {
                     m.comp_types(f)
                         .unwrap_or_default()
@@ -127,7 +128,9 @@ pub fn targets(m: &Model, act: Act) -> Vec<(i64, String)> {
                         .map(move |(t, n)| (t, format!("{fname}: {n}")))
                 })
                 .filter(|t| t.0 != tid)
-                .collect()
+                .collect();
+            out.sort_by(|a, b| crate::schedule::natural(&a.1, &b.1));
+            out
         }
         _ => vec![],
     }
