@@ -478,8 +478,11 @@ pub fn library_frame(
     let mut open = true;
     let (mut ask, mut confirm, mut back) = (None, false, false);
     let mut cat_ask = None;
+    // Esc first ends a name being typed in the catalogue
+    let typing = matches!(&lib.mode, Mode::Catalog(c) if c.edit.is_some());
     kit::Dialog::new("wall_type_library", tr("wall_type.lib.title"), kit::DialogSize::Tool)
         .open(&mut open)
+        .esc_closes(!typing)
         .show(ctx, |ui| {
             match &mut lib.mode {
                 Mode::List => ask = list_view(ui, th, ru, ed, &used, &archive),
