@@ -339,11 +339,11 @@ fn wall_corners_are_clean_at_every_angle_and_thickness() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Forms and terrain heights read a unit; a bare number stays in metres there.
+/// Forms and terrain heights read a unit; a bare number is in the unit of the project.
 #[test]
 fn forms_and_terrain_read_units() {
     use crate::mass_tools::{arm as form, Cmd};
-    for (s, want) in [("300mm", 0.3), ("3", 3.0), ("2*(1+0.5)", 3.0), ("9'10 1/8\"", 118.125 * 0.0254)] {
+    for (s, want) in [("300mm", 0.3), ("3000", 3.0), ("2*(1000+500)", 3.0), ("9'10 1/8\"", 118.125 * 0.0254)] {
         let mut ed = editor(&[]);
         form(&mut ed, Cmd::Extrude, Lang::En);
         for (x, y) in [(0.0, 0.0), (2.0, 0.0), (2.0, 1.0), (0.0, 1.0)] {

@@ -31,14 +31,14 @@ pub enum Shape {
 pub(super) struct AddUi {
     pub(super) shape: Shape,
     text: String,
-    /// Typed circle radius (m); empty: the second click gives it.
+    /// Typed circle radius in project units; empty: the second click gives it.
     radius: String,
-    /// Typed segment length (m); empty: the click gives the point.
+    /// Typed segment length in project units; empty: the click gives the point.
     pub(super) length: String,
     /// Drawing scale N of 1:N, for the default text height.
     scale: f64,
     /// Result of the last canvas click, shown by the next panel frame.
-    note: Option<String>,
+    pub(super) note: Option<String>,
 }
 
 impl Default for AddUi {
@@ -59,24 +59,38 @@ impl AddUi {
         self.shape == Shape::Line
     }
 
-    /// The typed segment length: `None` while the field is empty or holds no positive number.
-    pub(super) fn typed_length(&self) -> Option<f64> {
+    /// The typed segment length in project units: `None` while the field is empty, the reason
+    /// for text that is no length.
+    pub(super) fn typed_length(&self) -> Option<Result<f64, String>> {
         let t = self.length.trim();
-        crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
-            .ok()
-            .filter(|l| l.is_finite() && *l > 0.0)
+        (!t.is_empty()).then(|| read_length(t, "dwg_add.length"))
     }
 
-    /// The typed radius: `None` while the field is empty, NaN for text that is no number.
-    fn typed_radius(&self) -> Option<f64> {
+    /// The typed radius in project units: `None` while the field is empty.
+    fn typed_radius(&self) -> Option<Result<f64, String>> {
         let t = self.radius.trim();
         if t.is_empty() {
             return None;
         }
-        Some(
-            crate::units::parse_field_number(t, crate::units::ui_decimal_mark())
-                .unwrap_or(f64::NAN),
-        )
+        Some(read_length(t, "dwg_add.radius"))
+    }
+}
+
+fn read_length(t: &str, field: &str) -> Result<f64, String> {
+    let (u, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
+    crate::units::parse_edit_length_lang(t, u, &crate::expr_field::Scope::none(), mark)
+        .map_err(|e| {
+            let ru = crate::ui_is_ru();
+            crate::units::typed_error_text(&e, t, ru)
+        })
+        .and_then(|v| crate::units::sized(t, v, u))
+        .map_err(|why| crate::units::named_reason(crate::ui_is_ru(), &tr(field), &why))
+}
+
+/// What the field makes of its text, before the click.
+fn read_as(ui: &mut egui::Ui, text: &str) {
+    if !text.trim().is_empty() {
+        ui.weak(crate::units::typed_result(text, crate::units::active_units()));
     }
 }
 
@@ -242,16 +256,14 @@ impl Drawings {
         let pts = self.edit.draw.clone().unwrap_or_default();
         let radius = self.edit.add.typed_radius();
         let shape = self.edit.add.shape;
-        let r = match (shape, pts.as_slice()) {
-            (Shape::Text, [p, ..]) => {
+        let r = match (shape, pts.as_slice(), radius) {
+            (Shape::Text, [p, ..], _) => {
                 let t = self.edit.add.text.clone();
                 self.add_text(*p, &t)
             }
-            (Shape::Circle, [c, ..]) if radius.is_some() => {
-                self.add_circle(*c, radius.unwrap_or(f64::NAN))
-            }
-            (Shape::Circle, [c, e, ..]) => self.add_circle(*c, (*e - *c).len()),
-            (Shape::Arc, [a, b, c, ..]) => self.add_arc(*a, *b, *c),
+            (Shape::Circle, [c, ..], Some(r)) => r.and_then(|r| self.add_circle(*c, r)),
+            (Shape::Circle, [c, e, ..], _) => self.add_circle(*c, (*e - *c).len()),
+            (Shape::Arc, [a, b, c, ..], _) => self.add_arc(*a, *b, *c),
             _ => return,
         };
         let keep = match (&r, shape) {
@@ -290,13 +302,14 @@ impl Drawings {
         match self.edit.add.shape {
             Shape::Line => {
                 ui.horizontal(|ui| {
-                    ui.label(tr("dwg_add.length"));
+                    ui.label(crate::units::with_bare_unit(&tr("dwg_add.length")));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.edit.add.length)
                             .desired_width(80.0)
                             .hint_text(tr("dwg_add.length_hint")),
                     )
                     .on_hover_text(tr("dwg_add.length_tip"));
+                    read_as(ui, &self.edit.add.length);
                 });
                 return status;
             }
@@ -321,13 +334,14 @@ impl Drawings {
             }
             Shape::Circle => {
                 ui.horizontal(|ui| {
-                    ui.label(tr("dwg_add.radius"));
+                    ui.label(crate::units::with_bare_unit(&tr("dwg_add.radius")));
                     ui.add(
                         egui::TextEdit::singleline(&mut self.edit.add.radius)
                             .desired_width(80.0)
                             .hint_text(tr("dwg_add.radius_hint")),
                     )
                     .on_hover_text(tr("dwg_add.radius_tip"));
+                    read_as(ui, &self.edit.add.radius);
                 });
                 crate::off_why::gate(ui, n >= 1 && self.edit.add.typed_radius().is_some(), "pick", |ui| {
                     if ui.button(tr("dwg_add.add_circle")).clicked() {
@@ -456,7 +470,7 @@ mod tests {
         draw_on_new_layer(&mut ds, "A-COL");
         ds.edit.draw = Some(vec![]);
         ds.edit.add.shape = Shape::Circle;
-        ds.edit.add.radius = "0,3".into();
+        ds.edit.add.radius = "300".into();
         let level = ed.level;
         let n0 = ed.undo_len();
         assert!(ds.draw_click(level, v2(10.0, 20.0), 0.0));

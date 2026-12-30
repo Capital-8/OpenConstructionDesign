@@ -314,8 +314,23 @@ pub fn disarm(ed: &mut Editor) {
     ed.set_mode(Mode::Select);
 }
 
-fn parse_num(s: &str) -> Option<f64> {
-    crate::units::parse_locale_number(s.trim(), crate::units::ui_decimal_mark()).ok()
+/// The value typed for `tool`: a number of passes, or an elevation in project units.
+pub(crate) fn typed_value(tool: Tool, s: &str, u: crate::units::Units) -> Result<f64, String> {
+    let mark = crate::units::ui_decimal_mark();
+    if tool == Tool::Smooth {
+        return crate::units::parse_locale_number(s.trim(), mark).map_err(|_| crate::tr("topo.err.number", &[]));
+    }
+    crate::units::parse_typed_signed(s, u, mark).map_err(|e| crate::units::typed_error_text(&e, s, crate::ui_is_ru()))
+}
+
+/// The typed text and what it is read as, for the label at the cursor.
+pub fn typed_label(ed: &Editor) -> Option<String> {
+    let s = &ed.topo;
+    let tool = s.tool.filter(|_| !s.input.is_empty())?;
+    Some(match tool {
+        Tool::Smooth => format!("{}\u{258f}", s.input),
+        _ => crate::units::typed_reading(&s.input, ed.tool.units),
+    })
 }
 
 /// Plan event for the active terrain tool; false — no tool is active.
@@ -471,19 +486,14 @@ fn release(ed: &mut Editor, p: V2) {
 fn enter(ed: &mut Editor, tool: Tool) {
     let s = ed.topo.input.clone();
     if !s.trim().is_empty() {
-        let v = if tool == Tool::Smooth {
-            parse_num(&s).ok_or_else(|| ed.topo.t("topo.err.number"))
-        } else {
-            let mark = ed.tool.mark;
-            crate::units::parse_typed_metres(&s, ed.tool.units, mark)
-                .map_err(|e| crate::units::typed_error_text(&e, &s, crate::ui_is_ru()))
-        };
+        let u = ed.tool.units;
+        let v = typed_value(tool, &s, u).and_then(|v| if tool == Tool::Smooth { Ok(v) } else { crate::units::sized(&s, v, u) });
         match v {
             Ok(v) => {
                 ed.topo.input.clear();
                 apply_value(ed, tool, v);
             }
-            Err(m) => ed.status = Some(m),
+            Err(why) => ed.status = Some(why),
         }
         return;
     }

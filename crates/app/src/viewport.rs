@@ -79,6 +79,8 @@ pub struct Viewport {
     pub released: bool,
     /// Cursor over the view in the last frame (ray for tools).
     pub pointer: Option<Pos2>,
+    /// Where the button now held went down (start of a tool's drag).
+    pub press: Option<Pos2>,
     /// Rectangle and aspect of the last frame (point projection for tools).
     frame: Option<(egui::Rect, f32)>,
     /// Window rect of the last frame: a canvas change in the same window is the chrome's.
@@ -207,6 +209,7 @@ impl Viewport {
             grab: None,
             released: false,
             pointer: None,
+            press: None,
             frame: None,
             screen: None,
             follow_chrome: false,
@@ -577,6 +580,7 @@ impl Viewport {
         }
         self.frame = Some((rect, aspect));
         self.pointer = ui.input(|i| i.pointer.latest_pos());
+        self.press = ui.input(|i| i.pointer.press_origin());
         self.nav
             .walk_input(ui, &resp, &mut self.camera, scene.bounds.as_ref());
         let walks = self.nav.walk.is_some();

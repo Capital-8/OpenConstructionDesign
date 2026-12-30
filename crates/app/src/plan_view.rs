@@ -1857,9 +1857,9 @@ impl PlanView {
             if ed.tool_armed() {
                 painter.circle_filled(to_s(ed.wall_snapped()), 2.5, t.text);
             }
-            if let Some((input, bad)) = ed.typed_text() {
+            if let Some((text, bad)) = ed.typed_label() {
                 let plate = if bad { Plate::Error } else { Plate::Editing };
-                cursor_labels.push(Prio::Input, Style::Dim(plate), format!("{input}▏"));
+                cursor_labels.push(Prio::Input, Style::Dim(plate), text);
             }
             let anchor = if ed.tool_armed() {
                 to_s(ed.wall_snapped())

@@ -1001,16 +1001,21 @@ pub fn parse_typed_signed(s: &str, u: Units, mark: DecimalMark) -> Result<f64, I
     signed_lang(s, u, &Scope::none(), mark)
 }
 
-/// Length typed where the tool counts in metres (forms, terrain heights): a bare number or sum is
-/// metres, a text with a unit or feet reads as in every other tool.
-pub fn parse_typed_metres(s: &str, u: Units, mark: DecimalMark) -> Result<f64, InputError> {
-    if s.chars().any(|c| c.is_alphabetic() || "'\"\u{2032}\u{2033}\u{2019}\u{201d}".contains(c)) {
-        return parse_typed_signed(s, u, mark);
+/// Smallest length a number without a unit may give, m: `3` typed for 3 m is refused, `3 mm` is not.
+pub const MIN_BARE: f64 = 0.01;
+
+/// `v` read from `text`, or why a number without a unit is too small to be meant; zero stays.
+pub fn sized(text: &str, v: f64, u: Units) -> Result<f64, String> {
+    let named = text.chars().any(|c| c.is_alphabetic() || "'\"\u{2032}\u{2033}\u{2019}\u{201d}".contains(c));
+    if named || v == 0.0 || v.abs() >= MIN_BARE - 1e-9 {
+        return Ok(v);
     }
-    match parse_locale_number(s.trim(), mark) {
-        Ok(v) => Ok(v),
-        Err(_) => parse_typed_signed(s, Units::Metric, mark).map(|v| v * 1000.0),
-    }
+    let (a, b) = if u == Units::Metric { ("mm", "m") } else { ("in", "ft") };
+    Err(crate::tr("units.err.tiny", &[("v", &length_text(v, u)), ("a", a), ("b", b)]))
+}
+
+fn length_text(v: f64, u: Units) -> String {
+    format!("{} {}", edit_length_mark(v, u, ui_decimal_mark()), unit_label(u)).trim_end().to_string()
 }
 
 /// Text that still waits for its next character: it is not marked as refused yet.
@@ -1030,6 +1035,34 @@ pub fn typed_error_text(e: &InputError, text: &str, ru: bool) -> String {
         return format!("{why}. {hint}");
     }
     why
+}
+
+/// A field label with the unit a bare number is read in: "Length, mm", "Length, in".
+pub fn with_bare_unit(label: &str) -> String {
+    let k = if active_units() == Units::Metric { "host_shape.shape.elev_mm" } else { "host_shape.shape.elev_in" };
+    crate::tr(k, &[("v", &format!("{label},"))])
+}
+
+/// The label of a length being typed on the canvas: the text, the unit a bare number is read in,
+/// and the length it makes in project units, or why it makes none.
+pub fn typed_reading(text: &str, u: Units) -> String {
+    let named = text.trim_end().ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"');
+    let caret = format!("{text}\u{258f}");
+    let shown = match u {
+        _ if named => caret,
+        Units::Metric => crate::tr("host_shape.shape.elev_mm", &[("v", &caret)]),
+        Units::Imperial => crate::tr("host_shape.shape.elev_in", &[("v", &caret)]),
+    };
+    format!("{shown} {}", typed_result(text, u)).trim_end().to_string()
+}
+
+/// What a typed length makes in project units ("= 1500 mm"), or why it makes none.
+pub fn typed_result(text: &str, u: Units) -> String {
+    match parse_typed_signed(text, u, ui_decimal_mark()) {
+        Ok(m) => format!("= {}", length_text(m, u)),
+        Err(_) if typed_unfinished(text) => String::new(),
+        Err(e) => typed_error_text(&e, text, crate::ui_is_ru()),
+    }
 }
 
 /// Length field text in the UI language: thousands groups and decimal mark by its locale.
@@ -1605,7 +1638,7 @@ mod field_name_tests {
         const NAMED: &[&str] = &[
             "tools/measure.rs", "opening_tool.rs", "fam_params_ui.rs", "modify_tools.rs", "grips.rs", "quick/hud.rs",
             "sel_dims.rs", "shell/panels.rs", "ui_kit.rs", "drawing/xform.rs", "schedule.rs", "schedule/extra.rs",
-            "modify_opts.rs", "tools/opt_field.rs", "edit3d/mirror_array.rs", "imported_props.rs", "query.rs",
+            "drawing/edit/add.rs", "family_editor/tabs.rs", "modify_opts.rs", "tools/opt_field.rs", "edit3d/mirror_array.rs", "imported_props.rs", "query.rs",
             "view3d/boxdrag.rs",
         ];
         // refusals are catalog sentences that lead with the field label (checked below)
