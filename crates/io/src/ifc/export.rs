@@ -3158,6 +3158,7 @@ fn spaces(
     let bounds = model.room_boundaries_on_level(level).map_err(|e| e.to_string())?;
     drop(sp_bounds);
     let under = model.room_bodies(level).map_err(|e| e.to_string())?;
+    let gross = model.room_gross_areas(level).map_err(|e| e.to_string())?;
     let mut out = vec![];
     for (id, name, number, px, py, h) in rows {
         let q = model.room_quantities(id).map_err(|e| e.to_string())?;
@@ -3199,12 +3200,13 @@ fn spaces(
         );
         let mut ql = vec![("Height", 0, h)];
         if let Some(q) = q {
+            let (area, volume) = gross.get(&id).map_or((q.area, q.volume), |&a| (a, q.volume * a / q.area));
             ql.extend([
                 ("GrossPerimeter", 0, q.perimeter),
                 ("NetPerimeter", 0, q.perimeter),
-                ("GrossFloorArea", 1, q.area),
+                ("GrossFloorArea", 1, area),
                 ("NetFloorArea", 1, q.area),
-                ("GrossVolume", 2, q.volume),
+                ("GrossVolume", 2, volume),
                 ("NetVolume", 2, q.volume),
             ]);
             c.room_rings.insert(id, q.rings);

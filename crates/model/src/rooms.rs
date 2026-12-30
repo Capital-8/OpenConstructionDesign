@@ -953,6 +953,39 @@ impl Model {
         Ok(arrangement(&self.db, level)?.rooms)
     }
 
+    /// Area of each room of a level with the columns it has taken off counted in; only the
+    /// rooms where that differs from the stored area.
+    pub fn room_gross_areas(&self, level: i64) -> Result<std::collections::BTreeMap<i64, f64>, Error> {
+        let mut out = std::collections::BTreeMap::new();
+        let elev: f64 = self.db.query_row("SELECT elevation FROM level WHERE id=?1", [level], |r| r.get(0))?;
+        let cols = crate::structure::room_columns(&self.db, elev + crate::walls::ROOM_CUT)?;
+        if cols.is_empty() {
+            return Ok(out);
+        }
+        let whole = arrangement(&self.db, level)?.rooms;
+        let mut finder = RegionFinder::new(&whole);
+        let mut st = self.db.prepare("SELECT id, px, py FROM room WHERE level=?1 ORDER BY id")?;
+        let rooms: Vec<(i64, f64, f64)> =
+            st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+        for (id, x, y) in rooms {
+            let at = finder.first(&whole, v2(x, y)).or_else(|| {
+                beside_column(&cols, v2(x, y)).into_iter().find_map(|q| finder.first(&whole, q))
+            });
+            let (Some(at), Some(q)) = (at, self.room_quantities(id)?) else { continue };
+            // the difference of the two outlines, so that the arcs cancel
+            let ring = |r: &Vec<(f64, f64)>| {
+                let twice: f64 = (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+                twice.abs() / 2.0
+            };
+            let net: f64 = q.rings.iter().enumerate().map(|(k, r)| if k == 0 { ring(r) } else { -ring(r) }).sum();
+            let off = whole[at].area - net;
+            if q.area > 0.0 && off > 1e-9 {
+                out.insert(id, q.area + off);
+            }
+        }
+        Ok(out)
+    }
+
     /// Enclosed wall outlines of a level, ignoring room separators.
     pub fn wall_regions(&self, level: i64) -> Result<Vec<Region>, Error> {
         Ok(wall_arrangement(&self.db, level)?.rooms)
@@ -1067,6 +1100,8 @@ mod tests {
         assert!((f.floor_area - 21.88).abs() < 1e-6, "{}", f.floor_area);
         assert!((f.wall_area - 62.4).abs() < 1e-6, "{}", f.wall_area);
         assert!((f.openings_area - 4.14).abs() < 1e-6, "{}", f.openings_area);
+        let gross = m.room_gross_areas(lv).unwrap();
+        assert!((gross[&f.room] - 22.04).abs() < 1e-6, "{gross:?}");
     }
 
     #[test]
