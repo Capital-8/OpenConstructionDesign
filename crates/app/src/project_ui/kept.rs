@@ -123,9 +123,19 @@ pub(super) fn window(a: &mut EditorApp, ctx: &egui::Context, mut r: Review) {
             kit::scroll_list(ui, "kept_review", 6, row_h, |ui| {
                 for (k, on) in &mut r.rows {
                     let label = format!("{} \u{b7} {}", file_name(&k.path), kit::fmt_size(c, k.bytes));
-                    if ddc_ui::widgets::checkbox(ui, th, on, &label).on_hover_text(k.path.display().to_string()).changed() {
-                        r.sure = false;
-                    }
+                    // the name ends in its date, so it wraps instead of being cut
+                    ui.horizontal(|ui| {
+                        let tip = k.path.display().to_string();
+                        let mark = ddc_ui::widgets::checkbox_bare(ui, th, on, false, &label).on_hover_text(&tip);
+                        let text = egui::Label::new(&label).wrap().sense(egui::Sense::click());
+                        let text = ui.add(text).on_hover_text(tip);
+                        if text.clicked() {
+                            *on = !*on;
+                        }
+                        if mark.changed() || text.clicked() {
+                            r.sure = false;
+                        }
+                    });
                 }
             });
         });
