@@ -47,18 +47,30 @@ const CUTS: &str = "~cuts";
 /// Base key of the openings cut into a roof or slab as the file holds them (ignored by every diff).
 const HOLES: &str = "~holes";
 
+/// Base keys of a roof's openings and skylights as the last import left them, sorted and joined.
+pub const OPENINGS_HERE: &str = "~openings.here";
+pub const LANTERNS_HERE: &str = "~lanterns.here";
+
 /// Openings of one roof or slab by row, with all that shapes them.
-fn holes(db: &rusqlite::Connection, kind: &str, host: i64) -> Result<Option<J>, Error> {
+fn holes(db: &rusqlite::Connection, kind: &str, host: i64) -> Result<serde_json::Map<String, J>, Error> {
     if !["roof", "slab"].contains(&kind) {
-        return Ok(None);
+        return Ok(Default::default());
     }
-    let q = "SELECT o.id, o.dormer||' '||COALESCE(s.data,'') FROM host_opening o \
-             LEFT JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id WHERE o.host_kind=?1 AND o.host=?2";
+    let q = "SELECT o.id, o.dormer||s.data FROM host_opening o JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id \
+             WHERE o.host_kind=?1 AND o.host=?2";
     let rows = db
         .prepare_cached(q)?
         .query_map(params![kind, host], |r| Ok((r.get::<_, i64>(0)?.to_string(), J::String(r.get(1)?))))?
         .collect::<Result<serde_json::Map<String, J>, _>>()?;
-    Ok((!rows.is_empty()).then_some(J::Object(rows)))
+    Ok(rows)
+}
+
+/// Whether something of `then` (sorted, joined by `;`) is not among `now` any more.
+fn lost(then: Option<&J>, mut now: Vec<String>) -> bool {
+    let Some(then) = then.and_then(J::as_str) else { return false };
+    now.retain(|n| then.contains(n.as_str()));
+    now.sort();
+    now.join(";") != then
 }
 
 /// Volume, area, box and centre of a body, heights from `z0`: equal for the same shape however its
@@ -194,8 +206,7 @@ impl Model {
     /// into the file with their host: opening, host kind, host. An opening of a new host goes with
     /// it; one in a ceiling goes nowhere.
     pub fn openings_not_in_source(&self, source: &str) -> Result<Vec<(i64, String, i64)>, Error> {
-        let q = "SELECT o.id, o.host_kind, o.host, o.dormer||' '||COALESCE(s.data,''), b.vals FROM host_opening o \
-                 LEFT JOIN sketch s ON s.host_kind='host_opening' AND s.host=o.id \
+        let q = "SELECT o.id, o.host_kind, o.host, b.vals FROM host_opening o \
                  LEFT JOIN ext_ref e ON e.source=?1 AND e.kind=o.host_kind AND e.ref=o.host \
                  LEFT JOIN src_base b ON b.source=e.source AND b.guid=e.guid \
                  WHERE (e.guid IS NOT NULL OR o.host_kind='ceiling') \
@@ -204,14 +215,49 @@ impl Model {
         let mut st = self.db.prepare(q)?;
         let rows = st
             .query_map(params![source, crate::keys::IMPORT_MADE_PROP], |r| {
-                Ok(((r.get(0)?, r.get(1)?, r.get(2)?), r.get::<_, String>(3)?, r.get::<_, Option<String>>(4)?))
+                Ok(((r.get(0)?, r.get(1)?, r.get(2)?), r.get::<_, Option<String>>(3)?))
             })?
-            .collect::<Result<Vec<((i64, String, i64), String, Option<String>)>, _>>()?;
-        let held = |id: i64, now: &str, vals: Option<String>| {
+            .collect::<Result<Vec<((i64, String, i64), Option<String>)>, _>>()?;
+        let noted = |id: i64, vals: Option<String>| {
             let vals = vals.map(|v| super::parse_fields(&v)).unwrap_or_default();
-            vals.get(HOLES).and_then(|h| h.get(id.to_string())).and_then(J::as_str) == Some(now)
+            vals.get(HOLES).is_some_and(|h| h.get(id.to_string()).is_some())
         };
-        Ok(rows.into_iter().filter_map(|(o, now, vals)| (!held(o.0, &now, vals)).then_some(o)).collect())
+        Ok(rows.into_iter().filter_map(|(o, vals)| (!noted(o.0, vals)).then_some(o)).collect())
+    }
+
+    /// Roofs and slabs of `source` with an opening or skylight of the file moved, resized or
+    /// deleted here.
+    pub fn hosts_with_changed_openings(&self, source: &str) -> Result<Vec<(String, i64)>, Error> {
+        let mut st = self.db.prepare(
+            "SELECT e.kind, e.ref, b.vals FROM ext_ref e JOIN src_base b ON b.source=e.source AND b.guid=e.guid \
+             WHERE e.source=?1 AND b.kind=e.kind \
+             AND (e.kind='roof' AND e.ref IN (SELECT id FROM roof) OR e.kind='slab' AND e.ref IN (SELECT id FROM slab)) \
+             AND (instr(CAST(b.vals AS TEXT), '\"~holes\"') > 0 OR instr(CAST(b.vals AS TEXT), '.here\"') > 0) ORDER BY e.kind, e.ref",
+        )?;
+        let rows = st
+            .query_map([source], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?
+            .collect::<Result<Vec<(String, i64, String)>, _>>()?;
+        let mut out = vec![];
+        for (kind, id, text) in rows {
+            let vals = super::parse_fields(&text);
+            if vals.contains_key(GONE) {
+                continue;
+            }
+            let now = holes(&self.db, &kind, id)?;
+            let mut changed = match vals.get(HOLES).and_then(J::as_object) {
+                Some(then) => then.iter().any(|(k, v)| now.get(k) != Some(v)),
+                None => lost(vals.get(OPENINGS_HERE), now.values().filter_map(J::as_str).map(String::from).collect()),
+            };
+            if kind == "roof" && !changed {
+                let q = "SELECT x || ' ' || y || ' ' || width || ' ' || length || ' ' || curb FROM skylight WHERE roof=?1";
+                let lanterns = self.db.prepare_cached(q)?.query_map([id], |r| r.get(0))?.collect::<Result<Vec<String>, _>>()?;
+                changed = lost(vals.get(LANTERNS_HERE), lanterns);
+            }
+            if changed {
+                out.push((kind, id));
+            }
+        }
+        Ok(out)
     }
 
     /// What to move once the file is in place. `unwritten` are the edits the file could not hold:
@@ -257,12 +303,13 @@ impl Model {
                         }
                     }
                     if fields.iter().any(|f| !f.0.starts_with("p:") && !f.0.starts_with('~')) {
-                        let mut now = holes(&self.db, &c.kind, c.id)?;
+                        let now = holes(&self.db, &c.kind, c.id)?;
                         // an opening taken away since must not read as held when it comes back
-                        if now.is_none() && load_base(&self.db, &mut Shapes::new(), source, &c.guid)?.is_some_and(|b| b.vals.contains_key(HOLES)) {
-                            now = Some(json!({}));
+                        let had = load_base(&self.db, &mut Shapes::new(), source, &c.guid)?
+                            .is_some_and(|b| b.vals.contains_key(HOLES) || b.vals.contains_key(OPENINGS_HERE));
+                        if had || !now.is_empty() {
+                            fields.push((HOLES.to_string(), J::Object(now)));
                         }
-                        fields.extend(now.map(|h| (HOLES.to_string(), h)));
                     }
                     r.moved.push((c.guid, fields));
                 }
@@ -293,8 +340,9 @@ impl Model {
                     vals.insert(CUTS.to_string(), json!(measures(&b, self.level_of_mass(*id)?)));
                 }
             }
-            if let Some(h) = holes(&self.db, table, *id)? {
-                vals.insert(HOLES.to_string(), h);
+            let cut = holes(&self.db, table, *id)?;
+            if !cut.is_empty() {
+                vals.insert(HOLES.to_string(), J::Object(cut));
             }
             r.linked.push(WrittenLink {
                 link: link.clone(),
