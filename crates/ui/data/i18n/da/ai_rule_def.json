@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Åbningen er {0} mm, dens type {1} mm",
  "ai.check.more": "{0} flere fund af denne regel er ikke vist",
  "ai.check.integrity": "Ødelagte data i {0}: {1}",
  "ai.check.wall_warning": "{0}",

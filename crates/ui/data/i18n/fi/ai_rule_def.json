@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Aukko on {0} mm, sen tyyppi {1} mm",
  "ai.check.more": "{0} lisää tämän säännön havaintoa ei ole listattu",
  "ai.check.integrity": "Rikkinäistä dataa kohteessa {0}: {1}",
  "ai.check.wall_warning": "{0}",

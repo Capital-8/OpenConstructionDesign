@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "الفتحة {0} مم، ونوعها {1} مم",
  "ai.check.more": "توجد {0} ملاحظات أخرى من هذه القاعدة غير مدرجة",
  "ai.check.integrity": "بيانات تالفة في {0}: {1}",
  "ai.check.wall_warning": "{0}",

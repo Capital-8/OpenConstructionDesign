@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "A nyílás {0} mm, a típusa {1} mm",
  "ai.check.more": "Ennek a szabálynak még {0} találata nincs felsorolva",
  "ai.check.integrity": "Sérült adatok itt: {0}: {1}",
  "ai.check.wall_warning": "{0}",

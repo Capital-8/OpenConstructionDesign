@@ -207,8 +207,10 @@ pub fn search_id() -> egui::Id {
 
 fn matches(f: &Family, q: &str) -> bool {
     let has = |s: &str| s.to_lowercase().contains(q);
+    let cat = f.category.name();
     crate::fam_label::matches(&f.name, q)
-        || f.category.name().contains(q)
+        || cat.contains(q)
+        || category_key(cat).is_some_and(|k| has(&crate::tr(k, &[])) || has(&crate::tr_lang(false, k, &[])))
         || has(&f.ifc.0)
         || f.types.iter().any(|t| has(&t.name))
         || f.params.iter().any(|p| has(&p.name))
@@ -1446,6 +1448,8 @@ mod tests {
         lib.source = Source::Project;
         assert!(filtered(&es, &lib).is_empty(), "an empty project lists nothing");
         lib.source = Source::Builtin;
+        lib.query = crate::tr_lang(false, "library.cat.pipe_fitting", &[]);
+        assert!(!filtered(&es, &lib).is_empty(), "the category by the name on screen");
         lib.query = "ifclightfixture".into();
         let lights = filtered(&es, &lib);
         assert!(!lights.is_empty() && lights.iter().all(|&i| es[i].fam.ifc.0 == "IfcLightFixture"));

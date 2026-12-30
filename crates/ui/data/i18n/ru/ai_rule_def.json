@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Проём {0} мм, а его тип {1} мм",
  "ai.check.more": "Ещё находок этого правила не показано: {0}",
  "ai.check.integrity": "Нарушены данные в {0}: {1}",
  "ai.check.wall_warning": "{0}",

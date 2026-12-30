@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "El hueco mide {0} mm y su tipo {1} mm",
  "ai.check.more": "No se muestran {0} hallazgos más de esta regla",
  "ai.check.integrity": "Datos dañados en {0}: {1}",
  "ai.check.wall_warning": "{0}",

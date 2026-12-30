@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "הפתח הוא {0} מ״מ, והטיפוס שלו {1} מ״מ",
  "ai.check.more": "עוד {0} ממצאים של הכלל הזה לא מופיעים ברשימה",
  "ai.check.integrity": "נתונים פגומים ב-{0}: {1}",
  "ai.check.wall_warning": "{0}",

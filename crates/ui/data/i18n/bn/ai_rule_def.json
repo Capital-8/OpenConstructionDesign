@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "ওপেনিংটি {0} মিমি, এর টাইপ {1} মিমি",
  "ai.check.more": "এই নিয়মের আরও {0}টি ফলাফল তালিকায় নেই",
  "ai.check.integrity": "{0}-এ ভাঙা তথ্য: {1}",
  "ai.check.wall_warning": "{0}",

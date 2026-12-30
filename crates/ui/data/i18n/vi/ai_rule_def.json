@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Lỗ mở rộng {0} mm, loại của nó {1} mm",
  "ai.check.more": "{0} phát hiện khác của quy tắc này không được liệt kê",
  "ai.check.integrity": "Dữ liệu hỏng trong {0}: {1}",
  "ai.check.wall_warning": "{0}",
