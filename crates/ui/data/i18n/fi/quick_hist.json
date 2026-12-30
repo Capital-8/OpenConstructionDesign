@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Ei edellistä valintaa",
  "quick.sets.name": "Joukko",
  "quick.sets.empty": "Ei mitään tallennettavaa: valinta on tyhjä",
+ "quick.sets.left": "Joukon {n} elementtiä ei löytynyt, ja ne jätettiin pois",
  "quick.sets.saved": "Tallennettu ”{name}” ({n})",
  "quick.sets.none": "Ei tallennettuja joukkoja",
  "quick.clip.copied": "Parametrit kopioitu",
