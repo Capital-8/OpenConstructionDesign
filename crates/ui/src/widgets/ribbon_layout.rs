@@ -292,8 +292,8 @@ pub struct Placed {
 pub struct GroupOut {
     /// Stage the group is drawn at.
     pub stage: Stage,
-    /// Last stage the group was offered; a step that would have widened it is drawn at the
-    /// earlier stage, so `step >= stage`.
+    /// Furthest stage of the group: the last collapse step offered, or the stage drawn where the
+    /// free room handed out by use folded it past that; so `step >= stage`.
     pub step: Stage,
     /// Group frame, band coordinates: `x` from the band's left edge.
     pub x: f32,
@@ -1030,7 +1030,7 @@ fn place(
         let shift = vec2(x, 0.0);
         out.push(GroupOut {
             stage: form[i].stage,
-            step: step[i],
+            step: step[i].max(form[i].stage),
             x,
             w,
             items: items
