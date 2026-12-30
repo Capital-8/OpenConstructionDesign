@@ -268,6 +268,14 @@ impl Model {
                 project(&mut out, kind, id, StructClass::Overhead, &above, &f);
             }
         }
+        // a column that started on another level and goes through this cut
+        for b in self.struct_build()?.members.iter().filter(|b| b.kind == "column" && b.level != level) {
+            let mesh = b.m.mesh();
+            let (z0, z1) = z_range(&mesh);
+            if z0 < zc && z1 > zc {
+                cut_loops(&mut out, b.kind, b.id, &mesh, v3(0.0, 0.0, 1.0), zc, &f);
+            }
+        }
         Ok(out)
     }
 
@@ -321,6 +329,30 @@ impl Model {
 mod tests {
     use crate::Model;
     use crate::{BeamJoin, BeamSpec, ColumnSpec, Just, LayerSpec, RoofKind, RoofSpec, StructClass};
+
+    #[test]
+    fn a_column_through_two_storeys_is_cut_in_the_upper_plan_too() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let l1 = m.add_level("L1", 3.0).unwrap();
+        let l2 = m.add_level("L2", 6.0).unwrap();
+        let ct = m.add_catalog_member_type("R 400x400").unwrap();
+        let id = m
+            .add_column(&ColumnSpec {
+                level: l0,
+                top_level: Some(l2),
+                member_type: ct,
+                structural: true,
+                at: (1.0, 1.0),
+                base_offset: 0.0,
+                top_offset: 0.0,
+                rotation: 0.0,
+                top_at: None,
+            })
+            .unwrap();
+        let cut = |l: i64| m.struct_plan(l, 1.2).unwrap().iter().any(|p| p.id == id && p.class == StructClass::Cut);
+        assert!(cut(l0) && cut(l1) && !cut(l2));
+    }
 
     #[test]
     fn plan_cut_projection_overhead_and_section() {
