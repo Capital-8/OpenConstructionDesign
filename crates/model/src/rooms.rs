@@ -1070,7 +1070,7 @@ mod tests {
         };
         let placed = numbers(&m);
         assert_eq!(placed.len(), 2);
-        assert_ne!(placed[1], first);
+        assert_ne!(placed[1], placed[0]);
         // an edit of the group keeps each instance's number
         m.group_finish_edit(inst, &[], &[]).unwrap();
         assert_eq!(numbers(&m), placed);
