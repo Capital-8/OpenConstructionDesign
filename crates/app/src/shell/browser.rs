@@ -599,6 +599,12 @@ fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Cata
             Some(fid.and_then(|id| stored_family(&ed.model, id).ok()).map_or(d, |f| Draft::from_family(&f)))
         }
         Some(param_editor::Outcome::Cancel) => None,
+        Some(param_editor::Outcome::Keep) => {
+            if let Ok(Some(fid)) = ed.model.family_id(&d.family) {
+                crate::family_keep::keep_soon(fid);
+            }
+            Some(d)
+        }
     };
     if let Some(d) = keep.as_ref().filter(|_| st.dirty) {
         super::live_preview::family(ed, d, cat);
@@ -2504,6 +2510,45 @@ mod tests {
         click(&mut e, "Discard");
         assert!(crate::interact::Interaction::preview(&e).0.is_empty());
         assert_eq!(e.top_entry(), step);
+    }
+
+    #[test]
+    fn keep_in_my_library_is_offered_for_a_saved_family_by_a_button() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut out = None;
+        let mut dirty = false;
+        let mut frame = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, dirty: bool, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let st = param_editor::Status { in_project: true, dirty, elements: Some(0), families: vec![] };
+            let id = egui::Id::new("param_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(o) = param_editor::window(ctx, &theme, Units::Metric, d, &st) {
+                    *out = Some(o);
+                }
+            })
+        };
+        for _ in 0..4 {
+            frame(&mut d, &mut out, dirty, vec![]);
+        }
+        let p = frame(&mut d, &mut out, dirty, vec![]);
+        let found = p.controls.iter().find(|x| x.label == "Keep in my library" && !x.clipped_out);
+        let pos = found.unwrap_or_else(|| panic!("not offered: {:?}", p.text)).rect.center();
+        let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(&mut d, &mut out, dirty, vec![Event::PointerMoved(pos)]);
+        frame(&mut d, &mut out, dirty, vec![btn(true)]);
+        frame(&mut d, &mut out, dirty, vec![btn(false)]);
+        assert!(matches!(out, Some(param_editor::Outcome::Keep)));
+        dirty = true;
+        frame(&mut d, &mut out, dirty, vec![]);
+        let p = frame(&mut d, &mut out, dirty, vec![]);
+        assert!(!p.controls.iter().any(|x| x.label == "Keep in my library"), "not over unsaved values");
     }
 
     #[test]
