@@ -269,8 +269,13 @@ impl Model {
             }
         }
         // a column that started on another level and goes through this cut
+        let cut: std::collections::HashSet<(String, i64)> = self.cut_elements()?.into_iter().collect();
+        let mut bulk = crate::mass::Bulk::many();
         for b in self.struct_build()?.members.iter().filter(|b| b.kind == "column" && b.level != level) {
-            let mesh = b.m.mesh();
+            let mesh = match cut.contains(&("col".to_string(), b.id)).then(|| self.joined_body_with("col", b.id, &mut bulk)) {
+                Some(Ok(j)) => j.to_mesh(),
+                _ => b.m.mesh(),
+            };
             let (z0, z1) = z_range(&mesh);
             if z0 < zc && z1 > zc {
                 cut_loops(&mut out, b.kind, b.id, &mesh, v3(0.0, 0.0, 1.0), zc, &f);

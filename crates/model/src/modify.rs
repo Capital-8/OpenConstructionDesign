@@ -834,6 +834,14 @@ fn apply_elements(
         crate::datum_xf::followers(db, &ts)?
     };
     let mut left = vec![];
+    // a strip's outline is joined with its neighbours: its frame is read while none of them has moved
+    let mut strip_bars = std::collections::HashMap::new();
+    for t in &ts {
+        if let Target::StripFooting(i) = *t {
+            strip_bars.insert(i, carry::bar_bases(db, "strip_footing", i)?);
+        }
+    }
+    let mut strips = vec![];
     for &t in &ts {
         let (table, id0) = table_of(t);
         if matches!(t, Target::Room(r) if zoned.contains(&r)) {
@@ -1037,10 +1045,15 @@ fn apply_elements(
             shifted.push(m);
         } else {
             let (kind, moved) = table_of(nt);
-            let bars = carry::bar_bases(db, kind, moved)?;
+            let strip = matches!(nt, Target::StripFooting(_));
+            let bars = if strip { vec![] } else { carry::bar_bases(db, kind, moved)? };
             transform(db, nt, xf, &map)?;
             carry::turn(db, &xf, kind, moved)?;
-            carry::turn_bars(db, s, &xf, moved, bars, !copy)?;
+            if strip {
+                strips.push((id0, moved));
+            } else {
+                carry::turn_bars(db, s, &xf, moved, bars, !copy)?;
+            }
         }
         if let (true, Target::Room(r)) = (copy, nt) {
             crate::rooms::renumber_copy(db, r)?;
@@ -1061,6 +1074,10 @@ fn apply_elements(
         crate::floor_loads::copy(db, &loaded)?;
         crate::mass::bool_link::copied(db, s, &loaded)?;
         crate::stair_well::follow::copied(db, &loaded)?;
+    }
+    for (old, new) in strips {
+        let bars = strip_bars.remove(&old).unwrap_or_default();
+        carry::turn_bars(db, s, &xf, new, bars, !copy)?;
     }
     if !shifted.is_empty() {
         s.push(crate::mass::follow_shifted(db, &shifted)?);
