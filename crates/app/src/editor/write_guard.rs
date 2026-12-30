@@ -44,6 +44,7 @@ const ALLOWED: &[&str] = &[
     "ai/eval/run.rs run_case",
     "ai/mcp_bridge.rs set_policy",
     "ai/session.rs on_applied",
+    "ai/ui/family_link.rs allow",
     "ai/ui/mod.rs run",
     "ai/ui/mod.rs save_chat",
     "ai/ui/mod.rs watch_project",
