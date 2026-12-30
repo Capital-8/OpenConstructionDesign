@@ -820,7 +820,7 @@ impl Host {
 }
 
 /// The bar section system is the same as for the element body.
-fn member_frame(u: V3, rotation: f64) -> (V3, V3) {
+pub(crate) fn member_frame(u: V3, rotation: f64) -> (V3, V3) {
     let z = v3(0.0, 0.0, 1.0);
     let h = z.cross(u);
     let ey = if h.len() < 1e-9 {
@@ -3267,6 +3267,60 @@ mod tests {
         m.undo().unwrap();
         assert_eq!(m.rebar_sets_of("beam", None).unwrap().len(), 1, "one undo step");
         assert_eq!(m.rebar_bars(None).unwrap().len(), one);
+    }
+
+    fn free(a: (f64, f64, f64), b: (f64, f64, f64)) -> RebarLayout {
+        RebarLayout::Free { a, b, hooks: (Hook::None, Hook::None) }
+    }
+
+    fn ends(m: &Model, kind: &str, host: i64) -> Vec<[f64; 6]> {
+        let mut v: Vec<[f64; 6]> = m
+            .rebar_sets_of(kind, Some(host))
+            .unwrap()
+            .iter()
+            .map(|s| {
+                let spec = m.rebar_set(s.id).unwrap().unwrap();
+                let RebarLayout::Free { a, b, .. } = spec.layout else { panic!("{:?}", spec.layout) };
+                [a.0, a.1, a.2, b.0, b.1, b.2].map(|v| (v * 1e6).round() / 1e6)
+            })
+            .collect();
+        v.sort_by(|a, b| a.partial_cmp(b).unwrap());
+        v
+    }
+
+    #[test]
+    fn a_mirrored_beam_has_its_free_bars_mirrored() {
+        let (mut m, l0, _) = setup();
+        let (beam, _) = self::beam(&mut m, l0, (0.3, 0.5, 6.0));
+        let t = rtype(&m, 12);
+        m.add_rebar_sets(&[set("beam", beam, t.id, free((0.5, 0.08, 0.1), (5.0, 0.08, 0.1)))]).unwrap();
+        let out = m.mirror_elements(&[crate::Target::Beam(beam)], (0.0, 4.0), (1.0, 4.0), true).unwrap();
+        let crate::Target::Beam(n) = out[0] else { panic!("{out:?}") };
+        assert_eq!(ends(&m, "beam", n), vec![[0.5, -0.08, 0.1, 5.0, -0.08, 0.1]]);
+        assert_eq!(ends(&m, "beam", beam), vec![[0.5, 0.08, 0.1, 5.0, 0.08, 0.1]]);
+    }
+
+    #[test]
+    fn free_bars_of_a_slab_move_with_it_and_split_with_it() {
+        let (mut m, l0, _) = setup();
+        let st = m.add_slab_type("RC200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
+        let outer = vec![(0.0, 0.0), (8.0, 0.0), (8.0, 3.0), (0.0, 3.0)];
+        let sid = m.add_slab(&SlabSpec { level: l0, slab_type: st, offset: 0.0, outer, holes: vec![] }).unwrap();
+        let t = rtype(&m, 10);
+        let bar = |x0: f64, x1: f64| set("slab", sid, t.id, free((x0, 1.0, 0.05), (x1, 1.0, 0.05)));
+        m.add_rebar_sets(&[bar(0.5, 3.0), bar(5.0, 7.5)]).unwrap();
+        m.move_elements(&[crate::Target::Slab(sid)], (10.0, 0.0)).unwrap();
+        assert_eq!(ends(&m, "slab", sid)[0][0], 10.5);
+        m.undo().unwrap();
+        assert_eq!(ends(&m, "slab", sid)[0][0], 0.5);
+        let n = m.split_slab(sid, (4.0, -1.0), (4.0, 4.0)).unwrap();
+        let (a, b) = (ends(&m, "slab", sid), ends(&m, "slab", n));
+        assert_eq!((a.len(), b.len()), (1, 1), "{a:?} {b:?}");
+        let mut x = [a[0][0], b[0][0]];
+        x.sort_by(f64::total_cmp);
+        assert_eq!(x, [0.5, 5.0]);
+        m.undo().unwrap();
+        assert_eq!(ends(&m, "slab", sid).len(), 2, "one undo step");
     }
 
     #[test]
