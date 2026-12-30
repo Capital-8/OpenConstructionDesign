@@ -128,6 +128,30 @@ mod tests {
     }
 
     #[test]
+    fn guides_name_only_tools_that_exist() {
+        for s in SKILLS {
+            for quoted in s.text.split('`').skip(1).step_by(2) {
+                let name = quoted.split([' ', ':']).next().unwrap_or("");
+                let snake =
+                    name.contains('_') && name.chars().all(|c| c.is_ascii_lowercase() || c == '_');
+                if snake || name == "clash" {
+                    assert!(
+                        crate::mcp::tools::find(name).is_some(),
+                        "{}: `{name}` is no tool",
+                        s.id
+                    );
+                }
+            }
+        }
+        // `request_apply` takes no arguments: a guide must not ask for one
+        let asks = crate::mcp::tools::find(crate::mcp::tools::REQUEST_APPLY).unwrap();
+        assert!(crate::mcp::tools::validate(asks.name, &serde_json::json!({"title": "x"})).is_err());
+        assert!(SKILLS
+            .iter()
+            .all(|s| !s.text.contains("`request_apply` with")));
+    }
+
+    #[test]
     fn addresses_resolve() {
         for s in SKILLS {
             assert_eq!(by_uri(&s.uri()).map(|x| x.id), Some(s.id));
