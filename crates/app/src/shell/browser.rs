@@ -1203,7 +1203,7 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
             node(
                 format!("{} {}", r.number, r.name).trim().to_string(),
                 "",
-                Act::None,
+                Act::Select(Sel::Room(r.id), Some(ed.level)),
                 vec![],
             )
         })
@@ -1384,7 +1384,8 @@ fn draw_rows(
     let total = g.shown.len() as f32 * ROW_H;
     let (area, _) = ui.allocate_exact_size(egui::vec2(w, total), egui::Sense::hover());
     let clip = ui.clip_rect();
-    let base = ui.id().with(("c.tree", g.icon));
+    // two sections share an icon: the title keeps their row ids apart
+    let base = ui.id().with(("c.tree", &g.title));
     let row_rect = |k: usize| {
         egui::Rect::from_min_size(
             egui::pos2(area.left(), area.top() + k as f32 * ROW_H),
@@ -2556,6 +2557,69 @@ mod tests {
         }
         assert!(filter(&t, "walls slab").is_empty());
         assert_eq!(filter(&t, "200").len(), 2);
+    }
+
+    /// One frame of the browser groups; the middle of every painted text.
+    fn tree_pass(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+        let mut th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let mut icons = ddc_ui::icons::IconCache::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(360.0, 1600.0))),
+            events,
+            ..Default::default()
+        };
+        let out = ctx.run(raw, |ctx| {
+            let _ = th.apply(ctx);
+            egui::CentralPanel::default().show(ctx, |ui| {
+                lane_c(ui, &th, &mut icons, c, ed);
+            });
+        });
+        out.shapes
+            .iter()
+            .filter_map(|s| match &s.shape {
+                egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.pos + t.galley.size() / 2.0)),
+                _ => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_click_on_a_room_row_selects_the_room() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let l = ed.level;
+        for p in [(0.0, 0.0), (4.0, 0.0), (4.0, 4.0), (0.0, 4.0)].windows(2).map(|w| (w[0], w[1])).chain([((0.0, 4.0), (0.0, 0.0))]) {
+            let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
+            ed.model
+                .add_wall(&ddc_model::WallSpec { a: p.0, b: p.1, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap();
+        }
+        let room = ed
+            .model
+            .add_room(&ddc_model::RoomSpec { level: l, name: "Kitchen".into(), number: "7".into(), point: (2.0, 2.0), height: 2.7 })
+            .unwrap();
+        // a ramp fills the other section with the same icon
+        ed.model.add_ramp(&ddc_model::RampSpec::new(l, None, vec![(10.0, 0.0), (20.0, 0.0)])).ok();
+        ed.reload().unwrap();
+        with(|s| *s = LaneC::default());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let c = Catalog::new(Lang::En);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_pass(&ctx, &c, &mut ed, vec![]);
+        }
+        let at = seen.iter().find(|t| t.0 == "7 Kitchen").unwrap_or_else(|| panic!("{seen:?}")).1;
+        let press = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        tree_pass(&ctx, &c, &mut ed, vec![egui::Event::PointerMoved(at)]);
+        tree_pass(&ctx, &c, &mut ed, vec![press(true)]);
+        tree_pass(&ctx, &c, &mut ed, vec![press(false)]);
+        assert_eq!(ed.selection, vec![Sel::Room(room)]);
+        with(|s| *s = LaneC::default());
     }
 
     fn put_wall(ed: &mut Editor, wt: i64) {
