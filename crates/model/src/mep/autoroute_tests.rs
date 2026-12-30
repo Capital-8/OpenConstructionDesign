@@ -1066,7 +1066,7 @@ fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
             m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
         }
         let (first, second) = devs.split_at(2);
-        let later = second.repeat(told);
+        let later: Vec<(i64, String)> = (0..told).flat_map(|_| second.iter().cloned()).collect();
         let part = |later: &[(i64, String)]| LayoutPart {
             layer: 2.7,
             ceiling: 3.0,
