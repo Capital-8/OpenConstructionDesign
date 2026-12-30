@@ -145,12 +145,24 @@ mod tests {
     }
 
     #[test]
-    fn a_grid_switched_on_later_goes_round_the_column_too() {
+    fn a_ceiling_without_a_grid_goes_round_the_column() {
         let (mut ed, _) = boxed();
         arm(&mut ed, Kind::Column, ddc_ui::Lang::En);
         click(&mut ed, 3.0, 2.0);
         arm(&mut ed, Kind::Ceiling, ddc_ui::Lang::En);
         click(&mut ed, 1.0, 1.0);
+        let id = ceilings(&ed)[0];
+        assert_eq!(ed.model.ceiling_rings(id).unwrap().len(), 2, "the column is a hole");
+        assert_eq!(ed.model.ceiling_grid(id).unwrap(), None);
+    }
+
+    #[test]
+    fn a_grid_switched_on_later_goes_round_the_column_too() {
+        let (mut ed, _) = boxed();
+        arm(&mut ed, Kind::Ceiling, ddc_ui::Lang::En);
+        click(&mut ed, 1.0, 1.0);
+        arm(&mut ed, Kind::Column, ddc_ui::Lang::En);
+        click(&mut ed, 3.0, 2.0);
         let id = ceilings(&ed)[0];
         assert_eq!(ed.model.ceiling_rings(id).unwrap().len(), 1);
         let undo0 = ed.undo_depth();
