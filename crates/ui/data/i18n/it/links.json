@@ -20,6 +20,7 @@
  "links.rot": "Rotazione:",
  "links.apply": "Applica",
  "links.reload": "Ricarica",
+ "links.away": "Un collegamento su un altro computer non viene caricato finché non premi Ricarica nella finestra dei collegamenti.",
  "links.remove": "Rimuovi collegamento",
  "links.clash": "Interferenze con il modello",
  "links.clash.running": "Verifica interferenze…",

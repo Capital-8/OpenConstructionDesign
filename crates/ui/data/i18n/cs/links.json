@@ -20,6 +20,7 @@
  "links.rot": "Natočení:",
  "links.apply": "Použít",
  "links.reload": "Znovu načíst",
+ "links.away": "Odkaz na jiném počítači se nenačte, dokud v okně odkazů nestisknete Znovu načíst.",
  "links.remove": "Odebrat odkaz",
  "links.clash": "Kolize s modelem",
  "links.clash.running": "Kontrola kolizí…",

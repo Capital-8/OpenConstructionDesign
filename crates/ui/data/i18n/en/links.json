@@ -20,6 +20,7 @@
  "links.rot": "Rotation:",
  "links.apply": "Apply",
  "links.reload": "Reload",
+ "links.away": "A link on another computer is not loaded until you press Reload in the Links window.",
  "links.remove": "Remove link",
  "links.clash": "Clashes with model",
  "links.clash.running": "Checking clashes…",

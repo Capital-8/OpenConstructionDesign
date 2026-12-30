@@ -20,6 +20,7 @@
  "links.rot": "Rotație:",
  "links.apply": "Aplică",
  "links.reload": "Reîncarcă",
+ "links.away": "O legătură aflată pe alt computer nu se încarcă până nu apăsați Reîncarcă în fereastra legăturilor.",
  "links.remove": "Elimină legătura",
  "links.clash": "Coliziuni cu modelul",
  "links.clash.running": "Se verifică coliziunile…",

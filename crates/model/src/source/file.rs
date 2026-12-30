@@ -391,18 +391,33 @@ impl Found {
     }
 }
 
-/// A path that names another computer or a device: any two leading separators in either
-/// spelling, or `\??\`. The long form of a local drive (`\\?\C:`) is local.
+/// A path that names another computer or a device. Read as Windows reads it: either separator,
+/// and after a `\\?\` or `\\.\` prefix the dot segments are resolved before what is named is
+/// looked at; only a drive letter there is local.
 pub fn is_network_path(p: &str) -> bool {
-    let b: Vec<u8> = p.bytes().take(7).map(|c| if c == b'/' { b'\\' } else { c }).collect();
-    // exactly as written and with no way back up: Windows resolves `..` before it reads the prefix
-    let local_long = p.starts_with(r"\\?\")
-        && b.len() == 7
-        && b[4].is_ascii_alphabetic()
-        && b[5] == b':'
-        && b[6] == b'\\'
-        && !p.split(['\\', '/']).any(|part| part == "..");
-    b.starts_with(br"\??\") || (b.starts_with(br"\\") && !local_long)
+    let s = p.replace('/', "\\");
+    if s.starts_with(r"\??\") {
+        return true;
+    }
+    let Some(rest) = s.strip_prefix(r"\\") else {
+        return false;
+    };
+    let Some(rest) = rest.strip_prefix(r"?\").or_else(|| rest.strip_prefix(r".\")) else {
+        return true;
+    };
+    let mut named: Vec<&str> = Vec::new();
+    for part in rest.split('\\') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                named.pop();
+            }
+            // Windows trims trailing dots and blanks in places: such a part is not guessed at
+            x if x.trim_end_matches(['.', ' ']).is_empty() => return true,
+            x => named.push(x),
+        }
+    }
+    !named.first().is_some_and(|d| matches!(d.as_bytes(), [c, b':'] if c.is_ascii_alphabetic()))
 }
 
 /// `locate` for a check nobody asked for: a stored network path is not touched at all.

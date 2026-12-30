@@ -20,6 +20,7 @@
  "links.rot": "Obrót:",
  "links.apply": "Zastosuj",
  "links.reload": "Przeładuj",
+ "links.away": "Łącze na innym komputerze nie jest wczytywane, dopóki nie naciśniesz Przeładuj w oknie łączy.",
  "links.remove": "Usuń łącze",
  "links.clash": "Kolizje z modelem",
  "links.clash.running": "Sprawdzanie kolizji…",

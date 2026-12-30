@@ -141,6 +141,10 @@ pub fn federation(host: &Model, levels: &[(String, f64)], reads: &mut Reads<'_>)
         if !(reads.wanted)(&key, &label) {
             continue;
         }
+        if !super::may_read(&l.path) {
+            out.failed.push((label, "on another computer: load it in the Links window first".into()));
+            continue;
+        }
         (reads.step)(&label);
         let path = PathBuf::from(&l.path);
         let module = (l.format == "rvt").then(|| (reads.module)(&path)).flatten();

@@ -20,6 +20,7 @@
  "links.rot": "Rotasjon:",
  "links.apply": "Bruk",
  "links.reload": "Last inn på nytt",
+ "links.away": "En kobling på en annen datamaskin lastes ikke før du trykker Last inn på nytt i koblingsvinduet.",
  "links.remove": "Fjern kobling",
  "links.clash": "Kollisjoner med modellen",
  "links.clash.running": "Sjekker kollisjoner…",

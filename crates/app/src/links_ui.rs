@@ -18,6 +18,7 @@ use web_time::{Duration, SystemTime, UNIX_EPOCH};
 
 use ddc_geom::V2;
 use ddc_model::links::{link_format, Link, Transform};
+use ddc_model::source::file::is_network_path;
 use ddc_model::Model;
 
 use crate::editor::{Editor, OpFn, Sel};
@@ -41,6 +42,18 @@ mod tests;
 #[cfg(test)]
 pub(crate) mod tests_fed;
 mod watch;
+
+/// Links on another computer the person has asked for since the program started. A project file
+/// names them: nothing reaches out to that computer before.
+static ASKED: Mutex<std::collections::BTreeSet<String>> = Mutex::new(std::collections::BTreeSet::new());
+
+fn asked(path: &str) {
+    ASKED.lock().unwrap_or_else(|e| e.into_inner()).insert(path.to_string());
+}
+
+pub(crate) fn may_read(path: &str) -> bool {
+    !is_network_path(path) || ASKED.lock().unwrap_or_else(|e| e.into_inner()).contains(path)
+}
 
 pub use derive::{LINK_ELEMENT, LINK_TAG, PLAN_CUT};
 
@@ -163,6 +176,8 @@ pub struct State {
     batch_done: usize,
     /// Link cache folder next to the project file (None if the project is not saved).
     cache_dir: Option<PathBuf>,
+    /// Links already pointed out as waiting for the person.
+    noted: HashSet<String>,
     /// Links whose source hash is recomputed on the next load.
     rehash: HashSet<i64>,
     /// The coordination checks window.
@@ -217,6 +232,7 @@ fn h_add(a: &mut EditorApp) {
 }
 
 fn h_reload_all(a: &mut EditorApp) {
+    a.links.list.iter().for_each(|l| asked(&l.path));
     let ids: Vec<i64> = a.links.list.iter().map(|l| l.id).collect();
     for id in ids {
         a.links.rehash.insert(id);
@@ -238,7 +254,7 @@ fn pump(st: &mut State) {
         let Some(id) = st.queue.pop_front() else {
             break;
         };
-        if let Some(l) = st.list.iter().find(|l| l.id == id).cloned() {
+        if let Some(l) = st.list.iter().find(|l| l.id == id && may_read(&l.path)).cloned() {
             start_load(st, &l);
         }
     }
@@ -369,6 +385,14 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
             st.clash = None;
         }
         st.queue.retain(|id| ids.contains(id));
+        let waiting: Vec<String> = st.list.iter().filter(|l| !may_read(&l.path)).map(|l| l.path.clone()).collect();
+        let mut new = false;
+        for p in waiting {
+            new |= st.noted.insert(p);
+        }
+        if new {
+            a.sh.toasts.push(ddc_ui::notify::Level::Info, a.sh.cat.t("links.away"), None);
+        }
         let todo: Vec<i64> = st
             .list
             .iter()
@@ -376,6 +400,7 @@ fn sync(st: &mut State, a: &mut EditorApp, ctx: &egui::Context) {
                 !st.loaded.contains_key(&l.id)
                     && !st.jobs.contains_key(&l.id)
                     && !st.tried.contains(&l.id)
+                    && may_read(&l.path)
             })
             .map(|l| l.id)
             .collect();
@@ -911,6 +936,14 @@ fn window(st: &mut State, a: &EditorApp, ctx: &egui::Context) -> Vec<Act> {
                                 kit::elided_weak(ui, &status);
                             });
                             kit::elided_weak(ui, &l.path);
+                            if !may_read(&l.path) {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.label(t("links.away"));
+                                    if kit::secondary_button(ui, t("links.reload")).clicked() {
+                                        acts.push(Act::Reload(l.id));
+                                    }
+                                });
+                            }
                             if watch::row(ui, &mut st.watch, l.id, &t) {
                                 acts.push(Act::Reload(l.id));
                             }
@@ -1071,6 +1104,7 @@ fn apply(st: &mut State, a: &mut EditorApp, act: Act) {
     match act {
         Act::Add(path) => {
             st.refused = None;
+            asked(path.trim());
             let f = OpFn(Arc::new(move |m: &mut Model| {
                 m.add_link(&path, "", Transform::default()).map(|_| ())
             }));
@@ -1091,6 +1125,7 @@ fn apply(st: &mut State, a: &mut EditorApp, act: Act) {
             if let Some(l) = st.list.iter().find(|l| l.id == id).cloned() {
                 // an explicit reload reads the source anew: a same-size, same-time edit is seen
                 st.rehash.insert(id);
+                asked(&l.path);
                 start_load(st, &l);
             }
         }

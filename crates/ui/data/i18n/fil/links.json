@@ -20,6 +20,7 @@
  "links.rot": "Rotasyon:",
  "links.apply": "Ilapat",
  "links.reload": "I-reload",
+ "links.away": "Hindi ilo-load ang link na nasa ibang computer hangga’t hindi mo pinipindot ang I-reload sa window ng mga link.",
  "links.remove": "Alisin ang link",
  "links.clash": "May banggaan sa modelo",
  "links.clash.running": "Tinitingnan ang mga banggaan…",

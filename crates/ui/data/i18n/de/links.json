@@ -20,6 +20,7 @@
  "links.rot": "Drehung:",
  "links.apply": "Anwenden",
  "links.reload": "Neu laden",
+ "links.away": "Eine Verknüpfung auf einem anderen Computer wird erst geladen, wenn Sie im Fenster „Verknüpfungen“ auf „Neu laden“ klicken.",
  "links.remove": "Verknüpfung entfernen",
  "links.clash": "Kollisionen mit dem Modell",
  "links.clash.running": "Kollisionen werden geprüft…",

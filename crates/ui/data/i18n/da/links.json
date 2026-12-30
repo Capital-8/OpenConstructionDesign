@@ -20,6 +20,7 @@
  "links.rot": "Rotation:",
  "links.apply": "Anvend",
  "links.reload": "Genindlæs",
+ "links.away": "Et link på en anden computer indlæses ikke, før du trykker Genindlæs i vinduet med links.",
  "links.remove": "Fjern link",
  "links.clash": "Kollisioner med model",
  "links.clash.running": "Kontrollerer kollisioner…",

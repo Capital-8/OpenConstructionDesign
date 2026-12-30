@@ -20,6 +20,7 @@
  "links.rot": "Vridning:",
  "links.apply": "Tillämpa",
  "links.reload": "Ladda om",
+ "links.away": "En länk på en annan dator läses inte in förrän du trycker på Ladda om i länkfönstret.",
  "links.remove": "Ta bort länk",
  "links.clash": "Krockar med modellen",
  "links.clash.running": "Kontrollerar krockar…",

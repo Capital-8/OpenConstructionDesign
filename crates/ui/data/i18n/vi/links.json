@@ -20,6 +20,7 @@
  "links.rot": "Xoay:",
  "links.apply": "Áp dụng",
  "links.reload": "Tải lại",
+ "links.away": "Liên kết nằm trên máy tính khác chỉ được tải khi bạn bấm Tải lại trong cửa sổ liên kết.",
  "links.remove": "Gỡ liên kết",
  "links.clash": "Va chạm với mô hình",
  "links.clash.running": "Đang kiểm tra va chạm…",

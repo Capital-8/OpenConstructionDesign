@@ -20,6 +20,7 @@
  "links.rot": "Forgatás:",
  "links.apply": "Alkalmaz",
  "links.reload": "Újratöltés",
+ "links.away": "A másik számítógépen lévő csatolás nem töltődik be, amíg meg nem nyomja az Újratöltés gombot a csatolások ablakában.",
  "links.remove": "Hivatkozás eltávolítása",
  "links.clash": "Ütközés a modellel",
  "links.clash.running": "Ütközések ellenőrzése…",

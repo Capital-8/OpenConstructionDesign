@@ -20,6 +20,7 @@
  "links.rot": "Kierto:",
  "links.apply": "Käytä",
  "links.reload": "Lataa uudelleen",
+ "links.away": "Toisella tietokoneella olevaa linkkiä ei ladata ennen kuin painat Lataa uudelleen Linkit-ikkunassa.",
  "links.remove": "Poista linkki",
  "links.clash": "Törmäykset mallin kanssa",
  "links.clash.running": "Tarkistetaan törmäyksiä…",

@@ -20,6 +20,7 @@
  "links.rot": "Döndürme:",
  "links.apply": "Uygula",
  "links.reload": "Yeniden yükle",
+ "links.away": "Başka bir bilgisayardaki bağlantı, bağlantılar penceresinde Yeniden yükle’ye basana kadar yüklenmez.",
  "links.remove": "Bağlantıyı kaldır",
  "links.clash": "Model ile çakışmalar",
  "links.clash.running": "Çakışmalar denetleniyor…",

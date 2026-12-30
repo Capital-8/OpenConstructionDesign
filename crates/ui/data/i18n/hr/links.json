@@ -20,6 +20,7 @@
  "links.rot": "Rotacija:",
  "links.apply": "Primijeni",
  "links.reload": "Ponovno učitaj",
+ "links.away": "Veza na drugom računalu ne učitava se dok ne pritisnete Ponovno učitaj u prozoru veza.",
  "links.remove": "Ukloni poveznicu",
  "links.clash": "Sudari s modelom",
  "links.clash.running": "Provjeravaju se sudari…",

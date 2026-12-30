@@ -20,6 +20,7 @@
  "links.rot": "旋转：",
  "links.apply": "应用",
  "links.reload": "重新加载",
+ "links.away": "位于另一台计算机上的链接，需在链接窗口中点击“重新加载”后才会载入。",
  "links.remove": "移除链接",
  "links.clash": "与模型的碰撞",
  "links.clash.running": "正在检查碰撞……",

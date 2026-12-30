@@ -20,6 +20,7 @@
  "links.rot": "Rotation :",
  "links.apply": "Appliquer",
  "links.reload": "Recharger",
+ "links.away": "Un lien situé sur un autre ordinateur n’est chargé que lorsque vous cliquez sur Recharger dans la fenêtre des liens.",
  "links.remove": "Supprimer la liaison",
  "links.clash": "Conflits avec le modèle",
  "links.clash.running": "Vérification des conflits…",

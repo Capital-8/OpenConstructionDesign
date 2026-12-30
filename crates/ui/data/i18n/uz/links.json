@@ -20,6 +20,7 @@
  "links.rot": "Aylantirish:",
  "links.apply": "Qo'llash",
  "links.reload": "Qayta yuklash",
+ "links.away": "Boshqa kompyuterdagi bog‘lanish bog‘lanishlar oynasida Qayta yuklash bosilmaguncha yuklanmaydi.",
  "links.remove": "Havolani olib tashlash",
  "links.clash": "Model bilan to'qnashuvlar",
  "links.clash.running": "To'qnashuvlar tekshirilmoqda…",

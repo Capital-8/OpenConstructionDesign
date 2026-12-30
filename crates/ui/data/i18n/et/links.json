@@ -20,6 +20,7 @@
  "links.rot": "Pööre:",
  "links.apply": "Rakenda",
  "links.reload": "Laadi uuesti",
+ "links.away": "Teises arvutis olevat linki ei laadita enne, kui vajutate linkide aknas nuppu Laadi uuesti.",
  "links.remove": "Eemalda link",
  "links.clash": "Kokkupõrked mudeliga",
  "links.clash.running": "Kontrollin kokkupõrkeid…",

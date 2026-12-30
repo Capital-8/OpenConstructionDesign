@@ -38,7 +38,7 @@ pub fn tick(w: &mut Watch, list: &[Link], a: &mut EditorApp, ctx: &egui::Context
         return;
     }
     w.next = Some(now + POLL);
-    let paths: Vec<(i64, String)> = list.iter().map(|l| (l.id, l.path.clone())).collect();
+    let paths = watched(list);
     let (tx, rx) = mpsc::channel();
     // file times only; a crash leaves the dropped sender, which the poll treats as "no news"
     let _ = crate::jobs::spawn_guarded(
@@ -50,6 +50,12 @@ pub fn tick(w: &mut Watch, list: &[Link], a: &mut EditorApp, ctx: &egui::Context
     );
     w.rx = Some(rx);
     ctx.request_repaint_after(POLL);
+}
+
+/// The links whose file times may be asked for.
+pub(super) fn watched(list: &[Link]) -> Vec<(i64, String)> {
+    let near = list.iter().filter(|l| super::may_read(&l.path));
+    near.map(|l| (l.id, l.path.clone())).collect()
 }
 
 fn modified(paths: &[(i64, String)]) -> Vec<(i64, i64)> {

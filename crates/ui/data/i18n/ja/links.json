@@ -20,6 +20,7 @@
  "links.rot": "回転:",
  "links.apply": "適用",
  "links.reload": "再読み込み",
+ "links.away": "別のコンピューターにあるリンクは、リンクウィンドウで再読み込みを押すまで読み込まれません。",
  "links.remove": "リンクを削除",
  "links.clash": "モデルとの干渉",
  "links.clash.running": "干渉をチェック中…",

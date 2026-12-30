@@ -20,6 +20,7 @@
  "links.rot": "Rotación:",
  "links.apply": "Aplicar",
  "links.reload": "Recargar",
+ "links.away": "Un vínculo que está en otro equipo no se carga hasta que pulse Recargar en la ventana de vínculos.",
  "links.remove": "Quitar vínculo",
  "links.clash": "Colisiones con el modelo",
  "links.clash.running": "Comprobando colisiones…",

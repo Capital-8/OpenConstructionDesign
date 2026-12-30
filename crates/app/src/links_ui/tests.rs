@@ -250,6 +250,24 @@ fn ru_reads_comma_and_en_refuses_it() {
 }
 
 #[test]
+fn a_stored_link_on_another_computer_waits_for_the_person() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    let ctx = egui::Context::default();
+    let path = r"\\host.invalid\s\waits.ifc";
+    a.ed.model.add_link(path, "", Transform::default()).unwrap();
+    let mut st = State::default();
+    sync(&mut st, &mut a, &ctx);
+    assert_eq!(st.list.len(), 1);
+    assert!(st.jobs.is_empty() && st.queue.is_empty() && st.errors.is_empty());
+    assert!(watch::watched(&st.list).is_empty());
+    let id = st.list[0].id;
+    apply(&mut st, &mut a, Act::Reload(id));
+    assert!(st.jobs.contains_key(&id));
+    assert_eq!(watch::watched(&st.list).len(), 1);
+    st.jobs.clear();
+}
+
+#[test]
 fn refused_text_writes_nothing_and_apply_is_one_undo() {
     assert!(parse_fields(&buf("abc", "0", "0", "0"), Units::Metric, RU).is_none());
     assert!(parse_fields(&buf("1", "0", "0", "x"), Units::Metric, RU).is_none());

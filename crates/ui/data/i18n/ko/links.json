@@ -20,6 +20,7 @@
  "links.rot": "회전:",
  "links.apply": "적용",
  "links.reload": "다시 불러오기",
+ "links.away": "다른 컴퓨터에 있는 링크는 링크 창에서 다시 불러오기를 누를 때까지 불러오지 않습니다.",
  "links.remove": "링크 제거",
  "links.clash": "모델과 간섭",
  "links.clash.running": "간섭 검사 중…",

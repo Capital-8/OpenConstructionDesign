@@ -20,6 +20,7 @@
  "links.rot": "Rotatie:",
  "links.apply": "Toepassen",
  "links.reload": "Opnieuw laden",
+ "links.away": "Een koppeling op een andere computer wordt pas geladen als u in het venster Koppelingen op Opnieuw laden drukt.",
  "links.remove": "Koppeling verwijderen",
  "links.clash": "Botsingen met model",
  "links.clash.running": "Botsingen controleren…",
