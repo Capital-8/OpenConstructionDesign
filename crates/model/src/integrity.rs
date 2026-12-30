@@ -563,6 +563,10 @@ impl Model {
                             ("comp", "z") => ", z=z+CASE WHEN host_wall IS NULL AND host_slab IS NULL \
                                 AND host_ceiling IS NULL AND host_roof IS NULL THEN ?3 ELSE 0 END"
                                 .to_string(),
+                            // under a wall it is measured from the wall's base, which moves itself
+                            ("strip_footing", "top_offset") => {
+                                ", top_offset=top_offset+CASE WHEN wall IS NULL THEN ?3 ELSE 0 END".to_string()
+                            }
                             _ => format!(", {c}={c}+?3"),
                         })
                         .collect();
