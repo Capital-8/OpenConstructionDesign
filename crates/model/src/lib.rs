@@ -222,6 +222,7 @@ mod footings;
 mod framing;
 mod geo_req;
 mod geo_convert;
+mod group_diff;
 mod group_guard;
 mod groups;
 mod history;
