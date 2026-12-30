@@ -967,19 +967,61 @@ mod tests {
         assert!(!e.delete_level(l2), "occupied level stays");
     }
 
+    /// The underlay as it was made before, one strip read per wall.
+    fn underlay_wall_by_wall(e: &Editor, below: i64) -> String {
+        let ws = e.walls_on(below).unwrap();
+        let strips: Vec<_> = ws.iter().map(|w| e.strip(w)).collect();
+        let bulges: Vec<f64> = ws.iter().map(|w| w.bulge).collect();
+        let ids: Vec<i64> = ws.iter().map(|w| w.id).collect();
+        let prefs = e.model.join_prefs(&ids).unwrap();
+        let mut out = crate::editor::footprints(&strips, &bulges, &prefs, strips.len());
+        let cut = crate::plan_range::range(e).cut;
+        for (i, rings) in crate::editor::crossed_outlines(&e.model, &ids, &strips, &bulges, &prefs, cut) {
+            out[i] = rings;
+        }
+        format!("{out:?}")
+    }
+
     #[test]
-    fn strips_of_a_list_are_the_strips_wall_by_wall() {
+    fn the_underlay_is_that_of_strips_read_wall_by_wall() {
         let mut e = Editor::new_in_memory().unwrap();
-        wall(&mut e, (0.0, 0.0), (5.0, 0.0));
-        wall(&mut e, (5.0, 0.0), (5.0, 4.0));
-        let wtype = e.walls[0].wall_type;
-        let apart = |e: &Editor| e.walls.iter().map(|w| e.strip(w)).collect::<Vec<_>>();
-        assert_eq!(format!("{:?}", e.strips(&e.walls)), format!("{:?}", apart(&e)));
-        // a priority set on the type reaches both
-        let before = format!("{:?}", apart(&e));
-        e.model.set_wall_layer_flags(wtype, 0, true, Some(3)).unwrap();
-        assert_ne!(before, format!("{:?}", apart(&e)));
-        assert_eq!(format!("{:?}", e.strips(&e.walls)), format!("{:?}", apart(&e)));
+        let below = e.level;
+        // a corner, a tee and a crossing
+        for (a, b) in [((0.0, 0.0), (6.0, 0.0)), ((6.0, 0.0), (6.0, 4.0)), ((3.0, 0.0), (3.0, 4.0)), ((1.0, 2.0), (8.0, 2.0))] {
+            wall(&mut e, a, b);
+        }
+        let layer = |material: &str, thickness| ddc_model::LayerSpec { material: material.into(), thickness };
+        let thick = e.model.add_wall_type("Three", &[layer("gypsum", 0.02), layer("concrete", 0.2), layer("brick", 0.1)]).unwrap();
+        let two = e.model.add_wall_type("Two", &[layer("brick", 0.12), layer("gypsum", 0.02)]).unwrap();
+        for (w, t) in [(0, thick), (1, two), (3, thick)] {
+            let id = e.walls[w].id;
+            e.model.sql().execute("UPDATE wall SET wtype=?1 WHERE id=?2", [t, id]).unwrap();
+        }
+        e.reload().unwrap();
+        e.add_level("Upper", 3.0).unwrap();
+        let same = |e: &Editor| {
+            let mut ws = e.walls_on(below).unwrap();
+            // a wall whose type is gone
+            ws[2].wall_type = 987_654;
+            let apart: Vec<_> = ws.iter().map(|w| e.strip(w)).collect();
+            assert_eq!(format!("{:?}", e.strips(&ws)), format!("{apart:?}"));
+            let got = format!("{:?}", e.underlay_rings().unwrap());
+            assert_eq!(got, underlay_wall_by_wall(e, below));
+            format!("{apart:?}{got}")
+        };
+        let flags = |e: &Editor, sql: &str| e.model.sql().execute_batch(sql).unwrap();
+        // no flag table at all
+        flags(&e, "DROP TABLE IF EXISTS wall_layer_flag");
+        let none = same(&e);
+        // the table of an older file, without the columns of the layer roles
+        flags(&e, "CREATE TABLE wall_layer_flag(wtype INTEGER NOT NULL, pos INTEGER NOT NULL, core INTEGER NOT NULL, priority INTEGER, PRIMARY KEY(wtype, pos))");
+        e.model.sql().execute("INSERT INTO wall_layer_flag VALUES (?1, 1, 1, 9)", [thick]).unwrap();
+        assert_ne!(same(&e), none, "the flags of an older file are read");
+        // the table of today
+        flags(&e, "DROP TABLE wall_layer_flag");
+        e.model.set_wall_layer_flags(thick, 0, true, Some(1)).unwrap();
+        e.model.set_wall_layer_flags(two, 1, false, Some(7)).unwrap();
+        assert_ne!(same(&e), none);
     }
 
     #[test]
