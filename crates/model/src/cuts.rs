@@ -709,11 +709,15 @@ fn derived_top(
     Ok(profile_of(db, wall)?.map(|p| span(envelope(&p.outer, true), len)))
 }
 
-/// The wall's outline where it has niches or holes; the top and bottom lines alone fill them.
+/// A straight wall's outline where it has niches or holes. A curved wall is not cut by them, so
+/// its quantities leave them filled as its body does.
 pub(crate) fn outline_voids(
     db: &Connection,
     wall: i64,
 ) -> Result<Option<ddc_geom::sketch::ElevationProfile>, Error> {
+    if wall_frame(db, wall)?.is_none() {
+        return Ok(None);
+    }
     Ok(profile_of(db, wall)?.filter(|p| !p.voids().is_empty()))
 }
 
@@ -1207,12 +1211,12 @@ impl Model {
         })
     }
 
-    /// Wall bottom (u, dz above the base), None is flat.
     /// The bodies that leave the niches and holes of a wall's outline (world coordinates).
     pub fn wall_void_bodies(&self, wall: i64) -> Result<Vec<ddc_geom::csg::Body>, Error> {
         void_bodies(&self.db, wall)
     }
 
+    /// Wall bottom (u, dz above the base), None is flat.
     pub fn wall_base_profile(&self, wall: i64) -> Result<Option<Vec<(f64, f64)>>, Error> {
         base_profile(&self.db, &mut Shapes::default(), wall)
     }
