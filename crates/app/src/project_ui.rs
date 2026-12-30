@@ -17,6 +17,7 @@ use egui::{self, RichText};
 use crate::jobs::{Job, Poll, Progress, CANCELLED};
 use crate::project::outside::Outside;
 use crate::project::{file_stamp, save_thumb, thumb_lines, Opened, SaveMark, WorkFile};
+use crate::shell::recover_old;
 use crate::shell::recover_win::{release_held, settle_recovery, Recover};
 use crate::shell::EditorApp;
 
@@ -390,7 +391,11 @@ pub fn request_sample(a: &mut EditorApp) {
 
 /// Restores snapshot `snap` of the dialog `r`, after the unsaved-changes prompt.
 pub fn request_restore(a: &mut EditorApp, r: Recover, snap: PathBuf) {
-    let (project, unbound) = (r.project.clone(), r.damaged);
+    // edits older than the file open beside it: a Save asks for a name
+    let (project, unbound) = match r.owner(&snap) {
+        Some(o) => (o.project.clone(), true),
+        None => (r.project.clone(), r.damaged),
+    };
     a.project_ui.parked = Some(r);
     guard(a, Pending::Restore { snap, project, unbound });
 }
@@ -727,12 +732,19 @@ fn do_restore(a: &mut EditorApp, snap: &Path, project: Option<&Path>, unbound: b
         Ok(()) => {
             after_swap(a);
             a.welcome_closed = true;
-            let key = if unbound { "project.recovered_toast" } else { "recover.restored" };
+            let old = a.project_ui.parked.as_ref().is_some_and(Recover::is_old);
+            let key = if unbound && !old { "project.recovered_toast" } else { "recover.restored" };
             let msg = a.sh.cat.t(key);
             a.sh.toasts.push(Level::Success, msg, None);
             if let Some(r) = a.project_ui.parked.take() {
-                release_held(&r.snaps);
-                settle_recovery(&r.folder, project);
+                // the others of the list wait for the next start
+                if !old {
+                    release_held(&r.snaps);
+                    settle_recovery(&r.folder, project);
+                }
+                if recover_old::holds(snap) {
+                    let _ = recover_old::archive(snap);
+                }
             }
             // the restored work wins over a file named on the command line
             a.chrome.start.arg_file = None;
@@ -3019,6 +3031,47 @@ mod tests {
         assert_eq!(file_state(&prev), prev0);
         assert_eq!(std::fs::read(&bad).unwrap(), b"not a database");
         let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// Edits older than the file: restored as a copy, Save asks for a name, the file keeps its bytes.
+    #[test]
+    fn edits_older_than_the_file_are_restored_beside_it() {
+        use crate::shell::recover_win::{mark_undecided, pending_recoveries, recovery_name};
+        let (mut a, d) = app("older-offer");
+        let auto = a.prefs.autosave_folder().unwrap();
+        let file = d.join("house.ddc");
+        let (mut dead, d2) = app("older-offer-dead");
+        dead.ed.save_project_as(&file).unwrap();
+        add_level(&mut dead, "older work", 3.0);
+        for id in ["9-0-1", "9-0-2"] {
+            dead.ed.model.autosave_as(&auto.join(recovery_name(Some(&file), id)), 1).unwrap();
+        }
+        drop(dead);
+        mark_undecided(&auto, Some(&file)).unwrap();
+        std::thread::sleep(Duration::from_millis(1100));
+        let later = std::fs::read(&file).unwrap();
+        std::fs::write(&file, later).unwrap();
+        let before = file_state(&file);
+        let r = pending_recoveries(&auto).pop().expect("offered");
+        assert!(r.is_old());
+        let snap = r.snaps[0].path.clone();
+        request_restore(&mut a, r, snap);
+        if let Some(p) = a.project_ui.prompt.take() {
+            proceed(&mut a, p);
+        }
+        assert!(has_level(&a, "older work"));
+        assert!(a.ed.is_dirty() && a.ed.project.path().is_none(), "bound to no file");
+        assert_eq!(a.ed.project.recovered_from(), Some(file.as_path()));
+        assert_eq!(bound_target(&a), None, "a plain Save asks for a name");
+        let to = d.join("house (recovered).ddc");
+        assert!(start_save(&mut a, Some(to.clone())));
+        wait_for_job(&mut a);
+        assert_eq!(a.ed.project.path(), Some(to.as_path()));
+        assert_eq!(file_state(&file), before, "the newer file is not touched");
+        let left = pending_recoveries(&auto).pop().expect("the other one waits");
+        assert!(left.is_old() && left.snaps.len() == 1 && a.recover.is_none(), "no chain of windows");
+        let _ = std::fs::remove_dir_all(d);
+        let _ = std::fs::remove_dir_all(d2);
     }
 
     #[test]

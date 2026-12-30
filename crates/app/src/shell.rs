@@ -76,6 +76,7 @@ pub(crate) mod prop_head;
 pub(crate) mod prop_multi;
 mod tab_strip;
 pub(crate) mod prop_rows;
+pub mod recover_old;
 pub mod recover_rows;
 pub mod recover_win;
 pub mod feedback_win;

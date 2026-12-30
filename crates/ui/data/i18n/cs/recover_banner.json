@@ -1,4 +1,5 @@
 {
+ "recover.old_lead": "Tyto úpravy jsou starší než soubor: byl uložen až po nich. Při obnovení se otevřou jako samostatná kopie, soubor zůstane beze změny.",
  "recover.untitled_note": "Tento projekt nebyl nikdy uložen",
  "recover.file_missing": "Soubor projektu nebyl nalezen",
  "recover.banner": "Byla nalezena neuložená práce z dřívější relace pro {name}",

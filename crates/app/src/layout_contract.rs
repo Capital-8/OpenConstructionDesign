@@ -7216,11 +7216,13 @@ fn qa_recover(lang: Lang) {
     use crate::shell::recover_win::{layout_recover, Recover};
     use web_time::{Duration, SystemTime, UNIX_EPOCH};
     for (name, screen) in QA_SCREENS {
-        for n in [0usize, 3, 12] {
+        for (n, old) in [(0usize, false), (3, false), (12, false), (3, true)] {
             let mut a = app_neutral(lang);
             let now = SystemTime::now();
             let ms = now.duration_since(UNIX_EPOCH).unwrap().as_millis();
-            let snaps = (0..n)
+            let book = std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"));
+            let saved = Some(now - Duration::from_secs(if old { 30 } else { 3600 }));
+            let snaps: Vec<_> = (0..n)
                 .map(|i| ddc_model::SnapInfo {
                     path: std::path::PathBuf::from(format!("snap_{i}.ddc")),
                     ms: ms - (i as u128 + 1) * 90_000,
@@ -7228,14 +7230,21 @@ fn qa_recover(lang: Lang) {
                     damage: (i == 1).then(|| "integrity check failed".to_string()),
                 })
                 .collect();
+            let owner = |s: &ddc_model::SnapInfo| crate::shell::recover_old::Owner {
+                snap: s.path.clone(),
+                project: Some(book.clone()),
+                file_time: saved,
+            };
+            let owners = snaps.iter().filter(|_| old).map(owner).collect();
             a.recover = Some(Recover {
-                project: Some(std::path::PathBuf::from(QA_BOOK.replace(".xlsx", ".ddc"))),
-                file_time: Some(now - Duration::from_secs(3600)),
+                project: (!old).then(|| book.clone()),
+                file_time: saved,
+                old: owners,
                 snaps,
                 ..Recover::default()
             });
             let p = probe_on(modal_id("recover"), screen, |ctx| layout_recover(&mut a, ctx));
-            let tag = format!("recover {n} snapshots {name} {lang:?}");
+            let tag = format!("recover {n} snapshots old {old} {name} {lang:?}");
             let (restore, title) = (a.sh.cat.t("recover.restore"), a.sh.cat.t("recover.title"));
             assert_card(&tag, &p, lang, Some(&restore), Some(&title));
         }
