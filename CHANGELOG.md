@@ -19,6 +19,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Floor heights and the plan slice of a point cloud follow the project units; they and the annotation crop of View range use your decimal mark.
 - Elevation marks and angles read on screen as they are printed on sheets.
 - A dimension picked along a slanted wall measures the wall itself; before, it gave the horizontal or vertical projection.
+- An angle dimension at a corner shows the angle between the two walls whichever way each was drawn; before, 150° could read as 30°. Existing angle dimensions change when their walls are next recalculated.
 
 ### What changes in existing projects
 
