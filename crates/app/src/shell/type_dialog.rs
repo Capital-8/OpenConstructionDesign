@@ -98,6 +98,8 @@ pub struct TypeDraft {
     /// Apply waits for the answer about pinned elements; true: close once answered.
     pub ask_pinned: Option<bool>,
     pinned_ok: bool,
+    /// What was asked for when Save ran into the pinned question.
+    after: Option<Target>,
 }
 
 /// The elements Apply would change, the pinned ones among them and the others.
@@ -290,6 +292,7 @@ impl TypeDraft {
             want: None,
             ask_pinned: None,
             pinned_ok: false,
+            after: None,
         }
     }
 
@@ -1312,8 +1315,13 @@ pub fn window(
     if keep_editing || impact.pinned == 0 {
         d.ask_pinned = d.ask_pinned.filter(|_| ok || apply_now);
     }
+    if keep_editing || impact.pinned == 0 {
+        d.after = None;
+    }
     if all || loose {
         let then_close = d.ask_pinned.take() == Some(true);
+        // the draft is reloaded by the apply
+        let after = d.after.take();
         let done = if all {
             d.pinned_ok = true;
             apply(ed, d, ru)
@@ -1322,6 +1330,9 @@ pub fn window(
         };
         if done && then_close {
             keep = false;
+        }
+        if done {
+            switch = after.or(switch);
         }
     }
     if dup {
@@ -1408,7 +1419,13 @@ fn leave(
     };
     let go = match decide_switch(dirty, choice) {
         Switch::Now | Switch::DiscardThenGo => true,
-        Switch::ApplyThenGo => apply(ed, d, ru),
+        Switch::ApplyThenGo => {
+            let done = apply(ed, d, ru);
+            if !done && d.ask_pinned.is_some() {
+                d.after = Some(t);
+            }
+            done
+        }
         Switch::Ask => {
             set_pending(ctx, Some(t));
             return true;
@@ -1925,14 +1942,15 @@ mod tests {
         d.layers[0].thickness = edit_length(0.5, u);
         let cat = ddc_ui::Catalog::new(crate::flag_lang(false));
         let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let kept = std::cell::Cell::new(true);
         let mut frame = |e: &mut Editor, d: &mut TypeDraft, events: Vec<Event>| {
             let theme = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
             let id = egui::Id::new("type_properties");
             crate::layout_contract::pass_on(&ctx, &mut th, id, (1366.0, 900.0), events, &mut |ctx: &egui::Context| {
-                window(ctx, &theme, &cat, false, e, d);
+                kept.set(window(ctx, &theme, &cat, false, e, d));
             })
         };
-        let mut click = |e: &mut Editor, d: &mut TypeDraft, label: &str| {
+        let mut click = |e: &mut Editor, d: &mut TypeDraft, label: &str| -> bool {
             for _ in 0..4 {
                 frame(e, d, vec![]);
             }
@@ -1943,6 +1961,7 @@ mod tests {
             frame(e, d, vec![Event::PointerMoved(pos)]);
             frame(e, d, vec![btn(true)]);
             frame(e, d, vec![btn(false)]);
+            kept.get()
         };
         let type_of = |e: &Editor, w: i64| -> i64 {
             e.model.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap()
@@ -1956,6 +1975,14 @@ mod tests {
         assert!(copy != wt && type_of(&e, walls[2]) == copy, "the others moved to one copy");
         e.undo();
         assert_eq!(walls.iter().map(|&w| type_of(&e, w)).collect::<Vec<_>>(), vec![wt; 3], "one undo step");
+
+        // closing, saving the edits and then answering about the pinned wall still closes
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, wt, u);
+        d.layers[0].thickness = edit_length(0.6, u);
+        click(&mut e, &mut d, "Cancel");
+        click(&mut e, &mut d, "Apply");
+        assert!(d.ask_pinned.is_some() && d.after == Some(Target::Close));
+        assert!(click(&mut e, &mut d, "Without pinned") == false, "the window closes as asked");
     }
 
     #[test]
