@@ -521,7 +521,10 @@ fn ask_pinned(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u
     let (mut all, mut loose, mut cancel) = (false, false, false);
     ui.horizontal_wrapped(|ui| {
         all = Button::secondary(tr_str(ru, "fam_params.pinned_all")).show(ui, &th).clicked();
-        if !v.loose.is_empty() {
+        let formula = text.trim().starts_with('=')
+            || v.family.param(&name).is_some_and(|p| p.formula.is_some())
+            || v.family.ext.has_text_formula(&name);
+        if !v.loose.is_empty() && !formula {
             loose = Button::secondary(tr_str(ru, "fam_params.pinned_skip")).show(ui, &th).clicked();
         }
         cancel = Button::secondary(tr_str(ru, "pe.cancel")).show(ui, &th).clicked();
