@@ -918,6 +918,24 @@ mod tests {
         crate::layout_contract::pass_on(&d.0, &mut d.1, id, (1600.0, 1400.0), ev, &mut |c| window(c, e, false))
     }
 
+    fn click(d: &mut Desk, e: &mut Editor, pos: egui::Pos2) {
+        pass(d, e, vec![egui::Event::PointerMoved(pos)]);
+        for pressed in [true, false] {
+            let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
+            pass(d, e, vec![egui::Event::PointerButton { pos, button, pressed, modifiers }]);
+        }
+    }
+
+    /// Opens the list of schedules, the topmost of the window, and picks `name`.
+    fn choose(d: &mut Desk, e: &mut Editor, name: &str) {
+        pass(d, e, vec![]);
+        let p = pass(d, e, vec![]);
+        let lists = p.controls.iter().filter(|c| c.role == egui::accesskit::Role::ComboBox);
+        let top = lists.min_by(|a, b| a.rect.top().total_cmp(&b.rect.top())).expect("a list of schedules");
+        click(d, e, top.rect.center());
+        press(d, e, name);
+    }
+
     /// Scrolls to the button `label` of the window and clicks it; the frame after that.
     fn press(d: &mut Desk, e: &mut Editor, label: &str) -> crate::layout_contract::Probe {
         use egui::Event;
@@ -929,11 +947,7 @@ mod tests {
             let hit = p.controls.iter().find(|c| c.label == label).unwrap_or_else(|| panic!("no «{label}»"));
             let pos = hit.rect.center();
             if last.replace(pos) == Some(pos) || p.scrolls.is_empty() || p.scrolls.iter().any(|s| s.shrink(12.0).contains(pos)) {
-                pass(d, e, vec![Event::PointerMoved(pos)]);
-                for pressed in [true, false] {
-                    let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
-                    pass(d, e, vec![Event::PointerButton { pos, button, pressed, modifiers }]);
-                }
+                click(d, e, pos);
                 return pass(d, e, vec![]);
             }
             let mid = p.inner.unwrap().center();
@@ -1075,6 +1089,61 @@ mod tests {
             pass(&mut d, &mut e, vec![]);
             assert!(save_drafts(&mut e));
             assert_eq!((names(&e), draft_count()), (vec!["typed".to_string(), "R".into()], 0));
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// Another schedule picked in the list and the first one picked again: the staged cell and the
+    /// unsaved form are there.
+    #[test]
+    fn the_list_of_schedules_keeps_cells_and_forms() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let mut d = staged_window(&mut e, &["3500"]);
+            let rooms = MultiDef { id: 2, cats: vec![Cat::Rooms], ..def("R") };
+            multi::save(&mut e, &[MultiDef { id: 1, ..def("A") }, rooms]).unwrap();
+            pass(&mut d, &mut e, vec![]);
+            rename("typed");
+            let shown = || WIN.with(|w| w.borrow().form.as_ref().map(|f| f.name.clone()));
+            for (pick, name) in [("R", "R"), ("A", "typed")] {
+                choose(&mut d, &mut e, pick);
+                assert_eq!(shown().as_deref(), Some(name));
+                assert_eq!((staged_texts(), draft_count()), (vec!["3500".to_string()], 2), "{pick}");
+            }
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// "Import from XLSX" over staged cells: the book wins in the cell both have, the other staged
+    /// cell stays, and the preview lists each with the value that will be written.
+    #[test]
+    fn an_import_joins_the_staged_cells() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let m = multi::build(&e, &def("A"), false);
+            let h = m.table.cols.iter().position(|c| c.key == "h").unwrap();
+            let ids: Vec<i64> = m.parts[0].rows.iter().map(|r| r.id).collect();
+            // a book that differs from the model in the first height only
+            multi::apply(&mut e, &m, &multi::draft_cells(&m, &[(0, h, "3600".to_string())]));
+            let book = std::env::temp_dir().join(format!("ddc_schm_join_{}.xlsx", std::process::id()));
+            let u = e.tool.units;
+            let m = multi::build(&e, &def("A"), false);
+            multi::export_xlsx(&e.model, &m, &multi::lay(&m, u), u, &book).unwrap();
+            e.undo();
+            assert!((wall_h(&e, ids[0]) - 3.6).abs() > 1e-9);
+
+            let mut d = staged_window(&mut e, &["3500", "3700"]);
+            crate::file_pick::script_picks(vec![book.clone()]);
+            let p = press(&mut d, &mut e, "Import from XLSX…");
+            crate::file_pick::clear_script();
+            let _ = std::fs::remove_file(&book);
+            assert_eq!(staged_texts(), ["3600", "3700"]);
+            for (id, to) in [(ids[0], "3600"), (ids[1], "3700")] {
+                let line = |t: &String| t.contains(&format!("#{id},")) && t.ends_with(&format!("-> {to}"));
+                assert!(p.text.iter().any(line), "#{id} -> {to}: {:?}", p.text);
+            }
+            press(&mut d, &mut e, "Apply");
+            assert!((wall_h(&e, ids[0]) - 3.6).abs() < 1e-9 && (wall_h(&e, ids[1]) - 3.7).abs() < 1e-9);
             WIN.with(|w| *w.borrow_mut() = WinState::default());
         });
     }
