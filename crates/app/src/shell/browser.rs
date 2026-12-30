@@ -563,8 +563,7 @@ fn params_status(m: &Model, d: &Draft, c: &Catalog) -> param_editor::Status {
                 };
                 Some(n + of)
             })
-        })
-        .unwrap_or(0);
+        });
     param_editor::Status { in_project: fid.is_some(), dirty, elements, families }
 }
 
@@ -2367,13 +2366,13 @@ mod tests {
         assert!(!params_status(&e.model, &d, &c).dirty);
         d.types.push(("Zz T".into(), vec![String::new(); d.rows.len()]));
         let st = params_status(&e.model, &d, &c);
-        assert_eq!((st.dirty, st.elements), (true, 0), "a new type has no elements");
+        assert_eq!((st.dirty, st.elements), (true, Some(0)), "a new type has no elements");
 
         let (ctx, mut th) = crate::layout_contract::driven_ctx();
         let mut out = None;
         let mut frame = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, events: Vec<Event>| {
             let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
-            let st = param_editor::Status { in_project: true, dirty: true, elements: 3, families: vec![] };
+            let st = param_editor::Status { in_project: true, dirty: true, elements: Some(3), families: vec![] };
             let id = egui::Id::new("param_hand");
             crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
                 if let Some(o) = param_editor::window(ctx, &theme, crate::units::Units::Metric, d, &st) {
@@ -2397,7 +2396,7 @@ mod tests {
         assert!(out.is_none() && d.asking, "changes are not dropped without asking");
         click(&mut d, &mut out, "Keep editing");
         assert!(!d.asking);
-        click(&mut d, &mut out, "Apply to 3 elements");
+        click(&mut d, &mut out, "Apply (elements: 3)");
         assert!(matches!(out, Some(param_editor::Outcome::Ok)));
     }
 

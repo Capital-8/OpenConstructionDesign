@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Zastosuj do elementów: {n}",
+ "pe.apply_n": "Zastosuj (elementy: {n})",
  "pe.apply": "Zastosuj",
  "pe.unsaved": "Niezapisane zmiany",
  "pe.no_elements": "Brak elementów tego typu: model się nie zmieni.",

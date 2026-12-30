@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "{n} ta elementga qo‘llash",
+ "pe.apply_n": "Qo‘llash (elementlar: {n})",
  "pe.apply": "Qo‘llash",
  "pe.unsaved": "Saqlanmagan o‘zgarishlar",
  "pe.no_elements": "Bu turdagi element yo‘q: model o‘zgarmaydi.",

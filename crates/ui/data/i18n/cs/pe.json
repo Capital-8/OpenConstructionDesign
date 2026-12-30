@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Použít na prvky: {n}",
+ "pe.apply_n": "Použít (prvky: {n})",
  "pe.apply": "Použít",
  "pe.unsaved": "Neuložené změny",
  "pe.no_elements": "Žádné prvky tohoto typu: model se nezmění.",
