@@ -540,12 +540,27 @@ impl Ctx<'_> {
                 let line = |c: &mut Self, id| -> Result<Option<(V2, V2)>, Error> {
                     Ok(c.wall(id)?
                         .filter(|w| w.arc.is_none())
-                        .map(|w| (v2(w.a.0, w.a.1), v2(w.b.0 - w.a.0, w.b.1 - w.a.1))))
+                        .map(|w| (v2(w.a.0, w.a.1), v2(w.b.0 - w.a.0, w.b.1 - w.a.1), w.total)))
                 };
                 let (Some(l1), Some(l2)) = (line(self, w1)?, line(self, w2)?) else {
                     return Ok(None);
                 };
-                dim::angular(l1.0, l1.1, l2.0, l2.1).map(|a| DimGeom::Angular {
+                // at a corner each ray runs along its wall, however the wall was drawn
+                let turned = dim::angular(l1.0, l1.1, l2.0, l2.1).and_then(|a| {
+                    let ray = |(p, d, total): (V2, V2, f64)| {
+                        let t = ((a.center - p).dot(d) / d.dot(d)).clamp(0.0, 1.0);
+                        let reaches = (p + d * t - a.center).len() <= total + 0.01;
+                        let back = (p + d * 0.5 - a.center).dot(d) < 0.0;
+                        (reaches, if back { d * -1.0 } else { d })
+                    };
+                    let ((r1, d1), (r2, d2)) = (ray(l1), ray(l2));
+                    if r1 && r2 {
+                        dim::angular(l1.0, d1, l2.0, d2)
+                    } else {
+                        Some(a)
+                    }
+                });
+                turned.map(|a| DimGeom::Angular {
                     center: (a.center.x, a.center.y),
                     radius: s.offset.abs().max(1e-3),
                     a0: a.a0,

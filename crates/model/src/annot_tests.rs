@@ -174,6 +174,47 @@ fn associative_update_orphan_and_undo() {
 }
 
 #[test]
+fn a_corner_angle_does_not_depend_on_how_the_walls_were_drawn() {
+    let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
+    let wt: i64 = m
+        .sql()
+        .query_row("SELECT wtype FROM wall LIMIT 1", [], |r| r.get(0))
+        .unwrap();
+    let corner = (20.0, 0.0);
+    let ends = [(25.0, 0.0), (20.0 - 5.0 * 30.0_f64.to_radians().cos(), 2.5)];
+    for turn in 0..4 {
+        let ids: Vec<i64> = (0..2)
+            .map(|k| {
+                let (a, b) = if turn & (1 << k) == 0 {
+                    (corner, ends[k])
+                } else {
+                    (ends[k], corner)
+                };
+                m.add_wall(&WallSpec {
+                    a,
+                    b,
+                    level: lv,
+                    base_offset: 0.0,
+                    height: 3.0,
+                    wall_type: wt,
+                    offset0: None,
+                })
+                .unwrap()
+            })
+            .collect();
+        let refs = ids.iter().map(|&wall| DimRef::AxisLine { wall }).collect();
+        let id = m.add_dim(&spec(lv, DimKind::Angular, refs)).unwrap();
+        let Some(DimGeom::Angular { value, .. }) = m.dim(id).unwrap().geom else {
+            panic!("an angle");
+        };
+        assert!((value - 150.0).abs() < 1e-6, "draw order {turn}: {value}");
+        for wall in ids {
+            m.delete_wall(wall).unwrap();
+        }
+    }
+}
+
+#[test]
 fn manual_kinds_exact() {
     let (mut m, lv) = room_6x4(&[("Brick", 0.2)]);
     let w = wall_ids(&m, lv);
