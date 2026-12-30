@@ -2238,6 +2238,7 @@ impl EditorApp {
         } else {
             self.ed.big.storeys.pause();
         }
+        crate::annot_text::veil(self.plan.b.vis.hidden_annos());
         let mut titles: Vec<(i64, String)> = self
             .tabs
             .iter()

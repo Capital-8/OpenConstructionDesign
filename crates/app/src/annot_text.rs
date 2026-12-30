@@ -239,6 +239,7 @@ enum Shown {
 struct Cache {
     view: AnnoView,
     rev: (u64, u64),
+    veil: std::collections::BTreeSet<i64>,
     items: Rc<Items>,
 }
 
@@ -249,6 +250,8 @@ struct State {
     drag: Option<Drag>,
     edit: Option<TextEditing>,
     cache: Option<Cache>,
+    /// Annotations under the temporary Hide: off the screen, nothing stored.
+    veil: std::collections::BTreeSet<i64>,
     shown: Shown,
     /// Parameters-panel lists: read the model, live until the revision or language changes.
     lists: Option<((u64, u64), Lang, Rc<Lists>)>,
@@ -359,13 +362,19 @@ fn fill_cells(strokes: &[AnnoStroke]) -> Vec<Vec<[P; 4]>> {
         .collect()
 }
 
+/// The annotations the temporary Hide takes off the screen, set before the views are drawn.
+pub(crate) fn veil(ids: std::collections::BTreeSet<i64>) {
+    with(|s| s.veil = ids);
+}
+
 fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
     let rev = ed.cache_key();
     let feet = ed.tool.units == crate::units::Units::Imperial;
+    let veil = with(|s| s.veil.clone());
     let cached = with(|s| {
         s.cache
             .as_ref()
-            .filter(|c| c.view == view && c.rev == rev && c.items.fmt.feet == feet)
+            .filter(|c| c.view == view && c.rev == rev && c.items.fmt.feet == feet && c.veil == veil)
             .map(|c| c.items.clone())
     });
     if let Some(c) = cached {
@@ -390,7 +399,7 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
         .annos(view)
         .unwrap_or_default()
         .into_iter()
-        .filter(|a| !hidden.contains(&a.id))
+        .filter(|a| !hidden.contains(&a.id) && !veil.contains(&a.id))
         .map(|anno| {
             let strokes = anno.strokes(&ctx);
             let hit = hit_strokes(&anno, &strokes);
@@ -412,6 +421,7 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
         s.cache = Some(Cache {
             view,
             rev,
+            veil,
             items: items.clone(),
         })
     });
