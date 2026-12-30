@@ -316,7 +316,7 @@ impl Model {
         let mut st = self.db.prepare_cached(
             "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.offset0, w.base_offset, \
              (SELECT total(thickness) FROM wall_type_layer t WHERE t.wtype = w.wtype) \
-             FROM wall w JOIN wall_profile p ON p.wall = w.id WHERE w.level = ?1",
+             FROM wall w JOIN wall_profile p ON p.wall = w.id WHERE w.level = ?1 ORDER BY w.id",
         )?;
         type Row = (i64, f64, f64, f64, f64, Option<f64>, f64, f64);
         let walls: Vec<Row> = st

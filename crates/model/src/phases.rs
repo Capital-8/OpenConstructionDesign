@@ -1516,7 +1516,7 @@ fn materialize(db: &Connection, phase: i64) -> Result<Inv, Error> {
     for t in PHASED {
         db.execute(
             &format!(
-                "INSERT INTO elem_phase(kind, ref, created, demolished) SELECT '{t}', id, ?1, NULL                  FROM {t} WHERE id NOT IN (SELECT ref FROM elem_phase WHERE kind='{t}')"
+                "INSERT INTO elem_phase(kind, ref, created, demolished) SELECT '{t}', id, ?1, NULL                  FROM {t} WHERE id NOT IN (SELECT ref FROM elem_phase WHERE kind='{t}') ORDER BY id"
             ),
             [phase],
         )?;
@@ -1572,6 +1572,27 @@ mod tests {
             )
             .unwrap();
         (m, lv, t)
+    }
+
+    /// The rows for elements without a phase are written by id, with an index by level too.
+    #[test]
+    fn phase_rows_are_written_by_id_whatever_the_indexes() {
+        let (mut m, l1, wall_type) = model();
+        let l2 = m.add_level("L2", 3.0).unwrap();
+        for (k, level) in [l2, l1, l2, l1].into_iter().enumerate() {
+            let y = 5.0 * k as f64;
+            m.add_wall(&WallSpec { a: (0.0, y), b: (4.0, y), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None })
+                .unwrap();
+        }
+        let phase = m.current_phase().unwrap();
+        for index in ["", "CREATE INDEX IF NOT EXISTS wall_level ON wall(level)"] {
+            m.sql().execute_batch(index).unwrap();
+            m.sql().execute_batch("DELETE FROM elem_phase").unwrap();
+            materialize(&m.db, phase).unwrap();
+            let mut st = m.sql().prepare("SELECT ref FROM elem_phase WHERE kind='wall' ORDER BY rowid").unwrap();
+            let ids: Vec<i64> = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<_, _>>().unwrap();
+            assert!(ids.len() == 4 && ids.is_sorted(), "{index}: {ids:?}");
+        }
     }
 
     fn notes(m: &Model, kind: &str, id: i64) -> i64 {

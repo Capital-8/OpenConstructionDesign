@@ -430,7 +430,7 @@ impl Model {
             (t.walls, t.wall_plan_area, t.wall_volume) = (n as usize, a, v);
             {
                 let mut st = db.prepare(&format!(
-                    "SELECT w.id FROM wall w WHERE w.level=?1 AND NOT {hw}"
+                    "SELECT w.id FROM wall w WHERE w.level=?1 AND NOT {hw} ORDER BY w.id"
                 ))?;
                 let ids = st.query_map(params![level, option], |r| r.get::<_, i64>(0))?;
                 for id in ids {

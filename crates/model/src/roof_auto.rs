@@ -1377,7 +1377,7 @@ impl Lines {
         let mut st = db.prepare_cached(
             "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.wtype, w.bulge, l.elevation + w.base_offset + w.height, \
              CASE WHEN w.bulge = 0 THEN coalesce(w.lean, 0) ELSE 0 END \
-             FROM wall w JOIN level l ON l.id = w.level WHERE w.level=?1",
+             FROM wall w JOIN level l ON l.id = w.level WHERE w.level=?1 ORDER BY w.id",
         )?;
         let mut all: Vec<Line> = st
             .query_map([level], |r| {

@@ -133,7 +133,7 @@ pub(crate) fn own_unlinked<'a>(model: &Model, elems: impl Iterator<Item = (&'a s
         };
         let mut st = sql
             .prepare(&format!(
-                "SELECT id FROM \"{table}\" WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{table}')"
+                "SELECT id FROM \"{table}\" WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{table}') ORDER BY id"
             ))
             .map_err(e)?;
         let rows: Vec<i64> = st.query_map([], |r| r.get(0)).map_err(e)?.collect::<Result<_, _>>().map_err(e)?;
