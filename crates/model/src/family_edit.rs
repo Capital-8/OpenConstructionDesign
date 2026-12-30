@@ -208,6 +208,18 @@ impl Model {
             .ok_or_else(|| Error::Invalid(format!("no component family {family}")))
     }
 
+    /// The definition as it goes to a file or the library: with the types of the project.
+    pub fn family_def_with_types(&self, family: i64) -> Result<String, Error> {
+        let def = self.family_def(family)?;
+        let types = self.family_types(family)?;
+        let f = Family::parse(&def).map_err(|e| Error::Invalid(e.to_string()))?;
+        let mut doc = ddc_geom::component::doc::FamDoc::new(def);
+        doc.set_types(&f, &types)
+            .and_then(|()| doc.drop_types_but(&types))
+            .map_err(|e| Error::Invalid(e.to_string()))?;
+        Ok(doc.text().to_string())
+    }
+
     /// Types of a project family as in the definition (name, values).
     pub fn family_types(&self, family: i64) -> Result<Vec<FamilyType>, Error> {
         self.comp_types(family)?
@@ -406,6 +418,22 @@ mod tests {
         let num = catalog::plain_num(&sheet);
         let plan = catalog::plan_import(&f, &cur, &sheet, "mm", &num).unwrap();
         m.import_type_catalog(family, &plan).unwrap()
+    }
+
+    #[test]
+    fn the_file_text_of_a_project_family_holds_the_projects_types() {
+        let (mut m, _) = model();
+        let fam = m.load_family_def(BOX, false).unwrap().family;
+        m.add_comp_type(fam, "Wide", &[("W".into(), ParamValue::Num(2.0))]).unwrap();
+        let std = m.comp_type_id(fam, "Std").unwrap().unwrap();
+        m.delete_comp_type(std).unwrap();
+        let text = m.family_def_with_types(fam).unwrap();
+        let mut other = Model::open(":memory:").unwrap();
+        let f = other.load_family(&text).unwrap();
+        let types = other.family_types(f).unwrap();
+        assert_eq!(types.len(), 1, "{text}");
+        assert_eq!(types[0].name, "Wide");
+        assert_eq!(types[0].values, [("W".to_string(), ParamValue::Num(2.0))]);
     }
 
     #[test]

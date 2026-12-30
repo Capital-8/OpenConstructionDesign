@@ -4142,7 +4142,8 @@ fn made_family(op: &crate::ai::plan::PlanOp) -> Option<String> {
 
 /// The project's text of the family, as it stands now, into the person's library folder.
 fn keep_family(m: &ddc_model::Model, name: &str) -> Result<(), String> {
-    let def = crate::ai::fam_tools::project_def(m, name).ok_or_else(|| name.to_string())?;
+    let id = m.family_id(name).ok().flatten().ok_or_else(|| name.to_string())?;
+    let def = m.family_def_with_types(id).map_err(|e| e.to_string())?;
     let dir = crate::complib::user_dir().ok_or("no data folder")?;
     crate::complib::keep_in_user_dir(&dir, &def).map(|_| ())
 }
