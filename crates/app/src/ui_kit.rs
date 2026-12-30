@@ -615,6 +615,11 @@ fn in_mirrored_row(ui: &egui::Ui) -> bool {
         && ui.stack().iter().any(|s| s.tags().contains(MIRRORED_ROW))
 }
 
+/// The key column is narrower than its least width: names stand above their values.
+fn names_above(ui: &egui::Ui) -> bool {
+    !in_mirrored_row(ui) && !mirrored(ui) && key_w(ui) < ddc_ui::theme::layout::PROP_KEY_MIN
+}
+
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
 pub(crate) fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
     key_spill(ui, k, 0.0)
@@ -626,11 +631,11 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
-    // the narrow panel gives the key less than its least width: a label it cannot hold is not
-    // cut but takes the whole row, above its value
+    // the narrow panel gives the key less than its least width: there every label takes the
+    // whole row, above its value
     let rtl = in_mirrored_row(ui);
-    let narrow = !rtl && w < ddc_ui::theme::layout::PROP_KEY_MIN;
-    let mut full = g.elided && narrow;
+    let narrow = names_above(ui);
+    let mut full = narrow && !k.is_empty();
     if g.elided && !rtl && WRAP_KEYS.with(|x| x.get()) {
         // lines break at spaces only: a column narrower than one of the words gives way too
         full = narrow || k.split_whitespace().any(|word| key_galley(ui, word, w, c).elided);
@@ -1249,7 +1254,11 @@ fn value_cell<R>(
     let h = row_h(ui);
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
     let rtl = in_mirrored_row(ui);
+    // under its name the value has the whole row
+    let under = label.is_some_and(|l| l.bottom() <= r.top() + 0.5) && names_above(ui);
+    let want = if under { f32::INFINITY } else { want };
     let room = match label {
+        Some(_) if under => key_w(ui),
         Some(l) if rtl => l.left() - r.max.x - GAP,
         Some(l) => r.min.x - l.right() - GAP,
         None => key_w(ui),
@@ -1329,7 +1338,7 @@ pub fn kv_dropdown_whole(
     let shown = closed.or_else(|| items.get(*sel).copied()).unwrap_or("");
     let want = ddc_ui::widgets::field::dropdown_want(ui, &th, &[shown], WIDGET_W);
     let label_w = key_galley(ui, k, key_w(ui), weak(ui)).size().x;
-    if want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
+    if names_above(ui) || want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
         return kv_dropdown_shown(ui, k, salt, sel, items, closed);
     }
     let add = |ui: &mut egui::Ui, w| {
@@ -2457,6 +2466,28 @@ mod tests {
             let field = probed(ui.ctx(), &k).expect("field drawn");
             assert!(field.top() >= label.bottom() - 0.5, "field {field:?} beside {label:?}");
         });
+    }
+
+    #[test]
+    fn a_narrow_panel_puts_every_name_above_its_value() {
+        let mut seen = None;
+        with_shown_ui(|ui| {
+            ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
+            let narrow = ddc_ui::theme::layout::PROP_KEY_MIN - 40.0;
+            let mut sel = 0;
+            props_at(ui, "narrow_all", narrow, |ui| {
+                kv(ui, "Id", "7");
+                kv_dropdown(ui, "Type", "narrow_type", &mut sel, &["Masonry wall 250 mm with plaster"]);
+            });
+            let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
+            seen = Some((log, probed(ui.ctx(), "Type"), narrow));
+        });
+        let (log, list, narrow) = seen.expect("drawn");
+        let at = |k: &str| log.iter().find(|r| r.0 == k).expect("name drawn").1;
+        let list = list.expect("list drawn");
+        assert!(list.top() >= at("Type").bottom() - 0.5, "{list:?}");
+        assert!(list.width() >= WIDGET_W + narrow - 1.0, "the list takes the row: {list:?}");
+        assert!(at("Type").top() - at("Id").bottom() > 12.0, "the value of Id stands between them");
     }
 
     /// A label wider than the column is elided on one line; `key` then offers the full text.
