@@ -5,6 +5,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ## 2.1.6
 
+- On sheets and exports a dimension whose element was deleted keeps its last value, now marked with (?); before, it printed like a measured one.
+
 ### What changes in existing projects
 
 - In a project with a true-north angle the 3D sun and its shadows (views, pictures, video, glTF) now follow true north, as the shadow-hours analysis already did, so they differ from earlier versions. A sun direction typed by hand is measured from true north.

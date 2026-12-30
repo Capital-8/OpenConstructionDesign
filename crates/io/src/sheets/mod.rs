@@ -1423,8 +1423,15 @@ pub fn compose_stamped(
                     }
                     pending.push(tag);
                 }
-                ViewPrim::Annot { tier, geom, style, .. } => {
-                    pending.extend(actx.draw(&mut pen, &tf, *tier, geom, style.as_deref()));
+                ViewPrim::Annot { tier, geom, style, orphan, .. } => {
+                    let mut label = actx.draw(&mut pen, &tf, *tier, geom, style.as_deref());
+                    // the element is gone: a printed number must not pass for a measured one
+                    if *orphan {
+                        if let Some((_, text)) = label.as_mut().and_then(|p| p.lines.last_mut()) {
+                            text.push_str(" (?)");
+                        }
+                    }
+                    pending.extend(label);
                 }
                 ViewPrim::Measure { a, b, value, unit, reason, follows, .. } => {
                     let (pa, pb) = (tf(*a), tf(*b));
