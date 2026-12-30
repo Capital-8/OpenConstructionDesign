@@ -1769,7 +1769,7 @@ impl PlanView {
         if !ed.tool_armed() && self.b.dim.is_none() {
             crate::grips::paint(&painter, ed, &to_s, t);
             // the locks are in the bar over the selection while it stands
-            if !crate::shell::ui_mode::bar_stands(ui.ctx()) {
+            if !crate::shell::ui_mode::bar_stands(ui.ctx()) && !self.b.busy(ed) {
                 crate::constraints_ui::toolbar(ui, ed, rect, &to_s);
             }
         }
