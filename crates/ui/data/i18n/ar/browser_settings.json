@@ -204,5 +204,7 @@
  "wall_ext.exterior": "خارجي",
  "wall_ext.interior": "داخلي",
  "wall_ext.auto": "تلقائي",
- "wall_ext.auto_is": "تلقائي ({side})"
+ "wall_ext.auto_is": "تلقائي ({side})",
+ "browser.highlight.count": "{name}: العناصر {n}، في هذا المستوى {here}",
+ "browser.highlight.zoom": "تقريب إليها"
 }

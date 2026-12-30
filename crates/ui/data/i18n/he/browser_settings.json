@@ -201,5 +201,7 @@
  "wall_ext.interior": "פנימי",
  "wall_ext.auto": "אוטומטי",
  "wall_ext.auto_is": "אוטומטי ({side})",
- "settings.density.touch": "מגע"
+ "settings.density.touch": "מגע",
+ "browser.highlight.count": "{name}: אלמנטים {n}, במפלס הזה {here}",
+ "browser.highlight.zoom": "התמקדות בהם"
 }

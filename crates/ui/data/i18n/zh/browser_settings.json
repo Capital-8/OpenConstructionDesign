@@ -200,5 +200,7 @@
  "wall_ext.interior": "内侧",
  "wall_ext.auto": "自动",
  "wall_ext.auto_is": "自动（{side}）",
- "settings.density.touch": "触控"
+ "settings.density.touch": "触控",
+ "browser.highlight.count": "{name}：构件 {n}，本层 {here}",
+ "browser.highlight.zoom": "缩放到这些构件"
 }

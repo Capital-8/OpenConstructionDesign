@@ -30,6 +30,7 @@ pub mod bar_place;
 pub mod dock_place;
 pub mod dock_ui;
 pub mod fold;
+pub mod highlight;
 pub mod panel_fold;
 pub mod qat;
 mod cmd_effect;
@@ -1702,6 +1703,7 @@ impl EditorApp {
         if let Some(r) = pl.get(PanelId::DataTable).filter(|_| shown.docks) {
             self.panel_table(ctx, r.height());
         }
+        highlight::bar(self, ctx);
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         self.chrome.tasks.canvas = Some(area);
         ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");

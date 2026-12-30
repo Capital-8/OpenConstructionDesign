@@ -200,5 +200,7 @@
  "wall_ext.interior": "İç",
  "wall_ext.auto": "Otomatik",
  "wall_ext.auto_is": "Otomatik ({side})",
- "settings.density.touch": "Dokunmatik"
+ "settings.density.touch": "Dokunmatik",
+ "browser.highlight.count": "{name}: öğe {n}, bu seviyede {here}",
+ "browser.highlight.zoom": "Onlara yakınlaştır"
 }

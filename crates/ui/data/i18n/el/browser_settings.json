@@ -200,5 +200,7 @@
  "wall_ext.interior": "Εσωτερική",
  "wall_ext.auto": "Αυτόματη",
  "wall_ext.auto_is": "Αυτόματη ({side})",
- "settings.density.touch": "Αφής"
+ "settings.density.touch": "Αφής",
+ "browser.highlight.count": "{name}: στοιχεία {n}, σε αυτό το επίπεδο {here}",
+ "browser.highlight.zoom": "Εστίαση σε αυτά"
 }

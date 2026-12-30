@@ -2175,6 +2175,9 @@ impl EditorApp {
             .and_then(|r| pack.map_or(Some(r), |m| crate::reveal::packed_range(m, r)));
         view.accent = [t.accent.r(), t.accent.g(), t.accent.b()];
         view.reveal = self.reveal.as_mut().map(|p| p.current());
+        let back = self.sh.theme.c("canvas.bg.top");
+        let count = self.scene.element_boxes().len();
+        view.dim = crate::shell::highlight::frame(&self.ed, self.scene.serial(), count, t.accent, back);
         view.follow = self.reveal.as_ref().and_then(|p| p.follow_data());
         view.dark = self.sh.theme.mode == ddc_ui::Mode::Dark;
         view.bg = crate::report_shot::paper().map_or_else(

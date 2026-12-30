@@ -201,5 +201,7 @@
  "wall_ext.interior": "Vnitřní",
  "wall_ext.auto": "Automaticky",
  "wall_ext.auto_is": "Automaticky ({side})",
- "settings.density.touch": "Dotyková"
+ "settings.density.touch": "Dotyková",
+ "browser.highlight.count": "{name}: prvky {n}, na tomto podlaží {here}",
+ "browser.highlight.zoom": "Přiblížit na ně"
 }

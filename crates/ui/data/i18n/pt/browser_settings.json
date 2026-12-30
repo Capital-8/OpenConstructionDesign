@@ -200,5 +200,7 @@
  "wall_ext.interior": "Interior",
  "wall_ext.auto": "Automático",
  "wall_ext.auto_is": "Automático ({side})",
- "settings.density.touch": "Tátil"
+ "settings.density.touch": "Tátil",
+ "browser.highlight.count": "{name}: elementos {n}, neste piso {here}",
+ "browser.highlight.zoom": "Ampliar neles"
 }

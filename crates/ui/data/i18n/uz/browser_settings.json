@@ -200,5 +200,7 @@
  "wall_ext.interior": "Ichki",
  "wall_ext.auto": "Avtomatik",
  "wall_ext.auto_is": "Avtomatik ({side})",
- "settings.density.touch": "Sensorli"
+ "settings.density.touch": "Sensorli",
+ "browser.highlight.count": "{name}: elementlar {n}, shu sathda {here}",
+ "browser.highlight.zoom": "Ularga yaqinlashtirish"
 }

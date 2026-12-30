@@ -200,5 +200,7 @@
  "wall_ext.interior": "Binnenkant",
  "wall_ext.auto": "Automatisch",
  "wall_ext.auto_is": "Automatisch ({side})",
- "settings.density.touch": "Aanraking"
+ "settings.density.touch": "Aanraking",
+ "browser.highlight.count": "{name}: elementen {n}, op dit niveau {here}",
+ "browser.highlight.zoom": "Erop inzoomen"
 }

@@ -200,5 +200,7 @@
  "wall_ext.interior": "Ички",
  "wall_ext.auto": "Автоматтык",
  "wall_ext.auto_is": "Автоматтык ({side})",
- "settings.density.touch": "Сенсордук"
+ "settings.density.touch": "Сенсордук",
+ "browser.highlight.count": "{name}: элементтер {n}, ушул деңгээлде {here}",
+ "browser.highlight.zoom": "Аларга жакындатуу"
 }
