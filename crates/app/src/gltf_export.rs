@@ -1343,7 +1343,7 @@ impl RenderView {
             .collect();
         Self {
             camera: a.view.camera.clone(),
-            sun: view_sun(&a.view),
+            sun: view_sun(&a.view, a.ed.model.true_north_deg()),
             elevation: a.ed.elevation as f32,
             shown: Shown { vis, cats_off },
         }
@@ -1352,28 +1352,32 @@ impl RenderView {
 
 /// Towards the sun as the viewport lights the model: the render settings and the sky preset in
 /// the realistic style, else the sun study, else the studio light.
-fn view_sun(v: &crate::viewport::Viewport) -> Option<[f32; 3]> {
+fn view_sun(v: &crate::viewport::Viewport, north_deg: f64) -> Option<[f32; 3]> {
     use ddc_model::SunSetting;
+    let plan = |d: [f32; 3]| {
+        let (x, y) = ddc_model::true_north::plan_dir(north_deg, (f64::from(d[0]), f64::from(d[1])));
+        [x as f32, y as f32, d[2]]
+    };
     if v.nav.style == ddc_render::VisualStyle::Realistic {
         match &v.settings.sun {
             SunSetting::Place { lat, date, hour, .. } => {
                 let day = crate::render_look::day_of_year(date).unwrap_or(172);
                 let at = ddc_render::sun::SunAt { latitude: *lat as f32, day, hour: *hour as f32 };
-                return at.to_sun().map(|d| d.to_array());
+                return at.to_sun().map(|d| plan(d.to_array()));
             }
             SunSetting::Angle { azimuth, altitude } => {
                 let d = crate::render_look::sun_dir(*azimuth, *altitude);
-                return (d.z >= 0.0).then(|| d.to_array());
+                return (d.z >= 0.0).then(|| plan(d.to_array()));
             }
             SunSetting::Sky => {
                 if let (None, Some(p)) = (v.sun, v.sky) {
-                    return Some(p.to_sun().to_array());
+                    return Some(plan(p.to_sun().to_array()));
                 }
             }
         }
     }
     match v.sun {
-        Some(at) => at.to_sun().map(|d| d.to_array()),
+        Some(at) => at.to_sun().map(|d| plan(d.to_array())),
         // the light of `FrameUniforms::new`, seen from the model
         None => Some(Vec3::new(-0.62, -0.3, 0.85).normalize().to_array()),
     }
