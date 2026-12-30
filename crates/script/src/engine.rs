@@ -105,6 +105,7 @@ fn sandbox(lua: &Lua) -> mlua::Result<()> {
             })?,
         )?;
     }
+    long_loops(lua, &g, &string)?;
     // a finalizer would run while the interpreter closes, after the limits are lifted
     let setmt: mlua::Function = g.get("setmetatable")?;
     g.raw_set(
@@ -216,6 +217,68 @@ fn pattern_shape(p: &[u8]) -> (u32, bool) {
         i += 1;
     }
     (q, anchored)
+}
+
+/// Entries one `table` call may shift or copy: these loop inside the library, where neither the
+/// limits nor Cancel reach.
+const SHIFT_MAX: i64 = 10_000_000;
+
+fn long_loops(lua: &Lua, g: &mlua::Table, string: &mlua::Table) -> mlua::Result<()> {
+    #[cfg(feature = "test-hooks")]
+    if std::env::var_os("DDC_TEST_PLAIN").is_some() {
+        return Ok(());
+    }
+    // an empty text repeated is empty at once; the library would still count every copy
+    let rep: mlua::Function = string.get("rep")?;
+    string.raw_set(
+        "rep",
+        lua.create_function(move |lua, args: Variadic<Value>| {
+            let empty = |v: Option<&Value>| match v {
+                None | Some(Value::Nil) => true,
+                Some(Value::String(s)) => s.as_bytes().is_empty(),
+                _ => false,
+            };
+            if matches!(args.first(), Some(Value::String(_))) && empty(args.first()) && empty(args.get(2)) {
+                return Ok(Value::String(lua.create_string("")?));
+            }
+            rep.call::<Value>(args)
+        })?,
+    )?;
+    let table: mlua::Table = g.get("table")?;
+    let too_long = |name: &str, n: i64| {
+        Err(mlua::Error::RuntimeError(format!("table.{name}: {n} entries; at most {SHIFT_MAX} in one call")))
+    };
+    let mv: mlua::Function = table.get("move")?;
+    table.raw_set(
+        "move",
+        lua.create_function(move |lua, args: Variadic<Value>| {
+            let int = |i: usize| args.get(i).map(|v| lua.coerce_integer(v.clone())).transpose().map(Option::flatten);
+            if let (Some(from), Some(to)) = (int(1)?, int(2)?) {
+                let n = to.saturating_sub(from).saturating_add(1);
+                if n > SHIFT_MAX {
+                    return too_long("move", n);
+                }
+            }
+            mv.call::<mlua::MultiValue>(args)
+        })?,
+    )?;
+    for name in ["insert", "remove"] {
+        let f: mlua::Function = table.get(name)?;
+        table.raw_set(
+            name,
+            lua.create_function(move |_, args: Variadic<Value>| {
+                if let Some(Value::Table(t)) = args.first() {
+                    // the length as the library takes it, `__len` included
+                    let n = t.len()?;
+                    if n > SHIFT_MAX {
+                        return too_long(name, n);
+                    }
+                }
+                f.call::<mlua::MultiValue>(args)
+            })?,
+        )?;
+    }
+    Ok(())
 }
 
 fn check_pattern(name: &str, args: &[Value]) -> mlua::Result<()> {
@@ -379,7 +442,7 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
     })
     .map_err(internal)?;
 
-    let res = lua.load(src).set_name("=script").exec();
+    let res = lua.load(src).set_name("=script").set_mode(mlua::ChunkMode::Text).exec();
     lua.remove_hook();
     let cpu = thread_cpu().saturating_sub(cpu0);
     let g = guard.borrow();

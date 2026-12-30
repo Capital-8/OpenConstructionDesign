@@ -24,6 +24,8 @@ mlua = { version = "0.12", default-features = false, features = ["lua54", "vendo
 [features]
 # the interpreter; off in the browser build, where every run answers "desktop only"
 default = ["lua"]
+# tests only: lets one test run show what the wrappers of long calls are for
+test-hooks = []
 lua = ["dep:mlua"]
 
 [target.'cfg(windows)'.dependencies]

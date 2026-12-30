@@ -152,3 +152,30 @@ fn format_specifiers_are_parsed_not_searched() {
     let r = ok("print(vec3(1, 2, 3), profile.rect(0.1, 0.1))");
     assert!(!r.log[0].contains("0x"), "{:?}", r.log);
 }
+
+/// The script ends, with a result or an error, long before a person would give up on it.
+fn ends(src: &str) -> Result<ScriptRun, ScriptError> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    let owned = src.to_string();
+    std::thread::spawn(move || tx.send(run(&owned)));
+    rx.recv_timeout(Duration::from_secs(15)).unwrap_or_else(|_| panic!("still running: {src}"))
+}
+
+#[test]
+fn an_empty_text_repeated_returns_at_once() {
+    ends("assert(string.rep('', 1099511627776) == '')").unwrap();
+    ends("assert((''):rep(1099511627776, '') == '')").unwrap();
+    ends("assert(string.rep('ab', 2, ',') == 'ab,ab')").unwrap();
+}
+
+#[test]
+fn a_move_over_a_huge_range_is_refused() {
+    let e = ends("table.move({}, 1, 1099511627776, 2)").unwrap_err();
+    assert!(e.message.starts_with("table.move:"), "{e}");
+    for f in ["table.insert(t, 1, 0)", "table.remove(t, 1)"] {
+        let src = format!("local t = setmetatable({{}}, {{__len = function() return 1099511627776 end}})\n{f}");
+        let e = ends(&src).unwrap_err();
+        assert!(e.message.starts_with(&f[..12]), "{e}");
+    }
+    ends("local t = {1, 2, 3}\ntable.insert(t, 1, 0)\ntable.insert(t, 9)\nassert(table.remove(t, 1) == 0)\ntable.move(t, 1, 3, 2)\nassert(#t == 4)").unwrap();
+}
