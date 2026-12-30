@@ -106,6 +106,16 @@ thread_local! {
     static WIN: RefCell<Win> = RefCell::new(Win::default());
 }
 
+/// The model is another one: a draft or a filter being edited names ids of the old one.
+pub(super) fn forget() {
+    WIN.with(|w| *w.borrow_mut() = Win::default());
+}
+
+#[cfg(test)]
+pub(super) fn is_open() -> bool {
+    WIN.with(|w| w.borrow().open)
+}
+
 pub(super) fn open() {
     WIN.with(|w| w.borrow_mut().open = true);
 }

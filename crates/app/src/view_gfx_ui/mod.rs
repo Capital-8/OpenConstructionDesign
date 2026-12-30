@@ -885,6 +885,17 @@ fn h_hide_cat(a: &mut EditorApp) {
 }
 
 /// Opens the visibility and graphics window (the plan's empty-state card).
+/// Drops what the visibility and template windows hold; for another project.
+pub(crate) fn forget_windows() {
+    vv_win::forget();
+    template_win::forget();
+}
+
+#[cfg(test)]
+pub(crate) fn vv_is_open() -> bool {
+    vv_win::is_open()
+}
+
 pub(crate) fn open_vv() {
     vv_win::open();
 }
