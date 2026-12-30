@@ -85,6 +85,7 @@ pub mod far_note;
 mod far_note_tests;
 pub mod family_part_ask;
 pub mod family_make;
+mod fault;
 mod dim_drag;
 mod dim_style_ui;
 mod dim_look;
@@ -557,16 +558,9 @@ pub fn tr_lang(ru: bool, key: &str, args: &[(&str, &str)]) -> String {
     s
 }
 
-/// A model error as a person reads it: a typed field refusal in the UI language, else its own words.
+/// A model error as a person reads it (see [`fault`]).
 pub(crate) fn said(e: &ddc_model::Error) -> String {
-    match e {
-        ddc_model::Error::Field(f) => {
-            let args = f.args();
-            let args: Vec<(&str, &str)> = args.iter().map(|(k, v)| (*k, v.as_str())).collect();
-            tr(f.key(), &args)
-        }
-        e => e.to_string(),
-    }
+    fault::model(e)
 }
 
 /// As `tr`, for a locale code; unknown codes and missing keys fall back to English.

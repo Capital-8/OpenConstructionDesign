@@ -836,7 +836,7 @@ impl Editor {
         drop(old);
         // only what opening could not finish: nothing otherwise
         if let Err(e) = self.model.settle_derived() {
-            self.status = Some(e.to_string());
+            self.status = Some(crate::said(&e));
         }
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);

@@ -2680,7 +2680,7 @@ impl PanelUi {
             Action::FirstHouse => crate::help::first_house(),
             Action::SetDepth(s) => {
                 if let Err(e) = crate::depth_ui::apply(&mut app.ed, s) {
-                    app.ed.status = Some(e.to_string());
+                    app.ed.status = Some(crate::said(&e));
                 }
                 self.depth = None;
             }

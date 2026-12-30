@@ -384,7 +384,7 @@ pub fn panel(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session) {
                 meta.touched();
                 s.refresh();
             }
-            Err(e) => s.msg = Some((true, e.to_string())),
+            Err(e) => s.msg = Some((true, crate::fault::family(&e))),
         }
     }
     s.ai = Some(meta);

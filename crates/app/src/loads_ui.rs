@@ -384,7 +384,7 @@ fn delete(ed: &mut Editor, line: &Line) -> bool {
         Ok(())
     })));
     if let Err(e) = r {
-        ed.status = Some(e.to_string());
+        ed.status = Some(crate::said(&e));
         return true;
     }
     let gone = n.lock().is_ok_and(|n| *n > 0);

@@ -36,7 +36,7 @@ fn recalculate(a: &mut EditorApp) {
         op,
         Box::new(|ed, r| {
             if let Err(e) = r {
-                ed.status = Some(e.to_string());
+                ed.status = Some(crate::said(&e));
             }
         }),
     );

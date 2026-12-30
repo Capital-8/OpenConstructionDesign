@@ -100,7 +100,7 @@ impl FindUi {
             }
             Err(e) => {
                 self.hits.clear();
-                self.err = Some(e.to_string());
+                self.err = Some(crate::said(&e));
             }
         }
         if self

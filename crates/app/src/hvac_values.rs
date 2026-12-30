@@ -146,7 +146,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                     w.texts = d.fields.iter().map(|f| own_text(f, &cx)).collect();
                     w.cache = Some((rev, cx.units, Arc::new(d)));
                 }
-                Err(e) => w.msg = Some(e.to_string()),
+                Err(e) => w.msg = Some(crate::said(&e)),
             }
         }
         let title = cat.t("hvac_values.title");

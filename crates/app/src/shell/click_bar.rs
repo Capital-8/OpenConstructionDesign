@@ -783,7 +783,7 @@ impl EditorApp {
                     if let Some(s) = ce::flip_step(&bar.items, hand) {
                         match ce::run(&mut self.ed, vec![s]) {
                             Ok(_) => self.click_done(),
-                            Err(e) => self.ed.status = Some(e.to_string()),
+                            Err(e) => self.ed.status = Some(crate::said(&e)),
                         }
                     }
                 }

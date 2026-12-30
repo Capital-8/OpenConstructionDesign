@@ -1274,7 +1274,7 @@ pub fn duplicate(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> Option<i64> {
                 .map(|t| t.0)
         }
         Err(e) => {
-            d.error = Some(e.to_string());
+            d.error = Some(crate::said(&e));
             None
         }
     }

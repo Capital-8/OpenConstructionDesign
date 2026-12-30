@@ -51,7 +51,7 @@ pub fn err_text(cat: &ddc_ui::i18n::Catalog, e: &ddc_model::Error) -> String {
     match e {
         ddc_model::Error::Invalid(k) if k.starts_with("mep.err.") => cat.t(k),
         ddc_model::Error::Geom(_) => cat.tf("mep.issue.network", &[("message", &e.to_string())]),
-        _ => e.to_string(),
+        _ => crate::said(e),
     }
 }
 
@@ -134,7 +134,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if w.cache.as_ref().is_none_or(|c| c.0 != rev) {
         match app.ed.model.mep_check_all() {
             Ok(all) => w.cache = Some((rev, Arc::new(all))),
-            Err(e) => w.msg = Some(e.to_string()),
+            Err(e) => w.msg = Some(crate::said(&e)),
         }
     }
     let th = ddc_ui::theme::of(ctx);

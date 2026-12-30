@@ -496,7 +496,7 @@ fn drop_links(a: &mut EditorApp, kind: &str, row: i64) {
         Ok(())
     }));
     if let Err(e) = a.ed.run_op(op) {
-        a.ed.status = Some(e.to_string());
+        a.ed.status = Some(crate::said(&e));
         return;
     }
     if let Some(r) = &mut a.save.report {
