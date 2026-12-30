@@ -462,7 +462,7 @@ impl MassTool {
             return None;
         }
         if self.cmd != Cmd::Draft {
-            return Some(crate::units::typed_reading(&self.input, self.units));
+            return Some(crate::units::typed_reading(&self.input, self.units, self.mark));
         }
         let why = self.refusal().map(|e| format!("  {e}")).unwrap_or_default();
         Some(format!("{}\u{258f}\u{b0}{why}", self.input.trim_end_matches('\u{b0}')))

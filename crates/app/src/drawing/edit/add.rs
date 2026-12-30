@@ -76,22 +76,30 @@ impl AddUi {
     }
 }
 
+/// A length above zero in project units: the one reading for the field and for the click.
+fn read(t: &str) -> Result<f64, String> {
+    use crate::units::{parse_typed_signed, typed_error_text, InputError};
+    parse_typed_signed(t, crate::units::active_units(), crate::units::ui_decimal_mark())
+        .and_then(|v| if v > 0.0 { Ok(v) } else { Err(InputError::NonPositive) })
+        .map_err(|e| typed_error_text(&e, t, crate::ui_is_ru()))
+}
+
 fn read_length(t: &str, field: &str) -> Result<f64, String> {
-    let (u, mark) = (crate::units::active_units(), crate::units::ui_decimal_mark());
-    crate::units::parse_edit_length_lang(t, u, &crate::expr_field::Scope::none(), mark)
-        .map_err(|e| {
-            let ru = crate::ui_is_ru();
-            crate::units::typed_error_text(&e, t, ru)
-        })
-        .and_then(|v| crate::units::sized(t, v, u))
+    read(t)
+        .and_then(|v| crate::units::sized(t, v, crate::units::active_units()))
         .map_err(|why| crate::units::named_reason(crate::ui_is_ru(), &tr(field), &why))
 }
 
 /// What the field makes of its text, before the click.
 fn read_as(ui: &mut egui::Ui, text: &str) {
-    if !text.trim().is_empty() {
-        ui.weak(crate::units::typed_result(text, crate::units::active_units()));
+    let t = text.trim();
+    if t.is_empty() {
+        return;
     }
+    ui.weak(match read(t) {
+        Err(why) if !crate::units::typed_unfinished(t) => why,
+        _ => crate::units::typed_result(t, crate::units::active_units(), crate::units::ui_decimal_mark()),
+    });
 }
 
 /// Angle of `p` seen from `c`.
@@ -496,17 +504,23 @@ mod tests {
     /// The field is clicked and typed in; the length it makes stands beside it before the click.
     #[test]
     fn a_length_and_a_radius_are_typed_in_the_units_of_the_project() {
-        use crate::units::{set_active_units, typed_result, Units};
+        use crate::units::{set_active_units, set_ui_decimal_mark, typed_result, DecimalMark, Units};
         use egui::{Event, Modifiers, PointerButton, Pos2, Rect};
         crate::set_ui_lang(ddc_ui::i18n::Lang::En);
         for (shape, hint) in [(Shape::Line, "dwg_add.length_hint"), (Shape::Circle, "dwg_add.radius_hint")] {
-            for (u, text, want) in [
-                (Units::Metric, "1500", Some(1.5)),
-                (Units::Metric, "1.5 m", Some(1.5)),
-                (Units::Imperial, "60", Some(1.524)),
-                (Units::Imperial, "5' 6\"", Some(1.6764)),
-                (Units::Metric, "3", None),
+            for (mark, u, text, want) in [
+                (DecimalMark::Point, Units::Metric, "1500", Some(1.5)),
+                (DecimalMark::Point, Units::Metric, "1.5 m", Some(1.5)),
+                (DecimalMark::Point, Units::Metric, "1,500", Some(1.5)),
+                (DecimalMark::Point, Units::Metric, "1000,500", None),
+                (DecimalMark::Point, Units::Imperial, "60", Some(1.524)),
+                (DecimalMark::Point, Units::Imperial, "5' 6\"", Some(1.6764)),
+                (DecimalMark::Point, Units::Metric, "3", None),
+                (DecimalMark::Comma, Units::Metric, "1500,5", Some(1.5005)),
+                (DecimalMark::Comma, Units::Metric, "1,5 m", Some(1.5)),
+                (DecimalMark::Comma, Units::Metric, "1000,500", None),
             ] {
+                set_ui_decimal_mark(mark);
                 let (ed, mut ds) = setup();
                 set_active_units(u);
                 draw_on_new_layer(&mut ds, "A-LEN");
@@ -540,7 +554,7 @@ mod tests {
                     _ = frame(&mut ds, vec![Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE }]);
                 }
                 _ = frame(&mut ds, vec![Event::Text(text.into())]);
-                assert!(at(&frame(&mut ds, vec![]), &typed_result(text, u)).is_some(), "{shape:?} {text}: the length it makes");
+                assert!(at(&frame(&mut ds, vec![]), &typed_result(text, u, mark)).is_some(), "{shape:?} {text}: the length it makes");
                 let arcs = ds.list[0].u.arcs.len();
                 assert!(ds.draw_click(ed.level, v2(58.0, 60.0), 0.0));
                 let got = match shape {
@@ -555,6 +569,7 @@ mod tests {
             }
         }
         set_active_units(Units::Metric);
+        set_ui_decimal_mark(DecimalMark::Point);
     }
 
     #[test]

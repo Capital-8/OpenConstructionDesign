@@ -5,7 +5,7 @@
 
 use super::edit_mouse::{body_box, near};
 use super::*;
-use crate::units::Units;
+use crate::units::{set_ui_decimal_mark, typed_reading, DecimalMark, Units};
 use ddc_model::{Form, MassSpec};
 use rusqlite::types::Value;
 
@@ -143,6 +143,7 @@ fn a_length_typed_for_a_form_is_in_the_units_of_the_project() {
 #[test]
 fn a_number_without_a_unit_too_small_to_be_meant_makes_no_form() {
     for (text, made) in [("3", false), ("3 mm", true), ("3 m", true)] {
+        set_ui_decimal_mark(DecimalMark::Point);
         let mut r = Rig::new(&[]);
         let m = r.cube(0.0);
         r.flat_look();
@@ -156,15 +157,45 @@ fn a_number_without_a_unit_too_small_to_be_meant_makes_no_form() {
     }
 }
 
+/// The label at the cursor and Enter read one text alike, with either decimal mark.
+#[test]
+fn a_comma_in_a_form_length_is_shown_as_enter_takes_it() {
+    for (mark, text, want) in [
+        (DecimalMark::Point, "1,500", Some(1.5)),
+        (DecimalMark::Point, "1000,500", None),
+        (DecimalMark::Comma, "1500,5", Some(1.5005)),
+        (DecimalMark::Comma, "1000,500", None),
+    ] {
+        set_ui_decimal_mark(mark);
+        let mut r = Rig::new(&[]);
+        let m = r.cube(0.0);
+        r.flat_look();
+        assert!(r.a.run("mass.push_pull"));
+        r.settle();
+        r.lone_click([1.0, 1.0, 2.0]);
+        r.spelled(text);
+        let label = typed_reading(text, Units::Metric, mark);
+        let _ = r.text_at(&label);
+        assert_eq!(label.contains(" = "), want.is_some(), "{mark:?} {label}");
+        r.key(Key::Enter);
+        assert!(near(r.volume(m), 8.0 + 4.0 * want.unwrap_or(0.0), 1e-6), "{mark:?} {text}: {}", r.status());
+        assert_eq!(r.a.ed.mass.as_ref().is_some_and(|t| t.input == text), want.is_none(), "{mark:?} {text}: a refused text stays");
+    }
+}
+
 #[test]
 fn a_terrain_height_is_typed_in_the_units_of_the_project() {
-    for (units, text, want) in [
-        (Units::Metric, "1500", Some(1.5)),
-        (Units::Metric, "1.5 m", Some(1.5)),
-        (Units::Imperial, "60", Some(1.524)),
-        (Units::Imperial, "5' 6\"", Some(1.6764)),
-        (Units::Metric, "3", None),
+    for (mark, units, text, want) in [
+        (DecimalMark::Point, Units::Metric, "1500", Some(1.5)),
+        (DecimalMark::Point, Units::Metric, "1.5 m", Some(1.5)),
+        (DecimalMark::Point, Units::Metric, "1000,500", None),
+        (DecimalMark::Point, Units::Imperial, "60", Some(1.524)),
+        (DecimalMark::Point, Units::Imperial, "5' 6\"", Some(1.6764)),
+        (DecimalMark::Point, Units::Metric, "3", None),
+        (DecimalMark::Comma, Units::Metric, "1500,5", Some(1.5005)),
+        (DecimalMark::Comma, Units::Metric, "1000,500", None),
     ] {
+        set_ui_decimal_mark(mark);
         let mut r = Rig::new(&[]);
         r.a.ed.set_units(units);
         crate::topo::arm(&mut r.a.ed, crate::topo::Tool::Points, ddc_ui::i18n::Lang::En);
@@ -173,7 +204,7 @@ fn a_terrain_height_is_typed_in_the_units_of_the_project() {
         let at = r.screen([2.0, 2.0, 0.0]);
         r.frame(vec![Event::PointerMoved(at)]);
         r.spelled(text);
-        let _ = r.text_at(&crate::units::typed_reading(text, units));
+        let _ = r.text_at(&typed_reading(text, units, mark));
         r.key(Key::Enter);
         let now = r.a.ed.topo.opts.elevation;
         assert!(near(now, want.unwrap_or(was), 1e-9), "{text}: {now} {}", r.status());
@@ -221,7 +252,7 @@ fn a_plan_tool_in_3d_shows_its_plane_its_length_and_what_is_typed() {
     r.spelled("2500");
     r.settle();
     let _ = r.text_at(&crate::units::display_length(2.5, Units::Metric));
-    let _ = r.text_at(&crate::units::typed_reading("2500", Units::Metric));
+    let _ = r.text_at(&typed_reading("2500", Units::Metric, r.a.ed.tool.mark));
 }
 
 /// A click between four walls makes the ceiling the plan makes there; outside it makes none.

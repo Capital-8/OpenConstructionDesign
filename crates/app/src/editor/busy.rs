@@ -73,9 +73,9 @@ impl Editor {
         if let (false, Some(l)) = (self.opening_mode, crate::topo::typed_label(self)) {
             return Some((l, bad));
         }
-        let (u, mark) = (self.tool.units, self.tool.mark);
+        let (u, mark) = (self.tool.units, if self.opening_mode { self.otool.mark } else { self.tool.mark });
         let length = crate::units::parse_typed_signed(s, u, mark).is_ok();
-        Some((if length { crate::units::typed_reading(s, u) } else { format!("{s}\u{258f}") }, bad))
+        Some((if length { crate::units::typed_reading(s, u, mark) } else { format!("{s}\u{258f}") }, bad))
     }
 
     /// Does Esc still have something to take back inside the drawing tool: the typed text, the

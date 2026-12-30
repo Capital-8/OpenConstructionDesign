@@ -862,7 +862,7 @@ impl WallEdit {
             let resp = ui.put(at, egui::TextEdit::singleline(text).desired_width(110.0));
             resp.request_focus();
             // what the text is read as, before Enter
-            let read = crate::units::typed_result(text, crate::units::active_units());
+            let read = crate::units::typed_result(text, crate::units::active_units(), crate::units::ui_decimal_mark());
             let font = egui::FontId::proportional(ddc_ui::theme::type_size::CAPTION);
             let g = p.layout_no_wrap(read, font, t.text);
             let plate = Rect::from_min_size(at.right_top() + egui::vec2(6.0, 2.0), g.size() + egui::vec2(8.0, 4.0));
@@ -1154,13 +1154,17 @@ mod tests {
         use egui::{Event, Key, Modifiers, PointerButton};
         crate::set_ui_lang(ddc_ui::i18n::Lang::En);
         let t = crate::ui_kit::light();
-        for (u, text, want) in [
-            (Units::Metric, "1500", Some(1.5)),
-            (Units::Metric, "1.5 m", Some(1.5)),
-            (Units::Imperial, "60", Some(1.524)),
-            (Units::Imperial, "5' 6\"", Some(1.6764)),
-            (Units::Metric, "3", None),
+        for (mark, u, text, want) in [
+            (DecimalMark::Point, Units::Metric, "1500", Some(1.5)),
+            (DecimalMark::Point, Units::Metric, "1.5 m", Some(1.5)),
+            (DecimalMark::Point, Units::Metric, "1000,500", None),
+            (DecimalMark::Point, Units::Imperial, "60", Some(1.524)),
+            (DecimalMark::Point, Units::Imperial, "5' 6\"", Some(1.6764)),
+            (DecimalMark::Point, Units::Metric, "3", None),
+            (DecimalMark::Comma, Units::Metric, "1500,5", Some(1.5005)),
+            (DecimalMark::Comma, Units::Metric, "1000,500", None),
         ] {
+            crate::units::set_ui_decimal_mark(mark);
             crate::units::set_active_units(u);
             let ctx = ddc_ui::theme::headless_ctx();
             let mut w = WallEdit::demo();
@@ -1201,7 +1205,7 @@ mod tests {
             assert_eq!(w.dim_edit.as_ref().unwrap().2, "");
             _ = frame(&mut w, vec![Event::Text(text.into())]);
             let shapes = frame(&mut w, vec![]);
-            assert!(at(&shapes, &crate::units::typed_result(text, u)).is_some(), "{text}: the length it makes is shown");
+            assert!(at(&shapes, &crate::units::typed_result(text, u, mark)).is_some(), "{text}: the length it makes is shown");
             _ = frame(&mut w, vec![key(Key::Enter)]);
             let now = w.inserts[0].along;
             match want {
@@ -1210,5 +1214,6 @@ mod tests {
             }
         }
         crate::units::set_active_units(Units::Metric);
+        crate::units::set_ui_decimal_mark(DecimalMark::Point);
     }
 }

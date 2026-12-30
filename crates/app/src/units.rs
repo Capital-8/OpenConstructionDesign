@@ -1011,11 +1011,11 @@ pub fn sized(text: &str, v: f64, u: Units) -> Result<f64, String> {
         return Ok(v);
     }
     let (a, b) = if u == Units::Metric { ("mm", "m") } else { ("in", "ft") };
-    Err(crate::tr("units.err.tiny", &[("v", &length_text(v, u)), ("a", a), ("b", b)]))
+    Err(crate::tr("units.err.tiny", &[("v", &length_text(v, u, ui_decimal_mark())), ("a", a), ("b", b)]))
 }
 
-fn length_text(v: f64, u: Units) -> String {
-    format!("{} {}", edit_length_mark(v, u, ui_decimal_mark()), unit_label(u)).trim_end().to_string()
+fn length_text(v: f64, u: Units, mark: DecimalMark) -> String {
+    format!("{} {}", edit_length_mark(v, u, mark), unit_label(u)).trim_end().to_string()
 }
 
 /// Text that still waits for its next character: it is not marked as refused yet.
@@ -1028,7 +1028,8 @@ pub fn typed_unfinished(s: &str) -> bool {
 pub fn typed_error_text(e: &InputError, text: &str, ru: bool) -> String {
     let why = e.text(ru);
     if *e == InputError::OldPair {
-        return why;
+        // both ways it can be meant, then how to write each
+        return format!("{} / {text}? {why}", text.replacen(',', &PAIR_SEP.to_string(), 1));
     }
     if *e == InputError::CommaDecimal && text.contains(',') && !text.contains(PAIR_SEP) {
         let hint = crate::tr_lang(ru, "pair_input.pair_hint", &[]);
@@ -1045,7 +1046,7 @@ pub fn with_bare_unit(label: &str) -> String {
 
 /// The label of a length being typed on the canvas: the text, the unit a bare number is read in,
 /// and the length it makes in project units, or why it makes none.
-pub fn typed_reading(text: &str, u: Units) -> String {
+pub fn typed_reading(text: &str, u: Units, mark: DecimalMark) -> String {
     let named = text.trim_end().ends_with(|c: char| c.is_alphabetic() || c == '\'' || c == '"');
     let caret = format!("{text}\u{258f}");
     let shown = match u {
@@ -1053,13 +1054,14 @@ pub fn typed_reading(text: &str, u: Units) -> String {
         Units::Metric => crate::tr("host_shape.shape.elev_mm", &[("v", &caret)]),
         Units::Imperial => crate::tr("host_shape.shape.elev_in", &[("v", &caret)]),
     };
-    format!("{shown} {}", typed_result(text, u)).trim_end().to_string()
+    format!("{shown} {}", typed_result(text, u, mark)).trim_end().to_string()
 }
 
-/// What a typed length makes in project units ("= 1500 mm"), or why it makes none.
-pub fn typed_result(text: &str, u: Units) -> String {
-    match parse_typed_signed(text, u, ui_decimal_mark()) {
-        Ok(m) => format!("= {}", length_text(m, u)),
+/// What a typed length makes in project units ("= 1500 mm"), or why it makes none. `mark` is the
+/// one the entry is taken with, so the label and Enter read alike.
+pub fn typed_result(text: &str, u: Units, mark: DecimalMark) -> String {
+    match parse_typed_signed(text, u, mark) {
+        Ok(m) => format!("= {}", length_text(m, u, mark)),
         Err(_) if typed_unfinished(text) => String::new(),
         Err(e) => typed_error_text(&e, text, crate::ui_is_ru()),
     }

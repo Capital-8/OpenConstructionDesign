@@ -329,7 +329,7 @@ pub fn typed_label(ed: &Editor) -> Option<String> {
     let tool = s.tool.filter(|_| !s.input.is_empty())?;
     Some(match tool {
         Tool::Smooth => format!("{}\u{258f}", s.input),
-        _ => crate::units::typed_reading(&s.input, ed.tool.units),
+        _ => crate::units::typed_reading(&s.input, ed.tool.units, crate::units::ui_decimal_mark()),
     })
 }
 
