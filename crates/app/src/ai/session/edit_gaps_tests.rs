@@ -804,7 +804,7 @@ fn delete_elements_takes_dimensions_as_the_delete_key_does() {
     let o = delete(json!([format!("tag:{a}")]));
     assert!(o.is_error, "a dimension is no tag: {}", o.text);
     let o = delete(json!([format!("dim:{a}")]));
-    assert!(!o.is_error, "{}", o.text);
+    assert!(!o.is_error && o.text.contains("\"dimensions_deleted\":1"), "{}", o.text);
     let left: Vec<i64> = r.core.ed.model.dims(lv).unwrap().iter().map(|d| d.id).collect();
     assert!(!left.contains(&a) && left.contains(&b), "{left:?}");
 }

@@ -405,7 +405,11 @@ pub fn delete_dims(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
         }
         refs.extend(ElRef::parse_many(r.trim()).map_err(|e| bad("target", &e.0))?);
     }
-    add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(DraftAct::DeleteDims { refs })))
+    let n = refs.len();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(DraftAct::DeleteDims { refs })))?;
+    // `changes` counts elements only: without this the reply reads as if nothing was deleted
+    done.reply.text = super::modify_cmds::with_json(&done.reply.text, "dimensions_deleted", &json!(n));
+    Ok(done)
 }
 
 // ---------- compile and run ----------
