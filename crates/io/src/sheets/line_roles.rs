@@ -214,6 +214,9 @@ pub(super) fn film_gray(rings: &[Vec<Pt>], scale: f64) -> Option<u8> {
 /// The step of the close hatch of a carrying part drawn with `pattern` at 1:`scale`: between the larger scales, that
 /// show its material, and the small ones, that fill every cut solid. Dots show nothing in a thin band until detail scale.
 pub(super) fn core_step(scale: f64, pattern: Option<&str>) -> Option<f64> {
+    if pattern == Some("lib:-") {
+        return None;
+    }
     let shown = if pattern == Some("dots") { DETAIL_MAX } else { HATCH_SHOWN };
     (scale > shown && scale < set::POCHE_FROM).then_some(CORE_STEP)
 }
@@ -445,5 +448,14 @@ mod tests {
         let Mark::Line { pts, .. } = &marks[0].1 else { panic!() };
         assert!((pts[1][1] - 9.0).abs() < 1e-6 && pts[0][1] == 0.0, "{pts:?}");
         assert!(window(&[], &|p| [p.0, p.1], [0.0, 0.0]).is_none());
+    }
+}
+
+#[cfg(test)]
+mod off_tests {
+    #[test]
+    fn a_pattern_taken_off_draws_no_core_lines() {
+        assert!(super::core_step(50.0, Some("none")).is_some());
+        assert_eq!(super::core_step(50.0, Some("lib:-")), None);
     }
 }

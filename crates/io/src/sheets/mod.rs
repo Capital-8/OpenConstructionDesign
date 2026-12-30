@@ -1627,7 +1627,9 @@ pub fn compose_stamped(
                         let film = line_roles::film_gray(&rs, vp.scale).filter(|_| !under && detail_hatch::symbol(material, &rs).is_none());
                         if let Some(g) = film {
                             pen.fill(rs.clone(), g, CUT);
-                        } else if !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch) {
+                        } else if !style.is_some_and(|s| s.hatch_off(material))
+                            && !detail_hatch::draw(&mut pen, &rs, material, vp.scale, wt.hatch)
+                        {
                             hatch_section(&mut pen, &rs, material, BUILT.contains(table), &hatch_rules, style, wt.hatch, hatch_k);
                             if core {
                                 detail_hatch::aggregate(&mut pen, &rs, material, vp.scale, wt.hatch);
