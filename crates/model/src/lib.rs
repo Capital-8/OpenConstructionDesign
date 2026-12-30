@@ -628,7 +628,7 @@ pub use curtain::{
     check_curtain, grid as curtain_grid, parse_section, section_text, CurtainLayout, CurtainQty,
     CurtainSpec, GridLines, LineSections, PanelKind, PanelSpec, PanelWithoutRoom,
 };
-pub use cuts::{HostOpening, OpeningHost};
+pub use cuts::{wall_has_voids, HostOpening, OpeningHost};
 pub use datum::{Grid, GridSpec, Snap};
 pub use datum_view::{DatumExtent, DatumKind, LEVEL_DEFAULT, MODEL_VIEW};
 pub use ddc_geom::analytical::{Release as AnRelease, Tolerances as AnTolerances};

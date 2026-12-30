@@ -721,6 +721,11 @@ pub(crate) fn outline_voids(
     Ok(profile_of(db, wall)?.filter(|p| !p.voids().is_empty()))
 }
 
+/// Whether a straight wall has niches or holes in its outline, so that it may not be bent.
+pub fn wall_has_voids(db: &Connection, wall: i64) -> Result<bool, Error> {
+    Ok(outline_voids(db, wall)?.is_some())
+}
+
 /// A straight wall with a niche or hole is not bent: the curved body would show it filled.
 pub(crate) fn refuse_bend(db: &Connection, wall: i64, bulge: f64) -> Result<(), Error> {
     // outline_voids is None for a wall that is curved already

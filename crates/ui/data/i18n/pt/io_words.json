@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementos: comprimentos convertidos de polegadas para metros",
  "io.w.ifcImpFeet": "{n} elementos: comprimentos convertidos de pés para metros",
  "io.w.ifcImpByHeight": "{n} {class}: em nenhum piso do ficheiro, colocados num piso pela altura",
+ "io.w.ifcImpKeptStraight": "{n} paredes mantidas retas: têm nichos ou furos no contorno e não podem ser curvadas ({list})",
  "io.w.ifcImpClassesLeft": "As classes IFC escolhidas no ficheiro não foram assumidas, este projeto tem componentes ou uma escolha própria: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementos: {how}",
  "io.w.ifcImpOpenJoints": "{n} locais: trechos de tubulação ou conduta se encontram sem conexão no ficheiro, mantidos como trechos separados com uma junta aberta e sem adicionar cotovelo (para unir dois, limpe a propriedade {property} deles)",

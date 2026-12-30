@@ -66,6 +66,7 @@
  "io.w.ifcImpInches": "{n} elementi: pikkused teisendatud tollidest meetriteks",
  "io.w.ifcImpFeet": "{n} elementi: pikkused teisendatud jalgadest meetriteks",
  "io.w.ifcImpByHeight": "{n} {class}: pole faili ühelgi korrusel, paigutatud korrusele kõrguse järgi",
+ "io.w.ifcImpKeptStraight": "{n} seina jäid sirgeks: nende piirjoones on nišid või avad ja neid ei saa painutada ({list})",
  "io.w.ifcImpClassesLeft": "Failis valitud IFC klasse ei võetud üle, projektis on komponente või oma valik: {list}",
  "io.w.ifcImpPhaseLine": "{n} elementi: {how}",
  "io.w.ifcImpOpenJoints": "{n} kohta: toru- või õhukanalilõigud kohtuvad failis ilma liitmikuta, jäetud eraldi lõikudeks avatud ühendusega ja põlve lisamata (kahe ühendamiseks tühjendage nende omadus {property})",

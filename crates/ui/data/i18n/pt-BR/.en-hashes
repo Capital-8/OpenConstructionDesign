@@ -3114,6 +3114,7 @@
 "hvac_values.n.by_room_volume": "7d9e970b",
 "io.w.ifcImpBuiltIn": "83bd46fb",
 "io.w.ifcImpByHeight": "1af8121f",
+"io.w.ifcImpKeptStraight": "{n} paredes mantidas retas: têm nichos ou furos no contorno e não podem ser curvadas ({list})",
 "io.w.ifcImpKeptHere": "01d37d3a",
 "io.w.ifcImpNoStatusShown": "b7be94f1",
 "io.w.ifcImpNoStatusTaken": "06154078",

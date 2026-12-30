@@ -4344,6 +4344,7 @@
 "io.w.ifcImpAdded": "a84289c7",
 "io.w.ifcImpBuiltIn": "83bd46fb",
 "io.w.ifcImpByHeight": "1af8121f",
+"io.w.ifcImpKeptStraight": "{n} paredes mantidas retas: têm nichos ou furos no contorno e não podem ser curvadas ({list})",
 "io.w.ifcImpClassesLeft": "e3116d27",
 "io.w.ifcImpKeptHere": "01d37d3a",
 "io.w.ifcImpNoStatusShown": "b7be94f1",
