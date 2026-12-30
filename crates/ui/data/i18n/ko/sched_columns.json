@@ -52,6 +52,7 @@
  "sched.col.windows": "창",
  "sched.col.number": "번호",
  "sched.col.structural": "내력",
+ "sched.col.limits_rooms": "실 면적에서 공제",
  "sched.col.category": "카테고리",
  "sched.col.ifc_class": "IFC 클래스",
  "sched.col.mullion_len": "멀리언 길이",

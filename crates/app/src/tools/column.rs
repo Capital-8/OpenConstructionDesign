@@ -122,7 +122,7 @@ pub fn rec(a: &Active, at: &[V2]) -> Result<Rec, String> {
                 s
             })
             .collect();
-        m.add_columns(&ss)?;
+        m.add_room_columns(&ss)?;
         Ok(n + 1)
     }))
 }

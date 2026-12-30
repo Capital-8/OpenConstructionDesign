@@ -52,6 +52,7 @@
  "sched.col.windows": "Okna",
  "sched.col.number": "Numer",
  "sched.col.structural": "Nośny",
+ "sched.col.limits_rooms": "Odejmowany od pomieszczeń",
  "sched.col.category": "Kategoria",
  "sched.col.ifc_class": "Klasa IFC",
  "sched.col.mullion_len": "Długość słupków",

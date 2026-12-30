@@ -52,6 +52,7 @@
  "sched.col.windows": "Fönster",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Bärande",
+ "sched.col.limits_rooms": "Dras av från rum",
  "sched.col.category": "Kategori",
  "sched.col.ifc_class": "IFC-klass",
  "sched.col.mullion_len": "Spröjslängd",

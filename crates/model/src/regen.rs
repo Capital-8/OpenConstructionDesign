@@ -706,7 +706,7 @@ impl Plan {
         let mut seps: Vec<i64> = vec![];
         let mut vertices: Vec<i64> = vec![];
         let mut points: Vec<i64> = vec![];
-        let (mut members, mut shells) = (false, false);
+        let (mut members, mut shells, mut room_cols) = (false, false, false);
         for (t, ids) in rows {
             let t = t.as_str();
             if inert(t) {
@@ -734,7 +734,13 @@ impl Plan {
                 "room_sep" => seps.extend(ids),
                 "slab" => p.slab_rows.extend(ids),
                 "slab_vertex" => vertices.extend(ids),
-                "col" | "beam" => members = true,
+                "col" => {
+                    members = true;
+                    for &c in ids.iter() {
+                        room_cols |= crate::structure::column_touches_rooms(db, c)?;
+                    }
+                }
+                "beam" => members = true,
                 "shell_elem" => shells = true,
                 "comp" => p.comps.extend(ids),
                 "dim" => p.dims = true,
@@ -782,8 +788,8 @@ impl Plan {
                 .extend(now.into_iter().chain(idx.sep_level.get(&s).copied()));
             p.now.push((Map::Sep, s, now));
         }
-        if shells {
-            // a curved roof lowers the rooms of any level below it; nothing else reads its row
+        if shells || room_cols {
+            // a column may run through several levels; a curved roof lowers the rooms of any level below it; nothing else reads its row
             let mut st = db.prepare_cached("SELECT DISTINCT level FROM room")?;
             for l in st.query_map([], |r| r.get::<_, i64>(0))? {
                 p.room_levels.insert(l?);

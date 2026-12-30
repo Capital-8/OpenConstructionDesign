@@ -52,6 +52,7 @@
  "sched.col.windows": "Терезелер",
  "sched.col.number": "Нөмірі",
  "sched.col.structural": "Жүк көтеретін",
+ "sched.col.limits_rooms": "Бөлмелерден шегеріледі",
  "sched.col.category": "Санат",
  "sched.col.ifc_class": "IFC класы",
  "sched.col.mullion_len": "Импост ұзындығы",

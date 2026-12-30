@@ -52,6 +52,7 @@
  "sched.col.windows": "Терезелер",
  "sched.col.number": "Номери",
  "sched.col.structural": "Көтөргүч",
+ "sched.col.limits_rooms": "Бөлмөлөрдөн кемитилет",
  "sched.col.category": "Категория",
  "sched.col.ifc_class": "IFC классы",
  "sched.col.mullion_len": "Импосттун узундугу",

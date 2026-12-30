@@ -21,10 +21,11 @@ pub const STATUS_NOT_GIVEN: &str = "DDC_Phasing.StatusNotGiven";
 /// so that a re-import tells a change in the file from a change made here.
 pub const FILE_STATED: &str = "DDC_Phasing.FileStated";
 
-/// Property the program keeps for itself (the import's notes, a ceiling's tile grid): not shown
+/// Property the program keeps for itself (the import's notes, a ceiling's tile grid, a column's room
+/// switch): not shown
 /// or edited as a property.
 pub fn is_import_note(key: &str) -> bool {
-    key == STATUS_NOT_GIVEN || key == FILE_STATED || key == crate::CEILING_GRID
+    key == STATUS_NOT_GIVEN || key == FILE_STATED || key == crate::CEILING_GRID || key == crate::COLUMN_LIMITS_ROOMS
 }
 
 /// Element tables that have phases.

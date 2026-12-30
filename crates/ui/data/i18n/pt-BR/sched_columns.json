@@ -50,6 +50,7 @@
  "sched.col.windows": "Janelas",
  "sched.col.number": "Número",
  "sched.col.structural": "Portante",
+ "sched.col.limits_rooms": "Descontado dos ambientes",
  "sched.col.category": "Categoria",
  "sched.col.ifc_class": "Classe IFC",
  "sched.col.mullion_len": "Comprimento do montante",

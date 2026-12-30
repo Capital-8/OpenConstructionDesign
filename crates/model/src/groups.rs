@@ -756,6 +756,16 @@ fn save_members(db: &Connection, s: &mut Snapshots, inst: i64) -> Result<(), Err
     Ok(())
 }
 
+/// The rooms an instance got anew take free numbers on their level.
+fn number_new_rooms(db: &rusqlite::Connection, p: &Paster) -> Result<(), Error> {
+    let mut rooms: Vec<i64> = p.new_pairs().iter().filter(|x| x.0 == "room").map(|x| x.2).collect();
+    rooms.sort_unstable();
+    for id in rooms {
+        crate::rooms::renumber_if_taken(db, id)?;
+    }
+    Ok(())
+}
+
 impl Model {
     /// New group from the selection; the selected elements become its first instance.
     pub fn group_create(&mut self, name: &str, items: &[(&str, i64)]) -> Result<(i64, i64), Error> {
@@ -867,6 +877,7 @@ impl Model {
             if n == 0 {
                 return invalid("group: no member could be placed");
             }
+            number_new_rooms(db, &p)?;
             if rot != 0.0 || mirror {
                 turn_instance(db, s, inst, &Xf::about((x, y), rot, mirror))?;
             }
@@ -1136,7 +1147,17 @@ impl Model {
                     for (k, key) in omit {
                         p.omit(k, *key);
                     }
+                    // a room's number is the instance's own, not the definition's
+                    let mut own = vec![];
+                    for (_, _, r) in keep.iter().filter(|x| x.0 == "room") {
+                        let n: String = db.query_row("SELECT number FROM room WHERE id=?1", [r], |x| x.get(0))?;
+                        own.push((n, *r));
+                    }
                     p.run(s)?;
+                    for (n, r) in own {
+                        db.execute("UPDATE room SET number=?1 WHERE id=?2", params![n, r])?;
+                    }
+                    number_new_rooms(db, &p)?;
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
                     let members: Vec<crate::floor_loads::SyncMember> = members_of(db, *other)?

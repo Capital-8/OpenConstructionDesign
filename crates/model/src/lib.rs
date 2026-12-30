@@ -829,6 +829,7 @@ pub use gridshell::{
     GridShellSpec, GridSupports, NODE_GAP,
 };
 pub use member_cross::{segment_nearest, Crossing};
+pub use structure::LIMITS_ROOMS as COLUMN_LIMITS_ROOMS;
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{

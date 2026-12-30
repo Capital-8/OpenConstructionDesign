@@ -52,6 +52,7 @@
  "sched.col.windows": "Vinduer",
  "sched.col.number": "Nummer",
  "sched.col.structural": "Bærende",
+ "sched.col.limits_rooms": "Trækkes fra rum",
  "sched.col.category": "Kategori",
  "sched.col.ifc_class": "IFC-klasse",
  "sched.col.mullion_len": "Sprosselængde",
