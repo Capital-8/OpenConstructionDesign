@@ -12,5 +12,8 @@
  "sheets.print.fitted": "{paper} پر {pct} % میں فٹ کیا گیا: شیٹوں پر لکھے پیمانے اس پرنٹ پر ناپے نہیں جا سکتے۔",
  "sheets.print.tiles": "100 % رکھیں، کئی صفحات میں تقسیم کریں",
  "sheets.print.tiled": "100 % پر: {paper} کے {n} صفحات، {mm} ملی میٹر اوورلیپ کے ساتھ۔",
- "sheets.print.own_paper": "شیٹ کے کاغذ پر پرنٹ کریں"
+ "sheets.print.own_paper": "شیٹ کے کاغذ پر پرنٹ کریں",
+ "sheets.print.ink": "رنگ",
+ "sheets.print.ink_grey": "گرے اسکیل",
+ "sheets.print.ink_black": "سیاہ و سفید"
 }

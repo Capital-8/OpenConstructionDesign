@@ -12,5 +12,8 @@
  "sheets.print.fitted": "Προσαρμόστηκε σε {paper} στο {pct} %: οι κλίμακες που αναγράφονται στα φύλλα δεν μετρώνται σε αυτή την εκτύπωση.",
  "sheets.print.tiles": "Διατήρηση 100 %, διαίρεση σε πολλές σελίδες",
  "sheets.print.tiled": "Στο 100 %: {n} σελίδες {paper} με επικάλυψη {mm} mm.",
- "sheets.print.own_paper": "Εκτύπωση στο χαρτί του φύλλου"
+ "sheets.print.own_paper": "Εκτύπωση στο χαρτί του φύλλου",
+ "sheets.print.ink": "Χρώματα",
+ "sheets.print.ink_grey": "Κλίμακα του γκρι",
+ "sheets.print.ink_black": "Ασπρόμαυρο"
 }

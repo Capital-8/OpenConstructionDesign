@@ -12,5 +12,8 @@
  "sheets.print.fitted": "הותאם ל-{paper} ב-{pct} %: אי אפשר למדוד בהדפסה זו לפי קני המידה הרשומים על הגיליונות.",
  "sheets.print.tiles": "לשמור על 100 % ולפצל לכמה עמודים",
  "sheets.print.tiled": "ב-100 %: {n} עמודי {paper} בחפיפה של {mm} מ\"מ.",
- "sheets.print.own_paper": "להדפיס על הנייר של הגיליון"
+ "sheets.print.own_paper": "להדפיס על הנייר של הגיליון",
+ "sheets.print.ink": "צבעים",
+ "sheets.print.ink_grey": "גווני אפור",
+ "sheets.print.ink_black": "שחור-לבן"
 }

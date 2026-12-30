@@ -12,5 +12,8 @@
  "sheets.print.fitted": "Dopasowano do {paper} w {pct} %: skal podanych na arkuszach nie można odmierzać z tego wydruku.",
  "sheets.print.tiles": "Zachowaj 100 % i podziel na kilka stron",
  "sheets.print.tiled": "Przy 100 %: {n} stron {paper} z zakładką {mm} mm.",
- "sheets.print.own_paper": "Drukuj na papierze arkusza"
+ "sheets.print.own_paper": "Drukuj na papierze arkusza",
+ "sheets.print.ink": "Kolory",
+ "sheets.print.ink_grey": "Skala szarości",
+ "sheets.print.ink_black": "Czarno-biały"
 }

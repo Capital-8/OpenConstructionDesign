@@ -12,5 +12,8 @@
  "sheets.print.fitted": "Sobitatud paberile {paper} suurusega {pct} %: lehtedele märgitud mõõtkavasid ei saa sellelt väljatrükilt mõõta.",
  "sheets.print.tiles": "Säilita 100 % ja jaga mitmele lehele",
  "sheets.print.tiled": "100 % juures: {n} lehte {paper}, ülekate {mm} mm.",
- "sheets.print.own_paper": "Prindi lehe paberile"
+ "sheets.print.own_paper": "Prindi lehe paberile",
+ "sheets.print.ink": "Värvid",
+ "sheets.print.ink_grey": "Halltoonid",
+ "sheets.print.ink_black": "Must-valge"
 }

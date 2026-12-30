@@ -12,5 +12,8 @@
  "sheets.print.fitted": "{pct} % হারে {paper}-এ বসানো হয়েছে: শিটে লেখা স্কেল এই মুদ্রণে মাপা যাবে না।",
  "sheets.print.tiles": "100 % রেখে কয়েকটি পৃষ্ঠায় ভাগ করুন",
  "sheets.print.tiled": "100 %-এ: {paper}-এর {n}টি পৃষ্ঠা, {mm} মিমি করে ওভারল্যাপ।",
- "sheets.print.own_paper": "শিটের কাগজে ছাপুন"
+ "sheets.print.own_paper": "শিটের কাগজে ছাপুন",
+ "sheets.print.ink": "রং",
+ "sheets.print.ink_grey": "ধূসর মাত্রা",
+ "sheets.print.ink_black": "সাদা-কালো"
 }
