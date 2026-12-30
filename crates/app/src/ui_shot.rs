@@ -188,6 +188,7 @@ const ACTIONS: &[&str] = &[
     "sleep",
     "close",
     "update-demo",
+    "star-demo",
     "library-demo",
     "sched-demo",
     "book-demo",
@@ -1350,6 +1351,12 @@ pub fn run(
                     }
                 }
                 crate::sheet_view::open(*id);
+            }
+            "star-demo" => {
+                app.prefs.first_run_done = true;
+                app.quick.star.done = false;
+                app.quick.star.since = None;
+                app.quick.star.pending = true;
             }
             "update-demo" => crate::update::demo(&mut app, &s.arg).map_err(|e| err(&e))?,
             "library-demo" => crate::shell::panels::browser::library_demo(&s.arg).map_err(|e| err(&e))?,

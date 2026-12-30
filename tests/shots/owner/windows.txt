@@ -1,0 +1,52 @@
+size 1366x768
+sample-demo house
+quiet
+frames 6
+star-demo
+sleep 1500
+frames 12
+shot star.png
+reset
+window-demo share
+quiet
+frames 20
+shot share.png
+reset
+sample-demo house
+frames 6
+update-demo toast
+sleep 1000
+frames 6
+shot update-editor.png
+reset
+update-demo start
+sleep 1000
+frames 6
+shot update-start.png
+reset
+update-demo dialog
+sleep 1000
+frames 6
+shot update-dialog.png
+reset
+update-demo news
+sleep 1000
+frames 6
+shot update-news.png
+reset
+update-demo first
+sleep 500
+frames 6
+shot update-first.png
+reset
+settings about
+sleep 500
+frames 6
+shot update-settings.png
+reset
+sample-demo house
+quiet
+frames 6
+run app.feedback
+frames 6
+shot feedback-window.png
