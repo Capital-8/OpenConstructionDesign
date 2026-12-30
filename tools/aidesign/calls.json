@@ -9,16 +9,8 @@
 {"jsonrpc": "2.0", "method": "tools/call", "id": 30, "params": {"name": "use_tool", "arguments": {"name": "flip_openings", "arguments": {"title": "Bedroom doors open into the bedrooms", "each": [{"ref": "door:n17", "opens_into": "Bedroom 1"}, {"ref": "door:n19", "opens_into": "Bedroom 2"}]}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 30, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Furniture and sanitary ware", "level": 1, "furnish": {}}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 31, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Kitchen", "level": 1, "furnish": {"rooms": ["Living room with kitchen"], "set": "kitchen"}}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 32, "params": {"name": "use_tool", "arguments": {"name": "family_find", "arguments": {"query": "shower"}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 33, "params": {"name": "use_tool", "arguments": {"name": "family_find", "arguments": {"query": "bathtub"}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 34, "params": {"name": "render_plan", "arguments": {"level": 1}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 35, "params": {"name": "use_tool", "arguments": {"name": "create_drawing_set", "arguments": {"title": "Drawing set", "language": "en"}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 36, "params": {"name": "request_apply", "arguments": {}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 37, "params": {"name": "use_tool", "arguments": {"name": "check_drawings", "arguments": {}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 38, "params": {"name": "export_ifc", "arguments": {"file": "house.ifc"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 39, "params": {"name": "export_pdf", "arguments": {"file": "house.pdf"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 40, "params": {"name": "export_xlsx", "arguments": {"file": "schedule_doors.xlsx", "kind": "schedule:door"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 41, "params": {"name": "export_xlsx", "arguments": {"file": "schedule_windows.xlsx", "kind": "schedule:window"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 42, "params": {"name": "export_xlsx", "arguments": {"file": "schedule_rooms.xlsx", "kind": "schedule:room"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 43, "params": {"name": "use_tool", "arguments": {"name": "export_dwg", "arguments": {"path": "house.dwg"}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 44, "params": {"name": "model_summary", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 50, "params": {"name": "query_elements", "arguments": {"cat": "comp", "limit": 60}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 51, "params": {"name": "find_tools", "arguments": {"query": "place a shower tray family in the bathroom at a point"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 52, "params": {"name": "find_tools", "arguments": {"query": "delete placed furniture elements"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 53, "params": {"name": "find_tools", "arguments": {"query": "dimension windows on a plan, title block project name"}}}
