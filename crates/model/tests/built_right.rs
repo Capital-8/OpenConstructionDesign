@@ -811,7 +811,7 @@ fn a_curve_whose_last_mullions_stand_2_mm_apart() {
 /// Generated grids with a short last field, where a piece turned into the edge mullion by up to 3 mm.
 #[test]
 fn a_curve_whose_short_last_field_let_a_piece_into_the_edge_mullion() {
-    for (l, su, mw, md, bulge) in [(1022, 100, 9, 13, 8), (427, 259, 5, 6, 6), (691, 165, 14, 17, -6), (145, 31, 5, 14, -4)] {
+    for (l, su, mw, md, bulge) in [(101, 51, 6, 8, 4), (1022, 100, 9, 13, 8), (427, 259, 5, 6, 6), (691, 165, 14, 17, -6), (145, 31, 5, 14, -4)] {
         curtain_grid(l, 100, su, 30, mw, md, bulge).unwrap_or_else(|e| panic!("{l} {su}: {e}"));
     }
 }
