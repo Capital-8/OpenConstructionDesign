@@ -1,37 +1,47 @@
 name: mcp-bench
-run-name: mcp-bench ${{ github.ref_name }}
-# Offline: listing tokens and task reach of the MCP tool profiles. No model, no secrets.
 on:
-  push:
-    branches: ['fix/mcp-core-*']
-    paths: ['crates/ai/src/mcp/**', 'crates/ai/src/bin/ddc-mcp-bench.rs', 'crates/ai/data/evals/mcp/**', '.github/workflows/mcp-bench.yml']
   workflow_dispatch:
 permissions:
   contents: read
 env:
   CARGO_TERM_COLOR: never
+  CARGO_INCREMENTAL: "0"
   RUST_TOOLCHAIN: "1.95.0"
 jobs:
-  bench:
-    name: MCP profiles bench
+  probe:
+    name: plan regen stages (ubuntu)
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - name: toolchain
-        shell: bash
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
+      - name: system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxrandr-dev libxi-dev libgl1-mesa-dev libfontconfig1
       - uses: Swatinem/rust-cache@v2
         with:
+          shared-key: perf-release-ubuntu-latest
           save-if: false
-      - name: bench
-        shell: bash
+      - name: stages
         run: |
-          mkdir -p out
-          cargo run -q -p ddc-ai --bin ddc-mcp-bench -- --ledger out/mcp_ledger.jsonl | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: mcp-ledger
-          path: out/mcp_ledger.jsonl
+          for n in 100000 250000; do
+            echo "== $n"
+            DDC_SCALE_N=$n DDC_SCALE_REPS=5 cargo test -q --release -p ddc-app --lib scale_budget_line -- --ignored --nocapture 2>&1 | grep -E "REGEN-STAGE|SCALE-LINE|SCALE-PHASE|panicked|^error" > n$n.log || true
+            python3 - n$n.log <<'PY'
+          import sys, collections, statistics
+          d = collections.defaultdict(list)
+          on = False
+          for l in open(sys.argv[1]):
+              if "SCALE-PHASE plan open" in l: on = True
+              elif "SCALE-PHASE regen" in l: on = False
+              elif on and "REGEN-STAGE" in l:
+                  p = l.split(); d[p[-2]].append(float(p[-1]))
+              if "SCALE-LINE" in l or "panicked" in l or l.startswith("error"): print(l.strip())
+          for k, v in d.items():
+              print(f"STAGE {k:20} n={len(v):3} median={statistics.median(v):8.2f} sum_per_reload={sum(v)/5:8.2f}")
+          PY
+          done
