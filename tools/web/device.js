@@ -233,6 +233,12 @@ export function attachTouch(target, canvas, { hold = false } = {}) {
   };
   // touch events of a gesture would reach the editor's own touch reading as well: not those either
   const touch = (e) => {
+    // the editor gets no touchend here, so its refocus of the text field (iOS keyboard) is done for it
+    const field = hold && e.type === "touchend" && kind === "touch" && globalThis.document?.activeElement;
+    if (field?.tagName === "INPUT") {
+      field.blur();
+      field.focus();
+    }
     if (!e.ddcTouch && (hold ? kind === "touch" && e.target === canvas : spent || fingers.size > 1)) take(e);
   };
   // Safari tells a pinch on a trackpad by gesture events and would zoom the page with it
@@ -252,4 +258,53 @@ export function attachTouch(target, canvas, { hold = false } = {}) {
     drop();
     for (const [t, f] of on) target.removeEventListener(t, f, opts);
   };
+}
+
+// the demo page's own texts, for a page that has no table of its own
+const START_FAILED = {
+  en: "The editor could not start in this browser. Try a current Chrome, Edge or Firefox on a computer, or download the desktop version.",
+  ar: "تعذر تشغيل المحرر في هذا المتصفح. جرّب إصدارا حديثا من Chrome أو Edge أو Firefox على حاسوب، أو نزّل نسخة سطح المكتب.",
+  bg: "Редакторът не успя да стартира в този браузър. Опитайте с актуален Chrome, Edge или Firefox на компютър или изтеглете настолната версия.",
+  bn: "এই ব্রাউজারে এডিটর চালু করা যায়নি। কম্পিউটারে Chrome, Edge বা Firefox-এর সাম্প্রতিক সংস্করণ ব্যবহার করুন, অথবা ডেস্কটপ সংস্করণ ডাউনলোড করুন।",
+  cs: "Editor se v tomto prohlížeči nepodařilo spustit. Zkuste aktuální Chrome, Edge nebo Firefox v počítači, nebo si stáhněte desktopovou verzi.",
+  da: "Editoren kunne ikke starte i denne browser. Prøv en aktuel Chrome, Edge eller Firefox på en computer, eller download desktopversionen.",
+  de: "Der Editor konnte in diesem Browser nicht starten. Versuchen Sie ein aktuelles Chrome, Edge oder Firefox am Computer oder laden Sie die Desktop-Version herunter.",
+  el: "Το πρόγραμμα επεξεργασίας δεν μπόρεσε να ξεκινήσει σε αυτό το πρόγραμμα περιήγησης. Δοκιμάστε μια πρόσφατη έκδοση του Chrome, Edge ή Firefox σε υπολογιστή ή κατεβάστε την έκδοση για υπολογιστή.",
+  es: "El editor no pudo iniciarse en este navegador. Pruebe Chrome, Edge o Firefox actuales en un ordenador, o descargue la versión de escritorio.",
+  et: "Redaktorit ei õnnestunud selles brauseris käivitada. Proovige arvutis uusimat Chrome'i, Edge'i või Firefoxi või laadige alla töölauaversioon.",
+  fa: "ویرایشگر در این مرورگر اجرا نشد. در رایانه از نسخه جدید Chrome، Edge یا Firefox استفاده کنید یا نسخه دسکتاپ را دانلود کنید.",
+  fi: "Editoria ei voitu käynnistää tässä selaimessa. Kokeile tietokoneella uusinta Chromea, Edgeä tai Firefoxia tai lataa työpöytäversio.",
+  fil: "Hindi masimulan ang editor sa browser na ito. Subukan ang kasalukuyang Chrome, Edge o Firefox sa computer, o i-download ang desktop na bersyon.",
+  fr: "L'éditeur n'a pas pu démarrer dans ce navigateur. Essayez une version récente de Chrome, Edge ou Firefox sur un ordinateur, ou téléchargez la version de bureau.",
+  he: "לא ניתן היה להפעיל את העורך בדפדפן זה. נסו Chrome, Edge או Firefox עדכניים במחשב, או הורידו את גרסת שולחן העבודה.",
+  hi: "इस ब्राउज़र में एडिटर शुरू नहीं हो सका। कंप्यूटर पर Chrome, Edge या Firefox का नवीनतम संस्करण आज़माएँ, या डेस्कटॉप संस्करण डाउनलोड करें।",
+  hr: "Uređivač se nije mogao pokrenuti u ovom pregledniku. Isprobajte aktualni Chrome, Edge ili Firefox na računalu ili preuzmite desktop verziju.",
+  hu: "A szerkesztő nem indult el ebben a böngészőben. Próbálja a Chrome, Edge vagy Firefox friss verzióját számítógépen, vagy töltse le az asztali verziót.",
+  id: "Editor tidak dapat dimulai di peramban ini. Coba Chrome, Edge, atau Firefox terbaru di komputer, atau unduh versi desktop.",
+  it: "Impossibile avviare l'editor in questo browser. Prova una versione recente di Chrome, Edge o Firefox su un computer, oppure scarica la versione desktop.",
+  ja: "このブラウザーではエディターを起動できませんでした。最新の Chrome、Edge、Firefox をパソコンでお試しいただくか、デスクトップ版をダウンロードしてください。",
+  kk: "Редактор бұл браузерде іске қосылмады. Компьютерде Chrome, Edge немесе Firefox-тың соңғы нұсқасын қолданып көріңіз немесе жұмыс үстелі нұсқасын жүктеңіз.",
+  ko: "이 브라우저에서 편집기를 시작할 수 없습니다. 컴퓨터에서 최신 Chrome, Edge 또는 Firefox를 사용하거나 데스크톱 버전을 다운로드하세요.",
+  ky: "Редактор бул браузерде иштебей калды. Компьютерде Chrome, Edge же Firefox браузеринин акыркы версиясын колдонуп көрүңүз же иш тактасынын версиясын жүктөп алыңыз.",
+  mn: "Энэ хөтөч дээр редактор эхлэхгүй байна. Компьютер дээр Chrome, Edge эсвэл Firefox-ийн сүүлийн хувилбарыг ашиглах эсвэл компьютерийн хувилбарыг татаж аваарай.",
+  nl: "De editor kon in deze browser niet starten. Probeer een actuele Chrome, Edge of Firefox op een computer, of download de desktopversie.",
+  no: "Editoren kunne ikke starte i denne nettleseren. Prøv en nyere Chrome, Edge eller Firefox på en datamaskin, eller last ned skrivebordsversjonen.",
+  pl: "Nie udało się uruchomić edytora w tej przeglądarce. Spróbuj aktualnej wersji Chrome, Edge lub Firefox na komputerze albo pobierz wersję desktopową.",
+  pt: "Não foi possível iniciar o editor neste navegador. Tente uma versão atual do Chrome, Edge ou Firefox em um computador ou baixe a versão para desktop.",
+  ro: "Editorul nu a putut porni în acest browser. Încercați un Chrome, Edge sau Firefox actual pe un computer sau descărcați versiunea desktop.",
+  ru: "Не удалось запустить редактор в этом браузере. Попробуйте актуальные Chrome, Edge или Firefox на компьютере либо скачайте настольную версию.",
+  sv: "Redigeraren kunde inte startas i den här webbläsaren. Prova en aktuell Chrome, Edge eller Firefox på en dator, eller ladda ner skrivbordsversionen.",
+  th: "ไม่สามารถเริ่มตัวแก้ไขในเบราว์เซอร์นี้ได้ โปรดลองใช้ Chrome, Edge หรือ Firefox รุ่นล่าสุดบนคอมพิวเตอร์ หรือดาวน์โหลดเวอร์ชันเดสก์ท็อป",
+  tr: "Düzenleyici bu tarayıcıda başlatılamadı. Bilgisayarda güncel bir Chrome, Edge veya Firefox deneyin ya da masaüstü sürümünü indirin.",
+  uk: "Не вдалося запустити редактор у цьому браузері. Спробуйте актуальні Chrome, Edge або Firefox на комп'ютері чи завантажте настільну версію.",
+  ur: "اس براؤزر میں ایڈیٹر شروع نہیں ہو سکا۔ کمپیوٹر پر Chrome، Edge یا Firefox کا تازہ ورژن آزمائیں، یا ڈیسک ٹاپ ورژن ڈاؤن لوڈ کریں۔",
+  uz: "Muharrir bu brauzerda ishga tushmadi. Kompyuterda Chrome, Edge yoki Firefox ning joriy versiyasini sinab ko'ring yoki desktop versiyasini yuklab oling.",
+  vi: "Không thể khởi động trình chỉnh sửa trong trình duyệt này. Hãy thử Chrome, Edge hoặc Firefox mới nhất trên máy tính, hoặc tải phiên bản máy tính.",
+  zh: "编辑器无法在此浏览器中启动。请在电脑上使用最新版 Chrome、Edge 或 Firefox，或下载桌面版。",
+};
+
+export function startFailed(lang) {
+  const base = String(lang || "en").toLowerCase().split(/[-_]/)[0];
+  const code = SAME[base] || base;
+  return { code: START_FAILED[code] ? code : "en", text: START_FAILED[code] || START_FAILED.en };
 }
