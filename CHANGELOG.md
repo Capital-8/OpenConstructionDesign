@@ -17,6 +17,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Exporting an OBJ no longer replaces the materials file of another OBJ; a free name is taken.
 - A refused action now says in your language what happened and what to do; the detail from the program follows in brackets.
 - Floor heights and the plan slice of a point cloud follow the project units; they and the annotation crop of View range use your decimal mark.
+- Elevation marks and angles read on screen as they are printed on sheets.
 
 ### What changes in existing projects
 
