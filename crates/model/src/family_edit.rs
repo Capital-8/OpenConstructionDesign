@@ -443,6 +443,30 @@ mod tests {
     }
 
     #[test]
+    fn a_reload_takes_a_new_parameters_type_values_and_drops_a_removed_one() {
+        let (mut m, level) = model();
+        let tall = BOX
+            .replace("param W length type 1m\n", "param W length type 1m\nparam H length type 1m\nparam N length instance 1m\n")
+            .replace("type \"Std\" W=1m", "type \"Std\" W=1m, H=2m");
+        let fam = m.load_family_def(BOX, false).unwrap().family;
+        m.load_family_def(&tall, false).unwrap();
+        let value = |m: &Model, k: &str| {
+            m.family_types(fam).unwrap()[0].values.iter().find(|x| x.0 == k).map(|x| x.1.clone())
+        };
+        assert_eq!(value(&m, "H"), Some(ParamValue::Num(2.0)), "a new parameter's type value");
+        let t = m.comp_types(fam).unwrap()[0].0;
+        let mut spec = CompSpec::at(level, t, 0.0, 0.0);
+        spec.values = vec![("N".into(), ParamValue::Num(3.0))];
+        let c = m.add_component(&spec).unwrap();
+        m.load_family_def(BOX, false).unwrap();
+        assert_eq!(value(&m, "H"), None);
+        assert!(m.component(c).unwrap().values.is_empty());
+        m.undo().unwrap();
+        assert_eq!(value(&m, "H"), Some(ParamValue::Num(2.0)));
+        assert_eq!(m.component(c).unwrap().values, spec.values);
+    }
+
+    #[test]
     fn catalog_docs_and_thumbnails() {
         let (mut m, _) = model();
         let ld = m.load_family_def(BOX, false).unwrap();

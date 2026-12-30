@@ -2465,6 +2465,10 @@ pub(crate) fn reload_over(
     was: &[(i64, crate::opening_comp::Sizes)],
 ) -> Result<(Inv, usize), Error> {
     let def = &*ddc_geom::component::name::canon(def);
+    let before: Option<String> = db
+        .query_row("SELECT def FROM comp_family WHERE id=?1", [id], |r| r.get(0))
+        .optional()?;
+    let before = before.and_then(|d| Family::parse(&d).ok());
     let mut inv = Inv::default()
         .restore(db, "comp_family", "id", id)?
         .delete("comp_type", "family", id)
@@ -2478,6 +2482,9 @@ pub(crate) fn reload_over(
     } else {
         "INSERT OR IGNORE INTO comp_type(family, name, vals) VALUES (?1,?2,?3)"
     };
+    if let Some(old) = &before {
+        inv = follow_params(db, id, old, f, inv)?;
+    }
     for t in &f.types {
         db.execute(sql, params![id, t.name, f.assignments_text(&t.values)])?;
     }
@@ -2499,6 +2506,47 @@ pub(crate) fn reload_over(
         check(*pid)?;
     }
     Ok((inv, nested.len()))
+}
+
+/// Stored type and instance values follow the parameters of the new definition: a value of a
+/// parameter that is gone, became a formula or changed its kind is dropped, and a project type
+/// takes what the text's type of the same name says for a parameter that is new.
+fn follow_params(db: &Connection, family: i64, old: &Family, new: &Family, mut inv: Inv) -> Result<Inv, Error> {
+    let keeps = |k: &str, v: &Value| {
+        old.param_shown(k).is_none() || new.assignments(&old.assignments_text(&[(k.to_string(), v.clone())])).is_ok()
+    };
+    let rows = |sql: &str| -> Result<Vec<(i64, String, String)>, Error> {
+        let mut st = db.prepare(sql)?;
+        let all = st.query_map([family], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<Result<_, _>>()?;
+        Ok(all)
+    };
+    for (id, name, text) in rows("SELECT id, name, vals FROM comp_type WHERE family=?1")? {
+        let Ok(mut vals) = old.assignments(&text) else { continue };
+        let was = vals.len();
+        vals.retain(|(k, v)| keeps(k, v));
+        let mut changed = vals.len() != was;
+        for (k, v) in new.types.iter().filter(|t| t.name == name).flat_map(|t| &t.values) {
+            let added = new.param_shown(k).is_some() && old.param_shown(k).is_none();
+            if added && !vals.iter().any(|x| x.0 == *k) {
+                vals.push((k.clone(), v.clone()));
+                changed = true;
+            }
+        }
+        if changed {
+            db.execute("UPDATE comp_type SET vals=?2 WHERE id=?1", params![id, new.assignments_text(&vals)])?;
+        }
+    }
+    let sql = "SELECT c.id, t.name, c.vals FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.family=?1";
+    for (id, _, text) in rows(sql)? {
+        let Ok(mut vals) = old.assignments(&text) else { continue };
+        let was = vals.len();
+        vals.retain(|(k, v)| keeps(k, v));
+        if vals.len() != was {
+            inv = inv.restore(db, "comp", "id", id)?;
+            db.execute("UPDATE comp SET vals=?2 WHERE id=?1", params![id, new.assignments_text(&vals)])?;
+        }
+    }
+    Ok(inv)
 }
 
 /// A change of parameter values that would turn a body inside out is refused; every way of
