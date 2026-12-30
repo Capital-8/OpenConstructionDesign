@@ -694,6 +694,14 @@ impl Model {
         })
     }
 
+    /// The niche and hole rings (u, z) of a straight wall, and whether its drawn outline alone
+    /// gives its elevation.
+    pub fn wall_voids(&self, wall: i64) -> Result<(Vec<Vec<(f64, f64)>>, bool), Error> {
+        let rings = crate::cuts::void_rings(&self.db, wall)?;
+        let alone = !rings.is_empty() && crate::cuts::outline_alone(&self.db, wall)?;
+        Ok((rings, alone))
+    }
+
     pub fn wall_profile(&self, wall: i64) -> Result<Option<ElevationProfile>, Error> {
         let t: Option<String> = self
             .db

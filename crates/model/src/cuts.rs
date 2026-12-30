@@ -755,20 +755,17 @@ pub(crate) fn void_spans(db: &Connection, wall: i64, z: f64) -> Result<Vec<(Opti
     Ok(out)
 }
 
-/// The niches and holes of a straight wall's outline as prisms through its thickness (world
-/// coordinates). One that reaches an end of the wall runs past it, to cut the mitre too.
-pub(crate) fn void_bodies(db: &Connection, wall: i64) -> Result<Vec<ddc_geom::csg::Body>, Error> {
-    use ddc_geom::math::v3;
+/// The niches and holes of a straight wall's outline as rings (u from `a`, z above the base).
+/// One that reaches an end of the wall runs past it, to cut the mitre too.
+pub(crate) fn void_rings(db: &Connection, wall: i64) -> Result<Vec<Vec<(f64, f64)>>, Error> {
     const PAST: f64 = 10.0;
     let Some(p) = outline_voids(db, wall)? else {
         return Ok(vec![]);
     };
-    let Some((a, b, base, _)) = wall_frame(db, wall)? else {
+    let Some((a, b, _, _)) = wall_frame(db, wall)? else {
         return Ok(vec![]);
     };
     let len = (b - a).len();
-    let dir = (b - a) * (1.0 / len);
-    let n = ddc_geom::v2(-dir.y, dir.x);
     let beyond = |u: f64| match u {
         u if u < 1e-9 => Some(-PAST),
         u if u > len - 1e-9 => Some(len + PAST),
@@ -785,6 +782,41 @@ pub(crate) fn void_bodies(db: &Connection, wall: i64) -> Result<Vec<ddc_geom::cs
                     uz.extend([(out, q.1), (out, next.1)]);
                 }
             }
+            uz
+        })
+        .collect())
+}
+
+/// Whether the drawn outline alone gives the wall its elevation: nothing attached above or below.
+pub(crate) fn outline_alone(db: &Connection, wall: i64) -> Result<bool, Error> {
+    let level: i64 = db.query_row(
+        "SELECT COUNT(*) FROM wall_attach_level WHERE wall=?1",
+        [wall],
+        |r| r.get(0),
+    )?;
+    Ok(level == 0
+        && !roof_led(db, wall)?
+        && attached(db, wall, "top")?.is_none()
+        && attached(db, wall, "base")?.is_none())
+}
+
+/// The niches and holes of a straight wall's outline as prisms through its thickness (world
+/// coordinates).
+pub(crate) fn void_bodies(db: &Connection, wall: i64) -> Result<Vec<ddc_geom::csg::Body>, Error> {
+    use ddc_geom::math::v3;
+    const PAST: f64 = 10.0;
+    let rings = void_rings(db, wall)?;
+    if rings.is_empty() {
+        return Ok(vec![]);
+    }
+    let Some((a, b, base, _)) = wall_frame(db, wall)? else {
+        return Ok(vec![]);
+    };
+    let dir = (b - a) * (1.0 / (b - a).len());
+    let n = ddc_geom::v2(-dir.y, dir.x);
+    Ok(rings
+        .into_iter()
+        .map(|uz| {
             let pts: Vec<_> = uz
                 .iter()
                 .map(|&(u, z)| {
