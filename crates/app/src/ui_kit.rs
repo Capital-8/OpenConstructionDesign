@@ -709,7 +709,7 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
 fn key_on_line(ui: &mut egui::Ui, k: &str, line: egui::Rect, c: Color32) -> egui::Response {
     let g = key_galley(ui, k, line.width(), c);
     let r = egui::Align2::RIGHT_CENTER.anchor_size(line.right_center(), g.size());
-    let resp = ui.interact(r, ui.id().with("kv.name"), egui::Sense::click_and_drag());
+    let resp = ui.interact(r, ui.unique_id().with("kv.name"), egui::Sense::click_and_drag());
     #[cfg(test)]
     ui.ctx().data_mut(|d| {
         d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, 1, g.elided))
