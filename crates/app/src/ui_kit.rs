@@ -596,17 +596,27 @@ fn mirrored(ui: &egui::Ui) -> bool {
 }
 
 /// The row a property is drawn in where rows are mirrored: name at the right, then value, unit.
-fn mirrored_row(ui: &mut egui::Ui) -> Option<egui::Ui> {
+/// In a narrow panel the name `k` gets a line of its own above it, which [`key`] takes.
+fn mirrored_row(ui: &mut egui::Ui, k: &str) -> Option<egui::Ui> {
     if !mirrored(ui) {
         return None;
     }
-    let size = egui::vec2(ui.available_width(), row_h(ui));
-    let (rect, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let h = row_h(ui);
+    let above = if names_above(ui) && !k.is_empty() { h } else { 0.0 };
+    let size = egui::vec2(ui.available_width(), above + h);
+    let (all, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+    let (line, rect) = all.split_top_bottom_at_y(all.top() + above);
+    NAME_LINE.set((above > 0.0).then_some(line));
     let layout = egui::Layout::right_to_left(egui::Align::Center);
     let tag = egui::UiStackInfo::default().with_tag_value(MIRRORED_ROW, ());
     let mut row = ui.new_child(egui::UiBuilder::new().max_rect(rect).layout(layout).ui_stack_info(tag));
     row.spacing_mut().item_spacing = egui::vec2(GAP, 0.0);
     Some(row)
+}
+
+thread_local! {
+    /// The line above the mirrored row being drawn, until its name takes it.
+    static NAME_LINE: std::cell::Cell<Option<egui::Rect>> = const { std::cell::Cell::new(None) };
 }
 
 const MIRRORED_ROW: &str = "ddc.kv.mirrored";
@@ -619,7 +629,7 @@ fn in_mirrored_row(ui: &egui::Ui) -> bool {
 
 /// The key column is narrower than its least width: names stand above their values.
 fn names_above(ui: &egui::Ui) -> bool {
-    !in_mirrored_row(ui) && !mirrored(ui) && key_w(ui) < ddc_ui::theme::layout::PROP_KEY_MIN
+    key_w(ui) < ddc_ui::theme::layout::PROP_KEY_MIN
 }
 
 /// Label cell: one line, never wraps; an elided label shows the full text as tooltip.
@@ -632,11 +642,14 @@ pub(crate) fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
 fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
+    if let Some(line) = NAME_LINE.take().filter(|_| in_mirrored_row(ui)) {
+        return key_on_line(ui, k, line, c);
+    }
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
     // the narrow panel gives the key less than its least width: there every label takes the
     // whole row, above its value
     let rtl = in_mirrored_row(ui);
-    let narrow = names_above(ui);
+    let narrow = !rtl && names_above(ui);
     let mut full = narrow && !k.is_empty();
     if g.elided && !rtl && WRAP_KEYS.with(|x| x.get()) {
         // lines break at spaces only: a column narrower than one of the words gives way too
@@ -690,6 +703,26 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
         cell(ui, w, egui::Layout::left_to_right(egui::Align::Center), |_| {});
     }
     resp
+}
+
+/// The name of a mirrored row on `line` above it; its own cell in the row stays empty.
+fn key_on_line(ui: &mut egui::Ui, k: &str, line: egui::Rect, c: Color32) -> egui::Response {
+    let g = key_galley(ui, k, line.width(), c);
+    let r = egui::Align2::RIGHT_CENTER.anchor_size(line.right_center(), g.size());
+    let resp = ui.interact(r, ui.id().with("kv.name"), egui::Sense::click_and_drag());
+    #[cfg(test)]
+    ui.ctx().data_mut(|d| {
+        d.get_temp_mut_or_default::<Vec<KeyRow>>(key_log_id()).push((k.to_owned(), r, 1, g.elided))
+    });
+    find::mark(ui, k, r);
+    let elided = g.elided;
+    ui.painter().galley(r.min, g, c);
+    cell(ui, key_w(ui), egui::Layout::right_to_left(egui::Align::Center), |_| {});
+    if elided {
+        resp.on_hover_text(k)
+    } else {
+        resp
+    }
 }
 
 /// Top-left corner of the canvas option bar in `row` (0 = first slot, 1 = the row below it):
@@ -1219,7 +1252,7 @@ fn unit_cell(ui: &mut egui::Ui, unit: &str) {
 /// Text value: right-aligned across the value and unit columns (long names do not widen
 /// the grid).
 pub fn kv(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv(&mut row, k, v);
     }
     let label = key(ui, k).rect;
@@ -1269,7 +1302,7 @@ pub fn kv_widget_w<R>(
     want: f32,
     add: impl FnOnce(&mut egui::Ui, f32) -> R,
 ) -> R {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_widget_w(&mut row, k, want, add);
     }
     let label = key(ui, k).rect;
@@ -1378,7 +1411,7 @@ pub fn kv_dropdown_whole(
     let add = |ui: &mut egui::Ui, w| {
         ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
     };
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         key(&mut row, k);
         return kv_widget_w(ui, "", want, add);
     }
@@ -1407,7 +1440,7 @@ pub const WIDGET_W: f32 = VAL_W + GAP + UNIT_W;
 
 /// Numeric row: value right-aligned, unit in a separate column.
 pub fn kv_num(ui: &mut egui::Ui, k: &str, v: impl Into<String>) {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_num(&mut row, k, v);
     }
     let v = v.into();
@@ -1500,7 +1533,7 @@ pub fn kv_edit(
     unit: &str,
     tip: &str,
 ) -> Option<String> {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_edit(&mut row, k, buf, unit, tip);
     }
     let kr = key(ui, k);
@@ -1539,7 +1572,7 @@ pub fn kv_text(
     hint: &str,
     align: egui::Align,
 ) -> egui::Response {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_text(&mut row, k, buf, unit, tip, hint, align);
     }
     let kr = key(ui, k);
@@ -1573,7 +1606,7 @@ pub fn kv_text(
 /// when it differs; the text being typed is kept only while the field has the focus.
 #[allow(clippy::too_many_arguments)]
 pub fn kv_opt(ui: &mut egui::Ui, salt: egui::Id, k: &str, cur: Option<f64>, kind: NumKind, lo: f64, hi: f64, unit: &str, tip: &str, hint: &str) -> Option<f64> {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_opt(&mut row, salt, k, cur, kind, lo, hi, unit, tip, hint);
     }
     let ru = crate::ui_is_ru();
@@ -1963,7 +1996,7 @@ pub fn kv_field(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: N
 /// [`kv_field`] in an explicit language (no global read).
 #[allow(clippy::too_many_arguments)]
 pub fn kv_field_lang(ui: &mut egui::Ui, salt: egui::Id, k: &str, v: &mut f64, kind: NumKind, lo: f64, hi: f64, unit: &str, ru: bool) -> bool {
-    if let Some(mut row) = mirrored_row(ui) {
+    if let Some(mut row) = mirrored_row(ui, k) {
         return kv_field_lang(&mut row, salt, k, v, kind, lo, hi, unit, ru);
     }
     let kr = key(ui, k);
@@ -2177,7 +2210,7 @@ mod tests {
                 let rtl = egui::Layout::right_to_left(egui::Align::Center);
                 ui.with_layout(rtl, |ui| assert!(!in_mirrored_row(ui), "any right-to-left row"));
                 ui.with_layout(egui::Layout::top_down(egui::Align::Max), |ui| {
-                    let row = mirrored_row(ui).expect("mirrored column");
+                    let row = mirrored_row(ui, "").expect("mirrored column");
                     assert!(in_mirrored_row(&row));
                 });
             });
@@ -2504,8 +2537,14 @@ mod tests {
 
     #[test]
     fn a_narrow_panel_puts_every_name_above_its_value() {
+        for side in [egui::Align::Min, egui::Align::Max] {
+            names_stand_above(side);
+        }
+    }
+
+    fn names_stand_above(side: egui::Align) {
         let mut seen = None;
-        with_shown_ui(|ui| {
+        with_shown_ui(|ui| ui.with_layout(egui::Layout::top_down(side), |ui| {
             ui.ctx().data_mut(|d| d.remove::<Vec<KeyRow>>(key_log_id()));
             let narrow = ddc_ui::theme::layout::PROP_KEY_MIN - 40.0;
             let mut sel = 0;
@@ -2515,13 +2554,17 @@ mod tests {
             });
             let log = ui.ctx().data(|d| d.get_temp::<Vec<KeyRow>>(key_log_id())).unwrap_or_default();
             seen = Some((log, probed(ui.ctx(), "Type"), narrow));
-        });
+        }).inner);
         let (log, list, narrow) = seen.expect("drawn");
         let at = |k: &str| log.iter().find(|r| r.0 == k).expect("name drawn").1;
         let list = list.expect("list drawn");
         assert!(list.top() >= at("Type").bottom() - 0.5, "{list:?}");
         assert!(list.width() >= WIDGET_W + narrow - 1.0, "the list takes the row: {list:?}");
         assert!(at("Type").top() - at("Id").bottom() > 12.0, "the value of Id stands between them");
+        if side == egui::Align::Max {
+            assert!((at("Type").right() - at("Id").right()).abs() < 1.0, "names start at the right");
+            assert!(list.right() <= at("Type").right() + 1.0, "{list:?}");
+        }
     }
 
     /// A label wider than the column is elided on one line; `key` then offers the full text.
