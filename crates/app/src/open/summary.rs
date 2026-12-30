@@ -363,8 +363,17 @@ pub(crate) fn frame_selection(a: &mut EditorApp) {
 /// Centres and scales the plan on the selection (walls and bodies); the view is not switched.
 pub(crate) fn frame_plan(a: &mut EditorApp) -> bool {
     let mut pts = vec![];
+    let mut hosts = std::collections::HashSet::new();
     for s in &a.ed.selection {
         match s {
+            // a door or window is framed by the wall it stands in
+            Sel::Opening(id) => hosts.extend(a.ed.openings.iter().find(|o| o.id == *id).map(|o| o.wall)),
+            Sel::Comp(id) => pts.extend(
+                a.ed.model
+                    .sql()
+                    .query_row("SELECT x, y FROM comp WHERE id=?1", [id], |r| Ok(ddc_geom::v2(r.get(0)?, r.get(1)?)))
+                    .ok(),
+            ),
             Sel::Room(id) => pts.extend(
                 a.ed.rooms
                     .iter()
@@ -400,6 +409,7 @@ pub(crate) fn frame_plan(a: &mut EditorApp) -> bool {
             _ => {}
         }
     }
+    pts.extend(a.ed.walls.iter().filter(|w| hosts.contains(&w.id)).flat_map(|w| [w.a, w.b]));
     let Some((lo, hi)) = super::first_view::percentile_bounds(&pts) else {
         return false;
     };

@@ -200,5 +200,7 @@
  "wall_ext.interior": "Indvendig",
  "wall_ext.auto": "Automatisk",
  "wall_ext.auto_is": "Automatisk ({side})",
- "settings.density.touch": "Berøring"
+ "settings.density.touch": "Berøring",
+ "browser.highlight.count": "{name}: elementer {n}, på dette niveau {here}",
+ "browser.highlight.zoom": "Zoom til dem"
 }

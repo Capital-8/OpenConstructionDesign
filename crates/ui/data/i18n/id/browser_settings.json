@@ -200,5 +200,7 @@
  "wall_ext.interior": "Interior",
  "wall_ext.auto": "Otomatis",
  "wall_ext.auto_is": "Otomatis ({side})",
- "settings.density.touch": "Sentuh"
+ "settings.density.touch": "Sentuh",
+ "browser.highlight.count": "{name}: elemen {n}, di level ini {here}",
+ "browser.highlight.zoom": "Perbesar ke elemen"
 }

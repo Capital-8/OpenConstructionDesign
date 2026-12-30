@@ -200,5 +200,7 @@
  "wall_ext.interior": "Sisemine",
  "wall_ext.auto": "Automaatne",
  "wall_ext.auto_is": "Automaatne ({side})",
- "settings.density.touch": "Puutetundlik"
+ "settings.density.touch": "Puutetundlik",
+ "browser.highlight.count": "{name}: elemente {n}, sellel korrusel {here}",
+ "browser.highlight.zoom": "Suumi neile"
 }

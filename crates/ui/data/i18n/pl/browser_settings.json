@@ -202,5 +202,7 @@
  "wall_ext.interior": "Wewnętrzna",
  "wall_ext.auto": "Automatycznie",
  "wall_ext.auto_is": "Automatycznie ({side})",
- "settings.density.touch": "Dotykowa"
+ "settings.density.touch": "Dotykowa",
+ "browser.highlight.count": "{name}: elementy {n}, na tym poziomie {here}",
+ "browser.highlight.zoom": "Przybliż do nich"
 }

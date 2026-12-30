@@ -200,5 +200,7 @@
  "wall_ext.interior": "내부",
  "wall_ext.auto": "자동",
  "wall_ext.auto_is": "자동 ({side})",
- "settings.density.touch": "터치"
+ "settings.density.touch": "터치",
+ "browser.highlight.count": "{name}: 요소 {n}개, 이 레벨에 {here}개",
+ "browser.highlight.zoom": "해당 요소로 확대"
 }

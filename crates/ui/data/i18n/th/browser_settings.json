@@ -200,5 +200,7 @@
  "wall_ext.interior": "ภายใน",
  "wall_ext.auto": "อัตโนมัติ",
  "wall_ext.auto_is": "อัตโนมัติ ({side})",
- "settings.density.touch": "สัมผัส"
+ "settings.density.touch": "สัมผัส",
+ "browser.highlight.count": "{name}: องค์ประกอบ {n}, ในระดับนี้ {here}",
+ "browser.highlight.zoom": "ซูมไปยังรายการ"
 }

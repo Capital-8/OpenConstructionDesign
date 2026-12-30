@@ -200,5 +200,7 @@
  "wall_ext.interior": "Mặt trong",
  "wall_ext.auto": "Tự động",
  "wall_ext.auto_is": "Tự động ({side})",
- "settings.density.touch": "Cảm ứng"
+ "settings.density.touch": "Cảm ứng",
+ "browser.highlight.count": "{name}: cấu kiện {n}, ở tầng này {here}",
+ "browser.highlight.zoom": "Thu phóng đến chúng"
 }

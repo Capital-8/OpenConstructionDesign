@@ -200,5 +200,7 @@
  "wall_ext.exterior": "Außen",
  "wall_ext.interior": "Innen",
  "wall_ext.auto": "Automatisch",
- "wall_ext.auto_is": "Automatisch ({side})"
+ "wall_ext.auto_is": "Automatisch ({side})",
+ "browser.highlight.count": "{name}: Elemente {n}, auf dieser Ebene {here}",
+ "browser.highlight.zoom": "Darauf zoomen"
 }

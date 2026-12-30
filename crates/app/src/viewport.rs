@@ -38,6 +38,8 @@ pub struct Viewport {
     lone: bool,
     /// Show-as-built frame (`reveal::Player::current`): change counter and per-element state.
     pub reveal: Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
+    /// Highlight from the browser, in the form of a show frame; picking stays on.
+    pub dim: Option<(u64, std::sync::Arc<crate::reveal::Frame>)>,
     /// Playback scale and frame: the camera smoothly keeps the batch being worked on in view.
     pub follow: Option<(std::sync::Arc<ddc_render::reveal::Timeline>, u32)>,
     pub sel_cache: crate::sel3d::SelCache,
@@ -178,6 +180,7 @@ impl Viewport {
             unlit: std::sync::Arc::from(Vec::new()),
             lone: false,
             reveal: None,
+            dim: None,
             follow: None,
             sel_cache: Default::default(),
             simplified: None,
@@ -260,6 +263,7 @@ impl Viewport {
         self.sel_set = main.sel_set.clone();
         self.lone = main.lone;
         self.reveal = main.reveal.clone();
+        self.dim = main.dim.clone();
         self.hovered = main.hovered;
         self.hover_range = main.hover_range;
         self.accent = main.accent;
@@ -890,7 +894,7 @@ impl Viewport {
             use std::hash::{Hash, Hasher};
             let mut h = std::collections::hash_map::DefaultHasher::new();
             (u.stamp(), px, &self.sel_set[..], scene.serial()).hash(&mut h);
-            (self.reveal.as_ref().map(|r| r.0), points.as_ref().map(|p| p.rev)).hash(&mut h);
+            (self.reveal.as_ref().or(self.dim.as_ref()).map(|r| r.0), points.as_ref().map(|p| p.rev)).hash(&mut h);
             format!("{fx:?}").hash(&mut h);
             h.finish()
         });
@@ -898,7 +902,7 @@ impl Viewport {
         ui.painter()
             .add(egui_wgpu::Callback::new_paint_callback(
                 rect,
-                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone(), points, boxes),
+                Draw(u, px, fx, self.sel_set.clone(), self.slot, self.reveal.clone().or_else(|| self.dim.clone()), points, boxes),
             ));
         #[cfg(not(feature = "gui"))]
         let _ = (u, px, fx);

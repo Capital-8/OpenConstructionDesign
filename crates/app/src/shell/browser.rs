@@ -823,6 +823,8 @@ pub enum Act {
     Select(Sel, Option<i64>),
     /// A library family the project has not loaded: index into its group's `picks`.
     Lib(usize),
+    /// Doors (1) or windows (0) of one size: width and height in millimetres.
+    Size(i64, i64, i64),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -926,7 +928,11 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
         };
         let kids: Vec<Node> = rows
             .into_iter()
-            .map(|(n, w, h)| node(format!("{} x {}", len(w), len(h)), n.to_string(), Act::None, vec![]))
+            .map(|(n, w, h)| {
+                let mm = |v: f64| (v * 1000.0).round() as i64;
+                let act = Act::Size(i64::from(kind == "door"), mm(w), mm(h));
+                node(format!("{} x {}", len(w), len(h)), n.to_string(), act, vec![])
+            })
             .collect();
         if !kids.is_empty() {
             out.push(node(c.t(key), "", Act::None, kids));
@@ -1484,6 +1490,8 @@ enum Do {
     Arm(Pick),
     /// Keeps the family for other projects.
     Keep(i64),
+    /// Marks the elements of the rows in the views.
+    Highlight(String, Vec<Act>),
 }
 
 /// Tree navigation keys.
@@ -1599,6 +1607,17 @@ fn is_selected(act: Act, sel: &[Sel]) -> bool {
     matches!(act, Act::Select(s, _) if sel.contains(&s))
 }
 
+/// What a click on row `at` marks: its own elements and those of the rows under it.
+fn marked(rows: &[Flat], at: usize) -> Option<Do> {
+    let f = &rows[at];
+    let acts: Vec<Act> = rows[at..at + f.span as usize]
+        .iter()
+        .map(|r| r.act)
+        .filter(|a| matches!(a, Act::Type(..) | Act::Comp(..) | Act::System(_) | Act::Size(..)))
+        .collect();
+    (!acts.is_empty()).then(|| Do::Highlight(f.label.clone(), acts))
+}
+
 /// Tree group. Height is computed for all rows, only those inside the scroll window are drawn,
 /// so frame cost does not depend on their count. Returns the branch to toggle.
 /// Keys are read only while a tree row has focus: an input field does not lose them.
@@ -1675,6 +1694,10 @@ fn draw_rows(
                     // now: lane_c clears scroll_to at the end of the frame
                     ui.scroll_to_rect(row_rect(to).expand2(egui::vec2(0.0, ROW_H)), None);
                     ui.memory_mut(|m| m.request_focus(base.with(g.shown[to])));
+                    // a highlight on goes where the cursor goes
+                    if crate::shell::highlight::active() {
+                        *out = marked(&g.rows, g.shown[to] as usize).or(out.take());
+                    }
                 }
                 ui.ctx().request_repaint();
             }
@@ -1763,8 +1786,14 @@ fn draw_rows(
         } else {
             resp
         };
-        if branch && resp.clicked() {
-            toggle = Some(f.key);
+        if resp.clicked() {
+            // the chevron of a branch folds it, its name marks what is under it
+            let on_chevron = branch && resp.interact_pointer_pos().is_some_and(|p| p.x < text_x);
+            match marked(&g.rows, at as usize).filter(|_| !on_chevron) {
+                Some(m) => *out = Some(m),
+                None if branch => toggle = Some(f.key),
+                None => {}
+            }
         }
         if !branch && matches!(f.act, Act::Select(..)) && resp.clicked() {
             *out = Some(Do::Select(f.act));
@@ -1779,7 +1808,7 @@ fn draw_rows(
 
 fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
     use crate::ctx_menu::{self, item_icon};
-    if matches!(act, Act::None | Act::Empty | Act::Lib(_)) {
+    if matches!(act, Act::None | Act::Empty | Act::Lib(_) | Act::Size(..)) {
         return;
     }
     r.context_menu(|ui| match act {
@@ -1846,7 +1875,7 @@ fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<
                 ui.close();
             }
         }
-        Act::None | Act::Empty | Act::Lib(_) => {}
+        Act::None | Act::Empty | Act::Lib(_) | Act::Size(..) => {}
     });
 }
 
@@ -1964,6 +1993,7 @@ pub fn lane_c(
         Some(Do::Keep(family)) => crate::family_keep::keep_soon(family),
         Some(Do::Arm(pick)) => crate::tools::component::arm_with(ed, &pick, c.lang),
         Some(Do::Select(act)) => select_row(ed, act),
+        Some(Do::Highlight(label, acts)) => crate::shell::highlight::set(ed, label, acts),
         Some(Do::Delete(act)) => {
             // no level switch: an empty zone has no level
             if let Act::Select(s, _) = act {
@@ -2628,6 +2658,69 @@ mod tests {
         let q = with(|s| s.query.clone());
         let shown = if q.is_empty() { c.t("browser.search_hint") } else { q };
         (field, row, text_left(&out.shapes, &shown), clear, text_right(&out.shapes, &shown))
+    }
+
+    /// One frame of the browser tree; where the row that reads `text` was drawn.
+    fn tree_pass(
+        ctx: &egui::Context,
+        th: &ddc_ui::theme::Theme,
+        ed: &mut Editor,
+        events: Vec<egui::Event>,
+        text: &str,
+    ) -> Option<egui::Pos2> {
+        fn find(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.pos + t.galley.rect.center().to_vec2()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, text)),
+                _ => None,
+            }
+        }
+        let c = ddc_ui::i18n::Catalog::new(ddc_ui::i18n::Lang::En);
+        let mut icons = ddc_ui::icons::IconCache::default();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(360.0, 2000.0))),
+            events,
+            ..Default::default()
+        };
+        let out = ctx.run(input, |cx| {
+            egui::CentralPanel::default().show(cx, |ui| {
+                lane_c(ui, th, &mut icons, &c, ed);
+            });
+        });
+        out.shapes.iter().find_map(|s| find(&s.shape, text))
+    }
+
+    #[test]
+    fn a_click_on_the_type_row_of_the_tree_marks_its_elements() {
+        let (ctx, th) = crate::layout_contract::driven_ctx();
+        let mut ed = Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let name: String = ed
+            .model
+            .sql()
+            .query_row("SELECT t.name FROM wall_type t JOIN wall w ON w.wtype=t.id", [], |r| r.get(0))
+            .unwrap();
+        crate::shell::highlight::clear();
+        // the search opens every branch the row sits in
+        with(|s| s.query = name.clone());
+        let mut at = None;
+        for _ in 0..3 {
+            at = tree_pass(&ctx, &th, &mut ed, vec![], &name);
+        }
+        let at = at.expect("the type row is drawn");
+        let btn = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![btn(true)], vec![btn(false)], vec![]] {
+            tree_pass(&ctx, &th, &mut ed, events, &name);
+        }
+        assert!(crate::shell::highlight::active(), "the click on the name marks the walls");
+        assert!(ed.selection.is_empty(), "a highlight is not a selection");
+        crate::shell::highlight::clear();
+        with(|s| s.query.clear());
     }
 
     fn esc() -> egui::Event {

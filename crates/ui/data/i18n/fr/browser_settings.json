@@ -200,5 +200,7 @@
  "wall_ext.interior": "Intérieur",
  "wall_ext.auto": "Automatique",
  "wall_ext.auto_is": "Automatique ({side})",
- "settings.density.touch": "Tactile"
+ "settings.density.touch": "Tactile",
+ "browser.highlight.count": "{name} : éléments {n}, à ce niveau {here}",
+ "browser.highlight.zoom": "Zoomer dessus"
 }

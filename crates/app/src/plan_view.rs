@@ -1175,6 +1175,7 @@ impl PlanView {
         );
         self.drawings
             .paint_pick(&painter, &to_s, ed.level, ov.selection);
+        crate::shell::highlight::paint_plan(&painter, ed, &to_s, rect, ov.selection, t.paper);
         for ring in crate::elem::fitting::selected_rings(ed) {
             painter.add(egui::Shape::closed_line(
                 ring.iter().map(|q| to_s(*q)).collect(),

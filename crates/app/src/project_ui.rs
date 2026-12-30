@@ -769,6 +769,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::drafting_view::deactivate();
     crate::dependent_ui::close();
     crate::view_gfx_ui::forget_windows();
+    crate::shell::highlight::clear();
     a.plan.drop_annotations();
     a.sview.drop_annotations();
     a.panes.drop_annotations();

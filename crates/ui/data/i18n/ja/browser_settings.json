@@ -200,5 +200,7 @@
  "wall_ext.exterior": "外部",
  "wall_ext.interior": "内部",
  "wall_ext.auto": "自動",
- "wall_ext.auto_is": "自動（{side}）"
+ "wall_ext.auto_is": "自動（{side}）",
+ "browser.highlight.count": "{name}：要素 {n}、このレベルに {here}",
+ "browser.highlight.zoom": "そこへズーム"
 }
