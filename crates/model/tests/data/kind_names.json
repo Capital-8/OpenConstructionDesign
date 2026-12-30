@@ -14,7 +14,7 @@
   "timber": ["Дърво"],
   "masonry": ["Зидария", "Тухла", "Газобетон"],
   "insulation": ["Изолация"],
-  "unknown": ["Стъкло", "Мазилка", "Гипсокартон", "Стомана + Дърво", "Уплътнител за бетон"],
+  "unknown": ["Стъкло", "Мазилка", "Гипсокартон", "Стомана + Дърво", "Уплътнител за бетон", "Арматура бетон"],
   "light": ["Керамзитобетон", "Лек бетон"],
   "aerated": ["Газобетон"]},
  "bn": {
@@ -32,7 +32,7 @@
   "timber": ["Dřevo"],
   "masonry": ["Zdivo", "Cihla", "Pórobeton"],
   "insulation": ["Izolace"],
-  "unknown": ["Sklo", "Omítka", "Sádrokarton", "Ocel + Dřevo", "Tmel na beton"],
+  "unknown": ["Sklo", "Omítka", "Sádrokarton", "Ocel + Dřevo", "Tmel na beton", "Výztuž betonu"],
   "light": ["Lehký beton"],
   "aerated": ["Pórobeton"]},
  "da": {
@@ -50,7 +50,7 @@
   "timber": ["Holz", "Brettschichtholz", "Holzbalken"],
   "masonry": ["Mauerwerk", "Ziegel", "Porenbeton", "Betonstein", "Kalksandstein"],
   "insulation": ["Dämmung", "Steinwolle", "Holzwolle", "Dämmung WLG 035"],
-  "unknown": ["Glas", "Putz", "Gipskarton", "Stahl + Holz", "Dichtstoff für Beton", "Betonkleber", "Holz-Beton-Verbund", "Holzkleber", "Ziegeloptik Putz"],
+  "unknown": ["Glas", "Putz", "Gipskarton", "Stahl + Holz", "Dichtstoff für Beton", "Betonkleber", "Holz-Beton-Verbund", "Holzkleber", "Ziegeloptik Putz", "Beton-Bewehrung"],
   "light": ["Leichtbeton"],
   "aerated": ["Porenbeton"]},
  "el": {
@@ -63,12 +63,12 @@
   "light": ["Ελαφρύ σκυρόδεμα", "Ελαφροσκυρόδεμα"],
   "aerated": ["Πορομπετόν", "Κυψελωτό σκυρόδεμα"]},
  "en": {
-  "concrete": ["concrete", "Reinforced Concrete C30/37", "Precast concrete", "C30/37", "steel-reinforced concrete", "Steel fibre concrete", "Concrete C24", "LC25/28", "Lightweight concrete"],
-  "steel": ["Steel", "structural steel S355J2", "Painted steel", "S235"],
-  "timber": ["Wood", "C24", "Glulam GL28c", "GL24h", "cross-laminated timber", "Timber C24"],
+  "concrete": ["concrete", "Reinforced Concrete C30/37", "Precast concrete", "C30/37", "steel-reinforced concrete", "Steel fibre concrete", "Concrete with steel reinforcement", "Concrete C24", "LC25/28", "Lightweight concrete"],
+  "steel": ["Steel", "structural steel S355J2", "Painted steel", "S235", "Steel frame", "Reinforcement steel", "Steel reinforcement"],
+  "timber": ["Wood", "C24", "Glulam GL28c", "Timber frame", "Terrace timber", "GL24h", "cross-laminated timber", "Timber C24"],
   "masonry": ["Masonry", "Brick", "Aerated concrete", "Concrete block", "Clinker brick", "Autoclaved block"],
   "insulation": ["Insulation", "wood wool insulation", "Glass wool", "XPS 100"],
-  "unknown": ["Glass", "Plaster", "Gypsum board", "Steel + Wood", "Joint sealant for concrete", "Asphalt concrete", "Cement screed", "timber-concrete composite", "brick-look plaster", "steel stud with mineral wool", "Concrete filled steel tube", "Insulating glass", "Steel paint", "C30", "C25", "metal", "Cast iron", "Foam concrete", "Wood-look tile", "Insulated timber panel", "Mix 7", "component"],
+  "unknown": ["Glass", "Plaster", "Gypsum board", "Steel + Wood", "Joint sealant for concrete", "Asphalt concrete", "Cement screed", "timber-concrete composite", "brick-look plaster", "steel stud with mineral wool", "Concrete filled steel tube", "Insulating glass", "Steel paint", "C30", "C25", "metal", "Cast iron", "Foam concrete", "Wood-look tile", "Insulated timber panel", "Mix 7", "component", "Concrete reinforcement", "Concrete reinforcement steel", "Carbon fibre reinforcement"],
   "light": ["Lightweight concrete", "LC25/28"],
   "aerated": ["Aerated concrete", "Autoclaved block"]},
  "es": {
@@ -77,7 +77,7 @@
   "timber": ["Madera"],
   "masonry": ["Mampostería", "Ladrillo", "Hormigón celular", "Bloque de hormigón"],
   "insulation": ["Aislamiento", "Lana de vidrio"],
-  "unknown": ["Vidrio", "Yeso", "Placa de yeso laminado", "Acero + Madera", "Sellador de juntas para hormigón", "Planta baja", "Hormigón y acero"],
+  "unknown": ["Vidrio", "Yeso", "Placa de yeso laminado", "Acero + Madera", "Sellador de juntas para hormigón", "Planta baja", "Hormigón y acero", "Armadura de hormigón"],
   "light": ["Hormigón ligero"],
   "aerated": ["Hormigón celular"]},
  "et": {
@@ -122,7 +122,7 @@
   "timber": ["Bois", "Bois lamellé-collé"],
   "masonry": ["Maçonnerie", "Brique", "Béton cellulaire"],
   "insulation": ["Isolant", "Laine de verre", "Laine de bois"],
-  "unknown": ["Verre", "Plâtre", "Plaque de plâtre", "Acier + Bois", "Mastic pour béton", "Puits", "Acier et bois"],
+  "unknown": ["Verre", "Plâtre", "Plaque de plâtre", "Acier + Bois", "Mastic pour béton", "Puits", "Acier et bois", "Armature béton"],
   "light": ["Béton léger"],
   "aerated": ["Béton cellulaire"]},
  "he": {
@@ -176,7 +176,7 @@
   "timber": ["Legno"],
   "masonry": ["Muratura", "Mattone", "Calcestruzzo cellulare"],
   "insulation": ["Isolante", "Lana di roccia"],
-  "unknown": ["Vetro", "Intonaco", "Cartongesso", "Acciaio + Legno", "Sigillante per calcestruzzo"],
+  "unknown": ["Vetro", "Intonaco", "Cartongesso", "Acciaio + Legno", "Sigillante per calcestruzzo", "Armatura del calcestruzzo"],
   "light": ["Calcestruzzo leggero"],
   "aerated": ["Calcestruzzo cellulare"]},
  "ja": {
@@ -230,7 +230,7 @@
   "timber": ["Hout"],
   "masonry": ["Metselwerk", "Baksteen", "Cellenbeton"],
   "insulation": ["Isolatie"],
-  "unknown": ["Glas", "Pleister", "Gipsplaat", "Staal + Hout", "Kit voor beton"],
+  "unknown": ["Glas", "Pleister", "Gipsplaat", "Staal + Hout", "Kit voor beton", "Beton wapening"],
   "light": ["Lichtbeton"],
   "aerated": ["Cellenbeton"]},
  "no": {
@@ -248,7 +248,7 @@
   "timber": ["Drewno"],
   "masonry": ["Murowane", "Cegła", "Beton komórkowy"],
   "insulation": ["Izolacja"],
-  "unknown": ["Szkło", "Tynk", "Płyta gipsowa", "Stal + Drewno", "Uszczelniacz do betonu"],
+  "unknown": ["Szkło", "Tynk", "Płyta gipsowa", "Stal + Drewno", "Uszczelniacz do betonu", "Zbrojenie betonu"],
   "light": ["Beton lekki", "Keramzytobeton"],
   "aerated": ["Beton komórkowy"]},
  "pt": {
@@ -257,7 +257,7 @@
   "timber": ["Madeira"],
   "masonry": ["Alvenaria", "Tijolo", "Betão celular"],
   "insulation": ["Isolamento"],
-  "unknown": ["Vidro", "Reboco", "Placa de gesso", "Aço + Madeira", "Selante para concreto"],
+  "unknown": ["Vidro", "Reboco", "Placa de gesso", "Aço + Madeira", "Selante para concreto", "Armadura de betão"],
   "light": ["Betão leve"],
   "aerated": ["Betão celular"]},
  "ro": {
@@ -266,7 +266,7 @@
   "timber": ["Lemn"],
   "masonry": ["Zidărie", "Cărămidă", "Beton celular"],
   "insulation": ["Izolație"],
-  "unknown": ["Sticlă", "Tencuială", "Placă de gips-carton", "Oțel + Lemn", "Etanșant pentru beton"],
+  "unknown": ["Sticlă", "Tencuială", "Placă de gips-carton", "Oțel + Lemn", "Etanșant pentru beton", "Armătură beton"],
   "light": ["Beton ușor"],
   "aerated": ["Beton celular"]},
  "ru": {
@@ -275,7 +275,7 @@
   "timber": ["Дерево", "Клееная древесина"],
   "masonry": ["Кладка", "Кирпич", "Газобетон", "Кирпичная кладка"],
   "insulation": ["Утеплитель", "Минеральная вата"],
-  "unknown": ["Стекло", "Штукатурка", "Гипсокартон", "Сталь + Дерево", "Герметик для бетона", "Бетоноконтакт", "Сталежелезобетон"],
+  "unknown": ["Стекло", "Штукатурка", "Гипсокартон", "Сталь + Дерево", "Герметик для бетона", "Бетоноконтакт", "Сталежелезобетон", "Арматура бетона"],
   "light": ["Керамзитобетон", "Лёгкий бетон"],
   "aerated": ["Газобетон"]},
  "sv": {
@@ -302,7 +302,7 @@
   "timber": ["Ahşap"],
   "masonry": ["Duvar örgüsü", "Tuğla", "Gazbeton"],
   "insulation": ["Yalıtım"],
-  "unknown": ["Cam", "Sıva", "Alçıpan", "Çelik + Ahşap", "Beton için mastik"],
+  "unknown": ["Cam", "Sıva", "Alçıpan", "Çelik + Ahşap", "Beton için mastik", "Beton donatı"],
   "light": ["Hafif beton"],
   "aerated": ["Gazbeton"]},
  "uk": {
@@ -311,7 +311,7 @@
   "timber": ["Деревина"],
   "masonry": ["Кладка", "Цегла", "Газобетон"],
   "insulation": ["Утеплювач"],
-  "unknown": ["Скло", "Штукатурка", "Гіпсокартон", "Сталь + Деревина", "Герметик для бетону"],
+  "unknown": ["Скло", "Штукатурка", "Гіпсокартон", "Сталь + Деревина", "Герметик для бетону", "Арматура бетону"],
   "light": ["Керамзитобетон", "Легкий бетон"],
   "aerated": ["Газобетон"]},
  "ur": {
