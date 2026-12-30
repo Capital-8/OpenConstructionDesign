@@ -62,7 +62,9 @@ pub(crate) fn outcome(ed: &Editor, text: &str, ru: bool) -> Outcome {
         query::eval(ed, &q)
     };
     let rows = query::rows(ed);
-    let found: Vec<&query::Row> = rows.iter().filter(|r| sels.contains(&r.sel)).collect();
+    // a set: a list search per row is quadratic when the query matches much of the model
+    let want: std::collections::HashSet<Sel> = sels.iter().copied().collect();
+    let found: Vec<&query::Row> = rows.iter().filter(|r| want.contains(&r.sel)).collect();
     Outcome::Found {
         summary: query::summary(&found, ru),
         sels,
