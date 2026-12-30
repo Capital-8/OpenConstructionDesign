@@ -53,6 +53,7 @@
  "sched.col.number": "번호",
  "sched.col.structural": "내력",
  "sched.col.limits_rooms": "실 면적에서 공제",
+ "sched.col.walls_perimeter": "벽을 따른 둘레",
  "sched.col.walls_gross": "벽 총면적",
  "sched.col.walls_openings": "벽 개구부",
  "sched.col.walls_net": "벽 순면적",

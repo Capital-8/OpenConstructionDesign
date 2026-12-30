@@ -53,6 +53,7 @@
  "sched.col.number": "Дугаар",
  "sched.col.structural": "Ачаа тээгч",
  "sched.col.limits_rooms": "Өрөөнөөс хасна",
+ "sched.col.walls_perimeter": "Ханын дагуух периметр",
  "sched.col.walls_gross": "Хана (бохир)",
  "sched.col.walls_openings": "Ханын нүхнүүд",
  "sched.col.walls_net": "Хана (цэвэр)",

@@ -53,6 +53,7 @@
  "sched.col.number": "Numara",
  "sched.col.structural": "Taşıyıcı",
  "sched.col.limits_rooms": "Odalardan düşülür",
+ "sched.col.walls_perimeter": "Duvar çevresi",
  "sched.col.walls_gross": "Duvar brüt",
  "sched.col.walls_openings": "Duvar boşlukları",
  "sched.col.walls_net": "Duvar net",

@@ -53,6 +53,7 @@
  "sched.col.number": "Номери",
  "sched.col.structural": "Көтөргүч",
  "sched.col.limits_rooms": "Бөлмөлөрдөн кемитилет",
+ "sched.col.walls_perimeter": "Дубалдар боюнча периметр",
  "sched.col.walls_gross": "Дубалдар (брутто)",
  "sched.col.walls_openings": "Дубалдагы оюктар",
  "sched.col.walls_net": "Дубалдар (нетто)",

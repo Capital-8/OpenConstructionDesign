@@ -53,6 +53,7 @@
  "sched.col.number": "番号",
  "sched.col.structural": "耐力壁",
  "sched.col.limits_rooms": "部屋の面積から控除",
+ "sched.col.walls_perimeter": "壁に沿う周長",
  "sched.col.walls_gross": "壁(総面積)",
  "sched.col.walls_openings": "壁の開口",
  "sched.col.walls_net": "壁(正味)",
