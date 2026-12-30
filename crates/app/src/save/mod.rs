@@ -463,8 +463,9 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
         status(a, "job.busy");
         return false;
     }
-    // an old refusal card must not act on a plan that is no longer the current one
+    // an old card must not act on a plan that is no longer the current one
     a.save.refusal = None;
+    a.save.server_ask = None;
     if !plan.over_source {
         let found = plan.source.as_ref().map(|s| (s, chosen::same_file(&s.path, &plan.target)));
         if let Some((s, found)) = found.filter(|(_, f)| *f != chosen::Same::No) {

@@ -227,6 +227,22 @@ pub(crate) fn source_read(a: &EditorApp, source: &Path, target: &Path, person: b
     }
 }
 
+fn is_chosen(a: &EditorApp, target: &Path) -> bool {
+    let read: BTreeSet<String> = store::read();
+    read.contains(&entry(&a.ed.model, target))
+}
+
+/// An unasked save may replace what is there.
+pub(crate) fn may_replace(a: &EditorApp, target: &Path) -> bool {
+    plain() || is_chosen(a, target)
+}
+
+/// The dialog may open in `target`'s folder.
+pub(crate) fn offers_folder(a: &EditorApp, target: &Path) -> bool {
+    let near = a.ed.project.path().is_some_and(|p| beside(p, target));
+    silent(a, target) || (near && !is_network_path(&target.to_string_lossy()))
+}
+
 /// A save to `target` needs no dialog: chosen here before, or a new file beside the project.
 pub(crate) fn silent(a: &EditorApp, target: &Path) -> bool {
     if plain() || is_chosen(a, target) {
