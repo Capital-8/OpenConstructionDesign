@@ -591,6 +591,7 @@ impl Model {
                     crate::constraints::drop_for_ref(db, inv, crate::constraints::Ref::Level(id))?;
                 let inv = crate::datum_view::drop_for_datum(db, inv, crate::DatumKind::Level, id)?;
                 let inv = crate::drawq::drop_crops(db, inv, crate::phases::ViewKey::Plan(id))?;
+                let inv = crate::view_gfx::drop_view(db, inv, crate::phases::ViewKey::Plan(id))?;
                 let inv = crate::level_into::drop_dims(db, inv, id)?;
                 crate::annot_text::drop_view(db, inv, crate::AnnoView::Plan(id))
             },

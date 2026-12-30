@@ -135,7 +135,8 @@ impl Model {
                 params![name, elevation],
             )?;
             let id = db.last_insert_rowid();
-            Ok((id, id, Inv::default().delete("level", "id", id)))
+            let left = crate::view_gfx::drop_view(db, Inv::default(), crate::phases::ViewKey::Plan(id))?;
+            Ok((id, id, Inv::default().delete("level", "id", id).then(left)))
         })
     }
 
