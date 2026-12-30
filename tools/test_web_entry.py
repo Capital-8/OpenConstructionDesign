@@ -643,7 +643,11 @@ finger("pointermove", "touchmove", 4, 60, 10);
 finger("pointerdown", "touchstart", 5, 200, 10);
 finger("pointerup", "touchend", 5, 200, 10);
 finger("pointerup", "touchend", 4, 60, 10);
-console.log(JSON.stringify({{ pinch, end, tap, drag: take(), seen }}));"""
+const drag = take(), focus = [];
+globalThis.document = {{ activeElement: {{ tagName: "INPUT", blur: () => focus.push("blur"), focus: () => focus.push("focus") }} }};
+finger("pointerdown", "touchstart", 6, 10, 10);
+finger("pointerup", "touchend", 6, 10, 10);
+console.log(JSON.stringify({{ pinch, end, tap, drag, seen, focus }}));"""
         out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
         run = json.loads(out)
         # fingers 100 -> 200 apart, their middle 50 to the right: nothing pressed, a pan and a zoom of two
@@ -654,6 +658,26 @@ console.log(JSON.stringify({{ pinch, end, tap, drag: take(), seen }}));"""
         # one finger draws; a second one that comes late neither gestures nor presses
         self.assertEqual([e[0] for e in run["drag"]], ["pointerdown", "mousemove", "pointerup", "mouseleave"])
         self.assertEqual(run["seen"], [])
+        # a second tap on a focused field: focused again inside the gesture, so iOS shows its keyboard
+        self.assertEqual(run["focus"], ["blur", "focus"])
+
+    def test_a_browser_without_graphics_reads_a_message_not_a_blank_page(self):
+        page = (WEB / "index.html").read_text(encoding="utf-8")
+        code = page.split('<script type="module">')[1].split("</script>")[0]
+        code = code.replace('import init, { WebEditor } from "./pkg/ddc_web_editor.js";', "")
+        code = code.replace('import("./device.js")', f"import({json.dumps((WEB / 'device.js').as_uri())})")
+        script = f"""Object.defineProperty(globalThis, "navigator", {{ value: {{ language: "de-DE", maxTouchPoints: 0 }} }});
+const fail = {{ hidden: true }};
+const init = async () => ({{}});
+class WebEditor {{ async start() {{ throw new Error("no graphics context"); }} }}
+globalThis.window = {{}}; globalThis.location = {{ search: "", hash: "" }};
+globalThis.document = {{ getElementById: () => fail }};
+console.error = () => {{}};
+{code}
+console.log(JSON.stringify([fail.hidden, fail.lang, fail.textContent.startsWith("Der Editor")]));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [False, "de", True])
+        self.assertIn('id="fail" role="alert" hidden', page)
 
     def test_every_page_asks_the_one_rule(self):
         for page in ("index.html", "site.html", "demo.html", "entry.js"):
