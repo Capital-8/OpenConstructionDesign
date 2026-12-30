@@ -697,6 +697,43 @@ mod tests {
     }
 
     #[test]
+    fn a_click_on_replace_changes_as_many_elements_as_the_button_says() {
+        let mut ed = two_levels();
+        let (from, to) = (ed.types[1].id, ed.types[2].id);
+        let count = |ed: &Editor, id| instances(&ed.model, Act::Type(Fam::Wall, id), None).len();
+        let before = count(&ed, to);
+        open_with(Act::Type(Fam::Wall, from), Some(to));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let look = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let id = egui::Id::new(("ddc.dialog", "replace_type"));
+        let mut pass = |ed: &mut Editor, events: Vec<egui::Event>| {
+            crate::layout_contract::pass(&ctx, &mut th, id, events, &mut |c: &egui::Context| show(c, &look, false, ed))
+        };
+        let mut seen = pass(&mut ed, vec![]);
+        for _ in 0..3 {
+            seen = pass(&mut ed, vec![]);
+        }
+        let word = format!("{} (", crate::tr_str(false, "type_dialog.rt.replace"));
+        let b = seen.controls.iter().find(|c| c.role == Ak::Button && c.label.starts_with(&word)).expect("the button with its number");
+        let n: usize = b.label[word.len()..].trim_end_matches(')').parse().unwrap();
+        assert!(n > 0);
+        let pos = b.rect.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![egui::Event::PointerMoved(pos)], vec![press(true)], vec![press(false)], vec![]] {
+            pass(&mut ed, events);
+        }
+        assert!(open_pair().is_none(), "the window closes");
+        assert_eq!(count(&ed, to), before + n);
+        ed.undo();
+        assert_eq!(count(&ed, to), before, "one step back");
+    }
+
+    #[test]
     fn replace_type_in_project_is_one_undo_step() {
         let mut ed = two_levels();
         let from = ed.types[1].id;

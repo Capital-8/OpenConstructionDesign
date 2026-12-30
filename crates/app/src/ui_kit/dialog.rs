@@ -2035,6 +2035,53 @@ mod tests {
     }
 
     #[test]
+    fn a_window_dragged_by_its_corner_opens_at_that_size_again() {
+        let show = |ctx: &egui::Context, events: Vec<egui::Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, Vec2::new(1600.0, 1000.0))),
+                events,
+                ..Default::default()
+            };
+            let mut rect = egui::Rect::NOTHING;
+            let _ = ctx.run(raw, |ctx| {
+                let shown = Dialog::new("t.corner", "Corner", DialogSize::Workspace).show(ctx, |ui| {
+                    ui.label("body");
+                });
+                if let Some(r) = shown {
+                    rect = r.response.rect;
+                }
+            });
+            rect
+        };
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut was = show(&ctx, vec![]);
+        for _ in 0..3 {
+            was = show(&ctx, vec![]);
+        }
+        let from = was.right_bottom() - Vec2::splat(2.0);
+        let to = from - Vec2::new(120.0, 80.0);
+        let press = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let moved = egui::Event::PointerMoved;
+        let mid = from - Vec2::new(60.0, 40.0);
+        for events in [vec![moved(from)], vec![press(from, true)], vec![moved(mid)], vec![moved(to)], vec![], vec![press(to, false)]] {
+            show(&ctx, events);
+        }
+        let now = show(&ctx, vec![]);
+        assert!(now.width() < was.width() - 60.0, "{was:?} -> {now:?}");
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut again = show(&ctx, vec![]);
+        for _ in 0..3 {
+            again = show(&ctx, vec![]);
+        }
+        assert!((again.size() - now.size()).length() < 2.0, "{now:?} -> {again:?}");
+    }
+
+    #[test]
     fn only_big_classes_resize() {
         assert!(!DialogSize::Confirm.resizable());
         assert!(!DialogSize::Form.resizable());
