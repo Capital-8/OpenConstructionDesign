@@ -88,11 +88,11 @@ pub(crate) fn revoke(m: &Model, host: &str) -> Result<(), ddc_model::Error> {
     Ok(())
 }
 
-/// The user's yes: recorded here and in the project. Images are not carried over from a file
-/// that arrived with a permission of its own: they are asked about again.
+/// The user's yes: recorded here and in the project. A first yes on this computer does not
+/// take over the file's answer on images: that is asked about again.
 pub(crate) fn grant(m: &Model, host: &str) -> Result<(), ddc_model::Error> {
     let policy = logic::consent_policy(host);
-    if !given_here(m, host) && super::connect::policy_flag(m, &policy, false) {
+    if !given_here(m, host) && super::connect::policy_flag(m, "egress.snapshots", false) {
         m.set_ai_policy("egress.snapshots", "0")?;
     }
     m.set_ai_policy(&policy, "1")?;

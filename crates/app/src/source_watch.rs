@@ -101,7 +101,8 @@ pub fn check_one(
             source: f.source.clone(),
         });
     };
-    let stored = matches!(found, Found::Stored(_));
+    // the same place reached from the project folder is the stored file too
+    let stored = matches!(found, Found::Stored(_)) || path == Path::new(&f.path);
     if stored && !needs_hash(f, &stat) {
         return None;
     }
@@ -722,7 +723,7 @@ mod tests {
 
     #[test]
     fn a_source_on_another_computer_waits_for_the_person() {
-        for p in [r"\\host.invalid\s\a.ifc", "//host.invalid/s/a.ifc", r"\/host.invalid\s\a.ifc", r"/\host.invalid\s\a.ifc", r"\\?\UNC\host.invalid\s\a.ifc", r"\??\UNC\host.invalid\s\a.ifc"] {
+        for p in [r"\\host.invalid\s\a.ifc", "//host.invalid/s/a.ifc", r"\/host.invalid\s\a.ifc", r"/\host.invalid\s\a.ifc", r"\\?\UNC\host.invalid\s\a.ifc", r"\??\UNC\host.invalid\s\a.ifc", "//?/C:/../UNC/host.invalid/s/a.ifc", r"\\?/C:/../UNC/host.invalid/s/a.ifc", r"\\?\C:\x\..\..\UNC\host.invalid\s\a.ifc"] {
             assert!(is_network_path(p), "{p}");
             let f = SourceFile { source: "ifc:A".into(), path: p.into(), ..Default::default() };
             assert!(check_one(&f, None, None, &|| false).is_none(), "{p}");
@@ -730,6 +731,18 @@ mod tests {
         for p in [r"C:\a.ifc", r"\\?\C:\a.ifc", "/home/a.ifc", "a.ifc", ""] {
             assert!(!is_network_path(p), "{p}");
         }
+    }
+
+    /// `//tmp/..` is network-shaped and still a local file here.
+    #[cfg(unix)]
+    #[test]
+    fn a_source_in_the_project_folder_is_the_stored_one_however_it_is_reached() {
+        let d = PathBuf::from(format!("/{}", dir("same").display()));
+        let p = d.join("a.ifc");
+        std::fs::write(&p, b"x").unwrap();
+        let f = row(&p, b"x");
+        assert!(is_network_path(&f.path));
+        assert!(check_one(&f, Some(&d), None, &|| false).is_none());
     }
 
     #[test]

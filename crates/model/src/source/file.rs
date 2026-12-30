@@ -395,7 +395,13 @@ impl Found {
 /// spelling, or `\??\`. The long form of a local drive (`\\?\C:`) is local.
 pub fn is_network_path(p: &str) -> bool {
     let b: Vec<u8> = p.bytes().take(7).map(|c| if c == b'/' { b'\\' } else { c }).collect();
-    let local_long = b.len() >= 6 && b.starts_with(br"\\?\") && b[4].is_ascii_alphabetic() && b[5] == b':';
+    // exactly as written and with no way back up: Windows resolves `..` before it reads the prefix
+    let local_long = p.starts_with(r"\\?\")
+        && b.len() == 7
+        && b[4].is_ascii_alphabetic()
+        && b[5] == b':'
+        && b[6] == b'\\'
+        && !p.split(['\\', '/']).any(|part| part == "..");
     b.starts_with(br"\??\") || (b.starts_with(br"\\") && !local_long)
 }
 

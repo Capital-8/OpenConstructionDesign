@@ -879,6 +879,15 @@ mod tests {
     }
 
     #[test]
+    fn a_first_yes_here_does_not_take_over_the_files_answer_on_images() {
+        let m = model();
+        let host = consent_key(&cloud().base_url).unwrap();
+        m.set_ai_policy("egress.snapshots", "1").unwrap();
+        super::super::local_consent::grant(&m, &host).unwrap();
+        assert!(!snapshots_for(&m, Some(&cloud())));
+    }
+
+    #[test]
     fn a_withdrawn_permission_stays_withdrawn() {
         let m = model();
         let host = consent_key(&cloud().base_url).unwrap();
