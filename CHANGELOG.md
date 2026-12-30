@@ -48,6 +48,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Replace type shows both types side by side with the differences marked, and the button says how many elements change.
 - Project browser: every family and type of the project can be dragged onto a view or placed from its menu; the rows show a picture, the size and the number in the project.
 - Properties: Tab from the top of the panel goes into "Find property".
+- Project browser: "Place" starts the floor, column or beam tool with the chosen type.
 
 ### What changes in existing projects
 

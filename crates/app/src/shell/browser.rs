@@ -1594,6 +1594,8 @@ enum Do {
     Keep(i64),
     /// Starts the wall tool with a type.
     Wall(i64),
+    /// Starts the floor, column or beam tool with a type.
+    Draw(crate::tools::Kind, i64),
     /// Marks the elements of the rows in the views.
     Highlight(String, Vec<Act>),
 }
@@ -1966,19 +1968,31 @@ fn draw_rows(
     toggle
 }
 
+/// "Place" of a row: the tools that build it. One member type serves columns and beams, so both
+/// are named; a row nothing can place has none.
+fn places(act: Act, pick: Option<Pick>, c: &Catalog) -> Vec<(String, Do)> {
+    use crate::tools::Kind;
+    let place = c.t("complib.place");
+    match (pick, act) {
+        (Some(p), _) => vec![(place, Do::Arm(p))],
+        (None, Act::Type(Fam::Wall, id)) => vec![(place, Do::Wall(id))],
+        (None, Act::Type(Fam::Slab, id)) => vec![(place, Do::Draw(Kind::Floor, id))],
+        (None, Act::Type(Fam::Member, id)) => [Kind::StructColumn, Kind::Beam]
+            .map(|k| (format!("{place}: {}", c.t(&format!("tool.{}", k.key()))), Do::Draw(k, id)))
+            .into(),
+        _ => vec![],
+    }
+}
+
 fn menu(r: &egui::Response, act: Act, pick: Option<Pick>, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
     use crate::ctx_menu::{self, item_icon};
     if matches!(act, Act::None | Act::Empty | Act::Size(..)) {
         return;
     }
-    let place = match (pick, act) {
-        (Some(p), _) => Some(Do::Arm(p)),
-        (None, Act::Type(Fam::Wall, id)) => Some(Do::Wall(id)),
-        _ => None,
-    };
+    let place = places(act, pick, c);
     r.context_menu(|ui| {
-        if let Some(go) = place {
-            if item_icon(ui, th, Some("component"), &c.t("complib.place"), "").clicked() {
+        for (label, go) in place {
+            if item_icon(ui, th, Some("component"), &label, "").clicked() {
                 *out = Some(go);
                 ui.close();
             }
@@ -2164,6 +2178,7 @@ pub fn lane_c(
         }
         Some(Do::Replace(act)) => replace_type::open(act),
         Some(Do::Keep(family)) => crate::family_keep::keep_soon(family),
+        Some(Do::Draw(kind, id)) => crate::tools::arm_typed(ed, kind, id, c.lang),
         Some(Do::Wall(id)) => {
             ed.set_mode(crate::wall_tool::Mode::Polyline);
             if let Some(i) = ed.types.iter().position(|t| t.id == id) {
@@ -3205,6 +3220,36 @@ mod tests {
         assert_eq!(all[0].kids[0].act, Act::Select(Sel::Room(two), Some(a)));
         select_row(&mut ed, all[1].kids[0].act);
         assert_eq!((ed.level, ed.selection.clone()), (b, vec![Sel::Room(up)]));
+    }
+
+    #[test]
+    fn floor_and_member_types_start_their_tool_with_the_type() {
+        use crate::tools::Kind;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let layer = ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.33 };
+        let slab = ed.model.add_slab_type("Own floor", &[layer]).unwrap();
+        let shape = ddc_model::MemberShape::Rect { b: 0.25, h: 0.7 };
+        let member = ed.model.add_member_type("Own section", &shape, "Concrete").unwrap();
+        for (fam, id, kinds, name) in [
+            (Fam::Slab, slab, vec![Kind::Floor], "Own floor"),
+            (Fam::Member, member, vec![Kind::StructColumn, Kind::Beam], "Own section"),
+        ] {
+            let items = places(Act::Type(fam, id), None, &c);
+            assert_eq!(items.len(), kinds.len());
+            for ((_, go), want) in items.into_iter().zip(kinds) {
+                let Do::Draw(kind, t) = go else { panic!("a tool of its own") };
+                crate::tools::arm_typed(&mut ed, kind, t, c.lang);
+                let a = ed.model_tool().unwrap();
+                assert!(a.kind == want && a.type_name() == name, "{}", a.type_name());
+                if fam == Fam::Member {
+                    let s = crate::tools::column::section(a);
+                    assert_eq!(crate::tools::column::extent(&s), (0.25, 0.7), "the preview has its size");
+                }
+            }
+        }
+        assert!(places(Act::None, None, &c).is_empty());
+        assert!(places(Act::System(1), None, &c).is_empty(), "no dead button");
     }
 
     #[test]
