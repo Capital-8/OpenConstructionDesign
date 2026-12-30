@@ -915,6 +915,25 @@ impl Plan {
             load_slabs(&mut idx.slabs, db)?;
         }
         p.room_levels.extend(p.rejoin.keys().copied());
+        // a wall that stands across the room cut of another level, or stood there, bounds its rooms
+        for &l in p.rejoin.keys() {
+            let now: (Option<f64>, Option<f64>) = db
+                .prepare_cached(
+                    "SELECT MIN(l.elevation+w.base_offset), MAX(l.elevation+w.base_offset+w.height) \
+                     FROM wall w JOIN level l ON l.id=w.level WHERE w.level=?1",
+                )?
+                .query_row([l], |r| Ok((r.get(0)?, r.get(1)?)))?;
+            // without the old footprints nothing says how high the walls stood
+            let was = idx.levels.get(&l).map(|c| c.env.map(|e| (e.1, e.2)));
+            for (u, e) in crate::walls::levels(db)? {
+                let cut = e + crate::walls::ROOM_CUT;
+                let crosses = |lo: f64, hi: f64| lo < cut && cut < hi;
+                let now = matches!(now, (Some(lo), Some(hi)) if crosses(lo, hi));
+                if u != l && (now || was.is_none_or(|w| w.is_some_and(|(lo, hi)| crosses(lo, hi)))) {
+                    p.room_levels.insert(u);
+                }
+            }
+        }
         Ok(Some(p))
     }
 }

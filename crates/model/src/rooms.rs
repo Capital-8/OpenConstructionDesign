@@ -154,10 +154,15 @@ pub(crate) fn regenerate(
         // room check, since it scans every wall of the level
         let cut = crate::walls::leaning_section(db, *level, *elev)?;
         let walls = cut.as_ref().unwrap_or(base_polys);
+        let (rising, rising_faces) = crate::walls::rising_walls(db, *level, *elev)?;
+        let faces: std::borrow::Cow<[_]> = match rising_faces.is_empty() {
+            true => faces.as_slice().into(),
+            false => [faces.as_slice(), rising_faces.as_slice()].concat().into(),
+        };
         let cols = crate::structure::room_columns(db, *elev + crate::walls::ROOM_CUT)?;
-        let polys: std::borrow::Cow<[Vec<V2>]> = match cols.is_empty() {
+        let polys: std::borrow::Cow<[Vec<V2>]> = match cols.is_empty() && rising.is_empty() {
             true => walls.as_slice().into(),
-            false => [walls.as_slice(), cols.as_slice()].concat().into(),
+            false => [walls.as_slice(), rising.as_slice(), cols.as_slice()].concat().into(),
         };
         let lines = level_lines(db, *level)?;
         let boxes: Vec<Bbox> = polys
@@ -234,7 +239,7 @@ pub(crate) fn regenerate(
                 )?;
                 continue;
             }
-            let (da, dp) = ddc_geom::arc::arc_correction(g, faces);
+            let (da, dp) = ddc_geom::arc::arc_correction(g, &faces);
             let (area, perimeter) = (g.area + da, g.perimeter + dp);
             let h = roofs.over(db, &ring_pts, *elev, h).map_or(h, |u| u.mean_height());
             db.execute(
@@ -522,12 +527,17 @@ fn level_lines(db: &Connection, level: i64) -> Result<Vec<(V2, V2)>, Error> {
     Ok(out)
 }
 
-/// Curtain-wall axes of a level (an arc is 16 chords).
+/// Curtain-wall axes bounding the rooms of a level (an arc is 16 chords).
 fn curtain_lines(db: &Connection, level: i64) -> Result<Vec<(V2, V2)>, Error> {
     let mut out: Vec<(V2, V2)> = vec![];
-    let mut st = db.prepare("SELECT id FROM curtain_wall WHERE level=?1 ORDER BY id")?;
+    // its own, and those of other levels that stand across the room cut
+    let mut st = db.prepare(
+        "SELECT c.id FROM curtain_wall c JOIN level l ON l.id=c.level JOIN level t ON t.id=?1 \
+         WHERE c.level=t.id OR (l.elevation+c.base_offset<t.elevation+?2 AND l.elevation+c.base_offset+c.height>t.elevation+?2) \
+         ORDER BY c.id",
+    )?;
     let ids: Vec<i64> = st
-        .query_map([level], |r| r.get(0))?
+        .query_map(rusqlite::params![level, crate::walls::ROOM_CUT], |r| r.get(0))?
         .collect::<Result<_, _>>()?;
     for id in ids {
         let Ok(ax) = crate::curtain::read(db, id).and_then(|s| crate::curtain::axis(&s)) else {
@@ -1071,6 +1081,34 @@ mod tests {
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-9, "{a} != {b}");
+    }
+
+    #[test]
+    fn a_wall_through_two_storeys_bounds_the_rooms_above() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (l1, w) = plan(&mut m, &R64, &[], 0.2);
+        let l2 = second_level(&mut m);
+        let at = |m: &Model, id| m.room_quantities(id).unwrap().map(|q| q.area);
+        let up = room(&mut m, l2, (3.0, 2.0));
+        let full = at(&m, up).unwrap();
+        // the upper south wall goes: the room is open
+        let south = m
+            .db
+            .query_row("SELECT id FROM wall WHERE level=?1 AND ay=0 AND by=0", [l2], |r| r.get::<_, i64>(0))
+            .unwrap();
+        m.delete_wall(south).unwrap();
+        assert_eq!(at(&m, up), None);
+        // a lower one over both storeys closes it with the same area
+        let wt: i64 = m.db.query_row("SELECT id FROM wall_type", [], |r| r.get(0)).unwrap();
+        let tall = WallSpec { a: R64[0], b: R64[1], level: l1, base_offset: 0.0, height: 6.0, wall_type: wt, offset0: None };
+        m.delete_wall(w[0]).unwrap();
+        assert_eq!(at(&m, up), None);
+        let t = m.add_wall(&tall).unwrap();
+        assert!((at(&m, up).unwrap() - full).abs() < 1e-6, "{:?}", at(&m, up));
+        m.delete_wall(t).unwrap();
+        assert_eq!(at(&m, up), None);
+        m.undo().unwrap();
+        assert!((at(&m, up).unwrap() - full).abs() < 1e-6);
     }
 
     #[test]

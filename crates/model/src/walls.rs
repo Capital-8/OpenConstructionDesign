@@ -1730,12 +1730,48 @@ fn openings_outside(db: &Connection, level: i64, walls: &[WallRow], undrawn: &[u
 pub const ROOM_CUT: f64 = 1.2;
 
 /// Wall footprints the rooms of a level are bounded by: the plan join at the base, or, when
-/// a wall leans or tapers, the joined section at `ROOM_CUT` above the level.
+/// a wall leans or tapers, the joined section at `ROOM_CUT` above the level; and the walls of
+/// other levels that stand across that height.
 pub(crate) fn room_wall_polys(db: &Connection, level: i64, elevation: f64) -> Result<Vec<Vec<ddc_geom::V2>>, Error> {
-    match leaning_section(db, level, elevation)? {
-        Some(p) => Ok(p),
-        None => plan_polys(db, level, elevation),
+    let mut polys = match leaning_section(db, level, elevation)? {
+        Some(p) => p,
+        None => plan_polys(db, level, elevation)?,
+    };
+    polys.extend(rising_walls(db, level, elevation)?.0);
+    Ok(polys)
+}
+
+/// Footprints and arc faces of the walls of other levels at the room cut of this one. Each
+/// level's walls are joined among themselves.
+pub(crate) fn rising_walls(
+    db: &Connection,
+    level: i64,
+    elevation: f64,
+) -> Result<(Vec<Vec<ddc_geom::V2>>, Vec<ArcFace>), Error> {
+    let cut = elevation + ROOM_CUT;
+    let (mut polys, mut faces) = (vec![], vec![]);
+    for (l, e) in levels(db)? {
+        if l == level {
+            continue;
+        }
+        let walls: Vec<WallRow> = {
+            let mut st = db.prepare_cached(&format!(
+                "{WALL_SEL} WHERE level=?1 AND ?2+base_offset<?3 AND ?2+base_offset+height>?3 ORDER BY id"
+            ))?;
+            let rows = st.query_map(rusqlite::params![l, e, cut], wall_row)?;
+            rows.collect::<Result<_, _>>()?
+        };
+        if walls.is_empty() {
+            continue;
+        }
+        let lw = build_walls(db, e, &walls, Some(&Default::default()))?;
+        faces.extend(lw.faces);
+        match section_at(db, l, e, &walls, cut)? {
+            Some(p) => polys.extend(p),
+            None => polys.extend(lw.polys),
+        }
     }
+    Ok((polys, faces))
 }
 
 /// `level_walls(..).polys` without quantities, openings, shapes and faces, which are read wall
@@ -1809,19 +1845,30 @@ pub(crate) fn leaning_section(
         let rows = st.query_map([level], wall_row)?;
         rows.collect::<Result<_, _>>()?
     };
-    let leans = level_leans(db, level, &walls)?;
+    section_at(db, level, elevation, &walls, elevation + ROOM_CUT)
+}
+
+/// The joined section of `walls` (all of `level`) at height `z`; None when none leans or tapers.
+fn section_at(
+    db: &Connection,
+    level: i64,
+    elevation: f64,
+    walls: &[WallRow],
+    z: f64,
+) -> Result<Option<Vec<Vec<ddc_geom::V2>>>, Error> {
+    let leans = level_leans(db, level, walls)?;
     if leans.iter().all(Lean::is_plain) {
         return Ok(None);
     }
     let mut strips = vec![];
-    for w in &walls {
+    for w in walls {
         strips.push(wall_strip(db, w, elevation)?.0);
     }
     let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
     let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
     let prefs = crate::wall_edit::join_prefs(db, &ids)?;
     let (cut, cut_b) =
-        ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, elevation + ROOM_CUT);
+        ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, z);
     let j = join_walls(&cut, &cut_b, &prefs, Tol::default())
         .map_err(|e| Error::Geom(format!("walls at the room cut height: {e}")))?;
     let mut polys: Vec<Vec<ddc_geom::V2>> =
