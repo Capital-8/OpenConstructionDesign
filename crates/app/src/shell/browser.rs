@@ -1072,17 +1072,26 @@ pub fn datums(ed: &Editor, c: &Catalog) -> Vec<Node> {
 
 /// Search: a node stays if its own name matches (with its subtree) or a descendant's name matches.
 pub fn filter(nodes: &[Node], q: &str) -> Vec<Node> {
-    let q = q.trim().to_lowercase();
-    if q.is_empty() {
-        return nodes.to_vec();
-    }
+    let q = q.to_lowercase();
+    keep(nodes, &q.split_whitespace().collect::<Vec<_>>())
+}
+
+/// The words `label` does not hold.
+fn missing<'a>(words: &[&'a str], label: &str) -> Vec<&'a str> {
+    let label = label.to_lowercase();
+    words.iter().copied().filter(|w| !label.contains(w)).collect()
+}
+
+/// A word found on a branch counts for the rows below it: "walls 200".
+fn keep(nodes: &[Node], words: &[&str]) -> Vec<Node> {
     nodes
         .iter()
         .filter_map(|n| {
-            if n.label.to_lowercase().contains(&q) {
+            let left = missing(words, &n.label);
+            if left.is_empty() {
                 return Some(n.clone());
             }
-            let kids = filter(&n.kids, &q);
+            let kids = keep(&n.kids, &left);
             (!kids.is_empty()).then(|| Node { kids, ..n.clone() })
         })
         .collect()
@@ -1207,17 +1216,15 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
         ("browser.group.core", "room", core_elements(ed)),
     ];
     let (library, mut picks) = library_nodes(ed, c);
+    let q = q.to_lowercase();
+    let words: Vec<&str> = q.split_whitespace().collect();
     lists
         .into_iter()
         .chain([("settings.lib_open", "component", library)])
         .enumerate()
         .map(|(salt, (title, icon, nodes))| {
-            let title_hit = !q.trim().is_empty() && c.t(title).to_lowercase().contains(&q.trim().to_lowercase());
-            let nodes = if q.trim().is_empty() || title_hit {
-                nodes
-            } else {
-                filter(&nodes, q)
-            };
+            let left = missing(&words, &c.t(title));
+            let nodes = filter(&nodes, &left.join(" "));
             let mut rows = vec![];
             flatten(nodes, 0, salt as u64, &mut rows);
             Group {
@@ -2534,6 +2541,21 @@ mod tests {
         assert_eq!(f[0].kids.len(), 2, "group match keeps its subtree");
         assert_eq!(filter(&t, "").len(), 2);
         assert!(filter(&t, "no such node").is_empty());
+    }
+
+    #[test]
+    fn several_words_are_found_along_a_branch_in_any_order() {
+        let t = vec![
+            node("Walls", "", Act::None, vec![leaf("Masonry 200"), leaf("Exterior 380")]),
+            node("Floors", "", Act::None, vec![leaf("Slab 200")]),
+        ];
+        for q in ["walls 200", "200 WALLS", "  200   walls "] {
+            let f = filter(&t, q);
+            assert_eq!(f.len(), 1, "{q}");
+            assert_eq!(f[0].kids.iter().map(|k| k.label.as_str()).collect::<Vec<_>>(), ["Masonry 200"], "{q}");
+        }
+        assert!(filter(&t, "walls slab").is_empty());
+        assert_eq!(filter(&t, "200").len(), 2);
     }
 
     fn put_wall(ed: &mut Editor, wt: i64) {
