@@ -190,7 +190,7 @@ try {
     [Win]::SetProcessDPIAware() | Out-Null
     Set-UserPath $base
     foreach ($lang in 'en', 'de', 'fr', 'ja', 'ar') { Save-Finish "finish-$lang" $lang }
-    foreach ($lang in 'en', 'de') {
+    foreach ($lang in 'en', 'de', 'ja', 'ar') {
         Set-UserPath $foreign
         Save-Finish "finish-other-ddc-$lang" $lang
         Set-UserPath ('C:\x;' + 'y' * 32740)
