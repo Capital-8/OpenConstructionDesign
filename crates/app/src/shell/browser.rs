@@ -12,6 +12,7 @@ use super::param_editor::{self, Draft};
 use super::prop_rows::{self, Cached};
 use super::replace_type;
 use super::type_dialog::{self, Fam, TypeDraft};
+use super::type_drag::{self, TypeDrag};
 use super::EditorApp;
 use crate::editor::{Editor, Sel};
 use crate::tools::component::Pick;
@@ -1503,6 +1504,14 @@ fn selected_types(ed: &Editor) -> Vec<(Option<Fam>, i64)> {
     out
 }
 
+/// What a drag of a wall, floor or member type row carries.
+fn type_drag_of(act: Act) -> Option<TypeDrag> {
+    match act {
+        Act::Type(fam, id) if fam != Fam::Mep => Some(TypeDrag { fam, id }),
+        _ => None,
+    }
+}
+
 /// What to do after a click in the tree.
 #[derive(Clone, Debug, PartialEq)]
 enum Do {
@@ -1516,6 +1525,8 @@ enum Do {
     Delete(Act),
     /// Starts the Component tool with a library family.
     Arm(Pick),
+    /// Starts the tool that builds a wall, floor or member type.
+    Place(TypeDrag),
     /// Starts the wall tool with a type.
     Wall(i64),
     /// Starts the floor, column or beam tool with a type.
@@ -1801,17 +1812,22 @@ fn draw_rows(
         let left = x + ddc_ui::theme::space::XS;
         let picture = egui::Rect::from_center_size(egui::pos2(left + PICTURE / 2.0, r.center().y), egui::Vec2::splat(PICTURE));
         // a finger scrolls the tree and drags a row by its picture
-        let drag = pick.is_some() && !finger;
+        let typed = type_drag_of(f.act);
+        let carries = pick.is_some() || typed.is_some();
+        let drag = carries && !finger;
         let sense = if drag { egui::Sense::click_and_drag() } else { egui::Sense::click() };
         let mut resp = ui.interact(r, base.with(at), sense);
-        if pick.is_some() && finger && tall {
+        if carries && finger && tall {
             resp = resp.union(ui.interact(picture, base.with((at, "picture")), egui::Sense::click_and_drag()));
+        }
+        if carries && resp.dragged() {
+            library_win::ghost(ui.ctx(), th, &f.label);
+        }
+        if let Some(d) = typed {
+            resp.dnd_set_drag_payload(d);
         }
         if let Some(pick) = pick.as_ref() {
             resp.dnd_set_drag_payload(pick.clone());
-            if resp.dragged() {
-                library_win::ghost(ui.ctx(), th, &f.label);
-            }
             if library && resp.double_clicked() {
                 *out = Some(Do::Arm(pick.clone()));
             }
@@ -1830,8 +1846,8 @@ fn draw_rows(
         }
         let branch = f.span > 1;
         // a type with no instances is greyed: it is a candidate for purge
-        let typed = matches!(f.act, Act::Type(..) | Act::Comp(..));
-        let unused = !branch && (f.act == Act::Empty || (typed && f.right.is_empty()));
+        let is_type = matches!(f.act, Act::Type(..) | Act::Comp(..));
+        let unused = !branch && (f.act == Act::Empty || (is_type && f.right.is_empty()));
         let tc = if unused && !tall { th.c("text.disabled") } else { fg };
         let (lead_x, mut text_x) = slots(r.left(), f.depth);
         if tall {
@@ -1880,7 +1896,7 @@ fn draw_rows(
         // the buttons come with the pointer, for a finger with the marked row
         if tall && (lit || (!finger && ui.rect_contains_pointer(r))) {
             let side = if roomy { TOUCH_H } else { 20.0 };
-            let place = places(f.act, pick.clone(), c).into_iter().next().map(|p| ("plus", c.t("complib.place"), p.1));
+            let place = pick.clone().map(Do::Arm).or(typed.map(Do::Place)).map(|go| ("plus", c.t("complib.place"), go));
             let edit = (!library).then(|| ("params", c.t("browser.menu.edit_type"), Do::Edit(f.act)));
             for (icon, tip, go) in [place, edit].into_iter().flatten() {
                 let at_px = egui::pos2(text_x + room - side / 2.0, r.center().y);
@@ -2173,12 +2189,8 @@ pub fn lane_c(
             replace_type::open_with(a, type_of_row(b).map(|t| t.1).filter(|b| replace_type::targets(&ed.model, a).iter().any(|t| t.0 == *b)))
         }
         Some(Do::Draw(kind, id)) => crate::tools::arm_typed(ed, kind, id, c.lang),
-        Some(Do::Wall(id)) => {
-            ed.set_mode(crate::wall_tool::Mode::Polyline);
-            if let Some(i) = ed.types.iter().position(|t| t.id == id) {
-                ed.current_type = i;
-            }
-        }
+        Some(Do::Place(d)) => type_drag::arm(ed, d, c.lang),
+        Some(Do::Wall(id)) => type_drag::arm(ed, TypeDrag { fam: Fam::Wall, id }, c.lang),
         Some(Do::Arm(pick)) => crate::tools::component::arm_with(ed, &pick, c.lang),
         Some(Do::Select(act)) => select_row(ed, act),
         Some(Do::Highlight(label, acts)) => crate::shell::highlight::set(ed, label, acts),

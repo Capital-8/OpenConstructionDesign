@@ -73,6 +73,8 @@ pub struct PlanView {
     bake: bool,
     /// Circuit wiring of the level (`wire_plan`).
     wires: crate::wire_plan::WireCache,
+    /// The tool of a family or type dragged over the plan runs for its preview.
+    dragged_in: bool,
     /// The level plan's crop region: frame, drag and the clip of what is drawn.
     crop: crate::plan_crop::CropUi,
 }
@@ -232,6 +234,7 @@ impl Default for PlanView {
             wall_mesh: None,
             slab_mesh: None,
             wires: Default::default(),
+            dragged_in: false,
             crop: Default::default(),
             body_mesh: None,
             bake: true,
@@ -635,16 +638,8 @@ impl PlanView {
         let to_s = |p: V2| Pos2::new(c.x + ((p.x - cx) * s) as f32, c.y - ((p.y - cy) * s) as f32);
         let to_w = |p: Pos2| v2(cx + (p.x - c.x) as f64 / s, cy - (p.y - c.y) as f64 / s);
 
-        // component library card dropped on the plan: place an instance at this point
-        use crate::tools::component::{place, HostHint, Pick};
-        if resp.dnd_hover_payload::<Pick>().is_some() {
-            ui.ctx().set_cursor_icon(egui::CursorIcon::Copy);
-        }
-        if let (Some(p), Some(at)) = (resp.dnd_release_payload::<Pick>(), resp.hover_pos()) {
-            if let Err(e) = place(ed, &p, to_w(at), HostHint::Auto) {
-                ed.status = Some(e);
-            }
-        }
+        // a family or type dragged in from the project browser or the library
+        crate::shell::panels::type_drag::over_plan(ed, &resp, &mut self.dragged_in, to_w);
 
         // navigation: middle mouse button (or Space + left drag) pans, wheel zooms toward the
         // cursor, a double middle click fits the level

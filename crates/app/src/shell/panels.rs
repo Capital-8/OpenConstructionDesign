@@ -40,6 +40,8 @@ pub(crate) mod type_catalog_view;
 mod type_diff;
 #[path = "type_dialog.rs"]
 pub(crate) mod type_dialog;
+#[path = "type_drag.rs"]
+pub(crate) mod type_drag;
 #[path = "type_items.rs"]
 pub(crate) mod type_items;
 #[path = "type_library.rs"]
