@@ -55,6 +55,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Project browser: a type whose elements have values of their own says how many versions the project holds.
 - The type window of columns and beams lists all sections beside the fields, and its button says how many elements change.
 - A type value changed in the properties now says how many elements it changes, offers "only the selected ones" (they move to a copy of the type), reports the count with Undo, and offers to rename a type whose name states the old size. Doors and windows show these values too. Before a type change that would move pinned elements, the program asks.
+- Family editor: text typed in the Text tab is no longer lost on save, load, undo or closing the tab, and "Use profile" takes a dimension typed without Enter.
 
 ### What changes in existing projects
 

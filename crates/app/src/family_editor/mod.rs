@@ -515,12 +515,41 @@ impl Session {
         self.refresh();
     }
 
+    /// Text typed in the Text tab and not applied yet.
+    fn typed(&self) -> bool {
+        !self.f.raw_for.is_empty() && self.f.raw_for == self.doc.text() && self.f.raw != self.f.raw_for
+    }
+
+    /// Unloaded edits, applied or only typed.
+    fn edited(&self) -> bool {
+        self.doc.dirty || self.typed()
+    }
+
+    /// Applies the typed text before anything reads the document; Err leaves it where it is.
+    fn settle(&mut self) -> Result<(), String> {
+        if !self.typed() {
+            return Ok(());
+        }
+        if let Err(e) = ddc_geom::component::ddcf::check(&self.f.raw) {
+            return Err(e.to_string());
+        }
+        self.doc.set_text(self.f.raw.clone()).map_err(|e| e.to_string())?;
+        self.f.raw = self.doc.text().to_string();
+        self.f.raw_for = self.f.raw.clone();
+        self.refresh();
+        Ok(())
+    }
+
     /// Ctrl+Z (`redo` false) or Ctrl+Y. One rule: inside the sketch panel the key belongs to
     /// the sketch history, elsewhere to the family document; an empty sketch history never
     /// falls through to the document.
     pub fn undo_key(&mut self, redo: bool, in_sketch: bool) -> bool {
         if in_sketch {
             return if redo { self.psk.redo() } else { self.psk.undo() };
+        }
+        // the typed text becomes a step of its own, so undo never drops it
+        if self.settle().is_err() {
+            return false;
         }
         let r = if redo { self.doc.redo() } else { self.doc.undo() };
         self.refresh();
@@ -664,7 +693,7 @@ pub fn grab_keys(ctx: &egui::Context) {
 
 /// A document that would lose work when dropped: unloaded edits or a sketch.
 fn needs_ask(d: &Session) -> bool {
-    d.doc.dirty || !d.psk.is_empty()
+    d.edited() || !d.psk.is_empty()
 }
 
 fn pos(st: &State, serial: u64) -> Option<usize> {
@@ -703,7 +732,7 @@ type Load<'a> = dyn FnMut(&mut [Session], &[usize]) -> Result<(), usize> + 'a;
 
 /// Indices of the documents with unloaded edits, in tab order.
 fn dirty_ix(st: &State) -> Vec<usize> {
-    (0..st.docs.len()).filter(|&i| st.docs[i].doc.dirty).collect()
+    (0..st.docs.len()).filter(|&i| st.docs[i].edited()).collect()
 }
 
 /// Answer to the close question. `load` commits documents to the project; a document is
@@ -731,7 +760,7 @@ fn answer(st: &mut State, choice: Choice, load: &mut Load<'_>) {
             }
         }
         (Choice::Discard, Ask::Window) => {
-            st.docs.retain(|d| !d.doc.dirty);
+            st.docs.retain(|d| !d.edited());
             for d in &mut st.docs {
                 d.psk = profile_sketch::Panel::default();
             }
@@ -822,11 +851,18 @@ fn ask_modal(ctx: &egui::Context, th: &Theme, cat: &Catalog, st: &mut State) -> 
     pick
 }
 
+/// Text that does not parse stays typed; the load that follows refuses it with the reason.
+fn settle_all(st: &mut State) {
+    for d in &mut st.docs {
+        let _ = d.settle();
+    }
+}
+
 /// Names of the families with unloaded edits, in tab order.
 fn dirty_names(st: &State) -> Vec<String> {
     st.docs
         .iter()
-        .filter(|d| d.doc.dirty)
+        .filter(|d| d.edited())
         .map(|d| d.name())
         .collect()
 }
@@ -851,7 +887,7 @@ fn drop_drafts(st: &mut State) {
     st.ow = None;
     st.held.clear();
     st.resume = None;
-    st.docs.retain(|d| !d.doc.dirty);
+    st.docs.retain(|d| !d.edited());
     for d in &mut st.docs {
         d.psk = profile_sketch::Panel::default();
     }
@@ -879,6 +915,7 @@ pub fn save_drafts(ed: &mut Editor, cat: &Catalog) -> bool {
     // taken out like `windows` does: the model op never runs under the state borrow
     let mut st = with(std::mem::take);
     st.resume = None;
+    settle_all(&mut st);
     // replacing project type values is asked in the window first, never done silently
     if let Some(mut q) = close_overwrites(&ed.model, &st, Ask::Window) {
         q.then = overwrite::Then::Project;
@@ -1364,10 +1401,16 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         st.project_rev = None;
     }
     for a in acts {
+        if let Some(s) = st.docs.get_mut(st.active) {
+            let _ = s.settle();
+        }
         act(&mut app.ed, &app.sh.cat, &mut st, a);
     }
     if let Some(c) = ask_modal(ctx, &app.sh.theme, &app.sh.cat, &mut st) {
         let close = st.ask.filter(|_| c == Choice::Load);
+        if close.is_some() {
+            settle_all(&mut st);
+        }
         let q = close.and_then(|a| close_overwrites(&app.ed.model, &st, a));
         if let Some(q) = q {
             st.ask = None;
@@ -1527,8 +1570,10 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
             })
             .inner;
         if r.on_hover_text(&tip).why_hover(&tip).clicked() {
-            s.doc.undo();
-            s.refresh();
+            if s.settle().is_ok() {
+                s.doc.undo();
+                s.refresh();
+            }
         }
         let tip = cat.t("profile_sketch.doc_redo_tip");
         let r = ui
@@ -1717,6 +1762,10 @@ fn save_draft(ed: &mut Editor, cat: &Catalog, st: &mut State, replace: bool) {
     let Some(s) = st.docs.get_mut(st.active) else {
         return;
     };
+    if let Err(e) = s.settle() {
+        s.msg = Some((true, cat.tf("fe.err.edit", &[("msg", &e)])));
+        return;
+    }
     // a draft is not a project edit: it bypasses the journal, and project undo does not touch it
     let (name, def, fam) = (s.name(), s.doc.text().to_string(), s.family);
     match ed.model.save_fam_doc_as(s.draft, &name, &def, fam, replace) {
@@ -2001,6 +2050,22 @@ mod tests {
         for &i in w {
             d[i].doc.dirty = false;
         }
+    }
+
+    #[test]
+    fn typed_text_is_asked_about_and_survives_undo() {
+        let mut s = clean();
+        let was = s.doc.text().to_string();
+        s.f.raw_for = was.clone();
+        s.f.raw = format!("{was}param Gap length type 5mm\n");
+        let mut st = state(vec![s]);
+        close_tab(&mut st, 0);
+        assert!(st.ask.is_some(), "typed text is not dropped silently");
+        let s = &mut st.docs[0];
+        assert!(s.undo_key(false, false), "undo takes the typed text back as a step");
+        assert_eq!(s.doc.text(), was);
+        assert!(s.undo_key(true, false));
+        assert!(s.doc.text().contains("param Gap"), "and redo returns it");
     }
 
     #[test]
