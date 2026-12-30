@@ -42,6 +42,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Ramps and shafts in the project browser name their level and size.
 - The project browser lists the rooms of all levels, by level and number, with their areas.
 - Library: the cards take the whole width until one is picked; its details then open beside them.
+- Properties in a narrow panel: every name stands above its value, and lists take the whole row.
 
 ### What changes in existing projects
 
