@@ -725,7 +725,7 @@ pub fn pre_input(a: &mut EditorApp, ctx: &egui::Context) {
             e.take_back_point();
         }
     }
-    if delete {
+    if delete && !a.defer_step("mod.delete") {
         crate::view_gfx_ui::delete_visible(a);
     }
 }

@@ -1319,7 +1319,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                     Route::TablePaste | Route::Ignore => {}
                 },
                 egui::Event::Cut => {
-                    if route(focus, over, ClipEv::Cut) == Route::Model {
+                    if route(focus, over, ClipEv::Cut) == Route::Model && !a.defer_step("edit.cut") {
                         cut(a);
                     }
                 }
@@ -1437,7 +1437,9 @@ fn os_paste(a: &mut EditorApp, text: &str, shift: bool) {
     }
     reset();
     if shift {
-        paste_aligned(a);
+        if !a.defer_step("edit.paste_aligned") {
+            paste_aligned(a);
+        }
     } else {
         paste(a);
     }

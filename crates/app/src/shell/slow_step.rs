@@ -57,7 +57,7 @@ fn large(ed: &Editor) -> bool {
 
 impl EditorApp {
     /// True when `id` was put off until its card is on screen.
-    pub(super) fn defer_step(&mut self, id: &str) -> bool {
+    pub(crate) fn defer_step(&mut self, id: &str) -> bool {
         let id = self.sh.reg.resolve(id).to_string();
         if !self.ed.bg || !matches!(id.as_str(), "edit.undo" | "edit.redo" | "mod.delete" | "edit.cut" | "edit.paste_aligned") {
             return false;
@@ -164,6 +164,66 @@ mod tests {
         assert!(hold_delete_key(&a.ed));
         assert_eq!(a.ed.walls.len(), 1);
         a.slow.pending = KEY.take();
+        run(&mut a);
+        assert!(a.ed.walls.is_empty());
+    }
+
+    /// One slow wall, picked.
+    fn slow_wall() -> EditorApp {
+        let mut a = crate::layout_contract::app_in(ddc_ui::Lang::En);
+        a.ed.commit_walls(vec![(ddc_geom::v2(0.0, 0.0), ddc_geom::v2(6.0, 0.0))]);
+        a.ed.bg = true;
+        WAS_SLOW.set(true);
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        a
+    }
+
+    fn feed(a: &mut EditorApp, event: egui::Event, modifiers: egui::Modifiers, act: fn(&mut EditorApp, &egui::Context)) {
+        let ctx = ddc_ui::theme::headless_ctx();
+        ctx.set_fonts(ddc_ui::theme::font_definitions());
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0))),
+            modifiers,
+            events: vec![event],
+            ..Default::default()
+        };
+        let _ = ctx.run(input, |c| act(a, c));
+    }
+
+    #[test]
+    fn ctrl_x_waits_for_the_card_like_the_command() {
+        let mut a = slow_wall();
+        feed(&mut a, egui::Event::Cut, egui::Modifiers::COMMAND, crate::clip_tools::frame);
+        assert_eq!(a.ed.walls.len(), 1, "nothing changes before the card is on screen");
+        run(&mut a);
+        assert!(a.ed.walls.is_empty());
+    }
+
+    #[test]
+    fn ctrl_shift_v_waits_for_the_card_like_the_command() {
+        let mut a = slow_wall();
+        a.run("edit.copy");
+        a.ed.delete_selection();
+        let keys = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
+        feed(&mut a, egui::Event::Paste("x".into()), keys, crate::clip_tools::frame);
+        assert!(a.ed.walls.is_empty(), "nothing changes before the card is on screen");
+        run(&mut a);
+        assert_eq!(a.ed.walls.len(), 1);
+    }
+
+    #[test]
+    fn the_delete_key_in_3d_waits_like_the_command() {
+        let mut a = slow_wall();
+        a.view3d = true;
+        let key = egui::Event::Key {
+            key: egui::Key::Delete,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        };
+        feed(&mut a, key, egui::Modifiers::NONE, crate::edit3d::pre_input);
+        assert_eq!(a.ed.walls.len(), 1, "nothing changes before the card is on screen");
         run(&mut a);
         assert!(a.ed.walls.is_empty());
     }
