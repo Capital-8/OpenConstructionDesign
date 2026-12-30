@@ -37,6 +37,7 @@ pub(crate) mod replace_type;
 mod tool_opts;
 #[path = "type_catalog_view.rs"]
 pub(crate) mod type_catalog_view;
+#[path = "type_diff.rs"]
 mod type_diff;
 #[path = "type_dialog.rs"]
 pub(crate) mod type_dialog;
