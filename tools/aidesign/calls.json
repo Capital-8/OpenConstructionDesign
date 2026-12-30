@@ -1,12 +1,15 @@
 {"jsonrpc": "2.0", "method": "initialize", "id": 1, "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "claude-agent", "version": "1"}}}
 {"jsonrpc": "2.0", "method": "notifications/initialized"}
-{"jsonrpc": "2.0", "method": "tools/list", "id": 2, "params": {}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 10, "params": {"name": "get_context", "arguments": {}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 11, "params": {"name": "list_levels", "arguments": {}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 12, "params": {"name": "list_types", "arguments": {}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 13, "params": {"name": "model_summary", "arguments": {}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 14, "params": {"name": "describe_category", "arguments": {"cat": "wall"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 15, "params": {"name": "describe_category", "arguments": {"cat": "opening"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 16, "params": {"name": "describe_category", "arguments": {"cat": "room"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 17, "params": {"name": "describe_category", "arguments": {"cat": "slab"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 18, "params": {"name": "describe_category", "arguments": {"cat": "roof"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 10, "params": {"name": "create_elements", "arguments": {"title": "Walls", "cat": "wall", "level": 1, "items": [{"a": [0, 0], "b": [11, 0], "type": "Exterior 380", "height": 2.8}, {"a": [11, 0], "b": [11, 8.2], "type": "Exterior 380", "height": 2.8}, {"a": [11, 8.2], "b": [0, 8.2], "type": "Exterior 380", "height": 2.8}, {"a": [0, 8.2], "b": [0, 0], "type": "Exterior 380", "height": 2.8}, {"a": [4.8, 0], "b": [4.8, 8.2], "type": "Masonry 200", "height": 2.8}, {"a": [6.3, 0], "b": [6.3, 8.2], "type": "Partition 100", "height": 2.8}, {"a": [6.3, 3.2], "b": [11, 3.2], "type": "Partition 100", "height": 2.8}, {"a": [6.3, 5.1], "b": [11, 5.1], "type": "Partition 100", "height": 2.8}]}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 11, "params": {"name": "create_elements", "arguments": {"title": "Ground slab", "cat": "floor", "level": 1, "items": [{"outer": [[0, 0], [11, 0], [11, 8.2], [0, 8.2]], "type": "Slab 200"}]}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 12, "params": {"name": "create_elements", "arguments": {"title": "Rooms", "cat": "room", "level": 1, "items": [{"point": [2.4, 4.1], "name": "Living room with kitchen", "kind": "living", "number": "1"}, {"point": [5.55, 4.1], "name": "Hall", "kind": "corridor", "number": "2"}, {"point": [8.6, 1.6], "name": "Bedroom 1", "kind": "living", "number": "3"}, {"point": [8.6, 4.15], "name": "Bathroom", "kind": "wc", "number": "4"}, {"point": [8.6, 6.65], "name": "Bedroom 2", "kind": "living", "number": "5"}]}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 13, "params": {"name": "run_checks", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 14, "params": {"name": "model_summary", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 15, "params": {"name": "describe_category", "arguments": {"cat": "door"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 16, "params": {"name": "describe_category", "arguments": {"cat": "window"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 17, "params": {"name": "list_types", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 18, "params": {"name": "find_tools", "arguments": {"query": "door window types"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 19, "params": {"name": "find_tools", "arguments": {"query": "sections elevations sheets drawing set"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 20, "params": {"name": "find_tools", "arguments": {"query": "schedule doors windows rooms"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 21, "params": {"name": "find_tools", "arguments": {"query": "export DWG IFC PDF"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 22, "params": {"name": "render_plan", "arguments": {"level": 1, "scale": 80}}}
