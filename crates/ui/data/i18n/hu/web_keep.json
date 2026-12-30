@@ -5,5 +5,6 @@
  "web_keep.discard": "Elvetés",
  "web_keep.full": "Nincs hely a böngészőben a munkája másolatának. Mentse a fájlt.",
  "web_keep.refused": "Ez a böngésző nem őriz másolatot a munkájáról (privát ablak vagy letiltott tárhely). Mentse a fájlt.",
- "web_keep.damaged": "A megőrzött másolatot nem sikerült megnyitni."
+ "web_keep.damaged": "A megőrzött másolatot nem sikerült megnyitni.",
+ "web_keep.newer": "Ezt a másolatot egy újabb verzió írta, és megmarad. A megnyitásához töltse újra az oldalt."
 }

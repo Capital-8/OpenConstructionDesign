@@ -5,5 +5,6 @@
  "web_keep.discard": "Abandonner",
  "web_keep.full": "Plus de place dans le navigateur pour une copie de votre travail. Enregistrez le fichier.",
  "web_keep.refused": "Ce navigateur ne garde aucune copie de votre travail (fenêtre privée ou stockage bloqué). Enregistrez le fichier.",
- "web_keep.damaged": "La copie gardée n'a pas pu être ouverte."
+ "web_keep.damaged": "La copie gardée n'a pas pu être ouverte.",
+ "web_keep.newer": "Cette copie vient d'une version plus récente et elle est conservée. Rechargez la page pour l'ouvrir."
 }

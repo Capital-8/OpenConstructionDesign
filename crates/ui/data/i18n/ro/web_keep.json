@@ -5,5 +5,6 @@
  "web_keep.discard": "Renunță",
  "web_keep.full": "Nu este loc în browser pentru o copie a lucrării. Salvați fișierul.",
  "web_keep.refused": "Acest browser nu păstrează nicio copie a lucrării (fereastră privată sau stocare blocată). Salvați fișierul.",
- "web_keep.damaged": "Copia păstrată nu a putut fi deschisă."
+ "web_keep.damaged": "Copia păstrată nu a putut fi deschisă.",
+ "web_keep.newer": "Această copie a fost scrisă de o versiune mai nouă și rămâne păstrată. Reîncărcați pagina pentru a o deschide."
 }

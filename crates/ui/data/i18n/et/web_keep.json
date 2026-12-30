@@ -5,5 +5,6 @@
  "web_keep.discard": "Loobu",
  "web_keep.full": "Brauseris pole teie töö koopia jaoks ruumi. Salvestage fail.",
  "web_keep.refused": "See brauser ei hoia teie töö koopiat (privaataken või blokeeritud salvestusruum). Salvestage fail.",
- "web_keep.damaged": "Alles hoitud koopiat ei saanud avada."
+ "web_keep.damaged": "Alles hoitud koopiat ei saanud avada.",
+ "web_keep.newer": "Selle koopia kirjutas uuem versioon ja see jääb alles. Avamiseks laadige leht uuesti."
 }

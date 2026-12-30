@@ -5,5 +5,6 @@
  "web_keep.discard": "Descartar",
  "web_keep.full": "Não há espaço no navegador para uma cópia do seu trabalho. Guarde o ficheiro.",
  "web_keep.refused": "Este navegador não guarda nenhuma cópia do seu trabalho (janela privada ou armazenamento bloqueado). Guarde o ficheiro.",
- "web_keep.damaged": "Não foi possível abrir a cópia guardada."
+ "web_keep.damaged": "Não foi possível abrir a cópia guardada.",
+ "web_keep.newer": "Esta cópia é de uma versão mais recente e continua guardada. Recarregue a página para a abrir."
 }

@@ -5,5 +5,6 @@
  "web_keep.discard": "Scarta",
  "web_keep.full": "Nel browser non c'è spazio per una copia del lavoro. Salvi il file.",
  "web_keep.refused": "Questo browser non conserva copie del lavoro (finestra privata o archiviazione bloccata). Salvi il file.",
- "web_keep.damaged": "Impossibile aprire la copia conservata."
+ "web_keep.damaged": "Impossibile aprire la copia conservata.",
+ "web_keep.newer": "Questa copia è di una versione più recente e viene conservata. Ricarichi la pagina per aprirla."
 }

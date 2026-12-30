@@ -5,5 +5,6 @@
  "web_keep.discard": "Buang",
  "web_keep.full": "Tidak ada ruang di peramban untuk salinan pekerjaan Anda. Simpan berkas.",
  "web_keep.refused": "Peramban ini tidak menyimpan salinan pekerjaan Anda (jendela privat atau penyimpanan diblokir). Simpan berkas.",
- "web_keep.damaged": "Salinan yang disimpan tidak dapat dibuka."
+ "web_keep.damaged": "Salinan yang disimpan tidak dapat dibuka.",
+ "web_keep.newer": "Salinan ini ditulis oleh versi yang lebih baru dan tetap disimpan. Muat ulang halaman untuk membukanya."
 }
