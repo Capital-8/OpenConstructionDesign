@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "কোনো টাইপ মেলেনি",
  "type_dialog.rt.no_other_types_in": "এই ক্যাটাগরিতে অন্য কোনো টাইপ নেই",
  "type_dialog.rt.not_replaced": "টাইপ প্রতিস্থাপিত হয়নি: {e}",
+ "type_dialog.rt.only_diff": "শুধু পার্থক্য",
+ "type_dialog.rt.same": "দুই ধরনের মান একই",
  "type_dialog.rt.nothing": "কিছু বদলানো হয়নি",
  "type_dialog.rt.one_operation_a_single": "একটি অপারেশন: একটিমাত্র Ctrl+Z এটি ফেরত আনে",
  "type_dialog.rt.pick_a_type": "— একটি টাইপ বেছে নিন —",

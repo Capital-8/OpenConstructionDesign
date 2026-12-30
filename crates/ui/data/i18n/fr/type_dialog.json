@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "Aucun type correspondant",
  "type_dialog.rt.no_other_types_in": "Aucun autre type dans cette catégorie",
  "type_dialog.rt.not_replaced": "type non remplacé : {e}",
+ "type_dialog.rt.only_diff": "Différences uniquement",
+ "type_dialog.rt.same": "Les deux types ont les mêmes valeurs",
  "type_dialog.rt.nothing": "aucune modification",
  "type_dialog.rt.one_operation_a_single": "Une seule opération : un seul Ctrl+Z l'annule",
  "type_dialog.rt.pick_a_type": "— choisissez un type —",

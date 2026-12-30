@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "Тохирох төрөл алга",
  "type_dialog.rt.no_other_types_in": "Энэ ангилалд бусад төрөл алга",
  "type_dialog.rt.not_replaced": "төрөл солигдсонгүй: {e}",
+ "type_dialog.rt.only_diff": "Зөвхөн ялгаа",
+ "type_dialog.rt.same": "Хоёр төрлийн утга ижил байна",
  "type_dialog.rt.nothing": "юу ч өөрчлөгдөөгүй",
  "type_dialog.rt.one_operation_a_single": "Нэг үйлдэл: нэг Ctrl+Z-ээр буцаана",
  "type_dialog.rt.pick_a_type": "— төрөл сонгоно уу —",

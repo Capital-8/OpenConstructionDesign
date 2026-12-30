@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "कोई प्रकार मेल नहीं खाता",
  "type_dialog.rt.no_other_types_in": "इस श्रेणी में अन्य प्रकार नहीं हैं",
  "type_dialog.rt.not_replaced": "प्रकार नहीं बदला गया: {e}",
+ "type_dialog.rt.only_diff": "केवल अंतर",
+ "type_dialog.rt.same": "दोनों प्रकारों के मान समान हैं",
  "type_dialog.rt.nothing": "कुछ नहीं बदला",
  "type_dialog.rt.one_operation_a_single": "एक ऑपरेशन: एक Ctrl+Z इसे वापस ले लेगा",
  "type_dialog.rt.pick_a_type": "— प्रकार चुनें —",

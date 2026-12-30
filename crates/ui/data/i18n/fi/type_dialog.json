@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "Ei vastaavia tyyppejä",
  "type_dialog.rt.no_other_types_in": "Tässä luokassa ei ole muita tyyppejä",
  "type_dialog.rt.not_replaced": "tyyppiä ei korvattu: {e}",
+ "type_dialog.rt.only_diff": "Vain erot",
+ "type_dialog.rt.same": "Molemmilla tyypeillä on samat arvot",
  "type_dialog.rt.nothing": "mitään ei muutettu",
  "type_dialog.rt.one_operation_a_single": "Yksi toiminto: yksi Ctrl+Z kumoaa sen",
  "type_dialog.rt.pick_a_type": "— valitse tyyppi —",

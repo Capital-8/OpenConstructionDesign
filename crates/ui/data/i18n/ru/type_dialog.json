@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "Нет подходящих типов",
  "type_dialog.rt.no_other_types_in": "В этой категории нет других типов",
  "type_dialog.rt.not_replaced": "тип не заменён: {e}",
+ "type_dialog.rt.only_diff": "Только отличия",
+ "type_dialog.rt.same": "Значения обоих типов совпадают",
  "type_dialog.rt.nothing": "изменений нет",
  "type_dialog.rt.one_operation_a_single": "Одна операция: отменяется одним Ctrl+Z",
  "type_dialog.rt.pick_a_type": "— выберите тип —",

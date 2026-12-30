@@ -6813,5 +6813,7 @@
 "complib.fav_drop": "2936ad6c",
 "complib.fav_empty": "ba15a6b5",
 "props.find": "b28dd8d6",
-"browser.unused": "1c10f6d4"
+"browser.unused": "1c10f6d4",
+"type_dialog.rt.only_diff": "f617d205",
+"type_dialog.rt.same": "49cda1ea"
 }
