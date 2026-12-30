@@ -32,6 +32,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A family of a project can be kept in My library for the next projects: from its card in the library and from its menu in the project tree. When the project and My library have different versions, the card says what differs and which one changed last if that is known; you replace the one in the library, take it into the project (one undo step) or keep both. The replaced version stays in the folder "earlier".
 - Loading a family file whose name My library already has now offers to replace it or keep both. The list of My library shows its folder.
 - A built-in family you changed and kept in My library is the one the lists offer in every project.
+- The searches of the project browser and of the library take several words in any order; in the browser a word may stand on the group ("walls 200"). While you search, the library shows how many families each source holds.
 
 ### What changes in existing projects
 

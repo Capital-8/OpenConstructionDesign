@@ -213,6 +213,11 @@ pub fn search_id() -> egui::Id {
     egui::Id::new("c.lib.search")
 }
 
+/// Every word of the lower-case query is found in the family; an empty query finds all.
+fn found(f: &Family, q: &str) -> bool {
+    q.split_whitespace().all(|w| matches(f, w))
+}
+
 fn matches(f: &Family, q: &str) -> bool {
     let has = |s: &str| s.to_lowercase().contains(q);
     let cat = f.category.name();
@@ -240,7 +245,7 @@ pub fn filtered(entries: &[Entry], lib: &Library) -> Vec<usize> {
 fn in_source(entries: &[Entry], lib: &Library) -> Vec<usize> {
     let q = lib.query.trim().to_lowercase();
     let mut out: Vec<usize> = (0..entries.len())
-        .filter(|&i| entries[i].source == lib.source && (q.is_empty() || matches(&entries[i].fam, &q)))
+        .filter(|&i| entries[i].source == lib.source && found(&entries[i].fam, &q))
         .collect();
     let key = |i: usize| (entries[i].fam.category.name(), entries[i].fam.name.as_str());
     out.sort_by(|&a, &b| key(a).cmp(&key(b)));
@@ -594,6 +599,12 @@ pub(super) fn pick_list(
 }
 
 /// Left pane: sources, then the categories of the picked source.
+/// Families of a source the query finds: a hit in another source shows in the list of sources.
+fn source_hits(entries: &[Entry], source: Source, query: &str) -> usize {
+    let q = query.trim().to_lowercase();
+    entries.iter().filter(|e| e.source == source && found(&e.fam, &q)).count()
+}
+
 fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library) {
     egui::ScrollArea::vertical()
         .id_salt("c.lib.side")
@@ -601,7 +612,7 @@ fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib:
         .kit_show(ui, |ui| {
             let rows: Vec<(String, usize)> = Source::ALL
                 .iter()
-                .map(|s| (cat.t(s.key()), entries.iter().filter(|e| e.source == *s).count()))
+                .map(|s| (cat.t(s.key()), source_hits(entries, *s, &lib.query)))
                 .collect();
             let on = Source::ALL.iter().position(|s| *s == lib.source);
             if let Some(r) = pick_list(ui, th, "c.lib.src", &cat.t("complib.source"), &rows, on) {
@@ -1593,6 +1604,22 @@ mod tests {
                 assert!(tip.contains(&family_label(&c, &e.fam.name)) && !tip.contains("{"), "{tip}");
             }
         }
+    }
+
+    #[test]
+    fn the_search_takes_words_in_any_order_and_counts_every_source() {
+        let mut es = entries();
+        let mut mine = es[0].clone();
+        mine.source = Source::User;
+        mine.fam.name = "Garden bench 1200".into();
+        es.push(mine);
+        let mut lib = Library { query: "1200 bench".into(), source: Source::User, ..Default::default() };
+        assert_eq!(filtered(&es, &lib), [es.len() - 1]);
+        assert_eq!(source_hits(&es, Source::User, &lib.query), 1);
+        assert_eq!(source_hits(&es, Source::Builtin, &lib.query), 0);
+        lib.query = "1200 nothing".into();
+        assert!(filtered(&es, &lib).is_empty());
+        assert_eq!(source_hits(&es, Source::Builtin, ""), es.iter().filter(|e| e.source == Source::Builtin).count());
     }
 
     #[test]
