@@ -1036,9 +1036,11 @@ fn apply_elements(
             s.push(crate::mass::shift_in(db, m, (xf.t.0, xf.t.1, 0.0))?);
             shifted.push(m);
         } else {
-            transform(db, nt, xf, &map)?;
             let (kind, moved) = table_of(nt);
+            let bars = carry::bar_bases(db, kind, moved)?;
+            transform(db, nt, xf, &map)?;
             carry::turn(db, &xf, kind, moved)?;
+            carry::turn_bars(db, s, &xf, moved, bars, !copy)?;
         }
         if let (true, Target::Room(r)) = (copy, nt) {
             crate::rooms::renumber_copy(db, r)?;
@@ -2476,8 +2478,8 @@ impl Model {
             save(db, s, t)?;
             write_rings(db, slab, &right)?;
             write_rings(db, n, &left)?;
-            if let Some((_, outline)) = left.first() {
-                carry::split(db, s, slab, n, outline)?;
+            if let (Some((_, outline)), Some((_, kept))) = (left.first(), right.first()) {
+                carry::split(db, s, slab, n, outline, kept)?;
             }
             Ok(n)
         })
