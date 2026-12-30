@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.6
+
+- A text note or a table cell that is still being typed is kept when the project is saved or closed; before, it was silently lost.
+
 ## 2.1.5 (2026-12-29)
 
 ### What changes in existing projects
@@ -24,7 +28,6 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - The text size of notes and spot marks is in Properties and can be kept as a text style.
 - Tags can show several parameters in one or more lines, with prefix, suffix, unit and decimals, and are kept as tag types. They work in sections too. "Arrange labels" on plans moves tags not placed by hand clear of each other.
 - Automatic dimensions include the openings of partitions, and a selected wall is also dimensioned to the nearest parallel grid.
-- A text note or a table cell that is still being typed is kept when the project is saved or closed; before, it was silently lost.
 
 ### Walls, doors, windows and types
 
