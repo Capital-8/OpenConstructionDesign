@@ -595,37 +595,40 @@ impl EditorApp {
                                 .id_salt(("warn.kind", tone_key, k))
                                 .default_open(true)
                                 .show(ui, |ui| {
-                                    for w in items {
-                                        ui.horizontal(|ui| {
-                                            ui.label(RichText::new("⚠").color(th.c(color)));
-                                            let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
-                                            let name = self.warn_labels.get(w.table, w.id);
-                                            let nb = if on {
-                                                ddc_ui::widgets::Button::secondary(&name)
-                                            } else {
-                                                ddc_ui::widgets::Button::quiet(&name)
-                                            };
-                                            let r = nb.show(ui, th);
-                                            if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked()
-                                                || r.clicked()
-                                            {
-                                                show = Some((w.table.to_string(), w.id));
-                                            }
-                                        });
-                                        ui.indent(("warn.txt", w.table, w.id, k), |ui| {
-                                            if let Some(f) = listed.get(&(w.table, w.id)).filter(|f| !f.level_name.is_empty()) {
-                                                ui.label(RichText::new(&f.level_name).color(th.c("text.secondary")));
-                                            }
-                                            ui.label(
-                                                RichText::new(warning_text(w))
-                                                    .color(th.c("text.secondary")),
-                                            );
-                                            if let Some(o) = other_id(w) {
-                                                let nm = self.warn_labels.get(w.table, o);
-                                                if crate::ui_kit::link(ui, nm).clicked() {
-                                                    show = Some((w.table.to_string(), o));
+                                    for (n, w) in items.into_iter().enumerate() {
+                                        let row = egui::Id::new(("warn.row", tone_key, k, w.table, w.id, n));
+                                        crate::ui_kit::lazy_row(ui, row, |ui| {
+                                            ui.horizontal(|ui| {
+                                                ui.label(RichText::new("⚠").color(th.c(color)));
+                                                let on = super::faults::sel_of(w.table, w.id).is_some_and(|s| self.ed.selection.contains(&s));
+                                                let name = self.warn_labels.get(w.table, w.id);
+                                                let nb = if on {
+                                                    ddc_ui::widgets::Button::secondary(&name)
+                                                } else {
+                                                    ddc_ui::widgets::Button::quiet(&name)
+                                                };
+                                                let r = nb.show(ui, th);
+                                                if ddc_ui::widgets::Button::quiet(&c.t("warn.show")).small().show(ui, th).clicked()
+                                                    || r.clicked()
+                                                {
+                                                    show = Some((w.table.to_string(), w.id));
                                                 }
-                                            }
+                                            });
+                                            ui.indent(("warn.txt", w.table, w.id, k), |ui| {
+                                                if let Some(f) = listed.get(&(w.table, w.id)).filter(|f| !f.level_name.is_empty()) {
+                                                    ui.label(RichText::new(&f.level_name).color(th.c("text.secondary")));
+                                                }
+                                                ui.label(
+                                                    RichText::new(warning_text(w))
+                                                        .color(th.c("text.secondary")),
+                                                );
+                                                if let Some(o) = other_id(w) {
+                                                    let nm = self.warn_labels.get(w.table, o);
+                                                    if crate::ui_kit::link(ui, nm).clicked() {
+                                                        show = Some((w.table.to_string(), o));
+                                                    }
+                                                }
+                                            });
                                         });
                                     }
                                 });

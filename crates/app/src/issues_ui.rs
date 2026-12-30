@@ -984,53 +984,55 @@ fn list(
             any = true;
             let on = st.sel == Some(r.id);
             let late = r.overdue(today);
-            kit::card(ui, th, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    widgets::badge(
-                        ui,
-                        th,
-                        &label_of(c, "status", &r.status),
-                        status_tone(&r.status),
-                    );
-                    if r.priority != "normal" {
+            crate::ui_kit::lazy_row(ui, egui::Id::new(("ag4.row", r.id)), |ui| {
+                kit::card(ui, th, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
                         widgets::badge(
                             ui,
                             th,
-                            &label_of(c, "priority", &r.priority),
-                            priority_tone(&r.priority),
+                            &label_of(c, "status", &r.status),
+                            status_tone(&r.status),
                         );
+                        if r.priority != "normal" {
+                            widgets::badge(
+                                ui,
+                                th,
+                                &label_of(c, "priority", &r.priority),
+                                priority_tone(&r.priority),
+                            );
+                        }
+                        if late {
+                            widgets::badge(ui, th, &c.t("issues.overdue"), Tone::Danger);
+                        }
+                    });
+                    let role = if on { Role::BodyStrong } else { Role::Body };
+                    let color = if on { th.c("accent") } else { th.c("text.primary") };
+                    let title = ui.add(
+                        egui::Label::new(RichText::new(&r.title).font(th.font(role)).color(color))
+                            .wrap()
+                            .sense(egui::Sense::click()),
+                    );
+                    let mut meta = c.tf("issues.issues.meta", &[("n", &r.elements.to_string())]);
+                    if !r.assignee.is_empty() {
+                        meta = format!("{} \u{b7} {meta}", r.assignee);
                     }
-                    if late {
-                        widgets::badge(ui, th, &c.t("issues.overdue"), Tone::Danger);
+                    kit::caption(ui, th, &meta);
+                    let due = due_date(&r.due);
+                    if !due.is_empty() {
+                        let text = c.tf("issues.issues.due", &[("date", &due)]);
+                        if late {
+                            kit::error_note(ui, th, &text);
+                        } else {
+                            kit::caption(ui, th, &text);
+                        }
+                    }
+                    if title.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
+                        acts.push(Act::Pick(r.id));
                     }
                 });
-                let role = if on { Role::BodyStrong } else { Role::Body };
-                let color = if on { th.c("accent") } else { th.c("text.primary") };
-                let title = ui.add(
-                    egui::Label::new(RichText::new(&r.title).font(th.font(role)).color(color))
-                        .wrap()
-                        .sense(egui::Sense::click()),
-                );
-                let mut meta = c.tf("issues.issues.meta", &[("n", &r.elements.to_string())]);
-                if !r.assignee.is_empty() {
-                    meta = format!("{} \u{b7} {meta}", r.assignee);
-                }
-                kit::caption(ui, th, &meta);
-                let due = due_date(&r.due);
-                if !due.is_empty() {
-                    let text = c.tf("issues.issues.due", &[("date", &due)]);
-                    if late {
-                        kit::error_note(ui, th, &text);
-                    } else {
-                        kit::caption(ui, th, &text);
-                    }
-                }
-                if title.on_hover_cursor(egui::CursorIcon::PointingHand).clicked() {
-                    acts.push(Act::Pick(r.id));
-                }
+                ui.add_space(space::XS);
             });
-            ui.add_space(space::XS);
         }
         if !any {
             kit::caption(ui, th, &c.t("issues.issues.none_here"));

@@ -820,6 +820,25 @@ impl KitScroll for egui::ScrollArea {
     }
 }
 
+/// How far outside the view a row of [`lazy_row`] is still laid out: Tab and scrolling find
+/// the neighbours of what is seen.
+const ROWS_NEAR: f32 = 120.0;
+
+/// One row of a long list: out of view it only keeps the room it took when last drawn, so a
+/// list of thousands costs per frame what is seen.
+pub fn lazy_row(ui: &mut egui::Ui, id: egui::Id, add: impl FnOnce(&mut egui::Ui)) {
+    let width = ui.available_width();
+    if let Some((_, height)) = ui.data(|d| d.get_temp::<(f32, f32)>(id)).filter(|s| s.0 == width) {
+        let room = egui::Rect::from_min_size(ui.cursor().min, egui::vec2(width, height));
+        if !ui.is_rect_visible(room.expand2(egui::vec2(0.0, ROWS_NEAR))) {
+            ui.allocate_space(room.size());
+            return;
+        }
+    }
+    let height = ui.scope(add).response.rect.height();
+    ui.data_mut(|d| d.insert_temp(id, (width, height)));
+}
+
 /// `mark_scroll_viewport` for a shown area, plus its vertical bar while it can scroll: the
 /// layout contract checks that nothing is drawn under the bar.
 pub fn mark_scroll<R>(ui: &egui::Ui, out: &egui::scroll_area::ScrollAreaOutput<R>) {
@@ -2857,5 +2876,32 @@ mod tests {
             }
         }
         assert!(bad.is_empty(), "use crate::ui_kit::link / hyperlink_to instead:\n{}", bad.join("\n"));
+    }
+}
+
+#[cfg(test)]
+mod lazy_row_tests {
+    #[test]
+    fn rows_out_of_view_are_not_laid_out() {
+        let ctx = egui::Context::default();
+        let drawn = std::cell::Cell::new(0);
+        for _ in 0..3 {
+            drawn.set(0);
+            let screen = egui::Rect::from_min_size(egui::pos2(0.0, 0.0), egui::vec2(400.0, 300.0));
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        for i in 0..1000 {
+                            super::lazy_row(ui, egui::Id::new(("row", i)), |ui| {
+                                drawn.set(drawn.get() + 1);
+                                ui.label(format!("row {i}"));
+                            });
+                        }
+                    });
+                });
+            });
+        }
+        assert!(drawn.get() > 0 && drawn.get() < 60, "{} rows laid out", drawn.get());
     }
 }
