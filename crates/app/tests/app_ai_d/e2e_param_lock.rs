@@ -545,6 +545,7 @@ fn ifc_save_keeps_locked_value() {
         last_hash: String::new(),
         last_journal: None,
         replace_wait: Duration::from_millis(200),
+        new_only: false,
     };
     run(&req, &Progress::new(), &mut |_| Ok(())).unwrap_or_else(|f| panic!("save: {f:?}"));
 

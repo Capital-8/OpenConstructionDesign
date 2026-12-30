@@ -203,6 +203,8 @@ pub struct SaveRequest {
     pub last_journal: Option<i64>,
     /// How long a held target is retried.
     pub replace_wait: Duration,
+    /// Nobody was asked about this target: it is written only as a new file.
+    pub new_only: bool,
 }
 
 #[derive(Debug)]
@@ -701,7 +703,7 @@ pub fn run(
     };
     c.phase("save.stage.backup", 0.95, 0.97);
     gate(Stage::Backup, c, inject).map_err(keep)?;
-    let replacing = !source_kept && target.exists();
+    let replacing = !source_kept && !req.new_only && target.exists();
     let target_changed = if replacing && !req.last_hash.is_empty() {
         match file_sha256_until(target, &|| c.is_cancelled()) {
             Ok(Some(h)) => h != req.last_hash,
@@ -735,7 +737,16 @@ pub fn run(
             Ok(())
         }
     };
+    // the name is taken first, so a file that appeared since the check stays
+    let claimed = req.new_only && !source_kept;
+    if claimed {
+        let mut new = fs::OpenOptions::new();
+        new.write(true).create_new(true).open(target).map_err(|e| keep(fail(Stage::Replace, e.to_string())))?;
+    }
     replace_file(&tmp, target, req.replace_wait, &mut on_wait).map_err(|e| {
+        if claimed {
+            let _ = fs::remove_file(target);
+        }
         keep(Failure {
             stage: Stage::Replace,
             cancelled: c.is_cancelled(),
@@ -842,6 +853,7 @@ mod tests {
             last_hash: String::new(),
             last_journal: None,
             replace_wait: Duration::from_millis(200),
+            new_only: false,
         }
     }
 
@@ -1416,6 +1428,7 @@ mod tests {
         let h = hold(&t);
         let r = SaveRequest {
             replace_wait: Duration::from_secs(10),
+            new_only: false,
             ..req(&w, &t, Arc::new(Rewrite))
         };
         let free = std::thread::spawn(move || {

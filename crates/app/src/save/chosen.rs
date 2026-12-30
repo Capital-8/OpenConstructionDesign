@@ -188,17 +188,29 @@ pub(crate) fn may_read_source(a: &EditorApp, source: &Path, target: &Path) -> bo
     from.is_some() && (server(target) == from || a.ed.project.path().and_then(server) == from)
 }
 
-/// A save to `target` needs no dialog.
-pub(crate) fn silent(a: &EditorApp, target: &Path) -> bool {
-    if plain() {
-        return true;
-    }
+fn is_chosen(a: &EditorApp, target: &Path) -> bool {
     let read: BTreeSet<String> = store::read();
-    if read.contains(&entry(&a.ed.model, target)) {
+    read.contains(&entry(&a.ed.model, target))
+}
+
+/// An unasked save may replace what is there.
+pub(crate) fn may_replace(a: &EditorApp, target: &Path) -> bool {
+    plain() || is_chosen(a, target)
+}
+
+/// The dialog may open in `target`'s folder.
+pub(crate) fn offers_folder(a: &EditorApp, target: &Path) -> bool {
+    let near = a.ed.project.path().is_some_and(|p| beside(p, target));
+    silent(a, target) || (near && !is_network_path(&target.to_string_lossy()))
+}
+
+/// A save to `target` needs no dialog: chosen here before, or a new file beside the project.
+pub(crate) fn silent(a: &EditorApp, target: &Path) -> bool {
+    if plain() || is_chosen(a, target) {
         return true;
     }
     let ifc = target.extension().is_some_and(|e| e.eq_ignore_ascii_case(super::FORMAT));
-    if !ifc || is_network_path(&target.to_string_lossy()) {
+    if !ifc || is_network_path(&target.to_string_lossy()) || target.symlink_metadata().is_ok() {
         return false;
     }
     match a.ed.project.path() {

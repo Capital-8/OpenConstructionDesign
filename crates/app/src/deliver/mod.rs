@@ -591,6 +591,7 @@ impl Run {
             last_hash: String::new(),
             last_journal: None,
             replace_wait: ddc_model::RENAME_WAIT,
+            new_only: false,
         };
         #[cfg(test)]
         let go = crate::export_job::HOLD.with(|h| h.borrow_mut().take());

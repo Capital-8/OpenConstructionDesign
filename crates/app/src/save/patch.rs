@@ -258,6 +258,7 @@ mod tests {
             last_hash: String::new(),
             last_journal: None,
             replace_wait: Duration::from_secs(1),
+            new_only: false,
         };
         let c = Progress::new();
         match run(&req, &c, &mut |_| Ok(())) {

@@ -12,8 +12,8 @@
 //! - GlobalIds: `export/guids.rs` gained two accessors; the exporter rewrites that file, keep both.
 //! - Back ends: `backend_for` picks Patch for an IFC source, else Rewrite; `Backend` may be replaced.
 
-pub pub(crate) mod chosen;
-mod guard;
+pub(crate) mod chosen;
+pub mod guard;
 pub mod job;
 pub mod patch;
 pub mod pill;
@@ -98,6 +98,8 @@ pub struct State {
     target_unsaved: bool,
     /// The save of a closing window was cancelled: the next close asks what to do.
     close_cancelled: bool,
+    /// The save starting now was not asked about and may only make a new file.
+    new_only: bool,
     pub(crate) saved_mark: Option<SaveMark>,
     /// Schema of the one export that is starting (`data.export_ifc4` and its siblings).
     pub(crate) export_schema: Option<ddc_io::ifc::IfcSchema>,
@@ -263,6 +265,7 @@ pub(crate) fn save_ifc(a: &mut EditorApp) {
         // written onto the original without a dialog: asked here
         Some(p) if chosen::silent(a, &p.target) => {
             if crate::file_pick::old_figures_ok() {
+                a.save.new_only = !chosen::may_replace(a, &p.target);
                 start(a, p);
             }
         }
@@ -298,7 +301,7 @@ fn seeded(a: &EditorApp, target: Option<&Path>) -> crate::file_pick::Dlg {
         if let Some(n) = t.file_name().and_then(|n| n.to_str()) {
             d = d.set_file_name(n);
         }
-        if let Some(dir) = t.parent().filter(|_| chosen::silent(a, t)) {
+        if let Some(dir) = t.parent().filter(|_| chosen::offers_folder(a, t)) {
             d = d.set_directory(dir);
         }
     }
@@ -401,6 +404,7 @@ fn temp_copy_at(nanos: u128) -> PathBuf {
 /// Starts the job. A target that is the source without the explicit flag goes to the confirmation
 /// instead, so no path through here can replace the imported file by accident.
 pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
+    let new_only = std::mem::take(&mut a.save.new_only);
     if a.save.running.is_some() {
         return false;
     }
@@ -464,6 +468,7 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
             .unwrap_or_default(),
         last_journal: row.as_ref().map(|r| r.last_journal),
         replace_wait: RENAME_WAIT,
+        new_only,
     };
     // the worker opens the working file late: a project replaced before that must not take it away
     let work = a.ed.project.save_hold();
@@ -1294,6 +1299,59 @@ mod tests {
         assert_eq!(backend_for(&a, &plan).name(), "rewrite");
         chosen::remember(&a.ed.model, &far.path);
         assert_ne!(backend_for(&a, &plan).name(), "rewrite");
+    }
+
+    fn saved_project_naming(tag: &str, file: &str) -> (EditorApp, PathBuf) {
+        let (mut a, d) = app(tag);
+        add_content(&mut a);
+        a.ed.save_project_as(&d.join("house.ddc")).unwrap();
+        let target = d.join(file);
+        let row = SaveTarget {
+            format: FORMAT.into(),
+            path: target.display().to_string(),
+            ..Default::default()
+        };
+        a.ed.model.put_save_target(&row).unwrap();
+        crate::file_pick::script_picks(vec![]);
+        (a, target)
+    }
+
+    #[test]
+    fn an_existing_neighbour_file_is_asked_about() {
+        let (mut a, t) = saved_project_naming("neighbour-old", "other.ifc");
+        std::fs::write(&t, b"theirs").unwrap();
+        save_ifc(&mut a);
+        assert!(a.save.running.is_none(), "a dialog comes first");
+        assert_eq!(std::fs::read(&t).unwrap(), b"theirs");
+    }
+
+    #[test]
+    fn a_new_neighbour_file_is_written_and_then_remembered() {
+        let (mut a, t) = saved_project_naming("neighbour-new", "new.ifc");
+        save_ifc(&mut a);
+        assert!(a.save.running.is_some());
+        wait(&mut a);
+        assert!(t.is_file());
+        // there now, and known: no question
+        edit(&mut a, "L2", 3.0);
+        save_ifc(&mut a);
+        assert!(a.save.running.is_some());
+        wait(&mut a);
+        assert!(!a.save.strip.as_ref().is_some_and(|s| s.warn));
+    }
+
+    #[test]
+    fn a_file_that_appears_meanwhile_stays() {
+        let (mut a, t) = saved_project_naming("neighbour-late", "late.ifc");
+        let go = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        crate::export_job::HOLD.with(|h| *h.borrow_mut() = Some(go.clone()));
+        save_ifc(&mut a);
+        assert!(a.save.running.is_some());
+        std::fs::write(&t, b"theirs").unwrap();
+        go.store(true, std::sync::atomic::Ordering::Relaxed);
+        wait(&mut a);
+        assert_eq!(std::fs::read(&t).unwrap(), b"theirs");
+        assert!(a.save.strip.as_ref().is_some_and(|s| s.warn));
     }
 
     #[test]
