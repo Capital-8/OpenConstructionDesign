@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "शीट पर रखे व्यू के ऊपर बादल शुरू करें",
  "sheets.redline.few": "इस मार्कअप को और बिंदु चाहिए",
  "sheets.redline.hint": "मार्कअप: शीट पर बिंदु क्लिक करें, Enter या डबल क्लिक से रखें, Esc से रद्द करें",
- "sheets.redline.need_text": "पहले इश्यू विंडो में मार्कअप का टेक्स्ट लिखें"
+ "sheets.redline.need_text": "पहले इश्यू विंडो में मार्कअप का टेक्स्ट लिखें",
+ "sheets.paper.warn_overlap": "\"{title}\": दृश्य एक-दूसरे के ऊपर बने हैं"
 }
