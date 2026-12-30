@@ -27,6 +27,8 @@ pub struct Print {
     pub landscape: bool,
     /// Other paper than the sheet's: keep 100 % over several pages instead of fitting.
     pub tiles: bool,
+    /// Colours as drawn, grey or black and white.
+    pub ink: ddc_io::pdf::Ink,
     pub separate: bool,
     pub pattern: String,
     pub pdf: bool,
@@ -68,6 +70,7 @@ struct PreviewKey {
     units: Units,
     paper: Option<String>,
     landscape: bool,
+    ink: ddc_io::pdf::Ink,
     ru: bool,
     /// Changes when a linked model of a schedule is read.
     links: u64,
@@ -107,6 +110,7 @@ impl Print {
             paper: None,
             landscape: true,
             tiles: false,
+            ink: Default::default(),
             separate: false,
             pattern: "{number} - {name}".into(),
             pdf: true,
@@ -413,6 +417,14 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     });
     scale_notice(ui, ru, p, sheets, ids);
     ui.add_space(space::LG);
+    field_label(ui, &th, &msg(ru, "sheets.print.ink", &[]));
+    let inks = [ddc_io::pdf::Ink::Colour, ddc_io::pdf::Ink::Grey, ddc_io::pdf::Ink::Black];
+    let names = ["dlg.dw.print_drawn", "sheets.print.ink_grey", "sheets.print.ink_black"].map(|k| msg(ru, k, &[]));
+    let at = inks.iter().position(|i| *i == p.ink).unwrap_or(0);
+    if let Some(i) = widgets::segmented(ui, &th, &[names[0].as_str(), names[1].as_str(), names[2].as_str()], at) {
+        p.ink = inks[i];
+    }
+    ui.add_space(space::LG);
     field_label(ui, &th, tr(ru, "shv.output"));
     widgets::checkbox(ui, &th, &mut p.pdf, &msg(ru, "sheets.print.pdf", &[]));
     widgets::checkbox(ui, &th, &mut p.svg, &msg(ru, "sheets.print.svg", &[]));
@@ -696,6 +708,7 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, lists: &Prin
         units: ed.tool.units,
         paper: p.paper.clone().filter(|_| tiles.is_none()),
         landscape: p.landscape,
+        ink: p.ink,
         ru,
         links: crate::schedule::linked::turn(),
     };
@@ -872,6 +885,7 @@ struct BuildReq {
     page: usize,
     pages: usize,
     paper: Option<(String, bool)>,
+    ink: ddc_io::pdf::Ink,
     units: LengthUnits,
     /// Document language of the sheet words.
     lang: Lang,
@@ -895,6 +909,7 @@ fn build_request(ed: &Editor, key: &PreviewKey) -> BuildReq {
         page: key.page,
         pages: key.pages,
         paper: key.paper.clone().map(|s| (s, key.landscape)),
+        ink: key.ink,
         units: lu(key.units),
         lang,
         schedules,
@@ -934,7 +949,9 @@ fn compose_on(model: &ddc_model::Model, req: &BuildReq) -> Result<PreviewPage, S
     };
     let c = io::print_composed(model, req.sheet, &ctx).map_err(|e| e.0)?;
     let under = crate::drawing::sheets::of_sheet(model, req.sheet, &c, &req.underlays);
-    Ok(PreviewPage { under, ..build_page(c) })
+    let mut page = PreviewPage { under, ..build_page(c) };
+    recolour(&mut page, req.ink);
+    Ok(page)
 }
 
 /// Page layout in paper millimetres. Black on white whatever the theme: it shows the paper, not
@@ -1002,6 +1019,21 @@ fn build_page(c: Composed) -> PreviewPage {
         texts,
         warnings,
     }
+}
+
+/// The preview in the colours of the print; reference drawings keep theirs on screen.
+fn recolour(page: &mut PreviewPage, ink: ddc_io::pdf::Ink) {
+    let line = |c: [u8; 3]| ink.line(c);
+    for prim in &mut page.prims {
+        match prim {
+            Prim::Line { rgb, .. } => *rgb = rgb.map(line),
+            Prim::Fill(mesh) => mesh.vertices.iter_mut().for_each(|v| {
+                let [r, g, b] = ink.fill([v.color.r(), v.color.g(), v.color.b()]);
+                v.color = Color32::from_rgb(r, g, b); // design-lint: data
+            }),
+        }
+    }
+    page.texts.iter_mut().for_each(|t| t.rgb = t.rgb.map(line));
 }
 
 /// Printable margin on paper, mm: the hairline inside the page edge.
@@ -1311,6 +1343,7 @@ mod tests {
             units: Units::Metric,
             paper: None,
             landscape: true,
+            ink: Default::default(),
             ru: false,
             links: 0,
         };

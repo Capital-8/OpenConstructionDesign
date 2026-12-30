@@ -12,5 +12,8 @@
  "sheets.print.fitted": "Побрано в {paper} при {pct} %: мащабите, записани на листовете, не могат да се измерват на този печат.",
  "sheets.print.tiles": "Запазване на 100 % с разделяне на няколко страници",
  "sheets.print.tiled": "При 100 %: {n} страници {paper} със застъпване {mm} мм.",
- "sheets.print.own_paper": "Печат на хартията на листа"
+ "sheets.print.own_paper": "Печат на хартията на листа",
+ "sheets.print.ink": "Цветове",
+ "sheets.print.ink_grey": "Нюанси на сивото",
+ "sheets.print.ink_black": "Черно-бяло"
 }

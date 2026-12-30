@@ -12,5 +12,8 @@
  "sheets.print.fitted": "Încadrat pe {paper} la {pct} %: scările scrise pe planșe nu pot fi măsurate pe această tipărire.",
  "sheets.print.tiles": "Păstrează 100 %, împarte pe mai multe pagini",
  "sheets.print.tiled": "La 100 %: {n} pagini {paper} cu suprapunere de {mm} mm.",
- "sheets.print.own_paper": "Tipărește pe hârtia planșei"
+ "sheets.print.own_paper": "Tipărește pe hârtia planșei",
+ "sheets.print.ink": "Culori",
+ "sheets.print.ink_grey": "Tonuri de gri",
+ "sheets.print.ink_black": "Alb-negru"
 }

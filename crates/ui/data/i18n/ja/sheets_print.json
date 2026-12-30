@@ -12,5 +12,8 @@
  "sheets.print.fitted": "{paper} に {pct} % で合わせています。図面に記載の縮尺ではこの印刷物を測れません。",
  "sheets.print.tiles": "100 % のまま複数ページに分割",
  "sheets.print.tiled": "100 %：{paper} {n} ページ、重なり {mm} mm。",
- "sheets.print.own_paper": "図面の用紙サイズで印刷"
+ "sheets.print.own_paper": "図面の用紙サイズで印刷",
+ "sheets.print.ink": "色",
+ "sheets.print.ink_grey": "グレースケール",
+ "sheets.print.ink_black": "白黒"
 }

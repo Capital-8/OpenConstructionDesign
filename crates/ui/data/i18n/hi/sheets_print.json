@@ -12,5 +12,8 @@
  "sheets.print.fitted": "{pct} % पर {paper} में फ़िट किया गया: शीटों पर लिखे स्केल इस प्रिंट पर नापे नहीं जा सकते।",
  "sheets.print.tiles": "100 % रखें, कई पृष्ठों में बाँटें",
  "sheets.print.tiled": "100 % पर: {paper} के {n} पृष्ठ, {mm} मिमी ओवरलैप के साथ।",
- "sheets.print.own_paper": "शीट के कागज़ पर प्रिंट करें"
+ "sheets.print.own_paper": "शीट के कागज़ पर प्रिंट करें",
+ "sheets.print.ink": "रंग",
+ "sheets.print.ink_grey": "ग्रेस्केल",
+ "sheets.print.ink_black": "श्वेत-श्याम"
 }

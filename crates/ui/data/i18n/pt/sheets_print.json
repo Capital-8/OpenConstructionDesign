@@ -12,5 +12,8 @@
  "sheets.print.fitted": "Ajustado a {paper} a {pct} %: as escalas indicadas nas folhas não podem ser medidas nesta impressão.",
  "sheets.print.tiles": "Manter 100 % e dividir por várias páginas",
  "sheets.print.tiled": "A 100 %: {n} páginas {paper} com {mm} mm de sobreposição.",
- "sheets.print.own_paper": "Imprimir no papel da folha"
+ "sheets.print.own_paper": "Imprimir no papel da folha",
+ "sheets.print.ink": "Cores",
+ "sheets.print.ink_grey": "Escala de cinzentos",
+ "sheets.print.ink_black": "Preto e branco"
 }

@@ -12,5 +12,8 @@
  "sheets.print.fitted": "{paper}에 {pct} %로 맞춤: 도면에 표기된 축척으로 이 출력물을 잴 수 없습니다.",
  "sheets.print.tiles": "100 % 유지하고 여러 페이지로 나누기",
  "sheets.print.tiled": "100 %: {paper} {n}페이지, 겹침 {mm} mm.",
- "sheets.print.own_paper": "도면 용지에 인쇄"
+ "sheets.print.own_paper": "도면 용지에 인쇄",
+ "sheets.print.ink": "색상",
+ "sheets.print.ink_grey": "회색조",
+ "sheets.print.ink_black": "흑백"
 }

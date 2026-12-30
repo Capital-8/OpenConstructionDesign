@@ -12,5 +12,8 @@
  "sheets.print.fitted": "Вписано в {paper} с уменьшением или увеличением до {pct} %: по этой печати нельзя измерять в указанных на листах масштабах.",
  "sheets.print.tiles": "Оставить 100 %, разделить на несколько страниц",
  "sheets.print.tiled": "При 100 %: страниц {paper}: {n}, нахлёст {mm} мм.",
- "sheets.print.own_paper": "Печатать на формате листа"
+ "sheets.print.own_paper": "Печатать на формате листа",
+ "sheets.print.ink": "Цвета",
+ "sheets.print.ink_grey": "Оттенки серого",
+ "sheets.print.ink_black": "Чёрно-белая"
 }

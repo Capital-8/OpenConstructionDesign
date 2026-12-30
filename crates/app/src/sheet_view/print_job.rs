@@ -34,6 +34,7 @@ pub(super) struct OutItem {
     of: usize,
     /// The paper it is split over at 100 %; `None`: one page.
     tiles: Option<(f64, f64)>,
+    ink: ddc_io::pdf::Ink,
     label: String,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
@@ -87,6 +88,7 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
             pos,
             of,
             tiles,
+            ink: p.ink,
             label: format!("{} {}", def.number, def.name),
             pdf: (p.pdf && p.separate).then(|| path("pdf")),
             svg: p.svg.then(|| path("svg")),
@@ -236,6 +238,7 @@ struct Work {
     drawing: io::SheetDrawing,
     under: Vec<crate::drawing::sheets::Placed>,
     tiles: Option<(f64, f64)>,
+    ink: ddc_io::pdf::Ink,
     /// Open markups of the sheet, on their own layer of the page.
     marks: io::MarkupOverlay,
     pdf: Option<PathBuf>,
@@ -347,6 +350,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
         let mut page = w.drawing.to_pdf_sheet();
         crate::drawing::sheets::add_to(&mut page, &w.under);
         w.marks.add_to(&mut page);
+        w.ink.apply(&mut page);
         if let Some(path) = &w.svg {
             let o = ddc_io::svg::Options {
                 title: w.label.clone(),
@@ -811,6 +815,7 @@ impl PrintJob {
                     id: item.id,
                     label: item.label.clone(),
                     tiles: item.tiles,
+                    ink: item.ink,
                     under: crate::drawing::sheets::place(&win, &self.under.list),
                     drawing: c.drawing,
                     marks,
