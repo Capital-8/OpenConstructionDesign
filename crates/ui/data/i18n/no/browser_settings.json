@@ -182,6 +182,7 @@
  "browser.search_hint": "Søk i prosjekt…",
  "browser.unused": "Ikke brukt",
  "browser.type_unused": "ikke brukt",
+ "browser.n_versions": "{n} varianter",
  "browser.n_in_project": "{n} i prosjektet",
  "browser.import_types": "Importer typer fra et annet prosjekt",
  "job.no_cancel": "Dette trinnet kan ikke stoppes: vent til det er ferdig",

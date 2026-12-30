@@ -182,6 +182,7 @@
  "browser.search_hint": "搜索项目…",
  "browser.unused": "未使用",
  "browser.type_unused": "未使用",
+ "browser.n_versions": "{n} 个版本",
  "browser.n_in_project": "项目中 {n} 个",
  "browser.import_types": "从其他项目导入类型",
  "job.no_cancel": "此阶段无法停止：请等待其完成",

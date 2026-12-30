@@ -182,6 +182,7 @@
  "browser.search_hint": "Loyihadan qidirish…",
  "browser.unused": "Ishlatilmagan",
  "browser.type_unused": "ishlatilmayapti",
+ "browser.n_versions": "{n} ta variant",
  "browser.n_in_project": "Loyihada {n}",
  "browser.import_types": "Boshqa loyihadan turlarni import qilish",
  "job.no_cancel": "Bu bosqichni to'xtatib bo'lmaydi: tugashini kuting",

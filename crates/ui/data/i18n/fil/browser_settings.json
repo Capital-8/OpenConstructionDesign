@@ -182,6 +182,7 @@
  "browser.search_hint": "Hanapin sa proyekto…",
  "browser.unused": "Hindi ginagamit",
  "browser.type_unused": "hindi ginagamit",
+ "browser.n_versions": "{n} bersyon",
  "browser.n_in_project": "{n} sa proyekto",
  "browser.import_types": "Mag-import ng mga uri mula sa ibang proyekto",
  "job.no_cancel": "Hindi mahihinto ang yugtong ito: hintayin matapos",

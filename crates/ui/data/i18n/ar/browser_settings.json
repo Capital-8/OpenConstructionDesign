@@ -188,6 +188,7 @@
  "browser.search_hint": "بحث في المشروع…",
  "browser.unused": "غير مستخدمة",
  "browser.type_unused": "غير مستخدم",
+ "browser.n_versions": "نسخ مختلفة: {n}",
  "browser.n_in_project": "{n} في المشروع",
  "browser.import_types": "استيراد الأنواع من مشروع آخر",
  "job.no_cancel": "لا يمكن إيقاف هذه المرحلة: انتظر حتى تنتهي",

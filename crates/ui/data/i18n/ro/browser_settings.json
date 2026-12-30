@@ -183,6 +183,7 @@
  "browser.search_hint": "Caută în proiect…",
  "browser.unused": "Nefolosite",
  "browser.type_unused": "neutilizat",
+ "browser.n_versions": "variante: {n}",
  "browser.n_in_project": "{n} în proiect",
  "browser.import_types": "Importă tipuri din alt proiect",
  "job.no_cancel": "Această etapă nu poate fi oprită: așteaptă să se termine",

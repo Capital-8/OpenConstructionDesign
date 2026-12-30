@@ -184,6 +184,7 @@
  "browser.search_hint": "Search project…",
  "browser.unused": "Not used",
  "browser.type_unused": "not used",
+ "browser.n_versions": "{n} versions",
  "browser.n_in_project": "{n} in project",
  "browser.import_types": "Import types from another project",
  "job.no_cancel": "This stage can't be stopped: wait for it to finish",

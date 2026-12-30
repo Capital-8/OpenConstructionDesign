@@ -182,6 +182,7 @@
  "browser.search_hint": "Αναζήτηση στο έργο…",
  "browser.unused": "Δεν χρησιμοποιούνται",
  "browser.type_unused": "δεν χρησιμοποιείται",
+ "browser.n_versions": "παραλλαγές: {n}",
  "browser.n_in_project": "{n} στο έργο",
  "browser.import_types": "Εισαγωγή τύπων από άλλο έργο",
  "job.no_cancel": "Αυτό το στάδιο δεν μπορεί να σταματήσει: περιμένετε να ολοκληρωθεί",

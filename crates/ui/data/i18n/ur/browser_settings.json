@@ -182,6 +182,7 @@
  "browser.search_hint": "پروجیکٹ تلاش کریں…",
  "browser.unused": "غیر استعمال شدہ",
  "browser.type_unused": "استعمال میں نہیں",
+ "browser.n_versions": "نسخے: {n}",
  "browser.n_in_project": "منصوبے میں {n}",
  "browser.import_types": "کسی دوسرے پروجیکٹ سے اقسام درآمد کریں",
  "job.no_cancel": "یہ مرحلہ روکا نہیں جا سکتا: ختم ہونے کا انتظار کریں",
