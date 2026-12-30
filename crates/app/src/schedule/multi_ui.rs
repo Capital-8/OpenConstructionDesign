@@ -149,10 +149,16 @@ fn form_of(d: &MultiDef) -> Form {
     }
 }
 
+/// The next free view number; that of a held form stays its own, also when its view is gone.
+fn free_id(ed: &Editor, defs: &[MultiDef], held: &[(String, Form)]) -> u32 {
+    let ids = held.iter().filter_map(|h| h.0.strip_prefix(super::views::PREFIX)?.parse::<u32>().ok());
+    super::views::new_id(ed, defs).max(ids.max().unwrap_or(0).saturating_add(1))
+}
+
 /// The form as a definition; `id` stays the view's own (a view without one gets the next).
-fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize) -> MultiDef {
+fn def_of(ed: &Editor, f: &Form, defs: &[MultiDef], sel: usize, held: &[(String, Form)]) -> MultiDef {
     let id = match defs.get(sel).map_or(0, |d| d.id) {
-        0 => super::views::new_id(ed, defs),
+        0 => free_id(ed, defs, held),
         n => n,
     };
     MultiDef {
@@ -288,7 +294,7 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
         let was = st.sel;
         st.leave();
         st.defs.push(MultiDef {
-            id: super::views::new_id(ed, &st.defs),
+            id: free_id(ed, &st.defs, &st.held),
             name: crate::tr_lang(ru, "schm.ui.default_name", &[("n", &n)]),
             cats: vec![Cat::Walls],
             columns: vec![ColSpec::Param("id".into()), ColSpec::Param("len".into())],
@@ -467,7 +473,7 @@ fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
 /// Stores the form as the selected definition. When that fails the old one stays, so the form still
 /// counts as unsaved.
 fn store_form(st: &mut WinState, ed: &mut Editor, f: &Form) -> bool {
-    let d = def_of(ed, f, &st.defs, st.sel);
+    let d = def_of(ed, f, &st.defs, st.sel, &st.held);
     let old = std::mem::replace(&mut st.defs[st.sel], d);
     st.msg = save_defs(ed, st);
     if st.msg.is_some() {
@@ -838,11 +844,11 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
     }
     let old = st.defs.clone();
     if let Some(f) = st.form.clone().filter(|_| st.dirty()) {
-        st.defs[st.sel] = def_of(ed, &f, &st.defs, st.sel);
+        st.defs[st.sel] = def_of(ed, &f, &st.defs, st.sel, &st.held);
     }
     for (k, f) in &st.held {
         let at = st.defs.iter().position(|d| super::views::key(d) == *k);
-        let d = def_of(ed, f, &st.defs, at.unwrap_or(usize::MAX));
+        let d = def_of(ed, f, &st.defs, at.unwrap_or(usize::MAX), &st.held);
         // a definition an undo took away comes back as a new one
         match at {
             Some(i) => st.defs[i] = d,
@@ -1186,6 +1192,37 @@ mod tests {
         assert!(st.defs.is_empty() && st.held.len() == 1);
         assert!(commit_drafts(&mut st, &mut e));
         assert_eq!(multi::load(&e)[0].name, "typed");
+    }
+
+    /// The number of a definition an undo took away is not given to another while its form is held:
+    /// neither New nor Save puts one form in place of another.
+    #[test]
+    fn a_held_form_never_lands_on_another_definition() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let list = |n: u32| (1..=n).map(|i| MultiDef { id: i, ..def(&format!("S{i}")) }).collect::<Vec<_>>();
+            multi::save(&mut e, &list(1)).unwrap();
+            multi::save(&mut e, &list(3)).unwrap();
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+            open_window();
+            let mut d = crate::layout_contract::driven_ctx();
+            for i in [2, 1] {
+                open_at(&super::super::views::key(&list(3)[i]));
+                pass(&mut d, &mut e, vec![]);
+                rename(&format!("typed {}", i + 1));
+            }
+            e.undo();
+            pass(&mut d, &mut e, vec![]);
+            assert_eq!((multi::load(&e).len(), draft_count()), (1, 2));
+            press(&mut d, &mut e, "New");
+            let name = WIN.with(|w| w.borrow().form.as_ref().unwrap().name.clone());
+            assert_eq!((name.as_str(), draft_count()), ("Schedule 2", 2));
+            assert!(save_drafts(&mut e));
+            let mut names: Vec<String> = multi::load(&e).into_iter().map(|d| d.name).collect();
+            names.sort();
+            assert_eq!(names, ["S1", "Schedule 2", "typed 2", "typed 3"]);
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
     }
 
     /// The window opened on a schedule with an old rule and one of a later version: a rule added
