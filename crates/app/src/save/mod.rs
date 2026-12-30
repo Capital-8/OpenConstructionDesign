@@ -12,7 +12,7 @@
 //! - GlobalIds: `export/guids.rs` gained two accessors; the exporter rewrites that file, keep both.
 //! - Back ends: `backend_for` picks Patch for an IFC source, else Rewrite; `Backend` may be replaced.
 
-pub mod chosen;
+pub pub(crate) mod chosen;
 mod guard;
 pub mod job;
 pub mod patch;
@@ -238,9 +238,9 @@ fn source_of(m: &Model) -> Option<SourceRef> {
 }
 
 /// Patch for an IFC source, which itself falls back to a rewrite; rewrite for everything else.
-fn backend_for(plan: &Resolved) -> Arc<dyn Backend> {
+fn backend_for(a: &EditorApp, plan: &Resolved) -> Arc<dyn Backend> {
     match &plan.source {
-        Some(s) if s.is_ifc => Arc::new(patch::Patch::new(s.clone(), plan.over_source)),
+        Some(s) if s.is_ifc && chosen::may_read_source(a, &s.path, &plan.target) => Arc::new(patch::Patch::new(s.clone(), plan.over_source)),
         _ => Arc::new(Rewrite),
     }
 }
@@ -412,12 +412,13 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
     // an old refusal card must not act on a plan that is no longer the current one
     a.save.refusal = None;
     if !plan.over_source {
-        if let Some(s) = plan
-            .source
-            .as_ref()
-            .filter(|s| same_path(&s.path, &plan.target))
-        {
-            let s = s.clone();
+        let found = plan.source.as_ref().map(|s| (s, chosen::same_file(&s.path, &plan.target)));
+        if let Some((s, found)) = found.filter(|(_, f)| *f != chosen::Same::No) {
+            let mut s = s.clone();
+            // the card then speaks of the chosen file, and a save onto it checks its content
+            if found == chosen::Same::Unsure {
+                s.path = plan.target.clone();
+            }
             if s.is_ifc {
                 a.save.confirm = Some(s);
                 a.save.confirm_writes = true;
@@ -433,7 +434,7 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
             .ok()
             .flatten()
             // the stored hash and journal describe the recorded file only, not another Save As target
-            .filter(|r| plan.record && same_path(Path::new(&r.path), &plan.target));
+            .filter(|r| plan.record && chosen::same_file(Path::new(&r.path), &plan.target) == chosen::Same::Yes);
     let mark = a.ed.save_mark();
     let (snapshot, temp) = match a.ed.project.work_path() {
         Some(w) => (w.to_path_buf(), None),
@@ -454,7 +455,7 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
         target: plan.target.clone(),
         backend: match a.save.export_schema.take() {
             Some(s) => Arc::new(job::RewriteAs(s)),
-            None => backend_for(&plan),
+            None => backend_for(a, &plan),
         },
         over_source: plan.over_source,
         last_hash: row
@@ -1281,6 +1282,18 @@ mod tests {
         assert!(chosen::silent(&a, &d.join("other.ifc")));
         assert!(!chosen::silent(&a, &d.join("notes.txt")));
         assert!(!chosen::silent(&a, Path::new(r"\\host.invalid\s\x.ifc")));
+    }
+
+    #[test]
+    fn a_source_from_elsewhere_is_read_only_when_chosen_here() {
+        let (mut a, d) = app("elsewhere");
+        add_content(&mut a);
+        let far = src(Path::new(r"\\host.invalid\s\House.ifc"), true);
+        let mut plan = to(&d.join("copy.ifc"));
+        plan.source = Some(far.clone());
+        assert_eq!(backend_for(&a, &plan).name(), "rewrite");
+        chosen::remember(&a.ed.model, &far.path);
+        assert_ne!(backend_for(&a, &plan).name(), "rewrite");
     }
 
     #[test]

@@ -606,6 +606,7 @@ pub fn reimport_ifc(a: &mut EditorApp, path: &Path, source: &str) {
         return;
     }
     a.src.assistant = None;
+    crate::save::chosen::picked_source(&a.ed.model, path);
     let p = path.to_path_buf();
     let lang = crate::ui_lang().code();
     let job = Job::spawn("job.title.import", move |c: &Arc<crate::jobs::Progress>| {

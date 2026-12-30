@@ -797,6 +797,8 @@ pub fn adopt(a: &mut EditorApp, b: Built) {
         return;
     }
     crate::project_ui::after_swap(a);
+    // the person picked this file: a later save may read it again
+    crate::save::chosen::picked_source(&a.ed.model, &source);
     super::summary::show_stored(a);
     a.welcome_closed = true;
     if a.chrome.start.open {

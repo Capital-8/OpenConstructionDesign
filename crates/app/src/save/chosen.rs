@@ -79,6 +79,13 @@ pub(crate) fn remember(m: &Model, target: &Path) {
     store::add(entry(m, target));
 }
 
+/// A source file the person opened: kept only for one on another computer, the only kind asked about.
+pub(crate) fn picked_source(m: &Model, source: &Path) {
+    if is_network_path(&source.to_string_lossy()) {
+        remember(m, source);
+    }
+}
+
 /// Both in one folder, compared as written: no disk is asked.
 fn beside(project: &Path, target: &Path) -> bool {
     let dir = |p: &Path| {
@@ -89,11 +96,101 @@ fn beside(project: &Path, target: &Path) -> bool {
     dir(project).is_some_and(|d| Some(d) == dir(target))
 }
 
+/// Test switch: the checks answer as if they were not there.
+fn plain() -> bool {
+    cfg!(test) && std::env::var_os("DDC_TEST_PLAIN").is_some()
+}
+
+/// Whether a stored source and the target the person chose are one file.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Same {
+    Yes,
+    No,
+    /// Two names that may lead to one file: ask.
+    Unsure,
+}
+
+/// A path as written, without the disk: whether it is on another computer, and its parts in
+/// lower case, the long prefix gone and dot segments resolved.
+fn written(p: &Path) -> (bool, Vec<String>) {
+    let mut s = p.to_string_lossy().replace('/', "\\").to_lowercase();
+    if let Some(rest) = [r"\\?\unc\", r"\\.\unc\", r"\??\unc\"].iter().find_map(|x| s.strip_prefix(x)) {
+        s = format!(r"\\{rest}");
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        s = rest.to_string();
+    }
+    let mut parts: Vec<String> = Vec::new();
+    for part in s.split('\\') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            x => parts.push(x.to_string()),
+        }
+    }
+    (s.starts_with(r"\\"), parts)
+}
+
+fn this_computer(server: &str) -> bool {
+    ["localhost", "127.0.0.1", "::1", "0--1.ipv6-literal.net"].contains(&server)
+        || std::env::var("COMPUTERNAME").is_ok_and(|n| n.eq_ignore_ascii_case(server))
+}
+
+/// `stored` is on another computer and is not asked; `chosen` is in its resolved form.
+fn by_name(stored: &Path, chosen: &Path) -> Same {
+    let (a_far, a) = written(stored);
+    let (b_far, b) = written(chosen);
+    if a == b && a_far == b_far {
+        return Same::Yes;
+    }
+    if a.last() != b.last() {
+        return Same::No;
+    }
+    let open = if b_far {
+        // inside one share the written folders say it; another server or share may be the same
+        a.get(..2) != b.get(..2)
+    } else {
+        a.first().is_some_and(|s| this_computer(s))
+    };
+    if open {
+        Same::Unsure
+    } else {
+        Same::No
+    }
+}
+
+/// Is `target`, just chosen, the `stored` source? Only the chosen path is asked when the source
+/// is on another computer.
+pub(crate) fn same_file(stored: &Path, target: &Path) -> Same {
+    let yes_no = |y| if y { Same::Yes } else { Same::No };
+    if plain() || !is_network_path(&stored.to_string_lossy()) {
+        return yes_no(crate::project::same_path(stored, target));
+    }
+    // a file that is not there yet is nobody's source; a mapped drive resolves to its share
+    match std::fs::canonicalize(target) {
+        Ok(full) => by_name(stored, &full),
+        Err(_) => yes_no(written(stored) == written(target)),
+    }
+}
+
+/// The source may be read: it is on this computer, was chosen here, or sits on a server the
+/// person is working with already (the target, the project).
+pub(crate) fn may_read_source(a: &EditorApp, source: &Path, target: &Path) -> bool {
+    if plain() || !is_network_path(&source.to_string_lossy()) || store::read().contains(&entry(&a.ed.model, source)) {
+        return true;
+    }
+    let server = |p: &Path| {
+        let (far, parts) = written(p);
+        parts.into_iter().next().filter(|_| far)
+    };
+    let from = server(source);
+    from.is_some() && (server(target) == from || a.ed.project.path().and_then(server) == from)
+}
+
 /// A save to `target` needs no dialog.
 pub(crate) fn silent(a: &EditorApp, target: &Path) -> bool {
-    // test switch
-    #[cfg(test)]
-    if std::env::var_os("DDC_TEST_PLAIN").is_some() {
+    if plain() {
         return true;
     }
     let read: BTreeSet<String> = store::read();
@@ -111,5 +208,28 @@ pub(crate) fn silent(a: &EditorApp, target: &Path) -> bool {
             a.ed.project.recovered_from().is_none()
                 && a.ed.model.save_target(super::FORMAT).ok().flatten().is_none()
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_source_elsewhere_is_compared_by_name() {
+        let d = std::env::temp_dir().join(format!("ddc-same-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        let here = d.join("x.ifc");
+        std::fs::write(&here, b"x").unwrap();
+        // this computer under another name: cannot be told from the written form
+        assert_eq!(same_file(Path::new(r"\\localhost\s\x.ifc"), &here), Same::Unsure);
+        assert_eq!(same_file(Path::new(r"\\host.invalid\s\x.ifc"), &here), Same::No);
+        assert_eq!(same_file(Path::new(r"\\localhost\s\y.ifc"), &here), Same::No);
+        assert_eq!(same_file(Path::new(r"\\host.invalid\s\new.ifc"), &d.join("new.ifc")), Same::No);
+        let name = Path::new(r"\\srv\s\a\x.ifc");
+        assert_eq!(by_name(name, Path::new(r"\\?\UNC\SRV\s\a\X.ifc")), Same::Yes);
+        assert_eq!(by_name(name, Path::new(r"\\srv\s\b\x.ifc")), Same::No);
+        assert_eq!(by_name(name, Path::new(r"\\10.0.0.1\s\a\x.ifc")), Same::Unsure);
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
