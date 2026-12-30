@@ -6,6 +6,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.6
 
 - Elevation marks and angles read on screen as they are printed on sheets.
+- A dimension picked along a slanted wall measures the wall itself; before, it gave the horizontal or vertical projection.
 
 ## 2.1.5 (2026-12-30)
 
