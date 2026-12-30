@@ -262,6 +262,14 @@ fn rule_geo(kind: usize, a: usize, b: usize, sk: &ProfileSketch) -> Option<Geo> 
 }
 
 /// Status-line text: degrees of freedom with the verdict colour.
+/// A value still open in its field counts without Enter.
+fn typed_value(p: &mut Panel, names: &dyn Fn(&str) -> Option<Q>) -> Result<(), ValueError> {
+    if p.editing.is_some() {
+        p.commit(names)?;
+    }
+    Ok(())
+}
+
 pub fn status_label(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, p: &Panel) {
     let Some((dof, v)) = p.status() else {
         return;
@@ -546,12 +554,18 @@ pub fn show(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, proje
             .on_hover_text(cat.t("profile_sketch.use_profile_tip"))
             .clicked()
         {
-            match p.sk.profile_json() {
-                Ok(j) => {
-                    s.f.s_json = j;
-                    p.err = None;
+            match typed_value(p, &names) {
+                Err(e) => {
+                    let (k, m) = value_err(&e);
+                    p.err = Some(cat.tf(k, &[("msg", &m)]));
                 }
-                Err(e) => p.err = Some(cat.t(&format!("profile_sketch.err.profile.{}", e.key()))),
+                Ok(()) => match p.sk.profile_json() {
+                    Ok(j) => {
+                        s.f.s_json = j;
+                        p.err = None;
+                    }
+                    Err(e) => p.err = Some(cat.t(&format!("profile_sketch.err.profile.{}", e.key()))),
+                },
             }
         }
     });
@@ -582,6 +596,17 @@ mod tests {
             Ok::<_, ()>(sk.analyze())
         })
         .unwrap();
+    }
+
+    #[test]
+    fn a_typed_dimension_counts_without_enter() {
+        let mut p = Panel::default();
+        square(&mut p);
+        let t = p.place_dim(0, 1, [0.0, -0.2]).unwrap();
+        p.edit_text = "700mm".into();
+        typed_value(&mut p, &none).unwrap();
+        assert_eq!(p.editing, None);
+        assert_eq!(p.sk.dim(t).unwrap().text, "700mm");
     }
 
     #[test]
