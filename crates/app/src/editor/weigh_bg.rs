@@ -45,7 +45,10 @@ impl WeighJob {
 impl Editor {
     /// One step per frame, after the check of the model just opened.
     pub(crate) fn weigh_step(&mut self) {
-        if crate::ai::apply_job::away() || !self.model.sql().is_autocommit() || self.index_job.pending() {
+        if crate::ai::apply_job::away() || !self.model.sql().is_autocommit()
+            || self.index_job.pending()
+            || self.heavy.is_some()
+        {
             return;
         }
         if let Some((job, since)) = &mut self.weigh_job.job {

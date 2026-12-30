@@ -51,6 +51,7 @@ impl Model {
             serial: crate::trial::next_serial(),
             finite_bg: Default::default(),
             curtains_old: Default::default(),
+            weighed: None,
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         })
