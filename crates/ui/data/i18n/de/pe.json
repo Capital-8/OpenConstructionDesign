@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Nicht gespeichert: Parameter {name} prüfen. Name und Art bleiben unverändert, ein neuer Parameter braucht einen eigenen Namen.",
  "pe.family_parameters": "Familienparameter",
  "pe.parameters": "Parameter",
  "pe.types": "Typen",

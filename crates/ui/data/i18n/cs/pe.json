@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Neuloženo: zkontrolujte parametr {name}. Jeho název a druh zůstávají a nový parametr potřebuje vlastní název.",
  "pe.family_parameters": "Parametry rodiny",
  "pe.parameters": "Parametry",
  "pe.types": "Typy",

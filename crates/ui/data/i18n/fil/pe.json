@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Hindi na-save: tingnan ang parameter na {name}. Hindi nagbabago ang pangalan at uri nito, at kailangan ng bagong parameter ang sarili nitong pangalan.",
  "pe.family_parameters": "Parameter ng family",
  "pe.parameters": "Mga parameter",
  "pe.types": "Mga type",

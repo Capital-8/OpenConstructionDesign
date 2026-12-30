@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Kaydedilmedi: {name} parametresini kontrol edin. Adı ve cinsi aynı kalır, yeni parametrenin kendine ait bir adı olmalıdır.",
  "pe.family_parameters": "Aile parametreleri",
  "pe.parameters": "Parametreler",
  "pe.types": "Tipler",

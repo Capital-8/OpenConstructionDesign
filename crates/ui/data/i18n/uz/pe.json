@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Saqlanmadi: {name} parametrini tekshiring. Uning nomi va turi o‘zgarmaydi, yangi parametrga esa o‘z nomi kerak.",
  "pe.family_parameters": "Oila parametrlari",
  "pe.parameters": "Parametrlar",
  "pe.types": "Turlar",

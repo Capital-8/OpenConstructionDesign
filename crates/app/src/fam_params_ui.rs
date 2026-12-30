@@ -85,7 +85,7 @@ pub fn shown(f: &Family, name: &str, tv: &[(String, Value)], iv: &[(String, Valu
 }
 
 /// A typed value as definition text: a bare number in a length field takes the display unit.
-fn value_src(kind: Kind, s: &str) -> Result<String, String> {
+pub(crate) fn value_src(kind: Kind, s: &str) -> Result<String, String> {
     let s = s.trim();
     if kind.is_text() {
         return Ok(format!("\"{}\"", s.trim_matches('"').replace('"', "'")));

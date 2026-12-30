@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Ei salvestatud: kontrollige parameetrit {name}. Selle nimi ja liik jäävad samaks ning uus parameeter vajab oma nime.",
  "pe.family_parameters": "Perekonna parameetrid",
  "pe.parameters": "Parameetrid",
  "pe.types": "Tüübid",

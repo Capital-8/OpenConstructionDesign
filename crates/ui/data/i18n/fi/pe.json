@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Ei tallennettu: tarkista parametri {name}. Sen nimi ja laji pysyvät ennallaan, ja uusi parametri tarvitsee oman nimen.",
  "pe.family_parameters": "Perheparametrit",
  "pe.parameters": "Parametrit",
  "pe.types": "Tyypit",

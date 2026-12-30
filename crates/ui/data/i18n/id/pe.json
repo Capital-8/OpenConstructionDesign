@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Tidak disimpan: periksa parameter {name}. Nama dan jenisnya tetap, dan parameter baru memerlukan nama sendiri.",
  "pe.family_parameters": "Parameter family",
  "pe.parameters": "Parameter",
  "pe.types": "Tipe",

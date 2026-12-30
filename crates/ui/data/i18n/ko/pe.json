@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "저장되지 않음: 매개변수 {name}을(를) 확인하세요. 이름과 종류는 그대로이며 새 매개변수에는 고유한 이름이 필요합니다.",
  "pe.family_parameters": "패밀리 매개변수",
  "pe.parameters": "매개변수",
  "pe.types": "유형",

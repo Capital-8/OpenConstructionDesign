@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Chưa lưu: hãy kiểm tra tham số {name}. Tên và loại của nó giữ nguyên, tham số mới cần có tên riêng.",
  "pe.family_parameters": "Tham số họ",
  "pe.parameters": "Tham số",
  "pe.types": "Loại",

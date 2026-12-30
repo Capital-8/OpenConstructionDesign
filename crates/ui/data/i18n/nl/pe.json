@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Niet opgeslagen: controleer parameter {name}. Naam en soort blijven zoals ze zijn, en een nieuwe parameter heeft een eigen naam nodig.",
  "pe.family_parameters": "Familieparameters",
  "pe.parameters": "Parameterlijst",
  "pe.types": "Typen",

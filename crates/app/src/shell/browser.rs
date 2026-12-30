@@ -120,14 +120,30 @@ fn change_type(app: &mut EditorApp) {
 
 fn open_params(app: &mut EditorApp) {
     let m = &app.ed.model;
-    let fam = m
-        .families()
-        .ok()
-        .and_then(|v| v.first().and_then(|(id, _)| m.family(*id).ok()))
+    let selected = match app.ed.selection.first() {
+        Some(&Sel::Comp(id)) => Some(id),
+        Some(&Sel::Opening(id)) => m.opening_component(id).ok().flatten(),
+        _ => None,
+    };
+    let fam = selected
+        .and_then(|id| crate::fam_params_ui::family_of(m, id))
+        .or_else(|| m.families().ok().and_then(|v| v.first().map(|f| f.0)))
+        .and_then(|id| stored_family(m, id).ok())
         .or_else(|| ddc_model::library().ok().and_then(|v| v.into_iter().next()));
     if let Some(f) = fam {
         with(|s| s.params = Some(Draft::from_family(&f)));
     }
+}
+
+/// The project family with the type sizes it holds now: the definition keeps only those it was loaded with.
+fn stored_family(m: &Model, fid: i64) -> Result<ddc_geom::component::Family, ddc_model::Error> {
+    let mut f = m.family(fid)?;
+    f.types = m
+        .comp_types(fid)?
+        .into_iter()
+        .map(|(id, name)| Ok(ddc_geom::component::FamilyType { name, values: m.comp_type_values(id)? }))
+        .collect::<Result<_, ddc_model::Error>>()?;
+    Ok(f)
 }
 
 fn open_library(_: &mut EditorApp) {
@@ -506,7 +522,95 @@ pub fn load_family(ed: &mut crate::editor::Editor, name: &str, c: &Catalog) -> b
     r.is_ok()
 }
 
-/// Parameter editor OK: type-size values of a project family in a single operation.
+/// What the parameter editor changed: parameter lines, and per type the cells that differ.
+#[derive(Default)]
+struct ParamSave {
+    params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
+    /// Type name, the parameters whose cell changed, their new values (none: the default again).
+    types: Vec<(String, Vec<String>, Vec<(String, ddc_geom::component::Value)>)>,
+}
+
+fn save_plan(f: &ddc_geom::component::Family, d: &Draft, c: &Catalog) -> Result<ParamSave, String> {
+    let base = Draft::from_family(f);
+    let refused = |name: &str| c.tf("pe.rename_refused", &[("name", name)]);
+    // rows are only ever added: the ones before keep their place, so a changed name is a rename
+    for (i, was) in base.rows.iter().enumerate() {
+        if d.rows.get(i).is_none_or(|now| now.name != was.name || now.kind != was.kind) {
+            return Err(refused(&was.name));
+        }
+    }
+    let mut plan = ParamSave::default();
+    for (i, r) in d.rows.iter().enumerate() {
+        if base.rows.get(i) == Some(r) {
+            continue;
+        }
+        // a new row with a taken name would silently edit the parameter that has it
+        if i >= base.rows.len() && (f.param_shown(r.name.trim()).is_some() || d.rows[..i].iter().any(|x| x.name.trim() == r.name.trim())) {
+            return Err(refused(&r.name));
+        }
+        let formula = r.formula.trim().trim_start_matches('=').trim();
+        let tail = if formula.is_empty() {
+            crate::fam_params_ui::value_src(r.kind, &r.value)?
+        } else {
+            format!("= {formula}")
+        };
+        plan.params.push((r.name.trim().to_string(), r.kind, r.instance, tail));
+    }
+    for ((name, cells), (_, values)) in d.types.iter().zip(d.type_values()?) {
+        let was = base.types.iter().find(|t| t.0 == *name);
+        let changed: Vec<String> = d
+            .rows
+            .iter()
+            .enumerate()
+            .filter(|(i, r)| {
+                let settable = !r.instance && r.formula.trim().is_empty();
+                let old = was.and_then(|t| t.1.get(*i)).map_or("", |x| x.trim());
+                settable && cells.get(*i).map_or("", |x| x.trim()) != old
+            })
+            .map(|(_, r)| r.name.trim().to_string())
+            .collect();
+        if was.is_none() || !changed.is_empty() {
+            let values = values.into_iter().filter(|v| changed.contains(&v.0)).collect();
+            plan.types.push((name.clone(), changed, values));
+        }
+    }
+    Ok(plan)
+}
+
+fn write_params(m: &mut Model, fid: i64, plan: &ParamSave) -> Result<(), ddc_model::Error> {
+    // a formula may name a parameter that a later line adds: repeat while something gets in
+    let mut left: Vec<_> = plan.params.iter().collect();
+    while !left.is_empty() {
+        let (mut again, mut why) = (vec![], None);
+        let before = left.len();
+        for p in left {
+            if let Err(e) = m.family_set_param(fid, &p.0, p.1, p.2, &p.3) {
+                why = Some(e);
+                again.push(p);
+            }
+        }
+        match why {
+            Some(e) if again.len() == before => return Err(e),
+            _ => left = again,
+        }
+    }
+    let mut rows = vec![];
+    for (name, changed, values) in &plan.types {
+        let mut all = match m.comp_type_id(fid, name.trim())? {
+            Some(id) => m.comp_type_values(id)?,
+            None => vec![],
+        };
+        all.retain(|v| !changed.contains(&v.0));
+        all.extend(values.iter().cloned());
+        rows.push((name.clone(), all));
+    }
+    if !rows.is_empty() {
+        m.set_comp_types(fid, &rows)?;
+    }
+    Ok(())
+}
+
+/// Parameter editor OK: parameter rows and type sizes of a project family in a single operation.
 /// A family that exists only in the library must first be loaded into the project. `false` keeps the window open.
 pub fn save_params(ed: &mut crate::editor::Editor, d: &Draft, c: &Catalog) -> bool {
     let fid = match ed.model.family_id(&d.family) {
@@ -516,15 +620,21 @@ pub fn save_params(ed: &mut crate::editor::Editor, d: &Draft, c: &Catalog) -> bo
             return false;
         }
     };
-    let types = match d.type_values() {
-        Ok(t) => t,
-        Err(e) => {
-            ed.status = Some(e);
+    let plan = stored_family(&ed.model, fid)
+        .map_err(|e| crate::said(&e))
+        .and_then(|f| save_plan(&f, d, c));
+    let plan = match plan {
+        Ok(p) => p,
+        Err(why) => {
+            ed.status = Some(why);
             return false;
         }
     };
+    if plan.params.is_empty() && plan.types.is_empty() {
+        return true;
+    }
     let f = crate::editor::OpFn(std::sync::Arc::new(move |m: &mut ddc_model::Model| {
-        m.set_comp_types(fid, &types)
+        write_params(m, fid, &plan)
     }));
     match ed.run_op(f) {
         Ok(()) => {
@@ -542,7 +652,7 @@ pub fn save_params(ed: &mut crate::editor::Editor, d: &Draft, c: &Catalog) -> bo
 /// A family found in neither counts as edited, so the question still asks.
 fn params_dirty(m: &Model, d: &Draft) -> bool {
     let base = match m.family_id(&d.family) {
-        Ok(Some(id)) => m.family(id).ok(),
+        Ok(Some(id)) => stored_family(m, id).ok(),
         _ => ddc_model::library()
             .ok()
             .and_then(|v| v.into_iter().find(|f| f.name == d.family)),
@@ -1691,7 +1801,7 @@ pub fn lane_c(
             with(|s| type_dialog::open_in(&mut s.type_dlg, d, &ed.model));
         }
         Some(Do::Edit(Act::Comp(fid, _))) => {
-            if let Ok(f) = ed.model.family(fid) {
+            if let Ok(f) = stored_family(&ed.model, fid) {
                 with(|s| s.params = Some(Draft::from_family(&f)));
             }
         }
@@ -1898,6 +2008,10 @@ pub(crate) fn seed_params_draft_for_test(ed: &Editor) -> String {
     with(|s| s.params = Some(d));
     f.name
 }
+
+#[cfg(test)]
+#[path = "param_save_tests.rs"]
+mod param_save_tests;
 
 #[cfg(test)]
 mod tests {
