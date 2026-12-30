@@ -96,15 +96,24 @@ pub fn sel_of(table: &str, element: i64) -> Option<Sel> {
     }
 }
 
-fn selected(ed: &Editor, table: &str, element: i64) -> bool {
-    if ed.selection.is_empty() {
-        return false;
+/// The selection as sets: every primitive asks on every frame.
+struct Picked {
+    sels: std::collections::HashSet<Sel>,
+    /// Curtain walls with a selected panel.
+    panels: std::collections::HashSet<i64>,
+}
+
+impl Picked {
+    fn new(selection: &[Sel]) -> Self {
+        let panels = selection.iter().filter_map(|s| if let Sel::Panel(i, _) = *s { Some(i) } else { None });
+        Picked { sels: selection.iter().copied().collect(), panels: panels.collect() }
     }
-    let own = sel_of(table, element);
-    ed.selection.iter().any(|s| match *s {
-        Sel::Panel(i, _) => table == "curtain_wall" && i == element,
-        s => own == Some(s),
-    })
+
+    fn has(&self, table: &str, element: i64) -> bool {
+        !self.sels.is_empty()
+            && (table == "curtain_wall" && self.panels.contains(&element)
+                || sel_of(table, element).is_some_and(|s| !matches!(s, Sel::Panel(..)) && self.sels.contains(&s)))
+    }
 }
 
 /// Bounding box of all drawing primitives.
@@ -1014,8 +1023,9 @@ impl SectionView {
                 );
             }
         }
+        let picked = Picked::new(&ed.selection);
         let col_of = |tb: &str, el: i64, base: Color32| {
-            if selected(ed, tb, el) {
+            if picked.has(tb, el) {
                 t.accent
             } else if hot.is_some_and(|h| h.0 == tb && h.1 == el) {
                 t.ov().hover
@@ -1055,7 +1065,7 @@ impl SectionView {
                 let mut all: Vec<Vec<Pos2>> = vec![rings.iter().map(|&q| to_s(q)).collect()];
                 all.extend(holes.iter().map(|h| h.iter().map(|&q| to_s(q)).collect()));
                 let k = mat_class(material);
-                let sel = selected(ed, table, *element);
+                let sel = picked.has(table, *element);
                 let is_hot = hot == Some((*table, *element));
                 let base = gfx.fill_at(table, *element, cut_color(material, &gfx, t));
                 let fill = t.ov().state_fill(sel, base);
@@ -1224,10 +1234,10 @@ impl SectionView {
                 let at = |q: (f64, f64)| to_s((q.0 + v.x, q.1 + v.y));
                 for p in &d.prims {
                     match p {
-                        ViewPrim::Edge { table, element, a, b, .. } if selected(ed, table, *element) => {
+                        ViewPrim::Edge { table, element, a, b, .. } if picked.has(table, *element) => {
                             painter.line_segment([at(*a), at(*b)], ghost);
                         }
-                        ViewPrim::SectionCut { table, element, rings, .. } if selected(ed, table, *element) => {
+                        ViewPrim::SectionCut { table, element, rings, .. } if picked.has(table, *element) => {
                             painter.add(egui::Shape::closed_line(rings.iter().map(|q| at(*q)).collect(), ghost));
                         }
                         _ => {}
