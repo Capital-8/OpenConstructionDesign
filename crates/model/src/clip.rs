@@ -2799,6 +2799,19 @@ impl<'a> Paster<'a> {
     }
 
     /// Snapshot row in target coordinates and ids; `None` if it cannot be placed.
+    /// An opening's number is its own: a copy gets none while the number is in use, and an
+    /// instance updated from a group definition keeps the one it has.
+    fn mark_is_held(&self, cols: &[String], row: &[Value]) -> Result<bool, Error> {
+        let at = |c: &str| cols.iter().position(|x| x == c).map(|i| &row[i]);
+        if at("kind").and_then(text) != Some("opening") || at("key").and_then(text) != Some("mark") {
+            return Ok(false);
+        }
+        let Some(value) = at("value") else { return Ok(false) };
+        let sql = "SELECT 1 FROM prop p JOIN opening o ON o.id=p.ref \
+                   WHERE p.kind='opening' AND p.key='mark' AND p.value=?1";
+        Ok(self.db.prepare_cached(sql)?.exists([value])?)
+    }
+
     fn place(
         &mut self,
         s: &Spec,
@@ -2816,7 +2829,7 @@ impl<'a> Paster<'a> {
             self.skip(s.t, id, why);
             return Ok(None);
         }
-        if s.t == "prop" && self.key_is_held(cols, row)? {
+        if s.t == "prop" && (self.key_is_held(cols, row)? || self.mark_is_held(cols, row)?) {
             return Ok(None);
         }
         let mut v = row.to_vec();
@@ -3275,8 +3288,10 @@ impl<'a> Paster<'a> {
                             &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2", s.t),
                             vec![Value::Text(t.clone()), Value::Integer(*new)],
                         );
+                        // an instance's own door number is no part of the definition
+                        let keep = if s.t == "prop" { " AND NOT (kind='opening' AND key='mark')" } else { "" };
                         self.db.execute(
-                            &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2", s.t),
+                            &format!("DELETE FROM {} WHERE {kc}=?1 AND {rc}=?2{keep}", s.t),
                             rusqlite::params![t, new],
                         )?;
                     }
@@ -3365,7 +3380,16 @@ impl<'a> Paster<'a> {
                         snaps.save(db, s.t, c, n)?;
                         let mut a = args;
                         a.push(Value::Integer(n));
+                        // a room's number is its own, not the definition's
+                        let number: Option<String> = if s.t == "room" {
+                            db.query_row("SELECT number FROM room WHERE id=?1", [n], |r| r.get(0)).ok()
+                        } else {
+                            None
+                        };
                         u.execute(params_from_iter(a.iter()))?;
+                        if let Some(number) = number {
+                            db.execute("UPDATE room SET number=?2 WHERE id=?1", rusqlite::params![n, number])?;
+                        }
                         (n, false)
                     }
                     _ => {
@@ -3378,6 +3402,9 @@ impl<'a> Paster<'a> {
                 let Some(o) = old else { continue };
                 if is_new {
                     self.map.entry(s.t.to_string()).or_default().insert(o, new);
+                    if s.t == "room" && number_taken(db, new)? {
+                        crate::rooms::renumber_copy(db, new)?;
+                    }
                 }
                 self.after_row(s, row, &r.cols, new)?;
             }
@@ -3431,6 +3458,13 @@ impl<'a> Paster<'a> {
         }
         Ok(())
     }
+}
+
+/// Whether another room of its level has the number of room `id`.
+fn number_taken(db: &Connection, id: i64) -> Result<bool, Error> {
+    let sql = "SELECT 1 FROM room a JOIN room b ON b.level=a.level AND b.number=a.number AND b.id<>a.id \
+               WHERE a.id=?1 AND a.number<>''";
+    Ok(db.prepare_cached(sql)?.exists([id])?)
 }
 
 fn paste_in(
