@@ -13,6 +13,7 @@ use ddc_ui::theme::{layout, space, Role};
 use ddc_ui::widgets;
 use ddc_ui::Theme;
 use egui::{self, RichText};
+use super::wall_type_editor::{type_list, LIST_W};
 use std::sync::Arc;
 
 /// System type family.
@@ -95,6 +96,34 @@ pub struct TypeDraft {
     u: Units,
     /// Another type asked for from outside (picker, browser) while this draft had edits.
     want: Option<(Fam, i64)>,
+    list: MemberList,
+}
+
+/// The section types beside the fields: read at one revision of the model.
+#[derive(Clone, Debug, PartialEq)]
+struct MemberList {
+    types: Vec<ddc_model::TypeEntry>,
+    at: Option<u64>,
+    query: String,
+    /// The list scrolls to the edited type in its next frame.
+    reveal: bool,
+}
+
+impl Default for MemberList {
+    fn default() -> Self {
+        MemberList { types: vec![], at: None, query: String::new(), reveal: true }
+    }
+}
+
+impl MemberList {
+    fn refresh(&mut self, ed: &Editor) {
+        if self.at == Some(ed.revision) {
+            return;
+        }
+        self.types = ed.model.type_catalog(ddc_model::TypeKind::Member).unwrap_or_default();
+        self.types.sort_by(|a, b| crate::schedule::natural(&a.name, &b.name).then(a.id.cmp(&b.id)));
+        self.at = Some(ed.revision);
+    }
 }
 
 /// Opens `d` in the dialog slot. A draft with unsaved edits is never replaced from outside:
@@ -284,7 +313,15 @@ impl TypeDraft {
             error: None,
             u,
             want: None,
+            list: MemberList::default(),
         }
+    }
+
+    /// Another type in the window; its search and place in the list stay.
+    fn turn_to(&mut self, new: TypeDraft) {
+        let list = std::mem::take(&mut self.list);
+        *self = new;
+        self.list = MemberList { reveal: false, ..list };
     }
 
     /// True when the draft differs from what the model holds for this type now.
@@ -949,6 +986,17 @@ pub fn window(
     let mut switch: Option<Target> = None;
     let mut close = false;
     let (mut ok, mut apply_now, mut dup) = (false, false, false);
+    let (member, on, mut picked) = (d.fam == Fam::Member, d.id, None);
+    let mut list = std::mem::take(&mut d.list);
+    if member {
+        list.refresh(ed);
+    }
+    // the button says how many placed elements it changes
+    let uses = list.types.iter().find(|t| member && t.id == on).map_or(0, |t| t.uses);
+    let ok_text = match uses {
+        0 => "OK".to_owned(),
+        n => crate::tr_lang(ru, "wall_type.wt.apply_n", &[("n", n.to_string().as_str())]),
+    };
     // the full name stays in the Name field below; a long one must not widen the title bar
     let title = format!(
         "{} — {}: {}",
@@ -959,184 +1007,204 @@ pub fn window(
     kit::Dialog::new("type_properties", title, kit::DialogSize::Wide)
         .open(&mut open)
         .show(ctx, |ui| {
-            let fam_items: Vec<&str> = FAMS.iter().map(|f| f.label(ru)).collect();
-            let types = types_by_name(&ed.model, d.fam);
-            let type_items: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
-            let vw = layout::PROP_VALUE * 2.0;
-            let lu = crate::units::unit_label_in(u, crate::units::lang_of(ru));
-            let rows = d.params(&ed.model, u, ru);
-            let (l_fam, l_type, l_name) = (
-                crate::tr_str(ru, "type_dialog.typedial.family"),
-                crate::tr_str(ru, "type_dialog.panels.type"),
-                crate::tr_str(ru, "type_dialog.typedial.name"),
-            );
-            let (h_par, h_val) = (
-                crate::tr_str(ru, "type_dialog.typedial.h_param"),
-                crate::tr_str(ru, "type_dialog.typedial.h_value"),
-            );
-            let mut keys: Vec<(&str, Role)> =
-                [l_fam, l_type, l_name, h_par].into_iter().map(|k| (k, Role::Label)).collect();
-            keys.extend(rows.iter().map(|p| (p.name.as_str(), Role::Body)));
-            let kw = key_width(ui, th, &keys);
-            // one grid for the head and the parameters: keys, values and the Duplicate button
-            // each keep one column, so every row starts and ends at the same x
-            // a form: read right to left its cells run button, value, name
-            let turned = ui.layout().prefer_right_to_left();
-            let lead = |ui: &mut egui::Ui, role: Role, text: &str| {
-                if turned {
-                    ui.allocate_space(egui::Vec2::ZERO);
-                } else {
-                    key_cell(ui, th, role, text, kw, false);
-                }
-            };
-            let tail = |ui: &mut egui::Ui, role: Role, text: &str| {
-                if turned {
-                    key_cell(ui, th, role, text, kw, true);
-                }
-            };
-            egui::Grid::new("c.td.grid")
-                .num_columns(3)
-                .min_col_width(0.0)
-                .min_row_height(th.d().control)
-                .spacing([space::MD, space::SM])
-                .show_sided(ui, "c.td.grid", |ui| {
-                    lead(ui, Role::Label, l_fam);
-                    let mut fi = FAMS.iter().position(|f| *f == d.fam).unwrap_or(0);
-                    let r = widgets::dropdown(ui, th, "c.td.fam", &mut fi, &fam_items, Some(vw));
-                    note_cell(ui, l_fam, r.rect, 'd');
-                    if r.changed() {
-                        switch = Some(Target::Type(FAMS[fi], -1));
+            let mut fields = |ui: &mut egui::Ui| {
+                let fam_items: Vec<&str> = FAMS.iter().map(|f| f.label(ru)).collect();
+                let types = types_by_name(&ed.model, d.fam);
+                let type_items: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
+                let vw = layout::PROP_VALUE * 2.0;
+                let lu = crate::units::unit_label_in(u, crate::units::lang_of(ru));
+                let rows = d.params(&ed.model, u, ru);
+                let (l_fam, l_type, l_name) = (
+                    crate::tr_str(ru, "type_dialog.typedial.family"),
+                    crate::tr_str(ru, "type_dialog.panels.type"),
+                    crate::tr_str(ru, "type_dialog.typedial.name"),
+                );
+                let (h_par, h_val) = (
+                    crate::tr_str(ru, "type_dialog.typedial.h_param"),
+                    crate::tr_str(ru, "type_dialog.typedial.h_value"),
+                );
+                let mut keys: Vec<(&str, Role)> =
+                    [l_fam, l_type, l_name, h_par].into_iter().map(|k| (k, Role::Label)).collect();
+                keys.extend(rows.iter().map(|p| (p.name.as_str(), Role::Body)));
+                let kw = key_width(ui, th, &keys);
+                // one grid for the head and the parameters: keys, values and the Duplicate button
+                // each keep one column, so every row starts and ends at the same x
+                // a form: read right to left its cells run button, value, name
+                let turned = ui.layout().prefer_right_to_left();
+                let lead = |ui: &mut egui::Ui, role: Role, text: &str| {
+                    if turned {
+                        ui.allocate_space(egui::Vec2::ZERO);
+                    } else {
+                        key_cell(ui, th, role, text, kw, false);
                     }
-                    tail(ui, Role::Label, l_fam);
-                    ui.end_row();
-                    let hook = crate::tr_str(ru, "type_dialog.typedial.systems_are_created_in");
-                    let en = d.editable() && d.fam != Fam::Mep;
-                    let mut duplicate = |ui: &mut egui::Ui| {
-                        let r = ui
-                            .add_enabled_ui(en, |ui| {
-                                widgets::Button::secondary(crate::tr_str(ru, "type_dialog.typedial.duplicate"))
+                };
+                let tail = |ui: &mut egui::Ui, role: Role, text: &str| {
+                    if turned {
+                        key_cell(ui, th, role, text, kw, true);
+                    }
+                };
+                egui::Grid::new("c.td.grid")
+                    .num_columns(3)
+                    .min_col_width(0.0)
+                    .min_row_height(th.d().control)
+                    .spacing([space::MD, space::SM])
+                    .show_sided(ui, "c.td.grid", |ui| {
+                        lead(ui, Role::Label, l_fam);
+                        let mut fi = FAMS.iter().position(|f| *f == d.fam).unwrap_or(0);
+                        let r = widgets::dropdown(ui, th, "c.td.fam", &mut fi, &fam_items, Some(vw));
+                        note_cell(ui, l_fam, r.rect, 'd');
+                        if r.changed() {
+                            switch = Some(Target::Type(FAMS[fi], -1));
+                        }
+                        tail(ui, Role::Label, l_fam);
+                        ui.end_row();
+                        let hook = crate::tr_str(ru, "type_dialog.typedial.systems_are_created_in");
+                        let en = d.editable() && d.fam != Fam::Mep;
+                        let mut duplicate = |ui: &mut egui::Ui| {
+                            let r = ui
+                                .add_enabled_ui(en, |ui| {
+                                    widgets::Button::secondary(crate::tr_str(ru, "type_dialog.typedial.duplicate"))
+                                        .show(ui, th)
+                                })
+                                .inner;
+                            if r.why_hover(hook).clicked() {
+                                dup = true;
+                            }
+                        };
+                        if turned {
+                            duplicate(ui);
+                        } else {
+                            key_cell(ui, th, Role::Label, l_type, kw, false);
+                        }
+                        let mut ti = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
+                        let r = widgets::dropdown(ui, th, "c.td.type", &mut ti, &type_items, Some(vw));
+                        note_cell(ui, l_type, r.rect, 'd');
+                        if r.changed() {
+                            switch = Some(Target::Type(d.fam, types[ti].0));
+                        }
+                        if turned {
+                            key_cell(ui, th, Role::Label, l_type, kw, true);
+                        } else {
+                            duplicate(ui);
+                        }
+                        ui.end_row();
+                        lead(ui, Role::Label, l_name);
+                        let out = crate::off_why::gate(ui, d.editable(), "locked", |ui| {
+                                widgets::TextField::new(&mut d.name)
+                                    .id_salt("c.td.name")
+                                    .width(vw)
+                                    .labelled_by(egui::Id::new("c.td.name.lbl"), l_name)
                                     .show(ui, th)
                             })
                             .inner;
-                        if r.why_hover(hook).clicked() {
-                            dup = true;
-                        }
-                    };
-                    if turned {
-                        duplicate(ui);
-                    } else {
-                        key_cell(ui, th, Role::Label, l_type, kw, false);
-                    }
-                    let mut ti = types.iter().position(|t| t.0 == d.id).unwrap_or(0);
-                    let r = widgets::dropdown(ui, th, "c.td.type", &mut ti, &type_items, Some(vw));
-                    note_cell(ui, l_type, r.rect, 'd');
-                    if r.changed() {
-                        switch = Some(Target::Type(d.fam, types[ti].0));
-                    }
-                    if turned {
-                        key_cell(ui, th, Role::Label, l_type, kw, true);
-                    } else {
-                        duplicate(ui);
-                    }
-                    ui.end_row();
-                    lead(ui, Role::Label, l_name);
-                    let out = crate::off_why::gate(ui, d.editable(), "locked", |ui| {
-                            widgets::TextField::new(&mut d.name)
-                                .id_salt("c.td.name")
-                                .width(vw)
-                                .labelled_by(egui::Id::new("c.td.name.lbl"), l_name)
-                                .show(ui, th)
-                        })
-                        .inner;
-                    note_cell(ui, l_name, out.rect, 't');
-                    tail(ui, Role::Label, l_name);
-                    ui.end_row();
-                    // a grid cannot advance its cursor: the gap is a cell of its own
-                    ui.allocate_space(egui::vec2(0.0, space::XS));
-                    ui.end_row();
-                    lead(ui, Role::Label, h_par);
-                    let (hr, _) = ui.allocate_exact_size(
-                        egui::vec2(vw, th.d().control),
-                        egui::Sense::hover(),
-                    );
-                    let hg = widgets::elide(
-                        ui,
-                        h_val,
-                        th.font(Role::Label),
-                        th.c("text.secondary"),
-                        vw - 2.0 * th.d().pad_x,
-                    );
-                    let at = egui::pos2(
-                        hr.right() - th.d().pad_x - hg.size().x,
-                        hr.center().y - hg.size().y / 2.0,
-                    );
-                    ui.painter().galley(at, hg, th.c("text.secondary"));
-                    note_cell(ui, h_val, hr, 'h');
-                    tail(ui, Role::Label, h_par);
-                    ui.end_row();
-                    for (row, p) in rows.into_iter().enumerate() {
-                        lead(ui, Role::Body, &p.name);
-                        match d.val_index(row) {
-                            Some(i) => {
-                                let problem = d.val_problem(i, ru);
-                                // member material is plain text; the rest are lengths or sizes
-                                let text = d.fam == Fam::Member && i == 0;
-                                let unit = if text {
-                                    ""
-                                } else if d.fam == Fam::Member {
-                                    lu
-                                } else {
-                                    p.unit.as_str()
-                                };
-                                crate::ui_kit::column(ui, |ui| {
-                                    ui.set_max_width(vw);
-                                    let mut f = widgets::TextField::new(&mut d.vals[i])
-                                        .id_salt(("c.td.val", i))
-                                        .width(vw)
-                                        .unit(unit)
-                                        .error(problem.is_some())
-                                        .labelled_by(egui::Id::new(("c.td.val.lbl", i)), &p.name);
-                                    if !text {
-                                        f = f.right_aligned();
-                                    }
-                                    let out = f.show(ui, th);
-                                    note_cell(ui, &p.name, out.rect, if text { 't' } else { 'e' });
-                                    if let Some(msg) = &problem {
-                                        problem_note(ui, th, msg);
-                                    }
-                                });
-                            }
-                            None => {
-                                let (n, un) = match kit::split_unit(&p.value) {
-                                    (n, un) if p.unit.is_empty() && !un.is_empty() => (n, un),
-                                    _ => (p.value.as_str(), p.unit.as_str()),
-                                };
-                                let r = readonly_value(ui, th, vw, n, un);
-                                note_cell(ui, &p.name, r, if has_digit(n) { 'r' } else { 'l' });
-                            }
-                        }
-                        tail(ui, Role::Body, &p.name);
+                        note_cell(ui, l_name, out.rect, 't');
+                        tail(ui, Role::Label, l_name);
                         ui.end_row();
+                        // a grid cannot advance its cursor: the gap is a cell of its own
+                        ui.allocate_space(egui::vec2(0.0, space::XS));
+                        ui.end_row();
+                        lead(ui, Role::Label, h_par);
+                        let (hr, _) = ui.allocate_exact_size(
+                            egui::vec2(vw, th.d().control),
+                            egui::Sense::hover(),
+                        );
+                        let hg = widgets::elide(
+                            ui,
+                            h_val,
+                            th.font(Role::Label),
+                            th.c("text.secondary"),
+                            vw - 2.0 * th.d().pad_x,
+                        );
+                        let at = egui::pos2(
+                            hr.right() - th.d().pad_x - hg.size().x,
+                            hr.center().y - hg.size().y / 2.0,
+                        );
+                        ui.painter().galley(at, hg, th.c("text.secondary"));
+                        note_cell(ui, h_val, hr, 'h');
+                        tail(ui, Role::Label, h_par);
+                        ui.end_row();
+                        for (row, p) in rows.into_iter().enumerate() {
+                            lead(ui, Role::Body, &p.name);
+                            match d.val_index(row) {
+                                Some(i) => {
+                                    let problem = d.val_problem(i, ru);
+                                    // member material is plain text; the rest are lengths or sizes
+                                    let text = d.fam == Fam::Member && i == 0;
+                                    let unit = if text {
+                                        ""
+                                    } else if d.fam == Fam::Member {
+                                        lu
+                                    } else {
+                                        p.unit.as_str()
+                                    };
+                                    crate::ui_kit::column(ui, |ui| {
+                                        ui.set_max_width(vw);
+                                        let mut f = widgets::TextField::new(&mut d.vals[i])
+                                            .id_salt(("c.td.val", i))
+                                            .width(vw)
+                                            .unit(unit)
+                                            .error(problem.is_some())
+                                            .labelled_by(egui::Id::new(("c.td.val.lbl", i)), &p.name);
+                                        if !text {
+                                            f = f.right_aligned();
+                                        }
+                                        let out = f.show(ui, th);
+                                        note_cell(ui, &p.name, out.rect, if text { 't' } else { 'e' });
+                                        if let Some(msg) = &problem {
+                                            problem_note(ui, th, msg);
+                                        }
+                                    });
+                                }
+                                None => {
+                                    let (n, un) = match kit::split_unit(&p.value) {
+                                        (n, un) if p.unit.is_empty() && !un.is_empty() => (n, un),
+                                        _ => (p.value.as_str(), p.unit.as_str()),
+                                    };
+                                    let r = readonly_value(ui, th, vw, n, un);
+                                    note_cell(ui, &p.name, r, if has_digit(n) { 'r' } else { 'l' });
+                                }
+                            }
+                            tail(ui, Role::Body, &p.name);
+                            ui.end_row();
+                        }
+                    });
+                if d.fam.layered() {
+                    ui.add_space(space::SM);
+                    let mut open_s = d.structure;
+                    widgets::section_header(ui, th, crate::tr_str(ru, "type_dialog.typedial.structure"), &mut open_s);
+                    d.structure = open_s;
+                    if d.structure {
+                        let extra = crate::view_gfx_ui::project_materials(ed);
+                        structure(ui, th, cat, d, ru, &extra, u);
                     }
-                });
-            if d.fam.layered() {
-                ui.add_space(space::SM);
-                let mut open_s = d.structure;
-                widgets::section_header(ui, th, crate::tr_str(ru, "type_dialog.typedial.structure"), &mut open_s);
-                d.structure = open_s;
-                if d.structure {
-                    let extra = crate::view_gfx_ui::project_materials(ed);
-                    structure(ui, th, cat, d, ru, &extra, u);
+                    ui.add_space(space::SM);
+                    caption(ui, th, crate::tr_str(ru, "type_dialog.typedial.preview"));
+                    preview(ui, th, d, u);
                 }
-                ui.add_space(space::SM);
-                caption(ui, th, crate::tr_str(ru, "type_dialog.typedial.preview"));
-                preview(ui, th, d, u);
+            };
+            // the sections of the project beside the fields, as in the window of the layers
+            if member && ui.available_width() >= LIST_W + layout::PROP_VALUE * 4.5 {
+                let (h, side) = (layout::DIALOG_WIDE_H * 0.6, kit::text_side(ui));
+                ui.horizontal_top(|ui| {
+                    ui.allocate_ui_with_layout(egui::vec2(LIST_W, h), egui::Layout::top_down(side), |ui| {
+                        ui.set_min_size(egui::vec2(LIST_W, h));
+                        picked = type_list(ui, th, ru, &ed.model, &list.types, &mut list.query, &mut list.reveal, on);
+                    });
+                    ui.separator();
+                    let w = ui.available_width();
+                    ui.allocate_ui_with_layout(egui::vec2(w, h), egui::Layout::top_down(side), |ui| {
+                        ui.set_width(w);
+                        fields(ui);
+                    });
+                });
+            } else {
+                fields(ui);
             }
             if let Some(e) = &d.error {
                 kit::error_note(ui, e);
             }
             kit::dialog_footer(ui, |ui| {
-                ok = kit::primary_action_table(ui, "OK", None);
+                ok = kit::primary_action_table(ui, ok_text.as_str(), None);
                 if kit::cancel_button(ui, crate::tr_str(ru, "type_dialog.typedial.cancel")).clicked() {
                     close = true;
                 }
@@ -1150,6 +1218,10 @@ pub fn window(
                     .clicked();
             });
         });
+    d.list = list;
+    if let Some(id) = picked.filter(|id| *id != on) {
+        switch = Some(Target::Type(d.fam, id));
+    }
     if !open {
         close = true;
     }
@@ -1238,17 +1310,13 @@ fn leave(
         Target::Copy => {
             if let Some(id) = duplicate(ed, d, ru) {
                 let f = d.fam;
-                *d = TypeDraft::load(&ed.model, f, id, u);
+                d.turn_to(TypeDraft::load(&ed.model, f, id, u));
                 d.structure = f.layered();
             }
             true
         }
         Target::Type(f, id) => {
-            *d = if id < 0 {
-                TypeDraft::first(&ed.model, f, u)
-            } else {
-                TypeDraft::load(&ed.model, f, id, u)
-            };
+            d.turn_to(if id < 0 { TypeDraft::first(&ed.model, f, u) } else { TypeDraft::load(&ed.model, f, id, u) });
             d.structure = f.layered();
             true
         }
@@ -1629,6 +1697,44 @@ mod tests {
                 assert!(vl > kr, "{tag}: values start right of the keys");
             }
         }
+    }
+
+    #[test]
+    fn a_click_in_the_list_of_sections_opens_that_section() {
+        let mut ed = ed();
+        let shape = MemberShape::Rect { b: 0.3, h: 0.6 };
+        let a = ed.model.add_member_type("Aaa 300", &shape, "Concrete").unwrap();
+        let b = ed.model.add_member_type("Aaa 400", &shape, "Concrete").unwrap();
+        let u = ed.tool.units;
+        let mut d = TypeDraft::load(&ed.model, Fam::Member, a, u);
+        let mut th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let cat = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut pass = |d: &mut TypeDraft, events: Vec<egui::Event>| {
+            let area = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1400.0, 900.0));
+            let raw = egui::RawInput { screen_rect: Some(area), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                window(ctx, &th, &cat, false, &mut ed, d);
+            });
+        };
+        for _ in 0..4 {
+            pass(&mut d, vec![]);
+        }
+        let row = super::super::wall_type_editor::row_id(b).with("member");
+        let pos = ctx.read_response(row).expect("the row is drawn").rect.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        for events in [vec![egui::Event::PointerMoved(pos)], vec![press(true)], vec![press(false)], vec![]] {
+            pass(&mut d, events);
+        }
+        assert_eq!((d.id, d.name.as_str()), (b, "Aaa 400"));
+        assert!(!d.list.types.is_empty() && !d.list.reveal, "the list stays where it was");
     }
 
     #[test]
