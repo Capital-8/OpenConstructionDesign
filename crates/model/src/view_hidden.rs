@@ -3,7 +3,7 @@
 //! What "Apply to view" hid, kept per view and saved with the project: one row per element, named
 //! by its table (a curtain panel by `panel.N` and its wall). The drawing of the view, its sheet
 //! and its exports leave these out; schedules and quantities never do. A single curtain panel is
-//! left out on screen only: a drawing names just its wall.
+//! left out where panels are drawn, sections and elevations; a plan draws the wall as one.
 
 use rusqlite::{params, types::Value, Connection};
 
