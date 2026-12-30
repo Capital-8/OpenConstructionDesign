@@ -201,3 +201,37 @@ fn a_copied_report_is_offered_both_forms() {
         assert_eq!(click_at(&mut a, &ctx, at), [url]);
     }
 }
+
+/// The window with its "Tell others" menu open.
+fn told() -> (EditorApp, egui::Context) {
+    let (mut a, ctx) = app();
+    settle(&mut a, &ctx);
+    assert!(a.run(COMMAND));
+    let shapes = settle(&mut a, &ctx);
+    let at = texts(&shapes, &a.sh.cat.t("tell.button"))[0];
+    assert!(click_at(&mut a, &ctx, at).is_empty() && is_open(), "the button opens only its menu");
+    (a, ctx)
+}
+
+#[test]
+fn tell_others_opens_a_network_and_closes_the_window() {
+    for n in tell::Net::ALL {
+        let (mut a, ctx) = told();
+        let shapes = settle(&mut a, &ctx);
+        let at = *texts(&shapes, n.name()).last().unwrap();
+        let post = a.sh.cat.t("tell.post");
+        assert_eq!(click_at(&mut a, &ctx, at), [n.url(&post)]);
+        assert!(!is_open(), "{n:?}");
+    }
+}
+
+#[test]
+fn escape_closes_the_menu_first_and_then_the_window() {
+    let (mut a, ctx) = told();
+    let esc = || egui::Event::Key { key: egui::Key::Escape, physical_key: None, pressed: true, repeat: false, modifiers: egui::Modifiers::NONE };
+    pass(&mut a, &ctx, vec![esc()]);
+    let shapes = settle(&mut a, &ctx);
+    assert!(is_open() && texts(&shapes, "LinkedIn").is_empty());
+    pass(&mut a, &ctx, vec![esc()]);
+    assert!(!is_open());
+}

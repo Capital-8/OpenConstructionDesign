@@ -185,3 +185,108 @@ fn the_credit_stays_without_the_caption() {
     assert_eq!(ink(Some("Made with it"), ""), (false, true));
     assert_eq!(ink(Some("Made with it"), "Map data"), (true, true));
 }
+
+/// The card up, settled, with its "Tell others" menu open.
+fn told() -> (EditorApp, egui::Context) {
+    let (mut a, ctx) = (app(), ddc_ui::theme::headless_ctx());
+    succeeded_at(&mut a, NOW);
+    for _ in 0..3 {
+        pass(&mut a, &ctx, vec![]);
+    }
+    assert!(click(&mut a, &ctx, "tell.button").is_empty(), "the button opens only its menu");
+    for _ in 0..3 {
+        assert!(pass(&mut a, &ctx, vec![]).0.is_empty(), "nothing opens before a click");
+    }
+    (a, ctx)
+}
+
+#[test]
+fn a_network_opens_its_own_page_after_a_click_and_ends_nothing() {
+    for n in tell::Net::ALL {
+        let (mut a, ctx) = told();
+        let post = a.sh.cat.t("tell.post");
+        assert_eq!(click(&mut a, &ctx, n.name()), [n.url(&post)], "{n:?}");
+        assert!(!a.quick.star.up && !a.prefs.star.never && a.prefs.star.shown == 1, "{n:?}: as Later");
+    }
+}
+
+#[test]
+fn an_address_carries_the_project_page_and_the_sentence_only() {
+    let link = "https%3A%2F%2Fgithub.com%2Fdatadrivenconstruction%2FOpenConstructionDesign";
+    let bases = [
+        "https://www.linkedin.com/sharing/share-offsite/?url=",
+        "https://x.com/intent/post?text=",
+        "https://www.facebook.com/sharer/sharer.php?u=",
+        "https://www.reddit.com/submit?url=",
+    ];
+    for &lang in ddc_ui::Lang::ALL {
+        let post = ddc_ui::Catalog::new(lang).t("tell.post");
+        assert!(post.starts_with("OpenConstructionDesign") && post.contains("CAD-BIM"), "{lang:?}: {post}");
+        assert!(post.chars().count() <= 200, "{lang:?}: room in a short message");
+        let text = crate::shell::feedback_win::encode(&post);
+        let want = [
+            format!("{}{link}", bases[0]),
+            format!("{}{text}&url={link}", bases[1]),
+            format!("{}{link}", bases[2]),
+            format!("{}{link}&title={text}", bases[3]),
+        ];
+        for (n, want) in tell::Net::ALL.into_iter().zip(want) {
+            let u = n.url(&post);
+            assert_eq!(u, want, "{lang:?} {n:?}");
+            assert!(u.bytes().all(|b| b.is_ascii_alphanumeric() || b"-_.~%:/?&=".contains(&b)), "{lang:?} {n:?}: {u}");
+            let query = u.split_once('?').map_or("", |x| x.1);
+            let names: Vec<&str> = query.split('&').filter_map(|p| p.split_once('=').map(|x| x.0)).collect();
+            assert!(names.iter().all(|k| ["url", "u", "text", "title"].contains(k)), "no other parameter: {names:?}");
+        }
+        // what a network reads back is the sentence as written
+        assert_eq!(decoded(&text), post, "{lang:?}");
+    }
+}
+
+fn decoded(s: &str) -> String {
+    let (b, mut out, mut i) = (s.as_bytes(), vec![], 0);
+    while i < b.len() {
+        if b[i] == b'%' {
+            out.push(u8::from_str_radix(&s[i + 1..i + 3], 16).unwrap());
+            i += 3;
+        } else {
+            out.push(b[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8(out).unwrap()
+}
+
+#[test]
+fn copying_gives_the_sentence_and_the_link_and_leaves_the_card() {
+    let (mut a, ctx) = told();
+    let at = text_at(&pass(&mut a, &ctx, vec![]).1, &a.sh.cat.t("tell.copy"));
+    let button = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+    let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1280.0, 720.0));
+    let mut copied = vec![];
+    for e in [egui::Event::PointerMoved(at), button(true), button(false)] {
+        let out = ctx.run(egui::RawInput { screen_rect: Some(screen), events: vec![e], ..Default::default() }, |c| frame(&mut a, c, screen));
+        for c in out.platform_output.commands {
+            match c {
+                egui::OutputCommand::CopyText(t) => copied.push(t),
+                egui::OutputCommand::OpenUrl(u) => panic!("opened {}", u.url),
+                _ => {}
+            }
+        }
+    }
+    assert_eq!(copied, [format!("{}\n{REPO_URL}", a.sh.cat.t("tell.post"))]);
+    assert!(a.quick.star.up, "the star can still be given");
+}
+
+#[test]
+fn a_picture_is_offered_only_for_a_model_with_content() {
+    let (mut a, ctx) = told();
+    let shows = |a: &mut EditorApp, ctx: &egui::Context| {
+        let label = a.sh.cat.t("tell.picture");
+        let shapes = pass(a, ctx, vec![]).1;
+        shapes.iter().any(|c| matches!(&c.shape, egui::Shape::Text(t) if t.galley.text() == label))
+    };
+    assert!(!tell::has_picture(&a) && !shows(&mut a, &ctx));
+    crate::layout_contract::select_room_walls(&mut a);
+    assert!(tell::has_picture(&a) && shows(&mut a, &ctx));
+}

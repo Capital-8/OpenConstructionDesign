@@ -10,6 +10,7 @@ use ddc_ui::widgets::Button;
 use crate::shell::EditorApp;
 
 pub mod share;
+pub(crate) mod tell;
 
 #[cfg(test)]
 mod tests;
@@ -131,6 +132,13 @@ pub(crate) fn succeeded_at(app: &mut EditorApp, now: u64) {
     }
 }
 
+/// The card as after the first file, for pictures; nothing is written to the settings.
+pub(crate) fn demo(app: &mut EditorApp) {
+    app.prefs.first_run_done = true;
+    app.prefs.star.shown = 1;
+    (app.quick.star.pending, app.quick.star.up, app.quick.star.done) = (false, true, true);
+}
+
 pub fn register(app: &mut EditorApp) {
     app.register_command(COMMAND, share::open);
 }
@@ -202,7 +210,9 @@ enum Act {
     Open,
     Later,
     Never,
-    Tell,
+    /// The feedback window.
+    Write,
+    Tell(tell::Tell),
 }
 
 /// Once per frame from `quick::frame`.
@@ -246,7 +256,13 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect) {
     match card(app, ctx, id, area) {
         Act::None => {}
         Act::Later => app.quick.star.up = false,
-        Act::Tell => {
+        // the text is copied: the card is still there for the star
+        Act::Tell(tell::Tell::Copy) => tell::run(app, ctx, tell::Tell::Copy),
+        Act::Tell(what) => {
+            app.quick.star.up = false;
+            tell::run(app, ctx, what);
+        }
+        Act::Write => {
             app.quick.star.up = false;
             app.run(crate::shell::feedback_win::COMMAND);
         }
@@ -272,6 +288,12 @@ fn line(ui: &mut egui::Ui, rtl: bool, add: impl FnOnce(&mut egui::Ui)) {
 /// A solid five-pointed star.
 fn star_mark(ui: &mut egui::Ui, size: f32, color: egui::Color32) {
     let (r, _) = ui.allocate_exact_size(egui::vec2(size, size), egui::Sense::hover());
+    paint_star(ui.painter(), r, color);
+}
+
+/// The same star into the square `r`.
+pub(crate) fn paint_star(p: &egui::Painter, r: egui::Rect, color: egui::Color32) {
+    let size = r.width();
     let (c, outer) = (r.center() + egui::vec2(0.0, size * 0.04), size * 0.52);
     let mut mesh = egui::Mesh::default();
     mesh.colored_vertex(c, color);
@@ -283,7 +305,7 @@ fn star_mark(ui: &mut egui::Ui, size: f32, color: egui::Color32) {
     for i in 0..10u32 {
         mesh.add_triangle(0, 1 + i, 1 + (i + 1) % 10);
     }
-    ui.painter().add(mesh);
+    p.add(mesh);
 }
 
 fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect) -> Act {
@@ -293,7 +315,8 @@ fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect
     let title = c.t(if again { "star.title_again" } else { "star.title" });
     let body = c.t("star.body");
     let (open, later, never) = (c.t("star.open"), c.t("star.later"), c.t("star.never"));
-    let tell = c.t("star.tell");
+    let (thanks, others, write) = (c.t("star.thanks"), c.t("tell.button"), c.t("star.tell"));
+    let picture = tell::has_picture(app);
     let rtl = c.lang.is_rtl();
     let (pivot, at) = corner(area, rtl);
     let mut act = Act::None;
@@ -308,28 +331,38 @@ fn card(app: &mut EditorApp, ctx: &egui::Context, id: egui::Id, area: egui::Rect
                     ui.add(egui::Label::new(egui::RichText::new(title).strong()).wrap());
                 });
                 ui.add(egui::Label::new(body).wrap());
+                ui.add(egui::Label::new(thanks).wrap());
                 ui.add_space(space::SM);
                 line(ui, rtl, |ui| {
                     let b = Button::primary(&open).small().show(ui, &th);
                     if b.clicked() {
                         act = Act::Open;
                     }
+                    let t = Button::secondary(&others).menu().small().show(ui, &th);
+                    let menu_open = egui::Popup::is_id_open(ui.ctx(), egui::Popup::default_response_id(&t));
+                    if let Some(what) = tell::menu(&t, &th, c, picture) {
+                        act = Act::Tell(what);
+                    }
                     let l = Button::secondary(&later).small().show(ui, &th);
                     if l.clicked() {
                         act = Act::Later;
                     }
                     // Esc belongs to the drawing; it closes the card only from inside it
-                    if (b.has_focus() || l.has_focus()) && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+                    if !menu_open && [&b, &t, &l].iter().any(|r| r.has_focus()) && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                         act = Act::Later;
                     }
                 });
-                if Button::quiet(&never).small().show(ui, &th).clicked() {
-                    act = Act::Never;
-                }
-                let tell = egui::RichText::new(tell).font(th.font(ddc_ui::theme::Role::Caption));
-                if crate::ui_kit::link(ui, tell).clicked() {
-                    act = Act::Tell;
-                }
+                // both quiet links share a line where they fit: the card keeps its height
+                line(ui, rtl, |ui| {
+                    let small = |t: String| egui::RichText::new(t).font(th.font(ddc_ui::theme::Role::Caption));
+                    if crate::ui_kit::link(ui, small(never)).clicked() {
+                        act = Act::Never;
+                    }
+                    ui.add_space(space::SM);
+                    if crate::ui_kit::link(ui, small(write)).clicked() {
+                        act = Act::Write;
+                    }
+                });
             });
         });
     });

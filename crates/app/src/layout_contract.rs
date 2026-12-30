@@ -3696,6 +3696,26 @@ fn feedback_window(lang: Lang) {
     assert_language(&tag, &p, lang);
 }
 
+/// Its sentence, the star and "Tell others" whole in every language, wide and narrow.
+#[test]
+fn feedback_window_every_language() {
+    for &lang in Lang::ALL {
+        for screen in [SCREEN, (420.0, 800.0)] {
+            let mut app = app_neutral(lang);
+            let frame = |ctx: &egui::Context| crate::shell::feedback_win::layout_frame(&mut app, ctx);
+            let p = probe_on(dialog_id("feedback"), screen, frame);
+            let tag = format!("feedback {lang:?} {screen:?}");
+            assert_contract(&tag, &p, false);
+            let cat = Catalog::new(lang);
+            for k in ["feedback.star", "tell.button"] {
+                let b = button(&p, &tag, &cat.t(k));
+                assert!(!b.clipped_out, "{tag}: {k} is out of reach");
+            }
+            assert!(p.elided.is_empty(), "{tag}: cut {:?}", p.elided);
+        }
+    }
+}
+
 #[test]
 fn feedback_window_en() {
     feedback_window(Lang::En);

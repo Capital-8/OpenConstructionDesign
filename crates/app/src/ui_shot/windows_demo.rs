@@ -19,6 +19,10 @@ pub(super) fn open(app: &mut EditorApp, ctx: &egui::Context, name: &str) -> Resu
         }
         "tags" if ask => crate::modify_tools::tag_types_ui::open_asking(&mut app.ed)?,
         "tags" => crate::modify_tools::tag_types_ui::open(&app.ed, &[]),
+        "star" => {
+            app.sh.toasts.live.clear();
+            crate::star::demo(app);
+        }
         "share" => crate::star::share::open_empty(app),
         "numbers" => {
             let mut ids = vec![];

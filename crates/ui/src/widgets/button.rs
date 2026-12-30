@@ -184,6 +184,9 @@ const ICON_W: f32 = icon_size::SM + space::SM;
 /// Room the arrow of a menu button takes after the label: a gap and the chevron.
 const ARROW_W: f32 = 2.0 * space::SM;
 
+/// Paints a button's mark into the square given, in the ink given.
+pub type Mark<'m> = &'m mut dyn FnMut(&Ui, Rect, Color32);
+
 pub struct Button<'a> {
     label: &'a str,
     variant: Variant,
@@ -278,7 +281,7 @@ impl<'a> Button<'a> {
     }
 
     pub fn show(self, ui: &mut Ui, th: &Theme) -> Response {
-        self.paint(ui, th, None)
+        self.paint(ui, th, None, false)
     }
 
     /// Width of the text button with its whole label: a wrapping row starts a new line when
@@ -309,7 +312,13 @@ impl<'a> Button<'a> {
 
     /// Button with a leading icon.
     pub fn show_icon(self, ui: &mut Ui, th: &Theme, icons: &mut IconCache, icon: &str) -> Response {
-        self.paint(ui, th, Some((icons, icon)))
+        self.paint(ui, th, Some(&mut |ui, at, ink| icons.paint(ui, icon, icon_size::SM as u32, at, ink)), false)
+    }
+
+    /// Button with a mark the caller paints; read from the right, the mark stands right of the label.
+    pub fn show_mark(self, ui: &mut Ui, th: &Theme, mark: Mark<'_>) -> Response {
+        let mirrored = crate::rtl::contains_rtl(self.label);
+        self.paint(ui, th, Some(mark), mirrored)
     }
 
     /// For a caller that draws the button inside a child Ui (a disabled scope): the child starts
@@ -341,7 +350,7 @@ impl<'a> Button<'a> {
         }
     }
 
-    fn paint(self, ui: &mut Ui, th: &Theme, icon: Option<(&mut IconCache, &str)>) -> Response {
+    fn paint(self, ui: &mut Ui, th: &Theme, icon: Option<Mark<'_>>, mirrored: bool) -> Response {
         let font = th.font(Role::Label);
         let h = th.control_h(self.size);
         let (text_w, pad) = self.text_w(ui, th);
@@ -429,12 +438,12 @@ impl<'a> Button<'a> {
         }
         if let Some(g) = lines {
             let at = egui::pos2(rect.left() + pad + icon_w, rect.center().y - g.size().y / 2.0);
-            if let Some((cache, name)) = icon {
+            if let Some(mark) = icon {
                 let ic = Rect::from_min_size(
                     egui::pos2(rect.left() + pad, rect.center().y - icon_size::SM / 2.0),
                     Vec2::splat(icon_size::SM),
                 );
-                cache.paint(ui, name, icon_size::SM as u32, ic, c.text);
+                mark(ui, ic, c.text);
             }
             ui.painter().galley(at, g, c.text);
             return resp;
@@ -442,15 +451,19 @@ impl<'a> Button<'a> {
         let room = (w - icon_w - arrow_w - 2.0 * pad).max(1.0);
         let content_w = text_w.min(room) + icon_w;
         let x0 = (rect.center().x - (content_w + arrow_w) / 2.0).round();
-        if let Some((cache, name)) = icon {
+        let (icon_x, label_x) = match mirrored {
+            true => (x0 + content_w - icon_size::SM, x0),
+            false => (x0, x0 + icon_w),
+        };
+        if let Some(mark) = icon {
             let ic = Rect::from_center_size(
-                egui::pos2(x0 + icon_size::SM / 2.0, rect.center().y),
+                egui::pos2(icon_x + icon_size::SM / 2.0, rect.center().y),
                 Vec2::splat(icon_size::SM),
             );
-            cache.paint(ui, name, icon_size::SM as u32, ic, c.text);
+            mark(ui, ic, c.text);
         }
         let tr = Rect::from_min_size(
-            egui::pos2(x0 + icon_w, rect.top()),
+            egui::pos2(label_x, rect.top()),
             Vec2::new(text_w.min(room), h),
         );
         let cut = paint_in(ui, tr, self.label, font, c.text, Align::Min);

@@ -70,7 +70,7 @@
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
-//!   window-demo NAME  dwg|dwg-ask|tags|tags-ask|share|numbers|dimstyle|dimstyle-ask|scheme|scheme-ask: that window,
+//!   window-demo NAME  dwg|dwg-ask|tags|tags-ask|share|star|numbers|dimstyle|dimstyle-ask|scheme|scheme-ask: that window,
 //!                     panel or card on made-up data; `-ask`: at its question before something is lost
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
 //!   area-cat KEY|none the DIN 277 category (NUF2, TF, VF...) of the selected rooms

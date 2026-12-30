@@ -6,6 +6,7 @@
 
 use crate::ai::ui::kit::Button;
 use crate::shell::EditorApp;
+use crate::star::tell;
 use crate::ui_kit::{self as kit, DialogSize};
 use ddc_ui::theme::{space, Role};
 use ddc_ui::widgets::shell_kit;
@@ -27,7 +28,7 @@ pub(crate) enum Kind {
     Question,
 }
 
-fn encode(s: &str) -> String {
+pub(crate) fn encode(s: &str) -> String {
     s.bytes()
         .map(|b| match b {
             b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'-' | b'_' | b'.' | b'~' => (b as char).to_string(),
@@ -105,6 +106,7 @@ enum Act {
     GitHub(Kind),
     Community,
     Link(&'static str),
+    Tell(tell::Tell),
     Close,
 }
 
@@ -191,7 +193,10 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
         }
         let act = window(app, ctx, st.focus_first);
         st.focus_first = false;
-        if let Some(act) = act {
+        if act == Some(Act::Tell(tell::Tell::Copy)) {
+            // nothing opened: the window stays
+            tell::run(app, ctx, tell::Tell::Copy);
+        } else if let Some(act) = act {
             st.open = false;
             if let Some(id) = st.opener.take() {
                 ctx.memory_mut(|m| m.request_focus(id));
@@ -201,7 +206,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 Act::GitHub(k) => Some(github_url(k)),
                 Act::Community => Some(COMMUNITY.to_string()),
                 Act::Link(u) => Some(u.to_string()),
-                Act::Report | Act::Close => None,
+                Act::Report | Act::Tell(_) | Act::Close => None,
             };
             if let Some(url) = url {
                 ctx.open_url(egui::OpenUrl::new_tab(url));
@@ -209,6 +214,9 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
             ST.with(|s| *s.borrow_mut() = st);
             if act == Act::Report {
                 app.run(super::report_win::COMMAND);
+            }
+            if let Act::Tell(what) = act {
+                tell::run(app, ctx, what);
             }
             return;
         }
@@ -244,12 +252,15 @@ fn row(rows: &mut Rows<'_>, ui: &mut egui::Ui, icon: &str, key: &str, desc: &str
             if focus {
                 r.request_focus();
             }
-            if r.clicked() {
+            if r.on_hover_text(rows.cat.t("feedback.tip.community")).clicked() {
                 hit = Some(true);
             }
         });
-        if github.is_some() && Button::secondary("GitHub").show(ui, th).clicked() {
-            hit = Some(false);
+        if github.is_some() {
+            let r = Button::secondary("GitHub").show(ui, th);
+            if r.on_hover_text(rows.cat.t("feedback.tip.github")).clicked() {
+                hit = Some(false);
+            }
         }
     });
     match (hit?, github) {
@@ -267,6 +278,7 @@ struct Rows<'a> {
 }
 
 fn window(app: &mut EditorApp, ctx: &egui::Context, focus: bool) -> Option<Act> {
+    let picture = tell::has_picture(app);
     let s = &mut app.sh;
     let (c, th) = (&s.cat, &s.theme);
     let mut rows = Rows { th, cat: c, icons: &mut s.icons };
@@ -286,12 +298,8 @@ fn window(app: &mut EditorApp, ctx: &egui::Context, focus: bool) -> Option<Act> 
                 act = act.or(row(&mut rows, ui, icon, key, desc, gh, focus && i == 0));
                 ui.add_space(space::XS);
             }
-            let small = |ui: &mut egui::Ui, text: String| {
-                let t = RichText::new(text).font(th.font(Role::Caption)).color(th.c("text.secondary"));
-                ui.add(egui::Label::new(t).wrap());
-            };
-            small(ui, c.t("feedback.note"));
-            small(ui, c.t("feedback.nothing"));
+            let facts = RichText::new(c.t("feedback.facts")).font(th.font(Role::Caption)).color(th.c("text.secondary"));
+            ui.add(egui::Label::new(facts).wrap());
             if kit::link(ui, c.tf("feedback.email", &[("email", EMAIL)])).clicked() {
                 act = Some(Act::Link("mailto:info@datadrivenconstruction.io"));
             }
@@ -306,11 +314,14 @@ fn window(app: &mut EditorApp, ctx: &egui::Context, focus: bool) -> Option<Act> 
                 if kit::link(ui, c.t("feedback.issues")).clicked() {
                     act = Some(Act::Link("https://github.com/datadrivenconstruction/OpenConstructionDesign/issues"));
                 }
-                ui.add_space(space::MD);
-                if kit::link(ui, c.t("feedback.star")).clicked() {
-                    act = Some(Act::Link(ddc_ai::star::REPO_URL));
-                }
             });
+            ui.add_space(space::SM);
+            // it only opens the project page: nobody's star is given for them
+            match tell::pair(ui, th, c, picture) {
+                Some(tell::Pair::Star) => act = Some(Act::Link(ddc_ai::star::REPO_URL)),
+                Some(tell::Pair::Tell(what)) => act = Some(Act::Tell(what)),
+                None => {}
+            }
         });
     if !open {
         act = Some(Act::Close);
