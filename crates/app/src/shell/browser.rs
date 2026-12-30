@@ -1241,6 +1241,21 @@ impl Group {
     }
 }
 
+/// The last pointer was a finger. A press goes to the widgets of the frame before it, so the
+/// answer has to stand between touches; a mouse that moves takes it back.
+fn by_finger(ui: &egui::Ui) -> bool {
+    let id = egui::Id::new("c.tree.finger");
+    let now = ui.input(|i| {
+        let touch = i.any_touches() || i.events.iter().any(|e| matches!(e, egui::Event::Touch { .. }));
+        let mouse = i.events.iter().any(|e| matches!(e, egui::Event::PointerMoved(_)));
+        if touch { Some(true) } else { mouse.then_some(false) }
+    });
+    if let Some(v) = now {
+        ui.data_mut(|d| d.insert_temp(id, v));
+    }
+    ui.data(|d| d.get_temp(id)).unwrap_or(false)
+}
+
 /// Height of a row with a picture and two lines.
 const TALL_H: f32 = 40.0;
 const PICTURE: f32 = 32.0;
@@ -1266,7 +1281,8 @@ fn row_tops(rows: &[Flat], shown: &[u32]) -> Option<Vec<f32>> {
 /// A type's name without the family it stands under: `Window 1200x1500` reads `1200x1500`.
 fn short_type<'a>(family: &str, ty: &'a str) -> &'a str {
     let cut = |rest: &'a str| rest.trim_start_matches([' ', ':', '-', '_', ',']);
-    if let Some(rest) = ty.strip_prefix(family).map(cut).filter(|r| !r.is_empty()) {
+    let whole = |rest: &&'a str| !rest.starts_with(char::is_alphanumeric);
+    if let Some(rest) = ty.strip_prefix(family).filter(whole).map(cut).filter(|r| !r.is_empty()) {
         return rest;
     }
     let word = |s: &str| s.split_whitespace().next().unwrap_or("").to_lowercase();
@@ -1678,6 +1694,7 @@ fn draw_rows(
     if let Some(p) = nav.cursor.and_then(find).filter(|p| !window.contains(p)) {
         let _ = ui.interact(row_rect(p), base.with(g.shown[p]), egui::Sense::click());
     }
+    let finger = by_finger(ui);
     for k in window {
         let at = g.shown[k];
         let f = &g.rows[at as usize];
@@ -1685,7 +1702,7 @@ fn draw_rows(
         let library = matches!(f.act, Act::Lib(_));
         let pick = g.pick(at as usize);
         // a finger scrolls the tree; it places by the row's menu
-        let drag = pick.is_some() && !ui.input(|i| i.any_touches());
+        let drag = pick.is_some() && !finger;
         let sense = if drag { egui::Sense::click_and_drag() } else { egui::Sense::click() };
         let resp = ui.interact(r, base.with(at), sense);
         if let Some(pick) = pick.as_ref() {
@@ -2996,6 +3013,7 @@ mod tests {
         assert_eq!(short_type("Window", "Window 1200x1500"), "1200x1500");
         assert_eq!(short_type("Window double", "Window 1200x1500"), "1200x1500");
         assert_eq!(short_type("Window", "Window"), "Window");
+        assert_eq!(short_type("Door", "Doorstep"), "Doorstep");
         assert_eq!(short_type("Table", "Oak 1200"), "Oak 1200");
     }
 
@@ -3036,6 +3054,54 @@ mod tests {
         assert_eq!(all[0].kids[0].act, Act::Select(Sel::Room(two), Some(a)));
         select_row(&mut ed, all[1].kids[0].act);
         assert_eq!((ed.level, ed.selection.clone()), (b, vec![Sel::Room(up)]));
+    }
+
+    #[test]
+    fn a_finger_scrolls_the_tree_until_the_mouse_moves() {
+        let ctx = egui::Context::default();
+        let mut pass = |events: Vec<egui::Event>| {
+            let mut v = false;
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| v = by_finger(ui));
+            });
+            v
+        };
+        let touch = |phase| egui::Event::Touch {
+            device_id: egui::TouchDeviceId(0),
+            id: egui::TouchId(1),
+            phase,
+            pos: egui::pos2(5.0, 5.0),
+            force: None,
+        };
+        let moved = || egui::Event::PointerMoved(egui::pos2(5.0, 5.0));
+        assert!(!pass(vec![]));
+        assert!(pass(vec![touch(egui::TouchPhase::Start), moved()]));
+        assert!(pass(vec![touch(egui::TouchPhase::End)]));
+        assert!(pass(vec![]), "the next press finds rows that do not drag");
+        assert!(!pass(vec![moved()]));
+    }
+
+    #[test]
+    fn deleting_a_room_asks_as_other_rows_do_and_is_one_undo_step() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, up) = (ed.level, ed.model.add_level("Upper", 3.0).unwrap());
+        let mut add = |level| {
+            let spec = ddc_model::RoomSpec { level, name: "Office".into(), number: "1".into(), point: (1.0, 1.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap()
+        };
+        let (here, there) = (add(a), add(up));
+        ed.reload().unwrap();
+        let count = |ed: &Editor| count(&ed.model, "SELECT count(*) FROM room WHERE ?1=?1", 0);
+        ed.selection = vec![Sel::Room(there)];
+        ed.delete_selection();
+        assert!(ed.pending_delete.take().is_some(), "a room of another level is asked about");
+        assert_eq!(count(&ed), 2);
+        ed.selection = vec![Sel::Room(here)];
+        ed.delete_selection();
+        assert!(ed.pending_delete.is_none());
+        assert_eq!(count(&ed), 1);
+        ed.undo();
+        assert_eq!(count(&ed), 2);
     }
 
     #[test]
