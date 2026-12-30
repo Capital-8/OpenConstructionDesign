@@ -278,6 +278,10 @@ fn element(
     let (k, id) = (at.0.as_str(), at.1);
     let mut el = Element::default();
     let split = |t: &str| t.split(';').map(str::to_string).collect::<Vec<_>>();
+    let named: BTreeSet<String> = found
+        .iter()
+        .filter_map(|r| r.0.strip_prefix(crate::ifc::import::PLAIN_SET)?.strip_prefix('.').map(str::to_string))
+        .collect();
     for (key, v, u) in found {
         if key == crate::ifc::import::TYPE_SETS {
             if let (Value::Text(t), true) = (&v, c.type_sets_on_type.contains(at)) {
@@ -319,7 +323,8 @@ fn element(
         if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(at) {
             continue;
         }
-        let (set, name) = key.split_once('.').unwrap_or((crate::ifc::import::PLAIN_SET, key.as_str()));
+        let plain = if named.contains(&key) { crate::ifc::import::OWN_SET } else { crate::ifc::import::PLAIN_SET };
+        let (set, name) = key.split_once('.').unwrap_or((plain, key.as_str()));
         let fill = !c.fill_of.is_empty() && k == "opening";
         let props = el.sets.entry(set.to_string()).or_default();
         if fill {
@@ -557,7 +562,12 @@ fn values(
             } else {
                 standard(&set, n)
             };
-            let file_ty = vt.filter(|_| !computed).and_then(|m| m.get(&format!("{set}.{n}")));
+            // a key read from `OWN_SET` has its type under the plain name
+            let file_ty = vt.filter(|_| !computed).and_then(|m| match set {
+                crate::ifc::import::OWN_SET => m.get(n),
+                crate::ifc::import::PLAIN_SET => m.get(&format!("{set}.{n}")).or_else(|| m.get(n)),
+                _ => m.get(&format!("{set}.{n}")),
+            });
             let file_typed = file_ty.and_then(|t| as_type(t, v, u));
             // `PEnum_ElementStatus` is an enumeration, not a label
             if let (true, "Status", Value::Text(t)) = (kind.is_some(), n.as_str(), v) {

@@ -1381,7 +1381,8 @@ fn plain_keys(db: &Connection, merge: &mut Merge, elems: &[PElem], keys: &[Strin
     for (i, (e, guid)) in elems.iter().zip(keys).enumerate() {
         for (at, p) in e.props.iter().enumerate() {
             let Some(key) = p.key.strip_prefix(super::PLAIN_SET).and_then(|k| k.strip_prefix('.')) else { continue };
-            if guid.is_empty() || key.is_empty() || key.contains('.') {
+            // both keys in the file: neither takes the place of the other
+            if guid.is_empty() || key.is_empty() || key.contains('.') || e.props.iter().any(|x| x.key == key) {
                 continue;
             }
             if merge.base_has(db, guid, &format!("p:{key}"))? && !merge.base_has(db, guid, &format!("p:{}", p.key))? {

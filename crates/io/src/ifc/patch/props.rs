@@ -7,6 +7,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::sync::Arc;
 
+use ddc_model::source::{enc, SqlValue};
 use ddc_model::Model;
 use rusqlite::OptionalExtension;
 use serde_json::Value as J;
@@ -18,7 +19,7 @@ use super::refs::{probe, Index, Probe};
 use super::{
     doubt, failed, Out, PatchError, PropEdit, Units, DOUBT_STRUCTURE, REASON_MASS, REASON_PROP,
 };
-use crate::ifc::import::{si_prefix, MASS_IN_KG, PLAIN_SET};
+use crate::ifc::import::{si_prefix, MASS_IN_KG, OWN_SET, PLAIN_SET};
 use crate::ifc::step::{real, text};
 use crate::ifc::schema_spec::IfcSchema;
 use crate::job::Progress;
@@ -222,21 +223,46 @@ fn unit_of(model: &Model, kind: &str, id: i64, key: &str) -> String {
         .unwrap_or_default()
 }
 
-/// The key as the file names it: one without a set name stands in [`PLAIN_SET`], as in a whole
-/// export. `None`: the row has that name as a key of its own, so the file cannot tell them apart.
-fn file_key(model: &Model, e: &PropEdit, named: &HashSet<(&str, i64, &str)>) -> Result<Option<String>, PatchError> {
+fn plain_name(key: &str) -> Option<&str> {
+    key.strip_prefix(PLAIN_SET)?.strip_prefix('.').filter(|k| !k.is_empty() && !k.contains('.'))
+}
+
+fn stored(model: &Model, kind: &str, id: i64, key: &str) -> Result<Option<J>, PatchError> {
+    let q = "SELECT value FROM prop WHERE kind=?1 AND ref=?2 AND key=?3";
+    let mut st = model.sql().prepare_cached(q).map_err(failed)?;
+    let v = st.query_row(rusqlite::params![kind, id, key], |r| r.get::<_, SqlValue>(0)).optional().map_err(failed)?;
+    Ok(v.map(|v| enc(&v)))
+}
+
+/// A new `Properties.X` takes the line a plain `X` may have there: `X` is written again, elsewhere.
+fn displaced(model: &Model, edits: &[PropEdit]) -> Result<Vec<PropEdit>, PatchError> {
+    let known: HashSet<(&str, i64, &str)> = edits.iter().map(|e| (e.kind.as_str(), e.id, e.key.as_str())).collect();
+    let mut out = vec![];
+    for e in edits.iter().filter(|e| !e.value.is_null()) {
+        let Some(key) = plain_name(&e.key).filter(|k| !known.contains(&(e.kind.as_str(), e.id, *k))) else { continue };
+        if let Some(value) = stored(model, &e.kind, e.id, key)? {
+            out.push(PropEdit { key: key.to_string(), value, ..e.clone() });
+        }
+    }
+    Ok(out)
+}
+
+/// The names the file may have for the key, the one for a new line last. One without a set name
+/// stands in [`PLAIN_SET`], or in [`OWN_SET`] when the row has a key of that name too.
+fn file_keys(model: &Model, e: &PropEdit, named: &HashSet<(&str, i64, &str)>) -> Result<Vec<String>, PatchError> {
     if e.key.contains('.') {
-        return Ok(Some(e.key.clone()));
+        return Ok(vec![e.key.clone()]);
     }
     if e.key.is_empty() || e.key.starts_with("DDC_") {
-        return Ok(None);
+        return Ok(vec![]);
     }
+    let mut out = vec![format!("{OWN_SET}.{}", e.key)];
     let key = format!("{PLAIN_SET}.{}", e.key);
-    let q = "SELECT EXISTS(SELECT 1 FROM prop WHERE kind=?1 AND ref=?2 AND key=?3)";
-    let mut st = model.sql().prepare_cached(q).map_err(failed)?;
-    let own: bool = st.query_row(rusqlite::params![e.kind, e.id, key], |r| r.get(0)).map_err(failed)?;
-    let taken = own || named.contains(&(e.kind.as_str(), e.id, key.as_str()));
-    Ok((!taken).then_some(key))
+    let taken = named.contains(&(e.kind.as_str(), e.id, key.as_str())) || stored(model, &e.kind, e.id, &key)?.is_some();
+    if !taken {
+        out.push(key);
+    }
+    Ok(out)
 }
 
 /// One change inside a set an owner already has: `None` removes the property.
@@ -290,6 +316,9 @@ pub(super) fn apply(
         let rest: Vec<PropEdit> = edits.iter().filter(|e| !is_cls(e)).cloned().collect();
         return apply(model, source, ix, src, u, &rest, o, ctl);
     }
+    let mut all = edits.to_vec();
+    all.extend(displaced(model, edits)?);
+    let edits = all.as_slice();
     // who may hold each edited property: the element and, for an opening row, its filler
     let mut owners: Vec<Vec<u32>> = Vec::with_capacity(edits.len());
     let mut psets: HashSet<u32> = HashSet::new();
@@ -335,7 +364,8 @@ pub(super) fn apply(
             o.deny(&e.kind, e.id, &format!("p:{}", e.key), REASON_PROP);
             continue;
         };
-        let Some(key) = file_key(model, e, &named)? else {
+        let keys = file_keys(model, e, &named)?;
+        let Some(key) = keys.last() else {
             if !e.value.is_null() {
                 o.deny(&e.kind, e.id, &format!("p:{}", e.key), REASON_PROP);
             }
@@ -343,7 +373,7 @@ pub(super) fn apply(
         };
         let unit = unit_of(model, &e.kind, e.id, &e.key);
         let mut found = false;
-        'owners: for &owner in ids {
+        'owners: for (key, &owner) in keys.iter().flat_map(|k| ids.iter().map(move |i| (k, i))) {
             for r in ix.rels_of(owner, DEFINES) {
                 let Some(ps) = split_top(&r.args).get(5).and_then(|v| single_ref(v)) else {
                     continue;

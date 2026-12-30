@@ -2115,25 +2115,65 @@ fn a_property_without_a_set_is_written_and_read_back_under_its_key() {
     }
 }
 
-/// The file has `Properties.Note` of its own: a `Note` made here is not written over it.
+/// A `Note` made here beside `Properties.Note`, which the file has or which is added later: both
+/// are written, by a save and by a whole export, and read back as they were.
 #[test]
-fn a_property_without_a_set_does_not_replace_one_of_the_file() {
+fn a_property_without_a_set_stands_beside_one_of_the_same_name() {
     let own = "IFCPROPERTYSET('0000000000000000000130',#4,'Properties',$,(#130))";
     let lines = format!(
         "#130=IFCPROPERTYSINGLEVALUE('Note',$,IFCTEXT('theirs'),$);\n#131={own};\n\
          #132=IFCRELDEFINESBYPROPERTIES('0000000000000000000132',#4,$,$,(#41),#131);\n{SKIPPED}"
     );
-    let mut f = setup_text("plain-own", "IFC4", &fixture("IFC4").replace(SKIPPED, &lines));
-    let (kind, id) = f.row(WALL);
-    f.m.set_prop(&kind, id, "Note", Some((SqlValue::Text("mine".into()), ""))).unwrap();
-    f.m.set_source_prop(&kind, id, "Own.Fire", SqlValue::Text("EI 90".into()), "").unwrap();
-    let p = put_over_source(&f);
-    assert_eq!(p.will_not, [(kind.clone(), REASON_PROP.to_string())]);
-    assert!(fs::read_to_string(&f.src).unwrap().contains("IFCTEXT('theirs')"));
-    import_ifc_file(&mut f.m, &f.src).unwrap();
-    let said = |t: &str| SqlValue::Text(t.into());
-    let want = [("Note".to_string(), said("mine")), ("Properties.Note".to_string(), said("theirs"))];
-    assert_eq!(notes(&f.m, &kind, id), want);
+    let value = |t: &str| SqlValue::Text(t.into());
+    let both = |mine: Option<&str>, theirs: Option<&str>| -> Vec<(String, SqlValue)> {
+        let all = [("Note", mine), ("Properties.Note", theirs)];
+        all.into_iter().filter_map(|(k, v)| Some((k.to_string(), value(v?)))).collect()
+    };
+    let check = |f: &mut Fx, at: &(String, i64), want: &[(String, SqlValue)], case: &str| {
+        let p = put_over_source(f);
+        assert!(p.will_not.is_empty(), "{case}: {:?}", p.will_not);
+        assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(false), "{case}: after the save");
+        let mut fresh = Model::open(":memory:").unwrap();
+        import_ifc_file(&mut fresh, &f.src).unwrap();
+        let key = fresh.sources().unwrap().remove(0).source;
+        let (kind, id) = fresh.element_by_guid(&key, WALL).unwrap().unwrap();
+        let mut read = notes(&fresh, &kind, id);
+        if want.len() == 1 {
+            read.iter_mut().for_each(|n| n.0 = want[0].0.clone());
+        }
+        assert_eq!(read, want, "{case}: a new project");
+        let text = fs::read_to_string(&f.src).unwrap();
+        fs::write(&f.src, format!("{text}\n")).unwrap();
+        import_ifc_file(&mut f.m, &f.src).unwrap();
+        assert_eq!(notes(&f.m, &at.0, at.1), want, "{case}: read again");
+        assert!(f.m.conflicts(None).unwrap().is_empty(), "{case}");
+        assert_eq!(has_changes(&f.m, &f.key, &f.src), Ok(false), "{case}: after the reading");
+    };
+    for s in SCHEMAS {
+        for given in [true, false] {
+            let text = if given { fixture(s).replace(SKIPPED, &lines) } else { fixture(s) };
+            let mut f = setup_text(&format!("two-notes-{given}"), s, &text);
+            let at = f.row(WALL);
+            f.m.set_prop(&at.0, at.1, "Note", Some((value("mine"), ""))).unwrap();
+            check(&mut f, &at, &both(Some("mine"), given.then_some("theirs")), &format!("{s} {given}: mine"));
+            // without one in the file, `Note` stands in `Properties` and has to give way
+            f.m.set_prop(&at.0, at.1, "Properties.Note", Some((value("other"), ""))).unwrap();
+            check(&mut f, &at, &both(Some("mine"), Some("other")), &format!("{s} {given}: other"));
+
+            let copy = f.dir.join("whole.ifc");
+            fs::write(&copy, export_ifc(&f.m).unwrap()).unwrap();
+            let mut whole = Model::open(":memory:").unwrap();
+            import_ifc_file(&mut whole, &copy).unwrap();
+            let key = whole.sources().unwrap().remove(0).source;
+            let (kind, id) = whole.element_by_guid(&key, WALL).unwrap().unwrap();
+            assert_eq!(notes(&whole, &kind, id), both(Some("mine"), Some("other")), "{s} {given}: whole export");
+
+            f.m.set_prop(&at.0, at.1, "Note", Some((value("again"), ""))).unwrap();
+            check(&mut f, &at, &both(Some("again"), Some("other")), &format!("{s} {given}: again"));
+            f.m.set_prop(&at.0, at.1, "Properties.Note", None).unwrap();
+            check(&mut f, &at, &both(Some("again"), None), &format!("{s} {given}: one left"));
+        }
+    }
 }
 
 /// Values of keys without a set keep the type the file gives them: through a reading, a whole
