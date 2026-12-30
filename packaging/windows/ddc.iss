@@ -355,9 +355,11 @@ function RegGetValueKind(Root: DWORD; SubKey, ValueName: String; Flags: DWORD; v
   external 'RegGetValueW@advapi32.dll stdcall';
 function ExpandEnv(Source: String; Target: String; Size: DWORD): DWORD;
   external 'ExpandEnvironmentStringsW@kernel32.dll stdcall';
+function CompareOrdinal(A: String; LenA: Integer; B: String; LenB: Integer; IgnoreCase: Longint): Integer;
+  external 'CompareStringOrdinal@kernel32.dll stdcall';
 
 // one folder, however a PATH element writes it.
-// Not Trim: it turns letters outside the Windows code page into question marks
+// No Trim or Lowercase here: they lose letters outside the Windows code page
 function Folder(S: String): String;
 var
   Buf: String;
@@ -371,7 +373,14 @@ begin
     N := ExpandEnv(S, Buf, MaxValue);
     if (N > 0) and (N <= MaxValue) then S := Copy(Buf, 1, N - 1);
   end;
-  Result := AnsiLowercase(RemoveBackslashUnlessRoot(S));
+  Result := RemoveBackslashUnlessRoot(S);
+end;
+
+// without regard to case, the way Windows compares file names
+function SameFolder(A, B: String): Boolean;
+begin
+  // 2 is CSTR_EQUAL
+  Result := CompareOrdinal(Folder(A), -1, Folder(B), -1, 1) = 2;
 end;
 
 // takes the first element off Rest and says where it began in the whole value
@@ -475,7 +484,7 @@ begin
   Start := 0;
   Element := '';
   while NextElement(Rest, Start, Element) do
-    if (Element <> '') and (Folder(Element) = Folder(Dir)) then begin
+    if (Element <> '') and SameFolder(Element, Dir) then begin
       Result := True;
       exit;
     end;
@@ -508,7 +517,7 @@ begin
   Element := '';
   while NextElement(Rest, Start, Element) do begin
     F := Folder(Element);
-    if F = Folder(Dir) then exit;
+    if SameFolder(Element, Dir) then exit;
     if (F <> '') and (FileExists(AddBackslash(F) + 'ddc.exe') or FileExists(AddBackslash(F) + 'ddc.cmd')
       or FileExists(AddBackslash(F) + 'ddc.bat') or FileExists(AddBackslash(F) + 'ddc.com')) then begin
       Result := RemoveQuotes(Element);
@@ -523,7 +532,7 @@ var
 begin
   if (CurStep <> ssPostInstall) or IsAdminInstallMode then exit;
   if RegQueryStringValue(HKCU, OurKey, 'PathEntry', Entry) then
-    if not WizardIsTaskSelected('addpath') or (Folder(Entry) <> Folder(ExpandConstant('{app}'))) then RemovePathEntry();
+    if not WizardIsTaskSelected('addpath') or not SameFolder(Entry, ExpandConstant('{app}')) then RemovePathEntry();
   if not WizardIsTaskSelected('addpath') then exit;
   PathFailed := not AddPathEntry(ExpandConstant('{app}'));
   if PathFailed then exit;
@@ -578,7 +587,7 @@ var
 begin
   if (CurUninstallStep <> usPostUninstall) or IsAdminInstallMode then exit;
   if RegQueryStringValue(HKCU, OurKey, 'PathEntry', Entry) then
-    if Folder(Entry) = Folder(ExpandConstant('{app}')) then RemovePathEntry();
+    if SameFolder(Entry, ExpandConstant('{app}')) then RemovePathEntry();
 end;
 
 // Windows does not let a running program file be opened for writing
