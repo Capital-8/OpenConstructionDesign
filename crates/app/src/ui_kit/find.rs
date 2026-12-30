@@ -41,55 +41,51 @@ pub fn find_id() -> egui::Id {
     egui::Id::new("ddc.props.find.field")
 }
 
-/// Whether the panel being drawn shows the search, and where its head left room for it.
+/// The search the panel being drawn asked for; `first`: Tab came in at its top.
 #[derive(Clone, Copy, Default)]
-enum Slot {
-    #[default]
-    Off,
-    Wanted,
-    At(Rect),
+struct Wanted {
+    first: bool,
 }
 
 fn slot_id() -> egui::Id {
     egui::Id::new("ddc.props.find.slot")
 }
 
-/// The panel drawn next has a search: its head leaves room for the field with [`slot`].
-pub fn want_slot(ctx: &egui::Context) {
-    ctx.data_mut(|d| d.insert_temp(slot_id(), Slot::Wanted));
+/// The panel drawn next has a search: its head is followed by the field, see [`slot`].
+pub fn want_slot(ctx: &egui::Context, first: bool) {
+    ctx.data_mut(|d| d.insert_temp(slot_id(), Wanted { first }));
 }
 
-/// Leaves room for the field below the head of the panel, when the search is wanted.
-pub fn slot(ui: &mut egui::Ui) {
-    if !matches!(ui.data(|d| d.get_temp(slot_id())), Some(Slot::Wanted)) {
-        return;
-    }
-    let st: Find = ui.data(|d| d.get_temp(state_id())).unwrap_or_default();
-    let mut h = ddc_ui::theme::of(ui.ctx()).d().control + 2.0 * space::XS;
-    if !st.query.trim().is_empty() {
-        h += ui.text_style_height(&egui::TextStyle::Small) + ui.spacing().item_spacing.y;
-    }
-    let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), h));
-    ui.data_mut(|d| d.insert_temp(slot_id(), Slot::At(rect)));
-}
-
-/// The field in the room of [`slot`]; it stays at the top while the rows scroll. Drawn after
-/// the rows, so it lies over them.
-pub fn bar_in_slot(ui: &mut egui::Ui, cat: &Catalog) {
-    let slot = ui.data(|d| d.get_temp(slot_id())).unwrap_or_default();
-    ui.data_mut(|d| d.insert_temp(slot_id(), Slot::Off));
-    let Slot::At(rect) = slot else { return };
-    let down = (ui.clip_rect().top() - rect.top()).max(0.0);
-    let rect = rect.translate(egui::vec2(0.0, down));
+/// The field below the head of the panel, when the search is wanted. It stays at the top while
+/// the rows scroll: the rows drawn after it are clipped under it.
+pub fn slot(ui: &mut egui::Ui, cat: &Catalog) {
+    let Some(Wanted { first }) = ui.data_mut(|d| d.remove_temp(slot_id())) else { return };
+    let room = ui.available_rect_before_wrap();
+    let clip = ui.clip_rect();
+    let down = (clip.top() - room.top()).max(0.0);
+    let at = room.translate(egui::vec2(0.0, down));
+    let back = ui.painter().add(egui::Shape::Noop);
     if down > 0.0 {
-        ui.painter().rect_filled(rect, 0.0, ui.visuals().panel_fill);
-        // a click beside the field must not reach a row under it
-        ui.interact(rect, slot_id().with("under"), egui::Sense::click());
+        let h = ddc_ui::theme::of(ui.ctx()).d().control + 2.0 * space::XS;
+        let under = Rect::from_min_size(at.min, egui::vec2(at.width(), h));
+        // a click beside the field must not reach the head scrolled under it; no Tab stop
+        ui.interact(under, slot_id().with("under"), egui::Sense::CLICK);
+    }
+    if first {
+        ui.memory_mut(|m| m.request_focus(find_id()));
+        ddc_ui::widgets::note_keyboard_focus(ui.ctx());
     }
     let layout = *ui.layout();
-    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(rect).id_salt("ddc.props.find").layout(layout));
+    let mut child = ui.new_child(egui::UiBuilder::new().max_rect(at).id_salt("ddc.props.find").layout(layout));
     child.add_space(space::XS);
     find_bar(&mut child, cat);
+    let h = (child.cursor().top() - at.top() - ui.spacing().item_spacing.y).max(0.0);
+    ui.allocate_space(egui::vec2(room.width(), h));
+    if down > 0.0 {
+        let shown = Rect::from_min_size(at.min, egui::vec2(at.width(), h));
+        ui.painter().set(back, egui::Shape::rect_filled(shown, 0.0, ui.visuals().panel_fill));
+        ui.set_clip_rect(clip.with_min_y(shown.bottom()));
+    }
 }
 
 /// The search field above the rows, with the number of the current row and of all found ones.
@@ -111,6 +107,7 @@ pub fn find_bar(ui: &mut egui::Ui, cat: &Catalog) {
     let (enter, back) = ui.input(|i| (i.key_pressed(egui::Key::Enter), i.modifiers.shift));
     if st.query != was {
         (st.at, st.jump) = (0, JUMP);
+        ui.ctx().request_repaint();
     } else if enter && (r.has_focus() || r.lost_focus()) && st.total > 0 {
         st.at = (st.at + if back { st.total - 1 } else { 1 }) % st.total;
         st.jump = JUMP;
@@ -134,20 +131,31 @@ pub fn find_bar(ui: &mut egui::Ui, cat: &Catalog) {
 /// Draws the rows with the search of [`find_bar`] on them.
 pub fn finding<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
     let st: Find = ui.data(|d| d.get_temp(state_id())).unwrap_or_default();
+    // what the field writes while the rows are drawn is for the next frame
     let words: Vec<String> = st.query.to_lowercase().split_whitespace().map(str::to_owned).collect();
     if words.is_empty() {
-        return add(ui);
+        let out = add(ui);
+        ui.data_mut(|d| d.remove_temp::<Wanted>(slot_id()));
+        return out;
     }
     let pass = Pass { words, at: st.at, seen: 0, jump: st.jump > 0 };
     let outer = PASS.with(|p| p.borrow_mut().replace(pass));
     let out = add(ui);
     let done = PASS.with(|p| std::mem::replace(&mut *p.borrow_mut(), outer));
     let total = done.map_or(0, |p| p.seen);
-    let next = Find { at: st.at.min(total.saturating_sub(1)), total, jump: st.jump.saturating_sub(1), ..st };
-    if st.jump > 0 || total != st.total {
+    let now: Find = ui.data(|d| d.get_temp(state_id())).unwrap_or_default();
+    let asked = now.query != st.query || now.at != st.at || now.jump > st.jump;
+    let next = match asked {
+        true => Find { total, ..now },
+        false => Find { at: st.at.min(total.saturating_sub(1)), total, jump: st.jump.saturating_sub(1), ..now },
+    };
+    if asked || st.jump > 0 || total != st.total {
         ui.ctx().request_repaint();
     }
-    ui.data_mut(|d| d.insert_temp(state_id(), next));
+    ui.data_mut(|d| {
+        d.insert_temp(state_id(), next);
+        d.remove_temp::<Wanted>(slot_id());
+    });
     out
 }
 
@@ -193,9 +201,9 @@ mod tests {
             egui::CentralPanel::default().show(ctx, |ui| {
                 offset = egui::ScrollArea::vertical()
                     .show(ui, |ui| {
-                        want_slot(ui.ctx());
+                        want_slot(ui.ctx(), false);
                         finding(ui, |ui| {
-                            slot(ui);
+                            slot(ui, &cat);
                             crate::ui_kit::props(ui, "find_rows", |ui| {
                                 for i in 0..60 {
                                     crate::ui_kit::kv(ui, &format!("Row {i}"), "1");
@@ -206,7 +214,6 @@ mod tests {
                                 crate::ui_kit::props(ui, "find_more", |ui| crate::ui_kit::kv(ui, "Head height", "2100 mm"));
                             }
                         });
-                        bar_in_slot(ui, &cat);
                     })
                     .state
                     .offset
