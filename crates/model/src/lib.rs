@@ -746,7 +746,7 @@ pub use modify::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,
     PatternPreview, SurfaceUp,
 };
-pub use keys::{minted_key, KeySource, KEY_PROP, MINTED_PROP};
+pub use keys::{minted_key, KeySource, IMPORT_MADE_PROP, KEY_PROP, MINTED_PROP};
 pub use old_figures::{QtyChange, QtyMeasure, QtyTotal, Refigured};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};

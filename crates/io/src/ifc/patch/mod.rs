@@ -55,6 +55,8 @@ pub const REASON_PROP: &str = "ifc_patch.reason.prop";
 /// A weight of a source that an earlier build read without its unit.
 pub const REASON_MASS: &str = "ifc_patch.reason.mass";
 pub const REASON_EXPORT: &str = "ifc_patch.reason.no_export";
+/// The kind goes into an exported IFC, not into the source.
+pub const REASON_KIND: &str = "ifc_patch.reason.new_kind";
 pub const REASON_LINK: &str = "ifc_patch.reason.link";
 
 /// Kinds whose geometry the exporter and importer carry through one product line, or through a
@@ -69,10 +71,11 @@ const GEOM_KINDS: [&str; 13] = [
 const PLACE_FIELDS: [(&str, &[&str]); 1] = [("comp", &["x", "y", "z", "rotation", "level"])];
 /// Model tables that can gain rows but are not in the journal of local additions. A new row of a
 /// kind the patch cannot write is named in the report.
-const OTHER_TABLES: [&str; 29] = [
+const OTHER_TABLES: [&str; 32] = [
     "comp", "roof", "mep_run", "room_sep", "level", "stair", "railing", "ramp", "iso_footing", "strip_footing",
     "raft", "brace", "truss", "beam_system", "toposolid", "topo_pad", "sweep", "skylight", "soffit", "roof_taper",
     "shaft", "rebar_set", "freeform", "gridshell", "panel_system", "shell_elem", "steel_conn", "zone", "mep_system",
+    "host_opening", "wall_sweep", "roof_drain",
 ];
 const SPATIAL: [&str; 4] = ["IFCPROJECT", "IFCSITE", "IFCBUILDING", "IFCBUILDINGSTOREY"];
 
@@ -580,17 +583,32 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         }
     }
     w.relink = model.pending_links(source).map_err(failed)?;
-    w.added.extend(new_rows(model)?);
+    let new = new_rows(model, source)?;
+    // the shape of an edited roof or slab goes into the file with its openings
+    let with_host = |kind: &str, host: i64| kind != "ceiling" && w.geom.iter().any(|g| !g.place_only && g.kind == kind && g.id == host);
+    let taken: HashSet<i64> = model
+        .openings_not_in_source(source)
+        .map_err(failed)?
+        .into_iter()
+        .filter(|(_, kind, host)| with_host(kind, *host))
+        .map(|o| o.0)
+        .collect();
+    w.added.extend(new.into_iter().filter(|(t, id)| t != "host_opening" || !taken.contains(id)));
     Ok(w)
 }
 
 /// Rows of [`OTHER_TABLES`] that no import made.
-fn new_rows(model: &Model) -> Result<Vec<(String, i64)>, PatchError> {
+fn new_rows(model: &Model, source: &str) -> Result<Vec<(String, i64)>, PatchError> {
     let mut out = vec![];
     for t in OTHER_TABLES {
         // added rows of deletable kinds already came from `local_changes`: listing them twice
         // would append the element twice
         if ddc_model::source::DELETABLE.contains(&t) || !table_exists(model, t)? {
+            continue;
+        }
+        if t == "host_opening" {
+            let open = model.openings_not_in_source(source).map_err(failed)?;
+            out.extend(open.into_iter().map(|o| (t.to_string(), o.0)));
             continue;
         }
         // the importer makes these without a link of their own
@@ -973,7 +991,7 @@ mod new_kind_tests {
         ("type, material or library, written with its elements", "comp_family comp_type elem_type fam_doc material \
           member_type mesh_material mesh_proto rebar_cover rebar_mark rebar_type slab_type stack_type \
           sweep_profile wall_type wall_type_archive"),
-        ("part of an element that has its own row", "asm_joint host_opening mep_port roof_drain topo_region wall_spline wall_sweep"),
+        ("part of an element that has its own row", "asm_joint mep_port topo_region wall_spline"),
         ("circuit: the importer leaves no mark on those it made", "elec_cable elec_circuit elec_circuit_dev"),
         ("analysis input", "analytical_adj calc_run load load_case load_combo"),
         ("group or option: its members have rows of their own", "ai_option design_option design_option_set el_group group_inst"),
@@ -981,6 +999,15 @@ mod new_kind_tests {
           model_link phase pparam recipe scope_fact scope_intent scope_place site_info"),
         ("record of sources and merges", "merge_peer src_base src_batch src_conflict src_file src_param src_shape src_target src_view"),
     ];
+
+    /// Wall sweeps get their table with the first of them.
+    fn model() -> Model {
+        let mut m = Model::open(":memory:").unwrap();
+        let profile = [(0.0, 0.0), (0.1, 0.0), (0.1, 0.1), (0.0, 0.1)].map(|p| ddc_geom::v2(p.0, p.1)).to_vec();
+        m.add_wall_sweep(1, &ddc_geom::wall_edit::Sweep { profile, s0: 0.0, s1: 1.0, reveal: false, left: true }).unwrap();
+        m.sql().execute("DELETE FROM wall_sweep", []).unwrap();
+        m
+    }
 
     /// A row of `t` with something in every column that needs a value.
     fn put_row(m: &Model, t: &str) -> i64 {
@@ -997,7 +1024,7 @@ mod new_kind_tests {
 
     #[test]
     fn every_table_of_the_model_is_looked_at_for_new_rows_or_left_out_with_a_reason() {
-        let m = Model::open(":memory:").unwrap();
+        let m = model();
         let q = "SELECT t.name FROM sqlite_master t WHERE t.type='table' AND EXISTS \
                  (SELECT 1 FROM pragma_table_info(t.name) c WHERE c.name='id' AND c.pk=1) ORDER BY t.name";
         let mut st = m.sql().prepare(q).unwrap();
@@ -1012,13 +1039,17 @@ mod new_kind_tests {
     #[test]
     fn a_new_row_counts_as_a_change_and_an_imported_one_does_not() {
         for t in OTHER_TABLES.iter().filter(|t| !DELETABLE.contains(t)) {
-            let m = Model::open(":memory:").unwrap();
+            let m = model();
             let id = put_row(&m, t);
+            let q = "INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','host','x',1)";
+            m.sql().execute(q, []).unwrap();
             let new = vec![(t.to_string(), id)];
-            assert_eq!(new_rows(&m).unwrap().into_iter().filter(|r| r.0 == *t).collect::<Vec<_>>(), new, "{t}");
+            assert_eq!(new_rows(&m, "s").unwrap().into_iter().filter(|r| r.0 == *t).collect::<Vec<_>>(), new, "{t}");
             let q = "INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','g',?1,?2)";
             m.sql().execute(q, (t, id)).unwrap();
-            assert!(!new_rows(&m).unwrap().contains(&new[0]), "{t}");
+            let q = "INSERT INTO prop(kind,ref,key,value,unit) SELECT 'host_opening',id,?1,1,'' FROM host_opening";
+            m.sql().execute(q, [MADE_KEY]).unwrap();
+            assert!(!new_rows(&m, "s").unwrap().contains(&new[0]), "{t}");
         }
     }
 
@@ -1028,11 +1059,11 @@ mod new_kind_tests {
         let (sky, run) = (put_row(&m, "skylight"), put_row(&m, "mep_run"));
         let system = put_row(&m, "mep_system");
         m.sql().execute("UPDATE mep_run SET system=?1 WHERE id=?2", (system, run)).unwrap();
-        assert_eq!(new_rows(&m).unwrap().len(), 3);
+        assert_eq!(new_rows(&m, "s").unwrap().len(), 3);
         let q = "INSERT INTO prop(kind,ref,key,value,unit) VALUES ('skylight',?1,?2,1,'')";
         m.sql().execute(q, (sky, MADE_KEY)).unwrap();
         m.sql().execute("INSERT INTO ext_ref(source,guid,kind,ref) VALUES ('s','g','mep_run',?1)", [run]).unwrap();
-        assert!(new_rows(&m).unwrap().is_empty());
+        assert!(new_rows(&m, "s").unwrap().is_empty());
     }
 }
 

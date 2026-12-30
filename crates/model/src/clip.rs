@@ -2816,7 +2816,8 @@ impl<'a> Paster<'a> {
             self.skip(s.t, id, why);
             return Ok(None);
         }
-        if s.t == "prop" && self.key_is_held(cols, row)? {
+        let imported = |k: usize| text(&row[k]) == Some(crate::keys::IMPORT_MADE_PROP);
+        if s.t == "prop" && (at("key").is_some_and(imported) || self.key_is_held(cols, row)?) {
             return Ok(None);
         }
         let mut v = row.to_vec();
