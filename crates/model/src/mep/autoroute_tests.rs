@@ -1333,3 +1333,36 @@ fn undo_of_a_deleted_system_gives_its_circuits_their_network_back() {
     m.undo().unwrap();
     assert_eq!(m.circuits(None).unwrap()[0].spec.system, Some(sys));
 }
+
+#[test]
+fn probe_board_two_steps() {
+    for (load, count) in [(1_000.0, 2), (100.0, 2), (0.0, 2), (1_000.0, 1)] {
+        for told in [false, true] {
+            let (mut m, l, panel, sockets) = office();
+            let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
+            for (c, port) in &devs {
+                m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
+            }
+            let (first, second) = devs.split_at(2);
+            let part = |later: &[(i64, String)]| LayoutPart {
+                layer: 2.7,
+                ceiling: 3.0,
+                soffit: 3.0,
+                riser: (0.0, load, count),
+                lowest: true,
+                later: later.to_vec(),
+                ..LayoutPart::default()
+            };
+            let steps = [(first, if told { second } else { &[] }, true), (second, &[][..], false)];
+            for (d, later, hang) in steps {
+                let plan = m.mep_plan_power_in(panel, d, l, 0, Some(part(later)), Some(("Power", (8.0, 1.0), hang))).unwrap();
+                m.mep_build(&plan.build).unwrap();
+                let fill = m.mep_cable_fill().unwrap().runs;
+                let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill));
+                let big = fill.iter().max_by_key(|a| a.cables);
+                eprintln!("PROBE board load {load} n {count} told {told} hang {hang} failed {} worst {worst:?} most {big:?}", plan.metrics.failed.len());
+            }
+        }
+    }
+    panic!("probe");
+}
