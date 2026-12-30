@@ -3210,7 +3210,7 @@ fn h_isolate(a: &mut EditorApp) {
     a.plan.b.vis.isolate_parts(&a.ed, &sel, &parts);
 }
 fn h_reveal(a: &mut EditorApp) {
-    a.plan.b.vis.reset();
+    a.plan.b.vis.reveal();
 }
 fn h_apply_hide(a: &mut EditorApp) {
     a.plan.b.vis.apply(&a.ed);

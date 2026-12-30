@@ -352,6 +352,22 @@ impl Vis {
         self.links = Default::default();
     }
 
+    /// Elements were hidden for good ("Apply to view").
+    pub fn kept_hidden(&self) -> bool {
+        !self.hidden.is_empty() || !self.hidden_parts.is_empty() || !self.hidden_links.is_empty()
+    }
+
+    /// "Reveal hidden": ends the temporary mode; without one, shows what was hidden for good.
+    pub fn reveal(&mut self) {
+        if self.temp_on() {
+            self.reset();
+            return;
+        }
+        self.hidden.clear();
+        self.hidden_parts.clear();
+        self.hidden_links = Default::default();
+    }
+
     /// "Apply to view": everything now hidden temporarily becomes permanently hidden.
     pub fn apply(&mut self, ed: &Editor) {
         let hosts = hosts(ed);
