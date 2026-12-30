@@ -1366,6 +1366,11 @@ fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {
             if let Some(why) = stair::take_no_well() {
                 done = format!("{done} {}", a.cat.tf("tool.stair.no_well", &[("why", &why)]));
             }
+            if a.kind == Kind::Stair {
+                if let Some(note) = stair::covered_note(&ed.model, a) {
+                    done = format!("{done} {note}");
+                }
+            }
             ed.status = Some(done);
             ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
             true

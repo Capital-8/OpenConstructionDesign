@@ -83,6 +83,14 @@ pub(crate) fn take_no_well() -> Option<String> {
     NO_WELL.with(|w| w.borrow_mut().take())
 }
 
+/// What to say about the stair just placed when a floor or a ceiling still covers it.
+pub fn covered_note(m: &ddc_model::Model, a: &Active) -> Option<String> {
+    let id = m.last_stair().ok()??;
+    let (_, by) = m.stairs_blocked(&[id]).ok()?.pop()?;
+    let by: Vec<String> = by.iter().map(|(t, i)| format!("{t}:{i}")).collect();
+    Some(a.cat.tf("ai.check.stair_headroom_blocked", &[("0", &by.join(", "))]))
+}
+
 /// L and U shapes take three clicks.
 pub fn is_multi(a: &Active) -> bool {
     a.opts.stair_shape != 0

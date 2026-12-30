@@ -276,6 +276,8 @@ fn stair_tool_opens_the_floor_over_the_stair_in_the_same_undo_step() {
     click(&mut e, 0.0, 5.0);
     assert_eq!(count(&e, "stair"), 1);
     assert_eq!(count(&e, "shaft"), 1, "the head would meet the floor: its well is cut");
+    let open = e.status.clone().unwrap_or_default();
+    assert!(!open.contains("slab:"), "nothing covers the stair: {open}");
     e.set_mode(Mode::Select);
     e.undo();
     assert_eq!(count(&e, "stair"), 0);

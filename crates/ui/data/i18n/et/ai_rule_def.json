@@ -40,6 +40,7 @@
  "ai.check.motion_unbounded": "Liikumist pole kontrollitud: {a}; valem ei piira liikumisteed",
  "ai.check.motion_blocked": "Liikumine takistatud: {a} × {b}",
  "ai.check.room_above_storey": "Ruum on {0} m kõrge {1} m kõrgusel korrusel",
+ "ai.check.stair_headroom_blocked": "{0} katab trepi ilma avata: vaba kõrgus ei ole piisav",
  "ai.check.stair_no_arrival": "Trepp jõuab kohta, kus põrandat pole: lähim põrand on {0} m kaugusel",
  "ai.check.wall_in_opening": "Sein lõpeb {0} sees",
  "ai.check.grid_clear": "Telg {0} ei läbi ühtegi seina ega posti",

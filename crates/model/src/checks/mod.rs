@@ -180,6 +180,7 @@ pub fn rules() -> &'static [&'static dyn CheckRule] {
         &rule_place::StairOutsideShaft,
         &rule_follow::RoomAboveStorey,
         &rule_follow::StairNoArrival,
+        &rule_follow::StairHeadroomBlocked,
         &rule_follow::WallInOpening,
         &rule_follow::GridClear,
         &rule_opening::NoHost,
