@@ -1061,7 +1061,7 @@ fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
     let mut worst_of = vec![];
     for told in [false, true] {
         let (mut m, l, panel, mut sockets) = office();
-        // more circuits than the smallest tray takes
+        // more sockets, a circuit each
         for k in 1..10 {
             sockets.push(place(&mut m, "Socket Outlet", "Single", l, (2.0 * k as f64, 9.9, 0.3), PI));
         }
@@ -1073,7 +1073,8 @@ fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
         for (c, port) in &devs {
             m.mep_set_port_flow(*c, port, Some(2_800.0)).unwrap();
         }
-        let (first, second) = devs.split_at(2);
+        // each part fits the smallest tray, both together do not
+        let (first, second) = devs.split_at(18);
         let part = |later: &[(i64, String)]| LayoutPart {
             layer: 2.7,
             ceiling: 3.0,
