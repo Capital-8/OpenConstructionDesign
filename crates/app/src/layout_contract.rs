@@ -461,7 +461,13 @@ pub(crate) fn violations(p: &Probe, strict: bool) -> Vec<String> {
         bad.push("no interactive control was drawn".to_string());
     }
     let scrolled = has_scroll_viewport(p);
-    for c in &p.controls {
+    // the window under a question is not part of the question; what lies over it (a list) is
+    let own = p.ctl_layer.iter().flatten().find(|l| Some(l.id) == p.own).map(|l| l.order);
+    let under = |i: usize| p.ctl_layer.get(i).copied().flatten().is_some_and(|l| own.is_some_and(|o| l.order < o));
+    for (i, c) in p.controls.iter().enumerate() {
+        if under(i) {
+            continue;
+        }
         let r = c.rect;
         let name = format!("{:?} {:?} {:?}", c.role, c.label, r);
         if r.left() < win.left() - EPS || r.right() > win.right() + EPS {
@@ -9403,14 +9409,43 @@ fn qa_tag_types(lang: Lang) {
     for (name, screen) in QA_SCREENS {
         let mut a = app_neutral(lang);
         tt::open(&a.ed, &[]);
-        let p = probe_on(dialog_id("tag_types"), screen, |ctx| tt::show(ctx, &mut a.ed));
+        let p = crate::with_test_locale(lang, || probe_on(dialog_id("tag_types"), screen, |ctx| tt::show(ctx, &mut a.ed)));
         assert_card(&format!("tag_types {name} {lang:?}"), &p, lang, None, None);
         tt::probe_edit(&a.ed);
         tt::open(&a.ed, &[]);
-        let p = probe_on(egui::Id::new(("ddc.modal", "tag_types.ask")), screen, |ctx| tt::show(ctx, &mut a.ed));
+        let ask = egui::Id::new(("ddc.modal", "tag_types.ask"));
+        let p = crate::with_test_locale(lang, || probe_on(ask, screen, |ctx| tt::show(ctx, &mut a.ed)));
         assert_card(&format!("tag_types.ask {name} {lang:?}"), &p, lang, None, None);
         tt::close();
     }
+}
+
+/// A control outside the question counts when it lies on or over the question, not under it.
+#[test]
+fn only_what_lies_under_a_question_is_left_out() {
+    let ask = egui::Id::new("ask");
+    let at = |id: u64, x: f32| Control {
+        role: accesskit::Role::Button,
+        label: format!("b{id}"),
+        rect: egui::Rect::from_min_size(egui::pos2(x, 110.0), egui::vec2(40.0, 24.0)),
+        id,
+        clipped_out: false,
+    };
+    let faults = |order: egui::Order| {
+        let p = Probe {
+            inner: Some(egui::Rect::from_min_size(egui::pos2(100.0, 100.0), egui::vec2(200.0, 100.0))),
+            own: Some(ask),
+            controls: vec![at(1, 120.0), at(2, 400.0)],
+            ctl_layer: vec![
+                Some(egui::LayerId::new(egui::Order::Foreground, ask)),
+                Some(egui::LayerId::new(order, egui::Id::new("other"))),
+            ],
+            ..Default::default()
+        };
+        violations(&p, false).len()
+    };
+    assert_eq!(faults(egui::Order::Middle), 0);
+    assert_eq!(faults(egui::Order::Foreground), 1);
 }
 
 /// The picture to share, while it is painted and after.
