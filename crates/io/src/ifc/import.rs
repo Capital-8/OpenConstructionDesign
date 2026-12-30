@@ -18,6 +18,7 @@ mod matdef;
 mod loads;
 #[cfg(test)]
 mod tests_loads;
+mod member_seat;
 mod mep_links;
 mod phasing;
 mod project;
@@ -2397,7 +2398,10 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
         }
         if let Some(column) = member_kind(ty) {
             let n = pl.members.len();
-            let exact = pset(f, &props, id, "DDC_Member").map(|kv| exact_member(&mut pl, st, &kv));
+            let exact = pset(f, &props, id, "DDC_Member").map(|kv| {
+                exact_member(&mut pl, st, &kv)?;
+                member_seat::seat(&mut rd, e, &mut pl.members[n]).inspect_err(|_| pl.members.truncate(n))
+            });
             if let Some(Err(why)) = exact {
                 pl.report.warnings.push(format!("#{id}: {why}"));
             }

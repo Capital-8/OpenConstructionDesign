@@ -394,17 +394,52 @@ fn a_join_taken_away_after_a_save_does_not_come_back() {
     }
 }
 
-/// The site turned by 30 degrees and moved to survey coordinates: the tag still fits the body.
-#[test]
-fn a_cut_fits_its_tag_on_a_turned_site_far_from_the_origin() {
-    let text = export_ifc_with_warnings(&house()).unwrap().0;
+/// The text with its site turned by 30 degrees and moved to survey coordinates.
+fn moved_site(text: &str) -> String {
     let site = text.lines().find(|l| l.contains("=IFCSITE(")).unwrap();
     // the first piece is the number of the line itself
     let place = site.split(',').skip(1).find(|a| a.starts_with('#')).unwrap();
     let line = text.lines().find(|l| l.starts_with(&format!("{place}=IFCLOCALPLACEMENT("))).unwrap();
     let axis = "#900001=IFCCARTESIANPOINT((451234.567,5412345.678,112.5));\n#900002=IFCDIRECTION((0.,0.,1.));\n\
                 #900003=IFCDIRECTION((0.8660254037844387,0.5,0.));\n#900004=IFCAXIS2PLACEMENT3D(#900001,#900002,#900003);\n";
-    let far = text.replace(line, &format!("{axis}{place}=IFCLOCALPLACEMENT($,#900004);"));
+    text.replace(line, &format!("{axis}{place}=IFCLOCALPLACEMENT($,#900004);"))
+}
+
+/// Columns (upright and leaning) and beams stand where the moved site puts them, turned with it.
+#[test]
+fn members_follow_a_site_another_program_moved() {
+    let mut m = house();
+    let c = m.column(first(&m, "col")).unwrap();
+    m.add_column(&ColumnSpec { at: (2.0, 1.0), top_at: Some((3.0, 2.5)), rotation: 0.2, ..c }).unwrap();
+    let back = read(&moved_site(&export_ifc_with_warnings(&m).unwrap().0));
+    let (cos, sin) = (0.8660254037844387, 0.5);
+    let points = |m: &Model, turn: bool| -> Vec<[f64; 3]> {
+        let mut out = vec![];
+        for (_, _, _, mesh) in m.member_meshes().unwrap() {
+            let mut p: Vec<[f64; 3]> = mesh
+                .positions
+                .iter()
+                .map(|p| match turn {
+                    true => [451234.567 + p.x * cos - p.y * sin, 5412345.678 + p.x * sin + p.y * cos, p.z + 112.5],
+                    false => [p.x, p.y, p.z],
+                })
+                .collect();
+            out.append(&mut p);
+        }
+        out
+    };
+    let (want, got) = (points(&m, true), points(&back, false));
+    assert_eq!((count(&back, "col"), count(&back, "beam"), got.len()), (2, 1, want.len()));
+    for w in &want {
+        let d = got.iter().map(|g| (0..3).map(|k| (g[k] - w[k]).abs()).fold(0.0, f64::max)).fold(f64::MAX, f64::min);
+        assert!(d < 1e-6, "no corner at {w:?}, the nearest is {d} m away");
+    }
+}
+
+/// The tag of a cut still fits the body on a site at survey coordinates.
+#[test]
+fn a_cut_fits_its_tag_on_a_turned_site_far_from_the_origin() {
+    let far = moved_site(&export_ifc_with_warnings(&house()).unwrap().0);
     for kind in ["wall", "slab", "col", "beam"] {
         let mut f = Fx::new(&format!("far-{kind}"), &far);
         let host = (kind.to_string(), first(&f.m, kind));
