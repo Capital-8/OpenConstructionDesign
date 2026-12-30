@@ -214,6 +214,8 @@ pub const TYPE_GID: &str = "IFC.TypeGlobalId";
 pub const TYPE_SETS: &str = "IFC.TypeSets";
 /// Set an export writes the keys without a set name into (`mark`, `Note`).
 pub const PLAIN_SET: &str = "Properties";
+/// Set for such a key when the element also has `Properties.<key>`; read back as the plain key.
+pub const OWN_SET: &str = "DDC_Properties";
 /// `IFC.TypeValue.<Set.Property>`: the type's value of a property the element overrides.
 pub const TYPE_VALUE: &str = "IFC.TypeValue.";
 
@@ -411,7 +413,7 @@ impl Ctx<'_> {
         let Some(pn) = Rd::at(pe, 0).as_str().filter(|s| !s.is_empty()) else {
             return;
         };
-        let key = format!("{set}.{pn}");
+        let key = if depth == 0 && set == OWN_SET { pn.to_string() } else { format!("{set}.{pn}") };
         let u = self.u;
         let list = |i: usize, own: Option<u32>| -> Option<(PVal, &'static str)> {
             let vs: Vec<_> = Rd::at(pe, i)
