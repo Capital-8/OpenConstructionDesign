@@ -181,6 +181,7 @@
  "browser.selected": "선택됨: {what}",
  "browser.search_hint": "프로젝트 검색…",
  "browser.unused": "사용 안 함",
+ "browser.type_unused": "사용 안 함",
  "browser.n_in_project": "프로젝트에 {n}개",
  "browser.import_types": "다른 프로젝트에서 유형 가져오기",
  "job.no_cancel": "이 단계는 중단할 수 없습니다: 끝날 때까지 기다리세요",

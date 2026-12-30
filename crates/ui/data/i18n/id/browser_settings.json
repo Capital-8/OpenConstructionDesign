@@ -181,6 +181,7 @@
  "browser.selected": "dipilih: {what}",
  "browser.search_hint": "Cari proyek…",
  "browser.unused": "Tidak dipakai",
+ "browser.type_unused": "tidak dipakai",
  "browser.n_in_project": "{n} dalam proyek",
  "browser.import_types": "Impor tipe dari proyek lain",
  "job.no_cancel": "Tahap ini tidak dapat dihentikan: tunggu sampai selesai",

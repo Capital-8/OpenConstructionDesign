@@ -49,16 +49,31 @@ thread_local! {
 }
 
 pub fn open(act: Act) {
+    open_with(act, None);
+}
+
+/// [`open`] with the new type `to` chosen: the two stand side by side at once.
+pub fn open_with(act: Act, to: Option<i64>) {
     OPEN.with(|o| {
         *o.borrow_mut() = Some(Replace {
             act,
-            to: None,
+            to,
             project: true,
             cache: None,
             facts: None,
             only_diff: true,
         })
     });
+}
+
+#[cfg(test)]
+pub(crate) fn open_pair() -> Option<(Act, Option<i64>)> {
+    OPEN.with(|o| o.borrow().as_ref().map(|r| (r.act, r.to)))
+}
+
+#[cfg(test)]
+pub(crate) fn close() {
+    OPEN.with(|o| *o.borrow_mut() = None);
 }
 
 fn pairs(m: &Model, q: &str, id: i64) -> Vec<(i64, String)> {

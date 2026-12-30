@@ -71,6 +71,11 @@ pub fn active() -> bool {
     with(|s| !s.items.is_empty())
 }
 
+/// The marked elements are those of the rows `acts`.
+pub fn shows(acts: &[Act]) -> bool {
+    with(|s| !s.items.is_empty() && s.acts == acts)
+}
+
 pub fn clear() {
     with(|s| {
         *s = State {

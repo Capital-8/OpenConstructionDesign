@@ -181,6 +181,7 @@
  "browser.selected": "valitud: {what}",
  "browser.search_hint": "Otsi projektist…",
  "browser.unused": "Kasutamata",
+ "browser.type_unused": "pole kasutusel",
  "browser.n_in_project": "{n} projektis",
  "browser.import_types": "Impordi tüübid teisest projektist",
  "job.no_cancel": "Seda etappi ei saa peatada: oota, kuni see lõpeb",

@@ -181,6 +181,7 @@
  "browser.selected": "таңдалған: {what}",
  "browser.search_hint": "Жобаны іздеу…",
  "browser.unused": "Қолданылмайды",
+ "browser.type_unused": "пайдаланылмайды",
  "browser.n_in_project": "Жобада {n}",
  "browser.import_types": "Басқа жобадан түрлерді импорттау",
  "job.no_cancel": "Бұл кезеңді тоқтату мүмкін емес: аяқталуын күтіңіз",

@@ -181,6 +181,7 @@
  "browser.selected": "चुना गया: {what}",
  "browser.search_hint": "प्रोजेक्ट खोजें…",
  "browser.unused": "उपयोग में नहीं",
+ "browser.type_unused": "उपयोग में नहीं",
  "browser.n_in_project": "प्रोजेक्ट में {n}",
  "browser.import_types": "किसी अन्य प्रोजेक्ट से प्रकार आयात करें",
  "job.no_cancel": "यह चरण रोका नहीं जा सकता: पूरा होने तक प्रतीक्षा करें",
