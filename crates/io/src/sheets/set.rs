@@ -1341,6 +1341,12 @@ pub fn compose_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<Composed, SheetErr
         bottom: frame_bottom,
         stamp: [stamp_left, room_top],
     };
+    // frames may share room (a detail in an empty part of a plan); only drawn content is remarked on
+    if let Some((a, b)) = drawn_over(&dr.marks) {
+        // an untitled view is named by its number on the sheet
+        let name = |k: usize| vps.get(k).map(|v| v.1.title.trim()).filter(|t| !t.is_empty()).map_or_else(|| (k + 1).to_string(), str::to_string);
+        warnings.push(fill(ctx, "warn_overlap", &format!("{} / {}", name(a), name(b)), 0));
+    }
     let mut places = vec![];
     for (pid, p) in m.schedule_places(id).map_err(me)? {
         places.push((pid, p, m.schedule_split(pid).map_err(me)?));
@@ -1597,6 +1603,55 @@ fn fill(ctx: &Ctx, key: &str, title: &str, n: usize) -> String {
     (ctx.text)(&format!("sheets.paper.{key}"))
         .replace("{title}", title)
         .replace("{n}", &n.to_string())
+}
+
+/// The first two viewports whose lines or texts share several square millimetres of paper.
+fn drawn_over(marks: &[(Option<usize>, Mark)]) -> Option<(usize, usize)> {
+    /// Fewer shared cells than this are a touch, not a clash.
+    const CLASH: usize = 4;
+    let mut owner: std::collections::HashMap<(i32, i32), usize> = Default::default();
+    let mut shared: std::collections::HashMap<(usize, usize), std::collections::HashSet<(i32, i32)>> = Default::default();
+    let mut found = None;
+    for (vp, mark) in marks {
+        let Some(vp) = *vp else { continue };
+        let mut at = |p: [f64; 2]| {
+            let cell = (p[0].floor() as i32, p[1].floor() as i32);
+            let first = *owner.entry(cell).or_insert(vp);
+            if first != vp {
+                let cells = shared.entry((first, vp)).or_default();
+                cells.insert(cell);
+                if cells.len() >= CLASH {
+                    found.get_or_insert((first, vp));
+                }
+            }
+        };
+        let mut along = |pts: &[[f64; 2]], closed: bool| {
+            let back = pts.first().filter(|_| closed);
+            for (a, b) in pts.iter().zip(pts.iter().skip(1).chain(back)) {
+                // a sheet is at most a few metres: longer is off it
+                let n = ((b[0] - a[0]).hypot(b[1] - a[1]) * 2.0).ceil().clamp(1.0, 8000.0);
+                for k in 0..=n as u32 {
+                    let t = f64::from(k) / n;
+                    at([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+                }
+            }
+        };
+        match mark {
+            Mark::Line { pts, closed, .. } => along(pts, *closed),
+            Mark::Arc { .. } => along(&mark.stroke_points(0.1), false),
+            Mark::Fill { rings, .. } => rings.iter().for_each(|r| along(r, true)),
+            Mark::Text { pos, h, rot, s, .. } => {
+                let c = super::dset::text_corners(*pos, *h, *rot, s);
+                along(&c, true);
+                along(&[c[0], c[2]], false);
+                along(&[c[1], c[3]], false);
+            }
+        }
+        if found.is_some() {
+            break;
+        }
+    }
+    found
 }
 
 /// Lower limit of line weight when fitting to a smaller format, mm.
@@ -1907,6 +1962,23 @@ mod tests {
             crop: None,
             title: ru("plan_floor1").into(),
         }
+    }
+
+    #[test]
+    fn views_drawn_over_each_other_are_remarked_on_once_and_apart_ones_are_not() {
+        let (mut m, lv, _) = house();
+        let plan = ViewRef::Plan { level: lv, cut: DEFAULT_CUT };
+        let none: &dyn Fn(&str) -> Option<Table> = &|_| None;
+        let both = format!("{0} / {0}", ru("plan_floor1"));
+        let mut remarks = |number: &str, second: (f64, f64)| {
+            let a = m.add_sheet(&SheetDef::new(number, ru("plan_cap"))).unwrap();
+            m.add_viewport(&vp(a, plan, 200.0, (110.0, 170.0))).unwrap();
+            m.add_viewport(&vp(a, plan, 200.0, second)).unwrap();
+            let c = compose_sheet(&m, a, &ctx(none)).unwrap();
+            c.warnings.iter().filter(|w| w.contains(&both)).count()
+        };
+        assert_eq!(remarks("A-1", (111.0, 170.0)), 1);
+        assert_eq!(remarks("A-2", (290.0, 170.0)), 0);
     }
 
     /// A plan placed over the title block is moved so the view, its dimension chains and title

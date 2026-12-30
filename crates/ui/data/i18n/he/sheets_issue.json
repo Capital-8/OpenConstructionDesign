@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "התחילו את הענן מעל תצוגה שממוקמת בגיליון",
  "sheets.redline.few": "סימון זה צריך נקודות נוספות",
  "sheets.redline.hint": "סימון: לחץ נקודות על הגיליון, Enter או לחיצה כפולה מציבים, Esc מבטל",
- "sheets.redline.need_text": "הקלד קודם את טקסט הסימון בחלון הליקויים"
+ "sheets.redline.need_text": "הקלד קודם את טקסט הסימון בחלון הליקויים",
+ "sheets.paper.warn_overlap": "\"{title}\": התצוגות משורטטות זו על גבי זו"
 }
