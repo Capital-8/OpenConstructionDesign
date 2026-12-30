@@ -653,10 +653,19 @@ impl ExportPage {
 /// Sheets `ids` as every file of them is composed, the same as the print window: the words of
 /// the document language, the project's schedules, the units, and each sheet's place in the project.
 pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String> {
+    let mut out = vec![];
+    export_pages_each(ed, ids, |p| {
+        out.push(p);
+        Ok(())
+    })?;
+    Ok(out)
+}
+
+/// [`export_pages`] a sheet at a time, so a large set is not held in memory.
+pub fn export_pages_each(ed: &Editor, ids: &[i64], mut each: impl FnMut(ExportPage) -> Result<(), String>) -> Result<(), String> {
     let refs = io::SheetRefs::load(&ed.model).map_err(|e| e.0)?;
     let lang = doc_lang(&ed.model);
     let all = ed.model.sheets().map_err(|e| e.to_string())?;
-    let mut out = vec![];
     for (k, &id) in ids.iter().enumerate() {
         let def = ed.model.sheet(id).map_err(|e| e.to_string())?;
         let index = Some(print::stamp_index(1, &all, ids, k));
@@ -666,9 +675,9 @@ pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String>
         .map_err(|e| format!("{}: {}", def.number, e.0))?;
         let size = (c.drawing.width, c.drawing.height);
         let markups = io::markup_overlay(&ed.model, id, size, size).map_err(|e| e.0)?;
-        out.push(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled, blank: c.blank });
+        each(ExportPage { def, drawing: c.drawing, markups, warnings: c.warnings, unfilled: c.unfilled, blank: c.blank })?;
     }
-    Ok(out)
+    Ok(())
 }
 
 /// The words and tables of a DWG of `sheets`: the document language (English when the project
