@@ -894,7 +894,16 @@ pub fn mass_delete_of(m: &Model, t: &Tally) -> Option<MassDelete> {
             ((now.max(0) as usize + gone).saturating_sub(made), gone)
         })
         .collect();
-    mass_of(&per)
+    mass_of(&per).or_else(|| annotations_gone(m, t))
+}
+
+/// Dimensions and tags are judged on their own: counted beside the built elements they would
+/// keep the removal of every element from being a wipe.
+fn annotations_gone(m: &Model, t: &Tally) -> Option<MassDelete> {
+    let (gone, made) = t.per.get("dim").copied().unwrap_or((0, 0));
+    let now: i64 = m.sql().query_row("SELECT count(*) FROM dim", [], |r| r.get(0)).unwrap_or(0);
+    let before = (now.max(0) as usize + gone).saturating_sub(made);
+    (gone > MASS_MIN.max(before * MASS_CATEGORY_PERCENT / 100)).then_some(MassDelete { n: gone, of: before, wipe: false })
 }
 
 /// The size of a plan read in pages, counted as [`PlanSize::of`] counts one card (an element's
@@ -1588,6 +1597,17 @@ mod tests {
         let many: Vec<(usize, usize)> = (0..12).map(|_| (400, 50)).collect();
         assert_eq!(mass_of(&many).map(|d| d.n), Some(600));
         assert_eq!(mass_of(&[(100, 0)]), None);
+    }
+
+    #[test]
+    fn many_dimensions_deleted_are_asked_about_like_elements() {
+        let m = Model::open(":memory:").unwrap();
+        let gone = |n: i64| (1..=n).map(|i| elem("dim", i, RowKind::Deleted)).collect::<Vec<_>>();
+        assert_eq!(mass_delete(&m, &gone(MASS_MIN as i64)), None);
+        let n = MASS_MIN + 1;
+        assert_eq!(mass_delete(&m, &gone(n as i64)), Some(MassDelete { n, of: n, wipe: false }));
+        assert_eq!(mass_issues(&m, &gone(n as i64), false).len(), 1);
+        assert!(mass_issues(&m, &gone(n as i64), true).is_empty(), "Allow large lifts it");
     }
 
     #[test]
