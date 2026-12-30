@@ -70,6 +70,9 @@
 //!   range-demo N      product N (1-based) of the family range set alone, hosted as its family asks
 //!   coverage-demo N   object N (1-based) of the family coverage set alone, hosted as its family asks
 //!   frame-comps       the 3D view fitted to the components only (not their host), same direction
+//!   panel-demo NAME [ARG]  the browser, the properties, the library or a type window in a state: fill, big N, width browser|props N|min,
+//!                     feet, expand, find TEXT, find-prop, select-wall, wall-type, member-type, replace, replace-pinned, names, drag,
+//!                     library cards|size|fav|recent, close
 //!   window-demo NAME  dwg|dwg-ask|tags|tags-ask|share|numbers|dimstyle|dimstyle-ask|scheme|scheme-ask: that window,
 //!                     panel or card on made-up data; `-ask`: at its question before something is lost
 //!   area-plan         the active level's area plan on/off, as the level's menu in the browser
@@ -115,6 +118,7 @@ use crate::RenderState;
 use eframe::egui;
 use std::path::{Path, PathBuf};
 
+mod panels_demo;
 mod windows_demo;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -236,6 +240,7 @@ const ACTIONS: &[&str] = &[
     "fidelity-demo",
     "area-plan",
     "window-demo",
+    "panel-demo",
     "area-cat",
     "area-sheet",
     "focus",
@@ -1494,6 +1499,7 @@ pub fn run(
                 app.plan.fit(&app.ed);
             }
             "window-demo" => windows_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
+            "panel-demo" => panels_demo::open(&mut app, &r.ctx, s.arg.trim()).map_err(|e| err(&e))?,
             "area-plan" => app.ed.toggle_area_plan().map_err(|e| err(&e.to_string()))?,
             "area-cat" => {
                 app.ed.set_area_category(area_cat(&s.arg)?).map_err(|e| err(&e.to_string()))?;
