@@ -185,6 +185,16 @@ fn rows_in(ui: &mut egui::Ui, now: &ViewRender) -> Option<ViewRender> {
     changed.then(|| r.clamped())
 }
 
+/// A sun just set to "place and time" starts at the project's own place, when it has one.
+fn at_project_place(place: (f64, f64), was: &SunSetting, next: &mut SunSetting) {
+    if matches!(was, SunSetting::Place { .. }) || place == (0.0, 0.0) {
+        return;
+    }
+    if let SunSetting::Place { lat, lon, .. } = next {
+        (*lat, *lon) = place;
+    }
+}
+
 /// The block under the view's own properties; nothing for other views.
 pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
     if v != ViewKey::ThreeD || !ui_kit::heading(ui, &tr("title")) {
@@ -210,9 +220,29 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
         }
     }
     ui.label(egui::RichText::new(tr("tip")).small().weak());
-    if let Some(r) = next {
+    if let Some(mut r) = next {
+        if let Ok(s) = ed.model.site() {
+            at_project_place((s.latitude, s.longitude), &now.sun, &mut r.sun);
+        }
         if let Err(e) = ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_view_render(v, r.clone())))) {
             ed.status = Some(crate::tr("view_props.refused", &[("why", &e.to_string())]));
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sun_by_place_starts_where_the_project_stands() {
+        let place = |lat, lon| SunSetting::Place { lat, lon, date: "2026-06-21".into(), hour: 15.0 };
+        let mut next = place(48.0, 11.0);
+        at_project_place((-33.9, 151.2), &SunSetting::Sky, &mut next);
+        assert_eq!(next, place(-33.9, 151.2));
+        // typed by the user: stays
+        let mut typed = place(10.0, 20.0);
+        at_project_place((-33.9, 151.2), &place(48.0, 11.0), &mut typed);
+        assert_eq!(typed, place(10.0, 20.0));
     }
 }

@@ -795,6 +795,9 @@ impl Viewport {
         } else {
             u
         };
+        let realistic = self.nav.drawn_style() == ddc_render::VisualStyle::Realistic;
+        let compass = self.sun.is_some() || realistic && (self.sky.is_some() || self.settings.sun != ddc_model::SunSetting::Sky);
+        let u = if compass { crate::render_look::turn_sun(u, self.nav.north_deg) } else { u };
         let u = if self.nav.drawn_style() == ddc_render::VisualStyle::Realistic {
             if self.indoors.as_ref().is_none_or(|i| i.scene != scene.serial()) {
                 self.indoors = Some(Indoors { scene: scene.serial(), panes: ddc_render::room::panes(scene), light: Default::default() });
