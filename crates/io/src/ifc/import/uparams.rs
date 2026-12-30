@@ -219,6 +219,10 @@ pub(super) fn target(
     };
     // another set holds a parameter only where its group goes to that set
     let grouped = format!("{set}.") != PREFIX;
+    // most files bring properties to a project without parameters: nothing to look up then
+    if grouped && !db.prepare_cached("SELECT EXISTS(SELECT 1 FROM pparam)")?.query_row([], |r| r.get::<_, bool>(0))? {
+        return Ok(None);
+    }
     // a grouped parameter is matched on the whole key: its group (written trimmed) or name may
     // hold a dot, which the split above cannot tell from the separator
     let cands: Vec<(&str, Option<&str>)> = if grouped {

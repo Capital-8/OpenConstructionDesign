@@ -216,6 +216,34 @@ fn a_cancelled_import_leaves_no_rows_and_no_known_names() {
 }
 
 #[test]
+fn properties_are_looked_up_only_in_a_project_with_parameters() {
+    let mut pl = plan(6);
+    for e in pl.elems.iter_mut().filter(|e| e.kind == "opening") {
+        e.props = vec![PProp { key: "Pset_F.Mark".into(), value: PVal::Text(e.guid.clone()), unit: String::new() }];
+    }
+    let import = |params: bool| {
+        let mut m = Model::open(":memory:").unwrap();
+        if params {
+            m.add_param(&ddc_model::ParamSpec {
+                name: "Mark".into(),
+                ptype: ddc_model::ParamType::Text,
+                per_type: false,
+                unit: String::new(),
+                group: "Pset_F".into(),
+                guid: None,
+                categories: vec!["door".into(), "window".into()],
+            })
+            .unwrap();
+        }
+        assert!(commit(&mut m, &pl, None));
+        let kept = pairs(&m, "SELECT count(*), 'x' FROM prop WHERE key='Pset_F.Mark'")[0].0;
+        (ran("SELECT id, name, ptype") > 0, count(&m, "pparam_val"), kept)
+    };
+    assert_eq!(import(false), (false, 0, 6));
+    assert_eq!(import(true), (true, 6, 0));
+}
+
+#[test]
 fn name_lookups_of_an_import_do_not_grow_with_the_element_count() {
     let lookups = |n: usize| {
         let pl = plan(n);
