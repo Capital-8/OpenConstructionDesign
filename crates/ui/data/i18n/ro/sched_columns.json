@@ -53,6 +53,7 @@
  "sched.col.number": "Număr",
  "sched.col.structural": "Portant",
  "sched.col.limits_rooms": "Scăzut din încăperi",
+ "sched.col.walls_perimeter": "Perimetru pe pereți",
  "sched.col.walls_gross": "Pereți brut",
  "sched.col.walls_openings": "Goluri în pereți",
  "sched.col.walls_net": "Pereți net",

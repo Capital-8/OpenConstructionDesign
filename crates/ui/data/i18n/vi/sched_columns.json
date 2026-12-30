@@ -53,6 +53,7 @@
  "sched.col.number": "Số",
  "sched.col.structural": "Chịu lực",
  "sched.col.limits_rooms": "Trừ khỏi phòng",
+ "sched.col.walls_perimeter": "Chu vi theo tường",
  "sched.col.walls_gross": "Tường tổng",
  "sched.col.walls_openings": "Lỗ mở trên tường",
  "sched.col.walls_net": "Tường thực",

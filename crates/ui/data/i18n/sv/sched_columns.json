@@ -53,6 +53,7 @@
  "sched.col.number": "Nummer",
  "sched.col.structural": "Bärande",
  "sched.col.limits_rooms": "Dras av från rum",
+ "sched.col.walls_perimeter": "Omkrets längs väggar",
  "sched.col.walls_gross": "Väggar brutto",
  "sched.col.walls_openings": "Öppningar i väggar",
  "sched.col.walls_net": "Väggar netto",

@@ -172,11 +172,11 @@ fn prisms(xs: &[f64], ys: &[f64], void: Option<(usize, usize)>) -> Mesh {
 fn inner_faces_of_the_body_beside_a_wall_are_no_walls() {
     let hair = 1.4e-5;
     let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
-    let got = side_area(&prisms(&[0.0, 10.0], &[0.0, 8.0 - hair, 8.0], None), std::slice::from_ref(&outer));
+    let got = side_area(&prisms(&[0.0, 10.0], &[0.0, 8.0 - hair, 8.0], None), std::slice::from_ref(&outer), &[]);
     assert!((got - 36.0 * 3.0).abs() < 1e-3, "along the outline: {got}");
     let hole = vec![(3.0, 3.0), (3.0, 6.0), (6.0, 6.0), (6.0, 3.0)];
     let body = prisms(&[0.0, 3.0, 6.0, 6.0 + hair, 10.0], &[0.0, 3.0, 6.0, 8.0], Some((1, 1)));
-    let got = side_area(&body, &[outer, hole]);
+    let got = side_area(&body, &[outer, hole], &[]);
     assert!((got - 48.0 * 3.0).abs() < 1e-3, "beside a hole: {got}");
 }
 

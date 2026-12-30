@@ -53,6 +53,7 @@
  "sched.col.number": "Numero",
  "sched.col.structural": "Portante",
  "sched.col.limits_rooms": "Sottratto dai locali",
+ "sched.col.walls_perimeter": "Perimetro delle pareti",
  "sched.col.walls_gross": "Pareti lorde",
  "sched.col.walls_openings": "Aperture nelle pareti",
  "sched.col.walls_net": "Pareti nette",

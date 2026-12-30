@@ -1112,6 +1112,19 @@ mod tests {
     }
 
     #[test]
+    fn a_separating_line_is_no_wall_to_finish() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &R64, &[], 0.2);
+        m.add_room_sep(&SepSpec { level: lv, a: (3.0, 0.0), b: (3.0, 4.0) }).unwrap();
+        let id = room(&mut m, lv, (1.5, 2.0));
+        let f = m.project_room_finishes(lv).unwrap().into_iter().find(|f| f.room == id).unwrap();
+        // 2.9 x 3.8: one long side is the line
+        near(m.room_quantities(id).unwrap().unwrap().perimeter, 13.4);
+        near(f.walls_perimeter, 9.6);
+        near(f.wall_area, 28.8);
+    }
+
+    #[test]
     fn a_finish_row_takes_the_openings_off_the_walls() {
         let mut m = Model::open(":memory:").unwrap();
         let (lv, walls) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);

@@ -48,6 +48,8 @@ pub struct RoomFinish {
     pub ceiling: String,
     /// m2: the room's net area.
     pub floor_area: f64,
+    /// m: the outline without its stretches along room separating lines.
+    pub walls_perimeter: f64,
     /// m2: the room's sides up to its height or the roof, openings not deducted; niches and holes
     /// drawn in a wall's outline are.
     pub wall_area: f64,
@@ -113,15 +115,16 @@ fn outline_length(rings: &[Vec<(f64, f64)>]) -> f64 {
 
 /// Area of the upright faces of `body` that stand on the outline; a step of the roof inside the
 /// room is none of its walls. Faces looking into the room count negative: where the body is made of
-/// prisms side by side, the two faces between them cancel.
-pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
+/// prisms side by side, the two faces between them cancel. `open`: edges of the outline with no wall.
+pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>], open: &[(V2, V2)]) -> f64 {
     // edges with the room on their left: the outline counter-clockwise, holes clockwise
     let mut edges: Vec<(V2, V2)> = vec![];
     for (k, r) in rings.iter().enumerate() {
         let pairs = || (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).map(|(a, b)| (v2(a.0, a.1), v2(b.0, b.1)));
         let twice: f64 = pairs().map(|(a, b)| (a - v2(r[0].0, r[0].1)).cross(b - a)).sum();
         let left = (twice > 0.0) == (k == 0);
-        edges.extend(pairs().map(|(a, b)| if left { (a, b - a) } else { (b, a - b) }));
+        let walled = pairs().filter(|e| !open.contains(e));
+        edges.extend(walled.map(|(a, b)| if left { (a, b - a) } else { (b, a - b) }));
     }
     let away = |p: V2, (a, d): (V2, V2)| {
         let t = ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0);
@@ -141,6 +144,32 @@ pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
         }
     }
     sum
+}
+
+/// The edges of `rings` that run along a separating line with no wall or column there.
+fn open_edges(rings: &[Vec<(f64, f64)>], lines: &[(V2, V2)], solid: &[Vec<V2>]) -> Vec<(V2, V2)> {
+    const ON: f64 = 1e-4;
+    let dist = |p: V2, a: V2, b: V2| {
+        let d = b - a;
+        (p - a - d * ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0)).len()
+    };
+    let in_solid = |m: V2| {
+        solid.iter().any(|p| {
+            ddc_geom::predicates::point_in_ring(m, p) >= 0 || (0..p.len()).any(|i| dist(m, p[i], p[(i + 1) % p.len()]) < ON)
+        })
+    };
+    let mut out = vec![];
+    for r in rings {
+        for i in 0..r.len() {
+            let (p, q) = (r[i], r[(i + 1) % r.len()]);
+            let (p, q) = (v2(p.0, p.1), v2(q.0, q.1));
+            let m = (p + q) * 0.5;
+            if lines.iter().any(|l| [p, q, m].iter().all(|x| dist(*x, l.0, l.1) < ON)) && !in_solid(m) {
+                out.push((p, q));
+            }
+        }
+    }
+    out
 }
 
 /// m2 of openings in the wall faces that `rings` run along, between the floor at `floor` and
@@ -349,6 +378,17 @@ impl Model {
                 .query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?
                 .collect::<Result<_, _>>()?;
             let under = if roofs { self.room_bodies(level)? } else { Default::default() };
+            let lines: Vec<(V2, V2)> = {
+                let mut st = self.db.prepare_cached("SELECT ax,ay,bx,by FROM room_sep WHERE level=?1")?;
+                let v = st.query_map([level], |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?))))?;
+                v.collect::<Result<_, _>>()?
+            };
+            // a line drawn along a wall face still has the wall behind it
+            let mut solid = vec![];
+            if !lines.is_empty() {
+                solid = crate::walls::room_wall_polys(&self.db, level, elevation)?;
+                solid.extend(crate::structure::room_columns(&self.db, elevation + crate::walls::ROOM_CUT)?);
+            }
             for (id, number, name, height) in rows.into_iter().filter(|r| !crate::left_out(&off, "room", r.0)) {
                 let Some(q) = self.room_quantities(id)? else { continue };
                 let p = text(&purpose, id)?;
@@ -363,11 +403,14 @@ impl Model {
                     source = FinishSource::Param;
                 }
                 let [mf, mw, mc] = mine;
+                let open = open_edges(&q.rings, &lines, &solid);
+                let open_len: f64 = open.iter().map(|e| (e.1 - e.0).len()).sum();
+                let walls_perimeter = (q.perimeter - open_len).max(0.0);
                 let wall_area = (match under.get(&id) {
-                    None => q.perimeter * height,
+                    None => walls_perimeter * height,
                     // by the room's own perimeter: true arcs, and none for a second room of the region
                     Some(Some(b)) if q.perimeter > 0.0 => {
-                        side_area(b, &q.rings) * q.perimeter / outline_length(&q.rings).max(1e-300)
+                        side_area(b, &q.rings, &open) * q.perimeter / outline_length(&q.rings).max(1e-300)
                     }
                     Some(_) => 0.0,
                 } - self.void_face_area(level, &q.rings, under.get(&id).map_or(height, |_| 1e4))?)
@@ -383,6 +426,7 @@ impl Model {
                     ceiling: mc.unwrap_or(c),
                     floor_area: q.area,
                     wall_area,
+                    walls_perimeter,
                     openings_area: openings_area(&self.db, elevation, &q.rings, height)?.min(wall_area),
                     source,
                 });

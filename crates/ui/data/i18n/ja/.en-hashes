@@ -1,6 +1,7 @@
 {
 "sched.col.walls_net": "bb3c53af",
 "sched.col.walls_openings": "37ecb13e",
+"sched.col.walls_perimeter": "51569ce8",
 "sched.col.walls_gross": "8acd763b",
 "dset.finish.col.wall_net": "6e37f9b4",
 "dset.finish.col.openings": "bb1c8c6e",

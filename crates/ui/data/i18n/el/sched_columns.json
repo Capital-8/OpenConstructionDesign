@@ -53,6 +53,7 @@
  "sched.col.number": "Αριθμός",
  "sched.col.structural": "Φέρον",
  "sched.col.limits_rooms": "Αφαιρείται από τους χώρους",
+ "sched.col.walls_perimeter": "Περίμετρος τοίχων",
  "sched.col.walls_gross": "Τοίχοι μικτοί",
  "sched.col.walls_openings": "Ανοίγματα τοίχων",
  "sched.col.walls_net": "Τοίχοι καθαροί",

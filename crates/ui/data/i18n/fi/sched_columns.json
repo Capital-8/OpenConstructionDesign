@@ -53,6 +53,7 @@
  "sched.col.number": "Numero",
  "sched.col.structural": "Kantava",
  "sched.col.limits_rooms": "Vähennetään huoneista",
+ "sched.col.walls_perimeter": "Seinien piiri",
  "sched.col.walls_gross": "Seinät brutto",
  "sched.col.walls_openings": "Aukot seinissä",
  "sched.col.walls_net": "Seinät netto",

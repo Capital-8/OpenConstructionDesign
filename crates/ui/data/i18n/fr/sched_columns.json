@@ -53,6 +53,7 @@
  "sched.col.number": "Numéro",
  "sched.col.structural": "Porteur",
  "sched.col.limits_rooms": "Déduit des pièces",
+ "sched.col.walls_perimeter": "Périmètre des murs",
  "sched.col.walls_gross": "Murs bruts",
  "sched.col.walls_openings": "Ouvertures dans les murs",
  "sched.col.walls_net": "Murs nets",

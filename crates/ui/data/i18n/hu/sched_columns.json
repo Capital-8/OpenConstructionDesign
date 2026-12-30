@@ -53,6 +53,7 @@
  "sched.col.number": "Szám",
  "sched.col.structural": "Teherhordó",
  "sched.col.limits_rooms": "Helyiségekből levonva",
+ "sched.col.walls_perimeter": "Kerület a falak mentén",
  "sched.col.walls_gross": "Falak bruttó",
  "sched.col.walls_openings": "Falnyílások",
  "sched.col.walls_net": "Falak nettó",

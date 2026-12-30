@@ -28,17 +28,19 @@ fn finishes(ed: &Editor, tb: &mut Table, lang: Lang, level: i64) {
                 name(&f.floor),
                 name(&f.walls),
                 name(&f.ceiling),
+                Val::N(f.walls_perimeter),
                 Val::N(f.wall_area),
                 Val::N(f.openings_area),
                 Val::N(f.wall_area - f.openings_area),
             ]),
-            None => r.vals.extend([(); 6].map(|_| Val::T(String::new()))),
+            None => r.vals.extend([(); 7].map(|_| Val::T(String::new()))),
         }
     }
     for (key, title, kind) in [
         ("finish_floor", "dset.finish.col.floor", Kind::Text),
         ("finish_walls", "dset.finish.col.walls", Kind::Text),
         ("finish_ceiling", "dset.finish.col.ceiling", Kind::Text),
+        ("walls_perimeter", "sched.col.walls_perimeter", Kind::Len),
         ("walls_gross", "sched.col.walls_gross", Kind::Area),
         ("walls_openings", "sched.col.walls_openings", Kind::Area),
         ("walls_net", "sched.col.walls_net", Kind::Area),

@@ -53,6 +53,7 @@
  "sched.col.number": "Nummer",
  "sched.col.structural": "Tragend",
  "sched.col.limits_rooms": "Von Räumen abgezogen",
+ "sched.col.walls_perimeter": "Wandumfang",
  "sched.col.walls_gross": "Wände brutto",
  "sched.col.walls_openings": "Wandöffnungen",
  "sched.col.walls_net": "Wände netto",

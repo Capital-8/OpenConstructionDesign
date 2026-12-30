@@ -53,6 +53,7 @@
  "sched.col.number": "Number",
  "sched.col.structural": "Load-bearing",
  "sched.col.limits_rooms": "Taken off rooms",
+ "sched.col.walls_perimeter": "Perimeter along walls",
  "sched.col.walls_gross": "Walls gross",
  "sched.col.walls_openings": "Openings in walls",
  "sched.col.walls_net": "Walls net",
