@@ -803,6 +803,11 @@ fn a_curve_whose_covered_line_lies_at_the_edge_mullion_face() {
     curtain_grid(856, 100, 70, 30, 12, 19, 5).unwrap();
 }
 
+#[test]
+fn a_curve_whose_last_mullions_stand_2_mm_apart() {
+    curtain_grid(273, 100, 140, 30, 14, 6, -4).unwrap();
+}
+
 /// A beam at 60 degrees to a square column of 40 cm ends on its face: nothing of it in the column, no gap.
 #[test]
 fn a_slanting_beam_ends_on_the_face_of_the_column() {
