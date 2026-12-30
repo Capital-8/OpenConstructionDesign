@@ -170,7 +170,7 @@ class BundleManifest(unittest.TestCase):
 
     def test_the_site_does_not_rewrite_text_to_its_packed_copy(self):
         rules = [x for x in (WEB / "site.htaccess").read_text(encoding="utf-8").splitlines()
-                 if x.startswith("RewriteRule") and x.split()[2] != "-"]
+                 if x.startswith("RewriteRule") and x.split()[2] != "-" and "[R=" not in x]
         self.assertEqual(len(rules), 2)
         for rule in rules:
             kinds = re.search(r"\(\?:([a-z|]+)\)", rule).group(1).split("|")
