@@ -1900,6 +1900,10 @@ pub(crate) fn seed_params_draft_for_test(ed: &Editor) -> String {
 }
 
 #[cfg(test)]
+#[path = "param_save_tests.rs"]
+mod param_save_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
