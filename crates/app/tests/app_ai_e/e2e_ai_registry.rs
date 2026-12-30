@@ -255,6 +255,11 @@ fn scenario(id: &str, ed: &Editor, panel: i64) -> Vec<Script> {
         .sql()
         .query_row("SELECT wtype FROM wall ORDER BY id", [], |r| r.get(0))
         .unwrap();
+    if id == "purge_unused" {
+        let unused = ed.model.purge_candidates().unwrap();
+        let i = unused.iter().find(|i| i.table != "comp_family").expect("the fixture has an unused type");
+        return vec![tool(id, json!({"title": id, "items": [format!("{}:{}", i.table, i.id)]}))];
+    }
     let new_type = || {
         tool(
             "create_type",
