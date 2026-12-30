@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "ファイルの新しい要素を {n} 件追加しました",
  "io.w.ifcImpRemoved": "ファイルになくなった要素を {n} 件削除しました",
  "io.w.ifcImpOwnAgain": "このファイルの {n} 件の要素はこのプロジェクトから書き出されたもので、現在は二重になっています。ファイルには元の要素へのリンクがありません。読み込みを元に戻すか、どちらか一方を削除してください",
+ "io.w.ifcImpNorthNotTaken": "ファイルの真北は平面図の上方向から {deg} 度です。プロジェクトの北はそのままです",
  "io.w.ifcImpKeptHere": "{n} 個の値はここの値のままです。ファイルでは別の値になっています: {list}",
  "io.w.siteImpNoCrs": "座標系なし: 座標はそのまま使用されます",
  "io.w.siteImpConverted": "{from} から {to} に変換しました",

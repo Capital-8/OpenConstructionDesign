@@ -5337,12 +5337,15 @@ pub fn import_plan(
     policy: ddc_model::source::Policy,
 ) -> Result<ImportReport, ImportError> {
     let again = own_again(model, &pl)?;
+    let drawn = drawn(model)?;
+    let mut north = None;
     phasing::around(model, &pl, |model| {
         let lang = report_lang(model);
         let sync = crate::words::saying_in(&lang, || {
             model.batch_walls_edit("wall_import_ifc", |db, snaps| {
                 let sync = commit::commit_with(db, snaps, &pl, policy)?;
                 apply_project_info(db, snaps, &pl)?;
+                north = apply_true_north(db, snaps, &pl, drawn)?;
                 Ok(sync)
             })
         })
@@ -5350,8 +5353,40 @@ pub fn import_plan(
         let mut rep = pl.report.clone();
         sync.fill(&mut rep);
         rep.warnings.extend(again);
+        rep.warnings.extend(north);
         Ok(rep)
     })
+}
+
+/// Something stands on a level: the project is not a new one.
+pub(in crate::ifc) fn drawn(model: &Model) -> Result<bool, ImportError> {
+    let failed = |e: ddc_model::Error| ImportError::Model(e.to_string());
+    for (level, ..) in model.level_list().map_err(failed)? {
+        if !model.level_contents(level).map_err(failed)?.is_empty() {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
+/// True north of a file without a map conversion (it still has no georeference): a new project
+/// takes it, any other keeps its own and the report names the file's.
+pub(in crate::ifc) fn apply_true_north(
+    db: &Connection,
+    snaps: &mut ddc_model::Snapshots,
+    pl: &Plan,
+    drawn: bool,
+) -> Result<Option<String>, ddc_model::Error> {
+    let stated = pl.project_props.iter().find(|p| p.key == "Georef.TrueNorth").and_then(|p| match p.value {
+        ddc_model::PVal::Real(v) if v.abs() > 1e-6 => Some(v),
+        _ => None,
+    });
+    let Some(deg) = stated.filter(|_| pl.site_crs.is_none()) else {
+        return Ok(None);
+    };
+    let kept = ddc_model::take_north_in_batch(db, snaps, deg, !drawn)?;
+    let shown = format!("{}", (deg * 100.0).round() / 100.0);
+    Ok(((kept - deg).abs() > 1e-6).then(|| crate::words::said("io.w.ifcImpNorthNotTaken", &[("deg", &shown)])))
 }
 
 /// Fills the model's empty project fields from the file inside the import batch (one undo step

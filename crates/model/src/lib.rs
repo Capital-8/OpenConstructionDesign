@@ -832,7 +832,7 @@ pub use member_cross::{segment_nearest, Crossing};
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
 pub use topo::{
-    crs_code_valid, fill_site_in_batch, suggest_utm, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
+    crs_code_valid, fill_site_in_batch, suggest_utm, take_north_in_batch, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec, MAP_TERRAIN,
 };
 pub use type_catalog::TypeEntry;

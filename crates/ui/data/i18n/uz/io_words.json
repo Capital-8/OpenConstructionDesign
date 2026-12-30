@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Fayldagi {n} ta yangi element qo‘shildi",
  "io.w.ifcImpRemoved": "Faylda endi yo‘q {n} ta element o‘chirildi",
  "io.w.ifcImpOwnAgain": "Ushbu loyihadan eksport qilingan fayl elementlari endi loyihada ikki marta bor: {n}. Faylning ular bilan bog‘lanishi yo‘q. Importni bekor qiling yoki ikki to‘plamdan birini o‘chiring",
+ "io.w.ifcImpNorthNotTaken": "Faylda haqiqiy shimol planning yuqori yo‘nalishidan {deg} daraja; loyiha o‘z shimolini saqlaydi",
  "io.w.ifcImpKeptHere": "{n} ta qiymat bu yerdagidek qoldi; faylda boshqa qiymatlar: {list}",
  "io.w.siteImpNoCrs": "koordinata tizimi yo'q: koordinatalar boricha ishlatiladi",
  "io.w.siteImpConverted": "{from} tizimidan {to} tizimiga o'girildi",

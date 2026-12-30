@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Dodano novih elemenata iz datoteke: {n}",
  "io.w.ifcImpRemoved": "Uklonjeno elemenata kojih više nema u datoteci: {n}",
  "io.w.ifcImpOwnAgain": "Elementi ove datoteke izvezeni iz ovog projekta sada su u njemu dvostruko: {n}. Datoteka nema vezu s njima. Poništite uvoz ili izbrišite jedan od dva skupa",
+ "io.w.ifcImpNorthNotTaken": "Datoteka navodi pravi sjever na {deg} stupnjeva od smjera prema gore na tlocrtu; projekt zadržava svoj sjever",
  "io.w.ifcImpKeptHere": "zadržane vrijednosti odavde: {n}; u datoteci su druge: {list}",
  "io.w.siteImpNoCrs": "nema koordinatnog sustava: koordinate se koriste takve kakve jesu",
  "io.w.siteImpConverted": "pretvoreno iz {from} u {to}",

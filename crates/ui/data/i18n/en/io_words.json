@@ -78,6 +78,7 @@
   "io.w.ifcImpAdded": "{n} elements new in the file were added",
   "io.w.ifcImpRemoved": "{n} elements the file no longer has were removed",
   "io.w.ifcImpOwnAgain": "{n} elements of this file were exported from this project and are now in it twice: the file has no link back to them. Undo the import, or delete one of the two sets",
+  "io.w.ifcImpNorthNotTaken": "The file gives true north as {deg} degrees from the up direction of the plan; the project keeps its own north",
   "io.w.ifcImpKeptHere": "{n} values stay as they are here; the file gives others: {list}",
   "io.w.siteImpNoCrs": "no coordinate system: the coordinates are used as they are",
   "io.w.siteImpConverted": "converted from {from} to {to}",

@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "파일의 새 요소 {n}개를 추가했습니다",
  "io.w.ifcImpRemoved": "파일에 더 이상 없는 요소 {n}개를 삭제했습니다",
  "io.w.ifcImpOwnAgain": "이 파일의 요소 {n}개는 이 프로젝트에서 내보낸 것이며 지금 두 번 들어 있습니다. 파일에는 원래 요소와의 연결이 없습니다. 가져오기를 실행 취소하거나 두 묶음 중 하나를 삭제하십시오",
+ "io.w.ifcImpNorthNotTaken": "파일의 진북은 평면도의 위쪽 방향에서 {deg}도입니다. 프로젝트의 북쪽은 그대로 유지됩니다",
  "io.w.ifcImpKeptHere": "값 {n}개를 여기의 값 그대로 유지함. 파일의 값은 다름: {list}",
  "io.w.siteImpNoCrs": "좌표계 없음: 좌표를 그대로 사용함",
  "io.w.siteImpConverted": "{from}에서 {to}(으)로 변환함",

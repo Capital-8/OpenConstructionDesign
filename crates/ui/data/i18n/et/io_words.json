@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Failist lisatud uusi elemente: {n}",
  "io.w.ifcImpRemoved": "Eemaldatud elemente, mida failis enam pole: {n}",
  "io.w.ifcImpOwnAgain": "Selle faili sellest projektist eksporditud elemendid on nüüd projektis kahekordselt: {n}. Failil puudub nendega seos. Võtke import tagasi või kustutage üks kahest komplektist",
+ "io.w.ifcImpNorthNotTaken": "Failis on tõeline põhi {deg} kraadi plaani ülessuunast; projekt jätab oma põhjasuuna",
  "io.w.ifcImpKeptHere": "{n} väärtust jääb nii, nagu need siin on; failis on teised: {list}",
  "io.w.siteImpNoCrs": "koordinaatsüsteem puudub: koordinaate kasutatakse muutmata kujul",
  "io.w.siteImpConverted": "teisendatud süsteemist {from} süsteemi {to}",

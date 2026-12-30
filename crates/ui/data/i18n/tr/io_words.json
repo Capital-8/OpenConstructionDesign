@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Dosyadaki {n} yeni öğe eklendi",
  "io.w.ifcImpRemoved": "Dosyada artık bulunmayan {n} öğe kaldırıldı",
  "io.w.ifcImpOwnAgain": "Bu dosyanın {n} öğesi bu projeden dışa aktarılmıştı ve şimdi projede iki kez bulunuyor: dosyanın onlarla bağlantısı yok. İçe aktarmayı geri alın veya iki takımdan birini silin",
+ "io.w.ifcImpNorthNotTaken": "Dosya gerçek kuzeyi planın yukarı yönünden {deg} derece olarak veriyor; proje kendi kuzeyini korur",
  "io.w.ifcImpKeptHere": "{n} değer buradaki gibi kaldı; dosyada başka değerler var: {list}",
  "io.w.siteImpNoCrs": "koordinat sistemi yok: koordinatlar olduğu gibi kullanılıyor",
  "io.w.siteImpConverted": "{from} sisteminden {to} sistemine dönüştürüldü",

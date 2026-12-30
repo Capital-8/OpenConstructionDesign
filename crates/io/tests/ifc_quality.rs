@@ -1546,9 +1546,22 @@ fn a_file_without_a_georeference_stays_without_one() {
     import_ifc(&mut back, t.as_bytes()).unwrap();
     let s = back.site().unwrap();
     assert_eq!((s.crs_code.as_str(), s.crs_name.as_str(), s.crs_vertical.as_str()), ("", "", ""));
-    assert_eq!((s.base, s.north_deg, s.scale), ((0.0, 0.0, 0.0), 0.0, 1.0));
+    // true north is no georeference: it is read all the same
+    assert_eq!((s.base, s.scale), ((0.0, 0.0, 0.0), 1.0));
+    assert!((s.north_deg - 20.0).abs() < 1e-6, "{}", s.north_deg);
     let again = exported(&back);
     assert_eq!((count(&again, "IFCMAPCONVERSION"), count(&again, "IFCPROJECTEDCRS")), (0, 0));
+}
+
+#[test]
+fn true_north_without_a_coordinate_system_is_only_named_to_a_project_in_use() {
+    let mut m = house();
+    m.set_site(&SiteProps { crs_code: String::new(), crs_name: String::new(), ..site() }).unwrap();
+    let mut used = house();
+    used.set_site(&SiteProps { north_deg: 5.0, ..Default::default() }).unwrap();
+    let report = import_ifc(&mut used, exported(&m).as_bytes()).unwrap();
+    assert_eq!(used.site().unwrap().north_deg, 5.0);
+    assert!(report.warnings.iter().any(|w| w.contains("20")), "{:?}", report.warnings);
 }
 
 /// Geometry of a model in metres, rounded to a tenth of a millimetre, as sorted text rows.

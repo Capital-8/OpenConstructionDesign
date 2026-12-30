@@ -6857,6 +6857,7 @@
 "io.w.ifcImpAdded": "a84289c7",
 "io.w.ifcImpRemoved": "4643b798",
 "io.w.ifcImpOwnAgain": "f145c38c",
+"io.w.ifcImpNorthNotTaken": "63e4d8fb",
 "cls.own_codes": "0e426568",
 "library_ai.goes": "f423543c",
 "library_ai.back": "0aadf9e1",
