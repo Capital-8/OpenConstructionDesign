@@ -216,6 +216,13 @@ impl DimTool {
             let d = v2(b.0 - a.0, b.1 - a.1);
             self.slants.push((dim_ref, d * (1.0 / d.len().max(1e-12))));
         }
+        // a chain may also run along the grid line itself
+        if let DimRef::GridAt { grid, .. } = dim_ref {
+            if let Some(g) = model.grids().ok().and_then(|g| g.into_iter().find(|g| g.id == grid)) {
+                let d = v2(g.spec.b.0 - g.spec.a.0, g.spec.b.1 - g.spec.a.1);
+                self.slants.push((dim_ref, d * (1.0 / d.len().max(1e-12))));
+            }
+        }
         self.refs.push((dim_ref, at));
     }
 
@@ -1437,6 +1444,26 @@ mod tests {
         assert!(matches!(t.click(&mut ed, v2(0.0, 6.0), 0.15), DimOut::Done(1)));
         let d = ed.model.dims(ed.level).unwrap().remove(0);
         assert!((d.geom.value() - 3.0).abs() < 1e-6, "{}", d.geom.value());
+    }
+
+    /// Crossings of one slanted grid line are measured along the grid.
+    #[test]
+    fn crossings_of_a_slanted_grid_read_the_distance_along_it() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((-0.4, 2.8), (2.8, 0.4)), ((2.6, 6.8), (5.8, 4.4))]);
+        grid(&mut ed, "1", (0.0, 0.0), (6.0, 8.0));
+        ed.reload().unwrap();
+        let grid = ed.model.grids().unwrap()[0].id;
+        let ids: Vec<i64> = ed.walls.iter().map(|w| w.id).collect();
+        let mut t = DimTool::new(DimMode::Linear);
+        for wall in ids {
+            let r = DimRef::GridAt { grid, wall };
+            let p = ed.model.dim_ref_point(&r).unwrap().unwrap();
+            t.add_ref(&ed.model, r, v2(p.0, p.1));
+        }
+        assert!(matches!(t.click(&mut ed, v2(6.0, 0.0), 0.15), DimOut::Done(1)));
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        assert!((d.geom.value() - 5.0).abs() < 1e-6, "{}", d.geom.value());
     }
 
     #[test]
