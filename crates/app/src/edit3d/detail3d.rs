@@ -387,6 +387,29 @@ mod tests {
     }
 
     #[test]
+    fn a_downpipe_stands_in_front_of_the_wall_face() {
+        let r = DetailRules::default();
+        // walls 30 cm thick on the roof outline, no overhang: the faces are 15 cm outside it
+        let walls = box_walls(0.0, 6.0);
+        let e = edges_of(&ring(20.0, 10.0, 6.0), 0.0, &walls, &mut [false; 4], 0.0, &r, Lod::Medium);
+        let low: Vec<_> = e.parts.iter().flat_map(|p| p.1.positions.iter()).filter(|q| q.z < 4.0).collect();
+        assert!(!low.is_empty());
+        assert!(low.iter().all(|q| q.x < -0.149 || q.x > 20.149 || q.y < -0.149 || q.y > 10.149), "sunk in the wall");
+    }
+
+    /// A wall drawn by one face has its body to one side of its line.
+    #[test]
+    fn a_wall_line_is_the_middle_of_the_body() {
+        use ddc_model::{LayerSpec, Model, WallSpec};
+        let mut m = Model::open(":memory:").unwrap();
+        let level = m.add_level("L1", 0.0).unwrap();
+        let wall_type = m.add_wall_type("W", &[LayerSpec { material: "Brick".into(), thickness: 0.4 }]).unwrap();
+        m.add_wall(&WallSpec { a: (0.0, 0.0), b: (5.0, 0.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: Some(0.0) }).unwrap();
+        let w = walls(&m)[0];
+        assert!((w.a.y - 0.2).abs() < 1e-9 && (w.b.y - 0.2).abs() < 1e-9 && w.a.x.abs() < 1e-9, "{w:?}");
+    }
+
+    #[test]
     fn member_sections_are_not_blocks() {
         let s = ddc_model::MemberShape::I { h: 0.3, b: 0.15, tw: 0.007, tf: 0.011 };
         let (pos, tris) = section_bar(&s, Vec3::ZERO, Vec3::new(0.0, 0.0, 3.0), Vec3::X, Lod::Coarse);
