@@ -1774,6 +1774,37 @@ impl Model {
                         }
                     }
                 }
+                // niches and holes of the drawn outline, triangle by triangle through the thickness
+                let voids = if bulge == 0.0 { self.wall_voids(id)?.0 } else { vec![] };
+                let len = arc_len(a, b, bulge);
+                if !voids.is_empty() && len > 1e-9 {
+                    let dir = (b - a) * (1.0 / len);
+                    let n = v2(-dir.y, dir.x);
+                    let across = clash::wall_footprint(a, b, t, off);
+                    let ys = across.iter().map(|&p| (p - a).dot(n));
+                    let (y0, y1) = ys.fold((f64::MAX, f64::MIN), |m, y| (m.0.min(y), m.1.max(y)));
+                    let face = [v2(0.0, 0.0), v2(len, 0.0), v2(len, 1e4), v2(0.0, 1e4)];
+                    for void in &voids {
+                        let void: Vec<_> = void.iter().map(|q| v2(q.0, q.1)).collect();
+                        let cut = ddc_geom::poly::clip_convex(&void, &face);
+                        if cut.len() < 3 {
+                            continue;
+                        }
+                        for tri in ddc_geom::poly::triangulate(&cut) {
+                            let base: Vec<_> = tri
+                                .iter()
+                                .map(|&i| {
+                                    let at = a + dir * cut[i].x + n * y0;
+                                    v3(at.x, at.y, z0 + cut[i].y)
+                                })
+                                .collect();
+                            let c = Convex::extrude(&base, v3(n.x, n.y, 0.0) * (y1 - y0));
+                            if !c.faces.is_empty() {
+                                pieces.push((c, -1.0));
+                            }
+                        }
+                    }
+                }
                 ids.push(("wall", id));
                 out.push(Body::new(pieces));
             }
