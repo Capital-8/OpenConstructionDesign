@@ -3,6 +3,13 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.6
+
+- An OBJ file with a space in its name keeps its materials, from the program and from the command line.
+- STL and OBJ files written here are read back in the units they state.
+- A picture underlay takes the dpi the file states; a picture over the size limit is refused with a message.
+- A PDF of several pages: the page to place can be chosen, and the one placed is named.
+
 ## 2.1.5 (2026-12-30)
 
 ### What changes in existing projects
