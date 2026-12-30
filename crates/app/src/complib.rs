@@ -288,7 +288,7 @@ pub fn is_part_file(path: &Path) -> bool {
 /// stage 1 writes and checks the family text.
 fn read_part_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Option<FileRefusal>> {
     use ddc_geom::component::from_mesh::{family_text, ImportSpec};
-    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
+    let size = ddc_model::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
     if size > PART_MAX {
         return Err(Some(FileRefusal::TooBig));
     }
