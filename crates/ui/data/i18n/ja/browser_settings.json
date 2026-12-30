@@ -183,6 +183,7 @@
  "browser.selected": "選択: {what}",
  "browser.search_hint": "プロジェクトを検索…",
  "browser.unused": "未使用",
+ "browser.n_in_project": "プロジェクト内 {n}",
  "browser.import_types": "別のプロジェクトからタイプを読み込む",
  "job.no_cancel": "この段階は停止できません。完了するまでお待ちください",
  "recover.later": "後で",

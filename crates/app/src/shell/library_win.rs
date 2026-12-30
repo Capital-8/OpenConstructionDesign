@@ -855,7 +855,7 @@ fn card(
 }
 
 /// Label under the pointer while a card is dragged, on the menu layer above every view.
-fn ghost(ctx: &egui::Context, th: &Theme, text: &str) {
+pub(super) fn ghost(ctx: &egui::Context, th: &Theme, text: &str) {
     let Some(at) = ctx.pointer_hover_pos() else { return };
     let layer = egui::LayerId::new(ddc_ui::z::Z::Menu.order(), egui::Id::new("c.lib.ghost"));
     let p = ctx.layer_painter(layer);

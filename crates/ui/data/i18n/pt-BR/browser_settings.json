@@ -181,6 +181,7 @@
  "browser.selected": "selecionado: {what}",
  "browser.search_hint": "Pesquisar no projeto…",
  "browser.unused": "Não utilizados",
+ "browser.n_in_project": "{n} no projeto",
  "browser.import_types": "Importar tipos de outro projeto",
  "job.no_cancel": "Esta etapa não pode ser interrompida: aguarde a conclusão",
  "recover.later": "Depois",
