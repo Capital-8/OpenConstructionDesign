@@ -86,6 +86,10 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
             TextureSource::File(p) => image_layer(&ddc_model::fs::read(p).unwrap_or_default()),
             TextureSource::Embedded => image_layer(row.image.as_deref().unwrap_or_default()),
         };
+        // a picture file that moved or broke: say so, the surface shows grey
+        if layer.is_none() {
+            st.error = Some(t("mat_texture.tex.bad_image"));
+        }
         PREVIEW_LAYER.with(|p| *p.borrow_mut() = layer);
     } else {
         PREVIEW_LAYER.with(|p| *p.borrow_mut() = None);
@@ -504,6 +508,17 @@ mod tests {
         g.frame(key_ev(egui::Key::Enter));
         g.frame(vec![]);
         assert!(!g.done && g.rot == 10.0 && g.scale == 1.0);
+    }
+
+    #[test]
+    fn a_missing_picture_file_is_said() {
+        let (ctx, mut ed) = (font_ctx(), Editor::new_in_memory().unwrap());
+        let gone = MaterialTexture { source: TextureSource::File("no/such/picture.png".into()), scale_m: 1.0, rotation_deg: 0.0 };
+        assert!(apply_act(&mut ed, "brick", Act::Set(gone, None)));
+        ST.with(|s| *s.borrow_mut() = St::default());
+        let _ = draw(&ctx, &mut ed);
+        assert!(ST.with(|s| s.borrow().error.is_some()));
+        ST.with(|s| *s.borrow_mut() = St::default());
     }
 
     #[test]
