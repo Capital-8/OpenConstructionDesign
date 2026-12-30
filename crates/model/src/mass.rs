@@ -1537,7 +1537,17 @@ fn element_parts_in(
             .into_iter()
             .map(|(k, m)| (k, Body::from_mesh(&m, 0)))
             .collect(),
-        "wall" => wall_parts(db, id, bulk)?,
+        "wall" => {
+            let mut parts = wall_parts(db, id, bulk)?;
+            for c in crate::cuts::void_bodies(db, id)? {
+                for (_, b) in &mut parts {
+                    let fresh = b.max_tag() + 1;
+                    *b = b.subtract(&c.clone().retagged(fresh), TOL);
+                    not_stopped()?;
+                }
+            }
+            parts
+        }
         "curtain_wall" => mesh(crate::curtain::mesh_db(db, id)?),
         "col" | "beam" => mesh(bulk.member_mesh(db, member_kind(kind), id)?),
         "roof" => mesh(crate::roofs::mesh_db(db, id)?),
@@ -2463,6 +2473,8 @@ fn element_sig(db: &Connection, kind: &str, id: i64, shapes: &mut crate::cuts::S
              (SELECT level FROM wall WHERE id=?1)) ORDER BY id",
             "SELECT * FROM wall_type_layer ORDER BY wtype,pos",
             "SELECT * FROM opening_shape ORDER BY opening",
+            "SELECT * FROM wall_profile WHERE wall IN (SELECT id FROM wall WHERE level=\
+             (SELECT level FROM wall WHERE id=?1)) ORDER BY wall",
         ],
         "slab" => &[
             "SELECT * FROM slab WHERE id=?1",

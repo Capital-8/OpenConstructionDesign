@@ -709,6 +709,81 @@ fn derived_top(
     Ok(profile_of(db, wall)?.map(|p| span(envelope(&p.outer, true), len)))
 }
 
+/// The wall's outline where it has niches or holes; the top and bottom lines alone fill them.
+pub(crate) fn outline_voids(
+    db: &Connection,
+    wall: i64,
+) -> Result<Option<ddc_geom::sketch::ElevationProfile>, Error> {
+    Ok(profile_of(db, wall)?.filter(|p| !p.voids().is_empty()))
+}
+
+/// Where the outline is open along a straight wall at height `z` above its base; `None` is past
+/// the end of the wall.
+pub(crate) fn void_spans(db: &Connection, wall: i64, z: f64) -> Result<Vec<(Option<f64>, Option<f64>)>, Error> {
+    let Some(p) = outline_voids(db, wall)? else {
+        return Ok(vec![]);
+    };
+    let Some((a, b, _, _)) = wall_frame(db, wall)? else {
+        return Ok(vec![]);
+    };
+    let len = (b - a).len();
+    let mut out = vec![];
+    for ring in p.voids() {
+        let mut us: Vec<f64> = (0..ring.len())
+            .map(|i| (ring[i], ring[(i + 1) % ring.len()]))
+            .filter(|(p, q)| (p.1 <= z) != (q.1 <= z))
+            .map(|(p, q)| p.0 + (q.0 - p.0) * (z - p.1) / (q.1 - p.1))
+            .collect();
+        us.sort_by(f64::total_cmp);
+        out.extend(us.chunks_exact(2).map(|s| {
+            ((s[0] > 1e-9).then_some(s[0]), (s[1] < len - 1e-9).then_some(s[1]))
+        }));
+    }
+    Ok(out)
+}
+
+/// The niches and holes of a straight wall's outline as prisms through its thickness (world
+/// coordinates). One that reaches an end of the wall runs past it, to cut the mitre too.
+pub(crate) fn void_bodies(db: &Connection, wall: i64) -> Result<Vec<ddc_geom::csg::Body>, Error> {
+    use ddc_geom::math::v3;
+    const PAST: f64 = 10.0;
+    let Some(p) = outline_voids(db, wall)? else {
+        return Ok(vec![]);
+    };
+    let Some((a, b, base, _)) = wall_frame(db, wall)? else {
+        return Ok(vec![]);
+    };
+    let len = (b - a).len();
+    let dir = (b - a) * (1.0 / len);
+    let n = ddc_geom::v2(-dir.y, dir.x);
+    let beyond = |u: f64| match u {
+        u if u < 1e-9 => Some(-PAST),
+        u if u > len - 1e-9 => Some(len + PAST),
+        _ => None,
+    };
+    Ok(p.voids()
+        .into_iter()
+        .map(|ring| {
+            let mut uz = vec![];
+            for (i, &q) in ring.iter().enumerate() {
+                uz.push(q);
+                let next = ring[(i + 1) % ring.len()];
+                if let (Some(out), true) = (beyond(q.0), (next.0 - q.0).abs() < 1e-9) {
+                    uz.extend([(out, q.1), (out, next.1)]);
+                }
+            }
+            let pts: Vec<_> = uz
+                .iter()
+                .map(|&(u, z)| {
+                    let at = a + dir * u - n * PAST;
+                    v3(at.x, at.y, base + z)
+                })
+                .collect();
+            ddc_geom::mass::prism(&pts, v3(n.x, n.y, 0.0) * (2.0 * PAST))
+        })
+        .collect())
+}
+
 /// The one offset of the wall bottom above its base; None where it slopes.
 pub(crate) fn flat_base(db: &Connection, wall: i64) -> Result<Option<f64>, Error> {
     let p = base_of(db, &mut Shapes::default(), wall)?.unwrap_or_default();
@@ -1133,6 +1208,11 @@ impl Model {
     }
 
     /// Wall bottom (u, dz above the base), None is flat.
+    /// The bodies that leave the niches and holes of a wall's outline (world coordinates).
+    pub fn wall_void_bodies(&self, wall: i64) -> Result<Vec<ddc_geom::csg::Body>, Error> {
+        void_bodies(&self.db, wall)
+    }
+
     pub fn wall_base_profile(&self, wall: i64) -> Result<Option<Vec<(f64, f64)>>, Error> {
         base_profile(&self.db, &mut Shapes::default(), wall)
     }

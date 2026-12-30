@@ -3055,6 +3055,11 @@ impl Editor {
             };
             // cut by a void or a joined element: each layer piece minus the cutters (level-relative)
             let found = if joined { self.model.cutter_bodies("wall", wid) } else { Ok(vec![]) };
+            // the niches and holes of the wall's own outline cut like any other void
+            let found = found.and_then(|mut v| {
+                v.extend(self.model.wall_void_bodies(wid)?);
+                Ok(v)
+            });
             let cutters: Vec<ddc_geom::csg::Body> = match found {
                 Ok(cs) => cs
                     .into_iter()

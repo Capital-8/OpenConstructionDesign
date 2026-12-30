@@ -240,7 +240,11 @@ impl Model {
             true => crate::cuts::base_profile(&self.db, shapes, w.id)?.unwrap_or_default(),
             false => vec![],
         };
-        if w.top.is_none() && base.is_empty() {
+        let voids = match w.raised {
+            true => crate::cuts::outline_voids(&self.db, w.id)?,
+            false => None,
+        };
+        if w.top.is_none() && base.is_empty() && voids.is_none() {
             let gross = w.len * w.height;
             let net = (gross - w.openings).max(0.0);
             return Ok(WallFace {
@@ -268,11 +272,20 @@ impl Model {
         let low = base.iter().map(|p| p.1).fold(0.0, f64::min);
         let face = |top: &Line| {
             let high = top.iter().map(|p| p.1).fold(0.0, f64::max);
-            let gross = face_area(top, &base, (0.0, w.len), (low, high));
+            // the niches and holes inside a rectangle of the face
+            let gone = |u: (f64, f64), z: (f64, f64)| {
+                voids.as_ref().map_or(0.0, |p| {
+                    let (lo, hi) = ([(0.0, z.0), (1.0, z.0)], [(0.0, z.1), (1.0, z.1)]);
+                    let v = p.void_height(&[&base, &lo], &[top, &hi]);
+                    ddc_geom::top::area_under(&v, u.0, u.1, 0.0, f64::MAX)
+                })
+            };
+            let gross = face_area(top, &base, (0.0, w.len), (low, high)) - gone((0.0, w.len), (low, high));
             // all openings, and those not cut by the shape of their family
             let (mut cut, mut plain) = (0.0, 0.0);
             for &([u, b, z, h, area], shaped) in ops.iter().filter(|(o, _)| o[1] * o[3] > 0.0) {
-                let a = area * face_area(top, &base, (u, u + b), (z, z + h)) / (b * h);
+                let solid = face_area(top, &base, (u, u + b), (z, z + h)) - gone((u, u + b), (z, z + h));
+                let a = area * solid / (b * h);
                 cut += a;
                 plain += if shaped { 0.0 } else { a };
             }

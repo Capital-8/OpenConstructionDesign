@@ -314,3 +314,95 @@ fn a_trim_past_a_profile_hole_leaves_no_ring() {
         assert!((p.area() - area).abs() < 1e-9, "{p:?}");
     }
 }
+
+fn volume_of(m: &Model, w: i64) -> f64 {
+    m.db.query_row("SELECT sum(volume) FROM wall_qty WHERE wall=?1", [w], |r| r.get(0)).unwrap()
+}
+
+/// The 6 x 3 outline with a 1 m high niche of depth `d` in its start or end side.
+fn niche(end: bool, d: f64) -> ElevationProfile {
+    let outer = if end {
+        vec![(0.0, 0.0), (6.0, 0.0), (6.0, 1.0), (6.0 - d, 1.0), (6.0 - d, 2.0), (6.0, 2.0), (6.0, 3.0), (0.0, 3.0)]
+    } else {
+        vec![(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (0.0, 3.0), (0.0, 2.0), (d, 2.0), (d, 1.0), (0.0, 1.0)]
+    };
+    ElevationProfile { outer, holes: vec![] }
+}
+
+#[test]
+fn a_niche_leaves_the_volume_and_the_face_and_a_door_over_it_counts_once() {
+    let (mut m, _, w, _) = one();
+    m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap();
+    assert!((volume_of(&m, w) - (18.0 - 1.0 - 1.89) * 0.2).abs() < 1e-9);
+    let f = m.wall_face(w).unwrap().unwrap();
+    assert!((f.gross - 17.0).abs() < 1e-9 && (f.net - 15.11).abs() < 1e-9, "{f:?}");
+    // 1.5 m deep from the start: half a square metre of it is already the door
+    m.set_wall_profile(w, Some(&niche(false, 1.5))).unwrap();
+    assert!((volume_of(&m, w) - (18.0 - 1.5 - 1.89 + 0.5) * 0.2).abs() < 1e-9);
+    assert!((m.wall_face(w).unwrap().unwrap().net - 15.11).abs() < 1e-9);
+}
+
+#[test]
+fn a_niche_at_an_l_corner_takes_its_own_wall_only() {
+    let (mut m, lv, w, _) = one();
+    let wall_type: i64 = m.db.query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+    let other = m
+        .add_wall(&WallSpec {
+            a: (6.0, 0.0),
+            b: (6.0, 4.0),
+            level: lv,
+            base_offset: 0.0,
+            height: 3.0,
+            wall_type,
+            offset0: None,
+        })
+        .unwrap();
+    let (a, b) = (volume_of(&m, w), volume_of(&m, other));
+    m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap();
+    assert!((volume_of(&m, w) - (a - 0.2)).abs() < 1e-9);
+    assert!((volume_of(&m, other) - b).abs() < 1e-9);
+}
+
+#[test]
+fn the_body_of_a_wall_has_its_niche() {
+    let (mut m, lv, w, _) = one();
+    let wall_type: i64 = m.db.query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+    m.add_wall(&WallSpec {
+        a: (6.0, 0.0),
+        b: (6.0, 4.0),
+        level: lv,
+        base_offset: 0.0,
+        height: 3.0,
+        wall_type,
+        offset0: None,
+    })
+    .unwrap();
+    let body = |m: &Model| m.joined_parts("wall", w).unwrap().iter().map(|p| p.1.volume()).sum::<f64>();
+    let whole = body(&m);
+    m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap();
+    assert!((body(&m) - (whole - 0.2)).abs() < 1e-6, "{} of {whole}", body(&m));
+}
+
+#[test]
+fn the_plan_has_a_gap_where_the_cut_plane_meets_a_niche() {
+    let (mut m, lv, w, _) = one();
+    m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap();
+    let cut = |m: &Model, z: f64| {
+        let spec = PlanViewSpec { level: lv, cut_height: z, grids: vec![] };
+        m.plan_view(&spec)
+            .unwrap()
+            .prims
+            .iter()
+            .filter_map(|p| match p {
+                ViewPrim::Cut { wall, ring, .. } if *wall == w => {
+                    let r: Vec<_> = ring.iter().map(|p| v2(p.0, p.1)).collect();
+                    Some(ddc_geom::poly::area(&r).abs())
+                }
+                _ => None,
+            })
+            .sum::<f64>()
+    };
+    // the door is 0.9 wide; the niche from 1 to 2 m takes the last metre
+    assert!((cut(&m, 1.2) - (6.0 - 0.9 - 1.0) * 0.2).abs() < 1e-9, "{}", cut(&m, 1.2));
+    assert!((cut(&m, 0.5) - (6.0 - 0.9) * 0.2).abs() < 1e-9);
+}
