@@ -26,6 +26,9 @@ pub struct Layers {
     elem: HashMap<(&'static str, i64), u8>,
     /// Typed parts (solids) whose material is a finish: the look colour in every style.
     elem_rgb: HashMap<(&'static str, i64), ([u8; 3], bool)>,
+    /// Elements and wall type layers of a see-through material, with their tag.
+    see: HashMap<(&'static str, i64), u32>,
+    wall_see: HashMap<(i64, usize), u32>,
     wall: HashMap<(i64, usize), u8>,
     /// Wall type layers drawn with their library look (finishes keep their shaded colour).
     wall_look: HashMap<(i64, usize), u8>,
@@ -41,6 +44,14 @@ pub struct Layers {
     painted: HashMap<String, u32>,
 }
 
+/// The tag of a material somebody gave an opacity below solid; `None` for every other one, so
+/// an opaque model is drawn as before.
+fn see_through(ed: &Editor, material: &str) -> Option<u32> {
+    let opacity = ed.model.material_surface(material).ok()?.opacity? as f32;
+    let (rgb, clear) = body_rgb(ed, material)?;
+    clear.then(|| ddc_render::tag_see(rgb, opacity))
+}
+
 /// What one layer of a stack wears.
 #[derive(Clone, Copy, Debug, PartialEq, Hash)]
 enum Face {
@@ -50,6 +61,8 @@ enum Face {
     Rgb([u8; 3]),
     /// The library look of an unpainted layer without a texture of its own.
     Look(u8),
+    /// A see-through material: its whole tag without the category.
+    See(u32),
 }
 
 impl Layers {
@@ -73,10 +86,12 @@ impl Layers {
             .wrapping_add(sum(&h, 6, self.paint.iter().enumerate()))
             .wrapping_add(sum(&h, 7, self.wall_rgb.iter()))
             .wrapping_add(sum(&h, 8, self.painted.iter()))
+            .wrapping_add(sum(&h, 9, self.see.iter()))
+            .wrapping_add(sum(&h, 10, self.wall_see.iter()))
     }
 
     pub fn is_empty(&self) -> bool {
-        self.elem.is_empty() && self.elem_rgb.is_empty() && self.wall.is_empty() && self.wall_look.is_empty() && self.stack.is_empty() && self.wall_rgb.is_empty()
+        self.elem.is_empty() && self.elem_rgb.is_empty() && self.wall.is_empty() && self.wall_look.is_empty() && self.stack.is_empty() && self.wall_rgb.is_empty() && self.see.is_empty() && self.wall_see.is_empty()
     }
 
     /// The colour the flat styles draw a face of this tag in, where the tag or its material says.
@@ -94,7 +109,7 @@ impl Layers {
 
     /// The plain colour of a painted wall layer that got no texture layer.
     pub fn wall_rgb(&self, wall_type: i64, layer: usize) -> Option<[u8; 3]> {
-        self.wall_rgb.get(&(wall_type, layer)).copied()
+        self.wall_rgb.get(&(wall_type, layer)).copied().filter(|_| !self.wall_see.contains_key(&(wall_type, layer)))
     }
 
     /// Tag of a wall type layer drawn with its library look; the plain layer number without one.
@@ -128,6 +143,7 @@ impl Layers {
             .map(|&(t, face)| {
                 let worn = match face {
                     Face::Plain => tag,
+                    Face::See(t) => t | tag & ddc_render::renderer::CAT_MASK,
                     // a roof's finish colour is its top layer's: the layers below start from the plain tag
                     Face::Layer(l) | Face::Look(l) if table == "roof" && tag & ddc_render::TAG_RGB != 0 => {
                         texture::with_layer(crate::edit3d::scene3d::TAG_ROOF | tag & ddc_render::renderer::CAT_MASK, l)
@@ -138,7 +154,7 @@ impl Layers {
                 (t, worn)
             })
             .collect();
-        let dressed = st.iter().any(|l| matches!(l.1, Face::Layer(_) | Face::Rgb(_)));
+        let dressed = st.iter().any(|l| matches!(l.1, Face::Layer(_) | Face::Rgb(_) | Face::See(_)));
         let edge = if table == "roof" {
             tags.first().map_or(tag, |t| t.1)
         } else if dressed {
@@ -167,6 +183,7 @@ impl Layers {
         }
         match self.stack.get(&(table, id)).and_then(|s| s.first()) {
             Some(&(_, Face::Rgb(c))) => Some(c),
+            Some(&(_, Face::See(t))) => self.flat_rgb(t),
             Some(&(_, Face::Layer(l) | Face::Look(l))) => self.paint.get(usize::from(l)).copied().flatten(),
             _ => {
                 let worn = self.elem(table, id, tag);
@@ -182,6 +199,11 @@ impl Layers {
 
     /// `tag` of an element's faces with its material texture, unchanged without one.
     pub fn elem(&self, table: &'static str, id: i64, tag: u32) -> u32 {
+        if let Some(&t) = self.see.get(&(table, id)).filter(|_| !roof_edge(table, tag)) {
+            if ddc_render::style::base_tag(tag) != ddc_render::scene::TAG_GLASS {
+                return t | tag & ddc_render::renderer::CAT_MASK;
+            }
+        }
         if let Some((c, clear)) = self.elem_rgb.get(&(table, id)) {
             // voids keep their own tag
             if ddc_render::style::base_tag(tag) != ddc_render::scene::TAG_GLASS {
@@ -197,6 +219,9 @@ impl Layers {
     /// Tag of layer `layer` (position in the type) of a wall of type `wall_type`; the plain layer
     /// number when its material has no texture.
     pub fn wall(&self, wall_type: i64, layer: usize) -> u32 {
+        if let Some(&t) = self.wall_see.get(&(wall_type, layer)) {
+            return t;
+        }
         match self.wall.get(&(wall_type, layer)) {
             Some(&l) => texture::with_layer(layer as u32, l),
             None => layer as u32,
@@ -836,6 +861,21 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             out.wall_rgb.insert(at, rgb(c));
         }
     }
+    let mut clear: HashMap<String, Option<u32>> = HashMap::new();
+    let mut see_of = |m: &str| *clear.entry(m.to_string()).or_insert_with(|| see_through(ed, m));
+    for (table, id, material) in &elems {
+        if let (Some(table), Some(tag)) = (static_table(table), see_of(material)) {
+            out.see.insert((table, *id), tag);
+        }
+    }
+    let mut nth: HashMap<i64, usize> = HashMap::new();
+    for (wtype, material) in &walls {
+        let n = nth.entry(*wtype).or_insert(0);
+        if let Some(tag) = see_of(material) {
+            out.wall_see.insert((*wtype, *n), tag);
+        }
+        *n += 1;
+    }
     // a stack splits when a layer has a texture or a colour of its own, or when its outside or its
     // inside looks different from the material the element goes by
     let mut stacks: HashMap<(&'static str, i64), Vec<(f32, Face)>> = HashMap::new();
@@ -845,6 +885,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             // the colour of a roof's finish is on its tag already (`roof_tag`)
             let finish = table == "roof" && stack.is_empty() && out.finish(material).is_some();
             let face = match (by_name.get(material.as_str()), layer_key.get(material.as_str())) {
+                _ if see_of(material).is_some() => Face::See(see_of(material).unwrap_or_default()),
                 (Some(&l), _) => Face::Layer(l),
                 (None, Some((k, Some(c)))) => index.get(k).map_or(Face::Rgb(rgb(*c)), |&l| Face::Layer(l)),
                 (None, Some((k, None))) if !finish => index.get(k).map_or(Face::Plain, |&l| Face::Look(l)),
@@ -860,7 +901,7 @@ pub fn layers(ed: &Editor) -> Rc<Layers> {
             let own = out.elem.get(at).map_or(Face::Plain, |&l| Face::Look(l));
             let ends = [v.first(), v.last()];
             v.len() > 1
-                && (v.iter().any(|l| matches!(l.1, Face::Layer(_) | Face::Rgb(_)))
+                && (v.iter().any(|l| matches!(l.1, Face::Layer(_) | Face::Rgb(_) | Face::See(_)))
                     || ends.into_iter().flatten().any(|l| l.1 != own))
         })
         .collect();

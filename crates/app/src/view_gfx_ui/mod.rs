@@ -124,6 +124,8 @@ fn mesh_tag(o: GfxOverride, tag: u32) -> Option<u32> {
     match o.fill {
         // a new colour, the same category
         Some(c) => Some(tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], clear) | tag & ddc_render::renderer::CAT_MASK),
+        // leaves lose their bit: with the translucent one it would read as a material's own step
+        None if clear && ddc_render::is_foliage(tag) => Some(tag & !ddc_render::TAG_FOLIAGE | TAG_TRANSLUCENT),
         None if clear && tag & TAG_RGB != 0 => Some(tag | TAG_TRANSLUCENT),
         None if clear => Some(TAG_GLASS),
         None => None,
