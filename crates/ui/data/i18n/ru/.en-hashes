@@ -1,4 +1,10 @@
 {
+"sched.col.walls_net": "bb3c53af",
+"sched.col.walls_openings": "37ecb13e",
+"sched.col.walls_gross": "8acd763b",
+"dset.finish.col.wall_net": "6e37f9b4",
+"dset.finish.col.openings": "bb1c8c6e",
+"dset.finish.col.wall_area": "5d8a2a9a",
 "sb.tasks.ended": "d8ea410b",
 "agent_draft.type.roof": "f0c75ae8",
 "project.upgraded_older": "2da8d0cb",

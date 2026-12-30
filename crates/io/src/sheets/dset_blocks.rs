@@ -439,7 +439,8 @@ pub(super) fn with_total(m: &Model, key: &str, mut t: Table, ctx: &Ctx) -> Resul
         let pack = super::dset_area::project_pack(m, ctx.text)?;
         let all = m.room_finishes(&pack).map_err(me)?;
         let per = if ctx.units == LengthUnits::Imperial { FT.powi(-2) } else { 1.0 };
-        let areas = [all.iter().map(|f| f.floor_area).sum::<f64>(), all.iter().map(|f| f.wall_area).sum::<f64>()];
+        let sum = |of: fn(&ddc_model::RoomFinish) -> f64| all.iter().map(of).sum::<f64>();
+        let areas = [sum(|f| f.floor_area), sum(|f| f.wall_area), sum(|f| f.openings_area), sum(|f| f.wall_area - f.openings_area)];
         let mut cols = t.header.iter().enumerate().filter(|(_, h)| h.contains('\u{b2}')).map(|c| c.0);
         for v in areas {
             if let Some(j) = cols.next() {

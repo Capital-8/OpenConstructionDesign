@@ -8,8 +8,9 @@
 
 use std::sync::OnceLock;
 
+use ddc_geom::arc::ArcAxis;
 use ddc_geom::mesh::Mesh;
-use ddc_geom::{v2, V2};
+use ddc_geom::{v2, Tol, V2};
 use serde_json::Value as J;
 
 use crate::area_std::class_of;
@@ -49,6 +50,8 @@ pub struct RoomFinish {
     pub floor_area: f64,
     /// m2: the room's sides up to its height or the roof, openings not deducted.
     pub wall_area: f64,
+    /// m2: the part of `wall_area` taken by openings; reveals are not counted.
+    pub openings_area: f64,
     pub source: FinishSource,
 }
 
@@ -139,7 +142,68 @@ pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
     sum
 }
 
+/// m2 of openings in the wall faces that `rings` run along, between the floor and `height`.
+fn openings_area(db: &rusqlite::Connection, level: i64, rings: &[Vec<(f64, f64)>], height: f64) -> Result<f64, Error> {
+    let mut st = db.prepare_cached(
+        "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.offset0, w.base_offset, \
+         COALESCE((SELECT SUM(thickness) FROM wall_type_layer l WHERE l.wtype=w.wtype), 0) \
+         FROM wall w WHERE w.level=?1 AND EXISTS(SELECT 1 FROM opening o WHERE o.wall=w.id)",
+    )?;
+    let walls = st
+        .query_map([level], |r| {
+            let p = |k: usize| Ok::<_, rusqlite::Error>(v2(r.get(k)?, r.get(k + 1)?));
+            let thickness: f64 = r.get(8)?;
+            let off = r.get::<_, Option<f64>>(6)?.unwrap_or(-thickness / 2.0);
+            Ok((r.get::<_, i64>(0)?, p(1)?, p(3)?, r.get::<_, f64>(5)?, [off, off + thickness], r.get::<_, f64>(7)?))
+        })?
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut sum = 0.0;
+    for (wall, a, b, bulge, offs, base) in walls {
+        let arc = ArcAxis::new(a, b, bulge, Tol::default()).ok();
+        for (_, o) in crate::walls::wall_openings(db, wall)? {
+            let high = (base + o.sill + o.height).min(height) - (base + o.sill).max(0.0);
+            // in a curved wall the sides of the hole are square to the chord at its middle
+            let (p0, p1) = arc.map_or((a, b), |x| x.opening_axis(o.along, o.width));
+            let d = (p1 - p0) * (1.0 / (p1 - p0).len().max(1e-300));
+            let on_face = |p: V2, off: f64| match arc {
+                Some(x) => ((p - x.center).len() - x.radius_at(off)).abs() < 1e-4,
+                None => (d.cross(p - a) - off).abs() < 1e-4,
+            };
+            for r in rings {
+                for i in 0..r.len() {
+                    let (p, q) = (r[i], r[(i + 1) % r.len()]);
+                    let (p, q) = (v2(p.0, p.1), v2(q.0, q.1));
+                    if high <= 0.0 || !offs.iter().any(|&off| on_face(p, off) && on_face(q, off)) {
+                        continue;
+                    }
+                    let mid = (p + q) * 0.5;
+                    // the far side of a circle lies behind the same chord
+                    if arc.is_some_and(|x| (x.param_of(mid) - o.along - o.width / 2.0).abs() > o.width / 2.0 + (q - p).len()) {
+                        continue;
+                    }
+                    let (s, t) = ((p - p0).dot(d), (q - p0).dot(d));
+                    let (lo, hi) = (s.min(t), s.max(t));
+                    let over = hi.min(o.along + o.width) - lo.max(o.along);
+                    if over > 0.0 && hi - lo > 1e-9 {
+                        sum += (q - p).len() * over / (hi - lo) * high;
+                    }
+                }
+            }
+        }
+    }
+    Ok(sum)
+}
+
 impl Model {
+    /// Finishes of one storey by the project's pack, else generic; empty when the rules cannot be read.
+    pub fn project_room_finishes(&self, level: i64) -> Result<Vec<RoomFinish>, Error> {
+        let set = crate::checks::norm_pack::PackSet::shipped();
+        let stored = self.norm_locale().map(|l| l.pack).unwrap_or_default();
+        let id = if set.has(&stored) { stored } else { "generic".to_string() };
+        let Ok(pack) = set.resolve(&id) else { return Ok(vec![]) };
+        self.room_finishes_at(&pack, Some(level))
+    }
+
     /// Floor finish of each room of a storey for its tag: by the project's pack, else generic.
     /// Empty when the rules cannot be read; a tag then carries no finish.
     pub(crate) fn plan_room_finishes(&self, level: i64) -> std::collections::BTreeMap<i64, String> {
@@ -236,6 +300,14 @@ impl Model {
                     source = FinishSource::Param;
                 }
                 let [mf, mw, mc] = mine;
+                let wall_area = match under.get(&id) {
+                    None => q.perimeter * height,
+                    // by the room's own perimeter: true arcs, and none for a second room of the region
+                    Some(Some(b)) if q.perimeter > 0.0 => {
+                        side_area(b, &q.rings) * q.perimeter / outline_length(&q.rings).max(1e-300)
+                    }
+                    Some(_) => 0.0,
+                };
                 out.push(RoomFinish {
                     room: id,
                     level,
@@ -246,14 +318,8 @@ impl Model {
                     walls: mw.unwrap_or(w),
                     ceiling: mc.unwrap_or(c),
                     floor_area: q.area,
-                    wall_area: match under.get(&id) {
-                        None => q.perimeter * height,
-                        // by the room's own perimeter: true arcs, and none for a second room of the region
-                        Some(Some(b)) if q.perimeter > 0.0 => {
-                            side_area(b, &q.rings) * q.perimeter / outline_length(&q.rings).max(1e-300)
-                        }
-                        Some(_) => 0.0,
-                    },
+                    wall_area,
+                    openings_area: openings_area(&self.db, level, &q.rings, height)?.min(wall_area),
                     source,
                 });
             }
