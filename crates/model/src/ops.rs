@@ -689,6 +689,7 @@ impl Model {
             return Err(Error::Cancelled);
         }
         crate::struct_ext::clear_stash();
+        crate::rebar::note_moved(None);
         let headroom = self.well_headroom(kind)?;
         let derives = crate::derives(kind) || self.moves_wells(kind)?;
         // a phase edit moves nothing, only which walls stand in the lining of a roof
@@ -698,6 +699,8 @@ impl Model {
         }
         let tx = scope(&mut self.db)?;
         let start = crate::changes::tx_mark(&self.tracker);
+        // free bars of strip footings as they lie before the edit
+        let strip_bars = crate::rebar::strip_bars(&tx)?;
         let pre = crate::perf::span("model.op.pre");
         let orphans = if derives {
             orphan_dims(&tx)?.then(orphan_measures(&tx)?)
@@ -858,6 +861,7 @@ impl Model {
         };
         let _fin = crate::perf::span("model.op.log_commit");
         let inv = if recount && !held { self.regen.with_old(&tx, inv)? } else { inv };
+        let inv = crate::rebar::strips_after(&tx, strip_bars)?.then(inv);
         // clash pairs of deleted elements (status, comment) follow the elements themselves
         let mut inv = crate::mep::clash_gone(&tx, inv)?;
         // a known file read again leaves most rows as they were, and their images were most of the note
@@ -1061,7 +1065,9 @@ impl Model {
             if !quiet {
                 self.regen.remember(&tx)?;
             }
+            let strip_bars = crate::rebar::strip_bars(&tx)?;
             let inv = crate::regen::logged(&tx, &self.tracker, &mut self.regen)?.then(orphans);
+            let inv = crate::rebar::strips_after(&tx, strip_bars)?.then(inv);
             if quiet {
                 join_top(&tx, &inv)?;
                 crate::regen::seal(&tx, &self.regen, true)?;

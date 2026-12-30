@@ -837,11 +837,16 @@ fn apply_elements(
     // a strip's outline is joined with its neighbours: its frame is read while none of them has moved
     let mut strip_bars = std::collections::HashMap::new();
     for t in &ts {
-        if let Target::StripFooting(i) = *t {
+        if let (true, Target::StripFooting(i)) = (copy, *t) {
             strip_bars.insert(i, carry::bar_bases(db, "strip_footing", i)?);
         }
     }
     let mut strips = vec![];
+    if !copy {
+        let carried = ts.iter().filter_map(|t| if let Target::StripFooting(i) = *t { Some(i) } else { None }).collect();
+        let images = [xf.p((0.0, 0.0)), xf.p((1.0, 0.0)), xf.p((0.0, 1.0))];
+        crate::rebar::note_moved(Some(crate::rebar::Moved { strips: carried, walls: walls.clone(), images }));
+    }
     for &t in &ts {
         let (table, id0) = table_of(t);
         if matches!(t, Target::Room(r) if zoned.contains(&r)) {
