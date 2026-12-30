@@ -8,6 +8,7 @@ use crate::ops::Inv;
 use crate::sketch::{parse_profile, profile_text};
 use crate::wall_edit::has_table;
 use crate::Error;
+use ddc_geom::sketch::ElevationProfile;
 use rusqlite::{params, Connection, OptionalExtension};
 use std::collections::HashSet;
 
@@ -27,10 +28,7 @@ pub(crate) fn length(db: &Connection, wall: i64) -> Result<f64, Error> {
     ))
 }
 
-fn profile(
-    db: &Connection,
-    wall: i64,
-) -> Result<Option<ddc_geom::sketch::ElevationProfile>, Error> {
+fn profile(db: &Connection, wall: i64) -> Result<Option<ElevationProfile>, Error> {
     if !has_table(db, "wall_profile")? {
         return Ok(None);
     }
@@ -42,11 +40,7 @@ fn profile(
     text.map(|t| parse_profile(&t)).transpose()
 }
 
-fn put_profile(
-    db: &Connection,
-    wall: i64,
-    p: &ddc_geom::sketch::ElevationProfile,
-) -> Result<(), Error> {
+fn put_profile(db: &Connection, wall: i64, p: &ElevationProfile) -> Result<(), Error> {
     db.execute(
         "UPDATE wall_profile SET data=?2 WHERE wall=?1",
         params![wall, profile_text(p)],
@@ -90,6 +84,13 @@ pub(crate) fn stretch(
         }
     }
     if let Some(mut p) = profile(db, wall)? {
+        // a trimmed end takes its part of the outline and of the holes with it
+        if shift > EPS {
+            p = cut(wall, &p, shift, false)?;
+        }
+        if shift + new < old - EPS {
+            p = cut(wall, &p, shift + new, true)?;
+        }
         p.outer
             .iter_mut()
             .chain(p.holes.iter_mut().flatten())
@@ -124,14 +125,62 @@ fn clip(ring: &[(f64, f64)], t: f64, left: bool) -> Vec<(f64, f64)> {
             out.push(b);
         }
     }
-    out.dedup_by(|a, b| (a.0 - b.0).abs() < EPS && (a.1 - b.1).abs() < EPS);
-    if out.len() > 1
-        && (out[0].0 - out[out.len() - 1].0).abs() < EPS
-        && (out[0].1 - out[out.len() - 1].1).abs() < EPS
-    {
-        out.pop();
-    }
+    dedup(&mut out);
     out
+}
+
+/// The profile on one side of `u = t`. A hole reaching the line becomes a recess of that edge; one
+/// that keeps no width goes.
+fn cut(wall: i64, p: &ElevationProfile, t: f64, left: bool) -> Result<ElevationProfile, Error> {
+    let on = |q: (f64, f64)| (q.0 - t).abs() < EPS;
+    let mut outer = clip(&p.outer, t, left);
+    let mut holes = vec![];
+    for h in &p.holes {
+        let h = clip(h, t, left);
+        if h.len() < 3 || h.iter().all(|q| on(*q)) {
+            continue;
+        }
+        match h.iter().filter(|q| on(**q)).count() {
+            0 | 1 => holes.push(h),
+            n => {
+                let k = h.len();
+                let z = |i: usize| h[i % k].1;
+                let edge = (n == 2)
+                    .then(|| (0..k).find(|&i| on(h[i]) && on(h[(i + 1) % k])))
+                    .flatten();
+                let at = edge.and_then(|i| {
+                    let (lo, hi) = (z(i).min(z(i + 1)), z(i).max(z(i + 1)));
+                    (0..outer.len()).find_map(|a| {
+                        let (p, q) = (outer[a], outer[(a + 1) % outer.len()]);
+                        (on(p) && on(q) && p.1.min(q.1) <= lo + EPS && p.1.max(q.1) >= hi - EPS)
+                            .then_some((i, a, p.1))
+                    })
+                });
+                let Some((i, a, from)) = at else {
+                    return Err(Error::Geom(format!(
+                        "wall {wall}: a hole of its profile cannot be cut at {t}"
+                    )));
+                };
+                // the hole without its edge on the line, walked from the near end of the outline edge
+                let mut path: Vec<(f64, f64)> = (1..=k).map(|s| h[(i + s) % k]).collect();
+                if (path[0].1 - from).abs() > (path[k - 1].1 - from).abs() {
+                    path.reverse();
+                }
+                outer.splice(a + 1..a + 1, path);
+                dedup(&mut outer);
+            }
+        }
+    }
+    Ok(ElevationProfile { outer, holes })
+}
+
+/// Drops repeated neighbour points of a ring.
+fn dedup(r: &mut Vec<(f64, f64)>) {
+    let same = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < EPS && (a.1 - b.1).abs() < EPS;
+    r.dedup_by(|a, b| same(*a, *b));
+    if r.len() > 1 && same(r[0], r[r.len() - 1]) {
+        r.pop();
+    }
 }
 
 /// Profile elements running along `wall`, with their host lists.
@@ -161,30 +210,13 @@ pub(crate) fn split(
 ) -> Result<Inv, Error> {
     if let Some(p) = profile(db, wall)? {
         inv = inv.restore(db, "wall_profile", "wall", wall)?;
-        let straddles = |h: &Vec<(f64, f64)>| {
-            h.iter().any(|q| q.0 < t - EPS) && h.iter().any(|q| q.0 > t + EPS)
-        };
-        if p.holes.iter().any(straddles) {
-            return Err(Error::Geom(format!(
-                "wall {wall}: a hole of its profile straddles the split at {t}"
-            )));
-        }
         for (id, left) in [(wall, true), (new, false)] {
             let dx = if left { 0.0 } else { t };
-            let outer: Vec<(f64, f64)> = clip(&p.outer, t, left)
-                .iter()
-                .map(|q| (q.0 - dx, q.1))
-                .collect();
-            let holes = p
-                .holes
-                .iter()
-                .filter(|h| {
-                    h.iter()
-                        .all(|q| if left { q.0 <= t + EPS } else { q.0 >= t - EPS })
-                })
-                .map(|h| h.iter().map(|q| (q.0 - dx, q.1)).collect())
-                .collect();
-            let part = ddc_geom::sketch::ElevationProfile { outer, holes };
+            let mut part = cut(wall, &p, t, left)?;
+            part.outer
+                .iter_mut()
+                .chain(part.holes.iter_mut().flatten())
+                .for_each(|q| q.0 -= dx);
             if part.outer.len() < 3 {
                 db.execute("DELETE FROM wall_profile WHERE wall=?1", [id])?;
             } else {

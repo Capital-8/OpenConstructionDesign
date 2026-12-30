@@ -260,3 +260,57 @@ fn a_cornice_runs_along_both_parts_of_a_split_wall() {
         assert_eq!(m.sweep(s).unwrap().host, SweepHost::Walls(vec![w]));
     }
 }
+
+/// A wall with a hole 2.5..3.5 x 1..2 in its profile; only an import writes one.
+fn holed() -> (Model, i64) {
+    let (mut m, _, w, d) = one();
+    m.delete_opening(d).unwrap();
+    m.set_wall_profile(w, Some(&ElevationProfile::rectangle(6.0, 3.0)))
+        .unwrap();
+    m.db.execute(
+        "UPDATE wall_profile SET data=data||char(10)||'2.5 1 3.5 1 3.5 2 2.5 2' WHERE wall=?1",
+        [w],
+    )
+    .unwrap();
+    (m, w)
+}
+
+fn profile(m: &Model, w: i64) -> ElevationProfile {
+    m.wall_profile(w).unwrap().unwrap()
+}
+
+fn volume(m: &Model) -> f64 {
+    m.material_volumes().unwrap().iter().map(|v| v.1).sum()
+}
+
+#[test]
+fn a_split_across_a_profile_hole_leaves_a_recess_in_each_part() {
+    let (mut m, w) = holed();
+    let (area, vol) = (profile(&m, w).area(), volume(&m));
+    let new = m.split_wall(w, 3.0).unwrap();
+    let (a, b) = (profile(&m, w), profile(&m, new));
+    assert!(
+        (a.area() - 8.5).abs() < 1e-9 && (b.area() - 8.5).abs() < 1e-9,
+        "{a:?} {b:?}"
+    );
+    assert!((a.area() + b.area() - area).abs() < 1e-9);
+    assert!(a.holes.is_empty() && b.holes.is_empty());
+    a.validate().unwrap();
+    b.validate().unwrap();
+    assert!((volume(&m) - vol).abs() < 1e-9, "{} {vol}", volume(&m));
+    m.undo().unwrap();
+    assert_eq!(profile(&m, w).holes.len(), 1);
+}
+
+#[test]
+fn a_trim_past_a_profile_hole_leaves_no_ring() {
+    // the part past x stays: half of the hole as a recess, then none of it
+    for (x, area) in [(3.0, 8.5), (4.0, 6.0)] {
+        let (mut m, w) = holed();
+        m.trim_to_at(w, Reference::Line((x, -1.0), (x, 1.0)), Some((5.0, 0.0)))
+            .unwrap();
+        let p = profile(&m, w);
+        assert!(p.holes.is_empty(), "{p:?}");
+        assert!((p.area() - area).abs() < 1e-9, "{p:?}");
+    }
+}
