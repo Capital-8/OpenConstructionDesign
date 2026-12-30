@@ -207,15 +207,20 @@ pub(crate) fn person_here() -> bool {
 /// The source is read when it is on this computer, was picked here, or sits on a server the
 /// person works with already (the target, the project) or said yes to.
 pub(crate) fn source_read(a: &EditorApp, source: &Path, target: &Path, person: bool) -> Read {
-    let Some(server) = server_of(source).filter(|_| is_network_path(&source.to_string_lossy())) else {
-        return Read::Yes;
-    };
+    let text = source.to_string_lossy().replace('/', "\\");
     let m = &a.ed.model;
     let kept = store::read();
+    if plain() || !is_network_path(&text) || kept.contains(&entry(m, source)) {
+        return Read::Yes;
+    }
+    // a step up may change which server is named: no clear server, no reading
+    let mut parts = text.split('\\');
+    let up = parts.any(|p| p != "." && !p.is_empty() && p.trim_end_matches(['.', ' ']).is_empty());
+    let Some(server) = server_of(source).filter(|_| !up) else {
+        return Read::No;
+    };
     let works_there = |p: &Path| server_of(p).as_ref() == Some(&server);
-    if plain()
-        || kept.contains(&entry(m, source))
-        || works_there(target)
+    if works_there(target)
         || a.ed.project.path().is_some_and(works_there)
         || kept.contains(&answer_line(m, &server, true))
     {
@@ -265,6 +270,16 @@ pub(crate) fn silent(a: &EditorApp, target: &Path) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_path_without_a_clear_server_is_not_read() {
+        let ed = crate::editor::Editor::start_project().unwrap();
+        let a = EditorApp::new(ed, None, "test".into());
+        let target = Path::new(r"\\b\s\copy.ifc");
+        for p in [r"\\?\GLOBALROOT\Device\x\h\s\x.ifc", r"\??\UNC\..\x.ifc", r"\\a\..\b\s\x.ifc"] {
+            assert_eq!(source_read(&a, Path::new(p), target, true), Read::No, "{p}");
+        }
+    }
 
     #[test]
     fn a_source_elsewhere_is_compared_by_name() {
