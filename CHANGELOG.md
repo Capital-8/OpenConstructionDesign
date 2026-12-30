@@ -33,6 +33,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Loading a family file whose name My library already has now offers to replace it or keep both. The list of My library shows its folder.
 - A built-in family you changed and kept in My library is the one the lists offer in every project.
 - The searches of the project browser and of the library take several words in any order; in the browser a word may stand on the group ("walls 200"). While you search, the library shows how many families each source holds.
+- A click on a room in the project browser selects it.
 
 ### What changes in existing projects
 
