@@ -1868,6 +1868,9 @@ fn detailing(c: &Core, level: i64, kind: ddc_geom::steel::ConnKind, refs: &[ElRe
 }
 
 pub(super) fn delete_elements(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    if a["target"]["refs"].as_array().is_some_and(|l| l.iter().filter_map(J::as_str).any(super::draft_cmds::is_dim_ref)) {
+        return super::draft_cmds::delete_dims(c, a, cx);
+    }
     let target = target_of(c, &a["target"])?;
     let mut asked: Vec<ddc_model::ElKey> = c.resolve_target(&target).map(|k| k.iter().map(Key::el).collect()).unwrap_or_default();
     let deleted = |v: &super::plan::PlanView| -> Vec<(ddc_model::ElKey, String)> {

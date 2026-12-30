@@ -785,6 +785,31 @@ fn the_assistant_is_told_of_a_corner_left_open() {
 }
 
 #[test]
+fn delete_elements_takes_dimensions_as_the_delete_key_does() {
+    use ddc_model::{DimKind, DimRef, DimSpec};
+    let mut fx = fixture();
+    let (lv, m) = (fx.ed.level, &mut fx.ed.model);
+    let mut dim = |y: f64| {
+        let refs = vec![DimRef::Point((0.0, y)), DimRef::Point((4.0, y))];
+        m.add_dim(&DimSpec { level: lv, kind: DimKind::Linear, refs, dir: (1.0, 0.0), side: 1.0, offset: 1.0, tier: -1, auto: false }).unwrap()
+    };
+    let (a, b) = (dim(50.0), dim(52.0));
+    fx.ed.reload().unwrap();
+    let mut r = PureRun::of_editor(&fx.ed, "dim_delete");
+    let mut delete = |refs: J| r.call("delete_elements", &json!({"title": "t", "target": {"refs": refs}}));
+    let o = delete(json!([format!("dim:{a}"), "wall:1"]));
+    assert!(o.is_error && o.text.contains("of their own"), "{}", o.text);
+    let o = delete(json!(["dim:999999"]));
+    assert!(o.is_error && o.text.contains("dim:999999"), "{}", o.text);
+    let o = delete(json!([format!("tag:{a}")]));
+    assert!(o.is_error, "a dimension is no tag: {}", o.text);
+    let o = delete(json!([format!("dim:{a}")]));
+    assert!(!o.is_error, "{}", o.text);
+    let left: Vec<i64> = r.core.ed.model.dims(lv).unwrap().iter().map(|d| d.id).collect();
+    assert!(!left.contains(&a) && left.contains(&b), "{left:?}");
+}
+
+#[test]
 fn dimensions_and_texts_take_a_style_from_the_tool_as_from_the_panel() {
     use ddc_model::{AnnoShape, AnnoView, DimKind, DimRef, DimSpec, DimStyle, TextNote, TextStyle};
     let mut fx = fixture();
