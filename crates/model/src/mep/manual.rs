@@ -422,7 +422,11 @@ impl Model {
             Ok(m.db.query_row("SELECT COALESCE(MAX(seq),0) FROM op", [], |r| r.get(0))?)
         };
         let before = head(self)?;
-        match f(&mut *self) {
+        let members = self.group_guard.before(&self.db, kind)?;
+        self.group_guard.depth += 1;
+        let out = f(&mut *self);
+        self.group_guard.depth -= 1;
+        match out.and_then(|v| crate::group_guard::check(&self.db, members).map(|()| v)) {
             Ok(v) => {
                 merge_ops(&mut self.db, kind, before)?;
                 Ok(v)
