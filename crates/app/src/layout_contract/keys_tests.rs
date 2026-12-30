@@ -149,7 +149,7 @@ fn wall_type_editor_en() {
         let p = probe("wall_type_editor", |c| {
             we::window(c, &look, &cat, false, &mut ed, &mut d);
         });
-        let (win, ok) = (p.inner.expect("window"), button(&p, "footer", &cat.t("wall_type.wt.ok")).rect);
+        let (win, ok) = (p.inner.expect("window"), button(&p, "footer", &cat.tf("wall_type.wt.apply_n", &[("n", &d.walls.to_string())])).rect);
         assert!(win.contains_rect(ok), "{ok:?} leaves {win:?}");
         let last = p.scrolls.iter().map(|r| r.bottom()).fold(win.top(), f32::max);
         assert!(ok.top() - last < 32.0, "an empty strip over the buttons: {last} to {ok:?}");
@@ -199,7 +199,7 @@ fn a_changed_wall_type_is_not_left_without_an_answer() {
         let mut ed = we::test_editor();
         let id = ed.walls[0].wall_type;
         // what leaves it, the answer, whether the window goes, whether the layer is stored
-        let cases = [("esc", "", true, false), ("esc", "profile_sketch.ask.keep", false, false), ("cross", "profile_sketch.ask.discard_changes", true, false), ("cross", "dlg.save", true, true), ("cancel", "profile_sketch.ask.keep", false, false), ("cancel", "", true, false)];
+        let cases = [("esc", "", true, false), ("esc", "type_dialog.typedial.cancel", false, false), ("cross", "type_layers.unsaved.discard", true, false), ("cross", "type_dialog.typedial.apply", true, true), ("cancel", "type_dialog.typedial.cancel", false, false), ("cancel", "", true, false)];
         for (by, answer, goes, stored) in cases {
             // counted per case: a saving case before this one left its layer stored
             let was = ed.model.wall_type_layers_full(id).unwrap().len();

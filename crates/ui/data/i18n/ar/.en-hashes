@@ -4370,7 +4370,6 @@
 "wall_type.wt.bad_surface": "f7922028",
 "wall_type.wt.del_last_any": "ebb01de8",
 "wall_type.wt.name_taken_any": "0884c8bf",
-"wall_type.wt.resizes_slab": "5b253bce",
 "wall_type.wt.rse": "d03ce147",
 "wall_type.wt.rsi": "cde1718f",
 "wall_type.wt.saved_slab": "72854ff2",
@@ -4794,5 +4793,7 @@
 "family_keep.failed": "bc5c95ee",
 "family_keep.no_folder": "0d102d8c",
 "family_keep.save_file": "2cebe8e2",
-"family_keep.clash": "cfe629fa"
+"family_keep.clash": "cfe629fa",
+"wall_type.wt.apply_n": "4914ee31",
+"wall_type.wt.resizes_n": "a774884f"
 }
