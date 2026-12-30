@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.6
+## 2.1.6 (2026-12-31)
 
 - On sheets and exports a dimension whose element was deleted keeps its last value, now marked with (?); before, it printed like a measured one.
 
