@@ -997,6 +997,10 @@ impl Edit3d {
         use crate::tools::component::{place_at, HostHint, Pick};
         let on = hit.map(|h| h.target);
         let ctx = ui.ctx();
+        let level_at = self.cursor_pt.map(|a| ddc_geom::v2(a.x as f64, a.y as f64));
+        if pointer.is_some() && crate::shell::panels::type_drag::over_3d(ed, ctx, level_at) {
+            return;
+        }
         if pointer.is_none() || !egui::DragAndDrop::has_payload_of_type::<Pick>(ctx) {
             return;
         }

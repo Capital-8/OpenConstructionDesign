@@ -51,6 +51,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Project browser: "Place" starts the floor, column or beam tool with the chosen type.
 - Properties in a narrow panel: names stand above their values in right-to-left languages too.
 - Project browser: wall, floor, column and beam types show their layers or material, and buttons on a row open its parameters or place it. The type of the selected element is marked; Ctrl and a click on a second type compares the two. By touch the rows are higher and are dragged by the picture.
+- A family or type dragged over the plan shows its preview there. Wall, floor, column and beam types are dragged too: a column stands where it is released, the others start there.
 
 ### What changes in existing projects
 
