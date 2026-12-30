@@ -1034,6 +1034,24 @@ fn wall_host(
             rings.push(vec![v2(x0, y0), v2(x1, y0), v2(x1, y1), v2(x0, y1)]);
         }
     }
+    // niches and holes of the outline: the frame starts at the wall's `a`, so u is the same
+    let openings = rings[1..].to_vec();
+    let face = [v2(0.0, 0.0), v2(l, 0.0), v2(l, height), v2(0.0, height)];
+    for void in crate::cuts::void_rings(db, id)? {
+        let void: Vec<V2> = void.iter().map(|q| v2(q.0, q.1)).collect();
+        let cut = ddc_geom::poly::clip_convex(&void, &face);
+        if cut.len() < 3 || ddc_geom::poly::area(&cut).abs() < 1e-9 {
+            continue;
+        }
+        // even-odd: where an opening lies over the void, a third ring keeps it open
+        for o in &openings {
+            let both = ddc_geom::poly::clip_convex(&cut, o);
+            if both.len() >= 3 && ddc_geom::poly::area(&both).abs() > 1e-9 {
+                rings.push(both);
+            }
+        }
+        rings.push(cut);
+    }
     Ok(Ok((level, f, Geo::Plate { rings, t })))
 }
 
@@ -3052,6 +3070,38 @@ mod tests {
         vert.sort_by(|a, b| a.0.total_cmp(&b.0));
         let (hi, lo) = (vert[0], vert[vert.len() - 1]);
         assert!(lo.1 < hi.1 - 0.5, "{lo:?} {hi:?}");
+    }
+
+    #[test]
+    fn wall_mesh_goes_around_a_niche_of_the_outline() {
+        let (mut m, l0, _) = setup();
+        let wt = m
+            .add_wall_type("RC200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+            .unwrap();
+        let wid = m
+            .add_wall(&WallSpec {
+                a: (0.0, 0.0),
+                b: (4.0, 0.0),
+                level: l0,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: wt,
+                offset0: None,
+            })
+            .unwrap();
+        let outer = vec![(0.0, 0.0), (4.0, 0.0), (4.0, 1.0), (3.0, 1.0), (3.0, 2.0), (4.0, 2.0), (4.0, 3.0), (0.0, 3.0)];
+        m.set_wall_profile(wid, Some(&ddc_geom::sketch::ElevationProfile { outer, holes: vec![] })).unwrap();
+        let t12 = rtype(&m, 12);
+        m.add_rebar_sets(&[set("wall", wid, t12.id, mat(t12.id, Faces::Both))]).unwrap();
+        let bars = m.rebar_bars(None).unwrap();
+        assert!(!bars.is_empty());
+        for b in &bars {
+            let (p, q) = b.bar.ends().unwrap();
+            for k in 0..=40 {
+                let s = p + (q - p) * (k as f64 / 40.0);
+                assert!(!(s.x > 3.01 && s.z > 1.01 && s.z < 1.99), "a bar through the niche at {s:?}");
+            }
+        }
     }
 
     #[test]
