@@ -126,6 +126,21 @@ impl Rig {
         }
     }
 
+    /// A left drag over the view between two plan points, `up` above the active level.
+    fn drag(&mut self, from: (f64, f64), to: (f64, f64), up: f64) {
+        let (a, b) = (self.screen(from.0, from.1, up), self.screen(to.0, to.1, up));
+        let button = |pos, pressed| Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE };
+        self.frame(vec![Event::PointerMoved(a)]);
+        self.frame(vec![button(a, true)]);
+        for k in 1..=4 {
+            self.frame(vec![Event::PointerMoved(a + (b - a) * (k as f32 / 4.0))]);
+        }
+        self.frame(vec![button(b, false)]);
+        for _ in 0..30 {
+            self.frame(vec![]);
+        }
+    }
+
     fn key(&mut self, key: Key) {
         for pressed in [true, false] {
             self.frame(vec![Event::Key { key, physical_key: Some(key), pressed, repeat: false, modifiers: egui::Modifiers::NONE }]);
@@ -422,6 +437,46 @@ fn a_move_in_3d_takes_its_points_on_the_handles_of_the_selection() {
         r.click_up(x, 0.0, up);
         assert_eq!(super::plan_route::points(&r.a.ed), 1, "gizmo {gizmo}, x {x}: {:?}", r.a.ed.status);
         assert!(r.a.view.e3.drag.is_none());
+    }
+}
+
+/// While Move, Copy, Rotate... collects its selection in 3D or waits for its first point, a drag on
+/// a selected element moves nothing by hand; a click and a frame pick for the running tool.
+#[test]
+fn a_drag_under_a_modify_tool_in_3d_moves_nothing_by_hand() {
+    use crate::interact::sessions::modify;
+    use crate::modify_tools::Op;
+    for op in [Op::Move, Op::Copy, Op::Rotate, Op::Mirror, Op::Array, Op::Scale] {
+        for collecting in [false, true] {
+            let mut r = Rig::new("e3d.wall");
+            r.click(0.0, 0.0);
+            r.click(4.0, 0.0);
+            r.key(Key::Escape);
+            r.leave();
+            let wall = crate::editor::Sel::Wall(r.a.ed.walls[0].id);
+            let up = r.a.ed.walls[0].height * 0.5;
+            let (rows, undo) = (r.rows(WALLS), r.a.ed.undo_len());
+            r.a.ed.selection = if collecting { vec![] } else { vec![wall] };
+            r.settle();
+            assert!(modify::start(&mut r.a.ed, op), "{op:?}: {:?}", r.a.ed.status);
+            r.settle();
+            let targets = |r: &Rig| modify::tool(&r.a.ed).map(|t| (t.selecting, t.targets.clone()));
+            if collecting {
+                r.click_up(2.0, 0.0, up);
+                assert_eq!(targets(&r), Some((true, vec![wall])), "{op:?}: a click picks");
+            }
+            r.drag((2.0, 0.0), (3.0, 2.0), up);
+            assert_eq!(r.rows(WALLS), rows, "{op:?}, collecting {collecting}");
+            assert_eq!(r.a.ed.undo_len(), undo, "{op:?}, collecting {collecting}");
+            assert!(modify::running(&r.a.ed), "{op:?}, collecting {collecting}: the tool goes on");
+            if collecting {
+                modify::tool_mut(&mut r.a.ed).unwrap().targets.clear();
+                r.a.ed.selection.clear();
+                r.settle();
+                r.drag((-2.4, -0.7), (7.3, 1.5), 0.0);
+                assert_eq!(targets(&r), Some((true, vec![wall])), "{op:?}: a frame picks");
+            }
+        }
     }
 }
 
