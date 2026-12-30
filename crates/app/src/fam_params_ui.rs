@@ -529,6 +529,10 @@ fn ask_pinned(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u
     if all || loose || cancel {
         ui.data_mut(|d| d.remove::<((u64, u64), String, String)>(key));
     }
+    if cancel {
+        // the field goes back to what the model holds
+        ui.data_mut(|d| d.remove::<String>(egui::Id::new(("ddc.fam_params", (id, rk, &name)))));
+    }
     if all || loose {
         apply(ui, ed, v, id, rk, loose.then_some(v.loose.as_slice()), &name, &text, ru);
     }
