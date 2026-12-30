@@ -1484,6 +1484,18 @@ pub(crate) fn layout_save_fail(
     a.project_ui.notice.is_some()
 }
 
+/// Layout probe seam: the list of set-aside versions, on `first` with three of them.
+#[cfg(test)]
+pub(crate) fn layout_kept(a: &mut EditorApp, ctx: &egui::Context, first: bool) -> bool {
+    if first {
+        a.project_ui.notice = Some(Notice::Kept(kept::Review::listed(3)));
+    }
+    if let Some(Notice::Kept(r)) = a.project_ui.notice.take() {
+        kept::window(a, ctx, r);
+    }
+    a.project_ui.notice.is_some()
+}
+
 /// Layout probe seam: the damaged-file dialog, on `first` with a previous copy and/or
 /// snapshots of the same date (so the previous copy leads).
 #[cfg(test)]

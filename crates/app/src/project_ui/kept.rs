@@ -45,6 +45,17 @@ pub(super) struct Review {
     job: Option<Job<usize>>,
 }
 
+#[cfg(test)]
+impl Review {
+    pub(super) fn listed(n: u64) -> Self {
+        let row = |i: u64| {
+            let path = PathBuf::from(format!("C:/projects/storage_building_block_b_revision_7.ddc.before-2026-12-0{i}"));
+            (KeptFile::listed(path, 4096 << i), i == 1)
+        };
+        Review { rows: (1..=n).map(row).collect(), listing: None, sure: false, job: None }
+    }
+}
+
 /// Command `file.review_kept`.
 pub(super) fn h_review(a: &mut EditorApp) {
     if a.project_ui.modal() {
