@@ -749,7 +749,7 @@ pub fn show(ui: &mut egui::Ui, view: &mut Viewport, scene: &Scene, ed: &mut Edit
         _ => None,
     };
     // the arrows measure the drawn shape: not while the part is shown moved
-    let one = one.filter(|_| !ed.joint_view.changed());
+    let one = one.filter(|_| !ed.joint_view.changed() && !plan_route::takes_pointer(ed));
     comp_dims::show(ui, &mut e.comp_dims, view, ed, one, rect);
     joint_view::show(ui, view, scene, ed, rect, free);
     view.e3 = e;
@@ -979,10 +979,16 @@ impl Edit3d {
         let clicked = crate::pointcloud::after_show_3d(ed, view, clicked);
         // push-pull and a click on a shape face come before 3D selection
         let clicked = crate::mass_tools::after_show_3d(ed, view, clicked);
-        crate::mass_tools::overlay_3d(ui, ed, view);
         let mut bodies = self.bodies.take().unwrap_or_default();
         self.frame_inner(ui, view, scene, ed, rect, clicked, &mut bodies);
         self.bodies = Some(bodies);
+        crate::mass_tools::overlay_3d(ui, ed, view);
+        // after the keys of this frame, and under the name of the element at the cursor
+        let typed = ed.typed_label().or_else(|| ed.value_text().map(|t| (format!("{t}\u{258f}"), false)));
+        if let (Some(p), Some((text, bad))) = (view.pointer.filter(|p| rect.contains(*p)), typed) {
+            let ov = crate::overlay::pal(view.dark);
+            paint::note(&ui.painter_at(rect), p + Vec2::new(14.0, 38.0), &text, if bad { ov.error } else { ov.ink }, ov.plate);
+        }
     }
 
     fn cancel_drag(&mut self) {
@@ -2190,12 +2196,16 @@ impl Edit3d {
         }
 
         // ---- work plane, snap, input, hint ----
-        if matches!(
-            self.tool,
-            Tool::Create(_) | Tool::Measure | Tool::Pick3 | Tool::Mirror | Tool::Array
-        ) {
-            if let Some(p) = pointer.and_then(|p| self.plane.hit(&cam.ray(p))) {
-                paint::plane_grid(&painter, &cam, &self.plane, p, step_at(p), fg);
+        if routed
+            || matches!(
+                self.tool,
+                Tool::Create(_) | Tool::Measure | Tool::Pick3 | Tool::Mirror | Tool::Array
+            )
+        {
+            // a plan tool draws on the active level, whatever plane the 3D tools use
+            let wp = plan_route::plane_for(ed, self.plane, self.plan_z);
+            if let Some(p) = pointer.and_then(|p| wp.hit(&cam.ray(p))) {
+                paint::plane_grid(&painter, &cam, &wp, p, step_at(p), fg);
             }
         }
         // tool preview of the editor (session, else the wall draft of the plan) as volumes
