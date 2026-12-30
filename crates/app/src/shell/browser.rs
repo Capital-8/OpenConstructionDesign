@@ -3195,6 +3195,99 @@ mod tests {
         tree_texts(ctx, c, ed, vec![press(false)]);
     }
 
+    /// The tree found by `query`, its rows open; the middle of the first text `is` accepts.
+    fn row_at(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, query: &str, is: impl Fn(&str) -> bool) -> egui::Pos2 {
+        with(|s| *s = LaneC { query: query.into(), ..LaneC::default() });
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(ctx, c, ed, vec![]);
+        }
+        seen.iter().find(|t| is(&t.0)).unwrap_or_else(|| panic!("{seen:?}")).1
+    }
+
+    #[test]
+    fn typed_words_in_any_order_leave_the_row_that_is_then_clicked() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut ids = vec![];
+        for (number, name) in [("7", "Kitchen"), ("8", "Hall")] {
+            let spec = ddc_model::RoomSpec { level: ed.level, name: name.into(), number: number.into(), point: (1.0, 1.0), height: 2.7 };
+            ids.push(ed.model.add_room(&spec).unwrap());
+        }
+        ed.reload().unwrap();
+        with(|s| *s = LaneC::default());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        search_pass(&ctx, &c, vec![]);
+        let pos = search_pass(&ctx, &c, vec![]).0.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        search_pass(&ctx, &c, vec![egui::Event::PointerMoved(pos)]);
+        search_pass(&ctx, &c, vec![press(true)]);
+        search_pass(&ctx, &c, vec![press(false)]);
+        search_pass(&ctx, &c, vec![egui::Event::Text("kitchen 7".into())]);
+        let typed = with(|s| s.query.clone());
+        assert_eq!(typed, "kitchen 7");
+        let at = row_at(&ctx, &c, &mut ed, &typed, |t| t == "7 Kitchen");
+        let rest = tree_texts(&ctx, &c, &mut ed, vec![]);
+        assert!(!rest.iter().any(|t| t.0 == "8 Hall"), "{rest:?}");
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!(ed.selection, vec![Sel::Room(ids[0])]);
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_click_on_a_room_or_a_ramp_of_another_level_goes_there() {
+        use crate::editor::structx::sel;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, b) = (ed.level, ed.model.add_level("Upper", 3.0).unwrap());
+        for (level, number) in [(a, "1"), (b, "101")] {
+            let spec = ddc_model::RoomSpec { level, name: "Office".into(), number: number.into(), point: (1.0, 1.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap();
+        }
+        let ramp = ed.model.add_ramp(&ddc_model::RampSpec::new(b, None, vec![(0.0, 0.0), (20.0, 0.0)])).unwrap();
+        ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let at = row_at(&ctx, &c, &mut ed, "office", |t| t == "101 Office");
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert!(matches!(ed.selection[..], [Sel::Room(_)]));
+        assert_eq!(ed.level, b);
+        ed.set_level(a);
+        let name = format!("{} \u{b7} Upper", crate::tr("core_tools.browser.ramp", &[("id", ramp.to_string().as_str())]));
+        let at = row_at(&ctx, &c, &mut ed, "upper", |t| t == name);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!((ed.level, ed.selection.clone()), (b, vec![sel("ramp", ramp).unwrap()]));
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn duct_sizes_stand_in_the_units_of_the_project() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let s = ed.model.add_mep_system("S1", ddc_model::SystemKind::SupplyAir).unwrap();
+        let round = ddc_model::MepSection::new(ddc_model::MepDomain::Duct, ddc_model::MepShape::Round { d: 0.4 });
+        let line = vec![(0.0, 0.0, 3.0), (2.0, 0.0, 3.0)];
+        ed.model.add_mep_run(&ddc_model::RunSpec::new(s, ed.level, round, line)).unwrap();
+        ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        for u in [Units::Metric, Units::Imperial] {
+            crate::units::set_active_units(u);
+            let want = type_dialog::size_text("round", 0.4, 0.4, u);
+            let at = row_at(&ctx, &c, &mut ed, "S1", |t| t.contains(&want));
+            click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+            assert!(with(|s| s.nav.cursor.is_some()), "the row takes the click");
+        }
+        crate::units::set_active_units(Units::Metric);
+        with(|s| *s = LaneC::default());
+    }
+
     #[test]
     fn the_buttons_of_a_type_row_place_it_and_open_its_parameters() {
         let c = Catalog::new(Lang::En);
@@ -3214,6 +3307,8 @@ mod tests {
         }
         assert!(seen.iter().any(|t| t.0 == c.t("browser.type_unused")), "the second line says it: {seen:?}");
         let y = seen.iter().find(|t| t.0 == "Spare").expect("the row").1.y;
+        let head = seen.iter().find(|t| t.0 == c.t("browser.unused")).expect("types without elements have a heading");
+        assert!(head.1.y < y);
         // the tree fills the panel: its right edge less the margin of 8 is the edge of the row
         let right = 360.0 - 8.0;
         click_at(&ctx, &c, &mut ed, egui::pos2(right - 14.0, y + 6.0), egui::Modifiers::NONE);
