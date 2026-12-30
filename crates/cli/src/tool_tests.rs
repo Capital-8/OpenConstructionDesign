@@ -202,7 +202,7 @@ fn a_run_with_out_that_saved_nothing_says_that_no_file_was_written() {
         assert!(!out.exists());
     }
     a.action = Action::Batch;
-    a.args = json!([{"tool": "model_summary"}]);
+    a.args = json!([{"tool": "model_summary", "args": {}}]);
     let (text, _) = run(&a, false, false);
     assert!(text.contains("nothing was written to"), "{text}");
 }
