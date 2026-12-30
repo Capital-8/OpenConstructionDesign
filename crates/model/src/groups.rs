@@ -1148,7 +1148,13 @@ impl Model {
                     })
                     .collect(),
             };
-            plans.push((other, level, d, keep, omit, base));
+            let mut own_vals = vec![];
+            for (k, nk, r) in &keep {
+                if let Some(was) = own.iter().find(|m| &m.0 == k && m.1 == *nk).map(|m| m.2) {
+                    own_vals.push(crate::group_diff::own_values(&self.db, &old_def, &def, e, (k.as_str(), was, *nk, *r))?);
+                }
+            }
+            plans.push((other, level, d, keep, omit, base, own_vals));
         }
         let tables = clip::write_tables(&self.db)?;
         let mut sync = crate::floor_loads::LoadSync::default();
@@ -1177,7 +1183,7 @@ impl Model {
                     let own: Vec<(String, i64)> = own_items.clone();
                     crate::modify::turn_members(db, s, &own, &t.xf())?;
                 }
-                for (other, level, d, keep, omit, base) in &plans {
+                for (other, level, d, keep, omit, base, own_vals) in &plans {
                     let o = PasteOpts {
                         dx: d.0,
                         dy: d.1,
@@ -1191,6 +1197,9 @@ impl Model {
                         p.omit(k, *key);
                     }
                     p.run(s)?;
+                    for v in own_vals {
+                        crate::group_diff::restore(db, s, v)?;
+                    }
                     save_members(db, s, *other)?;
                     add_members(db, *other, &def, &p)?;
                     let members: Vec<crate::floor_loads::SyncMember> = members_of(db, *other)?
