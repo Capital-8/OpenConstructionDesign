@@ -10,6 +10,5 @@
 {"jsonrpc": "2.0", "method": "tools/call", "id": 30, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Furniture and sanitary ware", "level": 1, "furnish": {}}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 31, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Kitchen", "level": 1, "furnish": {"rooms": ["Living room with kitchen"], "set": "kitchen"}}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 35, "params": {"name": "use_tool", "arguments": {"name": "create_drawing_set", "arguments": {"title": "Drawing set", "language": "en"}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 60, "params": {"name": "query_elements", "arguments": {"filter": "comp:*", "limit": 60}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 61, "params": {"name": "describe_tool", "arguments": {"name": "place_fixtures"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 62, "params": {"name": "describe_tool", "arguments": {"name": "delete_elements"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 70, "params": {"name": "query_elements", "arguments": {"filter": "category:comp", "limit": 60, "show": false}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 71, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Shower in the bathroom", "level": 1, "items": [{"family": "Shower Tray", "type": "900x900", "at": [10.9, 4.3]}]}}}}
