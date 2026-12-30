@@ -181,7 +181,7 @@ struct Work {
     pub props: Vec<PropEdit>,
     pub types: Vec<TypeEdit>,
     pub added: Vec<(String, i64)>,
-    /// Roofs and slabs of the file whose openings changed here, and nothing else of their shape.
+    /// Roofs and slabs of the file with changed openings that are not written with their shape.
     pub holes: Vec<(String, i64)>,
     /// Elements already in the file that lack a link an earlier save could not write.
     pub relink: Vec<PendingLink>,
@@ -598,9 +598,9 @@ fn gather(model: &Model, source: &str) -> Result<Work, PatchError> {
         .filter(|(_, kind, host)| with_host(kind, *host))
         .map(|o| o.0)
         .collect();
-    let mut holes = model.hosts_with_changed_openings(source).map_err(failed)?;
-    holes.retain(|(kind, host)| !with_host(kind, *host));
-    w.holes = holes;
+    let mut holes = model.changed_openings(source).map_err(failed)?;
+    holes.retain(|(kind, host, lantern)| *lantern || !with_host(kind, *host));
+    w.holes = holes.into_iter().map(|(kind, host, _)| (kind, host)).collect();
     w.added.extend(new.into_iter().filter(|(t, id)| t != "host_opening" || !taken.contains(id)));
     Ok(w)
 }

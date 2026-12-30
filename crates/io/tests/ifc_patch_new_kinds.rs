@@ -434,6 +434,25 @@ fn an_opening_of_an_imported_roof_deleted_moved_or_resized_is_named() {
     };
     let (changed, named, _) = saved("roof-skylight", with, |m| m.delete_skylight(one(m, "SELECT id FROM skylight")).unwrap());
     assert!(changed && named.len() == 1 && named[0].0 == "roof", "skylight: {changed} {named:?}");
+    let (changed, named, _) = saved("roof-skylight-shape", with, |m| {
+        m.delete_skylight(one(m, "SELECT id FROM skylight")).unwrap();
+        let id = one(m, "SELECT id FROM roof");
+        let mut spec = m.roof(id).unwrap();
+        spec.overhang = 0.8;
+        m.update_roof(id, &spec).unwrap();
+    });
+    assert!(changed && named.len() == 1 && named[0].0 == "roof", "skylight and roof: {changed} {named:?}");
+    fn lantern(m: &mut Model, x: f64) {
+        let roof = one(m, "SELECT id FROM roof");
+        m.add_skylight(&SkylightSpec { roof, center: (x, 1.0), width: 1.0, length: 1.2, curb: 0.15 }).unwrap();
+    }
+    let with: Build = |m| {
+        roof(m, 0.0);
+        lantern(m, 2.5);
+    };
+    // "5 1 .." is a part of "2.5 1 ..", yet another skylight
+    let (_, named, _) = saved("roof-skylight-new", with, |m| lantern(m, 5.0));
+    assert!(named.is_empty(), "a new skylight: {named:?}");
 }
 
 #[test]
