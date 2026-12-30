@@ -57,5 +57,6 @@
  "clip.group_deleted": "حُذف تعريف المجموعة",
  "clip.group_cancelled": "أُلغي تحرير المجموعة",
  "clip.group_delete_prompt": "أي تعريف يُحذف؟ لا تُحذف المجموعة التي لها نسخ",
- "src.stat.pinned": "مثبّت ومتخطّى"
+ "src.stat.pinned": "مثبّت ومتخطّى",
+ "clip.lone_member": "هذا العنصر جزء من مجموعة: حرِّر المجموعة أو حدِّد المجموعة كلها أولًا"
 }

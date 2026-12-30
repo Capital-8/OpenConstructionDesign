@@ -57,5 +57,6 @@
  "clip.group_deleted": "הגדרת הקבוצה נמחקה",
  "clip.group_cancelled": "עריכת הקבוצה בוטלה",
  "clip.group_delete_prompt": "איזו הגדרה למחוק? קבוצה עם מופעים אינה נמחקת",
- "src.stat.pinned": "נעוצים ודולגו"
+ "src.stat.pinned": "נעוצים ודולגו",
+ "clip.lone_member": "הרכיב שייך לקבוצה: ערכו את הקבוצה, או בחרו תחילה את הקבוצה כולה"
 }

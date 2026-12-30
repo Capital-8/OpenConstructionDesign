@@ -424,6 +424,7 @@ impl EditorApp {
         self.ed.settle_status();
         self.drop_stale_steps();
         let offered = crate::elem::panel_rule::take_offer();
+        let lone = crate::clip_tools::take_edit_offer();
         let fresh = self.ed.status_seq != self.chrome.seen_seq;
         self.chrome.seen_seq = self.ed.status_seq;
         let head = self.ed.model.change_head();
@@ -457,6 +458,9 @@ impl EditorApp {
                 self.sh
                     .toasts
                     .push_cmd(lvl, text, label, crate::elem::panel_rule::CMD);
+            } else if lone {
+                let label = self.sh.cat.t("cmd.mod.group_edit");
+                self.sh.toasts.push_cmd(lvl, text, label, "mod.group_edit");
             } else {
                 match cmd {
                     // Redo after Undo (and back): the toast steps the entry it reports

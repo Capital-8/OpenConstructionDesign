@@ -57,5 +57,6 @@
  "clip.group_deleted": "Grup tanımı silindi",
  "clip.group_cancelled": "Grup düzenleme iptal edildi",
  "clip.group_delete_prompt": "Hangi tanım silinsin? Örnekleri olan bir grup silinmez",
- "src.stat.pinned": "sabitlendi ve atlandı"
+ "src.stat.pinned": "sabitlendi ve atlandı",
+ "clip.lone_member": "Öğe bir gruba ait: grubu düzenleyin veya önce grubun tamamını seçin"
 }

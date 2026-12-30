@@ -2611,6 +2611,14 @@ impl Edit3d {
     /// One transform of the selection as one undo step; a refusal goes to the status line.
     pub(crate) fn commit_xform(&mut self, ed: &mut Editor, x: Xform, copy: bool) {
         let ts = self.sel.clone();
+        if !copy && matches!(x, Xform::Move(_)) {
+            let picked: Vec<(String, i64)> =
+                ts.iter().filter_map(|t| crate::clip_tools::pick_item(*t)).collect();
+            if let Some(why) = crate::clip_tools::lone_member(ed, &picked) {
+                ed.say(crate::status::Severity::Refusal, why);
+                return;
+            }
+        }
         let note = xform::partial_note(&ts, &x, copy);
         let keys = gap_live::keys(&ts);
         let z0 = ed.elevation;

@@ -57,5 +57,6 @@
  "clip.group_deleted": "Definisi grup dihapus",
  "clip.group_cancelled": "Edit grup dibatalkan",
  "clip.group_delete_prompt": "Definisi mana yang dihapus? Grup yang memiliki instance tidak dihapus",
- "src.stat.pinned": "disematkan dan dilewati"
+ "src.stat.pinned": "disematkan dan dilewati",
+ "clip.lone_member": "Elemen ini milik sebuah grup: edit grup, atau pilih seluruh grup terlebih dahulu"
 }

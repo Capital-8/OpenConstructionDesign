@@ -57,5 +57,6 @@
  "clip.group_deleted": "Definicija grupe obrisana",
  "clip.group_cancelled": "Uređivanje grupe otkazano",
  "clip.group_delete_prompt": "Koju definiciju obrisati? Grupa s instancama se ne briše",
- "src.stat.pinned": "prikvačeno i preskočeno"
+ "src.stat.pinned": "prikvačeno i preskočeno",
+ "clip.lone_member": "Element pripada grupi: uredite grupu ili najprije odaberite cijelu grupu"
 }

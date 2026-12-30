@@ -57,5 +57,6 @@
  "clip.group_deleted": "Usunięto definicję grupy",
  "clip.group_cancelled": "Anulowano edycję grupy",
  "clip.group_delete_prompt": "Którą definicję usunąć? Grupy z wystąpieniami nie usuwa się",
- "src.stat.pinned": "przypięte i pominięte"
+ "src.stat.pinned": "przypięte i pominięte",
+ "clip.lone_member": "Element należy do grupy: edytuj grupę lub najpierw wybierz całą grupę"
 }

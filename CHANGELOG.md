@@ -3,6 +3,18 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.6
+
+### Groups, copies and pasted elements
+
+- Pasted elements and floor copies no longer repeat door and room numbers that are already in use.
+  A copied floor comes without door numbers: number the doors there again.
+- Pasted elements are built in the phase of the current view and are not marked demolished.
+- A copy of an element of a design option stays in that option; Copy of a whole group makes a new
+  instance of the group.
+- Finishing a group edit leaves the numbers and phases of every instance as they were.
+- One element of a group is no longer moved or deleted alone: the message offers "Edit group".
+
 ## 2.1.5 (2026-12-30)
 
 ### What changes in existing projects

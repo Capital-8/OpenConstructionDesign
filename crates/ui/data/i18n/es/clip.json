@@ -57,5 +57,6 @@
  "clip.group_deleted": "Definición de grupo eliminada",
  "clip.group_cancelled": "Edición del grupo cancelada",
  "clip.group_delete_prompt": "¿Qué definición eliminar? Un grupo con instancias no se elimina",
- "src.stat.pinned": "fijados y omitidos"
+ "src.stat.pinned": "fijados y omitidos",
+ "clip.lone_member": "El elemento pertenece a un grupo: edite el grupo o seleccione antes el grupo completo"
 }

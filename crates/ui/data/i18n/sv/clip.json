@@ -57,5 +57,6 @@
  "clip.group_deleted": "Gruppdefinitionen borttagen",
  "clip.group_cancelled": "Gruppredigeringen avbröts",
  "clip.group_delete_prompt": "Vilken definition ska tas bort? En grupp med instanser tas inte bort",
- "src.stat.pinned": "fästa och överhoppade"
+ "src.stat.pinned": "fästa och överhoppade",
+ "clip.lone_member": "Elementet tillhör en grupp: redigera gruppen eller markera först hela gruppen"
 }

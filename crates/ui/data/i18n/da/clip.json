@@ -57,5 +57,6 @@
  "clip.group_deleted": "Gruppedefinition slettet",
  "clip.group_cancelled": "Grupperedigering annulleret",
  "clip.group_delete_prompt": "Hvilken definition skal slettes? En gruppe med instanser slettes ikke",
- "src.stat.pinned": "fastlåst og sprunget over"
+ "src.stat.pinned": "fastlåst og sprunget over",
+ "clip.lone_member": "Elementet hører til en gruppe: rediger gruppen, eller vælg først hele gruppen"
 }

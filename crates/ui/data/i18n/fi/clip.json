@@ -57,5 +57,6 @@
  "clip.group_deleted": "Ryhmämääritys poistettu",
  "clip.group_cancelled": "Ryhmän muokkaus peruttu",
  "clip.group_delete_prompt": "Mikä määritys poistetaan? Ilmentymiä sisältävää ryhmää ei poisteta",
- "src.stat.pinned": "kiinnitetty ja ohitettu"
+ "src.stat.pinned": "kiinnitetty ja ohitettu",
+ "clip.lone_member": "Elementti kuuluu ryhmään: muokkaa ryhmää tai valitse ensin koko ryhmä"
 }

@@ -941,6 +941,11 @@ impl ModTool {
 
     /// Nothing in the selection is editable by the tool: a refusal naming the categories.
     fn refused(&self, ed: &Editor) -> Option<Out> {
+        if self.op == Op::Move && !self.opts.copy {
+            if let Some(why) = crate::clip_tools::lone_selected(ed, &self.targets) {
+                return Some(Out::Refused(why));
+            }
+        }
         let none = !self.targets.is_empty() && !self.targets.iter().any(|s| self.handled(*s));
         (self.op.needs_selection() && none).then(|| {
             if let Some(why) = crate::elem::hosted_refusal(&self.targets) {

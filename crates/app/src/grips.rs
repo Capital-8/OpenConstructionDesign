@@ -2020,6 +2020,13 @@ pub fn handle(ed: &mut crate::editor::Editor, e: crate::wall_tool::Event) -> boo
                 return false;
             };
             if (a.now - a.grip.pos).len() > 1e-9 {
+                if a.grip.role == Role::Move {
+                    if let Some(why) = crate::clip_tools::lone_selected(ed, &ed.selection) {
+                        ed.say(crate::status::Severity::Refusal, why);
+                        ed.grip.snaps.clear();
+                        return true;
+                    }
+                }
                 let (g, to) = (a.grip.clone(), a.now);
                 let f = OpFn(Arc::new(move |m: &mut Model| apply(m, &g, to)));
                 commit(ed, a.grip, f);
@@ -2130,6 +2137,10 @@ pub fn nudge(ed: &mut crate::editor::Editor, dx: i32, dy: i32, shift: bool) -> b
         .collect();
     if ts.is_empty() {
         return false;
+    }
+    if let Some(why) = crate::clip_tools::lone_selected(ed, &ed.selection) {
+        ed.say(crate::status::Severity::Refusal, why);
+        return true;
     }
     let step = ed.tool.grid.max(1e-6) * if shift { 10.0 } else { 1.0 };
     nudge_by(ed, ts, (f64::from(dx) * step, f64::from(dy) * step), &|ts, t| {
