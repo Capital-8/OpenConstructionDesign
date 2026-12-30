@@ -786,9 +786,21 @@ pub fn link_named(ui: &mut egui::Ui, shown: &str, plain: &str) -> egui::Response
 /// `link` that opens `url` on click (and in the background on a middle click), as egui's own does.
 pub fn hyperlink_to(ui: &mut egui::Ui, text: impl Into<egui::WidgetText>, url: impl ToString) -> egui::Response {
     let was = std::mem::replace(&mut ui.style_mut().interaction.selectable_labels, false);
-    let r = ui.hyperlink_to(text, url);
+    // a page holds the person's model: following a link in the same tab would drop it
+    let link = egui::Hyperlink::from_label_and_url(text, url).open_in_new_tab(crate::web_files::in_browser());
+    let r = ui.add(link);
     ui.style_mut().interaction.selectable_labels = was;
     r
+}
+
+/// Opens `url` in the person's browser; where that fails its address goes to the clipboard.
+pub fn visit(ctx: &egui::Context, url: &str) {
+    // a page starts no program: it asks for a new tab
+    if crate::web_files::in_browser() {
+        ctx.open_url(egui::OpenUrl::new_tab(url));
+    } else if crate::update::open_url(url).is_err() {
+        ctx.copy_text(url.to_string());
+    }
 }
 
 /// `hyperlink_to` that opens `url` in a new tab, for a page that must keep what it holds (the browser editor).
@@ -2903,5 +2915,18 @@ mod lazy_row_tests {
             });
         }
         assert!(drawn.get() > 0 && drawn.get() < 60, "{} rows laid out", drawn.get());
+    }
+}
+
+#[cfg(test)]
+mod page_link_tests {
+    #[test]
+    fn a_page_visits_a_link_in_a_new_tab() {
+        crate::web_files::play(true);
+        let ctx = egui::Context::default();
+        let out = ctx.run(egui::RawInput::default(), |c| super::visit(c, "https://example.org/"));
+        crate::web_files::play(false);
+        let said = out.platform_output.commands;
+        assert!(matches!(&said[..], [egui::OutputCommand::OpenUrl(u)] if u.new_tab), "{said:?}");
     }
 }
