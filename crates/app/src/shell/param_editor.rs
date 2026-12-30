@@ -606,7 +606,7 @@ pub fn window(
             if st.families.len() > 1 && !st.dirty {
                 let names: Vec<&str> = st.families.iter().map(String::as_str).collect();
                 let mut at = st.families.iter().position(|f| *f == d.family).unwrap_or(0);
-                if ddc_ui::widgets::field::dropdown(ui, th, "pe.family", &mut at, &names, 260.0) {
+                if ddc_ui::widgets::field::dropdown(ui, th, "pe.family", &mut at, &names, Some(260.0)).changed() {
                     out = st.families.get(at).cloned().map(Outcome::Switch);
                 }
             }

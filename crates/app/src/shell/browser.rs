@@ -521,8 +521,6 @@ pub fn load_family(ed: &mut crate::editor::Editor, name: &str, c: &Catalog) -> b
     r.is_ok()
 }
 
-/// What the parameter editor changed: parameter lines, and per type the cells that differ.
-#[derive(Default)]
 fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Catalog, u: Units, mut d: Draft) {
     let st = params_status(&ed.model, &d, cat);
     let keep = match param_editor::window(ctx, theme, u, &mut d, &st) {
@@ -570,6 +568,8 @@ fn params_status(m: &Model, d: &Draft, c: &Catalog) -> param_editor::Status {
     param_editor::Status { in_project: fid.is_some(), dirty, elements, families }
 }
 
+/// What the parameter editor changed: parameter lines, and per type the cells that differ.
+#[derive(Default)]
 struct ParamSave {
     params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
     /// Type name, the parameters whose cell changed, their new values (none: the default again).
