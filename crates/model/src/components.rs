@@ -2874,18 +2874,23 @@ mod build_tests {
 #[cfg(test)]
 mod type_versions_tests {
     use crate::{CompSpec, Model};
+    use ddc_geom::component::Value;
 
     #[test]
     fn only_types_with_differing_instances_are_counted() {
-        let mut m = Model::new_in_memory().unwrap();
+        let mut m = Model::open(":memory:").unwrap();
         let level = m.add_level("L1", 0.0).unwrap();
         let def = "family Board\ncategory furniture\nparam Width length type 800mm\nparam Lift length instance 0mm\n\
                    extrude Plate rect(0, 0, Width, 20mm) z(Lift, Lift + 20mm)\ntype A Width=800mm\n";
         let fid = m.load_family(def).unwrap();
         let t = m.comp_type_id(fid, "A").unwrap().unwrap();
-        let ids: Vec<i64> = (0..3).map(|i| m.add_component(&CompSpec::at(level, t, i as f64, 0.0)).unwrap()).collect();
+        for i in 0..3 {
+            m.add_component(&CompSpec::at(level, t, i as f64, 0.0)).unwrap();
+        }
         assert!(m.type_versions().unwrap().is_empty());
-        m.mep_update_device(ids[0], &[("Lift".into(), "100mm".into())]).unwrap();
+        let mut own = CompSpec::at(level, t, 9.0, 0.0);
+        own.values = vec![("Lift".into(), Value::Num(0.1))];
+        m.add_component(&own).unwrap();
         assert_eq!(m.type_versions().unwrap(), vec![(t, 2)]);
     }
 }
