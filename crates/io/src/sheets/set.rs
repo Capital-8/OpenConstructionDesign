@@ -1659,7 +1659,8 @@ pub fn print_sheet(m: &Model, id: i64, ctx: &Ctx) -> Result<SheetDrawing, SheetE
     Ok(print_composed(m, id, ctx)?.drawing)
 }
 
-/// A sheet set in order → one multi-page PDF (a page per sheet, "Sheet N" numbered within the set).
+/// Sheets in the order given → one multi-page PDF (a page per sheet; "Sheet N of M" is the sheet's
+/// place in the project).
 /// Interactive printing goes through `PdfBook` to a file; here it is the same path into memory.
 pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, SheetError> {
     if ids.is_empty() {
@@ -1673,9 +1674,11 @@ pub fn export_sheets_pdf(m: &Model, ids: &[i64], ctx: &Ctx) -> Result<Vec<u8>, S
     book.set_info(if title.trim().is_empty() { "Sheets" } else { title.trim() }, pdf::PRODUCER);
     book.set_credit(&pi.author, &pi.issue_date);
     let mut index = super::SetIndex::of(m, ids)?;
+    let all = m.sheets().map_err(me)?;
     for (k, id) in ids.iter().enumerate() {
+        let at = all.iter().position(|s| s.0 == *id);
         let c = Ctx {
-            index: Some((k + 1, ids.len())),
+            index: Some(at.map_or((k + 1, ids.len()), |at| (at + 1, all.len()))),
             refs: Some(&refs),
             ..*ctx
         };
