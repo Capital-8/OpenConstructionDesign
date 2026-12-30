@@ -178,8 +178,8 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
     panel_with(ui, ed, v, shown, |_| {})
 }
 
-/// [`panel`] with more buttons after its last one, in the same row where they fit: below the
-/// rows they would leave a low panel.
+/// [`panel`] with more buttons beside Fit. They stand above the range, crop and dimension rows:
+/// below them a low panel would hide them.
 pub fn panel_with(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown, more: impl FnOnce(&mut egui::Ui)) -> Option<Act> {
     let Ok(p) = read(&ed.model, v) else {
         return None;
@@ -227,6 +227,29 @@ pub fn panel_with(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown,
                     patch.detail = Some(DetailLevel::ALL[i]);
                 }
             }
+            let templates = ed.model.view_templates().unwrap_or_default();
+            let mut labels = vec![tr("view_props.template_none")];
+            labels.extend(templates.iter().map(|t| t.name.clone()));
+            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
+            let mut i = p.template.and_then(|id| templates.iter().position(|t| t.id == id)).map_or(0, |k| k + 1);
+            let r = ui_kit::kv_dropdown(ui, &tr("view_props.template"), "view_props.template", &mut i, &refs);
+            r.on_hover_text(tr("view_props.template_tip"));
+            let picked = (i > 0).then(|| templates[i - 1].id);
+            if picked != p.template {
+                patch.template = Some(picked);
+            }
+        });
+    });
+    let (label, desc) = (tr("view_props.fit_label"), tr("cmd.view.zoom_fit.desc"));
+    let fit = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&desc, "ZF, Ctrl+0");
+    ui.horizontal_wrapped(|ui| {
+        if fit.show(ui, &th).clicked() {
+            act = Some(Act::Fit);
+        }
+        more(ui);
+    });
+    ui_kit::wrapping_keys(|| {
+        ui_kit::props(ui, "view_props.more", |ui| {
             if let Some(r) = p.range {
                 let un = crate::units::unit_label(u);
                 let rows = [("view_props.cut", r.cut, 0), ("view_range.bottom", r.bottom, 1), ("view_range.depth", r.depth, 2)];
@@ -296,26 +319,7 @@ pub fn panel_with(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown,
                     patch.dims = Some(items[at].0);
                 }
             }
-            let templates = ed.model.view_templates().unwrap_or_default();
-            let mut labels = vec![tr("view_props.template_none")];
-            labels.extend(templates.iter().map(|t| t.name.clone()));
-            let refs: Vec<&str> = labels.iter().map(String::as_str).collect();
-            let mut i = p.template.and_then(|id| templates.iter().position(|t| t.id == id)).map_or(0, |k| k + 1);
-            let r = ui_kit::kv_dropdown(ui, &tr("view_props.template"), "view_props.template", &mut i, &refs);
-            r.on_hover_text(tr("view_props.template_tip"));
-            let picked = (i > 0).then(|| templates[i - 1].id);
-            if picked != p.template {
-                patch.template = Some(picked);
-            }
         });
-    });
-    let (label, desc) = (tr("view_props.fit_label"), tr("cmd.view.zoom_fit.desc"));
-    let fit = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&desc, "ZF, Ctrl+0");
-    ui.horizontal_wrapped(|ui| {
-        if fit.show(ui, &th).clicked() {
-            act = Some(Act::Fit);
-        }
-        more(ui);
     });
     apply(ed, v, patch);
     act
