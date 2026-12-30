@@ -1354,6 +1354,8 @@ pub fn run(
             }
             "star-demo" => {
                 app.prefs.first_run_done = true;
+                app.quick.tips.open = false;
+                app.prefs.star.shown = 0;
                 app.quick.star.done = false;
                 app.quick.star.since = None;
                 app.quick.star.pending = true;

@@ -1,0 +1,28 @@
+size 1366x768
+sample-demo house
+quiet
+frames 6
+star-demo
+sleep 1500
+frames 12
+shot star.png
+reset
+sample-demo house
+quiet
+run view.3d
+sleep 2000
+frames 20
+star-demo
+sleep 1500
+frames 12
+shot star-3d.png
+reset
+sample-demo house
+quiet
+run view.3d
+sleep 2000
+frames 20
+run view3d.share
+sleep 5000
+frames 30
+shot share.png
