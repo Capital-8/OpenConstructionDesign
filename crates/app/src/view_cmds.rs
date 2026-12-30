@@ -78,6 +78,11 @@ pub fn note_rects(plan: egui::Rect, d3: egui::Rect) {
     });
 }
 
+/// A plan is on screen.
+pub(crate) fn plan_shown() -> bool {
+    with(|s| s.plan.is_some())
+}
+
 /// The plan and 3D areas noted this frame.
 #[cfg(test)]
 pub(crate) fn shown_rects() -> (Option<egui::Rect>, Option<egui::Rect>) {

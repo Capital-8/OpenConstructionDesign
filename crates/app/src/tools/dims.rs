@@ -139,9 +139,9 @@ impl DimTool {
         }
     }
 
-    /// The straight grid line under the cursor, held where it crosses a straight wall: the wall
-    /// whose crossing lies nearest to the reference picked last, so a chain stays on one line.
-    fn pick_grid(&self, ed: &Editor, p: V2, r: f64) -> Option<(DimRef, V2, (V2, V2))> {
+    /// The straight grid line under the cursor. A chain that can already be placed takes only a
+    /// line across it at a new offset; beside any other grid line the click places the chain.
+    fn grid_at(&self, ed: &Editor, p: V2, r: f64) -> Option<(i64, V2, V2)> {
         if self.mode != DimMode::Linear {
             return None;
         }
@@ -160,6 +160,25 @@ impl DimTool {
         if paint.is_some_and(|g| g.hidden_cats.iter().any(|c| c == "grid") || g.hidden("grid", grid)) {
             return None;
         }
+        if self.refs.len() >= 2 {
+            let (dir, g) = (self.dir(), b - a);
+            let across = dir.x * g.y - dir.y * g.x;
+            if across.abs() < 0.9 * g.len() {
+                return None;
+            }
+            // offset of the grid line along the chain, seen from each reference
+            let new = |q: V2| (((a.x - q.x) * g.y - (a.y - q.y) * g.x) / across).abs() > 1e-3;
+            if !self.refs.iter().all(|x| new(x.1)) {
+                return None;
+            }
+        }
+        Some((grid, a, b))
+    }
+
+    /// The grid line under the cursor, held where it crosses a straight wall: the wall whose
+    /// crossing lies nearest to the reference picked last, so a chain stays on one line.
+    fn pick_grid(&self, ed: &Editor, p: V2, r: f64) -> Option<(DimRef, V2, (V2, V2))> {
+        let (grid, a, b) = self.grid_at(ed, p, r)?;
         let from = self.refs.last().map_or(p, |x| x.1);
         let g = b - a;
         ed.walls
@@ -171,8 +190,10 @@ impl DimTool {
                 if den.abs() < 1e-6 * d.len() * g.len() {
                     return None;
                 }
-                let q = w.a + d * (((a.x - w.a.x) * g.y - (a.y - w.a.y) * g.x) / den);
-                Some((w.id, q))
+                let t = ((a.x - w.a.x) * g.y - (a.y - w.a.y) * g.x) / den;
+                // a grid line on the outer face of the corner still counts as on the wall
+                let half = w.plan_area / d.len().powi(2) / 2.0 + 1e-6;
+                (-half..=1.0 + half).contains(&t).then(|| (w.id, w.a + d * t))
             })
             .min_by(|x, y| (x.1 - from).len().total_cmp(&(y.1 - from).len()))
             .map(|(wall, q)| (DimRef::GridAt { grid, wall }, q, (a, b)))
@@ -227,6 +248,9 @@ impl DimTool {
                         self.refs.push(rf);
                     }
                     return DimOut::Nothing;
+                }
+                if self.grid_at(ed, p, r).is_some() {
+                    return DimOut::Error(crate::tr("edit_panels.dim.no_wall", &[]));
                 }
                 if self.refs.len() < 2 {
                     return DimOut::Error(crate::tr("edit_panels.dim.min_refs", &[]));
@@ -1187,6 +1211,44 @@ mod tests {
         let mut v: Vec<f64> = ed.model.dims(ed.level).unwrap().iter().map(|d| (d.geom.value() * 1e6).round() / 1e6).collect();
         v.sort_by(f64::total_cmp);
         assert_eq!(v, [4.0, 6.0]);
+    }
+
+    fn grid(ed: &mut Editor, name: &str, a: (f64, f64), b: (f64, f64)) {
+        ed.model.add_grid(&ddc_model::GridSpec::line(name, a, b)).unwrap();
+    }
+
+    #[test]
+    fn a_click_beside_a_grid_that_adds_nothing_places_the_chain() {
+        // on a grid line along the chain, and on one that is a reference already
+        for at in [(3.0, -1.55), (0.05, -2.0)] {
+            let mut ed = Editor::new_in_memory().unwrap();
+            walls(&mut ed, &[((0.0, 0.0), (10.0, 0.0))]);
+            grid(&mut ed, "1", (0.0, -3.0), (0.0, 9.0));
+            grid(&mut ed, "2", (6.0, -3.0), (6.0, 9.0));
+            grid(&mut ed, "A", (-1.0, -1.5), (11.0, -1.5));
+            ed.reload().unwrap();
+            let mut t = DimTool::new(DimMode::Linear);
+            for x in [0.0, 6.0] {
+                assert!(matches!(t.click(&mut ed, v2(x, -0.7), 0.1), DimOut::Nothing));
+            }
+            assert!(matches!(t.click(&mut ed, v2(at.0, at.1), 0.1), DimOut::Done(1)), "{at:?}");
+            let ds = ed.model.dims(ed.level).unwrap();
+            assert!((ds[0].geom.value() - 6.0).abs() < 1e-9);
+        }
+    }
+
+    #[test]
+    fn a_far_wall_does_not_hold_a_grid_line() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((20.0, 0.0), (30.0, 0.0))]);
+        grid(&mut ed, "1", (0.0, -1.0), (0.0, 9.0));
+        ed.reload().unwrap();
+        let mut t = DimTool::new(DimMode::Linear);
+        let DimOut::Error(why) = t.click(&mut ed, v2(0.0, 4.0), 0.1) else {
+            panic!("the grid line was taken");
+        };
+        assert!(t.refs.is_empty());
+        assert_eq!(why, crate::tr("edit_panels.dim.no_wall", &[]));
     }
 
     fn spec(level: i64, kind: DimKind, refs: Vec<DimRef>, offset: f64) -> DimSpec {
