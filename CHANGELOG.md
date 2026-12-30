@@ -10,6 +10,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Background work that writes into the model (solid operations, site map download) is dropped when the project is replaced, with a message; before, its result could land in the other project.
 - A level named with a huge number no longer stops the program when the next one is added.
 - A full disk no longer leaves a half-written script or note of a kept version.
+- An OBJ file with a space in its name keeps its materials, from the program and from the command line.
+- STL and OBJ files written here are read back in the units they state.
+- A picture underlay takes the dpi the file states; a picture over the size limit is refused with a message.
+- A PDF of several pages: the page to place can be chosen, and the one placed is named.
 
 ### What changes in existing projects
 
