@@ -697,7 +697,8 @@ pub fn window(
                     }
                 }
                 // what is kept is what the project holds, so not over unsaved values
-                if st.in_project && !st.dirty && kit::secondary_button(ui, t("family_keep.keep")).clicked() {
+                if cfg!(not(target_arch = "wasm32")) && st.in_project && !st.dirty
+                    && kit::secondary_button(ui, t("family_keep.keep")).clicked() {
                     out = Some(Outcome::Keep);
                 }
                 if ui.button(t("pe.parameter")).clicked() {
