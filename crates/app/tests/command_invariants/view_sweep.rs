@@ -172,7 +172,8 @@ impl Stage {
             let with = self.rest()?;
             self.t += HINT_GONE;
             let without = self.rest()?;
-            assert!(!without.same_picture(&with), "the 3D view showed no hint, or it stays");
+            let why = self.ctx.data(|d| d.get_temp::<String>(egui::Id::new("layout.v3d_hint_why")));
+            assert!(!without.same_picture(&with), "the 3D view showed no hint, or it stays; without a place: {why:?}");
             return Some(without);
         }
         let mut last = self.frame(vec![]);
