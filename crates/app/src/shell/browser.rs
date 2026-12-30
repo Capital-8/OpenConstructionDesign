@@ -1886,7 +1886,7 @@ fn draw_rows(
             match g.item(at as usize).and_then(|it| crate::fam_pick::texture(ui.ctx(), it)) {
                 Some(t) => {
                     let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-                    ui.painter().image(t.id(), picture, uv, egui::Color32::WHITE);
+                    ui.painter().image(t.id(), picture, uv, egui::Color32::WHITE); // design-lint: data (no tint)
                 }
                 None if bands.is_some() => {
                     let bands = bands.map_or(&[][..], |b| b.1.as_slice());
