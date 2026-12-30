@@ -745,6 +745,18 @@ impl FamDoc {
         self.commit(l)
     }
 
+    /// Drops the `type` statements not named in `types`.
+    pub fn drop_types_but(&mut self, types: &[FamilyType]) -> Result<(), FamilyError> {
+        let names: Vec<String> = types.iter().map(|t| t.name.replace('"', "'")).collect();
+        let gone = self.stmts().into_iter().filter(|s| s.head == "type" && !names.contains(&s.name));
+        let edits: Vec<(usize, usize, Vec<String>)> = gone.map(|s| (s.first, s.last, vec![])).collect();
+        let mut l = self.lines();
+        for (first, last, none) in edits.into_iter().rev() {
+            let _ = l.splice(first..=last.min(l.len().saturating_sub(1)), none);
+        }
+        self.commit(l)
+    }
+
     /// Size table: replaces the one of the same name or adds it, one undo step.
     pub fn set_table(&mut self, t: &Table) -> Result<(), FamilyError> {
         self.upsert("table", &t.name, &t.to_text())

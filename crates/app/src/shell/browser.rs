@@ -262,7 +262,14 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         if let Some((name, def)) = lib.load.take() {
             load_checked(&mut app.ed, &name, def, &app.sh.cat);
         }
-        if let Some((name, def)) = lib.download.take() {
+        if let Some((name, mut def)) = lib.download.take() {
+            // a project family goes out with the types the project has now
+            if lib.source == crate::complib::Source::Project {
+                let m = &app.ed.model;
+                if let Some(d) = m.family_id(&name).ok().flatten().and_then(|id| m.family_def_with_types(id).ok()) {
+                    def = d.into();
+                }
+            }
             download_family(app, &name, def);
         }
         if let Some(i) = with(|s| s.import_in.take()) {
