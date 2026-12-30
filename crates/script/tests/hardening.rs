@@ -172,10 +172,10 @@ fn an_empty_text_repeated_returns_at_once() {
 fn a_move_over_a_huge_range_is_refused() {
     let e = ends("table.move({}, 1, 1099511627776, 2)").unwrap_err();
     assert!(e.message.starts_with("table.move:"), "{e}");
-    for f in ["table.insert(t, 1, 0)", "table.remove(t, 1)"] {
+    for f in ["table.insert(t, 1, 0)", "table.remove(t, 1)", "table.sort(t, rawequal)"] {
         let src = format!("local t = setmetatable({{}}, {{__len = function() return 1099511627776 end}})\n{f}");
         let e = ends(&src).unwrap_err();
-        assert!(e.message.starts_with(&f[..12]), "{e}");
+        assert!(e.message.starts_with(f.split('(').next().unwrap()), "{e}");
     }
-    ends("local t = {1, 2, 3}\ntable.insert(t, 1, 0)\ntable.insert(t, 9)\nassert(table.remove(t, 1) == 0)\ntable.move(t, 1, 3, 2)\nassert(#t == 4)").unwrap();
+    ends("local t = {1, 2, 3}\ntable.insert(t, 1, 0)\ntable.insert(t, 9)\nassert(table.remove(t, 1) == 0)\ntable.move(t, 1, 3, 2)\ntable.sort(t)\nassert(#t == 4)").unwrap();
 }

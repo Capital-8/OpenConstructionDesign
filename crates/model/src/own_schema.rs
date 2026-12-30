@@ -30,8 +30,8 @@ fn known() -> Result<&'static HashMap<String, String>, Error> {
 /// Triggers, views and virtual tables of the file: (type, name, text).
 fn objects(db: &Connection) -> Result<Vec<(String, String, String)>, Error> {
     let mut st = db.prepare(
-        "SELECT type, name, coalesce(sql,'') FROM main.sqlite_master \
-         WHERE type IN ('trigger','view') OR sql LIKE 'CREATE VIRTUAL%'",
+        "SELECT type, name, coalesce(sql,'') FROM main.sqlite_master WHERE type IN ('trigger','view') \
+         UNION ALL SELECT 'table', name, '' FROM pragma_table_list WHERE schema='main' AND type='virtual'",
     )?;
     let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
     Ok(rows.collect::<Result<_, _>>()?)
@@ -52,10 +52,14 @@ fn label(kind: &str) -> &str {
 /// On a private working copy only: takes out what this program does not write, so that the
 /// project still opens, and names it. A file of a newer version is left as it is.
 pub(crate) fn leave_out(path: &str) -> Result<Vec<String>, Error> {
-    let db = Connection::open(path)?;
+    leave_out_of(&Connection::open(path)?)
+}
+
+/// [`leave_out`] on an open connection to a private copy.
+pub(crate) fn leave_out_of(db: &Connection) -> Result<Vec<String>, Error> {
     db.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
-    let found = objects(&db)?;
-    if found.is_empty() || crate::schema::detect(&db)? > crate::schema::VERSION {
+    let found = objects(db)?;
+    if found.is_empty() || crate::schema::detect(db)? > crate::schema::VERSION {
         return Ok(vec![]);
     }
     let known = known()?;
@@ -105,8 +109,8 @@ pub(crate) fn check(db: &Connection) -> Result<Vec<String>, Error> {
         )));
     }
     let mut back = vec![];
-    // nothing fires in a file that cannot be written
-    if !db.is_readonly(rusqlite::MAIN_DB)? {
+    // nothing fires in a file that cannot be written; a newer file keeps its own texts
+    if !db.is_readonly(rusqlite::MAIN_DB)? && crate::schema::detect(db)? <= crate::schema::VERSION {
         for (_, name, sql) in &found {
             let own = &known[name];
             if sql != own {

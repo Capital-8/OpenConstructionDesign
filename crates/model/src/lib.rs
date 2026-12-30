@@ -1143,11 +1143,14 @@ impl Model {
         db.deserialize_read_exact(rusqlite::MAIN_DB, &buf[..], buf.len(), false)
             .map_err(|e| corrupt(e.into()))?;
         file::quick(&db).map_err(corrupt)?;
+        // the copy is in memory, the bytes given stay as they are
+        let left_out = own_schema::leave_out_of(&db)?;
         let known = finite::first_non_finite(&db)?;
         if let Some((t, row)) = known.as_ref().filter(|_| !finite::own_project(&db)) {
             return Err(Error::Corrupt(format!("non-finite number in {t}, row {row}")));
         }
         let mut m = Self::adopt_conn(db, None, true)?;
+        m.left_out = left_out;
         if let Some(at) = known {
             m.finite_bg = finite::Bg::found(at);
         }

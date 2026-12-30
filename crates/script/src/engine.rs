@@ -262,14 +262,17 @@ fn long_loops(lua: &Lua, g: &mlua::Table, string: &mlua::Table) -> mlua::Result<
             mv.call::<mlua::MultiValue>(args)
         })?,
     )?;
-    for name in ["insert", "remove"] {
+    for name in ["insert", "remove", "sort"] {
         let f: mlua::Function = table.get(name)?;
         table.raw_set(
             name,
             lua.create_function(move |_, args: Variadic<Value>| {
                 if let Some(Value::Table(t)) = args.first() {
-                    // the length as the library takes it, `__len` included
-                    let n = t.len()?;
+                    // a `__len` method may answer differently each time the library asks
+                    if t.metatable().is_some_and(|m| !matches!(m.raw_get::<Value>("__len"), Ok(Value::Nil))) {
+                        return Err(mlua::Error::RuntimeError(format!("table.{name}: a table with its own `__len` is not accepted")));
+                    }
+                    let n = t.raw_len() as i64;
                     if n > SHIFT_MAX {
                         return too_long(name, n);
                     }
@@ -442,7 +445,7 @@ pub(crate) fn run(src: &str, opts: &RunOpts) -> Result<ScriptRun, ScriptError> {
     })
     .map_err(internal)?;
 
-    let res = lua.load(src).set_name("=script").set_mode(mlua::ChunkMode::Text).exec();
+    let res = lua.load(src).set_name("=script").set_mode(mlua::chunk::ChunkMode::Text).exec();
     lua.remove_hook();
     let cpu = thread_cpu().saturating_sub(cpu0);
     let g = guard.borrow();

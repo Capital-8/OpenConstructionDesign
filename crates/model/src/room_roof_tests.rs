@@ -377,7 +377,11 @@ fn a_project_opens_with_its_old_volumes_when_they_cannot_be_renewed() {
     let (f, _) = two_houses();
     as_before(f.m.sql());
     f.m.sql()
-        .execute_batch("CREATE TRIGGER stop BEFORE UPDATE ON room_qty BEGIN SELECT RAISE(ABORT, 'no'); END")
+        // an index that fails on any other figure: the write is refused without a trigger
+        .execute_batch(
+            "ALTER TABLE room_qty ADD COLUMN keep REAL; UPDATE room_qty SET keep=volume; \
+             CREATE INDEX stop ON room_qty(CASE WHEN volume=keep THEN 0 ELSE abs(-9223372036854775807-1+0*room) END)",
+        )
         .unwrap();
     let m = Model::from_bytes(&f.m.to_bytes().unwrap()).unwrap();
     near(m.room_quantities(f.room).unwrap().unwrap().volume, AREA * 6.0, 1e-9, "the figure it has");
