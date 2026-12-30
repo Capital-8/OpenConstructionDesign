@@ -363,12 +363,20 @@ fn scope(ui: &mut egui::Ui, v: &View, picked: &[Picked], ru: bool) -> bool {
 
 /// "+200" in a length field adds to what it shows.
 fn relative(kind: Kind, was: &str, text: &str) -> String {
-    let add = text.trim().strip_prefix('+').filter(|_| kind == Kind::Length);
-    let now = was.strip_suffix("mm").and_then(|x| x.parse::<f64>().ok());
-    match (add, now) {
-        (Some(add), Some(now)) => crate::units::parse_length(add.trim(), crate::units::active_units())
-            .map_or_else(|_| text.to_string(), |a| format!("{}m", ((now / 1000.0 + a) * 1e6).round() / 1e6)),
-        _ => text.to_string(),
+    let Some(add) = text.trim().strip_prefix('+').filter(|_| kind == Kind::Length) else {
+        return text.to_string();
+    };
+    let Ok(a) = crate::units::parse_length(add.trim(), crate::units::active_units()) else {
+        return text.to_string();
+    };
+    let m = |x: f64| (x * 1e6).round() / 1e6;
+    // a formula keeps being one
+    if was.trim_start().starts_with('=') {
+        return format!("{was} + {}m", m(a));
+    }
+    match was.strip_suffix("mm").and_then(|x| x.parse::<f64>().ok()) {
+        Some(now) => format!("{}m", m(now / 1000.0 + a)),
+        None => text.to_string(),
     }
 }
 
@@ -408,6 +416,10 @@ fn commit_own(m: &mut Model, v_fid: i64, ctype: i64, picked: &[Picked], name: &s
         .map_err(ddc_model::Error::Invalid)?
         .pop()
         .ok_or_else(|| ddc_model::Error::Invalid(format!("{name}: no value")))?;
+    // the value the type already has makes no copy
+    if matches!(new.1, Value::Num(x) if value_of(m, ctype, &f, name).is_some_and(|o| (o - x).abs() < 1e-9)) {
+        return Ok(());
+    }
     let types = m.comp_types(v_fid)?;
     let was = types.iter().find(|t| t.0 == ctype).map_or("", |t| t.1.as_str()).to_string();
     let free = |n: &str| !types.iter().any(|t| t.1 == n);
@@ -490,7 +502,7 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, picked: &[Picked], rk: (
             try_run(ed, move |m| commit_param(m, id, fid, &n, &t))
         };
         match r {
-            Err(why) => ui.data_mut(|d| d.insert_temp(fault, (rk, format!("{}: {why}", f.label(&name))))),
+            Err(why) => ui.data_mut(|d| d.insert_temp(fault, (ed.cache_key(), format!("{}: {why}", f.label(&name))))),
             Ok(()) => {
                 let Some(entry) = ed.entry_since(pushes).filter(|_| of_type) else {
                     return;
@@ -513,7 +525,7 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, picked: &[Picked], rk: (
             }
         }
     }
-    if let Some((_, why)) = ui.data(|d| d.get_temp::<((u64, u64), String)>(fault)).filter(|x| x.0 == rk) {
+    if let Some((_, why)) = ui.data(|d| d.get_temp::<((u64, u64), String)>(fault)).filter(|x| x.0 == ed.cache_key()) {
         let th = ddc_ui::theme::of(ui.ctx());
         ui.label(egui::RichText::new(why).color(th.c("error")));
     }
