@@ -143,50 +143,65 @@ pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>]) -> f64 {
     sum
 }
 
-/// m2 of openings in the wall faces that `rings` run along, between the floor and `height`.
-fn openings_area(db: &rusqlite::Connection, level: i64, rings: &[Vec<(f64, f64)>], height: f64) -> Result<f64, Error> {
+/// m2 of openings in the wall faces that `rings` run along, between the floor at `floor` and
+/// `height` above it. A wall of any level counts by the height it really stands at.
+fn openings_area(db: &rusqlite::Connection, floor: f64, rings: &[Vec<(f64, f64)>], height: f64) -> Result<f64, Error> {
     let mut st = db.prepare_cached(
-        "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.offset0, w.base_offset, \
-         COALESCE((SELECT SUM(thickness) FROM wall_type_layer l WHERE l.wtype=w.wtype), 0) \
-         FROM wall w WHERE w.level=?1 AND EXISTS(SELECT 1 FROM opening o WHERE o.wall=w.id)",
+        "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.offset0, l.elevation + w.base_offset, \
+         COALESCE((SELECT SUM(thickness) FROM wall_type_layer t WHERE t.wtype=w.wtype), 0) \
+         FROM wall w JOIN level l ON l.id=w.level \
+         WHERE l.elevation + w.base_offset < ?2 AND l.elevation + w.base_offset + w.height > ?1 \
+         AND EXISTS(SELECT 1 FROM opening o WHERE o.wall=w.id)",
     )?;
     let walls = st
-        .query_map([level], |r| {
+        .query_map([floor, floor + height], |r| {
             let p = |k: usize| Ok::<_, rusqlite::Error>(v2(r.get(k)?, r.get(k + 1)?));
             let thickness: f64 = r.get(8)?;
             let off = r.get::<_, Option<f64>>(6)?.unwrap_or(-thickness / 2.0);
-            Ok((r.get::<_, i64>(0)?, p(1)?, p(3)?, r.get::<_, f64>(5)?, [off, off + thickness], r.get::<_, f64>(7)?))
+            Ok((r.get::<_, i64>(0)?, p(1)?, p(3)?, r.get::<_, f64>(5)?, (off, off + thickness), r.get::<_, f64>(7)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    // a room outline stays out of the wall, so what lies in its band is one of its faces; the
+    // slack takes corners that a join or the chords of an arc leave beside the face
+    const SLACK: f64 = 0.02;
     let mut sum = 0.0;
-    for (wall, a, b, bulge, offs, base) in walls {
+    for (wall, a, b, bulge, (right, left), base) in walls {
         let arc = ArcAxis::new(a, b, bulge, Tol::default()).ok();
         for (_, o) in crate::walls::wall_openings(db, wall)? {
-            let high = (base + o.sill + o.height).min(height) - (base + o.sill).max(0.0);
+            let high = (base + o.sill + o.height).min(floor + height) - (base + o.sill).max(floor);
+            if high <= 0.0 {
+                continue;
+            }
             // in a curved wall the sides of the hole are square to the chord at its middle
             let (p0, p1) = arc.map_or((a, b), |x| x.opening_axis(o.along, o.width));
             let d = (p1 - p0) * (1.0 / (p1 - p0).len().max(1e-300));
-            let on_face = |p: V2, off: f64| match arc {
-                Some(x) => ((p - x.center).len() - x.radius_at(off)).abs() < 1e-4,
-                None => (d.cross(p - a) - off).abs() < 1e-4,
+            // offset to the left of the axis
+            let off = |p: V2| match arc {
+                Some(x) => x.sigma() * (x.radius - (p - x.center).len()),
+                None => d.cross(p - a),
             };
+            let in_band = |p: V2| (right - SLACK..=left + SLACK).contains(&off(p));
             for r in rings {
                 for i in 0..r.len() {
                     let (p, q) = (r[i], r[(i + 1) % r.len()]);
                     let (p, q) = (v2(p.0, p.1), v2(q.0, q.1));
-                    if high <= 0.0 || !offs.iter().any(|&off| on_face(p, off) && on_face(q, off)) {
+                    let len = (q - p).len();
+                    // the middle too: a straight edge may join two points of a curved face
+                    if !in_band(p) || !in_band(q) || !in_band((p + q) * 0.5) {
                         continue;
                     }
-                    let mid = (p + q) * 0.5;
-                    // the far side of a circle lies behind the same chord
-                    if arc.is_some_and(|x| (x.param_of(mid) - o.along - o.width / 2.0).abs() > o.width / 2.0 + (q - p).len()) {
-                        continue;
+                    if let Some(x) = arc {
+                        // the far side of a circle lies behind the same chord
+                        if (x.param_of((p + q) * 0.5) - o.along - o.width / 2.0).abs() > o.width / 2.0 + len {
+                            continue;
+                        }
                     }
                     let (s, t) = ((p - p0).dot(d), (q - p0).dot(d));
                     let (lo, hi) = (s.min(t), s.max(t));
                     let over = hi.min(o.along + o.width) - lo.max(o.along);
-                    if over > 0.0 && hi - lo > 1e-9 {
-                        sum += (q - p).len() * over / (hi - lo) * high;
+                    // an edge across the wall (its end cap) is no face
+                    if over > 0.0 && hi - lo > len / 2.0 && len > 1e-9 {
+                        sum += len * over / (hi - lo) * high;
                     }
                 }
             }
@@ -322,7 +337,7 @@ impl Model {
         // the tags of a plan follow the option the plan shows, the schedule the primary ones
         let off = if roofs { self.not_counted()? } else { Default::default() };
         let mut out = vec![];
-        for (level, level_name, _) in self.level_list()? {
+        for (level, level_name, elevation) in self.level_list()? {
             if only.is_some_and(|o| o != level) {
                 continue;
             }
@@ -368,7 +383,7 @@ impl Model {
                     ceiling: mc.unwrap_or(c),
                     floor_area: q.area,
                     wall_area,
-                    openings_area: openings_area(&self.db, level, &q.rings, height)?.min(wall_area),
+                    openings_area: openings_area(&self.db, elevation, &q.rings, height)?.min(wall_area),
                     source,
                 });
             }
