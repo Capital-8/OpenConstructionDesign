@@ -282,7 +282,7 @@ pub fn encode(
             stl
         }
         Fmt::Obj => {
-            let mtl_name = format!("{stem}.mtl");
+            let mtl_name = ddc_io::obj::mtl_name(stem);
             let (obj, mtl) = ddc_io::obj::write(&set, &mtl_name, ddc_io::obj::ObjOptions { units, y_up: true })?;
             let obj = ddc_io::obj::credited(obj, &credit);
             #[cfg(feature = "link")]
