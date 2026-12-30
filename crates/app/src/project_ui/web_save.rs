@@ -76,6 +76,8 @@ fn finish(a: &mut EditorApp, mark: SaveMark, place: &Place, r: Result<(), String
         }
         a.autosave.mark_saved(mark.rev, mark.side);
         crate::drawing::store::saved(a);
+        #[cfg(all(feature = "web", target_arch = "wasm32"))]
+        crate::web_stop::file_saved();
     }
     let msg = a.sh.cat.tf(key, &[("name", name)]);
     a.ed.status = Some(msg.clone());

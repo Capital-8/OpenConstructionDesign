@@ -26,6 +26,8 @@
 <script type="module">
   const V = "__VERSION__", KEY = "ddc.lang";
   const at = (path) => `editor/${path}?v=${V}`;
+  // the first save asks the browser to keep what this site stores; some browsers put the question to the person
+  window.ddcSaved = () => { delete window.ddcSaved; navigator.storage?.persist?.().catch(() => {}); };
   const q = new URLSearchParams(location.search), $ = (id) => document.getElementById(id);
   const bar = document.querySelector("#bar i");
   const store = { get: () => { try { return localStorage.getItem(KEY); } catch { return null; } }, set: (v) => { try { localStorage.setItem(KEY, v); } catch { /* private window */ } } };
