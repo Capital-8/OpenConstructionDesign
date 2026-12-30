@@ -2030,6 +2030,13 @@ fn roof_void_opening_is_cut() {
     // a re-import does not repeat the opening
     import_ifc(&mut m, src.as_bytes()).unwrap();
     assert_eq!(count(&m, "host_opening"), 1);
+    // without it the roof differs from the file
+    let one = |m: &Model, q: &str| m.sql().query_row(q, [], |r| r.get::<_, i64>(0)).unwrap();
+    let source: String = m.sql().query_row("SELECT source FROM ext_ref WHERE kind='roof'", [], |r| r.get(0)).unwrap();
+    assert!(m.hosts_with_changed_openings(&source).unwrap().is_empty());
+    let (roof, cut) = (one(&m, "SELECT id FROM roof"), one(&m, "SELECT id FROM host_opening"));
+    m.delete_host_opening(cut).unwrap();
+    assert_eq!(m.hosts_with_changed_openings(&source).unwrap(), [("roof".to_string(), roof)]);
     // undo removes it with the import
     let mut m = Model::open(":memory:").unwrap();
     import_ifc(&mut m, src.as_bytes()).unwrap();
