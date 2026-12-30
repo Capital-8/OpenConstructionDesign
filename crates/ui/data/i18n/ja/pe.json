@@ -1,4 +1,5 @@
 {
+ "pe.which_family": "どのファミリですか？",
  "pe.apply_n": "適用（要素：{n}）",
  "pe.apply": "適用",
  "pe.unsaved": "未保存の変更",
