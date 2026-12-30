@@ -129,7 +129,8 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release download --repo "$GITHUB_REPOSITORY" --dir previous -p '*-windows-x64-setup.exe'
+        # pinned: a release with the PATH task of its own would add the folder before the update does
+        run: gh release download v2.1.4 --repo "$GITHUB_REPOSITORY" --dir previous -p '*-windows-x64-setup.exe'
       - name: what the installer does to PATH
         shell: pwsh
         run: ./packaging/windows/check_path.ps1 -Setup (Get-ChildItem out -Filter *-setup.exe).FullName -Previous (Get-ChildItem previous -Filter *-setup.exe).FullName

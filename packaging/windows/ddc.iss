@@ -129,155 +129,181 @@ AddToPath=Add the ddc command to PATH, so that AI assistants and terminals find 
 PathRestart=Restart an AI assistant or terminal that is already open, so that it finds ddc.
 PathOther=Another ddc comes first on PATH: %1
 PathAllUsers=PATH is not changed for all users. The command is at: %1
+PathFailed=PATH could not be changed. The command is at: %1
 #if FileExists(CompilerPath + "Languages\Arabic.isl")
 ar.AddToPath=إضافة الأمر ddc إلى PATH حتى تجده مساعدات الذكاء الاصطناعي ونوافذ الأوامر
 ar.PathRestart=أعد تشغيل أي مساعد ذكاء اصطناعي أو نافذة أوامر مفتوحة حتى يجد ddc.
 ar.PathOther=يوجد ddc آخر قبله في PATH: %1
 ar.PathAllUsers=لا يتغير PATH عند التثبيت لجميع المستخدمين. مسار الأمر: %1
+ar.PathFailed=تعذّر تغيير PATH. مسار الأمر: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Bulgarian.isl")
 bg.AddToPath=Добавяне на командата ddc в PATH, за да я намират ИИ асистентите и терминалите
 bg.PathRestart=Рестартирайте отворените ИИ асистенти и терминали, за да намерят ddc.
 bg.PathOther=Друг ddc е по-напред в PATH: %1
 bg.PathAllUsers=При инсталиране за всички PATH не се променя. Командата е тук: %1
+bg.PathFailed=PATH не можа да бъде променен. Командата е тук: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Czech.isl")
 cs.AddToPath=Přidat příkaz ddc do PATH, aby ho našli AI asistenti a terminály
 cs.PathRestart=Restartujte otevřeného AI asistenta nebo terminál, aby našel ddc.
 cs.PathOther=V PATH je dříve jiný ddc: %1
 cs.PathAllUsers=Pro všechny uživatele se PATH nemění. Příkaz je zde: %1
+cs.PathFailed=PATH se nepodařilo změnit. Příkaz je zde: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Danish.isl")
 da.AddToPath=Føj kommandoen ddc til PATH, så AI-assistenter og terminaler finder den
 da.PathRestart=Genstart en åben AI-assistent eller terminal, så den finder ddc.
 da.PathOther=En anden ddc kommer først i PATH: %1
 da.PathAllUsers=PATH ændres ikke ved installation for alle brugere. Kommandoen ligger her: %1
+da.PathFailed=PATH kunne ikke ændres. Kommandoen ligger her: %1
 #endif
 #if FileExists(CompilerPath + "Languages\German.isl")
 de.AddToPath=Den Befehl ddc zum PATH hinzufügen, damit KI-Assistenten und Terminals ihn finden
 de.PathRestart=Geöffnete KI-Assistenten oder Terminals neu starten, damit sie ddc finden.
 de.PathOther=Ein anderes ddc steht im PATH davor: %1
 de.PathAllUsers=Für alle Benutzer wird PATH nicht geändert. Der Befehl liegt hier: %1
+de.PathFailed=PATH konnte nicht geändert werden. Der Befehl liegt hier: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Spanish.isl")
 es.AddToPath=Añadir el comando ddc al PATH para que los asistentes de IA y las terminales lo encuentren
 es.PathRestart=Reinicie el asistente de IA o la terminal que esté abierta para que encuentre ddc.
 es.PathOther=Otro ddc aparece antes en el PATH: %1
 es.PathAllUsers=Para todos los usuarios no se cambia el PATH. El comando está en: %1
+es.PathFailed=No se pudo cambiar el PATH. El comando está en: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Finnish.isl")
 fi.AddToPath=Lisää ddc-komento PATH-muuttujaan, jotta tekoälyavustajat ja päätteet löytävät sen
 fi.PathRestart=Käynnistä avoinna oleva tekoälyavustaja tai pääte uudelleen, jotta se löytää ddc:n.
 fi.PathOther=Toinen ddc on PATH-muuttujassa ensin: %1
 fi.PathAllUsers=Kaikille käyttäjille asennettaessa PATH ei muutu. Komento on täällä: %1
+fi.PathFailed=PATH-muuttujaa ei voitu muuttaa. Komento on täällä: %1
 #endif
 #if FileExists(CompilerPath + "Languages\French.isl")
 fr.AddToPath=Ajouter la commande ddc au PATH pour que les assistants IA et les terminaux la trouvent
-fr.PathRestart=Redémarrez lassistant IA ou le terminal déjà ouvert pour quil trouve ddc.
+fr.PathRestart=Redémarrez l'assistant IA ou le terminal déjà ouvert pour qu'il trouve ddc.
 fr.PathOther=Un autre ddc est placé avant dans le PATH : %1
-fr.PathAllUsers=Pour tous les utilisateurs, le PATH nest pas modifié. La commande se trouve ici : %1
+fr.PathAllUsers=Pour tous les utilisateurs, le PATH n'est pas modifié. La commande se trouve ici : %1
+fr.PathFailed=Le PATH n'a pas pu être modifié. La commande se trouve ici : %1
 #endif
 #if FileExists(CompilerPath + "Languages\Hebrew.isl")
 he.AddToPath=הוספת הפקודה ddc אל PATH כדי שעוזרי בינה מלאכותית ומסופים ימצאו אותה
 he.PathRestart=יש להפעיל מחדש עוזר בינה מלאכותית או מסוף פתוחים כדי שימצאו את ddc.
 he.PathOther=ddc אחר מופיע קודם ב-PATH: %1
 he.PathAllUsers=בהתקנה לכל המשתמשים PATH אינו משתנה. הפקודה נמצאת כאן: %1
+he.PathFailed=לא ניתן היה לשנות את PATH. הפקודה נמצאת כאן: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Hungarian.isl")
 hu.AddToPath=A ddc parancs hozzáadása a PATH-hoz, hogy az MI-segédek és a terminálok megtalálják
 hu.PathRestart=Indítsa újra a már megnyitott MI-segédet vagy terminált, hogy megtalálja a ddc-t.
 hu.PathOther=Egy másik ddc előrébb van a PATH-ban: %1
 hu.PathAllUsers=Minden felhasználós telepítésnél a PATH nem változik. A parancs helye: %1
+hu.PathFailed=A PATH-ot nem sikerült módosítani. A parancs helye: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Italian.isl")
 it.AddToPath=Aggiungi il comando ddc al PATH, così assistenti IA e terminali lo trovano
-it.PathRestart=Riavvia lassistente IA o il terminale già aperto perché trovi ddc.
+it.PathRestart=Riavvia l'assistente IA o il terminale già aperto perché trovi ddc.
 it.PathOther=Nel PATH viene prima un altro ddc: %1
 it.PathAllUsers=Per tutti gli utenti il PATH non viene modificato. Il comando si trova in: %1
+it.PathFailed=Impossibile modificare il PATH. Il comando si trova in: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Japanese.isl")
 ja.AddToPath=AIアシスタントやターミナルから使えるように、ddcコマンドをPATHに追加する
 ja.PathRestart=起動中のAIアシスタントやターミナルは、ddcを見つけられるように再起動してください。
 ja.PathOther=PATHでは別のddcが優先されます: %1
 ja.PathAllUsers=すべてのユーザー向けではPATHを変更しません。コマンドの場所: %1
+ja.PathFailed=PATHを変更できませんでした。コマンドの場所: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Korean.isl")
 ko.AddToPath=AI 도우미와 터미널이 찾을 수 있도록 ddc 명령을 PATH에 추가
 ko.PathRestart=이미 열려 있는 AI 도우미나 터미널은 다시 시작해야 ddc를 찾습니다.
 ko.PathOther=PATH에서 다른 ddc가 먼저 실행됩니다: %1
 ko.PathAllUsers=모든 사용자용 설치에서는 PATH를 바꾸지 않습니다. 명령 위치: %1
+ko.PathFailed=PATH를 바꾸지 못했습니다. 명령 위치: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Dutch.isl")
 nl.AddToPath=De opdracht ddc aan PATH toevoegen, zodat AI-assistenten en terminals hem vinden
 nl.PathRestart=Start een geopende AI-assistent of terminal opnieuw, zodat die ddc vindt.
 nl.PathOther=Een andere ddc staat eerder in PATH: %1
 nl.PathAllUsers=Voor alle gebruikers wordt PATH niet gewijzigd. De opdracht staat hier: %1
+nl.PathFailed=PATH kon niet worden gewijzigd. De opdracht staat hier: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Norwegian.isl")
 no.AddToPath=Legg kommandoen ddc til i PATH, slik at KI-assistenter og terminaler finner den
 no.PathRestart=Start en åpen KI-assistent eller terminal på nytt, slik at den finner ddc.
 no.PathOther=En annen ddc kommer først i PATH: %1
 no.PathAllUsers=PATH endres ikke ved installasjon for alle brukere. Kommandoen ligger her: %1
+no.PathFailed=PATH kunne ikke endres. Kommandoen ligger her: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Polish.isl")
 pl.AddToPath=Dodaj polecenie ddc do PATH, aby asystenci AI i terminale mogli je znaleźć
 pl.PathRestart=Uruchom ponownie otwartego asystenta AI lub terminal, aby znalazł ddc.
 pl.PathOther=W PATH wcześniej jest inny ddc: %1
 pl.PathAllUsers=Dla wszystkich użytkowników PATH się nie zmienia. Polecenie jest tutaj: %1
+pl.PathFailed=Nie udało się zmienić PATH. Polecenie jest tutaj: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Portuguese.isl")
 pt.AddToPath=Adicionar o comando ddc ao PATH para que os assistentes de IA e os terminais o encontrem
 pt.PathRestart=Reinicie o assistente de IA ou o terminal já aberto para que encontre o ddc.
 pt.PathOther=Outro ddc aparece primeiro no PATH: %1
 pt.PathAllUsers=Para todos os utilizadores o PATH não é alterado. O comando está em: %1
+pt.PathFailed=Não foi possível alterar o PATH. O comando está em: %1
 #endif
 #if FileExists(CompilerPath + "Languages\BrazilianPortuguese.isl")
 ptbr.AddToPath=Adicionar o comando ddc ao PATH para que assistentes de IA e terminais o encontrem
 ptbr.PathRestart=Reinicie o assistente de IA ou o terminal já aberto para que ele encontre o ddc.
 ptbr.PathOther=Outro ddc vem antes no PATH: %1
 ptbr.PathAllUsers=Para todos os usuários o PATH não é alterado. O comando está em: %1
+ptbr.PathFailed=Não foi possível alterar o PATH. O comando está em: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Russian.isl")
 ru.AddToPath=Добавить команду ddc в PATH, чтобы её находили ИИ-ассистенты и терминалы
 ru.PathRestart=Перезапустите открытый ИИ-ассистент или терминал, чтобы он нашёл ddc.
 ru.PathOther=Раньше в PATH стоит другой ddc: %1
 ru.PathAllUsers=Для всех пользователей PATH не меняется. Команда находится здесь: %1
+ru.PathFailed=Не удалось изменить PATH. Команда находится здесь: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Swedish.isl")
 sv.AddToPath=Lägg till kommandot ddc i PATH så att AI-assistenter och terminaler hittar det
 sv.PathRestart=Starta om en öppen AI-assistent eller terminal så att den hittar ddc.
 sv.PathOther=En annan ddc kommer först i PATH: %1
 sv.PathAllUsers=PATH ändras inte vid installation för alla användare. Kommandot finns här: %1
+sv.PathFailed=PATH kunde inte ändras. Kommandot finns här: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Thai.isl")
 th.AddToPath=เพิ่มคำสั่ง ddc ลงใน PATH เพื่อให้ผู้ช่วย AI และเทอร์มินัลค้นหาเจอ
 th.PathRestart=เริ่มผู้ช่วย AI หรือเทอร์มินัลที่เปิดอยู่ใหม่ เพื่อให้หา ddc เจอ
 th.PathOther=มี ddc อื่นอยู่ก่อนใน PATH: %1
 th.PathAllUsers=การติดตั้งสำหรับผู้ใช้ทุกคนจะไม่แก้ไข PATH คำสั่งอยู่ที่: %1
+th.PathFailed=ไม่สามารถแก้ไข PATH ได้ คำสั่งอยู่ที่: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Turkish.isl")
-tr.AddToPath=Yapay zekâ yardımcıları ve uçbirimler bulabilsin diye ddc komutunu PATHe ekle
-tr.PathRestart=Açık olan yapay zekâ yardımcısını veya uçbirimi ddcyi bulması için yeniden başlatın.
+tr.AddToPath=Yapay zekâ yardımcıları ve uçbirimler bulabilsin diye ddc komutunu PATH'e ekle
+tr.PathRestart=Açık olan yapay zekâ yardımcısını veya uçbirimi ddc'yi bulması için yeniden başlatın.
 tr.PathOther=PATH içinde önce başka bir ddc geliyor: %1
 tr.PathAllUsers=Tüm kullanıcılar için kurulumda PATH değiştirilmez. Komutun yeri: %1
+tr.PathFailed=PATH değiştirilemedi. Komutun yeri: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Ukrainian.isl")
 uk.AddToPath=Додати команду ddc до PATH, щоб її знаходили ШІ-асистенти та термінали
 uk.PathRestart=Перезапустіть відкритий ШІ-асистент або термінал, щоб він знайшов ddc.
 uk.PathOther=Раніше в PATH стоїть інший ddc: %1
 uk.PathAllUsers=Для всіх користувачів PATH не змінюється. Команда тут: %1
+uk.PathFailed=Не вдалося змінити PATH. Команда тут: %1
 #endif
 #if FileExists(CompilerPath + "Languages\Uzbek.isl")
 uz.AddToPath=AI yordamchilari va terminallar topishi uchun ddc buyrug‘ini PATH ga qo‘shish
 uz.PathRestart=Ochiq turgan AI yordamchisi yoki terminal ddc ni topishi uchun uni qayta ishga tushiring.
 uz.PathOther=PATH da boshqa ddc oldinroq turibdi: %1
 uz.PathAllUsers=Barcha foydalanuvchilar uchun PATH o‘zgartirilmaydi. Buyruq joyi: %1
+uz.PathFailed=PATH ni o‘zgartirib bo‘lmadi. Buyruq joyi: %1
 #endif
 #if FileExists(CompilerPath + "Languages\ChineseSimplified.isl")
 zh.AddToPath=将 ddc 命令添加到 PATH，以便 AI 助手和终端能找到它
 zh.PathRestart=请重新启动已打开的 AI 助手或终端，使其能找到 ddc。
 zh.PathOther=PATH 中有另一个 ddc 排在前面：%1
 zh.PathAllUsers=为所有用户安装时不修改 PATH。命令位于：%1
+zh.PathFailed=无法修改 PATH。命令位于：%1
 #endif
 
 [Tasks]
@@ -322,6 +348,9 @@ const
   // the longest value Windows gives a program
   MaxValue = 32767;
 
+var
+  PathFailed: Boolean;
+
 function RegGetValueKind(Root: DWORD; SubKey, ValueName: String; Flags: DWORD; var Kind: DWORD; Data: DWORD; var Size: DWORD): Longint;
   external 'RegGetValueW@advapi32.dll stdcall';
 function ExpandEnv(Source: String; Target: String; Size: DWORD): DWORD;
@@ -339,7 +368,7 @@ begin
     N := ExpandEnv(S, Buf, MaxValue);
     if (N > 0) and (N <= MaxValue) then S := Copy(Buf, 1, N - 1);
   end;
-  Result := Lowercase(RemoveBackslashUnlessRoot(S));
+  Result := AnsiLowercase(RemoveBackslashUnlessRoot(S));
 end;
 
 // takes the first element off Rest and says where it began in the whole value
@@ -427,11 +456,13 @@ begin
   ForgetPathEntry();
 end;
 
-procedure AddPathEntry(Dir: String);
+// False when the folder could not be added
+function AddPathEntry(Dir: String): Boolean;
 var
   Value, Rest, Element, NewValue: String;
   Kind, NewKind, Start: Integer;
 begin
+  Result := False;
   Kind := ReadUserPath(Value);
   if Kind < 0 then begin
     Log('PATH left as it was: it cannot be read');
@@ -441,7 +472,10 @@ begin
   Start := 0;
   Element := '';
   while NextElement(Rest, Start, Element) do
-    if (Element <> '') and (Folder(Element) = Folder(Dir)) then exit;
+    if (Element <> '') and (Folder(Element) = Folder(Dir)) then begin
+      Result := True;
+      exit;
+    end;
   if Value = '' then NewValue := Dir
   else if Value[Length(Value)] = ';' then NewValue := Value + Dir + ';'
   else NewValue := Value + ';' + Dir;
@@ -450,9 +484,11 @@ begin
     exit;
   end;
   if Kind = 0 then NewKind := 2 else NewKind := Kind;
-  if not WriteUserPath(NewValue, NewKind, Value, Kind) then exit;
+  // the record first: a setup cut off in between must not leave an entry nobody removes
   RegWriteStringValue(HKCU, OurKey, 'PathEntry', Dir);
   RegWriteDWordValue(HKCU, OurKey, 'PathMade', Ord(Kind = 0));
+  Result := WriteUserPath(NewValue, NewKind, Value, Kind);
+  if not Result then ForgetPathEntry();
 end;
 
 // the folder of a ddc that a new program finds before ours: machine PATH first, then the user's
@@ -486,7 +522,8 @@ begin
   if RegQueryStringValue(HKCU, OurKey, 'PathEntry', Entry) then
     if not WizardIsTaskSelected('addpath') or (Folder(Entry) <> Folder(ExpandConstant('{app}'))) then RemovePathEntry();
   if not WizardIsTaskSelected('addpath') then exit;
-  AddPathEntry(ExpandConstant('{app}'));
+  PathFailed := not AddPathEntry(ExpandConstant('{app}'));
+  if PathFailed then exit;
   Other := OtherDdc(ExpandConstant('{app}'));
   if Other <> '' then Log('another ddc comes first: ' + Other);
 end;
@@ -494,10 +531,12 @@ end;
 procedure CurPageChanged(CurPageID: Integer);
 var
   Note, Other: String;
+  Bottom: Integer;
 begin
   if CurPageID <> wpFinished then exit;
   Note := '';
   if IsAdminInstallMode then Note := FmtMessage(CustomMessage('PathAllUsers'), [ExpandConstant('{app}\ddc.exe')])
+  else if PathFailed then Note := FmtMessage(CustomMessage('PathFailed'), [ExpandConstant('{app}\ddc.exe')])
   else if WizardIsTaskSelected('addpath') then begin
     Note := CustomMessage('PathRestart');
     Other := OtherDdc(ExpandConstant('{app}'));
@@ -506,7 +545,9 @@ begin
   if Note = '' then exit;
   WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + Note;
   WizardForm.FinishedLabel.AdjustHeight;
+  Bottom := WizardForm.RunList.Top + WizardForm.RunList.Height;
   WizardForm.RunList.Top := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height + ScaleY(12);
+  WizardForm.RunList.Height := Bottom - WizardForm.RunList.Top;
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
