@@ -142,6 +142,12 @@ mod tests {
         play(ed, load, |frame| drag_in(frame, release));
     }
 
+    fn click(frame: &mut dyn FnMut(Vec<Ev>), at: Pos2) {
+        for events in [vec![Ev::PointerMoved(at)], vec![], vec![btn(at, true)], vec![btn(at, false)], vec![]] {
+            frame(events);
+        }
+    }
+
     fn drag_in(frame: &mut dyn FnMut(Vec<Ev>), release: bool) {
         let (from, to) = (Pos2::new(40.0, 80.0), Pos2::new(560.0, 330.0));
         for events in [
@@ -224,11 +230,6 @@ mod tests {
         let shape = ddc_model::MemberShape::Rect { b: 0.25, h: 0.7 };
         let id = ed.model.add_member_type("Own section", &shape, "Concrete").unwrap();
         ed.set_mode(Mode::Polyline);
-        let click = |frame: &mut dyn FnMut(Vec<Ev>), at: Pos2| {
-            for events in [vec![Ev::PointerMoved(at)], vec![], vec![btn(at, true)], vec![btn(at, false)], vec![]] {
-                frame(events);
-            }
-        };
         let load = TypeDrag { fam: Fam::Member, id };
         play(&mut ed, load, |frame| {
             frame(vec![]);
