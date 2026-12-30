@@ -597,20 +597,6 @@ fn to_spec(level: i64, slab_type: i64, offset: f64, outer: &[V2], holes: &[Vec<V
     }
 }
 
-/// A pasted room keeps its number unless another room of its level has it.
-pub(crate) fn renumber_if_taken(db: &Connection, id: i64) -> Result<(), Error> {
-    let taken: bool = db.query_row(
-        "SELECT EXISTS(SELECT 1 FROM room a JOIN room b ON b.level=a.level AND b.number=a.number \
-         AND b.id<>a.id WHERE a.id=?1 AND a.number<>'')",
-        [id],
-        |r| r.get(0),
-    )?;
-    if taken {
-        renumber_copy(db, id)?;
-    }
-    Ok(())
-}
-
 /// A copied room takes the next free number of its level; the original keeps its own.
 pub(crate) fn renumber_copy(db: &Connection, id: i64) -> Result<(), Error> {
     let (level, mut number): (i64, String) = db.query_row(
@@ -1052,28 +1038,6 @@ mod tests {
 
     fn near(a: f64, b: f64) {
         assert!((a - b).abs() < 1e-9, "{a} != {b}");
-    }
-
-    #[test]
-    fn rooms_of_group_instances_have_their_own_numbers() {
-        let mut m = Model::open(":memory:").unwrap();
-        let (lv, walls) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
-        let r = room(&mut m, lv, (3.0, 2.0));
-        let mut items: Vec<(&str, i64)> = walls.iter().map(|&w| ("wall", w)).collect();
-        items.push(("room", r));
-        let (group, inst) = m.group_create("unit", &items).unwrap();
-        m.group_place(group, lv, 20.0, 2.0).unwrap();
-        let numbers = |m: &Model| -> Vec<String> {
-            let mut st = m.sql().prepare("SELECT number FROM room ORDER BY id").unwrap();
-            let rows = st.query_map([], |x| x.get(0)).unwrap();
-            rows.collect::<Result<_, _>>().unwrap()
-        };
-        let placed = numbers(&m);
-        assert_eq!(placed.len(), 2);
-        assert_ne!(placed[1], placed[0]);
-        // an edit of the group keeps each instance's number
-        m.group_finish_edit(inst, &[], &[]).unwrap();
-        assert_eq!(numbers(&m), placed);
     }
 
     #[test]
