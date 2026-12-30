@@ -45,7 +45,7 @@ fn exempt(kind: &str) -> bool {
         || kind.contains("import")
         || kind.contains("merge")
         || kind.ends_with("_type_edit")
-        || matches!(kind, "level_edit" | "wall_type_layers_set" | "material_replace" | "purge_unused")
+        || matches!(kind, "level_edit" | "wall_type_layers_set" | "material_replace" | "purge_unused" | "comp_family_edit" | "member_type_set")
 }
 
 type Key = (String, i64);
