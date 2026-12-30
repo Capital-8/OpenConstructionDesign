@@ -2094,6 +2094,7 @@ fn build_walls(
     let mut first_layer = vec![0; strips.len()];
     let mut opened = vec![];
     let mut pieces = Pieces::new();
+    let mut niches: Vec<(usize, Option<Vec<(f64, f64)>>)> = vec![];
     for (i, s) in strips.iter().enumerate() {
         if !wanted(walls[i].0) {
             holes_all.push(vec![]);
@@ -2253,6 +2254,35 @@ fn build_walls(
                 }
             }
         }
+        // niches and holes of the outline, over the layer plan; an opening over one is not taken twice
+        let mut niche = None;
+        if let Some(p) = crate::cuts::outline_voids(db, walls[i].0)? {
+            let foot = crate::cuts::base_profile(db, &mut shapes, walls[i].0)?.unwrap_or_default();
+            let head = top.clone().unwrap_or_else(|| vec![(0.0, s.height), (alen, s.height)]);
+            let v = p.void_height(&[&foot], &[&head]);
+            let bo = s.bounds();
+            for (k, ((lq, rings), l)) in q.iter_mut().zip(fp).zip(&s.layers).enumerate() {
+                let out: f64 = rings
+                    .iter()
+                    .map(|r| match &arc_ax {
+                        Some(ax) => ddc_geom::top::integral_arc(&r.tessellate(CHORD_SAG), r.area().abs(), ax, &v),
+                        None => ddc_geom::top::integral(&r.tessellate(CHORD_SAG), s.a, s.dir(), &v).abs(),
+                    })
+                    .sum();
+                lq.volume -= out;
+                for o in &ops {
+                    let (lo, hi) = ([(0.0, o.sill), (1.0, o.sill)], [(0.0, o.sill + o.height), (1.0, o.sill + o.height)]);
+                    let twice = p.void_height(&[&foot, &lo], &[&head, &hi]);
+                    let under = |a: f64, b: f64| ddc_geom::top::area_under(&twice, a, b, 0.0, f64::MAX);
+                    lq.volume += match &arc_ax {
+                        None => under(o.along, o.along + o.width) * l.thickness,
+                        Some(ax) => ax.hole_volume(o.along, o.width, bo[k], bo[k + 1], under),
+                    };
+                }
+            }
+            niche = Some(v);
+        }
+        niches.push((i, niche));
         // what a wall running through this one keeps; a wall that could not be measured stays at zero
         let measured = q.iter().any(|lq| lq.plan_area > 0.0);
         if let Some(gone) = crossed.removed(i, &ops).filter(|_| measured) {
@@ -2318,6 +2348,12 @@ fn build_walls(
             Some(t) => ddc_geom::top::integral(poly, strips[w].a, strips[w].dir(), t).abs(),
             None => area * strips[w].height,
         };
+        if let Some(v) = niches.iter().find(|n| n.0 == w).and_then(|n| n.1.as_ref()) {
+            // a joint piece of three walls or more: as the straight axis, arc walls left whole
+            if bulges[w] == 0.0 {
+                qtys[w][l].volume -= ddc_geom::top::integral(poly, strips[w].a, strips[w].dir(), v).abs();
+            }
+        }
     }
     for (poly, (w, l)) in fillers {
         // the layer is whole with its joint pieces, wound as its other rings

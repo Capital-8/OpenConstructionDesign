@@ -649,8 +649,23 @@ impl Model {
                             }
                         }
                     }
+                    // a niche or hole of the outline at this height leaves a gap, like an opening
+                    let open = crate::cuts::void_spans(db, w.id, rel)?;
+                    for &(h0, h1) in &open {
+                        let (h0, h1) = (h0.unwrap_or(f64::NEG_INFINITY), h1.unwrap_or(f64::INFINITY));
+                        let part = |a: f64, b: f64| {
+                            (b - a > 1e-9).then(|| (a.is_finite().then_some(a), b.is_finite().then_some(b)))
+                        };
+                        cuts = cuts
+                            .iter()
+                            .flat_map(|&(s, e)| {
+                                let (s, e) = (s.unwrap_or(f64::NEG_INFINITY), e.unwrap_or(f64::INFINITY));
+                                [part(s, e.min(h0)), part(s.max(h1), e)].into_iter().flatten()
+                            })
+                            .collect();
+                    }
                     // Clipping in wall coordinates (along the axis, offset).
-                    let multi = cuts.len() > 1 || !lows.is_empty();
+                    let multi = cuts.len() > 1 || !lows.is_empty() || !open.is_empty();
                     let loc: Vec<P> = if multi {
                         ring.iter().map(|&p| w.local(p)).collect()
                     } else {
