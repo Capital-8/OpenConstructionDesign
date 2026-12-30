@@ -13,6 +13,8 @@ const REBAR_HOSTS: &[(&str, &str)] = &[
     ("slab", "slab"),
     ("footing", "iso_footing"),
     ("raft", "raft"),
+    ("strip_footing", "strip_footing"),
+    ("pile", "iso_footing"),
 ];
 const ADJ_KINDS: &[(&str, &str)] = &[
     ("column", "col"),

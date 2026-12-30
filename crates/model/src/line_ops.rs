@@ -845,7 +845,7 @@ impl OnBeam {
 }
 
 /// Copies the rows of `table` that name (kind, id) so that they name the second part too.
-fn dup_side(
+pub(super) fn dup_side(
     db: &Connection,
     s: &mut Snapshots,
     table: &str,
