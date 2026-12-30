@@ -1365,8 +1365,8 @@ fn library_nodes(ed: &Editor, c: &Catalog) -> (Vec<Node>, Vec<Pick>) {
     (nodes, picks)
 }
 
-/// The last two: the precision the listed sizes are written with.
-type TreeKey = (u64, i64, usize, Lang, Units, usize, usize);
+/// The last three: the precision the listed sizes and areas are written with.
+type TreeKey = (u64, i64, usize, Lang, Units, usize, usize, usize);
 
 /// Frame tree: SQL and filtering run only when the model or the query changes.
 struct Tree {
@@ -1376,25 +1376,45 @@ struct Tree {
     groups: Vec<Group>,
 }
 
+/// Rooms of the project by number with their areas: grouped by level, or in one list when only
+/// the current level has rooms.
+fn rooms(ed: &Editor, c: &Catalog) -> Vec<Node> {
+    type Row = (i64, i64, String, String, String, Option<f64>);
+    let read = || -> rusqlite::Result<Vec<Row>> {
+        let mut st = ed.model.sql().prepare(
+                "SELECT l.id, r.id, l.name, r.number, r.name, q.area FROM room r JOIN level l ON l.id=r.level \
+                 LEFT JOIN room_qty q ON q.room=r.id ORDER BY l.elevation, l.id, r.id",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)))?;
+        rows.collect()
+    };
+    let u = crate::units::active_units();
+    let mut out: Vec<(i64, Node)> = vec![];
+    for (level, id, on, number, name, area) in read().unwrap_or_default() {
+        let area = area.map(|a| crate::units::fmt_area_in_lang(a, u, c.lang)).unwrap_or_default();
+        let row = node(format!("{number} {name}").trim().to_string(), area, Act::Select(Sel::Room(id), Some(level)), vec![]);
+        match out.last_mut().filter(|l| l.0 == level) {
+            Some((_, l)) => l.kids.push(row),
+            None => out.push((level, node(on, "", Act::None, vec![row]))),
+        }
+    }
+    for (_, l) in &mut out {
+        l.kids.sort_by(|a, b| crate::schedule::natural(&a.label, &b.label));
+        l.right = l.kids.len().to_string();
+    }
+    if out.len() == 1 && out[0].0 == ed.level {
+        return out.remove(0).1.kids;
+    }
+    out.into_iter().map(|l| l.1).collect()
+}
+
 fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
     let m = &ed.model;
-    let rooms = ed
-        .rooms
-        .iter()
-        .map(|r| {
-            node(
-                format!("{} {}", r.number, r.name).trim().to_string(),
-                "",
-                Act::Select(Sel::Room(r.id), Some(ed.level)),
-                vec![],
-            )
-        })
-        .collect();
     let lists: [(&str, &'static str, Vec<Node>); 5] = [
         ("browser.group.datums", "grid", datums(ed, c)),
         ("browser.group.systems", "system", systems(m, c)),
         ("browser.group.families", "types", families(m, c)),
-        ("browser.group.rooms", "room", rooms),
+        ("browser.group.rooms", "room", rooms(ed, c)),
         ("browser.group.core", "room", core_elements(ed)),
     ];
     let (library, mut picks) = library_nodes(ed, c);
@@ -1818,7 +1838,7 @@ pub fn lane_c(
     });
     let force = expand || !q.trim().is_empty();
     let (dec, den) = (crate::units::length_decimals(), crate::units::frac_denominator());
-    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, crate::units::active_units(), dec, den);
+    let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, crate::units::active_units(), dec, den, crate::units::precision().0);
     let mut tree = match tree {
         Some(t) if t.key == key && t.query == q => t,
         _ => Tree {
@@ -2815,6 +2835,28 @@ mod tests {
         tree_pass(&ctx, &c, &mut ed, vec![press(false)]);
         assert_eq!(ed.selection, vec![Sel::Room(room)]);
         with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn rooms_of_every_level_stand_in_the_tree() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, c) = (ed.level, Catalog::new(Lang::En));
+        let b = ed.model.add_level("Upper", 3.0).unwrap();
+        let add = |ed: &mut Editor, level, number: &str| {
+            let spec = ddc_model::RoomSpec { level, name: "Office".into(), number: number.into(), point: (1.0, 1.0), height: 2.7 };
+            ed.model.add_room(&spec).unwrap()
+        };
+        add(&mut ed, a, "10");
+        let two = add(&mut ed, a, "2");
+        let names = |n: &[Node]| n.iter().map(|x| x.label.clone()).collect::<Vec<_>>();
+        assert_eq!(names(&rooms(&ed, &c)), ["2 Office", "10 Office"], "one level: no level rows");
+        let up = add(&mut ed, b, "101");
+        let all = rooms(&ed, &c);
+        assert_eq!(all.len(), 2);
+        assert_eq!((all[1].label.as_str(), all[1].right.as_str()), ("Upper", "1"));
+        assert_eq!(all[0].kids[0].act, Act::Select(Sel::Room(two), Some(a)));
+        select_row(&mut ed, all[1].kids[0].act);
+        assert_eq!((ed.level, ed.selection.clone()), (b, vec![Sel::Room(up)]));
     }
 
     #[test]
