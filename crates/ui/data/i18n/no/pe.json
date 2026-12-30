@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Bruk på elementer: {n}",
+ "pe.apply_n": "Bruk (elementer: {n})",
  "pe.apply": "Bruk",
  "pe.unsaved": "Ulagrede endringer",
  "pe.no_elements": "Ingen elementer av denne typen: modellen endres ikke.",

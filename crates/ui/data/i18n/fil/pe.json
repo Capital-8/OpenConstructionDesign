@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Ilapat sa mga elemento: {n}",
+ "pe.apply_n": "Ilapat (elemento: {n})",
  "pe.apply": "Ilapat",
  "pe.unsaved": "May hindi pa nase-save",
  "pe.no_elements": "Walang elemento ng type na ito: hindi magbabago ang modelo.",

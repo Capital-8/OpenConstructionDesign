@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Rakenda elementidele: {n}",
+ "pe.apply_n": "Rakenda (elemente: {n})",
  "pe.apply": "Rakenda",
  "pe.unsaved": "Salvestamata muudatused",
  "pe.no_elements": "Seda tüüpi elemente pole: mudel ei muutu.",

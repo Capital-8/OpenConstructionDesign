@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Anvend på elementer: {n}",
+ "pe.apply_n": "Anvend (elementer: {n})",
  "pe.apply": "Anvend",
  "pe.unsaved": "Ikke-gemte ændringer",
  "pe.no_elements": "Ingen elementer af denne type: modellen ændres ikke.",

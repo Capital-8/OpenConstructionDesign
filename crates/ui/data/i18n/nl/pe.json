@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Toepassen op {n} elementen",
+ "pe.apply_n": "Toepassen (elementen: {n})",
  "pe.apply": "Toepassen",
  "pe.unsaved": "Niet-opgeslagen wijzigingen",
  "pe.no_elements": "Geen elementen van dit type: het model verandert niet.",

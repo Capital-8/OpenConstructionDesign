@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Primijeni na elemente: {n}",
+ "pe.apply_n": "Primijeni (elemenata: {n})",
  "pe.apply": "Primijeni",
  "pe.unsaved": "Nespremljene promjene",
  "pe.no_elements": "Nema elemenata ovog tipa: model se ne mijenja.",

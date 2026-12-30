@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "{n} 個の要素に適用",
+ "pe.apply_n": "適用（要素：{n}）",
  "pe.apply": "適用",
  "pe.unsaved": "未保存の変更",
  "pe.no_elements": "このタイプの要素はありません。モデルは変わりません。",
