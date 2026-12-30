@@ -1723,6 +1723,16 @@ mod tests {
     }
 
     #[test]
+    fn a_footing_under_a_wall_stays_when_its_level_is_merged_away() {
+        let (mut m, l0, l1) = setup();
+        let w = walls(&mut m, l1, &[((0.0, 0.0), (5.0, 0.0))]);
+        m.strip_footings_under_walls(&w, 0.6, 0.5, CONCRETE).unwrap();
+        near(bbox(&m, "strip_footing").1.z, 3.0, "top at wall base");
+        m.delete_level_into(l1, l0).unwrap();
+        near(bbox(&m, "strip_footing").1.z, 3.0, "still under the wall");
+    }
+
+    #[test]
     fn strip_follows_wall_then_keeps_axis_when_wall_is_gone() {
         let (mut m, l0, _) = setup();
         let w = walls(&mut m, l0, &[((0.0, 0.0), (5.0, 0.0))]);
