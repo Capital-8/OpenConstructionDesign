@@ -181,6 +181,7 @@
  "browser.selected": "নির্বাচিত: {what}",
  "browser.search_hint": "প্রজেক্টে খুঁজুন…",
  "browser.unused": "অব্যবহৃত",
+ "browser.n_in_project": "প্রকল্পে {n}",
  "browser.import_types": "অন্য প্রকল্প থেকে টাইপ আমদানি করুন",
  "job.no_cancel": "এই ধাপ থামানো যায় না: শেষ হওয়ার অপেক্ষা করুন",
  "recover.later": "পরে",

@@ -181,6 +181,7 @@
  "browser.selected": "kijelölve: {what}",
  "browser.search_hint": "Projekt keresése…",
  "browser.unused": "Nem használt",
+ "browser.n_in_project": "{n} a projektben",
  "browser.import_types": "Típusok importálása másik projektből",
  "job.no_cancel": "Ez a szakasz nem állítható le: várjon, amíg befejeződik",
  "recover.later": "Később",

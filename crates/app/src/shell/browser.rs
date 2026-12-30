@@ -21,7 +21,7 @@ use ddc_model::Model;
 use ddc_ui::theme::Role;
 use ddc_ui::{Catalog, Lang, Theme};
 use std::cell::RefCell;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 
 /// Windows and buffers of the project browser (UI thread).
@@ -1344,6 +1344,74 @@ struct Group {
     rows: Vec<Flat>,
     shown: Vec<u32>,
     picks: Vec<Pick>,
+    /// Families by project type id, those of `picks` by [`lib_key`]: their pictures and what is placed.
+    items: HashMap<i64, crate::fam_pick::Item>,
+}
+
+/// Key of library row `i` in [`Group::items`]: never a type id.
+fn lib_key(i: usize) -> i64 {
+    -1 - i as i64
+}
+
+impl Group {
+    fn item(&self, at: usize) -> Option<&crate::fam_pick::Item> {
+        match self.rows[at].act {
+            Act::Comp(_, t) if t > 0 => self.items.get(&t),
+            Act::Lib(i) => self.items.get(&lib_key(i)),
+            _ => None,
+        }
+    }
+
+    /// What row `at` puts into a view; a family row stands for its first type.
+    fn pick(&self, at: usize) -> Option<Pick> {
+        match self.rows[at].act {
+            Act::Lib(i) => self.picks.get(i).cloned(),
+            Act::Comp(_, 0) => self.rows.get(at + 1).filter(|k| matches!(k.act, Act::Comp(_, t) if t > 0)).and_then(|_| self.pick(at + 1)),
+            Act::Comp(..) => self.item(at).map(|i| Pick { family: i.family.clone(), ty: i.ty.clone(), def: None }),
+            _ => None,
+        }
+    }
+
+    /// Name of the row that `at` stands under.
+    fn parent(&self, at: usize) -> Option<&str> {
+        let d = self.rows[at].depth;
+        self.rows[..at].iter().rev().find(|r| r.depth < d).map(|r| r.label.as_str())
+    }
+}
+
+/// Height of a row with a picture and two lines.
+const TALL_H: f32 = 40.0;
+const PICTURE: f32 = 32.0;
+
+fn is_tall(act: Act) -> bool {
+    matches!(act, Act::Lib(_)) || matches!(act, Act::Comp(_, t) if t > 0)
+}
+
+/// Upper edges of the shown rows and the lower edge of the last; `None`: all are `ROW_H` high.
+fn row_tops(rows: &[Flat], shown: &[u32]) -> Option<Vec<f32>> {
+    if !shown.iter().any(|&i| is_tall(rows[i as usize].act)) {
+        return None;
+    }
+    let mut y = 0.0;
+    let mut out = vec![0.0];
+    for &i in shown {
+        y += if is_tall(rows[i as usize].act) { TALL_H } else { ROW_H };
+        out.push(y);
+    }
+    Some(out)
+}
+
+/// A type's name without the family it stands under: `Window 1200x1500` reads `1200x1500`.
+fn short_type<'a>(family: &str, ty: &'a str) -> &'a str {
+    let cut = |rest: &'a str| rest.trim_start_matches([' ', ':', '-', '_', ',']);
+    if let Some(rest) = ty.strip_prefix(family).map(cut).filter(|r| !r.is_empty()) {
+        return rest;
+    }
+    let word = |s: &str| s.split_whitespace().next().unwrap_or("").to_lowercase();
+    match ty.split_once(' ') {
+        Some((head, rest)) if word(head) == word(family) && cut(rest).starts_with(|c: char| c.is_ascii_digit()) => cut(rest),
+        _ => ty,
+    }
 }
 
 /// The built-in and own families the project has not loaded, by category, and what a drag of
@@ -1455,6 +1523,19 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
         ("browser.group.core", "room", core_elements(ed)),
     ];
     let (library, mut picks) = library_nodes(ed, c);
+    let mut project: HashMap<i64, crate::fam_pick::Item> = HashMap::new();
+    let mut lib = HashMap::new();
+    {
+        let at: HashMap<(&str, &str), usize> =
+            picks.iter().enumerate().map(|(i, p)| ((p.family.as_str(), p.ty.as_str()), i)).collect();
+        for it in crate::fam_pick::list(m, ed.cache_key(), crate::fam_pick::Scope::All).iter() {
+            if let Some(t) = it.type_id {
+                project.insert(t, it.clone());
+            } else if let Some(&i) = at.get(&it.key()) {
+                lib.entry(lib_key(i)).or_insert_with(|| it.clone());
+            }
+        }
+    }
     let q = q.to_lowercase();
     let words: Vec<&str> = q.split_whitespace().collect();
     lists
@@ -1472,6 +1553,11 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
                 rows,
                 shown: vec![],
                 picks: if title == "settings.lib_open" { std::mem::take(&mut picks) } else { vec![] },
+                items: match title {
+                    "settings.lib_open" => std::mem::take(&mut lib),
+                    "browser.group.families" => std::mem::take(&mut project),
+                    _ => HashMap::new(),
+                },
             }
         })
         .collect()
@@ -1490,6 +1576,8 @@ enum Do {
     Arm(Pick),
     /// Keeps the family for other projects.
     Keep(i64),
+    /// Starts the wall tool with a type.
+    Wall(i64),
     /// Marks the elements of the rows in the views.
     Highlight(String, Vec<Act>),
 }
@@ -1635,19 +1723,27 @@ fn draw_rows(
     out: &mut Option<Do>,
 ) -> Option<u64> {
     let w = ui.available_width();
-    let total = g.shown.len() as f32 * ROW_H;
+    let tops = row_tops(&g.rows, &g.shown);
+    let total = tops.as_ref().map_or(g.shown.len() as f32 * ROW_H, |t| t[t.len() - 1]);
     let (area, _) = ui.allocate_exact_size(egui::vec2(w, total), egui::Sense::hover());
     let clip = ui.clip_rect();
     // two sections share an icon: the title keeps their row ids apart
     let base = ui.id().with(("c.tree", &g.title));
     let row_rect = |k: usize| {
         egui::Rect::from_min_size(
-            egui::pos2(area.left(), area.top() + k as f32 * ROW_H),
-            egui::vec2(w, ROW_H),
+            egui::pos2(area.left(), area.top() + tops.as_ref().map_or(k as f32 * ROW_H, |t| t[k])),
+            egui::vec2(w, tops.as_ref().map_or(ROW_H, |t| t[k + 1] - t[k])),
         )
     };
     let mut toggle = None;
-    let window = row_window(area.top(), (clip.top(), clip.bottom()), g.shown.len());
+    let window = match &tops {
+        None => row_window(area.top(), (clip.top(), clip.bottom()), g.shown.len()),
+        Some(t) => {
+            let from = t[1..].partition_point(|y| area.top() + y <= clip.top());
+            let to = t[..g.shown.len()].partition_point(|y| area.top() + y < clip.bottom());
+            from.min(to)..to
+        }
+    };
     let find = |key: u64| {
         g.shown
             .iter()
@@ -1706,6 +1802,8 @@ fn draw_rows(
                     toggle = Some(cur.key);
                 } else if matches!(cur.act, Act::Select(..)) {
                     *out = Some(Do::Select(cur.act));
+                } else if matches!(cur.act, Act::Lib(_)) {
+                    *out = g.pick(g.shown[p] as usize).map(Do::Arm);
                 } else {
                     *out = Some(Do::Edit(cur.act));
                 }
@@ -1724,15 +1822,19 @@ fn draw_rows(
         let at = g.shown[k];
         let f = &g.rows[at as usize];
         let r = row_rect(k);
-        let dragged = matches!(f.act, Act::Lib(_));
-        let sense = if dragged { egui::Sense::click_and_drag() } else { egui::Sense::click() };
+        let library = matches!(f.act, Act::Lib(_));
+        let pick = g.pick(at as usize);
+        // a finger scrolls the tree; it places by the row's menu
+        let drag = pick.is_some() && !ui.input(|i| i.any_touches());
+        let sense = if drag { egui::Sense::click_and_drag() } else { egui::Sense::click() };
         let resp = ui.interact(r, base.with(at), sense);
-        if let Act::Lib(i) = f.act {
-            if let Some(pick) = g.picks.get(i) {
-                resp.dnd_set_drag_payload(pick.clone());
-                if resp.double_clicked() {
-                    *out = Some(Do::Arm(pick.clone()));
-                }
+        if let Some(pick) = pick.as_ref() {
+            resp.dnd_set_drag_payload(pick.clone());
+            if resp.dragged() {
+                library_win::ghost(ui.ctx(), th, &f.label);
+            }
+            if library && resp.double_clicked() {
+                *out = Some(Do::Arm(pick.clone()));
             }
         }
         let fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, is_selected(f.act, sel));
@@ -1742,8 +1844,25 @@ fn draw_rows(
         let unused = !branch && (f.act == Act::Empty || (typed && f.right.is_empty()));
         let tc = if unused { th.c("text.disabled") } else { fg };
         let x = r.left() + f32::from(f.depth) * INDENT;
-        let (lead_x, text_x) = slots(r.left(), f.depth);
-        if branch {
+        let (lead_x, mut text_x) = slots(r.left(), f.depth);
+        let tall = is_tall(f.act);
+        if tall {
+            let left = x + ddc_ui::theme::space::XS;
+            text_x = left + PICTURE + ddc_ui::theme::space::SM;
+            let at_px = egui::pos2(left + PICTURE / 2.0, r.center().y);
+            let box_ = egui::Rect::from_center_size(at_px, egui::Vec2::splat(PICTURE));
+            match g.item(at as usize).and_then(|it| crate::fam_pick::texture(ui.ctx(), it)) {
+                Some(t) => {
+                    let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+                    ui.painter().image(t.id(), box_, uv, egui::Color32::WHITE);
+                }
+                None => {
+                    let px = ddc_ui::theme::icon_size::SM;
+                    let ic = egui::Rect::from_center_size(at_px, egui::Vec2::splat(px));
+                    icons.paint(ui, &ddc_ui::widgets::icon_name(g.icon, false), px as u32, ic, tc);
+                }
+            }
+        } else if branch {
             let m = egui::pos2(lead_x, r.center().y);
             paint_chevron(ui.painter(), m, force || open.contains(&f.key), tc);
         } else {
@@ -1756,9 +1875,9 @@ fn draw_rows(
         }
         let sp = ddc_ui::theme::space::SM;
         // with no right column the label runs almost to the edge
-        let end = if f.right.is_empty() { ddc_ui::theme::space::XXS } else { sp };
-        let mut room = r.right() - x - TEXT_X - end;
-        if !f.right.is_empty() {
+        let end = if f.right.is_empty() || tall { ddc_ui::theme::space::XXS } else { sp };
+        let mut room = r.right() - text_x - end;
+        if !f.right.is_empty() && !tall {
             let gr = ui.painter().text(
                 r.right_center() - egui::vec2(sp, 0.0),
                 egui::Align2::RIGHT_CENTER,
@@ -1777,10 +1896,34 @@ fn draw_rows(
         } else {
             Role::Body
         });
-        let text = ddc_ui::widgets::shell_kit::elided(ui, &f.label, font, tc, room);
-        let cut = text.elided;
-        let pos = egui::pos2(text_x, r.center().y - text.size().y / 2.0);
-        ui.painter().galley(pos, text, tc);
+        let cut = if tall {
+            // the size at the end tells types apart: it is never cut off
+            let name = match g.parent(at as usize) {
+                Some(family) if !library => short_type(family, &f.label),
+                _ => f.label.as_str(),
+            };
+            let text = ddc_ui::widgets::shell_kit::elided_middle(ui, name, font, tc, room);
+            let below = if library {
+                f.right.clone()
+            } else {
+                let n = if f.right.is_empty() { "0" } else { f.right.as_str() };
+                c.tf("browser.n_in_project", &[("n", n)])
+            };
+            let sub = th.c(if unused { "text.disabled" } else { "text.secondary" });
+            let below = ddc_ui::widgets::shell_kit::elided(ui, &below, th.font(Role::Small), sub, room);
+            let top = r.center().y - (text.size().y + below.size().y) / 2.0;
+            let cut = name.len() != f.label.len() || text.text() != ddc_ui::rtl::display(name);
+            let h = text.size().y;
+            ui.painter().galley(egui::pos2(text_x, top), text, tc);
+            ui.painter().galley(egui::pos2(text_x, top + h), below, sub);
+            cut
+        } else {
+            let text = ddc_ui::widgets::shell_kit::elided(ui, &f.label, font, tc, room);
+            let cut = text.elided;
+            let pos = egui::pos2(text_x, r.center().y - text.size().y / 2.0);
+            ui.painter().galley(pos, text, tc);
+            cut
+        };
         let resp = if cut {
             resp.on_hover_text(&f.label)
         } else {
@@ -1798,52 +1941,73 @@ fn draw_rows(
         if !branch && matches!(f.act, Act::Select(..)) && resp.clicked() {
             *out = Some(Do::Select(f.act));
         }
-        if !branch && !dragged && f.act != Act::Empty && resp.double_clicked() {
+        if !branch && !library && f.act != Act::Empty && resp.double_clicked() {
             *out = Some(Do::Edit(f.act));
         }
-        menu(&resp, f.act, c, th, out);
+        menu(&resp, f.act, pick, c, th, out);
     }
     toggle
 }
 
-fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
+fn menu(r: &egui::Response, act: Act, pick: Option<Pick>, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
     use crate::ctx_menu::{self, item_icon};
-    if matches!(act, Act::None | Act::Empty | Act::Lib(_) | Act::Size(..)) {
+    if matches!(act, Act::None | Act::Empty | Act::Size(..)) {
         return;
     }
-    r.context_menu(|ui| match act {
-        Act::Type(..) | Act::Comp(..) => {
-            if item_icon(ui, th, Some("properties"), &c.t("browser.menu.edit_type"), ctx_menu::OPEN)
-                .clicked()
-            {
-                *out = Some(Do::Edit(act));
+    let place = match (pick, act) {
+        (Some(p), _) => Some(Do::Arm(p)),
+        (None, Act::Type(Fam::Wall, id)) => Some(Do::Wall(id)),
+        _ => None,
+    };
+    r.context_menu(|ui| {
+        if let Some(go) = place {
+            if item_icon(ui, th, Some("component"), &c.t("complib.place"), "").clicked() {
+                *out = Some(go);
                 ui.close();
             }
-            let pick = matches!(act, Act::Type(Fam::Wall | Fam::Slab, _));
-            let sub = ddc_ui::widgets::menu_sub(
-                ui,
-                th,
-                Some("select-all"),
-                &c.t("browser.menu.select_all"),
-                pick,
-                |ui| {
-                    for (proj, key) in [
-                        (false, "browser.menu.in_view"),
-                        (true, "browser.menu.in_project"),
-                    ] {
-                        if item_icon(ui, th, None, &c.t(key), "").clicked() {
-                            *out = Some(Do::SelectAll(act, proj));
-                            ui.close();
+        }
+        match act {
+            Act::Type(..) | Act::Comp(..) => {
+                if item_icon(ui, th, Some("properties"), &c.t("browser.menu.edit_type"), ctx_menu::OPEN)
+                    .clicked()
+                {
+                    *out = Some(Do::Edit(act));
+                    ui.close();
+                }
+                let pick = matches!(act, Act::Type(Fam::Wall | Fam::Slab, _));
+                let sub = ddc_ui::widgets::menu_sub(
+                    ui,
+                    th,
+                    Some("select-all"),
+                    &c.t("browser.menu.select_all"),
+                    pick,
+                    |ui| {
+                        for (proj, key) in [
+                            (false, "browser.menu.in_view"),
+                            (true, "browser.menu.in_project"),
+                        ] {
+                            if item_icon(ui, th, None, &c.t(key), "").clicked() {
+                                *out = Some(Do::SelectAll(act, proj));
+                                ui.close();
+                            }
                         }
-                    }
-                },
-            );
-            if !pick {
-                sub.on_hover_text(c.t("browser.menu.pick_in_plan"));
+                    },
+                );
+                if !pick {
+                    sub.on_hover_text(c.t("browser.menu.pick_in_plan"));
+                }
+                if item_icon(ui, th, Some("swap-type"), &c.t("browser.menu.replace"), "").clicked() {
+                    *out = Some(Do::Replace(act));
+                    ui.close();
+                }
             }
-            if item_icon(ui, th, Some("swap-type"), &c.t("browser.menu.replace"), "").clicked() {
-                *out = Some(Do::Replace(act));
-                ui.close();
+            Act::System(_) => {
+                if item_icon(ui, th, Some("properties"), &c.t("browser.menu.system_props"), ctx_menu::OPEN)
+                    .clicked()
+                {
+                    *out = Some(Do::Edit(act));
+                    ui.close();
+                }
             }
             if let Act::Comp(family, _) = act {
                 if item_icon(ui, th, Some("library"), &c.t("family_keep.keep"), "").clicked() {
@@ -1851,31 +2015,23 @@ fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<
                     ui.close();
                 }
             }
-        }
-        Act::System(_) => {
-            if item_icon(ui, th, Some("properties"), &c.t("browser.menu.system_props"), ctx_menu::OPEN)
-                .clicked()
-            {
-                *out = Some(Do::Edit(act));
-                ui.close();
+            Act::Select(..) => {
+                if item_icon(ui, th, Some("select"), &crate::tr("core_tools.browser.select", &[]), ctx_menu::OPEN)
+                    .clicked()
+                {
+                    *out = Some(Do::Select(act));
+                    ui.close();
+                }
+                ddc_ui::widgets::menu_divider(ui, th);
+                if item_icon(ui, th, Some("delete"), &crate::tr("core_tools.browser.delete", &[]), ctx_menu::DELETE)
+                    .clicked()
+                {
+                    *out = Some(Do::Delete(act));
+                    ui.close();
+                }
             }
+            Act::None | Act::Empty | Act::Lib(_) | Act::Size(..) => {}
         }
-        Act::Select(..) => {
-            if item_icon(ui, th, Some("select"), &crate::tr("core_tools.browser.select", &[]), ctx_menu::OPEN)
-                .clicked()
-            {
-                *out = Some(Do::Select(act));
-                ui.close();
-            }
-            ddc_ui::widgets::menu_divider(ui, th);
-            if item_icon(ui, th, Some("delete"), &crate::tr("core_tools.browser.delete", &[]), ctx_menu::DELETE)
-                .clicked()
-            {
-                *out = Some(Do::Delete(act));
-                ui.close();
-            }
-        }
-        Act::None | Act::Empty | Act::Lib(_) | Act::Size(..) => {}
     });
 }
 
@@ -1991,6 +2147,12 @@ pub fn lane_c(
         }
         Some(Do::Replace(act)) => replace_type::open(act),
         Some(Do::Keep(family)) => crate::family_keep::keep_soon(family),
+        Some(Do::Wall(id)) => {
+            ed.set_mode(crate::wall_tool::Mode::Polyline);
+            if let Some(i) = ed.types.iter().position(|t| t.id == id) {
+                ed.current_type = i;
+            }
+        }
         Some(Do::Arm(pick)) => crate::tools::component::arm_with(ed, &pick, c.lang),
         Some(Do::Select(act)) => select_row(ed, act),
         Some(Do::Highlight(label, acts)) => crate::shell::highlight::set(ed, label, acts),
@@ -2961,6 +3123,31 @@ mod tests {
         tree_pass(&ctx, &c, &mut ed, vec![press(false)]);
         assert_eq!(ed.selection, vec![Sel::Room(room)]);
         with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn project_types_are_placed_from_the_tree() {
+        let c = Catalog::new(Lang::En);
+        let ed = used_project();
+        let g = build_groups(&ed, &c, "").into_iter().find(|g| g.icon == "types").unwrap();
+        let at = |want: fn(Act) -> bool| g.rows.iter().position(|r| want(r.act)).unwrap();
+        let ty = at(|a| matches!(a, Act::Comp(_, t) if t > 0));
+        let pick = g.pick(ty).expect("a loaded type can be dragged");
+        assert_eq!((pick.ty.as_str(), &pick.def), (g.rows[ty].label.as_str(), &None));
+        assert!(g.item(ty).is_some(), "the row has its picture");
+        assert_eq!(g.pick(at(|a| matches!(a, Act::Comp(_, 0)))), Some(pick), "a family places its first type");
+        let shown = visible(&g.rows, &HashSet::new(), true);
+        let tops = row_tops(&g.rows, &shown).unwrap();
+        assert_eq!(tops[ty + 1] - tops[ty], TALL_H);
+        assert_eq!(tops[1] - tops[0], ROW_H);
+    }
+
+    #[test]
+    fn a_type_row_keeps_the_size_that_tells_it_apart() {
+        assert_eq!(short_type("Window", "Window 1200x1500"), "1200x1500");
+        assert_eq!(short_type("Window double", "Window 1200x1500"), "1200x1500");
+        assert_eq!(short_type("Window", "Window"), "Window");
+        assert_eq!(short_type("Table", "Oak 1200"), "Oak 1200");
     }
 
     #[test]

@@ -181,6 +181,7 @@
  "browser.selected": "επιλεγμένα: {what}",
  "browser.search_hint": "Αναζήτηση στο έργο…",
  "browser.unused": "Δεν χρησιμοποιούνται",
+ "browser.n_in_project": "{n} στο έργο",
  "browser.import_types": "Εισαγωγή τύπων από άλλο έργο",
  "job.no_cancel": "Αυτό το στάδιο δεν μπορεί να σταματήσει: περιμένετε να ολοκληρωθεί",
  "recover.later": "Αργότερα",

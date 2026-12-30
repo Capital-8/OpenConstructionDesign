@@ -181,6 +181,7 @@
  "browser.selected": "тандалган: {what}",
  "browser.search_hint": "Долбоордо издөө…",
  "browser.unused": "Колдонулбайт",
+ "browser.n_in_project": "Долбоордо {n}",
  "browser.import_types": "Башка долбоордон түрлөрдү импорттоо",
  "job.no_cancel": "Бул этапты токтотууга болбойт: аяктоосун күтүңүз",
  "recover.later": "Кийинчерээк",

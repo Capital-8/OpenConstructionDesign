@@ -183,6 +183,7 @@
  "browser.selected": "zaznaczono: {what}",
  "browser.search_hint": "Szukaj w projekcie…",
  "browser.unused": "Nieużywane",
+ "browser.n_in_project": "{n} w projekcie",
  "browser.import_types": "Importuj typy z innego projektu",
  "job.no_cancel": "Tego etapu nie można zatrzymać: poczekaj na jego zakończenie",
  "recover.later": "Później",

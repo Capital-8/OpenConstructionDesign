@@ -6865,5 +6865,6 @@
 "type_dialog.rt.only_diff": "f617d205",
 "type_dialog.rt.same": "49cda1ea",
 "browser.highlight.count": "d1194cb1",
-"browser.highlight.zoom": "fce7b3c2"
+"browser.highlight.zoom": "fce7b3c2",
+"browser.n_in_project": "e213e3cf"
 }
