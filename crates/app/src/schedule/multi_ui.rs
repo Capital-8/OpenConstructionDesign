@@ -831,6 +831,132 @@ mod tests {
         assert_eq!(st.form.as_ref().map(|f| f.name.as_str()), Some("typing"));
     }
 
+    type Desk = (egui::Context, ddc_ui::Theme);
+
+    fn pass(d: &mut Desk, e: &mut Editor, ev: Vec<egui::Event>) -> crate::layout_contract::Probe {
+        let id = egui::Id::new(("ddc.dialog", "schedules_multi"));
+        crate::layout_contract::pass_on(&d.0, &mut d.1, id, (1600.0, 1400.0), ev, &mut |c| window(c, e, false))
+    }
+
+    /// Scrolls to the button `label` of the window and clicks it; the frame after that.
+    fn press(d: &mut Desk, e: &mut Editor, label: &str) -> crate::layout_contract::Probe {
+        use egui::Event;
+        for _ in 0..40 {
+            pass(d, e, vec![]);
+            let p = pass(d, e, vec![]);
+            let hit = p.controls.iter().find(|c| c.label == label).unwrap_or_else(|| panic!("no «{label}»"));
+            let pos = hit.rect.center();
+            if p.scrolls.is_empty() || p.scrolls.iter().any(|s| s.shrink(12.0).contains(pos)) {
+                pass(d, e, vec![Event::PointerMoved(pos)]);
+                for pressed in [true, false] {
+                    let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
+                    pass(d, e, vec![Event::PointerButton { pos, button, pressed, modifiers }]);
+                }
+                return pass(d, e, vec![]);
+            }
+            let mid = p.inner.unwrap().center();
+            let delta = egui::vec2(0.0, if pos.y > mid.y { -60.0 } else { 60.0 });
+            let wheel = Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers: egui::Modifiers::NONE };
+            pass(d, e, vec![Event::PointerMoved(mid), wheel]);
+        }
+        panic!("«{label}» cannot be scrolled to")
+    }
+
+    /// The window open on schedule "A" of the walls, the heights `texts` staged on its first rows.
+    fn staged_window(e: &mut Editor, texts: &[&str]) -> Desk {
+        multi::save(e, &[def("A")]).unwrap();
+        WIN.with(|w| *w.borrow_mut() = WinState::default());
+        open_window();
+        let mut d = crate::layout_contract::driven_ctx();
+        pass(&mut d, e, vec![]);
+        stage_heights(e, texts);
+        d
+    }
+
+    fn stage_heights(e: &Editor, texts: &[&str]) {
+        let m = multi::build(e, &def("A"), false);
+        let h = m.table.cols.iter().position(|c| c.key == "h").unwrap();
+        let cells: Vec<_> = texts.iter().enumerate().map(|(r, t)| (r, h, t.to_string())).collect();
+        WIN.with(|w| {
+            let mut st = w.borrow_mut();
+            st.draft.merge(multi::draft_cells(&m, &cells));
+            st.touch();
+        });
+    }
+
+    fn rename(to: &str) {
+        WIN.with(|w| w.borrow_mut().form.as_mut().unwrap().name = to.into());
+    }
+
+    fn staged_texts() -> Vec<String> {
+        WIN.with(|w| w.borrow().draft.cells().iter().map(|c| c.text.clone()).collect())
+    }
+
+    /// "Save schedule" stores the definition and leaves the staged cells; a save that fails keeps
+    /// the form unsaved, from the button and from the project question.
+    #[test]
+    fn saving_the_schedule_loses_nothing_typed() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let mut d = staged_window(&mut e, &["3500"]);
+            rename("B");
+            press(&mut d, &mut e, "Save schedule");
+            assert_eq!(multi::load(&e)[0].name, "B");
+            assert_eq!(staged_texts(), ["3500"], "the cell waits for Apply");
+
+            rename("C");
+            e.model.set_query_only(true).unwrap();
+            press(&mut d, &mut e, "Save schedule");
+            assert_eq!(multi::load(&e)[0].name, "B");
+            assert_eq!(draft_count(), 2, "the cell and the form are still unsaved");
+            assert!(WIN.with(|w| w.borrow().msg.is_some()), "the window says why");
+            press(&mut d, &mut e, "Discard");
+            rename("C");
+            assert!(!save_drafts(&mut e));
+            assert_eq!(draft_count(), 1, "the form is asked about again");
+
+            e.model.set_query_only(false).unwrap();
+            assert!(save_drafts(&mut e));
+            assert_eq!((multi::load(&e)[0].name.as_str(), draft_count()), ("C", 0));
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// "Apply" writes what it can; a refused cell stays staged with its reason, and all stay when
+    /// the write fails.
+    #[test]
+    fn apply_keeps_what_was_refused() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let mut d = staged_window(&mut e, &["3500", "tall"]);
+            let m = multi::build(&e, &def("A"), false);
+            let ids: Vec<i64> = m.parts[0].rows.iter().map(|r| r.id).collect();
+            let p = press(&mut d, &mut e, "Apply");
+            assert!((wall_h(&e, ids[0]) - 3.5).abs() < 1e-9);
+            assert_eq!(staged_texts(), ["tall"]);
+            let why = crate::tr("sched_import.why_bad", &[]);
+            assert!(p.text.iter().any(|t| t.contains(&why)), "{why}: {:?}", p.text);
+
+            stage_heights(&e, &["3600", "3700"]);
+            e.model.set_query_only(true).unwrap();
+            press(&mut d, &mut e, "Apply");
+            assert_eq!(staged_texts().len(), 2, "nothing was written, nothing goes");
+            assert!((wall_h(&e, ids[0]) - 3.5).abs() < 1e-9);
+            let applied = crate::tr("schm.ui.applied", &[("n", "0")]);
+            assert!(WIN.with(|w| w.borrow().msg.as_ref().is_some_and(|m| *m != applied)), "the reason, not a count");
+            e.model.set_query_only(false).unwrap();
+
+            // the project question writes the good one, keeps the other and shows the window
+            stage_heights(&e, &["3600", "tall"]);
+            WIN.with(|w| w.borrow_mut().open = false);
+            assert!(!save_drafts(&mut e));
+            assert!((wall_h(&e, ids[0]) - 3.6).abs() < 1e-9);
+            assert_eq!(staged_texts(), ["tall"]);
+            assert!(WIN.with(|w| w.borrow().open));
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
     /// The window opened on a schedule with an old rule and one of a later version: a rule added
     /// with the mouse and saved leaves both as they were, in English and German.
     #[test]
