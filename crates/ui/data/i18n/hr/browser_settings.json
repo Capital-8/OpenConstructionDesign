@@ -182,6 +182,7 @@
  "browser.selected": "odabrano: {what}",
  "browser.search_hint": "Pretraži projekt…",
  "browser.unused": "Nekorišteno",
+ "browser.type_unused": "ne koristi se",
  "browser.n_in_project": "{n} u projektu",
  "browser.import_types": "Uvezi tipove iz drugog projekta",
  "job.no_cancel": "Ova faza se ne može zaustaviti: pričekaj da završi",

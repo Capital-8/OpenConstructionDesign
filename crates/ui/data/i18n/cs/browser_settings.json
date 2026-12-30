@@ -182,6 +182,7 @@
  "browser.selected": "vybráno: {what}",
  "browser.search_hint": "Hledat v projektu…",
  "browser.unused": "Nepoužité",
+ "browser.type_unused": "nepoužito",
  "browser.n_in_project": "{n} v projektu",
  "browser.import_types": "Importovat typy z jiného projektu",
  "job.no_cancel": "Tuto fázi nelze zastavit: počkejte na dokončení",

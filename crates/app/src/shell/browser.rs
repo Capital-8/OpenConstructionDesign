@@ -1208,6 +1208,8 @@ struct Group {
     picks: Vec<Pick>,
     /// Families by project type id, those of `picks` by [`lib_key`]: their pictures and what is placed.
     items: HashMap<i64, crate::fam_pick::Item>,
+    /// Layers of the wall and floor types, material of the member types: their pictures.
+    bands: Vec<(Act, Vec<(String, f64)>)>,
 }
 
 /// Key of library row `i` in [`Group::items`]: never a type id.
@@ -1256,23 +1258,36 @@ fn by_finger(ui: &egui::Ui) -> bool {
     ui.data(|d| d.get_temp(id)).unwrap_or(false)
 }
 
+/// Rows for a finger. They change height only between touches, never under a pressed one.
+fn roomy(ui: &egui::Ui, finger: bool) -> bool {
+    let id = egui::Id::new("c.tree.roomy");
+    if !ui.input(|i| i.pointer.any_down()) {
+        ui.data_mut(|d| d.insert_temp(id, finger));
+    }
+    ui.data(|d| d.get_temp(id)).unwrap_or(false)
+}
+
 /// Height of a row with a picture and two lines.
 const TALL_H: f32 = 40.0;
 const PICTURE: f32 = 32.0;
+/// Heights of both rows for a finger.
+const TOUCH_H: f32 = 40.0;
+const TOUCH_TALL_H: f32 = 48.0;
 
 fn is_tall(act: Act) -> bool {
-    matches!(act, Act::Lib(_)) || matches!(act, Act::Comp(_, t) if t > 0)
+    matches!(act, Act::Lib(_) | Act::Type(..)) || matches!(act, Act::Comp(_, t) if t > 0)
 }
 
 /// Upper edges of the shown rows and the lower edge of the last; `None`: all are `ROW_H` high.
-fn row_tops(rows: &[Flat], shown: &[u32]) -> Option<Vec<f32>> {
-    if !shown.iter().any(|&i| is_tall(rows[i as usize].act)) {
+fn row_tops(rows: &[Flat], shown: &[u32], roomy: bool) -> Option<Vec<f32>> {
+    if !roomy && !shown.iter().any(|&i| is_tall(rows[i as usize].act)) {
         return None;
     }
+    let (low, tall) = if roomy { (TOUCH_H, TOUCH_TALL_H) } else { (ROW_H, TALL_H) };
     let mut y = 0.0;
     let mut out = vec![0.0];
     for &i in shown {
-        y += if is_tall(rows[i as usize].act) { TALL_H } else { ROW_H };
+        y += if is_tall(rows[i as usize].act) { tall } else { low };
         out.push(y);
     }
     Some(out)
@@ -1425,6 +1440,13 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
             let nodes = filter(&nodes, &left.join(" "));
             let mut rows = vec![];
             flatten(nodes, 0, salt as u64, &mut rows);
+            let bands = rows
+                .iter()
+                .filter_map(|r| match r.act {
+                    Act::Type(f, id) => Some((r.act, m.type_swatch(type_kind(f)?, id).ok()?)),
+                    _ => None,
+                })
+                .collect();
             Group {
                 title: c.t(title),
                 icon,
@@ -1436,9 +1458,49 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
                     "browser.group.families" => std::mem::take(&mut project),
                     _ => HashMap::new(),
                 },
+                bands,
             }
         })
         .collect()
+}
+
+fn type_kind(f: Fam) -> Option<ddc_model::TypeKind> {
+    match f {
+        Fam::Wall => Some(ddc_model::TypeKind::Wall),
+        Fam::Slab => Some(ddc_model::TypeKind::Slab),
+        Fam::Member => Some(ddc_model::TypeKind::Member),
+        Fam::Mep => None,
+    }
+}
+
+/// Family (`None`: loaded components) and id of a type row.
+fn type_of_row(act: Act) -> Option<(Option<Fam>, i64)> {
+    match act {
+        Act::Type(f, id) => Some((Some(f), id)),
+        Act::Comp(_, id) if id > 0 => Some((None, id)),
+        _ => None,
+    }
+}
+
+/// The types of the selected elements; a big selection is read up to its 500th element.
+fn selected_types(ed: &Editor) -> Vec<(Option<Fam>, i64)> {
+    use crate::editor::bodies::BodyKind;
+    let mut out = vec![];
+    for &s in ed.selection.iter().take(500) {
+        let fam = match s {
+            Sel::Wall(_) => Some(Fam::Wall),
+            Sel::Slab(_) => Some(Fam::Slab),
+            Sel::Body(BodyKind::Column | BodyKind::Beam, _) => Some(Fam::Member),
+            Sel::Comp(_) => None,
+            _ => continue,
+        };
+        if let Some(id) = crate::modify_tools::match_type::type_of(ed, s) {
+            if !out.contains(&(fam, id)) {
+                out.push((fam, id));
+            }
+        }
+    }
+    out
 }
 
 /// What to do after a click in the tree.
@@ -1448,6 +1510,8 @@ enum Do {
     /// All instances of the type: in the project (true) or in the view.
     SelectAll(Act, bool),
     Replace(Act),
+    /// Two types side by side, in the window that replaces one by the other.
+    Compare(Act, Act),
     Select(Act),
     Delete(Act),
     /// Starts the Component tool with a library family.
@@ -1489,6 +1553,8 @@ struct Nav {
     scroll_to: Option<u64>,
     /// Selection that has already triggered a scroll.
     last_sel: Vec<Sel>,
+    /// Types of the selected elements, for the model revision.
+    types: (u64, Vec<(Option<Fam>, i64)>),
 }
 
 /// Cursor step over the group's visible rows: `at` is the position in `shown`.
@@ -1573,6 +1639,19 @@ fn is_selected(act: Act, sel: &[Sel]) -> bool {
     matches!(act, Act::Select(s, _) if sel.contains(&s))
 }
 
+/// The button of a row; Tab goes by it, the row's menu and keys do the same.
+fn row_button(ui: &egui::Ui, th: &Theme, icons: &mut ddc_ui::icons::IconCache, r: egui::Rect, id: egui::Id, icon: &str, tip: &str) -> bool {
+    let resp = ui.interact(r, id, egui::Sense::CLICK);
+    resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tip));
+    if resp.hovered() {
+        ui.painter().rect_filled(r, th.radius("sm"), th.pressed_fill());
+    }
+    let px = ddc_ui::theme::icon_size::SM;
+    let at = egui::Rect::from_center_size(r.center(), egui::Vec2::splat(px));
+    icons.paint(ui, &ddc_ui::widgets::icon_name(icon, false), px as u32, at, th.c("text.primary"));
+    resp.on_hover_text(tip).clicked()
+}
+
 /// What a click on row `at` marks: its own elements and those of the rows under it.
 fn marked(rows: &[Flat], at: usize) -> Option<Do> {
     let f = &rows[at];
@@ -1582,6 +1661,19 @@ fn marked(rows: &[Flat], at: usize) -> Option<Do> {
         .filter(|a| matches!(a, Act::Type(..) | Act::Comp(..) | Act::System(_) | Act::Size(..)))
         .collect();
     (!acts.is_empty()).then(|| Do::Highlight(f.label.clone(), acts))
+}
+
+/// The muted line under a name; `slanted` for a type nothing uses.
+fn second_line(ui: &egui::Ui, text: &str, font: egui::FontId, color: egui::Color32, slanted: bool, room: f32) -> std::sync::Arc<egui::Galley> {
+    let format = egui::TextFormat { font_id: font, color, italics: slanted, ..Default::default() };
+    let mut job = egui::text::LayoutJob::single_section(ddc_ui::rtl::display(text).into_owned(), format);
+    job.wrap = egui::text::TextWrapping {
+        max_width: room.max(16.0),
+        max_rows: 1,
+        break_anywhere: true,
+        overflow_character: Some('\u{2026}'),
+    };
+    ui.fonts(|f| f.layout_job(job))
 }
 
 /// Tree group. Height is computed for all rows, only those inside the scroll window are drawn,
@@ -1601,7 +1693,9 @@ fn draw_rows(
     out: &mut Option<Do>,
 ) -> Option<u64> {
     let w = ui.available_width();
-    let tops = row_tops(&g.rows, &g.shown);
+    let finger = by_finger(ui);
+    let roomy = roomy(ui, finger);
+    let tops = row_tops(&g.rows, &g.shown, roomy);
     let total = tops.as_ref().map_or(g.shown.len() as f32 * ROW_H, |t| t[t.len() - 1]);
     let (area, _) = ui.allocate_exact_size(egui::vec2(w, total), egui::Sense::hover());
     let clip = ui.clip_rect();
@@ -1696,17 +1790,23 @@ fn draw_rows(
     if let Some(p) = nav.cursor.and_then(find).filter(|p| !window.contains(p)) {
         let _ = ui.interact(row_rect(p), base.with(g.shown[p]), egui::Sense::click());
     }
-    let finger = by_finger(ui);
     for k in window {
         let at = g.shown[k];
         let f = &g.rows[at as usize];
         let r = row_rect(k);
         let library = matches!(f.act, Act::Lib(_));
         let pick = g.pick(at as usize);
-        // a finger scrolls the tree; it places by the row's menu
+        let x = r.left() + f32::from(f.depth) * INDENT;
+        let tall = is_tall(f.act);
+        let left = x + ddc_ui::theme::space::XS;
+        let picture = egui::Rect::from_center_size(egui::pos2(left + PICTURE / 2.0, r.center().y), egui::Vec2::splat(PICTURE));
+        // a finger scrolls the tree and drags a row by its picture
         let drag = pick.is_some() && !finger;
         let sense = if drag { egui::Sense::click_and_drag() } else { egui::Sense::click() };
-        let resp = ui.interact(r, base.with(at), sense);
+        let mut resp = ui.interact(r, base.with(at), sense);
+        if pick.is_some() && finger && tall {
+            resp = resp.union(ui.interact(picture, base.with((at, "picture")), egui::Sense::click_and_drag()));
+        }
         if let Some(pick) = pick.as_ref() {
             resp.dnd_set_drag_payload(pick.clone());
             if resp.dragged() {
@@ -1716,28 +1816,39 @@ fn draw_rows(
                 *out = Some(Do::Arm(pick.clone()));
             }
         }
-        let fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, is_selected(f.act, sel));
+        // the row whose elements are marked in the views, and the types of what is selected
+        let lit = matches!(marked(&g.rows, at as usize), Some(Do::Highlight(_, acts)) if crate::shell::highlight::shows(&acts));
+        let of_sel = type_of_row(f.act).is_some_and(|t| nav.types.1.contains(&t));
+        let mut fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, lit || is_selected(f.act, sel));
+        if lit {
+            fg = th.c("text.primary");
+            let bar = egui::Rect::from_min_size(r.min, egui::vec2(2.0, r.height()));
+            ui.painter().rect_filled(bar, 0.0, th.c("accent"));
+        }
+        if of_sel {
+            fg = th.c("accent");
+        }
         let branch = f.span > 1;
         // a type with no instances is greyed: it is a candidate for purge
         let typed = matches!(f.act, Act::Type(..) | Act::Comp(..));
         let unused = !branch && (f.act == Act::Empty || (typed && f.right.is_empty()));
-        let tc = if unused { th.c("text.disabled") } else { fg };
-        let x = r.left() + f32::from(f.depth) * INDENT;
+        let tc = if unused && !tall { th.c("text.disabled") } else { fg };
         let (lead_x, mut text_x) = slots(r.left(), f.depth);
-        let tall = is_tall(f.act);
         if tall {
-            let left = x + ddc_ui::theme::space::XS;
             text_x = left + PICTURE + ddc_ui::theme::space::SM;
-            let at_px = egui::pos2(left + PICTURE / 2.0, r.center().y);
-            let box_ = egui::Rect::from_center_size(at_px, egui::Vec2::splat(PICTURE));
+            let bands = g.bands.iter().find(|b| b.0 == f.act);
             match g.item(at as usize).and_then(|it| crate::fam_pick::texture(ui.ctx(), it)) {
                 Some(t) => {
                     let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-                    ui.painter().image(t.id(), box_, uv, egui::Color32::WHITE);
+                    ui.painter().image(t.id(), picture, uv, egui::Color32::WHITE);
+                }
+                None if bands.is_some() => {
+                    let bands = bands.map_or(&[][..], |b| b.1.as_slice());
+                    super::type_catalog_view::paint_bands(ui.painter(), th, picture, bands);
                 }
                 None => {
                     let px = ddc_ui::theme::icon_size::SM;
-                    let ic = egui::Rect::from_center_size(at_px, egui::Vec2::splat(px));
+                    let ic = egui::Rect::from_center_size(picture.center(), egui::Vec2::splat(px));
                     icons.paint(ui, &ddc_ui::widgets::icon_name(g.icon, false), px as u32, ic, tc);
                 }
             }
@@ -1766,11 +1877,26 @@ fn draw_rows(
             );
             room -= gr.width() + sp;
         }
+        // the buttons come with the pointer, for a finger with the marked row
+        if tall && (lit || (!finger && ui.rect_contains_pointer(r))) {
+            let side = if roomy { TOUCH_H } else { 20.0 };
+            let place = places(f.act, pick.clone(), c).into_iter().next().map(|p| ("plus", c.t("complib.place"), p.1));
+            let edit = (!library).then(|| ("params", c.t("browser.menu.edit_type"), Do::Edit(f.act)));
+            for (icon, tip, go) in [place, edit].into_iter().flatten() {
+                let at_px = egui::pos2(text_x + room - side / 2.0, r.center().y);
+                let b = egui::Rect::from_center_size(at_px, egui::Vec2::splat(side));
+                if row_button(ui, th, icons, b, base.with((at, icon)), icon, &tip) {
+                    *out = Some(go);
+                }
+                room -= side + ddc_ui::theme::space::XXS;
+            }
+        }
+        let before = nav.cursor;
         if resp.clicked() {
             nav.cursor = Some(f.key);
             resp.request_focus();
         }
-        let font = th.font(if branch && f.depth == 0 {
+        let font = th.font(if of_sel || (branch && f.depth == 0) {
             Role::BodyStrong
         } else {
             Role::Body
@@ -1784,12 +1910,13 @@ fn draw_rows(
             let text = ddc_ui::widgets::shell_kit::elided_middle(ui, name, font, tc, room);
             let below = if library {
                 f.right.clone()
+            } else if unused {
+                c.t("browser.type_unused")
             } else {
-                let n = if f.right.is_empty() { "0" } else { f.right.as_str() };
-                c.tf("browser.n_in_project", &[("n", n)])
+                c.tf("browser.n_in_project", &[("n", f.right.as_str())])
             };
             let sub = th.c(if unused { "text.disabled" } else { "text.secondary" });
-            let below = ddc_ui::widgets::shell_kit::elided(ui, &below, th.font(Role::Small), sub, room);
+            let below = second_line(ui, &below, th.font(Role::Small), sub, unused, room);
             let top = r.center().y - (text.size().y + below.size().y) / 2.0;
             let cut = name.len() != f.label.len() || text.text() != ddc_ui::rtl::display(name);
             let h = text.size().y;
@@ -1811,7 +1938,15 @@ fn draw_rows(
         if resp.clicked() {
             // the chevron of a branch folds it, its name marks what is under it
             let on_chevron = branch && resp.interact_pointer_pos().is_some_and(|p| p.x < text_x);
-            match marked(&g.rows, at as usize).filter(|_| !on_chevron) {
+            // Ctrl on a second type: both side by side
+            let first = g.rows.iter().find(|r| Some(r.key) == before).map(|r| r.act);
+            let pair = first.filter(|a| {
+                let (a, b) = (type_of_row(*a), type_of_row(f.act));
+                a != b && a.is_some() && b.is_some() && a.map(|x| x.0) == b.map(|x| x.0)
+            });
+            let ctrl = ui.input(|i| i.modifiers.command);
+            let mark = marked(&g.rows, at as usize).filter(|_| !on_chevron);
+            match pair.filter(|_| ctrl).map(|a| Do::Compare(a, f.act)).or(mark) {
                 Some(m) => *out = Some(m),
                 None if branch => toggle = Some(f.key),
                 None => {}
@@ -1964,6 +2099,9 @@ pub fn lane_c(
             .flat_map(|g| g.shown.iter().map(move |&i| &g.rows[i as usize]))
             .find(|f| is_selected(f.act, &ed.selection))
             .map(|f| f.key);
+        nav.types = (ed.revision, selected_types(ed));
+    } else if nav.types.0 != ed.revision {
+        nav.types = (ed.revision, selected_types(ed));
     }
     let mut any = false;
     let mut import = false;
@@ -2031,6 +2169,9 @@ pub fn lane_c(
             ed.status = Some(c.tf("browser.selected", &[("what", what.as_str())]));
         }
         Some(Do::Replace(act)) => replace_type::open(act),
+        Some(Do::Compare(a, b)) => {
+            replace_type::open_with(a, type_of_row(b).map(|t| t.1).filter(|b| replace_type::targets(&ed.model, a).iter().any(|t| t.0 == *b)))
+        }
         Some(Do::Draw(kind, id)) => crate::tools::arm_typed(ed, kind, id, c.lang),
         Some(Do::Wall(id)) => {
             ed.set_mode(crate::wall_tool::Mode::Polyline);
@@ -3006,6 +3147,84 @@ mod tests {
         with(|s| *s = LaneC::default());
     }
 
+    /// Frames of the tree with the pointer at `at`: a full click there.
+    fn click_at(ctx: &egui::Context, c: &Catalog, ed: &mut Editor, at: egui::Pos2, modifiers: egui::Modifiers) {
+        let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers };
+        tree_texts(ctx, c, ed, vec![egui::Event::PointerMoved(at)]);
+        tree_texts(ctx, c, ed, vec![]);
+        tree_texts(ctx, c, ed, vec![press(true)]);
+        tree_texts(ctx, c, ed, vec![press(false)]);
+    }
+
+    #[test]
+    fn the_buttons_of_a_type_row_place_it_and_open_its_parameters() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].clone();
+        put_wall(&mut ed, wt.0);
+        let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let spare = ed.model.add_wall_type("Spare", &[layer]).unwrap();
+        ed.reload().unwrap();
+        crate::shell::highlight::clear();
+        with(|s| *s = LaneC { query: "Spare".into(), ..LaneC::default() });
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        assert!(seen.iter().any(|t| t.0 == c.t("browser.type_unused")), "the second line says it: {seen:?}");
+        let y = seen.iter().find(|t| t.0 == "Spare").expect("the row").1.y;
+        // the tree fills the panel: its right edge less the margin of 8 is the edge of the row
+        let right = 360.0 - 8.0;
+        click_at(&ctx, &c, &mut ed, egui::pos2(right - 14.0, y + 6.0), egui::Modifiers::NONE);
+        assert_eq!(ed.wall_mode(), crate::wall_tool::Mode::Polyline, "the plus starts the wall tool");
+        assert_eq!(ed.types[ed.current_type].id, spare);
+        with(|s| *s = LaneC::default());
+        ed.set_mode(crate::wall_tool::Mode::Select);
+    }
+
+    #[test]
+    fn a_ctrl_click_on_a_second_type_puts_both_side_by_side() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let wt = type_dialog::types_of(&ed.model, Fam::Wall)[0].0;
+        put_wall(&mut ed, wt);
+        let mut ids = vec![];
+        for name in ["Pair one", "Pair two"] {
+            let layer = ddc_model::LayerSpec { material: "Brick".into(), thickness: 0.2 };
+            ids.push(ed.model.add_wall_type(name, &[layer]).unwrap());
+        }
+        ed.reload().unwrap();
+        with(|s| *s = LaneC { query: "Pair".into(), ..LaneC::default() });
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        let at = |name: &str| seen.iter().find(|t| t.0 == name).expect("the row").1;
+        let (one, two) = (at("Pair one"), at("Pair two"));
+        click_at(&ctx, &c, &mut ed, one, egui::Modifiers::NONE);
+        click_at(&ctx, &c, &mut ed, two, egui::Modifiers::COMMAND);
+        assert_eq!(replace_type::open_pair(), Some((Act::Type(Fam::Wall, ids[0]), Some(ids[1]))));
+        replace_type::close();
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_finger_gets_higher_rows() {
+        let c = Catalog::new(Lang::En);
+        let g = build_groups(&used_project(), &c, "").into_iter().find(|g| g.icon == "types").unwrap();
+        let shown = visible(&g.rows, &HashSet::new(), true);
+        let tops = row_tops(&g.rows, &shown, true).unwrap();
+        for (k, &i) in shown.iter().enumerate() {
+            let want = if is_tall(g.rows[i as usize].act) { TOUCH_TALL_H } else { TOUCH_H };
+            assert_eq!(tops[k + 1] - tops[k], want);
+        }
+        assert!(g.bands.iter().any(|b| !b.1.is_empty()), "wall types have their layers as a picture");
+    }
+
     #[test]
     fn project_types_are_placed_from_the_tree() {
         let c = Catalog::new(Lang::En);
@@ -3018,7 +3237,7 @@ mod tests {
         assert!(g.item(ty).is_some(), "the row has its picture");
         assert_eq!(g.pick(at(|a| matches!(a, Act::Comp(_, 0)))), Some(pick), "a family places its first type");
         let shown = visible(&g.rows, &HashSet::new(), true);
-        let tops = row_tops(&g.rows, &shown).unwrap();
+        let tops = row_tops(&g.rows, &shown, false).unwrap();
         assert_eq!(tops[ty + 1] - tops[ty], TALL_H);
         assert_eq!(tops[1] - tops[0], ROW_H);
     }

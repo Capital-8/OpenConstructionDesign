@@ -183,6 +183,7 @@
  "browser.selected": "gewählt: {what}",
  "browser.search_hint": "Projekt durchsuchen…",
  "browser.unused": "Nicht verwendet",
+ "browser.type_unused": "nicht verwendet",
  "browser.n_in_project": "{n} im Projekt",
  "browser.import_types": "Typen aus einem anderen Projekt importieren",
  "job.no_cancel": "Dieser Schritt kann nicht gestoppt werden: auf den Abschluss warten",

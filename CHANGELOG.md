@@ -10,6 +10,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The library search takes a category by its name on screen.
 - Replace type shows both types side by side with the differences marked, and the button says how many elements change.
 - Project browser: every family and type of the project can be dragged onto a view or placed from its menu; the rows show a picture, the size and the number in the project.
+- Project browser: wall, floor, column and beam types show their layers or material, and buttons on a row open its parameters or place it. The type of the selected element is marked; Ctrl and a click on a second type compares the two. By touch the rows are higher and are dragged by the picture.
 - Project browser: "Place" starts the floor, column or beam tool with the chosen type.
 - Properties in a narrow panel: names stand above their values in right-to-left languages too.
 - The project browser lists the wall, floor and section types no element uses, under one row after the families.
