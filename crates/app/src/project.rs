@@ -1595,6 +1595,61 @@ mod tests {
         let _ = std::fs::remove_dir_all(d);
     }
 
+    /// A file from before the index of the depth rules: opening leaves it byte for byte as it is
+    /// and the project unchanged, also when the file is write-protected or open in another
+    /// window; the index reaches it with a save.
+    #[test]
+    fn a_file_without_the_reveal_index_is_only_written_by_a_save() {
+        let d = dir("reveal-index");
+        let p = d.join("a.ddc");
+        let index = "SELECT count(*) FROM sqlite_master WHERE type='index' AND name='opening_reveal'";
+        let in_file = || -> i64 {
+            let db = rusqlite::Connection::open_with_flags(&p, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+            db.query_row(index, [], |r| r.get(0)).unwrap()
+        };
+        let in_model = |e: &Editor| -> i64 { e.model.sql().query_row(index, [], |r| r.get(0)).unwrap() };
+        let mut e = Editor::start_project().unwrap();
+        add_level(&mut e, "L2", 3.0);
+        e.save_project_as(&p).unwrap();
+        drop(e);
+        rusqlite::Connection::open(&p).unwrap().execute_batch("DROP INDEX opening_reveal").unwrap();
+        assert_eq!(in_file(), 0);
+        let bytes = std::fs::read(&p).unwrap();
+
+        // write-protected
+        let mut rights = std::fs::metadata(&p).unwrap().permissions();
+        rights.set_readonly(true);
+        std::fs::set_permissions(&p, rights.clone()).unwrap();
+        let mut e = Editor::start_project().unwrap();
+        e.open_project(&p).unwrap();
+        assert_eq!((in_model(&e), levels(&e)), (1, 2));
+        assert!(!e.is_dirty());
+        drop(e);
+        assert_eq!(std::fs::read(&p).unwrap(), bytes);
+        #[allow(clippy::permissions_set_readonly_false)]
+        rights.set_readonly(false);
+        std::fs::set_permissions(&p, rights).unwrap();
+
+        // open in another window
+        let held = ProjectLock::acquire(&p).unwrap();
+        let mut e = Editor::start_project().unwrap();
+        assert!(matches!(e.open_project(&p), Err(ProjectError::Locked(_))));
+        e.open_project_read_only(&p).unwrap();
+        assert_eq!((in_model(&e), levels(&e)), (1, 2));
+        assert!(!e.is_dirty());
+        drop((e, held));
+        assert_eq!(std::fs::read(&p).unwrap(), bytes);
+
+        let mut e = Editor::start_project().unwrap();
+        e.open_project(&p).unwrap();
+        assert!(!e.is_dirty() && !e.can_undo());
+        assert_eq!(std::fs::read(&p).unwrap(), bytes, "opening alone writes nothing");
+        e.save_project().unwrap();
+        assert_eq!(in_file(), 1);
+        drop(e);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
     #[test]
     fn dirty_flag_follows_edits_and_saves_and_save_keeps_undo() {
         let d = dir("dirty");
