@@ -6,7 +6,7 @@
 
 use crate::editor::{Editor, Sel};
 use std::sync::Arc;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum Temp {
@@ -354,9 +354,10 @@ impl Vis {
 
     /// "Apply to view": everything now hidden temporarily becomes permanently hidden.
     pub fn apply(&mut self, ed: &Editor) {
+        let hosts = hosts(ed);
         let gone: Vec<Sel> = crate::selection::all(ed)
             .into_iter()
-            .filter(|&s| !self.visible(ed, s) && !self.phase.hide.contains(&s))
+            .filter(|&s| !self.visible_hosted(ed, s, &|id| hosts.get(&id).copied()) && !self.phase.hide.contains(&s))
             .collect();
         self.hidden.extend(gone);
         // hidden elements without `Sel` become permanent; isolation does not list them
@@ -411,7 +412,8 @@ impl Vis {
     }
 
     fn masks(&self, ed: &Editor) -> Masks {
-        let keep = |s: Sel| self.visible(ed, s);
+        let hosts = hosts(ed);
+        let keep = |s: Sel| self.visible_hosted(ed, s, &|id| hosts.get(&id).copied());
         Masks {
             wk: ed.walls.iter().map(|w| keep(Sel::Wall(w.id))).collect(),
             ok: ed
@@ -480,8 +482,9 @@ impl Vis {
             return sc;
         }
         let iso = matches!(self.temp, Temp::Isolate(_));
+        let hosts = hosts(ed);
         let keep = |e: u32| match ed.sel_of_element(e) {
-            Some(s) => self.visible(ed, s),
+            Some(s) => self.visible_hosted(ed, s, &|id| hosts.get(&id).copied()),
             None => other(e).unwrap_or(!iso),
         };
         // meshes are shared: pointers with ready bounds are selected, vertices are not copied
@@ -536,6 +539,11 @@ impl Vis {
         put(&mut ed.curtains, s.curtains);
         put(&mut ed.curtain_lines, s.lines);
     }
+}
+
+/// Host wall of every opening, for [`Vis::visible_hosted`] over many elements.
+fn hosts(ed: &Editor) -> HashMap<i64, i64> {
+    ed.openings.iter().map(|o| (o.id, o.wall)).collect()
 }
 
 #[cfg(test)]
