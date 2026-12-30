@@ -12,6 +12,13 @@ panel-demo find ramp
 shot ramp.png
 panel-demo find S1
 shot duct_mm.png
+panel-demo find board
+shot versions.png
+panel-demo find
+panel-demo shelves
+shot shelves.png
+panel-demo shelves none
+panel-demo find S1
 panel-demo feet
 shot duct_ft.png
 panel-demo find

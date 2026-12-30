@@ -5,9 +5,14 @@ panel-demo select-wall
 panel-demo width props 420
 frames 8
 shot wide.png
+panel-demo pins
+shot pins.png
+panel-demo pins none
 panel-demo find-prop
 type a
 key enter
 shot find.png
 panel-demo width props min
 shot narrow.png
+panel-demo pins
+shot narrow_pins.png

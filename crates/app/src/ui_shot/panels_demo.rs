@@ -6,7 +6,7 @@ use crate::editor::Sel;
 use crate::shell::panels::type_dialog::{types_by_name, Fam};
 use crate::shell::panels::{browser, library_fav, library_win, replace_type, type_catalog_view, type_drag, type_library};
 use crate::shell::EditorApp;
-use ddc_model::{ColumnSpec, LayerSpec, MemberShape, RampSpec, ShaftSpec, TypeKind};
+use ddc_model::{ColumnSpec, CompSpec, LayerSpec, MemberShape, RampSpec, ShaftSpec, TypeKind};
 use eframe::egui;
 
 pub(super) fn open(app: &mut EditorApp, ctx: &egui::Context, what: &str) -> Result<(), String> {
@@ -53,6 +53,12 @@ pub(super) fn open(app: &mut EditorApp, ctx: &egui::Context, what: &str) -> Resu
                 replace_type::ask_shown();
             }
         }
+        "shelves" => shelves(app, arg != "none"),
+        "pins" => {
+            // as the settings file has them, by the names of the rows
+            let rows = if arg == "none" { "" } else { ">props.height|>props.length" };
+            app.prefs = crate::prefs::Prefs::parse(&format!("{}props.pins={rows}\n", app.prefs.text()));
+        }
         "names" => {
             let all = app.ed.model.type_catalog(TypeKind::Wall).map_err(|e| e.to_string())?;
             let t = all.first().ok_or("no wall type")?;
@@ -85,7 +91,11 @@ fn width(app: &mut EditorApp, ctx: &egui::Context, arg: &str) -> Result<(), Stri
     let (panel, w) = arg.split_once(' ').ok_or("panel-demo width browser|props N|min")?;
     let least = match panel {
         "browser" => crate::shell::dock_ui::BROWSER_MIN_W,
-        "props" => app.prefs.props_min_w(),
+        "props" => {
+            // the least width is that of the small default layout
+            app.prefs.compact_default |= w == "min";
+            app.prefs.props_min_w()
+        }
         x => return Err(format!("panel-demo width: no panel {x}")),
     };
     let w = match w {
@@ -101,6 +111,29 @@ fn width(app: &mut EditorApp, ctx: &egui::Context, arg: &str) -> Result<(), Stri
     Ok(())
 }
 
+/// Favourites and recent of the browser: the board of [`fill`] and families of the library.
+fn shelves(app: &mut EditorApp, on: bool) {
+    let all = if on { ddc_model::library().unwrap_or_default() } else { vec![] };
+    let some = all.iter().step_by(all.len().div_ceil(4).max(1)).filter_map(|f| Some((f.name.clone(), f.types.first()?.name.clone())));
+    let mut used: Vec<(String, String)> = if on { vec![("Board".into(), "A".into())] } else { vec![] };
+    used.extend(some);
+    app.prefs.fav_families = used.iter().take(2).map(|u| u.0.clone()).collect();
+    app.prefs.recent_families = used.into_iter().map(|(f, t)| format!("{f} : {t}")).collect();
+}
+
+/// Two boards of one type, one of them lifted: the type has two versions.
+fn boards(m: &mut ddc_model::Model, level: i64) -> Result<(), ddc_model::Error> {
+    let def = "family Board\ncategory furniture\nparam Width length type 800mm\nparam Lift length instance 0mm\n\
+               extrude Plate rect(0, 0, Width, 20mm) z(Lift, Lift + 20mm)\ntype A Width=800mm\n";
+    let family = m.load_family(def)?;
+    let Some(ty) = m.comp_type_id(family, "A")? else { return Ok(()) };
+    let mut spec = CompSpec::at(level, ty, -8.0, -8.0);
+    m.add_component(&spec)?;
+    spec.values = vec![("Lift".into(), ddc_geom::component::Value::Num(0.1))];
+    m.add_component(&spec)?;
+    Ok(())
+}
+
 /// Wall types that sort by number, a ramp, a shaft and a duct beside what the project has.
 fn fill(app: &mut EditorApp) -> Result<(), ddc_model::Error> {
     let level = app.ed.level;
@@ -111,6 +144,7 @@ fn fill(app: &mut EditorApp) -> Result<(), ddc_model::Error> {
         m.add_wall_type(&format!("Brick {mm}"), &[layer])?;
     }
     m.add_member_type("Column 300x300", &MemberShape::Rect { b: 0.3, h: 0.3 }, "Concrete")?;
+    boards(m, level)?;
     m.add_ramp(&RampSpec::new(level, None, vec![(0.0, -12.0), (12.0, -12.0)]))?;
     if let Some(top_level) = top {
         let ring = vec![(-6.0, -6.0), (-4.0, -6.0), (-4.0, -4.0), (-6.0, -4.0)];
@@ -139,13 +173,15 @@ fn big(app: &mut EditorApp, n: usize) -> Result<(), ddc_model::Error> {
         let name = format!("Column {}x{}", 200 + 10 * i, 200 + 10 * i);
         types.push(m.add_member_type(&name, &MemberShape::Rect { b, h: b }, "Concrete")?);
     }
-    let per = n.div_ceil(LEVELS).max(1);
+    // the plan shows the lowest level: few columns there, the picture is of the tree
+    let shown = n.div_ceil(LEVELS).min(200);
+    let per = (n - shown).div_ceil(LEVELS - 1).max(1);
     let side = (per as f64).sqrt().ceil() as usize;
     let specs: Vec<ColumnSpec> = (0..n)
         .map(|i| {
-            let k = i % per;
+            let (floor, k) = if i < shown { (0, i) } else { (1 + (i - shown) / per, (i - shown) % per) };
             ColumnSpec {
-                level: levels[i / per],
+                level: levels[floor],
                 top_level: None,
                 member_type: types[i % TYPES],
                 structural: true,
