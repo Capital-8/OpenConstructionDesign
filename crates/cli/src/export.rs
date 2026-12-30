@@ -913,7 +913,9 @@ mod rebar_switch_tests {
             let out = dir.join(format!("{}-{asked}.{}", fmt.name(), fmt.name()));
             let warns = write(&m, fmt, &out, true).unwrap();
             let text = String::from_utf8_lossy(&std::fs::read(&out).unwrap()).into_owned();
-            assert_eq!(text.contains("reinforcement 1"), asked, "{name}");
+            // OBJ names are one token: the space is written as `_`
+            let body = if name.starts_with("obj") { "reinforcement_1" } else { "reinforcement 1" };
+            assert_eq!(text.contains(body), asked, "{name}");
             assert_eq!(warns.iter().any(|w| w.contains("reinforcement set(s) are left out")), !asked, "{name}: {warns:?}");
         }
         let _ = std::fs::remove_dir_all(dir);

@@ -4137,6 +4137,22 @@ fn save_failed_closing(lang: Lang) {
 
 en_ru!(save_failed_closing, save_failed_closing_en, save_failed_closing_ru);
 
+fn kept_review(lang: Lang) {
+    let cat = Catalog::new(lang);
+    let mut app = app_neutral(lang);
+    let mut first = true;
+    let p = probe_id(modal_id("project.kept_review"), |ctx| {
+        let _ = crate::project_ui::layout_kept(&mut app, ctx, first);
+        first = false;
+    });
+    let tag = format!("project.kept_review {lang:?}");
+    assert_contract(&tag, &p, false);
+    assert_language(&tag, &p, lang);
+    assert_footer(&tag, &p, &[cat.t("project.kept_review.remove"), cat.t("project.btn.cancel")]);
+}
+
+en_ru!(kept_review, kept_review_en, kept_review_ru);
+
 fn damaged_file(lang: Lang, prev: bool, snaps: bool) {
     let cat = Catalog::new(lang);
     let mut app = app_neutral(lang);

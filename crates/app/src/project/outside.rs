@@ -118,6 +118,14 @@ pub(crate) struct KeptFile {
     stamp: Option<String>,
 }
 
+#[cfg(test)]
+impl KeptFile {
+    /// A row for a layout probe: no file behind it.
+    pub(crate) fn listed(path: PathBuf, bytes: u64) -> Self {
+        KeptFile { path, bytes, content: None, stamp: None }
+    }
+}
+
 fn kept_file(path: PathBuf, content: Option<String>) -> Option<KeptFile> {
     let bytes = std::fs::metadata(&path).ok().filter(|m| m.is_file())?.len();
     let stamp = file_stamp(&path);
