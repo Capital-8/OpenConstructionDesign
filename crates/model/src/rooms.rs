@@ -1125,6 +1125,34 @@ mod tests {
     }
 
     #[test]
+    fn a_window_in_a_leaning_wall_is_taken_off_the_walls() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, w) = plan(&mut m, &R64, &[], 0.2);
+        // at the room cut the face stands 6 cm off the base face
+        m.set_wall_lean(w[0], ddc_geom::wall_lean::Lean { angle: 0.05, top_scale: 1.0 }).unwrap();
+        m.add_opening(w[0], &OpeningSpec { along: 2.0, width: 1.5, sill: 0.9, height: 1.5, kind: "window".into() }).unwrap();
+        let id = room(&mut m, lv, (3.0, 2.0));
+        let f = m.project_room_finishes(lv).unwrap().into_iter().find(|f| f.room == id).unwrap();
+        near(f.openings_area, 2.25);
+    }
+
+    #[test]
+    fn a_high_room_loses_the_window_of_the_wall_above_its_own() {
+        let mut m = Model::open(":memory:").unwrap();
+        let (lv, _) = plan(&mut m, &R64, &[], 0.2);
+        let up = second_level(&mut m);
+        let id = room(&mut m, lv, (3.0, 2.0));
+        m.db.execute("UPDATE room SET height=6 WHERE id=?1", [id]).unwrap();
+        let south: i64 = m
+            .db
+            .query_row("SELECT id FROM wall WHERE level=?1 AND ay=0 AND by=0", [up], |r| r.get(0))
+            .unwrap();
+        m.add_opening(south, &OpeningSpec { along: 2.0, width: 1.5, sill: 0.5, height: 1.5, kind: "window".into() }).unwrap();
+        let f = m.project_room_finishes(lv).unwrap().into_iter().find(|f| f.room == id).unwrap();
+        near(f.openings_area, 2.25);
+    }
+
+    #[test]
     fn a_finish_row_takes_the_openings_off_the_walls() {
         let mut m = Model::open(":memory:").unwrap();
         let (lv, walls) = plan(&mut m, &[(0.0, 0.0), (6.0, 0.0), (6.0, 4.0), (0.0, 4.0)], &[], 0.2);
