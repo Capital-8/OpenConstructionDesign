@@ -130,3 +130,14 @@ fn pinned_elements_are_asked_about() {
     assert!((h.width(0) - 0.9).abs() < 1e-9 && (h.width(1) - 0.9).abs() < 1e-9);
     assert!((h.width(2) - 0.8).abs() < 1e-9);
 }
+
+#[test]
+fn cancel_puts_the_field_back() {
+    let mut h = Hand::new();
+    h.ed.model.pin(&[("comp", h.ids[2])]).unwrap();
+    h.enter("Width", "900mm");
+    h.click("Cancel");
+    let p = h.frame(vec![]);
+    assert!(p.text.iter().any(|t| t == "800mm") && !p.text.iter().any(|t| t == "900mm"), "{:?}", p.text);
+    assert!((h.width(0) - 0.8).abs() < 1e-9);
+}
