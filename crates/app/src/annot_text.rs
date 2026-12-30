@@ -1311,8 +1311,21 @@ fn commit_edit(ed: &mut Editor) {
             ed.selection.retain(|s| *s != Sel::Anno(id));
             op(ed, move |m| m.delete_annos(&[id]));
         }
+        // closing an unchanged note must not add an undo step or make the project unsaved
+        (Some(id), false) if ed.model.anno(id).is_ok_and(|a| a.shape == shape) => {}
         (Some(id), false) => op(ed, move |m| m.update_anno(id, &shape)),
     }
+}
+
+/// The text still in the open box goes into the model, as a click outside it does.
+pub(crate) fn commit_typed(ed: &mut Editor) {
+    commit_edit(ed);
+}
+
+/// The open box with `text` typed into it and not yet accepted.
+#[cfg(test)]
+pub(crate) fn test_buffer(text: &str) {
+    with(|s| s.edit.as_mut().expect("the tool opened its text editor").buf = text.into());
 }
 
 fn edit_existing(ed: &Editor, id: i64) {
