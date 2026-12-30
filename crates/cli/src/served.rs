@@ -144,14 +144,20 @@ fn save(live: &LiveProject, files: &mut Files<'_>) -> Result<ToolOutcome, String
     Ok(data(v))
 }
 
-/// A plain name in the `exports` folder; a name that is taken gets a number.
-fn export_path(folder: &Path, stem: &str, ext: &str, asked: Option<&str>) -> Result<PathBuf, String> {
+/// A plain name in the `exports` folder; a name that is taken gets a number. `exts` are the
+/// extensions of the format, the first is added to a name without one.
+fn export_path(folder: &Path, stem: &str, exts: &[&str], asked: Option<&str>) -> Result<PathBuf, String> {
+    let ext = exts[0];
     let name = asked.map_or_else(|| format!("{stem}.{ext}"), str::to_string);
     let p = Path::new(&name);
     if name.contains(['/', '\\', ':']) || p.file_name().is_none_or(|f| f != p.as_os_str()) {
         return Err(format!("{name}: give a plain file name, no folders"));
     }
     let ext = p.extension().map_or_else(|| ext.to_string(), |e| e.to_string_lossy().into_owned());
+    if !exts.iter().any(|x| ext.eq_ignore_ascii_case(x)) {
+        let want: Vec<String> = exts.iter().map(|x| format!(".{x}")).collect();
+        return Err(format!("{name}: the file must end in {}", want.join(" or ")));
+    }
     let stem = p.file_stem().map_or_else(|| stem.to_string(), |s| s.to_string_lossy().into_owned());
     let mut out = folder.join(format!("{stem}.{ext}"));
     let mut n = 1;
@@ -169,14 +175,14 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     }
     let asked = args["file"].as_str();
     let asked_ext = asked.and_then(|f| Path::new(f).extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
-    let (fmt, ext) = match name {
-        "export_ifc" => ("ifc", "ifc"),
-        "export_pdf" => ("pdf", "pdf"),
-        "export_xlsx" if args["kind"].as_str().is_none_or(|k| k == "model") => ("xlsx", "xlsx"),
-        "export_xlsx" if args["kind"].as_str() == Some("estimate") => ("estimate", "xlsx"),
+    let (fmt, exts): (_, &[&str]) = match name {
+        "export_ifc" => ("ifc", &["ifc"]),
+        "export_pdf" => ("pdf", &["pdf"]),
+        "export_xlsx" if args["kind"].as_str().is_none_or(|k| k == "model") => ("xlsx", &["xlsx"]),
+        "export_xlsx" if args["kind"].as_str() == Some("estimate") => ("estimate", &["xlsx"]),
         "export_xlsx" => return Err("only the model workbook and the estimate are written without the editor".into()),
-        _ if asked_ext.as_deref() == Some("idf") => ("idf", "idf"),
-        _ => ("gbxml", "gbxml"),
+        _ if asked_ext.as_deref() == Some("idf") => ("idf", &["idf"]),
+        _ => ("gbxml", &["gbxml", "xml", "idf"]),
     };
     let folder = files.folder()?;
     let stem = files
@@ -185,7 +191,7 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
         .and_then(Path::file_stem)
         .map_or_else(|| "project".into(), |s| s.to_string_lossy().into_owned());
     std::fs::create_dir_all(&folder).map_err(|e| format!("{}: {e}", folder.display()))?;
-    let out = export_path(&folder, &stem, ext, asked)?;
+    let out = export_path(&folder, &stem, exts, asked)?;
     let snap = snapshot(live, files.input)?;
     let mut loaded = load::load(&snap.path)?;
     let fmt = Format::parse(fmt)?;
@@ -318,14 +324,32 @@ mod tests {
     }
 
     #[test]
+    fn exports_use_the_file_extension_of_their_format() {
+        let d = std::env::temp_dir().join(format!("ddc_served_ext_{}", std::process::id()));
+        let energy: &[&str] = &["gbxml", "xml", "idf"];
+        for exts in [&["ifc"][..], &["pdf"], &["xlsx"], &["idf"], energy] {
+            for ext in exts {
+                for name in [format!("m.{ext}"), format!("m.{}", ext.to_uppercase()), format!("m.old.{ext}")] {
+                    assert_eq!(export_path(&d, "a", exts, Some(&name)).unwrap(), d.join(&name), "{name}");
+                }
+                for name in [format!("m.{ext}.txt"), format!("m.{ext}."), format!("m.{ext} "), "m.txt".into(), "m.".into()] {
+                    let e = export_path(&d, "a", exts, Some(&name)).unwrap_err();
+                    assert!(e.contains(&format!("must end in .{}", exts[0])), "{name}: {e}");
+                }
+            }
+            assert_eq!(export_path(&d, "a", exts, Some("m")).unwrap(), d.join(format!("m.{}", exts[0])));
+        }
+    }
+
+    #[test]
     fn exports_take_plain_names_and_never_an_existing_file() {
         let d = std::env::temp_dir().join(format!("ddc_served_names_{}", std::process::id()));
         std::fs::create_dir_all(&d).unwrap();
         std::fs::write(d.join("a.ifc"), b"x").unwrap();
-        assert_eq!(export_path(&d, "a", "ifc", None).unwrap(), d.join("a-2.ifc"));
-        assert_eq!(export_path(&d, "a", "ifc", Some("b.ifc")).unwrap(), d.join("b.ifc"));
+        assert_eq!(export_path(&d, "a", &["ifc"], None).unwrap(), d.join("a-2.ifc"));
+        assert_eq!(export_path(&d, "a", &["ifc"], Some("b.ifc")).unwrap(), d.join("b.ifc"));
         for bad in ["../x.ifc", "c:x.ifc", "d/x.ifc", ".."] {
-            assert!(export_path(&d, "a", "ifc", Some(bad)).is_err(), "{bad}");
+            assert!(export_path(&d, "a", &["ifc"], Some(bad)).is_err(), "{bad}");
         }
         assert!(for_client("x", "x: bad (ddc tool show x)").contains("describe_tool"));
         assert!(!for_client("x", "x: run ddc open in.ddc").contains("ddc "));
