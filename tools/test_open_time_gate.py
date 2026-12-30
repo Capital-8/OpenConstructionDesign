@@ -4,9 +4,12 @@
 """Tests of tools/open_time_gate.py: python tools/test_open_time_gate.py."""
 import contextlib
 import io
+import json
 import os
+import subprocess
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import known_tests  # noqa: E402
@@ -64,6 +67,19 @@ class Judge(unittest.TestCase):
         steady = [short(4.0 + 0.3 * (k % 3 == 0)) for k in range(g.SHORT_TURNS)]
         self.assertIn("not measurable", " ".join(g.judge(runs(*FAST), runs(*FAST), noisy, noisy)[0]))
         self.assertEqual(g.judge(runs(*FAST), runs(*FAST), steady, steady)[0], [])
+
+    def test_the_release_is_built_with_the_features_of_the_head(self):
+        calls = []
+
+        def cargo(cmd, **_):
+            calls.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, stdout=json.dumps(
+                {"reason": "compiler-artifact", "executable": "x", "profile": {"test": True}}).encode())
+        with mock.patch.object(g.subprocess, "run", cargo), mock.patch.object(g.shutil, "copyfile"), \
+                mock.patch.object(g.shutil, "copy2"), contextlib.redirect_stdout(io.StringIO()):
+            g.build_ref("nowhere", ["--features", "link,test-hooks"])
+        (built,) = [c for c in calls if c[0] == "cargo"]
+        self.assertEqual(built[-2:], ["--features", "link,test-hooks"])
 
     def test_known_tests_reads_the_verdict(self):
         for bad in ([], ["too slow"]):
