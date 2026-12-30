@@ -32945,7 +32945,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "changeset_abort",
       "input": {
         "additionalProperties": false,
@@ -32961,7 +32961,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33092,7 +33092,7 @@
       "version": 1
     },
     {
-      "destructive": false,
+      "destructive": true,
       "id": "discard_draft",
       "input": {
         "additionalProperties": false,
@@ -33101,7 +33101,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
@@ -33171,7 +33171,7 @@
         "type": "object"
       },
       "kind": "session",
-      "read_only": true,
+      "read_only": false,
       "result": {
         "oneOf": [
           {
