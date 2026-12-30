@@ -922,6 +922,16 @@ fn place(m: &Multi, c: &DraftCell) -> Option<(usize, usize, usize)> {
     Some((p, i, j))
 }
 
+/// Tables that hold every category of the draft, when `m` lacks a cell of it: the cell may have been
+/// staged in another schedule. `None` when `m` holds them all.
+pub fn draft_tables(ed: &Editor, m: Option<&Multi>, d: &Draft, lang: impl AsLang) -> Option<Multi> {
+    if m.is_some_and(|m| d.cells().iter().all(|c| place(m, c).is_some())) {
+        return None;
+    }
+    let cats = Cat::ALL.iter().copied().filter(|k| d.cells().iter().any(|c| c.cat == *k)).collect();
+    Some(build(ed, &MultiDef { cats, ..Default::default() }, lang))
+}
+
 /// The draft against the current tables: cells per category, and the ones whose element or
 /// column is gone.
 fn resolve(m: &Multi, d: &Draft) -> (Vec<(usize, Vec<Found>)>, Vec<(Cat, i64, String)>) {
