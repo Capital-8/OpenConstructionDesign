@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+﻿# SPDX-License-Identifier: AGPL-3.0-only
 # Proves what the installer does to PATH. It rewrites the user PATH and installs and removes the
 # program, so never run it on a computer in use.
 #   check_path.ps1 -Setup out\...-setup.exe -Previous old\...-setup.exe
@@ -149,6 +149,21 @@ try {
     Uninstall $other
     Uninstall
     Check 'folders: removal gives the old value back' (Same (Get-UserPath) $before) (Short (Get-UserPath))
+
+    # --- letters outside the Windows code page: two folders that differ only there stay two
+    $mine = Join-Path $env:LOCALAPPDATA 'Programs\日本語 Проект'
+    $theirs = Join-Path $env:LOCALAPPDATA 'Programs\中文版 Чертеж'
+    Set-UserPath "$theirs;C:\tools\one"
+    $before = Get-UserPath
+    Install 'letters' @("/DIR=`"$mine`"")
+    Check 'other letters: a folder of another name does not count as ours' ((Ours $mine) -eq 1 -and (Get-UserPath).value -ceq "$theirs;C:\tools\one;$mine") (Short (Get-UserPath))
+    Uninstall $mine
+    Check 'other letters: removal gives the old value back' (Same (Get-UserPath) $before) (Short (Get-UserPath))
+    Set-UserPath $mine.ToUpper()
+    $before = Get-UserPath
+    Install 'letters-own' @("/DIR=`"$mine`"")
+    Check 'other letters: the own entry in capitals is not doubled' (Same (Get-UserPath) $before) (Short (Get-UserPath))
+    Uninstall $mine
 
     # --- another ddc earlier on PATH: said, not reordered
     $foreign = Join-Path $env:TEMP 'foreign ddc'
