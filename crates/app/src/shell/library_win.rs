@@ -11,6 +11,7 @@ use std::sync::Arc;
 
 use super::library_ai;
 use super::library_card;
+use super::library_fav::{self, Marks, Shelf};
 use super::param_editor::Draft;
 use crate::complib::{Entry, FileRefusal, Ready, Source};
 use crate::tools::component::Pick;
@@ -39,6 +40,9 @@ const THUMBS_PER_FRAME: usize = 6;
 pub struct Library {
     pub query: String,
     pub source: Source,
+    /// Favourites or recent families shown in place of the source.
+    pub shelf: Option<Shelf>,
+    pub marks: Marks,
     /// Category filter (`Category::name`); None — all.
     pub category: Option<String>,
     pub pick: Option<String>,
@@ -64,6 +68,14 @@ pub struct Library {
     pub load_cancel: bool,
     /// «Download»: (family, definition) to save to a file; handled by the browser.
     pub download: Option<(String, Arc<str>)>,
+}
+
+impl Library {
+    /// Shows `source` in place of any other list.
+    pub fn open_source(&mut self, source: Source) {
+        self.source = source;
+        self.shelf = None;
+    }
 }
 
 /// This frame's picture of a family file job.
@@ -236,6 +248,11 @@ pub fn filtered(entries: &[Entry], lib: &Library) -> Vec<usize> {
 /// Entries of the picked source that match the query, any category.
 fn in_source(entries: &[Entry], lib: &Library) -> Vec<usize> {
     let q = lib.query.trim().to_lowercase();
+    if let Some(s) = lib.shelf {
+        let mut out = lib.marks.entries(s, entries);
+        out.retain(|&i| found(&entries[i].fam, &q));
+        return out;
+    }
     let mut out: Vec<usize> = (0..entries.len())
         .filter(|&i| entries[i].source == lib.source && found(&entries[i].fam, &q))
         .collect();
@@ -252,6 +269,9 @@ pub fn imported_first(lib: &Library) -> Option<Entry> {
 /// The picked entry of the picked source.
 pub fn picked<'a>(entries: &'a [Entry], lib: &Library) -> Option<&'a Entry> {
     let n = lib.pick.as_deref()?;
+    if let Some(s) = lib.shelf {
+        return lib.marks.entries(s, entries).into_iter().map(|i| &entries[i]).find(|e| e.fam.name == n);
+    }
     entries.iter().find(|e| e.source == lib.source && e.fam.name == n)
 }
 
@@ -348,6 +368,7 @@ fn side_w(ui: &egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry]) -> f32 {
     let names = Source::ALL
         .iter()
         .map(|s| cat.t(s.key()))
+        .chain([cat.t("complib.fav"), cat.t("fe.start.recent")])
         .chain(entries.iter().map(|e| category_label(cat, e.fam.category.name())));
     let widest = names
         .map(|n| ui.painter().layout_no_wrap(n, font.clone(), th.c("text.primary")).size().x)
@@ -573,26 +594,45 @@ pub(super) fn pick_list(
     out.clicked.or(out.moved.map(|m| step(on, m, rows.len())))
 }
 
-/// Left pane: sources, then the categories of the picked source.
 /// Families of a source the query finds: a hit in another source shows in the list of sources.
 fn source_hits(entries: &[Entry], source: Source, query: &str) -> usize {
     let q = query.trim().to_lowercase();
     entries.iter().filter(|e| e.source == source && found(&e.fam, &q)).count()
 }
 
+/// Rows over the sources: favourites, and the families used last once there are any.
+fn shelves(marks: &Marks) -> Vec<Shelf> {
+    let recent = (!marks.recent.is_empty()).then_some(Shelf::Recent);
+    std::iter::once(Shelf::Favourites).chain(recent).collect()
+}
+
+/// Left pane: favourites and recent, sources, then the categories of the picked list.
 fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library) {
     egui::ScrollArea::vertical()
         .id_salt("c.lib.side")
         .auto_shrink([false, false])
         .kit_show(ui, |ui| {
-            let rows: Vec<(String, usize)> = Source::ALL
+            let shelves = shelves(&lib.marks);
+            let q = lib.query.trim().to_lowercase();
+            let mut rows: Vec<(String, usize)> = shelves
                 .iter()
-                .map(|s| (cat.t(s.key()), source_hits(entries, *s, &lib.query)))
+                .map(|s| {
+                    let key = if *s == Shelf::Recent { "fe.start.recent" } else { "complib.fav" };
+                    let hits = lib.marks.entries(*s, entries).into_iter().filter(|&i| found(&entries[i].fam, &q));
+                    (cat.t(key), hits.count())
+                })
                 .collect();
-            let on = Source::ALL.iter().position(|s| *s == lib.source);
+            rows.extend(Source::ALL.iter().map(|s| (cat.t(s.key()), source_hits(entries, *s, &lib.query))));
+            let on = match lib.shelf {
+                Some(s) => shelves.iter().position(|x| *x == s),
+                None => Source::ALL.iter().position(|s| *s == lib.source).map(|p| p + shelves.len()),
+            };
             if let Some(r) = pick_list(ui, th, "c.lib.src", &cat.t("complib.source"), &rows, on) {
-                if Source::ALL[r] != lib.source {
-                    lib.source = Source::ALL[r];
+                if Some(r) != on {
+                    match shelves.get(r) {
+                        Some(s) => lib.shelf = Some(*s),
+                        None => lib.open_source(Source::ALL[r - shelves.len()]),
+                    }
                     lib.category = None;
                     lib.pick = None;
                     lib.ty = None;
@@ -630,7 +670,9 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
             let idx = filtered(entries, lib);
             if idx.is_empty() {
                 let none_here = !entries.iter().any(|e| e.source == lib.source);
-                if lib.source == Source::User && none_here {
+                if lib.shelf == Some(Shelf::Favourites) && lib.query.trim().is_empty() {
+                    kit::empty_note(ui, cat.t("complib.fav_empty"), None);
+                } else if lib.shelf.is_none() && lib.source == Source::User && none_here {
                     empty_user(ui, th, cat, lib);
                 } else {
                     empty_list(ui, th, cat, lib);
@@ -646,6 +688,9 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                     let id = ui.id().with(("c.lib.card", i));
                     let on = lib.pick.as_deref() == Some(e.fam.name.as_str());
                     let r = card(ui, th, cat, e, on, id, &mut budget);
+                    if library_fav::star(ui, th, cat, &r, lib.marks.is_fav(&e.fam.name)) {
+                        lib.marks.toggle(&e.fam.name);
+                    }
                     // the size chosen in the details of this family, else its first one
                     let what = pick_of(e, lib.ty.as_deref().filter(|_| on));
                     if let Some(pk) = what.clone() {
@@ -1575,6 +1620,44 @@ mod tests {
         lib.query = "1200 nothing".into();
         assert!(filtered(&es, &lib).is_empty());
         assert_eq!(source_hits(&es, Source::Builtin, ""), es.iter().filter(|e| e.source == Source::Builtin).count());
+    }
+
+    #[test]
+    fn the_star_of_a_card_keeps_the_family_among_the_favourites() {
+        let (cat, es) = (catalog(false), entries());
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut lib = Library::default();
+        for _ in 0..3 {
+            esc_frame(&ctx, &cat, &es, &mut lib, false);
+        }
+        let first = &es[filtered(&es, &lib)[0]];
+        let label = card_label(&cat, &first.fam);
+        let card = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("c.lib.card").with(&label))).expect("card drawn");
+        let at = card.right_top() + egui::vec2(-16.0, 16.0);
+        let ev = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Default::default(),
+        };
+        let mut th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let mut edit = None;
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+        for events in [vec![egui::Event::PointerMoved(at)], vec![ev(true), ev(false)], vec![]] {
+            let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+            let _ = ctx.run(raw, |ctx| {
+                let _ = th.apply(ctx);
+                show(ctx, &th, &cat, &es, &mut lib, &mut edit);
+            });
+        }
+        assert_eq!(lib.marks.fav, [first.fam.name.clone()]);
+        assert_eq!(lib.pick, None, "the star does not pick the card");
+        lib.shelf = Some(Shelf::Favourites);
+        let shown = filtered(&es, &lib);
+        assert_eq!(shown.len(), 1);
+        lib.pick = Some(first.fam.name.clone());
+        assert_eq!(picked(&es, &lib).map(|e| e.fam.name.as_str()), Some(first.fam.name.as_str()));
     }
 
     #[test]

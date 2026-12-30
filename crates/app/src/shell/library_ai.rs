@@ -1087,7 +1087,7 @@ fn save(app: &mut EditorApp, lib: &mut Library, replace: bool) {
 
 /// The list goes to the person's own families with `name` picked.
 fn shown_in_library(lib: &mut Library, name: &str) {
-    lib.source = Source::User;
+    lib.open_source(Source::User);
     lib.category = None;
     lib.query.clear();
     lib.pick = Some(name.to_string());
@@ -1162,7 +1162,7 @@ pub(super) fn demo(cat: &Catalog, lib: &mut Library, word: &str) {
     if !DEMO.contains(&word) {
         return;
     }
-    lib.source = Source::Builtin;
+    lib.open_source(Source::Builtin);
     lib.category = Some(Category::Door.name().to_string());
     with(|s| {
         s.shown_as = Some(word != "ai-none");

@@ -6,6 +6,7 @@
 //! Right-click on a type: "Select all instances" (in view / in project), "Replace type…" (`replace_type`).
 use super::library_ai;
 use super::library_card;
+use super::library_fav::Marks;
 use super::library_win::{self, Library};
 use super::param_editor::{self, Draft};
 use super::prop_rows::{self, Cached};
@@ -155,6 +156,9 @@ pub(crate) fn open_library_on(scope: crate::fam_pick::Scope) {
         let lib = s.library.get_or_insert_with(Library::default);
         lib.query.clear();
         lib.category = category.map(|c| c.name().to_string());
+        if lib.category.is_some() {
+            lib.shelf = None;
+        }
     });
 }
 
@@ -257,14 +261,22 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             let j = s.load_job.as_ref()?;
             Some(library_win::Loading { file: j.file(), step: j.progress.now() })
         });
+        if crate::fam_pick::take_used(&mut app.prefs.recent_families) {
+            app.prefs.save();
+        }
+        lib.marks = Marks::read(&app.prefs.fav_families, &app.prefs.recent_families);
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
+        if std::mem::take(&mut lib.marks.changed) {
+            app.prefs.fav_families = lib.marks.fav.clone();
+            app.prefs.save();
+        }
         library_ai::after(app, &mut lib);
         if let Some((name, def)) = lib.load.take() {
             load_checked(&mut app.ed, &name, def, &app.sh.cat);
         }
         if let Some((name, mut def)) = lib.download.take() {
             // a project family goes out with the types the project has now
-            if lib.source == crate::complib::Source::Project {
+            if lib.shelf.is_some() || lib.source == crate::complib::Source::Project {
                 let m = &app.ed.model;
                 if let Some(d) = m.family_id(&name).ok().flatten().and_then(|id| m.family_def_with_types(id).ok()) {
                     def = d.into();
@@ -344,6 +356,9 @@ fn unpark(s: &mut LaneC) -> Option<Library> {
     Some(match s.parked.take() {
         Some(mut old) => {
             old.query = open.query;
+            if open.category.is_some() {
+                old.shelf = None;
+            }
             old.category = open.category.or(old.category);
             old
         }
@@ -452,7 +467,7 @@ fn add_family_file(app: &mut EditorApp, lib: &mut Library, imp: library_win::Imp
             let names: Vec<String> = fams.iter().map(|e| library_win::family_label(c, &e.fam.name)).collect();
             let n = names.len().to_string();
             app.ed.status = Some(c.tf("ux_library.added", &[("n", &n), ("names", &names.join(", "))]));
-            lib.source = crate::complib::Source::User;
+            lib.open_source(crate::complib::Source::User);
             lib.category = None;
             lib.query.clear();
             lib.pick = fams.first().map(|e| e.fam.name.clone());
