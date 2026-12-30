@@ -1,0 +1,68 @@
+# Run by hand after a release is out: builds the MCP bundles from the released archives, adds them
+# to that release and publishes server.json to the official MCP registry. dry_run changes nothing.
+name: publish-mcp
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag, e.g. v2.1.5
+        required: true
+        type: string
+      dry_run:
+        description: Build and check only, upload and publish nothing
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: publish-mcp
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    # one pinned image: a repeat must build the same bytes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # add the .mcpb files to the release
+      id-token: write # registry login for the organisation namespace (OIDC)
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ inputs.tag }}
+      PUBLISHER_VERSION: v1.8.61
+      PUBLISHER_SHA256: 039c203f359a4546175ff29586e998707c988c74d8dc50e632259abf8dd82be5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag }}
+          persist-credentials: false
+      - name: The tag is a published release
+        run: python3 packaging/mcp/publish.py release "$TAG"
+      - name: Fetch the released archives and check their hashes
+        run: |
+          mkdir release
+          gh release download "$TAG" -D release \
+            -p '*-windows-x64.zip' -p '*-linux-x64.tar.gz' -p '*-linux-arm64-beta.tar.gz' \
+            -p '*-macos-x64-beta.tar.gz' -p '*-macos-arm64-beta.tar.gz' -p SHA256SUMS.txt
+          (cd release && sha256sum --strict --check --ignore-missing SHA256SUMS.txt)
+          for f in release/*.zip release/*.tar.gz; do grep -qF " ${f#release/}" release/SHA256SUMS.txt; done
+      - name: Build and check the bundles and server.json
+        run: |
+          one() { ls release/*"$1"; }
+          python3 packaging/mcp/build.py --version "${TAG#v}" --out dist --smoke linux-x64 \
+            --dist windows-x64="$(one -windows-x64.zip)" \
+            --dist linux-x64="$(one -linux-x64.tar.gz)" \
+            --dist linux-arm64="$(one -linux-arm64-beta.tar.gz)" \
+            --dist macos-x64="$(one -macos-x64-beta.tar.gz)" \
+            --dist macos-arm64="$(one -macos-arm64-beta.tar.gz)"
+      - name: Validate server.json with the registry's tool
+        run: |
+          curl -fsSLo publisher.tar.gz "https://github.com/modelcontextprotocol/registry/releases/download/$PUBLISHER_VERSION/mcp-publisher_linux_amd64.tar.gz"
+          echo "$PUBLISHER_SHA256  publisher.tar.gz" | sha256sum --check
+          tar xzf publisher.tar.gz mcp-publisher
+          ./mcp-publisher validate dist/server.json
+      - name: Upload and publish
+        run: python3 packaging/mcp/publish.py send "$TAG" dist ${{ !inputs.dry_run && '--go' || '' }}
