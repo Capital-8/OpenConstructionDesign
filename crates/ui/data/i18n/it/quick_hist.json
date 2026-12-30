@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Nessuna selezione precedente",
  "quick.sets.name": "Gruppo",
  "quick.sets.empty": "Nulla da salvare: la selezione è vuota",
+ "quick.sets.left": "{n} elementi del gruppo non sono stati trovati e sono esclusi",
  "quick.sets.saved": "Salvato “{name}” ({n})",
  "quick.sets.none": "Nessun gruppo salvato",
  "quick.clip.copied": "Parametri copiati",

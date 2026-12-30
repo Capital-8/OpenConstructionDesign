@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "이전 선택이 없습니다",
  "quick.sets.name": "세트",
  "quick.sets.empty": "저장할 내용이 없습니다: 선택이 비어 있음",
+ "quick.sets.left": "세트의 요소 {n}개를 찾을 수 없어 제외했습니다",
  "quick.sets.saved": "“{name}” 저장됨 ({n})",
  "quick.sets.none": "저장된 세트가 없습니다",
  "quick.clip.copied": "매개변수 복사됨",

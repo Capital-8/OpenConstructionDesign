@@ -657,6 +657,7 @@ fn h_set_save(app: &mut EditorApp) {
     let base = app.sh.cat.t("quick.sets.name");
     let sel = app.ed.selection.clone();
     let i = app.quick.sets.save(&base, app.ed.level, &sel);
+    app.quick.sets.stamp(i, &app.ed);
     sync_sets(app);
     let name = app.quick.sets.list[i].name.clone();
     let n = sel.len().to_string();

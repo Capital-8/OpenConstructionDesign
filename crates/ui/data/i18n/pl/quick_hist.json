@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Brak poprzedniego zaznaczenia",
  "quick.sets.name": "Zestaw",
  "quick.sets.empty": "Nic do zapisania: zaznaczenie jest puste",
+ "quick.sets.left": "Nie znaleziono elementów zestawu: {n}. Pominięto je",
  "quick.sets.saved": "Zapisano „{name}” ({n})",
  "quick.sets.none": "Brak zapisanych zestawów",
  "quick.clip.copied": "Skopiowano parametry",
