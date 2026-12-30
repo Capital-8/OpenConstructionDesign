@@ -70,7 +70,7 @@ fn count(a: &J) -> Result<usize, String> {
 }
 
 /// Detached dimensions an answer names; their count is always whole.
-const DETACHED_MAX: usize = 12;
+const DETACHED_MAX: usize = ddc_ai::limits::DETACHED_REFS.us();
 
 /// Adds the item; the answer names every element it created, such as `wall:12`.
 pub(super) fn add_op(c: &mut Core, a: &J, cx: &CallCx<'_>, op: PlanOp) -> Result<Done, String> {
