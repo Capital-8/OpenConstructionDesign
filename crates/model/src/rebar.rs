@@ -1144,6 +1144,12 @@ fn strip_host(parts: &[crate::struct_ext::Part], id: i64) -> Result<(i64, Frame,
     Ok((p.level, f, Geo::Plate { rings: vec![local], t: z1 - z0 }))
 }
 
+/// Origin and plan axes the free bars of a strip footing are measured in.
+pub(crate) fn strip_frame(db: &Connection, id: i64) -> Result<Option<(V3, V3, V3)>, Error> {
+    let strips = crate::footings::build(db, &[])?;
+    Ok(strip_host(&strips, id).ok().map(|(_, f, _)| (f.o, f.ex, f.ey)))
+}
+
 /// A bored pile (a round pad footing with no column) as a column that stands on its foot.
 fn pile_host(db: &Connection, id: i64) -> Result<Result<(i64, Frame, Geo), &'static str>, Error> {
     let row = db
@@ -3298,6 +3304,36 @@ mod tests {
         let crate::Target::Beam(n) = out[0] else { panic!("{out:?}") };
         assert_eq!(ends(&m, "beam", n), vec![[0.5, -0.08, 0.1, 5.0, -0.08, 0.1]]);
         assert_eq!(ends(&m, "beam", beam), vec![[0.5, 0.08, 0.1, 5.0, 0.08, 0.1]]);
+    }
+
+    #[test]
+    fn a_mirrored_strip_footing_has_its_free_bars_mirrored() {
+        let (mut m, l0, _) = setup();
+        let spec = StripFootingSpec {
+            level: l0,
+            wall: None,
+            a: (1.0, 1.0),
+            b: (4.0, 5.0),
+            bulge: 0.0,
+            width: 1.2,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: -0.6,
+            material: "Concrete".into(),
+        };
+        let strip = m.add_strip_footings(&[spec]).unwrap()[0];
+        let t = rtype(&m, 12).id;
+        let id = m.add_rebar_sets(&[set("strip_footing", strip, t, free((0.5, 0.2, 0.1), (3.0, 0.2, 0.1)))]).unwrap()[0];
+        let out = m.mirror_elements(&[crate::Target::StripFooting(strip)], (0.0, 0.0), (1.0, 0.0), true).unwrap();
+        let crate::Target::StripFooting(n) = out[0] else { panic!("{out:?}") };
+        let new = m.rebar_sets_of("strip_footing", Some(n)).unwrap()[0].id;
+        let span = |id: i64, side: f64| {
+            points(&m, id).iter().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| {
+                [b[0].min(p.x), b[1].min(side * p.y), b[2].max(p.x), b[3].max(side * p.y)]
+            })
+        };
+        let (was, is) = (span(id, -1.0), span(new, 1.0));
+        assert!(was.iter().zip(&is).all(|(a, b)| (a - b).abs() < 0.005), "{was:?} {is:?}");
     }
 
     #[test]
