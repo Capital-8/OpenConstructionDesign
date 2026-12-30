@@ -293,7 +293,8 @@ fn h_save_copy(a: &mut EditorApp) {
         status(a, "ai.copy.same");
         return;
     }
-    // the copy carries the placed drawings as they are now
+    // the copy carries the typed text and the placed drawings as they are now
+    commit_typed(a);
     if let Err(e) = crate::drawing::store::persist(a) {
         save_failed(a, &e, Again::Copy);
         return;
@@ -2409,6 +2410,23 @@ mod tests {
         wait_for_job(&mut a);
         let level = a.ed.level;
         assert_eq!(notes(&Model::open_copy(file.to_str().unwrap()).unwrap(), level), ["Beam over"]);
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    #[test]
+    fn a_note_still_being_typed_is_in_a_saved_copy() {
+        use crate::file_pick::{clear_script, script_picks};
+        let (mut a, d) = app("typedcopy");
+        std::fs::create_dir_all(&d).unwrap();
+        // no question box in a test
+        crate::shot_press::set_screenshot_mode(true);
+        let copy = d.join(format!("copy.{}", ddc_model::PROJECT_EXT));
+        script_picks(vec![copy.clone()]);
+        typing_a_note(&mut a, "Beam over");
+        h_save_copy(&mut a);
+        clear_script();
+        let level = a.ed.level;
+        assert_eq!(notes(&Model::open_copy(copy.to_str().unwrap()).unwrap(), level), ["Beam over"]);
         let _ = std::fs::remove_dir_all(d);
     }
 
