@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Zbrojenie wszystkich elementów betonowych",
  "api.cmd.size_foundations": "Fundamenty pod słupami i ścianami na podstawie obciążenia i gruntu",
  "api.cmd.size_members": "Przekroje słupów i belek na podstawie rozpiętości i obciążenia",
- "api.cmd.verify_values": "Oznacz jako sprawdzone wartości wpisane przez asystenta AI"
+ "api.cmd.verify_values": "Oznacz jako sprawdzone wartości wpisane przez asystenta AI",
+ "api.cmd.list_unused": "Oczyść nieużywane: Typy ścian, Typy stropów, Typy przekrojów, Typy komponentów, Rodziny, Materiały",
+ "api.cmd.purge_unused": "Oczyść nieużywane"
 }

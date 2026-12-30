@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "所有混凝土构件的配筋",
  "api.cmd.size_foundations": "根据荷载和土质生成柱和墙下基础",
  "api.cmd.size_members": "根据跨度和荷载确定柱和梁的截面",
- "api.cmd.verify_values": "将 AI 助手写入的值标记为已核对"
+ "api.cmd.verify_values": "将 AI 助手写入的值标记为已核对",
+ "api.cmd.list_unused": "清理未使用项: 墙体类型, 楼板类型, 截面类型, 构件类型, 族, 材质",
+ "api.cmd.purge_unused": "清理未使用项"
 }

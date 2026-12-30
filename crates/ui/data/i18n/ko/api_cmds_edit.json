@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "모든 콘크리트 부재의 배근",
  "api.cmd.size_foundations": "하중과 지반에 따른 기둥 및 벽 아래 기초",
  "api.cmd.size_members": "경간과 하중에 따른 기둥 및 보 단면",
- "api.cmd.verify_values": "AI 어시스턴트가 입력한 값을 확인됨으로 표시"
+ "api.cmd.verify_values": "AI 어시스턴트가 입력한 값을 확인됨으로 표시",
+ "api.cmd.list_unused": "미사용 항목 정리: 벽 유형, 바닥 유형, 단면 유형, 구성요소 유형, 패밀리, 재질",
+ "api.cmd.purge_unused": "미사용 항목 정리"
 }

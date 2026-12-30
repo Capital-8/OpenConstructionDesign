@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Penulangan semua elemen beton",
  "api.cmd.size_foundations": "Pondasi di bawah kolom dan dinding dari beban dan tanah",
  "api.cmd.size_members": "Penampang kolom dan balok dari bentang dan beban",
- "api.cmd.verify_values": "Tandai nilai yang ditulis asisten AI sebagai sudah diperiksa"
+ "api.cmd.verify_values": "Tandai nilai yang ditulis asisten AI sebagai sudah diperiksa",
+ "api.cmd.list_unused": "Bersihkan yang tidak digunakan: Tipe dinding, Tipe lantai, Tipe penampang, Tipe komponen, Famili, Material",
+ "api.cmd.purge_unused": "Bersihkan yang tidak digunakan"
 }

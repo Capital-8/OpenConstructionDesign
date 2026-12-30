@@ -42,5 +42,7 @@
  "api.cmd.place_viewport": "Move, rescale or centre a view on a sheet",
  "api.cmd.check_drawings": "Check the drawings against the model",
  "api.cmd.dimension_view": "Height and width dimensions on a section or elevation",
- "api.cmd.set_loads": "Set or remove loads on elements"
+ "api.cmd.set_loads": "Set or remove loads on elements",
+ "api.cmd.list_unused": "Purge unused: Wall types, Floor types, Section types, Component types, Families, Materials",
+ "api.cmd.purge_unused": "Purge unused"
 }

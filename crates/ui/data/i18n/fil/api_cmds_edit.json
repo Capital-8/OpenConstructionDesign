@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Reinforcement ng lahat ng kongkretong miyembro",
  "api.cmd.size_foundations": "Mga pundasyon sa ilalim ng kolum at pader mula sa karga at lupa",
  "api.cmd.size_members": "Mga seksyon ng kolum at biga mula sa span at karga",
- "api.cmd.verify_values": "Markahang nasuri ang mga halagang isinulat ng AI katulong"
+ "api.cmd.verify_values": "Markahang nasuri ang mga halagang isinulat ng AI katulong",
+ "api.cmd.list_unused": "Linisin ang hindi ginagamit: Mga uri ng pader, Mga uri ng sahig, Mga uri ng section, Mga uri ng component, Mga pamilya, Mga materyales",
+ "api.cmd.purge_unused": "Linisin ang hindi ginagamit"
 }

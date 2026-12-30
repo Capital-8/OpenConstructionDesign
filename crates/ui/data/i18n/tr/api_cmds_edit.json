@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Tüm betonarme elemanların donatısı",
  "api.cmd.size_foundations": "Yük ve zemine göre kolon ve duvar altı temelleri",
  "api.cmd.size_members": "Açıklık ve yüke göre kolon ve kiriş kesitleri",
- "api.cmd.verify_values": "AI asistanının yazdığı değerleri kontrol edildi olarak işaretle"
+ "api.cmd.verify_values": "AI asistanının yazdığı değerleri kontrol edildi olarak işaretle",
+ "api.cmd.list_unused": "Kullanılmayanları temizle: Duvar tipleri, Döşeme tipleri, Kesit tipleri, Bileşen tipleri, Aileler, Malzemeler",
+ "api.cmd.purge_unused": "Kullanılmayanları temizle"
 }

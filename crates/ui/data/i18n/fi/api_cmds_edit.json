@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Kaikkien betonielementtien raudoitus",
  "api.cmd.size_foundations": "Perustukset pilarien ja seinien alle kuorman ja maaperän mukaan",
  "api.cmd.size_members": "Pilarien ja palkkien poikkileikkaukset jännevälin ja kuorman mukaan",
- "api.cmd.verify_values": "Merkitse tekoälyavustajan kirjoittamat arvot tarkistetuiksi"
+ "api.cmd.verify_values": "Merkitse tekoälyavustajan kirjoittamat arvot tarkistetuiksi",
+ "api.cmd.list_unused": "Tyhjennä käyttämättömät: Seinätyypit, Lattiatyypit, Profiilityypit, Komponenttityypit, Perheet, Materiaalit",
+ "api.cmd.purge_unused": "Tyhjennä käyttämättömät"
 }

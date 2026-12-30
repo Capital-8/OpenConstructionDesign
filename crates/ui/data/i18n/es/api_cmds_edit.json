@@ -84,5 +84,7 @@
  "api.cmd.size_foundations": "Cimentación bajo pilares y muros según carga y suelo",
  "api.cmd.connect_frame": "Uniones en todos los extremos de una estructura",
  "api.cmd.reinforce_members": "Armadura de todos los elementos de hormigón",
- "api.cmd.set_loads": "Asignar o quitar cargas en elementos"
+ "api.cmd.set_loads": "Asignar o quitar cargas en elementos",
+ "api.cmd.list_unused": "Depurar no utilizados: Tipos de muro, Tipos de forjado, Tipos de sección, Tipos de componente, Familias, Materiales",
+ "api.cmd.purge_unused": "Depurar no utilizados"
 }

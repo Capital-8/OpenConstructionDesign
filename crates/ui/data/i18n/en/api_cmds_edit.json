@@ -84,5 +84,7 @@
  "api.cmd.size_foundations": "Foundations under columns and walls from load and soil",
  "api.cmd.connect_frame": "Connections at every member end of a frame",
  "api.cmd.reinforce_members": "Reinforcement of all concrete members",
- "api.cmd.set_loads": "Set or remove loads on elements"
+ "api.cmd.set_loads": "Set or remove loads on elements",
+ "api.cmd.list_unused": "Purge unused: Wall types, Floor types, Section types, Component types, Families, Materials",
+ "api.cmd.purge_unused": "Purge unused"
 }

@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Armaduras de todos os elementos de betão",
  "api.cmd.size_foundations": "Fundações sob pilares e paredes a partir das cargas e do solo",
  "api.cmd.size_members": "Secções de pilares e vigas a partir do vão e da carga",
- "api.cmd.verify_values": "Marcar como verificados os valores escritos pelo assistente de IA"
+ "api.cmd.verify_values": "Marcar como verificados os valores escritos pelo assistente de IA",
+ "api.cmd.list_unused": "Limpar não utilizados: Tipos de parede, Tipos de laje, Tipos de secção, Tipos de componente, Famílias, Materiais",
+ "api.cmd.purge_unused": "Limpar não utilizados"
 }

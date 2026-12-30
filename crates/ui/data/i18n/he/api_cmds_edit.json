@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "זיון של כל אלמנטי הבטון",
  "api.cmd.size_foundations": "יסודות מתחת לעמודים וקירות לפי עומס וקרקע",
  "api.cmd.size_members": "חתכים לעמודים וקורות לפי מפתח ועומס",
- "api.cmd.verify_values": "סמן כנבדקים ערכים שכתב עוזר ה-AI"
+ "api.cmd.verify_values": "סמן כנבדקים ערכים שכתב עוזר ה-AI",
+ "api.cmd.list_unused": "ניקוי שאינו בשימוש: סוגי קירות, סוגי רצפות, סוגי חתכים, סוגי רכיבים, משפחות, חומרים",
+ "api.cmd.purge_unused": "ניקוי שאינו בשימוש"
 }

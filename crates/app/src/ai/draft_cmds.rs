@@ -45,6 +45,8 @@ pub enum DraftAct {
     /// Styles by name on dimensions, notes and whole plans; `all`: on every one of the project.
     Style { refs: Vec<ElRef>, all: bool, dim: Option<String>, text: Option<String> },
     DeleteDims { refs: Vec<ElRef> },
+    /// Unused types, families and materials, as "table:id" from list_unused.
+    Purge { items: Vec<String> },
 }
 
 /// A resolved step: every id fixed on the copy, so Apply replays exactly the preview.
@@ -58,6 +60,7 @@ pub enum DraftStep {
     Paste { items: Vec<(String, i64)>, level: i64, levels: Vec<i64>, by: P2 },
     Style(StyleStep),
     DeleteDims(Vec<i64>),
+    Purge(Vec<(String, i64)>),
 }
 
 /// The styles to give and who takes them; an empty list takes none.
@@ -412,6 +415,19 @@ pub fn delete_dims(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String>
     Ok(done)
 }
 
+/// `purge_unused`: what Purge unused in the window removes, the items named one by one.
+pub fn purge_unused(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let items: Vec<String> = a["items"].as_array().into_iter().flatten().filter_map(J::as_str).map(|s| s.trim().to_string()).collect();
+    if items.is_empty() {
+        return Err(bad("items", "name what to remove, as list_unused gives it"));
+    }
+    let n = items.len();
+    let mut done = add_op(c, a, cx, PlanOp::Tool(ToolAct::Draft(DraftAct::Purge { items })))?;
+    // `changes` counts elements only
+    done.reply.text = super::modify_cmds::with_json(&done.reply.text, "purged", &json!(n));
+    Ok(done)
+}
+
 // ---------- compile and run ----------
 
 /// Everything on the plan of `level` that can wear a style: dimensions and notes.
@@ -626,6 +642,25 @@ pub fn resolve(cx: &mut CompileCx<'_>, act: &DraftAct) -> Result<DraftStep, Plan
             cx.declared.extend(ids.iter().map(|i| ("dim".to_string(), *i)));
             DraftStep::DeleteDims(ids.into_iter().collect())
         }
+        DraftAct::Purge { items } => {
+            let m = &cx.ed.model;
+            let unused = m.purge_candidates().map_err(|e| PlanError(e.to_string()))?;
+            let mut chosen = vec![];
+            for name in items {
+                let found = unused.iter().find(|i| format!("{}:{}", i.table, i.id) == *name);
+                let Some(i) = found else {
+                    return Err(PlanError(format!("{name} is in use, kept as the last of its kind or missing: see list_unused")));
+                };
+                chosen.push(i.clone());
+            }
+            let plan = m.purge_plan(&chosen).map_err(|e| PlanError(e.to_string()))?;
+            if let Some(kept) = chosen.iter().find(|i| !plan.contains(i)) {
+                return Err(PlanError(format!("{}:{} stays while one of its types is not in items: add all of them or leave the family out", kept.table, kept.id)));
+            }
+            let rows: Vec<(String, i64)> = plan.iter().map(|i| (i.table.to_string(), i.id)).collect();
+            cx.declared.extend(rows.iter().cloned());
+            DraftStep::Purge(rows)
+        }
     })
 }
 
@@ -658,6 +693,12 @@ pub fn run(m: &mut Model, s: &DraftStep) -> Result<Made, ddc_model::Error> {
         }
         DraftStep::DeleteDims(ids) => {
             m.delete_dims(ids)?;
+            vec![]
+        }
+        DraftStep::Purge(rows) => {
+            let mut chosen = m.purge_candidates()?;
+            chosen.retain(|i| rows.iter().any(|r| r.0 == i.table && r.1 == i.id));
+            m.purge_unused(&chosen)?;
             vec![]
         }
         DraftStep::Style(s) => {

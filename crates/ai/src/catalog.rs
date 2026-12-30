@@ -1012,6 +1012,14 @@ fn replace_text() -> Schema {
     ])
 }
 
+fn purge_unused() -> Schema {
+    obj(vec![
+        ("title", title()),
+        ("why", why()),
+        ("items", desc("What to remove, each as list_unused gives it: wall_type:3, comp_family:7", arr_max(str_max(60), 2000))),
+    ])
+}
+
 fn list_groups() -> Schema {
     obj(vec![("group", opt(desc("group:ID or a name: only this group", str_max(80))))])
 }
@@ -3639,6 +3647,8 @@ static CATALOG: &[ToolSpec] = &[
     propose("set_view_visibility", "Plan: show or hide a category in one view; the view keeps it and its sheets and prints follow. One undo step.", set_view_visibility).plan_item().with_effect(Effect::Overwrites),
     read("list_hidden", "What is hidden by hand in one view (Apply to view): the elements as category:ID and annotations as anno:ID.", list_hidden),
     propose("set_view_hidden", "Plan: hide elements in one view only, or show everything hidden in it again; the view keeps it and its sheets and prints follow, schedules do not. One undo step.", set_view_hidden).plan_item().with_effect(Effect::Overwrites),
+    read("list_unused", "Unused wall, floor and section types, component types, families and materials: what Purge unused would offer. Read it, tell the person, then purge_unused.", no_args),
+    propose("purge_unused", "Plan: remove unused types, families and materials named from list_unused, as Purge unused does. One undo step; a large removal waits for the person's confirmation.", purge_unused).plan_item().with_effect(Effect::Overwrites),
     read("list_groups", "Element groups: id, name, and each instance with its level, centre and members (group_inst:ID, wall:5).", list_groups),
     read("list_boundary_links", "Edges of the outline sketch of a floor, roof, ceiling or shaft: index, ends, and for an edge that follows a wall its wall, offset and state (linked, source_lost, cannot_follow).", list_boundary_links),
     propose("edit_boundary_links", "Plan: outline edges that follow walls, as Pick walls, Whole loop, Re-pick and Unlink edge in the sketch and the floor's Unlink and Accept lost do. One undo step.", edit_boundary_links).plan_item().with_effect(Effect::Overwrites),
@@ -4232,6 +4242,7 @@ mod tests {
             "set_display_units",
             "set_view_visibility",
             "set_view_hidden",
+            "purge_unused",
             "edit_boundary_links",
             "tag_elements",
             "replace_text",
@@ -4319,6 +4330,7 @@ mod tests {
     // Every tool by access. The catalog totals are derived from these lists, so a new tool
     // adds one line here and no shared count changes.
     const CONTRACT_READS: &[&str] = &[
+        "list_unused",
         "set_3d_view",
         "underlay_on_sheets",
         "place_underlay",
@@ -4412,6 +4424,7 @@ mod tests {
         "family_export",
     ];
     const CONTRACT_WRITES: &[&str] = &[
+        "purge_unused",
         "distribute_openings",
         "set_view_props",
         "create_section",

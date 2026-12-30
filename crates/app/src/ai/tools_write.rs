@@ -107,6 +107,7 @@ pub const HANDLERS: [(&str, Handler); 111] = [
     (ddc_ai::catalog::UNDERLAY_DETAIL, super::attach::underlay_detail),
     (ddc_ai::catalog::PLAN_FROM_IMAGE, super::plan_read::plan_from_image),
     ("delete_elements", delete_elements),
+    ("purge_unused", super::draft_cmds::purge_unused),
     ("create_type", create_type),
     ("add_param", add_param),
     ("load_family", load_family),

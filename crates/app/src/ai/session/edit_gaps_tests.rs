@@ -855,3 +855,20 @@ fn dimensions_and_texts_take_a_style_from_the_tool_as_from_the_panel() {
     fx.ed.undo();
     assert_eq!(worn(&fx.ed.model), (set(None), set(None), set(None)));
 }
+
+#[test]
+fn purge_unused_lists_first_and_removes_what_was_named() {
+    let fx = fixture();
+    let found = fx.ed.model.purge_candidates().unwrap();
+    let first = found.iter().find(|i| i.table != "comp_family").expect("the fixture has an unused type");
+    let name = format!("{}:{}", first.table, first.id);
+    let mut r = PureRun::of_editor(&fx.ed, "purge");
+    let o = r.call("list_unused", &json!({}));
+    assert!(!o.is_error && o.text.contains(&name), "{}", o.text);
+    let o = r.call("purge_unused", &json!({"title": "t", "items": ["wall_type:999999"]}));
+    assert!(o.is_error && o.text.contains("list_unused"), "{}", o.text);
+    let o = r.call("purge_unused", &json!({"title": "t", "items": [name.clone()]}));
+    assert!(!o.is_error && o.text.contains("\"purged\":1"), "{}", o.text);
+    let left = r.core.ed.model.purge_candidates().unwrap();
+    assert!(!left.iter().any(|i| format!("{}:{}", i.table, i.id) == name), "{left:?}");
+}

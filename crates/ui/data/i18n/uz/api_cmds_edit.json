@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Barcha beton elementlarni armaturalash",
  "api.cmd.size_foundations": "Yuk va grunt bo'yicha ustun va devorlar ostidagi poydevorlar",
  "api.cmd.size_members": "Oraliq va yuk bo'yicha ustun va to'sinlar kesimlari",
- "api.cmd.verify_values": "AI yordamchisi yozgan qiymatlarni tekshirilgan deb belgilash"
+ "api.cmd.verify_values": "AI yordamchisi yozgan qiymatlarni tekshirilgan deb belgilash",
+ "api.cmd.list_unused": "Ishlatilmaganlarni tozalash: Devor turlari, Qavat turlari, Kesim turlari, Komponent turlari, Oilalar, Materiallar",
+ "api.cmd.purge_unused": "Ishlatilmaganlarni tozalash"
 }

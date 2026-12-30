@@ -51,5 +51,7 @@
  "api.cmd.dimension_view": "Cotas de altura e largura em um corte ou fachada",
  "api.cmd.set_loads": "Definir ou remover cargas em elementos",
  "api.cmd.author_scene": "Criar num único passo uma cena descrita de níveis, divisões, aberturas, pavimentos, coberturas e estrutura",
- "api.cmd.create_room": "Criar uma divisão com as suas paredes, pavimento, portas e janelas num único passo"
+ "api.cmd.create_room": "Criar uma divisão com as suas paredes, pavimento, portas e janelas num único passo",
+ "api.cmd.list_unused": "Limpar não utilizados: Tipos de parede, Tipos de pavimento, Tipos de seção, Tipos de componente, Famílias, Materiais",
+ "api.cmd.purge_unused": "Limpar não utilizados"
 }

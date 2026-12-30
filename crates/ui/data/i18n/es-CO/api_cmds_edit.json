@@ -47,5 +47,7 @@
  "api.cmd.place_viewport": "Mover, reescalar o centrar una vista en una plancha",
  "api.cmd.check_drawings": "Comprobar los planos con el modelo",
  "api.cmd.dimension_view": "Cotas de altura y ancho en un corte o fachada",
- "api.cmd.set_loads": "Asignar o quitar cargas en elementos"
+ "api.cmd.set_loads": "Asignar o quitar cargas en elementos",
+ "api.cmd.list_unused": "Depurar no utilizados: Tipos de muro, Tipos de forjado, Tipos de sección, Tipos de componente, Familias, Materiales",
+ "api.cmd.purge_unused": "Depurar no utilizados"
 }

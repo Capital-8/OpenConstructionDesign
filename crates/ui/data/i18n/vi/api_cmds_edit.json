@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Bố trí cốt thép cho mọi cấu kiện bê tông",
  "api.cmd.size_foundations": "Móng dưới cột và tường theo tải trọng và đất nền",
  "api.cmd.size_members": "Tiết diện cột và dầm theo nhịp và tải trọng",
- "api.cmd.verify_values": "Đánh dấu các giá trị do trợ lý AI ghi là đã kiểm tra"
+ "api.cmd.verify_values": "Đánh dấu các giá trị do trợ lý AI ghi là đã kiểm tra",
+ "api.cmd.list_unused": "Dọn dẹp mục không dùng: Kiểu tường, Kiểu sàn, Kiểu tiết diện, Kiểu cấu kiện, Họ cấu kiện, Vật liệu",
+ "api.cmd.purge_unused": "Dọn dẹp mục không dùng"
 }

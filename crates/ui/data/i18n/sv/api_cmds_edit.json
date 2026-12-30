@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Armering av alla betongelement",
  "api.cmd.size_foundations": "Fundament under pelare och väggar utifrån last och mark",
  "api.cmd.size_members": "Tvärsnitt för pelare och balkar utifrån spännvidd och last",
- "api.cmd.verify_values": "Markera värden skrivna av AI-assistenten som kontrollerade"
+ "api.cmd.verify_values": "Markera värden skrivna av AI-assistenten som kontrollerade",
+ "api.cmd.list_unused": "Rensa oanvända: Väggtyper, Golvtyper, Stomdelstyper, Komponenttyper, Familjer, Material",
+ "api.cmd.purge_unused": "Rensa oanvända"
 }

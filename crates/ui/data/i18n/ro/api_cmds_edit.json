@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Armarea tuturor elementelor din beton",
  "api.cmd.size_foundations": "Fundații sub stâlpi și pereți după încărcare și sol",
  "api.cmd.size_members": "Secțiuni pentru stâlpi și grinzi după deschidere și încărcare",
- "api.cmd.verify_values": "Marcați ca verificate valorile scrise de asistentul IA"
+ "api.cmd.verify_values": "Marcați ca verificate valorile scrise de asistentul IA",
+ "api.cmd.list_unused": "Curăță cele nefolosite: Tipuri de pereți, Tipuri de pardoseli, Tipuri de secțiuni, Tipuri de elemente, Familii, Materiale",
+ "api.cmd.purge_unused": "Curăță cele nefolosite"
 }

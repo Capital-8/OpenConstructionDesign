@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Výztuž všech betonových prvků",
  "api.cmd.size_foundations": "Základy pod sloupy a stěnami podle zatížení a zeminy",
  "api.cmd.size_members": "Průřezy sloupů a trámů podle rozpětí a zatížení",
- "api.cmd.verify_values": "Označit hodnoty zapsané AI asistentem jako zkontrolované"
+ "api.cmd.verify_values": "Označit hodnoty zapsané AI asistentem jako zkontrolované",
+ "api.cmd.list_unused": "Vyčistit nepoužité: Typy stěn, Typy podlah, Typy profilů, Typy komponent, Rodiny, Materiály",
+ "api.cmd.purge_unused": "Vyčistit nepoužité"
 }

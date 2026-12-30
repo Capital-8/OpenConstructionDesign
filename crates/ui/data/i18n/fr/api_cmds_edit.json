@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Ferraillage de tous les éléments en béton",
  "api.cmd.size_foundations": "Fondations sous poteaux et murs d'après les charges et le sol",
  "api.cmd.size_members": "Sections des poteaux et des poutres d'après la portée et la charge",
- "api.cmd.verify_values": "Marquer comme vérifiées les valeurs écrites par l'assistant IA"
+ "api.cmd.verify_values": "Marquer comme vérifiées les valeurs écrites par l'assistant IA",
+ "api.cmd.list_unused": "Purger les éléments inutilisés: Types de murs, Types de planchers, Types de profilés, Types de composants, Familles, Matériaux",
+ "api.cmd.purge_unused": "Purger les éléments inutilisés"
 }

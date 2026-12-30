@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Armatura di tutti gli elementi in calcestruzzo",
  "api.cmd.size_foundations": "Fondazioni sotto pilastri e muri in base a carichi e terreno",
  "api.cmd.size_members": "Sezioni di pilastri e travi in base a luce e carico",
- "api.cmd.verify_values": "Segnare come verificati i valori scritti dall'assistente IA"
+ "api.cmd.verify_values": "Segnare come verificati i valori scritti dall'assistente IA",
+ "api.cmd.list_unused": "Elimina non utilizzati: Tipi di muro, Tipi di pavimento, Tipi di sezione, Tipi di componente, Famiglie, Materiali",
+ "api.cmd.purge_unused": "Elimina non utilizzati"
 }

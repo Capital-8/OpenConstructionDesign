@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Kõigi betoonelementide armeerimine",
  "api.cmd.size_foundations": "Vundamendid postide ja seinte alla koormuse ja pinnase järgi",
  "api.cmd.size_members": "Postide ja talade ristlõiked ava ja koormuse järgi",
- "api.cmd.verify_values": "Märkige tehisaru abilise kirjutatud väärtused kontrollituks"
+ "api.cmd.verify_values": "Märkige tehisaru abilise kirjutatud väärtused kontrollituks",
+ "api.cmd.list_unused": "Puhasta kasutamata: Seinatüübid, Põranda tüübid, Lõike tüübid, Komponendi tüübid, Perekonnad, Materjalid",
+ "api.cmd.purge_unused": "Puhasta kasutamata"
 }

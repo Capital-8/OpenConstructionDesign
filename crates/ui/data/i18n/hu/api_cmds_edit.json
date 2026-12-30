@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Az összes betonelem vasalása",
  "api.cmd.size_foundations": "Alapok a pillérek és falak alá a teher és a talaj alapján",
  "api.cmd.size_members": "Pillér- és gerendakeresztmetszetek a fesztáv és a teher alapján",
- "api.cmd.verify_values": "Az MI-asszisztens által beírt értékek megjelölése ellenőrzöttként"
+ "api.cmd.verify_values": "Az MI-asszisztens által beírt értékek megjelölése ellenőrzöttként",
+ "api.cmd.list_unused": "Nem használt elemek tisztítása: Faltípusok, Padlótípusok, Szelvénytípusok, Elemtípusok, Családok, Anyagok",
+ "api.cmd.purge_unused": "Nem használt elemek tisztítása"
 }

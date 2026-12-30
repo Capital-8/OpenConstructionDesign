@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Armering av alle betongelementer",
  "api.cmd.size_foundations": "Fundamenter under søyler og vegger ut fra last og grunn",
  "api.cmd.size_members": "Tverrsnitt for søyler og bjelker ut fra spennvidde og last",
- "api.cmd.verify_values": "Merk verdier skrevet av AI-assistenten som kontrollert"
+ "api.cmd.verify_values": "Merk verdier skrevet av AI-assistenten som kontrollert",
+ "api.cmd.list_unused": "Rydd ubrukte: Veggtyper, Gulvtyper, Snitttyper, Komponenttyper, Familier, Materialer",
+ "api.cmd.purge_unused": "Rydd ubrukte"
 }

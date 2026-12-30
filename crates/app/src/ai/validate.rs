@@ -897,13 +897,20 @@ pub fn mass_delete_of(m: &Model, t: &Tally) -> Option<MassDelete> {
     mass_of(&per).or_else(|| annotations_gone(m, t))
 }
 
-/// Dimensions and tags are judged on their own: counted beside the built elements they would
-/// keep the removal of every element from being a wipe.
+/// Dimensions and tags, and types and families, are judged on their own: counted beside the
+/// built elements they would keep the removal of every element from being a wipe.
 fn annotations_gone(m: &Model, t: &Tally) -> Option<MassDelete> {
-    let (gone, made) = t.per.get("dim").copied().unwrap_or((0, 0));
-    let now: i64 = m.sql().query_row("SELECT count(*) FROM dim", [], |r| r.get(0)).unwrap_or(0);
-    let before = (now.max(0) as usize + gone).saturating_sub(made);
-    (gone > MASS_MIN.max(before * MASS_CATEGORY_PERCENT / 100)).then_some(MassDelete { n: gone, of: before, wipe: false })
+    let gone_of = |tables: &[&str]| {
+        let (mut before, mut gone) = (0usize, 0usize);
+        for table in tables {
+            let (g, made) = t.per.get(*table).copied().unwrap_or((0, 0));
+            let now: i64 = m.sql().query_row(&format!("SELECT count(*) FROM \"{table}\""), [], |r| r.get(0)).unwrap_or(0);
+            before += (now.max(0) as usize + g).saturating_sub(made);
+            gone += g;
+        }
+        (gone > MASS_MIN.max(before * MASS_CATEGORY_PERCENT / 100)).then_some(MassDelete { n: gone, of: before, wipe: false })
+    };
+    gone_of(&["dim"]).or_else(|| gone_of(&ddc_model::PURGE_TABLES))
 }
 
 /// The size of a plan read in pages, counted as [`PlanSize::of`] counts one card (an element's

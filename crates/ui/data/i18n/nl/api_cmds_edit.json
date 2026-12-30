@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Wapening van alle betonelementen",
  "api.cmd.size_foundations": "Funderingen onder kolommen en wanden op basis van belasting en grond",
  "api.cmd.size_members": "Doorsneden voor kolommen en balken op basis van overspanning en belasting",
- "api.cmd.verify_values": "Door de AI-assistent geschreven waarden als gecontroleerd markeren"
+ "api.cmd.verify_values": "Door de AI-assistent geschreven waarden als gecontroleerd markeren",
+ "api.cmd.list_unused": "Ongebruikte opschonen: Wandtypen, Vloertypen, Doorsnedetypen, Componenttypen, Componentfamilies, Materialen",
+ "api.cmd.purge_unused": "Ongebruikte opschonen"
 }

@@ -81,6 +81,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("list_issues", list_issues),
     ("list_hidden", list_hidden),
     ("list_groups", list_groups),
+    ("list_unused", list_unused),
     ("list_boundary_links", list_boundary_links),
     ("find_missing", find_missing),
     ("check_requirements", check_requirements),
@@ -2923,6 +2924,18 @@ fn list_boundary_links(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, St
 }
 
 /// `list_groups`: every group with its instances and their members, as references.
+fn list_unused(c: &mut Core, _a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let found = c.ed.model.purge_candidates().map_err(|e| e.to_string())?;
+    let items: Vec<J> = found
+        .iter()
+        .map(|i| json!({"item": format!("{}:{}", i.table, i.id), "name": super::fmt::text(&i.name), "family": i.family.map(|f| format!("comp_family:{f}"))}))
+        .collect();
+    let mut o = out(c);
+    o.put("count", &json!(items.len()));
+    o.list("unused", &items);
+    Ok(o.finish().into())
+}
+
 fn list_groups(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let m = &c.ed.model;
     let mut all = m.groups().map_err(|e| e.to_string())?;

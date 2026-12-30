@@ -84,5 +84,7 @@
  "api.cmd.reinforce_members": "Armering af alle betonelementer",
  "api.cmd.size_foundations": "Fundamenter under søjler og vægge ud fra last og jordbund",
  "api.cmd.size_members": "Tværsnit for søjler og bjælker ud fra spændvidde og last",
- "api.cmd.verify_values": "Markér værdier skrevet af AI-assistenten som kontrollerede"
+ "api.cmd.verify_values": "Markér værdier skrevet af AI-assistenten som kontrollerede",
+ "api.cmd.list_unused": "Ryd ubrugte: Vægtyper, Gulvtyper, Profiltyper, Komponenttyper, Familier, Materialer",
+ "api.cmd.purge_unused": "Ryd ubrugte"
 }
