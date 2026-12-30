@@ -176,6 +176,19 @@ pub fn set_lens(cam: &mut OrbitCamera, r: &ViewRender) {
     }
 }
 
+/// [`set_lens`] after a settings change: a focal length taken back (0, reset, undo) gives the
+/// view its own angle again, unless a saved view has set another one since.
+pub fn lens_changed(cam: &mut OrbitCamera, was: Option<f64>, r: &ViewRender) {
+    match was {
+        Some(mm) if r.focal_mm.is_none() => {
+            if (cam.fov_y - fov_of(mm)).abs() < 1e-5 {
+                cam.fov_y = OrbitCamera::default().fov_y;
+            }
+        }
+        _ => set_lens(cam, r),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -271,5 +284,21 @@ mod tests {
         assert_eq!((r.ev, r.curve.as_str(), r.vertical_correction, r.dof), (1.0, "aces", true, Some((6.0, 2.0))));
         assert_eq!(parse_words(&r, "reset").unwrap(), ViewRender::default());
         assert!(parse_words(&r, "glow=2").is_err());
+    }
+}
+
+#[cfg(test)]
+mod lens_tests {
+    use super::*;
+
+    #[test]
+    fn a_focal_length_taken_back_gives_the_usual_angle_again() {
+        let mut cam = OrbitCamera::default();
+        let usual = cam.fov_y;
+        let wide = ViewRender { focal_mm: Some(18.0), ..ViewRender::default() };
+        lens_changed(&mut cam, None, &wide);
+        assert!(cam.fov_y > usual);
+        lens_changed(&mut cam, wide.focal_mm, &ViewRender::default());
+        assert_eq!(cam.fov_y, usual);
     }
 }
