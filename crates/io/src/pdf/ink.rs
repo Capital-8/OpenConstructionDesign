@@ -23,13 +23,13 @@ fn grey(c: [u8; 3]) -> u8 {
 }
 
 impl Ink {
-    /// The colour of a line or a text. In black and white a grey one stays: hatching, halftones
-    /// and white lettering are meant so.
+    /// The colour of a line or a text. In black and white a grey or a tint (no channel below half)
+    /// keeps its grey: hatching, halftones and white lettering are meant so.
     pub fn line(self, c: [u8; 3]) -> [u8; 3] {
         match self {
             Ink::Colour => c,
             Ink::Grey => [grey(c); 3],
-            Ink::Black if c[0] == c[1] && c[1] == c[2] => c,
+            Ink::Black if (c[0] == c[1] && c[1] == c[2]) || c.iter().all(|v| *v >= 127) => [grey(c); 3],
             Ink::Black => [0; 3],
         }
     }
@@ -92,5 +92,7 @@ mod tests {
         }
         assert_eq!(Ink::Grey.line(red), [g; 3]);
         assert_eq!(Ink::Colour.line(red), red);
+        assert_eq!(Ink::Black.line([255, 137, 137]), [grey([255, 137, 137]); 3], "a halftone stays one");
+        assert_eq!(Ink::Black.line([255, 255, 0]), [0; 3]);
     }
 }

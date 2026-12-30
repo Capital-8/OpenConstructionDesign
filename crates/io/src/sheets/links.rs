@@ -117,6 +117,29 @@ impl SetIndex {
         Ok(())
     }
 
+    /// [`add_page`](Self::add_page) for a sheet split over `w`×`h` mm pages: each page carries
+    /// the part of every link it shows, and a bookmark opens the page its place is on.
+    pub fn add_tiles<W: Write>(&mut self, book: &mut PdfBook<W>, id: i64, page: &crate::pdf::Sheet, links: &[SheetLink], size: (f64, f64)) -> Result<(), crate::pdf::PdfError> {
+        let (w, h) = size;
+        let origins = crate::pdf::tile_origins(page.width_mm, page.height_mm, w, h);
+        let first = book.page_count();
+        for (tile, o) in crate::pdf::tiles(page, w, h).iter().zip(&origins) {
+            for l in links {
+                if let (Some(to), Some(rect)) = (self.target(l), on_tile(l.rect, *o, size)) {
+                    book.link_on_next_page(rect, to);
+                }
+            }
+            book.add_page(tile)?;
+        }
+        for (k, share) in self.of_sheet.get(&id).into_iter().flatten() {
+            let y = page.height_mm * share;
+            let at = origins.iter().position(|o| o[1] <= y && y <= o[1] + h).unwrap_or(0);
+            let p = &mut self.places[*k];
+            (p.page, p.y) = (first + at, y - origins[at][1]);
+        }
+        Ok(())
+    }
+
     /// The bookmarks and the page names of the finished book.
     pub fn finish<W: Write>(self, book: &mut PdfBook<W>) {
         let mut names = vec![String::new(); book.page_count()];
@@ -128,6 +151,13 @@ impl SetIndex {
         book.set_page_names(names);
         book.set_places(self.places);
     }
+}
+
+/// The part of the link rectangle `r` ([x, y, w, h] of the sheet) seen on the page at `o`.
+fn on_tile(r: [f64; 4], o: [f64; 2], size: (f64, f64)) -> Option<[f64; 4]> {
+    let (x0, y0) = ((r[0] - o[0]).max(0.0), (r[1] - o[1]).max(0.0));
+    let (x1, y1) = ((r[0] + r[2] - o[0]).min(size.0), (r[1] + r[3] - o[1]).min(size.1));
+    (x1 > x0 && y1 > y0).then(|| [x0, y0, x1 - x0, y1 - y0])
 }
 
 /// The sheet each view placed on a set is cut from or called out on: a section or an elevation is
@@ -169,4 +199,17 @@ pub(super) fn origins(m: &Model) -> Result<BTreeMap<i64, (i64, String)>, SheetEr
         }
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tile_tests {
+    use super::on_tile;
+
+    #[test]
+    fn a_link_shows_on_every_page_that_shows_its_rectangle() {
+        let r = [400.0, 10.0, 30.0, 20.0];
+        assert_eq!(on_tile(r, [0.0, 0.0], (420.0, 297.0)), Some([400.0, 10.0, 20.0, 20.0]));
+        assert_eq!(on_tile(r, [410.0, 0.0], (420.0, 297.0)), Some([0.0, 10.0, 20.0, 20.0]));
+        assert_eq!(on_tile(r, [0.0, 287.0], (420.0, 297.0)), None);
+    }
 }
