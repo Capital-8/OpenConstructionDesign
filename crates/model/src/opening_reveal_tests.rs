@@ -532,3 +532,57 @@ fn an_earlier_file_gets_an_empty_column() {
     let t: Option<String> = db.query_row("SELECT reveal FROM opening", [], |r| r.get(0)).unwrap();
     assert_eq!(t, None);
 }
+
+/// The question every edit asks takes the same work however many openings have no rule.
+#[cfg(feature = "sql-count")]
+#[test]
+fn asking_for_a_rule_does_not_read_every_opening() {
+    let steps = |n: usize| {
+        let (mut m, _, _, w, _) = one();
+        for k in 1..n {
+            let o = OpeningSpec { along: 3.2 + 0.25 * k as f64, width: 0.2, sill: 0.9, height: 0.5, kind: "window".into() };
+            m.add_opening(w, &o).unwrap();
+        }
+        m.count_sql().unwrap();
+        crate::sql_count::take();
+        assert!(!super::any(&m.db).unwrap());
+        crate::sql_count::take().steps
+    };
+    let few = steps(2);
+    assert!(few > 0);
+    assert_eq!(steps(16), few);
+}
+
+/// A file written without the index gets it on open, once; the format number, the rules and the
+/// quantities stay.
+#[test]
+fn a_file_without_the_reveal_index_gets_it_on_open() {
+    let dir = std::env::temp_dir().join(format!("reveal_index_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("a.ocd").to_string_lossy().into_owned();
+    let count = |m: &Model, what: &str| -> i64 {
+        m.sql().query_row(&format!("SELECT count(*) FROM {what}"), [], |r| r.get(0)).unwrap()
+    };
+    let index = "sqlite_master WHERE type='index' AND name='opening_reveal'";
+    let (w, want, format) = {
+        let mut m = Model::open(&path).unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = wall_type(&mut m, "Clad", &LAYERS);
+        let w = wall(&mut m, lv, wt, (0.0, 0.0), (8.0, 0.0));
+        let o = window(&mut m, w, 2.0);
+        window(&mut m, w, 5.0);
+        m.set_opening_reveal(o, Some(&at_masonry(even(0.05)))).unwrap();
+        assert_eq!(count(&m, index), 1);
+        m.sql().execute_batch("DROP INDEX opening_reveal").unwrap();
+        (w, rows(&m, w), m.schema_version().unwrap())
+    };
+    for _ in 0..2 {
+        let m = Model::open(&path).unwrap();
+        assert_eq!(count(&m, index), 1);
+        assert_eq!(count(&m, "opening INDEXED BY opening_reveal WHERE reveal IS NOT NULL"), 1);
+        assert_eq!(m.schema_version().unwrap(), format);
+        near(&rows(&m, w), &want, "quantities");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
