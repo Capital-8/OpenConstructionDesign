@@ -7,7 +7,9 @@ use super::wire::encode_header_value;
 use crate::secret::Secret;
 use crate::J;
 use serde_json::json;
+use std::collections::HashSet;
 use std::io::{self, BufRead, Read, Write};
+use std::sync::{mpsc, Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 const MAX_LINE: usize = crate::limits::MCP_LINE.us();
@@ -43,7 +45,49 @@ pub struct Opened {
 /// Gets the arguments of `open_project_file`.
 pub type Opener<'a> = dyn FnMut(&J) -> Result<Opened, String> + 'a;
 
+/// What the thread that reads the client needs to pass a cancel on while a call is out.
+#[derive(Default)]
+struct Wire {
+    url: String,
+    bearer: String,
+    session: Option<String>,
+    version: Option<String>,
+    /// Ids the client cancelled: one still waiting in line is not sent.
+    cancelled: HashSet<String>,
+}
+
+fn held(wire: &Mutex<Wire>) -> std::sync::MutexGuard<'_, Wire> {
+    wire.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// `notifications/cancelled` goes to the editor past the line of calls. False: another message.
+fn pass_cancel(wire: &Mutex<Wire>, line: &[u8]) -> bool {
+    let Ok(msg) = serde_json::from_slice::<J>(line) else { return false };
+    if msg["method"] != "notifications/cancelled" {
+        return false;
+    }
+    let (url, bearer, session, version) = {
+        let mut w = held(wire);
+        w.cancelled.insert(msg["params"]["requestId"].to_string());
+        (w.url.clone(), w.bearer.clone(), w.session.clone(), w.version.clone())
+    };
+    if url.is_empty() {
+        return true;
+    }
+    let agent = ureq::AgentBuilder::new().redirects(0).timeout(CONNECT_TIMEOUT).try_proxy_from_env(false).build();
+    let mut req = agent.post(&url).set("Authorization", &bearer).set("Content-Type", "application/json").set("Accept", "application/json, text/event-stream");
+    if let Some(v) = &version {
+        req = req.set("MCP-Protocol-Version", v);
+    }
+    if let Some(s) = &session {
+        req = req.set("Mcp-Session-Id", s);
+    }
+    let _ = req.send_string(&msg.to_string());
+    true
+}
+
 pub(crate) struct Bridge {
+    wire: Arc<Mutex<Wire>>,
     agent: ureq::Agent,
     port: u16,
     url: String,
@@ -100,6 +144,7 @@ impl Bridge {
             .try_proxy_from_env(false)
             .build();
         Bridge {
+            wire: Arc::default(),
             agent,
             port,
             url: format!("http://127.0.0.1:{}/mcp{}", port, if core { "?tools=core" } else if compact { "?tools=compact" } else { "" }),
@@ -116,6 +161,13 @@ impl Bridge {
 
     fn send(&mut self, msg: &J) -> Sent {
         let method = msg["method"].as_str();
+        {
+            let mut w = held(&self.wire);
+            w.url.clone_from(&self.url);
+            w.bearer.clone_from(&self.bearer);
+            w.session.clone_from(&self.session);
+            w.version.clone_from(&self.version);
+        }
         let mut req = self
             .agent
             .post(&self.url)
@@ -327,7 +379,7 @@ fn read_line(input: &mut dyn BufRead, max: usize) -> io::Result<Option<Option<Ve
 }
 
 /// Ends when the input ends. Only protocol messages go to the output.
-pub fn run(cfg: &StdioConfig, input: &mut dyn BufRead, output: &mut dyn Write) -> io::Result<()> {
+pub fn run<R: BufRead + Send + 'static>(cfg: &StdioConfig, input: R, output: &mut dyn Write) -> io::Result<()> {
     let bridge = Bridge::new(cfg.port, Some(cfg.token.clone()), cfg.compact, cfg.core);
     pump(bridge, None, None, input, output)
 }
@@ -335,12 +387,12 @@ pub fn run(cfg: &StdioConfig, input: &mut dyn BufRead, output: &mut dyn Write) -
 /// As `run`, but the token comes from `token`: read at the start, and again when the editor
 /// refuses it, so a renewed token needs no change in the client's configuration. Without a token
 /// yet the bridge still starts and answers the handshake.
-pub fn run_following(
+pub fn run_following<R: BufRead + Send + 'static>(
     port: u16,
     compact: bool,
     core: bool,
     token: &dyn Fn() -> Option<Secret>,
-    input: &mut dyn BufRead,
+    input: R,
     output: &mut dyn Write,
 ) -> io::Result<()> {
     let bridge = Bridge::new(port, token(), compact, core);
@@ -348,13 +400,13 @@ pub fn run_following(
 }
 
 /// `run_following` that also offers `open_project_file` while the editor cannot be reached.
-pub fn run_offering(
+pub fn run_offering<R: BufRead + Send + 'static>(
     port: u16,
     compact: bool,
     core: bool,
     token: &dyn Fn() -> Option<Secret>,
     opener: &mut Opener,
-    input: &mut dyn BufRead,
+    input: R,
     output: &mut dyn Write,
 ) -> io::Result<()> {
     let mut bridge = Bridge::new(port, token(), compact, core);
@@ -362,14 +414,37 @@ pub fn run_offering(
     pump(bridge, Some(token), Some(opener), input, output)
 }
 
-fn pump(
+fn pump<R: BufRead + Send + 'static>(
     mut bridge: Bridge,
     mut reload: Option<&dyn Fn() -> Option<Secret>>,
     mut opener: Option<&mut Opener>,
-    input: &mut dyn BufRead,
+    input: R,
     output: &mut dyn Write,
 ) -> io::Result<()> {
-    while let Some(line) = read_line(input, MAX_LINE)? {
+    let wire = bridge.wire.clone();
+    // read on its own thread: a cancel arrives while the call it names is still out
+    let (tx, lines) = mpsc::sync_channel(64);
+    let reads = wire.clone();
+    // never joined: a client that takes no more answers ends the bridge while input is still open
+    let mut input = input;
+    std::thread::spawn(move || loop {
+        let line = match read_line(&mut input, MAX_LINE) {
+            Ok(None) => break,
+            Ok(Some(Some(line))) if pass_cancel(&reads, &line) => continue,
+            Ok(Some(line)) => Ok(line),
+            Err(e) => Err(e),
+        };
+        let last = line.is_err();
+        if tx.send(line).is_err() || last {
+            break;
+        }
+    });
+    for line in lines {
+        let line = line?;
+        let id = line.as_deref().and_then(|l| serde_json::from_slice::<J>(l).ok()).and_then(|m| m.get("id").map(J::to_string));
+        if id.is_some_and(|id| held(&wire).cancelled.remove(&id)) {
+            continue;
+        }
         let reply = match line {
             None => Some(bridge_error(None, "the message is too large")),
             Some(bytes) => {

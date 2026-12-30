@@ -660,6 +660,10 @@ pub struct Core {
     /// Agent items the person has not looked at since they joined the card.
     unreviewed: BTreeSet<u32>,
     pub(crate) stop: CancelToken,
+    /// Per agent, the last tool its client cancelled; `draft_status` tells it once.
+    pub(crate) cancelled_calls: std::collections::HashMap<String, String>,
+    /// Set while an agent's call runs: its client may cancel that call alone.
+    pub(crate) client_cancel: Option<CancelToken>,
     /// An idle UI paints no frames: the worker wakes it after every message.
     wake: Arc<OnceLock<egui::Context>>,
     /// The card shows a plan: emptying it has to reach the UI too.
@@ -1986,6 +1990,10 @@ impl Core {
         super::tool_progress::note_args(&self.tools_now, args);
         let limit = super::tool_progress::box_of(&self.tools_now, name);
         let tok = ctl.token().following(cx.cancel.flag()).until(Instant::now() + limit);
+        let tok = match &self.client_cancel {
+            Some(c) => tok.following(c.flag()),
+            None => tok,
+        };
         let boxed = super::tool_progress::time_box(&tok, limit);
         let was = matches!(spec.kind, catalog::Kind::Edit | catalog::Kind::Session)
             .then(|| self.mark_draft())
@@ -2853,6 +2861,8 @@ fn open_core(init: WorkerInit) -> Result<(Core, Conversation), AiError> {
     let asked = pictures.clone();
     conv.set_picture_check(Arc::new(move || asked.chat()));
     let mut core = Core {
+        client_cancel: None,
+        cancelled_calls: Default::default(),
         live_file: None,
         live_unsaved: false,
         ed: Editor::new_in_memory()?,

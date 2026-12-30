@@ -33,7 +33,7 @@ fn main() -> ExitCode {
     let core = args.iter().any(|a| a == "--core");
     let stdin = io::stdin();
     let stdout = io::stdout();
-    match run_following(port, compact, core, &local_token, &mut stdin.lock(), &mut stdout.lock()) {
+    match run_following(port, compact, core, &local_token, std::io::BufReader::new(stdin), &mut stdout.lock()) {
         Ok(()) => ExitCode::SUCCESS,
         Err(e) => {
             eprintln!("{e}");

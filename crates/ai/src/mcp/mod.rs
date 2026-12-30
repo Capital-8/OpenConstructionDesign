@@ -78,6 +78,8 @@ const ABANDONED: u8 = 2;
 pub struct CallGate {
     state: Arc<AtomicU8>,
     revoked: Arc<AtomicBool>,
+    /// Set when the client sends `notifications/cancelled` for the call.
+    pub cancel: crate::convo::CancelToken,
     born: Instant,
     /// Microseconds from the send to the worker's start, and inside the worker's handler.
     queued_us: Arc<AtomicU64>,
@@ -115,6 +117,7 @@ impl CallGate {
         CallGate {
             state: Arc::new(AtomicU8::new(WAITING)),
             revoked,
+            cancel: Default::default(),
             born: Instant::now(),
             queued_us: Arc::new(AtomicU64::new(0)),
             work_us: Arc::new(AtomicU64::new(0)),

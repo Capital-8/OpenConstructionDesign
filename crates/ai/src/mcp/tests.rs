@@ -638,7 +638,7 @@ fn the_stdio_bridge_passes_the_rate_refusal_on_with_the_call_id() {
         core: false,
     };
     let mut out = Vec::new();
-    run(&cfg, &mut (line(1) + &line(2)).as_bytes(), &mut out).unwrap();
+    run(&cfg, std::io::Cursor::new(line(1) + &line(2)), &mut out).unwrap();
     let last: J = serde_json::from_str(std::str::from_utf8(&out).unwrap().lines().last().unwrap()).unwrap();
     assert_eq!(last["id"], 2);
     let why = last["error"]["message"].as_str().unwrap();
@@ -1682,7 +1682,7 @@ fn a_renewed_token_needs_no_change_in_the_client() {
     .map(|l| l.to_string() + "\n")
     .concat();
     let mut out = Vec::new();
-    super::stdio::run_following(c.port, false, false, &current, &mut input.as_bytes(), &mut out).unwrap();
+    super::stdio::run_following(c.port, false, false, &current, std::io::Cursor::new(input), &mut out).unwrap();
     let r = lines_of(&out);
     assert_eq!(r[0]["result"]["serverInfo"]["name"], "ddc-editor", "{r:?}");
     assert!(r[1]["result"]["tools"].as_array().unwrap().len() > 10);
@@ -1742,3 +1742,78 @@ fn the_instructions_and_the_edit_tool_say_which_units_a_length_is_read_in() {
     assert!(set.contains("with its unit") && set.contains("inches") && set.contains("metres"), "{set}");
 }
 
+fn cancel_note(id: i64) -> J {
+    json!({"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": id}})
+}
+
+fn waits_cancelled(gate: &CallGate) -> bool {
+    let end = Instant::now() + Duration::from_secs(10);
+    while Instant::now() < end && !gate.cancel.is_cancelled() {
+        thread::sleep(Duration::from_millis(5));
+    }
+    gate.cancel.is_cancelled()
+}
+
+struct Lines(mpsc::Receiver<String>, Vec<u8>);
+
+impl std::io::Read for Lines {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        if self.1.is_empty() {
+            match self.0.recv() {
+                Ok(l) => self.1 = format!("{l}\n").into_bytes(),
+                Err(_) => return Ok(0),
+            }
+        }
+        let n = buf.len().min(self.1.len());
+        buf[..n].copy_from_slice(&self.1[..n]);
+        self.1.drain(..n);
+        Ok(n)
+    }
+}
+
+#[test]
+fn a_cancel_from_the_client_reaches_the_call_the_editor_is_running() {
+    let (tx, rx) = mpsc::channel();
+    let h = serve(McpConfig { port: 0, token: Secret::new(TOKEN) }, tx).unwrap();
+    let cfg = StdioConfig { port: h.port(), token: Secret::new(TOKEN), compact: false, core: false };
+    let (send, lines) = mpsc::channel::<String>();
+    let bridge = thread::spawn(move || {
+        let mut out = Vec::new();
+        run(&cfg, std::io::BufReader::new(Lines(lines, Vec::new())), &mut out).unwrap();
+        out
+    });
+    let say = |m: J| send.send(m.to_string()).unwrap();
+    say(json!({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": "client"}}}));
+    say(json!({"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "get_context", "arguments": {}}}));
+    let call: McpCall = rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    assert!(call.gate.start() && !call.gate.cancel.is_cancelled());
+    say(cancel_note(3));
+    say(cancel_note(2));
+    assert!(waits_cancelled(&call.gate), "the running call was not told");
+    call.reply.send(ToolOutcome::ok("{}".to_string())).unwrap();
+    drop(send);
+    bridge.join().unwrap();
+}
+
+struct Gone;
+
+impl std::io::Write for Gone {
+    fn write(&mut self, _: &[u8]) -> std::io::Result<usize> {
+        Err(std::io::ErrorKind::BrokenPipe.into())
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+#[test]
+fn the_bridge_ends_when_the_client_takes_no_answer_though_input_stays_open() {
+    let port = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let cfg = StdioConfig { port, token: Secret::new(TOKEN), compact: false, core: false };
+    let (send, lines) = mpsc::channel::<String>();
+    let (done, ended) = mpsc::channel();
+    thread::spawn(move || done.send(run(&cfg, std::io::BufReader::new(Lines(lines, Vec::new())), &mut Gone).is_err()));
+    send.send(json!({"jsonrpc": "2.0", "id": 1, "method": "ping"}).to_string()).unwrap();
+    assert!(ended.recv_timeout(Duration::from_secs(30)).unwrap());
+    drop(send);
+}

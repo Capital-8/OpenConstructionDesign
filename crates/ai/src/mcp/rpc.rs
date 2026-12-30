@@ -3,7 +3,7 @@
 //! JSON-RPC on the MCP endpoint. Two eras on one path: the current revision is stateless with
 //! metadata in every request; earlier clients open with `initialize` and hold a session.
 
-use super::server::{CallGuard, Shared};
+use super::server::{CallGuard, RequestKey, RunningCall, Shared};
 use super::tools;
 use super::wire::{decode_header_value, Head, Resp};
 use super::{CallGate, McpCall};
@@ -373,6 +373,79 @@ fn not_taken(lang: &str, secs: u64) -> ToolOutcome {
     )
 }
 
+thread_local! {
+    /// The request this connection thread answers.
+    static REQUEST: std::cell::RefCell<Option<RequestKey>> = const { std::cell::RefCell::new(None) };
+}
+
+fn running(shared: &Shared) -> std::sync::MutexGuard<'_, std::collections::HashMap<RequestKey, RunningCall>> {
+    shared.running.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// A `tools/call` request while it is answered: `notifications/cancelled` finds it here.
+struct Running<'a> {
+    shared: &'a Shared,
+    key: RequestKey,
+}
+
+impl<'a> Running<'a> {
+    fn enter(shared: &'a Shared, owner: String, id: &J) -> Self {
+        let key = (owner, id.to_string());
+        running(shared).insert(key.clone(), RunningCall::default());
+        REQUEST.with(|r| *r.borrow_mut() = Some(key.clone()));
+        Running { shared, key }
+    }
+}
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        REQUEST.with(|r| *r.borrow_mut() = None);
+        running(self.shared).remove(&self.key);
+    }
+}
+
+/// Puts the request's stop flag on a call of it, so a cancel reaches the editor.
+fn join_request(shared: &Shared, gate: &mut CallGate) {
+    let Some(key) = REQUEST.with(|r| r.borrow().clone()) else { return };
+    let mut all = running(shared);
+    let Some((token, gates)) = all.get_mut(&key) else { return };
+    gate.cancel = token.clone();
+    if token.is_cancelled() {
+        gate.abandon();
+    }
+    gates.push(gate.clone());
+}
+
+/// Who a request belongs to: the session, or the client named in the request's metadata.
+fn owner_of(head: &Head, params: &J) -> String {
+    match head.get("mcp-session-id") {
+        Some(s) => s.to_string(),
+        None => clean_client_name(params["_meta"][KEY_CLIENT]["name"].as_str()),
+    }
+}
+
+/// The client cancelled a request: a waiting call of it never starts, a running one stops.
+fn cancelled(shared: &Shared, head: &Head, params: &J) {
+    let id = &params["requestId"];
+    if !(id.is_string() || id.is_number()) {
+        return;
+    }
+    let all = running(shared);
+    let id = id.to_string();
+    let mut found = all.get(&(owner_of(head, params), id.clone()));
+    // a notification without a session or a name: only an id that one request alone has
+    if found.is_none() && head.get("mcp-session-id").is_none() && params["_meta"][KEY_CLIENT]["name"].is_null() {
+        let mut same = all.iter().filter(|e| e.0 .1 == id);
+        found = same.next().map(|e| e.1).filter(|_| same.next().is_none());
+    }
+    if let Some((token, gates)) = found {
+        token.cancel();
+        for gate in gates {
+            gate.abandon();
+        }
+    }
+}
+
 /// A call handed to the editor and not answered yet.
 struct Pending<'a> {
     rx: mpsc::Receiver<ToolOutcome>,
@@ -384,7 +457,8 @@ struct Pending<'a> {
 
 fn submit<'a>(shared: &'a Shared, client: String, name: String, args: J, lang: &'static str) -> Result<Pending<'a>, ToolOutcome> {
     let (tx, rx) = mpsc::channel();
-    let gate = CallGate::new(shared.revoked_flag());
+    let mut gate = CallGate::new(shared.revoked_flag());
+    join_request(shared, &mut gate);
     let sent = Instant::now();
     let call = McpCall {
         client,
@@ -408,7 +482,12 @@ fn finish(shared: &Shared, p: Pending<'_>, deadline: Instant, on_late: &dyn Fn()
     let lang = p.lang;
     let pickup = (Instant::now() + shared.limits.pickup_wait).min(deadline);
     let secs = shared.limits.pickup_wait.as_secs().max(1);
-    let not_run = || if pickup < deadline { not_taken(lang, secs) } else { busy(lang) };
+    let gate = p.gate.clone();
+    let not_run = || match (gate.cancel.is_cancelled(), pickup < deadline) {
+        (true, _) => registry::ensure_coded_in(CmdError::new(registry::ErrorCode::Cancelled, "the call was cancelled before it ran").outcome(), lang),
+        (false, true) => not_taken(lang, secs),
+        (false, false) => busy(lang),
+    };
     let first = if p.gate.abandoned() {
         Err(mpsc::RecvTimeoutError::Timeout)
     } else {
@@ -776,6 +855,9 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
         };
     };
     let Some(id) = msg.get("id") else {
+        if method == "notifications/cancelled" {
+            cancelled(shared, head, &msg["params"]);
+        }
         return Resp::empty(202);
     };
     if !(id.is_string() || id.is_number()) {
@@ -798,6 +880,7 @@ pub(crate) fn dispatch(shared: &Shared, head: &Head, body: &[u8]) -> Resp {
         Ok(e) => e,
         Err(r) => return r,
     };
+    let _running = (method == "tools/call").then(|| Running::enter(shared, owner_of(head, params), id));
     match era {
         Era::Modern => {
             let client = clean_client_name(params["_meta"][KEY_CLIENT]["name"].as_str());

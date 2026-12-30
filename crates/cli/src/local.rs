@@ -354,7 +354,7 @@ pub fn run(a: &McpArgs) -> i32 {
     };
     let cfg = StdioConfig { port: local.port, token: Secret::new(mcp::reveal(&local.token)), compact: a.compact, core: a.core };
     let mut output = Noted { out: io::stdout(), line: vec![], note: note(a.project.as_deref(), &out) };
-    let bridged = mcp::stdio::run(&cfg, &mut io::stdin().lock(), &mut output);
+    let bridged = mcp::stdio::run(&cfg, io::BufReader::new(io::stdin()), &mut output);
     match (local.end(), bridged) {
         (true, Ok(())) => EXIT_OK,
         (_, Err(e)) => fail(e.to_string()),
@@ -404,7 +404,7 @@ pub fn bridge(port: u16, a: &McpArgs) -> io::Result<bool> {
         local = Some(started);
         Ok(Opened { port, token, text })
     };
-    mcp::stdio::run_offering(port, a.compact, a.core, &local_token, &mut open, &mut io::stdin().lock(), &mut io::stdout().lock())?;
+    mcp::stdio::run_offering(port, a.compact, a.core, &local_token, &mut open, io::BufReader::new(io::stdin()), &mut io::stdout().lock())?;
     Ok(local.is_none_or(Local::end))
 }
 

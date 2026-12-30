@@ -300,3 +300,33 @@ fn a_written_length_is_answered_with_its_unit_in_both_unit_systems() {
     }
 }
 
+#[test]
+fn a_call_its_client_cancelled_leaves_the_draft_as_it_was() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall(c, 1);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let args = json!({"title": "Wall 3", "cat": "wall", "items": [{"a": [0, 3], "b": [5, 3]}]});
+    let call = ddc_ai::mcp::McpCall::new("t", "create_elements", args, tx);
+    call.gate.cancel.cancel();
+    c.on_mcp(call, false, 0);
+    let out = rx.recv().unwrap();
+    assert!(out.is_error && out.text.contains("cancelled"), "{}", out.text);
+    assert_eq!(c.drafts.open[ACTOR].plan.items.len(), 1);
+    let status = agent(c, "draft_status", json!({}));
+    assert!(status["cancelled_call"].as_str().is_some_and(|s| s.starts_with("create_elements")), "{status}");
+}
+
+#[test]
+fn a_cancelled_call_that_removes_items_puts_them_back() {
+    let mut run = rig();
+    let c = run.core_mut();
+    wall(c, 1);
+    wall(c, 2);
+    let (tx, rx) = std::sync::mpsc::channel();
+    let call = ddc_ai::mcp::McpCall::new("t", "discard_draft", json!({}), tx);
+    call.gate.cancel.cancel();
+    c.on_mcp(call, false, 0);
+    assert!(rx.recv().unwrap().text.contains("cancelled"));
+    assert_eq!(c.drafts.open[ACTOR].plan.items.len(), 2);
+}
