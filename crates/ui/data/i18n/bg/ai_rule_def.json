@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Отворът е {0} mm, а типът му {1} mm",
  "ai.check.more": "Още {0} констатации по това правило не са показани",
  "ai.check.integrity": "Повредени данни в {0}: {1}",
  "ai.check.wall_warning": "{0}",

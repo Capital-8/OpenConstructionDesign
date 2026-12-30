@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Ang bukana ay {0} mm, ang uri nito ay {1} mm",
  "ai.check.more": "{0} pang finding ng panuntunang ito ang hindi nakalista",
  "ai.check.integrity": "Sira ang datos sa {0}: {1}",
  "ai.check.wall_warning": "{0}",

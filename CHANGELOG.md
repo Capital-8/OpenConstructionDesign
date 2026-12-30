@@ -6,6 +6,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 ## 2.1.6 (unreleased)
 
 - A changed width, height or sill of a door or window type now moves the openings that had the type's size, all in one undo step; an opening of another size keeps it, and a change that leaves a wall or meets another opening is refused. Projects are not changed on opening.
+- The model check finds a door or window whose size differs from its type and applies the type; the properties say so too.
+- The library search takes a category by its name on screen.
 
 ## 2.1.5 (2026-12-30)
 

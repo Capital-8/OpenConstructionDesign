@@ -208,6 +208,7 @@ pub fn build_rules() -> &'static [&'static dyn CheckRule] {
         &rule_build::WallFreeEnd,
         &rule_build::RoomNoDoor,
         &rule_build::CompOffHost,
+        &rule_opening::OffType,
         &rule_build::SheetNoDims,
         &rule_family::FamilyRules,
     ]

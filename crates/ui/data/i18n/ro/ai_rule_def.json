@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Golul are {0} mm, tipul lui {1} mm",
  "ai.check.more": "{0} constatări în plus ale acestei reguli nu sunt listate",
  "ai.check.integrity": "Date defecte în {0}: {1}",
  "ai.check.wall_warning": "{0}",

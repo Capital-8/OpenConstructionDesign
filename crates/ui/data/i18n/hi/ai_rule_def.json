@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "ओपनिंग {0} मिमी है, इसका प्रकार {1} मिमी",
  "ai.check.more": "इस नियम के {0} और बिंदु सूचीबद्ध नहीं हैं",
  "ai.check.integrity": "{0} में खराब डेटा: {1}",
  "ai.check.wall_warning": "{0}",

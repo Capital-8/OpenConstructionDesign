@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "Otwór ma {0} mm, a jego typ {1} mm",
  "ai.check.more": "Kolejne {0} znalezisk tej reguły nie są wymienione",
  "ai.check.integrity": "Uszkodzone dane w {0}: {1}",
  "ai.check.wall_warning": "{0}",

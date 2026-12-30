@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "The opening is {0} mm, its type {1} mm",
  "ai.check.more": "{0} more findings of this rule are not listed",
  "ai.check.integrity": "Broken data in {0}: {1}",
  "ai.check.wall_warning": "{0}",

@@ -1,4 +1,5 @@
 {
+ "ai.check.opening_off_type": "A abertura tem {0} mm, o tipo dela {1} mm",
  "ai.check.more": "Mais {0} constatações desta regra não estão listadas",
  "ai.check.integrity": "Dados corrompidos em {0}: {1}",
  "ai.check.wall_warning": "{0}",

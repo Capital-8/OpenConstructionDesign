@@ -329,6 +329,53 @@ pub(crate) fn fill_of_opening(db: &Connection, opening: i64) -> Result<(i64, Inv
     Ok((cid, drop_new(inv, m0)))
 }
 
+/// `o` sized as its type, about the same centre, when their sizes differ. The sill is the
+/// type's, or stays as it is for a family without one.
+fn as_type(sizes: &Sizes, o: &OpeningSpec) -> Option<OpeningSpec> {
+    let &(_, _, w, h, sill) = sizes;
+    ((o.width - w).abs() > SAME_PLACE || (o.height - h).abs() > SAME_PLACE).then(|| OpeningSpec {
+        along: o.along + (o.width - w) / 2.0,
+        width: w,
+        sill: sill.unwrap_or(o.sill),
+        height: h,
+        kind: o.kind.clone(),
+    })
+}
+
+/// A filled opening of another size than its type.
+pub struct OffType {
+    pub opening: i64,
+    pub wall: i64,
+    /// As it stands.
+    pub own: OpeningSpec,
+    /// As its type would have it.
+    pub typed: OpeningSpec,
+}
+
+impl Model {
+    /// The filled openings whose size differs from their type's: all, or only `opening`.
+    pub fn openings_off_type(&self, opening: Option<i64>) -> Result<Vec<OffType>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT o.id, c.ctype, o.wall, o.along, o.width, o.sill, o.height, o.kind FROM opening_comp l \
+             JOIN comp c ON c.id=l.comp JOIN opening o ON o.id=l.opening WHERE ?1 IS NULL OR o.id=?1 ORDER BY o.id",
+        )?;
+        let mut rows = st.query([opening])?;
+        let mut types = std::collections::HashMap::new();
+        let mut out = vec![];
+        while let Some(r) = rows.next()? {
+            let ctype: i64 = r.get(1)?;
+            let Some(sizes) = types.entry(ctype).or_insert_with(|| type_sizes(&self.db, ctype).ok()) else {
+                continue;
+            };
+            let own = OpeningSpec { along: r.get(3)?, width: r.get(4)?, sill: r.get(5)?, height: r.get(6)?, kind: r.get(7)? };
+            if let Some(typed) = as_type(sizes, &own) {
+                out.push(OffType { opening: r.get(0)?, wall: r.get(2)?, own, typed });
+            }
+        }
+        Ok(out)
+    }
+}
+
 /// Door and window types of `family` that fill an opening, with their sizes as they stand.
 pub(crate) fn fill_sizes(db: &Connection, family: i64) -> Result<Vec<(i64, Sizes)>, Error> {
     let mut st = db.prepare_cached(
@@ -663,18 +710,19 @@ impl Model {
         if self.type_info(crate::TypeRef::new(crate::TypeKind::Comp, ctype))?.is_none() {
             return Err(Error::Invalid(format!("no component type {ctype}")));
         }
-        let (kind, w, h, sill) = sizes(self, ctype)?;
-        let (wall, along, width, level, side, hinge): (i64, f64, f64, i64, bool, bool) = self
+        let (_, kind, w, h, type_sill) = type_sizes(&self.db, ctype)?;
+        let (wall, along, width, level, side, hinge, own_sill, own_kind): (i64, f64, f64, i64, bool, bool, f64, String) = self
             .db
             .query_row(
-                "SELECT o.wall, o.along, o.width, w.level, o.swing_side, o.swing_hinge \
+                "SELECT o.wall, o.along, o.width, w.level, o.swing_side, o.swing_hinge, o.sill, o.kind \
                  FROM opening o JOIN wall w ON w.id=o.wall WHERE o.id=?1",
                 [opening],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
+                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?, r.get(7)?)),
             )
             .optional()?
             .ok_or_else(|| Error::Invalid(format!("no opening {opening}")))?;
         let centre = along + width / 2.0;
+        let sill = type_sill.unwrap_or(if own_kind == kind { own_sill } else { 0.0 });
         let o = OpeningSpec {
             along: centre - w / 2.0,
             width: w,
@@ -969,6 +1017,28 @@ mod tests {
         let v = wide(&m, 1.5);
         m.set_comp_type_values(t, &v).unwrap();
         assert!((opening(&m, o).1 - 1.5).abs() < 1e-12 && (opening(&m, o2).1 - 1.0).abs() < 1e-12);
+    }
+
+    #[test]
+    fn an_opening_of_another_size_than_its_type_is_found_and_put_right() {
+        use crate::checks::{run_with_build, CheckScope};
+        let (mut m, w) = model();
+        let f = m.load_family(&window(WindowKind::Casement)).unwrap();
+        let t = m.comp_type_id(f, "1200 x 1400").unwrap().unwrap();
+        let (o, _) = m.add_opening_component(w, t, 3.0, Swing::default()).unwrap();
+        let found = |m: &Model| run_with_build(m, Some(&["opening_off_type"]), &CheckScope::All, 10).unwrap();
+        assert!(found(&m).is_empty());
+        m.sql().execute("UPDATE opening SET along=2.5, width=1.0 WHERE id=?1", [o]).unwrap();
+        let v = found(&m);
+        assert_eq!(v.len(), 1, "{v:?}");
+        assert_eq!(v[0].elements, [("opening".to_string(), o)]);
+        m.apply_check_fix(&v[0].fix).unwrap();
+        let (along, width, ..) = opening(&m, o);
+        assert!((along - 2.4).abs() < 1e-9 && (width - 1.2).abs() < 1e-9, "{along} {width}");
+        assert_eq!(m.opening_type(o).unwrap(), Some(t), "the type stays");
+        assert!(found(&m).is_empty());
+        m.sql().execute("UPDATE opening SET width=1.0, sill=sill+0.1 WHERE id=?1", [o]).unwrap();
+        assert!(matches!(found(&m)[0].fix, crate::checks::Fix::None), "a sill of its own stays");
     }
 
     #[test]
