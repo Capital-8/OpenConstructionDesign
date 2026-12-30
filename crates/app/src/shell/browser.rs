@@ -157,6 +157,17 @@ pub fn open_library_window() {
     with(|s| s.library.get_or_insert_with(Library::default).query.clear());
 }
 
+/// Opens the library window on the project's family `name`.
+pub(crate) fn open_library_family(name: &str) {
+    library_ai::forget_seed();
+    with(|s| {
+        let lib = s.library.get_or_insert_with(Library::default);
+        lib.query.clear();
+        lib.category = None;
+        (lib.source, lib.pick, lib.ty) = (crate::complib::Source::Project, Some(name.to_string()), None);
+    });
+}
+
 /// Opens the library window on the category of `scope`.
 pub(crate) fn open_library_on(scope: crate::fam_pick::Scope) {
     use crate::fam_pick::Scope;
@@ -260,6 +271,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
         }
     }
     poll_family_file(ctx, app);
+    crate::family_keep::run_asked(app);
     library_ai::frame(ctx, app, with(|s| s.library.is_some()));
     if let Some(mut lib) = (!library_ai::away()).then(|| with(unpark)).flatten() {
         let entries = library_entries(&app.ed);
@@ -274,10 +286,15 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             let j = s.load_job.as_ref()?;
             Some(library_win::Loading { file: j.file(), step: j.progress.now() })
         });
+        let shown = lib.pick.as_deref().filter(|_| lib.source != crate::complib::Source::Builtin);
+        lib.kept = shown.and_then(|n| crate::family_keep::view(&app.ed, n));
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
         library_ai::after(app, &mut lib);
         if let Some((name, def)) = lib.load.take() {
             load_checked(&mut app.ed, &name, def, &app.sh.cat);
+        }
+        if let Some((name, ask)) = lib.ask.take() {
+            crate::family_keep::run(app, &name, ask);
         }
         if let Some((name, mut def)) = lib.download.take() {
             // a project family goes out with the types the project has now
@@ -290,6 +307,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             download_family(app, &name, def);
         }
         if let Some(i) = with(|s| s.import_in.take()) {
+            lib.clash = i.got.as_ref().map(|f| crate::family_keep::clashes(f)).unwrap_or_default();
             lib.import = Some(i);
         }
         let mut park = false;
@@ -350,7 +368,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
 }
 
 /// The own families changed on disk: the list is read again.
-pub(super) fn forget_library() {
+pub(crate) fn forget_library() {
     with(|s| s.lib_memo = None);
 }
 
@@ -362,6 +380,9 @@ fn unpark(s: &mut LaneC) -> Option<Library> {
         Some(mut old) => {
             old.query = open.query;
             old.category = open.category.or(old.category);
+            if open.pick.is_some() {
+                (old.source, old.pick, old.ty, old.category) = (open.source, open.pick, None, None);
+            }
             old
         }
         None => open,
@@ -386,7 +407,7 @@ fn pick_family_file(app: &mut EditorApp) {
 }
 
 /// «Download» of the library card: the family definition goes to a file the person names.
-fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
+pub(crate) fn download_family(app: &mut EditorApp, name: &str, def: std::sync::Arc<str>) {
     let c = &app.sh.cat;
     let stem: String = name
         .chars()
@@ -456,23 +477,26 @@ fn cancel_family_file(app: &mut EditorApp) {
     app.ed.status = Some(app.sh.cat.tf("ux_library.load_cancelled", &[("file", &j.file())]));
 }
 
-/// «Add to My library» of the preview: the checked families as files of the library folder.
+/// «Add to My library» of the preview: the checked families as files of the library folder; where
+/// there is none, into the project.
 fn add_family_file(app: &mut EditorApp, lib: &mut Library, imp: library_win::Import) {
     let c = &app.sh.cat;
     let Ok(fams) = &imp.got else { return };
     let Some(dir) = crate::complib::user_dir() else {
-        app.ed.status = Some(c.t("ux_library.from_file_off"));
+        for e in fams {
+            load_checked(&mut app.ed, &e.fam.name, e.def.clone(), c);
+        }
         return;
     };
-    match crate::complib::import_into_user_dir(&dir, fams) {
-        Ok(_) => {
-            let names: Vec<String> = fams.iter().map(|e| library_win::family_label(c, &e.fam.name)).collect();
+    match crate::family_keep::take_in(&app.ed.model, &dir, fams, lib.how.take()) {
+        Ok(own) => {
+            let names: Vec<String> = own.iter().map(|n| library_win::family_label(c, n)).collect();
             let n = names.len().to_string();
             app.ed.status = Some(c.tf("ux_library.added", &[("n", &n), ("names", &names.join(", "))]));
             lib.source = crate::complib::Source::User;
             lib.category = None;
             lib.query.clear();
-            lib.pick = fams.first().map(|e| e.fam.name.clone());
+            lib.pick = own.into_iter().next();
             lib.ty = None;
             with(|s| s.lib_memo = None);
         }
@@ -503,6 +527,9 @@ pub fn load_family_def(ed: &mut crate::editor::Editor, name: &str, def: std::syn
         m.load_family(&def).map(|_| ())
     }));
     let r = ed.run_op(f);
+    if r.is_ok() {
+        crate::family_keep::note_if_same(ed, name);
+    }
     ed.status = Some(match &r {
         Ok(()) => c.tf("browser.family_loaded", &[("name", name)]),
         Err(e) => c.tf(
@@ -1353,6 +1380,8 @@ enum Do {
     Delete(Act),
     /// Starts the Component tool with a library family.
     Arm(Pick),
+    /// Keeps the family for other projects.
+    Keep(i64),
 }
 
 /// Tree navigation keys.
@@ -1684,6 +1713,12 @@ fn menu(r: &egui::Response, act: Act, c: &Catalog, th: &Theme, out: &mut Option<
                 *out = Some(Do::Replace(act));
                 ui.close();
             }
+            if let Act::Comp(family, _) = act {
+                if item_icon(ui, th, Some("library"), &c.t("family_keep.keep"), "").clicked() {
+                    *out = Some(Do::Keep(family));
+                    ui.close();
+                }
+            }
         }
         Act::System(_) => {
             if item_icon(ui, th, Some("properties"), &c.t("browser.menu.system_props"), ctx_menu::OPEN)
@@ -1821,6 +1856,7 @@ pub fn lane_c(
             ed.status = Some(c.tf("browser.selected", &[("what", what.as_str())]));
         }
         Some(Do::Replace(act)) => replace_type::open(act),
+        Some(Do::Keep(family)) => crate::family_keep::keep_soon(family),
         Some(Do::Arm(pick)) => crate::tools::component::arm_with(ed, &pick, c.lang),
         Some(Do::Select(act)) => select_row(ed, act),
         Some(Do::Delete(act)) => {

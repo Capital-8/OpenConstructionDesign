@@ -321,11 +321,11 @@ fn read_family_file_in(path: &Path, p: &FileProgress) -> Result<Vec<Entry>, Opti
     if is_part_file(path) {
         return read_part_in(path, p);
     }
-    let size = std::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
+    let size = ddc_model::fs::metadata(path).map_err(|e| FileRefusal::Read(e.to_string()))?.len();
     if size > FILE_MAX {
         return Err(Some(FileRefusal::TooBig));
     }
-    let bytes = std::fs::read(path).map_err(|e| FileRefusal::Read(e.to_string()))?;
+    let bytes = ddc_model::fs::read(path).map_err(|e| FileRefusal::Read(e.to_string()))?;
     let text = String::from_utf8(bytes).map_err(|e| FileRefusal::Read(e.to_string()))?;
     // the leading line break lets a separator on the first line split too
     let text = format!("\n{}", text.trim_start_matches('\u{feff}').replace("\r\n", "\n"));
@@ -670,24 +670,18 @@ pub fn gather(m: &Model, user: Option<&Path>) -> (Vec<Entry>, Vec<String>) {
     (all, bad)
 }
 
-/// Definition text of family `name` for loading it: the project's, else the built-in, else the
-/// first user-library one.
+/// Definition text of family `name` for loading it: the project's, else the person's own one, else
+/// the built-in one.
 pub fn def_of(m: &Model, name: &str) -> Option<String> {
     if let Ok(Some(id)) = m.family_id(name) {
         return m.family_def(id).ok();
     }
-    if let Some(s) = ddc_model::library_sources()
-        .into_iter()
-        .find(|s| Family::parse(s).is_ok_and(|f| f.name == name))
-    {
-        return Some(s.to_string());
+    let mine = user_dir().and_then(|d| user_families(&d).0.into_iter().find(|f| f.0.name == name));
+    if let Some((_, def, _)) = mine {
+        return Some(def);
     }
-    let dir = user_dir()?;
-    read_user_dir(&dir)
-        .0
-        .into_iter()
-        .find(|e| e.fam.name == name)
-        .map(|e| e.def.to_string())
+    let mut all = ddc_model::library_sources().into_iter();
+    all.find(|s| Family::parse(s).is_ok_and(|f| f.name == name)).map(str::to_string)
 }
 
 /// The family `name` as loading would give it (see `def_of`).
@@ -710,11 +704,10 @@ pub fn type_labels(m: &Model) -> Vec<String> {
         }
         seen.insert(name);
     }
-    let user = user_dir().map(|d| read_user_dir(&d).0).unwrap_or_default();
-    let fams = ddc_model::library()
-        .unwrap_or_default()
-        .into_iter()
-        .chain(user.into_iter().map(|e| e.fam));
+    let user: Vec<Family> = user_dir().map(|d| user_families(&d).0).unwrap_or_default().into_iter().map(|f| f.0).collect();
+    let own: HashSet<String> = user.iter().map(|f| f.name.clone()).collect();
+    let built = ddc_model::library().unwrap_or_default().into_iter().filter(|f| !own.contains(&f.name));
+    let fams = built.chain(user);
     for f in fams {
         if !seen.insert(f.name.clone()) {
             continue;

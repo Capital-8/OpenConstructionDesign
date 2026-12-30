@@ -146,6 +146,7 @@ pub mod geom_props;
 pub mod comp_host_ui;
 pub mod complib;
 pub mod fam_pick;
+pub mod family_keep;
 pub mod family_load;
 pub mod recipe_calc;
 pub mod fam_label;

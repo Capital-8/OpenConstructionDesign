@@ -617,6 +617,7 @@ impl EditorApp {
     /// The picker section of the Properties panel, for the running tool (`tool`) or for the
     /// selected element; true when its list is shown.
     pub(super) fn family_picker(&mut self, ui: &mut egui::Ui, tool: bool) -> bool {
+        crate::family_keep::note_placed(&self.ed, &fam_pick::used_families());
         if fam_pick::take_used(&mut self.prefs.recent_families) {
             self.prefs.save();
         }

@@ -13,6 +13,7 @@ use super::library_ai;
 use super::library_card;
 use super::param_editor::Draft;
 use crate::complib::{Entry, FileRefusal, Ready, Source};
+use crate::family_keep::{Ask, How, View};
 use crate::tools::component::Pick;
 use crate::ui_kit as kit;
 use ddc_geom::component::{thumb, Family, Hosting, Lod, Value};
@@ -64,6 +65,13 @@ pub struct Library {
     pub load_cancel: bool,
     /// «Download»: (family, definition) to save to a file; handled by the browser.
     pub download: Option<(String, Arc<str>)>,
+    /// The picked family in the project beside the one of My library.
+    pub kept: Option<View>,
+    /// A choice between them (handled by the browser).
+    pub ask: Option<(String, Ask)>,
+    /// Families of the file under preview My library has with another content, and the choice.
+    pub clash: Vec<String>,
+    pub how: Option<How>,
 }
 
 /// This frame's picture of a family file job.
@@ -419,7 +427,8 @@ fn footer(
                     *edit = Some(Draft::from_family(&e.fam));
                 }
             }
-            let can = crate::complib::user_dir().is_some();
+            // a page without a library folder takes the family into the project
+            let can = crate::complib::user_dir().is_some() || crate::web_files::in_browser();
             let file = ui
                 .add_enabled_ui(can, |ui| kit::secondary_button(ui, cat.t("ux_library.from_file")))
                 .inner
@@ -458,7 +467,7 @@ const PREVIEW: f32 = 64.0;
 fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     let Some(imp) = &lib.import else { return };
     let s = th.sem();
-    let (mut add, mut close) = (false, false);
+    let (mut add, mut close, mut how) = (false, false, None);
     widgets::card(ui, th, |ui| {
         ui.set_width(ui.available_width());
         ui.horizontal(|ui| {
@@ -469,7 +478,18 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
                 paint_thumb(ui, th, (e.hash, THUMB), r, &mut budget, || type_rgba(&e.fam, None, THUMB));
             }
             ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
-                if fams.is_some() {
+                if fams.is_some() && !lib.clash.is_empty() {
+                    let b = kit::secondary_button(ui, cat.t("family_keep.both"));
+                    if b.on_hover_text(cat.t("family_keep.both_tip")).clicked() {
+                        how = Some(How::Both);
+                    }
+                    if kit::secondary_button(ui, cat.t("family_keep.replace")).clicked() {
+                        how = Some(How::Replace);
+                    }
+                    add = how.is_some();
+                } else if fams.is_some() && crate::complib::user_dir().is_none() {
+                    add = kit::secondary_button(ui, cat.t("type_dialog.library.load_into_project")).clicked();
+                } else if fams.is_some() {
                     let a = kit::secondary_button(ui, cat.t("ux_library.add"));
                     add = a.on_hover_text(cat.t("ux_library.add_tip")).clicked();
                 }
@@ -482,6 +502,10 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
                         widgets::wrapped_label(ui, &title, th.font(Role::Body), s.text_primary, 1);
                         let list: Vec<String> = f.iter().map(|e| card_tip(cat, &e.fam)).collect();
                         widgets::wrapped_label(ui, &list.join("; "), th.font(Role::Small), s.text_secondary, 2);
+                        if !lib.clash.is_empty() {
+                            let clash = cat.tf("family_keep.clash", &[("names", &lib.clash.join(", "))]);
+                            widgets::wrapped_label(ui, &clash, th.font(Role::Small), s.text_primary, 2);
+                        }
                     }
                     None => {
                         let why = imp.got.as_ref().err().map_or("", String::as_str);
@@ -496,6 +520,7 @@ fn import_bar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, lib: &mut Library) {
     }
     if add {
         lib.import_ok = true;
+        lib.how = how;
     }
 }
 
@@ -612,6 +637,9 @@ fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib:
 
 /// Centre pane: the cards of the filtered entries.
 fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library) {
+    if lib.source == Source::User && entries.iter().any(|e| e.source == Source::User) {
+        folder_row(ui, cat, lib);
+    }
     egui::ScrollArea::vertical()
         .id_salt("c.lib.list")
         .auto_shrink([false, false])
@@ -652,6 +680,23 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                 }
             });
         });
+}
+
+/// Where the files of My library lie, and the way there.
+fn folder_row(ui: &mut egui::Ui, cat: &Catalog, lib: &mut Library) {
+    let Some(dir) = crate::complib::user_dir() else { return };
+    ui.horizontal(|ui| {
+        ui.with_layout(crate::ui_kit::from_far_end(ui), |ui| {
+            if kit::secondary_button(ui, cat.t("complib.open_folder")).clicked() {
+                lib.open_dir = true;
+            }
+            crate::ui_kit::column_left_over(ui, |ui| {
+                let path = dir.display().to_string();
+                kit::elided_weak(ui, &path).on_hover_text(&path);
+            });
+        });
+    });
+    ui.add_space(space::SM);
 }
 
 /// Name of a family in the UI language: built-in families have a catalog entry (`fam.name.*`,
