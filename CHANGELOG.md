@@ -20,7 +20,6 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Elevation marks and angles read on screen as they are printed on sheets.
 - A dimension picked along a slanted wall measures the wall itself; before, it gave the horizontal or vertical projection.
 - An angle dimension at a corner shows the angle between the two walls whichever way each was drawn; before, 150° could read as 30°. Existing angle dimensions change when their walls are next recalculated.
-- A changed width, height or sill of a door or window type now moves the openings that had the type's size, all in one undo step; an opening of another size keeps it, and a change that leaves a wall or meets another opening is refused. Projects are not changed on opening.
 - The model check finds a door or window whose size differs from its type and applies the type; the properties say so too.
 - The library search takes a category by its name on screen.
 - A project family saved to a file or to My library now holds the types of the project, not the ones it was loaded with.
@@ -42,7 +41,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Finishing a group edit leaves the numbers and phases of every instance as they were.
 - One element of a group is no longer moved or deleted alone: the message offers "Edit group".
 
-## 2.1.5 (2026-12-30)
+## 2.1.5 (2026-12-31)
 
 ### What changes in existing projects
 
@@ -87,6 +86,8 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Walls, doors, windows and types
 
+- The family parameters window now saves what its Parameters tab changes (values, formulas, new parameters), not only type sizes, and shows the saved sizes when reopened. A rename or a change of kind is refused and the window stays open. "Parameters" opens the family of the selected element.
+- A changed width, height or sill of a door or window type now moves the openings that had the type's size, all in one undo step; an opening of another size keeps it, and a change that leaves a wall or meets another opening is refused. Projects are not changed on opening.
 - Doors and windows can stand at a chosen depth in the wall, and the wall can overlap the frame. Quantities, 3D, sections and IFC follow.
 - Type editor for walls, floors, roofs and ceilings: layers with material, thickness, function and hatch, reordered by drag, with a live section picture; fire and sound ratings, and a U-value calculated from your conductivities and surface resistances.
 - Change host: move a placed family, door or window to another wall, floor, ceiling or roof, keeping its type, values and marks.
@@ -103,6 +104,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Schedules
 
+- Project schedules: Save, Apply and closing the project no longer drop edited cells that could not be written; they stay until they are.
 - Doors and windows name the rooms they lead from and to; cells can be coloured by a condition; elements of linked models can be listed. A total over blank cells names the rows it covers.
 - Project parameters have a formula, a default value and a tooltip, and the types angle, material and reference.
 - Clicking into a schedule cell and leaving it no longer rounds the stored value.
@@ -122,6 +124,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Changes made by hand stay when the assistant revises a building.
 - Family tools name sizes and outlines, and refuse a change that would turn a body inside out.
 - The family library makes an element from a description: from its window, every type picker and the selection.
+- Family library: a double click on a card, or dragging it to the plan, places the size chosen in the details, not always the first one.
 - An assistant's export or save that wrote nothing is reported as an error, and lengths are answered with their unit.
 - "Apply draft" from the command palette or the badge over the drawing did nothing while the chat card was folded. It now opens the card and shows the draft; choose it again to apply.
 
@@ -140,6 +143,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Browser, install and interface
 
+- Column headers of a schedule are no longer cut short by the edge of the window, and open whole.
 - Browser version: files open and save in every window, saved projects and IFC match the desktop, and the online demo opens offline after one visit.
 - Windows installer (unsigned, per user) with icon and languages that asks to close a running program; disk images for Mac (beta); Linux AppImage for x86_64 and aarch64.
 - Enter presses the focused button, walk keys work on every keyboard layout, the window returns to its place on monitors of different scaling.

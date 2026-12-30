@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Nie zapisano: sprawdź parametr {name}. Jego nazwa i rodzaj pozostają bez zmian, a nowy parametr potrzebuje własnej nazwy.",
  "pe.family_parameters": "Parametry rodziny",
  "pe.parameters": "Parametry",
  "pe.types": "Typy",

@@ -635,6 +635,11 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                     let id = ui.id().with(("c.lib.card", i));
                     let on = lib.pick.as_deref() == Some(e.fam.name.as_str());
                     let r = card(ui, th, cat, e, on, id, &mut budget);
+                    // the size chosen in the details of this family, else its first one
+                    let what = pick_of(e, lib.ty.as_deref().filter(|_| on));
+                    if let Some(pk) = what.clone() {
+                        r.dnd_set_drag_payload(pk);
+                    }
                     if r.clicked() || r.drag_started() {
                         if !on {
                             lib.ty = None;
@@ -642,7 +647,7 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                         lib.pick = Some(e.fam.name.clone());
                     }
                     if r.double_clicked() {
-                        lib.place = pick_of(e, None);
+                        lib.place = what;
                     }
                 }
             });
@@ -747,9 +752,6 @@ fn card(
     // two lines before the cut: a long family name stays readable in the grid
     widgets::wrapped_label(&mut tui, &family_label(cat, &e.fam.name), th.font(Role::Small), s.text_primary, 2);
     widgets::elided_label(&mut tui, &category_label(cat, e.fam.category.name()), th.font(Role::Small), s.text_secondary);
-    if let Some(pk) = pick_of(e, None) {
-        resp.dnd_set_drag_payload(pk);
-    }
     if resp.dragged() {
         ghost(ui.ctx(), th, &family_label(cat, &e.fam.name));
     }
@@ -1550,6 +1552,24 @@ mod tests {
 
     #[test]
     fn double_click_on_a_card_asks_to_place_its_first_type() {
+        let (es, lib, _) = on_a_card(None, false);
+        assert_eq!(lib.pick.as_deref(), Some(es.fam.name.as_str()));
+        assert_eq!(lib.place, pick_of(&es, None));
+    }
+
+    #[test]
+    fn a_card_places_the_size_chosen_in_the_details() {
+        for drag in [false, true] {
+            let (e, lib, dragged) = on_a_card(Some(1), drag);
+            let want = pick_of(&e, Some(&e.fam.types[1].name));
+            assert_ne!(want, pick_of(&e, None), "two sizes");
+            assert_eq!(if drag { dragged } else { lib.place }, want, "drag {drag}");
+        }
+    }
+
+    /// A double click on a card, or a drag of it, with size `ty` chosen before: the family of the
+    /// card, the window's state and what the drag carries.
+    fn on_a_card(ty: Option<usize>, drag: bool) -> (Entry, Library, Option<Pick>) {
         let cat = catalog(false);
         let es = entries();
         let ctx = egui::Context::default();
@@ -1558,7 +1578,13 @@ mod tests {
         for _ in 0..3 {
             esc_frame(&ctx, &cat, &es, &mut lib, false);
         }
-        let first = &es[filtered(&es, &lib)[0]];
+        let shown = filtered(&es, &lib);
+        let i = shown.iter().find(|&&i| ty.is_none() || es[i].fam.types.len() > 1).expect("a family of two sizes");
+        let first = &es[*i];
+        if let Some(t) = ty {
+            lib.pick = Some(first.fam.name.clone());
+            lib.ty = Some(first.fam.types[t].name.clone());
+        }
         let label = card_label(&cat, &first.fam);
         let at = ctx
             .data(|d| d.get_temp::<egui::Rect>(egui::Id::new("c.lib.card").with(&label)))
@@ -1573,19 +1599,20 @@ mod tests {
         let mut th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
         let mut edit = None;
         let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
-        for events in [
-            vec![egui::Event::PointerMoved(at)],
-            vec![ev(true), ev(false)],
-            vec![ev(true), ev(false)],
-            vec![],
-        ] {
+        let moved = |x: f32| egui::Event::PointerMoved(at + egui::vec2(x, 0.0));
+        let steps = if drag {
+            vec![vec![moved(0.0)], vec![ev(true)], vec![moved(20.0)], vec![moved(40.0)]]
+        } else {
+            vec![vec![moved(0.0)], vec![ev(true), ev(false)], vec![ev(true), ev(false)], vec![]]
+        };
+        for events in steps {
             let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
             let _ = ctx.run(raw, |ctx| {
                 let _ = th.apply(ctx);
                 show(ctx, &th, &cat, &es, &mut lib, &mut edit);
             });
         }
-        assert_eq!(lib.pick.as_deref(), Some(first.fam.name.as_str()));
-        assert_eq!(lib.place, pick_of(first, None));
+        let dragged = egui::DragAndDrop::payload::<Pick>(&ctx).map(|p| (*p).clone());
+        (first.clone(), lib, dragged)
     }
 }

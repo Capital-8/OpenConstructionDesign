@@ -1,4 +1,5 @@
 {
+ "pe.rename_refused": "Nije spremljeno: provjerite parametar {name}. Njegov naziv i vrsta ostaju isti, a novi parametar treba vlastiti naziv.",
  "pe.family_parameters": "Parametri obitelji",
  "pe.parameters": "Parametri",
  "pe.types": "Tipovi",
