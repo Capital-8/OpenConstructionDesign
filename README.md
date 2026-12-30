@@ -36,6 +36,19 @@
   <a href="https://openconstructiondesign.com">Website</a>
 </p>
 
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=7s"><img src="docs/images/readme/v-empire.webp" alt="Play on YouTube, 9 min 51 s: The end of paid 2D and 3D design" width="100%"></a>
+</p>
+
+<p align="center"><b>AI agents rebuild the Empire State Building from nine old drawings.</b><br>
+9 min 51 s on YouTube. Structure, facade, 36 sheets and the first cost estimate took 5 h 36 min; joints, HVAC, the rest of the 143 sheets and the schedule were completed later.</p>
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=7s"><picture><source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="docs/images/readme/empire-dark-phone.webp"><source media="(max-width: 700px)" srcset="docs/images/readme/empire-light-phone.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/empire-dark.webp"><img src="docs/images/readme/empire-light.webp" alt="Four pictures. In the editor: four offices are furnished on request, shown as a green draft until you press Apply. Structure and facade, 36 sheets and the first cost estimate in 5 h 36 min; joints, HVAC, more sheets and the schedule came later. An old drawing beside the same riveted steel joint in 3D. In the editor, another project: the 3D model of the Eiffel Tower beside its elevation sheet." width="100%"></picture></a>
+</p>
+
+<p align="center">Jump to: <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=137s">nine old blueprints</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=165s">floor by floor</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=200s">every joint</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=267s">143 sheets</a> &nbsp;·&nbsp; <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=307s">how much</a></p>
+
 ## Work with your AI agent
 
 There are three ways in, and all of them end in the same editable model. Use the assistant that is
@@ -395,6 +408,11 @@ The original file is never modified. Details: [formats and IFC round trip](docs/
 </details>
 
 ## Videos
+
+<p align="center">
+  <a href="https://www.youtube.com/watch?v=5qTuZR5oGwc&t=7s"><img src="docs/images/readme/v-empire.webp" alt="Play on YouTube: The end of paid 2D and 3D design, AI agents rebuild the Empire State Building" width="100%"></a>
+  <br><b>The end of paid 2D and 3D design</b> · 9 min 51 s
+</p>
 
 <p align="center">
   <a href="https://www.youtube.com/watch?v=A9-fgQRr7X8"><img src="docs/images/readme/v-film.webp" alt="Play on YouTube: AI builds the Eiffel Tower in CAD-BIM" width="100%"></a>
