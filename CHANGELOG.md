@@ -3,6 +3,12 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.6
+
+- Background work that writes into the model (solid operations, site map download) is dropped when the project is replaced, with a message; before, its result could land in the other project.
+- A level named with a huge number no longer stops the program when the next one is added.
+- A full disk no longer leaves a half-written script or note of a kept version.
+
 ## 2.1.5 (2026-12-30)
 
 ### What changes in existing projects
