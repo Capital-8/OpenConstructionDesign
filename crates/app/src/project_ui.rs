@@ -1081,6 +1081,11 @@ fn finish_open(a: &mut EditorApp, o: Opened) {
         return;
     }
     after_swap(a);
+    let left = a.ed.model.take_left_out();
+    if !left.is_empty() {
+        let msg = a.sh.cat.tf("project.left_out", &[("names", left.join(", ").as_str())]);
+        a.sh.toasts.push(Level::Warning, msg, None);
+    }
     a.welcome_closed = true;
     // the project opens in the view of the chosen focus (3D, plan, data, AI)
     a.default_view();

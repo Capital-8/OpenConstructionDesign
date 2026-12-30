@@ -973,6 +973,8 @@ pub type StopProbe = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The model file. Every change writes an operation with inverse SQL commands, so it is undoable.
 pub struct Model {
+    /// Names this program does not write, taken out of the working copy on opening.
+    left_out: Vec<String>,
     /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
     /// its reader closes first, so `db` is the last connection and takes the log with it.
     finite_bg: finite::Bg,
@@ -1110,6 +1112,11 @@ impl Model {
         self.finite_bg.news()
     }
 
+    /// What opening this working copy took out, once; the original file still holds it.
+    pub fn take_left_out(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.left_out)
+    }
+
     /// Waits for the deferred scan (tests, command line); the problem it found, if any.
     pub fn finite_wait(&self, limit: std::time::Duration) -> Option<(String, i64)> {
         self.finite_bg.wait(limit)
@@ -1233,6 +1240,7 @@ impl Model {
             floor_follow: Default::default(),
             serial: trial::next_serial(),
             finite_bg: Default::default(),
+            left_out: Vec::new(),
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         };

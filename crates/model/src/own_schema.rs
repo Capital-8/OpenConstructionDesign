@@ -37,6 +37,40 @@ fn objects(db: &Connection) -> Result<Vec<(String, String, String)>, Error> {
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+fn foreign(known: &HashMap<String, String>, (kind, name, _): &(String, String, String)) -> bool {
+    kind != "trigger" || !known.contains_key(name)
+}
+
+fn label(kind: &str) -> &str {
+    if kind == "table" {
+        "virtual table"
+    } else {
+        kind
+    }
+}
+
+/// On a private working copy only: takes out what this program does not write, so that the
+/// project still opens, and names it. A file of a newer version is left as it is.
+pub(crate) fn leave_out(path: &str) -> Result<Vec<String>, Error> {
+    let db = Connection::open(path)?;
+    db.set_db_config(DbConfig::SQLITE_DBCONFIG_TRUSTED_SCHEMA, false)?;
+    let found = objects(&db)?;
+    if found.is_empty() || crate::schema::detect(&db)? > crate::schema::VERSION {
+        return Ok(vec![]);
+    }
+    let known = known()?;
+    let mut out = vec![];
+    for o in found.iter().filter(|o| foreign(known, o)) {
+        let (kind, name, _) = o;
+        db.execute_batch(&format!(
+            "DROP {kind} IF EXISTS \"{}\"",
+            name.replace('"', "\"\"")
+        ))?;
+        out.push(name.clone());
+    }
+    Ok(out)
+}
+
 /// Before anything is written: the connection stops trusting the schema, a foreign object
 /// refuses the file, and a trigger whose text differs is dropped. Returns the statements that
 /// put those back once the schema is upgraded.
@@ -56,17 +90,18 @@ pub(crate) fn check(db: &Connection) -> Result<Vec<String>, Error> {
         return Ok(vec![]);
     }
     let known = known()?;
-    if let Some((kind, name, _)) = found
-        .iter()
-        .find(|(k, n, _)| k != "trigger" || !known.contains_key(n))
-    {
+    if let Some((kind, name, _)) = found.iter().find(|o| foreign(known, o)) {
+        let supported = crate::schema::VERSION;
+        let v = crate::schema::detect(db)?;
+        if v > supported {
+            return Err(Error::NewerVersion {
+                found: v,
+                supported,
+            });
+        }
         return Err(Error::Invalid(format!(
             "the file holds a {} \"{name}\" that this program does not write; it was not opened",
-            if kind == "table" {
-                "virtual table"
-            } else {
-                kind.as_str()
-            }
+            label(kind)
         )));
     }
     let mut back = vec![];

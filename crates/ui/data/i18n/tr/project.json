@@ -36,6 +36,7 @@
  "project.save_failed.title": "Proje kaydedilmedi",
  "project.save_failed.body": "Dosya yazılamadı: {detail}. Önceki dosya değişmedi ve düzenlemeleriniz hâlâ burada. Disk alanı açın ya da başka bir klasör seçin.",
  "project.upgraded": "Proje geçerli biçime yükseltildi. Dosyanın önceki sürümü: {backup}",
+ "project.left_out": "Proje, bu programın yazmadığı öğeler olmadan açıldı: {names}. Kaydedene kadar dosyanız değişmez.",
  "project.upgraded_ro": "Proje çalışma kopyasında geçerli biçime yükseltildi. Dosya değiştirilmedi.",
  "project.read_only_toast": "Salt okunur açıldı: Kaydet yeni bir ad sorar",
  "project.filter": "DDC projesi",

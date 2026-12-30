@@ -36,6 +36,7 @@
  "project.save_failed.title": "Proyek tidak disimpan",
  "project.save_failed.body": "File tidak dapat ditulis: {detail}. File sebelumnya tidak berubah dan perubahan Anda masih ada. Kosongkan ruang disk atau pilih folder lain.",
  "project.upgraded": "Proyek ditingkatkan ke format saat ini. Versi file sebelumnya: {backup}",
+ "project.left_out": "Proyek dibuka tanpa item yang tidak ditulis program ini: {names}. File Anda tidak berubah sampai Anda menyimpan.",
  "project.upgraded_ro": "Proyek ditingkatkan ke format saat ini di salinan kerja. File tidak diubah.",
  "project.read_only_toast": "Dibuka hanya-baca: Simpan akan meminta nama baru",
  "project.filter": "Proyek DDC",

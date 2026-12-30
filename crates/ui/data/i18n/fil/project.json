@@ -36,6 +36,7 @@
  "project.save_failed.title": "Hindi na-save ang proyekto",
  "project.save_failed.body": "Hindi naisulat ang file: {detail}. Hindi nagbago ang naunang file at nandiyan pa rin ang iyong mga edit. Magbakante ng espasyo sa disk o pumili ng ibang folder.",
  "project.upgraded": "Na-upgrade ang proyekto sa kasalukuyang format. Naunang bersyon ng file: {backup}",
+ "project.left_out": "Binuksan ang proyekto nang wala ang mga item na hindi isinusulat ng program na ito: {names}. Hindi nagbabago ang iyong file hangga't hindi ka nagse-save.",
  "project.upgraded_ro": "Na-upgrade sa kasalukuyang format ang working copy. Hindi binago ang file.",
  "project.read_only_toast": "Binuksan nang read-only: magtatanong ang Save ng bagong pangalan",
  "project.filter": "Proyekto ng DDC",

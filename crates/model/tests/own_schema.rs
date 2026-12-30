@@ -48,27 +48,77 @@ fn a_new_project_opens_again_unchanged() {
     assert_eq!(before, triggers(&p));
 }
 
+const FOREIGN: [(&str, &str, &str); 3] = [
+    (
+        "trig",
+        "CREATE TRIGGER extra_one AFTER INSERT ON level BEGIN DELETE FROM wall; END",
+        "extra_one",
+    ),
+    ("view", "CREATE VIEW extra_two AS SELECT 1", "extra_two"),
+    (
+        "virt",
+        "CREATE VIRTUAL TABLE extra_three USING fts5(v)",
+        "extra_three",
+    ),
+];
+
 #[test]
-fn an_object_this_program_never_writes_is_named_and_not_opened() {
-    for (tag, sql, name) in [
-        (
-            "trig",
-            "CREATE TRIGGER extra_one AFTER INSERT ON level BEGIN DELETE FROM wall; END",
-            "extra_one",
-        ),
-        ("view", "CREATE VIEW extra_two AS SELECT 1", "extra_two"),
-        (
-            "virt",
-            "CREATE VIRTUAL TABLE extra_three USING fts5(v)",
-            "extra_three",
-        ),
-    ] {
-        let (_d, p) = Dir::new(tag);
+fn a_working_copy_opens_without_what_this_program_does_not_write() {
+    for (tag, sql, name) in FOREIGN {
+        let (d, p) = Dir::new(tag);
         exec(&p, sql);
-        for r in [Model::open(&p).map(drop), Model::open_working(&p).map(drop)] {
-            let e = r.expect_err(sql).to_string();
-            assert!(e.contains(name), "{e}");
-        }
+        let was = std::fs::read(&p).unwrap();
+        // the file itself is opened as it is or not at all
+        let e = Model::open(&p).map(drop).expect_err(sql).to_string();
+        assert!(e.contains(name), "{e}");
+        let work = d.0.join("work.ddc").to_string_lossy().into_owned();
+        let mut o = ddc_model::open_project_copy(
+            std::path::Path::new(&p),
+            std::path::Path::new(&work),
+            false,
+            &mut |_, _| Ok(()),
+        )
+        .unwrap();
+        assert_eq!(o.model.take_left_out(), vec![name.to_string()]);
+        assert!(o.model.take_left_out().is_empty());
+        drop(o);
+        assert_eq!(
+            was,
+            std::fs::read(&p).unwrap(),
+            "the original stays as it was"
+        );
+        assert!(Model::open_working(&work)
+            .unwrap()
+            .take_left_out()
+            .is_empty());
+    }
+}
+
+#[test]
+fn a_file_of_every_earlier_format_opens_without_a_word() {
+    let (d, p) = Dir::new("formats");
+    let version: i64 = Connection::open(&p)
+        .unwrap()
+        .query_row(
+            "SELECT value FROM meta WHERE key='schema_version'",
+            [],
+            |r| r.get(0),
+        )
+        .unwrap();
+    for n in 2..=version {
+        let old = d.0.join(format!("v{n}.ddc")).to_string_lossy().into_owned();
+        std::fs::copy(&p, &old).unwrap();
+        exec(
+            &old,
+            &format!("UPDATE meta SET value={n} WHERE key='schema_version'"),
+        );
+        assert!(
+            Model::open_working(&old)
+                .unwrap()
+                .take_left_out()
+                .is_empty(),
+            "format {n}"
+        );
     }
 }
 
