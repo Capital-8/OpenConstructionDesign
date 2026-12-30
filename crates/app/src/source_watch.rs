@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex};
 use web_time::{Duration, Instant};
 
 use ddc_model::source::file::{
-    hash_file, judge, locate, needs_hash, rel_path, stat_of, FileStamp, Found, SourceFile, Stat,
+    hash_file, is_network_path, judge, locate_unasked, needs_hash, rel_path, stat_of, FileStamp, Found, SourceFile, Stat,
     Verdict,
 };
 use ddc_model::source::MASS_CHANGE;
@@ -86,7 +86,11 @@ pub fn check_one(
     if !f.has_file() {
         return None;
     }
-    let Some(found) = locate(f, project_dir) else {
+    let Some(found) = locate_unasked(f, project_dir) else {
+        // not looked at, so nothing to say about it: Re-import in the source panel does look
+        if is_network_path(&f.path) {
+            return None;
+        }
         return Some(Out::Missing {
             source: f.source.clone(),
         });
@@ -713,6 +717,18 @@ mod tests {
             mtime: st.mtime,
             imported_at: 1,
             ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_source_on_another_computer_waits_for_the_person() {
+        for p in [r"\\host.invalid\s\a.ifc", "//host.invalid/s/a.ifc", r"\/host.invalid\s\a.ifc", r"/\host.invalid\s\a.ifc", r"\\?\UNC\host.invalid\s\a.ifc", r"\??\UNC\host.invalid\s\a.ifc"] {
+            assert!(is_network_path(p), "{p}");
+            let f = SourceFile { source: "ifc:A".into(), path: p.into(), ..Default::default() };
+            assert!(check_one(&f, None, None, &|| false).is_none(), "{p}");
+        }
+        for p in [r"C:\a.ifc", r"\\?\C:\a.ifc", "/home/a.ifc", "a.ifc", ""] {
+            assert!(!is_network_path(p), "{p}");
         }
     }
 

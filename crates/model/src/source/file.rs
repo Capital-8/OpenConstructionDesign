@@ -391,9 +391,33 @@ impl Found {
     }
 }
 
+/// A path that names another computer or a device: any two leading separators in either
+/// spelling, or `\??\`. The long form of a local drive (`\\?\C:`) is local.
+pub fn is_network_path(p: &str) -> bool {
+    let b: Vec<u8> = p.bytes().take(7).map(|c| if c == b'/' { b'\\' } else { c }).collect();
+    let local_long = b.len() >= 6 && b.starts_with(br"\\?\") && b[4].is_ascii_alphabetic() && b[5] == b':';
+    b.starts_with(br"\??\") || (b.starts_with(br"\\") && !local_long)
+}
+
+/// `locate` for a check nobody asked for: a stored network path is not touched at all.
+pub fn locate_unasked(f: &SourceFile, project_dir: Option<&Path>) -> Option<Found> {
+    let stored = !is_network_path(&f.path);
+    locate_in(f, project_dir, stored)
+}
+
 /// Stored path, then the path relative to the project folder, then the same name beside the project.
 pub fn locate(f: &SourceFile, project_dir: Option<&Path>) -> Option<Found> {
-    if !f.path.is_empty() && Path::new(&f.path).is_file() {
+    locate_in(f, project_dir, true)
+}
+
+/// A part of a stored relative path that cannot take the lookup elsewhere.
+fn plain_name(x: &str) -> bool {
+    matches!(Path::new(x).components().next(), Some(Component::Normal(_)))
+        && Path::new(x).components().count() == 1
+}
+
+fn locate_in(f: &SourceFile, project_dir: Option<&Path>, stored: bool) -> Option<Found> {
+    if stored && !f.path.is_empty() && Path::new(&f.path).is_file() {
         return Some(Found::Stored(PathBuf::from(&f.path)));
     }
     let dir = project_dir?;
@@ -405,7 +429,8 @@ pub fn locate(f: &SourceFile, project_dir: Option<&Path>) -> Option<Found> {
                 ".." => {
                     p.pop();
                 }
-                x => p.push(x),
+                x if plain_name(x) => p.push(x),
+                _ => return None,
             }
         }
         if p.is_file() {
@@ -415,6 +440,9 @@ pub fn locate(f: &SourceFile, project_dir: Option<&Path>) -> Option<Found> {
     let name = Path::new(&f.path)
         .file_name()
         .or_else(|| f.rel_path.rsplit('/').next().map(std::ffi::OsStr::new))?;
+    if !name.to_str().is_none_or(plain_name) {
+        return None;
+    }
     let p = dir.join(name);
     p.is_file().then_some(Found::Beside(p))
 }
