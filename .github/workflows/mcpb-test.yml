@@ -1,0 +1,46 @@
+name: mcpb-test
+on:
+  push:
+    branches: [check/mcpb-216]
+permissions:
+  contents: read
+jobs:
+  bundle:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: windows-latest, platform: windows-x64, asset: windows-x64.zip}
+          - {os: ubuntu-latest, platform: linux-x64, asset: linux-x64.tar.gz}
+          - {os: macos-latest, platform: macos-arm64, asset: macos-arm64-beta.tar.gz}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONIOENCODING: utf-8
+      PYTHONUTF8: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: download v2.1.4 and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          a=OpenConstructionDesign-v2.1.4-${{ matrix.asset }}
+          gh release download v2.1.4 -p "$a" -p SHA256SUMS.txt
+          python -c "import hashlib,sys;a=sys.argv[1];w=[l.split()[0] for l in open('SHA256SUMS.txt') if l.split()[-1].lstrip('*')==a];g=hashlib.sha256(open(a,'rb').read()).hexdigest();print(a,g);sys.exit(0 if w==[g] else 'checksum mismatch')" "$a"
+      - name: build the bundle
+        run: python packaging/mcp/build_mcpb.py --out dist --dist ${{ matrix.platform }}=OpenConstructionDesign-v2.1.4-${{ matrix.asset }}
+      - name: run the bundle
+        run: python tools/mcpb_test/test_bundle.py dist/*.mcpb mcpb-work
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcpb-${{ matrix.platform }}
+          path: |
+            dist/server.json
+            mcpb-work/**/*.ddc
+          if-no-files-found: ignore
