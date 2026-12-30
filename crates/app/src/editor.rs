@@ -915,17 +915,24 @@ impl Editor {
     }
     /// Re-reads types, walls and quantities from the model; refreshes snaps and the plan.
     pub fn reload(&mut self) -> Result<(), ddc_model::Error> {
+        let mut at = web_time::Instant::now();
         self.scoped_key = None;
         self.reload_model()?;
+        lap(&mut at, "reload_model");
         self.scoped_key = scoped::key(self);
+        lap(&mut at, "scoped_key");
         self.struct_reload();
+        lap(&mut at, "struct_reload");
         self.big.plan_sync(&self.model, self.level);
+        lap(&mut at, "plan_sync");
         self.revision += 1;
         crate::room_watch::after_reload(self);
+        lap(&mut at, "room_watch");
         Ok(())
     }
 
     fn reload_model(&mut self) -> Result<(), ddc_model::Error> {
+        let mut at = web_time::Instant::now();
         self.ensure_level()?;
         let db = self.model.sql();
         let mut st = db.prepare(
@@ -946,10 +953,13 @@ impl Editor {
             }
         }
         drop(st);
+        lap(&mut at, "types");
         let walls = self.walls_on(self.level)?;
+        lap(&mut at, "walls_on");
         let mut st = db.prepare(&format!("{OPENING_SQL} WHERE w.level=?1 ORDER BY o.id"))?;
         let rows = st.query_map([self.level], opening_row)?;
         let openings = rows.collect::<Result<Vec<_>, _>>()?;
+        lap(&mut at, "openings");
         drop(st);
         let mut st = db.prepare("SELECT opening, comp FROM opening_comp")?;
         let filled = st
@@ -958,7 +968,9 @@ impl Editor {
         drop(st);
         self.fills = filled.iter().map(|(o, c)| (*c, *o)).collect();
         self.opening_filled = filled;
+        lap(&mut at, "opening_comp");
         self.detail = opening_fill::rules(&self.model);
+        lap(&mut at, "detail_rules");
         // the drawing type is an index: keep it on the same type if the list shifted
         let cur = self.types.get(self.current_type).map(|t| t.id);
         self.types = types;
@@ -968,6 +980,7 @@ impl Editor {
         self.walls = walls;
         self.openings = openings;
         let l = cw::load(&self.model, self.level);
+        lap(&mut at, "curtains_slabs");
         (
             self.curtains,
             self.slabs,
@@ -1005,6 +1018,7 @@ impl Editor {
             .map(|w| self.snap_wall(w))
             .collect();
         self.tool.arcs = (0..self.walls.len()).filter_map(|i| Some((i, self.snap_arc(&self.walls[i])?))).collect();
+        lap(&mut at, "tool_walls");
         let mut strips = self.strips(&self.walls);
         let cut_rel = crate::plan_range::range(self).cut;
         // a leaning wall is drawn by its horizontal section at the cut height
@@ -1016,45 +1030,61 @@ impl Editor {
                 *s = ddc_geom::wall_lean::strip_at(s, w.bulge, &w.lean, z);
             }
         }
+        lap(&mut at, "strips");
         let bulges: Vec<f64> = self.walls.iter().map(|w| w.bulge).collect();
         let prefs = self.join_prefs();
         (self.plan, self.plan_joined) = footprints_joined(&strips, &bulges, &prefs, strips.len());
         // the scoped reload rebuilds footprints at the base: not for leaning walls
         self.plan_joined &= !leaning;
+        lap(&mut at, "footprints_joined");
         let z = self.elevation + cut_rel;
         let ids: Vec<i64> = self.walls.iter().map(|w| w.id).collect();
         for (i, rings) in crossed_outlines(&self.model, &ids, &strips, &bulges, &prefs, cut_rel) {
             self.plan[i] = rings;
         }
+        lap(&mut at, "crossed_outlines");
         // one join scan per reload; only cut walls pay for a section
         #[cfg(test)]
         CUT_QUERIES.with(|c| c.set(c.get() + 1));
         let cut = scoped::cut_walls(&self.model);
+        lap(&mut at, "cut_walls");
         for (i, id) in ids.into_iter().enumerate() {
             if let Some(rs) = scoped::cut_plan(&self.model, cut.as_ref(), id, z) {
                 self.plan[i] = rs;
             }
         }
+        lap(&mut at, "cut_plan");
         self.reload_rest(z)?;
         self.underlay = self.underlay_rings()?;
+        lap(&mut at, "underlay");
         Ok(())
     }
 
     /// Lists of `reload_model` that do not depend on single wall rows: masses, views, rooms,
     /// tags, bodies (the scoped reload loads them the same way).
     fn reload_rest(&mut self, z: f64) -> Result<(), ddc_model::Error> {
+        let mut at = web_time::Instant::now();
         self.mass_plan = crate::mass_tools::plan_sections(&self.model, z);
+        lap(&mut at, "mass_plan");
         let ms: HashSet<i64> = self.model.masses()?.into_iter().collect();
         self.selection
             .retain(|s| !matches!(s, Sel::Mass(id) if !ms.contains(id)));
         self.views = self.model.view_defs()?;
+        lap(&mut at, "views");
         self.shaped = self.model.shaped_openings()?;
+        lap(&mut at, "shaped");
         self.rooms = levels::load_rooms(&self.model, self.level);
+        lap(&mut at, "rooms");
         self.area_plan = area_plan::load(&self.model, self.level);
+        lap(&mut at, "area_plan");
         self.area_scheme = area_scheme::load(&self.model, self.level);
+        lap(&mut at, "area_scheme");
         self.tags = self.model.tags(self.level).unwrap_or_default();
+        lap(&mut at, "tags");
         self.bodies = self.body_cache.level(&self.model, self.level);
+        lap(&mut at, "bodies");
         self.bodies_through = self.body_cache.through(self.level, self.elevation);
+        lap(&mut at, "bodies_through");
         let rset: HashSet<i64> = self.rooms.iter().map(|r| r.id).collect();
         let bset: HashSet<(_, i64)> = self.bodies.iter().map(|b| (b.kind, b.id)).collect();
         self.selection.retain(|s| match s {
@@ -4940,4 +4970,9 @@ mod services_country_tests {
         assert_eq!(id(Lang::En), "eu");
         assert_eq!(id(Lang::Es), "eu");
     }
+}
+
+fn lap(at: &mut web_time::Instant, name: &str) {
+    eprintln!("REGEN-STAGE {name} {:.2}", at.elapsed().as_secs_f64() * 1e3);
+    *at = web_time::Instant::now();
 }
