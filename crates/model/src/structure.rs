@@ -248,6 +248,13 @@ pub(crate) fn column_touches_rooms(db: &Connection, id: i64) -> Result<bool, Err
         .query_row(params![id, LIMITS_ROOMS], |r| r.get(0))?)
 }
 
+/// The switch goes with its column: its number is given to the next one. Returns what undoes it.
+pub(crate) fn drop_limits_rooms(db: &Connection, id: i64) -> Result<Inv, Error> {
+    let old = crate::imported::prop_restore(db, "col", id, LIMITS_ROOMS)?;
+    db.execute("DELETE FROM prop WHERE kind='col' AND ref=?1 AND key=?2", params![id, LIMITS_ROOMS])?;
+    Ok(old)
+}
+
 fn put_limits_rooms(db: &Connection, id: i64, on: bool) -> Result<(), Error> {
     db.execute("DELETE FROM prop WHERE kind='col' AND ref=?1 AND key=?2", params![id, LIMITS_ROOMS])?;
     db.execute(
@@ -1618,7 +1625,7 @@ impl Model {
             if db.execute("DELETE FROM col WHERE id=?1", [id])? == 0 {
                 return invalid(format!("no such column {id}"));
             }
-            Ok(((), id, inv))
+            Ok(((), id, inv.then(drop_limits_rooms(db, id)?)))
         })
     }
 

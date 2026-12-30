@@ -799,6 +799,7 @@ impl Model {
                     Edit::DeleteColumn(id) => {
                         inv = snap(db, inv, &mut seen, "col", "id", *id)?;
                         changed(db.execute("DELETE FROM col WHERE id=?1", [id])?, "column", *id)?;
+                        inv = inv.then(crate::structure::drop_limits_rooms(db, *id)?);
                     }
                     Edit::Beam { id, spec } => {
                         check_beam(db, spec)?;

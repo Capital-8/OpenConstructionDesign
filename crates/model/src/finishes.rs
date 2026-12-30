@@ -173,15 +173,10 @@ fn open_edges(rings: &[Vec<(f64, f64)>], lines: &[(V2, V2)], solid: &[Vec<V2>]) 
     out
 }
 
-/// m2 of openings in the wall faces that `rings` run along, between the floor at `floor` and
-/// `height` above it. `feet`: whose footprint each stretch of the outline lies on.
-fn openings_area(
-    db: &rusqlite::Connection,
-    floor: f64,
-    rings: &[Vec<(f64, f64)>],
-    height: f64,
-    feet: &[(i64, Vec<V2>)],
-) -> Result<f64, Error> {
+/// (wall, axis ends, bulge, base height, openings) of the walls with openings between two heights.
+type Holed = (i64, V2, V2, f64, f64, Vec<ddc_geom::layered::Opening>);
+
+fn holed_walls(db: &rusqlite::Connection, low: f64, high: f64) -> Result<Vec<Holed>, Error> {
     let mut st = db.prepare_cached(
         "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, l.elevation + w.base_offset \
          FROM wall w JOIN level l ON l.id=w.level \
@@ -189,18 +184,36 @@ fn openings_area(
          AND EXISTS(SELECT 1 FROM opening o WHERE o.wall=w.id)",
     )?;
     let walls = st
-        .query_map([floor, floor + height], |r| {
+        .query_map([low, high], |r| {
             let p = |k: usize| Ok::<_, rusqlite::Error>(v2(r.get(k)?, r.get(k + 1)?));
             Ok((r.get::<_, i64>(0)?, p(1)?, p(3)?, r.get::<_, f64>(5)?, r.get::<_, f64>(6)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
+    walls
+        .into_iter()
+        .map(|(id, a, b, bulge, base)| -> Result<Holed, Error> {
+            let holes = crate::walls::wall_openings(db, id)?.into_iter().map(|o| o.1).collect();
+            Ok((id, a, b, bulge, base, holes))
+        })
+        .collect()
+}
+
+/// m2 of openings in the wall faces that `rings` run along, between the floor at `floor` and
+/// `height` above it. `feet`: whose footprint each stretch of the outline lies on.
+fn openings_area(
+    walls: &[Holed],
+    floor: f64,
+    rings: &[Vec<(f64, f64)>],
+    height: f64,
+    feet: &[(i64, Vec<V2>)],
+) -> f64 {
     let mut sum = 0.0;
-    for (wall, a, b, bulge, base) in walls {
+    for &(wall, a, b, bulge, base, ref holes) in walls {
         let arc = ArcAxis::new(a, b, bulge, Tol::default()).ok();
         let own: Vec<&Vec<V2>> = feet.iter().filter(|f| f.0 == wall).map(|f| &f.1).collect();
         // the outline is cut from the footprints, so a face of this wall lies on one of them
         let on = |x: V2| move |p: &Vec<V2>| (0..p.len()).any(|i| seg_dist(x, p[i], p[(i + 1) % p.len()]) < 1e-4);
-        for (_, o) in crate::walls::wall_openings(db, wall)? {
+        for o in holes {
             let high = (base + o.sill + o.height).min(floor + height) - (base + o.sill).max(floor);
             if high <= 0.0 {
                 continue;
@@ -234,7 +247,7 @@ fn openings_area(
             }
         }
     }
-    Ok(sum)
+    sum
 }
 
 impl Model {
@@ -376,14 +389,20 @@ impl Model {
                 .query_map([level], |x| Ok((x.get(0)?, x.get(1)?, x.get(2)?, x.get(3)?)))?
                 .collect::<Result<_, _>>()?;
             let under = if roofs { self.room_bodies(level)? } else { Default::default() };
-            let lines: Vec<(V2, V2)> = {
+            // a plan tag shows no wall figure: neither lines nor openings are read for it
+            let walled = roofs && !rows.is_empty();
+            let top = rows.iter().map(|r| r.3).fold(0.0, f64::max);
+            let (mut lines, mut solid, mut feet, mut holed) = (vec![], vec![], vec![], vec![]);
+            if walled {
                 let mut st = self.db.prepare_cached("SELECT ax,ay,bx,by FROM room_sep WHERE level=?1")?;
                 let v = st.query_map([level], |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?))))?;
-                v.collect::<Result<_, _>>()?
-            };
-            let feet = crate::walls::room_wall_rings(&self.db, level, elevation)?;
+                lines = v.collect::<Result<Vec<_>, _>>()?;
+                holed = holed_walls(&self.db, elevation, elevation + top)?;
+                if !holed.is_empty() {
+                    feet = crate::walls::room_wall_rings(&self.db, level, elevation, top)?;
+                }
+            }
             // a line drawn along a wall face still has the wall behind it
-            let mut solid = vec![];
             if !lines.is_empty() {
                 solid = crate::walls::room_wall_polys(&self.db, level, elevation)?;
                 solid.extend(crate::structure::room_columns(&self.db, elevation + crate::walls::ROOM_CUT)?);
@@ -426,7 +445,7 @@ impl Model {
                     floor_area: q.area,
                     wall_area,
                     walls_perimeter,
-                    openings_area: openings_area(&self.db, elevation, &q.rings, height, &feet)?.min(wall_area),
+                    openings_area: openings_area(&holed, elevation, &q.rings, height, &feet).min(wall_area),
                     source,
                 });
             }

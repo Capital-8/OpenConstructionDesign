@@ -1266,6 +1266,15 @@ mod tests {
         qty(&m, a, p);
         m.undo().unwrap();
         qty(&m, a - 0.04, p + 0.2);
+        // a column placed without the switch may get the number of a deleted one
+        m.delete_column(c).unwrap();
+        let d = m.add_column(&at((1.5, 1.0))).unwrap();
+        assert!(!m.column_limits_rooms(d).unwrap());
+        qty(&m, a, p);
+        m.undo().unwrap();
+        m.undo().unwrap();
+        assert!(m.column_limits_rooms(c).unwrap());
+        qty(&m, a - 0.04, p + 0.2);
     }
 
     /// Walls along the axis polygon `p` (+ extra segments), thickness `th`, height 3.

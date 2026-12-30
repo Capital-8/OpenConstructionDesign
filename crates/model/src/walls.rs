@@ -1742,16 +1742,21 @@ pub(crate) fn room_wall_polys(db: &Connection, level: i64, elevation: f64) -> Re
 }
 
 /// (wall, footprint ring) as the rooms of a level meet the walls: their own, and those of other
-/// levels that reach above its floor (a high room has their windows over its own walls).
-pub(crate) fn room_wall_rings(db: &Connection, level: i64, elevation: f64) -> Result<Vec<(i64, Vec<ddc_geom::V2>)>, Error> {
+/// levels between its floor and `top` above it (a high room has their windows over its own walls).
+pub(crate) fn room_wall_rings(
+    db: &Connection,
+    level: i64,
+    elevation: f64,
+    top: f64,
+) -> Result<Vec<(i64, Vec<ddc_geom::V2>)>, Error> {
     let cut = elevation + ROOM_CUT;
     let mut out = vec![];
     for (l, e) in levels(db)? {
         let mut walls: Vec<WallRow> = {
             let mut st = db.prepare_cached(&format!(
-                "{WALL_SEL} WHERE level=?1 AND (?1=?3 OR ?2+base_offset+height>?4) ORDER BY id"
+                "{WALL_SEL} WHERE level=?1 AND (?1=?3 OR (?2+base_offset+height>?4 AND ?2+base_offset<?5)) ORDER BY id"
             ))?;
-            let rows = st.query_map(rusqlite::params![l, e, level, elevation], wall_row)?;
+            let rows = st.query_map(rusqlite::params![l, e, level, elevation, elevation + top], wall_row)?;
             rows.collect::<Result<_, _>>()?
         };
         // those of another level wholly above or below the cut are joined apart, at their base
