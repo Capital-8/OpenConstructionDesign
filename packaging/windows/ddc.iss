@@ -356,13 +356,16 @@ function RegGetValueKind(Root: DWORD; SubKey, ValueName: String; Flags: DWORD; v
 function ExpandEnv(Source: String; Target: String; Size: DWORD): DWORD;
   external 'ExpandEnvironmentStringsW@kernel32.dll stdcall';
 
-// one folder, however a PATH element writes it
+// one folder, however a PATH element writes it.
+// Not Trim: it turns letters outside the Windows code page into question marks
 function Folder(S: String): String;
 var
   Buf: String;
   N: DWORD;
 begin
-  S := RemoveQuotes(Trim(S));
+  while Copy(S, 1, 1) = ' ' do Delete(S, 1, 1);
+  while (S <> '') and (S[Length(S)] = ' ') do Delete(S, Length(S), 1);
+  S := RemoveQuotes(S);
   if Pos('%', S) > 0 then begin
     SetLength(Buf, MaxValue);
     N := ExpandEnv(S, Buf, MaxValue);
@@ -444,7 +447,7 @@ begin
   Start := 0;
   Element := '';
   while NextElement(Rest, Start, Element) do
-    if CompareText(Element, Entry) = 0 then begin
+    if Element = Entry then begin
       NewValue := Value;
       if Start + Length(Element) <= Length(Value) then Delete(NewValue, Start, Length(Element) + 1)
       else if Start > 1 then Delete(NewValue, Start - 1, Length(Element) + 1)
@@ -552,7 +555,7 @@ begin
     end;
   end;
   if Note = '' then exit;
-  WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + Trim(Note);
+  WizardForm.FinishedLabel.Caption := WizardForm.FinishedLabel.Caption + #13#10 + #13#10 + Note;
   WizardForm.FinishedLabel.AdjustHeight;
   Below := WizardForm.FinishedLabel.Top + WizardForm.FinishedLabel.Height;
   if Shown <> '' then begin
