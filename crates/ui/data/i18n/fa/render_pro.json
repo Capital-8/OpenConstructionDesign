@@ -25,7 +25,7 @@
  "render_pro.date": "تاریخ",
  "render_pro.date_tip": "سال-ماه-روز، مثلاً 2026-06-21.",
  "render_pro.hour": "ساعت روز",
- "render_pro.azimuth": "جهت خورشید",
+ "render_pro.azimuth": "جهت خورشید از شمال حقیقی",
  "render_pro.altitude": "ارتفاع خورشید",
  "render_pro.sun_strength": "شدت خورشید",
  "render_pro.sky_strength": "شدت آسمان",

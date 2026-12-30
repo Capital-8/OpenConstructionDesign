@@ -25,7 +25,7 @@
  "render_pro.date": "Sana",
  "render_pro.date_tip": "Yil-oy-kun, masalan 2026-06-21.",
  "render_pro.hour": "Kun vaqti",
- "render_pro.azimuth": "Quyosh yo'nalishi",
+ "render_pro.azimuth": "Haqiqiy shimoldan quyosh yo'nalishi",
  "render_pro.altitude": "Quyosh balandligi",
  "render_pro.sun_strength": "Quyosh kuchi",
  "render_pro.sky_strength": "Osmon kuchi",

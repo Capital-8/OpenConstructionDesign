@@ -212,6 +212,23 @@ mod tests {
         assert_eq!(turn_sun(u, 0.0).light_dir, u.light_dir);
     }
 
+    /// The picture's sun and the sun of the shadow-hours analysis point the same way.
+    #[test]
+    fn the_shown_sun_is_the_sun_of_the_shadow_analysis() {
+        let (azimuth, altitude) = (135.0_f64, 30.0_f64);
+        let (az, alt) = (azimuth.to_radians(), altitude.to_radians());
+        let map = [az.sin() * alt.cos(), az.cos() * alt.cos(), alt.sin()];
+        let r = ViewRender { sun: SunSetting::Angle { azimuth, altitude }, ..ViewRender::default() };
+        for north in [0.0, 90.0, -30.0] {
+            let u = apply(FrameUniforms::new(&OrbitCamera::default(), 1.0, None), &r, None);
+            let shown = turn_sun(u, north).light_dir;
+            let want = ddc_io::site::sun::to_project(map, north);
+            for k in 0..3 {
+                assert!((f64::from(-shown[k]) - want[k]).abs() < 1e-5, "north {north}: {shown:?} against {want:?}");
+            }
+        }
+    }
+
     #[test]
     fn dates_and_directions() {
         assert_eq!(day_of_year("2026-01-01"), Some(1));

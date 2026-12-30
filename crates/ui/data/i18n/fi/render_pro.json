@@ -25,7 +25,7 @@
  "render_pro.date": "Päivämäärä",
  "render_pro.date_tip": "Vuosi-kuukausi-päivä, esimerkiksi 2026-06-21.",
  "render_pro.hour": "Vuorokaudenaika",
- "render_pro.azimuth": "Auringon suunta",
+ "render_pro.azimuth": "Auringon suunta todellisesta pohjoisesta",
  "render_pro.altitude": "Auringon korkeus",
  "render_pro.sun_strength": "Auringon voimakkuus",
  "render_pro.sky_strength": "Taivaan voimakkuus",

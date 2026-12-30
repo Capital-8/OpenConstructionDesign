@@ -25,7 +25,7 @@
  "render_pro.date": "Datum",
  "render_pro.date_tip": "Godina-mjesec-dan, na primjer 2026-06-21.",
  "render_pro.hour": "Doba dana",
- "render_pro.azimuth": "Smjer sunca",
+ "render_pro.azimuth": "Smjer sunca od pravog sjevera",
  "render_pro.altitude": "Visina sunca",
  "render_pro.sun_strength": "Jačina sunca",
  "render_pro.sky_strength": "Jačina neba",

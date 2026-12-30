@@ -25,7 +25,7 @@
  "render_pro.date": "التاريخ",
  "render_pro.date_tip": "السنة-الشهر-اليوم، مثال 2026-06-21.",
  "render_pro.hour": "وقت اليوم",
- "render_pro.azimuth": "اتجاه الشمس",
+ "render_pro.azimuth": "اتجاه الشمس من الشمال الحقيقي",
  "render_pro.altitude": "ارتفاع الشمس",
  "render_pro.sun_strength": "شدة الشمس",
  "render_pro.sky_strength": "شدة السماء",
