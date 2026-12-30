@@ -49,6 +49,8 @@
  "iso.isolate": "一時的な分離",
  "iso.hide": "一時的に非表示",
  "iso.apply": "ビューに適用",
+ "iso.hidden_count": "このビューで非表示: {n}",
+ "iso.show_all": "すべて表示",
  "flt.title": "フィルター",
  "flt.only": "これのみ",
  "flt.all": "すべて",

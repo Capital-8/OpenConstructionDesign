@@ -49,6 +49,8 @@
  "iso.isolate": "Geçici izolasyon",
  "iso.hide": "Geçici olarak gizli",
  "iso.apply": "Görünüme uygula",
+ "iso.hidden_count": "Bu görünümde gizli: {n}",
+ "iso.show_all": "Tümünü göster",
  "flt.title": "Filtre",
  "flt.only": "Yalnızca bunu",
  "flt.all": "Tümü",

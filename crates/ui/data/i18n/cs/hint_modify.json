@@ -49,6 +49,8 @@
  "iso.isolate": "Dočasná izolace",
  "iso.hide": "Dočasně skryto",
  "iso.apply": "Použít na pohled",
+ "iso.hidden_count": "Skryto v tomto pohledu: {n}",
+ "iso.show_all": "Zobrazit vše",
  "flt.title": "Filtr",
  "flt.only": "Pouze tento",
  "flt.all": "Vše",

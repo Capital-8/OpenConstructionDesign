@@ -2248,7 +2248,8 @@ impl Lane {
                     });
                 });
             if act.0 {
-                self.vis.apply(ed);
+                let view = ddc_model::ViewKey::Plan(ed.level);
+                self.vis.keep_in_view(ed, view);
             }
             if act.1 {
                 crate::modify_opts::exit_banner(&mut self.vis);
@@ -3194,10 +3195,12 @@ fn h_isolate(a: &mut EditorApp) {
     a.plan.b.vis.isolate_parts(&a.ed, &sel, &parts);
 }
 fn h_reveal(a: &mut EditorApp) {
-    a.plan.b.vis.reveal();
+    let view = crate::view_gfx_ui::active_view(a);
+    a.plan.b.vis.show_all(&mut a.ed, view);
 }
 fn h_apply_hide(a: &mut EditorApp) {
-    a.plan.b.vis.apply(&a.ed);
+    let view = crate::view_gfx_ui::active_view(a);
+    a.plan.b.vis.keep_in_view(&mut a.ed, view);
 }
 fn similar(a: &mut EditorApp, project: bool) {
     let Some(&s) = a.ed.selection.first() else {

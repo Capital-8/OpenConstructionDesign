@@ -1,0 +1,79 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+// SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
+
+use super::*;
+use crate::views::tests::room_6x4;
+
+fn section() -> crate::SectionSpec {
+    crate::SectionSpec {
+        kind: crate::ViewKind::Section,
+        name: "A".into(),
+        a: (3.0, -2.0),
+        b: (3.0, 6.0),
+        depth: 8.0,
+        far_clip: true,
+        steps: vec![],
+    }
+}
+
+fn room() -> (Model, i64, Vec<i64>) {
+    let (m, level) = room_6x4(&[("Brick", 0.2)]);
+    let walls = {
+        let mut st = m.db.prepare("SELECT id FROM wall ORDER BY id").unwrap();
+        let v = st.query_map([], |r| r.get(0)).unwrap().collect::<Result<Vec<i64>, _>>().unwrap();
+        v
+    };
+    (m, level, walls)
+}
+
+fn wall(id: i64) -> (String, i64) {
+    ("wall".to_string(), id)
+}
+
+#[test]
+fn hidden_in_one_view_only_and_undone_in_one_step() {
+    let (mut m, level, walls) = room();
+    let (plan, three) = (ViewKey::Plan(level), ViewKey::ThreeD);
+    assert!(!m.view_paint(plan).unwrap().hidden("wall", walls[0]));
+    assert_eq!(m.hide_in_view(plan, &[wall(walls[0])]).unwrap(), 1);
+    assert!(m.view_paint(plan).unwrap().hidden("wall", walls[0]));
+    assert!(!m.view_paint(plan).unwrap().hidden("wall", walls[1]));
+    assert!(!m.view_paint(three).unwrap().hidden("wall", walls[0]));
+    m.undo().unwrap();
+    assert!(m.view_hidden(plan).unwrap().is_empty());
+    assert!(!m.view_paint(plan).unwrap().hidden("wall", walls[0]));
+    m.redo().unwrap();
+    assert_eq!(m.view_hidden(plan).unwrap(), [wall(walls[0])]);
+    assert_eq!(m.show_in_view(plan).unwrap(), 1);
+    assert!(!m.view_paint(plan).unwrap().hidden("wall", walls[0]));
+    m.undo().unwrap();
+    assert!(m.view_paint(plan).unwrap().hidden("wall", walls[0]));
+}
+
+#[test]
+fn an_edit_of_a_hidden_element_leaves_it_hidden() {
+    let (mut m, level, walls) = room();
+    let plan = ViewKey::Plan(level);
+    m.hide_in_view(plan, &[wall(walls[0])]).unwrap();
+    assert!(m.view_paint(plan).unwrap().hidden("wall", walls[0]));
+    let window = crate::OpeningSpec { along: 3.0, width: 1.0, sill: 0.9, height: 1.2, kind: "window".into() };
+    m.add_opening(walls[0], &window).unwrap();
+    assert!(m.view_paint(plan).unwrap().hidden("wall", walls[0]));
+}
+
+#[test]
+fn rows_go_with_the_element_and_the_view_and_come_back_with_undo() {
+    let (mut m, _, walls) = room();
+    let id = m.add_view_def(&section()).unwrap();
+    let v = ViewKey::Section(id);
+    let last = *walls.last().unwrap();
+    m.hide_in_view(v, &[wall(walls[0]), wall(last)]).unwrap();
+    m.delete_wall(last).unwrap();
+    assert_eq!(m.view_hidden(v).unwrap(), [wall(walls[0])]);
+    m.undo().unwrap();
+    assert_eq!(m.view_hidden(v).unwrap().len(), 2);
+    m.delete_view_def(id).unwrap();
+    assert!(m.view_hidden(v).unwrap().is_empty());
+    m.undo().unwrap();
+    assert_eq!(m.view_hidden(v).unwrap().len(), 2);
+}

@@ -2325,6 +2325,14 @@ impl EditorApp {
                     plan_rect = r;
                     plan.show(ui, ed, t);
                 }
+                if sheet.is_none() && drafting.is_none() {
+                    let view = match section {
+                        _ if cur == Tab::D3 => ddc_model::ViewKey::ThreeD,
+                        Some(id) => ddc_model::ViewKey::Section(id),
+                        None => ddc_model::ViewKey::Plan(ed.level),
+                    };
+                    crate::isolate::hidden_mark(ui.ctx(), r, ed, &mut plan.b.vis, view);
+                }
                 plan.b.tag_all_window(ui, ed);
                 crate::modify_tools::tag_types_ui::show(ui.ctx(), ed);
             });
