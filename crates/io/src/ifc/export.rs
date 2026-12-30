@@ -1051,7 +1051,33 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let mut layer_curves: Vec<(u32, bool, usize, Vec<V2>)> = vec![];
             // an arc wall's profile (u along the axis): faceted sectors, each with its own clip
             let arc_top = arc.filter(|_| !leaning && group.is_none()).and(w.top.as_ref());
-            let curves: Vec<u32> = if leaning || group.is_some() || arc_top.is_some() {
+            // niches and holes of the drawn outline
+            let (voids, alone) = if arc.is_none() && group.is_none() {
+                model.wall_voids(w.id).map_err(|e| format!("wall {}: {e}", w.id))?
+            } else {
+                Default::default()
+            };
+            // square-ended layers and nothing else shaping them: each is the outline itself,
+            // extruded across its thickness; (y0, y1) per layer
+            let across: Option<Vec<(f64, f64)>> = (alone && !leaning && !split && cuts.is_empty() && joints[i].is_empty())
+                .then(|| {
+                    joined.rings[i]
+                        .iter()
+                        .map(|layer| {
+                            let [ring] = &layer[..] else { return None };
+                            let q: Vec<(f64, f64)> = ring.tessellate(CHORD_SAG).iter().map(|&p| loc(p)).collect();
+                            let (y0, y1) = q.iter().fold((f64::MAX, f64::MIN), |m, p| (m.0.min(p.1), m.1.max(p.1)));
+                            let square = q.len() == 4
+                                && q.iter().all(|p| {
+                                    (p.0.abs() < 1e-6 || (p.0 - length).abs() < 1e-6)
+                                        && ((p.1 - y0).abs() < 1e-6 || (p.1 - y1).abs() < 1e-6)
+                                });
+                            square.then_some((y0, y1))
+                        })
+                        .collect::<Option<Vec<_>>>()
+                })
+                .flatten();
+            let curves: Vec<u32> = if leaning || group.is_some() || arc_top.is_some() || across.is_some() {
                 vec![]
             } else if !cuts.is_empty() {
                 let core = if split { model.wall_core_layers(w.wtype).unwrap_or_default() } else { vec![] };
@@ -1246,7 +1272,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
                 }
             }
             let mut lean_measure = None;
-            let kind = if leaning {
+            let mut kind = if leaning {
                 let top = top_join.as_ref().map(|t| &t.rings[i]);
                 let rings = &joined.rings[i];
                 lean_body(&mut c, (&tall[i], w.bulge), &lean, rings, (top, &lean_tops[i]), &loc, (&mut solids, &mut lean_measure))
@@ -1261,6 +1287,24 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             } else {
                 "SweptSolid"
             };
+            if let Some(across) = across {
+                if let Some(p) = model.wall_profile(w.id).map_err(|e| format!("wall {}: {e}", w.id))? {
+                    solids = across
+                        .iter()
+                        .map(|&(y0, y1)| elevation_prism(&mut c, &p.outer, &p.holes, y0, y1))
+                        .collect();
+                    kind = "SweptSolid";
+                }
+            } else if !voids.is_empty() && !solids.is_empty() {
+                // joints, roofs and the like: the body as built, less each niche and hole
+                for ring in &voids {
+                    let prism = elevation_prism(&mut c, ring, &[], -10.0, 10.0);
+                    for body in &mut solids {
+                        *body = c.s.add("IFCBOOLEANRESULT", &[s(".DIFFERENCE."), r(*body), r(prism)]);
+                    }
+                }
+                kind = "CSG";
+            }
             let wall = match group {
                 Some(g) => g,
                 None => {
@@ -2451,6 +2495,33 @@ fn local_polyline(c: &mut Ctx, ring: &[V2], loc: &dyn Fn(V2) -> (f64, f64)) -> u
         .collect();
     pts.push(pts[0]);
     c.s.add("IFCPOLYLINE", &[list(&pts)])
+}
+
+/// A ring of the wall's elevation (u, z) as a closed polyline.
+fn elevation_ring(c: &mut Ctx, ring: &[(f64, f64)]) -> u32 {
+    let mut pts: Vec<u32> = ring.iter().map(|q| c.point2(q.0, q.1)).collect();
+    pts.push(pts[0]);
+    c.s.add("IFCPOLYLINE", &[list(&pts)])
+}
+
+/// An outline drawn in the wall's elevation, with its holes, extruded across y1 down to y0.
+fn elevation_prism(c: &mut Ctx, outer: &[(f64, f64)], holes: &[Vec<(f64, f64)>], y0: f64, y1: f64) -> u32 {
+    let outer = elevation_ring(c, outer);
+    let inner: Vec<u32> = holes.iter().map(|h| elevation_ring(c, h)).collect();
+    let prof = if inner.is_empty() {
+        c.s.add("IFCARBITRARYCLOSEDPROFILEDEF", &[s(".AREA."), s(NONE), r(outer)])
+    } else {
+        c.s.add(
+            "IFCARBITRARYPROFILEDEFWITHVOIDS",
+            &[s(".AREA."), s(NONE), r(outer), list(&inner)],
+        )
+    };
+    // local z (extrusion) = -y of the wall frame, local x = x, so local y = up
+    let o = c.point3(0.0, y1, 0.0);
+    let zd = c.s.add("IFCDIRECTION", &[reals(&[0.0, -1.0, 0.0])]);
+    let xd = c.s.add("IFCDIRECTION", &[reals(&[1.0, 0.0, 0.0])]);
+    let ax = c.s.add("IFCAXIS2PLACEMENT3D", &[r(o), r(zd), r(xd)]);
+    c.s.add("IFCEXTRUDEDAREASOLID", &[r(prof), r(ax), r(c.dir_z), real(y1 - y0)])
 }
 
 /// `body` over the plan `ring` less the prisms that reach it. The wall frame has its origin at
@@ -4017,6 +4088,32 @@ mod tests {
             .collect()
     }
 
+
+    #[test]
+    fn a_wall_outline_with_a_hole_is_extruded_across_and_a_mitred_one_is_cut() {
+        use ddc_geom::sketch::ElevationProfile;
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("t", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let wall = |m: &mut Model, a, b| {
+            m.add_wall(&WallSpec { a, b, level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+                .unwrap()
+        };
+        let w = wall(&mut m, (0.0, 0.0), (6.0, 0.0));
+        let outline = ElevationProfile {
+            outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (0.0, 3.0)],
+            holes: vec![vec![(2.0, 1.0), (3.0, 1.0), (3.0, 2.0), (2.0, 2.0)]],
+        };
+        m.set_wall_profile(w, Some(&outline)).unwrap();
+        let t = export_ifc(&m).unwrap();
+        assert!(t.contains("IFCARBITRARYPROFILEDEFWITHVOIDS("));
+        assert!(!t.contains(".DIFFERENCE."));
+        // a corner mitres the end: the hole is taken out of the body as built
+        wall(&mut m, (6.0, 0.0), (6.0, 4.0));
+        let t = export_ifc(&m).unwrap();
+        assert!(!t.contains("IFCARBITRARYPROFILEDEFWITHVOIDS("));
+        assert!(t.contains(".DIFFERENCE."));
+    }
 
     #[test]
     fn walls_under_a_roof_are_clipped_bodies_without_a_full_height_box() {
