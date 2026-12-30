@@ -412,16 +412,15 @@ pub fn write_from(
             }
             Format::Svg => svg_sheets(m, out, &tmp, force),
             Format::Pdf => {
-                let (sheets, warns) = compose_sheets(m)?;
-                let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
+                let ids: Vec<i64> = export_sheet_list(m)?.iter().map(|s| s.0).collect();
                 let mut index = ddc_io::sheets::SetIndex::of(m, &ids).map_err(|e| e.to_string())?;
-                let mut book = ddc_io::pdf::PdfBook::new(vec![]).map_err(|e| e.to_string())?;
-                for (id, _, s, page) in &sheets {
-                    index.add_page(&mut book, *id, page, &s.links).map_err(|e| e.to_string())?;
-                }
+                let file = std::io::BufWriter::new(std::fs::File::create(&tmp).map_err(|e| e.to_string())?);
+                let mut book = ddc_io::pdf::PdfBook::new(file).map_err(|e| e.to_string())?;
+                let warns = compose_each(m, |id, _, s, page| {
+                    index.add_page(&mut book, id, &page, &s.links).map_err(|e| e.to_string())
+                })?;
                 index.finish(&mut book);
-                let bytes = book.finish().map_err(|e| e.to_string())?;
-                std::fs::write(&tmp, bytes).map_err(|e| e.to_string())?;
+                book.finish().map_err(|e| e.to_string())?.into_inner().map_err(|e| e.to_string())?;
                 Ok(warns)
             }
             Format::Dwg => {
@@ -653,27 +652,44 @@ fn sheet_editor(m: &Model) -> Result<ddc_app::editor::Editor, String> {
     Ok(ed)
 }
 
-#[cfg(feature = "ai")]
 fn compose_sheets(m: &Model) -> Result<Composed, String> {
+    let mut out = vec![];
+    let warns = compose_each(m, |id, def, drawing, page| {
+        out.push((id, def, drawing, page));
+        Ok(())
+    })?;
+    Ok((out, warns))
+}
+
+/// Every sheet composed and handed to `each` in turn; returns the warnings.
+#[cfg(feature = "ai")]
+fn compose_each(
+    m: &Model,
+    mut each: impl FnMut(i64, ddc_model::SheetDef, ddc_io::sheets::SheetDrawing, ddc_io::pdf::Sheet) -> Result<(), String>,
+) -> Result<Vec<String>, String> {
     let sheets = export_sheet_list(m)?;
     if sheets.is_empty() {
         return Err(NO_SHEET.into());
     }
     let ids: Vec<i64> = sheets.iter().map(|s| s.0).collect();
     let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
-    let mut out = vec![];
-    for (&id, p) in ids.iter().zip(ddc_app::sheet_view::export_pages(&sheet_editor(m)?, &ids)?) {
+    let mut next = ids.iter();
+    ddc_app::sheet_view::export_pages_each(&sheet_editor(m)?, &ids, |p| {
+        let id = next.next().copied().unwrap_or_default();
         warns.extend(p.unfilled.iter().enumerate().map(|(i, w)| left_note(i < p.blank, &p.def.number, w)));
         warns.extend(p.warnings.iter().map(|w| format!("{}: {w}", p.def.number)));
         let page = p.page();
-        out.push((id, p.def, p.drawing, page));
-    }
-    Ok((out, warns))
+        each(id, p.def, p.drawing, page)
+    })?;
+    Ok(warns)
 }
 
 /// A build without the editor crate: English sheet words and no project schedules.
 #[cfg(not(feature = "ai"))]
-fn compose_sheets(m: &Model) -> Result<Composed, String> {
+fn compose_each(
+    m: &Model,
+    mut each: impl FnMut(i64, ddc_model::SheetDef, ddc_io::sheets::SheetDrawing, ddc_io::pdf::Sheet) -> Result<(), String>,
+) -> Result<Vec<String>, String> {
     use ddc_io::sheets::{Ctx, SheetRefs};
     let sheets = export_sheet_list(m)?;
     if sheets.is_empty() {
@@ -698,7 +714,6 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
             .to_string()
     };
     let mut warns: Vec<String> = ddc_io::sheets::drawings_left_out(m).into_iter().collect();
-    let mut out = vec![];
     for (i, (id, def)) in sheets.iter().enumerate() {
         let ctx = Ctx {
             units: sheet_units(m),
@@ -712,9 +727,9 @@ fn compose_sheets(m: &Model) -> Result<Composed, String> {
         warns.extend(c.unfilled.iter().enumerate().map(|(i, w)| left_note(i < c.blank, &def.number, w)));
         warns.extend(c.warnings.iter().map(|w| format!("{}: {w}", def.number)));
         let page = c.drawing.to_pdf_sheet();
-        out.push((*id, def.clone(), c.drawing, page));
+        each(*id, def.clone(), c.drawing, page)?;
     }
-    Ok((out, warns))
+    Ok(warns)
 }
 
 /// Every sheet as SVG: the first to `first` (the temporary output), the others beside `out`
