@@ -56,6 +56,13 @@ fn srgb_to_linear(c: f32) -> f32 {
 /// linear). Only glass and translucent shells are see-through, not a whole category.
 fn material(g: &mut Gltf, cat: &str, tag: u32) -> usize {
     let t = base_tag(tag);
+    if let Some(alpha) = ddc_render::see_opacity(t) {
+        let rgb = t & 0x00FE_FEFE;
+        let c = |shift: u32| srgb_to_linear(((rgb >> shift) & 255) as f32 / 255.0);
+        let name = format!("{cat} #{rgb:06x} {:.0}%", alpha * 100.0);
+        let (m, r, ior) = surface(true);
+        return g.material_pbr(&name, [c(16), c(8), c(0), alpha], m, r, ior, json!({"category": cat}));
+    }
     let glass = is_translucent(t);
     let alpha = if glass { GLASS_ALPHA } else { 1.0 };
     if t & TAG_RGB != 0 && t & 0x8000_0000 == 0 {
@@ -1113,6 +1120,15 @@ mod tests {
         assert!((c[0] - 0.2158).abs() < 1e-3 && c[3] == 1.0, "{c:?}");
         let shell = material(&mut g, "mep", tag_rgb([128, 128, 128], true));
         assert_eq!(g.materials[shell].color[3], GLASS_ALPHA);
+    }
+
+    #[test]
+    fn a_see_through_material_keeps_its_opacity_in_the_export() {
+        let mut g = Gltf::new("t");
+        for (set, out) in [(0.2, 0.22), (0.8, 0.82)] {
+            let wall = material(&mut g, "wall", ddc_render::tag_see([128, 128, 128], set));
+            assert!((g.materials[wall].color[3] - out).abs() < 1e-3, "{set}");
+        }
     }
 
     #[test]

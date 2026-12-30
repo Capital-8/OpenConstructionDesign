@@ -1938,6 +1938,27 @@ mod tests {
     }
 
     #[test]
+    fn a_more_opaque_material_hides_more_of_what_is_behind() {
+        use crate::scene::{tag_rgb, tag_see};
+        let mut cam = OrbitCamera { yaw: -std::f32::consts::FRAC_PI_2, pitch: 0.0, ..Default::default() };
+        cam.fit(&Aabb { min: Vec3::new(-2.0, 0.0, 0.0), max: Vec3::new(2.0, 1.2, 3.0) }, 1.5);
+        let shot = |opacity: f32| {
+            let look = Look { quality: Quality::Off, ..Look::default() };
+            let pane = slab_of(1, tag_see([220, 30, 30], opacity), [-2.0, 0.0, 0.0, 2.0, 0.1, 3.0]);
+            let wall = slab_of(2, tag_rgb([30, 30, 220], false), [-2.0, 1.0, 0.0, 2.0, 1.1, 3.0]);
+            render_rgba(&Scene::new(vec![pane, wall]), &cam, (192, 128), &look)
+        };
+        let (Ok(low), Ok(mid), Ok(high)) = (shot(0.1), shot(0.5), shot(0.9)) else {
+            return gpu_skipped(NO_PICTURE);
+        };
+        let blue = |i: &Image| {
+            let p = px(i, 96, 64);
+            i32::from(p[2]) - i32::from(p[0])
+        };
+        assert!(blue(&low) > blue(&mid) + 15 && blue(&mid) > blue(&high) + 15, "{} {} {}", blue(&low), blue(&mid), blue(&high));
+    }
+
+    #[test]
     fn panes_are_ghosts_room_volumes_are_not_and_the_selection_is_marked() {
         use crate::renderer::with_cat;
         use crate::scene::{tag_rgb, TAG_GLASS};
