@@ -78,7 +78,7 @@ Bring your own AI provider or a local model: [AI assistant](docs/user/ai-assista
 ### 2. Your own agent, over MCP
 
 Any client that speaks MCP over HTTP can connect. It gets the same catalog as the built-in
-assistant, plus 16 for drafts, plans and exports: 241 tools in version 2.1.3.
+assistant, plus 16 for drafts, plans and exports: 241 tools in version 2.1.5.
 
 **With the editor open.** In the AI settings open the **AI agents** tab, turn on **Let AI agents connect**, press **Copy AI agent config** and
 paste it into your client:
