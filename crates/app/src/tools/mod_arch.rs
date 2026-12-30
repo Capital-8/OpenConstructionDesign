@@ -529,6 +529,8 @@ pub struct Active {
     pub made: bool,
     /// An outline by clicks not started over a closed wall loop: the hint offers the loop mode.
     pub over_loop: bool,
+    /// Section of a project's member type, which no catalog knows: its name and shape.
+    pub own: Option<(String, ddc_model::MemberShape)>,
 }
 
 /// The families a tool places; `None`: it takes none.
@@ -598,6 +600,7 @@ impl Active {
             face: None,
             made: false,
             over_loop: false,
+            own: None,
         }
     }
 
@@ -795,6 +798,26 @@ pub fn arm(ed: &mut Editor, kind: Kind, lang: Lang) {
         _ => crate::snap::SnapProfile::ALL,
     };
     ed.status = None;
+}
+
+/// [`arm`] for the floor, column or beam tool with a type of the project chosen.
+pub fn arm_typed(ed: &mut Editor, kind: Kind, id: i64, lang: Lang) {
+    let (name, shape) = if matches!(kind, Kind::Floor | Kind::StructSlab) {
+        let q = "SELECT name FROM slab_type WHERE id=?1";
+        (ed.model.sql().query_row(q, [id], |r| r.get::<_, String>(0)).ok(), None)
+    } else {
+        let t = ed.model.member_types().unwrap_or_default().into_iter().find(|t| t.0 == id);
+        t.map_or((None, None), |t| (Some(t.1), Some(t.2)))
+    };
+    let Some(name) = name else { return };
+    arm(ed, kind, lang);
+    if let Some(a) = ed.model_tool_mut() {
+        if !a.types.contains(&name) {
+            a.types.insert(0, name.clone());
+        }
+        a.opts.ty = a.types.iter().position(|t| *t == name).unwrap_or(0);
+        a.own = shape.map(|s| (name, s));
+    }
 }
 
 macro_rules! handlers {

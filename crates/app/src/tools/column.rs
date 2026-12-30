@@ -54,6 +54,9 @@ pub fn catalog_names(kind: Kind) -> Vec<String> {
 /// Section of the selected type (for preview), m.
 pub fn section(a: &Active) -> MemberShape {
     let name = a.type_name();
+    if let Some((_, s)) = a.own.as_ref().filter(|o| o.0 == name) {
+        return s.clone();
+    }
     if let Some(s) = arch_shape(name) {
         return s;
     }
