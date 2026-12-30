@@ -45,6 +45,23 @@ fn a_value_is_set_for_the_type_on_screen_and_a_wrong_one_changes_nothing() {
 }
 
 #[test]
+fn a_typed_number_is_read_as_the_language_writes_it_or_refused() {
+    use crate::units::{set_ui_decimal_mark, DecimalMark};
+    let mut m = Made::of(SHELF, Some("Small")).unwrap();
+    set_ui_decimal_mark(DecimalMark::Point);
+    m.set(0, "1,200").unwrap();
+    assert_eq!(m.shown(0), "1200mm", "a thousands comma, not 1.2 mm");
+    let before = m.text().to_string();
+    for bad in ["10,5", "10' 6\""] {
+        assert!(m.set(0, bad).is_err(), "{bad}");
+        assert_eq!(m.text(), before, "{bad}");
+    }
+    set_ui_decimal_mark(DecimalMark::Comma);
+    m.set(0, "750,5").unwrap();
+    assert_eq!(m.shown(0), "750.5mm");
+}
+
+#[test]
 fn a_name_and_a_category_are_written_into_the_text() {
     let t = named(SHELF, "Corner Shelf 2", Some(Category::Casework)).unwrap();
     let f = Family::parse(&t).unwrap();

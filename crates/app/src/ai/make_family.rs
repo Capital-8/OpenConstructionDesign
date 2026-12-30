@@ -275,7 +275,8 @@ fn typed(kind: Kind, text: &str) -> Result<Value, String> {
     if kind.is_text() {
         return Ok(Value::Text(t.to_string()));
     }
-    let bare = t.replace(',', ".").parse::<f64>().ok().filter(|v| v.is_finite());
+    // the reader of every other field; what it refuses is left to the formula check
+    let bare = crate::units::parse_locale_number(t, crate::units::ui_decimal_mark()).ok();
     let src = match (bare, kind) {
         (Some(v), Kind::Length) => format!("{v}mm"),
         (Some(v), Kind::Angle) => format!("{v}deg"),
