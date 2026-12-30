@@ -50,10 +50,10 @@ const NO_ADD: [&str; 2] = ["grid", "curtain_wall"];
 /// Groups: the patch writes no membership, and a group without its members says nothing.
 const GROUPS: [&str; 2] = ["zone", "mep_system"];
 /// Kinds a patch has no entity for although an exported IFC holds them.
-const EXPORT_ONLY: [&str; 23] = [
+const EXPORT_ONLY: [&str; 25] = [
     "iso_footing", "strip_footing", "raft", "brace", "truss", "beam_system", "toposolid", "topo_pad", "sweep", "skylight",
     "soffit", "roof_taper", "roof_drain", "host_opening", "shaft", "rebar_set", "solid", "freeform", "gridshell",
-    "panel_system", "shell_elem", "zone", "mep_system",
+    "panel_system", "shell_elem", "zone", "mep_system", "elec_circuit", "elec_cable",
 ];
 const STOREY: &str = "IFCBUILDINGSTOREY";
 /// Kind of an edit of an opening that stands for a cut by a joined element.

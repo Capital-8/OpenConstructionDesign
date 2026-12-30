@@ -29,7 +29,7 @@ use self::lines::{parse_ent, quick_id, single_ref, split_top, Stmts};
 use self::refs::Index;
 use super::export::cuts::one_plan;
 use super::export::sink::{ExportStats, NotExported};
-use super::import::{file_units, Units, MADE_KEY};
+use super::import::{circuit_signature, file_units, Units, CIRCUIT_SIG_KEY, MADE_KEY};
 use super::reader::{StepFile, StreamOptions};
 use super::step::{compress_guid, hash128};
 use crate::job::{Progress, CANCELLED};
@@ -73,11 +73,11 @@ const GEOM_KINDS: [&str; 13] = [
 const PLACE_FIELDS: [(&str, &[&str]); 1] = [("comp", &["x", "y", "z", "rotation", "level"])];
 /// Model tables that can gain rows but are not in the journal of local additions. A new row of a
 /// kind the patch cannot write is named in the report.
-const OTHER_TABLES: [&str; 32] = [
+const OTHER_TABLES: [&str; 35] = [
     "comp", "roof", "mep_run", "room_sep", "level", "stair", "railing", "ramp", "iso_footing", "strip_footing",
     "raft", "brace", "truss", "beam_system", "toposolid", "topo_pad", "sweep", "skylight", "soffit", "roof_taper",
     "shaft", "rebar_set", "freeform", "gridshell", "panel_system", "shell_elem", "steel_conn", "zone", "mep_system",
-    "host_opening", "wall_sweep", "roof_drain",
+    "host_opening", "wall_sweep", "roof_drain", "asm_joint", "elec_circuit", "elec_cable",
 ];
 const SPATIAL: [&str; 4] = ["IFCPROJECT", "IFCSITE", "IFCBUILDING", "IFCBUILDINGSTOREY"];
 
@@ -623,6 +623,11 @@ fn new_rows(model: &Model, source: &str) -> Result<Vec<(String, i64)>, PatchErro
         let made = match t {
             "skylight" => format!("AND id NOT IN (SELECT ref FROM prop WHERE kind='skylight' AND key='{MADE_KEY}')"),
             "mep_system" => "AND id NOT IN (SELECT r.system FROM mep_run r JOIN ext_ref e ON e.kind='mep_run' AND e.ref=r.id)".into(),
+            "elec_circuit" | "elec_cable" => format!(
+                "AND NOT EXISTS (SELECT 1 FROM prop WHERE prop.kind='{t}' AND prop.ref={t}.id \
+                 AND prop.key='{CIRCUIT_SIG_KEY}' AND prop.value=({}))",
+                circuit_signature(t)
+            ),
             _ => String::new(),
         };
         let q = format!("SELECT id FROM {t} WHERE id NOT IN (SELECT ref FROM ext_ref WHERE kind='{t}') {made} ORDER BY id");
@@ -999,8 +1004,8 @@ mod new_kind_tests {
         ("type, material or library, written with its elements", "comp_family comp_type elem_type fam_doc material \
           member_type mesh_material mesh_proto rebar_cover rebar_mark rebar_type slab_type stack_type \
           sweep_profile wall_type wall_type_archive"),
-        ("part of an element that has its own row", "asm_joint mep_port topo_region wall_spline"),
-        ("circuit: the importer leaves no mark on those it made", "elec_cable elec_circuit elec_circuit_dev"),
+        ("part of an element that has its own row", "mep_port topo_region wall_spline"),
+        ("part of a circuit, counted in its mark", "elec_circuit_dev"),
         ("analysis input", "analytical_adj calc_run load load_case load_combo"),
         ("group or option: its members have rows of their own", "ai_option design_option design_option_set el_group group_inst"),
         ("project data", "an_override attachment constraint_rule element gap_rule issue issue_comment measure \
@@ -1028,6 +1033,24 @@ mod new_kind_tests {
         let q = format!("INSERT INTO \"{t}\"({}) VALUES ({})", names.join(","), values.join(","));
         m.sql().execute(&q, []).unwrap_or_else(|e| panic!("{t}: {e}"));
         m.sql().last_insert_rowid()
+    }
+
+    #[test]
+    fn a_new_joint_circuit_or_cable_is_a_new_row_until_an_import_made_it() {
+        let m = model();
+        for t in ["asm_joint", "elec_circuit", "elec_cable"] {
+            let row = (t.to_string(), put_row(&m, t));
+            assert!(new_rows(&m, "s").unwrap().contains(&row), "{t}");
+            if t == "asm_joint" {
+                continue;
+            }
+            let q = format!("INSERT INTO prop(kind,ref,key,value,unit) SELECT '{t}', id, ?2, {}, '' FROM {t} WHERE id=?1", circuit_signature(t));
+            m.sql().execute(&q, (row.1, CIRCUIT_SIG_KEY)).unwrap();
+            assert!(!new_rows(&m, "s").unwrap().contains(&row), "{t}: as the file gave it");
+            let col = if t == "elec_cable" { "points" } else { "rcd" };
+            m.sql().execute(&format!("UPDATE {t} SET {col}='changed' WHERE id=?1"), [row.1]).unwrap();
+            assert!(new_rows(&m, "s").unwrap().contains(&row), "{t}: changed since");
+        }
     }
 
     #[test]

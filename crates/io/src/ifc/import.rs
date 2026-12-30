@@ -14,6 +14,7 @@ mod foreign;
 mod gsolid;
 pub use gsolid::{PMass, PSolid};
 mod host_voids;
+pub(in crate::ifc) use circuits::{signature as circuit_signature, SIG_KEY as CIRCUIT_SIG_KEY};
 pub(in crate::ifc) use host_voids::MADE_KEY;
 mod matdef;
 mod loads;

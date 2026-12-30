@@ -13,6 +13,35 @@ use rusqlite::{params, Connection, OptionalExtension};
 use super::{PCircuit, Plan, Rd};
 use crate::ifc::reader::StepFile;
 
+/// Property of a circuit or cable made by an import: the row as the file gave it.
+pub(in crate::ifc) const SIG_KEY: &str = "ifc.imported_as";
+
+/// The row of `table` as text; a save over the source names every row whose mark differs.
+pub(in crate::ifc) fn signature(table: &str) -> &'static str {
+    match table {
+        "elec_circuit" => {
+            "quote(elec_circuit.panel)||quote(elec_circuit.number)||quote(elec_circuit.name)||quote(elec_circuit.kind)\
+             ||quote(elec_circuit.voltage)||quote(elec_circuit.poles)||quote(elec_circuit.breaker)||quote(elec_circuit.cable)\
+             ||quote(elec_circuit.system)||quote(elec_circuit.max_drop)||quote(elec_circuit.cos_phi)\
+             ||quote(elec_circuit.laying)||quote(elec_circuit.ambient_c)||quote(elec_circuit.grouped)\
+             ||quote(elec_circuit.conductor)||quote(elec_circuit.load_type)||quote(elec_circuit.rcd)\
+             ||quote(elec_circuit.cable_type)\
+             ||(SELECT count(*)||':'||total(d.comp)||':'||total(d.load)||':'||ifnull(group_concat(quote(d.connector)),'') \
+                FROM elec_circuit_dev d WHERE d.circuit=elec_circuit.id)"
+        }
+        _ => "quote(elec_cable.circuit)||quote(elec_cable.level)||quote(elec_cable.points)",
+    }
+}
+
+fn mark(db: &Connection, table: &str, id: i64) -> Result<(), Error> {
+    let q = format!(
+        "INSERT OR REPLACE INTO prop(kind,ref,key,value,unit) SELECT '{table}', id, ?2, {}, '' FROM {table} WHERE id=?1",
+        signature(table)
+    );
+    db.execute(&q, params![id, SIG_KEY])?;
+    Ok(())
+}
+
 pub(super) fn read(
     f: &StepFile,
     props: &HashMap<u32, Vec<u32>>,
@@ -183,6 +212,7 @@ pub(super) fn apply(
     snaps.watermark(db, "elec_circuit")?;
     snaps.watermark(db, "elec_circuit_dev")?;
     snaps.watermark(db, "elec_cable")?;
+    snaps.watermark(db, "prop")?;
     let levels: Vec<(i64, f64)> = db
         .prepare("SELECT id, elevation FROM level ORDER BY elevation")?
         .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
@@ -266,8 +296,10 @@ pub(super) fn apply(
                     "INSERT INTO elec_cable(circuit,level,points) VALUES (?1,?2,?3)",
                     params![id, level, ddc_model::points_text(p)],
                 )?;
+                mark(db, "elec_cable", db.last_insert_rowid())?;
             }
         }
+        mark(db, "elec_circuit", id)?;
         stored += 1;
     }
     Ok(stored)
