@@ -224,7 +224,8 @@ fn cell_edit_is_a_draft_then_one_undo_step() {
     let c = p.changes.iter().find(|c| c.cat == Cat::Doors).unwrap();
     assert_eq!((c.id, c.after.as_str()), (m.parts[1].rows[0].id, "2400"));
     let u0 = e.undo_len();
-    let o = apply(&mut e, &m, &draft);
+    let (o, rest) = apply(&mut e, &m, &draft);
+    assert_eq!((rest.len(), rest.skipped.len()), (0, 2), "the computed cells stay named");
     assert_eq!(o.done, 2, "{o:?}");
     assert_eq!(e.undo_len(), u0 + 1, "both categories in one undo step");
     assert!((e.walls[0].height - 3.5).abs() < 1e-9 && (e.openings[0].height - 2.4).abs() < 1e-9);
@@ -310,7 +311,7 @@ fn xlsx_round_trip_gives_the_exact_diff() {
     // nothing is written before Apply; Apply is one undo step
     assert!((e.walls[0].height - 3.5).abs() > 1e-6);
     let u0 = e.undo_len();
-    let o = apply(&mut e, &m, &imp.draft);
+    let (o, _) = apply(&mut e, &m, &imp.draft);
     assert_eq!(o.done, 2, "{o:?}");
     assert_eq!(e.undo_len(), u0 + 1);
     assert!((e.walls[0].height - 3.5).abs() < 1e-9 && (e.openings[1].height - 2.3).abs() < 1e-9);
@@ -482,7 +483,7 @@ fn draft_survives_row_shifts_without_hitting_a_neighbour() {
     assert_eq!(p.changes.len(), 1, "{p:?}");
     assert_eq!(p.changes[0].id, second);
     let before: HashMap<i64, f64> = e.walls.iter().map(|w| (w.id, w.height)).collect();
-    assert_eq!(apply(&mut e, &m2, &draft).done, 1);
+    assert_eq!(apply(&mut e, &m2, &draft).0.done, 1);
     for w in &e.walls {
         let want = if w.id == second { 3.7 } else { before[&w.id] };
         assert!((w.height - want).abs() < 1e-9, "wall {} changed", w.id);
@@ -493,7 +494,8 @@ fn draft_survives_row_shifts_without_hitting_a_neighbour() {
     let p = preview(&e, &m3, &gone, U);
     assert!(p.changes.is_empty() && p.refused.len() == 1, "{p:?}");
     let u0 = e.undo_len();
-    let o = apply(&mut e, &m3, &gone);
+    let (o, rest) = apply(&mut e, &m3, &gone);
+    assert_eq!(rest, gone, "a cell without its element stays in the draft");
     assert_eq!((o.done, o.bad), (0, 1));
     assert_eq!(e.undo_len(), u0, "nothing written");
     // an undo that brings the element back: the same draft acts on it again
@@ -501,6 +503,34 @@ fn draft_survives_row_shifts_without_hitting_a_neighbour() {
     e.undo();
     let m4 = build(&e, &d, false);
     assert_eq!(preview(&e, &m4, &gone, U).changes.len(), 1);
+}
+
+/// Apply leaves exactly the refused cells in the draft: a locked value and a bad one.
+#[test]
+fn apply_returns_locked_and_bad_cells() {
+    let mut e = room_with_doors();
+    let spec = ddc_model::ParamSpec {
+        name: "Zone".into(),
+        ptype: ddc_model::ParamType::Number,
+        per_type: false,
+        unit: String::new(),
+        group: String::new(),
+        guid: None,
+        categories: vec!["wall".into()],
+    };
+    let pid = e.model.add_param(&spec).unwrap();
+    let ids: Vec<i64> = e.walls.iter().take(3).map(|w| w.id).collect();
+    let set = |id| ddc_model::ParamSet { param: pid, kind: "wall".into(), id, value: Some(ddc_model::PVal::Num(5.0)) };
+    e.model.set_param_values(&[set(ids[0]), set(ids[1])]).unwrap();
+    e.model.set_param_lock(&[("wall", ids[0], "Zone")]).unwrap();
+    e.reload().unwrap();
+    let key = format!("p:{pid}");
+    let m = build(&e, &def(vec![param(&key)]), false);
+    let cells = [wall_cell(&m, ids[0], &key, "7"), wall_cell(&m, ids[1], &key, "8"), wall_cell(&m, ids[2], &key, "x")];
+    let (o, rest) = apply(&mut e, &m, &draft_cells(&m, &cells));
+    assert_eq!((o.done, o.readonly, o.bad), (1, 1, 1), "{o:?}");
+    let left: Vec<(i64, &str)> = rest.cells().iter().map(|c| (c.id, c.text.as_str())).collect();
+    assert_eq!(left, [(ids[0], "7"), (ids[2], "x")]);
 }
 
 /// Project parameter keys carry a colon.
