@@ -277,7 +277,7 @@ fn titled(mut tools: Vec<J>) -> J {
 
 /// Stable order, so that clients can keep it in a prompt cache.
 /// The compact list (`?tools=compact` on the endpoint): the chat's core tools, the tools that
-/// exist only here, and three that find, describe and call every other one by name.
+/// exist only here, and the meta tools that find, describe and call every other one by name.
 pub const FIND_TOOLS: &str = "find_tools";
 pub const DESCRIBE_TOOL: &str = "describe_tool";
 pub const USE_TOOL: &str = "use_tool";
