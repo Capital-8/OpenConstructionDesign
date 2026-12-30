@@ -77,3 +77,19 @@ fn rows_go_with_the_element_and_the_view_and_come_back_with_undo() {
     m.undo().unwrap();
     assert_eq!(m.view_hidden(v).unwrap().len(), 2);
 }
+
+#[test]
+fn a_hidden_annotation_leaves_its_view_and_its_row_goes_with_it() {
+    let (mut m, level, _) = room();
+    let (view, key) = (AnnoView::Plan(level), ViewKey::Plan(level));
+    let note = crate::AnnoShape::Line { pts: vec![(0.0, 0.0), (1.0, 0.0)], closed: false };
+    let id = m.add_anno(view, &note, None, None).unwrap();
+    let drawn = |m: &Model| crate::annot_text::view_prims(m, view).unwrap().len();
+    assert_eq!(drawn(&m), 1);
+    m.hide_in_view(key, &[("anno".to_string(), id)]).unwrap();
+    assert_eq!(drawn(&m), 0);
+    m.delete_annos(&[id]).unwrap();
+    assert!(m.view_hidden(key).unwrap().is_empty());
+    m.undo().unwrap();
+    assert_eq!(m.view_hidden(key).unwrap().len(), 1);
+}

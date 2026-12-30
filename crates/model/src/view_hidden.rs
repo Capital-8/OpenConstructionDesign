@@ -9,7 +9,7 @@ use rusqlite::{params, types::Value, Connection};
 use crate::ops::Inv;
 use crate::phases::ViewKey;
 use crate::view_gfx::GFX_CATEGORIES;
-use crate::{Error, Model};
+use crate::{AnnoView, Error, Model};
 
 const PUT: &str = "INSERT OR IGNORE INTO view_hidden(vkind, ref, tbl, elem) VALUES (?1,?2,?3,?4)";
 const DROP: &str = "DELETE FROM view_hidden WHERE vkind=?1 AND ref=?2 AND tbl=?3 AND elem=?4";
@@ -106,6 +106,16 @@ impl Model {
             .prepare_cached("SELECT tbl, elem FROM view_hidden WHERE vkind=?1 AND ref=?2 ORDER BY tbl, elem")?;
         let rows = st.query_map(params![k, r], |x| Ok((x.get(0)?, x.get(1)?)))?;
         Ok(rows.collect::<Result<_, _>>()?)
+    }
+
+    /// Annotations hidden by hand in the view they are drawn on.
+    pub fn hidden_annos(&self, view: AnnoView) -> Result<std::collections::HashSet<i64>, Error> {
+        let v = match view {
+            AnnoView::Plan(l) => ViewKey::Plan(l),
+            AnnoView::Section(s) => ViewKey::Section(s),
+            AnnoView::Legend(_) | AnnoView::Drafting(_) => return Ok(Default::default()),
+        };
+        Ok(self.view_hidden(v)?.into_iter().filter(|r| r.0 == "anno").map(|r| r.1).collect())
     }
 
     /// Hides elements in one view, one undo step. Returns how many were not hidden there before.

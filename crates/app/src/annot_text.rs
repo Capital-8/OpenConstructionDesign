@@ -384,11 +384,13 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
         measure: &measure,
         feet: fmt.feet,
     };
+    let hidden = ed.model.hidden_annos(view).unwrap_or_default();
     let list = ed
         .model
         .annos(view)
         .unwrap_or_default()
         .into_iter()
+        .filter(|a| !hidden.contains(&a.id))
         .map(|anno| {
             let strokes = anno.strokes(&ctx);
             let hit = hit_strokes(&anno, &strokes);

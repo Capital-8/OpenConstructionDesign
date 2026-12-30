@@ -1205,8 +1205,10 @@ pub(crate) fn annos_in(m: &Model, view: AnnoView) -> Result<Vec<Anno>, Error> {
 
 /// View primitives for the sheet and export (the same PDF and DXF output as the rest of the drawing).
 pub(crate) fn view_prims(m: &Model, view: AnnoView) -> Result<Vec<ViewPrim>, Error> {
+    let hidden = m.hidden_annos(view)?;
     Ok(annos_in(m, view)?
         .into_iter()
+        .filter(|a| !hidden.contains(&a.id))
         .map(|item| ViewPrim::Anno { item })
         .collect())
 }
@@ -1513,6 +1515,8 @@ impl Model {
                     return Err(no_anno(id));
                 }
             }
+            // annotations are not tracked elements: their hidden rows go here
+            let inv = inv.then(crate::view_hidden::prune(db)?);
             Ok(((), ids.first().copied().unwrap_or(0), inv))
         })
     }
