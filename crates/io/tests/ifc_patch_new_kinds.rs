@@ -323,29 +323,29 @@ fn a_new_element_of_any_kind_is_in_the_source_or_named_as_not_written() {
     let mut wrong = vec![];
     let written: [(&str, Build); 2] = [("wall", |m| wall(m, 10.0)), ("roof", |m| roof(m, 20.0))];
     for (table, build) in written {
-        let f = fate(table, build);
-        if f != Fate::Written {
-            wrong.push(format!("{table}: {f:?}, not in the file"));
-        }
+        case(&mut wrong, table, || {
+            let f = fate(table, build);
+            hold(f == Fate::Written, format!("{f:?}, not in the file"))
+        });
     }
     for &(table, build) in NAMED {
-        let f = fate(table, build);
-        if f != Fate::Named {
-            wrong.push(format!("{table}: {f:?}, not named"));
-        }
+        case(&mut wrong, table, || {
+            let f = fate(table, build);
+            hold(f == Fate::Named, format!("{f:?}, not named"))
+        });
     }
     // of a room the file has; a new room is a part of its storey, which the patch does not touch
-    let zone = fate_on("zone", room, |m| {
-        let room = one(m, "SELECT id FROM room");
-        m.add_zone(&ZoneSpec { name: "Fire 1".into(), rooms: vec![room] }).unwrap();
+    case(&mut wrong, "zone", || {
+        let f = fate_on("zone", room, |m| {
+            let room = one(m, "SELECT id FROM room");
+            m.add_zone(&ZoneSpec { name: "Fire 1".into(), rooms: vec![room] }).unwrap();
+        });
+        hold(f == Fate::Named, format!("{f:?}, not named"))
     });
-    if zone != Fate::Named {
-        wrong.push(format!("zone: {zone:?}, not named"));
-    }
-    let new_room = fate("room", room);
-    if new_room != Fate::Refused {
-        wrong.push(format!("room: {new_room:?}, not refused"));
-    }
+    case(&mut wrong, "room", || {
+        let f = fate("room", room);
+        hold(f == Fate::Refused, format!("{f:?}, not refused"))
+    });
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
@@ -399,9 +399,38 @@ fn an_opening_saved_with_its_new_roof_is_not_named_later() {
     let _ = fs::remove_dir_all(&dir);
 }
 
-/// What a save over the source did after `edit` on a project read from a file with `more` in it:
-/// something changed, the rows named for their openings, the file read back.
-fn saved(tag: &str, more: Build, edit: Build) -> (bool, Vec<(String, i64)>, Model) {
+/// Runs one case; what goes wrong in it, a panic too, joins `wrong`, so no case hides the next.
+fn case(wrong: &mut Vec<String>, what: &str, run: impl FnOnce() -> Result<(), String>) {
+    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(run)) {
+        Ok(Ok(())) => {}
+        Ok(Err(e)) => wrong.push(format!("{what}: {e}")),
+        Err(e) => {
+            let text = e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|t| t.to_string()));
+            wrong.push(format!("{what}: panic: {}", text.unwrap_or_default()));
+        }
+    }
+}
+
+fn hold(ok: bool, told: String) -> Result<(), String> {
+    if ok {
+        Ok(())
+    } else {
+        Err(told)
+    }
+}
+
+struct Saved {
+    changed: bool,
+    /// Rows named for their openings.
+    named: Vec<(String, i64)>,
+    /// The source is left alone and the project is written whole beside it.
+    refused: bool,
+    /// The written file read back: the source with the edits, or the whole project.
+    back: Model,
+}
+
+/// What a save over the source did after `edit` on a project read from a file with `more` in it.
+fn saved(tag: &str, more: Build, edit: Build) -> Saved {
     let dir = std::env::temp_dir().join(format!("ddc-new-kind-cut-{tag}-{}", std::process::id()));
     let _ = fs::remove_dir_all(&dir);
     fs::create_dir_all(&dir).unwrap();
@@ -417,13 +446,37 @@ fn saved(tag: &str, more: Build, edit: Build) -> (bool, Vec<(String, i64)>, Mode
     assert!(!has_changes(&m, &key, &src).unwrap(), "{tag}: a fresh import has nothing to save");
     edit(&mut m);
     let changed = has_changes(&m, &key, &src).unwrap();
-    let p = patch_file(&m, &key, &src, &out, None).unwrap();
+    let mut back = Model::open(":memory:").unwrap();
+    let p = match patch_file(&m, &key, &src, &out, None) {
+        Err(PatchError::Doubt { .. }) => {
+            import_ifc(&mut back, export_ifc(&m).unwrap().as_bytes()).unwrap();
+            let _ = fs::remove_dir_all(&dir);
+            return Saved { changed, named: vec![], refused: true, back };
+        }
+        p => p.unwrap(),
+    };
     let named = p.will_not.iter().enumerate().filter(|(_, w)| w.1 == REASON_HOLES);
     let named = named.map(|(i, w)| (w.0.clone(), p.rows[&i])).collect();
-    let mut back = Model::open(":memory:").unwrap();
     import_ifc(&mut back, &fs::read(&out).unwrap()).unwrap();
     let _ = fs::remove_dir_all(&dir);
-    (changed && !p.no_changes, named, back)
+    Saved { changed: changed && !p.no_changes, named, refused: false, back }
+}
+
+/// The change is told: the roof is named and the rest is in the source.
+fn roof_named(s: &Saved) -> Result<(), String> {
+    let ok = s.changed && !s.refused && s.named.len() == 1 && s.named[0].0 == "roof";
+    hold(ok, format!("changed {} refused {} named {:?}", s.changed, s.refused, s.named))
+}
+
+fn widen(m: &mut Model) {
+    let id = one(m, "SELECT id FROM roof");
+    let mut spec = m.roof(id).unwrap();
+    spec.overhang = 0.8;
+    m.update_roof(id, &spec).unwrap();
+}
+
+fn overhang(m: &Model) -> f64 {
+    m.roof(one(m, "SELECT id FROM roof")).unwrap().overhang
 }
 
 fn window(along: f64, width: f64) -> OpeningSpec {
@@ -448,24 +501,42 @@ fn an_opening_of_an_imported_roof_deleted_moved_or_resized_is_named() {
         roof(m, 0.0);
         opening(m, 2.0);
     };
+    let mut wrong = vec![];
     for (what, edit) in edits {
-        let (changed, named, _) = saved(&format!("roof-{what}"), with, edit);
-        assert!(changed && named.len() == 1 && named[0].0 == "roof", "{what}: {changed} {named:?}");
+        case(&mut wrong, what, || roof_named(&saved(&format!("roof-{what}"), with, edit)));
     }
     let with: Build = |m| {
         roof(m, 0.0);
         skylight(m);
     };
-    let (changed, named, _) = saved("roof-skylight", with, |m| m.delete_skylight(one(m, "SELECT id FROM skylight")).unwrap());
-    assert!(changed && named.len() == 1 && named[0].0 == "roof", "skylight: {changed} {named:?}");
-    let (changed, named, _) = saved("roof-skylight-shape", with, |m| {
-        m.delete_skylight(one(m, "SELECT id FROM skylight")).unwrap();
-        let id = one(m, "SELECT id FROM roof");
-        let mut spec = m.roof(id).unwrap();
-        spec.overhang = 0.8;
-        m.update_roof(id, &spec).unwrap();
+    case(&mut wrong, "skylight", || {
+        roof_named(&saved("roof-skylight", with, |m| m.delete_skylight(one(m, "SELECT id FROM skylight")).unwrap()))
     });
-    assert!(changed && named.len() == 1 && named[0].0 == "roof", "skylight and roof: {changed} {named:?}");
+    // the new shape brings the openings of the roof along, and that of the skylight is gone
+    case(&mut wrong, "skylight deleted, roof changed", || {
+        let s = saved("roof-skylight-shape", with, |m| {
+            m.delete_skylight(one(m, "SELECT id FROM skylight")).unwrap();
+            widen(m);
+        });
+        let (left, wide) = (one(&s.back, "SELECT count(*) FROM skylight"), overhang(&s.back));
+        let ok = s.changed && s.refused && left == 0 && (wide - 0.8).abs() < 1e-6;
+        hold(ok, format!("changed {} refused {} named {:?} skylights {left} overhang {wide}", s.changed, s.refused, s.named))
+    });
+    case(&mut wrong, "skylight moved, roof changed", || {
+        let s = saved("roof-skylight-moved", with, |m| {
+            let id = one(m, "SELECT id FROM skylight");
+            let mut k = m.skylight(id).unwrap();
+            k.center.0 = 5.0;
+            m.update_skylight(id, &k).unwrap();
+            widen(m);
+        });
+        if !s.refused {
+            return roof_named(&s);
+        }
+        let there = one(&s.back, "SELECT count(*) FROM skylight WHERE abs(x - 5.0) < 1e-6");
+        let wide = overhang(&s.back);
+        hold(s.changed && there == 1 && (wide - 0.8).abs() < 1e-6, format!("refused, skylights {there} overhang {wide}"))
+    });
     fn lantern(m: &mut Model, x: f64) {
         let roof = one(m, "SELECT id FROM roof");
         m.add_skylight(&SkylightSpec { roof, center: (x, 1.0), width: 1.0, length: 1.2, curb: 0.15 }).unwrap();
@@ -475,8 +546,11 @@ fn an_opening_of_an_imported_roof_deleted_moved_or_resized_is_named() {
         lantern(m, 2.5);
     };
     // "5 1 .." is a part of "2.5 1 ..", yet another skylight
-    let (_, named, _) = saved("roof-skylight-new", with, |m| lantern(m, 5.0));
-    assert!(named.is_empty(), "a new skylight: {named:?}");
+    case(&mut wrong, "a new skylight", || {
+        let s = saved("roof-skylight-new", with, |m| lantern(m, 5.0));
+        hold(s.changed && !s.refused && s.named.is_empty(), format!("changed {} refused {} named {:?}", s.changed, s.refused, s.named))
+    });
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]
@@ -491,12 +565,15 @@ fn an_opening_of_an_imported_wall_or_slab_deleted_moved_or_resized_is_in_the_sou
         wall(m, 0.0);
         m.add_opening(one(m, "SELECT id FROM wall"), &window(1.0, 0.8)).unwrap();
     };
+    let mut wrong = vec![];
     for (what, edit, want) in walls {
-        let (changed, named, back) = saved(&format!("wall-{what}"), with, edit);
-        let mut st = back.sql().prepare("SELECT along, width FROM opening").unwrap();
-        let got: Vec<(f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
-        let same = got.len() == want.iter().len() && got.iter().zip(&want).all(|(a, b)| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6);
-        assert!(changed && named.is_empty() && same, "wall {what}: {changed} {named:?} {got:?}");
+        case(&mut wrong, &format!("wall {what}"), || {
+            let Saved { changed, named, refused, back } = saved(&format!("wall-{what}"), with, edit);
+            let mut st = back.sql().prepare("SELECT along, width FROM opening").unwrap();
+            let got: Vec<(f64, f64)> = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?))).unwrap().map(|r| r.unwrap()).collect();
+            let same = got.len() == want.iter().len() && got.iter().zip(&want).all(|(a, b)| (a.0 - b.0).abs() < 1e-6 && (a.1 - b.1).abs() < 1e-6);
+            hold(changed && !refused && named.is_empty() && same, format!("{changed} {refused} {named:?} {got:?}"))
+        });
     }
 
     fn cut(m: &mut Model, holes: &[Vec<(f64, f64)>]) {
@@ -512,13 +589,16 @@ fn an_opening_of_an_imported_wall_or_slab_deleted_moved_or_resized_is_in_the_sou
         slab(m, vec![ring(2.0, 1.0, 1.0, 1.0)]);
     };
     for (what, edit, x) in slabs {
-        let (changed, named, back) = saved(&format!("slab-{what}"), with, edit);
-        let q = "SELECT COALESCE(MIN(x), 0.0), COALESCE(MAX(x) - MIN(x), 0.0) FROM slab_vertex WHERE ring=1";
-        let got: (f64, f64) = back.sql().query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
-        let wide = [("delete", 0.0), ("move", 1.0), ("resize", 1.5)].iter().find(|w| w.0 == what).unwrap().1;
-        let same = (got.0 - x).abs() < 1e-6 && (got.1 - wide).abs() < 1e-6;
-        assert!(changed && named.is_empty() && same, "slab {what}: {changed} {named:?} {got:?}");
+        case(&mut wrong, &format!("slab {what}"), || {
+            let Saved { changed, named, refused, back } = saved(&format!("slab-{what}"), with, edit);
+            let q = "SELECT COALESCE(MIN(x), 0.0), COALESCE(MAX(x) - MIN(x), 0.0) FROM slab_vertex WHERE ring=1";
+            let got: (f64, f64) = back.sql().query_row(q, [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+            let wide = [("delete", 0.0), ("move", 1.0), ("resize", 1.5)].iter().find(|w| w.0 == what).unwrap().1;
+            let same = (got.0 - x).abs() < 1e-6 && (got.1 - wide).abs() < 1e-6;
+            hold(changed && !refused && named.is_empty() && same, format!("{changed} {refused} {named:?} {got:?}"))
+        });
     }
+    assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
 #[test]
