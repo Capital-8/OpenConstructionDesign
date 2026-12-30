@@ -179,10 +179,13 @@ impl Body {
     }
 
     pub fn volume(&self) -> f64 {
+        // from a point of the body: at survey coordinates the world origin costs litres in rounding
+        let Some(o) = self.polys.iter().find_map(|p| p.pts.first().copied()) else { return 0.0 };
         let mut six = 0.0;
         for p in &self.polys {
+            let a = p.pts[0] - o;
             for i in 1..p.pts.len() - 1 {
-                six += p.pts[0].dot(p.pts[i].cross(p.pts[i + 1]));
+                six += a.dot((p.pts[i] - o).cross(p.pts[i + 1] - o));
             }
         }
         six / 6.0
@@ -1171,6 +1174,30 @@ fn boolean(a: &Body, b: &Body, op: BoolOp, tol: f64) -> Body {
         }
     }
     Body { polys }
+}
+
+#[cfg(test)]
+mod far_tests {
+    use super::*;
+    use crate::mass::cuboid;
+
+    /// A layer of 2 cm and its two parts, turned by 30 degrees at survey coordinates.
+    #[test]
+    fn volumes_hold_far_from_the_origin() {
+        let (c, s) = (0.75f64.sqrt(), 0.5);
+        let far = |b: Body| {
+            let b = b.placed(v3(451234.567, 5412345.678, 112.5), v3(c, s, 0.0), v3(-s, c, 0.0), v3(0.0, 0.0, 1.0));
+            Body { polys: b.polys.into_iter().map(|p| Poly::new(p.pts, p.tag).unwrap()).collect() }
+        };
+        let layer = far(cuboid(v3(0.0, 0.0, 0.0), v3(5.0, 0.02, 3.0)));
+        let tool = far(cuboid(v3(2.0, -1.0, -1.0), v3(2.3, 1.0, 4.0)));
+        let t = Tol { length: 1e-7, angle: 1e-9 };
+        let (piece, rest) = (layer.intersect(&tool, t), layer.subtract(&tool, t));
+        for (body, want) in [(&layer, 0.3), (&piece, 0.018), (&rest, 0.282)] {
+            assert!((body.volume() - want).abs() < 1e-7, "{} for {want}", body.volume());
+        }
+        assert_eq!(Body::default().volume(), 0.0);
+    }
 }
 
 #[cfg(test)]
