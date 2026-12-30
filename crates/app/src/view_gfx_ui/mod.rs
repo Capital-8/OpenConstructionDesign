@@ -320,6 +320,12 @@ impl GfxLayer {
         }
         self.wall_hatch.get(&wall_type).map(String::as_str)
     }
+    /// The hatch of the project's own library a wall ring takes: its layer's material, else the
+    /// wall type's (medium detail draws no layers).
+    pub fn lib_hatch_of_wall<'a>(&'a self, layer: Option<&'a str>, wall_type: i64) -> Option<&'a str> {
+        let own = layer.map(|n| self.mat_hatch(n)).or_else(|| self.wall_hatch(wall_type));
+        own.filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX))
+    }
     pub fn mat_color(&self, material: &str) -> Option<Color32> {
         self.mats.get(material).and_then(|m| m.0)
     }
@@ -1609,5 +1615,19 @@ mod tests {
     #[test]
     fn edit_template_opens_the_window_ru() {
         edit_template_opens_the_window(ddc_ui::Lang::Ru);
+    }
+}
+
+#[cfg(test)]
+mod lib_hatch_tests {
+    use super::*;
+
+    #[test]
+    fn a_wall_without_layer_rings_keeps_its_library_hatch() {
+        let mut g = GfxLayer::default();
+        g.wall_hatch.insert(7, "lib:Own".into());
+        assert_eq!(g.lib_hatch_of_wall(None, 7), Some("lib:Own"));
+        g.wall_hatch.insert(8, "cross".into());
+        assert_eq!(g.lib_hatch_of_wall(None, 8), None);
     }
 }
