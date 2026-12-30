@@ -651,14 +651,16 @@ impl ExportPage {
 }
 
 /// Sheets `ids` as every file of them is composed, the same as the print window: the words of
-/// the document language, the project's schedules, the units, numbered within the set.
+/// the document language, the project's schedules, the units, and each sheet's place in the project.
 pub fn export_pages(ed: &Editor, ids: &[i64]) -> Result<Vec<ExportPage>, String> {
     let refs = io::SheetRefs::load(&ed.model).map_err(|e| e.0)?;
     let lang = doc_lang(&ed.model);
+    let all = ed.model.sheets().map_err(|e| e.to_string())?;
     let mut out = vec![];
     for (k, &id) in ids.iter().enumerate() {
         let def = ed.model.sheet(id).map_err(|e| e.to_string())?;
-        let c = with_ctx_in(ed, lang, Some((k + 1, ids.len())), None, Some(&refs), |ctx| {
+        let index = Some(print::stamp_index(1, &all, ids, k));
+        let c = with_ctx_in(ed, lang, index, None, Some(&refs), |ctx| {
             io::print_composed(&ed.model, id, ctx)
         })
         .map_err(|e| format!("{}: {}", def.number, e.0))?;
@@ -3791,6 +3793,26 @@ pub(crate) fn build_demo(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sheet_exported_alone_keeps_its_place_in_the_project() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let ids: Vec<i64> = ["A-101", "A-102"]
+            .iter()
+            .map(|n| {
+                let mut d = SheetDef::new(n, "s");
+                d.standard = "gost".into();
+                ed.model.add_sheet(&d).unwrap()
+            })
+            .collect();
+        let words = |p: &ExportPage| {
+            let text = |m: &Mark| if let Mark::Text { s, .. } = m { Some(s.clone()) } else { None };
+            p.drawing.marks.iter().filter_map(|(_, m)| text(m)).collect::<Vec<_>>()
+        };
+        let both = export_pages(&ed, &ids).unwrap();
+        let alone = export_pages(&ed, &ids[1..]).unwrap();
+        assert_eq!(words(&alone[0]), words(&both[1]));
+    }
 
     /// #74: a computed room perimeter prints to the millimetre, like the wall lengths beside it.
     #[test]
