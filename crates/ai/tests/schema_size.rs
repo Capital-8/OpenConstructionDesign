@@ -59,12 +59,13 @@ fn a_plain_edit_starts_far_below_the_caps() {
         tokens_est(&chat_schemas(Mode::Propose, true, &loaded))
     };
     let mut over = Vec::new();
+    // door and house caps +100: the length units rule of `set` guards against wrong sizes
     for (text, cap) in [
         ("Make the north wall 300 mm thick", 4_300),
-        ("Move the door one metre to the left", 6_300),
+        ("Move the door one metre to the left", 6_400),
         ("Add a new level at 9 m", 6_900),
         ("Change the wall type of the north wall", 5_900),
-        ("Build a two-storey house with three bedrooms", 5_900),
+        ("Build a two-storey house with three bedrooms", 6_000),
         ("Route a supply duct to every room", 6_700),
         ("Make a terrain from these points", 5_100),
     ] {
