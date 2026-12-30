@@ -1295,7 +1295,7 @@ fn a_batch_has_one_deadline_for_all_its_calls() {
     assert_eq!(last["status"], "busy", "{last}");
 }
 
-/// The compact list carries the batch tool, and it is a meta tool like the other three.
+/// The compact list carries the batch tool, and both batch tools are meta tools.
 #[test]
 fn the_compact_list_offers_the_batch_tool() {
     let (_h, mut c, _) = start();
@@ -1304,6 +1304,11 @@ fn the_compact_list_offers_the_batch_tool() {
     let names: Vec<&str> = l["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
     assert!(names.contains(&tools::USE_TOOLS), "{names:?}");
     assert!(tools::is_meta(tools::USE_TOOLS));
+    assert!(names.contains(&tools::READ_TOOLS), "{names:?}");
+    assert!(tools::is_meta(tools::READ_TOOLS));
+    // a batch refuses the wrong side entry by entry, as a lone call does
+    let (_, batch) = batch_of(&c, &[json!({"name": "create_elements"})]);
+    assert!(batch["results"][0]["result"].to_string().contains("call it with"), "{batch}");
 }
 
 /// Every call is counted once, with the worker's own time apart from the rest, and a call that

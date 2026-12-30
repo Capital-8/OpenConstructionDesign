@@ -26,7 +26,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "author_scene": ("edit", False, False, 5),
     "brace_frame": ("edit", False, False, 2),
     "build_state": ("query", True, False, 1),
-    "changeset_abort": ("session", True, False, 1),
+    "changeset_abort": ("session", False, True, 1),
     "changeset_begin": ("session", False, False, 2),
     "changeset_commit": ("session", False, True, 1),
     "check_connections": ("query", True, False, 1),
@@ -68,7 +68,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "describe_generator": ("query", True, False, 1),
     "design_plant": ("edit", False, False, 2),
     "dimension_view": ("edit", False, True, 1),
-    "discard_draft": ("session", True, False, 1),
+    "discard_draft": ("session", False, True, 1),
     "discard_option": ("edit", False, True, 1),
     "distribute_openings": ("edit", False, True, 1),
     "draft_status": ("session", True, False, 1),
@@ -196,7 +196,7 @@ COMMANDS: dict[str, tuple[str, bool, bool, int]] = {
     "replace_text": ("edit", False, True, 1),
     "replace_type": ("edit", False, True, 2),
     "replan_items": ("session", False, False, 1),
-    "request_apply": ("session", True, False, 1),
+    "request_apply": ("session", False, False, 1),
     "requirements_report": ("query", True, False, 1),
     "rerun_recipe": ("edit", False, True, 3),
     "reset_view": ("view", True, False, 1),
@@ -787,7 +787,7 @@ class Tools:
     def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -1420,7 +1420,7 @@ class Tools:
     def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("discard_draft", {})
 
@@ -3178,7 +3178,7 @@ class Tools:
     def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return self._run("request_apply", {})
 
@@ -4340,7 +4340,7 @@ class AsyncTools:
     async def changeset_abort(self, *, changeset: str) -> Any:
         """Drop the group from your draft: nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
 
         Args:
             changeset: The handle returned by changeset_begin
@@ -4973,7 +4973,7 @@ class AsyncTools:
     async def discard_draft(self) -> Any:
         """Reject your draft: drop every pending operation. Nothing reaches the model.
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("discard_draft", {})
 
@@ -6731,7 +6731,7 @@ class AsyncTools:
     async def request_apply(self) -> Any:
         """Ask the person to apply your draft: the editor puts its card before them and answers awaiting_user, naming any check that blocks Apply. Only the person's Apply writes the model; follow with draft_status (last.state applied or discarded).
 
-        Kind: session; read only: True; registry version 1.
+        Kind: session; read only: False; registry version 1.
         """
         return await self._run("request_apply", {})
 
