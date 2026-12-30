@@ -3337,6 +3337,35 @@ mod tests {
     }
 
     #[test]
+    fn free_bars_of_two_strips_meeting_at_a_corner_move_exactly() {
+        let (mut m, l0, _) = setup();
+        let spec = |a: (f64, f64), b: (f64, f64)| StripFootingSpec {
+            level: l0,
+            wall: None,
+            a,
+            b,
+            bulge: 0.0,
+            width: 1.2,
+            depth: 0.4,
+            ecc: 0.0,
+            top_offset: -0.6,
+            material: "Concrete".into(),
+        };
+        let s = m.add_strip_footings(&[spec((0.0, 0.0), (4.0, 0.0)), spec((4.0, 0.0), (4.0, 3.0))]).unwrap();
+        let t = rtype(&m, 12).id;
+        let bar = |host: i64| set("strip_footing", host, t, free((0.5, 0.2, 0.1), (2.5, 0.2, 0.1)));
+        let ids = m.add_rebar_sets(&[bar(s[0]), bar(s[1])]).unwrap();
+        let low = |m: &Model, id: i64| points(m, id).iter().fold((f64::MAX, f64::MAX), |a, p| (a.0.min(p.x), a.1.min(p.y)));
+        let was = [low(&m, ids[0]), low(&m, ids[1])];
+        let both = [crate::Target::StripFooting(s[0]), crate::Target::StripFooting(s[1])];
+        m.move_elements(&both, (10.0, 0.0)).unwrap();
+        for (w, id) in was.iter().zip(ids) {
+            let is = low(&m, id);
+            assert!((is.0 - w.0 - 10.0).abs() < 1e-6 && (is.1 - w.1).abs() < 1e-6, "{w:?} {is:?}");
+        }
+    }
+
+    #[test]
     fn free_bars_of_a_slab_move_with_it_and_split_with_it() {
         let (mut m, l0, _) = setup();
         let st = m.add_slab_type("RC200", &[LayerSpec { material: "Concrete".into(), thickness: 0.2 }]).unwrap();
