@@ -832,7 +832,7 @@ impl Viewport {
                 let moving = jumped || resp.dragged();
                 let f = f.with_still_sun(moving, self.nav.drawn_style().effects());
                 let f = self.render.apply(if full { f.with_full_still(moving) } else { f });
-                crate::render_look::preset_fx(&self.settings, f)
+                crate::render_look::preset_fx(&self.settings, f).keep_lines(self.nav.drawn_style())
             });
         // a running fill wakes the view itself; refinement gets bounded timed frames
         self.nav.deco.wake = Some(ui.ctx().clone());
