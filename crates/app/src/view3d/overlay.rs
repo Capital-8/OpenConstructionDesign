@@ -339,10 +339,9 @@ pub fn show(
                     d.insert_temp(size_id, r.size());
                     d.insert_temp(egui::Id::new("layout.v3d_hint"), Some(r));
                 });
-            } else if let Some((lines, plate)) = sel.and_then(|s| {
-                let lang = v.nav.labels_lang?;
+            } else if let Some((lines, plate)) = v.nav.labels_lang.and_then(|lang| {
                 let logical = crate::tr_in(lang, crate::nav_scheme::hint_key(), &[]);
-                hint_wrapped(&ctx, &logical, lang.is_rtl(), rect, base, box_rect, bar_rect, s, &cards)
+                hint_wrapped(&ctx, &logical, lang.is_rtl(), rect, base, box_rect, bar_rect, sel, &cards)
             }) {
                 // an area of its own: the one-line size stays known for the next frame
                 let at = egui::pos2(plate.center().x, plate.bottom());
@@ -504,7 +503,8 @@ pub(crate) fn hint_spot(
 const HINT_WRAP_MIN: f32 = 200.0;
 
 /// The hint wrapped into the bottom corner right of the selection, for when no one-line plate
-/// fits: the lines to draw and the plate they take. The line about other buttons is left out.
+/// fits: the lines to draw and the plate they take. With nothing selected it wraps between what
+/// stands at the sides of a low view. The line about other buttons is left out.
 #[allow(clippy::too_many_arguments)]
 fn hint_wrapped(
     ctx: &egui::Context,
@@ -514,11 +514,23 @@ fn hint_wrapped(
     bottom: f32,
     panel: Option<egui::Rect>,
     bar: egui::Rect,
-    sel: egui::Rect,
+    sel: Option<egui::Rect>,
     cards: &[egui::Rect],
 ) -> Option<(String, egui::Rect)> {
     let edge = space::XS + stroke::HAIRLINE;
-    let room = view.right() - space::SM - (sel.right() + space::XS);
+    let (mut left, mut right) = (view.left() + space::SM, view.right() - space::SM);
+    if let Some(s) = sel {
+        left = s.right() + space::XS;
+    } else {
+        for c in cards.iter().chain(&panel) {
+            if c.center().x > view.center().x {
+                right = right.min(c.left() - space::XS);
+            } else {
+                left = left.max(c.right() + space::XS);
+            }
+        }
+    }
+    let room = right - left;
     if room < HINT_WRAP_MIN {
         return None;
     }
@@ -526,14 +538,14 @@ fn hint_wrapped(
     let size_of = |t: &str| ctx.fonts(|f| f.layout_no_wrap(t.to_owned(), font.clone(), egui::Color32::PLACEHOLDER).size());
     let text = ddc_ui::rtl::display_wrapped(logical, rtl, room - 2.0 * edge, |t| size_of(t).x);
     let size = size_of(&text) + egui::Vec2::splat(2.0 * edge);
-    let corner = egui::pos2(view.right() - space::SM, bottom);
+    let corner = egui::pos2(if sel.is_some() { right } else { (left + right + size.x) / 2.0 }, bottom);
     let plate = egui::Rect::from_min_max(corner - size, corner);
     let free = view.contains_rect(plate)
         && plate.width() <= room + 0.5
         && !panel.is_some_and(|b| plate.intersects(b))
         && !plate.intersects(bar)
         && !plate.intersects(super::cube::zone(view))
-        && !plate.intersects(sel)
+        && !sel.is_some_and(|s| plate.intersects(s))
         && !cards.iter().any(|c| plate.intersects(*c));
     free.then_some((text, plate))
 }
