@@ -127,7 +127,7 @@ struct HostInfo {
     /// The wall of an opening.
     wall: Option<i64>,
     /// Side of the wall normal that faces outside (+1 / -1), 0 when the wall has no exterior face.
-    /// Set only for a new tag ([`plan_tags_without`]): it takes the footprints of the whole level.
+    /// Set only by [`host_to_place`]: it takes the footprints of the whole level.
     outward: f64,
     text: TagText,
 }
@@ -290,6 +290,17 @@ fn host_info(cx: &mut Ctx, h: TagHost) -> Result<Option<HostInfo>, Error> {
             })
         }
     })
+}
+
+/// [`host_info`] with the side that faces outside, for a tag that is about to get a place.
+fn host_to_place(cx: &mut Ctx, fronts: &mut Fronts, h: TagHost) -> Result<Option<HostInfo>, Error> {
+    let Some(mut info) = host_info(cx, h)? else {
+        return Ok(None);
+    };
+    if let Some(w) = info.wall {
+        info.outward = exterior_side(cx, fronts, info.level, w)?;
+    }
+    Ok(Some(info))
 }
 
 /// Text height of a tag without a text style, mm on paper.
@@ -752,11 +763,8 @@ fn plan_tags_without(
     let mut out = vec![];
     let mut fronts = Fronts::default();
     for &h in new {
-        let mut info = host_info(&mut cx, h)?
+        let mut info = host_to_place(&mut cx, &mut fronts, h)?
             .ok_or_else(|| Error::Invalid(format!("tag: no such {} {}", h.table(), h.id())))?;
-        if let Some(w) = info.wall {
-            info.outward = exterior_side(&mut cx, &mut fronts, info.level, w)?;
-        }
         let ty = match again.get(&h) {
             Some(id) => types.of_tag(*id),
             None => types.default_of(info.cat),
