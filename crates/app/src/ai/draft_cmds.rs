@@ -400,6 +400,10 @@ pub fn is_dim_ref(r: &str) -> bool {
 
 /// `delete_elements` of dimensions and tags: the Delete key on them.
 pub fn delete_dims(c: &mut Core, a: &J, cx: &CallCx<'_>) -> Result<Done, String> {
+    let more = a["target"].as_object().is_some_and(|t| t.iter().any(|(k, v)| k != "refs" && !v.is_null() && *v != J::Bool(false)));
+    if more {
+        return Err(bad("target", "dimensions and tags are named by refs alone: leave out filter, set, selection and all"));
+    }
     let mut refs = vec![];
     for r in a["target"]["refs"].as_array().into_iter().flatten().filter_map(J::as_str) {
         if !is_dim_ref(r) {

@@ -799,6 +799,9 @@ fn delete_elements_takes_dimensions_as_the_delete_key_does() {
     let mut delete = |refs: J| r.call("delete_elements", &json!({"title": "t", "target": {"refs": refs}}));
     let o = delete(json!([format!("dim:{a}"), "wall:1"]));
     assert!(o.is_error && o.text.contains("of their own"), "{}", o.text);
+    let o = r.call("delete_elements", &json!({"title": "t", "target": {"refs": [format!("dim:{a}")], "filter": "cat=wall"}}));
+    assert!(o.is_error && o.text.contains("refs alone"), "{}", o.text);
+    let mut delete = |refs: J| r.call("delete_elements", &json!({"title": "t", "target": {"refs": refs}}));
     let o = delete(json!(["dim:999999"]));
     assert!(o.is_error && o.text.contains("dim:999999"), "{}", o.text);
     let o = delete(json!([format!("tag:{a}")]));
