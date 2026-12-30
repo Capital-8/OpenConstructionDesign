@@ -491,10 +491,22 @@ impl Model {
             let mut inv = Inv::default().restore(db, "wall", "id", id)?;
             inv = inv.restore(db, "opening", "wall", id)?;
             inv = inv.restore(db, "comp", "host_wall", id)?;
+            // the leaf stays as it stands: left of a→b and the start change places
             db.execute(
-                "UPDATE opening SET along=?2-along-width WHERE wall=?1",
+                "UPDATE opening SET along=?2-along-width, swing_side=1-swing_side, swing_hinge=1-swing_hinge WHERE wall=?1",
                 params![id, len],
             )?;
+            for table in ["wall_sweep", "wall_join", "wall_profile"] {
+                if crate::wall_edit::has_table(db, table)? {
+                    inv = inv.restore(db, table, "wall", id)?;
+                }
+            }
+            crate::modify::flip_wall_parts(db, id)?;
+            crate::wall_frame::mirror_profile(db, id, len)?;
+            for (dim, refs) in crate::wall_frame::turned_dims(db, &[id].into())? {
+                inv = inv.restore(db, "dim", "id", dim)?;
+                db.execute("UPDATE dim SET refs=?2 WHERE id=?1", params![dim, refs])?;
+            }
             db.execute(
                 "UPDATE comp SET x=?2-x, y=-y, rotation=rotation+?3 WHERE host_wall=?1",
                 params![id, len, std::f64::consts::PI],
@@ -511,7 +523,7 @@ impl Model {
                 }
             }
             inv = write_axis(db, inv, id, b, a)?;
-            db.execute("UPDATE wall SET bulge=-bulge WHERE id=?1", [id])?;
+            db.execute("UPDATE wall SET bulge=-bulge, lean=-lean WHERE id=?1", [id])?;
             let inv = inv.then(crate::constraints::propagate(db, &[id])?);
             Ok(((), id, inv))
         })
@@ -933,11 +945,18 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                 .as_deref()
                 .and_then(parse_top_profile)
                 .map(|p| top_profile_text(&p.iter().map(|q| (q.0 - t, q.1)).collect::<Vec<_>>()));
+            let core: Option<String> =
+                db.query_row("SELECT top_core FROM wall WHERE id=?1", [id], |r| r.get(0))?;
+            let right_core = core
+                .as_deref()
+                .and_then(parse_top_profile)
+                .map(|p| top_profile_text(&p.iter().map(|q| (q.0 - t, q.1)).collect::<Vec<_>>()));
             db.execute(
-                "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile) \
-                 SELECT level,wtype,?2,?3,bx,by,base_offset,height,offset0,?4<>0,?4,?5 \
+                "INSERT INTO wall(level,wtype,ax,ay,bx,by,base_offset,height,offset0,axis_kind,bulge,top_profile,\
+                 lean,top_scale,top_roof,top_auto,top_core) \
+                 SELECT level,wtype,?2,?3,bx,by,base_offset,height,offset0,?4<>0,?4,?5,lean,top_scale,top_roof,top_auto,?6 \
                  FROM wall WHERE id=?1",
-                params![id, split_pt.x, split_pt.y, bulges.1, right_top],
+                params![id, split_pt.x, split_pt.y, bulges.1, right_top, right_core],
             )?;
             let new = db.last_insert_rowid();
             db.execute(
@@ -971,6 +990,7 @@ pub(crate) fn split_in(db: &Connection, id: i64, t: f64) -> Result<(i64, Inv), E
                     .length()
             };
             let loads = crate::floor_loads::split(db, "wall", id, new, t, len)?;
+            let inv = crate::wall_frame::split(db, inv, id, new, t)?;
             Ok((new, inv.delete("wall", "id", new).then(loads)))
         }
     }

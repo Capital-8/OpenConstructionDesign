@@ -557,6 +557,9 @@ fn save(db: &Connection, s: &mut Snapshots, t: Target) -> Result<(), Error> {
             s.save(db, "opening", "wall", i)?;
             s.save(db, "comp", "host_wall", i)?;
             s.save(db, "wall_profile", "wall", i)?;
+            if crate::wall_edit::has_table(db, "wall_sweep")? {
+                s.save(db, "wall_sweep", "wall", i)?;
+            }
         }
         Target::Opening(i) => {
             if let Some(c) = fill_of(db, i)? {
@@ -1086,6 +1089,12 @@ fn apply_elements(
         _ => None,
     });
     crate::roof_auto::retrim_after_xf(db, s, &ws, &rs, if copy { &ws } else { &[] })?;
+    if xf.mirrored() {
+        for (dim, refs) in crate::wall_frame::turned_dims(db, &ws.iter().copied().collect())? {
+            s.save(db, "dim", "id", dim)?;
+            db.execute("UPDATE dim SET refs=?2 WHERE id=?1", params![dim, refs])?;
+        }
+    }
     if !copy {
         openings_clear(db, &ts, &overlaps)?;
     }
@@ -1702,6 +1711,7 @@ fn set_end(db: &Connection, id: i64, end_b: bool, p: P) -> Result<(), Error> {
         }
         db.execute("UPDATE comp SET x=?2 WHERE id=?1", params![c, nx])?;
     }
+    crate::wall_frame::stretch(db, id, shift, len(sub(w.b, w.a)), nl)?;
     if shift != 0.0 {
         let top: Option<String> =
             db.query_row("SELECT top_profile FROM wall WHERE id=?1", [id], |r| {
@@ -1921,7 +1931,10 @@ fn drag_end(db: &Connection, s: &mut Snapshots, wall: i64, end_b: bool, np: P) -
         // along runs from the start: a moved start keeps the openings where they stand
         let shift = dot(sub(np, w.a), unit(sub(w.b, w.a)));
         db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
+        db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
     }
+    let shift = if end_b { 0.0 } else { dot(sub(np, w.a), unit(sub(w.b, w.a))) };
+    crate::wall_frame::stretch(db, wall, shift, len(sub(w.b, w.a)), len(sub(b, a)))?;
     Ok(())
 }
 
@@ -2288,7 +2301,14 @@ impl Model {
                     db.execute("UPDATE opening SET along=along-?2 WHERE wall=?1", params![wall, shift])?;
                     db.execute("UPDATE comp SET x=x-?2 WHERE host_wall=?1", params![wall, shift])?;
                 }
+                for table in ["wall_sweep", "wall_profile"] {
+                    if crate::wall_edit::has_table(db, table)? {
+                        inv = inv.restore(db, table, "wall", wall)?;
+                    }
+                }
+                let before = crate::wall_frame::length(db, wall)?;
                 inv = crate::walls::write_axis(db, inv, wall, na, nb)?;
+                crate::wall_frame::stretch(db, wall, shift, before, crate::wall_frame::length(db, wall)?)?;
                 ids.push(wall);
             }
             let inv = inv.then(crate::constraints::propagate(db, &ids)?);
@@ -2841,6 +2861,15 @@ fn split_t_in(db: &Connection, s: &mut Snapshots, wall: i64, t: f64) -> Result<i
     for id in crate::floor_loads::loads_on(db, "wall", wall)? {
         s.save(db, "load", "id", id)?;
     }
+    for table in ["wall_profile", "wall_join"] {
+        if crate::wall_edit::has_table(db, table)? {
+            s.save(db, table, "wall", wall)?;
+            s.watermark(db, table)?;
+        }
+    }
+    for (id, _) in crate::wall_frame::sweeps_on(db, wall)? {
+        s.save(db, "sweep", "id", id)?;
+    }
     let (new, _) = split_in(db, wall, t)?;
     carry::split_wall(db, s, wall, new, t)?;
     for (d, refs) in dims {
@@ -3026,6 +3055,7 @@ mod z;
 mod beams;
 #[path = "modify_carry.rs"]
 mod carry;
+pub(crate) use carry::flip as flip_wall_parts;
 pub use line_ops::{Line, LineAt, LINE_KINDS};
 pub use pattern::{
     path_preview, surface_preview, GridDiv, PathCount, PatternFace, PatternPlacement,

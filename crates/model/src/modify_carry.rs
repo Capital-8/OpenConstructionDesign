@@ -325,7 +325,7 @@ impl crate::Model {
 }
 
 /// A mirrored wall runs the other way: what is measured from its start is measured from the other end.
-fn flip(db: &Connection, wall: i64) -> Result<(), Error> {
+pub(crate) fn flip(db: &Connection, wall: i64) -> Result<(), Error> {
     if has(db, "wall_join")? {
         db.execute("UPDATE wall_join SET end_=-1-end_ WHERE wall=?1", [wall])?;
         db.execute("UPDATE wall_join SET end_=end_+2 WHERE wall=?1", [wall])?;

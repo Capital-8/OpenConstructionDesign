@@ -491,6 +491,9 @@ mod views3d;
 mod walls;
 mod opening_gaps;
 pub use opening_gaps::{GapRef, OpeningGap};
+mod wall_frame;
+#[cfg(test)]
+mod wall_frame_tests;
 mod wall_spline;
 mod work_planes;
 pub use work_planes::{NamedPlane, WORK_PLANES_KEY};
