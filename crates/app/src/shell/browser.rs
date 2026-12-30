@@ -1989,7 +1989,8 @@ fn draw_rows(
             }
         }
         // the row whose elements are marked in the views, and the types of what is selected
-        let lit = matches!(marked(&g.rows, at as usize), Some(Do::Highlight(_, acts)) if crate::shell::highlight::shows(&acts));
+        let lit = crate::shell::highlight::active()
+            && matches!(marked(&g.rows, at as usize), Some(Do::Highlight(_, acts)) if crate::shell::highlight::shows(&acts));
         let of_sel = type_of_row(f.act).is_some_and(|t| nav.types.1.contains(&t));
         let mut fg = ddc_ui::widgets::paint_state(ui, th, r, &resp, lit || is_selected(f.act, sel));
         if lit {
