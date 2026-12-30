@@ -25,6 +25,8 @@
  "render_pro.date": "Ημερομηνία",
  "render_pro.date_tip": "Έτος-μήνας-ημέρα, για παράδειγμα 2026-06-21.",
  "render_pro.hour": "Ώρα της ημέρας",
+ "render_pro.time_zone": "Ζώνη ώρας (ώρες από UTC)",
+ "render_pro.summer_time": "Θερινή ώρα",
  "render_pro.azimuth": "Κατεύθυνση ηλίου από τον αληθή βορρά",
  "render_pro.altitude": "Ύψος ηλίου",
  "render_pro.sun_strength": "Ένταση ηλίου",

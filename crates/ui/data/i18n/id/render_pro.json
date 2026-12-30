@@ -25,6 +25,8 @@
  "render_pro.date": "Tanggal",
  "render_pro.date_tip": "Tahun-bulan-hari, misalnya 2026-06-21.",
  "render_pro.hour": "Waktu dalam sehari",
+ "render_pro.time_zone": "Zona waktu (jam dari UTC)",
+ "render_pro.summer_time": "Waktu musim panas",
  "render_pro.azimuth": "Arah matahari dari utara sejati",
  "render_pro.altitude": "Ketinggian matahari",
  "render_pro.sun_strength": "Kekuatan matahari",

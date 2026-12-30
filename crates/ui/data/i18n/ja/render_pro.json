@@ -25,6 +25,8 @@
  "render_pro.date": "日付",
  "render_pro.date_tip": "年-月-日の形式です。例: 2026-06-21。",
  "render_pro.hour": "時刻",
+ "render_pro.time_zone": "タイムゾーン(UTC との時差)",
+ "render_pro.summer_time": "サマータイム",
  "render_pro.azimuth": "太陽の方向（真北基準）",
  "render_pro.altitude": "太陽の高度",
  "render_pro.sun_strength": "太陽の強さ",

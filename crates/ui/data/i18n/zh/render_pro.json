@@ -25,6 +25,8 @@
  "render_pro.date": "日期",
  "render_pro.date_tip": "年-月-日，例如 2026-06-21。",
  "render_pro.hour": "时间",
+ "render_pro.time_zone": "时区(与 UTC 的小时差)",
+ "render_pro.summer_time": "夏令时",
  "render_pro.azimuth": "太阳方向（自真北起）",
  "render_pro.altitude": "太阳高度",
  "render_pro.sun_strength": "太阳强度",

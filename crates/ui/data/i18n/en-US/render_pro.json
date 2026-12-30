@@ -25,6 +25,8 @@
  "render_pro.date": "Date",
  "render_pro.date_tip": "Year-month-day, for example 2026-06-21.",
  "render_pro.hour": "Time of day",
+ "render_pro.time_zone": "Time zone (hours from UTC)",
+ "render_pro.summer_time": "Summer time",
  "render_pro.azimuth": "Sun direction from true north",
  "render_pro.altitude": "Sun height",
  "render_pro.sun_strength": "Sun strength",

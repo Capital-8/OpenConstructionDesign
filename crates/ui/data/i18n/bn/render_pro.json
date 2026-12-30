@@ -25,6 +25,8 @@
  "render_pro.date": "তারিখ",
  "render_pro.date_tip": "বছর-মাস-দিন, যেমন 2026-06-21।",
  "render_pro.hour": "দিনের সময়",
+ "render_pro.time_zone": "সময় অঞ্চল (UTC থেকে ঘণ্টা)",
+ "render_pro.summer_time": "গ্রীষ্মকালীন সময়",
  "render_pro.azimuth": "প্রকৃত উত্তর থেকে সূর্যের দিক",
  "render_pro.altitude": "সূর্যের উচ্চতা",
  "render_pro.sun_strength": "সূর্যের তীব্রতা",

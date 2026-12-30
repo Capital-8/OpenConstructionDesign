@@ -25,6 +25,8 @@
  "render_pro.date": "Petsa",
  "render_pro.date_tip": "Taon-buwan-araw, halimbawa 2026-06-21.",
  "render_pro.hour": "Oras ng araw",
+ "render_pro.time_zone": "Sona ng oras (oras mula UTC)",
+ "render_pro.summer_time": "Oras ng tag-init",
  "render_pro.azimuth": "Direksyon ng araw mula sa tunay na hilaga",
  "render_pro.altitude": "Taas ng araw",
  "render_pro.sun_strength": "Lakas ng araw",
