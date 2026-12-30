@@ -152,6 +152,9 @@ Remove-Item -Recurse -Force $data -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $data | Out-Null
 Set-Content $prefs "onboarded${sep}1", "lang${sep}de" -Encoding utf8NoBOM
 Install $old 'install-previous'
+# a file of a newer format is refused by the previous version: it makes the project it is to open
+$sample = Join-Path $work 'maison témoin ancien.ddc'
+Run-Tool 'sample made by the previous version' "$app\ddc.exe" @('run', '--new', (Join-Path $root 'examples\small_house.lua'), '--out', $sample) | Out-Null
 Start-Process $sample
 $null = Watch-Window '3-previous-version'
 Stop-App
