@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Elementi bloccati di questo tipo: {n}. Modificare anche questi?",
+ "fam_params.pinned_all": "Modifica anche questi",
+ "fam_params.pinned_skip": "Senza i bloccati",
  "fam_params.all_type": "Tutti di questo tipo: {n}",
  "fam_params.only_one": "Solo questo",
  "fam_params.only_these": "Solo questi: {n}",

@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Bu turdagi mahkamlangan elementlar: {n}. Ular ham o‘zgartirilsinmi?",
+ "fam_params.pinned_all": "Ularni ham o‘zgartirish",
+ "fam_params.pinned_skip": "Mahkamlanganlarsiz",
  "fam_params.all_type": "Bu turdagi barchasi: {n}",
  "fam_params.only_one": "Faqat shu",
  "fam_params.only_these": "Faqat shular: {n}",

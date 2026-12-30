@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Elementos anclados de este tipo: {n}. ¿Cambiarlos también?",
+ "fam_params.pinned_all": "Cambiarlos también",
+ "fam_params.pinned_skip": "Sin los anclados",
  "fam_params.all_type": "Todos los de este tipo: {n}",
  "fam_params.only_one": "Solo este",
  "fam_params.only_these": "Solo estos: {n}",

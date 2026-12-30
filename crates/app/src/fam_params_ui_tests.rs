@@ -119,3 +119,14 @@ fn a_name_follows_only_the_size_it_states() {
     assert_eq!(renamed("W900", "Width", 0.9, 1.0).as_deref(), Some("W1000"));
     assert_eq!(renamed("D90", "Width", 0.9, 1.0), None);
 }
+
+#[test]
+fn pinned_elements_are_asked_about() {
+    let mut h = Hand::new();
+    h.ed.model.pin(&[("comp", h.ids[2])]).unwrap();
+    h.enter("Width", "900mm");
+    assert!((h.width(0) - 0.8).abs() < 1e-9, "nothing before the answer");
+    h.click("Without pinned");
+    assert!((h.width(0) - 0.9).abs() < 1e-9 && (h.width(1) - 0.9).abs() < 1e-9);
+    assert!((h.width(2) - 0.8).abs() < 1e-9);
+}

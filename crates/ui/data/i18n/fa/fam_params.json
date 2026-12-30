@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "عناصر سنجاق‌شده از این نوع: {n}. آن‌ها هم تغییر کنند؟",
+ "fam_params.pinned_all": "آن‌ها را هم تغییر بده",
+ "fam_params.pinned_skip": "بدون سنجاق‌شده‌ها",
  "fam_params.all_type": "همه موارد این نوع: {n}",
  "fam_params.only_one": "فقط همین",
  "fam_params.only_these": "فقط این‌ها: {n}",

@@ -54,7 +54,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A family or type dragged over the plan shows its preview there. Wall, floor, column and beam types are dragged too: a column stands where it is released, the others start there.
 - Project browser: a type whose elements have values of their own says how many versions the project holds.
 - The type window of columns and beams lists all sections beside the fields, and its button says how many elements change.
-- A type value changed in the properties now says how many elements it changes, offers "only the selected ones" (they move to a copy of the type), reports the count with Undo, and offers to rename a type whose name states the old size. Doors and windows show these values too.
+- A type value changed in the properties now says how many elements it changes, offers "only the selected ones" (they move to a copy of the type), reports the count with Undo, and offers to rename a type whose name states the old size. Doors and windows show these values too. Before a type change that would move pinned elements, the program asks.
 
 ### What changes in existing projects
 

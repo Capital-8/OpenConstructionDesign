@@ -1503,6 +1503,26 @@ impl Model {
         Ok(r.collect::<Result<_, _>>()?)
     }
 
+    /// Instances of a component type: the component, the opening it fills, and whether either is pinned.
+    pub fn comp_type_instances(&self, ctype: i64) -> Result<Vec<(i64, Option<i64>, bool)>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT c.id, l.opening FROM comp c LEFT JOIN opening_comp l ON l.comp=c.id WHERE c.ctype=?1 ORDER BY c.id",
+        )?;
+        let rows: Vec<(i64, Option<i64>)> = st
+            .query_map([ctype], |r| Ok((r.get(0)?, r.get(1)?)))?
+            .collect::<Result<_, _>>()?;
+        rows.into_iter()
+            .map(|(c, o)| {
+                let pinned = self.is_pinned("comp", c)?
+                    || match o {
+                        Some(o) => self.is_pinned("opening", o)?,
+                        None => false,
+                    };
+                Ok((c, o, pinned))
+            })
+            .collect()
+    }
+
     /// Instances of every type of a family.
     pub fn family_comp_count(&self, family: i64) -> Result<u64, Error> {
         let sql = "SELECT COUNT(*) FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.family=?1";

@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Fastgjorte elementer af denne type: {n}. Skal de også ændres?",
+ "fam_params.pinned_all": "Ændr også dem",
+ "fam_params.pinned_skip": "Uden fastgjorte",
  "fam_params.all_type": "Alle af denne type: {n}",
  "fam_params.only_one": "Kun denne",
  "fam_params.only_these": "Kun disse: {n}",

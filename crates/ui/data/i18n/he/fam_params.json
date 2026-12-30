@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "אלמנטים נעוצים מסוג זה: {n}. לשנות גם אותם?",
+ "fam_params.pinned_all": "לשנות גם אותם",
+ "fam_params.pinned_skip": "בלי הנעוצים",
  "fam_params.all_type": "כל האלמנטים מסוג זה: {n}",
  "fam_params.only_one": "רק זה",
  "fam_params.only_these": "רק אלה: {n}",

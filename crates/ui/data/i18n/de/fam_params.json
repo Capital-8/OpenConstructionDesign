@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Fixierte Elemente dieses Typs: {n}. Auch diese ändern?",
+ "fam_params.pinned_all": "Auch diese ändern",
+ "fam_params.pinned_skip": "Ohne fixierte",
  "fam_params.all_type": "Alle dieses Typs: {n}",
  "fam_params.only_one": "Nur dieses",
  "fam_params.only_these": "Nur diese: {n}",

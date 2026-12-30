@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Осы түрдің бекітілген элементтері: {n}. Оларды да өзгерту керек пе?",
+ "fam_params.pinned_all": "Оларды да өзгерту",
+ "fam_params.pinned_skip": "Бекітілгендерсіз",
  "fam_params.all_type": "Осы түрдің барлығы: {n}",
  "fam_params.only_one": "Тек осы",
  "fam_params.only_these": "Тек осылар: {n}",

@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Przypięte elementy tego typu: {n}. Zmienić także je?",
+ "fam_params.pinned_all": "Zmień także je",
+ "fam_params.pinned_skip": "Bez przypiętych",
  "fam_params.all_type": "Wszystkie tego typu: {n}",
  "fam_params.only_one": "Tylko ten",
  "fam_params.only_these": "Tylko te: {n}",
