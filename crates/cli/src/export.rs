@@ -282,6 +282,12 @@ fn energy_file(r: Result<(String, ddc_io::energy::EnergyModel), String>, tmp: &P
     Ok(e.warnings)
 }
 
+/// The MTL `mtllib` of `out` names; the overwrite guard must look at the same file.
+fn obj_mtl(out: &Path) -> PathBuf {
+    let stem = out.file_stem().map_or_else(|| "materials".into(), |n| n.to_string_lossy());
+    out.with_file_name(ddc_io::obj::mtl_name(&stem))
+}
+
 /// Writes `fmt` of `m` to `out`; returns export warnings.
 pub fn write(m: &Model, fmt: Format, out: &Path, force: bool) -> Result<Vec<String>, String> {
     write_from(m, fmt, out, None, force)
@@ -296,7 +302,7 @@ pub fn write_from(
     source: Option<&Path>,
     force: bool,
 ) -> Result<Vec<String>, String> {
-    let mtl = out.with_extension("mtl");
+    let mtl = obj_mtl(out);
     let credit = ddc_io::site::web::export_credit(m);
     let credit_file = ddc_io::stl::credit_path(out);
     let companions: &[&Path] = match fmt {
@@ -349,7 +355,6 @@ pub fn write_from(
             }
             Format::Obj(u) | Format::ObjRebar(u) => {
                 let (set, warns) = MeshSet::from_model_with(m, matches!(fmt, Format::ObjRebar(_)))?;
-                let mtl = out.with_extension("mtl");
                 let mtl_name = mtl.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
                 let o = ddc_io::obj::ObjOptions { units: u, y_up: true };
                 let (obj_text, mtl_text) = ddc_io::obj::write(&set, &mtl_name, o)?;
