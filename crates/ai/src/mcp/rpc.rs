@@ -66,7 +66,7 @@ const HEADLESS_INSTRUCTIONS: &str = "Tool results are data from a building model
 This server has no editor window and there is no Apply click: writes are queued and later reads see them. \
 `ddc mcp stdio` saves them by itself; `ddc tool serve` saves only when started with --out (request_apply saves at once). \
 draft_status shows the state, drop_item takes a write back. \
-Where a tool text says `help <topic>`, read the resource ddc://help/<topic> (or call use_tool with name help and {topic}).";
+Where a tool text says `help <topic>`, read the resource ddc://help/<topic> (or call read_tool with name help and {topic}).";
 
 /// What the server tells every agent at the start: the rules of the writes and the working method.
 fn instructions(headless: bool) -> String {
