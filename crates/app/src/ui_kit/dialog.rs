@@ -1653,6 +1653,7 @@ mod tests {
         let gaps = [ddc_ui::i18n::Lang::En, ddc_ui::i18n::Lang::Ar].map(|lang| {
             crate::with_test_locale(lang, || {
                 let ctx = ddc_ui::theme::headless_ctx();
+                ctx.all_styles_mut(|s| s.spacing.scroll = ddc_ui::theme::scroll_style());
                 let mut gap = 0.0;
                 for _ in 0..6 {
                     let raw = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
