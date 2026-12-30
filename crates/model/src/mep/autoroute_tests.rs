@@ -1058,8 +1058,16 @@ fn many_circuits_run_in_a_tray_and_branch_off_in_conduits() {
 fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
     // the widest carrier after the first step alone, untold and told
     let mut widest = vec![];
+    let mut worst_of = vec![];
     for told in [false, true] {
-        let (mut m, l, panel, sockets) = office();
+        let (mut m, l, panel, mut sockets) = office();
+        // more circuits than the smallest tray takes
+        for k in 1..10 {
+            sockets.push(place(&mut m, "Socket Outlet", "Single", l, (2.0 * k as f64, 9.9, 0.3), PI));
+        }
+        for x in [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0] {
+            sockets.push(place(&mut m, "Socket Outlet", "Single", l, (x, 0.1, 0.3), 0.0));
+        }
         let devs: Vec<(i64, String)> = sockets.iter().map(|s| (*s, "Power".to_string())).collect();
         // a circuit each
         for (c, port) in &devs {
@@ -1091,8 +1099,14 @@ fn a_board_planned_in_two_steps_has_room_for_the_cables_of_both() {
         }
         let fill = m.mep_cable_fill().unwrap().runs;
         let worst = fill.iter().max_by(|a, b| a.fill.total_cmp(&b.fill)).unwrap();
-        assert_eq!(worst.fill <= crate::mep::cable_fill_limit() + 1e-6, told, "told {told}: {worst:?}");
+        // every circuit of both steps reaches the board
+        let rows = m.panel_schedule(panel).unwrap().rows;
+        let cut = rows.iter().filter(|r| r.length <= 0.0).count();
+        assert_eq!((rows.len(), cut), (devs.len(), 0), "told {told}");
+        worst_of.push(*worst);
     }
+    let fits: Vec<bool> = worst_of.iter().map(|w| w.fill <= crate::mep::cable_fill_limit() + 1e-6).collect();
+    assert_eq!(fits, [false, true], "untold and told: {worst_of:?}");
     assert!(widest[1] > widest[0], "room is kept for the circuits still to come: {widest:?}");
 }
 
