@@ -372,7 +372,7 @@ impl Model {
         // a file that is no database is reported by the open below
         let left_out = crate::own_schema::leave_out(path).unwrap_or_default();
         let mut m = Model::open_ours(path)?;
-        m.left_out = left_out;
+        m.left_out.extend(left_out);
         // a session that dies leaves only this file: marked as ours it opens again whatever it
         // holds. On its own connection, so the change counter of the model does not move.
         // An older version's stamp is rewritten too, or every autosave would copy twice.
