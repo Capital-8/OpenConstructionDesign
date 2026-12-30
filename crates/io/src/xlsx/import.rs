@@ -284,6 +284,24 @@ fn load(
         issue(rep, SheetIssueKind::Empty);
         return None;
     }
+    // a row whose number another element holds now is left out, and said so
+    if let (Some(b), Some(&at)) = (base.as_deref(), idx.get("id")) {
+        rows.retain(|(r, cells)| {
+            let Some(id) = cells.get(at).and_then(super::retaken::cell_id) else { return true };
+            let Some(why) = b.gone(name, id) else { return true };
+            rep.ignored.push(Ignored {
+                sheet: name.into(),
+                row: *r,
+                col: c0 + at as u32 + 1,
+                column: "id".into(),
+                id: Some(id),
+                old: String::new(),
+                new: String::new(),
+                reason: why.into(),
+            });
+            false
+        });
+    }
     let mut covered = mg.covered;
     let mut formulas = HashSet::new();
     uncalculated(&forms, &actual, c0, &head, &idx, &rows, (&mut covered, &mut formulas), rep);
@@ -2356,9 +2374,13 @@ pub fn import_xlsx_keyed(
             report.scope_spec = r.get_value((3, 1)).map(|d| d.to_string()).unwrap_or_default();
         }
     }
-    let base: Option<Rc<Base>> = baseline::read(&mut wb)
-        .filter(|b| super::no_base::covers(b, &wb.sheet_names()))
-        .map(Rc::new);
+    let base = baseline::read(&mut wb)
+        .filter(|b| super::no_base::covers(b, &wb.sheet_names()));
+    let now = super::retaken::gens(model)?;
+    let base: Option<Rc<Base>> = base.map(|mut b| {
+        b.forget_retaken(&now, &[]);
+        Rc::new(b)
+    });
     report.no_base = base.is_none();
     if let Some(b) = base.as_ref().filter(|_| !report.scope.is_empty() || !report.scope_spec.is_empty()) {
         report.base_ids = Selected::of_base(b);

@@ -601,6 +601,7 @@ pub fn export_xlsx_hooked(
     let gids = extra::GlobalIds::new();
     let x = |sheet: &str, rows: &Rows| extra::columns(model, sheet, &ids(rows), u, &kept, &gids);
     baseline::begin();
+    baseline::stamp(super::retaken::gens(model)?, fams.iter().map(|f| (f.sheet, f.table)).collect());
     let allowed = match &style.scope {
         Some(s) => scope::resolve(model, s)?,
         None => scope::Allowed::default(),
