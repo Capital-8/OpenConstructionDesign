@@ -5,6 +5,7 @@
 //! reorder (drag or arrows), a live section with hatches and the total thickness, the face that
 //! placed walls keep, rename and "Duplicate type". The types of the kind stand in a list beside
 //! it, with a search, a picture of the layers and the number of uses. OK writes one undo step.
+use super::layer_draft::{self, Slot};
 use super::type_dialog::{material_label, MATERIALS};
 use super::type_physics::{self as physics, Physics};
 use crate::editor::{Editor, OpFn};
@@ -848,15 +849,38 @@ fn section(ui: &mut egui::Ui, th: &Theme, ru: bool, d: &WallTypeDraft) {
 
 /// Draws the editor; called every frame. The model connection changing closes it.
 pub fn show(ctx: &egui::Context, th: &Theme, cat: &Catalog, ru: bool, ed: &mut Editor) {
-    let Some(mut d) = with(|o| o.take()) else {
-        return;
+    let open = with(|o| o.take()).filter(|d| d.conn == conn_of(&ed.model));
+    let changed = match open {
+        None => layer_draft::clear(Slot::Editor),
+        Some(mut d) => {
+            if window(ctx, th, cat, ru, ed, &mut d) {
+                let changed = outline(ed, &d);
+                with(|o| *o = Some(d));
+                changed
+            } else {
+                layer_draft::clear(Slot::Editor)
+            }
+        }
     };
-    if d.conn != conn_of(&ed.model) {
-        return;
+    // the views were drawn before this window
+    if changed {
+        ctx.request_repaint();
     }
-    let keep = window(ctx, th, cat, ru, ed, &mut d);
-    if keep {
-        with(|o| *o = Some(d));
+}
+
+/// Outlines the unsaved layers over the model; true when the picture changed.
+fn outline(ed: &Editor, d: &WallTypeDraft) -> bool {
+    let Some(new) = d.layers().filter(|l| *l != d.stored) else {
+        return layer_draft::clear(Slot::Editor);
+    };
+    let thick: Vec<f64> = new.iter().map(|l| l.thickness).collect();
+    match d.kind {
+        Layered::Wall => {
+            let tag = new.iter().fold(d.align as u64, |h, l| h.wrapping_mul(31).wrapping_add(l.function as u64));
+            let moved = |off| wt::realign(&d.stored, &new, off, d.align);
+            layer_draft::walls(ed, Slot::Editor, d.id, &thick, tag, moved)
+        }
+        Layered::Slab => layer_draft::slabs(ed, Slot::Editor, d.id, &thick),
     }
 }
 
@@ -894,6 +918,7 @@ pub fn window(
                     cancel = kit::cancel_button(ui, tr("wall_type.wt.cancel")).clicked();
                     return;
                 }
+                layer_draft::note(ui, th, ru, Slot::Editor);
                 if ui.available_width() < LIST_W + FIELDS_W {
                     fields(ui, th, cat, ru, d, &extra, true, &mut acts);
                     return;
@@ -1211,6 +1236,52 @@ pub(crate) fn layout_probe(ru: bool, case: Case) -> crate::layout_contract::Prob
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unsaved_layers_are_outlined_and_a_saved_copy_holds_the_old_ones() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut ed = test_editor();
+        let id = ed.walls[0].wall_type;
+        let was = ed.model.wall_type_layers_full(id).unwrap();
+        let revision = ed.revision;
+        let mut d = WallTypeDraft::load(&ed.model, id, ed.tool.units).unwrap();
+        d.rows[0].thickness = edit_length(0.5, ed.tool.units);
+        with(|o| *o = Some(d));
+        let cat = Catalog::new(crate::flag_lang(false));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |ed: &mut Editor, events: Vec<Event>| {
+            let theme = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let key = egui::Id::new("wall_type_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, key, (1400.0, 900.0), events, &mut |ctx: &egui::Context| {
+                show(ctx, &theme, &cat, false, ed);
+            })
+        };
+        let mut click = |ed: &mut Editor, label: &str| {
+            for _ in 0..4 {
+                frame(ed, vec![]);
+            }
+            let p = frame(ed, vec![]);
+            let found = p.controls.iter().find(|c| c.label == label && !c.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(ed, vec![Event::PointerMoved(pos)]);
+            frame(ed, vec![btn(true)]);
+            frame(ed, vec![btn(false)]);
+        };
+        click(&mut ed, "Cancel");
+        assert!(!crate::interact::Interaction::preview(&ed).0.is_empty(), "the draft is in the views");
+        let path = std::env::temp_dir().join(format!("ddc-layer-draft-{}.ddc", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        ed.model.save_shared_copy(&path, false, &mut |_, _| Ok(())).unwrap();
+        let copy = ddc_model::Model::open(path.to_str().unwrap()).unwrap();
+        assert_eq!(copy.wall_type_layers_full(id).unwrap(), was, "a save holds the old state");
+        drop(copy);
+        let _ = std::fs::remove_file(&path);
+        click(&mut ed, "Discard");
+        assert!(with(|o| o.is_none()));
+        assert!(crate::interact::Interaction::preview(&ed).0.is_empty(), "the picture is as it was");
+        assert_eq!(ed.revision, revision);
+    }
 
     fn draft(ed: &Editor) -> WallTypeDraft {
         WallTypeDraft::load(&ed.model, ed.walls[0].wall_type, ed.tool.units).unwrap()

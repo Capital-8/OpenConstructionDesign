@@ -38,6 +38,8 @@ mod tool_opts;
 pub(crate) mod type_catalog_view;
 #[path = "type_diff.rs"]
 mod type_diff;
+#[path = "layer_draft.rs"]
+pub(crate) mod layer_draft;
 #[path = "type_dialog.rs"]
 pub(crate) mod type_dialog;
 #[path = "type_drag.rs"]

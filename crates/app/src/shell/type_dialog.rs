@@ -13,6 +13,7 @@ use ddc_ui::theme::{layout, space, Role};
 use ddc_ui::widgets;
 use ddc_ui::Theme;
 use egui::{self, RichText};
+use super::layer_draft::{self, Slot};
 use super::wall_type_editor::{type_list, LIST_W};
 use std::sync::Arc;
 
@@ -1148,6 +1149,7 @@ pub fn window(
                     if d.structure {
                         let extra = crate::view_gfx_ui::project_materials(ed);
                         structure(ui, th, cat, d, ru, &extra, u);
+                        layer_draft::note(ui, th, ru, Slot::Dialog);
                     }
                     ui.add_space(space::SM);
                     caption(ui, th, crate::tr_str(ru, "type_dialog.typedial.preview"));
@@ -1223,7 +1225,28 @@ pub fn window(
     if let Some(t) = switch.or_else(|| pending(ctx)) {
         keep = leave(ctx, th, ru, ed, d, t, u);
     }
+    // the views were drawn before this window
+    if keep && outline(ed, d, u) {
+        ctx.request_repaint();
+    }
     keep
+}
+
+/// Outlines the unsaved layers over the model; true when the picture changed.
+fn outline(ed: &Editor, d: &TypeDraft, u: Units) -> bool {
+    let new: Option<Vec<f64>> =
+        d.layers.iter().map(|l| parse_edit_length(&l.thickness, u).filter(|t| *t > 0.0)).collect();
+    // the loaded texts are rounded
+    let same = |a: &[f64]| a.len() == d.orig.len() && a.iter().zip(&d.orig).all(|(a, b)| (a - b.1).abs() < 5e-4);
+    let Some(thick) = new.filter(|t| d.fam.layered() && !t.is_empty() && !same(t)) else {
+        return layer_draft::clear(Slot::Dialog);
+    };
+    match d.fam {
+        // this window leaves the offsets of placed walls as they are
+        Fam::Wall => layer_draft::walls(ed, Slot::Dialog, d.id, &thick, 0, |off| off),
+        Fam::Slab => layer_draft::slabs(ed, Slot::Dialog, d.id, &thick),
+        _ => false,
+    }
 }
 
 fn pending_id() -> egui::Id {

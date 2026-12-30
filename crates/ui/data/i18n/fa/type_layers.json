@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "خط‌های دور، لایه‌های تازه را نشان می‌دهند. اتصال‌ها، فضاها و مقادیر پس از اعمال به‌روز می‌شوند.",
+ "type_layers.draft_limit": "پیش‌نمایش: {n} از {of} عنصر",
  "type_layers.layer.insert": "درج لایه زیر",
  "type_layers.layer.delete": "حذف لایه",
  "type_layers.layer.delete_last": "یک نوع حداقل به یک لایه نیاز دارد",

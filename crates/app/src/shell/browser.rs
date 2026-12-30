@@ -247,6 +247,11 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             with(|s| s.type_dlg = Some(d));
         }
     }
+    // closed, or dropped with its project: the outlines go with it
+    let dialog = super::layer_draft::Slot::Dialog;
+    if with(|s| s.type_dlg.is_none()) && super::layer_draft::clear(dialog) {
+        ctx.request_repaint();
+    }
     poll_family_file(ctx, app);
     library_ai::frame(ctx, app, with(|s| s.library.is_some()));
     if let Some(mut lib) = (!library_ai::away()).then(|| with(unpark)).flatten() {

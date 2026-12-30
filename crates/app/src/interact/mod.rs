@@ -376,6 +376,7 @@ impl Interaction {
         if let Some(s) = &ed.ix.session {
             s.preview(&Cx { ed, now_ms: ed.ix.now_ms }, &mut out);
         }
+        out.0.extend(crate::shell::panels::layer_draft::prims());
         out
     }
 }

@@ -1,4 +1,6 @@
 {
+ "type_layers.draft_note": "Los contornos muestran las capas nuevas. Las uniones, los recintos y las mediciones se actualizan al aplicar.",
+ "type_layers.draft_limit": "Vista previa: {n} de {of} elementos",
  "type_layers.layer.insert": "Insertar capa debajo",
  "type_layers.layer.delete": "Eliminar capa",
  "type_layers.layer.delete_last": "Un tipo necesita al menos una capa",

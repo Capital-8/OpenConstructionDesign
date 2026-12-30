@@ -638,6 +638,8 @@ impl PlanView {
         let to_s = |p: V2| Pos2::new(c.x + ((p.x - cx) * s) as f32, c.y - ((p.y - cy) * s) as f32);
         let to_w = |p: Pos2| v2(cx + (p.x - c.x) as f64 / s, cy - (p.y - c.y) as f64 / s);
 
+        crate::shell::panels::layer_draft::seen(to_w(rect.left_bottom()), to_w(rect.right_top()));
+
         // a family or type dragged in from the project browser or the library
         crate::shell::panels::type_drag::over_plan(ed, &resp, &mut self.dragged_in, to_w);
 
