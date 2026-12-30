@@ -62,6 +62,8 @@ pub(super) enum Basis {
     Plan,
     /// Axes of the host in the world, and the distance of its origin from the axis along the third.
     Host([V3; 3], f64),
+    /// Plan origin and axes of a frame taken from the built outline (strip footing).
+    Outline(V3, V3, V3),
 }
 
 fn basis(db: &Connection, kind: &str, id: i64) -> Result<Option<Basis>, Error> {
@@ -101,7 +103,7 @@ fn basis(db: &Connection, kind: &str, id: i64) -> Result<Option<Basis>, Error> {
             .optional()?
             .map(|a| Basis::Host([v3(a.cos(), a.sin(), 0.0), v3(-a.sin(), a.cos(), 0.0), up], 0.0)),
         "pile" => Some(Basis::Host([up, v3(1.0, 0.0, 0.0), v3(0.0, 1.0, 0.0)], 0.0)),
-        // a strip footing is measured in its built outline: its bars keep their place in it
+        "strip_footing" => crate::rebar::strip_frame(db, id)?.map(|(o, ex, ey)| Basis::Outline(o, ex, ey)),
         _ => None,
     })
 }
@@ -137,6 +139,13 @@ pub(super) fn turn_bars(
                     let flat = xf.dir((v.x, v.y));
                     let v = v3(flat.0, flat.1, v.z);
                     [v.dot(b[0]), v.dot(b[1]), v.dot(b[2]) + hb]
+                }
+                // the corner the frame starts at may be another one afterwards: go by the world
+                (Basis::Outline(o, ex, ey), Basis::Outline(q, fx, fy)) => {
+                    let w = *o + *ex * p[0] + *ey * p[1];
+                    let at = xf.p((w.x, w.y));
+                    let d = v3(at.0, at.1, q.z) - *q;
+                    [d.dot(*fx), d.dot(*fy), p[2]]
                 }
                 _ => {
                     let q = xf.p((p[0], p[1]));
