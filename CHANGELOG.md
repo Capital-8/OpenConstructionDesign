@@ -8,6 +8,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Elevation marks and angles read on screen as they are printed on sheets.
 - A dimension picked along a slanted wall measures the wall itself; before, it gave the horizontal or vertical projection.
 - An angle dimension at a corner shows the angle between the two walls whichever way each was drawn; before, 150° could read as 30°. Existing angle dimensions change when their walls are next recalculated.
+- On sheets and exports a dimension whose element was deleted keeps its last value, now marked with (?); before, it printed like a measured one.
 
 ## 2.1.5 (2026-12-30)
 
