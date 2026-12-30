@@ -37,6 +37,7 @@ pub mod hist;
 pub mod opening_fill;
 pub mod levels;
 pub(crate) mod index_bg;
+pub(crate) mod weigh_bg;
 pub(crate) mod level_scenes;
 pub(crate) mod storeys_bg;
 pub mod ops_run;
@@ -516,6 +517,7 @@ pub struct Editor {
     pub heavy: Option<crate::heavy::Heavy>,
     /// The recompute index of a large model just opened (`index_bg`).
     pub(crate) index_job: index_bg::IndexJob,
+    pub(crate) weigh_job: weigh_bg::WeighJob,
     /// Project number and file of the model the last swap replaced.
     swapped_from: (Option<i64>, Option<std::path::PathBuf>),
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
@@ -754,6 +756,7 @@ impl Editor {
             hosted: Default::default(),
             heavy: None,
             index_job: Default::default(),
+            weigh_job: Default::default(),
             swapped_from: (None, None),
             bg: false,
             #[cfg(test)]
@@ -844,6 +847,7 @@ impl Editor {
         // a heavy edit still running read the old model: its result must not land in this one
         self.cancel_heavy();
         self.heavy = None;
+        self.weigh_job = Default::default();
         crate::ai::mcp_bridge::on_model_replaced();
         crate::roof_edge_tools::reset();
         self.undo.clear();

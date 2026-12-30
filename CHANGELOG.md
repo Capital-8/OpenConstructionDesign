@@ -7,7 +7,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 
 ### What changes in existing projects
 
-- Rolled I, H and channel sections now have the volume and weight of the section tables, root fillets included: I and H beams and columns weigh a few percent more than before. Cut-backs and coped ends are still deducted; sections of your own are unchanged.
+- Rolled I, H and channel sections now have the volume and weight of the section tables, root fillets included: I and H beams, columns and braces weigh a few percent more than before, right after an older project is opened; the file changes only when it is saved. Cut-backs and coped ends are still deducted; sections of your own are unchanged.
 
 ## 2.1.5 (2026-12-30)
 
