@@ -2366,6 +2366,17 @@ mod tests {
     }
 
     #[test]
+    fn a_wall_that_bears_only_by_its_total_thickness_is_named() {
+        let said = |concrete: f64| {
+            let td = take_down(&with_wall(&[("Mineral wool", 0.2), ("Concrete", concrete)]), &Loads::default());
+            td.notes.into_iter().filter(|n| n.contains("by its total thickness")).collect::<Vec<_>>()
+        };
+        let thin = said(0.12);
+        assert!(thin.len() == 1 && thin[0].starts_with("wall:") && thin[0].ends_with("bearing layer is only 120 mm"), "{thin:?}");
+        assert!(said(0.14).is_empty(), "140 mm is enough");
+    }
+
+    #[test]
     fn a_sandwich_wall_is_the_concrete_that_carries_it() {
         let two = [("Mineral wool", 0.2), ("Concrete", 0.18)];
         let three = [("Concrete", 0.06), ("Mineral wool", 0.14), ("Concrete", 0.18)];
