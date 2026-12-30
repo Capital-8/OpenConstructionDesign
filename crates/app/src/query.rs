@@ -2177,6 +2177,44 @@ thread_local! {
     static LEGACY: RefCell<(bool, Vec<(String, String)>)> = const { RefCell::new((false, Vec::new())) };
     /// Properties panel buffers: (selection, formula), (selection, [name, number]).
     static BUF: RefCell<(Vec<Sel>, String, [String; 2])> = RefCell::new(Default::default());
+    static SHARED: RefCell<Option<Shared>> = const { RefCell::new(None) };
+}
+
+/// What the selected rows of one category share; the rows, language, category and selection
+/// it was read from.
+struct Shared {
+    of: (Rc<Vec<Row>>, bool, String, Vec<Sel>),
+    read: Rc<(Vec<Sel>, [String; 2])>,
+}
+
+/// The selected elements of `cat` and their common name and number. Read once for a selection
+/// and a state of the model: the panel is drawn on every frame.
+fn shared_of(ed: &Editor, ru: bool, cat: &str) -> Rc<(Vec<Sel>, [String; 2])> {
+    let all = plain_rows(ed);
+    let hit = SHARED.with(|s| {
+        s.borrow()
+            .as_ref()
+            .filter(|x| Rc::ptr_eq(&x.of.0, &all) && x.of.1 == ru && x.of.2 == cat && x.of.3 == ed.selection)
+            .map(|x| x.read.clone())
+    });
+    if let Some(r) = hit {
+        return r;
+    }
+    let want: HashSet<Sel> = ed.selection.iter().copied().collect();
+    let rs: Vec<&Row> = all.iter().filter(|r| want.contains(&r.sel) && cat_is(r, cat)).collect();
+    let various = crate::tr_lang(ru, "quick.various", &[]);
+    let common = |f: &dyn Fn(&Row) -> String| -> String {
+        match rs.first().map(|r| f(r)) {
+            Some(v) if rs.iter().all(|r| f(r) == v) => v,
+            Some(_) => various.to_string(),
+            None => String::new(),
+        }
+    };
+    let names = [common(&|r| r.name.clone()), common(&|r| r.mark.clone())];
+    let read = Rc::new((rs.iter().map(|r| r.sel).collect(), names));
+    let of = (all.clone(), ru, cat.to_string(), ed.selection.clone());
+    SHARED.with(|s| *s.borrow_mut() = Some(Shared { of, read: read.clone() }));
+    read
 }
 
 /// Filters kept per project; the oldest goes first past this count.
@@ -2730,36 +2768,20 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
 /// Multi-select fields: room name/number and a formula for all (`width=width+100`).
 pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
     let sels: Vec<Sel> = ed.selection.clone();
-    let want: HashSet<Sel> = sels.iter().copied().collect();
-    let all = plain_rows(ed);
-    let rs: Vec<&Row> = all
-        .iter()
-        .filter(|r| want.contains(&r.sel) && cat_is(r, cat))
-        .collect();
+    let shared = shared_of(ed, ru, cat);
     let t = |k: &str| crate::tr_lang(ru, k, &[]);
     let various = t("quick.various");
-    let common = |f: &dyn Fn(&Row) -> String| -> String {
-        match rs.first().map(|r| f(r)) {
-            Some(v) if rs.iter().all(|r| f(r) == v) => v,
-            Some(_) => various.to_string(),
-            None => String::new(),
-        }
-    };
     let (mut f, mut rb) = BUF.with(|b| {
         let b = b.borrow();
         if b.0 == sels {
             (b.1.clone(), b.2.clone())
         } else {
-            (
-                String::new(),
-                [common(&|r| r.name.clone()), common(&|r| r.mark.clone())],
-            )
+            (String::new(), shared.1.clone())
         }
     });
     let tip = t("query.bulk.tip");
     // (an unparsed assignment: the name with quotes as is) or the formula text
     let mut todo: Option<Result<Assign, String>> = None;
-    let mine: Vec<Sel> = rs.iter().map(|r| r.sel).collect();
     crate::ui_kit::props(ui, "q.bulk", |ui| {
         if cat == "room" {
             for (k, (key, label)) in [("name", "query.bulk.name"), ("mark", "query.bulk.number")]
@@ -2787,10 +2809,10 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
     crate::ui_kit::hint(ui, &t("query.bulk.hint"));
     if let Some(t) = todo {
         let r = match t {
-            Ok(a) => assign(ed, &mine, &[a]).map(|_| ()),
+            Ok(a) => assign(ed, &shared.0, &[a]).map(|_| ()),
             Err(t) => {
                 let keep = ed.selection.clone();
-                ed.selection = mine;
+                ed.selection = shared.0.clone();
                 let r = run_text(ed, &t).map(|_| ());
                 ed.selection = keep;
                 r
