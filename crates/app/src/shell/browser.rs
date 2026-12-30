@@ -718,7 +718,7 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
     let ru = c.lang == Lang::Ru;
     let used = |k: i64| (k > 0).then(|| k.to_string());
     let sys = |fam: Fam, q: &str| -> Option<Node> {
-        let kids: Vec<Node> = type_dialog::types_of(m, fam)
+        let kids: Vec<Node> = type_dialog::types_by_name(m, fam)
             .into_iter()
             .filter_map(|(id, n)| used(count(m, q, id)).map(|k| node(n, k, Act::Type(fam, id), vec![])))
             .collect();
@@ -813,7 +813,8 @@ pub fn families(m: &Model, c: &Catalog) -> Vec<Node> {
             .unwrap_or_default()
     };
     for (fid, name, cat) in fams {
-        let types = m.comp_types(fid).unwrap_or_default();
+        let mut types = m.comp_types(fid).unwrap_or_default();
+        types.sort_by(|a, b| crate::schedule::natural(&a.1, &b.1));
         let kids: Vec<Node> = types
             .into_iter()
             .map(|(tid, tn)| {
@@ -2620,6 +2621,21 @@ mod tests {
         tree_pass(&ctx, &c, &mut ed, vec![press(false)]);
         assert_eq!(ed.selection, vec![Sel::Room(room)]);
         with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn types_are_listed_by_number_and_not_by_age() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        for t in ["Zz 1000", "Zz 200", "Zz 90"] {
+            let id = ed
+                .model
+                .add_wall_type(t, &[ddc_model::LayerSpec { material: "Concrete".into(), thickness: 0.2 }])
+                .unwrap();
+            put_wall(&mut ed, id);
+        }
+        let f = families(&ed.model, &Catalog::new(Lang::En));
+        let names: Vec<&str> = f[0].kids.iter().map(|k| k.label.as_str()).collect();
+        assert_eq!(names, ["Zz 90", "Zz 200", "Zz 1000"]);
     }
 
     fn put_wall(ed: &mut Editor, wt: i64) {

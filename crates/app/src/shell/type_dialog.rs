@@ -176,6 +176,13 @@ pub fn types_of(m: &Model, fam: Fam) -> Vec<(i64, String)> {
         .unwrap_or_default()
 }
 
+/// [`types_of`] as a list shows them: by name, 200 before 1000.
+pub fn types_by_name(m: &Model, fam: Fam) -> Vec<(i64, String)> {
+    let mut v = types_of(m, fam);
+    v.sort_by(|a, b| crate::schedule::natural(&a.1, &b.1));
+    v
+}
+
 fn layers_of(m: &Model, fam: Fam, id: i64) -> Vec<(i64, String, f64)> {
     let q = match fam {
         Fam::Wall => {
@@ -925,7 +932,7 @@ pub fn window(
         .open(&mut open)
         .show(ctx, |ui| {
             let fam_items: Vec<&str> = FAMS.iter().map(|f| f.label(ru)).collect();
-            let types = types_of(&ed.model, d.fam);
+            let types = types_by_name(&ed.model, d.fam);
             let type_items: Vec<&str> = types.iter().map(|t| t.1.as_str()).collect();
             let vw = layout::PROP_VALUE * 2.0;
             let lu = crate::units::unit_label_in(u, crate::units::lang_of(ru));
