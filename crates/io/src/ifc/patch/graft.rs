@@ -47,6 +47,8 @@ const PART_AT: &str = "^";
 
 /// Tables a patch does not add to: they change the file's structure, not one element.
 const NO_ADD: [&str; 2] = ["grid", "curtain_wall"];
+/// Groups: the patch writes no membership, and a group without its members says nothing.
+const GROUPS: [&str; 2] = ["zone", "mep_system"];
 const STOREY: &str = "IFCBUILDINGSTOREY";
 /// Kind of an edit of an opening that stands for a cut by a joined element.
 const CUT: &str = "cut";
@@ -1289,6 +1291,10 @@ fn graft(
                 Some(_) if levels.iter().any(|l| l.0 == id) => {}
                 Some(g) => levels.push((id, g.clone())),
             }
+            continue;
+        }
+        if GROUPS.contains(&table.as_str()) {
+            o.deny(&table, id, "", REASON_EXPORT);
             continue;
         }
         if NO_ADD.contains(&table.as_str()) {
