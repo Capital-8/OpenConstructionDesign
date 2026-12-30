@@ -172,6 +172,10 @@ pub struct State {
     pub lang: Option<Lang>,
     pub site_buf: Option<SiteBuf>,
     pub props_buf: Option<PropsBuf>,
+    /// What the two buffers were last read from, and at which model revision.
+    pub(crate) site_read: Option<SiteBuf>,
+    pub(crate) props_read: Option<PropsBuf>,
+    pub(crate) read_at: Option<u64>,
     /// Survey import window (column preview, layer selection).
     pub import: Option<ImportDlg>,
     cat: Option<Catalog>,
