@@ -4,6 +4,7 @@
 //! elements, glass with a transparent tag), plan picking, the "Curtain wall" tool, property
 //! edits. Undo is the model journal (`Model::undo`), redo is the `Cmd` commands.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use super::levels::OTHER_LEVEL;
 use super::{Cmd, Editor, Sel};
@@ -536,7 +537,7 @@ impl Editor {
                 }
                 Err(e) => issues.push(crate::tr(
                     "curtain_wall.cw.issue.slab",
-                    &[("id", &s.id.to_string()), ("e", &e.to_string())],
+                    &[("id", &s.id.to_string()), ("e", &e.in_words())],
                 )),
             }
         }
@@ -570,7 +571,7 @@ impl Editor {
                 }
                 Err(e) => issues.push(crate::tr(
                     "host_shape.issue.roof",
-                    &[("id", &id.to_string()), ("e", &e.to_string())],
+                    &[("id", &id.to_string()), ("e", &e.in_words())],
                 )),
             }
         }
@@ -600,7 +601,7 @@ impl Editor {
                     Err(err) => {
                         issues.push(crate::tr(
                             "curtain_wall.cw.issue.body",
-                            &[("id", &b.id.to_string()), ("e", &err.to_string())],
+                            &[("id", &b.id.to_string()), ("e", &err.in_words())],
                         ));
                         continue;
                     }
@@ -702,7 +703,7 @@ impl Editor {
                 self.push(Cmd::AddCurtains(specs, ids));
             }
             Err(e) => {
-                self.status = Some(crate::tr("curtain_wall.cw.add_failed", &[("e", &e.to_string())]))
+                self.status = Some(crate::tr("curtain_wall.cw.add_failed", &[("e", &e.in_words())]))
             }
         }
     }
@@ -748,7 +749,7 @@ impl Editor {
                 });
                 self.push(Cmd::EditCurtain(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -787,7 +788,7 @@ impl Editor {
                 ));
                 self.push(Cmd::Panel(id, i, j, p));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -821,7 +822,7 @@ impl Editor {
                 self.status = Some(crate::tr("curtain_wall.cw.room_edited", &[("id", &id.to_string())]));
                 self.push(Cmd::Room(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -850,7 +851,7 @@ impl Editor {
                 ));
                 self.push(Cmd::SlabSlope(id, after));
             }
-            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.status = Some(crate::tr("curtain_wall.cw.not_changed", &[("e", &e.in_words())])),
         }
     }
 

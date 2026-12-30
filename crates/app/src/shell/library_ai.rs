@@ -4,6 +4,7 @@
 //! leads to it, the running request, and the made family before it is saved. The drawing side
 //! only writes down what was asked (`Act`); `after` does it with the program at hand.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::collections::HashMap;
 
@@ -1026,7 +1027,7 @@ fn make(app: &mut EditorApp, lib: &Library, want: Want) {
             s.note = None;
             s.job = Some((j, want));
         }
-        Err(e) => s.note = Some(Note::Error(e.to_string())),
+        Err(e) => s.note = Some(Note::Error(e.in_words())),
     });
 }
 

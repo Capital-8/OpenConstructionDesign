@@ -6,6 +6,7 @@
 //! element key. Filters narrow the list; added and changed elements can be tinted in the views
 //! (removed ones have no body here and stay boxes), and the views can show the changes only.
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -356,7 +357,7 @@ fn poll(w: &mut DiffWin, a: &EditorApp, ctx: &egui::Context) {
         // in-memory model: compare on its own connection
         Ok((_, Some(copy), label)) => match a.ed.model.compare_version(&copy) {
             Ok(d) => shown(a, source, label, d, None),
-            Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e.to_string())])),
+            Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e.in_words())])),
         },
         Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e)])),
     };

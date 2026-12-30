@@ -4,6 +4,7 @@
 //! DXF export of the edited drawing.
 //! Model edits go through `Editor::run_op`: one window action = one undo step.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
@@ -421,7 +422,7 @@ fn open_purge(a: &mut EditorApp) {
     match a.ed.model.purge_candidates() {
         // nothing is ticked: the red button never offers a purge nobody asked for
         Ok(v) => a.data.purge = Some(v.into_iter().map(|i| (i, false)).collect()),
-        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     }
 }
 
@@ -641,7 +642,7 @@ fn save_info(a: &mut EditorApp, b: &InfoBuf) -> bool {
             true
         }
         Err(e) => {
-            status(a, "data_export.info.failed", &[("error", &e.to_string())]);
+            status(a, "data_export.info.failed", &[("error", &e.in_words())]);
             false
         }
     }
@@ -872,7 +873,7 @@ pub fn purge(a: &mut EditorApp, items: Vec<PurgeItem>) {
     let items = match a.ed.model.purge_plan(&items) {
         Ok(p) if p.is_empty() => return status(a, "data_export.purge.none", &[]),
         Ok(p) => p,
-        Err(e) => return status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => return status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     };
     let n = items.len();
     let f = OpFn(Arc::new(move |m: &mut Model| {
@@ -880,7 +881,7 @@ pub fn purge(a: &mut EditorApp, items: Vec<PurgeItem>) {
     }));
     match a.ed.run_op(f) {
         Ok(()) => status(a, "data_export.purge.done", &[("n", &n.to_string())]),
-        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "data_export.purge.failed", &[("error", &e.in_words())]),
     }
 }
 

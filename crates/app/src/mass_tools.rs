@@ -4,6 +4,7 @@
 //! painting is a palette color), the "Masses" tab commands (outline in plan, faces in 3D), push-pull
 //! with live preview and distance input; each commit is one undo step.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
@@ -549,7 +550,7 @@ fn commit(ed: &mut Editor, r: Rec) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error")));
+            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error"), e = e.in_words()));
             false
         }
     }
@@ -746,7 +747,7 @@ fn run_geo(ed: &mut Editor, title: &str, op: GeoOp) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error")));
+            ed.status = Some(format!("{}: {e}", tr(ed, "status.mass.error"), e = e.in_words()));
             false
         }
     }

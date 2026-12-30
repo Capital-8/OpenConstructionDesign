@@ -4,6 +4,7 @@
 //! Each gesture is one model operation; redo replays the gesture afresh (new ids are reassigned).
 //! Selection is shared by plan and 3D: `Sel` <-> scene element (`element_of` / `sel_of_element`).
 
+use crate::fault::Said as _;
 use std::collections::{HashMap, HashSet};
 
 use crate::opening_tool::{
@@ -1215,7 +1216,7 @@ impl Editor {
                 self.say(crate::status::Severity::Info, self.opening_said("edit_status.ed.opening_placed", id));
                 self.push(Cmd::AddOpening(spec, id));
             }
-            Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.opening_not_placed", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -1372,7 +1373,7 @@ impl Editor {
         self.model.set_opening_component_type(id, ctype).map_err(|e| e.to_string())?;
         self.push(Cmd::OpeningType(id, ctype));
         if let Err(e) = self.reload() {
-            self.say(Severity::Warning, e.to_string());
+            self.say(Severity::Warning, e.in_words());
         }
         Ok(())
     }
@@ -1405,7 +1406,7 @@ impl Editor {
                     let ty = (width, height, sill);
                     self.refuse(crate::refusals::opening_slide(id, &e, along, ty));
                 }
-                None => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+                None => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.in_words())])),
             },
         }
     }
@@ -1463,7 +1464,7 @@ impl Editor {
         let before = match self.wall_specs(&[id]) {
             Ok(mut v) => v.remove(0),
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.to_string().as_str())]));
+                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.in_words().as_str())]));
                 return;
             }
         };
@@ -1504,7 +1505,7 @@ impl Editor {
                 self.say(crate::status::Severity::Info, m);
                 self.push(Cmd::EditWall(id, before, after));
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.not_changed", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -1543,7 +1544,7 @@ impl Editor {
                 let msg = stale_join(self.opening_said("edst.opening_changed", id), st.as_deref());
                 self.say(sev, msg);
             }
-            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.to_string())])),
+            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_changed", &[("e", &e.in_words())])),
         }
     }
 
@@ -1599,7 +1600,7 @@ impl Editor {
                     return true;
                 }
                 if let Some(e) = d.error {
-                    self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.not_moved", &[("e", e.to_string().as_str())]));
+                    self.say(crate::status::Severity::Refusal, crate::tr("edit_status.ed.not_moved", &[("e", e.in_words().as_str())]));
                 } else if (d.along - d.from).abs() > 1e-12 {
                     if let Some(o) = self.opening(d.id).copied() {
                         let after = OpSpec {
@@ -1612,7 +1613,7 @@ impl Editor {
                                 let msg = stale_join(self.opening_said("edst.opening_moved", d.id), st.as_deref());
                                 self.say(sev, msg);
                             }
-                            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_moved", &[("e", &e.to_string())])),
+                            Err(e) => self.say(Severity::Refusal, crate::tr("edst.not_moved", &[("e", &e.in_words())])),
                         }
                     }
                 }
@@ -1909,7 +1910,7 @@ impl Editor {
                 // the step is recorded and only the reload failed: a fallback would add twice
                 Err(e) if self.undo.len() > steps => {
                     self.status =
-                        Some(crate::tr("edst.walls_not_built", &[("e", &e.to_string())]));
+                        Some(crate::tr("edst.walls_not_built", &[("e", &e.in_words())]));
                     return;
                 }
                 Err(e) => refused = Some(e.to_string()),
@@ -1943,7 +1944,7 @@ impl Editor {
                 }
                 self.push(Cmd::Add(g, ids));
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.walls_not_built", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.walls_not_built", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -2128,7 +2129,7 @@ impl Editor {
                     self.put_redo(entry, c);
                 }
                 Err(e) => {
-                    self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.to_string().as_str())]));
+                    self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.in_words().as_str())]));
                     self.put_undo(entry, c);
                 }
             }
@@ -2164,7 +2165,7 @@ impl Editor {
                 crate::annot_text::on_model_reset();
             }
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.to_string().as_str())]));
+                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.undo_failed", &[("e", e.in_words().as_str())]));
                 self.put_undo(entry, c);
             }
         }
@@ -2299,7 +2300,7 @@ impl Editor {
                     crate::status::Severity::Info
                 };
                 let s = match reload_failed {
-                    Some(e) => crate::tr("elem.reload_failed", &[("e", &e.to_string())]),
+                    Some(e) => crate::tr("elem.reload_failed", &[("e", &e.in_words())]),
                     None => hist::done_text(true, &self.step_label(entry, &done)),
                 };
                 // `say` counts as a new status: Ctrl+Y always makes a toast, like Ctrl+Z
@@ -2307,7 +2308,7 @@ impl Editor {
                 self.put_undo(entry, done);
             }
             Err(e) => {
-                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.redo_failed", &[("e", e.to_string().as_str())]));
+                self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.redo_failed", &[("e", e.in_words().as_str())]));
                 self.put_redo(entry, c);
             }
         }
@@ -2460,7 +2461,7 @@ impl Editor {
                 crate::room_watch::note(&mut self.status, &self.model, &dups);
                 self.note_locked(locked.len());
             }
-            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.spreadsheet_failed", &[("e", e.to_string().as_str())])),
+            Err(e) => self.say(crate::status::Severity::Error, crate::tr("edit_status.ed.spreadsheet_failed", &[("e", e.in_words().as_str())])),
         }
         r
     }
@@ -2637,7 +2638,7 @@ impl Editor {
         let mut failure = None;
         let res = self.model.atomic("wall_import_bridge", |m| {
             let r = ddc_io::bridge::import_frames_kept(m, input, frames).map_err(|e| {
-                let msg = e.to_string();
+                let msg = e.in_words();
                 failure = Some(msg.clone());
                 ddc_model::Error::Invalid(msg)
             })?;
@@ -2952,11 +2953,11 @@ impl Editor {
             }
         };
         let crossed = crossed.unwrap_or_else(|e| {
-            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
+            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.in_words().as_str())]));
             vec![]
         });
         for e in &wc.skipped {
-            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.to_string().as_str())]));
+            issues.push(crate::tr("edit_status.diag.cutter", &[("e", e.in_words().as_str())]));
         }
         // wall and opening bodies are built from their level: the origin is taken off in plan only
         let origin = self.plan_origin;
@@ -3091,7 +3092,7 @@ impl Editor {
                     .map(|c| c.translated(ddc_geom::math::v3(0.0, 0.0, -self.elevation)))
                     .collect(),
                 Err(e) => {
-                    issues.push(crate::tr("edit_status.diag.cut", &[("id", wid.to_string().as_str()), ("e", e.to_string().as_str())]));
+                    issues.push(crate::tr("edit_status.diag.cut", &[("id", wid.to_string().as_str()), ("e", e.in_words().as_str())]));
                     vec![]
                 }
             };
@@ -3134,7 +3135,7 @@ impl Editor {
                 let body = match &**b {
                     Ok(b) => Some(b.mesh.clone()),
                     Err(e) => {
-                        issues.push(crate::tr("edit_status.diag.filler", &[("e", e.to_string().as_str())]));
+                        issues.push(crate::tr("edit_status.diag.filler", &[("e", e.in_words().as_str())]));
                         ddc_geom::Profile::new(f.ring.clone(), vec![], tol)
                             .ok()
                             .and_then(|p| ddc_geom::Solid::extrude(&p, f.zt - f.zb, tol).triangulate().ok())
@@ -3204,7 +3205,7 @@ impl Editor {
                                     ("id", self.walls[i].id.to_string().as_str()),
                                     ("l", l.to_string().as_str()),
                                     ("k", k.to_string().as_str()),
-                                    ("e", e.to_string().as_str()),
+                                    ("e", e.in_words().as_str()),
                                 ],
                             ));
                             let so = plain.get_or_insert_with(|| layer_solids(s, &fps[i], tol));

@@ -3,6 +3,7 @@
 //! Plan grips and flips for a placed door or window: slide along its wall, width by its jambs,
 //! flip hand, flip facing.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::grips::{Change, Grip, Kind, Role};
 use crate::shell::EditorApp;
@@ -275,7 +276,7 @@ pub fn flip_selected(ed: &mut Editor, hand: bool) -> usize {
             n
         }
         Err(e) => {
-            ed.status = Some(crate::tr("opening_grips.flip.fail", &[("why", &e.to_string())]));
+            ed.status = Some(crate::tr("opening_grips.flip.fail", &[("why", &e.in_words())]));
             0
         }
     }

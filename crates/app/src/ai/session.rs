@@ -3,6 +3,7 @@
 //! One assistant session: `Core` on the worker thread owns the scratch `Editor`; `UiSession` on the
 //! UI thread is the only place that ever changes the live model, and only through `exec::apply`.
 
+use crate::fault::Said as _;
 use super::critic_hook;
 use super::fmt::{self, Reply};
 use super::plan::{
@@ -5098,7 +5099,7 @@ fn applied_seq(
     match read {
         Ok(seq) => seq,
         Err(e) => {
-            events.push_back(UiEvent::Failed(AiError::AppliedNotRefreshed(e.to_string())));
+            events.push_back(UiEvent::Failed(AiError::AppliedNotRefreshed(e.in_words())));
             top + 1
         }
     }

@@ -7,6 +7,7 @@
 //! drops the worker's files and leaves the current project as it was.
 //!
 //! Also here: drawings read on a worker (cancellable) before they are placed.
+use crate::fault::Said as _;
 use crate::editor::{default_level, imported_level, Editor};
 use crate::jobs::{Job, JobView, Poll, Progress, CANCELLED};
 use crate::project::{set_nothing_to_save, WorkFile};
@@ -814,7 +815,7 @@ pub fn adopt(a: &mut EditorApp, b: Built) {
         set_nothing_to_save(w.path(), false);
     }
     if let Err(e) = a.ed.adopt_built(model, work, level) {
-        failed(a, &e.to_string());
+        failed(a, &e.in_words());
         return;
     }
     crate::project_ui::after_swap(a);

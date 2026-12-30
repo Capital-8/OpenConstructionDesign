@@ -3,6 +3,7 @@
 //! Family editor tabs. Each edit is a document operator (`FamDoc`), validated by
 //! parsing; an error is shown in the message line and the text is unchanged.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use ddc_geom::component::doc::{deg, mm, RefAt};
 use ddc_geom::component::kernel::{BulgeProfile, Own, SolidOp};
@@ -583,7 +584,7 @@ fn csv_preview(
                     let mut m = cat.tf("fe.csv.imported", &[("n", &n)]);
                     for e in &pv.plan.skipped {
                         m += "\n";
-                        m += &cat.tf("fe.csv.skipped", &[("msg", &e.to_string())]);
+                        m += &cat.tf("fe.csv.skipped", &[("msg", &e.in_words())]);
                     }
                     s.msg = Some((false, m));
                 }
@@ -1832,7 +1833,7 @@ fn flex_tab(
                 ui.label(
                     RichText::new(cat.tf(
                         "fe.flex.first_failure",
-                        &[("value", &with_unit(&t, u)), ("msg", &e.to_string())],
+                        &[("value", &with_unit(&t, u)), ("msg", &e.in_words())],
                     ))
                     .color(th.c("error")),
                 );
@@ -1871,7 +1872,7 @@ fn outcome(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, o: &flex::Outcome, nf: 
     match &o.failure {
         Some(e) => {
             ui.label(
-                RichText::new(cat.tf("fe.flex.failed", &[("msg", &e.to_string())]))
+                RichText::new(cat.tf("fe.flex.failed", &[("msg", &e.in_words())]))
                     .color(th.c("error")),
             );
         }

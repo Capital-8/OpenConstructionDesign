@@ -3,6 +3,7 @@
 //! "Camera and render" block of the Properties panel of the 3D view: the settings of the
 //! realistic style, saved with the view, each change one undo step.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use ddc_model::{Ground, Model, RenderPreset, SunSetting, ViewKey, ViewRender};
@@ -236,7 +237,7 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey) {
             at_project_place((s.latitude, s.longitude), &now.sun, &mut r.sun);
         }
         if let Err(e) = ed.run_op(OpFn(Arc::new(move |m: &mut Model| m.set_view_render(v, r.clone())))) {
-            ed.status = Some(crate::tr("view_props.refused", &[("why", &e.to_string())]));
+            ed.status = Some(crate::tr("view_props.refused", &[("why", &e.in_words())]));
         }
     }
 }

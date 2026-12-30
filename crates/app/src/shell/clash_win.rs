@@ -3,6 +3,7 @@
 //! "Clashes" window: sets A and B (categories, level, selection), tolerance, hard or clearance;
 //! a threaded check with progress; a table of pairs grouped with statuses and comments (stored
 //! in the project); "Show" — plan and 3D with isolation and highlight; quick fixes; report.
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -580,7 +581,7 @@ impl EditorApp {
         let mark = match self.ed.model.swing_mark() {
             Ok(m) => m,
             Err(e) => {
-                w.msg = e.to_string();
+                w.msg = e.in_words();
                 return;
             }
         };
@@ -637,7 +638,7 @@ impl EditorApp {
                     return;
                 }
                 if let Err(e) = self.ed.model.swing_record(&found) {
-                    w.msg = e.to_string();
+                    w.msg = e.in_words();
                     return;
                 }
                 self.ed.model.swing_checked(j.mark, &found);
@@ -682,7 +683,7 @@ impl EditorApp {
                         }
                         w.rev = None;
                     }
-                    Err(e) => w.msg = e.to_string(),
+                    Err(e) => w.msg = e.in_words(),
                 }
             }
             Poll::Running => ctx.request_repaint(),
@@ -859,7 +860,7 @@ impl EditorApp {
                 self.sh.toasts.push(Level::Info, w.msg.clone(), None);
             }
             Err(e) => {
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
                 self.sh.toasts.push(Level::Warning, w.msg.clone(), None);
             }
         }
@@ -898,7 +899,7 @@ impl EditorApp {
             }
             Err(e) => {
                 w.bulk = None;
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
             }
         }
     }
@@ -926,7 +927,7 @@ impl EditorApp {
             }
             (Ok(()), None) => {}
             (Err(e), _) => {
-                w.msg = format!("{}: {e}", self.t("clash.fix_fail"));
+                w.msg = format!("{}: {e}", self.t("clash.fix_fail"), e = e.in_words());
                 self.sh.toasts.push(Level::Warning, w.msg.clone(), None);
             }
         }
@@ -1058,7 +1059,7 @@ impl EditorApp {
                         m.clash_set_status(&test, &p.0, &p.1, s, &c)
                     }));
                     if let Err(e) = self.ed.run_op(save) {
-                        w.msg = e.to_string();
+                        w.msg = e.in_words();
                     }
                     w.rev = None;
                 }

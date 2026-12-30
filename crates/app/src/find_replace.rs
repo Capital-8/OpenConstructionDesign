@@ -5,6 +5,7 @@
 //! element and brings it into view; replacing is one `run_op`, so one undo step. Pinned elements
 //! and locked values are shown as such and refused with a count.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::cell::RefCell;
 use std::collections::HashSet;
@@ -662,7 +663,7 @@ fn replace(ed: &mut Editor, st: &mut FindUi, c: &Catalog, only: Option<Vec<HitKe
     } else {
         pre
     };
-    st.msg = Some(outcome_msg(c, committed, res.err().map(|e| e.to_string()), &r));
+    st.msg = Some(outcome_msg(c, committed, res.err().map(|e| e.in_words()), &r));
     if committed {
         ed.status = st.msg.clone();
     }

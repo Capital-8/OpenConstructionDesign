@@ -4,6 +4,7 @@
 //! the joint equations), its joints with drive fields inside their limits, limit edits and a
 //! new joint to the ground (one instance selected) or to the other selected instance.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::units::{display_length, parse_typed_signed, ui_decimal_mark, unit_label, Units};
 use crate::{tr, ui_kit};
@@ -114,7 +115,7 @@ fn act(ed: &mut Editor, id: i64, a: Act) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 

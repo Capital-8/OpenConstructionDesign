@@ -3,6 +3,7 @@
 //! The project's layer table for the DWG export, opened from the sheet sets window: a layer
 //! name, colour and line weight for each part of a drawing, saved in the project or as a file.
 
+use crate::fault::Said as _;
 use super::*;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
@@ -143,7 +144,7 @@ fn import(app: &mut EditorApp, ru: bool) {
                 w.leave(Next::Take(table));
                 with(|s| s.layers = Some(w));
             }
-            Err(e) => app.sh.toasts.push(Level::Error, format!("{shown}: {e}"), None),
+            Err(e) => app.sh.toasts.push(Level::Error, format!("{shown}: {e}", e = e.in_words()), None),
         }
     });
 }

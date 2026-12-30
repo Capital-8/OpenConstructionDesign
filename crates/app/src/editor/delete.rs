@@ -4,6 +4,7 @@
 //! `Model::delete_items` as one model step and one undo step. A panel is a sub-element: it never
 //! stands for its curtain wall, so it stays and the user is told why.
 
+use crate::fault::Said as _;
 use super::{Cmd, Editor, Sel};
 use crate::clip_tools::sel_item;
 
@@ -147,7 +148,7 @@ impl Editor {
         }
         let head = self.model.change_head();
         if let Err(e) = self.model.delete_items(KIND, &refs(&items)) {
-            self.status = Some(crate::tr("elem.not_deleted", &[("e", &e.to_string())]));
+            self.status = Some(crate::tr("elem.not_deleted", &[("e", &e.in_words())]));
             return false;
         }
         // nothing written: no undo step, it would undo an earlier edit
@@ -181,7 +182,7 @@ impl Editor {
             crate::status::Severity::Info
         };
         let text = match reloaded {
-            Err(e) => crate::tr("elem.reload_failed", &[("e", &e.to_string())]),
+            Err(e) => crate::tr("elem.reload_failed", &[("e", &e.in_words())]),
             Ok(()) if kept > 0 => {
                 let t = crate::tr(
                     "elem.deleted_kept",

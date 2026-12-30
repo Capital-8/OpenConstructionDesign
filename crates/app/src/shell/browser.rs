@@ -4,6 +4,7 @@
 //! (Category → Family → Type), "Systems" (network kind → system → segments), "Rooms",
 //! tree search. Also the state of the browser windows and `register()` of their commands.
 //! Right-click on a type: "Select all instances" (in view / in project), "Replace type…" (`replace_type`).
+use crate::fault::Said as _;
 use super::library_ai;
 use super::library_card;
 use super::library_win::{self, Library};
@@ -506,7 +507,7 @@ pub fn load_family_def(ed: &mut crate::editor::Editor, name: &str, def: std::syn
         Ok(()) => c.tf("browser.family_loaded", &[("name", name)]),
         Err(e) => c.tf(
             "browser.family_load_failed",
-            &[("name", name), ("e", e.to_string().as_str())],
+            &[("name", name), ("e", e.in_words().as_str())],
         ),
     });
     r.is_ok()
@@ -523,7 +524,7 @@ pub fn load_family(ed: &mut crate::editor::Editor, name: &str, c: &Catalog) -> b
         Ok(()) => c.tf("browser.family_loaded", &[("name", name)]),
         Err(e) => c.tf(
             "browser.family_load_failed",
-            &[("name", name), ("e", e.to_string().as_str())],
+            &[("name", name), ("e", e.in_words().as_str())],
         ),
     });
     r.is_ok()

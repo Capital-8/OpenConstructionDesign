@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! State machine of the Wall tool (no UI): mouse/key events -> draft -> commit.
 
+use crate::fault::Said as _;
 use crate::snap::{candidates, Snap, SnapCtx, SnapKind, SnapWall};
 use crate::units::{parse_typed, DecimalMark, Typed, Units};
 use ddc_geom::arc::{ArcAxis, BulgeRing, CHORD_SAG};
@@ -823,7 +824,7 @@ impl WallTool {
             }
             None => ArcAxis::through(a, pts[1], end, tol),
         };
-        r.map_err(|e| crate::tr("edit_panels.wt.arc_fail", &[("e", e.to_string().as_str())]))
+        r.map_err(|e| crate::tr("edit_panels.wt.arc_fail", &[("e", e.in_words().as_str())]))
     }
 
     fn arc_click_in(&mut self, dr: &mut WallDraft, p: V2) -> Outcome {

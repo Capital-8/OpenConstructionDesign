@@ -5,6 +5,7 @@
 //! badges on walls (clicking a badge removes the constraint), conflict report in the status line.
 //! Each action is one model operation, undone with Ctrl+Z.
 
+use crate::fault::Said as _;
 use ddc_geom::{v2, V2};
 use ddc_model::{ConstraintKind, ConstraintRef, ConstraintSpec, Error, Model};
 
@@ -16,7 +17,7 @@ use crate::units::Units;
 pub fn conflict_why(e: &Error) -> String {
     match e {
         Error::Conflict(m) => m.replace("edit breaks constraints", &crate::tr("modify_ops.con.breaks", &[])),
-        e => e.to_string(),
+        e => e.in_words(),
     }
 }
 

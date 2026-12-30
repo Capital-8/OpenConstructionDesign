@@ -3,6 +3,7 @@
 //! View graphics in the application: cache of resolved graphics per view (`layer`), drawing of overrides
 //! and hatches, ribbon commands and windows: visibility and graphics (VV), templates, materials, object styles.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -598,7 +599,7 @@ fn error_text_in(ru: bool, e: &Error) -> String {
         }
         _ => {}
     }
-    crate::tr_lang(ru, "view_gfx.error", &[("msg", &e.to_string())])
+    crate::tr_lang(ru, "view_gfx.error", &[("msg", &e.in_words())])
 }
 
 /// A grid or reference plane that the 3D view leaves out.

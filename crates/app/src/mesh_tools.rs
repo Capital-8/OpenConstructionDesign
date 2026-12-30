@@ -8,6 +8,7 @@
 //! the mesh revision signature: the UI frame does not wait, and editing one mesh does not recompute others.
 //! The window state lives here (thread_local); the shell only registers and calls the window.
 
+use crate::fault::Said as _;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -1253,7 +1254,7 @@ fn run(app: &mut EditorApp, st: &mut State, a: Act) {
             st.stats.clear();
         }
         Err(e) => {
-            let msg = format!("{}: {e}", tr(app, "mesh_tools.failed"));
+            let msg = format!("{}: {e}", tr(app, "mesh_tools.failed"), e = e.in_words());
             app.sh.toasts.push(Level::Warning, msg, None);
         }
     }

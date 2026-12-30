@@ -3,6 +3,7 @@
 //! "File → Import → .dxf": placing a drawing on a level (units, origin), the underlay layer
 //! panel with tracing, and the "Drawing → BIM" window (recognition, preview, block rules).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -1133,7 +1134,7 @@ impl EditorApp {
                 Ok(()) => self.ed.say(Severity::Info, crate::tr("dlg.dw.rules_saved", &[])),
                 Err(e) => self.ed.say(
                     Severity::Error,
-                    crate::tr("dlg.dw.rules_failed", &[("e", &e.to_string())]),
+                    crate::tr("dlg.dw.rules_failed", &[("e", &e.in_words())]),
                 ),
             }
         }
@@ -1147,7 +1148,7 @@ impl EditorApp {
                 Ok(m) => self.ed.say(Severity::Info, m),
                 Err(e) => self.ed.say(
                     Severity::Refusal,
-                    crate::tr("dlg.dw.accept_failed", &[("e", &e.to_string())]),
+                    crate::tr("dlg.dw.accept_failed", &[("e", &e.in_words())]),
                 ),
             }
         }

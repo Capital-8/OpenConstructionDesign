@@ -5,6 +5,7 @@
 //! there unchanged and model elements are never drawn. A manager window opens, renames, rescales,
 //! duplicates and deletes views; every change is one `run_op`, so one undo step.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -158,7 +159,7 @@ fn run(
             } else {
                 ("drafting_view.err", Ran::Failed)
             };
-            ed.status = Some(crate::tr(key, &[("e", &e.to_string())]));
+            ed.status = Some(crate::tr(key, &[("e", &e.in_words())]));
             ran
         }
     }

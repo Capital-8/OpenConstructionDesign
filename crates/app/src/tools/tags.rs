@@ -6,6 +6,7 @@
 //! click is one undo step); AD — dimension chains along the selected walls (no selection — whole level).
 //! A tag shows "?" for an empty number. Plan tag drawing — [`draw_tags`].
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
@@ -197,7 +198,7 @@ impl TagEdit {
             Err(e) if e.to_string().contains("element is pinned") => {
                 AnnOut::Error(crate::tr("tags.locked", &[]))
             }
-            Err(e) => AnnOut::Error(crate::tr("tags.failed", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("tags.failed", &[("e", &e.in_words())])),
         }
     }
 }
@@ -543,7 +544,7 @@ impl AnnTool {
                 let f = OpFn(Arc::new(move |m| m.tag_element(lv, h, leader).map(|_| ())));
                 match ed.run_op(f) {
                     Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_ok", &[])),
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.to_string())])),
+                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_fail", &[("e", &e.in_words())])),
                 }
             }
             AnnMode::Number => {
@@ -570,7 +571,7 @@ impl AnnTool {
                             &[("s", &s), ("next", &self.next)],
                         ))
                     }
-                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.to_string())])),
+                    Err(e) => AnnOut::Error(crate::tr("sketch_edit.num_fail", &[("e", &e.in_words())])),
                 }
             }
         }
@@ -684,7 +685,7 @@ impl TagAllDlg {
                 let n = n.load(std::sync::atomic::Ordering::Relaxed);
                 AnnOut::Done(crate::tr("sketch_edit.arranged", &[("n", &n.to_string())]))
             }
-            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         }
     }
 
@@ -692,7 +693,7 @@ impl TagAllDlg {
         let (view, cats, leader) = (self.target(ed), self.chosen(), self.leader);
         let n = match ed.model.untagged_in(view, &cats) {
             Ok(v) => v.len(),
-            Err(e) => return AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => return AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         };
         if n == 0 {
             return AnnOut::Done(crate::tr("sketch_edit.tag_all_done", &[]));
@@ -700,7 +701,7 @@ impl TagAllDlg {
         let f = OpFn(Arc::new(move |m| m.tag_all_in(view, &cats, leader).map(|_| ())));
         match ed.run_op(f) {
             Ok(()) => AnnOut::Done(crate::tr("sketch_edit.tag_all_ok", &[("n", &n.to_string())])),
-            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.to_string())])),
+            Err(e) => AnnOut::Error(crate::tr("sketch_edit.tag_all_fail", &[("e", &e.in_words())])),
         }
     }
 }
@@ -740,7 +741,7 @@ pub fn dim_auto(ed: &mut Editor) -> AnnOut {
                 &[("after", &after.to_string()), ("before", &before.to_string())],
             ))
         }
-        Err(e) => AnnOut::Error(crate::tr("sketch_edit.dims_fail", &[("e", &e.to_string())])),
+        Err(e) => AnnOut::Error(crate::tr("sketch_edit.dims_fail", &[("e", &e.in_words())])),
     }
 }
 

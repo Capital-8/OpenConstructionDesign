@@ -4,6 +4,7 @@
 //! building design and drawings, where each value comes from, and the project's own value, which
 //! wins. Edits go through `run_op`.
 
+use crate::fault::Said as _;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
@@ -239,7 +240,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     for act in acts {
         match act {
             Act::Op(f) => {
-                w.msg = app.ed.run_op(f).err().map(|e| e.to_string());
+                w.msg = app.ed.run_op(f).err().map(|e| e.in_words());
                 // an edit that changed nothing must still show what is stored
                 w.cache = None;
             }

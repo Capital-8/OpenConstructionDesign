@@ -4,6 +4,7 @@
 //! with phase, count, time and Cancel, groups with a status filter, next and previous, and each
 //! clash shown in a section box.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -127,7 +128,7 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
     let bytes = match a.ed.model.to_bytes() {
         Ok(b) => b,
         Err(e) => {
-            w.msg = e.to_string();
+            w.msg = e.in_words();
             return;
         }
     };
@@ -174,7 +175,7 @@ fn start(a: &EditorApp, w: &mut Win, test: CoordTest, cache: Option<std::path::P
             w.msg.clear();
             w.job = Some(Job { test: name, rx, stop, at, since: Instant::now() });
         }
-        Err(e) => w.msg = e.to_string(),
+        Err(e) => w.msg = e.in_words(),
     }
 }
 
@@ -704,7 +705,7 @@ fn body(
             match a.ed.model.coord_has_issues(&w.test) {
                 Ok(true) => cmds.push(Cmd::TakeIssues(w.test.clone())),
                 Ok(false) => w.msg = t("links.coord.no_issues"),
-                Err(e) => w.msg = e.to_string(),
+                Err(e) => w.msg = e.in_words(),
             }
         }
     });
@@ -871,7 +872,7 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
         let (id, xf, visible) = (l.id, l.xf, l.visible);
         let f = crate::editor::OpFn(Arc::new(move |m: &mut Model| m.update_link(id, xf, visible)));
         if let Err(e) = a.ed.run_op(f) {
-            w.msg = e.to_string();
+            w.msg = e.in_words();
         }
     }
     if !ask.issues.is_empty() {
@@ -886,7 +887,7 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
             Ok(()) => {
                 a.run(crate::issues_ui::LIST_COMMAND);
             }
-            Err(e) => w.msg = e.to_string(),
+            Err(e) => w.msg = e.in_words(),
         }
     }
     if let Some(test) = ask.run {

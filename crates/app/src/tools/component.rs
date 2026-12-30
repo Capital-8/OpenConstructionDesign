@@ -7,6 +7,7 @@
 //! else ceiling. A roof carries every family but the wall and ceiling ones: the face clicked in 3D,
 //! or in plan a roof of this level where no floor lies. Dragging a card from the library places via the same path (`place`).
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use super::{Active, Rec};
@@ -261,7 +262,7 @@ pub(crate) fn click_waits(ed: &Editor, a: &Active, q: V2) -> bool {
     crate::family_load::later_on(&ed.model, &at.rows(), fam, checks, move |ed| {
         let s = at.spec(ed, &f, &t);
         let made = ed.apply_ext(add_op(f, t, Some(def), s));
-        let made = made.map_err(|e| format!("{}: {e}", crate::tr("tool.err.model", &[])));
+        let made = made.map_err(|e| format!("{}: {e}", crate::tr("tool.err.model", &[]), e = e.in_words()));
         said(ed, made, "tool.component");
     })
 }

@@ -3,6 +3,7 @@
 //! Levels: the active level, create/edit/delete (undo/redo), the lower-level underlay,
 //! current-level rooms for plan picking, and the 3D scene of all levels.
 
+use crate::fault::Said as _;
 use super::{footprints, Cmd, Editor};
 use crate::schedule::{Cat, Scope};
 use crate::status::Severity;
@@ -345,7 +346,7 @@ impl Editor {
         self.selection.clear();
         self.level = id;
         if let Err(e) = self.reload() {
-            self.say(Severity::Error, crate::tr("level.err_open", &[("e", &e.to_string())]));
+            self.say(Severity::Error, crate::tr("level.err_open", &[("e", &e.in_words())]));
         }
     }
 
@@ -411,7 +412,7 @@ impl Editor {
                 ));
                 Ok(id)
             }
-            Err(e) => Err(crate::tr("level.err_create", &[("e", &e.to_string())])),
+            Err(e) => Err(crate::tr("level.err_create", &[("e", &e.in_words())])),
         }
     }
 
@@ -433,7 +434,7 @@ impl Editor {
             Ok(())
         };
         self.run_op(super::OpFn(Arc::new(add)))
-            .map_err(|e| crate::tr("level.err_create", &[("e", &e.to_string())]))?;
+            .map_err(|e| crate::tr("level.err_create", &[("e", &e.in_words())]))?;
         let id = made.load(std::sync::atomic::Ordering::SeqCst);
         self.set_level(id);
         self.status = Some(crate::tr("level.created", &[("name", &name)]));
@@ -488,7 +489,7 @@ impl Editor {
         let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         self.status = None;
         self.run_op(super::OpFn(std::sync::Arc::new(moves)))
-            .map_err(|e| crate::tr("level.err_edit", &[("e", &e.to_string())]))?;
+            .map_err(|e| crate::tr("level.err_edit", &[("e", &e.in_words())]))?;
         if self.status.is_none() {
             self.status = Some(crate::tr("level.edited", &[("name", &name)]));
         }
@@ -508,12 +509,12 @@ impl Editor {
         self.level_name_free(Some(id), name)?;
         let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         if let Err(e) = self.model.update_level(id, name, elevation) {
-            return Err(crate::tr("level.err_edit", &[("e", &e.to_string())]));
+            return Err(crate::tr("level.err_edit", &[("e", &e.in_words())]));
         }
         self.push(Cmd::LevelEdit(id, name.into(), elevation));
         self.status = Some(match reload(self) {
             Ok(()) => crate::tr("level.edited", &[("name", name)]),
-            Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.to_string())]),
+            Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.in_words())]),
         });
         self.say_left_behind(&before);
         Ok(())
@@ -591,7 +592,7 @@ impl Editor {
                 false
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("level.err_delete", &[("e", &e.to_string())]));
+                self.say(Severity::Error, crate::tr("level.err_delete", &[("e", &e.in_words())]));
                 false
             }
         }

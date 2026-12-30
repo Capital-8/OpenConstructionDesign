@@ -11,6 +11,7 @@ pub mod asks;
 mod edit_words;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 mod edit_words_tests;
+use crate::fault::Said as _;
 pub use edit_words::{draw as edit_words_ui, open as edit_words_open};
 pub mod attach_ui;
 pub mod audit_ui;
@@ -1514,7 +1515,7 @@ impl PanelUi {
             }
             Gate::BadAddress(e) => {
                 self.pending = None;
-                self.error = Some(AiError::Provider(format!("request blocked: {e}")));
+                self.error = Some(AiError::Provider(format!("request blocked: {e}", e = e.in_words())));
                 return;
             }
             Gate::Ready { host } => host,
@@ -1716,7 +1717,7 @@ impl PanelUi {
             (None, None) => Ok(()),
         };
         if let Err(e) = r {
-            self.error = Some(AiError::Internal(format!("ask level: {e}")));
+            self.error = Some(AiError::Internal(format!("ask level: {e}", e = e.in_words())));
         }
     }
 
@@ -2416,7 +2417,7 @@ impl PanelUi {
                             }
                             self.dispatch(app);
                         }
-                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                        Err(e) => self.error = Some(AiError::Internal(e.in_words())),
                     }
                 }
             }
@@ -2563,7 +2564,7 @@ impl PanelUi {
                     }));
                     match app.ed.run_op(save) {
                         Ok(()) => *saved = true,
-                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                        Err(e) => self.error = Some(AiError::Internal(e.in_words())),
                     }
                 }
             }
@@ -2579,7 +2580,7 @@ impl PanelUi {
                     }));
                     match app.ed.run_op(f) {
                         Ok(()) => *saved = Some(n.load(Ordering::Relaxed)),
-                        Err(e) => self.error = Some(AiError::Internal(e.to_string())),
+                        Err(e) => self.error = Some(AiError::Internal(e.in_words())),
                     }
                 }
             }

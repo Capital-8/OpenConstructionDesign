@@ -3,6 +3,7 @@
 //! Host commands: openings and dormers from a sketch, roof by extrusion along a wall,
 //! attaching wall tops, editing floor outline and shape. Each is one undo step.
 
+use crate::fault::Said as _;
 use super::Rec;
 use crate::editor::Sel;
 use crate::shell::EditorApp;
@@ -123,7 +124,7 @@ fn top_all(a: &mut EditorApp, value: &str, ok: &str) {
     }
     a.ed.status = Some(match crate::click_edit::run(&mut a.ed, steps) {
         Ok(_) => a.sh.cat.t(ok),
-        Err(e) => e.to_string(),
+        Err(e) => e.in_words(),
     });
 }
 

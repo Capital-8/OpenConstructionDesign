@@ -5,6 +5,7 @@
 //! analytics display, its warnings, element supports/offsets, and JSON export.
 //! Edits go through `Editor::run_op` (one action is one undo step); lengths in windows are mm.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
@@ -433,7 +434,7 @@ fn run(
     match app.ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => true,
         Err(e) => {
-            app.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed")));
+            app.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words()));
             false
         }
     }
@@ -665,7 +666,7 @@ fn export_json_with(a: &mut EditorApp, pick: impl FnOnce() -> Option<std::path::
     let js = match a.ed.model.analytical_json() {
         Ok(j) => j,
         Err(e) => {
-            a.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed")));
+            a.ed.say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words()));
             return;
         }
     };
@@ -679,7 +680,7 @@ fn export_json_with(a: &mut EditorApp, pick: impl FnOnce() -> Option<std::path::
         ),
         Err(e) => a
             .ed
-            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
+            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words())),
     }
 }
 
@@ -723,7 +724,7 @@ fn export_csv_with<E: std::fmt::Display>(
         }
         Err(e) => a
             .ed
-            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"))),
+            .say(Severity::Error, format!("{}: {e}", t("rebar.failed"), e = e.in_words())),
     }
 }
 

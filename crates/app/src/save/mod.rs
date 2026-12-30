@@ -19,6 +19,7 @@ pub mod pill;
 pub mod report;
 pub(crate) mod web;
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -694,7 +695,7 @@ pub(crate) fn replace_anyway(a: &mut EditorApp) -> bool {
             let msg = a
                 .sh
                 .cat
-                .tf("save_guard.replace.move_failed", &[("name", name.as_str()), ("error", &e.to_string())]);
+                .tf("save_guard.replace.move_failed", &[("name", name.as_str()), ("error", &e.in_words())]);
             a.sh.toasts.push(Level::Warning, msg, None);
             false
         }
@@ -961,7 +962,7 @@ fn toggle_replace_original(a: &mut EditorApp) {
                 *a.save.pill.borrow_mut() = None;
                 status(a, "save.original_off");
             }
-            Err(e) => a.sh.toasts.push(Level::Warning, e.to_string(), None),
+            Err(e) => a.sh.toasts.push(Level::Warning, e.in_words(), None),
         }
     } else {
         ask_use_original(a);

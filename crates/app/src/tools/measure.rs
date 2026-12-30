@@ -3,6 +3,7 @@
 //! Saved measurements on a plan or section: the same records the 3D tool writes, drawn as the
 //! dimension primitives are (line between the measured points, value at its middle).
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use ddc_geom::V2;
 use ddc_ui::widgets::field::{dropdown_shown, dropdown_want};
@@ -424,7 +425,7 @@ pub fn delete(ed: &mut Editor, ids: Vec<i64>) {
         m.delete_measures(&ids).map(|_| 1)
     }));
     if let Err(e) = r {
-        ed.say(crate::status::Severity::Error, e.to_string());
+        ed.say(crate::status::Severity::Error, e.in_words());
     }
 }
 

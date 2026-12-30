@@ -5,6 +5,7 @@
 //! says that deletions are not detected; a file with no key in common is refused. The assistant's
 //! `merge_copy` opens the same window with its picks set.
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -115,7 +116,7 @@ fn begin(w: &mut MergeWin, a: &mut EditorApp, path: PathBuf) {
     let line = match a.ed.model.merge_lineage() {
         Ok(l) => l,
         Err(e) => {
-            w.stage = Stage::Refused(e.to_string());
+            w.stage = Stage::Refused(e.in_words());
             return;
         }
     };
@@ -186,7 +187,7 @@ fn refusal(a: &EditorApp, e: &MergeError) -> String {
         MergeError::NoCommonBase => c.t("merge.no_base"),
         MergeError::Newer { .. } => c.t("merge.newer"),
         MergeError::Damaged(_) => c.t("merge.damaged"),
-        MergeError::Model(e) => c.tf("merge.failed", &[("e", &e.to_string())]),
+        MergeError::Model(e) => c.tf("merge.failed", &[("e", &e.in_words())]),
     }
 }
 
@@ -217,7 +218,7 @@ fn poll(w: &mut MergeWin, a: &mut EditorApp, ctx: &egui::Context) {
                     plan,
                     error: None,
                 })),
-                Err(e) => Stage::Refused(a.sh.cat.tf("merge.failed", &[("e", &e.to_string())])),
+                Err(e) => Stage::Refused(a.sh.cat.tf("merge.failed", &[("e", &e.in_words())])),
             }
         }
         Err(e) => Stage::Refused(refusal(a, &e)),

@@ -4,6 +4,7 @@
 //! dragging with alignment guides, scale selection, the active viewport with cropping,
 //! the "Sheets" section of the browser, sheet sets, printing a set to PDF (single or per sheet) and DXF.
 
+use crate::fault::Said as _;
 use crate::doc_lang::doc_lang;
 use crate::ui_kit as kit;
 use std::cell::RefCell;
@@ -1858,7 +1859,7 @@ fn run_steps(ed: &mut Editor, steps: Vec<Step>) {
         return;
     }
     if let Err(e) = ed.apply_ext(crate::mass_tools::steps_rec("undo.sheet.items", steps)) {
-        ed.say(Severity::Error, e.to_string());
+        ed.say(Severity::Error, e.in_words());
     }
 }
 

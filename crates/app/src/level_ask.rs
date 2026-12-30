@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Deleting a level that still holds elements: say how many, then offer to select them or move
 //! them to another level. Nothing is deleted until the user picks a target; move + delete is one undo.
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -215,7 +216,7 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
         Err(e) if ed.model.change_head() != head => {
             ed.say(
                 Severity::Warning,
-                crate::tr_lang(ru, "elem.reload_failed", &[("e", &e.to_string())]),
+                crate::tr_lang(ru, "elem.reload_failed", &[("e", &e.in_words())]),
             );
             true
         }
@@ -225,7 +226,7 @@ pub fn move_and_delete(ru: bool, ed: &mut Editor, id: i64, to: i64) -> bool {
             }
             ed.say(
                 Severity::Error,
-                format!("{}: {e}", crate::tr_lang(ru, "level_ask.level.move_failed", &[])),
+                format!("{}: {e}", crate::tr_lang(ru, "level_ask.level.move_failed", &[]), e = e.in_words()),
             );
             false
         }

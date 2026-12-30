@@ -17,6 +17,7 @@ pub(crate) mod window;
 #[cfg(test)]
 mod window_tests;
 
+use crate::fault::Said as _;
 pub use paint::{paint, refresh, Cache, Item};
 pub use view3d::{append_scene, overlay3d, tag_of, TOPO_ELEMENT};
 pub use window::{demo_import, window, ImportDlg, LenUnit, PropsBuf, SiteBuf};
@@ -247,7 +248,7 @@ fn say(ed: &mut Editor, key: &str) {
 }
 
 fn say_err(ed: &mut Editor, e: &ddc_model::Error) {
-    let m = format!("{}: {e}", ed.topo.t("topo.err.op"));
+    let m = format!("{}: {e}", ed.topo.t("topo.err.op"), e = e.in_words());
     ed.status = Some(m);
 }
 
@@ -814,7 +815,7 @@ pub(crate) fn stem(ed: &mut Editor, path: &std::path::Path) -> String {
 }
 
 pub(crate) fn import_error(ed: &mut Editor, e: &str) {
-    let m = format!("{}: {e}", ed.topo.t("topo.err.import"));
+    let m = format!("{}: {e}", ed.topo.t("topo.err.import"), e = e.in_words());
     ed.status = Some(m);
 }
 
@@ -952,7 +953,7 @@ fn import_site(ed: &mut Editor, path: &std::path::Path) -> bool {
     }
     let msg = match crate::site_ctx::import_file(ed, path, &Default::default()) {
         Ok(m) => m,
-        Err(e) => format!("{}: {e}", ed.topo.t("site_ctx.err")),
+        Err(e) => format!("{}: {e}", ed.topo.t("site_ctx.err"), e = e.in_words()),
     };
     ed.status = Some(msg);
     true

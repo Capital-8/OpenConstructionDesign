@@ -4,6 +4,7 @@
 //! `doors width>900`, `walls type=Masonry 200 level=2`, `windows or doors L2`, `not rooms`,
 //! `... -> width=width+100`. Parse → expression (and/or/not, parentheses) → rows of all levels (SQL);
 //! assignment after `->` is one operation (one undo step); project filters; palette rows (Ctrl+K) and picking from it.
+use crate::fault::Said as _;
 use crate::editor::{Editor, Sel};
 use crate::shell::EditorApp;
 use crate::expr_field::Scope;
@@ -2319,7 +2320,7 @@ pub fn save_mark(ed: &mut Editor, q: &str, mark: DecimalMark) -> Result<String, 
         // a failed reload after the write still leaves the filter stored
         let kept = ed.model.saved_filters().ok().flatten();
         if kept.as_ref().and_then(|v| v.last()) != Some(&q) {
-            return Err(QErr::new("query.err.filter_not_saved").with("e", e.to_string()));
+            return Err(QErr::new("query.err.filter_not_saved").with("e", e.in_words()));
         }
     }
     Ok(q)
@@ -2524,7 +2525,7 @@ fn extras_as(ed: &Editor, q: &str, word: &str, ru: bool) -> (Vec<Extra>, bool) {
         }
         Err(e) => v.push(Extra {
             key: "@none".into(),
-            label: format!("{}: {e}", tr("query.pal.query")),
+            label: format!("{}: {e}", tr("query.pal.query"), e = e.in_words()),
             detail: String::new(),
             icon: "warning".into(),
         }),
@@ -2700,7 +2701,7 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
                 select(app, s);
             }
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.in_words())]));
             }
         },
         "find" => {
@@ -2744,18 +2745,18 @@ pub fn palette_pick(app: &mut EditorApp, key: &str) -> bool {
         }
         "save" => match save(&mut app.ed, arg) {
             Ok(name) => app.ed.status = Some(crate::tr("query.status.filter_saved", &[("name", &name)])),
-            Err(e) => app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())])),
+            Err(e) => app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.in_words())])),
         },
         "sq" => match eval_saved(&app.ed, arg) {
             Ok(s) => select(app, s),
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr("query.status.query_err", &[("e", &e.in_words())]));
             }
         },
         "set" => match run_text(&mut app.ed, arg) {
             Ok((s, _)) => app.ed.selection = s,
             Err(e) => {
-                app.ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.to_string())]));
+                app.ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.in_words())]));
             }
         },
         _ => {}
@@ -2824,7 +2825,7 @@ pub fn props_bulk(ui: &mut egui::Ui, ru: bool, ed: &mut Editor, cat: &str) {
                 return;
             }
             Err(e) => {
-                ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.to_string())]));
+                ed.status = Some(crate::tr("query.status.not_changed", &[("e", &e.in_words())]));
             }
         }
     }

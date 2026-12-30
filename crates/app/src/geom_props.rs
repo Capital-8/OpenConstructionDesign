@@ -4,6 +4,7 @@
 //! model op through `Editor::run_op`, so plan, 3D and undo follow the normal path. Tests fail
 //! when a spec field is neither a row nor listed in `ELSEWHERE`.
 
+use crate::fault::Said as _;
 use crate::edit3d::grips::{ceiling_spec, opening_row, wall_spec};
 use crate::editor::bodies::BodyItem;
 use crate::editor::{Editor, OpFn, Sel};
@@ -1630,7 +1631,7 @@ pub fn commit(ed: &mut Editor, r: &Row, id: i64, v: f64) {
     let op = OpFn(Arc::new(move |m: &mut Model| set(m, id, v)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -1739,7 +1740,7 @@ pub(crate) fn commit_text(ed: &mut Editor, f: &'static crate::elem::fields::Fiel
     let op = OpFn(Arc::new(move |m: &mut Model| (f.set)(m, id, &text)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -1819,7 +1820,7 @@ pub fn make_editable(ed: &mut Editor, id: i64) {
     let found = match ed.model.recognize_mesh(id, None) {
         Ok(c) => c,
         Err(e) => {
-            ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
             return;
         }
     };
@@ -1844,7 +1845,7 @@ pub fn make_editable(ed: &mut Editor, id: i64) {
         Ok(())
     }));
     if let Err(e) = ed.run_op(op) {
-        ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+        ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
         return;
     }
     let rep = report.lock().ok().and_then(|g| g.clone());
@@ -2180,11 +2181,11 @@ pub fn commit_many(ed: &mut Editor, r: &Row, ids: &[i64], v: f64) -> usize {
         }
         // the record is written and only the reload failed
         Err(e) if ed.model.op_top().ok() != top => {
-            ed.status = Some(tr("geom_props.not_refreshed", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom_props.not_refreshed", &[("e", e.in_words().as_str())]));
             n
         }
         Err(e) => {
-            ed.status = Some(tr("geom_props.refused", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("geom_props.refused", &[("e", e.in_words().as_str())]));
             0
         }
     }

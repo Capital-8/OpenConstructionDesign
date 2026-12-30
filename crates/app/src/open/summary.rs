@@ -3,6 +3,7 @@
 //! After an import: one calm strip under the ribbon (counts, Review, Make editable, close) and a
 //! docked review panel. The strip folds into the status line after [`FOLD_AFTER`]; a failure
 //! uses the same strip in the warning colour and stays until closed. Never a modal.
+use crate::fault::Said as _;
 use crate::editor::bodies::BodyKind;
 use crate::editor::Sel;
 use crate::shell::EditorApp;
@@ -192,7 +193,7 @@ pub fn show_failed(a: &mut EditorApp, input: &std::path::Path, message: String) 
         .file_name()
         .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
     a.open.sum.strip = Some(Strip {
-        kind: Kind::Failed { file, message },
+        kind: Kind::Failed { file, message: message.in_words() },
         since: Instant::now(),
     });
 }

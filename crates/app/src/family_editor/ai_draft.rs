@@ -4,6 +4,7 @@
 //! text (click a finding to see its lines), the changes against the earlier version by statement
 //! with a reject button each, and a load that stays blocked while the report has errors.
 
+use crate::fault::Said as _;
 use web_time::{Duration, Instant};
 
 use ddc_geom::cancel;
@@ -163,7 +164,7 @@ impl Meta {
                 },
             );
             if let Err(e) = spawned {
-                self.cache = Some((text.to_string(), failed(e.to_string())));
+                self.cache = Some((text.to_string(), failed(e.in_words())));
                 return;
             }
             Work::Thread(rx)

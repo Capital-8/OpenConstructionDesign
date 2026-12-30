@@ -5,6 +5,7 @@
 //! connected. A connection keeps the project lock alive until it is closed. Network work runs on a
 //! worker thread; the window polls it.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -423,7 +424,7 @@ fn start_publish(a: &mut EditorApp) {
         Ok(())
     };
     if let Err(e) = saved {
-        let t = a.sh.cat.tf("erp.err.save", &[("detail", &e.to_string())]);
+        let t = a.sh.cat.tf("erp.err.save", &[("detail", &e.in_words())]);
         say(a, Level::Error, t);
         return;
     }
@@ -504,7 +505,7 @@ fn fail_text(c: &ddc_ui::i18n::Catalog, base: Option<&str>, f: &Fail) -> String 
         Fail::Queued(_) => c.t("erp.err.queued"),
         Fail::Already(v) => c.tf("erp.already", &[("n", &v.number.to_string())]),
         Fail::QueueConflict(_) => c.t("erp.err.queue_conflict"),
-        Fail::QueueRefused(e) => c.tf("erp_tab.queue_refused", &[("e", &e.to_string())]),
+        Fail::QueueRefused(e) => c.tf("erp_tab.queue_refused", &[("e", &e.in_words())]),
         Fail::Storing => c.t("erp_tab.storing"),
         Fail::Link(LinkError::NotFound(_)) => c.t("erp_tab.no_access"),
         Fail::Link(LinkError::Network(d)) => c.tf("erp.err.network", &[("detail", d)]),

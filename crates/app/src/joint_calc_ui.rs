@@ -3,6 +3,7 @@
 //! Properties of a steel joint: its preliminary check with the forces of the frame calculation.
 //! The design strengths are the user's and are kept in the project; none is built in.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use ddc_calc::joint::{joint_forces_watched, missing, verdict, JointError, JointForces, MemberResult, Verdict};
@@ -115,7 +116,7 @@ fn reason(e: &JointError) -> String {
         }
         JointError::Calc(_) => "joint.err.calc",
     };
-    tr(key, &[("why", &e.to_string())])
+    tr(key, &[("why", &e.in_words())])
 }
 
 fn calculate(ed: &mut Editor, conn: i64, watch: Watch) -> Result<JointForces, JointError> {

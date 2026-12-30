@@ -3,6 +3,7 @@
 //! Project options window: sets and options, what the current plan and 3D show, enabling selection,
 //! accept and delete (with confirmation: they delete elements).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::sync::{Arc, Mutex};
 
@@ -512,7 +513,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
     w.open = open;
     confirm_window(w, a, ctx, &mut acts);
     for act in acts {
-        w.error = perform(w, a, act).err().map(|e| e.to_string());
+        w.error = perform(w, a, act).err().map(|e| e.in_words());
     }
 }
 

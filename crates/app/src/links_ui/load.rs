@@ -6,6 +6,7 @@
 //! a reopen reads bodies from the cache file with no import; the render source (`source`)
 //! is built here too, not on the UI thread.
 
+use crate::fault::Said as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -157,7 +158,7 @@ impl LoadJob {
 }
 
 fn failed(e: impl std::fmt::Display) -> LoadError {
-    LoadError::Failed(e.to_string())
+    LoadError::Failed(e.in_words())
 }
 
 /// Reads a link (called in a background thread): from the cache if it exists and matches the

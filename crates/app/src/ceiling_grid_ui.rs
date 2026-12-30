@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Tile grid of the selected ceiling: its fields in Properties and its joints on the plan.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::{tr, ui_kit};
 use ddc_model::{CeilingGrid, GridStart, Model};
@@ -21,7 +22,7 @@ pub fn set(ed: &mut Editor, id: i64, grid: Option<CeilingGrid>, start: Option<Gr
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 

@@ -4,6 +4,7 @@
 //! non-table part of the properties panel: live measured geometry and the shape fields that
 //! depend on the roof form (edge slopes, break, depth, rise).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::units::display_length;
@@ -349,7 +350,7 @@ pub fn commit_overhang(ed: &mut Editor, id: i64, i: usize, v: f64) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -364,7 +365,7 @@ pub fn commit_field(ed: &mut Editor, id: i64, f: Field, v: f64) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 

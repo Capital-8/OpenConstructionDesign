@@ -3,6 +3,7 @@
 //! Properties of the active view, shown when nothing is selected: scale, zoom, detail, view
 //! range, crop and template. The panel and the AI tool `set_view_props` both apply a [`Patch`]
 //! through [`write`], one undo step per change.
+use crate::fault::Said as _;
 use crate::editor::Editor;
 use crate::ui_kit;
 use ddc_model::{AnnoView, DetailLevel, Error, Model, SectionSpec, TemplateField, ViewKey, ViewRange};
@@ -145,7 +146,7 @@ pub fn apply(ed: &mut Editor, v: ViewKey, p: Patch) -> bool {
     match ed.run_op(crate::editor::OpFn(Arc::new(move |m: &mut Model| write(m, v, &p)))) {
         Ok(()) => true,
         Err(e) => {
-            ed.status = Some(crate::tr("view_props.refused", &[("why", &e.to_string())]));
+            ed.status = Some(crate::tr("view_props.refused", &[("why", &e.in_words())]));
             false
         }
     }

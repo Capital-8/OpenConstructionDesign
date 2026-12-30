@@ -4,6 +4,7 @@
 //! compression run on a worker thread. The queue between them is short, so at most a couple of
 //! sheets are held in memory. A failed sheet does not stop the batch; a file appears whole or not at all.
 
+use crate::fault::Said as _;
 use ddc_model::fs::File;
 use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
@@ -352,7 +353,7 @@ impl Book {
         });
         if let Err(e) = closed {
             let _ = ddc_model::fs::remove_file(&tmp);
-            let _ = ev.send(Event::Failed(format!("{}: {e}", target.display())));
+            let _ = ev.send(Event::Failed(format!("{}: {e}", target.display(), e = e.in_words())));
             return;
         }
         let Err(first) = ddc_model::fs::rename(&tmp, &target) else {
@@ -375,7 +376,7 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
     let ok = std::cell::Cell::new(true);
     let fail = |e: String| {
         ok.set(false);
-        let _ = ev.send(Event::Failed(format!("{}: {e}", w.label)));
+        let _ = ev.send(Event::Failed(format!("{}: {e}", w.label, e = e.in_words())));
     };
     // sheet file: one held by a viewer goes under a free name next to it, a failure goes to the report
     let put = |path: &Path, bytes: &[u8]| match write_or_beside(path, bytes) {
@@ -446,7 +447,7 @@ impl Writer {
             let shown = target.display().to_string();
             match Book::open(target, credit, index) {
                 Ok(b) => book = Some(b),
-                Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}")))),
+                Err(e) => drop(ev.send(Event::Failed(format!("{shown}: {e}", e = e.in_words())))),
             }
         }
         Self { ev, cancel, book }

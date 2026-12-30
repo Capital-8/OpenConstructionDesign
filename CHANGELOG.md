@@ -24,6 +24,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The library search takes a category by its name on screen.
 - A project family saved to a file or to My library now holds the types of the project, not the ones it was loaded with.
 - Over MCP, use_tool/use_tools no longer run tools that only read: use read_tool/read_tools.
+- Failed background jobs, imports, exports and panels no longer show a bare technical message: a sentence comes first, the detail follows in brackets.
 
 ### What changes in existing projects
 

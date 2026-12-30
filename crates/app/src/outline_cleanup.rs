@@ -4,6 +4,7 @@
 //! turn, refused in new outlines): a preview shows the outline before and after, Apply writes
 //! it as one undo step. Opened only by the command, never on its own and never on project open.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -263,7 +264,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context) {
                 set_pending(fresh);
                 crate::tr_lang(ru, key, &[])
             }
-            Err(e) => format!("{}: {e}", crate::tr_lang(ru, "outline_cleanup.failed", &[])),
+            Err(e) => format!("{}: {e}", crate::tr_lang(ru, "outline_cleanup.failed", &[]), e = e.in_words()),
         });
     }
 }

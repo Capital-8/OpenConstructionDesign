@@ -5,6 +5,7 @@
 //! a roof's slope per edge, a wall's top and end joins as lists, then the kind's actions, Ask AI and delete. Values and types are
 //! written by `click_edit` as the assistant's own steps, one undo step per change.
 
+use crate::fault::Said as _;
 use super::{btn_reason, k, ctx_cmds, DELETE_CMD};
 use crate::click_edit::{self as ce, Field, Live, Types};
 use crate::shell::EditorApp;
@@ -248,7 +249,7 @@ impl EditorApp {
             match steps_for(self, bar, f, &buf) {
                 Ok(steps) => match ce::preview(&mut self.ed, &mut bar.live, &key, steps) {
                     Ok(()) => bar.err = None,
-                    Err(e) => bar.err = Some((key.clone(), e.to_string())),
+                    Err(e) => bar.err = Some((key.clone(), e.in_words())),
                 },
                 // half-typed text: the last good preview stays, the field says what is wrong
                 Err(e) => bar.err = Some((key.clone(), e)),
@@ -296,7 +297,7 @@ impl EditorApp {
                         bar.err = None;
                         self.click_done();
                     }
-                    Err(e) => bar.err = Some((key.to_string(), e.to_string())),
+                    Err(e) => bar.err = Some((key.to_string(), e.in_words())),
                 }
             }
         }
@@ -370,7 +371,7 @@ impl EditorApp {
                 match steps(bar, &buf) {
                     Ok(s) => match ce::preview(&mut self.ed, &mut bar.live, &key, s) {
                         Ok(()) => bar.err = None,
-                        Err(e) => bar.err = Some((key.clone(), e.to_string())),
+                        Err(e) => bar.err = Some((key.clone(), e.in_words())),
                     },
                     Err(e) => bar.err = Some((key.clone(), e)),
                 }
@@ -408,7 +409,7 @@ impl EditorApp {
                 let steps = ce::type_steps(&self.ed.model, &bar.items, to);
                 match ce::run(&mut self.ed, steps) {
                     Ok(_) => self.click_done(),
-                    Err(e) => bar.err = Some(("type".into(), e.to_string())),
+                    Err(e) => bar.err = Some(("type".into(), e.in_words())),
                 }
                 bar.key = None;
             }

@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Shell panels as components: title bar, command surfaces, project browser, tool options,
 //! inspector, view area, data table, status bar. `arrange()` decides which ones show and where.
+use crate::fault::Said as _;
 use super::*;
 
 use super::prop_multi;
@@ -1834,7 +1835,7 @@ impl EditorApp {
                         ),
                         Some(Err(e)) => (
                             Level::Warning,
-                            crate::tr("type_dialog.panels.not_saved", &[("e", e.to_string().as_str())]),
+                            crate::tr("type_dialog.panels.not_saved", &[("e", e.in_words().as_str())]),
                         ),
                         None => (Level::Warning, crate::tr("type_dialog.panels.not_saved_empty", &[])),
                     };

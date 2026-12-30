@@ -8,6 +8,7 @@
 //! `ed.tool.link_walls` (`sync_snaps`). Loads run in a queue, no more than
 //! `max_loads()` in parallel; the link cache is the `<project>.links` folder next to the project (`cache`).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::scene_origin::SceneOrigin;
 use crate::ui_kit as kit;
@@ -507,7 +508,7 @@ pub(crate) fn clash_done(a: &mut EditorApp, link: i64, res: Result<clash::Found,
         }
         Err(e) => {
             a.links.clash = None;
-            a.ed.status = Some(format!("{}: {e}", a.sh.cat.t("links.clash.failed")));
+            a.ed.status = Some(format!("{}: {e}", a.sh.cat.t("links.clash.failed"), e = e.in_words()));
         }
     }
 }
@@ -1069,7 +1070,7 @@ pub(crate) fn test_list(a: &mut EditorApp, paths: &[String]) {
 fn op_status(a: &mut EditorApp, r: Result<(), ddc_model::Error>, ok: &str) {
     a.ed.status = Some(match r {
         Ok(()) => a.sh.cat.t(ok),
-        Err(e) => format!("{}: {e}", a.sh.cat.t("links.err.op")),
+        Err(e) => format!("{}: {e}", a.sh.cat.t("links.err.op"), e = e.in_words()),
     });
 }
 

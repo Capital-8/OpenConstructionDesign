@@ -4,6 +4,7 @@
 //! one edit sets them all in one compound op (one undo step). Rows only some elements have are
 //! hidden and counted; rows that cannot be read say why.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::geom_props::{self, Row, Set, Unit};
 use crate::tr;
@@ -90,7 +91,7 @@ pub fn build(ed: &Editor) -> Multi {
             match (r.get)(&ed.model, *id) {
                 Ok(v) => vals.push(v),
                 Err(e) => {
-                    why = Some(e.to_string());
+                    why = Some(e.in_words());
                     break;
                 }
             }
@@ -211,7 +212,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         ed.status = Some(match apply(ed, &m.rows[i], v) {
             Ok(0) => tr("elem.multi.same", &[]),
             Ok(k) => tr("elem.multi.changed", &[("n", k.to_string().as_str())]),
-            Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+            Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
         });
     }
     true

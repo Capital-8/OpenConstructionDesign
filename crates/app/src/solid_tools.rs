@@ -5,6 +5,7 @@
 //! (vertices, move, depth/height/angle; Tab picks the next solid under the cursor), properties,
 //! 3D meshes (voids as ghosts) and wall cuts. Each action is one `run_op`.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -792,7 +793,7 @@ fn finish(ed: &mut Editor, d: &mut Draft) {
         ),
         Err(e) => ed.say(
             Severity::Error,
-            format!("{}: {e}", d.cat.t("tool.err.model")),
+            format!("{}: {e}", d.cat.t("tool.err.model"), e = e.in_words()),
         ),
     }
 }

@@ -3,6 +3,7 @@
 //! Tag types window: what the tags of a category say, line by line, and which tags have the type.
 //! A type is edited as a draft and written by Save as one undo step; every tag of it follows.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::off_why::Why as _;
 use crate::status::Severity;
@@ -125,7 +126,7 @@ fn write<R: 'static>(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Resul
         seen(f(m)?);
         Ok(())
     }));
-    ed.run_op(op).map_err(|e| crate::tr("tagt.failed", &[("e", &e.to_string())]))
+    ed.run_op(op).map_err(|e| crate::tr("tagt.failed", &[("e", &e.in_words())]))
 }
 
 impl Dlg {

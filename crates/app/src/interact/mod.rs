@@ -25,6 +25,7 @@ pub mod sessions;
 #[cfg(test)]
 mod tests;
 
+use crate::fault::Said as _;
 pub use adapter::{PlanAdapter, SectionAdapter, View3dAdapter, ViewAdapter};
 pub use hotset::{HotSet, SCOPE_TABLE};
 pub use input::{Btn, Input, Key, Mods, P};
@@ -345,7 +346,7 @@ impl Interaction {
                 match s.commit(&Cx { ed: &*ed, now_ms }) {
                     Ok(rec) => {
                         if let Err(e) = ed.apply_ext(rec) {
-                            ed.say(Severity::Error, e.to_string());
+                            ed.say(Severity::Error, e.in_words());
                         }
                     }
                     Err(r) => refuse(ed, &r),

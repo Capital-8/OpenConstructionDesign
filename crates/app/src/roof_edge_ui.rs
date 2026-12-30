@@ -4,6 +4,7 @@
 //! properties of an existing profile/lantern/soffit/wedge, the level's element list and the
 //! profile section editor. Values are in display units (`units`); the model stores metres.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit as kit;
 use ddc_ui::theme::{self, control, space};
@@ -837,7 +838,7 @@ pub fn open_cmd(app: &mut EditorApp, cmd: Cmd) {
 pub fn open_props(ed: &mut Editor, e: Elem) {
     match Form::edit(&ed.model, e, ed.tool.units) {
         Ok(f) => UI.with(|s| s.borrow_mut().form = Some(f)),
-        Err(err) => ed.status = Some(format!("{}: {err}", t("roof_edge.failed"))),
+        Err(err) => ed.status = Some(format!("{}: {err}", t("roof_edge.failed"), err = err.in_words())),
     }
 }
 
@@ -1072,7 +1073,7 @@ fn list_window(
     if let Some(e) = edit {
         match Form::edit(&app.ed.model, e, app.ed.tool.units) {
             Ok(f) => *form = Some(f),
-            Err(err) => app.ed.status = Some(format!("{}: {err}", t("roof_edge.failed"))),
+            Err(err) => app.ed.status = Some(format!("{}: {err}", t("roof_edge.failed"), err = err.in_words())),
         }
     }
     if let Some(a) = del {

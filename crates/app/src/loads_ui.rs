@@ -3,6 +3,7 @@
 //! Loads in the interface: the section of the selected elements, the list of load cases and the
 //! values drawn in plan and 3D. Stored loads are downward, in Pa, N/m or N.
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -743,7 +744,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                                     let id = c.id;
                                     let r = ed
                                         .run_op(OpFn(Arc::new(move |m: &mut Model| m.delete_load_case(id, "manual").map(|_| ()))));
-                                    st.error = r.err().map(|e| e.to_string());
+                                    st.error = r.err().map(|e| e.in_words());
                                 }
                             }
                         }
@@ -755,7 +756,7 @@ pub fn window(ctx: &egui::Context, cat: &Catalog, ed: &mut Editor) {
                         let r = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
                             m.set_load_case(id, &case)
                         })));
-                        st.error = r.err().map(|e| e.to_string());
+                        st.error = r.err().map(|e| e.in_words());
                         st.names.remove(&id);
                     }
                 }

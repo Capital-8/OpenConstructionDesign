@@ -8,6 +8,7 @@
 //! not by list position), in the upper range; unchanged meshes are the same `Arc`s, so GPU chunks
 //! and the scene index recompute only what was touched.
 
+use crate::fault::Said as _;
 use crate::scene_origin::SceneOrigin;
 use crate::editor::levels::OTHER_LEVEL;
 use crate::editor::{Editor, OpFn, Sel};
@@ -1305,7 +1306,7 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         ed.status = Some(crate::mep_panel::set_system(ed, id, sid));
     }
     if let Some(e) = refused {
-        ed.status = Some(t("mep3d.not_changed").replace("{e}", &e));
+        ed.status = Some(t("mep3d.not_changed").replace("{e}", &e.in_words()));
     }
     if let Some(s) = commit {
         ed.big.edit = None;

@@ -5,6 +5,7 @@
 //! updated file (3-way merge), conflict dialog, export of local changes
 //! (XLSX delta, IFC with the original GlobalIds). Model edits go through `Editor::run_op`.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -348,7 +349,7 @@ fn apply_reimport(
             }
         }
         Err(e) if e.to_string().contains(MASS_CHANGE) => status(a, "src.status.mass_change", &[]),
-        Err(e) => status(a, "src.status.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "src.status.failed", &[("error", &e.in_words())]),
     }
 }
 
@@ -923,7 +924,7 @@ fn run(a: &mut EditorApp, x: Act) {
         }
         Act::SetParam(kind, id, key, v, unit) => {
             if let Err(e) = set_param(&mut a.ed, kind, id, key, v, unit) {
-                status(a, "src.status.failed", &[("error", &e.to_string())]);
+                status(a, "src.status.failed", &[("error", &e.in_words())]);
             }
         }
         Act::Refused(b) => a.ed.status = Some(b.message(&a.sh.cat)),
@@ -932,7 +933,7 @@ fn run(a: &mut EditorApp, x: Act) {
                 m.detach_from_source(kind, id)
             }));
             if let Err(e) = a.ed.run_op(f) {
-                status(a, "src.status.failed", &[("error", &e.to_string())]);
+                status(a, "src.status.failed", &[("error", &e.in_words())]);
             }
         }
     }
@@ -1061,7 +1062,7 @@ fn resolve(a: &mut EditorApp, chosen: Vec<(i64, Pick)>) {
                 ],
             );
         }
-        Err(e) => status(a, "src.status.failed", &[("error", &e.to_string())]),
+        Err(e) => status(a, "src.status.failed", &[("error", &e.in_words())]),
     }
 }
 

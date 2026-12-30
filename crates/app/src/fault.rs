@@ -63,6 +63,41 @@ pub(crate) fn other(e: &dyn std::fmt::Display) -> String {
     with_detail("fault.other", e)
 }
 
+/// `e.in_words()` for a failure of any kind, the way to put it on screen. A plain text that the
+/// app wrote is shown as it is; one that came up from the engine is wrapped like the rest.
+pub(crate) trait Said {
+    fn in_words(&self) -> String;
+}
+
+impl<E: std::fmt::Display + 'static> Said for E {
+    fn in_words(&self) -> String {
+        let any = self as &dyn std::any::Any;
+        if let Some(e) = any.downcast_ref::<Error>() {
+            model(e)
+        } else if let Some(e) = any.downcast_ref::<std::io::Error>() {
+            io(e)
+        } else if let Some(e) = any.downcast_ref::<ddc_geom::component::FamilyError>() {
+            family(e)
+        } else if let Some(e) = any.downcast_ref::<ddc_geom::component::catalog::CatalogError>() {
+            table(e)
+        } else if let Some(s) = any.downcast_ref::<String>() {
+            s.as_str().in_words()
+        } else {
+            other(self)
+        }
+    }
+}
+
+impl Said for str {
+    fn in_words(&self) -> String {
+        if for_a_person(self) {
+            self.to_string()
+        } else {
+            other(&self)
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -86,12 +121,110 @@ mod tests {
         assert_eq!(crate::said(&Error::Invalid(own.clone())), own);
     }
 
+    #[test]
+    fn any_failure_is_said_in_words() {
+        let io = std::io::Error::other("disk full");
+        assert_eq!(io.in_words(), super::io(&io));
+        let own = "Pick the rooms first".to_string();
+        assert_eq!(own.in_words(), own);
+        let raw = "no such table".to_string();
+        assert_eq!(raw.in_words(), super::other(&raw));
+        let said = Error::Invalid("thickness must be positive".into()).in_words();
+        assert_eq!((&said.in_words(), (&Error::NothingToUndo).in_words()), (&said, crate::tr("fault.undo", &[])));
+    }
+
+    /// Lines that put a raw text somewhere a person does not read it, each with the reason.
+    const ALLOWED: [(&str, &str, &str); 12] = [
+        ("phase_ui.rs", "crate::xl_text::tr(&e.to_string(), crate::flag_lang(ru))", "looked up by its English text and translated there"),
+        ("ai/merge_tool.rs", "e => e.to_string(),", "answer to the model that asked for the tool"),
+        ("ai/project_tools.rs", "ErrorCode::InvalidArgs | ErrorCode::NotFound | ErrorCode::Limit => e.to_string(),", "answer to the model that asked for the tool"),
+        ("ai/tools_write.rs", "e => e.to_string(),", "answer to the model that asked for the tool"),
+        ("ai/eval/recorded.rs", r#"m.note = format!("facts: {e}");"#, "report of the model evaluation, read by developers"),
+        ("ai/eval/run.rs", r#"UiEvent::Failed(e) => failed = Some(format!("{e}")),"#, "report of the model evaluation"),
+        ("ai/headless.rs", "UiEvent::Failed(e) => *failed_at.borrow_mut() = Some(e.to_string()),", "printed by the command line run"),
+        ("ai/mcp_bridge.rs", "_ => e.to_string(),", "answer to the program that called the tool"),
+        ("ai/session/mcp_info.rs", r#"Err(NotWritten::Failed(e)) => ToolOutcome::error(format!("export failed: {e}")),"#, "answer to the model that asked for the tool"),
+        ("ai/version_tools.rs", "let r = versions::set_note(&p, &v.path, &note).map_err(|e| e.to_string())?;", "answer to the model that asked for the tool"),
+        ("link/erp.rs", r#"Fail::QueueRefused(e) => write!(f, "the queued revision was refused: {e}"),"#, "Display of the type; the panel says it through the catalog"),
+        ("shell/xlsx_job.rs", r#"Outcome::Failed(e) => assert!(e.contains("close it in a spreadsheet app"), "{e}"),"#, "assert of a test"),
+    ];
+
+    /// Where a text reaches a person: the status line, toasts, windows.
+    const SINKS: &[&str] = &[
+        "status = ",
+        "status(",
+        ".say(",
+        "toasts.push",
+        ".msg = ",
+        ".error = ",
+        "err = Some",
+        "why = Some",
+        "let msg = e",
+        "note = ",
+        "message = ",
+        "Failed(",
+        "failed(",
+        "Refused(",
+        "Note::Error(",
+        ".label(",
+        "_note(",
+        r#".t(""#,
+        ".tf(",
+        r#"("e", "#,
+        r#"("error", "#,
+        r#"("err", "#,
+        r#"("why", "#,
+        r#"("msg", "#,
+        concat!("=> e", ".to_string()"),
+        concat!("=> err", ".to_string()"),
+        concat!("{ e", ".to_string() }"),
+        concat!("{", "e}. {kept}"),
+        concat!(r#"replace("{"#, r#"e}""#),
+    ];
+    /// Catalog calls, matched only where no longer word ends in them.
+    const WORDS: [&str; 3] = ["tr(", "tr_lang(", "t(\""];
+    const NAMES: [&str; 5] = ["e", "err", "er", "error", "u"];
+
+    fn word(line: &str, needle: &str, dot_is_part: bool) -> bool {
+        line.match_indices(needle).any(|(i, _)| {
+            let before = line[..i].chars().next_back();
+            !before.is_some_and(|c| c.is_alphanumeric() || c == '_' || (dot_is_part && c == '.'))
+        })
+    }
+
+    fn shows_raw(line: &str) -> bool {
+        let t = line.trim_start();
+        if t.starts_with("//") || t.starts_with("assert") {
+            return false;
+        }
+        if ["eprintln!", "log.line(", "panic!"].iter().any(|k| line.contains(k)) {
+            return false;
+        }
+        if !SINKS.iter().any(|s| line.contains(s)) && !WORDS.iter().any(|w| word(line, w, false)) {
+            return false;
+        }
+        if line.contains(concat!(r#"replace("{e}""#, ", &e)")) {
+            return true;
+        }
+        let mut line = line.replace(r#"replace("{e}""#, "");
+        // a text that is only tested is not shown
+        for test in ["contains(", "starts_with(", "ends_with("] {
+            line = line.replace(&format!(".to_string().{test}"), "(");
+        }
+        NAMES.iter().any(|v| {
+            word(&line, &format!("{v}.to_string()"), true)
+                || (line.contains(&format!("{{{v}}}"))
+                    && !line.contains(&format!("{v} = {v}.in_words()"))
+                    && !line.contains(&format!("{v} = {v}.as_str().in_words()")))
+        })
+    }
+
     /// An error put on screen goes through `fault`, never as the engine wrote it.
     #[test]
     fn no_error_is_shown_as_the_engine_wrote_it() {
-        const FIELDS: [&str; 6] = ["status", "error", "msg", "err", "load_error", "note"];
-        let mut bad = Vec::new();
-        let mut dirs = vec![std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src")];
+        let root = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut dirs = vec![root.join("src"), root.join("../ui/src")];
+        let (mut bad, mut used) = (Vec::new(), [false; ALLOWED.len()]);
         while let Some(dir) = dirs.pop() {
             for entry in std::fs::read_dir(dir).expect("source folder").flatten() {
                 let path = entry.path();
@@ -100,21 +233,20 @@ mod tests {
                     continue;
                 }
                 let Ok(text) = std::fs::read_to_string(&path) else { continue };
-                for (n, line) in text.lines().enumerate() {
-                    // not on screen: the text goes back to the model that asked for the tool
-                    let ai = line.contains("reload_error");
-                    let raw = FIELDS.iter().any(|f| {
-                        ["e", "err"].iter().any(|v| {
-                            line.contains(&format!("{f} = Some({v}.to_string())"))
-                                || line.contains(&format!("{f} = Some((true, {v}.to_string()))"))
-                        })
-                    });
-                    if raw && !ai && !path.ends_with("fault.rs") {
-                        bad.push(format!("{}:{}", path.display(), n + 1));
+                let name = path.to_string_lossy().replace('\\', "/");
+                // the list above quotes the lines it allows
+                let quoted = |l: &str| l.trim_start().starts_with("(\"") && ALLOWED.iter().any(|a| l.contains(a.1));
+                for (n, line) in text.lines().enumerate().filter(|(_, l)| shows_raw(l) && !quoted(l)) {
+                    let known = ALLOWED.iter().position(|(f, l, _)| name.ends_with(f) && line.trim() == *l);
+                    match known {
+                        Some(k) => used[k] = true,
+                        None => bad.push(format!("{name}:{}", n + 1)),
                     }
                 }
             }
         }
-        assert!(bad.is_empty(), "say it with crate::said or crate::fault:\n{}", bad.join("\n"));
+        assert!(bad.is_empty(), "say it with e.in_words() (crate::fault::Said):\n{}", bad.join("\n"));
+        let stale: Vec<_> = ALLOWED.iter().zip(used).filter(|(_, u)| !u).map(|(a, _)| a.0).collect();
+        assert!(stale.is_empty(), "no longer needed in ALLOWED: {stale:?}");
     }
 }

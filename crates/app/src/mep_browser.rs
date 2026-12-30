@@ -3,6 +3,7 @@
 //! The "Systems" window: a list of systems with status, flow and sizes by run, fixtures and their
 //! connections, check findings in plain words. Edits go only through `run_op`.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use std::sync::Arc;
@@ -50,7 +51,7 @@ const ISSUE_PAGE: usize = 100;
 pub fn err_text(cat: &ddc_ui::i18n::Catalog, e: &ddc_model::Error) -> String {
     match e {
         ddc_model::Error::Invalid(k) if k.starts_with("mep.err.") => cat.t(k),
-        ddc_model::Error::Geom(_) => cat.tf("mep.issue.network", &[("message", &e.to_string())]),
+        ddc_model::Error::Geom(_) => cat.tf("mep.issue.network", &[("message", &e.in_words())]),
         _ => crate::said(e),
     }
 }

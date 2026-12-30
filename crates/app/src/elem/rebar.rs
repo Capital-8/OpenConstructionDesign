@@ -4,6 +4,7 @@
 //! the properties panel (layout, bar type, measured quantities; axis offsets and releases), and
 //! the delete items. Both families are hosted: they never move on their own, their reasons say so.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use super::{Family, Rings};
 use crate::geom_props::{Effect, Row, Unit};
@@ -218,7 +219,7 @@ fn commit_set(ed: &mut Editor, id: i64, e: Edit) {
     let op = OpFn(Arc::new(move |m: &mut Model| edit_set(m, id, e)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -555,7 +556,7 @@ pub fn commit_axis(ed: &mut Editor, kind: &'static str, host: i64, adj: Analytic
     let op = OpFn(Arc::new(move |m: &mut Model| put_axis(m, kind, host, adj)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 

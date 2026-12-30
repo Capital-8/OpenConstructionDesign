@@ -4,6 +4,7 @@
 //! elbows and tees are placed by the model; fixtures — library components connected to a system;
 //! connect/disconnect; auto-route. Each action is a single `run_op`.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use super::ui::num;
@@ -277,7 +278,7 @@ pub fn draw(ed: &mut Editor, a: &mut Active, pts: &[V2]) -> bool {
     let mut spec = match run(a, 0, pts) {
         Ok(s) => s,
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", a.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", a.t("tool.err.model"), e = e.in_words()));
             return false;
         }
     };

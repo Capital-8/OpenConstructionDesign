@@ -83,6 +83,7 @@ mod ui;
 #[path = "zone.rs"]
 pub(crate) mod zone;
 
+use crate::fault::Said as _;
 pub use core_items::{core_rows, footprints as core_footprints, CoreEdit};
 pub(crate) use core_items::{zone_anchor, MARK as ZONE_MARK};
 pub use demo::demo;
@@ -1365,7 +1366,7 @@ fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(format!("{}: {e}", a.t("tool.err.model")));
+            ed.status = Some(format!("{}: {e}", a.t("tool.err.model"), e = e.in_words()));
             false
         }
     }

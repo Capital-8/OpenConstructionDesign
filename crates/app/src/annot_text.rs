@@ -4,6 +4,7 @@
 //! text editing, the parameters panel, drawing on plan and section. Screen and sheet use the same
 //! model strokes (`Anno::strokes`), so label size depends only on the view scale.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -662,7 +663,7 @@ fn op(
     f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
 ) {
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.status = Some(cat().tf("annot_text.err", &[("e", &e.to_string())]));
+        ed.status = Some(cat().tf("annot_text.err", &[("e", &e.in_words())]));
     }
 }
 

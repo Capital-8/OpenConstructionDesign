@@ -3,6 +3,7 @@
 //! Stairs and railings on the element path: plan outlines for selection, one-step delete of a
 //! mixed selection, and the properties panel. Rows live in `geom_props`.
 
+use crate::fault::Said as _;
 use crate::editor::{structx, Editor, OpFn, Sel};
 use crate::units::display_length;
 use crate::{geom_props, tr, ui_kit};
@@ -164,7 +165,7 @@ pub fn delete_selected(ed: &mut Editor) -> bool {
             }
             t
         }
-        Err(e) => tr("elem.not_deleted_what", &[("what", e.to_string().as_str())]),
+        Err(e) => tr("elem.not_deleted_what", &[("what", e.in_words().as_str())]),
     });
     true
 }
@@ -223,7 +224,7 @@ fn tread_by_rule(ed: &mut Editor, id: i64) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 

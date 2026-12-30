@@ -5,6 +5,7 @@
 //! rule, its document and clause, the measured and required values; a click selects and frames
 //! the element. The findings export to xlsx and to BCF-like JSON.
 
+use crate::fault::Said as _;
 use super::checks::{element_list, finding_card, fmt_value, tone_of, Target};
 use super::kit::{self, space, Button, Tone};
 use super::{Action, Cx, PanelUi};
@@ -779,7 +780,7 @@ pub(super) fn act(st: &mut PanelUi, app: &mut EditorApp, d: Do) {
                 let text = app
                     .sh
                     .cat
-                    .tf("norms.export_failed", &[("why", &e.to_string())]);
+                    .tf("norms.export_failed", &[("why", &e.in_words())]);
                 app.sh.toasts.push(Level::Warning, text, None);
             }
         }

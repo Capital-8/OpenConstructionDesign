@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Own area schemes on the plan: the coloured areas and the card that chooses a scheme, lists its
 //! areas with what the user counts of them, and starts drawing one.
+use crate::fault::Said as _;
 use crate::area_plan_ui::{anchor, name, CARD_W, EDGE, MIN_H, SWATCH};
 use crate::editor::{Editor, OpFn};
 use crate::tr;
@@ -246,7 +247,7 @@ fn run(ed: &mut Editor, scheme: &str, act: Act) {
         crate::interact::sessions::model_tool::stop(ed);
     }
     if let Err(e) = ed.run_op(OpFn(op)) {
-        ed.status = Some(tr("geom.not_changed", &[("e", e.to_string().as_str())]));
+        ed.status = Some(tr("geom.not_changed", &[("e", e.in_words().as_str())]));
     }
 }
 

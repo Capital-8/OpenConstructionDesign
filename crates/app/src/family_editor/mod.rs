@@ -18,6 +18,7 @@ pub(crate) mod size_tables;
 pub(crate) mod tabs;
 mod view3d;
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 pub use overwrite::Resume;
 
@@ -509,7 +510,7 @@ impl Session {
                 let hint = if k.starts_with("fam.val.") { format!(". {}", cat.t(&format!("{k}.hint"))) } else { String::new() };
                 (true, cat.t(k) + &hint)
             }),
-            Err(e) => Some((true, cat.tf("fe.err.edit", &[("msg", &e.to_string())]))),
+            Err(e) => Some((true, cat.tf("fe.err.edit", &[("msg", &e.in_words())]))),
         };
         self.refresh();
     }

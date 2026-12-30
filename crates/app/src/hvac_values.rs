@@ -3,6 +3,7 @@
 //! The "Design values" window: what the program knows about each heating, ventilation and cooling
 //! number, where it comes from, and the project's own value, which wins. Edits go through `run_op`.
 
+use crate::fault::Said as _;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -163,7 +164,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     for act in acts {
         match act {
             Act::Op(f) => {
-                w.msg = app.ed.run_op(f).err().map(|e| e.to_string());
+                w.msg = app.ed.run_op(f).err().map(|e| e.in_words());
                 // an edit that changed nothing must still show what is stored
                 w.cache = None;
             }

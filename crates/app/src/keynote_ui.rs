@@ -4,6 +4,7 @@
 //! project keynote table is picked for the whole selection; mixed codes read "Varies". It runs
 //! the same `assign_keynote` as the `edit_keynotes` tool, one undo step.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit as kit;
 use ddc_model::KEYNOTE_TABLES;
@@ -59,7 +60,7 @@ pub fn assign(ed: &mut Editor, code: Option<&str>) -> bool {
     let code = code.map(str::to_string);
     let r = ed.run_op(OpFn(Arc::new(move |m| m.assign_keynote(&items, code.as_deref()).map(|_| ()))));
     if let Err(e) = &r {
-        ed.status = Some(format!("{}: {e}", crate::tr("keynote.props", &[])));
+        ed.status = Some(format!("{}: {e}", crate::tr("keynote.props", &[]), e = e.in_words()));
     }
     r.is_ok()
 }

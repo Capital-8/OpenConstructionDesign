@@ -4,6 +4,7 @@
 //! 4D playback over the ERP dates, the card of the selected element and "Open in ERP". Read only
 //! after the person agreed to the ERP address; the values are shown, never edited here.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -330,7 +331,7 @@ pub(crate) fn connect(a: &EditorApp, s: &mut State, base: String) {
             Ok(b) => Ok(Told::Book(b)),
             Err(ddc_link::LinkError::NoRoute(_)) => Ok(Told::NoRoute),
             Err(ddc_link::LinkError::NotFound(_)) => Err(gone),
-            Err(e) if ddc_link::drop_refused(&e, &url, &project, &*keys) => Err(format!("{e}. {kept}")),
+            Err(e) if ddc_link::drop_refused(&e, &url, &project, &*keys) => Err(format!("{e}. {kept}", e = e.in_words())),
             Err(e) => Err(e.to_string()),
         }
     });

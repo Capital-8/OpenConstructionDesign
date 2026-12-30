@@ -4,6 +4,7 @@
 //! style is given to all of them at once, and a change of the style changes everything that wears
 //! it. Each choice is one undo step.
 
+use crate::fault::Said as _;
 use std::collections::BTreeSet;
 use std::sync::Arc;
 
@@ -68,7 +69,7 @@ fn read(ed: &Editor, dims: &[i64]) -> Result<Seen, ddc_model::Error> {
 
 fn run(ed: &mut Editor, f: impl Fn(&mut ddc_model::Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static) {
     if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.say(Severity::Refusal, crate::tr("dims.err", &[("e", &e.to_string())]));
+        ed.say(Severity::Refusal, crate::tr("dims.err", &[("e", &e.in_words())]));
     }
 }
 

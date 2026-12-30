@@ -6,6 +6,7 @@
 //! "Timeline to family" (`mass.timeline_family`) turns the timeline into a component family
 //! whose parameters are the timeline's, read back from the stored family to confirm.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::shell::EditorApp;
@@ -89,7 +90,7 @@ pub fn run_to_family(ed: &mut Editor, id: i64) {
     let name = match ed.model.mass(id).and_then(|s| family_name(&ed.model, &s.name)) {
         Ok(n) => n,
         Err(e) => {
-            ed.status = Some(tr("mass_family.refused", &[("e", e.to_string().as_str())]));
+            ed.status = Some(tr("mass_family.refused", &[("e", e.in_words().as_str())]));
             return;
         }
     };
@@ -105,7 +106,7 @@ pub fn run_to_family(ed: &mut Editor, id: i64) {
             let k = *n.lock().unwrap_or_else(|p| p.into_inner());
             tr("mass_family.done", &[("name", name.as_str()), ("n", k.to_string().as_str())])
         }
-        Err(e) => tr("mass_family.refused", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("mass_family.refused", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -151,7 +152,7 @@ fn commit(ed: &mut Editor, id: i64, e: TlEdit) {
     let op = OpFn(Arc::new(move |m: &mut Model| apply(m, id, &e)));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 

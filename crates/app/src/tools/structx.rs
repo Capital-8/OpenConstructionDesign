@@ -4,6 +4,7 @@
 //! wall or two points), slab (outline), brace (two points; ends attach to columns and
 //! beams), truss (bottom chord by two points), beam system (outline). Writing is one undo step.
 
+use crate::fault::Said as _;
 use super::opt_field::{self, FULL_TURN};
 use super::{arm, ccw, column, commit, tup, Active, Kind, Opts, Rec};
 use crate::editor::{Editor, Sel};
@@ -519,7 +520,7 @@ fn done(app: &mut EditorApp, r: Result<Rec, String>, what: &str) {
     let cat = &app.sh.cat;
     let msg = match r.map(|r| app.ed.apply_ext(r)) {
         Ok(Ok(())) => cat.tf("tool.done", &[("what", &cat.t(what))]),
-        Ok(Err(e)) => format!("{}: {e}", cat.t("tool.err.model")),
+        Ok(Err(e)) => format!("{}: {e}", cat.t("tool.err.model"), e = e.in_words()),
         Err(m) => m,
     };
     app.ed.status = Some(msg);

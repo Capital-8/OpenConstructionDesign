@@ -11,6 +11,7 @@
 //! Tool builders (`wall_envelope`, `array_*_envelope`) emit the envelope a tool would run.
 //! The wall and arc wall tools commit through `run_ops`; the others keep their `run_op` closures for now.
 
+use crate::fault::Said as _;
 use super::{Cmd, Editor, Gesture};
 use ddc_geom::V2;
 use ddc_model::{Model, Spacing as ModelSpacing, Target, WallSpec};
@@ -213,7 +214,7 @@ impl Editor {
                 // the step is recorded and only the reload failed: a fallback would add twice
                 Err(e) if self.undo.len() > steps => {
                     self.status =
-                        Some(crate::tr("edst.wall_not_built", &[("e", &e.to_string())]));
+                        Some(crate::tr("edst.wall_not_built", &[("e", &e.in_words())]));
                     return;
                 }
                 Err(e) => refused = Some(e.to_string()),
@@ -243,7 +244,7 @@ impl Editor {
                 self.push(Cmd::Add(g, ids));
             }
             Err(e) => {
-                self.status = Some(crate::tr("edst.wall_not_built", &[("e", &e.to_string())]))
+                self.status = Some(crate::tr("edst.wall_not_built", &[("e", &e.in_words())]))
             }
         }
     }
@@ -279,7 +280,7 @@ impl Editor {
         };
         self.status = Some(match self.run_ops(env) {
             Ok(_) => crate::tr("spline.wt.added", &[]),
-            Err(e) => crate::tr("edst.wall_not_built", &[("e", &e.to_string())]),
+            Err(e) => crate::tr("edst.wall_not_built", &[("e", &e.in_words())]),
         });
     }
 }

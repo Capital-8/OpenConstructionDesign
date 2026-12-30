@@ -4,6 +4,7 @@
 //! or face by the click side; or grid lines; Tab: axis/face; click in empty space: line position, whole
 //! chain in one operation), DA — angular (two walls), DR — radial (arc wall).
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn};
 use crate::ui_kit::Tokens;
 use ddc_geom::{v2, V2};
@@ -361,7 +362,7 @@ impl DimTool {
         let f = OpFn(Arc::new(move |m| m.add_dims(&specs).map(|_| ())));
         match ed.run_op(f) {
             Ok(()) => DimOut::Done(n),
-            Err(e) => DimOut::Error(crate::tr("edit_panels.dim.fail", &[("e", e.to_string().as_str())])),
+            Err(e) => DimOut::Error(crate::tr("edit_panels.dim.fail", &[("e", e.in_words().as_str())])),
         }
     }
 
@@ -851,7 +852,7 @@ pub fn shown(a: &ddc_model::Annot, s: &DimSel) -> ddc_model::DimGeom {
 }
 
 fn op_err(e: ddc_model::Error) -> String {
-    crate::tr("dims.err", &[("e", &e.to_string())])
+    crate::tr("dims.err", &[("e", &e.in_words())])
 }
 
 impl DimSel {
