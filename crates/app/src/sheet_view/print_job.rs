@@ -55,6 +55,40 @@ pub(super) struct OutPlan {
     origin: Origin,
     /// The reference drawings of the project the issue was started for.
     under: OnSheets,
+    prepare: Option<Prepare>,
+}
+
+/// What a project on disk has its bookmarks and view references read from, off the window's thread.
+struct Prepare {
+    file: PathBuf,
+    ids: Vec<i64>,
+    revision: u64,
+}
+
+struct Preparing {
+    rx: Receiver<Result<(io::SetIndex, io::SheetRefs), String>>,
+    ids: Vec<i64>,
+    revision: u64,
+}
+
+impl Prepare {
+    fn start(self) -> Preparing {
+        let (tx, rx) = channel();
+        let (file, ids) = (self.file, self.ids.clone());
+        // a thread that dies or never starts drops the sender: the job then reads for itself
+        let _ = crate::jobs::spawn_guarded(
+            "sheet-plan",
+            move || {
+                let read = ddc_model::Model::open_work_snapshot(&file).map_err(|e| e.to_string()).and_then(|m| {
+                    let index = io::SetIndex::of(&m, &ids).map_err(|e| e.0)?;
+                    Ok((index, io::SheetRefs::load(&m).map_err(|e| e.0)?))
+                });
+                let _ = tx.send(read);
+            },
+            |_| {},
+        );
+        Preparing { rx, ids: self.ids, revision: self.revision }
+    }
 }
 
 pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -> OutPlan {
@@ -95,13 +129,21 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
         });
     }
     let printed: Vec<i64> = items.iter().map(|i| i.id).collect();
-    let index = io::SetIndex::of(&ed.model, &printed).unwrap_or_else(|e| {
-        failures.push(e.0);
-        io::SetIndex::default()
-    });
+    let file = ed.model.sql().path().filter(|f| !f.is_empty() && !crate::web_files::in_browser()).map(PathBuf::from);
+    let (index, prepare) = match file {
+        Some(file) => (io::SetIndex::default(), Some(Prepare { file, ids: printed, revision: ed.revision })),
+        None => {
+            let index = io::SetIndex::of(&ed.model, &printed).unwrap_or_else(|e| {
+                failures.push(e.0);
+                io::SetIndex::default()
+            });
+            (index, None)
+        }
+    };
     OutPlan {
         items,
         index,
+        prepare,
         single: one_file.then(|| target.to_path_buf()),
         dir,
         total: ids.len(),
@@ -246,6 +288,8 @@ struct Work {
 }
 
 enum ToWorker {
+    /// The bookmarks, read after the job started; before the first sheet.
+    Index(Box<io::SetIndex>),
     Sheet(Box<Work>),
     Finish,
 }
@@ -412,6 +456,12 @@ impl Writer {
     fn take(&mut self, m: Option<ToWorker>) -> bool {
         let cancelled = match m {
             Some(_) if self.cancel.load(Ordering::Relaxed) => true,
+            Some(ToWorker::Index(index)) => {
+                if let Some(b) = self.book.as_mut() {
+                    b.index = *index;
+                }
+                return false;
+            }
             Some(ToWorker::Sheet(w)) => {
                 write_sheet(&w, &mut self.book, &self.ev);
                 return false;
@@ -569,6 +619,7 @@ pub(super) struct PrintJob {
     count: usize,
     origin: Origin,
     under: OnSheets,
+    preparing: Option<Preparing>,
     /// The linked models of the schedules are read; until then [`linked::turn`] of the last look.
     linked: bool,
     looked: Option<u64>,
@@ -598,6 +649,7 @@ impl PrintJob {
             index,
             origin,
             under,
+            prepare,
         } = plan;
         let (tx, work) = sync_channel(QUEUE);
         let (ev, rx) = channel();
@@ -643,6 +695,7 @@ impl PrintJob {
             count: items.len(),
             origin,
             under,
+            preparing: prepare.map(Prepare::start),
             linked: false,
             looked: None,
             file: None,
@@ -825,6 +878,30 @@ impl PrintJob {
         }
     }
 
+    /// Takes what the plan's worker has read; false while it is still reading.
+    fn plan_ready(&mut self, ed: &Editor) -> bool {
+        let Some(p) = &self.preparing else { return true };
+        let read = match p.rx.try_recv() {
+            Err(TryRecvError::Empty) => {
+                self.current = msg(crate::ui_is_ru(), "job.stage.open", &[]);
+                return false;
+            }
+            got => got.ok().and_then(Result::ok),
+        };
+        let Some(p) = self.preparing.take() else { return true };
+        let index = match read {
+            Some((index, refs)) => {
+                self.refs = Some((p.revision, refs));
+                Some(index)
+            }
+            None => io::SetIndex::of(&ed.model, &p.ids)
+                .map_err(|e| self.out.failures.push(Failure::Text(e.0)))
+                .ok(),
+        };
+        self.pending = index.map(|i| ToWorker::Index(Box::new(i)));
+        true
+    }
+
     /// One step per frame: at least one sheet if the queue is free, then more until `budget` runs out.
     /// Returns true when the issue is finished.
     pub(super) fn step(&mut self, ed: &Editor, budget: Duration) -> bool {
@@ -910,6 +987,7 @@ impl PrintJob {
                 ..self.origin
             },
             under: OnSheets::default(),
+            preparing: None,
             linked: false,
             looked: None,
             file: None,
@@ -963,6 +1041,9 @@ impl PrintJob {
         self.drain();
         if self.finished || self.is_cancelling() {
             return self.finished;
+        }
+        if !self.plan_ready(ed) {
+            return false;
         }
         let t0 = Instant::now();
         let mut composed = false;
