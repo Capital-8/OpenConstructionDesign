@@ -39,9 +39,13 @@ const SHAPE: &[(&str, &[&str])] = &[
     ("ceiling", &["stype"]),
 ];
 
-/// Writes that are not a person changing one element.
+/// Writes that are not a person changing one element: they reach every element of a level or a type.
 fn exempt(kind: &str) -> bool {
-    kind.starts_with("wall_group") || kind.contains("import") || kind.contains("merge")
+    kind.starts_with("wall_group")
+        || kind.contains("import")
+        || kind.contains("merge")
+        || kind.ends_with("_type_edit")
+        || matches!(kind, "level_edit" | "wall_type_layers_set" | "material_replace" | "purge_unused")
 }
 
 type Key = (String, i64);
@@ -130,11 +134,13 @@ pub(crate) fn check(db: &Connection, before: Option<Before>) -> Result<(), Error
         return Ok(());
     };
     let sql = statements(db, &members.iter().map(|m| (m.1).0.as_str()).collect())?;
+    // an instance of hosted elements only has no one else to tell by
+    let anchored: HashSet<i64> = members.iter().filter(|m| !m.2).map(|m| m.0).collect();
     let (mut changed, mut stayed) = (HashSet::new(), HashSet::new());
     for (inst, key, rides, row) in &members {
         if shape(db, &key.0, key.1, &sql)? != *row {
             changed.insert(*inst);
-        } else if !*rides {
+        } else if !*rides || !anchored.contains(inst) {
             stayed.insert(*inst);
         }
     }

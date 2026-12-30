@@ -730,7 +730,12 @@ impl Model {
         f: impl FnOnce(&mut Model) -> Result<T, Error>,
     ) -> Result<(T, bool), Error> {
         let before = self.op_top()?;
-        let v = match catch_unwind(AssertUnwindSafe(|| f(&mut *self))) {
+        let members = self.group_guard.before(&self.db, "")?;
+        self.group_guard.depth += 1;
+        let run = catch_unwind(AssertUnwindSafe(|| f(&mut *self)));
+        self.group_guard.depth -= 1;
+        let run = run.map(|r| r.and_then(|v| crate::group_guard::check(&self.db, members).map(|()| v)));
+        let v = match run {
             Ok(Ok(v)) => v,
             Ok(Err(e)) => {
                 return match self.rollback_to(before) {
@@ -772,9 +777,12 @@ impl Model {
         }
         let _a = crate::perf::span("model.atomic");
         let before = self.op_top()?;
+        let members = self.group_guard.before(&self.db, kind)?;
         self.db.execute_batch("BEGIN IMMEDIATE")?;
+        self.group_guard.depth += 1;
         let run = catch_unwind(AssertUnwindSafe(|| -> Result<(T, i64), Error> {
             let v = f(&mut *self)?;
+            crate::group_guard::check(&self.db, members)?;
             if self.op_top()? <= before {
                 return Err(Error::Invalid("atomic: no operation recorded".into()));
             }
@@ -798,6 +806,7 @@ impl Model {
             crate::merge::detach(&self.db);
             Ok((v, seq))
         }));
+        self.group_guard.depth -= 1;
         match run {
             Ok(Ok(v)) => Ok(v),
             Ok(Err(e)) => {

@@ -62,3 +62,13 @@ fn the_whole_group_moves_and_group_editing_frees_its_members() {
     m.edit_group(Some(inst));
     m.delete_items("wall_delete_items", &[("opening", window)]).unwrap();
 }
+
+#[test]
+fn a_level_moves_although_only_one_wall_of_the_group_follows_it() {
+    let (mut m, walls, _, _) = bay();
+    let top = m.add_level("L2", 3.0).unwrap();
+    m.guard_groups(false);
+    m.attach_wall_to_level(walls[0], top, 0.0).unwrap();
+    m.guard_groups(true);
+    m.update_levels(&[(top, "L2".into(), 3.5)]).unwrap();
+}
