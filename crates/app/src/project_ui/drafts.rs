@@ -25,6 +25,12 @@ pub enum Draft {
     Family(String),
     Line(String),
     Styles,
+    /// Planes of the view range not applied yet.
+    ViewRange,
+    /// Pen weights not applied yet.
+    Pens,
+    /// View template details, by the stored template name.
+    Template(String),
     /// View graphics of the named view.
     View(String),
     /// Filter rule editor; an empty name is a new filter not named yet.
@@ -64,6 +70,14 @@ fn collect(ru: bool, (ty, params): (Option<String>, Option<String>), info: bool)
     if styles {
         v.push(Draft::Styles);
     }
+    let (range, pens) = crate::range_ui::drafts_plan();
+    if range {
+        v.push(Draft::ViewRange);
+    }
+    if pens {
+        v.push(Draft::Pens);
+    }
+    v.extend(crate::view_gfx_ui::template_win::draft_name().map(Draft::Template));
     let (view, filter, objects) = crate::view_gfx_ui::vv_win::drafts(ru);
     v.extend(view.map(Draft::View));
     v.extend(filter.map(Draft::Filter));
@@ -99,6 +113,9 @@ pub fn label(c: &Catalog, d: &Draft) -> String {
         Draft::Family(n) => named("drafts.draft.family", n),
         Draft::Line(n) => named("drafts.draft.line", n),
         Draft::Styles => c.t("drafts.draft.styles"),
+        Draft::ViewRange => c.t("draw_quality.tab.range"),
+        Draft::Pens => c.t("draw_quality.tab.pens"),
+        Draft::Template(n) => format!("{}: {n}", c.t("view_gfx.tpl.title")),
         Draft::View(n) => named("drafts.draft.view", n),
         Draft::Filter(n) if n.is_empty() => c.t("drafts.draft.filter_new"),
         Draft::Filter(n) => named("drafts.draft.filter", n),
@@ -135,6 +152,7 @@ pub fn discard_all() {
     crate::range_ui::discard_drafts();
     crate::view_gfx_ui::vv_win::discard_drafts();
     crate::view_gfx_ui::materials_win::discard_drafts();
+    crate::view_gfx_ui::template_win::discard_drafts();
     crate::shell::panels::browser::discard_drafts();
     crate::data_ui::discard_drafts();
     crate::schedule::multi_ui::discard_drafts();
@@ -159,6 +177,7 @@ pub fn save_all(a: &mut EditorApp) -> bool {
         && crate::range_ui::save_drafts(ed)
         && crate::view_gfx_ui::vv_win::save_drafts(ed)
         && crate::view_gfx_ui::materials_win::save_drafts(ed)
+        && crate::view_gfx_ui::template_win::save_drafts(ed)
         && crate::shell::panels::browser::save_drafts(ed, cat)
         && crate::data_ui::save_drafts(ed)
         && crate::schedule::multi_ui::save_drafts(ed)

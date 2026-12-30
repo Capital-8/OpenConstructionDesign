@@ -809,7 +809,7 @@ fn body(
                 test: w.test.clone(),
                 pairs,
                 assignee: (w.assignee.trim() != c.assignee).then(|| w.assignee.clone()),
-                comment: Some(std::mem::take(&mut w.comment)),
+                comment: Some(w.comment.clone()),
                 by: w.who.clone(),
             });
         }
@@ -826,6 +826,31 @@ struct Ask {
     links: Vec<ddc_model::links::Link>,
     /// Make issues of these groups (title, group) and open the issues window.
     issues: Vec<(String, CoordGroup)>,
+}
+
+/// Runs a window command; typed text is dropped only once the project holds it.
+fn run_cmd(ed: &mut crate::editor::Editor, w: &mut Win, c: Cmd) {
+    let test = match &c {
+        Cmd::SaveTest(t) => Some(t.name.clone()),
+        _ => None,
+    };
+    let review = matches!(c, Cmd::Review { .. });
+    match apply(ed, c) {
+        Ok(()) => {
+            if test.is_some() || review {
+                w.msg.clear();
+            }
+            if let Some(name) = test {
+                w.test = name;
+                w.draft = None;
+            }
+            if review {
+                w.comment.clear();
+            }
+        }
+        Err(e) => w.msg = e,
+    }
+    w.rev = None;
 }
 
 pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, ctx: &egui::Context) {
@@ -859,14 +884,7 @@ pub fn frame(a: &mut EditorApp, w: &mut Win, cache: Option<std::path::PathBuf>, 
         });
     w.open = open;
     for c in cmds {
-        if let Cmd::SaveTest(t) = &c {
-            w.test = t.name.clone();
-            w.draft = None;
-        }
-        if let Err(e) = apply(&mut a.ed, c) {
-            w.msg = e;
-        }
-        w.rev = None;
+        run_cmd(&mut a.ed, w, c);
     }
     for l in ask.links {
         let (id, xf, visible) = (l.id, l.xf, l.visible);
@@ -1019,6 +1037,16 @@ mod tests {
         assert_eq!(step(&g, Some(1), true), Some(2));
         assert_eq!(step(&g, Some(2), false), Some(1));
         assert_eq!(step(&[], Some(1), true), None);
+    }
+
+    #[test]
+    fn a_refused_save_keeps_the_typed_clash_test() {
+        let mut ed = crate::editor::Editor::new_in_memory().unwrap();
+        let mut w = Win::default();
+        edit(&mut w, CoordTest { name: " ".into(), ..CoordTest::default() });
+        let typed = w.draft.clone().unwrap();
+        run_cmd(&mut ed, &mut w, Cmd::SaveTest(typed));
+        assert!(w.draft.is_some() && !w.msg.is_empty());
     }
 
     #[test]

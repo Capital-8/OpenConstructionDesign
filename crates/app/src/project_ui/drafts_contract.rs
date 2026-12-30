@@ -23,6 +23,10 @@ const REGISTERED: &[(&str, &str)] = &[
         "view_gfx_ui/materials_win.rs",
         "crate::view_gfx_ui::materials_win::draft_name",
     ),
+    (
+        "view_gfx_ui/template_win.rs",
+        "crate::view_gfx_ui::template_win::draft_name",
+    ),
     // Type dialog and parameter editor drafts live in the browser's state.
     ("shell/browser.rs", "crate::shell::panels::browser::drafts"),
     ("data_ui.rs", "crate::data_ui::info_draft"),
@@ -43,6 +47,7 @@ const ACTIONS: &[&str] = &[
     "range_ui",
     "view_gfx_ui::vv_win",
     "view_gfx_ui::materials_win",
+    "view_gfx_ui::template_win",
     "shell::panels::browser",
     "data_ui",
     "schedule::multi_ui",
@@ -255,4 +260,37 @@ fn browser_drafts_are_registered() {
 fn project_info_draft_is_registered() {
     assert_registered("data_ui");
     assert!(holders().iter().any(|f| f == "data_ui.rs"), "the scan finds the info window");
+}
+
+/// Lines where typed text is dropped before the write that could refuse it: moved out of its
+/// field into a queued command, or cleared right before the operation.
+fn drops_typed_text(code: &str) -> Vec<usize> {
+    const TYPED: [&str; 5] = ["name.clear();", "comment.clear();", "text.clear();", "buf.clear();", "typed.clear();"];
+    let l: Vec<&str> = code.lines().collect();
+    let near = |from: usize, to: usize, what: &[&str]| l[from..to.min(l.len())].iter().any(|x| what.iter().any(|w| x.contains(w)));
+    (0..l.len())
+        .filter(|&i| {
+            let moved = l[i].contains("mem::take(&mut ") && near(i.saturating_sub(6), i, &["cmds.push("]);
+            let cleared = TYPED.iter().any(|t| l[i].contains(t)) && near(i + 1, i + 3, &["run(ed", "run_op("]);
+            moved || cleared
+        })
+        .map(|i| i + 1)
+        .collect()
+}
+
+#[test]
+fn typed_text_is_not_dropped_before_it_is_stored() {
+    let early = "cmds.push(Cmd {\n  note: std::mem::take(&mut w.comment),\n});\nst.new_name.clear();\nrun(ed, op);";
+    assert_eq!(drops_typed_text(early), [2, 4], "the scan sees both shapes");
+    let mut files = Vec::new();
+    walk(&src_root(), &mut files);
+    let found: Vec<String> = files
+        .iter()
+        .filter(|p| !p.to_string_lossy().ends_with("_tests.rs") && !p.ends_with("drafts_contract.rs"))
+        .flat_map(|p| {
+            let code = production(&fs::read_to_string(p).unwrap_or_default());
+            drops_typed_text(&code).into_iter().map(move |n| format!("{}:{n}", p.display()))
+        })
+        .collect();
+    assert!(found.is_empty(), "keep the field until the write succeeded: {found:?}");
 }

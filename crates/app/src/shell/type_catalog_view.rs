@@ -192,7 +192,6 @@ fn row(
                 let ok = !buf.trim().is_empty() && buf.trim() != t.name;
                 if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off(if buf.trim().is_empty() { "name" } else { "unchanged" }).clicked() {
                     ask = Some(Ask::Rename(kind, *id, buf.clone()));
-                    done = true;
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
                     done = true;
@@ -205,7 +204,6 @@ fn row(
                 let ok = !buf.trim().is_empty();
                 if small_btn(ui, th, tr("type_cat.apply"), true, ok).why_off("name").clicked() {
                     ask = Some(Ask::Duplicate(kind, *id, buf.clone()));
-                    done = true;
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
                     done = true;
@@ -227,7 +225,6 @@ fn row(
                 if small_btn(ui, th, tr("type_cat.replace"), true, ok).why_off("pick").clicked() {
                     if let Some(b) = *to {
                         ask = Some(Ask::Replace(kind, *id, b));
-                        done = true;
                     }
                 }
                 if widgets::Button::quiet(tr("type_cat.cancel")).small().show(ui, th).clicked() {
@@ -241,6 +238,15 @@ fn row(
         st.edit = None;
     }
     ask
+}
+
+impl CatState {
+    /// The asked change reached the project (`ok`): only then the field closes.
+    pub fn answered(&mut self, ok: bool) {
+        if ok {
+            self.edit = None;
+        }
+    }
 }
 
 /// Component types replace each other inside one family; system types inside the table.
@@ -295,6 +301,15 @@ mod tests {
         assert_eq!(filter(&all, "door 900").len(), 1);
         assert_eq!(filter(&all, "").len(), 2);
         assert!(filter(&all, "nope").is_empty());
+    }
+
+    #[test]
+    fn a_refused_change_keeps_its_field() {
+        let mut st = CatState { edit: Some(Edit::Rename(1, "typed".into())), ..CatState::default() };
+        st.answered(false);
+        assert!(matches!(&st.edit, Some(Edit::Rename(1, n)) if n == "typed"));
+        st.answered(true);
+        assert!(st.edit.is_none());
     }
 
     #[test]

@@ -191,5 +191,7 @@
  "view_props.template_tip": "टेम्पलेट कुछ गुण नियंत्रित करता है: वे “(टेम्पलेट)” के रूप में दिखते हैं और टेम्पलेट में बदले जाते हैं",
  "view_props.by_template": "{value} (टेम्पलेट)",
  "view_props.refused": "व्यू के गुण नहीं बदले: {why}",
- "view_gfx.cat.group": "समूह"
+ "view_gfx.cat.group": "समूह",
+ "view_gfx.tpl.save_first": "पहले टेम्पलेट सहेजें: इसमें बिना सहेजे बदलाव हैं।",
+ "view_gfx.tpl.applied_locked": "लागू किया गया। वे दृश्य जिनमें लिंक किए टेम्पलेट से लॉक सेटिंग बनी रहीं: {n}।"
 }

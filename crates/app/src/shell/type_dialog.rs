@@ -536,10 +536,18 @@ impl TypeDraft {
                         nh,
                     });
                 }
-                if ch.is_empty() {
+                let renamed = name != self.orig_name;
+                if ch.is_empty() && !renamed {
                     return Ok(None);
                 }
                 OpFn(Arc::new(move |m: &mut Model| {
+                    // one step of the caller: a refused size leaves the name too
+                    if renamed {
+                        m.rename_mep_system(id, &name)?;
+                    }
+                    if ch.is_empty() {
+                        return Ok(());
+                    }
                     m.set_mep_sizes(id, &ch).map(|_| ())
                 }))
             }
@@ -1566,6 +1574,19 @@ pub(crate) fn layout_probe(ru: bool, case: Case) -> (crate::layout_contract::Pro
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_renamed_mep_system_is_stored_as_one_step() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let id = ed.model.add_mep_system("Supply", ddc_model::SystemKind::parse("supply_air").unwrap()).unwrap();
+        let mut d = TypeDraft::load(&ed.model, Fam::Mep, id, ed.tool.units);
+        d.name = "Supply east".into();
+        assert!(apply(&mut ed, &mut d, false), "{:?}", d.error);
+        assert_eq!(ed.model.mep_systems().unwrap()[0].name, "Supply east");
+        assert!(!d.dirty(&ed.model));
+        ed.undo();
+        assert_eq!(ed.model.mep_systems().unwrap()[0].name, "Supply");
+    }
 
     fn ed() -> Editor {
         Editor::new_in_memory().unwrap()

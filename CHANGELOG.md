@@ -25,6 +25,10 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A project family saved to a file or to My library now holds the types of the project, not the ones it was loaded with.
 - Over MCP, use_tool/use_tools no longer run tools that only read: use read_tool/read_tools.
 - Failed background jobs, imports, exports and panels no longer show a bare technical message: a sentence comes first, the detail follows in brackets.
+- Typed values are no longer lost: a refused name, comment or change stays in its field with the reason, and a renamed piping or duct system is stored.
+- View range, pen weights, view templates and material cards with unsaved edits now ask before they are left and take part in the project's save question.
+- Keys are reported as imported only once saved; a sheet revision with only a date or author is kept; an image path no longer carries over to another material.
+- A view template is applied only once its edits are saved, and says which views kept locked settings; a stair whose floor opening could not be cut says so.
 
 ### What changes in existing projects
 

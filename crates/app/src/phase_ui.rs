@@ -345,6 +345,8 @@ struct WinState {
     del: Option<DelAsk>,
     /// Date fields (start, end) per phase: text while being edited.
     dates: std::collections::HashMap<i64, (String, String)>,
+    /// Why the last typed name was not stored.
+    refused: Option<String>,
     /// What the model held when a date text was made: an undo makes the text anew.
     dates_from: std::collections::HashMap<i64, Option<(ddc_model::Date, ddc_model::Date)>>,
 }
@@ -670,7 +672,14 @@ fn add_row(
 fn apply(ed: &mut Editor, st: &mut WinState, phases: &[Phase], act: Act, ru: bool) {
     match act {
         Act::Rename(id, name) => {
-            run(ed, ru, move |m| m.rename_phase(id, &name));
+            let typed = name.clone();
+            if run(ed, ru, move |m| m.rename_phase(id, &typed)) {
+                st.refused = None;
+            } else {
+                // the field opens again with what was typed
+                st.rename = Some(Rename { id, buf: name, armed: false });
+                st.refused = ed.status.clone();
+            }
         }
         Act::Move(id, to) => {
             run(ed, ru, move |m| m.move_phase(id, to));
@@ -686,8 +695,12 @@ fn apply(ed: &mut Editor, st: &mut WinState, phases: &[Phase], act: Act, ru: boo
             }
         }
         Act::Add(name) => {
-            st.new_name.clear();
-            run(ed, ru, move |m| m.add_phase(&name, None).map(|_| ()));
+            if run(ed, ru, move |m| m.add_phase(&name, None).map(|_| ())) {
+                st.new_name.clear();
+                st.refused = None;
+            } else {
+                st.refused = ed.status.clone();
+            }
         }
     }
 }
@@ -848,6 +861,9 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
     ui.add_space(space::XS);
     let added = add_row(ui, &th, st, renaming, ru);
     act = act.or(added);
+    if let Some(why) = &st.refused {
+        kit::error_note(ui, why);
+    }
     ui.separator();
     kit::section_title(ui, tr("phui.views"));
     view_captions(ui, &th, ru);
@@ -1018,6 +1034,19 @@ mod tests {
         e.undo();
         l.sync(&e, v);
         assert!(l.dashed.is_empty());
+    }
+
+    #[test]
+    fn a_refused_phase_name_stays_in_its_field() {
+        let mut ed = room();
+        let ps = ed.model.phases().unwrap();
+        let mut st = WinState { new_name: ps[0].name.clone(), ..WinState::default() };
+        apply(&mut ed, &mut st, &ps, Act::Add(ps[0].name.clone()), false);
+        assert_eq!(st.new_name, ps[0].name);
+        assert!(st.refused.is_some());
+        apply(&mut ed, &mut st, &ps, Act::Rename(ps[0].id, ps[1].name.clone()), false);
+        assert_eq!(st.rename.as_ref().map(|r| r.buf.clone()), Some(ps[1].name.clone()));
+        assert!(st.refused.is_some());
     }
 
     #[test]

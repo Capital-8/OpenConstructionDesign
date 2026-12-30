@@ -386,7 +386,7 @@ pub(super) fn save_props(ed: &mut Editor, ru: bool, p: &Props) -> Result<i64, St
     let revs: Vec<Revision> = p
         .revs
         .iter()
-        .filter(|r| !(r.mark.trim().is_empty() && r.description.trim().is_empty()))
+        .filter(|r| [&r.mark, &r.date, &r.description, &r.author].iter().any(|v| !v.trim().is_empty()))
         .cloned()
         .collect();
     let def_changed =
@@ -436,5 +436,22 @@ impl Props {
             err: String::new(),
             sel: None,
         }
+    }
+}
+
+#[cfg(test)]
+mod revision_tests {
+    use super::*;
+
+    #[test]
+    fn a_revision_with_only_date_and_author_is_stored() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let mut p = Props::new_with(&ed, false, None);
+        p.revs.push(Revision { date: "2027-01-05".into(), author: "Zz".into(), ..Default::default() });
+        p.revs.push(Revision::default());
+        let id = save_props(&mut ed, false, &p).unwrap();
+        let got = ed.model.revisions(id).unwrap();
+        assert_eq!(got.len(), 1, "{got:?}");
+        assert_eq!(got[0].author, "Zz");
     }
 }

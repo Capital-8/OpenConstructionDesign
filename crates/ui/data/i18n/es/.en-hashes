@@ -4697,5 +4697,9 @@
 "mcp.client.paste": "ad8816ad",
 "mcp.client.token": "7782d39d",
 "mcp.client.waiting": "436c1bc1",
-"mcp.client.connected": "62c27f36"
+"mcp.client.connected": "62c27f36",
+"view_gfx.tpl.save_first": "cfb40cb5",
+"view_gfx.tpl.applied_locked": "92e70f74",
+"draw_quality.range.other_level": "6af1cd59",
+"tool.stair.no_well": "fd0a4558"
 }

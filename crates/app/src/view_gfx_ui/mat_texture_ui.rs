@@ -60,6 +60,11 @@ enum Act {
 }
 
 fn load(st: &mut St, ed: &Editor, material: &str) {
+    let other = st.name != material;
+    let was = match st.slot.as_ref().map(|s| &s.source) {
+        Some(TextureSource::File(p)) => p.clone(),
+        _ => String::new(),
+    };
     st.rev = Some(ed.cache_key());
     st.name = material.to_string();
     let row = ed
@@ -72,8 +77,12 @@ fn load(st: &mut St, ed: &Editor, material: &str) {
     st.scale = st.slot.as_ref().map_or(1.0, |s| s.scale_m);
     st.rot = st.slot.as_ref().map_or(0.0, |s| s.rotation_deg);
     st.embed = matches!(st.slot.as_ref().map(|s| &s.source), Some(TextureSource::Embedded));
-    if let Some(TextureSource::File(p)) = st.slot.as_ref().map(|s| &s.source) {
-        st.path = p.clone();
+    // a typed path stays with its material and never moves to the next one
+    if other || st.path == was {
+        st.path = match st.slot.as_ref().map(|s| &s.source) {
+            Some(TextureSource::File(p)) => p.clone(),
+            _ => String::new(),
+        };
     }
     st.preview = None;
     st.error = None;
@@ -600,5 +609,22 @@ mod tests {
         assert_eq!(keys(&en), keys(&ru));
         assert!(crate::tr_lang(true, "texture_hint.tex.hint", &[]).chars().any(|c| !c.is_ascii()));
         assert!(crate::tr_lang(false, "texture_hint.tex.hint", &[]).is_ascii());
+    }
+}
+
+#[cfg(test)]
+mod path_tests {
+    use super::*;
+
+    #[test]
+    fn a_typed_image_path_never_moves_to_another_material() {
+        let ed = Editor::new_in_memory().unwrap();
+        let mut st = St::default();
+        load(&mut st, &ed, "Steel");
+        st.path = "a.png".into();
+        load(&mut st, &ed, "Steel");
+        assert_eq!(st.path, "a.png");
+        load(&mut st, &ed, "Timber");
+        assert_eq!(st.path, "");
     }
 }

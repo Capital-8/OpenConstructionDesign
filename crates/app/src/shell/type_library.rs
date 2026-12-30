@@ -502,7 +502,11 @@ pub fn library_frame(
         lib.mode = Mode::List;
     }
     if let Some(a) = cat_ask {
-        match catalog::apply(ed, ru, &a) {
+        let done = catalog::apply(ed, ru, &a);
+        if let Mode::Catalog(cs) = &mut lib.mode {
+            cs.answered(done.is_ok());
+        }
+        match done {
             Ok(n) => {
                 lib.error = None;
                 lib.note = Some(n);

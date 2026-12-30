@@ -29,7 +29,7 @@ mod mat_texture_ui;
 mod mat_values_ui;
 pub(crate) mod materials_win;
 mod rule_value;
-mod template_win;
+pub(crate) mod template_win;
 #[cfg(test)]
 pub(crate) use template_win::layout_confirm as template_delete_layout;
 mod vv_rows;

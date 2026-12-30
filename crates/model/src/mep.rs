@@ -790,6 +790,21 @@ impl Model {
         })
     }
 
+    /// Renames a system; one undo step. Its colour stays.
+    pub fn rename_mep_system(&mut self, id: i64, name: &str) -> Result<(), Error> {
+        let name = name.trim().to_string();
+        if name.is_empty() {
+            return invalid("system name is empty");
+        }
+        self.op("mep_system_rename", |db| {
+            let inv = Inv::default().restore(db, "mep_system", "id", id)?;
+            if db.execute("UPDATE mep_system SET name=?1 WHERE id=?2", params![name, id])? == 0 {
+                return invalid("no such system");
+            }
+            Ok(((), id, inv))
+        })
+    }
+
     /// Deletes a system together with its runs.
     pub fn delete_mep_system(&mut self, id: i64) -> Result<(), Error> {
         self.op("mep_system_delete", |db| {

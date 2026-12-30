@@ -1356,12 +1356,17 @@ fn commit(ed: &mut Editor, a: &Active, r: Result<Rec, String>) -> bool {
             return false;
         }
     };
+    stair::take_no_well();
     match ed.apply_ext(r) {
         Ok(()) => {
-            ed.status = Some(a.cat.tf(
+            let mut done = a.cat.tf(
                 "tool.done",
                 &[("what", &a.t(&format!("tool.{}", a.title())))],
-            ));
+            );
+            if let Some(why) = stair::take_no_well() {
+                done = format!("{done} {}", a.cat.tf("tool.stair.no_well", &[("why", &why)]));
+            }
+            ed.status = Some(done);
             ed.tool.layer.sync(&ed.model, ed.level, ed.revision, ed.hosted);
             true
         }
