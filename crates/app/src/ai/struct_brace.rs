@@ -192,7 +192,7 @@ fn stiff_lines(m: &Model, td: &TakeDown, d: Xy, n: Xy) -> Vec<f64> {
         .filter(|b| (b[5] - b[2]).abs() > 1.0 && along((b[3] - b[0], b[4] - b[1])))
         .map(|b| b[0] * n.0 + b[1] * n.1)
         .collect();
-    let rigid = |u: &&Unit| u.kind == Kind::Wall && u.b >= BEARING && u.stuff == Stuff::Concrete && u.len() >= 1.5 && u.on.is_empty();
+    let rigid = |u: &&Unit| u.kind == Kind::Wall && u.core >= BEARING && u.stuff == Stuff::Concrete && u.len() >= 1.5 && u.on.is_empty();
     at.extend(td.units.iter().filter(rigid).filter(|u| along(u.dir())).map(|u| u.pts[0].0 * n.0 + u.pts[0].1 * n.1));
     at.sort_by(f64::total_cmp);
     at.dedup_by(|a, b| (*a - *b).abs() < 1.0);
@@ -314,7 +314,7 @@ pub(super) fn stiffen(m: &Model, td: &TakeDown, pattern: &str) -> Result<Found, 
             out.notes.push(format!("{word}: {} lines are stiffened already, nothing added", have.len()));
             continue;
         }
-        let frames = td.units.iter().filter(|u| td.portal(u) && u.stuff != Stuff::Timber && (u.dir().0 * d.0 + u.dir().1 * d.1).abs() > 0.9).count();
+        let frames = td.units.iter().filter(|u| td.portal(u) && matches!(u.stuff, Stuff::Steel | Stuff::Concrete) && (u.dir().0 * d.0 + u.dir().1 * d.1).abs() > 0.9).count();
         if frames >= 2 {
             out.notes.push(format!("{word}: the {frames} clear-span frames resist sideways by stiff knees, no bracing in the clear span"));
             continue;
