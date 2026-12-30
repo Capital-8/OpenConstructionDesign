@@ -154,6 +154,22 @@ impl Vis {
         self.temp != Temp::Off
     }
 
+    /// Annotations under the temporary Hide, or hidden for the session. Isolate leaves them.
+    pub fn hidden_annos(&self) -> std::collections::BTreeSet<i64> {
+        let temp = match &self.temp {
+            Temp::Hide(h) => Some(h),
+            _ => None,
+        };
+        temp.into_iter()
+            .flatten()
+            .chain(&self.hidden)
+            .filter_map(|s| match *s {
+                Sel::Anno(id) => Some(id),
+                _ => None,
+            })
+            .collect()
+    }
+
     pub fn any(&self) -> bool {
         self.temp_on()
             || !self.hidden.is_empty()
@@ -728,6 +744,15 @@ mod tests {
         v.keep_in_view(&mut ed, plan);
         v.show_all(&mut ed, plan);
         assert!(ed.model.view_hidden(plan).unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_temporary_hide_names_its_annotations() {
+        let mut v = Vis::default();
+        v.hide(&[Sel::Anno(4), Sel::Wall(1)]);
+        assert_eq!(v.hidden_annos().into_iter().collect::<Vec<_>>(), [4]);
+        v.reset();
+        assert!(v.hidden_annos().is_empty());
     }
 
     #[test]
