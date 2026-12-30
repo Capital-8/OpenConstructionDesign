@@ -518,6 +518,8 @@ pub struct Editor {
     /// The recompute index of a large model just opened (`index_bg`).
     pub(crate) index_job: index_bg::IndexJob,
     pub(crate) weigh_job: weigh_bg::WeighJob,
+    /// A replaced model took a running job with it: the window still has to say so.
+    pub(crate) dropped_job: bool,
     /// Project number and file of the model the last swap replaced.
     swapped_from: (Option<i64>, Option<std::path::PathBuf>),
     /// Heavy edits run on a worker; off (browser build, assistant, headless tests) they run in
@@ -757,6 +759,7 @@ impl Editor {
             heavy: None,
             index_job: Default::default(),
             weigh_job: Default::default(),
+            dropped_job: false,
             swapped_from: (None, None),
             bg: false,
             #[cfg(test)]
@@ -875,6 +878,7 @@ impl Editor {
         let heavy = self.heavy.take().is_some();
         let map = self.map.drop_job();
         if heavy || map {
+            self.dropped_job = true;
             self.status = Some(crate::tr("job.stale", &[]));
         }
     }

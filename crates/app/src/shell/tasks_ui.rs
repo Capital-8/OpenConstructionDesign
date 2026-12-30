@@ -264,10 +264,18 @@ pub fn cancel(app: &mut EditorApp) {
     }
 }
 
+/// Opening writes its own status line over ours: the toast stays.
+pub(crate) fn say_dropped_job(app: &mut EditorApp) {
+    if std::mem::take(&mut app.ed.dropped_job) {
+        app.sh.toasts.push(ddc_ui::notify::Level::Info, app.sh.cat.t("job.stale"), None);
+    }
+}
+
 /// Per frame, before the panels: applies a finished heavy edit, and Esc cancels the running
 /// task unless a text field has focus or an overlay (palette, menu, mode window) takes keys.
 /// Returns whether Esc was taken.
 pub fn frame(app: &mut EditorApp, ctx: &egui::Context, overlay: bool) -> bool {
+    say_dropped_job(app);
     if app.export_job.is_some() {
         ctx.request_repaint_after(Duration::from_millis(100));
         crate::export_job::pump(app);
