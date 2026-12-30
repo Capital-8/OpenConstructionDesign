@@ -1866,13 +1866,15 @@ impl Model {
             .map(|l| l.1)
             .filter(|&e| e > el + 1e-9)
             .fold(f64::INFINITY, f64::min);
+        // the lowest level also shows what lies under it (drains in the ground)
+        let floor = if levels.iter().any(|l| l.1 < el - 1e-9) { el - 1e-9 } else { f64::NEG_INFINITY };
         let net = self.network_now()?;
         let colors = self.run_colors()?;
         let mut out = vec![];
         for (run, p, s) in net.pieces.iter().chain(&net.fitting_pieces) {
             let (a, b) = p.ends();
             let (z0, z1) = (a.z.min(b.z), a.z.max(b.z));
-            if z1 < el - 1e-9 || z0 >= top {
+            if z1 < floor || z0 >= top {
                 continue;
             }
             for prim in mep::plan(s.envelope(), p, detail, 24) {
@@ -1885,7 +1887,7 @@ impl Model {
         }
         for t in &net.tapers {
             let (a, b) = (t.ends[0].1.z, t.ends[1].1.z);
-            if a.max(b) < el - 1e-9 || a.min(b) >= top {
+            if a.max(b) < floor || a.min(b) >= top {
                 continue;
             }
             for prim in mep::loft_plan(t.by(Section::envelope), t.frame, detail) {
