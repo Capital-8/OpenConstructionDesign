@@ -768,6 +768,7 @@ pub(crate) fn after_swap(a: &mut EditorApp) {
     crate::sheet_view::deactivate();
     crate::drafting_view::deactivate();
     crate::dependent_ui::close();
+    crate::view_gfx_ui::forget_windows();
     a.plan.drop_annotations();
     a.sview.drop_annotations();
     a.panes.drop_annotations();
@@ -3738,6 +3739,9 @@ mod tests {
             a.view.section_box = Some(ddc_render::Aabb::EMPTY);
         };
         hide(&mut a);
+        crate::view_gfx_ui::open_vv();
+        load(&mut a, &first);
+        assert!(!crate::view_gfx_ui::vv_is_open(), "its draft names ids of the model before");
         // the same project loaded again keeps them
         load(&mut a, &first);
         assert!(a.plan.b.vis.temp_on() && !a.view.nav.view_hidden.is_empty() && a.view.section_box.is_some());

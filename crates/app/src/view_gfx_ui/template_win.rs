@@ -107,6 +107,10 @@ thread_local! {
     static WIN: RefCell<Win> = RefCell::new(Win::default());
 }
 
+pub(super) fn forget() {
+    WIN.with(|w| *w.borrow_mut() = Win::default());
+}
+
 pub(super) fn open() {
     WIN.with(|w| w.borrow_mut().open = true);
 }
