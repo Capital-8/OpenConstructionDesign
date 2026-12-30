@@ -2698,11 +2698,19 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
     if !pl.zones.is_empty() {
         lk.snaps.watermark(db, "zone")?;
     }
+    // zones sharing one id (a placeholder) stay apart: the repeats are linked as `id~n`
+    let mut used: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
     for z in &pl.zones {
+        let n = used.entry(z.guid.as_str()).or_insert(0);
+        let link = match *n {
+            0 => z.guid.clone(),
+            k => format!("{}~{k}", z.guid),
+        };
+        *n += 1;
         let linked: Option<i64> = db
             .query_row(
                 "SELECT e.ref FROM ext_ref e JOIN zone z ON z.id=e.ref WHERE e.source=?1 AND e.guid=?2 AND e.kind='zone'",
-                params![lk.source, z.guid],
+                params![lk.source, link],
                 |r| r.get(0),
             )
             .optional()?;
@@ -2723,12 +2731,13 @@ fn zones(db: &Connection, lk: &mut Linker, pl: &Plan, room_ids: &[i64]) -> Resul
             lk.snaps.save_over(db, "zone_room", "room", *r)?;
             db.execute("INSERT OR REPLACE INTO zone_room(room,zone) VALUES (?1,?2)", params![r, id])?;
         }
-        if super::super::step::is_global_id(&z.guid) {
-            lk.seen.insert(z.guid.clone());
-            lk.save_link(&z.guid)?;
+        // linked under any id: without the link a re-import makes a second zone
+        if !z.guid.is_empty() {
+            lk.seen.insert(link.clone());
+            lk.save_link(&link)?;
             db.execute(
                 "INSERT OR REPLACE INTO ext_ref(source,guid,kind,ref) VALUES (?1,?2,'zone',?3)",
-                params![lk.source, z.guid, id],
+                params![lk.source, link, id],
             )?;
         }
     }
@@ -2761,5 +2770,41 @@ mod link_key_tests {
         assert_eq!(first, again);
         assert!(unmatched.is_empty(), "{unmatched:?}");
         assert_eq!(first.iter().collect::<HashSet<_>>().len(), elems.len());
+    }
+}
+
+#[cfg(test)]
+mod zone_id_tests {
+    use crate::ifc::{export_ifc, import_ifc};
+    use ddc_model::{LayerSpec, Model, RoomSpec, WallSpec, ZoneSpec};
+
+    #[test]
+    fn a_zone_with_an_invalid_global_id_is_not_doubled_by_a_second_import() {
+        let mut src = Model::open(":memory:").unwrap();
+        let level = src.add_level("L1", 0.0).unwrap();
+        let wall_type = src.add_wall_type("W", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        for (i, x) in [0.0, 20.0].into_iter().enumerate() {
+            let p = [(x, 0.0), (x + 5.0, 0.0), (x + 5.0, 4.0), (x, 4.0)];
+            for k in 0..4 {
+                let (a, b) = (p[k], p[(k + 1) % 4]);
+                src.add_wall(&WallSpec { a, b, level, base_offset: 0.0, height: 3.0, wall_type, offset0: None }).unwrap();
+            }
+            let spec = RoomSpec { level, name: "R".into(), number: format!("{i}"), point: (x + 2.0, 2.0), height: 2.7 };
+            let room = src.add_room(&spec).unwrap();
+            src.add_zone(&ZoneSpec { name: format!("Fire {i}"), rooms: vec![room] }).unwrap();
+        }
+        let mut text = export_ifc(&src).unwrap();
+        let ids: Vec<String> = text.lines().filter(|l| l.contains("=IFCZONE(")).map(|l| l.split('\'').nth(1).unwrap().to_string()).collect();
+        assert_eq!(ids.len(), 2);
+        for id in ids {
+            text = text.replace(&id, "bad-zone");
+        }
+
+        let mut m = Model::open(":memory:").unwrap();
+        let count = |m: &Model, t: &str| -> i64 { m.sql().query_row(&format!("SELECT count(*) FROM {t}"), [], |r| r.get(0)).unwrap() };
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        assert_eq!((count(&m, "zone"), count(&m, "zone_room")), (2, 2));
+        import_ifc(&mut m, text.as_bytes()).unwrap();
+        assert_eq!((count(&m, "zone"), count(&m, "zone_room")), (2, 2));
     }
 }
