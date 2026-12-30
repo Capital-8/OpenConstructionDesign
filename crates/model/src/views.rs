@@ -964,8 +964,8 @@ impl Model {
         use crate::StructClass;
         let mut mats: std::collections::HashMap<(&str, i64), String> = Default::default();
         for table in ["col", "beam"] {
-            let mut st = self.db.prepare(&format!("SELECT e.id, t.material FROM {table} e JOIN member_type t ON t.id = e.mtype WHERE e.level = ?1"))?;
-            for r in st.query_map([level], |r| Ok((r.get(0)?, r.get(1)?)))? {
+            let mut st = self.db.prepare(&format!("SELECT e.id, t.material FROM {table} e JOIN member_type t ON t.id = e.mtype"))?;
+            for r in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
                 let (id, m): (i64, String) = r?;
                 mats.insert((table, id), m);
             }
