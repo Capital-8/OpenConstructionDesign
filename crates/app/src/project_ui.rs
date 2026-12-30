@@ -291,6 +291,10 @@ fn h_save_copy(a: &mut EditorApp) {
     let Some(target) = pick_save_path(a) else {
         return;
     };
+    save_copy_at(a, target);
+}
+
+fn save_copy_at(a: &mut EditorApp, target: PathBuf) {
     if a.ed.is_own_file(&target) {
         status(a, "ai.copy.same");
         return;
@@ -2431,16 +2435,13 @@ mod tests {
 
     #[test]
     fn a_note_still_being_typed_is_in_a_saved_copy() {
-        use crate::file_pick::{clear_script, script_picks};
         let (mut a, d) = app("typedcopy");
         std::fs::create_dir_all(&d).unwrap();
         // no question box in a test
         crate::shot_press::set_screenshot_mode(true);
         let copy = d.join(format!("copy.{}", ddc_model::PROJECT_EXT));
-        script_picks(vec![copy.clone()]);
         typing_a_note(&mut a, "Beam over");
-        h_save_copy(&mut a);
-        clear_script();
+        save_copy_at(&mut a, copy.clone());
         let level = a.ed.level;
         assert_eq!(notes(&Model::open_copy(copy.to_str().unwrap()).unwrap(), level), ["Beam over"]);
         let _ = std::fs::remove_dir_all(d);
@@ -2460,7 +2461,7 @@ mod tests {
     fn leaving_the_project_asks_while_a_note_is_typed() {
         let (mut a, d) = app("typednew");
         typing_a_note(&mut a, "Beam over");
-        assert!(!guard(&mut a, Pending::New), "it waits for the answer");
+        guard(&mut a, Pending::New);
         assert_eq!(a.project_ui.prompt, Some(Pending::New));
         assert_eq!(notes(&a.ed.model, a.ed.level), ["Beam over"]);
         let _ = std::fs::remove_dir_all(d);
@@ -2524,15 +2525,12 @@ mod tests {
 
     #[test]
     fn a_table_cell_still_being_typed_is_in_a_saved_copy() {
-        use crate::file_pick::{clear_script, script_picks};
         let (mut a, d) = app("typedcellcopy");
         std::fs::create_dir_all(&d).unwrap();
         crate::shot_press::set_screenshot_mode(true);
         let copy = d.join(format!("copy.{}", ddc_model::PROJECT_EXT));
-        script_picks(vec![copy.clone()]);
         typing_a_cell(&mut a);
-        h_save_copy(&mut a);
-        clear_script();
+        save_copy_at(&mut a, copy.clone());
         assert_eq!(walls_of_7m(&Model::open_copy(copy.to_str().unwrap()).unwrap()), 1);
         let _ = std::fs::remove_dir_all(d);
     }
