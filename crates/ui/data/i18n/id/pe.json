@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Terapkan ke {n} elemen",
+ "pe.apply_n": "Terapkan (elemen: {n})",
  "pe.apply": "Terapkan",
  "pe.unsaved": "Perubahan belum disimpan",
  "pe.no_elements": "Tidak ada elemen dengan tipe ini: model tidak berubah.",

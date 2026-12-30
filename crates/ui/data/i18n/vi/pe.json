@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Áp dụng cho {n} phần tử",
+ "pe.apply_n": "Áp dụng (phần tử: {n})",
  "pe.apply": "Áp dụng",
  "pe.unsaved": "Thay đổi chưa lưu",
  "pe.no_elements": "Không có phần tử thuộc loại này: mô hình không đổi.",

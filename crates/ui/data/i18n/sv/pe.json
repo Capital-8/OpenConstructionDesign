@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Tillämpa på element: {n}",
+ "pe.apply_n": "Tillämpa (element: {n})",
  "pe.apply": "Tillämpa",
  "pe.unsaved": "Osparade ändringar",
  "pe.no_elements": "Inga element av denna typ: modellen ändras inte.",

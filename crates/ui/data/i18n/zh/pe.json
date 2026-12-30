@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "应用到 {n} 个元素",
+ "pe.apply_n": "应用（元素：{n}）",
  "pe.apply": "应用",
  "pe.unsaved": "有未保存的更改",
  "pe.no_elements": "没有此类型的元素：模型不会改变。",

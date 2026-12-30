@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Aplică la {n} elemente",
+ "pe.apply_n": "Aplică (elemente: {n})",
  "pe.apply": "Aplică",
  "pe.unsaved": "Modificări nesalvate",
  "pe.no_elements": "Nu există elemente de acest tip: modelul nu se schimbă.",

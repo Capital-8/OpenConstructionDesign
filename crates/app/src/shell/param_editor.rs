@@ -48,8 +48,8 @@ pub struct Draft {
 pub struct Status {
     pub in_project: bool,
     pub dirty: bool,
-    /// Elements Apply would change.
-    pub elements: u64,
+    /// Elements Apply would change; `None` while the draft does not read.
+    pub elements: Option<u64>,
     /// Project families to choose from.
     pub families: Vec<String>,
 }
@@ -653,7 +653,7 @@ pub fn window(
             }
             let note = if !st.in_project {
                 t("pe.not_loaded")
-            } else if st.elements == 0 && st.dirty {
+            } else if st.elements == Some(0) && st.dirty {
                 t("pe.no_elements")
             } else {
                 t("pe.saved_where")
@@ -667,19 +667,20 @@ pub fn window(
             kit::dialog_footer(ui, |ui| {
                 let why = t("pe.fix_formula_errors_first");
                 if d.asking {
-                    ui.label(t("pe.discard_q"));
-                    if kit::cancel_button(ui, t("pe.discard")).clicked() {
-                        out = Some(Outcome::Cancel);
-                    }
-                    if kit::cancel_button(ui, t("pe.keep")).clicked() {
+                    // the row runs right to left: the question reads first, Keep editing last
+                    if kit::secondary_button(ui, t("pe.keep")).clicked() {
                         d.asking = false;
                     }
+                    if kit::secondary_button(ui, t("pe.discard")).clicked() {
+                        out = Some(Outcome::Cancel);
+                    }
+                    ui.label(t("pe.discard_q"));
                     return;
                 }
                 let label = if !st.in_project {
                     t("pe.load_first").to_string()
-                } else if st.elements > 0 && st.dirty {
-                    crate::tr_lang(crate::ui_lang_now(), "pe.apply_n", &[("n", &st.elements.to_string())])
+                } else if let Some(n) = st.elements.filter(|n| *n > 0 && st.dirty) {
+                    crate::tr_lang(crate::ui_lang_now(), "pe.apply_n", &[("n", &n.to_string())])
                 } else {
                     t("pe.apply").to_string()
                 };
@@ -714,8 +715,8 @@ pub fn window(
             });
         });
     if !open {
-        if st.dirty && !d.asking {
-            d.asking = true;
+        if st.dirty {
+            d.asking = !d.asking;
         } else {
             out = Some(Outcome::Cancel);
         }
@@ -886,7 +887,7 @@ pub(crate) fn layout_probe(tab: usize) -> crate::layout_contract::Probe {
         asking: false,
         fault: None,
     };
-    let st = Status { in_project: true, dirty: true, elements: 12, families: vec![] };
+    let st = Status { in_project: true, dirty: true, elements: Some(12), families: vec![] };
     crate::layout_contract::probe("param_editor", |ctx| {
         let _ = window(ctx, &th, Units::Metric, &mut d, &st);
     })

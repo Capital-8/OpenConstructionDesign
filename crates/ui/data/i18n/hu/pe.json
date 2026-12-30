@@ -1,5 +1,5 @@
 {
- "pe.apply_n": "Alkalmazás {n} elemre",
+ "pe.apply_n": "Alkalmaz (elemek: {n})",
  "pe.apply": "Alkalmaz",
  "pe.unsaved": "Nem mentett módosítások",
  "pe.no_elements": "Nincs ilyen típusú elem: a modell nem változik.",
