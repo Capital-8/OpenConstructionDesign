@@ -92,7 +92,7 @@ impl EditorApp {
         let button_w = self.sh.theme.d().control + 4.0 + ui.spacing().item_spacing.x;
         // a phone bar: the names give way first, then the mark, so that Undo and Redo stay
         let tight = {
-            let mark_and_menu = 22.0 + ddc_ui::theme::space::XXXL + ddc_ui::theme::space::LG * 2.0;
+            let mark_and_menu = 22.0 + ddc_ui::theme::space::XXXL + ddc_ui::theme::space::LG * 3.0;
             full.left() + mark_and_menu + button_w * 2.0 > group_left
         };
         if !tight {
