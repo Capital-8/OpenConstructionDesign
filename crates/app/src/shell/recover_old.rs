@@ -54,40 +54,64 @@ pub(super) fn take(folder: &Path, project: &Path) -> bool {
     failed == 0
 }
 
-fn put_by(folder: &Path, project: &Path, snap: &Path) -> bool {
-    if contained(snap, project) {
-        return archive(snap).is_ok();
-    }
+/// The swept work at `snap` is older than `project`: names its owner, for [`gather`] to take it.
+pub(crate) fn note_older(folder: &Path, snap: &Path, project: &Path) -> bool {
+    let Some(name) = snap.file_name() else { return false };
     let dir = folder.join(OLD_DIR);
-    let Some(to) = snap.file_name().map(|n| dir.join(n)) else { return false };
-    if to.exists() || std::fs::create_dir_all(&dir).is_err() {
-        return false;
-    }
     let whose = project.display().to_string();
-    // first: a snapshot without its note is nobody's
-    ddc_io::fsutil::replace_durably_bytes(&note_of(&to), whose.as_bytes()).is_ok()
-        && std::fs::rename(snap, &to).is_ok()
+    std::fs::create_dir_all(&dir).is_ok()
+        && ddc_io::fsutil::replace_durably_bytes(&note_of(&dir.join(name)), whose.as_bytes()).is_ok()
 }
 
-/// The file went on from the last step of the snapshot and holds its drawings: nothing would be
-/// lost with it. Whatever cannot be read counts as not contained.
+/// Takes the snapshots in `folder` that have a note already. One that cannot be moved stays in the
+/// ordinary offer of work without a file.
+pub(super) fn gather(folder: &Path) {
+    for e in std::fs::read_dir(folder.join(OLD_DIR)).into_iter().flatten().flatten() {
+        let name = e.file_name().to_string_lossy().into_owned();
+        let Some(snap) = name.strip_suffix(".project").map(|n| folder.join(n)) else { continue };
+        let whose = std::fs::read_to_string(e.path()).unwrap_or_default();
+        if snap.is_file() && !whose.is_empty() {
+            put_by(folder, Path::new(&whose), &snap);
+        }
+    }
+}
+
+fn put_by(folder: &Path, project: &Path, snap: &Path) -> bool {
+    let Some(to) = snap.file_name().map(|n| folder.join(OLD_DIR).join(n)) else { return false };
+    if contained(snap, project) {
+        let _ = std::fs::remove_file(note_of(&to));
+        return archive(snap).is_ok();
+    }
+    // the note first: a snapshot without it is nobody's
+    !to.exists() && note_older(folder, snap, project) && std::fs::rename(snap, &to).is_ok()
+}
+
+/// The file stands exactly where the snapshot does and holds its drawings: nothing would be lost
+/// with it. A file with more steps may hold ones the window had undone, so it does not count, and
+/// neither does whatever cannot be read.
 fn contained(snap: &Path, file: &Path) -> bool {
-    const LAST: &str = "SELECT EXISTS(SELECT 1 FROM saved.op o JOIN \
-        (SELECT seq, stamp, length(inv) AS n FROM main.op ORDER BY seq DESC LIMIT 1) s \
-        ON o.seq=s.seq AND o.stamp=s.stamp AND length(o.inv)=s.n WHERE s.stamp<>0)";
+    const SAME: &str = "SELECT EXISTS(SELECT 1 FROM main.op) \
+        AND NOT EXISTS(SELECT 1 FROM main.op WHERE coalesce(stamp, 0)=0) \
+        AND NOT EXISTS(SELECT seq, stamp, length(inv) FROM main.op EXCEPT SELECT seq, stamp, length(inv) FROM saved.op) \
+        AND NOT EXISTS(SELECT seq, stamp, length(inv) FROM saved.op EXCEPT SELECT seq, stamp, length(inv) FROM main.op)";
     const DRAWN: &str = "SELECT EXISTS(SELECT 1 FROM main.sqlite_schema WHERE type='table' AND name='underlay')";
     const MISSING: &str = "SELECT EXISTS(SELECT * FROM main.underlay EXCEPT SELECT * FROM saved.underlay)";
     let ask = || -> rusqlite::Result<bool> {
         let db = rusqlite::Connection::open_with_flags(snap, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         db.execute("ATTACH ?1 AS saved", [file.to_string_lossy()])?;
         let yes = |sql: &str| db.query_row(sql, [], |r| r.get::<_, bool>(0));
-        Ok(yes(LAST)? && !(yes(DRAWN)? && yes(MISSING)?))
+        Ok(yes(SAME)? && !(yes(DRAWN)? && yes(MISSING)?))
     };
     ask().unwrap_or(false)
 }
 
-/// All of them in one list, newest first, not checked yet.
+/// All of them in one list, newest first, not checked yet. What a file holds by now is archived.
 pub(super) fn list(folder: &Path) -> Option<Recover> {
+    listed(folder, &|snap, file| contained(snap, file) && archive(snap).is_ok())
+}
+
+/// [`list`] without the snapshots `gone` answers for, given with their project.
+fn listed(folder: &Path, gone: &dyn Fn(&Path, &Path) -> bool) -> Option<Recover> {
     let dir = folder.join(OLD_DIR);
     let mut r = Recover { file: dir.clone(), folder: folder.to_path_buf(), ..Default::default() };
     for e in std::fs::read_dir(&dir).into_iter().flatten().flatten() {
@@ -97,7 +121,7 @@ pub(super) fn list(folder: &Path) -> Option<Recover> {
         let path = e.path();
         let note = std::fs::read_to_string(note_of(&path)).unwrap_or_default();
         let project = (!note.is_empty()).then(|| PathBuf::from(note));
-        if project.as_deref().is_some_and(|p| contained(&path, p)) && archive(&path).is_ok() {
+        if project.as_deref().is_some_and(|p| gone(&path, p)) {
             continue;
         }
         let file_time = project.as_deref().and_then(file_time_of);
@@ -109,9 +133,9 @@ pub(super) fn list(folder: &Path) -> Option<Recover> {
     (!r.snaps.is_empty()).then_some(r)
 }
 
-/// Those of `project`, for a file that cannot be read any more.
+/// Those of `project`, a file that is damaged: a copy of what it holds is wanted now.
 pub(super) fn of(folder: &Path, project: &Path) -> Vec<SnapInfo> {
-    list(folder).and_then(|r| r.only(project)).map_or_else(Vec::new, |r| r.snaps)
+    listed(folder, &|_, _| false).and_then(|r| r.only(project)).map_or_else(Vec::new, |r| r.snaps)
 }
 
 impl Recover {
@@ -243,6 +267,72 @@ mod tests {
         assert!(!bound.is_old() && bound.snaps.len() == 1, "only the newer edits");
         assert!(queue[0].is_old() && queue[0].snaps.len() == 1);
         assert_eq!(std::fs::read(&p).unwrap(), b"saved later");
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The window died, somebody saved the file, and only then the program starts again.
+    #[test]
+    fn a_file_saved_before_the_next_start_gives_the_same_offer() {
+        let (d, work, auto) = scratch("before");
+        let p = d.join("p.ddc");
+        std::fs::write(&p, b"first").unwrap();
+        let w = work.join("1-0-1.ddc");
+        let mut m = ddc_model::Model::open_working(w.to_str().unwrap()).unwrap();
+        m.add_level("edit", 3.0).unwrap();
+        drop(m);
+        crate::project::write_note(&w, Some(&p));
+        saved(&p, b"saved later");
+        assert!(crate::project::sweep_dir(&work, &auto).kept.is_empty());
+        for start in 1..=2 {
+            let found = pending_recoveries(&auto);
+            assert_eq!(found.len(), 1, "start {start}: once, not also as work of no file");
+            assert!(found[0].is_old());
+            assert_eq!(found[0].whose(), (Some(p.clone()), file_time_of(&p)), "its name and both dates");
+        }
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The window had only undone steps the file still holds: that is work too.
+    #[test]
+    fn undone_steps_are_not_taken_for_edits_the_file_holds() {
+        let (d, work, auto) = scratch("undone");
+        let p = d.join("p.ddc");
+        let w = work.join("1-0-1.ddc");
+        let mut m = ddc_model::Model::open_working(w.to_str().unwrap()).unwrap();
+        m.add_level("one", 3.0).unwrap();
+        m.add_level("two", 6.0).unwrap();
+        let file = std::fs::read(m.autosave_as(&d.join("full.ddc"), 1).unwrap()).unwrap();
+        m.undo().unwrap();
+        drop(m);
+        crate::project::write_note(&w, Some(&p));
+        assert!(crate::project::sweep_dir(&work, &auto).kept.is_empty());
+        saved(&p, &file);
+        let found = pending_recoveries(&auto);
+        assert!(found.len() == 1 && found[0].is_old());
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// The file is damaged later: its dialog lists these edits too, whatever the file still says,
+    /// and Later there leaves them in their own list.
+    #[test]
+    fn the_dialog_of_a_damaged_file_leaves_them_in_their_list() {
+        use super::super::recover_win::{all_for, hold_snapshots, settle_recovery};
+        let (d, work, auto) = scratch("damaged");
+        let p = d.join("p.ddc");
+        died(&work, &auto, "1-0-1", &p);
+        saved(&p, b"saved later");
+        let snap = pending_recoveries(&auto).pop().unwrap().snaps[0].path.clone();
+        // readable steps, equal to the snapshot's: still a copy worth showing
+        std::fs::write(&p, std::fs::read(&snap).unwrap()).unwrap();
+        let r = all_for(&auto, &p).expect("listed");
+        assert_eq!(r.snaps[0].path, snap);
+        std::fs::write(&p, b"damaged").unwrap();
+        for _ in 0..4 {
+            assert_eq!(hold_snapshots(&auto, &r.snaps), 0);
+            settle_recovery(&auto, Some(&p));
+        }
+        assert!(snap.exists());
+        assert!(pending_recoveries(&auto).pop().is_some_and(|r| r.is_old()), "still offered");
         let _ = std::fs::remove_dir_all(d);
     }
 

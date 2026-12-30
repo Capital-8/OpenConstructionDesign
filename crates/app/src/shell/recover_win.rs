@@ -552,6 +552,7 @@ pub fn settle_recovery(folder: &Path, project: Option<&Path>) {
 /// Dialogs for all unresolved projects; a promise with nothing left to offer is cleared. Edits
 /// older than their files come in one list of their own, shown last.
 pub fn pending_recoveries(folder: &Path) -> Vec<Recover> {
+    recover_old::gather(folder);
     let mut v: Vec<Recover> = undecided(folder)
         .into_iter()
         .filter_map(|p| {
@@ -755,7 +756,8 @@ pub fn hold_snapshots(folder: &Path, snaps: &[SnapInfo]) -> usize {
     }
     snaps
         .iter()
-        .filter(|s| !is_held(&s.path))
+        // edits older than their file wait where they are, whichever dialog showed them
+        .filter(|s| !is_held(&s.path) && !recover_old::holds(&s.path))
         .filter(|s| match s.path.file_name() {
             Some(name) => std::fs::rename(&s.path, dir.join(name)).is_err(),
             None => true,
