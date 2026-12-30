@@ -279,6 +279,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("boundary_link_auto", "goes with boundary_link"),
     ("view_gfx", "project level"),
     ("view_hand", "project level"),
+    ("view_hidden", "project level"),
     ("view_template", "project level"),
     ("view_filter", "project level"),
     ("object_style", "project level"),

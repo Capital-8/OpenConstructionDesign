@@ -386,6 +386,7 @@ pub mod elem_api;
 mod underlay_store;
 mod view_gfx;
 mod view_hand;
+mod view_hidden;
 mod view_render;
 mod views;
 pub mod views_axes;

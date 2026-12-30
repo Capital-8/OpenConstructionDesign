@@ -49,6 +49,8 @@
  "iso.isolate": "Isolasi sementara",
  "iso.hide": "Disembunyikan sementara",
  "iso.apply": "Terapkan ke tampilan",
+ "iso.hidden_count": "Tersembunyi di tampilan ini: {n}",
+ "iso.show_all": "Tampilkan semua",
  "flt.title": "Saring",
  "flt.only": "Hanya ini",
  "flt.all": "Semua",

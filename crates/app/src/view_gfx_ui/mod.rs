@@ -160,6 +160,13 @@ impl GfxLayer {
                 }
             }
         }
+        // hidden by hand in this view, panels and kinds without view graphics too
+        for (table, id) in m.view_hidden(v).unwrap_or_default() {
+            hide.extend(crate::isolate::sel_of_row(&table, id));
+            if let Some(k) = PART_KINDS.iter().find(|k| kind_table(**k) == Some(table.as_str())) {
+                hide_parts.insert((*k, id));
+            }
+        }
         let mats: HashMap<String, (Option<Color32>, String)> = m
             .material_rows()
             .unwrap_or_default()

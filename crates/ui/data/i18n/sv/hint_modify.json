@@ -49,6 +49,8 @@
  "iso.isolate": "Tillfällig isolering",
  "iso.hide": "Tillfälligt dold",
  "iso.apply": "Tillämpa på vy",
+ "iso.hidden_count": "Dolt i den här vyn: {n}",
+ "iso.show_all": "Visa alla",
  "flt.title": "Filtrering",
  "flt.only": "Endast denna",
  "flt.all": "Alla",

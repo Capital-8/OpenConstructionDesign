@@ -48,6 +48,8 @@
  "iso.isolate": "Aislamiento temporal",
  "iso.hide": "Ocultado temporalmente",
  "iso.apply": "Aplicar a la vista",
+ "iso.hidden_count": "Ocultos en esta vista: {n}",
+ "iso.show_all": "Mostrar todo",
  "flt.title": "Filtro",
  "flt.only": "Solo este",
  "flt.all": "Todos",
