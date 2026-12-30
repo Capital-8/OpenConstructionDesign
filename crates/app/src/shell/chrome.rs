@@ -960,7 +960,7 @@ mod tests {
     #[test]
     fn narrow_title_bar_keeps_the_names_clear_of_the_view_buttons() {
         for lang in [Lang::En, Lang::De, Lang::Ar] {
-            for w in [320.0_f32, 360.0, 390.0, 768.0] {
+            for w in [320.0_f32, 360.0, 390.0, 430.0, 768.0] {
                 let mut a = app();
                 a.sh.cat.lang = lang;
                 let ctx = egui::Context::default();
