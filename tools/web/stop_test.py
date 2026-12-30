@@ -324,11 +324,27 @@ def undo_under_another_alphabet(p):
     return walls(p) == all_ and p.alive(), [f"walls {all_}, 1 cut, after Ctrl+Z {walls(p)}", *p.errs]
 
 
+def a_lost_graphics_context_is_said(p):
+    p.edit()
+    lost = p.g.evaluate("""() => { const x = document.getElementById("ddc").getContext("webgl2")
+        ?.getExtension("WEBGL_lose_context"); x?.loseContext(); return !!x; }""")
+    p.g.wait_for_timeout(2500)
+    box = p.g.locator(NOTICE)
+    said = box.count() == 1
+    if said:
+        p.errs.clear()
+        box.locator("button").click()
+        p.g.wait_for_timeout(1500)
+        p.started()
+    return lost and said and p.alive(), [f"context lost {lost}, notice {said}", *p.errs]
+
+
 CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
     an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop,
     a_late_sample_does_not_replace_the_work, another_open_tab_keeps_its_copies, without_locks_work_survives_a_reload, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
     undo_under_another_alphabet,
+    a_lost_graphics_context_is_said,
 )
 
 
