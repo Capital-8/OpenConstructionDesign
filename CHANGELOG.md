@@ -3,7 +3,7 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
-## 2.1.5 (2026-12-29)
+## 2.1.5 (2026-12-30)
 
 ### What changes in existing projects
 
@@ -16,6 +16,8 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - German rules: the program no longer ships outdoor design temperatures, outdoor air rates and the minimum door height, as none was read in a free official source; existing German projects show these fields without a shipped value, so enter your own. Buildings generated anew use our own assumptions until you do (30 m3/h per person plus 2.1 m3/h per m2 of outdoor air, -15 C in winter, 32 C in summer), marked "please check".
 - Automatic dimensions on existing plans now also include the openings of partitions. Hand-placed dimensions without a style and imported drawings already in a project look as before.
 - Sections fill walls and slabs of other levels in the colour and hatch of their material.
+- In projects with feet and inches, area and volume values typed by hand into your own parameters were stored as square or cubic metres. They now show their true size, about 10.8 times (area) or 35.3 times (volume) the number you typed: please check these values and type them again.
+- Railings now have a bottom rail 10 cm above the floor, so railings in existing projects look slightly different and their volume is a little larger.
 
 ### Dimensions, tags and notes
 
@@ -45,6 +47,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 - Doors and windows name the rooms they lead from and to; cells can be coloured by a condition; elements of linked models can be listed. A total over blank cells names the rows it covers.
 - Project parameters have a formula, a default value and a tooltip, and the types angle, material and reference.
+- Clicking into a schedule cell and leaving it no longer rounds the stored value.
 
 ### MEP and IFC
 
@@ -85,7 +88,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - With a door or window selected, the ribbon tab is named after it and offers Edit wall, Distribute and Demolish; the right-click menu can flip it.
 - A 3D tool pressed from the plan opens in 3D, and a drawing tool started over a sheet opens the view it draws in; before, both did nothing you could see.
 - With a duct or pipe run selected, the fitting window button is on the ribbon. A refused group edit keeps its list.
-- The automatic update check asks at most once in 24 hours, failed attempts too; its message stays clear of questions and start cards.
+- At start, OpenConstructionDesign asks GitHub at most once a day whether a newer version is out; before, it asked for your permission first. No version, system or project data is sent, and you can switch the check off in Settings. If you already switched it off, it stays off.
 - Reinforcing bars go into OBJ and GLB files only when asked for.
 - A very large selection in 3D is highlighted instead of outlined, and schedules on small windows still show rows.
 - A drawing set asked in a language keeps it on its own sheets and in the CAD export; the project keeps its language.
