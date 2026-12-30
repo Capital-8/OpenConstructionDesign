@@ -101,6 +101,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Browser, install and interface
 
+- Column headers of a schedule are no longer cut short by the edge of the window, and open whole.
 - Browser version: files open and save in every window, saved projects and IFC match the desktop, and the online demo opens offline after one visit.
 - Windows installer (unsigned, per user) with icon and languages that asks to close a running program; disk images for Mac (beta); Linux AppImage for x86_64 and aarch64.
 - Enter presses the focused button, walk keys work on every keyboard layout, the window returns to its place on monitors of different scaling.
