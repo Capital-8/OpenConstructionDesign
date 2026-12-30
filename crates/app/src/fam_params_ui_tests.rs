@@ -150,3 +150,14 @@ fn a_group_member_is_named_as_one() {
     let p = if p.text.iter().any(|t| t.contains("Bay")) { p } else { h.frame(vec![]) };
     assert!(p.text.iter().any(|t| t.contains("Bay")), "{:?}", p.text);
 }
+
+#[test]
+fn a_formula_offers_no_way_around_the_pinned() {
+    let mut h = Hand::new();
+    h.ed.model.pin(&[("comp", h.ids[2])]).unwrap();
+    h.enter("Width", "=900mm");
+    let p = h.frame(vec![]);
+    let offered = |label: &str| p.controls.iter().any(|c| c.label == label);
+    assert!(offered("Change them too") && offered("Cancel"), "{:?}", p.text);
+    assert!(!offered("Without pinned"), "{:?}", p.text);
+}
