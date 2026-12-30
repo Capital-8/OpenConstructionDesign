@@ -79,3 +79,177 @@ export function lookOnlyNote(parent, { lang = "en", dark = false, onEdit, onClos
   parent.appendChild(box);
   return box;
 }
+
+// Touch: two fingers pinch and pan, a long press opens the context menu (the editor reads these as a
+// touchpad pinch, a two-finger scroll and a right click, so the page turns the fingers into those);
+// the properties and the remark of the selection are a sheet of the page, not of the canvas.
+const LONG_PRESS_PX = 10; // a finger that moves more is a drag, not a press
+const longPressMs = () => globalThis.__DDC_LONGPRESS_MS ?? 500;
+const HOLD_MS = 150; // hold: how long one finger waits for a second before the editor gets it
+
+/** Fingers on `target` (the editor's wrapper) for the canvas under it. One finger passes through
+ * (tap selects, drag draws); a finger held still opens the context menu; two fingers become a
+ * pinch and a pan that the editor reads as a touchpad (ctrl + wheel, pixel wheel), and the editor
+ * itself sees neither finger. Returns the function that takes the listeners off.
+ * `hold` (the standalone pages): the editor sees no finger at all. One finger reaches it as a mouse,
+ * a moment late, so a second finger finds nothing pressed or placed that would have to be undone. */
+export function attachTouch(target, canvas, { hold = false } = {}) {
+  if (!target?.addEventListener) return () => {}; // a page without this element, as in a test harness
+  const fingers = new Map(); // pointerId -> {x, y}
+  let pressed = null; // the single finger that may become a long press: {id, x, y, timer}
+  let spent = false; // this touch became a long press or a two-finger gesture: the rest of it is ours
+  let last = null; // centroid and spread at the previous move of a gesture
+
+  let held = null; // hold: the first finger, not yet told to the editor: {id, x, y, timer}
+  let drawing = null; // hold: the finger the editor has as its mouse: its id
+  let kind = "mouse"; // hold: what the last pointer was, so a pen keeps its touch events
+  const make = (Kind, type, init) => {
+    const ev = new (globalThis[Kind] || globalThis.MouseEvent)(type, { bubbles: true, cancelable: true, composed: true, ...init });
+    ev.ddcTouch = true; // ours: the listeners below let it pass
+    return ev;
+  };
+  const send = (Kind, type, init) => canvas.dispatchEvent(make(Kind, type, init));
+  const spread = () => {
+    const [a, b] = [...fingers.values()];
+    return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 };
+  };
+
+  const mouse = (Kind, type, x, y, buttons) =>
+    send(Kind, type, { clientX: x, clientY: y, screenX: x, screenY: y, pointerId: 1, pointerType: "mouse", isPrimary: true, button: 0, buttons });
+  const drop = () => {
+    clearTimeout(held?.timer);
+    held = null;
+  };
+  function give() {
+    const h = held;
+    if (!h) return;
+    drop();
+    drawing = h.id;
+    mouse("PointerEvent", "pointerdown", h.x, h.y, 1);
+  }
+  /** The editor's mouse lifts where it is and leaves, as a finger does. */
+  function lift(x, y) {
+    drawing = null;
+    mouse("PointerEvent", "pointerup", x, y, 0);
+    mouse("MouseEvent", "mouseleave", x, y, 0);
+  }
+
+  function longPress() {
+    const p = pressed;
+    pressed = null;
+    if (!p || fingers.size !== 1) return;
+    spent = true;
+    const at = { clientX: p.x, clientY: p.y, screenX: p.x, screenY: p.y };
+    // the finger lifts as a tap (selects what is under it), then the secondary button clicks there
+    give();
+    drawing = null;
+    send("PointerEvent", "pointerup", { ...at, pointerId: p.id, pointerType: "touch", isPrimary: true, button: 0, buttons: 0 });
+    send("PointerEvent", "pointerdown", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 2 });
+    send("PointerEvent", "pointerup", { ...at, pointerId: p.id + 1000, pointerType: "mouse", isPrimary: true, button: 2, buttons: 0 });
+    send("MouseEvent", "contextmenu", { ...at, button: 2, buttons: 0 });
+    globalThis.navigator?.vibrate?.(15);
+  }
+
+  const ours = (e) => e.ddcTouch || e.pointerType !== "touch";
+  const take = (e) => {
+    e.stopImmediatePropagation();
+    e.preventDefault?.();
+  };
+
+  const down = (e) => {
+    if (e.ddcTouch) return;
+    kind = e.pointerType;
+    if (ours(e) || (hold && e.target !== canvas)) return;
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (fingers.size === 1) {
+      spent = false;
+      clearTimeout(pressed?.timer);
+      pressed = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(longPress, longPressMs()) };
+      if (hold) {
+        held = { id: e.pointerId, x: e.clientX, y: e.clientY, timer: setTimeout(give, HOLD_MS) };
+        take(e);
+      }
+      return;
+    }
+    // a finger that already draws stays a drawing finger: undoing its press could place a point
+    if (hold && drawing !== null) return take(e);
+    drop();
+    // a second finger: the first one's press, already with the editor, is called off
+    if (fingers.size === 2) {
+      clearTimeout(pressed?.timer);
+      pressed = null;
+      if (!spent && !hold) {
+        const [id, f] = [...fingers.entries()][0];
+        send("PointerEvent", "pointercancel", { pointerId: id, pointerType: "touch", isPrimary: true, clientX: f.x, clientY: f.y });
+      }
+      spent = true;
+      last = spread();
+    }
+    take(e);
+  };
+  const move = (e) => {
+    if (ours(e) || !fingers.has(e.pointerId)) return;
+    const f = fingers.get(e.pointerId);
+    f.x = e.clientX;
+    f.y = e.clientY;
+    if (pressed && Math.hypot(f.x - pressed.x, f.y - pressed.y) > LONG_PRESS_PX) {
+      clearTimeout(pressed.timer);
+      pressed = null;
+      give();
+    }
+    if (hold && drawing === e.pointerId) {
+      mouse("MouseEvent", "mousemove", f.x, f.y, 1);
+      return take(e);
+    }
+    if (!spent) return hold ? take(e) : undefined;
+    take(e);
+    if (fingers.size !== 2 || !last) return;
+    const now = spread();
+    const at = { clientX: now.x, clientY: now.y, screenX: now.x, screenY: now.y, deltaMode: 0 };
+    // the wheel carries no place: the view under the fingers is the one the pointer is over
+    if (hold) mouse("MouseEvent", "mousemove", now.x, now.y, 0);
+    // content follows the fingers: a pixel wheel the other way, and a pinch as ctrl + wheel (out is negative)
+    if (now.x !== last.x || now.y !== last.y) send("WheelEvent", "wheel", { ...at, deltaX: last.x - now.x, deltaY: last.y - now.y });
+    if (now.d !== last.d) send("WheelEvent", "wheel", { ...at, ctrlKey: true, deltaX: 0, deltaY: (hold ? -100 : -200) * Math.log(now.d / last.d) });
+    last = now;
+  };
+  const up = (e) => {
+    if (ours(e) || !fingers.has(e.pointerId)) return;
+    fingers.delete(e.pointerId);
+    clearTimeout(pressed?.timer);
+    pressed = null;
+    if (hold) {
+      if (held?.id === e.pointerId && e.type === "pointerup") give();
+      drop();
+      if (drawing === e.pointerId) lift(e.clientX, e.clientY);
+      else if (spent && fingers.size === 0 && last) mouse("MouseEvent", "mouseleave", last.x, last.y, 0);
+    }
+    const mine = spent || hold;
+    if (fingers.size === 0) {
+      spent = false;
+      last = null;
+    }
+    if (mine) take(e);
+  };
+  // touch events of a gesture would reach the editor's own touch reading as well: not those either
+  const touch = (e) => {
+    if (!e.ddcTouch && (hold ? kind === "touch" && e.target === canvas : spent || fingers.size > 1)) take(e);
+  };
+  // Safari tells a pinch on a trackpad by gesture events and would zoom the page with it
+  let scale = 1;
+  const gesture = (e) => {
+    e.preventDefault?.();
+    if (e.type === "gesturechange" && fingers.size === 0 && e.scale > 0 && e.scale !== scale) {
+      send("WheelEvent", "wheel", { clientX: e.clientX, clientY: e.clientY, deltaMode: 0, ctrlKey: true, deltaX: 0, deltaY: -200 * Math.log(e.scale / scale) });
+    }
+    scale = e.type === "gesturechange" ? e.scale : 1;
+  };
+  const opts = { capture: true, passive: false };
+  const on = [["gesturestart", gesture], ["gesturechange", gesture], ["gestureend", gesture], ["pointerdown", down], ["pointermove", move], ["pointerup", up], ["pointercancel", up], ["touchstart", touch], ["touchmove", touch], ["touchend", touch], ["touchcancel", touch]];
+  for (const [t, f] of on) target.addEventListener(t, f, opts);
+  return () => {
+    clearTimeout(pressed?.timer);
+    drop();
+    for (const [t, f] of on) target.removeEventListener(t, f, opts);
+  };
+}

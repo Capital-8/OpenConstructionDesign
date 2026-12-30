@@ -17,7 +17,8 @@
   // #m=... is a shared read-only model (share.js), opened in view-only mode
   import init, { WebEditor } from "./pkg/ddc_web_editor.js";
   // without the file the editor starts all the same
-  const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {} } = await import("./device.js").catch(() => ({}));
+  const { lookOnly = () => navigator.maxTouchPoints > 0 && !matchMedia("(any-pointer: fine)").matches, lookOnlyNote = () => {}, attachTouch = () => {} } = await import("./device.js").catch(() => ({}));
+  attachTouch(document.body, document.getElementById("ddc"), { hold: true });
   const q = new URLSearchParams(location.search);
   const t0 = performance.now();
   const wasm = await init();
