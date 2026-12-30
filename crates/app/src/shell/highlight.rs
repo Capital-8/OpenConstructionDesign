@@ -22,11 +22,20 @@ const REST_ALPHA: f32 = 0.5;
 const REST_FADE: f32 = 0.6;
 /// How far a chosen element goes to the accent colour.
 const CHOSEN_TINT: f32 = 0.75;
+/// How long changed elements stay marked, in seconds.
+const FLASH_S: f64 = 0.9;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Item {
     pub sel: Sel,
     pub level: Option<i64>,
+}
+
+#[derive(Clone, Copy)]
+enum Flash {
+    /// Asked for; the clock starts with the next frame.
+    Asked,
+    Until(f64),
 }
 
 #[derive(Default)]
@@ -44,6 +53,8 @@ struct State {
     owes: bool,
     /// Just set: a show that plays ends.
     fresh: bool,
+    /// A short mark after a change, without the header line.
+    flash: Option<Flash>,
     /// Counts changes of the highlighted set, for the frame cache.
     stamp: u64,
     /// Counts frames made: their revision for the renderer.
@@ -99,8 +110,38 @@ pub fn set(ed: &Editor, label: String, acts: Vec<Act>) {
         s.stamp = s.stamp.wrapping_add(1);
         (s.acts, s.label, s.items, s.next, s.fresh) = (acts, label, items, 0, true);
         (s.revision, s.selection) = (ed.revision, ed.selection.clone());
+        s.flash = None;
         s.owes |= std::mem::take(&mut s.only);
     });
+}
+
+/// Marks the changed elements of the rows `acts` for a moment. A highlight the person set stays,
+/// and with reduced motion nothing blinks.
+pub fn flash(ed: &Editor, acts: Vec<Act>) {
+    if active() && with(|s| s.flash.is_none()) {
+        return;
+    }
+    set(ed, String::new(), acts);
+    with(|s| s.flash = Some(Flash::Asked));
+}
+
+/// Ends the flash when its time is up.
+fn run_flash(ctx: &egui::Context, flash: Flash) {
+    if ddc_ui::theme::of(ctx).reduced_motion {
+        return clear();
+    }
+    let now = ctx.input(|i| i.time);
+    let until = match flash {
+        Flash::Asked => now + FLASH_S,
+        Flash::Until(t) => t,
+    };
+    if now >= until {
+        clear();
+        ctx.request_repaint();
+    } else {
+        with(|s| s.flash = Some(Flash::Until(until)));
+        ctx.request_repaint_after(std::time::Duration::from_secs_f64(until - now));
+    }
 }
 
 /// The elements of the rows, each once. Every table is read once, however many types the rows
@@ -358,6 +399,9 @@ pub(crate) fn bar(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
     }
     let (label, items, selection, next, only) =
         with(|s| (s.label.clone(), s.items.clone(), s.selection.clone(), s.next, s.only));
+    if let Some(flash) = with(|s| s.flash) {
+        return run_flash(ctx, flash);
+    }
     if items.is_empty() {
         return;
     }
@@ -510,6 +554,28 @@ mod tests {
         assert_eq!((f.tint[0].k, f.tint[1].k), (REST_FADE, CHOSEN_TINT));
         clear();
         assert!(!active());
+    }
+
+    #[test]
+    fn a_flash_ends_by_itself_and_leaves_a_set_highlight_alone() {
+        let (ctx, _) = crate::layout_contract::driven_ctx();
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        walls(&mut a.ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wtype: i64 = a.ed.model.sql().query_row("SELECT wtype FROM wall", [], |r| r.get(0)).unwrap();
+        let row = vec![Act::Type(Fam::Wall, wtype)];
+        let at = |time| egui::RawInput { time: Some(time), ..Default::default() };
+        clear();
+        flash(&a.ed, row.clone());
+        let _ = ctx.run(at(10.0), |cx| bar(&mut a, cx));
+        assert!(active());
+        let _ = ctx.run(at(10.5), |cx| bar(&mut a, cx));
+        assert!(active());
+        let _ = ctx.run(at(11.0), |cx| bar(&mut a, cx));
+        assert!(!active());
+        set(&a.ed, "Wall".into(), row.clone());
+        flash(&a.ed, vec![]);
+        assert!(shows(&row));
+        clear();
     }
 
     #[test]
