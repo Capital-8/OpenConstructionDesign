@@ -1107,11 +1107,44 @@ pub(crate) fn select_row(ed: &mut Editor, act: Act) {
     }
 }
 
+/// "1200\u{d7}6000": two lengths in the units of the project.
+fn two_sizes(a: f64, b: f64) -> String {
+    let u = crate::units::active_units();
+    format!("{}\u{d7}{}", crate::units::edit_length(a, u), crate::units::edit_length(b, u))
+}
+
+/// Width and length of a ramp, sides of the box around a shaft.
+fn core_size(m: &Model, kind: &str, id: i64) -> Option<String> {
+    if kind == "ramp" {
+        let s = m.ramp(id).ok()?;
+        let len = s.path.windows(2).map(|w| (w[1].0 - w[0].0).hypot(w[1].1 - w[0].1)).sum();
+        return Some(two_sizes(s.width, len));
+    }
+    let ring = m.shaft(id).ok()?.ring;
+    let side = |v: Vec<f64>| {
+        let (lo, hi) = v.iter().fold((f64::MAX, f64::MIN), |r, x| (r.0.min(*x), r.1.max(*x)));
+        (hi - lo).max(0.0)
+    };
+    (!ring.is_empty()).then(|| two_sizes(side(ring.iter().map(|p| p.0).collect()), side(ring.iter().map(|p| p.1).collect())))
+}
+
+/// `name` with the level of the row's element after it.
+fn on_level(levels: &[(i64, String)], name: String, act: &Act) -> String {
+    match act {
+        Act::Select(_, Some(l)) => levels
+            .iter()
+            .find(|x| x.0 == *l)
+            .map_or(name.clone(), |x| format!("{name} \u{b7} {}", x.1)),
+        _ => name,
+    }
+}
+
 /// Project ramps and zones, separators of the current level.
 fn core_elements(ed: &Editor) -> Vec<Node> {
     use crate::tr;
     let m = &ed.model;
     let mut out = vec![];
+    let levels = rows2(m, "SELECT id, name FROM level");
     let ramps = m.all_ramps().unwrap_or_default();
     if !ramps.is_empty() {
         out.push(node(
@@ -1123,12 +1156,10 @@ fn core_elements(ed: &Editor) -> Vec<Node> {
                 .map(|(id, _)| {
                     let label = tr("core_tools.browser.ramp", &[("id", id.to_string().as_str())]);
                     let broken = matches!(m.ramp_problem(*id), Ok(Some(_)));
-                    node(
-                        label,
-                        if broken { "⚠" } else { "" },
-                        core_act(ed, "ramp", *id),
-                        vec![],
-                    )
+                    let act = core_act(ed, "ramp", *id);
+                    let size = core_size(m, "ramp", *id).unwrap_or_default();
+                    let note = if broken { format!("⚠ {size}") } else { size };
+                    node(on_level(&levels, label, &act), note, act, vec![])
                 })
                 .collect(),
         ));
@@ -1162,7 +1193,8 @@ fn core_elements(ed: &Editor) -> Vec<Node> {
                 .iter()
                 .map(|id| {
                     let label = tr("shaft_tool.browser.shaft", &[("id", id.to_string().as_str())]);
-                    node(label, "", core_act(ed, "shaft", *id), vec![])
+                    let act = core_act(ed, "shaft", *id);
+                    node(on_level(&levels, label, &act), core_size(m, "shaft", *id).unwrap_or_default(), act, vec![])
                 })
                 .collect(),
         ));
@@ -3027,6 +3059,9 @@ mod tests {
             ramps.kids[0].act,
             Act::Select(sel("ramp", r).unwrap(), Some(b))
         );
+        let label = crate::tr("core_tools.browser.ramp", &[("id", r.to_string().as_str())]);
+        assert_eq!(ramps.kids[0].label, format!("{label} \u{b7} B"), "the level tells ramps apart");
+        assert!(ramps.kids[0].right.ends_with(&two_sizes(1.2, 40.0)), "{}", ramps.kids[0].right);
         assert_eq!(
             zones.kids[0].act,
             Act::Select(sel("zone", z).unwrap(), Some(c))

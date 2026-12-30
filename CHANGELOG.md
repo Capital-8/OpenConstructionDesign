@@ -39,6 +39,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - "All types": Enter takes the typed name, Esc drops it.
 - The type window of walls, floors, roofs and ceilings lists all types beside the layers, with a search, a picture of the layers and the number of uses. Changing the type with unsaved edits asks first.
 - Library: a star on a card keeps the family among the favourites; favourites and recently used families stand over the sources.
+- Ramps and shafts in the project browser name their level and size.
 
 ### What changes in existing projects
 
