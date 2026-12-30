@@ -25,7 +25,7 @@
  "mcp.set.state_off": "Av",
  "mcp.set.state_on": "Lyssnar på {addr}",
  "mcp.set.state_starting": "Startar",
- "mcp.set.title": "AI-agentåtkomst",
+ "mcp.set.title": "Anslut AI-agent",
  "mcp.set.token": "Åtkomsttoken",
  "mcp.set.token_off": "Slå på för att få en token",
  "mcp.set.status": "Läge",

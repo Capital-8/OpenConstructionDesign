@@ -25,7 +25,7 @@
  "mcp.set.state_off": "خاموش",
  "mcp.set.state_on": "در حال گوش دادن روی {addr}",
  "mcp.set.state_starting": "در حال شروع",
- "mcp.set.title": "دسترسی عامل هوش مصنوعی",
+ "mcp.set.title": "اتصال عامل هوش مصنوعی",
  "mcp.set.token": "کلید",
  "mcp.set.token_off": "برای گرفتن کلید روشن کنید",
  "mcp.set.status": "وضعیت",

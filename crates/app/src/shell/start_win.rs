@@ -912,7 +912,7 @@ impl EditorApp {
             let (th, c) = (&s.theme, &s.cat);
             ui.add_space(space::XS);
             let (title, sub) = (c.t("cmd.ai.mcp_settings"), c.t("start.connect_sub"));
-            if shell_kit::action_row(ui, th, &mut s.icons, "spark", &title, &sub, "", false).clicked() {
+            if shell_kit::action_row(ui, th, &mut s.icons, "links", &title, &sub, "", false).clicked() {
                 *act = Some(Act::Run("ai.mcp_settings"));
             }
         }

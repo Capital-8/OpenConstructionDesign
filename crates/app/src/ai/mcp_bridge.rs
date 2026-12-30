@@ -717,6 +717,9 @@ struct BridgeUi {
     token_shown: Option<String>,
     /// The AI client the setup is copied for.
     client: Client,
+    /// The person's first client that reached this server: the server itself forgets a
+    /// quiet one, and "waiting" would come back.
+    seen: Option<String>,
     allow: Arc<AtomicBool>,
     feed: Vec<agent_view::FeedRow>,
     /// The agent the journal is narrowed to; `None` shows all.
@@ -731,6 +734,14 @@ struct BridgeUi {
     /// The connection check that is running on its own thread, and the last one that finished.
     check_rx: Option<mpsc::Receiver<ddc_ai::mcp::check::Report>>,
     check: Option<ddc_ai::mcp::check::Report>,
+}
+
+/// Keeps the first client that is not our own connection check.
+fn note_client(seen: &mut Option<String>, clients: &[ClientSeen]) {
+    if seen.is_none() {
+        let real = clients.iter().find(|c| c.name != ddc_ai::mcp::check::KEY_NAME);
+        *seen = real.map(|c| c.name.clone());
+    }
 }
 
 impl BridgeUi {
@@ -778,11 +789,13 @@ impl BridgeUi {
         });
         self.bridge = None;
         self.token_shown = None;
+        self.seen = None;
     }
 
     /// Immediate: the old token stops working now and the new one is not shown.
     fn revoke(&mut self, ed: &Editor) -> Result<(), String> {
         self.token_shown = None;
+        self.seen = None;
         match &self.bridge {
             Some(b) => with_session(|s| b.revoke(s.as_ref(), ed)),
             None => mcp::issue_token(ddc_ai::secret::default_store().as_ref())
@@ -916,6 +929,7 @@ impl BridgeUi {
             return;
         };
         let clients = bridge.clients();
+        note_client(&mut self.seen, &clients);
         let waiting = with_session(|s| s.as_ref().and_then(|u| u.agent_waiting()));
         let drafts = with_session(|s| s.as_ref().map_or(0, |u| u.agent_writes_waiting()));
         if !bar_visible(!clients.is_empty(), waiting.is_some(), drafts > 0) {
@@ -1195,11 +1209,12 @@ impl BridgeUi {
 
     /// "Connected" is said only once a client of the person has reached the server: copying the
     /// setup or our own check is not that.
-    fn client_row(&self, ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang) {
+    fn client_row(&mut self, ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang) {
         let clients = self.bridge.as_ref().map(McpBridge::clients).unwrap_or_default();
-        match clients.iter().find(|c| c.name != ddc_ai::mcp::check::KEY_NAME) {
-            Some(c) => {
-                let name = fmt::clip(&fmt::text(&c.name), 40);
+        note_client(&mut self.seen, &clients);
+        match &self.seen {
+            Some(seen) => {
+                let name = fmt::clip(&fmt::text(seen), 40);
                 let text = crate::tr_in(lang, "mcp.client.connected", &[("name", &name)]);
                 ui.horizontal(|ui| {
                     ui.add_space(LABEL_W);

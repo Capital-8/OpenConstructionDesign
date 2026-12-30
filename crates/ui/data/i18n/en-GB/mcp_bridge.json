@@ -25,7 +25,7 @@
  "mcp.set.state_off": "Off",
  "mcp.set.state_on": "Listening on {addr}",
  "mcp.set.state_starting": "Starting",
- "mcp.set.title": "AI agent access",
+ "mcp.set.title": "Connect AI agent",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Turn on to get a token",
  "mcp.set.status": "Status",

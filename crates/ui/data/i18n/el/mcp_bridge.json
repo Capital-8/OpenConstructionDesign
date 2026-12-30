@@ -25,7 +25,7 @@
  "mcp.set.state_off": "Ανενεργό",
  "mcp.set.state_on": "Ακούει στη διεύθυνση {addr}",
  "mcp.set.state_starting": "Εκκίνηση",
- "mcp.set.title": "Πρόσβαση πρακτόρων AI",
+ "mcp.set.title": "Σύνδεση πράκτορα AI",
  "mcp.set.token": "Διακριτικό",
  "mcp.set.token_off": "Ενεργοποιήστε για να λάβετε token",
  "mcp.set.status": "Κατάσταση",

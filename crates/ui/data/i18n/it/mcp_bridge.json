@@ -25,7 +25,7 @@
  "mcp.set.state_off": "Spento",
  "mcp.set.state_on": "In ascolto su {addr}",
  "mcp.set.state_starting": "Avvio in corso",
- "mcp.set.title": "Accesso degli agenti IA",
+ "mcp.set.title": "Collega agente IA",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Accendi per ottenere un token",
  "mcp.set.status": "Stato",

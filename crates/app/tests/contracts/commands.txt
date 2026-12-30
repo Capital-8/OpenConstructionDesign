@@ -233,7 +233,7 @@ ai.audit | P P | - | ? | ? | todo |
 ai.what_sent | P P | - | ? | ? | todo |
 ai.mcp_confirm | P P | - | ? | ? | todo |
 ai.mcp_revoke | P P | - | ? | ? | todo |
-ai.mcp_settings | P P | - | ? | ? | todo |
+ai.mcp_settings | P R | - | ? | ? | todo |
 file.save_copy | P P | - | ? | ? | todo |
 mod.apply_hide | P C M | * | 0 | once | run |
 mod.select_similar_project | P C M | - | 0 | once | run |

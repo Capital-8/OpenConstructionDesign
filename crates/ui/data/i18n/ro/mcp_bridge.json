@@ -25,7 +25,7 @@
  "mcp.set.state_off": "Oprit",
  "mcp.set.state_on": "Ascultă pe {addr}",
  "mcp.set.state_starting": "Pornire",
- "mcp.set.title": "Acces pentru agenții AI",
+ "mcp.set.title": "Conectează un agent AI",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Pornește pentru a obține un token",
  "mcp.set.status": "Stare",

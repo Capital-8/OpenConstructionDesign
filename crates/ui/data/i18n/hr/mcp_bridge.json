@@ -25,7 +25,7 @@
  "mcp.set.state_off": "Isključeno",
  "mcp.set.state_on": "Sluša na {addr}",
  "mcp.set.state_starting": "Pokretanje",
- "mcp.set.title": "Pristup AI agenata",
+ "mcp.set.title": "Poveži AI agenta",
  "mcp.set.token": "Token",
  "mcp.set.token_off": "Uključi za dobivanje tokena",
  "mcp.set.status": "Status",
