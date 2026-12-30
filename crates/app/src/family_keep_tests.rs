@@ -151,7 +151,7 @@ fn a_change_in_the_library_comes_into_the_project_as_one_step_and_keeps_its_type
     h.click("family_keep.take");
     let text = |h: &Hand| project_text(&h.a.ed.model, NAME).unwrap().1;
     assert!(text(&h).contains("350mm") && text(&h).contains("Mine"), "{}", text(&h));
-    assert_eq!(h.state(), Kept::ProjectNewer, "only the project has the type Mine");
+    assert_eq!(h.state(), Kept::Differ, "the type Mine was never in both");
     h.a.ed.undo();
     assert!(!text(&h).contains("350mm") && text(&h).contains("Mine"), "one step back");
 }
@@ -169,6 +169,27 @@ fn keep_both_leaves_the_librarys_version_and_adds_another_name() {
     assert_eq!(names, [NAME, "Slim Shelf 2"]);
     assert!(all.iter().find(|f| f.0 == NAME).unwrap().1.contains("500mm"));
     assert!(all.iter().find(|f| f.0 != NAME).unwrap().1.contains("300mm"));
+    // once more adds nothing and names the copy that is there
+    h.click("family_keep.both");
+    assert_eq!(h.library().len(), 2);
+    let said = h.a.sh.cat.tf("family_keep.kept", &[("name", "Slim Shelf 2")]);
+    assert_eq!(h.a.ed.status.as_deref(), Some(said.as_str()));
+    h.change(700.0);
+    h.click("family_keep.both");
+    assert_eq!(h.library().len(), 3, "another content is another copy");
+}
+
+#[test]
+fn the_library_is_read_again_only_after_a_change() {
+    let h = Hand::new("memo");
+    let path = complib::keep_in_user_dir(&h.dir, SHELF).unwrap();
+    let first = complib::own_families();
+    assert!(std::rc::Rc::ptr_eq(&first, &complib::own_families()), "nothing changed, nothing read");
+    // by another program
+    std::fs::write(&path, SHELF.replace("300mm", "1300mm")).unwrap();
+    assert!(complib::own_families()[0].1.contains("1300mm"));
+    complib::change_in_user_dir(&h.dir, &path, NAME, None).unwrap();
+    assert!(complib::own_families().is_empty());
 }
 
 #[test]

@@ -356,8 +356,21 @@ fn replace(dir: &Path, own: &Own, text: &str) -> Result<PathBuf, String> {
     Ok(file)
 }
 
-/// Adds `text` under the first free name after its own; the new name.
-fn beside(m: &Model, dir: &Path, name: &str, text: &str) -> Result<(String, PathBuf), String> {
+/// The copy of `text` that an earlier "Keep both" left under `name` and a number.
+fn copy_of(dir: &Path, name: &str, text: &str) -> Option<String> {
+    let shape = |t: &str| make_family::named(t, name, None).ok().and_then(|t| Shape::of(&t));
+    let want = shape(text)?;
+    let numbered = |n: &str| n.strip_prefix(name).and_then(|r| r.strip_prefix(' ')).is_some_and(|r| r.parse::<u32>().is_ok());
+    let all = complib::user_families(dir).0;
+    all.into_iter().find(|(f, def, _)| numbered(&f.name) && shape(def).as_ref() == Some(&want)).map(|f| f.0.name)
+}
+
+/// Adds `text` under the first free name after its own; the new name and file. A copy that is
+/// there already is named instead, without a file.
+fn beside(m: &Model, dir: &Path, name: &str, text: &str) -> Result<(String, Option<PathBuf>), String> {
+    if let Some(there) = copy_of(dir, name, text) {
+        return Ok((there, None));
+    }
     let mut taken: HashSet<String> = complib::user_families(dir).0.into_iter().map(|f| f.0.name.to_lowercase()).collect();
     taken.extend(ddc_model::library().unwrap_or_default().into_iter().map(|f| f.name.to_lowercase()));
     taken.extend(m.families().unwrap_or_default().into_iter().map(|f| f.1.to_lowercase()));
@@ -367,7 +380,7 @@ fn beside(m: &Model, dir: &Path, name: &str, text: &str) -> Result<(String, Path
     let uid = ddcf::uid_for(&ddcf::fmt(&text).unwrap_or_else(|_| text.clone()));
     let text = ddcf::replace_uid(&text, &uid).unwrap_or(text);
     let path = complib::keep_in_user_dir(dir, &text)?;
-    Ok((new, path))
+    Ok((new, Some(path)))
 }
 
 /// Families of a file that My library has with another content.
@@ -400,7 +413,9 @@ pub(crate) fn take_in(m: &Model, dir: &Path, fams: &[Entry], how: Option<How>) -
         let done = if how == Some(How::Both) {
             beside(m, dir, &e.fam.name, &e.def).map(|(new, path)| {
                 names.iter_mut().filter(|n| **n == e.fam.name).for_each(|n| *n = new.clone());
-                added.push(path);
+                if let Some(p) = path {
+                    added.push(p);
+                }
             })
         } else {
             replace(dir, &own, &e.def).map(|_| put.push((e.fam.name.clone(), own)))
@@ -485,10 +500,8 @@ fn write_taken(ed: &mut Editor, lang: Lang, name: &str, def: &str) {
     match ed.run_op(f) {
         Ok(()) => {
             ed.status = Some(c.tf("browser.family_loaded", &[("name", name)]));
-            // types only the project has stay, so the common state is the library's text itself
-            if let (Some(dir), Some(l)) = (complib::user_dir(), Shape::of(def)) {
-                note_common(&ed.model, &dir, name, &l.print());
-            }
+            // with types only the project has, both are still not the same
+            note_if_same(ed, name);
         }
         Err(e) => {
             ed.status = Some(c.tf("browser.family_load_failed", &[("name", name), ("e", &crate::said(&e))]));

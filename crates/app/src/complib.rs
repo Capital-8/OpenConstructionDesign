@@ -6,9 +6,11 @@
 //! loading it writes), a hash of definition and type values (the thumbnail key) and its
 //! readiness per output format, computed from what each exporter writes for it.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ddc_geom::component::{Family, FamilyType, Lod};
@@ -161,6 +163,7 @@ pub fn read_user_dir(dir: &Path) -> (Vec<Entry>, Vec<String>) {
 /// Writes a family text as a new file of the library folder `dir`. A family the folder already
 /// holds by that name is never replaced.
 pub fn keep_in_user_dir(dir: &Path, def: &str) -> Result<PathBuf, String> {
+    forget_own();
     let text = def.replace("\r\n", "\n");
     let f = Family::parse(&text).map_err(|e| e.to_string())?;
     if format!("\n{text}").contains("\n---") {
@@ -203,6 +206,7 @@ pub fn in_user_dir(dir: &Path, name: &str) -> bool {
 /// family is taken out. Other families of the file stay, a file left empty is removed. The new
 /// text is written beside the file first, so a failed write leaves the old one whole.
 pub fn change_in_user_dir(dir: &Path, path: &Path, name: &str, def: Option<&str>) -> Result<(), String> {
+    forget_own();
     if path.parent() != Some(dir) {
         return Err("not a file of the library folder".into());
     }
@@ -592,6 +596,63 @@ pub fn import_into_user_dir(dir: &Path, fams: &[Entry]) -> Result<Vec<PathBuf>, 
     Ok(done)
 }
 
+/// How long a look at the library folder counts: a tool asks on every frame it draws.
+#[cfg(not(test))]
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::from_secs(2);
+#[cfg(test)]
+const LOOK_AGAIN: std::time::Duration = std::time::Duration::ZERO;
+
+type OwnFamilies = Rc<Vec<(Family, String, PathBuf)>>;
+
+struct OwnMemo {
+    dir: PathBuf,
+    looked: web_time::Instant,
+    state: u64,
+    all: OwnFamilies,
+}
+
+thread_local!(static OWN: RefCell<Option<OwnMemo>> = const { RefCell::new(None) });
+
+/// Names, sizes and times of the files in `dir`.
+fn folder_state(dir: &Path) -> u64 {
+    let entries = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    let mut all: Vec<_> = entries
+        .filter_map(|e| {
+            let m = e.metadata().ok()?;
+            Some((e.path(), m.len(), m.modified().ok()))
+        })
+        .collect();
+    all.sort();
+    let mut h = DefaultHasher::new();
+    all.hash(&mut h);
+    h.finish()
+}
+
+/// The person's own families, read again only when the folder has changed.
+pub(crate) fn own_families() -> OwnFamilies {
+    let Some(dir) = user_dir() else { return Rc::default() };
+    OWN.with(|o| {
+        let mut o = o.borrow_mut();
+        let known = o.as_ref().filter(|m| m.dir == dir);
+        if let Some(m) = known.filter(|m| m.looked.elapsed() < LOOK_AGAIN) {
+            return m.all.clone();
+        }
+        let state = folder_state(&dir);
+        let all = match known.filter(|m| m.state == state) {
+            Some(m) => m.all.clone(),
+            None => Rc::new(user_families(&dir).0),
+        };
+        // the time after the look: a slow folder is not asked again at once
+        *o = Some(OwnMemo { dir, looked: web_time::Instant::now(), state, all: all.clone() });
+        all
+    })
+}
+
+/// This program has changed the library: the next question reads it again.
+pub(crate) fn forget_own() {
+    OWN.with(|o| *o.borrow_mut() = None);
+}
+
 /// As `read_user_dir`, the texts only: no body is built.
 pub fn user_families(dir: &Path) -> (Vec<(Family, String, PathBuf)>, Vec<String>) {
     let mut out = vec![];
@@ -676,9 +737,8 @@ pub fn def_of(m: &Model, name: &str) -> Option<String> {
     if let Ok(Some(id)) = m.family_id(name) {
         return m.family_def(id).ok();
     }
-    let mine = user_dir().and_then(|d| user_families(&d).0.into_iter().find(|f| f.0.name == name));
-    if let Some((_, def, _)) = mine {
-        return Some(def);
+    if let Some((_, def, _)) = own_families().iter().find(|f| f.0.name == name) {
+        return Some(def.clone());
     }
     let mut all = ddc_model::library_sources().into_iter();
     all.find(|s| Family::parse(s).is_ok_and(|f| f.name == name)).map(str::to_string)
@@ -704,7 +764,7 @@ pub fn type_labels(m: &Model) -> Vec<String> {
         }
         seen.insert(name);
     }
-    let user: Vec<Family> = user_dir().map(|d| user_families(&d).0).unwrap_or_default().into_iter().map(|f| f.0).collect();
+    let user: Vec<Family> = own_families().iter().map(|f| f.0.clone()).collect();
     let own: HashSet<String> = user.iter().map(|f| f.name.clone()).collect();
     let built = ddc_model::library().unwrap_or_default().into_iter().filter(|f| !own.contains(&f.name));
     let fams = built.chain(user);
