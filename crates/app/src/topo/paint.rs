@@ -77,7 +77,7 @@ fn build_item(m: &Model, id: i64, name: String, interval: f64, major: u32) -> It
     let b = match m.topo_built_shared(id) {
         Ok(b) => b,
         Err(e) => {
-            it.error = Some(e.to_string());
+            it.error = Some(crate::said(&e));
             return it;
         }
     };

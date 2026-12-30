@@ -1724,7 +1724,7 @@ fn save_draft(ed: &mut Editor, cat: &Catalog, st: &mut State, replace: bool) {
             s.msg = Some((false, cat.tf("fe.saved", &[("name", &name)])));
         }
         Ok(ddc_model::DocSave::NameTaken(_)) => st.clash = Some(s.serial),
-        Err(e) => s.msg = Some((true, e.to_string())),
+        Err(e) => s.msg = Some((true, crate::said(&e))),
     }
 }
 
@@ -1771,7 +1771,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                     st.docs.push(Session::new(FamDoc::new(def), Some(id)));
                     st.active = st.docs.len() - 1;
                 }
-                Err(e) => ed.status = Some(e.to_string()),
+                Err(e) => ed.status = Some(crate::said(&e)),
             }
         }
         Action::OpenDraft(id) => match ed.model.fam_doc(id) {
@@ -1786,7 +1786,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                 st.docs.push(s);
                 st.active = st.docs.len() - 1;
             }
-            Err(e) => ed.status = Some(e.to_string()),
+            Err(e) => ed.status = Some(crate::said(&e)),
         },
         Action::Embed(id) => {
             let Some(s) = st.docs.get_mut(st.active) else {
@@ -1797,7 +1797,7 @@ fn act(ed: &mut Editor, cat: &Catalog, st: &mut State, a: Action) {
                     let r = s.doc.add_nested(&def);
                     s.apply(cat, r);
                 }
-                Err(e) => s.msg = Some((true, e.to_string())),
+                Err(e) => s.msg = Some((true, crate::said(&e))),
             }
         }
         Action::SaveDraft => save_draft(ed, cat, st, false),

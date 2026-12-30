@@ -755,7 +755,7 @@ fn header(ui: &mut egui::Ui, th: &ddc_ui::Theme, i: usize, head: Rect, many: boo
         Some(Pick::Detail(d)) => cx.panes.panes[i].detail = d,
         Some(Pick::ViewDetail(v, d)) => {
             if let Err(e) = cx.ed.run_op(crate::view_gfx_ui::detail_op(v, d)) {
-                cx.ed.status = Some(e.to_string());
+                cx.ed.status = Some(crate::said(&e));
             }
         }
         Some(Pick::Layout(l)) => {

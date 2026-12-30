@@ -225,7 +225,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                             .and_then(|v| v.last().map(|x| x.0));
                     msg(a, "v3d.msg.saved");
                 }
-                Err(err) => a.ed.status = Some(err.to_string()),
+                Err(err) => a.ed.status = Some(crate::said(&err)),
             }
         }
         Action::Overwrite(id) => {
@@ -243,7 +243,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                     a.view.nav.current = Some(id);
                     msg(a, "v3d.msg.saved");
                 }
-                Err(err) => a.ed.status = Some(err.to_string()),
+                Err(err) => a.ed.status = Some(crate::said(&err)),
             }
         }
         Action::Rename(id, name) => {
@@ -256,7 +256,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 m.update_view3d(id, &s)
             }));
             if let Err(err) = r {
-                a.ed.status = Some(err.to_string());
+                a.ed.status = Some(crate::said(&err));
             }
         }
         Action::Delete(id) => match a.ed.run_op(op(move |m| m.delete_view3d(id))) {
@@ -276,7 +276,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 a.ed.status = Some(a.sh.cat.tf("v3d.msg.deleted_named", &[("name", &name)]));
                 a.ed.offer_undo();
             }
-            Err(err) => a.ed.status = Some(err.to_string()),
+            Err(err) => a.ed.status = Some(crate::said(&err)),
         },
         Action::Restore(id) => {
             let Ok(s) = a.ed.model.view3d(id) else {

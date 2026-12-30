@@ -94,7 +94,7 @@ pub fn tr(ru: bool, key: &str) -> String {
 pub fn err_text(ru: bool, e: &ddc_model::Error) -> String {
     match e {
         ddc_model::Error::Invalid(k) if k.starts_with("e3d.err.") || k.starts_with("mep.err.") => tr(ru, k),
-        e => e.to_string(),
+        e => crate::said(e),
     }
 }
 

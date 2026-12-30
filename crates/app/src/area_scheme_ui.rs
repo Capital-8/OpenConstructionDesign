@@ -49,7 +49,7 @@ pub fn choose(ed: &mut Editor, c: Choice) {
         Choice::Floor => ed.show_floor_plan(),
     };
     if let Err(e) = r {
-        ed.status = Some(e.to_string());
+        ed.status = Some(crate::said(&e));
     }
 }
 

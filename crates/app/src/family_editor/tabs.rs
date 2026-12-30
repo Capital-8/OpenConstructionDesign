@@ -482,7 +482,7 @@ fn types(
                 {
                     match ddc_model::fs::read_to_string(&p) {
                         Ok(t) => s.f.csv = catalog::strip_bom(&t).to_string(),
-                        Err(e) => s.msg = Some((true, e.to_string())),
+                        Err(e) => s.msg = Some((true, crate::fault::io(&e))),
                     }
                 }
             }
@@ -511,7 +511,7 @@ fn types(
                         plan,
                     });
                 }
-                Err(e) => s.msg = Some((true, e.to_string())),
+                Err(e) => s.msg = Some((true, crate::fault::table(&e))),
             }
         }
     });

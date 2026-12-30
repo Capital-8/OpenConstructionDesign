@@ -130,7 +130,7 @@ impl Norms {
             }
             Err(e) => {
                 self.rules.clear();
-                self.load_error = Some(e.to_string());
+                self.load_error = Some(crate::said(&e));
                 self.chosen = None;
             }
         }
@@ -160,7 +160,7 @@ impl Norms {
                 }
                 Err(e) => {
                     self.rules.clear();
-                    self.load_error = Some(e.to_string());
+                    self.load_error = Some(crate::said(&e));
                 }
             }
         }

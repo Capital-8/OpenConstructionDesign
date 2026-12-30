@@ -356,7 +356,7 @@ pub fn apply(ed: &mut Editor, d: &mut WallTypeDraft, ru: bool) -> bool {
     };
     let resized = d.resized_walls();
     if let Err(e) = ed.run_op(op) {
-        d.error = Some(e.to_string());
+        d.error = Some(crate::said(&e));
         return false;
     }
     let n = resized.to_string();

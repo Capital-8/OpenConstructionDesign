@@ -291,7 +291,7 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             if let Some(d) = crate::complib::user_dir() {
                 match ddc_model::fs::create_dir_all(&d) {
                     Ok(()) => crate::gfx::open_path(&d),
-                    Err(e) => app.ed.status = Some(e.to_string()),
+                    Err(e) => app.ed.status = Some(crate::fault::io(&e)),
                 }
             } else {
                 app.ed.status = Some(app.sh.cat.t("ux_library.from_file_off"));

@@ -296,7 +296,7 @@ fn exchange(
                 if let Some(p) = crate::file_pick::Dlg::new().add_filter("CSV", &["csv", "txt"]).pick_file_for("ui:size-csv") {
                     match ddc_model::fs::read_to_string(&p) {
                         Ok(x) => s.f.tb.csv = catalog::strip_bom(&x).to_string(),
-                        Err(e) => s.msg = Some((true, e.to_string())),
+                        Err(e) => s.msg = Some((true, crate::fault::io(&e))),
                     }
                 }
             }
@@ -346,7 +346,7 @@ pub(super) fn take(cat: &Catalog, s: &mut Session, f: &Family, length: &str) {
     };
     let old = f.tables.iter().find(|t| t.name == name);
     match import(f, old.map(|t| &**t), &name, &s.f.tb.keys, &s.f.tb.csv, length) {
-        Err(e) => s.msg = Some((true, e.to_string())),
+        Err(e) => s.msg = Some((true, crate::fault::table(&e))),
         Ok((t, warnings)) => {
             let r = s.doc.set_table(&t);
             let ok = r.is_ok();

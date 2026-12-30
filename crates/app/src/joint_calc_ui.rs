@@ -58,7 +58,7 @@ fn store(ed: &mut Editor, v: [f64; 4]) -> bool {
             true
         }
         Err(e) => {
-            ed.status = Some(e.to_string());
+            ed.status = Some(crate::said(&e));
             false
         }
     }

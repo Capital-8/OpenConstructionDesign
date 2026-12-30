@@ -727,7 +727,7 @@ impl BridgeUi {
     fn save(&mut self) {
         if let Some(p) = &self.path {
             if let Err(e) = self.settings.save_to(p) {
-                self.error = Some(e.to_string());
+                self.error = Some(crate::fault::io(&e));
             }
         }
     }

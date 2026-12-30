@@ -101,7 +101,7 @@ fn walls_sel(a: &mut EditorApp) -> Vec<i64> {
 fn apply(a: &mut EditorApp, r: Rec, ok: &str) {
     match a.ed.apply_ext(r) {
         Ok(()) => a.ed.status = Some(a.sh.cat.t(ok)),
-        Err(e) => a.ed.status = Some(e.to_string()),
+        Err(e) => a.ed.status = Some(crate::said(&e)),
     }
 }
 

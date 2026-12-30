@@ -1424,9 +1424,9 @@ fn cancelled_row(ui: &mut egui::Ui, cat: &ddc_ui::Catalog, th: &ddc_ui::Theme, k
     .inner
 }
 
-/// A height for a sentence that says "m" itself.
-fn metres(cat: &ddc_ui::Catalog, v: f64, decimals: usize) -> String {
-    crate::units::fmt_num_lang(v, decimals, cat.lang)
+/// A height of the scan with its unit, in the units of the project.
+fn height(cat: &ddc_ui::Catalog, v: f64, u: crate::units::Units) -> String {
+    crate::units::display_length_lang(v, u, cat.lang)
 }
 
 /// Plan slice, floors to make levels at, and the deviation of the model from the scan.
@@ -1444,7 +1444,7 @@ fn work(
     ui.separator();
     let mut on = slice_on();
     let (lo, hi) = crate::pointcloud_fit::BAND;
-    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &metres(cat, lo, 1)), ("hi", &metres(cat, hi, 1))]);
+    let tip = cat.tf("pointcloud.slice_tip", &[("lo", &height(cat, lo, crate::units::active_units())), ("hi", &height(cat, hi, crate::units::active_units()))]);
     ddc_ui::widgets::checkbox(ui, th, &mut on, &cat.t("pointcloud.slice_on")).on_hover_text(tip);
     if on != slice_on() {
         set_slice_on(on);
@@ -1483,7 +1483,7 @@ fn work(
     }
     for &z in floors.iter().take(12) {
         ui.horizontal(|ui| {
-            ui.label(cat.tf("pointcloud.floor_at", &[("z", &metres(cat, z, 2))]));
+            ui.label(cat.tf("pointcloud.floor_at", &[("z", &height(cat, z, crate::units::active_units()))]));
             let (l, t) = (cat.t("pointcloud.floor_add"), cat.t("pointcloud.floor_add_tip"));
             if Button::secondary(&l).tooltip(&t, "").show(ui, th).clicked() {
                 act.level_at = Some(z);
@@ -1577,9 +1577,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn panel_heights_use_the_decimal_mark_of_the_language() {
-        let de = ddc_ui::Catalog::new(ddc_ui::Lang::De);
-        assert!(metres(&de, 2.8, 2).starts_with("2,8"), "{}", metres(&de, 2.8, 2));
+    fn panel_heights_follow_the_project_units() {
+        use crate::units::Units;
+        let en = ddc_ui::Catalog::new(ddc_ui::Lang::En);
+        assert!(height(&en, 2.8, Units::Metric).ends_with("mm"), "{}", height(&en, 2.8, Units::Metric));
+        let feet = height(&en, 3.048, Units::Imperial);
+        assert!(feet.contains('\''), "{feet}");
+        for key in ["pointcloud.floor_at", "pointcloud.slice_tip"] {
+            for &lang in ddc_ui::Lang::ALL {
+                let text = ddc_ui::Catalog::new(lang).t(key);
+                for unit in ["} m", "} \u{43c}"] {
+                    assert!(!text.contains(unit), "{}: {text}", lang.code());
+                }
+            }
+        }
     }
 
     fn entry(n: usize, rgb: bool) -> Entry {

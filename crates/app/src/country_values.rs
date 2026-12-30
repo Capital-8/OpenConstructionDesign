@@ -228,7 +228,7 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
                     w.texts = d.fields.iter().map(|f| own_text(f, &cx)).collect();
                     w.cache = Some((at, Arc::new(d)));
                 }
-                Err(e) => w.msg = Some(e.to_string()),
+                Err(e) => w.msg = Some(crate::said(&e)),
             }
         }
         crate::ui_kit::Dialog::new("country.values", cat.t("country.title"), crate::ui_kit::DialogSize::Wide)
@@ -273,7 +273,7 @@ fn save_office(app: &mut EditorApp) {
     let text = match app.ed.model.own_country_values() {
         Ok(own) => office_text(&own),
         Err(e) => {
-            app.country_values.msg = Some(e.to_string());
+            app.country_values.msg = Some(crate::said(&e));
             return;
         }
     };

@@ -430,7 +430,7 @@ pub fn frame(w: &mut OptionsWin, a: &mut EditorApp, ctx: &egui::Context) {
         w.rev = Some(key);
         match a.ed.model.option_sets() {
             Ok(v) => w.sets = v,
-            Err(e) => w.error = Some(e.to_string()),
+            Err(e) => w.error = Some(crate::said(&e)),
         }
     }
     let mut acts = vec![];

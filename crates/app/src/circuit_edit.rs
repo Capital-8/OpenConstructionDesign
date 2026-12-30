@@ -306,7 +306,7 @@ fn refresh(w: &mut CircuitEdit, m: &Model, rev: u64) {
     match load_rows(m) {
         Ok(l) => w.cache = Some((rev, Arc::new(l))),
         Err(e) => {
-            w.msg = Some(e.to_string());
+            w.msg = Some(crate::said(&e));
             return;
         }
     }
