@@ -18,6 +18,24 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Sections fill walls and slabs of other levels in the colour and hatch of their material.
 - In projects with feet and inches, area and volume values typed by hand into your own parameters were stored as square or cubic metres. They now show their true size, about 10.8 times (area) or 35.3 times (volume) the number you typed: please check these values and type them again.
 - Railings now have a bottom rail 10 cm above the floor, so railings in existing projects look slightly different and their volume is a little larger.
+- Beams at columns: a beam that meets a column at a slant or on a slope now ends on the face of the column instead of square to itself, so it no longer stands in the column on one side and leaves a gap on the other. The volume stays the same for level beams centred on their line; it changes a little for sloping beams and for beams set off to one side of their line.
+- Curtain walls: where the last field or row is too narrow for its mullion beside the edge mullion, only the edge mullion is built and the panels end at it; before, the two stood in each other and both were counted. This also holds for a grid line you placed that close to the end. Such walls get a shorter mullion length and a slightly different panel and glass area, and a panel or door in a field with no width left is no longer counted; panel types, doors and mullions you set there are kept and show again when the field is made wider. A panel that has no room is named in the warnings.
+- Corners of walls of unequal height: two such walls nearly in line now end on a common mitre instead of leaving a small hole, and a thin higher wall on a much thicker lower one now runs through to its far face in full. At points where three or more walls meet nearly in line, the walls no longer stand in each other. Volumes and areas of such walls change slightly, also in existing projects.
+- The notice about figures of an older version now also names small changes, from 0.5 % on or when the value shown changes, gives the sum of each kind before and after, and says when figures of curtain walls differ from those of the older version, also after the project was saved without the recompute.
+- Windows at corners of walls: a window reaching past the end of its wall at a corner could be taken off the schedule volume with more than it really cuts; the volume of such walls can get slightly larger, also in existing projects.
+- Stairs and railings: flights now meet a landing thinner than one riser, so the volume of such stairs grows by 4 to 5 %; stringers reach the landing; closed railings and railings that step up at a landing no longer count one post twice.
+- Floors: two openings that touch in one corner are now both cut, so area and volume of such floors get smaller. Roofs with equal slopes over T and U plans have no doubled faces inside. Three or more beams meeting without a column no longer stand in each other, so their volumes change a little.
+- Curtain wall figures change as soon as an old project is opened; beam figures change only after the recompute. Values set by hand stay.
+- Family rules: a value that breaks a rule of its family is now refused with the reason; before, it was stored.
+- A project upgraded by 2.1.5 no longer opens in 2.1.4 and older; those versions say so and leave the file unchanged. 2.1.5 keeps the previous version of the file as a backup when it upgrades it.
+- Walls under a sloping slab are now measured to the slab, so their height, area and volume can be smaller than before.
+- Fixed: when a storey's power was planned in parts, the later circuits could be left unconnected to their board (shown as not routed in the panel schedule); existing projects are not changed on opening, so delete that board's wiring on the storey and plan it again.
+- Curved curtain walls with a short last field can have one mullion fewer, so their mullion length and panel area change when such a project is opened; straight curtain walls are not affected by this.
+- The preliminary structural estimate takes the weight, sections and bars of a layered wall from the layer that carries it, so its results for such walls can differ from 2.1.4.
+- IFC: models placed far from the origin, as with survey coordinates, are measured correctly now, so volumes there can differ slightly and cuts that were missing from the IFC file are written.
+- IFC: columns, beams and braces now follow a site that another program has moved, when the file is read.
+- IFC: properties without a set name, such as a note or a door's mark, are now written into the source IFC file; where two properties share a name, both are kept.
+- Exports from the command line and by agents use the file extension of their format.
 
 ### Dimensions, tags and notes
 
