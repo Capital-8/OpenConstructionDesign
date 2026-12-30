@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "Không có loại nào khớp",
  "type_dialog.rt.no_other_types_in": "Không có loại nào khác trong danh mục này",
  "type_dialog.rt.not_replaced": "loại chưa được thay thế: {e}",
+ "type_dialog.rt.only_diff": "Chỉ khác biệt",
+ "type_dialog.rt.same": "Hai loại có cùng giá trị",
  "type_dialog.rt.nothing": "chưa thay đổi gì",
  "type_dialog.rt.one_operation_a_single": "Một thao tác: một lần Ctrl+Z sẽ hoàn tác",
  "type_dialog.rt.pick_a_type": "— chọn một loại —",

@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "일치하는 유형 없음",
  "type_dialog.rt.no_other_types_in": "이 범주에 다른 유형이 없습니다",
  "type_dialog.rt.not_replaced": "유형이 바뀌지 않음: {e}",
+ "type_dialog.rt.only_diff": "차이점만",
+ "type_dialog.rt.same": "두 유형의 값이 같습니다",
  "type_dialog.rt.nothing": "변경된 내용 없음",
  "type_dialog.rt.one_operation_a_single": "작업 하나: Ctrl+Z 한 번으로 실행 취소됩니다",
  "type_dialog.rt.pick_a_type": "— 유형을 고르십시오 —",

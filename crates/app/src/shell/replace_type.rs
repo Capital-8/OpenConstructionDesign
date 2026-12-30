@@ -5,6 +5,7 @@
 //! operation (one undo step), summary in the status bar.
 use super::browser::Act;
 use super::type_dialog::{self, Fam};
+use super::type_diff;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::ui_kit as kit;
 use ddc_model::Model;
@@ -24,10 +25,13 @@ pub struct Replace {
     pub project: bool,
     /// Snapshot for the window (no SQL every frame): key, type name, targets, instances, level.
     cache: Option<Snapshot>,
+    /// The two types side by side, of the snapshot and the type it was read for.
+    facts: Option<(Key, i64, Vec<type_diff::Fact>)>,
+    only_diff: bool,
 }
 
-/// (key, source type, targets, "N elem. on M lvl." or empty, level name).
-type Snapshot = (Key, String, Vec<(i64, String)>, String, String);
+/// (key, source type, targets, "N elem. on M lvl." or empty, level name, instances).
+type Snapshot = (Key, String, Vec<(i64, String)>, String, String, usize);
 
 /// Model connection, its changes, revision, level, "whole project".
 type Key = (usize, u64, u64, i64, bool);
@@ -51,6 +55,8 @@ pub fn open(act: Act) {
             to: None,
             project: true,
             cache: None,
+            facts: None,
+            only_diff: true,
         })
     });
 }
@@ -418,11 +424,19 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
             targets(m, r.act),
             pv,
             ed.level_name(),
+            insts.len(),
         ));
     }
-    let Some((_, from, tg, pv, level_name)) = r.cache.clone() else {
+    let Some((_, from, tg, pv, level_name, n)) = r.cache.clone() else {
         return;
     };
+    match r.to {
+        Some(to) if r.facts.as_ref().is_none_or(|f| f.0 != key || f.1 != to) => {
+            r.facts = Some((key, to, type_diff::compare(m, r.act, to, ru)));
+        }
+        None => r.facts = None,
+        _ => {}
+    }
     // the type was deleted: close
     if from.is_empty() {
         OPEN.with(|o| *o.borrow_mut() = None);
@@ -445,6 +459,10 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
             kit::labeled_row(ui, tr("type_dialog.rt.with"), |ui| {
                 pick_type(ui, th, ru, &tg, &mut r.to)
             });
+        }
+        if let Some((_, _, facts)) = &r.facts {
+            type_diff::table(ui, th, ru, facts, &mut r.only_diff);
+            ui.add_space(space::SM);
         }
         kit::labeled_row(ui, tr("type_dialog.rt.where"), |ui| {
             let here = format!("{} ({level_name})", tr("type_dialog.rt.in_view"));
@@ -469,7 +487,11 @@ pub fn show(ctx: &egui::Context, th: &Theme, ru: bool, ed: &mut Editor) {
         );
         kit::dialog_footer(ui, |ui| {
             let why = blocked(r.to, pv.is_empty(), ru);
-            ok = kit::primary_action(ui, tr("type_dialog.rt.replace"), why);
+            let go = match why {
+                None => format!("{} ({n})", tr("type_dialog.rt.replace")),
+                Some(_) => tr("type_dialog.rt.replace").to_string(),
+            };
+            ok = kit::primary_action(ui, &go, why);
             cancel = kit::cancel_button(ui, tr("type_dialog.rt.cancel")).clicked();
         });
     });

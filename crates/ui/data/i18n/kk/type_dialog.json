@@ -59,6 +59,8 @@
  "type_dialog.rt.no_match": "Сәйкес түр жоқ",
  "type_dialog.rt.no_other_types_in": "Бұл санатта басқа түрлер жоқ",
  "type_dialog.rt.not_replaced": "түр ауыстырылмады: {e}",
+ "type_dialog.rt.only_diff": "Тек айырмашылықтар",
+ "type_dialog.rt.same": "Екі түрдің мәндері бірдей",
  "type_dialog.rt.nothing": "ештеңе өзгерген жоқ",
  "type_dialog.rt.one_operation_a_single": "Бір операция: бір Ctrl+Z оны болдырмайды",
  "type_dialog.rt.pick_a_type": "— түрді таңдаңыз —",
