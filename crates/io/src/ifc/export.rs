@@ -1153,7 +1153,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
             let rise = top.map_or(w.height, |t| t.iter().fold(w.height, |m, p| m.max(p.1)));
             let lo = base.map_or(0.0, |b| b.iter().fold(0.0f64, |m, p| m.min(p.1)));
             let flat = vec![(0.0, w.height), (length, w.height)];
-            let clip = (!leaning && (top.is_some() || base.is_some())).then(|| {
+            let clip = (!leaning && across.is_none() && (top.is_some() || base.is_some())).then(|| {
                 let t = top.unwrap_or(&flat);
                 let b = base.map_or(&[][..], |b| &b[..]);
                 elevation_solid(&mut c, t, b, length, off0.abs() + total + 1.0, (0.0, 0.0), 0.0)
@@ -4092,7 +4092,7 @@ mod tests {
 
 
     #[test]
-    fn a_wall_outline_with_a_hole_is_extruded_across_and_a_mitred_one_is_cut() {
+    fn a_wall_outline_with_a_niche_is_extruded_across_and_a_mitred_one_is_cut() {
         use ddc_geom::sketch::ElevationProfile;
         let mut m = Model::open(":memory:").unwrap();
         let lv = m.add_level("L1", 0.0).unwrap();
@@ -4103,17 +4103,15 @@ mod tests {
         };
         let w = wall(&mut m, (0.0, 0.0), (6.0, 0.0));
         let outline = ElevationProfile {
-            outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 3.0), (0.0, 3.0)],
-            holes: vec![vec![(2.0, 1.0), (3.0, 1.0), (3.0, 2.0), (2.0, 2.0)]],
+            outer: vec![(0.0, 0.0), (6.0, 0.0), (6.0, 1.0), (5.0, 1.0), (5.0, 2.0), (6.0, 2.0), (6.0, 3.0), (0.0, 3.0)],
+            holes: vec![],
         };
         m.set_wall_profile(w, Some(&outline)).unwrap();
         let t = export_ifc(&m).unwrap();
-        assert!(t.contains("IFCARBITRARYPROFILEDEFWITHVOIDS("));
-        assert!(!t.contains(".DIFFERENCE."));
-        // a corner mitres the end: the hole is taken out of the body as built
+        assert!(!t.contains("IFCBOOLEANRESULT("), "the outline itself, nothing to clip or cut");
+        // a corner mitres the end: the niche is taken out of the body as built
         wall(&mut m, (6.0, 0.0), (6.0, 4.0));
         let t = export_ifc(&m).unwrap();
-        assert!(!t.contains("IFCARBITRARYPROFILEDEFWITHVOIDS("));
         assert!(t.contains(".DIFFERENCE."));
     }
 
