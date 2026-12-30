@@ -59,9 +59,9 @@ pub const REASON_LINK: &str = "ifc_patch.reason.link";
 
 /// Kinds whose geometry the exporter and importer carry through one product line, or through a
 /// whole and its aggregated parts (stairs and ramps).
-const GEOM_KINDS: [&str; 13] = [
+const GEOM_KINDS: [&str; 14] = [
     "wall", "opening", "slab", "col", "beam", "mesh", "roof", "ceiling", "room", "stair", "ramp",
-    "railing", "mass",
+    "railing", "mass", "iso_footing",
 ];
 /// Kinds whose exported shape is local to the product placement, with the columns that move only
 /// that placement. Stairs, railings and MEP runs are exported with world coordinates in the shape,
@@ -369,6 +369,7 @@ fn table_exists(model: &Model, t: &str) -> Result<bool, PatchError> {
 /// The `kind` of a stair is its shape, which its parts follow.
 fn is_link_field(table: &str, f: &str) -> bool {
     matches!(f, "wall" | "system") || (f == "kind" && table != "stair") || f.ends_with("type")
+        || (table == "iso_footing" && matches!(f, "col" | "material"))
 }
 
 /// Every changed column of a `kind` row moves only its placement.

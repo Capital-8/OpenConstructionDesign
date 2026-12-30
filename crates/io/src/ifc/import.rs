@@ -633,6 +633,8 @@ pub struct Plan {
     pub materials: Vec<PMaterial>,
     pub levels: Vec<PLevel>,
     pub types: Vec<PType>,
+    /// GlobalId of the IfcWallType of a type no wall uses, by index in `types`.
+    pub type_guids: Vec<(usize, String)>,
     pub walls: Vec<PWall>,
     pub openings: Vec<POpening>,
     pub slab_types: Vec<PType>,

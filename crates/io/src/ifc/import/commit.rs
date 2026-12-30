@@ -1523,6 +1523,14 @@ pub(in crate::ifc) fn commit_with_ctl(
         .iter()
         .map(|t| layered_type(db, &mut *lk.snaps, "wall_type", "wall_type_layer", "wtype", t))
         .collect::<Result<Vec<_>, _>>()?;
+    for (k, guid) in pl.type_guids.iter().filter(|(_, g)| crate::ifc::step::is_global_id(g)) {
+        lk.snaps.save(db, "prop", "ref", ty[*k])?;
+        exec(
+            db,
+            "INSERT OR IGNORE INTO prop(kind,ref,key,value,unit) VALUES ('wall_type',?1,?2,?3,'')",
+            params![ty[*k], super::TYPE_GID, guid],
+        )?;
+    }
     let sty = pl
         .slab_types
         .iter()
