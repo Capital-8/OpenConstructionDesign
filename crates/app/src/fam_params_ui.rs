@@ -353,8 +353,8 @@ fn scope(ui: &mut egui::Ui, v: &View, picked: &[Picked], ru: bool) -> bool {
             tr_str(ru, "fam_params.only_one").to_string()
         };
         ui.horizontal_wrapped(|ui| {
-            ui.radio_value(&mut own, false, all);
-            ui.radio_value(&mut own, true, only);
+            ui.radio_value(&mut own, false, all); // design-lint: widget
+            ui.radio_value(&mut own, true, only); // design-lint: widget
         });
         ui.data_mut(|d| d.insert_temp(id, own));
     } else {
