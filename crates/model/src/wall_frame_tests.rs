@@ -286,7 +286,11 @@ fn volume(m: &Model) -> f64 {
 #[test]
 fn a_split_across_a_profile_hole_leaves_a_recess_in_each_part() {
     let (mut m, w) = holed();
+    // the hole was written behind the model's back: two flips recompute and change nothing
+    m.flip_wall(w).unwrap();
+    m.flip_wall(w).unwrap();
     let (area, vol) = (profile(&m, w).area(), volume(&m));
+    assert!((vol - area * 0.2).abs() < 1e-9, "{vol}");
     let new = m.split_wall(w, 3.0).unwrap();
     let (a, b) = (profile(&m, w), profile(&m, new));
     assert!(
@@ -365,7 +369,8 @@ fn a_niche_at_an_l_corner_takes_its_own_wall_only() {
 
 #[test]
 fn the_body_of_a_wall_has_its_niche() {
-    let (mut m, lv, w, _) = one();
+    let (mut m, lv, w, d) = one();
+    m.delete_opening(d).unwrap();
     let wall_type: i64 = m.db.query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
     m.add_wall(&WallSpec {
         a: (6.0, 0.0),
@@ -381,6 +386,7 @@ fn the_body_of_a_wall_has_its_niche() {
     let whole = body(&m);
     m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap();
     assert!((body(&m) - (whole - 0.2)).abs() < 1e-6, "{} of {whole}", body(&m));
+    assert!((body(&m) - volume_of(&m, w)).abs() < 1e-6, "{} drawn, {} counted", body(&m), volume_of(&m, w));
 }
 
 #[test]
@@ -405,4 +411,13 @@ fn the_plan_has_a_gap_where_the_cut_plane_meets_a_niche() {
     // the door is 0.9 wide; the niche from 1 to 2 m takes the last metre
     assert!((cut(&m, 1.2) - (6.0 - 0.9 - 1.0) * 0.2).abs() < 1e-9, "{}", cut(&m, 1.2));
     assert!((cut(&m, 0.5) - (6.0 - 0.9) * 0.2).abs() < 1e-9);
+}
+
+#[test]
+fn a_curved_wall_refuses_a_niche_it_could_not_show() {
+    let (mut m, _, w, d) = one();
+    m.delete_opening(d).unwrap();
+    m.db.execute("UPDATE wall SET bulge=0.3 WHERE id=?1", [w]).unwrap();
+    let told = m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap_err();
+    assert!(format!("{told}").contains("curved wall"), "{told}");
 }

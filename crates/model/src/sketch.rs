@@ -661,6 +661,10 @@ impl Model {
             if !p.holes.is_empty() {
                 return invalid(format!("wall {wall} profile: holes go as wall openings"));
             }
+            let bulge: f64 = self.db.query_row("SELECT bulge FROM wall WHERE id=?1", [wall], |r| r.get(0))?;
+            if bulge != 0.0 && !p.voids().is_empty() {
+                return invalid(format!("wall {wall} profile: a niche cannot be cut into a curved wall yet"));
+            }
         }
         let text = p.map(profile_text);
         self.op("wall_profile", |db| {
