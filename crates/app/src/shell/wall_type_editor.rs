@@ -25,7 +25,7 @@ pub const MAX_LAYERS: usize = 24;
 const PRIORITIES: [&str; 9] = ["1", "2", "3", "4", "5", "6", "7", "8", "9"];
 
 /// The list of types: its width, height, row height, and the least width the fields need beside it.
-const LIST_W: f32 = 220.0;
+pub(super) const LIST_W: f32 = 220.0;
 const LIST_H: f32 = control::HIT_MIN * 18.0;
 const LIST_ROW_H: f32 = 44.0;
 const FIELDS_W: f32 = 712.0;
@@ -902,7 +902,8 @@ pub fn window(
                 ui.horizontal_top(|ui| {
                     ui.allocate_ui_with_layout(egui::vec2(LIST_W, LIST_H), egui::Layout::top_down(side), |ui| {
                         ui.set_min_size(egui::vec2(LIST_W, LIST_H));
-                        type_list(ui, th, ru, &ed.model, d, &mut acts);
+                        let on = d.id;
+                        acts.switch = type_list(ui, th, ru, &ed.model, &d.list, &mut d.query, &mut d.reveal, on);
                     });
                     ui.separator();
                     let w = ui.available_width();
@@ -987,47 +988,62 @@ struct Side {
 }
 
 /// Id of the row of type `id` in the list.
-fn row_id(id: i64) -> egui::Id {
+pub(super) fn row_id(id: i64) -> egui::Id {
     egui::Id::new("wall_type.wt.list_row").with(id)
 }
 
-/// The types of the kind: search, then a row with the layers, the name and the uses of each.
-fn type_list(ui: &mut egui::Ui, th: &Theme, ru: bool, m: &Model, d: &mut WallTypeDraft, acts: &mut Side) {
-    widgets::TextField::new(&mut d.query)
+/// The types `list`: search, then a row with the picture, the name and the uses of each; the one
+/// clicked. `on` is the edited type, scrolled to when `reveal` asks for it.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn type_list(
+    ui: &mut egui::Ui,
+    th: &Theme,
+    ru: bool,
+    m: &Model,
+    list: &[TypeEntry],
+    query: &mut String,
+    reveal: &mut bool,
+    on: i64,
+) -> Option<i64> {
+    widgets::TextField::new(query)
         .id_salt("wall_type.wt.search")
         .hint(crate::tr_str(ru, "type_cat.search"))
         .width(LIST_W)
         .show(ui, th);
     ui.add_space(space::SM);
     let shown: Vec<&TypeEntry> =
-        d.list.iter().filter(|t| crate::shell::tree_ux::matches(&d.query, &t.name)).collect();
+        list.iter().filter(|t| crate::shell::tree_ux::matches(query, &t.name)).collect();
     if shown.is_empty() {
         let (title, hint) = (crate::tr_str(ru, "type_cat.empty"), crate::tr_str(ru, "type_cat.empty_hint"));
         widgets::empty_state_compact(ui, th, title, hint);
-        return;
+        return None;
     }
     let mut area = egui::ScrollArea::vertical()
         .id_salt("wall_type.wt.list")
         .auto_shrink([false, false])
         .max_height(ui.available_height());
-    if std::mem::take(&mut d.reveal) {
-        let at = shown.iter().position(|t| t.id == d.id).unwrap_or(0) as f32;
+    if std::mem::take(reveal) {
+        let at = shown.iter().position(|t| t.id == on).unwrap_or(0) as f32;
         let step = LIST_ROW_H + ui.spacing().item_spacing.y;
         area = area.vertical_scroll_offset((at * step - LIST_H / 3.0).max(0.0));
     }
+    let mut picked = None;
     area.show_rows(ui, LIST_ROW_H, shown.len(), |ui, range| {
         for t in &shown[range] {
-            if type_row(ui, th, ru, m, t, t.id == d.id) {
-                acts.switch = Some(t.id);
+            if type_row(ui, th, ru, m, t, t.id == on) {
+                picked = Some(t.id);
             }
         }
     });
+    picked
 }
 
 /// One row of the list; true when it was clicked.
 fn type_row(ui: &mut egui::Ui, th: &Theme, ru: bool, m: &Model, t: &TypeEntry, on: bool) -> bool {
     let (_, rect) = ui.allocate_space(egui::vec2(ui.available_width(), LIST_ROW_H));
-    let resp = ui.interact(rect, row_id(t.id), egui::Sense::click());
+    // both type windows may be open: a wall and a section type can have one number
+    let id = if t.kind == TypeKind::Member { row_id(t.id).with("member") } else { row_id(t.id) };
+    let resp = ui.interact(rect, id, egui::Sense::click());
     let n = t.uses.to_string();
     let uses = crate::tr_lang(ru, "type_cat.uses_n", &[("n", n.as_str())]);
     let label = format!("{}, {uses}", t.name);
