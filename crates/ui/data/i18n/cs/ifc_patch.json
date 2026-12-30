@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Záplata nepoužita: zabalený zdrojový soubor nelze opravit záplatou. Soubor byl přepsán z modelu.",
  "ifc_patch.fallback.source_kept": "Zdrojový soubor nebyl přepsán: nelze zaručit, že toto uložení jej smí nahradit. Toto uložení je kopie vedle něj.",
  "ifc_patch.fallback.nested": "Záplata nepoužita: nový prvek má vnořené části (například přípojky), které záplata nedokáže zapsat. Soubor byl přepsán z modelu.",
+ "ifc_patch.fallback.server_not_read": "Originál na serveru nebyl načten. Z modelu byl zapsán celý nový soubor; některá data originálu mohou chybět. Aby se zapisovaly jen vaše změny, jednou zdroj znovu importujte.",
  "ifc_patch.fallback.shared_part": "Záplata nepoužita: část upraveného schodiště nebo rampy používá také jiný prvek nebo vztah, což záplata nedokáže zohlednit. Soubor byl přepsán z modelu."
 }

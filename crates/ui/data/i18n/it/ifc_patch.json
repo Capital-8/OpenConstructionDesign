@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Patch non usata: un file di origine compresso non può essere patchato. Il file è stato riscritto dal modello.",
  "ifc_patch.fallback.source_kept": "Il file di origine non è stato sovrascritto: questo salvataggio non può sostituirlo con sicurezza. Questo salvataggio è una copia accanto ad esso.",
  "ifc_patch.fallback.nested": "Patch non usata: un nuovo elemento ha parti annidate (come i port), che la patch non può scrivere. Il file è stato riscritto dal modello.",
+ "ifc_patch.fallback.server_not_read": "L’originale sul server non è stato letto. Dal modello è stato scritto un file completamente nuovo; alcuni dati dell’originale potrebbero mancare. Per scrivere solo le tue modifiche, reimporta una volta l’origine.",
  "ifc_patch.fallback.shared_part": "Patch non usata: una parte di una scala o rampa modificata è usata anche da un altro elemento o relazione, che la patch non può gestire. Il file è stato riscritto dal modello."
 }

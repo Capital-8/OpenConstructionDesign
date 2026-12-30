@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Yama kullanılmadı: sıkıştırılmış bir kaynak dosya yamalanamaz. Dosya modelden yeniden yazıldı.",
  "ifc_patch.fallback.source_kept": "Kaynak dosyanın üzerine yazılmadı: bu kaydın yerine geçmesine güvenilemedi. Bu kayıt yanına bir kopya olarak yazıldı.",
  "ifc_patch.fallback.nested": "Yama kullanılmadı: yeni bir eleman iç içe parçalara sahip (örneğin portlar), yama bunları yazamaz. Dosya modelden yeniden yazıldı.",
+ "ifc_patch.fallback.server_not_read": "Sunucudaki özgün dosya okunmadı. Modelden tümüyle yeni bir dosya yazıldı; özgün verilerin bir kısmı eksik olabilir. Yalnızca değişikliklerinizin yazılması için kaynağı bir kez yeniden içe aktarın.",
  "ifc_patch.fallback.shared_part": "Yama kullanılmadı: düzenlenen bir merdiven veya rampanın bir parçası başka bir eleman veya ilişki tarafından da kullanılıyor, yama bunu hesaba katamaz. Dosya modelden yeniden yazıldı."
 }

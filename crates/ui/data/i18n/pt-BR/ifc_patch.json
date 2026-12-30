@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Correção não usada: um arquivo de origem compactado não pode ser corrigido. O arquivo foi regravado a partir do modelo.",
  "ifc_patch.fallback.source_kept": "O arquivo de origem não foi sobrescrito: não foi possível confiar que este salvamento pudesse substituí-lo. Este salvamento é uma cópia ao lado dele.",
  "ifc_patch.fallback.nested": "Correção não usada: um novo elemento tem partes aninhadas (como portas), que a correção não consegue gravar. O arquivo foi regravado a partir do modelo.",
+ "ifc_patch.fallback.server_not_read": "O original no servidor não foi lido. Um arquivo totalmente novo foi gravado a partir do modelo; alguns dados do original podem faltar. Para gravar somente suas alterações, reimporte a origem uma vez.",
  "ifc_patch.fallback.shared_part": "Correção não usada: uma parte de uma escada ou rampa editada também é usada por outro elemento ou relação, o que a correção não consegue tratar. O arquivo foi regravado a partir do modelo."
 }

@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Paikkausta ei voi käyttää pakattuun lähdetiedostoon. Tiedosto kirjoitettiin uudelleen mallista.",
  "ifc_patch.fallback.source_kept": "Lähdetiedostoa ei ylikirjoitettu: tätä tallennusta ei voitu luottaa korvaamaan sitä. Tämä tallennus on kopio sen viereen.",
  "ifc_patch.fallback.nested": "Paikkausta ei käytetty: uudella elementillä on sisäkkäisiä osia (kuten liittimiä), joita paikkaus ei voi kirjoittaa. Tiedosto kirjoitettiin uudelleen mallista.",
+ "ifc_patch.fallback.server_not_read": "Palvelimella olevaa alkuperäistä tiedostoa ei luettu. Mallista kirjoitettiin kokonaan uusi tiedosto; osa alkuperäisen tiedoista voi puuttua. Jotta vain muutoksesi kirjoitetaan, tuo lähde kerran uudelleen.",
  "ifc_patch.fallback.shared_part": "Paikkausta ei käytetty: muokatun portaan tai luiskan osaa käyttää myös toinen elementti tai suhde, eikä paikkaus voi huomioida sitä. Tiedosto kirjoitettiin uudelleen mallista."
 }

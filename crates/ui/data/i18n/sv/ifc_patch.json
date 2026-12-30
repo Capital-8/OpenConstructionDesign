@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Patchen användes inte: en zippad källfil kan inte patchas. Filen skrevs om från modellen.",
  "ifc_patch.fallback.source_kept": "Källfilen skrevs inte över: den här sparningen kunde inte litas på för att ersätta den. Den här sparningen är en kopia bredvid den.",
  "ifc_patch.fallback.nested": "Patchen användes inte: ett nytt element har inbäddade delar (till exempel portar), som patchen inte kan skriva. Filen skrevs om från modellen.",
+ "ifc_patch.fallback.server_not_read": "Originalet på servern lästes inte. En helt ny fil skrevs från modellen; vissa data från originalet kan saknas. Importera källan på nytt en gång för att bara dina ändringar ska skrivas.",
  "ifc_patch.fallback.shared_part": "Patchen användes inte: en del av en redigerad trappa eller ramp används även av ett annat element eller en annan relation, vilket patchen inte kan hantera. Filen skrevs om från modellen."
 }

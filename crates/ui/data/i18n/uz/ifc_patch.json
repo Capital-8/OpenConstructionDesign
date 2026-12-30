@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Yamoq ishlatilmadi: zip fayl sifatida arxivlangan manba faylni yamash mumkin emas. Fayl model asosida qayta yozildi.",
  "ifc_patch.fallback.source_kept": "Manba fayl ustiga yozilmadi: bu saqlash uni almashtirishga ishonchli emas edi. Bu saqlash uning yonidagi nusxa.",
  "ifc_patch.fallback.nested": "Yamoq ishlatilmadi: yangi elementning ichki qismlari bor (masalan, portlar), yamoq ularni yoza olmaydi. Fayl model asosida qayta yozildi.",
+ "ifc_patch.fallback.server_not_read": "Serverdagi asl fayl o‘qilmadi. Modeldan butunlay yangi fayl yozildi; asl ma’lumotlarning bir qismi bo‘lmasligi mumkin. Faqat o‘zgarishlaringiz yozilishi uchun manbani bir marta qayta import qiling.",
  "ifc_patch.fallback.shared_part": "Yamoq ishlatilmadi: tahrirlangan zina yoki pandusning qismi boshqa element yoki bog'lanish tomonidan ham ishlatilgan, yamoq buni hisobga ola olmaydi. Fayl model asosida qayta yozildi."
 }

@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Patch tidak dipakai: file sumber yang di-zip tidak dapat di-patch. File ditulis ulang dari model.",
  "ifc_patch.fallback.source_kept": "File sumber tidak ditimpa: penyimpanan ini tidak dapat dipercaya untuk menggantinya. Penyimpanan ini menjadi salinan di sebelahnya.",
  "ifc_patch.fallback.nested": "Patch tidak dipakai: elemen baru memiliki bagian bersarang (seperti port), yang tidak dapat ditulis patch. File ditulis ulang dari model.",
+ "ifc_patch.fallback.server_not_read": "Berkas asli di server tidak dibaca. Berkas yang sepenuhnya baru ditulis dari model; sebagian data asli mungkin tidak ada. Agar hanya perubahan Anda yang ditulis, impor ulang sumbernya satu kali.",
  "ifc_patch.fallback.shared_part": "Patch tidak dipakai: bagian dari tangga atau ramp yang diedit juga dipakai oleh elemen atau relasi lain, dan patch tidak dapat memperhitungkannya. File ditulis ulang dari model."
 }

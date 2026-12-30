@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Correctif non utilisé : un fichier source compressé ne peut pas être corrigé. Le fichier a été réécrit à partir du modèle.",
  "ifc_patch.fallback.source_kept": "Le fichier source n’a pas été écrasé : cet enregistrement ne peut pas être considéré comme fiable pour le remplacer. Cet enregistrement est une copie à côté de lui.",
  "ifc_patch.fallback.nested": "Correctif non utilisé : un nouvel élément comporte des parties imbriquées (comme des ports), que le correctif ne peut pas écrire. Le fichier a été réécrit à partir du modèle.",
+ "ifc_patch.fallback.server_not_read": "L’original sur le serveur n’a pas été lu. Un fichier entièrement nouveau a été écrit à partir du modèle ; certaines données de l’original peuvent manquer. Pour n’écrire que vos modifications, réimportez la source une fois.",
  "ifc_patch.fallback.shared_part": "Correctif non utilisé : une partie d’un escalier ou d’une rampe modifiée est aussi utilisée par un autre élément ou une autre relation, ce que le correctif ne peut pas gérer. Le fichier a été réécrit à partir du modèle."
 }

@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "未使用补丁：压缩的源文件无法打补丁。文件已根据模型重写。",
  "ifc_patch.fallback.source_kept": "未覆盖源文件：无法确保此次保存可以替换它。此次保存为其旁边的副本。",
  "ifc_patch.fallback.nested": "未使用补丁：新元素包含嵌套部件（如端口），补丁无法写入。文件已根据模型重写。",
+ "ifc_patch.fallback.server_not_read": "未读取服务器上的原始文件。已根据模型写出全新的完整文件，原始文件的部分数据可能缺失。如需只写入您的更改，请重新导入一次源文件。",
  "ifc_patch.fallback.shared_part": "未使用补丁：已编辑的楼梯或坡道的某一部件同时被其他元素或关系使用，补丁无法处理。文件已根据模型重写。"
 }

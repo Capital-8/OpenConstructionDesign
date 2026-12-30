@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Patch ikke brukt: en zippet kildefil kan ikke patches. Filen ble skrevet om fra modellen.",
  "ifc_patch.fallback.source_kept": "Kildefilen ble ikke overskrevet: denne lagringen kan ikke stoles på til å erstatte den. Denne lagringen er en kopi ved siden av.",
  "ifc_patch.fallback.nested": "Patch ikke brukt: et nytt element har innebygde deler (som porter), som patchen ikke kan skrive. Filen ble skrevet om fra modellen.",
+ "ifc_patch.fallback.server_not_read": "Originalen på serveren ble ikke lest. En helt ny fil ble skrevet fra modellen; noen data fra originalen kan mangle. Importer kilden på nytt én gang for at bare endringene dine skal skrives.",
  "ifc_patch.fallback.shared_part": "Patch ikke brukt: en del av en redigert trapp eller rampe brukes også av et annet element eller en annen relasjon, og patchen kan ikke ta hensyn til det. Filen ble skrevet om fra modellen."
 }

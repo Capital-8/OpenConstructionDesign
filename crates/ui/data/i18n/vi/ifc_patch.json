@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Không dùng bản vá: tệp nguồn dạng nén không thể vá. Tệp đã được ghi lại từ mô hình.",
  "ifc_patch.fallback.source_kept": "Tệp nguồn không bị ghi đè: lần lưu này không đủ tin cậy để thay thế nó. Lần lưu này là một bản sao bên cạnh.",
  "ifc_patch.fallback.nested": "Không dùng bản vá: một phần tử mới có các phần lồng (như cổng kết nối), mà bản vá không ghi được. Tệp đã được ghi lại từ mô hình.",
+ "ifc_patch.fallback.server_not_read": "Tệp gốc trên máy chủ đã không được đọc. Một tệp hoàn toàn mới đã được ghi từ mô hình; một số dữ liệu của tệp gốc có thể bị thiếu. Để chỉ ghi những thay đổi của bạn, hãy nhập lại nguồn một lần.",
  "ifc_patch.fallback.shared_part": "Không dùng bản vá: một phần của cầu thang hoặc dốc đã sửa cũng được dùng bởi phần tử hoặc quan hệ khác, bản vá không xử lý được. Tệp đã được ghi lại từ mô hình."
 }

@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Rettelse ikke brugt: en zippet kildefil kan ikke rettes. Filen blev skrevet om fra modellen.",
  "ifc_patch.fallback.source_kept": "Kildefilen blev ikke overskrevet: denne gemning kan ikke stoles på til at erstatte den. Denne gemning er en kopi ved siden af den.",
  "ifc_patch.fallback.nested": "Rettelse ikke brugt: et nyt element har indlejrede dele (fx porte), som rettelsen ikke kan skrive. Filen blev skrevet om fra modellen.",
+ "ifc_patch.fallback.server_not_read": "Originalen på serveren blev ikke læst. En helt ny fil blev skrevet ud fra modellen; nogle data fra originalen kan mangle. Genimportér kilden én gang for kun at få skrevet dine ændringer.",
  "ifc_patch.fallback.shared_part": "Rettelse ikke brugt: en del af en redigeret trappe eller rampe bruges også af et andet element eller en anden relation, og rettelsen kan ikke tage højde for det. Filen blev skrevet om fra modellen."
 }

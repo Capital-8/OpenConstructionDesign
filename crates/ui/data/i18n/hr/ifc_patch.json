@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Zakrpa nije korištena: zapakiranu izvornu datoteku nije moguće zakrpati. Datoteka je ponovno napisana iz modela.",
  "ifc_patch.fallback.source_kept": "Izvorna datoteka nije prepisana: ovo spremanje ne može se pouzdano zamijeniti. Ovo spremanje je kopija uz nju.",
  "ifc_patch.fallback.nested": "Zakrpa nije korištena: novi element ima ugniježđene dijelove (kao priključke) koje zakrpa ne može zapisati. Datoteka je ponovno napisana iz modela.",
+ "ifc_patch.fallback.server_not_read": "Izvornik na poslužitelju nije pročitan. Iz modela je zapisana potpuno nova datoteka; neki podaci izvornika mogu nedostajati. Da bi se zapisivale samo vaše izmjene, jednom ponovno uvezite izvor.",
  "ifc_patch.fallback.shared_part": "Zakrpa nije korištena: dio uređenog stubišta ili rampe koristi i drugi element ili veza, što zakrpa ne može obuhvatiti. Datoteka je ponovno napisana iz modela."
 }

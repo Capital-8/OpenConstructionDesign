@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Paranda ei kasutatud: pakitud lähtefaili ei saa parandada. Fail kirjutati mudelist uuesti.",
  "ifc_patch.fallback.source_kept": "Lähtefaili ei kirjutatud üle: seda salvestust ei saa asendamiseks usaldada. See salvestus on selle kõrval koopiana.",
  "ifc_patch.fallback.nested": "Paranda ei kasutatud: uuel elemendil on sisestatud osi (näiteks pordid), mida paranda kirjutada ei saa. Fail kirjutati mudelist uuesti.",
+ "ifc_patch.fallback.server_not_read": "Serveris olevat originaali ei loetud. Mudelist kirjutati täiesti uus fail; osa originaali andmeid võib puududa. Et kirjutataks ainult teie muudatused, importige allikas üks kord uuesti.",
  "ifc_patch.fallback.shared_part": "Paranda ei kasutatud: muudetud trepi või rambi osa on kasutusel ka teise elemendi või seosega, mida paranda ei arvesta. Fail kirjutati mudelist uuesti."
 }

@@ -174,34 +174,57 @@ pub(crate) fn same_file(stored: &Path, target: &Path) -> Same {
     }
 }
 
-/// The source may be read: it is on this computer, was chosen here, or sits on a server the
-/// person is working with already (the target, the project).
-pub(crate) fn may_read_source(a: &EditorApp, source: &Path, target: &Path) -> bool {
-    if plain() || !is_network_path(&source.to_string_lossy()) || store::read().contains(&entry(&a.ed.model, source)) {
-        return true;
-    }
-    let server = |p: &Path| {
-        let (far, parts) = written(p);
-        parts.into_iter().next().filter(|_| far)
+/// Whether a save may read the original it patches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Read {
+    Yes,
+    No,
+    /// On a server nobody answered for: the person is asked.
+    Ask,
+}
+
+/// The server of a path on another computer.
+pub(crate) fn server_of(p: &Path) -> Option<String> {
+    let (far, parts) = written(p);
+    parts.into_iter().next().filter(|_| far)
+}
+
+/// Kept per project and server.
+fn answer_line(m: &Model, server: &str, read: bool) -> String {
+    let word = if read { "read" } else { "full" };
+    entry(m, Path::new(&format!("{word} {server}")))
+}
+
+pub(crate) fn answer(m: &Model, server: &str, read: bool) {
+    store::add(answer_line(m, server, read));
+}
+
+/// A window somebody looks at.
+pub(crate) fn person_here() -> bool {
+    cfg!(test) || !crate::file_pick::native_blocked()
+}
+
+/// The source is read when it is on this computer, was picked here, or sits on a server the
+/// person works with already (the target, the project) or said yes to.
+pub(crate) fn source_read(a: &EditorApp, source: &Path, target: &Path, person: bool) -> Read {
+    let Some(server) = server_of(source).filter(|_| is_network_path(&source.to_string_lossy())) else {
+        return Read::Yes;
     };
-    let from = server(source);
-    from.is_some() && (server(target) == from || a.ed.project.path().and_then(server) == from)
-}
-
-fn is_chosen(a: &EditorApp, target: &Path) -> bool {
-    let read: BTreeSet<String> = store::read();
-    read.contains(&entry(&a.ed.model, target))
-}
-
-/// An unasked save may replace what is there.
-pub(crate) fn may_replace(a: &EditorApp, target: &Path) -> bool {
-    plain() || is_chosen(a, target)
-}
-
-/// The dialog may open in `target`'s folder.
-pub(crate) fn offers_folder(a: &EditorApp, target: &Path) -> bool {
-    let near = a.ed.project.path().is_some_and(|p| beside(p, target));
-    silent(a, target) || (near && !is_network_path(&target.to_string_lossy()))
+    let m = &a.ed.model;
+    let kept = store::read();
+    let works_there = |p: &Path| server_of(p).as_ref() == Some(&server);
+    if plain()
+        || kept.contains(&entry(m, source))
+        || works_there(target)
+        || a.ed.project.path().is_some_and(works_there)
+        || kept.contains(&answer_line(m, &server, true))
+    {
+        Read::Yes
+    } else if !person || kept.contains(&answer_line(m, &server, false)) {
+        Read::No
+    } else {
+        Read::Ask
+    }
 }
 
 /// A save to `target` needs no dialog: chosen here before, or a new file beside the project.

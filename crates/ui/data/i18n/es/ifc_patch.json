@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Parche no usado: un archivo de origen comprimido no se puede parchear. El archivo se reescribió desde el modelo.",
  "ifc_patch.fallback.source_kept": "El archivo de origen no se sobrescribió: no se puede confiar en que este guardado lo reemplace. Este guardado es una copia junto a él.",
  "ifc_patch.fallback.nested": "Parche no usado: un elemento nuevo tiene partes anidadas (como puertos), que el parche no puede escribir. El archivo se reescribió desde el modelo.",
+ "ifc_patch.fallback.server_not_read": "No se leyó el original del servidor. Se escribió a partir del modelo un archivo completamente nuevo; pueden faltar algunos datos del original. Para escribir solo sus cambios, vuelva a importar el origen una vez.",
  "ifc_patch.fallback.shared_part": "Parche no usado: una parte de una escalera o rampa editada también la usa otro elemento o relación, que el parche no puede tener en cuenta. El archivo se reescribió desde el modelo."
 }

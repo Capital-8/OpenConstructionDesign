@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Patch niet gebruikt: een gezipt bronbestand kan niet worden gepatcht. Het bestand is opnieuw uit het model geschreven.",
  "ifc_patch.fallback.source_kept": "Het bronbestand is niet overschreven: deze opslag kon niet betrouwbaar worden geacht om het te vervangen. Deze opslag is een kopie ernaast.",
  "ifc_patch.fallback.nested": "Patch niet gebruikt: een nieuw element heeft geneste onderdelen (zoals aansluitingen), die de patch niet kan schrijven. Het bestand is opnieuw uit het model geschreven.",
+ "ifc_patch.fallback.server_not_read": "Het origineel op de server is niet gelezen. Uit het model is een volledig nieuw bestand geschreven; sommige gegevens van het origineel kunnen ontbreken. Importeer de bron één keer opnieuw om alleen uw wijzigingen te laten schrijven.",
  "ifc_patch.fallback.shared_part": "Patch niet gebruikt: een onderdeel van een bewerkte trap of helling wordt ook door een ander element of relatie gebruikt, wat de patch niet kan verwerken. Het bestand is opnieuw uit het model geschreven."
 }

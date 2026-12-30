@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "A foltozás nem használható: tömörített forrásfájl nem foltozható. A fájl a modellből lett újraírva.",
  "ifc_patch.fallback.source_kept": "A forrásfájl nem lett felülírva: ezt a mentést nem lehetett megbízhatóan lecserélni vele. Ez a mentés egy másolat mellette.",
  "ifc_patch.fallback.nested": "A foltozás nem használható: egy új elemnek beágyazott részei vannak (például csatlakozók), amelyeket a foltozás nem tud írni. A fájl a modellből lett újraírva.",
+ "ifc_patch.fallback.server_not_read": "A kiszolgálón lévő eredeti nem lett beolvasva. A modellből teljesen új fájl készült; az eredeti egyes adatai hiányozhatnak. Ha csak a módosításait szeretné kiírni, importálja újra egyszer a forrást.",
  "ifc_patch.fallback.shared_part": "A foltozás nem használható: egy szerkesztett lépcső vagy rámpa egyik része egy másik elem vagy kapcsolat is használja, amit a foltozás nem tud figyelembe venni. A fájl a modellből lett újraírva."
 }

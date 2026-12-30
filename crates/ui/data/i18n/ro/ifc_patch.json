@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Patch neutilizat: un fișier sursă arhivat nu poate fi corectat. Fișierul a fost rescris din model.",
  "ifc_patch.fallback.source_kept": "Fișierul sursă nu a fost suprascris: această salvare nu poate fi considerată sigură pentru a-l înlocui. Această salvare este o copie alături de el.",
  "ifc_patch.fallback.nested": "Patch neutilizat: un element nou are piese imbricate (cum sunt porturile), pe care patch-ul nu le poate scrie. Fișierul a fost rescris din model.",
+ "ifc_patch.fallback.server_not_read": "Originalul de pe server nu a fost citit. Din model s-a scris un fișier complet nou; unele date din original pot lipsi. Pentru a scrie numai modificările dvs., reimportați sursa o dată.",
  "ifc_patch.fallback.shared_part": "Patch neutilizat: o piesă a unei scări sau rampe modificate este folosită și de alt element sau de altă relație, ceea ce patch-ul nu poate ține cont. Fișierul a fost rescris din model."
 }

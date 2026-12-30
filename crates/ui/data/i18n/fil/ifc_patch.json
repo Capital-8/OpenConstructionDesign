@@ -17,5 +17,6 @@
  "ifc_patch.fallback.zipped": "Hindi ginamit ang patch: hindi maaaring i-patch ang naka-zip na source file. Muling isinulat ang file mula sa modelo.",
  "ifc_patch.fallback.source_kept": "Hindi na-overwrite ang source file: hindi mapagkakatiwalaan ang pag-save na ito para palitan ito. Ang pag-save na ito ay kopya sa tabi nito.",
  "ifc_patch.fallback.nested": "Hindi ginamit ang patch: may nakapaloob na bahagi ang bagong elemento (gaya ng mga port), na hindi maisusulat ng patch. Muling isinulat ang file mula sa modelo.",
+ "ifc_patch.fallback.server_not_read": "Hindi binasa ang orihinal na nasa server. Isang buong bagong file ang isinulat mula sa modelo; maaaring may kulang na data mula sa orihinal. Para ang mga pagbabago mo lang ang maisulat, i-import muli ang pinagmulan nang isang beses.",
  "ifc_patch.fallback.shared_part": "Hindi ginamit ang patch: ang bahagi ng na-edit na hagdan o rampa ay ginagamit din ng ibang elemento o relasyon, na hindi kayang ipaliwanag ng patch. Muling isinulat ang file mula sa modelo."
 }

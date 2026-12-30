@@ -76,6 +76,54 @@ pub(crate) struct Refusal {
     pub(crate) asked: bool,
 }
 
+/// A save waiting for the answer "may the original be read from that server".
+pub(crate) struct ServerAsk {
+    pub(crate) server: String,
+    plan: Resolved,
+    mark: SaveMark,
+    new_only: bool,
+}
+
+/// The answer: remembered for this project and server, and the save goes on.
+pub(crate) fn answer_server(a: &mut EditorApp, read: bool) {
+    let Some(q) = a.save.server_ask.take() else {
+        return;
+    };
+    if !a.ed.is_same_model(q.mark) {
+        return;
+    }
+    chosen::answer(&a.ed.model, &q.server, read);
+    a.save.new_only = q.new_only;
+    start(a, q.plan);
+}
+
+fn server_card(a: &mut EditorApp, ctx: &egui::Context) {
+    let Some(q) = &a.save.server_ask else {
+        return;
+    };
+    let (th, c) = (&a.sh.theme, &a.sh.cat);
+    let (mut read, mut full) = (false, false);
+    egui::Area::new(egui::Id::new("save.server"))
+        .anchor(egui::Align2::CENTER_TOP, [0.0, 132.0])
+        .show(ctx, |ui| {
+            egui::Frame::popup(ui.style())
+                .fill(th.c("bg.panel"))
+                .show(ui, |ui| {
+                    ui.set_max_width(520.0);
+                    ui.label(c.tf("save.server.ask", &[("server", q.server.as_str())]));
+                    ui.horizontal(|ui| {
+                        full = crate::ui_kit::primary_click(ui, c.t("save.server.no"), None);
+                        read = crate::ui_kit::secondary_button(ui, c.t("save.server.yes")).clicked();
+                    });
+                });
+        });
+    if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        a.save.server_ask = None;
+    } else if read || full {
+        answer_server(a, read);
+    }
+}
+
 #[derive(Default)]
 pub struct State {
     pub(crate) running: Option<Running>,
@@ -98,6 +146,7 @@ pub struct State {
     target_unsaved: bool,
     /// The save of a closing window was cancelled: the next close asks what to do.
     close_cancelled: bool,
+    pub(crate) server_ask: Option<ServerAsk>,
     /// The save starting now was not asked about and may only make a new file.
     new_only: bool,
     pub(crate) saved_mark: Option<SaveMark>,
@@ -240,9 +289,10 @@ fn source_of(m: &Model) -> Option<SourceRef> {
 }
 
 /// Patch for an IFC source, which itself falls back to a rewrite; rewrite for everything else.
-fn backend_for(a: &EditorApp, plan: &Resolved) -> Arc<dyn Backend> {
+fn backend_for(plan: &Resolved, read: bool) -> Arc<dyn Backend> {
     match &plan.source {
-        Some(s) if s.is_ifc && chosen::may_read_source(a, &s.path, &plan.target) => Arc::new(patch::Patch::new(s.clone(), plan.over_source)),
+        Some(s) if s.is_ifc && read => Arc::new(patch::Patch::new(s.clone(), plan.over_source)),
+        Some(s) if s.is_ifc => Arc::new(job::Unread),
         _ => Arc::new(Rewrite),
     }
 }
@@ -432,6 +482,17 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
             return false;
         }
     }
+    // asked before anything opens the source; a fresh export in a chosen schema never does
+    let read = match plan.source.as_ref().filter(|s| s.is_ifc && a.save.export_schema.is_none()) {
+        Some(s) => chosen::source_read(a, &s.path, &plan.target, chosen::person_here()),
+        None => chosen::Read::Yes,
+    };
+    if read == chosen::Read::Ask {
+        let server = plan.source.as_ref().and_then(|s| chosen::server_of(&s.path));
+        let mark = a.ed.save_mark();
+        a.save.server_ask = server.map(|server| ServerAsk { server, plan, mark, new_only });
+        return false;
+    }
     let row =
         a.ed.model
             .save_target(FORMAT)
@@ -459,7 +520,7 @@ pub fn start(a: &mut EditorApp, plan: Resolved) -> bool {
         target: plan.target.clone(),
         backend: match a.save.export_schema.take() {
             Some(s) => Arc::new(job::RewriteAs(s)),
-            None => backend_for(a, &plan),
+            None => backend_for(&plan, read == chosen::Read::Yes),
         },
         over_source: plan.over_source,
         last_hash: row
@@ -1118,6 +1179,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     report::strip_ui(a, ctx);
     report::window(a, ctx);
     confirm_card(a, ctx);
+    server_card(a, ctx);
     refusal_card(a, ctx);
     closing_note(a, ctx);
 }
@@ -1289,16 +1351,47 @@ mod tests {
         assert!(!chosen::silent(&a, Path::new(r"\\host.invalid\s\x.ifc")));
     }
 
-    #[test]
-    fn a_source_from_elsewhere_is_read_only_when_chosen_here() {
-        let (mut a, d) = app("elsewhere");
+    fn elsewhere(tag: &str) -> (EditorApp, Resolved) {
+        let (mut a, d) = app(tag);
         add_content(&mut a);
-        let far = src(Path::new(r"\\host.invalid\s\House.ifc"), true);
         let mut plan = to(&d.join("copy.ifc"));
-        plan.source = Some(far.clone());
-        assert_eq!(backend_for(&a, &plan).name(), "rewrite");
-        chosen::remember(&a.ed.model, &far.path);
-        assert_ne!(backend_for(&a, &plan).name(), "rewrite");
+        plan.source = Some(src(Path::new(r"\\host.invalid\s\House.ifc"), true));
+        (a, plan)
+    }
+
+    fn read_of(a: &EditorApp, p: &Resolved, person: bool) -> chosen::Read {
+        chosen::source_read(a, &p.source.as_ref().unwrap().path, &p.target, person)
+    }
+
+    #[test]
+    fn a_yes_for_a_server_is_remembered() {
+        let (mut a, plan) = elsewhere("server-yes");
+        assert!(!start(&mut a, plan.clone()), "a question comes first");
+        assert!(a.save.running.is_none());
+        assert_eq!(a.save.server_ask.as_ref().unwrap().server, "host.invalid");
+        chosen::answer(&a.ed.model, "host.invalid", true);
+        assert_eq!(read_of(&a, &plan, true), chosen::Read::Yes);
+        assert_eq!(backend_for(&plan, true).name(), "patch");
+    }
+
+    #[test]
+    fn a_no_writes_the_whole_file_and_says_so() {
+        let (mut a, plan) = elsewhere("server-no");
+        assert!(!start(&mut a, plan.clone()));
+        answer_server(&mut a, false);
+        wait(&mut a);
+        assert!(plan.target.is_file());
+        let report = a.save.report.as_ref().unwrap();
+        assert!(report.not_written.iter().any(|r| r.reason == job::NOT_READ));
+        assert_eq!(read_of(&a, &plan, true), chosen::Read::No, "not asked again");
+    }
+
+    #[test]
+    fn without_a_person_the_original_is_not_read() {
+        let (a, plan) = elsewhere("server-nobody");
+        assert_eq!(read_of(&a, &plan, false), chosen::Read::No);
+        assert_eq!(backend_for(&plan, false).name(), "rewrite");
+        assert!(backend_for(&plan, false).late_rows().iter().any(|r| r.reason == job::NOT_READ));
     }
 
     fn saved_project_naming(tag: &str, file: &str) -> (EditorApp, PathBuf) {

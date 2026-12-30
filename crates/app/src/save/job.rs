@@ -157,6 +157,47 @@ pub(crate) fn exchange(schema: IfcSchema) -> IfcOptions {
     }
 }
 
+/// Why a save of an IFC source did not patch it: the original was not to be read.
+pub(crate) const NOT_READ: &str = "ifc_patch.fallback.server_not_read";
+
+/// `Rewrite` for an IFC source left unread; the report says so.
+pub struct Unread;
+
+impl Backend for Unread {
+    fn name(&self) -> &'static str {
+        Rewrite.name()
+    }
+
+    fn plan(&self, snap: &Model, c: &Arc<Progress>) -> Result<WritePlan, String> {
+        Rewrite.plan(snap, c)
+    }
+
+    fn write(
+        &self,
+        plan: &WritePlan,
+        snap: &Model,
+        out: &Path,
+        file_name: &str,
+        c: &Arc<Progress>,
+    ) -> Result<ExportStats, String> {
+        Rewrite.write(plan, snap, out, file_name, c)
+    }
+
+    fn verify(
+        &self,
+        stats: &ExportStats,
+        out: &Path,
+        over_source: bool,
+        c: &Arc<Progress>,
+    ) -> Result<(), String> {
+        Rewrite.verify(stats, out, over_source, c)
+    }
+
+    fn late_rows(&self) -> Vec<NotWritten> {
+        vec![NotWritten::kind("patch", NOT_READ)]
+    }
+}
+
 /// A copy in the schema the user chose (IFC4, IFC4X3 or IFC2X3); always a fresh export.
 pub struct RewriteAs(pub IfcSchema);
 
