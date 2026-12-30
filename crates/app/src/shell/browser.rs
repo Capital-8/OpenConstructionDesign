@@ -2376,7 +2376,7 @@ mod tests {
             let st = param_editor::Status { in_project: true, dirty: true, elements: 3, families: vec![] };
             let id = egui::Id::new("param_hand");
             crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
-                if let Some(o) = param_editor::window(ctx, &theme, ddc_geom::Units::Metric, d, &st) {
+                if let Some(o) = param_editor::window(ctx, &theme, crate::units::Units::Metric, d, &st) {
                     *out = Some(o);
                 }
             })
