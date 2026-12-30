@@ -276,6 +276,31 @@ fn a_pinned_bar_stands_at_its_edge_and_the_choice_is_kept() {
     assert_eq!(back.ctx_bar, "slim;pin=bottom;dx=0");
 }
 
+#[test]
+fn an_armed_plan_dimension_hides_the_bar_on_the_plan_only() {
+    let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "test".into());
+    a.chrome.start.open = false;
+    crate::click_edit::demo(&mut a.ed, "wall").unwrap();
+    a.plan.fit(&a.ed);
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let bar = |ctx: &egui::Context| {
+        let l = egui::LayerId::new(egui::Order::Middle, egui::Id::new(crate::click_edit::BAR_AREA));
+        ctx.memory(|m| m.areas().is_visible(&l))
+    };
+    run(&mut a, &ctx, 1366.0, 768.0, 14);
+    assert!(bar(&ctx), "no bar over the selected wall");
+    let sel = a.ed.selection.clone();
+    a.run("ann.dim");
+    a.ed.selection = sel.clone();
+    run(&mut a, &ctx, 1366.0, 768.0, 4);
+    assert!(a.plan.b.dim.is_some() && !bar(&ctx), "the bar stands where the dimension takes points");
+    a.run("view.3d");
+    a.ed.selection = sel;
+    run(&mut a, &ctx, 1366.0, 768.0, 14);
+    assert!(a.view3d && bar(&ctx), "no bar in the 3D view");
+}
+
 /// Everything that stands over the canvas without being asked, at the first start and with a
 /// selection: its place and its share of the canvas, printed for the record.
 #[test]
