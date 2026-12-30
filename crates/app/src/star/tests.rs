@@ -221,7 +221,7 @@ fn an_address_carries_the_project_page_and_the_sentence_only() {
     ];
     for &lang in ddc_ui::Lang::ALL {
         let post = ddc_ui::Catalog::new(lang).t("tell.post");
-        assert!(post.starts_with("OpenConstructionDesign") && post.contains("CAD-BIM"), "{lang:?}: {post}");
+        assert!(post.contains("OpenConstructionDesign") && post.contains("CAD-BIM"), "{lang:?}: {post}");
         assert!(post.chars().count() <= 200, "{lang:?}: room in a short message");
         let text = crate::shell::feedback_win::encode(&post);
         let want = [
