@@ -9,6 +9,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The model check finds a door or window whose size differs from its type and applies the type; the properties say so too.
 - The library search takes a category by its name on screen.
 - Replace type shows both types side by side with the differences marked, and the button says how many elements change.
+- Replace type asks what to do with pinned elements: leave them or change them too. Pinned walls and floors used to be skipped but counted as replaced.
+- The type window of walls and floors says when it holds unsaved changes.
 - Project browser: every family and type of the project can be dragged onto a view or placed from its menu; the rows show a picture, the size and the number in the project.
 - Project browser: wall, floor, column and beam types show their layers or material, and buttons on a row open its parameters or place it. The type of the selected element is marked; Ctrl and a click on a second type compares the two. By touch the rows are higher and are dragged by the picture.
 - A family or type dragged over the plan shows its preview there. Wall, floor, column and beam types are dragged too: a column stands where it is released, the others start there.

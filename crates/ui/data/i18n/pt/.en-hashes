@@ -6755,5 +6755,8 @@
 "type_dialog.rt.same": "49cda1ea",
 "browser.n_in_project": "e213e3cf",
 "browser.type_unused": "ecfc4216",
-"browser.n_versions": "e7ad1216"
+"browser.n_versions": "e7ad1216",
+"type_dialog.rt.pinned": "ef0131db",
+"type_dialog.rt.pinned_all": "bca150cd",
+"type_dialog.rt.pinned_skip": "7152a8be"
 }
