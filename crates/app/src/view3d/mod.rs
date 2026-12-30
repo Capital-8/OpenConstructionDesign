@@ -1036,6 +1036,8 @@ fn h_walk(a: &mut EditorApp) {
 fn h_orbit_center(a: &mut EditorApp) {
     a.view.nav.toggle_orbit_centre();
     a.show_3d();
+    let state = if a.view.nav.orbits_centre() { "sb.on" } else { "sb.off" };
+    a.say_outcome("view.orbit_center", state);
 }
 fn h_orbit_auto(a: &mut EditorApp) {
     let n = &mut a.view.nav;
