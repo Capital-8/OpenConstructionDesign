@@ -25,6 +25,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The library search takes a category by its name on screen.
 - A project family saved to a file or to My library now holds the types of the project, not the ones it was loaded with.
 - Over MCP, use_tool/use_tools no longer run tools that only read: use read_tool/read_tools.
+- An AI agent connected without the editor window can now save the drawing sheets as a DWG file.
 
 ### What changes in existing projects
 
