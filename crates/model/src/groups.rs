@@ -550,6 +550,60 @@ pub(crate) fn note_turn(
     Ok(())
 }
 
+/// A copy of a whole instance is an instance of the same group. `pairs` are (table, original,
+/// copy) of everything just copied by `xf`.
+pub(crate) fn copied(db: &Connection, s: &mut Snapshots, pairs: &[(&str, i64, i64)], xf: &Xf) -> Result<(), Error> {
+    if !has_table(db, "group_member")? {
+        return Ok(());
+    }
+    let twin: HashMap<(&str, i64), i64> = pairs.iter().map(|p| ((p.0, p.1), p.2)).collect();
+    let mut find = db.prepare_cached("SELECT inst FROM group_member WHERE kind=?1 AND ref=?2")?;
+    let mut insts = std::collections::BTreeSet::new();
+    for (k, old, _) in pairs {
+        let found = find.query_row(params![k, old], |r| r.get::<_, i64>(0));
+        if let Ok(i) = found {
+            insts.insert(i);
+        }
+    }
+    for inst in insts {
+        let ms = members_of(db, inst)?;
+        let all: Option<Vec<(&str, i64, i64)>> = ms
+            .iter()
+            .map(|m| twin.get(&(m.0.as_str(), m.1)).map(|n| (m.0.as_str(), *n, m.2)))
+            .collect();
+        let Some(all) = all else { continue };
+        for t in ["group_inst", "group_member", "group_load_base", "pparam_val"] {
+            if has_table(db, t)? {
+                s.watermark(db, t)?;
+            }
+        }
+        db.execute(
+            "INSERT INTO group_inst(grp,level,x,y,rot,mirror) SELECT grp,level,x,y,rot,mirror FROM group_inst WHERE id=?1",
+            [inst],
+        )?;
+        let new = db.last_insert_rowid();
+        for (k, r, key) in all {
+            db.execute(
+                "INSERT OR IGNORE INTO group_member(inst,kind,ref,key) VALUES (?1,?2,?3,?4)",
+                params![new, k, r, key],
+            )?;
+        }
+        db.execute(
+            "INSERT OR IGNORE INTO group_load_base(inst,loads) SELECT ?2,loads FROM group_load_base WHERE inst=?1",
+            [inst, new],
+        )?;
+        if has_table(db, "pparam_val")? {
+            db.execute(
+                "INSERT OR IGNORE INTO pparam_val(param,kind,ref,value) \
+                 SELECT param,kind,?2,value FROM pparam_val WHERE kind='group_inst' AND ref=?1",
+                [inst, new],
+            )?;
+        }
+        note_turn(db, s, &[new], xf)?;
+    }
+    Ok(())
+}
+
 /// Turns the members of an instance by `xf` (kinds that cannot turn refuse).
 fn turn_instance(db: &Connection, s: &mut Snapshots, inst: i64, xf: &Xf) -> Result<(), Error> {
     let ms: Vec<(String, i64)> = members_of(db, inst)?
