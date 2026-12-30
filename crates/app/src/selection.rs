@@ -214,6 +214,10 @@ pub fn wall_chain(ed: &Editor, id: i64) -> Vec<Sel> {
 fn walls_near(ed: &Editor, p: V2, r: f64) -> HashSet<i64> {
     let pad = r + 1.0;
     let near = ed.walls.iter().zip(&ed.plan).filter(|(w, o)| {
+        // with no outline only the ends are known, and an arc goes far beyond them
+        if o.is_empty() && w.bulge != 0.0 {
+            return true;
+        }
         let (mut lo, mut hi) = (v2(w.a.x.min(w.b.x), w.a.y.min(w.b.y)), v2(w.a.x.max(w.b.x), w.a.y.max(w.b.y)));
         for q in o.iter().flatten() {
             lo = v2(lo.x.min(q.x), lo.y.min(q.y));
@@ -598,6 +602,17 @@ mod tests {
         });
         assert_eq!(found, vec![vec![Sel::Wall(ed.walls[10].id)]]);
         assert!(asked.get() <= 3, "asked about {} elements", asked.get());
+    }
+
+    #[test]
+    fn a_curved_wall_without_an_outline_stays_a_host() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (10.0, 0.0))]);
+        ed.walls[0].bulge = 1.0;
+        ed.plan[0].clear();
+        for y in [-5.0, 5.0] {
+            assert!(walls_near(&ed, v2(5.0, y), 0.1).contains(&ed.walls[0].id));
+        }
     }
 
     #[test]
