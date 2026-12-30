@@ -22,9 +22,16 @@ jobs:
       - name: run the calls
         run: |
           ddc=$(find "$RUNNER_TEMP/dl/app" -type f -name ddc | head -1)
-          mkdir -p out
+          mkdir -p out; touch out/start
           { . /etc/os-release; echo "runner: $PRETTY_NAME $(uname -m)"; "$ddc" --version; } > out/info.txt
           python3 tools/aidesign/feed.py "$ddc" tools/aidesign/calls.json "$PWD/out"
+          if [ -f out/work/house.ddc ]; then
+            (cd out/work && "$ddc" open house.ddc --export dwg house.dwg) > out/dwg_cli.log 2>&1; echo "dwg CLI step exit $?" >> out/info.txt
+          fi
+          mkdir -p out/exports
+          find "$HOME" -newer out/start -not -path "*/out/exports/*" -type f \( -iname '*.ifc' -o -iname '*.pdf' -o -iname '*.xlsx' -o -iname '*.dwg' \) -print0 2>/dev/null | xargs -0 -r cp -f --backup=numbered -t out/exports
+          pdf=$(ls out/exports/*.pdf 2>/dev/null | head -1)
+          if [ -n "$pdf" ]; then sudo apt-get install -y -q poppler-utils >/dev/null; pdftoppm -r 60 -png "$pdf" out/exports/sheet; fi
           sed -i "s#$GITHUB_WORKSPACE#<workdir>#g; s#$RUNNER_TEMP#<tmp>#g; s#$HOME#<home>#g" out/*.log out/*.jsonl out/*.txt
       - if: always()
         uses: actions/upload-artifact@v4
@@ -35,4 +42,6 @@ jobs:
             out/stderr.log
             out/info.txt
             out/work/**
+            out/exports/**
+            out/dwg_cli.log
           if-no-files-found: ignore

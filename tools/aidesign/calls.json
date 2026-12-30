@@ -11,4 +11,13 @@
 {"jsonrpc": "2.0", "method": "tools/call", "id": 31, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Kitchen", "level": 1, "furnish": {"rooms": ["Living room with kitchen"], "set": "kitchen"}}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 35, "params": {"name": "use_tool", "arguments": {"name": "create_drawing_set", "arguments": {"title": "Drawing set", "language": "en"}}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 71, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Shower in the bathroom", "level": 1, "items": [{"family": "Shower Tray", "type": "900x900", "at": [10.9, 4.3]}]}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 80, "params": {"name": "query_elements", "arguments": {"filter": "category:comp", "limit": 60}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 90, "params": {"name": "use_tool", "arguments": {"name": "delete_elements", "arguments": {"target": {"refs": ["comp:5", "comp:6", "comp:7", "comp:8", "comp:9"]}}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 91, "params": {"name": "use_tool", "arguments": {"name": "annotate_plans", "arguments": {"title": "Dimensions and tags"}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 92, "params": {"name": "use_tool", "arguments": {"name": "create_drawing_set", "arguments": {"title": "Project name in the title block", "language": "en", "stamp": {"name": "Single-storey family house"}}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 93, "params": {"name": "request_apply", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 94, "params": {"name": "use_tool", "arguments": {"name": "check_drawings", "arguments": {}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 95, "params": {"name": "use_tool", "arguments": {"name": "check_layout", "arguments": {}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 96, "params": {"name": "render_plan", "arguments": {"level": 1}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 97, "params": {"name": "export_ifc", "arguments": {"file": "house.ifc"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 98, "params": {"name": "export_pdf", "arguments": {"file": "house.pdf"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 99, "params": {"name": "export_xlsx", "arguments": {"file": "house_model.xlsx"}}}
