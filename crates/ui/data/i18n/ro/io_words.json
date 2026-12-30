@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Elemente noi din fișier adăugate: {n}",
  "io.w.ifcImpRemoved": "Elemente care nu mai sunt în fișier, eliminate: {n}",
  "io.w.ifcImpOwnAgain": "Elementele acestui fișier exportate din acest proiect sunt acum dublate: {n}. Fișierul nu are legătură cu ele. Anulați importul sau ștergeți unul dintre cele două seturi",
+ "io.w.ifcImpNorthNotTaken": "Fișierul indică nordul geografic la {deg} grade față de direcția în sus a planului; proiectul își păstrează nordul",
  "io.w.ifcImpKeptHere": "{n} valori rămân așa cum sunt aici; fișierul indică altele: {list}",
  "io.w.siteImpNoCrs": "niciun sistem de coordonate: coordonatele sunt folosite ca atare",
  "io.w.siteImpConverted": "convertit din {from} în {to}",

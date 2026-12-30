@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Se añadieron {n} elementos nuevos del archivo",
  "io.w.ifcImpRemoved": "Se eliminaron {n} elementos que el archivo ya no contiene",
  "io.w.ifcImpOwnAgain": "{n} elementos de este archivo se exportaron desde este proyecto y ahora están duplicados: el archivo no tiene vínculo con ellos. Deshaga la importación o elimine uno de los dos conjuntos",
+ "io.w.ifcImpNorthNotTaken": "El archivo sitúa el norte geográfico a {deg} grados de la dirección hacia arriba del plano; el proyecto conserva su norte",
  "io.w.ifcImpKeptHere": "{n} valores se conservan como están aquí; el archivo indica otros: {list}",
  "io.w.siteImpNoCrs": "sin sistema de coordenadas: las coordenadas se usan tal como están",
  "io.w.siteImpConverted": "convertido de {from} a {to}",

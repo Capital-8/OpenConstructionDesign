@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "{n} nye elementer fra filen blev tilføjet",
  "io.w.ifcImpRemoved": "{n} elementer, som filen ikke længere har, blev fjernet",
  "io.w.ifcImpOwnAgain": "{n} elementer i denne fil blev eksporteret fra dette projekt og findes nu to gange: filen har ingen kobling til dem. Fortryd importen, eller slet det ene sæt",
+ "io.w.ifcImpNorthNotTaken": "Filen angiver geografisk nord til {deg} grader fra planens opretning; projektet beholder sit eget nord",
  "io.w.ifcImpKeptHere": "{n} værdier forbliver, som de er her; filen angiver andre: {list}",
  "io.w.siteImpNoCrs": "intet koordinatsystem: koordinaterne bruges, som de er",
  "io.w.siteImpConverted": "omregnet fra {from} til {to}",

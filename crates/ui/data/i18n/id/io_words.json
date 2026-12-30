@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "{n} elemen baru dari berkas ditambahkan",
  "io.w.ifcImpRemoved": "{n} elemen yang tidak lagi ada di berkas dihapus",
  "io.w.ifcImpOwnAgain": "{n} elemen berkas ini diekspor dari proyek ini dan sekarang ada dua kali: berkas tidak memiliki tautan ke elemen itu. Urungkan impor, atau hapus salah satu dari dua set",
+ "io.w.ifcImpNorthNotTaken": "Berkas menyatakan utara sejati {deg} derajat dari arah atas denah; proyek mempertahankan utaranya sendiri",
  "io.w.ifcImpKeptHere": "{n} nilai tetap seperti di sini; file memuat nilai lain: {list}",
  "io.w.siteImpNoCrs": "tidak ada sistem koordinat: koordinat digunakan apa adanya",
  "io.w.siteImpConverted": "dikonversi dari {from} ke {to}",

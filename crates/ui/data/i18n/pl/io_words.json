@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Dodano nowe elementy z pliku: {n}",
  "io.w.ifcImpRemoved": "Usunięto elementy, których nie ma już w pliku: {n}",
  "io.w.ifcImpOwnAgain": "Elementy tego pliku wyeksportowane z tego projektu są w nim teraz podwójnie: {n}. Plik nie ma z nimi powiązania. Cofnij import albo usuń jeden z dwóch zestawów",
+ "io.w.ifcImpNorthNotTaken": "Plik podaje północ geograficzną pod kątem {deg} stopni od kierunku w górę rzutu; projekt zachowuje własną północ",
  "io.w.ifcImpKeptHere": "zachowane wartości stąd: {n}; w pliku są inne: {list}",
  "io.w.siteImpNoCrs": "brak układu współrzędnych: współrzędne są używane bez zmian",
  "io.w.siteImpConverted": "przeliczono z {from} na {to}",

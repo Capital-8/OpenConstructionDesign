@@ -1401,6 +1401,24 @@ pub(crate) fn read_site(db: &Connection) -> Result<SiteProps, Error> {
     }
 }
 
+/// Sets the project's true north from a file that states no more of its place, only where the
+/// project has no north or base point of its own; the north the project has afterwards.
+pub fn take_north_in_batch(
+    db: &Connection,
+    snaps: &mut crate::Snapshots,
+    north_deg: f64,
+    may_set: bool,
+) -> Result<f64, Error> {
+    let cur = read_site(db)?;
+    if !may_set || cur.north_deg != 0.0 || cur.base != (0.0, 0.0, 0.0) {
+        return Ok(cur.north_deg);
+    }
+    let new = SiteProps { north_deg, ..cur };
+    check_site(&new)?;
+    snaps.push(write_site(db, &new)?);
+    Ok(north_deg)
+}
+
 /// Fills the empty coordinate system of the site (and, for a site still at the origin, its
 /// base point and north) from an imported file, inside a running batch. `false`: no change.
 pub fn fill_site_in_batch(

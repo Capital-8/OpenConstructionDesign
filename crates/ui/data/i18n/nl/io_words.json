@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "{n} nieuwe elementen uit het bestand toegevoegd",
  "io.w.ifcImpRemoved": "{n} elementen verwijderd die niet meer in het bestand staan",
  "io.w.ifcImpOwnAgain": "{n} elementen van dit bestand zijn uit dit project geëxporteerd en staan er nu dubbel in: het bestand heeft er geen koppeling mee. Maak de import ongedaan of verwijder een van de twee sets",
+ "io.w.ifcImpNorthNotTaken": "Volgens het bestand ligt het ware noorden op {deg} graden van de opwaartse richting van de plattegrond; het project behoudt zijn eigen noorden",
  "io.w.ifcImpKeptHere": "{n} waarden blijven zoals ze hier zijn; het bestand noemt andere: {list}",
  "io.w.siteImpNoCrs": "geen coördinatensysteem: de coördinaten worden ongewijzigd gebruikt",
  "io.w.siteImpConverted": "omgerekend van {from} naar {to}",

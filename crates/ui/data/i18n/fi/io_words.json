@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "Tiedoston uusia elementtejä lisätty: {n}",
  "io.w.ifcImpRemoved": "Elementtejä, joita tiedostossa ei enää ole, poistettu: {n}",
  "io.w.ifcImpOwnAgain": "Tästä projektista viedyt tiedoston elementit ovat nyt projektissa kahteen kertaan: {n}. Tiedostolla ei ole linkkiä niihin. Kumoa tuonti tai poista toinen sarjoista",
+ "io.w.ifcImpNorthNotTaken": "Tiedoston mukaan todellinen pohjoinen on {deg} astetta pohjan yläsuunnasta; projekti pitää oman pohjoissuuntansa",
  "io.w.ifcImpKeptHere": "{n} arvoa säilyy sellaisina kuin ne ovat täällä; tiedostossa on muut arvot: {list}",
  "io.w.siteImpNoCrs": "ei koordinaatistoa: koordinaatteja käytetään sellaisinaan",
  "io.w.siteImpConverted": "muunnettu järjestelmästä {from} järjestelmään {to}",

@@ -78,6 +78,7 @@
  "io.w.ifcImpAdded": "{n} elementi nuovi del file aggiunti",
  "io.w.ifcImpRemoved": "{n} elementi non più presenti nel file rimossi",
  "io.w.ifcImpOwnAgain": "{n} elementi di questo file sono stati esportati da questo progetto e ora sono doppi: il file non ha un collegamento con essi. Annullare l'importazione o eliminare una delle due serie",
+ "io.w.ifcImpNorthNotTaken": "Il file indica il nord geografico a {deg} gradi dalla direzione verso l’alto della pianta; il progetto mantiene il proprio nord",
  "io.w.ifcImpKeptHere": "{n} valori restano come sono qui; il file ne indica altri: {list}",
  "io.w.siteImpNoCrs": "nessun sistema di coordinate: le coordinate sono usate così come sono",
  "io.w.siteImpConverted": "convertito da {from} a {to}",
