@@ -3430,7 +3430,8 @@ pub(super) fn apply_command(a: &mut EditorApp) {
     with(|st| {
         st.init(a);
         st.tab = 0;
-        st.open = true;
+        // a folded card is unfolded too, or this Apply would never see it
+        st.set_open(a, true);
     });
 }
 

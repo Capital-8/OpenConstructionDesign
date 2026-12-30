@@ -644,16 +644,27 @@ fn build_steps_follow_the_conversation() {
 #[test]
 fn apply_opens_a_card_that_is_not_on_screen_and_writes_nothing() {
     type Run = fn(&mut EditorApp);
-    let ways: [Run; 2] = [
+    let ways: [Run; 3] = [
         |a| super::palette_rows::draft_pick(a, "apply"),
         |a| assert!(a.run("ai.apply")),
+        // the Apply button of the badge over the drawing
+        |a| {
+            super::draft_badge::note(Some(super::draft_badge::Pick::Apply));
+            super::draft_badge::run_picked(a);
+        },
     ];
-    let hidden: [Run; 3] = [
+    let hidden: [Run; 4] = [
         |_| with(|st| st.open = false),
         |_| with(|st| (st.open, st.tab) = (true, 1)),
         |a| {
             with(|st| st.open = true);
             assert!(a.run(crate::shell::fold::CMD_CLEAN));
+        },
+        |_| {
+            with(|st| {
+                st.open = true;
+                st.card.apply(super::card::Cmd::Collapse, 0);
+            })
         },
     ];
     for (w, apply) in ways.iter().enumerate() {

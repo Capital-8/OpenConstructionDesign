@@ -44,6 +44,13 @@ fn apply_draft_is_the_panels_apply_and_nothing_else_moves_the_model() {
     assert!(steps > 0);
     let before = live_hash(&app.ed.model);
 
+    // the app has drawn frames before any draft: the panel's first one ends whatever session it finds
+    let ctx = ddc_ui::theme::headless_ctx();
+    app.sh.theme.apply(&ctx);
+    let session = with_session(Option::take);
+    let _ = ctx.run(egui::RawInput::default(), |c| ddc_app::ai::ui::show(&mut app, c));
+    with_session(|slot| *slot = session);
+
     // the rows read the draft, they do not touch it; N is the plan's own step count
     let (f_plan, can) = with_session(|s| {
         let u = s.as_ref().unwrap();
@@ -73,8 +80,6 @@ fn apply_draft_is_the_panels_apply_and_nothing_else_moves_the_model() {
     // the card was never on screen: the first pick opens it and writes nothing
     draft_pick(&mut app, "apply");
     assert_eq!(live_hash(&app.ed.model), before, "the first pick only opens the card");
-    let ctx = ddc_ui::theme::headless_ctx();
-    app.sh.theme.apply(&ctx);
     // the panel's state, then the card over the views, as the shell draws them
     let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 900.0));
     for _ in 0..3 {
