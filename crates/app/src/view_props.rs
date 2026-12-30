@@ -175,6 +175,12 @@ fn tr(k: &str) -> String {
 
 /// The "View" block of the Properties panel.
 pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> Option<Act> {
+    panel_with(ui, ed, v, shown, |_| {})
+}
+
+/// [`panel`] with more buttons after its last one, in the same row where they fit: below the
+/// rows they would leave a low panel.
+pub fn panel_with(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown, more: impl FnOnce(&mut egui::Ui)) -> Option<Act> {
     let Ok(p) = read(&ed.model, v) else {
         return None;
     };
@@ -281,7 +287,9 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
                     ui_kit::kv(ui, &label, tmpl(items[was].1.clone()));
                 } else {
                     let words: Vec<&str> = items.iter().map(|i| i.1.as_str()).collect();
-                    let r = ui_kit::kv_dropdown_whole(ui, &label, "view_props.dims", &mut at, &words, None);
+                    // no style of its own reads in one word: the whole text would take a second row
+                    let closed = items[at].0.is_none().then(|| tr("dset.dlg.auto"));
+                    let r = ui_kit::kv_dropdown_whole(ui, &label, "view_props.dims", &mut at, &words, closed.as_deref());
                     r.on_hover_text(tr("dim_style.chains_tip"));
                 }
                 if at != was {
@@ -303,9 +311,12 @@ pub fn panel(ui: &mut egui::Ui, ed: &mut Editor, v: ViewKey, shown: &Shown) -> O
     });
     let (label, desc) = (tr("view_props.fit_label"), tr("cmd.view.zoom_fit.desc"));
     let fit = ddc_ui::widgets::Button::quiet(&label).small().tooltip(&desc, "ZF, Ctrl+0");
-    if fit.show(ui, &th).clicked() {
-        act = Some(Act::Fit);
-    }
+    ui.horizontal_wrapped(|ui| {
+        if fit.show(ui, &th).clicked() {
+            act = Some(Act::Fit);
+        }
+        more(ui);
+    });
     apply(ed, v, patch);
     act
 }

@@ -912,6 +912,13 @@ pub fn empty_state_action(ui: &mut egui::Ui, what: &str, action_key: &str) -> bo
     )
 }
 
+/// As `empty_state_action` where the action stands elsewhere: only what is missing and the hint.
+pub fn empty_state_told(ui: &mut egui::Ui, what: &str) {
+    let th = ddc_ui::theme::of(ui.ctx());
+    let t = |part: &str| crate::tr(&format!("empty.{what}.{part}"), &[]);
+    ddc_ui::widgets::empty_state(ui, &th, None, &t("title"), &t("hint"), None);
+}
+
 /// Designed empty state of `empty_kind::Kind` in an explicit language; `with_action` adds the
 /// one-click way out `empty.<what>.action`. True when that action was clicked.
 pub fn empty_state_lang(ui: &mut egui::Ui, ru: bool, what: &str, with_action: bool) -> bool {
