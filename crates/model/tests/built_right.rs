@@ -808,12 +808,17 @@ fn a_curve_whose_last_mullions_stand_2_mm_apart() {
     curtain_grid(273, 100, 140, 30, 14, 6, -4).unwrap();
 }
 
-/// Generated grids with a short last field, where a piece turned into the edge mullion by 0.1-0.2 mm.
+/// Generated grids with a short last field, where a piece turned into the edge mullion by up to 3 mm.
 #[test]
 fn a_curve_whose_short_last_field_let_a_piece_into_the_edge_mullion() {
-    for (l, su, mw, md, bulge) in [(1022, 100, 9, 13, 8), (427, 259, 5, 6, 6), (691, 165, 14, 17, -6)] {
+    for (l, su, mw, md, bulge) in [(1022, 100, 9, 13, 8), (427, 259, 5, 6, 6), (691, 165, 14, 17, -6), (145, 31, 5, 14, -4)] {
         curtain_grid(l, 100, su, 30, mw, md, bulge).unwrap_or_else(|e| panic!("{l} {su}: {e}"));
     }
+}
+
+#[test]
+fn a_curve_whose_last_transom_stood_in_the_edge_mullion() {
+    curtain_grid(173, 210, 42, 245, 14, 16, 7).unwrap();
 }
 
 /// A beam at 60 degrees to a square column of 40 cm ends on its face: nothing of it in the column, no gap.
