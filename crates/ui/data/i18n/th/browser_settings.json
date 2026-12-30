@@ -182,6 +182,7 @@
  "browser.search_hint": "ค้นหาในโครงการ…",
  "browser.unused": "ไม่ได้ใช้",
  "browser.type_unused": "ไม่ได้ใช้",
+ "browser.n_versions": "{n} แบบ",
  "browser.n_in_project": "{n} ในโครงการ",
  "browser.import_types": "นำเข้าประเภทจากโครงการอื่น",
  "job.no_cancel": "ขั้นตอนนี้หยุดไม่ได้ รอให้เสร็จก่อน",

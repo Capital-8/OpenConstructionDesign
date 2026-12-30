@@ -184,6 +184,7 @@
  "browser.search_hint": "Пошук у проєкті…",
  "browser.unused": "Не використовуються",
  "browser.type_unused": "не використовується",
+ "browser.n_versions": "версій: {n}",
  "browser.n_in_project": "{n} у проєкті",
  "browser.import_types": "Імпорт типів з іншого проєкту",
  "job.no_cancel": "Цей етап не можна зупинити: дочекайтеся завершення",

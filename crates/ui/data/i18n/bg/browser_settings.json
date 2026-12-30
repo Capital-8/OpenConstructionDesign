@@ -182,6 +182,7 @@
  "browser.search_hint": "Търсене в проекта…",
  "browser.unused": "Неизползвани",
  "browser.type_unused": "не се използва",
+ "browser.n_versions": "варианти: {n}",
  "browser.n_in_project": "{n} в проекта",
  "browser.import_types": "Импорт на типове от друг проект",
  "job.no_cancel": "Този етап не може да бъде спрян: изчакайте го да приключи",

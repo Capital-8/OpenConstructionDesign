@@ -182,6 +182,7 @@
  "browser.search_hint": "جستجو در پروژه…",
  "browser.unused": "استفاده‌نشده",
  "browser.type_unused": "استفاده نشده",
+ "browser.n_versions": "{n} نسخه",
  "browser.n_in_project": "{n} در پروژه",
  "browser.import_types": "وارد کردن انواع از پروژه دیگر",
  "job.no_cancel": "این مرحله را نمی‌توان متوقف کرد: منتظر پایان آن بمانید",

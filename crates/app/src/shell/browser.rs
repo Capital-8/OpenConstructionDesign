@@ -1349,6 +1349,8 @@ struct Group {
     items: HashMap<i64, crate::fam_pick::Item>,
     /// Layers of the wall and floor types, material of the member types: their pictures.
     bands: Vec<(Act, Vec<(String, f64)>)>,
+    /// Component types whose elements differ by values of their own: how many sets of them.
+    versions: HashMap<i64, u32>,
 }
 
 /// Key of library row `i` in [`Group::items`]: never a type id.
@@ -1545,6 +1547,18 @@ fn all_types(m: &Model, c: &Catalog) -> Vec<Node> {
     out
 }
 
+/// Component types whose elements hold different sets of own values (none is a set too), and how
+/// many sets.
+fn type_versions(m: &Model) -> HashMap<i64, u32> {
+    let q = "SELECT ctype, count(DISTINCT vals) AS n FROM comp GROUP BY ctype HAVING n > 1";
+    let Ok(mut st) = m.sql().prepare(q) else {
+        return HashMap::new();
+    };
+    st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))
+        .map(|it| it.flatten().collect())
+        .unwrap_or_default()
+}
+
 fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
     let m = &ed.model;
     let lists: [(&str, &'static str, Vec<Node>); 5] = [
@@ -1568,6 +1582,7 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
             }
         }
     }
+    let mut versions = type_versions(m);
     let q = q.to_lowercase();
     let words: Vec<&str> = q.split_whitespace().collect();
     lists
@@ -1598,6 +1613,7 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
                     _ => HashMap::new(),
                 },
                 bands,
+                versions: if title == "browser.group.families" { std::mem::take(&mut versions) } else { HashMap::new() },
             }
         })
         .collect()
@@ -2072,12 +2088,23 @@ fn draw_rows(
                 c.tf("browser.n_in_project", &[("n", f.right.as_str())])
             };
             let sub = th.c(if unused { "text.disabled" } else { "text.secondary" });
-            let below = second_line(ui, &below, th.font(Role::Small), sub, unused, room);
+            let own = match f.act {
+                Act::Comp(_, t) => g.versions.get(&t).map(|n| c.tf("browser.n_versions", &[("n", n.to_string().as_str())])),
+                _ => None,
+            };
+            // the warning stays whole, the number before it gives way
+            let own = own.map(|v| second_line(ui, &format!(" \u{b7} {v}"), th.font(Role::Small), th.c("warning"), false, room));
+            let left = room - own.as_ref().map_or(0.0, |v| v.size().x);
+            let below = second_line(ui, &below, th.font(Role::Small), sub, unused, left);
             let top = r.center().y - (text.size().y + below.size().y) / 2.0;
             let cut = name.len() != f.label.len() || text.text() != ddc_ui::rtl::display(name);
             let h = text.size().y;
             ui.painter().galley(egui::pos2(text_x, top), text, tc);
+            let end = text_x + below.size().x;
             ui.painter().galley(egui::pos2(text_x, top + h), below, sub);
+            if let Some(v) = own {
+                ui.painter().galley(egui::pos2(end, top + h), v, sub);
+            }
             cut
         } else {
             let text = ddc_ui::widgets::shell_kit::elided(ui, &f.label, font, tc, room);
@@ -3373,6 +3400,31 @@ mod tests {
         assert_eq!(replace_type::open_pair(), Some((Act::Type(Fam::Wall, ids[0]), Some(ids[1]))));
         replace_type::close();
         with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_type_whose_elements_differ_says_how_many_versions_it_has() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = "family Board\ncategory furniture\nparam Width length type 800mm\nparam Lift length instance 0mm\n\
+                   extrude Plate rect(0, 0, Width, 20mm) z(Lift, Lift + 20mm)\ntype A Width=800mm\n";
+        let fid = ed.model.load_family(def).unwrap();
+        let t = ed.model.comp_type_id(fid, "A").unwrap().unwrap();
+        let mut spec = ddc_model::CompSpec::at(ed.level, t, 0.0, 0.0);
+        ed.model.add_component(&spec).unwrap();
+        spec.values = vec![("Lift".into(), ddc_geom::component::Value::Num(0.1))];
+        ed.model.add_component(&spec).unwrap();
+        ed.reload().unwrap();
+        with(|s| *s = LaneC { query: "Board".into(), ..LaneC::default() });
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = tree_texts(&ctx, &c, &mut ed, vec![]);
+        }
+        with(|s| *s = LaneC::default());
+        let want = c.tf("browser.n_versions", &[("n", "2")]);
+        assert!(seen.iter().any(|x| x.0.contains(&want)), "{seen:?}");
     }
 
     #[test]

@@ -182,6 +182,7 @@
  "browser.search_hint": "Төслөөс хайх…",
  "browser.unused": "Ашиглаагүй",
  "browser.type_unused": "ашиглаагүй",
+ "browser.n_versions": "{n} хувилбар",
  "browser.n_in_project": "Төсөлд {n}",
  "browser.import_types": "Өөр төслөөс төрлүүдийг импортлох",
  "job.no_cancel": "Энэ алхмыг зогсоох боломжгүй: дуустал хүлээнэ үү",

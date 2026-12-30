@@ -184,6 +184,7 @@
  "browser.search_hint": "Buscar en el proyecto…",
  "browser.unused": "Sin usar",
  "browser.type_unused": "sin usar",
+ "browser.n_versions": "{n} variantes",
  "browser.n_in_project": "{n} en el proyecto",
  "browser.import_types": "Importar tipos de otro proyecto",
  "job.no_cancel": "Esta etapa no se puede detener: espere a que termine",

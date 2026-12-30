@@ -182,6 +182,7 @@
  "browser.search_hint": "Tìm trong dự án…",
  "browser.unused": "Không dùng",
  "browser.type_unused": "không sử dụng",
+ "browser.n_versions": "{n} biến thể",
  "browser.n_in_project": "{n} trong dự án",
  "browser.import_types": "Nhập kiểu từ dự án khác",
  "job.no_cancel": "Bước này không thể dừng: hãy đợi cho đến khi hoàn tất",

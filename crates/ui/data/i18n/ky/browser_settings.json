@@ -182,6 +182,7 @@
  "browser.search_hint": "Долбоордо издөө…",
  "browser.unused": "Колдонулбайт",
  "browser.type_unused": "колдонулбайт",
+ "browser.n_versions": "{n} вариант",
  "browser.n_in_project": "Долбоордо {n}",
  "browser.import_types": "Башка долбоордон түрлөрдү импорттоо",
  "job.no_cancel": "Бул этапты токтотууга болбойт: аяктоосун күтүңүз",

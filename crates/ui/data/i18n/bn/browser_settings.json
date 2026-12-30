@@ -182,6 +182,7 @@
  "browser.search_hint": "প্রজেক্টে খুঁজুন…",
  "browser.unused": "অব্যবহৃত",
  "browser.type_unused": "ব্যবহৃত নয়",
+ "browser.n_versions": "{n}টি রূপ",
  "browser.n_in_project": "প্রকল্পে {n}",
  "browser.import_types": "অন্য প্রকল্প থেকে টাইপ আমদানি করুন",
  "job.no_cancel": "এই ধাপ থামানো যায় না: শেষ হওয়ার অপেক্ষা করুন",
