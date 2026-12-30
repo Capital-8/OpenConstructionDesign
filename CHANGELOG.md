@@ -18,6 +18,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A refused action now says in your language what happened and what to do; the detail from the program follows in brackets.
 - Floor heights and the plan slice of a point cloud follow the project units; they and the annotation crop of View range use your decimal mark.
 - Elevation marks and angles read on screen as they are printed on sheets.
+- A dimension picked along a slanted wall measures the wall itself; before, it gave the horizontal or vertical projection.
 
 ### What changes in existing projects
 
