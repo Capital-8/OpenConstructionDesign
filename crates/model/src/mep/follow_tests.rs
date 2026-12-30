@@ -572,3 +572,32 @@ fn a_roof_edit_takes_the_runs_of_its_devices_along() {
     m.apply_edits(&[crate::Edit::Roof { id: roof, offset: 0.3, overhang: 0.0, fascia: 0.0 }]).unwrap();
     assert!(joined(&m, comp, run), "{:?}", m.mep_run(run).unwrap().points);
 }
+
+/// A device on a sloped floor stands on the slab top under it, and its duct goes along.
+#[test]
+fn a_device_on_a_sloped_slab_stands_on_its_top() {
+    let (mut m, l) = model();
+    let layer = crate::LayerSpec { material: "Concrete".into(), thickness: 0.2 };
+    let stype = m.add_slab_type("S", &[layer]).unwrap();
+    let outer = vec![(0.0, 0.0), (10.0, 0.0), (10.0, 8.0), (0.0, 8.0)];
+    let slab = m.add_slab(&crate::SlabSpec { level: l, slab_type: stype, offset: 0.0, outer, holes: vec![] }).unwrap();
+    let sa = m.add_mep_system("SA", SystemKind::SupplyAir).unwrap();
+    let mut place = crate::CompSpec::at(l, 0, 3.0, 2.0);
+    place.host = crate::CompHost::Floor(slab);
+    let unit = DeviceSpec { family: "Air Handling Unit".into(), ty: "2000x1000".into(), place, system: None, flow: None };
+    let comp = m.mep_place(&unit).unwrap().comp;
+    let port = |m: &Model| m.component_ports(Some(comp)).unwrap().into_iter().find(|p| p.domain == Domain::Duct).unwrap();
+    let was = port(&m);
+    let at = v3(was.at.0, was.at.1, was.at.2);
+    let end = at + v3(was.dir.0, was.dir.1, was.dir.2) * 1.0;
+    let run = m.add_mep_run(&duct(sa, l, vec![was.at, (end.x, end.y, end.z)])).unwrap();
+    let slope = ddc_geom::slope::Plane { p0: ddc_geom::v2(0.0, 0.0), gx: 0.05, gy: 0.0 };
+    m.set_slab_slope(slab, Some(slope)).unwrap();
+    // 3 m along a 5 % slope
+    assert!((port(&m).at.2 - was.at.2 - 0.15).abs() < 1e-6, "{} {}", was.at.2, port(&m).at.2);
+    let start = m.mep_run(run).unwrap().pts()[0];
+    let now = port(&m).at;
+    assert!((start - v3(now.0, now.1, now.2)).len() < PORT_TOL, "{start:?}");
+    m.undo().unwrap();
+    assert!((port(&m).at.2 - was.at.2).abs() < 1e-9);
+}

@@ -661,7 +661,7 @@ const ROW_SQL: &str =
      c.host_wall, c.host_slab, c.host_ceiling, l.elevation, \
      w.ax, w.ay, w.bx, w.by, w.bulge, wl.elevation + w.base_offset, \
      sl.elevation + s.offset, cl.elevation + ce.height, c.tilt, \
-     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id), c.host_roof, c.host_plumb \
+     (SELECT o.width FROM opening_comp f JOIN opening o ON o.id=f.opening WHERE f.comp=c.id), c.host_roof, c.host_plumb, s.slope \
      FROM comp c JOIN level l ON l.id=c.level \
      LEFT JOIN wall w ON w.id=c.host_wall LEFT JOIN level wl ON wl.id=w.level \
      LEFT JOIN slab s ON s.id=c.host_slab LEFT JOIN level sl ON sl.id=s.level \
@@ -681,8 +681,12 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
             )),
             None => None,
         };
+        let (x, y): (f64, f64) = (r.get(4)?, r.get(5)?);
+        // the top of a sloped slab is not level: the height under this instance
+        let rise = r.get::<_, Option<String>>(25)?.and_then(|t| crate::slabs::parse_slope(&t).ok());
+        let rise = rise.map_or(0.0, |p| p.rise(ddc_geom::v2(x, y)));
         let face_z: Option<f64> = match host {
-            CompHost::Floor(_) => r.get(19)?,
+            CompHost::Floor(_) => r.get::<_, Option<f64>>(19)?.map(|z| z + rise),
             CompHost::Ceiling(_) => r.get(20)?,
             _ => None,
         };
@@ -701,8 +705,8 @@ fn rows(db: &Connection, filter: &str, arg: Option<i64>) -> Result<Vec<Row>, Err
             level: r.get(1)?,
             ctype: r.get(2)?,
             vals: r.get(3)?,
-            x: r.get(4)?,
-            y: r.get(5)?,
+            x,
+            y,
             z: r.get(6)?,
             rot: r.get(7)?,
             mirror: r.get::<_, i64>(8)? != 0,
