@@ -1568,6 +1568,8 @@ pub(in crate::ifc) fn commit_with_ctl(
         .map(|(g, l)| (g.to_string(), l.1))
         .collect();
     let mut silent: Vec<(usize, Option<i64>)> = vec![];
+    // walls with niches or holes that the file would bend
+    let mut straight: Vec<i64> = vec![];
     for (i, w) in pl.walls.iter().enumerate() {
         let link = tops.get(&i);
         let top = link.map_or(w.top.as_deref(), |t| t.top.as_deref()).map(ddc_model::top_profile_text);
@@ -1586,6 +1588,11 @@ pub(in crate::ifc) fn commit_with_ctl(
                     silent.push((i, was.2));
                 }
                 before = Some(was);
+                let mut bulge = w.bulge;
+                if bulge != 0.0 && ddc_model::wall_has_voids(db, id)? {
+                    straight.push(id);
+                    bulge = 0.0;
+                }
                 exec(
                     db,
                     "UPDATE wall SET level=?2,wtype=?3,ax=?4,ay=?5,bx=?6,by=?7,base_offset=?8,height=?9,\
@@ -1603,8 +1610,8 @@ pub(in crate::ifc) fn commit_with_ctl(
                         w.base_offset,
                         w.height,
                         w.offset0,
-                        (w.bulge != 0.0) as i64,
-                        w.bulge,
+                        (bulge != 0.0) as i64,
+                        bulge,
                         top,
                         core,
                         auto,
@@ -2527,6 +2534,10 @@ pub(in crate::ifc) fn commit_with_ctl(
     }
     if !unmatched.is_empty() {
         lk.sync.warnings.push(added_again(db, &lk.source, &unmatched, kept)?);
+    }
+    if !straight.is_empty() {
+        let (n, list) = (straight.len().to_string(), straight.iter().take(20).map(i64::to_string).collect::<Vec<_>>().join(", "));
+        lk.sync.warnings.push(crate::words::said("io.w.ifcImpKeptStraight", &[("n", &n), ("list", &list)]));
     }
     super::loads::commit(db, &mut *lk.snaps, &lk.source, &pl.loads, &mut lk.sync.warnings)?;
     super::cuts::commit(db, &mut *lk.snaps, &lk.source, pl, &lk.elems, &last_cuts, &mut lk.sync.warnings)?;

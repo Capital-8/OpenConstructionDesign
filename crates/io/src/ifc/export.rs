@@ -4116,6 +4116,26 @@ mod tests {
     }
 
     #[test]
+    fn a_reimport_does_not_bend_a_wall_with_a_niche() {
+        use ddc_geom::sketch::ElevationProfile;
+        let mut m = Model::open(":memory:").unwrap();
+        let lv = m.add_level("L1", 0.0).unwrap();
+        let wt = m.add_wall_type("t", &[LayerSpec { material: "brick".into(), thickness: 0.2 }]).unwrap();
+        let w = m
+            .add_wall(&WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: lv, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None })
+            .unwrap();
+        let mut n = Model::open(":memory:").unwrap();
+        crate::ifc::import_ifc(&mut n, export_ifc(&m).unwrap().as_bytes()).unwrap();
+        let there: i64 = n.sql().query_row("SELECT min(id) FROM wall", [], |x| x.get(0)).unwrap();
+        let outer = vec![(0.0, 0.0), (6.0, 0.0), (6.0, 1.0), (5.0, 1.0), (5.0, 2.0), (6.0, 2.0), (6.0, 3.0), (0.0, 3.0)];
+        n.set_wall_profile(there, Some(&ElevationProfile { outer, holes: vec![] })).unwrap();
+        m.set_wall_bulge(w, 0.3).unwrap();
+        let rep = crate::ifc::import_ifc(&mut n, export_ifc(&m).unwrap().as_bytes()).unwrap();
+        assert_eq!(n.wall_bulge(there).unwrap(), 0.0);
+        assert!(rep.warnings.iter().any(|x| x.contains("kept straight")), "{:?}", rep.warnings);
+    }
+
+    #[test]
     fn walls_under_a_roof_are_clipped_bodies_without_a_full_height_box() {
         use ddc_model::{RoofKind, RoofSpec};
         let mut m = Model::open(":memory:").unwrap();
