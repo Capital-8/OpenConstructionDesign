@@ -3259,3 +3259,61 @@ fn a_reshape_takes_only_what_the_import_wrote_and_an_unmarked_import_is_named() 
     assert!(keys.iter().any(|k| k == "Qto_X.Note"), "{keys:?}");
     assert!(!keys.iter().any(|k| k == "Qto_X.Sprayed"), "{keys:?}");
 }
+
+#[test]
+fn a_foreign_footing_keeps_its_guid_name_tag_and_properties_on_export() {
+    let mut b = B::new();
+    let x = boxes(&mut b, &[([-0.9, -0.9, -1.0], [0.9, 0.9, -0.4])]);
+    let pad = b.body("IFCFOOTING", "P-pad", [5.0, 5.0, 0.0], &[x], ",'F-7',.PAD_FOOTING.");
+    let x = boxes(&mut b, &[([0.0, -0.3, -0.4], [6.0, 0.3, 0.0])]);
+    let strip = b.body("IFCFOOTING", "S-strip", [0.0; 3], &[x], ",'F-8',.STRIP_FOOTING.");
+    let c = b.pos2([0.0, 0.0]);
+    let prof = b.add(&format!("IFCCIRCLEPROFILEDEF(.AREA.,$,#{c},0.3)"));
+    let pos = b.axis3([0.0, 0.0, -6.0], None, None);
+    let x = b.extrude(prof, pos, 6.0);
+    let pile = b.body("IFCPILE", "B-pile", [9.0, 9.0, 0.0], &[x], ",'F-9',.BORED.,.CAST_IN_PLACE.");
+    for (n, el) in [pad, strip, pile].into_iter().enumerate() {
+        let v = b.add(&format!("IFCPROPERTYSINGLEVALUE('Code',$,IFCLABEL('code-{n}'),$)"));
+        let g = b.guid();
+        let set = b.add(&format!("IFCPROPERTYSET({g},$,'Pset_Foreign',$,(#{v}))"));
+        let g = b.guid();
+        b.add(&format!("IFCRELDEFINESBYPROPERTIES({g},$,$,$,(#{el}),#{set})"));
+    }
+    let src = b.finish("IFC4");
+    let guid_of = |text: &str, name: &str| -> String {
+        let l = text.lines().find(|l| (l.contains("=IFCFOOTING(") || l.contains("=IFCPILE(")) && l.contains(name)).unwrap_or_else(|| panic!("no {name}"));
+        l.split('\'').nth(1).unwrap().to_string()
+    };
+    let mut m = Model::open(":memory:").unwrap();
+    import_ifc(&mut m, src.as_bytes()).unwrap();
+    assert_eq!((count(&m, "iso_footing"), count(&m, "strip_footing")), (2, 1));
+    // control: one drawn here
+    let level = m.sql().query_row("SELECT id FROM level LIMIT 1", [], |r| r.get(0)).unwrap();
+    m.add_footing(&ddc_model::FootingSpec {
+        level,
+        column: None,
+        at: (20.0, 0.0),
+        rotation: 0.0,
+        round: false,
+        steps: vec![ddc_model::FootingStep { w: 1.0, l: 1.0, h: 0.5 }],
+        top_offset: 0.0,
+        material: "Concrete".into(),
+    })
+    .unwrap();
+    let (out, warnings) = crate::ifc::export_ifc_with_warnings(&m).unwrap();
+    assert!(!warnings.iter().any(|w| w.contains("footing") && w.contains("left out")), "{warnings:?}");
+    let ids = crate::ifc::element_global_ids(&m).unwrap();
+    for (name, tag) in [("'P-pad'", "'F-7'"), ("'S-strip'", "'F-8'"), ("'B-pile'", "'F-9'")] {
+        assert_eq!(guid_of(&out, name), guid_of(&src, name));
+        assert!(out.lines().any(|l| l.contains(name) && l.contains(tag)), "{tag}");
+        let guid = guid_of(&src, name);
+        assert!(ids.iter().any(|(at, g)| at.0.ends_with("_footing") && *g == guid), "{name}: {ids:?}");
+    }
+    assert!(out.contains("'Pset_Foreign'") && out.contains("'code-0'") && out.contains("'code-1'") && out.contains("'code-2'"));
+    assert_eq!((out.matches("=IFCFOOTING(").count(), out.matches("=IFCPILE(").count()), (3, 1));
+    let mut back = Model::open(":memory:").unwrap();
+    import_ifc(&mut back, out.as_bytes()).unwrap();
+    assert_eq!((count(&back, "iso_footing"), count(&back, "strip_footing")), (3, 1));
+    let volume = |m: &Model| -> f64 { m.struct_part_bodies(None).unwrap().iter().map(|p| p.volume).sum() };
+    assert!((volume(&back) - volume(&m)).abs() < 0.01 * volume(&m), "{} {}", volume(&back), volume(&m));
+}

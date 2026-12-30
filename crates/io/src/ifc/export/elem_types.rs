@@ -158,6 +158,8 @@ pub(super) fn write(c: &mut Ctx, model: &Model, base: [u32; 4], comp_typed: &Has
                 .unwrap_or_else(|| c.prod.get(&key).copied().into_iter().collect());
             // a door or window filled by a component has the component's type
             ents.retain(|e| !comp_typed.contains(e));
+            // a pile cannot take the IfcFootingType of its row
+            ents.retain(|e| c.class_of.get(e).is_none_or(|k| k != "IFCPILE"));
             if !ents.is_empty() {
                 let kept = kept_type(model, sp.kind, el);
                 let e = by.entry((ty, kept)).or_insert_with(|| (name, vec![], vec![]));
