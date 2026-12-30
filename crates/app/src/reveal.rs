@@ -1082,6 +1082,7 @@ pub fn export_frames(
     mode: CamMode,
     samples: u32,
     look: Option<&ddc_model::ViewRender>,
+    north_deg: f64,
 ) -> Result<Exported, String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let aspect = size.0 as f32 / size.1.max(1) as f32;
@@ -1090,8 +1091,9 @@ pub fn export_frames(
     let lit = |u: ddc_render::renderer::FrameUniforms, cam: &ddc_render::OrbitCamera| match look {
         Some(r) => {
             let dof = r.dof.map(|(f, n)| (f as f32, n as f32));
-            crate::render_look::apply(u.with_style(ddc_render::VisualStyle::Realistic), r, None)
-                .with_lens(cam, aspect, r.vertical_correction, dof)
+            let u = crate::render_look::apply(u.with_style(ddc_render::VisualStyle::Realistic), r, None);
+            let u = if r.sun != ddc_model::SunSetting::Sky { crate::render_look::turn_sun(u, north_deg) } else { u };
+            u.with_lens(cam, aspect, r.vertical_correction, dof)
         }
         None => u,
     };
@@ -1330,13 +1332,14 @@ pub fn export_cli(
         crate::render_look::set_lens(&mut cam, r);
     }
     let look = look.as_ref();
+    let north = a.ed.model.true_north_deg();
     if !video {
-        return export_frames(&scene, &tl, &cam, size, out, only, span, &cut, cam_mode, samples, look);
+        return export_frames(&scene, &tl, &cam, size, out, only, span, &cut, cam_mode, samples, look, north);
     }
     let stem = out.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let frames = out.with_file_name(format!("{stem}.frames"));
     let _ = std::fs::remove_dir_all(&frames);
-    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, &cut, cam_mode, samples, look)?;
+    let n = export_frames(&scene, &tl, &cam, size, &frames, only, span, &cut, cam_mode, samples, look, north)?;
     encode(&frames, fps, out)?;
     Ok(n)
 }

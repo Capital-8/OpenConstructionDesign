@@ -41,6 +41,15 @@ pub fn sun_dir(azimuth: f64, altitude: f64) -> Vec3 {
     Vec3::new(az.sin() * alt.cos(), az.cos() * alt.cos(), alt.sin())
 }
 
+/// A sun given by the compass (place and time, direction, sky preset) turned into the plan's
+/// axes by the project's true north. Not for the studio light.
+pub fn turn_sun(mut u: FrameUniforms, north_deg: f64) -> FrameUniforms {
+    let [x, y, ..] = u.light_dir;
+    let (x, y) = ddc_model::true_north::plan_dir(north_deg, (f64::from(x), f64::from(y)));
+    (u.light_dir[0], u.light_dir[1]) = (x as f32, y as f32);
+    u
+}
+
 /// The frame of the realistic style with the settings `r`; `sky` is the one of the view bar.
 /// The default settings give the frame as it was.
 pub fn apply(u: FrameUniforms, r: &ViewRender, sky: Option<SkyPreset>) -> FrameUniforms {
@@ -179,6 +188,16 @@ pub fn set_lens(cam: &mut OrbitCamera, r: &ViewRender) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_compass_sun_follows_the_true_north_of_the_project() {
+        let r = ViewRender { sun: SunSetting::Angle { azimuth: 90.0, altitude: 0.0 }, ..ViewRender::default() };
+        let u = apply(FrameUniforms::new(&OrbitCamera::default(), 1.0, None), &r, None);
+        // true north a quarter turn counter-clockwise from the plan's +y: east is the plan's +y
+        let t = turn_sun(u, 90.0);
+        assert!(t.light_dir[0].abs() < 1e-5 && t.light_dir[1] < -0.999, "{:?}", t.light_dir);
+        assert_eq!(turn_sun(u, 0.0).light_dir, u.light_dir);
+    }
 
     #[test]
     fn dates_and_directions() {
