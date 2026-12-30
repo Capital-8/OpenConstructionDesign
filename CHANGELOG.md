@@ -66,6 +66,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 
 ### Schedules
 
+- Project schedules: Save, Apply and closing the project no longer drop edited cells that could not be written; they stay until they are.
 - Doors and windows name the rooms they lead from and to; cells can be coloured by a condition; elements of linked models can be listed. A total over blank cells names the rows it covers.
 - Project parameters have a formula, a default value and a tooltip, and the types angle, material and reference.
 - Clicking into a schedule cell and leaving it no longer rounds the stored value.
