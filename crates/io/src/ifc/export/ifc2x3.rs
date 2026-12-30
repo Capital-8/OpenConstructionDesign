@@ -366,8 +366,8 @@ pub(super) fn owner_history(e: &mut Emit) -> u32 {
     let person = e.add(
         "IFCPERSON",
         &[
-            text("ddc"),
-            text("ddc"),
+            text(crate::ifc::step::SOFTWARE),
+            text(crate::ifc::step::SOFTWARE),
             NONE.into(),
             NONE.into(),
             NONE.into(),
@@ -380,7 +380,7 @@ pub(super) fn owner_history(e: &mut Emit) -> u32 {
         "IFCORGANIZATION",
         &[
             NONE.into(),
-            text("ddc"),
+            text(crate::ifc::step::SOFTWARE),
             NONE.into(),
             NONE.into(),
             NONE.into(),

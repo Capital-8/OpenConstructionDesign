@@ -1682,11 +1682,11 @@ fn the_header_names_the_project_and_the_software_version() {
         let (t, _) = export_ifc_with(&m, &opts(schema)).unwrap();
         let line = t.lines().find(|l| l.starts_with("FILE_NAME")).unwrap();
         assert!(line.contains("'Haus Muster.ifc'"), "{schema:?}: {line}");
-        let app = format!("'DDC OpenConstructionDesign {}'", env!("CARGO_PKG_VERSION"));
+        let app = format!("'OpenConstructionDesign {}'", env!("CARGO_PKG_VERSION"));
         assert!(line.contains(&app), "{schema:?}: {line}");
     }
     let (t, _) = export_ifc_with(&m, &opts(IfcSchema::Ifc2x3)).unwrap();
-    let version = format!("'{}','DDC OpenConstructionDesign'", env!("CARGO_PKG_VERSION"));
+    let version = format!("'{}','OpenConstructionDesign'", env!("CARGO_PKG_VERSION"));
     assert!(t.contains(&version), "owner history application lacks the version");
 }
 

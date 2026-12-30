@@ -102,18 +102,64 @@ mod book_tests {
     }
 
     #[test]
+    fn a_book_names_this_program_and_no_person_or_path() {
+        use std::io::Read;
+        let bytes = named_app(book((3, 3)));
+        assert_eq!(check_book(std::io::Cursor::new(bytes.clone())), Ok(()));
+        let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut part = |name: &str| {
+            let mut xml = String::new();
+            zip.by_name(name).unwrap().read_to_string(&mut xml).unwrap();
+            xml
+        };
+        let app = part("docProps/app.xml");
+        assert!(app.contains("<Application>OpenConstructionDesign</Application>"), "{app}");
+        let core = part("docProps/core.xml");
+        for empty_or_absent in ["<dc:creator>", "<cp:lastModifiedBy>"] {
+            let value = core.split(empty_or_absent).nth(1).map_or("", |t| t.split('<').next().unwrap_or(""));
+            assert_eq!(value, "", "{core}");
+        }
+    }
+
+    #[test]
     fn a_long_honest_sheet_still_opens() {
         assert_eq!(check_book(std::io::Cursor::new(book((500_000, 30)))), Ok(()));
     }
 }
 
-/// `Workbook::save`; in the browser the book goes to a file of the page.
+/// `Workbook::save` with this program named in the file; in the browser the book goes to a
+/// file of the page.
 pub fn save_book(wb: &mut rust_xlsxwriter::Workbook, path: &Path) -> Result<(), rust_xlsxwriter::XlsxError> {
-    #[cfg(target_arch = "wasm32")]
-    let r = Ok(fs::write(path, wb.save_to_buffer()?)?);
-    #[cfg(not(target_arch = "wasm32"))]
-    let r = wb.save(path);
-    r
+    Ok(fs::write(path, named_app(wb.save_to_buffer()?))?)
+}
+
+const APP_PART: &str = "docProps/app.xml";
+
+/// `book` with this program in `docProps/app.xml`, where the writer library names another.
+/// A book that cannot be rewritten is kept as it was written.
+pub(crate) fn named_app(book: Vec<u8>) -> Vec<u8> {
+    rewrite_app(&book).unwrap_or(book)
+}
+
+fn rewrite_app(book: &[u8]) -> Option<Vec<u8>> {
+    use std::io::{Cursor, Read};
+    let mut from = zip::ZipArchive::new(Cursor::new(book)).ok()?;
+    let mut to = zip::ZipWriter::new(Cursor::new(Vec::with_capacity(book.len() + 64)));
+    for i in 0..from.len() {
+        if matches!(from.name_for_index(i), Some(Ok(n)) if n == APP_PART) {
+            let mut xml = String::new();
+            from.by_index(i).ok()?.read_to_string(&mut xml).ok()?;
+            let xml = xml.replace(
+                "<Application>Microsoft Excel</Application>",
+                "<Application>OpenConstructionDesign</Application>",
+            );
+            to.start_file(APP_PART, zip::write::SimpleFileOptions::default()).ok()?;
+            to.write_all(xml.as_bytes()).ok()?;
+        } else {
+            to.raw_copy_file(from.by_index_raw(i).ok()?).ok()?;
+        }
+    }
+    Some(to.finish().ok()?.into_inner())
 }
 
 #[cfg(windows)]

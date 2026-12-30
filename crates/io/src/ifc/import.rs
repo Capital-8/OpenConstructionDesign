@@ -5424,8 +5424,27 @@ pub fn plan_bytes(bytes: &[u8]) -> Result<Plan, ImportError> {
 
 /// The header of the file names this program as its writer.
 pub(in crate::ifc) fn written_here(head: &[u8]) -> bool {
-    let mark = crate::ifc::step::SOFTWARE.as_bytes();
-    head[..head.len().min(4096)].windows(mark.len()).any(|w| w == mark)
+    use crate::ifc::step::{SOFTWARE, SOFTWARE_EARLIER};
+    let head = &head[..head.len().min(4096)];
+    [SOFTWARE, SOFTWARE_EARLIER].iter().any(|name| {
+        // the quoted application string: a file merely named after the program is not ours
+        let mark = format!("'{name} ");
+        head.windows(mark.len()).any(|w| w == mark.as_bytes())
+    })
+}
+
+#[cfg(test)]
+mod written_here_tests {
+    use super::written_here;
+
+    #[test]
+    fn files_of_both_names_are_ours() {
+        let head = |app: &str| format!("FILE_NAME('a.ifc','',(''),(''),'{app}','{app}','');");
+        assert!(written_here(head("OpenConstructionDesign 2.1.6").as_bytes()));
+        assert!(written_here(head("DDC OpenConstructionDesign 2.1.4").as_bytes()));
+        assert!(!written_here(head("Another program 1").as_bytes()));
+        assert!(!written_here(b"FILE_NAME('OpenConstructionDesign.ifc','',(''),(''),'x','x','');"));
+    }
 }
 
 pub fn import_ifc_file(model: &mut Model, path: &Path) -> Result<ImportReport, ImportError> {
