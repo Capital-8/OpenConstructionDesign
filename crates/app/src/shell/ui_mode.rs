@@ -611,6 +611,10 @@ impl EditorApp {
     /// commands, Ask AI, then delete after a rule (`click_bar`). Placed by `ctxbar_anchor_h` in
     /// the canvas less the rail or the dock; fades in and out.
     fn context_bar(&mut self, ctx: &egui::Context, area: Rect, fire: &mut Vec<String>) {
+        // a running Move, Copy or dimension takes points where the bar stands: it comes back after
+        if self.plan.b.busy(&self.ed) || crate::clip_tools::armed_command(&self.ed).is_some() {
+            return;
+        }
         let th = self.sh.theme.clone();
         let now = self.sh.ribbon.context.clone().filter(|_| !self.ed.selection.is_empty());
         let live = now.is_some();

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Dimensions: DI, a linear chain (click walls: nearest end, axis
-//! or face by the click side; Tab — axis/face; click in empty space — line position, whole
+//! or face by the click side; or grid lines; Tab: axis/face; click in empty space: line position, whole
 //! chain in one operation), DA — angular (two walls), DR — radial (arc wall).
 
 use crate::editor::{Editor, OpFn};
@@ -120,7 +120,9 @@ impl DimTool {
 
     /// As `pick_ref`, with the referenced line (face or axis) for the hover highlight.
     pub fn pick(&self, ed: &Editor, p: V2, r: f64) -> Option<(DimRef, V2, (V2, V2))> {
-        let (wall, a, b, half) = wall_at(ed, p, r)?;
+        let Some((wall, a, b, half)) = wall_at(ed, p, r) else {
+            return self.pick_grid(ed, p, r);
+        };
         let d = b - a;
         let l = d.len().max(1e-12);
         let n = v2(-d.y / l, d.x / l);
@@ -135,6 +137,45 @@ impl DimTool {
                 Some((DimRef::WallEnd { wall, face, end }, e + off, (a + off, b + off)))
             }
         }
+    }
+
+    /// The straight grid line under the cursor, held where it crosses a straight wall: the wall
+    /// whose crossing lies nearest to the reference picked last, so a chain stays on one line.
+    fn pick_grid(&self, ed: &Editor, p: V2, r: f64) -> Option<(DimRef, V2, (V2, V2))> {
+        if self.mode != DimMode::Linear {
+            return None;
+        }
+        let m = &ed.model;
+        let (label, a, b) = m
+            .plan_grid_axes(ed.level)
+            .ok()?
+            .into_iter()
+            .map(|(g, _)| (g.label, v2(g.a.0, g.a.1), v2(g.b.0, g.b.1)))
+            .map(|g| ((crate::snap::closest_on_segment(p, g.1, g.2).0 - p).len(), g))
+            .filter(|g| g.0 <= r)
+            .min_by(|x, y| x.0.total_cmp(&y.0))?
+            .1;
+        let grid = m.grids().ok()?.into_iter().find(|g| g.name == label && g.spec.bulge == 0.0)?.id;
+        let paint = m.view_paint(ddc_model::ViewKey::Plan(ed.level)).ok();
+        if paint.is_some_and(|g| g.hidden_cats.iter().any(|c| c == "grid") || g.hidden("grid", grid)) {
+            return None;
+        }
+        let from = self.refs.last().map_or(p, |x| x.1);
+        let g = b - a;
+        ed.walls
+            .iter()
+            .filter(|w| w.bulge == 0.0)
+            .filter_map(|w| {
+                let d = w.b - w.a;
+                let den = d.x * g.y - d.y * g.x;
+                if den.abs() < 1e-6 * d.len() * g.len() {
+                    return None;
+                }
+                let q = w.a + d * (((a.x - w.a.x) * g.y - (a.y - w.a.y) * g.x) / den);
+                Some((w.id, q))
+            })
+            .min_by(|x, y| (x.1 - from).len().total_cmp(&(y.1 - from).len()))
+            .map(|(wall, q)| (DimRef::GridAt { grid, wall }, q, (a, b)))
     }
 
     /// Chain direction: along the larger spread of references.
@@ -1126,6 +1167,26 @@ mod tests {
         assert!(ed.model.dims(ed.level).unwrap().is_empty());
         ed.redo();
         assert_eq!(ed.model.dims(ed.level).unwrap().len(), 2);
+    }
+
+    #[test]
+    fn grid_lines_are_references_of_a_chain() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (10.0, 0.0)), ((0.0, 8.0), (10.0, 8.0))]);
+        for (n, x) in [("1", 0.0), ("2", 6.0), ("3", 10.0)] {
+            ed.model.add_grid(&ddc_model::GridSpec::line(n, (x, -1.0), (x, 9.0))).unwrap();
+        }
+        ed.reload().unwrap();
+        let mut t = DimTool::new(DimMode::Linear);
+        // the second click lies nearer to the other wall: the chain keeps to the first one
+        for (x, y) in [(0.0, -0.7), (6.0, 7.0), (10.0, -0.7)] {
+            assert!(matches!(t.click(&mut ed, v2(x, y), 0.1), DimOut::Nothing));
+        }
+        assert_eq!(t.refs.iter().map(|r| (r.1.x, r.1.y)).collect::<Vec<_>>(), [(0.0, 0.0), (6.0, 0.0), (10.0, 0.0)]);
+        assert!(matches!(t.click(&mut ed, v2(3.0, -1.6), 0.1), DimOut::Done(2)));
+        let mut v: Vec<f64> = ed.model.dims(ed.level).unwrap().iter().map(|d| (d.geom.value() * 1e6).round() / 1e6).collect();
+        v.sort_by(f64::total_cmp);
+        assert_eq!(v, [4.0, 6.0]);
     }
 
     fn spec(level: i64, kind: DimKind, refs: Vec<DimRef>, offset: f64) -> DimSpec {
