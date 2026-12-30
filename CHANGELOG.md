@@ -3,6 +3,10 @@
 What changed in each release, newest first. Downloads and the notes of every release:
 [GitHub releases](https://github.com/datadrivenconstruction/OpenConstructionDesign/releases).
 
+## 2.1.6 (unreleased)
+
+- A changed width, height or sill of a door or window type now moves the openings that had the type's size, all in one undo step; an opening of another size keeps it, and a change that leaves a wall or meets another opening is refused. Projects are not changed on opening.
+
 ## 2.1.5 (2026-12-29)
 
 ### What changes in existing projects

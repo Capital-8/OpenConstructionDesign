@@ -736,7 +736,7 @@ fn ordered(ts: &[Target]) -> Vec<Target> {
 }
 
 /// Pairs (opening of `ts`, another opening of its wall) that share a part of the wall face.
-fn opening_overlaps(db: &Connection, ts: &[Target]) -> Result<Vec<(i64, i64)>, Error> {
+pub(crate) fn opening_overlaps(db: &Connection, ts: &[Target]) -> Result<Vec<(i64, i64)>, Error> {
     let mut out = vec![];
     for t in ts {
         let Target::Opening(id) = t else { continue };

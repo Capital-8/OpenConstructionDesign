@@ -1573,6 +1573,7 @@ impl Model {
         let comps = self.type_comps(ctype)?;
         self.keep_joined("comp_type_edit", &comps, |m| m.op("comp_type_edit", |db| {
             let inv = Inv::default().restore(db, "comp_type", "id", ctype)?;
+            let was = crate::opening_comp::fill_sizes(db, fid)?;
             db.execute(
                 "UPDATE comp_type SET vals=?2 WHERE id=?1",
                 params![ctype, vals],
@@ -1580,7 +1581,7 @@ impl Model {
             let r = f.resolve(values, &[]).map_err(fam_err)?;
             f.build_check(&r, Lod::Medium).map_err(fam_err)?;
             check_instances(db, &format!("ctype={ctype}"))?;
-            Ok(((), ctype, inv))
+            Ok(((), ctype, crate::opening_comp::follow_types(db, &was)?.then(inv)))
         }))
     }
 
@@ -1618,6 +1619,7 @@ impl Model {
                     vec![family.into(), max.into()],
                 )
                 .restore(db, "comp_type", "family", family)?;
+            let was = crate::opening_comp::fill_sizes(db, family)?;
             for (name, vals) in &rows {
                 db.execute(
                     "INSERT INTO comp_type(family, name, vals) VALUES (?1,?2,?3) \
@@ -1629,7 +1631,7 @@ impl Model {
                 db,
                 &format!("ctype IN (SELECT id FROM comp_type WHERE family={family})"),
             )?;
-            Ok(((), family, inv))
+            Ok(((), family, crate::opening_comp::follow_types(db, &was)?.then(inv)))
         }))
     }
 
@@ -2440,6 +2442,20 @@ pub(crate) fn reload_into(
     def: &str,
     overwrite: bool,
 ) -> Result<(Inv, usize), Error> {
+    let was = crate::opening_comp::fill_sizes(db, id)?;
+    reload_over(db, id, f, def, overwrite, &was)
+}
+
+/// [`reload_into`] for a caller that has already rewritten type values: `was` holds the sizes
+/// the filled openings had before.
+pub(crate) fn reload_over(
+    db: &Connection,
+    id: i64,
+    f: &Family,
+    def: &str,
+    overwrite: bool,
+    was: &[(i64, crate::opening_comp::Sizes)],
+) -> Result<(Inv, usize), Error> {
     let def = &*ddc_geom::component::name::canon(def);
     let mut inv = Inv::default()
         .restore(db, "comp_family", "id", id)?
@@ -2465,6 +2481,7 @@ pub(crate) fn reload_into(
         )
     };
     check(id)?;
+    inv = crate::opening_comp::follow_types(db, was)?.then(inv);
     // nesting: the embedded copy is refreshed from the project family
     let all = crate::family_proof::family_texts(db)?;
     let nested = crate::family_proof::embedding(&all, id, &f.name, def).map_err(fam_err)?;
