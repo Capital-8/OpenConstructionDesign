@@ -572,7 +572,7 @@ impl View {
             self.scroll_to = Some(0.0);
         }
         if self.table.as_ref().is_some_and(|t| t.cat == self.cat) {
-            self.widen_numbers(ui, u, &body);
+            self.widen_cols(ui, u, &body);
         }
         self.cursor_keys(ui.ctx(), rh, u);
         let Some(tb) = self.table.as_ref().filter(|t| t.cat == self.cat) else {
@@ -657,15 +657,7 @@ impl View {
                     };
                     let label = format!("{}{arrow}", header(c, u));
                     let col = if c.edit == Edit::No { sec } else { acc };
-                    let cut = lay.paint_cell(
-                        ui,
-                        r,
-                        0.0,
-                        &label,
-                        body.clone(),
-                        col,
-                        c.kind.numeric(),
-                    );
+                    let cut = lay.paint_head(ui, r, &label, body.clone(), col, c.kind.numeric());
                     let hint = match c.edit {
                         Edit::No => crate::tr("sch.ui.hdr_sort", &[("col", &header(c, u))]),
                         _ => crate::tr("sch.ui.hdr_edit", &[("col", &header(c, u))]),
