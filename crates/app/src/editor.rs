@@ -844,9 +844,6 @@ impl Editor {
         // whatever this is, it is not the open file: Save must not write it there
         self.project.detach(&self.model);
         self.index_job = Default::default();
-        // a heavy edit still running read the old model: its result must not land in this one
-        self.cancel_heavy();
-        self.heavy = None;
         self.weigh_job = Default::default();
         crate::ai::mcp_bridge::on_model_replaced();
         crate::roof_edge_tools::reset();
@@ -867,7 +864,19 @@ impl Editor {
         crate::data_ui::on_model_reset();
         crate::view_gfx_ui::vv_win::on_model_reset();
         crate::sheet_view::on_model_reset();
+        self.drop_old_jobs();
         Ok(())
+    }
+
+    /// A background job that writes into the model belongs to the project it was started for:
+    /// every replacement of the model drops it here, and says so.
+    fn drop_old_jobs(&mut self) {
+        self.cancel_heavy();
+        let heavy = self.heavy.take().is_some();
+        let map = self.map.drop_job();
+        if heavy || map {
+            self.status = Some(crate::tr("job.stale", &[]));
+        }
     }
 
     pub fn set_units(&mut self, u: Units) {
