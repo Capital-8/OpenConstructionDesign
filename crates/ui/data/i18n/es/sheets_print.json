@@ -7,5 +7,10 @@
  "sheets.print.stop_build": "Detener",
  "sheets.print.build_stopped": "Creación de página detenida",
  "sheets.print.retry": "Crear de nuevo",
- "sheets.print.build_failed": "No se pudo crear la vista previa"
+ "sheets.print.build_failed": "No se pudo crear la vista previa",
+ "sheets.print.not_to_scale": "No está a escala",
+ "sheets.print.fitted": "Ajustado a {paper} al {pct} %: las escalas indicadas en los planos no se pueden medir en esta impresión.",
+ "sheets.print.tiles": "Mantener el 100 % y dividir en varias páginas",
+ "sheets.print.tiled": "Al 100 %: {n} páginas {paper} con {mm} mm de solape.",
+ "sheets.print.own_paper": "Imprimir en el papel del plano"
 }
