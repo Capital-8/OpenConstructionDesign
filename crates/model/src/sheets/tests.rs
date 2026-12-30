@@ -515,10 +515,14 @@ fn a_copy_of_a_generated_sheet_outlives_the_next_run_of_the_set() {
     let sheet = crate::DsetSheet { key: "plan:1".into(), def: SheetDef::new("A-101", "Plan"), viewports: vec![], schedules: vec![] };
     let plan = crate::DsetPlan { set_name: "Set".into(), sheets: vec![sheet], ..Default::default() };
     let first = m.apply_drawing_set(&plan).unwrap().sheets[0];
+    let mut cover = m.sheet(first).unwrap();
+    cover.fields.insert(crate::DSET_SCOPE.into(), "basic;".into());
+    m.update_sheet(first, &cover).unwrap();
     let copy = m.duplicate_sheet(first, true, "copy").unwrap();
     let again = m.apply_drawing_set(&plan).unwrap();
     assert_eq!((again.sheets, again.removed), (vec![first], 0));
-    assert_eq!(m.sheet(copy).unwrap().name, "Plan copy");
+    let kept = m.sheet(copy).unwrap();
+    assert_eq!((kept.name.as_str(), kept.fields.contains_key(crate::DSET_SCOPE)), ("Plan copy", false));
     m.assert_integrity();
 }
 
