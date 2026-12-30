@@ -23,6 +23,10 @@ use ddc_ui::{Catalog, Theme};
 use egui::{self, Layout};
 use crate::ui_kit::KitScroll;
 
+/// The details open this many seconds after the click that picks a card: a second click of a double
+/// click must still meet the same card.
+const DETAILS_WAIT: f64 = 0.35;
+
 /// Width of the count column of the source and category lists.
 const COUNT_W: f32 = 40.0;
 /// Width of the left pane (sources, categories).
@@ -43,6 +47,10 @@ pub struct Library {
     /// Favourites or recent families shown in place of the source.
     pub shelf: Option<Shelf>,
     pub marks: Marks,
+    /// The details stand beside the cards; before the first pick the cards have the whole width.
+    details_open: bool,
+    /// Time from which the details may open after a click.
+    details_from: Option<f64>,
     /// Category filter (`Category::name`); None — all.
     pub category: Option<String>,
     pub pick: Option<String>,
@@ -330,6 +338,7 @@ pub fn show(
         // a file being previewed owns the right pane: its first family, not the old pick
         let held = imported_first(lib);
         let picked = held.as_ref().or_else(|| picked(entries, lib));
+        let opened = details_turn(ui, lib, picked.is_some());
         let side = crate::ui_kit::text_side(ui);
         ui.with_layout(Layout::bottom_up(side), |ui| {
             let foot = footer(ui, cat, picked, lib, edit);
@@ -348,8 +357,15 @@ pub fn show(
                     let side = side_w(ui, th, cat, entries);
                     pane(ui, side, &mut |ui| sources(ui, th, cat, entries, lib));
                     ui.separator();
+                    if !lib.details_open {
+                        let w = ui.available_width();
+                        let cards = pane(ui, w, &mut |ui| grid(ui, th, cat, entries, lib, false));
+                        let none = egui::Rect::from_min_max(cards.right_top(), cards.right_bottom());
+                        note_rects(ui.ctx(), [cards, none, foot]);
+                        return;
+                    }
                     let mid = (ui.available_width() - DETAILS_W - space::MD).max(CARD_W);
-                    let cards = pane(ui, mid, &mut |ui| grid(ui, th, cat, entries, lib));
+                    let cards = pane(ui, mid, &mut |ui| grid(ui, th, cat, entries, lib, opened));
                     ui.separator();
                     let w = ui.available_width();
                     let det = pane(ui, w, &mut |ui| details(ui, th, cat, entries, picked, lib));
@@ -359,6 +375,24 @@ pub fn show(
         });
     });
     open
+}
+
+/// Opens or closes the details pane; true in the frame that opened it.
+fn details_turn(ui: &egui::Ui, lib: &mut Library, picked: bool) -> bool {
+    if !picked {
+        (lib.details_open, lib.details_from) = (false, None);
+        return false;
+    }
+    if lib.details_open {
+        return false;
+    }
+    let (now, down) = ui.input(|i| (i.time, i.pointer.any_down()));
+    let wait = lib.details_from.map_or(0.0, |t| t - now);
+    if wait > 0.0 {
+        ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64(wait));
+    }
+    lib.details_open = wait <= 0.0 && !down;
+    lib.details_open
 }
 
 /// Width of the left pane: every source and category name whole beside its count, up to a
@@ -661,8 +695,8 @@ fn sources(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib:
         });
 }
 
-/// Centre pane: the cards of the filtered entries.
-fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library) {
+/// Centre pane: the cards of the filtered entries; `reveal` brings the picked one back into sight after the columns changed.
+fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &mut Library, reveal: bool) {
     egui::ScrollArea::vertical()
         .id_salt("c.lib.list")
         .auto_shrink([false, false])
@@ -696,7 +730,13 @@ fn grid(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry], lib: &m
                     if let Some(pk) = what.clone() {
                         r.dnd_set_drag_payload(pk);
                     }
+                    if on && reveal {
+                        ui.scroll_to_rect(r.rect, None);
+                    }
                     if r.clicked() || r.drag_started() {
+                        if !lib.details_open {
+                            lib.details_from = Some(ui.input(|i| i.time) + DETAILS_WAIT);
+                        }
                         if !on {
                             lib.ty = None;
                         }
@@ -1661,6 +1701,12 @@ mod tests {
     }
 
     #[test]
+    fn the_cards_have_the_whole_width_until_one_is_picked() {
+        let list = |case| layout_probe("component_library", false, case).rects.expect("rects")[0].width();
+        assert!(list(Case::Fresh) > list(Case::Picked) + DETAILS_W);
+    }
+
+    #[test]
     fn double_click_on_a_card_asks_to_place_its_first_type() {
         let (es, lib, _) = on_a_card(None, false);
         assert_eq!(lib.pick.as_deref(), Some(es.fam.name.as_str()));
@@ -1694,6 +1740,10 @@ mod tests {
         if let Some(t) = ty {
             lib.pick = Some(first.fam.name.clone());
             lib.ty = Some(first.fam.types[t].name.clone());
+            // the details open and the cards take their new places
+            for _ in 0..3 {
+                esc_frame(&ctx, &cat, &es, &mut lib, false);
+            }
         }
         let label = card_label(&cat, &first.fam);
         let at = ctx
