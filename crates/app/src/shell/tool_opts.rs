@@ -344,7 +344,7 @@ fn num(
             .width(field_w() + unit_w(ui, th, &unit))
             .show(ui, th);
         widgets::rich_tooltip(out.response.clone(), th, &tip, "", "");
-        if out.committed && !out.cancelled {
+        if out.committed && !out.cancelled && text.trim() != format_value(*value, u) {
             if let Some(x) = parse_value(&text, u, f) {
                 if x != *value {
                     *value = x;

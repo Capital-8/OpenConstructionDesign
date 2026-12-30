@@ -80,6 +80,9 @@ pub struct TypeDraft {
     pub layers: Vec<Layer>,
     orig_name: String,
     orig: Vec<(String, f64)>,
+    /// Loaded thicknesses by layer position, and member dimensions, as stored.
+    was: Vec<(i64, f64)>,
+    member_was: Vec<f64>,
     pub structure: bool,
     pub error: Option<String>,
     /// Editable values: member — material and section dimensions; routes — size per group.
@@ -225,6 +228,7 @@ impl TypeDraft {
             .unwrap_or_default();
         let ls = layers_of(m, fam, id);
         let (mut vals, mut kind, mut groups) = (vec![], String::new(), vec![]);
+        let mut member_was = vec![];
         match fam {
             Fam::Member => {
                 if let Ok((s, mat)) = m.sql().query_row(
@@ -235,7 +239,8 @@ impl TypeDraft {
                     let mut it = s.split_whitespace();
                     kind = it.next().unwrap_or("").to_string();
                     vals.push(mat);
-                    vals.extend(it.map(|x| edit_length(x.parse().unwrap_or(0.0), u)));
+                    member_was = it.map(|x| x.parse().unwrap_or(0.0)).collect();
+                    vals.extend(member_was.iter().map(|&x| edit_length(x, u)));
                 }
             }
             Fam::Mep => {
@@ -264,6 +269,8 @@ impl TypeDraft {
                     from: Some(*pos),
                 })
                 .collect(),
+            was: ls.iter().map(|(pos, _, t)| (*pos, *t)).collect(),
+            member_was,
             orig: ls.into_iter().map(|(_, m, t)| (m, t)).collect(),
             // a layered type shows its layers on open; folding them is the person's choice
             structure: fam.layered(),
@@ -400,11 +407,18 @@ impl TypeDraft {
         (i < self.vals.len()).then_some(i)
     }
 
+    /// Metres of a layer's thickness text; an untouched one is the stored value, not its rounding.
+    fn layer_thickness(&self, l: &Layer, u: Units) -> Option<f64> {
+        let was = l.from.and_then(|p| self.was.iter().find(|w| w.0 == p)).map(|w| w.1);
+        crate::units::kept(&l.thickness, was, |t| edit_length(t, self.u)).or_else(|| parse_edit_length(&l.thickness, u))
+    }
+
     fn layer_specs(&self, u: Units, ru: bool) -> Result<Vec<LayerSpec>, String> {
         self.layers
             .iter()
             .map(|l| {
-                let t = parse_edit_length(&l.thickness, u)
+                let t = self
+                    .layer_thickness(l, u)
                     .filter(|t| *t > 0.0)
                     .ok_or_else(|| {
                         crate::tr_lang(ru, "type_dialog.typedial.bad_layer_thickness", &[("m", l.material.as_str())])
@@ -489,8 +503,10 @@ impl TypeDraft {
                     return Err(bad(crate::tr_str(ru, "type_dialog.typedial.material")));
                 }
                 let mut text = self.kind.clone();
-                for v in self.vals.iter().skip(1) {
-                    let x = parse_edit_length(v, u)
+                for (i, v) in self.vals.iter().enumerate().skip(1) {
+                    let was = self.member_was.get(i - 1).copied();
+                    let x = crate::units::kept(v, was, |x| edit_length(x, self.u))
+                        .or_else(|| parse_edit_length(v, u))
                         .filter(|x| x.is_finite() && *x > 0.0)
                         .ok_or_else(|| bad(v))?;
                     text.push_str(&format!(" {x}"));
@@ -508,6 +524,9 @@ impl TypeDraft {
                         continue;
                     }
                     let (nw, nh) = parse_size(v, sh == "round", u).ok_or_else(|| bad(v))?;
+                    // the side left as shown stays exact
+                    let same = |n: f64, was: f64| if edit_length(n, u) == edit_length(was, u) { was } else { n };
+                    let (nw, nh) = (same(nw, *w), same(nh, *h));
                     ch.push(MepResize {
                         domain: d.clone(),
                         shape: sh.clone(),
@@ -564,7 +583,8 @@ impl TypeDraft {
             });
         }
         for (l, o) in self.layers.iter().zip(&self.orig) {
-            let t = parse_edit_length(&l.thickness, u)
+            let t = self
+                .layer_thickness(l, u)
                 .filter(|t| *t > 0.0)
                 .ok_or_else(|| {
                     crate::tr_lang(ru, "type_dialog.typedial.bad_layer_thickness", &[("m", l.material.as_str())])
@@ -1723,6 +1743,21 @@ mod tests {
         assert!(!e.can_undo());
         e.redo();
         assert_eq!(layers_of(&e.model, Fam::Wall, id)[0].1, "masonry");
+    }
+
+    #[test]
+    fn a_rename_in_feet_leaves_untouched_thicknesses_exact() {
+        let mut e = ed();
+        let u = Units::Imperial;
+        e.tool.units = u;
+        let id = types_of(&e.model, Fam::Wall)[0].0;
+        let before = layers_of(&e.model, Fam::Wall, id);
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, id, u);
+        d.name = "Renamed".into();
+        let edits = d.edits(u, false).unwrap();
+        assert_eq!(edits.len(), 1, "only the name: {edits:?}");
+        assert!(apply(&mut e, &mut d, false));
+        assert_eq!(layers_of(&e.model, Fam::Wall, id), before);
     }
 
     #[test]

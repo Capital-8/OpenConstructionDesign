@@ -40,6 +40,8 @@ pub struct DriveEdit {
     /// Where the field sits, metres on the view.
     pub at: V2,
     fresh: bool,
+    /// The text the field opened with.
+    pub shown: String,
 }
 
 #[derive(Debug)]
@@ -236,7 +238,8 @@ impl MeasureTool {
             })
             .min_by(|x, y| x.0.total_cmp(&y.0));
         let Some((_, id, v, at)) = best else { return false };
-        self.edit = Some(DriveEdit { id, text: crate::units::format_length(v, ed.tool.units), at, fresh: true });
+        let text = crate::units::format_length(v, ed.tool.units);
+        self.edit = Some(DriveEdit { id, shown: text.clone(), text, at, fresh: true });
         true
     }
 
@@ -270,6 +273,10 @@ impl MeasureTool {
             return MeasureOut::Nothing;
         }
         let Some(e) = self.edit.take() else { return MeasureOut::Nothing };
+        // Enter over the shown (rounded) value moves nothing
+        if e.text.trim() == e.shown {
+            return MeasureOut::Nothing;
+        }
         let side = if first_side { ddc_model::MeasureSide::A } else { ddc_model::MeasureSide::B };
         drive_text(ed, e.id, &e.text, side)
     }

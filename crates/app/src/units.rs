@@ -738,6 +738,12 @@ pub fn fmt_volume(m3: f64) -> String {
     fmt_volume_in(m3, active_units())
 }
 
+/// A field left as it was filled keeps its exact value: the first of `stored` that `show` writes
+/// as `text`. None: the text was typed, read it.
+pub fn kept(text: &str, stored: impl IntoIterator<Item = f64>, show: impl Fn(f64) -> String) -> Option<f64> {
+    stored.into_iter().find(|&v| show(v) == text.trim())
+}
+
 /// Length without a unit for an input field: "3 000" (mm) / "9'-10 1/8""; parsed by `parse_length`.
 pub fn edit_length(m: f64, u: Units) -> String {
     edit_length_den(m, u, frac_denominator())

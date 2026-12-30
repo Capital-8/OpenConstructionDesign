@@ -357,6 +357,17 @@ fn parse_range(text: &[String; 3], u: Units) -> Result<ViewRange, String> {
     }
 }
 
+/// The fields left as shown keep the exact planes of `was`.
+fn keep_exact(r: ViewRange, was: ViewRange, text: &[String; 3], u: Units) -> ViewRange {
+    let keep = |i: usize, new: f64, old: f64| crate::units::kept(&text[i], [old], |m| offset_text(m, u)).unwrap_or(new);
+    ViewRange {
+        cut: keep(0, r.cut, was.cut),
+        bottom: keep(1, r.bottom, was.bottom),
+        depth: keep(2, r.depth, was.depth),
+        ..r
+    }
+}
+
 /// The three fields leave the top plane (set in the drawing quality window) as it was; a cut
 /// raised past it pushes it up, as dragging the cut there does.
 fn keep_top(r: ViewRange, top: Option<f64>) -> ViewRange {
@@ -403,7 +414,17 @@ pub(crate) fn whole_view(ed: &Editor, v: ViewKey) -> [f64; 4] {
 /// The typed corners set as the view's crop region (`set_view_crop`, one undo step); false
 /// with `crop_err` when the text is refused or the model refuses it.
 fn apply_typed_crop(ed: &mut Editor, st: &mut Win, v: ViewKey, u: Units) -> bool {
-    match parse_crop(&st.crop_text, u) {
+    let parsed = parse_crop(&st.crop_text, u).map(|mut c| {
+        if let Some(was) = st.crop {
+            for i in 0..4 {
+                if st.crop_text[i] == offset_text(was[i], u) && (c[i] - was[i]).abs() < 0.01 {
+                    c[i] = was[i];
+                }
+            }
+        }
+        c
+    });
+    match parsed {
         Ok(c) if Some(c) == st.crop => {
             st.crop_err = None;
             false
@@ -456,7 +477,8 @@ fn apply_far(ed: &mut Editor, st: &mut Win, id: i64, on: bool, u: Units) -> bool
     let Some(mut s) = ed.view_spec(id).cloned() else {
         return false;
     };
-    match parse_offset(&st.far_text, u).filter(|d| *d > 0.0) {
+    let kept = crate::units::kept(&st.far_text, [s.depth], |m| offset_text(m, u));
+    match kept.or_else(|| parse_offset(&st.far_text, u)).filter(|d| *d > 0.0) {
         Some(d) => s.depth = d,
         None => {
             st.crop_err = Some(t("view_range.far.err"));
@@ -595,6 +617,7 @@ fn range_ui(ui: &mut egui::Ui, st: &mut Win) {
         st.dirty = true;
         match parse_range(&st.range_text, u) {
             Ok(r) => {
+                let r = keep_exact(r, st.draft.range, &st.range_text, u);
                 st.draft.range = keep_top(r, st.draft.range.top);
                 st.range_err = None;
             }
