@@ -204,24 +204,15 @@ impl DimTool {
 
     /// Takes a reference, noting which way its line runs: the tool's click and the assistant.
     pub fn add_ref(&mut self, model: &ddc_model::Model, dim_ref: DimRef, at: V2) {
-        let ends = |a: DimRef, b: DimRef| {
-            let (a, b) = (model.dim_ref_point(&a).ok()??, model.dim_ref_point(&b).ok()??);
-            Some((a, b))
-        };
-        let line = match dim_ref {
-            DimRef::WallEnd { wall, face, .. } => {
-                ends(DimRef::WallEnd { wall, face, end: 0 }, DimRef::WallEnd { wall, face, end: 1 })
+        let ends = match dim_ref {
+            DimRef::WallEnd { wall, face, .. } => Some([0, 1].map(|end| DimRef::WallEnd { wall, face, end })),
+            // a grid crossing lies on its wall's axis
+            DimRef::AxisEnd { wall, .. } | DimRef::GridAt { wall, .. } => {
+                Some([0, 1].map(|end| DimRef::AxisEnd { wall, end }))
             }
-            DimRef::AxisEnd { wall, .. } => ends(DimRef::AxisEnd { wall, end: 0 }, DimRef::AxisEnd { wall, end: 1 }),
-            // a chain across grid crossings runs along the grid line
-            DimRef::GridAt { grid, .. } => model
-                .grids()
-                .ok()
-                .and_then(|g| g.into_iter().find(|g| g.id == grid))
-                .map(|g| (g.spec.a, g.spec.b)),
             _ => None,
         };
-        if let Some((a, b)) = line {
+        if let Some([Some(a), Some(b)]) = ends.map(|e| e.map(|r| model.dim_ref_point(&r).ok().flatten())) {
             let d = v2(b.0 - a.0, b.1 - a.1);
             self.slants.push((dim_ref, d * (1.0 / d.len().max(1e-12))));
         }
@@ -1429,6 +1420,23 @@ mod tests {
         assert!(matches!(t.click(&mut ed, v2(0.0, 4.0), 0.15), DimOut::Done(1)));
         let d = ed.model.dims(ed.level).unwrap().remove(0);
         assert!((d.geom.value() - 5.0).abs() < 1e-6, "{}", d.geom.value());
+    }
+
+    /// A grid crossing a slanted wall is measured along the wall too.
+    #[test]
+    fn a_grid_crossing_a_slanted_wall_is_measured_along_it() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (3.0, 4.0))]);
+        grid(&mut ed, "1", (4.2, 0.6), (-0.6, 4.2));
+        ed.reload().unwrap();
+        let mut t = DimTool::new(DimMode::Linear);
+        t.attach = Attach::Axis;
+        for p in [v2(0.0, 0.0), v2(3.0, 1.5)] {
+            assert!(matches!(t.click(&mut ed, p, 0.15), DimOut::Nothing));
+        }
+        assert!(matches!(t.click(&mut ed, v2(0.0, 6.0), 0.15), DimOut::Done(1)));
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        assert!((d.geom.value() - 3.0).abs() < 1e-6, "{}", d.geom.value());
     }
 
     #[test]
