@@ -45,6 +45,7 @@ fn release(version: &str) -> Release {
         date: "2026-12-01".into(),
         summary: "- Faster sections\n- Fixes".into(),
         url: String::new(),
+        local: vec![],
     }
 }
 

@@ -3,7 +3,8 @@
 //! Notify-only update check. One anonymous GET to GitHub's "latest release" endpoint of this
 //! project: no version, system or install kind is sent, the user agent is a bare product name.
 //! It never downloads or installs anything and has no telemetry. Of the answer only the tag, the
-//! release page (on github.com/<repo>/releases/) and the lines under "What is new" are used.
+//! release page (on github.com/<repo>/releases/) and the lines under "What is new" are used,
+//! those lines also in the languages the release text carries; the request names no language.
 //! On unless the user switched it off; the Help command works whatever the setting is.
 use crate::shell::EditorApp;
 use crate::ui_kit as kit;
@@ -11,7 +12,7 @@ use ddc_ui::notify::{Level, Toast, ToastAction, Toasts};
 use ddc_ui::theme::{icon_size, space, Role};
 use ddc_ui::widgets::surface::spinner;
 use ddc_ui::widgets::{with_icons, Button, Tone};
-use ddc_ui::{Catalog, Theme};
+use ddc_ui::{Catalog, Lang, Theme};
 use egui::{self, RichText};
 use std::cmp::Ordering;
 use std::io::Read;
@@ -157,6 +158,7 @@ pub fn release_text(r: &Release) -> String {
         "date": r.date,
         "summary": r.summary,
         "url": r.url,
+        "local": r.local.iter().cloned().collect::<std::collections::BTreeMap<_, _>>(),
     })
     .to_string()
 }
@@ -172,6 +174,14 @@ pub fn release_parse(s: &str) -> Option<Release> {
         date: clean(text("date")).chars().take(32).collect(),
         summary: clean(text("summary")),
         url: safe_release_url(text("url")).unwrap_or_default(),
+        local: v
+            .get("local")
+            .and_then(|x| x.as_object())
+            .into_iter()
+            .flatten()
+            .filter(|(c, _)| translated(c))
+            .filter_map(|(c, t)| Some((c.clone(), clean(t.as_str()?))))
+            .collect(),
     })
 }
 
@@ -200,6 +210,17 @@ pub struct Release {
     pub summary: String,
     /// Empty when the reply gave no page on our own host.
     pub url: String,
+    /// `summary` in other languages: language code and lines, where the release carries them.
+    pub local: Vec<(String, String)>,
+}
+
+impl Release {
+    /// The news lines in `lang` or its base language, else in English.
+    pub fn news(&self, lang: Lang) -> &str {
+        lang.chain()
+            .find_map(|l| self.local.iter().find(|(c, _)| c == l.code()))
+            .map_or(self.summary.as_str(), |(_, t)| t)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -408,6 +429,54 @@ pub fn whats_new(body: &str) -> String {
     clean(&out.join("\n"))
 }
 
+/// First line of the hidden block of translated news that `tools/release_notes.py` writes.
+const LOCAL_START: &str = "<!-- ocd-news 1";
+const LOCAL_END: &str = "-->";
+
+/// The translated news of the release text: `[code]` lines, each followed by its bullets, inside
+/// one HTML comment. Read whole or not at all: anything else in the block, a second section of a
+/// language or a missing end gives none, and the English lines are shown.
+pub fn local_news(body: &str) -> Vec<(String, String)> {
+    local_block(body).unwrap_or_default()
+}
+
+/// The code of a language of the program other than English.
+fn translated(code: &str) -> bool {
+    code != Lang::En.code() && Lang::ALL.iter().any(|l| l.code() == code)
+}
+
+fn local_block(body: &str) -> Option<Vec<(String, String)>> {
+    let mut lines = body.lines().map(str::trim).skip_while(|l| *l != LOCAL_START).skip(1);
+    let mut all: Vec<(&str, Vec<String>)> = vec![];
+    loop {
+        let l = lines.next()?;
+        if l == LOCAL_END {
+            break;
+        }
+        if let Some(code) = l.strip_prefix('[').and_then(|x| x.strip_suffix(']')) {
+            if all.iter().any(|(c, _)| *c == code) {
+                return None;
+            }
+            all.push((code, vec![]));
+            continue;
+        }
+        if l.is_empty() {
+            continue;
+        }
+        let p = plain_line(l.strip_prefix("- ")?);
+        let (_, out) = all.last_mut()?;
+        if !p.is_empty() && out.len() < NEWS_LINES {
+            out.push(format!("- {p}"));
+        }
+    }
+    Some(
+        all.into_iter()
+            .filter(|(c, out)| translated(c) && !out.is_empty())
+            .map(|(c, out)| (c.to_string(), clean(&out.join("\n"))))
+            .collect(),
+    )
+}
+
 /// Reads GitHub's answer (`tag_name`, `html_url`, `body`; `draft` and `prerelease` refuse).
 pub fn evaluate(current: &str, body: &str) -> Outcome {
     let Ok(v) = serde_json::from_str::<serde_json::Value>(body) else {
@@ -446,6 +515,7 @@ pub fn evaluate(current: &str, body: &str) -> Outcome {
                 .and_then(|x| x.as_str())
                 .and_then(safe_release_url)
                 .unwrap_or_else(|| format!("{RELEASES}latest")),
+            local: v.get("body").and_then(|x| x.as_str()).map(local_news).unwrap_or_default(),
         })
     } else {
         Status::Current
@@ -1224,7 +1294,7 @@ fn push_popup(q: &mut Toasts, c: &Catalog, r: &Release, first: bool) {
         command: None,
         count: 1,
         left: f64::INFINITY,
-        details: Some(format!("{}\n{}", highlight(&r.summary), c.t("update_check.toast.off")).trim_start().to_string()),
+        details: Some(format!("{}\n{}", highlight(r.news(c.lang)), c.t("update_check.toast.off")).trim_start().to_string()),
         entry: None,
         step: false,
         actions: toast_actions(c),
@@ -1453,7 +1523,7 @@ pub fn card(ui: &mut egui::Ui, th: &Theme, cat: &Catalog) -> Option<CardAct> {
     let r = notice()?;
     let mut act = None;
     let align = ddc_ui::i18n::text_align();
-    let lines = card_lines(&r.summary);
+    let lines = card_lines(r.news(cat.lang));
     card_frame(ui, th).show(ui, |ui| {
         ui.set_width(ui.available_width());
         ui.with_layout(row_layout(), |ui| {
@@ -1866,7 +1936,7 @@ fn dialog(app: &mut EditorApp, ctx: &egui::Context, busy: bool, result: Option<O
                 };
                 if let Some(r) = newer.filter(|r| !r.summary.is_empty()) {
                     ui.add_space(space::MD);
-                    notes_box(ui, th, &cx, "ux50e.notes", &r.summary);
+                    notes_box(ui, th, &cx, "ux50e.notes", r.news(c.lang));
                 }
                 if let Some(f) = result.as_ref().and_then(|o| o.unfit_below.as_ref()) {
                     ui.add_space(space::MD);
@@ -1981,7 +2051,7 @@ fn news_dialog(app: &mut EditorApp, ctx: &egui::Context, r: &Release) {
                     .wrap(),
                 );
                 ui.add_space(space::MD);
-                notes_box(ui, th, &cx, "ri12.news.notes", &r.summary);
+                notes_box(ui, th, &cx, "ri12.news.notes", r.news(c.lang));
                 ui.add_space(space::SM);
                 kit::dialog_footer(ui, |ui| {
                     if Button::primary(&c.t("update_check.news.done")).show(ui, th).clicked() {
@@ -1995,6 +2065,24 @@ fn news_dialog(app: &mut EditorApp, ctx: &egui::Context, r: &Release) {
     }
 }
 
+const DEMO_LOCAL: &str = "<!-- ocd-news 1
+[ar]
+- المساعد الذكي بـ 45 لغة
+- الرسومات بلغتك
+- مقاطع أسرع في النماذج الكبيرة
+- إصلاحات في تصدير IFC
+[de]
+- KI in 45 Sprachen
+- Zeichnungen in Ihrer Sprache
+- Schnellere Schnitte bei großen Modellen
+- Korrekturen im IFC-Export
+[ru]
+- ИИ на 45 языках
+- Чертежи на вашем языке
+- Быстрее разрезы больших моделей
+- Исправления в экспорте IFC
+-->";
+
 /// The release the screenshot scenes and the layout probe show.
 fn demo_release() -> Release {
     Release {
@@ -2002,6 +2090,7 @@ fn demo_release() -> Release {
         date: "2026-11-20".into(),
         summary: "- **AI** in 45 languages\n- Drawings in your language\n- Faster section views on large models\n- Fixes in IFC export".into(),
         url: String::new(),
+        local: local_news(DEMO_LOCAL),
     }
 }
 
@@ -2116,7 +2205,7 @@ mod tests {
 
     #[test]
     fn not_modified_repeats_the_stored_answer() {
-        let r = Release { version: "1.3.0".into(), date: String::new(), summary: "- a".into(), url: String::new() };
+        let r = Release { version: "1.3.0".into(), date: String::new(), summary: "- a".into(), url: String::new(), local: vec![] };
         let f = |_: &str, _: &str| Ok::<Reply, String>(Reply::NotModified);
         assert_eq!(check(&f, "1.2.3", &Memo::default(), Some(&r)).0.status, Status::Newer(r.clone()));
         assert_eq!(check(&f, "1.3.0", &Memo::default(), Some(&r)).0.status, Status::Current);
@@ -2320,6 +2409,7 @@ mod tests {
             date: "2026-11-01".into(),
             summary: "- Faster\n- Fixes".into(),
             url: format!("{RELEASES}tag/v1.3.0"),
+            local: vec![("de".into(), "- Schneller".into())],
         };
         assert_eq!(release_parse(&release_text(&r)), Some(r.clone()));
         let bad = Release { url: "https://evil.test/x".into(), ..r };
@@ -2418,6 +2508,7 @@ mod tests {
             date: "2026-11-20".into(),
             summary: "- **AI** in 45 languages\n- Drawings in your language\n- Faster section views on large models\n- Fixes in IFC export".into(),
             url: String::new(),
+            local: vec![],
         };
         for theme in ["light", "dark"] {
             for scale in [1.0f32, 2.0] {
@@ -2646,6 +2737,94 @@ mod tests {
         assert!(lines.iter().all(|l| l.starts_with("- ") && !l.contains("http") && !l.contains('<') && !l.contains('`')));
         assert!(!r.summary.contains("Which file to download"), "only the What is new part");
         assert!(lines[0].contains("assistant"), "{lines:?}");
+        assert!(r.local.is_empty() && r.news(Lang::De) == r.summary);
+    }
+
+    /// Release text as `tools/release_notes.py` writes it (its test holds the file to that).
+    const NOTES: &str = include_str!("../testdata/release_notes_local.md");
+
+    fn newer(notes: &str) -> Release {
+        let Status::Newer(r) = evaluate("2.1.5", &gh("v9.0.0", notes)).status else { panic!("newer expected") };
+        r
+    }
+
+    #[test]
+    fn the_news_follow_the_language_and_fall_back_to_english() {
+        let r = newer(NOTES);
+        assert_eq!(r.summary, "- Roofs: Faster roofs.\n- Walls: Better walls.");
+        assert_eq!(r.news(Lang::De), "- Dächer: Schnellere Dächer.\n- Wände: Bessere Wände.");
+        assert_eq!(r.news(Lang::EsMx), r.news(Lang::Es), "a country takes its base language");
+        assert!(r.news(Lang::Es).contains("Cubiertas"));
+        for l in [Lang::En, Lang::EnGb, Lang::EnUs, Lang::Fr] {
+            assert_eq!(r.news(l), r.summary, "{l:?}");
+        }
+        assert_eq!(release_parse(&release_text(&r)), Some(r), "kept with the copy");
+    }
+
+    #[test]
+    fn a_missing_or_damaged_block_leaves_the_english_lines() {
+        let ok = "<!-- ocd-news 1\n[de]\n- Dach\n-->";
+        assert_eq!(local_news(ok), [("de".to_string(), "- Dach".to_string())]);
+        for bad in [
+            "",
+            "<!-- ocd-news 1\n[de]\n- Dach",
+            "<!-- ocd-news 2\n[de]\n- Dach\n-->",
+            "<!-- ocd-news 1\n- Dach\n-->",
+            "<!-- ocd-news 1\n[de]\nDach\n-->",
+            "<!-- ocd-news 1\n[de]\n- Dach\n[de]\n- Wand\n-->",
+            "<!-- ocd-news 1\n[xx]\n- Dach\n-->",
+            "<!-- ocd-news 1\n[de]\n-->",
+        ] {
+            assert!(local_news(bad).is_empty(), "{bad}");
+            let r = newer(&format!("{bad}\n\n## What is new\n- Roof"));
+            assert_eq!(r.news(Lang::De), "- Roof", "{bad}");
+        }
+    }
+
+    #[test]
+    fn translated_lines_are_plain_text_within_the_same_limits() {
+        let many = (0..30).map(|i| format!("- {i} {}", "ü".repeat(300))).collect::<Vec<_>>().join("\n");
+        let v = local_news(&format!("<!-- ocd-news 1\n[de]\n{many}\n-->"));
+        assert_eq!(v[0].1.chars().count(), MAX_TEXT);
+        assert!(v[0].1.lines().count() <= NEWS_LINES);
+        assert!(v[0].1.lines().all(|l| l.chars().count() <= NEWS_LINE_MAX + 2));
+        let v = local_news("<!-- ocd-news 1\r\n[de]\r\n- [Dach](https://evil.test/x) **neu** <b>x</b> https://evil.test\u{202e}\r\n-->");
+        assert_eq!(v[0].1, "- Dach neu x");
+    }
+
+    /// The reader of the published 2.1.4 and 2.1.5, word for word; its helpers have not changed.
+    fn whats_new_215(body: &str) -> String {
+        let mut out: Vec<String> = vec![];
+        let mut on = false;
+        for l in body.lines() {
+            let t = l.trim();
+            if !on {
+                on = is_news_heading(t);
+                continue;
+            }
+            if t.starts_with("###") {
+                continue;
+            }
+            if t.starts_with('#') || out.len() >= 8 {
+                break;
+            }
+            let t = ["- ", "* ", "+ ", "\u{2022} "].iter().find_map(|m| t.strip_prefix(m)).unwrap_or(t);
+            let p = plain_line(t);
+            if !p.is_empty() {
+                out.push(format!("- {p}"));
+            }
+        }
+        clean(&out.join("\n"))
+    }
+
+    #[test]
+    fn older_programs_read_the_same_english_lines() {
+        let (a, b) = (NOTES.find(LOCAL_START).unwrap(), NOTES.find(LOCAL_END).unwrap() + LOCAL_END.len());
+        let without = format!("{}{}", &NOTES[..a], &NOTES[b..]);
+        assert!(!without.contains("[de]"));
+        let old = whats_new_215(NOTES);
+        assert_eq!(old, whats_new_215(&without));
+        assert_eq!(old, "- Roofs: Faster roofs.\n- Walls: Better walls.");
     }
 
     #[test]

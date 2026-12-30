@@ -2,11 +2,14 @@
 # SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 """Tests of tools/release_notes.py and of the README download part: python tools/test_release_notes.py"""
 import re
+import tempfile
 import unittest
 from pathlib import Path
 
+import name_lint
 import release_notes as r
 import release_ready
+from test_no_format_warning import warnings
 
 ROOT = Path(__file__).resolve().parent.parent
 LOG = "# Changelog\n\n## 1.7.0 (2027-01-01)\n\n### New\n- Roofs.\n\n## 1.6.1 (2026-12-03)\n\n- Walls.\n"
@@ -66,6 +69,73 @@ class ReleaseNotes(unittest.TestCase):
     def test_the_release_workflow_uses_it(self):
         flow = (ROOT / ".github/workflows/release.yml").read_text(encoding="utf-8")
         self.assertIn('python3 tools/release_notes.py "$TAG" > notes.md', flow)
+
+    SAMPLE = {
+        "en": ["Roofs: Faster roofs.", "Walls: Better walls."],
+        "de": ["Dächer: Schnellere Dächer.", "Wände: Bessere Wände."],
+        "es": ["Cubiertas: Cubiertas más rápidas.", "Muros: Mejores muros."],
+    }
+
+    def texts(self, by_lang):
+        """A folder of news as the start screen has them."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        for lang, rows in by_lang.items():
+            d = Path(tmp.name) / lang
+            d.mkdir()
+            text = "# News\n\n## 9.0.0\n" + "".join(f"- {x}\n" for x in rows) + "\n## 8.0.0\n- Old\n"
+            (d / "whats_new.md").write_text(text, encoding="utf-8")
+        return Path(tmp.name)
+
+    def test_the_sample_the_program_is_tested_with_is_what_this_script_writes(self):
+        log = "## 9.0.0\n\n- Roofs: Faster roofs.\n- Walls: Better walls.\n"
+        kept = ROOT / "crates/app/testdata/release_notes_local.md"
+        self.assertEqual(r.notes("v9.0.0", log, texts=self.texts(self.SAMPLE)), kept.read_text(encoding="utf-8"))
+
+    def test_the_translated_news_are_hidden_and_stand_before_the_list(self):
+        text = r.notes("v2.1.5", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        a, b = text.index("<!-- ocd-news 1\n"), text.index("\n-->\n")
+        self.assertLess(b, text.index("\n## What is new\n"))
+        block = text[a:b]
+        self.assertEqual(re.findall(r"^\[(.+)\]$", block, re.M), ["ar", "de", "es", "ja", "ru"])
+        self.assertNotIn("--", block[4:])
+        self.assertNotRegex(block[4:], "[<>]")
+        self.assertEqual(text.count("<!--"), 1)
+        for part in re.split(r"^\[.+\]\n", block, flags=re.M)[1:]:
+            rows = part.strip().splitlines()
+            self.assertTrue(1 <= len(rows) <= r.LINES)
+            self.assertLessEqual(len("\n".join(rows)), r.LIST_MAX)
+            for x in rows:
+                self.assertTrue(x.startswith("- ") and len(x) <= r.LINE_MAX + 2, x)
+
+    def test_no_news_no_block(self):
+        self.assertEqual(r.local_block("9.0.0", self.texts({"en": ["Roofs."]})), "")
+        self.assertEqual(r.local_block("7.7.7", self.texts(self.SAMPLE)), "")
+
+    def test_a_line_cannot_end_the_comment_or_carry_markup(self):
+        block = r.local_block("9.0.0", self.texts({"de": ["Dach --> <b>neu</b>"]}))
+        self.assertEqual(block, "<!-- ocd-news 1\n[de]\n- Dach – bneu/b\n-->")
+
+    def test_a_long_line_loses_whole_sentences_then_words(self):
+        self.assertEqual(r.news_line("A: " + "wort " * 20 + "eins. " + "wort " * 20 + "zwei."), "A: " + "wort " * 20 + "eins.")
+        cut = r.news_line("wort " * 60)
+        self.assertTrue(cut.endswith("wort…") and len(cut) <= r.LINE_MAX, cut)
+
+    def test_a_text_too_long_for_github_or_the_program_is_an_error(self):
+        self.assertEqual(r.fits("ä" * 1000), "ä" * 1000)
+        with self.assertRaisesRegex(SystemExit, "125000"):
+            r.fits("a" * 125_001)
+        with self.assertRaisesRegex(SystemExit, "answer"):
+            r.fits("ж" * 40_000)
+        source = (ROOT / "crates/app/src/update.rs").read_text(encoding="utf-8")
+        self.assertIn("const MAX_BODY: u64 = 256 * 1024;", source)
+        self.assertLessEqual(r.REPLY_MAX * 2, 256 * 1024)
+
+    def test_the_whole_text_names_nothing_forbidden(self):
+        text = r.notes("v2.1.5", (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+        exact, prefix = name_lint.load_terms()
+        self.assertEqual([x for x in text.splitlines() if name_lint.hits_in_line(x, exact, prefix)], [])
+        self.assertEqual(warnings(text), [])
 
     def test_the_readme_offers_every_package(self):
         readme = (ROOT / "README.md").read_text(encoding="utf-8")

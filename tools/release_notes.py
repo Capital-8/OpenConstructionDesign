@@ -3,12 +3,25 @@
 """Release page text: which file is for whom, what to do with a system warning, what changed.
 
 The changes come from the section of CHANGELOG.md with the version of the tag.
+A hidden comment carries the news of the start screen in the other languages: the update notice reads
+it (crates/app/src/update.rs, `local_news`), the page looks the same.
 Usage: python tools/release_notes.py v1.6.1 [CHANGELOG.md] [--assets names.txt] > notes.md
 """
+import json
+import re
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+HELP_TEXTS = ROOT / "crates" / "ui" / "data" / "help"
+
+# what the program keeps of a list: more would be cut there
+LINES, LINE_MAX, LIST_MAX = 8, 160, 600
+# GitHub takes no longer release text
+TEXT_MAX = 125_000
+# the program refuses an answer over 256 KiB, and one release text and its files share that answer:
+# the files and the rest took 21 KB with v2.1.4, three times that is set aside
+REPLY_REST, REPLY_MAX = 64_000, 128_000
 
 # one row per file of a release, keyed by the endings tools/release_ready.py requires before publishing
 ROWS = [
@@ -71,13 +84,59 @@ def changes(changelog: str, ver: str) -> str:
     return "\n".join(out).strip()
 
 
-def notes(tag: str, changelog: str, assets: list[str] | None = None) -> str:
+def news_line(text: str) -> str:
+    """One bullet as plain text; whole sentences while it is too long, then whole words."""
+    text = " ".join(re.sub(r"[<>]", "", text).replace("--", "–").split())
+    while len(text) > LINE_MAX:
+        cut = [m.end(1) for m in re.finditer(r"([.!?](?=\s)|[。！？])", text[:-1])]
+        if not cut:
+            head = text[: LINE_MAX - 1]
+            return (head.rsplit(" ", 1)[0] if " " in head else head).rstrip(" ,;:،、") + "…"
+        text = text[: cut[-1]].rstrip()
+    return text
+
+
+def local_block(ver: str, texts: Path = HELP_TEXTS) -> str:
+    """The news of `ver` in every language but English that has them, as one hidden comment."""
+    out = []
+    for f in sorted(texts.glob("*/whats_new.md")):
+        lang = f.parent.name
+        if lang == "en":
+            continue
+        rows, size = [], 0
+        for line in changes(f.read_text(encoding="utf-8"), ver).splitlines():
+            if not line.startswith("- "):
+                continue
+            row = "- " + news_line(line[2:])
+            size += len(row) + (1 if rows else 0)
+            if len(rows) == LINES or size > LIST_MAX:
+                break
+            rows.append(row)
+        if rows:
+            out += [f"[{lang}]", *rows]
+    return "\n".join(["<!-- ocd-news 1", *out, "-->"]) if out else ""
+
+
+def fits(text: str) -> str:
+    """`text`, or an error where GitHub or the update check of the program would refuse it."""
+    if len(text) > TEXT_MAX:
+        raise SystemExit(f"the release text has {len(text)} characters, GitHub takes {TEXT_MAX}")
+    reply = len(json.dumps(text, ensure_ascii=False).encode("utf-8")) + REPLY_REST
+    if reply > REPLY_MAX:
+        raise SystemExit(f"GitHub's answer would reach {reply} bytes, the limit set for it is {REPLY_MAX}")
+    return text
+
+
+def notes(tag: str, changelog: str, assets: list[str] | None = None, texts: Path = HELP_TEXTS) -> str:
     lead = f"OpenConstructionDesign {tag}."
     if "-" in tag:
         lead = f"Test build {tag} for trying the editor. Not every automated test passes yet; please report problems you find."
     body = changes(changelog, version(tag))
     new = f"\n## What is new\n{body}\n" if body else ""
-    return f"{lead}\n\n{files_table(tag, assets)}{new}"
+    # before the heading: the list is read from there to the end of the page
+    block = local_block(version(tag), texts) if body else ""
+    hidden = f"\n{block}\n" if block else ""
+    return fits(f"{lead}\n\n{files_table(tag, assets)}{hidden}{new}")
 
 
 def main():
