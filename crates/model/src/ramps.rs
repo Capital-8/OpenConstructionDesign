@@ -363,14 +363,32 @@ impl Model {
     /// Ramps of a level in the drawing: outlines, break line, ascent arrow. The part above the
     /// cut plane is not separated: the whole outline is a projection.
     pub fn ramps_plan(&self, level: i64, cut_height: f64) -> Result<Vec<crate::ViewPrim>, Error> {
-        use crate::{LineClass, ViewPrim};
+        self.ramp_prims(self.ramps(level)?, cut_height, crate::LineClass::Projection)
+    }
+
+    /// Ramps that come up to the level from below, seen whole from above, as the stairs are.
+    pub fn ramps_arriving(&self, level: i64) -> Result<Vec<crate::ViewPrim>, Error> {
+        let ids = self.ramps_to(level)?;
+        // a cut over the top of any ramp: no break line
+        self.ramp_prims(ids, 1e6, crate::LineClass::Beyond)
+    }
+
+    /// Ramps that end on this level and start on another.
+    pub fn ramps_to(&self, level: i64) -> Result<Vec<i64>, Error> {
+        let mut st = self.db.prepare("SELECT id FROM ramp WHERE top_level=?1 AND level<>?1 ORDER BY id")?;
+        let v = st.query_map([level], |r| r.get(0))?.collect::<Result<_, _>>()?;
+        Ok(v)
+    }
+
+    fn ramp_prims(&self, ids: Vec<i64>, cut_height: f64, class: crate::LineClass) -> Result<Vec<crate::ViewPrim>, Error> {
+        use crate::ViewPrim;
         let mut out = vec![];
-        for id in self.ramps(level)? {
+        for id in ids {
             let mut e = |a: ddc_geom::V2, b: ddc_geom::V2| {
                 out.push(ViewPrim::Edge {
                     table: "ramp",
                     element: id,
-                    class: LineClass::Projection,
+                    class,
                     a: (a.x, a.y),
                     b: (b.x, b.y),
                 })
@@ -411,6 +429,15 @@ mod tests {
         let a = m.add_level("L1", 0.0).unwrap();
         let b = m.add_level("L2", 0.5).unwrap();
         (m, a, b)
+    }
+
+    #[test]
+    fn a_ramp_shows_in_the_plan_of_the_floor_it_reaches() {
+        let (mut m, a, b) = model();
+        let id = m.add_ramp(&spec(a, b)).unwrap();
+        let up = m.ramps_arriving(b).unwrap();
+        assert!(up.iter().any(|p| matches!(p, crate::ViewPrim::Edge { table: "ramp", element, class: crate::LineClass::Beyond, .. } if *element == id)));
+        assert!(m.ramps_arriving(a).unwrap().is_empty(), "it starts here");
     }
 
     fn spec(a: i64, b: i64) -> RampSpec {
