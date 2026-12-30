@@ -91,6 +91,13 @@ enum Prim {
     /// `rgb` None: ink.
     Line { pts: Vec<Pos2>, width: f32, rgb: Option<[u8; 3]> },
     Fill(egui::Mesh),
+    /// A picture of a reference drawing: corners in paper mm with their uv, seen within `clip`.
+    Picture {
+        quad: [(Pos2, Pos2); 4],
+        clip: Rect,
+        image: Arc<egui::ColorImage>,
+        texture: std::sync::OnceLock<egui::TextureHandle>,
+    },
 }
 
 struct PaperText {
@@ -951,6 +958,9 @@ fn compose_on(model: &ddc_model::Model, req: &BuildReq) -> Result<PreviewPage, S
     let under = crate::drawing::sheets::of_sheet(model, req.sheet, &c, &req.underlays);
     let mut page = PreviewPage { under, ..build_page(c) };
     recolour(&mut page, req.ink);
+    if req.ink != ddc_io::pdf::Ink::Colour {
+        inked_under(&mut page, req.ink);
+    }
     Ok(page)
 }
 
@@ -1031,9 +1041,91 @@ fn recolour(page: &mut PreviewPage, ink: ddc_io::pdf::Ink) {
                 let [r, g, b] = ink.fill([v.color.r(), v.color.g(), v.color.b()]);
                 v.color = Color32::from_rgb(r, g, b); // design-lint: data
             }),
+            Prim::Picture { .. } => {}
         }
     }
     page.texts.iter_mut().for_each(|t| t.rgb = t.rgb.map(line));
+}
+
+/// Longest side of a reference picture in the preview, pixels.
+const UNDER_SIDE: u32 = 2048;
+
+/// Reference drawings keep their own colours when painted live: for a grey print they are built as
+/// the page items the print writes, inked, and laid under the sheet.
+fn inked_under(page: &mut PreviewPage, ink: ddc_io::pdf::Ink) {
+    use ddc_io::pdf::{Item, PdfImage};
+    if page.under.is_empty() {
+        return;
+    }
+    let mut sheet = ddc_io::pdf::Sheet {
+        width_mm: page.size.x.into(),
+        height_mm: page.size.y.into(),
+        layers: vec![],
+        items: vec![],
+    };
+    crate::drawing::sheets::add_to(&mut sheet, &page.under);
+    ink.apply(&mut sheet);
+    page.under.clear();
+    let height = page.size.y;
+    let sp = |q: [f64; 2]| Pos2::new(q[0] as f32, height - q[1] as f32);
+    let col = |c: [u8; 3]| Color32::from_rgb(c[0], c[1], c[2]); // design-lint: data
+    let picture = |i: &PdfImage, m: [f64; 6], clip: [f64; 4]| {
+        let step = i.width.max(i.height).div_ceil(UNDER_SIDE).max(1) as usize;
+        let size = [(i.width as usize).div_ceil(step), (i.height as usize).div_ceil(step)];
+        let mut rgba = Vec::with_capacity(size[0] * size[1] * 4);
+        for y in (0..i.height as usize).step_by(step) {
+            for x in (0..i.width as usize).step_by(step) {
+                let at = (y * i.width as usize + x) * 4;
+                rgba.extend_from_slice(&i.rgba[at..at + 4]);
+            }
+        }
+        // the unit square to mm, the image upright in it: its first row is at v = 1
+        let corner = |u: f64, v: f64| {
+            let at = [m[0] * u + m[2] * v + m[4], m[1] * u + m[3] * v + m[5]];
+            (sp(at), Pos2::new(u as f32, 1.0 - v as f32))
+        };
+        Prim::Picture {
+            quad: [corner(0.0, 0.0), corner(1.0, 0.0), corner(1.0, 1.0), corner(0.0, 1.0)],
+            clip: Rect::from_two_pos(sp([clip[0], clip[1]]), sp([clip[0] + clip[2], clip[1] + clip[3]])),
+            image: Arc::new(egui::ColorImage::from_rgba_unmultiplied(size, &rgba)),
+            texture: Default::default(),
+        }
+    };
+    let mut prims = Vec::with_capacity(sheet.items.len());
+    let mut texts = vec![];
+    for item in &sheet.items {
+        match &*item.flattened() {
+            Item::Polyline { pts, closed, weight_mm, rgb, .. } => {
+                let mut v: Vec<Pos2> = pts.iter().map(|q| sp(*q)).collect();
+                if *closed {
+                    v.extend(v.first().copied());
+                }
+                prims.push(Prim::Line { pts: v, width: *weight_mm as f32, rgb: Some(*rgb) });
+            }
+            Item::Fill { rings, rgb, .. } => {
+                let rs: Vec<Vec<Pos2>> = rings.iter().map(|r| r.iter().map(|q| sp(*q)).collect()).collect();
+                let mesh = crate::section_view::even_odd_mesh(&rs, col(*rgb));
+                if !mesh.is_empty() {
+                    prims.push(Prim::Fill(mesh));
+                }
+            }
+            Item::Text { pos, height_mm, rotation, string, rgb, .. } => {
+                let px = *height_mm as f32;
+                let angle = -(*rotation as f32).to_radians();
+                let asc = px * 0.9;
+                let at = sp(*pos).to_vec2() + Vec2::new(asc * angle.sin(), -asc * angle.cos());
+                texts.push(PaperText { at, px, angle, s: string.clone(), rgb: Some(*rgb) });
+            }
+            Item::Picture { m, clip, image, .. } => prims.push(picture(image, *m, *clip)),
+            Item::Image { rect, image, .. } => {
+                prims.push(picture(image, [rect[2], 0.0, 0.0, rect[3], rect[0], rect[1]], *rect))
+            }
+            Item::Arc { .. } => {}
+        }
+    }
+    prims.append(&mut page.prims);
+    texts.append(&mut page.texts);
+    (page.prims, page.texts) = (prims, texts);
 }
 
 /// Printable margin on paper, mm: the hairline inside the page edge.
@@ -1064,6 +1156,20 @@ fn paint_page(painter: &egui::Painter, th: &Theme, page: Rect, p: &PreviewPage) 
                     v.pos = at(v.pos);
                 }
                 painter.add(egui::Shape::mesh(m));
+            }
+            Prim::Picture { quad, clip, image, texture } => {
+                let t = texture.get_or_init(|| {
+                    painter.ctx().load_texture("sheet.print.under", image.clone(), egui::TextureOptions::LINEAR)
+                });
+                let mut m = egui::Mesh::with_texture(t.id());
+                m.vertices.extend(quad.iter().map(|(q, uv)| egui::epaint::Vertex {
+                    pos: at(*q),
+                    uv: *uv,
+                    color: Color32::WHITE, // design-lint: data
+                }));
+                m.indices = vec![0, 1, 2, 0, 2, 3];
+                let seen = Rect::from_min_max(at(clip.min), at(clip.max));
+                painter.with_clip_rect(seen.intersect(painter.clip_rect())).add(egui::Shape::mesh(m));
             }
         }
     }
@@ -1261,7 +1367,7 @@ mod tests {
             .iter()
             .filter_map(|p| match p {
                 Prim::Fill(m) => m.vertices.first().map(|v| v.color),
-                Prim::Line { .. } => None,
+                _ => None,
             })
             .collect();
         assert_eq!(cols, [Color32::from_rgb(200, 40, 30), Color32::from_gray(200)]);

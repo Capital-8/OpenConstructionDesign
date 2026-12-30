@@ -37,9 +37,29 @@ pub fn tiles(page: &Sheet, w: f64, h: f64) -> Vec<Sheet> {
             width_mm: w,
             height_mm: h,
             layers: page.layers.clone(),
-            items: page.items.iter().map(|it| moved(it, o)).collect(),
+            items: page.items.iter().filter(|it| on(it, o, w, h)).map(|it| moved(it, o)).collect(),
         })
         .collect()
+}
+
+/// Whether `item` shows on the `w`×`h` page at `o`. A text is kept: its width is not known here.
+fn on(item: &Item, o: [f64; 2], w: f64, h: f64) -> bool {
+    let boxed = |pts: &mut dyn Iterator<Item = [f64; 2]>, pad: f64| {
+        let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
+        for p in pts {
+            b = [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])];
+        }
+        b[2] + pad >= o[0] && b[0] - pad <= o[0] + w && b[3] + pad >= o[1] && b[1] - pad <= o[1] + h
+    };
+    let rect = |r: &[f64; 4]| boxed(&mut [[r[0], r[1]], [r[0] + r[2], r[1] + r[3]]].into_iter(), 0.0);
+    match item {
+        Item::Polyline { pts, weight_mm, .. } => boxed(&mut pts.iter().copied(), *weight_mm),
+        Item::Arc { c, r, weight_mm, .. } => boxed(&mut [*c].into_iter(), r + weight_mm),
+        Item::Fill { rings, .. } => boxed(&mut rings.iter().flatten().copied(), 0.0),
+        Item::Text { .. } => true,
+        Item::Image { rect: r, .. } => rect(r),
+        Item::Picture { clip, .. } => rect(clip),
+    }
 }
 
 fn moved(item: &Item, o: [f64; 2]) -> Item {
@@ -86,6 +106,7 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        assert!(pages[8].items.is_empty(), "the line is not on the bottom right page");
         assert_eq!(tile_origins(297.0, 210.0, 420.0, 297.0), vec![[-61.5, -43.5]]);
     }
 }

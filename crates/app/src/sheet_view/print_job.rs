@@ -361,8 +361,8 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
                 Err(e) => fail(e),
             }
         }
-        let cut = w.tiles.map(|(pw, ph)| ddc_io::pdf::tiles(&page, pw, ph));
         if let Some(path) = &w.pdf {
+            let cut = w.tiles.map(|(pw, ph)| ddc_io::pdf::tiles(&page, pw, ph));
             match io::to_pdf(cut.as_deref().unwrap_or(std::slice::from_ref(&page))) {
                 Ok(b) => put(path, &b),
                 Err(e) => fail(e.0),
@@ -370,16 +370,9 @@ fn write_sheet(w: &Work, book: &mut Option<Book>, ev: &Sender<Event>) {
         }
         let mut broken = false;
         if let Some(b) = book.as_mut() {
-            // a link's rectangle is of the whole sheet: tiled pages carry none
-            let added = match &cut {
+            let added = match w.tiles {
                 None => b.index.add_page(&mut b.pdf, w.id, &page, &w.drawing.links),
-                Some(c) => c.iter().enumerate().try_for_each(|(k, t)| {
-                    if k == 0 {
-                        b.index.add_page(&mut b.pdf, w.id, t, &[])
-                    } else {
-                        b.pdf.add_page(t)
-                    }
-                }),
+                Some(size) => b.index.add_tiles(&mut b.pdf, w.id, &page, &w.drawing.links, size),
             };
             if let Err(e) = added {
                 fail(e.to_string());
@@ -1242,6 +1235,21 @@ mod tests {
         p.svg = true;
         print_to(&ed, true, &p, &[a], &dir.join("one.pdf")).unwrap();
         assert!(std::fs::read_to_string(dir.join("A-101 - a.svg")).unwrap().contains("<image"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_tiled_print_writes_every_page_at_full_size() {
+        let (mut ed, a, _) = two_sheets();
+        let mut d = ed.model.sheet(a).unwrap();
+        (d.paper, d.landscape) = ("A1".into(), true);
+        ed.model.update_sheet(a, &d).unwrap();
+        let dir = temp("tiled");
+        let mut p = Print::new(None);
+        (p.paper, p.tiles) = (Some("A3".into()), true);
+        print_to(&ed, false, &p, &[a], &dir.join("set.pdf")).unwrap();
+        let bytes = std::fs::read(dir.join("set.pdf")).unwrap();
+        assert_eq!(ddc_io::pdf::import::PdfFile::parse(&bytes).unwrap().page_count(), 9);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
