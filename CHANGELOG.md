@@ -84,6 +84,7 @@ Opening a project does not rewrite it, but figures, drawings and results listed 
 - Family tools name sizes and outlines, and refuse a change that would turn a body inside out.
 - The family library makes an element from a description: from its window, every type picker and the selection.
 - An assistant's export or save that wrote nothing is reported as an error, and lengths are answered with their unit.
+- "Apply draft" from the command palette or the badge over the drawing did nothing while the chat card was folded. It now opens the card and shows the draft; choose it again to apply.
 
 ### ERP link
 
