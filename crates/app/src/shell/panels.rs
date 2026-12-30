@@ -23,6 +23,8 @@ pub(crate) mod browser;
 pub(crate) mod library_ai;
 #[path = "library_card.rs"]
 pub(crate) mod library_card;
+#[path = "library_fav.rs"]
+pub(crate) mod library_fav;
 #[path = "library_win.rs"]
 pub(crate) mod library_win;
 #[path = "opt_ctx.rs"]

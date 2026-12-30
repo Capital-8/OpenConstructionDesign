@@ -434,7 +434,7 @@ fn similar_module(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, entries: &[Entry
         .collect();
     if let Some(r) = pick_list(ui, th, "c.lib.similar", &cat.t("library.col_name"), &rows, None) {
         let x = &entries[idx[r]];
-        lib.source = x.source;
+        lib.open_source(x.source);
         lib.pick = Some(x.fam.name.clone());
         lib.ty = None;
     }
