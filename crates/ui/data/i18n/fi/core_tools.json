@@ -24,6 +24,7 @@
  "selcat.room_sep": "Huoneiden erottimet",
  "selcat.zone": "Vyöhykkeet",
  "tool.err.zone_taken": "Huone kuuluu jo vyöhykkeeseen",
+ "tool.err.has_railing": "Siinä on jo kaide",
  "tool.err.level_taken": "Tällä korkeusasemalla on jo kerros",
  "core_tools.mode.contour": "Ääriviiva napsautuksin",
  "core_tools.mode.pick": "Seinälenkin sisällä",

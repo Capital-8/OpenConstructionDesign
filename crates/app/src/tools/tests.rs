@@ -300,6 +300,8 @@ fn railing_path_and_pick_stair() {
     e.model_tool_mut().unwrap().opts.pick = true;
     click(&mut e, 10.0, 1.0);
     assert_eq!(count(&e, "railing"), 3, "both stair edges");
+    click(&mut e, 10.0, 1.0);
+    assert_eq!(count(&e, "railing"), 3, "no second railing on an edge that has one");
 }
 
 #[test]
@@ -323,6 +325,13 @@ fn railing_pick_a_ramp_and_a_floor_edge_and_they_follow() {
     assert_eq!(count(&e, "railing"), 0, "the middle of a floor is no edge");
     click(&mut e, 4.0, 10.1);
     assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "both edges of the ramp");
+    click(&mut e, 4.0, 10.1);
+    assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "picked again: nothing doubled");
+    let first = e.model.railings_on("ramp", ramp).unwrap()[0];
+    e.model.delete_railing(first).unwrap();
+    e.reload().unwrap();
+    click(&mut e, 4.0, 10.1);
+    assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "only the missing side comes back");
     click(&mut e, 3.0, 0.1);
     let on = e.model.railings_on("slab", slab).unwrap();
     assert_eq!(on.len(), 1, "the edge clicked");

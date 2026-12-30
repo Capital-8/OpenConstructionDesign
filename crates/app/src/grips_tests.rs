@@ -204,6 +204,28 @@ fn stair_run_and_railing_path() {
 }
 
 #[test]
+fn stair_grips_stand_on_the_stair() {
+    let mut t = base();
+    let mut sp = StairSpec::straight(t.lv, t.top, (0.0, 0.0), 0.0);
+    sp.shape = StairShape::L { left: true, first: None };
+    let s = t.m.add_stair(&sp).unwrap();
+    let l = t.m.stair_layout(s).unwrap();
+    let first = l.tread * l.flights[0].treads() as f64;
+    let g = find(&t.m, Kind::Stair, s, Role::Run);
+    assert!((g.pos - v2(first, 0.0)).len() < 1e-9, "run grip at the end of the first flight: {:?}", g.pos);
+    apply(&mut t.m, &g, v2(l.flights[0].treads() as f64 * 0.28, 0.0)).unwrap();
+    assert!((t.m.stair(s).unwrap().tread.unwrap() - 0.28).abs() < 1e-12);
+    sp.shape = StairShape::Spiral { radius: 1.4, core: 0.1, turn: std::f64::consts::TAU };
+    t.m.update_stair(s, &sp).unwrap();
+    let roles = grips(&t.m, Kind::Stair, s).unwrap();
+    assert!(roles.iter().all(|g| !matches!(g.role, Role::Run | Role::Width)), "a spiral has no flight to drag");
+    for key in ["geom.width", "geom.tread", "geom.landing"] {
+        let row = crate::geom_props::rows().into_iter().find(|r| r.kind == "stair" && r.key == key).unwrap();
+        assert!((row.get)(&t.m, s).is_err(), "{key} of a spiral changes nothing");
+    }
+}
+
+#[test]
 fn grid_level_extents() {
     let mut t = base();
     let g =

@@ -24,6 +24,7 @@
  "selcat.room_sep": "Өрөөний тусгаарлагч",
  "selcat.zone": "Бүсүүд",
  "tool.err.zone_taken": "Өрөө аль хэдийн бүсэд байна",
+ "tool.err.has_railing": "Тэнд хашлага аль хэдийн байна",
  "tool.err.level_taken": "Энэ өндөрт түвшин аль хэдийн байна",
  "core_tools.mode.contour": "Дарж хүрээлэх",
  "core_tools.mode.pick": "Ханын дотор",

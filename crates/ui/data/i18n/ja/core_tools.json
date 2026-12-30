@@ -24,6 +24,7 @@
  "selcat.room_sep": "部屋の区切り",
  "selcat.zone": "ゾーン",
  "tool.err.zone_taken": "その部屋は既にゾーンに含まれています",
+ "tool.err.has_railing": "そこにはすでに手すりがあります",
  "tool.err.level_taken": "この標高には既に階があります",
  "core_tools.mode.contour": "クリックで輪郭を作成",
  "core_tools.mode.pick": "壁の閉ループの内側",
