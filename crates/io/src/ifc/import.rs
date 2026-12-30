@@ -41,7 +41,7 @@ mod uparams;
 mod wall_top;
 pub use wall_top::WallTop;
 
-pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
+pub(in crate::ifc) use props::{si_prefix, units as file_units, Units, CLASS_REFS, PLAIN_SET, QSETS, TYPE_GID, TYPE_SETS, TYPE_VALUE, VALUE_TYPES};
 
 /// Prefix of the stair flight common set a stair keeps from its first flight.
 pub(in crate::ifc) const FLIGHT_SET: &str = "Pset_StairFlightCommon.";

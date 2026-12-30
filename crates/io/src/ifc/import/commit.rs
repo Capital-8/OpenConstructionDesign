@@ -1373,6 +1373,24 @@ fn added_again(db: &Connection, source: &str, keys: &[String], kept: bool) -> Re
     Ok(text)
 }
 
+/// Properties of the elements (by place in `elems`) with a value saved from a key without a set
+/// name: the file has it in [`super::PLAIN_SET`], the project goes on under its own key.
+fn plain_keys(db: &Connection, merge: &mut Merge, elems: &[PElem], keys: &[String]) -> Result<HashMap<usize, Vec<PProp>>, Error> {
+    let mut out: HashMap<usize, Vec<PProp>> = HashMap::new();
+    for (i, (e, guid)) in elems.iter().zip(keys).enumerate() {
+        for (at, p) in e.props.iter().enumerate() {
+            let Some(key) = p.key.strip_prefix(super::PLAIN_SET).and_then(|k| k.strip_prefix('.')) else { continue };
+            if guid.is_empty() || key.is_empty() || key.contains('.') {
+                continue;
+            }
+            if merge.base_has(db, guid, &format!("p:{key}"))? && !merge.base_has(db, guid, &format!("p:{}", p.key))? {
+                out.entry(i).or_insert_with(|| e.props.clone())[at].key = key.to_string();
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Writes the plan; returns the link outcome. Linked rows are merged with the last import of the
 /// source (`policy`: removed elements, mass-change guard), not overwritten.
 pub(in crate::ifc) fn commit_with(
@@ -1440,6 +1458,7 @@ pub(in crate::ifc) fn commit_with_ctl(
     let (phases, rest) = ddc_model::phases_in_batch(db)?;
     let (keys, unmatched, held) = link_keys(&pl.elems, &linked);
     let kept = !held.is_empty();
+    let plain = plain_keys(db, &mut merge, &pl.elems, &keys)?;
     let mut last_cuts = super::cuts::last(db, &source)?;
     // after an undone import nothing is linked, and the cuts of the file are new again
     last_cuts.retain(|(h, b)| linked.contains_key(h) && linked.contains_key(b));
@@ -1451,7 +1470,8 @@ pub(in crate::ifc) fn commit_with_ctl(
             .elems
             .iter()
             .zip(&keys)
-            .map(|(e, k)| ((e.kind, e.index), (k.as_str(), e.props.as_slice())))
+            .enumerate()
+            .map(|(i, (e, k))| ((e.kind, e.index), (k.as_str(), plain.get(&i).unwrap_or(&e.props).as_slice())))
             .collect(),
         etypes: pl.etypes.iter().map(|t| ((t.kind, t.index), t.name.as_str())).collect(),
         linked,

@@ -523,6 +523,11 @@ impl Merge {
         }))
     }
 
+    /// Whether the last import or save recorded this field of the element, as a value or as absent.
+    pub fn base_has(&mut self, db: &Connection, guid: &str, field: &str) -> Result<bool, Error> {
+        Ok(self.old(db, guid)?.is_some_and(|o| o.get(field).is_some()))
+    }
+
     /// One parameter (`key` without `p:`) of an existing element.
     #[allow(clippy::too_many_arguments)]
     pub fn param(

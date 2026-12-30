@@ -319,7 +319,7 @@ fn element(
         if derived || SKIP.iter().any(|p| key.starts_with(p)) || !c.prod.contains_key(at) {
             continue;
         }
-        let (set, name) = key.split_once('.').unwrap_or(("Properties", key.as_str()));
+        let (set, name) = key.split_once('.').unwrap_or((crate::ifc::import::PLAIN_SET, key.as_str()));
         let fill = !c.fill_of.is_empty() && k == "opening";
         let props = el.sets.entry(set.to_string()).or_default();
         if fill {
@@ -1560,11 +1560,18 @@ mod tests {
         // the file's automatic Uniclass code is a system this project lacks: it stays a property
         assert_eq!(kept(&d, dw), ["Classification.Uniclass 2015"], "no second copy");
         assert_eq!(refs(&export_ifc(&d).unwrap()), r);
-        // a code chosen for that system later goes out instead of the imported one
+        // a code chosen for that system later leaves the wall the one it was imported with
         d.set_category_code("Uniclass 2015", "wall", Some("Ss_99")).unwrap();
+        assert_eq!(kept(&d, dw), Vec::<String>::new(), "the imported code is a value of the parameter now");
+        assert_eq!(refs(&export_ifc(&d).unwrap()), r);
+        // and goes out for a wall that has none
+        let level: i64 = d.sql().query_row("SELECT id FROM level", [], |r| r.get(0)).unwrap();
+        let wall_type: i64 = d.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [dw], |r| r.get(0)).unwrap();
+        let s = WallSpec { a: (0.0, 20.0), b: (6.0, 20.0), level, base_offset: 0.0, height: 3.0, wall_type, offset0: None };
+        d.add_wall(&s).unwrap();
         let later = refs(&export_ifc(&d).unwrap());
         assert_eq!(later.iter().filter(|x| *x == "$,'Ss_99',$").count(), 1, "{later:?}");
-        assert!(!later.iter().any(|x| x.contains("'Ss_25'")), "{later:?}");
+        assert_eq!(later.iter().filter(|x| x.contains("'Ss_25'")).count(), 1, "{later:?}");
         // back into the same project: the code stays the one of the category
         import_ifc(&mut m, t.as_bytes()).unwrap();
         m.set_category_code("Site", "wall", Some("22")).unwrap();
