@@ -1577,6 +1577,12 @@ impl Model {
             if !exists(db, "col", id)? {
                 return invalid(format!("no such column {id}"));
             }
+            // a stored "off" reads as none, and undo keeps it: the recompute then sees the column
+            db.execute(
+                "INSERT INTO prop(kind,ref,key,value,unit) SELECT 'col',?1,?2,0,'' WHERE NOT EXISTS\
+                 (SELECT 1 FROM prop WHERE kind='col' AND ref=?1 AND key=?2)",
+                params![id, LIMITS_ROOMS],
+            )?;
             // the column row is written too: the recompute looks at it, not at properties
             let inv = Inv::default()
                 .restore(db, "col", "id", id)?
