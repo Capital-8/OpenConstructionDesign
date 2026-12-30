@@ -1318,6 +1318,7 @@ pub(crate) fn apply(
         }
     }
     let mut ins = db.prepare_cached("INSERT INTO member_qty VALUES (?1,?2,?3,?4,?5,?6)")?;
+    let (tick, mut told) = (crate::tick::current(), 0);
     for b in built.iter() {
         if !redo(b) {
             continue;
@@ -1332,6 +1333,10 @@ pub(crate) fn apply(
         // overlapping slabs or columns deduct the same stretch twice: never more than the member has
         let cut = if b.cut >= q.volume { gross.max(0.0) } else { b.cut };
         ins.execute(params![b.kind, b.id, q.length, gross - cut, q.surface, cut])?;
+        told += 1;
+        if let Some(t) = &tick {
+            t("member", told, built.len() as u64);
+        }
     }
     Ok(taken)
 }
@@ -1701,6 +1706,27 @@ mod tests {
             join_start: BeamJoin::Auto,
             join_end: BeamJoin::Auto,
         }
+    }
+
+    #[test]
+    fn a_file_of_2_1_5_is_weighed_anew_from_the_tables() {
+        let mut m = Model::open(":memory:").unwrap();
+        let l0 = m.add_level("L0", 0.0).unwrap();
+        let ipe = m.add_catalog_member_type("IPE 300").unwrap();
+        let id = m.add_beam(&beam(l0, ipe, (0.0, 0.0, 3.0), (6.0, 0.0, 3.0))).unwrap();
+        let section = ddc_geom::steel::rolled::find("IPE 300").unwrap();
+        // as 2.1.5 left it: plate volume, its stamp, no seal of this version
+        m.sql().execute("UPDATE member_qty SET volume=?1", [section.shape.area() * 6.0]).unwrap();
+        m.sql().execute("UPDATE meta SET value='ddc 2.1.5' WHERE key='writer_stamp'", []).unwrap();
+        m.sql().execute_batch("PRAGMA user_version=0").unwrap();
+        let bytes = m.to_bytes().unwrap();
+
+        let mut m = Model::from_bytes(&bytes).unwrap();
+        near(m.beam_quantities(id).unwrap().volume, section.shape.area() * 6.0, "opening counts nothing");
+        assert!(m.weigh_anew().unwrap());
+        near(m.beam_quantities(id).unwrap().volume, section.props.area * 6.0, "from the table");
+        assert!(m.old_figures() && m.weights_refigured());
+        assert!(!m.weigh_anew().unwrap(), "once");
     }
 
     #[test]

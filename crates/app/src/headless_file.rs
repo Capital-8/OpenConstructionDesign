@@ -803,7 +803,10 @@ fn execute(
     let mut ed = match &work {
         Some(w) => {
             let p = w.path().to_str().ok_or("working file: non-UTF-8 path")?;
-            Editor::seeded(Model::open_working(p).map_err(|x| x.to_string())?)
+            let mut m = Model::open_working(p).map_err(|x| x.to_string())?;
+            // as the window does; a failure leaves the figures of the older version
+            let _ = m.weigh_anew();
+            Editor::seeded(m)
                 .map_err(|x| x.to_string())?
         }
         None => Editor::new_in_memory().map_err(|x| x.to_string())?,

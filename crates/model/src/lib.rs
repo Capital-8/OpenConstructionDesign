@@ -756,7 +756,7 @@ pub use modify::{
     PatternPreview, SurfaceUp,
 };
 pub use keys::{minted_key, KeySource, IMPORT_MADE_PROP, KEY_PROP, MINTED_PROP};
-pub use old_figures::{QtyChange, QtyMeasure, QtyTotal, Refigured};
+pub use old_figures::{QtyChange, QtyMeasure, QtyTotal, Refigured, Weighing, Weights};
 pub use ops::Snapshots;
 pub use ops_apply::{ref_table, OptionApplyError, Receipt, Rejection, WorkerCopy};
 pub use options::{left_out, AcceptReport, DesignOption, HiddenByOption, OptionSet};
@@ -1019,6 +1019,7 @@ pub struct Model {
     finite_bg: finite::Bg,
     /// [`Model::curtains_refigured`] of the model as opened: laying out every wall is asked once.
     curtains_old: std::sync::OnceLock<bool>,
+    weighed: Option<old_figures::Weighed>,
     pub(crate) db: Connection,
     tracker: std::sync::Arc<std::sync::Mutex<changes::Tracker>>,
     /// Structural assembly for views (struct_ext), reset by any write.
@@ -1310,6 +1311,7 @@ impl Model {
             serial: trial::next_serial(),
             finite_bg: Default::default(),
             curtains_old: Default::default(),
+            weighed: None,
             swing_seen: Default::default(),
             gap_copy: Default::default(),
         };
