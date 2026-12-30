@@ -21,6 +21,7 @@
  "browser.level.new": "Uus korrus…",
  "browser.reset_search": "Tühista otsing",
  "props.title": "Omadused",
+ "props.find": "Otsi omadust",
  "props.instance": "Eksemplar",
  "props.type": "Tüüp",
  "props.wall": "Sein",

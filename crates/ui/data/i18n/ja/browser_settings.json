@@ -22,6 +22,7 @@
  "browser.level.new": "新規レベル…",
  "browser.reset_search": "検索をクリア",
  "props.title": "プロパティ",
+ "props.find": "プロパティを検索",
  "props.instance": "インスタンス",
  "props.type": "タイプ",
  "props.wall": "壁",

@@ -43,6 +43,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The project browser lists the rooms of all levels, by level and number, with their areas.
 - Library: the cards take the whole width until one is picked; its details then open beside them.
 - Properties in a narrow panel: every name stands above its value, and lists take the whole row.
+- Properties: "Find property" above the rows marks the found names, also in closed sections; Enter goes to the next.
 
 ### What changes in existing projects
 

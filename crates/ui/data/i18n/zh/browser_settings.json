@@ -21,6 +21,7 @@
  "browser.level.new": "新建标高…",
  "browser.reset_search": "清除搜索",
  "props.title": "属性",
+ "props.find": "查找属性",
  "props.instance": "实例",
  "props.type": "类型",
  "props.wall": "墙",

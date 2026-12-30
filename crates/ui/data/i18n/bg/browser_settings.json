@@ -21,6 +21,7 @@
  "browser.level.new": "Ново ниво…",
  "browser.reset_search": "Изчисти търсенето",
  "props.title": "Свойства",
+ "props.find": "Търсене на свойство",
  "props.instance": "Екземпляр",
  "props.type": "Тип",
  "props.wall": "Стена",

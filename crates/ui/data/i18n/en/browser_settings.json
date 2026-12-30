@@ -22,6 +22,7 @@
  "browser.level.new": "New level…",
  "browser.reset_search": "Clear search",
  "props.title": "Properties",
+ "props.find": "Find property",
  "props.instance": "Instance",
  "props.type": "Type",
  "props.wall": "Wall",

@@ -22,6 +22,7 @@
  "browser.level.new": "Nueva planta…",
  "browser.reset_search": "Borrar búsqueda",
  "props.title": "Propiedades",
+ "props.find": "Buscar propiedad",
  "props.instance": "Instancia",
  "props.type": "Tipo",
  "props.wall": "Muro",
