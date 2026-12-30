@@ -770,6 +770,15 @@ pub fn read_underlay_with(
     Ok((u, unit))
 }
 
+/// Pages of a `.pdf` file; None for other files and unreadable ones.
+pub fn pdf_pages(path: &Path) -> Option<usize> {
+    if ext_of(path) != "pdf" {
+        return None;
+    }
+    let bytes = ddc_model::fs::read(path).ok()?;
+    Some(ddc_io::pdf::import::PdfFile::parse(&bytes).ok()?.page_count())
+}
+
 /// A scan (picture bytes and its place on the sheet in mm) added to `u` as its one picture.
 fn add_scan(u: &mut Underlay, scan: Option<(Vec<u8>, [f64; 4])>, name: &str, ratio: f64) -> Option<()> {
     let (pic, r) = scan?;
@@ -785,34 +794,113 @@ fn add_scan(u: &mut Underlay, scan: Option<(Vec<u8>, [f64; 4])>, name: &str, rat
     Some(())
 }
 
-/// Dots per inch a picture file states (PNG pHYs, JPEG JFIF); 96 when it states none.
+/// The data of the first PNG chunk of this kind ahead of the pixels.
+fn png_chunk<'a>(b: &'a [u8], kind: &[u8; 4]) -> Option<&'a [u8]> {
+    let mut at = 8usize;
+    loop {
+        let head = b.get(at..at.checked_add(8)?)?;
+        let n = u32::from_be_bytes([head[0], head[1], head[2], head[3]]) as usize;
+        if &head[4..] == kind {
+            return b.get(at + 8..(at + 8).checked_add(n)?);
+        }
+        if &head[4..] == b"IDAT" {
+            return None;
+        }
+        at = at.checked_add(n)?.checked_add(12)?;
+    }
+}
+
+/// `(marker, data)` of the JPEG segments ahead of the scan.
+fn jpeg_segments(b: &[u8]) -> impl Iterator<Item = (u8, &[u8])> {
+    let mut at = 2usize;
+    std::iter::from_fn(move || {
+        let head = b.get(at..at + 4)?;
+        if head[0] != 0xFF || head[1] == 0xDA {
+            return None;
+        }
+        let n = usize::from(u16::from_be_bytes([head[2], head[3]]));
+        let data = b.get(at + 4..at + 2 + n)?;
+        at += 2 + n;
+        Some((head[1], data))
+    })
+}
+
+/// XResolution of an Exif block, in dots per inch.
+fn exif_dpi(tiff: &[u8]) -> Option<f64> {
+    let le = tiff.starts_with(b"II");
+    let u16_at = |at: usize| -> Option<u16> {
+        let v = tiff.get(at..at.checked_add(2)?)?.try_into().ok()?;
+        Some(if le { u16::from_le_bytes(v) } else { u16::from_be_bytes(v) })
+    };
+    let u32_at = |at: usize| -> Option<usize> {
+        let v = tiff.get(at..at.checked_add(4)?)?.try_into().ok()?;
+        Some(if le { u32::from_le_bytes(v) } else { u32::from_be_bytes(v) } as usize)
+    };
+    let ifd = u32_at(4)?;
+    let (mut x, mut unit) = (None, 2);
+    for k in 0..usize::from(u16_at(ifd)?) {
+        let e = ifd.checked_add(2 + 12 * k)?;
+        match u16_at(e)? {
+            0x011A => {
+                let at = u32_at(e + 8)?;
+                x = Some(u32_at(at)? as f64 / u32_at(at.checked_add(4)?)? as f64);
+            }
+            0x0128 => unit = u16_at(e + 8)?,
+            _ => {}
+        }
+    }
+    match unit {
+        2 => x,
+        3 => x.map(|x| x * 2.54),
+        _ => None,
+    }
+}
+
+/// Dots per inch a picture file states (PNG pHYs, JPEG JFIF or Exif); 96 when it states none.
 pub fn picture_dpi(b: &[u8]) -> f64 {
     let dpi = if b.starts_with(&[0x89, b'P', b'N', b'G']) {
-        b.windows(4).take(200).position(|w| w == b"pHYs").and_then(|i| {
-            let d = b.get(i + 4..i + 13)?;
+        png_chunk(b, b"pHYs").and_then(|d| {
+            let d = d.get(..9)?;
             let ppu = f64::from(u32::from_be_bytes([d[0], d[1], d[2], d[3]]));
             (d[8] == 1).then_some(ppu * 0.0254)
         })
-    } else if b.starts_with(&[0xFF, 0xD8, 0xFF, 0xE0]) && b.get(6..11) == Some(b"JFIF\0") {
-        let d = b.get(11..18);
-        d.and_then(|d| {
-            let x = f64::from(u16::from_be_bytes([d[3], d[4]]));
-            match d[2] {
+    } else if b.starts_with(&[0xFF, 0xD8]) {
+        let jfif = jpeg_segments(b).find(|s| s.0 == 0xE0 && s.1.starts_with(b"JFIF\0")).and_then(|(_, d)| {
+            let x = f64::from(u16::from_be_bytes([*d.get(8)?, *d.get(9)?]));
+            match d.get(7)? {
                 1 => Some(x),
                 2 => Some(x * 2.54),
                 _ => None,
             }
-        })
+        });
+        jfif.or_else(|| jpeg_segments(b).find(|s| s.0 == 0xE1 && s.1.starts_with(b"Exif\0\0")).and_then(|(_, d)| exif_dpi(&d[6..])))
     } else {
         None
     };
     dpi.filter(|d| d.is_finite() && *d >= 10.0 && *d <= 5000.0).unwrap_or(96.0)
 }
 
+/// Pixel size a PNG or JPEG header states.
+fn picture_size(b: &[u8]) -> Option<(u32, u32)> {
+    if b.starts_with(&[0x89, b'P', b'N', b'G']) {
+        let d = png_chunk(b, b"IHDR")?.get(..8)?;
+        return Some((u32::from_be_bytes([d[0], d[1], d[2], d[3]]), u32::from_be_bytes([d[4], d[5], d[6], d[7]])));
+    }
+    let frame = |m: u8| (0xC0..=0xCF).contains(&m) && ![0xC4, 0xC8, 0xCC].contains(&m);
+    let d = jpeg_segments(b).find(|s| frame(s.0))?.1.get(1..5)?;
+    Some((u32::from(u16::from_be_bytes([d[2], d[3]])), u32::from(u16::from_be_bytes([d[0], d[1]]))))
+}
+
 /// A png or jpg as an underlay: a sheet of its pixel size at its dots per inch (96 when it
 /// states none), read at the sheet scale 1:`ratio` like a PDF page.
 fn picture_underlay(bytes: &[u8], name: &str, ratio: f64) -> Result<(Underlay, f64), String> {
-    let (w, h, _) = crate::mat_tex::decode_image(bytes).ok_or_else(|| crate::tr("dlg.dw.st.unknown_format", &[("ext", "png/jpg")]))?;
+    let (w, h, _) = crate::mat_tex::decode_image(bytes).ok_or_else(|| {
+        let max = crate::mat_tex::MAX_SIDE;
+        match picture_size(bytes).filter(|(w, h)| *w > max || *h > max) {
+            Some((w, h)) => crate::tr("dlg.dw.picture_too_big", &[("w", &w.to_string()), ("h", &h.to_string()), ("max", &max.to_string())]),
+            None => crate::tr("dlg.dw.st.unknown_format", &[("ext", "png/jpg")]),
+        }
+    })?;
     let mm = 25.4 / picture_dpi(bytes);
     let mut u = Underlay::default();
     add_scan(&mut u, Some((bytes.to_vec(), [0.0, 0.0, f64::from(w) * mm, f64::from(h) * mm])), name, ratio);
