@@ -200,5 +200,7 @@
  "wall_ext.exterior": "Наружная",
  "wall_ext.interior": "Внутренняя",
  "wall_ext.auto": "Авто",
- "wall_ext.auto_is": "Авто ({side})"
+ "wall_ext.auto_is": "Авто ({side})",
+ "browser.highlight.count": "{name}: элементов {n}, на этом уровне {here}",
+ "browser.highlight.zoom": "Приблизить"
 }

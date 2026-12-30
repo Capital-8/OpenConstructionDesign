@@ -198,5 +198,7 @@
  "wall_ext.interior": "Дотор",
  "wall_ext.auto": "Автомат",
  "wall_ext.auto_is": "Автомат ({side})",
- "settings.density.touch": "Хүрэлт"
+ "settings.density.touch": "Хүрэлт",
+ "browser.highlight.count": "{name}: элемент {n}, энэ түвшинд {here}",
+ "browser.highlight.zoom": "Тэдгээр рүү томруулах"
 }

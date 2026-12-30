@@ -200,5 +200,7 @@
  "wall_ext.interior": "Внутрішня",
  "wall_ext.auto": "Автоматично",
  "wall_ext.auto_is": "Автоматично ({side})",
- "settings.density.touch": "Сенсорна"
+ "settings.density.touch": "Сенсорна",
+ "browser.highlight.count": "{name}: елементів {n}, на цьому рівні {here}",
+ "browser.highlight.zoom": "Наблизити до них"
 }

@@ -198,5 +198,7 @@
  "wall_ext.interior": "Belső",
  "wall_ext.auto": "Automatikus",
  "wall_ext.auto_is": "Automatikus ({side})",
- "settings.density.touch": "Érintéses"
+ "settings.density.touch": "Érintéses",
+ "browser.highlight.count": "{name}: elemek {n}, ezen a szinten {here}",
+ "browser.highlight.zoom": "Nagyítás rájuk"
 }

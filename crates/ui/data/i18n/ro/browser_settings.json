@@ -199,5 +199,7 @@
  "wall_ext.interior": "Interior",
  "wall_ext.auto": "Automată",
  "wall_ext.auto_is": "Automată ({side})",
- "settings.density.touch": "Tactil"
+ "settings.density.touch": "Tactil",
+ "browser.highlight.count": "{name}: elemente {n}, pe acest nivel {here}",
+ "browser.highlight.zoom": "Zoom pe ele"
 }

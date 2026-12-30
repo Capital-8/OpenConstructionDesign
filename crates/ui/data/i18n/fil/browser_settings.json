@@ -198,5 +198,7 @@
  "wall_ext.interior": "Panloob",
  "wall_ext.auto": "Awtomatiko",
  "wall_ext.auto_is": "Awtomatiko ({side})",
- "settings.density.touch": "Pindot"
+ "settings.density.touch": "Pindot",
+ "browser.highlight.count": "{name}: mga elemento {n}, sa antas na ito {here}",
+ "browser.highlight.zoom": "I-zoom sa mga ito"
 }

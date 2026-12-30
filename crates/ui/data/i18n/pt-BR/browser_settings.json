@@ -191,5 +191,7 @@
  "unit.size_kb": "{n} KB",
  "unit.size_mb": "{n} MB",
  "settings.mesh_mem_val": "{used} de {cap} MB · {n}",
- "props.type_head": "Tipo"
+ "props.type_head": "Tipo",
+ "browser.highlight.count": "{name}: elementos {n}, neste nível {here}",
+ "browser.highlight.zoom": "Aproximar deles"
 }

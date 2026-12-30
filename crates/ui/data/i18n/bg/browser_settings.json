@@ -198,5 +198,7 @@
  "wall_ext.interior": "Вътрешна",
  "wall_ext.auto": "Автоматична",
  "wall_ext.auto_is": "Автоматична ({side})",
- "settings.density.touch": "Докосване"
+ "settings.density.touch": "Докосване",
+ "browser.highlight.count": "{name}: елементи {n}, на това ниво {here}",
+ "browser.highlight.zoom": "Приближи до тях"
 }

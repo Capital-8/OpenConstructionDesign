@@ -198,5 +198,7 @@
  "wall_ext.interior": "Sisäseinä",
  "wall_ext.auto": "Automaattinen",
  "wall_ext.auto_is": "Automaattinen ({side})",
- "settings.density.touch": "Kosketus"
+ "settings.density.touch": "Kosketus",
+ "browser.highlight.count": "{name}: elementtejä {n}, tällä tasolla {here}",
+ "browser.highlight.zoom": "Zoomaa niihin"
 }

@@ -178,6 +178,14 @@ fn set_pack(a: &mut crate::shell::EditorApp, map: Option<BTreeMap<u32, u32>>) {
     a.scene_rev = a.ed.revision.wrapping_add(1);
 }
 
+/// Ends a show at once: a highlight from the browser takes the picture over.
+pub(crate) fn end(a: &mut crate::shell::EditorApp) {
+    a.reveal_job = None;
+    if a.reveal.take().is_some() || a.reveal_pack.is_some() {
+        set_pack(a, None);
+    }
+}
+
 /// A show plays in the full 3D view: no plan, section or sheet beside it.
 fn enter_3d(a: &mut crate::shell::EditorApp) {
     a.show_3d();

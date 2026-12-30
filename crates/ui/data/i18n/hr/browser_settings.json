@@ -199,5 +199,7 @@
  "wall_ext.interior": "Unutarnja",
  "wall_ext.auto": "Automatski",
  "wall_ext.auto_is": "Automatski ({side})",
- "settings.density.touch": "Dodirna"
+ "settings.density.touch": "Dodirna",
+ "browser.highlight.count": "{name}: elementi {n}, na ovoj etaži {here}",
+ "browser.highlight.zoom": "Zumiraj na njih"
 }

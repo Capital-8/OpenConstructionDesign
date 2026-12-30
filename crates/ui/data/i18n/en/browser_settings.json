@@ -198,5 +198,7 @@
  "wall_ext.exterior": "Exterior",
  "wall_ext.interior": "Interior",
  "wall_ext.auto": "Automatic",
- "wall_ext.auto_is": "Automatic ({side})"
+ "wall_ext.auto_is": "Automatic ({side})",
+ "browser.highlight.count": "{name}: elements {n}, on this level {here}",
+ "browser.highlight.zoom": "Zoom to them"
 }

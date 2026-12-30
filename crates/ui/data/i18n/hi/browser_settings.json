@@ -198,5 +198,7 @@
  "wall_ext.interior": "आंतरिक",
  "wall_ext.auto": "स्वचालित",
  "wall_ext.auto_is": "स्वचालित ({side})",
- "settings.density.touch": "टच"
+ "settings.density.touch": "टच",
+ "browser.highlight.count": "{name}: तत्व {n}, इस स्तर पर {here}",
+ "browser.highlight.zoom": "उन पर ज़ूम करें"
 }

@@ -198,5 +198,7 @@
  "wall_ext.interior": "Insida",
  "wall_ext.auto": "Automatisk",
  "wall_ext.auto_is": "Automatisk ({side})",
- "settings.density.touch": "Pekskärm"
+ "settings.density.touch": "Pekskärm",
+ "browser.highlight.count": "{name}: element {n}, på den här nivån {here}",
+ "browser.highlight.zoom": "Zooma till dem"
 }
