@@ -721,6 +721,15 @@ pub(crate) fn outline_voids(
     Ok(profile_of(db, wall)?.filter(|p| !p.voids().is_empty()))
 }
 
+/// A straight wall with a niche or hole is not bent: the curved body would show it filled.
+pub(crate) fn refuse_bend(db: &Connection, wall: i64, bulge: f64) -> Result<(), Error> {
+    // outline_voids is None for a wall that is curved already
+    if bulge != 0.0 && outline_voids(db, wall)?.is_some() {
+        return Err(crate::FieldErr::CurvedNiche.into());
+    }
+    Ok(())
+}
+
 /// Where the outline is open along a straight wall at height `z` above its base; `None` is past
 /// the end of the wall.
 pub(crate) fn void_spans(db: &Connection, wall: i64, z: f64) -> Result<Vec<(Option<f64>, Option<f64>)>, Error> {

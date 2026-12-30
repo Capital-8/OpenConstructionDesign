@@ -502,6 +502,7 @@ impl Model {
                     } => {
                         check_bulge(w.a, w.b, *bulge)?;
                         crate::wall_spline::refuse_piece_change(db, *id, w, *bulge)?;
+                        crate::cuts::refuse_bend(db, *id, *bulge)?;
                         inv = snap(db, inv, &mut seen, "wall", "id", *id)?;
                         let level: Option<i64> = db
                             .query_row("SELECT level FROM wall WHERE id=?1", [*id], |r| r.get(0))

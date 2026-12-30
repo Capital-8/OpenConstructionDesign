@@ -421,3 +421,14 @@ fn a_curved_wall_refuses_a_niche_it_could_not_show() {
     let told = m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap_err();
     assert!(format!("{told}").contains("curved wall"), "{told}");
 }
+
+#[test]
+fn a_wall_with_a_niche_is_not_bent() {
+    let (mut m, _, w, d) = one();
+    m.delete_opening(d).unwrap();
+    m.set_wall_profile(w, Some(&niche(true, 1.0))).unwrap();
+    let told = m.set_wall_bulge(w, 0.3).unwrap_err();
+    assert!(format!("{told}").contains("curved wall"), "{told}");
+    assert_eq!(m.wall_bulge(w).unwrap(), 0.0);
+    assert!((volume_of(&m, w) - 17.0 * 0.2).abs() < 1e-9);
+}
