@@ -5,5 +5,6 @@
  "web_keep.discard": "Itapon",
  "web_keep.full": "Walang lugar sa browser para sa kopya ng iyong gawa. I-save ang file.",
  "web_keep.refused": "Hindi nagtatago ng kopya ng iyong gawa ang browser na ito (pribadong window o naka-block na storage). I-save ang file.",
- "web_keep.damaged": "Hindi mabuksan ang itinagong kopya."
+ "web_keep.damaged": "Hindi mabuksan ang itinagong kopya.",
+ "web_keep.newer": "Isinulat ang kopyang ito ng mas bagong bersyon at nakatago pa rin ito. I-reload ang page para mabuksan ito."
 }

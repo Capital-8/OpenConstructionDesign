@@ -5,5 +5,6 @@
  "web_keep.discard": "Bekor qilish",
  "web_keep.full": "Brauzerda ishingiz nusxasi uchun joy yoʻq. Faylni saqlang.",
  "web_keep.refused": "Bu brauzer ishingiz nusxasini saqlamaydi (maxfiy oyna yoki bloklangan xotira). Faylni saqlang.",
- "web_keep.damaged": "Saqlangan nusxani ochib boʻlmadi."
+ "web_keep.damaged": "Saqlangan nusxani ochib boʻlmadi.",
+ "web_keep.newer": "Bu nusxani yangiroq versiya yozgan, u saqlanib qoladi. Uni ochish uchun sahifani qayta yuklang."
 }

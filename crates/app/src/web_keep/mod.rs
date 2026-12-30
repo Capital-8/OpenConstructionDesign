@@ -95,6 +95,8 @@ pub struct Keep {
     opening: bool,
     /// The session whose copy was opened: it goes once this page has its own.
     opened: Option<String>,
+    /// Sessions with a copy this page could not open, though it is not damaged: that copy stays.
+    refused: Vec<String>,
     /// The revision being written.
     writing: Option<u64>,
     /// The revision of the last complete copy and its time.
@@ -120,6 +122,7 @@ impl Keep {
             offers: vec![],
             opening: false,
             opened: None,
+            refused: vec![],
             writing: None,
             kept: None,
             trouble: None,
@@ -272,9 +275,10 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
             Event::Opened(_) if k.offers.is_empty() => k.opening = false,
             Event::Opened(bytes) => {
                 k.opening = false;
-                let came = bytes.is_some();
-                let m = bytes.and_then(|b| ddc_model::Model::from_bytes(&b).ok());
-                let shown = m.is_some_and(|m| a.ed.replace_model(m).is_ok());
+                let read = bytes.map(|b| ddc_model::Model::from_bytes(&b));
+                let damaged = matches!(read, Some(Err(ddc_model::Error::Corrupt(_))));
+                let newer = matches!(read, Some(Err(ddc_model::Error::NewerVersion { .. })));
+                let shown = read.and_then(Result::ok).is_some_and(|m| a.ed.replace_model(m).is_ok());
                 if shown {
                     crate::project_ui::after_swap(a);
                     // the swap drops the file's name: a later Save would suggest another one
@@ -282,15 +286,19 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
                         a.ed.set_host_name(n);
                     }
                     a.ed.mark_unsaved();
-                    k.opened = Some(own(&k.offers[0]));
+                    let h = &k.offers[0];
+                    k.opened = (!k.refused.contains(&h.session)).then(|| own(h));
                     k.offers.clear();
                 } else {
-                    // the copy before it may be whole; one the storage did not give now stays there
+                    // the copy before it may be whole; only one that is damaged goes, a newer version
+                    // of the page or a later visit can open any other
                     let bad = k.offers.remove(0);
-                    if came {
+                    if damaged {
                         k.store.forget(Some(&bad.key()));
+                    } else {
+                        k.refused.push(bad.session);
                     }
-                    let text = a.sh.cat.t("web_keep.damaged");
+                    let text = a.sh.cat.t(if newer { "web_keep.newer" } else { "web_keep.damaged" });
                     a.sh.toasts.push(ddc_ui::notify::Level::Error, text, None);
                 }
             }
@@ -311,8 +319,14 @@ fn offer(a: &mut EditorApp, k: &mut Keep, ctx: &egui::Context) {
             k.store.open(&h);
         }
         Some(false) => {
-            k.store.forget(Some(&own(&h)));
-            k.offers.retain(|o| o.session != h.session);
+            if k.refused.contains(&h.session) {
+                // the answer is about this copy, not about the one that could not be opened
+                k.store.forget(Some(&h.key()));
+                k.offers.remove(0);
+            } else {
+                k.store.forget(Some(&own(&h)));
+                k.offers.retain(|o| o.session != h.session);
+            }
         }
         None => {}
     }
@@ -562,5 +576,37 @@ mod tests {
         answer(&log, Ok("14:40".into()));
         frame(&mut a, vec![]);
         assert_eq!(log.borrow().forgot.last().unwrap().as_deref(), Some("old/"));
+    }
+
+    /// Going back to an older page, or a kept old one, must not cost the work of a newer one.
+    #[test]
+    fn a_copy_of_a_newer_version_is_refused_and_stays() {
+        let (mut a, log) = app(vec![head("old", 2.0), head("old", 1.0)]);
+        let mut ed = crate::editor::Editor::start_project().unwrap();
+        let whole = ed.model.with_file_bytes(<[u8]>::to_vec).unwrap();
+        let next = ddc_model::SCHEMA_VERSION + 1;
+        let claim = format!(
+            "INSERT OR REPLACE INTO meta(key, value) VALUES ('schema_version', {next}), ('min_reader', {next}), ('min_reader_for', {next})"
+        );
+        ed.model.sql().execute_batch(&claim).unwrap();
+        let newer = ed.model.with_file_bytes(<[u8]>::to_vec).unwrap();
+        assert!(matches!(ddc_model::Model::from_bytes(&newer).err(), Some(ddc_model::Error::NewerVersion { .. })));
+        frame(&mut a, vec![]);
+        a.web_keep.as_mut().unwrap().opening = true;
+        log.borrow_mut().events.push(Event::Opened(Some(newer)));
+        frame(&mut a, vec![]);
+        assert!(log.borrow().forgot.is_empty(), "nothing is deleted");
+        assert_eq!(a.web_keep.as_ref().unwrap().offers, [head("old", 1.0)], "the one before is offered");
+        let want = a.sh.cat.t("web_keep.newer");
+        assert_eq!(a.sh.toasts.live.iter().filter(|t| t.text == want).count(), 1);
+        // the one before is opened and this page gets a copy of its own: the refused one still stays
+        a.web_keep.as_mut().unwrap().opening = true;
+        log.borrow_mut().events.push(Event::Opened(Some(whole)));
+        frame(&mut a, vec![]);
+        now(&mut a);
+        answer(&log, Ok("14:40".into()));
+        frame(&mut a, vec![]);
+        assert!(a.web_keep.as_ref().unwrap().any(), "this page has its own copy");
+        assert!(log.borrow().forgot.is_empty(), "the refused copy goes with nobody else's");
     }
 }

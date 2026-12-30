@@ -5,5 +5,6 @@
  "web_keep.discard": "Forkast",
  "web_keep.full": "Det er ikke plass i nettleseren til en kopi av arbeidet. Lagre filen.",
  "web_keep.refused": "Nettleseren beholder ingen kopi av arbeidet (privat vindu eller blokkert lagring). Lagre filen.",
- "web_keep.damaged": "Den beholdte kopien kunne ikke åpnes."
+ "web_keep.damaged": "Den beholdte kopien kunne ikke åpnes.",
+ "web_keep.newer": "Denne kopien er skrevet av en nyere versjon og blir beholdt. Last inn siden på nytt for å åpne den."
 }

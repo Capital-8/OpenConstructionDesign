@@ -5,5 +5,6 @@
  "web_keep.discard": "Kassér",
  "web_keep.full": "Der er ikke plads i browseren til en kopi af dit arbejde. Gem filen.",
  "web_keep.refused": "Denne browser beholder ingen kopi af dit arbejde (privat vindue eller blokeret lager). Gem filen.",
- "web_keep.damaged": "Den beholdte kopi kunne ikke åbnes."
+ "web_keep.damaged": "Den beholdte kopi kunne ikke åbnes.",
+ "web_keep.newer": "Denne kopi er skrevet af en nyere version og bliver beholdt. Genindlæs siden for at åbne den."
 }

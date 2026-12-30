@@ -1179,7 +1179,10 @@ impl Model {
     /// Same checks as `open`; the model is not tied to a path.
     pub fn from_bytes(bytes: &[u8]) -> Result<Self, Error> {
         let corrupt = |e: Error| match e {
-            Error::Db(d) => Error::Corrupt(d.to_string()),
+            // too little memory says nothing about the bytes
+            Error::Db(d) if d.sqlite_error_code() != Some(rusqlite::ErrorCode::OutOfMemory) => {
+                Error::Corrupt(d.to_string())
+            }
             e => e,
         };
         if !bytes.starts_with(b"SQLite format 3\0") || bytes.len() < 100 {
