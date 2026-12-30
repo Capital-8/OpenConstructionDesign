@@ -110,7 +110,7 @@ impl Outside {
 }
 
 /// Copies the version `now` of `target` beside it, or into the program's data folder.
-pub(super) fn set_aside(target: &Path, now: &str) -> io::Result<PathBuf> {
+pub(crate) fn set_aside(target: &Path, now: &str) -> io::Result<PathBuf> {
     let stem = target.file_stem().map_or_else(String::new, |s| s.to_string_lossy().into_owned());
     let at = now.split(' ').next().unwrap_or_default();
     let beside = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(Path::new("."));
