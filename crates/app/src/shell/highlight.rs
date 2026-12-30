@@ -40,6 +40,8 @@ struct State {
     selection: Vec<Sel>,
     /// "Only these" is on: the rest is hidden.
     only: bool,
+    /// An "Only these" whose highlight is gone: the rest has to come back.
+    owes: bool,
     /// Just set: a show that plays ends.
     fresh: bool,
     /// Counts changes of the highlighted set, for the frame cache.
@@ -74,6 +76,7 @@ pub fn clear() {
         *s = State {
             stamp: s.stamp.wrapping_add(1),
             made: s.made,
+            owes: s.owes || s.only,
             ..State::default()
         }
     });
@@ -86,6 +89,7 @@ pub fn set(ed: &Editor, label: String, acts: Vec<Act>) {
         s.stamp = s.stamp.wrapping_add(1);
         (s.acts, s.label, s.items, s.next, s.fresh) = (acts, label, items, 0, true);
         (s.revision, s.selection) = (ed.revision, ed.selection.clone());
+        s.owes |= std::mem::take(&mut s.only);
     });
 }
 
@@ -310,6 +314,9 @@ enum Press {
 /// out: what is left of the window after it is them.
 pub(crate) fn bar(a: &mut crate::shell::EditorApp, ctx: &egui::Context) {
     refresh(&a.ed);
+    if with(|s| std::mem::take(&mut s.owes) || (s.items.is_empty() && std::mem::take(&mut s.only))) {
+        a.plan.b.vis.reset();
+    }
     let (label, items, selection, next, only) =
         with(|s| (s.label.clone(), s.items.clone(), s.selection.clone(), s.next, s.only));
     if items.is_empty() {
@@ -448,6 +455,31 @@ mod tests {
         assert_eq!((f.tint[0].k, f.tint[1].k), (REST_FADE, CHOSEN_TINT));
         clear();
         assert!(!active());
+    }
+
+    #[test]
+    fn only_these_ends_with_its_highlight() {
+        let (ctx, _) = crate::layout_contract::driven_ctx();
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        walls(&mut a.ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wtype: i64 = a.ed.model.sql().query_row("SELECT wtype FROM wall", [], |r| r.get(0)).unwrap();
+        let row = vec![Act::Type(Fam::Wall, wtype)];
+        for by_next_row in [false, true] {
+            clear();
+            set(&a.ed, "Wall".into(), row.clone());
+            let all: Vec<Sel> = members(&a.ed.model, &row).iter().map(|i| i.sel).collect();
+            a.plan.b.vis.isolate(&a.ed, &all);
+            with(|s| s.only = true);
+            assert!(a.plan.b.vis.any());
+            if by_next_row {
+                set(&a.ed, "Wall".into(), row.clone());
+            } else {
+                clear();
+            }
+            let _ = ctx.run(Default::default(), |cx| bar(&mut a, cx));
+            assert!(!a.plan.b.vis.any(), "by_next_row {by_next_row}");
+        }
+        clear();
     }
 
     #[test]
