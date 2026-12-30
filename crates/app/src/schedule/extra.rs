@@ -765,6 +765,8 @@ struct Staged {
     sets: Vec<ParamSet>,
     phases: Vec<PhaseSet>,
     batch: CatBatch,
+    /// Refused cells `(row, col)`, read-only ones too.
+    left: Vec<(usize, usize)>,
     /// Cells that will be written.
     n: usize,
 }
@@ -779,8 +781,10 @@ pub fn dry_run(ed: &Editor, tb: &Table, cells: &[(usize, usize, String)]) -> (Ou
 
 fn stage_cells(ed: &Editor, tb: &Table, cells: &[(usize, usize, String)]) -> Staged {
     let mut why = vec![];
+    let mut left = vec![];
     let mut out = Outcome::default();
     let mut sets: Vec<ParamSet> = vec![];
+    let mut set_at = vec![];
     let mut phases = vec![];
     let mut batch = CatBatch::default();
     // staged cells as (element, panel, field): a field pasted twice is one written cell
@@ -792,6 +796,7 @@ fn stage_cells(ed: &Editor, tb: &Table, cells: &[(usize, usize, String)]) -> Sta
                     out.unchanged += 1;
                 } else {
                     sets.push(s);
+                    set_at.push((*r, *c));
                 }
             }
             Ok(Write::Phase(k, id, cr, de)) => phases.push((k, id, cr, de)),
@@ -800,16 +805,22 @@ fn stage_cells(ed: &Editor, tb: &Table, cells: &[(usize, usize, String)]) -> Sta
                 Ok(false) => out.unchanged += 1,
                 Err(m) => {
                     out.bad += 1;
+                    left.push((*r, *c));
                     why.push((*r, *c, m));
                 }
             },
-            Err(true) => out.readonly += 1,
-            Err(false) => out.bad += 1,
+            Err(ro) => {
+                left.push((*r, *c));
+                *(if ro { &mut out.readonly } else { &mut out.bad }) += 1;
+            }
         }
     }
     // a locked value is a read-only cell: skipped alone, the rest of the paste is written
     if let Ok((keep, locked)) = ed.model.split_locked_sets(&sets) {
         out.readonly += locked.len();
+        let locked: std::collections::HashSet<_> = locked.iter().map(|s| (s.param, s.kind.as_str(), s.id)).collect();
+        let held = sets.iter().zip(set_at).filter(|(s, _)| locked.contains(&(s.param, s.kind.as_str(), s.id)));
+        left.extend(held.map(|(_, at)| at));
         sets = keep;
     }
     // cells on elements that really differ after all cells; a value set and set back is unchanged
@@ -823,7 +834,7 @@ fn stage_cells(ed: &Editor, tb: &Table, cells: &[(usize, usize, String)]) -> Sta
     }
     let cat_n = written.len();
     let n = sets.len() + phases.len() + cat_n;
-    Staged { out, why, sets, phases, batch, n }
+    Staged { out, why, sets, phases, batch, left, n }
 }
 
 /// [`write_cells`] plus the refused cells `(row, col, reason)` of the staged set.
@@ -838,10 +849,21 @@ pub fn write_cells_why(
 }
 
 /// Cells of several tables (one per element category) as ONE model op = one undo step; each
-/// cell is checked like in [`write_cells`].
-pub fn write_cells_multi(ed: &mut Editor, parts: &[(&Table, Vec<(usize, usize, String)>)]) -> Outcome {
-    let staged = parts.iter().map(|(tb, c)| stage_cells(ed, tb, c)).collect();
-    commit(ed, staged)
+/// cell is checked like in [`write_cells`]. Also the cells `(part, row, col)` that were refused, or
+/// all of them when the op failed.
+pub fn write_cells_multi(
+    ed: &mut Editor,
+    parts: &[(&Table, Vec<(usize, usize, String)>)],
+) -> (Outcome, Vec<(usize, usize, usize)>) {
+    let staged: Vec<Staged> = parts.iter().map(|(tb, c)| stage_cells(ed, tb, c)).collect();
+    let n: usize = staged.iter().map(|s| s.n).sum();
+    let mut left: Vec<_> =
+        staged.iter().enumerate().flat_map(|(p, s)| s.left.iter().map(move |&(r, c)| (p, r, c))).collect();
+    let o = commit(ed, staged);
+    if n > 0 && o.done == 0 {
+        left = parts.iter().enumerate().flat_map(|(p, x)| x.1.iter().map(move |c| (p, c.0, c.1))).collect();
+    }
+    (o, left)
 }
 
 fn commit(ed: &mut Editor, staged: Vec<Staged>) -> Outcome {

@@ -303,10 +303,8 @@ fn body(ui: &mut egui::Ui, st: &mut WinState, ed: &mut Editor, ru: bool) {
             tr("schm.ui.save"),
             (!dirty).then_some(tr("schm.ui.saved")),
         ) {
-            let d = def_of(ed, &form, &st.defs, st.sel);
-            st.defs[st.sel] = d;
-            st.msg = save_defs(ed, st);
-            st.draft = Draft::default();
+            // staged cells stay: they name elements, not rows of the old definition
+            store_form(st, ed, &form);
             st.touch();
             let def = st.defs[st.sel].clone();
             cache = layout_of(st, ed, &def, ru);
@@ -419,6 +417,33 @@ fn preview_of(st: &mut WinState, ed: &Editor, c: &Rc<Cache>) -> Rc<multi::Previe
 /// Stores the definitions as one undo step; the error text on failure.
 fn save_defs(ed: &mut Editor, st: &WinState) -> Option<String> {
     multi::save(ed, &st.defs).err()
+}
+
+/// Stores the form as the selected definition. When that fails the old one stays, so the form still
+/// counts as unsaved.
+fn store_form(st: &mut WinState, ed: &mut Editor, f: &Form) -> bool {
+    let d = def_of(ed, f, &st.defs, st.sel);
+    let old = std::mem::replace(&mut st.defs[st.sel], d);
+    st.msg = save_defs(ed, st);
+    if st.msg.is_some() {
+        st.defs[st.sel] = old;
+    }
+    st.msg.is_none()
+}
+
+/// Writes the staged cells; what was refused stays staged, its reason in the preview. True when
+/// nothing stays.
+fn apply_draft(st: &mut WinState, ed: &mut Editor, m: &Multi, ru: bool) -> bool {
+    let said = ed.status.take();
+    let (o, rest) = multi::apply(ed, m, &st.draft);
+    let failed = ed.status.clone().filter(|_| o.done == 0);
+    if ed.status.is_none() {
+        ed.status = said;
+    }
+    st.msg = Some(failed.unwrap_or_else(|| crate::tr_lang(ru, "schm.ui.applied", &[("n", &o.done.to_string())])));
+    st.draft = rest;
+    st.touch();
+    st.draft.is_empty()
 }
 
 fn definition_form(ui: &mut egui::Ui, th: &ddc_ui::Theme, f: &mut Form, c: &Cache, levels: &[(i64, String)], ru: bool) {
@@ -670,14 +695,7 @@ fn draft_panel(
             .clicked();
     });
     if apply {
-        let o = multi::apply(ed, m, &st.draft);
-        st.msg = Some(crate::tr_lang(
-            ru,
-            "schm.ui.applied",
-            &[("n", &o.done.to_string())],
-        ));
-        st.draft = Draft::default();
-        st.touch();
+        apply_draft(st, ed, m, ru);
     }
     if discard {
         st.draft = Draft::default();
@@ -744,10 +762,11 @@ pub(crate) fn discard_drafts() {
 }
 
 /// Save on the project question: staged cells go in as one undo step, then the definition form
-/// is stored. False when something was refused; the draft stays as it was.
+/// is stored. False when something was refused: that stays, and the window shows why.
 pub(crate) fn save_drafts(ed: &mut Editor) -> bool {
     let mut st = WIN.with(|w| std::mem::take(&mut *w.borrow_mut()));
     let ok = commit_drafts(&mut st, ed);
+    st.open |= !ok;
     WIN.with(|w| *w.borrow_mut() = st);
     ok
 }
@@ -760,20 +779,15 @@ fn commit_drafts(st: &mut WinState, ed: &mut Editor) -> bool {
         };
         // staged cells are own elements: the linked models need not be read
         let m = multi::build(ed, &MultiDef { links: false, ..def }, false);
-        let o = multi::apply(ed, &m, &st.draft);
-        if o.bad > 0 {
+        let all = apply_draft(st, ed, &m, false);
+        st.cache = None;
+        if !all {
             return false;
         }
-        st.draft = Draft::default();
-        st.touch();
-        st.cache = None;
     }
     let edited = st.form.as_ref().filter(|f| st.defs.get(st.sel).map(form_of).as_ref() != Some(*f));
     if let Some(f) = edited.cloned() {
-        let d = def_of(ed, &f, &st.defs, st.sel);
-        st.defs[st.sel] = d;
-        st.msg = save_defs(ed, st);
-        return st.msg.is_none();
+        return store_form(st, ed, &f);
     }
     true
 }
@@ -829,6 +843,132 @@ mod tests {
         sync(&mut st, &e);
         assert_eq!(st.defs.len(), 2);
         assert_eq!(st.form.as_ref().map(|f| f.name.as_str()), Some("typing"));
+    }
+
+    type Desk = (egui::Context, ddc_ui::Theme);
+
+    fn pass(d: &mut Desk, e: &mut Editor, ev: Vec<egui::Event>) -> crate::layout_contract::Probe {
+        let id = egui::Id::new(("ddc.dialog", "schedules_multi"));
+        crate::layout_contract::pass_on(&d.0, &mut d.1, id, (1600.0, 1400.0), ev, &mut |c| window(c, e, false))
+    }
+
+    /// Scrolls to the button `label` of the window and clicks it; the frame after that.
+    fn press(d: &mut Desk, e: &mut Editor, label: &str) -> crate::layout_contract::Probe {
+        use egui::Event;
+        for _ in 0..40 {
+            pass(d, e, vec![]);
+            let p = pass(d, e, vec![]);
+            let hit = p.controls.iter().find(|c| c.label == label).unwrap_or_else(|| panic!("no «{label}»"));
+            let pos = hit.rect.center();
+            if p.scrolls.is_empty() || p.scrolls.iter().any(|s| s.shrink(12.0).contains(pos)) {
+                pass(d, e, vec![Event::PointerMoved(pos)]);
+                for pressed in [true, false] {
+                    let (button, modifiers) = (egui::PointerButton::Primary, egui::Modifiers::NONE);
+                    pass(d, e, vec![Event::PointerButton { pos, button, pressed, modifiers }]);
+                }
+                return pass(d, e, vec![]);
+            }
+            let mid = p.inner.unwrap().center();
+            let delta = egui::vec2(0.0, if pos.y > mid.y { -60.0 } else { 60.0 });
+            let wheel = Event::MouseWheel { unit: egui::MouseWheelUnit::Point, delta, modifiers: egui::Modifiers::NONE };
+            pass(d, e, vec![Event::PointerMoved(mid), wheel]);
+        }
+        panic!("«{label}» cannot be scrolled to")
+    }
+
+    /// The window open on schedule "A" of the walls, the heights `texts` staged on its first rows.
+    fn staged_window(e: &mut Editor, texts: &[&str]) -> Desk {
+        multi::save(e, &[def("A")]).unwrap();
+        WIN.with(|w| *w.borrow_mut() = WinState::default());
+        open_window();
+        let mut d = crate::layout_contract::driven_ctx();
+        pass(&mut d, e, vec![]);
+        stage_heights(e, texts);
+        d
+    }
+
+    fn stage_heights(e: &Editor, texts: &[&str]) {
+        let m = multi::build(e, &def("A"), false);
+        let h = m.table.cols.iter().position(|c| c.key == "h").unwrap();
+        let cells: Vec<_> = texts.iter().enumerate().map(|(r, t)| (r, h, t.to_string())).collect();
+        WIN.with(|w| {
+            let mut st = w.borrow_mut();
+            st.draft.merge(multi::draft_cells(&m, &cells));
+            st.touch();
+        });
+    }
+
+    fn rename(to: &str) {
+        WIN.with(|w| w.borrow_mut().form.as_mut().unwrap().name = to.into());
+    }
+
+    fn staged_texts() -> Vec<String> {
+        WIN.with(|w| w.borrow().draft.cells().iter().map(|c| c.text.clone()).collect())
+    }
+
+    /// "Save schedule" stores the definition and leaves the staged cells; a save that fails keeps
+    /// the form unsaved, from the button and from the project question.
+    #[test]
+    fn saving_the_schedule_loses_nothing_typed() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let mut d = staged_window(&mut e, &["3500"]);
+            rename("B");
+            press(&mut d, &mut e, "Save schedule");
+            assert_eq!(multi::load(&e)[0].name, "B");
+            assert_eq!(staged_texts(), ["3500"], "the cell waits for Apply");
+
+            rename("C");
+            e.model.set_query_only(true).unwrap();
+            press(&mut d, &mut e, "Save schedule");
+            assert_eq!(multi::load(&e)[0].name, "B");
+            assert_eq!(draft_count(), 2, "the cell and the form are still unsaved");
+            assert!(WIN.with(|w| w.borrow().msg.is_some()), "the window says why");
+            press(&mut d, &mut e, "Discard");
+            rename("C");
+            assert!(!save_drafts(&mut e));
+            assert_eq!(draft_count(), 1, "the form is asked about again");
+
+            e.model.set_query_only(false).unwrap();
+            assert!(save_drafts(&mut e));
+            assert_eq!((multi::load(&e)[0].name.as_str(), draft_count()), ("C", 0));
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
+    }
+
+    /// "Apply" writes what it can; a refused cell stays staged with its reason, and all stay when
+    /// the write fails.
+    #[test]
+    fn apply_keeps_what_was_refused() {
+        crate::with_test_locale(ddc_ui::i18n::Lang::En, || {
+            let mut e = editor();
+            let mut d = staged_window(&mut e, &["3500", "tall"]);
+            let m = multi::build(&e, &def("A"), false);
+            let ids: Vec<i64> = m.parts[0].rows.iter().map(|r| r.id).collect();
+            let p = press(&mut d, &mut e, "Apply");
+            assert!((wall_h(&e, ids[0]) - 3.5).abs() < 1e-9);
+            assert_eq!(staged_texts(), ["tall"]);
+            let why = crate::tr("sched_import.why_bad", &[]);
+            assert!(p.text.iter().any(|t| t.contains(&why)), "{why}: {:?}", p.text);
+
+            stage_heights(&e, &["3600", "3700"]);
+            e.model.set_query_only(true).unwrap();
+            press(&mut d, &mut e, "Apply");
+            assert_eq!(staged_texts().len(), 2, "nothing was written, nothing goes");
+            assert!((wall_h(&e, ids[0]) - 3.5).abs() < 1e-9);
+            let applied = crate::tr("schm.ui.applied", &[("n", "0")]);
+            assert!(WIN.with(|w| w.borrow().msg.as_ref().is_some_and(|m| *m != applied)), "the reason, not a count");
+            e.model.set_query_only(false).unwrap();
+
+            // the project question writes the good one, keeps the other and shows the window
+            stage_heights(&e, &["3600", "tall"]);
+            WIN.with(|w| w.borrow_mut().open = false);
+            assert!(!save_drafts(&mut e));
+            assert!((wall_h(&e, ids[0]) - 3.6).abs() < 1e-9);
+            assert_eq!(staged_texts(), ["tall"]);
+            assert!(WIN.with(|w| w.borrow().open));
+            WIN.with(|w| *w.borrow_mut() = WinState::default());
+        });
     }
 
     /// The window opened on a schedule with an old rule and one of a later version: a rule added

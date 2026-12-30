@@ -16,7 +16,7 @@ use crate::units::Units;
 use ddc_ui::i18n::Lang;
 use ddc_io::xlsx::{SheetCell, TableCell as C, TableLine as L};
 use serde_json::{json, Value as J};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// One column of a schedule definition.
 #[derive(Clone, Debug, PartialEq)]
@@ -914,18 +914,21 @@ pub fn draft_cells(m: &Multi, cells: &[(usize, usize, String)]) -> Draft {
 /// A draft cell found in the current model, as `(row, column)` of its category's table.
 type Found = (usize, usize, String);
 
+/// Where a draft cell stands: category table, row, column. `None` when it is gone.
+fn place(m: &Multi, c: &DraftCell) -> Option<(usize, usize, usize)> {
+    let p = m.parts.iter().position(|t| t.cat == c.cat)?;
+    let i = *m.index[p].get(&(c.id, c.sub))?;
+    let j = m.parts[p].cols.iter().position(|x| x.key == c.col)?;
+    Some((p, i, j))
+}
+
 /// The draft against the current tables: cells per category, and the ones whose element or
 /// column is gone.
 fn resolve(m: &Multi, d: &Draft) -> (Vec<(usize, Vec<Found>)>, Vec<(Cat, i64, String)>) {
     let mut parts: Vec<(usize, Vec<Found>)> = vec![];
     let mut lost = vec![];
     for c in d.cells() {
-        let at = m.parts.iter().position(|t| t.cat == c.cat).and_then(|p| {
-            let i = *m.index[p].get(&(c.id, c.sub))?;
-            let j = m.parts[p].cols.iter().position(|x| x.key == c.col)?;
-            Some((p, i, j))
-        });
-        match at {
+        match place(m, c) {
             Some((p, i, j)) => match parts.iter_mut().find(|x| x.0 == p) {
                 Some(x) => x.1.push((i, j, c.text.clone())),
                 None => parts.push((p, vec![(i, j, c.text.clone())])),
@@ -1009,14 +1012,21 @@ pub fn preview(ed: &Editor, m: &Multi, d: &Draft, u: Units) -> Preview {
 }
 
 /// Writes the draft: every category in ONE model op, so one undo step. Cells whose element
-/// is gone are skipped; `m` must be built from the current model.
-pub fn apply(ed: &mut Editor, m: &Multi, d: &Draft) -> extra::Outcome {
+/// is gone are skipped; `m` must be built from the current model. Returns the draft of what was
+/// not written.
+pub fn apply(ed: &mut Editor, m: &Multi, d: &Draft) -> (extra::Outcome, Draft) {
     let (found, lost) = resolve(m, d);
+    let at: Vec<usize> = found.iter().map(|x| x.0).collect();
     let parts: Vec<(&Table, Vec<Found>)> =
         found.into_iter().map(|(p, c)| (&m.parts[p], c)).collect();
-    let mut o = extra::write_cells_multi(ed, &parts);
+    let (mut o, left) = extra::write_cells_multi(ed, &parts);
     o.bad += lost.len();
-    o
+    let left: HashSet<_> = left.into_iter().map(|(k, i, j)| (at[k], i, j)).collect();
+    let mut rest = Draft { skipped: d.skipped.clone(), ..Default::default() };
+    for c in d.cells().iter().filter(|c| place(m, c).is_none_or(|p| left.contains(&p))) {
+        rest.set(c.clone());
+    }
+    (o, rest)
 }
 
 // ---------- XLSX ----------
