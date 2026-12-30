@@ -25,7 +25,7 @@
  "render_pro.date": "तारीख़",
  "render_pro.date_tip": "वर्ष-माह-दिन, जैसे 2026-06-21।",
  "render_pro.hour": "दिन का समय",
- "render_pro.azimuth": "सूरज की दिशा",
+ "render_pro.azimuth": "वास्तविक उत्तर से सूरज की दिशा",
  "render_pro.altitude": "सूरज की ऊँचाई",
  "render_pro.sun_strength": "सूरज की तीव्रता",
  "render_pro.sky_strength": "आसमान की तीव्रता",

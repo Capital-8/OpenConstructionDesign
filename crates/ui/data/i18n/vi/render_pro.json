@@ -25,7 +25,7 @@
  "render_pro.date": "Ngày",
  "render_pro.date_tip": "Năm-tháng-ngày, ví dụ 2026-06-21.",
  "render_pro.hour": "Giờ trong ngày",
- "render_pro.azimuth": "Hướng mặt trời",
+ "render_pro.azimuth": "Hướng mặt trời tính từ bắc thực",
  "render_pro.altitude": "Độ cao mặt trời",
  "render_pro.sun_strength": "Cường độ mặt trời",
  "render_pro.sky_strength": "Cường độ bầu trời",

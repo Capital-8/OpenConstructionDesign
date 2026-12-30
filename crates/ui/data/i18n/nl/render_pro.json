@@ -25,7 +25,7 @@
  "render_pro.date": "Datum",
  "render_pro.date_tip": "Jaar-maand-dag, bijvoorbeeld 2026-06-21.",
  "render_pro.hour": "Tijdstip",
- "render_pro.azimuth": "Zonrichting",
+ "render_pro.azimuth": "Zonrichting vanaf het ware noorden",
  "render_pro.altitude": "Zonhoogte",
  "render_pro.sun_strength": "Zonsterkte",
  "render_pro.sky_strength": "Luchtsterkte",

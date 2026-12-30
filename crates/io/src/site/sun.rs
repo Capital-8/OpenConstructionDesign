@@ -75,8 +75,8 @@ pub fn sun_position(lat_deg: f64, lon_deg: f64, doy: u32, hour_utc: f64) -> Sun 
 /// counter-clockwise from true north (`SiteProps::north_deg`), so a vector of the map is
 /// turned clockwise by it.
 pub fn to_project(d: [f64; 3], north_deg: f64) -> [f64; 3] {
-    let a = north_deg.to_radians();
-    [a.cos() * d[0] - a.sin() * d[1], a.sin() * d[0] + a.cos() * d[1], d[2]]
+    let (x, y) = ddc_model::true_north::plan_dir(north_deg, (d[0], d[1]));
+    [x, y, d[2]]
 }
 
 struct Body {

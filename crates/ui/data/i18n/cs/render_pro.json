@@ -25,7 +25,7 @@
  "render_pro.date": "Datum",
  "render_pro.date_tip": "Rok-měsíc-den, například 2026-06-21.",
  "render_pro.hour": "Denní doba",
- "render_pro.azimuth": "Směr slunce",
+ "render_pro.azimuth": "Směr slunce od zeměpisného severu",
  "render_pro.altitude": "Výška slunce",
  "render_pro.sun_strength": "Síla slunce",
  "render_pro.sky_strength": "Síla oblohy",

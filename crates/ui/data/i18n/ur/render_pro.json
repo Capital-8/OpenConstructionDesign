@@ -25,7 +25,7 @@
  "render_pro.date": "تاریخ",
  "render_pro.date_tip": "سال-مہینہ-دن، مثلاً 2026-06-21۔",
  "render_pro.hour": "دن کا وقت",
- "render_pro.azimuth": "سورج کی سمت",
+ "render_pro.azimuth": "حقیقی شمال سے سورج کی سمت",
  "render_pro.altitude": "سورج کی بلندی",
  "render_pro.sun_strength": "سورج کی شدت",
  "render_pro.sky_strength": "آسمان کی شدت",
