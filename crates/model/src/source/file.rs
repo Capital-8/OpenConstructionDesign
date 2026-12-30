@@ -440,7 +440,7 @@ fn locate_in(f: &SourceFile, project_dir: Option<&Path>, stored: bool) -> Option
     let name = Path::new(&f.path)
         .file_name()
         .or_else(|| f.rel_path.rsplit('/').next().map(std::ffi::OsStr::new))?;
-    if !name.to_str().is_none_or(plain_name) {
+    if name.to_str().is_some_and(|n| !plain_name(n)) {
         return None;
     }
     let p = dir.join(name);
