@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "이 유형의 고정된 요소: {n}. 함께 변경할까요?",
+ "fam_params.pinned_all": "함께 변경",
+ "fam_params.pinned_skip": "고정된 것 제외",
  "fam_params.all_type": "이 유형 전체: {n}",
  "fam_params.only_one": "이것만",
  "fam_params.only_these": "선택한 {n}개만",

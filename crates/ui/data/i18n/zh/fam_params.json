@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "此类型中已固定的元素：{n}。是否也更改？",
+ "fam_params.pinned_all": "一并更改",
+ "fam_params.pinned_skip": "不含已固定的",
  "fam_params.all_type": "此类型全部：{n}",
  "fam_params.only_one": "仅此一个",
  "fam_params.only_these": "仅这 {n} 个",

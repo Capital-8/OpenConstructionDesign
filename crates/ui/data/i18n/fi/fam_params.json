@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Kiinnitettyjä tämän tyypin osia: {n}. Muutetaanko nekin?",
+ "fam_params.pinned_all": "Muuta nekin",
+ "fam_params.pinned_skip": "Ilman kiinnitettyjä",
  "fam_params.all_type": "Kaikki tätä tyyppiä: {n}",
  "fam_params.only_one": "Vain tämä",
  "fam_params.only_these": "Vain nämä: {n}",

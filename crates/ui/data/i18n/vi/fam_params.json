@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Phần tử đã ghim thuộc loại này: {n}. Đổi cả chúng?",
+ "fam_params.pinned_all": "Đổi cả chúng",
+ "fam_params.pinned_skip": "Trừ phần đã ghim",
  "fam_params.all_type": "Tất cả thuộc loại này: {n}",
  "fam_params.only_one": "Chỉ cái này",
  "fam_params.only_these": "Chỉ {n} cái này",

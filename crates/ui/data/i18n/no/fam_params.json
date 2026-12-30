@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Festede elementer av denne typen: {n}. Endre dem også?",
+ "fam_params.pinned_all": "Endre dem også",
+ "fam_params.pinned_skip": "Uten festede",
  "fam_params.all_type": "Alle av denne typen: {n}",
  "fam_params.only_one": "Bare denne",
  "fam_params.only_these": "Bare disse: {n}",

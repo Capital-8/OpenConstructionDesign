@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Закреплённых элементов этого типа: {n}. Изменить и их?",
+ "fam_params.pinned_all": "Изменить и их",
+ "fam_params.pinned_skip": "Без закреплённых",
  "fam_params.all_type": "Все этого типа: {n}",
  "fam_params.only_one": "Только этот",
  "fam_params.only_these": "Только эти: {n}",

@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Fästa element av denna typ: {n}. Ändra dem också?",
+ "fam_params.pinned_all": "Ändra dem också",
+ "fam_params.pinned_skip": "Utan fästa",
  "fam_params.all_type": "Alla av denna typ: {n}",
  "fam_params.only_one": "Bara denna",
  "fam_params.only_these": "Bara dessa: {n}",

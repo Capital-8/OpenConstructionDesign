@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Бул түрдүн кадалган элементтери: {n}. Аларды да өзгөртөсүзбү?",
+ "fam_params.pinned_all": "Аларды да өзгөртүү",
+ "fam_params.pinned_skip": "Кадалгандарсыз",
  "fam_params.all_type": "Бул түрдүн баары: {n}",
  "fam_params.only_one": "Ушул гана",
  "fam_params.only_these": "Ушулар гана: {n}",

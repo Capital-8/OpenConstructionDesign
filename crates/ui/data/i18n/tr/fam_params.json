@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Bu tipin sabitlenmiş öğeleri: {n}. Onlar da değiştirilsin mi?",
+ "fam_params.pinned_all": "Onları da değiştir",
+ "fam_params.pinned_skip": "Sabitlenenler hariç",
  "fam_params.all_type": "Bu tipin tümü: {n}",
  "fam_params.only_one": "Yalnızca bu",
  "fam_params.only_these": "Yalnızca bu {n} öğe",

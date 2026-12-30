@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "इस प्रकार के पिन किए गए तत्व: {n}। क्या इन्हें भी बदलें?",
+ "fam_params.pinned_all": "इन्हें भी बदलें",
+ "fam_params.pinned_skip": "पिन किए हुए छोड़कर",
  "fam_params.all_type": "इस प्रकार के सभी: {n}",
  "fam_params.only_one": "केवल यह",
  "fam_params.only_these": "केवल ये: {n}",

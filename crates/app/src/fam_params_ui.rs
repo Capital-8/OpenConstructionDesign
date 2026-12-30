@@ -34,6 +34,9 @@ struct View {
     plumb: Option<bool>,
     /// How many instances of this type each level holds, lowest first.
     levels: Vec<(String, u64)>,
+    /// Instances of this type that stay put, and the rest.
+    pinned: u64,
+    loose: Vec<Picked>,
 }
 
 /// The family of a component instance.
@@ -49,7 +52,10 @@ pub fn family_of(m: &Model, id: i64) -> Option<i64> {
 fn read(m: &Model, id: i64) -> Option<View> {
     let s = m.component(id).ok()?;
     let fid = family_of(m, id)?;
+    let of_type = m.comp_type_instances(s.ctype).ok()?;
     Some(View {
+        pinned: of_type.iter().filter(|i| i.2).count() as u64,
+        loose: of_type.iter().filter(|i| !i.2).map(|i| (i.0, i.1)).collect(),
         fid,
         ctype: s.ctype,
         plumb: match s.host {
@@ -480,51 +486,18 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, picked: &[Picked], rk: (
     });
     // a refusal stands under the fields until something else is written
     let fault = egui::Id::new(("ddc.fam_params.fault", id));
+    let asked = egui::Id::new(("ddc.fam_params.pinned", id));
     if let Some((name, text)) = todo {
-        let fid = v.fid;
-        let ctype = v.ctype;
-        let p = f.param(&name);
-        let of_type = p.is_some_and(|p| !p.instance);
-        let formula = text.trim().starts_with('=')
-            || p.is_some_and(|p| p.formula.is_some())
-            || f.ext.has_text_formula(&name);
-        let total: u64 = v.levels.iter().map(|l| l.1).sum();
-        let alone = own && of_type;
-        let old = value_of(&ed.model, ctype, f, &name);
-        let pushes = ed.pushes;
-        let r = if alone && formula {
-            Err(tr_str(ru, "fam_params.formula_all").to_string())
-        } else if alone {
-            let (list, n, t) = (picked.to_vec(), name.clone(), text.clone());
-            try_run(ed, move |m| commit_own(m, fid, ctype, &list, &n, &t))
+        let of_type = f.param(&name).is_some_and(|p| !p.instance);
+        if of_type && !own && v.pinned > 0 {
+            // pinned elements are not moved without being asked about
+            ui.data_mut(|d| d.insert_temp(asked, (rk, name, text)));
         } else {
-            let (n, t) = (name.clone(), text.clone());
-            try_run(ed, move |m| commit_param(m, id, fid, &n, &t))
-        };
-        match r {
-            Err(why) => ui.data_mut(|d| d.insert_temp(fault, (ed.cache_key(), format!("{}: {why}", f.label(&name))))),
-            Ok(()) => {
-                let Some(entry) = ed.entry_since(pushes).filter(|_| of_type) else {
-                    return;
-                };
-                let n = if alone {
-                    picked.len() as u64
-                } else if formula {
-                    ed.model.family_comp_count(fid).unwrap_or(total)
-                } else {
-                    total
-                };
-                say_changed(ed, entry, n, ru);
-                let now = value_of(&ed.model, ctype, f, &name);
-                if let (false, false, Some(a), Some(b), Some(was)) = (alone, formula, old, now, v.type_name.as_deref()) {
-                    if let Some(new) = renamed(was, &name, a, b) {
-                        let offer = Rename { entry, ctype, name: new, change: (id, fid, name, text) };
-                        ui.data_mut(|d| d.insert_temp(egui::Id::new("ddc.fam_params.rename"), offer));
-                    }
-                }
-            }
+            let list = (own && of_type).then_some(picked);
+            apply(ui, ed, v, id, rk, list, &name, &text, ru);
         }
     }
+    ask_pinned(ui, ed, v, id, rk, ru);
     if let Some((_, why)) = ui.data(|d| d.get_temp::<((u64, u64), String)>(fault)).filter(|x| x.0 == ed.cache_key()) {
         let th = ddc_ui::theme::of(ui.ctx());
         ui.label(egui::RichText::new(why).color(th.c("error")));
@@ -532,6 +505,88 @@ fn params(ui: &mut egui::Ui, ed: &mut Editor, v: &View, picked: &[Picked], rk: (
     offer_rename(ui, ed, v, ru);
     show_if(ui, ed, v, ru);
     dim_to_param(ui, ed, v, id, ru);
+}
+
+/// The question before a type change that would move pinned elements.
+fn ask_pinned(ui: &mut egui::Ui, ed: &mut Editor, v: &View, id: i64, rk: (u64, u64), ru: bool) {
+    let key = egui::Id::new(("ddc.fam_params.pinned", id));
+    let Some((_, name, text)) = ui
+        .data(|d| d.get_temp::<((u64, u64), String, String)>(key))
+        .filter(|x| x.0 == rk)
+    else {
+        return;
+    };
+    let th = ddc_ui::theme::of(ui.ctx());
+    ui.label(crate::tr_lang(ru, "fam_params.pinned", &[("n", &v.pinned.to_string())]));
+    let (mut all, mut loose, mut cancel) = (false, false, false);
+    ui.horizontal_wrapped(|ui| {
+        all = Button::secondary(tr_str(ru, "fam_params.pinned_all")).show(ui, &th).clicked();
+        if !v.loose.is_empty() {
+            loose = Button::secondary(tr_str(ru, "fam_params.pinned_skip")).show(ui, &th).clicked();
+        }
+        cancel = Button::secondary(tr_str(ru, "pe.cancel")).show(ui, &th).clicked();
+    });
+    if all || loose || cancel {
+        ui.data_mut(|d| d.remove::<((u64, u64), String, String)>(key));
+    }
+    if all || loose {
+        apply(ui, ed, v, id, rk, loose.then_some(v.loose.as_slice()), &name, &text, ru);
+    }
+}
+
+/// Writes one field: the whole type, or only `alone`, which then move to a copy of it.
+#[allow(clippy::too_many_arguments)]
+fn apply(
+    ui: &mut egui::Ui,
+    ed: &mut Editor,
+    v: &View,
+    id: i64,
+    rk: (u64, u64),
+    alone: Option<&[Picked]>,
+    name: &str,
+    text: &str,
+    ru: bool,
+) {
+    let f = &v.family;
+    let (fid, ctype) = (v.fid, v.ctype);
+    let p = f.param(name);
+    let of_type = p.is_some_and(|p| !p.instance);
+    let formula = text.trim().starts_with('=') || p.is_some_and(|p| p.formula.is_some()) || f.ext.has_text_formula(name);
+    let total: u64 = v.levels.iter().map(|l| l.1).sum();
+    let old = value_of(&ed.model, ctype, f, name);
+    let pushes = ed.pushes;
+    let fault = egui::Id::new(("ddc.fam_params.fault", id));
+    let r = match alone {
+        Some(_) if formula => Err(tr_str(ru, "fam_params.formula_all").to_string()),
+        Some(list) => {
+            let (list, n, t) = (list.to_vec(), name.to_string(), text.to_string());
+            try_run(ed, move |m| commit_own(m, fid, ctype, &list, &n, &t))
+        }
+        None => {
+            let (n, t) = (name.to_string(), text.to_string());
+            try_run(ed, move |m| commit_param(m, id, fid, &n, &t))
+        }
+    };
+    if let Err(why) = r {
+        ui.data_mut(|d| d.insert_temp(fault, (ed.cache_key(), format!("{}: {why}", f.label(name)))));
+        return;
+    }
+    let Some(entry) = ed.entry_since(pushes).filter(|_| of_type) else {
+        return;
+    };
+    let n = match alone {
+        Some(list) => list.len() as u64,
+        None if formula => ed.model.family_comp_count(fid).unwrap_or(total),
+        None => total,
+    };
+    say_changed(ed, entry, n, ru);
+    let now = value_of(&ed.model, ctype, f, name);
+    if let (None, false, Some(a), Some(b), Some(was)) = (alone, formula, old, now, v.type_name.as_deref()) {
+        if let Some(new) = renamed(was, name, a, b) {
+            let offer = Rename { entry, ctype, name: new, change: (id, fid, name.to_string(), text.to_string()) };
+            ui.data_mut(|d| d.insert_temp(egui::Id::new("ddc.fam_params.rename"), offer));
+        }
+    }
 }
 
 fn offer_rename(ui: &mut egui::Ui, ed: &mut Editor, v: &View, ru: bool) {

@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Vastgezette elementen van dit type: {n}. Ook deze wijzigen?",
+ "fam_params.pinned_all": "Ook deze wijzigen",
+ "fam_params.pinned_skip": "Zonder vastgezette",
  "fam_params.all_type": "Alle van dit type: {n}",
  "fam_params.only_one": "Alleen deze",
  "fam_params.only_these": "Alleen deze {n}",

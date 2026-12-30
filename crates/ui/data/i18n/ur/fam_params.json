@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "اس قسم کے پن شدہ عناصر: {n}۔ کیا انہیں بھی بدلیں؟",
+ "fam_params.pinned_all": "انہیں بھی بدلیں",
+ "fam_params.pinned_skip": "پن شدہ کے بغیر",
  "fam_params.all_type": "اس قسم کے سب: {n}",
  "fam_params.only_one": "صرف یہ",
  "fam_params.only_these": "صرف یہ {n}",

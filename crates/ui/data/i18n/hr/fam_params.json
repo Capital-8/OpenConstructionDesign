@@ -1,4 +1,7 @@
 {
+ "fam_params.pinned": "Prikvačenih elemenata ovog tipa: {n}. Promijeniti i njih?",
+ "fam_params.pinned_all": "Promijeni i njih",
+ "fam_params.pinned_skip": "Bez prikvačenih",
  "fam_params.all_type": "Svi ovog tipa: {n}",
  "fam_params.only_one": "Samo ovaj",
  "fam_params.only_these": "Samo ovi: {n}",
