@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "位于组 {name} 中：元素自身的值仅在此组副本中更改。",
  "fam_params.pinned": "此类型中已固定的元素：{n}。是否也更改？",
  "fam_params.pinned_all": "一并更改",
  "fam_params.pinned_skip": "不含已固定的",

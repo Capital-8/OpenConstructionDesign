@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "U grupi {name}: vlastite vrijednosti elementa mijenjaju se samo u ovoj kopiji grupe.",
  "fam_params.pinned": "Prikvačenih elemenata ovog tipa: {n}. Promijeniti i njih?",
  "fam_params.pinned_all": "Promijeni i njih",
  "fam_params.pinned_skip": "Bez prikvačenih",

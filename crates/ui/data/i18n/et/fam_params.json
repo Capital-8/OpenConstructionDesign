@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "Grupis {name}: elemendi enda väärtused muutuvad ainult selles grupi koopias.",
  "fam_params.pinned": "Seda tüüpi kinnitatud elemente: {n}. Kas muuta ka need?",
  "fam_params.pinned_all": "Muuda ka need",
  "fam_params.pinned_skip": "Kinnitatuteta",

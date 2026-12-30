@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "A(z) {name} csoportban: az elem saját értékei csak a csoport ezen példányában változnak.",
  "fam_params.pinned": "Rögzített ilyen típusú elemek: {n}. Ezek is módosuljanak?",
  "fam_params.pinned_all": "Ezeket is módosítsa",
  "fam_params.pinned_skip": "Rögzítettek nélkül",

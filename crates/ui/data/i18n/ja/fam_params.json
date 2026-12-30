@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "グループ {name} 内：要素固有の値は、このグループのコピーでのみ変わります。",
  "fam_params.pinned": "このタイプのピン固定された要素：{n}。それらも変更しますか？",
  "fam_params.pinned_all": "それらも変更",
  "fam_params.pinned_skip": "ピン固定を除く",

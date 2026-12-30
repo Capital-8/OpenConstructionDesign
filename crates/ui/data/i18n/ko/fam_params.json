@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "그룹 {name} 소속: 요소의 개별 값은 이 그룹 복사본에서만 바뀝니다.",
  "fam_params.pinned": "이 유형의 고정된 요소: {n}. 함께 변경할까요?",
  "fam_params.pinned_all": "함께 변경",
  "fam_params.pinned_skip": "고정된 것 제외",

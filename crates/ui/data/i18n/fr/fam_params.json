@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "Dans le groupe {name} : les valeurs propres de l'élément ne changent que dans cette copie du groupe.",
  "fam_params.pinned": "Éléments épinglés de ce type : {n}. Les modifier aussi ?",
  "fam_params.pinned_all": "Les modifier aussi",
  "fam_params.pinned_skip": "Sans les épinglés",

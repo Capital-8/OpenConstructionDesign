@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "Nasa grupong {name}: ang sariling value ng elemento ay nagbabago sa kopyang ito ng grupo lang.",
  "fam_params.pinned": "Naka-pin na elemento ng type na ito: {n}. Baguhin din ba sila?",
  "fam_params.pinned_all": "Baguhin din sila",
  "fam_params.pinned_skip": "Maliban sa naka-pin",

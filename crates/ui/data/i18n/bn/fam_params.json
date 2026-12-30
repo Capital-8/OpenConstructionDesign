@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "গ্রুপ {name}-এ আছে: উপাদানের নিজস্ব মান শুধু গ্রুপের এই কপিতে বদলায়।",
  "fam_params.pinned": "এই টাইপের পিন করা উপাদান: {n}। সেগুলোও বদলাবেন?",
  "fam_params.pinned_all": "সেগুলোও বদলান",
  "fam_params.pinned_skip": "পিন করাগুলো বাদে",

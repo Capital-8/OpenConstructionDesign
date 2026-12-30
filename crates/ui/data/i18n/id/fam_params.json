@@ -1,4 +1,5 @@
 {
+ "fam_params.in_group": "Dalam grup {name}: nilai milik elemen hanya berubah pada salinan grup ini.",
  "fam_params.pinned": "Elemen tersemat dengan tipe ini: {n}. Ubah juga?",
  "fam_params.pinned_all": "Ubah juga",
  "fam_params.pinned_skip": "Tanpa yang tersemat",
