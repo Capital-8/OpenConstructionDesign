@@ -139,6 +139,15 @@ impl Print {
         self.job = Some(PrintJob::start(plan, self.paper.clone(), self.landscape));
     }
 
+    /// The paper chosen in the window. Leaving "as on sheet" starts from the sheet's own orientation,
+    /// so an upright sheet is not shrunk onto a lying page.
+    fn choose_paper(&mut self, paper: Option<String>, first: Option<&SheetDef>) {
+        if self.paper.is_none() && paper.is_some() {
+            self.landscape = first.map_or(self.landscape, |d| d.landscape);
+        }
+        self.paper = paper;
+    }
+
     /// Sheets to print for the selected range, in project order.
     pub fn ids(&self, ed: &Editor) -> Vec<i64> {
         self.pick(
@@ -160,6 +169,13 @@ impl Print {
                 .unwrap_or_default(),
         }
     }
+}
+
+/// The "sheet N of M" of `ids[k]`: a set numbers its own sheets; the current or ticked sheets keep
+/// their places among `all`, as they show on screen.
+pub(super) fn stamp_index(range: u8, all: &[(i64, SheetDef)], ids: &[i64], k: usize) -> (usize, usize) {
+    let own = (range != 3).then(|| ids.get(k).and_then(|id| all.iter().position(|s| s.0 == *id))).flatten();
+    own.map_or((k + 1, ids.len()), |at| (at + 1, all.len()))
 }
 
 /// Headless set printing: a single PDF or one PDF per sheet, optionally a DXF per sheet. Returns a report;
@@ -327,7 +343,8 @@ fn options(ui: &mut egui::Ui, ru: bool, p: &mut Print, lists: &PrintLists, ids: 
     let mut at = paper_index(&p.paper);
     ui.horizontal(|ui| {
         if widgets::dropdown(ui, &th, "sheet.print.paper", &mut at, &papers, None).changed() {
-            p.paper = paper_at(at);
+            let first = ids.first().and_then(|i| sheets.iter().find(|s| s.0 == *i));
+            p.choose_paper(paper_at(at), first.map(|s| &s.1));
         }
         if p.paper.is_some() {
             let items = [tr(ru, "shv.landscape_3"), tr(ru, "shv.portrait_3")];
@@ -547,7 +564,7 @@ fn controls(
 }
 
 /// Right part of the window: the page as on paper, paging through the issue.
-fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64]) {
+fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, lists: &PrintLists, ids: &[i64]) {
     let th = ddc_ui::theme::of(ui.ctx());
     let s = th.sem();
     let pages = ids.len();
@@ -609,10 +626,11 @@ fn preview(ui: &mut egui::Ui, ed: &Editor, ru: bool, p: &mut Print, ids: &[i64])
         );
         return;
     };
+    let (at, of) = stamp_index(p.range, &lists.sheets, ids, p.page);
     let key = PreviewKey {
         sheet,
-        page: p.page,
-        pages,
+        page: at - 1,
+        pages: of,
         revision: ed.revision,
         underlays: ed.underlays.version,
         units: ed.tool.units,
@@ -1031,7 +1049,7 @@ pub(super) fn print_window(
             ui.add_space(space::MD);
             ui.separator();
             ui.add_space(space::MD);
-            crate::ui_kit::column(ui, |ui| preview(ui, ed, ru, p, &ids));
+            crate::ui_kit::column(ui, |ui| preview(ui, ed, ru, p, &lists, &ids));
         });
     });
     // window closed during printing: cancel; the window goes away once the thread has cleaned up
@@ -1148,6 +1166,18 @@ mod tests {
     }
 
     #[test]
+    fn a_chosen_paper_starts_from_the_orientation_of_the_sheet() {
+        let mut upright = SheetDef::new("A-101", "a");
+        upright.landscape = false;
+        let mut p = Print::new(None);
+        p.choose_paper(Some("A3".into()), Some(&upright));
+        assert!(!p.landscape);
+        p.landscape = true;
+        p.choose_paper(Some("A4".into()), Some(&upright));
+        assert!(p.landscape, "a chosen orientation stays");
+    }
+
+    #[test]
     fn a_double_middle_click_fits_the_print_preview() {
         let mut ed = Editor::new_in_memory().unwrap();
         let ids = [ed.model.add_sheet(&SheetDef::new("A-101", "a")).unwrap()];
@@ -1160,7 +1190,8 @@ mod tests {
             let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 800.0)));
             let input = egui::RawInput { screen_rect, time: Some(time), events, ..Default::default() };
             let _ = ctx.run(input, |ctx| {
-                egui::CentralPanel::default().show(ctx, |ui| preview(ui, &ed, false, p, &ids));
+                let lists = p.lists(&ed);
+                egui::CentralPanel::default().show(ctx, |ui| preview(ui, &ed, false, p, &lists, &ids));
             });
         };
         let end = web_time::Instant::now() + std::time::Duration::from_secs(60);
