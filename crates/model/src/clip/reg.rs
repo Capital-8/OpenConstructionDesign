@@ -236,7 +236,6 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("d_ltype", "linetype definitions, looked up by name; not copied with a layer"),
     ("design_option", "project level"),
     ("design_option_set", "project level"),
-    ("option_member", "project level"),
     ("view_option", "project level"),
     ("merge_map", "merge bookkeeping"),
     ("merge_peer", "merge bookkeeping"),

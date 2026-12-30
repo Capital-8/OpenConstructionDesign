@@ -171,3 +171,73 @@ fn a_copy_of_a_variant_wall_stays_in_the_variant() {
     f.m.undo().unwrap();
     assert_eq!(members(&f.m), 2);
 }
+
+fn count(m: &Model, sql: &str) -> i64 {
+    m.sql().query_row(sql, [], |r| r.get(0)).unwrap()
+}
+
+fn demolish(f: &mut Flat) -> (i64, i64) {
+    let phases = f.m.phases().unwrap();
+    let (first, last) = (phases[0].id, phases[phases.len() - 1].id);
+    let kind: &[(&str, i64)] = &[("wall", f.wall)];
+    f.m.set_element_phases(kind, Some(first), Some(Some(last)))
+        .unwrap();
+    (first, last)
+}
+
+#[test]
+fn a_pasted_wall_is_built_in_the_current_phase() {
+    let mut f = flat();
+    let (_, last) = demolish(&mut f);
+    let clip = f.m.clip_copy(&[("wall", f.wall)]).unwrap();
+    let new = f.m.clip_paste(&clip, &aside()).unwrap().created[0].1;
+    let got = f.m.element_phase("wall", new).unwrap();
+    assert_eq!((got.created, got.demolished), (last, None));
+}
+
+#[test]
+fn a_group_edit_leaves_the_phases_of_the_other_instances() {
+    let mut f = flat();
+    let (group, first) = f.m.group_create("Flat", &[("wall", f.wall)]).unwrap();
+    f.m.group_place(group, f.level, 3.0, 12.0).unwrap();
+    let other: i64 = count(&f.m, "SELECT max(id) FROM wall");
+    let phases = f.m.phases().unwrap();
+    let (early, late) = (phases[0].id, phases[phases.len() - 1].id);
+    f.m.set_element_phases(&[("wall", other)], Some(early), Some(Some(late)))
+        .unwrap();
+    let before = f.m.element_phase("wall", other).unwrap();
+    f.m.group_finish_edit(first, &[], &[]).unwrap();
+    assert_eq!(f.m.element_phase("wall", other).unwrap(), before);
+}
+
+#[test]
+fn cut_and_paste_keeps_the_variant() {
+    let mut f = flat();
+    let (set, _) = f.m.add_option_set("Facade", "A").unwrap();
+    let b = f.m.add_option(set, "B").unwrap();
+    f.m.add_to_option(b, &[("wall".into(), f.wall)]).unwrap();
+    let clip = f.m.clip_cut(&[("wall", f.wall)]).unwrap();
+    let new = f.m.clip_paste(&clip, &aside()).unwrap().created[0].1;
+    let sql = format!(
+        "SELECT count(*) FROM option_member WHERE kind='wall' AND ref={new} AND option_id={b}"
+    );
+    assert_eq!(count(&f.m, &sql), 1);
+}
+
+#[test]
+fn a_copy_of_a_whole_group_is_an_instance() {
+    let mut f = flat();
+    let (group, _) =
+        f.m.group_create("Flat", &[("wall", f.wall), ("room", f.room)])
+            .unwrap();
+    f.m.copy_elements(&[Target::Wall(f.wall), Target::Room(f.room)], &[(0.0, 8.0)])
+        .unwrap();
+    assert_eq!(f.m.group_instances(group).unwrap().len(), 2);
+    // a part of a group stays loose
+    f.m.copy_elements(&[Target::Room(f.room)], &[(0.0, 16.0)])
+        .unwrap();
+    assert_eq!(f.m.group_instances(group).unwrap().len(), 2);
+    f.m.undo().unwrap();
+    f.m.undo().unwrap();
+    assert_eq!(f.m.group_instances(group).unwrap().len(), 1);
+}

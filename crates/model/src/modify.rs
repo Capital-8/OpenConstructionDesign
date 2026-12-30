@@ -773,8 +773,10 @@ pub(crate) fn apply(
     copy: bool,
 ) -> Result<Vec<Target>, Error> {
     xf.checked()?;
-    let out = apply_elements(db, s, ts, xf, copy)?;
-    if !copy {
+    let (out, pairs) = apply_elements(db, s, ts, xf, copy)?;
+    if copy {
+        crate::groups::copied(db, s, &pairs, &xf)?;
+    } else {
         follow_whole(db, s, ts, &xf)?;
     }
     Ok(out)
@@ -793,7 +795,7 @@ fn apply_elements(
     ts: &[Target],
     xf: Xf,
     copy: bool,
-) -> Result<Vec<Target>, Error> {
+) -> Result<(Vec<Target>, Vec<(&'static str, i64, i64)>), Error> {
     let ts = if copy { ordered(ts) } else { ordered(&with_parts(db, ts)?) };
     // copies are checked by the caller, once all are in place
     let overlaps = if copy { vec![] } else { opening_overlaps(db, &ts)? };
@@ -1102,8 +1104,10 @@ fn apply_elements(
     if copy {
         loaded.extend(hosted_comps);
         crate::gap_rule::copied(db, s, &loaded)?;
+        // openings carried by a copied wall are members too
+        loaded.extend(map.openings.iter().map(|(o, n)| ("opening", *o, *n)));
     }
-    Ok(out)
+    Ok((out, loaded))
 }
 
 /// Mirror only re-places a member: a measured (poly) section must be symmetric about the axis
@@ -2462,7 +2466,7 @@ impl Model {
             if shaped > 0 {
                 return Err(Error::Invalid(format!("slab {slab}: a shaped slab is split in its sketch")));
             }
-            let new = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?;
+            let new = apply_elements(db, s, &[t], Xf::translate((0.0, 0.0)), true)?.0;
             // a part cut off is no copy of the person's
             s.5 = Default::default();
             let Some(&Target::Slab(n)) = new.first() else {

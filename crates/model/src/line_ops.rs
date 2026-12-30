@@ -1673,7 +1673,7 @@ impl Model {
             if table == "railing" {
                 s.watermark(db, "railing_vertex")?;
             }
-            let nt = apply(db, s, &[t], Xf::translate((0.0, 0.0)), true)?
+            let nt = apply_elements(db, s, &[t], Xf::translate((0.0, 0.0)), true)?.0
                 .first()
                 .copied()
                 .ok_or(Error::Modify(ModifyError::NotFound(t)))?;

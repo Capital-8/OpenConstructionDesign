@@ -582,6 +582,11 @@ const TAIL: &[Spec] = &[
         ..B
     },
     Spec {
+        t: "option_member",
+        poly: Some(("kind", "ref")),
+        ..B
+    },
+    Spec {
         t: "datum_extent",
         id: ID,
         poly: Some(("kind", "ref")),
@@ -2812,6 +2817,17 @@ impl<'a> Paster<'a> {
         Ok(self.db.prepare_cached(sql)?.exists([value])?)
     }
 
+    /// Whether a variant membership goes along: a paste from this project into an option that
+    /// is still there. A group definition leaves each instance in the variant it is in.
+    fn variant_holds(&self, cols: &[String], row: &[Value]) -> Result<bool, Error> {
+        let option = cols.iter().position(|c| c == "option_id").and_then(|i| int(&row[i]));
+        let Some(option) = option else { return Ok(false) };
+        if self.clip.project == THIS_MODEL || !self.same_project {
+            return Ok(false);
+        }
+        Ok(self.db.prepare_cached("SELECT 1 FROM design_option WHERE id=?1")?.exists([option])?)
+    }
+
     fn place(
         &mut self,
         s: &Spec,
@@ -2833,6 +2849,10 @@ impl<'a> Paster<'a> {
         if s.t == "prop"
             && (at("key").is_some_and(imported) || self.key_is_held(cols, row)? || self.mark_is_held(cols, row)?)
         {
+            return Ok(None);
+        }
+        // pasted elements are built in the current phase, and an instance keeps its own
+        if s.t == "elem_phase" || (s.t == "option_member" && !self.variant_holds(cols, row)?) {
             return Ok(None);
         }
         let mut v = row.to_vec();
@@ -3259,6 +3279,10 @@ impl<'a> Paster<'a> {
                 if !self.existing.contains(&(t.clone(), *old)) {
                     continue;
                 }
+                // an instance's own phase and variant are no part of the definition
+                if s.t == "elem_phase" || s.t == "option_member" {
+                    continue;
+                }
                 if s.t == "mass_host" {
                     // a shape attachment outside the instance is not its own: the snapshot neither carries nor restores it
                     let own: Vec<i64> = self
@@ -3463,22 +3487,6 @@ impl<'a> Paster<'a> {
     }
 }
 
-/// A copy of a variant element stays in its variant: else it would be counted in the main model.
-fn keep_variants(db: &Connection, snaps: &mut Snapshots, pairs: &[(&str, i64, i64)]) -> Result<(), Error> {
-    if !has_table(db, "option_member")? {
-        return Ok(());
-    }
-    snaps.watermark(db, "option_member")?;
-    let mut st = db.prepare_cached(
-        "INSERT OR IGNORE INTO option_member(kind,ref,option_id) \
-         SELECT kind,?3,option_id FROM option_member WHERE kind=?1 AND ref=?2",
-    )?;
-    for (table, old, new) in pairs {
-        st.execute(rusqlite::params![table, old, new])?;
-    }
-    Ok(())
-}
-
 /// Whether another room of its level has the number of room `id`.
 fn number_taken(db: &Connection, id: i64) -> Result<bool, Error> {
     let sql = "SELECT 1 FROM room a JOIN room b ON b.level=a.level AND b.number=a.number AND b.id<>a.id \
@@ -3507,10 +3515,6 @@ fn paste_in(
     let left = crate::floor_loads::insert(db, &clip.loads, &p.pairs())?;
     crate::groups::paste_instances(db, snaps, clip, &p, o)?;
     crate::gap_rule::pasted(db, snaps, &clip.gaps, &p.new_pairs())?;
-    // a group definition has no live originals; another project has no such variants
-    if clip.project != THIS_MODEL && same_project(db, clip)? {
-        keep_variants(db, snaps, &p.new_pairs())?;
-    }
     p.report.skipped.extend(left);
     if by_level {
         let left = crate::area_scheme::paste(db, snaps, &clip.areas, |l| p.level_of(l))?;
