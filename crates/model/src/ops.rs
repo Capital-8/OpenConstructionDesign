@@ -712,8 +712,11 @@ impl Model {
         let rec_mark = crate::xlsx_rec::mark(&tx)?;
         drop(pre);
         let body = crate::perf::span("model.op.body");
+        let members = self.group_guard.before(&tx, kind)?;
         let (out, element, inv) = f(&tx)?;
         drop(body);
+        // before the passes below: what they derive is not the caller's change
+        crate::group_guard::check(&tx, members)?;
         // the component of a door or window goes with its opening and stays linked to it
         let wrote = crate::changes::tx_rows(&self.tracker, start, &["opening", "comp"]);
         let inv = crate::opening_comp::after_op(&tx, &wrote, inv)?;

@@ -222,6 +222,7 @@ mod footings;
 mod framing;
 mod geo_req;
 mod geo_convert;
+mod group_guard;
 mod groups;
 mod history;
 mod journal;
@@ -672,6 +673,7 @@ pub use geo_req::{
 };
 pub use geo_convert::{ConvertRequest, ConvertTo, Loss, LossReport};
 pub use solid_member::{extrusion_axis, MemberAxis, MemberKind, SolidMember};
+pub use group_guard::{guard_all_groups, GROUP_MEMBER_MSG};
 pub use groups::{GroupInfo, InstInfo};
 pub use history::JournalEntry;
 pub use journal::Provenance;
@@ -1009,6 +1011,7 @@ pub type StopProbe = std::sync::Arc<dyn Fn() -> bool + Send + Sync>;
 
 /// The model file. Every change writes an operation with inverse SQL commands, so it is undoable.
 pub struct Model {
+    pub(crate) group_guard: group_guard::Guard,
     /// Scan for infinite numbers deferred by a sealed file (`finite::sealed`). Before `db`:
     /// its reader closes first, so `db` is the last connection and takes the log with it.
     finite_bg: finite::Bg,
@@ -1297,6 +1300,7 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            group_guard: Default::default(),
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),

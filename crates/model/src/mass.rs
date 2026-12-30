@@ -3049,7 +3049,11 @@ impl Model {
             Ok(m.db.query_row("SELECT coalesce(max(seq),0) FROM op", [], |r| r.get(0))?)
         };
         let before = top(self)?;
-        match f(self) {
+        let members = self.group_guard.before(&self.db, kind)?;
+        self.group_guard.depth += 1;
+        let out = f(self);
+        self.group_guard.depth -= 1;
+        match out.and_then(|v| crate::group_guard::check(&self.db, members).map(|()| v)) {
             Ok(v) => {
                 crate::ops::merge_ops(&mut self.db, kind, before)?;
                 Ok(v)

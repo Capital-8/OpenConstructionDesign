@@ -7,6 +7,7 @@ use ddc_cli::{cmd, help, run, EXIT_FAILED};
 const STACK: usize = 16 << 20;
 
 fn main() {
+    ddc_model::guard_all_groups();
     match std::thread::Builder::new().name("ddc".into()).stack_size(STACK).spawn(command) {
         Ok(t) => {
             if let Err(p) = t.join() {

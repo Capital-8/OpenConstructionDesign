@@ -44,6 +44,7 @@ impl Model {
             paint_cache: Default::default(),
             plant_rank: Default::default(),
             stop: None,
+            group_guard: Default::default(),
             load_filters: Default::default(),
             load_filters_at: Default::default(),
             floor_follow: Default::default(),
