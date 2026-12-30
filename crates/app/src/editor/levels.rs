@@ -178,10 +178,11 @@ pub fn next_name(ls: &[(i64, String, f64)], z: f64) -> String {
     let ground = z > -0.001;
     let continued = numbered(&below.1).filter(|_| !(ground && below.2 < -BASEMENT));
     if let Some((stem, digits, rest)) = continued {
-        if let Ok(k) = digits.parse::<u64>() {
+        // a count this long is a code, and counting on from it overflows
+        if let Some(k) = digits.parse::<u64>().ok().filter(|k| *k < u64::MAX / 2) {
             let width = digits.len();
             let name = |n: u64| format!("{stem}{n:0width$}{rest}");
-            return free(&name, k.saturating_add(1));
+            return free(&name, k + 1);
         }
     }
     let name = |n: u64| crate::tr("level.auto_name", &[("n", n.to_string().as_str())]);
@@ -787,6 +788,12 @@ mod tests {
         e.try_edit_storey(base, "Base", 103.0, 3.5).unwrap();
         let z: Vec<f64> = e.model.mep_run(run).unwrap().points.iter().map(|p| (p.2 * 1e6).round() / 1e6).collect();
         assert_eq!(z, [105.8, 105.8, 109.3, 109.3]);
+    }
+
+    #[test]
+    fn a_level_named_with_the_largest_number_does_not_stop_the_next_one() {
+        let ls = vec![(1, format!("Level {}", u64::MAX), 0.0)];
+        assert_ne!(super::next_name(&ls, 3.0), ls[0].1);
     }
 
     #[test]
