@@ -300,6 +300,19 @@ def no_storage(p):
     return ok and p.asked == ["beforeunload"] and p.alive(), [f"asked {p.asked}", *p.errs]
 
 
+def a_copy_is_enough_without_persistent_storage(p):
+    p.g.mouse.click(700, 860)
+    p.edit()
+    p.later(MINUTES)
+    n = len(copies(p, lambda g: g))
+    p.g.reload()
+    p.started()
+    return n > 0 and not p.asked and p.alive(), [f"copies {n}", f"asked {p.asked}", *p.errs]
+
+
+a_copy_is_enough_without_persistent_storage.script = """Object.assign(navigator.storage, { persisted: async () => false, persist: async () => false });"""
+
+
 def a_full_storage_asks_before_leaving(p):
     return no_storage(p)
 
@@ -343,6 +356,7 @@ CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
     an_untouched_page_keeps_nothing, work_survives_a_reload, work_survives_a_stop,
     a_late_sample_does_not_replace_the_work, another_open_tab_keeps_its_copies, without_locks_work_survives_a_reload, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
+    a_copy_is_enough_without_persistent_storage,
     undo_under_another_alphabet,
     a_lost_graphics_context_is_said,
 )

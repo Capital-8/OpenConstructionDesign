@@ -609,6 +609,20 @@ console.log(JSON.stringify(said));"""
         out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
         self.assertEqual(json.loads(out), {k: bool(v[4]) for k, v in cases.items()})
 
+    def test_only_the_first_save_asks_the_browser_to_keep_the_storage(self):
+        line = next(l for l in (WEB / "site.html").read_text(encoding="utf-8").splitlines() if "window.ddcSaved =" in l)
+        script = f"""let asked = 0;
+globalThis.window = {{}};
+Object.defineProperty(globalThis, "navigator", {{ value: {{ storage: {{ persist: async () => asked++ }} }} }});
+{line}
+const onLoad = asked;
+window.ddcSaved?.(); window.ddcSaved?.();
+console.log(JSON.stringify([onLoad, asked]));"""
+        out = subprocess.run(["node", "--input-type=module", "-e", script], capture_output=True, encoding="utf-8", timeout=60, check=True).stdout
+        self.assertEqual(json.loads(out), [0, 1])
+        for page in ("demo.html", "index.html", "entry.js"):
+            self.assertNotIn("persist(", (WEB / page).read_text(encoding="utf-8"), page)
+
     def test_every_page_asks_the_one_rule(self):
         for page in ("index.html", "site.html", "demo.html", "entry.js"):
             text = (WEB / page).read_text(encoding="utf-8")
