@@ -28,7 +28,8 @@ pub(crate) fn model(e: &Error) -> String {
         Error::Invalid(k) if k.contains('.') && !k.contains(' ') && crate::tr(k, &[]) != *k => crate::tr(k, &[]),
         Error::Invalid(s) if for_a_person(s) => s.clone(),
         Error::Invalid(s) => with_detail("fault.refused", s),
-        Error::Degenerate(m) if crate::grips::is_ring_refusal(m) => m.clone(),
+        // the app raises some of these itself, already in the person's language
+        Error::Geom(m) | Error::Degenerate(m) if for_a_person(m) => m.clone(),
         Error::Geom(m) | Error::Degenerate(m) => with_detail("fault.shape", m),
         Error::Unsupported(m) => with_detail("fault.unsupported", m),
         Error::Modify(m) => with_detail("fault.modify", m),
@@ -79,6 +80,8 @@ mod tests {
             assert!(!said.starts_with("fault."), "{said}");
             assert!(said.ends_with(')') && said.chars().next().is_some_and(char::is_uppercase), "{said}");
         }
+        let beam = crate::tr("rbdrag.beam", &[]);
+        assert_eq!(crate::said(&Error::Degenerate(beam.clone())), beam);
         let own = "Pick the rooms first".to_string();
         assert_eq!(crate::said(&Error::Invalid(own.clone())), own);
     }
