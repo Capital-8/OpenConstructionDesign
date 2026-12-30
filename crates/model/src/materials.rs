@@ -446,6 +446,10 @@ pub(crate) fn write_material(
     let (id, mut inv) = match row_id(db, name)? {
         Some(id) => {
             let inv = Inv::default().restore(db, "material", "id", id)?;
+            // "none" typed over a pattern is the person's own choice, kept apart from the "none" of
+            // a row nobody gave one; a library pattern that does not exist, which 2.1.5 takes too
+            let was: String = db.query_row("SELECT hatch FROM material WHERE id=?1", [id], |r| r.get(0))?;
+            let hatch = if s.hatch == "none" && was != "none" { "lib:-" } else { s.hatch.as_str() };
             db.execute(
                 "UPDATE material SET name=?2,color=?3,hatch=?4,density=?5,conductivity=?6,\
                  specific_heat=?7,note=?8 WHERE id=?1",
@@ -453,7 +457,7 @@ pub(crate) fn write_material(
                     id,
                     s.name,
                     s.color.map(i64::from),
-                    s.hatch,
+                    hatch,
                     s.density,
                     s.conductivity,
                     s.specific_heat,
@@ -599,6 +603,21 @@ impl Model {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_hatch_taken_off_by_hand_is_told_from_one_never_chosen() {
+        let (mut m, _) = with_wall_type(&["brick"]);
+        let mut s = material_defaults("Granite");
+        s.hatch = "none".into();
+        m.add_material(&s).unwrap();
+        let hatch = |m: &Model| m.material_rows().unwrap().into_iter().find(|r| r.spec.name == "Granite").unwrap().spec.hatch;
+        assert_eq!(hatch(&m), "none", "nothing chosen yet");
+        for (set, stored) in [("dots", "dots"), ("none", "lib:-"), ("lib:-", "lib:-"), ("none", "lib:-"), ("stone", "stone")] {
+            s.hatch = set.into();
+            m.set_material("Granite", &s).unwrap();
+            assert_eq!(hatch(&m), stored, "after {set}");
+        }
+    }
 
     #[test]
     fn glulam_clt_and_studs_get_distinct_colours_and_the_timber_density() {

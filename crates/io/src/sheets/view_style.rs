@@ -209,6 +209,11 @@ impl ViewStyle {
         self.paint.elem(t, id)
     }
 
+    /// The material's pattern was taken off by hand: nothing is drawn over its cut, at any detail.
+    pub(super) fn hatch_off(&self, material: &str) -> bool {
+        self.hatches.get(material).is_some_and(|h| h == "lib:-")
+    }
+
     /// The pattern [`Self::hatch`] draws a cut of `material` with; `None` at coarse detail, which draws none.
     pub(super) fn hatch_key(&self, material: &str, built: bool) -> Option<&str> {
         if self.paint.detail == DetailLevel::Coarse {

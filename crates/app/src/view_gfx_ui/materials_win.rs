@@ -205,6 +205,12 @@ fn hatch_options(current: &str, lib: &[String]) -> Vec<(String, String)> {
         .chain(ddc_model::material_hatch::EXTRA_HATCHES.iter())
         .map(|h| (h.to_string(), t(&format!("view_gfx.hatch.{h}"))))
         .collect();
+    // a pattern taken off by hand reads as "none" like the rest
+    if current == "lib:-" {
+        for o in out.iter_mut().filter(|o| o.0 == "none") {
+            o.0 = current.to_string();
+        }
+    }
     for n in lib {
         out.push((
             format!("{LIB_HATCH_PREFIX}{n}"),
@@ -402,7 +408,7 @@ fn paint_swatch(ui: &egui::Ui, rect: egui::Rect, name: &str, color: Option<u32>,
             ui.painter().rect_filled(rect, 0.0, fill);
         }
     }
-    if hatch != "none" {
+    if hatch != "none" && hatch != "lib:-" {
         let side = (rect.height() * 0.5).floor().min(24.0);
         let badge = egui::Rect::from_min_size(rect.right_bottom() - egui::vec2(side, side), egui::vec2(side, side));
         ui.painter().rect_filled(badge, 0.0, v.extreme_bg_color);
