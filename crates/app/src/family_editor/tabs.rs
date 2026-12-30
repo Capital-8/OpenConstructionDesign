@@ -6,7 +6,7 @@
 use crate::off_why::Why as _;
 use ddc_geom::component::doc::{deg, mm, RefAt};
 use ddc_geom::component::kernel::{BulgeProfile, Own, SolidOp};
-use ddc_geom::component::{catalog, flex, Axis, Family, Kind, Value};
+use ddc_geom::component::{catalog, expr, flex, Axis, Family, Kind, Value};
 use ddc_geom::gsolid::{Form, Frame};
 use ddc_geom::{v2, v3};
 use ddc_ui::theme::space;
@@ -15,7 +15,7 @@ use ddc_ui::widgets::{self, Button, Cell, Column, MenuTone, RowState, Table};
 use ddc_ui::{Catalog, Theme};
 use egui::{self, RichText};
 
-use super::{parse_num, Action, Project, Session, Tab};
+use super::{parse_quantity, Action, Project, Session, Tab};
 use crate::ui_kit::KitScroll;
 
 pub const KINDS: [Kind; 10] = [
@@ -720,16 +720,14 @@ fn constraints(
                 .desired_width(110.0),
         );
         if add_btn(ui, th, &cat.t("fe.add")) {
-            let at = if s.f.r_free {
-                match parse_num(&s.f.r_val) {
-                    Ok(v) => RefAt::Free(v),
-                    Err(e) => {
-                        s.msg = Some((true, e));
-                        return;
-                    }
+            let nf = NumberFormat::for_lang(cat.lang);
+            let at = match ref_at(s.f.r_free, &s.f.r_val, nf, project.imperial) {
+                Ok(at) => at,
+                Err(e) => {
+                    let field = cat.t("fe.col.at");
+                    s.msg = Some((true, crate::units::named_reason(crate::ui_is_ru(), &field, &e)));
+                    return;
                 }
-            } else {
-                RefAt::Fixed(s.f.r_val.trim().trim_start_matches('=').to_string())
             };
             let name = s.f.r_name.trim().to_string();
             let r = s.doc.add_ref(&name, AXES[s.f.r_axis.min(2)], at);
@@ -1607,11 +1605,47 @@ pub fn trial_value(
     if is_text(kind) {
         return Ok(Some(Value::Text(t.trim_matches('"').to_string())));
     }
+    typed_value(kind, t, nf, imperial).map(|x| Some(Value::Num(x)))
+}
+
+/// A number, or a length in feet and inches, as typed in a project field.
+fn typed_literal(kind: Kind, t: &str, nf: NumberFormat, imperial: bool) -> Option<f64> {
     // read as the parameter fields: a point is a decimal in every language
     if let Ok(x) = ddc_ui::numparse::parse(t, widgets::field::decimal_mark(nf)) {
-        return Ok(Some(Value::Num(from_display(kind, imperial, x))));
+        return Some(from_display(kind, imperial, x));
     }
-    parse_num(t).map(|x| Some(Value::Num(x)))
+    // the formula language reads 2'-6" as a subtraction
+    let inches = t.contains(['\'', '"']) || imperial && t.contains('/');
+    (kind == Kind::Length && inches)
+        .then(|| crate::units::parse_signed_len(t, crate::units::Units::Imperial).ok())
+        .flatten()
+}
+
+/// A typed number or constant expression in model units; a result without a unit is in project units.
+fn typed_value(kind: Kind, t: &str, nf: NumberFormat, imperial: bool) -> Result<f64, String> {
+    if let Some(v) = typed_literal(kind, t, nf, imperial) {
+        return Ok(v);
+    }
+    let q = parse_quantity(t)?;
+    if q.d == expr::NUMBER {
+        Ok(from_display(kind, imperial, q.v))
+    } else if kind == Kind::Length && q.d != expr::LENGTH {
+        Err(format!("expected length, got {}", q.d))
+    } else {
+        Ok(q.v)
+    }
+}
+
+/// The position typed for a new reference plane: a number or a formula.
+fn ref_at(free: bool, text: &str, nf: NumberFormat, imperial: bool) -> Result<RefAt, String> {
+    let t = text.trim().trim_start_matches('=').trim();
+    if free {
+        return typed_value(Kind::Length, t, nf, imperial).map(RefAt::Free);
+    }
+    Ok(RefAt::Fixed(match typed_literal(Kind::Length, t, nf, imperial) {
+        Some(v) => mm(v),
+        None => t.to_string(),
+    }))
 }
 
 /// Why "Try" is unavailable (locale key) or None.
@@ -2148,6 +2182,33 @@ mod tests {
             Ok(Some(Value::Num(x))) => x,
             _ => f64::NAN,
         }
+    }
+
+    #[test]
+    fn a_reference_plane_position_is_read_in_project_units() {
+        let (en, ru) = (NumberFormat::EN, NumberFormat::RU);
+        let free = |t: &str, nf, imperial| match ref_at(true, t, nf, imperial) {
+            Ok(RefAt::Free(v)) => v,
+            other => panic!("{t}: {other:?}"),
+        };
+        for (text, nf, imperial, metres) in [
+            ("600", en, false, 0.6),
+            ("-600", en, false, -0.6),
+            ("12,5", ru, false, 0.0125),
+            ("2*300", en, false, 0.6),
+            ("600mm", en, false, 0.6),
+            ("24", en, true, 0.6096),
+            ("2'-6\"", en, true, 0.762),
+            ("2'6\"", en, false, 0.762),
+            ("6 1/2", en, true, 0.1651),
+        ] {
+            assert!((free(text, nf, imperial) - metres).abs() < 1e-9, "{text}: {}", free(text, nf, imperial));
+        }
+        assert!(ref_at(true, "30deg", en, false).is_err());
+        assert_eq!(ref_at(false, " = 600", en, false), Ok(RefAt::Fixed("600mm".into())));
+        assert_eq!(ref_at(false, "24", en, true), Ok(RefAt::Fixed("609.6mm".into())));
+        assert_eq!(ref_at(false, "Width / 2", en, false), Ok(RefAt::Fixed("Width / 2".into())));
+        assert!((num_of(trial_value(Kind::Length, "2*300", en, false)) - 0.6).abs() < 1e-12);
     }
 
     #[test]
