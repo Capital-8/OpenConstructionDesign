@@ -359,7 +359,7 @@ fn a_wrong_name_suggests_a_tool_and_a_help_topic_answers() {
     }
 
     let note = |v: &J| v["text"].as_str().is_some_and(|t| t.len() > 40);
-    let (v, is_error) = c.tool(tools::USE_TOOL, json!({"name": "help", "arguments": {"topic": "field_notes"}}));
+    let (v, is_error) = c.tool(tools::READ_TOOL, json!({"name": "help", "arguments": {"topic": "field_notes"}}));
     assert!(!is_error && note(&v), "{v}");
     let (v, is_error) = c.tool(tools::FIND_TOOLS, json!({"query": "help field_notes"}));
     assert!(!is_error && note(&v), "{v}");
@@ -1094,7 +1094,7 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     let names: Vec<&str> = short.iter().map(|t| t["name"].as_str().unwrap()).collect();
     let all = tools::list_json().as_array().unwrap().len();
     assert!(short.len() * 3 < all, "{} of {all} listed", short.len());
-    for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::USE_TOOL] {
+    for m in [tools::FIND_TOOLS, tools::DESCRIBE_TOOL, tools::READ_TOOL, tools::USE_TOOL] {
         assert!(names.contains(&m), "{m} missing: {names:?}");
     }
     for n in &names {
@@ -1116,7 +1116,7 @@ fn compact_list_finds_describes_and_runs_every_tool() {
     assert!(is_error);
 
     let before = seen.load(Ordering::SeqCst);
-    let (r, is_error) = c.tool(tools::USE_TOOL, json!({"name": "get_context", "arguments": {}}));
+    let (r, is_error) = c.tool(tools::READ_TOOL, json!({"name": "get_context", "arguments": {}}));
     assert!(!is_error, "{r}");
     assert_eq!(r["tool"], "get_context", "the editor ran the named tool");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
@@ -1127,7 +1127,7 @@ fn compact_list_finds_describes_and_runs_every_tool() {
 
 /// `(content blocks, parsed first text)` of a `use_tools` reply.
 fn batch_of(c: &Client, calls: &[J]) -> (Vec<J>, J) {
-    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    let r = c.request("tools/call", json!({"name": tools::READ_TOOLS, "arguments": {"calls": calls}})).unwrap();
     assert_eq!(r.status, 200);
     let v = r.json();
     let content = v["result"]["content"].as_array().unwrap().clone();
@@ -1183,7 +1183,7 @@ fn a_batch_answers_every_call_like_a_lone_call() {
         {"name": "get_context", "arguments": 5},
         {"name": "get_context", "arguments": {}},
     ]});
-    let (batch, is_error) = c.tool(tools::USE_TOOLS, mixed);
+    let (batch, is_error) = c.tool(tools::READ_TOOLS, mixed);
     assert!(!is_error, "{batch}");
     let r = batch["results"].as_array().unwrap();
     let errs: Vec<bool> = r.iter().map(|e| e["result"]["isError"].as_bool().unwrap()).collect();
@@ -1213,7 +1213,7 @@ fn a_batch_reply_is_capped_and_names_what_it_left_out() {
     ];
     let lone: Vec<J> = calls.iter().map(|p| c.request("tools/call", p.clone()).unwrap().json()["result"].clone()).collect();
     let before = seen.load(Ordering::SeqCst);
-    let r = c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap();
+    let r = c.request("tools/call", json!({"name": tools::READ_TOOLS, "arguments": {"calls": calls}})).unwrap();
     assert!(r.body.len() <= cap, "{} bytes", r.body.len());
     let (content, batch) = batch_of(&c, &calls);
     assert_eq!(seen.load(Ordering::SeqCst), before + 2 * calls.len());
@@ -1239,7 +1239,7 @@ fn a_batch_pays_the_rate_limit_for_every_call() {
     });
     let ask = |n: usize| {
         let calls = vec![json!({"name": "get_context"}); n];
-        c.request("tools/call", json!({"name": tools::USE_TOOLS, "arguments": {"calls": calls}})).unwrap()
+        c.request("tools/call", json!({"name": tools::READ_TOOLS, "arguments": {"calls": calls}})).unwrap()
     };
     assert_eq!(ask(50).status, 200);
     assert_eq!(seen.load(Ordering::SeqCst), 50);
@@ -1342,7 +1342,11 @@ fn core_profile_is_ten_tools_and_reaches_the_catalog() {
     for n in tools::CORE {
         assert!(names.contains(&n), "{n} missing: {names:?}");
     }
-    for n in [tools::DOCS_LOOKUP, tools::FIND_TOOLS, tools::USE_TOOL] {
+    for (meta, wrong) in [(tools::USE_TOOL, "get_context"), (tools::READ_TOOL, "create_elements"), (tools::READ_TOOL, tools::DISCARD_DRAFT)] {
+        let (r, is_error) = c.tool(meta, json!({"name": wrong, "arguments": {}}));
+        assert!(is_error && r.to_string().contains("call it with"), "{meta} {wrong}: {r}");
+    }
+    for n in [tools::DOCS_LOOKUP, tools::FIND_TOOLS, tools::READ_TOOL, tools::USE_TOOL] {
         assert!(names.contains(&n), "{n} missing: {names:?}");
     }
     for t in core.as_array().unwrap() {
@@ -1369,7 +1373,7 @@ fn core_profile_is_ten_tools_and_reaches_the_catalog() {
     assert_eq!(Some(&f["tool"]), tools::list_json().as_array().unwrap().iter().find(|t| t["name"] == "create_elements"));
 
     let before = seen.load(Ordering::SeqCst);
-    let (r, is_error) = c.tool(tools::USE_TOOL, json!({"name": "get_context", "arguments": {}}));
+    let (r, is_error) = c.tool(tools::READ_TOOL, json!({"name": "get_context", "arguments": {}}));
     assert!(!is_error, "{r}");
     assert_eq!(seen.load(Ordering::SeqCst), before + 1);
     let (_, is_error) = c.tool(tools::USE_TOOL, json!({"name": tools::DOCS_LOOKUP}));
