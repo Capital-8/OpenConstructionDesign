@@ -326,14 +326,19 @@ fn update_popup_clears_the_button_of_the_start_card() {
         let low = ddc_app::win_geom::MIN;
         w.a.prefs.ai_panel_open = true;
         let small = [false, true, false].map(|asked| (egui::vec2(low.0, low.1), asked, asked));
-        for (size, asked, may_wait) in small.into_iter().chain([(egui::vec2(1600.0, 1000.0), true, false)]) {
+        for (step, (size, asked, may_wait)) in small.into_iter().chain([(egui::vec2(1600.0, 1000.0), true, false)]).enumerate() {
             w.size = size;
             picture_question(asked.then_some("https://models.example.com"));
+            if !asked {
+                // taking the question away closed the assistant behind the setting: it opens again
+                w.a.prefs.ai_panel_open = false;
+                w.frame(vec![]);
+            }
             w.a.prefs.ai_panel_open = true;
             w.frames(12);
             for f in 0..6 {
                 w.frame(vec![]);
-                let at = format!("{lang:?}, {size:?}, asked {asked}, frame {f}");
+                let at = format!("{lang:?}, step {step}, {size:?}, asked {asked}, frame {f}");
                 let drawn = w.ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == toasts));
                 assert!(w.shown() && (drawn || may_wait), "{at}: no popup");
                 let popup = w.ctx.memory(|m| m.area_rect(toasts)).expect("messages");
