@@ -772,6 +772,8 @@ fn take_lock(path: &Path, shared: bool) -> Result<File, LockError> {
                 }
                 // another computer may be between its lock and its name
                 if shared && read_holder(path).is_none() {
+                    // the page has one thread and no such files: a sleep panics there
+                    #[cfg(not(target_arch = "wasm32"))]
                     std::thread::sleep(HOST_WAIT);
                     if busy() {
                         return Err(LockError::Busy);
@@ -785,7 +787,7 @@ fn take_lock(path: &Path, shared: bool) -> Result<File, LockError> {
     Err(LockError::Busy)
 }
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_arch = "wasm32")))]
 const HOST_WAIT: Duration = Duration::from_millis(300);
 
 /// Removes the lock of `shown`. It is moved off first and looked at: of two people who answer at
