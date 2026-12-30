@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Πρόσβαση πρακτόρων AI",
+ "cmd.ai.mcp_settings": "Σύνδεση πράκτορα AI",
  "mcp.bar.agent": "Πράκτορας AI {name} · {n} ομάδες",
  "mcp.bar.auto": "Εφαρμογή στα προσχέδια χωρίς ερώτηση",
  "mcp.bar.confirm": "Ερώτηση και στα προσχέδια",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Κατάσταση",
  "mcp.set.access": "Πρόσβαση",
  "mcp.set.config": "Ρυθμίσεις",
- "mcp.set.policy": "Εφαρμογή"
+ "mcp.set.policy": "Εφαρμογή",
+ "start.connect_sub": "Αφήστε το πρόγραμμα AI σας να ετοιμάζει προσχέδια σε αυτό το μοντέλο"
 }

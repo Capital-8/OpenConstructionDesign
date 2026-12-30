@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "การเข้าถึงของเอเจนต์ AI",
+ "cmd.ai.mcp_settings": "เชื่อมต่อเอเจนต์ AI",
  "mcp.bar.agent": "เอเจนต์ AI {name} · {n} ชุด",
  "mcp.bar.auto": "นำไปใช้ในฉบับร่างโดยไม่ถาม",
  "mcp.bar.confirm": "ถามในฉบับร่างด้วย",
@@ -31,5 +31,6 @@
  "mcp.set.status": "สถานะ",
  "mcp.set.access": "การเข้าถึง",
  "mcp.set.config": "การตั้งค่า",
- "mcp.set.policy": "การนำไปใช้"
+ "mcp.set.policy": "การนำไปใช้",
+ "start.connect_sub": "ให้ไคลเอนต์ AI ของคุณร่างงานในโมเดลนี้"
 }

@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI агентине жеткиликтүүлүк",
+ "cmd.ai.mcp_settings": "AI агентин туташтыруу",
  "mcp.bar.agent": "AI агенти {name} · {n} топтом",
  "mcp.bar.auto": "Черновиктерде суранбай колдонуу",
  "mcp.bar.confirm": "Черновиктерде да суроо",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Абалы",
  "mcp.set.access": "Жеткиликтүүлүк",
  "mcp.set.config": "Конфигурация",
- "mcp.set.policy": "Колдонуу"
+ "mcp.set.policy": "Колдонуу",
+ "start.connect_sub": "AI клиентиңиз ушул моделде долбоорлорду даярдасын"
 }

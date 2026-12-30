@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Acceso de agentes de IA",
+ "cmd.ai.mcp_settings": "Conectar agente de IA",
  "mcp.bar.agent": "Agente de IA {name} · {n} lotes",
  "mcp.bar.auto": "Aplicar en borradores sin preguntar",
  "mcp.bar.confirm": "Preguntar también en borradores",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Estado",
  "mcp.set.access": "Acceso",
  "mcp.set.config": "Configuración",
- "mcp.set.policy": "Aplicación"
+ "mcp.set.policy": "Aplicación",
+ "start.connect_sub": "Permita que su cliente de IA prepare borradores en este modelo"
 }

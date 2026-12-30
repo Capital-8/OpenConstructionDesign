@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Akses agen AI",
+ "cmd.ai.mcp_settings": "Hubungkan agen AI",
  "mcp.bar.agent": "Agen AI {name} · {n} batch",
  "mcp.bar.auto": "Terapkan di draf tanpa bertanya",
  "mcp.bar.confirm": "Tanya juga di draf",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Status",
  "mcp.set.access": "Akses",
  "mcp.set.config": "Konfigurasi",
- "mcp.set.policy": "Penerapan"
+ "mcp.set.policy": "Penerapan",
+ "start.connect_sub": "Biarkan klien AI Anda membuat draf di model ini"
 }

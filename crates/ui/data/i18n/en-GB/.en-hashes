@@ -619,5 +619,13 @@
 "requant.old.steel": "2f2794b4",
 "requant.old.steel_kept": "e44b13f4",
 "job.stage.requant": "c9e57f15",
-"requant.totals": "95d0579d"
+"requant.totals": "95d0579d",
+"start.connect_sub": "395201b9",
+"mcp.client.label": "4589a95c",
+"mcp.client.other": "5aee37a0",
+"mcp.client.run": "7ef45e27",
+"mcp.client.paste": "ad8816ad",
+"mcp.client.token": "7782d39d",
+"mcp.client.waiting": "436c1bc1",
+"mcp.client.connected": "62c27f36"
 }

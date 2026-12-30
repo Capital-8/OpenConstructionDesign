@@ -6,6 +6,7 @@
 use crate::off_why::Why as _;
 use super::agent_view;
 use super::fmt;
+use super::mcp_clients::{self, Client, Program};
 use super::ui::kit::Button;
 use super::session::{
     self, live_policy, with_session, SessionCfg, UiSession, ViewCtx, ACTOR_PREFIX, POLICY_KEY,
@@ -327,6 +328,8 @@ pub(crate) fn token_rows(
     lang: ddc_ui::Lang,
     on: bool,
     shown: Option<&str>,
+    client: &mut Client,
+    program: Option<&Program>,
 ) -> TokenOut {
     let mut o = TokenOut::default();
     let shown = shown.filter(|_| on);
@@ -365,11 +368,27 @@ pub(crate) fn token_rows(
             crate::ui_kit::warn_note(ui, crate::tr_in(lang, "mcp.token.once", &[]));
         });
     }
+    form_row(ui, th, &crate::tr_in(lang, "mcp.client.label", &[]), |ui, _| {
+        let offered = Client::offered(program.is_some());
+        let other = crate::tr_in(lang, "mcp.client.other", &[]);
+        let names: Vec<&str> = offered.iter().map(|c| c.name().unwrap_or(other.as_str())).collect();
+        let mut at = offered.iter().position(|c| c == client).unwrap_or(0);
+        super::ui::kit::dropdown(ui, th, "ddc.mcp.client", &mut at, &names, 200.0);
+        *client = offered[at];
+    });
     form_row(ui, th, &crate::tr_in(lang, "mcp.set.config", &[]), |ui, _| {
         o.copy_cfg = Button::secondary(&crate::tr_in(lang, "mcp.set.copy_config", &[]))
             .show(ui, th)
             .clicked();
     });
+    match (client.file(), *client) {
+        (Some(file), _) => row_hint(ui, th, &crate::tr_in(lang, "mcp.client.paste", &[("file", file)])),
+        (None, Client::ClaudeCode) => row_hint(ui, th, &crate::tr_in(lang, "mcp.client.run", &[])),
+        _ => {}
+    }
+    if program.is_none() || *client == Client::Other {
+        row_hint(ui, th, &crate::tr_in(lang, "mcp.client.token", &[]));
+    }
     o
 }
 
@@ -696,6 +715,8 @@ struct BridgeUi {
     settings_open: bool,
     feed_open: bool,
     token_shown: Option<String>,
+    /// The AI client the setup is copied for.
+    client: Client,
     allow: Arc<AtomicBool>,
     feed: Vec<agent_view::FeedRow>,
     /// The agent the journal is narrowed to; `None` shows all.
@@ -1120,22 +1141,35 @@ impl BridgeUi {
             crate::ui_kit::error_note(ui, &crate::tr_in(lang, "mcp.set.error", &[("error", e.as_str())]));
         }
         self.check_row(ui, &th, lang, live);
+        if live.is_some() {
+            self.client_row(ui, &th, lang);
+        }
         if current == McpPolicy::AutoApply && auto_chip(ui, &th, lang) {
             out.policy = Some(McpPolicy::Confirm);
         }
-        let tok = token_rows(ui, &th, lang, live.is_some(), self.token_shown.as_deref());
+        let program = mcp_clients::program();
+        let tok = token_rows(ui, &th, lang, live.is_some(), self.token_shown.as_deref(), &mut self.client, program);
         let mut copied = tok.copied;
         if tok.copy_cfg {
             if let Some(bridge) = &self.bridge {
                 let url = format!("http://127.0.0.1:{}/mcp", bridge.port());
                 match bridge.token() {
-                    Ok(Some(t)) => {
-                        let cfg = client_config(&url, &mcp::reveal(&t));
-                        crate::ai::ui::keys::copy_secret(ui.ctx(), cfg);
-                        self.error = None;
-                        copied = true;
+                    Ok(token) => {
+                        let token = token.map(|t| mcp::reveal(&t));
+                        match self.client.setup(program, &url, token.as_deref()) {
+                            Some(s) if s.secret => {
+                                crate::ai::ui::keys::copy_secret(ui.ctx(), s.text);
+                                self.error = None;
+                                copied = true;
+                            }
+                            Some(s) => {
+                                ui.ctx().copy_text(s.text);
+                                self.error = None;
+                                self.toast = Some("mcp.copied");
+                            }
+                            None => self.error = Some(crate::tr_in(lang, "mcp.set.no_token", &[])),
+                        }
                     }
-                    Ok(None) => self.error = Some(crate::tr_in(lang, "mcp.set.no_token", &[])),
                     Err(e) => self.error = Some(e),
                 }
             }
@@ -1157,6 +1191,24 @@ impl BridgeUi {
             ui.label(egui::RichText::new(t("agent_draft.set.drafts")).color(th.c("text.secondary")));
         });
         out
+    }
+
+    /// "Connected" is said only once a client of the person has reached the server: copying the
+    /// setup or our own check is not that.
+    fn client_row(&self, ui: &mut egui::Ui, th: &ddc_ui::Theme, lang: ddc_ui::Lang) {
+        let clients = self.bridge.as_ref().map(McpBridge::clients).unwrap_or_default();
+        match clients.iter().find(|c| c.name != ddc_ai::mcp::check::KEY_NAME) {
+            Some(c) => {
+                let name = fmt::clip(&fmt::text(&c.name), 40);
+                let text = crate::tr_in(lang, "mcp.client.connected", &[("name", &name)]);
+                ui.horizontal(|ui| {
+                    ui.add_space(LABEL_W);
+                    ddc_ui::widgets::badge(ui, th, &text, ddc_ui::widgets::Tone::Success);
+                });
+            }
+            None => row_hint(ui, th, &crate::tr_in(lang, "mcp.client.waiting", &[])),
+        }
+        ui.ctx().request_repaint_after(INDICATOR_FRAME);
     }
 
     /// The button that checks the connection the way an agent's client connects, on its own

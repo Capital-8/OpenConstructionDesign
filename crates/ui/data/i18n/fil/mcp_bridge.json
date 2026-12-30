@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Access ng AI agent",
+ "cmd.ai.mcp_settings": "Ikonekta ang AI agent",
  "mcp.bar.agent": "AI agent {name} · {n} batch",
  "mcp.bar.auto": "I-apply sa mga draft nang hindi nagtatanong",
  "mcp.bar.confirm": "Magtanong din sa mga draft",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Katayuan",
  "mcp.set.access": "Pahintulot",
  "mcp.set.config": "Pagsasaayos",
- "mcp.set.policy": "Pag-apply"
+ "mcp.set.policy": "Pag-apply",
+ "start.connect_sub": "Hayaang gumawa ng draft sa modelong ito ang iyong AI client"
 }

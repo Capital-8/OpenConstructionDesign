@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI-agentin käyttöoikeus",
+ "cmd.ai.mcp_settings": "Yhdistä tekoälyagentti",
  "mcp.bar.agent": "AI-agentti {name} · {n} erää",
  "mcp.bar.auto": "Käytä luonnoksissa kysymättä",
  "mcp.bar.confirm": "Kysy myös luonnoksissa",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Tila",
  "mcp.set.access": "Käyttöoikeus",
  "mcp.set.config": "Asetukset",
- "mcp.set.policy": "Käyttö"
+ "mcp.set.policy": "Käyttö",
+ "start.connect_sub": "Anna tekoälyohjelmasi tehdä luonnoksia tähän malliin"
 }

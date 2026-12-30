@@ -3553,7 +3553,7 @@
 "mcp.check.next.not_running": "b766c5e5",
 "mcp.check.next.ready": "029e27d1",
 "mcp.check.next.token_rejected": "910d4b36",
-"mcp.check.ok": "61b2d7d9",
+"mcp.check.ok": "c87494dd",
 "mcp.check.result": "d3944a46",
 "mcp.check.running": "b776965a",
 "mcp.check.step.editor": "24c7817b",
@@ -5244,5 +5244,13 @@
 "fault.family": "7dd1b8d8",
 "fault.table": "cd6c15c6",
 "fault.other": "15148b8c",
-"pe.rename_refused": "813224fc"
+"pe.rename_refused": "813224fc",
+"start.connect_sub": "395201b9",
+"mcp.client.label": "4589a95c",
+"mcp.client.other": "5aee37a0",
+"mcp.client.run": "7ef45e27",
+"mcp.client.paste": "ad8816ad",
+"mcp.client.token": "7782d39d",
+"mcp.client.waiting": "436c1bc1",
+"mcp.client.connected": "62c27f36"
 }

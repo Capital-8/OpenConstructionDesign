@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Доступ AI-агентів",
+ "cmd.ai.mcp_settings": "Підключити AI-агента",
  "mcp.bar.agent": "AI-агент {name} · пакетів: {n}",
  "mcp.bar.auto": "Застосовувати в чернетках без запиту",
  "mcp.bar.confirm": "Запитувати також у чернетках",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Стан",
  "mcp.set.access": "Доступ",
  "mcp.set.config": "Конфігурація",
- "mcp.set.policy": "Застосування"
+ "mcp.set.policy": "Застосування",
+ "start.connect_sub": "Ваш AI-клієнт готує чернетки в цій моделі"
 }

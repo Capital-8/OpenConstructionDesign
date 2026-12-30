@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Quyền truy cập tác tử AI",
+ "cmd.ai.mcp_settings": "Kết nối tác tử AI",
  "mcp.bar.agent": "Tác tử AI {name} · {n} lô",
  "mcp.bar.auto": "Áp dụng trong bản nháp mà không hỏi",
  "mcp.bar.confirm": "Hỏi cả trong bản nháp",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Trạng thái",
  "mcp.set.access": "Truy cập",
  "mcp.set.config": "Cấu hình",
- "mcp.set.policy": "Áp dụng"
+ "mcp.set.policy": "Áp dụng",
+ "start.connect_sub": "Để ứng dụng AI của bạn soạn bản nháp trong mô hình này"
 }

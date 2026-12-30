@@ -10,7 +10,7 @@ Das Programm `ddc` bearbeitet Modelldateien ohne Fenster, und der MCP-Server lä
 1. In einem Terminal gibt `ddc info <Datei>` die Elementzahlen nach Kategorie, die Geschosse und die Importwarnungen aus.
 2. `ddc open <Datei> --export xlsx <Ziel>` schreibt Exporte (ifc, xlsx, csv, stl, obj, step, 3mf, svg und mehr). Die Eingabedatei wird nie überschrieben, und eine vorhandene Ausgabe bleibt erhalten, außer Sie geben `--force` an.
 3. `ddc batch jobs.json` führt eine Liste unabhängiger Aufträge aus; ein fehlgeschlagener Auftrag stoppt die anderen nicht. `ddc tool list` zeigt die Werkzeuge des Assistenten, und `ddc tool <Name>` führt eines auf einer Kopie des Projekts aus ([[topic:ai_assistant]]).
-4. Damit ein KI-Agent sich verbinden kann, öffnen Sie [[cmd:ai.mcp_settings]] („Zugriff für KI-Agenten“), schalten „KI-Agenten verbinden lassen“ ein und wählen einen Port (1024-65535).
+4. Damit ein KI-Agent sich verbinden kann, öffnen Sie [[cmd:ai.mcp_settings]] („KI-Agenten verbinden“), schalten „KI-Agenten verbinden lassen“ ein und wählen einen Port (1024-65535).
 5. Kopieren Sie das Token oder „KI-Agent-Konfiguration kopieren“ in den Agenten. Das Token wird nur einmal angezeigt.
 6. Der Agent arbeitet in Entwürfen: Jeder Stapel wird zuerst geprüft, ist ein Rückgängig-Schritt, und das Modell ändert sich erst, wenn Sie Anwenden drücken. Nur Programme auf diesem Computer können sich verbinden.
 

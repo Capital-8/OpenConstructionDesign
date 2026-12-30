@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Toegang voor AI-agenten",
+ "cmd.ai.mcp_settings": "AI-agent verbinden",
  "mcp.bar.agent": "AI-agent {name} · {n} batches",
  "mcp.bar.auto": "Toepassen in concepten zonder te vragen",
  "mcp.bar.confirm": "Ook in concepten vragen",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Toestand",
  "mcp.set.access": "Toegang",
  "mcp.set.config": "Configuratie",
- "mcp.set.policy": "Toepassen"
+ "mcp.set.policy": "Toepassen",
+ "start.connect_sub": "Laat uw AI-client concepten in dit model maken"
 }

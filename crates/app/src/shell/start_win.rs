@@ -907,6 +907,15 @@ impl EditorApp {
             ui.add_space(space::LG);
             self.start_ask(ui, act);
         }
+        if !crate::web_files::in_browser() {
+            let s = &mut self.sh;
+            let (th, c) = (&s.theme, &s.cat);
+            ui.add_space(space::XS);
+            let (title, sub) = (c.t("cmd.ai.mcp_settings"), c.t("start.connect_sub"));
+            if shell_kit::action_row(ui, th, &mut s.icons, "spark", &title, &sub, "", false).clicked() {
+                *act = Some(Act::Run("ai.mcp_settings"));
+            }
+        }
     }
 
     fn start_begin(&mut self, ui: &mut egui::Ui, act: &mut Option<Act>, new_is_primary: bool) {

@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI агентын хандалт",
+ "cmd.ai.mcp_settings": "AI агент холбох",
  "mcp.bar.agent": "AI агент {name} · {n} багц",
  "mcp.bar.auto": "Ноорогт асуулгүйгээр хэрэгжүүлэх",
  "mcp.bar.confirm": "Ноорогт ч асуух",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Төлөв",
  "mcp.set.access": "Хандалт",
  "mcp.set.config": "Тохиргоо",
- "mcp.set.policy": "Хэрэгжүүлэлт"
+ "mcp.set.policy": "Хэрэгжүүлэлт",
+ "start.connect_sub": "AI клиент тань энэ загварт ноорог бэлтгэг"
 }

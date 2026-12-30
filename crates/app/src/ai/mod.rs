@@ -103,6 +103,7 @@ pub mod form_cmds;
 pub mod terrain_cmds;
 pub mod scope_tools;
 pub mod mcp_bridge;
+pub mod mcp_clients;
 pub mod mep_gate;
 pub mod mep_plan;
 mod conn_parts;

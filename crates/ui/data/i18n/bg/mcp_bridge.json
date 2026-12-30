@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Достъп на AI агенти",
+ "cmd.ai.mcp_settings": "Свързване на AI агент",
  "mcp.bar.agent": "AI агент {name} · {n} пакета",
  "mcp.bar.auto": "Прилагай в черновите без питане",
  "mcp.bar.confirm": "Питай и в черновите",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Състояние",
  "mcp.set.access": "Достъп",
  "mcp.set.config": "Конфигурация",
- "mcp.set.policy": "Прилагане"
+ "mcp.set.policy": "Прилагане",
+ "start.connect_sub": "Нека вашият AI клиент прави чернови в този модел"
 }

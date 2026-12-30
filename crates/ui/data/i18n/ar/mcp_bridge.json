@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "وصول وكلاء الذكاء",
+ "cmd.ai.mcp_settings": "ربط وكيل الذكاء الاصطناعي",
  "mcp.bar.agent": "وكيل الذكاء {name} · {n} دفعات",
  "mcp.bar.auto": "التطبيق في المسودات دون سؤال",
  "mcp.bar.confirm": "اسأل حتى في المسودات",
@@ -31,5 +31,6 @@
  "mcp.set.status": "الحالة",
  "mcp.set.access": "الوصول",
  "mcp.set.config": "الإعداد",
- "mcp.set.policy": "التطبيق"
+ "mcp.set.policy": "التطبيق",
+ "start.connect_sub": "دع عميل الذكاء الاصطناعي يعدّ مسودات في هذا النموذج"
 }

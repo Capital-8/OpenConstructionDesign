@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Accès des agents IA",
+ "cmd.ai.mcp_settings": "Connecter un agent IA",
  "mcp.bar.agent": "Agent IA {name} · {n} lots",
  "mcp.bar.auto": "Appliquer dans les brouillons sans demander",
  "mcp.bar.confirm": "Demander aussi dans les brouillons",
@@ -31,5 +31,6 @@
  "mcp.set.status": "État",
  "mcp.set.access": "Accès",
  "mcp.set.config": "Configuration",
- "mcp.set.policy": "Application"
+ "mcp.set.policy": "Application",
+ "start.connect_sub": "Laissez votre client IA préparer des brouillons dans ce modèle"
 }

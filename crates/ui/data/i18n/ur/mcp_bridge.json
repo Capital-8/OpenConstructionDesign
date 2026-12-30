@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI ایجنٹ کی رسائی",
+ "cmd.ai.mcp_settings": "AI ایجنٹ جوڑیں",
  "mcp.bar.agent": "AI ایجنٹ {name} · {n} بیچ",
  "mcp.bar.auto": "مسودوں میں بغیر پوچھے لاگو کریں",
  "mcp.bar.confirm": "مسودوں میں بھی پوچھیں",
@@ -31,5 +31,6 @@
  "mcp.set.status": "حیثیت",
  "mcp.set.access": "رسائی",
  "mcp.set.config": "ترتیب",
- "mcp.set.policy": "لاگو کرنا"
+ "mcp.set.policy": "لاگو کرنا",
+ "start.connect_sub": "اپنے AI کلائنٹ کو اس ماڈل میں مسودے بنانے دیں"
 }

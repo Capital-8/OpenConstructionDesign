@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Yapay zeka ajan erişimi",
+ "cmd.ai.mcp_settings": "Yapay zeka ajanı bağla",
  "mcp.bar.agent": "Yapay zeka ajanı {name} · {n} grup",
  "mcp.bar.auto": "Taslaklarda sormadan uygula",
  "mcp.bar.confirm": "Taslaklarda da sor",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Durum",
  "mcp.set.access": "Erişim",
  "mcp.set.config": "Yapılandırma",
- "mcp.set.policy": "Uygulama"
+ "mcp.set.policy": "Uygulama",
+ "start.connect_sub": "Yapay zeka istemciniz bu modelde taslak hazırlasın"
 }

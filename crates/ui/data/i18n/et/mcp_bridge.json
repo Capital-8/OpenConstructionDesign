@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI-agendi juurdepääs",
+ "cmd.ai.mcp_settings": "Ühenda AI-agent",
  "mcp.bar.agent": "AI-agent {name} · {n} partiid",
  "mcp.bar.auto": "Rakenda mustandites küsimata",
  "mcp.bar.confirm": "Küsi ka mustandites",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Olek",
  "mcp.set.access": "Juurdepääs",
  "mcp.set.config": "Seadistus",
- "mcp.set.policy": "Rakendamine"
+ "mcp.set.policy": "Rakendamine",
+ "start.connect_sub": "Laske oma AI-kliendil selles mudelis mustandeid teha"
 }

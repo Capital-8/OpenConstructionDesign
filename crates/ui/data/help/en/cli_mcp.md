@@ -10,7 +10,7 @@ The `ddc` program works on model files without a window, and the MCP server lets
 1. In a terminal, `ddc info <file>` prints the element counts by category, the levels and the import warnings.
 2. `ddc open <file> --export xlsx <out>` writes exports (ifc, xlsx, csv, stl, obj, step, 3mf, svg and more). The input is never overwritten, and an existing output is kept unless you add `--force`.
 3. `ddc batch jobs.json` runs a list of independent jobs; a failed job does not stop the others. `ddc tool list` shows the tools of the assistant and `ddc tool <name>` runs one on a copy of the project ([[topic:ai_assistant]]).
-4. To let an AI agent connect, open [[cmd:ai.mcp_settings]] ("AI agent access"), turn on "Let AI agents connect" and pick a port (1024-65535).
+4. To let an AI agent connect, open [[cmd:ai.mcp_settings]] ("Connect AI agent"), turn on "Let AI agents connect" and pick a port (1024-65535).
 5. Copy the token, or "Copy AI agent config", into the agent. The token is shown once.
 6. The agent works in drafts: every batch is checked first, it is one undo step, and the model changes only when you press Apply. Only programs on this computer can connect.
 

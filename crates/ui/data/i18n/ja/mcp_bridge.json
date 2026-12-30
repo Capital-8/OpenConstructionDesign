@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AIエージェントのアクセス",
+ "cmd.ai.mcp_settings": "AIエージェントを接続",
  "mcp.bar.agent": "AIエージェント {name} · {n} バッチ",
  "mcp.bar.auto": "確認なしでドラフトに適用",
  "mcp.bar.confirm": "ドラフトでも確認",
@@ -31,5 +31,6 @@
  "mcp.set.status": "状態",
  "mcp.set.access": "アクセス",
  "mcp.set.config": "設定",
- "mcp.set.policy": "適用"
+ "mcp.set.policy": "適用",
+ "start.connect_sub": "AIクライアントがこのモデルで下書きを作れるようにします"
 }

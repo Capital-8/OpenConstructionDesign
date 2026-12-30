@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Přístup AI agentů",
+ "cmd.ai.mcp_settings": "Připojit AI agenta",
  "mcp.bar.agent": "AI agent {name} · {n} dávek",
  "mcp.bar.auto": "Použít v návrzích bez dotazu",
  "mcp.bar.confirm": "Ptát se i v návrzích",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Stav",
  "mcp.set.access": "Přístup",
  "mcp.set.config": "Konfigurace",
- "mcp.set.policy": "Použití"
+ "mcp.set.policy": "Použití",
+ "start.connect_sub": "Nechte svého AI klienta připravovat návrhy v tomto modelu"
 }

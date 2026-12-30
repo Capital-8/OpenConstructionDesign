@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "AI एजेंट की पहुँच",
+ "cmd.ai.mcp_settings": "AI एजेंट जोड़ें",
  "mcp.bar.agent": "AI एजेंट {name} · {n} बैच",
  "mcp.bar.auto": "पूछे बिना ड्राफ़्ट में लागू करें",
  "mcp.bar.confirm": "ड्राफ़्ट में भी पूछें",
@@ -31,5 +31,6 @@
  "mcp.set.status": "स्थिति",
  "mcp.set.access": "पहुँच",
  "mcp.set.config": "कॉन्फ़िग",
- "mcp.set.policy": "लागू करना"
+ "mcp.set.policy": "लागू करना",
+ "start.connect_sub": "अपने AI क्लाइंट को इस मॉडल में मसौदे बनाने दें"
 }

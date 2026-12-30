@@ -1,5 +1,5 @@
 {
- "cmd.ai.mcp_settings": "Zugriff für KI-Agenten",
+ "cmd.ai.mcp_settings": "KI-Agenten verbinden",
  "mcp.bar.agent": "KI-Agent {name} · {n} Stapel",
  "mcp.bar.auto": "In Entwürfen ohne Nachfrage anwenden",
  "mcp.bar.confirm": "In Entwürfen ebenfalls nachfragen",
@@ -31,5 +31,6 @@
  "mcp.set.status": "Status",
  "mcp.set.access": "Zugriff",
  "mcp.set.config": "Konfiguration",
- "mcp.set.policy": "Anwenden"
+ "mcp.set.policy": "Anwenden",
+ "start.connect_sub": "Ihr KI-Client darf Entwürfe in diesem Modell anlegen"
 }
