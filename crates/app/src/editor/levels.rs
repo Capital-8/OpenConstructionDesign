@@ -7,7 +7,7 @@ use super::{footprints, Cmd, Editor};
 use crate::schedule::{Cat, Scope};
 use crate::status::Severity;
 use crate::units::{fmt_num_lang, format_length, Units};
-use ddc_geom::{layered::Strip, v2, V2};
+use ddc_geom::{v2, V2};
 use ddc_model::{Annot, Error, Model, Tag};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -644,7 +644,8 @@ impl Editor {
             return Ok(vec![]);
         };
         let ws = self.walls_on(below)?;
-        let strips: Vec<Strip> = ws.iter().map(|w| self.strip(w)).collect();
+        // the layer flags are read once per type, not once per wall
+        let strips = self.strips(&ws);
         let bulges: Vec<f64> = ws.iter().map(|w| w.bulge).collect();
         let ids: Vec<i64> = ws.iter().map(|w| w.id).collect();
         let prefs = self.model.join_prefs(&ids).unwrap_or_default();
@@ -964,6 +965,21 @@ mod tests {
         e.set_level(l2);
         wall(&mut e, (0.0, 0.0), (4.0, 0.0));
         assert!(!e.delete_level(l2), "occupied level stays");
+    }
+
+    #[test]
+    fn strips_of_a_list_are_the_strips_wall_by_wall() {
+        let mut e = Editor::new_in_memory().unwrap();
+        wall(&mut e, (0.0, 0.0), (5.0, 0.0));
+        wall(&mut e, (5.0, 0.0), (5.0, 4.0));
+        let wtype = e.walls[0].wall_type;
+        let apart = |e: &Editor| e.walls.iter().map(|w| e.strip(w)).collect::<Vec<_>>();
+        assert_eq!(format!("{:?}", e.strips(&e.walls)), format!("{:?}", apart(&e)));
+        // a priority set on the type reaches both
+        let before = format!("{:?}", apart(&e));
+        e.model.set_wall_layer_flags(wtype, 0, true, Some(3)).unwrap();
+        assert_ne!(before, format!("{:?}", apart(&e)));
+        assert_eq!(format!("{:?}", e.strips(&e.walls)), format!("{:?}", apart(&e)));
     }
 
     #[test]
