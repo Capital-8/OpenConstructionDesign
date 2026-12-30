@@ -119,6 +119,19 @@ mod tests {
     }
 
     #[test]
+    fn a_type_of_light_layers_alone_has_nothing_that_carries() {
+        let (m, t) = wall_type(&[("Gypsum plaster", 0.02), ("Mineral wool", 0.2), ("Paint", 0.001)]);
+        assert_eq!(m.bearing_layer(t).unwrap(), None);
+    }
+
+    #[test]
+    fn an_unknown_material_that_could_carry_is_named_as_unknown() {
+        let b = of(&[("Mineral wool", 0.1), ("Zorbite", 0.2)]);
+        assert_eq!((b.kind, b.material.as_str()), (MatKind::Unknown, "Zorbite"), "{b:?}");
+        assert!((b.skin - 0.1).abs() < 1e-9 && (b.thickness - 0.2).abs() < 1e-9, "{b:?}");
+    }
+
+    #[test]
     fn neighbouring_concrete_layers_count_as_one() {
         let b = of(&[("Concrete C25/30", 0.1), ("Concrete C30/37", 0.12), ("Brick", 0.2)]);
         assert!(b.kind == MatKind::Concrete && b.skin == 0.0 && (b.thickness - 0.22).abs() < 1e-9, "{b:?}");
