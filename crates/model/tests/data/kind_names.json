@@ -162,13 +162,13 @@
   "light": ["Könnyűbeton"],
   "aerated": ["Pórusbeton"]},
  "id": {
-  "concrete": ["Beton", "Beton bertulang"],
+  "concrete": ["Beton", "Beton bertulang", "Beton agregat ringan"],
   "steel": ["Baja"],
   "timber": ["Kayu"],
   "masonry": ["Pasangan", "Bata", "Beton aerasi", "Beton ringan"],
   "insulation": ["Isolasi"],
   "unknown": ["Kaca", "Plester", "Papan gipsum", "Baja + Kayu", "Sealant untuk beton"],
-  "light": [],
+  "light": ["Beton agregat ringan"],
   "aerated": ["Beton aerasi", "Beton ringan"]},
  "it": {
   "concrete": ["Calcestruzzo", "Calcestruzzo armato", "Calcestruzzo leggero"],
@@ -288,13 +288,13 @@
   "light": ["Lättballastbetong"],
   "aerated": ["Lättbetong"]},
  "th": {
-  "concrete": ["คอนกรีต", "คอนกรีตเสริมเหล็ก"],
+  "concrete": ["คอนกรีต", "คอนกรีตเสริมเหล็ก", "คอนกรีตมวลรวมเบา"],
   "steel": ["เหล็ก"],
   "timber": ["ไม้"],
   "masonry": ["งานก่อ", "อิฐ", "คอนกรีตมวลเบา"],
   "insulation": ["ฉนวน"],
   "unknown": ["กระจก", "ปูนฉาบ", "แผ่นยิปซั่ม", "เหล็ก + ไม้", "ยาแนวสำหรับคอนกรีต"],
-  "light": [],
+  "light": ["คอนกรีตมวลรวมเบา"],
   "aerated": ["คอนกรีตมวลเบา"]},
  "tr": {
   "concrete": ["Beton", "Betonarme", "Hafif beton"],
