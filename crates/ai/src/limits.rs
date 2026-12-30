@@ -520,6 +520,8 @@ limits! {
         tools: [], doc: "", src: ["app/src/ai/ui/retry.rs::WAIT_MAX_S"];
     STEP_NAME = "step_name", 48, Chars, G, "a step name on screen is a label",
         tools: [], doc: "", src: ["app/src/ai/ui/steps.rs::NAME_MAX"];
+    DETACHED_REFS = "detached_refs", 12, Count, G, "an answer names only so many detached dimensions; their count is whole",
+        tools: [], doc: "", src: ["app/src/ai/modify_cmds.rs::DETACHED_MAX"];
     VIEW_GAP_MAX = "view_gap_max", 1, Seconds, G, "a large draft's card is drawn again at least this often while an agent writes",
         tools: [], doc: "", src: ["app/src/ai/session/agent_draft.rs::VIEW_GAP_MAX"];
 }
