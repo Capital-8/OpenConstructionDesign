@@ -1515,8 +1515,6 @@ impl Model {
                     return Err(no_anno(id));
                 }
             }
-            // annotations are not tracked elements: their hidden rows go here
-            let inv = inv.then(crate::view_hidden::prune(db)?);
             Ok(((), ids.first().copied().unwrap_or(0), inv))
         })
     }

@@ -2,7 +2,8 @@
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! What "Apply to view" hid, kept per view and saved with the project: one row per element, named
 //! by its table (a curtain panel by `panel.N` and its wall). The drawing of the view, its sheet
-//! and its exports leave these out; schedules and quantities never do.
+//! and its exports leave these out; schedules and quantities never do. A single curtain panel is
+//! left out on screen only: a drawing names just its wall.
 
 use rusqlite::{params, types::Value, Connection};
 
@@ -38,7 +39,13 @@ pub(crate) fn mark(
     let rows = st.query_map(params![k, r], |x| Ok((x.get::<_, String>(0)?, x.get::<_, i64>(1)?)))?;
     for row in rows {
         let (tbl, elem) = row?;
-        let known = GFX_CATEGORIES.iter().map(|c| c.1).chain(crate::phases::TRACKED).find(|t| *t == tbl);
+        let known = GFX_CATEGORIES
+            .iter()
+            .map(|c| c.1)
+            .chain(crate::phases::TRACKED)
+            // drawn under their own table name, outside both lists
+            .chain(["mesh", "freeform", "analytical_adj"])
+            .find(|t| *t == tbl);
         let Some(t) = known else { continue };
         if scope.is_none_or(|s| s.get(t).is_some_and(|ids| ids.contains(&elem))) {
             out.entry((t, elem)).or_default().hidden = true;

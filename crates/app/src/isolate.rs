@@ -45,7 +45,11 @@ pub fn row_of(s: Sel) -> Option<(String, i64)> {
         Sel::Anno(id) => Some(("anno".to_string(), id)),
         Sel::Ext(c, id) => match crate::phase_ui::sel_ref(s) {
             Some((t, id)) => Some((t.to_string(), id)),
-            None => crate::editor::structx::kind_of(c).map(|k| (k.to_string(), id)),
+            None if c == crate::scene_ids::EXT_FREEFORM => Some(("freeform".to_string(), id)),
+            None => crate::elem::of_sel(s)
+                .map(|f| f.table)
+                .or_else(|| crate::editor::structx::kind_of(c))
+                .map(|t| (t.to_string(), id)),
         },
         s => crate::phase_ui::sel_ref(s).map(|(t, id)| (t.to_string(), id)),
     }
@@ -57,6 +61,8 @@ pub fn sel_of_row(table: &str, id: i64) -> Option<Sel> {
         crate::view3d::saved::sel_from_key(table, id)
     } else if table == "anno" {
         Some(Sel::Anno(id))
+    } else if table == "freeform" {
+        Some(Sel::Ext(crate::scene_ids::EXT_FREEFORM, id))
     } else {
         crate::section_view::sel_of(table, id)
     }
@@ -72,7 +78,7 @@ pub fn hidden_mark(ctx: &egui::Context, rect: egui::Rect, ed: &mut Editor, vis: 
     let th = ddc_ui::theme::of(ctx);
     let gap = ddc_ui::theme::space::MD;
     let mut show = false;
-    egui::Area::new(egui::Id::new("ddc.hidden_in_view"))
+    egui::Area::new(egui::Id::new(("ddc.hidden_in_view", view.parts())))
         .pivot(egui::Align2::LEFT_BOTTOM)
         .fixed_pos(rect.left_bottom() + egui::vec2(gap, -gap))
         .order(ddc_ui::z::Z::Canvas.order())
@@ -736,6 +742,12 @@ mod tests {
             Sel::Mep(7),
             Sel::Comp(8),
             Sel::Mass(9),
+            Sel::Anno(10),
+            Sel::Ext(crate::scene_ids::EXT_SOLID, 11),
+            Sel::Ext(crate::scene_ids::EXT_TOPO, 12),
+            Sel::Ext(crate::scene_ids::EXT_REBAR, 13),
+            Sel::Ext(crate::scene_ids::EXT_FREEFORM, 14),
+            Sel::Body(crate::editor::bodies::BodyKind::from_table("col").unwrap(), 15),
         ] {
             let (t, id) = row_of(s).unwrap();
             assert_eq!(sel_of_row(&t, id), Some(s), "{t}");

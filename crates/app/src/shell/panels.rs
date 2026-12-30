@@ -2384,7 +2384,21 @@ impl EditorApp {
                         Some(id) => ddc_model::ViewKey::Section(id),
                         None => ddc_model::ViewKey::Plan(ed.level),
                     };
-                    crate::isolate::hidden_mark(ui.ctx(), r, ed, &mut plan.b.vis, view);
+                    // each half of a split or of the panes speaks for its own view
+                    let plan_key = ddc_model::ViewKey::Plan(ed.level);
+                    let marks = if panes_on {
+                        [(plan_rect, plan_key), (d3_rect, ddc_model::ViewKey::ThreeD)]
+                    } else if split.is_some() {
+                        let right = egui::Rect::from_min_max(egui::pos2(plan_rect.max.x, r.min.y), r.max);
+                        [(plan_rect, plan_key), (right, section.map_or(ddc_model::ViewKey::ThreeD, ddc_model::ViewKey::Section))]
+                    } else {
+                        [(r, view), (egui::Rect::NOTHING, view)]
+                    };
+                    for (at, key) in marks {
+                        if at.is_positive() {
+                            crate::isolate::hidden_mark(ui.ctx(), at, ed, &mut plan.b.vis, key);
+                        }
+                    }
                 }
                 plan.b.tag_all_window(ui, ed);
                 crate::modify_tools::tag_types_ui::show(ui.ctx(), ed);
