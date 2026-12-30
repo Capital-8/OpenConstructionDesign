@@ -196,6 +196,8 @@ pub enum CircuitIssue {
     /// would hold it, None: no section does. `by_count`: judged by the project's own factors for
     /// the number of circuits, not by the heat of the neighbours.
     Shared { circuits: u32, amps: f64, breaker: f64, section: Option<f64>, by_count: bool },
+    /// The cables in a conduit or tray of the circuit take more of it than they may; the fullest.
+    Crowded { run: i64, cables: usize, pct: f64 },
 }
 
 impl CircuitIssue {
@@ -205,6 +207,7 @@ impl CircuitIssue {
             CircuitIssue::Overload { .. } => "mep.circuit.overload",
             CircuitIssue::Drop { .. } => "mep.circuit.drop",
             CircuitIssue::NotRouted { .. } => "mep.circuit.not_routed",
+            CircuitIssue::Crowded { .. } => "mep.circuit.crowded",
             CircuitIssue::Shared { section: Some(_), by_count: false, .. } => "mep.circuit.shared",
             CircuitIssue::Shared { section: None, by_count: false, .. } => "mep.circuit.shared_none",
             CircuitIssue::Shared { section: Some(_), by_count: true, .. } => "mep.circuit.shared_count",
@@ -223,6 +226,9 @@ impl CircuitIssue {
                 ("comp", comp.to_string()),
             ],
             CircuitIssue::NotRouted { comp } => vec![("comp", comp.to_string())],
+            CircuitIssue::Crowded { run, cables, pct } => {
+                vec![("run", run.to_string()), ("cables", cables.to_string()), ("pct", format!("{pct:.0}"))]
+            }
             CircuitIssue::Shared { circuits, amps, breaker, section, .. } => vec![
                 ("circuits", circuits.to_string()),
                 ("amps", f1(*amps)),
@@ -1067,11 +1073,19 @@ impl Model {
 
     /// Panel schedule: every circuit measured, and the totals.
     pub fn panel_schedule(&self, panel: i64) -> Result<PanelSchedule, Error> {
-        let rows = self
+        let mut rows = self
             .circuits(Some(panel))?
             .iter()
             .map(|c| self.circuit_report(c))
             .collect::<Result<Vec<_>, _>>()?;
+        // a conduit or tray too full is named on every circuit in it; no fill, no finding
+        let over = self.mep_cable_fill().map(|f| f.over).unwrap_or_default();
+        for r in &mut rows {
+            let worst = over.iter().filter(|o| o.0 == r.id).map(|o| o.1).max_by(|a, b| a.fill.total_cmp(&b.fill));
+            if let Some(f) = worst {
+                r.issues.push(CircuitIssue::Crowded { run: f.run, cables: f.cables, pct: f.fill * 100.0 });
+            }
+        }
         let load = rows.iter().map(|r| r.load).sum();
         let phases = phase_currents(&rows);
         Ok(PanelSchedule {
