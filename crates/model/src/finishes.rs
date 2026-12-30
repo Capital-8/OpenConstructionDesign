@@ -145,16 +145,17 @@ pub(crate) fn side_area(body: &Mesh, rings: &[Vec<(f64, f64)>], open: &[(V2, V2)
     sum
 }
 
+fn seg_dist(p: V2, a: V2, b: V2) -> f64 {
+    let d = b - a;
+    (p - a - d * ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0)).len()
+}
+
 /// The edges of `rings` that run along a separating line with no wall or column there.
 fn open_edges(rings: &[Vec<(f64, f64)>], lines: &[(V2, V2)], solid: &[Vec<V2>]) -> Vec<(V2, V2)> {
     const ON: f64 = 1e-4;
-    let dist = |p: V2, a: V2, b: V2| {
-        let d = b - a;
-        (p - a - d * ((p - a).dot(d) / d.dot(d).max(1e-300)).clamp(0.0, 1.0)).len()
-    };
     let in_solid = |m: V2| {
         solid.iter().any(|p| {
-            ddc_geom::predicates::point_in_ring(m, p) >= 0 || (0..p.len()).any(|i| dist(m, p[i], p[(i + 1) % p.len()]) < ON)
+            ddc_geom::predicates::point_in_ring(m, p) >= 0 || (0..p.len()).any(|i| seg_dist(m, p[i], p[(i + 1) % p.len()]) < ON)
         })
     };
     let mut out = vec![];
@@ -163,7 +164,7 @@ fn open_edges(rings: &[Vec<(f64, f64)>], lines: &[(V2, V2)], solid: &[Vec<V2>]) 
             let (p, q) = (r[i], r[(i + 1) % r.len()]);
             let (p, q) = (v2(p.0, p.1), v2(q.0, q.1));
             let m = (p + q) * 0.5;
-            if lines.iter().any(|l| [p, q, m].iter().all(|x| dist(*x, l.0, l.1) < ON)) && !in_solid(m) {
+            if lines.iter().any(|l| [p, q, m].iter().all(|x| seg_dist(*x, l.0, l.1) < ON)) && !in_solid(m) {
                 out.push((p, q));
             }
         }
@@ -172,11 +173,16 @@ fn open_edges(rings: &[Vec<(f64, f64)>], lines: &[(V2, V2)], solid: &[Vec<V2>]) 
 }
 
 /// m2 of openings in the wall faces that `rings` run along, between the floor at `floor` and
-/// `height` above it. A wall of any level counts by the height it really stands at.
-fn openings_area(db: &rusqlite::Connection, floor: f64, rings: &[Vec<(f64, f64)>], height: f64) -> Result<f64, Error> {
+/// `height` above it. `feet`: whose footprint each stretch of the outline lies on.
+fn openings_area(
+    db: &rusqlite::Connection,
+    floor: f64,
+    rings: &[Vec<(f64, f64)>],
+    height: f64,
+    feet: &[(i64, Vec<V2>)],
+) -> Result<f64, Error> {
     let mut st = db.prepare_cached(
-        "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, w.offset0, l.elevation + w.base_offset, \
-         COALESCE((SELECT SUM(thickness) FROM wall_type_layer t WHERE t.wtype=w.wtype), 0) \
+        "SELECT w.id, w.ax, w.ay, w.bx, w.by, w.bulge, l.elevation + w.base_offset \
          FROM wall w JOIN level l ON l.id=w.level \
          WHERE l.elevation + w.base_offset < ?2 AND l.elevation + w.base_offset + w.height > ?1 \
          AND EXISTS(SELECT 1 FROM opening o WHERE o.wall=w.id)",
@@ -184,17 +190,15 @@ fn openings_area(db: &rusqlite::Connection, floor: f64, rings: &[Vec<(f64, f64)>
     let walls = st
         .query_map([floor, floor + height], |r| {
             let p = |k: usize| Ok::<_, rusqlite::Error>(v2(r.get(k)?, r.get(k + 1)?));
-            let thickness: f64 = r.get(8)?;
-            let off = r.get::<_, Option<f64>>(6)?.unwrap_or(-thickness / 2.0);
-            Ok((r.get::<_, i64>(0)?, p(1)?, p(3)?, r.get::<_, f64>(5)?, (off, off + thickness), r.get::<_, f64>(7)?))
+            Ok((r.get::<_, i64>(0)?, p(1)?, p(3)?, r.get::<_, f64>(5)?, r.get::<_, f64>(6)?))
         })?
         .collect::<Result<Vec<_>, _>>()?;
-    // a room outline stays out of the wall, so what lies in its band is one of its faces; the
-    // slack takes corners that a join or the chords of an arc leave beside the face
-    const SLACK: f64 = 0.02;
     let mut sum = 0.0;
-    for (wall, a, b, bulge, (right, left), base) in walls {
+    for (wall, a, b, bulge, base) in walls {
         let arc = ArcAxis::new(a, b, bulge, Tol::default()).ok();
+        let own: Vec<&Vec<V2>> = feet.iter().filter(|f| f.0 == wall).map(|f| &f.1).collect();
+        // the outline is cut from the footprints, so a face of this wall lies on one of them
+        let on = |x: V2| move |p: &Vec<V2>| (0..p.len()).any(|i| seg_dist(x, p[i], p[(i + 1) % p.len()]) < 1e-4);
         for (_, o) in crate::walls::wall_openings(db, wall)? {
             let high = (base + o.sill + o.height).min(floor + height) - (base + o.sill).max(floor);
             if high <= 0.0 {
@@ -203,19 +207,13 @@ fn openings_area(db: &rusqlite::Connection, floor: f64, rings: &[Vec<(f64, f64)>
             // in a curved wall the sides of the hole are square to the chord at its middle
             let (p0, p1) = arc.map_or((a, b), |x| x.opening_axis(o.along, o.width));
             let d = (p1 - p0) * (1.0 / (p1 - p0).len().max(1e-300));
-            // offset to the left of the axis
-            let off = |p: V2| match arc {
-                Some(x) => x.sigma() * (x.radius - (p - x.center).len()),
-                None => d.cross(p - a),
-            };
-            let in_band = |p: V2| (right - SLACK..=left + SLACK).contains(&off(p));
             for r in rings {
                 for i in 0..r.len() {
                     let (p, q) = (r[i], r[(i + 1) % r.len()]);
                     let (p, q) = (v2(p.0, p.1), v2(q.0, q.1));
                     let len = (q - p).len();
-                    // the middle too: a straight edge may join two points of a curved face
-                    if !in_band(p) || !in_band(q) || !in_band((p + q) * 0.5) {
+                    let m = (p + q) * 0.5;
+                    if !own.iter().any(|f| on(p)(f) && on(q)(f) && on(m)(f)) {
                         continue;
                     }
                     if let Some(x) = arc {
@@ -335,6 +333,7 @@ impl Model {
                 let v = st.query_map([level], |r| Ok((v2(r.get(0)?, r.get(1)?), v2(r.get(2)?, r.get(3)?))))?;
                 v.collect::<Result<_, _>>()?
             };
+            let feet = crate::walls::room_wall_rings(&self.db, level, elevation)?;
             // a line drawn along a wall face still has the wall behind it
             let mut solid = vec![];
             if !lines.is_empty() {
@@ -378,7 +377,7 @@ impl Model {
                     floor_area: q.area,
                     wall_area,
                     walls_perimeter,
-                    openings_area: openings_area(&self.db, elevation, &q.rings, height)?.min(wall_area),
+                    openings_area: openings_area(&self.db, elevation, &q.rings, height, &feet)?.min(wall_area),
                     source,
                 });
             }

@@ -1719,6 +1719,51 @@ pub(crate) fn room_wall_polys(db: &Connection, level: i64, elevation: f64) -> Re
     Ok(polys)
 }
 
+/// (wall, footprint ring) as the rooms of a level meet the walls: their own, and those of other
+/// levels that reach above its floor (a high room has their windows over its own walls).
+pub(crate) fn room_wall_rings(db: &Connection, level: i64, elevation: f64) -> Result<Vec<(i64, Vec<ddc_geom::V2>)>, Error> {
+    let cut = elevation + ROOM_CUT;
+    let mut out = vec![];
+    for (l, e) in levels(db)? {
+        let mut walls: Vec<WallRow> = {
+            let mut st = db.prepare_cached(&format!(
+                "{WALL_SEL} WHERE level=?1 AND (?1=?3 OR ?2+base_offset+height>?4) ORDER BY id"
+            ))?;
+            let rows = st.query_map(rusqlite::params![l, e, level, elevation], wall_row)?;
+            rows.collect::<Result<_, _>>()?
+        };
+        // those of another level wholly above or below the cut are joined apart, at their base
+        let apart: Vec<WallRow> = match l == level {
+            true => vec![],
+            false => {
+                let (crossing, rest) = walls.into_iter().partition(|w| e + w.2[4] < cut && cut < e + w.2[4] + w.2[5]);
+                walls = crossing;
+                rest
+            }
+        };
+        for (walls, sectioned) in [(walls, true), (apart, false)] {
+            if walls.is_empty() {
+                continue;
+            }
+            let _tables = crate::wall_edit::TableMemo::start();
+            let (strips, _): (Vec<_>, Vec<_>) = strips_of(db, &walls, e)?.into_iter().unzip();
+            let bulges: Vec<f64> = walls.iter().map(|w| w.4).collect();
+            let ids: Vec<i64> = walls.iter().map(|w| w.0).collect();
+            let prefs = crate::wall_edit::join_prefs(db, &ids)?;
+            let leans = level_leans(db, l, &walls)?;
+            let (strips, bulges) = match !sectioned || leans.iter().all(Lean::is_plain) {
+                true => (strips, bulges),
+                false => ddc_geom::wall_lean::section_strips(&strips, &bulges, &leans, cut),
+            };
+            let j = join_walls(&strips, &bulges, &prefs, Tol::default()).map_err(|e| join_error(&walls, e))?;
+            for (w, layers) in walls.iter().zip(&j.walls.rings) {
+                out.extend(layers.iter().flatten().map(|r| (w.0, r.tessellate(CHORD_SAG))));
+            }
+        }
+    }
+    Ok(out)
+}
+
 /// Footprints and arc faces of the walls of other levels at the room cut of this one. Each
 /// level's walls are joined among themselves.
 pub(crate) fn rising_walls(
