@@ -1581,8 +1581,10 @@ fn toolbar(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, acts: 
             })
             .inner;
         if r.on_hover_text(&tip).why_hover(&tip).clicked() {
-            s.doc.redo();
-            s.refresh();
+            if s.settle().is_ok() {
+                s.doc.redo();
+                s.refresh();
+            }
         }
         widgets::vdivider(ui, th, th.control_h(ControlSize::Medium));
         let text = s.doc.text().to_string();

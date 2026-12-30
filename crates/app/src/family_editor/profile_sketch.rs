@@ -261,7 +261,6 @@ fn rule_geo(kind: usize, a: usize, b: usize, sk: &ProfileSketch) -> Option<Geo> 
     })
 }
 
-/// Status-line text: degrees of freedom with the verdict colour.
 /// A value still open in its field counts without Enter.
 fn typed_value(p: &mut Panel, names: &dyn Fn(&str) -> Option<Q>) -> Result<(), ValueError> {
     if p.editing.is_some() {
@@ -270,6 +269,7 @@ fn typed_value(p: &mut Panel, names: &dyn Fn(&str) -> Option<Q>) -> Result<(), V
     Ok(())
 }
 
+/// Status-line text: degrees of freedom with the verdict colour.
 pub fn status_label(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, p: &Panel) {
     let Some((dof, v)) = p.status() else {
         return;
