@@ -468,6 +468,19 @@ impl Mats {
     }
 }
 
+pub(super) fn inside(rings: &[Vec<(f64, f64)>], p: (f64, f64)) -> bool {
+    let mut odd = false;
+    for r in rings {
+        for k in 0..r.len() {
+            let (a, b) = (r[k], r[(k + 1) % r.len()]);
+            if (a.1 > p.1) != (b.1 > p.1) && p.0 < (b.0 - a.0) * (p.1 - a.1) / (b.1 - a.1) + a.0 {
+                odd = !odd;
+            }
+        }
+    }
+    odd
+}
+
 /// Inside the outlines or within `tol` of any of their edges, the same on every side.
 pub(super) fn at_plan(rings: &[Vec<(f64, f64)>], p: (f64, f64), tol: f64) -> bool {
     let edge = |a: (f64, f64), b: (f64, f64)| {
