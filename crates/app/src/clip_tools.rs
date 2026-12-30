@@ -26,6 +26,7 @@ const OS_TEXT_MAX: usize = 8 * 1024 * 1024;
 const GHOST_PAINT: usize = 4_000;
 
 /// Process snapshot: shared by all projects of this app instance.
+#[cfg(not(test))]
 static CLIP: Mutex<Option<Arc<Clip>>> = Mutex::new(None);
 /// Text for the system clipboard from the background thread: (copy number, text).
 static OUTBOX: Mutex<Option<(u64, String)>> = Mutex::new(None);
@@ -160,15 +161,28 @@ fn t(key: &str) -> String {
     crate::tr(key, &[])
 }
 
+/// `f` on the clipboard of the app.
+#[cfg(not(test))]
+fn with_clip<T>(f: impl FnOnce(&mut Option<Arc<Clip>>) -> T) -> Option<T> {
+    CLIP.lock().ok().map(|mut c| f(&mut c))
+}
+
+/// Tests run side by side in one process: each thread is an app with a clipboard of its own.
+#[cfg(test)]
+fn with_clip<T>(f: impl FnOnce(&mut Option<Arc<Clip>>) -> T) -> Option<T> {
+    thread_local! {
+        static CLIP: RefCell<Option<Arc<Clip>>> = const { RefCell::new(None) };
+    }
+    Some(CLIP.with(|c| f(&mut c.borrow_mut())))
+}
+
 fn clip_now() -> Option<Arc<Clip>> {
-    CLIP.lock().ok().and_then(|c| c.clone())
+    with_clip(|c| c.clone()).flatten()
 }
 
 fn set_clip(c: Clip) -> Arc<Clip> {
     let c = Arc::new(c);
-    if let Ok(mut g) = CLIP.lock() {
-        *g = Some(c.clone());
-    }
+    with_clip(|g| *g = Some(c.clone()));
     c
 }
 

@@ -247,7 +247,7 @@ fn house(size: (f32, f32)) {
     click_w(&mut h, 5.0, -1.6);
     esc(&mut h);
     want_count(&mut h, "dim", 1, "dimension between grids");
-    let ten = crate::units::format_length(10.0, h.a.ed.tool.units);
+    let ten = crate::units::display_length(10.0, h.a.ed.tool.units);
     shows(&mut h, &ten, "overall dimension");
 
     // ---- a tag by one click on a wall
