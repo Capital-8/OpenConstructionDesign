@@ -31,6 +31,7 @@ const REPORT_LINES: usize = 12;
 pub(super) struct OutItem {
     id: i64,
     pos: usize,
+    of: usize,
     label: String,
     pdf: Option<PathBuf>,
     svg: Option<PathBuf>,
@@ -64,6 +65,7 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
     let mut used = std::collections::HashSet::new();
     let mut items = Vec::with_capacity(ids.len());
     let mut failures = vec![];
+    let all = ed.model.sheets().unwrap_or_default();
     for (k, id) in ids.iter().enumerate() {
         let def = match ed.model.sheet(*id) {
             Ok(d) => d,
@@ -76,9 +78,11 @@ pub(super) fn plan_outputs(ed: &Editor, p: &Print, ids: &[i64], target: &Path) -
             let name = io::file_name(&p.pattern, &def.number, &def.name, ext);
             dir.join(io::unique_name(name, &mut used))
         };
+        let (pos, of) = super::print::stamp_index(p.range, &all, ids, k);
         items.push(OutItem {
             id: *id,
-            pos: k + 1,
+            pos,
+            of,
             label: format!("{} {}", def.number, def.name),
             pdf: (p.pdf && p.separate).then(|| path("pdf")),
             svg: p.svg.then(|| path("svg")),
@@ -764,7 +768,7 @@ impl PrintJob {
         }
         let refs = self.refs.as_ref().map(|r| &r.1);
         let paper = self.paper.as_deref().map(|s| (s, self.landscape));
-        let index = Some((item.pos, self.total));
+        let index = Some((item.pos, item.of));
         let lang = crate::doc_lang::doc_lang(&ed.model);
         let composed = with_ctx_in(ed, lang, index, paper, refs, |ctx| {
             io::print_composed(&ed.model, item.id, ctx)
@@ -1214,6 +1218,25 @@ mod tests {
         p.svg = true;
         print_to(&ed, true, &p, &[a], &dir.join("one.pdf")).unwrap();
         assert!(std::fs::read_to_string(dir.join("A-101 - a.svg")).unwrap().contains("<image"));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_reprinted_sheet_keeps_its_number_and_a_set_numbers_its_own() {
+        let (mut ed, _, b) = two_sheets();
+        let c = ed.model.add_sheet(&SheetDef::new("A-103", "c")).unwrap();
+        let set = ed.model.add_sheet_set("S", &[c, b]).unwrap();
+        let dir = temp("index");
+        let numbers = |p: &Print, ids: &[i64]| -> Vec<(usize, usize)> {
+            plan_outputs(&ed, p, ids, &dir).items.iter().map(|i| (i.pos, i.of)).collect()
+        };
+        let mut p = Print::new(Some(c));
+        assert_eq!(numbers(&p, &[c]), [(3, 3)], "the current sheet");
+        p.range = 2;
+        assert_eq!(numbers(&p, &[b, c]), [(2, 3), (3, 3)], "ticked sheets");
+        p.range = 3;
+        p.set = Some(set);
+        assert_eq!(numbers(&p, &[c, b]), [(1, 2), (2, 2)], "a set");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
