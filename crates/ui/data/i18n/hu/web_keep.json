@@ -7,5 +7,6 @@
  "web_keep.refused": "Ez a böngésző nem őriz másolatot a munkájáról (privát ablak vagy letiltott tárhely). Mentse a fájlt.",
  "web_keep.damaged": "A megőrzött másolatot nem sikerült megnyitni.",
  "web_keep.newer": "Ezt a másolatot egy újabb verzió írta, és megmarad. A megnyitásához töltse újra az oldalt.",
- "web_keep.raw": "A(z) {time} időpontú másolat sérült. Töltse le, ha meg szeretné tartani."
+ "web_keep.raw": "A(z) {time} időpontú másolat sérült. Töltse le, ha meg szeretné tartani.",
+ "web_keep.sure": "Véglegesen törli ezt a másolatot? Nem hozható vissza."
 }

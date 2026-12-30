@@ -7,5 +7,6 @@
  "web_keep.refused": "Questo browser non conserva copie del lavoro (finestra privata o archiviazione bloccata). Salvi il file.",
  "web_keep.damaged": "Impossibile aprire la copia conservata.",
  "web_keep.newer": "Questa copia è di una versione più recente e viene conservata. Ricarichi la pagina per aprirla.",
- "web_keep.raw": "La copia di {time} è danneggiata. La scarichi se vuole conservarla."
+ "web_keep.raw": "La copia di {time} è danneggiata. La scarichi se vuole conservarla.",
+ "web_keep.sure": "Eliminare definitivamente questa copia? Non potrà essere recuperata."
 }

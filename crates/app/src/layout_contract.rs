@@ -4337,16 +4337,20 @@ en_ru!(kept_work_ask, kept_work_ask_en, kept_work_ask_ru);
 /// A damaged copy: Enter downloads it, Esc decides nothing.
 fn damaged_work_ask(lang: Lang) {
     let cat = Catalog::new(lang);
+    use crate::web_keep::{ask_damaged, Answer};
     let head = crate::web_keep::Head { name: Some("Office building".into()), ..crate::web_keep::sample() };
+    let kept: crate::web_keep::Stored = head.into();
     let p = probe_id(modal_id("web_keep_damaged"), |ctx| {
-        crate::web_keep::ask_damaged(&cat, &head, ctx);
+        ask_damaged(&cat, &kept, false, ctx);
     });
     let tag = format!("web_keep_damaged {lang:?}");
     assert_contract(&tag, &p, false);
-    assert_footer(&tag, &p, &[cat.t("complib.card.download"), cat.t("web_keep.discard")]);
-    for (key, want) in [(egui::Key::Enter, Some(true)), (egui::Key::Escape, None)] {
+    assert_footer(&tag, &p, &[cat.t("complib.card.download"), cat.t("recover.later"), cat.t("web_keep.discard")]);
+    // Enter never deletes
+    let asks = [(false, egui::Key::Enter, Some(Answer::Download)), (false, egui::Key::Escape, None), (true, egui::Key::Enter, None)];
+    for (sure, key, want) in asks {
         let mut got = None;
-        pressed(key, |ctx| got = got.or(crate::web_keep::ask_damaged(&cat, &head, ctx)));
+        pressed(key, |ctx| got = got.or(ask_damaged(&cat, &kept, sure, ctx)));
         assert_eq!(got, want, "{tag}: {key:?}");
     }
 }

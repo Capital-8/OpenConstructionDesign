@@ -7,5 +7,6 @@
  "web_keep.refused": "Dieser Browser behält keine Kopie Ihrer Arbeit (privates Fenster oder gesperrter Speicher). Speichern Sie die Datei.",
  "web_keep.damaged": "Die behaltene Kopie konnte nicht geöffnet werden.",
  "web_keep.newer": "Diese Kopie stammt aus einer neueren Version und bleibt erhalten. Laden Sie die Seite neu, um sie zu öffnen.",
- "web_keep.raw": "Die Kopie von {time} ist beschädigt. Laden Sie sie herunter, wenn Sie sie behalten möchten."
+ "web_keep.raw": "Die Kopie von {time} ist beschädigt. Laden Sie sie herunter, wenn Sie sie behalten möchten.",
+ "web_keep.sure": "Diese Kopie endgültig löschen? Sie lässt sich nicht zurückholen."
 }

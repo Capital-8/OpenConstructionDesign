@@ -7,5 +7,6 @@
  "web_keep.refused": "Hindi nagtatago ng kopya ng iyong gawa ang browser na ito (pribadong window o naka-block na storage). I-save ang file.",
  "web_keep.damaged": "Hindi mabuksan ang itinagong kopya.",
  "web_keep.newer": "Isinulat ang kopyang ito ng mas bagong bersyon at nakatago pa rin ito. I-reload ang page para mabuksan ito.",
- "web_keep.raw": "Sira ang kopya noong {time}. I-download ito kung gusto mong itago."
+ "web_keep.raw": "Sira ang kopya noong {time}. I-download ito kung gusto mong itago.",
+ "web_keep.sure": "Tuluyang burahin ang kopyang ito? Hindi na ito maibabalik."
 }

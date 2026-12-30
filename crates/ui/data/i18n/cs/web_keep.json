@@ -7,5 +7,6 @@
  "web_keep.refused": "Tento prohlížeč neuchovává kopii vaší práce (soukromé okno nebo blokované úložiště). Uložte soubor.",
  "web_keep.damaged": "Uchovanou kopii se nepodařilo otevřít.",
  "web_keep.newer": "Tuto kopii zapsala novější verze a zůstává uložená. Otevřete ji po opětovném načtení stránky.",
- "web_keep.raw": "Kopie z {time} je poškozená. Pokud si ji chcete ponechat, stáhněte ji."
+ "web_keep.raw": "Kopie z {time} je poškozená. Pokud si ji chcete ponechat, stáhněte ji.",
+ "web_keep.sure": "Smazat tuto kopii natrvalo? Nelze ji vrátit."
 }

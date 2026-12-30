@@ -7,5 +7,6 @@
  "web_keep.refused": "Acest browser nu păstrează nicio copie a lucrării (fereastră privată sau stocare blocată). Salvați fișierul.",
  "web_keep.damaged": "Copia păstrată nu a putut fi deschisă.",
  "web_keep.newer": "Această copie a fost scrisă de o versiune mai nouă și rămâne păstrată. Reîncărcați pagina pentru a o deschide.",
- "web_keep.raw": "Copia de la {time} este deteriorată. Descărcați-o dacă vreți să o păstrați."
+ "web_keep.raw": "Copia de la {time} este deteriorată. Descărcați-o dacă vreți să o păstrați.",
+ "web_keep.sure": "Ștergeți definitiv această copie? Nu va putea fi recuperată."
 }

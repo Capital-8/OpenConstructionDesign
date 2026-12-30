@@ -7,5 +7,6 @@
  "web_keep.refused": "Bu brauzer ishingiz nusxasini saqlamaydi (maxfiy oyna yoki bloklangan xotira). Faylni saqlang.",
  "web_keep.damaged": "Saqlangan nusxani ochib boʻlmadi.",
  "web_keep.newer": "Bu nusxani yangiroq versiya yozgan, u saqlanib qoladi. Uni ochish uchun sahifani qayta yuklang.",
- "web_keep.raw": "{time} dagi nusxa shikastlangan. Uni saqlab qolmoqchi boʻlsangiz, yuklab oling."
+ "web_keep.raw": "{time} dagi nusxa shikastlangan. Uni saqlab qolmoqchi boʻlsangiz, yuklab oling.",
+ "web_keep.sure": "Bu nusxa butunlay oʻchirilsinmi? Uni qaytarib boʻlmaydi."
 }

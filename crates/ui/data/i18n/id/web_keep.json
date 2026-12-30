@@ -7,5 +7,6 @@
  "web_keep.refused": "Peramban ini tidak menyimpan salinan pekerjaan Anda (jendela privat atau penyimpanan diblokir). Simpan berkas.",
  "web_keep.damaged": "Salinan yang disimpan tidak dapat dibuka.",
  "web_keep.newer": "Salinan ini ditulis oleh versi yang lebih baru dan tetap disimpan. Muat ulang halaman untuk membukanya.",
- "web_keep.raw": "Salinan dari {time} rusak. Unduh jika Anda ingin menyimpannya."
+ "web_keep.raw": "Salinan dari {time} rusak. Unduh jika Anda ingin menyimpannya.",
+ "web_keep.sure": "Hapus salinan ini selamanya? Salinan tidak dapat dikembalikan."
 }

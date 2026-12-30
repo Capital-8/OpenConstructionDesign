@@ -7,5 +7,6 @@
  "web_keep.refused": "Denne browser beholder ingen kopi af dit arbejde (privat vindue eller blokeret lager). Gem filen.",
  "web_keep.damaged": "Den beholdte kopi kunne ikke åbnes.",
  "web_keep.newer": "Denne kopi er skrevet af en nyere version og bliver beholdt. Genindlæs siden for at åbne den.",
- "web_keep.raw": "Kopien fra {time} er beskadiget. Hent den, hvis du vil beholde den."
+ "web_keep.raw": "Kopien fra {time} er beskadiget. Hent den, hvis du vil beholde den.",
+ "web_keep.sure": "Slet denne kopi for altid? Den kan ikke hentes tilbage."
 }

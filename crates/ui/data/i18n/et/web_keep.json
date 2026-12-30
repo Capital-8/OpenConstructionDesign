@@ -7,5 +7,6 @@
  "web_keep.refused": "See brauser ei hoia teie töö koopiat (privaataken või blokeeritud salvestusruum). Salvestage fail.",
  "web_keep.damaged": "Alles hoitud koopiat ei saanud avada.",
  "web_keep.newer": "Selle koopia kirjutas uuem versioon ja see jääb alles. Avamiseks laadige leht uuesti.",
- "web_keep.raw": "Koopia ajast {time} on kahjustatud. Kui soovite selle alles hoida, laadige see alla."
+ "web_keep.raw": "Koopia ajast {time} on kahjustatud. Kui soovite selle alles hoida, laadige see alla.",
+ "web_keep.sure": "Kas kustutada see koopia jäädavalt? Seda ei saa tagasi tuua."
 }

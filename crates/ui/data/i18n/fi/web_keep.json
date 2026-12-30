@@ -7,5 +7,6 @@
  "web_keep.refused": "Tämä selain ei säilytä kopiota työstäsi (yksityinen ikkuna tai estetty tallennustila). Tallenna tiedosto.",
  "web_keep.damaged": "Säilytettyä kopiota ei voitu avata.",
  "web_keep.newer": "Tämän kopion on kirjoittanut uudempi versio, ja se säilytetään. Avaa se lataamalla sivu uudelleen.",
- "web_keep.raw": "Kopio ajalta {time} on vioittunut. Lataa se, jos haluat säilyttää sen."
+ "web_keep.raw": "Kopio ajalta {time} on vioittunut. Lataa se, jos haluat säilyttää sen.",
+ "web_keep.sure": "Poistetaanko tämä kopio pysyvästi? Sitä ei voi palauttaa."
 }

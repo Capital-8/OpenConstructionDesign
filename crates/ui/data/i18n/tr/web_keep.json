@@ -7,5 +7,6 @@
  "web_keep.refused": "Bu tarayıcı çalışmanızın kopyasını saklamıyor (gizli pencere veya engellenmiş depolama). Dosyayı kaydedin.",
  "web_keep.damaged": "Saklanan kopya açılamadı.",
  "web_keep.newer": "Bu kopyayı daha yeni bir sürüm yazdı ve kopya saklanıyor. Açmak için sayfayı yeniden yükleyin.",
- "web_keep.raw": "{time} kopyası hasarlı. Saklamak istiyorsanız indirin."
+ "web_keep.raw": "{time} kopyası hasarlı. Saklamak istiyorsanız indirin.",
+ "web_keep.sure": "Bu kopya kalıcı olarak silinsin mi? Geri getirilemez."
 }

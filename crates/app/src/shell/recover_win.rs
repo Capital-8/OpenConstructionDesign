@@ -1901,6 +1901,8 @@ impl EditorApp {
         let mut now = false;
         let mut browse = false;
         let mut left_folder = false;
+        let mut review = None;
+        let bad_copies = self.web_keep.as_ref().map_or(&[][..], |k| k.unreadable());
         let c = &self.sh.cat;
         let p = &mut self.prefs;
         kit::Dialog::new("autosave", c.t("autosave.title"), kit::DialogSize::Form)
@@ -1932,6 +1934,16 @@ impl EditorApp {
                         browse = r.browse;
                         left_folder = r.left_folder;
                     });
+                for (i, s) in bad_copies.iter().enumerate() {
+                    ui.separator();
+                    ui.label(c.t("web_keep.damaged"));
+                    ui.label(c.tf("web_keep.raw", &[("time", &s.when)]));
+                    ui.push_id(i, |ui| {
+                        if Button::secondary(&c.t("recover.banner_review")).show(ui, th).clicked() {
+                            review = Some(i);
+                        }
+                    });
+                }
                 ui.separator();
                 ui.horizontal(|ui| {
                     now = crate::off_why::gate(ui, p.autosave, "option", |ui| {
@@ -1955,6 +1967,10 @@ impl EditorApp {
                     };
                 });
             });
+        if let (Some(i), Some(k)) = (review, self.web_keep.as_mut()) {
+            k.review(i);
+            open = false;
+        }
         self.autosave_open = open;
         if browse {
             if let Some(d) = crate::file_pick::Dlg::new().pick_folder() {

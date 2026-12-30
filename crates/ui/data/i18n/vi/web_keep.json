@@ -7,5 +7,6 @@
  "web_keep.refused": "Trình duyệt này không giữ bản sao công việc của bạn (cửa sổ riêng tư hoặc bộ nhớ bị chặn). Hãy lưu tệp.",
  "web_keep.damaged": "Không thể mở bản sao đã giữ.",
  "web_keep.newer": "Bản sao này do phiên bản mới hơn ghi và vẫn được giữ. Hãy tải lại trang để mở nó.",
- "web_keep.raw": "Bản sao lúc {time} bị hỏng. Hãy tải xuống nếu bạn muốn giữ nó."
+ "web_keep.raw": "Bản sao lúc {time} bị hỏng. Hãy tải xuống nếu bạn muốn giữ nó.",
+ "web_keep.sure": "Xóa vĩnh viễn bản sao này? Không thể khôi phục lại."
 }

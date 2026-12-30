@@ -229,6 +229,33 @@ def a_copy_of_a_newer_page_stays(p):
     return heads == ["next"] and parts == ["next/1/000000"] and p.alive(), [f"heads {heads}, parts {parts}", *p.errs]
 
 
+PUT_ODD = """() => new Promise((yes, no) => { const r = indexedDB.open("ddc-editor-work"); r.onerror = no;
+    r.onsuccess = () => { const d = r.result, t = d.transaction(["heads", "parts"], "readwrite");
+        t.objectStore("heads").put(JSON.stringify({ session: "odd" }), "odd/1");
+        t.objectStore("parts").put(new Uint8Array(3).fill(7), "odd/1/000000");
+        t.oncomplete = () => { d.close(); yes(); }; }; })"""
+
+
+def an_unreadable_copy_is_downloaded_and_asked_about_once(p):
+    p.g.evaluate(PUT_ODD)
+    p.g.reload()
+    p.started()
+    p.g.wait_for_timeout(3000)
+    with p.g.expect_download(timeout=20_000) as d:
+        p.g.keyboard.press("Enter")
+    got = pathlib.Path(d.value.path()).read_bytes()
+    p.g.reload()
+    p.started()
+    p.g.wait_for_timeout(3000)
+    # an open question would hold back the copies of this page
+    p.edit()
+    p.later(MINUTES)
+    n = len(copies(p, lambda g: len(g) == 2))
+    parts = p.g.evaluate(PART_KEYS)
+    told = p.g.evaluate('Object.keys(localStorage).filter(k => k.startsWith("ddc-editor-work:told:"))')
+    return told == ["ddc-editor-work:told:odd/1"] and got == b"\x07\x07\x07" and n == 2 and "odd/1/000000" in parts and p.alive(), [f"file {got}, heads {n}", *p.errs]
+
+
 def a_late_sample_does_not_replace_the_work(p):
     sample = "ED.load_model(window.SAMPLE)"
     all_ = walls(p)
@@ -374,7 +401,8 @@ def a_lost_graphics_context_is_said(p):
 
 CHECKS = (
     past_the_interval, a_hundred_edits, an_edit_under_an_open_sheet, unsaved_work_asks_before_leaving, a_stop_is_said,
-    an_untouched_page_keeps_nothing, a_copy_of_a_newer_page_stays, work_survives_a_reload, work_survives_a_stop,
+    an_untouched_page_keeps_nothing, a_copy_of_a_newer_page_stays,
+    an_unreadable_copy_is_downloaded_and_asked_about_once, work_survives_a_reload, work_survives_a_stop,
     a_late_sample_does_not_replace_the_work, another_open_tab_keeps_its_copies, without_locks_work_survives_a_reload, a_full_storage_asks_before_leaving, a_closed_storage_asks_before_leaving,
     a_copy_is_enough_without_persistent_storage,
     undo_under_another_alphabet,

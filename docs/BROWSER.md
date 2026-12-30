@@ -42,7 +42,8 @@ A page without a host (the demo) keeps the copy itself, also in IndexedDB (`crat
 about 20 seconds after the last copy, in a quiet moment, and at once when the page is hidden. Two
 copies stay, in parts of 1 MiB whose head is written last, so a copy cut short does not count. The
 next page offers the newest ("Open" / "Discard") unless the page that wrote it is still open; saving
-the file drops them, and so do 30 days. A damaged copy is offered for download before it goes, and a
+the file drops them, and so do 30 days. A copy that cannot be opened is asked about
+once (download, later, delete) and stays listed in the autosave window until it is deleted; the question comes again after 30 days. A
 copy of a newer version stays until a page that can read it is loaded. Over plain http a page cannot ask which tabs are open: there
 each page stamps the time in local storage, and work of a tab that fell silent without being closed
 is offered after 3 minutes, but not deleted for a day. Nothing is sent anywhere. The browser asks before such a page
