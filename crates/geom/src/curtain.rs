@@ -908,7 +908,7 @@ mod tests {
         assert!((along - long).abs() < 1e-9, "{along}");
     }
 
-    /// A field so short that its transom would have the two ends crossed has none.
+    /// No transom of a curve has its two ends crossed, however short its field.
     #[test]
     fn a_transom_on_a_curve_never_has_crossed_ends() {
         let ax = Axis::new(v2(0.0, 0.0), v2(1.74, 0.0), -0.1).unwrap();
@@ -916,8 +916,13 @@ mod tests {
         let m = Section::Rect { w: 0.1, d: 0.17 };
         let l = layout(&ax, 0.0, &u, &[0.0, 0.3, 1.0], m, m);
         assert!(l.bars.iter().all(|b| b.vertical || b.length() > (b.skew[1] - b.skew[0]).abs() * 0.085));
-        assert!(!l.bars.iter().any(|b| !b.vertical && b.seg + 2 == u.len()));
-        assert!(l.bars.iter().any(|b| !b.vertical));
+        // the mullions at the last line would turn into each other: the edge one stands alone and
+        // the transom runs from the bare line to its face
+        let last = u.len() - 1;
+        assert!(l.bars.iter().all(|b| !b.vertical || b.line + 1 != last || b.section == Section::None));
+        let short = l.bars.iter().find(|b| !b.vertical && b.seg + 1 == last && b.section != Section::None);
+        let len = short.expect("a transom in the last field").length();
+        assert!((len - (ax.length() - u[last - 1] - 0.1)).abs() < 1e-3, "{len}");
     }
 
     /// On a half circle a line by one end is as far along the other end's tangent as from its own
