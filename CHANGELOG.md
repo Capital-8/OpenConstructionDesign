@@ -15,6 +15,8 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A picture underlay takes the dpi the file states; a picture over the size limit is refused with a message.
 - A PDF of several pages: the page to place can be chosen, and the one placed is named.
 - Exporting an OBJ no longer replaces the materials file of another OBJ; a free name is taken.
+- A refused action now says in your language what happened and what to do; the detail from the program follows in brackets.
+- Floor heights and the plan slice of a point cloud follow the project units; they and the annotation crop of View range use your decimal mark.
 
 ### What changes in existing projects
 
