@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Tous ceux de ce type : {n}",
+ "fam_params.only_one": "Seulement celui-ci",
+ "fam_params.only_these": "Seulement ces {n}",
+ "fam_params.changed": "Éléments modifiés : {n}",
+ "fam_params.rename": "Renommer en {name}",
+ "fam_params.formula_all": "Une formule concerne toute la famille : choisissez tous ceux de ce type.",
  "fam_params.body": "Corps",
  "fam_params.condition": "Condition",
  "fam_params.copy": "Copier le tableau",

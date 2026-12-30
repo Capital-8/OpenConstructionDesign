@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Toate de acest tip: {n}",
+ "fam_params.only_one": "Doar acesta",
+ "fam_params.only_these": "Doar acestea: {n}",
+ "fam_params.changed": "Elemente modificate: {n}",
+ "fam_params.rename": "Redenumire în {name}",
+ "fam_params.formula_all": "O formulă ține de întreaga familie: alegeți toate de acest tip.",
  "fam_params.body": "Corp",
  "fam_params.condition": "Condiție",
  "fam_params.copy": "Copiază tabelul",

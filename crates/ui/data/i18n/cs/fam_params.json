@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Všechny tohoto typu: {n}",
+ "fam_params.only_one": "Jen tento",
+ "fam_params.only_these": "Jen tyto: {n}",
+ "fam_params.changed": "Změněné prvky: {n}",
+ "fam_params.rename": "Přejmenovat na {name}",
+ "fam_params.formula_all": "Vzorec patří celé rodině: zvolte všechny tohoto typu.",
  "fam_params.body": "Těleso",
  "fam_params.condition": "Podmínka",
  "fam_params.copy": "Kopírovat tabulku",

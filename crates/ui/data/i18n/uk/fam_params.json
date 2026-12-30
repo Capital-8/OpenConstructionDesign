@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Усі цього типу: {n}",
+ "fam_params.only_one": "Лише цей",
+ "fam_params.only_these": "Лише ці: {n}",
+ "fam_params.changed": "Змінено елементів: {n}",
+ "fam_params.rename": "Перейменувати на {name}",
+ "fam_params.formula_all": "Формула належить усьому сімейству: виберіть усі цього типу.",
  "fam_params.body": "Тіло",
  "fam_params.condition": "Умова",
  "fam_params.copy": "Копіювати таблицю",

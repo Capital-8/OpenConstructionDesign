@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "Kaikki tätä tyyppiä: {n}",
+ "fam_params.only_one": "Vain tämä",
+ "fam_params.only_these": "Vain nämä: {n}",
+ "fam_params.changed": "Muutettuja osia: {n}",
+ "fam_params.rename": "Nimeä uudelleen: {name}",
+ "fam_params.formula_all": "Kaava kuuluu koko perheelle: valitse kaikki tätä tyyppiä.",
  "fam_params.body": "Runko",
  "fam_params.condition": "Ehto",
  "fam_params.copy": "Kopioi taulukko",

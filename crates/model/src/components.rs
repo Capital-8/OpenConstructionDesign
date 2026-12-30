@@ -1493,6 +1493,22 @@ impl Model {
         Ok(r.collect::<Result<_, _>>()?)
     }
 
+    /// Instances of a component type per level, lowest first.
+    pub fn comp_type_levels(&self, ctype: i64) -> Result<Vec<(String, u64)>, Error> {
+        let mut st = self.db.prepare_cached(
+            "SELECT l.name, COUNT(*) FROM comp c JOIN level l ON l.id=c.level WHERE c.ctype=?1 \
+             GROUP BY l.id ORDER BY l.elevation, l.id",
+        )?;
+        let r = st.query_map([ctype], |r| Ok((r.get(0)?, r.get::<_, i64>(1)? as u64)))?;
+        Ok(r.collect::<Result<_, _>>()?)
+    }
+
+    /// Instances of every type of a family.
+    pub fn family_comp_count(&self, family: i64) -> Result<u64, Error> {
+        let sql = "SELECT COUNT(*) FROM comp c JOIN comp_type t ON t.id=c.ctype WHERE t.family=?1";
+        Ok(self.db.query_row(sql, [family], |r| r.get::<_, i64>(0))? as u64)
+    }
+
     /// Family types: (id, name).
     pub fn comp_types(&self, family: i64) -> Result<Vec<(i64, String)>, Error> {
         let mut st = self

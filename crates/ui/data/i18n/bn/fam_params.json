@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "এই টাইপের সবগুলো: {n}",
+ "fam_params.only_one": "শুধু এটি",
+ "fam_params.only_these": "শুধু এগুলো: {n}",
+ "fam_params.changed": "পরিবর্তিত উপাদান: {n}",
+ "fam_params.rename": "নাম বদলে {name} করুন",
+ "fam_params.formula_all": "সূত্রটি পুরো ফ্যামিলির: এই টাইপের সবগুলো বেছে নিন।",
  "fam_params.body": "বডি",
  "fam_params.condition": "শর্ত",
  "fam_params.copy": "টেবিল কপি করুন",

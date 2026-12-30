@@ -1,4 +1,10 @@
 {
+ "fam_params.all_type": "이 유형 전체: {n}",
+ "fam_params.only_one": "이것만",
+ "fam_params.only_these": "선택한 {n}개만",
+ "fam_params.changed": "변경된 요소: {n}",
+ "fam_params.rename": "{name}(으)로 이름 바꾸기",
+ "fam_params.formula_all": "수식은 패밀리 전체에 적용됩니다. 이 유형 전체를 선택하세요.",
  "fam_params.body": "본체",
  "fam_params.condition": "조건",
  "fam_params.copy": "표 복사",
