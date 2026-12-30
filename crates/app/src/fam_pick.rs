@@ -353,7 +353,7 @@ pub fn note_used(family: &str, ty: &str) {
     USED.with(|u| u.borrow_mut().push(format!("{family} : {ty}")));
 }
 
-pub const RECENT_MAX: usize = 6;
+pub const RECENT_MAX: usize = 8;
 
 /// Moves what was placed since the last call to the front of `recent`; true if it changed.
 pub fn take_used(recent: &mut Vec<String>) -> bool {

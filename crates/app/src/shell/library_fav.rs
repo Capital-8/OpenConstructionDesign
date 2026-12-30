@@ -92,7 +92,12 @@ pub fn star(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, card: &egui::Response,
     let r = card.rect;
     let x = if cat.lang.is_rtl() { r.left() } else { r.right() - STAR_HIT };
     let hit = Rect::from_min_size(Pos2::new(x, r.top()), Vec2::splat(STAR_HIT));
-    let resp = ui.interact(hit, star_id(card.id), egui::Sense::click());
+    star_at(ui, th, cat, hit, star_id(card.id), on, egui::Sense::click())
+}
+
+/// The star in the area `hit`; true when it was clicked.
+pub fn star_at(ui: &egui::Ui, th: &Theme, cat: &Catalog, hit: Rect, id: egui::Id, on: bool, sense: egui::Sense) -> bool {
+    let resp = ui.interact(hit, id, sense);
     let tip = cat.t(if on { "complib.fav_drop" } else { "complib.fav_add" });
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, true, on, &tip));
     if ui.is_rect_visible(hit) {

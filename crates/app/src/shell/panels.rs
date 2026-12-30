@@ -394,6 +394,7 @@ impl EditorApp {
                     .kit_show(ui, |ui| {
                         // rows sit edge to edge: one pitch in every section
                         ui.spacing_mut().item_spacing.y = 0.0;
+                        let shelves = browser::shelves(ui, &s.theme, &mut s.icons, &s.cat, &mut self.ed);
                         let mut row =
                             |ui: &mut egui::Ui, icon: &str, text: &str, right: &str, on: bool| {
                                 // one row system for every section; long names end in an ellipsis
@@ -409,7 +410,7 @@ impl EditorApp {
                                     egui::Sense::click(),
                                 )
                             };
-                        let mut hits = 0usize;
+                        let mut hits = usize::from(shelves);
                         let f2 = ui.input(|i| i.key_pressed(egui::Key::F2));
                         let plan_on = !self.view3d
                             && active.is_none()

@@ -1700,6 +1700,104 @@ mod tests {
         assert_eq!(picked(&es, &lib).map(|e| e.fam.name.as_str()), Some(first.fam.name.as_str()));
     }
 
+    /// One frame of the window; the middle of every painted text.
+    fn texts(ctx: &egui::Context, cat: &Catalog, es: &[Entry], lib: &mut Library, events: Vec<egui::Event>) -> Vec<(String, egui::Pos2)> {
+        let mut th = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1000.0));
+        let raw = egui::RawInput { screen_rect: Some(screen), events, ..Default::default() };
+        let mut edit = None;
+        let out = ctx.run(raw, |ctx| {
+            let _ = th.apply(ctx);
+            show(ctx, &th, cat, es, lib, &mut edit);
+        });
+        let text = |s: &egui::epaint::ClippedShape| match &s.shape {
+            egui::Shape::Text(t) => Some((t.galley.text().to_string(), t.pos + t.galley.size() / 2.0)),
+            _ => None,
+        };
+        out.shapes.iter().filter_map(text).collect()
+    }
+
+    fn click(ctx: &egui::Context, cat: &Catalog, es: &[Entry], lib: &mut Library, at: egui::Pos2) {
+        let press = |pressed| egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed, modifiers: Default::default() };
+        for events in [vec![egui::Event::PointerMoved(at)], vec![], vec![press(true)], vec![press(false)], vec![]] {
+            texts(ctx, cat, es, lib, events);
+        }
+    }
+
+    fn opened() -> (egui::Context, Catalog, Vec<Entry>) {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        (ctx, catalog(false), entries())
+    }
+
+    #[test]
+    fn the_sources_count_what_the_typed_words_find() {
+        let (ctx, cat, es) = opened();
+        let mut lib = Library::default();
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        let name = cat.t(Source::Builtin.key());
+        let count = |seen: &[(String, egui::Pos2)]| {
+            let at = seen.iter().find(|t| t.0 == name).unwrap_or_else(|| panic!("{seen:?}")).1;
+            let beside = seen.iter().filter(|t| (t.1.y - at.y).abs() < 6.0 && t.1.x > at.x);
+            let numbers = beside.filter_map(|t| Some((t.1.x, t.0.parse::<usize>().ok()?)));
+            numbers.min_by(|a, b| a.0.total_cmp(&b.0)).expect("a count beside the source").1
+        };
+        let all = source_hits(&es, Source::Builtin, "");
+        assert_eq!(count(&seen), all);
+        let hint = cat.t("type_dialog.library.search_families");
+        let field = seen.iter().find(|t| t.0 == hint).expect("the search").1;
+        click(&ctx, &cat, &es, &mut lib, field);
+        for word in ["do", "or"] {
+            texts(&ctx, &cat, &es, &mut lib, vec![egui::Event::Text(word.into())]);
+            let seen = texts(&ctx, &cat, &es, &mut lib, vec![]);
+            let want = source_hits(&es, Source::Builtin, &lib.query);
+            assert!(want > 0 && want < all, "{:?}: {want}", lib.query);
+            assert_eq!(count(&seen), want, "{:?}", lib.query);
+        }
+        assert_eq!(lib.query, "door");
+    }
+
+    #[test]
+    fn a_click_on_recent_shows_the_families_placed_last() {
+        let (ctx, cat, es) = opened();
+        let used = [format!("{} : x", es[3].fam.name), format!("{} : x", es[0].fam.name)];
+        let mut lib = Library { marks: Marks::read(&[], &used), ..Library::default() };
+        let mut seen = vec![];
+        for _ in 0..3 {
+            seen = texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        let row = cat.t("fe.start.recent");
+        let at = seen.iter().find(|t| t.0 == row).unwrap_or_else(|| panic!("{seen:?}")).1;
+        click(&ctx, &cat, &es, &mut lib, at);
+        assert_eq!(lib.shelf, Some(Shelf::Recent));
+        assert_eq!(filtered(&es, &lib), [3, 0], "the last placed first");
+    }
+
+    #[test]
+    fn a_click_on_a_card_opens_its_details_beside_the_cards() {
+        let (ctx, cat, es) = opened();
+        let mut lib = Library::default();
+        for _ in 0..3 {
+            texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        let list = || ctx.data(|d| d.get_temp::<[egui::Rect; 3]>(egui::Id::new("ux63a.rects"))).expect("rects")[0].width();
+        let wide = list();
+        let first = &es[filtered(&es, &lib)[0]];
+        let label = card_label(&cat, &first.fam);
+        let card = ctx.data(|d| d.get_temp::<egui::Rect>(egui::Id::new("c.lib.card").with(&label))).expect("card drawn");
+        click(&ctx, &cat, &es, &mut lib, card.center());
+        assert_eq!(lib.pick.as_deref(), Some(first.fam.name.as_str()));
+        // the details wait for a second click: a second of frames
+        for _ in 0..60 {
+            texts(&ctx, &cat, &es, &mut lib, vec![]);
+        }
+        assert!(lib.details_open);
+        assert!(wide > list() + DETAILS_W, "{wide} {}", list());
+    }
+
     #[test]
     fn the_cards_have_the_whole_width_until_one_is_picked() {
         let list = |case| layout_probe("component_library", false, case).rects.expect("rects")[0].width();

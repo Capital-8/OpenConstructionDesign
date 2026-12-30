@@ -45,6 +45,11 @@ pub struct LaneC {
     open: HashSet<u64>,
     tree: Option<Tree>,
     nav: Nav,
+    shelves: Shelves,
+    /// Family whose star was clicked in the tree, for [`take_shelves`].
+    star: Option<String>,
+    /// Group of [`Shelves`] folded or opened by a click.
+    fold: Option<(&'static str, bool)>,
     pub wall_vals: Cached<(u64, Units), prop_rows::WallVals>,
     pub opening_vals: Cached<(u64, Units), prop_rows::OpeningVals>,
     demo: Option<String>,
@@ -54,6 +59,49 @@ pub struct LaneC {
     drafts_memo: Option<DraftsMemo>,
     /// Library entries by (model address, `Editor::cache_key`, user folder stamp).
     lib_memo: Option<(LibKey, std::rc::Rc<Vec<crate::complib::Entry>>)>,
+}
+
+/// The two groups over the views, as the preferences hold them.
+#[derive(Clone, Default, PartialEq)]
+struct Shelves {
+    /// Families with a star.
+    fav: Vec<String>,
+    /// "Family : Type", the last placed first.
+    recent: Vec<String>,
+    closed: Vec<String>,
+}
+
+/// Takes what was placed and what a click in the tree changed into the preferences, and gives
+/// the tree their lists.
+fn take_shelves(prefs: &mut crate::prefs::Prefs) {
+    let (star, fold) = with(|s| (s.star.take(), s.fold.take()));
+    let mut changed = crate::fam_pick::take_used(&mut prefs.recent_families);
+    if let Some(family) = star {
+        let mut marks = Marks::read(&prefs.fav_families, &[]);
+        marks.toggle(&family);
+        prefs.fav_families = marks.fav;
+        changed = true;
+    }
+    if let Some((name, open)) = fold {
+        prefs.tree_closed.retain(|n| n != name);
+        if !open {
+            prefs.tree_closed.push(name.to_string());
+        }
+        changed = true;
+    }
+    if changed {
+        prefs.save();
+    }
+    with(|s| {
+        let now = &s.shelves;
+        if now.fav != prefs.fav_families || now.recent != prefs.recent_families || now.closed != prefs.tree_closed {
+            s.shelves = Shelves {
+                fav: prefs.fav_families.clone(),
+                recent: prefs.recent_families.clone(),
+                closed: prefs.tree_closed.clone(),
+            };
+        }
+    });
 }
 
 type LibKey = (usize, (u64, u64), Option<web_time::SystemTime>);
@@ -238,6 +286,7 @@ pub fn ru(app: &EditorApp) -> bool {
 /// Project browser windows; called every frame from `panel_docks`.
 pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
     demo(app);
+    take_shelves(&mut app.prefs);
     let ru = ru(app);
     let u = app.ed.tool.units;
     replace_type::show(ctx, &app.sh.theme, ru, &mut app.ed);
@@ -262,9 +311,6 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             let j = s.load_job.as_ref()?;
             Some(library_win::Loading { file: j.file(), step: j.progress.now() })
         });
-        if crate::fam_pick::take_used(&mut app.prefs.recent_families) {
-            app.prefs.save();
-        }
         lib.marks = Marks::read(&app.prefs.fav_families, &app.prefs.recent_families);
         let keep = library_win::show(ctx, &app.sh.theme, &app.sh.cat, &entries, &mut lib, &mut edit);
         if std::mem::take(&mut lib.marks.changed) {
@@ -1201,8 +1247,11 @@ fn row_window(top: f32, clip: (f32, f32), n: usize) -> std::ops::Range<usize> {
     from.min(to)..to
 }
 
+#[derive(Default)]
 struct Group {
     title: String,
+    /// One of [`Shelves`], over the views.
+    shelf: Option<&'static str>,
     icon: &'static str,
     rows: Vec<Flat>,
     shown: Vec<u32>,
@@ -1353,6 +1402,7 @@ type TreeKey = (u64, i64, usize, Lang, Units, usize, usize, usize);
 struct Tree {
     key: TreeKey,
     query: String,
+    shelves: Shelves,
     force: bool,
     groups: Vec<Group>,
 }
@@ -1465,10 +1515,7 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
         .chain([("settings.lib_open", "component", library)])
         .enumerate()
         .map(|(salt, (title, icon, nodes))| {
-            let left = missing(&words, &c.t(title));
-            let nodes = filter(&nodes, &left.join(" "));
-            let mut rows = vec![];
-            flatten(nodes, 0, salt as u64, &mut rows);
+            let rows = rows_of(&words, &c.t(title), &nodes, salt as u64);
             let bands = rows
                 .iter()
                 .filter_map(|r| match r.act {
@@ -1478,6 +1525,7 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
                 .collect();
             Group {
                 title: c.t(title),
+                shelf: None,
                 icon,
                 rows,
                 shown: vec![],
@@ -1491,6 +1539,66 @@ fn build_groups(ed: &Editor, c: &Catalog, q: &str) -> Vec<Group> {
                 versions: if title == "browser.group.families" { std::mem::take(&mut versions) } else { HashMap::new() },
                 lit: (None, vec![]),
             }
+        })
+        .collect()
+}
+
+/// The rows of a group that `words` find, by its own title too.
+fn rows_of(words: &[&str], title: &str, nodes: &[Node], salt: u64) -> Vec<Flat> {
+    let left = missing(words, title);
+    let mut rows = vec![];
+    flatten(filter(nodes, &left.join(" ")), 0, salt, &mut rows);
+    rows
+}
+
+/// Favourites and recent: a row per family with a star, for its type placed last, and a row per
+/// type placed last. What neither the project nor the library has any more is left out.
+fn shelf_groups(ed: &Editor, c: &Catalog, q: &str, s: &Shelves, versions: &HashMap<i64, u32>) -> Vec<Group> {
+    use crate::fam_pick::{Item, Scope};
+    if s.fav.is_empty() && s.recent.is_empty() {
+        return vec![];
+    }
+    let all = crate::fam_pick::list(&ed.model, ed.cache_key(), Scope::All);
+    // a type of the project goes before the one of the library
+    let find = |is: &dyn Fn(&Item) -> bool| all.iter().filter(|i| is(i)).min_by_key(|i| i.type_id.is_none());
+    let recent: Vec<&Item> = s.recent.iter().filter_map(|n| find(&|i| i.label() == *n)).collect();
+    let mut fav: Vec<&Item> = s
+        .fav
+        .iter()
+        .filter_map(|f| recent.iter().copied().find(|i| i.family == *f).or_else(|| find(&|i| i.family == *f)))
+        .collect();
+    fav.sort_by(|a, b| (a.category.name(), &a.family).cmp(&(b.category.name(), &b.family)));
+    let q = q.to_lowercase();
+    let words: Vec<&str> = q.split_whitespace().collect();
+    // the salts follow those of `build_groups`
+    [("fav", "complib.fav", 6, fav), ("recent", "fe.start.recent", 7, recent)]
+        .into_iter()
+        .map(|(shelf, title, salt, list)| {
+            let mut g = Group { title: c.t(title), shelf: Some(shelf), icon: "component", ..Group::default() };
+            let mut nodes = vec![];
+            for it in list {
+                let family = super::library_win::family_label(c, &it.family);
+                let label = match short_type(&it.family, &it.ty) {
+                    ty if ty == it.family => family,
+                    ty => format!("{family} : {ty}"),
+                };
+                if let Some(t) = it.type_id {
+                    let q = "SELECT family, (SELECT count(*) FROM comp WHERE ctype=t.id) FROM comp_type t WHERE t.id=?1";
+                    let row = ed.model.sql().query_row(q, [t], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?)));
+                    let Ok((family, n)) = row else { continue };
+                    let right = if n > 0 { n.to_string() } else { String::new() };
+                    nodes.push(node(label, right, Act::Comp(family, t), vec![]));
+                    g.items.insert(t, it.clone());
+                } else if let Some(def) = it.def.clone() {
+                    let i = g.picks.len();
+                    nodes.push(node(label, c.t("fam_pick.not_loaded"), Act::Lib(i), vec![]));
+                    g.items.insert(lib_key(i), it.clone());
+                    g.picks.push(Pick { family: it.family.clone(), ty: it.ty.clone(), def: Some(def) });
+                }
+            }
+            g.rows = rows_of(&words, &g.title, &nodes, salt);
+            g.versions = versions.clone();
+            g
         })
         .collect()
 }
@@ -1563,6 +1671,8 @@ enum Do {
     Draw(crate::tools::Kind, i64),
     /// Marks the elements of the rows in the views.
     Highlight(String, Vec<Act>),
+    /// Puts the family among the favourites or takes it out.
+    Star(String),
 }
 
 /// Tree navigation keys.
@@ -1730,6 +1840,7 @@ fn draw_rows(
     open: &HashSet<u64>,
     force: bool,
     sel: &[Sel],
+    fav: &[String],
     nav: &mut Nav,
     out: &mut Option<Do>,
 ) -> Option<u64> {
@@ -1924,8 +2035,19 @@ fn draw_rows(
             room -= gr.width() + sp;
         }
         // the buttons come with the pointer, for a finger with the marked row
-        if tall && (lit || (!finger && ui.rect_contains_pointer(r))) {
-            let side = if roomy { TOUCH_H } else { 20.0 };
+        let near = lit || (!finger && ui.rect_contains_pointer(r));
+        let side = if roomy { TOUCH_H } else { 20.0 };
+        // the star of a favourite is always there
+        let star = pick.as_ref().filter(|_| tall).map(|p| (p.family.clone(), fav.contains(&p.family)));
+        if let Some((family, on)) = star.as_ref().filter(|s| s.1 || near) {
+            let at_px = egui::pos2(text_x + room - side / 2.0, r.center().y);
+            let b = egui::Rect::from_center_size(at_px, egui::Vec2::splat(side));
+            if super::library_fav::star_at(ui, th, c, b, base.with((at, "star")), *on, egui::Sense::CLICK) {
+                *out = Some(Do::Star(family.clone()));
+            }
+            room -= side + ddc_ui::theme::space::XXS;
+        }
+        if tall && near {
             let place = pick.clone().map(Do::Arm).or(typed.map(Do::Place)).map(|go| ("plus", c.t("complib.place"), go));
             let edit = (!library).then(|| ("params", c.t("browser.menu.edit_type"), Do::Edit(f.act)));
             for (icon, tip, go) in [place, edit].into_iter().flatten() {
@@ -2015,7 +2137,7 @@ fn draw_rows(
         if !branch && !library && f.act != Act::Empty && resp.double_clicked() {
             *out = Some(Do::Edit(f.act));
         }
-        menu(&resp, f.act, pick, c, th, out);
+        menu(&resp, f.act, pick, star, c, th, out);
     }
     toggle
 }
@@ -2036,7 +2158,7 @@ fn places(act: Act, pick: Option<Pick>, c: &Catalog) -> Vec<(String, Do)> {
     }
 }
 
-fn menu(r: &egui::Response, act: Act, pick: Option<Pick>, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
+fn menu(r: &egui::Response, act: Act, pick: Option<Pick>, star: Option<(String, bool)>, c: &Catalog, th: &Theme, out: &mut Option<Do>) {
     use crate::ctx_menu::{self, item_icon};
     if matches!(act, Act::None | Act::Empty | Act::Size(..)) {
         return;
@@ -2046,6 +2168,13 @@ fn menu(r: &egui::Response, act: Act, pick: Option<Pick>, c: &Catalog, th: &Them
         for (label, go) in place {
             if item_icon(ui, th, Some("component"), &label, "").clicked() {
                 *out = Some(go);
+                ui.close();
+            }
+        }
+        if let Some((family, on)) = star {
+            let label = c.t(if on { "complib.fav_drop" } else { "complib.fav_add" });
+            if item_icon(ui, th, None, &label, "").clicked() {
+                *out = Some(Do::Star(family));
                 ui.close();
             }
         }
@@ -2112,14 +2241,47 @@ fn menu(r: &egui::Response, act: Act, pick: Option<Pick>, c: &Catalog, th: &Them
     });
 }
 
+/// Favourites and recent, at the top of the project browser; true when a row is there.
+pub fn shelves(ui: &mut egui::Ui, th: &Theme, icons: &mut ddc_ui::icons::IconCache, c: &Catalog, ed: &mut Editor) -> bool {
+    draw_groups(ui, th, icons, c, ed, true)
+}
+
 /// Project browser groups (below views and levels).
-pub fn lane_c(
+pub fn lane_c(ui: &mut egui::Ui, th: &Theme, icons: &mut ddc_ui::icons::IconCache, c: &Catalog, ed: &mut Editor) -> bool {
+    draw_groups(ui, th, icons, c, ed, false)
+}
+
+/// The header of a group: one of [`Shelves`] opens as the preferences say and tells a change.
+fn group_head(ui: &mut egui::Ui, th: &Theme, g: &Group, n: usize, tip: Option<&str>, closed: &[String]) -> super::browser_sec::Section {
+    let Some(shelf) = g.shelf else {
+        return super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip);
+    };
+    let key = format!("browser.shelf.{shelf}");
+    let id = crate::ui_kit::section_id(&key);
+    let was = !closed.iter().any(|x| x == shelf);
+    ui.data_mut(|d| {
+        if d.get_persisted::<bool>(id).is_none() {
+            d.insert_persisted(id, was);
+        }
+    });
+    let sec = super::browser_sec::section(ui, th, &key, &g.title, Some(n), tip);
+    if sec.open != was {
+        with(|s| s.fold = Some((shelf, sec.open)));
+        ui.ctx().request_repaint();
+    }
+    sec
+}
+
+/// The groups over the views (`top`) or below the levels, both from one tree.
+fn draw_groups(
     ui: &mut egui::Ui,
     th: &Theme,
     icons: &mut ddc_ui::icons::IconCache,
     c: &Catalog,
     ed: &mut Editor,
+    top: bool,
 ) -> bool {
+    let shelves = with(|s| s.shelves.clone());
     let (q, expand, mut open, tree, mut nav) = with(|s| {
         (
             s.query.clone(),
@@ -2133,13 +2295,18 @@ pub fn lane_c(
     let (dec, den) = (crate::units::length_decimals(), crate::units::frac_denominator());
     let key = (ed.revision, ed.level, ed.rooms.len(), c.lang, crate::units::active_units(), dec, den, crate::units::precision().0);
     let mut tree = match tree {
-        Some(t) if t.key == key && t.query == q => t,
-        _ => Tree {
-            key,
-            groups: build_groups(ed, c, &q),
-            query: q,
-            force: !force,
-        },
+        Some(t) if t.key == key && t.query == q && t.shelves == shelves => t,
+        _ => {
+            let mut groups = build_groups(ed, c, &q);
+            let versions = groups.iter_mut().find(|g| g.icon == "types").map(|g| std::mem::take(&mut g.versions));
+            let versions = versions.unwrap_or_default();
+            let over = shelf_groups(ed, c, &q, &shelves, &versions);
+            if let Some(g) = groups.iter_mut().find(|g| g.icon == "types") {
+                g.versions = versions;
+            }
+            groups.extend(over);
+            Tree { key, groups, query: q, shelves: shelves.clone(), force: !force }
+        }
     };
     if tree.force != force {
         for g in &mut tree.groups {
@@ -2147,7 +2314,8 @@ pub fn lane_c(
         }
         tree.force = force;
     }
-    if nav.last_sel != ed.selection {
+    // the groups below the levels follow the selection for both
+    if !top && nav.last_sel != ed.selection {
         nav.last_sel = ed.selection.clone();
         // bring the newly selected element into view once
         nav.scroll_to = tree
@@ -2157,15 +2325,15 @@ pub fn lane_c(
             .find(|f| is_selected(f.act, &ed.selection))
             .map(|f| f.key);
         nav.types = (ed.revision, selected_types(ed));
-    } else if nav.types.0 != ed.revision {
+    } else if !top && nav.types.0 != ed.revision {
         nav.types = (ed.revision, selected_types(ed));
     }
     let mut any = false;
     let mut import = false;
     let mut out = None;
-    let sel = ed.selection.clone();
+    let sel = if top { vec![] } else { ed.selection.clone() };
     crate::ui_kit::column(ui, |ui| {
-        for g in &mut tree.groups {
+        for g in tree.groups.iter_mut().filter(|g| g.shelf.is_some() == top) {
             if g.rows.is_empty() {
                 // the families of a new project: say so instead of hiding the section
                 if g.icon == "types" && !force {
@@ -2183,11 +2351,11 @@ pub fn lane_c(
             let rooms = g.rows.iter().filter(|f| matches!(f.act, Act::Select(Sel::Room(_), _))).count();
             let n = if rooms > 0 { rooms } else { g.rows.iter().filter(|f| f.depth == 0).count() };
             let tip = (g.icon == "types").then(|| c.t("browser.import_types"));
-            let sec = super::browser_sec::section(ui, th, &g.title, &g.title, Some(n), tip.as_deref());
+            let sec = group_head(ui, th, g, n, tip.as_deref(), &shelves.closed);
             import |= sec.add;
             if sec.open {
                 g.relight();
-                let toggled = draw_rows(ui, th, icons, c, g, &open, force, &sel, &mut nav, &mut out);
+                let toggled = draw_rows(ui, th, icons, c, g, &open, force, &sel, &shelves.fav, &mut nav, &mut out);
                 if let Some(k) = toggled {
                     if !open.remove(&k) {
                         open.insert(k);
@@ -2235,6 +2403,10 @@ pub fn lane_c(
         Some(Do::Wall(id)) => type_drag::arm(ed, TypeDrag { fam: Fam::Wall, id }, c.lang),
         Some(Do::Arm(pick)) => crate::tools::component::arm_with(ed, &pick, c.lang),
         Some(Do::Select(act)) => select_row(ed, act),
+        Some(Do::Star(family)) => {
+            with(|s| s.star = Some(family));
+            ui.ctx().request_repaint();
+        }
         Some(Do::Highlight(label, acts)) => crate::shell::highlight::set(ed, label, acts),
         Some(Do::Delete(act)) => {
             // no level switch: an empty zone has no level
@@ -2245,7 +2417,9 @@ pub fn lane_c(
         }
         _ => {}
     }
-    nav.scroll_to = None;
+    if !top {
+        nav.scroll_to = None;
+    }
     with(|s| {
         s.open = open;
         s.tree = Some(tree);
@@ -3150,6 +3324,7 @@ mod tests {
         let out = ctx.run(raw, |ctx| {
             let _ = th.apply(ctx);
             egui::CentralPanel::default().show(ctx, |ui| {
+                shelves(ui, &th, &mut icons, c, ed);
                 lane_c(ui, &th, &mut icons, c, ed);
             });
         });
@@ -3384,6 +3559,144 @@ mod tests {
         with(|s| *s = LaneC::default());
         let want = c.tf("browser.n_versions", &[("n", "2")]);
         assert!(seen.iter().any(|x| x.0.contains(&want)), "{seen:?}");
+    }
+
+    /// A project with one placed `Board : A`.
+    fn board_project() -> Editor {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let def = "family Board\ncategory furniture\nparam Width length type 800mm\nextrude Plate rect(0, 0, Width, 20mm) z(0, 20mm)\ntype A Width=800mm\n";
+        let fid = ed.model.load_family(def).unwrap();
+        let t = ed.model.comp_type_id(fid, "A").unwrap().unwrap();
+        ed.model.add_component(&ddc_model::CompSpec::at(ed.level, t, 0.0, 0.0)).unwrap();
+        ed.reload().unwrap();
+        ed
+    }
+
+    fn settled(ctx: &egui::Context, c: &Catalog, ed: &mut Editor) -> Vec<(String, egui::Pos2)> {
+        for _ in 0..3 {
+            tree_texts(ctx, c, ed, vec![]);
+        }
+        tree_texts(ctx, c, ed, vec![])
+    }
+
+    #[test]
+    fn a_star_on_a_type_row_puts_its_family_at_the_top_of_the_tree() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = board_project();
+        let mut prefs = crate::prefs::Prefs::default();
+        let none = egui::Modifiers::NONE;
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let head = c.t("complib.fav").to_uppercase();
+        let at = row_at(&ctx, &c, &mut ed, "Board", |t| t == "A");
+        // the star ends the row: 8 of the panel, 2 of the row, half of its 20
+        let star = 360.0 - 8.0 - 2.0 - 10.0;
+        click_at(&ctx, &c, &mut ed, egui::pos2(star, at.y + 6.0), none);
+        assert!(!crate::shell::highlight::active(), "the star is not a click on the row");
+        take_shelves(&mut prefs);
+        assert_eq!(prefs.fav_families, ["Board"]);
+        with(|s| s.query.clear());
+        let seen = settled(&ctx, &c, &mut ed);
+        let y = |t: &str| seen.iter().find(|x| x.0 == t).unwrap_or_else(|| panic!("{t}: {seen:?}")).1.y;
+        assert!(y(&head) < y("Board : A") && y("Board : A") < y(&c.t("browser.group.families").to_uppercase()));
+        let row = y("Board : A") + 6.0;
+        click_at(&ctx, &c, &mut ed, egui::pos2(star - 22.0, row), none);
+        let tool = ed.model_tool_mut().expect("the plus starts the tool");
+        assert_eq!(tool.types[tool.opts.ty], "Board : A");
+        click_at(&ctx, &c, &mut ed, egui::pos2(star, row), none);
+        take_shelves(&mut prefs);
+        assert!(prefs.fav_families.is_empty());
+        let seen = settled(&ctx, &c, &mut ed);
+        assert!(!seen.iter().any(|t| t.0 == head), "an empty group hides");
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_folded_group_of_favourites_stays_folded_in_the_next_start() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = board_project();
+        let mut prefs = crate::prefs::Prefs { fav_families: vec!["Board".into()], ..Default::default() };
+        let head = c.t("complib.fav").to_uppercase();
+        let start = |ed: &mut Editor, prefs: &mut crate::prefs::Prefs| {
+            with(|s| *s = LaneC::default());
+            take_shelves(prefs);
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            let seen = settled(&ctx, &c, ed);
+            let at = seen.iter().find(|t| t.0 == head).expect("the heading").1;
+            (ctx, at, seen.iter().any(|t| t.0 == "Board : A"))
+        };
+        let (ctx, at, row) = start(&mut ed, &mut prefs);
+        assert!(row);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        take_shelves(&mut prefs);
+        assert_eq!(prefs.tree_closed, ["fav"]);
+        let mut prefs = crate::prefs::Prefs::parse(&prefs.text());
+        let (ctx, at, row) = start(&mut ed, &mut prefs);
+        assert!(!row, "only the heading");
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        take_shelves(&mut prefs);
+        assert!(prefs.tree_closed.is_empty());
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn the_last_eight_placed_types_can_be_dragged_from_the_top_of_the_tree() {
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        with(|s| *s = LaneC::default());
+        let all = crate::fam_pick::list(&ed.model, ed.cache_key(), crate::fam_pick::Scope::All);
+        let mut names: Vec<(String, String)> = vec![];
+        for i in all.iter() {
+            if !names.iter().any(|n| n.0 == i.family) {
+                names.push((i.family.clone(), i.ty.clone()));
+            }
+        }
+        for (family, ty) in &names[..9] {
+            crate::fam_pick::note_used(family, ty);
+        }
+        let mut prefs = crate::prefs::Prefs::default();
+        take_shelves(&mut prefs);
+        let last = format!("{} : {}", names[8].0, names[8].1);
+        assert_eq!((prefs.recent_families.len(), &prefs.recent_families[0]), (8, &last));
+        let shelves = with(|s| s.shelves.clone());
+        let g = shelf_groups(&ed, &c, "", &shelves, &HashMap::new());
+        assert_eq!(g.iter().map(|g| g.rows.len()).collect::<Vec<_>>(), [0, 8], "no favourites, eight recent");
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let seen = settled(&ctx, &c, &mut ed);
+        let head = c.t("fe.start.recent").to_uppercase();
+        let y = seen.iter().find(|t| t.0 == head).unwrap_or_else(|| panic!("{seen:?}")).1.y;
+        let at = egui::pos2(120.0, y + (ROW_H + TALL_H) / 2.0);
+        let moved = |x: f32| egui::Event::PointerMoved(at + egui::vec2(x, 0.0));
+        let press = egui::Event::PointerButton { pos: at, button: egui::PointerButton::Primary, pressed: true, modifiers: egui::Modifiers::NONE };
+        for events in [vec![moved(0.0)], vec![], vec![press], vec![moved(20.0)], vec![moved(40.0)]] {
+            tree_texts(&ctx, &c, &mut ed, events);
+        }
+        let carried = egui::DragAndDrop::payload::<Pick>(&ctx).expect("the row is dragged");
+        assert_eq!(carried.label(), last);
+        with(|s| *s = LaneC::default());
+    }
+
+    #[test]
+    fn a_click_on_a_shaft_row_selects_it_on_its_level() {
+        use crate::editor::structx::sel;
+        let c = Catalog::new(Lang::En);
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (a, b) = (ed.level, ed.model.add_level("B", 3.0).unwrap());
+        let ring = vec![(0.0, 0.0), (2.0, 0.0), (2.0, 2.0), (0.0, 2.0)];
+        let spec = ddc_model::ShaftSpec { level: a, top_level: b, base_offset: 0.0, top_offset: 0.0, ring };
+        let id = ed.model.add_shaft(&spec).unwrap();
+        ed.set_level(b);
+        ed.reload().unwrap();
+        let group = crate::tr("selcat.shaft", &[]);
+        let row = core_elements(&ed).into_iter().find(|n| n.label == group).unwrap().kids[0].label.clone();
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let at = row_at(&ctx, &c, &mut ed, &group, |t| t == row);
+        click_at(&ctx, &c, &mut ed, at, egui::Modifiers::NONE);
+        assert_eq!((ed.level, ed.selection.clone()), (a, vec![sel("shaft", id).unwrap()]));
+        with(|s| *s = LaneC::default());
     }
 
     #[test]

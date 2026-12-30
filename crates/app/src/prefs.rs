@@ -64,6 +64,8 @@ pub struct Prefs {
     pub recent_families: Vec<String>,
     /// Families marked with a star in the library, oldest first.
     pub fav_families: Vec<String>,
+    /// Groups over the views of the project browser that are folded: `fav`, `recent`.
+    pub tree_closed: Vec<String>,
     /// The family picker of the Properties panel is folded.
     pub fam_pick_closed: bool,
     /// Commands pinned to the title bar's quick access toolbar, in pin order.
@@ -256,6 +258,7 @@ impl Default for Prefs {
             told_values: Vec::new(),
             recent_families: Vec::new(),
             fav_families: Vec::new(),
+            tree_closed: Vec::new(),
             fam_pick_closed: false,
             quick_pins: Vec::new(),
             layout: "classic".into(),
@@ -511,6 +514,7 @@ impl Prefs {
                         .map(String::from)
                         .collect()
                 }
+                "families.tree_closed" => p.tree_closed = v.split('|').filter(|s| !s.is_empty()).map(String::from).collect(),
                 "families.closed" => p.fam_pick_closed = v == "1",
                 "recent.projects" => {
                     p.recent_projects = v
@@ -616,7 +620,8 @@ impl Prefs {
         let projects = format!("recent.projects={}\nquick.pins={}\n", self.recent_projects.join("|"), self.quick_pins.join("|"))
             + &format!("values.told={}\n", self.told_values.join("|"))
             + &format!("families.fav={}\n", self.fav_families.join("|"))
-            + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed));
+            + &format!("families.recent={}\nfamilies.closed={}\n", self.recent_families.join("|"), u8::from(self.fam_pick_closed))
+            + &format!("families.tree_closed={}\n", self.tree_closed.join("|"));
         auto + &projects + &shell + &format!(
             "props_width={:.0}\narea_decimals={}\nvolume_decimals={}\nlength_decimals={}\nfrac_denominator={}\nsmall_area_in2={}\ntheme={}\neffects={}\nribbon_small={}\nrecent={}\nlayout={}\nlayout.first_run_done={}\n",
             self.props_width,
@@ -814,6 +819,7 @@ fn prefs_round_trip_and_clamp() {
         told_values: vec!["C:/a.ddc".into()],
         recent_families: vec!["Desk : Standard".into()],
         fav_families: vec!["Desk".into(), "Bench".into()],
+        tree_closed: vec!["recent".into()],
         fam_pick_closed: true,
         quick_pins: vec!["wall.tool".into(), "view.3d".into()],
         layout: "split".into(),

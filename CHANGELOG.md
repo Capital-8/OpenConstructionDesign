@@ -14,6 +14,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - Project browser: every family and type of the project can be dragged onto a view or placed from its menu; the rows show a picture, the size and the number in the project.
 - Project browser: wall, floor, column and beam types show their layers or material, and buttons on a row open its parameters or place it. The type of the selected element is marked; Ctrl and a click on a second type compares the two. By touch the rows are higher and are dragged by the picture.
 - A family or type dragged over the plan shows its preview there. Wall, floor, column and beam types are dragged too: a column stands where it is released, the others start there.
+- Project browser: favourites and the last eight placed types stand at the top as two groups. A star on a type row keeps its family there, as the star in the library does. A folded group stays folded.
 - Project browser: a type whose elements have values of their own says how many versions the project holds.
 - Project browser: "Place" starts the floor, column or beam tool with the chosen type.
 - Properties in a narrow panel: names stand above their values in right-to-left languages too.

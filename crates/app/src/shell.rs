@@ -116,6 +116,8 @@ mod nav_space_tests;
 #[cfg(test)]
 mod late_letter_tests;
 #[cfg(test)]
+mod narrow_props_tests;
+#[cfg(test)]
 mod undo_toast_tests;
 #[cfg(test)]
 mod dock_place_tests;
