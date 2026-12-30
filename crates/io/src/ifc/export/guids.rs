@@ -10,7 +10,7 @@ use ddc_model::Model;
 use super::super::step::{compress_guid, hash128, is_global_id};
 
 /// Tables an exported entity can be linked to in `ext_ref`.
-const TABLES: [&str; 25] = [
+const TABLES: [&str; 27] = [
     "wall",
     "slab",
     "comp",
@@ -36,6 +36,8 @@ const TABLES: [&str; 25] = [
     "ramp",
     "mep_system",
     "zone",
+    "iso_footing",
+    "strip_footing",
 ];
 
 /// `ext_ref.kind` (table) of an exported entity kind; None — never imported 1:1.
@@ -65,6 +67,8 @@ pub(super) fn ext_kind(kind: &str) -> Option<&'static str> {
         "ramp" => "ramp",
         "mep-sys" => "mep_system",
         "zone" => "zone",
+        "iso_footing" => "iso_footing",
+        "strip_footing" => "strip_footing",
         _ => return None,
     })
 }
@@ -557,6 +561,11 @@ impl Guids {
         };
         self.give(key, &g);
         format!("'{g}'")
+    }
+
+    /// The row came from a file: it has a GlobalId of its own to keep.
+    pub(super) fn is_linked(&self, kind: &str, id: i64) -> bool {
+        ext_kind(kind).is_some_and(|k| self.ext.contains_key(&(k, id)))
     }
 
     /// As `get`, for an entity that stands for several imported rows (`via`: (table, row)): the

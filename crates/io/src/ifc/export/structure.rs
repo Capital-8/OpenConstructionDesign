@@ -376,13 +376,18 @@ pub(super) fn export(
             if pile {
                 tail.push(s(".CAST_IN_PLACE."));
             }
-            let e = c.rooted(ent, &key, 0, &pname, &tail);
+            // a row read from a file keeps its GlobalId, name and property sets on its first part
+            let table = if kind == "footing" { "iso_footing" } else { kind };
+            let linked = ents.is_empty() && matches!(kind, "footing" | "strip_footing") && c.g.is_linked(table, id);
+            let e = match linked {
+                true => c.rooted(ent, table, id, &pname, &tail),
+                false => c.rooted(ent, &key, 0, &pname, &tail),
+            };
             if let Some(row) = bodies.braces.get(&id).filter(|_| kind == "brace") {
                 super::mep::pset(c, "brace-pset", id, "DDC_Member", e, row.clone());
             }
             // the types of footings are IfcFootingType, which a pile cannot take
             if !pile && matches!(kind, "footing" | "strip_footing" | "raft") {
-                let table = if kind == "footing" { "iso_footing" } else { kind };
                 c.elem_parts.entry((table.to_string(), id)).or_default().push(e);
             }
             let [len, wid, hgt] = p.size;
