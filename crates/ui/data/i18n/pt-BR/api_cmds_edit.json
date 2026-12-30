@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "Definir as unidades de exibição: métricas ou imperiais (pés e polegadas)",
  "api.cmd.insert_mep_fitting": "Inserir uma conexão num trecho: transição para outro tamanho ou tampão",
  "api.cmd.edit_circuit": "Editar um circuito: polos, tipo de carga, disjuntor, cabo, cargas",
+ "api.cmd.list_hidden": "Listar o que foi ocultado à mão em uma vista",
+ "api.cmd.set_view_hidden": "Ocultar elementos em uma vista ou mostrá-los de novo",
  "api.cmd.set_view_visibility": "Mostrar ou ocultar uma categoria em uma vista",
  "api.cmd.set_view_crop": "Definir ou limpar a região de recorte de uma vista",
  "api.cmd.save_view3d": "Salvar uma vista 3D com nome (câmera, estilo e caixa de corte) ou excluí-la",

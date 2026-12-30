@@ -79,6 +79,7 @@ pub const HANDLERS: &[(&str, Handler)] = &[
     ("script_recipes", script_recipes),
     ("list_options", list_options),
     ("list_issues", list_issues),
+    ("list_hidden", list_hidden),
     ("list_groups", list_groups),
     ("list_boundary_links", list_boundary_links),
     ("find_missing", find_missing),
@@ -2950,6 +2951,22 @@ fn list_groups(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
     let mut o = out(c);
     o.put("count", &json!(items.len()));
     o.list("groups", &items);
+    Ok(o.finish().into())
+}
+
+fn list_hidden(c: &mut Core, a: &J, _cx: &CallCx<'_>) -> Result<Done, String> {
+    let view = super::view_cmds::view_arg(c, a)?;
+    let items: Vec<J> = c
+        .ed
+        .model
+        .view_hidden(view)
+        .map_err(|e| e.to_string())?
+        .into_iter()
+        .map(|(t, id)| json!(format!("{}:{id}", super::modify_plan::cat_of_table(&t))))
+        .collect();
+    let mut o = out(c);
+    o.put("count", &json!(items.len()));
+    o.list("hidden", &items);
     Ok(o.finish().into())
 }
 

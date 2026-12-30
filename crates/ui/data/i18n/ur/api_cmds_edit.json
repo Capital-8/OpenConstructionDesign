@@ -30,6 +30,8 @@
  "api.cmd.set_display_units": "ڈسپلے اکائیاں مقرر کریں: میٹرک یا امپیریل (فٹ-انچ)",
  "api.cmd.insert_mep_fitting": "Insert a fitting on a run: a transition to another size or an end cap",
  "api.cmd.edit_circuit": "Edit a circuit: poles, load type, breaker, cable, loads",
+ "api.cmd.list_hidden": "کسی منظر میں ہاتھ سے چھپائی گئی چیزوں کی فہرست",
+ "api.cmd.set_view_hidden": "ایک منظر میں عناصر چھپائیں یا دوبارہ دکھائیں",
  "api.cmd.set_view_visibility": "کسی ویو میں زمرہ دکھائیں یا چھپائیں",
  "api.cmd.set_view_crop": "کسی ویو کا کراپ ریجن سیٹ کریں یا ہٹائیں",
  "api.cmd.save_view3d": "کیمرے، انداز اور سیکشن باکس کے ساتھ نام والا 3D منظر محفوظ کریں یا حذف کریں",
