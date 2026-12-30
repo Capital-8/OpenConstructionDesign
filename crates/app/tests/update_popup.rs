@@ -337,7 +337,10 @@ fn update_popup_clears_the_button_of_the_start_card() {
                 let drawn = w.ctx.memory(|m| m.areas().visible_layer_ids().iter().any(|l| l.id == toasts));
                 assert!(w.shown() && (drawn || may_wait), "{at}: no popup");
                 let popup = w.ctx.memory(|m| m.area_rect(toasts)).expect("messages");
-                let button = ddc_app::plan_view::describe_button(&w.ctx).expect("the button of the start card");
+                let button = ddc_app::plan_view::describe_button(&w.ctx).unwrap_or_else(|| {
+                    let cards = ddc_app::plan_view::start_cards(&w.ctx);
+                    panic!("{at}: no button on the start card, cards {cards:?}, plan {:?}", w.a.chrome.fold.canvas)
+                });
                 assert!(!drawn || !popup.intersects(button), "{at}: popup {popup:?} on the button {button:?}");
                 if asked {
                     let title = ddc_ui::rtl::display(&w.a.sh.cat.t("ai.pictures.title")).into_owned();
