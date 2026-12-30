@@ -359,8 +359,34 @@ fn mm_on(ed: &Editor, level: i64) -> f64 {
 
 /// `g`, the geometry of `a` now, as its style draws it at 1:`scale` (None: the scale of the plan).
 fn prims_of(ed: &Editor, a: &ddc_model::Annot, g: &ddc_model::DimGeom, len: &dyn Fn(f64) -> String, scale: Option<f64>) -> Vec<Prim> {
-    let Some(s) = a.style.as_deref() else { return prims(g, len) };
-    styled(ed, s, g, scale.map_or_else(|| mm_on(ed, a.spec.level), |n| n / 1000.0))
+    let mut out = match a.style.as_deref() {
+        None => prims(g, len),
+        Some(s) => styled(ed, s, g, scale.map_or_else(|| mm_on(ed, a.spec.level), |n| n / 1000.0)),
+    };
+    // an elevation reads on screen as the sheet prints it
+    if let ddc_model::DimGeom::Spot { value, .. } = g {
+        for pr in &mut out {
+            if let Prim::Label(_, text) = pr {
+                *text = elevation_text(ed, *value);
+            }
+        }
+    }
+    out
+}
+
+/// `+3.000`, `±0.000`, `-0.300`, or feet and inches.
+fn elevation_text(ed: &Editor, e: f64) -> String {
+    if ed.tool.units == crate::units::Units::Imperial {
+        return ddc_model::level_in_feet(e);
+    }
+    let sign = match e {
+        _ if e.abs() < 5e-4 => "\u{b1}",
+        _ if e > 0.0 => "+",
+        _ => "-",
+    };
+    let n = format!("{:.3}", if e.abs() < 5e-4 { 0.0 } else { e.abs() });
+    let n = if crate::units::decimal_comma(crate::ui_lang()) { n.replace('.', ",") } else { n };
+    format!("{sign}{n}")
 }
 
 /// `g` as style `s` draws it; `mm`: metres of a sheet millimetre.
@@ -419,12 +445,12 @@ fn tick(out: &mut Vec<Prim>, m: V2, d: V2, n: V2) {
     out.push(Prim::Seg(m - k, m + k, 1.5, Part::Witness));
 }
 
-/// Angle text: whole degrees when whole, else one decimal.
+/// Angle text: whole degrees when whole, else the two decimals the sheet prints.
 fn deg_text(v: f64) -> String {
-    if (v - v.round()).abs() < 0.05 {
+    if (v - v.round()).abs() < 0.005 {
         format!("{}\u{b0}", v.round() as i64)
     } else {
-        format!("{}\u{b0}", crate::units::fmt_num(v, 1))
+        format!("{}\u{b0}", crate::units::fmt_num(v, 2))
     }
 }
 
@@ -1195,6 +1221,30 @@ mod tests {
         assert!(matches!(t.click(&mut ed, top, 0.15), DimOut::Done(1)), "the arc is picked at its middle");
         let mut t = DimTool::new(DimMode::Radial);
         assert!(matches!(t.click(&mut ed, mid, 0.15), DimOut::Done(1)), "the chord centre picks the arc wall too");
+    }
+
+    /// The number on screen is the number on the sheet.
+    #[test]
+    fn elevations_and_angles_read_as_printed() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        walls(&mut ed, &[((0.0, 0.0), (4.0, 0.0))]);
+        let wall = ed.walls[0].id;
+        let top = ed.walls[0].height;
+        let refs = vec![DimRef::WallLevel { wall, top: true }, DimRef::Point((1.0, 1.0))];
+        let s = spec(ed.level, DimKind::Spot, refs, 0.0);
+        add(&mut ed, s);
+        let d = ed.model.dims(ed.level).unwrap().remove(0);
+        let len = len_fn(&ed);
+        let label = prims_of(&ed, &d, &d.geom, &len, None)
+            .into_iter()
+            .find_map(|x| match x {
+                Prim::Label(_, s) => Some(s),
+                _ => None,
+            })
+            .expect("a label");
+        assert_eq!(label.replace(',', "."), format!("+{:.3}", d.geom.value()), "wall top {top}");
+        assert_eq!(deg_text(53.130102354).replace(',', "."), "53.13\u{b0}");
+        assert_eq!(deg_text(90.0), "90\u{b0}");
     }
 
     #[test]
