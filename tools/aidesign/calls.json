@@ -6,13 +6,15 @@
 {"jsonrpc": "2.0", "method": "tools/call", "id": 13, "params": {"name": "create_elements", "arguments": {"title": "Doors", "cat": "door", "level": 1, "items": [{"wall": "wall:n1", "centre": 5.55, "type": "entrance"}, {"wall": "wall:n5", "centre": 4.3, "type": "interior", "width": 0.9}, {"wall": "wall:n6", "centre": 2.5, "type": "interior", "width": 0.9}, {"wall": "wall:n6", "centre": 4.35, "type": "bathroom"}, {"wall": "wall:n6", "centre": 6.1, "type": "interior", "width": 0.9}]}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 14, "params": {"name": "create_elements", "arguments": {"title": "Windows", "cat": "window", "level": 1, "items": [{"wall": "wall:n1", "centre": 2.4, "type": "triple casement"}, {"wall": "wall:n4", "centre": 4.3, "type": "triple casement"}, {"wall": "wall:n3", "centre": 9.2, "type": "double casement"}, {"wall": "wall:n1", "centre": 8.9, "type": "double casement"}, {"wall": "wall:n2", "centre": 1.7, "type": "double casement"}, {"wall": "wall:n3", "centre": 2.6999999999999993, "type": "double casement"}, {"wall": "wall:n2", "centre": 6.9, "type": "double casement"}, {"wall": "wall:n2", "centre": 4.35, "type": "bathroom"}]}}}
 {"jsonrpc": "2.0", "method": "tools/call", "id": 15, "params": {"name": "create_elements", "arguments": {"title": "Hip roof", "cat": "roof", "level": 1, "items": [{"ring": [[-0.19, -0.19], [11.79, -0.19], [11.79, 8.79], [-0.19, 8.79]], "slope": 30, "overhang": 0.5, "offset": 2.8}]}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 16, "params": {"name": "run_checks", "arguments": {}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 17, "params": {"name": "use_tool", "arguments": {"name": "check_layout", "arguments": {}}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 18, "params": {"name": "model_summary", "arguments": {}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 19, "params": {"name": "describe_tool", "arguments": {"name": "place_fixtures"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 20, "params": {"name": "describe_tool", "arguments": {"name": "flip_openings"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 21, "params": {"name": "describe_tool", "arguments": {"name": "create_drawing_set"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 22, "params": {"name": "describe_tool", "arguments": {"name": "check_drawings"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 23, "params": {"name": "describe_tool", "arguments": {"name": "render_sheet"}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 24, "params": {"name": "render_plan", "arguments": {"level": 1}}}
-{"jsonrpc": "2.0", "method": "tools/call", "id": 25, "params": {"name": "render_3d", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 30, "params": {"name": "use_tool", "arguments": {"name": "flip_openings", "arguments": {"title": "Bedroom doors open into the bedrooms", "each": [{"ref": "door:n17", "opens_into": "Bedroom 1"}, {"ref": "door:n19", "opens_into": "Bedroom 2"}]}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 31, "params": {"name": "use_tool", "arguments": {"name": "place_fixtures", "arguments": {"title": "Furniture and sanitary ware", "level": 1, "furnish": {}}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 32, "params": {"name": "render_plan", "arguments": {"level": 1}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 33, "params": {"name": "use_tool", "arguments": {"name": "create_drawing_set", "arguments": {"title": "Drawing set", "language": "en", "outputs": ["pdf", "ifc"]}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 34, "params": {"name": "request_apply", "arguments": {}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 35, "params": {"name": "use_tool", "arguments": {"name": "check_drawings", "arguments": {}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 36, "params": {"name": "use_tool", "arguments": {"name": "render_sheet", "arguments": {"sheet": "A-101"}}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 37, "params": {"name": "describe_tool", "arguments": {"name": "export_dwg"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 38, "params": {"name": "describe_tool", "arguments": {"name": "export_pdf"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 39, "params": {"name": "describe_tool", "arguments": {"name": "export_ifc"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 40, "params": {"name": "describe_tool", "arguments": {"name": "export_xlsx"}}}
+{"jsonrpc": "2.0", "method": "tools/call", "id": 41, "params": {"name": "use_tool", "arguments": {"name": "check_layout", "arguments": {}}}}
