@@ -471,7 +471,9 @@ impl Model {
             Some(_) => return invalid("slab slope: non-finite".into()),
             None => None,
         };
-        self.op("slab_slope", |db| {
+        // what is joined to the devices on the slab follows them
+        let hung = self.hung_on(crate::Target::Slab(id))?;
+        self.keep_joined("slab_slope", &hung, |m| m.op("slab_slope", |db| {
             if count(db, "SELECT count(*) FROM slab WHERE id=?1", id)? == 0 {
                 return invalid(format!("no such slab {id}"));
             }
@@ -480,7 +482,7 @@ impl Model {
                 .restore(db, "slab", "id", id)?;
             db.execute("UPDATE slab SET slope=?1 WHERE id=?2", params![text, id])?;
             Ok(((), id, inv))
-        })
+        }))
     }
 
     pub fn slab_slope(&self, id: i64) -> Result<Option<Plane>, Error> {
