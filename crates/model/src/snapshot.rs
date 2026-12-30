@@ -37,6 +37,7 @@ impl Model {
             memo: Default::default(),
             judged: Default::default(),
             reads: Default::default(),
+            formulas: Default::default(),
             regen: Default::default(),
             rebar_cache: Default::default(),
             net_cache: Default::default(),

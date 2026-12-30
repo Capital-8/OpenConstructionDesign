@@ -16,7 +16,7 @@ mod ext;
 #[cfg(test)]
 mod ext_tests;
 pub use ext::{set_name, FormulaFault, ParamExt, DEFAULT_SET};
-pub(crate) use ext::{claim, derived, has_formula, migrate, settled_sql, val_table, EXT_READER};
+pub(crate) use ext::{claim, Book, Formulas, derived, has_formula, migrate, settled_sql, val_table, EXT_READER};
 
 /// Binding category -> instance table.
 pub const CATEGORIES: [(&str, &str); 18] = [
@@ -1030,7 +1030,7 @@ impl Model {
         if ext::has(&self.db, param)? {
             let on_type = TYPE_OF.iter().any(|t| t.1 == kind);
             if d.spec.per_type == on_type {
-                return Ok(ext::value(&self.db, param, kind, id)?.unwrap_or(None));
+                return Ok(ext::value_in(&self.book()?, &self.db, param, kind, id)?.unwrap_or(None));
             }
         }
         raw_value(&self.db, d.spec.ptype, param, kind, id)
@@ -1038,7 +1038,7 @@ impl Model {
 
     /// Value for an instance: for a type parameter, the value of its type.
     pub fn param_value_of(&self, d: &ParamDef, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
-        value_of(&self.db, d, kind, id)
+        value_of(&self.db, d, kind, id, || self.book())
     }
 
     /// All values of a parameter, computed and default ones included: (table, id) -> value.
@@ -1129,10 +1129,17 @@ fn by_kind(refs: &[(&'static str, i64)]) -> std::collections::BTreeMap<&'static 
     ids.into_iter().map(|(k, v)| (k, format!("[{}]", v.join(",")))).collect()
 }
 
-/// [`Model::param_value_of`] on a connection.
-pub(crate) fn value_of(db: &Connection, d: &ParamDef, kind: &str, id: i64) -> Result<Option<PVal>, Error> {
+/// [`Model::param_value_of`] on a connection; `book` gives the formulas, asked only for a
+/// parameter that has one or a default.
+pub(crate) fn value_of(
+    db: &Connection,
+    d: &ParamDef,
+    kind: &str,
+    id: i64,
+    book: impl FnOnce() -> Result<std::sync::Arc<Book>, Error>,
+) -> Result<Option<PVal>, Error> {
     if ext::has(db, d.id)? {
-        return Ok(ext::value(db, d.id, kind, id)?.unwrap_or(None));
+        return Ok(ext::value_in(&book()?, db, d.id, kind, id)?.unwrap_or(None));
     }
     // a type row holds its own value: `kind` names the type table itself
     let type_row = TYPE_OF.iter().any(|t| t.1 == kind);
