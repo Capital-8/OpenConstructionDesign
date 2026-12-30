@@ -15,7 +15,8 @@ use wasm_bindgen::{closure::Closure, JsCast, JsValue};
 use wasm_bindgen_futures::{spawn_local, JsFuture};
 use web_sys::{IdbDatabase, IdbKeyRange, IdbObjectStore, IdbTransactionMode as Mode};
 
-use super::{headless, readable, session_of, Event, Head, Listed, Store, Stored, Why, GENERATIONS, MAX_AGE_MS, VERSION};
+use super::{headless, opens, readable, session_of, untold, Event, Head, Listed, Store, Stored, Why};
+use super::{GENERATIONS, MAX_AGE_MS, NEWER, TOLD, VERSION};
 
 const DB: &str = "ddc-editor-work";
 const HEADS: &str = "heads";
@@ -24,8 +25,6 @@ const PART: usize = 1 << 20;
 /// Local storage: when the page of a session was last seen open, and when its work was discarded.
 const BEAT: &str = "ddc-editor-work:seen:";
 const NO: &str = "ddc-editor-work:no:";
-/// Local storage: the person was told about this copy, which cannot be opened here.
-const TOLD: &str = "ddc-editor-work:told:";
 const BEAT_MS: i32 = 15_000;
 /// Longer than a tab in the background waits between two stamps (browsers slow it to one a minute).
 const LIVE_MS: f64 = 180_000.0;
@@ -62,7 +61,7 @@ impl Inner {
         self.say(Event::Unreadable(broken));
         self.say(Event::Found(found));
         if !newer.is_empty() {
-            newer.iter().for_each(|k| stamp(TOLD, k));
+            newer.iter().for_each(|k| stamp(NEWER, k));
             self.say(Event::Newer);
         }
     }
@@ -294,7 +293,9 @@ async fn heads() -> Js<Listed> {
     .await;
     db.close();
     let (keys, texts) = r?;
-    Ok(readable(keys.iter().map(String::as_str).zip(texts.iter().map(String::as_str))))
+    // deleting by an empty key would take every copy
+    let pairs = keys.iter().map(String::as_str).zip(texts.iter().map(String::as_str));
+    Ok(readable(pairs.filter(|(k, _)| !k.is_empty())))
 }
 
 /// Everything stored under `key`: its parts in their order, or its head where there are none.
@@ -328,8 +329,9 @@ async fn earlier(own: &str) -> Js<Earlier> {
     let (mut out, mut later) = (vec![], None::<f64>);
     old_stamps();
     let all = heads().await?;
-    let untold = |k: &&String| !is_live(session_of(k), held) && seen(TOLD, k).is_none();
-    let newer = all.newer.iter().filter(untold).cloned().collect();
+    let stamped = |what: &str, key: &str| seen(what, key).is_some();
+    let mut newer = untold(&all.newer, &stamped);
+    newer.retain(|k| !is_live(session_of(k), held));
     let mut broken: Vec<(Stored, bool)> = vec![];
     for key in all.broken.iter().filter(|k| session_of(k) != own && !is_live(session_of(k), held)) {
         // the key ends with the time of the copy
@@ -353,10 +355,10 @@ async fn earlier(own: &str) -> Js<Earlier> {
             drop_keys(&h.key()).await?;
         } else if seen(NO, &h.session).is_none_or(|no| h.at > no) {
             let h = Head { when: day_and_clock(h.at, &h.when), ..h.clone() };
-            if seen(TOLD, &h.key()).is_some() {
-                broken.push((h.into(), true));
-            } else {
+            if opens(&h.key(), &stamped) {
                 out.push(h);
+            } else {
+                broken.push((h.into(), true));
             }
         }
     }
@@ -470,7 +472,7 @@ fn stamp(what: &str, session: &str) {
 fn old_stamps() {
     let Some(s) = local_store() else { return };
     let keys: Vec<String> = (0..s.length().unwrap_or(0)).filter_map(|i| s.key(i).ok()?).collect();
-    for k in keys.iter().filter(|k| [BEAT, NO, TOLD].iter().any(|p| k.starts_with(p))) {
+    for k in keys.iter().filter(|k| [BEAT, NO, TOLD, NEWER].iter().any(|p| k.starts_with(p))) {
         let at: Option<f64> = s.get_item(k).ok().flatten().and_then(|v| v.parse().ok());
         if at.is_none_or(|at| js_sys::Date::now() - at > MAX_AGE_MS) {
             let _ = s.remove_item(k);

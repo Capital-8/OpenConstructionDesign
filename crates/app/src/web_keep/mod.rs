@@ -72,6 +72,21 @@ pub fn readable<'a>(heads: impl IntoIterator<Item = (&'a str, &'a str)>) -> List
     out
 }
 
+/// Local storage: the person was asked about this copy, which cannot be opened.
+pub const TOLD: &str = "ddc-editor-work:told:";
+/// Local storage: the person was told that this copy needs a newer page.
+pub const NEWER: &str = "ddc-editor-work:newer:";
+
+/// The keys among `newer` the person was not told about; `seen` looks up a stamp.
+pub fn untold(newer: &[String], seen: &dyn Fn(&str, &str) -> bool) -> Vec<String> {
+    newer.iter().filter(|k| !seen(NEWER, k)).cloned().collect()
+}
+
+/// Whether the readable copy `key` is offered to be opened. One an older page could not read is.
+pub fn opens(key: &str, seen: &dyn Fn(&str, &str) -> bool) -> bool {
+    !seen(TOLD, key)
+}
+
 /// A copy that cannot be opened, as the person is asked about it.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Stored {
@@ -278,8 +293,7 @@ impl Keep {
 
     /// Time until a copy is due; `None`: nothing to copy now.
     fn wait(&self, rev: u64, now: Instant) -> Option<Duration> {
-        let asks = !self.offers.is_empty() || self.damaged.is_some() || self.reading.is_some() || !self.unseen.is_empty();
-        if !self.ready || asks || self.writing.is_some() || self.tried == Some(rev) {
+        if !self.ready || !self.offers.is_empty() || self.writing.is_some() || self.tried == Some(rev) {
             return None;
         }
         let left = |from: Instant, d: Duration| d.saturating_sub(now.saturating_duration_since(from));
@@ -374,8 +388,9 @@ fn answers(a: &mut EditorApp, k: &mut Keep) {
                         continue;
                     }
                     k.asked.push(s.key.clone());
+                    // whatever is said about another copy of its session does not take it along
+                    k.refused.push(session_of(&s.key).to_owned());
                     if seen {
-                        k.refused.push(session_of(&s.key).to_owned());
                         k.seen_bad.push(s);
                     } else {
                         k.unseen.push(s);
@@ -1012,5 +1027,42 @@ mod tests {
         click_in(&mut a, "recover.banner_review", crate::shell::recover_win::layout_frame);
         frame(&mut a, vec![]);
         assert_eq!(log.borrow().raw, ["odd/1"], "its question is on the way");
+    }
+
+    #[test]
+    fn a_copy_told_as_newer_is_offered_by_the_page_that_can_read_it() {
+        let stamps = RefCell::new(Vec::<String>::new());
+        let seen = |what: &str, key: &str| stamps.borrow().contains(&format!("{what}{key}"));
+        let newer = readable([("next/7", r#"{"v":2}"#)]).newer;
+        assert_eq!(untold(&newer, &seen), ["next/7"]);
+        stamps.borrow_mut().push(format!("{NEWER}next/7"));
+        assert!(untold(&newer, &seen).is_empty(), "said once");
+        assert!(opens("next/7", &seen), "the newer page offers it");
+        stamps.borrow_mut().push(format!("{TOLD}odd/1"));
+        assert!(!opens("odd/1", &seen), "a damaged one is only listed");
+    }
+
+    /// One session left a whole copy and an unreadable one.
+    #[test]
+    fn an_answer_about_the_whole_copy_leaves_the_unreadable_one() {
+        let odd = Stored { key: "old/1".into(), when: "14:32".into(), name: None };
+        let (mut a, log) = app(vec![head("old", 2.0)]);
+        log.borrow_mut().events.insert(0, Event::Unreadable(vec![(odd, false)]));
+        click(&mut a, "web_keep.discard");
+        assert_eq!(log.borrow().forgot, [Some(head("old", 2.0).key())], "not the whole session");
+        frame(&mut a, vec![]);
+        assert_eq!(log.borrow().raw, ["old/1"], "now this one is asked about");
+    }
+
+    /// The question can be called up from the autosave window over unsaved work.
+    #[test]
+    fn the_work_is_copied_while_a_damaged_copy_is_asked_about() {
+        let odd = Stored { key: "odd/1".into(), when: "14:32".into(), name: None };
+        let (mut a, log) = app(vec![]);
+        frame(&mut a, vec![]);
+        wall(&mut a, 0.0);
+        a.web_keep.as_mut().unwrap().damaged = Some((odd, b"rest".to_vec()));
+        now(&mut a);
+        assert_eq!(log.borrow().kept.len(), 1);
     }
 }
