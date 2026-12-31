@@ -71,3 +71,25 @@ fn precise_mode_is_off_by_default_and_undoable() {
     m.undo().unwrap();
     assert!(!m.precise_sources());
 }
+
+#[test]
+fn a_citation_goes_with_its_element_and_not_to_the_next() {
+    let mut m = Model::open(":memory:").unwrap();
+    let layers = [crate::LayerSpec { material: "brick".into(), thickness: 0.2 }];
+    m.add_wall_type("ext", &layers).unwrap();
+    let t = m.add_wall_type("spare", &layers).unwrap();
+    let src = Source {
+        url: Some("https://maker.example/wall.pdf".into()),
+        page: Some(1),
+        quote: Some("200 mm".into()),
+        confidence: Some(0.8),
+        attachment: None,
+    };
+    m.set_value_source("wall_type", t, "thickness", Some(&src)).unwrap();
+    m.delete_wall_type(t).unwrap();
+    assert_eq!(m.add_wall_type("other", &layers).unwrap(), t, "the number is given out again");
+    assert_eq!(m.value_source("wall_type", t, "thickness").unwrap(), None);
+    m.undo().unwrap();
+    m.undo().unwrap();
+    assert_eq!(m.value_source("wall_type", t, "thickness").unwrap(), Some(src));
+}

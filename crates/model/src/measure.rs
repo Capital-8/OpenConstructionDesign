@@ -966,6 +966,58 @@ fn write_geo(db: &Connection, id: i64, out: &Out, last: Option<f64>) -> Result<(
     Ok(())
 }
 
+/// A deleted element's number goes to the next new one: pins are turned away from it, as dimension
+/// refs are, and read as orphaned (undo puts the number back).
+pub(crate) fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
+    if !has_geo(db)? {
+        return Ok(inv);
+    }
+    let rows: Vec<(i64, String)> = db
+        .prepare_cached("SELECT id, anchors FROM measure")?
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<Result<_, _>>()?;
+    for (measure, text) in rows {
+        let Some(mut pins) = pins_of(&text) else { continue };
+        let mut gone = false;
+        for p in &mut pins {
+            use DimRef as D;
+            let named: Vec<(&str, &mut i64)> = match &mut p.anchor {
+                Anchor::Point(_) | Anchor::Dim(D::Point(_)) => vec![],
+                Anchor::Dim(D::OpeningEdge { opening, .. }) => vec![("opening", opening)],
+                Anchor::Dim(D::GridAt { grid, wall }) => vec![("grid", grid), ("wall", wall)],
+                Anchor::Dim(
+                    D::WallEnd { wall, .. }
+                    | D::AxisEnd { wall, .. }
+                    | D::AxisLine { wall }
+                    | D::ArcFace { wall, .. }
+                    | D::WallLevel { wall, .. },
+                ) => vec![("wall", wall)],
+                Anchor::MassFace { mass, .. } => vec![("mass", mass)],
+                Anchor::SlabFace { kind, id, .. } if kind.as_str() == "slab" => vec![("slab", id)],
+                Anchor::SlabFace { .. } => vec![],
+                Anchor::Level { id } => vec![("level", id)],
+                Anchor::Room { id } => vec![("room", id)],
+                Anchor::ElemBox { kind, id, .. } => match kind.as_str() {
+                    "wall" => vec![("wall", id)],
+                    "mass" => vec![("mass", id)],
+                    "slab" => vec![("slab", id)],
+                    _ => vec![],
+                },
+            };
+            for (table, n) in named {
+                if *n > 0 && !row_exists(db, table, *n)? {
+                    (*n, gone) = (-*n, true);
+                }
+            }
+        }
+        if gone {
+            inv = inv.restore(db, "measure", "id", measure)?;
+            db.execute("UPDATE measure SET anchors=?1 WHERE id=?2", params![pins_text(&pins), measure])?;
+        }
+    }
+    Ok(inv)
+}
+
 fn write_refs(db: &Connection, id: i64, spec: &MeasureSpec) -> Result<(), Error> {
     db.prepare_cached("DELETE FROM measure_ref WHERE measure=?1")?
         .execute([id])?;

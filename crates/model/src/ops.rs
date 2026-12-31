@@ -833,6 +833,7 @@ impl Model {
         let inv = if t.any_deleted() {
             pass_ran();
             inv.then(crate::groups::prune_locks(&tx)?).then(crate::scope::prune(&tx)?).then(crate::gap_rule::prune(&tx)?).then(crate::view_hidden::prune(&tx)?)
+                .then(crate::view_hand::prune(&tx)?).then(crate::value_source::prune(&tx)?)
         } else {
             inv
         };

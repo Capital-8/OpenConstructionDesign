@@ -536,6 +536,7 @@ fn let_go(db: &Connection, mut inv: Inv) -> Result<Inv, Error> {
             db.execute("UPDATE dim SET refs=?1 WHERE id=?2", params![refs.join(";"), id])?;
         }
     }
+    inv = crate::measure::let_go(db, inv)?;
     // what a saved 3D view hides
     let views: Vec<i64> = db
         .prepare_cached("SELECT id FROM view_def WHERE kind=?1")?
