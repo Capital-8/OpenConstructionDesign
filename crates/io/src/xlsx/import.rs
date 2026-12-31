@@ -285,15 +285,21 @@ fn load(
         return None;
     }
     // a row whose number another element holds now is left out, and said so
-    if let (Some(b), Some(&at)) = (base.as_deref(), idx.get("id")) {
+    // layer rows go by their type's number
+    let (of, key) = match name {
+        LAYERS => (TYPES, "wtype"),
+        SLAB_LAYERS => (SLAB_TYPES, "stype"),
+        _ => (name, "id"),
+    };
+    if let (Some(b), Some(&at)) = (base.as_deref(), idx.get(key)) {
         rows.retain(|(r, cells)| {
             let Some(id) = cells.get(at).and_then(super::retaken::cell_id) else { return true };
-            let Some(why) = b.gone(name, id) else { return true };
+            let Some(why) = b.gone(of, id) else { return true };
             rep.ignored.push(Ignored {
                 sheet: name.into(),
                 row: *r,
                 col: c0 + at as u32 + 1,
-                column: "id".into(),
+                column: if key == "id" { "id" } else { "type_id" }.into(),
                 id: Some(id),
                 old: String::new(),
                 new: String::new(),
@@ -420,6 +426,8 @@ struct Row<'a> {
     cells: &'a [Data],
     ok: bool,
     id: Option<i64>,
+    /// Ask about every edited cell: the number may no longer mean the exported element.
+    ask: bool,
 }
 
 impl<'a> Row<'a> {
@@ -430,6 +438,7 @@ impl<'a> Row<'a> {
             cells,
             ok: true,
             id: None,
+            ask: false,
         }
     }
 
@@ -645,7 +654,7 @@ impl<'a> Row<'a> {
         if self.formula_left(rep, key, f(cur), f(book)) {
             return false;
         }
-        if eq(base, cur) {
+        if !self.ask && eq(base, cur) {
             return self.took(rep, key, bv(book));
         }
         self.conflict(rep, key, (f(base), f(book), f(cur)), (bv(book), bv(base))) && self.took(rep, key, bv(book))
@@ -693,7 +702,7 @@ impl<'a> Row<'a> {
         if left(rep) {
             return false;
         }
-        if eq(base.as_deref(), cur) {
+        if !self.ask && eq(base.as_deref(), cur) {
             return took(rep);
         }
         let was = now.clone().unwrap_or(BVal::Blank);
@@ -724,7 +733,7 @@ impl<'a> Row<'a> {
         if self.formula_left(rep, key, cur.into(), book.into()) {
             return false;
         }
-        if units::same_text(base, cur) {
+        if !self.ask && units::same_text(base, cur) {
             return self.took(rep, key, bv);
         }
         let pair = (BVal::S(book.into()), BVal::S(base.into()));
@@ -1558,6 +1567,9 @@ fn materials_edits(model: &Model, tab: &Tab, rep: &mut Report) -> Vec<Edit> {
                 }
             }
         };
+        // a material has no generation: under another name it may be another material
+        let named = row.base_live("name", |b| matches!(b, BVal::S(s) if units::same_text(s, &old.name)));
+        row.ask = id > 0 && matches!(&named, Some(BVal::S(s)) if !units::same_text(s, &old.name));
         let mut new = old.clone();
         // a cell refused after it was read: its change is dropped, the model value stays
         let drop_change = |rep: &mut Report, row: &Row, key: &str| {
