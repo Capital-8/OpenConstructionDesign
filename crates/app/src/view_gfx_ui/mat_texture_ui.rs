@@ -545,6 +545,63 @@ mod tests {
         assert!(!apply_act(&mut ed, "brick", Act::Numbers(0.0, 0.0)));
     }
 
+    /// The window picks another material above the section: a typed size is applied to the
+    /// one it was typed for, at the press, before the click picks.
+    #[test]
+    fn a_typed_tile_size_survives_a_click_on_another_material() {
+        fn frame(ctx: &egui::Context, ed: &mut Editor, mat: &mut &'static str, events: Vec<egui::Event>) -> (egui::Rect, egui::FullOutput) {
+            let mut other = egui::Rect::NOTHING;
+            let input = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(900.0, 900.0))),
+                events,
+                ..Default::default()
+            };
+            let out = ctx.run(input, |c| {
+                egui::CentralPanel::default().show(c, |ui| {
+                    let r = ui.button("other material");
+                    other = r.rect;
+                    if r.clicked() {
+                        *mat = "concrete";
+                    }
+                    section(ui, ed, mat);
+                });
+            });
+            (other, out)
+        }
+        fn shown_at(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+            match s {
+                egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| shown_at(s, text)),
+                _ => None,
+            }
+        }
+        fn button(pos: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+            vec![
+                egui::Event::PointerMoved(pos),
+                egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE },
+            ]
+        }
+        let (ctx, mut ed) = (font_ctx(), Editor::new_in_memory().unwrap());
+        assert!(apply_act(&mut ed, "brick", Act::Set(MaterialTexture::builtin("brick", 0.6), None)));
+        ST.with(|s| *s.borrow_mut() = St::default());
+        let mut mat = "brick";
+        let _ = frame(&ctx, &mut ed, &mut mat, vec![]);
+        let (other, out) = frame(&ctx, &mut ed, &mut mat, vec![]);
+        let field = out.shapes.iter().find_map(|s| shown_at(&s.shape, "600")).expect("the tile size field");
+        frame(&ctx, &mut ed, &mut mat, button(field, true));
+        frame(&ctx, &mut ed, &mut mat, button(field, false));
+        let mut type_ = key_ev(egui::Key::End);
+        type_.extend(typed("250"));
+        frame(&ctx, &mut ed, &mut mat, type_);
+        frame(&ctx, &mut ed, &mut mat, button(other.center(), true));
+        frame(&ctx, &mut ed, &mut mat, button(other.center(), false));
+        frame(&ctx, &mut ed, &mut mat, vec![]);
+        assert_eq!(mat, "concrete");
+        let now = ed.model.material_textures().unwrap();
+        assert_eq!(now.iter().find(|r| r.material == "brick").unwrap().tex.scale_m, 0.25);
+        ST.with(|s| *s.borrow_mut() = St::default());
+    }
+
     fn draw(ctx: &egui::Context, ed: &mut Editor) -> (f64, f64) {
         let _ = ctx.run(egui::RawInput::default(), |c| {
             egui::CentralPanel::default().show(c, |ui| section(ui, ed, "brick"));

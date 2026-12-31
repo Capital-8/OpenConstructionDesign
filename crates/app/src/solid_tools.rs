@@ -28,8 +28,6 @@ pub const SOLID_BASE: u32 = 0x2000_0000;
 pub const SOLID_SPAN: u32 = 0x0800_0000;
 /// tan(π/8): bulge of a 90° arc.
 const QUARTER: f64 = 0.414_213_562_373_095_1;
-/// Plan cut plane above the level, m.
-const PLAN_CUT: f64 = 1.2;
 const BAR_H: f32 = 32.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -824,7 +822,7 @@ fn inside(p: V2, r: &[V2]) -> bool {
 }
 
 fn build_items(ed: &Editor) -> Vec<Item> {
-    let z = ed.elevation + PLAN_CUT;
+    let z = ed.elevation + ed.model.plan_view_range(ed.level).cut;
     let Ok(all) = ed.model.solids(Some(ed.level)) else {
         return vec![];
     };

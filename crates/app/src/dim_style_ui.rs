@@ -209,9 +209,8 @@ fn ask_delete(ui: &mut egui::Ui, shown: Option<&DimStyle>, users: (usize, usize,
 }
 
 fn dim_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
-    if !ui_kit::heading(ui, &t("dim_style.title")) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &t("dim_style.title")) else { return };
+    let ui = rows_ui.ui();
     let items = choices(&seen.dim_styles);
     let shown = one(&seen.dim_worn).and_then(|i| seen.dim_styles.iter().find(|s| s.id == i));
     let mut edit = shown.cloned();
@@ -312,9 +311,8 @@ fn color_row(ui: &mut egui::Ui, salt: egui::Id, s: &mut DimStyle) {
 }
 
 fn text_block(ui: &mut egui::Ui, ed: &mut Editor, seen: &Seen) {
-    if !ui_kit::heading(ui, &t("dim_style.text_title")) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &t("dim_style.text_title")) else { return };
+    let ui = rows_ui.ui();
     let mut items = vec![(None, t("annot_text.style.default"))];
     items.extend(seen.text_styles.iter().map(|s| (Some(s.id), crate::annot_text::text_style_label(s))));
     let shown = one(&seen.text_worn).and_then(|i| seen.text_styles.iter().find(|s| s.id == i));

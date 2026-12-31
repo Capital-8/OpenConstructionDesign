@@ -462,6 +462,49 @@ fn auto_dimension_of_a_frame_only_level_chains_the_grid() {
     assert_eq!(values(&m, lv), vec![(1, 6.0), (1, 6.0), (1, 6.0), (1, 6.0), (2, 18.0)]);
 }
 
+/// Four axes 6 m apart and two across, turned by 30 degrees; a level without walls.
+fn turned_frame() -> (Model, i64) {
+    let mut m = Model::open(":memory:").unwrap();
+    let lv = m.add_level("L1", 0.0).unwrap();
+    let at = |x: f64, y: f64| crate::views_axes::turned((x, y), 30f64.to_radians());
+    for i in 0..4 {
+        let x = 6.0 * i as f64;
+        m.add_grid(&crate::GridSpec::line(&format!("{}", i + 1), at(x, -2.0), at(x, 8.0))).unwrap();
+    }
+    for (k, y) in [("A", 0.0), ("B", 6.0)] {
+        m.add_grid(&crate::GridSpec::line(k, at(-2.0, y), at(20.0, y))).unwrap();
+    }
+    (m, lv)
+}
+
+#[test]
+fn a_frame_on_a_turned_grid_gets_its_axis_chains() {
+    let (m, lv) = turned_frame();
+    let v = m.plan_view(&PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+    let mut bays = 0;
+    for p in &v.prims {
+        let ViewPrim::Dim { chain: 1, a, b, value, .. } = p else { continue };
+        bays += 1;
+        assert!((value - 6.0).abs() < 1e-6 && ((b.0 - a.0).hypot(b.1 - a.1) - 6.0).abs() < 1e-6, "{a:?} {b:?} {value}");
+    }
+    assert_eq!(bays, 8, "three bays on two sides, one bay on the other two");
+}
+
+/// The bays of a turned grid, then those of a wing that stands at another angle.
+#[test]
+fn auto_dimension_measures_a_turned_grid_and_its_wing_along_their_axes() {
+    let (mut m, lv) = turned_frame();
+    let at = |x: f64, y: f64| crate::views_axes::turned((x, y), 50f64.to_radians());
+    for (k, x) in [("11", 40.0), ("12", 45.0)] {
+        m.add_grid(&crate::GridSpec::line(k, at(x, 0.0), at(x, 10.0))).unwrap();
+    }
+    m.auto_dimension(lv).unwrap();
+    let got = values(&m, lv);
+    let want = [(1, 5.0), (1, 6.0), (1, 6.0), (1, 6.0), (1, 6.0), (2, 18.0)];
+    assert_eq!(got.len(), want.len(), "{got:?}");
+    assert!(got.iter().zip(want).all(|(g, w)| g.0 == w.0 && (g.1 - w.1).abs() < 1e-6), "{got:?}");
+}
+
 #[test]
 fn a_partition_door_is_dimensioned_beside_the_facades() {
     let (mut m, lv) = room_6x4(&[("concrete", 0.2)]);

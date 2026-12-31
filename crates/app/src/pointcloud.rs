@@ -970,7 +970,7 @@ fn start(ui: &mut PcUi, path: std::path::PathBuf, cat: &ddc_ui::Catalog) {
 }
 
 pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
-    let typing = app.pointcloud.open && ctx.wants_keyboard_input();
+    let typing = app.pointcloud.open && crate::shell::pane_focus::keys_taken(ctx);
     app.pointcloud.holding = typing || ctx.input(|i| i.pointer.any_down());
     if store::frame(app) {
         ctx.request_repaint_after(std::time::Duration::from_millis(100));

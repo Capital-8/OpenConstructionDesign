@@ -14,7 +14,7 @@ use crate::export::{self, Format};
 use crate::load;
 
 pub(crate) const PICTURES: [&str; 3] = ["view_snapshot", "render_plan", "render_3d"];
-const EXPORTS: [&str; 4] = ["export_ifc", "export_pdf", "export_xlsx", "export_energy"];
+pub(crate) const EXPORTS: [&str; 5] = ["export_ifc", "export_pdf", "export_xlsx", "export_energy", "export_dwg"];
 const SAVES: [&str; 2] = ["request_apply", "save_project"];
 
 /// Length and time of a file, to tell the one this run wrote from somebody else's.
@@ -170,14 +170,16 @@ fn export_path(folder: &Path, stem: &str, exts: &[&str], asked: Option<&str>) ->
 
 fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<'_>) -> Result<ToolOutcome, String> {
     ddc_ai::mcp::tools::validate(name, args)?;
-    if !args["sheets"].is_null() {
+    let dwg = name == "export_dwg";
+    if !dwg && !args["sheets"].is_null() {
         return Err("choosing sheets needs the editor window; without sheets every sheet is printed".into());
     }
-    let asked = args["file"].as_str();
+    let asked = args[if dwg { "path" } else { "file" }].as_str();
     let asked_ext = asked.and_then(|f| Path::new(f).extension()).map(|e| e.to_string_lossy().to_ascii_lowercase());
     let (fmt, exts): (_, &[&str]) = match name {
         "export_ifc" => ("ifc", &["ifc"]),
         "export_pdf" => ("pdf", &["pdf"]),
+        "export_dwg" => ("dwg", &["dwg"]),
         "export_xlsx" if args["kind"].as_str().is_none_or(|k| k == "model") => ("xlsx", &["xlsx"]),
         "export_xlsx" if args["kind"].as_str() == Some("estimate") => ("estimate", &["xlsx"]),
         "export_xlsx" => return Err("only the model workbook and the estimate are written without the editor".into()),
@@ -197,6 +199,10 @@ fn write_export(live: &LiveProject, name: &str, args: &Value, files: &mut Files<
     let fmt = Format::parse(fmt)?;
     if export::is_sheet_format(fmt) {
         export::add_auto_sheets(&mut loaded.model)?;
+    }
+    let numbers: Vec<&str> = args["sheets"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+    if dwg && !numbers.is_empty() {
+        export::only_sheets(&loaded.model, &numbers)?;
     }
     let _links = ddc_app::schedule::linked::home_of(files.input);
     let warnings = export::write_from(&loaded.model, fmt, &out, Some(&snap.path), false);

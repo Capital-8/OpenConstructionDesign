@@ -233,9 +233,11 @@ fn props(
             v
         }
     };
-    if list.is_empty() || !ui_kit::heading(ui, &tr("joint.title", &[])) {
+    if list.is_empty() {
         return None;
     }
+    let mut rows_ui = ui_kit::section(ui, &tr("joint.title", &[]))?;
+    let ui = rows_ui.ui();
     let ru = crate::ui_is_ru();
     let mut n = ui.data(|d| d.get_temp::<usize>(at("which"))).unwrap_or(0).min(list.len() - 1);
     if list.len() > 1 {

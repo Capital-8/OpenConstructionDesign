@@ -57,6 +57,13 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - A type value changed in the properties now says how many elements it changes, offers "only the selected ones" (they move to a copy of the type), reports the count with Undo, and offers to rename a type whose name states the old size. Doors and windows show these values too. Before a type change that would move pinned elements, the program asks.
 - Family editor: text typed in the Text tab is no longer lost on save, load, undo or closing the tab, and "Use profile" takes a dimension typed without Enter.
 - The family parameters window says how many elements Apply changes and where the family is saved, shows unsaved changes and asks before dropping them, keeps a refusal in view, switches between families, and offers to load a library family into the project.
+- Replace type asks what to do with pinned elements: leave them or change them too. Pinned walls and floors used to be skipped but counted as replaced.
+- The type window of walls and floors says when it holds unsaved changes.
+- An AI agent connected without the editor window can now save the drawing sheets as a DWG file.
+- Tables on sheets in Arabic and Hebrew now run their columns from the right, and a long table goes on to the left.
+- A copy of a sheet from a ready drawing set, or a new sheet made from one, is no longer deleted when the set is made again.
+- Tags in a drawing set and on sheets keep clear of a tag you placed by hand; before, another tag could be printed over it.
+- A frame without walls on a turned grid gets its axis dimensions, on the plan and from Auto dimensions; before, it had none.
 
 ### What changes in existing projects
 

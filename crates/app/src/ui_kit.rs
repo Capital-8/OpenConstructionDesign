@@ -17,6 +17,7 @@ pub mod dialog;
 pub mod element;
 pub mod find;
 pub mod free_spot;
+pub mod pins;
 pub mod size;
 pub use autosave::{autosave_section, int_field, AutosaveOut};
 pub use card::*;
@@ -198,8 +199,50 @@ pub fn section_id(state_key: &str) -> egui::Id {
     egui::Id::new(("ddc.section", state_key))
 }
 
+/// The rows under a [`heading`]: a closed one with nothing pinned gives none.
+pub enum Section<'a> {
+    Open(&'a mut egui::Ui),
+    /// Closed: the rows run unseen, and those pinned are drawn in their block.
+    Shut(Box<egui::Ui>),
+}
+
+impl Section<'_> {
+    pub fn ui(&mut self) -> &mut egui::Ui {
+        match self {
+            Section::Open(ui) => ui,
+            Section::Shut(ui) => ui,
+        }
+    }
+}
+
+/// [`heading`] and its rows.
+pub fn section<'a>(ui: &'a mut egui::Ui, text: &str) -> Option<Section<'a>> {
+    section_keyed(ui, text, text, None)
+}
+
+/// [`heading_keyed`] and its rows.
+pub fn section_keyed<'a>(ui: &'a mut egui::Ui, state_key: &str, text: &str, count: Option<usize>) -> Option<Section<'a>> {
+    let open = heading_keyed(ui, state_key, text, count);
+    rows_of(ui, open, state_key)
+}
+
+/// The rows of a section that is `open` or not; `salt` tells two parts of one section apart.
+pub fn rows_of<'a>(ui: &'a mut egui::Ui, open: bool, salt: &str) -> Option<Section<'a>> {
+    if open {
+        return Some(Section::Open(ui));
+    }
+    pins::any().then(|| {
+        let room = ui.available_rect_before_wrap();
+        let mut unseen = ui.new_child(egui::UiBuilder::new().max_rect(room).id_salt(("ddc.section.shut", salt)));
+        unseen.set_invisible();
+        unseen.set_clip_rect(egui::Rect::NOTHING);
+        Section::Shut(Box::new(unseen))
+    })
+}
+
 /// [`heading`] with its own state key and an optional row count shown after the caption.
 pub fn heading_keyed(ui: &mut egui::Ui, state_key: &str, text: &str, count: Option<usize>) -> bool {
+    pins::section(state_key, text);
     let text = &match count {
         Some(n) => format!("{text}  {n}"),
         None => text.to_string(),
@@ -302,6 +345,9 @@ pub fn row_h(ui: &egui::Ui) -> f32 {
 }
 
 fn key_w(ui: &egui::Ui) -> f32 {
+    if let Some(w) = pins::key_w(ui) {
+        return w;
+    }
     ui.data(|d| d.get_temp::<f32>(egui::Id::new("ddc.props.key_w")))
         .unwrap_or(128.0)
 }
@@ -597,7 +643,12 @@ fn mirrored(ui: &egui::Ui) -> bool {
 
 /// The row a property is drawn in where rows are mirrored: name at the right, then value, unit.
 /// In a narrow panel the name `k` gets a line of its own above it, which [`key`] takes.
+/// A pinned row gets its place in the block of the pins the same way, see [`pins::take`].
 fn mirrored_row(ui: &mut egui::Ui, k: &str) -> Option<egui::Ui> {
+    if let Some((row, line)) = pins::take(ui, k) {
+        NAME_LINE.set(line);
+        return Some(row);
+    }
     if !mirrored(ui) {
         return None;
     }
@@ -615,7 +666,7 @@ fn mirrored_row(ui: &mut egui::Ui, k: &str) -> Option<egui::Ui> {
 }
 
 thread_local! {
-    /// The line above the mirrored row being drawn, until its name takes it.
+    /// The line above the mirrored or pinned row being drawn, until its name takes it.
     static NAME_LINE: std::cell::Cell<Option<egui::Rect>> = const { std::cell::Cell::new(None) };
 }
 
@@ -642,7 +693,7 @@ pub(crate) fn key(ui: &mut egui::Ui, k: &str) -> egui::Response {
 fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     let c = weak(ui);
     let w = key_w(ui);
-    if let Some(line) = NAME_LINE.take().filter(|_| in_mirrored_row(ui)) {
+    if let Some(line) = NAME_LINE.take().filter(|_| in_mirrored_row(ui) || pins::in_row(ui)) {
         return key_on_line(ui, k, line, c);
     }
     let mut g = key_galley(ui, k, w + spill.max(0.0), c);
@@ -698,6 +749,7 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
             }
         },
     );
+    pins::mark(ui, &resp, if own_row { row_h(ui) } else { 0.0 });
     if own_row {
         ui.end_row();
         cell(ui, w, egui::Layout::left_to_right(egui::Align::Center), |_| {});
@@ -705,10 +757,13 @@ fn key_spill(ui: &mut egui::Ui, k: &str, spill: f32) -> egui::Response {
     resp
 }
 
-/// The name of a mirrored row on `line` above it; its own cell in the row stays empty.
+/// The name of a mirrored or pinned row on `line` above it; its own cell in the row stays empty.
 fn key_on_line(ui: &mut egui::Ui, k: &str, line: egui::Rect, c: Color32) -> egui::Response {
     let g = key_galley(ui, k, line.width(), c);
-    let r = egui::Align2::RIGHT_CENTER.anchor_size(line.right_center(), g.size());
+    let r = match in_mirrored_row(ui) {
+        true => egui::Align2::RIGHT_CENTER.anchor_size(line.right_center(), g.size()),
+        false => egui::Align2::LEFT_CENTER.anchor_size(line.left_center(), g.size()),
+    };
     let resp = ui.interact(r, ui.unique_id().with("kv.name"), egui::Sense::click_and_drag());
     #[cfg(test)]
     ui.ctx().data_mut(|d| {
@@ -717,6 +772,7 @@ fn key_on_line(ui: &mut egui::Ui, k: &str, line: egui::Rect, c: Color32) -> egui
     find::mark(ui, k, r);
     let elided = g.elided;
     ui.painter().galley(r.min, g, c);
+    pins::mark(ui, &resp, row_h(ui));
     cell(ui, key_w(ui), egui::Layout::right_to_left(egui::Align::Center), |_| {});
     if elided {
         resp.on_hover_text(k)
@@ -1322,7 +1378,7 @@ fn value_cell<R>(
     let (r, _) = ui.allocate_exact_size(egui::vec2(VAL_W, h), egui::Sense::hover());
     let rtl = in_mirrored_row(ui);
     // under its name the value has the whole row
-    let under = label.is_some_and(|l| l.bottom() <= r.top() + 0.5) && names_above(ui);
+    let under = label.is_some_and(|l| l.bottom() <= r.top() + 0.5) && (names_above(ui) || pins::in_row(ui));
     let want = if under { f32::INFINITY } else { want };
     let room = match label {
         Some(_) if under => key_w(ui),
@@ -1408,10 +1464,14 @@ pub fn kv_dropdown_whole(
     if names_above(ui) || want <= WIDGET_W + (key_w(ui) - label_w).max(0.0) {
         return kv_dropdown_shown(ui, k, salt, sel, items, closed);
     }
+    let mut row = mirrored_row(ui, k);
+    if let Some(row) = row.as_mut().filter(|r| pins::in_row(r)) {
+        return kv_dropdown_shown(row, k, salt, sel, items, closed);
+    }
     let add = |ui: &mut egui::Ui, w| {
         ddc_ui::widgets::field::dropdown_shown(ui, &th, salt, sel, items, Some(w), None, None, closed)
     };
-    if let Some(mut row) = mirrored_row(ui, k) {
+    if let Some(mut row) = row {
         key(&mut row, k);
         return kv_widget_w(ui, "", want, add);
     }

@@ -492,6 +492,7 @@ fn types(
         if btn(ui, th, &cat.t("fe.csv.import")).clicked() {
             // plan and preview first: an empty cell and no column leave the value as it is
             s.f.csv_preview = None;
+            s.f.csv_error = None;
             match super::catalog_import::plan(f, &s.f.csv, project.length_unit()) {
                 Ok(plan) if plan.is_empty() => {
                     let mut m = cat.t("fe.csv.nothing");
@@ -502,7 +503,12 @@ fn types(
                         m += "\n";
                         m += &l;
                     }
-                    s.msg = Some((!plan.skipped.is_empty(), m));
+                    if plan.skipped.is_empty() {
+                        s.msg = Some((false, m));
+                    } else {
+                        s.msg = None;
+                        s.f.csv_error = Some((s.f.csv.clone(), m));
+                    }
                 }
                 Ok(plan) => {
                     s.msg = None;
@@ -512,10 +518,17 @@ fn types(
                         plan,
                     });
                 }
-                Err(e) => s.msg = Some((true, crate::fault::table(&e))),
+                Err(e) => {
+                    s.msg = None;
+                    s.f.csv_error = Some((s.f.csv.clone(), crate::fault::table(&e)));
+                }
             }
         }
     });
+    match &s.f.csv_error {
+        Some((csv, why)) if *csv == s.f.csv => crate::ui_kit::error_note(ui, why),
+        _ => s.f.csv_error = None,
+    }
     csv_preview(ui, th, cat, s, f, project.imperial, nf);
     ui.add(
         egui::TextEdit::multiline(&mut s.f.csv)
@@ -588,7 +601,10 @@ fn csv_preview(
                     }
                     s.msg = Some((false, m));
                 }
-                Err(e) => s.apply(cat, Err(e)),
+                Err(e) => {
+                    s.msg = None;
+                    s.f.csv_error = Some((pv.csv.clone(), cat.tf("fe.err.edit", &[("msg", &e.to_string())])));
+                }
             }
         }
         Some(false) => s.f.csv_preview = None,
@@ -1334,7 +1350,12 @@ fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, nam
         ui.label(RichText::new(&label).color(th.c("text.secondary")));
         let [_, r, g, b] = own.unwrap_or(0xC8_C8C8).to_be_bytes();
         let mut c = [r, g, b];
-        if ui.color_edit_button_srgb(&mut c).on_hover_text(&label).changed() {
+        let id = egui::Id::new(("g11.fe.part_color", name));
+        if let Some(held) = ui.data(|d| d.get_temp::<[u8; 3]>(id)) {
+            c = held;
+        }
+        let changed = ui.color_edit_button_srgb(&mut c).on_hover_text(&label).changed();
+        if let Some(c) = settled(ui, id, changed.then_some(c)) {
             set = Some(Some(u32::from_be_bytes([0, c[0], c[1], c[2]])));
         }
         if widgets::glyph_button(ui, "undo", own.is_some(), &cat.t("fe.flex.reset")).clicked() {
@@ -1345,6 +1366,17 @@ fn part_color(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &mut Session, nam
         let r = s.doc.set_solid_color(name, rgb);
         s.apply(cat, r);
     }
+}
+
+/// A dragged picker changes every frame: the colour is written once, when the pointer lets go.
+fn settled(ui: &egui::Ui, id: egui::Id, changed: Option<[u8; 3]>) -> Option<[u8; 3]> {
+    if let Some(c) = changed {
+        ui.data_mut(|d| d.insert_temp(id, c));
+    }
+    if ui.input(|i| i.pointer.any_down()) {
+        return None;
+    }
+    ui.data_mut(|d| d.remove_temp::<[u8; 3]>(id))
 }
 
 /// Form state of a saved condition: (always visible, condition text).
@@ -1694,9 +1726,13 @@ fn flex_tab(
     if s.flex.trial.len() != free.len()
         || s.flex.trial.iter().zip(&free).any(|(a, p)| a.0 != p.name)
     {
+        let old = std::mem::take(&mut s.flex.trial);
         s.flex.trial = free
             .iter()
-            .map(|p| (p.name.clone(), String::new()))
+            .map(|p| {
+                let typed = old.iter().find(|t| t.0 == p.name).map(|t| t.1.clone());
+                (p.name.clone(), typed.unwrap_or_default())
+            })
             .collect();
     }
     if free.is_empty() {
@@ -2384,5 +2420,93 @@ mod tests {
         assert!(block.contains("AXES.iter()") && block.contains("fe.apply"), "{block}");
         assert!(!block.contains("hint(ui"), "the help is a hover, not a line");
         assert!(src.contains("on_hover_text(&help)"));
+    }
+
+    fn font_ctx() -> egui::Context {
+        let ctx = egui::Context::default();
+        ddc_ui::theme::install_fonts(&ctx);
+        let _ = ctx.run(Default::default(), |_| {});
+        ctx
+    }
+
+    fn tab_frame(ctx: &egui::Context, cat: &Catalog, s: &mut Session, events: Vec<egui::Event>) -> egui::FullOutput {
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(700.0, 1400.0))),
+            events,
+            ..Default::default()
+        };
+        let th = ddc_ui::theme::of(ctx);
+        s.refresh();
+        ctx.run(input, |c| {
+            egui::CentralPanel::default().show(c, |ui| show(ui, &th, cat, s, &Project::default(), &mut Vec::new()));
+        })
+    }
+
+    fn shown_at(s: &egui::Shape, text: &str) -> Option<egui::Pos2> {
+        match s {
+            egui::Shape::Text(t) if t.galley.text() == text => Some(t.visual_bounding_rect().center()),
+            egui::Shape::Vec(v) => v.iter().find_map(|s| shown_at(s, text)),
+            _ => None,
+        }
+    }
+
+    fn button(pos: egui::Pos2, pressed: bool) -> Vec<egui::Event> {
+        vec![
+            egui::Event::PointerMoved(pos),
+            egui::Event::PointerButton { pos, button: egui::PointerButton::Primary, pressed, modifiers: egui::Modifiers::NONE },
+        ]
+    }
+
+    const BOX: &str = "family Box\nparam Width length type 600mm\nextrude Body rect(0, 0, Width, 1m) z(0, 1m)\ntype \"Small\" Width=300mm\n";
+
+    #[test]
+    fn a_refused_catalog_says_why_at_the_box_and_keeps_the_text() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(ddc_geom::component::doc::FamDoc::new(BOX), None);
+        s.tab = Tab::Types;
+        s.f.csv = "nonsense".into();
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        let out = tab_frame(&ctx, &cat, &mut s, vec![]);
+        let label = cat.t("fe.csv.import");
+        let at = out.shapes.iter().find_map(|x| shown_at(&x.shape, &label)).expect("the import button");
+        tab_frame(&ctx, &cat, &mut s, button(at, true));
+        tab_frame(&ctx, &cat, &mut s, button(at, false));
+        assert!(s.msg.is_none(), "{:?}", s.msg);
+        assert_eq!(s.f.csv_error.as_ref().map(|e| e.0.as_str()), Some("nonsense"));
+        assert_eq!(s.f.csv, "nonsense");
+        s.f.csv.push('x');
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        assert!(s.f.csv_error.is_none(), "an edited text is not refused yet");
+    }
+
+    #[test]
+    fn a_trial_value_stays_when_a_parameter_is_added() {
+        let (ctx, cat) = (font_ctx(), Catalog::new(ddc_ui::Lang::En));
+        let mut s = Session::new(ddc_geom::component::doc::FamDoc::new(BOX), None);
+        s.tab = Tab::Flex;
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        s.flex.trial[0].1 = "900".into();
+        s.doc.add_stmt("param Depth length type 1m").unwrap();
+        tab_frame(&ctx, &cat, &mut s, vec![]);
+        let typed: Vec<(&str, &str)> = s.flex.trial.iter().map(|t| (t.0.as_str(), t.1.as_str())).collect();
+        assert_eq!(typed, [("Width", "900"), ("Depth", "")]);
+    }
+
+    #[test]
+    fn a_dragged_colour_is_written_once_when_let_go() {
+        let ctx = egui::Context::default();
+        let id = egui::Id::new("t.colour");
+        let frame = |events: Vec<egui::Event>, changed: Option<[u8; 3]>| {
+            let mut got = None;
+            let _ = ctx.run(egui::RawInput { events, ..Default::default() }, |c| {
+                egui::CentralPanel::default().show(c, |ui| got = settled(ui, id, changed));
+            });
+            got
+        };
+        let at = egui::pos2(10.0, 10.0);
+        assert_eq!(frame(button(at, true), Some([1, 0, 0])), None);
+        assert_eq!(frame(vec![], Some([2, 0, 0])), None);
+        assert_eq!(frame(button(at, false), None), Some([2, 0, 0]));
+        assert_eq!(frame(vec![], None), None);
     }
 }

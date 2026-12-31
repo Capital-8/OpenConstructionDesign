@@ -16,6 +16,8 @@ use super::type_dialog::{self, Fam, TypeDraft};
 use super::type_drag::{self, TypeDrag};
 use super::EditorApp;
 use crate::editor::{Editor, Sel};
+use crate::ui_kit as kit;
+use crate::ui_kit::KitScroll as _;
 use crate::tools::component::Pick;
 use crate::units::Units;
 use ddc_model::Model;
@@ -30,6 +32,8 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 pub struct LaneC {
     pub type_dlg: Option<TypeDraft>,
     pub params: Option<Draft>,
+    /// Families offered before the parameter window opens, when nothing says which one.
+    params_pick: Option<Vec<String>>,
     pub library: Option<Library>,
     /// The library after «Place»: off the canvas until the library command opens it again.
     parked: Option<Library>,
@@ -122,24 +126,74 @@ fn change_type(app: &mut EditorApp) {
 }
 
 fn open_params(app: &mut EditorApp) {
-    let m = &app.ed.model;
-    let selected = match app.ed.selection.first() {
+    start_params(&app.ed);
+}
+
+/// The selected element's family; with nothing selected and several families, the person says which.
+fn start_params(ed: &Editor) {
+    let m = &ed.model;
+    let selected = match ed.selection.first() {
         Some(&Sel::Comp(id)) => Some(id),
         Some(&Sel::Opening(id)) => m.opening_component(id).ok().flatten(),
         _ => None,
     };
-    let fam = selected
-        .and_then(|id| crate::fam_params_ui::family_of(m, id))
-        .or_else(|| m.families().ok().and_then(|v| v.first().map(|f| f.0)))
+    if let Some(fid) = selected.and_then(|id| crate::fam_params_ui::family_of(m, id)) {
+        if let Ok(f) = stored_family(m, fid) {
+            with(|s| s.params = Some(Draft::from_family(&f)));
+        }
+        return;
+    }
+    let mut names: Vec<String> = m.families().map(|v| v.into_iter().map(|f| f.1).collect()).unwrap_or_default();
+    if names.is_empty() {
+        names = ddc_model::library().map(|v| v.into_iter().map(|f| f.name).collect()).unwrap_or_default();
+    }
+    match names.as_slice() {
+        [one] => open_named(m, one),
+        [] => {}
+        _ => with(|s| s.params_pick = Some(names)),
+    }
+}
+
+/// The parameter window on the project family `name`, else on the library one.
+fn open_named(m: &Model, name: &str) {
+    let f = m
+        .family_id(name)
+        .ok()
+        .flatten()
         .and_then(|id| stored_family(m, id).ok())
-        .or_else(|| ddc_model::library().ok().and_then(|v| v.into_iter().next()));
-    if let Some(f) = fam {
+        .or_else(|| ddc_model::library().ok().and_then(|v| v.into_iter().find(|f| f.name == name)));
+    if let Some(f) = f {
         with(|s| s.params = Some(Draft::from_family(&f)));
     }
 }
 
+/// The question which family; stays until one is picked or it is closed.
+fn params_picker(ctx: &egui::Context, ed: &Editor, ru: bool, names: Vec<String>) {
+    let mut open = true;
+    let (mut picked, mut cancel) = (None, false);
+    kit::Dialog::new("params_pick", crate::tr_str(ru, "pe.which_family"), kit::DialogSize::Form)
+        .open(&mut open)
+        .show(ctx, |ui| {
+            egui::ScrollArea::vertical().max_height(360.0).kit_show(ui, |ui| {
+                for n in &names {
+                    if kit::secondary_button(ui, n.as_str()).clicked() {
+                        picked = Some(n.clone());
+                    }
+                }
+            });
+            kit::dialog_footer(ui, |ui| {
+                cancel = kit::cancel_button(ui, crate::tr_str(ru, "pe.cancel")).clicked();
+            });
+        });
+    match picked {
+        Some(n) => open_named(&ed.model, &n),
+        None if open && !cancel => with(|s| s.params_pick = Some(names)),
+        None => {}
+    }
+}
+
 /// The project family with the type sizes it holds now: the definition keeps only those it was loaded with.
-fn stored_family(m: &Model, fid: i64) -> Result<ddc_geom::component::Family, ddc_model::Error> {
+pub(super) fn stored_family(m: &Model, fid: i64) -> Result<ddc_geom::component::Family, ddc_model::Error> {
     let mut f = m.family(fid)?;
     f.types = m
         .comp_types(fid)?
@@ -367,6 +421,9 @@ pub fn windows(ctx: &egui::Context, app: &mut EditorApp) {
             app.run(c);
         }
     }
+    if let Some(names) = with(|s| s.params_pick.take()) {
+        params_picker(ctx, &app.ed, ru, names);
+    }
     if let Some(d) = with(|s| s.params.take()) {
         params_window(ctx, &mut app.ed, &app.sh.theme, &app.sh.cat, u, d);
     }
@@ -566,6 +623,7 @@ pub fn load_family(ed: &mut crate::editor::Editor, name: &str, c: &Catalog) -> b
 }
 
 fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Catalog, u: Units, mut d: Draft) {
+    super::live_preview::clear_family();
     let st = params_status(&ed.model, &d, cat);
     let keep = match param_editor::window(ctx, theme, u, &mut d, &st) {
         None => Some(d),
@@ -585,7 +643,16 @@ fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Cata
             Some(fid.and_then(|id| stored_family(&ed.model, id).ok()).map_or(d, |f| Draft::from_family(&f)))
         }
         Some(param_editor::Outcome::Cancel) => None,
+        Some(param_editor::Outcome::Keep) => {
+            if let Ok(Some(fid)) = ed.model.family_id(&d.family) {
+                crate::family_keep::keep_soon(fid);
+            }
+            Some(d)
+        }
     };
+    if let Some(d) = keep.as_ref().filter(|_| st.dirty) {
+        super::live_preview::family(ed, d, cat);
+    }
     with(|s| s.params = keep);
 }
 
@@ -613,13 +680,13 @@ fn params_status(m: &Model, d: &Draft, c: &Catalog) -> param_editor::Status {
 
 /// What the parameter editor changed: parameter lines, and per type the cells that differ.
 #[derive(Default)]
-struct ParamSave {
-    params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
+pub(super) struct ParamSave {
+    pub(super) params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
     /// Type name, the parameters whose cell changed, their new values (none: the default again).
-    types: Vec<(String, Vec<String>, Vec<(String, ddc_geom::component::Value)>)>,
+    pub(super) types: Vec<(String, Vec<String>, Vec<(String, ddc_geom::component::Value)>)>,
 }
 
-fn save_plan(f: &ddc_geom::component::Family, d: &Draft, c: &Catalog) -> Result<ParamSave, String> {
+pub(super) fn save_plan(f: &ddc_geom::component::Family, d: &Draft, c: &Catalog) -> Result<ParamSave, String> {
     let base = Draft::from_family(f);
     let refused = |name: &str| c.tf("pe.rename_refused", &[("name", name)]);
     // rows are only ever added: the ones before keep their place, so a changed name is a rename
@@ -811,12 +878,17 @@ pub(crate) fn on_model_reset() {
     with(|s| {
         s.type_dlg = None;
         s.params = None;
+        s.params_pick = None;
         s.drafts_memo = None;
     });
+    super::live_preview::clear_family();
+    super::live_preview::clear_walls();
 }
 
 /// Discard on the project question: both windows close without writing, as Cancel does.
 pub(crate) fn discard_drafts() {
+    super::live_preview::clear_family();
+    super::live_preview::clear_walls();
     with(|s| {
         s.type_dlg = None;
         s.params = None;
@@ -2909,6 +2981,135 @@ mod tests {
         e.restore_revision(rev);
         assert_eq!(drafts_at(&e), (None, None), "the swap closed the dialog");
         assert_eq!(crate::project_ui::drafts::count(&e), 0);
+    }
+
+    #[test]
+    fn with_nothing_selected_the_person_says_which_family_by_a_click() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let names: Vec<String> = ddc_model::library().unwrap().into_iter().take(2).map(|f| f.name).collect();
+        for n in &names {
+            assert!(load_family(&mut e, n, &c));
+        }
+        with(|s| (s.params, s.params_pick) = (None, None));
+        start_params(&e);
+        assert!(with(|s| s.params.is_none() && s.params_pick.is_some()), "nothing is guessed");
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |events: Vec<Event>| {
+            let id = egui::Id::new("params_pick");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(n) = with(|s| s.params_pick.take()) {
+                    params_picker(ctx, &e, false, n);
+                }
+            })
+        };
+        for _ in 0..4 {
+            frame(vec![]);
+        }
+        let p = frame(vec![]);
+        let found = p.controls.iter().find(|x| x.label == names[1] && !x.clipped_out);
+        let pos = found.unwrap_or_else(|| panic!("no {:?}: {:?}", names[1], p.text)).rect.center();
+        let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(vec![Event::PointerMoved(pos)]);
+        frame(vec![btn(true)]);
+        frame(vec![btn(false)]);
+        assert_eq!(with(|s| s.params.take()).map(|d| d.family), Some(names[1].clone()));
+        assert!(with(|s| s.params_pick.is_none()));
+    }
+
+    #[test]
+    fn a_typed_size_is_drawn_before_apply_and_gone_after_discard() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let (t, type_name) = {
+            let t = &e.model.comp_types(fid).unwrap()[0];
+            (t.0, t.1.clone())
+        };
+        for i in 0..3 {
+            e.model.add_component(&ddc_model::CompSpec::at(e.level, t, i as f64 * 3.0, 0.0)).unwrap();
+        }
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        let cell = d
+            .rows
+            .iter()
+            .position(|r| !r.instance && r.formula.trim().is_empty() && r.kind == ddc_geom::component::Kind::Length)
+            .expect("a type length");
+        d.types.iter_mut().find(|x| x.0 == type_name).unwrap().1[cell] = "1234".into();
+        let step = e.top_entry();
+        super::super::live_preview::clear_walls();
+        with(|s| s.params = Some(d));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |e: &mut Editor, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let id = egui::Id::new("param_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(d) = with(|s| s.params.take()) {
+                    params_window(ctx, e, &theme, &c, Units::Metric, d);
+                }
+            })
+        };
+        let mut click = |e: &mut Editor, label: &str| {
+            for _ in 0..4 {
+                frame(e, vec![]);
+            }
+            let p = frame(e, vec![]);
+            let found = p.controls.iter().find(|x| x.label == label && !x.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(e, vec![Event::PointerMoved(pos)]);
+            frame(e, vec![btn(true)]);
+            frame(e, vec![btn(false)]);
+        };
+        click(&mut e, "Cancel");
+        assert_eq!(crate::interact::Interaction::preview(&e).0.len(), 3, "one outline per element");
+        assert_eq!(e.top_entry(), step, "nothing is written");
+        click(&mut e, "Discard");
+        assert!(crate::interact::Interaction::preview(&e).0.is_empty());
+        assert_eq!(e.top_entry(), step);
+    }
+
+    #[test]
+    fn keep_in_my_library_is_offered_for_a_saved_family_by_a_button() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut out = None;
+        let mut dirty = false;
+        let mut frame = |d: &mut Draft, out: &mut Option<param_editor::Outcome>, dirty: bool, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let st = param_editor::Status { in_project: true, dirty, elements: Some(0), families: vec![] };
+            let id = egui::Id::new("param_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(o) = param_editor::window(ctx, &theme, Units::Metric, d, &st) {
+                    *out = Some(o);
+                }
+            })
+        };
+        for _ in 0..4 {
+            frame(&mut d, &mut out, dirty, vec![]);
+        }
+        let p = frame(&mut d, &mut out, dirty, vec![]);
+        let found = p.controls.iter().find(|x| x.label == "Keep in my library" && !x.clipped_out);
+        let pos = found.unwrap_or_else(|| panic!("not offered: {:?}", p.text)).rect.center();
+        let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(&mut d, &mut out, dirty, vec![Event::PointerMoved(pos)]);
+        frame(&mut d, &mut out, dirty, vec![btn(true)]);
+        frame(&mut d, &mut out, dirty, vec![btn(false)]);
+        assert!(matches!(out, Some(param_editor::Outcome::Keep)));
+        dirty = true;
+        frame(&mut d, &mut out, dirty, vec![]);
+        let p = frame(&mut d, &mut out, dirty, vec![]);
+        assert!(!p.controls.iter().any(|x| x.label == "Keep in my library"), "not over unsaved values");
     }
 
     #[test]

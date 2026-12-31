@@ -124,6 +124,17 @@ impl MemberList {
         self.types.sort_by(|a, b| crate::schedule::natural(&a.name, &b.name).then(a.id.cmp(&b.id)));
         self.at = Some(ed.revision);
     }
+    /// Apply waits for the answer about pinned elements; true: close once answered.
+    pub ask_pinned: Option<bool>,
+    pinned_ok: bool,
+}
+
+/// The elements Apply would change, the pinned ones among them and the others.
+#[derive(Default)]
+pub struct Impact {
+    pub all: usize,
+    pub pinned: usize,
+    loose: Vec<(&'static str, i64)>,
 }
 
 /// Opens `d` in the dialog slot. A draft with unsaved edits is never replaced from outside:
@@ -314,6 +325,8 @@ impl TypeDraft {
             u,
             want: None,
             list: MemberList::default(),
+            ask_pinned: None,
+            pinned_ok: false,
         }
     }
 
@@ -357,6 +370,112 @@ impl TypeDraft {
             }
         });
         layers || vals
+    }
+
+    /// The edit reaches the elements of the type, not only its name.
+    fn shapes(&self, u: Units) -> bool {
+        match self.fam {
+            Fam::Wall | Fam::Slab => {
+                self.layers.len() != self.orig.len()
+                    || self.reordered()
+                    || self.layers.iter().zip(&self.orig).any(|(l, o)| {
+                        l.material.trim() != o.0 || self.layer_thickness(l, u).is_some_and(|t| (t - o.1).abs() > 1e-9)
+                    })
+            }
+            Fam::Member | Fam::Mep => self.vals != self.porig,
+        }
+    }
+
+    fn kind_of(&self) -> Option<ddc_model::TypeKind> {
+        match self.fam {
+            Fam::Wall => Some(ddc_model::TypeKind::Wall),
+            Fam::Slab => Some(ddc_model::TypeKind::Slab),
+            Fam::Member => Some(ddc_model::TypeKind::Member),
+            Fam::Mep => None,
+        }
+    }
+
+    pub fn impact(&self, m: &Model, u: Units) -> Impact {
+        if !self.editable() || !self.shapes(u) {
+            return Impact::default();
+        }
+        let all: Vec<(&'static str, i64)> = match self.kind_of() {
+            Some(kind) => m.instances_of(ddc_model::TypeRef::new(kind, self.id)).unwrap_or_default(),
+            // the runs whose size group changed
+            None => self
+                .vals
+                .iter()
+                .zip(&self.porig)
+                .zip(&self.groups)
+                .filter(|((v, o), _)| v.trim() != o.trim())
+                .flat_map(|(_, (d, sh, w, h))| {
+                    let mut ids: Vec<i64> = vec![];
+                    if let Ok(mut st) = m
+                        .sql()
+                        .prepare("SELECT id FROM mep_run WHERE system=?1 AND domain=?2 AND shape=?3 AND w=?4 AND h=?5")
+                    {
+                        if let Ok(rows) = st.query_map(rusqlite::params![self.id, d, sh, w, h], |r| r.get(0)) {
+                            ids.extend(rows.flatten());
+                        }
+                    }
+                    ids.into_iter().map(|id| ("mep_run", id))
+                })
+                .collect(),
+        };
+        let n = all.len();
+        let loose: Vec<(&'static str, i64)> =
+            all.into_iter().filter(|(t, id)| !m.is_pinned(t, *id).unwrap_or(false)).collect();
+        Impact { all: n, pinned: n - loose.len(), loose }
+    }
+
+    /// The edit on a copy of the type, which only `loose` move to: one operation.
+    fn copy_op(&self, u: Units, ru: bool, name: String, loose: Vec<(&'static str, i64)>) -> Result<OpFn, String> {
+        let kind = self.kind_of().ok_or("a route system cannot be copied")?;
+        let from: Vec<Option<i64>> = self.layers.iter().map(|l| l.from).collect();
+        let layers = if self.fam == Fam::Member { vec![] } else { self.layer_specs(u, ru)? };
+        let member = if self.fam == Fam::Member { Some(self.member_edit(u, ru)?) } else { None };
+        let id = self.id;
+        let mut by: std::collections::BTreeMap<&'static str, Vec<i64>> = Default::default();
+        for (table, x) in loose {
+            by.entry(table).or_default().push(x);
+        }
+        Ok(OpFn(Arc::new(move |m: &mut Model| {
+            let t = m.duplicate_type_ref(ddc_model::TypeRef::new(kind, id), &name)?;
+            match &member {
+                Some((shape, mat)) => m.set_member_type(t.id, &name, shape, mat)?,
+                None if kind == ddc_model::TypeKind::Wall => m.set_wall_type_layers_from(t.id, &name, &layers, &from)?,
+                None => {
+                    let ed = slab_edit(name.clone(), &layers);
+                    let target = crate::elem::type_edit::Target::Type(t);
+                    let c = crate::elem::type_edit::check(m, target, &ed).map_err(ddc_model::Error::Invalid)?;
+                    crate::elem::type_edit::apply(m, &c).map(|_| ())?;
+                }
+            }
+            for (table, ids) in &by {
+                m.set_elements_type(table, ids, t.id)?;
+            }
+            Ok(())
+        })))
+    }
+
+    fn member_edit(&self, u: Units, ru: bool) -> Result<(MemberShape, String), String> {
+        let bad = |what: &str| crate::tr_lang(ru, "type_dialog.typedial.bad_value", &[("what", what)]);
+        let mat = self.vals.first().map(|s| s.trim().to_string()).unwrap_or_default();
+        if mat.is_empty() {
+            return Err(bad(crate::tr_str(ru, "type_dialog.typedial.material")));
+        }
+        let mut text = self.kind.clone();
+        for (i, v) in self.vals.iter().enumerate().skip(1) {
+            let was = self.member_was.get(i - 1).copied();
+            let x = crate::units::kept(v, was, |x| edit_length(x, self.u))
+                .or_else(|| parse_edit_length(v, u))
+                .filter(|x| x.is_finite() && *x > 0.0)
+                .ok_or_else(|| bad(v))?;
+            text.push_str(&format!(" {x}"));
+        }
+        let shape = MemberShape::parse(&text).ok_or_else(|| bad(&text))?;
+        shape.check()?;
+        Ok((shape, mat))
     }
 
     /// Insert a layer below `i` (same material, 10 mm); false when out of range or full.
@@ -513,21 +632,7 @@ impl TypeDraft {
                     return Ok(None);
                 }
                 // the same path as the AI tool `edit_type`
-                let ed = crate::elem::type_edit::TypeEdit {
-                    name: Some(name),
-                    layers: Some(
-                        ls.iter()
-                            .map(|l| crate::elem::type_edit::LayerIn {
-                                material: l.material.clone(),
-                                thickness_mm: l.thickness * 1000.0,
-                                function: None,
-                                wrap: None,
-                            })
-                            .collect(),
-                    ),
-                    allow_pinned: true,
-                    ..Default::default()
-                };
+                let ed = slab_edit(name, &ls);
                 let t = crate::elem::type_edit::Target::Type(ddc_model::TypeRef::new(ddc_model::TypeKind::Slab, id));
                 OpFn(Arc::new(move |m: &mut Model| {
                     let c = crate::elem::type_edit::check(m, t, &ed).map_err(ddc_model::Error::Invalid)?;
@@ -538,25 +643,7 @@ impl TypeDraft {
                 if name == self.orig_name && self.vals == self.porig {
                     return Ok(None);
                 }
-                let mat = self
-                    .vals
-                    .first()
-                    .map(|s| s.trim().to_string())
-                    .unwrap_or_default();
-                if mat.is_empty() {
-                    return Err(bad(crate::tr_str(ru, "type_dialog.typedial.material")));
-                }
-                let mut text = self.kind.clone();
-                for (i, v) in self.vals.iter().enumerate().skip(1) {
-                    let was = self.member_was.get(i - 1).copied();
-                    let x = crate::units::kept(v, was, |x| edit_length(x, self.u))
-                        .or_else(|| parse_edit_length(v, u))
-                        .filter(|x| x.is_finite() && *x > 0.0)
-                        .ok_or_else(|| bad(v))?;
-                    text.push_str(&format!(" {x}"));
-                }
-                let shape = MemberShape::parse(&text).ok_or_else(|| bad(&text))?;
-                shape.check()?;
+                let (shape, mat) = self.member_edit(u, ru)?;
                 OpFn(Arc::new(move |m: &mut Model| {
                     m.set_member_type(id, &name, &shape, &mat)
                 }))
@@ -754,9 +841,62 @@ impl TypeDraft {
     }
 }
 
+fn slab_edit(name: String, ls: &[LayerSpec]) -> crate::elem::type_edit::TypeEdit {
+    let layer = |l: &LayerSpec| crate::elem::type_edit::LayerIn {
+        material: l.material.clone(),
+        thickness_mm: l.thickness * 1000.0,
+        function: None,
+        wrap: None,
+    };
+    crate::elem::type_edit::TypeEdit {
+        name: Some(name),
+        layers: Some(ls.iter().map(layer).collect()),
+        // the dialog asks about pinned elements before it gets here
+        allow_pinned: true,
+        ..Default::default()
+    }
+}
+
+/// Applies the draft to a copy of the type that the unpinned elements move to.
+fn apply_loose(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
+    let u = ed.tool.units;
+    let loose = d.impact(&ed.model, u).loose;
+    let n = loose.len();
+    let taken = types_of(&ed.model, d.fam);
+    let free = |x: &str| taken.iter().all(|t| t.1 != x);
+    let typed = d.name.trim().to_string();
+    let name = if free(&typed) {
+        typed
+    } else {
+        (2..).map(|i| format!("{typed} {i}")).find(|x| free(x)).unwrap_or_else(|| typed.clone())
+    };
+    let r = d.copy_op(u, ru, name.clone(), loose).and_then(|f| ed.run_op(f).map_err(|e| e.to_string()));
+    match r {
+        Ok(_) => {
+            ed.status = Some(crate::tr_lang(ru, "fam_params.changed", &[("n", &n.to_string())]));
+            if let Some(id) = types_of(&ed.model, d.fam).iter().find(|t| t.1 == name).map(|t| t.0) {
+                let st = d.structure;
+                *d = TypeDraft::load(&ed.model, d.fam, id, u);
+                d.structure = st;
+            }
+            true
+        }
+        Err(e) => {
+            d.error = Some(e);
+            false
+        }
+    }
+}
+
 /// Apply the draft: one model operation; the draft is reloaded from the model.
 pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
     let u = ed.tool.units;
+    // pinned elements are not moved without being asked about
+    if !std::mem::take(&mut d.pinned_ok) && d.impact(&ed.model, u).pinned > 0 {
+        d.ask_pinned = Some(false);
+        return false;
+    }
+    d.ask_pinned = None;
     if d.fam != Fam::Wall || d.layers.len() != d.orig.len() || d.reordered() {
         let r = d.op(u, ru).and_then(|f| match f {
             None => Ok(false),
@@ -997,6 +1137,9 @@ pub fn window(
         0 => "OK".to_owned(),
         n => crate::tr_lang(ru, "wall_type.wt.apply_n", &[("n", n.to_string().as_str())]),
     };
+    let (mut all, mut loose, mut keep_editing) = (false, false, false);
+    let impact = counted(ctx, ed, d, u);
+    super::live_preview::clear_walls();
     // the full name stays in the Name field below; a long one must not widen the title bar
     let title = format!(
         "{} — {}: {}",
@@ -1203,6 +1346,19 @@ pub fn window(
             if let Some(e) = &d.error {
                 kit::error_note(ui, e);
             }
+            if d.ask_pinned.is_some() && impact.pinned > 0 {
+                ui.label(crate::tr_lang(ru, "fam_params.pinned", &[("n", &impact.pinned.to_string())]));
+                ui.horizontal_wrapped(|ui| {
+                    let mut button = |ui: &mut egui::Ui, key: &'static str| {
+                        widgets::Button::secondary(crate::tr_str(ru, key)).show(ui, th).clicked()
+                    };
+                    all = button(ui, "fam_params.pinned_all");
+                    if d.fam != Fam::Mep && !impact.loose.is_empty() {
+                        loose = button(ui, "fam_params.pinned_skip");
+                    }
+                    keep_editing = button(ui, "pe.keep");
+                });
+            }
             kit::dialog_footer(ui, |ui| {
                 ok = kit::primary_action_table(ui, ok_text.as_str(), None);
                 if kit::cancel_button(ui, crate::tr_str(ru, "type_dialog.typedial.cancel")).clicked() {
@@ -1210,7 +1366,13 @@ pub fn window(
                 }
                 let r = ui
                     .add_enabled_ui(d.editable(), |ui| {
-                        widgets::Button::secondary(crate::tr_str(ru, "type_dialog.typedial.apply")).show(ui, th)
+                        // the count stands on the button before anything changes
+                        let label = if impact.all > 0 {
+                            crate::tr_lang(ru, "pe.apply_n", &[("n", &impact.all.to_string())])
+                        } else {
+                            crate::tr_str(ru, "type_dialog.typedial.apply").to_string()
+                        };
+                        widgets::Button::secondary(&label).show(ui, th)
                     })
                     .inner;
                 apply_now = r
@@ -1228,6 +1390,24 @@ pub fn window(
     if ok || apply_now {
         let done = apply(ed, d, ru);
         if ok && done {
+            keep = false;
+        }
+        if ok && !done {
+            d.ask_pinned = d.ask_pinned.map(|_| true);
+        }
+    }
+    if keep_editing || impact.pinned == 0 {
+        d.ask_pinned = d.ask_pinned.filter(|_| ok || apply_now);
+    }
+    if all || loose {
+        let then_close = d.ask_pinned.take() == Some(true);
+        let done = if all {
+            d.pinned_ok = true;
+            apply(ed, d, ru)
+        } else {
+            apply_loose(ed, d, ru)
+        };
+        if done && then_close {
             keep = false;
         }
     }
@@ -1251,7 +1431,28 @@ pub fn window(
     if let Some(t) = switch.or_else(|| pending(ctx)) {
         keep = leave(ctx, th, ru, ed, d, t, u);
     }
+    // the walls at their new thickness, before anything is written
+    if keep && d.fam == Fam::Wall {
+        let was: f64 = d.orig.iter().map(|l| l.1).sum();
+        if let Some(t) = d.total(u).filter(|t| *t > 0.0 && (*t - was).abs() > 1e-6) {
+            super::live_preview::walls(ed.wall_type_ghost(d.id, t));
+        }
+    }
     keep
+}
+
+/// [`TypeDraft::impact`], counted once per edit: every element of the type is asked for its pin.
+fn counted(ctx: &egui::Context, ed: &Editor, d: &TypeDraft, u: Units) -> Arc<Impact> {
+    type Key = (i64, &'static str, bool, Vec<bool>, (u64, u64));
+    let changed = d.vals.iter().zip(&d.porig).map(|(a, b)| a != b).collect();
+    let key: Key = (d.id, d.fam.label(false), d.shapes(u), changed, ed.cache_key());
+    let at = egui::Id::new("ddc.type_dialog.impact");
+    if let Some(x) = ctx.data(|c| c.get_temp::<(Key, Arc<Impact>)>(at)).filter(|x| x.0 == key) {
+        return x.1;
+    }
+    let x = Arc::new(d.impact(&ed.model, u));
+    ctx.data_mut(|c| c.insert_temp(at, (key, x.clone())));
+    x
 }
 
 fn pending_id() -> egui::Id {
@@ -1836,6 +2037,59 @@ mod tests {
     #[test]
     fn tests_use_the_kit_for_units() {
         assert_eq!(kit::split_unit("380 mm"), ("380", "mm"));
+    }
+
+    #[test]
+    fn a_pinned_wall_is_asked_about_and_left_with_its_type_by_the_button() {
+        use egui::{Event, Modifiers, PointerButton};
+        crate::set_ui_lang(ddc_ui::i18n::Lang::En);
+        let mut e = ed();
+        let u = e.tool.units;
+        let wt = types_of(&e.model, Fam::Wall)[0].0;
+        let level = e.level;
+        let walls: Vec<i64> = [0.0, 3.0, 6.0]
+            .into_iter()
+            .map(|y| {
+                let w = ddc_model::WallSpec { a: (0.0, y), b: (4.0, y), level, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+                e.model.add_wall(&w).unwrap()
+            })
+            .collect();
+        e.model.pin(&[("wall", walls[0])]).unwrap();
+        let mut d = TypeDraft::load(&e.model, Fam::Wall, wt, u);
+        d.layers[0].thickness = edit_length(0.5, u);
+        let cat = ddc_ui::Catalog::new(crate::flag_lang(false));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |e: &mut Editor, d: &mut TypeDraft, events: Vec<Event>| {
+            let theme = Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let id = egui::Id::new("type_properties");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1366.0, 900.0), events, &mut |ctx: &egui::Context| {
+                window(ctx, &theme, &cat, false, e, d);
+            })
+        };
+        let mut click = |e: &mut Editor, d: &mut TypeDraft, label: &str| {
+            for _ in 0..4 {
+                frame(e, d, vec![]);
+            }
+            let p = frame(e, d, vec![]);
+            let found = p.controls.iter().find(|c| c.label == label && !c.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(e, d, vec![Event::PointerMoved(pos)]);
+            frame(e, d, vec![btn(true)]);
+            frame(e, d, vec![btn(false)]);
+        };
+        let type_of = |e: &Editor, w: i64| -> i64 {
+            e.model.sql().query_row("SELECT wtype FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap()
+        };
+        click(&mut e, &mut d, "Apply (elements: 3)");
+        assert!(d.ask_pinned.is_some(), "nothing is written before the question");
+        assert!(d.dirty(&e.model));
+        click(&mut e, &mut d, "Without pinned");
+        assert_eq!(type_of(&e, walls[0]), wt, "the pinned wall keeps its type");
+        let copy = type_of(&e, walls[1]);
+        assert!(copy != wt && type_of(&e, walls[2]) == copy, "the others moved to one copy");
+        e.undo();
+        assert_eq!(walls.iter().map(|&w| type_of(&e, w)).collect::<Vec<_>>(), vec![wt; 3], "one undo step");
     }
 
     #[test]

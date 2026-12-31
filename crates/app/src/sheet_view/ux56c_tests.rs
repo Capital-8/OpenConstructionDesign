@@ -222,6 +222,18 @@ fn publish_pdf_is_found_by_name_and_runs_sheet_export() {
     }
 }
 
+#[test]
+fn a_new_sheet_modelled_on_a_generated_one_is_not_part_of_the_set() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let mut def = SheetDef::new("A-101", "Plan");
+    def.fields.insert(ddc_model::DSET_FIELD.into(), "plan:1".into());
+    def.fields.insert(ddc_model::DSET_CONTENT.into(), "roof".into());
+    def.fields.insert("company".into(), "ACME".into());
+    let id = ed.model.add_sheet(&def).unwrap();
+    let got = Props::new_with(&ed, false, Some(id)).def.fields;
+    assert_eq!(got.keys().collect::<Vec<_>>(), ["company"]);
+}
+
 /// An empty new sheet leads on to the ready drawing set; an existing sheet does not ask again.
 #[test]
 fn a_new_sheet_leads_to_the_drawing_set() {

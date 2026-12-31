@@ -961,9 +961,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     let Some((phases, e, current)) = got else {
         return;
     };
-    if !crate::ui_kit::heading(ui, crate::tr_str(ru, "phui.props")) {
-        return;
-    }
+    let Some(mut rows_ui) = crate::ui_kit::section(ui, crate::tr_str(ru, "phui.props")) else { return };
+    let ui = rows_ui.ui();
     let (mut c, mut d) = (e.created, e.demolished);
     let (mut set_c, mut set_d) = (false, false);
     crate::ui_kit::props(ui, "sel.phase", |ui| {

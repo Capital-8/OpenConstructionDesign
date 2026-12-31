@@ -116,10 +116,15 @@ fn an_agent_sees_exports_and_saves_without_a_shell() {
     let pdf = std::fs::read(d.join("exports").join("house.pdf")).unwrap();
     let pages = pdf.windows(12).filter(|w| w.starts_with(b"/Type /Page") && w[11] != b's').count();
     assert_eq!(pages, 2);
+    let (err, text) = s.text("export_dwg", json!({"path": "house.dwg"}));
+    assert!(!err, "{text}");
+    assert!(std::fs::read(d.join("exports").join("house.dwg")).unwrap().starts_with(b"AC1015"));
+    let (err, text) = s.text("export_dwg", json!({"sheets": ["Z-9"], "path": "none.dwg"}));
+    assert!(err && text.contains("no sheet has the number Z-9") && !d.join("exports").join("none.dwg").exists(), "{text}");
     let (err, text) = s.text("export_ifc", json!({"file": "../out.ifc"}));
     assert!(err && text.contains("plain file name") && !d.join("out.ifc").exists(), "{text}");
     // nothing sends a client to a command line
-    for (name, args) in [("create_elements", json!({"nonsense": 1})), ("render_sheet", json!({})), ("export_dwg", json!({})), ("export_schedule", json!({})), ("family_export", json!({}))] {
+    for (name, args) in [("create_elements", json!({"nonsense": 1})), ("render_sheet", json!({})), ("export_schedule", json!({})), ("family_export", json!({}))] {
         let (err, text) = s.text(name, args);
         assert!(err && !text.contains("ddc "), "{name}: {text}");
     }

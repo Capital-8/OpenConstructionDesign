@@ -27,6 +27,8 @@ pub(crate) mod library_card;
 pub(crate) mod library_fav;
 #[path = "library_win.rs"]
 pub(crate) mod library_win;
+#[path = "live_preview.rs"]
+pub(crate) mod live_preview;
 #[path = "opt_ctx.rs"]
 pub(super) mod opt_ctx;
 #[path = "param_editor.rs"]
@@ -1268,9 +1270,8 @@ impl EditorApp {
                     new_type = Some(id);
                 }
                 edit_type = edit;
-                if !open {
-                    return;
-                }
+                let Some(mut rows_ui) = ui_kit::rows_of(ui, open, "wall.size") else { return };
+                let ui = rows_ui.ui();
                 if straight {
                     let id = egui::Id::new(("props.wall.length", w.id));
                     new_len = ui_kit::kv_opt(ui, id, &c.t("props.length"), Some(len), kind, 0.02, crate::units::MAX_LEN, unit_label(u), &tip, "");
@@ -1290,7 +1291,8 @@ impl EditorApp {
                     (k_layers.as_str(), t.layers.len().to_string()),
                 ]
             });
-            if open {
+            if let Some(mut rows_ui) = ui_kit::rows_of(ui, open, "wall.more") {
+                let ui = rows_ui.ui();
                 crate::geom_props::show(ui, ed, "wall", w.id);
                 crate::wall_ext_ui::show(ui, ed, w.id);
                 crate::wall_ext_ui::show_top(ui, ed, w.id);
@@ -1324,7 +1326,8 @@ impl EditorApp {
                     ],
                 );
             }
-            if ui_kit::heading(ui, &c.t("props.instance")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, &c.t("props.instance")) {
+                let ui = rows_ui.ui();
                 let rev = ed.revision;
                 let (_, _, mut num, mut name) = match self.chrome.room_edit.take() {
                     Some(b) if b.0 == r.id && b.1 == rev => b,
@@ -3173,7 +3176,8 @@ fn props_multi(
             let ch = vals.common_height.clone();
             let (mut new_t, mut new_h) = (None, None);
             let mut edit_type = false;
-            if ui_kit::heading(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, crate::tr_str(ru, "type_dialog.panels.instance")) {
+                let ui = rows_ui.ui();
                 ui_kit::props(ui, "sel.multi", |ui| {
                     let rows = type_items::items(&ed.types, u, ru);
                     let (pick, edit) = type_items::props_type_row(
@@ -3219,7 +3223,8 @@ fn props_multi(
                 ),
             ];
             let affects = ct.and_then(|id| type_affects(ui, ed, id));
-            if ui_kit::heading(ui, &c.t("props.type_head")) {
+            if let Some(mut rows_ui) = ui_kit::section(ui, &c.t("props.type_head")) {
+                let ui = rows_ui.ui();
                 prop_rows::type_block(ui, th, c, &rows, affects);
             }
             if edit_type {

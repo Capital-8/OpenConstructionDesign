@@ -1150,6 +1150,29 @@ fn the_frame_of_a_callout_stops_at_a_text() {
     assert!(!over && s.marks.len() > from + 10);
 }
 
+/// Texts at all eight places next to the corners of a frame: its bubble goes further off.
+#[test]
+fn the_bubble_of_a_callout_goes_to_a_free_place() {
+    let mut s = a3_gost(&plan());
+    s.marks.clear();
+    let (sc, mc, k) = s.transforms[0];
+    let at = |p: [f64; 2]| [mc[0] + (p[0] - sc[0]) * k, mc[1] + (p[1] - sc[1]) * k];
+    let (a, b) = ([150.0, 130.0], [250.0, 180.0]);
+    for x in [a[0] - 6.0, a[0] + 4.0, b[0] - 6.0, b[0] + 4.0] {
+        for y in [a[1] - 6.0, a[1] + 4.0, b[1] - 6.0, b[1] + 4.0] {
+            s.marks.push((Some(0), Mark::Text { pos: [x, y], h: 2.5, rot: 0.0, s: "1".into(), rgb: None, layer: TAGS }));
+        }
+    }
+    let texts: Vec<[f64; 4]> = s.marks.iter().map(|(_, m)| dset::mark_box(m)).collect();
+    let view = ddc_model::ViewRef::Plan { level: 1, cut: 1.2 };
+    let on = ddc_model::ViewportDef { sheet: 1, view, scale: 50.0, center: (0.0, 0.0), crop: None, title: String::new() };
+    let (p, q) = (at(a), at(b));
+    let part = Callout { view, crop: [p[0], p[1], q[0], q[1]], detail: "1".into(), sheet: 2, viewport: 7, sheet_number: "A-2".into() };
+    dset_callout::draw(&mut s, 0, 1, &on, &[1], &[part], [0.0, 0.0, 420.0, 297.0]);
+    let r = s.links.last().unwrap().rect;
+    assert!(texts.iter().all(|t| t[2] <= r[0] || r[0] + r[2] <= t[0] || t[3] <= r[1] || r[1] + r[3] <= t[1]), "{r:?}");
+}
+
 /// A partition of 100 mm cut by a plan and by a section, with an edge seen behind it: on the sheet
 /// and in its PDF the wall is drawn at the full cut weight, the edge lighter.
 #[test]
@@ -1329,4 +1352,36 @@ fn a_room_too_small_for_its_name_has_a_leader() {
     let at = [sc[0] + (2.95 - mc[0]) / k, sc[1] + (2.0 - mc[1]) / k];
     let tied = |m: &Mark| matches!(m, Mark::Line { pts, layer: TAGS, .. } if pts.len() == 2 && (pts[0][0] - at[0]).hypot(pts[0][1] - at[1]) < 1e-6);
     assert!(s.marks.iter().any(|(_, m)| tied(m)), "no leader");
+}
+
+/// A tag placed by hand is printed where it was put, and a tag drawn before it makes room.
+#[test]
+fn a_tag_keeps_off_the_tag_placed_by_hand_that_is_drawn_after_it() {
+    let (mut v, _) = plan_model();
+    v.prims.retain(|p| !matches!(p, ViewPrim::Dim { .. }));
+    let head = (1.45, 0.9);
+    for (id, mark, hand) in [(4, "D4", false), (5, "D5", true)] {
+        let spec = ddc_model::TagSpec { level: 1, host: ddc_model::TagHost::Opening(id), offset: (0.0, 0.8), leader: false };
+        let text = ddc_model::TagText { mark: mark.into(), ..Default::default() };
+        let tag = ddc_model::Tag { id, spec, cat: TagCat::Door, anchor: (1.45, 0.1), head, text, hand, elbow: None, orient: Default::default(), angle: 0.0 };
+        v.prims.push(ViewPrim::Tag { tag });
+    }
+    let s = plan_at(&v, 50.0);
+    let frames: Vec<[f64; 4]> = s
+        .marks
+        .iter()
+        .filter_map(|(_, m)| match m {
+            Mark::Line { pts, closed: true, layer: TAGS, .. } if pts.len() == 4 => {
+                Some(pts.iter().fold([f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY], |b, p| {
+                    [b[0].min(p[0]), b[1].min(p[1]), b[2].max(p[0]), b[3].max(p[1])]
+                }))
+            }
+            _ => None,
+        })
+        .collect();
+    let [a, b] = frames[..] else { panic!("{frames:?}") };
+    let (sc, mc, k) = s.transforms[0];
+    let at = [sc[0] + (head.0 - mc[0]) / k, sc[1] + (head.1 - mc[1]) / k];
+    assert!(((b[0] + b[2]) / 2.0 - at[0]).abs() < 1e-6 && ((b[1] + b[3]) / 2.0 - at[1]).abs() < 1e-6, "moved from {at:?} to {b:?}");
+    assert!(a[2] <= b[0] || b[2] <= a[0] || a[3] <= b[1] || b[3] <= a[1], "{a:?} over {b:?}");
 }

@@ -497,8 +497,8 @@ impl SectionView {
         vis: &crate::isolate::Vis,
         ms: &mut Option<crate::tools::measure::MeasureTool>,
     ) {
-        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         if self.fitted != Some(id) || self.scale <= 0.0 {
             self.fit(ed, id, rect.size());
         }
@@ -525,6 +525,7 @@ impl SectionView {
         if ui.input(|i| i.key_pressed(egui::Key::Escape))
             && crate::ui_kit::canvas_owns_keys(ui.ctx())
             && !crate::shell::pane_focus::keys_taken(ui.ctx())
+            && !crate::shell::pane_focus::focus_on_another(&resp)
         {
             if self.edit.dragging() {
                 self.edit.cancel();
@@ -542,7 +543,8 @@ impl SectionView {
             }
         }
         if let Some(m) = ms.as_mut().filter(|_| self.plan_level.is_none()) {
-            if crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
+            let mine = !crate::shell::pane_focus::focus_on_another(&resp);
+            if mine && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 for e in ui.input(|i| i.events.clone()) {
                     match e {
                         egui::Event::Copy => {
@@ -559,7 +561,7 @@ impl SectionView {
             }
         }
         let level_tool = self.level_tool && self.plan_level.is_none();
-        if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+        if level_tool && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
             for e in ui.input(|i| i.events.clone()) {
                 match e {
                     egui::Event::Text(s) => {
@@ -771,7 +773,7 @@ impl SectionView {
         if let Some(h) = hover.filter(|_| pro) {
             self.tab.moved(h.x, h.y);
             let idle = plan_level.is_none() && !level_tool && !ed.opening_mode && ms.is_none();
-            if idle && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !ui.ctx().wants_keyboard_input() {
+            if idle && crate::ui_kit::canvas_owns_keys(ui.ctx()) && !crate::shell::pane_focus::keys_taken(ui.ctx()) {
                 if let Some(back) = crate::plan_view::idle_tab(ui) {
                     self.tab.step(h.x, h.y, back, || under(h));
                 }

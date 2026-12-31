@@ -145,7 +145,7 @@ pub(crate) fn idle_tab_strip(ctx: &egui::Context, events: &mut Vec<egui::Event>)
     st.back = None;
     let over = st.over.is_some_and(|n| n + 1 >= ctx.cumulative_pass_nr());
     let tab = events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Tab, .. }));
-    if tab && over && crate::nav_scheme::is_pro() && crate::ui_kit::canvas_owns_keys(ctx) && !ctx.wants_keyboard_input() {
+    if tab && over && crate::nav_scheme::is_pro() && crate::ui_kit::canvas_owns_keys(ctx) && !crate::shell::pane_focus::keys_taken(ctx) {
         events.retain(|e| match e {
             egui::Event::Key { key: egui::Key::Tab, pressed, modifiers, .. } if !modifiers.command && !modifiers.alt => {
                 if *pressed {
@@ -181,7 +181,7 @@ pub fn tab_guard_on(a: &crate::shell::EditorApp, ctx: &egui::Context) -> bool {
     !a.view3d
         && (a.ed.tool_armed() || a.ed.opening_mode)
         && crate::ui_kit::canvas_owns_keys(ctx)
-        && !ctx.wants_keyboard_input()
+        && !crate::shell::pane_focus::keys_taken(ctx)
 }
 
 pub fn tab_strip(ctx: &egui::Context, on: bool, events: &mut Vec<egui::Event>) {
@@ -545,9 +545,9 @@ impl PlanView {
         ed.room_labels = (ed.level, std::mem::take(&mut self.room_boxes));
         // typed canvas text is read in the language this view is shown in
         ed.tool.mark = crate::units::flag_mark(crate::ui_is_ru());
-        let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { Sense::click_and_drag() };
+        let sense = if canvas_locked(ui.ctx()) { Sense::hover() } else { crate::shell::pane_focus::CANVAS };
         let (rect, resp) = ui.allocate_exact_size(ui.available_size(), sense);
-        crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
+        crate::shell::pane_focus::land_canvas(ui, &resp);
         // bottom-left HUD: view name, scale, fit chip; the scale bar shares its baseline
         let hud_p = ui.painter().clone();
         let bar_len = scale_bar_len(self.scale, self.units);
@@ -699,7 +699,7 @@ impl PlanView {
         if let Some(h) = hover {
             self.pcycle.moved(h.x, h.y);
             let keys_free = crate::ui_kit::canvas_owns_keys(ui.ctx())
-                && !ui.ctx().wants_keyboard_input()
+                && !crate::shell::pane_focus::keys_taken(ui.ctx())
                 && !ed.tool_armed()
                 && !ed.opening_mode
                 && !self.b.busy(ed);
@@ -868,7 +868,7 @@ impl PlanView {
             || self.dims.drag.is_some()
             || !self.tag_sel.ids.is_empty()
             || self.tag_sel.drag.is_some();
-        if free && !ui.ctx().wants_keyboard_input() && !self.b.busy(ed) && dim_keys {
+        if free && !crate::shell::pane_focus::keys_taken(ui.ctx()) && !self.b.busy(ed) && dim_keys {
             let dragging = self.dims.drag.is_some() || self.tag_sel.drag.is_some();
             if !dragging && self.ann_menu.is_none() && crate::modify_tools::tag_hand::menu_key(ui) {
                 self.ann_menu = crate::modify_tools::tag_hand::key_anchor(ed, &self.tag_sel, &self.dims)
@@ -895,16 +895,18 @@ impl PlanView {
         // an Esc that takes the focus from a text field (the click bar) is the field's alone
         let typed_id = egui::Id::new("plan.typed_last_frame");
         let typed_before = ui.ctx().data(|d| d.get_temp::<bool>(typed_id)).unwrap_or(false);
-        let typing_now = ui.ctx().wants_keyboard_input();
+        let typing_now = crate::shell::pane_focus::keys_taken(ui.ctx());
         ui.ctx().data_mut(|d| d.insert_temp(typed_id, typing_now));
-        if free && !ui.ctx().wants_keyboard_input() && !self.b.active() {
+        if free && !crate::shell::pane_focus::keys_taken(ui.ctx()) && !self.b.active() {
             if let Some(m) = self.drawings.grip_keys(ui) {
                 ed.status = Some(m);
             }
-            if !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
+            // the arrows of another focused drawing are its own; the tool and the selection are shared
+            let arrows = !crate::shell::pane_focus::focus_on_another(&resp);
+            if arrows && !ed.selection.is_empty() && !crate::interact::sessions::owns_selection(ed) {
                 crate::nav_keys::note_nudge(ui.ctx());
             }
-            self.keys(ui, ed, typed_before);
+            self.keys(ui, ed, typed_before, arrows);
         }
 
         let full = ui.painter_at(rect);
@@ -957,7 +959,7 @@ impl PlanView {
         let full_axes = plan_hud::full_axes(
             ed.axes_pref,
             ui.input(|i| i.key_down(plan_hud::FULL_AXES_KEY)),
-            ui.ctx().wants_keyboard_input(),
+            crate::shell::pane_focus::keys_taken(ui.ctx()),
         );
         plan_hud::paint_axes(&painter, rect, o, t, full_axes);
         crate::site_ctx::paint(&painter, rect, ed, t, &to_s);
@@ -1712,6 +1714,14 @@ impl PlanView {
                 painter.add(egui::Shape::line(pts, st));
             }
         };
+        // the cut passes above or below: dashed in the closed wall
+        for (id, l) in ed.off_cut_lines() {
+            let col = if selset.contains(&Sel::Opening(id)) { ov.selection } else { self.b.vis.gfx.line(Sel::Opening(id), t.projected) };
+            for [a, b] in l {
+                let st = Stroke::new(t.lw[2], col);
+                painter.extend(egui::Shape::dashed_line(&[to_s(a), to_s(b)], st, overlay::GHOST_DASH.0, overlay::GHOST_DASH.1));
+            }
+        }
         for (id, mut sym) in ed.opening_symbols() {
             if ed.shaped.contains(&id) {
                 // the wall is drawn with its real hole
@@ -2160,7 +2170,7 @@ impl PlanView {
         false
     }
 
-    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool) {
+    fn keys(&self, ui: &mut egui::Ui, ed: &mut Editor, field_esc: bool, arrows: bool) {
         let evs = ui.input_mut(|i| {
             // Tab cycles snaps, not focus
             let tab = i.consume_key(egui::Modifiers::NONE, egui::Key::Tab);
@@ -2220,7 +2230,7 @@ impl PlanView {
                             }
                         }
                         egui::Key::ArrowLeft | egui::Key::ArrowRight | egui::Key::ArrowUp
-                        | egui::Key::ArrowDown => {
+                        | egui::Key::ArrowDown if arrows => {
                             let (dx, dy) = match key {
                                 egui::Key::ArrowLeft => (-1, 0),
                                 egui::Key::ArrowRight => (1, 0),

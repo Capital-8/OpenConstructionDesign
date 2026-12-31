@@ -529,16 +529,60 @@ impl SheetDrawing {
     /// has the room colours of an area plan, which end with the model.
     pub(super) fn clip_view(&mut self, k: usize, r: [f64; 4], more: f64, areas: bool) {
         let wide = [r[0] - more, r[1] - more, r[2] + 2.0 * more, r[3] + 2.0 * more];
-        let marks = std::mem::take(&mut self.marks);
+        let mut marks = std::mem::take(&mut self.marks);
+        // the frame of a tag the edge cuts goes whole, with its words and the leader drawn after it
+        let cut: Vec<[f64; 4]> = marks
+            .iter()
+            .filter_map(|(v, m)| match m {
+                Mark::Line { pts, closed: true, layer: TAGS, .. } if *v == Some(k) => Some((super::dset::mark_box(m), pts)),
+                _ => None,
+            })
+            .filter(|(b, pts)| b[2] - b[0] < 30.0 && b[3] - b[1] < 30.0 && pts.iter().any(|&p| inside(p, wide)) && !pts.iter().all(|&p| inside(p, wide)))
+            .map(|(b, _)| b)
+            .collect();
+        let mut framed: Option<[f64; 4]> = None;
+        marks.retain(|(v, m)| {
+            let b = super::dset::mark_box(m);
+            let held = framed.take();
+            if let (true, Mark::Line { pts, closed: false, layer: TAGS, .. }, Some(f)) = (*v == Some(k), m, held) {
+                if [pts.first(), pts.last()].into_iter().flatten().any(|p| f[0] - 0.05 <= p[0] && p[0] <= f[2] + 0.05 && f[1] - 0.05 <= p[1] && p[1] <= f[3] + 0.05) {
+                    return false;
+                }
+            }
+            if matches!(m, Mark::Line { closed: true, layer: TAGS, .. }) && *v == Some(k) {
+                framed = cut.iter().find(|c| **c == b).copied();
+            }
+            let on = |c: &[f64; 4]| c[0] - 0.01 <= b[0] && c[1] - 0.01 <= b[1] && b[2] <= c[2] + 0.01 && b[3] <= c[3] + 0.01;
+            *v != Some(k) || super::mask::layer_of(m) != TAGS || !cut.iter().any(on)
+        });
         clip_each(marks, &mut self.marks, k, |m| match m {
             Mark::Fill { rgb: Some(_), layer: DETAIL, .. } if areas => r,
             m if [TAGS, DIMS, GRID, LEVELS, DETAIL, NOTES].contains(&super::mask::layer_of(m)) => wide,
             _ => r,
         });
         let r = wide;
+        // a figure whose line the crop took away measures nothing
+        let gone: Vec<usize> = (0..self.marks.len()).filter(|&i| self.marks[i].0 == Some(k) && lone_figure(&self.marks, i, r)).collect();
+        for i in gone.into_iter().rev() {
+            self.marks.remove(i);
+        }
         // a mark cut away takes its link with it
         self.links.retain(|l| l.view != Some(k) || (inside([l.rect[0], l.rect[1]], r) && inside([l.rect[0] + l.rect[2], l.rect[1] + l.rect[3]], r)));
     }
+}
+
+/// Whether mark `i` is the figure of a size at the edge of the crop `r` with no size line left by it.
+fn lone_figure(marks: &[(Option<usize>, Mark)], i: usize, r: [f64; 4]) -> bool {
+    let (vp, Mark::Text { pos, h, rot, s, layer: DIMS, .. }) = &marks[i] else { return false };
+    let b = super::annot::text_rect(*pos, *h, *rot, s);
+    let b = [b[0] - h, b[1] - h, b[2] + h, b[3] + h];
+    if b[0] > r[0] && b[1] > r[1] && b[2] < r[0] + r[2] && b[3] < r[1] + r[3] {
+        return false;
+    }
+    !marks.iter().any(|(v, m)| {
+        let Mark::Line { pts, layer: DIMS, .. } = m else { return false };
+        v == vp && pts.windows(2).any(|w| super::declutter::crosses(&(w[0], w[1]), b))
+    })
 }
 
 /// [`SheetDrawing::clip`] of `marks` into `out`.
@@ -1784,14 +1828,7 @@ impl MarkupOverlay {
         page.layers.push(pdf::SheetLayer { name: MARKUP_LAYER.into(), visible: true });
         for it in &self.0 {
             let mut it = it.clone();
-            match &mut it {
-                pdf::Item::Polyline { layer, .. }
-                | pdf::Item::Arc { layer, .. }
-                | pdf::Item::Text { layer, .. }
-                | pdf::Item::Fill { layer, .. }
-                | pdf::Item::Image { layer, .. }
-                | pdf::Item::Picture { layer, .. } => *layer = li,
-            }
+            *it.layer_mut() = li;
             page.items.push(it);
         }
     }
@@ -2130,6 +2167,31 @@ mod tests {
             let [(_, Mark::Line { pts, closed: false, .. })] = &out[..] else { panic!("{first}: {out:?}") };
             assert_eq!(pts[..], [[100.0, 60.0], [40.0, 60.0], [40.0, 40.0], [100.0, 40.0]], "begun at {first}");
         }
+    }
+
+    #[test]
+    fn a_tag_the_crop_cuts_goes_whole() {
+        let mut d = SheetDrawing { width: 100.0, height: 100.0, marks: vec![], transforms: vec![], logo: None, links: vec![] };
+        for x in [5.0, 50.0] {
+            let pts = vec![[x, 40.0], [x + 10.0, 40.0], [x + 10.0, 45.0], [x, 45.0]];
+            d.marks.push((Some(0), Mark::Line { pts, closed: true, weight: 0.18, rgb: None, layer: TAGS }));
+            d.marks.push((Some(0), Mark::Line { pts: vec![[x + 10.0, 42.0], [x + 20.0, 42.0]], closed: false, weight: 0.18, rgb: None, layer: TAGS }));
+            d.marks.push((Some(0), Mark::Text { pos: [x + 6.0, 41.0], h: 2.5, rot: 0.0, s: "W".into(), rgb: None, layer: TAGS }));
+        }
+        d.clip(0, [10.0, 10.0, 80.0, 80.0]);
+        assert_eq!(d.marks.len(), 3, "{:?}", d.marks);
+    }
+
+    #[test]
+    fn a_figure_goes_with_the_size_line_the_crop_cuts_away() {
+        let mut d = SheetDrawing { width: 100.0, height: 100.0, marks: vec![], transforms: vec![], logo: None, links: vec![] };
+        for y in [9.0, 50.0] {
+            d.marks.push((Some(0), Mark::Line { pts: vec![[0.0, y], [100.0, y]], closed: false, weight: 0.18, rgb: None, layer: DIMS }));
+            d.marks.push((Some(0), Mark::Text { pos: [40.0, y + 1.2], h: 2.5, rot: 0.0, s: format!("{y}"), rgb: None, layer: DIMS }));
+        }
+        d.clip(0, [10.0, 10.0, 80.0, 80.0]);
+        let left: Vec<&str> = d.marks.iter().filter_map(|m| if let Mark::Text { s, .. } = &m.1 { Some(s.as_str()) } else { None }).collect();
+        assert_eq!(left, ["50"]);
     }
 
     #[test]

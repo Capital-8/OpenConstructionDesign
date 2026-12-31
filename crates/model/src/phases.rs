@@ -295,6 +295,8 @@ pub struct Demolition {
 pub struct PhaseIndex {
     pub phases: Vec<Phase>,
     rows: HashMap<&'static str, HashMap<i64, ElemPhase>>,
+    /// The wall of each opening, where walls have phases of their own.
+    hosts: HashMap<i64, i64>,
 }
 
 impl PhaseIndex {
@@ -322,7 +324,15 @@ impl PhaseIndex {
                 );
             }
         }
-        Ok(Self { phases, rows })
+        let mut hosts = HashMap::new();
+        if rows.contains_key("wall") {
+            let mut st = db.prepare_cached("SELECT id, wall FROM opening")?;
+            for x in st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+                let (o, w): (i64, i64) = x?;
+                hosts.insert(o, w);
+            }
+        }
+        Ok(Self { phases, rows, hosts })
     }
 
     pub(crate) fn rows(&self) -> impl Iterator<Item = (&'static str, &HashMap<i64, ElemPhase>)> {
@@ -356,7 +366,22 @@ impl PhaseIndex {
             })
     }
 
+    /// A door or a window is never there without its wall, whichever of them holds the phase.
     pub fn status(&self, kind: &str, id: i64, view_phase: i64) -> PhaseStatus {
+        use PhaseStatus as S;
+        let own = self.own_status(kind, id, view_phase);
+        let wall = match self.hosts.get(&id) {
+            Some(w) if kind == "opening" => self.own_status("wall", *w, view_phase),
+            _ => return own,
+        };
+        match (own, wall) {
+            (S::Future | S::Gone, _) => own,
+            (_, S::Future | S::Gone | S::Demolished) => wall,
+            _ => own,
+        }
+    }
+
+    fn own_status(&self, kind: &str, id: i64, view_phase: i64) -> PhaseStatus {
         let e = self.get(kind, id);
         let (Some(p), Some(c)) = (self.pos(view_phase), self.pos(e.created)) else {
             return PhaseStatus::Existing;
@@ -1054,6 +1079,7 @@ impl Model {
                 P::CurtainLine { curtain, .. } => show("curtain_wall", *curtain),
                 P::Edge { table: "comp", element, .. } | P::SectionCut { table: "comp", element, .. } => show_fill(*element),
                 P::Edge { table, element, .. } => show(table, *element),
+                P::Tag { tag } => show(tag.spec.host.table(), tag.spec.host.id()),
                 _ => PhaseShow::Normal,
             };
             match (at, p) {
@@ -1763,6 +1789,36 @@ mod tests {
         // a phase later it is gone
         m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: new, filter: PhaseFilter::Project }).unwrap();
         assert_eq!(drawn(&m), vec![]);
+    }
+
+    #[test]
+    fn a_door_gone_with_its_wall_leaves_no_tag_and_no_size() {
+        use crate::ViewPrim as P;
+        let (mut m, lv, t) = model();
+        let (ex, demo, new) = ids(&m);
+        m.set_current_phase(ex).unwrap();
+        let w = wall(&mut m, lv, t, 0.0);
+        wall(&mut m, lv, t, 4.0);
+        let door = OpeningSpec { along: 1.0, width: 0.9, sill: 0.0, height: 2.1, kind: "door".into() };
+        let o = m.add_opening(w, &door).unwrap();
+        m.tag_element(lv, crate::TagHost::Opening(o), false).unwrap();
+        let count = |m: &Model| {
+            let mut d = m.plan_view(&crate::PlanViewSpec { level: lv, cut_height: 1.2, grids: vec![] }).unwrap();
+            m.apply_plan_phases(lv, &mut d).unwrap();
+            (d.count(|p| matches!(p, P::Tag { .. })), d.count(|p| matches!(p, P::Dim { value, .. } if (value - 0.9).abs() < 1e-9)))
+        };
+        m.set_view_phase(ViewKey::Plan(lv), ViewPhase { phase: new, filter: PhaseFilter::Project }).unwrap();
+        let before = count(&m);
+        assert!(before.0 == 1 && before.1 > 0, "{before:?}");
+        m.demolish(&[("wall", w)], demo).unwrap();
+        assert_eq!(count(&m), (0, 0));
+        m.undo().unwrap();
+        assert_eq!(count(&m), before);
+        // the phase set on the wall alone, as the properties do
+        m.set_element_phases(&[("wall", w)], None, Some(Some(demo))).unwrap();
+        assert_eq!(count(&m), (0, 0));
+        let shown = m.phase_index().unwrap();
+        assert_eq!((shown.status("opening", o, demo), shown.status("opening", o, new)), (PhaseStatus::Demolished, PhaseStatus::Gone));
     }
 
     #[test]

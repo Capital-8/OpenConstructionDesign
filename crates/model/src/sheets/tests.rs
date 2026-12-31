@@ -510,6 +510,23 @@ fn rich_sheet(m: &mut Model) -> (i64, i64) {
 }
 
 #[test]
+fn a_copy_of_a_generated_sheet_outlives_the_next_run_of_the_set() {
+    let mut m = Model::open(":memory:").unwrap();
+    let sheet = crate::DsetSheet { key: "plan:1".into(), def: SheetDef::new("A-101", "Plan"), viewports: vec![], schedules: vec![] };
+    let plan = crate::DsetPlan { set_name: "Set".into(), sheets: vec![sheet], ..Default::default() };
+    let first = m.apply_drawing_set(&plan).unwrap().sheets[0];
+    let mut cover = m.sheet(first).unwrap();
+    cover.fields.insert(crate::DSET_SCOPE.into(), "basic;".into());
+    m.update_sheet(first, &cover).unwrap();
+    let copy = m.duplicate_sheet(first, true, "copy").unwrap();
+    let again = m.apply_drawing_set(&plan).unwrap();
+    assert_eq!((again.sheets, again.removed), (vec![first], 0));
+    let kept = m.sheet(copy).unwrap();
+    assert_eq!((kept.name.as_str(), kept.fields.contains_key(crate::DSET_SCOPE)), ("Plan copy", false));
+    m.assert_integrity();
+}
+
+#[test]
 fn duplicate_copies_fields_and_schedules() {
     let mut m = Model::open(":memory:").unwrap();
     let (s, _) = rich_sheet(&mut m);

@@ -650,8 +650,9 @@ pub fn show(ui: &mut egui::Ui, area: Rect, cx: &mut Cx<'_>) -> Out {
             .then(|| i.pointer.interact_pos())
             .flatten()
     });
+    let landed = crate::shell::pane_focus::take_landed(ui.ctx());
     for (i, r) in &lay {
-        if pressed.is_some_and(|p| r.contains(p)) {
+        if pressed.or(landed).is_some_and(|p| r.contains(p)) {
             cx.panes.active = *i;
         }
     }

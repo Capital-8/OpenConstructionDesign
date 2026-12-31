@@ -112,6 +112,8 @@ mod ann_nav_tests;
 #[cfg(test)]
 mod nav_keys_tests;
 #[cfg(test)]
+mod pins_tests;
+#[cfg(test)]
 mod nav_space_tests;
 #[cfg(test)]
 mod late_letter_tests;
@@ -1308,7 +1310,7 @@ impl EditorApp {
             return;
         }
         crate::family_editor::grab_keys(ctx);
-        let typing = ctx.wants_keyboard_input();
+        let typing = crate::shell::pane_focus::keys_taken(ctx);
         // a window the person works in keeps the keys that would act on the model behind it
         let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let events = ctx.input(|i| i.events.clone());
@@ -1920,7 +1922,7 @@ impl EditorApp {
             return;
         }
         // Esc dismisses the card for good; an open menu draws alone, the card waits under it
-        let free = !ctx.wants_keyboard_input() && ctx.memory(|m| m.top_modal_layer().is_none());
+        let free = !crate::shell::pane_focus::keys_taken(ctx) && ctx.memory(|m| m.top_modal_layer().is_none());
         if free && was && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.welcome_closed = true;
             self.plan.welcome = self.chooser_visible();

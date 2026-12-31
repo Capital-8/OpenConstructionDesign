@@ -221,9 +221,8 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
             r
         }
     };
-    if !ui_kit::heading(ui, &tr("elem.roof.geometry", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.roof.geometry", &[])) else { return };
+    let ui = rows_ui.ui();
     let l = match got {
         Ok(l) => l,
         Err(e) => {
@@ -258,9 +257,8 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
 
 fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     let Ok(spec) = ed.model.roof(id) else { return };
-    if !ui_kit::heading(ui, &tr("elem.roof.shape", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.roof.shape", &[])) else { return };
+    let ui = rows_ui.ui();
     let (u, rev) = (ed.tool.units, ed.revision);
     let mut pending: Option<(Field, f64)> = None;
     ui_kit::props(ui, &format!("elem.roof.shape.{id}"), |ui| {
