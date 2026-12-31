@@ -438,7 +438,28 @@ impl Layout {
             };
             Some((at[1] - floor).min(limit) - reserve)
         };
-        split_rows(&self.heights, head_h, &avail)
+        let plan = split_rows(&self.heights, head_h, &avail);
+        match plan.parts.last() {
+            Some(&(end, _)) if self.rtl && plan.parts.len() > 1 => self.from_the_right(end, plan.hidden, &avail),
+            _ => plan,
+        }
+    }
+
+    /// The same columns filled from slot `end` leftwards; one more to the right while that hides
+    /// more than `hidden` rows.
+    fn from_the_right(&self, mut end: usize, hidden: usize, avail: &dyn Fn(usize) -> Option<f64>) -> Plan {
+        loop {
+            let back = |i: usize| end.checked_sub(i).and_then(avail);
+            let mut plan = split_rows(&self.heights, self.head_h(), &back);
+            if plan.hidden > hidden && avail(end + 1).is_some() {
+                end += 1;
+                continue;
+            }
+            for part in &mut plan.parts {
+                part.0 = end - part.0;
+            }
+            return plan;
+        }
     }
 
     /// Left edge of column `j` from the left edge of the table.
@@ -784,6 +805,17 @@ mod tests {
         let (mark, width) = (x("W1").unwrap(), x("900").unwrap());
         assert!(mark > width && x(&t.header[0]).unwrap() > x(&t.header[1]).unwrap(), "{mark} {width}");
         assert!(mark < d.rect[0] + d.rect[2] && width > d.rect[0], "inside the frame");
+    }
+
+    #[test]
+    fn a_split_right_to_left_table_goes_on_to_the_left() {
+        let mut t = numbered(30);
+        t.title = "\u{627}\u{644}\u{623}\u{628}\u{648}\u{627}\u{628}".into();
+        let p = plan_columns(&t, 2.5, [30.0, 250.0], 60.0, 4.0, &ROOM);
+        assert!(p.parts.len() > 1 && p.hidden == 0, "{p:?}");
+        assert_eq!(p.parts[0].1.start, 0);
+        assert!(p.parts.windows(2).all(|w| w[1].0 < w[0].0 && w[1].1.start == w[0].1.end), "{p:?}");
+        assert_eq!(p.parts.last().map(|x| (x.0, x.1.end)), Some((0, 30)));
     }
 
     #[test]
