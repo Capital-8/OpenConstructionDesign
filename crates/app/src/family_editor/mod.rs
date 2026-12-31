@@ -401,6 +401,8 @@ pub struct Forms {
     pub csv: String,
     /// Type catalog import waiting for Apply.
     pub csv_preview: Option<catalog_import::Preview>,
+    /// Why the box text was refused, kept with that text.
+    pub csv_error: Option<(String, String)>,
     /// Tables tab.
     pub tb: size_tables::Panel,
     pub raw: String,
@@ -486,6 +488,9 @@ impl Session {
     pub fn refresh(&mut self) {
         if self.eval.text != self.doc.text() || self.eval.ty != self.ty {
             self.eval = Eval::compute(self.doc.text(), self.ty.as_deref());
+            // a probe tells about the text and type it ran on
+            self.flex.last = None;
+            self.flex.series.clear();
         }
     }
 
@@ -1947,6 +1952,28 @@ mod tests {
         let plain = "family Pin\nextrude Pin circle(0, 0, 0.1m) z(0, 40mm)\n";
         let f = Family::parse(plain).unwrap();
         assert_eq!(n(plain), f.build(&f.resolve(&[], &[]).unwrap(), Lod::Medium).unwrap().mesh.triangles.len());
+    }
+
+    #[test]
+    fn a_probe_goes_when_the_family_or_the_type_changes() {
+        let text = "family A\nparam W length type 1m\nextrude B rect(0, 0, W, 1m) z(0, 1m)\ntype T W=2m\n";
+        let mut s = Session::new(FamDoc::new(text), None);
+        s.refresh();
+        let f = Family::parse(text).unwrap();
+        let probe = |s: &mut Session| {
+            s.flex.last = Some(ddc_geom::component::flex::try_values(&f, &[], &[]));
+            s.flex.series = ddc_geom::component::flex::sweep(&f, &[], "W", 1.0, 2.0, 2);
+        };
+        probe(&mut s);
+        s.refresh();
+        assert!(s.flex.last.is_some() && !s.flex.series.is_empty(), "nothing changed");
+        s.ty = Some("T".into());
+        s.refresh();
+        assert!(s.flex.last.is_none() && s.flex.series.is_empty());
+        probe(&mut s);
+        s.doc.add_stmt("param D length type 1m").unwrap();
+        s.refresh();
+        assert!(s.flex.last.is_none() && s.flex.series.is_empty());
     }
 
     #[test]
