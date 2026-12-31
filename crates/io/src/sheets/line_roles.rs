@@ -82,8 +82,8 @@ const SAME: f64 = 1e-3;
 /// An end of a line: its place in the marks and whether it is the last point.
 type End = (usize, bool);
 
-/// An end, the weight and colour of its line, and the direction the line leaves in.
-type Leaving = (End, (u64, Option<[u8; 3]>), f64);
+/// An end, the weight, colour and layer of its line, and the direction the line leaves in.
+type Leaving = (End, (u64, Option<[u8; 3]>, usize), f64);
 
 /// Joins the open cut lines of `marks` from `first` on that meet end to end in one weight, so the
 /// corner of two parts is drawn as a corner and not as two blunt ends with a notch.
@@ -95,8 +95,8 @@ pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
     let mut cells: HashMap<(i64, i64), Vec<usize>> = HashMap::new();
     // a doubled point would leave its end without a direction
     for (_, m) in &mut marks[first..] {
-        if let Mark::Line { pts, closed: false, layer: super::CUT, .. } = m {
-            if pts.iter().any(|p| !near(*p, pts[0])) {
+        if let Mark::Line { pts, closed: false, layer, .. } = m {
+            if super::dwg_layers::part_of(*layer) == super::CUT && pts.iter().any(|p| !near(*p, pts[0])) {
                 pts.dedup_by(|b, a| near(*a, *b));
             }
         }
@@ -104,7 +104,7 @@ pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
     for (i, (_, m)) in marks.iter().enumerate().skip(first) {
         let Mark::Line { pts, closed: false, weight, rgb, layer } = m else { continue };
         let n = pts.len();
-        if *layer != super::CUT || n < 2 || near(pts[0], pts[n - 1]) {
+        if super::dwg_layers::part_of(*layer) != super::CUT || n < 2 || near(pts[0], pts[n - 1]) {
             continue;
         }
         for (p, to, last) in [(pts[0], pts[1], false), (pts[n - 1], pts[n - 2], true)] {
@@ -117,7 +117,7 @@ pub(super) fn stitch(marks: &mut Vec<(Option<usize>, Mark)>, first: usize) {
                 points.len() - 1
             });
             let dir = (to[1] - p[1]).atan2(to[0] - p[0]);
-            points[k].1.push(((i, last), (weight.to_bits(), *rgb), dir));
+            points[k].1.push(((i, last), (weight.to_bits(), *rgb, *layer), dir));
         }
     }
     let mut next: HashMap<End, End> = HashMap::new();
@@ -400,6 +400,21 @@ mod tests {
         let Mark::Line { pts, .. } = &m[1].1 else { panic!() };
         let ends = [pts[0], pts[2]];
         assert!(ends.contains(&ray(100.0)) && ends.contains(&ray(300.0)), "{pts:?}");
+    }
+
+    #[test]
+    fn cut_lines_of_a_category_layer_meet_and_two_categories_stay_apart() {
+        let on = |pts: &[Pt], row: usize| {
+            let layer = super::super::CUT + row * super::super::LAYERS.len();
+            (Some(0), Mark::Line { pts: pts.to_vec(), closed: false, weight: 0.5, rgb: None, layer })
+        };
+        let (a, b) = ([[0.0, 0.0], [10.0, 0.0]], [[10.0, 0.0], [10.0, 9.0]]);
+        let mut m = vec![on(&a, 2), on(&b, 2)];
+        stitch(&mut m, 0);
+        assert_eq!(shapes(&m), [(3, false)], "{m:?}");
+        let mut m = vec![on(&a, 1), on(&b, 2)];
+        stitch(&mut m, 0);
+        assert_eq!(m.len(), 2, "{m:?}");
     }
 
     #[test]
