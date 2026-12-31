@@ -122,6 +122,49 @@ mod book_tests {
     }
 
     #[test]
+    fn only_the_application_tag_changes_and_a_book_without_it_stays_valid() {
+        let xml = "<Properties><Application>Any Writer 1.0</Application><Company>x</Company></Properties>";
+        let named = "<Properties><Application>OpenConstructionDesign</Application><Company>x</Company></Properties>";
+        assert_eq!(own_app(xml), named);
+        let none = "<Properties><Company>x</Company></Properties>";
+        assert_eq!(own_app(none), none);
+
+        let parts = |bytes: &[u8]| {
+            use std::io::Read;
+            let mut zip = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+            (0..zip.len())
+                .map(|i| {
+                    let mut f = zip.by_index(i).unwrap();
+                    let mut body = Vec::new();
+                    f.read_to_end(&mut body).unwrap();
+                    (f.name().to_string(), body)
+                })
+                .collect::<Vec<_>>()
+        };
+        let written = book((3, 3));
+        let (before, after) = (parts(&written), parts(&named_app(written.clone())));
+        assert_eq!(before.len(), after.len());
+        for ((name, old), (same, new)) in before.iter().zip(&after) {
+            assert_eq!(name, same);
+            if name == "docProps/app.xml" {
+                assert_eq!(own_app(std::str::from_utf8(old).unwrap()).as_bytes(), new.as_slice());
+            } else {
+                assert_eq!(old, new, "{name}");
+            }
+        }
+
+        let mut to = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for (name, body) in &before {
+            let body = if name == "docProps/app.xml" { none.as_bytes() } else { body.as_slice() };
+            to.start_file(name.as_str(), zip::write::SimpleFileOptions::default()).unwrap();
+            std::io::Write::write_all(&mut to, body).unwrap();
+        }
+        let bare = named_app(to.finish().unwrap().into_inner());
+        assert_eq!(check_book(std::io::Cursor::new(bare.clone())), Ok(()));
+        assert!(parts(&bare).iter().any(|(n, b)| n == "docProps/app.xml" && b == none.as_bytes()));
+    }
+
+    #[test]
     fn a_long_honest_sheet_still_opens() {
         assert_eq!(check_book(std::io::Cursor::new(book((500_000, 30)))), Ok(()));
     }
@@ -149,10 +192,7 @@ fn rewrite_app(book: &[u8]) -> Option<Vec<u8>> {
         if matches!(from.name_for_index(i), Some(Ok(n)) if n == APP_PART) {
             let mut xml = String::new();
             from.by_index(i).ok()?.read_to_string(&mut xml).ok()?;
-            let xml = xml.replace(
-                "<Application>Microsoft Excel</Application>",
-                "<Application>OpenConstructionDesign</Application>",
-            );
+            let xml = own_app(&xml);
             to.start_file(APP_PART, zip::write::SimpleFileOptions::default()).ok()?;
             to.write_all(xml.as_bytes()).ok()?;
         } else {
@@ -160,6 +200,15 @@ fn rewrite_app(book: &[u8]) -> Option<Vec<u8>> {
         }
     }
     Some(to.finish().ok()?.into_inner())
+}
+
+/// Whatever the writer library put in `<Application>` gives way to this program.
+pub(crate) fn own_app(xml: &str) -> String {
+    let parts = xml.split_once("<Application>").and_then(|(head, rest)| Some((head, rest.split_once("</Application>")?.1)));
+    match parts {
+        Some((head, tail)) => format!("{head}<Application>OpenConstructionDesign</Application>{tail}"),
+        None => xml.to_string(),
+    }
 }
 
 #[cfg(windows)]
