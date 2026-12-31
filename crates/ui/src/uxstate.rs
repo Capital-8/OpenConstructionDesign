@@ -60,14 +60,14 @@ pub struct UxState {
 }
 
 /// Renames over `to`; Windows refuses for a moment while another window reads or replaces it.
+#[cfg(windows)]
 fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
     const SHARING_VIOLATION: i32 = 32;
     let mut left = 20;
     loop {
         match std::fs::rename(from, to) {
             Err(e)
-                if cfg!(windows)
-                    && left > 0
+                if left > 0
                     && (e.kind() == std::io::ErrorKind::PermissionDenied || e.raw_os_error() == Some(SHARING_VIOLATION)) =>
             {
                 left -= 1;
@@ -78,13 +78,28 @@ fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
     }
 }
 
+#[cfg(not(windows))]
+fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
+    std::fs::rename(from, to)
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+fn writer_id() -> u32 {
+    std::process::id()
+}
+
+/// A browser page has no process number: asking for it stops the page.
+#[cfg(target_arch = "wasm32")]
+fn writer_id() -> u32 {
+    0
+}
+
 /// Write via a temporary file and rename: a crash never leaves a half-written file. The temporary
 /// file is this writer's own: two windows of the program may save at the same moment.
 pub fn write_atomic(path: &Path, text: &str) -> std::io::Result<()> {
     static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    // a browser page has no process number
-    let pid = if cfg!(target_arch = "wasm32") { 0 } else { std::process::id() };
+    let pid = writer_id();
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".{pid}-{n}.tmp"));
     let tmp = path.with_file_name(name);
