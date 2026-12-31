@@ -61,6 +61,7 @@ What changed in each release, newest first. Downloads and the notes of every rel
 - The type window of walls and floors says when it holds unsaved changes.
 - An AI agent connected without the editor window can now save the drawing sheets as a DWG file.
 - Tables on sheets in Arabic and Hebrew now run their columns from the right, and a long table goes on to the left.
+- A copy of a sheet from a ready drawing set, or a new sheet made from one, is no longer deleted when the set is made again.
 
 ### What changes in existing projects
 
