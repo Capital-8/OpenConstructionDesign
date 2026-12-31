@@ -161,7 +161,7 @@ def jobs_of(repo, r):
     if path and os.path.exists(path):
         with open(path, encoding="utf-8") as f:
             return json.load(f)
-    jobs = api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=100", "jobs")
+    jobs = api(f"repos/{repo}/actions/runs/{r['id']}/jobs?per_page=30", "jobs")
     if path and jobs and r["status"] == "completed" and all(j["status"] == "completed" and j["run_attempt"] <= n for j in jobs):
         os.makedirs(folder, exist_ok=True)
         with open(f"{path}.{os.getpid()}.tmp", "w", encoding="utf-8") as f:

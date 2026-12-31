@@ -32,7 +32,7 @@ import sys
 
 def api(path, key):
     out = subprocess.run(["gh", "api", "--paginate", "--jq", f".{key}[]", path],
-                         capture_output=True, check=True, timeout=60, encoding="utf-8").stdout
+                         capture_output=True, check=True, timeout=300, encoding="utf-8").stdout
     return [json.loads(line) for line in out.splitlines() if line.strip()]
 
 
@@ -191,7 +191,7 @@ def main_verdict(argv, find_one):
         with open(os.path.join(root, ".github", "workflows", "ci.yml"), encoding="utf-8") as f:
             want = units(f.read())
         r = find_one(api(f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=100", "workflow_runs"),
-                       lambda i: api(f"repos/{repo}/actions/runs/{i}/jobs?per_page=100", "jobs"), sha, own, scope, want)
+                       lambda i: api(f"repos/{repo}/actions/runs/{i}/jobs?per_page=30", "jobs"), sha, own, scope, want)
     except Exception as e:  # any doubt means the tests run
         print(f"ci_skip: {type(e).__name__}: {e}", file=sys.stderr)
         r = None
@@ -213,7 +213,7 @@ def main(argv):
         return main_green(argv[2:])
     if argv[1:2] == ["nonblocking"]:
         repo, own = argv[2:]
-        lines = nonblocking(api(f"repos/{repo}/actions/runs/{own}/jobs?per_page=100", "jobs"))
+        lines = nonblocking(api(f"repos/{repo}/actions/runs/{own}/jobs?per_page=30", "jobs"))
         if len(lines) > 1:
             print("::warning::" + lines[0].lstrip("# "))
         return print("\n".join(lines))
@@ -223,7 +223,7 @@ def main(argv):
         repo, sha, own, *systems = argv[1:]
         assert systems, "no system named"
         r = find(api(f"repos/{repo}/actions/workflows/ci.yml/runs?head_sha={sha}&per_page=100", "workflow_runs"),
-                 lambda i: api(f"repos/{repo}/actions/runs/{i}/jobs?per_page=100", "jobs"), sha, own, systems)
+                 lambda i: api(f"repos/{repo}/actions/runs/{i}/jobs?per_page=30", "jobs"), sha, own, systems)
     except Exception as e:  # any doubt means the tests run
         print(f"ci_skip: {type(e).__name__}: {e}", file=sys.stderr)
         r = None
