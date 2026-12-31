@@ -1028,8 +1028,21 @@ pub fn typed_unfinished(s: &str) -> bool {
 pub fn typed_error_text(e: &InputError, text: &str, ru: bool) -> String {
     let why = e.text(ru);
     if *e == InputError::OldPair {
-        // both ways it can be meant, then how to write each
-        return format!("{} / {text}? {why}", text.replacen(',', &PAIR_SEP.to_string(), 1));
+        let Some((a, b)) = text.split_once(',') else { return why };
+        let b: String = b.chars().filter(|c| !is_group_space(*c)).collect();
+        // a sign after the comma leaves no decimal reading
+        if !b.starts_with(|c: char| c.is_ascii_digit()) {
+            return why;
+        }
+        // the decimal without its last zeros, or with its unit, is no longer refused
+        let end = b.find(|c: char| !c.is_ascii_digit()).unwrap_or(b.len());
+        let digits = b[..end].trim_end_matches('0');
+        let comma = if digits.is_empty() { "" } else { "," };
+        let mut length = format!("{a}{comma}{digits}{}", &b[end..]);
+        if looks_like_old_pair(&length) {
+            length += if active_units() == Units::Metric { " mm" } else { "\"" };
+        }
+        return crate::tr_lang(ru, "units.err.two_readings", &[("a", &format!("{a}{PAIR_SEP}{b}")), ("b", &length)]);
     }
     if *e == InputError::CommaDecimal && text.contains(',') && !text.contains(PAIR_SEP) {
         let hint = crate::tr_lang(ru, "pair_input.pair_hint", &[]);
@@ -1395,6 +1408,15 @@ mod tests {
             }
         }
         assert_ne!(InputError::OldPair.text(true), InputError::OldPair.text(false));
+        // the refusal names what to type, and each of them is taken
+        for (s, pair, length) in [("1000,500", "1000;500", "1000,5"), ("1000, 500", "1000;500", "1000,5"), ("6 000,4 000", "6 000;4000", "6 000,4"), ("1000,000", "1000;000", "1000"), ("1000,125", "1000;125", "1000,125 mm")] {
+            let why = typed_error_text(&InputError::OldPair, s, false);
+            assert!(why.contains(pair) && why.contains(length), "{why}");
+            assert!(matches!(parse_typed(pair, Metric, CM), Ok(Typed::Pair(..))), "{pair}");
+            assert!(parse_typed_signed(length, Metric, CM).is_ok(), "{length}");
+        }
+        let why = typed_error_text(&InputError::OldPair, "1000,-500", false);
+        assert_eq!(why, InputError::OldPair.text(false), "a signed second number is no decimal");
         assert_eq!(parse_typed("@1000;2,5", Metric, CM), Ok(Typed::Pair(1.0, 0.0025)));
         assert_eq!(parse_typed("@1000;2,5", Metric, PT), Err(InputError::CommaDecimal));
         assert_eq!(parse_typed("3000<22,5", Metric, CM), Ok(Typed::Polar(Some(3.0), Some(22.5))));
