@@ -1427,16 +1427,16 @@ pub fn window(
         set_pending(ctx, None);
         return false;
     }
+    // an open question keeps being asked until it is answered
+    if let Some(t) = switch.or_else(|| pending(ctx)) {
+        keep = leave(ctx, th, ru, ed, d, t, u);
+    }
     // the walls at their new thickness, before anything is written
     if keep && d.fam == Fam::Wall {
         let was: f64 = d.orig.iter().map(|l| l.1).sum();
         if let Some(t) = d.total(u).filter(|t| *t > 0.0 && (*t - was).abs() > 1e-6) {
             super::live_preview::walls(ed.wall_type_ghost(d.id, t));
         }
-    }
-    // an open question keeps being asked until it is answered
-    if let Some(t) = switch.or_else(|| pending(ctx)) {
-        keep = leave(ctx, th, ru, ed, d, t, u);
     }
     keep
 }
