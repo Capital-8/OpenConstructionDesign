@@ -137,7 +137,7 @@ mod book_tests {
                     let mut f = zip.by_index(i).unwrap();
                     let mut body = Vec::new();
                     f.read_to_end(&mut body).unwrap();
-                    (f.name().to_string(), body)
+                    (f.name().unwrap().into_owned(), body)
                 })
                 .collect::<Vec<_>>()
         };
