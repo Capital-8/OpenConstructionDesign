@@ -198,6 +198,23 @@ mod tests {
     }
 
     #[test]
+    fn a_message_covers_no_part_of_the_first_steps_card() {
+        for size in [vec2(1024.0, 768.0), vec2(1366.0, 768.0), vec2(1920.0, 1080.0)] {
+            let mut a = app();
+            let ctx = egui::Context::default();
+            let t = run(&mut a, &ctx, size, 0.0);
+            assert!(a.run("help.tutorial"));
+            let t = run(&mut a, &ctx, size, t);
+            a.sh.toasts.push(Level::Info, "Sample opened: a two-storey house", None);
+            a.sh.toasts.push(Level::Info, "Already in the plan view", None);
+            run(&mut a, &ctx, size, t);
+            let card = crate::help::tutorial::shown(&ctx).expect("the card is drawn");
+            let toasts = area_of(&ctx, "ddc.toasts");
+            assert!(!toasts.intersects(card), "{size:?}: {toasts:?} over {card:?}");
+        }
+    }
+
+    #[test]
     fn recent_commands_leave_the_chips_free() {
         let mut a = app();
         let ctx = egui::Context::default();

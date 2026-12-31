@@ -1051,9 +1051,8 @@ impl Bodies {
             Some(Old::Some { sels, others }) => {
                 let mut v: Vec<usize> = sels.iter().filter_map(|s| self.of(Target::from_sel(*s)?)).collect();
                 if *others {
-                    let el = crate::editor::levels::OTHER_LEVEL;
                     v.extend(self.list.iter().enumerate().filter(|(_, b)| {
-                        matches!(&b.src, Src::Scene(ms) if ms.first().is_some_and(|&m| scene.meshes.get(m).is_some_and(|m| m.element == el)))
+                        matches!(&b.src, Src::Scene(ms) if ms.first().is_some_and(|&m| scene.meshes.get(m).is_some_and(|m| crate::scene_ids::is_away(m.element))))
                     }).map(|(i, _)| i));
                 }
                 v

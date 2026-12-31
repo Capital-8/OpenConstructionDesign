@@ -68,6 +68,7 @@
  "dset.openings.sill": "Parapet {v}",
  "dset.rooms_numbered": "Numerirane prostorije: {n}",
  "dset.axes_added": "Dodane osi: {n}",
+ "dset.kept_by_hand": "Zadržano kako ste postavili: {n}",
  "dset.axes_will": "Model nema osi: dodat će se na njegove glavne zidove",
  "dset.dlg.stage": "Faza",
  "dset.dlg.axes": "Dodaj osi ako ih nema",

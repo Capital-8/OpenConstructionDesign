@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Vytvoří novou rodinu: zadejte její název.",
  "cmd.mgr.family_flex.desc": "Otevře editor rodin na stránce pro zkoušení hodnot parametrů.",
  "cmd.props.verify_ai.desc": "Označí hodnoty, které AI vyplnila u vybraných prvků, jako vámi zkontrolované.",
- "cmd.ai.mcp_settings.desc": "Otevře přístup pro AI agenty: umožněte jiným programům AI připojit se k tomuto modelu a zkopírujte jejich nastavení.",
+ "cmd.ai.mcp_settings.desc": "Otevře „Připojit AI agenta“: umožněte jiným programům AI připojit se k tomuto modelu a zkopírujte jejich nastavení.",
  "cmd.ai.receipt_undo.desc": "Vrátí v jednom kroku poslední použitý plán AI.",
  "cmd.data.merge_file.desc": "Vyberte kopii projektu od kolegy a sloučte jeho změny se svými.",
  "cmd.data.compare_version.desc": "Vyberte jinou verzi projektu a uvidíte, co bylo přidáno, změněno a odstraněno.",

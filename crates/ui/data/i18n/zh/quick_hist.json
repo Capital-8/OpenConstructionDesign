@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "没有上一个选择集",
  "quick.sets.name": "选择集",
  "quick.sets.empty": "无法保存：选择为空",
+ "quick.sets.left": "选择集中有 {n} 个构件未找到，已略过",
  "quick.sets.saved": "已保存“{name}”（{n}）",
  "quick.sets.none": "没有已保存的选择集",
  "quick.clip.copied": "参数已复制",

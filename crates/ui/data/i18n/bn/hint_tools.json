@@ -82,6 +82,7 @@
  "status.mass.zero": "দূরত্ব শূন্য: তল টানুন বা মান লিখুন",
  "status.mass.pick_face": "ম্যাসের একটি তল বেছে নিন",
  "status.mass.pick_element": "একটি দেয়াল, স্ল্যাব, কার্টেন ওয়াল বা ম্যাস বেছে নিন",
+ "status.mass.plan_opened": "রূপরেখা প্ল্যানে আঁকা হয়, তাই প্ল্যান ভিউ খোলা হয়েছে",
  "status.mass.curved": "বাঁকা তল পুশ বা পুল করা যায় না",
  "status.mass.no_wall_type": "প্রজেক্টে কোনো দেয়াল টাইপ নেই",
  "name.mass.form": "ম্যাস",

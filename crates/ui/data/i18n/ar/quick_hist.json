@@ -96,6 +96,7 @@
  "quick.sel.no_prev": "لا يوجد تحديد سابق",
  "quick.sets.name": "المجموعة",
  "quick.sets.empty": "لا شيء للحفظ: التحديد فارغ",
+ "quick.sets.left": "لم يُعثر على {n} من عناصر المجموعة وتم تركها",
  "quick.sets.saved": "تم حفظ «{name}» ({n})",
  "quick.sets.none": "لا توجد مجموعات محفوظة",
  "quick.clip.copied": "تم نسخ المعاملات",

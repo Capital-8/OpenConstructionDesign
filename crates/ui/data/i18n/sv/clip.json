@@ -13,6 +13,8 @@
  "clip.cut_done": "Klippt",
  "clip.pasted": "Inklistrade: {n}, överhoppade: {skipped}",
  "clip.materials_differ": "{n} material skiljer sig från samma namn här; de befintliga behölls",
+ "clip.phases_missing": "Faser som inte finns i det här projektet: {list}. Deras element klistrades in i den aktuella fasen, utan rivningsmarkering",
+ "clip.demolition_dropped": "Markerade för rivning i originalet, inklistrade utan markeringen: {list}",
  "clip.clip_empty": "Urklipp är tomt: kopiera element först",
  "clip.paste_hint": "Klicka på infogningspunkten. Enter klistrar in vid markören, Esc avbryter",
  "clip.levels_prompt": "Klistra in på vilka nivåer",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Gruppen upplöst, elementen finns kvar",
  "clip.edit_hint": "Redigera instansernas element och avsluta: varje instans uppdateras",
  "clip.not_editing": "Ingen grupp redigeras",
+ "clip.already_editing": "En grupp redigeras redan: slutför eller avbryt det först",
  "clip.member_added": "Ansluts till gruppen när redigeringen är klar",
  "clip.member_removed": "Lämnar gruppen när redigeringen är klar",
  "clip.group_updated": "Gruppen uppdaterad i alla instanser",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Gruppdefinitionen borttagen",
  "clip.group_cancelled": "Gruppredigeringen avbröts",
  "clip.group_delete_prompt": "Vilken definition ska tas bort? En grupp med instanser tas inte bort",
- "src.stat.pinned": "fästa och överhoppade"
+ "src.stat.pinned": "fästa och överhoppade",
+ "clip.lone_member": "Elementet tillhör en grupp: redigera gruppen eller markera först hela gruppen"
 }

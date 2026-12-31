@@ -5,7 +5,7 @@
 //! `describe`; a session lists its own `hints()`, the old tools are described by `TABLE`
 //! through the scope.
 use super::input::{Key, Mods};
-use super::scope::{Scope, ScopeKind};
+use super::scope::{ModOp, Scope, ScopeKind};
 use super::session::Cx;
 use super::Interaction;
 use crate::editor::Editor;
@@ -117,7 +117,17 @@ const DRAFT: &[Hint] = &[
     Hint::new(Chord::Enter, "ix.hint.finish"),
     ESC_CANCEL,
 ];
-const PLACE: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.place"), Hint::new(Chord::Tab, "ix.hint.variant"), ESC_EXIT];
+/// Tab steps through the snaps under the cursor; with one or none it does nothing.
+const TAB_SNAP: Hint = Hint::new(Chord::Tab, "ix.hint.variant").when(|cx| cx.ed.tool.snaps.len() > 1);
+const PLACE: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.place"), TAB_SNAP, ESC_EXIT];
+/// Placing tools that take a run of points and end on Enter.
+const OUTLINE: &[Hint] = &[
+    Hint::new(Chord::Click, "ix.hint.next_point"),
+    Hint::new(Chord::Digits, "ix.hint.length"),
+    Hint::new(Chord::Enter, "ix.hint.finish"),
+    TAB_SNAP,
+    ESC_CANCEL,
+];
 const IDLE: &[Hint] = &[
     Hint::new(Chord::Click, "ix.hint.select"),
     Hint::new(Chord::Drag, "ix.hint.box_select"),
@@ -144,6 +154,25 @@ const BOX: &[Hint] = &[Hint::new(Chord::Drag, "ix.hint.box_select"), ESC_CANCEL]
 const PAINT: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.paint"), ESC_EXIT];
 const MEASURE: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.measure_point"), ESC_EXIT];
 const POINT: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.pick_point"), ESC_CANCEL];
+const POINT_VALUE: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.pick_point"), Hint::new(Chord::Digits, "ix.hint.value"), ESC_CANCEL];
+const PICK: &[Hint] = &[Hint::new(Chord::Click, "ix.hint.select"), ESC_CANCEL];
+const PICK_VALUE: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.select"), Hint::new(Chord::Digits, "ix.hint.value"), ESC_CANCEL];
+const PICK_TARGETS: &[Hint] =
+    &[Hint::new(Chord::Click, "ix.hint.select"), Hint::new(Chord::Enter, "ix.hint.finish"), ESC_CANCEL];
+
+/// Rows of a modify operation: what the click means changes from step to step.
+fn modify_step(op: ModOp, step: &str) -> &'static [Hint] {
+    match (op, step) {
+        (_, "select") => PICK_TARGETS,
+        (ModOp::Move | ModOp::Copy, "second") => MOVING,
+        (ModOp::Offset, _) | (ModOp::Split, "parts") => PICK_VALUE,
+        (ModOp::Split | ModOp::Trim | ModOp::Extend | ModOp::Align, _) | (ModOp::Mirror, "pick") => PICK,
+        (ModOp::Rotate | ModOp::Scale | ModOp::Array, _) => POINT_VALUE,
+        _ => POINT,
+    }
+}
 
 struct Row {
     kind: ScopeKind,
@@ -160,6 +189,9 @@ const fn row(kind: ScopeKind, tool: Option<&'static str>, step: Option<&'static 
 static TABLE: &[Row] = &[
     row(ScopeKind::Drafting, Some("arch.wall"), Some("first"), WALL_FIRST),
     row(ScopeKind::Drafting, Some("arch.wall"), Some("next"), WALL_NEXT),
+    row(ScopeKind::Placing, Some("ann.region"), None, OUTLINE),
+    row(ScopeKind::Placing, Some("ann.detail_line"), None, OUTLINE),
+    row(ScopeKind::Placing, Some("ann.cloud"), None, OUTLINE),
     row(ScopeKind::Idle, None, None, IDLE),
     row(ScopeKind::Drafting, None, None, DRAFT),
     row(ScopeKind::Placing, None, None, PLACE),
@@ -236,7 +268,10 @@ impl Interaction {
         let all: Vec<Hint> = match &self.session {
             // a session that names no hints of its own (the wall bridge) shows its scope's rows
             Some(s) if !s.hints().is_empty() => s.hints().to_vec(),
-            _ => for_scope(&self.scope).to_vec(),
+            s => match (&self.scope, s) {
+                (Scope::Moving { op }, Some(s)) => modify_step(*op, s.step()).to_vec(),
+                _ => for_scope(&self.scope).to_vec(),
+            },
         };
         all.into_iter().filter(|h| h.applies(&cx)).collect()
     }
@@ -403,6 +438,28 @@ mod tests {
             }
         }
         assert!(seen.len() >= 3, "scripts reached only {seen:?}");
+    }
+
+    /// The card says what the click does at this step, and offers Tab only where it does something.
+    #[test]
+    fn the_card_follows_the_step_of_the_tool() {
+        let keys = |ed: &Editor| ed.ix.hints(ed).iter().map(|h| h.action_key).collect::<Vec<_>>();
+        let mut ed = Editor::new_in_memory().unwrap();
+        let tool = crate::modify_tools::ModTool::new(ModOp::Align, &[]);
+        crate::interact::sessions::modify::begin(&mut ed, tool);
+        assert_eq!(keys(&ed), ["ix.hint.select", "ix.hint.cancel"]);
+        for (op, step, first) in [
+            (ModOp::Move, "first", "ix.hint.pick_point"),
+            (ModOp::Move, "second", "ix.hint.drop"),
+            (ModOp::Rotate, "first", "ix.hint.pick_point"),
+            (ModOp::Offset, "pick", "ix.hint.select"),
+        ] {
+            assert_eq!(modify_step(op, step)[0].action_key, first, "{op:?} {step}");
+        }
+        let region = for_scope(&Scope::Placing { tool: super::super::ToolId("ann.region") });
+        assert_eq!(region[0].action_key, "ix.hint.next_point");
+        assert!(region.iter().any(|h| h.chord == Chord::Enter));
+        assert!(ed.tool.snaps.len() < 2 && !TAB_SNAP.applies(&Cx { ed: &ed, now_ms: 0 }));
     }
 
     #[test]

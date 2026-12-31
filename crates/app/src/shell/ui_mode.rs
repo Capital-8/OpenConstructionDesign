@@ -233,11 +233,16 @@ fn btn(
     label: &str,
     keys: &str,
     on: bool,
-    enabled: bool,
+    off: Option<String>,
 ) -> bool {
-    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::hover() });
+    let enabled = off.is_none();
+    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::CLICK });
     let l = label.to_string();
     resp.widget_info(|| egui::WidgetInfo::selected(egui::WidgetType::Button, enabled, on, &l));
+    let why = off.unwrap_or_default();
+    if !enabled && resp.clicked() {
+        widgets::field::note_off(ui.ctx(), &why);
+    }
     let th = &app.sh.theme;
     if on {
         ui.painter().rect_filled(r, th.radius("md"), th.c("accent.subtle"));
@@ -253,7 +258,7 @@ fn btn(
     let name = if on { format!("{icon}.fill") } else { icon.to_string() };
     let ic = Rect::from_center_size(pos2(r.left() + k::BUTTON / 2.0, r.center().y), Vec2::splat(k::ICON));
     app.sh.icons.paint(ui, &name, k::ICON as u32, ic, ink);
-    widgets::rich_tooltip(resp, th, label, "", keys).clicked() && enabled
+    widgets::rich_tooltip_reason(resp, th, label, "", keys, &why).clicked() && enabled
 }
 
 /// As [`btn`], with the reason a disabled button gives in its tooltip.
@@ -269,9 +274,12 @@ fn btn_reason(
     enabled: bool,
     reason: &str,
 ) -> bool {
-    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::hover() });
+    let resp = ui.interact(r, id, if enabled { Sense::click() } else { Sense::CLICK });
     let l = label.to_string();
     resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, enabled, &l));
+    if !enabled && resp.clicked() {
+        widgets::field::note_off(ui.ctx(), reason);
+    }
     let th = &app.sh.theme;
     let fg = widgets::paint_state(ui, th, r, &resp, false);
     let ink = if enabled { fg } else { ddc_ui::icons::tint(th, ddc_ui::icons::Tint::Disabled) };
@@ -326,6 +334,11 @@ impl EditorApp {
 
     fn cmd_enabled(&self, id: &str) -> bool {
         self.sh.reg.get(id).is_some() && self.sh.ribbon.enabled(&self.sh.reg, id)
+    }
+
+    /// Why a greyed command is off.
+    fn cmd_off(&self, id: &str) -> Option<String> {
+        (!self.cmd_enabled(id)).then(|| self.sh.ribbon.off_reason(&self.sh.cat, &self.sh.reg, id))
     }
 
     fn cmd_text(&self, id: &str) -> (String, String, String) {
@@ -407,8 +420,8 @@ impl EditorApp {
                     for id in &own {
                         let r = row(ui);
                         let (icon, label, keys) = self.cmd_text(id);
-                        let en = self.cmd_enabled(id);
-                        if btn(ui, self, r, egui::Id::new(("rail.t", id.as_str())), &icon, &label, &keys, false, en) {
+                        let off = self.cmd_off(id);
+                        if btn(ui, self, r, egui::Id::new(("rail.t", id.as_str())), &icon, &label, &keys, false, off) {
                             picked = Some(id.clone());
                         }
                         if expanded {
@@ -427,7 +440,7 @@ impl EditorApp {
                             .as_deref()
                             .and_then(|id| self.sh.reg.get(id))
                             .map_or(s.icon.to_string(), |c| c.icon.clone());
-                        if btn(ui, self, r, egui::Id::new(("rail.s", i)), &icon, &label, "", on, true) {
+                        if btn(ui, self, r, egui::Id::new(("rail.s", i)), &icon, &label, "", on, None) {
                             toggle = Some(i);
                         }
                         if expanded {
@@ -549,7 +562,8 @@ impl EditorApp {
     fn tile(&mut self, ui: &mut egui::Ui, id: &str) -> Option<String> {
         let (r, resp) = ui.allocate_exact_size(vec2(k::TILE_W, k::TILE_H), Sense::click());
         let (icon, label, keys) = self.cmd_text(id);
-        let en = self.cmd_enabled(id);
+        let off = self.cmd_off(id);
+        let en = off.is_none();
         let l = label.clone();
         resp.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, en, &l));
         let th = &self.sh.theme;
@@ -570,7 +584,12 @@ impl EditorApp {
         if !keys.is_empty() {
             p.text(r.right_top() + vec2(-4.0, 4.0), Align2::RIGHT_TOP, &keys, th.font(Role::Caption), th.c("text.secondary"));
         }
-        (widgets::rich_tooltip(resp, th, &label, "", &keys).clicked() && en).then(|| id.to_string())
+        let why = off.unwrap_or_default();
+        let hit = widgets::rich_tooltip_reason(resp, th, &label, "", &keys, &why).clicked();
+        if hit && !en {
+            widgets::field::note_off(ui.ctx(), &why);
+        }
+        (hit && en).then(|| id.to_string())
     }
 
     /// Minimal mode: the dock at the bottom centre: creation tools, then search and Ask AI.
@@ -595,9 +614,9 @@ impl EditorApp {
                         for id in &ids {
                             let (r, _) = ui.allocate_exact_size(Vec2::splat(k::DOCK_BTN), Sense::hover());
                             let (icon, label, keys) = self.cmd_text(id);
-                            let en = self.cmd_enabled(id);
+                            let off = self.cmd_off(id);
                             let on = self.active_command() == Some(id.as_str());
-                            if btn(ui, self, r, egui::Id::new(("dock", id.as_str())), &icon, &label, &keys, on, en) {
+                            if btn(ui, self, r, egui::Id::new(("dock", id.as_str())), &icon, &label, &keys, on, off) {
                                 out = Some(id.clone());
                             }
                         }

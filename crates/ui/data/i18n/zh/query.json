@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# 个房间",
   "other": "# 个房间"
- }
+ },
+ "query.err.no_material": "没有材料“{name}”：它已被重命名或删除。"
 }

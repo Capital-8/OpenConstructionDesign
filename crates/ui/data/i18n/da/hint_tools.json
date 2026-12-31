@@ -82,6 +82,7 @@
  "status.mass.zero": "Afstanden er nul: træk fladen eller skriv en værdi",
  "status.mass.pick_face": "Vælg en flade på en masse",
  "status.mass.pick_element": "Vælg en væg, plade, gardinvæg eller masse",
+ "status.mass.plan_opened": "Omridset tegnes i plan, derfor blev planvisningen åbnet",
  "status.mass.curved": "En buet flade kan ikke skubbes eller trækkes",
  "status.mass.no_wall_type": "Ingen vægtype i projektet",
  "name.mass.form": "Masse",

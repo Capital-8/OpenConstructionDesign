@@ -6,6 +6,7 @@
 //! element key. Filters narrow the list; added and changed elements can be tinted in the views
 //! (removed ones have no body here and stay boxes), and the views can show the changes only.
 
+use crate::fault::Said as _;
 use crate::ui_kit::GridExt as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -356,7 +357,7 @@ fn poll(w: &mut DiffWin, a: &EditorApp, ctx: &egui::Context) {
         // in-memory model: compare on its own connection
         Ok((_, Some(copy), label)) => match a.ed.model.compare_version(&copy) {
             Ok(d) => shown(a, source, label, d, None),
-            Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e.to_string())])),
+            Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e.in_words())])),
         },
         Err(e) => Stage::Failed(a.sh.cat.tf("diff.failed", &[("e", &e)])),
     };
@@ -585,7 +586,7 @@ fn filter_bar(ui: &mut egui::Ui, a: &EditorApp, s: &mut Shown) -> bool {
             .as_deref()
             .and_then(|t| tables.iter().position(|x| *x == t))
             .map_or(0, |i| i + 1);
-        if widgets::dropdown(ui, th, "ddc.diff.table", &mut sel, &items, None).changed() {
+        if ddc_ui::widgets::field::in_row_named(&c.t("sch.col.category"), || widgets::dropdown(ui, th, "ddc.diff.table", &mut sel, &items, None)).changed() {
             s.filter.table = sel.checked_sub(1).and_then(|i| tables.get(i)).map(|t| t.to_string());
             changed = true;
         }

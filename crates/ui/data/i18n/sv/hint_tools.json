@@ -82,6 +82,7 @@
  "status.mass.zero": "Avståndet är noll: dra i ytan eller skriv ett värde",
  "status.mass.pick_face": "Välj en yta på en volym",
  "status.mass.pick_element": "Välj en vägg, ett bjälklag, en gardinsvägg eller en volym",
+ "status.mass.plan_opened": "Konturen ritas i plan, därför öppnades planvyn",
  "status.mass.curved": "En böjd yta kan inte tryckas eller dras",
  "status.mass.no_wall_type": "Projektet har ingen väggtyp",
  "name.mass.form": "Volym",

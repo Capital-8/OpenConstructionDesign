@@ -68,6 +68,7 @@
  "dset.openings.sill": "لبه پایین {v}",
  "dset.rooms_numbered": "فضاهای شماره‌گذاری‌شده: {n}",
  "dset.axes_added": "محورهای افزوده‌شده: {n}",
+ "dset.kept_by_hand": "همان‌طور که گذاشتید ماند: {n}",
  "dset.axes_will": "مدل محور ندارد: محورها روی دیوارهای اصلی آن افزوده می‌شوند",
  "dset.dlg.stage": "مرحله",
  "dset.dlg.axes": "افزودن محور در صورت نبودن",

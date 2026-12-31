@@ -256,6 +256,18 @@ fn a_3d_tool_pressed_from_the_plan_starts_and_is_not_switched_off() {
 }
 
 #[test]
+fn a_form_drawn_in_plan_says_why_the_plan_opens_from_3d() {
+    let mut a = walled();
+    a.view3d = true;
+    assert!(a.run("mass.push_pull"));
+    assert!(a.view3d, "a tool that picks in 3D stays there");
+    assert!(!toast_has(&a, "status.mass.plan_opened"));
+    assert!(a.run("mass.extrude"));
+    assert!(!a.view3d);
+    assert!(toast_has(&a, "status.mass.plan_opened"));
+}
+
+#[test]
 fn a_drawing_tool_does_not_start_behind_an_open_sheet() {
     let mut a = walled();
     let sheet = a.ed.model.add_sheet(&ddc_model::SheetDef::new("A-102", "b")).unwrap();

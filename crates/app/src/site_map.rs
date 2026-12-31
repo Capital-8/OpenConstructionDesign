@@ -75,6 +75,13 @@ pub struct State {
     last_search: Option<web_time::Instant>,
 }
 
+impl State {
+    /// Stops the running search or download and forgets it; true when there was one.
+    pub(crate) fn drop_job(&mut self) -> bool {
+        self.job.take().inspect(|j| j.cancel.store(true, Ordering::SeqCst)).is_some()
+    }
+}
+
 struct Job {
     rx: Receiver<Msg>,
     cancel: Arc<AtomicBool>,
@@ -615,6 +622,20 @@ fn apply(ed: &mut Editor, l: Loaded) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_download_of_a_replaced_project_is_dropped() {
+        let mut ed = Editor::new_in_memory().unwrap();
+        let (tx, rx) = channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        ed.map.job = Some(Job { rx, cancel: cancel.clone(), done: 0, total: 1, what: String::new() });
+        let other = Editor::new_in_memory().unwrap().model.to_bytes().unwrap();
+        ed.replace_model(ddc_model::Model::from_bytes(&other).unwrap()).unwrap();
+        assert!(cancel.load(Ordering::SeqCst), "the download is told to stop");
+        assert!(tx.send(Msg::Failed("late".into())).is_err(), "nobody takes the old result");
+        assert!(!poll(&mut ed));
+        assert_eq!(ed.status, Some(crate::tr("job.stale", &[])));
+    }
 
     #[test]
     fn coordinates_are_told_from_addresses() {

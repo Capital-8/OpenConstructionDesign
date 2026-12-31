@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# Raum",
   "other": "# Räume"
- }
+ },
+ "query.err.no_material": "Kein Material „{name}“: umbenannt oder gelöscht."
 }

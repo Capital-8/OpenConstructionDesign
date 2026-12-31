@@ -49,6 +49,8 @@
  "iso.isolate": "সাময়িক আইসোলেট",
  "iso.hide": "সাময়িকভাবে লুকানো",
  "iso.apply": "ভিউতে প্রয়োগ করুন",
+ "iso.hidden_count": "এই ভিউতে লুকানো: {n}",
+ "iso.show_all": "সব দেখান",
  "flt.title": "ফিল্টার",
  "flt.only": "শুধু এটি",
  "flt.all": "সব",

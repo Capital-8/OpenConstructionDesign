@@ -422,3 +422,54 @@ fn a_walk_key_let_go_while_a_field_has_focus_does_not_stay_held() {
         assert!(!crate::nav_keys::placed_down(c).contains(&Key::W), "W is still held");
     });
 }
+
+/// Corners and text typed so far stay when the armed button brings the plan back.
+#[test]
+fn the_button_of_an_armed_tool_keeps_what_is_drawn() {
+    use crate::wall_tool::Event as Plan;
+    for id in ["arch.wall", "arch.floor"] {
+        let mut w = Win::new();
+        open_section(&mut w);
+        let section = w.a.section.take();
+        w.idle();
+        assert!(w.a.run(id), "{id}");
+        w.idle();
+        for e in [Plan::Move(ddc_geom::v2(1.0, 5.0)), Plan::Click(ddc_geom::v2(1.0, 5.0)), Plan::Char('3'), Plan::Char('5')] {
+            w.a.ed.handle(e);
+        }
+        let drawn = w.a.ed.chain();
+        assert_eq!(drawn.len(), 1, "{id}");
+        assert_eq!(w.a.ed.typed_text().map(|t| t.0), Some("35"), "{id}");
+        w.a.section = section;
+        assert!(w.a.run(id), "{id}");
+        assert_eq!((w.a.active_command(), w.a.section), (Some(id), None), "{id}: the plan is in front");
+        assert_eq!(w.a.ed.chain(), drawn, "{id}");
+        assert_eq!(w.a.ed.typed_text().map(|t| t.0), Some("35"), "{id}");
+    }
+}
+
+/// A tool of the plan with a section opened over it: a click there says where the tool draws and
+/// selects nothing; its button pressed again brings the plan.
+#[test]
+fn a_drawing_tool_says_that_it_does_not_draw_in_a_section() {
+    for id in ["arch.wall", "arch.floor", "arch.grid"] {
+        let mut w = Win::new();
+        open_section(&mut w);
+        let section = w.a.section.take();
+        w.idle();
+        assert!(w.a.run(id), "{id}");
+        w.idle();
+        w.a.section = section;
+        w.idle();
+        let walls = w.a.ed.walls.len();
+        w.click(OVER);
+        let plan = crate::tr("view_cmds.goto.kind.plan", &[]);
+        let said = w.a.ed.status.clone().unwrap_or_default();
+        assert!(said.contains(&crate::tr(&format!("cmd.{id}"), &[])) && said.contains(&plan), "{id}: {said}");
+        assert!(w.a.ed.selection.is_empty() && w.a.ed.walls.len() == walls, "{id}");
+        assert_eq!((w.a.active_command(), w.a.section), (Some(id), section), "{id}: the tool stays armed");
+        assert!(w.a.run(id), "{id}");
+        w.idle();
+        assert_eq!((w.a.active_command(), w.a.section), (Some(id), None), "{id}: the plan is in front");
+    }
+}

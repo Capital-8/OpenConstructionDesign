@@ -1,4 +1,5 @@
 {
+ "recover.old_lead": "De här ändringarna är äldre än filen: den sparades efter dem. Vid återställning öppnas de som en separat kopia och filen förblir som den är.",
  "recover.untitled_note": "Projektet har aldrig sparats",
  "recover.file_missing": "Projektfilen hittades inte",
  "recover.banner": "Osparat arbete från en tidigare session hittades för {name}",

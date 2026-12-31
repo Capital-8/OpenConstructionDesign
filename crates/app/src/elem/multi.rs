@@ -4,6 +4,7 @@
 //! one edit sets them all in one compound op (one undo step). Rows only some elements have are
 //! hidden and counted; rows that cannot be read say why.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, OpFn, Sel};
 use crate::geom_props::{self, Row, Set, Unit};
 use crate::tr;
@@ -90,7 +91,7 @@ pub fn build(ed: &Editor) -> Multi {
             match (r.get)(&ed.model, *id) {
                 Ok(v) => vals.push(v),
                 Err(e) => {
-                    why = Some(e.to_string());
+                    why = Some(e.in_words());
                     break;
                 }
             }
@@ -176,7 +177,8 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
     let n = ed.selection.len().to_string();
     let title = tr("elem.multi.title", &[("n", n.as_str())]);
     let mut pending: Option<(usize, f64)> = None;
-    if ui_kit::heading(ui, &title) {
+    if let Some(mut rows_ui) = ui_kit::section_keyed(ui, "elem.multi.title", &title, None) {
+        let ui = rows_ui.ui();
         let shown: &Editor = ed;
         let sig = shown.selection.iter().fold(0u64, |h, s| {
             use std::hash::{Hash, Hasher};
@@ -211,7 +213,7 @@ pub fn show(ui: &mut egui::Ui, ed: &mut Editor) -> bool {
         ed.status = Some(match apply(ed, &m.rows[i], v) {
             Ok(0) => tr("elem.multi.same", &[]),
             Ok(k) => tr("elem.multi.changed", &[("n", k.to_string().as_str())]),
-            Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+            Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
         });
     }
     true
@@ -369,6 +371,31 @@ mod tests {
         }
         assert!(m.hidden > 0, "rows only on one kind are counted");
         assert!(!m.rows.iter().any(|r| r.key == "geom.landing"));
+    }
+
+    /// Closed by its own key, whatever number the title shows; a pin keeps the same key.
+    #[test]
+    fn sections_with_a_number_in_the_title_have_a_key_of_their_own() {
+        let mut fx = fixture();
+        let sel = |t: &str| crate::elem::by_table(t).unwrap().sel(fx.ids[t]).unwrap();
+        let (stair, roof) = (sel("stair"), sel("roof"));
+        fx.ed.selection = vec![Sel::Wall(fx.ids["wall"]), stair];
+        let mut rows = |key: &str, open: bool, all: bool| {
+            let ctx = egui::Context::default();
+            ddc_ui::theme::install_fonts(&ctx);
+            ctx.data_mut(|d| d.insert_persisted(ui_kit::section_id(key), open));
+            let _ = ctx.run(Default::default(), |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let drawn = if all { show(ui, &mut fx.ed) } else { geom_props::show_multi(ui, &mut fx.ed, &[roof]) };
+                    assert!(drawn);
+                });
+            });
+            ctx.data(|d| d.get_temp::<Vec<ui_kit::KeyRow>>(ui_kit::key_log_id())).unwrap_or_default().len()
+        };
+        for (key, all) in [("elem.multi.title", true), ("geom_props.head.roof", false)] {
+            assert!(rows(key, true, all) > 0, "{key}");
+            assert_eq!(rows(key, false, all), 0, "{key}");
+        }
     }
 
     #[test]

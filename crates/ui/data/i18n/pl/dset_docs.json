@@ -68,6 +68,7 @@
  "dset.openings.sill": "Parapet {v}",
  "dset.rooms_numbered": "Ponumerowane pomieszczenia: {n}",
  "dset.axes_added": "Dodane osie: {n}",
+ "dset.kept_by_hand": "Pozostawione tak, jak je umieszczono: {n}",
  "dset.axes_will": "Model nie ma osi: zostaną dodane na głównych ścianach",
  "dset.dlg.stage": "Etap",
  "dset.dlg.axes": "Dodaj osie, jeśli ich brak",

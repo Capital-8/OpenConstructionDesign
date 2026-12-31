@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} indirme klasörünüzde. Saklayın: bu dosya projenizdir.",
+ "web_files.saved": "{name} indirilmek üzere tarayıcıya verildi. Dosyayı saklayın: projeniz odur.",
  "web_files.opened": "Açıldı: {name}",
  "web_files.read_failed": "{name} okunamadı: {why}",
  "web_files.too_big": "{name} {size} MB, tarayıcı en fazla {max} MB alır. Masaüstü programında açın.",

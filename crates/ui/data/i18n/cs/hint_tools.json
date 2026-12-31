@@ -82,6 +82,7 @@
  "status.mass.zero": "Vzdálenost je nulová: přetáhněte plochu nebo zadejte hodnotu",
  "status.mass.pick_face": "Vyberte plochu hmoty",
  "status.mass.pick_element": "Vyberte stěnu, podlahu, prosklenou stěnu nebo hmotu",
+ "status.mass.plan_opened": "Obrys se kreslí v půdorysu, proto se otevřel půdorys",
  "status.mass.curved": "Zakřivenou plochu nelze tlačit ani táhnout",
  "status.mass.no_wall_type": "V projektu není typ stěny",
  "name.mass.form": "Hmota",

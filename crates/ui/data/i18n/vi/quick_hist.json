@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Không có vùng chọn trước",
  "quick.sets.name": "Bộ",
  "quick.sets.empty": "Không có gì để lưu: vùng chọn trống",
+ "quick.sets.left": "Không tìm thấy {n} phần tử của bộ chọn nên đã bỏ qua",
  "quick.sets.saved": "Đã lưu “{name}” ({n})",
  "quick.sets.none": "Chưa có bộ nào được lưu",
  "quick.clip.copied": "Đã sao chép tham số",

@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Vegger kopiert uten tilknytning til tak, dekke eller nivå, høyden beholdt: {n}",
+ "modify_ops.loose_group": "Kopien av gruppen {name} er løse elementer, ikke en gruppe: en del som også hører til elementer som ikke ble kopiert, for eksempel en list over andre vegger, ble ikke kopiert",
  "modify_ops.op.done": "{op}: utført",
  "modify_ops.op.failed": "Operasjonen ble ikke brukt: {why}",
  "modify_ops.op.select_first": "Velg elementer først",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Velg en glassfasade",
  "modify_ops.con.refused": "Redigering avbrutt: {why}. Fjern låsen (klikk merket) eller endre verdien",
  "modify_ops.con.breaks": "redigering bryter begrensning",
+ "modify_ops.con.needs_straight": "«{rule}» krever en rett linje, men {line} ville blitt en bue",
+ "modify_ops.con.would_collapse": "{line} ville stått uten lengde",
  "modify_ops.con.added": "{title}: lagt til",
  "modify_ops.con.removed": "Begrensning fjernet",
  "modify_ops.con.lock_length": "Låst lengde",
@@ -52,5 +55,6 @@
  "modify_ops.line.at_end": "Snittet er ved en ende: velg et punkt på linjen",
  "modify_ops.line.bend": "Snittet er ved en bøy eller på en vertikal del",
  "modify_ops.line.mep_joined": "Denne enden er koblet til løp {what}: løsne den først",
- "modify_ops.line.mep_tap": "Løp {what} forgrener seg fra delen som ville blitt fjernet"
+ "modify_ops.line.mep_tap": "Løp {what} forgrener seg fra delen som ville blitt fjernet",
+ "modify_ops.level_ended": "Kommandoen ble avsluttet fordi en annen etasje er aktiv nå"
 }

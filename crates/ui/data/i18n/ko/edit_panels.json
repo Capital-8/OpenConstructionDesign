@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "먼저 시작점을 지정하세요",
  "edit_panels.dim.min_refs": "참조를 두 개 이상 지정하세요",
  "edit_panels.dim.no_wall": "이 그리드 선은 직선 벽과 교차하지 않습니다. 치수를 고정하려면 교차하는 벽이 필요합니다",
+ "edit_panels.dim.angle_lines": "각도에는 평행하지 않은 직선 벽 두 개가 필요합니다",
  "edit_panels.dim.fail": "치수가 만들어지지 않음: {e}",
  "edit_panels.sec.added_grips": "“{name}” 추가됨: 화살표를 끌어 방향을 바꾸고 점선 가장자리를 끌어 깊이를 설정"
 }

@@ -68,6 +68,7 @@
  "dset.openings.sill": "Peitoril {v}",
  "dset.rooms_numbered": "Compartimentos numerados: {n}",
  "dset.axes_added": "Eixos adicionados: {n}",
+ "dset.kept_by_hand": "Mantidos como os colocou: {n}",
  "dset.axes_will": "O modelo não tem eixos: serão adicionados nas paredes principais",
  "dset.dlg.stage": "Fase",
  "dset.dlg.axes": "Adicionar eixos se não existirem",

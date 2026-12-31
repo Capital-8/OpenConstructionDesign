@@ -24,6 +24,7 @@
  "selcat.room_sep": "Separatory pomieszczeń",
  "selcat.zone": "Strefy",
  "tool.err.zone_taken": "Pomieszczenie już należy do strefy",
+ "tool.err.has_railing": "Tam jest już balustrada",
  "tool.err.level_taken": "Na tej rzędnej poziom już istnieje",
  "core_tools.mode.contour": "Obrys klikanymi punktami",
  "core_tools.mode.pick": "Wewnątrz pętli ścian",

@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Várja meg a válasz végét, vagy állítsa le.",
  "ai.err.needs_confirm": "Ez a módosítás megerősítést igényel",
  "ai.err.needs_confirm.hint": "Nyissa meg a tervkártyát, és alkalmazza saját kezűleg.",
+ "ai.err.cut": "A válasz félúton megszakadt",
+ "ai.err.cut.hint": "Semmi nem került alkalmazásra a modellen. A már elkészült lépések a tervkártyán várnak: ellenőrizze ott, vagy kérdezzen újra.",
  "ai.err.context": "A kérés túl hosszú az MI-modell számára",
  "ai.err.context.hint": "Csökkentse a kijelölést, vagy kezdjen új beszélgetést.",
  "ai.err.disk": "Elfogyott a lemezterület",

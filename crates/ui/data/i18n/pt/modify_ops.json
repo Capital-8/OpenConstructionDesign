@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Paredes copiadas sem ligação a telhado, laje ou nível, altura mantida: {n}",
+ "modify_ops.loose_group": "A cópia do grupo {name} são elementos soltos, não um grupo: uma parte que também pertence a elementos não copiados, como uma moldura sobre outras paredes, não foi copiada",
  "modify_ops.op.done": "{op}: concluído",
  "modify_ops.op.failed": "Operação não aplicada: {why}",
  "modify_ops.op.select_first": "Selecione os elementos primeiro",
@@ -19,6 +20,8 @@
  "modify_ops.bind.pick_cw": "Selecione uma parede-cortina",
  "modify_ops.con.refused": "Edição cancelada: {why}. Remova o travamento (clique no selo) ou altere o valor",
  "modify_ops.con.breaks": "editar quebra restrições",
+ "modify_ops.con.needs_straight": "“{rule}” precisa de uma linha reta, mas {line} viraria um arco",
+ "modify_ops.con.would_collapse": "{line} ficaria sem comprimento",
  "modify_ops.con.added": "{title}: adicionado",
  "modify_ops.con.removed": "Restrição removida",
  "modify_ops.con.lock_length": "Travamento de comprimento",
@@ -52,5 +55,6 @@
  "modify_ops.line.at_end": "O corte está numa extremidade: escolha um ponto na linha",
  "modify_ops.line.bend": "O corte está numa curva ou numa parte vertical",
  "modify_ops.line.mep_joined": "Esta extremidade está ligada ao percurso {what}: separe-a primeiro",
- "modify_ops.line.mep_tap": "O percurso {what} ramifica-se da parte que seria removida"
+ "modify_ops.line.mep_tap": "O percurso {what} ramifica-se da parte que seria removida",
+ "modify_ops.level_ended": "O comando terminou porque agora está ativo outro nível"
 }

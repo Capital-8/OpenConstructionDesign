@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Creează o familie nouă: scrieți numele.",
  "cmd.mgr.family_flex.desc": "Deschide editorul de familii la pagina pentru testarea valorilor parametrilor.",
  "cmd.props.verify_ai.desc": "Marchează ca verificate de dvs. valorile completate de AI la elementele selectate.",
- "cmd.ai.mcp_settings.desc": "Deschide accesul pentru agenți AI: permiteți altor programe AI să se conecteze la acest model și copiați configurarea lor.",
+ "cmd.ai.mcp_settings.desc": "Deschide „Conectează un agent AI”: permiteți altor programe AI să se conecteze la acest model și copiați configurarea lor.",
  "cmd.ai.receipt_undo.desc": "Anulează într-un singur pas ultimul plan AI aplicat.",
  "cmd.data.merge_file.desc": "Alegeți copia proiectului de la un coleg pentru a îmbina modificările lui cu ale dvs.",
  "cmd.data.compare_version.desc": "Alegeți altă versiune a proiectului pentru a vedea ce s-a adăugat, schimbat și eliminat.",

@@ -7,6 +7,7 @@
 //! drops the worker's files and leaves the current project as it was.
 //!
 //! Also here: drawings read on a worker (cancellable) before they are placed.
+use crate::fault::Said as _;
 use crate::editor::{default_level, imported_level, Editor};
 use crate::jobs::{Job, JobView, Poll, Progress, CANCELLED};
 use crate::project::{set_nothing_to_save, WorkFile};
@@ -35,6 +36,9 @@ pub const STAGES_RVT: &[&str] = &[
     "job.stage.prepare",
 ];
 const STAGES_READ: &[&str] = &["job.stage.read"];
+/// One drawing alone; several count files.
+const STAGES_DRAWING: &[&str] = &["job.stage.read", "job.stage.parse", "job.stage.meshes"];
+const STAGES_TERRAIN: &[&str] = &["job.stage.read", "job.stage.parse"];
 pub const STAGES_MESH: &[&str] = &[
     "job.stage.read",
     "job.stage.parse",
@@ -101,19 +105,33 @@ pub struct UnderlayTask {
     job: Job<Vec<UnderlayRead>>,
     /// Back into the form when the read is cancelled or fails.
     files: Vec<(PathBuf, LevelPick)>,
+    /// PDF files of several pages: name, page placed, pages in the file.
+    pages: PdfPages,
 }
+
+type PdfPages = Arc<std::sync::Mutex<Vec<(String, usize, usize)>>>;
 
 /// The running job of the open flow, kept by `bigfile` next to the other jobs.
 pub enum Task {
     Build(Box<BuildTask>),
     Underlay(Box<UnderlayTask>),
+    /// A drawing read for the terrain import window.
+    Terrain(Box<Job<crate::topo::ImportDlg>>),
 }
 
 impl Task {
     pub fn view(&self, file: Option<String>) -> JobView {
         match self {
             Task::Build(b) => b.job.view(b.stages, file),
-            Task::Underlay(u) => u.job.view(STAGES_READ, file),
+            Task::Underlay(u) => {
+                let cad = |p: &Path| p.extension().is_some_and(|e| e.eq_ignore_ascii_case("dxf") || e.eq_ignore_ascii_case("dwg"));
+                let stages = match u.files.as_slice() {
+                    [(p, _)] if cad(p) => STAGES_DRAWING,
+                    _ => STAGES_READ,
+                };
+                u.job.view(stages, file)
+            }
+            Task::Terrain(j) => j.view(STAGES_TERRAIN, file),
         }
     }
 
@@ -126,6 +144,7 @@ impl Task {
                 crate::web_worker::cancel();
             }
             Task::Underlay(u) => u.job.cancel(),
+            Task::Terrain(j) => j.cancel(),
         }
     }
 
@@ -134,6 +153,7 @@ impl Task {
         match self {
             Task::Build(b) => b.job.stage(),
             Task::Underlay(u) => u.job.stage(),
+            Task::Terrain(j) => j.stage(),
         }
     }
 }
@@ -617,6 +637,7 @@ pub fn start_underlay(
     files: Vec<(PathBuf, LevelPick)>,
     unit: Option<f64>,
     ratio: f64,
+    page: usize,
 ) {
     if files.is_empty() {
         return;
@@ -631,17 +652,27 @@ pub fn start_underlay(
         .0
         .file_name()
         .map(|n| n.to_string_lossy().into_owned());
+    let pages = PdfPages::default();
+    let said = pages.clone();
     let job = Job::spawn("job.title.import", move |c: &Arc<Progress>| {
         c.phase("job.stage.read", 0.0, 1.0);
         c.set_total(work.len() as u64);
+        let one = work.len() == 1;
         let mut out: Vec<UnderlayRead> = Vec::with_capacity(work.len());
         for (i, (p, pick)) in work.into_iter().enumerate() {
             check(c)?;
             c.set_detail(&p.file_name().map(|n| n.to_string_lossy()).unwrap_or_default());
-            let part = c.child();
-            let r = crate::drawing::read_underlay_with(&p, unit, ratio, 0, &part);
+            // a file alone shows its own bytes
+            let part = (!one).then(|| c.child());
+            let r = crate::drawing::read_underlay_with(&p, unit, ratio, page, part.as_ref().unwrap_or(c));
+            if let (true, Some(n)) = (r.is_ok(), crate::drawing::pdf_pages(&p).filter(|n| *n > 1)) {
+                let name = p.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+                said.lock().unwrap_or_else(|e| e.into_inner()).push((name, page.min(n - 1) + 1, n));
+            }
             check(c)?;
-            c.set(i as u64 + 1);
+            if !one {
+                c.set(i as u64 + 1);
+            }
             out.push((p, pick, r));
         }
         c.finish();
@@ -649,7 +680,7 @@ pub fn start_underlay(
     });
     let size = files.iter().filter_map(|f| crate::bigfile::file_size(&f.0)).sum();
     a.big
-        .set_open(Task::Underlay(Box::new(UnderlayTask { job, files })), name);
+        .set_open(Task::Underlay(Box::new(UnderlayTask { job, files, pages })), name);
     a.big.set_size(Some(size));
 }
 
@@ -713,6 +744,7 @@ pub(crate) fn parked_task(release: Arc<std::sync::atomic::AtomicBool>) -> Task {
     Task::Underlay(Box::new(UnderlayTask {
         job,
         files: Vec::new(),
+        pages: Default::default(),
     }))
 }
 
@@ -770,13 +802,36 @@ pub fn finish(a: &mut EditorApp, t: Task) -> Option<Task> {
                 Poll::Running => return Some(Task::Underlay(u)),
                 Poll::Cancelled => {
                     a.drawing_form.files = u.files;
-                    status(a, "job.cancelled");
+                    if u.job.ctl.out_of_memory() {
+                        starved(a, &u.job.ctl);
+                    } else {
+                        status(a, "job.cancelled");
+                    }
                 }
                 Poll::Failed(e) => {
                     a.drawing_form.files = u.files;
                     failed(a, &e);
                 }
-                Poll::Done(read) => a.place_read(read),
+                Poll::Done(read) => {
+                    a.place_read(read);
+                    let pages = std::mem::take(&mut *u.pages.lock().unwrap_or_else(|e| e.into_inner()));
+                    a.say_pdf_pages(pages);
+                }
+            }
+            None
+        }
+        Task::Terrain(mut j) => {
+            let r = if j.ctl.is_cancelled() {
+                Poll::Cancelled
+            } else {
+                j.poll()
+            };
+            match r {
+                Poll::Running => return Some(Task::Terrain(j)),
+                Poll::Cancelled if j.ctl.out_of_memory() => starved(a, &j.ctl),
+                Poll::Cancelled => status(a, "job.cancelled"),
+                Poll::Failed(e) => crate::topo::import_error(&mut a.ed, &e),
+                Poll::Done(form) => a.ed.topo.import = Some(form),
             }
             None
         }
@@ -798,7 +853,7 @@ pub fn adopt(a: &mut EditorApp, b: Built) {
         set_nothing_to_save(w.path(), false);
     }
     if let Err(e) = a.ed.adopt_built(model, work, level) {
-        failed(a, &e.to_string());
+        failed(a, &e.in_words());
         return;
     }
     crate::project_ui::after_swap(a);
@@ -835,6 +890,19 @@ mod tests {
         assert!(build_ifc(p.clone(), Arc::default(), &c).is_err());
         assert!(c.out_of_memory() && c.is_cancelled());
         let _ = std::fs::remove_file(&p);
+    }
+
+    #[test]
+    fn a_drawing_refused_for_memory_says_so_and_stays_in_the_form() {
+        let mut a = EditorApp::new(Editor::new_in_memory().unwrap(), None, "t".into());
+        let job: Job<Vec<UnderlayRead>> = Job::spawn("job.title.import", |_c: &Arc<Progress>| Ok(Vec::new()));
+        job.ctl.refuse_memory(700, 300);
+        let files = vec![(PathBuf::from("a.dxf"), LevelPick::New)];
+        let t = Task::Underlay(Box::new(UnderlayTask { job, files, pages: Default::default() }));
+        assert!(finish(&mut a, t).is_none());
+        let said = a.ed.status.clone().unwrap_or_default();
+        assert!(said.contains("700") && said.contains("300"), "{said}");
+        assert_eq!(a.drawing_form.files.len(), 1);
     }
 
     #[test]

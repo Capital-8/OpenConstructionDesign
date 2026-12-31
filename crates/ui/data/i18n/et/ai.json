@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Oota, kuni vastus lõpeb, või peata see.",
  "ai.err.needs_confirm": "See muudatus vajab sinu kinnitust",
  "ai.err.needs_confirm.hint": "Ava plaanikaart ja rakenda see ise.",
+ "ai.err.cut": "Vastus katkes poole pealt",
+ "ai.err.cut.hint": "Sellest ei rakendatud mudelile midagi. Juba valmis sammud ootavad plaanikaardil: kontrollige need seal või küsige uuesti.",
  "ai.err.context": "Päring on tehisintellekti mudeli jaoks liiga pikk",
  "ai.err.context.hint": "Vähenda valikut või alusta uut vestlust.",
  "ai.err.disk": "Kettaruum on otsas",

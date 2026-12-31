@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "هوای رفت",
  "mep.kind.return_air": "هوای برگشتی",
  "mep.kind.exhaust_air": "هوای خروجی",
+ "mep.kind.medical_gas": "گازهای طبی",
  "mep.kind.cold_water": "آب سرد",
  "mep.kind.hot_water": "آب گرم",
  "mep.kind.sanitary": "بهداشتی",

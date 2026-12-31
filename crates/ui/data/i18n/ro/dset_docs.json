@@ -68,6 +68,7 @@
  "dset.openings.sill": "Parapet {v}",
  "dset.rooms_numbered": "Încăperi numerotate: {n}",
  "dset.axes_added": "Axe adăugate: {n}",
+ "dset.kept_by_hand": "Păstrate așa cum le-ați așezat: {n}",
  "dset.axes_will": "Modelul nu are axe: vor fi adăugate pe pereții principali",
  "dset.dlg.stage": "Fază",
  "dset.dlg.axes": "Adaugă axe dacă lipsesc",

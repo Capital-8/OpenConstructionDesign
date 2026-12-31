@@ -24,6 +24,7 @@
  "selcat.room_sep": "فواصل الغرف",
  "selcat.zone": "المناطق",
  "tool.err.zone_taken": "الغرفة موجودة في منطقة بالفعل",
+ "tool.err.has_railing": "يوجد درابزين هناك بالفعل",
  "tool.err.level_taken": "يوجد مستوى بالفعل على هذا الارتفاع",
  "core_tools.mode.contour": "تحديد المحيط بالنقر",
  "core_tools.mode.pick": "داخل حلقة جدران",

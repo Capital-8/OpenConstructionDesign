@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} blocchi riutilizzati",
  "job.dxf.paper": "{n} oggetti dei layout carta non importati",
  "job.dxf.array_limit": "{n} copie di serie di blocchi non importate: troppe in un disegno",
+ "job.dxf.layers_off": "{n} layer disattivati nel file importati con i loro oggetti: {list}",
+ "job.dxf.attrs_hidden": "{n} attributi nascosti conservati come dati",
  "job.dxf.dropped": "non importati: {list}",
  "job.dxf.kind.spline": "spline",
  "job.dxf.kind.ellipse": "ellissi",

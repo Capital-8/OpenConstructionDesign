@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Tạo họ mới: nhập tên.",
  "cmd.mgr.family_flex.desc": "Mở trình chỉnh sửa họ ở trang thử giá trị tham số.",
  "cmd.props.verify_ai.desc": "Đánh dấu các giá trị AI đã điền ở cấu kiện đã chọn là bạn đã kiểm tra.",
- "cmd.ai.mcp_settings.desc": "Mở quyền truy cập tác tử AI: cho các chương trình AI khác kết nối với mô hình này và sao chép thiết lập của chúng.",
+ "cmd.ai.mcp_settings.desc": "Mở “Kết nối tác tử AI”: cho phép các chương trình AI khác kết nối với mô hình này và sao chép phần thiết lập của chúng.",
  "cmd.ai.receipt_undo.desc": "Hoàn tác kế hoạch AI đã áp dụng gần nhất trong một bước.",
  "cmd.data.merge_file.desc": "Chọn bản sao dự án của đồng nghiệp để gộp thay đổi của họ vào bản của bạn.",
  "cmd.data.compare_version.desc": "Chọn một phiên bản khác của dự án để xem những gì đã thêm, đổi và xóa.",

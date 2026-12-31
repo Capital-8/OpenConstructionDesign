@@ -286,7 +286,7 @@ fn cat_no(ed: &Editor, element: u32, tag: u32) -> u8 {
     if own != 0 && tag & 0x8000_0000 == 0 {
         return own as u8;
     }
-    let lost = element == crate::editor::levels::OTHER_LEVEL && tag & 0xC000_0000 == 0x4000_0000;
+    let lost = crate::scene_ids::is_away(element) && tag & 0xC000_0000 == 0x4000_0000;
     cat_index(if lost { "other" } else { element_category(ed, element, tag) })
 }
 
@@ -370,7 +370,7 @@ pub(crate) struct Paint {
 impl Paint {
     /// The wall or slab a body of another storey belongs to: its element number does not say.
     fn of_storey(&mut self, ed: &Editor, base: &Scene, item: Item, element: u32) -> Option<Sel> {
-        if element != crate::editor::levels::OTHER_LEVEL || item.inst != fill::NO_INST {
+        if !crate::scene_ids::is_away(element) || item.inst != fill::NO_INST {
             return None;
         }
         let storeys = &mut self.storeys;
@@ -1159,12 +1159,15 @@ pub fn poche_of(t: &Tokens) -> [[u8; 3]; 7] {
 /// "Elements not filled in the section: N", bottom left of the 3D view; a click selects them.
 pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &mut Editor) {
     let els = on_screen(nav, ed, nav.deco.unfilled());
+    let place = egui::Id::new("layout.v3d_unfilled");
+    ui.data_mut(|d| d.insert_temp(place, None::<egui::Rect>));
     if els.is_empty() || nav.deco.busy() {
         return;
     }
     let text = crate::tr("v3d.caps.unfilled", &[("n", &els.len().to_string())]);
-    egui::Area::new(ui.id().with("caps_unfilled"))
-        .fixed_pos(rect.left_bottom() + egui::vec2(8.0, -8.0))
+    let floor = left_floor(ui.ctx(), rect);
+    let r = egui::Area::new(ui.id().with("caps_unfilled"))
+        .fixed_pos(egui::pos2(rect.left() + 8.0, floor - 8.0))
         .pivot(egui::Align2::LEFT_BOTTOM)
         .order(egui::Order::Middle)
         .constrain_to(rect)
@@ -1182,6 +1185,16 @@ pub(crate) fn unfilled_notice(ui: &egui::Ui, rect: egui::Rect, nav: &Nav, ed: &m
                 ed.selection = sels;
             }
         });
+    ui.data_mut(|d| d.insert_temp(place, Some(r.response.rect)));
+}
+
+/// Where the left bottom corner of 3D is free: above the panel of the box and the notice.
+pub(crate) fn left_floor(ctx: &egui::Context, rect: egui::Rect) -> f32 {
+    ["layout.v3d_box", "layout.v3d_unfilled"]
+        .iter()
+        .filter_map(|k| ctx.data(|d| d.get_temp::<Option<egui::Rect>>(egui::Id::new(*k))).flatten())
+        .filter(|r| rect.expand(1.0).contains_rect(*r))
+        .fold(rect.bottom(), |y, r| y.min(r.top()))
 }
 
 /// Without the elements the view hides.

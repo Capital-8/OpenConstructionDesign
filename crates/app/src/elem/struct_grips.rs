@@ -432,6 +432,17 @@ impl StructChange {
     }
 }
 
+/// Height of the walking surface at a point of the path; past the last run it is the top.
+fn ramp_top(l: &ddc_geom::ramp::Ramp, p: V2) -> f64 {
+    let run = l.flights.iter().find_map(|f| {
+        let (d, w) = (p - f.start, v2(-f.dir.y, f.dir.x));
+        let t = d.dot(f.dir);
+        (d.dot(w).abs() < MIN && t > -MIN && t < f.len + MIN).then(|| f.z0 + (f.z1 - f.z0) * (t / f.len).clamp(0.0, 1.0))
+    });
+    let flat = || l.landings.iter().find(|g| point_in_ring(p, &g.ring) >= 0).map(|g| g.top);
+    run.or_else(flat).unwrap_or_else(|| l.top_z())
+}
+
 /// Absolute height of a plan grip for its 3D copy; `elev` is the elevation of a level.
 pub fn plan_z(
     m: &Model,
@@ -467,7 +478,11 @@ pub fn plan_z(
         }
         Kind::Ramp => {
             let s = m.ramp(id)?;
-            elev(s.level)? + s.base_offset
+            let up = match (&g.role, m.ramp_layout(id)) {
+                (Role::Vertex(i), Ok(l)) if *i > 0 => ramp_top(&l, g.pos) - l.def.base_z,
+                _ => 0.0,
+            };
+            elev(s.level)? + s.base_offset + up
         }
         Kind::Shaft | Kind::Zone => return super::zone_shaft::plan_z(m, g, elev),
         Kind::Room | Kind::RoomSep => return super::room_fam::plan_z(m, g, elev),
@@ -513,6 +528,32 @@ mod tests {
 
     fn five() -> Vec<(f64, f64)> {
         vec![(200.0, 0.0), (206.0, 0.0), (206.0, 6.0), (203.0, 9.0), (200.0, 6.0)]
+    }
+
+    /// 0.5 m at 1:12 is a run of 6 m. Round a corner after 4 m the first run ends half a width before
+    /// it, at 3.4 / 12 m, and the landing keeps that height; the last point lies at the top.
+    #[test]
+    fn ramp_grips_stand_on_the_ramp_in_3d() {
+        let mut fx = fixture();
+        let id = fx.ids["ramp"];
+        let mut s = fx.ed.model.ramp(id).unwrap();
+        let at = |fx: &Fx, i: usize| plan_z(&fx.ed.model, &vertex_grip(fx, Kind::Ramp, id, i), &|_| Ok(10.0)).unwrap();
+        let near = |a: f64, b: f64| assert!((a - b).abs() < 1e-6, "{a} is not {b}");
+        for path in [vec![(360.0, 0.0), (366.0, 0.0)], vec![(360.0, 0.0), (372.0, 0.0)]] {
+            s.path = path;
+            fx.ed.model.update_ramp(id, &s).unwrap();
+            near(at(&fx, 0), 10.0);
+            near(at(&fx, 1), 10.5);
+        }
+        s.path = vec![(360.0, 0.0), (364.0, 0.0), (364.0, 6.0)];
+        fx.ed.model.update_ramp(id, &s).unwrap();
+        near(at(&fx, 0), 10.0);
+        near(at(&fx, 1), 10.0 + 3.4 / 12.0);
+        near(at(&fx, 2), 10.5);
+        // one that cannot be built has no surface: its grips lie on the base with its stand-in
+        let top = s.top_level.unwrap();
+        fx.ed.model.sql().execute("UPDATE level SET elevation=-9 WHERE id=?1", [top]).unwrap();
+        near(at(&fx, 2), 10.0);
     }
 
     #[test]

@@ -82,6 +82,7 @@
  "status.mass.zero": "Mesafe sıfır: yüzü sürükleyin veya bir değer yazın",
  "status.mass.pick_face": "Bir kütlenin yüzünü seçin",
  "status.mass.pick_element": "Bir duvar, döşeme, giydirme cephe veya kütle seçin",
+ "status.mass.plan_opened": "Dış hat planda çizilir, bu yüzden plan görünümü açıldı",
  "status.mass.curved": "Eğri bir yüz itilip çekilemez",
  "status.mass.no_wall_type": "Projede duvar tipi yok",
  "name.mass.form": "Kütle",

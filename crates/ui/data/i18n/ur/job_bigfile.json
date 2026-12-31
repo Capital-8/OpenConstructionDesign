@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} بلاکس دوبارہ استعمال ہوئے",
  "job.dxf.paper": "کاغذی لے آؤٹس کی {n} اشیاء درآمد نہیں ہوئیں",
  "job.dxf.array_limit": "بلاک اریز کی {n} نقول درآمد نہیں ہوئیں: ایک ڈرائنگ میں بہت زیادہ",
+ "job.dxf.layers_off": "فائل میں بند {n} لیئرز اپنی اشیاء سمیت درآمد ہوئیں: {list}",
+ "job.dxf.attrs_hidden": "{n} پوشیدہ اوصاف ڈیٹا کے طور پر رکھے گئے",
  "job.dxf.dropped": "درآمد نہیں ہوئے: {list}",
  "job.dxf.kind.spline": "اسپلائنز",
  "job.dxf.kind.ellipse": "بیضوی",

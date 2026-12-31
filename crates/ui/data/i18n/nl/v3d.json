@@ -65,6 +65,8 @@
  "v3d.temp.hide": "Tijdelijk verborgen",
  "v3d.temp.isolate": "Tijdelijk geïsoleerd",
  "v3d.msg.no_sel": "Selecteer eerst elementen",
+ "v3d.msg.sel_hidden": "De selectie is verborgen in 3D. Weer tonen: {cmd}",
+ "v3d.msg.waits": "{name}: wordt uitgevoerd zodra 3D is opgebouwd. Esc annuleert",
  "v3d.msg.saved": "3D-weergave opgeslagen",
  "v3d.msg.deleted": "3D-weergave verwijderd",
  "v3d.msg.restored": "3D-weergave geopend",

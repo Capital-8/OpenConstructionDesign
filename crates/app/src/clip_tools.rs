@@ -28,9 +28,9 @@ const GHOST_PAINT: usize = 4_000;
 /// Process snapshot: shared by all projects of this app instance.
 #[cfg(not(test))]
 static CLIP: Mutex<Option<Arc<Clip>>> = Mutex::new(None);
-/// Text for the system clipboard from the background thread: (copy number, text).
-static OUTBOX: Mutex<Option<(u64, String)>> = Mutex::new(None);
-/// Number of the latest copy: late text from an older copy is discarded.
+/// Text for the system clipboard from the background thread of one copy.
+type Outbox = Arc<Mutex<Option<String>>>;
+/// Number of the latest copy, for its mark.
 static GEN: AtomicU64 = AtomicU64::new(0);
 
 type Items = Vec<(String, i64)>;
@@ -112,8 +112,10 @@ fn own_tag() -> String {
 /// What is waiting for a click in the plan.
 enum Armed {
     Paste(Arc<Clip>),
-    Match((String, i64)),
-    Place(i64, Arc<Clip>),
+    /// The source and which holder of its number it is.
+    Match((String, i64), i64),
+    /// The group, its name and the ghost.
+    Place(i64, String, Arc<Clip>),
 }
 
 #[derive(Default)]
@@ -129,15 +131,55 @@ struct State {
     input: String,
     dialog: Option<Dialog>,
     /// The system clipboard text is still being prepared: paste uses the process snapshot, not the stale text.
-    pending: bool,
+    /// A newer copy waits on a box of its own: the text of an older one is dropped with its box.
+    pending: Option<Outbox>,
     /// An instance is being edited: members added and removed before it is finished.
     editing: Option<(i64, Items, Items)>,
+    /// Steps made before the edit began: cancelling takes back the later ones.
+    since: u64,
     /// Which element each of those numbers meant when it was added or removed.
     picked: Vec<((String, i64), i64)>,
     focus: Focus,
     /// Table rectangle from the last frame.
     table_rect: Option<egui::Rect>,
     project: Option<(String, u64)>,
+    /// Where the clipboard and the group instances were just put: level and shift or place.
+    laid: crate::modify_tools::Series<(Laid, Option<i64>, V2)>,
+}
+
+/// What was put there.
+enum Laid {
+    Clip(Arc<Clip>),
+    Group(i64),
+}
+
+impl Laid {
+    fn same(&self, o: &Laid) -> bool {
+        match (self, o) {
+            (Laid::Clip(a), Laid::Clip(b)) => {
+                Arc::ptr_eq(a, b) || (a.project == b.project && a.roots == b.roots && a.ghost == b.ghost)
+            }
+            (Laid::Group(a), Laid::Group(b)) => a == b,
+            _ => false,
+        }
+    }
+}
+
+/// The same thing was just put at the same place.
+fn taken(ed: &Editor, what: &Laid, level: Option<i64>, at: V2) -> bool {
+    let near = |x: &(Laid, Option<i64>, V2)| x.0.same(what) && x.1 == level && (x.2 - at).len() < 1e-6;
+    with(|s| s.laid.has(ed, near))
+}
+
+/// Names the levels where the same copy already stands, with the reason.
+fn on_levels(ed: &Editor, levels: &[i64]) -> String {
+    let rows = level_rows(&ed.model);
+    let names: Vec<&str> = levels.iter().filter_map(|l| rows.iter().find(|r| r.0 == *l)).map(|r| r.1.as_str()).collect();
+    format!("{}: {}", names.join(", "), t("clip.why.same_level"))
+}
+
+fn say_taken(ed: &mut Editor) {
+    ed.say(crate::status::Severity::Refusal, t("drafting_tools.free.zero"));
 }
 
 impl State {
@@ -189,7 +231,9 @@ fn set_clip(c: Clip) -> Arc<Clip> {
 /// Serializing a 20k-element snapshot must not hold up the frame.
 fn publish(c: Arc<Clip>) {
     let gen = GEN.fetch_add(1, Ordering::SeqCst) + 1;
-    with(|s| s.pending = true);
+    let out = Outbox::default();
+    with(|s| s.pending = Some(out.clone()));
+    let lost = out.clone();
     // serializes a snapshot copy; the clipboard of the app itself is untouched
     let _ = crate::jobs::spawn_guarded(
         "clip-publish",
@@ -200,18 +244,14 @@ fn publish(c: Arc<Clip>) {
             } else {
                 text
             };
-            if GEN.load(Ordering::SeqCst) == gen {
-                if let Ok(mut g) = OUTBOX.lock() {
-                    *g = Some((gen, text));
-                }
+            if let Ok(mut g) = out.lock() {
+                *g = Some(text);
             }
         },
         // the same marker as for an oversized snapshot: pending is cleared, nothing is lost
         move |_| {
-            if GEN.load(Ordering::SeqCst) == gen {
-                if let Ok(mut g) = OUTBOX.lock() {
-                    *g = Some((gen, Clip::marker(&format!("{}{gen}", own_tag()))));
-                }
+            if let Ok(mut g) = lost.lock() {
+                *g = Some(Clip::marker(&format!("{}{gen}", own_tag())));
             }
         },
     );
@@ -240,7 +280,7 @@ pub fn armed_command(ed: &Editor) -> Option<&'static str> {
     }
     with(|s| match s.armed {
         Some(Armed::Paste(_)) => Some("edit.paste"),
-        Some(Armed::Match(_)) => Some("mod.match"),
+        Some(Armed::Match(..)) => Some("mod.match"),
         Some(Armed::Place(..)) => Some("mod.group_place"),
         None => None,
     })
@@ -339,10 +379,10 @@ pub(crate) fn delete_extra(a: &EditorApp) -> crate::editor::delete::Extra {
     x
 }
 
-/// Everything selected in the plan and in 3D: (table, id) without repeats.
+/// Everything selected in the plan and in a 3D view on screen: (table, id) without repeats.
 pub(crate) fn items(a: &EditorApp) -> Items {
     let mut out: Items = a.ed.selection.iter().filter_map(|s| sel_item(*s)).collect();
-    out.extend(a.view.e3.sel.iter().filter_map(|p| pick_item(*p)));
+    out.extend(crate::view_cmds::sel_3d(a).iter().filter_map(|p| pick_item(*p)));
     out.extend(edge_items(a));
     let mut seen = std::collections::HashSet::new();
     out.retain(|x| seen.insert(x.clone()));
@@ -498,7 +538,7 @@ fn cut(a: &mut EditorApp) {
     // a panel is selected as its curtain wall: cutting would remove the whole wall
     let panel = |s: Option<Sel>| matches!(s, Some(Sel::Panel(..)));
     if a.ed.selection.iter().any(|s| panel(Some(*s)))
-        || a.view.e3.sel.iter().any(|p| panel(p.sel()))
+        || crate::view_cmds::sel_3d(a).iter().any(|p| panel(p.sel()))
     {
         a.ed.status = Some(t("clip.cut_panel"));
         return;
@@ -516,10 +556,12 @@ fn cut(a: &mut EditorApp) {
         }
     };
     // anything not captured in the snapshot is not deleted: there would be no way to restore it
+    let kept = clip.unsupported.len();
     let gone: Items = list
         .into_iter()
         .filter(|x| !clip.unsupported.contains(x))
         .collect();
+    let n = gone.len();
     let ok = run(&mut a.ed, "clip.cut_done", move |m| {
         m.delete_items("wall_cut", &refs(&gone))
     });
@@ -528,6 +570,10 @@ fn cut(a: &mut EditorApp) {
         publish(set_clip(clip));
         a.ed.selection.clear();
         a.view.e3.sel.clear();
+        if kept > 0 {
+            let part = crate::tr("clip.copied_partial", &[("n", &n.to_string()), ("skipped", &kept.to_string())]);
+            a.ed.status = Some(format!("{}. {part}", t("clip.cut_done")));
+        }
     }
 }
 
@@ -550,14 +596,68 @@ pub(crate) fn commit_n(
     o: Option<PasteOpts>,
     levels: Vec<i64>,
 ) -> Option<(usize, usize)> {
+    let what = || Laid::Clip(clip.clone());
+    let at_home = v2(0.0, 0.0);
+    // of several levels only the free ones are filled, and the others are named
+    let (there, levels): (Vec<i64>, Vec<i64>) =
+        levels.into_iter().partition(|l| o.is_none() && taken(ed, &what(), Some(*l), at_home));
+    let spots: Vec<(Laid, Option<i64>, V2)> = match &o {
+        Some(x) => {
+            let level = match x.level {
+                PlaceLevel::Same => clip.base_level,
+                PlaceLevel::Base(l) => Some(l),
+            };
+            vec![(what(), level, v2(x.dx, x.dy))]
+        }
+        None => levels.iter().map(|l| (what(), Some(*l), at_home)).collect(),
+    };
+    if o.is_some() && spots.iter().any(|x| taken(ed, &x.0, x.1, x.2)) {
+        say_taken(ed);
+        return None;
+    }
+    if !there.is_empty() && levels.is_empty() {
+        let why = on_levels(ed, &there);
+        ed.say(crate::status::Severity::Refusal, why);
+        return None;
+    }
+    let made = commit_by(ed, clip, move |m, clip| match &o {
+        Some(x) => m.clip_paste(clip, x),
+        None => m.clip_paste_levels(clip, &levels),
+    })?;
+    if made.0 > 0 {
+        with(|s| spots.into_iter().for_each(|x| s.laid.push(ed, x)));
+    }
+    if !there.is_empty() {
+        let done = ed.status.take().unwrap_or_default();
+        let msg = format!("{done}. {}", on_levels(ed, &there));
+        ed.say(crate::status::Severity::Warning, msg);
+    }
+    Some(made)
+}
+
+/// A 3D copy whose rise ends on another level is the plan's copy to that level, shifted in plan.
+/// Whether it was put; `None`: no level there, or a kind the clipboard does not take.
+pub(crate) fn copy_to_storey(ed: &mut Editor, picked: &[(String, i64)], by: (f64, f64, f64)) -> Option<bool> {
+    let all = ed.model.group_expand(&refs(picked)).ok()?;
+    let clip = ed.model.clip_copy_at(&refs(&all), ed.level).ok()?;
+    let to = ed.model.level_by_step(clip.base_level?, by.2).ok()??;
+    if !clip.unsupported.is_empty() {
+        return None;
+    }
+    let put = commit_by(ed, Arc::new(clip), move |m, clip| m.clip_paste_storey(clip, to, (by.0, by.1)));
+    Some(put.is_some_and(|n| n.0 > 0))
+}
+
+fn commit_by(
+    ed: &mut Editor,
+    clip: Arc<Clip>,
+    paste: impl Fn(&mut Model, &Clip) -> Result<PasteReport, ddc_model::Error> + Send + Sync + 'static,
+) -> Option<(usize, usize)> {
     let out: Arc<Mutex<Option<PasteReport>>> = Arc::new(Mutex::new(None));
     let slot = out.clone();
     let from = clip.clone();
     let res = ed.run_op(OpFn(Arc::new(move |m: &mut Model| {
-        let r = match &o {
-            Some(x) => m.clip_paste(&clip, x)?,
-            None => m.clip_paste_levels(&clip, &levels)?,
-        };
+        let r = paste(m, &clip)?;
         if let Ok(mut g) = slot.lock() {
             *g = Some(r);
         }
@@ -581,10 +681,15 @@ pub(crate) fn commit_n(
             }
             if !r.materials_differ.is_empty() {
                 msg.push_str(". ");
-                msg.push_str(&crate::tr(
-                    "clip.materials_differ",
-                    &[("n", &r.materials_differ.len().to_string())],
-                ));
+                msg.push_str(&differ_note(&r.materials_differ));
+            }
+            if !r.phases_missing.is_empty() {
+                msg.push_str(". ");
+                msg.push_str(&phases_note("clip.phases_missing", &r.phases_missing));
+            }
+            if !r.demolition_dropped.is_empty() {
+                msg.push_str(". ");
+                msg.push_str(&phases_note("clip.demolition_dropped", &r.demolition_dropped));
             }
             ed.status = Some(msg);
             Some((r.created.len(), r.skipped.len()))
@@ -628,24 +733,14 @@ fn paste(a: &mut EditorApp) {
     };
     // 3D: at the point under the cursor, else aside by whole grid steps; never on the originals
     if a.view3d {
-        let cur = a.view.e3.cursor_pt.map(|p| (p.x as f64, p.y as f64));
-        let ((dx, dy), at_cursor) = paste_shift3d(c.bbox, c.center(), cur, PASTE_STEP);
-        let o = PasteOpts {
-            dx,
-            dy,
-            level: PlaceLevel::Base(a.ed.level),
-        };
-        if let Some((n, skipped)) = commit_n(&mut a.ed, c, Some(o), vec![]) {
-            // the paste report names what was skipped; keep it next to the placement note
-            let rep = a.ed.status.take().filter(|_| skipped > 0);
-            let key = if at_cursor {
-                "edit3d.paste.placed"
-            } else {
-                "edit3d.paste.offset"
-            };
-            let s = crate::tr(key, &[("n", &n.to_string())]);
-            a.ed.status = Some(rep.map_or(s.clone(), |r| format!("{s}; {r}")));
-        }
+        paste_in_3d(a, c);
+        return;
+    }
+    // Ctrl+V comes here past the command: the click would belong to a plan that is not shown
+    if let Some(views) = crate::view_cmds::not_here(a, "edit.paste") {
+        let name = t("cmd.edit.paste");
+        let msg = crate::tr("view_cmds.not_here", &[("name", &name), ("views", &views)]);
+        a.ed.say(crate::status::Severity::Refusal, msg);
         return;
     }
     a.ed.set_mode(Mode::Select);
@@ -653,6 +748,37 @@ fn paste(a: &mut EditorApp) {
     with(|s| {
         s.arm(Some(Armed::Paste(c)));
     });
+}
+
+fn paste_in_3d(a: &mut EditorApp, c: Arc<Clip>) {
+    let zero = a.ed.scene_origin();
+    let cur = a.view.e3.cursor_pt.map(|p| zero.to_world(p)).map(|p| (p[0], p[1]));
+    let free = |d: (f64, f64)| !taken(&a.ed, &Laid::Clip(c.clone()), Some(a.ed.level), v2(d.0, d.1));
+    let (mut to, mut at_cursor) = paste_shift3d(c.bbox, c.center(), cur, PASTE_STEP);
+    if !free(to) {
+        // a copy stands there already: the next free place aside
+        let (x, y) = paste_shift3d(c.bbox, c.center(), None, PASTE_STEP).0;
+        to = (1..).map(|k| (x * f64::from(k), y * f64::from(k))).find(|d| free(*d)).unwrap_or(to);
+        at_cursor = false;
+    }
+    let (dx, dy) = to;
+    let o = PasteOpts {
+        dx,
+        dy,
+        level: PlaceLevel::Base(a.ed.level),
+    };
+    if let Some((n, skipped)) = commit_n(&mut a.ed, c, Some(o), vec![]) {
+        // a report that says more than the count stays next to the placement note
+        let count = crate::tr("clip.pasted", &[("n", &n.to_string()), ("skipped", "0")]);
+        let rep = a.ed.status.take().filter(|r| skipped > 0 || *r != count);
+        let key = if at_cursor {
+            "edit3d.paste.placed"
+        } else {
+            "edit3d.paste.offset"
+        };
+        let s = crate::tr(key, &[("n", &n.to_string())]);
+        a.ed.status = Some(rep.map_or(s.clone(), |r| format!("{s}; {r}")));
+    }
 }
 
 fn paste_aligned(a: &mut EditorApp) {
@@ -707,6 +833,16 @@ fn paste_levels(a: &mut EditorApp) {
     with(|s| s.dialog = Some(Dialog::Levels(list)));
 }
 
+/// Which holder of its number the element is now; -1: none.
+fn holder(ed: &Editor, x: &(String, i64)) -> i64 {
+    ed.model.id_generation(&x.0, x.1).unwrap_or(-1)
+}
+
+fn group_named(ed: &Editor, group: i64) -> Option<(String, String)> {
+    let row = |r: &rusqlite::Row<'_>| Ok((r.get(0)?, r.get(1)?));
+    ed.model.sql().query_row("SELECT name, def FROM el_group WHERE id=?1", [group], row).ok()
+}
+
 fn match_cmd(a: &mut EditorApp) {
     let list = items(a);
     match list.as_slice() {
@@ -715,7 +851,8 @@ fn match_cmd(a: &mut EditorApp) {
             let sample = one.clone();
             a.ed.set_mode(Mode::Select);
             a.ed.status = Some(t("clip.match_hint"));
-            with(|s| s.arm(Some(Armed::Match(sample))));
+            let gen = holder(&a.ed, &sample);
+            with(|s| s.arm(Some(Armed::Match(sample, gen))));
         }
         [first, rest @ ..] => {
             let (k, id) = first.clone();
@@ -747,21 +884,22 @@ fn join(a: &mut EditorApp) {
     let Some(list) = need_two(a) else { return };
     let joined = a.ed.model.joins().unwrap_or_default();
     let inside = |p: &(String, i64)| list.contains(p);
-    let any_free = {
-        let n = joined
-            .iter()
-            .filter(|(x, y)| inside(x) && inside(y))
-            .count();
-        n == 0
-    };
-    if any_free {
-        run(&mut a.ed, "clip.joined", move |m| {
-            m.join_selected(&refs(&list)).map(|_| ())
-        });
-    } else {
-        run(&mut a.ed, "clip.unjoined", move |m| {
-            m.unjoin_selected(&refs(&list)).map(|_| ())
-        });
+    let some = joined.iter().any(|(x, y)| inside(x) && inside(y));
+    // what still meets is joined first; only a selection with nothing left to join comes apart
+    let apart = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let flag = apart.clone();
+    let ok = run(&mut a.ed, "clip.joined", move |m| {
+        let r = match m.join_selected(&refs(&list)) {
+            Err(Error::Invalid(k)) if some && k.starts_with("join: no intersecting") => {
+                flag.store(true, std::sync::atomic::Ordering::Relaxed);
+                m.unjoin_selected(&refs(&list))
+            }
+            r => r,
+        };
+        r.map(|_| ())
+    });
+    if ok && apart.load(std::sync::atomic::Ordering::Relaxed) {
+        a.ed.status = Some(t("clip.unjoined"));
     }
 }
 
@@ -799,13 +937,18 @@ fn pin(a: &mut EditorApp) {
         a.ed.status = Some(t("clip.pin_none"));
         return;
     }
+    let kinds: Vec<Sel> = cannot.iter().filter_map(|x| sel_of(&x.0, x.1)).collect();
+    let left = match kinds.as_slice() {
+        [] => cannot.len().to_string(),
+        k => crate::elem::panel_rule::kinds(&a.ed, k),
+    };
     let ok = run(&mut a.ed, "clip.pinned_done", move |m| {
         m.pin(&refs(&can)).map(|_| ())
     });
     if ok && !cannot.is_empty() {
         a.ed.status = Some(crate::tr(
             "clip.pinned_partial",
-            &[("skipped", &cannot.len().to_string())],
+            &[("skipped", &left)],
         ));
     }
 }
@@ -843,6 +986,41 @@ fn instances(a: &EditorApp) -> Vec<i64> {
     out
 }
 
+thread_local! {
+    static EDIT_OFFER: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// True once per refusal; the shell turns the status into a toast with "Edit group".
+pub(crate) fn take_edit_offer() -> bool {
+    EDIT_OFFER.with(|c| c.replace(false))
+}
+
+/// A member moved or deleted alone outside group editing would leave its instance unlike the
+/// others: the sentence to refuse with.
+pub(crate) fn lone_member(ed: &Editor, picked: &[(String, i64)]) -> Option<String> {
+    if with(|s| s.editing.is_some()) {
+        return None;
+    }
+    for (kind, id) in picked {
+        let Ok(Some(inst)) = ed.model.group_of(kind, *id) else {
+            continue;
+        };
+        let members = ed.model.group_members(inst).unwrap_or_default();
+        // a member nothing can select must not block the whole group
+        let left = |m: &(String, i64)| sel_of(&m.0, m.1).is_some() && !picked.contains(m);
+        if members.iter().any(left) {
+            EDIT_OFFER.with(|c| c.set(true));
+            return Some(t("clip.lone_member"));
+        }
+    }
+    None
+}
+
+pub(crate) fn lone_selected(ed: &Editor, sel: &[Sel]) -> Option<String> {
+    let picked: Items = sel.iter().filter_map(|&s| sel_item(s)).collect();
+    lone_member(ed, &picked)
+}
+
 fn ungroup(a: &mut EditorApp) {
     let list = instances(a);
     if list.is_empty() {
@@ -855,6 +1033,10 @@ fn ungroup(a: &mut EditorApp) {
 }
 
 fn group_select(a: &mut EditorApp) {
+    if instances(a).is_empty() {
+        a.ed.status = Some(t("clip.no_group"));
+        return;
+    }
     let list = expanded(a);
     let sel: Vec<Sel> = list.iter().filter_map(|x| sel_of(&x.0, x.1)).collect();
     if !sel.is_empty() {
@@ -864,13 +1046,21 @@ fn group_select(a: &mut EditorApp) {
 }
 
 fn group_edit(a: &mut EditorApp) {
+    if with(|s| s.editing.is_some()) {
+        a.ed.status = Some(t("clip.already_editing"));
+        return;
+    }
     let list = instances(a);
     let [inst] = list.as_slice() else {
         a.ed.status = Some(t("clip.one_group"));
         return;
     };
     let inst = *inst;
-    with(|s| (s.editing, s.picked) = (Some((inst, vec![], vec![])), vec![]));
+    // a nudge of the edit must not join the nudges before it
+    a.ed.grip.burst = None;
+    let since = a.ed.undo_entries().0;
+    with(|s| (s.editing, s.picked, s.since) = (Some((inst, vec![], vec![])), vec![], since));
+    a.ed.model.edit_group(Some(inst));
     let members = a.ed.model.group_members(inst).unwrap_or_default();
     a.ed.selection = members.iter().filter_map(|x| sel_of(&x.0, x.1)).collect();
     a.ed.revision += 1;
@@ -933,15 +1123,24 @@ fn group_finish(a: &mut EditorApp) {
         m.group_finish_edit(inst, &refs(&adds), &refs(&removes)).map(|_| ())
     }) {
         with(|s| s.editing = None);
+        a.ed.model.edit_group(None);
     }
 }
 
-/// Abandon the instance edit: the definition and other instances are unchanged.
+/// Abandon the instance edit: the project is as it was when the edit began.
 fn group_cancel(a: &mut EditorApp) {
-    if with(|s| s.editing.take()).is_none() {
+    if with(|s| s.editing.is_none()) {
         a.ed.status = Some(t("clip.not_editing"));
         return;
     }
+    // a tool in hand takes back its own picks first and would stop the walk
+    a.ed.ix.end(crate::interact::End::Cancel);
+    crate::interact::sessions::select::reset(&mut a.ed);
+    if !a.ed.undo_since(with(|s| s.since)) {
+        return;
+    }
+    with(|s| s.editing = None);
+    a.ed.model.edit_group(None);
     a.ed.status = Some(t("clip.group_cancelled"));
 }
 
@@ -974,8 +1173,24 @@ fn group_cmd(a: &mut EditorApp) {
         a.ed.status = Some(t("clip.nothing_selected"));
         return;
     }
+    // refused before a name is asked for
+    if !instances(a).is_empty() {
+        report(&mut a.ed, &Error::Invalid("group: an element already belongs to a group".into()));
+        return;
+    }
     let name = free_group_name(&a.ed.model);
     with(|s| s.dialog = Some(Dialog::GroupName(name)));
+}
+
+/// Makes the group; a refused name stays in the window to be changed.
+fn name_group(ed: &mut Editor, name: String, list: Items) {
+    let typed = name.clone();
+    let ok = run(ed, "clip.grouped", move |m| {
+        m.group_create(&name, &refs(&list)).map(|_| ())
+    });
+    if !ok {
+        with(|s| s.dialog = Some(Dialog::GroupName(typed)));
+    }
 }
 
 fn group_place_cmd(a: &mut EditorApp) {
@@ -987,21 +1202,15 @@ fn group_place_cmd(a: &mut EditorApp) {
     with(|s| s.dialog = Some(Dialog::GroupPlace(g)));
 }
 
-fn arm_place(a: &mut EditorApp, group: i64) {
-    let def: Option<String> =
-        a.ed.model
-            .sql()
-            .query_row("SELECT def FROM el_group WHERE id=?1", [group], |r| {
-                r.get(0)
-            })
-            .ok();
-    let Some(c) = def.as_deref().and_then(Clip::from_text) else {
+pub(crate) fn arm_place(a: &mut EditorApp, group: i64) {
+    let found = group_named(&a.ed, group).and_then(|(name, def)| Some((name, Clip::from_text(&def)?)));
+    let Some((name, c)) = found else {
         a.ed.status = Some(t("clip.no_groups"));
         return;
     };
     a.ed.set_mode(Mode::Select);
     a.ed.status = Some(t("clip.place_hint"));
-    with(|s| s.arm(Some(Armed::Place(group, Arc::new(c)))));
+    with(|s| s.arm(Some(Armed::Place(group, name, Arc::new(c)))));
 }
 
 pub fn register(app: &mut EditorApp) {
@@ -1080,14 +1289,9 @@ pub fn handle(ed: &mut Editor, e: Event) -> bool {
             true
         }
         Event::Char(c) if with(|s| matches!(s.armed, Some(Armed::Paste(_)))) => {
-            let begun = with(|s| !s.input.is_empty());
-            let known = c.is_ascii_digit() || "-+.,<@".contains(c) || (begun && "=m;".contains(c));
+            let known = with(|s| crate::units::typed_char(&s.input, c));
             if known {
-                with(|s| {
-                    if s.input.len() < 32 {
-                        s.input.push(c);
-                    }
-                });
+                with(|s| s.input.push(c));
                 if let Some(p) = with(|s| s.raw) {
                     aim(ed, p);
                 }
@@ -1112,7 +1316,7 @@ const SNAP_ENDS: usize = 64;
 fn aim(ed: &Editor, p: V2) {
     let (clip, input) = with(|s| {
         let c = match &s.armed {
-            Some(Armed::Paste(c)) | Some(Armed::Place(_, c)) => Some(c.clone()),
+            Some(Armed::Paste(c)) | Some(Armed::Place(_, _, c)) => Some(c.clone()),
             _ => None,
         };
         (c, s.input.clone())
@@ -1200,9 +1404,17 @@ fn click(ed: &mut Editor, p: V2) {
                 dy: p.y - center.1,
                 level: PlaceLevel::Base(ed.level),
             };
-            commit(ed, c, Some(o), vec![]);
+            // refused here: the copy stays at the cursor for another place
+            if !commit(ed, c.clone(), Some(o), vec![]) {
+                with(|s| s.armed = Some(Armed::Paste(c)));
+            }
         }
-        Some(Armed::Match(sample)) => {
+        Some(Armed::Match(sample, gen)) => {
+            // a deleted source is not replaced by the element that took its number
+            if holder(ed, &sample) != gen {
+                ed.say(crate::status::Severity::Refusal, t("clip.match_need_sample"));
+                return;
+            }
             let target = hit(ed, p);
             if let Some(x) = target {
                 let (k, id) = sample.clone();
@@ -1210,45 +1422,61 @@ fn click(ed: &mut Editor, p: V2) {
                     m.match_properties((k.as_str(), id), &[(x.0.as_str(), x.1)])
                         .map(|_| ())
                 });
+            } else {
+                ed.say(crate::status::Severity::Refusal, t("clip.match_hint"));
             }
             // the sample is kept until Esc: matching usually targets several elements
-            with(|s| s.armed = Some(Armed::Match(sample)));
+            with(|s| s.armed = Some(Armed::Match(sample, gen)));
         }
-        Some(Armed::Place(group, c)) => {
+        Some(Armed::Place(group, name, c)) => {
+            if group_named(ed, group).is_none_or(|g| g.0 != name) {
+                ed.say(crate::status::Severity::Refusal, t("clip.place_prompt"));
+                return;
+            }
             let level = ed.level;
             let (x, y) = (p.x, p.y);
-            run(ed, "clip.placed", move |m| {
+            if taken(ed, &Laid::Group(group), Some(level), p) {
+                say_taken(ed);
+            } else if run(ed, "clip.placed", move |m| {
                 m.group_place(group, level, x, y).map(|_| ())
-            });
-            with(|s| s.armed = Some(Armed::Place(group, c)));
+            }) {
+                with(|s| s.laid.push(ed, (Laid::Group(group), Some(level), p)));
+            }
+            with(|s| s.armed = Some(Armed::Place(group, name, c)));
         }
         None => {}
     }
 }
 
-/// Paste ghost at the cursor.
-pub fn paint(p: &egui::Painter, t: &crate::ui_kit::Tokens, to_s: &dyn Fn(V2) -> egui::Pos2) {
+/// Lines of the armed paste or group instance where a click would put it.
+pub(crate) fn ghost_lines() -> Vec<(V2, V2)> {
     let (c, cur) = with(|s| {
         let c = match &s.armed {
-            Some(Armed::Paste(c)) | Some(Armed::Place(_, c)) => Some(c.clone()),
+            Some(Armed::Paste(c)) | Some(Armed::Place(_, _, c)) => Some(c.clone()),
             _ => None,
         };
         (c, s.cursor)
     });
     let (Some(c), Some(cur)) = (c, cur) else {
+        return vec![];
+    };
+    let d = cur - v2(c.center().0, c.center().1);
+    c.ghost
+        .iter()
+        .step_by((c.ghost.len() / GHOST_PAINT).max(1))
+        .map(|g| (v2(g[0], g[1]) + d, v2(g[2], g[3]) + d))
+        .collect()
+}
+
+/// Paste ghost at the cursor.
+pub fn paint(p: &egui::Painter, t: &crate::ui_kit::Tokens, to_s: &dyn Fn(V2) -> egui::Pos2) {
+    let armed = with(|s| matches!(s.armed, Some(Armed::Paste(_) | Armed::Place(..))));
+    let (true, Some(cur)) = (armed, with(|s| s.cursor)) else {
         return;
     };
-    let center = c.center();
-    let (dx, dy) = (cur.x - center.0, cur.y - center.1);
     let stroke = egui::Stroke::new(1.5, t.accent);
-    for g in c.ghost.iter().step_by((c.ghost.len() / GHOST_PAINT).max(1)) {
-        p.line_segment(
-            [
-                to_s(v2(g[0] + dx, g[1] + dy)),
-                to_s(v2(g[2] + dx, g[3] + dy)),
-            ],
-            stroke,
-        );
+    for (a, b) in ghost_lines() {
+        p.line_segment([to_s(a), to_s(b)], stroke);
     }
     let (snap, input) = with(|s| (s.snap, s.input.clone()));
     if let Some(sn) = snap {
@@ -1264,7 +1492,7 @@ pub fn paint(p: &egui::Painter, t: &crate::ui_kit::Tokens, to_s: &dyn Fn(V2) -> 
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     project_changed(a);
     track_focus(ctx);
-    if !ctx.wants_keyboard_input() || crate::schedule::ui::grid_focused(ctx) {
+    if !crate::shell::pane_focus::keys_taken(ctx) || crate::schedule::ui::grid_focused(ctx) {
         let (events, shift) = ctx.input(|i| (i.events.clone(), i.modifiers.shift));
         let focus = with(|s| s.focus);
         let over = with(|s| s.dialog.is_some()) || over_window(ctx);
@@ -1281,7 +1509,7 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
                     Route::TablePaste | Route::Ignore => {}
                 },
                 egui::Event::Cut => {
-                    if route(focus, over, ClipEv::Cut) == Route::Model {
+                    if route(focus, over, ClipEv::Cut) == Route::Model && !a.defer_step("edit.cut") {
                         cut(a);
                     }
                 }
@@ -1299,17 +1527,16 @@ pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
             }
         }
     }
-    let out = OUTBOX.lock().ok().and_then(|mut g| g.take());
-    if let Some((gen, text)) = out {
-        if gen == GEN.load(Ordering::SeqCst) {
-            ctx.copy_text(text);
-            with(|s| s.pending = false);
-        }
+    let out = with(|s| s.pending.clone());
+    if let Some(text) = out.and_then(|o| o.lock().ok().and_then(|mut g| g.take())) {
+        ctx.copy_text(text);
+        with(|s| s.pending = None);
     }
-    if with(|s| s.pending) {
+    if with(|s| s.pending.is_some()) {
         ctx.request_repaint_after(std::time::Duration::from_millis(50));
     }
-    if with(|s| matches!(s.armed, Some(Armed::Paste(_)) | Some(Armed::Place(..)))) {
+    let armed = with(|s| matches!(s.armed, Some(Armed::Paste(_)) | Some(Armed::Place(..))));
+    if armed && ctx.input(|i| !i.events.is_empty()) {
         ctx.request_repaint();
     }
     dialogs(a, ctx);
@@ -1335,6 +1562,7 @@ fn project_changed(a: &EditorApp) {
         with(|s| {
             s.arm(None);
             s.editing = None;
+            s.laid = Default::default();
         });
     }
 }
@@ -1377,7 +1605,7 @@ fn over_window(ctx: &egui::Context) -> bool {
 /// Paste from the system clipboard. Foreign or corrupt text does not activate the old snapshot.
 fn os_paste(a: &mut EditorApp, text: &str, shift: bool) {
     // our own text has not reached the system clipboard yet: it still holds the previous content
-    if !with(|s| s.pending) {
+    if with(|s| s.pending.is_none()) {
         match incoming(text, &own_tag()) {
             Incoming::Use(c) => {
                 set_clip(*c);
@@ -1399,7 +1627,9 @@ fn os_paste(a: &mut EditorApp, text: &str, shift: bool) {
     }
     reset();
     if shift {
-        paste_aligned(a);
+        if !a.defer_step("edit.paste_aligned") {
+            paste_aligned(a);
+        }
     } else {
         paste(a);
     }
@@ -1499,9 +1729,7 @@ fn dialogs(a: &mut EditorApp, ctx: &egui::Context) {
         }
         Dialog::GroupName(name) => {
             let list = expanded(a);
-            run(&mut a.ed, "clip.grouped", move |m| {
-                m.group_create(&name, &refs(&list)).map(|_| ())
-            });
+            name_group(&mut a.ed, name, list);
         }
         Dialog::GroupPlace(_) | Dialog::GroupDelete(_) => {}
     }
@@ -1510,6 +1738,230 @@ fn dialogs(a: &mut EditorApp, ctx: &egui::Context) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A wall left picked in a 3D view that is no longer shown is not copied, cut, pinned or
+    /// grouped with the plan selection; with 3D on screen, alone or beside the plan, it is.
+    #[test]
+    fn a_pick_left_in_a_hidden_3d_view_is_not_taken() {
+        use crate::edit3d::pick::Target;
+        let app = |beside: bool| {
+            let (mut ed, old) = editor();
+            let mut spec = crate::edit3d::grips::wall_spec(&ed.model, old).unwrap();
+            (spec.a, spec.b) = ((0.0, 5.0), (5.0, 5.0));
+            let new = ed.model.add_wall(&spec).unwrap();
+            ed.reload().unwrap();
+            let mut a = EditorApp::new(ed, None, "test".into());
+            a.ed.selection = vec![Sel::Wall(new)];
+            a.view.e3.sel = vec![Target::from_sel(Sel::Wall(old)).unwrap()];
+            let r = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(100.0, 100.0));
+            crate::view_cmds::note_rects(r, if beside { r } else { egui::Rect::NOTHING });
+            (a, old, new)
+        };
+        let roots = || {
+            let mut r = clip_now().map(|c| c.roots.clone()).unwrap_or_default();
+            r.sort();
+            r
+        };
+        let item = |id: i64| ("wall".to_string(), id);
+
+        let (mut a, old, new) = app(false);
+        assert_eq!(items(&a), vec![item(new)]);
+        assert!(copy(&mut a));
+        assert_eq!(roots(), vec![item(new)]);
+        cut(&mut a);
+        assert_eq!(a.ed.walls.iter().map(|w| w.id).collect::<Vec<_>>(), vec![old], "{:?}", a.ed.status);
+        a.ed.undo();
+        a.ed.selection = vec![Sel::Wall(new)];
+        a.view.e3.sel = vec![Target::from_sel(Sel::Wall(old)).unwrap()];
+        pin(&mut a);
+        assert_eq!(a.ed.model.pinned().unwrap(), vec![item(new)]);
+        // a panel left there does not stop a cut of the plan selection either
+        a.ed.undo();
+        a.view.e3.sel = vec![Target { cat: Cat::Panel, id: 1, sub: 3 }];
+        cut(&mut a);
+        assert_eq!(a.ed.walls.len(), 1, "{:?}", a.ed.status);
+        // nothing selected on the plan: nothing is copied
+        a.view.e3.sel = vec![Target::from_sel(Sel::Wall(old)).unwrap()];
+        a.ed.selection.clear();
+        assert!(!copy(&mut a));
+        cut(&mut a);
+        assert_eq!(a.ed.walls.len(), 1);
+
+        let (mut a, old, new) = app(true);
+        assert!(copy(&mut a));
+        assert_eq!(roots(), vec![item(old), item(new)]);
+        cut(&mut a);
+        assert!(a.ed.walls.is_empty(), "{:?}", a.ed.status);
+
+        let (mut a, old, new) = app(false);
+        a.view3d = true;
+        assert_eq!(items(&a), vec![item(new), item(old)]);
+        cut(&mut a);
+        assert!(a.ed.walls.is_empty(), "{:?}", a.ed.status);
+        crate::view_cmds::note_rects(egui::Rect::NOTHING, egui::Rect::NOTHING);
+    }
+
+    /// Of several levels only those without the copy are filled; the others are named.
+    #[test]
+    fn a_paste_to_levels_skips_the_ones_that_have_it_and_names_them() {
+        let (mut ed, w) = editor();
+        let [first, second] = [("First", 3.0), ("Second", 6.0)].map(|(n, z)| ed.model.add_level(n, z).unwrap());
+        ed.reload().unwrap();
+        let clip = Arc::new(ed.model.clip_copy(&[("wall", w)]).unwrap());
+        assert!(commit(&mut ed, clip.clone(), None, vec![first]));
+        let on = |ed: &Editor, l: i64| {
+            ed.model.sql().query_row("SELECT count(*) FROM wall WHERE level=?1", [l], |r| r.get::<_, i64>(0)).unwrap()
+        };
+        let depth = ed.undo_depth();
+        assert!(commit(&mut ed, clip.clone(), None, vec![first, second]));
+        assert_eq!((on(&ed, first), on(&ed, second), ed.undo_depth()), (1, 1, depth + 1));
+        let why = t("clip.why.same_level");
+        let said = ed.status.clone().unwrap_or_default();
+        assert!(said.ends_with(&format!(". First: {why}")), "{said}");
+        assert!(!commit(&mut ed, clip.clone(), None, vec![first, second]));
+        assert_eq!((on(&ed, first), on(&ed, second), ed.undo_depth()), (1, 1, depth + 1));
+        let said = ed.status.clone().unwrap_or_default();
+        assert!(said.contains("First") && said.contains("Second") && said.contains(&why), "{said}");
+        ed.undo();
+        assert!(commit(&mut ed, clip, None, vec![second]));
+        assert_eq!((on(&ed, first), on(&ed, second)), (1, 1));
+    }
+
+    #[test]
+    fn a_taken_group_name_stays_in_the_window_and_a_member_opens_none() {
+        let (ed, w) = editor();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        let o = PasteOpts { dx: 0.0, dy: 4.0, level: PlaceLevel::Base(a.ed.level) };
+        let clip = Arc::new(a.ed.model.clip_copy(&[("wall", w)]).unwrap());
+        assert!(commit(&mut a.ed, clip, Some(o), vec![]));
+        let Sel::Wall(other) = a.ed.selection[0] else { panic!("a wall was pasted") };
+        name_group(&mut a.ed, "Bay".into(), vec![("wall".into(), w)]);
+        assert!(with(|s| s.dialog.is_none()), "{:?}", a.ed.status);
+        let steps = a.ed.undo_depth();
+        name_group(&mut a.ed, "Bay".into(), vec![("wall".into(), other)]);
+        assert!(with(|s| matches!(s.dialog.take(), Some(Dialog::GroupName(n)) if n == "Bay")));
+        assert_eq!(a.ed.undo_depth(), steps);
+        for (id, asks) in [(w, false), (other, true)] {
+            a.ed.selection = vec![Sel::Wall(id)];
+            a.ed.status = None;
+            group_cmd(&mut a);
+            assert_eq!(with(|s| s.dialog.take().is_some()), asks);
+            assert_eq!(a.ed.status.is_some(), !asks, "{:?}", a.ed.status);
+        }
+    }
+
+    /// Join on a selection where only some are joined joins the rest; the next press parts them all.
+    #[test]
+    fn join_takes_the_ones_left_before_it_parts_the_joined() {
+        let (mut ed, w) = editor();
+        ed.commit_walls(vec![(v2(1.0, -1.0), v2(1.0, 1.0)), (v2(4.0, -1.0), v2(4.0, 1.0))]);
+        let new: Vec<i64> = ed.walls.iter().map(|w| w.id).filter(|id| *id != w).collect();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        project_changed(&a);
+        // the crossing walls may have been joined on their own when drawn
+        let own: Vec<_> = a.ed.model.joins().unwrap();
+        if !own.is_empty() {
+            let all: Vec<(&str, i64)> = [w, new[0], new[1]].map(|id| ("wall", id)).to_vec();
+            a.ed.model.unjoin_selected(&all).unwrap();
+        }
+        let mut press = |ids: &[i64], left: usize, said: &str| {
+            a.ed.selection = ids.iter().map(|id| Sel::Wall(*id)).collect();
+            let n = a.ed.undo_depth();
+            assert!(a.run("mod.join"));
+            assert_eq!((a.ed.model.joins().unwrap().len(), a.ed.undo_depth()), (left, n + 1), "{:?}", a.ed.status);
+            assert_eq!(a.ed.status, Some(t(said)));
+        };
+        press(&[w, new[0]], 1, "clip.joined");
+        press(&[w, new[0], new[1]], 2, "clip.joined");
+        press(&[w, new[0], new[1]], 0, "clip.unjoined");
+        reset();
+    }
+
+    /// Buttons that act on the selection need no point: in a section each does its work in one step.
+    #[test]
+    fn selection_buttons_work_in_a_section() {
+        let (ed, w) = editor();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        project_changed(&a);
+        a.section = Some(1);
+        let step = |a: &mut EditorApp, cmd: &str| {
+            a.ed.selection = vec![Sel::Wall(w)];
+            let n = a.ed.undo_depth();
+            assert!(a.run(cmd), "{cmd}");
+            if with(|s| matches!(s.dialog, Some(Dialog::GroupName(_)))) {
+                with(|s| s.dialog = None);
+                let list = items(a);
+                name_group(&mut a.ed, "G".into(), list);
+            }
+            assert_eq!(a.ed.undo_depth(), n + 1, "{cmd}: {:?}", a.ed.status);
+        };
+        step(&mut a, "mod.pin");
+        assert!(a.ed.model.is_pinned("wall", w).unwrap());
+        step(&mut a, "mod.pin");
+        assert!(!a.ed.model.is_pinned("wall", w).unwrap());
+        step(&mut a, "mod.group");
+        assert_eq!(instances(&a).len(), 1);
+        step(&mut a, "mod.ungroup");
+        a.ed.selection = vec![Sel::Wall(w)];
+        assert!(instances(&a).is_empty());
+        step(&mut a, "mod.delete");
+        assert_eq!(walls(&a.ed), 0);
+        a.ed.undo();
+        assert_eq!(walls(&a.ed), 1, "one undo step");
+        reset();
+    }
+
+    /// A paste, a paste in 3D and a group instance put twice at one place are there once.
+    #[test]
+    fn nothing_is_put_twice_at_one_place() {
+        let (mut ed, w) = editor();
+        let clip = Arc::new(ed.model.clip_copy(&[("wall", w)]).unwrap());
+        let n = ed.undo_depth();
+        // plan: the refused copy stays at the cursor and goes to the next place
+        for (y, left) in [(3.0, 2), (3.0, 2), (6.0, 3)] {
+            if with(|s| s.armed.is_none()) {
+                with(|s| s.arm(Some(Armed::Paste(clip.clone()))));
+            }
+            click(&mut ed, v2(2.5, y));
+            assert_eq!(walls(&ed), left, "{y}: {:?}", ed.status);
+        }
+        assert_eq!(ed.undo_depth(), n + 2);
+        // taken back, the place is free again
+        ed.undo();
+        with(|s| s.arm(Some(Armed::Paste(clip.clone()))));
+        click(&mut ed, v2(2.5, 6.0));
+        assert_eq!(walls(&ed), 3, "{:?}", ed.status);
+        // and it stays free when another edit follows the undo
+        ed.undo();
+        ed.run_op(OpFn(Arc::new(|m: &mut Model| m.add_level("U", 9.0).map(|_| ())))).unwrap();
+        with(|s| s.arm(Some(Armed::Paste(clip.clone()))));
+        click(&mut ed, v2(2.5, 6.0));
+        assert_eq!(walls(&ed), 3, "{:?}", ed.status);
+        reset();
+
+        let (ed, w) = editor();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        project_changed(&a);
+        set_clip(a.ed.model.clip_copy(&[("wall", w)]).unwrap());
+        a.view3d = true;
+        for _ in 0..3 {
+            paste(&mut a);
+        }
+        // 5 m long, by steps of 1 m aside: 6 m each
+        let mut xs: Vec<i64> = a.ed.walls.iter().map(|w| (w.a.x * 1000.0).round() as i64).collect();
+        xs.sort_unstable();
+        assert_eq!(xs, vec![0, 6000, 12000, 18000], "{:?}", a.ed.status);
+
+        let (mut ed, w) = editor();
+        let (group, _) = ed.model.group_create("G", &[("wall", w)]).unwrap();
+        ed.reload().unwrap();
+        with(|s| s.arm(Some(Armed::Place(group, "G".into(), clip.clone()))));
+        for (y, left) in [(4.0, 2), (4.0, 2), (8.0, 3), (4.0, 3)] {
+            click(&mut ed, v2(2.5, y));
+            assert_eq!(walls(&ed), left, "{y}: {:?}", ed.status);
+        }
+        reset();
+    }
 
     /// T2.3: the group-name window closes on Esc; its field does not take the focus back every frame.
     #[test]
@@ -1605,6 +2057,54 @@ mod tests {
         assert_eq!(walls(&ed), 2);
     }
 
+    /// In 3D the status names the place of the copies and keeps what else the paste has to say.
+    #[test]
+    fn a_paste_in_3d_keeps_what_the_report_says_beyond_the_count() {
+        let (ed, w) = editor();
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        a.ed = ed;
+        a.view3d = true;
+        a.view.e3.cursor_pt = None;
+        let placed = crate::tr("edit3d.paste.offset", &[("n", "1")]);
+        let plain = Arc::new(a.ed.model.clip_copy(&[("wall", w)]).unwrap());
+        paste_in_3d(&mut a, plain);
+        assert_eq!((walls(&a.ed), a.ed.status.clone()), (2, Some(placed.clone())));
+
+        let ph = a.ed.model.phases().unwrap();
+        let last = ph[ph.len() - 1].id;
+        a.ed.model.rename_phase(last, "Strip out").unwrap();
+        a.ed.model.set_element_phases(&[("wall", w)], Some(ph[0].id), Some(Some(last))).unwrap();
+        let gone = Arc::new(a.ed.model.clip_copy(&[("wall", w)]).unwrap());
+        paste_in_3d(&mut a, gone);
+        let said = a.ed.status.clone().unwrap();
+        assert_eq!(walls(&a.ed), 3);
+        assert!(said.starts_with(&format!("{placed}; ")) && said.contains("Strip out (1)"), "{said}");
+    }
+
+    #[test]
+    fn a_lone_group_member_is_not_deleted_and_the_whole_group_is() {
+        let (mut ed, w) = editor();
+        let clip = ed.model.clip_copy(&[("wall", w)]).unwrap();
+        let o = PasteOpts {
+            dx: 0.0,
+            dy: 4.0,
+            level: PlaceLevel::Base(ed.level),
+        };
+        assert!(commit(&mut ed, Arc::new(clip), Some(o), vec![]));
+        let Sel::Wall(second) = ed.selection[0] else {
+            panic!("a wall was pasted")
+        };
+        ed.model.group_create("G", &[("wall", w), ("wall", second)]).unwrap();
+        ed.selection = vec![Sel::Wall(w)];
+        ed.delete_selection();
+        assert_eq!(walls(&ed), 2);
+        assert!(take_edit_offer());
+        ed.selection = vec![Sel::Wall(w), Sel::Wall(second)];
+        ed.delete_selection();
+        assert_eq!(walls(&ed), 0);
+        assert!(!take_edit_offer());
+    }
+
     #[test]
     fn commit_is_one_undo_step_and_selects_the_copy() {
         let (mut ed, w) = editor();
@@ -1656,8 +2156,8 @@ mod tests {
         for what in ["paste", "match", "place"] {
             let wait = match what {
                 "paste" => Armed::Paste(clip.clone()),
-                "match" => Armed::Match(("wall".into(), w)),
-                _ => Armed::Place(1, clip.clone()),
+                "match" => Armed::Match(("wall".into(), w), 0),
+                _ => Armed::Place(1, "G".into(), clip.clone()),
             };
             project_changed(&a);
             with(|s| s.armed = Some(wait));
@@ -1680,9 +2180,65 @@ mod tests {
         assert!(bad.is_empty(), "carried into another project: {bad:?}");
     }
 
+    /// The database gives the number of a deleted last wall to the next one.
+    #[test]
+    fn match_does_not_take_a_new_wall_for_the_deleted_source() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        let (ed, target) = editor();
+        a.ed = ed;
+        let add = |ed: &mut Editor, y: f64, height: f64| {
+            let wall_type = ed.walls[0].wall_type;
+            let spec = WallSpec {
+                a: (0.0, y),
+                b: (5.0, y),
+                level: ed.level,
+                base_offset: 0.0,
+                height,
+                wall_type,
+                offset0: Some(0.0),
+            };
+            let id = ed.model.add_wall(&spec).unwrap();
+            ed.reload().unwrap();
+            id
+        };
+        let height = |ed: &Editor| ed.walls.iter().find(|w| w.id == target).unwrap().height;
+        let source = add(&mut a.ed, 4.0, 2.4);
+        a.ed.selection = vec![Sel::Wall(source)];
+        match_cmd(&mut a);
+        assert!(handle(&mut a.ed, Event::Click(v2(2.5, 0.0))));
+        assert_eq!(height(&a.ed), 2.4, "the source itself is matched");
+        a.ed.undo();
+        assert_eq!(height(&a.ed), 3.0);
+        a.ed.model.delete_walls(&[source]).unwrap();
+        assert_eq!(add(&mut a.ed, 8.0, 5.0), source, "else the test says nothing");
+        assert!(handle(&mut a.ed, Event::Click(v2(2.5, 0.0))));
+        assert_eq!(height(&a.ed), 3.0, "matched to a wall nobody picked");
+        assert!(armed_command(&a.ed).is_none(), "the source is gone: the tool ends");
+        reset();
+    }
+
+    #[test]
+    fn a_group_that_got_the_number_of_a_deleted_one_is_not_placed() {
+        let mut a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
+        let (ed, w) = editor();
+        a.ed = ed;
+        let group = |ed: &mut Editor, name: &str| {
+            let (g, inst) = ed.model.group_create(name, &[("wall", w)]).unwrap();
+            ed.model.group_ungroup(inst).unwrap();
+            g
+        };
+        let first = group(&mut a.ed, "First");
+        arm_place(&mut a, first);
+        a.ed.model.group_delete(first).unwrap();
+        assert_eq!(group(&mut a.ed, "Second"), first, "else the test says nothing");
+        assert!(handle(&mut a.ed, Event::Click(v2(9.0, 9.0))));
+        assert_eq!(walls(&a.ed), 1, "a group nobody chose is placed");
+        reset();
+    }
+
     #[test]
     fn a_new_app_starts_with_no_tool_waiting() {
-        with(|s| s.armed = Some(Armed::Match(("wall".into(), 1))));
+        with(|s| s.armed = Some(Armed::Match(("wall".into(), 1), 0)));
         let _a = crate::layout_contract::app_in(ddc_ui::i18n::Lang::En);
         assert!(with(|s| s.armed.is_none()));
     }
@@ -1711,6 +2267,59 @@ mod tests {
             "center of the copy lands under the cursor"
         );
         assert!(with(|s| s.armed.is_none()));
+    }
+
+    /// A paste the model refuses stays at the cursor, and its lines are where the click was.
+    #[test]
+    fn a_refused_paste_waits_for_another_place() {
+        let (mut ed, w) = editor();
+        let clip = Arc::new(ed.model.clip_copy(&[("wall", w)]).unwrap());
+        with(|s| s.armed = Some(Armed::Paste(clip)));
+        handle(&mut ed, Event::Move(v2(2.5, 6.0)));
+        let lines = ghost_lines();
+        assert!(!lines.is_empty());
+        assert!(lines.iter().all(|l| (l.0.y - 6.0).abs() < 0.3), "{lines:?}");
+        let level = std::mem::replace(&mut ed.level, 987_654);
+        assert!(handle(&mut ed, Event::Click(v2(2.5, 6.0))));
+        ed.level = level;
+        assert_eq!(walls(&ed), 1);
+        assert!(with(|s| matches!(s.armed, Some(Armed::Paste(_)))), "the copy is lost");
+        handle(&mut ed, Event::Click(v2(2.5, 6.0)));
+        assert_eq!(walls(&ed), 2, "{:?}", ed.status);
+    }
+
+    #[test]
+    fn match_on_an_empty_spot_says_what_to_click() {
+        let (mut ed, w) = editor();
+        with(|s| s.armed = Some(Armed::Match(("wall".into(), w), 0)));
+        ed.status = None;
+        assert!(handle(&mut ed, Event::Click(v2(50.0, 50.0))));
+        assert_eq!(ed.status, Some(t("clip.match_hint")));
+        assert!(with(|s| s.armed.is_some()), "the sample is kept");
+        with(|s| s.armed = None);
+    }
+
+    #[test]
+    fn select_group_without_a_group_says_so() {
+        let (ed, w) = editor();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        a.ed.selection = vec![Sel::Wall(w)];
+        a.ed.status = None;
+        group_select(&mut a);
+        assert_eq!(a.ed.status, Some(t("clip.no_group")));
+        assert_eq!(a.ed.selection, vec![Sel::Wall(w)]);
+    }
+
+    /// What a cut cannot take stays, and the message counts it.
+    #[test]
+    fn a_cut_that_leaves_something_says_how_much() {
+        let (ed, w) = editor();
+        let mut a = EditorApp::new(ed, None, "test".into());
+        a.ed.selection = vec![Sel::Wall(w), Sel::Ext(0x1B11, 5)];
+        cut(&mut a);
+        assert_eq!(walls(&a.ed), 0, "{:?}", a.ed.status);
+        let part = crate::tr("clip.copied_partial", &[("n", "1"), ("skipped", "1")]);
+        assert!(a.ed.status.as_deref().is_some_and(|s| s.contains(&part)), "{:?}", a.ed.status);
     }
 
     #[test]
@@ -1776,6 +2385,10 @@ mod tests {
 }
 
 #[cfg(test)]
+#[path = "group_cancel_tests.rs"]
+mod group_cancel_tests;
+
+#[cfg(test)]
 mod group_pick_tests {
     use super::*;
 
@@ -1810,3 +2423,35 @@ mod group_pick_tests {
 #[cfg(test)]
 #[path = "level_create_tests.rs"]
 mod level_create_tests;
+
+/// Which pasted materials kept this project's content, by name.
+fn differ_note(names: &[String]) -> String {
+    let n = names.len().to_string();
+    let more = if names.len() > 5 { ", …" } else { "" };
+    let list = names.iter().take(5).map(String::as_str).collect::<Vec<_>>().join(", ");
+    format!("{} ({list}{more})", crate::tr("clip.materials_differ", &[("n", &n)]))
+}
+
+/// The text `key` with a list of phases, each with its number of pasted elements.
+fn phases_note(key: &str, phases: &[(String, usize)]) -> String {
+    let list = phases.iter().map(|(name, n)| format!("{name} ({n})")).collect::<Vec<_>>().join(", ");
+    crate::tr(key, &[("list", &list)])
+}
+
+#[cfg(test)]
+mod differ_note_tests {
+    #[test]
+    fn the_missing_phases_are_named_with_their_elements() {
+        for key in ["clip.phases_missing", "clip.demolition_dropped"] {
+            let note = super::phases_note(key, &[("Strip out".into(), 2), ("Stage 2".into(), 1)]);
+            assert!(note.contains("Strip out (2), Stage 2 (1)"), "{note}");
+        }
+    }
+
+    #[test]
+    fn the_materials_that_differ_are_named() {
+        let names: Vec<String> = (1..=7).map(|i| format!("M{i}")).collect();
+        assert!(super::differ_note(&names).ends_with("(M1, M2, M3, M4, M5, …)"));
+        assert!(super::differ_note(&names[..1]).ends_with("(M1)"));
+    }
+}

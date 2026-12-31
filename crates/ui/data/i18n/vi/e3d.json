@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "cần mặt phẳng làm việc nằm ngang",
  "e3d.err.no_layers": "loại này không có lớp",
  "e3d.err.noop": "không có gì thay đổi",
+ "e3d.err.off_slope": "cấu kiện sẽ rời khỏi mặt mái dốc này: hãy di chuyển ít hơn hoặc đưa nó ra xa mép trước",
  "e3d.err.opening": "lỗ mở phải lớn hơn 10 mm và nằm trong tường",
  "e3d.err.thickness": "độ dày phải lớn hơn 5 mm",
  "e3d.err.tilt": "chỉ dầm và cột mới có thể nghiêng",

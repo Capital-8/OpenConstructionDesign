@@ -82,6 +82,7 @@
  "status.mass.zero": "दूरी शून्य है: फलक खींचें या मान लिखें",
  "status.mass.pick_face": "मास का फलक चुनें",
  "status.mass.pick_element": "दीवार, स्लैब, कर्टेन वॉल या मास चुनें",
+ "status.mass.plan_opened": "रूपरेखा प्लान में बनाई जाती है, इसलिए प्लान दृश्य खुला",
  "status.mass.curved": "घुमावदार फलक को पुश या पुल नहीं किया जा सकता",
  "status.mass.no_wall_type": "प्रोजेक्ट में दीवार का प्रकार नहीं है",
  "name.mass.form": "मास",

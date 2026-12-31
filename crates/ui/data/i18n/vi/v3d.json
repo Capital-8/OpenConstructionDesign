@@ -65,6 +65,8 @@
  "v3d.temp.hide": "Tạm thời ẩn",
  "v3d.temp.isolate": "Tạm thời cô lập",
  "v3d.msg.no_sel": "Hãy chọn phần tử trước",
+ "v3d.msg.sel_hidden": "Phần tử đã chọn đang bị ẩn trong 3D. Để hiện lại: {cmd}",
+ "v3d.msg.waits": "{name}: sẽ chạy khi 3D dựng xong. Esc để hủy",
  "v3d.msg.saved": "Đã lưu góc nhìn 3D",
  "v3d.msg.deleted": "Đã xóa góc nhìn 3D",
  "v3d.msg.restored": "Đã mở góc nhìn 3D",

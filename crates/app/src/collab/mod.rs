@@ -69,6 +69,11 @@ pub fn press_merge_apply(a: &mut EditorApp) -> bool {
     done
 }
 
+/// Opens the merge window on `path` at the next frame.
+pub(crate) fn merge_with(a: &mut EditorApp, path: PathBuf) {
+    merge_win::with(&mut a.collab.merge, path);
+}
+
 pub fn frame(a: &mut EditorApp, ctx: &egui::Context) {
     let mut st = std::mem::take(&mut a.collab);
     merge_win::frame(&mut st.merge, a, ctx);

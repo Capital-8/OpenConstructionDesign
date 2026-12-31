@@ -49,6 +49,8 @@
  "iso.isolate": "Vorübergehend isolieren",
  "iso.hide": "Vorübergehend ausgeblendet",
  "iso.apply": "Auf Ansicht anwenden",
+ "iso.hidden_count": "In dieser Ansicht ausgeblendet: {n}",
+ "iso.show_all": "Alle einblenden",
  "flt.title": "Filter",
  "flt.only": "Nur dieses",
  "flt.all": "Alle",

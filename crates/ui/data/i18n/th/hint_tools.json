@@ -82,6 +82,7 @@
  "status.mass.zero": "ระยะเป็นศูนย์: ลากหน้าหรือพิมพ์ค่า",
  "status.mass.pick_face": "เลือกหน้าของมวลรูปทรง",
  "status.mass.pick_element": "เลือกผนัง พื้น ผนังม่าน หรือมวลรูปทรง",
+ "status.mass.plan_opened": "เส้นรอบรูปวาดในแปลน จึงเปิดมุมมองแปลน",
  "status.mass.curved": "ไม่สามารถดันหรือดึงหน้าโค้งได้",
  "status.mass.no_wall_type": "ไม่มีประเภทผนังในโครงการ",
  "name.mass.form": "มวลรูปทรง",

@@ -221,6 +221,11 @@ impl Checks {
         Some(std::array::from_fn(|i| listed[i] + self.cut[i]))
     }
 
+    /// A run has results to show, or is still at work.
+    pub(super) fn begun(&self) -> bool {
+        self.ran || self.rules.is_some()
+    }
+
     /// The findings of the last kept run.
     pub fn take_last(&mut self) {
         LAST.with(|l| {
@@ -788,6 +793,24 @@ pub(super) fn finding_card(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_check_still_at_work_keeps_its_tab_without_an_assistant() {
+        let ed = Editor::new_in_memory().unwrap();
+        let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
+        app.welcome_closed = true;
+        app.ed.bg = true;
+        super::super::with(|st| st.checks.worker_always = true);
+        assert!(app.run("data.check"));
+        let ctx = crate::layout_contract::font_ctx();
+        for _ in 0..3 {
+            let size = egui::vec2(1280.0, 800.0);
+            let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+            let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+            let _ = ctx.run(input, |c| app.ui(c, None));
+        }
+        assert!(super::super::with(|st| st.checks_alone && st.tab == 1));
+    }
 
     #[test]
     fn family_rules_are_measured_off_the_ui_thread_with_a_count() {

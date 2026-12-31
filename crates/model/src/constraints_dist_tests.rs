@@ -319,3 +319,141 @@ fn shrinking_keeps_live_template_from_tail() {
     near(a[0], (10.0 - 0.9) / 2.0);
     m.assert_integrity();
 }
+
+/// The top rises from 2.0 at x = 0 to 3.0 at x = 5 and stays there: a head at 2.5 fits from
+/// x = 2.5 on, so not at 0.6 (top 2.12), but at 2.6 (top 2.52).
+#[test]
+fn distributed_windows_stay_under_a_sloped_top() {
+    let (mut m, w, d) = wall_with_door();
+    m.delete_opening(d).unwrap();
+    m.set_wall_top_profile(w, Some(&[(0.0, 2.0), (5.0, 3.0), (10.0, 3.0)])).unwrap();
+    let win = OpeningSpec { along: 6.0, width: 0.9, sill: 1.0, height: 1.5, kind: "window".into() };
+    let o = Target::Opening(m.add_opening(w, &win).unwrap());
+    let off = |e: Error| assert!(matches!(e, Error::OpeningOutsideHost { kind: "wall", host } if host == w), "{e}");
+    off(m.distribute(o, 4, DistMode::Equal { margin: 0.6 }, true).unwrap_err());
+    assert_eq!(alongs(&m, w, "window"), vec![6.0]);
+    let r = m.distribute(o, 4, DistMode::Equal { margin: 2.6 }, true).unwrap();
+    // pitch (10 - 5.2 - 0.9) / 3 = 1.3
+    let stand = |m: &Model| {
+        let a = alongs(m, w, "window");
+        assert_eq!(a.len(), 4);
+        for (x, y) in a.iter().zip([2.6, 3.9, 5.2, 6.5]) {
+            near(*x, y);
+        }
+    };
+    stand(&m);
+    off(m.set_distribution(r.rule.unwrap(), 4, DistMode::Equal { margin: 0.6 }).unwrap_err());
+    stand(&m);
+}
+
+/// Four doors 2.1 high under a window that starts at 2.2: pitch (10 - 1.2 - 0.9) / 3 = 2.6333,
+/// so the second one, 3.2333..4.1333, passes under 3.0..4.0. A window from 2.0 is in its way.
+#[test]
+fn doors_are_distributed_under_a_high_window() {
+    for (sill, free) in [(2.2, true), (2.0, false)] {
+        let (mut m, w, d) = wall_with_door();
+        let high = OpeningSpec { along: 3.0, width: 1.0, sill, height: 0.5, kind: "window".into() };
+        let h = m.add_opening(w, &high).unwrap();
+        let r = m.distribute(Target::Opening(d), 4, DistMode::Equal { margin: 0.6 }, true).unwrap();
+        if free {
+            assert_eq!(r.skipped, vec![]);
+            let a = alongs(&m, w, "door");
+            assert_eq!(a.len(), 4);
+            near(a[1], 0.6 + 7.9 / 3.0);
+        } else {
+            assert_eq!(r.skipped, vec![(1, SlotConflict::Opening(h))]);
+        }
+    }
+}
+
+/// The 10 m wall with one window, 0.9 wide, that has its component: (model, wall, opening, component).
+fn wall_with_filled_window() -> (Model, i64, i64, i64) {
+    let (mut m, w, d) = wall_with_door();
+    m.delete_opening(d).unwrap();
+    let win = OpeningSpec { along: 2.0, width: 0.9, sill: 0.9, height: 1.2, kind: "window".into() };
+    let (o, c) = m.add_opening_typed(w, &win, crate::Swing::default(), None).unwrap();
+    m.set_prop("comp", c, "finish", Some((rusqlite::types::Value::Text("Oak".into()), ""))).unwrap();
+    (m, w, o, c)
+}
+
+/// The windows stand at `at`, each with its own component in the middle and the value of the first.
+fn filled_at(m: &Model, wall: i64, at: &[f64]) {
+    let sql = "SELECT o.along, c.x, c.host_wall FROM opening o JOIN opening_comp l ON l.opening=o.id \
+               JOIN comp c ON c.id=l.comp WHERE o.kind='window' ORDER BY o.along";
+    let mut st = m.sql().prepare(sql).unwrap();
+    let got: Vec<(f64, f64, i64)> =
+        st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).unwrap().map(|r| r.unwrap()).collect();
+    assert_eq!(got.len(), at.len(), "{got:?}");
+    for (g, x) in got.iter().zip(at) {
+        near(g.0, *x);
+        near(g.1, x + 0.45);
+        assert_eq!(g.2, wall);
+    }
+    for count in [
+        "SELECT count(*) FROM comp",
+        "SELECT count(*) FROM opening WHERE kind='window'",
+        "SELECT count(*) FROM opening_comp",
+        "SELECT count(DISTINCT comp) FROM opening_comp",
+        "SELECT count(*) FROM comp c JOIN prop p ON p.ref=c.id AND p.kind='comp' WHERE p.key='finish' AND p.value='Oak'",
+    ] {
+        let n: i64 = m.sql().query_row(count, [], |r| r.get(0)).unwrap();
+        assert_eq!(n, at.len() as i64, "{count}");
+    }
+    m.assert_integrity();
+}
+
+/// Four windows with a margin of 0.5: pitch (10 - 1 - 0.9) / 3 = 2.7. On 14 m it is 12.1 / 3, with
+/// two windows on 10 m 8.1, with five 2.025.
+#[test]
+fn filled_windows_are_distributed_with_their_components() {
+    let (mut m, w, o, _) = wall_with_filled_window();
+    let eq = DistMode::Equal { margin: 0.5 };
+    let one = m.content_hash().unwrap();
+    m.distribute(Target::Opening(o), 4, eq, true).unwrap();
+    filled_at(&m, w, &[0.5, 3.2, 5.9, 8.6]);
+    m.undo().unwrap();
+    assert_eq!(m.content_hash().unwrap(), one);
+
+    let rule = m.distribute(Target::Opening(o), 4, eq, true).unwrap().rule.unwrap();
+    let four = m.content_hash().unwrap();
+    let step = 12.1 / 3.0;
+    m.set_wall_axis(w, (0.0, 0.0), (14.0, 0.0)).unwrap();
+    filled_at(&m, w, &[0.5, 0.5 + step, 0.5 + 2.0 * step, 12.6]);
+    m.undo().unwrap();
+    assert_eq!(m.content_hash().unwrap(), four);
+    for (n, at) in [(2, &[0.5, 8.6][..]), (5, &[0.5, 2.525, 4.55, 6.575, 8.6][..])] {
+        m.set_distribution(rule, n, eq).unwrap();
+        filled_at(&m, w, at);
+        m.undo().unwrap();
+        assert_eq!(m.content_hash().unwrap(), four);
+    }
+}
+
+/// With a margin of 0.6 the second of four slots, 3.2333..4.1333, is on a door at 3.0. With two the
+/// second slot, 8.5, is free: it gets a new window while the third and fourth go.
+#[test]
+fn a_freed_slot_gets_a_window_of_its_own_and_not_the_id_of_a_removed_one() {
+    let (mut m, w, o, _) = wall_with_filled_window();
+    let d = m.add_opening(w, &door(3.0)).unwrap();
+    let eq = DistMode::Equal { margin: 0.6 };
+    let r = m.distribute(Target::Opening(o), 4, eq, true).unwrap();
+    assert_eq!(r.skipped, vec![(1, SlotConflict::Opening(d))]);
+    let Member::Opening(last) = r.members[3] else { panic!("{:?}", r.members) };
+    m.set_prop("opening", last, "note", Some((rusqlite::types::Value::Text("last".into()), ""))).unwrap();
+    let three = m.content_hash().unwrap();
+    m.set_distribution(r.rule.unwrap(), 2, eq).unwrap();
+    filled_at(&m, w, &[0.6, 8.5]);
+    let now = m.distribution(r.rule.unwrap()).unwrap().unwrap().members;
+    assert!(now[0] == Member::Opening(o) && !r.members.contains(&now[1]), "{now:?}");
+    m.undo().unwrap();
+    assert_eq!(m.content_hash().unwrap(), three);
+}
+
+#[test]
+fn a_window_component_is_distributed_as_its_opening() {
+    let (mut m, w, o, c) = wall_with_filled_window();
+    let r = m.distribute(Target::Component(c), 4, DistMode::Equal { margin: 0.5 }, true).unwrap();
+    assert_eq!(r.members[0], Member::Opening(o));
+    filled_at(&m, w, &[0.5, 3.2, 5.9, 8.6]);
+    assert_eq!(m.distribution_of(Target::Component(c)).unwrap().map(|x| x.id), r.rule);
+}

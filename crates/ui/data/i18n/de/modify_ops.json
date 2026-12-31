@@ -1,5 +1,6 @@
 {
  "modify_ops.let_go": "Wände ohne Verbindung zu Dach, Decke oder Ebene kopiert, Höhe beibehalten: {n}",
+ "modify_ops.loose_group": "Die Kopie der Gruppe {name} besteht aus losen Elementen und ist keine Gruppe: Ein Teil, der auch zu nicht kopierten Elementen gehört, etwa ein Profil über weitere Wände, wurde nicht kopiert",
  "modify_ops.op.done": "{op}: erledigt",
  "modify_ops.op.failed": "Vorgang nicht angewendet: {why}",
  "modify_ops.op.select_first": "Zuerst Elemente auswählen",
@@ -41,6 +42,8 @@
  "modify_ops.bind.pick_cw": "Vorhangfassade auswählen",
  "modify_ops.con.refused": "Bearbeitung abgebrochen: {why}. Fixierung entfernen (Klick auf ihr Symbol) oder Wert ändern",
  "modify_ops.con.breaks": "Bearbeiten unterbricht Zwangsbedingungen",
+ "modify_ops.con.needs_straight": "„{rule}“ braucht eine gerade Linie, {line} würde aber zum Bogen",
+ "modify_ops.con.would_collapse": "{line} bliebe ohne Länge",
  "modify_ops.con.added": "{title}: hinzugefügt",
  "modify_ops.con.removed": "Zwangsbedingung entfernt",
  "modify_ops.con.lock_length": "Länge fixieren",
@@ -52,5 +55,6 @@
  "modify_ops.con.align_grid": "An Rasterlinie ausrichten",
  "modify_ops.con.lock_dist_grid": "Abstand zur Rasterlinie fixieren",
  "modify_ops.con.level_gap": "Geschosshöhe fixieren",
- "modify_ops.con.top_to_level": "Oberkante auf Geschoss"
+ "modify_ops.con.top_to_level": "Oberkante auf Geschoss",
+ "modify_ops.level_ended": "Der Befehl wurde beendet, weil jetzt ein anderes Geschoss aktiv ist"
 }

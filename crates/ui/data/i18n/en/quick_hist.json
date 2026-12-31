@@ -96,6 +96,7 @@
  "quick.sel.no_prev": "No previous selection",
  "quick.sets.name": "Set",
  "quick.sets.empty": "Nothing to save: the selection is empty",
+ "quick.sets.left": "{n} elements of the set were not found and are left out",
  "quick.sets.saved": "Saved “{name}” ({n})",
  "quick.sets.none": "No saved sets",
  "quick.clip.copied": "Parameters copied",

@@ -1141,6 +1141,62 @@ impl Footprint {
                     (f.pts.len() >= 3 && newell(&f.pts).len() > eps * eps).then_some(f)
                 })
                 .collect();
+            // at a reflex corner the lower eave runs on to the neighbour's own eave line, else the
+            // plan lacks the triangle between the valley and the two lines
+            for i in 0..faces.len() {
+                let e = faces[i].edge;
+                if e >= n || !faces[i].sloped {
+                    continue;
+                }
+                for (k, after) in [((e + n - 1) % n, false), ((e + 1) % n, true)] {
+                    let (a, b) = if after { (e, k) } else { (k, e) };
+                    if s0[k] <= 0.0 || cut(k) <= cut(e) + eps || dir(a).cross(dir(b)) > -1e-12 {
+                        continue;
+                    }
+                    // where the lines of e and k, moved out for the times te and tk, cross
+                    let cross_at = |te: f64, tk: f64| {
+                        let (p, q) = (line(e).0, line(k).0);
+                        let (cp, cq) = (p.dot(ring[e]) - s0[e] * te, q.dot(ring[k]) - s0[k] * tk);
+                        let det = p.cross(q);
+                        let x = v2((cp * q.y - cq * p.y) / det, (p.x * cq - q.x * cp) / det);
+                        v3(x.x, x.y, self.base_z - te)
+                    };
+                    let (te, tk) = (t_own[e], t_own[k]);
+                    let (low, out) = (cross_at(te, te), cross_at(te, tk));
+                    let high = cross_at(tk, tk);
+                    let flat = |p: V3| v2(p.x, p.y);
+                    let len = (ring[(k + 1) % n] - ring[k]).len();
+                    if (flat(out) - ring[b]).dot(dir(k)).abs() > len {
+                        continue;
+                    }
+                    let pts = &faces[i].pts;
+                    let m = pts.len();
+                    let Some(j) = pts.iter().position(|p| (*p - low).len() <= eps * 100.0) else {
+                        continue;
+                    };
+                    // the valley must reach up to the eave of k
+                    let u = pts[if after { (j + 1) % m } else { (j + m - 1) % m }] - low;
+                    let s = (high - low).dot(u) / u.dot(u);
+                    if !(s > 0.0 && s <= 1.0 + 1e-9 && (high - low - u * s).len() <= eps * 100.0) {
+                        continue;
+                    }
+                    // and no other face lies over the triangle
+                    let side = (flat(out) - flat(low)).cross(flat(high) - flat(low)).signum();
+                    let taken = faces.iter().filter(|f| f.sloped).any(|f| {
+                        let mut part = f.pts.clone();
+                        for (p, q) in [(low, out), (out, high), (high, low)] {
+                            part = clip_by(&part, |x| side * (flat(q) - flat(p)).cross(flat(x) - flat(p)));
+                        }
+                        newell(&part).z.abs() > eps
+                    });
+                    if taken {
+                        continue;
+                    }
+                    let new = if after { [out, high] } else { [high, out] };
+                    faces[i].pts.splice(j..=j, new);
+                    faces[i].pts = simplify(std::mem::take(&mut faces[i].pts), eps * 10.0);
+                }
+            }
         }
         share_corners(&mut faces, eps * 100.0);
         let lines = classify(&faces, z0, eps * 100.0);
@@ -1263,7 +1319,14 @@ impl Mitre {
             });
         }
         let flat: Vec<V2> = part.iter().map(|p| v2(p.x, p.y)).collect();
-        (flat.len() >= 3 && poly::area(&flat).abs() >= 1e-9).then_some(flat)
+        if flat.len() < 3 {
+            return None;
+        }
+        let area = poly::area(&flat).abs();
+        let longest = (0..flat.len()).map(|i| (flat[(i + 1) % flat.len()] - flat[i]).len()).fold(0.0, f64::max);
+        // corners weld at 1e-6: a cell narrower than a tenth of that folds up, a wider one left
+        // out is a hole
+        (area >= 1e-9 || 2.0 * area > 1e-7 * longest).then_some(flat)
     }
 }
 
@@ -2188,6 +2251,40 @@ mod tests {
 
     /// Two faces that cross in height along one line of the plan: of their upright sides only what
     /// one body shows beside the other is left.
+    /// The body of a hipped roof on walls 3 m high, closed; its volume.
+    fn hipped_body(w: f64, d: f64, degs: [f64; 4], t: f64) -> f64 {
+        let slopes = degs.map(Some).to_vec();
+        let f = Footprint { ring: rect(w, d), slopes, overhang: 0.0, base_z: 3.0, mansard: None };
+        let m = f.build().unwrap().mesh(t);
+        if let Err(e) = crate::csg::Body::from_mesh(&m, 0).check_closed(crate::Tol::default()) {
+            panic!("{w} x {d}, {degs:?}, {t}: {e}");
+        }
+        m.volume()
+    }
+
+    /// The end faces meet at x = 3.45 where the ridge between 29 and 28 degrees starts: the top
+    /// ridge ends at y = 2.6458000, the one of the underside runs at y = 2.6457925. The underside
+    /// has a cell of 19 x 7.5 micrometres between them.
+    #[test]
+    fn a_hipped_roof_whose_ridge_almost_vanishes_is_closed() {
+        let v = hipped_body(6.9, 5.4, [29.0, 23.0, 28.0, 23.0], 0.2);
+        assert!((v - 8.2886302).abs() < 1e-6, "{v}");
+        // a cell under a micrometre wide
+        hipped_body(5.2999986495802895, 5.3, [14.0, 14.0, 45.0, 45.0], 0.1);
+    }
+
+    #[test]
+    fn hipped_roofs_near_a_vanishing_ridge_are_closed() {
+        let step = [-1.0, 0.0, 1.0];
+        for (dw, dd) in step.iter().flat_map(|a| step.map(|b| (*a, b))) {
+            for k in 0..81 {
+                let s = |p: usize| step[k / 3usize.pow(p as u32) % 3];
+                let degs = [29.0 + s(0), 23.0 + s(1), 28.0 + s(2), 23.0 + s(3)];
+                hipped_body((69.0 + dw) / 10.0, (54.0 + dd) / 10.0, degs, 0.2);
+            }
+        }
+    }
+
     #[test]
     fn a_step_inside_a_roof_has_no_two_sides_on_each_other() {
         let face = |x0: f64, z: fn(f64) -> f64| RoofFace {
@@ -2737,6 +2834,56 @@ mod eave_tests {
                 assert!((p.z - (3.0 + d * tan)).abs() < 1e-9, "edge {}: {p:?}", face.edge);
             }
         }
+    }
+
+    /// An L of 10 x 12 with the inner corner at (6, 6): the eave over (10, 6)-(6, 6) hangs out
+    /// 1.2, the others 0.3. The offset outline is 6.6 x 12.6 + 4.0 x 7.5 = 113.16 m².
+    #[test]
+    fn at_an_inner_corner_the_wider_overhang_runs_to_the_eave_line_of_its_neighbour() {
+        let ring = [(0.0, 0.0), (10.0, 0.0), (10.0, 6.0), (6.0, 6.0), (6.0, 12.0), (0.0, 12.0)];
+        let eaves: Vec<_> = (0..6).map(|i| Some(if i == 2 { 1.2 } else { 0.3 })).collect();
+        // the neighbour across the inner corner as steep as the wide eave, then flatter
+        for deg in [45.0, 30.0] {
+            let mut f = house(vec![Some(45.0); 6]);
+            f.ring = ring.iter().map(|p| v2(p.0, p.1)).collect();
+            f.slopes[3] = Some(deg);
+            let r = f.build_eaves(&eaves).unwrap();
+            let q = r.quantities();
+            assert!((q.plan_area - 113.16).abs() < 1e-6, "{deg}: plan {}", q.plan_area);
+            let wide: f64 = r
+                .lines
+                .iter()
+                .filter(|l| l.kind == LineKind::Eave && (l.a.y - 7.2).abs() < 1e-9 && (l.b.y - 7.2).abs() < 1e-9)
+                .map(|l| (l.b - l.a).len())
+                .sum();
+            assert!((wide - 4.0).abs() < 1e-6, "{deg}: eave {wide}");
+            // the added corner lies on the plane of its face
+            let z = r.top_at(v2(6.4, 7.0)).unwrap();
+            assert!((z - 2.0).abs() < 1e-9, "{deg}: {z}");
+            if deg == 45.0 {
+                assert!((q.eave - 46.4).abs() < 1e-6, "eaves {}", q.eave);
+                let v = r.mesh(0.2).volume();
+                assert!((v - 113.16 * 0.2 * 2f64.sqrt()).abs() < 1e-6, "volume {v}");
+            }
+        }
+    }
+
+    /// Gable roof 10 x 6 with 30 and 45 degrees: the ridge is at y = 9 - 3√3, 3√3 - 3 above the walls.
+    #[test]
+    fn a_gable_roof_of_two_slopes_has_its_ridge_off_the_middle() {
+        let mut f = house(vec![Some(30.0), None, Some(45.0), None]);
+        f.overhang = 0.0;
+        let r = f.build().unwrap();
+        let (y, h) = (9.0 - 27f64.sqrt(), 27f64.sqrt() - 3.0);
+        let ridge = r.lines.iter().find(|l| l.kind == LineKind::Ridge).unwrap();
+        for p in [ridge.a, ridge.b] {
+            assert!((p.y - y).abs() < 1e-9 && (p.z - 3.0 - h).abs() < 1e-9, "{p:?}");
+        }
+        let q = r.quantities();
+        let area = 10.0 * (2.0 * h + 2f64.sqrt() * h);
+        assert!((q.area - area).abs() < 1e-6, "{} {area}", q.area);
+        assert!((q.gable_area - 6.0 * h).abs() < 1e-6, "{}", q.gable_area);
+        assert!((q.volume_under - 30.0 * h).abs() < 1e-6, "{}", q.volume_under);
     }
 
     #[test]

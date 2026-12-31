@@ -3,6 +3,7 @@
 //! View graphics in the application: cache of resolved graphics per view (`layer`), drawing of overrides
 //! and hatches, ribbon commands and windows: visibility and graphics (VV), templates, materials, object styles.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
@@ -28,7 +29,7 @@ mod mat_texture_ui;
 mod mat_values_ui;
 pub(crate) mod materials_win;
 mod rule_value;
-mod template_win;
+pub(crate) mod template_win;
 #[cfg(test)]
 pub(crate) use template_win::layout_confirm as template_delete_layout;
 mod vv_rows;
@@ -124,6 +125,8 @@ fn mesh_tag(o: GfxOverride, tag: u32) -> Option<u32> {
     match o.fill {
         // a new colour, the same category
         Some(c) => Some(tag_rgb([(c >> 16) as u8, (c >> 8) as u8, c as u8], clear) | tag & ddc_render::renderer::CAT_MASK),
+        // leaves lose their bit: with the translucent one it would read as a material's own step
+        None if clear && ddc_render::is_foliage(tag) => Some(tag & !ddc_render::TAG_FOLIAGE | TAG_TRANSLUCENT),
         None if clear && tag & TAG_RGB != 0 => Some(tag | TAG_TRANSLUCENT),
         None if clear => Some(TAG_GLASS),
         None => None,
@@ -156,6 +159,13 @@ impl GfxLayer {
                 if let (true, Some(k)) = (e.hidden, k) {
                     hide_parts.insert((*k, *id));
                 }
+            }
+        }
+        // hidden by hand in this view, panels and kinds without view graphics too
+        for (table, id) in m.view_hidden(v).unwrap_or_default() {
+            hide.extend(crate::isolate::sel_of_row(&table, id));
+            if let Some(k) = PART_KINDS.iter().find(|k| kind_table(**k) == Some(table.as_str())) {
+                hide_parts.insert((*k, id));
             }
         }
         let mats: HashMap<String, (Option<Color32>, String)> = m
@@ -197,7 +207,8 @@ impl GfxLayer {
             .iter()
             .filter_map(|c| nav_category(c).map(str::to_string))
             .collect();
-        let thin = thin_of(ed, v, paint.thin_lines);
+        let held = ed.model.view_gfx(v).is_ok_and(|s| s.locked.contains(&TemplateField::ThinLines));
+        let thin = if held { paint.thin_lines } else { thin_of(ed, v, paint.thin_lines) };
         Self {
             thin,
             paint,
@@ -320,14 +331,26 @@ impl GfxLayer {
         }
         self.wall_hatch.get(&wall_type).map(String::as_str)
     }
+    /// The hatch of the project's own library a wall ring takes: its layer's material, else the
+    /// wall type's (medium detail draws no layers).
+    pub fn lib_hatch_of_wall<'a>(&'a self, layer: Option<&'a str>, wall_type: i64) -> Option<&'a str> {
+        let own = layer.map(|n| self.mat_hatch(n)).or_else(|| self.wall_hatch(wall_type));
+        own.filter(|k| k.starts_with(ddc_model::LIB_HATCH_PREFIX))
+    }
     pub fn mat_color(&self, material: &str) -> Option<Color32> {
         self.mats.get(material).and_then(|m| m.0)
     }
     /// Material hatch; for a name with no project entry — the default of its class.
     pub fn mat_hatch(&self, material: &str) -> &str {
-        self.mats
+        let key = self
+            .mats
             .get(material)
-            .map_or_else(|| material_default_hatch(material), |m| m.1.as_str())
+            .map_or_else(|| material_default_hatch(material), |m| m.1.as_str());
+        // the sheets give a row without a pattern the one of its class; `lib:-` is the off switch
+        match key {
+            "none" | "" => ddc_model::material_hatch::default_hatch(material),
+            k => k,
+        }
     }
 }
 
@@ -583,7 +606,7 @@ fn error_text_in(ru: bool, e: &Error) -> String {
         }
         _ => {}
     }
-    crate::tr_lang(ru, "view_gfx.error", &[("msg", &e.to_string())])
+    crate::tr_lang(ru, "view_gfx.error", &[("msg", &e.in_words())])
 }
 
 /// A grid or reference plane that the 3D view leaves out.
@@ -798,6 +821,16 @@ pub(crate) fn thin_of(ed: &Editor, v: ViewKey, saved: bool) -> bool {
     ed.view_thin.get(&v).copied().unwrap_or(saved || ed.thin_pref)
 }
 
+/// Thin lines as view `v` shows them: a linked template that controls them is not toggled.
+pub(crate) fn thin_shown(ed: &Editor, v: ViewKey, s: &ddc_model::ViewGfxState) -> bool {
+    let saved = s.effective.thin_lines;
+    if s.locked.contains(&TemplateField::ThinLines) {
+        saved
+    } else {
+        thin_of(ed, v, saved)
+    }
+}
+
 /// Display toggle only: no model op, no undo step, no reload, works on a read-only file.
 pub(crate) fn set_thin(ed: &mut Editor, v: ViewKey, on: bool) {
     ed.view_thin.insert(v, on);
@@ -878,6 +911,17 @@ fn h_hide_cat(a: &mut EditorApp) {
 }
 
 /// Opens the visibility and graphics window (the plan's empty-state card).
+/// Drops what the visibility and template windows hold; for another project.
+pub(crate) fn forget_windows() {
+    vv_win::forget();
+    template_win::forget();
+}
+
+#[cfg(test)]
+pub(crate) fn vv_is_open() -> bool {
+    vv_win::is_open()
+}
+
 pub(crate) fn open_vv() {
     vv_win::open();
 }
@@ -1130,6 +1174,19 @@ mod tests {
         assert!(layer(&e, v).thin);
         assert_eq!(e.model.change_head(), head);
         assert!(e.status.is_none());
+    }
+
+    #[test]
+    fn a_linked_template_rules_thin_lines_over_the_toggle() {
+        let mut e = ed();
+        let plan = ViewKey::Plan(e.level);
+        let id = e.model.template_from_view("Plans", plan, &[TemplateField::ThinLines]).unwrap();
+        let mut p = crate::prefs::Prefs::default();
+        toggle_thin(&mut e, &mut p, plan, true);
+        assert!(run(&mut e, move |m| m.link_view_template(Some(id), &[plan])));
+        assert!(!layer(&e, plan).thin, "the template says full weights");
+        assert!(run(&mut e, move |m| m.link_view_template(None, &[plan])));
+        assert!(layer(&e, plan).thin, "the view's own toggle again");
     }
 
     #[test]
@@ -1432,6 +1489,17 @@ mod tests {
     }
 
     #[test]
+    fn a_row_without_a_pattern_is_hatched_on_screen_as_on_paper() {
+        let mut l = GfxLayer::default();
+        l.mats.insert("Concrete C30".into(), (None, "none".into()));
+        let want = ddc_model::material_hatch::default_hatch("Concrete C30");
+        assert_ne!(want, "none");
+        assert_eq!(l.mat_hatch("Concrete C30"), want);
+        l.mats.insert("Concrete C30".into(), (None, "lib:-".into()));
+        assert_eq!(l.mat_hatch("Concrete C30"), "lib:-");
+    }
+
+    #[test]
     fn model_refusals_read_as_plain_messages() {
         let conflict = |s: &str| error_text(&Error::Conflict(s.to_string()));
         assert_eq!(
@@ -1609,5 +1677,19 @@ mod tests {
     #[test]
     fn edit_template_opens_the_window_ru() {
         edit_template_opens_the_window(ddc_ui::Lang::Ru);
+    }
+}
+
+#[cfg(test)]
+mod lib_hatch_tests {
+    use super::*;
+
+    #[test]
+    fn a_wall_without_layer_rings_keeps_its_library_hatch() {
+        let mut g = GfxLayer::default();
+        g.wall_hatch.insert(7, "lib:Own".into());
+        assert_eq!(g.lib_hatch_of_wall(None, 7), Some("lib:Own"));
+        g.wall_hatch.insert(8, "cross".into());
+        assert_eq!(g.lib_hatch_of_wall(None, 8), None);
     }
 }

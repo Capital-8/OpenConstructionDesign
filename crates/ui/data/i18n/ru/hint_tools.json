@@ -82,6 +82,7 @@
  "status.mass.zero": "Расстояние ноль: тяните грань или введите число",
  "status.mass.pick_face": "Выберите грань формы",
  "status.mass.pick_element": "Выберите стену, перекрытие, витраж или форму",
+ "status.mass.plan_opened": "Контур рисуется в плане, поэтому открыт вид плана",
  "status.mass.curved": "Кривая грань не тянется",
  "status.mass.no_wall_type": "В проекте нет типа стены",
  "name.mass.form": "Форма",

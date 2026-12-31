@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Attendez la fin de la réponse ou arrêtez-la.",
  "ai.err.needs_confirm": "Cette modification nécessite votre confirmation",
  "ai.err.needs_confirm.hint": "Ouvrez la carte du plan et appliquez-la vous-même.",
+ "ai.err.cut": "La réponse s'est arrêtée en cours de route",
+ "ai.err.cut.hint": "Rien n'en a été appliqué au modèle. Les étapes déjà terminées attendent sur la carte du plan : vérifiez-les ou redemandez.",
  "ai.err.context": "La requête est trop longue pour le modèle IA",
  "ai.err.context.hint": "Réduisez la sélection ou démarrez une nouvelle conversation.",
  "ai.err.disk": "Espace disque insuffisant",

@@ -24,6 +24,7 @@
  "selcat.room_sep": "Razdjelnici prostorija",
  "selcat.zone": "Zone",
  "tool.err.zone_taken": "Prostorija je već u zoni",
+ "tool.err.has_railing": "Ondje već postoji ograda",
  "tool.err.level_taken": "Razina na ovoj koti već postoji",
  "core_tools.mode.contour": "Obris klikovima",
  "core_tools.mode.pick": "Unutar petlje zidova",

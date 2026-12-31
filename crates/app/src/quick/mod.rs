@@ -62,6 +62,8 @@ pub struct State {
     pub hud: hud::Ui,
     pub sets: sets::Sets,
     pub clip: Option<Clip>,
+    /// Which holder of its number the wall type in `clip` was.
+    clip_type: i64,
     /// Previous non-empty selection (the "Previous selection" command).
     pub prev_sel: Vec<Sel>,
     /// Frame number and whether a field had the keyboard focus when it began.
@@ -79,6 +81,8 @@ pub struct State {
     pub tips: Tips,
     /// Active tool of the previous frame (smart defaults).
     pub tool_was: Option<String>,
+    /// Command of the tool of the previous frame (`defaults::follow`).
+    pub cmd_was: Option<&'static str>,
     pub dirty: bool,
     pub saved_at: f64,
     /// Key of the open project (defaults and sets are per project); `None` means not examined yet.
@@ -114,6 +118,7 @@ impl Default for State {
             hud: Default::default(),
             sets: Default::default(),
             clip: None,
+            clip_type: 0,
             prev_sel: vec![],
             typing: (None, false),
             sel_seen: vec![],
@@ -125,6 +130,7 @@ impl Default for State {
             ran: None,
             tips: Tips::start(true),
             tool_was: None,
+            cmd_was: None,
             dirty: false,
             saved_at: 0.0,
             project: None,
@@ -264,6 +270,7 @@ pub fn frame(app: &mut EditorApp, ctx: &egui::Context, area: egui::Rect, fire: &
         args::drop_fresh(app);
     }
     defaults::track(app);
+    defaults::follow(app, ctx);
     palette_hint(app);
     track_selection(app, ctx, area);
     sheet::keys(app, ctx, fire);
@@ -449,7 +456,7 @@ pub fn note_typing(app: &mut EditorApp, ctx: &egui::Context) {
     if app.quick.typing.0 != Some(nr) {
         // a temporary dimension being typed also takes this frame's Enter
         let dim = crate::sel_dims::typing().is_some() || app.ed.grip.typing.is_some();
-        app.quick.typing = (Some(nr), ctx.wants_keyboard_input() || dim);
+        app.quick.typing = (Some(nr), crate::shell::pane_focus::keys_taken(ctx) || dim);
     }
 }
 
@@ -461,11 +468,11 @@ pub fn takes_typing(app: &EditorApp) -> bool {
 /// Space opens the palette, Enter repeats the last command (only when idle and outside input fields).
 fn keys(app: &mut EditorApp, ctx: &egui::Context, fire: &mut Vec<String>) {
     // the field that took this Enter has already let go of the focus
-    if app.quick.typing.1 || ctx.wants_keyboard_input() || !idle(app) || app.quick.menu.is_some() {
+    if app.quick.typing.1 || crate::shell::pane_focus::keys_taken(ctx) || !idle(app) || app.quick.menu.is_some() {
         return;
     }
-    // Enter and Space belong to the elevation typed for a new level
-    if app.sview.level_tool {
+    // Enter and Space belong to the value typed in a section
+    if app.sview.takes_value() {
         return;
     }
     let (space, enter) = ctx.input(|i| {
@@ -657,6 +664,7 @@ fn h_set_save(app: &mut EditorApp) {
     let base = app.sh.cat.t("quick.sets.name");
     let sel = app.ed.selection.clone();
     let i = app.quick.sets.save(&base, app.ed.level, &sel);
+    app.quick.sets.stamp(i, &app.ed);
     sync_sets(app);
     let name = app.quick.sets.list[i].name.clone();
     let n = sel.len().to_string();
@@ -687,9 +695,18 @@ pub fn clip_of(ed: &crate::editor::Editor) -> Option<(Clip, Sel)> {
     })
 }
 
+/// Which holder of its number the wall type of `c` is now.
+fn type_of(ed: &crate::editor::Editor, c: &Clip) -> i64 {
+    match c {
+        Clip::Wall { ty, .. } => ed.model.id_generation("wall_type", *ty).unwrap_or(-1),
+        Clip::Opening { .. } => 0,
+    }
+}
+
 fn h_copy_params(app: &mut EditorApp) {
     match clip_of(&app.ed) {
         Some((c, src)) => {
+            app.quick.clip_type = type_of(&app.ed, &c);
             app.quick.clip = Some(c);
             let (key, id) = match src {
                 Sel::Wall(i) => ("lnp.clip_from_wall", i),
@@ -732,7 +749,8 @@ pub fn paste_params(ed: &mut crate::editor::Editor, clip: &Clip) -> bool {
 }
 
 fn h_paste_params(app: &mut EditorApp) {
-    let Some(c) = app.quick.clip.clone() else {
+    let same = |c: &Clip| type_of(&app.ed, c) == app.quick.clip_type;
+    let Some(c) = app.quick.clip.clone().filter(same) else {
         toast(app, Level::Info, "quick.clip.none", &[]);
         return;
     };
@@ -1019,6 +1037,49 @@ mod tests {
         a.sh.palette.sel = 0;
         palette_hint(&mut a);
         assert!(a.sh.palette.hint.contains("250"), "{}", a.sh.palette.hint);
+    }
+
+    /// A wall type is kept by its number, and another project numbers its types from the start.
+    #[test]
+    fn copied_parameters_do_not_go_into_another_project() {
+        let mut a = app();
+        rect(&mut a, 0.0);
+        let id = a.ed.walls[0].id;
+        let current = a.ed.current_type().expect("type").id;
+        let ty = a.ed.types.iter().map(|t| t.id).find(|t| *t != current).expect("a second type");
+        assert!(crate::shell::panels::edit_walls(&mut a.ed, &[id], Some(ty), Some(2.4)));
+        a.ed.selection = vec![Sel::Wall(id)];
+        a.run("edit.copy_params");
+        let mut b = crate::editor::Editor::new_in_memory().unwrap();
+        crate::modify_tools::tests::walls(&mut b, &[((0.0, 0.0), (4.0, 0.0))]);
+        let next = b.model.to_bytes().unwrap();
+        a.ed.replace_model(ddc_model::Model::from_bytes(&next).unwrap()).unwrap();
+        crate::project_ui::after_swap(&mut a);
+        let was = (a.ed.walls[0].wall_type, a.ed.walls[0].height);
+        assert_ne!(was.0, ty, "else the test says nothing");
+        a.ed.selection = vec![Sel::Wall(a.ed.walls[0].id)];
+        a.run("edit.paste_params");
+        assert_eq!((a.ed.walls[0].wall_type, a.ed.walls[0].height), was);
+    }
+
+    #[test]
+    fn copied_parameters_do_not_take_the_type_that_got_the_number() {
+        let mut a = app();
+        rect(&mut a, 0.0);
+        let id = a.ed.walls[0].id;
+        let was = a.ed.walls[0].wall_type;
+        let lay = |m: &str| [ddc_model::LayerSpec { material: m.into(), thickness: 0.3 }];
+        let ty = a.ed.model.add_wall_type("Copied", &lay("Brick")).unwrap();
+        a.ed.reload().unwrap();
+        assert!(crate::shell::panels::edit_walls(&mut a.ed, &[id], Some(ty), None));
+        a.ed.selection = vec![Sel::Wall(id)];
+        a.run("edit.copy_params");
+        assert!(crate::shell::panels::edit_walls(&mut a.ed, &[id], Some(was), None));
+        a.ed.model.delete_wall_type(ty).unwrap();
+        assert_eq!(a.ed.model.add_wall_type("Other", &lay("Glass")).unwrap(), ty, "else the test says nothing");
+        a.ed.reload().unwrap();
+        a.run("edit.paste_params");
+        assert_eq!(a.ed.walls.iter().find(|w| w.id == id).unwrap().wall_type, was);
     }
 
     #[test]

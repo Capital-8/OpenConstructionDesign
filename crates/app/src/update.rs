@@ -128,6 +128,31 @@ impl Settings {
     }
 }
 
+/// The file the Windows installer leaves beside the program: `freq=never` or `freq=startup`.
+const PRESET_FILE: &str = "update-default.txt";
+
+fn preset_in(text: &str) -> Option<Freq> {
+    let lines = text.trim_start_matches('\u{feff}').lines();
+    lines.filter_map(|l| l.split_once('=')).find(|(k, _)| k.trim() == "freq").and_then(|(_, v)| Freq::parse(v.trim()))
+}
+
+/// The starting value of this installation; no file or one that cannot be read: none.
+fn preset() -> Option<Freq> {
+    let exe = std::env::current_exe().ok()?;
+    preset_in(&std::fs::read_to_string(exe.parent()?.join(PRESET_FILE)).ok()?)
+}
+
+/// The user's own choice wins. Without one the installer's starting value, else on: a stored
+/// "never" counts only as a choice.
+fn starting(stored: Freq, asked: bool, preset: Option<Freq>) -> Freq {
+    match preset {
+        _ if asked => stored,
+        Some(p) => p,
+        None if stored == Freq::Never => Freq::Startup,
+        None => stored,
+    }
+}
+
 fn settings_path() -> Option<std::path::PathBuf> {
     crate::gfx::data_dir().map(|d| d.join("update.txt"))
 }
@@ -839,6 +864,17 @@ pub fn is_popup(t: &Toast) -> bool {
     t.actions.iter().any(|a| a.command == CMD_DOWNLOAD)
 }
 
+#[cfg(test)]
+thread_local!(pub(crate) static OPENED: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) });
+
+/// Tests start no browser: the address is noted.
+#[cfg(test)]
+pub fn open_url(url: &str) -> std::io::Result<()> {
+    OPENED.with(|o| o.borrow_mut().push(url.to_string()));
+    Ok(())
+}
+
+#[cfg(not(test))]
 pub fn open_url(url: &str) -> std::io::Result<()> {
     let tool = if cfg!(windows) {
         "explorer"
@@ -954,10 +990,7 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
 fn settings(st: &mut State) -> &mut Settings {
     if st.settings.is_none() {
         let mut s = load_settings();
-        // on by default: a stored "never" counts only as the choice of the user
-        if s.freq == Freq::Never && !*st.asked.get_or_insert_with(load_asked) {
-            s.freq = Freq::Startup;
-        }
+        s.freq = starting(s.freq, *st.asked.get_or_insert_with(load_asked), preset());
         st.settings = Some(s);
     }
     st.settings.get_or_insert_with(Settings::default)
@@ -969,13 +1002,22 @@ pub fn freq() -> Freq {
 
 pub fn set_freq(f: Freq) {
     with(|s| {
+        let s_asked = *s.asked.get_or_insert_with(load_asked);
         let c = settings(s);
-        if c.freq != f {
-            c.freq = f;
+        // `settings` has read the mark
+        if choose(c, f, s_asked) {
             save_settings(c);
         }
         mark_asked(s);
     });
+}
+
+/// Takes the choice; true when it has to be written. The first one is written even when it
+/// equals what is shown: the file may hold an older value behind the installer's starting one.
+fn choose(s: &mut Settings, f: Freq, asked: bool) -> bool {
+    let write = !asked || s.freq != f;
+    s.freq = f;
+    write
 }
 
 fn mark_asked(st: &mut State) {
@@ -2071,6 +2113,24 @@ mod tests {
             "prerelease": false,
         })
         .to_string()
+    }
+
+    #[test]
+    fn the_installers_starting_value_holds_until_the_user_chooses() {
+        let off = preset_in("\u{feff}freq=never\r\n");
+        assert_eq!(off, Some(Freq::Never));
+        assert_eq!(starting(Freq::Never, false, off), Freq::Never);
+        assert_eq!(starting(Freq::Startup, false, off), Freq::Never);
+        let asks = decide_at(starting(Freq::Never, false, off), 0, 100, false, false, AUTO_DELAY_SECS);
+        assert_eq!(asks, (false, false), "unticked: no request");
+        assert_eq!(starting(Freq::Weekly, true, off), Freq::Weekly, "the user's own choice wins");
+        assert_eq!(starting(Freq::Never, true, preset_in("freq=startup")), Freq::Never);
+        assert_eq!(starting(Freq::Never, false, None), Freq::Startup);
+        assert_eq!(preset_in("nonsense"), None);
+        let mut s = Settings { freq: Freq::Never, ..Settings::default() };
+        assert!(choose(&mut s, Freq::Never, false), "the first choice is written though nothing moved");
+        assert!(!choose(&mut s, Freq::Never, true));
+        assert!(choose(&mut s, Freq::Daily, true) && s.freq == Freq::Daily);
     }
 
     #[test]

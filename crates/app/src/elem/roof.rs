@@ -4,6 +4,7 @@
 //! non-table part of the properties panel: live measured geometry and the shape fields that
 //! depend on the roof form (edge slopes, break, depth, rise).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::editor::{Editor, OpFn};
 use crate::units::display_length;
@@ -220,9 +221,8 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
             r
         }
     };
-    if !ui_kit::heading(ui, &tr("elem.roof.geometry", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.roof.geometry", &[])) else { return };
+    let ui = rows_ui.ui();
     let l = match got {
         Ok(l) => l,
         Err(e) => {
@@ -257,9 +257,8 @@ fn live(ui: &mut egui::Ui, ed: &Editor, id: i64) {
 
 fn shape(ui: &mut egui::Ui, ed: &mut Editor, id: i64) {
     let Ok(spec) = ed.model.roof(id) else { return };
-    if !ui_kit::heading(ui, &tr("elem.roof.shape", &[])) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &tr("elem.roof.shape", &[])) else { return };
+    let ui = rows_ui.ui();
     let (u, rev) = (ed.tool.units, ed.revision);
     let mut pending: Option<(Field, f64)> = None;
     ui_kit::props(ui, &format!("elem.roof.shape.{id}"), |ui| {
@@ -349,7 +348,7 @@ pub fn commit_overhang(ed: &mut Editor, id: i64, i: usize, v: f64) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 
@@ -364,7 +363,7 @@ pub fn commit_field(ed: &mut Editor, id: i64, f: Field, v: f64) {
     }));
     ed.status = Some(match ed.run_op(op) {
         Ok(()) => tr("geom.changed", &[]),
-        Err(e) => tr("geom.not_changed", &[("e", e.to_string().as_str())]),
+        Err(e) => tr("geom.not_changed", &[("e", e.in_words().as_str())]),
     });
 }
 

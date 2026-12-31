@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Eelmist valikut pole",
  "quick.sets.name": "Komplekt",
  "quick.sets.empty": "Pole midagi salvestada: valik on tühi",
+ "quick.sets.left": "Komplekti {n} elementi ei leitud ja need jäeti välja",
  "quick.sets.saved": "Salvestatud “{name}” ({n})",
  "quick.sets.none": "Salvestatud komplekte pole",
  "quick.clip.copied": "Parameetrid kopeeritud",

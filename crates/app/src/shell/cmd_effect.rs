@@ -22,6 +22,8 @@ pub(super) struct Probe {
     view: (bool, bool, String),
     /// What hide, isolate and reveal change: it is in no other field.
     hidden: crate::isolate::VisKey,
+    /// The same of the 3D view alone: its saved view and categories.
+    hidden_3d: (u64, bool),
     windows: [bool; 7],
     dirty: bool,
 }
@@ -46,6 +48,7 @@ pub(super) fn probe(a: &EditorApp) -> Probe {
         armed: (a.ed.tool_armed(), a.ed.opening_mode),
         view: (a.view3d, a.section.is_some(), a.layout.to_string()),
         hidden: a.plan.b.vis.key(),
+        hidden_3d: (a.view.nav.hidden_rev, a.view.nav.temp.is_some()),
         windows: [
             crate::ui_kit::modal_up(),
             a.settings_open,
@@ -74,11 +77,13 @@ pub(super) fn idle(a: &EditorApp, id: &str) -> Option<String> {
         "view.reveal_3d" => {
             let (n, v) = (&a.view.nav, &a.plan.b.vis);
             let shown = n.temp.is_none() && n.view_hidden.is_empty() && !v.temp_on();
-            if !(shown && v.parts.is_empty() && v.links.is_empty()) {
+            let kept = || a.ed.model.view_hidden(ddc_model::ViewKey::ThreeD).is_ok_and(|h| !h.is_empty());
+            if !(shown && v.parts.is_empty() && v.links.is_empty()) || !n.rule_hidden().is_empty() || kept() {
                 return None;
             }
             return Some(a.sh.cat.tf("cmd_noeffect.hidden", &[("name", a.label(id).as_str())]));
         }
+        _ if id == super::status_bar::perf_cmd(a.view.gfx.level) && a.prefs.gfx_level == a.view.gfx.level.key() => "off_why.done",
         _ if id == super::status_bar::style_cmd(a.view.nav.style) && style_in_sight(a) => "off_why.done",
         _ => crate::ai::ui::idle_why(a, id)?,
     };
@@ -279,6 +284,9 @@ mod tests {
         let mut a = app();
         a.view.gfx.apply_level(ddc_render::graphics::PerfLevel::Speed);
         assert!(super::idle(&a, "view.gfx_auto").is_none(), "another level is in force");
+        a.prefs.gfx_level = "speed".into();
+        assert!(super::idle(&a, "view.gfx_speed").is_some(), "the level in force");
+        assert!(super::idle(&a, "view.gfx_quality").is_none());
         a.view.nav.set_view_hidden([Sel::Wall(1)].into_iter().collect());
         assert!(super::idle(&a, "view.reveal_3d").is_none(), "an element is hidden");
     }
@@ -304,6 +312,22 @@ mod tests {
         a.view.section_box = Some(ddc_render::Aabb { min, max });
         assert!(a.run("view.section_caps"));
         assert_ne!(a.view.nav.caps, caps);
+    }
+
+    /// What "Apply to view" hid has a way back.
+    #[test]
+    fn reveal_brings_back_what_apply_to_view_hid() {
+        let mut a = app();
+        let w = room(&mut a);
+        a.ed.selection = vec![Sel::Wall(w)];
+        assert!(a.run("mod.hide"));
+        assert!(a.run("mod.apply_hide"));
+        let view = crate::view_gfx_ui::active_view(&a);
+        assert!(crate::view_gfx_ui::layer(&a.ed, view).hide.contains(&Sel::Wall(w)));
+        let seq = a.ed.status_seq;
+        assert!(a.run("mod.reveal"));
+        assert!(!crate::view_gfx_ui::layer(&a.ed, view).hide.contains(&Sel::Wall(w)), "the wall stays hidden for good");
+        assert_eq!(a.ed.status_seq, seq, "{:?}", a.ed.status);
     }
 
     /// Reveal after hide and isolate changes the view: no refusal. With nothing hidden it says

@@ -13,6 +13,8 @@
  "clip.cut_done": "Pinutol",
  "clip.pasted": "Naipaste: {n}, nilaktawan: {skipped}",
  "clip.materials_differ": "Iba ang {n} materyales sa parehong pangalan dito; itinira ang mga umiiral",
+ "clip.phases_missing": "Mga phase na wala sa proyektong ito: {list}. Na-paste ang mga elemento nito sa kasalukuyang phase, nang walang marka ng demolisyon",
+ "clip.demolition_dropped": "May marka ng demolisyon sa orihinal, na-paste nang walang marka: {list}",
  "clip.clip_empty": "Walang laman ang clipboard: kopyahin muna ang mga elemento",
  "clip.paste_hint": "I-click ang punto ng pagpasok. Ipe-paste ng Enter sa cursor, kakanselahin ng Esc",
  "clip.levels_prompt": "I-paste sa aling mga level",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Binuwag ang grupo, nanatili ang mga elemento",
  "clip.edit_hint": "I-edit ang mga elemento ng instance, saka tapusin: mag-a-update ang bawat instance",
  "clip.not_editing": "Walang grupong ine-edit",
+ "clip.already_editing": "May grupong ine-edit na: tapusin o kanselahin muna ito",
  "clip.member_added": "Papasok sa grupo pagkatapos tapusin ang pag-edit",
  "clip.member_removed": "Lalabas sa grupo pagkatapos tapusin ang pag-edit",
  "clip.group_updated": "Na-update ang grupo sa bawat instance",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Nabura ang definition ng grupo",
  "clip.group_cancelled": "Kinansela ang pag-edit ng grupo",
  "clip.group_delete_prompt": "Aling definition ang buburahin? Hindi nabubura ang grupong may instance",
- "src.stat.pinned": "naka-pin at nilaktawan"
+ "src.stat.pinned": "naka-pin at nilaktawan",
+ "clip.lone_member": "Kabilang sa isang grupo ang elementong ito: i-edit ang grupo, o piliin muna ang buong grupo"
 }

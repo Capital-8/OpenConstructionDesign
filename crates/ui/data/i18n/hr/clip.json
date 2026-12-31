@@ -13,6 +13,8 @@
  "clip.cut_done": "Izrezano",
  "clip.pasted": "Zalijepljeno: {n}, preskočeno: {skipped}",
  "clip.materials_differ": "{n} materijala se razlikuje od istih naziva ovdje; zadržani su postojeći",
+ "clip.phases_missing": "Faze kojih nema u ovom projektu: {list}. Njihovi elementi zalijepljeni su u aktivnu fazu, bez oznake rušenja",
+ "clip.demolition_dropped": "U izvorniku označeno za rušenje, zalijepljeno bez oznake: {list}",
  "clip.clip_empty": "Međuspremnik je prazan: prvo kopirajte elemente",
  "clip.paste_hint": "Kliknite točku umetanja. Enter lijepi na kursoru, Esc otkazuje",
  "clip.levels_prompt": "Zalijepi na koje razine",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "Grupa raspuštena, elementi ostaju",
  "clip.edit_hint": "Uredite elemente instance, zatim završite: svaka instanca se ažurira",
  "clip.not_editing": "Nijedna grupa se ne uređuje",
+ "clip.already_editing": "Grupa se već uređuje: najprije dovršite ili otkažite uređivanje",
  "clip.member_added": "Pridružuje se grupi kad uređivanje završi",
  "clip.member_removed": "Napušta grupu kad uređivanje završi",
  "clip.group_updated": "Grupa ažurirana u svim instancama",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Definicija grupe obrisana",
  "clip.group_cancelled": "Uređivanje grupe otkazano",
  "clip.group_delete_prompt": "Koju definiciju obrisati? Grupa s instancama se ne briše",
- "src.stat.pinned": "prikvačeno i preskočeno"
+ "src.stat.pinned": "prikvačeno i preskočeno",
+ "clip.lone_member": "Element pripada grupi: uredite grupu ili najprije odaberite cijelu grupu"
 }

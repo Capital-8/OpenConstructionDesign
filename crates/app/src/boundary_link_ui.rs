@@ -5,6 +5,7 @@
 //! edge» and «Re-pick» act on the edge under the cursor; floor commands unlink every edge or
 //! accept edges whose wall was deleted. Lost edges are drawn in the warning colour on the plan.
 
+use crate::fault::Said as _;
 use std::sync::Arc;
 
 use ddc_geom::sketch::SketchCurve;
@@ -226,7 +227,7 @@ fn floor(a: &mut EditorApp, accept: bool) {
     let ok = if accept { "boundary_link.accepted" } else { "boundary_link.unlinked" };
     ed.status = Some(match ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => crate::tr(ok, &[]),
-        Err(e) => format!("{}: {e}", crate::tr("boundary_link.failed", &[])),
+        Err(e) => format!("{}: {e}", crate::tr("boundary_link.failed", &[]), e = e.in_words()),
     });
 }
 
@@ -259,7 +260,7 @@ fn link_walls(a: &mut EditorApp) {
     let f = move |m: &mut ddc_model::Model| m.link_slab_to_walls(id).map(|_| ());
     ed.status = Some(match ed.run_op(OpFn(Arc::new(f))) {
         Ok(()) => crate::tr("boundary_link.linked_walls", &[("n", &n.to_string())]),
-        Err(e) => format!("{}: {e}", crate::tr("boundary_link.failed", &[])),
+        Err(e) => format!("{}: {e}", crate::tr("boundary_link.failed", &[]), e = e.in_words()),
     });
 }
 

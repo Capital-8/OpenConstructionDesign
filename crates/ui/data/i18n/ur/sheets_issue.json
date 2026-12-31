@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "شیٹ پر رکھے ویو کے اوپر بادل شروع کریں",
  "sheets.redline.few": "اس مارک اپ کو مزید نقطے چاہئیں",
  "sheets.redline.hint": "مارک اپ: شیٹ پر نقطے کلک کریں، Enter یا ڈبل کلک سے رکھیں، Esc سے منسوخ",
- "sheets.redline.need_text": "پہلے مسائل ونڈو میں مارک اپ کا متن لکھیں"
+ "sheets.redline.need_text": "پہلے مسائل ونڈو میں مارک اپ کا متن لکھیں",
+ "sheets.paper.warn_overlap": "\"{title}\": مناظر ایک دوسرے کے اوپر بنے ہیں"
 }

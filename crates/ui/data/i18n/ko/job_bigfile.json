@@ -38,6 +38,8 @@
  "job.dxf.reused": "블록 {n}개 재사용",
  "job.dxf.paper": "용지 배치의 개체 {n}개를 가져오지 않았습니다",
  "job.dxf.array_limit": "블록 배열 사본 {n}개를 가져오지 않았습니다: 한 도면에 너무 많습니다",
+ "job.dxf.layers_off": "파일에서 꺼진 레이어 {n}개를 개체와 함께 가져왔습니다: {list}",
+ "job.dxf.attrs_hidden": "숨겨진 속성 {n}개를 데이터로 유지했습니다",
  "job.dxf.dropped": "가져오지 않음: {list}",
  "job.dxf.kind.spline": "스플라인",
  "job.dxf.kind.ellipse": "타원",

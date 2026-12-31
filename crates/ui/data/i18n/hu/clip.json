@@ -13,6 +13,8 @@
  "clip.cut_done": "Kivágva",
  "clip.pasted": "Beillesztve: {n}, kihagyva: {skipped}",
  "clip.materials_differ": "{n} anyag eltér az itteni azonos nevűektől; a meglévőket tartottuk meg",
+ "clip.phases_missing": "Ebben a projektben nem létező fázisok: {list}. Elemeik az aktuális fázisba kerültek, bontási jelölés nélkül",
+ "clip.demolition_dropped": "Az eredetiben bontásra jelölve, jelölés nélkül beillesztve: {list}",
  "clip.clip_empty": "A vágólap üres: előbb másoljon elemeket",
  "clip.paste_hint": "Kattintson a beillesztési pontra. Az Enter a kurzornál illeszt be, az Esc megszakít",
  "clip.levels_prompt": "Melyik szintekre illessze be",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "A csoport megszűnt, az elemek megmaradtak",
  "clip.edit_hint": "Szerkessze a példány elemeit, majd fejezze be: minden példány frissül",
  "clip.not_editing": "Nincs csoport szerkesztés alatt",
+ "clip.already_editing": "Már szerkesztés alatt van egy csoport: előbb fejezze be vagy szakítsa meg",
  "clip.member_added": "A befejezéskor csatlakozik a csoporthoz",
  "clip.member_removed": "A szerkesztés befejezésekor kilép a csoportból",
  "clip.group_updated": "A csoport minden példányban frissítve",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "Csoportdefiníció törölve",
  "clip.group_cancelled": "Csoportszerkesztés megszakítva",
  "clip.group_delete_prompt": "Melyik definíciót törölje? A példányokkal rendelkező csoport nem törlődik",
- "src.stat.pinned": "rögzítve és kihagyva"
+ "src.stat.pinned": "rögzítve és kihagyva",
+ "clip.lone_member": "Az elem egy csoporthoz tartozik: szerkessze a csoportot, vagy előbb jelölje ki az egész csoportot"
 }

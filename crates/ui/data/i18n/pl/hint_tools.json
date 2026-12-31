@@ -82,6 +82,7 @@
  "status.mass.zero": "Odległość wynosi zero: przeciągnij powierzchnię lub wpisz wartość",
  "status.mass.pick_face": "Wskaż powierzchnię bryły",
  "status.mass.pick_element": "Wskaż ścianę, płytę, ścianę osłonową lub bryłę",
+ "status.mass.plan_opened": "Obrys rysuje się w rzucie, dlatego otwarto rzut",
  "status.mass.curved": "Zakrzywionej powierzchni nie można wypchnąć ani wyciągnąć",
  "status.mass.no_wall_type": "Brak typu ściany w projekcie",
  "name.mass.form": "Bryła",

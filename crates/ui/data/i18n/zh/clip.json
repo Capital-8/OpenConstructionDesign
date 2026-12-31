@@ -13,6 +13,8 @@
  "clip.cut_done": "已剪切",
  "clip.pasted": "已粘贴:{n},已跳过:{skipped}",
  "clip.materials_differ": "{n} 种材质与此处同名材质不同;已保留现有材质",
+ "clip.phases_missing": "此项目中没有的阶段：{list}。其图元已粘贴到当前阶段，且未标记为拆除",
+ "clip.demolition_dropped": "原图元标记为拆除，粘贴后未带该标记：{list}",
  "clip.clip_empty": "剪贴板为空:请先复制元素",
  "clip.paste_hint": "点击插入位置。Enter 在光标处粘贴,Esc 取消",
  "clip.levels_prompt": "粘贴到哪些标高",
@@ -33,6 +35,7 @@
  "clip.ungrouped": "组已解散,元素保留",
  "clip.edit_hint": "编辑实例元素,然后完成:所有实例将同步更新",
  "clip.not_editing": "当前未编辑任何组",
+ "clip.already_editing": "已有组正在编辑：请先完成或取消",
  "clip.member_added": "组编辑完成后将加入该组",
  "clip.member_removed": "组编辑完成后将离开该组",
  "clip.group_updated": "已在所有实例中更新组",
@@ -57,5 +60,6 @@
  "clip.group_deleted": "组定义已删除",
  "clip.group_cancelled": "已取消组编辑",
  "clip.group_delete_prompt": "删除哪个定义?含有实例的组不会被删除",
- "src.stat.pinned": "已固定并跳过"
+ "src.stat.pinned": "已固定并跳过",
+ "clip.lone_member": "该图元属于一个组：请编辑组，或先选择整个组"
 }

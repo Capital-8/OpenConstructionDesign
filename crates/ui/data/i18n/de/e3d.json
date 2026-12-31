@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "braucht eine waagerechte Arbeitsebene",
  "e3d.err.no_layers": "Der Typ hat keine Schichten",
  "e3d.err.noop": "nichts geändert",
+ "e3d.err.off_slope": "das Element würde diese Dachfläche verlassen: weniger verschieben oder zuerst weiter von der Kante wegrücken",
  "e3d.err.opening": "Die Öffnung muss über 10 mm groß sein und innerhalb ihrer Wand bleiben",
  "e3d.err.thickness": "Dicke muss über 5 mm liegen",
  "e3d.err.tilt": "nur Träger und Stützen können geneigt werden",
