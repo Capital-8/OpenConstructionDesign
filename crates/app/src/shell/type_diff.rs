@@ -137,7 +137,7 @@ pub fn compare(m: &Model, act: Act, to: i64, ru: bool) -> Vec<Fact> {
     out.into_iter().map(|r| r.1).filter(|f| !(f.from.is_empty() && f.to.is_empty())).collect()
 }
 
-/// The table: name, value of the type in place, value of the new one; a differing row is marked.
+/// The table: name, value of the type in place, value of the new one; both of a differing row are marked.
 pub fn table(ui: &mut egui::Ui, th: &Theme, ru: bool, facts: &[Fact], only: &mut bool) {
     ddc_ui::widgets::checkbox(ui, th, only, crate::tr_str(ru, "type_dialog.rt.only_diff"));
     let shown: Vec<&Fact> = facts.iter().filter(|f| !*only || f.differs()).collect();
@@ -153,13 +153,13 @@ pub fn table(ui: &mut egui::Ui, th: &Theme, ru: bool, facts: &[Fact], only: &mut
             for f in shown {
                 kit::labeled_row(ui, &f.name, |ui| {
                     let w = ((ui.available_width() - 2.0 * space::SM) / 2.0).max(0.0);
-                    for (text, new) in [(&f.from, false), (&f.to, true)] {
+                    for text in [&f.from, &f.to] {
                         let shown = if text.is_empty() { "\u{2013}" } else { text.as_str() };
                         kit::fixed_cell(ui, w, |ui| {
-                            if new && f.differs() {
+                            if f.differs() {
                                 ui.painter().rect_filled(ui.max_rect(), 3.0, ui.visuals().selection.bg_fill.gamma_multiply(0.35));
                             }
-                            kit::name_with_tip(ui, shown, shown, new && f.differs());
+                            kit::name_with_tip(ui, shown, shown, f.differs());
                         });
                     }
                 });

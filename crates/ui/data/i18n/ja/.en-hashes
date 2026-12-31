@@ -4609,5 +4609,8 @@
 "pe.which_family": "91c90457",
 "props.pins.title": "4d1e6d40",
 "props.pins.pin": "a8b69d04",
-"props.pins.unpin": "9f2d369d"
+"props.pins.unpin": "9f2d369d",
+"type_dialog.rt.pinned": "ef0131db",
+"type_dialog.rt.pinned_all": "bca150cd",
+"type_dialog.rt.pinned_skip": "7152a8be"
 }

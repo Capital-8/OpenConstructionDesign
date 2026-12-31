@@ -1144,6 +1144,9 @@ fn fields(
     let n = d.walls.to_string();
     let uses = crate::tr_lang(ru, uses_key, &[("n", n.as_str())]);
     ui.label(RichText::new(uses).font(th.font(Role::Label)).color(th.c("text.secondary")));
+    if d.dirty() {
+        ui.label(RichText::new(tr("family_editor.unsaved")).font(th.font(Role::Label)).color(th.c("warning")));
+    }
     let resized = d.resized_walls();
     if resized > 0 {
         let k = resized.to_string();
