@@ -15,6 +15,28 @@ fn editor(floors: usize) -> Editor {
     ed
 }
 
+/// The preview comes from another thread: the window keeps its height when it arrives.
+#[test]
+fn the_preview_takes_the_same_room_before_and_after_it_is_there() {
+    let ctx = ddc_ui::theme::headless_ctx();
+    let rows = |n: usize| Some(Ok(("line".to_string(), (0..n).map(|k| (k.to_string(), "Plan".to_string())).collect())));
+    let heights: Vec<f32> = [None, rows(1), rows(60), Some(Err("no levels".to_string()))]
+        .iter()
+        .map(|p| {
+            let mut h = 0.0;
+            for _ in 0..2 {
+                let _ = ctx.run(egui::RawInput::default(), |c| {
+                    egui::CentralPanel::default().show(c, |ui| {
+                        h = ui.scope(|ui| super::dset::preview_ui(ui, false, p.as_ref())).response.rect.height();
+                    });
+                });
+            }
+            h
+        })
+        .collect();
+    assert!(heights[0] > 50.0 && heights.iter().all(|h| (h - heights[0]).abs() < 0.5), "{heights:?}");
+}
+
 #[test]
 fn default_dialog_asks_for_everything_on_gost() {
     let o = DsetDialog::default().options();
@@ -327,6 +349,35 @@ fn the_check_names_a_table_that_lies_on_another() {
     for (what, v) in [("full", full.findings), ("quick", audit_tables(&ed, &ids).unwrap())] {
         assert!(v.iter().any(|f| f.code == "overlap"), "{what}: {v:?}");
     }
+}
+
+/// A stair 3.06 m high keeps its tread of 0.3 m and cannot be built: the row of the check leads to it.
+#[test]
+fn a_row_of_the_check_leads_to_the_stair_that_cannot_be_built() {
+    let mut ed = Editor::new_in_memory().unwrap();
+    let z = ed.elevation;
+    let top = ed.model.add_level("Top", z + 2.9).unwrap();
+    let spec = ddc_model::StairSpec { tread: Some(0.3), ..ddc_model::StairSpec::straight(ed.level, top, (40.0, 30.0), 0.0) };
+    let stair = ed.model.add_stair(&spec).unwrap();
+    ed.model.update_level(top, "Top", z + 3.06).unwrap();
+    let sheet = ed.model.add_sheet(&ddc_model::SheetDef::new("1", "Plan")).unwrap();
+    let view = ddc_model::ViewRef::Plan { level: ed.level, cut: ddc_model::DEFAULT_CUT };
+    ed.model
+        .add_viewport(&ddc_model::ViewportDef { sheet, view, scale: 50.0, center: (170.0, 170.0), crop: None, title: String::new() })
+        .unwrap();
+    ed.reload().unwrap();
+    let r = audit_drawings(&ed, &[sheet], Lang::En, &mut |_, _| true).unwrap();
+    let mut rows = super::dset::found_of(&r, Lang::En);
+    rows.retain(|f| f.1.is_some());
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(rows[0].1, Some(("stair", stair)));
+    assert!(rows[0].0.contains(&format!("Stair #{stair}: ")), "{rows:?}");
+    let mut a = EditorApp::new(ed, None, "test".into());
+    a.plan.center = ddc_geom::v2(-50.0, -50.0);
+    a.show_warning("stair", stair);
+    assert_eq!(a.ed.selection, vec![crate::editor::structx::sel("stair", stair).unwrap()]);
+    let c = a.plan.center;
+    assert!((40.0..=44.4).contains(&c.x) && (29.0..=31.5).contains(&c.y), "plan not on the stair: {c:?}");
 }
 
 /// The dialog's Apply lays the set out off the UI thread: the call is back at once and the task

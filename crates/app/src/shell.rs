@@ -30,6 +30,7 @@ pub mod bar_place;
 pub mod dock_place;
 pub mod dock_ui;
 pub mod fold;
+pub mod highlight;
 pub mod panel_fold;
 pub mod qat;
 mod cmd_effect;
@@ -70,12 +71,17 @@ mod ribbon_types;
 mod props_contract;
 #[cfg(test)]
 mod t2_tests;
+#[cfg(test)]
+mod view_btn_tests;
+pub(crate) mod late_3d;
 pub(crate) mod panels;
 pub(crate) mod project_seam;
 pub(crate) mod prop_head;
 pub(crate) mod prop_multi;
 mod tab_strip;
 pub(crate) mod prop_rows;
+pub(crate) mod recover_drafts;
+pub mod recover_old;
 pub mod recover_rows;
 pub mod recover_win;
 pub mod feedback_win;
@@ -85,6 +91,7 @@ pub mod licenses_win;
 pub mod looks_ui;
 pub mod mode_layout;
 pub mod onboard;
+mod typed_save;
 pub mod work_style;
 #[cfg(test)]
 mod work_style_tests;
@@ -111,9 +118,13 @@ mod ann_nav_tests;
 #[cfg(test)]
 mod nav_keys_tests;
 #[cfg(test)]
+mod pins_tests;
+#[cfg(test)]
 mod nav_space_tests;
 #[cfg(test)]
 mod late_letter_tests;
+#[cfg(test)]
+mod narrow_props_tests;
 #[cfg(test)]
 mod undo_toast_tests;
 #[cfg(test)]
@@ -434,6 +445,10 @@ pub struct EditorApp {
     pub seq: ddc_ui::shortcuts2::Seq,
     /// A two-letter command ran on a key press whose text has not come yet (see `late_letter`).
     late_text: Option<egui::Event>,
+    /// A save that waits for the field typed in to give its value.
+    typed_save: Option<typed_save::TypedSave>,
+    /// The field was left for the close that is asked again now.
+    field_left: bool,
     pub input_frames: crate::input_frames::InputFrames,
     /// Tool step hint for this frame: (tool, step) → `hint.<tool>.<step>`.
     pub hint: Option<(String, String)>,
@@ -654,6 +669,8 @@ impl EditorApp {
             warm: None,
             seq: Default::default(),
             late_text: None,
+            typed_save: None,
+            field_left: false,
             input_frames: Default::default(),
             hint: None,
             handlers: Default::default(),
@@ -855,7 +872,7 @@ impl EditorApp {
     /// The (tool, step) whose `hint.<tool>.<step>` line is on screen now: a plan tool's own step,
     /// else the editor's. The status bar and the hint card both read it.
     pub fn step_hint(&self) -> Option<(String, String)> {
-        self.plan.b.hint(&self.ed).or_else(|| self.tool_hint().map(|(t, s)| (t.to_string(), s.to_string())))
+        self.sview.shift_hint().or_else(|| self.plan.b.hint(&self.ed)).or_else(|| self.tool_hint().map(|(t, s)| (t.to_string(), s.to_string())))
     }
 
     /// The step line in the UI language; None when the step has no text (a gap the tests report).
@@ -882,6 +899,9 @@ impl EditorApp {
         };
         if scoped.is_some() {
             return scoped;
+        }
+        if let Some((tool, _)) = self.section.and(self.sview.shift_hint()) {
+            return Some(if tool == "copy" { "mod.copy" } else { "mod.move" });
         }
         // the plan view's annotation tools are not a session yet
         if let Some(d) = &self.plan.b.dim {
@@ -916,7 +936,7 @@ impl EditorApp {
         (self.section.is_some() && self.sview.level_tool).then_some("arch.level")
     }
 
-    fn label(&self, id: &str) -> String {
+    pub(crate) fn label(&self, id: &str) -> String {
         self.sh
             .reg
             .get(id)
@@ -944,6 +964,7 @@ impl EditorApp {
         if self.sview.level_tool && !here {
             self.sview.level_tool = false;
         }
+        self.sview.keep_shift(self.section.filter(|_| !self.view3d));
     }
 
     pub fn run(&mut self, id: &str) -> bool {
@@ -999,6 +1020,8 @@ impl EditorApp {
     fn run_cmd(&mut self, id: &str) -> bool {
         let id = self.sh.reg.resolve(id).to_string();
         let id = id.as_str();
+        // also by one that has nothing to do and returns early
+        self.view.nav.late.drop_waiting();
         if let Some(why) = crate::web_files::off(id) {
             self.ed.status = Some(self.sh.cat.t(why));
             return true;
@@ -1012,6 +1035,10 @@ impl EditorApp {
         if !(id == "arch.level" || id == "app.palette" || id.starts_with("view.zoom")) {
             self.sview.level_tool = false;
         }
+        // a copy taken back or a zoom leaves Move and Copy of a section running
+        if !(matches!(id, "app.palette" | "edit.undo" | "edit.redo") || id.starts_with("view.zoom")) {
+            self.sview.keep_shift(None);
+        }
         // a command from anywhere closes the ribbon band shown over the canvas
         if id != fold::CMD_RIBBON {
             self.sh.ribbon.peek = false;
@@ -1020,8 +1047,20 @@ impl EditorApp {
         if id == "edit.undo" && crate::ai::ui::draft_badge::undo_rejects() {
             return self.run_cmd("ai.reject");
         }
+        // pressed again behind a section or a sheet: the tool goes on where it draws, in 3D or the plan
+        let active = self.active_command();
+        let running = active == Some(if id == "str.wall" { "arch.wall" } else { id })
+            || self.ed.model_tool().is_some_and(|t| t.kind.commands().contains(&id));
+        if running && crate::quick::defaults::behind_a_view(self, active.unwrap_or(id)) {
+            crate::quick::defaults::bring_forward(self);
+            return true;
+        }
         if let Some(why) = cmd_effect::idle(self, id) {
             self.ed.say(crate::status::Severity::Info, why);
+            self.sh.palette.note_used(id);
+            return true;
+        }
+        if self.refused_hidden_3d(id) || self.put_off_3d(id) {
             self.sh.palette.note_used(id);
             return true;
         }
@@ -1123,13 +1162,21 @@ impl EditorApp {
                 if sel.is_empty() {
                     sel.extend(self.ed.highlight());
                 }
-                let b = crate::view3d::boxdrag::bounds_of(&sel, &self.scene)
-                    .or(self.scene.focus)
-                    .or(self.scene.bounds);
-                if b.is_none() && self.view.section_box.is_none() {
+                let own = crate::view3d::boxdrag::bounds_of(&sel, &self.scene);
+                let all = self.scene.focus.or(self.scene.bounds);
+                let on = self.view.section_box.is_some();
+                if own.or(all).is_none() && !on {
                     self.ed.say(crate::status::Severity::Info, self.sh.cat.t("empty.v3d_model.title"));
                 }
-                self.view.change_cut(|v| v.toggle_section_box(b));
+                if !(on && self.view.nav.late.away) {
+                    self.view.change_cut(|v| v.switch_box(own, all));
+                } else if own.is_some() {
+                    // a box out of sight is not switched off unseen: it goes round the selection
+                    self.view.change_cut(|v| {
+                        (v.section_box, v.nav.level_view) = (None, None);
+                        v.toggle_section_box(own);
+                    });
+                }
                 self.show_3d();
                 self.section = None;
             }
@@ -1269,7 +1316,7 @@ impl EditorApp {
             self.panes.focus(if in_3d { Src::D3(self.panes.main) } else { Src::Plan(self.ed.level) });
         }
         self.view3d = in_3d;
-        if !in_3d {
+        if !in_3d && !crate::view_cmds::section_beside_plan(self) {
             self.section = None;
         }
     }
@@ -1302,12 +1349,13 @@ impl EditorApp {
         // a two-letter command counts from its presses, however late a busy machine shows them
         let mut pressed = std::mem::take(&mut self.input_frames.letters).into_iter();
         let mut pressed_at = |c: char| pressed.find(|p| p.0 == c).and_then(|p| p.1).map_or(now, |s| now - s);
+        self.save_waiting(ctx);
         if self.modal_up() {
             pane_focus::apply(ctx, panes, true);
             return;
         }
         crate::family_editor::grab_keys(ctx);
-        let typing = ctx.wants_keyboard_input();
+        let typing = crate::shell::pane_focus::keys_taken(ctx);
         // a window the person works in keeps the keys that would act on the model behind it
         let windowed = matches!(ui_kit::key_owner(ctx), ui_kit::KeyOwner::Window(_) | ui_kit::KeyOwner::Modal);
         let events = ctx.input(|i| i.events.clone());
@@ -1331,6 +1379,13 @@ impl EditorApp {
             else {
                 continue;
             };
+            // Ctrl+A while a dimension is typed belongs to the value, not to the model behind it
+            if key == egui::Key::A
+                && modifiers.command
+                && (crate::sel_dims::typing().is_some() || self.ed.grip.typing.is_some())
+            {
+                continue;
+            }
             let fkey = key.name().starts_with('F') && key.name().len() > 1;
             if !(modifiers.command || modifiers.alt || fkey) {
                 // B with a draft shown is the Before hold; the plan card may hold A/R/J/K
@@ -1345,8 +1400,8 @@ impl EditorApp {
                 let digit = |e: &egui::Event| matches!(e, egui::Event::Text(t) if t.chars().any(|c| c.is_ascii_digit()));
                 let level = &self.sview;
                 let in_value = self.ed.typing_value()
-                    || (level.level_tool && !level.level_text.is_empty())
-                    || ((self.ed.takes_value() || level.level_tool) && events[..n].iter().any(digit));
+                    || level.typing_value()
+                    || ((self.ed.takes_value() || level.takes_value()) && events[..n].iter().any(digit));
                 let shift_chord = modifiers.shift
                     && !typing
                     && !in_value
@@ -1373,6 +1428,9 @@ impl EditorApp {
                 && crate::ai::ui::card::holds_focus(ctx)
                 && crate::quick::chord(self, key, modifiers).as_deref() == Some("ai.ask");
             if text && !ask && !ddc_ui::shell::passes_while_typing(key, modifiers) {
+                if let Some(id) = crate::quick::chord(self, key, modifiers).filter(|id| typed_save::is_save(id)) {
+                    self.save_after_field(ctx, id);
+                }
                 continue;
             }
             // one owner of Ctrl+F per frame: the browser's search field while that pane is active
@@ -1540,6 +1598,8 @@ impl EditorApp {
             self.mode_layout_use(ctx, &n);
         }
         ddc_ui::z::begin(ctx);
+        // asked before any key is read: the Esc that ends a tool is not the one that closes the table
+        let nothing_runs = self.nothing_runs(ctx);
         self.mode_keys(ctx);
         let overlay = self.sh.palette.open || self.quick.menu.is_some() || self.chrome.mode.open;
         ui_kit::keys_frame_begin(ctx, overlay);
@@ -1577,7 +1637,9 @@ impl EditorApp {
         }
         self.shortcuts(ctx);
         self.clean_screen_esc(ctx);
-        self.table_esc(ctx);
+        if nothing_runs {
+            self.table_esc(ctx);
+        }
         crate::clip_tools::frame(self, ctx);
         crate::units_win::frame(self, ctx);
         crate::family_inplace::frame(self, ctx);
@@ -1702,6 +1764,8 @@ impl EditorApp {
         if let Some(r) = pl.get(PanelId::DataTable).filter(|_| shown.docks) {
             self.panel_table(ctx, r.height());
         }
+        crate::isolate::forget_gone(self);
+        highlight::bar(self, ctx);
         let area = self.panel_views(ctx, rs, &ws, &pl, &t, &mut fire);
         self.chrome.tasks.canvas = Some(area);
         ddc_ui::help_ctx::tag(ctx, area, "tour.canvas");
@@ -1788,7 +1852,9 @@ impl EditorApp {
         let ask = crate::ai::ui::picture_question(ctx);
         let mut keep = crate::ai::ui::card::toast_keep();
         // an open window first, its buttons stay free; the list's last entry stays the last
-        let windows = crate::ui_kit::window_rects(ctx);
+        let mut windows = crate::ui_kit::window_rects(ctx);
+        // the lesson card is pinned to the messages' corner and is no window to the list above
+        windows.extend(crate::help::tutorial::shown(ctx));
         keep.splice(0..0, windows.iter().copied());
         // no room for a whole card off a wide window: a narrow one stands beside it
         if windows.iter().any(|w| !widgets::toasts::clear_of(ctx, &s.toasts, bottom, room, &keep, *w)) {
@@ -1840,6 +1906,7 @@ impl EditorApp {
             Some(c) if ddc_ui::notify::STEP_CMDS.contains(&c) => {
                 // never a plain Ctrl+Z: that would take back whatever edit is on top now
                 if let Some(e) = entry {
+                    self.view.nav.late.drop_waiting();
                     self.step_toast_entry(c == "edit.undo", e);
                 }
             }
@@ -1918,7 +1985,7 @@ impl EditorApp {
             return;
         }
         // Esc dismisses the card for good; an open menu draws alone, the card waits under it
-        let free = !ctx.wants_keyboard_input() && ctx.memory(|m| m.top_modal_layer().is_none());
+        let free = !crate::shell::pane_focus::keys_taken(ctx) && ctx.memory(|m| m.top_modal_layer().is_none());
         if free && was && ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.welcome_closed = true;
             self.plan.welcome = self.chooser_visible();
@@ -3259,6 +3326,45 @@ mod tests {
         let csp = egui::Modifiers::COMMAND | egui::Modifiers::SHIFT;
         run(&mut a, vec![key(egui::Key::P, csp)]);
         assert!(a.sh.palette.open);
+    }
+
+    #[test]
+    fn ctrl_a_while_a_dimension_is_typed_leaves_the_selection() {
+        let mut a = app();
+        let t = a.ed.types[1].id;
+        a.ed.model
+            .add_wall(&ddc_model::WallSpec {
+                a: (0.0, 0.0),
+                b: (6.0, 0.0),
+                level: a.ed.level,
+                base_offset: 0.0,
+                height: 3.0,
+                wall_type: t,
+                offset0: None,
+            })
+            .unwrap();
+        a.ed.reload().unwrap();
+        let ctx = egui::Context::default();
+        let run = |a: &mut EditorApp, ev: Vec<egui::Event>| {
+            let size = egui::vec2(1280.0, 720.0);
+            let screen_rect = Some(egui::Rect::from_min_size(egui::Pos2::ZERO, size));
+            let input = egui::RawInput { screen_rect, events: ev, ..Default::default() };
+            let _ = ctx.run(input, |c| a.ui(c, None));
+        };
+        let ctrl_a = egui::Event::Key {
+            key: egui::Key::A,
+            physical_key: Some(egui::Key::A),
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        run(&mut a, vec![]);
+        crate::sel_dims::set_typing(Some((0, "12".into())));
+        run(&mut a, vec![ctrl_a.clone()]);
+        assert!(a.ed.selection.is_empty(), "{:?}", a.ed.selection);
+        crate::sel_dims::set_typing(None);
+        run(&mut a, vec![ctrl_a]);
+        assert!(!a.ed.selection.is_empty(), "with no value typed it selects all");
     }
 
     /// Keyboard scenario through the window: "6000 Enter", then "<30 Enter", "3000 Enter".

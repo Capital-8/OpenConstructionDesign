@@ -96,6 +96,7 @@
  "quick.sel.no_prev": "Keine vorherige Auswahl",
  "quick.sets.name": "Satz",
  "quick.sets.empty": "Nichts zu speichern: die Auswahl ist leer",
+ "quick.sets.left": "{n} Elemente des Satzes wurden nicht gefunden und ausgelassen",
  "quick.sets.saved": "„{name}“ gespeichert ({n})",
  "quick.sets.none": "Keine gespeicherten Sätze",
  "quick.clip.copied": "Parameter kopiert",

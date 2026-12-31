@@ -5,6 +5,7 @@
 //! there unchanged and model elements are never drawn. A manager window opens, renames, rescales,
 //! duplicates and deletes views; every change is one `run_op`, so one undo step.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::sync::Arc;
 
@@ -36,6 +37,8 @@ struct State {
     /// Pixels per metre.
     px: f64,
     fitted: Option<i64>,
+    /// Pane size and editor revision of the last fit, until the person works in the view.
+    fit_at: Option<(egui::Vec2, u64)>,
     /// (view, editor revision, has annotations) for the empty-state hint.
     filled: Option<(i64, u64, bool)>,
     list_open: bool,
@@ -158,7 +161,7 @@ fn run(
             } else {
                 ("drafting_view.err", Ran::Failed)
             };
-            ed.status = Some(crate::tr(key, &[("e", &e.to_string())]));
+            ed.status = Some(crate::tr(key, &[("e", &e.in_words())]));
             ran
         }
     }
@@ -556,7 +559,7 @@ impl Ctl<'_> {
             items.push(&cur);
         }
         let key = ("drafting_view.scale", id);
-        let r = widgets::dropdown(ui, self.th, key, &mut idx, &items, Some(SCALE_W));
+        let r = ddc_ui::widgets::field::in_row_named(&crate::tr("drafting_view.scale", &[]), || widgets::dropdown(ui, self.th, key, &mut idx, &items, Some(SCALE_W)));
         if r.changed() && idx < SCALES.len() {
             self.acts.push(Act::Scale(id, SCALES[idx]));
         }
@@ -804,12 +807,17 @@ pub fn show(
     t: &Tokens,
     lane: &mut crate::modify_tools::Lane,
 ) {
-    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), Sense::click_and_drag());
-    crate::shell::pane_focus::land_canvas(ui.ctx(), &resp);
-    let (mut c, mut px, fitted) = with(|s| (s.center, s.px, s.fitted));
-    if fitted != Some(id) || px <= 0.0 {
+    let (rect, resp) = ui.allocate_exact_size(ui.available_size(), crate::shell::pane_focus::CANVAS);
+    crate::shell::pane_focus::land_canvas(ui, &resp);
+    let (mut c, mut px, fitted, mut fit_at) = with(|s| (s.center, s.px, s.fitted, s.fit_at));
+    let now = (rect.size(), ed.revision);
+    // panels may still take their place after the first frame: an untouched view is fitted to the pane it ends in
+    let moved = fit_at.is_some_and(|(size, rev)| rev == now.1 && size != now.0);
+    if fitted != Some(id) || px <= 0.0 || moved {
         (c, px) = fit(ed, id, rect.size());
+        fit_at = Some(now);
     }
+    let before = (c, px);
     // navigation: middle or left drag on empty paper pans, the wheel zooms at the cursor
     let old_left = resp.dragged_by(egui::PointerButton::Primary)
         && !resp.drag_started_by(egui::PointerButton::Primary)
@@ -818,12 +826,17 @@ pub fn show(
     let c0 = rect.center();
     let nav = crate::nav_cursor::nav_2d(&resp, ui, old_left, crate::nav_cursor::scroll_zoom(0.0025));
     (c, px) = nav.apply(c, px, c0, (PX_MIN, PX_MAX));
+    if (c, px) != before || resp.is_pointer_button_down_on() || fit_at.is_some_and(|f| f.1 != now.1) {
+        fit_at = None;
+    }
     if resp.double_clicked_by(egui::PointerButton::Middle) {
         (c, px) = fit(ed, id, rect.size());
+        fit_at = Some(now);
     }
     with(|s| {
         s.center = c;
         s.px = px;
+        s.fit_at = fit_at;
         s.fitted = Some(id);
     });
     let (cx, cy) = (c.x, c.y);
@@ -850,7 +863,7 @@ pub fn show(
     let busy = crate::annot_text::busy();
     // an edit tool (move, rotate, copy ...) works on this view's items, never on the plan
     let tool = lane.drafting_input(ui, &resp, ed, &to_w);
-    let used = tool || crate::annot_text::view_input(ui, &resp, ed, view, &to_w);
+    let used = tool || crate::annot_text::view_input(ui, &resp, ed, view, &[], &to_w);
     if resp.clicked() && !used && !ed.tool_armed() {
         ed.selection.clear();
     }
@@ -910,7 +923,11 @@ mod tests {
     }
 
     fn nav_frame(ctx: &egui::Context, e: &mut Editor, id: i64, events: Vec<egui::Event>) {
-        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        sized_frame(ctx, e, id, egui::vec2(800.0, 600.0), events);
+    }
+
+    fn sized_frame(ctx: &egui::Context, e: &mut Editor, id: i64, size: egui::Vec2, events: Vec<egui::Event>) {
+        let rect = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
         let raw = egui::RawInput { screen_rect: Some(rect), events, ..Default::default() };
         let (t, mut lane) = (crate::ui_kit::light(), crate::modify_tools::Lane::default());
         let _ = ctx.run(raw, |ctx| {
@@ -972,6 +989,72 @@ mod tests {
         }
         nav_frame(&ctx, &mut e, id, vec![]);
         assert!((with(|s| s.center) - fitted).len() < 1e-6, "a double middle click did not fit");
+    }
+
+    /// A panel that takes its place after the first frame leaves the view fitted; a view the
+    /// person has panned stays as it is.
+    #[test]
+    fn an_untouched_view_is_fitted_to_the_pane_it_ends_in() {
+        crate::nav_scheme::set(crate::nav_scheme::Scheme::Pro);
+        let mut e = editor();
+        let id = create(&mut e).unwrap();
+        let ctx = ddc_ui::theme::headless_ctx();
+        let now = || with(|s| (s.center, s.px));
+        let (wide, narrow) = (egui::vec2(800.0, 600.0), egui::vec2(500.0, 600.0));
+        sized_frame(&ctx, &mut e, id, wide, vec![]);
+        let first = now();
+        for _ in 0..2 {
+            sized_frame(&ctx, &mut e, id, narrow, vec![]);
+        }
+        let shown = now();
+        assert_ne!(shown.1, first.1, "the view kept the scale of the first frame");
+        refit();
+        sized_frame(&ctx, &mut e, id, narrow, vec![]);
+        assert_eq!(now(), shown, "Zoom to fit moved a view just opened");
+
+        nav_drag(&ctx, &mut e, id, egui::PointerButton::Middle, false);
+        let panned = now();
+        for size in [narrow, wide] {
+            sized_frame(&ctx, &mut e, id, size, vec![]);
+            assert_eq!(now(), panned, "a panned view was fitted again");
+        }
+    }
+
+    /// The drawings mode was left with its side panels folded: they fold while the view opens,
+    /// and the view fills the pane that is there when they have.
+    #[test]
+    fn a_view_opened_while_the_panels_fold_fills_the_pane() {
+        use crate::shell::mode_layout::{Layout, WorkMode};
+        let mut a = crate::shell::EditorApp::new(editor(), None, "t".into());
+        a.prefs = crate::prefs::Prefs { path: None, ..Default::default() };
+        (a.prefs.browser_open, a.prefs.props_open) = (true, true);
+        a.sh.theme.reduced_motion = false;
+        let folded = Layout { browser_open: false, props_open: false, ..Layout::capture(&a.prefs) };
+        a.prefs.mode_layouts.modes.insert(WorkMode::Drawings, folded);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let mut t = 0.0;
+        // tall enough for the width of the pane to give the scale
+        let size = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(1600.0, 1800.0));
+        let mut frame = |a: &mut crate::shell::EditorApp| {
+            t += 0.04;
+            let raw = egui::RawInput { screen_rect: Some(size), time: Some(t), ..Default::default() };
+            let _ = ctx.run(raw, |c| a.ui(c, None));
+            with(|s| (s.center, s.px))
+        };
+        for _ in 0..5 {
+            frame(&mut a);
+        }
+        create(&mut a.ed).unwrap();
+        let first = frame(&mut a);
+        let mut shown = first;
+        for _ in 0..15 {
+            shown = frame(&mut a);
+        }
+        assert!(!a.prefs.browser_open && !a.prefs.props_open, "the drawings mode did not fold its panels");
+        assert!(a.run("view.zoom_fit"));
+        let fitted = frame(&mut a);
+        assert!(fitted.1 > first.1, "the panels did not move after the first frame: {first:?} {fitted:?}");
+        assert_eq!(shown, fitted, "the view just opened does not fill its pane");
     }
 
     #[test]

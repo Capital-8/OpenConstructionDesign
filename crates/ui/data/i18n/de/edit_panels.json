@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "Zuerst den Anfangspunkt angeben",
  "edit_panels.dim.min_refs": "Mindestens zwei Bezüge angeben",
  "edit_panels.dim.no_wall": "Diese Achse kreuzt keine gerade Wand, das Maß braucht aber eine als Halt",
+ "edit_panels.dim.angle_lines": "ein Winkel braucht zwei gerade Wände, die nicht parallel sind",
  "edit_panels.dim.fail": "Bemaßung nicht erstellt: {e}",
  "edit_panels.sec.added_grips": "„{name}“ hinzugefügt: Pfeil ziehen, um die Seite zu wenden, gestrichelte Kante ziehen, um die Tiefe festzulegen"
 }

@@ -1,0 +1,5 @@
+{
+ "ai.access.title": "Cosa possono modificare l'assistente IA e gli agenti",
+ "ai.access.hint": "Possono sempre leggere tutto. Un tipo senza segno di spunta non viene aggiunto, modificato o eliminato da loro; lei può continuare a modificarlo. Si conserva nel progetto.",
+ "ai.access.refused": "{what} resta com'è: l'assistente IA e gli agenti non possono modificare questo tipo ({kind}). Lo consenta nelle impostazioni dell'assistente IA, pagina Progetto: {setting}"
+}

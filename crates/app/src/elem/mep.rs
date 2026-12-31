@@ -8,6 +8,7 @@
 //! Every setter is one model op, so a row edit is one undo step. A refusal returns a sentence
 //! that names the cause and the way out; the panel shows it in the status line.
 
+use crate::fault::Said as _;
 use crate::editor::{Editor, Sel};
 use crate::geom_props::{Effect, Get, Row, Set, Unit};
 use crate::{tr, ui_kit};
@@ -50,9 +51,9 @@ pub fn explain(e: &Error) -> String {
                 .join(", ");
             let k = format!("modify_ops.line.{key}");
             let s = tr(&k, &[("what", &name)]);
-            if s == k { e.to_string() } else { s }
+            if s == k { e.in_words() } else { s }
         }
-        e => e.to_string(),
+        e => e.in_words(),
     }
 }
 

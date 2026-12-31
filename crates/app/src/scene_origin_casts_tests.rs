@@ -57,7 +57,7 @@ const LEFT: &[(&str, usize)] = &[
     ("links_ui/bodies.rs", 1),
     ("main.rs", 1),
     ("mass_tools.rs", 3),
-    ("mat_anchor.rs", 2),
+    ("mat_anchor.rs", 1),
     ("mep3d.rs", 3),
     ("mode_shapes.rs", 1),
     ("overlay.rs", 1),

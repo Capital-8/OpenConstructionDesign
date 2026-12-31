@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” è aperto in un'altra finestra di OpenConstructionDesign, quindi non può essere scritto. Chiudilo lì oppure scegli un altro nome.",
  "project.newer.title": "File di una versione più recente",
  "project.newer.body": "Questo progetto è stato salvato da una versione più recente di OpenConstructionDesign (formato {found}, questa versione legge fino a {supported}). Aggiorna il programma per aprirlo. Il file non è stato modificato.",
+ "project.newer.page": "Questo file è stato salvato da una versione più recente. Ricarichi la pagina per aprirlo. Il file non è stato modificato.",
  "project.damaged.title": "Il file è danneggiato",
  "project.damaged.body": "Impossibile leggere il progetto: {detail}. Il file non è stato modificato.",
  "project.damaged.prev": "Copia precedente: {name}, salvata il {date}. Si apre in sola lettura; Salva chiederà un nuovo nome.",

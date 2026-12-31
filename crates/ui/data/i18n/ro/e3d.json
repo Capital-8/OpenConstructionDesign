@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "necesită un plan de lucru orizontal",
  "e3d.err.no_layers": "tipul nu are straturi",
  "e3d.err.noop": "nimic nu s-a schimbat",
+ "e3d.err.off_slope": "elementul ar ieși de pe acest versant al acoperișului: deplasați-l mai puțin sau întâi îndepărtați-l de margine",
  "e3d.err.opening": "deschiderea trebuie să depășească 10 mm și să rămână în interiorul peretelui",
  "e3d.err.thickness": "grosimea trebuie să depășească 5 mm",
  "e3d.err.tilt": "doar grinzile și stâlpii pot fi înclinați",

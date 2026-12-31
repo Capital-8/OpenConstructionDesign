@@ -60,6 +60,7 @@
  "edit_panels.wt.first_pt": "tukuyin muna ang start point",
  "edit_panels.dim.min_refs": "magtakda ng hindi bababa sa dalawang reference",
  "edit_panels.dim.no_wall": "walang tuwid na dingding na tinatawid ang linya ng grid na ito, at kailangan ito ng dimensyon para makapitan",
+ "edit_panels.dim.angle_lines": "kailangan ng anggulo ang dalawang tuwid na dingding na hindi magkahilera",
  "edit_panels.dim.fail": "hindi nagawa ang dimensyon: {e}",
  "edit_panels.sec.added_grips": "Naidagdag ang “{name}”: i-drag ang arrow para iikot ang gilid at ang putol-putol na gilid para itakda ang lalim"
 }

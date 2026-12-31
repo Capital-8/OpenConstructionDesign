@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Vänta tills svaret är klart eller stoppa det.",
  "ai.err.needs_confirm": "Den här ändringen kräver din bekräftelse",
  "ai.err.needs_confirm.hint": "Öppna plankortet och tillämpa det själv.",
+ "ai.err.cut": "Svaret avbröts halvvägs",
+ "ai.err.cut.hint": "Inget av det har tillämpats på modellen. Redan klara steg väntar på plankortet: kontrollera dem där eller fråga igen.",
  "ai.err.context": "Begäran är för lång för AI-modellen",
  "ai.err.context.hint": "Minska markeringen eller starta en ny konversation.",
  "ai.err.disk": "Slut på diskutrymme",

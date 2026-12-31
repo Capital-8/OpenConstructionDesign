@@ -82,6 +82,7 @@
  "status.mass.zero": "Zero ang distansya: i-drag ang face o i-type ang value",
  "status.mass.pick_face": "Pumili ng face ng mass",
  "status.mass.pick_element": "Pumili ng pader, sahig, curtain wall o mass",
+ "status.mass.plan_opened": "Sa plan iginuguhit ang balangkas, kaya binuksan ang plan view",
  "status.mass.curved": "Hindi maitutulak o mahihila ang kurbadong face",
  "status.mass.no_wall_type": "Walang uri ng pader sa proyekto",
  "name.mass.form": "Masa",

@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Bulutni varaqqa joylangan ko‘rinish ustida boshlang",
  "sheets.redline.few": "Bu belgilashga ko'proq nuqta kerak",
  "sheets.redline.hint": "Belgilash: varaqda nuqtalarni bosing, Enter yoki ikki marta bosish joylashtiradi, Esc bekor qiladi",
- "sheets.redline.need_text": "Avval muammolar oynasida belgilash matnini kiriting"
+ "sheets.redline.need_text": "Avval muammolar oynasida belgilash matnini kiriting",
+ "sheets.paper.warn_overlap": "«{title}»: ko'rinishlar bir-birining ustiga chizilgan"
 }

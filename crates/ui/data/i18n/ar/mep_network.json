@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "هواء إمداد",
  "mep.kind.return_air": "هواء راجع",
  "mep.kind.exhaust_air": "هواء طرد",
+ "mep.kind.medical_gas": "الغازات الطبية",
  "mep.kind.cold_water": "مياه باردة",
  "mep.kind.hot_water": "مياه ساخنة",
  "mep.kind.sanitary": "صحي",

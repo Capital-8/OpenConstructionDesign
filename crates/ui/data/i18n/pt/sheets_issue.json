@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Comece a nuvem sobre uma vista colocada na folha",
  "sheets.redline.few": "Esta anotação precisa de mais pontos",
  "sheets.redline.hint": "Anotação: clique em pontos na folha, Enter ou duplo clique coloca-a, Esc cancela",
- "sheets.redline.need_text": "Escreva primeiro o texto da anotação na janela de problemas"
+ "sheets.redline.need_text": "Escreva primeiro o texto da anotação na janela de problemas",
+ "sheets.paper.warn_overlap": "«{title}»: as vistas desenham-se umas sobre as outras"
 }

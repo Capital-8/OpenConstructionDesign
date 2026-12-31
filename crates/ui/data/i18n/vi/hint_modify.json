@@ -49,6 +49,8 @@
  "iso.isolate": "Cô lập tạm thời",
  "iso.hide": "Ẩn tạm thời",
  "iso.apply": "Áp dụng cho góc nhìn",
+ "iso.hidden_count": "Đang ẩn trong góc nhìn này: {n}",
+ "iso.show_all": "Hiện tất cả",
  "flt.title": "Bộ lọc",
  "flt.only": "Chỉ mục này",
  "flt.all": "Tất cả",

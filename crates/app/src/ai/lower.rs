@@ -131,6 +131,7 @@ fn lower_tool(act: &ToolAct) -> Result<Vec<Op>, String> {
         ToolAct::MepFitting { .. } => return Err("a fitting insert has no v1 form yet".into()),
         ToolAct::EditCircuit { .. } => return Err("a circuit edit has no v1 form yet".into()),
         ToolAct::ViewVisibility { .. }
+        | ToolAct::ViewHidden { .. }
         | ToolAct::ViewCrop { .. }
         | ToolAct::View3dSave(_)
         | ToolAct::View3dDelete(_) => {

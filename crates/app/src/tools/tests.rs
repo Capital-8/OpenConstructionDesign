@@ -147,6 +147,24 @@ fn beam_typed_length_and_chain() {
     assert_eq!(count(&e, "beam"), 1, "each segment is its own step");
 }
 
+/// A click takes the typed value or says why not; it never drops the text for the cursor.
+#[test]
+fn a_click_keeps_a_mistyped_length_and_follows_a_typed_angle() {
+    let mut e = ed();
+    arm(&mut e, Kind::Beam, Lang::En);
+    click(&mut e, 0.0, 0.0);
+    "3..5".chars().for_each(|c| e.handle(Event::Char(c)));
+    e.status = None;
+    click(&mut e, 4.0, 0.0);
+    assert_eq!((count(&e, "beam"), e.wall_draft().input.as_str()), (0, "3..5"));
+    assert!(e.status.is_some(), "the reason is told");
+    e.handle(Event::Key(Key::Escape));
+    "<90".chars().for_each(|c| e.handle(Event::Char(c)));
+    click(&mut e, 0.4, 3.0);
+    let end: (f64, f64) = e.model.sql().query_row("SELECT bx, by FROM beam", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert!(end.0.abs() < 1e-9 && end.1 > 2.5, "along the typed direction: {end:?}");
+}
+
 #[test]
 fn beam_space_flips_direction() {
     let mut e = ed();
@@ -276,6 +294,8 @@ fn stair_tool_opens_the_floor_over_the_stair_in_the_same_undo_step() {
     click(&mut e, 0.0, 5.0);
     assert_eq!(count(&e, "stair"), 1);
     assert_eq!(count(&e, "shaft"), 1, "the head would meet the floor: its well is cut");
+    let open = e.status.clone().unwrap_or_default();
+    assert!(!open.contains("slab:"), "nothing covers the stair: {open}");
     e.set_mode(Mode::Select);
     e.undo();
     assert_eq!(count(&e, "stair"), 0);
@@ -300,6 +320,54 @@ fn railing_path_and_pick_stair() {
     e.model_tool_mut().unwrap().opts.pick = true;
     click(&mut e, 10.0, 1.0);
     assert_eq!(count(&e, "railing"), 3, "both stair edges");
+    click(&mut e, 10.0, 1.0);
+    assert_eq!(count(&e, "railing"), 3, "no second railing on an edge that has one");
+}
+
+/// One frame of the option bar.
+fn bar(e: &mut Editor) {
+    let ctx = egui::Context::default();
+    ddc_ui::theme::install_fonts(&ctx);
+    let t = crate::ui_kit::from_theme(&ddc_ui::Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact));
+    let _ = ctx.run(Default::default(), |c| {
+        egui::CentralPanel::default().show(c, |ui| {
+            let area = ui.max_rect();
+            super::options(ui, area, e, &t)
+        });
+    });
+}
+
+#[test]
+fn the_railing_type_and_the_height_say_the_same() {
+    let mut e = ed();
+    arm(&mut e, Kind::Railing, Lang::En);
+    let name = |e: &Editor| e.model_tool().unwrap().type_name().to_string();
+    for (h, want) in [(0.9, "Railing 900"), (1.0, "Railing 1000"), (1.05, "Railing 1050"), (1.1, "Railing 1100")] {
+        e.model_tool_mut().unwrap().opts.height = h;
+        bar(&mut e);
+        assert_eq!(name(&e), want);
+        assert_eq!(e.model_tool().unwrap().opts.height, h, "showing the type changes no height");
+    }
+    assert_eq!(e.model_tool().unwrap().types.len(), 3, "one entry for a typed height");
+    // a type with a name of its own keeps its place and its height
+    let a = e.model_tool_mut().unwrap();
+    a.types.insert(2, "Guard".into());
+    (a.opts.ty, a.opts.height) = (2, 1.07);
+    bar(&mut e);
+    assert_eq!((name(&e).as_str(), e.model_tool().unwrap().opts.height), ("Guard", 1.07));
+    // the first of the list picked, then the second: the railing drawn is that high
+    let a = e.model_tool_mut().unwrap();
+    for (pick, h) in [(0, 0.9), (1, 1.1)] {
+        let was = a.opts.ty;
+        a.opts.ty = pick;
+        super::railing::agree(&mut a.types, &mut a.opts, was);
+        assert_eq!(a.opts.height, h);
+    }
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 4.0, 0.0);
+    e.handle(Event::Key(Key::Enter));
+    let r = e.model.railings(e.level).unwrap()[0];
+    assert_eq!(e.model.railing(r).unwrap().height, 1.1);
 }
 
 #[test]
@@ -323,6 +391,13 @@ fn railing_pick_a_ramp_and_a_floor_edge_and_they_follow() {
     assert_eq!(count(&e, "railing"), 0, "the middle of a floor is no edge");
     click(&mut e, 4.0, 10.1);
     assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "both edges of the ramp");
+    click(&mut e, 4.0, 10.1);
+    assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "picked again: nothing doubled");
+    let first = e.model.railings_on("ramp", ramp).unwrap()[0];
+    e.model.delete_railing(first).unwrap();
+    e.reload().unwrap();
+    click(&mut e, 4.0, 10.1);
+    assert_eq!(e.model.railings_on("ramp", ramp).unwrap().len(), 2, "only the missing side comes back");
     click(&mut e, 3.0, 0.1);
     let on = e.model.railings_on("slab", slab).unwrap();
     assert_eq!(on.len(), 1, "the edge clicked");
@@ -387,6 +462,58 @@ fn grids_autonumber_and_refplane() {
         (c.at.0 - 5.0).abs() < 1e-9 && (c.at.1 - 3.0).abs() < 1e-9,
         "snapped to ✕"
     );
+}
+
+#[test]
+fn a_reference_plane_never_takes_the_name_of_another() {
+    let mut e = ed();
+    arm(&mut e, Kind::RefPlane, Lang::En);
+    for x in [0.0, 5.0, 10.0] {
+        if x == 10.0 {
+            let first = e.model.ref_planes().unwrap()[0].0;
+            e.model.delete_ref_plane(first).unwrap();
+        }
+        click(&mut e, x, 0.0);
+        click(&mut e, x, 8.0);
+    }
+    let names: Vec<String> =
+        e.model.ref_planes().unwrap().iter().map(|p| e.model.ref_plane(p.0).unwrap().0).collect();
+    assert_eq!(names.len(), 2);
+    assert_ne!(names[0], names[1]);
+}
+
+/// On a curved wall the component stands on the face the point is on, not beside the chord; on a
+/// wall drawn by its face it stands on the faces, not inside the wall.
+#[test]
+fn a_wall_component_stands_on_the_face_of_any_wall() {
+    use super::component::{spec_for_def, HostHint};
+    use ddc_geom::arc::ArcAxis;
+    let def = ddc_model::library_sources()
+        .into_iter()
+        .find(|s| ddc_geom::component::Family::parse(s).is_ok_and(|f| f.hosting == ddc_geom::component::Hosting::Wall));
+    let def = def.expect("a wall-hosted family");
+    let fam = ddc_geom::component::Family::parse(def).unwrap().name;
+    let mut e = ed();
+    let t = e.types[0].thickness();
+    let mut s = ddc_model::WallSpec { a: (0.0, 0.0), b: (6.0, 0.0), level: e.level, base_offset: 0.0, height: 3.0, wall_type: e.types[0].id, offset0: None };
+    let bulge = 0.5;
+    e.model.add_arc_wall(&s, bulge).unwrap();
+    (s.a, s.b, s.offset0) = ((0.0, 20.0), (6.0, 20.0), Some(0.0));
+    e.model.add_wall(&s).unwrap();
+    e.reload().unwrap();
+    let spec = |q| spec_for_def(&e, e.level, 0.0, q, &fam, HostHint::Auto, Some(def)).unwrap();
+    let ax = ArcAxis::new(v2(0.0, 0.0), v2(6.0, 0.0), bulge, ddc_geom::Tol::default()).unwrap();
+    let along = ax.length() * 0.3;
+    let (p, u) = (ax.point_at(along), ax.tangent_at(along));
+    let n = v2(-u.y, u.x);
+    for side in [1.0, -1.0] {
+        let c = spec(p + n * (side * t * 0.6));
+        assert!((c.at.0 - along).abs() < 1e-6, "along the arc: {} for {along}", c.at.0);
+        assert!((c.at.1 - side * t / 2.0).abs() < 1e-9, "on the face of side {side}: {}", c.at.1);
+    }
+    // the wall lies between its axis and `t` to the left of it
+    assert!((spec(v2(2.0, 20.0 + t * 1.1)).at.1 - t).abs() < 1e-9);
+    assert!(spec(v2(2.0, 20.0 + t * 0.1)).at.1.abs() < 1e-9);
 }
 
 #[test]
@@ -683,6 +810,44 @@ fn stair_tool_straight_unchanged() {
     assert_eq!(stair_shape(&e), ddc_geom::stair::Shape::Straight);
 }
 
+/// 3.0 m: 16 risers are 0.1875 m, 2R + 0.28 = 0.655 m is too much, so the tread is 0.255 m;
+/// 18 risers are 0.1667 m and keep the tread of 0.28 m.
+#[test]
+fn the_riser_count_is_chosen_before_the_stair_is_drawn() {
+    for (n, tread) in [(16, 0.255), (18, 0.28)] {
+        let mut e = stair_ed(Lang::En, 0);
+        let a = e.model_tool_mut().unwrap();
+        assert_eq!(super::stair::count(a, 0.0).1, 17);
+        let (lo, hi) = super::stair::riser_counts(3.0, 17);
+        assert!(lo == 13 && hi == 30, "{lo} {hi}");
+        super::stair::set_risers(&mut a.opts, 3.0, n, 0.28);
+        assert_eq!(super::stair::count(a, 0.0).1, n);
+        bar(&mut e);
+        click(&mut e, 0.0, 0.0);
+        click(&mut e, 0.0, 5.0);
+        let id = e.model.stairs(e.level).unwrap()[0];
+        let q = e.model.stair_quantities(id).unwrap();
+        assert_eq!(q.risers, n);
+        assert!((q.tread - tread).abs() < 1e-9 && (q.riser - 3.0 / n as f64).abs() < 1e-9, "{q:?}");
+    }
+}
+
+/// 3.0 m in 17 risers with treads of 0.28 m: 16 treads, 4.48 m from the first click.
+#[test]
+fn space_turns_a_straight_stair_round_in_its_place() {
+    for (spaces, at, angle) in [(0, 0.0, 90.0_f64), (1, 4.48, -90.0), (2, 0.0, 90.0)] {
+        let mut e = stair_ed(Lang::En, 0);
+        click(&mut e, 0.0, 0.0);
+        e.handle(Event::Move(v2(0.0, 5.0)));
+        (0..spaces).for_each(|_| e.handle(Event::Char(' ')));
+        click(&mut e, 0.0, 5.0);
+        let id = e.model.stairs(e.level).unwrap()[0];
+        let s = e.model.stair(id).unwrap();
+        assert!(s.origin.0.abs() < 1e-9 && (s.origin.1 - at).abs() < 1e-9, "{spaces}: {:?}", s.origin);
+        assert!((s.angle - angle.to_radians()).abs() < 1e-9, "{spaces}: {}", s.angle);
+    }
+}
+
 #[test]
 fn stair_tool_l_too_short_flight_refused() {
     let mut e = stair_ed(Lang::En, 1);
@@ -746,4 +911,216 @@ fn slab_and_floor_typed_length_set_the_corner() {
         assert_eq!(a.pts.len(), 2, "{kind:?}");
         assert!((a.pts[1] - v2(3.0, 0.0)).len() < 1e-9, "{kind:?} {:?}", a.pts);
     }
+}
+
+#[test]
+fn a_plan_run_takes_the_size_of_the_run_it_starts_on_for_that_run_only() {
+    let mut e = ed();
+    arm(&mut e, Kind::Duct, Lang::En);
+    (e.model_tool_mut().unwrap().opts.width, e.model_tool_mut().unwrap().opts.depth) = (0.8, 0.35);
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 12.0, 0.0);
+    e.handle(Event::Key(Key::Enter));
+    let main = e.model.mep_runs(None).unwrap()[0];
+    e.model_tool_mut().unwrap().opts.width = 0.3;
+    for (chosen, x, y) in [(None, 3.0, 4.0), (Some(0.5), 8.0, -4.0)] {
+        click(&mut e, x, 0.0);
+        let a = e.model_tool_mut().unwrap();
+        assert_eq!((a.opts.width, a.opts.depth), (0.8, 0.35), "the bar shows the size taken");
+        assert!(a.mep.lends(), "a taken size is not remembered");
+        if let Some(w) = chosen {
+            a.opts.width = w;
+        }
+        click(&mut e, x, y);
+        e.handle(Event::Key(Key::Enter));
+        let id = e.model.mep_runs(None).unwrap().into_iter().max().unwrap();
+        assert_ne!(id, main, "{:?}", e.status);
+        let w = e.model.mep_run(id).unwrap().section.shape.wh().0;
+        assert!((w - chosen.unwrap_or(0.8)).abs() < 1e-9, "written {w}");
+        let a = e.model_tool().unwrap();
+        assert!((a.opts.width - chosen.unwrap_or(0.3)).abs() < 1e-9, "the next run starts with {}", a.opts.width);
+        assert!(!a.mep.lends());
+        e.model_tool_mut().unwrap().opts.width = 0.3;
+    }
+    // the start taken back gives the own size back
+    click(&mut e, 10.0, 0.0);
+    assert_eq!(e.model_tool().unwrap().opts.width, 0.8);
+    e.handle(Event::Key(Key::Backspace));
+    assert_eq!(e.model_tool().unwrap().opts.width, 0.3);
+}
+
+fn run_points(e: &Editor, id: i64) -> Vec<(f64, f64, f64)> {
+    let z = e.elevation;
+    let r = |v: f64| (v * 1e6).round() / 1e6;
+    e.model.mep_run(id).unwrap().points.iter().map(|p| (r(p.0), r(p.1), r(p.2 - z))).collect()
+}
+
+#[test]
+fn an_elevation_set_between_two_points_of_a_plan_run_is_a_riser() {
+    let mut e = ed();
+    arm(&mut e, Kind::Duct, Lang::En);
+    e.model_tool_mut().unwrap().opts.z = 2.5;
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 5.0, 0.0);
+    e.model_tool_mut().unwrap().opts.z = 4.0;
+    e.handle(Event::Move(v2(5.0, 6.0)));
+    let z = e.elevation;
+    let drawn = e.preview_prims().0.into_iter().find_map(|p| match p {
+        crate::interact::Prim::Polyline { pts, .. } => Some(pts.iter().map(|p| p.z - z).collect::<Vec<_>>()),
+        _ => None,
+    });
+    assert_eq!(drawn, Some(vec![2.5, 2.5, 4.0, 4.0]), "the draft shows the riser");
+    click(&mut e, 5.0, 6.0);
+    e.handle(Event::Key(Key::Enter));
+    let runs = e.model.mep_runs(None).unwrap();
+    assert_eq!(runs.len(), 1, "one run: {:?}", e.status);
+    let want = vec![(0.0, 0.0, 2.5), (5.0, 0.0, 2.5), (5.0, 0.0, 4.0), (5.0, 6.0, 4.0)];
+    assert_eq!(run_points(&e, runs[0]), want);
+    assert_eq!(e.model.mep_network(None).unwrap().fittings.len(), 2, "an elbow at each end of the riser");
+    e.set_mode(Mode::Select);
+    e.undo();
+    assert!(e.model.mep_runs(None).unwrap().is_empty(), "one undo step");
+}
+
+#[test]
+fn a_plan_run_leaves_its_start_run_with_a_riser_and_ends_with_one() {
+    let mut e = ed();
+    arm(&mut e, Kind::Pipe, Lang::En);
+    e.model_tool_mut().unwrap().opts.z = 1.0;
+    draw_line(&mut e);
+    e.model_tool_mut().unwrap().opts.z = 3.0;
+    // the end of the first run lends its 1 m, then the pipe rises to 2.5 m
+    click(&mut e, 6.0, 0.0);
+    let a = e.model_tool_mut().unwrap();
+    assert!((a.opts.z - 1.0).abs() < 1e-9, "the bar shows the elevation taken");
+    a.opts.z = 2.5;
+    click(&mut e, 6.0, 4.0);
+    e.model_tool_mut().unwrap().opts.z = 0.5;
+    e.handle(Event::Key(Key::Enter));
+    let id = e.model.mep_runs(None).unwrap().into_iter().max().unwrap();
+    let want = vec![(6.0, 0.0, 1.0), (6.0, 0.0, 2.5), (6.0, 4.0, 2.5), (6.0, 4.0, 0.5)];
+    assert_eq!(run_points(&e, id), want, "{:?}", e.status);
+    // an elevation only lent is given back
+    e.model_tool_mut().unwrap().opts.z = 3.0;
+    click(&mut e, 0.0, 0.0);
+    assert!((e.model_tool().unwrap().opts.z - 1.0).abs() < 1e-9);
+    e.handle(Event::Key(Key::Backspace));
+    assert!((e.model_tool().unwrap().opts.z - 3.0).abs() < 1e-9);
+    // a riser alone: one point and another elevation
+    click(&mut e, 12.0, 0.0);
+    e.model_tool_mut().unwrap().opts.z = 5.0;
+    e.handle(Event::Key(Key::Enter));
+    let id = e.model.mep_runs(None).unwrap().into_iter().max().unwrap();
+    assert_eq!(run_points(&e, id), vec![(12.0, 0.0, 3.0), (12.0, 0.0, 5.0)], "{:?}", e.status);
+}
+
+#[test]
+fn a_beam_takes_the_elevation_set_before_each_of_its_ends() {
+    let mut e = ed();
+    arm(&mut e, Kind::Beam, Lang::En);
+    let a = e.model_tool_mut().unwrap();
+    (a.opts.z, a.opts.chain) = (3.0, true);
+    click(&mut e, 0.0, 0.0);
+    e.model_tool_mut().unwrap().opts.z = 4.5;
+    e.handle(Event::Move(v2(4.0, 0.0)));
+    assert_eq!(super::structx::heights(e.model_tool().unwrap()), Some((3.0, 4.5)), "the draft");
+    click(&mut e, 4.0, 0.0);
+    // the chain goes on at the height it reached
+    click(&mut e, 8.0, 0.0);
+    let ends = |e: &Editor| {
+        let mut st = e.model.sql().prepare("SELECT ax, az, bx, bz FROM beam ORDER BY id").unwrap();
+        let rows = st.query_map([], |r| Ok([r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?])).unwrap();
+        rows.map(|r| r.unwrap()).collect::<Vec<[f64; 4]>>()
+    };
+    assert_eq!(ends(&e), [[0.0, 3.0, 4.0, 4.5], [4.0, 4.5, 8.0, 4.5]], "{:?}", e.status);
+    // turned round, each point keeps its height
+    e.set_mode(Mode::Select);
+    arm(&mut e, Kind::Beam, Lang::En);
+    e.model_tool_mut().unwrap().opts.z = 3.0;
+    click(&mut e, 0.0, 5.0);
+    let a = e.model_tool_mut().unwrap();
+    (a.opts.z, a.flip) = (4.5, true);
+    click(&mut e, 4.0, 5.0);
+    assert_eq!(ends(&e)[2], [4.0, 4.5, 0.0, 3.0]);
+}
+
+/// The status line says before the second click what the changed elevation builds, and one press
+/// lifts the whole beam instead.
+#[test]
+fn a_beam_says_its_slope_before_the_second_click_and_can_be_lifted_whole() {
+    let mut e = ed();
+    arm(&mut e, Kind::Beam, Lang::En);
+    let a = e.model_tool_mut().unwrap();
+    (a.opts.z, a.opts.chain) = (3.0, false);
+    click(&mut e, 0.0, 0.0);
+    e.handle(Event::Move(v2(4.0, 0.0)));
+    assert_eq!(super::rise::text(&e), None, "level");
+    assert!(!super::rise::can_lift(e.model_tool().unwrap()));
+    e.model_tool_mut().unwrap().opts.z = 4.0;
+    let cur = v2(4.0, 0.0);
+    assert_eq!(super::rise::of(e.model_tool().unwrap(), cur), Some(super::rise::Rise::Slope(3.0, 4.0, 25.0)));
+    let len = |z| crate::units::format_length(z, e.tool.units);
+    assert_eq!(super::rise::text(&e), Some(format!("from {} to {}, slope {} %", len(3.0), len(4.0), crate::units::fmt_num_lang(25.0, 1, Lang::En))));
+    let a = e.model_tool_mut().unwrap();
+    assert!(super::rise::can_lift(a));
+    super::rise::lift(a);
+    assert_eq!(super::structx::heights(a), Some((4.0, 4.0)));
+    assert_eq!(super::rise::text(&e), None);
+    click(&mut e, 4.0, 0.0);
+    // the next beam starts level at the elevation the bar shows
+    click(&mut e, 0.0, 5.0);
+    e.handle(Event::Move(v2(4.0, 5.0)));
+    assert_eq!(super::structx::heights(e.model_tool().unwrap()), Some((4.0, 4.0)));
+    let z: (f64, f64) = e.model.sql().query_row("SELECT az, bz FROM beam", [], |r| Ok((r.get(0)?, r.get(1)?))).unwrap();
+    assert_eq!(z, (4.0, 4.0), "{:?}", e.status);
+}
+
+#[test]
+fn a_run_says_its_riser_before_the_next_click_and_can_be_lifted_whole() {
+    use super::rise::{can_lift, lift, of, Rise};
+    let mut e = ed();
+    arm(&mut e, Kind::Duct, Lang::En);
+    let a = e.model_tool_mut().unwrap();
+    (a.opts.z, a.opts.slope) = (2.5, 0.0);
+    click(&mut e, 0.0, 0.0);
+    click(&mut e, 5.0, 0.0);
+    let cur = v2(5.0, 6.0);
+    e.handle(Event::Move(cur));
+    assert_eq!(of(e.model_tool().unwrap(), cur), None);
+    e.model_tool_mut().unwrap().opts.z = 4.0;
+    assert_eq!(of(e.model_tool().unwrap(), cur), Some(Rise::Riser(2.5, 4.0)));
+    assert!(super::rise::text(&e).unwrap().starts_with("riser from "));
+    let a = e.model_tool_mut().unwrap();
+    assert!(can_lift(a));
+    lift(a);
+    assert!(!can_lift(a) && of(a, cur).is_none());
+    click(&mut e, 5.0, 6.0);
+    e.handle(Event::Key(Key::Enter));
+    let runs = e.model.mep_runs(None).unwrap();
+    assert_eq!(run_points(&e, runs[0]), vec![(0.0, 0.0, 4.0), (5.0, 0.0, 4.0), (5.0, 6.0, 4.0)], "{:?}", e.status);
+    // a fall set in the bar: 2 % over 5 m
+    e.model_tool_mut().unwrap().opts.slope = 2.0;
+    click(&mut e, 0.0, 20.0);
+    let Some(Rise::Slope(from, to, pct)) = of(e.model_tool().unwrap(), v2(5.0, 20.0)) else { panic!("a fall") };
+    assert!((from - 4.0).abs() < 1e-9 && (to - 3.9).abs() < 1e-9 && pct == 2.0, "{from} {to} {pct}");
+}
+
+/// A run that starts on another keeps that joint when it is lifted: the riser stands at it.
+#[test]
+fn a_lifted_run_stays_on_the_run_it_starts_from() {
+    let mut e = ed();
+    arm(&mut e, Kind::Pipe, Lang::En);
+    let a = e.model_tool_mut().unwrap();
+    (a.opts.z, a.opts.slope) = (1.0, 0.0);
+    draw_line(&mut e);
+    click(&mut e, 6.0, 0.0);
+    click(&mut e, 6.0, 4.0);
+    let a = e.model_tool_mut().unwrap();
+    a.opts.z = 2.5;
+    super::rise::lift(a);
+    click(&mut e, 10.0, 4.0);
+    e.handle(Event::Key(Key::Enter));
+    let id = e.model.mep_runs(None).unwrap().into_iter().max().unwrap();
+    let want = vec![(6.0, 0.0, 1.0), (6.0, 0.0, 2.5), (6.0, 4.0, 2.5), (10.0, 4.0, 2.5)];
+    assert_eq!(run_points(&e, id), want, "{:?}", e.status);
 }

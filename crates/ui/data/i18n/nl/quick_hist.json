@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Geen vorige selectie",
  "quick.sets.name": "Groep",
  "quick.sets.empty": "Niets om op te slaan: de selectie is leeg",
+ "quick.sets.left": "{n} elementen van de set zijn niet gevonden en zijn weggelaten",
  "quick.sets.saved": "“{name}” opgeslagen ({n})",
  "quick.sets.none": "Geen opgeslagen sets",
  "quick.clip.copied": "Parameters gekopieerd",

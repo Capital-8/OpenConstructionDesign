@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# ruum",
   "other": "# ruumi"
- }
+ },
+ "query.err.no_material": "Materjali „{name}“ pole: see on ümber nimetatud või kustutatud."
 }

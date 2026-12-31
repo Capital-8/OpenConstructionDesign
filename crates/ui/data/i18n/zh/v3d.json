@@ -65,6 +65,8 @@
  "v3d.temp.hide": "临时隐藏",
  "v3d.temp.isolate": "临时隔离",
  "v3d.msg.no_sel": "请先选择构件",
+ "v3d.msg.sel_hidden": "所选构件在 3D 中已隐藏。恢复显示：{cmd}",
+ "v3d.msg.waits": "{name}：3D 构建完成后执行。按 Esc 取消",
  "v3d.msg.saved": "三维视图已保存",
  "v3d.msg.deleted": "三维视图已删除",
  "v3d.msg.restored": "三维视图已打开",

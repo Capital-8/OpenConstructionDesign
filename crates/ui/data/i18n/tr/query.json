@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# oda",
   "other": "# oda"
- }
+ },
+ "query.err.no_material": "\"{name}\" adlı malzeme yok: yeniden adlandırılmış veya silinmiş."
 }

@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Odota vastauksen päättymistä tai pysäytä se.",
  "ai.err.needs_confirm": "Tämä muutos vaatii vahvistuksesi",
  "ai.err.needs_confirm.hint": "Avaa suunnitelmakortti ja käytä se itse.",
+ "ai.err.cut": "Vastaus katkesi puolivälissä",
+ "ai.err.cut.hint": "Mitään siitä ei viety malliin. Jo valmiit vaiheet odottavat suunnitelmakortilla: tarkista ne siellä tai kysy uudelleen.",
  "ai.err.context": "Pyyntö on liian pitkä tekoälymallille",
  "ai.err.context.hint": "Pienennä valintaa tai aloita uusi keskustelu.",
  "ai.err.disk": "Levytila loppui",

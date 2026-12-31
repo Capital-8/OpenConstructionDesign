@@ -82,6 +82,7 @@
  "status.mass.zero": "Distanța este zero: trage fața sau scrie o valoare",
  "status.mass.pick_face": "Alege o față a unui volum",
  "status.mass.pick_element": "Alege un perete, un planșeu, un perete cortină sau un volum",
+ "status.mass.plan_opened": "Conturul se desenează în plan, de aceea s-a deschis vederea în plan",
  "status.mass.curved": "O față curbă nu poate fi împinsă sau trasă",
  "status.mass.no_wall_type": "Niciun tip de perete în proiect",
  "name.mass.form": "Volum",

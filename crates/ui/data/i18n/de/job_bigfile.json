@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} Blöcke wiederverwendet",
  "job.dxf.paper": "{n} Objekte in Papierlayouts nicht importiert",
  "job.dxf.array_limit": "{n} Kopien von Blockanordnungen nicht importiert: zu viele in einer Zeichnung",
+ "job.dxf.layers_off": "{n} in der Datei ausgeschaltete Layer mit ihren Objekten importiert: {list}",
+ "job.dxf.attrs_hidden": "{n} ausgeblendete Attribute als Daten behalten",
  "job.dxf.dropped": "nicht importiert: {list}",
  "job.dxf.kind.spline": "Splines",
  "job.dxf.kind.ellipse": "Ellipsen",

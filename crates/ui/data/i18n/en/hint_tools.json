@@ -82,6 +82,7 @@
  "status.mass.zero": "Distance is zero: drag the face or type a value",
  "status.mass.pick_face": "Pick a face of a mass",
  "status.mass.pick_element": "Pick a wall, slab, curtain wall or mass",
+ "status.mass.plan_opened": "The outline is drawn in plan, so the plan view opened",
  "status.mass.curved": "A curved face cannot be pushed or pulled",
  "status.mass.no_wall_type": "No wall type in the project",
  "name.mass.form": "Mass",

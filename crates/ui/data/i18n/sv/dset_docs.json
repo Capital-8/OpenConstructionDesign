@@ -68,6 +68,7 @@
  "dset.openings.sill": "Parapet {v}",
  "dset.rooms_numbered": "Numrerade rum: {n}",
  "dset.axes_added": "Tillagda axlar: {n}",
+ "dset.kept_by_hand": "Behållna som du placerade dem: {n}",
  "dset.axes_will": "Modellen saknar axlar: de läggs till på dess huvudväggar",
  "dset.dlg.stage": "Skede",
  "dset.dlg.axes": "Lägg till axlar om det saknas",

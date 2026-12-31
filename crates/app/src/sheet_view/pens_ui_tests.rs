@@ -68,6 +68,34 @@ fn save_import_and_delete_are_one_undo_step_each() {
 }
 
 #[test]
+fn the_drawing_set_button_stands_before_the_preview_is_there() {
+    fn has(sh: &egui::Shape, s: &str) -> bool {
+        match sh {
+            egui::Shape::Text(t) => t.galley.text().contains(s),
+            egui::Shape::Vec(v) => v.iter().any(|x| has(x, s)),
+            _ => false,
+        }
+    }
+    let ed = Editor::new_in_memory().unwrap();
+    let mut app = crate::shell::EditorApp::new(ed, None, "test".into());
+    let mut d = DsetDialog::default();
+    d.preview = Some(Err("not ready".into()));
+    let ctx = crate::layout_contract::font_ctx();
+    let mut seen = false;
+    for _ in 0..4 {
+        let size = egui::vec2(1280.0, 900.0);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, size);
+        let input = egui::RawInput { screen_rect: Some(screen), ..Default::default() };
+        let out = ctx.run(input, |c| {
+            super::dset::dset_window(c, &mut app, false, &mut d);
+        });
+        let label = super::msg(false, "dset.dlg.apply", &[]);
+        seen = out.shapes.iter().any(|c| has(&c.shape, &label));
+    }
+    assert!(seen, "the window shows the button that makes the set");
+}
+
+#[test]
 fn the_drawing_set_window_passes_the_chosen_set() {
     let mut d = DsetDialog::default();
     assert_eq!(d.options().pens, "");

@@ -4,6 +4,7 @@
 //! text editing, the parameters panel, drawing on plan and section. Screen and sheet use the same
 //! model strokes (`Anno::strokes`), so label size depends only on the view scale.
 
+use crate::fault::Said as _;
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::rc::Rc;
@@ -56,6 +57,7 @@ pub enum Kind {
     Cloud,
     DimChain,
     AddLeader,
+    DropLeader,
 }
 
 impl Kind {
@@ -71,11 +73,12 @@ impl Kind {
             Kind::Cloud => "cloud",
             Kind::DimChain => "dim_chain",
             Kind::AddLeader => "add_leader",
+            Kind::DropLeader => "drop_leader",
         }
     }
     fn cmd(self) -> &'static str {
         match self {
-            Kind::AddLeader => "cmd.ann.leader",
+            Kind::AddLeader | Kind::DropLeader => "cmd.ann.leader",
             Kind::Text => "cmd.ann.text",
             Kind::Leader => "cmd.ann.leader",
             Kind::DetailLine => "cmd.ann.detail_line",
@@ -195,6 +198,8 @@ struct TextEditing {
     line_style: Option<i64>,
     buf: String,
     focus: bool,
+    /// The model did not take the text: it waits in its own view instead of being tried each frame.
+    refused: bool,
 }
 
 struct Item {
@@ -239,6 +244,7 @@ enum Shown {
 struct Cache {
     view: AnnoView,
     rev: (u64, u64),
+    veil: std::collections::BTreeSet<i64>,
     items: Rc<Items>,
 }
 
@@ -248,7 +254,11 @@ struct State {
     opts: Opts,
     drag: Option<Drag>,
     edit: Option<TextEditing>,
+    /// Snap under the cursor of a running tool in a section or drafting view.
+    snap: Option<crate::snap::Snap>,
     cache: Option<Cache>,
+    /// Annotations under the temporary Hide: off the screen, nothing stored.
+    veil: std::collections::BTreeSet<i64>,
     shown: Shown,
     /// Parameters-panel lists: read the model, live until the revision or language changes.
     lists: Option<((u64, u64), Lang, Rc<Lists>)>,
@@ -359,13 +369,19 @@ fn fill_cells(strokes: &[AnnoStroke]) -> Vec<Vec<[P; 4]>> {
         .collect()
 }
 
+/// The annotations the temporary Hide takes off the screen, set before the views are drawn.
+pub(crate) fn veil(ids: std::collections::BTreeSet<i64>) {
+    with(|s| s.veil = ids);
+}
+
 fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
     let rev = ed.cache_key();
     let feet = ed.tool.units == crate::units::Units::Imperial;
+    let veil = with(|s| s.veil.clone());
     let cached = with(|s| {
         s.cache
             .as_ref()
-            .filter(|c| c.view == view && c.rev == rev && c.items.fmt.feet == feet)
+            .filter(|c| c.view == view && c.rev == rev && c.items.fmt.feet == feet && c.veil == veil)
             .map(|c| c.items.clone())
     });
     if let Some(c) = cached {
@@ -384,11 +400,13 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
         measure: &measure,
         feet: fmt.feet,
     };
+    let hidden = ed.model.hidden_annos(view).unwrap_or_default();
     let list = ed
         .model
         .annos(view)
         .unwrap_or_default()
         .into_iter()
+        .filter(|a| !hidden.contains(&a.id) && !veil.contains(&a.id))
         .map(|anno| {
             let strokes = anno.strokes(&ctx);
             let hit = hit_strokes(&anno, &strokes);
@@ -410,6 +428,7 @@ fn items(ed: &Editor, view: AnnoView) -> Rc<Items> {
         s.cache = Some(Cache {
             view,
             rev,
+            veil,
             items: items.clone(),
         })
     });
@@ -538,7 +557,11 @@ pub fn outlines(ed: &Editor, id: i64) -> Vec<Vec<V2>> {
 /// Vertices of the tool view's items (line points, text anchors): in a drafting view these are
 /// the only snap points, the hidden plan has none.
 pub fn view_vertices(ed: &Editor) -> Vec<V2> {
-    let its = items(ed, tool_view(ed));
+    vertices_of(ed, tool_view(ed))
+}
+
+fn vertices_of(ed: &Editor, view: AnnoView) -> Vec<V2> {
+    let its = items(ed, view);
     let mut v = vec![];
     for i in &its.list {
         for s in &i.strokes {
@@ -649,9 +672,26 @@ fn op(
     ed: &mut Editor,
     f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
 ) {
-    if let Err(e) = ed.run_op(OpFn(Arc::new(f))) {
-        ed.status = Some(cat().tf("annot_text.err", &[("e", &e.to_string())]));
+    tried(ed, f);
+}
+
+/// Runs one step; false when the model refused it, with the reason in the status bar.
+fn tried(
+    ed: &mut Editor,
+    f: impl Fn(&mut Model) -> Result<(), ddc_model::Error> + Send + Sync + 'static,
+) -> bool {
+    match ed.run_op(OpFn(Arc::new(f))) {
+        Ok(()) => true,
+        Err(e) => {
+            ed.status = Some(cat().tf("annot_text.err", &[("e", &e.in_words())]));
+            false
+        }
     }
+}
+
+/// What the tool still waits for, where a click or Enter could do nothing.
+fn ask(ed: &mut Editor, kind: Kind) {
+    ed.status = Some(cat().t(&format!("annot_text.hint.{}", kind.key())));
 }
 
 /// The revision the cloud tool marks: the one picked in its bar, else the latest of the list.
@@ -670,8 +710,8 @@ fn place(
     shape: AnnoShape,
     text_style: Option<i64>,
     line_style: Option<i64>,
-) {
-    op(ed, move |m| put(m, view, &shape, text_style, line_style).map(|_| ()));
+) -> bool {
+    tried(ed, move |m| put(m, view, &shape, text_style, line_style).map(|_| ()))
 }
 
 /// Adds one annotation to a view as the placement tools do; its id.
@@ -826,7 +866,7 @@ pub fn armed() -> bool {
 pub fn armed_command() -> Option<&'static str> {
     with(|s| s.draft.as_ref().map(|d| d.kind)).map(|k| match k {
         Kind::Text => "ann.text",
-        Kind::Leader | Kind::AddLeader => "ann.leader",
+        Kind::Leader | Kind::AddLeader | Kind::DropLeader => "ann.leader",
         Kind::DetailLine => "ann.detail_line",
         Kind::Region => "ann.region",
         Kind::Detail => "ann.detail",
@@ -986,12 +1026,24 @@ fn track(ed: &mut Editor, d: &Draft, p: V2, vw: Vw) -> V2 {
         ed.tool.track_chain(p, crate::wall_tool::Chain::of(pts, z, true).aimed(linear(d.kind)).held(held));
         ed.wall_snapped()
     } else {
-        p
+        match (ed.wall_draft().lock_angle, d.pts.last()) {
+            (Some(a), Some(&last)) if linear(d.kind) => {
+                let along = crate::wall_tool::dir_deg(a);
+                last + along * (p - last).dot(along)
+            }
+            _ => p,
+        }
     }
 }
 
 fn step(ed: &mut Editor, d: &mut Draft, e: Event, vw: Vw) -> bool {
     match e {
+        // a leader is picked where the pointer is, not at a snap near it
+        Event::Move(p) if d.kind == Kind::DropLeader => d.cur = p,
+        Event::Click(p) if d.kind == Kind::DropLeader => {
+            d.cur = p;
+            return click(ed, d, vw);
+        }
         Event::Move(p) => d.cur = track(ed, d, p, vw),
         Event::Click(p) => {
             d.cur = track(ed, d, p, vw);
@@ -1064,7 +1116,7 @@ fn typed_click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
         let w = ed.wall_draft_mut();
         w.lock_angle = Some(*deg);
         w.input.clear();
-        let p = ed.tool.cursor;
+        let p = if vw.snap { ed.tool.cursor } else { d.cur };
         d.cur = track(ed, d, p, vw);
         return true;
     }
@@ -1083,6 +1135,37 @@ fn typed_click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
 
 fn ring_of(pts: &[V2]) -> Vec<P> {
     pts.iter().map(|q| (q.x, q.y)).collect()
+}
+
+/// The leader of note `id` drawn under `p`.
+fn leader_at(ed: &Editor, view: AnnoView, id: i64, p: V2, r: f64) -> Option<usize> {
+    let its = items(ed, view);
+    let ctx = ctx_of(&its);
+    let it = its.list.iter().find(|i| i.anno.id == id)?;
+    let AnnoShape::Text(n) = &it.anno.shape else { return None };
+    let mut k = 0;
+    for s in &it.hit {
+        // leaders are drawn in their order, each ending at its tip
+        let AnnoStroke::Line { pts, closed: false, .. } = s else { continue };
+        if pts.len() > 2 && n.leaders.get(k).is_some_and(|l| pts.last() == Some(&l.to)) {
+            if stroke_hit(std::slice::from_ref(s), (p.x, p.y), r, &ctx) {
+                return Some(k);
+            }
+            k += 1;
+        }
+    }
+    None
+}
+
+/// Takes leader `k` off note `id`, one undo step.
+fn drop_leader(ed: &mut Editor, id: i64, k: usize) {
+    let Ok(a) = ed.model.anno(id) else { return };
+    let AnnoShape::Text(mut t) = a.shape else { return };
+    if k < t.leaders.len() {
+        t.leaders.remove(k);
+        let shape = AnnoShape::Text(t);
+        op(ed, move |m| m.update_anno(id, &shape));
+    }
 }
 
 /// Tool click; false once the tool has finished.
@@ -1118,8 +1201,11 @@ fn click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
             d.pts.push(d.cur);
             if d.pts.len() == 2 {
                 let shape = spot_shape(d.kind == Kind::SpotElev, (d.pts[0].x, d.pts[0].y), p);
-                place(ed, vw.view, shape, o.text_style, o.line_style);
-                d.pts.clear();
+                if place(ed, vw.view, shape, o.text_style, o.line_style) {
+                    d.pts.clear();
+                } else {
+                    d.pts.pop();
+                }
             }
         }
         Kind::DimChain => {
@@ -1130,6 +1216,16 @@ fn click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
             match wall_at(ed, d.cur, vw.r) {
                 Some(w) => dim_chain(ed, level, vec![w]),
                 None => ed.status = Some(cat().t("annot_text.hint.dim_chain")),
+            }
+        }
+        Kind::DropLeader => {
+            let Some(id) = d.target else { return false };
+            match leader_at(ed, vw.view, id, d.cur, vw.r) {
+                Some(k) => {
+                    drop_leader(ed, id, k);
+                    return false;
+                }
+                None => ask(ed, d.kind),
             }
         }
         Kind::AddLeader => {
@@ -1151,6 +1247,7 @@ fn click(ed: &mut Editor, d: &mut Draft, vw: Vw) -> bool {
 fn click_detail(ed: &mut Editor, d: &mut Draft, vw: Vw, o: &Opts) {
     let defs = ed.model.detail_defs().unwrap_or_default();
     let Some(def) = chosen_def(&defs, o.def) else {
+        ask(ed, d.kind);
         return;
     };
     let cur = (d.cur.x, d.cur.y);
@@ -1163,9 +1260,13 @@ fn click_detail(ed: &mut Editor, d: &mut Draft, vw: Vw, o: &Opts) {
         };
         detail_shape(def, (a.x, a.y), Some(cur), o.rot_deg, o.flip)
     };
-    let Some(shape) = shape else { return };
-    d.pts.clear();
-    place(ed, vw.view, shape, o.text_style, o.line_style);
+    let Some(shape) = shape else {
+        ed.status = Some(crate::tr("drafting_tools.free.zero", &[]));
+        return;
+    };
+    if place(ed, vw.view, shape, o.text_style, o.line_style) {
+        d.pts.clear();
+    }
 }
 
 /// Tool options a test places with, as the tool bar sets them.
@@ -1262,14 +1363,16 @@ fn finish(ed: &mut Editor, d: &mut Draft, vw: Vw, close: bool) {
         Kind::Cloud if pts.len() >= 3 => {
             // the revision list decides the mark: an unknown or missing one is refused by name
             let (view, rev, ls) = (vw.view, cloud_revision(ed), o.line_style);
-            d.reset();
-            op(ed, move |m| m.add_revision_cloud(view, &pts, &rev, ls).map(|_| ()));
+            if tried(ed, move |m| m.add_revision_cloud(view, &pts, &rev, ls).map(|_| ())) {
+                d.reset();
+            }
             return;
         }
-        _ => return,
+        _ => return ask(ed, d.kind),
     };
-    d.reset();
-    place(ed, vw.view, shape, o.text_style, o.line_style);
+    if place(ed, vw.view, shape, o.text_style, o.line_style) {
+        d.reset();
+    }
 }
 
 fn begin_edit(
@@ -1289,31 +1392,39 @@ fn begin_edit(
             line_style,
             buf,
             focus: true,
+            refused: false,
         })
     });
 }
 
-/// An empty new text is not placed; an empty existing one is deleted.
+/// An empty new text is not placed; an empty existing one is deleted. A text the model refuses
+/// stays in its box.
 fn commit_edit(ed: &mut Editor) {
-    let Some(e) = with(|s| s.edit.take()) else {
+    let Some(mut e) = with(|s| s.edit.take()) else {
         return;
     };
+    // the note went away under the open box: the text goes in as a new one
+    e.id = e.id.filter(|id| ed.model.anno(*id).is_ok());
     let text = e.buf.trim_end_matches('\n').to_string();
     let empty = text.trim().is_empty();
-    let mut note = e.note;
+    let mut note = e.note.clone();
     note.text = text;
     let shape = AnnoShape::Text(note);
     let (view, ts, ls) = (e.view, e.text_style, e.line_style);
-    match (e.id, empty) {
-        (None, true) => {}
+    let done = match (e.id, empty) {
+        (None, true) => true,
         (None, false) => place(ed, view, shape, ts, ls),
         (Some(id), true) => {
             ed.selection.retain(|s| *s != Sel::Anno(id));
-            op(ed, move |m| m.delete_annos(&[id]));
+            tried(ed, move |m| m.delete_annos(&[id]))
         }
         // closing an unchanged note must not add an undo step or make the project unsaved
-        (Some(id), false) if ed.model.anno(id).is_ok_and(|a| a.shape == shape) => {}
-        (Some(id), false) => op(ed, move |m| m.update_anno(id, &shape)),
+        (Some(id), false) if ed.model.anno(id).is_ok_and(|a| a.shape == shape) => true,
+        (Some(id), false) => tried(ed, move |m| m.update_anno(id, &shape)),
+    };
+    if !done {
+        (e.focus, e.refused) = (true, true);
+        with(|s| s.edit = Some(e));
     }
 }
 
@@ -1450,12 +1561,27 @@ fn select_event(ed: &mut Editor, e: Event, vw: Vw) -> bool {
     }
 }
 
-/// Input for a section/elevation view; true if the click belongs to annotations.
+/// Where a point of a running tool lands in a section or drafting view: a corner or edge of the
+/// drawing `prims`, else a vertex of the view's own annotations.
+fn view_snap(ed: &Editor, view: AnnoView, prims: &[ddc_model::ViewPrim], p: V2, r: f64) -> Option<crate::snap::Snap> {
+    if ed.tool.no_snap || !with(|s| s.draft.is_some() && s.edit.is_none()) {
+        return None;
+    }
+    crate::tools::measure::section_snap(prims, (p.x, p.y), r).or_else(|| {
+        let near = vertices_of(ed, view).into_iter().map(|q| ((q - p).len(), q));
+        let (_, q) = near.filter(|x| x.0 <= r).min_by(|a, b| a.0.total_cmp(&b.0))?;
+        Some(crate::snap::Snap { p: q, kind: crate::snap::SnapKind::Endpoint })
+    })
+}
+
+/// Input for a section, elevation or drafting view, drawn as `prims`; true if the click belongs
+/// to annotations.
 pub fn view_input(
     ui: &egui::Ui,
     resp: &egui::Response,
     ed: &mut Editor,
     view: AnnoView,
+    prims: &[ddc_model::ViewPrim],
     to_w: &dyn Fn(Pos2) -> V2,
 ) -> bool {
     let at = resp.hover_pos().or(resp.interact_pointer_pos());
@@ -1465,9 +1591,11 @@ pub fn view_input(
         snap: false,
         r,
     };
+    let snap = resp.hover_pos().and_then(|h| view_snap(ed, view, prims, to_w(h), r));
+    with(|s| s.snap = snap);
     if let Some(h) = resp.hover_pos() {
         if ui.input(|i| i.pointer.delta() != Vec2::ZERO) {
-            dispatch(ed, Event::Move(to_w(h)), vw);
+            dispatch(ed, Event::Move(snap.map_or(to_w(h), |s| s.p)), vw);
         }
     }
     if let Some(p) = at {
@@ -1481,26 +1609,44 @@ pub fn view_input(
     let mut used = false;
     if resp.clicked() {
         if let Some(p) = resp.interact_pointer_pos() {
-            used = dispatch(ed, Event::Click(to_w(p)), vw);
+            let q = view_snap(ed, view, prims, to_w(p), r).map_or(to_w(p), |s| s.p);
+            used = dispatch(ed, Event::Click(q), vw);
         }
     }
-    if !crate::shell::pane_focus::keys_taken(ui.ctx()) {
-        let pressed = |k: egui::Key| ui.input(|i| i.key_pressed(k));
-        for (key, ev) in [
-            (egui::Key::Escape, Key::Escape),
-            (egui::Key::Enter, Key::Enter),
-            (egui::Key::Backspace, Key::Backspace),
-            (egui::Key::C, Key::Close),
-        ] {
-            if pressed(key) {
-                dispatch(ed, Event::Key(ev), vw);
-            }
-        }
-        if pressed(egui::Key::Delete) {
-            delete_selected(ed);
+    if !crate::shell::pane_focus::keys_taken(ui.ctx()) && crate::ui_kit::canvas_owns_keys(ui.ctx()) {
+        for e in ui.input(|i| i.events.clone()) {
+            view_key(ed, &e, vw);
         }
     }
     used
+}
+
+/// One key of a section or drafting view: a typed length or angle for the running line, the
+/// tool's own keys, Delete.
+fn view_key(ed: &mut Editor, e: &egui::Event, vw: Vw) {
+    match e {
+        egui::Event::Text(s) if with(|s| s.draft.as_ref().is_some_and(|d| !d.pts.is_empty())) => {
+            for c in s.chars() {
+                dispatch(ed, Event::Char(c), vw);
+            }
+        }
+        egui::Event::Key { key, pressed: true, modifiers, .. } if !modifiers.command => {
+            let k = match key {
+                egui::Key::Escape => Key::Escape,
+                egui::Key::Enter => Key::Enter,
+                egui::Key::Backspace => Key::Backspace,
+                // a letter of a typed unit does not close the line
+                egui::Key::C if ed.wall_draft().input.is_empty() => Key::Close,
+                egui::Key::Delete => {
+                    delete_selected(ed);
+                    return;
+                }
+                _ => return,
+            };
+            dispatch(ed, Event::Key(k), vw);
+        }
+        _ => {}
+    }
 }
 
 // ---------- drawing ----------
@@ -1756,6 +1902,9 @@ pub fn draw(
         }
     }
     paint_draft(painter, to_s, t);
+    if !matches!(view, AnnoView::Plan(_)) {
+        paint_reading(painter, ed, to_s, t);
+    }
     edit_overlay(ui, ed, to_s, t, pt.mm_px, view);
     options_bar(ui, rect, ed, t, view);
 }
@@ -1780,6 +1929,23 @@ fn paint_draft(painter: &egui::Painter, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
     }
 }
 
+/// In a section or drafting view: the snap under the cursor, and beside it the typed value or the
+/// running length. The plan shows its own.
+fn paint_reading(painter: &egui::Painter, ed: &Editor, to_s: &dyn Fn(V2) -> Pos2, t: &Tokens) {
+    let (snap, run) = with(|s| {
+        let run = s.draft.as_ref().and_then(|d| d.pts.last().map(|a| (d.cur, (d.cur - *a).len())));
+        (s.snap.filter(|_| s.draft.is_some()), run)
+    });
+    if let Some(sn) = snap {
+        crate::plan_view::snap_marker(painter, to_s, sn, &[sn], 0, None, &t.ov());
+    }
+    let Some((cur, len)) = run else { return };
+    let input = &ed.wall_draft().input;
+    let text = if input.is_empty() { crate::units::format_length(len, ed.tool.units) } else { input.clone() };
+    let font = ddc_ui::typo::font(ddc_ui::typo::Role::Small);
+    painter.text(to_s(cur) + Vec2::new(16.0, 16.0), egui::Align2::LEFT_TOP, text, font, t.text);
+}
+
 enum Done {
     Commit,
     Cancel,
@@ -1794,8 +1960,10 @@ fn edit_overlay(
     view: AnnoView,
 ) {
     // edit coordinates belong to its view: another view shows no field, and the text is not lost
-    if with(|s| s.edit.as_ref().is_some_and(|e| e.view != view)) {
-        commit_edit(ed);
+    if let Some(refused) = with(|s| s.edit.as_ref().filter(|e| e.view != view).map(|e| e.refused)) {
+        if !refused {
+            commit_edit(ed);
+        }
         return;
     }
     let Some(mut e) = with(|s| s.edit.take()) else {
@@ -1855,6 +2023,7 @@ enum Act {
     Scale(f64),
     NextRing,
     AddLeader(i64),
+    DropLeader(i64),
     Edit(i64),
 }
 
@@ -2070,8 +2239,7 @@ fn labelled_combo<T: PartialEq + Copy>(
     bar_caption(ui, th, &label);
     let names: Vec<&str> = items.iter().map(|x| x.1.as_str()).collect();
     let mut sel = items.iter().position(|x| x.0 == *cur).unwrap_or(0);
-    let r = widgets::dropdown(ui, th, salt, &mut sel, &names, Some(DD_W));
-    r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
+    let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown(ui, th, salt, &mut sel, &names, Some(DD_W)));
     match items.get(sel) {
         Some(it) if r.changed() && it.0 != *cur => {
             *cur = it.0;
@@ -2242,15 +2410,14 @@ fn draft_opts(
                 bar_caption(ui, th, &label);
                 let names: Vec<&str> = l.revs.iter().map(|x| x.1.as_str()).collect();
                 let mut sel = l.revs.iter().position(|x| x.0 == o.mark).unwrap_or(0);
-                let r = widgets::dropdown(ui, th, "f4_rev", &mut sel, &names, Some(DD_W));
-                r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::ComboBox, true, &label));
+                let r = ddc_ui::widgets::field::in_row_named(&label, || widgets::dropdown(ui, th, "f4_rev", &mut sel, &names, Some(DD_W)));
                 if r.changed() {
                     o.mark = l.revs[sel].0.clone();
                 }
             }
             labelled_combo(ui, th, c, "text_style.lbl.line_style", "f4_ls", &mut o.line_style, &l.line);
         }
-        Kind::DimChain | Kind::AddLeader => {}
+        Kind::DimChain | Kind::AddLeader | Kind::DropLeader => {}
     }
 }
 
@@ -2283,6 +2450,9 @@ fn selected_opts(
             }
             if bar_button(ui, th, c, "annot_text.opt.add_leader", "text_style.tip.add_leader") {
                 *act = Some(Act::AddLeader(id));
+            }
+            if !n.leaders.is_empty() && bar_button(ui, th, c, "annot_text.opt.drop_leader", "text_style.tip.drop_leader") {
+                *act = Some(Act::DropLeader(id));
             }
         }
         AnnoShape::Spot { .. } => {
@@ -2399,6 +2569,13 @@ fn opts_row(
     apply(ed, view, act);
 }
 
+fn leaders_of(ed: &Editor, id: i64) -> usize {
+    match ed.model.anno(id).map(|a| a.shape) {
+        Ok(AnnoShape::Text(t)) => t.leaders.len(),
+        _ => 0,
+    }
+}
+
 fn apply(ed: &mut Editor, view: AnnoView, act: Option<Act>) {
     match act {
         None => {}
@@ -2415,9 +2592,11 @@ fn apply(ed: &mut Editor, view: AnnoView, act: Option<Act>) {
             }
         }),
         Some(Act::Edit(id)) => edit_existing(ed, id),
-        Some(Act::AddLeader(id)) => {
+        Some(Act::DropLeader(id)) if leaders_of(ed, id) < 2 => drop_leader(ed, id, 0),
+        Some(Act::AddLeader(id) | Act::DropLeader(id)) => {
             let lang = cat().lang;
-            arm(ed, Kind::AddLeader, lang);
+            let kind = if matches!(act, Some(Act::DropLeader(_))) { Kind::DropLeader } else { Kind::AddLeader };
+            arm(ed, kind, lang);
             ed.selection = vec![Sel::Anno(id)];
             with(|s| {
                 if let Some(d) = &mut s.draft {

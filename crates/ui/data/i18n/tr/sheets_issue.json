@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Bulutu paftaya yerleştirilmiş bir görünüş üzerinde başlatın",
  "sheets.redline.few": "Bu işaretleme daha fazla nokta gerektiriyor",
  "sheets.redline.hint": "İşaretleme: paftada noktalara tıklayın, Enter veya çift tık yerleştirir, Esc iptal eder",
- "sheets.redline.need_text": "Önce sorunlar penceresinde işaretleme metnini yazın"
+ "sheets.redline.need_text": "Önce sorunlar penceresinde işaretleme metnini yazın",
+ "sheets.paper.warn_overlap": "\"{title}\": görünümler üst üste çiziliyor"
 }

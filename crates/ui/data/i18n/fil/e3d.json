@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "kailangan ng pahalang na work plane",
  "e3d.err.no_layers": "walang layer ang type",
  "e3d.err.noop": "walang nagbago",
+ "e3d.err.off_slope": "aalis ang elemento sa dalisdis na ito ng bubong: bawasan ang paggalaw, o ilayo muna ito sa gilid",
  "e3d.err.opening": "dapat higit sa 10 mm ang opening at manatili sa loob ng pader nito",
  "e3d.err.thickness": "dapat higit sa 5 mm ang kapal",
  "e3d.err.tilt": "beam at column lang ang maaaring ikiling",

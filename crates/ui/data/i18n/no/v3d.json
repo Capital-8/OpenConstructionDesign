@@ -65,6 +65,8 @@
  "v3d.temp.hide": "Midlertidig skjult",
  "v3d.temp.isolate": "Midlertidig isolert",
  "v3d.msg.no_sel": "Velg elementer først",
+ "v3d.msg.sel_hidden": "Det valgte er skjult i 3D. Vis det igjen: {cmd}",
+ "v3d.msg.waits": "{name}: kjøres når 3D er bygget. Esc avbryter",
  "v3d.msg.saved": "3D-visning lagret",
  "v3d.msg.deleted": "3D-visning slettet",
  "v3d.msg.restored": "3D-visning åpnet",

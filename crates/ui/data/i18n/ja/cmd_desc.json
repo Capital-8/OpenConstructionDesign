@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "新しいファミリを作成します: 名前を入力します。",
  "cmd.mgr.family_flex.desc": "パラメータの値を試すページでファミリエディタを開きます。",
  "cmd.props.verify_ai.desc": "選択した要素に AI が入力した値を、自分で確認済みにします。",
- "cmd.ai.mcp_settings.desc": "AI エージェントのアクセスを開きます: 他の AI プログラムをこのモデルに接続させ、その設定をコピーします。",
+ "cmd.ai.mcp_settings.desc": "「AIエージェントを接続」を開きます。ほかの AI プログラムをこのモデルに接続できるようにし、その設定をコピーします。",
  "cmd.ai.receipt_undo.desc": "最後に適用した AI の計画を 1 回の操作で元に戻します。",
  "cmd.data.merge_file.desc": "同僚が持つプロジェクトのコピーを選び、その変更を自分のプロジェクトに統合します。",
  "cmd.data.compare_version.desc": "プロジェクトの別のバージョンを選び、追加、変更、削除されたものを確認します。",

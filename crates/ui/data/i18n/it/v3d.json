@@ -65,6 +65,8 @@
  "v3d.temp.hide": "Nascosto temporaneamente",
  "v3d.temp.isolate": "Isolato temporaneamente",
  "v3d.msg.no_sel": "Seleziona prima gli elementi",
+ "v3d.msg.sel_hidden": "La selezione è nascosta in 3D. Per mostrarla: {cmd}",
+ "v3d.msg.waits": "{name}: parte appena il 3D è pronto. Esc annulla",
  "v3d.msg.saved": "Vista 3D salvata",
  "v3d.msg.deleted": "Vista 3D eliminata",
  "v3d.msg.restored": "Vista 3D aperta",

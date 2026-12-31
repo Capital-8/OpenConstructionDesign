@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 // SPDX-FileCopyrightText: 2026 Artem Boiko / DataDrivenConstruction.io and OpenConstructionDesign Contributors
 //! Data for the shared type picker: rows, subtitle and texts of the wall type fields.
+use crate::fault::Said as _;
 use crate::editor::WallType;
 use crate::units::{display_length_lang, Units};
 use crate::editor::OpFn;
@@ -199,7 +200,7 @@ pub(crate) fn set_instances_type(ed: &mut crate::editor::Editor, table: &str, id
     match ed.run_op(f) {
         Ok(()) => true,
         Err(e) => {
-            ed.status = Some(crate::tr("match_type.failed", &[("err", &e.to_string())]));
+            ed.status = Some(crate::tr("match_type.failed", &[("err", &e.in_words())]));
             false
         }
     }

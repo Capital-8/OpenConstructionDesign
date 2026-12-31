@@ -37,6 +37,8 @@
  "job.dxf.reused": "{n} bloques reutilizados",
  "job.dxf.paper": "{n} objetos de las presentaciones en papel no importados",
  "job.dxf.array_limit": "{n} copias de matrices de bloques no importadas: demasiadas en un dibujo",
+ "job.dxf.layers_off": "{n} capas desactivadas en el archivo importadas con sus objetos: {list}",
+ "job.dxf.attrs_hidden": "{n} atributos ocultos conservados como datos",
  "job.dxf.dropped": "no importado: {list}",
  "job.dxf.kind.spline": "splines",
  "job.dxf.kind.ellipse": "elipses",

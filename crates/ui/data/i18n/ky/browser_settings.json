@@ -21,6 +21,10 @@
  "browser.level.new": "Жаңы деңгээл…",
  "browser.reset_search": "Издөөнү тазалоо",
  "props.title": "Касиеттер",
+ "props.find": "Касиетти табуу",
+ "props.pins.title": "Бекитилген",
+ "props.pins.pin": "Өйдөгө бекитүү",
+ "props.pins.unpin": "Бекитүүнү алып салуу",
  "props.instance": "Инстанс",
  "props.type": "Тип",
  "props.wall": "Дубал",
@@ -179,6 +183,10 @@
  "browser.menu.system_props": "Система касиеттери",
  "browser.selected": "тандалган: {what}",
  "browser.search_hint": "Долбоордо издөө…",
+ "browser.unused": "Колдонулбайт",
+ "browser.type_unused": "колдонулбайт",
+ "browser.n_versions": "{n} вариант",
+ "browser.n_in_project": "Долбоордо {n}",
  "browser.import_types": "Башка долбоордон түрлөрдү импорттоо",
  "job.no_cancel": "Бул этапты токтотууга болбойт: аяктоосун күтүңүз",
  "recover.later": "Кийинчерээк",
@@ -198,5 +206,7 @@
  "wall_ext.interior": "Ички",
  "wall_ext.auto": "Автоматтык",
  "wall_ext.auto_is": "Автоматтык ({side})",
- "settings.density.touch": "Сенсордук"
+ "settings.density.touch": "Сенсордук",
+ "browser.highlight.count": "{name}: элементтер {n}, ушул деңгээлде {here}",
+ "browser.highlight.zoom": "Аларга жакындатуу"
 }

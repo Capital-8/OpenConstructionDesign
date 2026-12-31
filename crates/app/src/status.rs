@@ -54,7 +54,7 @@ pub fn loose_text(n: usize) -> Option<String> {
     (n > 0).then(|| crate::tr("railing.edge_gone", &[("n", &n.to_string())]))
 }
 
-/// The open corners a wall move or a pulled end left, as a sentence; None when there are none.
+/// The open corners and pinned beams a wall move or a pulled end left, as a sentence; None when there are none.
 pub fn left_open_text(left: &[(i64, ddc_model::Stayed)]) -> Option<String> {
     use ddc_model::Stayed;
     let text = left.iter().map(|&(wall, why)| {
@@ -63,6 +63,8 @@ pub fn left_open_text(left: &[(i64, ddc_model::Stayed)]) -> Option<String> {
             Stayed::JoinOff => "edit_status.corner.join_off",
             Stayed::NoRoom => "edit_status.corner.no_room",
             Stayed::PinnedHosted => "edit_status.corner.pinned_hosted",
+            Stayed::Curved => "edit_status.corner.curved",
+            Stayed::PinnedBeam => "edit_status.corner.pinned_beam",
         };
         crate::tr(key, &[("id", wall.to_string().as_str())])
     });
@@ -82,6 +84,7 @@ impl Editor {
         self.status_sev = Some((sev, m.clone()));
         self.status = Some(m);
         self.status_seq += 1;
+        self.refused += u64::from(sev.rank() >= Severity::Refusal.rank());
     }
 
     /// End of a step: a room warning that a plain `status` assignment replaced or cleared is put

@@ -21,6 +21,10 @@
  "browser.level.new": "Nowy poziom…",
  "browser.reset_search": "Wyczyść wyszukiwanie",
  "props.title": "Właściwości",
+ "props.find": "Znajdź właściwość",
+ "props.pins.title": "Przypięte",
+ "props.pins.pin": "Przypnij na górze",
+ "props.pins.unpin": "Odepnij",
  "props.instance": "Egzemplarz",
  "props.type": "Typ",
  "props.wall": "Ściana",
@@ -181,6 +185,10 @@
  "browser.menu.system_props": "Właściwości systemu",
  "browser.selected": "zaznaczono: {what}",
  "browser.search_hint": "Szukaj w projekcie…",
+ "browser.unused": "Nieużywane",
+ "browser.type_unused": "nieużywany",
+ "browser.n_versions": "warianty: {n}",
+ "browser.n_in_project": "{n} w projekcie",
  "browser.import_types": "Importuj typy z innego projektu",
  "job.no_cancel": "Tego etapu nie można zatrzymać: poczekaj na jego zakończenie",
  "recover.later": "Później",
@@ -200,5 +208,7 @@
  "wall_ext.interior": "Wewnętrzna",
  "wall_ext.auto": "Automatycznie",
  "wall_ext.auto_is": "Automatycznie ({side})",
- "settings.density.touch": "Dotykowa"
+ "settings.density.touch": "Dotykowa",
+ "browser.highlight.count": "{name}: elementy {n}, na tym poziomie {here}",
+ "browser.highlight.zoom": "Przybliż do nich"
 }

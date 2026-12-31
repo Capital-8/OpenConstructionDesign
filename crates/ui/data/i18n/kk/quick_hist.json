@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Алдыңғы таңдау жоқ",
  "quick.sets.name": "Жиын",
  "quick.sets.empty": "Сақтауға ештеңе жоқ: таңдау бос",
+ "quick.sets.left": "Жиынның {n} элементі табылмады, олар қалдырылды",
  "quick.sets.saved": "“{name}” сақталды ({n})",
  "quick.sets.none": "Сақталған жиындар жоқ",
  "quick.clip.copied": "Параметрлер көшірілді",

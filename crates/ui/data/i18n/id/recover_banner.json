@@ -1,4 +1,5 @@
 {
+ "recover.old_lead": "Perubahan ini lebih lama daripada berkas: berkas disimpan setelahnya. Saat dipulihkan, perubahan dibuka sebagai salinan terpisah dan berkas tetap seperti semula.",
  "recover.untitled_note": "Proyek ini belum pernah disimpan",
  "recover.file_missing": "File proyek tidak ditemukan",
  "recover.banner": "Pekerjaan yang belum disimpan dari sesi sebelumnya ditemukan untuk {name}",

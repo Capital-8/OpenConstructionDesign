@@ -68,6 +68,7 @@
  "dset.openings.sill": "Kynnys {v}",
  "dset.rooms_numbered": "Numeroidut huoneet: {n}",
  "dset.axes_added": "Lisätyt akselit: {n}",
+ "dset.kept_by_hand": "Säilytetty sijoittamallasi paikalla: {n}",
  "dset.axes_will": "Mallissa ei ole akseleita: ne lisätään pääseinille",
  "dset.dlg.stage": "Vaihe",
  "dset.dlg.axes": "Lisää akselit, jos niitä ei ole",

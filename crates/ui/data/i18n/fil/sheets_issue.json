@@ -137,5 +137,6 @@
  "sheets.cloud.no_view": "Simulan ang cloud sa ibabaw ng view na nakalagay sa sheet",
  "sheets.redline.few": "Kailangan pa ng mga punto ang markup na ito",
  "sheets.redline.hint": "Markup: mag-click ng mga punto sa sheet, Enter o double click para ilagay, Esc para kanselahin",
- "sheets.redline.need_text": "I-type muna ang teksto ng markup sa window ng mga isyu"
+ "sheets.redline.need_text": "I-type muna ang teksto ng markup sa window ng mga isyu",
+ "sheets.paper.warn_overlap": "\"{title}\": nagkakapatong ang guhit ng mga view"
 }

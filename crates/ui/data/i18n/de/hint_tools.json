@@ -82,6 +82,7 @@
  "status.mass.zero": "Abstand ist null: Fläche ziehen oder einen Wert eingeben",
  "status.mass.pick_face": "Eine Fläche einer Masse wählen",
  "status.mass.pick_element": "Eine Wand, Decke, Vorhangfassade oder Masse wählen",
+ "status.mass.plan_opened": "Der Umriss wird im Grundriss gezeichnet, daher wurde der Grundriss geöffnet",
  "status.mass.curved": "Eine gekrümmte Fläche kann nicht gedrückt oder gezogen werden",
  "status.mass.no_wall_type": "Im Projekt ist kein Wandtyp vorhanden",
  "name.mass.form": "Masse",

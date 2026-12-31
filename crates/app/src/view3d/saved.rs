@@ -95,6 +95,7 @@ pub fn spec_of(
             })
             .collect(),
         level: nav.level_view,
+        focus: super::focus::to_saved(nav, section, elevation),
     }
 }
 
@@ -139,8 +140,13 @@ pub fn apply_spec(
             )
         })
         .collect::<BTreeMap<_, _>>();
-    nav.temp = None;
-    nav.focus = None;
+    (nav.temp, nav.focus) = match &s.focus {
+        Some(f) => {
+            let (temp, before) = super::focus::from_saved(f, *section, elevation);
+            (Some(temp), Some(before))
+        }
+        None => (None, None),
+    };
     nav.level_view = s.level;
     s.hidden
         .iter()
@@ -199,6 +205,15 @@ fn shown_hidden(a: &EditorApp) -> Vec<Sel> {
                 .copied()
                 .filter(|s| !v.contains(s)),
         )
+        .chain(
+            a.ed
+                .model
+                .view_hidden(ddc_model::ViewKey::ThreeD)
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|(t, id)| crate::isolate::sel_of_row(&t, id))
+                .filter(|s| !v.contains(s)),
+        )
         .collect()
 }
 
@@ -216,7 +231,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                             .and_then(|v| v.last().map(|x| x.0));
                     msg(a, "v3d.msg.saved");
                 }
-                Err(err) => a.ed.status = Some(err.to_string()),
+                Err(err) => a.ed.status = Some(crate::said(&err)),
             }
         }
         Action::Overwrite(id) => {
@@ -234,7 +249,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                     a.view.nav.current = Some(id);
                     msg(a, "v3d.msg.saved");
                 }
-                Err(err) => a.ed.status = Some(err.to_string()),
+                Err(err) => a.ed.status = Some(crate::said(&err)),
             }
         }
         Action::Rename(id, name) => {
@@ -247,7 +262,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 m.update_view3d(id, &s)
             }));
             if let Err(err) = r {
-                a.ed.status = Some(err.to_string());
+                a.ed.status = Some(crate::said(&err));
             }
         }
         Action::Delete(id) => match a.ed.run_op(op(move |m| m.delete_view3d(id))) {
@@ -267,7 +282,7 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 a.ed.status = Some(a.sh.cat.tf("v3d.msg.deleted_named", &[("name", &name)]));
                 a.ed.offer_undo();
             }
-            Err(err) => a.ed.status = Some(err.to_string()),
+            Err(err) => a.ed.status = Some(crate::said(&err)),
         },
         Action::Restore(id) => {
             let Ok(s) = a.ed.model.view3d(id) else {
@@ -310,6 +325,9 @@ pub fn apply(a: &mut EditorApp, act: Action) {
                 p
             });
             a.view.boxed.clear();
+            a.view.forget_box();
+            // an element isolated or hidden for a moment is no part of the opened view
+            a.plan.b.vis.reset();
             // the view's own set: what is hidden on the plan is neither lost nor replaced
             a.view.nav.set_view_hidden(hidden.into_iter().collect());
             a.view.nav.current = Some(id);

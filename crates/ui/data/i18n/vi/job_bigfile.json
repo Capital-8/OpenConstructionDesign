@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} khối đã tái sử dụng",
  "job.dxf.paper": "{n} đối tượng trên bố cục giấy không được nhập",
  "job.dxf.array_limit": "{n} bản sao của mảng khối không được nhập: quá nhiều trong một bản vẽ",
+ "job.dxf.layers_off": "{n} lớp đang tắt trong tệp đã được nhập cùng các đối tượng: {list}",
+ "job.dxf.attrs_hidden": "{n} thuộc tính ẩn được giữ lại dưới dạng dữ liệu",
  "job.dxf.dropped": "chưa nhập: {list}",
  "job.dxf.kind.spline": "spline",
  "job.dxf.kind.ellipse": "elip",

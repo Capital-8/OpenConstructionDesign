@@ -315,7 +315,7 @@
  "cmd.mgr.family_new.desc": "Creates a new family: type its name.",
  "cmd.mgr.family_flex.desc": "Opens the family editor on the page for trying parameter values.",
  "cmd.props.verify_ai.desc": "Marks the values the AI filled in on the selected elements as checked by you.",
- "cmd.ai.mcp_settings.desc": "Opens AI agent access: let other AI programs connect to this model and copy their setup.",
+ "cmd.ai.mcp_settings.desc": "Opens Connect AI agent: let other AI programs connect to this model and copy their setup.",
  "cmd.ai.receipt_undo.desc": "Undoes the last applied AI plan in one step.",
  "cmd.data.merge_file.desc": "Pick a colleague's copy of the project to merge their changes into yours.",
  "cmd.data.compare_version.desc": "Pick another version of the project to see what was added, changed and removed.",

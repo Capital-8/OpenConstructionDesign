@@ -71,6 +71,8 @@
  "ai.err.busy.hint": "Hintayin matapos ang sagot o itigil ito.",
  "ai.err.needs_confirm": "Kailangan ng iyong kumpirmasyon ang pagbabagong ito",
  "ai.err.needs_confirm.hint": "Buksan ang plan card at ikaw mismo ang mag-apply.",
+ "ai.err.cut": "Naputol sa gitna ang sagot",
+ "ai.err.cut.hint": "Walang nailapat sa modelo mula rito. Ang mga natapos nang hakbang ay naghihintay sa plan card: suriin doon o magtanong muli.",
  "ai.err.context": "Masyadong mahaba ang kahilingan para sa AI model",
  "ai.err.context.hint": "Bawasan ang pagpili o magsimula ng bagong usapan.",
  "ai.err.disk": "Walang natitirang espasyo sa disk",

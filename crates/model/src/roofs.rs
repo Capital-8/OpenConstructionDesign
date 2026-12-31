@@ -13,7 +13,7 @@ use ddc_geom::mesh::Mesh;
 use ddc_geom::roof::{Extrusion, Footprint, Roof, RoofQty};
 use ddc_geom::shape_edit::cut_roof;
 use ddc_geom::{v2, V2};
-use rusqlite::{params, Connection};
+use rusqlite::{params, Connection, OptionalExtension};
 
 use crate::ops::Inv;
 use crate::{Error, Issue, Model};
@@ -176,6 +176,23 @@ pub(crate) fn edge_overhangs(db: &Connection, id: i64) -> Result<Vec<Option<f64>
     let mut st = db.prepare_cached("SELECT overhang FROM roof_vertex WHERE roof=?1 ORDER BY idx")?;
     let v = st.query_map([id], |r| r.get(0))?.collect::<Result<_, _>>()?;
     Ok(v)
+}
+
+fn check_eaves(id: i64, eaves: &[Option<f64>], edges: usize) -> Result<(), Error> {
+    if eaves.len() != edges {
+        return invalid(format!("roof {id}: {} overhangs for {edges} edges", eaves.len()));
+    }
+    if let Some(i) = eaves.iter().position(|o| o.is_some_and(|o| !(o.is_finite() && (0.0..=EAVE_MAX).contains(&o)))) {
+        return invalid(format!("roof {id}: overhang of edge {} must be from 0 to {EAVE_MAX} m", i + 1));
+    }
+    Ok(())
+}
+
+fn write_eaves(db: &Connection, id: i64, eaves: &[Option<f64>]) -> Result<(), Error> {
+    for (i, o) in eaves.iter().enumerate() {
+        db.execute("UPDATE roof_vertex SET overhang=?1 WHERE roof=?2 AND idx=?3", params![o, id, i as i64])?;
+    }
+    Ok(())
 }
 
 /// Old files: roof_vertex gets the per-edge overhang.
@@ -748,20 +765,28 @@ pub(crate) fn reattach(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Er
 
 /// Like [`reattach`], but a wall whose profile cannot be built from the new shape keeps its old
 /// one; for roofs joined to the edited one (editing the target is not blocked by other walls).
-pub(crate) fn reattach_soft(db: &Connection, id: i64, mut inv: Inv) -> Result<Inv, Error> {
+pub(crate) fn reattach_soft(db: &Connection, id: i64, inv: Inv) -> Result<Inv, Error> {
     let walls = ids(db, "SELECT id FROM wall WHERE top_roof=?1 AND top_auto<>1 ORDER BY id", id)?;
-    if walls.is_empty() {
-        return Ok(inv);
-    }
-    let Ok(s) = load(db, id) else { return Ok(inv) };
-    let Ok(roof) = crate::roof_edge::shape(db, id, &s) else {
-        return Ok(inv);
-    };
-    let t: f64 = layers(db, s.slab_type)?.iter().map(|l| l.1).sum();
-    for w in walls {
-        let Ok(top) = wall_top(db, w, &roof, t) else {
-            continue;
-        };
+    reattach_walls(db, &walls, inv)
+}
+
+/// Those of `walls` that are attached by hand take their tops from their roofs again; one its
+/// roof does not reach keeps the top it had.
+pub(crate) fn reattach_walls(db: &Connection, walls: &[i64], mut inv: Inv) -> Result<Inv, Error> {
+    let mut shapes: HashMap<i64, Option<(Roof, f64)>> = HashMap::new();
+    for &w in walls {
+        let roof: Option<i64> = db
+            .prepare_cached("SELECT top_roof FROM wall WHERE id=?1 AND top_roof IS NOT NULL AND top_auto<>1")?
+            .query_row([w], |r| r.get(0))
+            .optional()?;
+        let Some(id) = roof else { continue };
+        let shape = shapes.entry(id).or_insert_with(|| {
+            let s = load(db, id).ok()?;
+            let t: f64 = layers(db, s.slab_type).ok()?.iter().map(|l| l.1).sum();
+            Some((crate::roof_edge::shape(db, id, &s).ok()?, t))
+        });
+        let Some((roof, t)) = shape else { continue };
+        let Ok(top) = wall_top(db, w, roof, *t) else { continue };
         inv = inv.restore(db, "wall", "id", w)?;
         db.execute(
             "UPDATE wall SET top_profile=?2 WHERE id=?1",
@@ -847,7 +872,25 @@ impl Model {
 
     /// New roof shape/parameters; attached walls are recomputed in the same operation.
     pub fn update_roof(&mut self, id: i64, s: &RoofSpec) -> Result<(), Error> {
+        self.update_roof_eaves(id, s, None)
+    }
+
+    /// `update_roof` of a footprint roof with the overhang of each new edge (None: the roof's);
+    /// without `eaves` the edges keep theirs by number while their count stays.
+    pub fn update_roof_eaves(
+        &mut self,
+        id: i64,
+        s: &RoofSpec,
+        eaves: Option<&[Option<f64>]>,
+    ) -> Result<(), Error> {
         check(&self.db, s)?;
+        if let Some(e) = eaves {
+            let edges = match &s.kind {
+                RoofKind::Footprint { ring, .. } => ring.len(),
+                _ => return invalid(format!("roof {id}: only a footprint roof has an overhang per edge")),
+            };
+            check_eaves(id, e, edges)?;
+        }
         // what is joined to the devices on the roof follows them
         let hung = self.hung_on(crate::Target::Roof(id))?;
         self.keep_joined("roof_edit", &hung, |m| m.op("roof_edit", |db| {
@@ -864,6 +907,10 @@ impl Model {
             let old = load(db, id)?;
             let inv = if old.level == s.level { inv } else { inv.restore(db, "comp", "host_roof", id)? };
             write(db, s, Some(id))?;
+            if let Some(e) = eaves {
+                write_eaves(db, id, e)?;
+                geometry_of(db, id, s)?;
+            }
             crate::roof_host::follow_level(db, id)?;
             let inv = crate::roof_edge::follow_roof(db, inv, id, &old, s)?;
             let inv = reattach(db, id, inv)?;
@@ -884,20 +931,13 @@ impl Model {
     /// Sets the overhang of each edge (None: the roof's); one operation, attached walls follow.
     pub fn set_roof_edge_overhangs(&mut self, id: i64, eaves: &[Option<f64>]) -> Result<(), Error> {
         let have = self.roof_edge_overhangs(id)?;
-        if eaves.len() != have.len() {
-            return invalid(format!("roof {id}: {} overhangs for {} edges", eaves.len(), have.len()));
-        }
-        if let Some(i) = eaves.iter().position(|o| o.is_some_and(|o| !(o.is_finite() && (0.0..=EAVE_MAX).contains(&o)))) {
-            return invalid(format!("roof {id}: overhang of edge {} must be from 0 to {EAVE_MAX} m", i + 1));
-        }
+        check_eaves(id, eaves, have.len())?;
         let s = load(&self.db, id)?;
         self.op("roof_edit", |db| {
             let inv = Inv::default()
                 .delete("roof_vertex", "roof", id)
                 .restore(db, "roof_vertex", "roof", id)?;
-            for (i, o) in eaves.iter().enumerate() {
-                db.execute("UPDATE roof_vertex SET overhang=?1 WHERE roof=?2 AND idx=?3", params![o, id, i as i64])?;
-            }
+            write_eaves(db, id, eaves)?;
             geometry_of(db, id, &s)?;
             let inv = reattach(db, id, inv)?;
             let inv = crate::roof_edge::reattach_dependents(db, inv, id)?;
@@ -1338,6 +1378,70 @@ mod tests {
         assert_eq!(m.wall_top_roof(w).unwrap(), Some(r));
         m.detach_wall_top(w).unwrap();
         assert_eq!(m.wall_top_profile(w).unwrap(), None);
+        m.assert_integrity();
+    }
+
+    /// Gable of 45 degrees, eaves at 3.0 along y = 0 and y = 6, 0.2 m thick: over the axis at y the
+    /// underside is at 3.0 + y - 0.2 x sqrt 2. The wall is 6.0 x 0.2 m.
+    #[test]
+    fn a_wall_moved_under_its_roof_stays_attached() {
+        let (mut m, l, st) = setup();
+        let layer = LayerSpec { material: "Brick".into(), thickness: 0.2 };
+        let wt = m.add_wall_type("W", &[layer]).unwrap();
+        let (a, b) = ((2.0, 1.0), (8.0, 1.0));
+        let spec = WallSpec { a, b, level: l, base_offset: 0.0, height: 3.0, wall_type: wt, offset0: None };
+        let w = m.add_wall(&spec).unwrap();
+        let kind = RoofKind::Footprint { ring: rect(), slopes: vec![Some(45.0), None, Some(45.0), None], mansard: None };
+        let r = m.add_roof(&RoofSpec { level: l, slab_type: st, offset: 3.0, overhang: 0.0, fascia: 0.0, kind }).unwrap();
+        m.attach_wall_top(w, r).unwrap();
+        let stands = |m: &Model, y: f64, what: &str| {
+            let h = 3.0 + y - 0.2 * 2f64.sqrt();
+            let top = m.wall_top_profile(w).unwrap().unwrap();
+            assert!(top.iter().all(|p| (p.1 - h).abs() < 1e-6), "{what}: {top:?}, not {h}");
+            assert!((wall_vol(m, w) - 6.0 * 0.2 * h).abs() < 1e-6, "{what}: {}", wall_vol(m, w));
+            assert_eq!(m.wall_top_roof(w).unwrap(), Some(r), "{what}");
+        };
+        stands(&m, 1.0, "attached");
+        let (wall, roof) = (crate::Target::Wall(w), crate::Target::Roof(r));
+        m.move_elements(&[wall], (0.0, 1.0)).unwrap();
+        stands(&m, 2.0, "wall moved up the slope");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo");
+        m.move_elements(&[roof], (0.0, -1.0)).unwrap();
+        stands(&m, 2.0, "roof moved");
+        m.undo().unwrap();
+        m.move_elements(&[wall, roof], (0.0, 5.0)).unwrap();
+        stands(&m, 1.0, "both moved");
+        m.undo().unwrap();
+        // lifted by 0.5 m, in place or by a wall edit, the wall is that much shorter
+        let lifted = |m: &Model, base: f64, h: f64, what: &str| {
+            let top = m.wall_top_profile(w).unwrap().unwrap();
+            assert!(top.iter().all(|p| (p.1 - h).abs() < 1e-6), "{what}: {top:?}, not {h}");
+            let at: f64 = m.sql().query_row("SELECT base_offset FROM wall WHERE id=?1", [w], |r| r.get(0)).unwrap();
+            assert!((at - base).abs() < 1e-9, "{what}: {at}");
+            assert_eq!(m.wall_top_roof(w).unwrap(), Some(r), "{what}");
+        };
+        let h = 4.0 - 0.2 * 2f64.sqrt();
+        m.lift_elements(&[wall], 0.5).unwrap();
+        lifted(&m, 0.5, h - 0.5, "wall lifted");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo of the lift");
+        let up = crate::Edit::Wall { id: w, spec: WallSpec { base_offset: 0.5, ..spec.clone() }, bulge: 0.0 };
+        m.apply_edits(&[up]).unwrap();
+        lifted(&m, 0.5, h - 0.5, "wall edited");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo of the edit");
+        m.lift_elements(&[roof], 0.5).unwrap();
+        lifted(&m, 0.0, h + 0.5, "roof lifted");
+        m.undo().unwrap();
+        m.lift_elements(&[wall, roof], 0.5).unwrap();
+        lifted(&m, 0.5, h, "both lifted");
+        m.undo().unwrap();
+        stands(&m, 1.0, "undo of both");
+        // off the roof the wall keeps the top it had
+        m.move_elements(&[wall], (0.0, 20.0)).unwrap();
+        stands(&m, 1.0, "moved off the roof");
+        m.undo().unwrap();
         m.assert_integrity();
     }
 

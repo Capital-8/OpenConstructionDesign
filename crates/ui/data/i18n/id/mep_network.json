@@ -49,6 +49,7 @@
  "mep.kind.supply_air": "Udara suplai",
  "mep.kind.return_air": "Udara balik",
  "mep.kind.exhaust_air": "Udara buang",
+ "mep.kind.medical_gas": "Gas medis",
  "mep.kind.cold_water": "Air dingin",
  "mep.kind.hot_water": "Air panas",
  "mep.kind.sanitary": "Sanitasi",

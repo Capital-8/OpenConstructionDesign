@@ -82,6 +82,7 @@
  "status.mass.zero": "La distancia es cero: arrastre la cara o escriba un valor",
  "status.mass.pick_face": "Elija una cara de una masa",
  "status.mass.pick_element": "Elija un muro, forjado, muro cortina o masa",
+ "status.mass.plan_opened": "El contorno se dibuja en planta; por eso se abrió la vista de planta",
  "status.mass.curved": "Una cara curva no se puede empujar ni tirar",
  "status.mass.no_wall_type": "No hay tipo de muro en el proyecto",
  "name.mass.form": "Masa",

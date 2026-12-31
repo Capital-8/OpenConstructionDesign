@@ -20,6 +20,7 @@
  "project.locked_save.body": "“{name}” đang mở trong một cửa sổ OpenConstructionDesign khác nên không thể ghi. Hãy đóng nó ở đó hoặc chọn tên khác.",
  "project.newer.title": "Tệp từ phiên bản mới hơn",
  "project.newer.body": "Dự án này được lưu bởi phiên bản OpenConstructionDesign mới hơn (định dạng {found}, phiên bản này đọc tới {supported}). Hãy cập nhật chương trình để mở. Tệp chưa bị thay đổi.",
+ "project.newer.page": "Tệp này được lưu bởi phiên bản mới hơn. Hãy tải lại trang để mở nó. Tệp không bị thay đổi.",
  "project.damaged.title": "Tệp bị hỏng",
  "project.damaged.body": "Không thể đọc dự án: {detail}. Tệp chưa bị thay đổi.",
  "project.damaged.prev": "Bản sao trước: {name}, lưu lúc {date}. Mở ở chế độ chỉ đọc; Lưu sẽ hỏi tên mới.",

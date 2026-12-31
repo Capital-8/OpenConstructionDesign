@@ -69,6 +69,7 @@
  "e3d.err.horizontal": "treba vodoravna radna ravnina",
  "e3d.err.no_layers": "tip nema slojeve",
  "e3d.err.noop": "ništa nije promijenjeno",
+ "e3d.err.off_slope": "element bi napustio ovu krovnu plohu: pomaknite ga manje ili ga prvo odmaknite od ruba",
  "e3d.err.opening": "otvor mora biti veći od 10 mm i ostati unutar svog zida",
  "e3d.err.thickness": "debljina mora biti veća od 5 mm",
  "e3d.err.tilt": "nagnuti se mogu samo grede i stupovi",

@@ -3,6 +3,7 @@
 //! "File → Import → .dxf": placing a drawing on a level (units, origin), the underlay layer
 //! panel with tracing, and the "Drawing → BIM" window (recognition, preview, block rules).
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use crate::ui_kit::GridExt as _;
 use crate::ui_kit as kit;
@@ -119,6 +120,8 @@ pub struct Form {
     pub dy: f64,
     /// PDF sheet scale 1:N.
     pub pdf_ratio: f64,
+    /// Page of a PDF file, from 1.
+    pub pdf_page: f64,
     pub msg: Vec<String>,
 }
 
@@ -132,6 +135,7 @@ impl Default for Form {
             dx: 0.0,
             dy: 0.0,
             pdf_ratio: 100.0,
+            pdf_page: 1.0,
             msg: vec![],
         }
     }
@@ -271,7 +275,18 @@ impl EditorApp {
         let files = std::mem::take(&mut self.drawing_form.files);
         let (unit, ratio) = (UNITS[self.drawing_form.unit].1, self.drawing_form.pdf_ratio);
         // the files are read on a worker (cancellable); `place_read` places what it brings
-        crate::open::build::start_underlay(self, files, unit, ratio);
+        let page = self.drawing_form.pdf_page.max(1.0) as usize - 1;
+        crate::open::build::start_underlay(self, files, unit, ratio, page);
+    }
+
+    /// Adds which page of a many-page PDF was placed to what the placing said.
+    pub(crate) fn say_pdf_pages(&mut self, pages: Vec<(String, usize, usize)>) {
+        for (name, n, m) in pages {
+            let line = crate::tr("dlg.dw.pdf_page_of", &[("name", &name), ("n", &n.to_string()), ("m", &m.to_string())]);
+            self.drawing_form.msg.push(line.clone());
+            let said = self.ed.status.take().map_or_else(|| line.clone(), |s| format!("{s} {line}"));
+            self.ed.say(crate::status::Severity::Info, said);
+        }
     }
 
     /// The read files of [`Self::place_files`], placed on their levels.
@@ -446,14 +461,14 @@ impl EditorApp {
                                 .position(|l| l.0 == *id)
                                 .unwrap_or(levels.len()),
                         };
-                        let r = widgets::dropdown(
+                        let r = ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.level", &[]), || widgets::dropdown(
                             ui,
                             &th,
                             ("dwg_lv", k),
                             &mut sel,
                             &level_items,
                             Some(DW_LEVEL_W),
-                        );
+                        ));
                         if r.changed() {
                             *lv = levels
                                 .get(sel)
@@ -512,6 +527,20 @@ impl EditorApp {
                 })
                 .inner
                 .why_hover(crate::tr("dlg.dw.pdf_only", &[]));
+                let page = crate::tr("dlg.dw.pdf_page", &[]);
+                ui.label(&page);
+                ui.add_enabled_ui(has_pdf, |ui| {
+                    NumberField::new("dwg_pdf_page", &mut form.pdf_page, nf)
+                        .labelled_by(lid, &page)
+                        .range(1.0, 100_000.0)
+                        .decimals(0)
+                        .step(1.0)
+                        .width(DW_NUM_W)
+                        .show(ui, &th)
+                        .response
+                })
+                .inner
+                .why_hover(crate::tr("dlg.dw.pdf_only", &[]));
             });
             let off_lbl = crate::tr("dlg.dw.offset", &[]);
             kit::labeled_row_id(ui, &off_lbl, |ui, lid| {
@@ -520,12 +549,7 @@ impl EditorApp {
                 {
                     ui.label(axis);
                     let name = format!("{off_lbl} {axis}");
-                    NumberField::new(salt, v, nf)
-                        .labelled_by(lid, &name)
-                        .decimals(2)
-                        .step(0.1)
-                        .width(DW_NUM_W)
-                        .show(ui, &th);
+                    super::drawing_kit::offset_field(ui, &th, salt, (lid, &name), v, self.ed.tool.units, nf, 2, DW_NUM_W);
                 }
             });
             ui.add_space(space::XS);
@@ -623,7 +647,7 @@ impl EditorApp {
             let ru = crate::ui_is_ru();
             let item_names: Vec<&str> = names.iter().map(String::as_str).collect();
             let full_w = ui.available_width();
-            widgets::dropdown(ui, &th, "dwg_sel", &mut ds.sel, &item_names, Some(full_w));
+            ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.filter", &[]), || widgets::dropdown(ui, &th, "dwg_sel", &mut ds.sel, &item_names, Some(full_w)));
             let k = ds.sel;
             let heavy = if ds.list[k].on_sheets { ds.too_heavy(k) } else { None };
             let d = &mut ds.list[k];
@@ -644,7 +668,7 @@ impl EditorApp {
                     let looks = [crate::tr("dlg.dw.print_grey", &[]), crate::tr("dlg.dw.print_drawn", &[])];
                     let mut at = usize::from(!d.print_grey);
                     let names = [looks[0].as_str(), looks[1].as_str()];
-                    if widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0)).changed() {
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.on_sheets", &[]), || widgets::dropdown(ui, &th, "dwg_print", &mut at, &names, Some(DW_OPTION_W / 2.0))).changed() {
                         d.print_grey = at == 0;
                         // a pale drawing would stay pale on paper
                         d.halftone &= d.print_grey;
@@ -659,7 +683,7 @@ impl EditorApp {
                 ui.label(RichText::new(crate::tr("dlg.dw.level", &[])).color(th.sem().text_secondary));
                 let lv_names: Vec<&str> = levels.iter().map(|l| l.1.as_str()).collect();
                 let mut at = levels.iter().position(|l| l.0 == d.level).unwrap_or(0);
-                if widgets::dropdown(ui, &th, "dwg_dlv", &mut at, &lv_names, Some(DW_OPTION_W / 2.0))
+                if ddc_ui::widgets::field::in_row_named(&crate::tr("dlg.dw.level", &[]), || widgets::dropdown(ui, &th, "dwg_dlv", &mut at, &lv_names, Some(DW_OPTION_W / 2.0)))
                     .changed()
                 {
                     d.level = levels[at].0;
@@ -753,7 +777,7 @@ impl EditorApp {
                     let sides: Vec<String> = Side::ALL.iter().map(|s| s.label()).collect();
                     let sides: Vec<&str> = sides.iter().map(String::as_str).collect();
                     let mut at = Side::ALL.iter().position(|s| *s == tr.side).unwrap_or(0);
-                    if widgets::dropdown(ui, &th, "dwg_side", &mut at, &sides, Some(DW_OPTION_W / 2.0))
+                    if ddc_ui::widgets::field::in_row_named(&crate::tr("rebar.face.side", &[]), || widgets::dropdown(ui, &th, "dwg_side", &mut at, &sides, Some(DW_OPTION_W / 2.0)))
                         .changed()
                     {
                         tr.side = Side::ALL[at];
@@ -1029,7 +1053,7 @@ impl EditorApp {
                             .width(DW_RULE_TEXT_W)
                             .show(ui, &kth);
                         let mut sel = kinds.iter().position(|x| *x == r.kind).unwrap_or(0);
-                        if widgets::dropdown(ui, &kth, ("dwg_rk", k), &mut sel, &kind_names, Some(DW_RULE_KIND_W))
+                        if ddc_ui::widgets::field::in_row_named(&crate::tr("fe.col.kind", &[]), || widgets::dropdown(ui, &kth, ("dwg_rk", k), &mut sel, &kind_names, Some(DW_RULE_KIND_W)))
                             .changed()
                         {
                             r.kind = kinds[sel];
@@ -1105,7 +1129,7 @@ impl EditorApp {
                 Ok(()) => self.ed.say(Severity::Info, crate::tr("dlg.dw.rules_saved", &[])),
                 Err(e) => self.ed.say(
                     Severity::Error,
-                    crate::tr("dlg.dw.rules_failed", &[("e", &e.to_string())]),
+                    crate::tr("dlg.dw.rules_failed", &[("e", &e.in_words())]),
                 ),
             }
         }
@@ -1119,7 +1143,7 @@ impl EditorApp {
                 Ok(m) => self.ed.say(Severity::Info, m),
                 Err(e) => self.ed.say(
                     Severity::Refusal,
-                    crate::tr("dlg.dw.accept_failed", &[("e", &e.to_string())]),
+                    crate::tr("dlg.dw.accept_failed", &[("e", &e.in_words())]),
                 ),
             }
         }

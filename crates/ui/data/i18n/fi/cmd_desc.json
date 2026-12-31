@@ -316,7 +316,7 @@
  "cmd.mgr.family_new.desc": "Luo uuden perheen: kirjoita sen nimi.",
  "cmd.mgr.family_flex.desc": "Avaa perhe-editorin sivulle, jolla parametriarvoja voi kokeilla.",
  "cmd.props.verify_ai.desc": "Merkitsee tekoälyn (AI) valituille elementeille täyttämät arvot tarkistamiksesi.",
- "cmd.ai.mcp_settings.desc": "Avaa AI-agenttien käyttöoikeudet: anna muiden AI-ohjelmien muodostaa yhteys tähän malliin ja kopioi niiden asetukset.",
+ "cmd.ai.mcp_settings.desc": "Avaa ikkunan ”Yhdistä tekoälyagentti”: anna muiden AI-ohjelmien muodostaa yhteys tähän malliin ja kopioi niiden asetukset.",
  "cmd.ai.receipt_undo.desc": "Kumoaa viimeksi toteutetun AI-suunnitelman yhdellä kertaa.",
  "cmd.data.merge_file.desc": "Valitse työtoverin kopio projektista ja yhdistä hänen muutoksensa omiisi.",
  "cmd.data.compare_version.desc": "Valitse projektin toinen versio nähdäksesi, mitä on lisätty, muutettu ja poistettu.",

@@ -72,5 +72,6 @@
  "query.n.room": {
   "one": "# rum",
   "other": "# rum"
- }
+ },
+ "query.err.no_material": "Inget material heter ”{name}”: det har bytt namn eller tagits bort."
 }

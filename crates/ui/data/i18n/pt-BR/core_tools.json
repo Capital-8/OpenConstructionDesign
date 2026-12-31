@@ -24,6 +24,7 @@
  "selcat.room_sep": "Abas de espaços",
  "selcat.zone": "Zonas",
  "tool.err.zone_taken": "O espaço já pertence a uma zona",
+ "tool.err.has_railing": "Já existe um guarda-corpo aí",
  "tool.err.level_taken": "Já existe um piso a esta cota",
  "core_tools.mode.contour": "Contorno por cliques",
  "core_tools.mode.pick": "Dentro de um ciclo de paredes",

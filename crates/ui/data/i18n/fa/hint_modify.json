@@ -49,6 +49,8 @@
  "iso.isolate": "جداسازی موقت",
  "iso.hide": "موقتاً پنهان",
  "iso.apply": "اعمال بر نما",
+ "iso.hidden_count": "پنهان‌شده در این نما: {n}",
+ "iso.show_all": "نمایش همه",
  "flt.title": "فیلتر",
  "flt.only": "فقط این",
  "flt.all": "همه",

@@ -1,5 +1,5 @@
 {
- "web_files.saved": "{name} on latauskansiossa. Säilytä se: tämä tiedosto on projektisi.",
+ "web_files.saved": "{name} annettiin selaimen ladattavaksi. Säilytä tiedosto: se on projektisi.",
  "web_files.opened": "Avattu: {name}",
  "web_files.read_failed": "Tiedostoa {name} ei voitu lukea: {why}",
  "web_files.too_big": "{name} on {size} Mt, selain ottaa enintään {max} Mt. Avaa se työpöytäohjelmassa.",

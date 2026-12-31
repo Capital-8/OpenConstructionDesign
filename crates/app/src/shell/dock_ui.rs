@@ -267,9 +267,11 @@ impl EditorApp {
             let frame = egui::Frame::new().fill(t.panel).inner_margin(egui::Margin::same(ddc_ui::theme::space::MD as i8));
             let title = self.sh.cat.t(if self.erp_page.shown { "erp_panel.title" } else { "props.title" });
             let body = |ui: &mut egui::Ui| {
+                let first = super::pane_focus::tabbed_in(ui.ctx(), super::pane_focus::Pane::Props);
                 super::pane_focus::anchor(ui, super::pane_focus::Pane::Props);
                 ddc_ui::help_ctx::tag(ui.ctx(), ui.max_rect(), "panel.properties");
                 ui_kit::with_hint_strip(ui, |ui| {
+                    let searched = !self.erp_page.shown && !self.ed.selection.is_empty();
                     let full = ui.available_width();
                     let scrolled = ui_kit::props_scrolled(ui);
                     let out = egui::ScrollArea::vertical()
@@ -277,7 +279,19 @@ impl EditorApp {
                         .auto_shrink([false, false])
                         .show(ui, |ui| {
                             ui_kit::props_gutter(ui, full, scrolled);
-                            self.props_or_erp(ui, t);
+                            if searched {
+                                ui_kit::find::want_slot(ui.ctx(), first);
+                                let pins = self.prefs.props_pins.clone();
+                                let new = ui_kit::pins::pinning(ui, &pins, |ui| {
+                                    ui_kit::find::finding(ui, |ui| self.props_or_erp(ui, t));
+                                });
+                                if let Some(pins) = new {
+                                    self.prefs.props_pins = pins;
+                                    self.prefs.save();
+                                }
+                            } else {
+                                self.props_or_erp(ui, t);
+                            }
                             ui_kit::props_gutter_end(ui);
                         });
                     ui_kit::mark_scroll(ui, &out);
@@ -374,6 +388,7 @@ impl EditorApp {
 
     /// Back to default sizes; egui's own panel state goes too, or the old width would win.
     pub(super) fn panels_reset(&mut self, ctx: &egui::Context) {
+        let was = self.prefs.clone();
         let p = &mut self.prefs;
         p.browser_open = true;
         p.props_open = true;
@@ -386,6 +401,10 @@ impl EditorApp {
         p.ribbon_collapsed = false;
         p.fold = Default::default();
         p.save();
+        if self.prefs == was {
+            let msg = self.sh.cat.t("cmd_buttons.look.same");
+            self.sh.toasts.push(ddc_ui::notify::Level::Info, msg, None);
+        }
         self.sh.ribbon.collapsed = false;
         self.sh.ribbon.peek = false;
         self.chrome.fold = Default::default();
@@ -555,22 +574,30 @@ impl EditorApp {
         self.set_layout(&back);
     }
 
+    /// No tool, selection, menu or cell edit that Esc has to end first. A window is not asked
+    /// about here: it holds the keys (`canvas_owns_keys`) or, a floating panel too, is left alone.
+    pub(super) fn nothing_runs(&self, ctx: &egui::Context) -> bool {
+        self.table_shown()
+            && !egui::Popup::is_any_open(ctx)
+            && self.seq_ready()
+            && self.active_command().is_none()
+            && self.ed.selection.is_empty()
+            && self.ed.chain().is_empty()
+            && !self.table.editing()
+    }
+
     /// Esc with nothing else to stop (no tool, selection, menu, dialog or typing) closes the
     /// table and returns to the view before it.
     pub(super) fn table_esc(&mut self, ctx: &egui::Context) {
         if !self.table_shown()
             || self.chrome.fold.clean
-            || ctx.wants_keyboard_input()
+            || crate::shell::pane_focus::keys_taken(ctx)
             || !ui_kit::canvas_owns_keys(ctx)
-            || egui::Popup::is_any_open(ctx)
-            || !self.seq_ready()
-            || self.active_command().is_some()
-            || !self.ed.selection.is_empty()
-            || !self.ed.chain().is_empty()
+            || !self.nothing_runs(ctx)
         {
             return;
         }
-        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) {
+        if ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape)) && !self.table.clear_marked() {
             hide_shown_table(self);
         }
     }
@@ -659,7 +686,7 @@ impl EditorApp {
         use crate::schedule::views;
         let tb = crate::schedule::build_in(&self.ed, p.cat, self.sh.cat.lang);
         let def = views::def_of_preset(p, &tb, name);
-        let same = views::list(&self.ed).into_iter().find(|d| !differs(&def, d));
+        let same = views::list(&self.ed).into_iter().find(|d| !differs(&def, &views::plain(d, &tb)));
         let made = match same {
             Some(d) => Ok(d),
             None => views::create(&mut self.ed, def),
@@ -773,8 +800,7 @@ impl EditorApp {
             self.table.view_head = None;
             return;
         };
-        let now = self.table.tab_def(&stored.name);
-        let changed = now.is_some_and(|d| differs(&d, &stored));
+        let changed = self.table.tab_differs(&stored);
         self.table.view_head = Some((stored.name, changed));
     }
 }

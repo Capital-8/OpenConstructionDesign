@@ -3,12 +3,14 @@
 //! Levels: the active level, create/edit/delete (undo/redo), the lower-level underlay,
 //! current-level rooms for plan picking, and the 3D scene of all levels.
 
+use crate::fault::Said as _;
 use super::{footprints, Cmd, Editor};
 use crate::schedule::{Cat, Scope};
 use crate::status::Severity;
 use crate::units::{fmt_num_lang, format_length, Units};
 use ddc_geom::{v2, V2};
 use ddc_model::{Annot, Error, Model, Tag};
+use crate::modify_tools::dims::Spot;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -19,12 +21,17 @@ pub const OTHER_LEVEL: u32 = crate::scene_ids::OTHER_LEVEL;
 /// Element of site-context bodies in 3D (terrain, pads, masses): drawn, left out of zoom-to-fit.
 pub const SITE: u32 = crate::scene_ids::SITE;
 
+/// Scale the view is drawn at (its bits; None: that of the plan), feet, decimal comma.
+pub(crate) type SpotKey = (Option<u64>, bool, bool);
+
 /// Annotations read from the model under one cache key, by level.
 #[derive(Default)]
 pub(crate) struct AnnMemo {
     key: (u64, u64),
     tags: HashMap<i64, Arc<Vec<Tag>>>,
     dims: HashMap<i64, Arc<Vec<Annot>>>,
+    /// Places of the dimension figures by level and what they depend on besides the model.
+    spots: HashMap<(i64, SpotKey), Arc<Vec<Spot>>>,
     /// Whether the plan holds notes or detail lines.
     notes: HashMap<i64, bool>,
     /// Reads of the model so far.
@@ -38,6 +45,7 @@ impl AnnMemo {
             self.key = key;
             self.tags.clear();
             self.dims.clear();
+            self.spots.clear();
             self.notes.clear();
         }
         self
@@ -178,10 +186,11 @@ pub fn next_name(ls: &[(i64, String, f64)], z: f64) -> String {
     let ground = z > -0.001;
     let continued = numbered(&below.1).filter(|_| !(ground && below.2 < -BASEMENT));
     if let Some((stem, digits, rest)) = continued {
-        if let Ok(k) = digits.parse::<u64>() {
+        // a count this long is a code, and counting on from it overflows
+        if let Some(k) = digits.parse::<u64>().ok().filter(|k| *k < u64::MAX / 2) {
             let width = digits.len();
             let name = |n: u64| format!("{stem}{n:0width$}{rest}");
-            return free(&name, k.saturating_add(1));
+            return free(&name, k + 1);
         }
     }
     let name = |n: u64| crate::tr("level.auto_name", &[("n", n.to_string().as_str())]);
@@ -300,6 +309,22 @@ impl Editor {
         Ok(v)
     }
 
+    /// Places of the figures of `dims_on(level)`, in its order; `lay` runs once per cache key.
+    pub(crate) fn dim_spots(&self, level: i64, of: SpotKey, lay: impl FnOnce(&[Annot]) -> Vec<Spot>) -> Arc<Vec<Spot>> {
+        let key = self.cache_key();
+        let have = {
+            let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+            memo.at(key).spots.get(&(level, of)).cloned()
+        };
+        if let Some(v) = have {
+            return v;
+        }
+        let v = Arc::new(self.dims_on(level).map_or_else(|_| vec![], |d| lay(&d)));
+        let mut memo = self.ann_memo.lock().unwrap_or_else(|e| e.into_inner());
+        memo.at(key).spots.insert((level, of), v.clone());
+        v
+    }
+
     /// The plan of `level` holds notes or detail lines; read once per cache key.
     pub fn notes_on(&self, level: i64) -> bool {
         let key = self.cache_key();
@@ -339,12 +364,21 @@ impl Editor {
             crate::interact::sessions::model_tool::stop(self);
         }
         self.scheme_area = None;
+        // an edit begun on this level is not finished unseen from another one
+        let begun = |t: &crate::modify_tools::ModTool| !t.targets.is_empty() || !t.pts.is_empty() || !t.walls.is_empty();
+        let ends = crate::interact::sessions::modify::tool(self).is_some_and(begun);
+        if ends {
+            crate::interact::sessions::modify::stop(self);
+        }
+        crate::interact::sessions::grip::stop(self);
+        crate::interact::sessions::grip::drop_flags(self);
         crate::roof_edge_tools::reset();
-        self.drag = None;
         self.selection.clear();
         self.level = id;
         if let Err(e) = self.reload() {
-            self.say(Severity::Error, crate::tr("level.err_open", &[("e", &e.to_string())]));
+            self.say(Severity::Error, crate::tr("level.err_open", &[("e", &e.in_words())]));
+        } else if ends {
+            self.say(Severity::Info, crate::tr("modify_ops.level_ended", &[]));
         }
     }
 
@@ -410,7 +444,7 @@ impl Editor {
                 ));
                 Ok(id)
             }
-            Err(e) => Err(crate::tr("level.err_create", &[("e", &e.to_string())])),
+            Err(e) => Err(crate::tr("level.err_create", &[("e", &e.in_words())])),
         }
     }
 
@@ -432,7 +466,7 @@ impl Editor {
             Ok(())
         };
         self.run_op(super::OpFn(Arc::new(add)))
-            .map_err(|e| crate::tr("level.err_create", &[("e", &e.to_string())]))?;
+            .map_err(|e| crate::tr("level.err_create", &[("e", &e.in_words())]))?;
         let id = made.load(std::sync::atomic::Ordering::SeqCst);
         self.set_level(id);
         self.status = Some(crate::tr("level.created", &[("name", &name)]));
@@ -487,7 +521,7 @@ impl Editor {
         let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         self.status = None;
         self.run_op(super::OpFn(std::sync::Arc::new(moves)))
-            .map_err(|e| crate::tr("level.err_edit", &[("e", &e.to_string())]))?;
+            .map_err(|e| crate::tr("level.err_edit", &[("e", &e.in_words())]))?;
         if self.status.is_none() {
             self.status = Some(crate::tr("level.edited", &[("name", &name)]));
         }
@@ -507,12 +541,12 @@ impl Editor {
         self.level_name_free(Some(id), name)?;
         let before = self.model.level_elevations().map_err(|e| e.to_string())?;
         if let Err(e) = self.model.update_level(id, name, elevation) {
-            return Err(crate::tr("level.err_edit", &[("e", &e.to_string())]));
+            return Err(crate::tr("level.err_edit", &[("e", &e.in_words())]));
         }
         self.push(Cmd::LevelEdit(id, name.into(), elevation));
         self.status = Some(match reload(self) {
             Ok(()) => crate::tr("level.edited", &[("name", name)]),
-            Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.to_string())]),
+            Err(e) => crate::tr("level.edited_stale", &[("name", name), ("e", &e.in_words())]),
         });
         self.say_left_behind(&before);
         Ok(())
@@ -590,7 +624,7 @@ impl Editor {
                 false
             }
             Err(e) => {
-                self.say(Severity::Error, crate::tr("level.err_delete", &[("e", &e.to_string())]));
+                self.say(Severity::Error, crate::tr("level.err_delete", &[("e", &e.in_words())]));
                 false
             }
         }
@@ -788,6 +822,12 @@ mod tests {
         e.try_edit_storey(base, "Base", 103.0, 3.5).unwrap();
         let z: Vec<f64> = e.model.mep_run(run).unwrap().points.iter().map(|p| (p.2 * 1e6).round() / 1e6).collect();
         assert_eq!(z, [105.8, 105.8, 109.3, 109.3]);
+    }
+
+    #[test]
+    fn a_level_named_with_the_largest_number_does_not_stop_the_next_one() {
+        let ls = vec![(1, format!("Level {}", u64::MAX), 0.0)];
+        assert_ne!(super::next_name(&ls, 3.0), ls[0].1);
     }
 
     #[test]
@@ -1037,15 +1077,15 @@ mod tests {
         wall(&mut e, (0.0, 2.0), (5.0, 2.0));
         assert_eq!(e.walls.len(), 1);
         let sc = e.scene_all();
-        let hi = |el: u32| {
+        let hi = || {
             sc.meshes
                 .iter()
-                .filter(|m| m.element == el)
+                .filter(|m| crate::scene_ids::is_away(m.element))
                 .flat_map(|m| m.positions.iter().map(|p| p[2]))
                 .fold(f32::MIN, f32::max)
         };
         assert!(
-            (hi(OTHER_LEVEL) - 0.0).abs() < 1e-3,
+            hi().abs() < 1e-3,
             "lower level under active"
         );
         assert!(sc.meshes.iter().any(|m| m.element == 0));

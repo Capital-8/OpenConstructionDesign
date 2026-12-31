@@ -632,8 +632,9 @@ pub(super) fn stair_sizes(m: &Model, level: i64, c: [f64; 4], d: &PlanView, dr: 
     for id in m.stairs(level).map_err(me)? {
         let mut b = [f64::INFINITY, f64::INFINITY, f64::NEG_INFINITY, f64::NEG_INFINITY];
         for p in &d.prims {
-            if let ViewPrim::Edge { table: "stair", element, a, b: e, .. } = p {
-                if *element == id {
+            if let ViewPrim::Edge { table: "stair", element, class, a, b: e } = p {
+                // one that cannot be built has no risers to count
+                if *element == id && *class != LineClass::Unbuilt {
                     for q in [a, e] {
                         b = [b[0].min(q.0), b[1].min(q.1), b[2].max(q.0), b[3].max(q.1)];
                     }

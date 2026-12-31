@@ -95,6 +95,8 @@ pub struct View {
     tabs: Vec<TabState>,
     pub table: Option<Table>,
     key: Option<((u64, u64), Cat, Units, (usize, usize), ddc_ui::i18n::Lang)>,
+    /// Decimal mark the filters and colour rules of `tabs` are written with.
+    mark: Option<crate::units::DecimalMark>,
     /// Language of the headers and shared columns: the interface's, set by the shell before `sync`.
     pub lang: ddc_ui::i18n::Lang,
     /// The levels the table lists, in words; empty for a category without levels.
@@ -178,6 +180,7 @@ impl Default for View {
             tabs: vec![TabState::default(); Cat::ALL.len()],
             table: None,
             key: None,
+            mark: None,
             lang: crate::start_lang(),
             open_view: None,
             view_head: None,
@@ -221,8 +224,63 @@ impl Default for View {
 }
 
 impl View {
-    /// Rebuild the table if the model, category, units or precision changed.
+    /// A cell is being edited: Esc ends the edit, not the table.
+    pub(crate) fn editing(&self) -> bool {
+        self.editing.is_some()
+    }
+
+    /// Clears the marked rows that have no element in the view; false when there were none.
+    pub(crate) fn clear_marked(&mut self) -> bool {
+        !std::mem::take(&mut self.local).is_empty()
+    }
+
+    /// Opens the first cell of the first row that is edited this way, `text` typed in it.
+    #[cfg(test)]
+    pub(crate) fn edit_first(&mut self, key: Option<&str>, text: &str) {
+        let cols = &self.table.as_ref().expect("a table").cols;
+        self.editing = Some(match key {
+            Some(k) => {
+                let j = cols.iter().position(|c| c.key == k && c.edit != Edit::No).expect("a cell to type in");
+                Editing::Text(self.ord[0] as usize, j, text.into(), true)
+            }
+            None => {
+                let j = cols.iter().position(|c| c.edit == Edit::Choice).expect("a cell with a list");
+                Editing::Choice(self.ord[0] as usize, j)
+            }
+        });
+    }
+
+    #[cfg(test)]
+    pub(crate) fn mark_first(&mut self) {
+        let r = &self.table.as_ref().expect("a table").rows[self.ord[0] as usize];
+        self.local.insert((r.id, r.sub));
+    }
+
+    /// After a change of the decimal mark, writes the filters and colour rules of every tab in
+    /// the new one: `>4000,5` would be no number, and `>1,234` another one.
+    fn follow_mark(&mut self, ed: &Editor) {
+        let mark = crate::units::ui_decimal_mark();
+        let Some(old) = self.mark.replace(mark).filter(|m| *m != mark) else { return };
+        let turn = |t: &str| super::multi::turned_filter(t, old);
+        for (cat, t) in Cat::ALL.into_iter().zip(&mut self.tabs) {
+            if t.filters.iter().chain(t.format.iter().map(|r| &r.when)).all(|s| turn(s) == *s) {
+                continue;
+            }
+            let mut tb = super::build_scope(ed, cat, self.lang, &self.scope);
+            super::formula::append(&mut tb, &t.calcs);
+            let mut texts: Vec<(String, String)> =
+                tb.cols.iter().zip(&t.filters).map(|(c, f)| (c.key.clone(), f.clone())).collect();
+            super::multi::map_filters(&mut texts, &mut t.format, &|k| tb.numeric(k), &turn);
+            for (f, (_, new)) in t.filters.iter_mut().zip(texts) {
+                *f = new;
+            }
+        }
+        self.key = None;
+    }
+
+    /// Rebuild the table if the model, category, units, precision or decimal mark changed.
     pub fn sync(&mut self, ed: &Editor) {
+        self.follow_mark(ed);
         let rk = ed.cache_key();
         let key = (rk, self.cat, ed.tool.units, precision(), self.lang);
         if self.key == Some(key) && self.counted.as_ref().is_some_and(|c| c.1 == self.scope) {
@@ -280,7 +338,7 @@ impl View {
             .iter()
             .filter_map(|k| tb.cols.iter().position(|c| &c.key == k))
             .collect();
-        super::group::sort(tb, &mut ord, &by);
+        super::group::sort(tb, &mut ord, &by, u);
         self.lines = super::group::lines(tb, &ord, &by, t.subtotals, u);
         self.reshow();
         self.ord = ord;
@@ -595,10 +653,15 @@ impl View {
         let mut new_active = None;
         let mut commit = None;
         let mut cancel = false;
+        // a question lying over the table: its keys and clicks are not the open cell's
+        let layer = ui.layer_id();
+        let covered = ui.ctx().memory(|m| m.top_modal_layer()).is_some_and(|l| l != layer);
         let stripe = th.c("bg.sunken");
         let sel_bg = th.c("accent.subtle");
         let border = th.c("border.subtle");
         let editing = self.editing.clone();
+        // Esc for a window over the table is not for the cell: what is typed there stays
+        let esc = crate::ui_kit::canvas_owns_keys(ui.ctx()) && ui.input(|i| i.key_pressed(egui::Key::Escape));
         let active = self.active;
         let (tot, parts) = (&self.tot, &self.part);
         let mut vis = 0..0;
@@ -914,16 +977,12 @@ impl View {
                                             r,
                                             egui::TextEdit::singleline(buf).desired_width(r.width()).horizontal_align(side),
                                         );
-                                        if *first {
+                                        if *first && !covered {
                                             out.request_focus();
                                         }
-                                        let (enter, esc) = ui.input(|i| {
-                                            (
-                                                i.key_pressed(egui::Key::Enter),
-                                                i.key_pressed(egui::Key::Escape),
-                                            )
-                                        });
-                                        if esc {
+                                        let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
+                                        if covered {
+                                        } else if esc {
                                             cancel = true;
                                         } else if out.lost_focus() || enter {
                                             commit = Some((ri, *ec, buf.clone()));
@@ -932,6 +991,9 @@ impl View {
                                 }
                                 Some(Editing::Choice(er, ec)) if *er == ri => {
                                     if let Some(k) = cols.iter().position(|j| j == ec) {
+                                        if !covered {
+                                            crate::ui_kit::hold_esc(ui.ctx());
+                                        }
                                         let (corner, at) = lay.under(lay.cell(k, rr.y_range()));
                                         let a = egui::Area::new(ui.id().with("ddc.table.choice"))
                                             .order(egui::Order::Foreground)
@@ -955,8 +1017,10 @@ impl View {
                                                     .interact_pos()
                                                     .is_some_and(|q| !a.response.rect.contains(q))
                                         });
-                                        if ui.input(|i| i.key_pressed(egui::Key::Escape))
-                                            || (outside && commit.is_none())
+                                        // the open list holds Esc back from the canvas, so `esc` is not set for it
+                                        if !covered
+                                            && (ui.input(|i| i.key_pressed(egui::Key::Escape))
+                                                || (outside && commit.is_none()))
                                         {
                                             cancel = true;
                                         }
@@ -1027,7 +1091,8 @@ impl View {
         }
         self.visible = vis;
         if let Some(Editing::Text(_, _, _, first)) = self.editing.as_mut() {
-            *first = false;
+            // takes the focus back once the question is answered
+            *first = covered;
         }
         if let Some((ri, j)) = start_edit {
             let c = &tb.cols[j];
@@ -1036,6 +1101,8 @@ impl View {
                 _ => Editing::Text(ri, j, edit_text(&tb.rows[ri].vals[j], c.kind, u), true),
             });
         }
+        // a cell scrolled out of sight is not drawn, Esc ends its edit too
+        cancel |= editing.is_some() && esc;
         if let Some((ri, j, text)) = commit {
             self.editing = None;
             // an untouched field writes nothing: its text may be rounded
@@ -1780,6 +1847,72 @@ mod tests {
         }
         assert!(v.editing.is_none(), "Enter ended the edit");
         assert!(!acts.iter().any(|a| matches!(a, Action::Edit(..))), "nothing was typed");
+    }
+
+    #[test]
+    fn esc_on_an_open_choice_list_is_not_for_the_canvas() {
+        let (_e, mut v, jp, _) = sheet();
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let r0 = v.ord[0] as usize;
+        v.active = Some((r0, jp));
+        v.editing = Some(Editing::Choice(r0, jp));
+        let mut canvas = vec![];
+        for f in 0..4 {
+            let mut raw = input(f as f64 / 60.0);
+            if f == 3 {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Escape,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(raw, |ctx| {
+                crate::ui_kit::keys_frame_begin(ctx, false);
+                canvas.push(crate::ui_kit::canvas_owns_keys(ctx));
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    v.show(ui, &th, &[], Units::Metric);
+                });
+            });
+        }
+        assert!(canvas[2] && !canvas[3], "{canvas:?}");
+        assert!(v.editing.is_none(), "the list is closed");
+    }
+
+    /// Enter answers the question lying over the table, not the cell under it.
+    #[test]
+    fn a_question_over_an_open_cell_keeps_what_was_typed() {
+        let (_e, mut v, jp, _) = sheet();
+        let th = Theme::new(ddc_ui::Mode::Light, ddc_ui::Density::Compact);
+        let ctx = ddc_ui::theme::headless_ctx();
+        let r0 = v.ord[0] as usize;
+        v.active = Some((r0, jp));
+        v.editing = Some(Editing::Text(r0, jp, "12".into(), true));
+        let mut acts = vec![];
+        for f in 0..9 {
+            let mut raw = input(f as f64 / 60.0);
+            if f == 4 {
+                raw.events.push(egui::Event::Key {
+                    key: egui::Key::Enter,
+                    physical_key: None,
+                    pressed: true,
+                    repeat: false,
+                    modifiers: egui::Modifiers::NONE,
+                });
+            }
+            let _ = ctx.run(raw, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| acts.extend(v.show(ui, &th, &[], Units::Metric)));
+                if (2..6).contains(&f) {
+                    crate::ui_kit::modal_dialog("t.ask", ctx, |ui| {
+                        ui.label("?");
+                    });
+                }
+            });
+        }
+        assert!(matches!(&v.editing, Some(Editing::Text(_, _, t, _)) if t == "12"), "the cell is still open");
+        assert!(!acts.iter().any(|a| matches!(a, Action::Edit(..))), "nothing was written");
     }
 
     #[test]

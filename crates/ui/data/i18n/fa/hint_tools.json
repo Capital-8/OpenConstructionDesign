@@ -82,6 +82,7 @@
  "status.mass.zero": "فاصله صفر است: وجه را بکشید یا مقدار را تایپ کنید",
  "status.mass.pick_face": "یک وجه از توده را انتخاب کنید",
  "status.mass.pick_element": "یک دیوار، دال، دیوار پرده‌ای یا توده را انتخاب کنید",
+ "status.mass.plan_opened": "محیط در پلان رسم می‌شود، بنابراین نمای پلان باز شد",
  "status.mass.curved": "وجه خمیده را نمی‌توان هل داد یا کشید",
  "status.mass.no_wall_type": "هیچ نوع دیواری در پروژه نیست",
  "name.mass.form": "توده",

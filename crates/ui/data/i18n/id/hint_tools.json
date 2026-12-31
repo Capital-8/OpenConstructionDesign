@@ -82,6 +82,7 @@
  "status.mass.zero": "Jarak nol: seret muka atau ketik nilai",
  "status.mass.pick_face": "Pilih muka massa",
  "status.mass.pick_element": "Pilih dinding, pelat, dinding tirai, atau massa",
+ "status.mass.plan_opened": "Garis luar digambar di denah, jadi tampilan denah dibuka",
  "status.mass.curved": "Muka melengkung tidak dapat didorong atau ditarik",
  "status.mass.no_wall_type": "Tidak ada tipe dinding di proyek",
  "name.mass.form": "Massa",

@@ -82,6 +82,7 @@
  "status.mass.zero": "Afstand is nul: sleep het vlak of typ een waarde",
  "status.mass.pick_face": "Kies een vlak van een massa",
  "status.mass.pick_element": "Kies een wand, vloer, gordijngevel of massa",
+ "status.mass.plan_opened": "De omtrek wordt in de plattegrond getekend, daarom is de plattegrond geopend",
  "status.mass.curved": "Een gebogen vlak kan niet worden geduwd of getrokken",
  "status.mass.no_wall_type": "Geen wandtype in het project",
  "name.mass.form": "Massa",

@@ -38,6 +38,8 @@
  "job.dxf.reused": "{n} ब्लॉक पुनः उपयोग हुए",
  "job.dxf.paper": "पेपर लेआउट के {n} ऑब्जेक्ट आयात नहीं किए गए",
  "job.dxf.array_limit": "ब्लॉक ऐरे की {n} प्रतियाँ आयात नहीं की गईं: एक ड्रॉइंग में बहुत अधिक",
+ "job.dxf.layers_off": "फ़ाइल में बंद {n} लेयर अपने ऑब्जेक्ट सहित आयात हुईं: {list}",
+ "job.dxf.attrs_hidden": "{n} छिपे एट्रिब्यूट डेटा के रूप में रखे गए",
  "job.dxf.dropped": "आयात नहीं हुए: {list}",
  "job.dxf.kind.spline": "स्पलाइन",
  "job.dxf.kind.ellipse": "दीर्घवृत्त",

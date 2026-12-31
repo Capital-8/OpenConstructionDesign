@@ -6,6 +6,7 @@
 //! rebound silently. A different hash shows a strip with Update model / Compare / Ignore this
 //! version. Nothing here changes the model without a click.
 
+use crate::fault::Said as _;
 use crate::off_why::Why as _;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -694,7 +695,7 @@ fn apply_update(a: &mut EditorApp, pl: Arc<ddc_io::ifc::Plan>, source: &str) {
         Err(e) => {
             a.ed.status = Some(
                 a.sh.cat
-                    .tf("src.status.failed", &[("error", &e.to_string())]),
+                    .tf("src.status.failed", &[("error", &e.in_words())]),
             );
         }
     }

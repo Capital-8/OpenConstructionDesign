@@ -122,9 +122,21 @@ pub(crate) fn stated_len(text: &str, u: Units, mark: DecimalMark) -> Option<f64>
     best.map(|b| b.1)
 }
 
-/// The words of a markup with its lengths in the project units (a sheet's are paper mm).
+/// The scale a sheet's dimension check was made at: its words hold the real size, `stated` the
+/// size on paper.
+fn check_scale(m: &Markup, u: Units) -> Option<f64> {
+    let paper = m.stated.filter(|s| *s > 0.0)?;
+    let k = stated_len(&m.text, u, crate::units::ui_decimal_mark())? * 1000.0 / paper;
+    ((k - 1.0).abs() > 1e-3).then_some(k)
+}
+
+/// The words of a markup with its lengths in the project units (a sheet's are paper mm, those of
+/// a dimension check over a view are real).
 pub(crate) fn label(m: &Markup, u: Units) -> String {
     let on_sheet = matches!(m.space, MarkupSpace::Sheet(_));
+    if let Some(k) = check_scale(m, u).filter(|_| on_sheet && m.kind == MarkupKind::DimCheck) {
+        return m.label(|v| format_length(v * k / 1000.0, u));
+    }
     m.label(|v| match (on_sheet, u) {
         (true, Units::Metric) => format!("{v:.1}"),
         (true, Units::Imperial) => format_length(v / 1000.0, u),
@@ -231,7 +243,7 @@ pub fn view_frame(
     let ppm = f64::from((ex - o).length()).max(1e-9);
     let to_m = |p: Pos2| [f64::from(p.x - o.x) / ppm, f64::from(o.y - p.y) / ppm, 0.0];
     let resp = ui.interact(rect, ui.id().with("markup_tool"), egui::Sense::click());
-    let keys = !ui.ctx().wants_keyboard_input();
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
     if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         cancel(ed);
         return;
@@ -263,7 +275,7 @@ pub fn frame3d(
     if !armed() {
         return false;
     }
-    let keys = !ui.ctx().wants_keyboard_input();
+    let keys = !crate::shell::pane_focus::keys_taken(ui.ctx());
     if keys && ui.input(|i| i.key_pressed(egui::Key::Escape)) {
         cancel(ed);
         return true;

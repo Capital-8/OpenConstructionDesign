@@ -95,6 +95,7 @@
  "quick.sel.no_prev": "Tidak ada pilihan sebelumnya",
  "quick.sets.name": "Set",
  "quick.sets.empty": "Tidak ada yang disimpan: pilihan kosong",
+ "quick.sets.left": "{n} elemen dari set tidak ditemukan dan dilewati",
  "quick.sets.saved": "Tersimpan “{name}” ({n})",
  "quick.sets.none": "Belum ada set tersimpan",
  "quick.clip.copied": "Parameter disalin",

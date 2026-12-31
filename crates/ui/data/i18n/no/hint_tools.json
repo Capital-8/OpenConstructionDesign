@@ -82,6 +82,7 @@
  "status.mass.zero": "Avstanden er null: dra flaten eller skriv inn en verdi",
  "status.mass.pick_face": "Velg en flate på en masse",
  "status.mass.pick_element": "Velg en vegg, et dekke, en gardinvegg eller en masse",
+ "status.mass.plan_opened": "Omrisset tegnes i plan, derfor ble planvisningen åpnet",
  "status.mass.curved": "En buet flate kan ikke skyves eller trekkes",
  "status.mass.no_wall_type": "Ingen vegg-type i prosjektet",
  "name.mass.form": "Masse",

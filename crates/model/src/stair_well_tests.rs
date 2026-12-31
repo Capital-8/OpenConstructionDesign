@@ -17,6 +17,21 @@ fn building(height: f64) -> (Model, i64, i64, i64) {
     (m, l1, l2, slab)
 }
 
+#[test]
+fn a_stair_left_under_a_floor_is_listed_by_the_model_check() {
+    let (mut m, l1, l2, slab) = building(3.0);
+    let stair = m.add_stair(&StairSpec::straight(l1, l2, (1.0, 1.0), 0.0)).unwrap();
+    let found = |m: &Model| crate::checks::run_all(m, Some(&["stair_headroom_blocked"]), &CheckScope::All, 100).unwrap();
+    assert_eq!(m.last_stair().unwrap(), Some(stair));
+    assert_eq!(m.stairs_blocked(&[stair]).unwrap(), vec![(stair, vec![("slab", slab)])]);
+    assert_eq!(found(&m).len(), 1);
+    let well = m.cut_stair_well(stair, 0.0).unwrap()[0];
+    assert!(m.stairs_blocked(&[stair]).unwrap().is_empty(), "the opening clears the head");
+    assert!(found(&m).is_empty());
+    m.delete_shaft(well).unwrap();
+    assert_eq!(found(&m).len(), 1, "a hand closed the opening again");
+}
+
 fn area(m: &Model, slab: i64) -> f64 {
     m.slab_quantities(slab).unwrap()[0].area
 }

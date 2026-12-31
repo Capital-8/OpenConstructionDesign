@@ -65,6 +65,8 @@
  "v3d.temp.hide": "Pansamantalang nakatago",
  "v3d.temp.isolate": "Pansamantalang nakahiwalay",
  "v3d.msg.no_sel": "Pumili muna ng mga elemento",
+ "v3d.msg.sel_hidden": "Nakatago sa 3D ang napili. Para ibalik: {cmd}",
+ "v3d.msg.waits": "{name}: tatakbo kapag nabuo na ang 3D. Esc para kanselahin",
  "v3d.msg.saved": "Na-save ang 3D view",
  "v3d.msg.deleted": "Nabura ang 3D view",
  "v3d.msg.restored": "Binuksan ang 3D view",

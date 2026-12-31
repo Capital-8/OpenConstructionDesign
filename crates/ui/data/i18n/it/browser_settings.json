@@ -21,6 +21,10 @@
  "browser.level.new": "Nuovo livello…",
  "browser.reset_search": "Cancella ricerca",
  "props.title": "Proprietà",
+ "props.find": "Cerca proprietà",
+ "props.pins.title": "Fissate",
+ "props.pins.pin": "Fissa in alto",
+ "props.pins.unpin": "Rimuovi dall'alto",
  "props.instance": "Istanza",
  "props.type": "Tipo",
  "props.wall": "Muro",
@@ -179,6 +183,10 @@
  "browser.menu.system_props": "Proprietà del sistema",
  "browser.selected": "selezionato: {what}",
  "browser.search_hint": "Cerca nel progetto…",
+ "browser.unused": "Non utilizzati",
+ "browser.type_unused": "non usato",
+ "browser.n_versions": "{n} varianti",
+ "browser.n_in_project": "{n} nel progetto",
  "browser.import_types": "Importa tipi da un altro progetto",
  "job.no_cancel": "Questa fase non può essere interrotta: attendi che finisca",
  "recover.later": "Più tardi",
@@ -198,5 +206,7 @@
  "wall_ext.interior": "Interno",
  "wall_ext.auto": "Automatico",
  "wall_ext.auto_is": "Automatico ({side})",
- "settings.density.touch": "Tocco"
+ "settings.density.touch": "Tocco",
+ "browser.highlight.count": "{name}: elementi {n}, su questo livello {here}",
+ "browser.highlight.zoom": "Zoom su di essi"
 }

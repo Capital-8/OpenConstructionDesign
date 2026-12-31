@@ -265,7 +265,9 @@ pub fn dist_field(
         .width(field_w())
         .show(ui, th);
     let mut changed = false;
-    if out.committed && !out.cancelled {
+    if out.committed && !out.cancelled && text.trim() == crate::units::edit_length_mark(*dist, u, mark) {
+        set_reject(ui, None);
+    } else if out.committed && !out.cancelled {
         let (v, why) = commit_dist_mark(*dist, &text, u, mark);
         changed = v != *dist;
         *dist = v;

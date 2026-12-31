@@ -1,4 +1,5 @@
 {
+ "recover.old_lead": "Need muudatused on failist vanemad: fail salvestati pärast neid. Taastamisel avanevad need eraldi koopiana, fail jääb muutmata.",
  "recover.untitled_note": "Seda projekti pole kunagi salvestatud",
  "recover.file_missing": "Projekti faili ei leitud",
  "recover.banner": "Leiti {name} jaoks varasemast seansist salvestamata töö",

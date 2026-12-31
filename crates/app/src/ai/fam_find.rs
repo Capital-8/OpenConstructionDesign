@@ -305,7 +305,7 @@ fn unit(k: Kind) -> &'static str {
 }
 
 /// "Width 1.4 m [0.6..2.4]": the value the family starts from and its allowed range.
-fn param_row(f: &Family, p: &Param) -> String {
+pub(super) fn param_row(f: &Family, p: &Param) -> String {
     let def = match &p.default {
         Value::Num(x) => fmt::num(*x).to_string(),
         Value::Text(t) => t.clone(),
