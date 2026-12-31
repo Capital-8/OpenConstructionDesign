@@ -6891,5 +6891,8 @@
 "pe.discard_q": "4528079b",
 "pe.discard": "39fab6b4",
 "pe.keep": "563d6977",
-"pe.which_family": "91c90457"
+"pe.which_family": "91c90457",
+"props.pins.title": "4d1e6d40",
+"props.pins.pin": "a8b69d04",
+"props.pins.unpin": "9f2d369d"
 }

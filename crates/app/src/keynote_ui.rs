@@ -85,9 +85,8 @@ pub fn props(ui: &mut egui::Ui, ed: &mut Editor, ru: bool) {
     };
     let Some(st) = st else { return };
     let t = |k: &'static str| crate::tr_str(ru, k);
-    if !kit::heading(ui, t("keynote.props")) {
-        return;
-    }
+    let Some(mut rows_ui) = kit::section(ui, t("keynote.props")) else { return };
+    let ui = rows_ui.ui();
     if st.table.is_empty() {
         kit::hint(ui, t("keynote.empty"));
         return;

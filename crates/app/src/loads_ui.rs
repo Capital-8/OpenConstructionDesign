@@ -563,9 +563,8 @@ pub fn props(ui: &mut egui::Ui, cat: &Catalog, ed: &mut Editor) {
     if selected.is_empty() {
         return;
     }
-    if !ui_kit::heading(ui, &cat.t("struct_loads.title")) {
-        return;
-    }
+    let Some(mut rows_ui) = ui_kit::section(ui, &cat.t("struct_loads.title")) else { return };
+    let ui = rows_ui.ui();
     let (rows, cases) = all(ed);
     let mine: Vec<LoadRow> = rows
         .iter()

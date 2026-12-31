@@ -2285,9 +2285,8 @@ pub fn show_multi(ui: &mut egui::Ui, ed: &mut Editor, sels: &[Sel]) -> bool {
         let kind = tr(&format!("geom_props.kind.{table}"), &[]);
         let n = ids.len().to_string();
         let head = tr("geom_props.head", &[("kind", kind.as_str()), ("n", n.as_str())]);
-        if !ui_kit::heading(ui, &head) {
-            continue;
-        }
+        let Some(mut rows_ui) = ui_kit::section_keyed(ui, &format!("geom_props.head.{table}"), &head, None) else { continue };
+        let ui = rows_ui.ui();
         ui_kit::props(ui, &format!("geom.multi.{table}"), |ui| {
             for (r, common) in vals {
                 if let Some(v) = multi_row(ui, shown, r, ids, *common) {

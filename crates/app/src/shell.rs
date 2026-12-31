@@ -112,6 +112,8 @@ mod ann_nav_tests;
 #[cfg(test)]
 mod nav_keys_tests;
 #[cfg(test)]
+mod pins_tests;
+#[cfg(test)]
 mod nav_space_tests;
 #[cfg(test)]
 mod late_letter_tests;

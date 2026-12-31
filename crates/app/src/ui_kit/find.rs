@@ -60,6 +60,7 @@ pub fn want_slot(ctx: &egui::Context, first: bool) {
 /// the rows scroll: the rows drawn after it are clipped under it.
 pub fn slot(ui: &mut egui::Ui, cat: &Catalog) {
     let Some(Wanted { first }) = ui.data_mut(|d| d.remove_temp(slot_id())) else { return };
+    super::pins::tab(ui);
     let room = ui.available_rect_before_wrap();
     let clip = ui.clip_rect();
     let down = (clip.top() - room.top()).max(0.0);
@@ -86,6 +87,7 @@ pub fn slot(ui: &mut egui::Ui, cat: &Catalog) {
         ui.painter().set(back, egui::Shape::rect_filled(shown, 0.0, ui.visuals().panel_fill));
         ui.set_clip_rect(clip.with_min_y(shown.bottom()));
     }
+    super::pins::slot(ui);
 }
 
 /// The search field above the rows, with the number of the current row and of all found ones.
