@@ -55,6 +55,7 @@ const INERT: &[&str] = &[
     "mep_run",
     "mep_system",
     "site_info",
+    "survey_point",
     "datum_extent",
     "view_def",
     "viewport",

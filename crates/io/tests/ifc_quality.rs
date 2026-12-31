@@ -1912,3 +1912,98 @@ fn opening_etype_door_and_window_types_round_trip() {
         );
     }
 }
+
+/// Two measured points of the house, the second one 20 mm off.
+fn surveyed(edit: &ddc_model::GeoEdit) -> (Model, Vec<ddc_model::SurveyPoint>) {
+    let mut m = house();
+    let truth = SiteProps { north_deg: -12.5, ..site() };
+    let pt = |name: &str, at: (f64, f64, f64), de: f64| {
+        let q = truth.to_map(at);
+        let r = |v: f64| (v * 1000.0).round() / 1000.0;
+        ddc_model::SurveyPoint { name: name.into(), at, real: (r(q.0 + de), r(q.1), r(q.2)) }
+    };
+    let points = vec![pt("SP 1", (0.0, 0.0, 0.0), 0.0), pt("", (8.0, 6.0, 3.2), 0.02)];
+    m.set_survey(&points, edit).unwrap();
+    (m, points)
+}
+
+fn near3(a: (f64, f64, f64), b: (f64, f64, f64), what: &str) {
+    let d = (a.0 - b.0).abs().max((a.1 - b.1).abs()).max((a.2 - b.2).abs());
+    assert!(d < 1e-6, "{what}: {a:?} / {b:?}");
+}
+
+#[test]
+fn survey_points_and_georeference_come_back_in_every_schema_and_unit() {
+    use ddc_io::ifc::LengthUnit;
+    let edit = ddc_model::GeoEdit { scale: Some(0.9996), ..Default::default() };
+    let (m, points) = surveyed(&edit);
+    let want = m.site().unwrap();
+    for schema in [IfcSchema::Ifc2x3, IfcSchema::Ifc4, IfcSchema::Ifc4x3] {
+        for unit in [LengthUnit::Metre, LengthUnit::Millimetre] {
+            let what = format!("{schema:?} {unit:?}");
+            let o = IfcOptions { length_unit: Some(unit), ..opts(schema) };
+            let first = export_ifc_with(&m, &o).unwrap().0;
+            assert_eq!(count_text(&first, "'DDC_SurveyPoints'"), 1, "{what}");
+            let mut back = Model::open(":memory:").unwrap();
+            import_ifc(&mut back, first.as_bytes()).unwrap();
+            // and once more: nothing doubles or drifts
+            let second = export_ifc_with(&back, &o).unwrap().0;
+            assert_eq!(count_text(&second, "'DDC_SurveyPoints'"), 1, "{what}");
+            assert_eq!(count_text(&second, "'ePSet_MapConversion'"), usize::from(schema == IfcSchema::Ifc2x3), "{what}");
+            let mut again = Model::open(":memory:").unwrap();
+            import_ifc(&mut again, second.as_bytes()).unwrap();
+            for b in [&back, &again] {
+                let s = b.site().unwrap();
+                near3(s.base, want.base, &what);
+                assert!((s.north_deg - want.north_deg).abs() < 1e-9 && (s.scale - 0.9996).abs() < 1e-9, "{what}: {s:?}");
+                assert_eq!((&s.crs_code, &s.crs_name), (&want.crs_code, &want.crs_name), "{what}");
+                let got = b.survey_points().unwrap();
+                assert_eq!(got.len(), 2, "{what}");
+                for (g, p) in got.iter().zip(&points) {
+                    assert_eq!(g.name, p.name, "{what}");
+                    near3(g.at, p.at, &what);
+                    near3(g.real, p.real, &what);
+                }
+            }
+        }
+    }
+}
+
+fn count_text(t: &str, s: &str) -> usize {
+    t.matches(s).count()
+}
+
+#[test]
+fn survey_points_of_a_file_need_its_georeference_and_undo_with_the_import() {
+    let (m, _) = surveyed(&ddc_model::GeoEdit::default());
+    let t = exported(&m);
+    // a project with a site of its own keeps it, and points of another site do not join it
+    let mut own = Model::open(":memory:").unwrap();
+    own.set_site(&SiteProps { crs_code: "EPSG:2056".into(), base: (2_600_000.0, 1_200_000.0, 500.0), ..Default::default() }).unwrap();
+    import_ifc(&mut own, t.as_bytes()).unwrap();
+    assert!(own.survey_points().unwrap().is_empty());
+    let mut fresh = Model::open(":memory:").unwrap();
+    import_ifc(&mut fresh, t.as_bytes()).unwrap();
+    assert_eq!(fresh.survey_points().unwrap().len(), 2);
+    fresh.undo().unwrap();
+    assert!(fresh.survey_points().unwrap().is_empty());
+    assert_eq!(fresh.site().unwrap(), SiteProps::default());
+}
+
+#[test]
+fn a_map_conversion_reads_the_same_whether_its_scale_holds_the_unit_or_not() {
+    use ddc_io::ifc::LengthUnit;
+    let (m, _) = surveyed(&ddc_model::GeoEdit::default());
+    let o = IfcOptions { length_unit: Some(LengthUnit::Millimetre), ..opts(IfcSchema::Ifc4) };
+    let t = export_ifc_with(&m, &o).unwrap().0;
+    let line = t.lines().find(|l| l.contains("=IFCMAPCONVERSION(")).unwrap();
+    let (head, _) = line.rsplit_once(',').unwrap();
+    for scale in ["0.001", "1.", "$"] {
+        let file = t.replace(line, &format!("{head},{scale});"));
+        let mut back = Model::open(":memory:").unwrap();
+        import_ifc(&mut back, file.as_bytes()).unwrap();
+        let s = back.site().unwrap();
+        assert_eq!(s.scale, 1.0, "scale {scale}");
+        near3(s.base, m.site().unwrap().base, scale);
+    }
+}

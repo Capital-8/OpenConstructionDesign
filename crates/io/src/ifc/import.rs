@@ -684,6 +684,8 @@ pub struct Plan {
     pub project_info: Option<ddc_model::ProjectInfo>,
     /// Coordinate system and base point of the file's map conversion, when it has one.
     pub site_crs: Option<ddc_model::SiteProps>,
+    /// Model points with known real coordinates.
+    pub survey: Vec<ddc_model::SurveyPoint>,
     /// The file this plan was read from (path, content hash, stat): recorded as the source.
     pub file: Option<IfcFile>,
     pub report: ImportReport,
@@ -1896,6 +1898,7 @@ pub(crate) fn plan_into(f: &StepFile, mut sink: Option<&mut spool::Sink>) -> Res
     pl.project_props = props::georef(f, &units);
     pl.project_info = project::read(f);
     pl.site_crs = props::site_crs(f, &units);
+    pl.survey = props::survey_points(f, &units);
     // storey of a product: its container, else the container of the assembly it belongs to
     let storey_of = |id: u32| -> Option<usize> {
         let mut cur = id;
@@ -5398,6 +5401,7 @@ pub(in crate::ifc) fn apply_project_info(
 ) -> Result<(), ddc_model::Error> {
     if let Some(found) = &pl.site_crs {
         ddc_model::fill_site_in_batch(db, snaps, found)?;
+        ddc_model::fill_survey_in_batch(db, snaps, &pl.survey)?;
     }
     let Some(file) = &pl.project_info else {
         return Ok(());

@@ -367,6 +367,7 @@ mod struct_views;
 mod structure;
 mod topo;
 mod site_ctx;
+mod survey_point;
 pub mod true_north;
 mod type_catalog;
 pub mod type_pick;
@@ -839,6 +840,7 @@ pub use member_cross::{segment_nearest, Crossing};
 pub use structure::LIMITS_ROOMS as COLUMN_LIMITS_ROOMS;
 pub use structure::{standard_member_type, standard_slab_type, BeamJoin, BeamSpec, ColumnSpec, MemberQuantity};
 pub use site_ctx::{SiteLayerInfo, SiteLayerNew, MAX_LAYER_BYTES};
+pub use survey_point::{fill_survey_in_batch, site_of, SurveyError, SurveyPoint, MIN_BASELINE};
 pub use topo::{
     crs_code_valid, fill_site_in_batch, suggest_utm, take_north_in_batch, GeoEdit, PadReport, PadSpec, SiteProps, TopoBuilt,
     TopoPiece, TopoRegion, TopoSpec, MAP_TERRAIN,

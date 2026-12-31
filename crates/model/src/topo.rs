@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS site_info(id INTEGER PRIMARY KEY CHECK(id = 1), name 
 /// system `crs_*` (files from steps 25-46 get empty values).
 pub(crate) fn migrate(db: &Connection) -> Result<(), Error> {
     db.execute_batch(DDL)?;
+    db.execute_batch(crate::survey_point::DDL)?;
     for col in ["crs_code", "crs_name", "crs_vertical"] {
         let have: i64 = db.query_row(
             "SELECT count(*) FROM pragma_table_info('site_info') WHERE name=?1",

@@ -262,6 +262,7 @@ pub(super) const EXCLUDED: &[(&str, &str)] = &[
     ("view_phase", "project level"),
     ("param", "project level"),
     ("site_info", "project level"),
+    ("survey_point", "project level"),
     ("fam_doc", "family editor document"),
     (
         "d_attdef",

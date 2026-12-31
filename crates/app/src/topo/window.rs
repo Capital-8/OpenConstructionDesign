@@ -123,7 +123,7 @@ pub fn surface_state(surfaces: usize, built: bool, has_error: bool) -> SurfaceSt
 }
 
 /// One numeric row: the value is shown as `value * scale`.
-struct NumSpec<'a> {
+pub(super) struct NumSpec<'a> {
     key: &'a str,
     scale: f64,
     decimals: usize,
@@ -135,7 +135,7 @@ struct NumSpec<'a> {
 
 impl<'a> NumSpec<'a> {
     /// Length in model metres, shown in the project unit.
-    fn len(cat: &Catalog, key: &'a str, lu: LenUnit, step_m: f64, min_m: f64) -> Self {
+    pub(super) fn len(cat: &Catalog, key: &'a str, lu: LenUnit, step_m: f64, min_m: f64) -> Self {
         Self {
             key,
             scale: lu.scale(),
@@ -147,7 +147,7 @@ impl<'a> NumSpec<'a> {
         }
     }
     /// Plain number with a fixed unit text.
-    fn plain(key: &'a str, decimals: usize, step: f64, unit: String) -> Self {
+    pub(super) fn plain(key: &'a str, decimals: usize, step: f64, unit: String) -> Self {
         Self {
             key,
             scale: 1.0,
@@ -166,12 +166,12 @@ impl<'a> NumSpec<'a> {
 }
 
 /// A line of explaining text in the body of the window, wrapped, in the weak colour.
-fn note(ui: &mut egui::Ui, text: impl Into<String>) {
+pub(super) fn note(ui: &mut egui::Ui, text: impl Into<String>) {
     let weak = kit::weak(ui);
     ui.label(egui::RichText::new(text.into()).color(weak));
 }
 
-fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f64) {
+pub(super) fn num_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, s: &NumSpec, v: &mut f64) {
     let label = cat.t(s.key);
     let nf = NumberFormat::for_lang(cat.lang);
     kit::labeled_row_id(ui, &label, |ui, lid| {
@@ -199,7 +199,7 @@ fn count_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, v: &mut u3
     *v = f.round().clamp(f64::from(lo), f64::from(hi)) as u32;
 }
 
-fn text_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, buf: &mut String) {
+pub(super) fn text_row(ui: &mut egui::Ui, th: &Theme, cat: &Catalog, key: &str, buf: &mut String) {
     let label = cat.t(key);
     kit::labeled_row_id(ui, &label, |ui, lid| {
         TextField::new(buf)
@@ -247,6 +247,21 @@ pub struct SiteBuf {
     pub crs_vertical: String,
 }
 
+impl SiteBuf {
+    pub fn of(s: ddc_model::SiteProps) -> Self {
+        SiteBuf {
+            name: s.name,
+            north: s.north_deg,
+            base: [s.base.0, s.base.1, s.base.2],
+            lat: s.latitude,
+            lon: s.longitude,
+            crs_code: s.crs_code,
+            crs_name: s.crs_name,
+            crs_vertical: s.crs_vertical,
+        }
+    }
+}
+
 /// Pending terrain-property edits until "Apply".
 #[derive(Clone, Debug, PartialEq)]
 pub struct PropsBuf {
@@ -263,8 +278,11 @@ pub fn window(app: &mut EditorApp, ctx: &egui::Context) {
     if app.ed.topo.import.is_some() {
         import_window(app, ctx);
     }
-    if app.ed.topo.tool.is_some() {
+    if app.ed.topo.tool.is_some_and(|t| t != Tool::Survey) {
         tool_window(app, ctx);
+    }
+    if app.ed.topo.survey.open {
+        super::survey::window(app, ctx);
     }
     if app.ed.topo.window_open {
         site_window(app, ctx);
@@ -329,7 +347,7 @@ fn tool_window(app: &mut EditorApp, ctx: &egui::Context) {
                     let s = NumSpec::len(cat, "topo.opt.flat_z", lu, 0.05, f64::NEG_INFINITY);
                     num_row(ui, &th, cat, &s, &mut o.flat_z);
                 }
-                Tool::Boundary => {}
+                Tool::Boundary | Tool::Survey => {}
                 Tool::Edit => {
                     ui.label(cat.t("topo.opt.edit_help"));
                 }
@@ -378,28 +396,7 @@ pub(super) fn sync_fields(ed: &mut Editor, typing: bool) {
 }
 
 fn read_site(ed: &Editor) -> SiteBuf {
-    match ed.model.site().ok() {
-        Some(s) => SiteBuf {
-            name: s.name,
-            north: s.north_deg,
-            base: [s.base.0, s.base.1, s.base.2],
-            lat: s.latitude,
-            lon: s.longitude,
-            crs_code: s.crs_code,
-            crs_name: s.crs_name,
-            crs_vertical: s.crs_vertical,
-        },
-        None => SiteBuf {
-            name: String::new(),
-            north: 0.0,
-            base: [0.0; 3],
-            lat: 0.0,
-            lon: 0.0,
-            crs_code: String::new(),
-            crs_name: String::new(),
-            crs_vertical: String::new(),
-        },
-    }
+    SiteBuf::of(ed.model.site().unwrap_or_default())
 }
 
 fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
@@ -714,7 +711,7 @@ fn site_window(app: &mut EditorApp, ctx: &egui::Context) {
     }
 }
 
-fn report(ed: &mut crate::editor::Editor, r: Result<(), ddc_model::Error>, ok: &str) {
+pub(super) fn report(ed: &mut crate::editor::Editor, r: Result<(), ddc_model::Error>, ok: &str) {
     match r {
         Ok(()) => super::say(ed, ok),
         Err(e) => super::say_err(ed, &e),

@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 
-use super::post::{add_pset, Emit, Put};
+use super::post::{add_pset, add_pset_in, Emit, Put};
 use super::schema_guard;
 use crate::ifc::reader::{refs_of, StepFile, Value};
 use crate::ifc::schema_spec::IfcSchema;
@@ -859,7 +859,9 @@ fn georef_psets(f: &StepFile, e: &mut Emit, oh: u32) {
     props.push(("Scale", format!("IFCREAL({})", real(num(7).unwrap_or(1.0)))));
     let Some(Value::Str(guid)) = f.args(site).first() else { return };
     let own = format!("#{oh}");
-    add_pset(e, &own, &format!("pset:ePSet_MapConversion:{guid}"), "ePSet_MapConversion", &props, site);
+    // the numbers are in the map unit, also in a file of another project unit
+    let map_unit = m.get(1).and_then(Value::as_ref).and_then(|c| f.args(c).get(6).and_then(Value::as_ref));
+    add_pset_in(e, &own, &format!("pset:ePSet_MapConversion:{guid}"), "ePSet_MapConversion", &props, map_unit, site);
     if let Some(crs) = m.get(1).and_then(Value::as_ref) {
         let c = f.args(crs);
         let txt = |i: usize| match c.get(i) {

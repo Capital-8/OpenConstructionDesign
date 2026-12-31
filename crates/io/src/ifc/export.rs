@@ -688,6 +688,7 @@ fn run(model: &Model, step: Step) -> Result<(Step, guids::Guids), String> {
         0,
         &[r(site), list(&[building])],
     );
+    topo::survey_pset(&mut c, model, site);
     for w in topo::site_elements(&mut c, model, site, site_pl, body_ctx, q_units)? {
         eprintln!("ifc export: {w}");
     }
