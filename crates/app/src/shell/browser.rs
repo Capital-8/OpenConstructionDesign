@@ -795,6 +795,7 @@ pub fn save_params(ed: &mut crate::editor::Editor, d: &Draft, c: &Catalog) -> bo
     match ed.run_op(f) {
         Ok(()) => {
             ed.status = Some(c.tf("browser.params_saved", &[("name", d.family.as_str())]));
+            crate::shell::highlight::flash(ed, vec![Act::Comp(fid, 0)]);
             true
         }
         Err(e) => {

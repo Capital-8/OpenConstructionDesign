@@ -418,6 +418,11 @@ pub fn apply(ed: &mut Editor, d: &mut WallTypeDraft, ru: bool) -> bool {
         },
         &[("name", d.name.trim()), ("n", n.as_str())],
     ));
+    let fam = match d.kind {
+        Layered::Wall => super::type_dialog::Fam::Wall,
+        Layered::Slab => super::type_dialog::Fam::Slab,
+    };
+    crate::shell::highlight::flash(ed, vec![super::browser::Act::Type(fam, d.id)]);
     true
 }
 

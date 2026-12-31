@@ -878,6 +878,7 @@ fn apply_loose(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
                 let st = d.structure;
                 *d = TypeDraft::load(&ed.model, d.fam, id, u);
                 d.structure = st;
+                flash(ed, d.fam, id);
             }
             true
         }
@@ -886,6 +887,15 @@ fn apply_loose(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
             false
         }
     }
+}
+
+/// Marks the elements of the changed type for a moment.
+fn flash(ed: &Editor, fam: Fam, id: i64) {
+    let row = match fam {
+        Fam::Mep => super::browser::Act::System(id),
+        _ => super::browser::Act::Type(fam, id),
+    };
+    crate::shell::highlight::flash(ed, vec![row]);
 }
 
 /// Apply the draft: one model operation; the draft is reloaded from the model.
@@ -909,6 +919,7 @@ pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
                     let st = d.structure;
                     *d = TypeDraft::load(&ed.model, d.fam, d.id, u);
                     d.structure = st;
+                    flash(ed, d.fam, d.id);
                 }
                 d.error = None;
                 true
@@ -930,6 +941,7 @@ pub fn apply(ed: &mut Editor, d: &mut TypeDraft, ru: bool) -> bool {
                 let st = d.structure;
                 *d = TypeDraft::load(&ed.model, d.fam, d.id, u);
                 d.structure = st;
+                flash(ed, d.fam, d.id);
                 true
             }
             Err(e) => {
@@ -2084,7 +2096,9 @@ mod tests {
         click(&mut e, &mut d, "Apply (elements: 3)");
         assert!(d.ask_pinned.is_some(), "nothing is written before the question");
         assert!(d.dirty(&e.model));
+        crate::shell::highlight::clear();
         click(&mut e, &mut d, "Without pinned");
+        assert!(crate::shell::highlight::active(), "the moved walls flash");
         assert_eq!(type_of(&e, walls[0]), wt, "the pinned wall keeps its type");
         let copy = type_of(&e, walls[1]);
         assert!(copy != wt && type_of(&e, walls[2]) == copy, "the others moved to one copy");
