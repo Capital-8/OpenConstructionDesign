@@ -96,7 +96,7 @@ fn a_pinned_wall_height_edits_and_undoes_with_its_section_closed() {
     w.select(1);
     let was = w.heights();
     let row = w.names("Height")[0];
-    w.click(Pos2::new(row.left() - 6.0, row.center().y));
+    w.click(Pos2::new(row.left() - 3.0, row.center().y));
     assert_eq!(w.a.prefs.props_pins.len(), 1, "{:?}", w.a.prefs.props_pins);
     assert!(w.a.prefs.props_pins[0].ends_with(">props.height"), "{:?}", w.a.prefs.props_pins);
     let key = super::prop_head::section_key("wall", "props.instance");
@@ -115,4 +115,48 @@ fn a_pinned_wall_height_edits_and_undoes_with_its_section_closed() {
     assert_eq!(w.heights(), [2.8, 2.8]);
     w.a.ed.undo();
     assert_eq!(w.heights(), was, "one undo for both");
+}
+
+/// The pin and the edge that sizes the panel share the margin beside the rows, on either side of
+/// the window and in both reading directions.
+#[test]
+fn the_pin_and_the_edge_of_the_panel_keep_apart() {
+    use super::dock_place::{panel_id, Spot, Which};
+    use ddc_ui::Lang;
+    for lang in [Lang::En, Lang::Ar] {
+        for spot in [Spot::Left, Spot::Right] {
+            let at = format!("{lang:?} {spot:?}");
+            let mut w = Win::new();
+            w.a.prefs.path = None;
+            w.a.sh.cat = ddc_ui::i18n::Catalog::new(lang);
+            w.a.prefs.props_place = spot.key().into();
+            w.select(1);
+            let id = egui::Id::new(panel_id(Which::Props, spot));
+            let panel = |w: &Win| egui::panel::PanelState::load(&w.ctx, id).expect("the panel is drawn").rect;
+            let was = panel(&w);
+            let y = w.names(&crate::tr("props.height", &[]))[0].center().y;
+            let grab = w.ctx.style().interaction.resize_grab_radius_side;
+
+            w.click(Pos2::new(was.left() + grab + 0.5, y));
+            assert_eq!(w.a.prefs.props_pins.len(), 1, "{at}: pinned at the outer edge of the button");
+            assert_eq!(panel(&w), was, "{at}: the width stays");
+            w.a.prefs.props_pins.clear();
+            w.idle();
+
+            let (edge, inward) = if spot == Spot::Left { (was.right(), -1.0) } else { (was.left(), 1.0) };
+            let from = Pos2::new(edge + inward * (grab - 0.5), y);
+            let to = Pos2::new(edge - inward * 60.0, y);
+            w.frame(vec![Event::PointerMoved(from)], Modifiers::NONE);
+            w.frame(vec![], Modifiers::NONE);
+            let button = |pos, pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            w.frame(vec![button(from, true)], Modifiers::NONE);
+            w.frame(vec![Event::PointerMoved(to)], Modifiers::NONE);
+            w.frame(vec![], Modifiers::NONE);
+            w.frame(vec![button(to, false)], Modifiers::NONE);
+            w.idle();
+            assert!((panel(&w).width() - was.width() - 60.0).abs() < 2.0, "{at}: {} from {}", panel(&w).width(), was.width());
+            assert!(w.a.prefs.props_pins.is_empty(), "{at}: nothing is pinned by the edge");
+        }
+    }
+    crate::set_ui_lang(Lang::En);
 }

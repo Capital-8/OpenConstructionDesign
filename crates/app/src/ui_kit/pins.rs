@@ -12,8 +12,8 @@ use std::collections::HashSet;
 
 /// The margin the panel keeps beside its rows.
 const GUTTER: f32 = space::MD;
-/// The button in it; the rest is the edge that sizes the panel.
-const BUTTON: f32 = 10.0;
+/// The button reaches this far over the start of the name.
+const OVER: f32 = 3.0;
 const PINNED_ROW: &str = "ddc.kv.pinned";
 
 /// A pin as this frame compares it: with the texts of the current language.
@@ -357,7 +357,7 @@ fn paint_pin(p: &egui::Painter, c: egui::Pos2, col: egui::Color32, full: bool) {
         p.rect_filled(head, 1.0, col);
     }
     p.rect_stroke(head, 1.0, line, egui::StrokeKind::Middle);
-    p.hline(c.x - 3.5..=c.x + 3.5, c.y + 1.0, line);
+    p.hline(c.x - 3.0..=c.x + 3.0, c.y + 1.0, line);
     p.vline(c.x, c.y + 1.0..=c.y + 5.0, line);
 }
 
@@ -369,7 +369,9 @@ pub(super) fn mark(ui: &mut egui::Ui, label: &egui::Response, below: f32) {
     let h = super::row_h(ui);
     let y = label.rect.center().y;
     let left = ui.max_rect().left();
-    let hit = Rect::from_min_max(egui::pos2(left - BUTTON, y - h / 2.0), egui::pos2(left, y + h / 2.0));
+    // the outer part of the margin is the edge that sizes the panel
+    let outer = left - GUTTER + ui.style().interaction.resize_grab_radius_side;
+    let hit = Rect::from_min_max(egui::pos2(outer, y - h / 2.0), egui::pos2(left + OVER, y + h / 2.0));
     let line = Rect::from_min_max(hit.min, egui::pos2(ui.max_rect().right(), hit.bottom() + below));
     let clip = ui.clip_rect();
     // the margin lies outside the clip of the scrolled rows
@@ -390,7 +392,7 @@ pub(super) fn mark(ui: &mut egui::Ui, label: &egui::Response, below: f32) {
             (_, true) => v.selection.stroke.color,
             _ => super::weak(ui),
         };
-        paint_pin(ui.painter(), hit.center(), col, pinned);
+        paint_pin(ui.painter(), egui::pos2((outer + left) / 2.0, y), col, pinned);
         ui.set_clip_rect(clip);
         turn = r.on_hover_text(ddc_ui::rtl::display(&text)).clicked();
     }
