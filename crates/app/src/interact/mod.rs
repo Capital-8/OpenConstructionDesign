@@ -377,6 +377,8 @@ impl Interaction {
         if let Some(s) = &ed.ix.session {
             s.preview(&Cx { ed, now_ms: ed.ix.now_ms }, &mut out);
         }
+        // what an open type window would change
+        out.0.extend(crate::shell::panels::live_preview::prims());
         out
     }
 }

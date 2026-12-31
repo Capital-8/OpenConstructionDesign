@@ -1139,6 +1139,7 @@ pub fn window(
     };
     let (mut all, mut loose, mut keep_editing) = (false, false, false);
     let impact = counted(ctx, ed, d, u);
+    super::live_preview::clear_walls();
     // the full name stays in the Name field below; a long one must not widen the title bar
     let title = format!(
         "{} — {}: {}",
@@ -1425,6 +1426,13 @@ pub fn window(
     if !keep {
         set_pending(ctx, None);
         return false;
+    }
+    // the walls at their new thickness, before anything is written
+    if keep && d.fam == Fam::Wall {
+        let was: f64 = d.orig.iter().map(|l| l.1).sum();
+        if let Some(t) = d.total(u).filter(|t| *t > 0.0 && (*t - was).abs() > 1e-6) {
+            super::live_preview::walls(ed.wall_type_ghost(d.id, t));
+        }
     }
     // an open question keeps being asked until it is answered
     if let Some(t) = switch.or_else(|| pending(ctx)) {

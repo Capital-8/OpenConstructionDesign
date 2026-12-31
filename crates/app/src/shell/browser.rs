@@ -193,7 +193,7 @@ fn params_picker(ctx: &egui::Context, ed: &Editor, ru: bool, names: Vec<String>)
 }
 
 /// The project family with the type sizes it holds now: the definition keeps only those it was loaded with.
-fn stored_family(m: &Model, fid: i64) -> Result<ddc_geom::component::Family, ddc_model::Error> {
+pub(super) fn stored_family(m: &Model, fid: i64) -> Result<ddc_geom::component::Family, ddc_model::Error> {
     let mut f = m.family(fid)?;
     f.types = m
         .comp_types(fid)?
@@ -623,6 +623,7 @@ pub fn load_family(ed: &mut crate::editor::Editor, name: &str, c: &Catalog) -> b
 }
 
 fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Catalog, u: Units, mut d: Draft) {
+    super::live_preview::clear_family();
     let st = params_status(&ed.model, &d, cat);
     let keep = match param_editor::window(ctx, theme, u, &mut d, &st) {
         None => Some(d),
@@ -643,6 +644,9 @@ fn params_window(ctx: &egui::Context, ed: &mut Editor, theme: &Theme, cat: &Cata
         }
         Some(param_editor::Outcome::Cancel) => None,
     };
+    if let Some(d) = keep.as_ref().filter(|_| st.dirty) {
+        super::live_preview::family(ed, d, cat);
+    }
     with(|s| s.params = keep);
 }
 
@@ -670,13 +674,13 @@ fn params_status(m: &Model, d: &Draft, c: &Catalog) -> param_editor::Status {
 
 /// What the parameter editor changed: parameter lines, and per type the cells that differ.
 #[derive(Default)]
-struct ParamSave {
-    params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
+pub(super) struct ParamSave {
+    pub(super) params: Vec<(String, ddc_geom::component::Kind, bool, String)>,
     /// Type name, the parameters whose cell changed, their new values (none: the default again).
-    types: Vec<(String, Vec<String>, Vec<(String, ddc_geom::component::Value)>)>,
+    pub(super) types: Vec<(String, Vec<String>, Vec<(String, ddc_geom::component::Value)>)>,
 }
 
-fn save_plan(f: &ddc_geom::component::Family, d: &Draft, c: &Catalog) -> Result<ParamSave, String> {
+pub(super) fn save_plan(f: &ddc_geom::component::Family, d: &Draft, c: &Catalog) -> Result<ParamSave, String> {
     let base = Draft::from_family(f);
     let refused = |name: &str| c.tf("pe.rename_refused", &[("name", name)]);
     // rows are only ever added: the ones before keep their place, so a changed name is a rename
@@ -871,10 +875,14 @@ pub(crate) fn on_model_reset() {
         s.params_pick = None;
         s.drafts_memo = None;
     });
+    super::live_preview::clear_family();
+    super::live_preview::clear_walls();
 }
 
 /// Discard on the project question: both windows close without writing, as Cancel does.
 pub(crate) fn discard_drafts() {
+    super::live_preview::clear_family();
+    super::live_preview::clear_walls();
     with(|s| {
         s.type_dlg = None;
         s.params = None;
@@ -3002,6 +3010,61 @@ mod tests {
         frame(vec![btn(false)]);
         assert_eq!(with(|s| s.params.take()).map(|d| d.family), Some(names[1].clone()));
         assert!(with(|s| s.params_pick.is_none()));
+    }
+
+    #[test]
+    fn a_typed_size_is_drawn_before_apply_and_gone_after_discard() {
+        use egui::{Event, Modifiers, PointerButton};
+        let mut e = Editor::new_in_memory().unwrap();
+        let c = Catalog::new(Lang::En);
+        let f = ddc_model::library().unwrap().into_iter().next().unwrap();
+        assert!(load_family(&mut e, &f.name, &c));
+        let fid = e.model.family_id(&f.name).unwrap().unwrap();
+        let (t, type_name) = {
+            let t = &e.model.comp_types(fid).unwrap()[0];
+            (t.0, t.1.clone())
+        };
+        for i in 0..3 {
+            e.model.add_component(&ddc_model::CompSpec::at(e.level, t, i as f64 * 3.0, 0.0)).unwrap();
+        }
+        let mut d = Draft::from_family(&stored_family(&e.model, fid).unwrap());
+        let cell = d
+            .rows
+            .iter()
+            .position(|r| !r.instance && r.formula.trim().is_empty() && r.kind == ddc_geom::component::Kind::Length)
+            .expect("a type length");
+        d.types.iter_mut().find(|x| x.0 == type_name).unwrap().1[cell] = "1234".into();
+        let step = e.top_entry();
+        super::super::live_preview::clear_walls();
+        with(|s| s.params = Some(d));
+        let (ctx, mut th) = crate::layout_contract::driven_ctx();
+        let mut frame = |e: &mut Editor, events: Vec<Event>| {
+            let theme = ddc_ui::Theme::new(ddc_ui::Mode::Dark, ddc_ui::Density::Compact);
+            let id = egui::Id::new("param_editor");
+            crate::layout_contract::pass_on(&ctx, &mut th, id, (1000.0, 800.0), events, &mut |ctx: &egui::Context| {
+                if let Some(d) = with(|s| s.params.take()) {
+                    params_window(ctx, e, &theme, &c, Units::Metric, d);
+                }
+            })
+        };
+        let mut click = |e: &mut Editor, label: &str| {
+            for _ in 0..4 {
+                frame(e, vec![]);
+            }
+            let p = frame(e, vec![]);
+            let found = p.controls.iter().find(|x| x.label == label && !x.clipped_out);
+            let pos = found.unwrap_or_else(|| panic!("no {label:?}: {:?}", p.text)).rect.center();
+            let btn = |pressed| Event::PointerButton { pos, button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+            frame(e, vec![Event::PointerMoved(pos)]);
+            frame(e, vec![btn(true)]);
+            frame(e, vec![btn(false)]);
+        };
+        click(&mut e, "Cancel");
+        assert_eq!(crate::interact::Interaction::preview(&e).0.len(), 3, "one outline per element");
+        assert_eq!(e.top_entry(), step, "nothing is written");
+        click(&mut e, "Discard");
+        assert!(crate::interact::Interaction::preview(&e).0.is_empty());
+        assert_eq!(e.top_entry(), step);
     }
 
     #[test]
