@@ -1263,7 +1263,14 @@ impl Mitre {
             });
         }
         let flat: Vec<V2> = part.iter().map(|p| v2(p.x, p.y)).collect();
-        (flat.len() >= 3 && poly::area(&flat).abs() >= 1e-9).then_some(flat)
+        if flat.len() < 3 {
+            return None;
+        }
+        let area = poly::area(&flat).abs();
+        let longest = (0..flat.len()).map(|i| (flat[(i + 1) % flat.len()] - flat[i]).len()).fold(0.0, f64::max);
+        // corners weld at 1e-6: a cell narrower than a tenth of that folds up, a wider one left
+        // out is a hole
+        (area >= 1e-9 || 2.0 * area > 1e-7 * longest).then_some(flat)
     }
 }
 
